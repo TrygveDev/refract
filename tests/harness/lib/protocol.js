@@ -45,14 +45,15 @@ export function normBound (b) {
 const cache = new Map()
 
 /**
- * The packets of a state and direction: `{ byId: Map<id, name>, byName: Map<name, id>, types }`
- * where `types` is the `packet_<name>` definitions. Empty maps when the version lacks the state.
+ * The packets of a state and direction: `{ byId, byName, types, paramTypes }`: ID to name, name
+ * to ID, the section's type definitions, and each packet name's body type. Empty maps when the version lacks the state.
  */
 export function packetTable (versionData, state, direction) {
   const section = versionData.protocolJson[state]?.[direction]
   const byId = new Map()
   const byName = new Map()
-  if (!section) return { byId, byName, types: {} }
+  const paramTypes = new Map()
+  if (!section) return { byId, byName, types: {}, paramTypes }
   const packet = section.types.packet
   // ["container", [{ name: "name", type: ["mapper", { type: "varint", mappings: { "0x00": "x" } }] }, { name: "params", type: ["switch", ...] }]]
   const mappings = packet[1][0].type[1].mappings
@@ -61,7 +62,9 @@ export function packetTable (versionData, state, direction) {
     byId.set(id, name)
     byName.set(name, id)
   }
-  return { byId, byName, types: section.types }
+  // ["switch", { compareTo: "name", fields: { "<name>": "packet_<name>" or another type } }]
+  for (const [name, t] of Object.entries(packet[1][1].type[1].fields || {})) paramTypes.set(name, t)
+  return { byId, byName, types: section.types, paramTypes }
 }
 
 function key (versionData, state, direction, compiled) {
