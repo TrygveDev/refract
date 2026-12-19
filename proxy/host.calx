@@ -34,6 +34,7 @@ import refract.wire.{Reader, WireError}
 import session.{Joined, joined}
 import status.{INTENT_STATUS, read_response, response, unreachable, with_protocol}
 import std.http.{Request, get}
+import std.io.{flush}
 import std.net.{Conn, Event, Net, Waker}
 import std.time.{Instant}
 import text.{login_kick, login_kick_json}
@@ -126,6 +127,9 @@ pub struct Proxy {
 
 fn note(link: Link, message: String) {
     println("[refract] {link.address} ({version_text(link.protocol)}): {message}")
+    // Standard output goes to a file under the test harness, which must see each line as it
+    // happens.
+    flush()
 }
 
 fn now() -> Instant {
@@ -517,7 +521,11 @@ impl Proxy {
         let server = self.config.server_protocol
         let host = self.config.backend.host.copy()
         let port = self.config.backend.port
-        let login = match BackendLogin.new(server, self.config.forwarding_secret.copy(), link.address.copy(), profile.copy()) {
+        var secret: String? = none
+        if self.config.forwarding {
+            secret = some(self.config.forwarding_secret.copy())
+        }
+        let login = match BackendLogin.new(server, secret, link.address.copy(), profile.copy()) {
             ok(l) => l,
             err(e) => {
                 self.end(mut link, Reason.Text("The proxy can't log into the server: {e}"))

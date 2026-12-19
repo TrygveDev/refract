@@ -32,7 +32,8 @@ enum Step {
 pub struct BackendLogin {
     protocol: i32
     era: Era
-    secret: String
+    // The forwarding secret, or none to log in without forwarding.
+    secret: String?
     address: String
     profile: Profile
     step: Step
@@ -53,8 +54,8 @@ pub fn handshake(protocol: i32, host: String, port: u16) -> List<u8> {
 
 impl BackendLogin {
     /// A login of `profile`, who connects from `address`, into a server of `protocol` that
-    /// shares `secret`.
-    pub fn new(protocol: i32, secret: own String, address: own String, profile: own Profile) -> BackendLogin ! String {
+    /// shares `secret`, or into one without forwarding if `secret` is none.
+    pub fn new(protocol: i32, secret: own String?, address: own String, profile: own Profile) -> BackendLogin ! String {
         let era = try era_of(protocol)
         if id_of(protocol, Known.Hello) < 0 {
             fail "the proxy doesn't know protocol {protocol}'s login packets"
@@ -100,8 +101,9 @@ impl BackendLogin {
             let request = r.rest()
             var w = Writer.new()
             w.varint(transaction)
-            if channel == CHANNEL {
-                w.raw(answer(self.secret, version_for(request), self.address, self.profile))
+            if channel == CHANNEL and self.secret != none {
+                let secret = self.secret.copy() ?? String()
+                w.raw(answer(secret, version_for(request), self.address, self.profile))
                 self.step = Step.Finishing
             } else {
                 // Vanilla's answer to a channel it doesn't know: no payload.
@@ -128,7 +130,7 @@ impl BackendLogin {
             return
         }
         if id == id_of(p, Known.LoginSuccess) {
-            if self.step != Step.Finishing {
+            if self.secret != none and self.step != Step.Finishing {
                 out.push(Act.Fail("the backend let the player in without asking for their forwarded data: is `velocity-forwarding` on in Calcite?"))
                 return
             }
@@ -202,7 +204,7 @@ fn the_handshake_asks_to_log_in() {
 
 @test
 fn a_26_4_login_answers_the_query_and_switches_compression_after_acknowledging() {
-    var login = BackendLogin.new(779, String("secret"), String("127.0.0.1"), steve())!
+    var login = BackendLogin.new(779, some(String("secret")), String("127.0.0.1"), steve())!
     var out = List<Act>()
     login.hello(mut out)
     let (hid, hbody) = sent(out[0])
@@ -235,7 +237,7 @@ fn a_26_4_login_answers_the_query_and_switches_compression_after_acknowledging()
 
 @test
 fn an_rsa_era_backend_compresses_at_once() {
-    var login = BackendLogin.new(767, String("s"), String("::1"), steve())!
+    var login = BackendLogin.new(767, some(String("s")), String("::1"), steve())!
     var out = List<Act>()
     login.packet(4, query(7, "velocity:player_info", []), mut out)
     let (aid, abody) = sent(out[0])
@@ -256,8 +258,21 @@ fn an_rsa_era_backend_compresses_at_once() {
 }
 
 @test
+fn without_forwarding_the_query_gets_no_answer_and_the_login_ends() {
+    var login = BackendLogin.new(779, none, String("127.0.0.1"), steve())!
+    var out = List<Act>()
+    // A server with forwarding on asks anyway, and is told the client has no data for it.
+    login.packet(4, query(5, "velocity:player_info", [4]), mut out)
+    assert(out == [Act.Send(2, [5, 0])])
+    out.clear()
+    login.packet(2, finished(steve(), 0), mut out)
+    assert(out.len() == 2 and out[0] == Act.Send(3, []))
+    assert(login.done())
+}
+
+@test
 fn other_channels_and_cookies_get_empty_answers() {
-    var login = BackendLogin.new(779, String("s"), String("127.0.0.1"), steve())!
+    var login = BackendLogin.new(779, some(String("s")), String("127.0.0.1"), steve())!
     var out = List<Act>()
     login.packet(4, query(9, "example:thing", [1, 2]), mut out)
     assert(out == [Act.Send(2, [9, 0])])
@@ -273,7 +288,7 @@ fn other_channels_and_cookies_get_empty_answers() {
 
 @test
 fn refusals_and_wrong_setups_end_the_login() {
-    var login = BackendLogin.new(779, String("s"), String("127.0.0.1"), steve())!
+    var login = BackendLogin.new(779, some(String("s")), String("127.0.0.1"), steve())!
     var out = List<Act>()
     var w = Writer.new()
     w.string(String("\{\"text\":\"banned\"\}"), 262144)
@@ -289,13 +304,13 @@ fn refusals_and_wrong_setups_end_the_login() {
     }
     out.clear()
     // A backend without forwarding finishes the login without the query.
-    var direct = BackendLogin.new(779, String("s"), String("127.0.0.1"), steve())!
+    var direct = BackendLogin.new(779, some(String("s")), String("127.0.0.1"), steve())!
     direct.packet(2, finished(steve(), 0), mut out)
     match out[0] {
         Act.Fail(why) => assert(why.contains("velocity-forwarding"), why),
         _ => panic("a login without forwarding was let through"),
     }
-    match BackendLogin.new(776, String("s"), String("x"), steve()) {
+    match BackendLogin.new(776, some(String("s")), String("x"), steve()) {
         ok(_) => panic("776 has a login"),
         err(_) => {},
     }

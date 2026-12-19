@@ -33,3 +33,12 @@ pub enum Act {
     /// The backend did something the proxy can't go along with.
     Fail(String)
 }
+
+@test
+fn acts_compare_by_what_they_hold() {
+    // The login machines' tests compare whole lists of acts.
+    assert(Act.Send(3, [1, 2]) == Act.Send(3, [1, 2]))
+    assert(Act.Send(3, [1, 2]) != Act.Send(3, [1]))
+    assert(Act.Compress(256) != Act.Compress(64))
+    assert(Act.Kick(String("a")) != Act.KickJson(String("a")))
+}

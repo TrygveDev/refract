@@ -288,7 +288,7 @@ impl ClientLogin {
 // Tests: a fake client drives the machine with real packet bytes.
 
 fn test_config(online: bool, threshold: i32) -> Config {
-    let text = "backend = \"127.0.0.1:1\"\nforwarding_secret = \"x\"\nonline_mode = {online}\ncompression_threshold = {threshold}\n"
+    let text = "[proxy]\nonline-mode = {online}\ncompression-threshold = {threshold}\n[backend]\naddress = \"127.0.0.1:1\"\nsecret = \"x\"\n"
     return parse_config(text)!
 }
 
