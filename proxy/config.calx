@@ -1,0 +1,225 @@
+/// The proxy's configuration: one TOML file (`example.toml` shows every key).
+///
+/// Nothing secret has a default. The forwarding secret is Calcite's `velocity-secret`, and a
+/// file that still holds the example's placeholder is refused, so a proxy can't start with a
+/// secret that everyone who has read the example knows.
+module config
+
+import std.fs.{read_text}
+import std.toml.{Toml, parse}
+
+/// The placeholder `example.toml` carries in place of a real secret.
+pub const PLACEHOLDER_SECRET: str = "replace-with-the-text-of-calcites-velocity-secret"
+
+/// Mojang's session server, which an online-mode login asks whether the player joined.
+pub const DEFAULT_SESSION_SERVER: str = "https://sessionserver.mojang.com/session/minecraft/hasJoined"
+
+/// A host and a port.
+pub struct Endpoint {
+    pub host: String
+    pub port: u16
+}
+
+impl Endpoint {
+    pub fn to_string(self) -> String {
+        if self.host.contains(":") {
+            return "[{self.host}]:{self.port}"
+        }
+        return "{self.host}:{self.port}"
+    }
+}
+
+pub struct Config {
+    /// Where players connect.
+    pub listen: Endpoint
+    /// The Calcite server, which must have `velocity-forwarding=true`.
+    pub backend: Endpoint
+    /// The protocol the backend speaks: 779 for Calcite 26.4.1.
+    pub server_protocol: i32
+    /// Calcite's `velocity-secret`.
+    pub forwarding_secret: String
+    /// Whether players are checked with Mojang's session server.
+    pub online_mode: bool
+    /// The compression threshold toward players, in bytes, or -1 for none. The backend's own
+    /// threshold is whatever Calcite sends.
+    pub compression_threshold: i32
+    /// The `hasJoined` URL of the session server.
+    pub session_server: String
+    /// How long a login may take, from the handshake until both sides are in configuration.
+    pub login_timeout_ms: i64
+    /// The most bytes that may wait to be sent to one side of a connection. A side that falls
+    /// further behind is disconnected, so a client or server that stops reading can't make the
+    /// proxy hold an unbounded amount for it.
+    pub max_queued_bytes: usize
+}
+
+fn endpoint(text: String, what: str) -> Endpoint ! String {
+    var host = String()
+    var port_text = String()
+    if text.starts_with("[") {
+        let close = text.find("]") else fail "{what} `{text}` opens a `[` and doesn't close it"
+        host = text[1..close]
+        if close + 1 >= text.len() or text.byte_at(close + 1) != 58 {
+            fail "{what} `{text}` has no port: write it as `[address]:port`"
+        }
+        port_text = text[close + 2..]
+    } else {
+        var colon: usize? = none
+        for i in 0..text.len() {
+            if text.byte_at(i) == 58 {
+                if colon != none {
+                    fail "{what} `{text}` has more than one `:`: write an IPv6 address as `[address]:port`"
+                }
+                colon = some(i)
+            }
+        }
+        let at = colon else fail "{what} `{text}` has no port: write it as `host:port`"
+        host = text[..at]
+        port_text = text[at + 1..]
+    }
+    let port = u16.parse(port_text) else fail "{what} `{text}` has a port that isn't a number from 0 to 65535"
+    return Endpoint { host: host, port: port }
+}
+
+fn text_at(doc: Toml, key: str) -> String? ! String {
+    let value = doc.get(String(key)) else return none
+    let text = value.as_str() else fail "`{key}` must be a string, not {value.kind()}"
+    return some(text)
+}
+
+fn int_at(doc: Toml, key: str) -> i64? ! String {
+    let value = doc.get(String(key)) else return none
+    let n = value.as_i64() else fail "`{key}` must be an integer, not {value.kind()}"
+    return some(n)
+}
+
+fn bool_at(doc: Toml, key: str) -> bool? ! String {
+    let value = doc.get(String(key)) else return none
+    let b = value.as_bool() else fail "`{key}` must be true or false, not {value.kind()}"
+    return some(b)
+}
+
+const KEYS: [str; 9] = ["listen", "backend", "server_protocol", "forwarding_secret", "online_mode", "compression_threshold", "session_server", "login_timeout_seconds", "max_queued_bytes"]
+
+/// The configuration in `text`, a TOML document. Fails with a message that names the key.
+pub fn parse_config(text: String) -> Config ! String {
+    let doc = match parse(text) {
+        ok(d) => d,
+        err(e) => fail "the configuration isn't TOML: {e}",
+    }
+    for key in doc.keys() {
+        var known = false
+        for k in KEYS {
+            if key == k {
+                known = true
+            }
+        }
+        if not known {
+            fail "`{key}` isn't a setting; the settings are {KEYS.join(", ")}"
+        }
+    }
+    let listen = try endpoint(try text_at(doc, "listen") ?? String("0.0.0.0:25565"), "listen")
+    let backend_text = try text_at(doc, "backend") else fail "`backend` is missing: the Calcite server's address, as `127.0.0.1:25566`"
+    let backend = try endpoint(backend_text, "backend")
+    let secret = try text_at(doc, "forwarding_secret") else fail "`forwarding_secret` is missing: the text of Calcite's `velocity-secret`"
+    if secret.is_empty() {
+        fail "`forwarding_secret` is empty: give the text of Calcite's `velocity-secret`"
+    }
+    if secret == PLACEHOLDER_SECRET {
+        fail "`forwarding_secret` is still the example's placeholder: give the text of Calcite's `velocity-secret`"
+    }
+    let protocol = try int_at(doc, "server_protocol") ?? 779
+    if protocol < 1 or protocol > 0x7FFFFFFF {
+        fail "`server_protocol` must be a protocol number, such as 779"
+    }
+    let threshold = try int_at(doc, "compression_threshold") ?? 256
+    if threshold < -1 or threshold > 8388608 {
+        fail "`compression_threshold` must be -1 (off) or a size in bytes up to 8388608"
+    }
+    let timeout = try int_at(doc, "login_timeout_seconds") ?? 30
+    if timeout < 1 or timeout > 3600 {
+        fail "`login_timeout_seconds` must be from 1 to 3600"
+    }
+    let queued = try int_at(doc, "max_queued_bytes") ?? 67108864
+    if queued < 1048576 {
+        fail "`max_queued_bytes` must be at least 1048576"
+    }
+    return Config {
+        listen: listen,
+        backend: backend,
+        server_protocol: i32.wrap(protocol),
+        forwarding_secret: secret,
+        online_mode: try bool_at(doc, "online_mode") ?? true,
+        compression_threshold: i32.wrap(threshold),
+        session_server: try text_at(doc, "session_server") ?? String(DEFAULT_SESSION_SERVER),
+        login_timeout_ms: timeout * 1000,
+        max_queued_bytes: usize.wrap(queued),
+    }
+}
+
+/// The configuration in the file at `path`.
+pub fn load_config(path: String) -> Config ! String {
+    let read = match read_text(path) {
+        ok(t) => t,
+        err(e) => fail "can't read `{path}`: {e}",
+    }
+    let text = read else fail "`{path}` isn't UTF-8 text"
+    match parse_config(text) {
+        ok(c) => return c,
+        err(e) => fail "{path}: {e}",
+    }
+}
+
+@test
+fn a_full_file_reads() {
+    let c = parse_config("listen = \"[::1]:25570\"\nbackend = \"127.0.0.1:25566\"\nforwarding_secret = \"s3cret\"\nonline_mode = false\ncompression_threshold = -1\nserver_protocol = 778\n")!
+    assert(c.listen.host == "::1" and c.listen.port == 25570)
+    assert(c.listen.to_string() == "[::1]:25570")
+    assert(c.backend.host == "127.0.0.1" and c.backend.port == 25566)
+    assert(c.forwarding_secret == "s3cret")
+    assert(not c.online_mode)
+    assert(c.compression_threshold == -1)
+    assert(c.server_protocol == 778)
+    assert(c.session_server == DEFAULT_SESSION_SERVER)
+    assert(c.login_timeout_ms == 30000)
+}
+
+@test
+fn defaults_fill_what_is_left_out() {
+    let c = parse_config("backend = \"localhost:25566\"\nforwarding_secret = \"x\"\n")!
+    assert(c.listen.to_string() == "0.0.0.0:25565")
+    assert(c.online_mode)
+    assert(c.compression_threshold == 256)
+    assert(c.server_protocol == 779)
+}
+
+@test
+fn mistakes_name_the_key() {
+    let cases: List<(str, str)> = [
+        ("backend = \"localhost:25566\"\n", "`forwarding_secret` is missing"),
+        ("forwarding_secret = \"x\"\n", "`backend` is missing"),
+        ("backend = \"localhost\"\nforwarding_secret = \"x\"\n", "has no port"),
+        ("backend = \"localhost:99999\"\nforwarding_secret = \"x\"\n", "isn't a number"),
+        ("backend = \"localhost:1\"\nforwarding_secret = \"x\"\nonline = true\n", "`online` isn't a setting"),
+        ("backend = \"localhost:1\"\nforwarding_secret = \"x\"\nonline_mode = 1\n", "must be true or false"),
+        ("backend = \"localhost:1\"\nforwarding_secret = \"replace-with-the-text-of-calcites-velocity-secret\"\n", "placeholder"),
+        ("backend = \"localhost:1\"\nforwarding_secret = \"x\"\ncompression_threshold = -2\n", "compression_threshold"),
+    ]
+    for (text, wanted) in cases {
+        match parse_config(String(text)) {
+            ok(_) => panic("`{text}` was taken"),
+            err(e) => assert(e.contains(wanted), "`{text}` gave `{e}`, not one with `{wanted}`"),
+        }
+    }
+}
+
+@test
+fn the_example_file_reads_once_its_placeholder_is_replaced() {
+    let text = read_text(String("example.toml"))! ?? panic("example.toml isn't UTF-8")
+    match parse_config(text.copy()) {
+        ok(_) => panic("the example's placeholder secret was taken"),
+        err(e) => assert(e.contains("placeholder"), e),
+    }
+    let c = parse_config(text.replace(PLACEHOLDER_SECRET, "a real secret"))!
+    assert(c.forwarding_secret == "a real secret")
+}
