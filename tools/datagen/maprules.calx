@@ -64,13 +64,16 @@ pub struct Rules {
     pub prefer: List<(String, i32)>
     pub overrides: List<Override>
     pub borrows: List<Borrow>
+    /// `(protocol, registry, why)`: a data file the source lists for a protocol, known to be
+    /// another protocol's and wrong for this one. It is not used; a borrow may stand in.
+    pub distrust: List<(i32, usize, String)>
     /// Registries whose fallbacks also try another registry's rules: item tries block.
     pub inherit: List<(usize, usize)>
 }
 
 impl Rules {
     pub fn new() -> Rules {
-        return Rules { renames: [], fallbacks: [], values: [], prefer: [], overrides: [], borrows: [], inherit: [] }
+        return Rules { renames: [], fallbacks: [], values: [], prefer: [], overrides: [], borrows: [], distrust: [], inherit: [] }
     }
 }
 
@@ -203,6 +206,19 @@ pub fn parse_rules(rules: mut Rules, file: String, text: String) ! String {
             for r in try regs_of(w[2], where_) {
                 rules.borrows.push(Borrow { protocol: p, reg: r, from: f, why: why.copy() })
             }
+        } else if kind == "distrust" {
+            if w.len() != 3 or why.is_empty() {
+                fail "{where_}: write `distrust <protocol>,... <registries> -- <why>`"
+            }
+            let regs = try regs_of(w[2], where_)
+            for ps in w[1].split(",") {
+                let p = i32.parse(ps) else {
+                    fail "{where_}: `{ps}` isn't a protocol"
+                }
+                for r in regs {
+                    rules.distrust.push((p, r, why.copy()))
+                }
+            }
         } else if kind == "inherit" {
             if w.len() != 3 {
                 fail "{where_}: write `inherit <registry> <registry it also uses>`"
@@ -211,7 +227,7 @@ pub fn parse_rules(rules: mut Rules, file: String, text: String) ! String {
             let b = try regs_of(w[2], where_)
             rules.inherit.push((a[0], b[0]))
         } else {
-            fail "{where_}: unknown rule `{kind}`; one of rename, fallback, value, prefer, override, borrow, inherit"
+            fail "{where_}: unknown rule `{kind}`; one of rename, fallback, value, prefer, override, borrow, distrust, inherit"
         }
     }
 }
@@ -230,6 +246,8 @@ fn reads_rules() {
     assert(r.prefer.len() == 2 and r.overrides[0].down and r.borrows[0].from == 110)
     assert(r.inherit[0].0 == 2 and r.inherit[0].1 == 0)
     parse_rules(mut r, "t", "fallback entity_type fox | cat -> wolf | ocelot\n")!
+    parse_rules(mut r, "t", "distrust 477,480 enchantment -- wrong list\n")!
+    assert(r.distrust.len() == 2 and r.distrust[1].0 == 480 and r.distrust[1].2 == "wrong list")
     assert(r.fallbacks.len() == 6 and r.fallbacks[5].from == "cat" and r.fallbacks[5].to.len() == 2)
 }
 

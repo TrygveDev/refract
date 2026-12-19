@@ -84,6 +84,16 @@ fn read_space(reg: usize, i: usize, f: Found, legacy: Legacy) -> Space ! Error {
     return s
 }
 
+/// Why `protocol`'s data for `reg` is not to be used, if a `distrust` rule says so.
+fn distrusted(rules: Rules, protocol: i32, reg: usize) -> String? {
+    for (p, r, why) in rules.distrust {
+        if p == protocol and (r == reg or (reg == BLOCK and r == BLOCK_STATE)) {
+            return some(why.copy())
+        }
+    }
+    return none
+}
+
 /// The registries of the protocol at `i`, `none` where it has no data, with a note for each
 /// borrowed or missing one.
 fn load(i: usize, mcdata: String, supplement: String, paths: Json, versions: List<List<String>>, legacy: Legacy, rules: Rules, notes: mut List<String>) -> List<Space?> ! Error {
@@ -95,9 +105,14 @@ fn load(i: usize, mcdata: String, supplement: String, paths: Json, versions: Lis
             continue
         }
         var found = find_file(mcdata, supplement, paths, versions[i], FILES[reg])
+        if let why = distrusted(rules, p, reg) {
+            let origin = if let f = found { f.origin.copy() } else { String("nothing") }
+            notes.push("{p} {REGISTRIES[reg]}: {origin} not used: {why}")
+            found = none
+        }
         if found == none {
             for b in rules.borrows {
-                if b.protocol == p and (b.reg == reg or (reg == BLOCK and b.reg == BLOCK_STATE)) {
+                if b.protocol == p and (b.reg == reg or (reg == BLOCK and b.reg == BLOCK_STATE)) and distrusted(rules, b.from, reg) == none {
                     if let k = PROTOCOLS.position(|x| x == b.from) {
                         if let f = find_file(mcdata, supplement, paths, versions[k], FILES[reg]) {
                             notes.push("{p} {REGISTRIES[reg]}: no data; borrowed from {b.from} ({f.origin}): {b.why}")
