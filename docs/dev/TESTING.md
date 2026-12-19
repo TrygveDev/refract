@@ -22,8 +22,8 @@ npm ci
 ```
 
 Dependencies are pinned in `package.json` and `package-lock.json`. Tools that start Calcite or
-build Calcite's protocol bot need the reference folder: set `REF` to it (the build machine's is
-`C:/Users/trygv/Documents/GitHub/refract-ref`), or point at the pieces directly:
+build Calcite's protocol bot need the reference folder: set `REF` to it (AGENT_GUIDE.md, "Reference
+material"), or point at the pieces directly:
 
 | Variable | What it points at | Default |
 |---|---|---|
@@ -41,6 +41,21 @@ or `--slot <n>` (see "Ports").
 npm test            # unit tests, a few seconds, no network, no servers
 npm run selftest    # proves the whole harness against servers it can talk to today, about 45 s
 ```
+
+## Typical use: schema-check a step
+
+```sh
+calx build --release tools/xlate/xlate.calx -o build/xlate      # build/xlate.exe on Windows
+cd tests/harness
+node bin/fixtures.js --version 107 --state play --bound clientbound --out ../../build/hi.bin
+../../build/xlate --server 107 --client 47 --state play --bound clientbound < ../../build/hi.bin > ../../build/lo.bin
+node bin/validate.js --version 47 --state play --bound clientbound --input ../../build/lo.bin --summary
+```
+
+Exit status 0 from `validate` means every packet the step produced is a whole, valid packet of
+the client's version: the step is **schema-checked** for that state and bound (AGENT_GUIDE.md,
+"Reporting"). With the step stubs as merged, 1.21.11 to 1.21.10 passes all 139 synthesized play
+clientbound packets, and 1.9 to 1.8 fails 16 of 69: the work still to do.
 
 ## Ports
 
@@ -131,6 +146,12 @@ streams are rebuilt on demand, and the same arguments give the same bytes.
 | `capture` | The committed captures in `tests/fixtures/<protocol>/capture/` |
 | `recorded` | PrismarineJS/minecraft-packets recordings |
 | `synth` | Synthesized packets only, one per type (`--per-packet n` for more) |
+
+Synthesized packets that move the connection to another state (play's `start_configuration`,
+configuration's `finish_configuration`, login's `success`; serverbound `set_protocol`,
+`login_acknowledged`, `finish_configuration`, `configuration_acknowledged`) come last, since
+`xlate` follows them and would read every packet after one in the new state. Real packets keep
+their order.
 
 Every packet is validated before it is written. A real packet that doesn't parse is left out and
 listed in the manifest's `rejected`; a type that couldn't be synthesized is listed in

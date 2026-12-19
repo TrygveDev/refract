@@ -10,6 +10,7 @@ import { validateStream } from '../lib/validate.js'
 import { synthAll, synthPacket } from '../lib/synth.js'
 import { portsFor, slotFor, assertFree, PortInUseError, BASE, SIZE, SLOTS } from '../lib/ports.js'
 import { parseSessionRecord, convertRecord } from '../lib/capture.js'
+import { buildFixture } from '../lib/fixtures.js'
 import { fixturesRoot } from '../lib/paths.js'
 
 test('VarInt round trip and limits', () => {
@@ -120,4 +121,14 @@ test('the committed 26.4.1 capture frames cleanly and matches its manifest', () 
   assert.ok(manifest.counts['play/level_chunk_with_light'] > 0)
   assert.ok(manifest.counts['play/add_entity'] > 0)
   assert.ok(manifest.counts['configuration/registry_data'] > 0)
+})
+
+test('synthesized fixtures put state-changing packets last', () => {
+  const { stream, manifest } = buildFixture({ version: 774, state: 'play', bound: 'clientbound', source: 'synth', perPacket: 2 })
+  const names = manifest.packets.map(p => p.name)
+  assert.deepEqual(names.slice(-2), ['start_configuration', 'start_configuration'])
+  assert.equal(names.indexOf('start_configuration'), names.length - 2)
+  assert.equal(splitFrames(stream).length, names.length)
+  const login = buildFixture({ version: 47, state: 'login', bound: 'clientbound', source: 'synth' })
+  assert.equal(login.manifest.packets.at(-1).name, 'success')
 })

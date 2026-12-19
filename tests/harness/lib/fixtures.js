@@ -62,6 +62,16 @@ export function recordedPackets (protocol, state, direction) {
   return out
 }
 
+/**
+ * Packets that move the connection to another state, by minecraft-data's names. A translator
+ * that follows them (xlate does) reads every packet after one in the new state, so synthesized
+ * streams put them last.
+ */
+export const STATE_CHANGERS = {
+  toClient: { login: ['success'], configuration: ['finish_configuration'], play: ['start_configuration'] },
+  toServer: { handshaking: ['set_protocol'], login: ['login_acknowledged'], configuration: ['finish_configuration'], play: ['configuration_acknowledged'] }
+}
+
 /** Committed captures: tests/fixtures/<protocol>/capture/<state>-<bound>.bin */
 export function capturePath (protocol, state, bound) {
   return path.join(fixturesRoot(), String(protocol), 'capture', `${state}-${bound}.bin`)
@@ -81,6 +91,7 @@ export function capturedPackets (protocol, state, direction) {
  * - `real`: capture and recorded packets only;
  * - `recorded`, `capture`, `synth`: that source only.
  * Every packet is validated before it is written; one that doesn't parse is reported and left out.
+ * Synthesized packets that change the state (STATE_CHANGERS) come last, after every repetition.
  */
 export function buildFixture ({ version, state, bound, source = 'auto', seed = 1, perPacket = 1, maxReal = 0 }) {
   const v = loadVersion(version)
@@ -102,14 +113,18 @@ export function buildFixture ({ version, state, bound, source = 'auto', seed = 1
   const failures = []
   if (['auto', 'synth'].includes(source)) {
     const have = new Set(entries.map(e => e.name))
-    const ids = [...table.byId.keys()].sort((a, b) => a - b)
-    for (let k = 0; k < perPacket; k++) {
-      for (const id of ids) {
-        const name = table.byId.get(id)
-        if (source === 'auto' && have.has(name)) continue
-        const p = synthPacket(v, st, dir, name, `${seed}/${k}`)
-        if (p.payload) entries.push({ name, id, source: 'synth', ref: `seed ${seed}/${k}`, payload: p.payload })
-        else failures.push({ name, error: p.error })
+    const changers = STATE_CHANGERS[dir]?.[st] ?? []
+    const byId = [...table.byId.keys()].sort((a, b) => a - b)
+    const groups = [byId.filter(id => !changers.includes(table.byId.get(id))), byId.filter(id => changers.includes(table.byId.get(id)))]
+    for (const ids of groups) {
+      for (let k = 0; k < perPacket; k++) {
+        for (const id of ids) {
+          const name = table.byId.get(id)
+          if (source === 'auto' && have.has(name)) continue
+          const p = synthPacket(v, st, dir, name, `${seed}/${k}`)
+          if (p.payload) entries.push({ name, id, source: 'synth', ref: `seed ${seed}/${k}`, payload: p.payload })
+          else failures.push({ name, error: p.error })
+        }
       }
     }
   }
