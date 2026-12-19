@@ -47,15 +47,15 @@ const server = mcServer.createMCServer({
   version: values.version
 })
 
+const removeWorld = () => { try { fs.rmSync(dir, { recursive: true, force: true }) } catch {} }
+process.on('exit', removeWorld)
+
 let done = false
 const stop = () => {
   if (done) return
   done = true
   try { server.quit('stopping') } catch {}
-  setTimeout(() => {
-    try { fs.rmSync(dir, { recursive: true, force: true }) } catch {}
-    process.exit(0)
-  }, 500)
+  setTimeout(() => process.exit(0), 500)
 }
 server.on('listening', () => process.stdout.write(`ready ${values.port}\n`))
 server.on('error', (e) => process.stderr.write(`squid error: ${e && e.stack ? e.stack : e}\n`))
