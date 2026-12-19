@@ -105,6 +105,9 @@ calx check proxy/refract_proxy.calx          # the entry file pulls in the rest
 calx fmt --check engine proxy tools docs     # exit 1 and the file names when something is unformatted
 ```
 
+CI does the same for every tracked `.calx` file under `engine/`, `proxy/` and `tools/`, from the repository
+root: `bash .github/scripts/calx-ci.sh check`, `fmt` or `test`; run it before you push.
+
 `calx test f.calx name` exits 1 if no test name contains `name`. `calx fmt` at the repository
 root formats everything, so a `.calx` file that does not parse breaks it; that is why the
 compiler's refusals of unparseable code here are `.calx.txt` files.
@@ -126,15 +129,17 @@ that belongs in a subfolder fails. Measured:
 | from `engine/mappings/`: `calx test lookup_test.calx` (or `./lookup_test.calx`) | `error: module mappings.lookup_test must be in the folder mappings under the source root` |
 
 The same happens to `proxy/login/rsa.calx` run from `proxy/login/`. The rule that makes it all
-work: **run from the package folder** and name files by their path from there.
+work: **name files by a path that has a folder in it** (from the repository root, as CI does, or
+from the package folder), never a bare file name inside a subfolder.
 
 **Run-time paths.** `std.fs` paths and `read_text("x")` are relative to the *current folder*
 of the running test, not to the source file. `proxy/config.calx` has a test that reads
-`example.toml`, so it passes from `proxy/` and fails from the repository root with
-`unwrapped an error with !` (section 11 says why the message is so thin). Only `embed("file")`
+`example.toml`; written as `read_text("example.toml")` it passed from `proxy/` and failed from the repository
+root with `unwrapped an error with !` (section 11 says why the message is so thin). It now tries
+`proxy/example.toml` and then `example.toml`, because CI runs every test from the repository root
+(`.github/scripts/calx-ci.sh test`) and workers often run from the package: do the same. Only `embed("file")`
 (section 10) is relative to the module's own folder, which is why the embedded mapping tables
-work from anywhere. Tests that read files should build the path from the package folder, say
-which folder to run from in a comment, or embed the file.
+work from anywhere. A test that reads a file should try both folders, or embed the file.
 
 ---
 
@@ -1277,7 +1282,7 @@ naming**: those are conventions (Calcite's, and this repository's).
 ```text
 calx check f.calx            calx test f.calx [word]        calx fmt --check engine proxy tools docs
 calx build --release f.calx -o out     calx run f.calx -- args     calx expand f.calx
-Run from the package folder; name files by their path from it. No @test => `calx test` exits 1.
+Name files by a path with a folder in it (CI runs from the repository root). No @test => `calx test` exits 1.
 ```
 
 | Want | Write |
