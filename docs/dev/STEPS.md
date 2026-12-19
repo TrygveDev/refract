@@ -49,8 +49,9 @@ Everything is keyed by where the packet **comes from**:
 `rename` is the exception: it always takes the `lo` name first and the `hi` name second, and
 covers every direction the step translates.
 
-Names are minecraft-data's (`protocol.json`), per version. `docs/steps/diff/` will list what
-differs for your step once the generator is merged.
+Names are minecraft-data's (`protocol.json`), per version. `docs/steps/diff/sLLL_HHH.md` lists
+what differs for your step: packets added, removed and changed, and renames it proposes for you to
+check.
 
 Down is required for every step. Up is required from 777 on. `Table.new(lo, hi)` makes a
 down-only step; `Table.both_ways(lo, hi)` makes one that also translates up, and then its test
