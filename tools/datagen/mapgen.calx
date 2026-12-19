@@ -5,7 +5,7 @@
 import std.fs.{is_dir, list, read_text}
 import std.json.{Json, parse}
 import emit.{HEADER}
-import mapbuild.{Built, build, find_key, refine_up}
+import mapbuild.{Built, build, find_key, nearest, refine_up}
 import mapfmt.{Entry, data_source, encode}
 import maprules.{Rules, parse_rules}
 import regdata.{BLOCK, BLOCK_STATE, FILES, add_air, FLATTENING, Found, ITEM, Legacy, NO_OBJECTS, OBJECT_TYPE, REGISTRIES, SOUND, Space, find_file, read_legacy, space_of, read_numeric, read_plain, read_states}
@@ -192,8 +192,13 @@ fn apply_overrides(b: mut Built, rules: Rules, step: String, reg: usize, down: b
         if from.is_empty() or to.is_empty() {
             fail "override {step} {REGISTRIES[reg]} `{o.src}` -> `{o.dst}`: no such entry on the {if from.is_empty() { "source" } else { "destination" }} side"
         }
+        // A bare name to a bare name keeps the properties: each state goes to the nearest state
+        // of the new block. Otherwise everything goes to the one state named, or to a bare
+        // name's default.
+        let keep = reg == BLOCK_STATE and not o.src.contains("[") and not o.dst.contains("[") and not src.numeric and not dst.numeric
+        let dest = if o.dst.contains("[") { to[0] } else { dst.default.get(o.dst) ?? to[0] }
         for s in from {
-            b.table[usize.wrap(s)] = to[0]
+            b.table[usize.wrap(s)] = if keep { nearest(src.props[usize.wrap(s)], o.dst, dst, rules, []) } else { dest }
         }
         b.overrides.push("`{o.src}` to `{o.dst}` ({from.len()} IDs): {o.why}")
     }
