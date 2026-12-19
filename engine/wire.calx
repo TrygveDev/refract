@@ -11,6 +11,7 @@
 /// checked against a limit the caller gives before anything is allocated for it.
 module wire
 
+import std.text.mutf8
 import std.text.utf8.{decode_lossy}
 
 extern "C" fn memcpy(to: *u8, from: *const u8, n: usize) -> *u8
@@ -312,6 +313,21 @@ impl Reader {
             }
         }
         return s
+    }
+
+    /// A string as Java's `readUTF` reads it and NBT writes it: its length in bytes as an
+    /// unsigned 16-bit number, then Modified UTF-8.
+    pub fn java_string(mut self) -> String ! WireError {
+        let n = usize(try self.u16())
+        if n > self.left() {
+            fail bad("Not enough bytes in buffer, expected {n}, but got {self.left()}")
+        }
+        let from = self.at
+        self.at += n
+        match mutf8.decode(self.data, from, from + n) {
+            ok(s) => return s,
+            err(_) => fail bad("malformed Modified UTF-8 string"),
+        }
     }
 
     /// A UUID as two 64-bit numbers, most significant first.
@@ -622,6 +638,18 @@ impl Writer {
         self.raw(s.to_bytes())
     }
 
+    /// A string as Java's `writeUTF` writes it and NBT reads it: its length in bytes as an
+    /// unsigned 16-bit number, then Modified UTF-8. More than 65535 bytes is refused.
+    pub fn java_string(mut self, s: String) {
+        let n = mutf8.encoded_len(s)
+        if n > 65535usize {
+            self.refuse("encoded string too long: {n} bytes")
+            return
+        }
+        self.u16(u16.wrap(n))
+        mutf8.encode(s, mut self.data)
+    }
+
     pub fn uuid(mut self, v: Uuid) {
         self.i64(v.most)
         self.i64(v.least)
@@ -884,6 +912,21 @@ fn strings_respect_their_limit() {
     }
     var short = Reader.new(from_hex("0561"))
     match short.string(MAX_STRING) {
+        ok(_) => panic("a string longer than what is left was read"),
+        err(e) => assert(e.message == "Not enough bytes in buffer, expected 5, but got 1"),
+    }
+}
+
+@test
+fn java_strings_use_modified_utf8() ! Error {
+    var w = Writer.new()
+    w.java_string("a\0b")
+    let hex = written(w)
+    assert(hex == "000461c08062")
+    var r = Reader.new(from_hex(hex))
+    assert((try r.java_string()) == "a\0b")
+    var cut = Reader.new(from_hex("000561"))
+    match cut.java_string() {
         ok(_) => panic("a string longer than what is left was read"),
         err(e) => assert(e.message == "Not enough bytes in buffer, expected 5, but got 1"),
     }
