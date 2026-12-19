@@ -69,11 +69,43 @@ fn strict_mode_refuses_a_chain_of_stubs() {
 }
 
 @test
-fn a_chain_through_a_protocol_without_packet_names_names_it() {
+fn long_chains_of_stubs_forward_what_keeps_its_name() {
     var catalog = atlas()
-    match Translator.new(mut catalog, 763, 774, Mode.Lenient) {
-        ok(_) => panic("a chain was built through protocols the stub tables don't have"),
-        err(e) => assert(e.message == "there are no packet names for protocol 765 (1.20.4)", e.message),
+    // Down across 14 and across 29 steps, and up across 29.
+    for (client, server) in [(47, 480), (490, 775), (775, 490)] {
+        var t = match Translator.new(mut catalog, client, server, Mode.Lenient) {
+            ok(made) => made,
+            err(e) => panic(e.message),
+        }
+        t.set_state(State.Play)
+        var out = Output.new()
+        let from = id_of(server, "keep_alive")
+        let to = id_of(client, "keep_alive")
+        match t.clientbound(from, [1, 2, 3], mut out) {
+            Routed.Forward(id) => assert(id == to, "{server} to {client}: keep_alive left as {id}, not {to}"),
+            Routed.Translated => panic("{server} to {client}: keep_alive wasn't forwarded"),
+        }
+    }
+}
+
+fn id_of(protocol: i32, name: str) -> i32 {
+    for (i, n) in packet_names(protocol, State.Play, Bound.Clientbound).enumerate() {
+        if n == name {
+            return i32.wrap(i)
+        }
+    }
+    panic("protocol {protocol} has no clientbound {name}")
+}
+
+@test
+fn a_chain_through_a_protocol_without_packet_names_names_it() {
+    // A catalog with one protocol more than there are packet names for.
+    var all = protocols()
+    all.push(100000)
+    var catalog = Atlas.new(all, packet_names, step_between)
+    match Translator.new(mut catalog, 775, 100000, Mode.Lenient) {
+        ok(_) => panic("a chain was built to a protocol that has no packet names"),
+        err(e) => assert(e.message.contains("there are no packet names for protocol"), e.message),
     }
 }
 
@@ -100,4 +132,32 @@ fn the_real_login_puts_the_two_sides_in_different_states() {
     assert(t.client_state(Bound.Serverbound) == State.Play)
     assert(t.server_state(Bound.Clientbound) == State.Configuration)
     assert(t.server_state(Bound.Serverbound) == State.Login)
+}
+
+@test
+fn the_packets_that_change_state_have_the_names_the_engine_follows() {
+    // The engine follows these by name (engine/pipeline.calx). If the generated tables ever
+    // spell one differently, states stop being followed, so say so here.
+    let wanted = [
+        (State.Login, Bound.Clientbound, "success"),
+        (State.Login, Bound.Serverbound, "login_acknowledged"),
+        (State.Configuration, Bound.Clientbound, "finish_configuration"),
+        (State.Configuration, Bound.Serverbound, "finish_configuration"),
+        (State.Play, Bound.Clientbound, "start_configuration"),
+        (State.Play, Bound.Serverbound, "configuration_acknowledged"),
+    ]
+    for protocol in protocols() {
+        if protocol < 764 or packet_names(protocol, State.Play, Bound.Clientbound).is_empty() {
+            continue
+        }
+        for (state, bound, name) in wanted {
+            var found = false
+            for n in packet_names(protocol, state, bound) {
+                if n == name {
+                    found = true
+                }
+            }
+            assert(found, "protocol {protocol} has no {name}")
+        }
+    }
 }
