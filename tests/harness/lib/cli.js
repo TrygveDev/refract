@@ -50,10 +50,14 @@ export function jsonReplacer (_k, v) {
   return v
 }
 
-/** Runs an async main, printing a failure and exiting 2 on an unexpected error. */
+/**
+ * Runs an async main and exits with its status once output is flushed, so open sockets or
+ * handles left by a library can't keep the process alive. An unexpected error exits 2.
+ */
 export function run (main) {
-  main().then(code => { process.exitCode = code ?? 0 }, e => {
+  const exit = (code) => process.stdout.write('', () => process.stderr.write('', () => process.exit(code)))
+  main().then(code => exit(code ?? 0), e => {
     process.stderr.write(`${e && e.stack ? e.stack : e}\n`)
-    process.exitCode = 2
+    exit(2)
   })
 }
