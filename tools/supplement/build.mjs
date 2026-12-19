@@ -11,7 +11,8 @@
 //
 // Every field is either derived from the reports and facts, or, where no rule reproduces
 // minecraft-data, carried over by name from the previous version and derived only for entries
-// the previous version lacks. FIELD_MODES lists which.
+// the previous version lacks. CARRIED lists which; materials.json is carried whole, its item IDs
+// remapped by name.
 
 import fs from 'node:fs'
 import os from 'node:os'
