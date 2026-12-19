@@ -51,7 +51,8 @@ jobs:
       - name: Install Calx
         run: |
           bash .github/scripts/install-calx.sh
-          echo "$HOME/.calx/bin" >> "$GITHUB_PATH"
+          # GITHUB_PATH takes a path the next steps' shells understand; on Windows that is C:\...
+          if command -v cygpath > /dev/null; then cygpath -w "$HOME/.calx/bin" >> "$GITHUB_PATH"; else echo "$HOME/.calx/bin" >> "$GITHUB_PATH"; fi
 
       # What calx compiled: its runtime, and a test program for each file, so a pull request that
       # changes one file builds that file's test again and takes the others from here.
