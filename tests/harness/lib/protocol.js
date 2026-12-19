@@ -78,7 +78,9 @@ function key (versionData, state, direction, compiled) {
 export function protoFor (versionData, state, direction, { compiled = true } = {}) {
   const k = key(versionData, state, direction, compiled)
   if (cache.has(k)) return cache.get(k)
-  const protocol = versionData.protocolJson
+  // protodef changes the definitions it's given as it compiles them; the generator must see them
+  // as they are on disk, so the compiler gets a copy.
+  const protocol = structuredClone(versionData.protocolJson)
   if (!protocol[state]?.[direction]) {
     throw new Error(`${versionData.gameVersion} (${versionData.protocol}) has no ${state} ${direction} packets`)
   }
@@ -155,5 +157,11 @@ export function parsePacket (versionData, state, direction, payload, opts = {}) 
 /** Serializes `{ name, params }` to the ID and body. Throws on a value the schema rejects. */
 export function serializePacket (versionData, state, direction, name, params, opts = {}) {
   const proto = protoFor(versionData, state, direction, opts)
-  return proto.createPacketBuffer('packet', { name, params })
+  // Not createPacketBuffer: it writes into Buffer.allocUnsafe, and minecraft-protocol's
+  // registryEntryHolder writer steps over its 0 byte instead of writing it, so the bytes would
+  // depend on what was in memory.
+  const packet = { name, params }
+  const buf = Buffer.alloc(proto.sizeOf(packet, 'packet'))
+  proto.write(packet, buf, 0, 'packet')
+  return buf
 }

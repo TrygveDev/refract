@@ -1,0 +1,146 @@
+{
+  "ok": true,
+  "client": {
+    "protocol": 758,
+    "gameVersion": "1.18.2"
+  },
+  "backend": {
+    "kind": "squid",
+    "port": 42990,
+    "protocol": 758
+  },
+  "proxy": {
+    "path": "bin/passthrough-proxy.js",
+    "port": 42991,
+    "exit": 1,
+    "command": [
+      "C:\\Program Files\\nodejs\\node.exe",
+      "bin/passthrough-proxy.js",
+      "--listen",
+      "127.0.0.1:42991",
+      "--backend",
+      "127.0.0.1:42990",
+      "--config",
+      "C:\\Users\\trygv\\.t3\\worktrees\\refract\\tests-harness-3c38ae500616fe62\\tests\\harness\\.cache\\e2e\\tests-harness-1797718478012\\proxy.toml"
+    ]
+  },
+  "logDir": "C:\\Users\\trygv\\.t3\\worktrees\\refract\\tests-harness-3c38ae500616fe62\\tests\\harness\\.cache\\e2e\\tests-harness-1797718478012",
+  "error": null,
+  "bot": {
+    "client": {
+      "protocol": 758,
+      "gameVersion": "1.18.2",
+      "library": "mineflayer 4.39.1"
+    },
+    "server": {
+      "host": "127.0.0.1",
+      "port": 42991
+    },
+    "username": "RefractBot",
+    "ok": true,
+    "stages": [
+      {
+        "name": "login",
+        "ok": true,
+        "ms": 133,
+        "error": null,
+        "detail": {
+          "entityId": 1,
+          "gameMode": "creative"
+        }
+      },
+      {
+        "name": "spawn",
+        "ok": true,
+        "ms": 115,
+        "error": null,
+        "detail": {
+          "position": {
+            "x": 19,
+            "y": 5,
+            "z": 20
+          },
+          "dimension": "overworld",
+          "gameMode": "creative"
+        }
+      },
+      {
+        "name": "chunks",
+        "ok": true,
+        "ms": 0,
+        "error": null,
+        "detail": {
+          "columns": 36,
+          "blockBelow": "grass_block"
+        }
+      },
+      {
+        "name": "move",
+        "ok": true,
+        "ms": 2335,
+        "error": null,
+        "detail": {
+          "from": {
+            "x": 19,
+            "y": 5,
+            "z": 20
+          },
+          "to": {
+            "x": 19,
+            "y": 5,
+            "z": 23.33591873012478
+          },
+          "moved": 3.34,
+          "forcedMoves": [
+            {
+              "x": 19,
+              "y": 5,
+              "z": 20,
+              "fromStart": 0
+            }
+          ]
+        }
+      },
+      {
+        "name": "chat",
+        "ok": true,
+        "ms": 1,
+        "error": null,
+        "detail": {
+          "sent": "refract-661280",
+          "received": "<RefractBot> refract-661280"
+        }
+      },
+      {
+        "name": "blocks",
+        "ok": true,
+        "ms": 78,
+        "error": null,
+        "detail": {
+          "broke": "grass_block",
+          "at": {
+            "x": 21,
+            "y": 4,
+            "z": 23
+          },
+          "placed": "dirt"
+        }
+      },
+      {
+        "name": "inventory",
+        "ok": true,
+        "ms": 1002,
+        "error": null,
+        "detail": {
+          "from": 36,
+          "to": 9,
+          "item": "dirt"
+        }
+      }
+    ],
+    "parseErrors": [],
+    "handlerErrors": [],
+    "kicked": null,
+    "ended": "done"
+  }
+}

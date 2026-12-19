@@ -1,0 +1,106 @@
+{
+  "client": {
+    "protocol": 754,
+    "gameVersion": "1.16.5",
+    "library": "mineflayer 4.39.1"
+  },
+  "server": {
+    "host": "127.0.0.1",
+    "port": 42998
+  },
+  "username": "RefractBot",
+  "ok": false,
+  "stages": [
+    {
+      "name": "login",
+      "ok": true,
+      "ms": 153,
+      "error": null,
+      "detail": {
+        "entityId": 1,
+        "gameMode": "creative"
+      }
+    },
+    {
+      "name": "spawn",
+      "ok": true,
+      "ms": 86,
+      "error": null,
+      "detail": {
+        "position": {
+          "x": 0,
+          "y": 5,
+          "z": 0
+        },
+        "dimension": "overworld",
+        "gameMode": "creative"
+      }
+    },
+    {
+      "name": "chunks",
+      "ok": true,
+      "ms": 0,
+      "error": null,
+      "detail": {
+        "columns": 36,
+        "blockBelow": "grass_block"
+      }
+    },
+    {
+      "name": "move",
+      "ok": true,
+      "ms": 2299,
+      "error": null,
+      "detail": {
+        "from": {
+          "x": 0,
+          "y": 5,
+          "z": 0
+        },
+        "to": {
+          "x": 3.2930180479148956,
+          "y": 5,
+          "z": -4.3709480479492413e-13
+        },
+        "moved": 3.29,
+        "forcedMoves": []
+      }
+    },
+    {
+      "name": "chat",
+      "ok": true,
+      "ms": 2,
+      "error": null,
+      "detail": {
+        "sent": "refract-926418",
+        "received": "<RefractBot> refract-926418"
+      }
+    },
+    {
+      "name": "blocks",
+      "ok": true,
+      "ms": 50,
+      "error": null,
+      "detail": {
+        "broke": "grass_block",
+        "at": {
+          "x": 5,
+          "y": 4,
+          "z": -1
+        },
+        "placed": "dirt"
+      }
+    },
+    {
+      "name": "inventory",
+      "ok": false,
+      "ms": 5006,
+      "error": "Server didn't respond to transaction for clicking on slot 36 on window with id 0.",
+      "detail": null
+    }
+  ],
+  "parseErrors": [],
+  "handlerErrors": [],
+  "kicked": null,
+  "ended": "done"
+}

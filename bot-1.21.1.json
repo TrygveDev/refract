@@ -1,0 +1,123 @@
+{
+  "client": {
+    "protocol": 767,
+    "gameVersion": "1.21.1",
+    "library": "mineflayer 4.39.1"
+  },
+  "server": {
+    "host": "127.0.0.1",
+    "port": 43001
+  },
+  "username": "RefractBot",
+  "ok": false,
+  "stages": [
+    {
+      "name": "login",
+      "ok": true,
+      "ms": 223,
+      "error": null,
+      "detail": {
+        "entityId": 1,
+        "gameMode": "survival"
+      }
+    },
+    {
+      "name": "spawn",
+      "ok": true,
+      "ms": 119,
+      "error": null,
+      "detail": {
+        "position": {
+          "x": 24,
+          "y": 5,
+          "z": 21
+        },
+        "dimension": "overworld",
+        "gameMode": "survival"
+      }
+    },
+    {
+      "name": "chunks",
+      "ok": true,
+      "ms": 0,
+      "error": null,
+      "detail": {
+        "columns": 36,
+        "blockBelow": "grass_block"
+      }
+    },
+    {
+      "name": "move",
+      "ok": true,
+      "ms": 2318,
+      "error": null,
+      "detail": {
+        "from": {
+          "x": 24,
+          "y": 5,
+          "z": 21
+        },
+        "to": {
+          "x": 24,
+          "y": 5,
+          "z": 24.33591873012478
+        },
+        "moved": 3.34,
+        "forcedMoves": [
+          {
+            "x": 24,
+            "y": 5,
+            "z": 21,
+            "fromStart": 0
+          }
+        ]
+      }
+    },
+    {
+      "name": "chat",
+      "ok": true,
+      "ms": 1,
+      "error": null,
+      "detail": {
+        "sent": "refract-440308",
+        "received": "<RefractBot> refract-440308"
+      }
+    },
+    {
+      "name": "blocks",
+      "ok": false,
+      "ms": 972,
+      "error": "1 packet parse or handler errors during this stage",
+      "detail": {
+        "broke": "grass_block",
+        "at": {
+          "x": 26,
+          "y": 4,
+          "z": 24
+        },
+        "placed": "dirt"
+      }
+    },
+    {
+      "name": "inventory",
+      "ok": false,
+      "ms": 0,
+      "error": "skipped: an earlier stage failed",
+      "detail": null
+    }
+  ],
+  "parseErrors": [
+    {
+      "kind": "trailing bytes",
+      "state": "play",
+      "id": 104,
+      "name": "sound_effect",
+      "size": 42,
+      "read": 32,
+      "error": "10 bytes left over"
+    }
+  ],
+  "handlerErrors": [],
+  "kicked": null,
+  "ended": "done"
+}

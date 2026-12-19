@@ -137,7 +137,8 @@ export function loadVersion (v, { prefer = 'minecraft-data' } = {}) {
       let md = null
       try { md = minecraftData(gv) } catch { md = null }
       if (md && md.protocol && md.version && md.version.version === protocol) {
-        return { protocol, gameVersion, source: 'minecraft-data', dataName: md.version.minecraftVersion, protocolJson: md.protocol }
+        // A copy: minecraft-protocol, in the same process, may change minecraft-data's object.
+        return { protocol, gameVersion, source: 'minecraft-data', dataName: md.version.minecraftVersion, protocolJson: structuredClone(md.protocol) }
       }
     }
     return null

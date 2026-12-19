@@ -1,0 +1,117 @@
+{
+  "client": {
+    "protocol": 758,
+    "gameVersion": "1.18.2",
+    "library": "mineflayer 4.39.1"
+  },
+  "server": {
+    "host": "127.0.0.1",
+    "port": 42999
+  },
+  "username": "RefractBot",
+  "ok": true,
+  "stages": [
+    {
+      "name": "login",
+      "ok": true,
+      "ms": 162,
+      "error": null,
+      "detail": {
+        "entityId": 1,
+        "gameMode": "creative"
+      }
+    },
+    {
+      "name": "spawn",
+      "ok": true,
+      "ms": 122,
+      "error": null,
+      "detail": {
+        "position": {
+          "x": 24,
+          "y": 5,
+          "z": 28
+        },
+        "dimension": "overworld",
+        "gameMode": "creative"
+      }
+    },
+    {
+      "name": "chunks",
+      "ok": true,
+      "ms": 0,
+      "error": null,
+      "detail": {
+        "columns": 36,
+        "blockBelow": "grass_block"
+      }
+    },
+    {
+      "name": "move",
+      "ok": true,
+      "ms": 2314,
+      "error": null,
+      "detail": {
+        "from": {
+          "x": 24,
+          "y": 5,
+          "z": 28
+        },
+        "to": {
+          "x": 24,
+          "y": 5,
+          "z": 31.33591873012478
+        },
+        "moved": 3.34,
+        "forcedMoves": [
+          {
+            "x": 24,
+            "y": 5,
+            "z": 28,
+            "fromStart": 0
+          }
+        ]
+      }
+    },
+    {
+      "name": "chat",
+      "ok": true,
+      "ms": 1,
+      "error": null,
+      "detail": {
+        "sent": "refract-185655",
+        "received": "<RefractBot> refract-185655"
+      }
+    },
+    {
+      "name": "blocks",
+      "ok": true,
+      "ms": 47,
+      "error": null,
+      "detail": {
+        "broke": "grass_block",
+        "at": {
+          "x": 26,
+          "y": 4,
+          "z": 31
+        },
+        "placed": "dirt"
+      }
+    },
+    {
+      "name": "inventory",
+      "ok": true,
+      "ms": 1013,
+      "error": null,
+      "detail": {
+        "from": 36,
+        "to": 9,
+        "item": "dirt"
+      }
+    }
+  ],
+  "parseErrors": [],
+  "handlerErrors": [],
+  "kicked": null,
+  "ended": "done"
+}

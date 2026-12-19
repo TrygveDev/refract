@@ -102,10 +102,14 @@ export function startProcess (cmd, args, { cwd, env, logFile, onLine, label = cm
     lines,
     alive,
     kill: () => killTree(child),
-    /** Calls `gentle()` (such as writing "stop"), waits up to `graceMs`, then kills. */
+    /**
+     * Calls `gentle()` (such as writing "stop"), waits up to `graceMs`, then kills. With no
+     * `gentle`, sends SIGTERM on Linux and macOS; Windows has no such signal, so the process is
+     * killed at once there.
+     */
     async stop (graceMs = 15000, gentle = null) {
       if (!alive()) return exited
-      if (gentle) { try { gentle(child) } catch {} }
+      if (gentle) { try { gentle(child) } catch {} } else if (process.platform === 'win32') { killTree(child); return exited } else { try { child.kill('SIGTERM') } catch {} }
       const timer = new Promise(resolve => setTimeout(() => resolve('timeout'), graceMs))
       if (await Promise.race([exited, timer]) === 'timeout') killTree(child)
       return exited
