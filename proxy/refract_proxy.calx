@@ -1,0 +1,44 @@
+/// refract_proxy <config.toml>
+///
+/// Starts the proxy with the configuration in the file, and runs until it is stopped with
+/// Ctrl+C or a termination signal, when it kicks every player and closes every connection.
+module refract_proxy
+
+import config.{load_config}
+import host.{Proxy}
+import std.cli.{cli}
+import std.process.{exit}
+import std.signal.{handle}
+
+/// Lets clients of other Minecraft versions join a Calcite server.
+@cli(name: "refract_proxy")
+struct Args {
+    /// The configuration file; example.toml shows every setting.
+    @positional
+    config: String
+}
+
+fn main() {
+    let args = Args.parse()
+    let config = match load_config(args.config) {
+        ok(c) => c,
+        err(e) => {
+            eprintln("refract_proxy: {e}")
+            exit(2)
+        },
+    }
+    let listen = config.listen.to_string()
+    let backend = config.backend.to_string()
+    let online = config.online_mode
+    handle()
+    var proxy = match Proxy.new(config) {
+        ok(p) => p,
+        err(e) => {
+            eprintln("refract_proxy: {e}")
+            exit(1)
+        },
+    }
+    println("[refract] listening on {listen} (port {proxy.port}), backend {backend}, online mode {online}")
+    proxy.run()
+    println("[refract] stopped")
+}
