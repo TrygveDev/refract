@@ -8,3 +8,4 @@
 # Those steps have no sound table; see docs/dev/MAPPINGS.md.
 
 borrow 108 block,item,entity_type,object_type,particle,effect,enchantment,biome 109 -- minecraft-data has no 1.9.1 folder; 1.9.2 (109) was a bugfix release with the same registries
+borrow 485 block,item,entity_type,particle,effect,enchantment,biome 490 -- minecraft-data has no 1.14.2 folder; 1.14.1 (480) and 1.14.3 (490) have identical lists in every one of these registries, so the bugfix release between them is taken to have them too

@@ -4,4 +4,4 @@
 /// the format; `lookup.calx` reads it.
 module mappings.data
 
-pub const BYTES: [u8; 62186] = embed("mappings.bin")
+pub const BYTES: [u8; 62725] = embed("mappings.bin")

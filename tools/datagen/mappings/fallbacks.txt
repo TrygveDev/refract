@@ -294,6 +294,44 @@ fallback block water_cauldron | lava_cauldron | powder_snow_cauldron -> cauldron
 fallback block frosted_ice -> ice
 fallback block void_air | cave_air -> air
 
+# Items first where the block rule below would give an item that means something else.
+fallback item turtle_egg -> egg
+fallback item structure_void -> barrier
+fallback item kelp | dried_kelp | seagrass | sea_pickle -> wheat_seeds
+fallback item beetroot -> carrot
+fallback item beetroot_seeds | torchflower_seeds | pitcher_pod -> wheat_seeds
+fallback item beetroot_soup -> mushroom_stew
+fallback item chorus_fruit | popped_chorus_fruit -> apple
+fallback item dragon_breath -> glass_bottle
+fallback item elytra -> leather_chestplate -- worn in the chest slot
+fallback item end_crystal -> ender_eye
+fallback item shulker_shell -> purple_dye
+fallback item lingering_potion | splash_potion -> potion
+fallback item spectral_arrow | tipped_arrow -> arrow
+fallback item glow_item_frame -> item_frame
+fallback item warped_fungus_on_a_stick -> carrot_on_a_stick
+fallback item blue_egg | brown_egg -> egg
+fallback item resin_brick -> brick
+fallback item pottery_shard_* -> brick -- 1.19.4's experimental shards are fired clay
+fallback item ~spear -> sword -- 1.21.11 spears are melee weapons of the same tiers
+fallback item ~nautilus -> horse -- nautilus armour is the nautilus's horse armour
+fallback item netherite_horse_armor -> diamond_horse_armor
+
+# More blocks older versions lack.
+fallback block kelp | kelp_plant | seagrass | tall_seagrass -> water -- they grow under water; before 1.13 a block can't be both
+fallback block *_coral | *_coral_fan | *_coral_wall_fan -> dead_bush | poppy
+fallback block sea_pickle -> water
+fallback block turtle_egg -> air
+fallback block structure_void -> air
+fallback block beetroots -> wheat
+fallback block end_gateway -> end_portal
+fallback block campfire | soul_campfire -> fire | torch
+fallback block candle_cake -> cake
+fallback block copper_torch -> torch
+fallback block copper_wall_torch -> wall_torch | torch
+fallback block golden_dandelion -> dandelion
+fallback block potted_* -> flower_pot
+
 # Last resorts for blocks and items.
 fallback block @default-empty -> air
 fallback block @default -> stone
@@ -347,6 +385,14 @@ fallback entity_type *_minecart -> minecart
 fallback entity_type *_arrow -> arrow
 fallback entity_type trident -> arrow
 fallback entity_type *_fireball -> small_fireball | fireball
+fallback entity_type illusion_illager | illusioner -> illusioner | illusion_illager | evocation_illager | vindication_illager | Witch
+fallback entity_type mannequin -> armor_stand -- a posable player-shaped figure
+fallback entity_type nautilus | zombie_nautilus -> squid
+fallback entity_type evocation_illager | vindication_illager -> Witch | witch
+fallback entity_type Mob | Monster -> Pig | pig -- abstract IDs 48 and 49 before 1.11; never spawned
+# From 1.11 on minecraft-data lists every entity type, objects too; before, only mobs. The mob
+# spawn packet never carries these, so they only need some valid ID.
+fallback entity_type item | xp_orb | area_effect_cloud | egg | leash_knot | painting | arrow | snowball | fireball | small_fireball | ender_pearl | eye_of_ender_signal | potion | xp_bottle | item_frame | wither_skull | tnt | falling_block | fireworks_rocket | firework_rocket | spectral_arrow | shulker_bullet | dragon_fireball | armor_stand | evocation_fangs | commandblock_minecart | boat | minecart | chest_minecart | furnace_minecart | tnt_minecart | hopper_minecart | spawner_minecart | llama_spit | ender_crystal | fishing_bobber | lightning_bolt | player | Shulker -> Pig | pig -- not a mob; see above
 fallback entity_type @default -> pig | Pig
 
 # Objects (before 1.14). minecraft-data names them inconsistently, so these go by every name it
@@ -355,6 +401,7 @@ fallback object_type Arrow | arrow | tipped_arrow | spectral_arrow -> arrow | Ar
 fallback object_type FallingSand | falling_block | falling_objects -> falling_block | FallingSand | falling_objects
 fallback object_type MinecartRideable | minecart -> minecart | MinecartRideable
 fallback object_type trident -> arrow | tipped_arrow | Arrow
+fallback object_type Dragon_Fireball | dragon_fireball -> fireball | Fireball
 fallback object_type @default -> snowball | Snowball
 
 # Particles.
@@ -383,6 +430,13 @@ fallback particle snowflake -> item_snowball | snowballpoof
 fallback particle ambient_entity_effect -> entity_effect | mobSpellAmbient
 fallback particle infested | raid_omen | trial_omen | ominous_spawning | vault_connection | firefly -> effect | spell
 fallback particle item_cobweb | block_crumble -> item | iconcrack
+fallback particle damageIndicator | sweepAttack -> crit
+fallback particle dragonbreath -> portal
+fallback particle endRod -> fireworksSpark
+fallback particle fallingdust -> reddust
+fallback particle totem -> happyVillager
+fallback particle light -> block_marker | barrier
+fallback particle pause_mob_growth | reset_mob_growth -> happy_villager
 fallback particle @default -> poof | explode
 
 # Sounds.
@@ -402,6 +456,10 @@ fallback sound *.open -> block.chest.open
 fallback sound *.close -> block.chest.close
 fallback sound music_disc.* -> music_disc.13 | record.13
 fallback sound music.* -> music.game
+fallback sound ambient.* -> ambient.cave
+fallback sound block.note_block.* -> block.note_block.harp | block.note.harp
+fallback sound *.click_on -> block.wooden_button.click_on
+fallback sound *.click_off -> block.wooden_button.click_off
 fallback sound @default -> ui.button.click
 
 # Effects. minecraft-data names them in CamelCase.
@@ -415,6 +473,7 @@ fallback effect WindCharged | Weaving | Oozing | Infested -> Weakness
 fallback effect Glowing | Levitation -> Speed
 fallback effect Luck -> Regeneration
 fallback effect Unluck | BadLuck -> Weakness
+fallback effect BreathOfTheNautilus -> WaterBreathing
 fallback effect @default -> Speed
 
 # Enchantments.
@@ -425,6 +484,8 @@ fallback enchantment density | breach | wind_burst -> sharpness
 fallback enchantment sweeping_edge -> sweeping
 fallback enchantment sweeping -> sweeping_edge
 fallback enchantment frost_walker | mending | binding_curse | vanishing_curse -> unbreaking
+fallback enchantment sweeping_edge | sweeping -> sharpness -- before 1.11 neither exists
+fallback enchantment lunge -> knockback
 fallback enchantment @default -> unbreaking
 
 # Biomes.
@@ -474,4 +535,5 @@ fallback biome bamboo_jungle -> jungle
 fallback biome soul_sand_valley | crimson_forest | warped_forest | basalt_deltas -> nether_wastes | nether
 fallback biome nether_wastes -> nether
 fallback biome end_barrens | end_highlands | end_midlands | small_end_islands -> the_end
+fallback biome the_void -> the_end
 fallback biome @default -> plains

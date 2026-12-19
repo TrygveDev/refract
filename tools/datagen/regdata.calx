@@ -123,6 +123,19 @@ fn grow(s: mut Space, n: usize) {
     }
 }
 
+/// A plain registry of these names, IDs in order; for tests.
+pub fn space_of(names: List<str>) -> Space {
+    var s = empty_space(String("test"), false)
+    grow(mut s, names.len())
+    for (i, n) in names.enumerate() {
+        s.names[i] = String(n)
+        s.real[i] = true
+        s.target[i] = true
+    }
+    finish(mut s)
+    return s
+}
+
 /// Fills `index` and `default` from the targets, after the names are in.
 fn finish(s: mut Space) {
     for i in 0usize..s.names.len() {
@@ -295,7 +308,11 @@ fn numeric_ids(path: Found) -> SortedMap<i32, String> ! Error {
 /// the IDs this version's file has. A meta legacy.json doesn't list takes the name of the ID's
 /// lowest listed meta, so that it maps somewhere sensible, but is never chosen as a target.
 pub fn read_numeric(path: Found, legacy: SortedMap<i32, String>, blocks: bool) -> Space ! Error {
-    let ids = try numeric_ids(path)
+    var ids = try numeric_ids(path)
+    // ID 0 is air for items too, but items.json lists it only from 1.19 on.
+    if not ids.contains(0) {
+        ids.insert(0, String("air"))
+    }
     var s = empty_space(path.origin.copy(), true)
     var top: i32 = 0
     for (id, _) in ids {

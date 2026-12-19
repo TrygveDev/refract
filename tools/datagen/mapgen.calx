@@ -8,7 +8,7 @@ import emit.{HEADER}
 import mapbuild.{Built, build, find_key, refine_up}
 import mapfmt.{Entry, data_source, encode}
 import maprules.{Rules, parse_rules}
-import regdata.{BLOCK, BLOCK_STATE, FILES, add_air, FLATTENING, Found, ITEM, Legacy, NO_OBJECTS, OBJECT_TYPE, REGISTRIES, SOUND, Space, find_file, read_legacy, read_numeric, read_plain, read_states}
+import regdata.{BLOCK, BLOCK_STATE, FILES, add_air, FLATTENING, Found, ITEM, Legacy, NO_OBJECTS, OBJECT_TYPE, REGISTRIES, SOUND, Space, find_file, read_legacy, space_of, read_numeric, read_plain, read_states}
 import report.{step_name}
 import sources.{PROTOCOLS, game_versions}
 
@@ -119,6 +119,19 @@ fn load(i: usize, mcdata: String, supplement: String, paths: Json, versions: Lis
     return out
 }
 
+/// The state that stands for numeric block `id`: its first meta whose flattened name is the
+/// block's own name (so `torch` is the standing torch, meta 5, not the wall torch of meta 1),
+/// else meta 0.
+fn numeric_rep(st: Space, name: String, id: usize) -> i32 {
+    for meta in 0usize..16 {
+        let k = id * 16 + meta
+        if k < st.names.len() and st.target[k] and st.names[k] == name {
+            return i32.wrap(k)
+        }
+    }
+    return i32.wrap(id * 16)
+}
+
 /// The block table, from the block state table: a block goes to the block of the state its
 /// default state maps to.
 fn derive_blocks(states: List<i32>, src_st: Space, dst_st: Space, src_b: Space, dst_b: Space) -> Built {
@@ -131,7 +144,7 @@ fn derive_blocks(states: List<i32>, src_st: Space, dst_st: Space, src_b: Space, 
             b.holes += 1
             continue
         }
-        let rep: i32 = if src_st.numeric { i32.wrap(id * 16) } else { src_st.default.get(src_b.names[id]) ?? -1 }
+        let rep: i32 = if src_st.numeric { numeric_rep(src_st, src_b.names[id], id) } else { src_st.default.get(src_b.names[id]) ?? -1 }
         if rep < 0 or usize.wrap(rep) >= states.len() {
             b.table.push(0)
             b.notes.push("block `{src_b.names[id]}` has no state; mapped to 0")
@@ -179,6 +192,46 @@ fn build_pair(reg: usize, lo: Space, hi: Space, step: String, rules: Rules) -> (
         refine_up(mut up, down.table, lo, hi)
     }
     return (up, down)
+}
+
+/// Checks a table before it is written: every source ID goes to a real destination ID (or to 0,
+/// for an ID that is nothing), and every source entry whose name the destination also has goes
+/// to an entry of that name, unless a hand override says otherwise. Object types are left out of
+/// the second check: minecraft-data names them unreliably, so they map by ID.
+pub fn verify(table: List<i32>, src: Space, dst: Space, reg: usize, step: String, down: bool, rules: Rules) ! Error {
+    var bad: List<String> = []
+    let way = if down { "down" } else { "up" }
+    if table.len() != src.names.len() {
+        fail "{step} {REGISTRIES[reg]} {way}: {table.len()} entries for {src.names.len()} source IDs"
+    }
+    var overridden = SortedSet<String>()
+    for o in rules.overrides {
+        if o.step == step and o.reg == reg and o.down == down {
+            let (n, _) = o.src.split_once("[") ?? (o.src.copy(), String())
+            overridden.insert(n)
+        }
+    }
+    for (id, t) in table.enumerate() {
+        if t < 0 or usize.wrap(t) >= dst.names.len() or not (dst.real[usize.wrap(t)] or t == 0) {
+            bad.push("{id} goes to {t}, which is not an ID of the destination")
+            continue
+        }
+        let n = src.names[id].copy()
+        // Across the flattening a numeric block keeps its pre-1.13 name, which can mean another
+        // block after it: 1.12's `grass` is 1.13's `grass_block`, its `pumpkin` 1.13's
+        // `carved_pumpkin`.
+        let flattening = reg == BLOCK and src.numeric != dst.numeric
+        if n.is_empty() or not src.real[id] or reg == OBJECT_TYPE or flattening or overridden.contains(n) {
+            continue
+        }
+        if dst.index.contains(n) and dst.names[usize.wrap(t)] != n {
+            bad.push("{id} `{n}` goes to {t} `{dst.names[usize.wrap(t)]}`, though the destination has `{n}`")
+        }
+    }
+    if not bad.is_empty() {
+        let shown = bad.len().min(10usize)
+        fail "{step} {REGISTRIES[reg]} {way}: {bad.len()} bad entries:\n  {bad[0..shown].join("\n  ")}"
+    }
 }
 
 fn plural(n: usize, one: str, many: str) -> String {
@@ -333,6 +386,8 @@ pub fn generate_mappings(root: String, mcdata: String, supplement: String) -> Ma
             }
             try apply_overrides(mut up, rules, step, reg, false, a, b)
             try apply_overrides(mut down, rules, step, reg, true, b, a)
+            try verify(up.table, a, b, reg, step, false, rules)
+            try verify(down.table, b, a, reg, step, true, rules)
             if reg == BLOCK_STATE {
                 states = some((up.table.copy(), down.table.copy()))
             }
@@ -355,4 +410,46 @@ pub fn generate_mappings(root: String, mcdata: String, supplement: String) -> Ma
     let bin = encode(protocols, entries)
     files.insert(String(DATA_PATH), data_source(bin.len(), HEADER))
     return MapOut { files, bin, notes }
+}
+
+fn fails(t: List<i32>, lo: Space, hi: Space, rules: Rules) -> bool {
+    match verify(t, lo, hi, ITEM, String("s001_002"), false, rules) {
+        ok => return false,
+        err(_) => return true,
+    }
+}
+
+@test
+fn verify_catches_a_wrong_entry() {
+    let lo = space_of(["air", "stone", "dirt"])
+    let hi = space_of(["air", "dirt", "stone", "granite"])
+    var rules = Rules.new()
+    parse_rules(mut rules, "t", "fallback item @default -> stone\n")!
+    let (up, down) = build_pair(ITEM, lo, hi, String("s001_002"), rules)!
+    assert(up.table == [0, 2, 1] and down.table == [0, 2, 1, 1])
+    assert(fails([0, 1, 1], lo, hi, rules))
+    assert(fails([0, 2, 9], lo, hi, rules))
+    assert(not fails([0, 2, 1], lo, hi, rules))
+}
+
+@test
+fn overrides_win() {
+    let lo = space_of(["air", "stone", "dirt"])
+    let hi = space_of(["air", "dirt", "stone", "granite"])
+    let step = String("s001_002")
+    var rules = Rules.new()
+    parse_rules(mut rules, "t", "fallback item @default -> stone\noverride s001_002 item down granite -> dirt -- test\n")!
+    let (up, d) = build_pair(ITEM, lo, hi, step, rules)!
+    var down = d
+    assert(down.table == [0, 2, 1, 1])
+    apply_overrides(mut down, rules, step, ITEM, true, hi, lo)!
+    assert(up.table == [0, 2, 1] and down.table == [0, 2, 1, 2])
+    assert(down.overrides.len() == 1)
+    assert(not fails(up.table, lo, hi, rules))
+    var bad = Rules.new()
+    parse_rules(mut bad, "t", "override s001_002 item down basalt -> dirt -- test\n")!
+    match apply_overrides(mut down, bad, step, ITEM, true, hi, lo) {
+        ok => panic("an override of a missing name was accepted"),
+        err(_) => {},
+    }
 }
