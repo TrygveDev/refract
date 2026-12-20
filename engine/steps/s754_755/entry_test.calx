@@ -319,11 +319,19 @@ fn settings_say_text_isnt_filtered() {
 }
 
 @test
-fn a_click_reports_no_changed_slots() {
+fn a_click_reports_no_changed_slots_and_is_accepted() {
     var t = translator()
     // Window 0, slot 36, left button, click number 1, pick up, the stone the client saw there.
-    let got = up(mut t, "window_click", String("0000240000010001010100"))
-    assert(got == ["{sb("window_click")}:00002400000000"], "{got}")
+    var out = Output.new()
+    match t.serverbound(id_of(754, Bound.Serverbound, "window_click"), from_hex(String("0000240000010001010100")), mut out) {
+        Routed.Forward(_) => panic("forwarded"),
+        Routed.Translated => {},
+    }
+    let server = sent(out, false)
+    assert(server == ["{sb("window_click")}:00002400000000"], "{server}")
+    // The client hears that click 1 of window 0 was accepted, as a 1.16.5 server would say.
+    let client = sent(out, true)
+    assert(client == ["{cb("transaction")}:00000101"], "{client}")
 }
 
 @test

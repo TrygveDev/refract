@@ -94,7 +94,7 @@ pub fn step() -> Step {
 
     // Serverbound play.
     t.rewrite<Settings>(down, play, sb, "settings")
-    t.rewrite<WindowClick>(down, play, sb, "window_click")
+    t.custom<WindowClick>(down, play, sb, "window_click")
     t.custom<Transaction>(down, play, sb, "transaction")
     t.rewrite<CreativeSlot>(down, play, sb, "set_creative_slot")
     t.rewrite<EditBook>(down, play, sb, "edit_book")
