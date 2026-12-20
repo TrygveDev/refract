@@ -29,6 +29,7 @@
 module types.v1161
 
 import nbt.tag.{Form, copy}
+import mappings.lookup.{IdMap}
 import types.chunk.{bits_for}
 import types.ids.{Ids}
 import wire.{MAX_STRING, Reader, Writer}
@@ -320,4 +321,101 @@ pub fn pack(w: mut Writer, entries: List<i32>, bits: u8) {
         }
         w.i64(word)
     }
+}
+
+// 1.16.2 to 1.16.1 with no sounds: these tests use none.
+fn down_ids() -> Ids {
+    return match Ids.with_sounds(751, 736, IdMap { map: List<i32>(), dst_len: 0usize }) {
+        ok(ids) => ids,
+        err(e) => panic(e.message()),
+    }
+}
+
+fn read(w: own Writer) -> Reader {
+    return Reader.new(w.into_bytes())
+}
+
+@test
+fn a_direct_section_is_unpacked_mapped_and_packed_again() ! Error {
+    let ids = down_ids()
+    // 4096 entries of 15 bits, four to a long: stone (1) and the lantern's first state (14,890
+    // in 1.16.2, 14,886 in 1.16.1) taking turns.
+    var entries = List<i32>()
+    for i in 0usize..4096usize {
+        entries.push(if i % 2usize == 0usize { 1 } else { 14890 })
+    }
+    var w = Writer.new()
+    w.i16(4096)
+    w.u8(15)
+    pack(mut w, entries, 15u8)
+    var out = Writer.new()
+    var r = read(w)
+    try sections(ids, mut r, mut out)
+    var back = read(out)
+    assert(try back.i16() == 4096i16)
+    assert(try back.u8() == 15u8)
+    let got = try unpack(mut back, 15u8)
+    assert(back.left() == 0usize)
+    assert(got.len() == 4096usize and got[0] == 1 and got[1] == 14886 and got[4095] == 14886)
+}
+
+@test
+fn a_section_of_no_bits_is_refused() {
+    var w = Writer.new()
+    w.i16(0)
+    w.u8(0)
+    var out = Writer.new()
+    var r = read(w)
+    assert(match sections(down_ids(), mut r, mut out) {
+        ok => false,
+        err(_) => true,
+    })
+}
+
+@test
+fn a_particles_block_and_item_are_mapped() ! Error {
+    let ids = down_ids()
+    var w = Writer.new()
+    w.varint(P_BLOCK)
+    w.varint(14890)
+    var out = Writer.new()
+    var r = read(w)
+    try particle(ids, mut r, mut out)
+    var e = Writer.new()
+    e.varint(P_BLOCK)
+    e.varint(14886)
+    assert(out.into_bytes() == e.into_bytes())
+    // The brute's egg (791) is the pig's (789), with no NBT.
+    var item = Writer.new()
+    item.varint(P_ITEM)
+    item.present(true)
+    item.varint(791)
+    item.i8(2)
+    item.u8(0)
+    var out2 = Writer.new()
+    var r2 = read(item)
+    try particle(ids, mut r2, mut out2)
+    var e2 = Writer.new()
+    e2.varint(P_ITEM)
+    e2.present(true)
+    e2.varint(789)
+    e2.i8(2)
+    e2.u8(0)
+    assert(out2.into_bytes() == e2.into_bytes())
+}
+
+@test
+fn other_protocols_are_refused() {
+    let ids = match Ids.with_sounds(736, 735, IdMap { map: List<i32>(), dst_len: 0usize }) {
+        ok(made) => made,
+        err(e) => panic(e.message()),
+    }
+    var w = Writer.new()
+    w.present(false)
+    var out = Writer.new()
+    var r = read(w)
+    assert(match slot(ids, mut r, mut out) {
+        ok => false,
+        err(_) => true,
+    })
 }
