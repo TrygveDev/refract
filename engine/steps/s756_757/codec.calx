@@ -154,10 +154,18 @@ pub fn old_biome(element: Tag) -> Tag {
         }
         out.insert(k.copy(), v.copy())
     }
-    if out.find(String("depth")) == none {
+    var has_depth = false
+    var has_scale = false
+    if let _ = out.find(String("depth")) {
+        has_depth = true
+    }
+    if let _ = out.find(String("scale")) {
+        has_scale = true
+    }
+    if not has_depth {
         out.insert(String("depth"), Tag.Float(DEPTH))
     }
-    if out.find(String("scale")) == none {
+    if not has_scale {
         out.insert(String("scale"), Tag.Float(SCALE))
     }
     return Tag.Compound(out)
