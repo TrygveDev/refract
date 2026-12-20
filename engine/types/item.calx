@@ -31,8 +31,9 @@
 /// registry entry by name) is left out the same way. Either way the stack stays a valid stack.
 module types.item
 
-import nbt.tag.{Form, copy}
+import nbt.tag.{Form, copy, read, write}
 import mappings.lookup.{IdMap}
+import std.nbt.{Tag}
 import types.ids.{Ids, by_name}
 import wire.{MAX_STRING, Reader, Writer, from_hex, to_hex}
 
@@ -823,6 +824,9 @@ impl Items {
             },
             // `TypedEntityData`: the type's registry ID, then the data. Before 773 the data alone.
             ENTITY_DATA => {
+                if self.crosses() {
+                    return try self.data_across(mut r, mut w, false)
+                }
                 if try self.untyped() {
                     try nbt(mut r, mut w)
                     return true
@@ -831,6 +835,9 @@ impl Items {
                 try nbt(mut r, mut w)
             },
             BLOCK_ENTITY_DATA => {
+                if self.crosses() {
+                    return try self.data_across(mut r, mut w, true)
+                }
                 if try self.untyped() {
                     try nbt(mut r, mut w)
                     return true
@@ -894,6 +901,14 @@ impl Items {
                 }
             },
             PROFILE => {
+                if self.crosses() {
+                    if typed_data(self.ids.from) {
+                        try profile_to_plain(mut r, mut w)
+                    } else {
+                        try plain_to_profile(mut r, mut w)
+                    }
+                    return true
+                }
                 if try self.untyped() {
                     try plain_profile(mut r, mut w)
                 } else {
@@ -936,8 +951,47 @@ impl Items {
         return true
     }
 
-    // Whether both sides send the forms before 773 (`typed_data`). Converting between those and
-    // the later forms isn't written.
+    // Whether `entity_data`, `block_entity_data` and `profile` change form between the two sides
+    // (`typed_data`): a map across 1.21.9.
+    fn crosses(self) -> bool {
+        return typed_data(self.ids.from) != typed_data(self.ids.to)
+    }
+
+    // `entity_data`, or `block_entity_data` if `block` is set, across 1.21.9. From 1.21.9 on the
+    // component is the type's registry ID, then the data; before, the data alone, with the type
+    // named in its `id` (minecraft-data `SlotComponent` of 1.21.8 and 1.21.9; that the type
+    // moved out of `id` is inferred). Going down the mapped type is written into `id`, going up
+    // it is taken out of it. A type the other side lacks, or data with no `id` of a type the older
+    // side has, leaves the component out. The names come from `ids.entity_names` and
+    // `ids.block_entity_names`, which the step sets.
+    fn data_across(self, r: mut Reader, w: mut Writer, block: bool) -> bool ! Error {
+        if typed_data(self.ids.from) {
+            let kind = try r.varint()
+            let tag = try read(mut r, Form.Nameless)
+            let to = if block { try self.ids.block_entity(kind) } else { some(try self.ids.entity(kind)) }
+            let k = to else return false
+            var data = LinkedMap<String, Tag>()
+            if let Tag.Compound(m) = tag {
+                data = m
+            }
+            _ = data.remove("id")
+            data.insert(String("id"), Tag.String(try self.ids.type_name(block, k)))
+            write(mut w, Form.Nameless, some(Tag.Compound(data)))
+            return true
+        }
+        let tag = try read(mut r, Form.Nameless)
+        let Tag.Compound(m) = tag else return false
+        var data = m
+        let Tag.String(name) = data.remove("id") else return false
+        let index = try self.ids.type_id(block, name) else return false
+        let to = if block { try self.ids.block_entity(index) } else { some(try self.ids.entity(index)) }
+        let k = to else return false
+        w.varint(k)
+        write(mut w, Form.Nameless, some(Tag.Compound(data)))
+        return true
+    }
+
+    // Whether both sides send the forms before 773 (`typed_data`). `crosses` is checked first.
     fn untyped(self) -> bool ! Error {
         let from = typed_data(self.ids.from)
         if from != typed_data(self.ids.to) {
@@ -1414,6 +1468,54 @@ fn plain_profile(r: mut Reader, w: mut Writer) ! Error {
         if try present(mut r, mut w) {
             try string(mut r, mut w)
         }
+    }
+}
+
+// A `ResolvableProfile` (1.21.9 on, `profile` below) as the plain profile before it
+// (`plain_profile`): a complete profile's UUID and name become the two optional fields, a partial
+// one has them already, and the skin patch is left out (minecraft-data `SlotComponent` of 1.21.8
+// and 1.21.9).
+fn profile_to_plain(r: mut Reader, w: mut Writer) ! Error {
+    if try r.present() {
+        let uuid = try r.bytes(16usize)
+        let name = try r.string(MAX_STRING)
+        w.present(true)
+        w.string(name, MAX_STRING)
+        w.present(true)
+        w.raw(uuid)
+    } else {
+        if try present(mut r, mut w) {
+            try string(mut r, mut w)
+        }
+        if try present(mut r, mut w) {
+            try r.copy_to(mut w, 16usize)
+        }
+    }
+    let n = try list(mut r, mut w)
+    for _ in 0usize..n {
+        try string(mut r, mut w)
+        try string(mut r, mut w)
+        if try present(mut r, mut w) {
+            try string(mut r, mut w)
+        }
+    }
+    var gone = Writer.new()
+    for _ in 0..3 {
+        if try present(mut r, mut gone) {
+            try string(mut r, mut gone)
+        }
+    }
+    if try present(mut r, mut gone) {
+        _ = try varint(mut r, mut gone)
+    }
+}
+
+// A plain profile as a partial `ResolvableProfile` with an empty skin patch.
+fn plain_to_profile(r: mut Reader, w: mut Writer) ! Error {
+    w.present(false)
+    try plain_profile(mut r, mut w)
+    for _ in 0..4 {
+        w.present(false)
     }
 }
 
