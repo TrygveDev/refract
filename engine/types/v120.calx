@@ -106,10 +106,31 @@ fn data_kind(protocol: i32, id: i32) -> usize? {
     return none
 }
 
-/// Copies the data of a particle of type `id` (a source ID: the type was read and written
-/// already, mapped).
-pub fn particle_data(ids: Ids, id: i32, r: mut Reader, w: mut Writer) ! Error {
+/// Whether particle `id` keeps its data as particle `to`, the type it maps to: the data is of
+/// the same kind, or the destination has none and the source's is left out. A fallback can
+/// break this: `dust_plume` (1.20.4, no data) falls back to `dust`, which needs a colour.
+pub fn particle_fits(ids: Ids, id: i32, to: i32) -> bool {
+    let kind = data_kind(ids.from, id)
+    let into = data_kind(ids.to, to)
+    return into == none or into == kind
+}
+
+/// Copies the data of a particle of type `id` (a source ID) that maps to type `to` (the type
+/// was read and written already, mapped). Fails if the two don't fit (`particle_fits`).
+pub fn particle_data(ids: Ids, id: i32, to: i32, r: mut Reader, w: mut Writer) ! Error {
     try check(ids)
+    if not particle_fits(ids, id, to) {
+        fail "particle {id} maps to particle {to}, whose data differ"
+    }
+    if data_kind(ids.to, to) == none {
+        var gone = Writer.new()
+        try data_of(ids, id, mut r, mut gone)
+        return
+    }
+    try data_of(ids, id, mut r, mut w)
+}
+
+fn data_of(ids: Ids, id: i32, r: mut Reader, w: mut Writer) ! Error {
     let kind = data_kind(ids.from, id) else return
     match kind {
         BLOCK | BLOCK_MARKER | FALLING_DUST => w.varint(try ids.state(try r.varint())),
@@ -141,8 +162,17 @@ pub fn particle_data(ids: Ids, id: i32, r: mut Reader, w: mut Writer) ! Error {
 /// Copies a particle written as its type and then its data.
 pub fn particle(ids: Ids, r: mut Reader, w: mut Writer) ! Error {
     let id = try r.varint()
-    w.varint(try ids.particle(id))
-    try particle_data(ids, id, mut r, mut w)
+    let to = try ids.particle(id)
+    w.varint(to)
+    try particle_data(ids, id, to, mut r, mut w)
+}
+
+/// Reads a particle written as its type and then its data, and drops it.
+pub fn skip_particle(ids: Ids, r: mut Reader) ! Error {
+    try check(ids)
+    let id = try r.varint()
+    var gone = Writer.new()
+    try data_of(ids, id, mut r, mut gone)
 }
 
 /// Copies a sound event: an inline one as it is, a registry one mapped.
@@ -256,6 +286,105 @@ pub fn value(ids: Ids, serializer: i32, r: mut Reader, w: mut Writer) ! Error {
     }
 }
 
+const MAX_LIST: usize = 1048576
+
+// An ingredient: the stacks it accepts.
+fn ingredient(ids: Ids, r: mut Reader, w: mut Writer) ! Error {
+    let n = try r.count(MAX_LIST)
+    w.varint(i32.wrap(n))
+    for _ in 0usize..n {
+        try slot(ids, mut r, mut w)
+    }
+}
+
+/// Copies the body of `declare_recipes` (vanilla `update_recipes`): each recipe's
+/// serializer, ID and data, with every stack mapped. The serializers are the same 23 in all
+/// three (registry reports); their data is the same apart from the shaped recipe's order, which
+/// 765 changed: group, category, then the pattern (width, height, ingredients), where 763 and
+/// 764 write width, height, group, category, ingredients (`ShapedRecipe.Serializer` and
+/// `ShapedRecipePattern`, 1.20.1, 1.20.2 and 1.20.4 jars).
+pub fn recipes(ids: Ids, r: mut Reader, w: mut Writer) ! Error {
+    try check(ids)
+    let n = try r.count(MAX_LIST)
+    w.varint(i32.wrap(n))
+    for _ in 0usize..n {
+        let kind = try r.string(MAX_STRING)
+        w.string(kind, MAX_STRING)
+        w.string(try r.string(MAX_STRING), MAX_STRING)
+        try recipe(ids, kind, mut r, mut w)
+    }
+}
+
+fn recipe(ids: Ids, kind: String, r: mut Reader, w: mut Writer) ! Error {
+    if kind == "minecraft:crafting_shaped" {
+        var group = String("")
+        var category = 0
+        if ids.from >= 765 {
+            group = try r.string(MAX_STRING)
+            category = try r.varint()
+        }
+        let width = try r.varint()
+        let height = try r.varint()
+        if width < 0 or height < 0 or width * height > 9 {
+            fail "shaped recipe of {width} by {height}"
+        }
+        if ids.from < 765 {
+            group = try r.string(MAX_STRING)
+            category = try r.varint()
+        }
+        if ids.to >= 765 {
+            w.string(group, MAX_STRING)
+            w.varint(category)
+        }
+        w.varint(width)
+        w.varint(height)
+        if ids.to < 765 {
+            w.string(group, MAX_STRING)
+            w.varint(category)
+        }
+        for _ in 0..(width * height) {
+            try ingredient(ids, mut r, mut w)
+        }
+        try slot(ids, mut r, mut w)
+        try r.copy_to(mut w, 1usize)
+    } else if kind == "minecraft:crafting_shapeless" {
+        w.string(try r.string(MAX_STRING), MAX_STRING)
+        w.varint(try r.varint())
+        let n = try r.count(MAX_LIST)
+        w.varint(i32.wrap(n))
+        for _ in 0usize..n {
+            try ingredient(ids, mut r, mut w)
+        }
+        try slot(ids, mut r, mut w)
+    } else if kind == "minecraft:smelting" or kind == "minecraft:blasting" or kind == "minecraft:smoking" or kind == "minecraft:campfire_cooking" {
+        w.string(try r.string(MAX_STRING), MAX_STRING)
+        w.varint(try r.varint())
+        try ingredient(ids, mut r, mut w)
+        try slot(ids, mut r, mut w)
+        // Experience, cooking time.
+        try r.copy_to(mut w, 4usize)
+        w.varint(try r.varint())
+    } else if kind == "minecraft:stonecutting" {
+        w.string(try r.string(MAX_STRING), MAX_STRING)
+        try ingredient(ids, mut r, mut w)
+        try slot(ids, mut r, mut w)
+    } else if kind == "minecraft:smithing_transform" {
+        for _ in 0..3 {
+            try ingredient(ids, mut r, mut w)
+        }
+        try slot(ids, mut r, mut w)
+    } else if kind == "minecraft:smithing_trim" {
+        for _ in 0..3 {
+            try ingredient(ids, mut r, mut w)
+        }
+    } else if kind.starts_with("minecraft:crafting_special_") or kind == "minecraft:crafting_decorated_pot" {
+        // The category.
+        w.varint(try r.varint())
+    } else {
+        fail "recipe serializer {kind} doesn't exist in protocol {ids.from}"
+    }
+}
+
 // A component in the same form on both sides: a JSON string, or an NBT tag.
 fn copy_text(ids: Ids, r: mut Reader, w: mut Writer) ! Error {
     if ids.from <= 764 {
@@ -272,6 +401,25 @@ fn particle_data_kinds_follow_the_protocol() {
     assert(data_kind(765, 25) == none)
     assert(data_kind(763, 93) == some(SHRIEK))
     assert(data_kind(765, 96) == some(SHRIEK))
+}
+
+@test
+fn a_fallback_that_needs_data_the_source_lacks_does_not_fit() ! Error {
+    let ids = try Ids.between(765, 764)
+    // dust_plume (98 in 1.20.4, no data) falls back to dust (14 in 1.20.2, a colour and a size);
+    // white_smoke (54) to large_smoke (44), neither with data; dust (14) stays dust.
+    assert(try ids.particle(98) == 14)
+    assert(not particle_fits(ids, 98, 14))
+    assert(particle_fits(ids, 54, try ids.particle(54)))
+    assert(particle_fits(ids, 14, 14))
+    // In the 1.20.4 capture: dust_plume at the origin, count 1.
+    var r = Reader.new([0x62, 1])
+    _ = try r.varint()
+    var w = Writer.new()
+    assert(match particle_data(ids, 98, 14, mut r, mut w) {
+        ok => false,
+        err(_) => true,
+    })
 }
 
 @test
@@ -307,6 +455,26 @@ fn a_registry_sound_is_mapped_and_an_inline_one_kept() ! Error {
     var out = Writer.new()
     try sound(ids, mut inline, mut out)
     assert(out.into_bytes() == [0, 1, 0x61, 1, 0x40, 0, 0, 0])
+}
+
+@test
+fn a_shaped_recipe_takes_the_order_of_its_destination() ! Error {
+    let ids = try Ids.between(765, 764)
+    // One shaped 1x1 recipe "a" of dripstone_block (26 in 1.20.4, 13 in 1.20.2) giving one; no
+    // group, category 0.
+    var head = Writer.new()
+    head.varint(1)
+    head.string(String("minecraft:crafting_shaped"), MAX_STRING)
+    head.string(String("a"), MAX_STRING)
+    let prefix = head.into_bytes()
+    var input = prefix.copy()
+    input.extend([0, 0, 1, 1, 1, 1, 26, 1, 0, 1, 26, 1, 0, 1])
+    var r = Reader.new(input)
+    var w = Writer.new()
+    try recipes(ids, mut r, mut w)
+    var expected = prefix.copy()
+    expected.extend([1, 1, 0, 0, 1, 1, 13, 1, 0, 1, 13, 1, 0, 1])
+    assert(w.into_bytes() == expected)
 }
 
 @test
