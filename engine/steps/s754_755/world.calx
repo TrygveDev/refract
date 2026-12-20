@@ -5,9 +5,10 @@
 /// 1.17 jar), and chunks, light and heightmaps follow them. 1.16.5's world is always y 0 to 255:
 /// 16 sections, light for 18 (one below and one above), heightmaps of 9 bits. Vanilla 1.17's
 /// dimensions are all that shape, but a 1.17 server through newer steps may send a taller one
-/// (1.18's overworld is y -64 to 319). The step shows a 1.16.5 client the part from y 0 to 255:
-/// the sections, light, biomes and block entities outside it go, and heightmaps are counted
-/// from y 0.
+/// (1.18's overworld is y -64 to 319). The step shows a 1.16.5 client the 256 lowest blocks of
+/// the dimension, moved so its lowest block is the client's y 0 (`lift`): the sections, light,
+/// biomes and block entities above go, and every Y the two sides send each other moves by the
+/// same blocks. A world from y 0 doesn't move; one from y -64 shows -64 to 191 as 0 to 255.
 module steps.s754_755.world
 
 import nbt.tag.{Form, copy, read, write}
@@ -15,7 +16,7 @@ import std.nbt.{Tag}
 import steps.s754_755.store.{Store}
 import types.chunk.{bits_for}
 import types.v116
-import wire.{Reader, Writer}
+import wire.{Position, Reader, Writer}
 
 const MAX_LIST: usize = 1048576
 
@@ -177,7 +178,23 @@ pub fn plain(store: Store) -> bool {
     return store.bottom == 0 and store.sections == OLD_SECTIONS
 }
 
-/// Whether block y `y` is in 1.16.5's world.
+/// How many blocks up the step moves the world for a 1.16.5 client: the dimension's lowest
+/// block becomes y 0. Add it to a Y the server sends, take it from one the client sends.
+pub fn lift(store: Store) -> i32 {
+    return -store.bottom * 16
+}
+
+/// A block position packed as both pack it (`BlockPos.asLong`: x, z, then y in the low 12
+/// bits), `by` blocks higher.
+pub fn moved(at: i64, by: i32) -> i64 {
+    if by == 0 {
+        return at
+    }
+    let p = Position.unpack_xzy(at)
+    return Position { x: p.x, y: p.y + by, z: p.z }.pack_xzy()
+}
+
+/// Whether the client's block y `y` is in 1.16.5's world.
 pub fn shown(y: i32) -> bool {
     return y >= 0 and y < OLD_SECTIONS * 16
 }
@@ -216,8 +233,9 @@ pub fn chunk(store: Store, r: mut Reader, w: mut Writer) ! Error {
         if not bit(mask, k) {
             continue
         }
-        let y = store.bottom + k
-        if y >= 0 and y < OLD_SECTIONS {
+        // The client's section: the world's lowest is its 0.
+        let y = k
+        if y < OLD_SECTIONS {
             try v116.section(store.down, mut data, mut out)
             kept = kept | (1 << y)
         } else {
@@ -239,18 +257,14 @@ pub fn chunk(store: Store, r: mut Reader, w: mut Writer) ! Error {
         }
         return
     }
+    let by = lift(store)
     var shown_entities = Writer.new()
     var count = 0
     for _ in 0usize..entities {
         let tag = try read(mut r, Form.Named)
-        var y = 0
-        if let Tag.Compound(fields) = tag {
-            if let Tag.Int(v) = fields.find("y") {
-                y = v
-            }
-        }
+        let y = block_entity_y(tag) + by
         if shown(y) {
-            write(mut shown_entities, Form.Named, tag)
+            write(mut shown_entities, Form.Named, with_y(tag, y))
             count += 1
         }
     }
@@ -258,8 +272,34 @@ pub fn chunk(store: Store, r: mut Reader, w: mut Writer) ! Error {
     w.raw(shown_entities.into_bytes())
 }
 
-// 1,024 biomes, 4 by 4 by 4 blocks each, x fastest, then z, then y, from y 0; rows of 16 a
-// 1.17 world doesn't have repeat its nearest.
+/// The `y` of a block entity's data (`BlockEntity.saveMetadata`: `id`, `x`, `y`, `z`), 0 if it
+/// has none.
+pub fn block_entity_y(tag: Tag?) -> i32 {
+    if let Tag.Compound(fields) = tag {
+        if let Tag.Int(v) = fields.find("y") {
+            return v
+        }
+    }
+    return 0
+}
+
+/// A block entity's data with its `y` set to `y`, if it has one.
+pub fn with_y(tag: own Tag?, y: i32) -> Tag? {
+    let t = tag else return none
+    let Tag.Compound(fields) = t else return some(t)
+    var out = LinkedMap<String, Tag>()
+    for (name, value) in fields {
+        if name == "y" {
+            out.insert(name.copy(), Tag.Int(y))
+        } else {
+            out.insert(name.copy(), value.copy())
+        }
+    }
+    return some(Tag.Compound(out))
+}
+
+// 1,024 biomes, 4 by 4 by 4 blocks each, x fastest, then z, then y, from the world's lowest
+// block; rows of 16 a 1.17 world doesn't have repeat its highest.
 fn write_biomes(store: Store, biomes: List<i32>, w: mut Writer) ! Error {
     let rows = biomes.len() / 16usize
     if rows == 0usize or biomes.len() % 16usize != 0usize {
@@ -273,10 +313,7 @@ fn write_biomes(store: Store, biomes: List<i32>, w: mut Writer) ! Error {
         return
     }
     for row in 0..64 {
-        var from = row - store.bottom * 4
-        if from < 0 {
-            from = 0
-        }
+        var from = row
         if usize.wrap(from) >= rows {
             from = i32.wrap(rows) - 1
         }
@@ -286,18 +323,18 @@ fn write_biomes(store: Store, biomes: List<i32>, w: mut Writer) ! Error {
     }
 }
 
-/// Heightmaps counted from y 0 with 9 bits an entry, as 1.16.5 has them (`Heightmap`, 1.16.5
-/// jar: `BitStorage(9, 256)`), from 1.17's counted from `min_y` with `ceil(log2(height + 1))`
-/// bits (`Heightmap`, 1.17 jar). Both put `64 / bits` entries in a long, none across two.
+/// Heightmaps of 9 bits an entry, as 1.16.5 has them (`Heightmap`, 1.16.5 jar:
+/// `BitStorage(9, 256)`), from 1.17's of `ceil(log2(height + 1))` bits (`Heightmap`, 1.17 jar).
+/// Both count from the world's lowest block, the client's y 0 (`lift`), so a height carries
+/// over, at most 256. Both put `64 / bits` entries in a long, none across two.
 pub fn old_heightmaps(store: Store, heightmaps: own Tag?) -> Tag? {
     let tag = heightmaps else return none
     let Tag.Compound(maps) = tag else return some(tag)
     let bits = usize(bits_for(usize.wrap(store.sections * 16 + 1)))
-    let base = store.bottom * 16
     var out = LinkedMap<String, Tag>()
     for (name, value) in maps {
         if let Tag.LongArray(longs) = value {
-            out.insert(name.copy(), Tag.LongArray(old_heightmap(longs, bits, base)))
+            out.insert(name.copy(), Tag.LongArray(old_heightmap(longs, bits)))
         } else {
             out.insert(name.copy(), value.copy())
         }
@@ -305,7 +342,7 @@ pub fn old_heightmaps(store: Store, heightmaps: own Tag?) -> Tag? {
     return some(Tag.Compound(out))
 }
 
-fn old_heightmap(longs: List<i64>, bits: usize, base: i32) -> List<i64> {
+fn old_heightmap(longs: List<i64>, bits: usize) -> List<i64> {
     let per = 64usize / bits
     let mask = (1i64 << i64.wrap(bits)) - 1i64
     var out = List<i64>()
@@ -316,10 +353,6 @@ fn old_heightmap(longs: List<i64>, bits: usize, base: i32) -> List<i64> {
         var v = 0
         if l < longs.len() {
             v = i32.wrap((longs[l] >> i64.wrap((i % per) * bits)) & mask)
-        }
-        v = v + base
-        if v < 0 {
-            v = 0
         }
         if v > OLD_SECTIONS * 16 {
             v = OLD_SECTIONS * 16
@@ -339,27 +372,27 @@ fn old_heightmap(longs: List<i64>, bits: usize, base: i32) -> List<i64> {
 }
 
 /// `update_light` (vanilla `light_update`): the four bit sets become VarInts and the arrays lose
-/// their two counts (1.16.5 reads one array per set bit). 1.17's bit `j` is the section
-/// `bottom + j - 1`, 1.16.5's bit `i` the section `i - 1`.
-pub fn light(store: Store, r: mut Reader, w: mut Writer) ! Error {
+/// their two counts (1.16.5 reads one array per set bit). Bit `j` is the section `j - 1` from
+/// the world's lowest in both, 1.16.5 having 18.
+pub fn light(r: mut Reader, w: mut Writer) ! Error {
     // Chunk X and Z, trust edges.
     w.varint(try r.varint())
     w.varint(try r.varint())
     try r.copy_to(mut w, 1usize)
     let sky = try r.bitset(MAX_LIST)
     let block = try r.bitset(MAX_LIST)
-    w.varint(old_mask(store, sky))
-    w.varint(old_mask(store, block))
-    w.varint(old_mask(store, try r.bitset(MAX_LIST)))
-    w.varint(old_mask(store, try r.bitset(MAX_LIST)))
-    try arrays(store, sky, mut r, mut w)
-    try arrays(store, block, mut r, mut w)
+    w.varint(old_mask(sky))
+    w.varint(old_mask(block))
+    w.varint(old_mask(try r.bitset(MAX_LIST)))
+    w.varint(old_mask(try r.bitset(MAX_LIST)))
+    try arrays(sky, mut r, mut w)
+    try arrays(block, mut r, mut w)
 }
 
-fn old_mask(store: Store, words: List<i64>) -> i32 {
+fn old_mask(words: List<i64>) -> i32 {
     var mask = 0
     for i in 0..OLD_LIGHT {
-        if bit(words, i - store.bottom) {
+        if bit(words, i) {
             mask = mask | (1 << i)
         }
     }
@@ -367,7 +400,7 @@ fn old_mask(store: Store, words: List<i64>) -> i32 {
 }
 
 // The arrays of the set bits of `mask`, in order; those 1.16.5's mask has, with their lengths.
-fn arrays(store: Store, mask: List<i64>, r: mut Reader, w: mut Writer) ! Error {
+fn arrays(mask: List<i64>, r: mut Reader, w: mut Writer) ! Error {
     let n = try r.count(MAX_LIST)
     var j = -1
     for _ in 0usize..n {
@@ -379,8 +412,7 @@ fn arrays(store: Store, mask: List<i64>, r: mut Reader, w: mut Writer) ! Error {
             }
         }
         let bytes = try r.byte_array(2048usize)
-        let i = j + store.bottom
-        if i >= 0 and i < OLD_LIGHT {
+        if j < OLD_LIGHT {
             w.byte_array(bytes)
         }
     }
@@ -435,11 +467,11 @@ fn a_cave_biome_becomes_a_biome_1_16_5_can_read() {
 }
 
 @test
-fn heightmaps_are_counted_from_y_0() {
-    // A world from y -64, 384 high: 9 bits, 7 to a long. Column 0 at 70 above min_y is y 6;
-    // column 1 at 10 is under y 0, so 0; column 2 at 384 is the top, 256.
+fn heightmaps_are_counted_from_the_lowest_block() {
+    // A world from y -64, 384 high: 9 bits, 7 to a long. Columns at 70 and 10 above min_y
+    // stay, as the client's y 0 is min_y; one at 384, the top, is 256, 1.16.5's top.
     let longs: List<i64> = [70i64 | (10i64 << 9) | (384i64 << 18)]
-    let out = old_heightmap(longs, 9usize, -64)
+    let out = old_heightmap(longs, 9usize)
     assert(out.len() == 37usize, "{out.len()}")
-    assert((out[0] & 511i64) == 6i64 and ((out[0] >> 9) & 511i64) == 0i64 and ((out[0] >> 18) & 511i64) == 256i64)
+    assert((out[0] & 511i64) == 70i64 and ((out[0] >> 9) & 511i64) == 10i64 and ((out[0] >> 18) & 511i64) == 256i64)
 }

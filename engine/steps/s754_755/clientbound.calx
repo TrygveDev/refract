@@ -10,7 +10,7 @@ import steps.s754_755.store.{FALLING_BLOCK, SHULKER, Store, old_custom_stat, old
 import steps.s754_755.world
 import types.v116
 import types.v117.{slot}
-import wire.{MAX_STRING, Position, Writer}
+import wire.{MAX_STRING, Position, Reader, Writer}
 
 const MAX_LIST: usize = 1048576
 
@@ -33,6 +33,18 @@ const STAT_CUSTOM: i32 = 8
 /// position, serializer 10.
 const ATTACH_POS: u8 = 16
 const S_OPTIONAL_BLOCK_POS: i32 = 10
+
+/// Copies an x, a y and a z of `f64`, the y moved up by the world's lift (`world.lift`).
+fn lift_xyz(store: Store, r: mut Reader, w: mut Writer) ! Error {
+    try r.copy_to(mut w, 8usize)
+    w.f64(try r.f64() + f64(world.lift(store)))
+    try r.copy_to(mut w, 8usize)
+}
+
+/// Copies a packed block position, moved up by the world's lift.
+fn lift_at(store: Store, r: mut Reader, w: mut Writer) ! Error {
+    w.i64(world.moved(try r.i64(), world.lift(store)))
+}
 
 /// `login`: the registry codec and the dimension type as 1.16.5 reads them (`world`). The
 /// entities and maps the step knew about belong to the world before.
@@ -81,7 +93,7 @@ pub struct Light {}
 
 impl Handler<Store> for Light {
     fn run(ctx: mut Ctx<Store>) ! Error {
-        try world.light(ctx.store, mut ctx.r, mut ctx.w)
+        try world.light(mut ctx.r, mut ctx.w)
     }
 }
 
@@ -99,8 +111,9 @@ impl Handler<Store> for SpawnEntity {
             ctx.store.kinds.insert(id, kind)
         }
         ctx.w.varint(try ctx.store.down.entity(kind))
-        // Position, pitch, yaw.
-        try ctx.r.copy_to(mut ctx.w, 26usize)
+        try lift_xyz(ctx.store, mut ctx.r, mut ctx.w)
+        // Pitch, yaw.
+        try ctx.r.copy_to(mut ctx.w, 2usize)
         let data = try ctx.r.i32()
         ctx.w.i32(if kind == FALLING_BLOCK { try ctx.store.down.state(data) } else { data })
         ctx.r.copy_rest_to(mut ctx.w)
@@ -123,7 +136,7 @@ impl Handler<Store> for SpawnLiving {
         }
         w.varint(try ctx.store.down.entity(kind))
         let x = try ctx.r.f64()
-        let y = try ctx.r.f64()
+        let y = (try ctx.r.f64()) + f64(world.lift(ctx.store))
         let z = try ctx.r.f64()
         w.f64(x)
         w.f64(y)
@@ -162,18 +175,29 @@ impl Handler<Store> for EntityMetadata {
             }
             ctx.w.u8(index)
             ctx.w.varint(entry.serializer)
-            try v116.value(ctx.store.down, entry.serializer, mut ctx.r, mut ctx.w)
+            if entry.serializer == v116.S_BLOCK_POS {
+                try lift_at(ctx.store, mut ctx.r, mut ctx.w)
+            } else if entry.serializer == v116.S_OPTIONAL_BLOCK_POS {
+                let present = try ctx.r.bool()
+                ctx.w.bool(present)
+                if present {
+                    try lift_at(ctx.store, mut ctx.r, mut ctx.w)
+                }
+            } else {
+                try v116.value(ctx.store.down, entry.serializer, mut ctx.r, mut ctx.w)
+            }
         }
         ctx.w.u8(v116.END)
     }
 }
 
-/// `block_change` (vanilla `block_update`): the block state. One outside 1.16.5's world goes.
+/// `block_change` (vanilla `block_update`): the position and the block state. One outside
+/// 1.16.5's world goes.
 pub struct BlockChange {}
 
 impl Handler<Store> for BlockChange {
     fn run(ctx: mut Ctx<Store>) ! Error {
-        let at = try ctx.r.i64()
+        let at = world.moved(try ctx.r.i64(), world.lift(ctx.store))
         if not world.shown(Position.unpack_xzy(at).y) {
             return
         }
@@ -192,12 +216,12 @@ pub struct MultiBlockChange {}
 impl Handler<Store> for MultiBlockChange {
     fn run(ctx: mut Ctx<Store>) ! Error {
         let section = try ctx.r.i64()
-        let y = i32.wrap((section << 44) >> 44)
+        let y = i32.wrap((section << 44) >> 44) + world.lift(ctx.store) / 16
         if y < 0 or y >= world.OLD_SECTIONS {
             return
         }
         var w = Writer.new()
-        w.i64(section)
+        w.i64((section & ~0xFFFFFi64) | (i64(y) & 0xFFFFFi64))
         try ctx.r.copy_to(mut w, 1usize)
         let n = try ctx.r.count(MAX_LIST)
         w.varint(i32.wrap(n))
@@ -215,7 +239,7 @@ pub struct DiggingAck {}
 
 impl Handler<Store> for DiggingAck {
     fn run(ctx: mut Ctx<Store>) ! Error {
-        try ctx.r.copy_to(mut ctx.w, 8usize)
+        try lift_at(ctx.store, mut ctx.r, mut ctx.w)
         ctx.w.varint(try ctx.store.down.state(try ctx.r.varint()))
         ctx.r.copy_rest_to(mut ctx.w)
     }
@@ -230,7 +254,7 @@ impl Handler<Store> for LevelEvent {
     fn run(ctx: mut Ctx<Store>) ! Error {
         let event = try ctx.r.i32()
         ctx.w.i32(event)
-        try ctx.r.copy_to(mut ctx.w, 8usize)
+        try lift_at(ctx.store, mut ctx.r, mut ctx.w)
         let data = try ctx.r.i32()
         ctx.w.i32(if event == EVENT_BREAK { try ctx.store.down.state(data) } else if event == EVENT_RECORD and data != 0 { try ctx.store.down.item(data) } else { data })
         try ctx.r.copy_to(mut ctx.w, 1usize)
@@ -246,13 +270,15 @@ impl Handler<Store> for LevelParticles {
         let to = try ctx.store.down.particle(id)
         ctx.w.i32(to)
         // Long distance, position, offset, speed and count.
-        try ctx.r.copy_to(mut ctx.w, 45usize)
+        try ctx.r.copy_to(mut ctx.w, 1usize)
+        try lift_xyz(ctx.store, mut ctx.r, mut ctx.w)
+        try ctx.r.copy_to(mut ctx.w, 20usize)
         try v116.particle_data(ctx.store.down, id, to, mut ctx.r, mut ctx.w)
     }
 }
 
 /// `sound_effect` (vanilla `sound`): the event (`store.sounds_down`); one 1.16.5 doesn't have
-/// isn't played.
+/// isn't played. The position is in eighths of a block.
 pub struct Sound {}
 
 impl Handler<Store> for Sound {
@@ -263,8 +289,26 @@ impl Handler<Store> for Sound {
         }
         var w = Writer.new()
         w.varint(to)
-        ctx.r.copy_rest_to(mut w)
+        try lift_sound(ctx.store, mut ctx.r, mut w)
         ctx.to_client("sound_effect", w)
+    }
+}
+
+// The category, then x, y and z in eighths of a block (`i32`), y moved up by the lift.
+fn lift_sound(store: Store, r: mut Reader, w: mut Writer) ! Error {
+    w.varint(try r.varint())
+    try r.copy_to(mut w, 4usize)
+    w.i32(try r.i32() + world.lift(store) * 8)
+    r.copy_rest_to(mut w)
+}
+
+/// `named_sound_effect` (vanilla `custom_sound`): a sound by name, at a position.
+pub struct NamedSound {}
+
+impl Handler<Store> for NamedSound {
+    fn run(ctx: mut Ctx<Store>) ! Error {
+        ctx.w.string(try ctx.r.string(MAX_STRING), MAX_STRING)
+        try lift_sound(ctx.store, mut ctx.r, mut ctx.w)
     }
 }
 
@@ -290,8 +334,10 @@ pub struct Explosion {}
 
 impl Handler<Store> for Explosion {
     fn run(ctx: mut Ctx<Store>) ! Error {
-        // Position and power.
-        try ctx.r.copy_to(mut ctx.w, 16usize)
+        // Position (`f32`) and power.
+        try ctx.r.copy_to(mut ctx.w, 4usize)
+        ctx.w.f32(try ctx.r.f32() + f32.nearest(world.lift(ctx.store)))
+        try ctx.r.copy_to(mut ctx.w, 8usize)
         let n = try ctx.r.count(MAX_LIST)
         ctx.w.i32(i32.wrap(n))
         ctx.r.copy_rest_to(mut ctx.w)
@@ -311,13 +357,27 @@ impl Handler<Store> for Attributes {
     }
 }
 
-/// `position` (vanilla `player_position`): 1.17's last field, whether to dismount, goes.
+/// `position` (vanilla `player_position`): 1.17's last field, whether to dismount, goes. A y
+/// that isn't relative (flag 2, `ClientboundPlayerPositionPacket$RelativeArgument.Y`) moves up
+/// by the lift.
 pub struct PlayerPosition {}
+
+const RELATIVE_Y: i8 = 2
 
 impl Handler<Store> for PlayerPosition {
     fn run(ctx: mut Ctx<Store>) ! Error {
-        // Position, yaw, pitch, flags.
-        try ctx.r.copy_to(mut ctx.w, 33usize)
+        let x = try ctx.r.f64()
+        let y = try ctx.r.f64()
+        let z = try ctx.r.f64()
+        let yaw = try ctx.r.f32()
+        let pitch = try ctx.r.f32()
+        let flags = try ctx.r.i8()
+        ctx.w.f64(x)
+        ctx.w.f64(if (flags & RELATIVE_Y) != 0i8 { y } else { y + f64(world.lift(ctx.store)) })
+        ctx.w.f64(z)
+        ctx.w.f32(yaw)
+        ctx.w.f32(pitch)
+        ctx.w.i8(flags)
         ctx.w.varint(try ctx.r.varint())
         _ = try ctx.r.bool()
     }
@@ -340,8 +400,102 @@ pub struct SpawnPosition {}
 
 impl Handler<Store> for SpawnPosition {
     fn run(ctx: mut Ctx<Store>) ! Error {
-        try ctx.r.copy_to(mut ctx.w, 8usize)
+        try lift_at(ctx.store, mut ctx.r, mut ctx.w)
         _ = ctx.r.rest()
+    }
+}
+
+/// `spawn_entity_experience_orb` (vanilla `add_experience_orb`), `named_entity_spawn` (vanilla
+/// `add_player`), `entity_teleport` (vanilla `teleport_entity`) and `face_player` (vanilla
+/// `player_look_at`): after the first field (and the UUID of a player), a position of `f64`s
+/// whose y moves up by the lift.
+pub struct PositionAfterId {}
+
+impl Handler<Store> for PositionAfterId {
+    fn run(ctx: mut Ctx<Store>) ! Error {
+        ctx.w.varint(try ctx.r.varint())
+        try lift_xyz(ctx.store, mut ctx.r, mut ctx.w)
+        ctx.r.copy_rest_to(mut ctx.w)
+    }
+}
+
+pub struct SpawnPlayer {}
+
+impl Handler<Store> for SpawnPlayer {
+    fn run(ctx: mut Ctx<Store>) ! Error {
+        ctx.w.varint(try ctx.r.varint())
+        try ctx.r.copy_to(mut ctx.w, 16usize)
+        try lift_xyz(ctx.store, mut ctx.r, mut ctx.w)
+        ctx.r.copy_rest_to(mut ctx.w)
+    }
+}
+
+/// `vehicle_move` (vanilla `move_vehicle`): a position of `f64`s first.
+pub struct VehicleMove {}
+
+impl Handler<Store> for VehicleMove {
+    fn run(ctx: mut Ctx<Store>) ! Error {
+        try lift_xyz(ctx.store, mut ctx.r, mut ctx.w)
+        ctx.r.copy_rest_to(mut ctx.w)
+    }
+}
+
+/// `spawn_entity_painting` (vanilla `add_painting`): the block it hangs on, after the ID, UUID
+/// and motive.
+pub struct SpawnPainting {}
+
+impl Handler<Store> for SpawnPainting {
+    fn run(ctx: mut Ctx<Store>) ! Error {
+        ctx.w.varint(try ctx.r.varint())
+        try ctx.r.copy_to(mut ctx.w, 16usize)
+        ctx.w.varint(try ctx.r.varint())
+        try lift_at(ctx.store, mut ctx.r, mut ctx.w)
+        ctx.r.copy_rest_to(mut ctx.w)
+    }
+}
+
+/// `block_break_animation` (vanilla `block_destruction`): the block, after the breaker's ID.
+pub struct BreakAnimation {}
+
+impl Handler<Store> for BreakAnimation {
+    fn run(ctx: mut Ctx<Store>) ! Error {
+        ctx.w.varint(try ctx.r.varint())
+        try lift_at(ctx.store, mut ctx.r, mut ctx.w)
+        ctx.r.copy_rest_to(mut ctx.w)
+    }
+}
+
+/// `open_sign_entity` (vanilla `open_sign_editor`): the sign's block.
+pub struct OpenSign {}
+
+impl Handler<Store> for OpenSign {
+    fn run(ctx: mut Ctx<Store>) ! Error {
+        try lift_at(ctx.store, mut ctx.r, mut ctx.w)
+    }
+}
+
+/// `tile_entity_data` (vanilla `block_entity_data`): the block, and the `y` in its data. One
+/// outside 1.16.5's world goes.
+pub struct BlockEntityData {}
+
+impl Handler<Store> for BlockEntityData {
+    fn run(ctx: mut Ctx<Store>) ! Error {
+        let by = world.lift(ctx.store)
+        let at = world.moved(try ctx.r.i64(), by)
+        if not world.shown(Position.unpack_xzy(at).y) {
+            return
+        }
+        var w = Writer.new()
+        w.i64(at)
+        try ctx.r.copy_to(mut w, 1usize)
+        if by == 0 {
+            ctx.r.copy_rest_to(mut w)
+        } else {
+            let tag = try read(mut ctx.r, Form.Named)
+            let y = world.block_entity_y(tag) + by
+            write(mut w, Form.Named, world.with_y(tag, y))
+        }
+        ctx.to_client("tile_entity_data", w)
     }
 }
 
@@ -529,8 +683,9 @@ pub struct BlockAction {}
 
 impl Handler<Store> for BlockAction {
     fn run(ctx: mut Ctx<Store>) ! Error {
-        // Position, the action's two bytes.
-        try ctx.r.copy_to(mut ctx.w, 10usize)
+        try lift_at(ctx.store, mut ctx.r, mut ctx.w)
+        // The action's two bytes.
+        try ctx.r.copy_to(mut ctx.w, 2usize)
         ctx.w.varint(try ctx.store.down.block(try ctx.r.varint()))
     }
 }

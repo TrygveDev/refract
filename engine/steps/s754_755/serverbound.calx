@@ -4,8 +4,44 @@ module steps.s754_755.serverbound
 
 import step.{Ctx, Handler}
 import steps.s754_755.store.{Store}
+import steps.s754_755.world
 import types.v117.{copy_slot, slot}
 import wire.{Writer}
+
+/// `position`, `position_look` and `vehicle_move`: a position of `f64`s first, whose y moves
+/// down by the world's lift (`world.lift`), as the client's world is that much higher.
+pub struct MovePlayer {}
+
+impl Handler<Store> for MovePlayer {
+    fn run(ctx: mut Ctx<Store>) ! Error {
+        try ctx.r.copy_to(mut ctx.w, 8usize)
+        ctx.w.f64(try ctx.r.f64() - f64(world.lift(ctx.store)))
+        ctx.r.copy_rest_to(mut ctx.w)
+    }
+}
+
+/// `update_sign`, `update_command_block`, `update_structure_block`, `update_jigsaw_block` and
+/// `generate_structure`: a block position first, moved down by the lift.
+pub struct BlockFirst {}
+
+impl Handler<Store> for BlockFirst {
+    fn run(ctx: mut Ctx<Store>) ! Error {
+        ctx.w.i64(world.moved(try ctx.r.i64(), -world.lift(ctx.store)))
+        ctx.r.copy_rest_to(mut ctx.w)
+    }
+}
+
+/// `block_dig`, `block_place` and `query_block_nbt`: a VarInt, then a block position moved down
+/// by the lift.
+pub struct BlockSecond {}
+
+impl Handler<Store> for BlockSecond {
+    fn run(ctx: mut Ctx<Store>) ! Error {
+        ctx.w.varint(try ctx.r.varint())
+        ctx.w.i64(world.moved(try ctx.r.i64(), -world.lift(ctx.store)))
+        ctx.r.copy_rest_to(mut ctx.w)
+    }
+}
 
 /// `settings` (vanilla `client_information`): 1.17 added whether the client filters text, last.
 /// The 1.17 client always sends false (`Minecraft.isTextFilteringEnabled` returns false in the

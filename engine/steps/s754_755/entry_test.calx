@@ -411,26 +411,26 @@ fn a_chunk_of_a_1_16_5_world_keeps_its_bytes_but_its_ids() {
 }
 
 @test
-fn a_taller_world_is_cut_to_y_0_to_255() {
+fn a_taller_world_shows_its_lowest_256_blocks_from_y_0() {
     var t = translator()
     // A world from y -64, 384 high: 24 sections; 1.16.5's dimension has neither key and is 256
     // high.
     let (r, old_r) = respawn(-64, 384)
     assert(down(mut t, "respawn", r) == ["{cb("respawn")}:{old_r}"])
 
-    // Sections 3 (y -16 to -1) and 4 (y 0 to 15) of 24; only the second is in 1.16.5's world,
-    // as its section 0.
+    // Sections 0 (y -64 to -49) and 16 (y 192 to 207) of 24: the client's y 0 is -64, so the
+    // first is its section 0 and the second is above its world.
     var mask = Writer.new()
     mask.varint(1)
-    mask.i64((1i64 << 3) | (1i64 << 4))
-    // A heightmap whose first column is at 70 above y -64, y 6.
+    mask.i64(1i64 | (1i64 << 16))
+    // A heightmap whose first column is at 70 above y -64: 70 for the client too.
     let hm = heightmaps([70i64])
     var want_hm = List<i64>()
-    want_hm.push(6i64)
+    want_hm.push(70i64)
     for _ in 1..37 {
         want_hm.push(0i64)
     }
-    // 1,536 biomes, 16 a row of 4 blocks: row r has biome r. 1.16.5's rows from y 0 are 16 on.
+    // 1,536 biomes, 16 a row of 4 blocks: row r has biome r. The client gets the first 64 rows.
     var biomes = Writer.new()
     biomes.varint(1536)
     for i in 0..1536 {
@@ -439,16 +439,91 @@ fn a_taller_world_is_cut_to_y_0_to_255() {
     var old_biomes = Writer.new()
     old_biomes.varint(1024)
     for i in 0..1024 {
-        old_biomes.varint(16 + i / 16)
+        old_biomes.varint(i / 16)
     }
-    let data = "{one_state_section(1)}{one_state_section(2091)}"
+    let data = "{one_state_section(2091)}{one_state_section(1)}"
     let old = one_state_section(2035)
-    let body = "0000000000000000{to_hex(mask.into_bytes())}{hm}{to_hex(biomes.into_bytes())}{v(i32.wrap(data.len() / 2usize))}{data}02{block_entity(-5)}{block_entity(10)}"
+    // Block entities at y -60, the client's 4, and at 200, above its world.
+    let body = "0000000000000000{to_hex(mask.into_bytes())}{hm}{to_hex(biomes.into_bytes())}{v(i32.wrap(data.len() / 2usize))}{data}02{block_entity(-60)}{block_entity(200)}"
     let got = down(mut t, "map_chunk", body)
-    // The old heightmap: values past the top or below y 0 clamp, so the empty columns are 0.
-    let mut_hm = heightmaps(want_hm)
-    let want = "00000000000000000101{mut_hm}{to_hex(old_biomes.into_bytes())}{v(i32.wrap(old.len() / 2usize))}{old}01{block_entity(10)}"
+    let want = "00000000000000000101{heightmaps(want_hm)}{to_hex(old_biomes.into_bytes())}{v(i32.wrap(old.len() / 2usize))}{old}01{block_entity(4)}"
     assert(got == ["{cb("map_chunk")}:{want}"], "{got[0].len()} {want.len()}")
+}
+
+@test
+fn every_y_moves_with_a_taller_world() {
+    var t = translator()
+    let (r, _) = respawn(-64, 384)
+    _ = down(mut t, "respawn", r)
+    let at = Position { x: 1, y: -60, z: -2 }.pack_xzy()
+    let lifted = Position { x: 1, y: 4, z: -2 }.pack_xzy()
+    // A block: its position, the state mapped (stone is 1 in both).
+    var b = Writer.new()
+    b.i64(at)
+    b.varint(1)
+    var want_b = Writer.new()
+    want_b.i64(lifted)
+    want_b.varint(1)
+    assert(down(mut t, "block_change", to_hex(b.into_bytes())) == ["{cb("block_change")}:{to_hex(want_b.into_bytes())}"])
+    // A block above the client's world goes.
+    var high = Writer.new()
+    high.i64(Position { x: 1, y: 192, z: -2 }.pack_xzy())
+    high.varint(1)
+    assert(down(mut t, "block_change", to_hex(high.into_bytes())).len() == 0usize)
+    // The player's position: y -60 is 4; a relative y (flag 2) stays.
+    var p = Writer.new()
+    p.f64(0.5)
+    p.f64(-60.0)
+    p.f64(0.5)
+    p.f32(0.0)
+    p.f32(0.0)
+    p.i8(0i8)
+    p.varint(7)
+    p.bool(false)
+    var want_p = Writer.new()
+    want_p.f64(0.5)
+    want_p.f64(4.0)
+    want_p.f64(0.5)
+    want_p.f32(0.0)
+    want_p.f32(0.0)
+    want_p.i8(0i8)
+    want_p.varint(7)
+    assert(down(mut t, "position", to_hex(p.into_bytes())) == ["{cb("position")}:{to_hex(want_p.into_bytes())}"])
+    // Sections of a block update: section y -4 is the client's 0.
+    var m = Writer.new()
+    m.i64((5i64 << 42) | (0xFFFFCi64))
+    m.bool(false)
+    m.varint(1)
+    m.varlong((1i64 << 12) | 0x123i64)
+    let got_m = down(mut t, "multi_block_change", to_hex(m.into_bytes()))
+    var want_m = Writer.new()
+    want_m.i64(5i64 << 42)
+    want_m.bool(false)
+    want_m.varint(1)
+    want_m.varlong((1i64 << 12) | 0x123i64)
+    assert(got_m == ["{cb("multi_block_change")}:{to_hex(want_m.into_bytes())}"])
+    // What the client sends goes back down: it stands at its y 4, the server's -60, and digs
+    // its block at 4.
+    var c = Writer.new()
+    c.f64(0.5)
+    c.f64(4.0)
+    c.f64(0.5)
+    c.bool(true)
+    var want_c = Writer.new()
+    want_c.f64(0.5)
+    want_c.f64(-60.0)
+    want_c.f64(0.5)
+    want_c.bool(true)
+    assert(up(mut t, "position", to_hex(c.into_bytes())) == ["{sb("position")}:{to_hex(want_c.into_bytes())}"])
+    var d = Writer.new()
+    d.varint(0)
+    d.i64(lifted)
+    d.i8(1i8)
+    var want_d = Writer.new()
+    want_d.varint(0)
+    want_d.i64(at)
+    want_d.i8(1i8)
+    assert(up(mut t, "block_dig", to_hex(d.into_bytes())) == ["{sb("block_dig")}:{to_hex(want_d.into_bytes())}"])
 }
 
 // A light array of 2,048 bytes of `b`, with its length.
@@ -462,26 +537,26 @@ fn light_array(b: u8) -> String {
 }
 
 @test
-fn light_of_a_taller_world_is_cut_to_18_sections() {
+fn light_of_a_taller_world_keeps_its_lowest_18_sections() {
     var t = translator()
     let (r, _) = respawn(-64, 384)
     _ = down(mut t, "respawn", r)
-    // 1.17's bit j is the section -4 + j - 1: sky light for sections -2, -1, 16 and 17 (bits 3,
-    // 4, 21 and 22), block light for section 0 (bit 5). 1.16.5's bit i is the section i - 1.
+    // Bit j is the section j - 1 from the world's lowest in both: sky light for bits 0, 1, 17
+    // and 18, block light for bit 5. 1.16.5 has bits 0 to 17.
     var w = Writer.new()
     w.varint(0)
     w.varint(0)
     w.bool(true)
     w.varint(1)
-    w.i64((1i64 << 3) | (1i64 << 4) | (1i64 << 21) | (1i64 << 22))
+    w.i64(1i64 | (1i64 << 1) | (1i64 << 17) | (1i64 << 18))
     w.varint(1)
     w.i64(1i64 << 5)
     w.varint(0)
     w.varint(0)
     let head = to_hex(w.into_bytes())
-    let body = "{head}04{light_array(3)}{light_array(4)}{light_array(21)}{light_array(22)}01{light_array(5)}"
+    let body = "{head}04{light_array(0)}{light_array(1)}{light_array(17)}{light_array(18)}01{light_array(5)}"
     let got = down(mut t, "update_light", body)
-    let want = "000001{v(1 | (1 << 17))}{v(2)}0000{light_array(4)}{light_array(21)}{light_array(5)}"
+    let want = "000001{v(1 | 2 | (1 << 17))}{v(1 << 5)}0000{light_array(0)}{light_array(1)}{light_array(17)}{light_array(5)}"
     assert(got == ["{cb("update_light")}:{want}"], "{got[0].len()} {want.len()}")
 }
 
