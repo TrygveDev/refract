@@ -1190,6 +1190,21 @@ impl Items {
                     return wrote
                 }
             }
+            if before_1_21_2(self.ids.from) and before_1_21_2(self.ids.to) and c == POTION_CONTENTS {
+                // 1.21.1's and 1.20.6's `PotionContents`: potion, colour, custom effects, without
+                // the custom name 1.21.2 added.
+                if try present(mut r, mut w) {
+                    _ = try varint(mut r, mut w)
+                }
+                if try present(mut r, mut w) {
+                    try r.copy_to(mut w, 4usize)
+                }
+                let n = try list(mut r, mut w)
+                for _ in 0usize..n {
+                    try potion_effect(self.ids, mut r, mut w)
+                }
+                return true
+            }
             if let wrote = try self.before_770(c, mut r, mut w) {
                 return wrote
             }
@@ -2239,15 +2254,27 @@ impl Items {
             },
             Inline.Painting => {
                 // `PaintingVariant.DIRECT_STREAM_CODEC` (26.1 jar): width and height are VarInts
-                // (minecraft-data says i32), then the asset and two optional components.
+                // (minecraft-data says i32), then the asset and two optional components, the
+                // title and the author, which 1.21.2 added (the 1.21.1 jar has the first three).
                 _ = try varint(mut r, mut w)
                 _ = try varint(mut r, mut w)
                 try string(mut r, mut w)
-                if try present(mut r, mut w) {
-                    try self.text(mut r, mut w)
-                }
-                if try present(mut r, mut w) {
-                    try self.text(mut r, mut w)
+                let names_in = not before_1_21_2(self.ids.from)
+                let names_out = not before_1_21_2(self.ids.to)
+                for _ in 0..2 {
+                    if not names_in {
+                        if names_out {
+                            w.present(false)
+                        }
+                        continue
+                    }
+                    var one = Writer.new()
+                    if try present(mut r, mut one) {
+                        try self.text(mut r, mut one)
+                    }
+                    if names_out {
+                        w.raw(one.into_bytes())
+                    }
                 }
             },
         }
@@ -3179,6 +3206,30 @@ fn modifiers_and_food_cross_1_21() ! Error {
     assert((try run(items_766(767, 766), higher, 0)) == lower)
     // Going up the UUID names the modifier again and the food has no remainder.
     assert((try run(items_766(766, 767), lower, 0)) == "010102000c0100136d696e6563726166743a737072696e74696e673fe000000000000000000114043f800000003fcccccd0000")
+}
+
+@test
+fn potions_of_1_21_1_have_no_name_on_either_side() ! Error {
+    // potion_contents (31 in both): potion 34, colour 255, one effect (1, amplifier 0, 200
+    // ticks, three flags, no hidden effect).
+    let stack = "010101001f012201000000ff010100c80100010100"
+    assert((try run(items_766(767, 766), stack, 0)) == stack)
+    assert((try run(items_766(766, 767), stack, 0)) == stack)
+}
+
+@test
+fn inline_paintings_of_1_21_1_have_no_title_or_author() ! Error {
+    // Width 1, height 2, asset "a", then 1.21.3's absent title and author.
+    let lower = try Items.new(try Ids.between(768, 767))
+    var r = Reader.new(from_hex(String("00010201610000")))
+    var w = Writer.new()
+    try lower.painting(mut r, mut w)
+    assert(to_hex(w.into_bytes()) == "0001020161" and r.left() == 0usize)
+    let higher = try Items.new(try Ids.between(767, 768))
+    var r2 = Reader.new(from_hex(String("0001020161")))
+    var w2 = Writer.new()
+    try higher.painting(mut r2, mut w2)
+    assert(to_hex(w2.into_bytes()) == "00010201610000")
 }
 
 @test
