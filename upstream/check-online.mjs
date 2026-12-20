@@ -31,7 +31,6 @@ import fs from 'node:fs'
 import http from 'node:http'
 import os from 'node:os'
 import path from 'node:path'
-import { execFileSync } from 'node:child_process'
 import { fileURLToPath } from 'node:url'
 import { FLAT_LAYERS, removeDir } from '../tests/harness/lib/backend.js'
 import { runSessionBot } from '../tests/harness/lib/capture.js'
@@ -39,6 +38,7 @@ import { cacheRoot } from '../tests/harness/lib/paths.js'
 import { assertFree, portsFor, waitForPort } from '../tests/harness/lib/ports.js'
 import { startProcess, waitForLine } from '../tests/harness/lib/proc.js'
 import { startSessionServer } from '../tests/harness/lib/session-server.js'
+import { sessionBot } from './bot.mjs'
 
 const here = path.dirname(fileURLToPath(import.meta.url))
 const args = process.argv.slice(2)
@@ -53,60 +53,6 @@ const results = []
 function check (what, ok, detail = '') {
   results.push(ok)
   console.log(`${ok ? 'pass' : 'FAIL'}  ${what}${detail ? `: ${detail}` : ''}`)
-}
-
-function patch (file, from, to) {
-  const text = fs.readFileSync(file, 'utf8')
-  const next = text.replace(from, to)
-  if (next === text) throw new Error(`can't patch ${file}: Calcite's source has changed; update upstream/check-online.mjs`)
-  fs.writeFileSync(file, next)
-}
-
-/** Calcite's session bot with the online-mode key exchange added, as protocol `protocol`. */
-function bot (protocol) {
-  const commit = execFileSync('git', ['-C', calciteSrc, 'rev-parse', '--short', 'HEAD'], { encoding: 'utf8' }).trim()
-  const name = `calcite-session-online-${protocol}-${commit}`
-  const exe = path.join(cacheRoot(), name, process.platform === 'win32' ? 'session.exe' : 'session')
-  if (fs.existsSync(exe)) return exe
-  const src = path.join(cacheRoot(), `${name}-src`)
-  fs.rmSync(src, { recursive: true, force: true })
-  fs.mkdirSync(path.join(src, 'bench'), { recursive: true })
-  fs.cpSync(path.join(calciteSrc, 'src'), path.join(src, 'src'), { recursive: true })
-  fs.cpSync(path.join(calciteSrc, 'bench', 'properties'), path.join(src, 'bench', 'properties'), { recursive: true })
-  fs.copyFileSync(path.join(calciteSrc, 'calx.toml'), path.join(src, 'calx.toml'))
-  const session = path.join(src, 'src', 'rig', 'session.calx')
-  patch(session,
-    'import protocol.login.{ClientboundLoginFinished, FLAG_COMPRESSION, ServerboundHello, ServerboundLoginAcknowledged}',
-    'import protocol.login.{ClientboundKey, ClientboundLoginFinished, FLAG_COMPRESSION, KeySignature, ServerboundHello, ServerboundKey, ServerboundLoginAcknowledged, ServerboundOptionsApplied}\n' +
-    'import auth.session.{SessionKeys, iv_pair, x25519_public_der}\n' +
-    'import std.crypto.{X25519Key}')
-  patch(session, '    compression: i32 = -1\n', '    compression: i32 = -1\n    session_keys: List<SessionKeys> = List<SessionKeys>()\n')
-  patch(session,
-    '                    if name == "setup_compression" {\n                        self.compression = r.varint()!\n',
-    '                    if name == "key" {\n' +
-    '                        let k = ClientboundKey.read(mut r)!\n' +
-    '                        let mine = X25519Key.generate()\n' +
-    '                        let keys = SessionKeys.derive(PROTOCOL_VERSION, k.salt, k.should_authenticate, false, mine, self.name.copy(), k.server_key, k.server_id) ?? panic("the server\'s key doesn\'t read")\n' +
-    '                        self.send(net, packet(ServerboundKey { client_key: x25519_public_der(mine.public_key()), signature: KeySignature { bytes: keys.integrity_digest() } }, State.Login))\n' +
-    '                        self.session_keys.push(keys)\n' +
-    '                    } else if name == "apply_options" {\n' +
-    '                        self.send(net, packet(ServerboundOptionsApplied {}, State.Login))\n' +
-    '                        if not self.session_keys.is_empty() {\n' +
-    '                            let ivs = iv_pair(self.session_keys[0].integrity_digest())\n' +
-    '                            self.codec.start_encryption(self.session_keys[0].stream_a_to_b.copy(), ivs.server_to_client, self.session_keys[0].stream_b_to_a.copy(), ivs.client_to_server)\n' +
-    '                        }\n' +
-    '                    } else if name == "setup_compression" {\n                        self.compression = r.varint()!\n')
-  if (protocol !== 779) {
-    patch(path.join(src, 'src', 'protocol', 'ids.calx'), 'pub const PROTOCOL_VERSION: i32 = 779', `pub const PROTOCOL_VERSION: i32 = ${protocol}`)
-    // 26.4 names a game rule by its identifier, where 26.4.1 sends its ID (docs/steps/diff/s778_779.md).
-    patch(path.join(src, 'src', 'protocol', 'play.calx'),
-      /( {4}fn write\(self, w: mut Writer\) \{\n {8}let rules = builtin_entries\(66\)\n[\s\S]*?w\.refuse\("Game rule \{self\.rule\.to_string\(\)\} isn't registered"\)\n {4}\})/,
-      '    fn write(self, w: mut Writer) {\n        w.string(self.rule.to_string(), 32767)\n        w.string(self.value, 32767)\n    }')
-  }
-  fs.mkdirSync(path.dirname(exe), { recursive: true })
-  console.log(`building Calcite's session bot as protocol ${protocol} with the key exchange into ${exe}`)
-  execFileSync('calx', ['build', '--release', 'src/rig/session.calx', '-o', exe], { cwd: src, stdio: 'inherit' })
-  return exe
 }
 
 /** Mojang's discovery document, pointing at the stand-in session server. */
@@ -223,8 +169,8 @@ if (!fs.existsSync(calcite)) throw new Error('pass --calcite <calcite binary>')
 if (!fs.existsSync(path.join(calciteSrc, 'src', 'rig', 'session.calx'))) throw new Error('pass --calcite-src <calcite checkout>')
 if (!fs.existsSync(bundle)) throw new Error(`no bundle at ${bundle}: run plugin/build.sh first`)
 
-const bot778 = bot(778)
-const bot779 = bot(779)
+const bot778 = sessionBot(calciteSrc, 778)
+const bot779 = sessionBot(calciteSrc, 779)
 const session = await startSessionServer({ port: ports.spare[0] })
 const discovery = await startDiscovery(ports.spare[1], session.url)
 const asked = (name) => session.requests.filter(q => q.username === name && q.serverId).length

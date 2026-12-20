@@ -1,0 +1,155 @@
+/// A probe of the protocol translation calls Calcite added in plugin API 1.3
+/// (`connection_translate`, `CALL_KIND_FRAME`, `connection_state_read` and `_write`,
+/// `connection_disconnect`), run against a real server by `check-frames.mjs`. It is not part of
+/// Refract's plugin: it shows what the calls do, so `upstream/README.md` can say what was seen.
+///
+/// - A client that announces protocol 778 and logs in is let in as 779 and claimed with
+///   `connection_translate`. Every frame call for it is then counted and hashed, by state and
+///   direction, in the connection's private state, and the totals are logged when it closes.
+///   `check-frames.mjs` compares them with what the client was sent.
+/// - A client that announces protocol 777 and logs in is refused with a text of the plugin's own.
+import calcite.{AbiError, CALL_KIND_FRAME, CALL_KIND_PACKET, Connection, DIRECTION_CLIENTBOUND, DIRECTION_SERVERBOUND, FRAME_DIRECTION_CLOSED, GlobalCtx, LOG_LEVEL_INFO, NetCtx, PRIORITY_NORMAL, PROTOCOL_STATE_HANDSHAKE, STATUS_OK}
+import std.bytes.{put_u32_le, put_u64_le, set_u32_le, set_u64_le, u32_le, u64_le}
+
+/// The connection a net call is for.
+const CURRENT: Connection = Connection { raw: 0x0900000000000000 }
+
+/// One slot per protocol state (0 to 4) and direction (0 serverbound, 1 clientbound): a count of
+/// frames, then an FNV-1a hash of each frame's ID and body in the order they came.
+const SLOT: usize = 12
+const SLOTS: usize = 10
+const FNV_OFFSET: u64 = 0xCBF29CE484222325
+const FNV_PRIME: u64 = 0x100000001B3
+
+@export_c("calcite_v1_on_load")
+fn load(ctx: u64) -> i32 {
+    let g = GlobalCtx { token: ctx }
+    match g.packet_intercept(PROTOCOL_STATE_HANDSHAKE, DIRECTION_SERVERBOUND, 0u32, PRIORITY_NORMAL) {
+        ok(_) => return STATUS_OK,
+        err(e) => return e.code,
+    }
+}
+
+@export_c("calcite_v1_on_call")
+fn call(ctx: u64, kind: u32, target: u64, _input_len: u32) -> i32 {
+    match route(NetCtx { token: ctx }, kind, target) {
+        ok => return STATUS_OK,
+        err(e) => return e.code,
+    }
+}
+
+fn route(net: NetCtx, kind: u32, target: u64) ! AbiError {
+    if kind == CALL_KIND_PACKET {
+        try handshake(net)
+    } else if kind == CALL_KIND_FRAME {
+        try frame(net, target)
+    }
+}
+
+fn varint(data: List<u8>, at: mut usize) -> i32 {
+    var v: u32 = 0
+    var shift: u32 = 0
+    while at < data.len() and shift < 35 {
+        let b = data[at]
+        at += 1
+        v = v | (u32(b & 0x7Fu8) << shift)
+        if (b & 0x80u8) == 0u8 {
+            return i32.wrap(v)
+        }
+        shift += 7
+    }
+    return -1
+}
+
+fn put_varint(out: mut List<u8>, value: u32) {
+    var u = value
+    loop {
+        if (u & 0xFFFFFF80u32) == 0u32 {
+            out.push(u8.wrap(u))
+            return
+        }
+        out.push(u8.wrap((u & 0x7Fu32) | 0x80u32))
+        u >>= 7
+    }
+}
+
+/// A text component as unnamed NBT: a string tag.
+fn text(s: str) -> List<u8> {
+    let bytes = s.to_bytes()
+    var out: List<u8> = [8u8, u8.wrap(bytes.len() >> 8), u8.wrap(bytes.len())]
+    out.extend(bytes)
+    return out
+}
+
+fn handshake(net: NetCtx) ! AbiError {
+    let body = try net.handshake_read()
+    if body.is_empty() or body[body.len() - 1] != 2u8 {
+        return
+    }
+    var at: usize = 0
+    let protocol = varint(body, mut at)
+    if protocol == 777 {
+        try net.connection_disconnect(CURRENT, text("Refract probe: this server takes 26.4 and 26.4.1"))
+        return
+    }
+    if protocol != 778 {
+        return
+    }
+    var as_new = List<u8>()
+    put_varint(mut as_new, 779u32)
+    as_new.extend(body[at..])
+    try net.handshake_replace(as_new)
+    try net.connection_translate(CURRENT, 778, 0u32)
+    var state = List<u8>()
+    for _ in 0..SLOTS {
+        put_u32_le(mut state, 0u32)
+        put_u64_le(mut state, FNV_OFFSET)
+    }
+    try net.connection_state_write(CURRENT, state)
+    try net.log(LOG_LEVEL_INFO, "probe: claimed a 778 connection")
+}
+
+fn frame(net: NetCtx, target: u64) ! AbiError {
+    let state = usize.wrap(target & 0xFFu64)
+    let direction = u32.wrap((target >> 8) & 0xFFu64)
+    let packet = u32.wrap(target >> 16)
+    var kept = try net.connection_state_read(CURRENT)
+    if direction == FRAME_DIRECTION_CLOSED {
+        try net.log(LOG_LEVEL_INFO, "probe: closed in state {state}, kept {kept.len()} bytes: {totals(kept)}")
+        return
+    }
+    if kept.len() != SLOT * SLOTS or state > 4 or (direction != DIRECTION_SERVERBOUND and direction != DIRECTION_CLIENTBOUND) {
+        try net.log(LOG_LEVEL_INFO, "probe: unexpected frame call, state {state}, direction {direction}, kept {kept.len()} bytes")
+        return
+    }
+    let at = (state * 2 + usize(direction)) * SLOT
+    var id = List<u8>()
+    put_varint(mut id, packet)
+    var hash = u64_le(kept, at + 4)
+    for b in id {
+        hash = (hash ^ u64(b)) * FNV_PRIME
+    }
+    for b in try net.packet_read() {
+        hash = (hash ^ u64(b)) * FNV_PRIME
+    }
+    let count = u32_le(kept, at) + 1
+    set_u32_le(mut kept, at, count)
+    set_u64_le(mut kept, at + 4, hash)
+    try net.connection_state_write(CURRENT, kept)
+}
+
+/// The totals as `state/direction=count:hash`, one for each slot that saw a frame.
+fn totals(kept: List<u8>) -> String {
+    var out = String()
+    if kept.len() != SLOT * SLOTS {
+        return out
+    }
+    for slot in 0..SLOTS {
+        let count = u32_le(kept, slot * SLOT)
+        if count == 0 {
+            continue
+        }
+        out.push_str("{slot / 2}/{slot % 2}={count}:{u64_le(kept, slot * SLOT + 4)} ")
+    }
+    return out
+}
