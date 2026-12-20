@@ -748,10 +748,15 @@ impl Handler<Store> for Sound {
 }
 
 // A container ID: a VarInt from 1.21.2, a byte in 1.21.1 (`FriendlyByteBuf.readContainerId` of
-// the 1.21.3 jar; `readUnsignedByte` or `readByte` in the 1.21.1 packets). Vanilla's IDs are 1 to
-// 100, and -1 and -2 in `set_slot`, which the byte keeps.
+// the 1.21.3 jar; `readUnsignedByte` or `readByte` in the 1.21.1 packets). Vanilla's and Calcite's
+// IDs are 1 to 100 (`containerCounter % 100 + 1`), and -1 and -2 in `set_slot`, which the byte
+// keeps; an ID the byte can't hold is refused rather than sent as another container's.
 fn container(r: mut Reader, w: mut Writer) ! Error {
-    w.u8(u8.wrap(try r.varint()))
+    let id = try r.varint()
+    if id < -2 or id > 255 {
+        fail "container ID {id} doesn't fit 1.21.1's byte"
+    }
+    w.u8(u8.wrap(id))
 }
 
 /// `close_window` (vanilla `container_close`): the container ID.

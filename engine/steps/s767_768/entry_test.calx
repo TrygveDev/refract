@@ -153,6 +153,9 @@ fn cooldowns_times_and_containers_take_their_1_21_1_form() {
     // Day time 6000 that doesn't tick.
     let time = down(mut t, State.Play, "update_time", String("0000000000000001000000000000177000"))
     assert(time == ["{cb("update_time")}:0000000000000001ffffffffffffe890"], "{time}")
+    // Container 100, a VarInt and then 1.21.1's byte.
+    let close = down(mut t, State.Play, "close_window", String("64"))
+    assert(close == ["{cb("close_window")}:64"], "{close}")
     // The cursor stack is container -1.
     let cursor = down(mut t, State.Play, "set_cursor_item", String("00"))
     assert(cursor == ["{cb("set_slot")}:ff00ffff00"], "{cursor}")
