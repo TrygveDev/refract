@@ -3,13 +3,14 @@
 /// and their sources.
 module steps.s765_766.clientbound
 
-import nbt.tag.{Form, copy, write}
+import nbt.tag.{Form, copy, read, write}
 import std.nbt.{Tag}
+import steps.s765_766.blocks.{entity_down}
 import step.{Ctx, Handler}
 import steps.s765_766.items.{Stack, read_cost, read_stack, slot_down, write_slot}
 import steps.s765_766.particles.{ENTITY_EFFECT_765, EXPLOSION_765, Particle, read_particle, rgb, write_particle}
 import steps.s765_766.store.{AREA_EFFECT_CLOUD_766, BOGGED_766, FALLING_BLOCK_766, HORSE_766, LLAMA_766, OMINOUS_ITEM_SPAWNER_766, Store, TRADER_LLAMA_766, named, plain}
-import steps.s765_766.names.{RECIPE_SERIALIZERS}
+import steps.s765_766.names.{DYES, RECIPE_SERIALIZERS}
 import types.chunk.{sections}
 import wire.{MAX_STRING, Reader, Writer}
 
@@ -50,9 +51,6 @@ const MAP_DECORATIONS_765: i32 = 34
 const SLOT_BODY: u8 = 6
 const SLOT_CHEST: u8 = 4
 const LLAMA_SWAG: u8 = 20
-
-/// `DyeColor` in ID order, the colours a carpet item is named after.
-const DYES: str = "white orange magenta light_blue yellow lime pink gray light_gray cyan purple blue brown green red black"
 
 // Entity data serializers of 1.20.6 (`EntityDataSerializers`, 1.20.6 jar), where they differ
 // from 1.20.4's: 1.20.6 inserted `particles` (18), `wolf_variant` (23) and `armadillo_state`
@@ -583,7 +581,8 @@ impl Handler<Store> for MultiBlockChange {
 }
 
 /// `map_chunk` (vanilla `level_chunk_with_light`): the sections get their block states mapped
-/// (`types.chunk`), and vaults, a block entity type 1.20.4 lacks, go from the block entities.
+/// (`types.chunk`), the block entities' NBT takes 1.20.4's form (`blocks`), and vaults, a block
+/// entity type 1.20.4 lacks, go.
 /// Heightmaps and light stay.
 pub struct Chunk {}
 
@@ -605,14 +604,13 @@ impl Handler<Store> for Chunk {
             // Packed x and z, y.
             let head = try ctx.r.bytes(3usize)
             let kind = try ctx.r.varint()
-            var tag = Writer.new()
-            try copy(mut ctx.r, mut tag, Form.Nameless, Form.Nameless)
+            let tag = try read(mut ctx.r, Form.Nameless)
             if kind == VAULT_766 {
                 continue
             }
             entities.raw(head)
             entities.varint(kind)
-            entities.raw(tag.into_bytes())
+            try entity_tag(ctx.store, mut entities, tag)
             kept += 1
         }
         ctx.w.varint(kept)
@@ -621,16 +619,33 @@ impl Handler<Store> for Chunk {
     }
 }
 
-/// `tile_entity_data` (vanilla `block_entity_data`): a vault's goes.
+/// `tile_entity_data` (vanilla `block_entity_data`): the NBT in 1.20.4's form (`blocks`), and a
+/// vault's goes.
 pub struct BlockEntityData {}
 
 impl Handler<Store> for BlockEntityData {
     fn run(ctx: mut Ctx<Store>) ! Error {
-        _ = try ctx.r.bytes(8usize)
-        if (try ctx.r.varint()) != VAULT_766 {
-            ctx.pass()
+        let position = try ctx.r.bytes(8usize)
+        let kind = try ctx.r.varint()
+        if kind == VAULT_766 {
+            return
         }
+        var w = Writer.new()
+        w.raw(position)
+        w.varint(kind)
+        try entity_tag(ctx.store, mut w, try read(mut ctx.r, Form.Nameless))
+        ctx.r.copy_rest_to(mut w)
+        ctx.to_client("tile_entity_data", w)
     }
+}
+
+// A block entity's NBT (none is a lone end tag), in 1.20.4's form.
+fn entity_tag(s: Store, w: mut Writer, tag: own Tag?) ! Error {
+    let t = tag else {
+        write(mut w, Form.Nameless, none)
+        return
+    }
+    write(mut w, Form.Nameless, some(try entity_down(s, t)))
 }
 
 /// `world_event` (vanilla `level_event`): the registry ID of the events that carry one.

@@ -800,7 +800,7 @@ fn skip_instrument(r: mut Reader) ! Error {
 
 // The 1.20.4 code of banner pattern `name` (`BANNER_CODES_765`), or none for one 1.20.4 lacks
 // (`flow`, `guster`).
-fn banner_code(s: Store, name: String?) -> String? {
+pub fn banner_code(s: Store, name: String?) -> String? {
     let n = name else return none
     let plain = if n.starts_with("minecraft:") { n[10usize..n.len()] } else { n.copy() }
     let i = s.banner_names.position(|b| b == plain) else return none

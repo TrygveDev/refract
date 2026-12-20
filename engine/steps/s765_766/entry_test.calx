@@ -6,7 +6,7 @@ import gen.packets.{packet_names}
 import nbt.tag.{Form, write}
 import pipeline.{Atlas, Mode, Output, Routed, Translator}
 import state.{Bound, State}
-import std.nbt.{Tag}
+import std.nbt.{Tag, parse_snbt}
 import step.{Step, expect_complete}
 import steps.s765_766.entry.{step}
 import wire.{Writer, from_hex, to_hex}
@@ -674,6 +674,42 @@ fn vaults_go_from_chunks_and_block_entity_data() {
     vault.varint(43)
     nbt(mut vault, compound([]))
     assert(down(mut t, State.Play, "tile_entity_data", vault).len() == 0usize)
+}
+
+// A chunk of one empty section and one block entity, a banner with NBT `banner`.
+fn chunk_with(banner: own Tag) -> Writer {
+    var w = Writer.new()
+    w.i64(0)
+    nbt(mut w, compound([]))
+    let section = from_hex(String("0000000000000000"))
+    w.varint(i32.wrap(section.len()))
+    w.raw(section)
+    w.varint(1)
+    w.raw(from_hex(String("010040")))
+    w.varint(19)
+    nbt(mut w, banner)
+    w.raw(from_hex(String("0000000000000000")))
+    return w
+}
+
+@test
+fn block_entity_nbt_takes_1_20_4_s_form() {
+    var t = translator(State.Play)
+    // A banner (19) with a red border, in `tile_entity_data` and in a chunk.
+    let banner_766 = parse_snbt(String("\{patterns:[\{pattern:\"minecraft:border\",color:\"red\"\}]\}"))!
+    let banner_765 = parse_snbt(String("\{Patterns:[\{Pattern:\"bo\",Color:14\}]\}"))!
+    var data = Writer.new()
+    data.i64(0)
+    data.varint(19)
+    nbt(mut data, banner_766.copy())
+    var data_765 = Writer.new()
+    data_765.i64(0)
+    data_765.varint(19)
+    nbt(mut data_765, banner_765.copy())
+    assert(down(mut t, State.Play, "tile_entity_data", data) == [play("tile_entity_data", data_765)])
+    let chunk = chunk_with(banner_766)
+    let chunk_765 = chunk_with(banner_765)
+    assert(down(mut t, State.Play, "map_chunk", chunk) == [play("map_chunk", chunk_765)])
 }
 
 @test
