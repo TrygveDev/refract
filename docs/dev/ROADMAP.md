@@ -102,7 +102,7 @@ Next, in this order:
 | s751_753 | 1.16.2 to 1.16.3 | | |
 | s753_754 | 1.16.3 to 1.16.5 | | |
 | s754_755 | 1.16.5 to 1.17 | | |
-| s755_756 | 1.17 to 1.17.1 | | |
+| s755_756 | 1.17 to 1.17.1 | schema-checked: a vanilla 1.17.1 capture translates with 51,370 of 51,374 play packets valid in 1.17 (the 4 are `sculk_vibration_signal`s the harness schema misreads; the vanilla 1.17 capture fails the same way); chunks, light, block entities and item stacks walked. State IDs dropped and filled back in per window, the cursor as `set_slot` -1 -1, one `destroy_entity` per entity, `edit_book` as pages and title. mineflayer 1.17 through the proxy (patched locally to log into a 756 backend) on vanilla 1.17.1 passed the bot session on a flat world, not yet Calcite (the chain from 1.20.2 down is incomplete) (down only) | not written (only `window_click` and `edit_book` converted from the client) |
 | s756_757 | 1.17.1 to 1.18 | | |
 | s757_758 | 1.18 to 1.18.2 | schema-checked: a vanilla 1.18.2 capture translates with 35,277 of 35,280 play packets valid in 1.18.1, the same 35,277 as before (the other 3 are block-destination `sculk_vibration_signal`s the harness schema misreads on both sides); chunks, block entities and item stacks walked. Effect IDs as bytes, `infiniburn` without `#`, tags of 1.18.1's five registries. mineflayer 1.18.1 and 1.18 clients through the proxy (patched locally to log into a 758 backend) on vanilla 1.18.2 passed the bot session, not yet Calcite (the chain from 1.20.2 down is incomplete) (down only) | not written (the client sends nothing that changes) |
 | s758_759 | 1.18.2 to 1.19 | | |
