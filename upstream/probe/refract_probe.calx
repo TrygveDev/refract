@@ -18,6 +18,10 @@ const CURRENT: Connection = Connection { raw: 0x0900000000000000 }
 /// frames, then an FNV-1a hash of each frame's ID and body in the order they came.
 const SLOT: usize = 12
 const SLOTS: usize = 10
+/// After the slots, the hash as it stood after each of the last `RING` clientbound play frames, so
+/// a client that hung up while the server was still sending can be compared at its own count.
+const RING: usize = 64
+const KEPT: usize = SLOT * SLOTS + RING * 8
 const FNV_OFFSET: u64 = 0xCBF29CE484222325
 const FNV_PRIME: u64 = 0x100000001B3
 
@@ -105,6 +109,9 @@ fn handshake(net: NetCtx) ! AbiError {
         put_u32_le(mut state, 0u32)
         put_u64_le(mut state, FNV_OFFSET)
     }
+    for _ in 0..RING {
+        put_u64_le(mut state, 0u64)
+    }
     try net.connection_state_write(CURRENT, state)
     try net.log(LOG_LEVEL_INFO, "probe: claimed a 778 connection")
 }
@@ -118,7 +125,7 @@ fn frame(net: NetCtx, target: u64) ! AbiError {
         try net.log(LOG_LEVEL_INFO, "probe: closed in state {state}, kept {kept.len()} bytes: {totals(kept)}")
         return
     }
-    if kept.len() != SLOT * SLOTS or state > 4 or (direction != DIRECTION_SERVERBOUND and direction != DIRECTION_CLIENTBOUND) {
+    if kept.len() != KEPT or state > 4 or (direction != DIRECTION_SERVERBOUND and direction != DIRECTION_CLIENTBOUND) {
         try net.log(LOG_LEVEL_INFO, "probe: unexpected frame call, state {state}, direction {direction}, kept {kept.len()} bytes")
         return
     }
@@ -135,13 +142,16 @@ fn frame(net: NetCtx, target: u64) ! AbiError {
     let count = u32_le(kept, at) + 1
     set_u32_le(mut kept, at, count)
     set_u64_le(mut kept, at + 4, hash)
+    if state == 4 and direction == DIRECTION_CLIENTBOUND {
+        set_u64_le(mut kept, SLOT * SLOTS + (usize(count) % RING) * 8, hash)
+    }
     try net.connection_state_write(CURRENT, kept)
 }
 
 /// The totals as `state/direction=count:hash`, one for each slot that saw a frame.
 fn totals(kept: List<u8>) -> String {
     var out = String()
-    if kept.len() != SLOT * SLOTS {
+    if kept.len() != KEPT {
         return out
     }
     for slot in 0..SLOTS {
@@ -150,6 +160,10 @@ fn totals(kept: List<u8>) -> String {
             continue
         }
         out.push_str("{slot / 2}/{slot % 2}={count}:{u64_le(kept, slot * SLOT + 4)} ")
+    }
+    out.push_str("ring")
+    for i in 0..RING {
+        out.push_str(" {u64_le(kept, SLOT * SLOTS + i * 8)}")
     }
     return out
 }
