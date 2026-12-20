@@ -1081,7 +1081,23 @@ impl Items {
             return
         }
         if self.ids.from < 777 {
-            fail "pot decorations from protocol {self.ids.from} to {self.ids.to} are not handled yet"
+            // Up to 26.3: each face's item as a template of one, `brick` (a plain face) as none.
+            let n = try r.count(MAX_LIST)
+            var faces = List<i32>()
+            for _ in 0usize..n {
+                faces.push(try r.varint())
+            }
+            for i in 0usize..4usize {
+                let face = if i < n { faces[i] } else { BRICK_776 }
+                w.present(face != BRICK_776)
+                if face != BRICK_776 {
+                    w.varint(try self.ids.item(face))
+                    w.varint(1)
+                    w.varint(0)
+                    w.varint(0)
+                }
+            }
+            return
         }
         if self.ids.to >= 777 {
             for _ in 0..4 {
@@ -1468,6 +1484,9 @@ fn pot_decorations_of_26_3_become_four_item_ids() ! Error {
     // pot_decorations (76; 26.2's 74): [none, angler_pottery_sherd (1598; 26.2's 1477) x1,
     // none, none] → [brick, angler_pottery_sherd, brick, brick] with brick 1054.
     assert((try run(items, "010101004c0001be0c0100000000", 0)) == "010101004a049e08c50b9e089e08")
+    // And back up: the bricks are none again.
+    let back = Items.new(try Ids.between(776, 777))!
+    assert((try run(back, "010101004a049e08c50b9e089e08", 0)) == "010101004c0001be0c0100000000")
 }
 
 @test
