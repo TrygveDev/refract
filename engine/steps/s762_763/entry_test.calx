@@ -445,3 +445,36 @@ fn stacks_the_client_sends_take_1_20_1_ids() {
     let creative = up(mut t, "set_creative_slot", String("002401c8090100"))
     assert(creative == ["s {id_of(763, Bound.Serverbound, "set_creative_slot")}:002401d4090100"], "{creative}")
 }
+
+// A chunk at (0, 0) of `n` sections of air in biome 0, then `pad` zero bytes, with no block
+// entities and no light.
+fn padded_chunk(n: i32, pad: i32, trust: bool) -> Writer {
+    var w = Writer.new()
+    w.raw(from_hex(zeros(8)))
+    nbt(mut w, compound([]))
+    w.varint(n * 8 + pad)
+    w.raw(from_hex(zeros(n * 8 + pad)))
+    w.varint(0)
+    if trust {
+        w.bool(true)
+    }
+    w.raw(from_hex("000000000000"))
+    return w
+}
+
+@test
+fn chunks_lose_the_padding_of_a_1_20_1_server() {
+    var t = translator()
+    // A world 32 blocks high: two sections. Each single-valued section is padded with a byte.
+    let dimension = compound([(String("name"), st("minecraft:overworld")), (String("id"), Tag.Int(0)), (String("element"), compound([(String("min_y"), Tag.Int(0)), (String("height"), Tag.Int(32))]))])
+    let types = compound([(String("type"), st("minecraft:dimension_type")), (String("value"), Tag.List([dimension]))])
+    var a = Writer.new()
+    nbt(mut a, compound([(String("minecraft:dimension_type"), types)]))
+    let login = down(mut t, "login", "0000008f0000ff01{OVERWORLD}{hex_of(a)}{OVERWORLD}{OVERWORLD}{SEED}020303000100000000")
+    assert(login.len() == 1usize, "{login}")
+    let got = down(mut t, "map_chunk", hex_of(padded_chunk(2, 2, false)))
+    assert(got == [cb("map_chunk", padded_chunk(2, 0, true))], "{got}")
+    // Two sections of air in biome 0 and no padding, as a step from 1.20.2 writes them: the same.
+    let unpadded = down(mut t, "map_chunk", hex_of(padded_chunk(2, 0, false)))
+    assert(unpadded == [cb("map_chunk", padded_chunk(2, 0, true))], "{unpadded}")
+}

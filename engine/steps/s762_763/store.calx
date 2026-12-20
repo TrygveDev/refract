@@ -21,6 +21,13 @@ const DAYLIGHT_DETECTOR: i32 = 16
 /// is 1.19.4's `smithing` (21), the one with the template slot, and the rest move up one.
 pub const LEGACY_SMITHING_762: i32 = 20
 
+/// `cherry_leaves` (particle 29 in 1.20.1), which takes the place of 1.19.4's three cherry leaves
+/// particles (`dripping_`, `falling_` and `landing_cherry_leaves`, 29 to 31; registry reports).
+/// The mapping data lets it fall back to `falling_dust`, which carries a block state
+/// cherry_leaves has none of; it is 1.19.4's `falling_cherry_leaves`, which looks the same.
+const CHERRY_LEAVES_763: i32 = 29
+const FALLING_CHERRY_LEAVES_762: i32 = 30
+
 pub struct Store {
     /// Registry IDs from 1.20.1 to 1.19.4.
     pub down: Ids
@@ -28,6 +35,29 @@ pub struct Store {
     pub up: Ids
     /// 1.20.1's game event IDs in 1.19.4, -1 for the `resonate_*` events.
     pub game_events: IdMap
+    /// The section count of each dimension type of the last `login` (its `height` over 16).
+    pub dimensions: Map<String, i32>
+    /// The section count of the player's dimension, or -1 before the `login`.
+    pub sections: i32
+}
+
+impl Store {
+    /// Takes the player into the dimension of type `name`.
+    pub fn enter(mut self, name: String) {
+        self.sections = self.dimensions.get(name.copy()) ?? vanilla_sections(name)
+    }
+}
+
+/// The section count of the vanilla dimension type `name` (each one's `height` over 16, the
+/// `dimension_type` entries of both `login`s), or -1 for another.
+pub fn vanilla_sections(name: String) -> i32 {
+    if name == "minecraft:overworld" or name == "minecraft:overworld_caves" {
+        return 24
+    }
+    if name == "minecraft:the_nether" or name == "minecraft:the_end" {
+        return 16
+    }
+    return -1
 }
 
 /// A 1.20.1 block entity type as 1.19.4's.
@@ -96,6 +126,7 @@ pub fn ids(from: i32, to: i32) -> Ids ! Error {
     if from == 763 {
         var made = try Ids.with_sounds(from, to, sounds_down())
         made.block_entities = some(block_entities_down())
+        made.particles.map[usize.wrap(CHERRY_LEAVES_763)] = FALLING_CHERRY_LEAVES_762
         return made
     }
     return try Ids.with_sounds(from, to, sounds_up())
@@ -105,7 +136,7 @@ pub fn new_store() -> Store {
     // The mapping data is generated and checked by its own tests, so a missing table is a
     // build fault.
     let events = by_name(GAME_EVENTS_763.split(" "), GAME_EVENTS_762.split(" "))
-    return Store { down: ids(763, 762)!, up: ids(762, 763)!, game_events: events }
+    return Store { down: ids(763, 762)!, up: ids(762, 763)!, game_events: events, dimensions: Map<String, i32>(), sections: -1 }
 }
 
 @test
@@ -137,4 +168,10 @@ fn game_events_go_by_name() {
     // `drink`: 11 in 1.20.1, 12 in 1.19.4; `projectile_land`: 36 and 39; `resonate_1` (45) is new.
     assert(s.game_events.get(11) == some(12) and s.game_events.get(36) == some(39))
     assert(s.game_events.get(45) == some(-1))
+}
+
+@test
+fn cherry_leaves_fall_as_cherry_leaves() ! Error {
+    let s = new_store()
+    assert((try s.down.particle(29)) == 30)
 }

@@ -8,7 +8,7 @@ import nbt.tag.{Form, copy}
 import step.{Ctx, Handler}
 import steps.s762_763.blocks.{block_entity_nbt}
 import steps.s762_763.store.{Store, old_menu}
-import types.chunk.{sections}
+import types.chunk.{sections_counted}
 import types.v120
 import wire.{MAX_STRING, Reader, Writer}
 
@@ -41,7 +41,9 @@ pub struct Respawn {}
 
 impl Handler<Store> for Respawn {
     fn run(ctx: mut Ctx<Store>) ! Error {
-        ctx.w.string(try ctx.r.string(MAX_STRING), MAX_STRING)
+        let dimension = try ctx.r.string(MAX_STRING)
+        ctx.store.enter(dimension.copy())
+        ctx.w.string(dimension, MAX_STRING)
         ctx.w.string(try ctx.r.string(MAX_STRING), MAX_STRING)
         // Seed, game mode, previous game mode, debug, flat, data to keep.
         try ctx.r.copy_to(mut ctx.w, 13usize)
@@ -87,6 +89,13 @@ impl Handler<Store> for DeathCombat {
 /// `map_chunk` (vanilla `level_chunk_with_light`): block states (`types.chunk`), block entity
 /// types and data (`blocks`), and the light data's `trustEdges`, which 1.20.1 dropped
 /// (`ClientboundLightUpdatePacketData`, both jars). 1.19.4's server sent it as true for chunks.
+///
+/// A vanilla 1.20.1 server sizes the section data one byte too large for every section whose
+/// blocks are a single value (`PalettedContainer.Data.getSerializedSize` counts the VarInt of the
+/// entry count, 4096, where `write` puts the count of longs, 0; 1.20.1 jar), and pads it with
+/// zero bytes (the capture's chunks end so). Data a step makes from 1.20.2's has none. So the
+/// sections are read by the dimension's count (`Store.sections`, from `login` and `respawn`),
+/// and the padding left out.
 pub struct Chunk {}
 
 impl Handler<Store> for Chunk {
@@ -96,7 +105,7 @@ impl Handler<Store> for Chunk {
         let size = try ctx.r.count(MAX_LIST * 8usize)
         var data = Reader.new(try ctx.r.bytes(size))
         var out = Writer.new()
-        try sections(ctx.store.down, mut data, mut out)
+        try sections_counted(ctx.store.down, mut data, mut out, ctx.store.sections)
         let bytes = out.into_bytes()
         ctx.w.varint(i32.wrap(bytes.len()))
         ctx.w.raw(bytes)

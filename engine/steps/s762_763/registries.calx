@@ -31,12 +31,18 @@ impl Handler<Store> for Login {
             ctx.w.string(try ctx.r.string(MAX_STRING), MAX_STRING)
         }
         let codec = try read(mut ctx.r, Form.Named)
+        ctx.store.dimensions = Map<String, i32>()
         let old = match codec {
-            some(t) => some(registries(t)),
+            some(t) => {
+                dimensions(t, mut ctx.store.dimensions)
+                some(registries(t))
+            },
             none => none,
         }
         write(mut ctx.w, Form.Named, old)
-        ctx.w.string(try ctx.r.string(MAX_STRING), MAX_STRING)
+        let dimension = try ctx.r.string(MAX_STRING)
+        ctx.store.enter(dimension.copy())
+        ctx.w.string(dimension, MAX_STRING)
         ctx.w.string(try ctx.r.string(MAX_STRING), MAX_STRING)
         try ctx.r.copy_to(mut ctx.w, 8usize)
         // Max players, view distance, simulation distance.
@@ -265,4 +271,20 @@ fn music_of(value: Tag, i: usize) -> Tag? {
     let fx = el.get(String("effects")) else return none
     let m = fx.get(String("music")) else return none
     return m.get(String("sound"))
+}
+
+/// Adds the section count of each dimension type in `all` (the registries) to `out` (its `height` over
+/// 16), for the chunks (`clientbound.Chunk`).
+pub fn dimensions(all: Tag, out: mut Map<String, i32>) {
+    let types = all.get(String("minecraft:dimension_type")) else return
+    let value = types.get(String("value")) else return
+    let Tag.List(items) = value else return
+    for e in items {
+        let name = (e.get(String("name")) ?? Tag.Int(0)).as_str() else continue
+        let element = e.get(String("element")) else continue
+        let height = (element.get(String("height")) ?? Tag.Int(0)).as_int() ?? 0
+        if height > 0 {
+            out.insert(name, i32.wrap(height / 16))
+        }
+    }
 }
