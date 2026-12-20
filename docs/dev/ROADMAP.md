@@ -158,6 +158,11 @@ packet types).
 | 1.21.4 | 769 | `s769_770` to `s778_779` | verified end to end: the whole session above, after `s769_770` converted text components (the first run failed at the sign) | mineflayer 4.39.1, minecraft-protocol 1.68.0 |
 | 1.21.3 | 768 | `s768_769` to `s778_779` | verified end to end: the whole session above | mineflayer 4.39.1, minecraft-protocol 1.68.0 |
 | 1.21.1 | 767 | `s767_768` to `s778_779` | verified end to end: the whole session above | mineflayer 4.39.1, minecraft-protocol 1.68.0 |
+| 1.20.6 | 766 | `s766_767` to `s778_779` | verified end to end: the whole session above | mineflayer 4.39.1, minecraft-protocol 1.68.0 |
+| 1.20.4 | 765 | `s765_766` to `s778_779` | verified end to end: the whole session above, on the first run | mineflayer 4.39.1, minecraft-protocol 1.68.0 |
+| 1.20.2 | 764 | `s764_765` to `s778_779` | verified end to end: the whole session above, on the first run through `s765_766` | mineflayer 4.39.1, minecraft-protocol 1.68.0 |
+| 1.20.1 | 763 | `s763_764` to `s778_779` | verified end to end: the whole session above, on the first run through `s765_766`; the proxy logs it in and holds it in play while Calcite configures | mineflayer 4.39.1, minecraft-protocol 1.68.0 |
+| 1.19.4 | 762 | `s762_763` to `s778_779` | verified end to end: the whole session above, on the first run through `s765_766`; logged in as 1.20.1 is | mineflayer 4.39.1, minecraft-protocol 1.68.0 |
 
 The 1.21.5 to 1.21.10 rows passed on their first run, with the steps as merged, and again once the
 session took in the sign, tab list, damage, death and dimension stages. What their steps
