@@ -110,11 +110,24 @@ impl Handler<Store> for UpdateTags {
     }
 }
 
+/// The block tag 1.21.5's client plays desert ambience by, and the tag of 1.21.6 with the same
+/// blocks: 1.21.6 split it into one for dry vegetation (sand, red sand and the terracottas, the
+/// blocks 1.21.5's tag lists; 1.21.5 and 1.21.6 captures) and one for sand alone.
+const DESERT_SOUNDS_770: str = "minecraft:plays_ambient_desert_block_sounds"
+const DESERT_SOUNDS_771: str = "minecraft:triggers_ambient_desert_dry_vegetation_block_sounds"
+
 fn tags_of(s: Store, registry: String, r: mut Reader, w: mut Writer) ! Error {
     let tags = try r.count(MAX_LIST)
     w.varint(i32.wrap(tags))
     for _ in 0usize..tags {
-        w.string(try r.string(MAX_STRING), MAX_STRING)
+        // Tags 1.21.5 doesn't know stay: the client keeps whatever tags it is sent, and none of
+        // its code asks for them (inferred from the client building its tags from the packet).
+        let name = try r.string(MAX_STRING)
+        if registry == "minecraft:block" and name == DESERT_SOUNDS_771 {
+            w.string(DESERT_SOUNDS_770, MAX_STRING)
+        } else {
+            w.string(name, MAX_STRING)
+        }
         let ids = try r.count(MAX_LIST)
         var kept = Writer.new()
         var count = 0

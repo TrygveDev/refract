@@ -187,3 +187,27 @@ fn sneaking_leaves_the_player_command() {
     let sprint = up(mut t, "entity_action", String("050300"))
     assert(sprint == ["{sb("entity_action")}:050100"], "{sprint}")
 }
+
+@test
+fn the_desert_sound_tag_takes_its_old_name_and_new_blocks_leave_tags() {
+    var t = translator(State.Configuration)
+    // One registry, block, with one tag: sand (37) and dried_ghast (715, which 1.21.5 lacks).
+    var w = Writer.new()
+    w.varint(1)
+    w.string("minecraft:block", 32767)
+    w.varint(1)
+    w.string("minecraft:triggers_ambient_desert_dry_vegetation_block_sounds", 32767)
+    w.varint(2)
+    w.varint(37)
+    w.varint(715)
+    var expected = Writer.new()
+    expected.varint(1)
+    expected.string("minecraft:block", 32767)
+    expected.varint(1)
+    expected.string("minecraft:plays_ambient_desert_block_sounds", 32767)
+    expected.varint(1)
+    expected.varint(37)
+    let sent = down(mut t, State.Configuration, "tags", to_hex(w.into_bytes()))
+    let tags = id_of(770, State.Configuration, Bound.Clientbound, "tags")
+    assert(sent == ["{tags}:{to_hex(expected.into_bytes())}"], "{sent}")
+}
