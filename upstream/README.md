@@ -37,7 +37,7 @@ Ordered by what it is worth to Refract over its size and risk for Calcite.
 
 | # | Item | Worth to Refract | Size and risk for Calcite | Status |
 |---|---|---|---|---|
-| 1 | A login the translator speaks hangs when Calcite's checks wait | High: every client older than 26.4 logs in this way | About 30 lines in the login state machine, only for connections with `TRANSLATE_FLAG_OWN_LOGIN`. Low | Pull request open: [ellipog/calcite#1294](https://github.com/ellipog/calcite/pull/1294) |
+| 1 | A login the translator speaks hangs when Calcite's checks wait | High: every client older than 26.4 logs in this way | About 30 lines in the login state machine, only for connections with `TRANSLATE_FLAG_OWN_LOGIN`. Low | Pull request open: [ellipog/calcite#1296](https://github.com/ellipog/calcite/pull/1296) |
 | 2 | A translator's state is one byte buffer, copied whole on every call, at most 256 KiB | High once steps keep real state (entities, chunks, inventories) | New calls or a new kind of storage. A design question | [PROPOSAL.md](PROPOSAL.md), part 1 |
 | 3 | A translator is not told when its login is let through | Medium: without it, it must answer its client before Calcite has decided | A new call kind or a frame Calcite makes up. A design question | [PROPOSAL.md](PROPOSAL.md), part 2 |
 | 4 | A frame call that runs past the plugin's tick budget drops the client | Medium: one slow packet (a large chunk, `registry_data`) costs a player their connection | Operators can raise it today. Changing what happens is a design question | [PROPOSAL.md](PROPOSAL.md), part 3 |
@@ -103,7 +103,7 @@ Calcite's own protocol bot (`src/rig/session.calx`) built as a 26.4 client (prot
 
   | Mode | What the probe does with each frame | Result on `main` |
   |---|---|---|
-  | `hash` | Nothing | 18 passed. Also with `--online`, and with eight scenarios |
+  | `hash` | Nothing | 18 passed. With `--online` and ten scenarios, 74 passed |
   | `replace` | `frame_replace` with itself, both directions, every state | 18 passed |
   | `emit` | `packet_cancel`, then `frame_emit` of the same frame | 18 passed |
   | `marker` | Clientbound: replaces it with a packet of its own and sends the original after | 22 passed |
@@ -115,9 +115,19 @@ Calcite's own protocol bot (`src/rig/session.calx`) built as a 26.4 client (prot
   its connection state, and the runner compares that with what the client received: same count,
   same bytes, same order. A status ping is claimed too, and a 777 login is refused with the
   probe's own text.
-- `--dupe` adds a second login of a player who is in the world. `own-login --dupe`: fails on
-  `main` (item 1), 21 passed on the build with the fix. `hash --dupe` and
-  `own-login-config --dupe` pass on `main`.
+- `--dupe` adds a second login of a player who is in the world, with `--scenarios join,clicks`
+  as above unless said. `own-login --dupe` on `main`, with the one scenario `join`: 12 passed,
+  1 failed, "a second login of a player in the world takes their place" (item 1). On a build of
+  the pull request's branch: 21 passed, and `hash` without `--dupe` still 18. On `main`,
+  `hash --dupe` (12 passed, `join`) and `own-login-config --dupe` (13 passed, `join`) pass.
+- In Calcite, for the pull request: its new test in `src/test/plugin_protocol_translate.calx`
+  fails without the change and passes with it, the formatter is clean, and the debug suite with
+  `CALX_LEAKS=1` ended at 638 passed, 5 failed. Four of the five (`plugin_ops_gate`, `offers`,
+  `packs_templates`, `updater`) fail the same way on unchanged `main` on this machine; the fifth
+  (`plugin_events`) timed out under the suite's load and passes run alone. The suite and the
+  probe ran the change on top of `05aaf2bd`; after the rebase on `1eba008e` only the one test
+  and the formatter ran again. Not run: the release suite, the rig, the Java comparison. The
+  `pre_auth` and `player_login` waits share the code path but have no test of their own.
 
 ## Notes for the move to API 1.3
 

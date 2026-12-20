@@ -47,7 +47,7 @@ whose list leaves 779 out.
 
 None of the requests above needed one. Checking API 1.3 found one bug in it, which has a pull
 request: a login the plugin speaks itself hangs when Calcite's login checks wait
-([ellipog/calcite#1294](https://github.com/ellipog/calcite/pull/1294), `upstream/README.md`
+([ellipog/calcite#1296](https://github.com/ellipog/calcite/pull/1296), `upstream/README.md`
 item 1). The plugin does not use that call yet.
 
 ## For the harness owner
