@@ -172,6 +172,21 @@ pub fn read_stack(s: Store, r: mut Reader, depth: i32) -> Stack? ! Error {
     return some(Stack { item: item, count: count, tag: finish(p) })
 }
 
+/// Reads a 1.20.6 `ItemCost` (`trade_list`'s wanted items): item, count (VarInts) and the
+/// components the offered stack must have exactly (`DataComponentPredicate`: a count, then each
+/// component as a `Slot` carries it), as the stack 1.20.4 shows and compares against.
+pub fn read_cost(s: Store, r: mut Reader) -> Stack ! Error {
+    let item = try s.down.item(try r.varint())
+    let count = try r.varint()
+    let n = try r.count(MAX_LIST)
+    var p = parts()
+    for _ in 0usize..n {
+        let kind = try r.varint()
+        try component(s, kind, mut r, mut p, 0)
+    }
+    return Stack { item: item, count: count, tag: finish(p) }
+}
+
 // The tag of a stack from its parts. `custom_data` goes first, so that what a component says
 // wins over a key of the same name in it.
 fn finish(p: own Parts) -> LinkedMap<String, Tag> {

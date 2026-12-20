@@ -1,0 +1,12 @@
+/// Step s765_766 tested through the engine: its table, and its handlers on bytes in the form the
+/// 1.20.6 server sends them and the 1.20.4 client expects (`docs/steps/notes/s765_766.md`).
+module steps.s765_766.entry_test
+
+import gen.packets.{packet_names}
+import step.{expect_complete}
+import steps.s765_766.entry.{step}
+
+@test
+fn covers_every_packet() ! Error {
+    try expect_complete(step(), packet_names)
+}
