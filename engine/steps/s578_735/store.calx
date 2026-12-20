@@ -123,6 +123,8 @@ pub struct Store {
     /// The client's dimension (-1, 0 or 1) and the server's world it stands for.
     pub dimension: i32
     pub world: String
+    /// The dimension each type of the last `login`'s codec is shown as, by the type's name.
+    pub types: Map<String, i32>
     /// Entities whose metadata the step changes, by entity ID.
     pub kinds: Map<i32, Kind>
     /// Open windows that are enchanting tables, by window ID: their properties 4 to 6 are
@@ -148,7 +150,7 @@ impl Store {
 }
 
 pub fn new_store() -> Store {
-    return Store { down: Ids.between(735, 578)!, up: Ids.between(578, 735)!, dimension: 0, world: String(""), kinds: Map<i32, Kind>(), enchanting: [], sneaking: false }
+    return Store { down: Ids.between(735, 578)!, up: Ids.between(578, 735)!, dimension: 0, world: String(""), types: Map<String, i32>(), kinds: Map<i32, Kind>(), enchanting: [], sneaking: false }
 }
 
 @test
