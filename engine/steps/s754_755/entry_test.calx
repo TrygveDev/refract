@@ -411,6 +411,32 @@ fn a_chunk_of_a_1_16_5_world_keeps_its_bytes_but_its_ids() {
 }
 
 @test
+fn a_chunk_without_blocks_gets_one_empty_section() {
+    var t = translator()
+    // The End's void: no section in the bit set (no longs), no block entities.
+    let hm = heightmaps([0i64])
+    var biomes = Writer.new()
+    biomes.varint(1024)
+    for _ in 0..1024 {
+        biomes.varint(9)
+    }
+    let b = to_hex(biomes.into_bytes())
+    let got = down(mut t, "map_chunk", "000000070000000000{hm}{b}0000")
+    var air = Writer.new()
+    air.i16(0i16)
+    air.u8(4u8)
+    air.varint(1)
+    air.varint(0)
+    air.varint(256)
+    for _ in 0..256 {
+        air.i64(0i64)
+    }
+    let section = to_hex(air.into_bytes())
+    let want = "00000007000000000101{hm}{b}{v(i32.wrap(section.len() / 2usize))}{section}00"
+    assert(got == ["{cb("map_chunk")}:{want}"], "{got[0].len()} {want.len()}")
+}
+
+@test
 fn a_taller_world_shows_its_lowest_256_blocks_from_y_0() {
     var t = translator()
     // A world from y -64, 384 high: 24 sections; 1.16.5's dimension has neither key and is 256

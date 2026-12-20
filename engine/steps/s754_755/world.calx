@@ -243,6 +243,10 @@ pub fn chunk(store: Store, r: mut Reader, w: mut Writer) ! Error {
             try v116.section(store.down, mut data, mut gone)
         }
     }
+    if kept == 0 {
+        empty_section(mut out)
+        kept = 1
+    }
     w.varint(kept)
     write(mut w, Form.Named, if plain(store) { heightmaps } else { old_heightmaps(store, heightmaps) })
     try write_biomes(store, biomes, mut w)
@@ -270,6 +274,22 @@ pub fn chunk(store: Store, r: mut Reader, w: mut Writer) ! Error {
     }
     w.varint(count)
     w.raw(shown_entities.into_bytes())
+}
+
+// A chunk without blocks gets one empty section, as its lowest: 1.16.5 reads a chunk with no
+// sections as an empty column (`ClientboundLevelChunkPacket`, `LevelChunk.replaceWithPacketData`,
+// 1.16.5 client jar), but clients that keep 1.8's rule, where a whole chunk without sections
+// unloads the column, would lose it (mineflayer 4.39.1's `addColumn` does). The section is
+// air: no blocks, the 4-bit palette of air (state 0 in both) and 256 longs of zeros.
+fn empty_section(w: mut Writer) {
+    w.i16(0i16)
+    w.u8(4u8)
+    w.varint(1)
+    w.varint(0)
+    w.varint(256)
+    for _ in 0..256 {
+        w.i64(0i64)
+    }
 }
 
 /// The `y` of a block entity's data (`BlockEntity.saveMetadata`: `id`, `x`, `y`, `z`), 0 if it
