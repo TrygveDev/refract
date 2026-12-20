@@ -14,7 +14,7 @@
 // - `connection_disconnect` at the handshake refuses a client with the plugin's own text.
 //
 //   node upstream/probe/check-frames.mjs --calcite <calcite binary> --calcite-src <calcite checkout>
-//        [--mode hash|replace|emit|marker|own-login|slow] [--scenarios join,clicks] [--online]
+//        [--mode hash|replace|emit|marker|own-login|slow] [--scenarios join,clicks] [--online] [--dupe]
 //
 // The client is Calcite's protocol bot as a 26.4 client (upstream/bot.mjs). With --online the
 // server runs in online mode against the harness's local session server, as check-online.mjs
@@ -291,6 +291,23 @@ try {
       check('a 26.4 status ping is answered through the probe', ping.status !== null && ping.pong, `version ${JSON.stringify(ping.status?.version)}`)
       const seen = probed(line).status
       check('status: the translator was handed both requests and both answers', seen?.serverbound?.count === 2 && seen?.clientbound?.count === 2, line.replace(/^.*probe: /, '').replace(/ ring.*$/, ''))
+    }
+
+    if (flag('--dupe')) {
+      // A second login of a player who is in the world: vanilla, and Calcite, hold the second
+      // login until the first player is gone, then let it in.
+      const start = proc.lines.length
+      const first = runSessionBot({ exe: bot, port: ports.backend, scenario: 'watch', recordFile: path.join(dir, 'first.rec'), logFile: path.join(dir, 'first.log') })
+      await waitForLine(proc, /Bot\[[^\]]*\] logged in/, 30000, 'the first bot in the world')
+      const from = proc.lines.length
+      const second = await runSessionBot({ exe: bot, port: ports.backend, scenario: 'join', recordFile: path.join(dir, 'second.rec'), logFile: path.join(dir, 'second.log'), timeoutMs: 60000 })
+      await first
+      // Both connections' close calls, so the scenarios below don't take one of them for theirs.
+      for (const deadline = Date.now() + 40000; Date.now() < deadline && proc.lines.slice(start).filter(l => /probe: closed/.test(l)).length < 2;) {
+        await new Promise(resolve => setTimeout(resolve, 100))
+      }
+      const log = proc.lines.slice(from).join('\n')
+      check('a second login of a player in the world takes their place', second.code === 0 && /Bot\[[^\]]*\] logged in/.test(log), `exit ${second.code}; ${proc.lines.slice(from).filter(l => /Bot|lost connection|Disconnect/i.test(l) && !/probe: closed/.test(l)).slice(0, 6).join(' | ')}`)
     }
 
     proc.child.stdin.write('op Bot\n')
