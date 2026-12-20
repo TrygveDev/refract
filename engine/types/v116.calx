@@ -346,53 +346,58 @@ fn recipe(ids: Ids, kind: String, r: mut Reader, w: mut Writer) ! Error {
 /// states mapped. A palette's entries are mapped where they are; packed global IDs are unpacked,
 /// mapped and packed again with the bits the destination's state count needs.
 pub fn sections(ids: Ids, r: mut Reader, w: mut Writer) ! Error {
+    while r.left() > 0usize {
+        try section(ids, mut r, mut w)
+    }
+}
+
+/// Copies the next section in `r` with its block states mapped, as `sections` does.
+pub fn section(ids: Ids, r: mut Reader, w: mut Writer) ! Error {
     try check(ids)
     let direct_bits = bits_for(ids.states.dst_len)
-    while r.left() > 0usize {
-        try r.copy_to(mut w, 2usize)
-        let bits = try r.u8()
-        if bits <= 8 {
-            w.u8(bits)
-            let n = try r.count(4096usize)
-            w.varint(i32.wrap(n))
-            for _ in 0usize..n {
-                w.varint(try ids.state(try r.varint()))
-            }
-            let longs = try r.count(4096usize)
-            w.varint(i32.wrap(longs))
-            try r.copy_to(mut w, longs * 8usize)
-            continue
+    try r.copy_to(mut w, 2usize)
+    let bits = try r.u8()
+    if bits <= 8 {
+        w.u8(bits)
+        let n = try r.count(4096usize)
+        w.varint(i32.wrap(n))
+        for _ in 0usize..n {
+            w.varint(try ids.state(try r.varint()))
         }
         let longs = try r.count(4096usize)
-        let per = 64usize / usize(bits)
-        if longs * per < 4096usize {
-            fail "{longs} longs of {bits} bits can't hold a section"
-        }
-        let mask = (1i64 << i64(bits)) - 1i64
-        var states = List<i32>()
-        states.reserve(4096usize)
-        for _ in 0usize..longs {
-            let word = try r.i64()
-            for k in 0usize..per {
-                if states.len() < 4096usize {
-                    states.push(i32.wrap((word >> i64.wrap(k * usize(bits))) & mask))
-                }
+        w.varint(i32.wrap(longs))
+        try r.copy_to(mut w, longs * 8usize)
+        return
+    }
+    let longs = try r.count(4096usize)
+    let per = 64usize / usize(bits)
+    if longs * per < 4096usize {
+        fail "{longs} longs of {bits} bits can't hold a section"
+    }
+    let mask = (1i64 << i64(bits)) - 1i64
+    var states = List<i32>()
+    states.reserve(4096usize)
+    for _ in 0usize..longs {
+        let word = try r.i64()
+        for k in 0usize..per {
+            if states.len() < 4096usize {
+                states.push(i32.wrap((word >> i64.wrap(k * usize(bits))) & mask))
             }
         }
-        let to_per = 64usize / usize(direct_bits)
-        let to_longs = (4096usize + to_per - 1usize) / to_per
-        w.u8(direct_bits)
-        w.varint(i32.wrap(to_longs))
-        for l in 0usize..to_longs {
-            var word = 0i64
-            for k in 0usize..to_per {
-                let at = l * to_per + k
-                if at < 4096usize {
-                    word = word | (i64(try ids.state(states[at])) << i64.wrap(k * usize(direct_bits)))
-                }
+    }
+    let to_per = 64usize / usize(direct_bits)
+    let to_longs = (4096usize + to_per - 1usize) / to_per
+    w.u8(direct_bits)
+    w.varint(i32.wrap(to_longs))
+    for l in 0usize..to_longs {
+        var word = 0i64
+        for k in 0usize..to_per {
+            let at = l * to_per + k
+            if at < 4096usize {
+                word = word | (i64(try ids.state(states[at])) << i64.wrap(k * usize(direct_bits)))
             }
-            w.i64(word)
         }
+        w.i64(word)
     }
 }
 

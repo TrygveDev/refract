@@ -83,12 +83,60 @@ pub struct Store {
     /// The decorations each map last had, as 1.16.5 writes them (a count and the decorations):
     /// 1.17 leaves them out when they didn't change, 1.16.5 always sends them.
     pub decorations: Map<i32, List<u8>>
+    /// The dimension the player is in: its lowest section (`min_y / 16`) and how many sections
+    /// it has (`height / 16`), from the dimension type of `login` and `respawn`. 1.16.5 knows
+    /// only 0 and 16.
+    pub bottom: i32
+    pub sections: i32
+    /// The IDs of the `ping`s sent on as `transaction`s, oldest first, until the client answers.
+    pub pings: List<i32>
+}
+
+/// The most `ping`s the step waits on an answer for; an older one is forgotten.
+pub const MAX_PINGS: usize = 64
+
+/// The index 1.16.5 gives the metadata entry at `index` of an entity whose 1.17 type is `kind`,
+/// or none where 1.16.5 has no such entry (the entity classes' `defineSynchedData` of both
+/// jars). 1.17 put `TICKS_FROZEN` (7) into `Entity`, so every later index is one lower, except:
+///
+/// - a shulker: 1.17 dropped the attach position, 1.16.5's 16, so its face (1.17's 16) is one
+///   lower and its peek and colour (17 and 18) stay;
+/// - a skeleton: 1.17's 16 is the stray conversion, new;
+/// - the new mobs as their stand-ins (`Ids` maps their types): an axolotl or glow squid as a
+///   squid keeps what `Mob` has (up to 15); a goat as a sheep keeps the baby flag (16), but its
+///   screaming flag (17) isn't the sheep's wool. A 1.16.5 client drops the connection on an
+///   entry whose serializer isn't the one its entity has there (`SynchedEntityData.assignValue`).
+pub fn old_index(kind: i32, index: u8) -> u8? {
+    if index < 7 {
+        return some(index)
+    }
+    if index == 7 {
+        return none
+    }
+    if kind == SHULKER and index >= 17 {
+        return some(index)
+    }
+    if kind == SKELETON and index == 16 {
+        return none
+    }
+    if (kind == AXOLOTL or kind == GLOW_SQUID) and index >= 16 {
+        return none
+    }
+    if kind == GOAT and index >= 17 {
+        return none
+    }
+    return some(index - 1)
+}
+
+/// Whether the step keeps the type of an entity of 1.17 type `kind` to rewrite its metadata.
+pub fn watched(kind: i32) -> bool {
+    return kind == AXOLOTL or kind == GLOW_SQUID or kind == GOAT or kind == SHULKER or kind == SKELETON
 }
 
 pub fn new_store() -> Store {
     // The mapping data is generated and checked by its own tests, so a missing table is a
     // build fault.
-    return Store { down: Ids.with_sounds(755, 754, sounds_down())!, up: Ids.with_sounds(754, 755, sounds_up())!, kinds: Map<i32, i32>(), decorations: Map<i32, List<u8>>() }
+    return Store { down: Ids.with_sounds(755, 754, sounds_down())!, up: Ids.with_sounds(754, 755, sounds_up())!, kinds: Map<i32, i32>(), decorations: Map<i32, List<u8>>(), bottom: 0, sections: 16, pings: List<i32>() }
 }
 
 @test
@@ -106,6 +154,15 @@ fn sounds_move_past_the_added_runs() ! Error {
     for id in 0..992 {
         assert((try s.down.sound(try s.up.sound(id))) == id, "{id}")
     }
+}
+
+@test
+fn metadata_indices_move_past_the_frozen_ticks() {
+    assert(old_index(0, 6) == some(6u8) and old_index(0, 7) == none and old_index(0, 8) == some(7u8))
+    assert(old_index(SHULKER, 16) == some(15u8) and old_index(SHULKER, 17) == some(17u8) and old_index(SHULKER, 18) == some(18u8))
+    assert(old_index(SKELETON, 15) == some(14u8) and old_index(SKELETON, 16) == none)
+    assert(old_index(AXOLOTL, 15) == some(14u8) and old_index(AXOLOTL, 16) == none and old_index(GLOW_SQUID, 16) == none)
+    assert(old_index(GOAT, 16) == some(15u8) and old_index(GOAT, 17) == none)
 }
 
 @test
