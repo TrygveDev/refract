@@ -110,13 +110,31 @@ impl Handler<Store> for ContainerClick {
     }
 }
 
-/// `set_creative_slot` (vanilla `set_creative_mode_slot`): the stack up.
+/// `set_creative_slot` (vanilla `set_creative_mode_slot`): the stack up. A 1.21.1 server answers
+/// a stack put in an inventory slot (1 to 45) with `set_slot` of it: its handler sets the slot
+/// and sends the menu's changes, which include it (`handleSetCreativeModeSlot` of the 1.21.1
+/// jar). From 1.21.2 the handler also marks the slot as the client's (`setRemoteSlot`, 1.21.3
+/// jar), so nothing comes back; the step sends the answer, with the client's own stack and the
+/// inventory's last state ID (the 1.21.1 server's would be one more, which the client only
+/// stores).
 pub struct SetCreativeModeSlot {}
 
 impl Handler<Store> for SetCreativeModeSlot {
     fn run(ctx: mut Ctx<Store>) ! Error {
-        try ctx.r.copy_to(mut ctx.w, 2usize)
-        try ctx.store.up.slot(mut ctx.r, mut ctx.w)
+        let slot = try ctx.r.i16()
+        let start = ctx.r.mark()
+        var out = Writer.new()
+        out.i16(slot)
+        try ctx.store.up.slot(mut ctx.r, mut out)
+        ctx.to_server("set_creative_slot", out)
+        if slot >= 1 and slot <= 45 {
+            var echo = Writer.new()
+            echo.u8(0)
+            echo.varint(ctx.store.inventory_state)
+            echo.i16(slot)
+            ctx.r.copy_since(start, mut echo)
+            ctx.to_client("set_slot", echo)
+        }
     }
 }
 

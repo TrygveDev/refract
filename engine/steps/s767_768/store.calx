@@ -62,6 +62,9 @@ pub struct Store {
     /// `entity_action`).
     pub input: u8
     pub sprinting: bool
+    /// The state ID of the player's inventory menu (container 0), from `window_items` and
+    /// `set_slot`.
+    pub inventory_state: i32
     /// The 1.21.1 item names, for `set_cooldown`.
     pub item_names: List<String>
 }
@@ -100,7 +103,7 @@ pub fn new_store() -> Store {
     down_ids.particles.map[BLOCK_CRUMBLE] = BLOCK
     let down = Items.new(down_ids)!
     let up = Items.new(ids(767, 768)!)!
-    return Store { down: down, up: up, entities: Map<i32, Mob>(), issued: [], next_teleport: -1, input: 0, sprinting: false, item_names: ITEMS_767.split(" ") }
+    return Store { down: down, up: up, entities: Map<i32, Mob>(), issued: [], next_teleport: -1, input: 0, sprinting: false, inventory_state: 0, item_names: ITEMS_767.split(" ") }
 }
 
 impl Store {

@@ -91,7 +91,7 @@ pub fn step() -> Step {
     t.rewrite<UseItemOn>(down, play, sb, "block_place")
     t.rewrite<ContainerCloseUp>(down, play, sb, "close_window")
     t.rewrite<ContainerClick>(down, play, sb, "window_click")
-    t.rewrite<SetCreativeModeSlot>(down, play, sb, "set_creative_slot")
+    t.custom<SetCreativeModeSlot>(down, play, sb, "set_creative_slot")
     t.custom<TeleportConfirm>(down, play, sb, "teleport_confirm")
     t.custom<PlayerCommand>(down, play, sb, "entity_action")
     t.custom<SteerVehicle>(down, play, sb, "steer_vehicle")

@@ -752,11 +752,16 @@ impl Handler<Store> for Sound {
 // IDs are 1 to 100 (`containerCounter % 100 + 1`), and -1 and -2 in `set_slot`, which the byte
 // keeps; an ID the byte can't hold is refused rather than sent as another container's.
 fn container(r: mut Reader, w: mut Writer) ! Error {
+    _ = try container_id(mut r, mut w)
+}
+
+fn container_id(r: mut Reader, w: mut Writer) -> i32 ! Error {
     let id = try r.varint()
     if id < -2 or id > 255 {
         fail "container ID {id} doesn't fit 1.21.1's byte"
     }
     w.u8(u8.wrap(id))
+    return id
 }
 
 /// `close_window` (vanilla `container_close`): the container ID.
@@ -779,13 +784,18 @@ impl Handler<Store> for ContainerThen {
     }
 }
 
-/// `window_items` (vanilla `container_set_content`): the container ID and the stacks.
+/// `window_items` (vanilla `container_set_content`): the container ID and the stacks. The
+/// inventory's state ID is remembered (`serverbound.SetCreativeModeSlot`).
 pub struct ContainerContent {}
 
 impl Handler<Store> for ContainerContent {
     fn run(ctx: mut Ctx<Store>) ! Error {
-        try container(mut ctx.r, mut ctx.w)
-        ctx.w.varint(try ctx.r.varint())
+        let window = try container_id(mut ctx.r, mut ctx.w)
+        let state = try ctx.r.varint()
+        ctx.w.varint(state)
+        if window == 0 {
+            ctx.store.inventory_state = state
+        }
         let n = try ctx.r.count(MAX_LIST)
         ctx.w.varint(i32.wrap(n))
         for _ in 0usize..n {
@@ -795,13 +805,18 @@ impl Handler<Store> for ContainerContent {
     }
 }
 
-/// `set_slot` (vanilla `container_set_slot`): the container ID and the stack.
+/// `set_slot` (vanilla `container_set_slot`): the container ID and the stack, and the
+/// inventory's state ID, as `window_items`.
 pub struct ContainerSetSlot {}
 
 impl Handler<Store> for ContainerSetSlot {
     fn run(ctx: mut Ctx<Store>) ! Error {
-        try container(mut ctx.r, mut ctx.w)
-        ctx.w.varint(try ctx.r.varint())
+        let window = try container_id(mut ctx.r, mut ctx.w)
+        let state = try ctx.r.varint()
+        ctx.w.varint(state)
+        if window == 0 {
+            ctx.store.inventory_state = state
+        }
         try ctx.r.copy_to(mut ctx.w, 2usize)
         try ctx.store.down.slot(mut ctx.r, mut ctx.w)
     }

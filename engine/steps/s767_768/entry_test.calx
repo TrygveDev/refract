@@ -190,6 +190,27 @@ fn movement_gets_its_flags_and_a_tick_end() {
 }
 
 @test
+fn a_creative_slot_is_answered_as_1_21_1_did() {
+    var t = translator(State.Play)
+    // The inventory is at state 5.
+    _ = down(mut t, State.Play, "set_slot", String("0005002400"))
+    // Slot 36 gets 1.21.1's item 1 (stone, 1 in both) with no components.
+    var out = Output.new()
+    match t.serverbound(id_of(767, State.Play, Bound.Serverbound, "set_creative_slot"), from_hex(String("002401010000")), mut out) {
+        Routed.Forward(_) => panic("set_creative_slot was forwarded"),
+        Routed.Translated => {},
+    }
+    assert(out.problems.len() == 0usize)
+    assert(out.to_server.len() == 1usize and out.to_client.len() == 1usize)
+    assert(to_hex(out.body(out.to_server[0])) == "002401010000")
+    let echo = to_hex(out.body(out.to_client[0]))
+    assert(out.to_client[0].id == cb("set_slot") and echo == "0005002401010000", echo)
+    // A dropped stack (slot -1) gets no answer.
+    let dropped = up(mut t, State.Play, "set_creative_slot", String("ffff00"))
+    assert(dropped == ["{sb("set_creative_slot")}:ffff00"], "{dropped}")
+}
+
+@test
 fn steering_becomes_player_input() {
     var t = translator(State.Play)
     // Forward 1, jumping.
