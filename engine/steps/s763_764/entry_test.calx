@@ -238,7 +238,7 @@ fn changed_play_packets_take_their_1_20_1_form() {
     // Display slot 1 (the list) of "o": a VarInt in 1.20.2, a byte in 1.20.1.
     let slot = down(mut t, State.Play, "scoreboard_display_objective", String("01016f"))
     assert(slot == ["c {cb("scoreboard_display_objective")}:01016f"], "{slot}")
-    // Map 0, scale 0, unlocked, one trial chambers icon (33) at (1, 2) facing 3, unnamed, no
+    // Map 0, scale 0, unlocked, one swamp hut icon (33) at (1, 2) facing 3, unnamed, no
     // colours: 1.20.1 has no such type and shows a target point (5).
     let map = down(mut t, State.Play, "map", String("0000000101210102030000"))
     assert(map == ["c {cb("map")}:0000000101050102030000"], "{map}")
