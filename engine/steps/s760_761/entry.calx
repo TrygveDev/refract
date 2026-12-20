@@ -11,7 +11,7 @@ module steps.s760_761.entry
 import state.{Bound, Dir, State}
 import step.{Step, Table}
 import steps.s760_761.chat.{ChatCommand, ChatMessage, PlayerChat, PlayerInfo, PlayerRemove, ProfilelessChat, ServerData}
-import steps.s760_761.clientbound.{Advancements, BlockAction, BlockChange, BlockEntityData, Chunk, ContainerContent, ContainerSetSlot, Cooldown, EntityMetadata, EntitySound, Explosion, LevelEvent, LevelParticles, Login, MerchantOffers, MultiBlockChange, RemoveEntities, SetEquipment, Sound, SpawnEntity, Statistics, UpdateRecipes, UpdateTags}
+import steps.s760_761.clientbound.{Advancements, BlockAction, BlockChange, BlockEntityData, Chunk, ContainerContent, ContainerSetSlot, Cooldown, EntityMetadata, EntitySound, Explosion, LevelEvent, LevelParticles, Login, MerchantOffers, MultiBlockChange, RemoveEntities, Respawn, SetEquipment, Sound, SpawnEntity, Statistics, UpdateRecipes, UpdateTags}
 import steps.s760_761.commands.{Commands}
 import steps.s760_761.serverbound.{ContainerClick, LoginStart, SetCreativeModeSlot}
 import steps.s760_761.store.{Store, new_store}
@@ -37,6 +37,7 @@ pub fn step() -> Step {
 
     // Clientbound play: changed bodies, and state this step keeps.
     t.rewrite<Login>(down, play, cb, "login")
+    t.rewrite<Respawn>(down, play, cb, "respawn")
     t.rewrite<SpawnEntity>(down, play, cb, "spawn_entity")
     t.custom<RemoveEntities>(down, play, cb, "entity_destroy")
     t.rewrite<EntityMetadata>(down, play, cb, "entity_metadata")

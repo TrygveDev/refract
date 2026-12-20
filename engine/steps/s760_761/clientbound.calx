@@ -6,10 +6,10 @@ module steps.s760_761.clientbound
 import nbt.tag.{Form, copy, read, skip, write}
 import std.nbt.{Tag}
 import step.{Ctx, Handler}
-import steps.s760_761.store.{CAMEL, CAMEL_FIRST, FALLING_BLOCK, Store, old_block_entity}
-import types.chunk.{sections}
+import steps.s760_761.store.{CAMEL, CAMEL_FIRST, FALLING_BLOCK, Store, new_store, old_block_entity}
+import types.chunk.{sections_counted}
 import types.v119
-import wire.{MAX_STRING, Reader, Writer}
+import wire.{MAX_STRING, Reader, Writer, from_hex, to_hex}
 
 const MAX_LIST: usize = 1048576
 
@@ -53,7 +53,44 @@ impl Handler<Store> for Login {
         let codec = try read(mut ctx.r, Form.Named) else {
             fail "a login without its registry codec"
         }
+        ctx.store.dimensions = dimensions(codec)
         write(mut ctx.w, Form.Named, some(sound_names(codec)))
+        let kind = try ctx.r.string(MAX_STRING)
+        ctx.store.enter(kind.copy())
+        ctx.w.string(kind, MAX_STRING)
+        ctx.r.copy_rest_to(mut ctx.w)
+    }
+}
+
+/// The section count of each dimension type in the codec `all` (its `height` over 16): a
+/// chunk holds that many sections, and the buffer a vanilla 1.19.3 server sends has zero bytes
+/// after them (one for each section of a single block state, in the 1.19.3 capture, as in
+/// those of 1.19.2, 1.19.4 and 1.20.1), which the client never reads. Only the count tells
+/// that padding from sections of air in biome 0, which are zero bytes too.
+pub fn dimensions(all: Tag) -> Map<String, i32> {
+    var out = Map<String, i32>()
+    let types = all.get(String("minecraft:dimension_type")) else return out
+    let value = types.get(String("value")) else return out
+    let Tag.List(items) = value else return out
+    for e in items {
+        let name = (e.get(String("name")) ?? Tag.End).as_str() else continue
+        let element = e.get(String("element")) else continue
+        let height = (element.get(String("height")) ?? Tag.End).as_int() ?? 0
+        if height > 0 {
+            out.insert(name, i32.wrap(height / 16))
+        }
+    }
+    return out
+}
+
+/// `respawn`: only read, for the dimension type the chunks that follow belong to.
+pub struct Respawn {}
+
+impl Handler<Store> for Respawn {
+    fn run(ctx: mut Ctx<Store>) ! Error {
+        let kind = try ctx.r.string(MAX_STRING)
+        ctx.store.enter(kind.copy())
+        ctx.w.string(kind, MAX_STRING)
         ctx.r.copy_rest_to(mut ctx.w)
     }
 }
@@ -189,9 +226,10 @@ impl Handler<Store> for MultiBlockChange {
     }
 }
 
-/// `map_chunk` (vanilla `level_chunk_with_light`): sections with their block states mapped
-/// (`types.chunk`; the biomes keep their IDs, see `Login`), and the block entities' types, a
-/// chiseled bookshelf's left out. Heightmaps and light are the same.
+/// `map_chunk` (vanilla `level_chunk_with_light`): as many sections as the dimension has
+/// (`dimensions`), with their block states mapped (`types.chunk`; the biomes keep their IDs, see
+/// `Login`) and the padding after them dropped, and the block entities' types, a chiseled
+/// bookshelf's left out. Heightmaps and light are the same.
 pub struct Chunk {}
 
 impl Handler<Store> for Chunk {
@@ -201,7 +239,7 @@ impl Handler<Store> for Chunk {
         let size = try ctx.r.count(MAX_LIST * 8usize)
         var data = Reader.new(try ctx.r.bytes(size))
         var out = Writer.new()
-        try sections(ctx.store.down, mut data, mut out)
+        try sections_counted(ctx.store.down, mut data, mut out, ctx.store.sections)
         let bytes = out.into_bytes()
         ctx.w.varint(i32.wrap(bytes.len()))
         ctx.w.raw(bytes)
@@ -555,4 +593,41 @@ fn biome_sounds_become_their_names() {
     assert((moody.get(String("sound")) ?? Tag.End).as_str() == some(String("minecraft:a")))
     assert((moody.get(String("tick_delay")) ?? Tag.End).as_int() == some(6000i64))
     assert((out.get(String("sky_color")) ?? Tag.End).as_int() == some(7i64))
+}
+
+@test
+fn a_chunk_loses_the_padding_after_its_sections() ! Error {
+    // Two sections of one block state each: stone (1 in both) in biome 0, then air in biome 0
+    // (all zero bytes); then the zero byte a vanilla 1.19.3 server adds for each.
+    var w = Writer.new()
+    w.i16(4096)
+    w.u8(0)
+    w.varint(1)
+    w.varint(0)
+    w.u8(0)
+    w.varint(0)
+    w.varint(0)
+    w.raw(from_hex("0000000000000000"))
+    w.raw(from_hex("0000"))
+    var r = Reader.new(w.into_bytes())
+    var out = Writer.new()
+    try sections_counted(new_store().down, mut r, mut out, 2)
+    assert(to_hex(out.into_bytes()) == "10000001000000000000000000000000")
+}
+
+@test
+fn dimension_heights_come_from_the_codec() {
+    var overworld = LinkedMap<String, Tag>()
+    overworld.insert(String("height"), Tag.Int(384))
+    var entry = LinkedMap<String, Tag>()
+    entry.insert(String("name"), Tag.String(String("minecraft:overworld")))
+    entry.insert(String("id"), Tag.Int(0))
+    entry.insert(String("element"), Tag.Compound(overworld))
+    var registry = LinkedMap<String, Tag>()
+    registry.insert(String("type"), Tag.String(String("minecraft:dimension_type")))
+    registry.insert(String("value"), Tag.List([Tag.Compound(entry)]))
+    var all = LinkedMap<String, Tag>()
+    all.insert(String("minecraft:dimension_type"), Tag.Compound(registry))
+    let found = dimensions(Tag.Compound(all))
+    assert(found.get(String("minecraft:overworld")) == some(24))
 }

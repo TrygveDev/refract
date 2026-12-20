@@ -94,12 +94,23 @@ pub struct Store {
     pub up: Ids
     /// The entity IDs of the camels the client was told about (`spawn_entity`).
     pub camels: Map<i32, bool>
+    /// The section count of each dimension type of the last `login` (its `height` over 16).
+    pub dimensions: Map<String, i32>
+    /// The section count of the player's dimension, or -1 before the `login`.
+    pub sections: i32
+}
+
+impl Store {
+    /// Takes the player into the dimension of type `name`.
+    pub fn enter(mut self, name: String) {
+        self.sections = self.dimensions.get(name.copy()) ?? -1
+    }
 }
 
 pub fn new_store() -> Store {
     // The mapping data is generated and checked by its own tests, so a missing table is a
     // build fault.
-    return Store { down: Ids.with_sounds(761, 760, sounds_down())!, up: Ids.with_sounds(760, 761, sounds_up())!, camels: Map<i32, bool>() }
+    return Store { down: Ids.with_sounds(761, 760, sounds_down())!, up: Ids.with_sounds(760, 761, sounds_up())!, camels: Map<i32, bool>(), dimensions: Map<String, i32>(), sections: -1 }
 }
 
 @test
