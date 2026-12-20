@@ -57,7 +57,7 @@ const SLOT: usize = 12
 const SLOTS: usize = 10
 /// After the slots, the hash as it stood after each of the last `RING` clientbound play frames, so
 /// a client that hung up while the server was still sending can be compared at its own count.
-const RING: usize = 64
+const RING: usize = 1024
 const RING_AT: usize = SLOTS_AT + SLOT * SLOTS
 /// Last, for `MODE_OWN_LOGIN_CONFIG`: where its login stands (`STEP_HELLO` and after), the
 /// client's UUID, and its name's length and bytes, padded to 16.

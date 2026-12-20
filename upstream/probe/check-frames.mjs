@@ -263,7 +263,7 @@ function probed (line) {
   return out
 }
 
-const RING = 64
+const RING = 1024
 
 /** The probe's last hashes of the clientbound play stream, by count modulo RING. */
 function ring (line) {
@@ -321,7 +321,7 @@ try {
       check(`the 26.4 bot runs "${scenario}"`, r.code === 0 && /Bot\[[^\]]*\] logged in/.test(log), `exit ${r.code}`)
       check('the probe claimed its connection and read its config', log.includes(`[refract_probe] probe: claimed a 778 connection, mode ${MODES.indexOf(mode)}, intent 2`))
       if (mode.startsWith('own-login')) check('the probe completed the login itself', /probe: completed the login itself/.test(log))
-      check('the probe was told the connection closed, with its state kept', /kept 667 bytes/.test(line), line.replace(/^.*probe: /, '').replace(/ ring.*$/, ''))
+      check('the probe was told the connection closed, with its state kept', /kept 8347 bytes/.test(line), line.replace(/^.*probe: /, '').replace(/ ring.*$/, ''))
       check('the probe logged no unexpected frame call', !/probe: unexpected/.test(log))
 
       const got = r.record ? received(r.record) : {}
