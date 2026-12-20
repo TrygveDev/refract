@@ -298,7 +298,8 @@ pub fn sections(ids: Ids, r: mut Reader, w: mut Writer) ! Error {
             for _ in 0usize..n {
                 w.varint(try ids.state(try r.varint()))
             }
-            if spanning {
+            // Where `bits` divides 64 no entry can span, and the two packings are the same.
+            if spanning and 64u8 % bits != 0u8 {
                 pack_spanning(mut w, try unpack(mut r, bits), bits)
                 continue
             }
