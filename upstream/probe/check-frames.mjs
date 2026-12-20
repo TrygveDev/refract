@@ -4,11 +4,17 @@
 // - a connection claimed with `connection_translate` hands its translator every packet the
 //   client is sent, in order: the probe's count and hash of its clientbound frame calls, per
 //   protocol state, must equal the count and hash of what the client received;
-// - the probe's private connection state survives from the handshake to the close;
+// - the same holds when the probe replaces every frame with itself (`--mode replace`), cancels
+//   every frame and sends it again with `frame_emit` (`--mode emit`), or puts a packet of its own
+//   before every configuration and play packet (`--mode marker`);
+// - the probe can speak the login itself, offline (`--mode own-login`);
+// - the probe's private connection state survives from the handshake to the close, and its
+//   `config.toml` reads in the handshake call;
+// - a status ping is claimed and its frames handed over as well;
 // - `connection_disconnect` at the handshake refuses a client with the plugin's own text.
 //
 //   node upstream/probe/check-frames.mjs --calcite <calcite binary> --calcite-src <calcite checkout>
-//        [--scenarios join,clicks] [--online]
+//        [--mode hash|replace|emit|marker|own-login|slow] [--scenarios join,clicks] [--online]
 //
 // The client is Calcite's protocol bot as a 26.4 client (upstream/bot.mjs). With --online the
 // server runs in online mode against the harness's local session server, as check-online.mjs
@@ -38,6 +44,8 @@ const option = (name, fallback) => args.includes(name) ? args[args.indexOf(name)
 const calcite = path.resolve(option('--calcite', process.env.REFRACT_CALCITE ?? ''))
 const calciteSrc = path.resolve(option('--calcite-src', ''))
 const scenarios = option('--scenarios', 'join').split(',')
+const mode = option('--mode', 'hash')
+const MODES = ['hash', 'replace', 'emit', 'marker', 'own-login', 'slow']
 const ports = portsFor(option('--task', 'upstream-frames'))
 const results = []
 
@@ -117,6 +125,8 @@ async function withServer (bundle, extraArgs, run) {
   fs.mkdirSync(path.join(dir, 'plugins'))
   fs.copyFileSync(bundle, path.join(dir, 'plugins', 'refract_probe.calcite'))
   fs.writeFileSync(path.join(dir, 'plugins', 'capabilities.toml'), '[plugins.refract_probe]\ngrant = ["raw_packets"]\n')
+  fs.mkdirSync(path.join(dir, 'plugins', 'refract_probe'))
+  fs.writeFileSync(path.join(dir, 'plugins', 'refract_probe', 'config.toml'), `mode = "${mode}"\n`)
   const shared = path.join(cacheRoot(), 'calcite-cache')
   if (fs.existsSync(shared)) {
     fs.mkdirSync(path.join(dir, 'cache'), { recursive: true })
@@ -162,6 +172,41 @@ function firstReply (protocol) {
   })
 }
 
+/** Pings by hand as `protocol` and returns the status JSON and whether the pong came back. */
+function statusPing (protocol) {
+  return new Promise((resolve) => {
+    const socket = net.connect(ports.backend, '127.0.0.1')
+    let buf = Buffer.alloc(0)
+    let status = null
+    const done = (v) => { socket.destroy(); resolve(v) }
+    const p = Buffer.alloc(2)
+    p.writeUInt16BE(ports.backend)
+    socket.on('connect', () => {
+      socket.write(framePacket(0, Buffer.concat([encodeVarInt(protocol), string('localhost'), p, encodeVarInt(1)])))
+      socket.write(framePacket(0, Buffer.alloc(0)))
+    })
+    socket.on('data', (d) => {
+      buf = Buffer.concat([buf, d])
+      for (;;) {
+        const len = readVarInt(buf, 0)
+        if (!len || buf.length < len.size + len.value) return
+        const packet = buf.subarray(len.size, len.size + len.value)
+        buf = buf.subarray(len.size + len.value)
+        if (status === null) {
+          const text = readVarInt(packet, 1)
+          status = JSON.parse(packet.subarray(1 + text.size, 1 + text.size + text.value).toString('utf8'))
+          socket.write(framePacket(1, Buffer.from('0102030405060708', 'hex')))
+        } else {
+          return done({ status, pong: packet.length === 9 && packet[0] === 1 && packet.subarray(1).toString('hex') === '0102030405060708' })
+        }
+      }
+    })
+    socket.on('close', () => done({ status, pong: false }))
+    socket.on('error', () => done({ status, pong: false }))
+    setTimeout(() => done({ status, pong: false }), 8000)
+  })
+}
+
 /** The first line from index `from` on that matches `re`, or '' after `timeoutMs`. */
 async function lineAfter (proc, from, re, timeoutMs) {
   const deadline = Date.now() + timeoutMs
@@ -173,13 +218,34 @@ async function lineAfter (proc, from, re, timeoutMs) {
   }
 }
 
-/** FNV-1a over each packet's ID and body in order, and their count, per state: what the probe keeps. */
+const MARKER = Buffer.concat([string('refract:probe')])
+
+/** Whether a recorded packet is the probe's marker: a custom payload on `refract:probe`. */
+function isMarker (e) {
+  const id = e.state === 'configuration' ? 1 : e.state === 'play' ? 25 : -1
+  return e.payload[0] === id && e.payload.subarray(1, 1 + MARKER.length).equals(MARKER)
+}
+
+/**
+ * FNV-1a over each packet's ID and body in order, and their count, per state: what the probe
+ * keeps. The probe's markers are left out, and counted: `paired` is whether every packet but
+ * them came right after a marker, and every marker but the last was followed by a packet.
+ */
 function received (record) {
   const mask = (1n << 64n) - 1n
   const out = {}
+  let afterMarker = false
   for (const e of parseSessionRecord(record)) {
     if (!e.state) continue
-    const s = out[e.state] ??= { count: 0, hash: 0xCBF29CE484222325n }
+    const s = out[e.state] ??= { count: 0, hash: 0xCBF29CE484222325n, markers: 0, paired: true }
+    if (isMarker(e)) {
+      if (afterMarker) s.paired = false
+      s.markers++
+      afterMarker = true
+      continue
+    }
+    if (!afterMarker && e.state !== 'login') s.paired = false
+    afterMarker = false
     s.count++
     for (const b of e.payload) s.hash = ((s.hash ^ BigInt(b)) * 0x100000001B3n) & mask
   }
@@ -202,6 +268,7 @@ function ring (line) {
   return (/ ring((?: \d+)+)/.exec(line)?.[1] ?? '').trim().split(' ').map(BigInt)
 }
 
+if (!MODES.includes(mode)) throw new Error(`--mode is one of ${MODES.join(', ')}`)
 if (!fs.existsSync(calcite)) throw new Error('pass --calcite <calcite binary>')
 if (!fs.existsSync(path.join(calciteSrc, 'src', 'rig', 'session.calx'))) throw new Error('pass --calcite-src <calcite checkout>')
 
@@ -217,6 +284,15 @@ try {
     const text = refusal ? refusal.toString('latin1') : ''
     check('a 777 login is refused with the probe\'s own text', refusal !== null && readVarInt(refusal, 0).value === 0 && text.includes('Refract probe: this server takes 26.4 and 26.4.1'), JSON.stringify(text.replace(/[^\x20-\x7e]+/g, ' ')))
 
+    {
+      const from = proc.lines.length
+      const ping = await statusPing(778)
+      const line = await lineAfter(proc, from, /\[refract_probe\] probe: closed/, 15000)
+      check('a 26.4 status ping is answered through the probe', ping.status !== null && ping.pong, `version ${JSON.stringify(ping.status?.version)}`)
+      const seen = probed(line).status
+      check('status: the translator was handed both requests and both answers', seen?.serverbound?.count === 2 && seen?.clientbound?.count === 2, line.replace(/^.*probe: /, '').replace(/ ring.*$/, ''))
+    }
+
     proc.child.stdin.write('op Bot\n')
     for (const scenario of scenarios) {
       const from = proc.lines.length
@@ -224,15 +300,25 @@ try {
       const line = await lineAfter(proc, from, /\[refract_probe\] probe: closed/, 15000)
       const log = proc.lines.slice(from).join('\n')
       check(`the 26.4 bot runs "${scenario}"`, r.code === 0 && /Bot\[[^\]]*\] logged in/.test(log), `exit ${r.code}`)
-      check('the probe claimed its connection', /\[refract_probe\] probe: claimed a 778 connection/.test(log))
-      check('the probe was told the connection closed, with its state kept', /kept 632 bytes/.test(line), line.replace(/^.*probe: /, '').replace(/ ring.*$/, ''))
+      check('the probe claimed its connection and read its config', log.includes(`[refract_probe] probe: claimed a 778 connection, mode ${MODES.indexOf(mode)}, intent 2`))
+      if (mode === 'own-login') check('the probe completed the login itself', /probe: completed the login itself/.test(log))
+      check('the probe was told the connection closed, with its state kept', /kept 633 bytes/.test(line), line.replace(/^.*probe: /, '').replace(/ ring.*$/, ''))
       check('the probe logged no unexpected frame call', !/probe: unexpected/.test(log))
 
       const got = r.record ? received(r.record) : {}
       const seen = probed(line)
       for (const state of ['login', 'configuration', 'play']) {
-        const client = got[state] ?? { count: 0, hash: 0n }
+        const client = got[state] ?? { count: 0, hash: 0n, markers: 0, paired: true }
         const plugin = seen[state]?.clientbound ?? { count: 0, hash: 0n }
+        if (mode === 'own-login' && state === 'login') {
+          // Calcite sends nothing in a login the translator speaks: the client's two packets
+          // (`setup_compression`, `login_finished`) are the probe's own.
+          check('login: the client was sent the probe\'s two packets and none of Calcite\'s', client.count === 2 && plugin.count === 0, `client ${client.count} packets, translator ${plugin.count} frames; ${seen[state]?.serverbound?.count ?? 0} serverbound frames`)
+          continue
+        }
+        if (mode === 'marker' && state !== 'login') {
+          check(`${state}: the client was sent a marker before every packet`, client.paired && (client.markers === client.count || client.markers === client.count + 1), `${client.markers} markers, ${client.count} packets`)
+        }
         // The server may still be sending when the client hangs up, so the translator can be
         // handed a few frames the client never read: then the probe's hash as it stood at the
         // client's count is the one to compare.
