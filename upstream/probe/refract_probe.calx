@@ -34,6 +34,11 @@ const MODE_MARKER: u8 = 3
 const MODE_OWN_LOGIN: u8 = 4
 /// As `MODE_HASH`, with a spell of work in every frame call, to see what a busy translator costs.
 const MODE_SLOW: u8 = 5
+/// As `MODE_OWN_LOGIN`, with Calcite going straight on to configuration (`enter_configuration`
+/// 1, the default), as it must for a client whose login has no acknowledgement: the probe sends
+/// `login_finished` before the first configuration packet, and drops the client's
+/// acknowledgement, which Calcite isn't waiting for. Without compression.
+const MODE_OWN_LOGIN_CONFIG: u8 = 6
 
 /// 26.4.1's packet IDs the probe writes itself.
 const LOGIN_OUT_LOGIN_FINISHED: u32 = 2
@@ -54,7 +59,14 @@ const SLOTS: usize = 10
 /// a client that hung up while the server was still sending can be compared at its own count.
 const RING: usize = 64
 const RING_AT: usize = SLOTS_AT + SLOT * SLOTS
-const KEPT: usize = RING_AT + RING * 8
+/// Last, for `MODE_OWN_LOGIN_CONFIG`: where its login stands (`STEP_HELLO` and after), the
+/// client's UUID, and its name's length and bytes, padded to 16.
+const LOGIN_AT: usize = RING_AT + RING * 8
+const KEPT: usize = LOGIN_AT + 34
+const STEP_HELLO: u8 = 0
+const STEP_COMPLETED: u8 = 1
+const STEP_FINISHED: u8 = 2
+const STEP_ACKNOWLEDGED: u8 = 3
 const FNV_OFFSET: u64 = 0xCBF29CE484222325
 const FNV_PRIME: u64 = 0x100000001B3
 
@@ -139,6 +151,9 @@ fn mode_of(config: String) -> u8 {
     if config.contains("\"own-login\"") {
         return MODE_OWN_LOGIN
     }
+    if config.contains("\"own-login-config\"") {
+        return MODE_OWN_LOGIN_CONFIG
+    }
     if config.contains("\"slow\"") {
         return MODE_SLOW
     }
@@ -165,7 +180,8 @@ fn handshake(net: NetCtx) ! AbiError {
     put_varint(mut as_new, 779u32)
     as_new.extend(body[at..])
     try net.handshake_replace(as_new)
-    try net.connection_translate(CURRENT, 778, if mode == MODE_OWN_LOGIN and intent == 2u8 { TRANSLATE_FLAG_OWN_LOGIN } else { 0u32 })
+    let speaks = (mode == MODE_OWN_LOGIN or mode == MODE_OWN_LOGIN_CONFIG) and intent == 2u8
+    try net.connection_translate(CURRENT, 778, if speaks { TRANSLATE_FLAG_OWN_LOGIN } else { 0u32 })
     var state: List<u8> = [mode]
     for _ in 0..SLOTS {
         put_u32_le(mut state, 0u32)
@@ -173,6 +189,9 @@ fn handshake(net: NetCtx) ! AbiError {
     }
     for _ in 0..RING {
         put_u64_le(mut state, 0u64)
+    }
+    for _ in 0..34 {
+        state.push(0u8)
     }
     try net.connection_state_write(CURRENT, state)
     try net.log(LOG_LEVEL_INFO, "probe: claimed a 778 connection, mode {mode}, intent {intent}")
@@ -215,9 +234,12 @@ fn frame(net: NetCtx, target: u64) ! AbiError {
     if state == 4 and direction == DIRECTION_CLIENTBOUND {
         set_u64_le(mut kept, RING_AT + (usize(count) % RING) * 8, hash)
     }
+    let s = u32.wrap(state)
+    if mode == MODE_OWN_LOGIN_CONFIG {
+        try own_login_config(net, mut kept, s, direction, packet, body)
+    }
     try net.connection_state_write(CURRENT, kept)
 
-    let s = u32.wrap(state)
     if mode == MODE_REPLACE {
         try net.frame_replace(packet, body)
     } else if mode == MODE_EMIT {
@@ -281,6 +303,51 @@ fn own_login(net: NetCtx, packet: u32, body: List<u8>) ! AbiError {
         try net.log(LOG_LEVEL_INFO, "probe: completed the login itself")
     } else if packet == LOGIN_IN_LOGIN_ACKNOWLEDGED {
         try net.connection_set_compression(CURRENT, COMPRESSION_THRESHOLD)
+    }
+}
+
+/// The login a translator speaks itself where Calcite goes straight on to configuration. `hello`
+/// is answered with the profile for Calcite alone. The first configuration packet Calcite sends
+/// says the login was let through, so `login_finished` goes out in its place and it after. The
+/// client's `login_acknowledged` then comes as a configuration packet, to drop.
+fn own_login_config(net: NetCtx, kept: mut List<u8>, state: u32, direction: u32, packet: u32, body: List<u8>) ! AbiError {
+    let step = kept[LOGIN_AT]
+    if step == STEP_HELLO and state == PROTOCOL_STATE_LOGIN and direction == DIRECTION_SERVERBOUND and packet == LOGIN_IN_HELLO {
+        var at: usize = 0
+        let len = usize.wrap(varint(body, mut at))
+        if len > 16 or at + len + 16 > body.len() {
+            return
+        }
+        var profile: List<u8> = [10u8, 8u8, 0u8, 4u8]
+        profile.extend("name".to_bytes())
+        profile.extend([0u8, u8.wrap(len)])
+        profile.extend(body[at..at + len])
+        profile.push(0u8)
+        try net.connection_login_complete(CURRENT, profile)
+        kept[LOGIN_AT] = STEP_COMPLETED
+        for i in 0usize..16 {
+            kept[LOGIN_AT + 1 + i] = body[at + len + i]
+        }
+        kept[LOGIN_AT + 17] = u8.wrap(len)
+        for i in 0..len {
+            kept[LOGIN_AT + 18 + i] = body[at + i]
+        }
+    } else if step == STEP_COMPLETED and state == PROTOCOL_STATE_CONFIGURATION and direction == DIRECTION_CLIENTBOUND {
+        let len = usize(kept[LOGIN_AT + 17])
+        var finished = List<u8>()
+        finished.extend(kept[LOGIN_AT + 1..LOGIN_AT + 17])
+        finished.push(u8.wrap(len))
+        finished.extend(kept[LOGIN_AT + 18..LOGIN_AT + 18 + len])
+        finished.push(0u8)
+        finished.extend(kept[LOGIN_AT + 1..LOGIN_AT + 17])
+        finished.push(0u8)
+        try net.frame_replace(LOGIN_OUT_LOGIN_FINISHED, finished)
+        try net.frame_emit(CURRENT, DIRECTION_CLIENTBOUND, packet, body)
+        kept[LOGIN_AT] = STEP_FINISHED
+        try net.log(LOG_LEVEL_INFO, "probe: completed the login itself")
+    } else if step == STEP_FINISHED and state == PROTOCOL_STATE_CONFIGURATION and direction == DIRECTION_SERVERBOUND and packet == LOGIN_IN_LOGIN_ACKNOWLEDGED {
+        try net.packet_cancel()
+        kept[LOGIN_AT] = STEP_ACKNOWLEDGED
     }
 }
 

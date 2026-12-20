@@ -7,14 +7,16 @@
 // - the same holds when the probe replaces every frame with itself (`--mode replace`), cancels
 //   every frame and sends it again with `frame_emit` (`--mode emit`), or puts a packet of its own
 //   before every configuration and play packet (`--mode marker`);
-// - the probe can speak the login itself, offline (`--mode own-login`);
+// - the probe can speak the login itself, offline, with Calcite waiting for the client's
+//   acknowledgement (`--mode own-login`) or going straight on (`--mode own-login-config`);
 // - the probe's private connection state survives from the handshake to the close, and its
 //   `config.toml` reads in the handshake call;
 // - a status ping is claimed and its frames handed over as well;
 // - `connection_disconnect` at the handshake refuses a client with the plugin's own text.
 //
 //   node upstream/probe/check-frames.mjs --calcite <calcite binary> --calcite-src <calcite checkout>
-//        [--mode hash|replace|emit|marker|own-login|slow] [--scenarios join,clicks] [--online] [--dupe]
+//        [--mode hash|replace|emit|marker|own-login|own-login-config|slow] [--scenarios join,clicks]
+//        [--online] [--dupe]
 //
 // The client is Calcite's protocol bot as a 26.4 client (upstream/bot.mjs). With --online the
 // server runs in online mode against the harness's local session server, as check-online.mjs
@@ -45,7 +47,7 @@ const calcite = path.resolve(option('--calcite', process.env.REFRACT_CALCITE ?? 
 const calciteSrc = path.resolve(option('--calcite-src', ''))
 const scenarios = option('--scenarios', 'join').split(',')
 const mode = option('--mode', 'hash')
-const MODES = ['hash', 'replace', 'emit', 'marker', 'own-login', 'slow']
+const MODES = ['hash', 'replace', 'emit', 'marker', 'own-login', 'slow', 'own-login-config']
 const ports = portsFor(option('--task', 'upstream-frames'))
 const results = []
 
@@ -318,8 +320,8 @@ try {
       const log = proc.lines.slice(from).join('\n')
       check(`the 26.4 bot runs "${scenario}"`, r.code === 0 && /Bot\[[^\]]*\] logged in/.test(log), `exit ${r.code}`)
       check('the probe claimed its connection and read its config', log.includes(`[refract_probe] probe: claimed a 778 connection, mode ${MODES.indexOf(mode)}, intent 2`))
-      if (mode === 'own-login') check('the probe completed the login itself', /probe: completed the login itself/.test(log))
-      check('the probe was told the connection closed, with its state kept', /kept 633 bytes/.test(line), line.replace(/^.*probe: /, '').replace(/ ring.*$/, ''))
+      if (mode.startsWith('own-login')) check('the probe completed the login itself', /probe: completed the login itself/.test(log))
+      check('the probe was told the connection closed, with its state kept', /kept 667 bytes/.test(line), line.replace(/^.*probe: /, '').replace(/ ring.*$/, ''))
       check('the probe logged no unexpected frame call', !/probe: unexpected/.test(log))
 
       const got = r.record ? received(r.record) : {}
@@ -327,10 +329,11 @@ try {
       for (const state of ['login', 'configuration', 'play']) {
         const client = got[state] ?? { count: 0, hash: 0n, markers: 0, paired: true }
         const plugin = seen[state]?.clientbound ?? { count: 0, hash: 0n }
-        if (mode === 'own-login' && state === 'login') {
-          // Calcite sends nothing in a login the translator speaks: the client's two packets
-          // (`setup_compression`, `login_finished`) are the probe's own.
-          check('login: the client was sent the probe\'s two packets and none of Calcite\'s', client.count === 2 && plugin.count === 0, `client ${client.count} packets, translator ${plugin.count} frames; ${seen[state]?.serverbound?.count ?? 0} serverbound frames`)
+        if (mode.startsWith('own-login') && state === 'login') {
+          // Calcite sends nothing in a login the translator speaks: the client's packets
+          // (`setup_compression` where the probe sets it up, and `login_finished`) are the
+          // probe's own.
+          check('login: the client was sent the probe\'s packets and none of Calcite\'s', client.count === (mode === 'own-login' ? 2 : 1) && plugin.count === 0, `client ${client.count} packets, translator ${plugin.count} frames; ${seen[state]?.serverbound?.count ?? 0} serverbound frames`)
           continue
         }
         if (mode === 'marker' && state !== 'login') {
