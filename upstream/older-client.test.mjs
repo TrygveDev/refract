@@ -15,6 +15,7 @@ const { Client } = require('minecraft-protocol')
 const dependency = createRequire(require.resolve('minecraft-protocol'))
 const NodeRSA = dependency('node-rsa')
 const yggdrasil = dependency('yggdrasil')
+// The 776/777 fixture also runs under node --test and takes spare ports 0 and 2.
 const ports = process.env.REFRACT_PORT_SLOT ? portsFor(process.env.REFRACT_PORT_SLOT).spare : []
 
 async function peer (socket, protocol, attempt, keys, scenario) {
@@ -116,10 +117,10 @@ async function peer (socket, protocol, attempt, keys, scenario) {
 }
 
 test('direct encrypted challenges use each release handshake and require a verified session', async t => {
-  const mock = await startLegacySession(ports[0] ?? 0)
+  const mock = await startLegacySession(ports[4] ?? 0)
   t.after(() => mock.close())
   const server = net.createServer()
-  server.listen(ports[2] ?? 0, '127.0.0.1')
+  server.listen(ports[5] ?? 0, '127.0.0.1')
   await once(server, 'listening')
   t.after(() => server.close())
   const pair = generateKeyPairSync('rsa', { modulusLength: 2048 })
