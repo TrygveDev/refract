@@ -53,10 +53,18 @@ client received a keep-alive during the 20-second stay, loaded three new rows of
 chunks while exploring and disconnected cleanly. In a separate test, two groups
 of seven clients each joined a fresh server three times. All 42 connections passed.
 
-The slowest observed frame in the full sessions took 9.43 ms of wall time during
-1.11 configuration. The two concurrent groups peaked at 8.29 ms and 7.79 ms.
-These are observations on one machine. A passing join does not guarantee time
-to spare on a busy server.
+Before the startup optimizations, the slowest frame in these full sessions was
+the first 1.11 configuration packet (24 bytes, 9.43 ms wall time). The two
+concurrent groups peaked at 8.29 ms and 7.79 ms. With compression disabled,
+one of two additional 1.11 joins failed at the original 10 ms limit.
+
+After splitting setup across login and configuration, indexing the embedded
+mapping directory reduced the median first configuration call from 2.62 to
+2.13 ms in ten alternating pairs of fresh 1.11 joins with compression. The
+median sum of compression, success, first configuration, tags and play login
+fell from 18.23 to 16.83 ms. Both uncompressed joins on each build passed.
+These measurements are from one Windows host. They do not establish a worst
+case under load or guarantee a 1 ms callback.
 
 ## Direct plugin verification
 
