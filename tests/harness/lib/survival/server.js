@@ -30,6 +30,7 @@ export class ServerView {
     this.username = username
     this.queue = Promise.resolve()
     this.serial = 0
+    this.unloaded = 0
   }
 
   /**
@@ -60,9 +61,22 @@ export class ServerView {
   mark () { return this.backend.proc.lines.length }
   since (mark, re) { return this.backend.proc.lines.slice(mark).filter(l => re.test(l)) }
 
-  /** `ask`, for a command that must work: feedback saying otherwise throws. */
+  /**
+   * `ask`, for a command about a place. Right after a join or a teleport the server may still be
+   * loading the ground, and a busy one has said so of the place the player was standing in.
+   * `unloaded` counts those answers.
+   */
+  async askLoaded (command, ms = 5000) {
+    for (const deadline = Date.now() + ms; ; await sleep(100)) {
+      const answer = await this.ask(command)
+      if (!answer.some(l => /not loaded/.test(l)) || Date.now() > deadline) return answer
+      this.unloaded++
+    }
+  }
+
+  /** `askLoaded`, for a command that must work: feedback saying otherwise throws. */
   async order (command) {
-    const answer = await this.ask(command)
+    const answer = await this.askLoaded(command)
     const bad = answer.find(l => /<--\[HERE\]|Incorrect argument|Unknown or incomplete|not loaded|No player was found/.test(l))
     if (bad) throw new Error(`"${command}" failed: ${answer.join(' / ')}`)
     return answer
@@ -85,7 +99,7 @@ export class ServerView {
   }
 
   async hasBlock (pos, block) {
-    const answer = await this.ask(`execute if block ${pos.x} ${pos.y} ${pos.z} minecraft:${block}`)
+    const answer = await this.askLoaded(`execute if block ${pos.x} ${pos.y} ${pos.z} minecraft:${block}`)
     if (answer.some(l => l.startsWith('Test passed'))) return true
     if (answer.some(l => l.startsWith('Test failed'))) return false
     throw new Error(`cannot read the block at ${pos.x} ${pos.y} ${pos.z}: ${answer.join(' / ')}`)

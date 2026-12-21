@@ -83,6 +83,7 @@ export async function runSurvival ({ client: version, stages, plugin, calcite, t
           const still = await notReset(client)
           if (still) throw new Error(`no clean start: ${still}`)
         }
+        server.unloaded = 0
         ctx = new StageContext({ server, client, log, options: { latency, clicks } })
         await timed((async () => {
           result.detail = await stage.run(ctx) ?? null
@@ -96,6 +97,7 @@ export async function runSurvival ({ client: version, stages, plugin, calcite, t
       }
       result.problems = [...ctx.problems]
       result.advice = ctx.advice
+      if (server.unloaded) result.advice.push(`the server said ${server.unloaded} times that a place beside the bot was not loaded`)
       for (const e of [...report.parseErrors.slice(seen[0]), ...report.handlerErrors.slice(seen[1])]) result.problems.push({ problem: `client error: ${JSON.stringify(e)}` })
       const lines = backend.proc.lines.slice(line)
       result.pluginFaults = faultLines(lines, USERNAME)

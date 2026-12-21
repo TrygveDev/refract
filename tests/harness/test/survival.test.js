@@ -15,7 +15,7 @@ import { slowRelay } from '../lib/survival/latency.js'
 import { BlockPredictions } from '../lib/survival/predictions.js'
 import { overview } from '../lib/survival/overview.js'
 import { STAGES } from '../lib/survival/stages/index.js'
-import { digList } from '../lib/survival/stages/dig.js'
+import dig, { digList } from '../lib/survival/stages/dig.js'
 import { hitsFire } from '../lib/survival/stages/fire.js'
 import { translationFaults } from '../lib/e2e.js'
 
@@ -50,6 +50,44 @@ test('console answers are taken up to their own mark and one at a time', async (
   assert.deepEqual(await Promise.all([server.ask('a'), server.ask('b')]), [['answer to a'], ['answer to b']])
   await assert.rejects(server.order('bad'), /failed/)
   assert.deepEqual(await server.ask('c'), ['answer to c'])
+})
+
+test('an answer about a place is asked for again while the server is loading it', async () => {
+  const lines = []
+  let asked = 0
+  const backend = {
+    proc: { lines },
+    command (c) {
+      if (c.startsWith('data get storage')) lines.push(`System chat: Storage ${c.split(' ').at(-1)} has the following contents: {}`)
+      else lines.push(`System chat: ${++asked < 3 ? 'That position is not loaded' : 'Test passed'}`)
+    }
+  }
+  const server = new ServerView(backend, 'Bot')
+  assert.equal(await server.hasBlock({ x: 0, y: 0, z: 0 }, 'air'), true)
+  assert.equal(server.unloaded, 2)
+  asked = -1000
+  assert.match((await server.askLoaded('setblock', 50))[0], /not loaded/)
+})
+
+test('digging fails as a stage when both the dig and the watch on an earlier block throw', async () => {
+  let digs = 0
+  const ctx = {
+    problems: [],
+    problem (text) { this.problems.push(text) },
+    idle: ms => new Promise(resolve => setTimeout(resolve, ms / 100)),
+    until: ready => ready(),
+    give: async () => true,
+    put: async () => ({ name: 'oak_log' }),
+    packets: () => [],
+    server: {
+      hasBlock: async () => { if (++digs === 2) throw new Error('the dig threw'); return true },
+      setBlock: async () => { throw new Error('the watch threw') },
+      ask: async () => []
+    },
+    client: { select: async () => {}, digMs: () => 1, dig: async () => {}, watchBlock: () => () => {}, block: () => ({ air: true }) }
+  }
+  // An error nobody waits for would end the process, and with it the runs of all other clients.
+  await assert.rejects(dig.run(ctx), /the dig threw/)
 })
 
 const legacy = (id, count, damage = 0, display) => ({
