@@ -458,6 +458,24 @@ impl Reader {
         self.at += n
     }
 
+    /// Passes over `n` VarInts without reading their values. A VarInt that is too long goes unnoticed, so
+    /// this is for bytes that were read or written as VarInts before.
+    pub fn skip_varints(mut self, n: usize) ! WireError {
+        let end = self.data.len()
+        var at = self.at
+        var left = n
+        while left > 0usize {
+            if at >= end {
+                fail bad("not enough bytes: {left} VarInts wanted, 0 left")
+            }
+            if self.data[at] < 128 {
+                left -= 1usize
+            }
+            at += 1usize
+        }
+        self.at = at
+    }
+
     /// Everything that is left.
     pub fn rest(mut self) -> List<u8> {
         let n = self.left()
