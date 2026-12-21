@@ -1,3 +1,4 @@
+import net from 'node:net'
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import { parseSnbt } from '../lib/survival/snbt.js'
@@ -5,10 +6,13 @@ import { ServerView, feedback, serverStack, windowSlots } from '../lib/survival/
 import { plainText, component, rawKeys } from '../lib/survival/text.js'
 import { clientStack, isEmpty, isNative, stackProblems } from '../lib/survival/items.js'
 import { blockProblem, compareState, inventoryDiff } from '../lib/survival/compare.js'
-import { judge } from '../lib/survival/known.js'
+import { KNOWN, judge } from '../lib/survival/known.js'
 import { faultLines, pluginConfig, summaries, traceLines } from '../lib/survival/diagnostics.js'
 import { inventoryIndexToWindow, predictsDrop, readsWindowMinusTwo } from '../lib/survival/driver-mineflayer.js'
-import { breakMs, digStatus, predictClick } from '../lib/survival/driver-modern.js'
+import { breakMs, digStatus } from '../lib/survival/driver-modern.js'
+import { predictClick } from '../lib/survival/clicks.js'
+import { slowRelay } from '../lib/survival/latency.js'
+import { overview } from '../lib/survival/overview.js'
 import { STAGES } from '../lib/survival/stages/index.js'
 import { digList } from '../lib/survival/stages/dig.js'
 import { hitsFire } from '../lib/survival/stages/fire.js'
@@ -111,14 +115,53 @@ test('a comparison reports slots, the cursor and touched blocks, and drops what 
   assert.deepEqual(diffs.map(d => d.kind), ['cursor', 'block'])
 })
 
-test('a failure is known only when every problem is covered by an entry for that version', () => {
-  const known = [{ stage: 'fire', from: 47, to: 578, matches: /still burns/, reason: 'r' }]
-  assert.deepEqual(judge('fire', 47, [{ problem: 'the fire still burns' }], known), { status: 'known', known: ['r'] })
-  assert.equal(judge('fire', 47, [{ problem: 'the fire still burns' }, { problem: 'other' }], known).status, 'fail')
-  assert.equal(judge('fire', 754, [{ problem: 'the fire still burns' }], known).status, 'fail')
-  assert.equal(judge('drop', 47, [{ problem: 'the fire still burns' }], known).status, 'fail')
-  assert.equal(judge('fire', 47, [], known).status, 'fixed')
-  assert.equal(judge('fire', 754, [], known).status, 'pass')
+test('a failure is known only when every problem is covered, and a stale entry is noticed', () => {
+  const known = [
+    { stage: 'text', from: 47, to: 578, matches: /key a/, reason: 'a', remove: 'remove a' },
+    { stage: 'text', from: 47, to: 340, matches: /key b/, reason: 'b', remove: 'remove b' },
+    { stage: 'clicks', from: 47, to: 754, race: true, matches: /ghost/, reason: 'c', remove: 'remove c' }
+  ]
+  const run = (stage, protocol, ...problems) => {
+    const { status, known: used, stale } = judge(stage, protocol, problems.map(problem => ({ problem })), known)
+    return [status, used.map(k => k.reason).join(), stale.map(k => k.remove).join()]
+  }
+  assert.deepEqual(run('text', 47, 'key a', 'key b', 'key a again'), ['known', 'a,b', ''])
+  assert.deepEqual(run('text', 47, 'key a'), ['known', 'a', 'remove b'])
+  assert.deepEqual(run('text', 47, 'key a', 'other'), ['fail', 'a', 'remove b'])
+  assert.deepEqual(run('text', 47), ['fixed', '', 'remove a,remove b'])
+  assert.deepEqual(run('text', 754, 'key a'), ['fail', '', ''])
+  assert.deepEqual(run('text', 754), ['pass', '', ''])
+  assert.deepEqual(run('clicks', 47), ['unseen', '', ''])
+  assert.deepEqual(run('clicks', 47, 'ghost'), ['known', 'c', ''])
+  for (const k of KNOWN) assert.ok(STAGES.some(s => s.name === k.stage) && k.remove && k.reason && k.from <= k.to)
+})
+
+test('findings are listed per protocol range', () => {
+  const stage = (name, status, problems, detail, stale = []) => ({ name, status, problems: problems.map(problem => ({ problem })), detail, stale })
+  const o = overview([
+    { protocol: 47, stages: [stage('text', 'known', ['x', 'x'], { keys: ['k'] }), stage('fast-clicks', 'known', ['g'], { ghosts: 2, tries: 9 })] },
+    { protocol: 110, stages: [stage('text', 'known', ['x'], { keys: ['k'] }, [{ reason: 'r', remove: 'm' }])] }
+  ])
+  assert.deepEqual(o.matrix[47], { text: 'known', 'fast-clicks': 'known' })
+  assert.deepEqual(o.problems.find(p => p.problem === 'x').protocols, [47, 110])
+  assert.deepEqual([o.keys, o.fastClicks], [{ k: [47, 110] }, { 47: '2/9' }])
+  assert.deepEqual(o.stale, [{ stage: 'text', reason: 'r', remove: 'm', protocols: [110] }])
+})
+
+test('the relay delays both ways and keeps the order', async () => {
+  const echo = net.createServer(s => s.pipe(s))
+  await new Promise(resolve => echo.listen(0, '127.0.0.1', resolve))
+  const relay = await slowRelay({ port: 0, target: echo.address().port, rtt: 60 })
+  const socket = net.connect({ host: '127.0.0.1', port: relay.port, noDelay: true })
+  const got = []
+  const start = Date.now()
+  const done = new Promise(resolve => socket.on('data', d => { got.push(d); if (Buffer.concat(got).length === 20) resolve() }))
+  for (let i = 0; i < 20; i++) socket.write(Buffer.of(i))
+  await done
+  assert.ok(Date.now() - start >= 55, 'too fast')
+  assert.deepEqual([...Buffer.concat(got)], Array.from({ length: 20 }, (_v, i) => i))
+  await relay.close()
+  await new Promise(resolve => echo.close(resolve))
 })
 
 test('the plugin\'s debug lines are read back', () => {
@@ -149,7 +192,7 @@ test('version differences of the clients', () => {
   assert.deepEqual([776, 777, 779].map(p => digStatus(p).stop), [2, 3, 3])
 })
 
-test('the scripted client predicts its clicks as vanilla does', () => {
+test('a click is predicted as vanilla does', () => {
   const some = n => ({ itemId: 7, itemCount: n, components: [], removeComponents: [] })
   const none = { itemCount: 0 }
   const slots = Array(46).fill(none).with(36, some(16)).with(20, some(5))

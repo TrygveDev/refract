@@ -242,6 +242,8 @@ temp folder, and prints one JSON line when it's ready:
 - **Ready** is Calcite's vanilla `Done (…s)!` line followed by the port accepting connections.
   It takes about 0.3 s. The first start downloads 5.7 MB of vanilla data from Mojang, which is
   then kept in `tests/harness/.cache/calcite-cache/` and copied into each new folder.
+- **Plugin settings.** `startCalcite` takes the text of `plugins/refract/config.toml` as
+  `pluginConfig`, such as `debug = true`. Without it the plugin writes its defaults.
 - **Log.** Everything Calcite prints is in `harness-backend.log` in its folder; `--log <file>`
   copies it out before the folder is removed.
 - **Cleanup.** On `--seconds`, Ctrl+C, SIGTERM, or the harness exiting or throwing, it sends
@@ -325,6 +327,10 @@ loaded Refract and runs the bot on the server port. There is no second connectio
 Each report includes the bot stages, a clean-leave check and the log directory. A plugin
 translation error, a plugin time-budget fault, an incomplete bot session or a missing
 clean leave fails the run. Use the separate schema validator to check packet layouts.
+
+To see what Refract did to a connection, turn on debug mode: [DEBUG.md](DEBUG.md) explains the output
+and how to turn a glitch from a real client into a report, and
+`node plugin/debug-check.mjs --task <name>` checks debug mode end to end.
 
 For the four clients that previously timed out, run the following from the repository
 root. The first command runs three complete sessions per protocol on separate servers.
@@ -476,6 +482,114 @@ Fix the first step where the target format changes and test both sides.
 This covers the default server data and exercised packets. Custom packs, all
 possible item components, every chunk palette and every game interaction remain
 outside its coverage.
+
+## Survival gameplay
+
+`refract-e2e` plays in creative on peaceful, where a block breaks on the first click and nothing is
+used up. This suite plays in survival on easy and checks after every stage that the client and
+the server agree on the whole inventory and on every block the stage touched.
+
+```sh
+bash plugin/build.sh
+cd tests/harness
+npm run survival -- --task <name> --clients 47                  # one client, about two minutes
+npm run survival -- --task <name> --clients 1.8.9,26.1 --stages dig,drop
+npm run survival -- --task <name> --jobs 4 --out survival.json  # every client the harness can drive
+```
+
+Each client gets its own server with the plugin installed as in "Direct plugin sessions".
+`--jobs` runs several at once on neighbouring port slots. Mineflayer plays 47 to 775, and the scripted
+client of [modern-gameplay.md](../../tests/harness/modern-gameplay.md) plays 776 to 779. This suite is not
+part of CI: it needs a Calcite executable and takes about two minutes per client.
+
+### What each stage proves
+
+| Stage | Passes when |
+|---|---|
+| `dig` | Every block breaks after the time the client itself needs, is gone on the server within 1.2 s and stays gone on the client for a second. Birch and oak logs and planks by hand and every other wood with an iron axe; leaves of every kind, soil, glass, wool and plants by hand; stone and ores with an iron pickaxe. |
+| `pickup` | The drop reaches the client as the item the server dropped. The bot walks to it, the pickup animation names the bot, and the stack lands in the server's slot with the right count. A second log joins the first. |
+| `drop` | One item and the whole stack with the drop key, the cursor's stack and one of it with a click outside the window, and a stack from outside the hotbar. The server loses exactly that many and the client sees them on the ground. |
+| `names` | Fifteen items that shared an ID before 1.13 are the right variant. Custom names, lore and damage arrive in the form that version reads. The same item given twice is one stack. |
+| `place` | Six blocks are placed, stay for a second, and cost one item each. |
+| `fire` | Fire goes out on both sides, by the click that version makes: up to 1.15.2 on the top face of the block below, from 1.16 on the fire itself. |
+| `text` | An advancement and a death by a zombie show no translation key the client's own language file lacks, and no key as plain text. |
+| `substitute` | An item the client does not have looks the same in a slot, on the ground and after a pickup, merges, and can be placed. |
+| `window` | A number key swaps two stacks, and a log becomes four planks in the 2x2 grid. |
+| `fast-clicks` | Clicks sent before the server has answered the last one leave no stack behind on the cursor. |
+| `use` | Bread fills the food bar and one is used up; an axe loses one point for one log. |
+
+A stage fails with the exact difference, and every fault the plugin logged during it is a failure too.
+Then the failed stages run once more with the plugin's [packet trace](DEBUG.md#the-trace) on, under
+`traced` in the report. The verdict stays the first run's.
+
+### Reading the report
+
+`--out` gets one entry per client, and each client's folder under `--log-dir` has the same as
+`report.json` beside the server log and the bot's packets.
+
+| Status | Meaning |
+|---|---|
+| `pass` | No difference. |
+| `fail` | `problems` lists each difference, with the last packets about it as `evidence` where they help. |
+| `known` | Every difference is covered by an entry in [known.js](../../tests/harness/lib/survival/known.js). The run still succeeds, unless `--strict` is given. |
+| `fixed` | An entry in `known.js` covers this stage, but it passed. Remove the entry. |
+| `skipped` | The stage has nothing to test for this version. |
+
+`advice` holds what is worth knowing and does not fail, such as a substitute without the item's real
+name. `rejoined` says why a stage began on a new connection: the client had not come back to an empty
+start, or had been kicked, during the stage before. `connections` has the plugin's debug summary of
+each connection.
+
+Add an entry to `known.js` only for a fault that is understood and reported, with a `matches` that
+covers that fault and nothing else. Never widen a check, or a `matches`, to turn a failure green.
+
+### Adding a stage
+
+1. Write `lib/survival/stages/<name>.js` with a default export and add it to `stages/index.js`:
+
+   ```js
+   export default {
+     name: 'place',
+     timeoutMs: 60000,
+     async run (ctx) {
+       const pos = at(2, 0, 0)
+       ctx.touch(pos, 'dirt')
+       await ctx.give(36, 'dirt', 5)
+       await ctx.client.place({ ...pos, y: pos.y - 1 }, 1)
+       if (!await ctx.until(() => ctx.server.hasBlock(pos, 'dirt'), 1000)) ctx.problem('the server never placed it')
+       return { shown: ctx.client.block(pos)?.name }
+     }
+   }
+   ```
+
+2. It starts with the bot at `HOME` on clear grass, an empty inventory, no entities near and hotbar slot
+   0 held. It may leave any mess.
+3. `ctx.problem(text)` records a fault and goes on, so one run shows all of them. Throw only when the
+   rest of the stage makes no sense. `ctx.advise(text)` records without failing.
+4. `ctx.server` ([server.js](../../tests/harness/lib/survival/server.js)) reads and changes the server
+   through its console and never looks at the client. `ctx.client` is what the client has, in server
+   coordinates. Both drivers have the same methods, so add a new one to both.
+5. The comparison runs by itself afterwards, over the inventory and every block given to `ctx.touch`,
+   `ctx.put` or `ctx.give`. Call `ctx.compare()` for one in the middle. Outside the suite, use `compareState` from
+   [compare.js](../../tests/harness/lib/survival/compare.js).
+6. Logic that needs no server gets a test in `test/survival.test.js`, which CI runs.
+
+### What it can't show
+
+- **The client is a bot.** Digging, dropping and clicking send the packets that version's own client sends, in
+  its order, but the timing is Node's. What the real client predicts is written out for the
+  drop key and window clicks. Everything else it might do on its own is not covered.
+- **Dig times** are mineflayer's, from the block *this client shows*. A substitute that is softer than the
+  real block is dug too fast, as a player would. For 776 to 779 the time comes from
+  vanilla's formula and the block data in `data/supplement`.
+- **Walking** is mineflayer's physics up to 775 and straight steps after that. Whether an item is picked up depends
+  on it a little: the bot tries three times.
+- **After a respawn** mineflayer answers the teleport late and moves twice in one tick, which the
+  server kicks for from 1.21.2. The driver drops the second move, as a real client never sends it.
+- **Text** can be checked against a language file only up to 775. For 776 to 779 only a key sent as plain text is found.
+- **Races.** `fast-clicks` tries nine times. A pass there does not prove there is no race.
+- **Mob spawning, random ticks, time and weather are off,** so the ground stays as each stage left it.
+- One player, one flat world. Enchantments, chests, other players, combat, looks and sounds are not covered.
 
 ## World gallery
 

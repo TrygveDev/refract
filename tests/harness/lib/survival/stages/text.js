@@ -8,6 +8,7 @@ export default {
     const language = languageOf(ctx.protocol)
     if (!language) ctx.advise('no language file for this version: only keys sent as plain text can be found')
     const shown = []
+    const keys = new Set()
     const trigger = async (what, commands) => {
       const from = client.texts.length
       for (const c of commands) await server.order(c)
@@ -17,6 +18,7 @@ export default {
       for (const t of client.texts.slice(from)) {
         shown.push({ what, packet: t.packet, text: plainText(component(t.raw)), raw: component(t.raw) })
         for (const k of rawKeys(t.raw, ctx.protocol, language)) {
+          keys.add(k.key)
           ctx.problem(`${what}: ${t.packet} shows the key ${k.key} ${k.as === 'text' ? 'as plain text' : 'its language file lacks'} (${k.path})`)
         }
       }
@@ -29,6 +31,6 @@ export default {
     ])
     if (!await ctx.until(() => !client.dead(), 5000)) ctx.problem('the client is still dead 5 s after the respawn request')
     await ctx.idle(1000)
-    return { shown }
+    return { summary: keys.size ? `keys shown: ${[...keys].join(', ')}` : 'no keys shown', keys: [...keys], shown }
   }
 }

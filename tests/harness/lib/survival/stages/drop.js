@@ -3,7 +3,7 @@ import { clientStack, isEmpty } from '../items.js'
 
 const ITEM = 'birch_log'
 
-// Clicks a person makes are at least two ticks apart, so the server answers each before the next.
+// A person clicks at most every other tick. The fast-clicks stage is about quicker ones.
 const clicks = (ctx, ...list) => list.reduce((p, c) => p.then(() => ctx.client.click(...c)).then(() => ctx.idle(120)), Promise.resolve())
 
 export default {

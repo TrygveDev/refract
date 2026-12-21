@@ -9,8 +9,8 @@ export const at = (dx, dy, dz) => ({ x: HOME.x + dx, y: HOME.y + dy, z: HOME.z +
 export const spot = p => `${p.x} ${p.y} ${p.z}`
 
 export class StageContext {
-  constructor ({ server, client, log = () => {} }) {
-    Object.assign(this, { server, client, log, protocol: client.protocol, username: server.username })
+  constructor ({ server, client, options = {}, log = () => {} }) {
+    Object.assign(this, { server, client, options, log, protocol: client.protocol, username: server.username })
     this.problems = []
     this.advice = []
     this.touched = new Map()

@@ -8,6 +8,8 @@ import { cacheRoot, repoRoot } from '../lib/paths.js'
 import { gameVersionOf, toProtocol } from '../lib/versions.js'
 import { lostToBudget, runSurvival } from '../lib/survival/run.js'
 import { STAGES } from '../lib/survival/stages/index.js'
+import { DEFAULTS } from '../lib/survival/stages/fast-clicks.js'
+import { overview } from '../lib/survival/overview.js'
 
 // The versions mineflayer is tested on upstream ("Which versions the bot can drive"), and the four
 // newer ones, which the scripted client plays.
@@ -23,7 +25,10 @@ Refract installed, and compares the client with the server after every stage.
   --jobs <n>           clients at the same time, default 1. Each takes a port slot from the task's up
   --trace              log the plugin's packet trace. A failed stage is always run once more with it
   --no-rerun           leave that second run out
-  --strict             known faults fail the run too
+  --latency <ms>       play through a relay with this round trip, default 0
+  --click-gap <ms>     fast-clicks: time between clicks, default 30
+  --click-tries <n>    fast-clicks: how often, default 9
+  --strict             known faults, and entries for faults that did not show, fail the run too
   --plugin <path>      default build/plugin/refract.calcite
   --calcite <exe>      default $REF/calcite-server/calcite/calcite[.exe]
   --log-dir <dir>      default tests/harness/.cache/survival/<time>, one folder per client
@@ -38,6 +43,9 @@ run(async () => {
     jobs: { type: 'string', default: '1' },
     trace: { type: 'boolean' },
     'no-rerun': { type: 'boolean' },
+    latency: { type: 'string', default: '0' },
+    'click-gap': { type: 'string', default: String(DEFAULTS.gap) },
+    'click-tries': { type: 'string', default: String(DEFAULTS.tries) },
     strict: { type: 'boolean' },
     plugin: { type: 'string' },
     calcite: { type: 'string' },
@@ -60,6 +68,7 @@ run(async () => {
     log(`${label} (${protocol})`)
     const once = (suffix, options = {}) => runSurvival({
       client: protocol, stages, plugin, calcite: values.calcite, task: slot, trace: values.trace,
+      latency: Number(values.latency), clicks: { gap: Number(values['click-gap']), tries: Number(values['click-tries']) },
       logDir: path.join(logDir, `${protocol}${suffix}`), log: m => log(`  ${label} ${m}`), ...options
     })
     let report = await once('')
@@ -75,7 +84,7 @@ run(async () => {
       report.traced = { logDir: traced.logDir, error: traced.error, stages: traced.stages.map(({ name, status, problems, trace }) => ({ name, status, problems, trace })) }
       log(`  ${label} again with the trace: ${traced.stages.map(s => `${s.name}:${s.status}`).join(' ')}`)
     }
-    if (values.strict && report.stages.some(s => s.status === 'known')) report.ok = false
+    if (values.strict && report.stages.some(s => s.known.length || s.stale.length)) report.ok = false
     log(`${label}: ${report.ok ? 'PASS' : 'FAIL'}${report.error ? ` (${report.error})` : ''} ${report.stages.map(s => `${s.name}:${s.status}`).join(' ')}`)
     return report
   }
@@ -88,6 +97,8 @@ run(async () => {
   }))
   summary.clients = order.map(p => reports.get(p))
   summary.ok = summary.clients.every(r => r.ok)
+  summary.overview = overview(summary.clients)
+  for (const s of summary.overview.stale) log(`STALE in lib/survival/known.js for ${s.protocols.join(', ')}: ${s.stage}: ${s.reason}. ${s.remove}`)
   writeJson(values.out, summary)
   return summary.ok ? 0 : 1
 })

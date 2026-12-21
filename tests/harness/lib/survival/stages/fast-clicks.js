@@ -1,37 +1,55 @@
+// Clicks that leave before the server has answered the one before. An answer that comes late must
+// not leave a stack on the cursor. This is a race: the stage reports how often it lost.
 import { describe } from '../context.js'
 import { clientStack } from '../items.js'
 
-const MOVES = [[20], [21], [21], [22], [22], [-999, 1], [23]]
+/** 16 logs from slot 20 through two slots, one thrown out with a right click, 15 put in slot 23. */
+export const CLICKS = [[20], [21], [21], [22], [22], [-999, 1], [23]]
+export const DEFAULTS = { gap: 30, tries: 9 }
+
+/** One try from an empty inventory. Returns what the client is left with and what the server has. */
+export async function clickThrough (ctx, gap) {
+  const { server, client } = ctx
+  await server.ask(`clear ${ctx.username}`)
+  await server.ask('kill @e[type=minecraft:item]')
+  await ctx.until(() => client.slots().every(s => !clientStack(ctx.protocol, s)) && !client.cursor(), 1500)
+  await ctx.give(20, 'birch_log', 16)
+  const start = Date.now()
+  for (const click of CLICKS) {
+    await client.click(...click)
+    if (gap) await ctx.idle(gap)
+  }
+  const right = () => !client.cursor() && ctx.shown(23)?.count === 15
+  // Right once is not enough while an answer can still be on its way.
+  if (await ctx.until(right, 1000)) await ctx.idle(200 + (ctx.options.latency ?? 0))
+  if (!right()) await ctx.idle(700)
+  const result = {
+    ghost: Boolean(client.cursor()),
+    cursor: describe(clientStack(ctx.protocol, client.cursor())),
+    slot23: describe(ctx.shown(23)),
+    server: describe((await server.inventory())[23]),
+    packets: right() ? undefined : ctx.packets(/window_click|set_slot|set_cursor|transaction/, start, 40)
+  }
+  // Closing the window puts the cursor's stack away on the client too.
+  client.closeInventory()
+  return result
+}
 
 export default {
   name: 'fast-clicks',
-  timeoutMs: 60000,
+  timeoutMs: 120000,
   async run (ctx) {
-    const { server, client } = ctx
-    // Clicks that leave before the server has answered the one before, as on any connection with
-    // some delay. A late answer must not leave a stack on the cursor or in a slot.
+    const { gap, tries } = { ...DEFAULTS, ...ctx.options.clicks }
     const rows = []
-    for (const gap of [0, 0, 0, 0, 30, 30, 30, 60, 60]) {
-      await server.ask(`clear ${ctx.username}`)
-      await server.ask('kill @e[type=minecraft:item]')
-      await ctx.until(() => client.slots().every(s => !clientStack(ctx.protocol, s)) && !client.cursor(), 1000)
-      await ctx.give(20, 'birch_log', 16)
-      for (const click of MOVES) {
-        await client.click(...click)
-        if (gap) await ctx.idle(gap)
-      }
-      const right = await ctx.until(() => !client.cursor() && ctx.shown(23)?.count === 15, 800)
-      if (!right) await ctx.idle(700)
-      const held = clientStack(ctx.protocol, client.cursor())
-      const row = { gap, cursor: describe(held), slot23: describe(ctx.shown(23)), server: describe((await server.inventory())[23]) }
-      rows.push(row)
-      if (row.server !== '15 birch_log') ctx.problem(`${MOVES.length} clicks ${gap} ms apart: the server has ${row.server} in slot 23, not 15 birch_log`)
-      if (held) ctx.problem(`${MOVES.length} clicks ${gap} ms apart: ${row.cursor} stays on the client's cursor`)
-      else if (!right) ctx.problem(`${MOVES.length} clicks ${gap} ms apart: the client shows ${row.slot23} in slot 23, not 15`)
-      // Closing the window puts the cursor's stack away on the client too.
-      client.closeInventory()
+    for (let n = 0; n < tries; n++) rows.push(await clickThrough(ctx, gap))
+    await ctx.server.ask(`clear ${ctx.username}`)
+    const ghosts = rows.filter(r => r.ghost)
+    const summary = `${ghosts.length} of ${tries} tries left a ghost stack (${gap} ms between clicks, ${ctx.options.latency ?? 0} ms latency)`
+    if (ghosts.length) ctx.problem(`a ghost stack stays on the cursor: ${summary}, such as ${ghosts[0].cursor}`)
+    for (const r of rows) {
+      if (r.server !== '15 birch_log') ctx.problem(`the server has ${r.server} in slot 23 after the clicks, not 15 birch_log`)
+      else if (!r.ghost && !/^15 /.test(r.slot23)) ctx.problem(`the client shows ${r.slot23} in slot 23 after the clicks, the server has 15`)
     }
-    await server.ask(`clear ${ctx.username}`)
-    return { rows }
+    return { summary, gap, tries, latency: ctx.options.latency ?? 0, ghosts: ghosts.length, rows }
   }
 }

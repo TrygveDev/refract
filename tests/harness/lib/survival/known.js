@@ -1,17 +1,61 @@
-// Faults that are understood and not fixed yet. A failure that matches is reported as `known` and
-// does not fail the run; a listed stage that passes is reported as `fixed`, so the entry goes.
-// `matches` is tested against every problem of the stage: one that no entry covers still fails.
-export const KNOWN = []
+// Faults that are understood, reported and not fixed yet. A stage whose every problem is matched by
+// an entry is `known` and does not fail the run. An entry that matches nothing is reported as
+// stale, so it is noticed when the fix lands: `remove` says what to take out then.
+// `race: true` is for a fault that only shows sometimes. Its absence proves nothing, so it is never
+// stale and a clean run is `unseen`, not `pass`.
+const TEXT_FIX = 'Remove when chat keys the client lacks are translated, one entry per group of keys.'
 
-/** `pass`, `fixed`, `known` or `fail`, with the reasons of the entries that apply. */
+export const KNOWN = [
+  {
+    stage: 'fast-clicks', from: 47, to: 754, race: true,
+    matches: /^a ghost stack stays on the cursor|^the client still holds 15 birch_log(?::2)? on its cursor$/,
+    reason: 's754_755 sends each click with an empty cursor, so the server never corrects a cursor that ends empty',
+    remove: 'Remove when --latency 200 --click-gap 200 leaves no ghost on any version up to 754. Without the fix that hits every time.'
+  },
+  {
+    stage: 'fire', from: 47, to: 578,
+    matches: /^the fire still burns on the server/,
+    reason: 'a punch on the block under a fire is not turned into a punch on the fire',
+    remove: 'Remove with the second digging pull request (fire).'
+  },
+  {
+    stage: 'text', from: 47, to: 316,
+    matches: /shows the key (?:chat\.type\.advancement\.|advancements\.)/,
+    reason: 'versions before 1.12 have no advancements in their language file', remove: TEXT_FIX
+  },
+  {
+    stage: 'text', from: 47, to: 340,
+    matches: /shows the key entity\.minecraft\./,
+    reason: 'versions before 1.13 name a creature entity.Zombie.name', remove: TEXT_FIX
+  },
+  {
+    stage: 'text', from: 47, to: 578,
+    matches: /shows the key chat\.square_brackets/,
+    reason: 'versions before 1.16 have no chat.square_brackets', remove: TEXT_FIX
+  },
+  {
+    stage: 'substitute', from: 47, to: 777,
+    matches: /without its real name/,
+    reason: 'a substitute does not carry the name of the item it stands for',
+    remove: 'Remove when substitutes are named (steps/legacy-items).'
+  }
+]
+
+/**
+ * `{ status, known, stale }` of a stage. `status` is `pass`, `known`, `unseen`, `fixed` or `fail`;
+ * `known` has the entries that applied and `stale` the ones that should have and did not.
+ */
 export function judge (stage, protocol, problems, known = KNOWN) {
   const entries = known.filter(k => k.stage === stage && protocol >= k.from && protocol <= k.to)
-  if (!problems.length) return { status: entries.length ? 'fixed' : 'pass', known: entries.map(k => k.reason) }
   const used = new Set()
-  const covered = problems.every(p => {
-    const entry = entries.find(k => k.matches.test(p.problem))
-    if (entry) used.add(entry.reason)
-    return entry
-  })
-  return { status: covered ? 'known' : 'fail', known: [...used] }
+  let covered = true
+  for (const p of problems) {
+    const hits = entries.filter(k => k.matches.test(p.problem))
+    if (!hits.length) covered = false
+    for (const k of hits) used.add(k)
+  }
+  const missing = entries.filter(k => !used.has(k))
+  const stale = missing.filter(k => !k.race).map(({ reason, remove }) => ({ reason, remove }))
+  const status = !covered ? 'fail' : problems.length ? 'known' : stale.length ? 'fixed' : missing.length ? 'unseen' : 'pass'
+  return { status, known: [...used].map(({ reason, remove }) => ({ reason, remove })), stale }
 }

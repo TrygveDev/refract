@@ -10,6 +10,7 @@ import { faultLines, pluginConfig, summaries, traceLines } from './diagnostics.j
 import { MineflayerDriver } from './driver-mineflayer.js'
 import { ModernDriver } from './driver-modern.js'
 import { judge } from './known.js'
+import { slowRelay } from './latency.js'
 import { ServerView } from './server.js'
 import { RULES, notReset, resetWorld } from './world.js'
 
@@ -31,9 +32,10 @@ function timed (promise, ms, what) {
  * Runs `stages` (modules of ./stages) for one client. Options: `client`, `plugin`, `calcite`,
  * `task`, `logDir`, `log`, and `trace`, which adds the plugin's packet trace. Debug mode is
  * always on: each stage lists the faults the plugin logged during it, and `connections` holds the
- * summary of every connection.
+ * summary of every connection. `latency` puts a relay with that round trip before the server, and
+ * `clicks: { gap, tries }` sets the fast-clicks stage.
  */
-export async function runSurvival ({ client: version, stages, plugin, calcite, task, logDir, log = () => {}, trace = false }) {
+export async function runSurvival ({ client: version, stages, plugin, calcite, task, logDir, log = () => {}, trace = false, latency = 0, clicks }) {
   const protocol = toProtocol(version)
   fs.mkdirSync(logDir, { recursive: true })
   const report = {
@@ -41,7 +43,7 @@ export async function runSurvival ({ client: version, stages, plugin, calcite, t
     parseErrors: [], handlerErrors: [], faults: [], leftCleanly: false, connections: [], logDir
   }
   const logFile = path.join(logDir, 'backend.log')
-  let backend, client
+  let backend, client, relay
   let joins = 0
   try {
     backend = await startCalcite({
@@ -53,9 +55,10 @@ export async function runSurvival ({ client: version, stages, plugin, calcite, t
     const server = new ServerView(backend, USERNAME)
     for (const rule of RULES) await server.order(rule)
     const Driver = driverFor(protocol)
+    if (latency) relay = await slowRelay({ port: portsFor(task).spare[0], target: backend.port, rtt: latency })
     const join = async () => {
       if (client) { await client.quit().catch(() => {}); await new Promise(resolve => setTimeout(resolve, 500)) }
-      client = new Driver({ port: backend.port, protocol, username: USERNAME, trace: path.join(logDir, `trace-${++joins}.txt`), report, log })
+      client = new Driver({ port: relay?.port ?? backend.port, protocol, username: USERNAME, trace: path.join(logDir, `trace-${++joins}.txt`), report, log })
       await client.connect()
       if (client.gameMode() !== 'survival') throw new Error(`the bot is in ${client.gameMode()}, not survival`)
     }
@@ -80,7 +83,7 @@ export async function runSurvival ({ client: version, stages, plugin, calcite, t
           const still = await notReset(client)
           if (still) throw new Error(`no clean start: ${still}`)
         }
-        ctx = new StageContext({ server, client, log })
+        ctx = new StageContext({ server, client, log, options: { latency, clicks } })
         await timed((async () => {
           result.detail = await stage.run(ctx) ?? null
           await ctx.compare()
@@ -100,13 +103,17 @@ export async function runSurvival ({ client: version, stages, plugin, calcite, t
       if (result.detail === 'skipped' || result.detail?.skipped) result.status = 'skipped'
       result.ms = Date.now() - start
       log(`${stage.name}: ${result.status} (${result.ms} ms)${result.rejoined ? `, after a rejoin: ${result.rejoined}` : ''}`)
-      for (const p of result.problems) log(`    ${p.problem}`)
+      if (result.detail?.summary) log(`    ${result.detail.summary}`)
+      if (result.status === 'fail') for (const p of result.problems) log(`    ${p.problem}`)
+      for (const k of result.known) log(`    known: ${k.reason}`)
+      for (const k of result.stale) log(`    STALE known fault, it did not show: ${k.reason}. ${k.remove}`)
     }
   } catch (e) {
     report.error = e.message
   } finally {
     await client?.quit().catch(() => {})
     await backend?.stop()
+    await relay?.close()
   }
   const serverLog = fs.existsSync(logFile) ? fs.readFileSync(logFile, 'utf8') : ''
   report.leftCleanly = leftCleanly(serverLog, USERNAME)

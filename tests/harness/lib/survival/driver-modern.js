@@ -7,6 +7,7 @@ import { setTimeout as sleep } from 'node:timers/promises'
 import { ModernClient } from '../modern-wire.js'
 import { World, chunk, key } from '../modern-world.js'
 import { loadVersion } from '../versions.js'
+import { predictClick } from './clicks.js'
 import { inventoryIndexToWindow } from './driver-mineflayer.js'
 import { isEmpty } from './items.js'
 import { shownText } from './text.js'
@@ -14,31 +15,8 @@ import { shownText } from './text.js'
 const AIR = new Set(['air', 'cave_air', 'void_air'])
 const GROUND = { onGround: true, hasHorizontalCollision: false }
 const EMPTY = { itemCount: 0 }
-const with_ = (stack, itemCount) => itemCount > 0 ? { ...stack, itemCount } : EMPTY
-const same = (a, b) => !isEmpty(a) && !isEmpty(b) && a.itemId === b.itemId &&
-  JSON.stringify([a.components, a.removeComponents]) === JSON.stringify([b.components, b.removeComponents])
 // The suite only clicks plain stacks, whose components need no hash.
 const hashed = s => isEmpty(s) ? null : { itemId: s.itemId, itemCount: s.itemCount, components: [], removeComponents: [] }
-
-/**
- * What a click does to a window, as the client predicts it: `{ slots, cursor }`. `slots` holds
- * only the slots that change. Mode 0 is a left (0) or right (1) click, mode 2 a number key.
- */
-export function predictClick (slots, cursor, slot, button, mode) {
-  if (mode === 2) return { slots: { [slot]: slots[36 + button], [36 + button]: slots[slot] }, cursor }
-  if (slot === -999) return { slots: {}, cursor: button === 0 ? EMPTY : with_(cursor, cursor.itemCount - 1) }
-  const there = slots[slot]
-  if (isEmpty(cursor)) {
-    if (isEmpty(there)) return { slots: {}, cursor }
-    // The result slot gives everything it has.
-    const take = button === 0 || slot === 0 ? there.itemCount : Math.ceil(there.itemCount / 2)
-    return { slots: { [slot]: with_(there, there.itemCount - take) }, cursor: with_(there, take) }
-  }
-  if (!isEmpty(there) && !same(there, cursor)) return { slots: { [slot]: cursor }, cursor: there }
-  const had = isEmpty(there) ? 0 : there.itemCount
-  const put = Math.min(button === 0 ? cursor.itemCount : 1, 64 - had)
-  return { slots: { [slot]: with_(cursor, had + put) }, cursor: with_(cursor, cursor.itemCount - put) }
-}
 
 /**
  * Milliseconds to break a block by vanilla's formula, with the hand or an iron tool of kind `tool`
@@ -257,19 +235,19 @@ export class ModernDriver {
     this.action(all ? status.dropAll : status.drop, { x: 0, y: 0, z: 0 }, 0)
     const slot = 36 + this.quickBar
     const stack = this.inventory[slot]
-    if (!isEmpty(stack)) this.inventory[slot] = with_(stack, all ? 0 : stack.itemCount - 1)
+    if (!isEmpty(stack)) this.inventory[slot] = all || stack.itemCount === 1 ? EMPTY : { ...stack, itemCount: stack.itemCount - 1 }
   }
 
   async clickAs (slot, button, mode) {
     const next = predictClick(this.inventory, this.carried, slot, button, mode)
-    for (const [n, stack] of Object.entries(next.slots)) this.inventory[n] = stack
-    this.carried = next.cursor
+    for (const [n, stack] of Object.entries(next.slots)) this.inventory[n] = stack ?? EMPTY
+    this.carried = next.cursor ?? EMPTY
+    this.packets.push({ at: Date.now(), way: 'C>S', name: 'window_click', data: { slot, button, mode } })
     this.send('window_click', {
       windowId: 0, stateId: this.stateId, slot, mouseButton: button, mode,
       changedSlots: Object.entries(next.slots).map(([n, stack]) => ({ location: Number(n), item: hashed(stack) })),
       cursorItem: hashed(this.carried)
     })
-    await sleep(100)
   }
 
   click (slot, button = 0) { return this.clickAs(slot, button, 0) }

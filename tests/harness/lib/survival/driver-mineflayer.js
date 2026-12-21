@@ -7,6 +7,7 @@ import { setTimeout as sleep } from 'node:timers/promises'
 import { droppedItem, entityName, prepareRegistry, traceClient, watchParser } from '../bot.js'
 import { clientLibrary, loadVersion } from '../versions.js'
 import { consoleLiftFor } from '../lift.js'
+import { predictClick } from './clicks.js'
 import { blockNames } from './compare.js'
 import { shownText } from './text.js'
 
@@ -43,6 +44,18 @@ function onePerTick (client) {
   }
 }
 
+// A client answers a transaction only when the server refused the click. mineflayer also answers
+// every one for a click it did not make itself.
+function quietTransactions (client) {
+  const write = client.write
+  let accepted = false
+  client.prependListener('transaction', p => { accepted = p.accepted })
+  client.write = function (name, params) {
+    if (name === 'transaction' && accepted) return
+    return write.call(this, name, params)
+  }
+}
+
 export class MineflayerDriver {
   constructor ({ port, protocol, username, trace, report, log }) {
     Object.assign(this, { port, protocol, username, trace, report, log })
@@ -50,6 +63,8 @@ export class MineflayerDriver {
     this.texts = []
     this.collects = []
     this.packets = []
+    this.clicks = 0
+    this.stateId = 0
     this.ended = null
   }
 
@@ -69,6 +84,7 @@ export class MineflayerDriver {
     client.on('state', watch)
     traceClient(client, this.trace, report)
     if (protocol >= 768) onePerTick(client)
+    if (protocol <= 754) quietTransactions(client)
     const emit = client.emit
     client.emit = function (event, ...args) {
       try { return emit.call(this, event, ...args) } catch (e) {
@@ -96,6 +112,7 @@ export class MineflayerDriver {
     if (/^(block_change|multi_block_change|acknowledge_player_digging|set_slot|set_player_inventory|window_items|set_cursor_item|transaction|collect)$/.test(name)) {
       this.packets.push({ at: Date.now(), way: 'S>C', name, data })
     }
+    if ((name === 'set_slot' || name === 'window_items') && data.stateId !== undefined) this.stateId = data.stateId
     // Slot updates mineflayer drops although the real client applies them.
     if (name === 'set_slot' && data.windowId === -2 && readsWindowMinusTwo(this.protocol)) {
       this.bot._setSlot(inventoryIndexToWindow(data.slot), this.Item.fromNotch(data.item))
@@ -190,10 +207,32 @@ export class MineflayerDriver {
   }
 
   /** A left (0) or right (1) click in the player's own window; slot -999 is outside it. */
-  click (slot, button = 0) { return this.bot.clickWindow(slot, button, 0) }
+  async click (slot, button = 0) { this.clickAs(slot, button, 0) }
 
   /** The number key for hotbar slot `n` with the pointer over `slot`. */
-  swap (slot, n) { return this.bot.clickWindow(slot, n, 2) }
+  async swap (slot, n) { this.clickAs(slot, n, 2) }
+
+  // mineflayer shows a click of 1.16.5 and older only once the server has answered it. The real
+  // client shows it at once and sends the next one without waiting.
+  clickAs (slot, button, mode) {
+    const { protocol, Item, bot } = this
+    const before = this.slots()
+    const next = predictClick(before, this.cursor(), slot, button, mode)
+    for (const [n, stack] of Object.entries(next.slots)) bot.inventory.updateSlot(Number(n), stack && Item.fromNotch(stack))
+    this.window().selectedItem = next.cursor && Item.fromNotch(next.cursor)
+    const wire = stack => stack ?? Item.toNotch(null)
+    const packet = { windowId: 0, slot, mouseButton: button, mode }
+    if (protocol <= 754) {
+      // The stack the click found, which only a plain click reports.
+      Object.assign(packet, { action: ++this.clicks, item: wire(mode === 0 && slot >= 0 ? before[slot] : null) })
+    } else {
+      packet.changedSlots = Object.entries(next.slots).map(([n, stack]) => ({ location: Number(n), item: wire(stack) }))
+      packet.cursorItem = wire(next.cursor)
+      if (protocol >= 756) packet.stateId = this.stateId
+    }
+    this.packets.push({ at: Date.now(), way: 'C>S', name: 'window_click', data: packet })
+    this.wire.write('window_click', packet)
+  }
 
   food () { return this.bot.food }
 
