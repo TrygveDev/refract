@@ -30,7 +30,9 @@
 /// ```
 module step
 
-import session.{Call, Codec, Effect, Factory, Instance, Io, Nothing, nothing}
+import mappings.lookup.{Registry}
+import session.{Call, Codec, Effect, Factory, Instance, Io, Nothing, Substitution, nothing}
+import settings.{Settings}
 import state.{Bound, Dir, Side, State, bound_name, dir_name, source_side, state_name, states, table_index}
 import version.{step_name}
 import wire.{Reader, Writer, to_hex}
@@ -76,6 +78,8 @@ pub struct Ctx<S> {
     effects: List<Effect>
     bytes: List<u8>
     fault: String?
+    settings: Shared<Settings>
+    substitutions: List<Substitution>
 }
 
 impl<S> Ctx<S> {
@@ -148,6 +152,34 @@ impl<S> Ctx<S> {
                 Bound.Clientbound => return self.call.hi_clientbound,
             },
         }
+    }
+
+    /// Says that entry `source` of `registry`, in protocol `from`, is shown on the other side as
+    /// `shown` because the other side has no such entry: a fallback, such as a new block shown
+    /// as the closest old one. Call it where the step picks a substitute, not for every ID it
+    /// maps. It costs one check unless the host keeps diagnostics, which then count it for
+    /// the connection's debug summary.
+    pub fn substituted(mut self, registry: Registry, source: i32, shown: i32) {
+        if self.call.diagnose {
+            self.substitutions.push(Substitution { registry: registry, source: source, shown: shown })
+        }
+    }
+
+    /// The connection's value of the flag `key` from `engine/settings.calx`. Panics if the
+    /// catalog has no such flag.
+    pub fn flag(self, key: str) -> bool {
+        return self.settings.value.flag(key)
+    }
+
+    /// The connection's value of the number `key`. Panics if the catalog has no such number.
+    pub fn number(self, key: str) -> i64 {
+        return self.settings.value.number(key)
+    }
+
+    /// The connection's value of the list of names `key`. Panics if the catalog has no such
+    /// list.
+    pub fn names(self, key: str) -> List<String> {
+        return self.settings.value.names(key)
     }
 
     // A body whose writer refused a value is not a packet, so the handler has failed.
@@ -357,7 +389,7 @@ impl<S> Instance for Live<S> {
             from = call.lo
             to = call.hi
         }
-        var ctx = Ctx<S> { r: back.r, w: back.w, store: store, lo: call.lo, hi: call.hi, from: from, to: to, dir: call.dir, bound: call.bound, state: call.state, call: call, effects: back.effects, bytes: back.bytes, fault: none }
+        var ctx = Ctx<S> { r: back.r, w: back.w, store: store, lo: call.lo, hi: call.hi, from: from, to: to, dir: call.dir, bound: call.bound, state: call.state, call: call, effects: back.effects, bytes: back.bytes, fault: none, settings: back.settings, substitutions: back.substitutions }
         var fault: String? = none
         match run.invoke(mut ctx, mut codec) {
             ok => {},
@@ -370,7 +402,7 @@ impl<S> Instance for Live<S> {
             fault = ctx.w.problem()
         }
         self.store = some(ctx.store)
-        return Io { call: ctx.call, r: ctx.r, w: ctx.w, effects: ctx.effects, bytes: ctx.bytes, fault: fault }
+        return Io { call: ctx.call, r: ctx.r, w: ctx.w, effects: ctx.effects, bytes: ctx.bytes, fault: fault, settings: ctx.settings, substitutions: ctx.substitutions }
     }
 }
 
@@ -662,7 +694,7 @@ fn toy_call(handler: usize) -> Call {
 
 fn run_toy(instance: mut dyn Instance, handler: usize, body: own List<u8>) -> Io {
     var codec = Codec {}
-    return instance.run(Io { call: toy_call(handler), r: Reader.new(body), w: Writer.new(), effects: [], bytes: [], fault: none }, mut codec)
+    return instance.run(Io { call: toy_call(handler), r: Reader.new(body), w: Writer.new(), effects: [], bytes: [], fault: none, settings: Shared(Settings.defaults()) }, mut codec)
 }
 
 @test

@@ -20,7 +20,9 @@
 module session
 
 import std.nbt.{Tag}
+import mappings.lookup.{Registry}
 import nbt.tag.{Form, read, write}
+import settings.{Settings}
 import state.{Bound, Dir, Side, State}
 import wire.{Reader, Writer}
 
@@ -54,6 +56,15 @@ pub struct Call {
     pub lo_clientbound: State
     pub hi_serverbound: State
     pub hi_clientbound: State
+    /// Whether the translator keeps diagnostics, so that `Ctx.substituted` records anything.
+    pub diagnose: bool = false
+}
+
+/// A registry entry a handler showed as another (`Ctx.substituted`).
+pub struct Substitution {
+    pub registry: Registry
+    pub source: i32
+    pub shown: i32
 }
 
 /// Everything that goes into a handler and comes back out. It is moved in and out whole, so
@@ -69,6 +80,10 @@ pub struct Io {
     pub bytes: List<u8>
     /// Why the handler failed, if it did.
     pub fault: String?
+    /// The connection's settings.
+    pub settings: Shared<Settings>
+    /// What the handler substituted, while the translator keeps diagnostics.
+    pub substitutions: List<Substitution> = []
 }
 
 /// Registry data carried only for the duration of one Play login rewrite.
@@ -116,6 +131,8 @@ pub fn nothing() -> Nothing {
 /// One connection's storage and states.
 pub struct Session {
     pub codec: Codec = Codec {}
+    /// The connection's settings, the catalog's defaults until a host configures them.
+    pub settings: Shared<Settings>
     instances: List<dyn Instance>
     serverbound: List<State>
     clientbound: List<State>
@@ -133,7 +150,7 @@ impl Session {
             serverbound.push(State.Handshake)
             clientbound.push(State.Handshake)
         }
-        return Session { instances: instances, serverbound: serverbound, clientbound: clientbound, serverbound_aligned: true, clientbound_aligned: true }
+        return Session { settings: Shared(Settings.defaults()), instances: instances, serverbound: serverbound, clientbound: clientbound, serverbound_aligned: true, clientbound_aligned: true }
     }
 
     /// How many nodes the chain has.
@@ -242,7 +259,7 @@ fn each_step_keeps_its_own_storage() {
     var s = Session.new([Echo { runs: 0 }, Echo { runs: 10 }])
     var last = 0
     for step in [0usize, 1usize, 1usize, 0usize] {
-        let io = Io { call: test_call(), r: Reader.new([]), w: Writer.new(), effects: [], bytes: [], fault: none }
+        let io = Io { call: test_call(), r: Reader.new([]), w: Writer.new(), effects: [], bytes: [], fault: none, settings: s.settings.copy() }
         let back = s.run(step, io)
         var r = Reader.new(back.w.into_bytes())
         match r.i32() {
