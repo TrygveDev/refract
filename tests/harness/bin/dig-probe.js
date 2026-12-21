@@ -362,6 +362,16 @@ async function probe ({ client: version, task, plugin, calcite, blocks, actions,
       }
       command(`gamemode survival ${NAME}`)
       await until('survival', () => me.mode() === 'survival')
+      if (!direct) {
+        await check('dig on under the fire', async (c) => {
+          await light('soul_soil', 'soul_fire')
+          await dig(handDigMs('soul_soil') + 2 * TICK, does.finish)
+          await sleep(700)
+          expect(await holds(`block ${fireAt} minecraft:air`), 'the fire still burns')
+          expect(await serverHas('air'), 'the block still stands')
+          expect(me.shown(above) === 'air' && me.shown(seen) === 'air', `the client sees ${me.shown(above)} on ${me.shown(seen)}`)
+        })
+      }
       await check('put out fire that came with the chunk', async (c) => {
         await light('netherrack', 'fire')
         const home = `${feet.x + 0.5} ${feet.y - me.lift} ${feet.z + 0.5}`
