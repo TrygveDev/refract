@@ -56,6 +56,10 @@ export class ServerView {
     return answer
   }
 
+  /** A place in the server log, and the lines since then that match. */
+  mark () { return this.backend.proc.lines.length }
+  since (mark, re) { return this.backend.proc.lines.slice(mark).filter(l => re.test(l)) }
+
   /** `ask`, for a command that must work: feedback saying otherwise throws. */
   async order (command) {
     const answer = await this.ask(command)

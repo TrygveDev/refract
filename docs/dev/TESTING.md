@@ -513,6 +513,7 @@ part of CI: it needs a Calcite executable and takes about two minutes per client
 | `names` | Fifteen items that shared an ID before 1.13 are the right variant. Custom names, lore and damage arrive in the form that version reads. The same item given twice is one stack. |
 | `place` | Six blocks are placed, stay for a second, and cost one item each. |
 | `fire` | Fire goes out on both sides, by the click that version makes: up to 1.15.2 on the top face of the block below, from 1.16 on the fire itself. |
+| `teleport` | A walking player is teleported six times and stays there. The server refuses none of the moves the client sent before it heard of the teleport. |
 | `text` | An advancement and a death by a zombie show no translation key the client's own language file lacks, and no key as plain text. |
 | `substitute` | An item the client does not have looks the same in a slot, on the ground and after a pickup, merges, and can be placed. |
 | `window` | A number key swaps two stacks, and a log becomes four planks in the 2x2 grid. |
@@ -551,14 +552,16 @@ printed as `STALE`, also when the stage still fails for another reason. Never wi
 
 ### Playing with latency
 
-`--latency <ms>` puts a relay with that round trip between the client and the server. It is mostly for
-`fast-clicks`, where a late answer can overtake the next click:
+`--latency <ms>` puts a relay with that round trip between the client and the server. It is for
+`fast-clicks`, where a late answer can overtake the next click, and `teleport`, where moves are still on
+their way:
 
 ```sh
 npm run survival -- --task <name> --clients 754 --stages fast-clicks --latency 200 --click-gap 200
+npm run survival -- --task <name> --clients 47 --stages teleport --latency 100
 ```
 
-On 1.16.5 this left a ghost stack on the cursor in nine tries out of nine on 2026-12-21, and the
+On 1.16.5 the first left a ghost stack on the cursor in nine tries out of nine on 2026-12-21, and the
 default (no latency, 30 ms between clicks) in three out of nine. `--click-tries` sets the number of tries.
 Judge a fix by the first command.
 

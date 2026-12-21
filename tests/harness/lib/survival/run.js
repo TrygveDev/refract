@@ -114,6 +114,8 @@ export async function runSurvival ({ client: version, stages, plugin, calcite, t
     report.error = e.message
   } finally {
     await client?.quit().catch(() => {})
+    // The goodbye takes its time through the relay as well.
+    if (relay) await new Promise(resolve => setTimeout(resolve, latency + 200))
     await backend?.stop()
     await relay?.close()
   }
