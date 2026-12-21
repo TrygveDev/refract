@@ -2,13 +2,11 @@
 /// when it arrives several packets after the spawn.
 module steps.s498_573.entities
 
-import nbt.tag.{Form, copy}
 import step.{Ctx, Handler}
-import steps.s498_573.items.{slot}
+import steps.s498_573.forms.{particle_data, value}
 import steps.s498_573.store.{Store}
-import types.ids.{Ids}
-import types.v1161.{MAX_COMPONENT, MAX_LIST, S_BLOCK_POS, S_BLOCK_STATE, S_BOOLEAN, S_BYTE, S_COMPONENT, S_COMPOUND, S_DIRECTION, S_FLOAT, S_INT, S_ITEM, S_OPTIONAL_BLOCK_POS, S_OPTIONAL_COMPONENT, S_OPTIONAL_UNSIGNED_INT, S_OPTIONAL_UUID, S_PARTICLE, S_POSE, S_ROTATIONS, S_STRING, S_VILLAGER_DATA, next}
-import wire.{MAX_STRING, Reader, Writer}
+import types.v1161.{MAX_LIST, S_FLOAT, S_INT, next}
+import wire.{Writer}
 
 const BEE: i32 = 4
 const ENDERMAN: i32 = 20
@@ -180,67 +178,6 @@ impl Handler<Store> for LevelParticles {
         }
         try ctx.r.copy_to(mut ctx.w, 20usize)
         try particle_data(ctx.store.down, id, mut ctx.r, mut ctx.w)
-    }
-}
-
-fn particle_data(ids: Ids, id: i32, r: mut Reader, w: mut Writer) ! Error {
-    match id {
-        3 | 23 => w.varint(try ids.state(try r.varint())),
-        14 => try r.copy_to(mut w, 16usize),
-        32 => try slot(ids, mut r, mut w),
-        _ => {},
-    }
-}
-
-// The same nineteen serializers as in types.v1161, with 1.15 particle IDs.
-fn value(ids: Ids, serializer: i32, r: mut Reader, w: mut Writer) ! Error {
-    match serializer {
-        S_BYTE | S_BOOLEAN => try r.copy_to(mut w, 1usize),
-        S_INT | S_DIRECTION | S_OPTIONAL_UNSIGNED_INT | S_POSE => w.varint(try r.varint()),
-        S_FLOAT => try r.copy_to(mut w, 4usize),
-        S_STRING => w.string(try r.string(MAX_STRING), MAX_STRING),
-        S_COMPONENT => w.string(try r.string(MAX_COMPONENT), MAX_COMPONENT),
-        S_OPTIONAL_COMPONENT => {
-            let has = try r.present()
-            w.present(has)
-            if has {
-                w.string(try r.string(MAX_COMPONENT), MAX_COMPONENT)
-            }
-        },
-        S_ITEM => try slot(ids, mut r, mut w),
-        S_ROTATIONS => try r.copy_to(mut w, 12usize),
-        S_BLOCK_POS => try r.copy_to(mut w, 8usize),
-        S_OPTIONAL_BLOCK_POS => {
-            let has = try r.present()
-            w.present(has)
-            if has {
-                try r.copy_to(mut w, 8usize)
-            }
-        },
-        S_OPTIONAL_UUID => {
-            let has = try r.present()
-            w.present(has)
-            if has {
-                try r.copy_to(mut w, 16usize)
-            }
-        },
-        S_BLOCK_STATE => {
-            // Air (0) stands for none; air maps to air.
-            let state = try r.varint()
-            w.varint(if state == 0 { 0 } else { try ids.state(state) })
-        },
-        S_COMPOUND => try copy(mut r, mut w, Form.Named, Form.Named),
-        S_PARTICLE => {
-            let id = try r.varint()
-            w.varint(try ids.particle(id))
-            try particle_data(ids, id, mut r, mut w)
-        },
-        S_VILLAGER_DATA => {
-            w.varint(try r.varint())
-            w.varint(try r.varint())
-            w.varint(try r.varint())
-        },
-        _ => fail "entity data serializer {serializer} doesn't exist in protocol {ids.from}",
     }
 }
 

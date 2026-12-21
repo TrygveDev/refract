@@ -2,24 +2,12 @@
 /// slot format, including the item in a book edit and the icons in advancements.
 module steps.s498_573.items
 
-import nbt.tag.{Form, copy}
 import step.{Ctx, Handler}
+import steps.s498_573.forms.{recipe, slot}
 import steps.s498_573.store.{Store}
 import types.ids.{Ids}
 import types.v1161.{MAX_COMPONENT, MAX_LIST}
 import wire.{MAX_STRING, Reader, Writer, from_hex, to_hex}
-
-/// Copies an item stack, mapping its item.
-pub fn slot(ids: Ids, r: mut Reader, w: mut Writer) ! Error {
-    let present = try r.present()
-    w.present(present)
-    if not present {
-        return
-    }
-    w.varint(try ids.item(try r.varint()))
-    w.i8(try r.i8())
-    try copy(mut r, mut w, Form.Named, Form.Named)
-}
 
 /// `window_items` (vanilla `container_set_content`).
 pub struct WindowItems {}
@@ -189,61 +177,11 @@ impl Handler<Store> for DeclareRecipes {
     }
 }
 
-// An ingredient: the stacks it accepts.
-fn ingredient(ids: Ids, r: mut Reader, w: mut Writer) ! Error {
-    let n = try r.count(MAX_LIST)
-    w.varint(i32.wrap(n))
-    for _ in 0usize..n {
-        try slot(ids, mut r, mut w)
-    }
-}
-
-fn recipe(ids: Ids, kind: String, r: mut Reader, w: mut Writer) ! Error {
-    if kind == "minecraft:crafting_shaped" {
-        let width = try r.varint()
-        let height = try r.varint()
-        if width < 1 or height < 1 or width > 3 or height > 3 {
-            fail "shaped recipe of {width} by {height}"
-        }
-        w.varint(width)
-        w.varint(height)
-        w.string(try r.string(MAX_STRING), MAX_STRING)
-        for _ in 0..(width * height) {
-            try ingredient(ids, mut r, mut w)
-        }
-        try slot(ids, mut r, mut w)
-    } else if kind == "minecraft:crafting_shapeless" {
-        w.string(try r.string(MAX_STRING), MAX_STRING)
-        let n = try r.count(MAX_LIST)
-        w.varint(i32.wrap(n))
-        for _ in 0usize..n {
-            try ingredient(ids, mut r, mut w)
-        }
-        try slot(ids, mut r, mut w)
-    } else if kind == "minecraft:smelting" or kind == "minecraft:blasting" or kind == "minecraft:smoking" or kind == "minecraft:campfire_cooking" {
-        w.string(try r.string(MAX_STRING), MAX_STRING)
-        try ingredient(ids, mut r, mut w)
-        try slot(ids, mut r, mut w)
-        // Experience, cooking time.
-        try r.copy_to(mut w, 4usize)
-        w.varint(try r.varint())
-    } else if kind == "minecraft:stonecutting" {
-        w.string(try r.string(MAX_STRING), MAX_STRING)
-        try ingredient(ids, mut r, mut w)
-        try slot(ids, mut r, mut w)
-    } else if kind.starts_with("minecraft:crafting_special_") {
-        // No data.
-    } else {
-        fail "recipe serializer {kind} doesn't exist in protocol {ids.from}"
-    }
-}
-
 @test
-fn a_slot_keeps_its_named_tag_and_count() ! Error {
+fn shapeless_recipes_map_each_alternative_and_result() ! Error {
     let ids = Ids.between(573, 498)!
-    var r = Reader.new(from_hex("01bb05030a00000800016100016200"))
+    var r = Reader.new(from_hex("000102 01bb050100 00 01bb050200"))
     var w = Writer.new()
-    try slot(ids, mut r, mut w)
-    assert(to_hex(w.into_bytes()) == "01ba05030a00000800016100016200")
-    assert(r.left() == 0usize)
+    try recipe(ids, "minecraft:crafting_shapeless", mut r, mut w)
+    assert(to_hex(w.into_bytes()) == "00010201ba0501000001ba050200")
 }
