@@ -50,3 +50,25 @@ fn stand_ins_do_not_join_tags() ! Error {
     assert((try s.down.entity(4)) == 53)
     assert((try s.down.state(11231)) == 11215)
 }
+
+@test
+fn preexisting_ids_round_trip_and_new_content_uses_known_stand_ins() ! Error {
+    let s = new_store()
+    for id in 0..11271 {
+        assert((try s.down.state(try s.up.state(id))) == id, "block state {id}")
+    }
+    for id in 0..877 {
+        assert((try s.down.item(try s.up.item(id))) == id, "item {id}")
+    }
+    for id in 0..102 {
+        assert((try s.down.entity(try s.up.entity(id))) == id, "entity {id}")
+    }
+    // The bell's powered property doubles each of its old sixteen states.
+    for offset in 0..32 {
+        assert((try s.down.state(11198 + offset)) == 11198 + offset / 2)
+    }
+    for (src, dst) in [(698, 725), (878, 617), (879, 13), (880, 13), (881, 687), (882, 321), (883, 299)] {
+        assert((try s.down.item(src)) == dst, "item {src}")
+        assert((try s.member(1, src)) == none)
+    }
+}
