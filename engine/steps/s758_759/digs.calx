@@ -20,6 +20,11 @@ pub const STOP: i32 = 2
 /// only when a client sends digs no game sends; the oldest is forgotten then.
 const MOST: usize = 64
 
+/// How many times more the host is asked for a block, once a second. Calcite skips a plugin's call
+/// when the tick is short of time, and up to 29d55d1 a message to a region is lost with it, one in
+/// five on a busy machine. It has no answer either for a block out of the player's reach.
+const REPEATS: i32 = 10
+
 struct Dig {
     /// The block position, packed as on the wire.
     at: i64
@@ -47,15 +52,24 @@ pub struct Kept {
     pub told: i32?
 }
 
+/// A block the host was asked for and has not told yet.
+struct Asked {
+    /// The block position, packed as on the wire.
+    at: i64
+    /// How many times more to ask. Above `REPEATS` the server still has time to break the block.
+    left: i32
+}
+
 pub struct Digs {
     list: List<Dig>
+    asked: List<Asked>
     /// The last number the server acknowledged.
     seen: i32
 }
 
 impl Digs {
     pub fn new() -> Digs {
-        return Digs { list: List<Dig>(), seen: 0 }
+        return Digs { list: List<Dig>(), asked: List<Asked>(), seen: 0 }
     }
 
     /// The client sent `action` for the block at `at`, and the server gets it as `sequence`.
@@ -94,8 +108,17 @@ impl Digs {
 
     /// A second has gone by (`update_time` comes every 20 ticks). A dig the server knows of whose
     /// client has not moved its arm all that time is no dig any more: the client broke the block
-    /// at once and did nothing after. Returns those blocks as `answered` does.
+    /// at once and did nothing after. Returns those blocks as `answered` does, and the ones the
+    /// host still owes an answer for.
     pub fn clock(mut self) -> List<Kept> {
+        var kept = List<Kept>()
+        for i in 0usize..self.asked.len() {
+            self.asked[i].left -= 1
+            if self.asked[i].left < REPEATS {
+                kept.push(Kept { at: self.asked[i].at, told: none })
+            }
+        }
+        self.asked.retain(|a| a.left > 0)
         for i in 0usize..self.list.len() {
             if self.list[i].start > self.seen {
                 continue
@@ -106,11 +129,13 @@ impl Digs {
             self.list[i].rested = true
         }
         let seen = self.seen
-        return self.answered(seen)
+        kept.extend(self.answered(seen))
+        return kept
     }
 
     /// The server said the block at `at` is `state`.
     pub fn told(mut self, at: i64, state: i32) {
+        self.asked.retain(|a| a.at != at)
         for i in 0usize..self.list.len() {
             if self.list[i].at == at {
                 self.hear(i, state)
@@ -118,30 +143,47 @@ impl Digs {
         }
     }
 
-    /// Whether no block is being dug, which spares `told` the blocks of a long packet.
+    /// Whether no block is being dug or asked for, which spares `told` the blocks of a long packet.
     pub fn is_empty(self) -> bool {
-        return self.list.len() == 0
+        return self.list.len() == 0 and self.asked.len() == 0
     }
 
     /// The server sent chunk `x`, `z` whole: the client has every block of it again, and what
     /// was said before may be old.
     pub fn chunk(mut self, x: i32, z: i32) {
+        self.asked.retain(|a| not in_chunk(a.at, x, z))
         for i in 0usize..self.list.len() {
-            let place = self.list[i].at
-            if i32.wrap(place >> 42) == x and i32.wrap((place << 26) >> 42) == z {
+            if in_chunk(self.list[i].at, x, z) {
                 self.hear(i, -1)
             }
         }
     }
 
     /// The server has handled every action up to `sequence`. The blocks the client took away and
-    /// the server has said nothing of since.
+    /// the server has said nothing of since. The host is to be asked for those without a state, and
+    /// `clock` returns them again until `told` or `chunk` has them.
+    ///
+    /// Silence after a finish is no refusal yet. A client that is shown a softer block, as stone for
+    /// deepslate, is done too early, and the server digs on by itself until the time has passed
+    /// (`ServerPlayerGameMode.tick`, 1.18.2 jar). So only `clock` returns those, after one to two
+    /// seconds; at once the block would come back for a moment in every dig.
     pub fn answered(mut self, sequence: i32) -> List<Kept> {
         self.seen = sequence
         var kept = List<Kept>()
         for d in self.list {
-            if d.finish != 0 and d.finish <= sequence and not d.settled {
+            if d.finish == 0 or d.finish > sequence or d.settled {
+                continue
+            }
+            let at_once = d.finish == d.start
+            if d.told >= 0 or at_once {
                 kept.push(Kept { at: d.at, told: if d.told >= 0 { some(d.told) } else { none } })
+            }
+            if d.told < 0 {
+                self.asked.retain(|a| a.at != d.at)
+                if self.asked.len() >= MOST {
+                    _ = self.asked.remove(0usize)
+                }
+                self.asked.push(Asked { at: d.at, left: if at_once { REPEATS } else { REPEATS + 1 } })
             }
         }
         self.list.retain(|d| d.finish == 0 or d.finish > sequence)
@@ -151,6 +193,7 @@ impl Digs {
     /// The player is in another world.
     pub fn clear(mut self) {
         self.list.clear()
+        self.asked.clear()
     }
 
     fn hear(mut self, i: usize, state: i32) {
@@ -167,6 +210,11 @@ impl Digs {
             self.list[i].settled = self.list[i].heard
         }
     }
+}
+
+// Whether the block at `at` is in the chunk `x`, `z`.
+fn in_chunk(at: i64, x: i32, z: i32) -> bool {
+    return i32.wrap(at >> 42) == x and i32.wrap((at << 26) >> 42) == z
 }
 
 fn pos(x: i64, y: i64, z: i64) -> i64 {
@@ -212,7 +260,49 @@ fn a_block_the_server_never_spoke_of_is_unknown() {
     d.client(START, here, 1)
     assert(is_kept(d.answered(1), []))
     d.client(STOP, here, 2)
-    assert(is_kept(d.answered(2), [(here, none)]))
+    assert(is_kept(d.answered(2), []))
+    assert(is_kept(d.clock(), []))
+    assert(is_kept(d.clock(), [(here, none)]))
+}
+
+@test
+fn a_block_the_server_needs_longer_for_does_not_come_back() {
+    var d = Digs.new()
+    let deepslate = pos(1, 2, 3)
+    d.client(START, deepslate, 1)
+    d.client(STOP, deepslate, 2)
+    assert(is_kept(d.answered(2), []))
+    assert(is_kept(d.clock(), []))
+    d.told(deepslate, 0)
+    assert(is_kept(d.clock(), []) and d.is_empty())
+}
+
+@test
+fn an_unknown_block_is_asked_for_until_it_is_told() {
+    var d = Digs.new()
+    let here = pos(1, 2, 3)
+    let there = pos(17, 2, 3)
+    d.client(START, here, 1)
+    d.client(STOP, here, 2)
+    d.client(START, there, 3)
+    d.client(STOP, there, 4)
+    assert(is_kept(d.answered(4), []) and is_kept(d.clock(), []))
+    assert(is_kept(d.clock(), [(here, none), (there, none)]))
+    // An acknowledgement comes every tick, too soon to ask again.
+    assert(is_kept(d.answered(4), []))
+    assert(is_kept(d.clock(), [(here, none), (there, none)]))
+    d.told(here, 9)
+    assert(is_kept(d.clock(), [(there, none)]))
+    d.chunk(1, 0)
+    assert(is_kept(d.clock(), []) and d.is_empty())
+    // And not forever: there is no answer for a block out of reach.
+    d.client(START, here, 5)
+    d.client(STOP, here, 6)
+    assert(is_kept(d.answered(6), []) and is_kept(d.clock(), []))
+    for _ in 0..REPEATS {
+        assert(is_kept(d.clock(), [(here, none)]))
+    }
+    assert(is_kept(d.clock(), []) and d.is_empty())
 }
 
 @test
@@ -242,6 +332,7 @@ fn a_block_broken_at_once_is_judged_when_the_arm_rests() {
     // Less than a second may have gone by at the first.
     assert(is_kept(d.clock(), []))
     assert(is_kept(d.clock(), [(flower, none)]))
+    d.told(flower, 9)
     assert(d.is_empty())
 }
 
@@ -311,4 +402,19 @@ fn only_so_many_digs_wait() {
         d.client(START, pos(i, 0, 0), i32.wrap(i) + 1)
     }
     assert(d.list.len() == MOST)
+}
+
+@test
+fn the_last_of_three_flowers_is_judged_too() {
+    var d = Digs.new()
+    let flowers = [pos(10, -60, 7), pos(9, -60, 10), pos(9, -60, 6)]
+    for (i, at) in flowers.enumerate() {
+        d.client(START, at, i32.wrap(i) + 4)
+        d.swing()
+    }
+    assert(is_kept(d.answered(6), [(flowers[0], none), (flowers[1], none)]))
+    d.told(flowers[0], 9)
+    d.told(flowers[1], 9)
+    assert(is_kept(d.clock(), []))
+    assert(is_kept(d.clock(), [(flowers[2], none)]))
 }

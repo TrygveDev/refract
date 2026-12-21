@@ -702,12 +702,20 @@ fn a_dig_refused_without_a_word_asks_for_the_block() {
     _ = up(mut t, "block_dig", digs(0))
     assert(asked(mut t, "acknowledge_player_digging", number(1)) == [])
     _ = up(mut t, "block_dig", digs(2))
-    assert(asked(mut t, "acknowledge_player_digging", number(2)) == [here])
+    // The server may still be digging: the block is not asked for at once.
+    assert(asked(mut t, "acknowledge_player_digging", number(2)) == [])
+    assert(asked(mut t, "update_time", time()) == [])
+    assert(asked(mut t, "update_time", time()) == [here])
+    // The host is asked again until the client has the block.
+    assert(asked(mut t, "update_time", time()) == [here])
+    _ = down(mut t, "block_change", block(1))
+    assert(asked(mut t, "update_time", time()) == [])
     // A block the client broke at once: only the start, and an arm that rests.
     _ = up(mut t, "block_dig", digs(0))
     assert(asked(mut t, "acknowledge_player_digging", number(3)) == [])
     assert(asked(mut t, "update_time", time()) == [])
     assert(asked(mut t, "update_time", time()) == [here])
+    _ = down(mut t, "block_change", block(1))
     // While the arm swings the client still digs.
     _ = up(mut t, "block_dig", digs(0))
     assert(asked(mut t, "acknowledge_player_digging", number(4)) == [])
