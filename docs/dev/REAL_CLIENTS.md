@@ -22,7 +22,7 @@ gh run download <run id> -D out        # one folder per version
 |---|---|
 | `versions` | Game versions, separated by commas, or `all` for the newest of each protocol. One job each, twelve at a time. |
 | `ref` | The branch, tag or commit to build Refract from. Empty means the branch the workflow runs on. |
-| `scenario` | `join`, `survival` or both, or the path of a scene file on the workflow's branch. |
+| `scenario` | `join`, `survival` or both, or the path of a scene file on the workflow's branch, such as `tests/harness/scenes/leaves.json`. |
 | `scene` | A scene as JSON, played instead of the scenario. |
 | `settings` | Refract's `config.toml`, with `\n` between lines. Empty means debug mode with the packet trace. |
 | `latency` | How many milliseconds late each way is. Real players are not on the server's own machine, and some faults only show then. |

@@ -1,11 +1,12 @@
 # Runs Mojang's own client against Calcite with Refract, on a hidden display, and keeps its log and
-# screenshots. By hand, or on a push to the harness's own branch. Not a required check: a client
-# that fails to start must not hold up a merge. How to ask for a run: docs/dev/REAL_CLIENTS.md.
+# screenshots. Started by hand only, and not a required check: a client that fails to start must
+# not hold up a merge. How to ask for a run: docs/dev/REAL_CLIENTS.md.
 #
 # The client, its libraries, assets and Java come from Mojang's servers in each job and go with
 # the runner. They are never put in the repository, a cache or an artifact. The upload steps take
 # only text and our own screenshots.
 name: real-client
+run-name: ${{ inputs.versions }} on ${{ inputs.ref || github.ref_name }}
 
 on:
   workflow_dispatch:
@@ -32,18 +33,11 @@ on:
         description: Also run each client on Mojang's own server, to tell its own warnings apart
         type: boolean
         default: true
-  push:
-    branches: [harness/real-clients]
-
-concurrency:
-  group: real-client-${{ github.ref }}-${{ github.event_name == 'push' && 'push' || github.run_id }}
-  cancel-in-progress: true
 
 permissions:
   contents: read
 
 env:
-  CALX_RELEASE: v0.1.0-nightly.202612201104
   CALX_NO_UPDATE_CHECK: "1"
 
 jobs:
@@ -53,7 +47,6 @@ jobs:
     timeout-minutes: 45
     outputs:
       versions: ${{ steps.plan.outputs.versions }}
-      scenario: ${{ steps.plan.outputs.scenario }}
       calcite: ${{ steps.calcite.outputs.key }}
     steps:
       - uses: actions/checkout@v4
@@ -64,17 +57,16 @@ jobs:
         id: plan
         env:
           VERSIONS: ${{ inputs.versions }}
-          SCENARIO: ${{ inputs.scenario }}
           REF: ${{ inputs.ref }}
         run: |
-          if [ -z "$VERSIONS" ]; then . harness/.github/real-client-push.env; fi
           if [ "$VERSIONS" = all ]; then
             # The last release in each line of the table in versions.js, which has one line a protocol.
             VERSIONS="$(sed -n "s/^  \[[0-9]*, \[.*'\([0-9.]*\)'\]\],\{0,1\}$/\1/p" harness/tests/harness/lib/versions.js | paste -sd,)"
           fi
           echo "versions=$(jq -cn --arg v "$VERSIONS" '$v | split(",") | map(gsub("\\s"; "")) | map(select(. != ""))')" >> "$GITHUB_OUTPUT"
           echo "ref=${REF:-$GITHUB_SHA}" >> "$GITHUB_OUTPUT"
-          echo "scenario=$SCENARIO" >> "$GITHUB_OUTPUT"
+          # ci.yml is the one place that names the Calx release.
+          echo "CALX_RELEASE=$(sed -n 's/^  CALX_RELEASE: //p' harness/.github/workflows/ci.yml)" >> "$GITHUB_ENV"
 
       - uses: actions/checkout@v4
         with:
@@ -176,10 +168,10 @@ jobs:
       - name: Play
         env:
           VERSION: ${{ matrix.version }}
-          SCENARIO: ${{ needs.build.outputs.scenario }}
+          SCENARIO: ${{ inputs.scenario }}
           SCENE: ${{ inputs.scene }}
           SETTINGS: ${{ inputs.settings }}
-          CONTROL: ${{ github.event_name == 'push' || inputs.control }}
+          CONTROL: ${{ inputs.control }}
           LATENCY: ${{ inputs.latency }}
           REFRACT_HARNESS_CACHE: ${{ runner.temp }}/harness-cache
         run: |
