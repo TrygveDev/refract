@@ -37,7 +37,7 @@ function nameOf (buffer, tracked) {
 
 // minecraft-protocol replaces its parser on each state transition. Wrap that
 // instance so concurrent joins cannot reset or share each other's parse errors.
-function watchParser (parser, tracked, parseProblems) {
+export function watchParser (parser, tracked, parseProblems) {
   const original = parser.parsePacketBuffer
   parser.parsePacketBuffer = function (buffer) {
     let r
@@ -87,7 +87,7 @@ function traceValue (data) {
  * Always record the handshake. With a file, log each sent or received packet with milliseconds since the
  * start, direction (`C>S` sent, `S>C` received), state, name and fields (shortened).
  */
-function traceClient (client, file, identity) {
+export function traceClient (client, file, identity) {
   const t0 = Date.now()
   const fd = file ? fs.openSync(file, 'w') : null
   const line = (dir, state, name, data) => {
