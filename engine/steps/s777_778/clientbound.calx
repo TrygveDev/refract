@@ -392,8 +392,7 @@ impl Handler<Store> for ChunkBiomes {
 }
 
 /// `world_event` (vanilla `level_event`): the block state of the events that carry one. A fire
-/// broken by someone else is 26.3's 1009 (`BlockChange`); 26.3 never sends 2001 for fire, and its
-/// client would show a cloth block breaking.
+/// broken by someone else is 26.3's 1009 (`BlockChange`), which never sends 2001 for one.
 pub struct LevelEvent {}
 
 impl Handler<Store> for LevelEvent {
