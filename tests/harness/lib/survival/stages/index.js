@@ -3,5 +3,12 @@
 import dig from './dig.js'
 import pickup from './pickup.js'
 import drop from './drop.js'
+import names from './names.js'
+import place from './place.js'
+import fire from './fire.js'
+import text from './text.js'
+import substitute from './substitute.js'
+import window from './window.js'
+import use from './use.js'
 
-export const STAGES = [dig, pickup, drop]
+export const STAGES = [dig, pickup, drop, names, place, fire, text, substitute, window, use]

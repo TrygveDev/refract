@@ -176,6 +176,11 @@ export class MineflayerDriver {
   /** A left (0) or right (1) click in the player's own window; slot -999 is outside it. */
   click (slot, button = 0) { return this.bot.clickWindow(slot, button, 0) }
 
+  /** The number key for hotbar slot `n` with the pointer over `slot`. */
+  swap (slot, n) { return this.bot.clickWindow(slot, n, 2) }
+
+  food () { return this.bot.food }
+
   closeInventory () { this.wire.write('close_window', { windowId: 0 }) }
 
   /** Item entities the client has, with their wire stacks. */
