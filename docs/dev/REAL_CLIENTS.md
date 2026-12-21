@@ -37,7 +37,7 @@ A scene is a JSON object. Every part is optional, and they are played in this or
 |---|---|
 | `commands` | Server commands, in 26.4.1's syntax and without the slash. `{player}` is the player's name. |
 | `blocks` | Block names, with states if you like (`oak_log[axis=x]`). Seven a picture, in a row on `on` (default `grass_block`). |
-| `items` | Items, with components if you like. Put in a chest that the player opens, 27 a picture. With `"names": true` there is also a picture of each item's tooltip. |
+| `items` | Items, with components if you like. Put in a chest that the player opens, 27 a picture. `"newer"` stands for every item that version lacks. With `"names": true` there is also a picture of each item's tooltip. |
 | `steps` | Actions, below. |
 | `shots` | `{ "name", "from", "look" }`: stand at `from`, look at the point `look`, take a picture. |
 
