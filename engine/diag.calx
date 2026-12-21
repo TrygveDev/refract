@@ -4,13 +4,14 @@
 /// find out afterwards why a client misbehaved; it is off by default and costs nothing then.
 ///
 /// Everything is bounded, so a connection that runs for hours or a handler that fails on
-/// every packet can't make it grow: at most `MAX_EVENTS` distinct events with a count each,
-/// `MAX_PAIRS` distinct substitutions per registry, messages cut to `MAX_MESSAGE` bytes. What
-/// doesn't fit is still counted.
+/// every packet can't make it grow: at most `MAX_EVENTS` distinct faults and as many distinct
+/// routine losses with a count each (kept apart, so steps dropping many kinds of packet on
+/// purpose can't crowd out a fault), `MAX_PAIRS` distinct substitutions per registry, messages
+/// cut to `MAX_MESSAGE` bytes. What doesn't fit is still counted.
 ///
-/// An event is *announced* (put in `pending` for the host to log as it happens) the first
-/// `ANNOUNCE_FAULTS` times a fault occurs and the first time a routine loss occurs; later
-/// occurrences are only counted, for the summary.
+/// A fault is *announced* (put in `pending` for the host to log as it happens) the first
+/// `ANNOUNCE_FAULTS` times it occurs; later occurrences are only counted, for the summary.
+/// Routine losses are never announced: a normal join has dozens of them.
 module diag
 
 import mappings.lookup.{Registry, registries, registry_index, registry_name}
@@ -76,7 +77,7 @@ pub fn is_fault(loss: Loss) -> bool {
     return loss != Loss.Dropped and loss != Loss.Consumed
 }
 
-/// The most distinct events one connection keeps.
+/// The most distinct faults one connection keeps, and the most distinct routine losses.
 pub const MAX_EVENTS: usize = 64
 
 /// The most distinct substitutions one connection keeps per registry.
@@ -122,6 +123,20 @@ impl Event {
             name = self.name.copy()
         }
         return "{step}{state_name(self.state)} {bound_name(self.bound)} {name} (protocol {self.protocol}, ID {hex_id(self.id)})"
+    }
+
+    /// Where it happened, shortly, for lists of routine losses: `s047_107 S>C
+    /// bundle_delimiter x5`, with the state when it isn't play.
+    pub fn brief(self) -> String {
+        var arrow = "S>C"
+        if self.bound == Bound.Serverbound {
+            arrow = "C>S"
+        }
+        var state = String()
+        if self.state != State.Play {
+            state = "{state_name(self.state)} "
+        }
+        return "{self.step} {arrow} {state}{self.name} x{self.count}"
     }
 }
 
@@ -204,14 +219,27 @@ impl Diagnostics {
                 return
             }
         }
-        if self.events.len() >= MAX_EVENTS {
+        if self.kept(is_fault(loss)) >= MAX_EVENTS {
             self.untracked += 1
             return
         }
         let kept = clip(message)
         self.events.push(Event { loss: loss, step: step.copy(), protocol: protocol, state: state, bound: bound, id: id, name: name.copy(), count: 1, first: kept.copy(), last: kept })
-        let last = self.events.len() - 1usize
-        self.announce(last)
+        if is_fault(loss) {
+            let last = self.events.len() - 1usize
+            self.announce(last)
+        }
+    }
+
+    /// How many distinct faults are kept, or routine losses.
+    fn kept(self, faults: bool) -> usize {
+        var n = 0usize
+        for e in self.events {
+            if is_fault(e.loss) == faults {
+                n += 1usize
+            }
+        }
+        return n
     }
 
     fn announce(mut self, event: usize) {
@@ -308,8 +336,11 @@ fn routine_losses_are_announced_once_and_are_not_faults() {
         d.record(Loss.Dropped, "s047_107", 107, State.Play, Bound.Clientbound, 0, "bundle_delimiter", "")
         d.record(Loss.Consumed, "s047_107", 107, State.Play, Bound.Serverbound, 3, "teleport_confirm", "")
     }
-    assert(d.events.len() == 2usize and d.pending == [0usize, 1usize])
+    assert(d.events.len() == 2usize and d.pending.is_empty())
     assert(d.faults() == 0 and d.total(Loss.Dropped) == 5 and d.total(Loss.Consumed) == 5)
+    assert(d.events[0].brief() == "s047_107 S>C bundle_delimiter x5", d.events[0].brief())
+    d.record(Loss.Consumed, "s763_764", 764, State.Configuration, Bound.Clientbound, 7, "registry_data", "")
+    assert(d.events[2].brief() == "s763_764 S>C configuration registry_data x1", d.events[2].brief())
 }
 
 @test
@@ -330,6 +361,12 @@ fn the_record_is_bounded() {
         d.record(Loss.Failed, "s", 1, State.Play, Bound.Clientbound, id, "x", "m")
     }
     assert(d.events.len() == MAX_EVENTS and d.untracked == 200 - u64(MAX_EVENTS) and d.total(Loss.Failed) == 200)
+    var routine = Diagnostics.new()
+    for id in 0..200 {
+        routine.record(Loss.Dropped, "s", 1, State.Play, Bound.Clientbound, id, "x", "")
+    }
+    routine.record(Loss.Failed, "s", 1, State.Play, Bound.Clientbound, 0, "x", "m")
+    assert(routine.events.len() == MAX_EVENTS + 1usize and routine.pending == [MAX_EVENTS], "routine losses crowded out a fault")
     var long = String()
     for _ in 0..100 {
         long.push_str("abcdéfghi")

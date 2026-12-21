@@ -679,7 +679,7 @@ impl Translator {
     /// Gives the connection its settings, which handlers read with `ctx.flag` and the like.
     /// A translator nobody configures has the catalog's defaults.
     pub fn configure(mut self, settings: own Settings) {
-        self.session.settings = Shared(settings)
+        self.session.configure(settings)
     }
 
     /// The connection's settings.
@@ -840,6 +840,23 @@ impl Translator {
         if let d = mut self.diagnostics {
             d.record(loss, step, protocol, state, way, id, name, String(message))
         }
+    }
+
+    // Records the substitutions among a handler's effects and gives back the other effects.
+    // Only called while diagnosing.
+    fn keep_substitutions(mut self, effects: own List<Effect>) -> List<Effect> {
+        var rest = List<Effect>()
+        for effect in effects {
+            match effect {
+                Effect.Substituted(s) => {
+                    if let d = mut self.diagnostics {
+                        d.substituted(s.registry, s.source, s.shown)
+                    }
+                },
+                _ => rest.push(effect.copy()),
+            }
+        }
+        return rest
     }
 
     fn step_name_at(self, k: usize) -> String {
@@ -1032,14 +1049,12 @@ impl Translator {
         let lo_node = if client_side(dir) == Side.Lo { k } else { k + 1usize }
         let hi_node = if client_side(dir) == Side.Lo { k + 1usize } else { k }
         let call = Call { handler: hop.handler, lo: self.routes.value.steps[k].value.lo, hi: self.routes.value.steps[k].value.hi, dir: dir, bound: way, state: state, lo_serverbound: self.session.state(lo_node, Bound.Serverbound), lo_clientbound: self.session.state(lo_node, Bound.Clientbound), hi_serverbound: self.session.state(hi_node, Bound.Serverbound), hi_clientbound: self.session.state(hi_node, Bound.Clientbound), diagnose: self.diagnosing }
-        let settings = self.session.settings.copy()
-        let io = self.session.run(k, Io { call: call, r: Reader.new(body), w: Writer.on(self.buffer()), effects: [], bytes: self.buffer(), fault: none, settings: settings })
+        let io = self.session.run(k, Io { call: call, r: Reader.new(body), w: Writer.on(self.buffer()), effects: [], bytes: self.buffer(), fault: none })
         self.stats.handlers += 1
         let original = io.r.into_bytes()
         let written = io.w.into_bytes()
-        let effects = io.effects
+        var effects = io.effects
         let bytes = io.bytes
-        let swaps = io.substitutions
         var fault = io.fault
         if fault == none and hop.action == Action.Custom and written.len() > 0usize {
             fault = some(String("a custom handler wrote to ctx.w, which only a rewrite sends; give a Writer of its own to ctx.to_client, ctx.to_server or ctx.forward"))
@@ -1054,13 +1069,9 @@ impl Translator {
             return
         }
         if self.diagnosing {
+            effects = self.keep_substitutions(effects)
             if hop.action == Action.Custom and not sends(effects) {
                 self.note(Loss.Consumed, k, node, way, state, id, "a custom handler took the packet and sent nothing on")
-            }
-            if let d = mut self.diagnostics {
-                for s in swaps {
-                    d.substituted(s.registry, s.source, s.shown)
-                }
             }
         }
         let t = table_index(state, way)
@@ -1132,6 +1143,7 @@ impl Translator {
                         out.close = some(reason.copy())
                     }
                 },
+                Effect.Substituted(_) => {},
             }
         }
         self.recycle(original)

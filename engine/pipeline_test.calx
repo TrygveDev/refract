@@ -817,8 +817,8 @@ fn diagnostics_record_every_loss_with_its_place() {
     assert(consumed.loss == Loss.Consumed and consumed.step == "s763_764" and consumed.name == "reset")
     assert(consumed.protocol == 764 and consumed.id == 5 and consumed.count == 1)
 
-    // Three announcements of the failure, one of each routine loss.
-    assert(d.pending == [0usize, 0usize, 0usize, 1usize, 2usize])
+    // Three announcements of the failure, none of the routine losses.
+    assert(d.pending == [0usize, 0usize, 0usize])
     assert(d.faults() == 4 and d.total(Loss.Dropped) == 2 and d.total(Loss.Consumed) == 1)
     let particles = d.substitutions[registry_index(Registry.Particle)].copy()
     assert(describe_substitutions(particles) == some(String("particle 1 (1 distinct): 7 as 3 x1")))

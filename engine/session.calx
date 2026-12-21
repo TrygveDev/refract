@@ -40,6 +40,9 @@ pub enum Effect {
     SetState { side: Side, bound: Bound, state: State }
     /// Close the connection, with a reason.
     Close(String)
+    /// A registry entry was shown as another (`Ctx.substituted`). Only asked for while the
+    /// translator keeps diagnostics, which take it out again before the others are carried out.
+    Substituted(Substitution)
 }
 
 /// What a handler is told about the packet it handles.
@@ -80,10 +83,6 @@ pub struct Io {
     pub bytes: List<u8>
     /// Why the handler failed, if it did.
     pub fault: String?
-    /// The connection's settings.
-    pub settings: Shared<Settings>
-    /// What the handler substituted, while the translator keeps diagnostics.
-    pub substitutions: List<Substitution> = []
 }
 
 /// Registry data carried only for the duration of one Play login rewrite.
@@ -113,6 +112,10 @@ impl Codec {
 pub interface Instance {
     /// Runs the handler `io.call.handler` and gives `io` back with what the handler did.
     fn run(mut self, io: own Io, codec: mut Codec) -> Io
+
+    /// Gives the step the connection's settings. They stay here rather than travel in `Io`,
+    /// which every handler run moves twice.
+    fn configure(mut self, settings: Shared<Settings>)
 }
 
 /// Makes a step's `Instance` for a new connection.
@@ -131,7 +134,7 @@ pub fn nothing() -> Nothing {
 /// One connection's storage and states.
 pub struct Session {
     pub codec: Codec = Codec {}
-    /// The connection's settings, the catalog's defaults until a host configures them.
+    /// The connection's settings. Change them with `configure`, which tells the steps too.
     pub settings: Shared<Settings>
     instances: List<dyn Instance>
     serverbound: List<State>
@@ -150,7 +153,17 @@ impl Session {
             serverbound.push(State.Handshake)
             clientbound.push(State.Handshake)
         }
-        return Session { settings: Shared(Settings.defaults()), instances: instances, serverbound: serverbound, clientbound: clientbound, serverbound_aligned: true, clientbound_aligned: true }
+        var session = Session { settings: Shared(Settings.defaults()), instances: instances, serverbound: serverbound, clientbound: clientbound, serverbound_aligned: true, clientbound_aligned: true }
+        session.configure(Settings.defaults())
+        return session
+    }
+
+    /// Gives every step these settings. Until a host does, they have the catalog's defaults.
+    pub fn configure(mut self, settings: own Settings) {
+        self.settings = Shared(settings)
+        for i in 0usize..self.instances.len() {
+            self.instances[i].configure(self.settings)
+        }
     }
 
     /// How many nodes the chain has.
@@ -216,6 +229,7 @@ fn all_equal(states: List<State>) -> bool {
 
 struct Echo {
     runs: i32
+    debug: bool = true
 }
 
 impl Instance for Echo {
@@ -224,6 +238,10 @@ impl Instance for Echo {
         var out = io
         out.w.i32(self.runs)
         return out
+    }
+
+    fn configure(mut self, settings: Shared<Settings>) {
+        self.debug = settings.value.flag("debug")
     }
 }
 
@@ -259,7 +277,7 @@ fn each_step_keeps_its_own_storage() {
     var s = Session.new([Echo { runs: 0 }, Echo { runs: 10 }])
     var last = 0
     for step in [0usize, 1usize, 1usize, 0usize] {
-        let io = Io { call: test_call(), r: Reader.new([]), w: Writer.new(), effects: [], bytes: [], fault: none, settings: s.settings.copy() }
+        let io = Io { call: test_call(), r: Reader.new([]), w: Writer.new(), effects: [], bytes: [], fault: none }
         let back = s.run(step, io)
         var r = Reader.new(back.w.into_bytes())
         match r.i32() {

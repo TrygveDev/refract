@@ -38,7 +38,7 @@ pub struct Setting {
 /// in `plugin/README.md`, and read it where it is needed.
 pub fn catalog() -> List<Setting> {
     return [
-        Setting { key: "debug", default: Value.Flag(false), about: "Debug mode. Logs every packet Refract drops, fails on or consumes, and every registry entry\n# it shows as a substitute, with a summary when the player leaves. See docs/dev/DEBUG.md." },
+        Setting { key: "debug", default: Value.Flag(false), about: "Debug mode. Warns of each packet Refract fails to translate, and logs a summary of what it\n# lost, dropped or substituted when the player leaves. See Debug mode in plugin/README.md." },
         Setting { key: "trace", default: Value.Flag(false), about: "Also log each packet of a connection: direction, state, names, sizes and, for digging,\n# block, inventory and entity packets, their key fields. Needs debug = true." },
         Setting { key: "trace_players", default: Value.Names([]), about: "Trace only these players, by name, such as [\"Steve\"]. Empty traces every player." },
         Setting { key: "trace_skip", default: Value.Names(default_skip()), about: "Packets the trace leaves out, by their name on either side. The defaults are movement,\n# chunk and keep-alive traffic." },
