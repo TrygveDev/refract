@@ -1,0 +1,194 @@
+# Runs Mojang's own client against Calcite with Refract, on a hidden display, and keeps its log and
+# screenshots. By hand, or on a push to the harness's own branch. Not a required check: a client
+# that fails to start must not hold up a merge. How to ask for a run: docs/dev/REAL_CLIENTS.md.
+#
+# The client, its libraries, assets and Java come from Mojang's servers in each job and go with
+# the runner. They are never put in the repository, a cache or an artifact. The upload steps take
+# only text and our own screenshots.
+name: real-client
+
+on:
+  workflow_dispatch:
+    inputs:
+      versions:
+        description: Game versions, separated by commas
+        default: 1.8.9
+      scenario:
+        description: "join, survival (or both: join,survival), or the path of a scene file"
+        default: join,survival
+      scene:
+        description: A scene as JSON, played instead of the scenario
+        default: ""
+      ref:
+        description: The branch, tag or commit to build Refract from (empty for the workflow's own)
+        default: ""
+      settings:
+        description: Refract's config.toml, with \n between lines (empty for debug mode with the trace)
+        default: ""
+      control:
+        description: Also run each client on Mojang's own server, to tell its own warnings apart
+        type: boolean
+        default: true
+  push:
+    branches: [harness/real-clients]
+
+concurrency:
+  group: real-client-${{ github.ref }}-${{ github.event_name == 'push' && 'push' || github.run_id }}
+  cancel-in-progress: true
+
+permissions:
+  contents: read
+
+env:
+  CALX_RELEASE: v0.1.0-nightly.202612201104
+  CALX_NO_UPDATE_CHECK: "1"
+
+jobs:
+  build:
+    name: Build Calcite and Refract
+    runs-on: ubuntu-24.04
+    timeout-minutes: 45
+    outputs:
+      versions: ${{ steps.plan.outputs.versions }}
+      scenario: ${{ steps.plan.outputs.scenario }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          path: harness
+
+      - name: Plan
+        id: plan
+        env:
+          VERSIONS: ${{ inputs.versions }}
+          SCENARIO: ${{ inputs.scenario }}
+        run: |
+          if [ -z "$VERSIONS" ]; then . harness/.github/real-client-push.env; fi
+          echo "versions=$(jq -cn --arg v "$VERSIONS" '$v | split(",") | map(gsub("\\s"; "")) | map(select(. != ""))')" >> "$GITHUB_OUTPUT"
+          echo "scenario=$SCENARIO" >> "$GITHUB_OUTPUT"
+
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ inputs.ref || github.sha }}
+          path: refract
+
+      # The server the plugin is built and tested against, from the same line the SDK comes from.
+      - name: Read the Calcite commit
+        id: calcite
+        run: echo "commit=$(sed -n 's/^COMMIT=//p' refract/plugin/get-sdk.sh)" >> "$GITHUB_OUTPUT"
+
+      - name: Cache Calx
+        uses: actions/cache@v4
+        with:
+          path: ~/.calx
+          key: calx-${{ runner.os }}-${{ env.CALX_RELEASE }}
+
+      - name: Install Calx
+        run: |
+          bash harness/.github/scripts/install-calx.sh
+          echo "$HOME/.calx/bin" >> "$GITHUB_PATH"
+
+      # Calcite is MIT and has nothing of Mojang's in it: it downloads what it needs when it starts.
+      - name: Cache Calcite
+        id: calcite-cache
+        uses: actions/cache@v4
+        with:
+          path: calcite-bin
+          key: calcite-linux-x64-${{ steps.calcite.outputs.commit }}-${{ env.CALX_RELEASE }}
+
+      - name: Build Calcite
+        if: steps.calcite-cache.outputs.cache-hit != 'true'
+        env:
+          COMMIT: ${{ steps.calcite.outputs.commit }}
+        run: |
+          git init -q calcite-src
+          git -C calcite-src fetch -q --depth 1 https://github.com/ellipog/calcite.git "$COMMIT"
+          git -C calcite-src checkout -q FETCH_HEAD
+          mkdir -p calcite-bin
+          (cd calcite-src && calx build --release src/calcite.calx -o "$GITHUB_WORKSPACE/calcite-bin/calcite")
+
+      - name: Build Refract
+        run: |
+          CALCITE="$GITHUB_WORKSPACE/calcite-bin/calcite" bash refract/plugin/build.sh
+          mkdir -p bundle
+          cp calcite-bin/calcite refract/build/plugin/refract.calcite bundle/
+          { echo "Refract $(git -C refract rev-parse HEAD)"; echo "Calcite ${{ steps.calcite.outputs.commit }}, Minecraft 26.4.1"; } | tee bundle/BUILD.txt >> "$GITHUB_STEP_SUMMARY"
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: server-and-plugin
+          path: bundle
+          retention-days: 3
+
+  client:
+    name: Client ${{ matrix.version }}
+    needs: build
+    runs-on: ubuntu-24.04
+    timeout-minutes: 45
+    strategy:
+      fail-fast: false
+      # The repository's other workflows share the same runners.
+      max-parallel: 6
+      matrix:
+        version: ${{ fromJSON(needs.build.outputs.versions) }}
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/download-artifact@v4
+        with:
+          name: server-and-plugin
+          path: ${{ runner.temp }}/bundle
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+          cache: npm
+          cache-dependency-path: tests/harness/package-lock.json
+
+      - name: Install the display and software OpenGL
+        run: |
+          sudo apt-get update -q
+          sudo apt-get install -yq --no-install-recommends xvfb openbox xdotool x11-utils x11-xserver-utils imagemagick unzip \
+            libgl1 libgl1-mesa-dri libglx-mesa0 libegl1 libegl-mesa0 libgles2 mesa-utils mesa-vulkan-drivers libvulkan1 \
+            libxxf86vm1 libxrandr2 libxcursor1 libxinerama1 libxi6 libxtst6 libxext6 libxrender1 libxkbcommon0 libxss1 libasound2t64 libopenal1
+
+      - name: npm ci
+        run: npm ci --prefix tests/harness --no-audit --no-fund
+
+      - name: Play
+        env:
+          VERSION: ${{ matrix.version }}
+          SCENARIO: ${{ needs.build.outputs.scenario }}
+          SCENE: ${{ inputs.scene }}
+          SETTINGS: ${{ inputs.settings }}
+          CONTROL: ${{ github.event_name == 'push' || inputs.control }}
+          REFRACT_HARNESS_CACHE: ${{ runner.temp }}/harness-cache
+        run: |
+          chmod +x "$RUNNER_TEMP/bundle/calcite"
+          args=(--version "$VERSION" --out "$RUNNER_TEMP/out/$VERSION" --downloads "$RUNNER_TEMP/mojang"
+            --calcite "$RUNNER_TEMP/bundle/calcite" --plugin "$RUNNER_TEMP/bundle/refract.calcite")
+          if [ -n "$SCENE" ]; then
+            printf '%s' "$SCENE" > "$RUNNER_TEMP/scene.json"
+            SCENARIO="$RUNNER_TEMP/scene.json"
+          fi
+          if [ -n "$SETTINGS" ]; then
+            printf '%b\n' "$SETTINGS" > "$RUNNER_TEMP/config.toml"
+            args+=(--settings "$RUNNER_TEMP/config.toml")
+          fi
+          if [ "$CONTROL" != true ]; then args+=(--no-control); fi
+          node tests/harness/bin/real-client.js "${args[@]}" --scenario "$SCENARIO"
+
+      - name: Summary
+        if: always()
+        run: cat "$RUNNER_TEMP/out/${{ matrix.version }}/summary.md" >> "$GITHUB_STEP_SUMMARY" || true
+
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: client-${{ matrix.version }}
+          path: |
+            ${{ runner.temp }}/out/**/*.log
+            ${{ runner.temp }}/out/**/*.txt
+            ${{ runner.temp }}/out/**/*.md
+            ${{ runner.temp }}/out/**/*.json
+            ${{ runner.temp }}/out/**/shots/*.png
+          retention-days: 14

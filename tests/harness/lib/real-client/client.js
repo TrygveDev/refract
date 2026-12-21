@@ -1,0 +1,128 @@
+// Mojang's client, started on a hidden display and driven with its own keys and mouse.
+
+import fs from 'node:fs'
+import path from 'node:path'
+import { startProcess } from '../proc.js'
+import { offlineUuid, startLine } from './mojang.js'
+
+export const sleep = (ms) => new Promise(resolve => setTimeout(resolve, ms))
+
+/** How many screen pixels one of the interface's own pixels takes. */
+export const GUI_SCALE = 2
+
+// Settings that keep first-start screens and pauses out of the way. A version ignores the ones it
+// does not know. Everything a player would see or hear is at its default otherwise.
+const OPTIONS = {
+  guiScale: GUI_SCALE,
+  renderDistance: 4,
+  simulationDistance: 5,
+  maxFps: 30,
+  enableVsync: false,
+  fullscreen: false,
+  pauseOnLostFocus: false,
+  narrator: 0,
+  tutorialStep: 'none',
+  joinedFirstServer: true,
+  skipMultiplayerWarning: true,
+  onboardAccessibility: false,
+  realmsNotifications: false,
+  telemetryOptInExtra: false,
+  soundCategory_music: '0.0'
+}
+
+/**
+ * Starts the client `installed` describes and lets it join `server` ("host", "port") by itself.
+ * Returns a handle with its log lines and the player's hands.
+ */
+export function startClient (installed, { display, dir, logFile, name, server, options = {}, memory = '2G' }) {
+  const game = path.join(dir, 'game')
+  fs.mkdirSync(game, { recursive: true })
+  const settings = { ...OPTIONS, ...options }
+  fs.writeFileSync(path.join(game, 'options.txt'), Object.entries(settings).map(([k, v]) => `${k}:${v}\n`).join(''))
+  // The player is made up and the server is in offline mode, so there is nothing to ask Mojang's
+  // account services. With all of these set the client asks this address instead, where nobody
+  // answers, and it carries on as it does offline.
+  const nobody = 'http://127.0.0.1:9'
+  const jvm = [
+    `-Xmx${memory}`,
+    ...['auth', 'account', 'session', 'services', 'profiles'].map(s => `-Dminecraft.api.${s}.host=${nobody}`),
+    '-Dminecraft.api.env=custom'
+  ]
+  const line = startLine(installed.version, {
+    jvm,
+    server,
+    width: display.width,
+    height: display.height,
+    values: {
+      ...installed.values,
+      auth_player_name: name,
+      auth_uuid: offlineUuid(name).replace(/-/g, ''),
+      auth_access_token: '0',
+      auth_session: '0',
+      auth_xuid: '0',
+      clientid: '0',
+      user_type: 'legacy',
+      user_properties: '{}',
+      game_directory: game
+    }
+  })
+  const proc = startProcess(installed.java.java, line, {
+    cwd: game,
+    logFile,
+    label: 'client',
+    env: {
+      ...display.env,
+      // Mesa draws on the processor, and sound goes nowhere, but both work: a client without
+      // them logs faults of its own.
+      LIBGL_ALWAYS_SOFTWARE: '1',
+      GALLIUM_DRIVER: 'llvmpipe',
+      ALSOFT_DRIVERS: 'null'
+    }
+  })
+
+  const press = async (button, ms) => {
+    display.buttonDown(button)
+    await sleep(ms)
+    display.buttonUp(button)
+  }
+  return {
+    proc,
+    game,
+    name,
+    startLine: line,
+    alive: proc.alive,
+    lines: proc.lines,
+    /** Waits for a log line after line number `from`. */
+    async waitFor (re, timeoutMs, from = 0) {
+      const deadline = Date.now() + timeoutMs
+      for (;;) {
+        const hit = proc.lines.slice(from).find(l => re.test(l))
+        if (hit) return hit
+        if (!proc.alive()) throw new Error(`the client ended while waiting for ${re}`)
+        if (Date.now() > deadline) throw new Error(`no ${re} in the client's log within ${timeoutMs} ms`)
+        await sleep(100)
+      }
+    },
+    focus () {
+      const [id] = display.windows()
+      if (!id) throw new Error('the client has no window')
+      display.focus(id)
+    },
+    leftClick: (ms = 80) => press(1, ms),
+    rightClick: (ms = 80) => press(3, ms),
+    async say (text) {
+      display.key('t')
+      await sleep(400)
+      display.type(text)
+      await sleep(200)
+      display.key('Return')
+    },
+    /** Files the client wrote when it crashed. */
+    crashes () {
+      const at = path.join(game, 'crash-reports')
+      const reports = fs.existsSync(at) ? fs.readdirSync(at).map(f => path.join(at, f)) : []
+      return [...reports, ...fs.readdirSync(game).filter(f => /^hs_err_pid/.test(f)).map(f => path.join(game, f))]
+    },
+    stop: () => proc.stop(15000)
+  }
+}
