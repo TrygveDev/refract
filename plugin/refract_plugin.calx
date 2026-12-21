@@ -4,7 +4,7 @@ import calcite.{AbiError, CALL_KIND_FRAME, CALL_KIND_PACKET, Connection, DIRECTI
 import calcite.abi.{ConnectionFrames, connection_frame}
 import calcite.kit.{to_bytes}
 import debug.{Debug, Sent, client_fields, quiet_summary, server_fields, summary, trace_line}
-import refract.diag.{is_fault, loss_name}
+import refract.diag.{loss_name}
 import refract.pipeline.{Atlas, Mode, Output, Translator}
 import refract.refract.{atlas}
 import refract.settings.{Settings, default_text}
@@ -251,17 +251,16 @@ fn relay(net: NetCtx, t: mut Translator, out: mut Output, dbg: mut Debug, player
     return problems
 }
 
-// Logs each loss the translator's diagnostics announced, as it happens.
+// Logs each fault the translator's diagnostics announced, as it happens.
 fn announce(net: NetCtx, t: mut Translator, player: String) {
     let d = mut t.diagnostics else return
     if d.pending.is_empty() { return }
     for i in d.pending {
         let e = d.events[i].copy()
-        let level = if is_fault(e.loss) { LOG_LEVEL_WARN } else { LOG_LEVEL_INFO }
         var line = "{player}: {loss_name(e.loss)} {e.place()}"
         if e.count > 1 { line.push_str(", occurrence {e.count}") }
         if e.last.len() > 0usize { line.push_str(": {e.last}") }
-        say(net, level, line)
+        say(net, LOG_LEVEL_WARN, line)
     }
     d.pending.clear()
 }

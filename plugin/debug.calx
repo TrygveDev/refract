@@ -23,6 +23,9 @@ const FLATTENING: i32 = 393
 /// The first protocol whose `block_dig` carries a sequence number (1.19).
 const DIG_SEQUENCE_FROM: i32 = 759
 
+/// How many places of routine losses the summary puts on one line.
+const ROUTINE_PER_LINE: usize = 6
+
 /// One connection's debug state.
 pub struct Debug {
     /// Debug mode: record and announce losses, and log a summary at the end.
@@ -393,19 +396,32 @@ pub fn summary(player: String, protocol: i32, chain: List<i32>, stats: Stats, d:
     } else {
         lines.push("  totals: {counts.join(", ")}")
     }
-    // Faults first, then what steps did on purpose; each kind in the order it first happened.
-    for fault in [true, false] {
-        for e in d.events {
-            if is_fault(e.loss) == fault {
-                var line = "  {loss_name(e.loss)} x{e.count} {e.place()}"
-                if e.first.len() > 0usize {
-                    line.push_str(": {e.first}")
-                }
-                if e.count > 1 and e.last != e.first {
-                    line.push_str(" (latest: {e.last})")
-                }
-                lines.push(line)
+    // Each fault on its own line, in the order it first happened.
+    for e in d.events {
+        if is_fault(e.loss) {
+            var line = "  {loss_name(e.loss)} x{e.count} {e.place()}"
+            if e.first.len() > 0usize {
+                line.push_str(": {e.first}")
             }
+            if e.count > 1 and e.last != e.first {
+                line.push_str(" (latest: {e.last})")
+            }
+            lines.push(line)
+        }
+    }
+    // What steps did on purpose, shortly, a few places a line.
+    for loss in [Loss.Dropped, Loss.Consumed] {
+        var places = List<String>()
+        for e in d.events {
+            if e.loss == loss {
+                places.push(e.brief())
+            }
+        }
+        var at = 0usize
+        while at < places.len() {
+            let end = (at + ROUTINE_PER_LINE).min(places.len())
+            lines.push("  {loss_name(loss)}: {places[at..end].join(", ")}")
+            at = end
         }
     }
     if d.untracked > 0 {
@@ -551,7 +567,7 @@ fn the_summary_lists_faults_first_then_routine_losses_and_substitutions() {
     assert(lines[1] == "  chain 47 > 107 > 779", lines[1])
     assert(lines[2] == "  totals: handler_failed 2, dropped_by_step 1", lines[2])
     assert(lines[3] == "  handler_failed x2 s047_107 play clientbound set_slot (protocol 107, ID 0x16): bad slot (latest: worse slot)", lines[3])
-    assert(lines[4].starts_with("  dropped_by_step x1 s047_107 play clientbound bundle_delimiter"), lines[4])
+    assert(lines[4] == "  dropped_by_step: s047_107 S>C bundle_delimiter x1", lines[4])
     assert(lines[5] == "  substituted block_state 1 (1 distinct): 4096 as 16 x1", lines[5])
     assert(lines[6] == "  trace: 0 lines logged, 0 left out over trace_lines_per_tick", lines[6])
 }
