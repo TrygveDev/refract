@@ -92,6 +92,7 @@ export async function runFetching ({ task, plugin, calcite, logDir, log, only })
     const dead = `newer_textures_source = "${url}"\n`
     // Nothing listens there, so a start that still fetches fails.
     await go('second', { dir: first, config: dead, line: READY, packs })
+    await go('no-memory', { dir: first, config: dead, capabilities: '[plugins.refract]\ndeny = ["persistence"]\n', line: READY, packs })
     fs.writeFileSync(path.join(packsIn(first), packs[0]), 'half a pack')
     fs.writeFileSync(path.join(packsIn(first), `${'0'.repeat(40)}.zip`), 'an older one')
     fs.writeFileSync(path.join(packsIn(first), 'mine.zip'), 'not ours')

@@ -211,6 +211,8 @@ export async function runTextures ({ protocol, task, plugin, calcite, logDir, lo
       const viewOf = username => Object.assign(new ServerView(backend, username), { ask: command => shared.ask(command) })
       // The scene is there before anyone joins, so it reaches them in chunks.
       await shared.order('forceload add 0 -16 31 15')
+      // Or a sapling grows into a tree while the bots look around.
+      await shared.order('gamerule minecraft:random_tick_speed 0')
       await sleep(1000)
       for (const [i, [block, , , ground]] of SCENE.entries()) {
         const p = place(i)
