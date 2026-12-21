@@ -108,6 +108,7 @@ Known limits:
    connects through a small gate that passes the bytes on. Clients from 1.14 to 1.19.4 connect while they
    still load their textures, and on a slow machine that crashes them on Mojang's server too, so the gate
    opens when they are done. The gate also adds the latency you ask for.
+   1.17 crashes on any server when it is started that way, so it joins through Multiplayer, Direct Connection.
 
 **Mojang's files stay on the runner.** They go in a folder outside the repository and outside what is
 uploaded. Do not add a cache for them, and do not widen the upload patterns: the uploads take only
