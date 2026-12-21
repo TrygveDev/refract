@@ -6,6 +6,7 @@ import nbt.tag.{Form, read, write}
 import pipeline.{Atlas, Mode, Output, Translator}
 import session.{Nothing, nothing}
 import state.{Bound, Dir, State}
+import std.json.{Json, parse}
 import std.nbt.{Tag}
 import step.{Ctx, Handler, Step, Table, expect_complete}
 import wire.{Position, Reader, Writer, from_hex, to_hex}
@@ -31,13 +32,26 @@ fn coordinate(data: Tag, key: str) -> i32 ! Error {
     return value
 }
 
+// The 1.9 network reader uses strict Gson 2.2.4. Even a quoted string is
+// rejected at the root, though the same string works as the text field.
+fn component(line: String) -> String {
+    let text = match parse(line.copy()) {
+        ok(Json.Object(_)) => return line.copy(),
+        ok(Json.Array(items)) if not items.is_empty() => return line.copy(),
+        ok(Json.Str(value)) => value,
+        ok(Json.Null) | ok(Json.Array(_)) => String(""),
+        _ => line.copy(),
+    }
+    return "\{\"text\":{Json.Str(text)}\}"
+}
+
 fn sign(ctx: mut Ctx<Nothing>, pos: Position, data: Tag) {
     var body = Writer.new()
     body.position(pos, ctx.to)
     for i in 1..5 {
         let line = match data.get("Text{i}") {
-            some(Tag.String(text)) if not text.is_empty() => text,
-            _ => String("\"\""),
+            some(Tag.String(text)) => component(text),
+            _ => String(#"{"text":""}"#),
         }
         body.string(line, 32767)
     }
@@ -134,7 +148,8 @@ fn tile(id: str) -> Tag {
 fn check_sign(body: own List<u8>) ! Error {
     var r = Reader.new(body)
     assert((try r.position(109)) == Position { x: 2, y: 64, z: -3 })
-    for expected in ["\"\"", "\"hello\"", "\"\"", "\"\""] {
+    let blank = #"{"text":""}"#
+    for expected in [blank, #"{"text":"hello"}"#, blank, blank] {
         assert((try r.string(32767)) == expected)
     }
     assert(r.left() == 0usize)
@@ -193,6 +208,15 @@ fn only_live_signs_change_and_the_packet_position_wins() ! Error {
             assert(packet.id == 9 and out.body(packet) == body)
         }
     }
+}
+
+@test
+fn sign_components_preserve_styles_and_escape_plain_text() {
+    for value in [#"{"text":"hi","color":"red"}"#, #"[{"text":"a"},"b"]"#] {
+        assert(component(String(value)) == value)
+    }
+    assert(component(String("a\"b")) == #"{"text":"a\"b"}"#)
+    assert(component(String("")) == #"{"text":""}"#)
 }
 
 @test

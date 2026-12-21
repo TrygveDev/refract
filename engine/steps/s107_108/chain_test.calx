@@ -8,7 +8,7 @@ import step.{Step}
 import steps.s107_108.entry as base
 import steps.s108_109.entry as passengers
 import steps.s109_110.entry as chunks
-import wire.{from_hex, to_hex}
+import wire.{Reader, from_hex, to_hex}
 
 fn between(lo: i32, hi: i32) -> Step? {
     return match (lo, hi) {
@@ -30,7 +30,13 @@ fn signs_and_sounds_take_different_routes_and_replies_keep_their_ids() ! Error {
     _ = t.clientbound(9, from_hex("0000000000000000090a00000800055465787431000322412200"), mut out)
     assert(out.problems.is_empty() and out.to_client.len() == 1usize)
     assert(out.to_client[0].id == 0x46)
-    assert(to_hex(out.body(out.to_client[0])) == "000000000000000003224122022222022222022222")
+    var sign = Reader.new(out.body(out.to_client[0]))
+    assert((try sign.i64()) == 0)
+    assert((try sign.string(32767)) == #"{"text":"A"}"#)
+    for _ in 0..3 {
+        assert((try sign.string(32767)) == #"{"text":""}"#)
+    }
+    assert(sign.left() == 0usize)
 
     // item.firecharge.use changes both its packet ID and its sound ID.
     _ = t.clientbound(0x46, from_hex("a003010000000200000003000000043f8000003f"), mut out)
