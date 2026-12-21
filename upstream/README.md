@@ -25,8 +25,11 @@ matches each client join to exactly one server lookup. Each version must receive
 encrypted refusal without access for an invalid session. A valid session must use the
 service's fresh UUID on both ends, load chunks at spawn, echo chat and disconnect cleanly.
 
-This mode uses disposable identities and leaves the chart alone. The default online
-suite still expects 776 and 777 to be refused before encryption.
+The default suite also checks 778 and 779. Use `--record` to update the chart
+after the entire selected suite passes. Use `--heap-only` on a host without
+[Calcite #1350](https://github.com/ellipog/calcite/pull/1350) to require a local
+refusal for 776 and 777 before encryption or session lookup. That control cannot
+record chart results. All identities are disposable.
 
 ## Historical findings on API 1.3
 

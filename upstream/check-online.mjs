@@ -3,6 +3,8 @@
 //        [--bundle build/plugin/refract.calcite] [--trusted] [--expect-mismatch] [--heap-only] [--record]
 //   node upstream/check-online.mjs --legacy-online --calcite <binary> --bundle <path> [--task <slot>]
 //
+//   --legacy-clients 47,315,... selects a subset for a focused --legacy-online run.
+//
 // Calcite's 778 and 779 session bots report the expected hasJoined value to the
 // test in memory. Check the lookup and the returned identity on both ends, then
 // require a login disconnect when the same service refuses that name. This tests
@@ -20,6 +22,7 @@ import os from 'node:os'
 import path from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { translationFaults } from '../tests/harness/lib/e2e.js'
+import { PROTOCOLS, toProtocol } from '../tests/harness/lib/versions.js'
 import { refresh } from '../tests/harness/lib/compatibility.js'
 import { FLAT_LAYERS, installPlugin, removeDir } from '../tests/harness/lib/backend.js'
 import { runSessionBot } from '../tests/harness/lib/capture.js'
@@ -191,6 +194,13 @@ if (!fs.existsSync(bundle)) throw new Error(`no bundle at ${bundle}: run plugin/
 if (flag('--legacy-online') && (flag('--heap-only') || flag('--expect-mismatch'))) {
   throw new Error('--legacy-online requires a host with legacy login')
 }
+const legacyProtocols = flag('--legacy-clients')
+  ? option('--legacy-clients', '').split(',').map(toProtocol)
+  : PROTOCOLS.filter(id => id < 778)
+if (flag('--legacy-clients') && (!flag('--legacy-online') || legacyProtocols.some(id => !PROTOCOLS.includes(id) || id >= 778) ||
+    new Set(legacyProtocols).size !== legacyProtocols.length)) {
+  throw new Error('Use --legacy-online with a list of distinct release protocols below 778')
+}
 const authenticated = {}
 if (flag('--record') && (flag('--heap-only') || flag('--expect-mismatch') || flag('--trusted') || process.env.REFRACT_EXPLICIT_GRANT === '1')) {
   throw new Error('Only a standard drop-in installation can record online results')
@@ -199,6 +209,7 @@ if (flag('--record') && (flag('--heap-only') || flag('--expect-mismatch') || fla
 // Check both encrypted admission and rejection before recording a protocol.
 if (!flag('--heap-only') && !flag('--expect-mismatch')) {
   const { startLegacySession } = await import('./legacy-session.mjs')
+  const { olderSessionClient } = await import('./older-client.mjs')
   const { legacySessionClient } = await import('./legacy-client.mjs')
   const mock = await startLegacySession(ports.spare[0])
   let local
@@ -206,7 +217,8 @@ if (!flag('--heap-only') && !flag('--expect-mismatch')) {
     local = await startDiscovery(ports.spare[1], mock.url)
     await withServer({ plugin: true, discovery: local.url }, async proc => {
       check('the plugin loads', proc.lines.some(line => /Loaded plugin refract /.test(line)))
-      for (const protocol of [776, 777]) {
+      for (const protocol of legacyProtocols) {
+        const connect = protocol >= 776 ? legacySessionClient : olderSessionClient
         const start = results.length
         const name = 'Probe' + protocol
         for (const refuse of [true, false]) {
@@ -214,7 +226,7 @@ if (!flag('--heap-only') && !flag('--expect-mismatch')) {
           const from = proc.lines.length
           const tag = `${protocol} ${refuse ? 'invalid' : 'valid'} session`
           try {
-            const r = await legacySessionClient(protocol, ports.backend, attempt)
+            const r = await connect(protocol, ports.backend, attempt)
             const marker = refuse ? `Username '${name}' tried to join with an invalid session` : `${name} lost connection: Disconnected`
             await waitForLine(proc, new RegExp(marker), 5000, marker)
             const log = proc.lines.slice(from).join('\n')
