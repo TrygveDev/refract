@@ -33,12 +33,14 @@ async function peer (socket, protocol, attempt, keys, scenario) {
 
   const verifyToken = randomBytes(4)
   const publicKey = keys.publicKey.export({ type: 'spki', format: 'der' })
-  server.write('encryption_begin', { publicKey, serverId: '', verifyToken, shouldAuthenticate: true })
+  server.write('encryption_begin', { publicKey, serverId: '', verifyToken, shouldAuthenticate: scenario !== 'unauthenticated' })
+  if (scenario === 'unauthenticated') return
   const [response] = await once(server, 'encryption_begin')
   const token = [759, 760].includes(protocol) ? response.crypto.verifyToken : response.verifyToken
   assert.ok(keys.privateKey.decrypt(token).equals(verifyToken), 'wrong challenge response')
   const secret = keys.privateKey.decrypt(response.sharedSecret)
   server.setEncryption(secret)
+  if (scenario === 'no-lookup') return server.write('disconnect', refusal)
   const result = yggdrasil.server({ host: attempt.origin }).hasJoined(attempt.name, '', secret, publicKey)
   if (scenario === 'deny') {
     await assert.rejects(result)
@@ -52,22 +54,64 @@ async function peer (socket, protocol, attempt, keys, scenario) {
     username: attempt.name, uuid: scenario === 'wrong-uuid' ? start.playerUUID : attempt.uuid, properties: []
   })
   if (scenario === 'wrong-uuid') return
-  // A 1.8 overworld with the player standing on one stone block in section 0.
-  assert.equal(protocol, 47)
-  server.state = 'play'
-  server.write('login', {
+  const data = require('minecraft-data')(server.version)
+  const login = data.loginPacket
+  if (protocol >= 764) {
+    // Settings can arrive in the same read as the login acknowledgement.
+    server.once('login_acknowledged', () => { server.state = 'configuration' })
+    const [settings] = await once(server, 'settings')
+    assert.equal(settings.viewDistance, 4)
+    if (protocol >= 766) {
+      for (const entry of Object.values(login.dimensionCodec)) server.write('registry_data', entry)
+    } else {
+      server.write('registry_data', { codec: login.dimensionCodec })
+    }
+    server.write('finish_configuration', {})
+    server.once('finish_configuration', () => { server.state = 'play' })
+    await once(server, 'finish_configuration')
+  } else server.state = 'play'
+  server.write('login', protocol === 47 ? {
     entityId: 4, gameMode: 0, dimension: 0, difficulty: 0,
     maxPlayers: 10, levelType: 'flat', reducedDebugInfo: false
+  } : login)
+  server.write('position', {
+    x: 0.5, y: 1, z: 0.5, dx: 0, dy: 0, dz: 0, yaw: 0, pitch: 0,
+    teleportId: 1, flags: protocol >= 768 ? {} : 0, dismountVehicle: false
   })
-  server.write('position', { x: 0.5, y: 1, z: 0.5, yaw: 0, pitch: 0, flags: 0 })
   server.write('update_health', { health: 20, food: 20, foodSaturation: 5 })
   if (scenario === 'no-chunks') return
-  const chunkData = Buffer.alloc(8192 + 2048 + 2048 + 256)
-  chunkData.writeUInt16LE(1 << 4)
-  server.write('map_chunk', { x: 0, z: 0, groundUp: true, bitMap: 1, chunkData })
-  const [chat] = await once(server, 'chat')
+  // A single stone block at the origin. Require the real client to load it.
+  if (protocol === 47) {
+    const chunkData = Buffer.alloc(8192 + 2048 + 2048 + 256)
+    chunkData.writeUInt16LE(1 << 4)
+    server.write('map_chunk', { x: 0, z: 0, groundUp: true, bitMap: 1, chunkData })
+  } else {
+    const Chunk = require('prismarine-chunk')(server.version)
+    const column = new Chunk()
+    column.setBlockStateId({ x: 0, y: 0, z: 0 }, data.blocksByName.stone.defaultState)
+    if (protocol >= 764) server.write('chunk_batch_start', {})
+    server.write('map_chunk', {
+      x: 0, z: 0, chunkData: column.dump(), ...column.dumpLight(), blockEntities: [], trustEdges: true,
+      heightmaps: protocol >= 770 ? [] : { type: 'compound', name: '', value: {} }
+    })
+    if (protocol >= 764) server.write('chunk_batch_finished', { batchSize: 1 })
+  }
+  const [chat] = await once(server, protocol < 759 ? 'chat' : 'chat_message')
   assert.match(chat.message, /^probe-/)
-  server.write('chat', { message: JSON.stringify({ text: `<${attempt.name}> ${chat.message}` }), position: 0 })
+  if (protocol < 759) {
+    server.write('chat', {
+      message: JSON.stringify({ text: `<${attempt.name}> ${chat.message}` }), position: 0, sender: attempt.uuid
+    })
+  } else {
+    const name = JSON.stringify({ text: attempt.name })
+    server.write('player_chat', {
+      globalIndex: 0, index: 0, senderUuid: attempt.uuid, senderName: name,
+      signedChatContent: JSON.stringify({ text: chat.message }), plainMessage: chat.message,
+      timestamp: chat.timestamp, salt: 0n, signature: protocol <= 760 ? Buffer.alloc(0) : undefined,
+      previousMessages: [], filterType: 0, type: protocol >= 766 ? { chatType: 0 } : 0,
+      networkName: protocol >= 765 ? { type: 'string', value: attempt.name } : name
+    })
+  }
   await once(server, 'end')
 }
 
@@ -92,15 +136,17 @@ test('direct encrypted challenges use each release handshake and require a verif
     })
     const client = olderSessionClient(protocol, server.address().port, attempt, 5000)
     const [, evidence] = await Promise.all([serving, error ? assert.rejects(client, error) : client])
-    assert.equal(attempt.matches(), scenario !== 'plaintext')
+    assert.equal(attempt.matches(), !['plaintext', 'unauthenticated', 'no-lookup'].includes(scenario))
     if (!error) {
       const allowed = scenario === 'allow'
       assert.deepEqual(evidence, { announced: protocol, exact: true, identity: allowed, chunks: allowed ? 1 : 0, played: allowed, refused: !allowed })
     }
   }
   await exchange(47, 'plaintext', /login ended before encryption/)
+  await exchange(775, 'unauthenticated', /expected one authenticated challenge/)
+  await exchange(760, 'no-lookup', /missing or mismatched session lookup/)
   await exchange(775, 'wrong-uuid', /wrong session identity/)
   await exchange(47, 'no-chunks', /unexpected end in play/)
-  await exchange(47, 'allow')
+  for (const protocol of [47, 758, 759, 760, 764, 775]) await exchange(protocol, 'allow')
   for (const protocol of PROTOCOLS.filter(p => p <= 775)) await exchange(protocol, 'deny')
 })
