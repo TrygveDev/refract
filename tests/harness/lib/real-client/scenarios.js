@@ -1,8 +1,8 @@
 // What a real client is made to do. Each scenario gets the player from player.js.
 
-import { expect } from './player.js'
+import { expect, slotPoint } from './player.js'
 
-/** Stays for a minute, says something, and looks around. */
+/** Looks around, says something, walks a little and stays for a minute. */
 export async function join (t, { stayMs = 60000 } = {}) {
   await t.check('stand in the world', async () => {
     await t.stand([0.5, 0, 0.5], [6, 0, 6])
@@ -19,6 +19,20 @@ export async function join (t, { stayMs = 60000 } = {}) {
     await t.server.waitFor(/hello from a real client/, 5000, from)
     await t.sleep(500)
     t.shot('chat')
+  })
+  await t.check('walk', async (notes) => {
+    await t.stand([0.5, 0, 0.5], [0.5, 1.6, 10])
+    t.display.keyDown('w')
+    await t.sleep(1500)
+    t.display.keyUp('w')
+    await t.sleep(1000)
+    t.shot('walked')
+    // Mojang's older servers have no command that says where a player is.
+    if (t.server.modern) {
+      const at = /\[(-?[\d.]+)d, (-?[\d.]+)d, (-?[\d.]+)d\]/.exec(await t.server.ask(`data get entity ${t.name} Pos`, /entity data/))
+      notes.blocks = Math.round((Number(at?.[3]) - 0.5) * 10) / 10
+      expect(notes.blocks >= 3, `the server has the player ${notes.blocks} blocks on`)
+    }
   })
   await t.check(`stay for ${Math.round(stayMs / 1000)} seconds`, async () => {
     await t.sleep(stayMs)
@@ -74,6 +88,7 @@ export async function survival (t) {
     notes.count = await t.count('birch_log')
     t.shot('picked up')
     expect(notes.count === 1, `the server says the player has ${notes.count} birch logs`)
+    await t.sameInventory('picked up')
   })
 
   await t.check('drop one, then the rest', async (notes) => {
@@ -93,6 +108,7 @@ export async function survival (t) {
     notes.afterAll = await t.count('birch_log')
     t.shot('all dropped')
     expect(notes.afterOne === 15 && notes.afterAll === 0, `the server counts ${notes.afterOne}, then ${notes.afterAll}`)
+    await t.sameInventory('all dropped')
   })
 
   await t.check('place a block', async () => {
@@ -132,6 +148,7 @@ export async function survival (t) {
     expect(notes.emeralds === 5 && notes.planks === 0, `the player has ${notes.emeralds} emeralds and ${notes.planks} planks`)
     expect(await t.test(`items entity ${t.name} hotbar.3 minecraft:emerald`), 'the emeralds are not in the fourth slot of the hotbar')
     expect(await t.test(`items block ${t.at(TARGET)} container.1 minecraft:birch_planks`), 'the planks are not in the second slot of the chest')
+    await t.sameInventory('after the chest')
   })
 
   await t.check('put out a fire', async () => {
@@ -162,34 +179,98 @@ export async function survival (t) {
   await reset()
 }
 
+const chunksOf = (list, n) => Array.from({ length: Math.ceil(list.length / n) }, (_, i) => list.slice(i * n, i * n + n))
+
+/** Rows of up to seven blocks on the grass in front of the player, one picture a row. */
+async function showBlocks (t, blocks, on) {
+  // On the ground every other block is left free, so no block hides or joins the next.
+  const place = (i) => [-6 + i * 2, 0, -4]
+  for (const [n, row] of chunksOf(blocks, 7).entries()) {
+    await t.check(`blocks ${n + 1}: ${row.join(', ')}`, async () => {
+      for (const [i, block] of row.entries()) {
+        const [x, y, z] = place(i)
+        t.command(`setblock ${t.at([x, y - 1, z])} minecraft:${on}`)
+        t.command(`setblock ${t.at([x, y, z])} minecraft:${block}`)
+      }
+      await t.stand([0.5, 0, 1.5], [0.5, 0.8, -4])
+      await t.sleep(1500)
+      t.shot(`blocks ${n + 1}`)
+      const gone = []
+      for (const [i, block] of row.entries()) if (!await t.has(place(i), block)) gone.push(block)
+      for (const i of row.keys()) t.command(`setblock ${t.at(place(i))} minecraft:air`)
+      expect(!gone.length, `the server did not keep ${gone.join(', ')}`)
+    })
+  }
+}
+
+/** Chests full of items, 27 a picture, then the pointer on each item whose name is asked for. */
+async function showItems (t, items, names) {
+  const at = [2, 0, 0]
+  for (const [n, page] of chunksOf(items, 27).entries()) {
+    await t.check(`items ${n + 1}: ${page.join(', ')}`, async () => {
+      t.command(`setblock ${t.at(at)} minecraft:chest[facing=west]`)
+      for (const [slot, item] of page.entries()) t.command(`item replace block ${t.at(at)} container.${slot} with minecraft:${item}`)
+      await t.stand([0.5, 0, 0.5], [2.5, 0.5, 0.5])
+      await t.client.rightClick()
+      await t.sleep(1200)
+      t.display.pointer(5, 5)
+      await t.sleep(300)
+      t.shot(`items ${n + 1}`)
+      if (names) {
+        for (const [slot, item] of page.entries()) {
+          t.display.pointer(...slotPoint(t.display, 'chest', { chest: slot }))
+          await t.sleep(300)
+          t.shot(`item ${item}`)
+        }
+      }
+      t.display.key('Escape')
+      await t.sleep(500)
+      t.command(`setblock ${t.at(at)} minecraft:air`)
+      t.command('kill @e[type=minecraft:item]')
+    })
+  }
+}
+
 /**
- * A scene somebody asked for: commands, then pictures from the places named. `scene` is
- * `{ commands, shots: [{ name, from, look }], steps }`. See docs/dev/REAL_CLIENTS.md.
+ * A scene somebody asked for. `scene` is `{ commands, blocks, on, items, names, steps, shots }`,
+ * each part optional and played in that order. See docs/dev/REAL_CLIENTS.md.
  */
 export function sceneFrom (scene) {
-  const steps = [...(scene.commands ?? []).map(command => ({ command })), ...(scene.steps ?? [])]
+  const known = ['commands', 'blocks', 'on', 'items', 'names', 'steps', 'shots']
+  const odd = Object.keys(scene).filter(k => !known.includes(k))
+  if (odd.length) throw new Error(`a scene has no ${odd.join(', ')}; it has ${known.join(', ')}`)
+  const before = (scene.commands ?? []).map(command => ({ command }))
+  const steps = [...(scene.steps ?? [])]
   for (const s of scene.shots ?? []) steps.push({ stand: s.from, look: s.look }, { wait: s.wait ?? 1000 }, { shot: s.name })
   return async (t) => {
-    const { display, client, server } = t
-    for (const [i, step] of steps.entries()) {
-      const [kind] = Object.keys(step)
-      await t.check(`step ${i + 1}: ${JSON.stringify(step).slice(0, 120)}`, async () => {
-        switch (kind) {
-          case 'command': server.command(step.command.replaceAll('{player}', t.name)); await t.sleep(100); break
-          case 'stand': await t.stand(step.stand, step.look); break
-          case 'wait': await t.sleep(step.wait); break
-          case 'shot': t.shot(step.shot); break
-          case 'key': display.key(step.key); await t.sleep(300); break
-          case 'hold': display.keyDown(step.hold); await t.sleep(step.ms); display.keyUp(step.hold); break
-          case 'left': await client.leftClick(step.left); break
-          case 'right': await client.rightClick(step.right); break
-          case 'click': await t.click(step.click, step.slot, step.button, step); break
-          case 'say': await client.say(step.say); break
-          case 'expect': expect(await t.test(step.expect.replaceAll('{player}', t.name)), 'the server says no'); break
-          default: throw new Error(`unknown step ${kind}`)
-        }
-      })
-    }
+    await play(t, before)
+    if (scene.blocks) await showBlocks(t, scene.blocks, scene.on ?? 'grass_block')
+    if (scene.items) await showItems(t, scene.items, scene.names)
+    await play(t, steps)
+  }
+}
+
+/** Plays steps one after another. The first key of a step says what it does. */
+async function play (t, steps) {
+  const { display, client, server } = t
+  for (const [i, step] of steps.entries()) {
+    const [kind] = Object.keys(step)
+    await t.check(`step ${i + 1}: ${JSON.stringify(step).slice(0, 120)}`, async () => {
+      switch (kind) {
+        case 'command': server.command(step.command.replaceAll('{player}', t.name)); await t.sleep(100); break
+        case 'stand': await t.stand(step.stand, step.look); break
+        case 'wait': await t.sleep(step.wait); break
+        case 'shot': t.shot(step.shot); break
+        case 'key': display.key(step.key); await t.sleep(300); break
+        case 'hold': display.keyDown(step.hold); await t.sleep(step.ms); display.keyUp(step.hold); break
+        case 'left': await client.leftClick(step.left); break
+        case 'right': await client.rightClick(step.right); break
+        case 'click': await t.click(step.click, step.slot, step.button, step); break
+        case 'say': await client.say(step.say); break
+        case 'expect': expect(await t.test(step.expect.replaceAll('{player}', t.name)), 'the server says no'); break
+        default: throw new Error(`unknown step ${kind}`)
+      }
+    })
   }
 }
 

@@ -7,6 +7,12 @@ import { offlineUuid, startLine } from './mojang.js'
 
 export const sleep = (ms) => new Promise(resolve => setTimeout(resolve, ms))
 
+/** Lines that say the client gave up on the server, or the server on it. */
+export const REFUSED = /disconnected with reason|Incomplete server tags|Couldn't connect to server|Failed to (?:decode|load) registr|Network Protocol Error/i
+
+/** The last thing a client logs about loading what it draws with. Before 1.14 that is over before it connects. */
+export const LOADED = /Created: .*(?:textures-atlas|mob_effects)/
+
 /** How many screen pixels one of the interface's own pixels takes. */
 export const GUI_SCALE = 2
 
@@ -48,6 +54,10 @@ export function startClient (installed, { display, dir, logFile, name, server, o
     ...['auth', 'account', 'session', 'services', 'profiles'].map(s => `-Dminecraft.api.${s}.host=${nobody}`),
     '-Dminecraft.api.env=custom'
   ]
+  // 26.1 and newer ignore those addresses and have a switch for playing without an account. From
+  // 26.2 they try Vulkan first, which Mesa's software driver does not satisfy.
+  const modern = !/^1\./.test(installed.values.version_name)
+  const extra = modern ? ['--offlineDeveloperMode', '--graphicsBackend', 'opengl'] : []
   const line = startLine(installed.version, {
     jvm,
     server,
@@ -66,7 +76,7 @@ export function startClient (installed, { display, dir, logFile, name, server, o
       game_directory: game
     }
   })
-  const proc = startProcess(installed.java.java, line, {
+  const proc = startProcess(installed.java.java, [...line, ...extra], {
     cwd: game,
     logFile,
     label: 'client',
@@ -76,7 +86,9 @@ export function startClient (installed, { display, dir, logFile, name, server, o
       // them logs faults of its own.
       LIBGL_ALWAYS_SOFTWARE: '1',
       GALLIUM_DRIVER: 'llvmpipe',
-      ALSOFT_DRIVERS: 'null'
+      ALSOFT_DRIVERS: 'null',
+      // The window library of 26.x finds no GLX visual it likes on Xvfb.
+      SDL_VIDEO_FORCE_EGL: '1'
     }
   })
 
@@ -123,6 +135,14 @@ export function startClient (installed, { display, dir, logFile, name, server, o
       const reports = fs.existsSync(at) ? fs.readdirSync(at).map(f => path.join(at, f)) : []
       return [...reports, ...fs.readdirSync(game).filter(f => /^hs_err_pid/.test(f)).map(f => path.join(game, f))]
     },
-    stop: () => proc.stop(15000)
+    /** Closes the window as a player would, and ends the process if that does not do it. */
+    async stop () {
+      if (proc.alive() && display.windows().length) {
+        this.focus()
+        display.key('alt+F4')
+        await Promise.race([proc.exited, sleep(15000)])
+      }
+      return proc.stop(10000)
+    }
   }
 }

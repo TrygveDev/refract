@@ -94,6 +94,36 @@ export function makePlayer ({ client, server, display, shotsDir, report, log }) 
       server.command(`item replace entity ${name} ${slot} with minecraft:${item}`)
       await sleep(400)
     },
+    /**
+     * Opens the inventory and compares which slots hold something on the screen with which hold
+     * something on the server. Throws with the slots that differ.
+     */
+    async sameInventory (label) {
+      display.key('e')
+      await sleep(900)
+      display.pointer(5, 5)
+      await sleep(400)
+      const file = path.join(shotsDir, t.shot(`${label} inventory`))
+      display.key('Escape')
+      await sleep(400)
+      const slots = [...Array(27).keys()].map(main => ({ main })).concat([...Array(9).keys()].map(hotbar => ({ hotbar })))
+      const looks = slots.map(slot => {
+        const [x, y] = slotPoint(display, 'inventory', slot)
+        return display.pixels(file, x - 8 * GUI_SCALE, y - 8 * GUI_SCALE, 16 * GUI_SCALE, 16 * GUI_SCALE)
+      })
+      // An empty slot is the look most slots share. Scenarios leave most of them empty.
+      const times = new Map()
+      for (const look of looks) times.set(look, (times.get(look) ?? 0) + 1)
+      const [empty, n] = [...times].sort((a, b) => b[1] - a[1])[0]
+      if (n < slots.length / 2) throw new Error('the inventory did not open, or it is too full to compare')
+      const wrong = []
+      for (const [i, slot] of slots.entries()) {
+        const where = slot.main === undefined ? `hotbar.${slot.hotbar}` : `inventory.${slot.main}`
+        const seen = looks[i] !== empty
+        if (seen !== await t.test(`items entity ${name} ${where} *`)) wrong.push(`${where} looks ${seen ? 'full' : 'empty'}`)
+      }
+      if (wrong.length) throw new Error(`the client and the server disagree: ${wrong.join(', ')}`)
+    },
     /** Clicks a slot of the open window. */
     async click (screen, slot, button = 1, options) {
       display.pointer(...slotPoint(display, screen, slot, options))

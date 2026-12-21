@@ -1,6 +1,8 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
+import net from 'node:net'
 import { allowed, fill, librariesOf, offlineUuid, startLine } from '../lib/real-client/mojang.js'
+import { startGate } from '../lib/real-client/gate.js'
 import { newTroubles, rawKeys, shape, troubles } from '../lib/real-client/logs.js'
 import { aim, slotPoint } from '../lib/real-client/player.js'
 
@@ -86,4 +88,22 @@ test('slots are where the interface draws them', () => {
   assert.deepEqual(slotPoint(display, 'chest', { chest: 0 }), [(232 + 16) * 2, (96 + 26) * 2])
   assert.deepEqual(slotPoint(display, 'chest', { hotbar: 0 }), [(232 + 16) * 2, (96 + 152) * 2])
   assert.deepEqual(slotPoint(display, 'inventory', { hotbar: 8 }), [(232 + 160) * 2, (97 + 150) * 2])
+})
+
+test('the gate holds the client until it opens, then passes bytes both ways', async () => {
+  const echo = net.createServer(s => s.on('data', d => s.write(Buffer.concat([Buffer.from('>'), d]))))
+  await new Promise(resolve => echo.listen(0, '127.0.0.1', resolve))
+  let open
+  const gate = await startGate({ port: 0, to: echo.address().port, latencyMs: 20, open: () => new Promise(resolve => { open = resolve }) })
+  const client = net.connect({ port: gate.port, host: '127.0.0.1' })
+  let heard = ''
+  client.on('data', d => { heard += d })
+  client.write('knock')
+  await new Promise(resolve => setTimeout(resolve, 150))
+  assert.equal(heard, '')
+  open()
+  await new Promise(resolve => setTimeout(resolve, 300))
+  assert.equal(heard, '>knock')
+  await gate.stop()
+  echo.close()
 })

@@ -6,10 +6,11 @@ import os from 'node:os'
 import path from 'node:path'
 import { cli, need, run } from '../lib/cli.js'
 import { translationFaults, leftCleanly } from '../lib/e2e.js'
-import { portsFor, taskFrom } from '../lib/ports.js'
+import { portsFor } from '../lib/ports.js'
 import { toProtocol } from '../lib/versions.js'
-import { sleep, startClient } from '../lib/real-client/client.js'
+import { LOADED, REFUSED, sleep, startClient } from '../lib/real-client/client.js'
 import { startDisplay } from '../lib/real-client/display.js'
+import { startGate } from '../lib/real-client/gate.js'
 import { newTroubles, rawKeys, troubles } from '../lib/real-client/logs.js'
 import { install } from '../lib/real-client/mojang.js'
 import { makePlayer } from '../lib/real-client/player.js'
@@ -30,7 +31,8 @@ scenarios. Linux only. Writes logs, screenshots, report.json and summary.md to -
   --stay <ms>           how long the join scenario stays, default 60000
   --size <w>x<h>        the screen, default 1280x720
   --downloads <dir>     where Mojang's files go; never upload or cache it (default: a temporary folder)
-  --task <name>         picks the ports, default real-client`
+  --latency <ms>        how late each way is, default 0
+  --slot <n>            picks the ports, default 100`
 
 const NAME = 'RefractReal'
 
@@ -40,21 +42,30 @@ const minorOf = (version) => {
 }
 
 /** One client on one server. Everything it finds goes in the report it returns. */
-async function session ({ installed, version, kind, scenarios, out, work, port, size, startServer, baseline, log }) {
+async function session ({ installed, version, kind, scenarios, out, work, port, size, latencyMs, startServer, baseline, log }) {
   const report = { version, server: kind, java: installed.java.name, ok: false, error: null, joinedMs: null, checks: [], shots: [], troubles: [], rawKeys: [], faults: [], crashes: [], cleanLeave: null }
   fs.mkdirSync(out, { recursive: true })
   const clientLog = path.join(out, 'client.log')
   const serverLog = path.join(out, 'server.log')
-  let display, server, client
+  let display, server, client, gate
   try {
     server = await startServer({ port, dir: path.join(work, `server-${kind}`), logFile: serverLog })
     for (const line of ['time set 6000', 'weather clear']) server.command(line)
     display = await startDisplay({ ...size, dir: path.join(work, 'display') })
     const began = Date.now()
     log(`starting the client on ${installed.java.name}`)
-    client = startClient(installed, { display, dir: path.join(work, `client-${kind}`), logFile: clientLog, name: NAME, server: { host: '127.0.0.1', port } })
-    const joined = server.waitFor(new RegExp(`${NAME}.* joined the game`), 300000)
-    await Promise.race([joined, client.proc.exited.then(() => { throw new Error('the client ended before it joined') })])
+    // The client gives up on a silent server after 30 seconds, so the gate opens before that.
+    const open = async () => { await client.waitFor(LOADED, 25000).catch(() => {}); await sleep(1000) }
+    gate = await startGate({ port: port + 1, to: port, latencyMs, open })
+    client = startClient(installed, { display, dir: path.join(work, `client-${kind}`), logFile: clientLog, name: NAME, server: { host: '127.0.0.1', port: gate.port } })
+    const gaveUp = () => client.lines.find(l => REFUSED.test(l))
+    const joined = new RegExp(`${NAME}.* joined the game`)
+    while (!server.lines.some(l => joined.test(l))) {
+      if (!client.alive()) throw new Error('the client ended before it joined')
+      if (gaveUp()) throw new Error(`the client did not get in: ${gaveUp().slice(0, 400)}`)
+      if (Date.now() - began > 300000) throw new Error('the client did not join within 5 minutes')
+      await sleep(200)
+    }
     // A word from the server that comes out in the client's own log: the client is in the game,
     // reads what it is sent and shows it.
     let heard = false
@@ -62,6 +73,7 @@ async function session ({ installed, version, kind, scenarios, out, work, port, 
       server.command(`say ready ${i}`)
       heard = await client.waitFor(/\[CHAT\].*ready \d/, 2000).then(() => true, () => false)
       if (!client.alive()) throw new Error('the client ended as it joined')
+      if (gaveUp()) throw new Error(`the client left again: ${gaveUp().slice(0, 400)}`)
     }
     report.joinedMs = Date.now() - began
     if (!heard) throw new Error('the client joined, but never showed what the server said')
@@ -83,6 +95,7 @@ async function session ({ installed, version, kind, scenarios, out, work, port, 
       await client.stop()
       await sleep(1000)
     }
+    await gate?.stop()
     await server?.stop()
     await display?.stop()
   }
@@ -91,7 +104,8 @@ async function session ({ installed, version, kind, scenarios, out, work, port, 
   const serverText = fs.existsSync(serverLog) ? fs.readFileSync(serverLog, 'utf8') : ''
   report.faults = translationFaults(serverText)
   report.cleanLeave = leftCleanly(serverText, NAME)
-  report.ok = !report.error && !report.crashes.length && !report.faults.length && report.checks.every(c => c.ok)
+  report.gaveUp = client?.lines.find(l => REFUSED.test(l)) ?? null
+  report.ok = !report.error && !report.crashes.length && !report.faults.length && report.checks.every(c => c.ok) && (kind === 'vanilla' || report.cleanLeave)
   fs.writeFileSync(path.join(out, 'report.json'), JSON.stringify(report, null, 2) + '\n')
   return report
 }
@@ -106,6 +120,7 @@ function summary (version, reports) {
       for (const c of r.checks) out.push(`| ${c.name.replaceAll('|', '\\|')} | ${c.ok ? 'pass' : `**${c.error.replaceAll('|', '\\|')}**`} | ${Object.entries(c.notes).map(([k, v]) => `${k} ${v}`).join(', ')} |`)
       out.push('')
     }
+    if (r.joinedMs !== null && r.server === 'calcite') out.push(r.cleanLeave ? 'Left cleanly.' : '**Did not leave cleanly.**', '')
     if (r.crashes.length) out.push(`Crash reports: ${r.crashes.join(', ')}`, '')
     if (r.faults.length) out.push('Translation faults:', '', '```', ...r.faults.slice(0, 20), '```', '')
     if (r.rawKeys.length) out.push(`Possible raw keys in chat: ${r.rawKeys.map(k => `\`${k}\``).join(', ')}`, '')
@@ -127,7 +142,9 @@ run(async () => {
     stay: { type: 'string', default: '60000' },
     size: { type: 'string', default: '1280x720' },
     downloads: { type: 'string' },
-    task: { type: 'string', default: 'real-client' }
+    latency: { type: 'string', default: '0' },
+    // Low, so its ports lie below the ones Linux hands out to outgoing connections.
+    slot: { type: 'string', default: '100' }
   })
   need(values, ['version', 'out'], USAGE)
   const { version } = values
@@ -138,7 +155,7 @@ run(async () => {
   if (!path.relative(out, downloads).startsWith('..')) throw new Error('--downloads must be outside --out: what is in --out gets uploaded')
   const log = (m) => process.stderr.write(`[real-client ${version}] ${m}\n`)
   const [width, height] = values.size.split('x').map(Number)
-  const port = portsFor(taskFrom(values)).backend
+  const port = portsFor(values.slot).backend
   const control = !values['no-control']
   const scenarios = values.scenario.split(',').map(s => s.trim()).filter(Boolean).map(s => {
     if (s === 'join') return (t) => SCENARIOS.join(t, { stayMs: Number(values.stay) })
@@ -150,7 +167,7 @@ run(async () => {
   const began = Date.now()
   const installed = await install(version, downloads, { server: control, log })
   log(`downloaded and checked in ${Math.round((Date.now() - began) / 1000)} s`)
-  const common = { installed, version, work, port, size: { width, height }, log }
+  const common = { installed, version, work, port, size: { width, height }, latencyMs: Number(values.latency), log }
   const reports = []
   let baseline = null
   if (control) {

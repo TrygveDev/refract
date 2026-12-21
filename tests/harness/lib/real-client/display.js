@@ -13,6 +13,7 @@ const sleep = (ms) => new Promise(resolve => setTimeout(resolve, ms))
 const OPENBOX = `<?xml version="1.0" encoding="UTF-8"?>
 <openbox_config xmlns="http://openbox.org/3.4/rc">
   <focus><focusNew>yes</focusNew><followMouse>no</followMouse></focus>
+  <keyboard><keybind key="A-F4"><action name="Close"/></keybind></keyboard>
   <applications>
     <application class="*"><decor>no</decor><focus>yes</focus><maximized>yes</maximized></application>
   </applications>
@@ -48,6 +49,8 @@ export async function startDisplay ({ width, height, dir, number = 99 }) {
     tool,
     /** The whole screen, as a PNG. */
     shot: (file) => { fs.mkdirSync(path.dirname(file), { recursive: true }); tool('import', ['-window', 'root', file]) },
+    /** A fingerprint of the pixels in a part of a picture: equal pixels, equal fingerprint. */
+    pixels: (file, x, y, w, h) => tool('convert', [file, '-crop', `${w}x${h}+${x}+${y}`, '+repage', '-format', '%#', 'info:']).trim(),
     key: (name) => { tool('xdotool', ['key', '--delay', '60', name]) },
     keyDown: (name) => { tool('xdotool', ['keydown', name]) },
     keyUp: (name) => { tool('xdotool', ['keyup', name]) },

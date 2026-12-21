@@ -11,7 +11,7 @@ on:
   workflow_dispatch:
     inputs:
       versions:
-        description: Game versions, separated by commas
+        description: Game versions, separated by commas, or all for the newest of each protocol
         default: 1.8.9
       scenario:
         description: "join, survival (or both: join,survival), or the path of a scene file"
@@ -25,6 +25,9 @@ on:
       settings:
         description: Refract's config.toml, with \n between lines (empty for debug mode with the trace)
         default: ""
+      latency:
+        description: How many milliseconds late each way is
+        default: "0"
       control:
         description: Also run each client on Mojang's own server, to tell its own warnings apart
         type: boolean
@@ -51,6 +54,7 @@ jobs:
     outputs:
       versions: ${{ steps.plan.outputs.versions }}
       scenario: ${{ steps.plan.outputs.scenario }}
+      calcite: ${{ steps.calcite.outputs.key }}
     steps:
       - uses: actions/checkout@v4
         with:
@@ -61,20 +65,28 @@ jobs:
         env:
           VERSIONS: ${{ inputs.versions }}
           SCENARIO: ${{ inputs.scenario }}
+          REF: ${{ inputs.ref }}
         run: |
           if [ -z "$VERSIONS" ]; then . harness/.github/real-client-push.env; fi
+          if [ "$VERSIONS" = all ]; then
+            # The last release in each line of the table in versions.js, which has one line a protocol.
+            VERSIONS="$(sed -n "s/^  \[[0-9]*, \[.*'\([0-9.]*\)'\]\],\{0,1\}$/\1/p" harness/tests/harness/lib/versions.js | paste -sd,)"
+          fi
           echo "versions=$(jq -cn --arg v "$VERSIONS" '$v | split(",") | map(gsub("\\s"; "")) | map(select(. != ""))')" >> "$GITHUB_OUTPUT"
+          echo "ref=${REF:-$GITHUB_SHA}" >> "$GITHUB_OUTPUT"
           echo "scenario=$SCENARIO" >> "$GITHUB_OUTPUT"
 
       - uses: actions/checkout@v4
         with:
-          ref: ${{ inputs.ref || github.sha }}
+          ref: ${{ steps.plan.outputs.ref }}
           path: refract
 
       # The server the plugin is built and tested against, from the same line the SDK comes from.
       - name: Read the Calcite commit
         id: calcite
-        run: echo "commit=$(sed -n 's/^COMMIT=//p' refract/plugin/get-sdk.sh)" >> "$GITHUB_OUTPUT"
+        run: |
+          commit="$(sed -n 's/^COMMIT=//p' refract/plugin/get-sdk.sh)"
+          { echo "commit=$commit"; echo "key=calcite-linux-x64-$commit-$CALX_RELEASE"; } >> "$GITHUB_OUTPUT"
 
       - name: Cache Calx
         uses: actions/cache@v4
@@ -87,13 +99,14 @@ jobs:
           bash harness/.github/scripts/install-calx.sh
           echo "$HOME/.calx/bin" >> "$GITHUB_PATH"
 
-      # Calcite is MIT and has nothing of Mojang's in it: it downloads what it needs when it starts.
+      # The client jobs take Calcite from this cache. It stays out of the artifacts, which anyone
+      # can download. It has nothing of Mojang's in it: it fetches what it needs when it starts.
       - name: Cache Calcite
         id: calcite-cache
         uses: actions/cache@v4
         with:
           path: calcite-bin
-          key: calcite-linux-x64-${{ steps.calcite.outputs.commit }}-${{ env.CALX_RELEASE }}
+          key: ${{ steps.calcite.outputs.key }}
 
       - name: Build Calcite
         if: steps.calcite-cache.outputs.cache-hit != 'true'
@@ -110,12 +123,12 @@ jobs:
         run: |
           CALCITE="$GITHUB_WORKSPACE/calcite-bin/calcite" bash refract/plugin/build.sh
           mkdir -p bundle
-          cp calcite-bin/calcite refract/build/plugin/refract.calcite bundle/
+          cp refract/build/plugin/refract.calcite bundle/
           { echo "Refract $(git -C refract rev-parse HEAD)"; echo "Calcite ${{ steps.calcite.outputs.commit }}, Minecraft 26.4.1"; } | tee bundle/BUILD.txt >> "$GITHUB_STEP_SUMMARY"
 
       - uses: actions/upload-artifact@v4
         with:
-          name: server-and-plugin
+          name: refract-plugin
           path: bundle
           retention-days: 3
 
@@ -127,7 +140,7 @@ jobs:
     strategy:
       fail-fast: false
       # The repository's other workflows share the same runners.
-      max-parallel: 6
+      max-parallel: 12
       matrix:
         version: ${{ fromJSON(needs.build.outputs.versions) }}
     steps:
@@ -135,8 +148,14 @@ jobs:
 
       - uses: actions/download-artifact@v4
         with:
-          name: server-and-plugin
+          name: refract-plugin
           path: ${{ runner.temp }}/bundle
+
+      - uses: actions/cache/restore@v4
+        with:
+          path: calcite-bin
+          key: ${{ needs.build.outputs.calcite }}
+          fail-on-cache-miss: true
 
       - uses: actions/setup-node@v4
         with:
@@ -161,11 +180,11 @@ jobs:
           SCENE: ${{ inputs.scene }}
           SETTINGS: ${{ inputs.settings }}
           CONTROL: ${{ github.event_name == 'push' || inputs.control }}
+          LATENCY: ${{ inputs.latency }}
           REFRACT_HARNESS_CACHE: ${{ runner.temp }}/harness-cache
         run: |
-          chmod +x "$RUNNER_TEMP/bundle/calcite"
           args=(--version "$VERSION" --out "$RUNNER_TEMP/out/$VERSION" --downloads "$RUNNER_TEMP/mojang"
-            --calcite "$RUNNER_TEMP/bundle/calcite" --plugin "$RUNNER_TEMP/bundle/refract.calcite")
+            --calcite "$GITHUB_WORKSPACE/calcite-bin/calcite" --plugin "$RUNNER_TEMP/bundle/refract.calcite")
           if [ -n "$SCENE" ]; then
             printf '%s' "$SCENE" > "$RUNNER_TEMP/scene.json"
             SCENARIO="$RUNNER_TEMP/scene.json"
@@ -174,6 +193,7 @@ jobs:
             printf '%b\n' "$SETTINGS" > "$RUNNER_TEMP/config.toml"
             args+=(--settings "$RUNNER_TEMP/config.toml")
           fi
+          if [ -n "$LATENCY" ]; then args+=(--latency "$LATENCY"); fi
           if [ "$CONTROL" != true ]; then args+=(--no-control); fi
           node tests/harness/bin/real-client.js "${args[@]}" --scenario "$SCENARIO"
 
@@ -191,4 +211,24 @@ jobs:
             ${{ runner.temp }}/out/**/*.md
             ${{ runner.temp }}/out/**/*.json
             ${{ runner.temp }}/out/**/shots/*.png
+          retention-days: 14
+
+  table:
+    name: Table
+    needs: client
+    if: always() && needs.client.result != 'skipped'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/download-artifact@v4
+        with:
+          pattern: client-*
+          path: ${{ runner.temp }}/runs
+      - name: One line a version
+        run: node tests/harness/bin/real-client-table.js "$RUNNER_TEMP/runs" | tee table.md >> "$GITHUB_STEP_SUMMARY"
+      - uses: actions/upload-artifact@v4
+        with:
+          name: table
+          path: table.md
           retention-days: 14
