@@ -7,6 +7,27 @@ The login fix [#1296](https://github.com/ellipog/calcite/pull/1296) merged.
 heap selected for the native translator. Refract now uses it. See the
 [install guide](../plugin/README.md) and [current limits](../docs/dev/CALCITE_LIMITS.md).
 
+## Online login for 26.2 and 26.3
+
+Run `npm ci` in `tests/harness`, then run these commands from the repository root.
+The second command needs Calcite and Refract builds with 26.3-style online login enabled.
+
+```sh
+node --test upstream/legacy-client.test.mjs upstream/online-session.test.mjs
+node upstream/check-online.mjs --legacy-online --calcite <binary> --bundle <refract.calcite> --task <slot>
+```
+
+The first command tests the client and mock session service with loopback fixtures.
+The second starts Calcite with the plugin in `plugins/+raw_packets` and makes direct
+connections for protocols 776 and 777. The client uses each release's packet definitions
+and the harness's minecraft-protocol dependency for the login exchange. The local service
+matches each client join to exactly one server lookup. Each version must receive an
+encrypted refusal without access for an invalid session. A valid session must use the
+service's fresh UUID on both ends, load chunks at spawn, echo chat and disconnect cleanly.
+
+This mode uses disposable identities and leaves the chart alone. The default online
+suite still expects 776 and 777 to be refused before encryption.
+
 ## Historical findings on API 1.3
 
 The text below records the original investigation before the migration.

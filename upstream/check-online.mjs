@@ -1,6 +1,7 @@
 // Direct online login checks against a local session service, with and without Refract.
 //   node upstream/check-online.mjs --calcite <binary> --calcite-src <checkout> [--task <slot>]
 //        [--bundle build/plugin/refract.calcite] [--trusted] [--expect-mismatch] [--record]
+//   node upstream/check-online.mjs --legacy-online --calcite <binary> --bundle <path> [--task <slot>]
 //
 // Calcite's 778 and 779 session bots report the expected hasJoined value to the
 // test in memory. Check the lookup and the returned identity on both ends, then
@@ -184,9 +185,62 @@ async function legacyRefusal (proc, protocol) {
 }
 
 if (!fs.existsSync(calcite)) throw new Error('pass --calcite <calcite binary>')
-if (!fs.existsSync(path.join(calciteSrc, 'src', 'rig', 'session.calx'))) throw new Error('pass --calcite-src <calcite checkout>')
 if (!fs.existsSync(bundle)) throw new Error(`no bundle at ${bundle}: run plugin/build.sh first`)
 
+// A separate opt-in suite for the host and plugin with legacy authentication.
+// The normal probes below continue to require the existing pre-key refusals.
+if (flag('--legacy-online')) {
+  if (flag('--record') || flag('--trusted') || flag('--expect-mismatch') || process.env.REFRACT_EXPLICIT_GRANT === '1') {
+    throw new Error('--legacy-online requires the standard installation and cannot record chart results')
+  }
+  const { startLegacySession } = await import('./legacy-session.mjs')
+  const { legacySessionClient } = await import('./legacy-client.mjs')
+  const mock = await startLegacySession(ports.spare[0])
+  let local
+  try {
+    local = await startDiscovery(ports.spare[1], mock.url)
+    await withServer({ plugin: true, discovery: local.url }, async proc => {
+      check('the plugin loads', proc.lines.some(line => /Loaded plugin refract /.test(line)))
+      for (const protocol of [776, 777]) {
+        const name = 'Probe' + protocol
+        for (const refuse of [true, false]) {
+          const attempt = mock.begin(name, refuse)
+          const from = proc.lines.length
+          const tag = `${protocol} ${refuse ? 'invalid' : 'valid'} session`
+          try {
+            const r = await legacySessionClient(protocol, ports.backend, attempt)
+            const marker = refuse ? `Username '${name}' tried to join with an invalid session` : `${name} lost connection: Disconnected`
+            await waitForLine(proc, new RegExp(marker), 5000, marker)
+            const log = proc.lines.slice(from).join('\n')
+            check(`${tag} matches one local join and one lookup`, r.exact && attempt.matches())
+            if (refuse) {
+              check(`${tag} gets an encrypted refusal without a profile or play`,
+                r.refused && !r.identity && !r.played && !r.chunks && log.includes(marker) &&
+                !log.includes('UUID of player ') && !log.includes('] logged in') && !log.includes(`<${name}>`))
+            } else {
+              check(`${tag} uses the verified UUID on both sides`,
+                r.identity && log.includes(`UUID of player ${name} is ${attempt.uuid}`) &&
+                log.includes(`${name}[`) && log.includes('] logged in'))
+              check(`${tag} reaches Play, loads ground, chats and leaves`,
+                r.played && log.includes(`<${name}> probe-`) && log.includes(marker), `${r.chunks} chunks`)
+            }
+          } catch (err) {
+            const { joins, lookups } = attempt.counts()
+            check(tag, false, `${err.message} (${joins} joins, ${lookups} lookups)`)
+          }
+        }
+      }
+      check('no translation errors or plugin budget faults',
+        !proc.lines.some(line => /\[refract\] Translation error|Plugin refract ran (?:out of|over)/.test(line)))
+    })
+  } finally {
+    await local?.close()
+    await mock.close()
+  }
+  process.exit(results.every(Boolean) ? 0 : 1)
+}
+
+if (!fs.existsSync(path.join(calciteSrc, 'src', 'rig', 'session.calx'))) throw new Error('pass --calcite-src <calcite checkout>')
 const bots = new Map([778, 779].map(p => [p, sessionBot(calciteSrc, p, { reportAuthentication: true })]))
 const authenticated = {}
 const session = await startSession(ports.spare[0])
