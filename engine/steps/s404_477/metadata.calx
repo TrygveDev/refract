@@ -2,9 +2,10 @@
 module steps.s404_477.metadata
 
 import step.{Ctx}
+import steps.s404_477.stacks.{slot}
 import steps.s404_477.store.{Store}
 import steps.s498_573.forms.{value}
-import types.v1161.{S_INT, S_VILLAGER_DATA, S_OPTIONAL_UNSIGNED_INT, S_BLOCK_POS, S_OPTIONAL_BLOCK_POS, next}
+import types.v1161.{S_ITEM, S_INT, S_VILLAGER_DATA, S_OPTIONAL_UNSIGNED_INT, S_BLOCK_POS, S_OPTIONAL_BLOCK_POS, next}
 import wire.{Writer}
 
 pub const PLAYER: i32 = 100
@@ -88,6 +89,10 @@ pub fn entries(ctx: mut Ctx<Store>, id: i32, kind: i32, name: str, w: mut Writer
         }
         w.u8(index)
         match e.serializer {
+            S_ITEM => {
+                w.varint(S_ITEM)
+                try slot(ctx.store.down,mut ctx.r,mut w)
+            },
             S_VILLAGER_DATA => {
                 w.varint(S_INT)
                 _ = try ctx.r.varint()

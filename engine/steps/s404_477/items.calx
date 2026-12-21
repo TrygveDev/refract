@@ -3,7 +3,8 @@
 module steps.s404_477.items
 
 import step.{Ctx, Handler}
-import steps.s498_573.forms.{recipe, slot}
+import steps.s498_573.forms.{recipe}
+import steps.s404_477.stacks.{slot}
 import steps.s404_477.store.{Store}
 import types.ids.{Ids}
 import types.v1161.{MAX_COMPONENT, MAX_LIST}

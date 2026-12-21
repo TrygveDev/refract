@@ -153,3 +153,37 @@ fn light_masks_are_merged_then_consumed_and_skylight_is_dimension_specific() {
     check(mut t, "respawn", "ffffffff 01 04666c6174", "ffffffff 02 01 04666c6174")
     assert(translated(mut t, cb, "map_chunk", chunk) == some(from_hex("{head}8520{section}{z}00")))
 }
+
+@test
+fn villager_professions_and_horse_equipment() {
+    var t = translator()
+    let head = zeros(16usize)
+    let body = zeros(33usize)
+    check(mut t, "spawn_entity_living", "01{head}54{body}0f10010304ff", "01{head}4f{body}0d0101ff")
+    check(mut t, "entity_metadata", "010f10000401ff", "010d0102ff")
+    check(mut t, "spawn_entity_living", "02{head}1f{body}ff", "02{head}1d{body}ff")
+    var armor = Output.new()
+    _ = t.clientbound(id_of(477, Bound.Clientbound, "entity_equipment"), from_hex("0204019a060100"), mut armor)
+    assert(armor.to_client.len() == 1usize)
+    assert(armor.to_client[0].id == id_of(404, Bound.Clientbound, "entity_metadata"))
+    assert(armor.body(armor.to_client[0]) == from_hex("02100103ff"))
+}
+
+@test
+fn sound_tracks_motion_and_forgets_destroyed_entities() {
+    var t = translator()
+    let cb = Bound.Clientbound
+    let body = zeros(42usize)
+    check(mut t, "named_entity_spawn", "05{body}ff", "05{body}ff")
+    check(mut t, "rel_entity_move", "05 1000 e000 0400 00", "05 1000 e000 0400 00")
+    let sound = id_of(477, cb, "entity_sound_effect")
+    let bytes = from_hex("0001053f8000003f800000")
+    var out = Output.new()
+    _ = t.clientbound(sound, bytes, mut out)
+    assert(out.to_client.len() == 1usize and out.to_client[0].id == id_of(404, cb, "sound_effect"))
+    assert(out.body(out.to_client[0]) == from_hex("0001 00000008 fffffff0 00000002 3f8000003f800000"))
+    check(mut t, "entity_destroy", "0105", "0105")
+    var gone = Output.new()
+    _ = t.clientbound(sound, bytes, mut gone)
+    assert(gone.problems.is_empty() and gone.to_client.is_empty())
+}

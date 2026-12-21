@@ -118,8 +118,12 @@ impl Handler<Store> for Tags {
             }
         }
         // Entity type tags were added in 1.14.
-        let left = ctx.r.left()
-        try ctx.r.skip(left)
+        let groups = try ctx.r.count(MAX_LIST)
+        for _ in 0usize..groups {
+            _ = try ctx.r.string(MAX_STRING)
+            let n = try ctx.r.count(MAX_LIST)
+            for _ in 0usize..n { _ = try ctx.r.varint() }
+        }
     }
 }
 
