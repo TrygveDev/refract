@@ -2,9 +2,9 @@
 module steps.s777_778.store
 
 import steps.s777_778.items.{Items}
+import steps.s777_778.maps.{DROWNED_778, FROSTBITE_778, HUSK_778, Maps, ZOMBIE_778, ZOMBIE_VILLAGER_778, ZOMBIFIED_PIGLIN_778}
 import types.fires.{Fires}
 import wire.{Position}
-import steps.s777_778.maps.{DROWNED_778, FROSTBITE_778, HUSK_778, Maps, ZOMBIE_778, ZOMBIE_VILLAGER_778, ZOMBIFIED_PIGLIN_778}
 
 /// `Zombie`'s `DATA_FROSTBITE_CONVERSION_ID`, new in 26.4 at 19 after its three other fields
 /// (both jars; `docs/steps/notes/s777_778.md`).

@@ -3,12 +3,12 @@
 module steps.s777_778.entry_test
 
 import gen.packets.{packet_names}
+import nbt.tag.{Form, write}
 import pipeline.{Atlas, Mode, Output, Routed, Translator}
 import state.{Bound, State}
+import std.nbt.{Tag}
 import step.{Step, expect_complete}
 import steps.s777_778.entry.{step}
-import nbt.tag.{Form, write}
-import std.nbt.{Tag}
 import steps.s777_778.maps.{FIRE_FIRST, FIRE_LAST, Maps, SILENT_777}
 import wire.{MAX_STRING, Position, Writer, from_hex, to_hex}
 

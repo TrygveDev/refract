@@ -10,7 +10,7 @@ module steps.s578_735.clientbound
 
 import nbt.tag.{Form, read, write}
 import step.{Ctx, Handler}
-import steps.s578_735.store.{FALLING_BLOCK, FISHING_BOBBER, HOGLIN, Kind, LIGHTNING_BOLT, MENU_ENCHANTMENT, FIRE_FIRST, FIRE_LAST, PIGLIN, SPECTRAL_ARROW, STRIDER, Store, TRIDENT, WOLF, ARROW, attribute, biome, custom_stat, enchantment, is_fire, menu}
+import steps.s578_735.store.{FALLING_BLOCK, FIRE_FIRST, FIRE_LAST, FISHING_BOBBER, HOGLIN, Kind, LIGHTNING_BOLT, MENU_ENCHANTMENT, PIGLIN, SPECTRAL_ARROW, STRIDER, Store, TRIDENT, WOLF, ARROW, attribute, biome, custom_stat, enchantment, is_fire, menu}
 import steps.s578_735.text
 import types.fires.{Burning}
 import types.v1161.{MAX_LIST, S_COMPONENT, S_OPTIONAL_COMPONENT, heightmaps_spanning, next, particle_data, recipes, sections_burning, skip_value, slot, value}
