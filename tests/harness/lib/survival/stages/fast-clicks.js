@@ -19,6 +19,10 @@ export async function clickThrough (ctx, gap) {
     await client.click(...click)
     if (gap) await ctx.idle(gap)
   }
+  // The client is right at once by its own prediction. What counts is what it shows after the server
+  // has handled the last click, and a busy server can take a while.
+  const after = async () => describe((await server.inventory())[23])
+  await ctx.until(async () => await after() === '15 birch_log', 3000)
   const right = () => !client.cursor() && ctx.shown(23)?.count === 15
   // Right once is not enough while an answer can still be on its way.
   if (await ctx.until(right, 1000)) await ctx.idle(200 + (ctx.options.latency ?? 0))
@@ -27,7 +31,7 @@ export async function clickThrough (ctx, gap) {
     ghost: Boolean(client.cursor()),
     cursor: describe(clientStack(ctx.protocol, client.cursor())),
     slot23: describe(ctx.shown(23)),
-    server: describe((await server.inventory())[23]),
+    server: await after(),
     packets: right() ? undefined : ctx.packets(/window_click|set_slot|set_cursor|transaction/, start, 40)
   }
   // Closing the window puts the cursor's stack away on the client too.
