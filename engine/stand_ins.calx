@@ -3,7 +3,8 @@
 /// 1.18 shows a warden as an iron golem, because its step maps the type to one it has
 /// (docs/dev/MAPPINGS.md, "Fallbacks"). So that the player can tell, the stand-in gets the warden's
 /// name as its custom name. It isn't set to show always, so a client draws it as it draws a name tag:
-/// only for the mob the player aims at within reach, not from afar and not through a wall.
+/// only for the mob the player aims at within reach, not from afar and not through a wall. A boat gets
+/// one too, though 1.15.2 and 1.19 draw it only on mobs (`EntityRenderer.shouldShowName`).
 ///
 /// The name is added in one place, before the first step, as an `entity_metadata` of its own right
 /// behind the mob's spawn. It is in the server's format, and the steps translate it like any other;

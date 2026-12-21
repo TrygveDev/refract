@@ -180,7 +180,8 @@ the variants 1.11 made types of their own (a husk was a zombie with a flag, and 
 the boats 1.21.2 did the same with. `engine/stand_ins.calx` adds the name:
 
 - It is a custom name that doesn't always show, so the client draws it only on the mob the player
-  aims at within reach.
+  aims at within reach. A boat gets one too, but 1.15.2 and 1.19 draw such a name only on mobs
+  (`EntityRenderer.shouldShowName`), and the others in between are taken to do the same.
 - It is sent once, in an `entity_metadata` right after the spawn, before the first step. The server's
   own metadata comes later, so a name tag wins. Only when the server takes that name away is ours
   sent again.
