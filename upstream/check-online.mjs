@@ -1,6 +1,6 @@
 // Direct online login checks against a local session service, with and without Refract.
 //   node upstream/check-online.mjs --calcite <binary> --calcite-src <checkout> [--task <slot>]
-//        [--bundle build/plugin/refract.calcite] [--trusted] [--expect-mismatch] [--heap-only] [--record]
+//        [--bundle build/plugin/refract.calcite] [--trusted] [--expect-mismatch] [--heap-only] [--no-compression] [--record]
 //   node upstream/check-online.mjs --legacy-online --calcite <binary> --bundle <path> [--task <slot>]
 //
 //   --legacy-clients 47,315,... selects a subset for a focused --legacy-online run.
@@ -40,6 +40,7 @@ const calcite = path.resolve(option('--calcite', process.env.REFRACT_CALCITE ?? 
 const calciteSrc = path.resolve(option('--calcite-src', ''))
 const bundle = path.resolve(option('--bundle', path.join(here, '..', 'build', 'plugin', 'refract.calcite')))
 const ports = portsFor(option('--task', 'upstream-online'))
+const compression = flag('--no-compression') ? -1 : 256
 const results = []
 
 function check (what, ok, detail = '') {
@@ -99,7 +100,7 @@ async function withServer ({ plugin, discovery }, run) {
     'view-distance': 4,
     'simulation-distance': 4,
     'max-players': 10,
-    'network-compression-threshold': 256,
+    'network-compression-threshold': compression,
     'rate-limit': 0,
     'sync-chunk-writes': false
   })
@@ -202,7 +203,7 @@ if (flag('--legacy-clients') && (!flag('--legacy-online') || legacyProtocols.som
   throw new Error('Use --legacy-online with a list of distinct release protocols below 778')
 }
 const authenticated = {}
-if (flag('--record') && (flag('--heap-only') || flag('--expect-mismatch') || flag('--trusted') || process.env.REFRACT_EXPLICIT_GRANT === '1')) {
+if (flag('--record') && (compression < 0 || flag('--heap-only') || flag('--expect-mismatch') || flag('--trusted') || process.env.REFRACT_EXPLICIT_GRANT === '1')) {
   throw new Error('Only a standard drop-in installation can record online results')
 }
 
@@ -226,7 +227,7 @@ if (!flag('--heap-only') && !flag('--expect-mismatch')) {
           const from = proc.lines.length
           const tag = `${protocol} ${refuse ? 'invalid' : 'valid'} session`
           try {
-            const r = await connect(protocol, ports.backend, attempt)
+            const r = await connect(protocol, ports.backend, { ...attempt, compression })
             const marker = refuse ? `Username '${name}' tried to join with an invalid session` : `${name} lost connection: Disconnected`
             await waitForLine(proc, new RegExp(marker), 5000, marker)
             const log = proc.lines.slice(from).join('\n')

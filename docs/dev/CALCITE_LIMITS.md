@@ -17,7 +17,7 @@ used here. Until that change ships, use the exact build in the [install guide](.
 - Calcite owns authentication and access checks. Refract translates legacy hello and success
   packets, starts compression at the older protocol's boundary and acknowledges login on
   behalf of clients predating configuration. With [Calcite #1350](https://github.com/ellipog/calcite/pull/1350),
-  the host negotiates the older exchange on 26.2 and 26.3. Refract passes the challenge
+  the extended development host negotiates the older exchange for 1.8 through 26.3. Refract passes the challenge
   and response through. The host checks the session and supplies the accepted profile.
   On heap-only hosts, these clients receive a refusal in online mode.
 - The native client is left alone. The plugin claims implemented older release protocols,
@@ -30,10 +30,13 @@ used here. Until that change ships, use the exact build in the [install guide](.
 - The [modern client](../../tests/harness/modern-gameplay.md) tests all 18 offline stages
   on 26.2 through 26.4.1. The online checks use a local substitute for Mojang's session
   service. They verify the returned profile and require an invalid session to stay out.
+  The local test server has `enforce-secure-profile=false`. The tests cover 52 wire
+  protocols. They do not establish compatibility with every official client build,
+  live account, profile policy, item, block or entity.
 - [Calcite #1340](https://github.com/ellipog/calcite/pull/1340) adds an opt-in notification
   for translators that own login. Refract still uses host authentication. The callback
   alone cannot make a legacy client answer a modern challenge.
-- [Calcite #1341](https://github.com/ellipog/calcite/pull/1341) proposes 20 ms per
+- [Calcite #1341](https://github.com/ellipog/calcite/pull/1341) merged a 20 ms allowance per
   translator frame on a fresh install. Ordinary tick work keeps its 10 ms limit.
   An explicit per-plugin limit still applies. An overrun disconnects the client.
   The chart records runs with no operator override.

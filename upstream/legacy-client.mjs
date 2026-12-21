@@ -26,6 +26,7 @@ class LegacyClient extends ModernClient {
     }
     super(version, report, null, () => {})
     this.attempt = attempt
+    this.expectedThreshold = attempt.compression ?? 256
     this.world = new World(version)
     this.message = 'probe-' + randomUUID()
     this.chunks = 0
@@ -94,9 +95,9 @@ class LegacyClient extends ModernClient {
         return
       }
       if (name === 'compress') {
-        expect(this.threshold < 0 && data.threshold === 256, 'unexpected compression threshold')
+        expect(this.expectedThreshold >= 0 && this.threshold < 0 && data.threshold === this.expectedThreshold, 'unexpected compression threshold')
       } else {
-        expect(name === 'success' && this.threshold === 256, 'expected compressed login success')
+        expect(name === 'success' && this.threshold === this.expectedThreshold, 'incorrect compression state at login success')
         expect(data.uuid === this.attempt.uuid && data.username === this.attempt.name, 'wrong session identity')
       }
     }

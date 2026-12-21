@@ -36,6 +36,7 @@ class ProbeClient extends Client {
 export async function olderSessionClient (protocol, port, attempt, timeoutMs = 20000) {
   expect(Number.isInteger(protocol) && protocol >= 47 && protocol <= 775, 'expected protocol 47 through 775')
   expect(/^http:\/\/127\.0\.0\.1:\d+$/.test(attempt.origin), 'expected a local mock session service')
+  const compression = attempt.compression ?? 256
   const version = loadVersion(protocol)
   const lib = clientLibrary(protocol)
   const message = 'probe-' + randomUUID()
@@ -62,10 +63,10 @@ export async function olderSessionClient (protocol, port, attempt, timeoutMs = 2
         return
       }
       if (name === 'compress') {
-        expect(client.compressionThreshold < 0 && data.threshold === 256, 'unexpected compression threshold')
+        expect(compression >= 0 && client.compressionThreshold < 0 && data.threshold === compression, 'unexpected compression threshold')
         return
       }
-      expect(name === 'success' && !identity && client.compressionThreshold === 256, 'expected compressed login success')
+      expect(name === 'success' && !identity && Math.max(-1, client.compressionThreshold) === compression, 'incorrect compression state at login success')
       expect(data.username === attempt.name && data.uuid === attempt.uuid, 'wrong session identity')
       identity = true
       return
