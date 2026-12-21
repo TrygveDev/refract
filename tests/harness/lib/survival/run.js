@@ -24,7 +24,7 @@ export function driverFor (protocol) {
 function timed (promise, ms, what) {
   let timer
   return Promise.race([promise, new Promise((_resolve, reject) => {
-    timer = setTimeout(() => reject(new Error(`${what} took longer than ${ms} ms`)), ms)
+    timer = setTimeout(() => reject(Object.assign(new Error(`${what} took longer than ${ms} ms`), { late: true })), ms)
   })]).finally(() => clearTimeout(timer))
 }
 
@@ -67,7 +67,7 @@ export async function runSurvival ({ client: version, stages, plugin, calcite, t
     for (const stage of stages) {
       const result = { name: stage.name, status: 'fail', ms: 0, problems: [], advice: [], detail: null, rejoined: null, pluginFaults: [] }
       report.stages.push(result)
-      const errors = report.parseErrors.length + report.handlerErrors.length
+      const seen = [report.parseErrors.length, report.handlerErrors.length]
       const start = Date.now()
       const line = backend.proc.lines.length
       let ctx
@@ -91,10 +91,12 @@ export async function runSurvival ({ client: version, stages, plugin, calcite, t
       } catch (e) {
         ctx ??= { problems: [], advice: [] }
         ctx.problems.push({ problem: e.message })
+        // A late stage is still running. Without its client it stops, and the next one joins anew.
+        if (e.late) await client.quit().catch(() => {})
       }
       result.problems = [...ctx.problems]
       result.advice = ctx.advice
-      for (const e of [...report.parseErrors, ...report.handlerErrors].slice(errors)) result.problems.push({ problem: `client error: ${JSON.stringify(e)}` })
+      for (const e of [...report.parseErrors.slice(seen[0]), ...report.handlerErrors.slice(seen[1])]) result.problems.push({ problem: `client error: ${JSON.stringify(e)}` })
       const lines = backend.proc.lines.slice(line)
       result.pluginFaults = faultLines(lines, USERNAME)
       if (trace) result.trace = traceLines(lines)
@@ -120,6 +122,7 @@ export async function runSurvival ({ client: version, stages, plugin, calcite, t
   report.faults = translationFaults(serverLog)
   if (report.announced !== protocol) report.error ??= `announced ${report.announced}, not ${protocol}`
   if (report.faults.length) report.error ??= report.faults[0]
+  if (report.stages.length && !report.leftCleanly) report.error ??= 'Calcite did not record a clean leave'
   report.connections = summaries(serverLog)
   report.ok = !report.error && report.stages.length > 0 && report.stages.every(s => s.status !== 'fail')
   fs.writeFileSync(path.join(logDir, 'report.json'), JSON.stringify(report, null, 2) + '\n')
