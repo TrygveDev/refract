@@ -1193,3 +1193,14 @@ fn a_writer_reuses_its_buffer() {
     assert(again.len() == 0usize)
     assert(to_hex(out) == "ac02")
 }
+
+@test
+fn varints_are_passed_over_by_their_number() ! Error {
+    var r = Reader.new(from_hex("05 8101 ffffffff0f 07 09"))
+    try r.skip_varints(3usize)
+    assert(try r.varint() == 7)
+    try r.skip_varints(0usize)
+    assert(r.left() == 1usize)
+    let err(e) = r.skip_varints(2usize) else panic("passed over more than there is")
+    assert("{e}" == "not enough bytes: 1 VarInts wanted, 0 left" and r.left() == 1usize, "{e}")
+}
