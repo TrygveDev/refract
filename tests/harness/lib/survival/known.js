@@ -13,6 +13,12 @@ export const KNOWN = [
     remove: 'Remove when --latency 200 --click-gap 200 leaves no ghost on any version up to 754. Without the fix that hits every time.'
   },
   {
+    stage: 'refused', from: 47, to: 758,
+    matches: /^dirt: the server refused the dig, but the client shows air$|^block 10 -60 9: server has dirt, client shows air$/,
+    reason: 'the acknowledgement of 1.19, which tells the client to look again, is dropped for older ones (docs/steps/notes/s758_759.md)',
+    remove: 'Remove when 1.18.2 and older get the block back after a refused dig.'
+  },
+  {
     stage: 'fire', from: 47, to: 578,
     matches: /^the fire still burns on the server/,
     reason: 'a punch on the block under a fire is not turned into a punch on the fire',

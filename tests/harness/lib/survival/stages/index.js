@@ -1,6 +1,7 @@
 // The stages in the order they run. Each starts from a clean world and inventory, so the order
 // only decides what a reader sees first.
 import dig from './dig.js'
+import refused from './refused.js'
 import pickup from './pickup.js'
 import drop from './drop.js'
 import names from './names.js'
@@ -12,4 +13,4 @@ import window from './window.js'
 import use from './use.js'
 import fastClicks from './fast-clicks.js'
 
-export const STAGES = [dig, pickup, drop, names, place, fire, text, substitute, window, fastClicks, use]
+export const STAGES = [dig, refused, pickup, drop, names, place, fire, text, substitute, window, fastClicks, use]

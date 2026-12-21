@@ -507,6 +507,7 @@ part of CI: it needs a Calcite executable and takes about two minutes per client
 | Stage | Passes when |
 |---|---|
 | `dig` | Every block breaks after the time the client itself needs, is gone on the server within 1.2 s and stays gone on the client for a second. Birch and oak logs and planks by hand and every other wood with an iron axe; leaves of every kind, soil, glass, wool and plants by hand; stone and ores with an iron pickaxe. |
+| `refused` | A dig outside the world border leaves the block where it was on both sides. |
 | `pickup` | The drop reaches the client as the item the server dropped. The bot walks to it, the pickup animation names the bot, and the stack lands in the server's slot with the right count. A second log joins the first. |
 | `drop` | One item and the whole stack with the drop key, the cursor's stack and one of it with a click outside the window, and a stack from outside the hotbar. The server loses exactly that many and the client sees them on the ground. |
 | `names` | Fifteen items that shared an ID before 1.13 are the right variant. Custom names, lore and damage arrive in the form that version reads. The same item given twice is one stack. |
@@ -596,8 +597,9 @@ Judge a fix by the first command.
 
 - **The client is a bot.** Digging, dropping and clicking send the packets that version's own client sends, in
   its order, but the timing is Node's. What the real client predicts is written out for the
-  drop key and window clicks, since mineflayer shows a click of 1.16.5 and older only after the server
-  has answered it. Everything else it might do on its own is not covered.
+  drop key, for window clicks (mineflayer shows a click of 1.16.5 and older only after the server has
+  answered it) and for blocks dug by 1.19 and newer, which come back when the server acknowledges the
+  dig without breaking the block. Everything else it might do on its own is not covered.
 - **Dig times** are mineflayer's, from the block *this client shows*. A substitute that is softer than the
   real block is dug too fast, as a player would. For 776 to 779 the time comes from
   vanilla's formula and the block data in `data/supplement`.

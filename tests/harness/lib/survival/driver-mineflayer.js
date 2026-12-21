@@ -9,6 +9,7 @@ import { clientLibrary, loadVersion } from '../versions.js'
 import { consoleLiftFor } from '../lift.js'
 import { predictClick } from './clicks.js'
 import { blockNames } from './compare.js'
+import { BlockPredictions } from './predictions.js'
 import { shownText } from './text.js'
 
 const require = createRequire(import.meta.url)
@@ -86,8 +87,17 @@ export class MineflayerDriver {
     if (protocol >= 768) onePerTick(client)
     if (protocol <= 754) quietTransactions(client)
     const emit = client.emit
+    if (protocol >= 759) {
+      this.predictions = new BlockPredictions(p => bot.blockAt(p)?.stateId, (p, state) => bot._updateBlockState(p, state))
+    }
+    const { predictions } = this
     client.emit = function (event, ...args) {
-      try { return emit.call(this, event, ...args) } catch (e) {
+      try {
+        const answer = emit.call(this, event, ...args)
+        if (event === 'block_change' || event === 'multi_block_change') predictions?.settle(event, args[0])
+        if (event === 'acknowledge_player_digging') predictions?.acknowledge(args[0].sequenceId)
+        return answer
+      } catch (e) {
         report.handlerErrors.push({ event, error: e.message })
         return true
       }
@@ -140,7 +150,7 @@ export class MineflayerDriver {
   /** Calls `fn(name)` for every change the client makes to its block there; returns the undo. */
   watchBlock (pos, fn) {
     const event = `blockUpdate:${this.toClient(pos)}`
-    const on = () => { const b = this.block(pos); if (b) fn(b) }
+    const on = () => { const b = this.block(pos); if (b && !this.predictions?.has(this.toClient(pos))) fn(b) }
     this.bot.on(event, on)
     return () => this.bot.off(event, on)
   }
@@ -170,7 +180,8 @@ export class MineflayerDriver {
   async dig (pos, { face = 1, ms }) {
     const at = this.toClient(pos)
     await this.lookAt(pos)
-    this.action(0, at, face, this.sequence())
+    let sequence = this.sequence()
+    this.action(0, at, face, sequence)
     this.bot.swingArm()
     if (ms > 0) {
       const end = Date.now() + ms
@@ -179,9 +190,11 @@ export class MineflayerDriver {
         this.alive()
         this.bot.swingArm()
       }
-      this.action(2, at, face, this.sequence())
+      sequence = this.sequence()
+      this.action(2, at, face, sequence)
     }
-    this.bot._updateBlockState(at, 0)
+    if (this.predictions) this.predictions.predict(at, 0, sequence)
+    else this.bot._updateBlockState(at, 0)
   }
 
   /** One punch, let go at once. Nothing is removed locally. */

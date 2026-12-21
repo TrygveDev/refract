@@ -12,6 +12,7 @@ import { inventoryIndexToWindow, predictsDrop, readsWindowMinusTwo } from '../li
 import { breakMs, digStatus } from '../lib/survival/driver-modern.js'
 import { predictClick } from '../lib/survival/clicks.js'
 import { slowRelay } from '../lib/survival/latency.js'
+import { BlockPredictions } from '../lib/survival/predictions.js'
 import { overview } from '../lib/survival/overview.js'
 import { STAGES } from '../lib/survival/stages/index.js'
 import { digList } from '../lib/survival/stages/dig.js'
@@ -162,6 +163,35 @@ test('the relay delays both ways and keeps the order', async () => {
   assert.deepEqual([...Buffer.concat(got)], Array.from({ length: 20 }, (_v, i) => i))
   await relay.close()
   await new Promise(resolve => echo.close(resolve))
+})
+
+test('a predicted block comes back when the server acknowledges without breaking it', () => {
+  const world = new Map()
+  const id = p => `${p.x} ${p.y} ${p.z}`
+  const server = (p, state) => { world.set(id(p), state); predictions.settle('block_change', { location: p }) }
+  const predictions = new BlockPredictions(p => world.get(id(p)), (p, state) => world.set(id(p), state))
+  const [a, b] = [{ x: 1, y: 2, z: 3 }, { x: 4, y: 5, z: 6 }]
+  server(a, 7)
+  server(b, 8)
+  predictions.predict(a, 0, 1)
+  predictions.predict(b, 0, 3)
+  assert.deepEqual([...world.values()], [0, 0])
+  server(b, 9)
+  assert.equal(world.get(id(b)), 0, 'the prediction stays until the acknowledgement')
+  predictions.acknowledge(2)
+  assert.deepEqual([...world.values()], [7, 0])
+  predictions.acknowledge(3)
+  assert.deepEqual([...world.values()], [7, 9])
+  predictions.predict(a, 0, 4)
+  server(a, 0)
+  predictions.acknowledge(4)
+  assert.equal(world.get(id(a)), 0)
+  predictions.predict({ x: -17, y: -61, z: 33 }, 0, 5)
+  world.set('-17 -61 33', 12)
+  predictions.settle('multi_block_change', { chunkCoordinates: { x: -2, y: -4, z: 2 }, records: [(12 << 12) | (15 << 8) | (1 << 4) | 3] })
+  assert.equal(world.get('-17 -61 33'), 0)
+  predictions.acknowledge(5)
+  assert.equal(world.get('-17 -61 33'), 12)
 })
 
 test('the plugin\'s debug lines are read back', () => {

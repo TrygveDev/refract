@@ -23,6 +23,11 @@ send the cursor after each click itself. To check a fix, on every client from 47
 npm run survival -- --task <name> --clients 754 --stages fast-clicks --latency 200 --click-gap 200
 ```
 
+## For `s758_759`: a dig the server refuses
+
+Outside the world border the server keeps the block, and a client from 47 to 758 is left with a hole (stage
+`refused`). [The step's notes](../../steps/notes/s758_759.md) explain why.
+
 ## For the digging steps: putting out a fire
 
 Up to 1.15.2 a click passes through fire. The client starts digging the block under it, on the top face,

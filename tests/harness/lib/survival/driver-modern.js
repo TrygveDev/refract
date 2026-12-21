@@ -10,6 +10,7 @@ import { loadVersion } from '../versions.js'
 import { predictClick } from './clicks.js'
 import { inventoryIndexToWindow } from './driver-mineflayer.js'
 import { isEmpty } from './items.js'
+import { BlockPredictions } from './predictions.js'
 import { shownText } from './text.js'
 
 const AIR = new Set(['air', 'cave_air', 'void_air'])
@@ -55,6 +56,7 @@ export class ModernDriver {
     this.collects = []
     this.packets = []
     this.watchers = new Set()
+    this.predictions = new BlockPredictions(p => this.block(p)?.state, (p, state) => this.show(p, state))
     this.swing = this.version.protocolJson.play.toServer.types.packet_arm_animation ? 'arm_animation' : 'punch'
   }
 
@@ -66,6 +68,8 @@ export class ModernDriver {
   observe (name, p) {
     const before = this.watchers.size && /^(?:multi_)?block_change$/.test(name) ? [...this.watchers].map(w => this.block(w.pos)?.state) : null
     this.world.observe(name, p)
+    if (/^(?:multi_)?block_change$/.test(name)) this.predictions.settle(name, p)
+    if (name === 'acknowledge_player_digging') this.predictions.acknowledge(p.sequenceId)
     if (before) [...this.watchers].forEach((w, i) => { const b = this.block(w.pos); if (b && b.state !== before[i]) w.fn(b) })
     for (const t of shownText(name, p)) this.texts.push(t)
     if (/^(?:block_change|multi_block_change|acknowledge_player_digging|set_slot|set_player_inventory|window_items|set_cursor_item|collect)$/.test(name)) {
@@ -175,6 +179,11 @@ export class ModernDriver {
     return { state, name, air: AIR.has(name) }
   }
 
+  show (pos, state) {
+    this.world.changes.set(key(pos), state)
+    if (!this.predictions.has(pos)) for (const w of this.watchers) if (key(w.pos) === key(pos)) w.fn(this.block(pos))
+  }
+
   watchBlock (pos, fn) {
     const watcher = { pos, fn }
     this.watchers.add(watcher)
@@ -219,7 +228,7 @@ export class ModernDriver {
       }
       this.action(status.stop, pos, face, ++this.serial)
     }
-    this.world.changes.set(key(pos), 0)
+    this.predictions.predict(pos, 0, this.serial)
   }
 
   async punch (pos, face) {
