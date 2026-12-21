@@ -73,7 +73,9 @@ login, spawn, chunks, movement, chat, blocks, inventory, entities, containers, w
 signs, tab list, damage, death, dimension travel, exploration, idle and clean disconnect.
 Run `node tests/harness/bin/refract-e2e.js --task direct` after building the plugin.
 The 26.2 and 26.3 probes check initial play and chunks separately. The 26.4 bot also
-tests game rules. Online checks use a local session service for 26.4 and 26.4.1.
+tests game rules. Online checks use a local session service for 26.2 through 26.4.1.
+A combined host with #1329, #1333 and #1350 passed all 28 checks twice.
+The control without #1350 passed 20 checks including explicit pre-key refusals.
 
 An earlier Windows x64 run on Calcite `e62cab00` with a 25 ms grant passed all 18 stages and a clean leave
 for each release protocol below. The idle stage was shortened to 400 ms for this run.

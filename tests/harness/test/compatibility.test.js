@@ -24,6 +24,8 @@ test('a failed or missing patch cannot mark the whole family green', () => {
   assert.equal(summary(data, ids, 'join'), 'pass')
   assert.equal(summary(data, ids, 'play'), 'pending')
   assert.equal(summary(data, [779], 'online'), 'pending')
+  assert.equal(summary(data, [776], 'online'), 'pending')
+  assert.equal(summary(data, [775], 'online'), 'unavailable')
 })
 
 test('joining alone never certifies gameplay', () => {

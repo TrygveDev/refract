@@ -461,7 +461,8 @@ The default direct matrix includes every enabled client through native 26.4.1.
 The direct harness records each result, including failures. A join needs login, spawn
 and chunks. Play also needs all 18 stages, a clean leave and no server error. The two
 specialized suites record their positive results only on a complete successful run.
-They cover 26.2 through 26.4.1 joins and 26.4 through 26.4.1 online login respectively.
+They cover 26.2 through 26.4.1 joins and 26.2 through 26.4.1 online login respectively.
+The latter requires the host-owned legacy login exchange in Calcite #1350.
 The online session service runs locally. Runs using `--trusted` or expecting a mismatch
 do not certify support. For host debugging with only #1329, use `REFRACT_EXPLICIT_GRANT=1`
 without recording results.

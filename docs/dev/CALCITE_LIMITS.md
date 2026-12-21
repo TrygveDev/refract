@@ -16,8 +16,10 @@ used here. Until that change ships, use the exact build in the [install guide](.
   disable. This feature is native only.
 - Calcite owns authentication and access checks. Refract translates legacy hello and success
   packets, starts compression at the older protocol's boundary and acknowledges login on
-  behalf of clients predating configuration. An older client cannot answer an online-mode
-  X25519 challenge. The plugin refuses that join. Never bypass authentication to add a version.
+  behalf of clients predating configuration. With [Calcite #1350](https://github.com/ellipog/calcite/pull/1350),
+  the host negotiates the older exchange on 26.2 and 26.3. Refract passes the challenge
+  and response through. The host checks the session and supplies the accepted profile.
+  On heap-only hosts, these clients receive a refusal in online mode.
 - The native client is left alone. The plugin claims implemented older release protocols,
   using the announced version for status. Other versions follow Calcite's built-in refusal.
 

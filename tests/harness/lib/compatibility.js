@@ -64,7 +64,7 @@ export function summary (results, ids, field) {
   if (count === ids.length) return 'pass'
   if (count) return `${count}/${ids.length}`
   if (ids.some(id => results[id]?.[field] === false)) return 'failed'
-  return ids.every(id => id < (field === 'online' ? 778 : minimum)) ? 'unavailable' : 'pending'
+  return ids.every(id => id < (field === 'online' ? 776 : minimum)) ? 'unavailable' : 'pending'
 }
 
 const white = '#f5f5ff'
@@ -134,7 +134,7 @@ function table (results) {
     '# Client compatibility on Calcite 26.4.1', '',
     'Each row represents one Java protocol. Releases sharing a protocol are listed together. The tests use one representative client per protocol. Protocol 779 is native.', '',
     'Join requires reaching the world and receiving chunks. Play requires all 18 stages and a clean disconnect. Both use offline mode. Online login uses a local test session service. Live Microsoft accounts have not been tested.', '',
-    'A dash means the route is unavailable. An open circle means the test is still pending. Online login before 26.4 requires a different authentication exchange and is currently unavailable.', '',
+    'A dash means the route is unavailable. An open circle means the test is still pending. Online login on 26.2 and 26.3 requires the host changes in [Calcite #1350](https://github.com/ellipog/calcite/pull/1350).', '',
     '| Client releases | Protocol | Join | Play | Online login |', '|---|---:|:---:|:---:|:---:|'
   ]
   for (const id of [...PROTOCOLS].reverse()) {

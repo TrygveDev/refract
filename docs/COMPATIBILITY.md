@@ -4,14 +4,14 @@ Each row represents one Java protocol. Releases sharing a protocol are listed to
 
 Join requires reaching the world and receiving chunks. Play requires all 18 stages and a clean disconnect. Both use offline mode. Online login uses a local test session service. Live Microsoft accounts have not been tested.
 
-A dash means the route is unavailable. An open circle means the test is still pending. Online login before 26.4 requires a different authentication exchange and is currently unavailable.
+A dash means the route is unavailable. An open circle means the test is still pending. Online login on 26.2 and 26.3 requires the host changes in [Calcite #1350](https://github.com/ellipog/calcite/pull/1350).
 
 | Client releases | Protocol | Join | Play | Online login |
 |---|---:|:---:|:---:|:---:|
 | 26.4.1 | 779 | ✅ | ✅ | ✅ |
 | 26.4 | 778 | ✅ | ✅ | ✅ |
-| 26.3 | 777 | ✅ | ✅ | — |
-| 26.2 | 776 | ✅ | ✅ | — |
+| 26.3 | 777 | ✅ | ✅ | ✅ |
+| 26.2 | 776 | ✅ | ✅ | ✅ |
 | 26.1–26.1.2 | 775 | ✅ | ✅ | — |
 | 1.21.11 | 774 | ✅ | ✅ | — |
 | 1.21.9–1.21.10 | 773 | ✅ | ✅ | — |

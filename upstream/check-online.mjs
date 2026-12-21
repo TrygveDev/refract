@@ -19,6 +19,7 @@ import http from 'node:http'
 import os from 'node:os'
 import path from 'node:path'
 import { fileURLToPath } from 'node:url'
+import { translationFaults } from '../tests/harness/lib/e2e.js'
 import { refresh } from '../tests/harness/lib/compatibility.js'
 import { FLAT_LAYERS, installPlugin, removeDir } from '../tests/harness/lib/backend.js'
 import { runSessionBot } from '../tests/harness/lib/capture.js'
@@ -187,6 +188,9 @@ async function legacyRefusal (proc, protocol) {
 if (!fs.existsSync(calcite)) throw new Error('pass --calcite <calcite binary>')
 if (!fs.existsSync(bundle)) throw new Error(`no bundle at ${bundle}: run plugin/build.sh first`)
 
+if (flag('--legacy-online') && (flag('--heap-only') || flag('--expect-mismatch'))) {
+  throw new Error('--legacy-online requires a host with legacy login')
+}
 const authenticated = {}
 if (flag('--record') && (flag('--heap-only') || flag('--expect-mismatch') || flag('--trusted') || process.env.REFRACT_EXPLICIT_GRANT === '1')) {
   throw new Error('Only a standard drop-in installation can record online results')
@@ -214,7 +218,7 @@ if (!flag('--heap-only') && !flag('--expect-mismatch')) {
             const marker = refuse ? `Username '${name}' tried to join with an invalid session` : `${name} lost connection: Disconnected`
             await waitForLine(proc, new RegExp(marker), 5000, marker)
             const log = proc.lines.slice(from).join('\n')
-            check(`${tag} matches one local join and one lookup`, r.exact && attempt.matches())
+            check(`${tag} matches one local join and one lookup`, r.announced === protocol && r.exact && attempt.matches())
             if (refuse) {
               check(`${tag} gets an encrypted refusal without a profile or play`,
                 r.refused && !r.identity && !r.played && !r.chunks && log.includes(marker) &&
@@ -234,7 +238,7 @@ if (!flag('--heap-only') && !flag('--expect-mismatch')) {
         if (results.slice(start).every(Boolean)) authenticated[protocol] = { online: true }
       }
       check('no translation errors or plugin budget faults',
-        !proc.lines.some(line => /\[refract\] Translation error|Plugin refract ran (?:out of|over)/.test(line)))
+        translationFaults(proc.lines.join('\n')).length === 0)
     })
   } finally {
     await local?.close()
@@ -278,7 +282,7 @@ try {
       for (const protocol of [776, 777]) await legacyRefusal(proc, protocol)
     }
     check('no translation errors or plugin budget faults',
-      !proc.lines.some(line => /\[refract\] Translation error|Plugin refract ran (?:out of|over)/.test(line)))
+      translationFaults(proc.lines.join('\n')).length === 0)
   })
 } finally {
   await discovery?.close()

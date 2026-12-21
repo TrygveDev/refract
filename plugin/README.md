@@ -35,8 +35,10 @@ Start Calcite and check for
 `Loaded plugin refract` and `Refract native translator for protocol 779`.
 Use the normal server address. No forwarding or extra listener is needed.
 
-Keep the server's existing authentication policy. Older clients that cannot perform
-the server's online login are refused. See [compatibility](../docs/dev/CALCITE_LIMITS.md).
+Keep the server's existing authentication policy. For 26.2 and 26.3 online login,
+the host also needs [Calcite #1350](https://github.com/ellipog/calcite/pull/1350).
+On hosts without that exchange, Refract refuses those online joins before
+session lookup. Offline joins continue to work. See [compatibility](../docs/dev/CALCITE_LIMITS.md).
 
 ## Build
 
