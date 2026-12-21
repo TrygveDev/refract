@@ -1,0 +1,49 @@
+# Requests from the survival suite
+
+Faults that [the survival suite](../TESTING.md#survival-gameplay) finds and that need a change in the engine.
+Each has an entry in `tests/harness/lib/survival/known.js`: take it out with the fix.
+
+## For `s754_755`: the cursor after a click
+
+`WindowClick` sends every click of 1.16.5 and older with no changed slots and an empty cursor, so that
+the server sends back whatever differs. When the click really leaves the cursor empty, nothing
+differs and nothing comes back. If the answer to an earlier click is still on its way, the client
+then shows that stack on its cursor for good:
+
+```
+C>S window_click slot -999 button 1        the client's cursor: 16 to 15
+C>S window_click slot 23   button 0        15 to empty
+S>C set_slot -1/-1 15 birch_log            the answer to the first click; none follows
+```
+
+The server is right throughout. The click has to claim a cursor that is always wrong, or the step has to
+send the cursor after each click itself. To check a fix, on every client from 47 to 754:
+
+```sh
+npm run survival -- --task <name> --clients 754 --stages fast-clicks --latency 200 --click-gap 200
+```
+
+## For the digging steps: putting out a fire
+
+Up to 1.15.2 a click passes through fire. The client starts digging the block under it, on the top face,
+and leaves it to the server to put the fire out (47 to 578, stage `fire`). 26.4.1 expects the
+start of a dig on the fire block itself. Only the start is needed: the client stops at once if the
+player lets go.
+
+## For chat text: keys the client lacks
+
+Stage `text`, read against each version's own `language.json`. The client shows such a key as it is.
+
+| Clients | Keys |
+|---|---|
+| 47 to 316 | `chat.type.advancement.task`, `advancements.*` |
+| 47 to 340 | `entity.minecraft.*`, in chat and in `combat_event` on the death screen |
+| 47 to 578 | `chat.square_brackets` |
+
+Only an advancement of type task and a death by a zombie were tried. Other new keys are likely
+missing in the same way.
+
+## For items: the name of a substitute
+
+A substitute shows its own name: leaf litter is "Dead Bush" on 47 to 769 and a calcite slab "Diorite
+Slab" on 770 to 777 (stage `substitute`). The suite expects the real item's name as a custom name.

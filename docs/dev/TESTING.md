@@ -515,7 +515,7 @@ part of CI: it needs a Calcite executable and takes about two minutes per client
 | `text` | An advancement and a death by a zombie show no translation key the client's own language file lacks, and no key as plain text. |
 | `substitute` | An item the client does not have looks the same in a slot, on the ground and after a pickup, merges, and can be placed. |
 | `window` | A number key swaps two stacks, and a log becomes four planks in the 2x2 grid. |
-| `fast-clicks` | Clicks sent before the server has answered the last one leave no stack behind on the cursor. |
+| `fast-clicks` | Seven quick clicks, sent without waiting for the server's answers, leave no stack behind on the cursor. Nine tries. |
 | `use` | Bread fills the food bar and one is used up; an axe loses one point for one log. |
 
 A stage fails with the exact difference, and every fault the plugin logged during it is a failure too.
@@ -532,16 +532,34 @@ Then the failed stages run once more with the plugin's [packet trace](DEBUG.md#t
 | `pass` | No difference. |
 | `fail` | `problems` lists each difference, with the last packets about it as `evidence` where they help. |
 | `known` | Every difference is covered by an entry in [known.js](../../tests/harness/lib/survival/known.js). The run still succeeds, unless `--strict` is given. |
-| `fixed` | An entry in `known.js` covers this stage, but it passed. Remove the entry. |
+| `fixed` | The stage passed although `known.js` expects a fault. Remove the entry. |
+| `unseen` | The stage passed, but it has a known race that only shows sometimes. This is not proof of a fix. |
 | `skipped` | The stage has nothing to test for this version. |
 
-`advice` holds what is worth knowing and does not fail, such as a substitute without the item's real
-name. `rejoined` says why a stage began on a new connection: the client had not come back to an empty
-start, or had been kicked, during the stage before. `connections` has the plugin's debug summary of
-each connection.
+The summary's `overview` turns this round: for each problem the protocols that have it, the translation
+keys per protocol, how often `fast-clicks` lost, and the stale entries.
 
-Add an entry to `known.js` only for a fault that is understood and reported, with a `matches` that
-covers that fault and nothing else. Never widen a check, or a `matches`, to turn a failure green.
+`advice` holds what is worth knowing and does not fail. `rejoined` says why a stage began on a new
+connection: the client had not come back to an empty start, or had been kicked, during the stage
+before. `connections` has the plugin's debug summary of each connection.
+
+Add an entry to `known.js` only for a fault that is understood and reported. Its `matches` covers that
+fault and nothing else, and `remove` says when to take it out. An entry whose fault did not show is
+printed as `STALE`, also when the stage still fails for another reason. Never widen a check, or a
+`matches`, to turn a failure green.
+
+### Playing with latency
+
+`--latency <ms>` puts a relay with that round trip between the client and the server. It is mostly for
+`fast-clicks`, where a late answer can overtake the next click:
+
+```sh
+npm run survival -- --task <name> --clients 754 --stages fast-clicks --latency 200 --click-gap 200
+```
+
+On 1.16.5 this left a ghost stack on the cursor in nine tries out of nine on 2026-12-21, and the
+default (no latency, 30 ms between clicks) in three out of nine. `--click-tries` sets the number of tries.
+Judge a fix by the first command.
 
 ### Adding a stage
 
@@ -578,7 +596,8 @@ covers that fault and nothing else. Never widen a check, or a `matches`, to turn
 
 - **The client is a bot.** Digging, dropping and clicking send the packets that version's own client sends, in
   its order, but the timing is Node's. What the real client predicts is written out for the
-  drop key and window clicks. Everything else it might do on its own is not covered.
+  drop key and window clicks, since mineflayer shows a click of 1.16.5 and older only after the server
+  has answered it. Everything else it might do on its own is not covered.
 - **Dig times** are mineflayer's, from the block *this client shows*. A substitute that is softer than the
   real block is dug too fast, as a player would. For 776 to 779 the time comes from
   vanilla's formula and the block data in `data/supplement`.
@@ -587,7 +606,7 @@ covers that fault and nothing else. Never widen a check, or a `matches`, to turn
 - **After a respawn** mineflayer answers the teleport late and moves twice in one tick, which the
   server kicks for from 1.21.2. The driver drops the second move, as a real client never sends it.
 - **Text** can be checked against a language file only up to 775. For 776 to 779 only a key sent as plain text is found.
-- **Races.** `fast-clicks` tries nine times. A pass there does not prove there is no race.
+- **Races.** A clean `fast-clicks` run without latency does not prove there is no race.
 - **Mob spawning, random ticks, time and weather are off,** so the ground stays as each stage left it.
 - One player, one flat world. Enchantments, chests, other players, combat, looks and sounds are not covered.
 
