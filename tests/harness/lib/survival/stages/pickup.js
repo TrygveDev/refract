@@ -41,7 +41,8 @@ export default {
   timeoutMs: 120000,
   async run (ctx) {
     const { server, client } = ctx
-    const pos = at(2, 0, 0)
+    // Three away: a drop two away can drift into reach before the console has been asked about it.
+    const pos = at(3, 0, 0)
     const rows = []
     for (const { block, tool, drop } of CASES) {
       await server.order(`tp ${ctx.username} 8.5 -60 8.5 0 0`)

@@ -596,6 +596,26 @@ Judge a fix by the first command.
    [compare.js](../../tests/harness/lib/survival/compare.js).
 6. Logic that needs no server gets a test in `test/survival.test.js`, which CI runs.
 
+### Working on the suite from another branch
+
+Several branches can add stages at once if each keeps to its own file:
+
+- **A new stage** is one new file and one line in `stages/index.js`. The order there is the order they run in;
+  put yours last unless it needs another place. Helpers only your stage uses stay in its file. A change to
+  `context.js`, `server.js`, `run.js`, `compare.js` or a driver reaches every stage, so make it a commit
+  of its own and run the whole suite on 47, 404, 754, 775 and 779.
+- **A fault you find and don't fix** gets an entry in `known.js` with the exact protocol range you saw it in, and a
+  few lines in [the suite's requests](requests/harness-survival.md) with the packets.
+- **A fault you fix**: run its stage with the plugin you built, on every version in the entry's range. The report
+  says `fixed` and prints the entry as `STALE`. Remove the entry and its request in the pull request that
+  has the fix, and run the stage once more: it must say `pass`. An entry with `race: true` never
+  says `fixed`; its `remove` names the command that decides. If the fix covers a part of the range,
+  narrow `from` and `to` and leave the rest.
+- **Try your stage on an unfixed plugin too.** `--plugin` takes any bundle. A stage that
+  passes both with and without the fix proves nothing.
+- **Watch the machine.** `--jobs 2` beside other work. A failure that only shows on a busy machine is
+  a lead: run that client alone before you write it down.
+
 ### What it can't show
 
 - **The client is a bot.** Digging, dropping and clicking send the packets that version's own client sends, in
