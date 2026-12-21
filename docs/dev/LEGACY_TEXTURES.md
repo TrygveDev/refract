@@ -260,18 +260,26 @@ the last one the packs are made as usual, but nothing starts the chain over.
 
 What was looked at:
 
+| | |
+|---|---|
+| Every missing item in chests in Mojang's own client, each picture read (runs 50925712830 and 50927885574) | 1.14.4, 1.16.5, 1.18.2, 1.19.4, 1.21.1, 1.21.3, 1.21.4 and 1.21.11: each item shows its own look. Six were also looked at in the hand |
+| Every item of every pack, there and back through the engine | Unit-tested |
+| Every pack read back as its game would, for names that lead nowhere and forms it doesn't know | Checked by `tools/textures/build.js` |
+| Fetching from Mojang, a second start, a damaged pack, nine ways to fail or be denied, and strict mode (`tests/harness/bin/textures.js`) | Run against Calcite `2d096022` on Windows |
+| A chain that loses a step | Run once with a build that drops one on purpose: it started over and finished |
+| Bots that say yes, late, no, that it failed, or nothing, and a server with its own pack (the same command) | Verified end to end on 1.8.9, 1.14.4, 1.16.5, 1.20.1, 1.21.1 and 1.21.11 |
+
+The blocks, on the two versions that have some:
+
 | | 1.8.9 | 1.16.5 |
 |---|---|---|
-| Fetching from Mojang, a second start, a damaged pack, eight ways to fail and strict mode (`tests/harness/bin/textures.js`) | Run against Calcite `2d096022` on Windows | The same |
-| Bots: yes, a slow yes, no, failed, silent, and a server with its own pack (the same command) | Verified end to end | Verified end to end |
 | Mojang's own client, yes to the pack (run 50917225513, every screenshot read) | Drawn right: all four amounts of leaf litter, a patch with every facing, moss, torchflower, the items in a chest and in the hand. Real dead bushes, plates, saplings, infested bricks and note blocks look as they should. Leaf litter and moss placed by the player stay, and leaf litter dug by the player is gone on the server | The same, and the torchflower and amethyst shard as items |
 | Mojang's own client with 1.8's setting left alone (run 50917919337) | Asked nothing, joined and stayed for 60 seconds | |
 | Yes without a `server-resource-packs` folder (the same run) | **The game crashed** | Logs an error and goes on |
 | No, in a real client (run 50903433349, with an earlier pack) | Plays on with today's stand-ins | The same |
 | Real terrain, view of 10 chunks, answer after 3 s | 473 chunks, all within 0.8 s of the answer, no time-budget fault | The same |
-| All other versions | Unit-tested that no pack is offered to them | |
 
-Not tested: a failed download in a real client, a player's own packs on top, clients with mods such as OptiFine,
+Not tested: the other versions' packs in a real client, a failed download in a real client, a player's own packs on top, clients with mods such as OptiFine,
 and a server in online mode.
 
 Known gaps:

@@ -26,7 +26,7 @@ gh run download <run id> -D out        # one folder per version
 | `scene` | A scene as JSON, played instead of the scenario. |
 | `settings` | Refract's `config.toml`, with `\n` between lines. Empty means debug mode with the packet trace. |
 | `latency` | How many milliseconds late each way is. Real players are not on the server's own machine, and some faults only show then. |
-| `pack` | `yes` or `no`: serve the resource packs Refract makes on the run's server, and give the game this answer when it asks about one. The way to answer is known to be right for 1.8.9, 1.14.4, 1.16.5, 1.18.2, 1.21.1 and 1.21.3. For 1.8 the settings need `newer_textures_1_8 = true`. |
+| `pack` | `yes` or `no`: serve the resource packs Refract makes on the run's server, and give the game this answer when it asks about one. The way to answer is known to be right for 1.8.9, 1.14.4, 1.16.5, 1.18.2, 1.19.4, 1.21.1, 1.21.3, 1.21.4 and 1.21.11. For 1.8 the settings need `newer_textures_1_8 = true`. |
 | `control` | Also run the client on Mojang's own server of its version. Turn it off to save two minutes when you only want pictures. |
 
 ## Scenes
