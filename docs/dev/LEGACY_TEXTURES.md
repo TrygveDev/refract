@@ -227,8 +227,8 @@ of asynchronous steps, one a call, because a call has 10 ms and keeps nothing in
 3. Change the files that need it, 128 a step.
 4. Make each pack (`engine/textures`), 768 files a step, and compare its SHA-1 with the one the engine offers. The
    recipe is fixed, so every server makes the same bytes, and the hash can be in the engine.
-5. Publish each pack. Calcite takes a copy and its SHA-1, which has to be the engine's: a pack that isn't is deleted, so
-   that the next start makes it again.
+5. Publish each pack. Calcite takes a copy and its SHA-1, which has to be the engine's. If one is damaged they are all
+   made again.
 6. Delete the packs an older Refract made.
 
 Whatever goes wrong ends the chain with one line in the log, and the next start begins again. That

@@ -326,11 +326,19 @@ fn published(g: GlobalCtx, at: usize, r: IoResult) ! AbiError {
     let all = packs()
     let served = if let p = r.pack { p.sha1 == all[at].sha1 } else { false }
     if not served {
-        // A server can stop in the middle of a write. The next start finds the pack missing and
-        // makes all of them again.
+        // A server can stop in the middle of a write.
+        let file_name = names()[at].copy()
+        let why = if r.ok { String("its SHA-1 is another") } else { r.error.copy() }
         try g.resource_pack_withdraw(name_of(all[at]))
-        _ = try file(g, FileOp.Delete, "{FOLDER}/{names()[at]}", [], callback(g, GONE, 0))
-        give_up(g, if r.ok { "the pack {names()[at]} is damaged" } else { "the pack {names()[at]} can't be served: {r.error}" })
+        _ = try file(g, FileOp.Delete, "{FOLDER}/{file_name}", [], callback(g, GONE, 0))
+        let turn = beat(g) / ONE_TRY
+        if turn == 0 or turn >= TRIES {
+            give_up(g, "the pack {file_name} is damaged ({why})")
+            return
+        }
+        say(g, LOG_LEVEL_WARN, "The resource pack {file_name} is damaged ({why}). Refract makes the packs again")
+        keep(g, BEAT, (turn + 1) * ONE_TRY)
+        try fetch(g, 0)
         return
     }
     if at + 1 < all.len() {

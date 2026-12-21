@@ -110,8 +110,9 @@ export async function runFetching ({ task, plugin, calcite, logDir, log, only })
     fs.writeFileSync(path.join(packsIn(first), packs[0]), 'half a pack')
     fs.writeFileSync(path.join(packsIn(first), `${'0'.repeat(40)}.zip`), 'an older one')
     fs.writeFileSync(path.join(packsIn(first), 'mine.zip'), 'not ours')
-    await go('damaged', { dir: first, config: dead, line: /is damaged/, packs: [...packs.slice(1), 'mine.zip'].sort() })
-    await go('repaired', { dir: first, line: READY, packs: [...packs, 'mine.zip'].sort() })
+    await go('damaged', { dir: first, line: READY, packs: [...packs, 'mine.zip'].sort() })
+    fs.copyFileSync(path.join(packsIn(first), packs[1]), path.join(packsIn(first), packs[2]))
+    await go('swapped', { dir: first, line: READY, packs: [...packs, 'mine.zip'].sort() })
     fs.rmSync(first, { recursive: true, force: true })
   }
   for (const [name, { answer, line }] of Object.entries(WRONG)) {
