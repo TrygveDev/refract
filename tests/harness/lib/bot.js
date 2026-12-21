@@ -90,7 +90,9 @@ function traceValue (data) {
 export function traceClient (client, file, identity) {
   const t0 = Date.now()
   const fd = file ? fs.openSync(file, 'w') : null
+  let open = true
   const line = (dir, state, name, data) => {
+    if (!open) return
     const fields = TRACE_BRIEF.has(name) ? '' : ' ' + traceValue(data)
     fs.writeSync(fd, `${String(Date.now() - t0).padStart(6)} ${dir} ${state} ${name}${fields}\n`)
   }
@@ -101,7 +103,7 @@ export function traceClient (client, file, identity) {
     if (file) line('C>S', client.state, name, params)
     return write.call(this, name, params)
   }
-  if (file) client.once('end', () => { try { fs.closeSync(fd) } catch {} })
+  if (file) client.once('end', () => { open = false; try { fs.closeSync(fd) } catch {} })
 }
 
 // The pre-flattening registry uses mixed-case mob names and 1.13 has

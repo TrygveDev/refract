@@ -13,13 +13,22 @@ export const RULES = [
   'time set noon'
 ]
 
+// Right after a join or a teleport the server may still be loading the ground.
+async function orderSoon (server, command, ms = 5000) {
+  for (const deadline = Date.now() + ms; ; await sleep(100)) {
+    try { return await server.order(command) } catch (e) {
+      if (!/not loaded/.test(e.message) || Date.now() > deadline) throw e
+    }
+  }
+}
+
 /** Clears the ground, the drops and the inventory, and brings the player home. */
 export async function resetWorld (server, client) {
   const { x, y, z } = HOME
   await server.ask('kill @e[type=!minecraft:player]')
   await server.order(`tp ${server.username} ${x}.5 ${y} ${z}.5 0 0`)
-  await server.order(`fill ${x - 6} ${y} ${z - 6} ${x + 6} ${y + 3} ${z + 6} minecraft:air`)
-  await server.order(`fill ${x - 6} ${y - 1} ${z - 6} ${x + 6} ${y - 1} ${z + 6} minecraft:grass_block`)
+  await orderSoon(server, `fill ${x - 6} ${y} ${z - 6} ${x + 6} ${y + 3} ${z + 6} minecraft:air`)
+  await orderSoon(server, `fill ${x - 6} ${y - 1} ${z - 6} ${x + 6} ${y - 1} ${z + 6} minecraft:grass_block`)
   await server.ask('kill @e[type=!minecraft:player]')
   await server.ask(`clear ${server.username}`)
   await server.ask(`effect give ${server.username} minecraft:instant_health 1 5 true`)
