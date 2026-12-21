@@ -41,9 +41,12 @@ const OPTIONS = {
  * Returns a handle with its log lines and the player's hands.
  */
 export function startClient (installed, { display, dir, logFile, name, server, options = {}, memory = '2G' }) {
+  // 1.17, told to join at start, draws the connect screen before it has the shaders for it and
+  // crashes, on Mojang's server too. It joins through its menu, as a player does.
+  const byMenu = installed.values.version_name === '1.17'
   const game = path.join(dir, 'game')
   fs.mkdirSync(game, { recursive: true })
-  const settings = { ...OPTIONS, ...options }
+  const settings = { ...OPTIONS, ...(byMenu ? { lastServer: `${server.host}:${server.port}` } : {}), ...options }
   fs.writeFileSync(path.join(game, 'options.txt'), Object.entries(settings).map(([k, v]) => `${k}:${v}\n`).join(''))
   // The player is made up and the server is in offline mode, so there is nothing to ask Mojang's
   // account services. With all of these set the client asks this address instead, where nobody
@@ -60,7 +63,7 @@ export function startClient (installed, { display, dir, logFile, name, server, o
   const extra = modern ? ['--offlineDeveloperMode', '--graphicsBackend', 'opengl'] : []
   const line = startLine(installed.version, {
     jvm,
-    server,
+    server: byMenu ? null : server,
     width: display.width,
     height: display.height,
     values: {
@@ -102,6 +105,21 @@ export function startClient (installed, { display, dir, logFile, name, server, o
     game,
     name,
     startLine: line,
+    /** Multiplayer, Direct Connection, Join Server, for a client that was not told to join at start. */
+    async joinByMenu () {
+      if (!byMenu) return
+      await this.waitFor(LOADED, 120000)
+      await sleep(4000)
+      // The buttons sit at these heights, in the interface's own pixels, in the middle of the screen.
+      const w = display.width / GUI_SCALE / 2
+      const h = display.height / GUI_SCALE
+      for (const y of [Math.floor(h / 4) + 82, h - 42, Math.floor(h / 4) + 118]) {
+        display.pointer(w * GUI_SCALE, y * GUI_SCALE)
+        await sleep(300)
+        await press(1, 80)
+        await sleep(1500)
+      }
+    },
     alive: proc.alive,
     lines: proc.lines,
     /** Waits for a log line after line number `from`. */

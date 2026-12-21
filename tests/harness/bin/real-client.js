@@ -58,7 +58,11 @@ async function session ({ installed, version, kind, scenarios, out, work, port, 
     const open = async () => { await client.waitFor(LOADED, 25000).catch(() => {}); await sleep(1000) }
     gate = await startGate({ port: port + 1, to: port, latencyMs, open })
     client = startClient(installed, { display, dir: path.join(work, `client-${kind}`), logFile: clientLog, name: NAME, server: { host: '127.0.0.1', port: gate.port } })
-    const gaveUp = () => client.lines.find(l => REFUSED.test(l))
+    await client.joinByMenu()
+    // Some versions show why they left and log nothing, so the server's word counts too. The
+    // reason is then in the picture.
+    const left = new RegExp(`${NAME}.* lost connection: `)
+    const gaveUp = () => client.lines.find(l => REFUSED.test(l)) ?? server.lines.find(l => left.test(l))
     const joined = new RegExp(`${NAME}.* joined the game`)
     while (!server.lines.some(l => joined.test(l))) {
       if (!client.alive()) throw new Error('the client ended before it joined')
@@ -104,7 +108,7 @@ async function session ({ installed, version, kind, scenarios, out, work, port, 
   const serverText = fs.existsSync(serverLog) ? fs.readFileSync(serverLog, 'utf8') : ''
   report.faults = translationFaults(serverText)
   report.cleanLeave = leftCleanly(serverText, NAME)
-  report.gaveUp = client?.lines.find(l => REFUSED.test(l)) ?? null
+  report.gaveUp = client?.lines.find(l => REFUSED.test(l)) ?? (/did not get in|left again/.test(report.error ?? '') ? report.error : null)
   report.ok = !report.error && !report.crashes.length && !report.faults.length && report.checks.every(c => c.ok) && (kind === 'vanilla' || report.cleanLeave)
   fs.writeFileSync(path.join(out, 'report.json'), JSON.stringify(report, null, 2) + '\n')
   return report
