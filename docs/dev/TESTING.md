@@ -727,7 +727,7 @@ nothing about whether a sentence reads well or which packets carry texts:
 `engine/words/chain_test.calx` sends one text in each packet that holds one.
 
 The tag sweep sends the tags of the committed 26.4.1 capture to every client from 1.13 on and
-looks for what a real client needs of them. From 1.16 to 1.18.1 a client disconnects with
+looks for what a real client needs of them. From 1.16.2 to 1.18.1 a client disconnects with
 "Incomplete server tags" when a tag its own code names is missing. No packet schema knows those
 names and no bot asks for them, so this went unseen until Mojang's own 1.16.5 client was run. They are in
 `tests/harness/lib/required-tags.json`, read from the client jars. The sweep also checks

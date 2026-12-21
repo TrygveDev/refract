@@ -23,9 +23,9 @@ const UNNAMED: [str; 4] = ["block", "item", "fluid", "entity_type"]
 /// the definition in `lo`'s data pack (`data/minecraft/tags` in the client jar): one tag where the
 /// newer version has the same members under another name, otherwise the old tag's own parts.
 ///
-/// A client from 1.16 to 1.18.1 disconnects when a tag its code names is missing
-/// (`StaticTags.getAllMissingTags`, `StaticTagHelper` in 1.16). Older and newer ones take it as empty,
-/// and then judge wrongly what the tag is for: where a plant may stand, what can be replaced.
+/// A client from 1.16.2 to 1.18.1 disconnects when a tag its code names is missing
+/// (`StaticTags.getAllMissingTags`). Older and newer ones take it as empty, and then judge wrongly
+/// what the tag is for: where a plant may stand, what can be replaced.
 ///
 /// A row that uses another row's tag comes after it.
 const LOST: [(i32, str, str, str); 35] = [

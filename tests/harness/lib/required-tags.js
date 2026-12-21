@@ -1,7 +1,7 @@
-// The tags a client refuses to play without. From 1.16 to 1.18.1 a client compares the server's
-// `tags` with the names in its own code (`BlockTags` and the like) and disconnects with
-// "Incomplete server tags" when one is missing. required-tags.json has those names per protocol,
-// read from the string constants of the client jars' tag classes. No packet schema knows them.
+// The tags a client's own code names (`BlockTags` and the like). From 1.16.2 to 1.18.1 a client compares
+// them with the server's `tags` and disconnects with "Incomplete server tags" when one is missing. 1.16
+// and 1.16.1 have the same lists but join without checking. required-tags.json has the names per
+// protocol, read from the string constants of the client jars' tag classes. No packet schema knows them.
 import fs from 'node:fs'
 import { capturedPackets } from './fixtures.js'
 import { framePacket, readVarInt } from './framing.js'
@@ -11,7 +11,12 @@ import { loadVersion } from './versions.js'
 const REQUIRED = JSON.parse(fs.readFileSync(new URL('./required-tags.json', import.meta.url)))
 const key = name => name.includes(':') ? name : 'minecraft:' + name
 
-/** The tag names `protocol` requires, by registry, or null if it doesn't check. */
+const REFUSES_FROM = 751
+
+/** Whether a client of `protocol` disconnects when one of its tags is missing. */
+export const refusesMissingTags = protocol => protocol >= REFUSES_FROM && requiredTags(protocol) !== null
+
+/** The tag names the code of `protocol` has, by registry, or null if they aren't listed here. */
 export function requiredTags (protocol) {
   const row = REQUIRED.find(r => protocol >= r.from && protocol <= r.to)
   if (!row) return null
@@ -27,7 +32,7 @@ export function tagGroups (data) {
   return new Map(groups.map(([registry, tags]) => [registry, new Map(tags.map(t => [key(t.tagName), t.entries]))]))
 }
 
-/** What a client of `protocol` would name in its log as it disconnects: `registry tag`. */
+/** The tags a client of `protocol` lacks, as a refusing one names them in its log: `registry tag`. */
 export function missingTags (protocol, data) {
   const required = requiredTags(protocol)
   if (!required) return []

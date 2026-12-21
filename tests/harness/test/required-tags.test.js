@@ -1,8 +1,10 @@
 import assert from 'node:assert/strict'
 import test from 'node:test'
-import { missingTags, requiredTags } from '../lib/required-tags.js'
+import { missingTags, refusesMissingTags, requiredTags } from '../lib/required-tags.js'
 
-test('only 1.16 to 1.18.1 refuse a server for its tags', () => {
+test('only 1.16.2 to 1.18.1 refuse a server for its tags', () => {
+  for (const protocol of [47, 578, 735, 736, 758, 779]) assert.equal(refusesMissingTags(protocol), false)
+  for (const protocol of [751, 753, 754, 755, 756, 757]) assert.equal(refusesMissingTags(protocol), true)
   for (const protocol of [47, 404, 578, 758, 765, 779]) assert.equal(requiredTags(protocol), null)
   for (const protocol of [735, 736, 751, 753, 754, 755, 756, 757]) assert.ok(requiredTags(protocol).get('minecraft:block').length > 80)
   // `game_event` tags came with 1.17, which also names the registries in the packet.

@@ -3,7 +3,7 @@
 import { splitFrames } from '../lib/framing.js'
 import { parsePacket } from '../lib/protocol.js'
 import { targetData } from '../lib/registry-audit.js'
-import { capturedTags, missingTags, requiredTags, tagGroups } from '../lib/required-tags.js'
+import { capturedTags, missingTags, refusesMissingTags, requiredTags, tagGroups } from '../lib/required-tags.js'
 import { translate } from '../lib/sweep.js'
 import { loadVersion, PROTOCOLS, toProtocol } from '../lib/versions.js'
 
@@ -26,7 +26,7 @@ for (const protocol of (clients.length ? clients.map(toProtocol) : PROTOCOLS).fi
   if (frames.length !== 1) throw new Error(protocol + ': expected one packet, got ' + frames.length)
   const r = parsePacket(version, 'play', 'toClient', frames[0].payload)
   if (!r.consumed || r.name !== 'tags') throw new Error(protocol + ': ' + (r.error || 'not a tags packet'))
-  const errors = missingTags(protocol, r.data).map(name => name + ' is missing, and the client disconnects')
+  const errors = missingTags(protocol, r.data).map(name => name + ' is missing' + (refusesMissingTags(protocol) ? ', and the client disconnects' : ''))
   const groups = tagGroups(r.data)
   const { ids, blockRows, itemRows } = targetData(version)
   for (const [registry, valid] of ids) {
@@ -46,5 +46,5 @@ for (const protocol of (clients.length ? clients.map(toProtocol) : PROTOCOLS).fi
   if (errors.length) {
     console.error(protocol, errors.length, JSON.stringify(errors.slice(0, 8)))
     process.exitCode = 1
-  } else console.log(protocol, [...groups.values()].reduce((n, g) => n + g.size, 0), requiredTags(protocol) ? 'PASS, all it requires' : 'PASS')
+  } else console.log(protocol, [...groups.values()].reduce((n, g) => n + g.size, 0), requiredTags(protocol) ? 'PASS, all its code names' : 'PASS')
 }
