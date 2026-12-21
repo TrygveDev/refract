@@ -1,9 +1,8 @@
-// Newer textures end to end: a server whose plugin fetches the textures and makes the packs, a file
-// server that hands out its folder, and bots that answer the offer in every way a game does. It shows
-// what reaches a client and what the server keeps. It can't show what a game draws.
+// Newer textures end to end: a server whose plugin fetches the textures, makes the packs and has the
+// server hand them out, and bots that answer the offer in every way a game does. It shows what reaches a
+// client and what the server keeps. It can't show what a game draws.
 import crypto from 'node:crypto'
 import fs from 'node:fs'
-import http from 'node:http'
 import path from 'node:path'
 import { setTimeout as sleep } from 'node:timers/promises'
 import { startCalcite } from './backend.js'
@@ -11,7 +10,6 @@ import { portsFor } from './ports.js'
 import { faultLines } from './survival/diagnostics.js'
 import { MineflayerDriver } from './survival/driver-mineflayer.js'
 import { ServerView } from './survival/server.js'
-import { packsIn } from './texture-fetch.js'
 
 const FACINGS = ['north', 'east', 'south', 'west']
 const LITTER = FACINGS.flatMap(facing => [1, 2, 3, 4].map(amount => `leaf_litter[facing=${facing},segment_amount=${amount}]`))
@@ -65,20 +63,6 @@ const ANSWERS = {
   no: { sends: async reply => reply(1), look: false },
   failed: { sends: async reply => { reply(3); await sleep(300); reply(2) }, look: false },
   silent: { sends: async () => {}, look: false }
-}
-
-/** A file server on this machine only, for the folder that is `served.dir` when a game asks. */
-export async function servePacks (served, port) {
-  const requests = []
-  const server = http.createServer((req, res) => {
-    const file = path.join(served.dir ?? '', path.basename(req.url))
-    requests.push(req.url)
-    if (!fs.existsSync(file)) { res.writeHead(404); res.end(); return }
-    res.writeHead(200, { 'content-type': 'application/zip', 'content-length': fs.statSync(file).size })
-    fs.createReadStream(file).pipe(res)
-  })
-  await new Promise((resolve, reject) => { server.once('error', reject); server.listen(port, '127.0.0.1', resolve) })
-  return { requests, stop: () => new Promise(resolve => { server.close(resolve); server.closeAllConnections() }) }
 }
 
 function shown (client, pos) {
@@ -197,14 +181,10 @@ function expect (report, protocol, dressed, usual) {
 export async function runTextures ({ protocol, task, plugin, calcite, logDir, log }) {
   const ports = portsFor(task)
   fs.mkdirSync(logDir, { recursive: true })
-  const served = {}
-  const files = await servePacks(served, ports.spare[0])
-  const url = `http://127.0.0.1:${ports.spare[0]}/`
   const report = { protocol, ok: false, runs: [] }
-  const on = `debug = true\nnewer_textures_1_8 = true\nnewer_textures_url = "${url}"\n`
+  const on = 'debug = true\nnewer_textures_1_8 = true\n'
   const withServer = async (name, options, run) => {
     const backend = await startCalcite({ port: ports.backend, plugin, calcite, gamemode: 'creative', copyLogTo: path.join(logDir, `${name}.log`), ...options })
-    served.dir = packsIn(backend.dir)
     try {
       const shared = new ServerView(backend, 'RefractBot')
       if (name !== 'off' && !await until(() => backend.proc.lines.some(l => /Newer textures are ready/.test(l)), 45000)) throw new Error('the plugin made no packs')
@@ -237,30 +217,25 @@ export async function runTextures ({ protocol, task, plugin, calcite, logDir, lo
       await backend.stop()
     }
   }
-  try {
-    // The usual look, on a server that lets Refract fetch and keep nothing.
-    const [usual] = await withServer('off', { capabilities: '[plugins.refract]\ndeny = ["net_http", "files"]\n' }, async go => [await go(null)])
-    if (usual.offers) usual.problems.push('an offer without packs')
-    log(`${protocol}: usual look read, ${usual.problems.length} problems`)
+  // The usual look, on a server that lets Refract fetch and keep nothing.
+  const [usual] = await withServer('off', { capabilities: '[plugins.refract]\ndeny = ["net_http", "files"]\n' }, async go => [await go(null)])
+  if (usual.offers) usual.problems.push('an offer without packs')
+  log(`${protocol}: usual look read, ${usual.problems.length} problems`)
 
-    const answers = Object.keys(ANSWERS)
-    const visits = await withServer('on', { pluginConfig: on }, go => Promise.all(answers.map(a => go(a))))
-    const litter = SCENE[10][protocol < 393 ? 1 : 2]
-    for (const [i, answer] of answers.entries()) {
-      expect(visits[i], protocol, ANSWERS[answer].look, usual)
-      const want = ANSWERS[answer].look && WITH_BLOCKS.includes(protocol) ? litter : usual.later
-      if (visits[i].later !== want) visits[i].problems.push(`a later leaf litter shows as ${visits[i].later}, expected ${want}`)
-    }
-
-    // A server with a pack of its own: that one reaches the game, and nothing of Refract's.
-    const own = `${url}own.zip`
-    const [other] = await withServer('own', { pluginConfig: on, properties: { 'resource-pack': own, 'resource-pack-sha1': '0'.repeat(40) } }, async go => [await go(null)])
-    if (other.other !== own || other.offers !== 1) other.problems.push(`${other.offers} offers, the last ${other.other}; expected only the server's own`)
-    expect(other, protocol, false, usual)
-  } finally {
-    await files.stop()
+  const answers = Object.keys(ANSWERS)
+  const visits = await withServer('on', { pluginConfig: on }, go => Promise.all(answers.map(a => go(a))))
+  const litter = SCENE[10][protocol < 393 ? 1 : 2]
+  for (const [i, answer] of answers.entries()) {
+    expect(visits[i], protocol, ANSWERS[answer].look, usual)
+    const want = ANSWERS[answer].look && WITH_BLOCKS.includes(protocol) ? litter : usual.later
+    if (visits[i].later !== want) visits[i].problems.push(`a later leaf litter shows as ${visits[i].later}, expected ${want}`)
   }
-  report.requests = files.requests
+
+  // A server with a pack of its own: that one reaches the game, and nothing of Refract's.
+  const own = 'http://127.0.0.1:1/own.zip'
+  const [other] = await withServer('own', { pluginConfig: on, properties: { 'resource-pack': own, 'resource-pack-sha1': '0'.repeat(40) } }, async go => [await go(null)])
+  if (other.other !== own || other.offers !== 1) other.problems.push(`${other.offers} offers, the last ${other.other}; expected only the server's own`)
+  expect(other, protocol, false, usual)
   report.ok = report.runs.length === 7 && report.runs.every(r => r.problems.length === 0)
   return report
 }

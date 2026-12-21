@@ -5,6 +5,8 @@
 // The first matters from 1.14 to 1.19.4. Told to join at start, those clients connect while their
 // textures and models are still loading. On a slow machine the world arrives first and the client
 // crashes in its own renderer, on Mojang's own server as well.
+//
+// The game also fetches the server's resource packs here, on connections of their own: `packs` lists them.
 
 import net from 'node:net'
 
@@ -17,6 +19,7 @@ function carry (from, to, ms) {
 
 export async function startGate ({ port, to, latencyMs = 0, open = async () => {} }) {
   const sockets = new Set()
+  const packs = []
   const gate = net.createServer(async (client) => {
     sockets.add(client)
     client.setNoDelay(true)
@@ -30,6 +33,10 @@ export async function startGate ({ port, to, latencyMs = 0, open = async () => {
     server.on('error', () => client.destroy())
     client.on('close', () => server.destroy())
     server.on('close', () => setTimeout(() => client.destroy(), latencyMs))
+    client.once('data', (first) => {
+      const asked = /^GET \/([0-9a-f]{40}\.zip) /.exec(first.toString('latin1'))
+      if (asked) packs.push(asked[1])
+    })
     carry(client, server, latencyMs)
     carry(server, client, latencyMs)
     client.resume()
@@ -37,6 +44,7 @@ export async function startGate ({ port, to, latencyMs = 0, open = async () => {
   await new Promise((resolve, reject) => { gate.once('error', reject); gate.listen(port, '127.0.0.1', resolve) })
   return {
     port: gate.address().port,
+    packs,
     stop: () => new Promise((resolve) => { for (const s of sockets) s.destroy(); gate.close(resolve) })
   }
 }

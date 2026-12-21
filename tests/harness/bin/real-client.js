@@ -13,7 +13,7 @@ import { startDisplay } from '../lib/real-client/display.js'
 import { startGate } from '../lib/real-client/gate.js'
 import { newTroubles, rawKeys, troubles } from '../lib/real-client/logs.js'
 import { install } from '../lib/real-client/mojang.js'
-import { PACKS, READY, answerPack, newerItems, servePacks } from '../lib/real-client/packs.js'
+import { READY, answerPack, newerItems } from '../lib/real-client/packs.js'
 import { makePlayer } from '../lib/real-client/player.js'
 import { SCENARIOS, sceneFrom } from '../lib/real-client/scenarios.js'
 import { calciteServer, vanillaServer } from '../lib/real-client/server.js'
@@ -33,8 +33,8 @@ scenarios. Linux only. Writes logs, screenshots, report.json and summary.md to -
   --size <w>x<h>        the screen, default 1280x720
   --downloads <dir>     where Mojang's files go; never upload or cache it (default: a temporary folder)
   --latency <ms>        how late each way is, default 0
-  --pack <yes|no>       serve the resource packs Refract makes and give this answer when the game
-                        asks about one. The settings have to turn them on for the version
+  --pack <yes|no>       wait for Refract's resource packs, and give this answer when the game asks
+                        about one. The settings have to turn them on for the version
   --slot <n>            picks the ports, default 100`
 
 const NAME = 'RefractReal'
@@ -50,10 +50,9 @@ async function session ({ installed, version, kind, scenarios, out, work, port, 
   fs.mkdirSync(out, { recursive: true })
   const clientLog = path.join(out, 'client.log')
   const serverLog = path.join(out, 'server.log')
-  let display, server, client, gate, packs
+  let display, server, client, gate
   try {
     const dir = path.join(work, `server-${kind}`)
-    if (pack) packs = await servePacks({ dir: path.join(dir, PACKS), port: pack.port })
     server = await startServer({ port, dir, logFile: serverLog })
     if (pack) await server.waitFor(READY, 60000)
     for (const line of ['time set 6000', 'weather clear']) server.command(line)
@@ -98,10 +97,10 @@ async function session ({ installed, version, kind, scenarios, out, work, port, 
     }
     report.joinedMs = Date.now() - began
     if (!heard) throw new Error('the client joined, but never showed what the server said')
-    if (packs) {
+    if (pack) {
       const want = pack.answer === 'yes' ? 1 : 0
-      const ok = packs.sent.length === want
-      report.checks.push({ name: `answer ${pack.answer} to the pack`, ok, error: ok ? null : `the client took ${packs.sent.length} packs, not ${want}`, notes: {} })
+      const ok = gate.packs.length === want
+      report.checks.push({ name: `answer ${pack.answer} to the pack`, ok, error: ok ? null : `the client asked for ${gate.packs.length} packs, not ${want}`, notes: {} })
     }
     client.focus()
     await sleep(1500)
@@ -123,7 +122,6 @@ async function session ({ installed, version, kind, scenarios, out, work, port, 
       await sleep(1000)
     }
     await gate?.stop()
-    await packs?.stop()
     for (const file of server?.crashes() ?? []) {
       report.crashes.push(`server: ${path.basename(file)}`)
       fs.copyFileSync(file, path.join(out, `server-${path.basename(file).replace(/\.\w+$/, '')}.txt`))
@@ -188,9 +186,9 @@ run(async () => {
   if (!path.relative(out, downloads).startsWith('..')) throw new Error('--downloads must be outside --out: what is in --out gets uploaded')
   const log = (m) => process.stderr.write(`[real-client ${version}] ${m}\n`)
   const [width, height] = values.size.split('x').map(Number)
-  const { backend: port, spare } = portsFor(values.slot)
+  const { backend: port } = portsFor(values.slot)
   if (values.pack && !['yes', 'no'].includes(values.pack)) throw new Error('--pack is yes or no')
-  const pack = values.pack ? { answer: values.pack, port: spare[0] } : null
+  const pack = values.pack ? { answer: values.pack } : null
   const control = !values['no-control']
   const scenarios = values.scenario.split(',').map(s => s.trim()).filter(Boolean).map(s => {
     if (s === 'join') return (t) => SCENARIOS.join(t, { stayMs: Number(values.stay) })
@@ -198,8 +196,7 @@ run(async () => {
     const scene = JSON.parse(fs.readFileSync(s, 'utf8'))
     return sceneFrom(scene.items === 'newer' ? { ...scene, items: newerItems(version) } : scene)
   })
-  let settings = values.settings ? fs.readFileSync(values.settings, 'utf8') : 'debug = true\ntrace = true\n'
-  if (pack) settings += `newer_textures_url = "http://127.0.0.1:${pack.port}/"\n`
+  const settings = values.settings ? fs.readFileSync(values.settings, 'utf8') : 'debug = true\ntrace = true\n'
 
   const began = Date.now()
   const installed = await install(version, downloads, { server: control, log })
