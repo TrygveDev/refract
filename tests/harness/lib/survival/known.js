@@ -25,12 +25,6 @@ export const KNOWN = [
     remove: 'Remove when 1.18.2 and older get the block back after a refused dig.'
   },
   {
-    stage: 'fire', from: 47, to: 578,
-    matches: /^the fire still burns on the server/,
-    reason: 'a punch on the block under a fire is not turned into a punch on the fire',
-    remove: 'Remove with the second digging pull request (fire).'
-  },
-  {
     stage: 'text', from: 47, to: 316,
     matches: /shows the key (?:chat\.type\.advancement\.|advancements\.)/,
     reason: 'versions before 1.12 have no advancements in their language file', remove: TEXT_FIX

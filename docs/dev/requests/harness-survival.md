@@ -39,13 +39,6 @@ undone.
 Outside the world border the server keeps the block, and a client from 47 to 758 is left with a hole (stage
 `refused`). [The step's notes](../../steps/notes/s758_759.md) explain why.
 
-## For the digging steps: putting out a fire
-
-Up to 1.15.2 a click passes through fire. The client starts digging the block under it, on the top face,
-and leaves it to the server to put the fire out (47 to 578, stage `fire`). 26.4.1 expects the
-start of a dig on the fire block itself. Only the start is needed: the client stops at once if the
-player lets go.
-
 ## For chat text: keys the client lacks
 
 Stage `text`, read against each version's own `language.json`. The client shows such a key as it is.
