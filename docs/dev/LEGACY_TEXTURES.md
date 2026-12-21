@@ -24,22 +24,19 @@ repository, the plugin file, a release, a CI cache or an artifact, screenshots w
   items can hardly be told apart.
 - **1.8 has a setting of its own, off.** 1.8.7 to 1.8.9 crash when a player says yes to a server's pack and
   their game folder has no `server-resource-packs`. That is a fault in Mojang's code.
-- Calcite's own resource pack for plugins can't be used: it is one pack for every version. Refract
-  offers its own, but until Calcite can serve a plugin's packs somebody has to host the files.
+- **The operator sets nothing.** The plugin makes the packs and Calcite serves them on the game's own port.
 
 ## 1. Getting a pack to the player
 
-**Through Calcite: no.** Calcite puts the `assets/` of all plugins together in one zip and offers it to
-every client right after `login` (`src/server/plugin_resource_pack.calx`,
-`push_plugin_resource_pack` in `src/server/network.calx`). A plugin can't choose by version. The pack's
-`pack.mcmeta` names format 104 only and has no `pack_format`, which older games need. It would also
-change the game for players on 26.4.1, who need nothing.
+Refract writes the packets, so it can offer each version its own pack and take the answer out before the server sees
+it. The file comes from Calcite, which serves the packs a plugin publishes (`resource_pack_publish`, plugin API 1.8)
+on the port the game is played on, under the name `<sha1>.zip`. `resource_pack_url` gives the address for one
+player: the host and port their game connected to. Where Calcite can't know that, behind a proxy such as Velocity, the
+operator sets `plugin-resource-pack-url`, and until then the players there are offered nothing.
 
-**By Refract: yes.** Refract writes the packets, so it can offer each version its own address and hash,
-and take the answer out before the server sees it. No capability but `raw_packets` is needed.
-It can't serve the file: plugins have no listening socket. So the packs have to lie on a web server of the
-operator's for now (`newer_textures_url`). A change in Calcite that lets a plugin publish packs, served on
-the game's own port, is being written. With it the operator sets nothing.
+The other way Calcite has, one pack for every plugin and every client (`assets/` in the bundle), can't be used: a plugin
+can't choose by version there, the pack's `pack.mcmeta` lacks what older games need, and it would change the game
+for players on 26.4.1, who need nothing.
 
 ## 2. Other packs, refusals and failures
 
@@ -225,12 +222,14 @@ what to change in them. It writes two files for the engine: `engine/gen/looks.bi
 stretches of it that hold the textures, and `plugin/textures.calx` asks for those with a `Range`. It is a chain
 of asynchronous steps, one a call, because a call has 10 ms and keeps nothing in memory for the next:
 
-1. Look in `plugins/refract/files/textures`. If every pack is there and has the right SHA-1, that was all.
+1. Look in `plugins/refract/files/textures`. If every pack is there, go on to step 5.
 2. Fetch each part, compare its SHA-256, take the textures out and compare each one's CRC.
 3. Change the files that need it, 128 a step.
 4. Make each pack (`engine/textures`), 768 files a step, and compare its SHA-1 with the one the engine offers. The
    recipe is fixed, so every server makes the same bytes, and the hash can be in the engine.
-5. Delete the packs an older Refract made.
+5. Publish each pack. Calcite takes a copy and its SHA-1, which has to be the engine's: a pack that isn't is deleted, so
+   that the next start makes it again.
+6. Delete the packs an older Refract made.
 
 Whatever goes wrong ends the chain with one line in the log, and the next start begins again. That
 includes a server that ignores the `Range` and answers 200 with the whole file: it is not read.
@@ -249,7 +248,8 @@ chain over if it hasn't moved, three times in all.
   colour of a forest's dry leaves, and because plates are drawn without transparency its model is cut out along
   the picture's edges.
 
-**Offering it.** `engine/steps/s777_778/packs.calx` makes the offer and reads the answer, and `looks.calx` changes what is
+**Offering it.** The plugin asks Calcite for the address as the connection's translator is made and hands it over with
+the settings (`Settings.pack_url`). `engine/steps/s777_778/packs.calx` makes the offer and reads the answer, and `looks.calx` changes what is
 sent. All of it is in the top step, in 26.4's IDs. The steps below pass the carriers on like any other
 block. `ctx.hold` and `ctx.release` (`engine/hold.calx`) keep packets back until the answer is there. The
 marks and names of stand-in items are those of `engine/types/patch.calx`.
@@ -293,7 +293,6 @@ Known gaps:
 
 ## What comes next
 
-1. Packs served by Calcite itself, so that the operator sets nothing.
-2. On 1.8, a message in the chat that explains the folder and offers the pack to players who have made it.
-3. Carriers for the blocks of 1.13 to 1.21.11, those players meet most first. The counts above say how many fit.
+1. On 1.8, a message in the chat that explains the folder and offers the pack to players who have made it.
+2. Carriers for the blocks of 1.13 to 1.21.11, those players meet most first. The counts above say how many fit.
    Then 1.8 to 1.12.
