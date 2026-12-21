@@ -1,0 +1,183 @@
+import test from 'node:test'
+import assert from 'node:assert/strict'
+import { parseSnbt } from '../lib/survival/snbt.js'
+import { ServerView, feedback, serverStack, windowSlots } from '../lib/survival/server.js'
+import { plainText, component, rawKeys } from '../lib/survival/text.js'
+import { clientStack, isEmpty, isNative, stackProblems } from '../lib/survival/items.js'
+import { blockProblem, compareState, inventoryDiff } from '../lib/survival/compare.js'
+import { judge } from '../lib/survival/known.js'
+import { faultLines, pluginConfig, summaries, traceLines } from '../lib/survival/diagnostics.js'
+import { inventoryIndexToWindow, predictsDrop, readsWindowMinusTwo } from '../lib/survival/driver-mineflayer.js'
+import { breakMs, digStatus, predictClick } from '../lib/survival/driver-modern.js'
+import { STAGES } from '../lib/survival/stages/index.js'
+import { digList } from '../lib/survival/stages/dig.js'
+import { hitsFire } from '../lib/survival/stages/fire.js'
+import { translationFaults } from '../lib/e2e.js'
+
+const stack = (name, count = 1, components = {}) => ({ name, count, components })
+
+test('the console\'s item data is read as Calcite prints it', () => {
+  assert.deepEqual(parseSnbt('[{count: 5, Slot: 0b, id: "minecraft:birch_log"}, {components: {"minecraft:lore": ["a \\"b\\"", {text: \'c\'}], "minecraft:damage": 7}, count: 1, Slot: 20b, id: "minecraft:iron_sword"}]'), [
+    { count: 5, Slot: 0, id: 'minecraft:birch_log' },
+    { components: { 'minecraft:lore': ['a "b"', { text: 'c' }], 'minecraft:damage': 7 }, count: 1, Slot: 20, id: 'minecraft:iron_sword' }
+  ])
+  assert.deepEqual(parseSnbt('{a: [I; 1, 2], b: -1.5E3d, c: true, d: bare_word}'), { a: [1, 2], b: -1500, c: 1, d: 'bare_word' })
+  assert.throws(() => parseSnbt('{a: 1'), /bad SNBT/)
+  const slots = windowSlots([{ Slot: 0, id: 'minecraft:dirt', count: 2 }, { Slot: 20, id: 'minecraft:stone', count: 3 }], { offhand: { id: 'minecraft:shield' }, head: { id: 'minecraft:iron_helmet', count: 1 } })
+  assert.equal(slots[36].name, 'dirt')
+  assert.equal(slots[20].count, 3)
+  assert.equal(slots[45].count, 1)
+  assert.equal(slots[5].name, 'iron_helmet')
+  assert.equal(serverStack({ id: 'minecraft:air' }), null)
+  assert.deepEqual(feedback(['[1] [Server thread/INFO]: System chat: Test passed', 'noise']), ['Test passed'])
+})
+
+test('console answers are taken up to their own mark and one at a time', async () => {
+  const lines = []
+  const backend = {
+    proc: { lines },
+    command (c) {
+      if (c.startsWith('data get storage')) lines.push(`System chat: Storage ${c.split(' ').at(-1)} has the following contents: {}`)
+      else lines.push(`System chat: ${c === 'bad' ? 'Unknown or incomplete command<--[HERE]' : `answer to ${c}`}`)
+    }
+  }
+  const server = new ServerView(backend, 'Bot')
+  assert.deepEqual(await Promise.all([server.ask('a'), server.ask('b')]), [['answer to a'], ['answer to b']])
+  await assert.rejects(server.order('bad'), /failed/)
+  assert.deepEqual(await server.ask('c'), ['answer to c'])
+})
+
+const legacy = (id, count, damage = 0, display) => ({
+  blockId: id, itemCount: count, itemDamage: damage,
+  nbtData: display && { type: 'compound', name: '', value: { display: { type: 'compound', value: display } } }
+})
+
+test('metadata variants are told apart before 1.13', () => {
+  assert.equal(clientStack(47, legacy(17, 3, 2)).name, 'birch_log')
+  assert.deepEqual(stackProblems(47, stack('birch_log', 3), legacy(17, 3, 2)), [])
+  assert.match(stackProblems(47, stack('birch_log', 3), legacy(17, 3, 0))[0], /birch_log/)
+  assert.match(stackProblems(47, stack('red_wool', 3), legacy(35, 3, 0))[0], /red_wool/)
+  assert.deepEqual(stackProblems(47, stack('red_wool', 2), legacy(35, 1, 14)), ['server count 2, client count 1'])
+  assert.match(stackProblems(47, stack('dirt'), { blockId: -1 })[0], /client shows nothing/)
+  assert.match(stackProblems(47, null, legacy(3, 1))[0], /server has nothing/)
+  assert.deepEqual(stackProblems(47, null, { blockId: -1 }), [])
+  assert.match(stackProblems(47, stack('iron_axe', 1, { 'minecraft:damage': 4 }), legacy(258, 1, 3))[0], /damage/)
+})
+
+test('names and lore must be in the form the version reads', () => {
+  const named = stack('iron_sword', 1, { 'minecraft:custom_name': 'Excalibur', 'minecraft:lore': ['Forged'] })
+  const name = value => ({ type: 'string', value })
+  const lore = value => ({ type: 'list', value: { type: 'string', value: [value] } })
+  assert.deepEqual(stackProblems(47, named, legacy(267, 1, 0, { Name: name('Excalibur'), Lore: lore('Forged') })), [])
+  assert.ok(stackProblems(47, named, legacy(267, 1, 0, { Name: name('{"text":"Excalibur"}'), Lore: lore('Forged') })).some(p => /JSON/.test(p)))
+  assert.ok(stackProblems(47, named, legacy(267, 1)).some(p => /name/.test(p)))
+})
+
+test('an empty stack is recognised in every version\'s form', () => {
+  for (const s of [null, undefined, { blockId: -1 }, { present: false }, { itemCount: 0 }]) assert.equal(isEmpty(s), true)
+  assert.equal(isEmpty({ present: true, itemId: 0, itemCount: 1 }), false)
+  assert.equal(isNative(47, 'leaf_litter'), false)
+  assert.equal(isNative(47, 'birch_log'), true)
+})
+
+test('untranslated keys are found as components, as plain text and nested', () => {
+  const language = { 'death.attack.mob': '%1$s was slain by %2$s' }
+  const death = JSON.stringify({ translate: 'death.attack.mob', with: [{ text: 'Bot' }, { translate: 'entity.minecraft.zombie' }] })
+  assert.deepEqual(rawKeys(death, 47, language).map(k => k.key), ['entity.minecraft.zombie'])
+  assert.deepEqual(rawKeys('{"text":"chat.type.advancement.task"}', 47, language).map(k => k.as), ['text'])
+  assert.deepEqual(rawKeys('Bot was slain by Zombie', 47, language), [])
+  assert.deepEqual(rawKeys('{"text":"play.example.com is up. v1.8.9"}', 47, language), [])
+  assert.equal(rawKeys({ translate: 'new.key.here', fallback: 'New' }, 775, language).length, 0)
+  assert.equal(rawKeys({ translate: 'new.key.here', fallback: 'New' }, 761, language).length, 1)
+  assert.deepEqual(rawKeys({ translate: 'new.key.here' }, 779, null), [])
+  assert.equal(plainText(component('{"text":"§aA","extra":["B",{"translate":"x.y"}]}')), 'AB<x.y>')
+})
+
+test('a comparison reports slots, the cursor and touched blocks, and drops what settles', async () => {
+  const server = Array(46).fill(null)
+  server[36] = stack('dirt', 5)
+  const client = Array(46).fill({ blockId: -1 })
+  assert.deepEqual(inventoryDiff(47, server, client).map(d => d.slot), [36])
+  assert.equal(blockProblem(47, 'air', { name: 'air', air: true }), undefined)
+  assert.match(blockProblem(47, 'birch_log', { name: 'air', air: true }), /client shows air/)
+  assert.match(blockProblem(47, 'stone', { name: 'dirt', air: false }), /although it knows/)
+  assert.equal(blockProblem(47, 'leaf_litter', { name: 'dead_bush', air: false }), undefined)
+  assert.match(blockProblem(47, null, { name: 'dirt', air: false }), /none of the blocks/)
+
+  let reads = 0
+  const view = { inventory: async () => server, block: async () => 'stone' }
+  const seen = { protocol: 47, slots: () => ++reads > 1 ? client.with(36, legacy(3, 5)) : client, cursor: () => legacy(1, 2), block: () => ({ name: 'air', air: true }) }
+  const diffs = await compareState({ server: view, client: seen, touched: new Map([['1 2 3', new Set(['stone'])]]), waitMs: 0 })
+  assert.deepEqual(diffs.map(d => d.kind), ['cursor', 'block'])
+})
+
+test('a failure is known only when every problem is covered by an entry for that version', () => {
+  const known = [{ stage: 'fire', from: 47, to: 578, matches: /still burns/, reason: 'r' }]
+  assert.deepEqual(judge('fire', 47, [{ problem: 'the fire still burns' }], known), { status: 'known', known: ['r'] })
+  assert.equal(judge('fire', 47, [{ problem: 'the fire still burns' }, { problem: 'other' }], known).status, 'fail')
+  assert.equal(judge('fire', 754, [{ problem: 'the fire still burns' }], known).status, 'fail')
+  assert.equal(judge('drop', 47, [{ problem: 'the fire still burns' }], known).status, 'fail')
+  assert.equal(judge('fire', 47, [], known).status, 'fixed')
+  assert.equal(judge('fire', 754, [], known).status, 'pass')
+})
+
+test('the plugin\'s debug lines are read back', () => {
+  const log = [
+    '[21:00:00] [Plugin Host/INFO]: [refract] Debug mode is on',
+    '[21:00:01] [Plugin Host/WARN]: [refract] Bot: handler_failed s047_107 play clientbound set_slot (protocol 107, ID 0x16): bad slot',
+    '[21:00:01] [Plugin Host/INFO]: [refract] trace Bot C>S play block_dig 0x07 10B => block_dig 0x29 11B | client start_destroy',
+    '[21:00:02] [Plugin Host/INFO]: [refract] debug summary for Bot, 1.8.9 (protocol 47): 8 packets forwarded',
+    '[21:00:02] [Plugin Host/INFO]: [refract]   handler_failed x1 s047_107 play clientbound set_slot (protocol 107, ID 0x16): bad slot',
+    '[21:00:02] [Plugin Host/INFO]: [refract]   dropped_by_step: s763_764 S>C chunk_batch_start x17'
+  ]
+  assert.equal(faultLines(log, 'Bot').length, 1)
+  assert.equal(translationFaults(log.join('\n')).length, 1)
+  assert.equal(traceLines(log, /block_dig/).length, 1)
+  assert.equal(traceLines(log, /set_slot/).length, 0)
+  const [one] = summaries(log.join('\r\n'))
+  assert.equal(one.faults.length, 1)
+  assert.equal(one.lines.length, 2)
+  assert.match(pluginConfig({ trace: true, username: 'Bot' }), /^debug = true\ntrace = true\ntrace_players = \["Bot"\]\n/)
+  assert.equal(pluginConfig({ username: 'Bot' }), 'debug = true\n')
+})
+
+test('version differences of the clients', () => {
+  assert.deepEqual([393, 401].map(predictsDrop), [false, true])
+  assert.deepEqual([47, 107].map(readsWindowMinusTwo), [false, true])
+  assert.deepEqual([578, 735].map(hitsFire), [false, true])
+  assert.deepEqual([0, 8, 9, 35, 36, 39, 40].map(inventoryIndexToWindow), [36, 44, 9, 35, 8, 5, 45])
+  assert.deepEqual([776, 777, 779].map(p => digStatus(p).stop), [2, 3, 3])
+})
+
+test('the scripted client predicts its clicks as vanilla does', () => {
+  const some = n => ({ itemId: 7, itemCount: n, components: [], removeComponents: [] })
+  const none = { itemCount: 0 }
+  const slots = Array(46).fill(none).with(36, some(16)).with(20, some(5))
+  let next = predictClick(slots, none, 36, 0, 0)
+  assert.equal(next.cursor.itemCount, 16)
+  assert.ok(isEmpty(next.slots[36]))
+  assert.equal(predictClick(slots, none, 20, 1, 0).cursor.itemCount, 3)
+  next = predictClick(slots, some(16), 20, 1, 0)
+  assert.deepEqual([next.slots[20].itemCount, next.cursor.itemCount], [6, 15])
+  next = predictClick(slots, some(62), 20, 0, 0)
+  assert.deepEqual([next.slots[20].itemCount, next.cursor.itemCount], [64, 3])
+  assert.ok(isEmpty(predictClick(slots, some(16), -999, 0, 0).cursor))
+  assert.equal(predictClick(slots, some(16), -999, 1, 0).cursor.itemCount, 15)
+  assert.deepEqual(Object.keys(predictClick(slots, none, 20, 2, 2).slots), ['20', '38'])
+})
+
+test('digging times follow vanilla\'s formula', () => {
+  assert.equal(breakMs({ hardness: 2, material: 'mineable/axe' }), 3000)
+  assert.equal(breakMs({ hardness: 2, material: 'mineable/axe' }, 'axe', 5), 500)
+  assert.equal(breakMs({ hardness: 3, material: 'incorrect_for_wooden_tool', harvestTools: { 9: true } }, 'pickaxe', 9), 750)
+  assert.equal(breakMs({ hardness: 1.5, material: 'mineable/pickaxe', harvestTools: { 9: true } }), 7500)
+  assert.equal(breakMs({ hardness: 0 }), 0)
+})
+
+test('every stage keeps the contract, and the dig list has every kind of wood', () => {
+  assert.equal(new Set(STAGES.map(s => s.name)).size, STAGES.length)
+  for (const s of STAGES) assert.ok(typeof s.run === 'function' && s.timeoutMs > 0 && /^[a-z-]+$/.test(s.name))
+  const names = new Map(digList())
+  for (const n of ['birch_log', 'birch_planks', 'birch_leaves', 'poplar_log', 'mangrove_leaves', 'dirt', 'diamond_ore']) assert.ok(names.has(n), n)
+  assert.ok(digList(true).some(([n, tool]) => n === 'spruce_log' && tool === null))
+})

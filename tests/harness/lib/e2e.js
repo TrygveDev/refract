@@ -20,9 +20,10 @@ export function leftCleanly (logText, username) {
   return logText.split(/\r?\n/).some(l => l.includes(`${username} lost connection: Disconnected`))
 }
 
-// A later clean disconnect cannot erase an earlier translator fault.
+// A later clean disconnect cannot erase an earlier translator fault. In debug mode the plugin names
+// the player and the kind of fault instead of writing "Translation error".
 export function translationFaults (logText) {
-  return logText.split(/\r?\n/).filter(line => /\[refract\] Translation error|Plugin refract ran (?:out of|over)/.test(line))
+  return logText.split(/\r?\n/).filter(line => /\[refract\] (?:Translation error|\S+: (?:handler_failed|unhandled|unknown_packet|unknown_name|malformed|runaway) )|Plugin refract ran (?:out of|over)/.test(line))
 }
 
 export async function runE2E (opts) {

@@ -3,6 +3,9 @@ import { clientStack, isEmpty } from '../items.js'
 
 const ITEM = 'birch_log'
 
+// Clicks a person makes are at least two ticks apart, so the server answers each before the next.
+const clicks = (ctx, ...list) => list.reduce((p, c) => p.then(() => ctx.client.click(...c)).then(() => ctx.idle(120)), Promise.resolve())
+
 export default {
   name: 'drop',
   timeoutMs: 90000,
@@ -11,9 +14,9 @@ export default {
     const ways = [
       { way: 'one from the held stack', slot: 36, lost: 1, act: () => client.dropHeld(false) },
       { way: 'the whole held stack', slot: 36, lost: 16, act: () => client.dropHeld(true) },
-      { way: 'a click outside the window', slot: 36, lost: 16, act: async () => { await client.click(36); await client.click(-999) } },
-      { way: 'one by a right click outside', slot: 37, lost: 1, act: async () => { await client.click(37); await client.click(-999, 1); await client.click(37) } },
-      { way: 'from a slot outside the hotbar', slot: 20, lost: 16, act: async () => { await client.click(20); await client.click(-999) } }
+      { way: 'a click outside the window', slot: 36, lost: 16, act: () => clicks(ctx, [36], [-999]) },
+      { way: 'one by a right click outside', slot: 37, lost: 1, act: () => clicks(ctx, [37], [-999, 1], [37]) },
+      { way: 'from a slot outside the hotbar', slot: 20, lost: 16, act: () => clicks(ctx, [20], [-999]) }
     ]
     const rows = []
     for (const { way, slot, lost, act } of ways) {

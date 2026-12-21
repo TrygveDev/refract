@@ -6,7 +6,9 @@ import { leftCleanly, translationFaults } from '../e2e.js'
 import { portsFor } from '../ports.js'
 import { gameVersionOf, toProtocol } from '../versions.js'
 import { StageContext } from './context.js'
+import { faultLines, pluginConfig, summaries, traceLines } from './diagnostics.js'
 import { MineflayerDriver } from './driver-mineflayer.js'
+import { ModernDriver } from './driver-modern.js'
 import { judge } from './known.js'
 import { ServerView } from './server.js'
 import { RULES, notReset, resetWorld } from './world.js'
@@ -15,8 +17,7 @@ const USERNAME = 'RefractBot'
 
 /** The driver for a protocol. */
 export function driverFor (protocol) {
-  if (protocol > 775) throw new Error(`no survival driver for ${protocol}`)
-  return MineflayerDriver
+  return protocol > 775 ? ModernDriver : MineflayerDriver
 }
 
 function timed (promise, ms, what) {
@@ -28,15 +29,16 @@ function timed (promise, ms, what) {
 
 /**
  * Runs `stages` (modules of ./stages) for one client. Options: `client`, `plugin`, `calcite`,
- * `task`, `logDir`, `log`, and `collectDiagnostics({ protocol, logDir, serverLog })`, whose
- * result goes in the report as `diagnostics`: the place for the plugin's own debug log.
+ * `task`, `logDir`, `log`, and `trace`, which adds the plugin's packet trace. Debug mode is
+ * always on: each stage lists the faults the plugin logged during it, and `connections` holds the
+ * summary of every connection.
  */
-export async function runSurvival ({ client: version, stages, plugin, calcite, task, logDir, log = () => {}, collectDiagnostics }) {
+export async function runSurvival ({ client: version, stages, plugin, calcite, task, logDir, log = () => {}, trace = false }) {
   const protocol = toProtocol(version)
   fs.mkdirSync(logDir, { recursive: true })
   const report = {
     client: gameVersionOf(protocol), protocol, announced: null, ok: false, error: null, stages: [],
-    parseErrors: [], handlerErrors: [], faults: [], leftCleanly: false, diagnostics: null, logDir
+    parseErrors: [], handlerErrors: [], faults: [], leftCleanly: false, connections: [], logDir
   }
   const logFile = path.join(logDir, 'backend.log')
   let backend, client
@@ -44,7 +46,8 @@ export async function runSurvival ({ client: version, stages, plugin, calcite, t
   try {
     backend = await startCalcite({
       port: portsFor(task).backend, calcite, plugin, gamemode: 'survival',
-      properties: { difficulty: 'easy' }, copyLogTo: logFile
+      properties: { difficulty: 'easy' }, copyLogTo: logFile,
+      pluginConfig: pluginConfig({ trace, username: USERNAME })
     })
     if (!backend.proc.lines.some(l => /Loaded plugin refract /.test(l))) throw new Error('Refract failed to load')
     const server = new ServerView(backend, USERNAME)
@@ -59,10 +62,11 @@ export async function runSurvival ({ client: version, stages, plugin, calcite, t
     await join()
 
     for (const stage of stages) {
-      const result = { name: stage.name, status: 'fail', ms: 0, problems: [], advice: [], detail: null, rejoined: null }
+      const result = { name: stage.name, status: 'fail', ms: 0, problems: [], advice: [], detail: null, rejoined: null, pluginFaults: [] }
       report.stages.push(result)
       const errors = report.parseErrors.length + report.handlerErrors.length
       const start = Date.now()
+      const line = backend.proc.lines.length
       let ctx
       try {
         if (client.ended) { result.rejoined = client.ended; await join() }
@@ -88,6 +92,10 @@ export async function runSurvival ({ client: version, stages, plugin, calcite, t
       result.problems = [...ctx.problems]
       result.advice = ctx.advice
       for (const e of [...report.parseErrors, ...report.handlerErrors].slice(errors)) result.problems.push({ problem: `client error: ${JSON.stringify(e)}` })
+      const lines = backend.proc.lines.slice(line)
+      result.pluginFaults = faultLines(lines, USERNAME)
+      if (trace) result.trace = traceLines(lines)
+      for (const f of result.pluginFaults) result.problems.push({ problem: `plugin fault: ${f}` })
       Object.assign(result, judge(stage.name, protocol, result.problems))
       if (result.detail === 'skipped' || result.detail?.skipped) result.status = 'skipped'
       result.ms = Date.now() - start
@@ -105,7 +113,7 @@ export async function runSurvival ({ client: version, stages, plugin, calcite, t
   report.faults = translationFaults(serverLog)
   if (report.announced !== protocol) report.error ??= `announced ${report.announced}, not ${protocol}`
   if (report.faults.length) report.error ??= report.faults[0]
-  if (collectDiagnostics) report.diagnostics = await collectDiagnostics({ protocol, logDir, serverLog })
+  report.connections = summaries(serverLog)
   report.ok = !report.error && report.stages.length > 0 && report.stages.every(s => s.status !== 'fail')
   fs.writeFileSync(path.join(logDir, 'report.json'), JSON.stringify(report, null, 2) + '\n')
   return report

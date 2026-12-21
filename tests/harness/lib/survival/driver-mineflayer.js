@@ -28,6 +28,21 @@ export function inventoryIndexToWindow (n) {
   return n === 40 ? 45 : n
 }
 
+// From 1.21.2 a client ends each tick with a packet and moves at most once in it; the server kicks
+// for a second move. After a respawn mineflayer answers the teleport late and moves again at once.
+function onePerTick (client) {
+  const write = client.write
+  let moved = false
+  client.write = function (name, params) {
+    if (name === 'tick_end') moved = false
+    else if (/^(?:position|position_look|look|flying)$/.test(name)) {
+      if (moved) return
+      moved = true
+    }
+    return write.call(this, name, params)
+  }
+}
+
 export class MineflayerDriver {
   constructor ({ port, protocol, username, trace, report, log }) {
     Object.assign(this, { port, protocol, username, trace, report, log })
@@ -53,6 +68,7 @@ export class MineflayerDriver {
     watch(client.state)
     client.on('state', watch)
     traceClient(client, this.trace, report)
+    if (protocol >= 768) onePerTick(client)
     const emit = client.emit
     client.emit = function (event, ...args) {
       try { return emit.call(this, event, ...args) } catch (e) {
