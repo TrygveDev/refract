@@ -59,13 +59,15 @@ export async function runModernBot ({
         position = next
         teleports++
         send('teleport_confirm', { teleportId: p.teleportId, ...next })
+        // A second position before tick_end is invalid, even on the first walk.
         send('position_look', { ...next, flags: ground })
         send('tick_end')
         break
       }
       case 'keep_alive': if (client.state === 'play') keepAlives++; break
-      case 'player_chat': chat = p.plainMessage; break
-      case 'system_chat': chat = JSON.stringify(p.content); break
+      case 'player_chat':
+        if (p.senderUuid === client.uuid) chat = p.plainMessage
+        break
       case 'player_info':
         for (const row of p.data) {
           if (row.uuid !== client.uuid) continue
@@ -135,7 +137,7 @@ export async function runModernBot ({
     const start = position
     const before = world.viewMoves
     const corrections = teleports
-    const views = new Set(world.columns.keys())
+    const initialColumns = new Set(world.columns.keys())
     const sprint = actionId => send('entity_action', { entityId, actionId, jumpBoost: 0 })
     if (north) sprint('start_sprinting')
     send('player_input', { inputs: { forward: true, sprint: north } })
@@ -157,7 +159,7 @@ export async function runModernBot ({
     if (north) {
       check(world.viewMoves > before && world.view === chunk(position), 'server view did not follow the sprint')
       await wait('new columns and ground after sprint', () =>
-        [...world.columns.keys()].some(id => !views.has(id)) && below() && below() !== 'air')
+        [...world.columns.keys()].some(id => !initialColumns.has(id)) && below() && below() !== 'air')
     }
     return { from: start, to: position, moved, corrections: teleports - corrections, viewMoves: world.viewMoves - before, blockBelow: below() }
   }
@@ -203,7 +205,7 @@ export async function runModernBot ({
     async chat () {
       const sent = 'refract-' + randomUUID()
       send('chat_message', { message: sent, timestamp: BigInt(Date.now()), salt: 0n, offset: 0, acknowledged: Buffer.alloc(3), checksum: 1 })
-      await wait('chat echo', () => chat?.includes(sent))
+      await wait('own chat echo', () => chat === sent)
       return { sent, received: chat }
     },
     async blocks () {
@@ -277,7 +279,8 @@ export async function runModernBot ({
       return { ...tab }
     },
     async damage () {
-      const before = lowest = health
+      const before = health
+      lowest = before
       const prior = hurts
       command(`damage ${username} 10 minecraft:generic`)
       await wait('health loss', () => lowest < before)
