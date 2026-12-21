@@ -58,7 +58,11 @@ export async function startDisplay ({ width, height, dir, number = 99 }) {
     pointer: (x, y) => { tool('xdotool', ['mousemove', String(Math.round(x)), String(Math.round(y))]) },
     buttonDown: (button) => { tool('xdotool', ['mousedown', String(button)]) },
     buttonUp: (button) => { tool('xdotool', ['mouseup', String(button)]) },
-    windows: () => tool('xdotool', ['search', '--onlyvisible', '--name', 'Minecraft'], { allowFail: true }).split('\n').filter(Boolean),
+    // From the window manager's own list. Only the client opens windows here, and a search by name
+    // does not find the ones 26.3 and newer open.
+    windows: () => tool('xprop', ['-root', '_NET_CLIENT_LIST'], { allowFail: true }).match(/0x[0-9a-f]+/gi) ?? [],
+    /** Every window there is, for when something is wrong with them. */
+    tree: () => tool('xwininfo', ['-root', '-tree'], { allowFail: true }),
     focus: (id) => { tool('xdotool', ['windowactivate', '--sync', id], { allowFail: true }) },
     async stop () {
       await manager.stop(3000)

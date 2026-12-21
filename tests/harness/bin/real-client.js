@@ -90,6 +90,7 @@ async function session ({ installed, version, kind, scenarios, out, work, port, 
     report.error = e.message
     log(`FAIL: ${e.message}`)
     try { display?.shot(path.join(out, 'shots', '99-at-the-failure.png')); report.shots.push('99-at-the-failure.png') } catch {}
+    if (display) fs.writeFileSync(path.join(out, 'windows.txt'), display.tree())
   } finally {
     if (client) {
       for (const file of client.crashes()) {

@@ -69,6 +69,8 @@ export async function vanillaServer ({ port, dir, installed, minor, logFile }) {
     'server-port': port,
     'online-mode': false,
     'enforce-secure-profile': false,
+    // On by default from 26.3.
+    'white-list': false,
     'level-type': minor >= 19 ? 'minecraft\\:flat' : minor >= 16 ? 'flat' : 'FLAT',
     'generate-structures': false,
     gamemode: minor >= 14 ? 'survival' : 0,

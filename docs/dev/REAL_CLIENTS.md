@@ -69,6 +69,7 @@ Each version's folder has `summary.md`, which is also on the run's page, and one
 | `client.log` | Everything the client printed |
 | `server.log` | The server's log, with Refract's [debug summary and trace](DEBUG.md) |
 | `report.json` | Checks, times, warnings, crash reports and translation faults |
+| `windows.txt` | Only after a failure: the windows on the display |
 
 The control joins, chats, walks and stays for 15 seconds on a server of the client's own version. If the
 control did not get in either, the run says nothing about Refract. Warnings
