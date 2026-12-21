@@ -1,6 +1,6 @@
 // Direct online login checks against a local session service, with and without Refract.
 //   node upstream/check-online.mjs --calcite <binary> --calcite-src <checkout> [--task <slot>]
-//        [--bundle build/plugin/refract.calcite] [--trusted] [--expect-mismatch] [--record]
+//        [--bundle build/plugin/refract.calcite] [--trusted] [--expect-mismatch] [--heap-only] [--record]
 //   node upstream/check-online.mjs --legacy-online --calcite <binary> --bundle <path> [--task <slot>]
 //
 // Calcite's 778 and 779 session bots report the expected hasJoined value to the
@@ -178,7 +178,7 @@ async function legacyRefusal (proc, protocol) {
   const reason = r.kicked && JSON.parse(r.kicked)
   check(`${protocol} gets the plugin's online login refusal`,
     r.ended && !r.error && !r.encryptionRequested &&
-    (reason?.text ?? reason) === 'Refract needs a 26.4 or newer client for online authentication.')
+    (reason?.text ?? reason) === 'This server cannot authenticate this client version.')
   check(`${protocol} has no session lookup, profile or play`,
     attempt.count() === 0 && !r.success && !r.states.includes('configuration') &&
     !r.states.includes('play') && !log.includes('UUID of player ') && !log.includes('] logged in'))
@@ -187,12 +187,13 @@ async function legacyRefusal (proc, protocol) {
 if (!fs.existsSync(calcite)) throw new Error('pass --calcite <calcite binary>')
 if (!fs.existsSync(bundle)) throw new Error(`no bundle at ${bundle}: run plugin/build.sh first`)
 
-// A separate opt-in suite for the host and plugin with legacy authentication.
-// The normal probes below continue to require the existing pre-key refusals.
-if (flag('--legacy-online')) {
-  if (flag('--record') || flag('--trusted') || flag('--expect-mismatch') || process.env.REFRACT_EXPLICIT_GRANT === '1') {
-    throw new Error('--legacy-online requires the standard installation and cannot record chart results')
-  }
+const authenticated = {}
+if (flag('--record') && (flag('--heap-only') || flag('--expect-mismatch') || flag('--trusted') || process.env.REFRACT_EXPLICIT_GRANT === '1')) {
+  throw new Error('Only a standard drop-in installation can record online results')
+}
+
+// Check both encrypted admission and rejection before recording a protocol.
+if (!flag('--heap-only') && !flag('--expect-mismatch')) {
   const { startLegacySession } = await import('./legacy-session.mjs')
   const { legacySessionClient } = await import('./legacy-client.mjs')
   const mock = await startLegacySession(ports.spare[0])
@@ -202,6 +203,7 @@ if (flag('--legacy-online')) {
     await withServer({ plugin: true, discovery: local.url }, async proc => {
       check('the plugin loads', proc.lines.some(line => /Loaded plugin refract /.test(line)))
       for (const protocol of [776, 777]) {
+        const start = results.length
         const name = 'Probe' + protocol
         for (const refuse of [true, false]) {
           const attempt = mock.begin(name, refuse)
@@ -229,6 +231,7 @@ if (flag('--legacy-online')) {
             check(tag, false, `${err.message} (${joins} joins, ${lookups} lookups)`)
           }
         }
+        if (results.slice(start).every(Boolean)) authenticated[protocol] = { online: true }
       }
       check('no translation errors or plugin budget faults',
         !proc.lines.some(line => /\[refract\] Translation error|Plugin refract ran (?:out of|over)/.test(line)))
@@ -237,12 +240,14 @@ if (flag('--legacy-online')) {
     await local?.close()
     await mock.close()
   }
-  process.exit(results.every(Boolean) ? 0 : 1)
+  if (flag('--legacy-online')) {
+    if (results.every(Boolean) && flag('--record')) refresh(authenticated)
+    process.exit(results.every(Boolean) ? 0 : 1)
+  }
 }
 
 if (!fs.existsSync(path.join(calciteSrc, 'src', 'rig', 'session.calx'))) throw new Error('pass --calcite-src <calcite checkout>')
 const bots = new Map([778, 779].map(p => [p, sessionBot(calciteSrc, p, { reportAuthentication: true })]))
-const authenticated = {}
 const session = await startSession(ports.spare[0])
 let discovery
 try {
@@ -269,7 +274,11 @@ try {
       const allowed = await join(proc, dir, protocol, 'allow-' + protocol)
       if (accepted(protocol, allowed)) authenticated[protocol] = { online: true }
     }
-    for (const protocol of [776, 777]) await legacyRefusal(proc, protocol)
+    if (flag('--heap-only') || flag('--expect-mismatch')) {
+      for (const protocol of [776, 777]) await legacyRefusal(proc, protocol)
+    }
+    check('no translation errors or plugin budget faults',
+      !proc.lines.some(line => /\[refract\] Translation error|Plugin refract ran (?:out of|over)/.test(line)))
   })
 } finally {
   await discovery?.close()
