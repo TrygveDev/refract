@@ -25,6 +25,8 @@ Connects each bot directly to Calcite with Refract installed.
                        They take the port slots from the given one on. Default 1
   --plugin <path>      default build/plugin/refract.calcite
   --calcite <exe>      default $REF/calcite-server/calcite/calcite[.exe]
+  --budget <ms>        count a call of Refract that takes longer than this as a fault, to see how near it comes to
+                       Calcite's own limits (docs/dev/CALCITE_LIMITS.md)
   --stay <ms>          how long the bot idles in its stay stage, default 20000
   --timeout <ms>       per bot stage, default 20000
   --log-dir <dir>      default tests/harness/.cache/refract-e2e/<time>, one folder per client
@@ -42,6 +44,7 @@ run(async () => {
     'at-once': { type: 'string', default: '1' },
     plugin: { type: 'string' },
     calcite: { type: 'string' },
+    budget: { type: 'string' },
     stay: { type: 'string', default: '20000' },
     timeout: { type: 'string', default: '20000' },
     'log-dir': { type: 'string' },
@@ -69,7 +72,7 @@ run(async () => {
     if (new Set(clients.map(toProtocol)).size !== clients.length) throw new Error('Name each version once with --at-once')
     const slot = slotFor(task)
     const passed = ['translations', 'dig-first', 'no-compression'].filter(name => values[name]).map(name => `--${name}`)
-    if (values.calcite) passed.push('--calcite', values.calcite)
+    for (const name of ['calcite', 'budget']) if (values[name]) passed.push(`--${name}`, values[name])
     fs.mkdirSync(logDir, { recursive: true })
     summary.clients = await sideBySide(clients, atOnce, {
       command: (client, worker, out) => [import.meta.filename, '--slot', String((slot + worker) % SLOTS), '--clients', client, '--plugin', plugin,
@@ -94,6 +97,7 @@ run(async () => {
       plugin,
       task,
       calcite: values.calcite,
+      budgetMs: values.budget,
       logDir: path.join(logDir, attempt === 1 ? String(protocol) : `${protocol}-${attempt}`),
       stages: values.translations
         ? ['login', 'spawn', 'chunks', 'blocks', 'inventory', 'entities', 'container', 'leave']

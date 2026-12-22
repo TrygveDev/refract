@@ -44,6 +44,7 @@ export async function runE2E (opts) {
     log(`starting Calcite on ${port}`)
     backend = await startCalcite({
       port, calcite: opts.calcite, plugin: opts.plugin,
+      capabilities: opts.budgetMs && `[plugins.refract]\ntick-budget-ms = ${Number(opts.budgetMs)}\n`,
       gamemode: 'creative', copyLogTo: logFile, compressionThreshold: opts.compressionThreshold
     })
     if (opts.plugin && !backend.proc.lines.some(l => /Loaded plugin refract /.test(l))) {
