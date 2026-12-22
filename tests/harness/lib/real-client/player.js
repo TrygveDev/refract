@@ -39,6 +39,11 @@ export function slotPoint (display, screen, slot, { rows = 3 } = {}) {
   return [(left + x + 8) * GUI_SCALE, (top + y + 8) * GUI_SCALE]
 }
 
+/** The point so many interface pixels right of and below the middle of the screen. */
+export function fromMiddle (display, [x, y]) {
+  return [display.width / 2 + x * GUI_SCALE, display.height / 2 + y * GUI_SCALE]
+}
+
 export function makePlayer ({ client, server, display, shotsDir, report, log }) {
   const name = client.name
   const y0 = server.feet
@@ -124,19 +129,22 @@ export function makePlayer ({ client, server, display, shotsDir, report, log }) 
       }
       if (wrong.length) throw new Error(`the client and the server disagree: ${wrong.join(', ')}`)
     },
-    /** Clicks a slot of the open window: `times` times in a row, with the key `held` down. */
-    async click (screen, slot, button = 1, { held, times = 1, ...options } = {}) {
-      display.pointer(...slotPoint(display, screen, slot, options))
+    /** Clicks a slot of the open window. */
+    async click (screen, slot, button = 1, options) {
+      await t.clickAt(slotPoint(display, screen, slot, options), button, options)
+    },
+    /** Clicks a point of the screen `times` times in a row, with a key held if `held` names one. */
+    async clickAt (point, button = 1, { held, times = 1 } = {}) {
+      display.pointer(...point)
       await sleep(200)
       if (held) display.keyDown(held)
-      try {
-        for (let n = 0; n < times; n++) {
-          if (n) await sleep(50)
-          display.buttonDown(button)
-          await sleep(n || times > 1 ? 40 : 80)
-          display.buttonUp(button)
-        }
-      } finally { if (held) display.keyUp(held) }
+      for (let n = 0; n < times; n++) {
+        if (n) await sleep(50)
+        display.buttonDown(button)
+        await sleep(times > 1 ? 40 : 80)
+        display.buttonUp(button)
+      }
+      if (held) display.keyUp(held)
       await sleep(400)
     },
     /** Holds a mouse button while the pointer goes over `slots`, which spreads what it carries. */
@@ -145,16 +153,13 @@ export function makePlayer ({ client, server, display, shotsDir, report, log }) 
       display.pointer(...first)
       await sleep(200)
       display.buttonDown(button)
-      try {
-        // The game counts the first slot only once the pointer moves in it.
+      // The game counts the first slot only once the pointer moves in it.
+      for (const point of [[first[0] + 4, first[1] + 4], ...rest]) {
         await sleep(120)
-        display.pointer(first[0] + 4, first[1] + 4)
-        for (const point of rest) {
-          await sleep(120)
-          display.pointer(...point)
-        }
-        await sleep(120)
-      } finally { display.buttonUp(button) }
+        display.pointer(...point)
+      }
+      await sleep(120)
+      display.buttonUp(button)
       await sleep(400)
     },
 
