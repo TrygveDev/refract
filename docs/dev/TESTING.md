@@ -825,8 +825,8 @@ take too long. The report says how many it dropped; on GitHub's machines that ha
 
 The other parts let the plugin fetch its textures from servers that get it wrong, join with bots that accept,
 decline, lose or ignore the pack, try the message on 1.8 (`lib/textures-asked.js`), where five players click in it as a game
-does, the server is started again, and they come back, and join a server that has a pack of its own: there Refract's must come beside it from
-1.21.2 on and not at all up to 1.20.2. On 1.20.3 to 1.21.1 it must come beneath it. The server's changes a stand-in and a block there, and only what
+does, the server is started again, and they come back, and join a server that has a pack of its own: there Refract's must come beneath it from
+1.20.3 on and not at all up to 1.20.2. The server's changes a stand-in and a block there, and only what
 stands on those may lose its look. The same again with a pack that can't be read, which must leave every stand-in. [LEGACY_TEXTURES.md](LEGACY_TEXTURES.md) says what they showed.
 
 ## World gallery
@@ -923,6 +923,9 @@ node tests/harness/bin/texts.js build/xlate 767 --dump dumped     # and writes w
 
 What a player sees of it is in `tests/harness/scenes/newer-texts.json`, and of the answers to commands and of names from the language file in
 `tests/harness/scenes/command-answers.json`, for [Mojang's own client](REAL_CLIENTS.md).
+
+What a client is told its game has is unit-tested through the whole chain (`engine/steps/features_test.calx`). What becomes of a client that isn't
+told is in `tests/harness/scenes/pale-garden.json`, for [Mojang's own client](REAL_CLIENTS.md) 1.21.3.
 
 The tag sweep sends the tags of the committed 26.4.1 capture to every client from 1.13 on and
 looks for what a real client needs of them. From 1.16.2 to 1.18.1 a client disconnects with

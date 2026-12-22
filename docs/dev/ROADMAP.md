@@ -20,13 +20,11 @@ Take an entry out in the pull request that fixes it, and add what you find.
 ### Textures
 
 - **Most newer blocks have no look of their own.** With the texture pack, 1.14.4 shows 242 of the 635 blocks it lacks as themselves,
-  1.16.5 211 of 548, 1.18.2 155 of 413, 1.20.1 95 of 308, 1.21.1 68 of 251, and 1.8 three. 1.9 to 1.13.2 and 1.21.2 to 26.3 show none yet.
-  *Measured.* Which blocks, and why not the others, is in [BLOCK_LOOKS](../BLOCK_LOOKS.md). Next: 1.13 and 1.21.2 to 26.3, then 1.8 to
-  1.12.2.
+  1.16.5 211 of 548, 1.18.2 155 of 413, 1.20.1 95 of 308, 1.21.1 68 of 251, 1.21.11 42 of 145, 26.3 15 of 25, and 1.8 three. 1.9 to 1.13.2 show
+  none yet. *Measured.* Which blocks, and why not the others, is in [BLOCK_LOOKS](../BLOCK_LOOKS.md). Next: 1.13, then 1.8 to 1.12.2.
 - **A block with its own look can be picked as its carrier.** In creative on 1.21.3 and older a middle click on deepslate gives a note
   block, because the game picks by itself. *Read in code.* Start: `engine/steps/s777_778/looks.calx`.
-- **After a plugin's resource pack** players on 1.20.3 to 1.21.1 see stand-ins, because nobody knows which files that pack has. From 1.21.2 on they
-  will too, once the packs there have looks for blocks. Calcite knows the files of the pack it makes from its plugins' assets, and
+- **After a plugin's resource pack** players on 1.20.3 to 26.3 see stand-ins, because nobody knows which files that pack has. Calcite knows the files of the pack it makes from its plugins' assets, and
   could tell. *Read in code.* Start: `OtherPack` in `engine/steps/s777_778/packs.calx`.
 - **One pack out of the server's and Refract's** is the only way on a server with a resource pack of its own up to 1.20.2, where a game holds one. Not built, and the owner hasn't
   said yes to it. What it would win, hide and cost is in [LEGACY_TEXTURES](LEGACY_TEXTURES.md#an-idea-one-pack-out-of-the-servers-and-ours).
@@ -92,6 +90,9 @@ packets. What is left:
   every block clicked with an empty hand and 29 items, does on 1.8.9, 1.12.2, 1.13.2, 1.16.5 and 1.21.1 what it does on 26.4.1
   ([how](TESTING.md#placing-and-using-every-block)). *Verified end to end* with bots; on 1.12.2 and 1.16.5 also with 100 ms of
   latency, but for the clicks with something in the hand.
+  On 1.9.4 and 1.14.4, each gone through once, one case of some 15,700 differs, and why hasn't been looked into: on 1.9.4 a bucket of powder snow
+  does nothing on a chiseled bookshelf, and on 1.14.4 black concrete powder has become concrete after a click on it with an oak sign.
+  1.17.1, 1.19.4 and 1.20.4 are still to be gone through.
 - Known from #147: a hole dug from more than 5.5 blocks away stays open on the client, a sign put back has no text, and a bucket
   emptied under spawn protection can leave water only the client sees. *Read in code.*
 
@@ -148,8 +149,6 @@ out. All *read in the client's files* unless it says otherwise.
   `azalea_root_replaceable`. *Measured* in the packets, the effect in play is not known.
 - **Tags that hold a stand-in**: `mineable/pickaxe` has oak doors in it, `needs_stone_tool` something like it. `s768_769` and
   `s774_775` map their members without the check that `types.tags.members` makes. *Read in code.*
-- **Lines in the client's log**: `Unknown feature flag: minecraft:update_1_21` on 1.19.3 to 1.20.2, and `Received expired chat packet`
-  on 1.19. *Measured*, no effect seen.
 - **Newer clients on an older server** are not supported. Add routes as protocols appear beyond the server. The steps that lead up
   don't make a general implementation.
 - **Many players at once**: joins at the same moment, memory per player and frame times during heavy play are not measured.
