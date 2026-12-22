@@ -15,7 +15,8 @@ All jobs of `ci` start at the same time but the last:
 
 | Job | What | On |
 |---|---|---|
-| Calx | `calx check`, `fmt --check` and `test`, four files at a time (`.github/scripts/calx-ci.sh`) | Linux, Windows |
+| Calx check | `calx check` and `fmt --check`, four files at a time (`.github/scripts/calx-ci.sh`) | Linux, Windows |
+| Calx test | `calx test` for every file with tests, four at a time, on two machines with Linux and three with Windows | Linux, Windows |
 | Plugin | `calx doctor` and the native plugin | Linux, Windows |
 | Every packet on every version | The sweeps over blocks, slots, texts, tags, commands, entities, sounds and the slowest call, and the generated tables, nine programs at a time (`together.sh`) | Linux |
 | Every item (1 to 3) | Every item to a third of the versions and back | Linux |
@@ -24,6 +25,9 @@ All jobs of `ci` start at the same time but the last:
 
 A new check goes where it fits, and into a job of its own when that job would take longer than the others. Take a program that uses one processor
 into the list of `together.sh`. A new push to a pull request stops the run of the one before.
+
+Which machine runs a test file follows from the file's name. To run one machine's share yourself: `calx-ci.sh test 1/3`; without a part it runs
+them all. A test of the harness fails when `ci.yml` leaves a part out. If a test takes more than about ten seconds, name it in `slow` in that script.
 
 To run a part of the item sweep yourself: `item-table.js <xlate> --part 1/3 --out part-1.json`, and `item-table.js --from <folder> --check` for the whole.
 
@@ -37,7 +41,7 @@ its own branch or `main` has stored**, never another branch's. So `main` stores,
 | `calcite-linux-x64-<commit>-<calx>`: the server built at the commit in `plugin/get-sdk.sh` | 35 MB | The job `calcite` of `ci` on `main`, once for each commit. A branch that moves the commit builds its own until it is merged |
 | `calcite-<system>-x64-<release>-<sum>`: a public release | 45 MB | The first run that asks for it. The sum is that of the release's `SHA256SUMS`, so a release made again under its old name is fetched again |
 | `calx-<system>-<calx>`: the compiler | 90 to 140 MB | The first run after `CALX_RELEASE` in `ci.yml` has changed |
-| `calx-build-<system>-<tests, plugin or xlate>-<calx>-<sources>`: what Calx compiled | up to 500 MB | `ci` on `main`, for each push that changes Calx code. Pull requests start from the newest one |
+| `calx-build-<system>-<plugin, xlate or a part of the tests>-<calx>-<sources>`: what Calx compiled | up to 500 MB | `ci` on `main`, for each push that changes Calx code. Pull requests start from the newest one |
 
 After each push to `main` the job `tidy` runs `.github/scripts/tidy-caches.mjs`. It deletes all of Calx's builds but the
 two newest of each system and kind, and every copy a branch keeps of something `main` has. To see what it would delete:

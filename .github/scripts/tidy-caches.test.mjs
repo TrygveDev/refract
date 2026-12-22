@@ -7,10 +7,10 @@ const cache = (ref, key, minute) => ({ id: ++id, ref, key, size_in_bytes: 1, cre
 const [main, pull] = ['refs/heads/main', 'refs/pull/7/merge']
 
 test('of Calx\'s builds only the two newest of each system and kind on main stay', () => {
-  const linux = ['10', '30', '20'].map(m => cache(main, `calx-build-Linux-tests-v1-${m}`, m))
-  const others = [cache(main, 'calx-build-Windows-tests-v1-a', '05'), cache(main, 'calx-build-Linux-xlate-v1-a', '05')]
+  const linux = ['10', '30', '20'].map(m => cache(main, `calx-build-Linux-tests_1_2-v1-${m}`, m))
+  const others = ['Windows-tests_1_2', 'Linux-tests_2_2', 'Linux-xlate'].map(kind => cache(main, `calx-build-${kind}-v1-a`, '05'))
   const before = cache(main, 'calx-build-Linux-v1-a', '58')
-  const branch = cache(pull, 'calx-build-Linux-tests-v1-new', '59')
+  const branch = cache(pull, 'calx-build-Linux-tests_1_2-v1-new', '59')
   assert.deepEqual(unread([...linux, ...others, before, branch]), [linux[0], before, branch])
 })
 

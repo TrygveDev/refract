@@ -1,5 +1,6 @@
 # Runs on every pull request and every push to main:
-#   calx    check, fmt --check and test for engine/, plugin/ and tools/ (xlate and datagen included)
+#   check   calx check and fmt --check for engine/, plugin/ and tools/ (xlate and datagen included)
+#   test    calx test for the same, shared between machines
 #   plugin  the native plugin, on both systems
 #   sweeps, items and items-page: every packet and every item on every version
 #   harness the Node harness's unit tests (not `npm run selftest`, which starts Calcite)
@@ -29,8 +30,8 @@ env:
   CALX_NO_UPDATE_CHECK: "1"
 
 jobs:
-  calx:
-    name: Calx (${{ matrix.os }})
+  check:
+    name: Calx check (${{ matrix.os }})
     runs-on: ${{ matrix.os }}
     timeout-minutes: 30
     strategy:
@@ -43,24 +44,39 @@ jobs:
     steps:
       - uses: actions/checkout@v4
       - uses: ./.github/actions/calx
-        id: calx
-        with:
-          builds: tests
-
-      # The three steps below run even when an earlier one failed, so one run shows every kind of
-      # failure at once.
       - name: calx check
         run: bash .github/scripts/calx-ci.sh check
-
+      # Also when the one above failed, so one run shows every kind of failure at once.
       - name: calx fmt --check
         if: ${{ !cancelled() }}
         run: bash .github/scripts/calx-ci.sh fmt
 
-      # Each file with @test functions, from the repository's root, which is where the tests that
-      # read a file expect to be run.
+  # Each file with @test functions, from the repository's root, which is where the tests that read a file expect to be
+  # run. Windows compiles slower, so it gets more machines.
+  test:
+    name: Calx test (${{ matrix.os }}, ${{ matrix.part }})
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 30
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - { os: ubuntu-latest, part: 1/2 }
+          - { os: ubuntu-latest, part: 2/2 }
+          - { os: windows-latest, part: 1/3 }
+          - { os: windows-latest, part: 2/3 }
+          - { os: windows-latest, part: 3/3 }
+    defaults:
+      run:
+        shell: bash
+    steps:
+      - uses: actions/checkout@v4
+      - uses: ./.github/actions/calx
+        id: calx
+        with:
+          builds: tests ${{ matrix.part }}
       - name: calx test
-        if: ${{ !cancelled() }}
-        run: bash .github/scripts/calx-ci.sh test
+        run: bash .github/scripts/calx-ci.sh test ${{ matrix.part }}
 
       - name: Keep Calx's builds
         if: github.event_name == 'push' && steps.calx.outputs.hit != 'true'
@@ -155,13 +171,16 @@ jobs:
   # Sends every item with its components to every client and back. It keeps four processors busy for two to four minutes,
   # so three machines share the versions. "Every item" in docs/dev/TESTING.md.
   items:
-    name: Every item (${{ matrix.part }} of 3)
+    name: Every item (${{ matrix.part }})
     runs-on: ubuntu-latest
     timeout-minutes: 30
     strategy:
       fail-fast: false
       matrix:
-        part: [1, 2, 3]
+        include:
+          - { number: 1, part: 1/3 }
+          - { number: 2, part: 2/3 }
+          - { number: 3, part: 3/3 }
     steps:
       - uses: actions/checkout@v4
       - uses: ./.github/actions/calx
@@ -177,11 +196,11 @@ jobs:
       - name: Build the translator
         run: calx build --release --fuel tools/xlate/xlate.calx -o "$RUNNER_TEMP/xlate"
       - name: Send every item to these versions and back
-        run: node tests/harness/bin/item-table.js "$RUNNER_TEMP/xlate" --part ${{ matrix.part }}/3 --out "$RUNNER_TEMP/items-${{ matrix.part }}.json"
+        run: node tests/harness/bin/item-table.js "$RUNNER_TEMP/xlate" --part ${{ matrix.part }} --out "$RUNNER_TEMP/items-${{ matrix.number }}.json"
       - uses: actions/upload-artifact@v4
         with:
-          name: items-${{ matrix.part }}
-          path: ${{ runner.temp }}/items-${{ matrix.part }}.json
+          name: items-${{ matrix.number }}
+          path: ${{ runner.temp }}/items-${{ matrix.number }}.json
           if-no-files-found: error
           retention-days: 1
 
@@ -274,7 +293,7 @@ jobs:
 
   tidy:
     name: Throw away old caches
-    needs: [calx, plugin, sweeps, calcite]
+    needs: [test, plugin, sweeps, calcite]
     # Also after a red run: what it left behind takes the same room.
     if: github.event_name == 'push' && !cancelled()
     runs-on: ubuntu-24.04
