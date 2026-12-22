@@ -138,6 +138,7 @@ node tests/harness/bin/reach.js --print tests                         # one fiel
 | `all`, `why` | Whether it is everything, and the reason for each file. When `all` is true the other fields say everything too |
 | `fmt`, `calx`, `tests` | Calx files to format, to check, and with tests to run |
 | `sweeps`, `itemTable`, `sweepVersions` | The programs of `ci`'s "Every packet on every version", whether `item-table.js` is one, and the versions they have to look at |
+| `sweepSome`, `sweepWhole` | The versions a pull request's sweeps look at, none when it is all of them, and the sweeps that see all of them anyhow ([CI.md](CI.md#only-what-a-change-reaches)) |
 | `node`, `harness` | The files with Node tests, and whether there is one |
 | `plugin`, `docs` | Whether the native plugin changes, and whether `compatibility.js --check` has to run |
 | `versions` | The versions of Mojang's client that can notice |
@@ -153,8 +154,8 @@ What a Calx test reads at run time isn't written down. Only two do, and `READS` 
 
 Many tasks run tests on one machine at once, so each gets its own ports. A task name (any
 string, such as `steps/s047-107`) or a slot number picks a slot; a slot is 10 consecutive
-ports, from 30000 up to 48999. That stays below 49152, where Windows and most Linux systems hand
-out ephemeral ports, and never touches 25565.
+ports, from 30000 up to 48999. That stays below 49152, where Windows starts to hand
+out ephemeral ports, and never touches 25565. Linux hands them out from 32768 on, so where many servers run there, pass a slot below 270, as the workflows do.
 
 | Port | Role |
 |---|---|
@@ -751,7 +752,7 @@ with the thirteen stages from `storage` on.
 | `floating-text` | A text display of two lines reaches 1.19.4 and newer as itself. An older client has an invisible stand for each line, with the line as a name that always shows, at the height 1.19.4 draws it. Other text, text that is too wide, a move, a transformation, a ride and the end of it follow. |
 | `displays` | Before 1.19.4 a block display is a stand that wears the block, with the middle where the display has it, also at half the size, moved and turned, and one display carries another. An item display is a dropped item that hovers there. From 1.19.4 on the client has them itself. |
 | `click-areas` | An `interaction` takes both mouse buttons wherever the player aims at it: one block, around a barrier (which would take the click if nothing stood out from it), three by three, as big as a player, and the upper one of two flat buttons. Nothing of it is beside it or above it. An ender pearl in the hand stays there. On a display it goes along, and who sits on it is as high as for the server. Before 1.19.4 the bot aims as that game does, at the entities it has. |
-| `cushion` | A right click on a cushion sits the player down, for the server and the client, the sneak key gets them up, and a hit breaks it. The bot aims at what its version has there: the cushion, an `interaction`, or before 1.19.4 a falling carpet. |
+| `cushion` | A right click on a cushion sits the player down, for the server and the client, the sneak key gets them up, and a hit breaks it. The bot aims at what its version has there: the cushion, an `interaction`, or before 1.19.4 a falling carpet. Sixteen versions from 1.8.9 to 26.3 pass it with 100 ms there and back too (run 51077940422). |
 | `swing` | A second client sees the player's arm move once for a click into the air, a hit, a placed block and a dropped item, and again and again while the player digs. |
 | `mob-names` | 21 mobs, from a cow to a frostbite. One the client lacks comes with its real name, and not as a name that always shows. One it has comes without. A name tag wins, before and after the client meets the mob, and the real name returns when it is taken away. A cow named after a zombie is called that on every version. |
 | `riders` | A chicken on a pig and a cow in a boat sit where they should as they come into view, and again when they have been away. |
@@ -1164,6 +1165,7 @@ minute there. While you work, name the versions you changed and leave the rest t
 ```sh
 node tests/harness/bin/item-table.js build/xlate                                # every client, counts per version
 node tests/harness/bin/item-table.js build/xlate 1.8.9 1.20.4 --variants "plain,in a box" --out build/items.json
+node tests/harness/bin/item-table.js build/xlate 1.8.9 1.20.4 --check           # fails when docs/ITEMS.md says something else of these
 node tests/harness/bin/item-table.js build/xlate --write                        # and docs/ITEMS.md
 ```
 

@@ -9,11 +9,11 @@ import { directClients } from '../lib/compatibility.js'
 import { repoRoot } from '../lib/paths.js'
 import { startProcess } from '../lib/proc.js'
 import { takeTurn } from '../lib/queue.js'
-import { changedFiles, mergeBase, reach, readSources } from '../lib/reach.js'
+import { changedFiles, KINDS, mergeBase, reach, readSources } from '../lib/reach.js'
 import { canPlay, isShort, machinesFor, outcome, secondsFor, shares, stagesFor } from '../lib/round.js'
 import { builtPlugin, calcite, tidy } from '../lib/shared.js'
 import { CLIENTS } from '../lib/survival/parts.js'
-import { ERAS, toProtocol } from '../lib/versions.js'
+import { toProtocol } from '../lib/versions.js'
 
 const USAGE = `usage: node tests/harness/bin/bots.js [<program>] [options of the program] [options]
 
@@ -51,7 +51,7 @@ function given (argv) {
 function versions (asked, program) {
   const all = program === 'survival.js' ? CLIENTS : program === 'refract-e2e.js' ? directClients().map(toProtocol) : null
   if (!asked || asked === 'all') return all ?? []
-  if (asked === 'eras') return ERAS
+  if (asked === 'eras') return KINDS
   if (asked === 'reached') {
     const root = repoRoot()
     const some = reach(changedFiles(root, mergeBase(root)), readSources(root)).versions.map(toProtocol)

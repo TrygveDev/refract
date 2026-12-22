@@ -12,7 +12,7 @@ import { answer } from './calls.js'
 import { sharedRoot, writeWhole } from './shared.js'
 
 const at = (...parts) => path.join(sharedRoot(), 'again', ...parts)
-/** The notes kept under `key`, the newest first: one for each state of the files, as every branch has its own. */
+/** The notes kept under `key`, the newest first: one for each state of the files and of the translator, as every branch has its own. */
 function notesOf (key) {
   const dir = at(key.slice(0, 2))
   let names
@@ -46,9 +46,10 @@ export function noting (xlate, env) {
 
 /**
  * Keeps what a check that passed has written down, under `key`: a sum of what it is, and of the names of the files it hangs on beside the
- * translator, so that a new one is noticed. What was in the files is among the notes, for those it opened and no others. `said` is whatever else is wanted of it. Nothing is kept of one that did something nobody understands here.
+ * translator, so that a new one is noticed. What was in the files is among the notes, for those it opened and no others. Nothing is kept
+ * of one that did something nobody understands here.
  */
-export function remember (key, root, folder, said = {}) {
+export function remember (key, root, folder) {
   const read = (name) => { const dir = path.join(folder, name); return fs.existsSync(dir) ? fs.readdirSync(dir, { withFileTypes: true }).filter(e => e.isFile()).map(e => fs.readFileSync(path.join(dir, e.name), 'utf8')) : [] }
   const notes = read('calls').map(text => JSON.parse(text))
   const calls = notes.flatMap(n => n.calls)
@@ -56,13 +57,13 @@ export function remember (key, root, folder, said = {}) {
   const opened = new Set(read('reads').flatMap(text => text.split('\n').slice(1).filter(Boolean)))
   const files = Object.fromEntries([...opened].map(file => [file, sumOfFile(path.join(root, file))]))
   for (const { input } of calls) if (fs.existsSync(inputFile(input))) now(inputFile(input)); else writeWhole(inputFile(input), fs.readFileSync(path.join(folder, 'calls', 'inputs', input)))
-  const state = crypto.createHash('sha256').update(JSON.stringify(files)).digest('hex').slice(0, 16)
-  writeWhole(at(key.slice(0, 2), `${key}.${state}.json`), JSON.stringify({ files, calls, said }))
+  const state = crypto.createHash('sha256').update(JSON.stringify([files, calls])).digest('hex').slice(0, 16)
+  writeWhole(at(key.slice(0, 2), `${key}.${state}.json`), JSON.stringify({ files, calls }))
   return true
 }
 
-/** What was kept under `key` with the files as they are, whether or not the answers still are the same, or null. */
-export const asked = (key, root) => notesOf(key).find(n => sameFiles(root, n.files) && n.calls.every(c => fs.existsSync(inputFile(c.input)))) ?? null
+/** What was kept under `key` with the files as they are, whether or not the answers still are the same. A few, the newest first. */
+export const asked = (key, root) => notesOf(key).filter(n => sameFiles(root, n.files) && n.calls.every(c => fs.existsSync(inputFile(c.input)))).slice(0, 5)
 
 /** One question again. */
 function ask (xlate, { args, input, heard }) {
@@ -83,20 +84,22 @@ function ask (xlate, { args, input, heard }) {
   })
 }
 
-/** What was kept of the check when `xlate` still gives each of its answers and its files are the same, else null. */
+/** Whether `xlate` gives the answers with which the check passed some time, all of one time. */
 export async function sameAnswers (key, root, xlate, atOnce = 2) {
-  const notes = asked(key, root)
-  if (!notes) return null
-  const waiting = [...notes.calls]
-  let same = true
-  await Promise.all(Array.from({ length: Math.min(atOnce, waiting.length) }, async () => {
-    while (same && waiting.length) {
-      const call = waiting.shift()
-      now(inputFile(call.input))
-      if (await ask(xlate, call) !== call.answer) same = false
-    }
-  }))
-  if (!same) return null
-  now(notes.file)
-  return notes
+  // Two notes ask much the same, so each question is asked once.
+  const said = new Map()
+  const heard = (call) => {
+    const question = JSON.stringify([call.args, call.input, call.heard])
+    if (!said.has(question)) { now(inputFile(call.input)); said.set(question, ask(xlate, call)) }
+    return said.get(question)
+  }
+  for (const { file, calls } of asked(key, root)) {
+    const waiting = [...calls]
+    let same = true
+    await Promise.all(Array.from({ length: Math.min(atOnce, waiting.length) }, async () => {
+      while (same && waiting.length) { const call = waiting.shift(); if (await heard(call) !== call.answer) same = false }
+    }))
+    if (same) { now(file); return true }
+  }
+  return false
 }

@@ -18,9 +18,9 @@ import { asked, noting, remember, sameAnswers } from '../lib/again.js'
 import { repoRoot } from '../lib/paths.js'
 import { startProcess } from '../lib/proc.js'
 import { takeTurn } from '../lib/queue.js'
-import { ASKS_ALL, changedFiles, graph, mergeBase, needs, reach, readSources } from '../lib/reach.js'
+import { ASKS_ALL, changedFiles, graph, KINDS, mergeBase, needs, reach, readSources } from '../lib/reach.js'
 import { bash, calx, calxRelease, hasPassed, passedBefore, sumOf, tidy, unchanged } from '../lib/shared.js'
-import { ERAS, PROTOCOLS, toProtocol } from '../lib/versions.js'
+import { toProtocol } from '../lib/versions.js'
 
 const { values } = parseArgs({
   options: {
@@ -96,8 +96,7 @@ for (const file of nearest(answer.node)) add(tests, `node --test ${file}`, node(
 if (answer.docs) add(tests, 'compatibility.js --check', node('tests/harness/bin/compatibility.js', '--check'), 'tests/harness/bin/compatibility.js')
 
 // One of each kind of client first.
-const erasFirst = (protocols) => protocols.filter(p => p !== 779).sort((a, b) => ERAS.includes(b) - ERAS.includes(a) || a - b)
-const reached = erasFirst(answer.sweepVersions.map(toProtocol))
+const reached = answer.sweepVersions.map(toProtocol).filter(p => p !== 779).sort((a, b) => KINDS.includes(b) - KINDS.includes(a) || a - b)
 const xlate = path.join(root, 'build', 'check', process.platform === 'win32' ? 'xlate.exe' : 'xlate')
 const build = { name: 'xlate', command: exe, args: ['build', '--no-line', '--release', '--fuel', 'tools/xlate/xlate.calx', '-o', xlate] }
 const program = (name) => `tests/harness/bin/${name}.js`
@@ -105,9 +104,13 @@ const bare = answer.sweeps.filter(s => s !== 'refract_datagen')
 for (const name of bare.filter(s => PAGES.includes(s))) add(sweeps, `${name}.js --check`, { ...node(program(name), '--check'), xlate: true }, program(name))
 // Each version by itself, so that all processors have something to do, and so that one whose answers have changed doesn't make the others run.
 for (const protocol of reached) for (const name of bare.filter(s => !PAGES.includes(s))) add(sweeps, `${name}.js ${protocol}`, { ...node(program(name), String(protocol)), xlate: true }, program(name))
-// The page of all items has every version in it, so what the change doesn't reach is asked too.
-if (answer.itemTable) for (const protocol of erasFirst(PROTOCOLS)) add(sweeps, `item-table.js ${protocol}`, { ...node(program('item-table'), String(protocol)), xlate: true, report: true }, program('item-table'))
-const page = { name: 'docs/ITEMS.md', ...node(program('item-table')), files: filesOf(program('item-table')).files, key: sumOf(root, [], [filesOf(program('item-table')).sum, 'docs/ITEMS.md']) }
+if (answer.itemTable) {
+  const table = program('item-table')
+  // A version compares what the page says of it. When the page or what makes it has changed, all of it is made again.
+  const own = needs(table, users, { translator: false })
+  if (values.all || changed.some(f => own.has(f))) add(sweeps, 'item-table.js --check', { ...node(table, '--check', '--jobs', '8'), xlate: true }, table)
+  else for (const protocol of reached) add(sweeps, `item-table.js ${protocol} --check`, { ...node(table, String(protocol), '--check'), xlate: true }, table)
+}
 if (answer.sweeps.includes('refract_datagen')) {
   add(sweeps, 'refract_datagen --check', { command: exe, args: ['run', '--no-line', 'tools/datagen/refract_datagen.calx', '--', '--minecraft-data', 'tests/harness/node_modules/minecraft-data/minecraft-data', '--check'] }, 'tools/datagen/refract_datagen.calx')
 }
@@ -130,8 +133,8 @@ async function room () {
   begun.push(Date.now())
 }
 /** Runs one program. It ends when this one does, however that comes. */
-async function run ({ command, args, xlate: needsXlate }, { instead, more = [], its = env } = {}) {
-  const given = [...(instead ?? args), ...more]
+async function run ({ command, args, xlate: needsXlate }, { instead, its = env } = {}) {
+  const given = [...(instead ?? args)]
   // The sweeps take the translator first and what they are to do with it after that.
   if (needsXlate) given.splice(1, 0, xlate)
   await room()
@@ -147,14 +150,12 @@ async function run ({ command, args, xlate: needsXlate }, { instead, more = [], 
 /** A sweep, unless the translator answers what it did when the sweep last passed. */
 async function sweep (one) {
   const started = Date.now()
-  const before = values.again ? null : await sameAnswers(one.again, root, xlate)
-  if (before) return { ok: true, same: true, text: '', seconds: (Date.now() - started) / 1000 }
+  if (!values.again && await sameAnswers(one.again, root, xlate)) return { ok: true, same: true, text: '', seconds: (Date.now() - started) / 1000 }
   if (stopped()) return { ok: false, text: '' }
   const { folder, env: its } = noting(xlate, env)
   try {
-    const report = path.join(folder, 'report.json')
-    const result = await run(one, { its, more: one.report ? ['--out', report] : [] })
-    if (result.ok && unchanged(root, one.files)) remember(one.again, root, folder, one.report ? { report: fs.readFileSync(report, 'utf8') } : {})
+    const result = await run(one, { its })
+    if (result.ok && unchanged(root, one.files)) remember(one.again, root, folder)
     return result
   } finally { fs.rmSync(folder, { recursive: true, force: true }) }
 }
@@ -232,18 +233,8 @@ const told = setInterval(() => {
   const done = count.ran + count.same
   console.log(`${done} of ${todo.length} after ${Math.round((Date.now() - began) / 1000)} s${running.size ? `, ${running.size} at a time` : ', waiting for a turn'}`)
 }, 30000)
-const turn = todo.filter(one => !one.again || !asked(one.again, root)).length > SHORT ? await takeTurn() : null
+const turn = todo.filter(one => !one.again || !asked(one.again, root).length).length > SHORT ? await takeTurn() : null
 await runAll(todo, jobs)
-if (answer.itemTable && !stopped() && !(passedBefore(page.key) && !values.again)) {
-  // The reports of all versions, those of this time and those that would have been the same, make the page again.
-  const folder = fs.mkdtempSync(path.join(os.tmpdir(), 'refract-items-'))
-  const reports = sweeps.filter(s => s.report).map(s => asked(s.again, root)?.said.report)
-  if (reports.every(Boolean)) {
-    for (const [i, report] of reports.entries()) fs.writeFileSync(path.join(folder, `${i}.json`), report)
-    await runAll([{ ...page, args: [...page.args, '--from', folder, '--check'] }], 1)
-  } else { count.undone++; console.log('docs/ITEMS.md was not compared: not every version has a report') }
-  fs.rmSync(folder, { recursive: true, force: true })
-}
 clearInterval(told)
 turn?.giveBack()
 tidy()

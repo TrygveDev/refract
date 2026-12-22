@@ -6,9 +6,10 @@ import fs from 'node:fs'
 import { registerHooks, syncBuiltinESMExports } from 'node:module'
 import path from 'node:path'
 import { fileURLToPath } from 'node:url'
+import { threadId } from 'node:worker_threads'
 
 const folder = process.env.REFRACT_READS
-const root = path.join(import.meta.dirname, '..', '..', '..')
+const root = process.env.REFRACT_READS_ROOT ?? path.join(import.meta.dirname, '..', '..', '..')
 const inRepository = (file) => {
   const at = path.relative(root, path.resolve(file)).replaceAll('\\', '/')
   return at.startsWith('..') || path.isAbsolute(at) || /(^|\/)(node_modules|\.cache|\.git)\//.test(at) ? null : at
@@ -38,6 +39,6 @@ if (folder && check) {
   process.on('exit', () => {
     if (!seen.size) return
     fs.mkdirSync(folder, { recursive: true })
-    fs.writeFileSync(path.join(folder, `${process.pid}-${Date.now()}.txt`), [check, ...seen, ''].join('\n'))
+    fs.writeFileSync(path.join(folder, `${process.pid}-${threadId}-${Date.now()}.txt`), [check, ...seen, ''].join('\n'))
   })
 }
