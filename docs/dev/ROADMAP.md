@@ -123,7 +123,8 @@ out. All *read in the client's files* unless it says otherwise.
 - **Not shown at all**: cushions before 26.3.
   An ominous item spawner is an armour stand up to 1.20.4, which it should not be. *Measured.*
 - **A thrown potion can lose its colour** on 1.9 to 1.9.4. Vanilla has the same fault.
-- **Not looked at**: the wood of a boat in Mojang's own client, and hitting a mob with Mojang's own 1.8.9.
+- **Wind charges burn** from 1.8 to 1.20.2, where they are small fireballs. They fly as they should. *Seen in Mojang's client.* A snowball would look
+  right, but it falls on 1.8 and 1.9, which have no gravity to switch off.
 
 ### Interface
 
