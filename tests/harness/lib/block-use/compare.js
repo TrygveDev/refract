@@ -5,7 +5,8 @@ const same = (a, b) => JSON.stringify(a ?? null) === JSON.stringify(b ?? null)
 // What the second click of `place`, on the block just placed, can change: the block and those around it.
 const AGAIN = new Set(['0,0,-2', '0,0,-1', '0,0,-3', '0,1,-2', '0,-1,-2', '1,0,-2', '-1,0,-2'])
 const without = o => Object.fromEntries(Object.entries(o ?? {}).filter(([k]) => !AGAIN.has(k)))
-const sorted = o => Object.fromEntries(Object.entries(o ?? {}).sort(([a], [b]) => a < b ? -1 : 1))
+/** The changes in one order, whichever came first. */
+export const sorted = o => Object.fromEntries(Object.entries(o ?? {}).sort(([a], [b]) => a < b ? -1 : 1))
 
 /** The block and the side a click met, or null. */
 export const met = click => click?.hit?.split(' ').slice(0, 2).join(' ') ?? null

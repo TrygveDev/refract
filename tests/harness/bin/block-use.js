@@ -8,7 +8,7 @@ import { cacheRoot, repoRoot } from '../lib/paths.js'
 import { taskFrom } from '../lib/ports.js'
 import { gameVersionOf, toProtocol } from '../lib/versions.js'
 import { HELD, blocks, placing } from '../lib/block-use/plan.js'
-import { compareUse, differing, met, metAhead } from '../lib/block-use/compare.js'
+import { compareUse, differing, met, metAhead, sorted } from '../lib/block-use/compare.js'
 import { readFacts, runBlockUse } from '../lib/block-use/run.js'
 
 const USAGE = `usage: node bin/block-use.js --task <name> --facts <folder>[,<folder>] --reference <file> --clients <a,b,...> [options]
@@ -70,9 +70,9 @@ run(async () => {
     if (own) {
       for (const [key, r] of Object.entries(report.results)) {
         const before = known[key]
-        const same = !before?.changes || JSON.stringify([before.changes, before.left, before.spent, before.window, before.heard]) === JSON.stringify([r.changes ?? {}, r.left, r.click?.spent, r.click?.window, r.click?.heard])
+        const same = !before?.changes || JSON.stringify([sorted(before.changes), before.left, before.spent, before.window, before.heard]) === JSON.stringify([sorted(r.changes), r.left, r.click?.spent, r.click?.window, r.click?.heard])
         known[key] = {
-          changes: r.changes ?? {}, again: r.clicks && met(r.clicks.again), met: r.click && metAhead(r), left: r.left, spent: r.click?.spent, window: r.click?.window, heard: r.click?.heard, start: r.start,
+          changes: sorted(r.changes), again: r.clicks && met(r.clicks.again), met: r.click && metAhead(r), left: r.left, spent: r.click?.spent, window: r.click?.window, heard: r.click?.heard, start: r.start,
           acts: !!(r.changes && Object.keys(r.changes).length) || r.click?.window || undefined, varies: !same || before?.varies || undefined
         }
       }
