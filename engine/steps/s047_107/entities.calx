@@ -25,9 +25,6 @@ fn coords(entity: Entity, w: mut Writer) {
     w.i32(i32.wrap(entity.z >> 7))
 }
 
-/// The boat among the objects.
-const BOAT: i32 = -1
-
 // The yaw 1.8 draws `entity` with. A boat of 1.9 points where a player with its yaw looks. In 1.8 the yaw is that of its
 // stern, counted from east: the rider sits 0.4 that way (`EntityBoat.updateRiderPosition`, 1.8.9 jar).
 fn heading(entity: Entity) -> u8 {
@@ -227,7 +224,7 @@ fn relative(ctx: mut Ctx<Store>, id: i32, before: Entity, after: Entity, ground:
     var w = Writer.new()
     w.varint(id)
     for delta in moved(before, after) { w.i8(i8.wrap(delta)) }
-    w.u8(after.yaw)
+    w.u8(heading(after))
     w.u8(after.pitch)
     w.bool(ground)
     ctx.to_client("entity_move_look", w)

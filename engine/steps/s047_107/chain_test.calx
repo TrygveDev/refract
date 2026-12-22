@@ -260,9 +260,9 @@ fn local_passenger_has_priority_and_dismount_stops_boat_input() ! Error {
     // An absolute place near by comes as a relative move, which the client glides to. One further off can't.
     let near = "013ff0000000000000bff00000000000000000000000000000400001"
     _ = t.clientbound(0x4a, from_hex(near), mut out)
-    client(out, 23, "0120e000400001")
+    client(out, 23, "0120e000000001")
     _ = t.clientbound(0x4a, from_hex("014059000000000000bff00000000000000000000000000000400001"), mut out)
-    client(out, 24, "0100000c80ffffffe000000000400001")
+    client(out, 24, "0100000c80ffffffe000000000000001")
     _ = t.clientbound(0x40, from_hex("0100"), mut out)
     client(out, 27, "0000007bffffffff00")
     _ = t.serverbound(12, from_hex("000000003f80000000"), mut out)

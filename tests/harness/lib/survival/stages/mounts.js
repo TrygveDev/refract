@@ -62,7 +62,9 @@ export default {
         const from = await where()
         const mine = await mounts.drive(id, { forward: true }, { ticks: TICKS, rest: REST, held: stick })
         await ctx.idle(300)
-        const to = await where()
+        let to = await where()
+        // A cart rolls on, and is somewhere else by the time the client hears of it.
+        if (rails) await ctx.until(async () => { const last = to; to = await where(); await ctx.idle(200); return Math.abs(to.z - last.z) < 0.01 }, 6000)
         const client2 = mine ?? mounts.position(id)
         row.went = round(to.z - from.z)
         row.apart = round(Math.hypot(to.x - client2.x, to.y - client2.y, to.z - client2.z))
