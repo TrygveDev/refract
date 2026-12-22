@@ -42,6 +42,8 @@ What each version was tested with, and which ones were played in Mojang's own ga
 - **1.8** shows one rider on a mount, and can't steer with elytra.
 - **Small blocks shown as something you can walk through**, such as a lantern shown as a torch up to 1.13.2: players who walk into one are put back.
 - **Up to 1.18.2 such a block breaks at one click** for the player, and comes back until the server is through with it.
+- **On a slow connection** a stack can jump back for a moment while a player on 1.16.5 or older clicks quickly. From 1.21.5 on this happens with items shown
+  as another one.
 - **Not tried yet**: many players at once, and real accounts on more than four versions. Online login on the others was tested with
   a login service of our own.
 

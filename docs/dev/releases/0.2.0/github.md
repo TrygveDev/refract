@@ -42,6 +42,7 @@ Update Calcite first, then replace the file in the same way. Your world and your
 - **1.16.5 and older**: a stack could stay on the cursor after quick clicks.
 - **Thrown out of the game**: by a brown mooshroom, a croaking frog, a sitting camel or a breeze in sight, by some death messages, by a chest of full shulker boxes, for knowing nearly every recipe, or for being an operator.
 - **Holes in the world** on 26.2 and older, where very many kinds of blocks were close together.
+- **Sounds**: many were the click of a button, another sound or nothing on older versions. Whoever's game has a sound now hears that one.
 - **Wind charges** burned like fireballs up to 1.20.2. From 1.10 on they are white and without fire now; 1.8 to 1.9.4 still show a burning one.
 - **Colors** of names, teams, item lore, wolves, arrows, shields and boats on many older versions.
 
@@ -54,6 +55,7 @@ Update Calcite first, then replace the file in the same way. Your world and your
 - Many newer blocks, and all newer mobs, are still shown as the closest old one.
 - On a server with a resource pack of its own, players on 1.20.2 and older get yours alone.
 - With Velocity, 1.8 to 1.12.2 can't join, and the textures need one setting.
+- On a slow connection a stack can jump back for a moment while a player on 1.16.5 or older clicks quickly. From 1.21.5 on this happens with items shown as another one.
 - On a very busy machine Calcite can stop a call of Refract's that takes too long, and one player then loses the connection. We saw it once in an evening with ten players, on 1.21.1. They can join again.
 - On a slow server the first start may log one line about a time budget while the packs are made. It goes on by itself.
 
