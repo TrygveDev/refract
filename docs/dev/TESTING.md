@@ -916,7 +916,8 @@ node tests/harness/bin/texts.js build/xlate 1.20.6 1.21.10
 node tests/harness/bin/texts.js build/xlate 767 --dump dumped     # and writes what arrived, for tools/texts/ask.mjs
 ```
 
-What a player sees of it is in `tests/harness/scenes/newer-texts.json`, for [Mojang's own client](REAL_CLIENTS.md).
+What a player sees of it is in `tests/harness/scenes/newer-texts.json`, and of the answers to commands and of names from the language file in
+`tests/harness/scenes/command-answers.json`, for [Mojang's own client](REAL_CLIENTS.md).
 
 The tag sweep sends the tags of the committed 26.4.1 capture to every client from 1.13 on and
 looks for what a real client needs of them. From 1.16.2 to 1.18.1 a client disconnects with
