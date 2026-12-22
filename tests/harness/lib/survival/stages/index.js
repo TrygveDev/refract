@@ -18,6 +18,7 @@ import swing from './swing.js'
 import mobNames from './mob-names.js'
 import mobLooks from './mob-looks.js'
 import floatingText from './floating-text.js'
+import riders from './riders.js'
 import fastClicks from './fast-clicks.js'
 import sneak from './sneak.js'
 import effects from './effects.js'
@@ -45,6 +46,7 @@ import smithing from './smithing.js'
 import closing from './closing.js'
 import pockets from './pockets.js'
 import bundle from './bundle.js'
+import holding from './holding.js'
 import creative from './creative.js'
 
 export const STAGES = [
@@ -74,6 +76,7 @@ export const STAGES = [
   mobNames,
   mobLooks,
   floatingText,
+  riders,
   scoreboard,
   protectedArea,
   stonecutter,
@@ -93,5 +96,6 @@ export const STAGES = [
   closing,
   pockets,
   bundle,
+  holding,
   creative
 ]
