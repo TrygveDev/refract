@@ -18,6 +18,10 @@ import wire.{MAX_STRING, Writer}
 pub enum Phase {
     /// No pack, or the client didn't take it.
     Off
+    /// Only on 1.8, whose players decide in the chat: the host is to be asked with the first chunks what this
+    /// one decided, and has been asked.
+    Unasked
+    Asked
     /// To be offered with the first chunks.
     Due
     /// Offered, not answered yet.
@@ -31,6 +35,9 @@ pub struct Look {
     pub phase: Phase = Phase.Off
     /// The server, or another plugin, sent a pack of its own.
     pub others: bool = false
+    /// The player decides in the chat (`invite`), and has just clicked, so they are waiting to hear.
+    pub invited: bool = false
+    pub clicked: bool = false
     // The block states as they were before `dress`, to go back to.
     plain: List<(i32, i32)> = []
 }

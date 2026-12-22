@@ -4,7 +4,16 @@
 ///
 /// 1.8 has a setting of its own, off unless the operator turns it on: 1.8.7 to 1.8.9 crash when a
 /// player accepts a server's pack and the game folder has no `server-resource-packs` in it. All of
-/// 1.8 has one protocol, so a server can't tell those three from the rest.
+/// 1.8 has one protocol, so a server can't tell those three from the rest. With that setting off
+/// each player decides, in the chat (`invite`), and the host remembers what they said (`Ctx.remember`):
+///
+/// | Remembered | What the player gets at the next join |
+/// |---|---|
+/// | nothing | the message |
+/// | `yes`: the game had the pack last time | the offer |
+/// | `trying`: it was offered, and the game never said it had it | the message, which says that the game closed. A game that crashes must not be offered the pack again at every join |
+/// | `hand` and a SHA-1: they put that pack in themselves | its look, or the message if the pack is another by now |
+/// | `no` | nothing |
 ///
 /// The offer goes out with the server's first chunks. By then a server or plugin with a pack of its
 /// own has sent it: Calcite sends the server's in configuration and its plugins' right after
@@ -19,7 +28,8 @@ module steps.s777_778.packs
 
 import nbt.tag.{Form, write}
 import std.nbt.{Tag}
-import step.{Ctx, Handler}
+import step.{Ctx, Handler, MEMORY}
+import steps.s777_778.invite
 import steps.s777_778.looks.{ItemLooks, Phase}
 import steps.s777_778.store.{Store}
 import textures.looks.{looks_for, pack_for}
@@ -36,11 +46,21 @@ pub const PACK: Uuid = Uuid { most: 0x5E7A0C1B6F2D4E83, least: -0x5B2C7D1E4F3A6B
 
 // `ServerboundResourcePackPacket.Action`: loaded, declined, failed, accepted, downloaded...
 const LOADED: i32 = 0
+const DECLINED: i32 = 1
 const ACCEPTED: i32 = 3
 const DOWNLOADED: i32 = 4
 
 /// What goes on to the client while it decides: what keeps the connection, and the packs.
 const THROUGH: str = "keep_alive ping kick_disconnect add_resource_pack remove_resource_pack chunk_batch_start"
+
+// The same while the host is asked what it remembers: its answer is a `custom_payload` too.
+const THROUGH_ASKED: str = "keep_alive ping kick_disconnect add_resource_pack remove_resource_pack chunk_batch_start custom_payload"
+
+// What the host remembers about a player on 1.8.
+const YES: str = "yes"
+const TRYING: str = "trying"
+const HAND: str = "hand"
+const NO: str = "no"
 
 const PROMPT: str = "This server can show you newer blocks and items as they really look, with a small resource pack. You can play without it."
 
@@ -51,36 +71,144 @@ pub fn setting_for(client: i32) -> str {
 
 /// After `login`: whether there is a pack to offer.
 pub fn joined(ctx: mut Ctx<Store>) {
-    if ctx.store.look.phase != Phase.Off or ctx.store.look.others or not ctx.flag(setting_for(ctx.words.client)) {
+    let offered = ctx.flag(setting_for(ctx.words.client))
+    let invited = not offered and ctx.words.client == V1_8 and ctx.flag("newer_textures_1_8_message")
+    if ctx.store.look.phase != Phase.Off or not (offered or invited) {
         return
     }
     if pack_for(ctx.words.client) == none or ctx.pack_url().is_empty() {
         return
     }
-    ctx.store.look.phase = Phase.Due
-    ctx.hold(THROUGH)
+    ctx.store.look.invited = invited
+    if ctx.store.look.others {
+        return
+    }
+    ctx.store.look.phase = if invited { Phase.Unasked } else { Phase.Due }
+    ctx.hold(if invited { THROUGH_ASKED } else { THROUGH })
 }
 
-/// `chunk_batch_start`: the offer, if it is due.
+/// `chunk_batch_start`: the offer, if it is due. The player is in the server's world by now, so the host
+/// can say what it remembers about them.
 pub struct Offer {}
 
 impl Handler<Store> for Offer {
     fn run(ctx: mut Ctx<Store>) ! Error {
         ctx.pass()
-        if ctx.store.look.phase != Phase.Due {
+        if ctx.store.look.phase == Phase.Due {
+            offer(mut ctx)
+        } else if ctx.store.look.phase == Phase.Unasked {
+            ctx.store.look.phase = Phase.Asked
+            ctx.recall()
+        }
+    }
+}
+
+fn offer(ctx: mut Ctx<Store>) {
+    let pack = pack_for(ctx.words.client) else return
+    var w = Writer.new()
+    w.uuid(PACK)
+    w.string(ctx.pack_url(), MAX_STRING)
+    w.string(pack.sha1, 40)
+    // Not required, and why.
+    w.bool(false)
+    w.present(true)
+    write(mut w, Form.Nameless, some(Tag.String(String(PROMPT))))
+    ctx.to_client("add_resource_pack", w)
+    ctx.store.look.phase = Phase.Offered
+    if ctx.store.look.invited {
+        ctx.remember(String(TRYING))
+    }
+}
+
+/// `custom_payload`: what the host remembers about the player, if it is that.
+pub struct Memory {}
+
+impl Handler<Store> for Memory {
+    fn run(ctx: mut Ctx<Store>) ! Error {
+        if (try ctx.r.string(MAX_STRING)) != MEMORY {
+            ctx.pass()
             return
         }
-        let pack = pack_for(ctx.words.client) else return
+        let said = try ctx.r.string(MAX_STRING)
+        if ctx.store.look.phase != Phase.Asked {
+            return
+        }
+        if said == YES {
+            offer(mut ctx)
+            return
+        }
+        if said == by_hand(ctx.words.client) {
+            finish(mut ctx, true)
+            return
+        }
+        finish(mut ctx, false)
+        if said.is_empty() {
+            tell(mut ctx, invite.invitation())
+        } else if said == TRYING {
+            tell(mut ctx, invite.cut_short())
+        } else if said.starts_with(HAND) {
+            tell(mut ctx, invite.out_of_date())
+        }
+    }
+}
+
+// What is remembered about a player who has put the pack of today in themselves.
+fn by_hand(client: i32) -> String {
+    let pack = pack_for(client) else return String()
+    return "{HAND} {pack.sha1}"
+}
+
+/// `chat_command` and `chat_command_signed`: a click on one of `invite`'s buttons, or the same typed. It ends
+/// here: to the server there is no such command.
+pub struct Click {}
+
+impl Handler<Store> for Click {
+    fn run(ctx: mut Ctx<Store>) ! Error {
+        let line = try ctx.r.string(MAX_STRING)
+        if not ctx.store.look.invited or (line != invite.COMMAND and not line.starts_with("{invite.COMMAND} ")) {
+            ctx.pass()
+            return
+        }
+        let word = line[invite.COMMAND.len()..].copy().trim()
+        let phase = ctx.store.look.phase
+        if ctx.store.look.others {
+            tell(mut ctx, invite.others())
+        } else if word == invite.FOLDER {
+            tell(mut ctx, invite.folder())
+        } else if word == invite.DOWNLOAD {
+            let lines = invite.download(ctx.pack_url())
+            tell(mut ctx, lines)
+        } else if word == invite.NO {
+            // The game keeps a pack it has until the player leaves, and so does its look.
+            ctx.remember(String(NO))
+            tell(mut ctx, invite.refused())
+        } else if word == invite.HAND {
+            let what = by_hand(ctx.words.client)
+            ctx.remember(what)
+            if phase != Phase.On {
+                wear(mut ctx)
+            }
+            tell(mut ctx, invite.done())
+        } else if word == invite.ON {
+            if phase == Phase.On {
+                tell(mut ctx, invite.already())
+            } else if phase != Phase.Offered {
+                ctx.store.look.clicked = true
+                offer(mut ctx)
+            }
+        } else {
+            tell(mut ctx, invite.invitation())
+        }
+    }
+}
+
+fn tell(ctx: mut Ctx<Store>, lines: List<Tag>) {
+    for line in lines {
         var w = Writer.new()
-        w.uuid(PACK)
-        w.string(ctx.pack_url(), MAX_STRING)
-        w.string(pack.sha1, 40)
-        // Not required, and why.
+        write(mut w, Form.Nameless, some(line.copy()))
+        // In the chat, not over the hotbar.
         w.bool(false)
-        w.present(true)
-        write(mut w, Form.Nameless, some(Tag.String(String(PROMPT))))
-        ctx.to_client("add_resource_pack", w)
-        ctx.store.look.phase = Phase.Offered
+        ctx.to_client("system_chat", w)
     }
 }
 
@@ -111,7 +239,25 @@ impl Handler<Store> for Answer {
             return
         }
         finish(mut ctx, action == LOADED)
+        if ctx.store.look.invited {
+            settle(mut ctx, action)
+        }
     }
+}
+
+// What the game made of the pack its player wanted: remembers it, and tells one who clicked just now.
+fn settle(ctx: mut Ctx<Store>, action: i32) {
+    ctx.remember(String(if action == DECLINED { NO } else { YES }))
+    if action == LOADED {
+        if ctx.store.look.clicked {
+            tell(mut ctx, invite.done())
+        }
+    } else if action != DECLINED {
+        tell(mut ctx, invite.failed())
+    } else if ctx.store.look.clicked {
+        tell(mut ctx, invite.declined())
+    }
+    ctx.store.look.clicked = false
 }
 
 // Ends the offer: from here on the connection gets the pack's look, or the usual one.
@@ -120,11 +266,7 @@ fn finish(ctx: mut Ctx<Store>, loaded: bool) {
         return
     }
     if loaded {
-        ctx.store.look.phase = Phase.On
-        let looks = looks_for(ctx.words.client)
-        ctx.store.look.dress(mut ctx.store.down.maps.ids.states, looks.states)
-        ctx.store.down.looks = some(ItemLooks.of(looks))
-        ctx.store.up.looks = some(ItemLooks.of(looks))
+        wear(mut ctx)
     } else {
         ctx.store.look.phase = Phase.Off
         ctx.store.look.undress(mut ctx.store.down.maps.ids.states)
@@ -132,4 +274,12 @@ fn finish(ctx: mut Ctx<Store>, loaded: bool) {
         ctx.store.up.looks = none
     }
     ctx.release()
+}
+
+fn wear(ctx: mut Ctx<Store>) {
+    ctx.store.look.phase = Phase.On
+    let looks = looks_for(ctx.words.client)
+    ctx.store.look.dress(mut ctx.store.down.maps.ids.states, looks.states)
+    ctx.store.down.looks = some(ItemLooks.of(looks))
+    ctx.store.up.looks = some(ItemLooks.of(looks))
 }
