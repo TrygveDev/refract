@@ -20,7 +20,7 @@ export function compareUse (reference, results) {
       const names = o => Object.values(o).map(s => s.replace(/\[.*/, '')).sort()
       const kind = !i.length ? 'nothing happens' : !w.length ? 'something happens' : !same(w, i) ? 'other places' : !same(names(was), names(is)) ? 'another block' : 'another state'
       add(kind, key, { want: was, got: is, clicks })
-    } else if (r.left !== want.left) add('another count left', key, { want: want.left, got: r.left })
+    } else if (r.left !== want.left || r.click?.spent !== want.spent) add('another count left', key, { want: want.left ?? -want.spent, got: r.left ?? -r.click?.spent })
     if (!!r.click?.window !== !!want.window) add(want.window ? 'no window' : 'an unexpected window', key, {})
     if (r.click && !same(r.click.heard, want.heard)) add('another effect', key, { want: want.heard, got: r.click.heard })
   }

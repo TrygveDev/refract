@@ -25,6 +25,9 @@ const APART = 16
 /** Where the clicks of one round go, from the player, with the side that faces them. */
 const SIDES = { north: { x: 0, z: -2, facing: 'south' }, east: { x: 2, z: 0, facing: 'west' }, south: { x: 0, z: 2, facing: 'north' }, west: { x: -2, z: 0, facing: 'east' } }
 const OPPOSITE = { north: 'south', south: 'north', east: 'west', west: 'east' }
+// How many quarter turns to the right bring each side to the east.
+const TURNS = { north: 1, east: 0, south: 3, west: 2 }
+const ROUND = ['north', 'east', 'south', 'west']
 const id = p => `${p.x},${p.y},${p.z}`
 const plus = (p, x, y, z) => ({ x: p.x + x, y: p.y + y, z: p.z + z })
 const at = p => `${p.x} ${p.y} ${p.z}`
@@ -52,6 +55,20 @@ export function setup (block, state, side) {
   if (half) return { low: text({ ...props, half: 'lower' }), high: text({ ...props, half: 'upper' }) }
   if (row.states.some(s => s.name === 'part')) return { low: text({ ...props, facing: OPPOSITE[SIDES[side].facing], part: 'foot' }), behind: text({ ...props, facing: OPPOSITE[SIDES[side].facing], part: 'head' }) }
   return { low: text(props) }
+}
+/** A state turned so that what the player on `side` sees is what one looking east sees, with its properties in order. */
+export function turned (state, side) {
+  const [, name, text] = /^([^[]*)(?:\[(.*)\])?$/.exec(state)
+  if (!text) return state
+  const n = TURNS[side]
+  const turn = w => ROUND.includes(w) ? ROUND[(ROUND.indexOf(w) + n) % 4] : w
+  const words = v => {
+    const all = v.split('_').map(turn)
+    // Rails name north and south before east and west.
+    return (all.length === 2 && all.every(w => ROUND.includes(w)) ? all.sort((a, b) => 'nsew'.indexOf(a[0]) - 'nsew'.indexOf(b[0])) : all).join('_')
+  }
+  const props = text.split(',').map(p => p.split('=')).map(([k, v]) => [turn(k), k === 'rotation' ? String((Number(v) + 4 * n) % 16) : k === 'axis' && v !== 'y' && n % 2 ? (v === 'x' ? 'z' : 'x') : words(v)])
+  return `${name}[${props.sort(([a], [b]) => a < b ? -1 : 1).map(p => p.join('=')).join(',')}]`
 }
 const hangs = block => /(?:_hanging_sign|spore_blossom|^weeping_vines|^cave_vines|pale_hanging_moss|hanging_roots)/.test(block) && !/_wall_hanging_sign$/.test(block)
 
@@ -82,8 +99,11 @@ class Player {
       else for (const r of data.records) this.seen.push(this.server({ x: data.chunkX * 16 + (r.horizontalPos >> 4), y: r.y, z: data.chunkZ * 16 + (r.horizontalPos & 15) }))
     }
     if (name === 'acknowledge_player_digging') this.acknowledged = data.sequenceId ?? data.sequence
-    if (/^(?:block_action|open_sign_entity|open_book)$/.test(name)) this.heard.push(name)
+    // The next player's chest is no answer to this one's click.
+    if (/^(?:block_action|open_sign_entity|open_book)$/.test(name) && (!data.location || this.near(data.location))) this.heard.push(name)
   }
+
+  near (p) { return Math.abs(p.x - this.home.x) <= 5 && Math.abs(p.z - this.home.z) <= 5 }
 
   server (p) { return id({ x: p.x, y: p.y - (this.driver.lift ?? 0), z: p.z }) }
 
@@ -120,14 +140,30 @@ class Player {
       this.command(`fill ${box(0, 0, 4)} minecraft:water`)
     }
     for (const [pos, block] of blocks) this.command(`setblock ${at(pos)} minecraft:${block} strict`)
+    this.held = held
+    await this.give()
+    await sleep(120)
+    this.touched = new Set()
+  }
+
+  /** Puts the item in the hand and waits for the client to have it, and with it all that came before. */
+  async give () {
+    const { held } = this
     this.command(`item replace entity ${this.name} hotbar.0 with minecraft:${held ?? 'air'} ${held ? Math.min(10, stackSize.get(held)) : 1}`)
     const mark = this.round++ % 60 + 2
     this.command(`item replace entity ${this.name} hotbar.8 with minecraft:paper ${mark}`)
-    const count = slot => { const s = this.driver.slots()[slot]; return s?.itemCount ?? s?.count ?? (s?.present === false ? 0 : 0) }
-    if (!await this.until(() => count(44) === mark, 5000)) throw new Error('the place never reached the client')
-    await sleep(120)
-    this.touched = new Set()
-    this.count = () => count(36)
+    if (!await this.until(() => this.count(44) === mark, 5000)) throw new Error('the place never reached the client')
+    this.given = this.item()
+  }
+
+  count (slot = 36) {
+    const s = this.driver.slots()[slot]
+    return s?.itemCount ?? s?.count ?? 0
+  }
+
+  item () {
+    const s = this.driver.slots()[36]
+    return s?.itemId ?? s?.blockId ?? s?.type
   }
 
   /** One click at a point. Returns what the client sent and what came back. */
@@ -138,6 +174,7 @@ class Player {
     if (!hit) return { hit: null }
     this.seen = []
     this.heard = []
+    const had = this.count()
     const { pos, face, cursor, yaw, pitch } = hit
     const old = protocol < 315
     const scale = v => old ? Math.trunc(v * 16) : v
@@ -160,11 +197,13 @@ class Player {
       })
       driver.bot.swingArm()
     }
-    await sleep(NEXT_CLICK + (this.latency ?? 0))
     const step = [[0, -1, 0], [0, 1, 0], [0, 0, -1], [0, 0, 1], [-1, 0, 0], [1, 0, 0]][face]
     const next = plus(pos, ...step)
     // A client puts its own guess at one of these two, and goes by the server's word for them.
-    const answered = protocol >= 759 ? this.acknowledged >= sequence : this.seen.includes(id(pos)) && this.seen.includes(id(next))
+    const [answered] = await Promise.all([
+      this.until(() => protocol >= 759 ? this.acknowledged >= sequence : this.seen.includes(id(pos)) && this.seen.includes(id(next)), 1500 + (this.latency ?? 0)),
+      sleep(NEXT_CLICK + (this.latency ?? 0))
+    ])
     const out = { hit: `${pos.x - home.x},${pos.y - home.y},${pos.z - home.z} ${face} ${cursor.x.toFixed(2)},${cursor.y.toFixed(2)},${cursor.z.toFixed(2)}`, answered }
     const { screen } = driver
     if (screen) {
@@ -172,6 +211,7 @@ class Player {
       driver.closeWindow()
       await sleep(100)
     }
+    out.spent = had - this.count()
     if (this.heard.length) out.heard = [...new Set(this.heard)].sort().join(' ')
     return out
   }
@@ -184,7 +224,8 @@ class Player {
       const [x, y, z] = p.split(',').map(Number)
       const state = world.changes.get(p)
       const key = `${x - this.home.x},${y - this.home.y},${z - this.home.z}`
-      if (state !== undefined && this.before.get(p) !== state) out[key] = names[state]
+      // How far water has run by now is a matter of time.
+      if (state !== undefined && this.before.get(p) !== state && !/^(?:water|lava)\[level=(?!0)/.test(names[state])) out[key] = names[state]
     }
     return out
   }
@@ -245,9 +286,11 @@ async function use (player, { held, blocks }) {
   player.remember()
   const out = []
   for (const t of targets) {
+    // An empty bucket, or no more of it: the next click is to be like the first.
+    if (held && (!player.count() || player.item() !== player.given)) await player.give()
     const boxes = player.outline(t.pos)
     const click = await player.click(boxes.length ? middle(t.pos, boxes) : null)
-    out.push({ key: t.key, side: t.side, start: names[player.before.get(id(t.pos))], click, left: player.count() })
+    out.push({ key: t.key, side: t.side, start: turned(names[player.before.get(id(t.pos))] ?? '', t.side), click })
   }
   await sleep(SETTLE)
   const changes = player.changes()
@@ -259,7 +302,7 @@ async function use (player, { held, blocks }) {
     // From the block, along the line from the player, so the four sides give the same.
     const [dx, dy, dz] = [x + home.x - pos.x, y, z + home.z - pos.z]
     const along = { north: [-dz, dx], south: [dz, -dx], east: [dx, dz], west: [-dx, -dz] }[targets[near].side]
-    ;(out[near].changes ??= {})[`${along[0]},${dy},${along[1]}`] = state
+    ;(out[near].changes ??= {})[`${along[0]},${dy},${along[1]}`] = turned(state, targets[near].side)
     ;(out[near].shown ??= {})[`${along[0]},${dy},${along[1]}`] = shown[k]
   }
   return out

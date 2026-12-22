@@ -3,7 +3,7 @@ import test from 'node:test'
 import { aim, middle } from '../lib/block-use/aim.js'
 import { compareUse } from '../lib/block-use/compare.js'
 import { blocks, placing } from '../lib/block-use/plan.js'
-import { setup } from '../lib/block-use/run.js'
+import { setup, turned } from '../lib/block-use/run.js'
 
 const FULL = [[0, 0, 0, 16, 16, 16]]
 const world = (extra = {}) => p => extra[`${p.x} ${p.y} ${p.z}`] ?? (p.y < 0 ? FULL : [])
@@ -40,6 +40,18 @@ test('a block is set up whole, facing the player', () => {
   assert.deepEqual(setup('oak_door', '', 'north'), { low: 'oak_door[facing=south,half=lower]', high: 'oak_door[facing=south,half=upper]' })
   assert.deepEqual(setup('red_bed', '', 'east'), { low: 'red_bed[facing=east,part=foot]', behind: 'red_bed[facing=east,part=head]' })
   assert.deepEqual(setup('candle', '[lit=false]', 'west'), { low: 'candle[lit=false]' })
+})
+
+test('what a click makes is told as if the player looked east', () => {
+  const same = { north: 'lever[face=wall,facing=south]', west: 'lever[face=wall,facing=east]', south: 'lever[face=wall,facing=north]', east: 'lever[face=wall,facing=west]' }
+  for (const [side, state] of Object.entries(same)) assert.equal(turned(state, side), same.east, side)
+  assert.equal(turned('oak_sign[waterlogged=false,rotation=14]', 'north'), 'oak_sign[rotation=2,waterlogged=false]')
+  assert.equal(turned('oak_fence[east=false,north=true,south=false,west=false]', 'north'), 'oak_fence[east=true,north=false,south=false,west=false]')
+  assert.equal(turned('rail[shape=south_east]', 'north'), 'rail[shape=south_west]')
+  assert.equal(turned('rail[shape=north_south]', 'south'), 'rail[shape=east_west]')
+  assert.equal(turned('oak_log[axis=x]', 'west'), 'oak_log[axis=x]')
+  assert.equal(turned('oak_log[axis=x]', 'south'), 'oak_log[axis=z]')
+  assert.equal(turned('stone', 'south'), 'stone')
 })
 
 test('a case is compared by what became of the blocks', () => {
