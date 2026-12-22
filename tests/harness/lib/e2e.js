@@ -69,7 +69,10 @@ export async function runE2E (opts) {
   } catch (e) {
     report.error = e.message
   } finally {
-    if (backend) await backend.stop()
+    if (backend) {
+      await backend.stop()
+      report.backend.profile = backend.profile
+    }
   }
   if (report.bot) {
     const announced = report.bot.client.announced

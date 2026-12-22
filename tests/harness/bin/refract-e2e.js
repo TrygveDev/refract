@@ -117,10 +117,12 @@ run(async () => {
       error: report.error ?? (failed ? `${failed.name}: ${failed.error}` : null),
       stages: report.bot?.stages.map(s => `${s.name}:${s.ok ? 'pass' : 'FAIL'}`) ?? [],
       leftCleanly: report.backend.leftCleanly ?? false,
+      profile: report.backend.profile ?? null,
       logDir: report.logDir
     })
     if (!report.ok) summary.ok = false
-    log(`${name}: ${report.ok ? 'PASS' : `FAIL (${summary.clients.at(-1).error})`}`)
+    const { calls, meanUs, slowestMs } = report.backend.profile ?? {}
+    log(`${name}: ${report.ok ? 'PASS' : `FAIL (${summary.clients.at(-1).error})`}${calls ? `, ${calls} calls of Refract, ${meanUs} µs each, the slowest ${slowestMs} ms` : ''}`)
   }
   if (values.record) refresh(directResults(summary.clients, installation))
   writeJson(values.out, summary)
