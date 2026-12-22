@@ -20,6 +20,7 @@ import mobLooks from './mob-looks.js'
 import floatingText from './floating-text.js'
 import riders from './riders.js'
 import displays from './displays.js'
+import clickAreas from './click-areas.js'
 import fastClicks from './fast-clicks.js'
 import sneak from './sneak.js'
 import effects from './effects.js'
@@ -48,9 +49,11 @@ import workshop from './workshop.js'
 import smithing from './smithing.js'
 import closing from './closing.js'
 import pockets from './pockets.js'
+import wearing from './wearing.js'
 import bundle from './bundle.js'
 import holding from './holding.js'
 import creative from './creative.js'
+import operator from './operator.js'
 
 export const STAGES = [
   dig,
@@ -82,6 +85,7 @@ export const STAGES = [
   floatingText,
   riders,
   displays,
+  clickAreas,
   scoreboard,
   sidebar,
   protectedArea,
@@ -101,7 +105,9 @@ export const STAGES = [
   smithing,
   closing,
   pockets,
+  wearing,
   bundle,
   holding,
-  creative
+  creative,
+  operator
 ]
