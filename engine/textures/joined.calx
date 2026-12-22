@@ -6,13 +6,16 @@
 /// 1.20.3 to 1.21.1 with Refract's pack beneath the server's, so `textures.theirs` says for both what stays hidden.
 ///
 /// Only a plain zip is joined. With any other the player gets the server's pack alone.
+///
+/// A call has 10 ms, and an owner's pack can have 10 MB. So the server's is only looked through once (`head_of`), copied up to
+/// its list, and the rest is made from its list alone (`rest`) and put behind that.
 module textures.joined
 
 import std.bytes.{hex}
 import std.hash.{sha1}
 import std.json.{Json, parse}
 import std.zip.{Writer as Zipping, Zip}
-import textures.zip.{end}
+import textures.zip.{end, unpack}
 
 /// A joined pack the host serves.
 pub struct Joined {
@@ -52,6 +55,9 @@ const ENCRYPTED: usize = 1
 
 const ABOUT: str = "pack.mcmeta"
 
+/// Before the list in a `head_of`: where that starts, and whether the description is good.
+const HEAD_LEN: usize = 5
+
 // A file in a zip's list.
 struct Listed {
     name: String
@@ -69,14 +75,10 @@ struct Contents {
     files: List<Listed>
 }
 
-/// Refract's pack `ours` in the server's own, `theirs`.
-pub fn join(theirs: List<u8>, ours: List<u8>) -> List<u8> ! String {
-    let first = try contents(theirs)
-    let second = try contents(ours)
-    let zip = try Zip.open(theirs.copy())
-    let about = try zip.read_named(String(ABOUT))
-    // A pack for newer games alone may say so in a way that older ones can't read.
-    let readable = has_format(about)
+/// What `rest` has to know of the server's own pack: where its list starts, whether an older game can read its
+/// `pack.mcmeta`, and the list.
+pub fn head_of(theirs: List<u8>) -> List<u8> ! String {
+    let first = try contents(theirs, 0)
     var known = Map<String, bool>()
     for f in first.files {
         if known.contains(f.name) {
@@ -84,32 +86,67 @@ pub fn join(theirs: List<u8>, ours: List<u8>) -> List<u8> ! String {
         }
         known.insert(f.name.copy(), true)
     }
-    var out = theirs[..first.list].copy()
+    if not known.contains(ABOUT) {
+        fail "it has no {ABOUT}"
+    }
+    var out = le_bytes(first.list, 4)
+    for f in first.files {
+        if f.name == ABOUT {
+            let from = f.at + LOCAL_LEN + le(theirs, f.at + 26, 2) + le(theirs, f.at + 28, 2)
+            let about = try unpack(theirs[from..from + f.packed], u8.wrap(le(theirs, f.line + 10, 2)), u32.wrap(le(theirs, f.line + 24, 4)))
+            out.push(if has_format(about) { 1 } else { 0 })
+        }
+    }
+    out.extend(theirs[first.list..])
+    return out
+}
+
+/// Where the list of a whole zip starts. `rest` goes there.
+pub fn list_start(zip: List<u8>) -> usize? {
+    let at = end_of(zip) else return none
+    return some(le(zip, at + 16, 4))
+}
+
+/// What goes behind the server's own files, by the pack's `head_of` and Refract's pack `ours`: the files of Refract's that it
+/// doesn't have, and the list of all.
+pub fn rest(head: List<u8>, ours: List<u8>) -> List<u8> ! String {
+    if head.len() < HEAD_LEN {
+        fail String("its list is gone")
+    }
+    // A pack for newer games alone may say so in a way that older ones can't read.
+    let (base, readable) = (le(head, 0, 4), head[4] == 1)
+    let theirs = head[HEAD_LEN..]
+    let first = try contents(theirs, base)
+    let second = try contents(ours, 0)
+    var known = Map<String, bool>()
+    var out = List<u8>()
     var list = List<u8>()
     var count = 0usize
     for f in first.files {
         if f.name == ABOUT and not readable {
             continue
         }
+        known.insert(f.name.copy(), true)
         list.extend(theirs[f.line..f.line + f.line_len])
         count += 1
     }
     for f in second.files {
-        if known.contains(f.name) and (f.name != ABOUT or readable) {
+        if known.contains(f.name) {
             continue
         }
-        let at = out.len()
+        let at = base + out.len()
         let len = LOCAL_LEN + le(ours, f.at + 26, 2) + le(ours, f.at + 28, 2) + f.packed
         out.extend(ours[f.at..f.at + len])
         var line = ours[f.line..f.line + f.line_len].copy()
-        for i in 0usize..4 { line[42 + i] = u8.wrap(at >> (8 * i)) }
+        for (i, b) in le_bytes(at, 4).enumerate() { line[42 + i] = b }
         list.extend(line)
         count += 1
     }
-    if count >= FULL_16 or out.len() + list.len() >= FULL_32 {
+    let start = base + out.len()
+    if count >= FULL_16 or start + list.len() >= FULL_32 {
         fail String("it is too big to join")
     }
-    let last = end(count, out.len(), list.len())
+    let last = end(count, start, list.len())
     out.extend(list)
     out.extend(last)
     return out
@@ -122,17 +159,18 @@ fn has_format(about: List<u8>) -> bool {
     return (json.pointer(String("/pack/pack_format")) ?? Json.Null).as_i64() != none
 }
 
-fn contents(zip: List<u8>) -> Contents ! String {
+// The files of `zip`, which is all of it or, with `base`, what there is from its list on, where that starts.
+fn contents(zip: List<u8>, base: usize) -> Contents ! String {
     let odd = "it isn't a plain zip file"
     let at = end_of(zip) else fail String(odd)
     let count = le(zip, at + 10, 2)
     let (len, list) = (le(zip, at + 12, 4), le(zip, at + 16, 4))
     // One disk, no ZIP64, and nothing before the first file or between the list and the end.
-    if le(zip, at + 4, 4) != 0 or le(zip, at + 8, 2) != count or count == FULL_16 or list == FULL_32 or list + len != at {
+    if le(zip, at + 4, 4) != 0 or le(zip, at + 8, 2) != count or count == FULL_16 or list == FULL_32 or list < base or list + len != base + at {
         fail String(odd)
     }
     var out = Contents { list: list, files: [] }
-    var next = list
+    var next = list - base
     for _ in 0..count {
         if at - next < ENTRY_LEN or zip[next..next + 4] != ENTRY[..] {
             fail String(odd)
@@ -143,7 +181,7 @@ fn contents(zip: List<u8>) -> Contents ! String {
         if at - next < line_len or le(zip, next + 8, 2) & ENCRYPTED != 0 or (method != 0 and method != 8) {
             fail String(odd)
         }
-        if start + LOCAL_LEN + name_len + packed > list or zip[start..start + 4] != LOCAL[..] {
+        if start + LOCAL_LEN + name_len + packed > list or (base == 0 and zip[start..start + 4] != LOCAL[..]) {
             fail String(odd)
         }
         let name = String.from_utf8(zip[next + ENTRY_LEN..next + ENTRY_LEN + name_len].copy()) else fail String(odd)
@@ -171,11 +209,24 @@ fn end_of(zip: List<u8>) -> usize? {
     return some(at)
 }
 
+fn le_bytes(n: usize, count: usize) -> List<u8> {
+    var out = List<u8>()
+    for i in 0..count { out.push(u8.wrap(n >> (8 * i))) }
+    return out
+}
+
 fn le(b: List<u8>, at: usize, count: usize) -> usize {
     var out = 0usize
     for i in 0..count {
         out = out | (usize(b[at + i]) << (8 * i))
     }
+    return out
+}
+
+fn join(theirs: List<u8>, ours: List<u8>) -> List<u8> ! String {
+    let head = try head_of(theirs)
+    var out = theirs[..list_start(theirs)!].copy()
+    out.extend(try rest(head, ours))
     return out
 }
 
@@ -204,7 +255,7 @@ fn the_servers_files_come_first() ! String {
     let both = try join(theirs, ours)
     assert(try texts(both) == ["pack.mcmeta={OLD}", String("a.json=theirs"), String("folder/c.png=cc"), String("b.json=bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb")])
     // The server's own bytes stay where they were.
-    let list = (try contents(theirs)).list
+    let list = (try contents(theirs, 0)).list
     assert(both[..list] == theirs[..list])
     // And a pack can be joined again.
     let again = try join(both, zipped([("pack.mcmeta", "x"), ("d.json", "d")]))
@@ -223,7 +274,7 @@ fn only_a_plain_zip_is_joined() ! String {
     let ours = zipped([("pack.mcmeta", OLD), ("b.json", "b")])
     let good = zipped([("pack.mcmeta", OLD), ("a.json", "a")])
     _ = try join(good, ours)
-    let at = (try contents(good)).list
+    let at = (try contents(good, 0)).list
     var encrypted = good.copy()
     encrypted[at + 8] = encrypted[at + 8] | 1
     var elsewhere = good.copy()

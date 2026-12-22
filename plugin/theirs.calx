@@ -215,7 +215,7 @@ pub fn done(g: GlobalCtx, target: u64) -> bool ! AbiError {
     }
     let r = try result(g, AsyncOp { raw: u64_le(try input(g)) })
     if (number >> 16) & 0xFF == KNOWN {
-        if let (url, protocols) = joined.known(r) {
+        if let (url, protocols) = joined.known(g, r) {
             for protocol in protocols { try look(g, url, protocol, none) }
         }
         return true
