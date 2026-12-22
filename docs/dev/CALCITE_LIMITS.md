@@ -34,12 +34,13 @@ used here and has merged. See the [install guide](../../plugin/README.md) for bu
   older than 26.4 at the handshake, with no message to the player and no line in the log.
   1.8 to 1.12.2 can't join there. They have no login packet to ask with, Velocity's signed forwarding refuses them
   itself, and its two older ways don't sign what they say about the player.
-- **A `restart` with an older player on stops the server.** Calcite's hot restart, on Linux and macOS, hands its
-  players to a new process, but not those whose version a plugin translates. It then tells everyone to join
-  again and ends, unless `restart-transfer-address` names another server, and whatever runs it has to start
-  it again, such as a systemd unit with `Restart=always`. Windows always does the same. With nobody older on,
-  the restart is hot and Refract and its texture packs come along
-  ([how it's tested](TESTING.md#drag-and-drop-and-the-resource-packs)).
+- **Older players have to join again after a `restart`.** Calcite's hot restart, on Linux and macOS, hands its
+  players to a new process, but not those whose version a plugin translates: what the plugin knows of them stays
+  in the old one. They are told to join again, and everyone else stays on
+  ([Calcite #1453](https://github.com/ellipog/calcite/pull/1453)). Refract and its texture packs come along
+  ([how it's tested](TESTING.md#drag-and-drop-and-the-resource-packs)). Windows has no hot restart: the server tells
+  everyone to join again and ends, unless `restart-transfer-address` names another server, and whatever runs it has
+  to start it again.
 - The native client is left alone. The plugin claims implemented older release protocols,
   using the announced version for status. Other versions follow Calcite's built-in refusal.
 
