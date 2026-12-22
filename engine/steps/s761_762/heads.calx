@@ -1,0 +1,80 @@
+/// What an armor stand can wear to look like a block or an item, read from the table in `worn`.
+module steps.s761_762.heads
+
+import steps.s761_762.worn.{WORN}
+
+struct Block {
+    /// Its first state.
+    from: i32
+    /// The item that shows it, or -1.
+    item: i32
+    kind: rune
+}
+
+/// The table, read when a connection first needs it.
+pub struct Heads {
+    blocks: List<Block>
+}
+
+impl Heads {
+    pub fn new() -> Heads {
+        return Heads { blocks: [] }
+    }
+
+    fn read(mut self) {
+        if not self.blocks.is_empty() { return }
+        var from = 0
+        var last = -1
+        for word in WORN.split(" ") {
+            var (states, item) = (0, 0)
+            var kind = ' '
+            for ch in word.runes() {
+                if ch < '0' or ch > '9' {
+                    kind = ch
+                } else if kind == ' ' {
+                    states = states * 10 + i32.wrap(u32(ch) - 48)
+                } else {
+                    item = item * 10 + i32.wrap(u32(ch) - 48)
+                }
+            }
+            if kind != '-' { last = if item == 0 { last + 1 } else { item } }
+            self.blocks.push(Block { from: from, item: if kind == '-' { -1 } else { last }, kind: kind })
+            from += if states == 0 { 1 } else { states }
+        }
+    }
+
+    /// The item that shows block state `state`, and how it is drawn on a head.
+    pub fn of_state(mut self, state: i32) -> (i32, rune)? {
+        self.read()
+        var (low, high) = (0usize, self.blocks.len())
+        while low < high {
+            let middle = (low + high) / 2usize
+            if self.blocks[middle].from <= state { low = middle + 1usize } else { high = middle }
+        }
+        if low == 0usize { return none }
+        let block = self.blocks[low - 1usize]
+        return if block.item < 0 { none } else { some((block.item, block.kind)) }
+    }
+
+    /// How `item` is drawn on a head: flat, unless it is a block.
+    pub fn of_item(mut self, item: i32) -> rune {
+        self.read()
+        for block in self.blocks {
+            if block.item == item { return block.kind }
+        }
+        return 'f'
+    }
+}
+
+@test
+fn a_block_is_found_by_its_state() {
+    var heads = Heads.new()
+    // Stairs, a skull on a wall, a chest, a block of diamond, a sapling and a decorated pot, the last block of 1.19.4's registry
+    // report, by a state of each, with their items.
+    for (state, item, kind) in [(2870, 359, 'l'), (8902, 1055, 'h'), (2960, 275, 't'), (4272, 76, 'b'), (26, 35, 'f'), (23724, 264, 'f')] {
+        assert(heads.of_state(state) == some((item, kind)), "{state}")
+        assert(heads.of_item(item) == kind, "{item}")
+    }
+    // Air and water have none, and a diamond is no block.
+    assert(heads.of_state(0) == none and heads.of_state(80) == none and heads.of_item(760) == 'f')
+}
