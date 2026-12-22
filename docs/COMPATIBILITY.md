@@ -15,7 +15,7 @@ This page is about the newest code, on `main`. The last release, 0.2.0, is a lit
 |---|---:|:---:|---|---:|---:|---:|---:|---:|---:|---:|---|
 | 26.4.1 | 779 | ✅ | ✅ 26.4.1 | 🟩 100 % | 🟩 100 % | 🟩 100 % | 🟩 100 % | 🟩 100 % | 🟩 100 % | 🟩 100 % ▸ | |
 | 26.4 | 778 | ✅ | ✅ 26.4 | 🟩 100 % | 🟩 100 % | 🟩 100 % | 🟩 100 % | 🟩 100 % | 🟩 100 % | 🟩 100 % | |
-| 26.3 | 777 | ✅ | ✅ 26.3 | 🟩 99 % | 🟩 100 % | 🟩 98 % | 🟩 97 % | 🟩 99 % | 🟩 100 % | 🟩 95 % ▸ | After a restart of the server players have to join again themselves; with Refract 0.2.0 an item shown as another one jumps back for a moment after a click on a slow connection (1.21.5 to 26.3); on a slow connection a filled bundle jumps back for a moment after a click (1.17 to 26.3) |
+| 26.3 | 777 | ✅ | ✅ 26.3 | 🟩 99 % | 🟩 100 % | 🟩 98 % | 🟩 97 % | 🟩 99 % | 🟩 100 % | 🟩 95 % ▸ | After a restart of the server players have to join again themselves; with Refract 0.2.0 an item shown as another one jumps back for a moment after a click on a slow connection (1.21.5 to 26.3); on a slow connection a filled bundle jumps back for a moment after a click that fills or empties it, and with Refract 0.2.0 after any click on it (1.17 to 26.3) |
 | 26.2 | 776 | ✅ | ✅ 26.2 | 🟩 93 % | 🟩 100 % | 🟩 96 % | 🟩 96 % | 🟩 99 % | 🟩 98 % | 🟩 95 % | |
 | 26.1 to 26.1.2 | 775 | ✅ | ✅ 26.1.2 | 🟩 92 % | 🟩 100 % | 🟩 96 % | 🟩 93 % | 🟩 99 % | 🟩 98 % | 🟩 95 % | |
 | 1.21.11 | 774 | ✅ | ✅ 1.21.11 | 🟩 92 % | 🟩 100 % | 🟩 96 % | 🟩 90 % | 🟩 99 % | 🟩 98 % | 🟩 95 % ▸ | |
@@ -93,7 +93,7 @@ has seen every one of them there. What was played is in the two columns behind t
 |---|---|---|
 | After a restart of the server players have to join again themselves | 1.8 to 26.3 | measured |
 | With Refract 0.2.0 an item shown as another one jumps back for a moment after a click on a slow connection | 1.21.5 to 26.3 | measured |
-| On a slow connection a filled bundle jumps back for a moment after a click | 1.17 to 26.3 | measured |
+| On a slow connection a filled bundle jumps back for a moment after a click that fills or empties it, and with Refract 0.2.0 after any click on it | 1.17 to 26.3 | measured |
 | The game doesn't show a spear being charged | 1.8 to 1.21.10 | read in code |
 | A nautilus opens its window only with the sneak key held | 1.8 to 1.21.10 | measured |
 | A dialog the server opens doesn't show | 1.8 to 1.21.5 | measured |
