@@ -184,7 +184,9 @@ export function ownPack (version, changes = {}) {
     ['assets/minecraft/textures/items/diamond.png', pink],
     ...(changes.items ?? []).map(item => [`assets/minecraft/models/item/${item}.json`, Buffer.from('{"parent":"minecraft:item/generated","textures":{"layer0":"minecraft:item/diamond"}}')]),
     ...(changes.blocks?.length ? [['assets/minecraft/models/block/own.json', Buffer.from('{"parent":"minecraft:block/cube_all","textures":{"all":"minecraft:item/diamond"}}')]] : []),
-    ...(changes.blocks ?? []).map(block => [`assets/minecraft/blockstates/${block}.json`, Buffer.from('{"variants":{"":{"model":"minecraft:block/own"}}}')])
+    ...(changes.blocks ?? []).map(block => [`assets/minecraft/blockstates/${block}.json`, Buffer.from('{"variants":{"":{"model":"minecraft:block/own"}}}')]),
+    // Files nothing uses, 64 KB each, to make the pack as large as an owner's.
+    ...Array.from({ length: Math.ceil((changes.megabytes ?? 0) * 1e6 / 65536) }, (_, i) => [`assets/own/textures/${i}.png`, crypto.randomBytes(65536)])
   ])
 }
 
