@@ -96,6 +96,7 @@ Keep it as it is, with `resource-pack` in `calcite.properties`. It always wins.
   your files are in it as they are. A newer item or block keeps its stand-in where your pack changes a file it needs. The first player of each version still gets yours alone,
   because that is when the file is made: it takes a few seconds, stays in `plugins/refract/files/textures/joined`, and is there from the start after a restart.
   - Only for a pack of up to 10 MB. Your server hands the file out itself, on the port you play on. `newer_textures_joined_mb` changes the limit, up to 15, and 0 turns this off.
+  - Only up to 1 MB if the web server your pack is on can't hand out parts of a file. Most can. The log says so if yours can't.
   - If anything goes wrong, those players get your pack alone, from its own address, and the log says why. The same goes for a larger pack.
 - **A pack from another plugin** is treated like yours, but 1.20.3 to 26.3 get stand-ins for everything then.
 

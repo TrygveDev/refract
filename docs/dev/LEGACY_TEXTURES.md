@@ -589,7 +589,7 @@ Known gaps:
 ## One pack out of the server's and ours
 
 Many servers have a resource pack of their own, and a game up to 1.20.2 holds only one server pack. From 1.20.3 on that needs no joining (section 2). For the older ones the
-plugin makes one pack out of the two (`engine/textures/joined.calx`, `plugin/joined.calx`), and changes the address and the checksum in the server's own question on its way to the
+plugin makes one pack out of the two (`engine/textures/joined.calx` and `joining.calx`, `plugin/joined.calx`), and changes the address and the checksum in the server's own question on its way to the
 player (`engine/steps/s777_778/packs.calx`). The player is asked once, and the answer goes to the server as the answer about its own pack, so a pack that is required stays required.
 
 **What is in it.** The server's zip byte for byte up to its list of files, then those of Refract's files whose path the server's pack doesn't have, then one list for both. No file is
@@ -598,15 +598,20 @@ beneath a server's pack (`hidden_beneath`). On 1.9 to 1.13.2, where how worn an 
 The one exception is a `pack.mcmeta` written for newer games only, which an older one can't read: Refract's goes in its place.
 Only a plain zip is taken. One that is encrypted, in several parts or in the 64-bit form, has a file twice or has no `pack.mcmeta`, goes out alone as it is.
 
-**When.** The first player of a version gets the server's pack alone and starts the work. The plugin reads the list at the end of the pack, fetches the whole of it once, and makes the joined one in
-steps, one file operation each, so no step copies the server's pack more than once. The next player gets both. What it was made of is kept in `textures/joined`: `known.txt` has the address, and for each version
+**When.** The first player of a version gets the server's pack alone and starts the work, and the next one gets both. What it was made of is kept in `textures/joined`: `known.txt` has the address, and for each version
 the SHA-1 of the server's list and of the joined pack. At the next start the plugin reads the list again and puts last time's pack up if nothing has changed, before anybody has joined.
 If the server's pack has changed, the joined one is made again and the old one deleted.
+
+**How.** `joining.calx` takes the server's pack in pieces of 256 KB, one a call: it asks its web server for that part of the file, puts it in the folder and adds it to the new pack. The list, at the end of the pack, is fetched first
+and once, and each byte of the rest once too, for all versions together and across restarts: the pieces stay in the folder. A step that gets no answer, because Calcite dropped a call that took too long or the web server didn't
+reply, is taken again, as with Refract's own packs ([how it works](#how-it-works)): two of them within a minute at most, because Calcite turns a plugin off after five faults in that time. If one stays without an answer
+after four more tries, the players get the server's pack alone until the next start.
+A web server that can't hand out part of a file gives all of it to each piece, so there only a pack up to 1 MB is taken.
 
 **What can go wrong is the owner's pack**, so any failure leads back to the server's question as it was, with a line in the log. A player whose download of the joined one fails is offered the server's own.
 
 - **The server's own port hands out the whole pack**, which is why there is a limit, `newer_textures_joined_mb`, 10 as it comes. An owner with a pack of 50 MB has it somewhere made for that.
-- **Disk.** There are 16 packs of Refract's up to 1.20.2, so with every version seen a pack of 10 MB takes 160 MB. Each is made only when its first player comes.
+- **Disk.** There are 16 packs of Refract's up to 1.20.2, so with every version seen a pack of 10 MB takes 160 MB, and 10 MB for its pieces. Each is made only when its first player comes.
 - **A plugin's pack**, sent in play, comes after the server's and takes its place up to 1.20.2. Those players see stand-ins.
 - **1.8** follows `newer_textures_1_8`: the question that crashes a game without the folder is the server's own there, and Refract's changes nothing in it.
 - The file is the owner's work. It stays in the server's folder and goes to its players only.
