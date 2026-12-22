@@ -14,7 +14,9 @@ const KINDS = [
   { what: 'strider', nbt: `${SADDLE}${speed('strider')}` },
   { what: 'oak_boat', nbt: '', water: true },
   { what: 'bamboo_raft', nbt: '', water: true },
-  { what: 'minecart', nbt: '', rails: true }
+  { what: 'minecart', nbt: '', rails: true },
+  { what: 'happy_ghast', nbt: 'equipment:{body:{id:"minecraft:white_harness",count:1}}', ahead: 2 },
+  { what: 'nautilus', nbt: SADDLE, tamed: true, water: true, deep: true }
 ]
 const [TICKS, REST] = [30, 25]
 const round = n => Math.round(n * 100) / 100
@@ -28,13 +30,16 @@ export default {
     const seen = {}
     const p = at(0, 0, 2)
     try {
-      for (const { what, nbt, water, rails } of KINDS) {
+      const uuid = (await entityData(server, ctx.username, 'UUID')).join(',')
+      for (const { what, nbt, water, rails, deep, tamed, ahead = 0 } of KINDS) {
+        const own = [nbt, tamed && `Owner:[I;${uuid}]`].filter(Boolean).join(',')
+        const [floor, y] = [deep ? -62 : -61, deep ? -61.9 : water ? -60.4 : -60]
         const tag = `mount_${what}`
         const selector = `@e[tag=${tag},limit=1]`
         const where = async () => { const [x, y, z] = await entityData(server, selector, 'Pos') ?? []; return { x, y, z } }
         await server.order(`clear ${ctx.username}`)
         await server.order(`tp ${ctx.username} 8.5 -60 8.5 0 0`)
-        if (water) await server.order(`fill ${p.x - 1} -61 ${p.z - 1} ${p.x + 1} -61 ${p.z + 24} minecraft:water`)
+        if (water) await server.order(`fill ${p.x - 1} ${floor} ${p.z - 1} ${p.x + 1} -61 ${p.z + 24} minecraft:water`)
         if (rails) {
           await server.order(`fill ${p.x} -60 ${p.z + 1} ${p.x} -60 ${p.z + 14} minecraft:rail`)
           await server.order(`setblock ${p.x} -61 ${p.z} minecraft:redstone_block`)
@@ -43,9 +48,9 @@ export default {
         const stick = STICKS[what]?.stick ?? null
         if (stick) await ctx.give(36, stick)
         await client.select(0)
-        await server.order(`summon minecraft:${what} ${p.x}.5 ${water ? -60.4 : -60} ${p.z}.5 {Silent:1b,Tags:["${tag}"]${nbt && ',' + nbt}}`)
+        await server.order(`summon minecraft:${what} ${p.x}.5 ${y} ${p.z + ahead}.5 {Silent:1b,Tags:["${tag}"]${own && ',' + own}}`)
         const row = seen[what] = {}
-        const id = await ctx.until(() => client.entityAt({ x: p.x + 0.5, y: p.y, z: p.z + 0.5 }, 2), 3000)
+        const id = await ctx.until(() => client.entityAt({ x: p.x + 0.5, y, z: p.z + ahead + 0.5 }, 2), 3000)
         if (!id) { ctx.problem(`the ${what} never reached the client`); continue }
         await ctx.idle(water ? 1000 : 300)
         row.as = mounts.known.get(id)?.type
@@ -64,7 +69,8 @@ export default {
         row.corrections = mounts.corrections.length
         row.told = mounts.known.get(id).speed === null ? 'no speed' : round(mounts.known.get(id).speed)
         if (!rails) {
-          row.should = round(distance(what, TICKS, REST, SPEEDS[what]))
+          // A strider off lava shivers, and the server tells of a lower speed.
+          row.should = round(distance(what, TICKS, REST, mounts.known.get(id).speed ?? SPEEDS[what]))
           // What walks on by itself has gone on while the server answered.
           if (row.went < row.should / 2) ctx.problem(`${what}, shown as ${row.as}: went ${row.went} blocks, not ${row.should} (${row.steers})`)
         } else if (row.went < 3) ctx.problem(`the minecart went ${row.went} blocks`)
@@ -74,7 +80,7 @@ export default {
         else if (!await ride(ctx, { shift: true }, () => mounts.riding === null, 2000)) ctx.problem(`${what}: the sneak key doesn't get the player off`)
         await ride(ctx, {}, () => true, 100)
         await this.away(ctx, selector)
-        if (water) await server.order(`fill ${p.x - 1} -61 ${p.z - 1} ${p.x + 1} -61 ${p.z + 24} minecraft:grass_block`)
+        if (water) await server.order(`fill ${p.x - 1} ${floor} ${p.z - 1} ${p.x + 1} -61 ${p.z + 24} minecraft:grass_block`)
         if (rails) {
           await server.order(`fill ${p.x} -60 ${p.z} ${p.x} -60 ${p.z + 14} minecraft:air`)
           await server.order(`setblock ${p.x} -61 ${p.z} minecraft:grass_block`)

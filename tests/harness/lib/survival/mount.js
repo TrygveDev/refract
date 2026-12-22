@@ -13,18 +13,25 @@ import { Keys, listen, total } from './player.js'
 const HORSES = new Set(['horse', 'donkey', 'mule', 'skeleton_horse', 'zombie_horse', 'camel', 'camel_husk'])
 /** What steers a mount that follows a stick, and how much of its speed it uses (`getRiddenSpeed`). */
 const STICKS = { pig: { stick: 'carrot_on_a_stick', factor: 0.225 }, strider: { stick: 'warped_fungus_on_a_stick', factor: 0.35 } }
-const SPEEDS = { horse: 0.225, donkey: 0.175, mule: 0.175, camel: 0.09, camel_husk: 0.09, pig: 0.25, strider: 0.175 }
+const SPEEDS = { horse: 0.225, donkey: 0.175, mule: 0.175, camel: 0.09, camel_husk: 0.09, pig: 0.25, strider: 0.175, happy_ghast: 0.05, nautilus: 1, zombie_nautilus: 1 }
 const BOAT = /(?:^|_)(?:boat|raft)$/
 const bare = name => String(name).replace(/^minecraft:/, '')
 
-/** The kind of thing a type is to its rider: `boat`, `horse`, `stick` or null for what nobody steers. */
-export const kindOf = type => BOAT.test(type) ? 'boat' : HORSES.has(type) ? 'horse' : STICKS[type] ? 'stick' : null
+const SWIMMERS = new Set(['nautilus', 'zombie_nautilus'])
+
+/** The kind of thing a type is to its rider: `boat`, `horse`, `stick`, `flier`, `swimmer` or null for what nobody steers. */
+export const kindOf = type => BOAT.test(type) ? 'boat' : HORSES.has(type) ? 'horse' : STICKS[type] ? 'stick' : type === 'happy_ghast' ? 'flier' : SWIMMERS.has(type) ? 'swimmer' : null
 
 /** How far a mount of `type` goes in a tick at `velocity` with the forward key held or not, and the next one's velocity. */
 export function advance (type, velocity, forward, speed) {
   const kind = kindOf(type)
   // `AbstractBoat.floatBoat` in water and then `controlBoat`.
   if (kind === 'boat') { const v = velocity * 0.9 + (forward ? 0.04 : 0); return { moved: v, velocity: v } }
+  // `HappyGhast.getRiddenInput` and `travelFlying`, and `AbstractNautilus.travelInWater`, for a rider who looks straight ahead.
+  if (kind === 'flier' || kind === 'swimmer') {
+    const v = velocity + (forward ? 0.98 * (kind === 'flier' ? 3.9 * speed * speed * 5 / 3 : 0.0325 * speed) : 0)
+    return { moved: v, velocity: v * (kind === 'flier' ? 0.91 : 0.9) }
+  }
   // `LivingEntity.travelInAir` on a block of ordinary friction, 0.6. A stick has its mount walk on whatever the keys say.
   const push = kind === 'stick' ? speed * STICKS[type].factor : forward ? 0.98 * speed : 0
   const v = velocity + push
@@ -97,7 +104,8 @@ export class Mounts {
     const { protocol } = this.ctx
     const { type, worn } = this.known.get(id)
     // 1.21.5 made a saddle a piece of equipment, slot 7. Before it a horse had it in its flags and the others in a field.
-    if (protocol >= 770) { const s = worn.get(7) ?? worn.get('saddle'); return Boolean(s && (s.itemCount ?? s.count ?? 1) > 0) }
+    // A happy ghast has a harness on its body, slot 6.
+    if (protocol >= 770) { const s = kindOf(type) === 'flier' ? worn.get(6) ?? worn.get('body') : worn.get(7) ?? worn.get('saddle'); return Boolean(s && (s.itemCount ?? s.count ?? 1) > 0) }
     if (kindOf(type) === 'horse') return Boolean((this.value(id, 'flags') ?? this.value(id, 'horse_flags') ?? 0) & 4)
     return Boolean(this.value(id, 'saddle'))
   }
