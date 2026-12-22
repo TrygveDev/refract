@@ -6,8 +6,8 @@ import { at, describe } from '../context.js'
 import { serverStack } from '../server.js'
 
 const sorted = v => Array.isArray(v) ? v.map(sorted) : v && typeof v === 'object' ? Object.fromEntries(Object.entries(v).sort(([a], [b]) => a < b ? -1 : 1).map(([k, x]) => [k, sorted(x)])) : v
-/** A server stack without its count, as a key. */
-const whole = s => `${s.name} ${JSON.stringify(sorted(s.components), (_k, v) => typeof v === 'bigint' ? String(v) : v)}`
+/** A server stack without its count, as a key. A written book somebody has opened is `resolved`. */
+const whole = s => `${s.name} ${JSON.stringify(sorted(s.components), (k, v) => k === 'resolved' ? undefined : typeof v === 'bigint' ? String(v) : v)}`
 
 /** A point on a north face in one of `rows` rows of three, seen from the left, as the server counts them. */
 export const spotOn = (n, rows) => ({ x: 1 - (n % 3 + 0.5) / 3, y: 1 - (Math.floor(n / 3) + 0.5) / rows, z: 0 })
@@ -51,7 +51,11 @@ export default {
       const before = await owned()
       const held = client.slots()[36 + client.held()]
       await client.use(pos, face, point)
-      if (!knows && held && !block) client.useItem()
+      if (!knows && held && !block) {
+        client.useItem()
+        // It eats for as long as the button is down.
+        if (/bread$/.test(ctx.shownRaw(held))) { await ctx.idle(80); client.letGo() }
+      }
       await ctx.idle(300)
       same(what, before, await owned())
       await ctx.compare(300)
