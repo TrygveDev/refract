@@ -190,6 +190,11 @@ a stack a step sends down as a stand-in:
   frame would show it. The name is English, but for the village and treasure maps 26.3 made items of: from
   1.13 on a client that knows them as filled maps gets the key it has for them (`own_word` in
   `types.patch`), and shows them in the player's language.
+- **The name has the colour of the item's rarity.** The client colours a name by the item it is sent, so a mace shown
+  as an iron sword would be white and not purple. The generator lists how rare an item is where it or its stand-in isn't
+  common (`RARITIES`, from the newest version's `rarities.json` in the supplement), and `rarity_color` turns that into a
+  colour, one step up for an enchanted item as in the game. A stand-in that is called the same, such as a music disc,
+  gets no name and keeps the colour that version gives it. So does a stack whose server says how rare it is, from 1.20.5 on.
 - **It gets a mark**, the integer `Refract|<newer protocol>` in its NBT, or in `custom_data` from
   1.20.5. It holds the item's ID above the step and whether the name was added.
 
@@ -266,12 +271,14 @@ another protocol's list and the lists differ, the rule files say so:
 - `distrust` drops such a file: 1.14 to 1.16.3's enchantments (the 1.13.2 list, without
   multishot, piercing, quick_charge and soul_speed), and the sounds of 1.16.5 (1.16's list,
   without the piglin brute), 1.19.4 (1.19.2's, without 1.19.3's camel) and 1.20.5 (1.20.4's,
-  without the armadillo).
+  without the armadillo), and 1.10's blocks (1.9's list, which ends before the magma block, the nether
+  wart block, red nether bricks, the bone block and structure void).
 - `borrow` stands in where a version has no data: 1.9.1 (108) from 1.9.2 (109); 1.14.2 (485) from
   1.14.3 (490), as 1.14.1 and 1.14.3 have identical lists in every registry (a vanilla 1.14.2 jar's
   registries are 1.14.1's byte for byte, data/supplement/README.md: they differ from 1.14.3's in
   `recipe_serializer`, `memory_module_type` and `sensor_type`, which no mapping covers); 1.16 to 1.16.3's
-  enchantments from 1.16.5, as no 1.16 release changed them.
+  enchantments from 1.16.5, as no 1.16 release changed them; 1.10's blocks from 1.11, which has all of
+  them under the same numbers, less the observer and the shulker boxes, which `absent` takes out.
 - Used as given, unverified: 1.17.1's and 1.18.2's sound lists are 1.17's and 1.18's; 1.11.2,
   1.12.1, 1.12.2, 1.13.1, 1.16.3 and 1.16.5 share most files with the release before. These are
   bugfix releases and nothing found says their registries changed.
@@ -388,7 +395,7 @@ absent <protocol>[-<protocol>] <id>:<meta>[-<meta>] ... -- <why>
   and the generator fails if either side doesn't have what it names.
 - **borrow** and **distrust** (`borrow.txt`): see "Data that isn't a version's own" above.
 - **absent** (`borrow.txt`): numeric block states the data lists and the game of these protocols doesn't have. A client draws such a
-  state as air, so nothing is mapped to it. `tools/blocks` reads from the game which ones it has.
+  state as air, so nothing is mapped to it. With all sixteen states of a number absent the block is gone from the block list too. `tools/blocks` reads from the game which ones it has.
 
 ### Overriding a fallback by hand
 

@@ -235,6 +235,7 @@ run(async () => {
   const control = !values['no-control']
   // What the server is told of its world, by a scene that isn't played on the flat one.
   const world = {}
+  let operator = null
   const scenarios = values.scenario.split(',').map(s => s.trim()).filter(Boolean).map(s => {
     if (s === 'join') return (t) => SCENARIOS.join(t, { stayMs: Number(values.stay) })
     if (Object.hasOwn(SCENARIOS, s)) return SCENARIOS[s]
@@ -242,6 +243,7 @@ run(async () => {
     if (scene.items) scene.items = itemsOf(scene.items, version)
     if (scene.gallery) scene.gallery = galleryOf(scene.gallery, version)
     if (scene.world) Object.assign(world, worldOf(scene.world))
+    if (scene.operator) operator = NAME
     return sceneFrom(scene)
   })
   const settings = values.settings ? fs.readFileSync(values.settings, 'utf8') : 'debug = true\ntrace = true\ntrace_lines_per_tick = 200\n'
@@ -271,7 +273,7 @@ run(async () => {
     scenarios,
     baseline,
     pack,
-    startServer: (o) => calciteServer({ ...o, calcite: values.calcite, plugin: path.resolve(values.plugin), settings, properties: { ...world, ...o.properties } })
+    startServer: (o) => calciteServer({ ...o, calcite: values.calcite, plugin: path.resolve(values.plugin), settings, operator, properties: { ...world, ...o.properties } })
   })
   reports.push(main)
   const text = summary(version, reports)
