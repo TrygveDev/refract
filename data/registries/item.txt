@@ -53,171 +53,127 @@ at 449 drop 1807 put totem shulker_shell ~1805
 at 449 drop 1 put totem_of_undying
 at 452 drop 1804 put iron_nugget ~1803
 = 335 1.12
-at 0 drop 29 put armordye bookcloning mapcloning mapextending fireworks repairitem tippedarrow bannerduplicate banneraddpattern
-  shielddecoration shulkerboxcoloring yellow_wool yellow_stained_hardened_clay yellow_stained_glass_pane yellow_stained_glass
-  yellow_dye_from_sunflower yellow_dye_from_dandelion yellow_concrete_powder yellow_carpet yellow_bed_from_white_bed yellow_bed yellow_banner
-  writable_book wooden_sword wooden_shovel wooden_pressure_plate wooden_pickaxe wooden_hoe wooden_door wooden_button wooden_axe
-  white_stained_hardened_clay white_stained_glass_pane white_stained_glass white_concrete_powder white_carpet white_bed white_banner wheat
-  tripwire_hook trapped_chest trapdoor torch tnt_minecart tnt sugar string_to_wool stonebrick stone_sword stone_stairs stone_slab
-  stone_shovel stone_pressure_plate stone_pickaxe stone_hoe stone_button stone_brick_stairs stone_brick_slab stone_axe
-at 60 drop 48 put stick spruce_wooden_slab spruce_stairs spruce_planks spruce_fence_gate spruce_fence spruce_door spruce_boat spectral_arrow
-  speckled_melon
-at 71 drop 1
-at 72 drop 42 put smooth_sandstone smooth_red_sandstone slime_ball slime sign shield shears sea_lantern sandstone_stairs sandstone_slab
-  sandstone repeater redstone_torch
-at 86 drop 28
-at 87 drop 3 put redstone red_wool red_stained_hardened_clay red_stained_glass_pane red_stained_glass red_sandstone_stairs red_sandstone_slab
-  red_sandstone red_nether_brick red_dye_from_tulip red_dye_from_rose_bush red_dye_from_poppy red_dye_from_beetroot red_concrete_powder
-  red_carpet red_bed_from_white_bed red_bed red_banner rail rabbit_stew_from_red_mushroom rabbit_stew_from_brown_mushroom
-at 109 drop 11 put quartz_slab quartz_block purpur_stairs purpur_slab purpur_pillar purpur_block purple_wool purple_stained_hardened_clay
-  purple_stained_glass_pane purple_stained_glass purple_shulker_box purple_dye purple_concrete_powder purple_carpet purple_bed_from_white_bed
-  purple_bed purple_banner pumpkin_seeds pumpkin_pie prismarine_bricks
-at 130 drop 49 put polished_granite polished_diorite polished_andesite piston pink_wool pink_stained_hardened_clay pink_stained_glass_pane
-  pink_stained_glass pink_dye_from_red_bonemeal pink_dye_from_pink_tulip pink_dye_from_peony pink_concrete_powder pink_carpet
-  pink_bed_from_white_bed pink_bed pink_banner pillar_quartz_block paper painting orange_wool orange_stained_hardened_clay
-  orange_stained_glass_pane orange_stained_glass orange_dye_from_red_yellow orange_dye_from_orange_tulip orange_concrete_powder orange_carpet
-  orange_bed_from_white_bed orange_bed orange_banner
-at 161 drop 63 put oak_wooden_slab oak_stairs oak_planks noteblock nether_wart_block nether_brick_stairs nether_brick_slab nether_brick_fence
-  nether_brick
-at 171 drop 45 put mossy_stonebrick mossy_cobblestone_wall mossy_cobblestone
-at 175 drop 33
-at 176 drop 15 put melon_block map
-at 179 drop 10 put magma magenta_wool magenta_stained_hardened_clay magenta_stained_glass_pane magenta_stained_glass
-  magenta_dye_from_purple_and_pink magenta_dye_from_lilac magenta_dye_from_lapis_red_pink magenta_dye_from_lapis_ink_bonemeal
-  magenta_dye_from_allium magenta_concrete_powder magenta_carpet magenta_bed_from_white_bed magenta_bed magenta_banner lit_pumpkin lime_wool
-  lime_stained_hardened_clay lime_stained_glass_pane lime_stained_glass lime_dye lime_concrete_powder lime_carpet lime_bed_from_white_bed
-  lime_bed lime_banner light_weighted_pressure_plate light_gray_wool light_gray_stained_hardened_clay light_gray_stained_glass_pane
-  light_gray_stained_glass light_gray_dye_from_white_tulip light_gray_dye_from_oxeye_daisy light_gray_dye_from_ink_bonemeal
-  light_gray_dye_from_gray_bonemeal light_gray_dye_from_azure_bluet light_gray_concrete_powder light_gray_carpet
-  light_gray_bed_from_white_bed light_gray_bed light_gray_banner light_blue_wool light_blue_stained_hardened_clay
-  light_blue_stained_glass_pane light_blue_stained_glass light_blue_dye_from_lapis_bonemeal light_blue_dye_from_blue_orchid
-  light_blue_concrete_powder light_blue_carpet light_blue_bed_from_white_bed light_blue_bed light_blue_banner lever leather_leggings
-  leather_helmet leather_chestplate leather_boots leather lead lapis_lazuli lapis_block ladder jungle_wooden_slab jungle_stairs jungle_planks
-  jungle_fence_gate jungle_fence jungle_door jungle_boat jukebox
-at 250 drop 18 put iron_trapdoor iron_sword iron_shovel iron_pickaxe iron_nugget iron_leggings iron_ingot_from_nuggets iron_ingot_from_block
-  iron_hoe iron_helmet iron_door iron_chestplate iron_boots iron_block iron_bars iron_axe
-at 267 drop 17 put hopper heavy_weighted_pressure_plate hay_block green_wool green_stained_hardened_clay green_stained_glass_pane
-  green_stained_glass green_concrete_powder green_carpet green_bed_from_white_bed green_bed green_banner gray_wool gray_stained_hardened_clay
-  gray_stained_glass_pane gray_stained_glass gray_dye gray_concrete_powder gray_carpet gray_bed_from_white_bed gray_bed gray_banner granite
-  golden_sword golden_shovel golden_rail golden_pickaxe golden_leggings golden_hoe golden_helmet golden_chestplate golden_carrot golden_boots
-  golden_axe golden_apple gold_nugget gold_ingot_from_nuggets gold_ingot_from_block gold_block glowstone glass_pane glass_bottle
-  furnace_minecart furnace flower_pot flint_and_steel fishing_rod fire_charge fermented_spider_eye fence_gate fence ender_eye ender_chest
-  end_rod
-at 322 drop 4 put end_bricks enchanting_table emerald_block emerald dropper dispenser diorite diamond_sword diamond_shovel diamond_pickaxe
-  diamond_leggings diamond_hoe diamond_helmet diamond_chestplate diamond_boots diamond_block diamond_axe diamond detector_rail
-  daylight_detector dark_prismarine dark_oak_wooden_slab dark_oak_stairs dark_oak_planks dark_oak_fence_gate dark_oak_fence
-at 349 drop 16
-at 350 drop 1819 put cyan_wool cyan_stained_hardened_clay cyan_stained_glass_pane cyan_stained_glass cyan_dye cyan_concrete_powder
-  cyan_carpet cyan_bed_from_white_bed cyan_bed cyan_banner crafting_table cookie compass comparator cobblestone_wall cobblestone_slab
-  coarse_dirt coal_block coal clock clay chiseled_stonebrick chiseled_sandstone chiseled_red_sandstone chiseled_quartz_block chest_minecart
-  chest cauldron carrot_on_a_stick cake bucket brown_wool brown_stained_hardened_clay brown_stained_glass_pane brown_stained_glass
-  brown_concrete_powder brown_carpet brown_bed_from_white_bed brown_bed brown_banner brick_stairs brick_slab brick_block brewing_stand bread
-  bowl bow bookshelf book bone_meal_from_bone bone_meal_from_block bone_block boat blue_wool blue_stained_hardened_clay
-  blue_stained_glass_pane blue_stained_glass blue_concrete_powder blue_carpet blue_bed_from_white_bed blue_bed blue_banner blaze_powder
-  black_wool black_stained_hardened_clay black_stained_glass_pane black_stained_glass black_concrete_powder black_carpet
-  black_bed_from_white_bed black_bed black_banner birch_wooden_slab birch_stairs birch_planks birch_fence_gate birch_fence birch_door
-  birch_boat beetroot_soup beacon arrow armor_stand anvil andesite activator_rail acacia_wooden_slab acacia_stairs acacia_planks
-  acacia_fence_gate acacia_fence acacia_door acacia_boat
+at 235 drop 20 put white_glazed_terracotta orange_glazed_terracotta magenta_glazed_terracotta light_blue_glazed_terracotta
+  yellow_glazed_terracotta lime_glazed_terracotta pink_glazed_terracotta gray_glazed_terracotta silver_glazed_terracotta
+  cyan_glazed_terracotta purple_glazed_terracotta blue_glazed_terracotta brown_glazed_terracotta green_glazed_terracotta
+  red_glazed_terracotta black_glazed_terracotta concrete concrete_powder ~2
+at 453 drop 1803 put knowledge_book ~1802
 = 338 1.12.1
 = 340 1.12.2
 = 393 1.13
-at 0 drop 63 put air stone granite polished_granite diorite polished_diorite andesite polished_andesite grass_block dirt coarse_dirt podzol
-  cobblestone oak_planks
-at 15 drop 18 put birch_planks jungle_planks acacia_planks dark_oak_planks oak_sapling spruce_sapling birch_sapling jungle_sapling
-  acacia_sapling dark_oak_sapling bedrock sand red_sand gravel gold_ore iron_ore coal_ore oak_log spruce_log birch_log jungle_log acacia_log
-  dark_oak_log stripped_oak_log stripped_spruce_log stripped_birch_log stripped_jungle_log stripped_acacia_log stripped_dark_oak_log
-  stripped_oak_wood stripped_spruce_wood stripped_birch_wood stripped_jungle_wood stripped_acacia_wood stripped_dark_oak_wood oak_wood
-  spruce_wood birch_wood jungle_wood acacia_wood dark_oak_wood oak_leaves spruce_leaves birch_leaves jungle_leaves acacia_leaves
-  dark_oak_leaves sponge wet_sponge glass lapis_ore lapis_block dispenser
-at 69 drop 5 put chiseled_sandstone cut_sandstone note_block powered_rail detector_rail sticky_piston cobweb grass fern dead_bush seagrass
-  sea_pickle piston white_wool orange_wool magenta_wool light_blue_wool yellow_wool lime_wool pink_wool gray_wool light_gray_wool cyan_wool
-  purple_wool blue_wool brown_wool green_wool
-at 97 drop 4 put black_wool dandelion poppy blue_orchid allium azure_bluet red_tulip orange_tulip white_tulip pink_tulip oxeye_daisy
-  brown_mushroom red_mushroom gold_block iron_block oak_slab spruce_slab birch_slab jungle_slab acacia_slab dark_oak_slab stone_slab
-  sandstone_slab petrified_oak_slab cobblestone_slab brick_slab stone_brick_slab nether_brick_slab quartz_slab
-at 127 drop 18
-at 128 put prismarine_slab prismarine_brick_slab dark_prismarine_slab smooth_quartz smooth_red_sandstone smooth_sandstone smooth_stone bricks
-  tnt bookshelf mossy_cobblestone obsidian torch end_rod chorus_plant chorus_flower purpur_block
-at 146 drop 48 put purpur_stairs spawner
-at 149 drop 3 put chest diamond_ore diamond_block crafting_table farmland furnace ladder rail cobblestone_stairs lever stone_pressure_plate
-  oak_pressure_plate spruce_pressure_plate birch_pressure_plate jungle_pressure_plate acacia_pressure_plate dark_oak_pressure_plate
-  redstone_ore redstone_torch stone_button snow ice snow_block cactus clay jukebox oak_fence spruce_fence birch_fence jungle_fence
-  acacia_fence dark_oak_fence pumpkin carved_pumpkin netherrack soul_sand glowstone jack_o_lantern oak_trapdoor spruce_trapdoor
-  birch_trapdoor jungle_trapdoor acacia_trapdoor dark_oak_trapdoor infested_stone infested_cobblestone infested_stone_bricks
-  infested_mossy_stone_bricks infested_cracked_stone_bricks infested_chiseled_stone_bricks stone_bricks mossy_stone_bricks
-  cracked_stone_bricks chiseled_stone_bricks brown_mushroom_block red_mushroom_block mushroom_stem iron_bars glass_pane melon vine
-  oak_fence_gate spruce_fence_gate birch_fence_gate jungle_fence_gate acacia_fence_gate dark_oak_fence_gate brick_stairs stone_brick_stairs
-  mycelium lily_pad nether_bricks nether_brick_fence
-at 223 drop 5 put enchanting_table end_portal_frame end_stone end_stone_bricks dragon_egg redstone_lamp sandstone_stairs emerald_ore
-  ender_chest tripwire_hook emerald_block spruce_stairs birch_stairs jungle_stairs command_block beacon cobblestone_wall
-at 241 drop 32 put oak_button spruce_button birch_button jungle_button acacia_button dark_oak_button anvil chipped_anvil damaged_anvil
-  trapped_chest
-at 252 drop 10 put heavy_weighted_pressure_plate daylight_detector redstone_block nether_quartz_ore hopper chiseled_quartz_block quartz_block
-  quartz_pillar quartz_stairs activator_rail dropper white_terracotta orange_terracotta magenta_terracotta light_blue_terracotta
-  yellow_terracotta lime_terracotta pink_terracotta gray_terracotta light_gray_terracotta cyan_terracotta purple_terracotta blue_terracotta
-  brown_terracotta green_terracotta red_terracotta black_terracotta barrier iron_trapdoor hay_block white_carpet orange_carpet magenta_carpet
-  light_blue_carpet yellow_carpet lime_carpet pink_carpet gray_carpet
-at 291 drop 6 put cyan_carpet purple_carpet blue_carpet brown_carpet green_carpet red_carpet black_carpet terracotta coal_block packed_ice
-  acacia_stairs dark_oak_stairs slime_block grass_path sunflower lilac rose_bush peony tall_grass large_fern white_stained_glass
-  orange_stained_glass magenta_stained_glass
-at 315 drop 49 put yellow_stained_glass lime_stained_glass pink_stained_glass gray_stained_glass light_gray_stained_glass cyan_stained_glass
-  purple_stained_glass blue_stained_glass brown_stained_glass
-at 325 drop 7 put red_stained_glass black_stained_glass white_stained_glass_pane orange_stained_glass_pane magenta_stained_glass_pane
-  light_blue_stained_glass_pane yellow_stained_glass_pane lime_stained_glass_pane pink_stained_glass_pane
-at 335 drop 60 put light_gray_stained_glass_pane cyan_stained_glass_pane purple_stained_glass_pane blue_stained_glass_pane
-  brown_stained_glass_pane green_stained_glass_pane red_stained_glass_pane black_stained_glass_pane prismarine prismarine_bricks
-at 346 drop 30 put prismarine_stairs prismarine_brick_stairs dark_prismarine_stairs sea_lantern red_sandstone
-at 352 drop 27 put cut_red_sandstone red_sandstone_stairs repeating_command_block chain_command_block magma_block nether_wart_block
-  red_nether_bricks
-at 360 drop 5 put structure_void observer shulker_box white_shulker_box orange_shulker_box magenta_shulker_box light_blue_shulker_box
-  yellow_shulker_box lime_shulker_box pink_shulker_box gray_shulker_box light_gray_shulker_box cyan_shulker_box purple_shulker_box
-  blue_shulker_box brown_shulker_box green_shulker_box red_shulker_box black_shulker_box white_glazed_terracotta orange_glazed_terracotta
-  magenta_glazed_terracotta light_blue_glazed_terracotta yellow_glazed_terracotta lime_glazed_terracotta pink_glazed_terracotta
-  gray_glazed_terracotta light_gray_glazed_terracotta cyan_glazed_terracotta purple_glazed_terracotta blue_glazed_terracotta
-  brown_glazed_terracotta green_glazed_terracotta red_glazed_terracotta black_glazed_terracotta white_concrete orange_concrete
-  magenta_concrete light_blue_concrete yellow_concrete lime_concrete pink_concrete gray_concrete light_gray_concrete cyan_concrete
-  purple_concrete blue_concrete brown_concrete green_concrete red_concrete black_concrete white_concrete_powder orange_concrete_powder
-  magenta_concrete_powder light_blue_concrete_powder yellow_concrete_powder lime_concrete_powder pink_concrete_powder gray_concrete_powder
-  light_gray_concrete_powder cyan_concrete_powder purple_concrete_powder
-at 423 drop 9 put brown_concrete_powder green_concrete_powder red_concrete_powder
-at 427 drop 9 put turtle_egg dead_tube_coral_block dead_brain_coral_block dead_bubble_coral_block dead_fire_coral_block dead_horn_coral_block
-  tube_coral_block brain_coral_block bubble_coral_block fire_coral_block horn_coral_block tube_coral brain_coral bubble_coral fire_coral
-  horn_coral tube_coral_fan brain_coral_fan bubble_coral_fan fire_coral_fan horn_coral_fan dead_tube_coral_fan dead_brain_coral_fan
-  dead_bubble_coral_fan dead_fire_coral_fan dead_horn_coral_fan blue_ice conduit iron_door oak_door spruce_door
-at 459 drop 13 put jungle_door
-at 461 put dark_oak_door repeater comparator structure_block turtle_helmet scute iron_shovel iron_pickaxe iron_axe flint_and_steel apple bow
-  arrow coal charcoal diamond iron_ingot gold_ingot iron_sword wooden_sword wooden_shovel wooden_pickaxe wooden_axe stone_sword stone_shovel
-  stone_pickaxe stone_axe diamond_sword diamond_shovel diamond_pickaxe diamond_axe stick bowl mushroom_stew golden_sword golden_shovel
-  golden_pickaxe golden_axe string feather gunpowder wooden_hoe stone_hoe iron_hoe diamond_hoe golden_hoe wheat_seeds wheat bread
-  leather_helmet leather_chestplate leather_leggings leather_boots chainmail_helmet chainmail_chestplate chainmail_leggings chainmail_boots
-  iron_helmet iron_chestplate iron_leggings iron_boots diamond_helmet diamond_chestplate diamond_leggings diamond_boots golden_helmet
-  golden_chestplate golden_leggings golden_boots flint porkchop cooked_porkchop painting golden_apple enchanted_golden_apple sign bucket
-  water_bucket lava_bucket minecart saddle redstone snowball oak_boat leather milk_bucket pufferfish_bucket salmon_bucket cod_bucket
-  tropical_fish_bucket brick clay_ball sugar_cane kelp dried_kelp_block paper book slime_ball chest_minecart furnace_minecart egg compass
-  fishing_rod clock glowstone_dust cod salmon tropical_fish pufferfish cooked_cod cooked_salmon ink_sac rose_red cactus_green cocoa_beans
-  lapis_lazuli purple_dye cyan_dye light_gray_dye gray_dye pink_dye lime_dye dandelion_yellow light_blue_dye magenta_dye orange_dye bone_meal
-  bone sugar cake white_bed orange_bed magenta_bed light_blue_bed yellow_bed lime_bed pink_bed gray_bed light_gray_bed cyan_bed purple_bed
-  blue_bed brown_bed green_bed red_bed black_bed cookie filled_map shears melon_slice dried_kelp pumpkin_seeds melon_seeds beef cooked_beef
-  chicken cooked_chicken rotten_flesh ender_pearl blaze_rod ghast_tear gold_nugget nether_wart potion glass_bottle spider_eye
-  fermented_spider_eye blaze_powder magma_cream brewing_stand cauldron ender_eye glistering_melon_slice bat_spawn_egg blaze_spawn_egg
-  cave_spider_spawn_egg chicken_spawn_egg cod_spawn_egg cow_spawn_egg creeper_spawn_egg dolphin_spawn_egg donkey_spawn_egg drowned_spawn_egg
-  elder_guardian_spawn_egg enderman_spawn_egg endermite_spawn_egg evoker_spawn_egg ghast_spawn_egg guardian_spawn_egg horse_spawn_egg
-  husk_spawn_egg llama_spawn_egg magma_cube_spawn_egg mooshroom_spawn_egg mule_spawn_egg ocelot_spawn_egg parrot_spawn_egg phantom_spawn_egg
-  pig_spawn_egg polar_bear_spawn_egg pufferfish_spawn_egg rabbit_spawn_egg salmon_spawn_egg sheep_spawn_egg shulker_spawn_egg
-  silverfish_spawn_egg skeleton_spawn_egg skeleton_horse_spawn_egg slime_spawn_egg spider_spawn_egg squid_spawn_egg stray_spawn_egg
-  tropical_fish_spawn_egg turtle_spawn_egg vex_spawn_egg villager_spawn_egg vindicator_spawn_egg witch_spawn_egg wither_skeleton_spawn_egg
-  wolf_spawn_egg zombie_spawn_egg zombie_horse_spawn_egg zombie_pigman_spawn_egg zombie_villager_spawn_egg experience_bottle fire_charge
-  writable_book written_book emerald item_frame flower_pot carrot potato baked_potato poisonous_potato map golden_carrot skeleton_skull
-  wither_skeleton_skull player_head zombie_head creeper_head dragon_head carrot_on_a_stick nether_star pumpkin_pie firework_rocket
-  firework_star enchanted_book nether_brick quartz tnt_minecart hopper_minecart prismarine_shard prismarine_crystals rabbit cooked_rabbit
-  rabbit_stew rabbit_foot rabbit_hide armor_stand iron_horse_armor golden_horse_armor diamond_horse_armor lead name_tag
-  command_block_minecart mutton cooked_mutton white_banner orange_banner magenta_banner light_blue_banner yellow_banner lime_banner
-  pink_banner gray_banner light_gray_banner cyan_banner purple_banner blue_banner brown_banner green_banner red_banner black_banner
-  end_crystal chorus_fruit popped_chorus_fruit beetroot beetroot_seeds beetroot_soup dragon_breath splash_potion spectral_arrow tipped_arrow
-  lingering_potion shield elytra spruce_boat birch_boat jungle_boat
-at 763 put dark_oak_boat totem_of_undying shulker_shell iron_nugget knowledge_book debug_stick music_disc_13 music_disc_cat music_disc_blocks
-  music_disc_chirp music_disc_far music_disc_mall music_disc_mellohi music_disc_stal music_disc_strad music_disc_ward music_disc_11
-  music_disc_wait trident phantom_membrane nautilus_shell heart_of_the_sea
+at 2 drop 1 put granite polished_granite diorite polished_diorite andesite polished_andesite grass_block
+at 10 put coarse_dirt podzol
+at 13 drop 2 put oak_planks spruce_planks birch_planks jungle_planks acacia_planks dark_oak_planks oak_sapling spruce_sapling birch_sapling
+  jungle_sapling acacia_sapling dark_oak_sapling
+at 26 drop 4
+at 27 put red_sand
+at 32 drop 2 put oak_log spruce_log birch_log jungle_log acacia_log dark_oak_log stripped_oak_log stripped_spruce_log stripped_birch_log
+  stripped_jungle_log stripped_acacia_log stripped_dark_oak_log stripped_oak_wood stripped_spruce_wood stripped_birch_wood
+  stripped_jungle_wood stripped_acacia_wood stripped_dark_oak_wood oak_wood spruce_wood birch_wood jungle_wood acacia_wood dark_oak_wood
+  oak_leaves spruce_leaves birch_leaves jungle_leaves acacia_leaves dark_oak_leaves
+at 63 put wet_sponge
+at 69 drop 3 put chiseled_sandstone cut_sandstone note_block powered_rail
+at 75 drop 3 put cobweb grass fern dead_bush seagrass sea_pickle
+at 82 drop 5 put white_wool orange_wool magenta_wool light_blue_wool yellow_wool lime_wool pink_wool gray_wool light_gray_wool cyan_wool
+  purple_wool blue_wool brown_wool green_wool red_wool black_wool dandelion poppy blue_orchid allium azure_bluet red_tulip orange_tulip
+  white_tulip pink_tulip oxeye_daisy
+at 112 drop 1 put oak_slab spruce_slab birch_slab jungle_slab acacia_slab dark_oak_slab
+at 119 drop 1 put sandstone_slab petrified_oak_slab cobblestone_slab brick_slab stone_brick_slab nether_brick_slab quartz_slab
+  red_sandstone_slab purpur_slab prismarine_slab prismarine_brick_slab dark_prismarine_slab smooth_quartz smooth_red_sandstone
+  smooth_sandstone smooth_stone bricks
+at 141 drop 2 put end_rod chorus_plant chorus_flower purpur_block purpur_pillar purpur_stairs spawner
+at 150 drop 1
+at 153 drop 1
+at 155 drop 3
+at 157 drop 2 put cobblestone_stairs
+at 160 drop 2 put oak_pressure_plate spruce_pressure_plate birch_pressure_plate jungle_pressure_plate acacia_pressure_plate
+  dark_oak_pressure_plate
+at 167 drop 2
+at 169 drop 1 put snow
+at 171 drop 1 put snow_block
+at 174 drop 1
+at 175 drop 1 put oak_fence spruce_fence birch_fence jungle_fence acacia_fence dark_oak_fence
+at 182 put carved_pumpkin
+at 186 drop 9 put jack_o_lantern oak_trapdoor spruce_trapdoor birch_trapdoor jungle_trapdoor acacia_trapdoor dark_oak_trapdoor infested_stone
+  infested_cobblestone infested_stone_bricks infested_mossy_stone_bricks infested_cracked_stone_bricks infested_chiseled_stone_bricks
+  stone_bricks mossy_stone_bricks cracked_stone_bricks chiseled_stone_bricks
+at 205 put mushroom_stem
+at 208 drop 3 put melon
+at 210 drop 1 put oak_fence_gate spruce_fence_gate birch_fence_gate jungle_fence_gate acacia_fence_gate dark_oak_fence_gate
+at 219 drop 2 put lily_pad nether_bricks
+at 223 drop 1
+at 224 drop 3
+at 226 put end_stone_bricks
+at 229 drop 4
+at 233 drop 1
+at 240 drop 5 put mossy_cobblestone_wall oak_button spruce_button birch_button jungle_button acacia_button dark_oak_button
+at 248 put chipped_anvil damaged_anvil
+at 253 drop 2
+at 255 drop 1 put nether_quartz_ore
+at 257 put chiseled_quartz_block
+at 259 put quartz_pillar
+at 263 drop 7 put white_terracotta orange_terracotta magenta_terracotta light_blue_terracotta yellow_terracotta lime_terracotta
+  pink_terracotta gray_terracotta light_gray_terracotta cyan_terracotta purple_terracotta blue_terracotta brown_terracotta green_terracotta
+  red_terracotta black_terracotta
+at 281 drop 2
+at 282 drop 2 put white_carpet orange_carpet magenta_carpet light_blue_carpet yellow_carpet lime_carpet pink_carpet gray_carpet
+  light_gray_carpet cyan_carpet purple_carpet blue_carpet brown_carpet green_carpet red_carpet black_carpet terracotta
+at 301 drop 33 put acacia_stairs dark_oak_stairs slime_block
+at 305 drop 1 put sunflower lilac rose_bush peony tall_grass large_fern white_stained_glass orange_stained_glass magenta_stained_glass
+  light_blue_stained_glass yellow_stained_glass lime_stained_glass pink_stained_glass gray_stained_glass light_gray_stained_glass
+  cyan_stained_glass purple_stained_glass blue_stained_glass brown_stained_glass green_stained_glass red_stained_glass black_stained_glass
+  white_stained_glass_pane orange_stained_glass_pane magenta_stained_glass_pane light_blue_stained_glass_pane yellow_stained_glass_pane
+  lime_stained_glass_pane pink_stained_glass_pane gray_stained_glass_pane light_gray_stained_glass_pane cyan_stained_glass_pane
+  purple_stained_glass_pane blue_stained_glass_pane brown_stained_glass_pane green_stained_glass_pane red_stained_glass_pane
+  black_stained_glass_pane prismarine prismarine_bricks dark_prismarine prismarine_stairs prismarine_brick_stairs dark_prismarine_stairs
+  sea_lantern red_sandstone chiseled_red_sandstone cut_red_sandstone red_sandstone_stairs
+at 356 drop 2 put magma_block
+at 358 drop 1 put red_nether_bricks
+at 362 put shulker_box
+at 371 drop 1 put light_gray_shulker_box
+at 387 drop 1 put light_gray_glazed_terracotta
+at 395 drop 4 put white_concrete orange_concrete magenta_concrete light_blue_concrete yellow_concrete lime_concrete pink_concrete
+  gray_concrete light_gray_concrete cyan_concrete purple_concrete blue_concrete brown_concrete green_concrete red_concrete black_concrete
+  white_concrete_powder orange_concrete_powder magenta_concrete_powder light_blue_concrete_powder yellow_concrete_powder lime_concrete_powder
+  pink_concrete_powder gray_concrete_powder light_gray_concrete_powder cyan_concrete_powder purple_concrete_powder blue_concrete_powder
+  brown_concrete_powder green_concrete_powder red_concrete_powder black_concrete_powder turtle_egg dead_tube_coral_block
+  dead_brain_coral_block dead_bubble_coral_block dead_fire_coral_block dead_horn_coral_block tube_coral_block brain_coral_block
+  bubble_coral_block fire_coral_block horn_coral_block tube_coral brain_coral bubble_coral fire_coral horn_coral tube_coral_fan
+  brain_coral_fan bubble_coral_fan fire_coral_fan horn_coral_fan dead_tube_coral_fan dead_brain_coral_fan dead_bubble_coral_fan
+  dead_fire_coral_fan dead_horn_coral_fan blue_ice conduit iron_door oak_door spruce_door birch_door jungle_door acacia_door dark_oak_door
+  repeater comparator
+at 465 put turtle_helmet scute
+at 475 put charcoal
+at 535 put enchanted_golden_apple
+at 537 drop 1
+at 542 drop 1
+at 544 drop 1 put oak_boat
+at 547 put pufferfish_bucket salmon_bucket cod_bucket tropical_fish_bucket
+at 553 drop 1 put sugar_cane kelp dried_kelp_block
+at 566 drop 3 put cod salmon tropical_fish pufferfish cooked_cod cooked_salmon ink_sac rose_red cactus_green cocoa_beans lapis_lazuli
+  purple_dye cyan_dye light_gray_dye gray_dye pink_dye lime_dye dandelion_yellow light_blue_dye magenta_dye orange_dye bone_meal
+at 591 drop 2 put white_bed orange_bed magenta_bed light_blue_bed yellow_bed lime_bed pink_bed gray_bed light_gray_bed cyan_bed purple_bed
+  blue_bed brown_bed green_bed red_bed black_bed
+at 610 drop 1 put melon_slice dried_kelp
+at 633 drop 2 put glistering_melon_slice bat_spawn_egg blaze_spawn_egg cave_spider_spawn_egg chicken_spawn_egg cod_spawn_egg cow_spawn_egg
+  creeper_spawn_egg dolphin_spawn_egg donkey_spawn_egg drowned_spawn_egg elder_guardian_spawn_egg enderman_spawn_egg endermite_spawn_egg
+  evoker_spawn_egg ghast_spawn_egg guardian_spawn_egg horse_spawn_egg husk_spawn_egg llama_spawn_egg magma_cube_spawn_egg mooshroom_spawn_egg
+  mule_spawn_egg ocelot_spawn_egg parrot_spawn_egg phantom_spawn_egg pig_spawn_egg polar_bear_spawn_egg pufferfish_spawn_egg rabbit_spawn_egg
+  salmon_spawn_egg sheep_spawn_egg shulker_spawn_egg silverfish_spawn_egg skeleton_spawn_egg skeleton_horse_spawn_egg slime_spawn_egg
+  spider_spawn_egg squid_spawn_egg stray_spawn_egg tropical_fish_spawn_egg turtle_spawn_egg vex_spawn_egg villager_spawn_egg
+  vindicator_spawn_egg witch_spawn_egg wither_skeleton_spawn_egg wolf_spawn_egg zombie_spawn_egg zombie_horse_spawn_egg
+  zombie_pigman_spawn_egg zombie_villager_spawn_egg
+at 698 drop 1 put skeleton_skull wither_skeleton_skull player_head zombie_head creeper_head dragon_head
+at 707 drop 2 put firework_rocket firework_star
+at 710 drop 2 put nether_brick
+at 730 drop 1 put white_banner orange_banner magenta_banner light_blue_banner yellow_banner lime_banner pink_banner gray_banner
+  light_gray_banner cyan_banner purple_banner blue_banner brown_banner green_banner red_banner black_banner
+at 747 drop 5
+at 748 drop 1 put popped_chorus_fruit
+at 766 drop 1
+at 768 drop 1814 put debug_stick music_disc_13 music_disc_cat music_disc_blocks music_disc_chirp music_disc_far music_disc_mall
+  music_disc_mellohi music_disc_stal music_disc_strad music_disc_ward music_disc_11 music_disc_wait trident phantom_membrane nautilus_shell
+  heart_of_the_sea
 = 401 1.13.1
 at 443 put dead_brain_coral dead_bubble_coral dead_fire_coral dead_horn_coral dead_tube_coral
 = 404 1.13.2

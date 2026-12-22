@@ -8,7 +8,7 @@
 // `at` is a number of the list as the lines before it left it; `~36` is 36 numbers with nothing.
 import fs from 'node:fs'
 
-export const KINDS = ['block', 'item', 'entity_type', 'particle', 'sound', 'effect', 'enchantment', 'biome']
+export const KINDS = ['block', 'item', 'entity_type', 'object_type', 'particle', 'sound', 'effect', 'enchantment', 'biome']
 const HEAD = kind => `# What each version of the game calls its ${kind.replace('_', ' ')}s, by number, as the game itself says.
 # Written by tools/registries/collect.mjs, which has the format. Do not edit.
 `

@@ -2,7 +2,9 @@ import java.io.InputStream;
 import java.lang.classfile.ClassFile;
 import java.lang.classfile.ClassModel;
 import java.lang.classfile.constantpool.StringEntry;
+import java.lang.classfile.instruction.ConstantInstruction;
 import java.lang.classfile.instruction.InvokeInstruction;
+import java.lang.classfile.instruction.NewObjectInstruction;
 import java.lang.reflect.Field;
 import java.lang.reflect.Method;
 import java.lang.reflect.Modifier;
@@ -34,7 +36,7 @@ public final class OldRegistries {
   static URLClassLoader loader;
   static final Map<String, Map<Integer, String>> LISTS = new TreeMap<>();
   /** A name only one list has, for each list. */
-  static final Map<String, String> KNOWN = Map.of("iron_shovel", "item", "ambient.cave", "sound", "speed", "effect", "protection", "enchantment",
+  static final Map<String, String> KNOWN = Map.of("ambient.cave", "sound", "speed", "effect", "protection", "enchantment",
       "plains", "biome", "Plains", "biome", "creeper", "entity_type", "Creeper", "entity_type", "dripping_water", "particle");
 
   static String plain(Object name) {
@@ -62,7 +64,7 @@ public final class OldRegistries {
 
   static void keep(Map<Integer, String> list) {
     for (var known : KNOWN.entrySet()) {
-      // Potions and statistics have names of effects and items too, but not at such numbers.
+      // Potions have names of effects too, but are fewer.
       if (list.containsValue(known.getKey()) && list.size() > LISTS.getOrDefault(known.getValue(), Map.of()).size()) LISTS.put(known.getValue(), list);
     }
   }
@@ -134,6 +136,28 @@ public final class OldRegistries {
     LISTS.put("particle", list);
   }
 
+  /**
+   * The numbers of Spawn Object, which are in no registry: the one method that makes the same packet for one kind of
+   * entity after the other, each with its number.
+   */
+  static void objects(Map<String, ClassModel> classes) {
+    for (ClassModel c : classes.values()) for (var m : c.methods()) {
+      if (m.code().isEmpty()) continue;
+      Map<String, Map<Integer, String>> made = new TreeMap<>();
+      String packet = null;
+      Integer number = null;
+      for (var code : m.code().get()) {
+        if (code instanceof NewObjectInstruction n) {
+          packet = n.className().asInternalName();
+          number = null;
+        } else if (code instanceof ConstantInstruction k && k.constantValue() instanceof Integer i && packet != null && number == null && i > 0) number = i;
+        else if (code instanceof InvokeInstruction i && packet != null && number != null && i.owner().asInternalName().equals(packet) && i.name().equalsString("<init>")
+            && i.type().stringValue().matches("[(]L(?!java)[^;]*;I.*") && !m.methodName().equalsString("<clinit>")) made.computeIfAbsent(packet, p -> new TreeMap<>()).put(number, "object");
+      }
+      for (var list : made.values()) if (list.size() > LISTS.getOrDefault("object_type", Map.of()).size() && list.size() > 15) LISTS.put("object_type", list);
+    }
+  }
+
   public static void main(String[] args) throws Exception {
     Map<String, ClassModel> classes = new TreeMap<>();
     try (ZipFile zip = new ZipFile(args[0])) {
@@ -146,10 +170,11 @@ public final class OldRegistries {
       }
     }
     // `Blocks` asks the class that starts the game whether it has.
-    String holder = null, start = null, particles = null;
+    String holder = null, items = null, start = null, particles = null;
     for (var c : classes.entrySet()) for (var entry : c.getValue().constantPool()) {
       if (!(entry instanceof StringEntry s)) continue;
       if (s.stringValue().startsWith("Accessed Blocks before Bootstrap")) holder = c.getKey();
+      if (s.stringValue().startsWith("Accessed Items before Bootstrap")) items = c.getKey();
       if (s.stringValue().equals("EXPLOSION_NORMAL")) particles = c.getKey();
     }
     for (var m : classes.get(holder).methods()) {
@@ -164,10 +189,7 @@ public final class OldRegistries {
       }
     }
 
-    // The type most of the fields of `Blocks` have.
-    Map<Class<?>, Integer> seen = new java.util.HashMap<>();
-    for (Field f : load(holder).getDeclaredFields()) seen.merge(f.getType(), 1, Integer::sum);
-    Class<?> block = seen.entrySet().stream().max(Map.Entry.comparingByValue()).orElseThrow().getKey();
+    Class<?> block = most(load(holder)), item = most(load(items));
 
     // The classes a registry can be declared as: those of the registries in the block's own class, or, in 1.13,
     // where the block's class has none, everything the holder of all registries has.
@@ -211,7 +233,9 @@ public final class OldRegistries {
         Iterable<?> all = (Iterable<?>) f.get(null);
         if (all == null) continue;
         var it = all.iterator();
-        if (it.hasNext() && block.isInstance(it.next())) LISTS.putIfAbsent("block", read(all));
+        Object first = it.hasNext() ? it.next() : null;
+        if (block.isInstance(first)) LISTS.put("block", read(all));
+        else if (item.isInstance(first)) LISTS.put("item", read(all));
         else keep(read(all));
       }
       if (maps) {
@@ -223,6 +247,7 @@ public final class OldRegistries {
     }
     if (particles != null && load(particles).isEnum()) particles(load(particles));
     if (!states.isEmpty()) LISTS.put("block_state", states);
+    objects(classes);
 
     StringJoiner out = new StringJoiner(",\n", "{\n", "\n}\n");
     LISTS.forEach((kind, list) -> {
@@ -235,6 +260,13 @@ public final class OldRegistries {
     LISTS.forEach((kind, list) -> said.add(list.size() + " " + kind));
     System.out.println(said);
     System.exit(0);
+  }
+
+  /** The type most of the fields of `holder` have. */
+  static Class<?> most(Class<?> holder) {
+    Map<Class<?>, Integer> seen = new java.util.HashMap<>();
+    for (Field f : holder.getDeclaredFields()) seen.merge(f.getType(), 1, Integer::sum);
+    return seen.entrySet().stream().max(Map.Entry.comparingByValue()).orElseThrow().getKey();
   }
 
   static Class<?> load(String name) throws Exception {

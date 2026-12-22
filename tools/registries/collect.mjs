@@ -41,7 +41,10 @@ async function server (version, folder, manifest) {
 
 /** A block with its properties in the order that numbers its states: `lever[face=floor,wall,ceiling;…;powered]#9`. */
 function described (name, { properties = {}, states }) {
-  const kinds = Object.entries(properties).map(([key, values]) => {
+  // The report has them in another order now and then. The one that changes first between neighbours comes last.
+  const each = ([key]) => states.findIndex(s => s.properties[key] !== states[0].properties[key])
+  const kinds = Object.entries(properties).sort((a, b) => each(b) - each(a)).map(([key]) => {
+    const values = [...new Set(states.map(s => s.properties[key]))]
     if (values.join() === 'true,false') return key
     const numbers = values.every((v, i) => Number(v) === Number(values[0]) + i)
     return `${key}=${numbers && values.length > 1 ? `${values[0]}-${values.at(-1)}` : values.join(',')}`

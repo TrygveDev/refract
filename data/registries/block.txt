@@ -489,9 +489,6 @@ at 69 drop 8 put stripped_mangrove_wood[axis=x,y,z]#1 oak_leaves[distance=1-7;pe
   jungle_leaves[distance=1-7;persistent;waterlogged]#27 acacia_leaves[distance=1-7;persistent;waterlogged]#27
   dark_oak_leaves[distance=1-7;persistent;waterlogged]#27 mangrove_leaves[distance=1-7;persistent;waterlogged]#27
   azalea_leaves[distance=1-7;persistent;waterlogged]#27 flowering_azalea_leaves[distance=1-7;persistent;waterlogged]#27
-at 116 drop 1 put piston_head[type=normal,sticky;facing=north,east,south,west,up,down;short]#2
-at 133 drop 1 put moving_piston[type=normal,sticky;facing=north,east,south,west,up,down]
-at 162 drop 1 put chest[type=single,left,right;facing=north,south,west,east;waterlogged]#1
 at 177 put mangrove_sign[rotation=0-15;waterlogged]#1
 at 188 put mangrove_wall_sign[facing=north,south,west,east;waterlogged]#1
 at 198 put mangrove_pressure_plate[powered]#1
@@ -501,7 +498,6 @@ at 277 put
   mud_brick_stairs[facing=north,south,west,east;half=top,bottom;shape=straight,inner_left,inner_right,outer_left,outer_right;waterlogged]#11
 at 317 put potted_mangrove_propagule
 at 344 put mangrove_button[face=floor,wall,ceiling;facing=north,south,west,east;powered]#9
-at 360 drop 1 put trapped_chest[type=single,left,right;facing=north,south,west,east;waterlogged]#1
 at 408 put
   mangrove_stairs[facing=north,south,west,east;half=top,bottom;shape=straight,inner_left,inner_right,outer_left,outer_right;waterlogged]#11
 at 491 put mangrove_slab[type=top,bottom,double;waterlogged]#3
@@ -704,14 +700,14 @@ at 849 put copper_lantern[hanging;waterlogged]#3 exposed_copper_lantern[hanging;
   weathered_copper_lantern[hanging;waterlogged]#3 oxidized_copper_lantern[hanging;waterlogged]#3 waxed_copper_lantern[hanging;waterlogged]#3
   waxed_exposed_copper_lantern[hanging;waterlogged]#3 waxed_weathered_copper_lantern[hanging;waterlogged]#3
   waxed_oxidized_copper_lantern[hanging;waterlogged]#3
-at 1079 put copper_chest[type=single,left,right;facing=north,south,west,east;waterlogged]#1
-  exposed_copper_chest[type=single,left,right;facing=north,south,west,east;waterlogged]#1
-  weathered_copper_chest[type=single,left,right;facing=north,south,west,east;waterlogged]#1
-  oxidized_copper_chest[type=single,left,right;facing=north,south,west,east;waterlogged]#1
-  waxed_copper_chest[type=single,left,right;facing=north,south,west,east;waterlogged]#1
-  waxed_exposed_copper_chest[type=single,left,right;facing=north,south,west,east;waterlogged]#1
-  waxed_weathered_copper_chest[type=single,left,right;facing=north,south,west,east;waterlogged]#1
-  waxed_oxidized_copper_chest[type=single,left,right;facing=north,south,west,east;waterlogged]#1
+at 1079 put copper_chest[facing=north,south,west,east;type=single,left,right;waterlogged]#1
+  exposed_copper_chest[facing=north,south,west,east;type=single,left,right;waterlogged]#1
+  weathered_copper_chest[facing=north,south,west,east;type=single,left,right;waterlogged]#1
+  oxidized_copper_chest[facing=north,south,west,east;type=single,left,right;waterlogged]#1
+  waxed_copper_chest[facing=north,south,west,east;type=single,left,right;waterlogged]#1
+  waxed_exposed_copper_chest[facing=north,south,west,east;type=single,left,right;waterlogged]#1
+  waxed_weathered_copper_chest[facing=north,south,west,east;type=single,left,right;waterlogged]#1
+  waxed_oxidized_copper_chest[facing=north,south,west,east;type=single,left,right;waterlogged]#1
   copper_golem_statue[copper_golem_pose=standing,sitting,running,star;facing=north,south,west,east;waterlogged]#1
   exposed_copper_golem_statue[copper_golem_pose=standing,sitting,running,star;facing=north,south,west,east;waterlogged]#1
   weathered_copper_golem_statue[copper_golem_pose=standing,sitting,running,star;facing=north,south,west,east;waterlogged]#1
