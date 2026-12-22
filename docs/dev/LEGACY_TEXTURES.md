@@ -19,8 +19,8 @@ repository, the plugin file, a release, a CI cache or an artifact, screenshots w
   Minecraft's own models and textures.
 - **On 1.9 to 1.13.2 most items that aren't blocks have theirs**: 262 of 896 on 1.13.2, 306 to 325 of about 1,050 on the older ones, such as
   copper tools, spears, bundles, ingots, templates, sherds and spawn eggs. Most of the rest are blocks, which a player has to be able to put down.
-- **Blocks are harder.** A game has only so many states to spare. 1.13.2 shows 248 of the 713 blocks it lacks as they are, 1.14.4 239 of 635, 1.16.5
-  206 of 548, 1.18.2 159 of 413, 1.20.1 95 of 308, 1.21.1 68 of 251, 1.21.11 41 of 145 and 26.3 15 of 25: full cubes, leaves, plants, flat things, doors, trapdoors and fence gates. Most stairs
+- **Blocks are harder.** A game has only so many states to spare. 1.13.2 shows 248 of the 713 blocks it lacks as they are, 1.14.4 240 of 635, 1.16.5
+  207 of 548, 1.18.2 160 of 413, 1.20.1 95 of 308, 1.21.1 68 of 251, 1.21.11 41 of 145 and 26.3 15 of 25: full cubes, leaves, plants, flat things, doors, trapdoors and fence gates. Most stairs
   and slabs, all walls and fences, and everything a game draws in code can't have their look. [BLOCK_LOOKS](../BLOCK_LOOKS.md) lists every
   block with the reason.
 - **On 1.8 to 1.12.2 there is room for few.** 1.8.9 shows 56 of the 948 blocks it lacks and 1.12.2 51 of 863, those that
@@ -183,12 +183,12 @@ Items are easier:
 
 | Client | Items with a look | Pack | | Client | Items with a look | Pack |
 |---|---|---|---|---|---|---|
-| 1.14.4 | 809 of 809 | 978 KB | | 1.20.6 | 356 of 356 | 348 KB |
-| 1.15.2 | 802 of 802 | 954 KB | | 1.21.1 | 353 of 353 | 347 KB |
-| 1.16.1 | 711 of 711 | 907 KB | | 1.21.3 | 311 of 311 | 281 KB |
-| 1.16.5 | 710 of 710 | 906 KB | | 1.21.4 | 301 of 301 | 322 KB |
-| 1.17.1 | 586 of 586 | 642 KB | | 1.21.5 | 290 of 290 | 286 KB |
-| 1.18.2 | 585 of 585 | 641 KB | | 1.21.6 | 271 of 271 | 257 KB |
+| 1.14.4 | 809 of 809 | 994 KB | | 1.20.6 | 356 of 356 | 348 KB |
+| 1.15.2 | 802 of 802 | 969 KB | | 1.21.1 | 353 of 353 | 347 KB |
+| 1.16.1 | 711 of 711 | 923 KB | | 1.21.3 | 311 of 311 | 281 KB |
+| 1.16.5 | 710 of 710 | 922 KB | | 1.21.4 | 301 of 301 | 322 KB |
+| 1.17.1 | 586 of 586 | 657 KB | | 1.21.5 | 290 of 290 | 286 KB |
+| 1.18.2 | 585 of 585 | 657 KB | | 1.21.6 | 271 of 271 | 257 KB |
 | 1.19.2 | 534 of 534 | 540 KB | | 1.21.8 | 270 of 270 | 256 KB |
 | 1.19.3 | 500 of 500 | 506 KB | | 1.21.10 | 198 of 198 | 182 KB |
 | 1.19.4 | 458 of 458 | 470 KB | | 1.21.11 | 181 of 181 | 160 KB |
@@ -287,8 +287,8 @@ install something, which is what Refract is there to avoid.
 |---|---|
 | A pack | With items alone 212 to 251 KB on 1.9 to 1.13.2 and 20 to 615 KB on 1.14 and newer. 1.8.9 has 516 KB, nearly all of it blocks. The blocks take 1.12.2 from 238 to 764 KB, 1.13.2 from 212 to 843, 1.14.4 from 615 to 978, 1.16.1 from 538 to 907, 1.18.2 from 444 to 641, 1.20.1 from 315 to 421 and 1.21.11 from 128 to 160. 1.21.1 has 347 |
 | Fetched on the first start | 2.0 MB in eleven parts, out of a client of 42.6 MB |
-| On the server's disk | 15.9 MB, every version's pack |
-| In the plugin | 841 KB: the recipe for the packs and the table of what to send as what |
+| On the server's disk | 16.0 MB, every version's pack |
+| In the plugin | 892 KB: the recipe for the packs and the table of what to send as what |
 | From the server's start to finished packs | 14 to 17 s here, most of it waiting for the next tick between steps. Starting and joining don't wait |
 | What a step of making them takes on the tick | 2.6 ms of CPU time at most on the machine this was written on, of the 10 Calcite gives a plugin. It was 4.4 until the steps were made smaller, too close for a slow server: after five faults Calcite turns a plugin off |
 | Limit in the game | 50 MB on 1.8.9, 100 MB on 1.16.5 |
@@ -387,10 +387,10 @@ goes on then.
 **A dropped call can't switch Refract off by itself.** Calcite does that after five faults within 60 seconds. A dropped call starts no next step, so each try has one fault at most, and there are three tries.
 After the third the chain gives up with a line in the log, players see stand-ins, and the next start of the server tries again. That is what a slow server risks.
 
-**What fills a step is reading.** An operation reads a file whole, so each step that changes files or makes a slice reads the whole source, 841 KB, and the check of a finished pack
-reads that, up to 978 KB. Up to and with the Calcite Refract is built against, the plugin kit goes through those bytes one at a time, twice. On GitHub's machines one such read took 1.8 to 6.1 ms of the
+**What fills a step is reading.** An operation reads a file whole, so each step that changes files or makes a slice reads the whole source, 892 KB, and the check of a finished pack
+reads that, up to 994 KB. Up to and with the Calcite Refract is built against, the plugin kit goes through those bytes one at a time, twice. On GitHub's machines one such read took 1.8 to 6.1 ms of the
 processor for the same bytes (run 51020346176), and one step went over the 10 ms there with the smaller steps in (run 51025400464, on 1.20.4's server, 14 of some 18 seconds in). Calcite's report doesn't name the step. By the clock it was one
-that makes a slice. The try after it finished the packs. Smaller slices wouldn't help, since each would read the same 841 KB, and no single step is larger than the rest by its bytes.
+that makes a slice. The try after it finished the packs. Smaller slices wouldn't help, since each would read the same 892 KB, and no single step is larger than the rest by its bytes.
 [Calcite #1491](https://github.com/ellipog/calcite/pull/1491) copies the bytes in one go. It isn't merged yet, and Refract needs a build with it.
 
 **Making a pack.** Most files are copied as they lie in Mojang's file, still packed. The rest need work:
