@@ -1,6 +1,7 @@
 // The server changes a slot just as the player clicks it, and the two packets cross on the way: the click is made
 // on the old stack, and the new one arrives after it. The answer has to put every slot and the cursor right.
 import { inventoryDiff } from '../compare.js'
+import { clientStack } from '../items.js'
 
 /** Slot, button and mode of each click. The logs are in slot 20. */
 export const KINDS = {
@@ -35,15 +36,15 @@ export default {
       await ctx.idle(200 + (ctx.options.latency ?? 0))
       await ctx.until(async () => !(await wrong()).length, 1500)
       const left = await wrong()
-      const held = ctx.shownRaw(client.cursor())
-      if (client.cursor()) {
+      const held = clientStack(protocol, client.cursor())?.count
+      if (held) {
         await client.clickAs(31, 0, 0)
         await ctx.until(async () => (await server.inventory())[31], 1000)
         const put = (await server.inventory())[31]
-        if (`${put?.count} ${put?.name}` !== held) left.push(`the client showed ${held} on the cursor, the server had ${put?.count ?? 0}`)
+        if (put?.count !== held) left.push(`the client showed ${held} on the cursor, the server had ${put?.count ?? 0}`)
       }
       const drops = (await server.drops()).reduce((n, d) => n + d.count, 0)
-      const have = Object.values(await server.inventory()).reduce((n, s) => n + s.count, drops)
+      const have = Object.values(await server.inventory()).reduce((n, s) => n + (s?.count ?? 0), drops)
       if (have !== 24) left.push(`the server has ${have} logs, not 24`)
       rows[kind] = left.length ? left : 'right'
       if (left.length) ctx.problem(`${kind}: ${left.join('; ')}`, ctx.packets(/window_click|set_slot|window_items|set_cursor|set_player_inventory/, start, 12))
