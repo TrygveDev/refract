@@ -42,6 +42,8 @@ for (const p of protocols) if (!VERSIONS[p]) throw new Error(`there are no names
 const only = values.packet ? new RegExp(values.packet) : null
 const hex = c => c.payload.toString('hex')
 const at = c => `${c.packet} ${c.at}`
+/** The same, and which of the forms a value there can have. */
+const form = c => /[?#@]$/.test(c.at) ? `${at(c)} ${plainly(c.pick)}` : at(c)
 const plainly = pick => typeof pick === 'object' ? JSON.stringify(pick) : String(pick)
 
 /** Runs `fn` on each of `list`, `jobs` at a time. */
@@ -110,8 +112,8 @@ try {
       const { cases } = everyValue(loadVersion(p, { prefer: p === NEWEST ? 'supplement' : undefined }), { only })
       const start = p === NEWEST ? { lines: session } : await translated(session, p, [])
       const answers = (await ask(VERSIONS[p], 'ReadPackets.java', [...start.lines, ...cases.map(c => `p ${hex(c)}`)])).slice(start.lines.length)
-      const read = new Set(cases.filter((_, i) => answers[i] === 'ok').map(at))
-      report[p] = [...new Map(cases.flatMap((c, i) => read.has(at(c)) ? [] : [[at(c), answers[i]]]))].map(([place, why]) => ({ place, why }))
+      const read = new Set(cases.filter((_, i) => answers[i] === 'ok').map(form))
+      report[p] = [...new Map(cases.flatMap((c, i) => read.has(form(c)) ? [] : [[form(c), answers[i]]]))].map(([place, why]) => ({ place, why }))
       console.log(`${VERSIONS[p]}: ${cases.length} packets, ${report[p].length} places it can't read at all`)
     })
   } else {

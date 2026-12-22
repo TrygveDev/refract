@@ -1234,14 +1234,24 @@ passed the scan on all 52 protocols. A concurrent encrypted run lost protocol
 
 **minecraft-data gives these fields another form than the game does.** `CORRECTIONS` in `lib/versions.js` and the code above it put them right for the
 harness and its bots. The supplement of 26.2 to 26.4.1 was made from minecraft-data and has the same ones. Another tool that
-reads either has them wrong, and before 22 December 2026 the bots had too: what they said of these fields until then proves nothing.
+reads either has them wrong, and until 22 December 2026 the bots had most of them wrong too: what they said of these fields before that proves nothing.
 
 | Versions | Field | minecraft-data | The game |
 |---|---|---|---|
+| 1.17 to 1.18.2 | `sculk_vibration_signal.destination` | For the names `block` and `entityId` | For `minecraft:block` and `minecraft:entity` |
+| 1.19 to 1.20.2 | The vibration particle on its way to an entity | Three varints: the entity, its eye height, the destination | A varint and a float: the entity and the height |
 | 1.20.3, 1.20.4 | `explosion.sound` | A number | A name, and a range if it has one |
 | 1.20.3, 1.20.4 | `positionType` of the vibration particle | A name | A number |
 | 1.20.5 to 1.21.1 | `potion_contents.customName` | There | Came with 1.21.2 |
 | 1.20.5 to 1.21.1 | `declare_recipes`, the type | Has `crafting_special_banneraddpattern`, so each type after it is one too high | Hasn't |
+| 1.20.5, 1.20.6 | `wolf_variant` and `painting_variant` in entity metadata | The number and one, or the variant written out after 0 | The number |
+| 1.20.5 to 1.21.1 | `food.effects[].effect` | The effect's number | The number, and then how strong and how long it is and how it shows |
+| 1.20.5 to 1.21.1 | `food.usingConvertsTo` | A slot | Came with 1.21, with a flag in front |
+| 1.20.5 to 1.21.1 | An instrument written out | `useDuration` is a float, with a description at the end | A varint, and no description |
+| 1.20.5 to 1.21.3 | A trim material written out | No `itemModelIndex` | A float after `ingredientId` |
+| 1.20.5 to 1.21.1 | The same, `overrideArmorAssets[].key` | A name | A number |
+| 1.20.5 to 1.21.4 | `can_place_on` and `can_break`: the least and the most a property may be | Texts | Each has a flag in front |
+| 1.21, 1.21.1 | `title` and `author` of a painting variant written out in entity metadata | There | Came with 1.21.2 |
 | 1.21 to 26.4.1 | `width` and `height` of a painting variant written out in entity metadata | Four bytes | A varint |
 | 1.21.2, 1.21.3 | `custom_model_data` | The lists of 1.21.4 | One number |
 | 1.21.2, 1.21.3 | `explosion.playerKnockback` | Floats | Doubles |

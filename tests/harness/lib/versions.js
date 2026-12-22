@@ -42,6 +42,7 @@ for (const version of ['1.20.3', '1.20.4']) {
 }
 
 const field = (container, name) => container[1].find(f => f.name === name)
+const leaveOut = (container, name) => { container[1] = container[1].filter(f => f.name !== name) }
 const parts = types => field(types.SlotComponent, 'data').type[1].fields
 
 /**
@@ -49,6 +50,32 @@ const parts = types => field(types.SlotComponent, 'data').type[1].fields
  * right there. Mojang's own code says so (`tools/texts`), and docs/dev/TESTING.md lists the fields.
  */
 const CORRECTIONS = [
+  [755, 758, (types, play) => {
+    const to = field(play.packet_sculk_vibration_signal, 'destination').type[1]
+    to.fields = { 'minecraft:block': to.fields.block, 'minecraft:entity': to.fields.entityId }
+  }],
+  [759, 764, types => {
+    const vibration = Object.values(types.particleData[1].fields).find(f => field(f, 'entityEyeHeight'))
+    field(vibration, 'entityEyeHeight').type[1].fields['minecraft:entity'] = 'f32'
+    field(vibration, 'destination').type[1] = { compareTo: 'positionType', fields: { 'minecraft:block': 'position' }, default: 'void' }
+  }],
+  [766, 766, types => {
+    const values = field(types.entityMetadataEntry, 'value').type[1].fields
+    for (const name of ['wolf_variant', 'painting_variant']) values[name] = 'varint'
+    leaveOut(parts(types).food, 'usingConvertsTo')
+  }],
+  [766, 767, types => {
+    field(field(parts(types).food, 'effects').type[1].type, 'effect').type = 'ItemPotionEffect'
+    field(types.InstrumentData, 'useDuration').type = 'varint'
+    leaveOut(types.InstrumentData, 'description')
+    field(field(types.ArmorTrimMaterial, 'overrideArmorAssets').type[1].type, 'key').type = 'varint'
+  }],
+  [766, 768, types => { const f = types.ArmorTrimMaterial[1]; f.splice(f.findIndex(f => f.name === 'ingredientId') + 1, 0, { name: 'itemModelIndex', type: 'f32' }) }],
+  [766, 769, types => { for (const f of field(types.ItemBlockProperty, 'value').type[1].fields.false[1]) f.type = ['option', 'string'] }],
+  [767, 767, types => {
+    field(parts(types).food, 'usingConvertsTo').type = ['option', 'Slot']
+    for (const name of ['title', 'author']) leaveOut(types.EntityMetadataPaintingVariant, name)
+  }],
   [767, 779, types => { for (const name of ['width', 'height']) field(types.EntityMetadataPaintingVariant, name).type = 'varint' }],
   [768, 779, (types, play) => {
     const step = field(play.packet_move_minecart, 'steps').type[1].type
@@ -68,7 +95,7 @@ function correct (protocol, json) {
   for (const [first, last, mend] of CORRECTIONS) if (protocol >= first && protocol <= last) mend(json.types, json.play.toClient.types)
 }
 // The bots read minecraft-data's own objects.
-for (const version of ['1.21.1', '1.21.3', '1.21.4', '1.21.5', '1.21.6', '1.21.8', '1.21.9', '1.21.11', '26.1']) {
+for (const version of ['1.17.1', '1.18.1', '1.18.2', '1.19', '1.19.2', '1.19.3', '1.19.4', '1.20.1', '1.20.2', '1.20.6', '1.21.1', '1.21.3', '1.21.4', '1.21.5', '1.21.6', '1.21.8', '1.21.9', '1.21.11', '26.1']) {
   const data = minecraftData(version)
   if (data?.protocol && !data.protocol.corrected) {
     correct(data.version.version, data.protocol)
