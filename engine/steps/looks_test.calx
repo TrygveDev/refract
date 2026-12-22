@@ -466,7 +466,8 @@ fn pairs_of(client: i32) -> (List<(i32, i32)>, List<(i32, i32)>) {
 fn a_stone_with_a_silverfish_is_sent_as_the_plain_stone_where_one_click_breaks_it() ! Error {
     let stones = sent_as(754)
     for client in protocols() {
-        if client >= SERVER { continue }
+        // 26.4 gets every block as it is.
+        if client >= 778 { continue }
         let plain = below(client, Registry.BlockState)
         var rig = Rig.new(client, "newer_textures = false\nnewer_textures_1_8 = false")
         rig.login()
