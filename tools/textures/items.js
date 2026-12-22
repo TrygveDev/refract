@@ -209,8 +209,8 @@ export function dressWorn (files, missing, named, uses, items) {
     const models = group.map(({ name }) => {
       const definition = newest.json(`items/${name}.json`)
       const model = dyed(files, name, definition.model) ?? shape(files, name, definition.model) ?? painted(files, name, mainModel(definition.model))
-      files.model(model)
-      return model
+      // Up to 1.12.2 `stone_stairs` is cobblestone, and `pumpkin` has a face.
+      return model.startsWith('refract:') ? model : bare(files.named(model))
     })
     files.files.set(`assets/minecraft/models/item/${named(as)}.json`, wornModel(files, named(as), uses(as), models, worn))
     looks.push(...group.map((i, n) => ({ ...i, look: n + 1 })))

@@ -9,7 +9,7 @@ import { embedded, stale } from './build.js'
 import { CLIENTS, meta } from './clients.js'
 import { items } from './data.js'
 import { Files } from './files.js'
-import { restsFor, staysFor } from './items.js'
+import { dressWorn, restsFor, staysFor } from './items.js'
 import { sources } from './kept.js'
 import { faults } from './verify.js'
 import { lackedWorn, runs } from './version.js'
@@ -214,6 +214,20 @@ test('what is made of a model that has changed shape since gets the newer one', 
   assert.deepEqual([...files.files.keys()].sort(), ['assets/minecraft/models/block/a.json', 'assets/minecraft/models/block/b.json', 'assets/refract/models/block/bed.json'])
   assert.match(JSON.stringify(files.files.get('assets/minecraft/models/block/a.json').edits), /refract:block\/bed/)
   assert.equal(files.files.get('assets/minecraft/models/block/b.json').kind, 1)
+})
+
+test('up to 1.12.2 an item whose model has the name of another one there gets the newer one', () => {
+  const stairs = side => ({ elements: [{ from: [0, 0, 0], to: [16, 8, 16], faces: {} }], textures: { side } })
+  const both = files => ({ ...jar(files), version: 'test' })
+  const newest = both({ 'block/stone_stairs': stairs('minecraft:block/stone') })
+  const definition = { model: { type: 'minecraft:model', model: 'minecraft:block/stone_stairs' } }
+  newest.json = (json => f => f.startsWith('items/') ? definition : json(f))(newest.json)
+  const files = new Files(newest, both({ 'block/stone_stairs': stairs('blocks/cobblestone'), 'item/diamond_pickaxe': {} }), 340)
+  files.texture = () => {}
+  const { id } = items.get('stone_stairs')
+  dressWorn(files, [{ name: 'stone_stairs', id, base: 'cobblestone_stairs' }], name => name, () => 1561, items)
+  assert.match(JSON.stringify(files.files.get('assets/minecraft/models/item/diamond_pickaxe.json')), /refract:block\/stone_stairs/)
+  assert.ok(files.files.has('assets/refract/models/block/stone_stairs.json'))
 })
 
 test('runs and pairs say the same', () => {

@@ -196,24 +196,24 @@ Items are easier:
 
 | Client | Items with a look | Pack | | Client | Items with a look | Pack |
 |---|---|---|---|---|---|---|
-| 1.14.4 | 809 of 809 | 994 KB | | 1.20.6 | 356 of 356 | 348 KB |
+| 1.14.4 | 809 of 809 | 995 KB | | 1.20.6 | 356 of 356 | 348 KB |
 | 1.15.2 | 802 of 802 | 969 KB | | 1.21.1 | 353 of 353 | 347 KB |
 | 1.16.1 | 711 of 711 | 923 KB | | 1.21.3 | 311 of 311 | 281 KB |
 | 1.16.5 | 710 of 710 | 922 KB | | 1.21.4 | 301 of 301 | 322 KB |
-| 1.17.1 | 586 of 586 | 657 KB | | 1.21.5 | 290 of 290 | 286 KB |
+| 1.17.1 | 586 of 586 | 658 KB | | 1.21.5 | 290 of 290 | 286 KB |
 | 1.18.2 | 585 of 585 | 657 KB | | 1.21.6 | 271 of 271 | 257 KB |
 | 1.19.2 | 534 of 534 | 540 KB | | 1.21.8 | 270 of 270 | 256 KB |
 | 1.19.3 | 500 of 500 | 506 KB | | 1.21.10 | 198 of 198 | 182 KB |
-| 1.19.4 | 458 of 458 | 470 KB | | 1.21.11 | 181 of 181 | 160 KB |
+| 1.19.4 | 458 of 458 | 471 KB | | 1.21.11 | 181 of 181 | 160 KB |
 | 1.20.1 | 431 of 431 | 421 KB | | 26.1.2 | 180 of 180 | 157 KB |
 | 1.20.2 | 431 of 431 | 421 KB | | 26.2 | 149 of 149 | 134 KB |
 | 1.20.4 | 374 of 374 | 365 KB | | 26.3 | 28 of 28 | 31 KB |
 
 | Client | Items with a look | Pack | | Client | Items with a look | Pack |
 |---|---|---|---|---|---|---|
-| 1.9.4 | 1074 of 1090 | 1251 KB | | 1.12.2 | 983 of 1000 | 1184 KB |
-| 1.10.2 | 1067 of 1083 | 1265 KB | | 1.13 | 885 of 901 | 1144 KB |
-| 1.11.2 | 1033 of 1050 | 1219 KB | | 1.13.2 | 880 of 896 | 1062 KB |
+| 1.9.4 | 1074 of 1090 | 1253 KB | | 1.12.2 | 983 of 1000 | 1187 KB |
+| 1.10.2 | 1067 of 1083 | 1267 KB | | 1.13 | 885 of 901 | 1143 KB |
+| 1.11.2 | 1033 of 1050 | 1222 KB | | 1.13.2 | 880 of 896 | 1061 KB |
 
 Two kinds keep their stand-in there everywhere (`staysFor` in [`items.js`](../../tools/textures/items.js)), because the game shows more of it than a picture:
 **maps**, which it draws in the hand and in a frame, and from 1.11 on the **shulker box without a color**, whose tooltip says what is in it.
@@ -321,7 +321,7 @@ install something, which is what Refract is there to avoid.
 | Fetched on the first start | 2.1 MB in eleven parts, out of a client of 42.6 MB |
 | On the server's disk | 18.3 MB, every version's pack |
 | In the plugin | 1,036 KB: the recipe for the packs and the table of what to send as what |
-| From the server's start to finished packs | 2.3 s on GitHub's machines, some fifty ticks, and 2.8 s with eight times as many programs running as the machine has cores (run 51060302527). It was 18 s up to 0.2.0. Starting and joining don't wait |
+| From the server's start to finished packs | 2.3 s on GitHub's machines, some fifty ticks, and 2.8 s with eight times as many programs running as the machine has cores (run 51060302527). Since 1.9 to 1.13.2 have the newer blocks and food too it is some seventy ticks, 3 to 4 s in run 51193965111. It was 18 s up to 0.2.0. Starting and joining don't wait |
 | What a step of making them takes on the tick | 1.8 ms at most (run 51060297444), of the 10 ms Calcite gives a plugin. After five faults in a minute Calcite turns a plugin off, and [a step that is lost](#how-it-works) is taken again in smaller ones |
 | Looking into a server's own pack, on 1.20.4 and 1.21.1 (`own-pack.js`, run 51072477745) | 0.7 seconds after the player joined for a pack with 100 to 2,000 files, 1 second with 10,000 and 2 with 40,000. The longest call took 4.4 ms. In one call, as it was before, it took 5.2 to 6.6 ms with up to 10,000 files, and with 40,000 it was dropped and the player waited 30 seconds for nothing (run 51068821391) |
 | Making one pack of the server's own and ours, on 1.8.9, 1.12.2, 1.13.2, 1.16.5 and 1.20.1 (`own-pack.js`, runs 51073023857, 51073682085, 51075857844 and 51081175096) | 0.9 to 1.3 seconds after the first player joined for a small pack, 5 to 6 seconds for 7.5 to 10 MB with 30,000 to 40,000 files. The longest call took 4.3 ms, and 5.3 on 1.13.2. A join on a server without a pack of its own has calls of 4.4 ms there |
@@ -489,6 +489,7 @@ What was looked at:
 | Every missing item in chests in Mojang's own client | The table below, version by version |
 | **Drag and drop**: a server nobody has set up, started once, then `refract.calcite` in its `plugins/` and a restart (`tests/harness/bin/textures.js --clients none --fetch none`, on Windows, Calcite `57cfa37cb`) | Verified end to end with bots on all 52 protocols: `calcite.properties` as Calcite wrote it, no setting of Refract's changed, packs ready 10 seconds after the restart. 1.14 to 26.3 are each offered their own pack on the address they joined on, and download it. 1.8 to 1.13.2, 26.4 and 26.4.1 are asked nothing. That was before 1.9 to 1.13.2 had packs |
 | Every item of every pack, there and back through the engine | Unit-tested |
+| **In the hand** in Mojang's own 1.9.4, 1.11.2, 1.12.2 and 1.13.2 (run 51193965111, scene `item-looks.json`, each picture read) | Right on all four. In the chosen slot and the other hand moss, a pale oak log, berries and a conduit are their stand-ins, and themselves in the rest of the hotbar, after a move in the inventory, on the ground, in a frame and in an armor stand's hand. Moss and the log are put down at once, a berry is eaten, the loom gives its patterns for a blue dye and the stonecutter its cuts of deepslate |
 | Every pack read back as its game would, for names that lead nowhere and forms it doesn't know | Checked by `tools/textures/build.js`, which GitHub runs from nothing on `main`, every night and for each change that reaches the packs (`packs.yml`) |
 | Fetching from Mojang, a second start, a damaged pack, nine ways to fail or be denied, and strict mode (`tests/harness/bin/textures.js`) | Run against Calcite `a72680fb` on Windows, with a look at what Calcite hands out each time |
 | Calcite serving the packs to Mojang's own client (run 50929079972, each picture read) | 1.16.5 and 1.21.4: the pack loaded, and each missing item shows its own look in a chest |
@@ -551,6 +552,7 @@ the pictures. How a pack is shared is in `tools/textures/made.json`.
 | 1.9.4, 1.12.2 | 50971665624, 50975597760 | 99 and 97 items with a look, read. Right. In the first run iron nautilus armor was too bright and black behind |
 | 1.11.2, 1.13.2 | 50971665624 | 98 and 94 with a look, read. Right on 1.13.2, and on 1.11.2 but for the same armor, which has the same file as on 1.12.2 now |
 | 1.9.4, 1.11.2, 1.12.2, 1.13.2 | 51025774916 | With the items that stack: 319, 302, 300 and 262 with a look. Every chest read. Right |
+| The same four | 51192230845 | With the newer blocks and food as well: 1074, 1033, 983 and 880 with a look. Every chest read. Right |
 | 1.14, 1.14.1, 1.14.2, 1.14.3 | 50942480813 | 809 items compared on each, the four the same but for what shimmers. The first twelve chests of 1.14 and all hands read. Off: 1, 2, 3, 4, 5 and 6 below |
 | 1.14.4 | 50925712830, 50927885574 | Read, before there was a comparison |
 | 1.15, 1.15.1 | 50943336720 | 802 compared on each. 25 of 30 chests are the same to the pixel as on 1.15.2, and the other five, eight chests of 1.15 and the hands were read. Off: 1, 2, 3, 4 |
@@ -599,6 +601,10 @@ black against white. Most of those are blocks such as calcite, which 1.15 to 1.1
 
 | Version | Run | Compared | 6 or more apart | Seen |
 |---|---|---|---|---|
+| 1.9.4 | 51192230845 | 1117, of which 439 are the same to the pixel | 48 | The 16 maps, and what the game has itself: older spawn eggs, the structure block. Stone stairs were cobblestone and a pumpkin had a face, because these games have other things by those names. That is put right (`named` in [`files.js`](../../tools/textures/files.js)) |
+| 1.11.2 | 51192230845 | 1091, of which 421 are the same to the pixel | 61 | The same |
+| 1.12.2 | 51192230845 | 1042, of which 419 are the same to the pixel | 62 | The same |
+| 1.13.2 | 51192230845 | 896, of which 376 are the same to the pixel | 34 | The 16 maps, and stairs, slabs and walls of diorite, granite and the like, which have the stone of 1.13.2 as the blocks beside them do |
 | 1.14.4 | 50971830103 | 809, of which 328 are the same to the pixel | 4 | Leaves, honey and the bottles as in 26.4.1 |
 | 1.15.2 | 50974390117 | 802 | 13 | Leaves, the ominous bottle and the piglin head as in 26.4.1. The pot and the sculk sensor are darker on one side |
 | 1.16.5 | 50974390117 | 710 | 11 | The same |
