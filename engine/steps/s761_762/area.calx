@@ -7,7 +7,8 @@
 ///
 /// - **A falling block** of a block that isn't drawn, 0.98 each way. Nothing pushes it.
 /// - **A bat**, invisible, 0.5 wide and 0.9 high. Nothing pushes it either.
-/// - **A silverfish**, invisible, 0.4 wide and 0.3 high. Who touches it is pushed a little, as by any mob.
+/// - **A silverfish**, invisible, 0.4 wide and 0.3 high, for what is flat, such as one line of a menu in the air. The
+///   others would hang down over the line below. Who touches it is pushed a little, as by any mob.
 ///
 /// An armor stand is what servers used for this before 1.19.4. But it is half a block wide and two high, so on one
 /// button of a row it would take the clicks of those above and below.
@@ -25,12 +26,15 @@ pub struct Tile {
 
 /// What an area narrower than this is made of has to be narrower than a falling block, too.
 const NARROW: f64 = 0.75
-/// Lower than this, a narrow area gets silverfish.
-const LOW: f64 = 0.6
+/// Lower than this, an area gets silverfish.
+const LOW: f64 = 0.7
 /// How much of an area may stay out of reach at its edges. One block is 0.02 more than a falling block.
 const SPARED: f64 = 0.1
 /// The most things an area is made of. Beyond that they stand apart, with room between them.
 const MOST: usize = 64
+/// The most silverfish in a flat area. Of more only those around the edge are left, which is where a player looks who
+/// stands in front of it.
+const MOST_FLAT: i32 = 25
 
 fn size(sort: Sort) -> (f64, f64) {
     return match sort {
@@ -61,11 +65,12 @@ pub fn tiles(width: f64, height: f64) -> List<Tile> {
     var out = List<Tile>()
     // Written so that what isn't a number has no size.
     if not (width > 0.0 and height > 0.0) { return out }
-    let sort = if width >= NARROW { Sort.Cube } else if height >= LOW { Sort.Bat } else { Sort.Silverfish }
+    let sort = if height < LOW { Sort.Silverfish } else if width < NARROW { Sort.Bat } else { Sort.Cube }
     let (wide, high) = size(sort)
     var across = count(width, wide)
     var up = count(height, high)
-    while shell(across, up) > MOST {
+    let hollow = height < LOW and across * across * up > MOST_FLAT
+    while left(across, up, hollow) > MOST {
         if across >= up { across -= 1 } else { up -= 1 }
     }
     for k in 0..up {
@@ -73,7 +78,7 @@ pub fn tiles(width: f64, height: f64) -> List<Tile> {
         let y = if up == 1 { height - high } else { spread(k, up, height, high) + (height - high) / 2.0 }
         for i in 0..across {
             for j in 0..across {
-                if inside(i, across) and inside(j, across) and inside(k, up) { continue }
+                if inside(i, across) and inside(j, across) and (hollow or inside(k, up)) { continue }
                 out.push(Tile { sort: sort, at: (spread(i, across, width, wide), y, spread(j, across, width, wide)) })
             }
         }
@@ -85,10 +90,10 @@ fn inside(i: i32, n: i32) -> bool {
     return i > 0 and i < n - 1
 }
 
-// How many are left of `across` by `across` by `up` without the ones nobody can reach.
-fn shell(across: i32, up: i32) -> usize {
-    let hidden = (across - 2).max(0) * (across - 2).max(0) * (up - 2).max(0)
-    return usize.wrap(across * across * up - hidden)
+// How many are left of `across` by `across` by `up` without those that are left out.
+fn left(across: i32, up: i32, hollow: bool) -> usize {
+    let layers = if hollow { up } else { (up - 2).max(0) }
+    return usize.wrap(across * across * up - (across - 2).max(0) * (across - 2).max(0) * layers)
 }
 
 fn near(a: f64, b: f64) -> bool {
@@ -110,9 +115,9 @@ fn a_block_is_one_falling_block() {
     let one = tiles(1.0, 1.0)
     let (x, y, z) = one[0].at
     assert(one.len() == 1usize and one[0].sort == Sort.Cube and near(x, 0.0) and near(y, 0.02) and near(z, 0.0))
-    // A plate on the floor has its top where the area has it.
-    let plate = tiles(1.0, 0.1)
-    assert(plate.len() == 1usize and near(plate[0].at.1, 0.1 - 0.98))
+    // A lower one has its top where the area has it.
+    let lower = tiles(1.0, 0.8)
+    assert(lower.len() == 1usize and near(lower[0].at.1, 0.8 - 0.98))
 }
 
 @test
@@ -121,9 +126,11 @@ fn an_area_is_covered_from_edge_to_edge() {
         (1.2, 1.0, Sort.Cube),
         (2.0, 2.0, Sort.Cube),
         (3.0, 3.0, Sort.Cube),
-        (3.0, 0.5, Sort.Cube),
+        (3.0, 0.5, Sort.Silverfish),
+        (0.8, 0.25, Sort.Silverfish),
+        (1.0, 0.8, Sort.Cube),
         (0.6, 1.8, Sort.Bat),
-        (0.5, 0.6, Sort.Bat),
+        (0.5, 0.9, Sort.Bat),
         (0.7, 0.25, Sort.Silverfish),
         (0.3, 0.3, Sort.Silverfish),
     ] {
@@ -141,6 +148,17 @@ fn an_area_is_covered_from_edge_to_edge() {
         assert(not hit(all, 0.0, height + 0.05, 0.0), "{width} by {height} is too high")
         assert(not hit(all, width / 2.0 + 0.15, height / 2.0, 0.0), "{width} by {height} is too wide")
     }
+}
+
+@test
+fn a_flat_area_leaves_the_one_below_alone() {
+    for (width, height) in [(0.8, 0.25), (1.0, 0.3), (2.0, 0.3), (4.0, 0.3), (1.0, 0.5), (1.0, 0.6)] {
+        for tile in tiles(width, height) {
+            assert(tile.at.1 > -0.06, "{width} by {height}: {tile.at.1}")
+        }
+    }
+    // Four blocks wide, with nothing in the middle; one can be aimed at from above.
+    assert(tiles(4.0, 0.3).len() == 36usize and hit(tiles(1.0, 0.3), 0.0, 0.1, 0.0))
 }
 
 @test
