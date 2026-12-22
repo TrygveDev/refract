@@ -4,7 +4,7 @@
   "fetched": {"parts":10,"bytes":1984894,"files":2275,"used":320859},
   "changed": 233,
   "packs": [
-    {"version":"1.8.9","protocols":[47],"missingItems":0,"items":4,"states":69,"files":17,"size":14642,"sha1":"01455120128c410b4ef0f028fb56ecfeee6236c5"},
+    {"version":"1.8.9","protocols":[47],"missingItems":0,"items":4,"states":70,"files":17,"size":14642,"sha1":"01455120128c410b4ef0f028fb56ecfeee6236c5"},
     {"version":"1.9.4","protocols":[107,108,109,110],"missingItems":1117,"items":99,"states":0,"files":226,"size":91356,"sha1":"cbb8df13b8b6f812a6b019f10e2c42d6ded1c578"},
     {"version":"1.10.2","protocols":[210],"missingItems":1111,"items":99,"states":0,"files":226,"size":91356,"sha1":"cbb8df13b8b6f812a6b019f10e2c42d6ded1c578"},
     {"version":"1.11.2","protocols":[315,316],"missingItems":1091,"items":98,"states":0,"files":224,"size":90695,"sha1":"60af8948f23d17a722e08464210978973fa5d237"},
@@ -13,7 +13,7 @@
     {"version":"1.14.4","protocols":[477,480,485,490,498],"missingItems":809,"items":809,"states":0,"files":1720,"size":609974,"sha1":"3a7ad7957430566fb3e0b24e9bc8c92b5e2e78d7"},
     {"version":"1.15.2","protocols":[573,575,578],"missingItems":802,"items":802,"states":0,"files":1697,"size":601955,"sha1":"2ad2725f34ae776c8bd66f30267225bac3cb7b7e"},
     {"version":"1.16.1","protocols":[735,736],"missingItems":711,"items":711,"states":0,"files":1493,"size":533157,"sha1":"05d0cec289c4d0a3dac187d98b1320977b183841"},
-    {"version":"1.16.5","protocols":[751,753,754],"missingItems":710,"items":710,"states":3944,"files":1948,"size":963720,"sha1":"1c38b6439659bf235a4d07a0677f91318f3ec02d","blocks":{"missing":548,"shown":211,"left":{"same":1,"code":69,"nothing":1,"unread":1,"shape":223,"clear":4,"light":26,"room":12},"spare":1941,"used":1115}},
+    {"version":"1.16.5","protocols":[751,753,754],"missingItems":710,"items":710,"states":3944,"files":1948,"size":963720,"sha1":"1c38b6439659bf235a4d07a0677f91318f3ec02d","blocks":{"missing":554,"shown":211,"left":{"same":7,"code":69,"nothing":1,"unread":1,"shape":223,"clear":4,"light":26,"room":12},"spare":1941,"used":1115}},
     {"version":"1.17.1","protocols":[755,756],"missingItems":586,"items":586,"states":0,"files":1244,"size":443155,"sha1":"d0e90cf2fa9cc7b0f5ab38fa3362da211dcf9190"},
     {"version":"1.18.2","protocols":[757,758],"missingItems":585,"items":585,"states":0,"files":1242,"size":442484,"sha1":"0debca4336bb47599a4db3efb2a6a1c3284d8fb7"},
     {"version":"1.19.2","protocols":[759,760],"missingItems":534,"items":534,"states":0,"files":1111,"size":397051,"sha1":"acb7fd930a9ad55a5817ab92cec8868894252e5a"},
