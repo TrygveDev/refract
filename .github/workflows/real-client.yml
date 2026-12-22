@@ -116,6 +116,11 @@ jobs:
           release: ${{ inputs.calcite }}
           commit: ${{ env.COMMIT }}
 
+      - name: Fetch the display's packages for the clients
+        uses: ./harness/.github/actions/display
+        with:
+          store: true
+
       - name: Take the file of a release
         if: inputs.file_run != ''
         uses: actions/download-artifact@v4
@@ -177,10 +182,12 @@ jobs:
           cache: npm
           cache-dependency-path: tests/harness/package-lock.json
 
+      - uses: ./.github/actions/display
+
       # The display goes on being installed while the server starts and the game is downloaded.
       - name: Install the harness, and begin with the display
         run: |
-          nohup bash .github/scripts/install-display.sh "$RUNNER_TEMP/display" > /dev/null 2>&1 &
+          nohup bash .github/scripts/install-display.sh install "$RUNNER_TEMP/display-debs" "$RUNNER_TEMP/display" > /dev/null 2>&1 &
           npm ci --prefix tests/harness --no-audit --no-fund
 
       - name: Play
