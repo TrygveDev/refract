@@ -39,7 +39,10 @@ export function logSounds (dir) {
   return `-Dlog4j.configurationFile=${file}`
 }
 
-/** What a line of the log says was played: `{ event, file }`, or null. The file is without its folder and its ending, as sounds.json has it. */
+/**
+ * What a line of the log says was played: `{ event, file }`, or null. The file is without its folder and its ending, as sounds.json
+ * has it. 1.9 and 1.10 name the file again where the others name the sound.
+ */
 export function playedIn (line) {
   const m = /: Playing sound (\S+) for event (\S+)/.exec(line)
   if (!m) return null
@@ -58,7 +61,7 @@ export function judgeOf (here, newest, known = () => null) {
     if (right.includes(played.file)) return 'right'
     const bytes = here.files.get(played.file)
     if (bytes && right.some(f => newest.files.get(f) === bytes)) return 'right'
-    return played.event === `minecraft:${known(sound)}` ? 'own' : 'another'
+    return here.sounds.get(known(sound))?.includes(played.file) ? 'own' : 'another'
   }
 }
 
@@ -82,8 +85,8 @@ export function byMark (lines) {
 export async function earsFor (version) {
   const [here, newest] = await Promise.all([version, gameVersionOf(NEWEST)].map(soundFiles))
   const known = (sound) => sameAs(sound, toProtocol(version))
-  // A few sounds are there and silent, such as a cod's.
-  return { judge: judgeOf(here, newest, known), has: (sound) => known(sound) !== null && Boolean(newest.sounds.get(sound)?.length) }
+  // A few sounds are there and silent, such as a cod's, and the steps on roots before 1.18.
+  return { judge: judgeOf(here, newest, known), has: (sound) => [here.sounds.get(known(sound)), newest.sounds.get(sound)].every(files => files?.length) }
 }
 
 const KINDS = ['right', 'own', 'another', 'nothing']

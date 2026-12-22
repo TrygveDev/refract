@@ -388,14 +388,14 @@ test('what a game played is read from its own log, in each form it has had', () 
 
 test('a recording is the right one by its name or by its bytes', () => {
   const judge = judgeOf(
-    { files: new Map([['old/name', 'aa'], ['step/stone1', 'bb']]) },
+    { files: new Map([['old/name', 'aa'], ['step/stone1', 'bb'], ['entity/old1', 'dd']]), sounds: new Map([['entity.old', ['entity/old1']]]) },
     { files: new Map([['new/name', 'aa'], ['new/other', 'cc']]), sounds: new Map([['entity.new', ['new/name', 'new/other']]]) },
     () => 'entity.old'
   )
   assert.equal(judge('entity.new', { file: 'new/other' }), 'right')
   assert.equal(judge('entity.new', { file: 'old/name' }), 'right')
   assert.equal(judge('entity.new', { file: 'step/stone1' }), 'another')
-  assert.equal(judge('entity.new', { event: 'minecraft:entity.old', file: 'step/stone1' }), 'own')
+  assert.equal(judge('entity.new', { file: 'entity/old1' }), 'own')
   assert.equal(judge('entity.new', undefined), 'nothing')
 })
 
