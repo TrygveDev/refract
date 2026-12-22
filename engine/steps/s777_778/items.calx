@@ -40,8 +40,10 @@ import nbt.tag.{Form, copy}
 import std.nbt.{Tag}
 import steps.s777_778.looks.{ItemLooks}
 import steps.s777_778.maps.{DISPENSE_BEHAVIOR, Maps, SILENT_777}
+import types.hashed.{Hashed}
 import types.parts.{Parts}
 import types.patch.{CUSTOM_DATA, ITEM_NAME, Patch}
+import types.substitute.{checked}
 import wire.{MAX_STRING, Reader, Writer, from_hex, to_hex}
 
 /// How deeply stacks may nest inside stacks. Vanilla sets no limit of its own; this one keeps a
@@ -200,37 +202,35 @@ impl Items {
     }
 
     /// `HashedSlot` from `container_click`: item, count, then component types with the hash of
-    /// each value, and removed types. Only a filled bundle keeps its components (`types.item.Items.hashed`).
-    /// Returns whether it is no such bundle.
+    /// each value, and removed types. `types.hashed` says what of it goes on. Returns whether the server
+    /// can check the stack.
     pub fn hashed(self, r: mut Reader, w: mut Writer) -> bool ! Error {
-        let item = try self.maps.item(try r.varint())
-        w.varint(item)
-        w.varint(try r.varint())
+        let item = try r.varint()
+        let count = try r.varint()
         let added = try r.count(MAX_LIST)
-        var body = Writer.new()
-        var kept = 0
-        var filled = false
+        var click = Hashed.new()
         for _ in 0usize..added {
             let kind = try r.varint()
             let hash = try r.i32()
-            filled = filled or (try self.maps.canon(kind)) == BUNDLE_CONTENTS
-            if let k = try self.maps.component(kind) {
-                body.varint(k)
-                body.i32(hash)
-                kept += 1
-            }
+            if click.takes_mark(kind, hash, self.maps.ids.to) { continue }
+            let c = try self.maps.canon(kind)
+            if let k = try self.maps.component(kind) { click.add(k, hash, c == BUNDLE_CONTENTS or c == CUSTOM_DATA) }
         }
         var gone = Writer.new()
         try self.removed(mut r, mut gone)
-        if filled {
-            w.varint(kept)
-            w.raw(body.into_bytes())
-            w.append(gone)
-        } else {
-            w.varint(0)
-            w.varint(0)
+        let mapped = try self.maps.item(item)
+        var real = checked(self.maps.ids.to, click.real, item)
+        // Some items go as another one for their look alone.
+        if let looks = self.looks {
+            if let meant = click.real {
+                if let (shown, _) = looks.goes_as(meant) {
+                    if shown == mapped { real = some(meant) }
+                }
+            }
         }
-        return not filled
+        // The server knows no marks, and every step has had its turn.
+        click.marks = []
+        return click.write(mut w, real ?? mapped, count, gone)
     }
 
     /// The `Slot` that comes next, taken apart and otherwise as it is, and what a game shows of it if it is a

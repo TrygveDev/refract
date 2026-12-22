@@ -39,9 +39,11 @@ module types.item
 import nbt.tag.{Form, copy, read, write}
 import mappings.lookup.{IdMap}
 import std.nbt.{Tag}
+import types.hashed.{Hashed}
 import types.ids.{Ids, by_name}
 import types.parts.{Parts}
 import types.patch.{CUSTOM_DATA, ITEM_NAME, Patch}
+import types.substitute.{checked}
 import types.text.{copy_down, copy_nbt_down}
 import types.modifier.{id_for, uuid_for}
 import wire.{MAX_STRING, Reader, Writer, from_hex, to_hex}
@@ -530,39 +532,23 @@ impl Items {
     }
 
     /// `HashedSlot` from `container_click`: item, count, then component types with the hash of
-    /// each value, and removed types. Only a filled bundle keeps its components. For any other stack the
-    /// item and the count go on alone, and the server compares it by these (`connection_clicks_by_item`,
-    /// which the plugin asks for): the hash of a value whose form has changed isn't the server's, and
-    /// a click changes nothing else about a stack. What it does to a bundle the client works out by its own
-    /// rules, so the server has to see that. The hashes go on as they are. Returns whether it is no such bundle.
+    /// each value, and removed types. `types.hashed` says what of it goes on. Returns whether the server
+    /// can check the stack.
     pub fn hashed(self, r: mut Reader, w: mut Writer) -> bool ! Error {
-        w.varint(try self.ids.item(try r.varint()))
-        w.varint(try r.varint())
+        let item = try r.varint()
+        let count = try r.varint()
         let added = try r.count(MAX_LIST)
-        var body = Writer.new()
-        var kept = 0
-        var filled = false
+        var click = Hashed.new()
         for _ in 0usize..added {
             let kind = try r.varint()
             let hash = try r.i32()
-            filled = filled or (try self.canon(kind)) == BUNDLE_CONTENTS
-            if let k = try self.kind(kind) {
-                body.varint(k)
-                body.i32(hash)
-                kept += 1
-            }
+            if click.takes_mark(kind, hash, self.ids.to) { continue }
+            let c = try self.canon(kind)
+            if let k = try self.kind(kind) { click.add(k, hash, c == BUNDLE_CONTENTS or c == CUSTOM_DATA) }
         }
         var gone = Writer.new()
         try self.removed(mut r, mut gone)
-        if filled {
-            w.varint(kept)
-            w.raw(body.into_bytes())
-            w.append(gone)
-        } else {
-            w.varint(0)
-            w.varint(0)
-        }
-        return not filled
+        return click.write(mut w, checked(self.ids.to, click.real, item) ?? (try self.ids.item(item)), count, gone)
     }
 
     /// `UntrustedSlot` from `set_creative_mode_slot`: a `Slot` whose component bodies each have a
@@ -635,11 +621,11 @@ impl Items {
         patch.write(mut w)
     }
 
-    /// A 1.21.4 `Slot` from `container_click` as 1.21.5's optional `HashedSlot`: item and count,
-    /// and no components, as in `hashed`. 1.21.5 hashes each component's persistent (codec) form, which
-    /// this engine doesn't build. So a filled bundle says that it has something in it with a hash that isn't the
-    /// server's, and the server sends it again. The server takes a hashed stack only as the client's
-    /// view of the slot (`setRemoteSlotUnsafe`, 1.21.5 jar), so the click itself is not affected.
+    /// A 1.21.4 `Slot` from `container_click` as 1.21.5's optional `HashedSlot` (`types.hashed`). 1.21.5 hashes
+    /// each component's persistent (codec) form, which this engine doesn't build. So a filled bundle says that it has
+    /// something in it with a hash that isn't the server's, and the server sends it again. The server takes a
+    /// hashed stack only as the client's view of the slot (`setRemoteSlotUnsafe`, 1.21.5 jar), so the click
+    /// itself is not affected.
     pub fn hashed_from_slot(self, r: mut Reader, w: mut Writer) ! Error {
         let count = try r.varint()
         if count <= 0 {
@@ -649,16 +635,13 @@ impl Items {
         w.present(true)
         let item = try r.varint()
         var patch = try self.patch(mut r, 0)
-        w.varint(try self.stand_in(item, mut patch, false))
-        w.varint(count)
-        if patch.filled {
-            w.varint(1)
-            w.varint(self.kinds_out[usize.wrap(BUNDLE_CONTENTS)])
-            w.i32(0)
-        } else {
-            w.varint(0)
-        }
-        w.varint(0)
+        let real = try self.stand_in(item, mut patch, false)
+        var click = Hashed.new()
+        if patch.filled { click.add(self.kinds_out[usize.wrap(BUNDLE_CONTENTS)], 0, true) }
+        for (hi, id) in try patch.marks_left() { click.mark(hi, id) }
+        var gone = Writer.new()
+        gone.varint(0)
+        _ = click.write(mut w, real, count, gone)
     }
 
     /// An exact component matcher (`DataComponentExactPredicate`): a count, then components as a

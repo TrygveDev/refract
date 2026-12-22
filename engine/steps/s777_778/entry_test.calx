@@ -323,7 +323,7 @@ fn a_fire_in_a_chunk_hisses() {
 }
 
 @test
-fn a_filled_bundle_put_down_asks_for_the_whole_window() {
+fn what_the_server_cannot_check_asks_for_the_whole_window() {
     var t = translator(State.Play)
     let name = sb("window_click")
     // A bundle (1153, 26.4's 1177) with `bundle_contents` (52, 26.4's 53) and its hash 7.
@@ -336,6 +336,10 @@ fn a_filled_bundle_put_down_asks_for_the_whole_window() {
     // The end: slot 6 has it, the cursor nothing. No server has state -1.
     let end = up(mut t, "window_click", "0102fc190205010006{held}00")
     assert(end == ["{name}:01ffffffff0ffc190205010006{gone}00"], "{end}")
+    // So does what may stand in for another item: a stone (1) with `custom_data` (0) and its hash 7.
+    _ = up(mut t, "window_click", String("0103000500000100050001010101000000000700"))
+    let other = up(mut t, "window_click", String("0103000600000100060101010100000000070000"))
+    assert(other == ["{name}:01ffffffff0f000600000100060101010100000000070000"], "{other}")
     // Only once, and never for another stack: stone with `damage` (3), of which the item and the count go on.
     _ = up(mut t, "window_click", String("0103000500000100050001010101030000000700"))
     let after = up(mut t, "window_click", String("0103000600000100060101010103000000070000"))
