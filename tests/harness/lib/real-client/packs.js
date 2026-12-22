@@ -24,10 +24,20 @@ export const OWN_SENT = /S>C \w+ add_resource_pack/
  */
 export const ANSWERS = ['yes', 'no', 'broken', 'own']
 
-// 1.20.2 is asked about the server's own pack before it is in the world, and 1.20.3 is the first
-// that holds several server packs and is asked about each.
-const ASKED_EARLY = 764
+// 1.20.3 is the first that holds several server packs and is asked about each.
 const SEVERAL_PACKS = 765
+
+/**
+ * How long the player thinks about the server's own pack. The server waits in its configuration phase for
+ * the answer, and a game leaves that hears nothing for 30 seconds.
+ */
+export const THINKS_MS = 35000
+
+/**
+ * Whether the game says over the whole screen that a pack couldn't be applied, and asks whether to go on
+ * without it or to leave: 1.17 to 1.20.2.
+ */
+export const SAYS_IT_FAILED = (version) => { const protocol = toProtocol(version); return protocol >= 755 && protocol < SEVERAL_PACKS }
 
 /** The pack Refract has for the game `version`, as tools/textures/build.js noted it, or undefined. */
 export function packFor (version) {
@@ -35,17 +45,22 @@ export function packFor (version) {
   return made.packs.find(p => p.protocols.includes(toProtocol(version)))
 }
 
+/** Whether Refract offers `pack`, one of made.json, beside the server's own: from 1.21.2, if it lends no block state. */
+export const besideOwn = (pack) => pack.protocols[0] >= 768 && !pack.states
+
 /**
  * What `version` ought to do in such a run: how many questions come before the player is in the
- * world and how many after, and how many of Refract's packs the game fetches.
+ * world and how many after, how many packs the game then loads without a question, and how many of
+ * Refract's packs it fetches.
  */
 export function expected (version, answer) {
-  const protocol = toProtocol(version)
-  const pack = packFor(version) ? 1 : 0
-  if (answer !== 'own') return { early: 0, late: pack, fetched: answer === 'no' ? 0 : pack }
-  const early = protocol >= ASKED_EARLY ? 1 : 0
-  const both = protocol >= SEVERAL_PACKS ? pack : 0
-  return { early, late: 1 - early + both, fetched: both }
+  const pack = packFor(version)
+  const one = pack ? 1 : 0
+  if (answer !== 'own') return { early: 0, late: one, unasked: 0, fetched: answer === 'no' ? 0 : one }
+  // Every version is asked about the server's own before it is in the world. That yes counts for the server,
+  // so where Refract offers its pack as well the game asks no more.
+  const beside = pack && besideOwn(pack) ? 1 : 0
+  return { early: 1, late: 0, unasked: beside, fetched: beside }
 }
 
 /**
