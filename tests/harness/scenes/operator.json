@@ -1,5 +1,5 @@
 {
-  "before": ["op {player}"],
+  "operator": true,
   "steps": [
     {"command":"gamerule advance_time false"},
     {"command":"gamerule spawn_mobs false"},

@@ -48,7 +48,7 @@ const minorOf = (version) => {
 }
 
 /** One client on one server. Everything it finds goes in the report it returns. */
-async function session ({ installed, version, kind, scenarios, before = [], out, work, port, size, latencyMs, startServer, baseline, pack = null, log }) {
+async function session ({ installed, version, kind, scenarios, out, work, port, size, latencyMs, startServer, baseline, pack = null, log }) {
   const report = { version, server: kind, java: installed.java.name, ok: false, error: null, joinedMs: null, checks: [], shots: [], troubles: [], rawKeys: [], faults: [], crashes: [], cleanLeave: null }
   fs.mkdirSync(out, { recursive: true })
   const clientLog = path.join(out, 'client.log')
@@ -60,7 +60,7 @@ async function session ({ installed, version, kind, scenarios, before = [], out,
     if (pack?.answer === 'own') own = await serveOwn(port + 2, ownPack(version))
     server = await startServer({ port, dir, logFile: serverLog, properties: own?.properties })
     if (pack) await server.waitFor(READY, 60000)
-    for (const line of ['time set 6000', 'weather clear', ...before]) server.command(line)
+    for (const line of ['time set 6000', 'weather clear']) server.command(line)
     display = await startDisplay({ ...size, dir: path.join(work, 'display') })
     const began = Date.now()
     log(`starting the client on ${installed.java.name}`)
@@ -228,7 +228,7 @@ run(async () => {
   const control = !values['no-control']
   // What the server is told of its world, by a scene that isn't played on the flat one.
   const world = {}
-  const before = []
+  let operator = null
   const scenarios = values.scenario.split(',').map(s => s.trim()).filter(Boolean).map(s => {
     if (s === 'join') return (t) => SCENARIOS.join(t, { stayMs: Number(values.stay) })
     if (Object.hasOwn(SCENARIOS, s)) return SCENARIOS[s]
@@ -236,7 +236,7 @@ run(async () => {
     if (scene.items) scene.items = itemsOf(scene.items, version)
     if (scene.gallery) scene.gallery = galleryOf(scene.gallery, version)
     if (scene.world) Object.assign(world, worldOf(scene.world))
-    before.push(...(scene.before ?? []).map(line => line.replaceAll('{player}', NAME)))
+    if (scene.operator) operator = NAME
     return sceneFrom(scene)
   })
   const settings = values.settings ? fs.readFileSync(values.settings, 'utf8') : 'debug = true\ntrace = true\n'
@@ -264,10 +264,9 @@ run(async () => {
     kind: 'calcite',
     out: path.join(out, 'refract'),
     scenarios,
-    before,
     baseline,
     pack,
-    startServer: (o) => calciteServer({ ...o, calcite: values.calcite, plugin: path.resolve(values.plugin), settings, properties: { ...world, ...o.properties } })
+    startServer: (o) => calciteServer({ ...o, calcite: values.calcite, plugin: path.resolve(values.plugin), settings, operator, properties: { ...world, ...o.properties } })
   })
   reports.push(main)
   const text = summary(version, reports)
