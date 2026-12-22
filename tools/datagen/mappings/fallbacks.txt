@@ -343,25 +343,47 @@ shape block *_golem_statue -> stone
 # rules say.
 fallback item lantern -> glowstone_dust
 fallback item soul_lantern -> lantern
-fallback item scaffolding -> oak_fence
+fallback item scaffolding -> sugar_cane
 fallback item end_rod -> blaze_rod
+fallback item soul_campfire -> campfire
+fallback item campfire -> blaze_powder
 fallback item barrel | copper_chest | *_copper_chest -> trapped_chest -- two chests side by side take no third
 fallback item leaf_litter -> brown_dye
-fallback item cactus_flower | spore_blossom | brain_coral | brain_coral_fan -> pink_dye
+fallback item short_dry_grass | tall_dry_grass -> wheat
+fallback item cactus_flower | spore_blossom | pink_petals | brain_coral | brain_coral_fan -> pink_dye
 fallback item bubble_coral | bubble_coral_fan -> purple_dye
-fallback item fire_coral | fire_coral_fan | crimson_roots | weeping_vines -> red_dye
-fallback item horn_coral | horn_coral_fan -> yellow_dye
-fallback item tube_coral | tube_coral_fan -> blue_dye
+fallback item fire_coral | fire_coral_fan | crimson_roots | weeping_vines -> red_dye | rose_red
+fallback item horn_coral | horn_coral_fan | wildflowers -> yellow_dye | dandelion_yellow
+fallback item tube_coral | tube_coral_fan -> blue_dye | lapis_lazuli
 fallback item dead_brain_coral_fan | dead_bubble_coral_fan | dead_fire_coral_fan | dead_horn_coral_fan | dead_tube_coral_fan -> gray_dye
-fallback item warped_roots | nether_sprouts | twisting_vines -> cyan_dye
+fallback item warped_roots | warped_fungus | nether_sprouts | twisting_vines -> cyan_dye
+fallback item crimson_fungus -> nether_wart -- a mushroom isn't put down in daylight
+fallback item wither_rose -> black_dye | ink_sac -- it grows on netherrack too, a flower doesn't
 fallback item pale_hanging_moss -> light_gray_dye
 fallback item hanging_roots -> stick
 fallback item big_dripleaf | small_dripleaf -> green_dye
 fallback item amethyst_cluster | large_amethyst_bud | medium_amethyst_bud | small_amethyst_bud -> purple_dye
-fallback item glow_lichen -> glowstone_dust
+fallback item glow_lichen | light -> glowstone_dust
 fallback item resin_clump -> orange_dye
 fallback item sculk_vein -> black_dye
 fallback item shelf_mushroom -> bowl
+fallback item candle -> bone -- a second candle goes on top of the first, a torch doesn't
+fallback item white_candle -> white_dye
+fallback item orange_candle -> orange_dye
+fallback item magenta_candle -> magenta_dye
+fallback item light_blue_candle -> light_blue_dye
+fallback item yellow_candle -> yellow_dye
+fallback item lime_candle -> lime_dye
+fallback item pink_candle -> pink_dye
+fallback item gray_candle -> gray_dye
+fallback item light_gray_candle -> light_gray_dye
+fallback item cyan_candle -> cyan_dye
+fallback item purple_candle -> purple_dye
+fallback item blue_candle -> blue_dye
+fallback item brown_candle -> brown_dye
+fallback item green_candle -> green_dye
+fallback item red_candle -> red_dye
+fallback item black_candle -> black_dye
 fallback item ~netherite -> diamond
 fallback item netherite_ingot | netherite_scrap -> diamond
 fallback item ~copper -> iron
@@ -454,7 +476,6 @@ fallback block frosted_ice -> ice
 fallback block void_air | cave_air -> air
 
 # Items first where the block rule below would give an item that means something else.
-fallback item turtle_egg -> egg
 fallback item structure_void -> barrier
 fallback item mushroom_stem -> brown_mushroom_block
 fallback item smooth_quartz -> quartz_block -- without "smooth" it is the mineral
