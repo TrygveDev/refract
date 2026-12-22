@@ -242,14 +242,15 @@ export async function runRestarts ({ protocols, task, plugin, calcite, logDir, l
   fs.mkdirSync(logDir, { recursive: true })
   const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'refract-restarts-'))
   const packs = JSON.parse(fs.readFileSync(path.join(repoRoot(), 'tools', 'textures', 'made.json'))).packs
-  const report = { ok: false, problems: [], runs: [], took: {} }
+  const report = { ok: false, problems: [], runs: [], took: {}, hot: 0, stopped: 0 }
   const start = (name, options) => startCalcite({ port, calcite, dir, keep: true, pluginConfig: 'newer_textures_1_8 = true\n', copyLogTo: path.join(logDir, `${name}.log`), ...options })
-  const count = (backend, line) => backend.proc.lines.filter(l => line.test(l)).length
+  const count = (line) => backend.proc.lines.filter(l => line.test(l)).length
   const READY = /Newer textures are ready/
+  const FETCHES = /Fetching the textures/
   // The old process lives on for a few seconds, and once ended it has taken the packs with it.
   const LET_GO = /so this one (lets go|sends its players there)/
-  const inPlace = process.platform !== 'win32'
-  const round = async (when, backend, ready) => {
+  let backend
+  const round = async (when, ready) => {
     const began = Date.now()
     if (!await until(ready, READY_WITHIN)) throw new Error(`${when}: the server or its packs did not come`)
     report.took[when] = Date.now() - began
@@ -264,38 +265,51 @@ export async function runRestarts ({ protocols, task, plugin, calcite, logDir, l
     }
     await Promise.all([next(), next(), next()])
   }
-  /** Types `restart`, and gives what is true once a new process has the server and its packs. */
-  const restart = (backend) => {
-    const [done, ready, gone] = [UP, READY, LET_GO].map(line => count(backend, line))
+  /** Starts the server again in its folder, where the packs' textures are kept from the last time. */
+  const again = async (when, name) => {
+    await backend.stop()
+    backend = await start(name)
+    await round(when, () => count(READY) > 0)
+    if (count(FETCHES)) report.problems.push(`${when}: the textures were fetched again`)
+  }
+  /**
+   * Types `restart`. Calcite goes on in a new process where it can. Where it can't, it tells its
+   * players to join again and ends, and whatever runs it has to start it (its docs/hosting.md).
+   */
+  const restart = async (when, name) => {
+    const [done, ready, gone, fetched] = [UP, READY, LET_GO, FETCHES].map(count)
+    const hot = () => count(UP) > done && count(READY) > ready && count(LET_GO) > gone
     backend.command('restart')
-    return () => count(backend, UP) > done && count(backend, READY) > ready && (!inPlace || count(backend, LET_GO) > gone)
+    await until(() => hot() || !backend.proc.alive(), READY_WITHIN)
+    if (backend.proc.alive()) {
+      report.hot++
+      await round(when, hot)
+      if (count(FETCHES) > fetched) report.problems.push(`${when}: the textures were fetched again`)
+      return
+    }
+    report.stopped++
+    const { code } = await backend.proc.exited
+    if (code !== 0) report.problems.push(`${when}: the server ended with ${code}`)
+    await again(when, name)
   }
   try {
-    let backend = await start('first', { plugin })
-    try {
-      await round('first start', backend, () => count(backend, READY) > 0)
-      await round('restart', backend, restart(backend))
-      const stays = new MineflayerDriver({ port, protocol: 754, username: 'Stays', trace: path.join(logDir, 'stays.txt'), report: { parseErrors: [], handlerErrors: [] }, log })
-      await stays.connect(45000)
-      await round('restart with a player on', backend, restart(backend))
-      await stays.quit()
-      report.hot = count(backend, LET_GO)
-      if (count(backend, /RESTART FAILED|Restart failed/)) report.problems.push('a restart failed')
-      if (inPlace && report.hot !== 2) report.problems.push(`${report.hot} of 2 restarts were hot`)
-      if (count(backend, /Fetching the textures/) !== 1) report.problems.push('the textures were fetched again')
-    } finally {
-      await backend.stop()
-    }
-    backend = await start('second')
-    try {
-      await round('stop and start', backend, () => count(backend, READY) > 0)
-      if (count(backend, /Fetching the textures/)) report.problems.push('the textures were fetched again after a stop')
-    } finally {
-      await backend.stop()
-    }
+    backend = await start('first', { plugin })
+    await round('first start', () => count(READY) > 0)
+    if (count(FETCHES) !== 1) report.problems.push(`the textures were fetched ${count(FETCHES)} times at first`)
+    await restart('restart', 'after-restart')
+    const stays = new MineflayerDriver({ port, protocol: 754, username: 'Stays', trace: path.join(logDir, 'stays.txt'), report: { parseErrors: [], handlerErrors: [] }, log })
+    await stays.connect(45000)
+    await restart('restart with a player on', 'after-second-restart')
+    await stays.quit()
+    // Nobody on, and not Windows: the one restart that needs nobody to start the server again.
+    const hot = process.platform === 'win32' ? 0 : 1
+    if (report.hot !== hot) report.problems.push(`${report.hot} restarts were hot, not ${hot}`)
+    if (count(/RESTART FAILED|Restart failed/)) report.problems.push('a restart failed')
+    await again('stop and start', 'last')
   } catch (e) {
     report.problems.push(e.stack)
   } finally {
+    await backend?.stop()
     await removeDir(dir)
   }
   report.ok = report.problems.length === 0 && report.runs.length === 4 * protocols.length && report.runs.every(r => r.problems.length === 0)
