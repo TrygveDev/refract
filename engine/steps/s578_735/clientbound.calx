@@ -16,7 +16,7 @@ import steps.s578_735.store.{ANGRY, FALLING_BLOCK, FIRE_FIRST, FIRE_LAST, FISHIN
 import steps.s578_735.text
 import types.commands.{StandIn, tree, word}
 import types.fires.{Burning}
-import types.heads.{id_as_text}
+import types.heads.{placed_down}
 import types.substitute.{note}
 import types.tags.{TAG_LISTS, members}
 import types.v1161.{MAX_LIST, S_BYTE, S_COMPONENT, S_INT, S_OPTIONAL_COMPONENT, entry_value, heightmaps_spanning, next, particle_data, recipes, sections_burning, skip_value, slot}
@@ -379,10 +379,10 @@ impl Handler<Store> for Chunk {
     }
 }
 
-// A block entity's data: 1.15.2 has the id of a head's owner as a string.
+// A block entity's data: 1.15.2 has a head's owner under another name, and its id as a string.
 fn tile(r: mut Reader, w: mut Writer) ! Error {
     var data = (try read(mut r, Form.Named)) ?? Tag.End
-    _ = id_as_text(mut data)
+    _ = placed_down(mut data)
     write(mut w, Form.Named, some(data))
 }
 

@@ -41,7 +41,7 @@ import mappings.lookup.{IdMap}
 import steps.s578_735.text.{on_item}
 import types.chunk.{bits_for}
 import types.fires.{Burning}
-import types.heads.{id_as_ints, id_as_text}
+import types.heads.{stack_down, stack_up}
 import types.ids.{Ids}
 import types.substitute.{Shape, copy_stack}
 import wire.{MAX_STRING, Reader, Writer, from_hex}
@@ -121,7 +121,7 @@ pub fn slot(ids: Ids, r: mut Reader, w: mut Writer, named: bool = true) ! Error 
     let start = stack.mark()
     if let original = try nbt.read(mut stack, Form.Named) {
         var data = original
-        let changed = if ids.to == 578 { id_as_text(mut data) } else { id_as_ints(mut data) }
+        let changed = if ids.to == 578 { stack_down(mut data) } else { stack_up(mut data) }
         if (ids.to == 578 and on_item(mut data)) or changed {
             nbt.write(mut w, Form.Named, some(data))
             return
