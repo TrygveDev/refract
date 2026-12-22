@@ -75,7 +75,7 @@ import state.{Bound, Dir, Side, State, bound_name, client_side, state_name, stat
 import step.{Action, Hop, Names, Step, Unhandled, mistakes, resolve}
 import version.{CONFIGURATION_FROM, describe, index_in, path, step_name}
 import types.parts.{Parts}
-import whole.{Known, Packets, Whole, arrived, leaving, mend, noted, number, stack_packets}
+import whole.{Known, Packets, TRIP_WORK, Whole, arrived, leaving, mend, noted, number, stack_packets}
 import wire.{NO_LIMIT, Position, Reader, WireError, Writer}
 
 /// What a translator does about packets its chain doesn't handle.
@@ -477,7 +477,7 @@ impl Atlas {
         }
         let back = table_index(State.Play, Bound.Serverbound)
         let top = nodes.len() - 1usize
-        var stacks = stack_packets(client, server, nodes[top].value.names[play], nodes[top].value.names[back], nodes[0].value.names[play], nodes[0].value.names[back])
+        var stacks = stack_packets(client, server, steps.len(), nodes[top].value.names[play], nodes[top].value.names[back], nodes[0].value.names[play], nodes[0].value.names[back])
         if let p = stacks {
             if fast[play][usize.wrap(p.slot)] >= 0 {
                 // No step changes a stack.
@@ -1014,6 +1014,7 @@ impl Translator {
     }
 
     fn copy_noted(mut self, entry: usize, p: Packets, id: i32, r: mut Reader, w: mut Writer) ! Error {
+        var trips = TRIP_WORK
         for _ in 0usize..(try p.head(id, mut r, mut w)) {
             let start = r.mark()
             let may = try p.may_lose(mut r)
@@ -1026,8 +1027,9 @@ impl Translator {
             }
             let key = if may { number(stack) } else { none }
             if let k = key {
-                if (try self.loses(entry, p, k, stack)) {
-                    (try noted(stack, k)).write(mut w, false)
+                let shown = (try self.shorter(p, stack)) ?? stack.whole()
+                if (try self.loses(entry, p, k, stack, shown, mut trips)) {
+                    (try noted(shown, k)).write(mut w, false)
                     continue
                 }
             }
@@ -1041,13 +1043,29 @@ impl Translator {
         return try whole.read(mut r)
     }
 
-    // Whether the client can't give `stack` back as it is.
-    fn loses(mut self, entry: usize, p: Packets, key: i64, stack: Parts) -> bool ! Error {
+    fn shorter(self, p: Packets, stack: Parts) -> Parts? ! Error {
+        let whole = self.whole else return none
+        return try whole.shorter(p, stack)
+    }
+
+    // Whether the client, which gets `stack` as `shown`, can't give it back as it is. `trips` is what the
+    // trips of this call may still cost. A stack without components takes its own whatever is left: it is
+    // small, and with a note it wouldn't go on one pile with the same item from the creative menu.
+    fn loses(mut self, entry: usize, p: Packets, key: i64, stack: Parts, shown: Parts, trips: mut usize) -> bool ! Error {
         var known = self.whole.take() else return false
         var found = known.known(key, stack)
         self.whole = some(known)
         if found == Known.New {
-            let back = (try self.trip(entry, p, try noted(stack, key))) else return false
+            let cost = p.trip(shown)
+            if cost > trips and shown.added.len() + shown.removed.len() > 0usize {
+                trips = 0usize
+                var keeper = self.whole.take() else return false
+                keeper.keep(key, stack.whole())
+                self.whole = some(keeper)
+                return true
+            }
+            trips -= cost.min(trips)
+            let back = (try self.trip(entry, p, try noted(shown, key))) else return false
             var learner = self.whole.take() else return false
             found = learner.learn(key, stack.whole(), back)
             self.whole = some(learner)
@@ -1086,19 +1104,35 @@ impl Translator {
 
     // Gives the stack the client puts in a slot back what its game couldn't keep. The packets to the server
     // from `first` on came of the client's packet `id`.
-    fn mend_stacks(self, id: i32, first: usize, out: mut Output) {
+    fn mend_stacks(mut self, id: i32, first: usize, out: mut Output) {
         let routes = self.routes.copy()
         let p = routes.value.stacks else return
         if id != p.given or self.session.state(0usize, Bound.Serverbound) != State.Play { return }
         for i in first..out.to_server.len() {
             if out.to_server[i].id != p.creative { continue }
             // One that can't be read is the server's to refuse.
+            if let err(_) = self.catch_up(p, out.body(out.to_server[i])) { continue }
             if let ok(some(mended)) = mend(self.whole, out.body(out.to_server[i])) {
                 let start = out.bytes.len()
                 out.bytes.extend(mended)
                 out.to_server[i] = Packet { id: p.creative, start: start, end: out.bytes.len() }
             }
         }
+    }
+
+    fn waiting(self, p: Packets, body: List<u8>) -> (i64, Parts)? ! Error {
+        let whole = self.whole else return none
+        return try whole.waiting(p, body)
+    }
+
+    // Sends the stack the client hands back on the trip it was sent without, if it was.
+    fn catch_up(mut self, p: Packets, body: List<u8>) ! Error {
+        let (key, shown) = (try self.waiting(p, body)) else return
+        let entry = self.entry(Bound.Clientbound)
+        let back = (try self.trip(entry, p, try noted(shown, key))) else return
+        var learner = self.whole.take() else return
+        learner.arrived(key, back)
+        self.whole = some(learner)
     }
 
     // Delivers a play packet from the server, with what it changes of the speed the client digs at.

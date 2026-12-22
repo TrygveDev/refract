@@ -53,6 +53,16 @@ const MAX_LIST: usize = 1048576
 const TOOLTIP_DISPLAY: i32 = 18
 const CONSUMABLE: i32 = 24
 const EQUIPPABLE: i32 = 32
+const WRITTEN_BOOK: i32 = 58
+const PROFILE: i32 = 73
+const CONTAINER: i32 = 78
+// What a stack is called by: custom_name, item_name, potion_contents, written_book_content, lodestone_tracker,
+// profile and base_color.
+const NAMING: [i32; 7] = [6, 9, 54, WRITTEN_BOOK, 70, PROFILE, 76]
+
+/// How many of the stacks in a closed box a game shows, by name and count. It only counts the others
+/// (`ItemContainerContents.addToTooltip` in 26.3, `ShulkerBoxBlock.appendHoverText` before 1.21.5).
+const LISTED: i32 = 5
 
 /// What an ID set (`HolderSet` on the wire) holds, which says which map its IDs go through.
 pub enum SetOf {
@@ -213,6 +223,52 @@ impl Items {
         }
         for _ in 0usize..removed { stack.removed.push(try r.varint()) }
         return some(stack)
+    }
+
+    /// `body`, a `container` component, with what a game shows of a closed box: every stack is there, the
+    /// first five with what names them, and none has anything else.
+    pub fn listed(self, body: List<u8>) -> List<u8> ! Error {
+        var r = Reader.new(body.copy())
+        var w = Writer.new()
+        var stacks = 0
+        for _ in 0usize..(try list(mut r, mut w)) {
+            if not (try present(mut r, mut w)) { continue }
+            _ = try varint(mut r, mut w)
+            _ = try varint(mut r, mut w)
+            let added = try r.count(MAX_LIST)
+            let removed = try r.count(MAX_LIST)
+            var kept = Writer.new()
+            var n = 0
+            for _ in 0usize..added {
+                let kind = try r.varint()
+                let c = try self.maps.canon(kind)
+                let start = r.mark()
+                var unused = Writer.new()
+                try self.component(c, mut r, mut unused, 0)
+                if stacks >= LISTED or not NAMING.contains(c) { continue }
+                kept.varint(kind)
+                n += 1
+                if c == WRITTEN_BOOK or c == PROFILE {
+                    var whole = Writer.new()
+                    r.copy_since(start, mut whole)
+                    var one = Reader.new(whole.into_bytes())
+                    if c == PROFILE { try called(mut one, mut kept) } else { try title(mut one, mut kept) }
+                } else {
+                    r.copy_since(start, mut kept)
+                }
+            }
+            for _ in 0usize..removed { _ = try r.varint() }
+            w.varint(n)
+            w.varint(0)
+            w.raw(kept.into_bytes())
+            stacks += 1
+        }
+        return w.into_bytes()
+    }
+
+    /// Whether `kind` is the component with what is in a box.
+    pub fn holds(self, kind: i32) -> bool ! Error {
+        return (try self.maps.canon(kind)) == CONTAINER
     }
 
     /// `UntrustedSlot` from `set_creative_mode_slot`: a `Slot` whose component bodies each have a
@@ -561,14 +617,8 @@ impl Items {
                     }
                 }
             },
-            // written_book_content
-            58 => {
-                try string(mut r, mut w)
-                if try present(mut r, mut w) {
-                    try string(mut r, mut w)
-                }
-                try string(mut r, mut w)
-                _ = try varint(mut r, mut w)
+            WRITTEN_BOOK => {
+                try titled(mut r, mut w)
                 let n = try list(mut r, mut w)
                 for _ in 0usize..n {
                     try nbt(mut r, mut w)
@@ -628,8 +678,7 @@ impl Items {
                     try self.optional_template(mut r, mut w, depth)
                 }
             },
-            // container
-            78 => {
+            CONTAINER => {
                 let n = try list(mut r, mut w)
                 for _ in 0usize..n {
                     try self.optional_template(mut r, mut w, depth)
@@ -956,20 +1005,49 @@ fn firework_explosion(r: mut Reader, w: mut Writer) ! Error {
     try r.copy_to(mut w, 2usize)
 }
 
-/// A `ResolvableProfile`: either a whole profile (true) or a partial one (false), then the skin
-/// patch. The `profile` component and the profile entity metadata carry it.
-pub fn profile(r: mut Reader, w: mut Writer) ! Error {
+// A written book up to its pages: its title, plain and filtered, its author and how often it was copied.
+fn titled(r: mut Reader, w: mut Writer) ! Error {
+    try string(mut r, mut w)
+    if try present(mut r, mut w) {
+        try string(mut r, mut w)
+    }
+    try string(mut r, mut w)
+    _ = try varint(mut r, mut w)
+}
+
+// A written book without pages.
+fn title(r: mut Reader, w: mut Writer) ! Error {
+    try titled(mut r, mut w)
+    w.varint(0)
+    w.bool(true)
+}
+
+// Whose profile it is.
+fn owner(r: mut Reader, w: mut Writer) ! Error {
     if try present(mut r, mut w) {
         try r.copy_to(mut w, 16usize)
         try string(mut r, mut w)
-    } else {
-        if try present(mut r, mut w) {
-            try string(mut r, mut w)
-        }
-        if try present(mut r, mut w) {
-            try r.copy_to(mut w, 16usize)
-        }
+        return
     }
+    if try present(mut r, mut w) {
+        try string(mut r, mut w)
+    }
+    if try present(mut r, mut w) {
+        try r.copy_to(mut w, 16usize)
+    }
+}
+
+// A profile without its skin.
+fn called(r: mut Reader, w: mut Writer) ! Error {
+    try owner(mut r, mut w)
+    w.varint(0)
+    for _ in 0..4 { w.present(false) }
+}
+
+/// A `ResolvableProfile`: either a whole profile (true) or a partial one (false), then the skin
+/// patch. The `profile` component and the profile entity metadata carry it.
+pub fn profile(r: mut Reader, w: mut Writer) ! Error {
+    try owner(mut r, mut w)
     let n = try list(mut r, mut w)
     for _ in 0usize..n {
         try string(mut r, mut w)
