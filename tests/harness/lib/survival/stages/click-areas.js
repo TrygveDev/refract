@@ -79,9 +79,13 @@ export default {
       hit(client, target.id)
       if (!await ctx.until(async () => await when('attack') !== null, 1500)) ctx.problem(`${what}: a left click doesn't get to the area`, lines())
     }
-    const made = async (nbt, at = `${x} ${y} ${z}`) => {
+    /** Ends the area there is. The client hears of it later, and has to before it can aim at the next one. */
+    const none = async () => {
       await server.ask('kill @e[type=!minecraft:player]')
-      if (!await ctx.until(() => !old || !targets().length, 1500)) ctx.problem('the area is gone, and the client can still aim at it', lines())
+      if (!await ctx.until(() => old ? !targets().length : client.entityAt({ x, y, z }, 4, 'interaction') === null, 1500)) ctx.problem('the area is gone, and the client can still aim at it', lines())
+    }
+    const made = async (nbt, at = `${x} ${y} ${z}`) => {
+      await none()
       await server.order(`summon interaction ${at} {Tags:["area"],${nbt}}`)
     }
     try {
@@ -127,7 +131,7 @@ export default {
       await server.order(`clear ${ctx.username}`)
 
       // On a display, as furniture is made, and moved with it.
-      await server.ask('kill @e[type=!minecraft:player]')
+      await none()
       await server.order(`summon item_display ${x} ${y + 0.5} ${z} {Tags:["root"],Passengers:[{id:"interaction",Tags:["area"],width:1f,height:1f}]}`)
       await click('on a display', { x, y: y + 1, z })
       await server.order(`tp @e[tag=root] ${x + 1} ${y} ${z}`)
