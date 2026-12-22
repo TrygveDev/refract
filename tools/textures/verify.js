@@ -51,6 +51,7 @@ export function faults (pack, client, protocol) {
         const name = t.sprite ?? t
         if (!name.startsWith('#')) need(path, name, 'textures', '.png')
       }
+      if (json.elements && json.gui_light === 'front' && protocol < SINCE.front) out.push(`${path} is lit from the front`)
       for (const e of json.elements ?? []) {
         if (e.shade_direction_override && protocol < SINCE.shade) out.push(`${path}: its light is written the new way`)
         if ([...e.from, ...e.to].some(v => v < -16 || v > 32)) out.push(`${path}: an element is too large`)

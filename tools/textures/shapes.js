@@ -1,7 +1,7 @@
 // Models of our own for the few items a game draws by code, for older games without that code:
 // copper chests, golem statues, the piglin head, the decorated pot and the straw bed. They are put
 // together of boxes, and show the newest client's own textures for them.
-import { bare, copy, resolve, text } from './files.js'
+import { bare, copy, resolve, SINCE, text } from './files.js'
 
 const SIDES = ['down', 'up', 'north', 'south', 'west', 'east']
 
@@ -111,7 +111,7 @@ const BUILD = {
         part([39, 6], [-5.5, -6, -2], [1, 5, 4], ear(-45))
       ])
     },
-    display: display(1, 0.5, 4)
+    display: display(1, 0.5, 4, 3)
   },
   decorated_pot: {
     textures: () => ({ base: 'entity/decorated_pot/decorated_pot_base', side: 'entity/decorated_pot/decorated_pot_side' }),
@@ -225,7 +225,7 @@ export function shape (files, name, model) {
   const own = textures[0][2]
   const { light } = resolve(files.newest, model.base)
   files.put(`assets/refract/models/item/${own}.json`, text({
-    ...(light && { gui_light: light }),
+    ...(light && files.protocol >= SINCE.front && { gui_light: light }),
     textures: Object.fromEntries([...textures.map(([key,, t]) => [key, `refract:item/${t}`]), ['particle', `#${textures[0][0]}`]]),
     elements: build.elements(model.model),
     display: build.display
