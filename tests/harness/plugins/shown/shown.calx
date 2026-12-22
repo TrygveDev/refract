@@ -58,7 +58,7 @@ fn things(what: String) -> List<(u32, Tag)> {
         ],
         "displays" => [
             (VIRTUAL_KIND_FAKE_ENTITY, someone("item_display", -2.0, [("nbt", map([("item", map([("id", text("minecraft:diamond_sword")), ("count", Tag.Int(1))]))]))])),
-            (VIRTUAL_KIND_FAKE_ENTITY, someone("block_display", 0.0, [("nbt", map([("block_state", map([("Name", text("minecraft:gold_block"))]))]))])),
+            (VIRTUAL_KIND_FAKE_ENTITY, someone("block_display", 0.0, [("nbt", map([("block_state", map([("id", text("minecraft:gold_block"))]))]))])),
             (VIRTUAL_KIND_FAKE_ENTITY, someone("text_display", 2.5, [("nbt", map([("text", text("One line")), ("billboard", text("center"))]))])),
             (VIRTUAL_KIND_FAKE_ENTITY, someone("interaction", 3.5, [("nbt", map([("width", Tag.Float(1.0)), ("height", Tag.Float(2.0))]))])),
             (VIRTUAL_KIND_FAKE_ENTITY, someone("falling_block", -3.5, [("data", Tag.Int(1)), ("nbt", map([("NoGravity", Tag.Byte(1))]))])),

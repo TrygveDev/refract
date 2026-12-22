@@ -213,7 +213,7 @@ pub fn camera(ctx: mut Ctx<Store>, entity: i32) ! Error {
         let its = id else continue
         var shown = ctx.store.displays.known.remove(its) else continue
         // It goes back to where it shows what it has.
-        if its != entity { looks(mut ctx, its, NORTH) }
+        if its != entity { looks(mut ctx, its, NORTH, 0) }
         shown.stood = none
         try settle(mut ctx, its, shown, false)
     }
@@ -222,7 +222,7 @@ pub fn camera(ctx: mut Ctx<Store>, entity: i32) ! Error {
 // Puts the stand of `shown` where that is, and turns it as that is turned.
 fn aim(ctx: mut Ctx<Store>, entity: i32, shown: mut Shown) {
     if shown.vehicle == none { teleported(mut ctx, entity, shown.at, shown.yaw, shown.pitch) }
-    looks(mut ctx, entity, shown.yaw)
+    looks(mut ctx, entity, shown.yaw, shown.pitch)
     shown.stood = none
 }
 

@@ -457,12 +457,12 @@ fn a_camera_looks_where_the_plugin_says() {
     let there = at[0usize..(at.len() - 6usize)]
     // It turns to the west and down before the client looks through it: its stand shows nothing of that.
     assert(down(mut t, "entity_look", String("08402a00")).is_empty())
-    assert(down(mut t, "camera", String("08")) == ["{there}402a00", cb("entity_head_rotation", "0840"), cb("camera", "08")])
+    assert(down(mut t, "camera", String("08")) == ["{there}402a00", cb("entity_look", "08402a00"), cb("entity_head_rotation", "0840"), cb("camera", "08")])
     // It turns on, moves, and is no camera any more.
-    assert(down(mut t, "entity_look", String("08200000")) == ["{there}200000", cb("entity_head_rotation", "0820")])
+    assert(down(mut t, "entity_look", String("08200000")) == ["{there}200000", cb("entity_look", "08200000"), cb("entity_head_rotation", "0820")])
     let higher = went(8, 10.0, 71.0, 5.0)
-    assert(down(mut t, "rel_entity_move", String("0800001000000000")) == ["{higher[0usize..(higher.len() - 6usize)]}200000", cb("entity_head_rotation", "0820")])
-    assert(down(mut t, "camera", String("01")) == [cb("entity_head_rotation", "0880"), higher, cb("camera", "01")])
+    assert(down(mut t, "rel_entity_move", String("0800001000000000")) == ["{higher[0usize..(higher.len() - 6usize)]}200000", cb("entity_look", "08200000"), cb("entity_head_rotation", "0820")])
+    assert(down(mut t, "camera", String("01")) == [cb("entity_look", "08800000"), cb("entity_head_rotation", "0880"), higher, cb("camera", "01")])
 }
 
 // What the head of a stand gets: `item` with nothing more to it, or nothing.
@@ -520,11 +520,12 @@ fn an_item_display_is_a_dropped_item_on_an_invisible_stand() {
     let same = "11".repeat(16usize)
     let second = "1111111111111110eeeeeeeeeeeeeeee"
     _ = down(mut t, "spawn_entity", spawned(8, same, "37", 70.0))
-    // A diamond (760, 739 in 1.19.3). It hovers 0.35 above its place, so the stand is that much lower.
+    // A diamond (760, 739 in 1.19.3). It hovers 0.35 above its place, so the stand is that much lower, but not
+    // so low that the item is lit from the block under it.
     let shown = down(mut t, "entity_metadata", data_of(8, "160701{varint(760)}0100"))
-    let item = spawned(FURTHER, second, "2d", 69.65)
+    let item = spawned(FURTHER, second, "2d", 69.7975)
     let stack = "000000080701{varint(739)}0100"
-    assert(shown.len() == 4usize and shown[0] == moved_to(8, 69.65), "{shown}")
+    assert(shown.len() == 4usize and shown[0] == moved_to(8, 69.7975), "{shown}")
     assert(shown[1] == cb("spawn_entity", "{item[0usize..(item.len() - 20usize)]}00808000000000000000"), "{shown[1]}")
     assert(shown[2] == cb("entity_metadata", "{varint(FURTHER)}{stack}ff"), "{shown[2]}")
     assert(shown[3] == cb("set_passengers", "0801{varint(FURTHER)}"))
