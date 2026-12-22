@@ -3,13 +3,17 @@
 // client and what the server keeps. It can't show what a game draws.
 import crypto from 'node:crypto'
 import fs from 'node:fs'
+import os from 'node:os'
 import path from 'node:path'
 import { setTimeout as sleep } from 'node:timers/promises'
-import { startCalcite } from './backend.js'
+import { removeDir, startCalcite } from './backend.js'
+import { repoRoot } from './paths.js'
 import { portsFor } from './ports.js'
 import { faultLines } from './survival/diagnostics.js'
 import { MineflayerDriver } from './survival/driver-mineflayer.js'
+import { ModernDriver } from './survival/driver-modern.js'
 import { ServerView } from './survival/server.js'
+import { gameVersionOf } from './versions.js'
 
 const FACINGS = ['north', 'east', 'south', 'west']
 const LITTER = FACINGS.flatMap(facing => [1, 2, 3, 4].map(amount => `leaf_litter[facing=${facing},segment_amount=${amount}]`))
@@ -110,7 +114,6 @@ async function visit ({ server, port, protocol, answer, username, trace, log }) 
   wire.once('map_chunk_bulk', () => { times.chunk ??= Date.now() - started })
   wire.on(protocol < 765 ? 'resource_pack_send' : 'add_resource_pack', async offer => {
     report.offers++
-    report.offered = offer.url
     const reply = result => wire.write('resource_pack_receive', { hash: offer.hash, uuid: offer.uuid, result })
     if (!answer) {
       // The server's own, which Calcite sends before `login` and waits for.
@@ -182,25 +185,106 @@ function expect (report, protocol, dressed, usual) {
   }
 }
 
-/** Runs one protocol against a server that is told its address: the pack comes from there. */
-export async function runAddressed ({ protocol, task, plugin, calcite, logDir, log }) {
+/**
+ * Drag and drop: a server that has run once with nothing set up, then `refract.calcite` in its
+ * `plugins/` and a restart. One player of each protocol joins while it runs. Whoever has a pack is
+ * offered it and gets it from the address they joined on, and nobody else is asked anything.
+ */
+export async function runFresh ({ protocols, task, plugin, calcite, logDir, log }) {
   const { backend: port } = portsFor(task)
   fs.mkdirSync(logDir, { recursive: true })
-  // Not what the bot connects to, so that the two can't be taken for each other.
-  const base = `http://localhost:${port}/packs/`
-  const backend = await startCalcite({ port, plugin, calcite, gamemode: 'creative', calciteProperties: { 'plugin-resource-pack-url': base }, pluginConfig: 'debug = true\nnewer_textures_1_8 = true\n', copyLogTo: path.join(logDir, 'server.log') })
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'refract-fresh-'))
+  const packs = JSON.parse(fs.readFileSync(path.join(repoRoot(), 'tools', 'textures', 'made.json'))).packs
+  const report = { ok: false, problems: [], runs: [] }
   try {
-    if (!await until(() => backend.proc.lines.some(l => /Newer textures are ready/.test(l)), READY_WITHIN)) throw new Error('the plugin made no packs')
-    const username = `Addressed${protocol}`
-    const { client, report: r } = await visit({ server: new ServerView(backend, username), port, protocol, answer: 'yes', username, trace: path.join(logDir, 'yes.txt'), log })
-    if (!r.offered?.startsWith(base)) r.problems.push(`the pack is offered at ${r.offered}`)
-    if (client.ended) r.problems.push(client.ended)
-    r.problems.push(...faultLines(backend.proc.lines, username), ...r.parseErrors.map(e => `parse error: ${JSON.stringify(e)}`), ...r.handlerErrors.map(e => `handler: ${JSON.stringify(e)}`))
-    await client.quit()
-    return { protocol, ok: r.problems.length === 0, runs: [{ ...r, answer: 'yes, from the address in plugin-resource-pack-url' }] }
+    const first = await startCalcite({ port, calcite, fresh: true, dir, keep: true, copyLogTo: path.join(logDir, 'first start.log') })
+    await first.stop()
+    const settings = path.join(dir, 'calcite.properties')
+    const untouched = fs.readFileSync(settings, 'utf8')
+    const backend = await startCalcite({ port, plugin, calcite, fresh: true, dir, keep: true, copyLogTo: path.join(logDir, 'with Refract.log') })
+    const started = Date.now()
+    try {
+      const ready = () => backend.proc.lines.some(l => /Newer textures are ready/.test(l))
+      if (!await until(ready, 90000)) throw new Error('the plugin made no packs')
+      report.packsAfter = Date.now() - started
+      const waiting = [...protocols]
+      const next = async () => {
+        while (waiting.length) {
+          // Calcite counts a server that has run for three minutes, and this one is not to be counted.
+          if (Date.now() - started > 160000) throw new Error(`no time left for ${waiting.join(', ')}`)
+          report.runs.push(await dropIn({ protocol: waiting.shift(), port, backend, packs, logDir, log }))
+        }
+      }
+      await Promise.all([next(), next(), next()])
+    } finally {
+      await backend.stop()
+    }
+    if (fs.readFileSync(settings, 'utf8') !== untouched) report.problems.push('calcite.properties changed')
   } finally {
-    await backend.stop()
+    await removeDir(dir)
   }
+  report.runs.sort((a, b) => a.protocol - b.protocol)
+  report.ok = report.problems.length === 0 && report.runs.length === protocols.length && report.runs.every(r => r.problems.length === 0)
+  return report
+}
+
+async function dropIn ({ protocol, port, backend, packs, logDir, log }) {
+  const username = `Fresh${protocol}`
+  // The textures on 1.8 are off until the server's owner turns them on (docs/dev/LEGACY_TEXTURES.md).
+  const pack = protocol === 47 ? undefined : packs.find(p => p.protocols.includes(protocol))
+  const report = { protocol, answer: `${gameVersionOf(protocol)}, ${pack ? 'has a pack' : 'has none'}`, problems: [], parseErrors: [], handlerErrors: [], offers: 0 }
+  const modern = protocol > 775
+  const client = new (modern ? ModernDriver : MineflayerDriver)({ port, protocol, username, trace: path.join(logDir, `${protocol}.txt`), report, log })
+  const offered = async offer => {
+    report.offers++
+    try {
+      const reply = result => (modern ? client.client.send.bind(client.client) : client.wire.write.bind(client.wire))('resource_pack_receive', { hash: offer.hash, uuid: offer.uuid, result })
+      reply(3)
+      const response = await fetch(offer.url)
+      const sha1 = crypto.createHash('sha1').update(Buffer.from(await response.arrayBuffer())).digest('hex')
+      report.pack = { url: offer.url, status: response.status, sha1 }
+      reply(0)
+    } catch (e) {
+      report.problems.push(`fetching the pack: ${e.message}`)
+    }
+  }
+  if (modern) {
+    client.observe = function (name, p) {
+      if (name === 'add_resource_pack') offered(p)
+      return ModernDriver.prototype.observe.call(this, name, p)
+    }
+  }
+  const started = Date.now()
+  const joined = client.connect(45000)
+  if (!modern) client.wire?.on(protocol < 765 ? 'resource_pack_send' : 'add_resource_pack', offered)
+  const look = () => {
+    if (!modern) return stackLook(client, 36)
+    const { itemId, itemCount, components } = client.inventory[36]
+    const model = components?.find(c => c.type === 'item_model')?.data
+    return itemCount ? client.itemNames.get(itemId) + (model ? ` ${model}` : '') : null
+  }
+  try {
+    await joined
+    report.times = { spawn: Date.now() - started }
+    if (pack) await until(() => report.pack, 10000)
+    else await sleep(2000)
+    if (report.offers !== (pack ? 1 : 0)) report.problems.push(`${report.offers} offers`)
+    if (pack && report.pack?.url !== `http://127.0.0.1:${port}/${pack.sha1}.zip`) report.problems.push(`the pack is offered at ${report.pack?.url}`)
+    if (pack && (report.pack?.status !== 200 || report.pack.sha1 !== pack.sha1)) report.problems.push(`the download gave ${JSON.stringify(report.pack)}`)
+    await new ServerView(backend, username).setSlot(36, 'amethyst_shard', 3)
+    await until(look, 5000)
+    report.shard = look()
+    const [item, id] = ITEMS.find(([item]) => item === 'amethyst_shard')
+    const dressed = protocol < 768 ? ` ${14000000 + id}` : ` minecraft:${item}`
+    const isMissing = !!pack && !report.shard?.startsWith(item)
+    if (!report.shard || (isMissing && !report.shard.endsWith(dressed)) || (!pack && report.shard.includes(' '))) report.problems.push(`${item} shows as ${report.shard}`)
+    client.alive()
+    report.problems.push(...faultLines(backend.proc.lines, username), ...report.parseErrors.map(e => `parse error: ${JSON.stringify(e)}`), ...report.handlerErrors.map(e => `handler: ${JSON.stringify(e)}`))
+  } catch (e) {
+    report.problems.push(e.message)
+  }
+  await client.quit()
+  return report
 }
 
 /** Runs one protocol: the usual look first, then every answer, then a server with its own pack. */

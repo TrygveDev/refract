@@ -36,8 +36,7 @@ set that.
 
 Behind Velocity's forwarding Calcite can't know the address. By its code and its own unit test
 (`an_address_is_the_operators_or_the_players` in `src/plugin/packs.calx`) it then answers `denied` until
-`plugin-resource-pack-url` is set, and Refract offers nothing and says in the log what to set. **This has not been seen in
-play**: Calcite lets no older game in behind Velocity at all ([limits](CALCITE_LIMITS.md#what-the-host-controls)).
+`plugin-resource-pack-url` is set, and Refract offers nothing and says in the log what to set. **Not seen in play**: Calcite lets no older game in behind Velocity at all ([limits](CALCITE_LIMITS.md#what-the-host-controls)).
 
 The other way Calcite has, one pack for every plugin and every client (`assets/` in the bundle), can't be used: a plugin
 can't choose by version there, the pack's `pack.mcmeta` lacks what older games need, and it would change the game
@@ -268,13 +267,14 @@ What was looked at:
 | | |
 |---|---|
 | Every missing item in chests in Mojang's own client, each picture read (runs 50925712830 and 50927885574) | 1.14.4, 1.16.5, 1.18.2, 1.19.4, 1.21.1, 1.21.3, 1.21.4 and 1.21.11: each item shows its own look. Six were also looked at in the hand |
+| **Drag and drop**: a server nobody has set up, started once, then `refract.calcite` in its `plugins/` and a restart (`tests/harness/bin/textures.js --clients none --fetch none`, on Windows, Calcite `57cfa37cb`) | Verified end to end with bots on all 52 protocols: `calcite.properties` as Calcite wrote it, no setting of Refract's changed, packs ready 10 seconds after the restart. 1.14 to 26.3 are each offered their own pack on the address they joined on, and download it. 1.8 to 1.13.2, 26.4 and 26.4.1 are asked nothing |
 | Every item of every pack, there and back through the engine | Unit-tested |
 | Every pack read back as its game would, for names that lead nowhere and forms it doesn't know | Checked by `tools/textures/build.js` |
 | Fetching from Mojang, a second start, a damaged pack, nine ways to fail or be denied, and strict mode (`tests/harness/bin/textures.js`) | Run against Calcite `a72680fb` on Windows, with a look at what Calcite hands out each time |
 | Calcite serving the packs to Mojang's own client (run 50929079972, each picture read) | 1.16.5 and 1.21.4: the pack loaded, and each missing item shows its own look in a chest |
 | The same with Calcite `4a01b34d` (run 50933843575, each picture read) | 1.8.9 and 1.16.5: the game asked, downloaded the pack from Calcite and loaded it. On 1.16.5 all 710 missing items show a look of their own, and six were right in the hand. On 1.8.9 leaf litter and the moss block show theirs, and the rest their stand-ins. Two faults, neither in how the pack gets there: `dirt_path` on 1.8.9 becomes an item the game has no picture for, and `cherry_leaves` and `pale_oak_leaves` on 1.16.5 look tinted green |
 | A chain that loses a step | Run once with a build that drops one on purpose: it started over and finished |
-| Bots that say yes, late, no, that it failed, or nothing, and a server with its own pack (the same command) | Verified end to end on 1.8.9, 1.14.4, 1.16.5, 1.20.1, 1.21.1 and 1.21.11 |
+| Bots that say yes, late, no, that it failed, or nothing, and a server with its own pack (the same command) | Verified end to end on 1.8.9, 1.14.4, 1.16.5, 1.20.1, 1.21.1, 1.21.4 and 1.21.11, with Calcite `4a01b34d` serving the packs |
 
 The blocks, on the two versions that have some:
 
@@ -286,7 +286,7 @@ The blocks, on the two versions that have some:
 | No, in a real client (run 50903433349, with an earlier pack) | Plays on with today's stand-ins | The same |
 | Real terrain, view of 10 chunks, answer after 3 s | 473 chunks, all within 0.8 s of the answer, no time-budget fault | The same |
 
-Not tested: the other versions' packs in a real client, a failed download in a real client, a player's own packs on top, clients with mods such as OptiFine,
+Not tested yet: the other versions' packs in a real client (under way), a failed download in a real client, a player's own packs on top, clients with mods such as OptiFine,
 and a server in online mode.
 
 Known gaps:

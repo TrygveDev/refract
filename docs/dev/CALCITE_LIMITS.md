@@ -25,8 +25,8 @@ used here and has merged. See the [install guide](../../plugin/README.md) for bu
   connection of every translated login at the handshake, on purpose: #1350 lists forwarded connections among
   what it rejects (`Network.handshake` in Calcite's `src/server/network.calx`). The player gets no message and
   the log no line. Seen on 2026-12-22 with bots on 1.20.1 and 1.21.11 and forwarding on, without Velocity.
-  Whether Calcite should let in players whom the proxy has authenticated is a question for its owner and
-  Refract's, with the missing message as part of it. Refract does nothing to get around it.
+  Refract's owner wants Velocity supported, as an extra that nobody needs. That is Calcite's to allow, with the
+  proxy's signature as the proof, and Refract does nothing to get around the refusal meanwhile.
 - The native client is left alone. The plugin claims implemented older release protocols,
   using the announced version for status. Other versions follow Calcite's built-in refusal.
 
