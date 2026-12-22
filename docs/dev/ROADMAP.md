@@ -3,7 +3,7 @@
 ## Current target
 
 One native plugin on current Calcite. See the [install guide](../../plugin/README.md).
-Version 0.1.0 is [released](https://github.com/TrygveDev/refract/releases) as one `refract.calcite`, and
+Every [version](https://github.com/TrygveDev/refract/releases) is one `refract.calcite`, and
 `plugin/get-sdk.sh` pins the host revision the plugin is built and tested against. The next goal is that every item
 and block of 26.4.1 looks right and works on every client from 1.8 to 26.4.
 
@@ -83,6 +83,10 @@ packets. What is left:
     diamond and emerald ore, where it gets nothing, the client is through four times too soon, and the ore comes back until
     the server is. From 1.20.5 on the stack could say so itself, in `tool`. *Read in code.*
   - Conduit power doesn't hurry a client before 1.13, which has no such effect. *Read in code.*
+- **A click goes through leaf litter on 1.19 to 1.19.3** to the ground below, and digging that takes the leaves with it. *Measured* in Mojang's own
+  1.19, 1.19.2 and 1.19.3, twice on each, so their visits fail at the step after it. With the texture pack it goes as a hanging mangrove propagule there, which has a thin shape
+  higher up, and on the versions around them as tripwire. A resin clump goes as one too: *read in code*. Start: `aim` in `cost` of `tools/textures/match.js`,
+  which lets a carrier with little of the block to hit through when the stand-in, here a dead bush, is further off still.
 - **Stand-ins that are solid where the block is not.** Powder snow can be stood on up to 1.16.5. *Read in code.* Start: the block tables ([MAPPINGS](MAPPINGS.md)).
 - **Stand-ins that are not solid where the block is**: lanterns, candles, amethyst, bamboo, rods, wall hanging signs and pitcher
   crops on versions without them. Who walks into one is put back until they turn away. *Measured* with bots on 1.8.9, 1.13.2 and
@@ -164,6 +168,9 @@ out. All *read in the client's files* unless it says otherwise.
 
 ### Tools and tests
 
+- **Processors without AVX2 can't run Refract.** Both libraries are built for x86-64-v3, and with one in `plugins/` Calcite's Legacy build ends with an illegal instruction as it
+  starts. *Measured* on Linux, with qemu as an Ivy Bridge: without Refract it starts. A bundle holds one library for each system, so a file for both needs help from
+  Calcite, or a second file built with `--cpu x86-64-v2`. Or one built that way for everybody: what that costs in speed isn't measured.
 - **The log shows a lost packet only once per connection.** One line for each new kind in a server run would tell an owner more. Start:
   `plugin/refract_plugin.calx` and `plugin/debug.calx`.
 - **The audit of meanings** on the branch `audit/semantics` compares what a packet's values mean in each version. It needs its
@@ -178,6 +185,8 @@ out. All *read in the client's files* unless it says otherwise.
 - **A Velocity in online mode**, with real accounts, and the resource packs behind a proxy are not tried
   ([Behind Velocity](TESTING.md#behind-velocity)).
 - **CI** runs no survival session.
+- **The check of online login is older than our texts** on 1.8 to 1.11.2. Since #145 a refused login says so in words there, as those games don't know the key, and `upstream/older-client.mjs` still
+  expects the key. All else passes on 1.8 to 26.3. No workflow runs it: `release-file.yml` plays with `online-mode=false` only, so before a release it has to be run by hand.
 - **Scenes not run in Mojang's own client** ([REAL_CLIENTS](REAL_CLIENTS.md)): the scoreboard.
 
 ## Translation and multiplayer checks
