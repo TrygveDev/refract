@@ -134,9 +134,9 @@ export function cost (block, look, carrier, now, protocol, slowly = false) {
   const tint = look.shape.tinted ? mine.tint : null
   if (tint && tint !== its.tint && (its.tint || tint === 'own')) return 'shape'
   // A player clicks what they see. What goes past the carrier hits the block behind it, and digs that. How the stand-in
-  // does is no excuse, because that one looks like what it is.
+  // does is no excuse, because that one looks like what it is. But for fire: up to 1.15.2 no game aims at one.
   const past = missed(atRest(real), atRest(is))
-  if (past > PAST) return 'shape'
+  if (past > PAST && its.type !== 'FireBlock') return 'shape'
   if (mine.climbs !== its.climbs) return 'shape'
   if (facts.friction !== block.facts.friction && now.facts.friction === block.facts.friction) return 'shape'
   // Redstone ore that is lit gives 9, and nobody lights a room with it.
@@ -187,7 +187,7 @@ function about (name, facts) {
   if (!abouts.has(facts)) {
     abouts.set(facts, {
       draws: /Leaves/.test(facts.class) ? 1 : DRAWS[facts.layer],
-      type: facts.class.replace(/^WeatheringCopper/, ''),
+      type: facts.class.replace(/^(WeatheringCopper|Soul(?=Fire))/, ''),
       tint: tintOf(name, facts),
       climbs: /Ladder|Vine|Scaffolding/.test(facts.class),
       clicked: ['use', 'useWithoutItem', 'useItemOn'].some(k => k in facts.does),
@@ -202,8 +202,8 @@ const kindOf = c => [c.block, c.by, c.is.key, c.wet, c.only && JSON.stringify(c.
 const familyOf = c => [c.block, c.by].join()
 
 /**
- * { shown: [{ block, looks: [{ look, carrier, cost }], cost }], left: [{ block, why }], free } for
- * `blocks` in their order. `now(look)` is the state the version shows for a look today.
+ * { shown: [{ block, looks: [{ look, carrier, cost }], cost }], left: [{ block, why }], doubles: [{ look, carrier }], free }
+ * for `blocks` in their order. `now(look)` is the state the version shows for a look today.
  */
 export function match (blocks, spare, now, protocol) {
   // Kind of carrier => those of it nothing is on yet.
@@ -234,7 +234,17 @@ export function match (blocks, spare, now, protocol) {
   // the oldest games what BADLY says.
   for (const block of blocks) give(block, false)
   for (const { block } of later) give(block, true)
-  return { shown, left, free: [...free.values()].flat() }
+  return { shown, left, doubles: left.flatMap(({ block }) => doubled(block, shared, now, protocol)), free: [...free.values()].flat() }
+}
+
+// Two slabs on each other are drawn as the whole block of their material. Slabs have no carriers of their own, but where the
+// whole block has one, two of them go on it. That takes nothing from anyone, and a single slab stays the stand-in it is.
+function doubled (block, shared, now, protocol) {
+  if (block.facts.class !== 'SlabBlock' && !/CopperSlab/.test(block.facts.class)) return []
+  return block.looks.filter(l => l.props.type === 'double' && !l.wet).flatMap(look => {
+    const fits = [...shared.get(sameness(look)) ?? []].map(carrier => ({ look, carrier, cost: cost(block, look, carrier, now(look), protocol, true) }))
+    return fits.filter(f => typeof f.cost === 'number').sort((a, b) => a.cost - b.cost).slice(0, 1)
+  })
 }
 
 // Two blocks may share a carrier when it shows both of them right: copper with wax and without.

@@ -4,12 +4,13 @@ import test from 'node:test'
 import assert from 'node:assert/strict'
 import { deflateSync } from 'node:zlib'
 import { aims } from './aims.js'
+import { partsLeft } from './blocks.js'
 import { carriers } from './carriers.js'
 import { CLIENTS } from './clients.js'
 import { atRest, held, missed } from './facts.js'
 import { PAST, match, way } from './match.js'
 import { shownOn } from './shown.js'
-import { dots, locks, reach, shapeOf, still } from './states.js'
+import { dots, locks, partsOf, reach, shapeOf, still } from './states.js'
 import { strangers } from './verify.js'
 
 const CUBE = [[0, 0, 0, 16, 16, 16]]
@@ -66,6 +67,13 @@ test('a block with something inside goes as the plain one, also when that one is
   assert.deepEqual(spare.map(s => [s.id, s.to]).sort((a, b) => a[0] - b[0]), [[0, 1], [2, 1], [3, 1], [4, 5]])
 })
 
+test('the oak slab only a command gives lends its states though it sounds like stone', () => {
+  const slab = { class: 'SlabBlock', states: { type: ['top', 'bottom', 'double'] }, look: p => `oak_${p.type}` }
+  const spare = other => spareOf(game({ oak_slab: { ...slab, sound: 'wood' }, [other]: slab })).spare.map(s => [s.id, s.to])
+  assert.deepEqual(spare('petrified_oak_slab'), [[3, 0], [4, 1], [5, 2]])
+  assert.deepEqual(spare('waxed_oak_slab'), [])
+})
+
 test('blocks get a look in their order, all of it or none', () => {
   const { spare } = spareOf(game({ target: TARGET }))
   const three = ['a', 'b', 'c'].map(name => look({ name }))
@@ -89,6 +97,19 @@ test('what is drawn alike shares a state', () => {
   const { shown, free } = match([block('copper', [look({ name: 'x' })]), block('waxed_copper', [look({ name: 'x' })])], spare, () => now, 754)
   assert.equal(shown[0].looks[0].carrier, shown[1].looks[0].carrier)
   assert.equal(free.length, 2)
+})
+
+test('two slabs on each other go where their whole block goes, and one stays what it was', () => {
+  const { spare } = spareOf(game({ target: TARGET }))
+  const slab = (name, own) => block(`${name}_slab`, ['bottom', 'double'].map(type => {
+    const whole = type === 'double'
+    return look({ name: whole ? name : `${name} ${type}`, props: { type }, opaque: whole, shape: { shape: whole ? 'cube' : 'boxes', veil: 0 }, is: whole ? is() : is({ outline: [[0, 0, 0, 16, 8, 16]] }) })
+  }), { class: 'SlabBlock', ...own })
+  const found = match([slab('slate'), block('slate', [look({ name: 'slate' })]), slab('chalk')], spare, () => now, 754)
+  assert.deepEqual(found.shown.map(s => s.block.name), ['slate'])
+  assert.deepEqual(found.left.map(l => l.block.name), ['slate_slab', 'chalk_slab'])
+  assert.deepEqual(found.doubles.map(d => [d.look.drawn, d.look.props.type, d.carrier]), [['slate', 'double', found.shown[0].looks[0].carrier]])
+  assert.equal(found.free.length, 2)
 })
 
 test('no carrier is worse than the stand-in where the player would feel it', () => {
@@ -268,6 +289,25 @@ test('a picture the file locks is turned before it is cut', () => {
     // The lock moves the picture on the pieces, not the pieces.
     assert.notEqual(of('pieces', { x, uvlock: true }), of('vein', { x, uvlock: true }))
   }
+})
+
+test('a block made of parts keeps them for every state that is not lent', () => {
+  const all = ['0', '1', '2'].flatMap(age => ['true', 'false'].map(up => ({ age, up })))
+  const lent = { props: { age: '1', up: 'false' }, all, free: ['age'] }
+  const own = [{ when: { up: 'true' }, apply: 'wall' }, { when: { OR: [{ up: 'true' }, { up: 'false' }] }, apply: 'side' }, { apply: 'glow' }]
+  const left = partsLeft(own, [lent])
+  for (const props of all) assert.deepEqual(partsOf({ multipart: left }, props), props.age === '1' && props.up === 'false' ? [] : partsOf({ multipart: own }, props))
+})
+
+test('fire on the ground lends its age to fire of another color, and to nothing else', () => {
+  const flat = is({ collision: [], outline: [], solid: false, hides: false, light: 15 })
+  const g = game({ fire: { class: 'FireBlock', sound: 'wool', states: { age: ['0', '1'], up: ['true', 'false'] }, is: () => flat } })
+  const { spare } = spareOf(g)
+  assert.deepEqual(spare.map(s => [s.id, s.to]), [[3, 1]])
+  const thin = { is: is({ collision: [], outline: [[0, 0, 0, 16, 1, 16]], solid: false, hides: false, light: 10 }), opaque: false, shape: { shape: 'cross', veil: 0 } }
+  const there = () => ({ block: 'fire', props: {}, is: flat, facts: facts({ class: 'FireBlock' }), wet: false })
+  const found = match([block('soul_fire', [look(thin)], { class: 'SoulFireBlock', sound: 'wool' }), block('petals', [look({ ...thin, name: 'petals' })], { class: 'FlowerBedBlock' })], [...spare, { ...spare[0], id: 9 }], there, 498)
+  assert.deepEqual(found.shown.map(s => s.block.name), ['soul_fire'])
 })
 
 test('a pack that changes a real block, or misses a look, is found', () => {
