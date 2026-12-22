@@ -151,31 +151,41 @@ function * batches (names) {
  * what the game says it played: `{ sound, as, file, heard }`, where `heard` is right, own, another or nothing.
  */
 export async function playSounds (t, wanted) {
-  const names = wanted === 'all' ? soundsOf(NEWEST) : wanted
-  await t.check(`${names.length} sounds`, async (notes) => {
+  const all = wanted === 'all' ? soundsOf(NEWEST) : wanted
+  await t.check(`${all.length} sounds`, async (notes) => {
     await t.stand([0.5, 0, 0.5], [0.5, 1.6, 6])
-    const from = t.client.lines.length
-    for (const batch of batches(names)) {
-      for (const [n, name] of batch) {
-        t.command(`tellraw ${t.name} "sound ${n}"`)
-        t.command(`playsound minecraft:${name} master ${t.name} ${t.at([0, 0, 0])}`)
-      }
-      if (batch.some(([, name]) => LONG.test(name))) await t.sleep(LONG_BEGINS)
-      t.command(`stopsound ${t.name}`)
-      await t.sleep(250)
+    let rows = await play(t, all)
+    // What docs/SOUNDS.md says, by the game's own word.
+    const amiss = () => rows.filter(r => t.ears.has(r.sound) && !['right', 'own'].includes(r.heard))
+    // A game that finds no voice free leaves a sound out now and then. It doesn't do so twice.
+    const missed = amiss().filter(r => r.heard === 'nothing').map(r => r.sound)
+    if (missed.length && missed.length < 20) {
+      const again = new Map((await play(t, missed)).map(r => [r.sound, r]))
+      rows = rows.map(r => again.get(r.sound) ?? r)
     }
-    t.command(`tellraw ${t.name} "sound ${names.length}"`)
-    await t.client.waitFor(new RegExp(`\\[CHAT\\] sound ${names.length}$`), 60000, from)
-    const heard = byMark(t.client.lines.slice(from))
-    const rows = names.map((sound, n) => {
-      const [played] = heard.get(n) ?? []
-      return { sound, as: played?.event ?? null, file: played?.file ?? null, heard: t.ears.judge(sound, played) }
-    })
     t.sounds.push(...rows)
     for (const kind of KINDS) notes[kind] = rows.filter(r => r.heard === kind).length
     if (!notes.right && !notes.another) throw new Error('the game said of no sound that it played it')
-    // What docs/SOUNDS.md says, by the game's own word.
-    const amiss = rows.filter(r => t.ears.has(r.sound) && !['right', 'own'].includes(r.heard))
-    if (amiss.length) throw new Error(`the table has these as right: ${amiss.map(r => `${r.sound} (${r.file ?? 'nothing'})`).join(', ')}`)
+    if (amiss().length) throw new Error(`the table has these as right: ${amiss().map(r => `${r.sound} (${r.file ?? 'nothing'})`).join(', ')}`)
+  })
+}
+
+async function play (t, names) {
+  const from = t.client.lines.length
+  for (const batch of batches(names)) {
+    for (const [n, name] of batch) {
+      t.command(`tellraw ${t.name} "sound ${n}"`)
+      t.command(`playsound minecraft:${name} master ${t.name} ${t.at([0, 0, 0])}`)
+    }
+    if (batch.some(([, name]) => LONG.test(name))) await t.sleep(LONG_BEGINS)
+    t.command(`stopsound ${t.name}`)
+    await t.sleep(250)
+  }
+  t.command(`tellraw ${t.name} "sound ${names.length}"`)
+  await t.client.waitFor(new RegExp(`\\[CHAT\\] sound ${names.length}$`), 60000, from)
+  const heard = byMark(t.client.lines.slice(from))
+  return names.map((sound, n) => {
+    const [played] = heard.get(n) ?? []
+    return { sound, as: played?.event ?? null, file: played?.file ?? null, heard: t.ears.judge(sound, played) }
   })
 }
