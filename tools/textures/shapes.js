@@ -156,15 +156,16 @@ const straws = (from, to, sides) => ({
 })
 
 // The straw bed is two block models, and only games from 26.1 on can move one behind the other. A model
-// ends at -16, and the straws at the foot reach further, so the bed is moved by BACK.
+// ends at -16, and the straws at the foot reach further, so the bed is moved by BACK. The newest one turns the
+// pictures of the foot's straws by half, which here is said by their corners.
 const BACK = 3
 const STRAW_BED = {
   textures: { all: 'block/straw_bed', particle: 'block/straw_bed_particle' },
   elements: moved([0, 0, BACK], [
     block('all', 64, [0, 25], [0, 0, -16], [16, 4, 16]),
-    straws([0, 0.125, -19], [16, 0.125, -16], { up: [0, 45, 16, 48], down: [0, 51, 16, 48] }),
-    straws([16, 0.105, -16], [19, 0.105, 0], { up: [48, 25, 51, 41], down: [51, 41, 54, 25] }),
-    straws([-3, 0.115, -16], [0, 0.115, 0], { up: [54, 41, 57, 25], down: [57, 25, 60, 41] }),
+    straws([0, 0.125, -19], [16, 0.125, -16], { up: [16, 48, 0, 45], down: [16, 48, 0, 51] }),
+    straws([16, 0.105, -16], [19, 0.105, 0], { up: [51, 41, 48, 25], down: [54, 25, 51, 41] }),
+    straws([-3, 0.115, -16], [0, 0.115, 0], { up: [57, 25, 54, 41], down: [60, 41, 57, 25] }),
     block('all', 64, [0, 13], [0, 0, 0], [16, 4, 8]),
     straws([16, 0.05, 0], [19, 0.05, 8], { up: [51, 25, 48, 17], down: [54, 17, 51, 25] }),
     straws([-3, 0.065, 0], [0, 0.065, 8], { up: [57, 25, 54, 17], down: [60, 17, 57, 25] }),
