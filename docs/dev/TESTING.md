@@ -577,7 +577,8 @@ with the thirteen stages from `storage` on.
 | `trading` | A villager's four offers show with the right items. Choosing one puts the payment in, and a click and a shift click on the result pay the right price. |
 | `riding` | From the saddle, a horse's window takes its armor and a donkey's chest gives its stone. |
 | `lectern` | The page turns and the book can be taken. A client without the window can open a chest right after. |
-| `workshop` | A grindstone, loom, cartography table and smithing table do their work in the client's own window or a stand-in, or keep nothing. A crafter shows its preview and switches a slot off. A chest on a jukebox opens. |
+| `workshop` | A grindstone, loom and cartography table do their work in the client's own window or a stand-in, or keep nothing. A crafter shows its preview and switches a slot off. A chest on a jukebox opens. |
+| `smithing` | A sword becomes netherite by clicks, an iron chestplate gets a trim by shift clicks, number keys put things in and take them out, and what does not belong in the table comes back. Before 1.19.4 it is a hopper with a pane, and clicks on the pane do nothing. |
 | `closing` | A window closed by the player, a chest or a full crafting table that breaks, a player taken far away, a second window straight after the first and a death: the stack on the cursor is never lost or doubled. 105 windows in a row open. |
 | `pockets` | Armor and the off hand by click, shift click and the swap key; dragging, collecting and throwing in the player's own window; items picked up with a chest open and with a full inventory. |
 
@@ -826,7 +827,8 @@ These tests do not compare pixels or collision boxes.
 
 `item-table.js` sends every item of 26.4.1 to every older client and back, through the whole chain in both
 directions: as it is, and with each component that changes what it is or does (`lib/item-cases.js`), with the
-values the game itself gives them. It takes about 40 seconds with six jobs.
+values the game itself gives them. It runs two processes at a time, four in CI (`--jobs`), and takes about a
+minute there. While you work, name the versions you changed and leave the rest to CI.
 
 ```sh
 node tests/harness/bin/item-table.js build/xlate                                # every client, counts per version
@@ -837,7 +839,8 @@ node tests/harness/bin/item-table.js build/xlate --write                        
 For each stack it reads the client's packet with that version's schema, and looks for:
 
 - **broken**: `failed`, `unreadable`, `unknown` (air, or an ID the client lacks), `count`, `text`;
-- **a stand-in unlike the real item**: `kind`, `places` (a block for an item or the reverse), `use`, `stack`,
+- **a stand-in unlike the real item**: `kind`, `places` (a block for an item or the reverse), `held back` (up to 1.12.2,
+  a block that game won't put down everywhere the real one can go: `NEEDS` in `lib/item-kinds.js`), `use`, `stack`,
   `wear`, `made of`, and `language` for a name the client has a word for but gets in English;
 - **something changed on the way back**: the stack goes back in a creative slot, written as the game writes it,
   and has to be the one the server sent: `lost`, `changed`, `added`, `other item`, `other count`.
