@@ -554,7 +554,7 @@ with the thirteen stages from `storage` on.
 | `substitute` | An item the client does not have looks the same in a slot, on the ground and after a pickup, merges, and can be placed. |
 | `window` | A number key swaps two stacks, and a log becomes four planks in the 2x2 grid. |
 | `guesses` | A client up to 1.16.5 has guessed three things wrong before a click. The answer to each kind of click, from the left button to a drag, puts all of them right, and the server has as many items as before. |
-| `fast-clicks` | Seven quick clicks, sent without waiting for the server's answers, leave no stack behind on the cursor. Nine tries. |
+| `fast-clicks` | Seven quick clicks, sent without waiting for the server's answers, leave no stack behind on the cursor. Nine tries with a plain stack and nine with a named one. The report has how often the cursor changed back on the way. |
 | `use` | Bread fills the food bar and one is used up; an axe loses one point for one log. |
 | `sneak` | The server and a second client see when the player sneaks and sprints, and when they stop. Sneaking places a block on a crafting table and a chest and opens neither; without it the table opens. The sneak key gets the player off a minecart, a boat and a horse, and they don't sneak afterwards. |
 | `fight` | A charged iron sword does 6 damage to a cow and sweeps 1 off the chicken beside it, three times, and the client is told that the cow was hurt. After a zombie's blow both sides have the same health and the player is pushed. |
@@ -583,6 +583,7 @@ with the thirteen stages from `storage` on.
 | `smithing` | A sword becomes netherite by clicks, an iron chestplate gets a trim by shift clicks, number keys put things in and take them out, and what does not belong in the table comes back. Before 1.19.4 it is a hopper with a pane, and clicks on the pane do nothing. |
 | `closing` | A window closed by the player, a chest or a full crafting table that breaks, a player taken far away, a second window straight after the first and a death: the stack on the cursor is never lost or doubled. 105 windows in a row open. |
 | `pockets` | Armor and the off hand by click, shift click and the swap key; dragging, collecting and throwing in the player's own window; items picked up with a chest open and with a full inventory. |
+| `stacks` | Fifteen stacks with all they carry: an enchanted, named and worn sword, a filled shulker box and bundle, potions, tipped arrows, books, trimmed armor, rockets, a loaded crossbow, netherite, a mace, wind charges and a goat horn. Each is taken, put down, shift-clicked, swapped with number keys and the off hand, split, dragged, collected with a double click, thrown out and picked up. The server's stack is the same afterwards to the last component. The report counts the clicks the server had to correct. |
 | `bundle` | A bundle in the player's own window takes in stone and logs, gives them back on a right click, also from the cursor, and keeps what it holds as it is moved. |
 
 A stage fails with the exact difference, and every fault the plugin logged during it is a failure too.
