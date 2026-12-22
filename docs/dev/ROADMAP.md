@@ -28,8 +28,6 @@ Take an entry out in the pull request that fixes it, and add what you find.
   could tell. *Read in code.* Start: `OtherPack` in `engine/steps/s777_778/packs.calx`.
 - **One pack out of the server's and Refract's** is the only way on a server with a resource pack of its own up to 1.20.2, where a game holds one. Not built, and the owner hasn't
   said yes to it. What it would win, hide and cost is in [LEGACY_TEXTURES](LEGACY_TEXTURES.md#an-idea-one-pack-out-of-the-servers-and-ours).
-- **A slow server can fail to make the packs** if a step runs past Calcite's 10 ms in each of three tries. [Why, and what is under way in Calcite](LEGACY_TEXTURES.md#how-it-works). In Refract two things
-  would help beside that: starting again at the step that was dropped and not from the first, and leaving the check of a finished pack to `published`, which has its SHA-1 from Calcite.
 - **The packs behind a proxy** are not tried. Calcite serves them on the address the player joined on, which with Velocity in
   front is the proxy's.
 - **After a yes in 1.8's chat, blocks already in sight keep their old look** until the player joins again. *Measured* with bots.
@@ -131,8 +129,7 @@ out. All *read in the client's files* unless it says otherwise.
 - **A cushion before 1.19.4** is a falling carpet: a quarter as high as it should be, and a click finds it a whole block high. Laid on a carpet, it
   takes that one out of the client's view until its block is told again.
 - **A thrown potion can lose its colour** on 1.9 to 1.9.4. Vanilla has the same fault.
-- **Wind charges burn** on 1.8 to 1.9.4, where they are small fireballs. A snowball would look right, but it falls there: these games have no
-  gravity to switch off.
+- **Wind charges burn** on 1.8, where they are small fireballs, and a player can't hit one away. Nothing white flies there without falling.
 
 ### Interface
 
