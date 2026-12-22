@@ -286,8 +286,11 @@ the pictures. How a pack is shared is in `tools/textures/made.json`.
 | 1.8.9 | 50933843575 | Read. Leaf litter and moss show their own look, the rest their stand-ins; `dirt_path` has no picture |
 | 1.14, 1.14.1, 1.14.2, 1.14.3 | 50942480813 | 809 items compared on each, the four the same but for what shimmers. The first twelve chests of 1.14 and all hands read. Off: 1, 2, 3, 4, 5 and 6 below |
 | 1.14.4 | 50925712830, 50927885574 | Read, before there was a comparison |
+| 1.15, 1.15.1 | 50943336720 | 802 compared on each. 25 of 30 chests are the same to the pixel as on 1.15.2, and the other five, eight chests of 1.15 and the hands were read. Off: 1, 2, 3, 4 |
 | 1.15.2 | 50936673484 | 802 compared, read. Off: 1, 2, 3, 4 |
+| 1.16 | 50943336720 | 711 compared. 24 of 27 chests the same as on 1.16.1, the other three and the hands read. Off: 1, 2, 3, 4 |
 | 1.16.1 | 50936673484 | 711 compared, read. Off: 1, 2, 3, 4 |
+| 1.16.2 | 50943336720 | 710 compared. 24 of 27 chests the same as on 1.16.5, the other three, eight more and the hands read. Off: 1, 2, 3, 4 |
 | 1.16.5 | 50933843575 | 710 compared, read. Off: 1, 2, 3, 4 |
 | 1.17.1 | 50936673484 | 586 compared, read. Off: 1, 2, 3, 4 |
 | 1.18.2 | 50941889389 | 585 compared, read. Off: 1, 2, 3, 4 |
@@ -303,12 +306,12 @@ the pictures. How a pack is shared is in `tools/textures/made.json`.
 | 1.21.11 | 50941889389 | 181 compared, read. Right |
 | 26.1.2, 26.2, 26.3 | 50939973582 | 180, 149 and 28 compared, each the same to the pixel. Hands read |
 | 26.4, 26.4.1 | 50937453409 | Offered nothing, joined as before |
-| 1.15, 1.15.1, 1.16, 1.16.2, 1.16.3, 1.17, 1.18, 1.19 | | Not looked at yet. Each shares its pack with a version above |
+| 1.16.3, 1.17, 1.18, 1.19 | | Not looked at yet. Each shares its pack with a version above |
 
 What is off, all of it in the items and none in how a pack gets there:
 
 1. `cherry_leaves` (up to 1.19.3), `pale_oak_leaves` (up to 1.20.6) and `mangrove_leaves` (up to 1.18.2) are tinted green.
-2. The light falls on `calibrated_sculk_sensor` (up to 1.16.5) and `shelf_mushroom` (1.15.2 to 1.16.5) from another side.
+2. The light falls on `calibrated_sculk_sensor` (up to 1.16.5) and `shelf_mushroom` (1.15 to 1.16.5) from another side.
 3. `piglin_head` (up to 1.19.2) is Refract's own model and has its ears closer to the head; `decorated_pot` (up to 1.19.3) is darker.
 4. `ominous_bottle` shimmers as if enchanted, up to 1.20.4.
 5. `honey_bottle` is red and purple.

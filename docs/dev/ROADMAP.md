@@ -26,8 +26,8 @@ Take an entry out in the pull request that fixes it, and add what you find.
   Left there: bots, Mojang's own 1.8.9, and a server behind a proxy.
 - **On 1.8 the server list has to allow resource packs first**, and nothing tells the player so. A chat message at the first join
   would. *Read in code.*
-- **Packs seen in Mojang's own client** on 1.14.4, 1.16.5, 1.18.2, 1.19.4, 1.21.1, 1.21.3, 1.21.4 and 1.21.11 only. The other
-  versions between them are built the same way and not looked at.
+- **A handful of items have the wrong tint, light or shimmer** below 1.21.5: `cherry_leaves`, `pale_oak_leaves`, `ominous_bottle` and a few
+  more. *Measured.* The list per version is under the table in [LEGACY_TEXTURES](LEGACY_TEXTURES.md).
 
 ### Items
 
