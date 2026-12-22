@@ -41,6 +41,9 @@ const MAX_STORED: usize = 65535
 // The work (`wire.Reader.work`) for a text and for each part of it. Measured.
 const PART_WORK: i64 = 150
 
+const TOP: u64 = 0x8080808080808080
+const LOW: u64 = 0x7F7F7F7F7F7F7F7F
+
 const QUOTE: u8 = 0x22
 const BACKSLASH: u8 = 0x5C
 const COMMA: u8 = 0x2C
@@ -130,7 +133,8 @@ pub fn json_text(tag: Tag) -> String {
 
 /// Whether `text` fits in an NBT string.
 pub fn fits_nbt(text: String) -> bool {
-    return mutf8.encoded_len(text) <= MAX_STORED
+    // No character takes more than twice its bytes there, so only a long text has to be counted.
+    return text.len() <= MAX_STORED / 2 or mutf8.encoded_len(text) <= MAX_STORED
 }
 
 /// `json_text` for a component that NBT stores as a string.
@@ -207,9 +211,15 @@ pub fn add_string(out: mut String, s: String) {
     var start = 0usize
     var i = 0usize
     while i < bytes.len() {
-        if i + 8usize <= bytes.len() and none_to_escape(u64_le(bytes, i)) {
-            i += 8usize
-            continue
+        if i + 8usize <= bytes.len() {
+            let x = u64_le(bytes, i)
+            let quote = x ^ 0x2222222222222222
+            let backslash = x ^ 0x5C5C5C5C5C5C5C5C
+            // No byte below 0x20, and none that is zero in the other two: see `wire.is_same_in_java`.
+            if ((x & 0x6060606060606060) + LOW | x) & ((quote & LOW) + LOW | quote) & ((backslash & LOW) + LOW | backslash) & TOP == TOP {
+                i += 8usize
+                continue
+            }
         }
         let end = (i + 8usize).min(bytes.len())
         while i < end {
@@ -225,16 +235,6 @@ pub fn add_string(out: mut String, s: String) {
     }
     out.push_str(s[start..])
     out.push('"')
-}
-
-// Whether none of eight bytes is a control character, a quote or a backslash.
-fn none_to_escape(eight: u64) -> bool {
-    return none_is_zero(eight & 0xE0E0E0E0E0E0E0E0) and none_is_zero(eight ^ 0x2222222222222222) and none_is_zero(eight ^ 0x5C5C5C5C5C5C5C5C)
-}
-
-// Adding 127 to the low seven bits of a byte sets its top bit unless they are zero, and never carries into the next byte.
-fn none_is_zero(eight: u64) -> bool {
-    return (((eight & 0x7F7F7F7F7F7F7F7F) + 0x7F7F7F7F7F7F7F7F) | eight) & 0x8080808080808080 == 0x8080808080808080
 }
 
 fn is_flag(key: String) -> bool {

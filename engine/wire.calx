@@ -164,26 +164,27 @@ fn is_ascii(data: List<u8>, from: usize, end: usize) -> bool {
     return true
 }
 
-// Whether `text` is the same bytes in Modified UTF-8, as plain ASCII without a zero is. Eight at a time; a last few bytes that
-// don't fill eight are looked at together with some of those before them.
-fn is_plain(text: List<u8>) -> bool {
-    let n = text.len()
+const TOP: u64 = 0x8080808080808080
+const LOW: u64 = 0x7F7F7F7F7F7F7F7F
+
+// Whether `text`, as UTF-8, is the same bytes in Modified UTF-8. That writes only a zero and a character of four bytes, such
+// as an emoji, differently.
+//
+// Eight bytes go at a time, in the loop itself: Calcite counts a call as it counts a turn. Adding 127 to the low seven bits
+// of a byte sets its top bit unless they are zero, and never carries into the next byte. So `(x & LOW) + LOW | x` has all
+// eight top bits when no byte of `x` is zero, and the same with the top four bits of `~x` when no byte starts with 0xF.
+fn is_same_in_java(text: List<u8>) -> bool {
     var i = 0usize
-    while i + 8usize <= n {
-        if not are_plain(u64_le(text, i)) { return false }
+    while i + 8usize <= text.len() {
+        let x = u64_le(text, i)
+        if ((x & LOW) + LOW | x) & ((~x & 0x7070707070707070) + LOW | ~x) & TOP != TOP { return false }
         i += 8usize
     }
-    if i < n and n >= 8usize { return are_plain(u64_le(text, n - 8usize)) }
-    while i < n {
-        if text[i] == 0 or text[i] >= 128 { return false }
+    while i < text.len() {
+        if text[i] == 0 or text[i] >= 0xF0 { return false }
         i += 1usize
     }
     return true
-}
-
-// Eight bytes from 1 to 127. Adding 127 to each then sets the top bit of all of them, and none carries into the next.
-fn are_plain(eight: u64) -> bool {
-    return eight & 0x8080808080808080 == 0 and (eight + 0x7F7F7F7F7F7F7F7F) & 0x8080808080808080 == 0x8080808080808080
 }
 
 /// Takes values out of a packet's bytes, front to back. It owns the bytes, so that a buffer can
@@ -537,10 +538,12 @@ impl Reader {
             fail bad("Not enough bytes in buffer, expected {n}, but got {self.left()}")
         }
         let from = self.at
-        if is_ascii(self.data, from, from + n) {
-            let plain = try self.bytes(n)
-            try self.work(i64.wrap(n) / 4)
-            return String.from_utf8(plain) ?? panic("ASCII is UTF-8")
+        if is_same_in_java(self.data[from..from + n]) {
+            if let text = String.from_utf8(try self.bytes(n)) {
+                try self.work(i64.wrap(n) / 4)
+                return text
+            }
+            self.at = from
         }
         self.at += n
         match mutf8.decode(self.data, from, from + n) {
@@ -936,7 +939,7 @@ impl Writer {
         let bytes = s.to_bytes()
         // Modified UTF-8 only grows for NUL and supplementary code points.
         // With no growth, the original bytes are already the wire form.
-        let n = if is_plain(bytes) { bytes.len() } else { mutf8.encoded_len(s) }
+        let n = if is_same_in_java(bytes) { bytes.len() } else { mutf8.encoded_len(s) }
         if n > 65535usize {
             self.refuse("encoded string too long: {n} bytes")
             return
@@ -1322,6 +1325,32 @@ fn encoded_fragments_preserve_errors_and_modified_utf8() ! Error {
     part.refuse(String("bad registry"))
     broken.append(part)
     assert(broken.len() == 0usize and broken.problem() == some(String("bad registry")))
+}
+
+@test
+fn a_java_string_is_what_the_library_makes_of_it() ! Error {
+    // What is written differently, and what isn't, at every place of the first two eights.
+    for special in ["\0", "\u{1}", "\u{7F}", "é", "漢", "\u{FFFF}", "😀"] {
+        for before in 0usize..17usize {
+            for after in [0usize, 1usize, 9usize] {
+                let text = "{String("a").repeat(before)}{special}{String("ø").repeat(after)}{special}"
+                var bytes = List<u8>()
+                mutf8.encode(text, mut bytes)
+                var w = Writer.new()
+                w.java_string(text)
+                let sent = w.into_bytes()
+                assert(sent[2usize..] == bytes[..] and mutf8.encoded_len(text) == bytes.len(), text)
+                var r = Reader.new(sent)
+                assert((try r.java_string()) == text and r.left() == 0usize, text)
+            }
+        }
+    }
+    // An emoji's four bytes as they are, which Java refuses.
+    var r = Reader.new([0, 4, 0xF0, 0x9F, 0x98, 0x80])
+    match r.java_string() {
+        ok(got) => panic(got),
+        err(_) => {},
+    }
 }
 
 @test
