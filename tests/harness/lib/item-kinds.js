@@ -11,7 +11,7 @@ const RENAMED = {
   zombie_pigman_spawn_egg: 'zombified_piglin_spawn_egg', rose_red: 'red_dye', dandelion_yellow: 'yellow_dye',
   cactus_green: 'green_dye', stone_slab: 'smooth_stone_slab', melon_block: 'melon'
 }
-export const itemName = (name, protocol) => name === 'stone_slab' && protocol >= 477 ? name : RENAMED[name] ?? name
+export const itemName = (name, protocol) => name === 'stone_slab' && protocol >= 477 ? name : RENAMED[name] ?? name.replace(/^pottery_shard_(.*)$/, '$1_pottery_sherd')
 
 const SHAPES = ['stairs', 'slab', 'wall', 'fence_gate', 'fence', 'trapdoor', 'door', 'button', 'pressure_plate',
   'hanging_sign', 'sign', 'banner', 'bed', 'carpet', 'shulker_box', 'leaves', 'sapling', 'candle', 'rail', 'torch', 'lantern', 'shelf']

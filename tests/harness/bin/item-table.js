@@ -8,8 +8,12 @@ import { stacks, sweep } from '../lib/item-sweep.js'
 
 if (process.send) {
   process.on('message', ({ xlate, protocol, variants }) => {
-    const { rows, ...more } = sweep(xlate, protocol, stacks(variants))
-    process.send({ ...more, rows: [...rows] })
+    try {
+      const { rows, ...more } = sweep(xlate, protocol, stacks(variants))
+      process.send({ ...more, rows: [...rows] })
+    } catch (error) {
+      process.send({ protocol, error: error.stack })
+    }
   })
 } else {
   const args = process.argv.slice(2)
@@ -28,7 +32,12 @@ if (process.send) {
   })))
   reports.sort((a, b) => a.protocol - b.protocol)
   if (out) fs.writeFileSync(out, JSON.stringify(reports))
-  for (const { protocol, sent, rows, faults } of reports) {
+  for (const { protocol, error, sent, rows, faults } of reports) {
+    if (error) {
+      console.error(protocol, error)
+      process.exitCode = 1
+      continue
+    }
     const counts = {}
     for (const f of faults) counts[f.class] = (counts[f.class] ?? 0) + 1
     console.log(protocol, `${sent} stacks, ${rows.filter(([, r]) => !r.native).length} stand-ins`, JSON.stringify(counts))

@@ -10,7 +10,7 @@ import { encodeVarInt, frame, readVarInt, splitFrames } from './framing.js'
 import { CASES } from './item-cases.js'
 import { FACTS, HELD, itemName, kind, places, use } from './item-kinds.js'
 import { repoRoot } from './paths.js'
-import { packetTable, parsePacket, protoFor } from './protocol.js'
+import { packetTable, parsePacket, protoFor, serializePacket } from './protocol.js'
 import { clientStack, itemRegistry } from './survival/items.js'
 import { loadVersion } from './versions.js'
 
@@ -93,7 +93,7 @@ const codec = (version, way) => protoFor(version, 'play', way)
 // The components of a stack, as text by name.
 function patch (stack) {
   return new Map([
-    ...(stack.components ?? []).map(c => [c.type, plain(c.data.hiddenComponents ? { ...c.data, hiddenComponents: c.data.hiddenComponents.toSorted((a, b) => a - b) } : c.data)]),
+    ...(stack.components ?? []).map(c => [c.type, plain(c.data?.hiddenComponents ? { ...c.data, hiddenComponents: c.data.hiddenComponents.toSorted((a, b) => a - b) } : c.data)]),
     ...(stack.removeComponents ?? []).map(c => [`!${c.type}`, ''])
   ])
 }
@@ -120,20 +120,22 @@ function open (stack) {
  * thing is as soon as it holds it (`ItemStack.setTag`), and from 1.21.5 each component goes with its length.
  */
 function echo (protocol, version, payload, header, stack) {
-  const slot = Buffer.from([0, SLOT])
-  const id = encodeVarInt(packetTable(version, 'play', 'toServer').byName.get('set_creative_slot'))
+  const packet = item => serializePacket(version, 'play', 'toServer', 'set_creative_slot', { slot: SLOT, item })
   if (protocol >= 770) {
-    const lengths = stack.components.map(({ type, data }) => {
-      const whole = codec(version, 'toClient').createPacketBuffer('SlotComponent', { type, data })
-      return { type, data: whole.subarray(readVarInt(whole).size) }
+    return packet({
+      ...stack,
+      components: stack.components.map(({ type, data }) => {
+        const whole = codec(version, 'toClient').createPacketBuffer('SlotComponent', { type, data })
+        return { type, data: whole.subarray(readVarInt(whole).size) }
+      })
     })
-    return Buffer.concat([id, slot, codec(version, 'toServer').createPacketBuffer('UntrustedSlot', { ...stack, components: lengths })])
   }
   if (protocol >= 573 && protocol <= 765 && itemRegistry(protocol).rows.get(stack.itemId)?.maxDurability) {
     const tag = stack.nbtData?.value ? stack.nbtData : { type: 'compound', name: '', value: {} }
-    if (!tag.value.Damage) return Buffer.concat([id, slot, codec(version, 'toServer').createPacketBuffer('Slot', { ...stack, nbtData: { ...tag, value: { ...tag.value, Damage: { type: 'int', value: 0 } } } })])
+    if (!tag.value.Damage) return packet({ ...stack, nbtData: { ...tag, value: { ...tag.value, Damage: { type: 'int', value: 0 } } } })
   }
-  return Buffer.concat([id, slot, payload.subarray(header)])
+  const id = encodeVarInt(packetTable(version, 'play', 'toServer').byName.get('set_creative_slot'))
+  return Buffer.concat([id, Buffer.from([0, SLOT]), payload.subarray(header)])
 }
 
 // Before 1.13 there is one spawn egg, and its data says of what mob: a number on 1.8, a name after.
