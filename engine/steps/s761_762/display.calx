@@ -196,13 +196,15 @@ impl Shown {
     /// Where the stand goes that wears it, and how its head is turned, in degrees. The stand itself looks
     /// north (`NORTH`), so that a block on it does what the block of a display does.
     pub fn wearer(self, small: bool) -> (Vec3, Vec3) {
-        // An item is drawn turned around, and a mob's head lies on the ground of its block.
+        // A mob's head lies on the ground of its block.
         let middle = match self.kind {
             Kind.Block => self.transformed((0.5, 0.5, 0.5)),
             _ => if self.worn == 'h' { self.transformed((0.0, -0.25, 0.0)) } else { self.translation },
         }
         var turned = product(product(self.facing(), self.left), self.right)
-        if self.kind == Kind.Item { turned = product(turned, HALF) }
+        // A block on a head looks the way it was placed, an item in a display is turned around, and a mob's head looks
+        // the way the stand does in both.
+        if self.kind == Kind.Item and self.worn != 'h' { turned = product(turned, HALF) }
         // What its model does to it on a head is undone first.
         match self.worn {
             'r' => { turned = product(turned, (0.0, -QUARTER, 0.0, QUARTER)) },
@@ -353,15 +355,17 @@ fn an_item_is_dropped_there_unless_a_head_can_wear_it() {
     assert(item.form() == Form.Dropped)
     item.scale = (1.0, 0.0, 0.0)
     assert(item.form() == Form.Nothing)
-    // A mob's head has half the size of its block and lies on the ground of it. An item is turned around.
+    // A mob's head has half the size of its block and lies on the ground of it. It looks north, as the stand does.
     item.scale = (1.0, 1.0, 1.0)
     item.worn = 'h'
     let (at, turned) = item.wearer(false)
     assert(item.form() == Form.Worn(false) and near(at, (10.0, 65.0 - 0.25 - 0.296875 - 1.4385, 20.0)))
-    let (_, y, _) = turned
-    assert((y.abs() - 180.0).abs() < 0.001 or near(turned, (180.0, 0.0, 180.0)) or near(turned, (-180.0, 0.0, 180.0)), "{turned}")
-    // A block as if it lay on the ground is as small as a dropped one.
+    assert(near(turned, (0.0, 0.0, 0.0)), "{turned}")
+    // A block is turned around.
     item.worn = 'b'
+    let (_, around) = item.wearer(false)
+    assert(near(around, (0.0, 180.0, 0.0)) or near(around, (180.0, 0.0, 180.0)) or near(around, (-180.0, 0.0, 180.0)), "{around}")
+    // One as if it lay on the ground is as small as a dropped one.
     item.context = 7
     assert(item.form() == Form.Dropped)
 }

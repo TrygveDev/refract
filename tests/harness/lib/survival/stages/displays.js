@@ -74,7 +74,7 @@ export default {
       await server.order(`summon item_display ${x} ${y} ${z} {Tags:["show"],item:{id:"minecraft:diamond",count:1}}`)
       const riding = () => {
         const seated = seats(all())
-        return stands().find(e => Math.abs(e.position.y - client.lift + HOVERS - y) < NEAR && [...seated].some(([rider, mount]) => mount === e.id && client.bot.entities[rider]?.name.toLowerCase() === 'item'))
+        return stands().find(e => Math.abs(e.position.y - client.lift + HOVERS - y) < NEAR && [...seated].some(([rider, mount]) => mount === e.id && /^item(_stack)?$/i.test(client.bot.entities[rider]?.name)))
       }
       const diamond = () => heard.since(then, /^entity_metadata$/).some(p => /diamond/.test(p.data.metadata.map(m => m.value && typeof m.value === 'object' ? ctx.shownRaw(m.value) : '').join()))
       if (!await ctx.until(() => riding() && diamond(), 1500)) ctx.problem('the client has no diamond that hovers where the item display is', lines())
