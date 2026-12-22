@@ -64,6 +64,9 @@
    "command": "setblock 4 -60 -3 minecraft:bell[attachment=floor,facing=south]"
   },
   {
+   "command": "setblock -10 -60 -3 minecraft:bell[attachment=floor,facing=east]"
+  },
+  {
    "command": "setblock 5 -60 -3 minecraft:enchanting_table"
   },
   {
@@ -176,6 +179,33 @@
   },
   {
    "shot": "bell just rung"
+  },
+  {
+   "stand": [
+    -9.5,
+    0,
+    -0.8
+   ],
+   "look": [
+    -9.5,
+    0.6,
+    -2.5
+   ]
+  },
+  {
+   "wait": 1500
+  },
+  {
+   "shot": "bell at rest from the side"
+  },
+  {
+   "command": "setblock -10 -60 -4 minecraft:redstone_block"
+  },
+  {
+   "wait": 150
+  },
+  {
+   "shot": "bell rung from the side"
   },
   {
    "stand": [
