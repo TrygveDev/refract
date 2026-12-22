@@ -18,16 +18,12 @@ import refract.wire.{Position, Reader, Writer}
 import std.nbt.{Tag, decode_any}
 import translate.{NEW}
 
-<<<<<<< HEAD
-// The channels of these messages, the only ones the plugin sends itself.
-const BLOCKS: u64 = 1
-const DIGS: u64 = 2
-=======
-// The channels of these messages, the only ones the plugin sends itself: blocks, and places to
-// look around. Both name the player first, and the second the client's protocol after that.
+// The channels of these messages, the only ones the plugin sends itself: blocks, places to look
+// around, and blocks the player has started to dig. All name the player first, and the second the
+// client's protocol after that.
 const BLOCKS: u64 = 1
 const AROUND: u64 = 2
->>>>>>> origin/main
+const DIGS: u64 = 3
 
 /// How far from the player's eyes a block may be, in blocks. The server lets a player dig as far as
 /// the `block_interaction_range`, 4.5 in survival, and 1 more. A plugin reads blocks as they are, also those
@@ -42,41 +38,18 @@ const AIR: u32 = 0
 // `Player.DEFAULT_EYE_HEIGHT`.
 const EYES: f64 = 1.62
 
-<<<<<<< HEAD
 // A longer stack than any tool's isn't read.
 const MAX_STACK: usize = 65536
 
-/// Asks for the blocks at these positions. A host that refuses leaves the client as it was, which is no
-/// reason to fail the frame.
-pub fn ask(net: NetCtx, current: Connection, positions: List<Position>) {
-    send(net, current, BLOCKS, positions)
-}
-
-/// Asks for the blocks the player has started to dig, and for the tool.
-pub fn ask_digs(net: NetCtx, current: Connection, positions: List<Position>) {
-    send(net, current, DIGS, positions)
-}
-
-// Sends the positions to the player's region.
-fn send(net: NetCtx, current: Connection, channel: u64, positions: List<Position>) {
-    let ok(player) = net.connection_player(current) else return
-    var w = Writer.new()
-    w.u64(player.raw)
-    for p in positions {
-        w.i64(p.pack_xzy())
-    }
-    if let err(_) = net.message_send(MESSAGE_TARGET_PLAYER, player.raw, u32.wrap(channel), w.into_bytes(), 0) {
-=======
-/// Sends the positions to the player's region: blocks to tell the client of, and places to tell it of
-/// what is `around`. A host that refuses leaves the client as it was, which is no reason to fail the
-/// frame.
-pub fn ask(net: NetCtx, current: Connection, protocol: i32, blocks: own List<Position>, around: own List<Position>) {
-    if blocks.is_empty() and around.is_empty() {
->>>>>>> origin/main
+/// Sends the positions to the player's region: blocks to tell the client of, places to tell it of
+/// what is `around`, and blocks the player `digs`. A host that refuses leaves the client as it was,
+/// which is no reason to fail the frame.
+pub fn ask(net: NetCtx, current: Connection, protocol: i32, blocks: own List<Position>, around: own List<Position>, digs: own List<Position>) {
+    if blocks.is_empty() and around.is_empty() and digs.is_empty() {
         return
     }
     let ok(player) = net.connection_player(current) else return
-    for (channel, positions) in [(BLOCKS, blocks), (AROUND, around)] {
+    for (channel, positions) in [(BLOCKS, blocks), (AROUND, around), (DIGS, digs)] {
         if positions.is_empty() {
             continue
         }
@@ -97,11 +70,7 @@ pub fn ask(net: NetCtx, current: Connection, protocol: i32, blocks: own List<Pos
 /// A message on `channel` that arrived in a region. The player may have left or moved since, so
 /// what can't be answered is left out: an error here would count as a fault of the plugin.
 pub fn answer(region: RegionCtx, channel: u64) {
-<<<<<<< HEAD
-    if channel != BLOCKS and channel != DIGS {
-=======
-    if channel != BLOCKS and channel != AROUND {
->>>>>>> origin/main
+    if channel != BLOCKS and channel != AROUND and channel != DIGS {
         return
     }
     let ok(input) = region.invocation_input() else return
@@ -132,20 +101,6 @@ pub fn answer(region: RegionCtx, channel: u64) {
         if not within_reach(place.x, place.y + EYES, place.z, at) {
             continue
         }
-<<<<<<< HEAD
-        let ok(state) = region.block_get(World { raw: place.world }, BlockPos { x: at.x, y: at.y, z: at.z }) else continue
-        var w = Writer.new()
-        if digs {
-            w.string(String(CHANNEL), 32767)
-        }
-        w.i64(packed)
-        w.varint(i32.wrap(state))
-        if digs {
-            w.string(tool, 32767)
-        }
-        if let err(_) = region.packet_send(connection, PROTOCOL_STATE_PLAY, id, w.into_bytes()) {
-            return
-=======
         // The blocks around a place within reach may themselves be one further away. Of those the
         // client is told of none but what it may have changed by itself, and of none it can't see.
         let places = if channel == AROUND { sides(at) } else { [at] }
@@ -155,17 +110,38 @@ pub fn answer(region: RegionCtx, channel: u64) {
                 continue
             }
             var w = Writer.new()
+            if digs {
+                w.string(String(CHANNEL), 32767)
+            }
             w.i64(p.pack_xzy())
             w.varint(i32.wrap(state))
+            if digs {
+                w.string(tool, 32767)
+            }
             if let err(_) = region.packet_send(connection, PROTOCOL_STATE_PLAY, id, w.into_bytes()) {
                 return
             }
->>>>>>> origin/main
         }
     }
 }
 
-<<<<<<< HEAD
+// Whether air is beside the block at `at`. Calcite's anti-xray hides the ores without from the player.
+fn open(region: RegionCtx, world: World, at: Position) -> bool {
+    for p in sides(at) {
+        if let ok(AIR) = region.block_get(world, BlockPos { x: p.x, y: p.y, z: p.z }) { return true }
+    }
+    return false
+}
+
+// The six blocks beside `at`.
+fn sides(at: Position) -> List<Position> {
+    var out = List<Position>()
+    for face in 0..6 {
+        if let next = beside(at, face) { out.push(next) }
+    }
+    return out
+}
+
 // The name of the item in the player's hand, or nothing.
 fn held(region: RegionCtx, player: Player) -> String {
     let ok(slot) = region.player_selected_slot(player) else return String()
@@ -188,27 +164,6 @@ fn name_of(stack: List<u8>) -> String {
 
 // The server's ID of the clientbound packet `wanted`.
 fn packet_id(wanted: str) -> u32? {
-=======
-// Whether air is beside the block at `at`. Calcite's anti-xray hides the ores without from the player.
-fn open(region: RegionCtx, world: World, at: Position) -> bool {
-    for p in sides(at) {
-        if let ok(AIR) = region.block_get(world, BlockPos { x: p.x, y: p.y, z: p.z }) { return true }
-    }
-    return false
-}
-
-// The six blocks beside `at`.
-fn sides(at: Position) -> List<Position> {
-    var out = List<Position>()
-    for face in 0..6 {
-        if let next = beside(at, face) { out.push(next) }
-    }
-    return out
-}
-
-// The server's ID of `block_change`.
-fn block_change() -> u32? {
->>>>>>> origin/main
     for (id, name) in packet_names(NEW, State.Play, Bound.Clientbound).enumerate() {
         if name == wanted {
             return some(u32.wrap(id))
@@ -241,10 +196,6 @@ fn reach_is_measured_to_the_near_side() {
 }
 
 @test
-<<<<<<< HEAD
-fn the_server_has_both_packets() {
-    assert(packet_id("block_change") != none and packet_id("custom_payload") != none)
-=======
 fn a_block_has_six_beside_it() {
     let at = Position { x: 1, y: 64, z: -1 }
     let all = sides(at)
@@ -255,7 +206,6 @@ fn a_block_has_six_beside_it() {
 }
 
 @test
-fn the_server_has_a_block_change() {
-    assert(block_change() != none)
->>>>>>> origin/main
+fn the_server_has_both_packets() {
+    assert(packet_id("block_change") != none and packet_id("custom_payload") != none)
 }
