@@ -164,6 +164,28 @@ fn is_ascii(data: List<u8>, from: usize, end: usize) -> bool {
     return true
 }
 
+// Whether `text` is the same bytes in Modified UTF-8, as plain ASCII without a zero is. Eight at a time; a last few bytes that
+// don't fill eight are looked at together with some of those before them.
+fn is_plain(text: List<u8>) -> bool {
+    let n = text.len()
+    var i = 0usize
+    while i + 8usize <= n {
+        if not are_plain(u64_le(text, i)) { return false }
+        i += 8usize
+    }
+    if i < n and n >= 8usize { return are_plain(u64_le(text, n - 8usize)) }
+    while i < n {
+        if text[i] == 0 or text[i] >= 128 { return false }
+        i += 1usize
+    }
+    return true
+}
+
+// Eight bytes from 1 to 127. Adding 127 to each then sets the top bit of all of them, and none carries into the next.
+fn are_plain(eight: u64) -> bool {
+    return eight & 0x8080808080808080 == 0 and (eight + 0x7F7F7F7F7F7F7F7F) & 0x8080808080808080 == 0x8080808080808080
+}
+
 /// Takes values out of a packet's bytes, front to back. It owns the bytes, so that a buffer can
 /// be handed in with `new` and taken back with `into_bytes` without a copy.
 ///
@@ -515,12 +537,16 @@ impl Reader {
             fail bad("Not enough bytes in buffer, expected {n}, but got {self.left()}")
         }
         let from = self.at
+        if is_ascii(self.data, from, from + n) {
+            let plain = try self.bytes(n)
+            try self.work(i64.wrap(n) / 4)
+            return String.from_utf8(plain) ?? panic("ASCII is UTF-8")
+        }
         self.at += n
         match mutf8.decode(self.data, from, from + n) {
             ok(s) => {
-                // Text beyond ASCII is decoded and encoded a character at a time.
-                let simple = is_ascii(self.data, from, from + n)
-                try self.work(if simple { i64.wrap(n) / 4 } else { i64.wrap(n) * 2 })
+                // It is decoded and encoded a character at a time.
+                try self.work(i64.wrap(n) * 2)
                 return s
             },
             err(_) => fail bad("malformed Modified UTF-8 string"),
@@ -907,16 +933,17 @@ impl Writer {
     /// A string as Java's `writeUTF` writes it and NBT reads it: its length in bytes as an
     /// unsigned 16-bit number, then Modified UTF-8. More than 65535 bytes is refused.
     pub fn java_string(mut self, s: String) {
-        let n = mutf8.encoded_len(s)
+        let bytes = s.to_bytes()
+        // Modified UTF-8 only grows for NUL and supplementary code points.
+        // With no growth, the original bytes are already the wire form.
+        let n = if is_plain(bytes) { bytes.len() } else { mutf8.encoded_len(s) }
         if n > 65535usize {
             self.refuse("encoded string too long: {n} bytes")
             return
         }
         self.u16(u16.wrap(n))
-        // Modified UTF-8 only grows for NUL and supplementary code points.
-        // With no growth, the original bytes are already the wire form.
-        if n == s.len() {
-            self.data.extend(s.to_bytes())
+        if n == bytes.len() {
+            self.data.extend(bytes)
         } else {
             mutf8.encode(s, mut self.data)
         }
