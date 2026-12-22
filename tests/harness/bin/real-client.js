@@ -56,6 +56,7 @@ async function session ({ installed, version, kind, scenarios, out, work, port, 
   const clientLog = path.join(out, 'client.log')
   const serverLog = path.join(out, 'server.log')
   let display, server, client, gate, own
+  let played = 0
   const want = pack ? expected(version, pack.answer, { untouched }) : null
   try {
     const dir = path.join(work, `server-${kind}`)
@@ -191,6 +192,8 @@ async function session ({ installed, version, kind, scenarios, out, work, port, 
     if (display) fs.writeFileSync(path.join(out, 'windows.txt'), display.tree())
   } finally {
     if (client) {
+      // A game that is closed while it still takes the pack off says that it can't read its own files.
+      played = client.lines.length
       for (const file of client.crashes()) {
         report.crashes.push(path.basename(file))
         fs.copyFileSync(file, path.join(out, `${path.basename(file).replace(/\.\w+$/, '')}.txt`))
@@ -211,7 +214,7 @@ async function session ({ installed, version, kind, scenarios, out, work, port, 
   report.troubles = baseline ? newTroubles(client?.lines ?? [], baseline) : troubles(client?.lines ?? [])
   report.rawKeys = rawKeys(client?.lines ?? [])
   if (untouched) {
-    const found = errors(report.troubles)
+    const found = errors(troubles((client?.lines ?? []).slice(0, played)))
     report.checks.push({ name: 'no error in the client\'s log', ok: !found.length, error: found.map(t => t.text.slice(0, 200)).join('; ') || null, notes: {} })
   }
   const serverText = fs.existsSync(serverLog) ? fs.readFileSync(serverLog, 'utf8') : ''
