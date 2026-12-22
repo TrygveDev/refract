@@ -266,7 +266,8 @@ fn listed(g: GlobalCtx, at: u32, job: mut Job, r: IoResult) ! AbiError {
 fn whole_size(headers: List<(String, String)>) -> i64 {
     for (name, value) in headers {
         if name.to_lower_root() == "content-range" {
-            if let size = i64.parse(value.split("/").last() ?? String()) { return size }
+            let parts = value.split("/")
+            if let size = i64.parse(parts[parts.len() - 1]) { return size }
         }
     }
     return 0
@@ -300,10 +301,12 @@ fn looked(g: GlobalCtx, at: u32, job: mut Job, r: IoResult) ! AbiError {
 // The names of the items others go as by how worn they are. An entry's number is that of the first and its place.
 fn bases(g: GlobalCtx, looks: Looks) -> List<String> {
     let first = match g.id_resolve(REGISTRY_ITEM, String("minecraft:air")) { ok(entry) => entry.raw, err(_) => 0 }
-    return looks.worn.map(|base| {
-        let ok(name) = g.id_name(RegistryEntry { raw: first + u64.wrap(base.id) }) else return String()
-        return if name.starts_with("minecraft:") { name["minecraft:".len()..].copy() } else { name }
-    })
+    var out = List<String>()
+    for base in looks.worn {
+        let name = match g.id_name(RegistryEntry { raw: first + u64.wrap(base.id) }) { ok(name) => name, err(_) => String() }
+        out.push(if name.starts_with("minecraft:") { name["minecraft:".len()..].copy() } else { name })
+    }
+    return out
 }
 
 // The names of the blocks each run of states goes as.
