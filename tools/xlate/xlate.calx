@@ -25,7 +25,8 @@
 ///
 /// Standard error gets one JSON object per line for each problem (README.md has the fields).
 ///
-/// `--times` writes how long the engine worked on each input packet.
+/// `--times` writes how long the engine worked on each input packet: the processor time in microseconds, and the
+/// loop turns and calls if xlate was built with `calx build --fuel`. Calcite counts a plugin's work in both.
 ///
 /// Exit status: 0 if no handler failed, 1 if a handler failed or the input wasn't a stream of
 /// frames, 2 if the arguments were wrong or the chain couldn't be built.
@@ -58,7 +59,7 @@ struct Args {
     bound: String
     /// A file for the packets the engine sends the other way.
     reverse_out: String?
-    /// A file for the processor time each input packet took, in microseconds, one line per packet.
+    /// A file for what each input packet took: microseconds and loop turns, one line per packet.
     times: String?
     /// The plugin's settings, as in its config.toml: `true_heights = true`.
     settings: String?
@@ -76,11 +77,17 @@ struct Tally {
     broken: String?
 }
 
-// The processor time the engine took for each packet, in nanoseconds, if anyone wants to know.
-// Calcite counts a plugin's calls in the same time.
+// The runtime counts turns down from what it is given, in a build with `--fuel`.
+extern "C" fn cx_fuel_set(fuel: i64)
+extern "C" fn cx_fuel_left() -> i64
+
+// More turns than any packet takes.
+const TURNS: i64 = 1000000000000
+
+// The processor time the engine took for each packet, in nanoseconds, and its turns, if anyone wants to know.
 struct Times {
     wanted: bool
-    spent: List<u64>
+    spent: List<(u64, i64)>
 }
 
 // `text` as a JSON string. It is built as bytes because the text is UTF-8 and only single
@@ -193,10 +200,12 @@ fn translate(t: mut Translator, only: Bound?, input: List<u8>, first_packet: i64
             },
         }
         let body = input[body_start..span_end]
+        if times.wanted { unsafe { cx_fuel_set(TURNS) } }
         let began = if times.wanted { some(unsafe { ThreadClock.now() }) } else { none }
         let routed = if bound == Bound.Clientbound { t.clientbound(id, body, mut out) } else { t.serverbound(id, body, mut out) }
         if let from = began {
-            times.spent.push(unsafe { ThreadClock.now() }.nanos_since(from))
+            let turns = TURNS - unsafe { cx_fuel_left() }
+            times.spent.push((unsafe { ThreadClock.now() }.nanos_since(from), turns))
         }
         match routed {
             Routed.Forward(new_id) => {
@@ -329,8 +338,8 @@ fn main() {
     }
     if let path = args.times {
         var text = List<u8>()
-        for ns in times.spent {
-            text.extend("{ns / 1000}\n".to_bytes())
+        for (ns, turns) in times.spent {
+            text.extend("{ns / 1000} {turns}\n".to_bytes())
         }
         if let err(e) = fs.write(path, text) {
             eprintln(note_line("times", -1, "couldn't write `{path}`: {e}"))

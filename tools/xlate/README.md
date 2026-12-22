@@ -15,7 +15,7 @@ xlate --server <protocol> --client <protocol> --state <state> --bound <bound>
 | `--state` | The state both sides start in: `handshake`, `status`, `login`, `configuration` or `play`. `join` is where the plugin starts a chain, with both logins over: protocols from 764 on are in configuration and older ones in play. |
 | `--bound` | Which way the packets on standard input go: `clientbound`, `serverbound`, or `both` for a whole conversation ("Both ways" below). |
 | `--reverse-out` | A file for the packets the engine sends the other way. Left out, they are discarded. |
-| `--times` | A file for the processor time the engine took for each input packet: one line per packet, in microseconds. Calcite ends a connection whose packet takes more than 20,000 of these. |
+| `--times` | A file for what the engine took for each input packet, one line per packet: the processor time in microseconds, and the loop turns and calls, which only a build with `calx build --fuel` counts. Calcite ends a connection whose packet takes more than 20,000 µs or 20 million turns. |
 | `--settings` | The plugin's settings, written as in its `config.toml`: `--settings "true_heights = true"`. Left out, the defaults. |
 | `--strict` | Refuse to start if any step of the chain leaves a packet unhandled. Without it such packets are dropped and reported. |
 
