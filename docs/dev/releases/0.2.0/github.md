@@ -40,10 +40,11 @@ Update Calcite first, then replace the file in the same way. Your world and your
 - **1.8 to 26.2**: blocks came back after they were dug in survival, and dropping one item dropped the whole stack.
 - **1.8**: blows did a fifth of their damage, ladders could not be climbed, and boats lay crosswise.
 - **1.16.5 and older**: a stack could stay on the cursor after quick clicks.
-- **Thrown out of the game**: by a brown mooshroom, a croaking frog, a sitting camel or a breeze in sight, by some death messages, by a chest of full shulker boxes, for knowing nearly every recipe, or for being an operator.
+- **Thrown out of the game**: by a brown mooshroom, a croaking frog, a sitting camel or a breeze in sight, by some death messages, by a chest of full shulker boxes, by a map to a newer place, for knowing nearly every recipe, or for being an operator.
 - **Slow servers** could throw a player out at the login, because Refract took too long over one step of it.
 - **Holes in the world** on 26.2 and older, where very many kinds of blocks were close together.
 - **Sounds**: many were the click of a button, another sound or nothing on older versions. Whoever's game has a sound now hears that one.
+- **Explorer maps**: a map to a newer place showed no goal on older versions. The place is marked with a cross now.
 - **Wind charges** burned like fireballs up to 1.20.2. From 1.10 on they are white and without fire now; 1.8 to 1.9.4 still show a burning one.
 - **Colors** of names, teams, item lore, wolves, arrows, shields and boats on many older versions.
 
