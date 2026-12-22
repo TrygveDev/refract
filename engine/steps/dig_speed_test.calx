@@ -101,11 +101,12 @@ impl Player {
             let effect = (if wide { try r.varint() } else { i32(try r.u8()) }) - first
             let level = if self.client >= 766 { try r.varint() } else { i32(try r.i8()) }
             let time = try r.varint()
-            if effect == HASTE {
+            // Older games keep the higher level of the two (`PotionEffect.combine`).
+            if effect == HASTE and level >= self.haste {
                 self.haste = level
                 self.time = time
                 self.flags = i32(try r.u8())
-            } else if effect == FATIGUE {
+            } else if effect == FATIGUE and level >= self.fatigue {
                 self.fatigue = level
             }
         } else if name == "remove_entity_effect" {
@@ -277,6 +278,17 @@ fn the_servers_own_effects_come_back_with_the_time_they_have_left() ! Error {
         try p.answer(HEART, "minecraft:air")
         try p.effect(HASTE, 1, 340, 7)
         assert(p.fatigue >= 0, "{client}")
+        try p.dig(1)
+        assert(p.haste == 1 and p.fatigue == -1, "{client}: {p.haste} {p.fatigue}")
+        // Also when the server gives a lower one than the client has for the dig.
+        try p.dig(0)
+        try p.answer(CHEST, "minecraft:iron_pickaxe")
+        assert(p.haste > 5, "{client}: {p.haste}")
+        try p.effect(HASTE, 0, 340, 7)
+        assert(p.haste > 5, "{client}: {p.haste}")
+        try p.dig(1)
+        assert(p.haste == 0 and p.fatigue == -1, "{client}: {p.haste} {p.fatigue}")
+        try p.dig_heart()
         // And one that runs out leaves only ours.
         try p.no_effect(HASTE)
         try p.dig(1)

@@ -245,9 +245,11 @@ impl DigSpeeds {
             let duration = try r.varint()
             let given = Given { level: level, until: if duration < 0 { -1 } else { d.now + i64(duration) }, flags: try r.u8() }
             if effect == HASTE {
+                if level < d.shown.0 { out.before.push(self.ended(d, HASTE)) }
                 d.haste = some(given)
                 d.shown.0 = level
             } else if effect == MINING_FATIGUE {
+                if level < d.shown.1 { out.before.push(self.ended(d, MINING_FATIGUE)) }
                 d.fatigue = some(given)
                 d.shown.1 = level
             } else if effect == CONDUIT_POWER {
@@ -408,21 +410,32 @@ impl DigSpeeds {
         return Sent { id: self.attributes, body: w.into_bytes() }
     }
 
+    // The end of an effect.
+    fn ended(self, d: Digger, effect: i32) -> Sent {
+        var w = Writer.new()
+        w.varint(d.me)
+        w.varint(effect)
+        return Sent { id: self.effect_end, body: w.into_bytes() }
+    }
+
     // Brings haste and mining fatigue to these levels on the client. One the server gave keeps its look
-    // and its time.
+    // and its time. Older games (seen in 1.12.2, not in 1.16.5) keep the higher level of the one they have
+    // and the one they get, so an effect ends before it comes back lower.
     fn show(self, d: mut Digger, wanted: (i32, i32)) -> List<Sent> {
         var out = List<Sent>()
         for (effect, level, had, given) in [(HASTE, wanted.0, d.shown.0, d.haste), (MINING_FATIGUE, wanted.1, d.shown.1, d.fatigue)] {
             if level == had {
                 continue
             }
+            if level < had {
+                out.push(self.ended(d, effect))
+            }
+            if level < 0 {
+                continue
+            }
             var w = Writer.new()
             w.varint(d.me)
             w.varint(effect)
-            if level < 0 {
-                out.push(Sent { id: self.effect_end, body: w.into_bytes() })
-                continue
-            }
             w.varint(level)
             if let g = given {
                 w.varint(if g.until < 0 { -1 } else { i32.wrap((g.until - d.now).max(1)) })
