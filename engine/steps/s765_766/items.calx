@@ -255,8 +255,8 @@ fn stack_tag(s: Store, st: Stack) -> LinkedMap<String, Tag> {
     var out = LinkedMap<String, Tag>()
     var tag = st.tag.copy()
     if let (id, held) = s.held(st.item) {
-        let name = json_name(String(held.name), rarity_color(held.rarity, has_enchantments(tag)).0)
-        mark(mut tag, s.inside.from, st.item, name)
+        // The game lists what is in a box in one color, however rare it is.
+        mark(mut tag, s.inside.from, st.item, json_name(String(held.name)))
         out.insert(String("id"), Tag.String(id))
         if held.here < 0 {
             out.insert(String("Damage"), Tag.Short(i16.wrap(held.there & 15)))

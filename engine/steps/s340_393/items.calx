@@ -5,7 +5,7 @@ module steps.s340_393.items
 
 import nbt.tag.{Form, read, write}
 import std.json.{Json, parse}
-import std.nbt.{Tag}
+import std.nbt.{Tag, parse_snbt}
 import steps.s340_393.legacy.{item_name}
 import steps.s340_393.store.{Store, new_store}
 import types.substitute.{rarity_color, egg_name, has_enchantments, fields_of, json_name, legacy_name, mark, mark_key, stand_in, unmark, wear_back, wear_down}
@@ -115,6 +115,16 @@ fn new_name(name: String) -> String {
     return json_name(name.trim_prefix("§r"))
 }
 
+// The list of what is in a box is gray, and a name that begins with a reset would be white.
+fn unreset(tag: mut Tag) {
+    let shown = tag.remove(String("display")) else return
+    var display = shown
+    if let name = (display.get(String("Name")) ?? Tag.End).as_str() {
+        _ = display.insert(String("Name"), Tag.String(name.trim_prefix("§r")))
+    }
+    _ = tag.insert(String("display"), display)
+}
+
 fn convert(tag: mut Tag, to_old: bool) {
     if let display = tag.remove(String("display")) {
         var d = display
@@ -135,6 +145,7 @@ fn convert(tag: mut Tag, to_old: bool) {
                 if let inner = one.remove(String("tag")) {
                     var own_tag = inner
                     convert(mut own_tag, to_old)
+                    if to_old { unreset(mut own_tag) }
                     _ = one.insert(String("tag"), own_tag)
                 }
                 kept.push(one)
@@ -285,7 +296,7 @@ fn enchantment_ids_and_spawn_egg_entity_tags_round_trip() ! Error {
 }
 
 @test
-fn a_name_in_a_box_is_plain_text() {
+fn a_name_in_a_box_is_plain_text() ! Error {
     // 1.12 shows a name as it is written, and 1.13 has it as JSON.
     var display = empty()
     _ = display.insert(String("Name"), Tag.String(String("\"Old friend\"")))
@@ -303,6 +314,10 @@ fn a_name_in_a_box_is_plain_text() {
     assert(box.to_snbt().contains("Name:\"Old friend\""), "{box.to_snbt()}")
     convert(mut box, false)
     assert(box.to_snbt() == before, "{box.to_snbt()}")
+    // A stand-in's name, which in the hand begins with a reset.
+    var upright = try parse_snbt("\{BlockEntityTag:\{Items:[\{tag:\{display:\{Name:'\{\"text\":\"Mace\",\"italic\":false\}'\}\}\}]\}\}")
+    convert(mut upright, true)
+    assert(upright.to_snbt().contains("Name:\"Mace\""), "{upright}")
 }
 
 @test

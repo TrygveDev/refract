@@ -59,8 +59,6 @@ pub struct Held {
     pub egg: i32
     /// Its English name, or "" if the client calls it right by itself.
     pub name: str
-    /// How rare it is, as `StandIn.rarity`.
-    pub rarity: i32
 }
 
 /// The items of one protocol as those of an older one.
@@ -146,7 +144,6 @@ impl Inside {
             here: if n < self.here.len() { self.here[n] } else { -1 },
             egg: if bird { BAT } else { egg },
             name: if let g = given { g.name } else if bird { egg_name(usize.wrap(PARROT)) } else { "" },
-            rarity: if let g = given { g.rarity } else { 0 },
         })
     }
 }
