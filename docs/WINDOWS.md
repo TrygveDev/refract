@@ -45,6 +45,7 @@ fails on any version below.
 | Client | Passed without latency | Passed with 100 ms |
 |---|---:|---:|
 | 1.8.9, which has no recipe book | 16 | 16 |
+| 1.11.2, which has none either | 16 | not played |
 | 1.12.2, 1.13.2, 1.14.4, 1.16.5, 1.18.2, 1.20.1, 1.21.1, 1.21.4 | 17 | 17 |
 | 1.15.2, 1.19.3, 1.20.4, 26.4.1 | 17 | not played |
 | 1.17.1, 1.21.8, 1.21.11, 26.3 | not played | 17 |
