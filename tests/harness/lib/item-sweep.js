@@ -12,6 +12,7 @@ import { FACTS, heldBack, HELD, itemName, kind, places, use } from './item-kinds
 import { repoRoot } from './paths.js'
 import { parse } from '../../../tools/registries/lists.mjs'
 import { packetTable, parsePacket, protoFor, serializePacket, withoutPings } from './protocol.js'
+import { capture } from './semantic-prelude.js'
 import { clientStack, itemRegistry } from './survival/items.js'
 import { loadVersion } from './versions.js'
 
@@ -81,16 +82,15 @@ export function converse (xlate, protocol, packets) {
   return out
 }
 
-const capture = name => splitFrames(fs.readFileSync(path.join(repoRoot(), 'tests/fixtures/779/capture', name))).map(f => f.payload)
-
 // The server's registries, which later packets' numbers point into, and the move to play on both sides.
 function joined (protocol) {
-  const packets = capture('configuration-clientbound.bin').map(p => [0, p])
+  const { out, configuration } = capture()
+  const packets = out.slice(0, configuration).map(p => [0, p])
   const ends = packetTable(server, 'configuration', 'toClient').byName.get('finish_configuration')
   if (readVarInt(packets.at(-1)[1]).value !== ends) packets.push([0, encodeVarInt(ends)])
   if (protocol >= 764) packets.push([1, encodeVarInt(packetTable(loadVersion(protocol), 'configuration', 'toServer').byName.get('finish_configuration'))])
   const login = packetTable(server, 'play', 'toClient').byName.get('login')
-  packets.push(...capture('play-clientbound.bin').filter(p => readVarInt(p).value === login).map(p => [0, p]))
+  packets.push(...out.slice(configuration).filter(p => readVarInt(p).value === login).map(p => [0, p]))
   return packets
 }
 
@@ -298,6 +298,8 @@ export function sweep (xlate, protocol, cases) {
   })
   const before = joined(protocol)
   const first = converse(xlate, protocol, [...before, ...down])
+  const failed = first.slice(0, before.length).flatMap(p => p.problems).find(p => p.kind === 'handler_failed')
+  if (failed) throw new Error(`the player doesn't get in: ${failed.step}: ${failed.message}`)
   const faults = []
   const rows = new Map()
   const names = itemRegistry(protocol)
