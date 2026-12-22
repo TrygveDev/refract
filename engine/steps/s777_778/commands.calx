@@ -34,7 +34,9 @@
 ///   keeps the tree it had, without the operator's commands (Mojang's own clients). Their
 ///   `resource_key` and `resource_or_tag_key` read the same text and look nothing up, so an argument
 ///   of a registry the client at the end of the chain lacks becomes one of those, with the server
-///   asked for suggestions. That client may be older than 26.3, which is why it is settled here once.
+///   asked for suggestions. A plugin's command may name any registry, also one of its own. A
+///   `resource_selector` looks its registry up too (1.21.5 to 26.3 jars) and becomes any word. That
+///   client may be older than 26.3, which is why it is settled here once.
 ///
 /// The configuration `commands` packet, new in 26.4, is dropped by the table: 26.3 only takes
 /// the tree in play.
@@ -169,7 +171,6 @@ fn properties(id: i32, leaf: bool, r: mut Reader, w: mut Writer) ! Error {
             }
             w.i32(min)
         },
-        RESOURCE_SELECTOR => w.string(try r.string(MAX_STRING), MAX_STRING),
         CONTEXT_FLOAT_PROVIDER | CONTEXT_INT_PROVIDER | LOOT_MODIFIER | LOOT_PREDICATE | LOOT_TABLE | SLOT_SOURCE => _ = try r.varint(),
         _ => {},
     }
@@ -229,6 +230,18 @@ fn node(p: Parsers, r: mut Reader, w: mut Writer) ! Error {
             // `resource_or_tag`.
             body.varint(if asks { to + 1 } else { to })
             body.string(registry, MAX_STRING)
+        } else if id == RESOURCE_SELECTOR {
+            let registry = try r.string(MAX_STRING)
+            asks = not p.registries.contains(registry)
+            if asks {
+                // A selector is an ID with `*` and `?` in it. A score holder may be any text up to
+                // the next space, and no other parser of 26.3's takes one.
+                body.varint(p.to[usize.wrap(SCORE_HOLDER)])
+                body.u8(0)
+            } else {
+                body.varint(to)
+                body.string(registry, MAX_STRING)
+            }
         } else {
             body.varint(to)
             try properties(id, children == 0usize, mut r, mut body)
@@ -244,7 +257,8 @@ fn node(p: Parsers, r: mut Reader, w: mut Writer) ! Error {
             } else if suggestion >= 0 and suggestion < LITERAL {
                 body.string(SUGGESTIONS_778[usize.wrap(suggestion)], MAX_STRING)
             } else {
-                fail "command suggestion type {suggestion} doesn't exist in protocol 778"
+                // One nobody has told us of: the server knows it.
+                body.string(SUGGESTIONS_778[0], MAX_STRING)
             }
         } else if asks {
             flags = flags | SUGGESTS
@@ -350,6 +364,19 @@ fn a_registry_the_client_lacks_is_a_key_the_server_suggests() ! Error {
     assert((try run_for(774, arg("02", "2b {clocks}"))) == arg("12", "2f {clocks} {ask}"))
     assert((try run_for(762, arg("02", "2b {damage}"))) == arg("02", "2e {damage}"))
     assert((try run_for(761, arg("02", "2b {damage}"))) == arg("12", "2f {damage} {ask}"))
+}
+
+@test
+fn a_registry_nobody_thought_of_costs_only_its_argument() ! Error {
+    let ask = text("minecraft:ask_server")
+    let things = text("shop:things")
+    // An argument of a plugin's own registry, then a selector of one.
+    assert((try run(arg("02", "2b {things}"))) == arg("12", "2f {things} {ask}"))
+    assert((try run(arg("02", "2e {things}"))) == arg("12", "1f 00 {ask}"))
+    let tests = text("minecraft:test_instance")
+    assert((try run(arg("02", "2e {tests}"))) == arg("02", "30 {tests}"))
+    // A kind of suggestion that 26.4.1 doesn't have.
+    assert((try run(arg("12", "3e 09"))) == arg("12", "05 00 {ask}"))
 }
 
 @test
