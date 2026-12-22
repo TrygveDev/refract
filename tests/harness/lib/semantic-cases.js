@@ -187,7 +187,7 @@ class Builder {
       }
       switch (type) {
         case 'bool': return this.choose(path, [true, false])
-        case 'string': return this.choose(path, keys?.size ? [...keys] : ['minecraft:stone'])
+        case 'string': return this.choose(path, (keys?.size ? [...keys] : this.hints(path, type)) ?? ['minecraft:stone'])
         case 'UUID': return '00112233-4455-6677-8899-aabbccddeeff'
         case 'restBuffer': return Buffer.alloc(0)
         case 'nbt': return { type: 'compound', name: '', value: {} }

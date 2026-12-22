@@ -43,7 +43,6 @@ const WRITTEN = {
   bucket_entity_data: () => [t.comp({ Health: t.float(3) }), t.comp({})],
   entity_data: () => [t.comp({ Health: t.float(3) }), t.comp({})],
   block_entity_data: () => [t.comp({ a: t.int(1) }), t.comp({})],
-  bees: () => [t.comp({ id: id('bee') })],
   intangible_projectile: () => [t.comp({})],
   map_decorations: v => all('map_decoration_type', v).map(type => t.comp({ '+': t.comp({ type: id(type), x: t.double(40), z: t.double(-8), rotation: t.float(180) }) })),
   debug_stick_state: v => withProperties(v).map(([block, property]) => t.comp({ [`minecraft:${block}`]: t.string(property) })),
@@ -65,19 +64,29 @@ const WRITTEN = {
 
 /** What stands in a string that names something, by where it is. */
 const NAMED = [
-  [/<(damage_resistant|bypassed_by)>|bypassedBy/i, ['minecraft:is_fire', 'minecraft:is_explosion', 'minecraft:bypasses_shield']],
+  [/<damage_resistant>|bypassedBy|damageReductions/, ['minecraft:is_fire', 'minecraft:is_explosion', 'minecraft:bypasses_shield']],
   [/<provides_banner_patterns>/, ['minecraft:pattern_item/flower', 'minecraft:pattern_item/flow', 'minecraft:pattern_item/bordure_indented']],
   [/<tool>/, ['minecraft:mineable/pickaxe', 'minecraft:incorrect_for_copper_tool', 'minecraft:sword_instantly_mines', 'minecraft:incorrect_for_wooden_tool']],
   [/<repairable>/, ['minecraft:planks', 'minecraft:copper_tool_materials', 'minecraft:repairs_copper_armor', 'minecraft:repairs_wolf_armor']],
   [/<equippable>.*(entities|entit)/i, ['minecraft:undead', 'minecraft:can_wear_horse_armor', 'minecraft:can_wear_nautilus_armor', 'minecraft:can_equip_saddle']],
   [/<mob_visibility>/, ['minecraft:undead', 'minecraft:skeletons']],
-  [/blockSet/, ['minecraft:planks', 'minecraft:logs']]
+  [/blockSet/, ['minecraft:planks', 'minecraft:logs']],
+  [/<tag>|craftingRequirements|\.input\.name$/, ['minecraft:planks', 'minecraft:wool', 'minecraft:copper_tool_materials']]
+]
+
+/** The same for what a packet or a list entry has as NBT, by where it is. */
+const WRITTEN_AT = [
+  [/style$|styling$/, () => [t.comp({ color: t.string('red') }), t.comp({})]],
+  [/^dialog/, () => [t.comp({ type: id('notice'), title: t.string('refract') })]],
+  [/bees\[\]|entityData|nbtData/, () => [t.comp({ a: t.int(1) }), t.comp({})]]
 ]
 
 /** Every value to try at a place, plain one first, or null for the schema's own. */
 export function valuesAt (version, packet) {
   return (path, type) => {
     const component = /<([a-z_/]+)>[^<]*$/.exec(path)?.[1]
+    const at = /[nN]bt$/.test(type) && WRITTEN_AT.find(([where]) => where.test(path))
+    if (at) return at[1]()
     if (type === 'anonymousNbt' || type === 'anonOptionalNbt') return WRITTEN[component]?.(version) ?? (type === 'anonymousNbt' ? [t.string('refract')] : null)
     if (type === 'array') return null
     if (type === 'string') return NAMED.find(([at]) => at.test(path))?.[1] ?? null
@@ -87,7 +96,9 @@ export function valuesAt (version, packet) {
     if (list) {
       // Blocks, items and sounds have sweeps of their own, so some of each, the newest among them.
       const every = Math.max(1, Math.floor(list.all.length / 120))
-      return list.all.filter((_, i) => i % every === 0 || i === list.all.length - 1).map(e => e[0])
+      const some = list.all.filter((_, i) => i % every === 0 || i === list.all.length - 1).map(e => e[0])
+      // Number 0 is air among items, and a stack in another can't be of it.
+      return meaning === 'reg:item' ? [1, ...some.filter(i => i !== 1)] : some
     }
     // Nobody wrote down what this number is. If it has a list, the newest game says where that ends.
     if (['varint', 'i8', 'u8'].includes(type) || type === 'holder') return [1, 0, ...Array.from({ length: 78 }, (_, i) => i + 2)]
