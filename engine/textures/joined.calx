@@ -1,0 +1,212 @@
+/// One resource pack out of a server's own and Refract's, for the clients that hold only one at a time: 1.8 to
+/// 1.20.2.
+///
+/// The server's comes first, byte for byte as it was, then the files of Refract's that it doesn't have, then one
+/// list of both. Nothing is unpacked or packed again. Where both have a file the server's counts, as it does on
+/// 1.20.3 to 1.21.1 with Refract's pack beneath the server's, so `textures.theirs` says for both what stays hidden.
+///
+/// Only a plain zip is joined. With any other the player gets the server's pack alone.
+module textures.joined
+
+import std.json.{Json, parse}
+import std.zip.{Writer as Zipping, Zip}
+import textures.zip.{end}
+
+const LOCAL: [u8; 4] = [0x50, 0x4B, 0x03, 0x04]
+const ENTRY: [u8; 4] = [0x50, 0x4B, 0x01, 0x02]
+const END: [u8; 4] = [0x50, 0x4B, 0x05, 0x06]
+const LOCAL_LEN: usize = 30
+const ENTRY_LEN: usize = 46
+const END_LEN: usize = 22
+/// What a number that doesn't fit in the old form of a zip has in its place.
+const FULL_16: usize = 0xFFFF
+const FULL_32: usize = 0xFFFFFFFF
+const ENCRYPTED: usize = 1
+
+const ABOUT: str = "pack.mcmeta"
+
+// A file in a zip's list.
+struct Listed {
+    name: String
+    /// Where its line in the list is, and how long that is.
+    line: usize
+    line_len: usize
+    /// Where its header is in the zip.
+    at: usize
+    packed: usize
+}
+
+// Where a zip's list starts, and the files in it.
+struct Contents {
+    list: usize
+    files: List<Listed>
+}
+
+/// Refract's pack `ours` in the server's own, `theirs`.
+pub fn join(theirs: List<u8>, ours: List<u8>) -> List<u8> ! String {
+    let first = try contents(theirs)
+    let second = try contents(ours)
+    let zip = try Zip.open(theirs.copy())
+    let about = try zip.read_named(String(ABOUT))
+    // A pack for newer games alone may say so in a way that older ones can't read.
+    let readable = has_format(about)
+    var known = Map<String, bool>()
+    for f in first.files {
+        if known.contains(f.name) {
+            fail "it has {f.name} twice"
+        }
+        known.insert(f.name.copy(), true)
+    }
+    var out = theirs[..first.list].copy()
+    var list = List<u8>()
+    var count = 0usize
+    for f in first.files {
+        if f.name == ABOUT and not readable {
+            continue
+        }
+        list.extend(theirs[f.line..f.line + f.line_len])
+        count += 1
+    }
+    for f in second.files {
+        if known.contains(f.name) and (f.name != ABOUT or readable) {
+            continue
+        }
+        let at = out.len()
+        let len = LOCAL_LEN + le(ours, f.at + 26, 2) + le(ours, f.at + 28, 2) + f.packed
+        out.extend(ours[f.at..f.at + len])
+        var line = ours[f.line..f.line + f.line_len].copy()
+        for i in 0usize..4 { line[42 + i] = u8.wrap(at >> (8 * i)) }
+        list.extend(line)
+        count += 1
+    }
+    if count >= FULL_16 or out.len() + list.len() >= FULL_32 {
+        fail String("it is too big to join")
+    }
+    let last = end(count, out.len(), list.len())
+    out.extend(list)
+    out.extend(last)
+    return out
+}
+
+// Whether a game before 1.21.9 can read this `pack.mcmeta`: it wants one number for the pack's format.
+fn has_format(about: List<u8>) -> bool {
+    let text = String.from_utf8(about.copy()) else return false
+    let ok(json) = parse(text) else return false
+    return (json.pointer(String("/pack/pack_format")) ?? Json.Null).as_i64() != none
+}
+
+fn contents(zip: List<u8>) -> Contents ! String {
+    let odd = "it isn't a plain zip file"
+    if zip.len() < END_LEN {
+        fail String(odd)
+    }
+    var at = zip.len() - END_LEN
+    while zip[at..at + 4] != END[..] or at + END_LEN + le(zip, at + 20, 2) != zip.len() {
+        if at == 0 or zip.len() - at > END_LEN + FULL_16 {
+            fail String(odd)
+        }
+        at -= 1
+    }
+    let count = le(zip, at + 10, 2)
+    let (len, list) = (le(zip, at + 12, 4), le(zip, at + 16, 4))
+    // One disk, no ZIP64, and nothing before the first file or between the list and the end.
+    if le(zip, at + 4, 4) != 0 or le(zip, at + 8, 2) != count or count == FULL_16 or list == FULL_32 or list + len != at {
+        fail String(odd)
+    }
+    var out = Contents { list: list, files: [] }
+    var next = list
+    for _ in 0..count {
+        if at - next < ENTRY_LEN or zip[next..next + 4] != ENTRY[..] {
+            fail String(odd)
+        }
+        let name_len = le(zip, next + 28, 2)
+        let line_len = ENTRY_LEN + name_len + le(zip, next + 30, 2) + le(zip, next + 32, 2)
+        let (method, packed, start) = (le(zip, next + 10, 2), le(zip, next + 20, 4), le(zip, next + 42, 4))
+        if at - next < line_len or le(zip, next + 8, 2) & ENCRYPTED != 0 or (method != 0 and method != 8) {
+            fail String(odd)
+        }
+        if start + LOCAL_LEN + name_len + packed > list or zip[start..start + 4] != LOCAL[..] {
+            fail String(odd)
+        }
+        let name = String.from_utf8(zip[next + ENTRY_LEN..next + ENTRY_LEN + name_len].copy()) else fail String(odd)
+        out.files.push(Listed { name: name, line: next, line_len: line_len, at: start, packed: packed })
+        next += line_len
+    }
+    if next != at {
+        fail String(odd)
+    }
+    return out
+}
+
+fn le(b: List<u8>, at: usize, count: usize) -> usize {
+    var out = 0usize
+    for i in 0..count {
+        out = out | (usize(b[at + i]) << (8 * i))
+    }
+    return out
+}
+
+fn zipped(files: List<(str, str)>) -> List<u8> {
+    var w = Zipping.new()
+    for (path, text) in files { w.add(String(path), text.to_bytes()) }
+    return w.finish()
+}
+
+fn texts(zip: List<u8>) -> List<String> ! String {
+    let z = try Zip.open(zip.copy())
+    var out = List<String>()
+    for i in 0..z.len() {
+        out.push("{z.name(i)}={String.from_utf8(try z.read(i)) ?? String("?")}")
+    }
+    return out
+}
+
+const OLD: str = "\{\"pack\":\{\"pack_format\":15,\"description\":\"own\"\}\}"
+const NEW: str = "\{\"pack\":\{\"min_format\":88,\"max_format\":88,\"description\":\"own\"\}\}"
+
+@test
+fn the_servers_files_come_first() ! String {
+    let ours = zipped([("pack.mcmeta", "Refract"), ("a.json", "ours"), ("b.json", "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb")])
+    let theirs = zipped([("pack.mcmeta", OLD), ("a.json", "theirs"), ("folder/c.png", "cc")])
+    let both = try join(theirs, ours)
+    assert(try texts(both) == ["pack.mcmeta={OLD}", String("a.json=theirs"), String("folder/c.png=cc"), String("b.json=bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb")])
+    // The server's own bytes stay where they were.
+    let list = (try contents(theirs)).list
+    assert(both[..list] == theirs[..list])
+    // And a pack can be joined again.
+    let again = try join(both, zipped([("pack.mcmeta", "x"), ("d.json", "d")]))
+    assert((try texts(again)).len() == 5)
+}
+
+@test
+fn a_pack_an_older_game_cant_read_gets_refracts_description() ! String {
+    let ours = zipped([("pack.mcmeta", OLD), ("b.json", "b")])
+    let both = try join(zipped([("pack.mcmeta", NEW), ("a.json", "a")]), ours)
+    assert(try texts(both) == [String("a.json=a"), "pack.mcmeta={OLD}", String("b.json=b")])
+}
+
+@test
+fn only_a_plain_zip_is_joined() ! String {
+    let ours = zipped([("pack.mcmeta", OLD), ("b.json", "b")])
+    let good = zipped([("pack.mcmeta", OLD), ("a.json", "a")])
+    _ = try join(good, ours)
+    let at = (try contents(good)).list
+    var encrypted = good.copy()
+    encrypted[at + 8] = encrypted[at + 8] | 1
+    var elsewhere = good.copy()
+    elsewhere[at + 42] = 9
+    var before = "junk".to_bytes()
+    before.extend(good)
+    for (what, bad) in [
+        ("no zip", "<html>no</html>".repeat(9).to_bytes()),
+        ("empty", List<u8>()),
+        ("cut short", good[..good.len() - 1].copy()),
+        ("encrypted", encrypted),
+        ("a header that isn't there", elsewhere),
+        ("junk before it", before),
+        ("no pack.mcmeta", zipped([("folder/pack.mcmeta", OLD)])),
+        ("the same file twice", zipped([("pack.mcmeta", OLD), ("a.json", "a"), ("a.json", "b")])),
+    ] {
+        if let ok(_) = join(bad, ours) { panic("joined: {what}") }
+    }
+}
