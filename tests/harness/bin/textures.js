@@ -6,16 +6,19 @@ import { cli, run, writeJson } from '../lib/cli.js'
 import { cacheRoot, repoRoot } from '../lib/paths.js'
 import { slotFor, taskFrom } from '../lib/ports.js'
 import { runFetching } from '../lib/texture-fetch.js'
-import { runTextures } from '../lib/textures.js'
+import { runAddressed, runTextures } from '../lib/textures.js'
 import { toProtocol } from '../lib/versions.js'
 
 const USAGE = `usage: node bin/textures.js (--task <name> | --slot <n>) [options]
 
 Lets the plugin fetch its textures from Mojang on a new server, and from servers that get it wrong.
 Then joins with bots that accept, decline, lose or ignore the pack, and checks which blocks and items
-reach each and what the server keeps. One server runs at a time.
+reach each and what the server keeps. Last it joins a server that is told its own address, as one
+behind a proxy is. One server runs at a time.
 
   --clients <a,b>    default 1.8.9,1.14.4,1.16.5,1.20.1,1.21.1,1.21.4,1.21.11, or "none"
+  --addressed <a,b>  which also join a server with plugin-resource-pack-url set, default
+                     1.8.9,1.16.5,1.21.11, or "none"
   --fetch <a,b>      only these fetches, or "none" (default all)
   --plugin <path>    default build/plugin/refract.calcite
   --calcite <exe>    default $REF/calcite-server/calcite/calcite[.exe]
@@ -27,6 +30,7 @@ run(async () => {
     task: { type: 'string' },
     slot: { type: 'string' },
     clients: { type: 'string', default: '1.8.9,1.14.4,1.16.5,1.20.1,1.21.1,1.21.4,1.21.11' },
+    addressed: { type: 'string', default: '1.8.9,1.16.5,1.21.11' },
     fetch: { type: 'string' },
     plugin: { type: 'string' },
     calcite: { type: 'string' },
@@ -41,12 +45,14 @@ run(async () => {
   const only = values.fetch?.split(',')
   const fetching = values.fetch === 'none' ? { ok: true, cases: [] } : await runFetching({ task: slot, plugin, calcite: values.calcite, logDir: path.join(logDir, 'fetch'), log, only })
   const clients = []
-  for (const client of values.clients.split(',').filter(c => c !== 'none')) {
-    const protocol = toProtocol(client.trim())
-    try {
-      clients.push(await runTextures({ protocol, task: slot, plugin, calcite: values.calcite, logDir: path.join(logDir, String(protocol)), log }))
-    } catch (e) {
-      clients.push({ protocol, ok: false, error: e.stack, runs: [] })
+  for (const [list, runOne, folder] of [[values.clients, runTextures, ''], [values.addressed, runAddressed, '-addressed']]) {
+    for (const client of list.split(',').filter(c => c !== 'none')) {
+      const protocol = toProtocol(client.trim())
+      try {
+        clients.push(await runOne({ protocol, task: slot, plugin, calcite: values.calcite, logDir: path.join(logDir, `${protocol}${folder}`), log }))
+      } catch (e) {
+        clients.push({ protocol, ok: false, error: e.stack, runs: [] })
+      }
     }
   }
   for (const c of clients) {

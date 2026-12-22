@@ -89,6 +89,10 @@ async function until (check, ms) {
   }
 }
 
+// How long the packs may take. The plugin looks every 35 seconds whether the work stands still, which
+// it does when Calcite drops a call on a busy machine, and starts it over at the second such look.
+const READY_WITHIN = 150000
+
 const place = i => ({ x: 2 + (i % 8) * 2, y: -60, z: 3 + Math.floor(i / 8) * 2 })
 // Placed while the bots watch, so it comes as a block change and not in a chunk.
 const LATER = { x: 2, y: -60, z: -3 }
@@ -106,6 +110,7 @@ async function visit ({ server, port, protocol, answer, username, trace, log }) 
   wire.once('map_chunk_bulk', () => { times.chunk ??= Date.now() - started })
   wire.on(protocol < 765 ? 'resource_pack_send' : 'add_resource_pack', async offer => {
     report.offers++
+    report.offered = offer.url
     const reply = result => wire.write('resource_pack_receive', { hash: offer.hash, uuid: offer.uuid, result })
     if (!answer) {
       // The server's own, which Calcite sends before `login` and waits for.
@@ -177,6 +182,27 @@ function expect (report, protocol, dressed, usual) {
   }
 }
 
+/** Runs one protocol against a server that is told its address: the pack comes from there. */
+export async function runAddressed ({ protocol, task, plugin, calcite, logDir, log }) {
+  const { backend: port } = portsFor(task)
+  fs.mkdirSync(logDir, { recursive: true })
+  // Not what the bot connects to, so that the two can't be taken for each other.
+  const base = `http://localhost:${port}/packs/`
+  const backend = await startCalcite({ port, plugin, calcite, gamemode: 'creative', calciteProperties: { 'plugin-resource-pack-url': base }, pluginConfig: 'debug = true\nnewer_textures_1_8 = true\n', copyLogTo: path.join(logDir, 'server.log') })
+  try {
+    if (!await until(() => backend.proc.lines.some(l => /Newer textures are ready/.test(l)), READY_WITHIN)) throw new Error('the plugin made no packs')
+    const username = `Addressed${protocol}`
+    const { client, report: r } = await visit({ server: new ServerView(backend, username), port, protocol, answer: 'yes', username, trace: path.join(logDir, 'yes.txt'), log })
+    if (!r.offered?.startsWith(base)) r.problems.push(`the pack is offered at ${r.offered}`)
+    if (client.ended) r.problems.push(client.ended)
+    r.problems.push(...faultLines(backend.proc.lines, username), ...r.parseErrors.map(e => `parse error: ${JSON.stringify(e)}`), ...r.handlerErrors.map(e => `handler: ${JSON.stringify(e)}`))
+    await client.quit()
+    return { protocol, ok: r.problems.length === 0, runs: [{ ...r, answer: 'yes, from the address in plugin-resource-pack-url' }] }
+  } finally {
+    await backend.stop()
+  }
+}
+
 /** Runs one protocol: the usual look first, then every answer, then a server with its own pack. */
 export async function runTextures ({ protocol, task, plugin, calcite, logDir, log }) {
   const ports = portsFor(task)
@@ -187,7 +213,7 @@ export async function runTextures ({ protocol, task, plugin, calcite, logDir, lo
     const backend = await startCalcite({ port: ports.backend, plugin, calcite, gamemode: 'creative', copyLogTo: path.join(logDir, `${name}.log`), ...options })
     try {
       const shared = new ServerView(backend, 'RefractBot')
-      if (name !== 'off' && !await until(() => backend.proc.lines.some(l => /Newer textures are ready/.test(l)), 45000)) throw new Error('the plugin made no packs')
+      if (name !== 'off' && !await until(() => backend.proc.lines.some(l => /Newer textures are ready/.test(l)), READY_WITHIN)) throw new Error('the plugin made no packs')
       const viewOf = username => Object.assign(new ServerView(backend, username), { ask: command => shared.ask(command) })
       // The scene is there before anyone joins, so it reaches them in chunks.
       await shared.order('forceload add 0 -16 31 15')
