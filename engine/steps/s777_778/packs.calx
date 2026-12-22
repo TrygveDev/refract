@@ -52,7 +52,7 @@ import types.text_packets.{ResourcePackPush}
 import wire.{MAX_STRING, Uuid, Writer}
 
 /// The first protocol whose client holds several server packs, each under its UUID: 1.20.3.
-const SEVERAL_PACKS: i32 = 765
+pub const SEVERAL_PACKS: i32 = 765
 
 /// 1.8 to 1.8.9.
 const V1_8: i32 = 47
@@ -262,7 +262,7 @@ impl Handler<Store> for OtherPack {
             } else {
                 finish(mut ctx, false)
                 ctx.store.look.alone = none
-                if first and ctx.state == State.Configuration and has_one(ctx) and (try joined_offer(mut ctx, id, url)) {
+                if first and ctx.state == State.Configuration and has_one(ctx) and ctx.number("newer_textures_joined_mb") > 0 and (try joined_offer(mut ctx, id, url)) {
                     return
                 }
             }

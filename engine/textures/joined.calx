@@ -9,6 +9,7 @@
 module textures.joined
 
 import std.bytes.{hex}
+import std.hash.{sha1}
 import std.json.{Json, parse}
 import std.zip.{Writer as Zipping, Zip}
 import textures.zip.{end}
@@ -28,6 +29,14 @@ pub fn mark_of(url: String) -> String {
     var out = List<u8>()
     for i in 0u64..8 { out.push(u8.wrap(h >> (56 - 8 * i))) }
     return hex(out)
+}
+
+/// Which pack the zip that ends in `tail` is: a checksum of its list of files, which has one of each file. Nothing if
+/// the list isn't all there.
+pub fn list_mark(tail: List<u8>) -> String? {
+    let at = end_of(tail) else return none
+    let len = le(tail, at + 12, 4)
+    return if len > at { none } else { some(hex(sha1(tail[at - len..at])[..10])) }
 }
 
 const LOCAL: [u8; 4] = [0x50, 0x4B, 0x03, 0x04]
@@ -115,16 +124,7 @@ fn has_format(about: List<u8>) -> bool {
 
 fn contents(zip: List<u8>) -> Contents ! String {
     let odd = "it isn't a plain zip file"
-    if zip.len() < END_LEN {
-        fail String(odd)
-    }
-    var at = zip.len() - END_LEN
-    while zip[at..at + 4] != END[..] or at + END_LEN + le(zip, at + 20, 2) != zip.len() {
-        if at == 0 or zip.len() - at > END_LEN + FULL_16 {
-            fail String(odd)
-        }
-        at -= 1
-    }
+    let at = end_of(zip) else fail String(odd)
     let count = le(zip, at + 10, 2)
     let (len, list) = (le(zip, at + 12, 4), le(zip, at + 16, 4))
     // One disk, no ZIP64, and nothing before the first file or between the list and the end.
@@ -154,6 +154,21 @@ fn contents(zip: List<u8>) -> Contents ! String {
         fail String(odd)
     }
     return out
+}
+
+// Where the end of a zip begins, behind its list.
+fn end_of(zip: List<u8>) -> usize? {
+    if zip.len() < END_LEN {
+        return none
+    }
+    var at = zip.len() - END_LEN
+    while zip[at..at + 4] != END[..] or at + END_LEN + le(zip, at + 20, 2) != zip.len() {
+        if at == 0 or zip.len() - at > END_LEN + FULL_16 {
+            return none
+        }
+        at -= 1
+    }
+    return some(at)
 }
 
 fn le(b: List<u8>, at: usize, count: usize) -> usize {
@@ -227,4 +242,13 @@ fn only_a_plain_zip_is_joined() ! String {
     ] {
         if let ok(_) = join(bad, ours) { panic("joined: {what}") }
     }
+}
+
+@test
+fn a_pack_is_known_by_its_list_of_files() {
+    let (one, other) = (zipped([("pack.mcmeta", OLD), ("a.json", "a")]), zipped([("pack.mcmeta", OLD), ("a.json", "b")]))
+    let mark = list_mark(one)!
+    assert(mark.len() == 20 and mark == list_mark(one[30..])! and mark != list_mark(other)!)
+    assert(list_mark(one[one.len() - 40..]) == none and list_mark([]) == none)
+    assert(mark_of("a").len() == 16 and mark_of("a") == "af63dc4c8601ec8c")
 }

@@ -23,6 +23,7 @@ import refract.textures.looks.{Pack, pack_for, packs}
 import refract.textures.recipe.{Part, recipe}
 import std.bytes.{hex}
 import std.hash.{sha1}
+import theirs
 
 const FOLDER: str = "textures"
 /// What all packs are made of, and the pack that is being made: only there meanwhile.
@@ -363,6 +364,7 @@ fn published(g: GlobalCtx, at: usize, r: IoResult) ! AbiError {
     }
     keep(g, BEAT, 0)
     say(g, LOG_LEVEL_INFO, "Newer textures are ready for players on older versions")
+    try theirs.prepare(g)
 }
 
 // The name Calcite knows a pack by: the first protocol it is for.
