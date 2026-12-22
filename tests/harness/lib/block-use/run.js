@@ -150,6 +150,8 @@ class Player {
       driver.wave()
     } else {
       await driver.lookAtPoint(to)
+      // The bot says where it looks in its next tick, and the server turns the block by what it was told last.
+      await driver.bot.waitForTicks(1)
       sequence = protocol >= 759 ? driver.sequence() : 0
       const held = driver.bot.heldItem
       driver.wire.write('block_place', {
