@@ -264,7 +264,7 @@ async function play (t, steps) {
   const { display, client, server } = t
   for (const [i, step] of steps.entries()) {
     const [kind] = Object.keys(step)
-    await t.check(`step ${i + 1}: ${JSON.stringify(step).slice(0, 120)}`, async () => {
+    await t.check(`step ${i + 1}: ${JSON.stringify(step).slice(0, 120)}`, async (notes) => {
       switch (kind) {
         case 'command': server.command(step.command.replaceAll('{player}', t.name)); await t.sleep(100); break
         case 'stand': await t.stand(step.stand, step.look); break
@@ -285,13 +285,19 @@ async function play (t, steps) {
         case 'quick': await t.quick(step.quick, step.slots, step.gap ?? 150, step.shot, step); break
         case 'drag': await t.drag(step.drag, step.slots, step.button, step); break
         case 'say': await client.say(step.say); break
+        case 'type': display.type(step.type); await t.sleep(300); break
         case 'chat': await t.clickInChat(step.chat); break
         case 'question': await t.question(); break
         case 'rejoin': for (let n = 0; n < step.rejoin; n++) await t.leaveAndJoin(); break
+        case 'return':
+          expect(t.isOut(), 'the player was not thrown out')
+          for (let n = 1; n <= step.return && t.isOut(); n++) notes[`try ${n}`] = await t.returnAndSee()
+          expect(!t.isOut(), 'the player never got in again')
+          break
         case 'expect': expect(await t.test(step.expect.replaceAll('{player}', t.name)), 'the server says no'); break
         default: throw new Error(`unknown step ${kind}`)
       }
-    })
+    }, { out: kind === 'return' })
   }
 }
 
