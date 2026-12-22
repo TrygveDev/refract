@@ -99,9 +99,13 @@ export default {
       await client.dig(pos, { face: NORTH, ms: 0 })
       if (!await ctx.until(() => server.hasBlock(pos, 'air'), 2000)) ctx.problem(`the pot with ${item} doesn't break`)
       ctx.touch(pos, 'air')
-      await ctx.idle(200)
-      const after = await owned()
-      for (const k of Object.keys(after)) if (/^(?:decorated_pot|brick) /.test(k)) delete after[k]
+      // The player may pick them up between two answers of the console, so one count can miss them.
+      let after
+      await ctx.until(async () => {
+        after = await owned()
+        for (const k of Object.keys(after)) if (/^(?:decorated_pot|brick) /.test(k)) delete after[k]
+        return Object.keys(before).every(k => before[k] === after[k])
+      }, 2000)
       same(`the broken pot with ${item}`, before, after)
       await server.ask('kill @e[type=minecraft:item]')
     }
