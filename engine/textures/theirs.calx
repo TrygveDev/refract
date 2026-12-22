@@ -243,15 +243,15 @@ impl Search {
     }
 
     /// Goes on with `room` for so many bytes of files, and says whether that was all. What stays hidden of `looks` beneath a server's pack with the
-    /// files `theirs` is in `hidden` then. `ours` is Refract's pack for them, `carriers` has the names of the blocks each of
-    /// `looks.states` goes as, once `blocks` says so, and `bases` that of each of `looks.worn`.
-    pub fn go_on(mut self, looks: Looks, ours: own List<u8>, theirs: List<String>, carriers: List<List<String>>, bases: List<String>, room: usize) -> bool ! String {
+    /// files `theirs` is in `hidden` then. `ours` is Refract's pack for them, `carriers` gives the names of the blocks
+    /// that a run of `looks.states` goes as, by its place, and `bases` has that of each of `looks.worn`.
+    pub fn go_on<F: Fn(usize) -> List<String>>(mut self, looks: Looks, ours: own List<u8>, theirs: List<String>, carriers: F, bases: List<String>, room: usize) -> bool ! String {
         var pack = Ours { zip: try Zip.open(ours), theirs: Map<String, bool>(), known: Map<u64, bool>(), room: room }
         for path in theirs { pack.theirs.insert(path.copy(), true) }
         for name in self.changed { pack.known.insert(name, true) }
         for name in self.same { pack.known.insert(name, false) }
         if self.blocks {
-            let all = try self.states(mut pack, carriers)
+            let all = try self.states(mut pack, looks.states.len(), carriers)
             self.keep(pack)
             return all
         }
@@ -270,7 +270,6 @@ impl Search {
                 return false
             }
         }
-        // The block states need the carriers.
         self.blocks = true
         self.at = 0
         return false
@@ -353,13 +352,14 @@ impl Search {
         return true
     }
 
-    fn states(mut self, pack: mut Ours, carriers: List<List<String>>) -> bool ! String {
-        for i in self.at..carriers.len() {
+    fn states<F: Fn(usize) -> List<String>>(mut self, pack: mut Ours, runs: usize, carriers: F) -> bool ! String {
+        for i in self.at..runs {
             if i > self.at and pack.room == 0 {
                 self.at = i
                 return false
             }
-            for name in carriers[i] {
+            pack.room -= pack.room.min(NAMING)
+            for name in carriers(i) {
                 let path = "blockstates/{name}.json"
                 if pack.zip.find("{ASSETS}{path}") == none or try pack.touched(path) {
                     self.hidden.runs.push(i32.wrap(i))
@@ -394,6 +394,8 @@ struct Ours {
 
 /// What it takes to find and open a file, in bytes of a longer one.
 const OPENING: usize = 300
+/// And what it takes to know which blocks a run of states goes as.
+const NAMING: usize = 100
 
 impl Ours {
     fn read(mut self, at: usize) -> Json ! String {
@@ -565,7 +567,7 @@ fn the_list_of_a_packs_files_is_read_from_its_end() ! String {
 fn search(looks: Looks, ours: List<u8>, theirs: List<String>, carriers: List<List<String>>, bases: List<String>, room: usize) -> (Hidden, usize) ! String {
     var s = Search {}
     for steps in 1usize..100000 {
-        if try s.go_on(looks, ours.copy(), theirs, carriers, bases, room) {
+        if try s.go_on(looks, ours.copy(), theirs, |i: usize| carriers[i].copy(), bases, room) {
             return (Hidden { items: s.hidden.items.copy(), runs: s.hidden.runs.copy() }, steps)
         }
         var w = Writer.new()
@@ -614,7 +616,7 @@ fn what_stands_on_a_file_of_the_servers_stays_hidden() ! String {
         (String("assets/minecraft/blockstates/kelp.json"), state("minecraft:block/moss")),
         (String("assets/minecraft/models/block/moss.json"), child("block/moss")),
     ])
-    let looks = looks_with(How.Number, [], 0)
+    let looks = looks_with(How.Number, [], 4)
     let carriers: List<List<String>> = [[String("tnt")], [String("kelp")], [String("tnt"), String("kelp")], [String("target")]]
     // The last carrier isn't in Refract's pack, so nobody knows what it shows.
     let cases: List<(str, List<i32>, List<i32>)> = [

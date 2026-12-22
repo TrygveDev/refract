@@ -21,7 +21,7 @@ import refract.state.{Bound, State}
 import refract.textures.joined.{Own}
 import refract.textures.looking
 import refract.textures.looking.{Answer, Ask, Host, STEP}
-import refract.textures.looks.{Looks}
+import refract.textures.looks.{Looks, Run}
 import refract.wire.{MAX_STRING, Reader, Writer}
 import std.nbt.{Tag}
 import translate.{NEW}
@@ -84,8 +84,16 @@ impl Host for Server {
         if let err(_) = remember_number(self.g.token, String(LOOKS), now) { return }
     }
 
-    fn carriers(self, looks: Looks) -> List<List<String>> {
-        return names_of(self.g, looks)
+    fn carriers(self, run: Run) -> List<String> {
+        let (first, last) = (name_of(self.g, run.target), name_of(self.g, run.target + (run.count - 1) * run.step))
+        var names: List<String> = [first.copy()]
+        if first != last {
+            for i in 1..run.count {
+                let name = name_of(self.g, run.target + i * run.step)
+                if not names.contains(name) { names.push(name) }
+            }
+        }
+        return names
     }
 
     // An entry's number is that of the first and its place.
@@ -191,23 +199,6 @@ fn long(fields: LinkedMap<String, Tag>, key: str) -> i64? {
 pub fn say(g: GlobalCtx, connection: u64, what: List<u8>) {
     let payload = packet_names(NEW, State.Play, Bound.Clientbound)[..].position(|n| n == "custom_payload")!
     if let err(_) = g.packet_send(Connection { raw: connection }, PROTOCOL_STATE_PLAY, u32.wrap(payload), what.copy()) { return }
-}
-
-// The names of the blocks each run of states goes as.
-fn names_of(g: GlobalCtx, looks: Looks) -> List<List<String>> {
-    var out = List<List<String>>()
-    for run in looks.states {
-        let (first, last) = (name_of(g, run.target), name_of(g, run.target + (run.count - 1) * run.step))
-        var names: List<String> = [first.copy()]
-        if first != last {
-            for i in 1..run.count {
-                let name = name_of(g, run.target + i * run.step)
-                if not names.contains(name) { names.push(name) }
-            }
-        }
-        out.push(names)
-    }
-    return out
 }
 
 // A block state's block, without its namespace. Nothing if the host doesn't know it, and no file has that name.

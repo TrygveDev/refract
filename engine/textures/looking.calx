@@ -17,7 +17,7 @@ module textures.looking
 import std.zip.{Writer as Zipping}
 import steps.s777_778.packs.{SEVERAL_PACKS}
 import textures.joined.{Own, mark, own_of, sum_on}
-import textures.looks.{Looks, MODEL_BASE, looks_for, pack_for}
+import textures.looks.{Looks, MODEL_BASE, Run, looks_for, pack_for}
 import textures.theirs.{Hidden, PIECE, Search, TAIL, left_message, list_in, ours_in, shared}
 import version.{describe}
 import wire.{MAX_STRING, Reader, WireError, Writer}
@@ -55,8 +55,8 @@ pub interface Host {
     fn warn(mut self, line: String)
     /// Has `look` called about once a second, or no more.
     fn watch(mut self, on: bool)
-    /// The names of the blocks each run of states in `looks` goes as.
-    fn carriers(self, looks: Looks) -> List<List<String>>
+    /// The names of the blocks a run of states goes as.
+    fn carriers(self, run: Run) -> List<String>
     /// The names of the items in `looks.worn`.
     fn bases(self, looks: Looks) -> List<String>
     /// The server's own pack at `url` was looked into for clients of `protocol`, whose game holds only one.
@@ -396,9 +396,8 @@ fn go_on<H: Host>(h: mut H, now: mut Now, step: u32, at: usize, answer: Answer) 
                 fail "Refract's own can't be read: {answer.error}"
             }
             let looks = looks_for(now.jobs[at].protocol)
-            let carriers = if now.search.blocks { h.carriers(looks) } else { [] }
             let bases = h.bases(looks)
-            if try now.search.go_on(looks, answer.data.copy(), now.found, carriers, bases, ROOM >> u32.wrap(2 * now.slow)) {
+            if try now.search.go_on(looks, answer.data.copy(), now.found, |i: usize| h.carriers(looks.states[i]), bases, ROOM >> u32.wrap(2 * now.slow)) {
                 done(mut h, mut now, at, looks)
             } else {
                 try go(mut h, mut now, SEARCH, at)
@@ -526,15 +525,11 @@ impl Host for Pretend {
     fn watch(mut self, on: bool) { self.looks = on }
     fn bases(self, looks: Looks) -> List<String> { return looks.worn.map(|base| String("thing_7")) }
     fn join(mut self, url: String, protocol: i32, theirs: Own) { self.joined.push((protocol, theirs.copy())) }
-    fn carriers(self, looks: Looks) -> List<List<String>> {
-        var out = List<List<String>>()
-        for i in 0usize..looks.states.len() { out.push([carrier(i)]) }
-        return out
-    }
+    fn carriers(self, run: Run) -> List<String> { return [carrier(run)] }
 }
 
-fn carrier(run: usize) -> String {
-    return "block_{run % 40}"
+fn carrier(run: Run) -> String {
+    return "block_{run.first % 40}"
 }
 
 const URL: str = "http://a/b.zip"
@@ -657,8 +652,8 @@ const VERSIONS: [i32; 2] = [765, 767]
 // What a player on `protocol` ought to hear.
 fn right(protocol: i32) -> List<u8> {
     var runs = List<i32>()
-    for i in 0usize..looks_for(protocol).states.len() {
-        if i % 40 == 3 or i % 40 == 5 { runs.push(i32.wrap(i)) }
+    for (i, run) in looks_for(protocol).states.enumerate() {
+        if run.first % 40 == 3 or run.first % 40 == 5 { runs.push(i32.wrap(i)) }
     }
     return left_message(some(Hidden { items: [15, 23, 16], runs: runs }))
 }
