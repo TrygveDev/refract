@@ -541,6 +541,7 @@ with the thirteen stages from `storage` on.
 |---|---|
 | `dig` | Every block breaks after the time the client itself needs, is gone on the server within 1.2 s and stays gone on the client for a second. Birch and oak logs and planks by hand and every other wood with an iron axe; leaves of every kind, soil, glass, wool and plants by hand; stone and ores with an iron pickaxe. |
 | `new-blocks` | Fifteen blocks the client may be shown another for, such as a lantern and an amethyst cluster, are dug as long as the client thinks it takes, which can be one click. Each is gone on both sides within four seconds. So are three in a row, and a lantern the player clicks in passing. |
+| `stand` | The player walks over fifteen blocks in the floor and into twenty-one in the way, each one a kind the client may have another shape for, with that client's own boxes, and climbs a ladder. The server never puts them back. |
 | `refused` | A dig outside the world border leaves the block where it was on both sides. |
 | `pickup` | The drop reaches the client as the item the server dropped. The bot walks to it, the pickup animation names the bot, and the stack lands in the server's slot with the right count. A second log joins the first. |
 | `drop` | One item and the whole stack with the drop key, the cursor's stack and one of it with a click outside the window, and a stack from outside the hotbar. The server loses exactly that many and the client sees them on the ground. |
@@ -559,26 +560,30 @@ with the thirteen stages from `storage` on.
 | `fight` | A charged iron sword does 6 damage to a cow and sweeps 1 off the chicken beside it, three times, and the client is told that the cow was hurt. After a zombie's blow both sides have the same health and the player is pushed. |
 | `effects` | Every lasting effect, one at a time, shows under its own name with its strength and time and goes when it is cleared. An effect the client lacks doesn't become one that changes how it moves, sees or digs; Darkness as Blindness is meant. An effect without an end doesn't run out. |
 | `mob-looks` | Thirteen boats and rafts have their own wood, and one of a wood the client lacks has the wood its boat item gets. 1.8 has only the oak boat. |
+| `floating-text` | A text display of two lines reaches 1.19.4 and newer as itself. An older client has an invisible stand for each line, with the line as a name that always shows, at the height 1.19.4 draws it. Other text, text that is too wide, a move, a transformation, a ride and the end of it follow. |
 | `swing` | A second client sees the player's arm move once for a click into the air, a hit, a placed block and a dropped item, and again and again while the player digs. |
 | `mob-names` | 21 mobs, from a cow to a frostbite. One the client lacks comes with its real name, and not as a name that always shows. One it has comes without. A name tag wins, before and after the client meets the mob, and the real name returns when it is taken away. |
 | `vitals` | Health, max health, extra hearts, food, experience, air, armor points and speed are the same on both sides when the player is hurt, fed, given levels, dressed or put under water. |
 | `worlds` | Through a Nether portal, an End portal, the credits and a death. After each the client has the place, the bars, the attributes, the effects, the game mode and the items the server has, stands on loaded ground, and the server follows it again. |
 | `scoreboard` | Objectives and teams whose names share their first 16 characters, and score owners that share 40, arrive short enough for a client up to 1.17.1 to read, stay apart, and match between the scores and the teams. Removing them works too. |
 | `protected` | Under spawn protection a block dug by hand, a flower, three flowers in a row and four blocks dug fast are all shown again. Next to the area the same digs go through, and no block comes back for a moment. |
-| `stonecutter` | Eleven blocks are cut into everything their list offers, and each row makes what it shows. That covers blocks other blocks are shown as, and blocks the client lacks: those must make something, and it may look different from the row. The result can be taken. |
-| `storage` | Ten blocks that store, from a chest to a hopper, a dropper and a copper chest, open in the right window with their items. In each a stack is taken, halved, shared out one by one, shift-clicked both ways, swapped with a number key, dragged and collected with a double click. After every click both sides have the same in every slot, and nothing is lost or doubled as it closes. |
+| `stonecutter` | Eleven blocks are cut into everything their list offers, and each row makes what it shows. That covers blocks other blocks are shown as, and blocks the client lacks: those must make something, and it may look different from the row. The result can be taken. Before 1.14 the rows are stacks in a chest. |
+| `storage` | Eleven blocks that store, from a chest to an ender chest, a hopper, a dropper and a copper chest, open in the right window with their items. In each a stack is taken, halved, shared out one by one, shift-clicked both ways, swapped with a number key, dragged and collected with a double click. After every click both sides have the same in every slot, and nothing is lost or doubled as it closes. |
 | `crafting` | Eleven recipes in the 2x2 grid and a crafting table, by click and by shift click: the result shows and is what the server makes, also for one a client up to 1.11.2 doesn't know or knows from its own time only. Forty logs become 160 planks in one shift click. A grid that is full when the window closes comes back. |
+| `recipe-book` | On 1.12 to 1.21.1: the player learns a recipe and forgets it again, with the note where vanilla shows one. A click on it, and one with shift, fills the 2x2 grid, a crafting table, a furnace, a blast furnace or a smoker with the right items, and the result can be taken. With too little the client shows what is missing. The server keeps that the book is open and that it shows only what can be made. |
 | `furnaces` | A furnace, a blast furnace and a smoker take food and fuel by shift click, show fire and progress as the server has them, and give the result. |
 | `brewing` | A stand takes blaze powder and wart, shows its fuel and time, and turns water into awkward potions. 1.8 has no fuel slot. |
 | `anvil` | A sword is renamed and a pickaxe mended for the levels the window asks. What lies in it comes back as it closes. |
 | `enchanting` | With fifteen shelves the table makes three offers, the hint of the third is what the sword gets, and it costs three levels. |
-| `beacon` | One iron pays for speed, on the server and in the window when it is opened again. |
+| `beacon` | One iron pays for speed, and on four levels for regeneration or a stronger speed too, on the server and in the window when it is opened again. |
 | `trading` | A villager's four offers show with the right items. Choosing one puts the payment in, and a click and a shift click on the result pay the right price. |
-| `riding` | From the saddle, a horse's window takes its armor and a donkey's chest gives its stone. |
-| `lectern` | The page turns and the book can be taken. A client without the window can open a chest right after. |
-| `workshop` | A grindstone, loom, cartography table and smithing table do their work in the client's own window or a stand-in, or keep nothing. A crafter shows its preview and switches a slot off. A chest on a jukebox opens. |
+| `riding` | From the saddle, a horse's window takes its armor, and a donkey's, a mule's and a llama's chest give their stone. A camel's opens. A nautilus's opens with the sneak key held, and its saddle comes off and goes on again. Up to 1.13.2 the title is the mount's name. |
+| `lectern` | The page turns and the book can be taken. A client before 1.14 gets the book to read, and can open a chest right after. |
+| `workshop` | A grindstone, loom and cartography table do their work in the client's own window or a stand-in, or keep nothing. A crafter shows its preview and switches a slot off, and a stand-in switches it by the same clicks. A chest on a jukebox opens. |
+| `smithing` | A sword becomes netherite by clicks, an iron chestplate gets a trim by shift clicks, number keys put things in and take them out, and what does not belong in the table comes back. Before 1.19.4 it is a hopper with a pane, and clicks on the pane do nothing. |
 | `closing` | A window closed by the player, a chest or a full crafting table that breaks, a player taken far away, a second window straight after the first and a death: the stack on the cursor is never lost or doubled. 105 windows in a row open. |
 | `pockets` | Armor and the off hand by click, shift click and the swap key; dragging, collecting and throwing in the player's own window; items picked up with a chest open and with a full inventory. |
+| `bundle` | A bundle in the player's own window takes in stone and logs, gives them back on a right click, also from the cursor, and keeps what it holds as it is moved. |
 
 A stage fails with the exact difference, and every fault the plugin logged during it is a failure too.
 Then the failed stages run once more with the plugin's [packet trace](DEBUG.md#the-trace) on, under
@@ -825,7 +830,8 @@ These tests do not compare pixels or collision boxes.
 
 `item-table.js` sends every item of 26.4.1 to every older client and back, through the whole chain in both
 directions: as it is, and with each component that changes what it is or does (`lib/item-cases.js`), with the
-values the game itself gives them. It takes about 40 seconds with six jobs.
+values the game itself gives them. It runs two processes at a time, four in CI (`--jobs`), and takes about a
+minute there. While you work, name the versions you changed and leave the rest to CI.
 
 ```sh
 node tests/harness/bin/item-table.js build/xlate                                # every client, counts per version
@@ -836,7 +842,8 @@ node tests/harness/bin/item-table.js build/xlate --write                        
 For each stack it reads the client's packet with that version's schema, and looks for:
 
 - **broken**: `failed`, `unreadable`, `unknown` (air, or an ID the client lacks), `count`, `text`;
-- **a stand-in unlike the real item**: `kind`, `places` (a block for an item or the reverse), `use`, `stack`,
+- **a stand-in unlike the real item**: `kind`, `places` (a block for an item or the reverse), `held back` (up to 1.12.2,
+  a block that game won't put down everywhere the real one can go: `NEEDS` in `lib/item-kinds.js`), `use`, `stack`,
   `wear`, `made of`, and `language` for a name the client has a word for but gets in English;
 - **something changed on the way back**: the stack goes back in a creative slot, written as the game writes it,
   and has to be the one the server sent: `lost`, `changed`, `added`, `other item`, `other count`.
