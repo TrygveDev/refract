@@ -541,6 +541,7 @@ with the thirteen stages from `storage` on.
 |---|---|
 | `dig` | Every block breaks after the time the client itself needs, is gone on the server within 1.2 s and stays gone on the client for a second. Birch and oak logs and planks by hand and every other wood with an iron axe; leaves of every kind, soil, glass, wool and plants by hand; stone and ores with an iron pickaxe. |
 | `new-blocks` | Fifteen blocks the client may be shown another for, such as a lantern and an amethyst cluster, are dug as long as the client thinks it takes, which can be one click. Each is gone on both sides within four seconds. So are three in a row, and a lantern the player clicks in passing. |
+| `block-looks` | Only with `--packs`, and on versions whose pack has blocks. Every state that has its own look, and every real one that lends its own, reaches the client in a chunk as the pack expects. One block for each kind of borrowed state is placed by the player, shows its look, and is gone on both sides within four seconds of the dig the client thinks it takes. Up to 1.18.2 a block the client changed by itself, beside one it placed, is put right. |
 | `stand` | The player walks over fifteen blocks in the floor and into twenty-one in the way, each one a kind the client may have another shape for, with that client's own boxes, and climbs a ladder. The server never puts them back. |
 | `refused` | A dig outside the world border leaves the block where it was on both sides. |
 | `pickup` | The drop reaches the client as the item the server dropped. The bot walks to it, the pickup animation names the bot, and the stack lands in the server's slot with the right count. A second log joins the first. |
@@ -626,7 +627,7 @@ printed as `STALE`, also when the stage still fails for another reason. Never wi
 
 `--packs` turns Refract's resource packs on for every version that has one. The player says yes, and
 the stages start once the pack is loaded: the blocks and items with a look of their own are then
-other ones to the game, so digging, placing and moving them is worth a second run.
+other ones to the game, so digging, placing and moving them is worth a second run. `block-looks` goes through the blocks.
 
 ### Playing with latency
 
@@ -730,6 +731,18 @@ login with Mojang), and `calcite.properties` is Calcite's own and must be the sa
 pack must be offered it on the address the bot joined on and get the right file. The others must be asked
 nothing. The server is stopped before it has run for three minutes, because Calcite then counts it as a live
 one. It shows that the packs reach the players, not how they look: that takes the [real client](REAL_CLIENTS.md).
+
+```sh
+gh workflow run real-client.yml -f versions=none -f bots='textures.js --restarts 1.8.9,1.16.5,1.21.4 --fresh none --clients none --fetch none'
+```
+
+`--restarts` joins one server four times with each version: as it starts, after a `restart` with nobody on, after
+one with a player on 1.16.5 on, and after a stop and a start in the same folder. Each time each version must be
+offered its pack and get it, and the textures may be fetched only the first time. On Linux and macOS the first
+`restart` must be hot: a new process takes over the packs from the old one, which must not take them with it as
+it ends. Calcite doesn't restart in place on Windows, or with a player on whose version a plugin translates. It
+tells the players to join again and ends, and the test starts it again, as a host's start script or service does.
+Hence the run on Linux, in the [real client workflow](REAL_CLIENTS.md).
 
 The other parts let the plugin fetch its textures from servers that get it wrong, and join with bots that accept,
 decline, lose or ignore the pack. [LEGACY_TEXTURES.md](LEGACY_TEXTURES.md) says what they showed.
