@@ -4,6 +4,7 @@
 import { randomBytes, randomUUID } from 'node:crypto'
 import fs from 'node:fs'
 import path from 'node:path'
+import { chatKeyService } from '../lib/chat-keys.js'
 import { cli, run, writeJson } from '../lib/cli.js'
 import { FLAT_LAYERS, startCalcite } from '../lib/backend.js'
 import { translationFaults } from '../lib/e2e.js'
@@ -20,6 +21,10 @@ import { gameVersionOf, PROTOCOLS, toProtocol } from '../lib/versions.js'
 // The oldest version Velocity's signed forwarding lets in.
 const FIRST = 393
 const PLAYER_ADDRESS = '127.0.0.2'
+// The newest version whose bot can log in online.
+const ONLINE = 775
+// The newest one that signs in a way 26.4.1 can't check.
+const UNSIGNED = 760
 const SHARD = 1039 // amethyst_shard in 26.4, the engine's own number for its look
 
 const USAGE = `usage: node bin/velocity-play.js (--task <name> | --slot <n>) [options]
@@ -31,6 +36,8 @@ back. The bots for 26.2 and newer can't do an online login, so they come through
   --clients <a,b,...>  client versions, default every one from 1.13 on
   --at-once <n>        how many play at the same time, default 6
   --no-pack-url        leave plugin-resource-pack-url out: no pack may be offered, and the log has to say what to set
+  --signed             the servers keep online-mode=true and enforce-secure-profile=true, as one does that ran without a proxy before.
+                       1.19.3 to 26.1 sign what they say. Older ones are told why nobody hears them. Default for --clients: up to 26.1
   --plugin <path>      default build/plugin/refract.calcite
   --calcite <exe>      default $REF/calcite-server/calcite/calcite[.exe]
   --log-dir <dir>      default tests/harness/.cache/velocity-play/<time>
@@ -42,9 +49,10 @@ run(async () => {
   const { values } = cli(USAGE, {
     task: { type: 'string' },
     slot: { type: 'string' },
-    clients: { type: 'string', default: PROTOCOLS.filter(p => p >= FIRST).map(gameVersionOf).join(',') },
+    clients: { type: 'string' },
     'at-once': { type: 'string', default: '6' },
     'no-pack-url': { type: 'boolean', default: false },
+    signed: { type: 'boolean', default: false },
     plugin: { type: 'string', default: path.join(repoRoot(), 'build', 'plugin', 'refract.calcite') },
     calcite: { type: 'string' },
     'log-dir': { type: 'string', default: path.join(cacheRoot(), 'velocity-play', String(Date.now())) },
@@ -55,8 +63,11 @@ run(async () => {
   const logDir = values['log-dir']
   fs.mkdirSync(logDir, { recursive: true })
   const packs = JSON.parse(fs.readFileSync(path.join(repoRoot(), 'tools', 'textures', 'made.json'))).packs
-  const clients = values.clients.split(',').map(s => toProtocol(s.trim()))
+  const { signed } = values
+  const clients = values.clients?.split(',').map(s => toProtocol(s.trim())) ?? PROTOCOLS.filter(p => p >= FIRST && (!signed || p <= ONLINE))
   if (clients.some(p => p < FIRST)) throw new Error('Velocity itself turns away players before 1.13: velocity.js has them')
+  if (signed && clients.some(p => p > ONLINE)) throw new Error('the bots for 26.2 and newer have no account, so they sign nothing')
+  const keys = signed ? chatKeyService() : undefined
   const secret = randomBytes(16).toString('hex')
   const profiles = new Map()
   const profile = name => {
@@ -67,7 +78,7 @@ run(async () => {
   const running = []
   const keep = async started => { const it = await started; running.push(it); return it }
   try {
-    const service = await startSessionServer({ port: sessions, refuse: ['Nobody'], profile })
+    const service = await startSessionServer({ port: sessions, refuse: ['Nobody'], profile, keys })
     running.push({ stop: () => service.close() })
     const calcite = (port, name, ground) => keep(startCalcite({
       port,
@@ -76,8 +87,9 @@ run(async () => {
       gamemode: 'survival',
       forwardingSecret: secret,
       copyLogTo: path.join(logDir, `${name}.log`),
+      args: signed ? service.args : [],
       // The ground tells the bot which server it is on.
-      properties: { 'max-players': 100, 'generator-settings': FLAT_LAYERS.replace(/minecraft:grass_block/, `minecraft:${ground}`) },
+      properties: { ...(signed ? { 'online-mode': true, 'enforce-secure-profile': true } : {}), 'max-players': 100, 'generator-settings': FLAT_LAYERS.replace(/minecraft:grass_block/, `minecraft:${ground}`) },
       calciteProperties: values['no-pack-url'] ? {} : { 'plugin-resource-pack-url': `http://127.0.0.1:${port}/` }
     }))
     const servers = { first, second }
@@ -97,11 +109,11 @@ run(async () => {
     log('both servers and Velocity are up')
 
     const visit = async protocol => {
-      const modern = protocol > 775
+      const modern = protocol > ONLINE
       const username = `V${protocol}`
       const pack = values['no-pack-url'] ? undefined : packs.find(p => p.protocols.includes(protocol))
       const r = { client: gameVersionOf(protocol), protocol, stages: [], problems: [], parseErrors: [], handlerErrors: [], packs: [] }
-      const client = new (modern ? ModernDriver : MineflayerDriver)({ port: modern ? playerOffline : player, protocol, username, trace: path.join(logDir, `${username}.txt`), report: r, log })
+      const client = new (modern ? ModernDriver : MineflayerDriver)({ port: modern ? playerOffline : player, protocol, username, trace: path.join(logDir, `${username}.txt`), report: r, log, account: signed && protocol > UNSIGNED ? { id: profile(username).id, keys: keys.certify(profile(username).id) } : null })
       const listen = takePacks(client, async taken => { try { r.packs.push(await taken) } catch (e) { r.problems.push(`fetching the pack: ${e.message}`) } })
       const stage = async (name, work) => {
         const began = Date.now()
@@ -154,7 +166,12 @@ run(async () => {
         await stage(`chat on ${name}`, async () => {
           const text = `hello ${name} ${randomBytes(4).toString('hex')}`
           say(text)
-          if (!await until(() => said(server, new RegExp(`<${username}> ${text}`)), 5000)) return 'the server never heard them'
+          if (signed && protocol <= UNSIGNED) {
+            if (!await until(() => heard.some(t => t.includes('only takes signed chat')), 5000)) return 'they were not told why nobody hears them'
+            heard.length = 0
+            return said(server, new RegExp(text)) ? 'the server heard them' : null
+          }
+          if (!await until(() => said(server, new RegExp(`${signed ? '\\]: ' : ''}<${username}> ${text}`)), 5000)) return `the server never heard them${signed ? ' sign it' : ''}`
           return await until(() => heard.some(t => t.includes(text)), 5000) ? null : 'they never saw their own words'
         })
       }
