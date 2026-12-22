@@ -24,8 +24,8 @@ used here and has merged. See the [install guide](../../plugin/README.md) for bu
 - **Behind a [Velocity proxy](TESTING.md#behind-velocity)**, clients from 1.13 on are let in on the same proof as
   26.4.1: Calcite asks the proxy who the player is and checks its signature with the shared secret. Refract
   passes the question and the answer through. This needs [Calcite #1436](https://github.com/ellipog/calcite/pull/1436),
-  which isn't on Calcite's main yet. Without it, `velocity-forwarding=true` closes the connection of everyone older
-  than 26.4 at the handshake, with no message to the player and no line in the log.
+  on Calcite's main since 22 December 2026. Without it, `velocity-forwarding=true` closes the connection of everyone
+  older than 26.4 at the handshake, with no message to the player and no line in the log.
   1.8 to 1.12.2 can't join there. They have no login packet to ask with, Velocity's signed forwarding refuses them
   itself, and its two older ways don't sign what they say about the player.
 - The native client is left alone. The plugin claims implemented older release protocols,
