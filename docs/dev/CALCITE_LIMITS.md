@@ -1,7 +1,7 @@
 # Compatibility boundaries
 
 Refract is an in-process plugin for Calcite 26.4.1 (779). The release SDK and test host
-are pinned to [75abdd45](https://github.com/ellipog/calcite/commit/75abdd45e0479b9b3e1d82356f65cfff1f35c70a). The original login wait bug
+are pinned to [aa345d4b](https://github.com/ellipog/calcite/commit/aa345d4bef8013f6613122c3f49559a5ba606431). The original login wait bug
 was fixed in [Calcite #1296](https://github.com/ellipog/calcite/pull/1296).
 [Calcite #1329](https://github.com/ellipog/calcite/pull/1329) adds the per-connection heap
 used here and has merged. See the [install guide](../../plugin/README.md) for builds and login support.
@@ -24,7 +24,7 @@ used here and has merged. See the [install guide](../../plugin/README.md) for bu
 - **Calcite moves some mounts for the player.** Since 1.9 the game of whoever steers a mount moves it and tells the
   server where it is. 1.8 never does, and a newer game doesn't when it shows the mount as something nobody steers: a
   strider up to 1.15.2, a happy ghast up to 1.21.5, a nautilus up to 1.21.10. For those Refract calls
-  `connection_server_steers` ([Calcite #1447](https://github.com/ellipog/calcite/pull/1447), plugin API 1.10), and the
+  `connection_server_steers` ([Calcite #1447](https://github.com/ellipog/calcite/pull/1447), plugin API 1.12), and the
   server moves the mount by vanilla's own rules from the keys the player holds. The rider then sees each move a
   round trip later than their key.
 - **Behind a [Velocity proxy](TESTING.md#behind-velocity)**, clients from 1.13 on are let in on the same proof as
