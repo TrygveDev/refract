@@ -3,7 +3,7 @@
 /// Since 1.9 the client of whoever steers a mount moves it and tells the server where it is. The server
 /// waits for that and holds the mount still. A 1.8 client never does this: it sends its keys and where it
 /// looks, and the server moves the mount. The same goes for a newer client whose stand-in is a mob nobody
-/// can steer, such as the magma cube 1.15.2 has for a strider. For those the server has to move the mount
+/// can steer, such as the cow 1.15.2 has for a strider. For those the server has to move the mount
 /// itself, and `Mounts` tells when: the engine shows it the server's packets that say who rides what, and
 /// gives the host the answer in `Output.steers`.
 module mounts
