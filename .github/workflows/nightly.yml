@@ -26,7 +26,7 @@ jobs:
       ref: ""
       calcite: ""
       file_run: ""
-      at_once: "25"
+      at_once: "26"
       per_machine: "2"
       bots: online.js; online.js --secure-chat; refract-e2e.js --at-once 4
 
