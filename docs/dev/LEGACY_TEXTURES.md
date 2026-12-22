@@ -5,7 +5,7 @@ reaches 1.8.9 as a dead bush. This is about showing the newer look instead, with
 Refract offers when a player joins: what is possible on which versions, what it costs, and how
 `newer_textures` works.
 
-Checked on 2026-12-21 against Mojang's clients (decompiled, 1.8 to 26.4.1), Calcite at `2d096022` (`a72680fb` where it says so), and
+Checked on 2026-12-21 against Mojang's clients (decompiled, 1.8 to 26.4.1), Calcite at `2d096022` (`a72680fb` or `4a01b34d` where it says so), and
 Mojang's terms as they stood that day. "Real client" means Mojang's own client in the `real-client`
 workflow, with somebody looking at its screenshots.
 
@@ -31,8 +31,13 @@ repository, the plugin file, a release, a CI cache or an artifact, screenshots w
 Refract writes the packets, so it can offer each version its own pack and take the answer out before the server sees
 it. The file comes from Calcite, which serves the packs a plugin publishes (`resource_pack_publish`, plugin API 1.8)
 on the port the game is played on, under the name `<sha1>.zip`. `resource_pack_url` gives the address for one
-player: the host and port their game connected to. Where Calcite can't know that, behind a proxy such as Velocity, the
-operator sets `plugin-resource-pack-url`, and until then the players there are offered nothing.
+player: the host and port their game connected to, or an address under `plugin-resource-pack-url` when the operator has
+set that.
+
+Behind Velocity's forwarding Calcite can't know the address. By its code and its own unit test
+(`an_address_is_the_operators_or_the_players` in `src/plugin/packs.calx`) it then answers `denied` until
+`plugin-resource-pack-url` is set, and Refract offers nothing and says in the log what to set. **This has not been seen in
+play**: Calcite lets no older game in behind Velocity at all ([limits](CALCITE_LIMITS.md#what-the-host-controls)).
 
 The other way Calcite has, one pack for every plugin and every client (`assets/` in the bundle), can't be used: a plugin
 can't choose by version there, the pack's `pack.mcmeta` lacks what older games need, and it would change the game
@@ -267,6 +272,7 @@ What was looked at:
 | Every pack read back as its game would, for names that lead nowhere and forms it doesn't know | Checked by `tools/textures/build.js` |
 | Fetching from Mojang, a second start, a damaged pack, nine ways to fail or be denied, and strict mode (`tests/harness/bin/textures.js`) | Run against Calcite `a72680fb` on Windows, with a look at what Calcite hands out each time |
 | Calcite serving the packs to Mojang's own client (run 50929079972, each picture read) | 1.16.5 and 1.21.4: the pack loaded, and each missing item shows its own look in a chest |
+| The same with Calcite `4a01b34d` (run 50933843575, each picture read) | 1.8.9 and 1.16.5: the game asked, downloaded the pack from Calcite and loaded it. On 1.16.5 all 710 missing items show a look of their own, and six were right in the hand. On 1.8.9 leaf litter and the moss block show theirs, and the rest their stand-ins. Two faults, neither in how the pack gets there: `dirt_path` on 1.8.9 becomes an item the game has no picture for, and `cherry_leaves` and `pale_oak_leaves` on 1.16.5 look tinted green |
 | A chain that loses a step | Run once with a build that drops one on purpose: it started over and finished |
 | Bots that say yes, late, no, that it failed, or nothing, and a server with its own pack (the same command) | Verified end to end on 1.8.9, 1.14.4, 1.16.5, 1.20.1, 1.21.1 and 1.21.11 |
 

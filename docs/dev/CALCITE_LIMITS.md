@@ -21,6 +21,12 @@ used here and has merged. See the [install guide](../../plugin/README.md) for bu
   Calcite negotiates the older exchange for 1.8 through 26.3. Refract passes the challenge
   and response through. The host checks the session and supplies the accepted profile.
   On heap-only hosts, these clients receive a refusal in online mode.
+- **Behind Velocity nobody older than 26.4 gets in.** With `velocity-forwarding=true` Calcite closes the
+  connection of every translated login at the handshake, on purpose: #1350 lists forwarded connections among
+  what it rejects (`Network.handshake` in Calcite's `src/server/network.calx`). The player gets no message and
+  the log no line. Seen on 2026-12-22 with bots on 1.20.1 and 1.21.11 and forwarding on, without Velocity.
+  Whether Calcite should let in players whom the proxy has authenticated is a question for its owner and
+  Refract's, with the missing message as part of it. Refract does nothing to get around it.
 - The native client is left alone. The plugin claims implemented older release protocols,
   using the announced version for status. Other versions follow Calcite's built-in refusal.
 

@@ -22,6 +22,13 @@ If you use `require-trusted-plugins=true`, review the native binary before addin
 `refract` to `trusted-plugins` in `calcite.properties`. A capability grant alone
 cannot authorize an untrusted native library in strict mode.
 
+### Behind Velocity
+
+With `velocity-forwarding=true` in `calcite.properties`, players on 1.8 to 26.3 can't join through Refract. Calcite
+refuses them on purpose: it takes an older game's login only from the player directly. The game loses its connection
+without a message, and the log says nothing. Players on 26.4 and 26.4.1 are not affected. This was seen with
+test bots on 1.20.1 and 1.21.11, not with Velocity itself.
+
 ## Settings
 
 On its first start Refract writes `plugins/refract/config.toml` with every setting at its default.
@@ -115,9 +122,8 @@ what is there, and fetch again only if a file is missing or damaged, or a new Re
 fails, the log says why in one line, players see the stand-ins, and the next start tries again.
 
 **How players get them.** From your server, on the address and port they play on. There is nothing to set up or
-open. Only behind a proxy such as Velocity, where Calcite can't see which address players use, set
-`plugin-resource-pack-url` in `calcite.properties` to a web address that leads to the server's port. The log says so
-when it is needed.
+open. If players should fetch them from another address, set `plugin-resource-pack-url` in `calcite.properties` to
+a web address that leads to the server's port.
 
 What players notice:
 
