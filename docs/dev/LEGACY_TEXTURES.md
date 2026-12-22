@@ -367,14 +367,17 @@ What was off in those runs, all of it in the items and none in how a pack gets t
 The copper golem statues, which have Refract's own model, lacked the tip of the antenna up to 1.21.8, and the straw bed its
 loose straws. `wind_charge` shines a little purple up to 1.20.4, as the experience bottle it is there always does.
 
-Seen again with the packs as they are now, the same way (run 50971830103):
+Seen again the same way since. The number is how many items are 6 or more apart from 26.4.1, where 0 is the same picture and 255 is
+black against white. Most of those are blocks such as calcite, which 1.15 to 1.16.5 light a shade darker on every side.
 
-| Version | Compared | Seen |
-|---|---|---|
-| 1.14.4 | 809, of which 328 are the same to the pixel | Leaves, honey and the bottles as in 26.4.1 |
-| 1.16.5 | 710 | Leaves and the ominous bottle as in 26.4.1 |
-| 1.19.2 | 534 | The same, and the pot |
-| 1.20.4 | 374, none apart by more than the wind charge | The same |
+| Version | Run | Compared | 6 or more apart | Seen |
+|---|---|---|---|---|
+| 1.14.4 | 50971830103 | 809, of which 328 are the same to the pixel | 4 | Leaves, honey and the bottles as in 26.4.1 |
+| 1.15.2 | 50974390117 | 802 | 13 | Leaves, the ominous bottle and the piglin head as in 26.4.1. The pot and the sculk sensor are darker on one side |
+| 1.16.5 | 50974390117 | 710 | 11 | The same |
+| 1.19.2 | 50974390117 | 534 | 1, the wind charge | The same, and the pot as in 26.4.1 |
+| 1.20.4 | 50971830103 | 374 | 0 | Leaves and the ominous bottle as in 26.4.1 |
+| 1.21.8 | 50974390117 | 270 | 0 | The statues have their antenna. The straws at the foot of the straw bed were the wrong way round, which is put right and not seen yet |
 
 The first three blocks, leaf litter, moss and torchflower, before there was a tool that finds them:
 
