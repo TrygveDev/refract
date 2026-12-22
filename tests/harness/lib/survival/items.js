@@ -92,8 +92,8 @@ export function written (protocol, raw) {
 }
 
 /**
- * The color of a stack's own name, `plain` if it says none, or null without a name. The client colors a plain name by the
- * item's rarity and what the stack says of that from 1.20.5 on, and leaves it white before.
+ * The color of a stack's own name, `plain` if it says none, or null without a name. The client colors a plain name by how
+ * rare the item it was sent is, which from 1.20.5 on the stack may say itself.
  */
 export function nameLook (protocol, raw) {
   const { name } = written(protocol, raw)
