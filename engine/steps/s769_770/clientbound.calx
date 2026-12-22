@@ -13,7 +13,7 @@ import types.item.{SetOf}
 import types.sound.{held}
 import types.substitute.{note}
 import types.text.{copy_down, copy_nbt_down, copy_optional_down}
-import steps.s769_770.text.{chat_type}
+import types.text_packets.{chat_type}
 import types.metadata
 import types.particle.{particle}
 import types.recipe.{recipe_display, slot_display}
