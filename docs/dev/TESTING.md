@@ -999,6 +999,11 @@ player's packets are in the log folder. The bots don't guess
 ahead as a client does. Instead each click is checked for the server's word on the two places a client may have
 changed by itself, and a click without it is a block that stays wrong.
 
+What is left out, as it isn't a fault: a second click that meets another side of the block just placed, because the
+stand-in has another form there (the log says how many), what lies around from the click before, the light a daylight
+detector measures and the age a vine starts with. A block an old client can't point at at all, such as water, is
+only told if a click does something to it on 26.4.1.
+
 ## Real-client checks
 
 [Real clients in CI](REAL_CLIENTS.md) runs Mojang's own client for any version, unattended, and gives
