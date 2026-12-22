@@ -81,7 +81,7 @@ pub fn ours_in(ours: List<u8>) -> List<u64> ! String {
     var at = 0usize
     while at < list.len() {
         let (name, end, next) = (try line_at(list, at)) else fail String("its list of files can't be read")
-        if let path = concerns(list[name..end]) { out.push(short(path)) }
+        if let path = concerns(list[name..end]) { out.push(short(path.to_bytes())) }
         at = next
     }
     return out
@@ -96,7 +96,7 @@ pub fn shared(rest: mut List<u8>, piece: List<u8>, ours: mut List<u64>, found: m
     var at = 0usize
     while let (name, end, next) = try line_at(list, at) {
         if let path = concerns(list[name..end]) {
-            if there.remove(short(path)) != none { found.push(path) }
+            if there.remove(short(path.to_bytes())) != none { found.push(path) }
         }
         at = next
     }
@@ -106,9 +106,9 @@ pub fn shared(rest: mut List<u8>, piece: List<u8>, ours: mut List<u64>, found: m
 }
 
 // The FNV-1a of a path in 64 bits.
-fn short(path: String) -> u64 {
+fn short(path: List<u8>) -> u64 {
     var h: u64 = 0xCBF29CE484222325
-    for b in path.to_bytes() { h = (h ^ u64(b)).wrapping_mul(0x100000001B3) }
+    for b in path { h = (h ^ u64(b)).wrapping_mul(0x100000001B3) }
     return h
 }
 
@@ -189,26 +189,43 @@ pub struct Search {
     pub hidden: Hidden = Hidden {}
     /// Whether the items are done, and the block states are looked at.
     pub blocks: bool = false
-    // Where it goes on: with which file of Refract's pack, or which item or run of states, and which line in it.
+    // Whether it is known which file each item has, and those files: below `assets/minecraft`, or whole if it is in Refract's own folder.
+    gathered: bool = false
+    files: List<(i32, String)> = []
+    // Where it goes on: with which file of Refract's pack, or which item or run of states.
     at: usize = 0
-    line: usize = 0
     /// Items whose number leads back to a stand-in the server's pack has, and those another model leads to as well.
     back: List<i32> = []
     elsewhere: List<i32> = []
+    /// What is known of Refract's files, by `short`: whether the server's pack changes them.
+    changed: List<u64> = []
+    same: List<u64> = []
 }
 
 impl Search {
     pub fn write(self, w: mut Writer) {
-        w.bool(self.blocks)
-        for n in [self.at, self.line] { w.varint(i32.wrap(n)) }
+        for on in [self.blocks, self.gathered] { w.bool(on) }
+        w.varint(i32.wrap(self.at))
         for ids in [self.hidden.items.copy(), self.hidden.runs.copy(), self.back.copy(), self.elsewhere.copy()] { put(mut w, ids) }
+        w.varint(i32.wrap(self.files.len()))
+        for (id, file) in self.files {
+            w.varint(id)
+            w.string(file, MAX_STRING)
+        }
+        for names in [self.changed.copy(), self.same.copy()] {
+            w.varint(i32.wrap(names.len()))
+            for name in names { w.u64(name) }
+        }
     }
 
     pub fn read(r: mut Reader) -> Search ! WireError {
-        var out = Search { blocks: try r.bool(), at: usize.wrap(try r.varint()), line: usize.wrap(try r.varint()) }
+        var out = Search { blocks: try r.bool(), gathered: try r.bool(), at: usize.wrap(try r.varint()) }
         out.hidden = Hidden { items: try take(mut r), runs: try take(mut r) }
         out.back = try take(mut r)
         out.elsewhere = try take(mut r)
+        for _ in 0usize..(try r.count(MOST)) { out.files.push((try r.varint(), try r.string(MAX_STRING))) }
+        for _ in 0usize..(try r.count(MOST)) { out.changed.push(try r.u64()) }
+        for _ in 0usize..(try r.count(MOST)) { out.same.push(try r.u64()) }
         return out
     }
 
@@ -216,55 +233,65 @@ impl Search {
     /// files `theirs` is in `hidden` then. `ours` is Refract's pack for them, and `carriers` has the names of the blocks each of
     /// `looks.states` goes as, once `blocks` says so.
     pub fn go_on(mut self, looks: Looks, ours: own List<u8>, theirs: List<String>, carriers: List<List<String>>, room: usize) -> bool ! String {
-        var pack = Ours { zip: try Zip.open(ours), theirs: Map<String, bool>(), known: Map<String, bool>(), room: room }
+        var pack = Ours { zip: try Zip.open(ours), theirs: Map<String, bool>(), known: Map<u64, bool>(), room: room }
         for path in theirs { pack.theirs.insert(path.copy(), true) }
+        for name in self.changed { pack.known.insert(name, true) }
+        for name in self.same { pack.known.insert(name, false) }
         if self.blocks {
-            return try self.states(mut pack, carriers)
+            let all = try self.states(mut pack, carriers)
+            self.keep(pack)
+            return all
         }
         // Where the two have no file in common nothing of an item's can be hidden.
-        if theirs.is_empty() or (try self.items(mut pack, looks)) {
-            self.blocks = true
-            self.at = 0
-            self.line = 0
+        if not theirs.is_empty() {
+            if not self.gathered {
+                if not try self.gather(mut pack, looks) {
+                    return false
+                }
+                self.gathered = true
+                self.at = 0
+            }
+            let all = try self.items(mut pack)
+            self.keep(pack)
+            if not all {
+                return false
+            }
         }
+        // The block states need the carriers.
+        self.blocks = true
+        self.at = 0
         return false
     }
 
-    fn items(mut self, pack: mut Ours, looks: Looks) -> bool ! String {
+    fn keep(mut self, pack: Ours) {
+        self.changed = []
+        self.same = []
+        for (name, yes) in pack.known { if yes { self.changed.push(name) } else { self.same.push(name) } }
+    }
+
+    // Which file each item has.
+    fn gather(mut self, pack: mut Ours, looks: Looks) -> bool ! String {
         if looks.how != How.Number {
-            for i in self.at..looks.items.len() {
-                if i > self.at and pack.room == 0 {
-                    self.at = i
-                    return false
-                }
-                let item = looks.items[i]
+            for item in looks.items {
                 // 1.21.2 and 1.21.3 take the name for a model's.
                 let definition = "items/{item.key()}.json"
-                let path = if pack.zip.find("{ASSETS}{definition}") == none { "models/item/{item.key()}.json" } else { definition }
-                if try pack.touched(path) { self.hidden.items.push(item.id) }
+                self.files.push((item.id, if pack.zip.find("{ASSETS}{definition}") == none { "models/item/{item.key()}.json" } else { definition }))
             }
             return true
         }
         // Numbers that lead back to a stand-in the server's pack has. That is an item that looks like it,
         // or the number after its last, which can be an item with another stand-in.
-        var begun = false
         for i in self.at..pack.zip.len() {
             let path = pack.zip.name(i)
             if not path.starts_with("assets/minecraft/models/item/") {
                 continue
             }
+            if i > self.at and pack.room == 0 {
+                self.at = i
+                return false
+            }
             let lost = pack.theirs.contains(path[ASSETS.len()..])
-            let first = if i == self.at { self.line } else { 0 }
-            for (n, (number, model)) in numbers(try pack.read(i)).enumerate() {
-                if n < first {
-                    continue
-                }
-                if begun and pack.room == 0 {
-                    self.at = i
-                    self.line = n
-                    return false
-                }
-                begun = true
+            for (number, model) in numbers(try pack.read(i)) {
                 let file = model_file(model)
                 let id = number - MODEL_BASE
                 if "{ASSETS}{file}" == path {
@@ -272,12 +299,25 @@ impl Search {
                     continue
                 }
                 self.elsewhere.push(id)
-                if lost or try pack.touched(file) { self.hidden.items.push(id) }
+                if lost { self.hidden.items.push(id) } else { self.files.push((id, file)) }
             }
+        }
+        return true
+    }
+
+    fn items(mut self, pack: mut Ours) -> bool ! String {
+        for i in self.at..self.files.len() {
+            if i > self.at and pack.room == 0 {
+                self.at = i
+                return false
+            }
+            let id = self.files[i].0
+            if try pack.touched(self.files[i].1) { self.hidden.items.push(id) }
         }
         for id in self.back {
             if not self.elsewhere.contains(id) { self.hidden.items.push(id) }
         }
+        self.files = []
         return true
     }
 
@@ -314,7 +354,8 @@ fn take(r: mut Reader) -> List<i32> ! WireError {
 struct Ours {
     zip: Zip
     theirs: Map<String, bool>
-    known: Map<String, bool>
+    /// By `short`.
+    known: Map<u64, bool>
     /// How many bytes there is still room for.
     room: usize
 }
@@ -338,13 +379,14 @@ impl Ours {
         if self.theirs.is_empty() {
             return false
         }
-        if let known = self.known.get(path) {
+        let name = short(path.to_bytes())
+        if let known = self.known.get(name) {
             return known
         }
         let at = self.zip.find(own_path(path)) else return false
         var yes = self.theirs.contains(path)
         // Said first, so that a model that leads back to itself ends.
-        self.known.insert(path.copy(), yes)
+        self.known.insert(name, yes)
         if not yes {
             for model in models(try self.read(at)) {
                 if try self.touched(model_file(model)) {
@@ -352,7 +394,7 @@ impl Ours {
                     break
                 }
             }
-            self.known.insert(path.copy(), yes)
+            self.known.insert(name, yes)
         }
         return yes
     }
@@ -445,7 +487,7 @@ fn the_list_of_a_packs_files_is_read_from_its_end() ! String {
     let list = whole[from..from + place.len]
     // Whatever pieces it comes in. Refract's pack has all of them but one, which nobody looks for then.
     var ours = try ours_in(whole)
-    assert(ours == [short(wanted[0]), short(wanted[1]), short(wanted[0]), short(wanted[2])])
+    assert(ours == [short(wanted[0].to_bytes()), short(wanted[1].to_bytes()), short(wanted[0].to_bytes()), short(wanted[2].to_bytes())])
     _ = ours.pop()
     for size in [list.len(), 1, 45, 100] {
         var (left, rest, found) = (ours.copy(), List<u8>(), List<String>())

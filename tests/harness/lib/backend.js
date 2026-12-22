@@ -51,10 +51,11 @@ function writeProps (file, props) {
  * Calcite counts from when the plugin has loaded, over all its handlers, work in the background included.
  */
 export function pluginProfile (line) {
-  const said = /refract \S+ \(\w+\).* (\d+) calls?\s+([\d.]+) \S+ a call\s+max ([\d.]+) ms\s+(\d+) over budget, (\d+) faults?/.exec(line)
+  const said = /refract \S+ \(\w+\).* (\d+) calls?\s+([\d.]+) (\S+) a call\s+max ([\d.]+) ms\s+(\d+) over budget, (\d+) faults?/.exec(line)
   if (!said) return null
-  const [calls, meanUs, slowestMs, overBudget, faults] = said.slice(1).map(Number)
-  return { calls, meanUs, slowestMs, overBudget, faults }
+  const unit = said.splice(3, 1)[0]
+  const [calls, mean, slowestMs, overBudget, faults] = said.slice(1).map(Number)
+  return { calls, meanUs: unit === 'ms' ? mean * 1000 : mean, slowestMs, overBudget, faults }
 }
 
 function sharedCacheDir () {
@@ -82,7 +83,7 @@ function sharedCacheDir () {
  *
  * Returns `{ port, dir, logFile, secret, proc, command(line), stop() }`. The process is killed if
  * the harness exits, and `stop()` always ends it and removes the folder unless `keep` is set. With a plugin, `stop()`
- * first asks how long its calls took and leaves the answer in `profile`.
+ * first asks how long its calls took and leaves the answer in `profile`. `askProfile()` does so meanwhile.
  */
 export async function startCalcite (opts) {
   const exe = opts.calcite || defaultCalcite()
@@ -163,6 +164,7 @@ export async function startCalcite (opts) {
     secret,
     proc,
     profile: null,
+    askProfile: () => askProfile(),
     command: (line) => { if (proc.alive()) proc.child.stdin.write(`${line}\n`) },
     async stop () {
       if (stopping) return stopping
