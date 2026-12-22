@@ -192,12 +192,11 @@ impl Handler<Store> for MapData {
     }
 }
 
-/// Numeric sounds change order at three boundaries.
+/// `sound_effect`: nothing if the older version has nothing like it.
 pub struct Sound {}
 impl Handler<Store> for Sound {
     fn run(ctx: mut Ctx<Store>) ! Error {
-        let id = try ctx.store.ids.sound(try ctx.r.varint())
-        if id < 0 { return }
+        let id = (try ctx.store.ids.played(try ctx.r.varint())) else { return }
         var out = Writer.new()
         out.varint(id)
         if ctx.to == 110 { try pitch(mut ctx.r, mut out) }
