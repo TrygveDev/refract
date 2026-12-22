@@ -14,7 +14,7 @@ import { galleryOf } from '../lib/real-client/gallery.js'
 import { startGate } from '../lib/real-client/gate.js'
 import { errors, newTroubles, rawKeys, troubles, withoutUnread } from '../lib/real-client/logs.js'
 import { install } from '../lib/real-client/mojang.js'
-import { ANSWERS, BY_CHAT, OWN_SENT, READY, SAYS_IT_FAILED, THINKS_MS, answerPack, expected, itemsOf, ownPack, putInByHand, serveOwn } from '../lib/real-client/packs.js'
+import { ANSWERS, BY_CHAT, OFFERED_LATE, OWN_SENT, READY, SAYS_IT_FAILED, THINKS_MS, answerPack, expected, itemsOf, ownPack, putInByHand, serveOwn } from '../lib/real-client/packs.js'
 import { fromMiddle, makePlayer } from '../lib/real-client/player.js'
 import { SCENARIOS, sceneFrom } from '../lib/real-client/scenarios.js'
 import { calciteServer, freshServer, vanillaServer, worldOf } from '../lib/real-client/server.js'
@@ -71,10 +71,11 @@ async function session ({ installed, version, kind, options = {}, scenarios, out
     const dir = path.join(work, `server-${kind}`)
     if (pack?.answer === 'own') own = await serveOwn(port + 2, ownPack(version, pack.changes))
     const joined = new RegExp(`${NAME}.* joined the game`)
-    // The file the packs are made from is there two seconds after the player, who waits for the pack until then.
+    // The last parts of the file the packs are made from are there two seconds after the player, who waits for the
+    // pack until then. All of it at that point is too much for a machine that draws the game with its processor.
     const early = pack?.answer === 'early'
     let comes
-    if (early) mojang = await slowMojang(port + 2, new Promise(resolve => { comes = resolve }).then(() => sleep(2000)))
+    if (early) mojang = await slowMojang(port + 2, new Promise(resolve => { comes = resolve }).then(() => sleep(2000)), { atOnce: 8 })
     server = await startServer({ port, dir, logFile: serverLog, properties: own?.properties, source: mojang?.source })
     if (early) server.waitFor(joined, 600000).then(comes, () => {})
     else if (pack) await server.waitFor(READY, 60000)
@@ -148,6 +149,7 @@ async function session ({ installed, version, kind, options = {}, scenarios, out
       await sleep(200)
     }
     if (pack) {
+      if (early) await server.waitFor(OFFERED_LATE, 60000).catch(() => { throw new Error('the client was let in without a pack: they took too long to make') })
       for (let i = 0; i < want.late; i++) await reply()
       for (let i = 0; i < want.unasked; i++) await loads(loadedAt, 'the client had not loaded the pack beside the server\'s own a minute after it joined')
       if (!questions) {

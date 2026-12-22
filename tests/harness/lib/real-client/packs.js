@@ -18,6 +18,8 @@ export const READY = /Newer textures are ready/
 
 /** The server's own pack on its way to the game, in Refract's trace. */
 export const OWN_SENT = /S>C \w+ add_resource_pack/
+/** What the server logs when Refract offers its pack to a player who waited for it, or came to the server before it. */
+export const OFFERED_LATE = /S>C play custom_payload .*=> .*(?:resource_pack_send|add_resource_pack)/
 
 /**
  * What a run can be about. `yes` and `no`: what the player says. `broken`: yes, and the download is
