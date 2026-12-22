@@ -260,8 +260,7 @@ pub fn verify(table: List<i32>, src: Space, dst: Space, reg: usize, step: String
     }
     var overridden = SortedSet<String>()
     for o in rules.overrides {
-        // The block table follows from the states'.
-        if o.step == step and (o.reg == reg or (reg == BLOCK and o.reg == BLOCK_STATE)) and o.down == down {
+        if o.step == step and o.reg == reg and o.down == down {
             let (n, _) = o.src.split_once("[") ?? (o.src.copy(), String())
             overridden.insert(n)
         }

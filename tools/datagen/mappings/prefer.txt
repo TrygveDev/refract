@@ -37,12 +37,3 @@ override s340_393 block down sea_pickle[waterlogged=false] -> 140:0 -- on land i
 # The upper half of these two would otherwise become a second lower half.
 override s340_393 block down rose_bush[half=upper] -> 175:11 -- any upper half will do, the client draws the kind of the lower one
 override s340_393 block down peony[half=upper] -> 175:11 -- as above
-
-# From 1.13 to 1.16.5 a stone with a silverfish in it breaks with one click, and the server needs up to a second. The
-# stone looks the same and takes time to dig, so the client can be given the server's digging speed.
-override s754_755 block down infested_stone -> stone -- the same look, and not broken with one click
-override s754_755 block down infested_cobblestone -> cobblestone -- as above
-override s754_755 block down infested_stone_bricks -> stone_bricks -- as above
-override s754_755 block down infested_mossy_stone_bricks -> mossy_stone_bricks -- as above
-override s754_755 block down infested_cracked_stone_bricks -> cracked_stone_bricks -- as above
-override s754_755 block down infested_chiseled_stone_bricks -> chiseled_stone_bricks -- as above
