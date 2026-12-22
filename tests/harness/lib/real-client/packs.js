@@ -64,9 +64,10 @@ export function expected (version, answer) {
   const one = pack ? 1 : 0
   if (answer !== 'own') return { early: 0, late: one, unasked: 0, fetched: answer === 'no' ? 0 : one }
   // Every version is asked about the server's own before it is in the world. That yes counts for the server,
-  // so where Refract offers its pack as well the game asks no more.
+  // so where Refract offers its pack as well the game asks no more. Where Refract's lies beneath, both come
+  // with that question and are loaded at once.
   const beside = pack && besideOwn(pack) ? 1 : 0
-  return { early: 1, late: 0, unasked: beside, fetched: beside }
+  return { early: 1, late: 0, unasked: beside && !looksIntoOwn(pack) ? 1 : 0, fetched: beside }
 }
 
 /**

@@ -163,6 +163,10 @@ pub fn hidden_beneath(looks: Looks, ours: own List<u8>, theirs: List<String>, ca
     for path in theirs { pack.theirs.insert(path.copy(), true) }
     var out = Hidden {}
     if looks.how == How.Number {
+        // Numbers that lead back to a stand-in the server's pack has. That is an item that looks like it,
+        // or the number after its last, which can be an item with another stand-in.
+        var back = List<i32>()
+        var elsewhere = Map<i32, bool>()
         for i in 0..pack.zip.len() {
             let path = pack.zip.name(i)
             if not path.starts_with("assets/minecraft/models/item/") {
@@ -170,10 +174,18 @@ pub fn hidden_beneath(looks: Looks, ours: own List<u8>, theirs: List<String>, ca
             }
             let lost = pack.theirs.contains(path[ASSETS.len()..])
             for (number, model) in numbers(try pack.read(i)) {
-                // The last line leads from the number after its items back to the stand-in itself.
                 let file = model_file(model)
-                if "{ASSETS}{file}" != path and (lost or try pack.touched(file)) { out.items.push(number - MODEL_BASE) }
+                let id = number - MODEL_BASE
+                if "{ASSETS}{file}" == path {
+                    if lost { back.push(id) }
+                    continue
+                }
+                elsewhere.insert(id, true)
+                if lost or try pack.touched(file) { out.items.push(id) }
             }
+        }
+        for id in back {
+            if not elsewhere.contains(id) { out.items.push(id) }
         }
     } else {
         for item in looks.items {
@@ -354,6 +366,7 @@ fn what_stands_on_a_file_of_the_servers_stays_hidden() ! String {
         (String("assets/minecraft/models/item/paper.json"), stand_in(10, "item/spear", "refract:item/flag")),
         (String("assets/minecraft/models/item/stick.json"), stand_in(20, "minecraft:item/bush", "item/paper")),
         (String("assets/minecraft/models/item/brick.json"), stand_in(30, "item/long", "item/brick")),
+        (String("assets/minecraft/models/item/rod.json"), stand_in(9, "item/bush", "item/rod")),
         (String("assets/minecraft/models/item/spear.json"), child("item/long")),
         (String("assets/minecraft/models/item/long.json"), child("item/handheld")),
         (String("assets/refract/models/item/flag.json"), child("minecraft:item/bush")),
@@ -368,9 +381,11 @@ fn what_stands_on_a_file_of_the_servers_stays_hidden() ! String {
     let cases: List<(str, List<i32>, List<i32>)> = [
         ("models/item/diamond.json", [], [3]),
         ("models/item/paper.json", [10, 11, 21], [3]),
-        ("models/item/bush.json", [11, 20], [3]),
+        ("models/item/bush.json", [11, 20, 9], [3]),
         ("models/item/long.json", [10, 30], [3]),
-        ("models/item/brick.json", [30], [3]),
+        ("models/item/brick.json", [30, 31], [3]),
+        // The number after its item is that of another, which stands on paper.
+        ("models/item/rod.json", [9], [3]),
         ("models/item/handheld.json", [], [3]),
         ("blockstates/tnt.json", [], [0, 2, 3]),
         ("models/block/moss.json", [], [1, 2, 3]),
