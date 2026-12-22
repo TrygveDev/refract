@@ -57,8 +57,12 @@ export class StageContext {
     return seen
   }
 
-  /** Gives a stack in a known slot and waits for the client to show it. */
+  /**
+   * Gives a stack in a known slot and waits for the client to show it. The server has to know by then that a window
+   * was closed: it tells of a slot in the window it thinks is open, and the client doesn't listen for one it closed.
+   */
   async give (slot, item, count = 1) {
+    if (this.options.latency) await sleep(this.options.latency)
     await this.server.setSlot(slot, item, count)
     const shown = await this.until(() => { const s = this.client.slots()[slot]; return s && clientStack(this.protocol, s) }, 2000)
     if (!shown) this.problem(`${count} ${item} put in slot ${slot} never reached the client`, this.packets(/set_slot|set_player_inventory|window_items/))
