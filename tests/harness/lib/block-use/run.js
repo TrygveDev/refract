@@ -272,7 +272,7 @@ export async function runBlockUse ({ protocol, rounds, players = 8, plugin, calc
   const ports = portsFor(task)
   const report = { protocol, parseErrors: [], handlerErrors: [], faults: [], problems: [], results: {} }
   const backend = await startCalcite({
-    port: ports.backend, calcite, plugin, gamemode: 'survival', properties: { difficulty: 'peaceful', 'spawn-protection': 0, 'view-distance': 6, 'simulation-distance': 6 },
+    port: ports.backend, calcite, plugin, gamemode: 'survival', properties: { 'max-players': players + 1, difficulty: 'peaceful', 'spawn-protection': 0, 'view-distance': 6, 'simulation-distance': 6 },
     copyLogTo: path.join(logDir, 'backend.log'), pluginConfig: pluginConfig({ username: 'Placer0' })
   })
   let relay
