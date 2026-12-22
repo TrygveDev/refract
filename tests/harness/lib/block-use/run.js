@@ -158,6 +158,8 @@ class Player {
     this.command(`setblock ${at(mark)} minecraft:${block}`)
     if (!await this.until(() => names[this.watcher.world.changes.get(id(mark))] === block, 5000)) throw new Error('the one who looks on never saw the place')
     await sleep(120)
+    // Farmland is lower than the ground that takes its place, and a bot sinks into that.
+    if (home.y - this.driver.position().y > 0.1) await this.back()
     this.touched = new Set()
   }
 
@@ -260,6 +262,9 @@ class Player {
   }
 }
 
+// Where `place` puts something, whatever the height.
+const PLACED = /^(?:1,-?\d,-1|2,-?\d,0|0,-?\d,2|-2,-?\d,0)$/
+
 /** Places one item on the ground, on two walls and on a ceiling, once more on itself, and close by. */
 async function place (player, { item, block, water }) {
   const { home } = player
@@ -280,8 +285,8 @@ async function place (player, { item, block, water }) {
   await sleep(SETTLE)
   const changes = player.changes()
   for (const [k, state] of Object.entries(changes)) {
-    // The next player's dragon egg, and how much of the water a sponge took is back.
-    if ((state.startsWith('dragon_egg') && block !== 'dragon_egg') || (state === 'air' && block === 'sponge')) delete changes[k]
+    // The next player's dragon egg, one that jumped away from a click, and how much of the water a sponge took is back.
+    if ((state.startsWith('dragon_egg') && !(block === 'dragon_egg' && PLACED.test(k))) || (state === 'air' && block === 'sponge')) delete changes[k]
   }
   return { clicks, changes, shown: player.shown(changes), left: player.count() }
 }
