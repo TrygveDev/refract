@@ -23,6 +23,8 @@ export const bare = name => name.replace(/^minecraft:/, '')
 
 /** The protocols that first read a form older games fail on or take for something else. */
 export const SINCE = {
+  // Light from the front on a model with sides, in a slot. 1.15.2 to 1.16.5 light the wrong sides then.
+  front: 755,
   // A texture of a model as {"sprite": ..., "force_translucent": ...}, not just its name.
   sprites: 775,
   // "shade_direction_override" in place of "shade": false.
@@ -39,6 +41,9 @@ const changes = (s, pattern, by) => [...s.matchAll(pattern)].map(m => [m.index, 
 /** The edits that make a model of the newest client readable for `protocol`. */
 function modelEdits (s, protocol) {
   const out = []
+  if (protocol < SINCE.front) {
+    out.push(...changes(s, /"gui_light"\s*:\s*"front"\s*,\s*|,\s*"gui_light"\s*:\s*"front"/g, () => ''))
+  }
   if (protocol < SINCE.sprites) {
     out.push(...changes(s, /\{[^{}]*"sprite"\s*:\s*("[^"]+")[^{}]*\}/g, m => m[1]))
   }
