@@ -100,17 +100,10 @@ packets. Its rows marked "Open" are what is left:
 [ENTITIES](../ENTITIES.md) has every entity on every client, with its stand-in, size, name and what is lost. Nothing here throws a client
 out. All *read in the client's files* unless it says otherwise.
 
-- **Stand-ins that could be closer**, *measured* with the table. A bamboo raft with a chest is a plain boat on 1.19 to 1.21.1, and a
-  poplar boat with a chest on 1.19 to 26.2, though those clients have boats with chests. A camel husk is a llama where the client has
-  the camel, and a camel a llama where a horse is closer and can be ridden. A cat is a wolf up to 1.13.2, whose tamed ocelot is
-  the cat. A strider is a small magma cube up to 1.15.2, a ravager a witch or a vindicator, a copper golem an iron golem three times
+- **Stand-ins that could be closer**, *measured* with the table. A strider is a small magma cube up to 1.15.2, a ravager a witch or a vindicator, a copper golem an iron golem three times
   its height, and fish, turtles, frogs and axolotls are squid. Start: `tools/datagen/mappings/fallbacks.txt`.
 - **Not shown at all**: text, block and item displays before 1.19.4, and cushions before 26.3. An ominous item spawner is an armour stand
   up to 1.20.4, which it should not be. *Measured.*
-- **Horses on 1.8 to 1.10.2**: rearing shows as eating, an open mouth as rearing, and a bred donkey or mule wears a chest. 1.11 moved
-  the flags. **A sheared snow golem** keeps its pumpkin there. Start: `engine/steps/s210_315`.
-- **Skeletons don't aim, zombies and illagers don't raise their arms** on 1.9 to 1.13.2. 1.14 moved the flag. Start:
-  `engine/steps/s404_477/metadata.calx`.
 - **A lingering potion's cloud starts too small** on 1.9 to 1.19.2, whose default radius is 0.5 and not 3. Start:
   `engine/steps/s760_761`.
 - **A thrown potion can lose its colour** on 1.9 to 1.9.4. Vanilla has the same fault.
@@ -170,6 +163,11 @@ out. All *read in the client's files* unless it says otherwise.
   of the configuration and login, and biomes with a particle the client lacks.
 - **Reading our packets with the client's own code**: `harness/client-decode` has the Java half, never compiled. Missing: the script
   that fetches the client, translates and reports, and the docs.
+- **The bot can send two positions in one tick** after a respawn on 1.21.2 and newer, and the server then removes it with
+  `invalid_player_movement`, as vanilla would. *Seen once* on 1.21.4 on a busy machine. Mineflayer sends a `position_look` of its own
+  with no `tick_end` after it. Start: `tests/harness/lib/bot.js`.
+- **A Velocity in online mode**, with real accounts, and the resource packs behind a proxy are not tried
+  ([Behind Velocity](TESTING.md#behind-velocity)).
 - **CI** runs no survival session and has no check for slow packets.
 - **Scenes not run in Mojang's own client** ([REAL_CLIENTS](REAL_CLIENTS.md)): a camel on 1.18.2, a mooshroom on 1.21.1, a small salmon
   on 1.21.3, the scoreboard and `stopsound` for `ui`, and an operator on 1.16.5 or 1.18.1.

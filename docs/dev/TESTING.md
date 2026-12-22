@@ -279,7 +279,7 @@ skipped.
 | tablist | The tab list has an entry for the bot, in creative; the console sets the bot to survival, and both the tab list entry and the bot's own game mode change |
 | damage | The console deals the bot 10 `generic` damage: its health falls by at least 8 (peaceful may heal one point before the update) and the server's hurt reaches it as its own entity hurt |
 | death | The console kills the bot: it sees its death, asks to respawn (mineflayer does that by itself), gets the respawn and is alive with 20 health on loaded ground; the console then sets it back to creative |
-| dimension | `calcite dimension` takes the bot to the End and back, as a portal would: each trip comes as a respawn into the right dimension, then a position, and the block under the bot is loaded and solid (the End's obsidian platform, then the overworld's grass at spawn) |
+| dimension | `dimension` takes the bot to the End and back, as a portal would: each trip comes as a respawn into the right dimension, then a position, and the block under the bot is loaded and solid (the End's obsidian platform, then the overworld's grass at spawn) |
 | explore | The bot sprints at least 32 blocks north and ends on solid ground. The server sends `update_view_position` on 1.14 and newer. Earlier clients must load new chunk rows north of the initial view along the sprint path. |
 | stay | The bot idles for `--stay` ms (default 20 s) and stays connected; a stay of 16 s or more must see at least one keep-alive (vanilla and Calcite send one every 15 s), which mineflayer answers |
 | leave | The bot quits and its connection closes without a kick |
@@ -287,7 +287,7 @@ skipped.
 `blocks` and `inventory` need **creative mode**, which `e2e` sets on the backend. `entities`,
 `container`, `weather`, `sign`, `tablist`, `damage`, `death` and `dimension` need the server's
 console (`runBot`'s `console` option, which `e2e` gives it for Calcite; `dimension` uses Calcite's
-own `calcite dimension`); without one they're left out, so against flying-squid the bot runs the
+own `dimension`); without one they're left out, so against flying-squid the bot runs the
 other stages. `tablist` leaves the bot in survival for `damage` and `death`, and `death` sets it
 back to creative. The bot listens for `spawn` from the moment it connects: the server's first health update, which makes mineflayer
 emit it, may come before the `login` stage has finished.
@@ -380,6 +380,37 @@ The login probe tests pings and entry into configuration or play against the plu
 For a shorter join check on 26.2 and 26.3, run `node plugin/check.mjs` from the root. It reads the
 supplement packet IDs, completes a compressed login, answers configuration and teleport
 packets and checks for a chunk batch. Use `--bot` to add Calcite's 26.4 session bot.
+
+## Behind Velocity
+
+Nobody needs a proxy to use Refract. For those who have a [Velocity](https://papermc.io/software/velocity) in
+front of their server, this checks that players on older versions come through it, and that nobody comes in
+without it:
+
+```sh
+node bin/velocity.js --task <name>
+```
+
+It downloads the pinned Velocity from PaperMC once and checks its checksum. Velocity needs Java 25 (`java`, or
+`REFRACT_JAVA`). It starts three Velocity in offline mode, and for each version a new Calcite with Refract and
+`velocity-forwarding=true`, all on 127.0.0.1 and the task's ports. Each client then tries four ways in:
+
+| Way | 1.13 and newer | 1.8 to 1.12.2 |
+|---|---|---|
+| Velocity with the server's secret | Plays, and the server's log has the address Velocity forwarded | Velocity itself refuses it |
+| Velocity with another secret | Refused: the data isn't signed with the server's secret | Velocity itself refuses it |
+| Velocity in `legacy` mode, which signs nothing | Refused: only through the Velocity proxy | Refused: needs 1.13 or newer |
+| Straight to the server | Refused: only through the Velocity proxy | Refused: needs 1.13 or newer |
+
+Every refusal by the server must have its message and its line in the log. The player that is let in comes from
+127.0.0.2 and the proxy from 127.0.0.1, so the address in the server's log can only be the one the proxy
+forwarded. A client that is still sending as Velocity closes may lose the message to a reset connection. What
+Velocity logged that the server answered counts then.
+
+`--clients` and `--stages` choose the versions and what they do once in. `--online-mode` sets `online-mode=true` on
+the server, which Calcite ignores behind Velocity. It needs a Calcite with
+[#1436](https://github.com/ellipog/calcite/pull/1436): before it, the server closes every older client's
+connection without a word. The bots have no accounts, so this says nothing about a Velocity in online mode.
 
 ## Proving the harness
 
