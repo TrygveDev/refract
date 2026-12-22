@@ -86,7 +86,8 @@ export default {
 
     // What still lies in the window comes back.
     await step('put the sword in again', () => { click(screen.at(20)); click(0) })
-    const before = { ...await holdings(ctx), iron_sword: 1 }
+    const before = await holdings(ctx)
+    before.iron_sword = (before.iron_sword ?? 0) + 1
     await closeChecked(ctx, 'close with the sword inside', Object.fromEntries(Object.entries(before).sort()))
     return { sword, mended, newer: { name: newer, sent, shown: ctx.shownRaw(client.slots()[21]) } }
   }
