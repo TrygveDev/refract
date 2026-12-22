@@ -66,12 +66,18 @@ node tests/harness/bin/check.js
 checks what your branch and your uncommitted changes can have broken ([below](#what-a-change-reaches)), and nothing else: formatting, `calx check`, the Calx and Node tests, the sweeps, the tables and the pages. The
 nearest tests go first, and the first fault ends it and is printed. When all is well it prints one line, and one every half minute until then. It is what you run before a push. `ci` checks the same on both systems, and `main` everything.
 
+**When a change reaches more than 16 versions, the sweeps look at one of each kind here** (`KINDS` in `lib/reach.js`, twelve of them, and the newest), and the last line says how many are left and to whom. When something other than steps has changed, `ci` sweeps them all before anything is merged.
+When only steps have, `ci` takes the same few and `main` sweeps the rest minutes after the merge ([why](CI.md#only-what-a-change-reaches)). With `--every-version` you see them before. All of them for every change took most of the time of a machine that ten threads share. The tests of the engine run for every version as ever.
+
 | Option | What |
 |---|---|
 | `--list` | What it would run |
 | `--files a,b` | As if only these had changed |
 | `--keep-going` | The rest too, after a fault |
+| `--seconds 40` | Begins nothing more after so long: the nearest tests and some of the sweeps, for when the machine is full. The last line says how many are left to `ci`, which runs them before anything is merged |
 | `--again` | Also what has passed before |
+| `--every-version` | The sweeps of every version, where the change reaches more than 16 |
+| `--games <folder>` | The code of the games in it reads [every value a server can send](#what-the-games-themselves-read) too, for the versions that are swept. `REFRACT_GAMES` says the same. `ci` doesn't run this for a pull request, only the nightly does. It needs Java 25 |
 | `--all` | Everything `ci` runs, on this system |
 
 **It does nothing twice.** What passed is remembered by the sum of every file the check hangs on, the compiler and its options, and all worktrees of a machine share that. So a check another worktree has run on the same
@@ -80,7 +86,7 @@ more than the 64 programs Calx keeps by itself. A test that fails is run once mo
 
 **A sweep whose answers are the same doesn't run again** (`lib/calls.js`, `lib/again.js`). A sweep reads files and what `tools/xlate` puts out, and nothing else, and most of its time goes into reading that. So when one passes, what it asked the
 translator is written down with the sum of each answer and of each file it opened. After a change in the engine the new translator is asked the same first. When every answer is the same byte for byte, and the files are too, the sweep would say what it
-said, and it has passed. When one differs, it runs. Every version is by itself, so all versions the change reaches are checked each time, and only those that get something else take long.
+said, and it has passed. When one differs, it runs. Every version is by itself, so only those that get something else take long.
 
 It uses the compiler `ci` uses. When the machine's own `calx` is another release, it fetches that one into the shared folder and leaves the machine's alone. The folder is `refract-dev` in `%LOCALAPPDATA%` or `~/.cache`, or
 `REFRACT_SHARED`: up to 8 GB of programs and as much of compiled files (`CALX_CACHE_MB`), a compiler, a Calcite, the last thirty plugins, and what has passed. All of it can be deleted at any time.
@@ -89,7 +95,7 @@ It runs as many at a time as there are processors and memory for, at low priorit
 it through the queue.
 
 **How long it takes** (22 December, on a machine with 16 threads that others used too): a fault in the step you work on is found after 1 to 3 seconds. Everything a change in `s107_108` reaches, 67 checks with all sweeps, takes 31 seconds after an edit that
-changes no answer, and 1 second when nothing has changed. One wrong sound number there, which no test looks at, was found by `sounds.js` after 35 seconds. A change that reaches every version takes 7 to 8 minutes the first time.
+changes no answer, and 1 second when nothing has changed. One wrong sound number there, which no test looks at, was found by `sounds.js` after 35 seconds.
 
 ## A round of bots
 
@@ -615,8 +621,8 @@ ordinary block after a dig that was broken off, ended by a change of world, or b
 
 ### Clicks on mobs
 
-`calx test engine/mob_clicks_test.calx` sends a click on a mob with a stand-in in the hand through the real steps, from 1.8 to 1.21.4, and looks
-for the stack, the sheep's color and the pig's saddle that have to come after it. What a player sees is in
+`calx test engine/mob_clicks_test.calx` sends a click on a mob with a stand-in in the hand, and on a mob shown as another, through the real steps, from
+1.8 to 1.21.4, and looks for the stack, the sheep's color and the pig's saddle that have to come after it. What a player sees is in
 `tests/harness/scenes/mobs.json`, for [Mojang's own client](REAL_CLIENTS.md): thirteen such clicks, each with a picture. Only the client itself shows
 why the engine does this, since no bot changes a mob by itself. Seen before and after:
 
@@ -625,6 +631,10 @@ why the engine does this, since no bot changes a mob by itself. Seen before and 
 | 1.8.9, 1.12.2 | 50976351040 | 50978713394 | Dyed the sheep, saddled and named the pig, took the item, made milk and stew, took the mooshroom away |
 | 1.15.2 | 50976351040 | 50978713394 | The same, but for the horn and the mooshroom, and took the ingot for the golem |
 | 1.16.5 | 50976351040 | 50978713394 | Took the item it fed, or the ingot for the golem, and made milk and stew |
+
+Newer mobs are in `tests/harness/scenes/husbandry.json`: twenty clicks on ones that an older game shows as another. Without this (run 51197815160) wheat
+went into a strider and a camel, cod into an armadillo and bones into a fox, a strider gave milk, and an orange dye colored a goat. With it (run 51199490102) all of that is gone on 1.8.9, 1.12.2, 1.15.2, 1.18.2 and 1.20.4, but for the
+hearts over the strider on 1.8.9.
 
 The name and the stew stayed even so, because nothing sent afterwards takes them back. Since a trial key is shown as leather and a shelf mushroom
 as rabbit hide, both are gone too, with the packs and without (runs 50981907506 and 50982712896).
@@ -773,7 +783,7 @@ with the thirteen stages from `storage` on.
 | `shield` | A shield in the main hand, and one in the off hand, stops a blow from the front while the button is down and none afterwards. A second player sees it raised. An axe knocks it aside for five seconds, and the client is told. On 1.8 the button of the sword does it. |
 | `missiles` | An arrow from a drawn bow, one picked up again, a snowball, an egg, an ender pearl, a bottle of experience, a wind charge, a splash and a lingering potion fly for the client and a second player, do what they should and leave the hand. A fishing line hangs on the player, takes hold of a cow and pulls it. |
 | `effects` | Every lasting effect, one at a time, shows under its own name with its strength and time and goes when it is cleared. An effect the client lacks doesn't become one that changes how it moves, sees or digs; Darkness as Blindness is meant. An effect without an end doesn't run out. |
-| `mob-looks` | Thirteen boats and rafts have their own wood, and one of a wood the client lacks has the wood its boat item gets. 1.8 has only the oak boat. Each points the way it does on the server. On 1.20.6 and 1.21.1 a young dolphin, squid and glow squid and a small and a large salmon have their size, and the young ones grow up. |
+| `mob-looks` | Thirteen boats and rafts have their own wood, and one of a wood the client lacks has the wood its boat item gets. 1.8 has only the oak boat. Each points the way it does on the server. On 1.20.6 and 1.21.1 a young dolphin, squid and glow squid and a small and a large salmon have their size, and the young ones grow up. What stands in for a copper golem (1.20.5 to 1.21.8), a shulker (1.8), a resting fox (up to 1.13.2) and a frog of each kind (up to 1.18.2) has its size, seat or colour. |
 | `floating-text` | A text display of two lines reaches 1.19.4 and newer as itself. An older client has an invisible stand for each line, with the line as a name that always shows, at the height 1.19.4 draws it. Other text, text that is too wide, a move, a transformation, a ride and the end of it follow. |
 | `displays` | Before 1.19.4 a block display is a stand that wears the block, with the middle where the display has it, also at half the size, moved and turned, and one display carries another. An item display is a dropped item that hovers there. From 1.19.4 on the client has them itself. |
 | `click-areas` | An `interaction` takes both mouse buttons wherever the player aims at it: one block, around a barrier (which would take the click if nothing stood out from it), three by three, as big as a player, and the upper one of two flat buttons. Nothing of it is beside it or above it. An ender pearl in the hand stays there. On a display it goes along, and who sits on it is as high as for the server. Before 1.19.4 the bot aims as that game does, at the entities it has. |
@@ -816,6 +826,7 @@ with the thirteen stages from `storage` on.
 | `used-once` | 28 blocks that an older client has as another one are clicked with a pearl, a lava or water bucket, a snowball, a bow or food in the hand: once as a click that ends there, and once as the older game does it, which goes on and uses the item too. The player and the block are the same afterwards. Where a block takes no click, the item works. The same with a pearl in the other hand, and with mobs that take an item: an allay, an axolotl, a tadpole, a goat and a happy ghast. |
 | `creative` | A creative player moves stacks with a model, a stack size, colors, data of a plugin's own and more, and splits one. The server has them afterwards exactly as they were. |
 | `hoard` | A double chest of full shulker boxes with 27 more in the inventory opens five times in a row with every box in it. The player takes one out by hand, one with a shift click and one with a number key, and moves one in creative mode there and back: each is the same box with the same things in it. Then an ender chest of full boxes, a full box opened with boxes in the inventory, a hopper that fills an open chest, and a full box picked up from the ground. |
+| `husbandry` | Twenty newer mobs are fed, caught in a bucket, milked, saddled, dressed, sheared and hit, on every version by the mob it shows for them, and the server does what it does for a player of its own version. What the game takes for food, such as wheat for a strider shown as a cow, is still in the hand. |
 | `mounts` | Horse, camel, pig, strider, boat, raft, minecart, happy ghast and nautilus: got on with a right click, ridden ahead by that version's own rules, and got off with the sneak key. The distance is the one the game's formulas give, and server and client have the mount in the same place. On 1.8 a horse and a camel also go where the player looks, the horse jumps as high as its jump strength says, and the camel dashes. Where the server moves the mount, the row says how long after the key the client sees it move. |
 | `long-ride` | Only when asked for (`--stages long-ride`), as it takes over a minute. A player rides on with one key held for longer than the server's idle limit, on a mount the server moves: a horse on 1.8, a strider on newer games. They are still there after it. |
 
@@ -1289,6 +1300,10 @@ anything else. Which recordings are the same comes from the rules ([MAPPINGS.md]
 
 This is a schema check. Nobody has listened to every stand-in.
 
+What a game makes of it, the game says itself: `tests/harness/scenes/all-sounds.json` in [a real client's run](REAL_CLIENTS.md#scenes)
+has the server play every sound and reads in the game's log which recording it played. It fails when the table has a sound as right
+and the game says otherwise.
+
 ## The slowest call
 
 Calcite ends a player's connection when the plugin takes more than 20 ms of processor time, or 20 million loop turns, for one
@@ -1309,6 +1324,11 @@ It goes by loop turns, which are the same on every machine, so it runs in `ci`. 
 machine the limits were set on, depending on the work. The limit is 4 million for a packet, a fifth of Calcite's own, and 1.6
 million for one that comes many times a minute. A call of the login has 2 million: every player needs it, and nobody gets in without. What a player sends stays below 0.9 million. What is over it and known to be is in `KNOWN` with a limit of its own. Add a case when you find
 something else that grows with a server's age, its players or its plugins.
+
+On some versions it also watches the memory. A player's heap gives nothing back until the player leaves, so a buffer that grows bit by
+bit leaves holes behind that nothing else fits in. The player gets 160 new chunks and a cow with each, inside a heap like the one Calcite gives
+(`xlate --memory`), and the heap may not take more than 1 MiB from the 40th chunk to the 160th. `KEEPS GROWING` means that something large is
+made without the room it needs: use `Writer.room` for it.
 
 ## The meaning of every field
 
@@ -1434,7 +1454,7 @@ With `--secure-chat` the server asks for signed chat, as it does by default. Eac
 tell the player why it doesn't. With `--any-chat` the server doesn't ask for it, as the README tells an owner to set it. What each version says has to come through then, and the
 server's log has to mark it `[Not Secure]` through 1.19.2 and no later.
 
-All three run every night and in the round before a release. For a branch: `gh workflow run real-client.yml --ref <branch> -f versions=none -f control=false -f bots="online.js; online.js --secure-chat; online.js --any-chat"`. The last line says how long Refract's slowest
+`--every-way` does all three, one after the other, in two minutes and a half on GitHub. That is what runs every night and in the round before a release. For a branch: `node tests/harness/bin/bots.js online.js --every-way --github --machines 1`. The last line says how long Refract's slowest
 call took. All versions join the same server, one after the other. With four servers side by side, each still making its packs, the first login on one took 20.8 ms where Calcite allows 20, and the
 player was thrown out (run 51072922504).
 

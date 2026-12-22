@@ -12,8 +12,12 @@ import { expect } from './player.js'
 /** The newest version whose chat 26.4.1 can't check, 1.19.2: what the game signs there, it signs in another way. */
 const UNSIGNED = 760
 
-/** Older games have Mojang's address written into them, and newer ones ignore the settings for it. */
-export const takesAccount = (version) => /^1\./.test(version) && toProtocol(version) >= 754
+/**
+ * Older games have Mojang's address written into them, and newer ones ignore the settings for it. 1.19.3 and 1.19.4 look at
+ * the chat key of everyone in the player list, their own too, with the key of Mojang's that is in their files, and leave when it
+ * isn't signed with that. 1.20 and newer ask the service for the key.
+ */
+export const takesAccount = (version) => /^1\./.test(version) && toProtocol(version) >= 754 && ![761, 762].includes(toProtocol(version))
 
 const json = (res, body) => res.writeHead(200, { 'content-type': 'application/json' }).end(JSON.stringify(body))
 /** A key as the game reads one. */

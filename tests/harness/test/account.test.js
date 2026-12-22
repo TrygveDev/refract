@@ -31,5 +31,5 @@ test('our login service knows one player, lets them in once for each join and ce
 })
 
 test('only games that can be told of a service of ours are played with one', () => {
-  assert.deepEqual(['1.8.9', '1.15.2', '1.16.5', '1.19.2', '1.21.11', '26.3'].map(takesAccount), [false, false, true, true, true, false])
+  assert.deepEqual(['1.8.9', '1.15.2', '1.16.5', '1.19.2', '1.19.3', '1.19.4', '1.20.1', '1.21.11', '26.3'].map(takesAccount), [false, false, true, true, false, false, true, true, false])
 })
