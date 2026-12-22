@@ -48,16 +48,18 @@ async function listen (answer, port) {
 
 /**
  * Hands out Minecraft's client as Mojang does, but late: `delay` is how many milliseconds for each part, or a
- * promise of when to begin. With null it says that there is none.
+ * promise of when to begin. With null it says that there is none. The first `atOnce` parts are there at once.
  */
-export async function slowMojang (port, delay) {
+export async function slowMojang (port, delay, { atOnce = 0 } = {}) {
   const recipe = fs.readFileSync(path.join(repoRoot(), 'engine', 'gen', 'textures.bin')).subarray(0, 200).toString('latin1')
   const [url] = /https:\/\/[\w./-]+client\.jar/.exec(recipe)
+  let asked = 0
   const { stop } = await listen(async (req, res) => {
     if (delay === null) return res.writeHead(404).end()
     try {
       const part = fetch(url, { headers: { range: req.headers.range } }).then(async r => ({ status: r.status, body: Buffer.from(await r.arrayBuffer()) }))
-      const [answer] = await Promise.all([part, typeof delay === 'number' ? sleep(delay) : delay])
+      const wait = asked++ < atOnce ? null : typeof delay === 'number' ? sleep(delay) : delay
+      const [answer] = await Promise.all([part, wait])
       res.writeHead(answer.status)
       res.end(answer.body)
     } catch {
