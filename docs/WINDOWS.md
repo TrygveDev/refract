@@ -32,12 +32,24 @@ Barrels and copper chests are chests to every client.
 | 1.14.4 to 1.21.1 | 1385 |
 
 The server has 1639 recipes for its book. 254 of them are the stonecutter's, which these clients never showed there.
-1.13.2 also lacks the 43 for blast furnaces, smokers and campfires. On 1.12.0 the book shows what the player knows, but a click on a recipe does
-nothing yet. From 1.21.2 on the client gets the server's own packets.
+1.13.2 also lacks the 43 for blast furnaces, smokers and campfires. On 1.12.0 the book shows what the player knows, but a click on a
+recipe does nothing yet. From 1.21.2 on the client gets the server's own packets.
 
 ## What has been tried
 
-Bots play these checks in survival against Calcite 26.4.1 without latency. [TESTING](dev/TESTING.md#the-stages) says what each
-does: `storage`, `crafting`, `furnaces`, `brewing`, `anvil`, `enchanting`, `beacon`, `trading`, `riding`, `lectern`, `workshop`,
-`closing`, `pockets`, `smithing`, `stonecutter`, `bundle` and `recipe-book`.
+Bots play 17 checks in survival against Calcite 26.4.1, without latency. [TESTING](dev/TESTING.md#the-stages) says what each does:
+`storage`, `crafting`, `furnaces`, `brewing`, `anvil`, `enchanting`, `beacon`, `trading`, `riding`, `lectern`, `workshop`, `closing`,
+`pockets`, `smithing`, `stonecutter`, `bundle` and `recipe-book`. None of them fails on any version below.
 
+| Client | Passed | Still owed |
+|---|---:|---|
+| 1.8.9 | 16 | none: it has no recipe book |
+| 1.12.2, 1.13.2, 1.14.4 | 17 | none |
+| 1.15.2 | 13 | `smithing`, `stonecutter`, `bundle`, `recipe-book` |
+| 1.16.5, 1.18.2 | 17 | none |
+| 1.19.3 | 9 | `crafting`, `furnaces`, `brewing`, `anvil`, `enchanting`, `trading`, `closing`, `pockets` |
+| 1.20.1, 1.21.1 | 17 | none |
+| 1.21.4, 26.4.1 | 13 | `smithing`, `stonecutter`, `bundle`, `recipe-book` |
+
+The versions in between go through the same steps, but nobody has played these checks on them. Shelves, chiselled bookshelves and
+decorated pots, which take items without a window, have no check yet.
