@@ -64,8 +64,7 @@ Without that call a translator has the defaults.
    It builds both libraries, packs them with the public Calcite named there, and checks that the Linux one runs wherever Calcite's own nightly does. Then it plays
    **that very file** on that Calcite, on Linux and Windows: dropped into a server nobody has set up, after a restart, after an update from the version before,
    and a whole session with each of the 52 versions. The artifact `refract-release` has `refract.calcite`, `SHA256SUMS` and `BUILD.txt`.
-3. **Mojang's own client** plays the same file: `gh workflow run real-client.yml -f file_run=<the run's id> -f calcite=nightly-2026-12-22 -f scenario=tour -f control=false -f versions=eras`.
-   Look at the pictures ([how](REAL_CLIENTS.md)).
+3. **Mojang's own client** plays the same file on all 52 versions, in four groups. [REAL_CLIENTS](REAL_CLIENTS.md#all-52-before-a-release) has the groups and what to look for in the pictures.
 4. **The release** is a draft until somebody has read it: `gh release create v<version> --draft --target <commit> --title "Refract <version> for Calcite 26.4.1" --notes-file docs/dev/releases/<version>/github.md refract.calcite SHA256SUMS`.
    A draft makes no tag. Publishing it does.
 5. **Calcite's plugin directory** takes the same file, see [below](#the-plugin-directory).
@@ -73,4 +72,13 @@ Without that call a translator has the defaults.
 ### The plugin directory
 
 The [store](https://calcitemc.com/plugins/refract) builds a version's page from `plugin.toml` and `plugin/description.md` in the file, and takes the notes beside it. **An upload
-from a creator the store has verified is public at once**, so it is the last step.
+from a creator the store has verified is public at once**, so it is the last step, after the release on GitHub.
+
+1. Open [Refract's releases in the Studio](https://calcitemc.com/plugins/studio/project?id=refract&tab=releases) and sign in with the GitHub account that owns the project.
+2. **Upload bundle**: choose the release's `refract.calcite`. It is the file whose sum is in `SHA256SUMS`, up to 16 MiB.
+3. **Release notes**: paste `docs/dev/releases/<version>/directory.txt`. **Git tag**: `v<version>`.
+4. **Upload**. The version, the systems and the plugin API come from the file. Look at the store's page afterwards.
+5. Pictures go up on the project's **Media** tab. [The list](../../assets/brand/README.md) says which.
+
+An agent can do the same with `upload_file` of Calcite's `src/directory/agent.calx`, which takes a file from the disk. It needs a creator key, which only the owner
+of the project can make in the Studio. `upload_release` wants the whole bundle as text inside the call, which is no way for a file of this size.

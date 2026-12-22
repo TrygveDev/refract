@@ -64,6 +64,8 @@ tour 1.16.5,1.17,1.17.1,1.18.1,1.18.2,1.19,1.19.2,1.19.3,1.19.4,1.20.1,1.20.2,1.
 tour 1.21.1,1.21.3,1.21.4,1.21.5,1.21.6,1.21.8,1.21.10,1.21.11,26.1.2,26.2,26.3,26.4,26.4.1
 ```
 
+- **To play a release's own file**, add `-f file_run=<the id of its run of release-file.yml> -f calcite=nightly-2026-12-22`. Then nothing is built: the clients play the very
+  `refract.calcite` that is published, on the public Calcite named there.
 - **Start a group when the one before it is done.** A visit takes about three minutes, so a group takes 10 to 15 with four at a time.
   When nobody else needs the machines, `at_once=13` does a group in about five. The first run after the Calcite commit in `plugin/get-sdk.sh` has changed builds Calcite too.
 - **Read the table** on each run's page (`gh run view <id>`, `gh run list -w real-client -L 4`). Green means that every part of the visit was done, the connection held, no packet
