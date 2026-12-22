@@ -8,7 +8,7 @@ Players on Minecraft Java 1.8 to 26.3 join your Calcite 26.4.1 server, next to t
 2. Stop the server and put one copy of `refract.calcite` in `plugins/`.
 3. Start the server. The log says `Loaded plugin refract`.
 
-There is nothing to set, and no proxy or extra port.
+There is nothing to set, and no proxy or extra port. The file is for Linux x64 and Windows x64, on a processor with AVX2. With Calcite's Legacy build for older processors the server would crash as it starts.
 
 The plugin requests `raw_packets` to translate traffic, `net_http` and `files` to fetch Minecraft's newer textures from Mojang once and keep them, and `persistence` to notice if that has stopped. Calcite's default settings grant these by themselves. A server with strict trust settings needs an explicit approval for native code.
 
