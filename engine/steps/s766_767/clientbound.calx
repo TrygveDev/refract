@@ -10,7 +10,7 @@ import steps.s766_767.store.{ENCHANTMENT_MENU, Motion, Store, fallback_painting}
 import types.metadata
 import types.modifier.{uuid_for}
 import types.particle.{particle}
-import types.sound.{held}
+import types.sound.{sound_held}
 import types.substitute.{note}
 import wire.{MAX_STRING, Reader, Writer}
 import words.component.{Words}
@@ -425,7 +425,7 @@ pub struct Sound {}
 
 impl Handler<Store> for Sound {
     fn run(ctx: mut Ctx<Store>) ! Error {
-        let out = (try held(ctx.store.down.ids, mut ctx.r)) else { return }
+        let out = (try sound_held(ctx.store.down.ids, mut ctx.r)) else { return }
         ctx.to_client("sound_effect", out)
     }
 }
@@ -435,7 +435,7 @@ pub struct SoundEntity {}
 
 impl Handler<Store> for SoundEntity {
     fn run(ctx: mut Ctx<Store>) ! Error {
-        let out = (try held(ctx.store.down.ids, mut ctx.r)) else { return }
+        let out = (try sound_held(ctx.store.down.ids, mut ctx.r)) else { return }
         ctx.to_client("entity_sound_effect", out)
     }
 }

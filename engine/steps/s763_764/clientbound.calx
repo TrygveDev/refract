@@ -7,7 +7,7 @@ import nbt.tag.{Form, copy}
 import step.{Ctx, Handler}
 import steps.s763_764.store.{BLOCK_DISPLAY, DISPLAY_NEW, FALLING_BLOCK, ITEM_DISPLAY, PLAYER, Store, TEXT_DISPLAY}
 import types.chunk.{sections}
-import types.sound.{held}
+import types.sound.{sound_held}
 import types.v120
 import wire.{MAX_STRING, Reader, Writer}
 
@@ -351,7 +351,7 @@ pub struct Sound {}
 
 impl Handler<Store> for Sound {
     fn run(ctx: mut Ctx<Store>) ! Error {
-        let out = (try held(ctx.store.down, mut ctx.r)) else { return }
+        let out = (try sound_held(ctx.store.down, mut ctx.r)) else { return }
         ctx.to_client("sound_effect", out)
     }
 }
@@ -361,7 +361,7 @@ pub struct SoundEntity {}
 
 impl Handler<Store> for SoundEntity {
     fn run(ctx: mut Ctx<Store>) ! Error {
-        let out = (try held(ctx.store.down, mut ctx.r)) else { return }
+        let out = (try sound_held(ctx.store.down, mut ctx.r)) else { return }
         ctx.to_client("entity_sound_effect", out)
     }
 }

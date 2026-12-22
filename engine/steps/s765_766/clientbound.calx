@@ -12,7 +12,7 @@ import steps.s765_766.particles.{ENTITY_EFFECT_765, EXPLOSION_765, Particle, rea
 import steps.s765_766.store.{AREA_EFFECT_CLOUD_766, BOGGED_766, FALLING_BLOCK_766, HORSE_766, LLAMA_766, OMINOUS_ITEM_SPAWNER_766, Store, TRADER_LLAMA_766, named, plain}
 import steps.s765_766.names.{DYES, RECIPE_SERIALIZERS}
 import types.chunk.{sections}
-import types.sound.{held}
+import types.sound.{sound_held}
 import types.substitute.{note}
 import wire.{MAX_STRING, Reader, Writer}
 
@@ -347,7 +347,7 @@ pub struct Sound {}
 
 impl Handler<Store> for Sound {
     fn run(ctx: mut Ctx<Store>) ! Error {
-        let out = (try held(ctx.store.down, mut ctx.r)) else { return }
+        let out = (try sound_held(ctx.store.down, mut ctx.r)) else { return }
         ctx.to_client("sound_effect", out)
     }
 }
@@ -357,7 +357,7 @@ pub struct SoundEntity {}
 
 impl Handler<Store> for SoundEntity {
     fn run(ctx: mut Ctx<Store>) ! Error {
-        let out = (try held(ctx.store.down, mut ctx.r)) else { return }
+        let out = (try sound_held(ctx.store.down, mut ctx.r)) else { return }
         ctx.to_client("entity_sound_effect", out)
     }
 }

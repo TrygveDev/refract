@@ -9,7 +9,7 @@ import step.{Ctx, Handler}
 import steps.s762_763.blocks.{block_entity_nbt}
 import steps.s762_763.store.{Store, old_menu}
 import types.chunk.{sections_counted}
-import types.sound.{held}
+import types.sound.{sound_held}
 import types.substitute.{note}
 import types.v120
 import wire.{MAX_STRING, Reader, Writer}
@@ -303,7 +303,7 @@ pub struct Sound {}
 
 impl Handler<Store> for Sound {
     fn run(ctx: mut Ctx<Store>) ! Error {
-        let out = (try held(ctx.store.down, mut ctx.r)) else { return }
+        let out = (try sound_held(ctx.store.down, mut ctx.r)) else { return }
         ctx.to_client("sound_effect", out)
     }
 }
@@ -313,7 +313,7 @@ pub struct SoundEntity {}
 
 impl Handler<Store> for SoundEntity {
     fn run(ctx: mut Ctx<Store>) ! Error {
-        let out = (try held(ctx.store.down, mut ctx.r)) else { return }
+        let out = (try sound_held(ctx.store.down, mut ctx.r)) else { return }
         ctx.to_client("entity_sound_effect", out)
     }
 }

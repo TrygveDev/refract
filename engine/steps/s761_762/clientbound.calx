@@ -11,7 +11,7 @@ import steps.s761_762.displays.{board, displayed, metadata, remove, spawn, step_
 import steps.s761_762.names.{DROWN, FIRE, FREEZE, SWEET_BERRY_BUSH, THORNS}
 import steps.s761_762.store.{BOAT_WOOD, FALLING_BLOCK, KIND_BOAT, KIND_HORSE, KIND_SNIFFER, Store, kind_of, old_menu, old_wood}
 import types.chunk.{sections_counted}
-import types.sound.{held}
+import types.sound.{sound_held}
 import types.substitute.{note}
 import types.v120
 import types.window.{NOWHERE}
@@ -554,7 +554,7 @@ impl Handler<Store> for EntitySoundEffect {
 }
 
 fn sound(ctx: mut Ctx<Store>, name: str) ! Error {
-    let out = (try held(ctx.store.down, mut ctx.r)) else { return }
+    let out = (try sound_held(ctx.store.down, mut ctx.r)) else { return }
     ctx.to_client(name, out)
 }
 

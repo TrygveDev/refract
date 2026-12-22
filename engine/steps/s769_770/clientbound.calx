@@ -10,7 +10,7 @@ import step.{Ctx, Handler}
 import steps.s769_770.store.{EXPERIENCE_ORB, FALLING_BLOCK, MOOSHROOM, Orb, PIG, STRIDER, Store, horse_like, minecart, needs_speed, vanilla_sections}
 import types.chunk.{sections_counted}
 import types.item.{SetOf}
-import types.sound.{held}
+import types.sound.{sound_held}
 import types.substitute.{note}
 import types.text.{copy_down, copy_nbt_down, copy_optional_down}
 import types.text_packets.{chat_type}
@@ -488,7 +488,7 @@ pub struct Sound {}
 
 impl Handler<Store> for Sound {
     fn run(ctx: mut Ctx<Store>) ! Error {
-        let out = (try held(ctx.store.down.ids, mut ctx.r)) else { return }
+        let out = (try sound_held(ctx.store.down.ids, mut ctx.r)) else { return }
         ctx.to_client("sound_effect", out)
     }
 }
@@ -498,7 +498,7 @@ pub struct SoundEntity {}
 
 impl Handler<Store> for SoundEntity {
     fn run(ctx: mut Ctx<Store>) ! Error {
-        let out = (try held(ctx.store.down.ids, mut ctx.r)) else { return }
+        let out = (try sound_held(ctx.store.down.ids, mut ctx.r)) else { return }
         ctx.to_client("entity_sound_effect", out)
     }
 }

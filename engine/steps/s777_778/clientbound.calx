@@ -14,7 +14,7 @@ import steps.s777_778.values.{END, next, particle, recipe_display, slot_display,
 import textures.alike.{sent_as}
 import types.cutting.{Cuts, item_set}
 import types.lpvec
-import types.sound.{held}
+import types.sound.{sound_held}
 import types.substitute.{note}
 import types.text.{NEW_FORM_FROM, copy_down, copy_newest, copy_optional_down}
 import types.text_packets.{chat_type}
@@ -593,7 +593,7 @@ pub struct Sound {}
 
 impl Handler<Store> for Sound {
     fn run(ctx: mut Ctx<Store>) ! Error {
-        let out = (try held(ctx.store.down.maps.ids, mut ctx.r)) else { return }
+        let out = (try sound_held(ctx.store.down.maps.ids, mut ctx.r)) else { return }
         ctx.to_client("sound_effect", out)
     }
 }
@@ -603,7 +603,7 @@ pub struct SoundEntity {}
 
 impl Handler<Store> for SoundEntity {
     fn run(ctx: mut Ctx<Store>) ! Error {
-        let out = (try held(ctx.store.down.maps.ids, mut ctx.r)) else { return }
+        let out = (try sound_held(ctx.store.down.maps.ids, mut ctx.r)) else { return }
         ctx.to_client("entity_sound_effect", out)
     }
 }

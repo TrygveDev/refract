@@ -36,7 +36,7 @@ pub fn heard(ids: Ids, r: mut Reader, w: mut Writer) -> bool ! Error {
 
 /// `sound_effect` and `entity_sound_effect` from 1.19.3 on: the event and the rest. None if the
 /// older game has nothing like it.
-pub fn held(ids: Ids, r: mut Reader) -> Writer? ! Error {
+pub fn sound_held(ids: Ids, r: mut Reader) -> Writer? ! Error {
     var w = Writer.new()
     if not (try heard(ids, mut r, mut w)) { return none }
     r.copy_rest_to(mut w)
