@@ -274,6 +274,7 @@ pub struct SetScore {}
 impl Texts for SetScore {
     fn copy(r: mut Reader, w: mut Writer, words: mut Words) ! Error {
         w.string(try r.string(MAX_STRING), MAX_STRING)
+        w.string(try r.string(MAX_STRING), MAX_STRING)
         w.varint(try r.varint())
         try copy_optional_down(mut r, mut w, mut words)
         try number_format(mut r, mut w, mut words)
