@@ -40,8 +40,10 @@ import nbt.tag.{Form, copy}
 import std.nbt.{Tag}
 import steps.s777_778.looks.{ItemLooks}
 import steps.s777_778.maps.{DISPENSE_BEHAVIOR, Maps, SILENT_777}
+import types.hashed.{Hashed}
 import types.parts.{Parts}
 import types.patch.{CUSTOM_DATA, ITEM_NAME, Patch}
+import types.substitute.{checked}
 import wire.{MAX_STRING, Reader, Writer, from_hex, to_hex}
 
 /// How deeply stacks may nest inside stacks. Vanilla sets no limit of its own; this one keeps a
@@ -51,8 +53,31 @@ const MAX_LIST: usize = 1048576
 
 // Data component types in 26.4's numbering (registry report).
 const TOOLTIP_DISPLAY: i32 = 18
+const BUNDLE_CONTENTS: i32 = 53
 const CONSUMABLE: i32 = 24
 const EQUIPPABLE: i32 = 32
+const WRITTEN_BOOK: i32 = 58
+const PROFILE: i32 = 73
+const CONTAINER: i32 = 78
+// What a stack is called by: custom_name, item_name, potion_contents, written_book_content, lodestone_tracker,
+// profile and base_color.
+const NAMING: [i32; 7] = [6, 9, 54, WRITTEN_BOOK, 70, PROFILE, 76]
+
+/// How many of the stacks in a closed box a game shows, by name and count. It only counts the others
+/// (`ItemContainerContents.addToTooltip` in 26.3, `ShulkerBoxBlock.appendHoverText` before 1.21.5).
+const LISTED: i32 = 5
+// The stack that stands for the others: a stone, which every version has, called "…".
+const STONE: i32 = 1
+const MAX_STACK: i32 = 64
+const MORE: [u8; 6] = [0x08, 0x00, 0x03, 0xe2, 0x80, 0xa6]
+
+/// What a game shows of a closed box, as the `container` component of the box.
+pub struct Closed {
+    /// Every stack in its slot, the first five with what names them, and nothing else of any.
+    pub listed: List<u8>
+    /// The first four, and one that stands for the others. The same as `listed` if there are no more than five.
+    pub brief: List<u8>
+}
 
 /// What an ID set (`HolderSet` on the wire) holds, which says which map its IDs go through.
 pub enum SetOf {
@@ -118,6 +143,12 @@ impl Items {
             if let (c, body) = looks.model(item) {
                 _ = patch.give(c, c, body)
             }
+            if let (c, body) = looks.dressed(item) {
+                var given = Reader.new(body.into_bytes())
+                var sent = Writer.new()
+                try self.component(c, mut given, mut sent, 0)
+                _ = patch.give(c, c, sent)
+            }
             try looks.wear(item, mut patch)
             if let (shown, name) = looks.goes_as(item) {
                 try patch.stand_for(self.maps.ids.from, item, Tag.String(name), named, kinds)
@@ -138,6 +169,9 @@ impl Items {
         }
         let back = real ?? (try patch.settle(self.maps.ids, item, mapped, named, kinds))
         if let (c, body) = looks.model(back) {
+            patch.take_back(c, body)
+        }
+        if let (c, body) = looks.dressed(back) {
             patch.take_back(c, body)
         }
         return back
@@ -168,38 +202,44 @@ impl Items {
     }
 
     /// `HashedSlot` from `container_click`: item, count, then component types with the hash of
-    /// each value, and removed types. The hashes are passed on as they are; a hash over a
-    /// component whose persistent form changed (the four above) won't match what the server
-    /// computes, and the server then sends the slot again, as it does for any mismatch. So it does for
-    /// a stand-in, whose real item is in its `custom_data`. Returns whether the stack has none.
+    /// each value, and removed types. `types.hashed` says what of it goes on. Returns whether the server
+    /// can check the stack.
     pub fn hashed(self, r: mut Reader, w: mut Writer) -> bool ! Error {
-        let item = try self.maps.item(try r.varint())
-        w.varint(item)
-        w.varint(try r.varint())
+        let item = try r.varint()
+        let count = try r.varint()
         let added = try r.count(MAX_LIST)
-        var body = Writer.new()
-        var kept = 0
-        var itself = true
+        var click = Hashed.new()
         for _ in 0usize..added {
             let kind = try r.varint()
             let hash = try r.i32()
-            itself = itself and (try self.maps.canon(kind)) != CUSTOM_DATA
-            if let k = try self.maps.component(kind) {
-                body.varint(k)
-                body.i32(hash)
-                kept += 1
+            if click.takes_mark(kind, hash, self.maps.ids.to) { continue }
+            let c = try self.maps.canon(kind)
+            if let k = try self.maps.component(kind) { click.add(k, hash, c == BUNDLE_CONTENTS or c == CUSTOM_DATA) }
+        }
+        var gone = Writer.new()
+        try self.removed(mut r, mut gone)
+        let mapped = try self.maps.item(item)
+        var real = checked(self.maps.ids.to, click.real, item)
+        // Some items go as another one for their look alone.
+        if let looks = self.looks {
+            if let meant = click.real {
+                if let (shown, _) = looks.goes_as(meant) {
+                    if shown == mapped { real = some(meant) }
+                }
             }
         }
-        w.varint(kept)
-        w.raw(body.into_bytes())
-        try self.removed(mut r, mut w)
-        return itself
+        // The server knows no marks, and every step has had its turn.
+        click.marks = []
+        return click.write(mut w, real ?? mapped, count, gone)
     }
 
-    /// The `Slot` that comes next, taken apart and otherwise as it is. None if it is empty.
-    pub fn split(self, r: mut Reader) -> Parts? ! Error {
+    /// The `Slot` that comes next, taken apart and otherwise as it is, and what a game shows of it if it is a
+    /// closed box. None if it is empty.
+    pub fn split(self, r: mut Reader) -> (Parts, Closed?)? ! Error {
         let count = try r.varint()
         if count <= 0 { return none }
+        var closed: Closed? = none
+        var unused = Writer.new()
         var stack = Parts { count: count, item: try r.varint(), added: [], removed: [] }
         let added = try r.count(MAX_LIST)
         let removed = try r.count(MAX_LIST)
@@ -207,14 +247,93 @@ impl Items {
             let kind = try r.varint()
             let c = try self.maps.canon(kind)
             let start = r.mark()
-            var unused = Writer.new()
-            try self.component(c, mut r, mut unused, 0)
+            if c == CONTAINER {
+                closed = some(try self.contents(mut r))
+            } else {
+                unused.clear()
+                try self.component(c, mut r, mut unused, 0)
+            }
             var body = Writer.new()
             r.copy_since(start, mut body)
             stack.added.push((kind, body.into_bytes()))
         }
         for _ in 0usize..removed { stack.removed.push(try r.varint()) }
-        return some(stack)
+        return some((stack, closed))
+    }
+
+    // Passes over a `container` component and gives what a game shows of it.
+    fn contents(self, r: mut Reader) -> Closed ! Error {
+        var w = Writer.new()
+        // The first four without the empty slots, and how many stacks there are.
+        var four = Writer.new()
+        var stacks = 0
+        // What `component` makes of what it passes over.
+        var unused = Writer.new()
+        for _ in 0usize..(try list(mut r, mut w)) {
+            if not (try present(mut r, mut w)) { continue }
+            stacks += 1
+            if stacks > LISTED {
+                try self.named(mut r, mut w, mut unused, false)
+                continue
+            }
+            var one = Writer.new()
+            try self.named(mut r, mut one, mut unused, true)
+            if stacks < LISTED {
+                four.present(true)
+                four.append(one)
+            }
+            w.append(one)
+        }
+        let listed = w.into_bytes()
+        if stacks <= LISTED { return Closed { listed: listed.copy(), brief: listed } }
+        var brief = Writer.new()
+        brief.varint(LISTED)
+        brief.append(four)
+        brief.present(true)
+        brief.varint(STONE)
+        brief.varint((stacks - LISTED + 1).min(MAX_STACK))
+        brief.varint(1)
+        brief.varint(0)
+        brief.varint(NAMING[0])
+        for b in MORE { brief.u8(b) }
+        return Closed { listed: listed, brief: brief.into_bytes() }
+    }
+
+    // An `ItemStackTemplate` with only what names it, if it is `shown`.
+    fn named(self, r: mut Reader, w: mut Writer, unused: mut Writer, shown: bool) ! Error {
+        _ = try varint(mut r, mut w)
+        _ = try varint(mut r, mut w)
+        let added = try r.count(MAX_LIST)
+        let removed = try r.count(MAX_LIST)
+        var kept = Writer.new()
+        var n = 0
+        for _ in 0usize..added {
+            let kind = try r.varint()
+            let c = try self.maps.canon(kind)
+            let start = r.mark()
+            unused.clear()
+            try self.component(c, mut r, mut unused, 0)
+            if not shown or not NAMING.contains(c) { continue }
+            kept.varint(kind)
+            n += 1
+            if c == WRITTEN_BOOK or c == PROFILE {
+                var whole = Writer.new()
+                r.copy_since(start, mut whole)
+                var one = Reader.new(whole.into_bytes())
+                if c == PROFILE { try called(mut one, mut kept) } else { try title(mut one, mut kept) }
+            } else {
+                r.copy_since(start, mut kept)
+            }
+        }
+        for _ in 0usize..removed { _ = try r.varint() }
+        w.varint(n)
+        w.varint(0)
+        w.append(kept)
+    }
+
+    /// Whether `kind` is the component with what is in a box.
+    pub fn holds(self, kind: i32) -> bool ! Error {
+        return (try self.maps.canon(kind)) == CONTAINER
     }
 
     /// `UntrustedSlot` from `set_creative_mode_slot`: a `Slot` whose component bodies each have a
@@ -314,10 +433,11 @@ impl Items {
     // The body of the component whose 26.4 ID is `c`.
     fn component(self, c: i32, r: mut Reader, w: mut Writer, depth: i32) ! Error {
         match c {
-            // custom_data, custom_name, item_name, intangible_projectile, dispense_behavior,
-            // map_decorations, debug_stick_state, bucket_entity_data, recipes, lock,
-            // container_loot
-            0 | 6 | 9 | 22 | DISPENSE_BEHAVIOR | 50 | 60 | 62 | 69 | 82 | 83 => try nbt(mut r, mut w),
+            // custom_data, intangible_projectile, dispense_behavior, map_decorations,
+            // debug_stick_state, recipes, lock, container_loot
+            0 | 22 | DISPENSE_BEHAVIOR | 50 | 60 | 69 | 82 | 83 => try nbt(mut r, mut w),
+            // custom_name, item_name, bucket_entity_data
+            6 | 9 | 62 => try self.text(mut r, mut w),
             // Numbers and IDs of registries that are the same on both sides (damage types,
             // enchantable, repair cost, rarity, dyes, map IDs, variants, block transformers,
             // pottery patterns...)
@@ -337,7 +457,7 @@ impl Items {
             11 => {
                 let n = try list(mut r, mut w)
                 for _ in 0usize..n {
-                    try nbt(mut r, mut w)
+                    try self.text(mut r, mut w)
                 }
             },
             // enchantments, stored_enchantments
@@ -366,7 +486,7 @@ impl Items {
                     _ = try varint(mut r, mut w)
                     // Display: 0 default, 1 hidden, 2 override with a text component.
                     if (try varint(mut r, mut w)) == 2 {
-                        try nbt(mut r, mut w)
+                        try self.text(mut r, mut w)
                     }
                 }
             },
@@ -563,19 +683,13 @@ impl Items {
                     }
                 }
             },
-            // written_book_content
-            58 => {
-                try string(mut r, mut w)
-                if try present(mut r, mut w) {
-                    try string(mut r, mut w)
-                }
-                try string(mut r, mut w)
-                _ = try varint(mut r, mut w)
+            WRITTEN_BOOK => {
+                try titled(mut r, mut w)
                 let n = try list(mut r, mut w)
                 for _ in 0usize..n {
-                    try nbt(mut r, mut w)
+                    try self.text(mut r, mut w)
                     if try present(mut r, mut w) {
-                        try nbt(mut r, mut w)
+                        try self.text(mut r, mut w)
                     }
                 }
                 try r.copy_to(mut w, 1usize)
@@ -588,12 +702,12 @@ impl Items {
             // entity_data: an entity type, then its data
             61 => {
                 w.varint(try self.maps.entity(try r.varint()))
-                try nbt(mut r, mut w)
+                try self.text(mut r, mut w)
             },
             // block_entity_data: a block entity type (the same on both sides), then its data
             63 => {
                 _ = try varint(mut r, mut w)
-                try nbt(mut r, mut w)
+                try self.text(mut r, mut w)
             },
             64 => try self.holder(mut r, mut w, Inline.Instrument),
             65 => try self.holder(mut r, mut w, Inline.TrimMaterial),
@@ -630,8 +744,7 @@ impl Items {
                     try self.optional_template(mut r, mut w, depth)
                 }
             },
-            // container
-            78 => {
+            CONTAINER => {
                 let n = try list(mut r, mut w)
                 for _ in 0usize..n {
                     try self.optional_template(mut r, mut w, depth)
@@ -649,7 +762,7 @@ impl Items {
             80 => {
                 let n = try list(mut r, mut w)
                 for _ in 0usize..n {
-                    try nbt(mut r, mut w)
+                    try self.text(mut r, mut w)
                     _ = try varint(mut r, mut w)
                     _ = try varint(mut r, mut w)
                 }
@@ -672,11 +785,11 @@ impl Items {
             // colour, the glow flag
             119 | 120 => {
                 for _ in 0..4 {
-                    try nbt(mut r, mut w)
+                    try self.text(mut r, mut w)
                 }
                 if try present(mut r, mut w) {
                     for _ in 0..4 {
-                        try nbt(mut r, mut w)
+                        try self.text(mut r, mut w)
                     }
                 }
                 _ = try varint(mut r, mut w)
@@ -684,6 +797,11 @@ impl Items {
             },
             _ => fail "data component {c} is not handled",
         }
+    }
+
+    // A text component, or data that may hold some.
+    fn text(self, r: mut Reader, w: mut Writer) ! Error {
+        try self.maps.text(mut r, mut w)
     }
 
     /// An ID set (`ByteBufCodecs.holderSet`): VarInt 0 and a tag name, or the entry count plus one
@@ -777,22 +895,22 @@ impl Items {
                 try self.sound(mut r, mut w)
                 try r.copy_to(mut w, 8usize)
                 _ = try varint(mut r, mut w)
-                try nbt(mut r, mut w)
+                try self.text(mut r, mut w)
             },
             Inline.Song => {
                 try self.sound(mut r, mut w)
-                try nbt(mut r, mut w)
+                try self.text(mut r, mut w)
                 try r.copy_to(mut w, 4usize)
                 _ = try varint(mut r, mut w)
             },
             Inline.TrimMaterial => {
                 // Palette ID and description (`TrimMaterial.DIRECT_STREAM_CODEC`, 26.4 jar).
                 try string(mut r, mut w)
-                try nbt(mut r, mut w)
+                try self.text(mut r, mut w)
             },
             Inline.TrimPattern => {
                 try string(mut r, mut w)
-                try nbt(mut r, mut w)
+                try self.text(mut r, mut w)
                 try r.copy_to(mut w, 1usize)
             },
             Inline.BannerPattern => {
@@ -804,10 +922,10 @@ impl Items {
                 _ = try varint(mut r, mut w)
                 try string(mut r, mut w)
                 if try present(mut r, mut w) {
-                    try nbt(mut r, mut w)
+                    try self.text(mut r, mut w)
                 }
                 if try present(mut r, mut w) {
-                    try nbt(mut r, mut w)
+                    try self.text(mut r, mut w)
                 }
             },
         }
@@ -958,20 +1076,49 @@ fn firework_explosion(r: mut Reader, w: mut Writer) ! Error {
     try r.copy_to(mut w, 2usize)
 }
 
-/// A `ResolvableProfile`: either a whole profile (true) or a partial one (false), then the skin
-/// patch. The `profile` component and the profile entity metadata carry it.
-pub fn profile(r: mut Reader, w: mut Writer) ! Error {
+// A written book up to its pages: its title, plain and filtered, its author and how often it was copied.
+fn titled(r: mut Reader, w: mut Writer) ! Error {
+    try string(mut r, mut w)
+    if try present(mut r, mut w) {
+        try string(mut r, mut w)
+    }
+    try string(mut r, mut w)
+    _ = try varint(mut r, mut w)
+}
+
+// A written book without pages.
+fn title(r: mut Reader, w: mut Writer) ! Error {
+    try titled(mut r, mut w)
+    w.varint(0)
+    w.bool(true)
+}
+
+// Whose profile it is.
+fn owner(r: mut Reader, w: mut Writer) ! Error {
     if try present(mut r, mut w) {
         try r.copy_to(mut w, 16usize)
         try string(mut r, mut w)
-    } else {
-        if try present(mut r, mut w) {
-            try string(mut r, mut w)
-        }
-        if try present(mut r, mut w) {
-            try r.copy_to(mut w, 16usize)
-        }
+        return
     }
+    if try present(mut r, mut w) {
+        try string(mut r, mut w)
+    }
+    if try present(mut r, mut w) {
+        try r.copy_to(mut w, 16usize)
+    }
+}
+
+// A profile without its skin.
+fn called(r: mut Reader, w: mut Writer) ! Error {
+    try owner(mut r, mut w)
+    w.varint(0)
+    for _ in 0..4 { w.present(false) }
+}
+
+/// A `ResolvableProfile`: either a whole profile (true) or a partial one (false), then the skin
+/// patch. The `profile` component and the profile entity metadata carry it.
+pub fn profile(r: mut Reader, w: mut Writer) ! Error {
+    try owner(mut r, mut w)
     let n = try list(mut r, mut w)
     for _ in 0usize..n {
         try string(mut r, mut w)
@@ -1067,8 +1214,10 @@ fn templates_inside_components_are_mapped() ! Error {
 
 @test
 fn hashed_and_untrusted_slots_go_up() ! Error {
-    // A hashed snowball with stored_enchantments (45 in 26.3) hashed, removing map_id (48).
-    assert((try run(up(), "ec08 01 01 2d 01020304 01 30".replace(" ", ""), 2)) == "8309 01 01 2e 01020304 01 31".replace(" ", ""))
+    // A hashed snowball with stored_enchantments (45 in 26.3) hashed, removing map_id (48): the item and the count.
+    assert((try run(up(), "ec08 01 01 2d 01020304 01 30".replace(" ", ""), 2)) == "8309 01 00 00".replace(" ", ""))
+    // With bundle_contents (52) instead it keeps them.
+    assert((try run(up(), "ec08 01 01 34 01020304 01 30".replace(" ", ""), 2)) == "8309 01 01 35 01020304 01 31".replace(" ", ""))
     // A creative stack: tooltip_display (18) gains split_lines, and its length grows by one.
     let lo = "01 ec08 01 00 12 03 00 01 0b".replace(" ", "")
     assert((try run(up(), lo, 3)) == "01 8309 01 00 12 04 01 00 01 0b".replace(" ", ""), try run(up(), lo, 3))
@@ -1082,6 +1231,66 @@ fn entity_types_and_effects_inside_components_are_mapped() ! Error {
     // that becomes slowness (1).
     let hi = "01010100 36 01 2e 00 01 28 00 c801 000000 00 00".replace(" ", "")
     assert((try run(down(), hi, 0)) == "01010100 35 01 10 00 01 01 00 c801 000000 00 00".replace(" ", ""), try run(down(), hi, 0))
+}
+
+// `n` stacks for a box: stone called "Rock" (6), with damage (3), in every second slot.
+fn stones(n: i32) -> List<u8> {
+    var w = Writer.new()
+    w.varint(n * 2)
+    for i in 0..n {
+        w.present(false)
+        w.raw(from_hex("0101{hex(i + 1)}0200060800 04526f636b0305".replace(" ", "")))
+    }
+    return w.into_bytes()
+}
+
+fn hex(n: i32) -> String {
+    var w = Writer.new()
+    w.varint(n)
+    return to_hex(w.into_bytes())
+}
+
+// What a game shows of a box with `body` in it.
+fn shut(items: Items, body: List<u8>) -> Closed ! Error {
+    var w = Writer.new()
+    for n in [1, 1, 1, 0, CONTAINER] { w.varint(n) }
+    w.raw(body)
+    var r = Reader.new(w.into_bytes())
+    let (stack, shown) = (try items.split(mut r)) else { fail "no stack" }
+    assert(r.left() == 0usize and stack.added.len() == 1usize and stack.added[0].1 == body)
+    return shown!
+}
+
+@test
+fn a_box_shows_what_a_game_shows_of_it() ! Error {
+    let items = down()
+    let rock = "0200060800 04526f636b0305".replace(" ", "")
+    let named = "0100060800 04526f636b".replace(" ", "")
+    // Every stack in its slot, five with their names.
+    var all = String("0e")
+    for i in 1..8 { all = "{all}000101{hex(i)}{if i <= 5 { named.copy() } else { String("0000") }}" }
+    let seven = try shut(items, stones(7))
+    assert(to_hex(seven.listed) == all, to_hex(seven.listed))
+    // Four stacks, and three more.
+    var brief = String("05")
+    for i in 1..5 { brief = "{brief}0101{hex(i)}{named}" }
+    assert(to_hex(seven.brief) == "{brief}0101030100060800 03e280a6".replace(" ", ""), to_hex(seven.brief))
+    // Five have room.
+    let five = try shut(items, stones(5))
+    assert(five.brief == five.listed)
+    assert(to_hex(stones(1)) == "02000101 01{rock}".replace(" ", ""))
+}
+
+@test
+fn a_book_and_a_head_in_a_box_go_without_pages_and_skin() ! Error {
+    // written_book_content (58) "T" by "A" with one page, and profile (73) of "Bo" with a property.
+    let book = "3a 01 54 00 01 41 00 01 08 0001 78 00 01"
+    let head = "49 00 01 02 426f 00 01 01 61 01 62 00 00 00 00 00"
+    let kept = "3a 01 54 00 01 41 00 00 01"
+    let skinless = "49 00 01 02 426f 00 00 00 00 00 00"
+    let body = from_hex("02 01 01 01 01 00 {book} 01 01 01 01 00 {head}".replace(" ", ""))
+    let shown = to_hex((try shut(down(), body)).listed)
+    assert(shown == "02 01 01 01 01 00 {kept} 01 01 01 01 00 {skinless}".replace(" ", ""), shown)
 }
 
 @test

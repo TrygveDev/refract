@@ -54,7 +54,7 @@
 ///
 /// **Later.** A large packet that can wait goes down a few steps in each call
 /// (`step.Ctx.to_client_later`, `later.calx`), in the `Output`s of the packets after it. So does what
-/// the server tells of the recipe book and of advancements (`IN_STAGES`).
+/// the server tells of its commands, the recipe book and advancements (`IN_STAGES`).
 ///
 /// **Failures.** Nothing a client or a server sends makes the engine panic or loop: IDs are
 /// checked against the tables, a handler that fails drops its packet and is reported in
@@ -69,6 +69,7 @@ import gen.packets.{packet_names}
 import hold.{Held, Kept}
 import later.{Late, Later, WORK}
 import mob_clicks.{FOLLOWED, Hands, MobClicks, mob_clicks}
+import mounts.{Mounts, Ride, mounts}
 import session.{Call, Effect, Instance, Io, Session}
 import settings.{Settings}
 import stand_ins.{StandIns, stand_ins}
@@ -76,7 +77,7 @@ import state.{Bound, Dir, Side, State, bound_name, client_side, state_name, stat
 import step.{Action, Hop, Names, Step, Unhandled, mistakes, resolve}
 import version.{CONFIGURATION_FROM, describe, index_in, path, step_name}
 import types.parts.{Parts}
-import whole.{Known, Packets, Whole, arrived, leaving, mend, noted, number, stack_packets}
+import whole.{Known, Packets, TRIP_WORK, Stack, Whole, arrived, leaving, mend, noted, number, stack_packets}
 import wire.{NO_LIMIT, Position, Reader, WireError, Writer}
 
 /// What a translator does about packets its chain doesn't handle.
@@ -194,8 +195,9 @@ fn compile(step: Step, dir: Dir, names: Names) -> StepHops {
 // The server's packets that go a few steps at a time from the start. `recipe_book_add` has every recipe a
 // player knows, 100 KB of them, and `advancements` one more for each: 400 KB when a player who knows them all
 // joins, which took over 20 ms through a long chain before s772_773 left out the hidden ones. A data pack's can
-// be as large. The others must not pass these.
-const IN_STAGES: [str; 5] = ["recipe_book_add", "recipe_book_remove", "recipe_book_settings", "advancements", "select_advancement_tab"]
+// be as large. An operator's `declare_commands` is 35 KB and took 4 ms on the way to 1.8. The others must not
+// pass these.
+const IN_STAGES: [str; 6] = ["declare_commands", "recipe_book_add", "recipe_book_remove", "recipe_book_settings", "advancements", "select_advancement_tab"]
 
 struct Routes {
     dir: Dir
@@ -216,6 +218,8 @@ struct Routes {
     clicks: MobClicks?
     // The IDs of `IN_STAGES` in play on the server's side.
     in_stages: List<i32>
+    // The mounts the client can't move, if there are any.
+    mounts: Mounts?
     unhandled: List<Unhandled>
     stubs: List<String>
 }
@@ -482,7 +486,7 @@ impl Atlas {
         }
         let back = table_index(State.Play, Bound.Serverbound)
         let top = nodes.len() - 1usize
-        var stacks = stack_packets(client, server, nodes[top].value.names[play], nodes[top].value.names[back], nodes[0].value.names[play], nodes[0].value.names[back])
+        var stacks = stack_packets(client, server, steps.len(), nodes[top].value.names[play], nodes[top].value.names[back], nodes[0].value.names[play], nodes[0].value.names[back])
         if let p = stacks {
             if fast[play][usize.wrap(p.slot)] >= 0 {
                 // No step changes a stack.
@@ -512,7 +516,13 @@ impl Atlas {
                 if let at = nodes[0].value.names[back].position(|n| n == name) { fast[back][at] = -1 }
             }
         }
-        let routes = Shared(Routes { dir: dir, nodes: nodes, steps: steps, fast: fast, stand_ins: mobs, stacks: stacks, dig_speeds: digs, clicks: clicks, in_stages: in_stages, unhandled: missing, stubs: stubs })
+        let ridden = mounts(client, nodes[nodes.len() - 1usize].value.names[play])
+        if let m = ridden {
+            for id in [m.login, m.passengers] {
+                fast[play][usize.wrap(id)] = -1
+            }
+        }
+        let routes = Shared(Routes { dir: dir, nodes: nodes, steps: steps, fast: fast, stand_ins: mobs, stacks: stacks, dig_speeds: digs, clicks: clicks, mounts: ridden, in_stages: in_stages, unhandled: missing, stubs: stubs })
         self.route_keys.push(key)
         self.routes.push(routes.copy())
         return routes
@@ -628,6 +638,9 @@ pub struct Output {
     /// client what `textures.theirs.left_message` makes of each, as a packet of the server's. A host that can't
     /// look leaves them, and the client then keeps the usual stand-ins.
     pub packs: List<String>
+    /// If set, whether the server has to move what the player rides from now on, because the client
+    /// can't (`mounts.calx`). It doesn't until the first time.
+    pub steers: bool?
     pub problems: List<Problem>
 }
 
@@ -635,7 +648,7 @@ impl Output {
     pub fn new() -> Output {
         return Output {
             bytes: [], to_client: [], to_server: [], close: none, asks: [], recall: false, remember: none, around: [],
-            digs: [], packs: [], problems: [],
+            digs: [], packs: [], steers: none, problems: [],
         }
     }
 
@@ -651,6 +664,7 @@ impl Output {
         self.around.clear()
         self.digs.clear()
         self.packs.clear()
+        self.steers = none
         self.problems.clear()
     }
 
@@ -702,6 +716,15 @@ pub struct Stats {
 
 // What the dispatcher needs to know about one hop, copied out of the shared tables so that
 // nothing borrowed from them is held while handlers run.
+// A stack on its way to the client that can need a note (`whole`).
+struct Going {
+    // Where it is in the packet.
+    start: usize
+    end: usize
+    stack: Stack
+    key: i64
+}
+
 struct HopInfo {
     action: Action
     login_codec: bool
@@ -754,6 +777,7 @@ pub struct Translator {
     diagnosing: bool
     // The mobs the client has a stand-in for, by entity ID (`StandIns.follow_up`).
     known: Map<i32, i32>
+    ride: Ride = Ride {}
     held: Held? = none
     // Large packets on their way to the client, and the work left for them while one is in hand.
     later: Later
@@ -1040,7 +1064,8 @@ impl Translator {
             }
             let watched = self.watch_hands(id, body)
             let sent = self.note_stacks(entry, id, watched)
-            self.deliver_watched(entry, id, sent, mut out)
+            let same = self.follow_ride(id, sent, mut out)
+            self.deliver_watched(entry, id, same, mut out)
         } else {
             let first = out.to_server.len()
             self.deliver(entry, way, id, body, 0, mut out)
@@ -1085,6 +1110,10 @@ impl Translator {
         let head = try p.head(id, mut r, mut w)
         let routes = self.routes.copy()
         if id == p.items { self.hands.fills(head.window, i32.wrap(head.count) - 1) }
+        let first = r.mark()
+        var stacks: List<Going> = []
+        // What is in all the boxes together, in bytes and in stacks.
+        var (bytes, inside) = (0usize, 0usize)
         for i in 0usize..head.count {
             let start = r.mark()
             let may = try p.may_lose(mut r)
@@ -1092,37 +1121,52 @@ impl Translator {
                 self.whole = some(try Whole.new(p, self.routes.value.nodes[entry - 1usize].value.protocol, self.routes.value.nodes[1].value.protocol))
             }
             let next = try self.read_stack(mut r)
-            if let clicks = routes.value.clicks { clicks.put(mut self.hands, head.window, head.first + i32.wrap(i), next) }
-            let stack = next else {
-                r.copy_since(start, mut w)
-                continue
+            if let clicks = routes.value.clicks {
+                let slot = head.first + i32.wrap(i)
+                if let held = next { clicks.fill(mut self.hands, head.window, slot, held.parts) } else { self.hands.empty(head.window, slot) }
             }
-            let key = if may { number(stack) } else { none }
-            if let k = key {
-                if (try self.loses(entry, p, k, stack)) {
-                    (try noted(stack, k)).write(mut w, false)
-                    continue
-                }
-            }
-            r.copy_since(start, mut w)
+            let stack = next else continue
+            let key = (if may { number(stack.parts) } else { none }) else continue
+            bytes += stack.bytes
+            inside += stack.inside
+            stacks.push(Going { start: start, end: r.mark(), stack: stack, key: key })
+        }
+        r.seek(first)
+        let boxes = p.boxes(bytes, inside)
+        var trips = TRIP_WORK
+        for one in stacks {
+            if not (try self.loses(entry, p, one, mut trips)) { continue }
+            let before = one.start - r.mark()
+            try r.copy_to(mut w, before)
+            (try noted(one.stack.shown(boxes), one.key)).write(mut w, false)
+            r.seek(one.end)
         }
         r.copy_rest_to(mut w)
     }
 
-    fn read_stack(self, r: mut Reader) -> Parts? ! Error {
+    fn read_stack(self, r: mut Reader) -> Stack? ! Error {
         let whole = self.whole else return none
         return try whole.read(mut r)
     }
 
-    // Whether the client can't give `stack` back as it is.
-    fn loses(mut self, entry: usize, p: Packets, key: i64, stack: Parts) -> bool ! Error {
+    // Whether the client can't give a stack back as it is. `trips` is what the trips of this call may still
+    // cost. A stack without components takes its own whatever is left: it is small, and with a note it
+    // wouldn't go on one pile with the same item from the creative menu.
+    fn loses(mut self, entry: usize, p: Packets, one: Going, trips: mut usize) -> bool ! Error {
+        let box = one.stack.box
         var known = self.whole.take() else return false
-        var found = known.known(key, stack)
+        var found = known.known(one.key, one.stack.parts)
+        if found == Known.New and (box != none or (p.trip(one.stack.parts) > trips and one.stack.parts.size() > 0usize)) {
+            if box == none { trips = 0usize }
+            known.keep(one.key, one.stack.parts.whole(), box)
+            found = Known.Loses
+        }
         self.whole = some(known)
         if found == Known.New {
-            let back = (try self.trip(entry, p, try noted(stack, key))) else return false
+            trips -= p.trip(one.stack.parts).min(trips)
+            let back = (try self.trip(entry, p, try noted(one.stack.parts, one.key))) else return false
             var learner = self.whole.take() else return false
-            found = learner.learn(key, stack.whole(), back)
+            found = learner.learn(one.key, one.stack.parts.whole(), back)
             self.whole = some(learner)
         }
         return found == Known.Loses
@@ -1160,19 +1204,35 @@ impl Translator {
 
     // Gives the stack the client puts in a slot back what its game couldn't keep. The packets to the server
     // from `first` on came of the client's packet `id`.
-    fn mend_stacks(self, id: i32, first: usize, out: mut Output) {
+    fn mend_stacks(mut self, id: i32, first: usize, out: mut Output) {
         let routes = self.routes.copy()
         let p = routes.value.stacks else return
         if id != p.given or self.session.state(0usize, Bound.Serverbound) != State.Play { return }
         for i in first..out.to_server.len() {
             if out.to_server[i].id != p.creative { continue }
             // One that can't be read is the server's to refuse.
+            if let err(_) = self.catch_up(p, out.body(out.to_server[i])) { continue }
             if let ok(some(mended)) = mend(self.whole, out.body(out.to_server[i])) {
                 let start = out.bytes.len()
                 out.bytes.extend(mended)
                 out.to_server[i] = Packet { id: p.creative, start: start, end: out.bytes.len() }
             }
         }
+    }
+
+    fn waiting(self, body: List<u8>) -> (i64, Parts)? ! Error {
+        let whole = self.whole else return none
+        return try whole.waiting(body)
+    }
+
+    // Sends the stack the client hands back on the trip it was sent without, if it was.
+    fn catch_up(mut self, p: Packets, body: List<u8>) ! Error {
+        let (key, stack) = (try self.waiting(body)) else return
+        let entry = self.entry(Bound.Clientbound)
+        let back = (try self.trip(entry, p, try noted(stack, key))) else return
+        var learner = self.whole.take() else return
+        learner.arrived(key, back)
+        self.whole = some(learner)
     }
 
     // Delivers a play packet from the server, with what it changes of the speed the client digs at.
@@ -1200,8 +1260,23 @@ impl Translator {
         if let at = told.ask { out.digs.push(at) }
     }
 
+    // Tells the host when the server has to move what the player rides. Gives the body back.
+    fn follow_ride(mut self, id: i32, body: own List<u8>, out: mut Output) -> List<u8> {
+        let routes = self.routes.copy()
+        let ridden = routes.value.mounts else return body
+        if not ridden.watches(id) {
+            return body
+        }
+        var r = Reader.new(body)
+        // A packet that can't be read is reported by the step that reads it.
+        if let ok(found) = ridden.follow(mut self.ride, self.known, id, mut r) {
+            out.steers = found ?? out.steers
+        }
+        return r.into_bytes()
+    }
+
     // Delivers a play packet from the server, and after it the name of the mob it spawns if the
-    // client only has a stand-in for that mob.
+    // client only has a stand-in for that mob, and the hearts of a mount.
     fn deliver_named(mut self, entry: usize, id: i32, body: own List<u8>, out: mut Output) {
         let routes = self.routes.copy()
         let mobs = routes.value.stand_ins else {
@@ -1214,13 +1289,13 @@ impl Translator {
         }
         var r = Reader.new(body)
         // A packet that can't be read is reported by the step that reads it.
-        let name = match mobs.follow_up(mut self.known, id, mut r) {
+        let more = match mobs.follow_up(mut self.known, id, mut r) {
             ok(found) => found,
-            err(_) => none,
+            err(_) => List<(i32, List<u8>)>(),
         }
         self.deliver(entry, Bound.Clientbound, id, r.into_bytes(), 0, mut out)
-        if let metadata = name {
-            self.deliver(entry, Bound.Clientbound, mobs.metadata, metadata, 0, mut out)
+        for (next, content) in more {
+            self.deliver(entry, Bound.Clientbound, next, content.copy(), 0, mut out)
         }
     }
 

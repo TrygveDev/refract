@@ -4,13 +4,13 @@
 // client sends them, so a stage does not depend on what mineflayer happens to do.
 import { createRequire } from 'node:module'
 import { setTimeout as sleep } from 'node:timers/promises'
-import { droppedItem, entityName, prepareRegistry, traceClient, watchParser } from '../bot.js'
+import { correctPackets, droppedItem, entityName, prepareRegistry, traceClient, watchParser } from '../bot.js'
 import { clientLibrary, loadVersion } from '../versions.js'
 import { consoleLiftFor } from '../lift.js'
 import { predictClick } from './clicks.js'
 import { blockNames } from './compare.js'
 import { OwnScreen, Screens, craftsItself, dragClicks, localResult, predictDrag, predictIn } from './menu.js'
-import { isEmpty } from './items.js'
+import { isEmpty, tellable } from './items.js'
 import { BlockPredictions } from './predictions.js'
 import { RecipeBook } from './recipe-book.js'
 import { shownText } from './text.js'
@@ -111,6 +111,7 @@ export class MineflayerDriver {
     if (lib.derived) options.protocolVersion = lib.announce
     this.Item = require('prismarine-item')(bot.registry)
     const client = this.wire = bot._client
+    correctPackets(client, protocol)
     let versionData = null
     try { versionData = loadVersion(protocol) } catch {}
     const watch = state => watchParser(client.deserializer, { versionData, state }, report.parseErrors)
@@ -157,6 +158,8 @@ export class MineflayerDriver {
   }
 
   observe (name, data) {
+    // The data of 1.20.6 and 1.21.1 reads the window as unsigned, so -1, the cursor, came as 255.
+    if (name === 'set_slot' && data.windowId > 127) data = { ...data, windowId: data.windowId - 256 }
     for (const t of shownText(name, data)) this.texts.push(t)
     if (name === 'declare_recipes') this.recipes = data
     this.book.observe(name, data)
@@ -233,7 +236,10 @@ export class MineflayerDriver {
 
   lookAt (pos, dy = 0.5) { return this.bot.lookAt(this.toClient(pos).offset(0.5, dy, 0.5), true) }
 
-  /** Digs as a client does: start, a swing each tick, then the finish and its own removal. */
+  /**
+   * Digs as a client does: start, a swing each tick, then the finish and its own removal. The game adds up its
+   * progress tick by tick, so an effect that comes during the dig counts from then on.
+   */
   async dig (pos, { face = 1, ms }) {
     const at = this.toClient(pos)
     await this.lookAt(pos)
@@ -241,9 +247,14 @@ export class MineflayerDriver {
     this.action(0, at, face, sequence)
     this.bot.swingArm()
     if (ms > 0) {
-      const end = Date.now() + ms
-      while (Date.now() < end) {
-        await sleep(Math.min(50, Math.max(1, end - Date.now())))
+      const first = this.digMs(pos)
+      let last = Date.now()
+      for (let left = ms; left > 0;) {
+        const now = this.digMs(pos)
+        const speed = first > 0 && now > 0 && Number.isFinite(first / now) ? first / now : 1
+        await sleep(Math.min(50, Math.max(1, left / speed)))
+        left -= (Date.now() - last) * speed
+        last = Date.now()
         this.alive()
         this.bot.swingArm()
       }
@@ -305,7 +316,7 @@ export class MineflayerDriver {
     } else {
       packet.changedSlots = Object.entries(next.slots).map(([n, stack]) => ({ location: Number(n), item: wire(stack) }))
       packet.cursorItem = wire(next.cursor)
-      if (protocol >= 756) packet.stateId = screen?.stateId ?? this.stateId
+      if (protocol >= 756) packet.stateId = tellable(protocol, [next.cursor, ...Object.values(next.slots)]) ? screen?.stateId ?? this.stateId : -1
     }
     this.write('window_click', packet)
   }

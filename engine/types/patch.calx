@@ -9,7 +9,7 @@ module types.patch
 import nbt.tag.{Form, read, write}
 import std.nbt.{Tag}
 import types.ids.{Ids}
-import types.substitute.{checked, rarity_color, fields_of, limit, put_mark, stand_in, take_mark, wear_back, wear_down}
+import types.substitute.{checked, rarity_color, fields_of, limit, marks, put_mark, stand_in, take_mark, wear_back, wear_down}
 import wire.{Reader, Writer, from_hex, to_hex}
 import words.lookup.{Known, find}
 
@@ -29,7 +29,8 @@ pub const ITEM_MODEL: i32 = 10
 pub const ATTRIBUTE_MODIFIERS: i32 = 16
 pub const CUSTOM_MODEL_DATA: i32 = 17
 pub const TOOLTIP_DISPLAY: i32 = 18
-const LOOKED_AT: [i32; 7] = [MAX_DAMAGE, DAMAGE, UNBREAKABLE, ITEM_MODEL, ATTRIBUTE_MODIFIERS, CUSTOM_MODEL_DATA, TOOLTIP_DISPLAY]
+pub const EQUIPPABLE: i32 = 32
+const LOOKED_AT: [i32; 8] = [MAX_DAMAGE, DAMAGE, UNBREAKABLE, ITEM_MODEL, ATTRIBUTE_MODIFIERS, CUSTOM_MODEL_DATA, TOOLTIP_DISPLAY, EQUIPPABLE]
 
 /// A component patch as it is written, with what a stand-in's mark and name need to know of it.
 pub struct Patch {
@@ -52,6 +53,8 @@ pub struct Patch {
     // The stack says itself how rare it is, and the client reads that.
     own_rarity: bool = false
     enchanted: bool = false
+    /// It is a bundle with something in it. The codec sets this.
+    pub filled: bool = false
     // The stack has a name of its own, or takes the item's away.
     has_name: bool
 }
@@ -240,6 +243,11 @@ impl Patch {
         var fields = try self.custom_data()
         let (real, _) = take_mark(mut fields, hi) else return none
         return some(real)
+    }
+
+    /// The marks the stack still has, for steps further up (`substitute.marks`).
+    pub fn marks_left(self) -> List<(i32, i32)> ! Error {
+        return if self.data == none { [] } else { marks(try self.custom_data()) }
     }
 
     /// Takes the mark off, with the name if it came with one, and gives what `marked` does.

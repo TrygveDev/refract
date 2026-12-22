@@ -35,6 +35,13 @@ export function isEmpty (raw) {
 }
 
 /**
+ * Whether a click can say what these stacks are. Mojang's client sends a checksum for each component since 1.21.5, and the bots
+ * know none. Up to 26.3 Refract sees to it (`types.hashed`). From 26.4 on the server compares them, and what it sends for a
+ * wrong one can come after the stack was put down, so with one of these a bot asks for the whole window (no server has state -1).
+ */
+export const tellable = (protocol, stacks) => protocol < 778 || stacks.every(s => isEmpty(s) || !(s.components?.length || s.removeComponents?.length))
+
+/**
  * A wire stack as the client reads it: `{ id, name, count, damage, customName, itemName, lore, badText }`.
  * `itemName` is the component 1.20.5 added: shown where there is no custom name, and not in italics.
  * `badText` lists names or lore in a format this version does not use, such as JSON shown as
