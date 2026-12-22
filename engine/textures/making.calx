@@ -1,0 +1,565 @@
+/// Makes the resource packs on a server, in steps small enough for a call of a plugin, and so that none of it is lost when
+/// a step is. `recipe` knows what the packs are made of. Here is only what comes after what.
+///
+/// Each step is a call the server makes with the answer to the one before: list the folder, fetch the parts of Minecraft's
+/// client, change the few files that need it, put the packs together, and have every pack served. A step asks for all it needs in one
+/// go, such as to add to a pack and to read the source again, since the server does them in that order.
+///
+/// A server drops a call that takes too long, and skips one when a tick has no time left. Then nothing the step did
+/// has happened: not what it asked for, and not what it remembered. So what is remembered always says how far the packs are, and
+/// `waits` says which answer comes next. `look` is called about once a second. If nothing has moved for a while it asks for that answer again, and
+/// the step that was lost is taken again, a smaller one this time. An answer that comes twice is used once.
+module textures.making
+
+import textures.recipe.{UNIT, recipe}
+
+/// Something the server does meanwhile. Files are done in the order they were asked for.
+pub enum Ask {
+    /// The names in the folder, one on each line.
+    List
+    Read(String)
+    Write(String, List<u8>)
+    Append(String, List<u8>)
+    Delete(String)
+    /// A part of Minecraft's client.
+    Fetch(usize)
+    /// Pack such and such, for the players' games to fetch.
+    Serve(usize)
+}
+
+/// What came of it.
+pub struct Answer {
+    pub ok: bool = false
+    /// Why not.
+    pub error: String = String()
+    pub data: List<u8> = List<u8>()
+    /// What a web server answered.
+    pub status: i32 = 0
+    /// The SHA-1 of the pack that is served now.
+    pub sha1: String = String()
+}
+
+/// The server, and what the packs are made of.
+pub interface Host {
+    /// Whether what it is told to remember is there in the next call. If not, everything still happens, but nothing is taken
+    /// again.
+    fn keeps(self) -> bool
+    fn recall(self, key: str) -> u64
+    fn remember(mut self, key: str, value: u64)
+    /// The answer comes to `took` with `number`.
+    fn ask(mut self, what: own Ask, number: u32) ! Error
+    /// Stops serving a pack.
+    fn withdraw(mut self, pack: usize)
+    fn say(mut self, line: String)
+    fn warn(mut self, line: String)
+    /// No more calls of `look`.
+    fn rest(mut self)
+
+    fn packs(self) -> usize
+    fn sha1(self, pack: usize) -> String
+    fn parts(self) -> usize
+    fn take(self, part: usize, body: List<u8>) -> List<u8> ! Error
+    fn change(self, from: usize, room: usize, source: List<u8>) -> (List<u8>, usize?) ! Error
+}
+
+pub const FOLDER: str = "textures"
+/// What all packs are made of: only there meanwhile.
+const SOURCE: str = "textures/source.bin"
+/// What Refract 0.2 left behind if it was stopped meanwhile.
+const HALF: str = "half.bin"
+
+/// The numbers that go with what is asked for: this, 4 bits for the run, 4 for the step the answer is for, and 16 for the place.
+pub const STEP: u32 = 0x54000000
+// The place is 1 when the packs have been made, and 0 before.
+const LISTED: u32 = 1
+// The place is a part.
+const FETCHED: u32 = 2
+// The place is the first file to change.
+const CHANGING: u32 = 3
+// The place is a pack times `UNITS`, and how many `UNIT`s into it.
+const PACKING: u32 = 4
+// The place is a pack. Nothing waits for these two, or for the next.
+const SERVED: u32 = 5
+const WRITTEN: u32 = 6
+const GONE: u32 = 7
+const UNITS: usize = 1024
+
+/// How much a step does, as `recipe` counts it: some 130,000 loop turns, a third of a millisecond here. Each time a step is lost the next
+/// ones do a quarter of that.
+const ROOM: usize = 2400
+
+/// How many looks in a row may find everything where it was before the answer is asked for again. A fetch and the serving go through
+/// other hands and can take longer. If the first answer comes after all, it is as good.
+const PATIENCE: u64 = 3
+const PATIENCE_OUTSIDE: u64 = 10
+/// Calcite turns a plugin off after five faults in a minute. A lost step may have been one, so there are at most `ASKS` new tries in so many looks.
+const MINUTE: u64 = 60
+/// How many tries one step gets.
+const TRIES: u64 = 6
+/// How often a fetch is tried again that failed, after 1, 2, 4 and 8 looks.
+const FETCHES: u64 = 4
+/// How often a pack is made again that came out wrong.
+const AGAIN: u64 = 2
+
+/// What is remembered from one call to the next, each under a name of its own.
+struct Now {
+    /// 0 if the server remembers nothing, and then so is all the rest.
+    run: u64 = 0
+    /// The number whose answer comes next, or 0 when only the serving is left.
+    waits: u64 = 0
+    /// Whether it has come to an end, good or bad.
+    over: u64 = 0
+    /// One bit for each pack: made, asked to be served, and served. And made by this server since it started.
+    made: u64 = 0
+    asked: u64 = 0
+    served: u64 = 0
+    ours: u64 = 0
+    /// Packs that came out wrong.
+    wrong: u64 = 0
+    /// Goes up with each step.
+    beat: u64 = 0
+    /// What it was at the last look, the looks so far, and the look at which it last moved.
+    seen: u64 = 0
+    looks: u64 = 0
+    moved: u64 = 0
+    /// Steps lost: all, in a row, and at which look the last two were.
+    lost: u64 = 0
+    row: u64 = 0
+    last: u64 = 0
+    before: u64 = 0
+    /// Fetches that failed in a row, and the look at which to try again.
+    failed: u64 = 0
+    retry: u64 = 0
+}
+
+fn read<H: Host>(h: H) -> Now {
+    return Now {
+        run: h.recall("textures_run"),
+        waits: h.recall("textures_waits"),
+        over: h.recall("textures_over"),
+        made: h.recall("textures_made"),
+        asked: h.recall("textures_asked"),
+        served: h.recall("textures_served"),
+        ours: h.recall("textures_ours"),
+        wrong: h.recall("textures_wrong"),
+        beat: h.recall("textures_beat"),
+        seen: h.recall("textures_seen"),
+        looks: h.recall("textures_looks"),
+        moved: h.recall("textures_moved"),
+        lost: h.recall("textures_lost"),
+        row: h.recall("textures_row"),
+        last: h.recall("textures_last"),
+        before: h.recall("textures_before"),
+        failed: h.recall("textures_failed"),
+        retry: h.recall("textures_retry"),
+    }
+}
+
+fn keep<H: Host>(h: mut H, now: Now) {
+    if not h.keeps() {
+        return
+    }
+    h.remember("textures_run", now.run)
+    h.remember("textures_waits", now.waits)
+    h.remember("textures_over", now.over)
+    h.remember("textures_made", now.made)
+    h.remember("textures_asked", now.asked)
+    h.remember("textures_served", now.served)
+    h.remember("textures_ours", now.ours)
+    h.remember("textures_wrong", now.wrong)
+    h.remember("textures_beat", now.beat)
+    h.remember("textures_seen", now.seen)
+    h.remember("textures_looks", now.looks)
+    h.remember("textures_moved", now.moved)
+    h.remember("textures_lost", now.lost)
+    h.remember("textures_row", now.row)
+    h.remember("textures_last", now.last)
+    h.remember("textures_before", now.before)
+    h.remember("textures_failed", now.failed)
+    h.remember("textures_retry", now.retry)
+}
+
+fn bit(pack: usize) -> u64 {
+    return 1u64 << u32.wrap(pack)
+}
+
+impl Now {
+    fn number(self, step: u32, place: usize) -> u32 {
+        return STEP | (u32.wrap(self.run & 0xF) << 20) | (step << 16) | u32.wrap(place)
+    }
+
+    // The first pack from `from` on that isn't made.
+    fn missing(self, from: usize, packs: usize) -> usize? {
+        for i in from..packs {
+            if self.made & bit(i) == 0 {
+                return some(i)
+            }
+        }
+        return none
+    }
+
+    fn room(self) -> usize {
+        return (ROOM >> u32.wrap((self.lost * 2).min(16))).max(1)
+    }
+}
+
+/// Every pack of `packs`.
+fn all(packs: usize) -> u64 {
+    return if packs == 64 { u64.MAX } else { bit(packs) - 1 }
+}
+
+fn file_name<H: Host>(h: H, pack: usize) -> String {
+    return "{h.sha1(pack)}.zip"
+}
+
+/// Where a pack is in the plugin's files.
+pub fn path_of(sha1: String) -> String {
+    return "{FOLDER}/{sha1}.zip"
+}
+
+/// Begins, when the server starts. What an earlier start still had under way is left alone.
+pub fn start<H: Host>(h: mut H) {
+    var now = Now { run: h.recall("textures_run") }
+    begin(mut h, mut now)
+    keep(mut h, now)
+}
+
+fn begin<H: Host>(h: mut H, now: mut Now) {
+    if h.keeps() {
+        now.run += 1
+    }
+    // What was asked in the last run isn't listened to in this one.
+    now.asked = now.served
+    now.failed = 0
+    now.retry = 0
+    if let err(e) = go(mut h, mut now, LISTED, 0) {
+        end(mut h, mut now, e.message())
+    }
+}
+
+// Asks for what the next step needs.
+fn go<H: Host>(h: mut H, now: mut Now, step: u32, place: usize) ! Error {
+    let number = now.number(step, place)
+    now.waits = u64(number)
+    try h.ask(match step {
+        LISTED => Ask.List,
+        FETCHED => Ask.Fetch(place),
+        _ => Ask.Read(SOURCE),
+    }, number)
+}
+
+/// Ends it, with a line in the log that says why.
+pub fn give_up<H: Host>(h: mut H, why: String) {
+    var now = read(h)
+    end(mut h, mut now, why)
+    keep(mut h, now)
+}
+
+fn end<H: Host>(h: mut H, now: mut Now, why: String) {
+    if now.over != 0 {
+        return
+    }
+    let some_have_theirs = now.served != 0
+    now.over = 1
+    now.waits = 0
+    h.rest()
+    if let err(_) = h.ask(Ask.Delete(SOURCE), now.number(GONE, 0)) { now.over = 1 }
+    h.warn("No newer textures for {if some_have_theirs { "some " } else { "" }}players on older versions, who see stand-ins: {why}. Refract tries again when the server starts")
+}
+
+/// Takes the answer to what was asked with `number`, and goes on from there. False if that is none of this module's numbers.
+pub fn took<H: Host>(h: mut H, number: u32, answer: Answer) -> bool {
+    if number & 0xFF000000 != STEP {
+        return false
+    }
+    var now = read(h)
+    if now.over != 0 or (number >> 20) & 0xF != u32.wrap(now.run & 0xF) {
+        return true
+    }
+    if let err(e) = go_on(mut h, mut now, number, answer) {
+        end(mut h, mut now, e.message())
+    }
+    keep(mut h, now)
+    return true
+}
+
+fn go_on<H: Host>(h: mut H, now: mut Now, number: u32, answer: Answer) ! Error {
+    let place = usize(number & 0xFFFF)
+    let what = (number >> 16) & 0xF
+    match what {
+        GONE => return,
+        WRITTEN => {
+            try went(answer, "written")
+            return
+        },
+        SERVED => {
+            now.beat += 1
+            try served(mut h, mut now, place, answer)
+            return
+        },
+        _ => {},
+    }
+    if h.keeps() and u64(number) != now.waits {
+        return
+    }
+    now.beat += 1
+    match what {
+        LISTED => try listed(mut h, mut now, place == 1, answer),
+        FETCHED => try fetched(mut h, mut now, place, answer),
+        CHANGING => try changing(mut h, mut now, place, answer),
+        PACKING => try packing(mut h, mut now, place / UNITS, place % UNITS * UNIT, answer),
+        _ => {},
+    }
+}
+
+// Whether a file could be read or written.
+fn went(answer: Answer, as_asked: str) ! Error {
+    if not answer.ok {
+        fail "plugins/refract/files can't be {as_asked}: {answer.error}"
+    }
+}
+
+// What is in the folder that an older Refract made and nobody needs now: only files named as packs are, by a SHA-1.
+fn stale(there: List<String>, wanted: List<String>) -> List<String> {
+    var out = List<String>()
+    for name in there {
+        let named = name.len() == 44usize and name.ends_with(".zip") and name[..40].to_bytes().all(|b| (b >= b'0' and b <= b'9') or (b >= b'a' and b <= b'f'))
+        if name == HALF or (named and not wanted.contains(name)) {
+            out.push(name.copy())
+        }
+    }
+    return out
+}
+
+fn listed<H: Host>(h: mut H, now: mut Now, finished: bool, answer: Answer) ! Error {
+    let packs = h.packs()
+    if finished {
+        if not h.keeps() {
+            now.made = all(packs)
+        }
+    } else {
+        // A folder that isn't there yet can't be listed.
+        let text = if answer.ok { String.from_utf8(answer.data.copy()) ?? String() } else { String() }
+        let there = text.split("\n")
+        var wanted = List<String>()
+        now.made = 0
+        for i in 0usize..packs {
+            wanted.push(file_name(h, i))
+            if there.contains(wanted[i]) {
+                now.made |= bit(i)
+            }
+        }
+        for name in stale(there, wanted) {
+            try h.ask(Ask.Delete("{FOLDER}/{name}"), now.number(GONE, 0))
+        }
+        if not h.keeps() and now.made != all(packs) {
+            // Nobody would know which are left to make.
+            now.made = 0
+        }
+    }
+    try serve(mut h, mut now)
+    let first = now.missing(0, packs) else {
+        now.waits = 0
+        return
+    }
+    if finished {
+        // One of them was damaged. What they are made of is still there.
+        try go(mut h, mut now, PACKING, first * UNITS)
+        return
+    }
+    try go(mut h, mut now, FETCHED, 0)
+}
+
+// Has the packs served that are made and not served yet.
+fn serve<H: Host>(h: mut H, now: mut Now) ! Error {
+    for i in 0usize..h.packs() {
+        if now.made & ~now.asked & bit(i) == 0 {
+            continue
+        }
+        now.asked |= bit(i)
+        try h.ask(Ask.Serve(i), now.number(SERVED, i))
+        if not h.keeps() {
+            // One after the other, so that the last to come is the last.
+            return
+        }
+    }
+}
+
+fn fetched<H: Host>(h: mut H, now: mut Now, part: usize, answer: Answer) ! Error {
+    if not answer.ok or answer.status == 429 or answer.status >= 500 {
+        if h.keeps() and now.failed < FETCHES {
+            now.retry = now.looks + (1u64 << u32.wrap(now.failed))
+            now.failed += 1
+            return
+        }
+        if not answer.ok {
+            fail "fetching them failed: {answer.error}"
+        }
+    }
+    // 206 is a part. A server that doesn't know ranges answers 200 with the whole file.
+    if answer.status == 200 {
+        fail "the server they are fetched from gave the whole file and not the part asked for"
+    }
+    if answer.status != 206 {
+        fail "the server they are fetched from answered {answer.status}"
+    }
+    let bytes = try h.take(part, answer.data)
+    now.failed = 0
+    now.retry = 0
+    try h.ask(if part == 0 { Ask.Write(SOURCE, bytes) } else { Ask.Append(SOURCE, bytes) }, now.number(WRITTEN, 0))
+    if part + 1 < h.parts() {
+        try go(mut h, mut now, FETCHED, part + 1)
+    } else {
+        try go(mut h, mut now, CHANGING, 0)
+    }
+}
+
+// Adds the next changed files to the source.
+fn changing<H: Host>(h: mut H, now: mut Now, from: usize, answer: Answer) ! Error {
+    try went(answer, "read")
+    let (bytes, next) = try h.change(from, now.room(), answer.data)
+    try h.ask(Ask.Append(SOURCE, bytes), now.number(WRITTEN, 0))
+    if let n = next {
+        try go(mut h, mut now, CHANGING, n)
+    } else if let pack = now.missing(0, h.packs()) {
+        try go(mut h, mut now, PACKING, pack * UNITS)
+    } else {
+        try go(mut h, mut now, LISTED, 1)
+    }
+}
+
+// Makes as much of the packs as there is room for. They get their names at once: a server that stops meanwhile leaves one
+// that isn't finished, and the next start notices when it has it served.
+fn packing<H: Host>(h: mut H, now: mut Now, first: usize, start_at: usize, answer: Answer) ! Error {
+    try went(answer, "read")
+    // What the steps before wrote is on the disk by now.
+    try serve(mut h, mut now)
+    let r = recipe()
+    var pack = first
+    var from = start_at
+    var room = now.room()
+    loop {
+        let piece = try r.piece(pack, from, room, answer.data)
+        room = piece.room
+        let next = piece.next
+        let path = path_of(h.sha1(pack))
+        try h.ask(if from == 0 { Ask.Write(path, piece.bytes) } else { Ask.Append(path, piece.bytes) }, now.number(WRITTEN, 0))
+        if let place = next {
+            try go(mut h, mut now, PACKING, pack * UNITS + place / UNIT)
+            return
+        }
+        now.made |= bit(pack)
+        now.ours |= bit(pack)
+        let after = now.missing(pack + 1, h.packs()) else {
+            try go(mut h, mut now, LISTED, 1)
+            return
+        }
+        if room == 0 {
+            try go(mut h, mut now, PACKING, after * UNITS)
+            return
+        }
+        pack = after
+        from = 0
+    }
+}
+
+fn served<H: Host>(h: mut H, now: mut Now, pack: usize, answer: Answer) ! Error {
+    let packs = h.packs()
+    if answer.ok and answer.sha1 == h.sha1(pack) {
+        now.served |= bit(pack)
+        if h.keeps() {
+            if now.served == all(packs) {
+                ready(mut h, mut now)
+            }
+        } else if pack + 1 < packs {
+            try h.ask(Ask.Serve(pack + 1), now.number(SERVED, pack + 1))
+        } else {
+            ready(mut h, mut now)
+        }
+        return
+    }
+    if h.keeps() and now.asked & bit(pack) == 0 {
+        // Asked for twice, and known already.
+        return
+    }
+    let name = file_name(h, pack)
+    let why = if answer.ok { "its SHA-1 is {answer.sha1}" } else { answer.error.copy() }
+    h.withdraw(pack)
+    try h.ask(Ask.Delete("{FOLDER}/{name}"), now.number(GONE, 0))
+    now.wrong += now.ours >> u32.wrap(pack) & 1
+    if not h.keeps() or now.wrong > AGAIN {
+        fail "the pack {name} is damaged ({why})"
+    }
+    h.warn("The resource pack {name} is damaged or was never finished ({why}). Refract makes it again")
+    now.made &= ~bit(pack)
+    now.asked &= ~bit(pack)
+    now.served &= ~bit(pack)
+    if now.waits == 0 {
+        begin(mut h, mut now)
+    }
+}
+
+fn ready<H: Host>(h: mut H, now: mut Now) {
+    now.over = 1
+    now.waits = 0
+    h.rest()
+    if let err(_) = h.ask(Ask.Delete(SOURCE), now.number(GONE, 0)) { now.over = 1 }
+    h.say("Newer textures are ready for players on older versions")
+}
+
+/// Sees whether anything has moved since the last time, about a second ago, and takes the step again that seems lost.
+pub fn look<H: Host>(h: mut H) {
+    var now = read(h)
+    if now.over != 0 or now.run == 0 {
+        h.rest()
+        return
+    }
+    now.looks += 1
+    if let err(e) = look_at(mut h, mut now) {
+        end(mut h, mut now, e.message())
+    }
+    keep(mut h, now)
+}
+
+fn look_at<H: Host>(h: mut H, now: mut Now) ! Error {
+    if now.beat != now.seen {
+        now.seen = now.beat
+        now.moved = now.looks
+        // A fetch that failed is an answer, but no way forward.
+        if now.retry == 0 {
+            now.row = 0
+        }
+    }
+    let number = u32.wrap(now.waits)
+    let what = (number >> 16) & 0xF
+    let place = usize(number & 0xFFFF)
+    if now.retry != 0 {
+        if now.looks >= now.retry {
+            now.retry = 0
+            now.moved = now.looks
+            try go(mut h, mut now, what, place)
+        }
+        return
+    }
+    let patience = if now.waits == 0 or what == FETCHED { PATIENCE_OUTSIDE } else { PATIENCE }
+    if now.looks - now.moved < patience {
+        return
+    }
+    if now.lost >= 2 and now.looks - now.before < MINUTE {
+        return
+    }
+    if now.row == TRIES {
+        fail "the server was too busy to finish them"
+    }
+    now.row += 1
+    now.lost += 1
+    now.before = now.last
+    now.last = now.looks
+    now.moved = now.looks
+    if now.waits == 0 {
+        now.asked = now.served
+        try serve(mut h, mut now)
+        return
+    }
+    try go(mut h, mut now, what, place)
+}
