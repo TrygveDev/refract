@@ -255,8 +255,8 @@ install something, which is what Refract is there to avoid.
 | Fetched on the first start | 2.0 MB in eleven parts, out of a client of 42.6 MB |
 | On the server's disk | 12.1 MB, every version's pack |
 | In the plugin | 783 KB: the recipe for the packs and the table of what to send as what |
-| From the server's start to finished packs | 14 to 17 s here, most of it waiting for the next tick between steps. Starting and joining don't wait |
-| What a step of making them takes on the tick | 2.6 ms of CPU time at most on the machine this was written on, of the 10 Calcite gives a plugin. It was 4.4 until the steps were made smaller, too close for a slow server: after five faults Calcite turns a plugin off |
+| From the server's start to finished packs | 45 ticks, 2.3 s, and the time eleven fetches take (@MEASURED@). It was 18 s up to 0.2.0. Starting and joining don't wait |
+| What a step of making them takes on the tick | @STEP@ of CPU time at most, of the 10 ms Calcite gives a plugin. After five faults in a minute Calcite turns a plugin off, and [a step that is lost](#how-it-works) is taken again in smaller ones |
 | Limit in the game | 50 MB on 1.8.9, 100 MB on 1.16.5 |
 | Joining, no pack offered | No change |
 | Joining, answered at once | 25 to 90 ms from the offer to the first chunk, with a bot on the same machine |
@@ -337,35 +337,38 @@ what to change in them. It writes two files for the engine: `engine/gen/looks.bi
 `engine/gen/textures.bin`, the recipe for the packs. Then it makes every pack and reads each as its game would.
 
 **Fetching.** Mojang's client is a zip of 42.6 MB, and a plugin gets 16 MB an answer. The recipe names the
-stretches of it that hold the textures, and `plugin/textures.calx` asks for those with a `Range`. It is a chain
-of asynchronous steps, one a call, because a call has 10 ms and keeps nothing in memory for the next:
+stretches of it that hold the textures, and the plugin asks for those with a `Range`. It is a chain
+of asynchronous steps, one a call, because a call has 10 ms and keeps nothing in memory for the next. What comes after what is
+`engine/textures/making.calx`, which knows nothing of Calcite, so a test can play the server. `plugin/textures.calx` is its hands:
 
-1. Look in `plugins/refract/files/textures`. If every pack is there, go on to step 5.
+1. Look in `plugins/refract/files/textures`, have every pack there served, and delete what an older Refract left. If none is missing, that is all.
 2. Fetch each part, compare its SHA-256, take the textures out and compare each one's CRC.
-3. Change the files that need it, 8 a step.
-4. Make each pack (`engine/textures`), 768 files a step and the list that closes a large one by itself, and compare its SHA-1 with the one the engine offers. The
-   recipe is fixed, so every server makes the same bytes, and the hash can be in the engine.
-5. Publish each pack. Calcite takes a copy and its SHA-1, which has to be the engine's. If one is damaged they are all
-   made again.
-6. Delete the packs an older Refract made.
+3. Change the files that need it.
+4. Make each pack that is missing (`engine/textures/recipe.calx`), as many files and packs a step as there is room for. The
+   recipe is fixed, so every server makes the same bytes, and the SHA-1 can be in the engine.
+5. Have each pack served as soon as it is whole. Calcite takes a copy and its SHA-1, which has to be the engine's. One that is damaged, or was never
+   finished because the server stopped, is deleted and made again, by itself.
 
-Whatever goes wrong ends the chain with one line in the log, and the next start begins again. That
-includes a server that ignores the `Range` and answers 200 with the whole file: it is not read.
+Calcite does what a call asks for one after the other, and hands over the answers at the next tick. So a step asks for everything at once, to add to a pack and to read
+the source for the next step, and each step takes one tick. All thirty packs take 45 steps. Up to 0.2.0 it was 368, which is where the 18 seconds came from.
 
-Calcite drops a call that takes more than 10 ms of the processor or 50 ms by the clock, and skips one when the tick has no time left. The last two
-can happen on a busy machine, however little the call does. So a task looks in every 5 seconds and starts the
-chain over if it hasn't moved for 15, or for 35 while it waits for a fetch, three times in all. It has to be that
-soon: a server nobody has joined stops its tasks after a minute (`pause-when-empty-seconds`), though the chain itself
-goes on then.
+Whatever can't be mended ends the chain with one line in the log, and the next start begins again. That
+includes a server that ignores the `Range` and answers 200 with the whole file: it is not read. A fetch that gets no answer, or a 429 or 5xx, is tried
+again after 1, 2, 4 and 8 seconds first.
 
-**A dropped call can't switch Refract off by itself.** Calcite does that after five faults within 60 seconds. A dropped call starts no next step, so each try has one fault at most, and there are three tries.
-After the third the chain gives up with a line in the log, players see stand-ins, and the next start of the server tries again. That is what a slow server risks.
+**A step that is lost.** Calcite drops a call that takes more than 10 ms of the processor or 50 ms by the clock, and skips one when the tick has no time left. The last two
+can happen on a busy machine, however little the call does. Nothing the call did has happened then: not what it asked for, and not what it remembered
+(`remember` in the plugin kit). So what is remembered always fits what is on the disk, and has the number of the answer that comes next. A task looks in every second. If nothing has moved
+for 3 looks, or 10 while something is fetched or served, it asks for that answer again, and the same step is taken again with a quarter of the work. Everything
+made before stays. An answer that comes twice is used once, because its number is no longer the one that is waited for.
 
-**What fills a step is reading.** An operation reads a file whole, so each step that changes files or makes a slice reads the whole source, 841 KB, and the check of a finished pack
-reads that, up to 1,082 KB. Up to and with the Calcite Refract is built against, the plugin kit goes through those bytes one at a time, twice. On GitHub's machines one such read took 1.8 to 6.1 ms of the
-processor for the same bytes (run 51020346176), and one step went over the 10 ms there with the smaller steps in (run 51025400464, on 1.20.4's server, 14 of some 18 seconds in). Calcite's report doesn't name the step. By the clock it was one
-that makes a slice. The try after it finished the packs. Smaller slices wouldn't help, since each would read the same 841 KB, and no single step is larger than the rest by its bytes.
-[Calcite #1491](https://github.com/ellipog/calcite/pull/1491) copies the bytes in one go. It isn't merged yet, and Refract needs a build with it.
+**That can't switch Refract off.** Calcite does it after five faults within 60 seconds. There are at most two new tries in 60 looks, so three faults. A step that is lost six more times in a row
+ends the chain with a line in the log, and the next start of the server tries again. A server nobody has joined stops its tasks after a minute (`pause-when-empty-seconds`), the one that looks
+too. Then a lost step waits until somebody joins.
+
+**What fills a step.** Each reads the source, 841 KB, and writes up to about as much. The plugin kit went through those bytes one at a time, twice, which took 1.8 to 6.1 ms of the
+processor on GitHub's machines (run 51020346176) and sent one step over the 10 ms (run 51025400464). Since [Calcite #1491](https://github.com/ellipog/calcite/pull/1491) it copies them in one go. That is in the
+kit, so it holds on any Calcite that loads the plugin. The work itself is counted in loop turns (`ROOM` in `making.calx`), some 130,000 a step.
 
 **Making a pack.** Most files are copied as they lie in Mojang's file, still packed. The rest need work:
 
