@@ -532,7 +532,8 @@ npm run survival -- --task <name> --jobs 4 --out survival.json  # every client t
 Each client gets its own server with the plugin installed as in "Direct plugin sessions".
 `--jobs` runs several at once on neighbouring port slots. Mineflayer plays 47 to 775, and the scripted
 client of [modern-gameplay.md](../../tests/harness/modern-gameplay.md) plays 776 to 779. This suite is not
-part of CI: it needs a Calcite executable and takes about two minutes per client.
+part of CI: it needs a Calcite executable and takes about two minutes per client, and six
+with the thirteen stages from `storage` on.
 
 ### What each stage proves
 
@@ -564,6 +565,19 @@ part of CI: it needs a Calcite executable and takes about two minutes per client
 | `scoreboard` | Objectives and teams whose names share their first 16 characters, and score owners that share 40, arrive short enough for a client up to 1.17.1 to read, stay apart, and match between the scores and the teams. Removing them works too. |
 | `protected` | Under spawn protection a block dug by hand, a flower, three flowers in a row and four blocks dug fast are all shown again. Next to the area the same digs go through, and no block comes back for a moment. |
 | `stonecutter` | Eleven blocks are cut into everything their list offers, and each row makes what it shows. That covers blocks other blocks are shown as, and blocks the client lacks: those must make something, and it may look different from the row. The result can be taken. |
+| `storage` | Ten blocks that store, from a chest to a hopper, a dropper and a copper chest, open in the right window with their items. In each a stack is taken, halved, shared out one by one, shift-clicked both ways, swapped with a number key, dragged and collected with a double click. After every click both sides have the same in every slot, and nothing is lost or doubled as it closes. |
+| `crafting` | Eleven recipes in the 2x2 grid and a crafting table, by click and by shift click: the result shows and is what the server makes, also for one a client up to 1.11.2 doesn't know or knows from its own time only. Forty logs become 160 planks in one shift click. A grid that is full when the window closes comes back. |
+| `furnaces` | A furnace, a blast furnace and a smoker take food and fuel by shift click, show fire and progress as the server has them, and give the result. |
+| `brewing` | A stand takes blaze powder and wart, shows its fuel and time, and turns water into awkward potions. 1.8 has no fuel slot. |
+| `anvil` | A sword is renamed and a pickaxe mended for the levels the window asks. What lies in it comes back as it closes. |
+| `enchanting` | With fifteen shelves the table makes three offers, the hint of the third is what the sword gets, and it costs three levels. |
+| `beacon` | One iron pays for speed, on the server and in the window when it is opened again. |
+| `trading` | A villager's four offers show with the right items. Choosing one puts the payment in, and a click and a shift click on the result pay the right price. |
+| `riding` | From the saddle, a horse's window takes its armor and a donkey's chest gives its stone. |
+| `lectern` | The page turns and the book can be taken. A client without the window can open a chest right after. |
+| `workshop` | A grindstone, loom, cartography table and smithing table do their work in the client's own window or a stand-in, or keep nothing. A crafter shows its preview and switches a slot off. A chest on a jukebox opens. |
+| `closing` | A window closed by the player, a chest or a full crafting table that breaks, a player taken far away, a second window straight after the first and a death: the stack on the cursor is never lost or doubled. 105 windows in a row open. |
+| `pockets` | Armor and the off hand by click, shift click and the swap key; dragging, collecting and throwing in the player's own window; items picked up with a chest open and with a full inventory. |
 
 A stage fails with the exact difference, and every fault the plugin logged during it is a failure too.
 Then the failed stages run once more with the plugin's [packet trace](DEBUG.md#the-trace) on, under
@@ -685,7 +699,25 @@ Several branches can add stages at once if each keeps to its own file:
 - **Text** can be checked against a language file only up to 775. For 776 to 779 only a key sent as plain text is found.
 - **Races.** A clean `fast-clicks` run without latency does not prove there is no race.
 - **Mob spawning, random ticks, time and weather are off,** so the ground stays as each stage left it.
-- One player, one flat world. Enchantments, chests, other players, bows, riding, looks and sounds are not covered.
+- One player, one flat world. Bows, looks, sounds and windows two players share are not covered.
+
+## Drag and drop, and the resource packs
+
+```sh
+node tests/harness/bin/textures.js --task <name>
+node tests/harness/bin/textures.js --task <name> --clients none --fetch none
+```
+
+The second command runs the first part alone, in about two minutes: a Calcite server nobody has set up starts once
+and stops, `refract.calcite` goes into its `plugins/`, and it starts again. Then a bot of each of the 52
+protocols joins. `server.properties` holds only what a test can't do without (the port, this machine alone, no
+login with Mojang), and `calcite.properties` is Calcite's own and must be the same afterwards. A version that has a
+pack must be offered it on the address the bot joined on and get the right file. The others must be asked
+nothing. The server is stopped before it has run for three minutes, because Calcite then counts it as a live
+one. It shows that the packs reach the players, not how they look: that takes the [real client](REAL_CLIENTS.md).
+
+The other parts let the plugin fetch its textures from servers that get it wrong, and join with bots that accept,
+decline, lose or ignore the pack. [LEGACY_TEXTURES.md](LEGACY_TEXTURES.md) says what they showed.
 
 ## World gallery
 
@@ -809,6 +841,15 @@ What the items are comes from `lib/item-facts.json`, read from the item reports 
 that is meant to change stand-ins or components runs `--write` and commits the document, so the pull
 request shows what players of each version get instead. A stand-in nothing can be done about gets its reason in
 `lib/item-reasons.js`; the others say "Open".
+
+`stand-ins.js` is shorter: what each block and item is shown as on each version, without a judgement. Before a
+change to the [mapping rules](MAPPINGS.md) take the list, and after it compare. What it prints belongs in the
+pull request, and every line of it needs a look: a rule for one material can move another.
+
+```sh
+node tests/harness/bin/stand-ins.js build/xlate --out build/before.json
+node tests/harness/bin/stand-ins.js build/xlate-new --compare build/before.json
+```
 
 This is a schema check. It doesn't show what the game does with a stack, and only sends it back the creative
 way: clicks, drops and books are the survival suite's.

@@ -1,7 +1,7 @@
 # Compatibility boundaries
 
 Refract is an in-process plugin for Calcite 26.4.1 (779). The release SDK and test host
-are pinned to [2d096022](https://github.com/ellipog/calcite/commit/2d096022f2814e5f1076a280b05485ad2e218412). The original login wait bug
+are pinned to [4a01b34d](https://github.com/ellipog/calcite/commit/4a01b34d5bcfe2e5567e1c19461c1e6edda6111b). The original login wait bug
 was fixed in [Calcite #1296](https://github.com/ellipog/calcite/pull/1296).
 [Calcite #1329](https://github.com/ellipog/calcite/pull/1329) adds the per-connection heap
 used here and has merged. See the [install guide](../../plugin/README.md) for builds and login support.
@@ -21,9 +21,11 @@ used here and has merged. See the [install guide](../../plugin/README.md) for bu
   Calcite negotiates the older exchange for 1.8 through 26.3. Refract passes the challenge
   and response through. The host checks the session and supplies the accepted profile.
   On heap-only hosts, these clients receive a refusal in online mode.
-- Behind a [Velocity proxy](TESTING.md#behind-velocity), clients from 1.13 on are let in on the same proof as
+- **Behind a [Velocity proxy](TESTING.md#behind-velocity)**, clients from 1.13 on are let in on the same proof as
   26.4.1: Calcite asks the proxy who the player is and checks its signature with the shared secret. Refract
-  passes the question and the answer through. This needs [Calcite #1436](https://github.com/ellipog/calcite/pull/1436).
+  passes the question and the answer through. This needs [Calcite #1436](https://github.com/ellipog/calcite/pull/1436),
+  which isn't on Calcite's main yet. Without it, `velocity-forwarding=true` closes the connection of everyone older
+  than 26.4 at the handshake, with no message to the player and no line in the log.
   1.8 to 1.12.2 can't join there. They have no login packet to ask with, Velocity's signed forwarding refuses them
   itself, and its two older ways don't sign what they say about the player.
 - The native client is left alone. The plugin claims implemented older release protocols,
