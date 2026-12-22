@@ -12,6 +12,7 @@ import { faultLines, pluginConfig, summaries, traceLines } from '../lib/survival
 import { confirmsLast, inventoryIndexToWindow, predictsDrop, readsWindowMinusTwo } from '../lib/survival/driver-mineflayer.js'
 import { breakMs, digStatus } from '../lib/survival/driver-modern.js'
 import { predictClick } from '../lib/survival/clicks.js'
+import { parsersOf, paths, registriesIn, unreadable } from '../lib/survival/command-tree.js'
 import { slowRelay } from '../lib/survival/latency.js'
 import { BlockPredictions } from '../lib/survival/predictions.js'
 import { overview } from '../lib/survival/overview.js'
@@ -133,6 +134,12 @@ test('metadata variants are told apart before 1.13', () => {
   assert.match(stackProblems(47, null, legacy(3, 1))[0], /server has nothing/)
   assert.deepEqual(stackProblems(47, null, { blockId: -1 }), [])
   assert.match(stackProblems(47, stack('iron_axe', 1, { 'minecraft:damage': 4 }), legacy(258, 1, 3))[0], /damage/)
+  // A pack that tells items apart by their wear moves it a little, and notes the real one.
+  const noted = (shown, real) => ({ ...legacy(278, 1, shown), nbtData: { type: 'compound', name: '', value: { 'Refract|worn': { type: 'int', value: real * 16 } } } })
+  const worn = stack('diamond_pickaxe', 1, { 'minecraft:damage': 1 })
+  assert.deepEqual(stackProblems(340, worn, noted(6, 1)), [])
+  assert.match(stackProblems(340, worn, noted(6, 2))[0], /server damage 1, client damage 2/)
+  assert.match(stackProblems(340, worn, noted(200, 1))[0], /the bar shows 200/)
 })
 
 test('names and lore must be in the form the version reads', () => {
@@ -460,4 +467,24 @@ test('a rider sits only when the client has both it and its mount', () => {
   }
   assert.equal(seats([spawn(1), spawn(2), newer, { name: 'set_passengers', data: { entityId: 1, passengers: [] } }]).size, 0)
   assert.equal(seats([spawn(1), spawn(2), old, { name: 'attach_entity', data: { entityId: 2, vehicleId: -1, leash: false } }]).size, 0)
+})
+
+test('a tree of commands is read as strictly as Mojang\'s client reads it', () => {
+  const literal = (name, ...children) => ({ flags: { command_node_type: 1 }, children, extraNodeData: { name } })
+  const argument = (name, parser, registry, ...children) => ({ flags: { command_node_type: 2 }, children, extraNodeData: { name, parser, properties: registry && { registry } } })
+  const nodes = [
+    { flags: { command_node_type: 0 }, children: [1, 4] },
+    literal('time', 2), literal('set', 3), argument('time', 'minecraft:time'),
+    literal('recipe', 5, 6), argument('recipe', 'minecraft:resource', 'minecraft:recipe', 6), argument('damage', 'minecraft:resource', 'minecraft:damage_type')
+  ]
+  const tree = { nodes, rootIndex: 0 }
+  assert.deepEqual(paths(tree).map(([words]) => words), ['/time', '/time set', '/time set <time>', '/recipe', '/recipe <recipe>', '/recipe <recipe> <damage>'])
+  assert.deepEqual(unreadable(404, tree), ['/time set <time> has the parser minecraft:time', '/recipe <recipe> has the parser minecraft:resource', '/recipe <recipe> <damage> has the parser minecraft:resource'])
+  assert.deepEqual(unreadable(757, tree), ['/recipe <recipe> has the parser minecraft:resource', '/recipe <recipe> <damage> has the parser minecraft:resource'])
+  // 1.18.2 to 1.19.2 look nothing up, and neither does 26.4.
+  for (const protocol of [758, 760, 778]) assert.deepEqual(unreadable(protocol, tree), [])
+  assert.deepEqual(unreadable(761, tree), ['/recipe <recipe> looks up the registry minecraft:recipe', '/recipe <recipe> <damage> looks up the registry minecraft:damage_type'])
+  assert.deepEqual(unreadable(777, tree, registriesIn('registry_data', { id: 'minecraft:damage_type' })), ['/recipe <recipe> looks up the registry minecraft:recipe'])
+  assert.deepEqual(registriesIn('login', { dimensionCodec: { value: { 'minecraft:damage_type': {} } } }), ['minecraft:damage_type'])
+  assert.deepEqual([393, 477, 758, 759].map(p => parsersOf(p)?.has('minecraft:nbt') ?? null), [true, false, false, null])
 })
