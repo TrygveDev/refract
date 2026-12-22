@@ -393,6 +393,43 @@ Known gaps:
   1.21.1 a player whose own pack changes the *model* of a stand-in item sees Minecraft's own model for it. Own
   textures stay.
 
+## An idea: one pack out of the server's and ours
+
+*Not built. Reasoned from what is written above and from the engine's code; what is marked "to check" was not looked up.*
+
+Many servers have a resource pack of their own, and their players get none of Refract's looks. From 1.21.2 on that needs no joining: Refract's
+pack replaces no file of the game there, so it can be offered beside the server's. Up to 1.21.1 it replaces the models of 176 to 294 stand-in
+items, and up to 1.20.2 the game holds only one server pack. There the plugin could make one pack out of the two: fetch the server's, put
+Refract's files in, keep the result in its folder, and change the address and the checksum in the server's own offer on its way to an older
+player. The player is asked once, and the answer goes to the server as the answer about its own pack, so a pack that is required stays required.
+
+| Both have | What the joined pack takes | What that hides or breaks |
+|---|---|---|
+| The same texture | The server's. A newer item with the owner's own art then shows it on older versions too | Nothing |
+| A model of a stand-in item (1.14 to 1.21.1) | The server's, with Refract's lines added to its list. A game takes the last line whose number is reached, and Refract's start at 14000000, so they go last, with one more at the end that leads back to the server's own | An item is left out, and keeps its plain stand-in, if the server's model for it uses numbers that high |
+| A model of an item that wears out (1.9 to 1.13.2) | The server's, and no looks on that item | The items told apart on it are plain stand-ins. Servers of that time put their own items on just these numbers |
+| A model or a block state of a newer block or item | Refract's: the server's is written for the newest game, and an older one may not be able to read it | The owner's change to that model isn't seen on older versions, as today |
+| The block states of a carrier, such as a note block | The server's, and none of Refract's blocks on that carrier | Those blocks keep their stand-ins. The engine has to know which ones for each server, where its table is fixed today |
+
+What it costs, and what speaks against it:
+
+- **The server's own port hands out the whole pack.** An owner with a pack of 50 MB has it somewhere made for that. Joined, every older player
+  fetches it from the game server, which slows the game for everyone while it lasts. This is the strongest reason against doing it for large packs.
+- **Disk and time.** Up to 1.21.1 there are 19 packs of Refract's. A server's pack of 30 MB would take 570 MB joined with each. Making one only when
+  the first player of a version comes keeps that down, but that player gets the server's pack alone.
+- **The limits of the old games** hold for the joined pack: 50 MB on 1.8.9 and 100 MB on 1.16.5.
+- **A new pack at the same address** has to be noticed, so the server's is fetched again at each start, and its checksum compared if the owner gave one.
+- **What can go wrong is the owner's pack.** If fetching, reading or joining fails, the player gets the server's pack as it is, and the log says so.
+- **A plugin's pack**, sent in play, comes after the server's and takes its place up to 1.20.2. Those would stay without Refract's looks.
+
+From 1.20.3 to 1.21.1 the game holds several packs, and which of them lies on top is to be checked. Offering Refract's beneath the server's isn't enough: where the
+server's model for paper has its own numbers from 1 to 50, Refract's 14000123 reaches the 50 there, and a newer item would look like the owner's
+number 50. So it needs the same joining, or has to leave out the items the server's pack changes. For that, reading the list of files in the server's pack is
+enough, and nothing large is handed out. That makes these versions the ones to try first.
+
+**Turning it off**: one setting in `config.toml`, on by default only up to a size that doesn't hurt, such as 10 MB. `newer_textures = false` turns it off with the rest.
+What the right size is should be measured, not guessed.
+
 ## What comes next
 
 1. On 1.8, a message in the chat that explains the folder and offers the pack to players who have made it.
