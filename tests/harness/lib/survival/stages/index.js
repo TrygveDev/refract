@@ -39,9 +39,53 @@ import trading from './trading.js'
 import riding from './riding.js'
 import lectern from './lectern.js'
 import workshop from './workshop.js'
+import smithing from './smithing.js'
 import closing from './closing.js'
 import pockets from './pockets.js'
 import holding from './holding.js'
 
-export const STAGES = [dig, newBlocks, stand, refused, pickup, drop, names, place, fire, teleport, text, kick, substitute, window, guesses, fastClicks, use, sneak, effects, vitals, worlds, fight, swing, mobNames, mobLooks, scoreboard, protectedArea,
-  stonecutter, storage, crafting, furnaces, brewing, anvil, enchanting, beacon, trading, riding, lectern, workshop, closing, pockets, holding]
+export const STAGES = [
+  dig,
+  newBlocks,
+  stand,
+  refused,
+  pickup,
+  drop,
+  names,
+  place,
+  fire,
+  teleport,
+  text,
+  kick,
+  substitute,
+  window,
+  guesses,
+  fastClicks,
+  use,
+  sneak,
+  effects,
+  vitals,
+  worlds,
+  fight,
+  swing,
+  mobNames,
+  mobLooks,
+  scoreboard,
+  protectedArea,
+  stonecutter,
+  storage,
+  crafting,
+  furnaces,
+  brewing,
+  anvil,
+  enchanting,
+  beacon,
+  trading,
+  riding,
+  lectern,
+  workshop,
+  smithing,
+  closing,
+  pockets,
+  holding
+]
