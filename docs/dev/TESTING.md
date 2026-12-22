@@ -496,7 +496,7 @@ why the engine does this, since no bot changes a mob by itself. Seen before and 
 | Version | Run without | Run with | What the game did by itself |
 |---|---|---|---|
 | 1.8.9, 1.12.2 | 50976351040 | 50978713394 | Dyed the sheep, saddled and named the pig, took the item, made milk and stew, took the mooshroom away |
-| 1.15.2 | 50976351040 | 50978713394 | The same, but for the horn and the mooshroom |
+| 1.15.2 | 50976351040 | 50978713394 | The same, but for the horn and the mooshroom, and took the ingot for the golem |
 | 1.16.5 | 50976351040 | 50978713394 | Took the item it fed, or the ingot for the golem, and made milk and stew |
 
 ## Translation audit
