@@ -2,6 +2,7 @@
 /// have one: when it is offered, what the answer changes, and what each client then gets.
 module steps.looks_test
 
+import dig_speed.{CHANNEL}
 import gen.packets.{packet_names}
 import gen.versions.{protocols}
 import hold.{HOLD_TICKS}
@@ -17,7 +18,7 @@ import steps.s777_778.packs.{PACK}
 import std.zlib.{crc32}
 import textures.looks.{How, MODEL_BASE, looks_for, pack_for, packs}
 import types.patch.{MAX_STACK_SIZE}
-import wire.{MAX_STRING, Position, Reader, Writer, to_hex}
+import wire.{MAX_STRING, Position, Reader, Uuid, Writer, to_hex}
 
 const SERVER: i32 = 779
 
@@ -26,6 +27,9 @@ const CLIENTS: [i32; 2] = [47, 754]
 
 // 26.4 states and items.
 const LITTER: i32 = 35813
+const CHERRY_PLANKS: i32 = 20
+const POLISHED_DEEPSLATE: i32 = 36304
+const SULFUR_BRICKS: i32 = 29712
 const DEAD_BUSH_ITEM: i32 = 256
 const LITTER_ITEM: i32 = 343
 const MOSS_ITEM: i32 = 345
@@ -323,7 +327,7 @@ fn the_servers_own_pack_comes_first() ! Error {
 }
 
 // A 1.8 client whose server only tells about the pack, up to where the host is asked.
-fn told(text: str = "") -> Rig {
+fn rig_told(text: str = "") -> Rig {
     var rig = Rig.new(47, text)
     rig.login()
     assert(rig.t.holding())
@@ -335,7 +339,7 @@ fn told(text: str = "") -> Rig {
 @test
 fn on_1_8_a_player_is_asked_in_the_chat() ! Error {
     let plain = below(47, Registry.BlockState)
-    var rig = told()
+    var rig = rig_told()
     assert(rig.remembered(String()) == ["chat", "chat", "chat", "block_change"] and not rig.t.holding())
     assert((try rig.shown()) == plain[usize.wrap(LITTER)] and rig.out.remember == none)
     let message = rig.chat()
@@ -358,16 +362,16 @@ fn on_1_8_a_player_is_asked_in_the_chat() ! Error {
 fn on_1_8_a_player_can_put_the_pack_in_by_hand() ! Error {
     let plain = below(47, Registry.BlockState)
     let hand = "hand {pack_for(47)!.sha1}"
-    var rig = told()
+    var rig = rig_told()
     _ = rig.remembered(String())
     assert(rig.says(String("/refract textures download")) == 0usize and rig.chat().contains("\"open_url\"") and rig.chat().contains(URL))
     assert(rig.says(String("/refract textures hand")) == 0usize and rig.names() == ["chat"] and rig.out.remember == some(hand.copy()))
     _ = rig.block(LITTER)
     assert((try rig.shown()) != plain[usize.wrap(LITTER)])
     // The next time without a word, until there is another pack.
-    var again = told()
+    var again = rig_told()
     assert(again.remembered(hand) == ["block_change"] and (try again.shown()) != plain[usize.wrap(LITTER)])
-    var newer = told()
+    var newer = rig_told()
     assert(newer.remembered(String("hand 0123456789012345678901234567890123456789")) == ["chat", "chat", "block_change"])
     assert((try newer.shown()) == plain[usize.wrap(LITTER)] and newer.chat().contains("new version"))
 }
@@ -377,7 +381,7 @@ fn on_1_8_an_answer_is_remembered() ! Error {
     let plain = below(47, Registry.BlockState)
     // No is no, and a host that can't remember can't ask at every join.
     for said in ["no", NO_MEMORY] {
-        var rig = told()
+        var rig = rig_told()
         assert(rig.remembered(String(said)) == ["block_change"] and not rig.t.holding())
         assert((try rig.shown()) == plain[usize.wrap(LITTER)])
         // It can still be asked for.
@@ -386,24 +390,24 @@ fn on_1_8_an_answer_is_remembered() ! Error {
     }
     // A game that had the pack last time is offered it while the world waits, and one that never said so
     // is not: it may have crashed.
-    var yes = told()
+    var yes = rig_told()
     assert(yes.remembered(String("yes")) == ["resource_pack_send"] and yes.t.holding() and yes.out.remember == some(String("trying")))
     assert(yes.answer(LOADED) == ["block_change"] and yes.out.remember == some(String("yes")))
     assert((try yes.shown()) != plain[usize.wrap(LITTER)])
-    var crashed = told()
+    var crashed = rig_told()
     assert(crashed.remembered(String("trying")) == ["chat", "chat", "block_change"] and crashed.chat().contains("closed last time"))
     // Declined in the game's own question, and a download that fails, which is tried again.
-    var declined = told()
+    var declined = rig_told()
     _ = declined.remembered(String("yes"))
     assert(declined.answer(DECLINED) == ["block_change"] and declined.out.remember == some(String("no")))
-    var failed = told()
+    var failed = rig_told()
     _ = failed.remembered(String("yes"))
     assert(failed.answer(2) == ["chat", "block_change"] and failed.out.remember == some(String("yes")))
 }
 
 @test
 fn a_host_that_never_says_what_it_remembers_holds_nobody_up() {
-    var rig = told()
+    var rig = rig_told()
     rig.t.clock(50)
     assert(rig.block(LITTER).is_empty())
     rig.t.clock(50 + HOLD_TICKS)
@@ -420,7 +424,7 @@ fn the_chat_is_left_alone_where_nobody_is_asked() {
         assert(not rig.out.recall and rig.out.remember == none)
         assert(rig.says(String("/refract textures on")) == 1usize)
     }
-    var rig = told()
+    var rig = rig_told()
     _ = rig.remembered(String("no"))
     assert(rig.says(String("/refractor")) == 1usize and rig.says(String("/refract texturespack")) == 1usize)
     assert(rig.says(String("hello")) == 1usize)
@@ -428,7 +432,7 @@ fn the_chat_is_left_alone_where_nobody_is_asked() {
 
 @test
 fn on_1_8_a_servers_own_pack_comes_first() {
-    var rig = told()
+    var rig = rig_told()
     _ = rig.remembered(String())
     var theirs = Writer.new()
     theirs.i64(1)
@@ -473,6 +477,53 @@ fn the_blocks_around_an_action_are_asked_for_once_it_is_done() {
             _ = rig.server("acknowledge_player_digging", w)
             assert(rig.out.around.len() == (if turns { places.len() } else { 0 }), "{client}: {rig.out.around.len()} places after action {number}")
             for (i, p) in rig.out.around.enumerate() { assert(p == places[i]) }
+        }
+    }
+}
+
+// Whether the client gets a digging speed for the block `state` that it digs with `tool`.
+fn hurried(rig: mut Rig, state: i32, tool: str) -> bool {
+    let at = Position { x: 3, y: 64, z: -5 }
+    act(mut rig, "block_dig", 0, at, [1])
+    assert(rig.out.digs.len() == 1usize, "{rig.client}: the host isn't asked for the block")
+    var w = Writer.new()
+    w.string(String(CHANNEL), MAX_STRING)
+    w.i64(at.pack_xzy())
+    w.varint(state)
+    w.string(String(tool), MAX_STRING)
+    let told = rig.server("custom_payload", w)
+    act(mut rig, "block_dig", 1, at, [1])
+    assert(told.len() == rig.out.to_client.len(), "{rig.client}: what was given isn't taken back")
+    return not told.is_empty()
+}
+
+// With a pack the client digs a newer block as fast as the one that has its look, not as the stand-in.
+@test
+fn a_block_with_a_look_is_dug_at_the_speed_of_its_carrier() {
+    let (axe, pickaxe) = ("minecraft:iron_axe", "minecraft:iron_pickaxe")
+    for (client, state, tool, plain, dressed) in [(754, CHERRY_PLANKS, axe, false, true), (754, POLISHED_DEEPSLATE, pickaxe, true, false), (767, SULFUR_BRICKS, pickaxe, true, false)] {
+        for (answer, helped) in [(DECLINED, plain), (LOADED, dressed)] {
+            var rig = Rig.new(client, ON)
+            rig.login()
+            _ = rig.server("chunk_batch_start", Writer.new())
+            _ = rig.answer(answer)
+            assert(hurried(mut rig, state, tool) == helped, "{client}: {state} after the answer {answer}")
+            // The client keeps its pack when it is sent to another server.
+            if answer == LOADED {
+                rig.login()
+                assert(hurried(mut rig, state, tool) == helped, "{client}: {state} after another login")
+            }
+            // A client before 1.20.3 loses the pack to another one.
+            if client < 765 {
+                var w = Writer.new()
+                w.uuid(Uuid { most: 1, least: 2 })
+                w.string(String("http://packs.example/other.zip"), MAX_STRING)
+                w.string(String(), 40)
+                w.bool(false)
+                w.present(false)
+                _ = rig.server("add_resource_pack", w)
+                assert(hurried(mut rig, state, tool) == plain, "{client}: {state} after another pack")
+            }
         }
     }
 }

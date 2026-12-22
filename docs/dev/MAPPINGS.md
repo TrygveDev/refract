@@ -190,6 +190,11 @@ a stack a step sends down as a stand-in:
   frame would show it. The name is English, but for the village and treasure maps 26.3 made items of: from
   1.13 on a client that knows them as filled maps gets the key it has for them (`own_word` in
   `types.patch`), and shows them in the player's language.
+- **The name has the colour of the item's rarity.** The client colours a name by the item it is sent, so a mace shown
+  as an iron sword would be white and not purple. The generator lists how rare an item is where it or its stand-in isn't
+  common (`RARITIES`, from the newest version's `rarities.json` in the supplement), and `rarity_color` turns that into a
+  colour, one step up for an enchanted item as in the game. A stand-in that is called the same, such as a music disc,
+  gets no name and keeps the colour that version gives it. So does a stack whose server says how rare it is, from 1.20.5 on.
 - **It gets a mark**, the integer `Refract|<newer protocol>` in its NBT, or in `custom_data` from
   1.20.5. It holds the item's ID above the step and whether the name was added.
 
@@ -212,7 +217,17 @@ mark is added: what a trade costs from 1.20.5 and slot displays that hold only a
 has room for components. From 1.21.5 a click carries hashes of the client's stacks and is not
 restored: the server compares them with its own and sends the slot again if they differ.
 
-`note` in the same file tells debug mode ([DEBUG.md](DEBUG.md)). `engine/steps/stand_in_test.calx`
+### Creative stacks
+
+A server in creative mode keeps the stack the player's game sends, and an older game only sends what it knows. So each
+stack the server sends is first translated down and back up once, as if the client handed it back unchanged. If it
+doesn't come back as it was, the connection keeps it with what came back, and the stack goes down with a note, the long
+`Refract|whole` in its own data. In `set_creative_slot` every component that is as it came back then gets the server's
+own value again, and what differs is the player's own change and stays. `engine/whole.calx` does this at the server's end
+of the chain, so a step only has to translate a stack as well as its version allows. The note is a hash of the stack:
+equal stacks have the same one and still go on one pile. One the connection doesn't know is taken off.
+
+`note` in `substitute.calx` tells debug mode ([DEBUG.md](DEBUG.md)). `engine/steps/stand_in_test.calx`
 sends every item of a 26.4.1 server to every client and back.
 
 Mobs and boats get their real names too, so that a warden shown as an iron golem is called "Warden".
