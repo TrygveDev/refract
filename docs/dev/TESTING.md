@@ -591,7 +591,7 @@ with the thirteen stages from `storage` on.
 | `fast-clicks` | Seven quick clicks, sent without waiting for the server's answers, leave no stack behind on the cursor. Nine tries with a plain stack and nine with a named one. The report has how often the cursor changed back on the way. |
 | `use` | Bread fills the food bar and one is used up; an axe loses one point for one log. |
 | `sneak` | The server and a second client see when the player sneaks and sprints, and when they stop. Sneaking places a block on a crafting table and a chest and opens neither; without it the table opens. The sneak key gets the player off a minecart, a boat and a horse, and they don't sneak afterwards. |
-| `fight` | A charged iron sword does 6 damage to a cow and sweeps 1 off the chicken beside it, three times, and the client is told that the cow was hurt. After a zombie's blow both sides have the same health and the player is pushed. |
+| `fight` | A charged iron sword does 6 damage to a cow and sweeps 1 off the chicken beside it, three times, and the client is told that the cow was hurt. After a zombie's blow both sides have the same health and the player is pushed. A wind charge beside the player adds the same push to their motion as in the newest game. |
 | `effects` | Every lasting effect, one at a time, shows under its own name with its strength and time and goes when it is cleared. An effect the client lacks doesn't become one that changes how it moves, sees or digs; Darkness as Blindness is meant. An effect without an end doesn't run out. |
 | `mob-looks` | Thirteen boats and rafts have their own wood, and one of a wood the client lacks has the wood its boat item gets. 1.8 has only the oak boat. Each points the way it does on the server. |
 | `floating-text` | A text display of two lines reaches 1.19.4 and newer as itself. An older client has an invisible stand for each line, with the line as a name that always shows, at the height 1.19.4 draws it. Other text, text that is too wide, a move, a transformation, a ride and the end of it follow. |
@@ -629,6 +629,8 @@ with the thirteen stages from `storage` on.
 | `bundle` | A bundle in the player's own window takes in stone and logs with the button the client's version has for it, gives them back on a right click, also from the cursor, changes round with a stack from 1.17 on, and keeps what it holds as it is moved. |
 | `creative` | A creative player moves stacks with a model, a stack size, colors, data of a plugin's own and more, and splits one. The server has them afterwards exactly as they were. |
 | `hoard` | A double chest of full shulker boxes with 27 more in the inventory opens five times in a row with every box in it. The player takes one out by hand, one with a shift click and one with a number key, and moves one in creative mode there and back: each is the same box with the same things in it. Then an ender chest of full boxes, a full box opened with boxes in the inventory, a hopper that fills an open chest, and a full box picked up from the ground. |
+| `mounts` | Horse, camel, pig, strider, boat, raft, minecart, happy ghast and nautilus: got on with a right click, ridden ahead by that version's own rules, and got off with the sneak key. The distance is the one the game's formulas give, and server and client have the mount in the same place. On 1.8 a horse and a camel also go where the player looks, the horse jumps as high as its jump strength says, and the camel dashes. Where the server moves the mount, the row says how long after the key the client sees it move. |
+| `long-ride` | Only when asked for (`--stages long-ride`), as it takes over a minute. A player rides on with one key held for longer than the server's idle limit, on a mount the server moves: a horse on 1.8, a strider on newer games. They are still there after it. |
 
 A stage fails with the exact difference, and every fault the plugin logged during it is a failure too.
 Then the failed stages run once more with the plugin's [packet trace](DEBUG.md#the-trace) on, under
@@ -799,7 +801,7 @@ gh workflow run real-client.yml -f versions=none -f bots='textures.js --restarts
 one with a player on 1.16.5 on, and after a stop and a start in the same folder. Each time each version must be
 offered its pack and get it, and the textures may be fetched only the first time. On Linux and macOS the first
 `restart` must be hot: a new process takes over the packs from the old one, which must not take them with it as
-it ends. Calcite doesn't restart in place on Windows, or with a player on whose version a plugin translates. It
+it ends. With the 1.16.5 player on, only that player has to join again. Calcite doesn't restart in place on Windows. It
 tells the players to join again and ends, and the test starts it again, as a host's start script or service does.
 Hence the run on Linux, in the [real client workflow](REAL_CLIENTS.md).
 
@@ -899,6 +901,10 @@ Then it sends each text of `lib/text-cases.js`, with every kind of hover, click,
 From 1.20.3 on a refused text costs the player the connection. No bot notices that by itself, so `lib/strict-text.js` knows
 what each version reads. It was held to the games themselves: `tools/texts` asks thirteen of them about the same texts. The bots of every
 other suite read all they are sent with it as well, and fail with "a text the game refuses".
+
+Clients up to 1.15.2 make up an attribute their game doesn't have for that mob, fail on it, and lose the rest of the packet, such as
+how many hearts a horse has. `lib/strict-attributes.js` knows which mob has which, and every bot fails with "an attribute the game
+makes up".
 
 ```sh
 node tests/harness/bin/texts.js build/xlate                      # every client, half a minute

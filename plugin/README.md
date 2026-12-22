@@ -7,7 +7,7 @@ Refract lets players on Minecraft Java 1.8 to 26.3 join your Calcite 26.4.1 serv
 
 ## Install
 
-1. Use **Calcite 26.4.1**, a nightly build from after 21 December 2026. An older one can't load Refract.
+1. Use **Calcite 26.4.1**, a nightly build from after 22 December 2026. An older one can't load Refract.
 2. Stop the server and put **refract.calcite** in `plugins/`. Keep only one copy.
 3. Start the server. The log says `Loaded plugin refract`.
 
@@ -25,8 +25,7 @@ With [a small resource pack](#newer-textures) from your server, much of it is sh
 |---|---|---|---|
 | 26.4, 26.4.1 | their own game has them | their own game has them | nothing, Refract leaves them alone |
 | 1.21.2 to 26.3 | as themselves | the closest old one | |
-| 1.21, 1.21.1 | as themselves | [some as themselves](../docs/BLOCK_LOOKS.md) | |
-| 1.19 to 1.20.6 | as themselves | the closest old one | |
+| 1.19 to 1.21.1 | as themselves | [some as themselves](../docs/BLOCK_LOOKS.md) | |
 | 1.17 to 1.18.2 | as themselves | [many as themselves](../docs/BLOCK_LOOKS.md) | |
 | 1.14 to 1.16.5 | as themselves | [many as themselves](../docs/BLOCK_LOOKS.md) | 256 of the world's 384 blocks of height |
 | 1.9 to 1.13.2 | tools, spears and others that don't stack as themselves | the closest old one | the same |
@@ -38,8 +37,8 @@ What each version was tested with, and which ones were played in Mojang's own ga
 
 ## What doesn't work yet
 
-- **`restart` stops the server** when somebody on an older version is on. Calcite can't take them along. Use `stop`, or have
-  whatever runs your server start it again.
+- **After a `restart` players on older versions have to join again.** Everyone on 26.4 and 26.4.1 stays on. On Windows Calcite can't restart by itself: it stops, and
+  whatever runs your server has to start it again.
 - **1.16.5 and older see 256 blocks of height**, from the bottom of the world up, or [from y 0](#true-heights).
 - **1.8** shows one rider on a mount, and can't steer with elytra.
 - **Small blocks shown as something you can walk through**, such as a lantern shown as a torch up to 1.13.2: players who walk into one are put back.
@@ -108,8 +107,8 @@ itself, such as `http://203.0.113.5:25566/`. Without it the log says so, and pla
   fault-limit = 0
   ```
 
-  After five such faults in a minute Calcite switches Refract off for everybody until the next restart. `fault-limit = 0` prevents that, in a Calcite from
-  22 December 2026 or later: the one player still loses the connection, and nobody else does.
+  After five such faults in a minute Calcite switches Refract off for everybody until the next restart. `fault-limit = 0` prevents that:
+  the one player still loses the connection, and nobody else does.
 
 ## Settings
 

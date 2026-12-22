@@ -4,7 +4,7 @@ Players on Minecraft Java 1.8 to 26.3 join your Calcite 26.4.1 server, next to t
 
 ## Install
 
-1. Use Calcite 26.4.1, a nightly build from after 21 December 2026.
+1. Use Calcite 26.4.1, a nightly build from after 22 December 2026.
 2. Stop the server and put one copy of `refract.calcite` in `plugins/`.
 3. Start the server. The log says `Loaded plugin refract`.
 
