@@ -6,10 +6,12 @@
 /// wrong noise. `Ids.played` says so for a number, `renamed` for a name.
 ///
 /// A plugin's `playsound` and `stop_sound` carry a name instead of a number, and no step looks at
-/// those: the pipeline gives them the client's own name as they come in (`Names`).
+/// those: the pipeline gives them the client's own name as they come in (`Names`). It does the same
+/// for a sound the client has no number for although it is among its files, which are often those of
+/// the version after it: 1.20.4 has the armadillo's. Only its name plays such a sound.
 module types.sound
 
-import mappings.sounds.{CHANGED, STEPS}
+import mappings.sounds.{BY_NAME, CHANGED, NEWEST, STEPS}
 import types.ids.{Ids}
 import wire.{Reader, Writer}
 
@@ -55,6 +57,9 @@ pub fn numbered(ids: Ids, r: mut Reader) -> Writer? ! Error {
 pub fn renamed(client: i32, server: i32, name: String) -> String {
     if name.contains(":") and not name.starts_with("minecraft:") { return name.copy() }
     let prefix = if name.starts_with("minecraft:") { "minecraft:" } else { "" }
+    if server == NEWEST {
+        if let filed = among_files(client, |_, newest| name.trim_prefix("minecraft:") == newest) { return "{prefix}{filed}" }
+    }
     var at = name.trim_prefix("minecraft:").copy()
     for back in 1usize..STEPS.len() + 1usize {
         let (hi, first, last) = STEPS[STEPS.len() - back]
@@ -66,6 +71,14 @@ pub fn renamed(client: i32, server: i32, name: String) -> String {
         }
     }
     return "{prefix}{at}"
+}
+
+// The client's name for the first sound that `wanted` says yes to, by its number and name in the newest version.
+fn among_files(client: i32, wanted: fn(i32, str) -> bool) -> str? {
+    for (protocol, id, newest, filed) in BY_NAME {
+        if protocol == client and wanted(id, newest) { return some(filed) }
+    }
+    return none
 }
 
 fn in_step(name: String, first: usize, last: usize) -> str? {
@@ -119,6 +132,16 @@ impl Names {
             }
         } else {
             let v = try r.varint()
+            // Up to 1.19.2 a sound that follows an entity has no name in it, only a number.
+            if v > 0 and self.server == NEWEST and (id == self.play or self.client >= 761) {
+                if let filed = among_files(self.client, |n, _| n == v - 1) {
+                    w.varint(0)
+                    w.string("minecraft:{filed}", MAX_STRING)
+                    w.present(false)
+                    r.copy_rest_to(mut w)
+                    return true
+                }
+            }
             w.varint(v)
             if v == 0 {
                 let name = renamed(self.client, self.server, try r.string(MAX_STRING))

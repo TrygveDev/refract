@@ -13,7 +13,7 @@ import mobnames.{MobStep, mobs_source, read_mobs}
 import games.{LISTS_DIR, Lists, differences, read_lists}
 import regdata.{BLOCK, BLOCK_STATE, ENTITY_TYPE, FILES, add_air, FLATTENING, Found, ITEM, Legacy, NO_OBJECTS, OBJECT_TYPE, REGISTRIES, SOUND, Space, space_of_list, find_file, read_legacy, space_of, read_numeric, read_plain, read_states, forget}
 import report.{step_name}
-import soundnames.{Quiet, SoundStep, quiet_of, sound_step, sounds_source}
+import soundnames.{Quiet, SoundStep, by_name, quiet_of, sound_step, sounds_source}
 import sources.{PROTOCOLS, game_versions}
 
 pub const RULES_DIR: str = "tools/datagen/mappings"
@@ -523,7 +523,8 @@ pub fn generate_mappings(root: String, mcdata: String, supplement: String) -> Ma
     files.insert(String(NAMES_PATH), names_source(try collect(item_steps, shown_names, try numbers_of(newest, "maxDurability"), try numbers_of(newest, "stackSize"), try rarities_of(rarities)), eggs))
     let types = find_file(mcdata, supplement, paths, versions[last], FILES[ENTITY_TYPE]) else { fail "the newest version has no entities" }
     files.insert(String(MOBS_PATH), mobs_source(try read_mobs(types), mob_steps, PROTOCOLS[last]))
-    files.insert(String(SOUNDS_PATH), sounds_source(sound_steps, quiet))
+    let sounds_now = lo_sp[SOUND].copy() ?? panic("the newest version has a list of sounds")
+    files.insert(String(SOUNDS_PATH), sounds_source(sound_steps, quiet, PROTOCOLS[last], by_name(rules.named, sounds_now)))
     let data = encode(protocols, entries)
     files.insert(String(DATA_PATH), data_source(data, HEADER))
     return MapOut { files, bin: data.bytes, notes }
