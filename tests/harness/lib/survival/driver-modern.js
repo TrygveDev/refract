@@ -9,7 +9,7 @@ import { World, chunk, key } from '../modern-world.js'
 import { loadVersion } from '../versions.js'
 import { predictClick } from './clicks.js'
 import { inventoryIndexToWindow } from './driver-mineflayer.js'
-import { isEmpty } from './items.js'
+import { isEmpty, tellable } from './items.js'
 import { OwnScreen, Screens, dragClicks, predictDrag, predictIn } from './menu.js'
 import { BlockPredictions } from './predictions.js'
 import { RecipeBook } from './recipe-book.js'
@@ -20,7 +20,6 @@ const GROUND = { onGround: true, hasHorizontalCollision: false }
 const EMPTY = { itemCount: 0 }
 // Only plain stacks. The checksums of others' components are left out.
 const hashed = s => isEmpty(s) ? null : { itemId: s.itemId, itemCount: s.itemCount, components: [], removeComponents: [] }
-const plain = s => isEmpty(s) || !(s.components?.length || s.removeComponents?.length)
 
 /**
  * Milliseconds to break a block by vanilla's formula, with the hand or an iron tool of kind `tool`
@@ -279,9 +278,7 @@ export class ModernDriver {
       else this.inventory[n] = stack ?? EMPTY
     }
     this.carried = next.cursor ?? EMPTY
-    // Mojang's client sends checksums the server finds right. This one can't, and what the server sends for it can
-    // come after the stack was put down, so it asks for the whole window (no server has state -1).
-    const checked = [this.carried, ...Object.values(next.slots)].every(plain)
+    const checked = tellable([this.carried, ...Object.values(next.slots)])
     this.write('window_click', {
       windowId: screen?.id ?? 0, stateId: checked ? screen?.stateId ?? this.stateId : -1, slot, mouseButton: button, mode,
       changedSlots: Object.entries(next.slots).map(([n, stack]) => ({ location: Number(n), item: hashed(stack) })),

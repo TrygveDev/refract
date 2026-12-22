@@ -10,7 +10,7 @@ import { consoleLiftFor } from '../lift.js'
 import { predictClick } from './clicks.js'
 import { blockNames } from './compare.js'
 import { OwnScreen, Screens, craftsItself, dragClicks, localResult, predictDrag, predictIn } from './menu.js'
-import { isEmpty } from './items.js'
+import { isEmpty, tellable } from './items.js'
 import { BlockPredictions } from './predictions.js'
 import { RecipeBook } from './recipe-book.js'
 import { shownText } from './text.js'
@@ -305,7 +305,7 @@ export class MineflayerDriver {
     } else {
       packet.changedSlots = Object.entries(next.slots).map(([n, stack]) => ({ location: Number(n), item: wire(stack) }))
       packet.cursorItem = wire(next.cursor)
-      if (protocol >= 756) packet.stateId = screen?.stateId ?? this.stateId
+      if (protocol >= 756) packet.stateId = protocol < 770 || tellable([next.cursor, ...Object.values(next.slots)]) ? screen?.stateId ?? this.stateId : -1
     }
     this.write('window_click', packet)
   }
