@@ -11,12 +11,27 @@
 # docs/dev/CALCITE_LIMITS.md), and the plugin's entry the same way, with only the SDK's
 # `calcite.abi` blessed by its calx.toml. Add an entry file to `safe_only` when another package
 # must stay loadable as a plugin.
+#
+# `check` and `test` take several files at a time: as many as there are processors on GitHub, two elsewhere, or
+# what JOBS says. Builds may share Calx's cache, and no test here touches a file, a port or the clock.
 set -uo pipefail
+
+# One file of `check` or `test`, for the calls of xargs below: calx-ci.sh one <folder> <n> <calx's arguments ...>
+# leaves what calx said in <folder>/<n> and how it ended in <folder>/<n>.status.
+if [ "${1:-}" = one ]; then
+  shift
+  said="$1/$2"
+  shift 2
+  calx "$@" > "$said" 2>&1
+  echo "$?" > "$said.status"
+  exit 0
+fi
 
 cd "$(git rev-parse --show-toplevel)"
 export NO_COLOR=1
 
 mode="${1:?usage: calx-ci.sh check|fmt|test}"
+if [ -n "${CI:-}" ]; then jobs="${JOBS:-$(nproc)}"; else jobs="${JOBS:-2}"; fi
 mapfile -t files < <(git ls-files engine tools plugin | grep '\.calx$')
 if [ "${#files[@]}" -eq 0 ]; then
   echo "::error::No .calx files found under engine, tools or plugin."
@@ -36,6 +51,15 @@ summary() {
   fi
 }
 
+said="$(mktemp -d)"
+trap 'rm -rf "$said"' EXIT
+calls=()
+# Adds a call of calx to those `run_calls` makes. They are numbered from 0 in the order they were added.
+call() { calls+=("$(printf '%q ' one "$said" "${#calls[@]}" "$@")"); }
+run_calls() { printf '%s\n' "${calls[@]}" | xargs -P "$jobs" -I{} bash -c "bash .github/scripts/calx-ci.sh {}"; }
+# How call number $1 ended. One that left no word, whatever became of it, has failed.
+ended() { cat "$said/$1.status" 2> /dev/null || echo 1; }
+
 finish() {
   # $1 is the line to print and to put on the job's summary page.
   echo "$1"
@@ -50,21 +74,23 @@ finish() {
 
 case "$mode" in
   check)
-    for f in "${files[@]}"; do
-      if ! out="$(calx check "$f" 2>&1)"; then
-        echo "::group::calx check $f failed"
-        echo "$out"
-        echo "::endgroup::"
-        failed+=("$f")
-      fi
-    done
     safe_only=(engine/refract.calx plugin/refract_plugin.calx)
+    names=()
+    for f in "${files[@]}"; do
+      call check "$f"
+      names+=("$f")
+    done
     for f in "${safe_only[@]}"; do
-      if ! out="$(calx check --safe-only "$f" 2>&1)"; then
-        echo "::group::calx check --safe-only $f failed"
-        echo "$out"
+      call check --safe-only "$f"
+      names+=("$f (--safe-only)")
+    done
+    run_calls
+    for i in "${!names[@]}"; do
+      if [ "$(ended "$i")" -ne 0 ]; then
+        echo "::group::calx check ${names[$i]} failed"
+        cat "$said/$i"
         echo "::endgroup::"
-        failed+=("$f (--safe-only)")
+        failed+=("${names[$i]}")
       fi
     done
     finish "calx check: ${#files[@]} files and ${#safe_only[@]} safe-only entries, ${#failed[@]} failed"
@@ -79,20 +105,33 @@ case "$mode" in
     ;;
 
   test)
-    tested=0
+    # These take 10 to 25 seconds each, so they go first and the short ones fill the gaps.
+    slow=(engine/steps/stand_in_test.calx engine/dig_speed.calx engine/steps/looks_test.calx)
+    tests=()
     skipped=0
     passed=0
     failed_tests=0
-    for f in "${files[@]}"; do
+    for f in "${slow[@]}" "${files[@]}"; do
+      if [[ " ${tests[*]} " == *" $f "* ]] || [ ! -f "$f" ]; then continue; fi
       # `calx test` exits 1 for a file with no @test function, so those are left out. Only an
       # attribute at the start of a line counts, not the word in a comment.
       if ! grep -q -E '^[[:space:]]*@test([[:space:]]|$)' "$f"; then
         skipped=$((skipped + 1))
         continue
       fi
-      tested=$((tested + 1))
-      out="$(calx test "$f" 2>&1)"
-      status=$?
+      tests+=("$f")
+      call test "$f"
+    done
+    tested="${#tests[@]}"
+    if [ "$tested" -eq 0 ]; then
+      echo "::error::No file with @test found, so nothing was tested."
+      exit 1
+    fi
+    run_calls
+    for i in "${!tests[@]}"; do
+      f="${tests[$i]}"
+      out="$(cat "$said/$i" 2> /dev/null)"
+      status="$(ended "$i")"
       line="$(printf '%s\n' "$out" | grep -E '[0-9]+ passed, [0-9]+ failed' | tail -n 1)"
       if [[ "$line" =~ ([0-9]+)\ passed,\ ([0-9]+)\ failed ]]; then
         passed=$((passed + BASH_REMATCH[1]))
@@ -111,10 +150,6 @@ case "$mode" in
         fi
       fi
     done
-    if [ "$tested" -eq 0 ]; then
-      echo "::error::No file with @test found, so nothing was tested."
-      exit 1
-    fi
     finish "calx test: $passed tests passed, $failed_tests failed, in $tested files ($skipped files have no tests)"
     ;;
 
