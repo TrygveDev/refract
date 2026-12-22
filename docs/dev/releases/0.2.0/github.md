@@ -23,7 +23,7 @@ Update Calcite first, then replace the file in the same way. Your world and your
 
 ### New
 
-- **Newer items as themselves**: every newer item on 1.14 and newer, and tools, spears and others that don't stack on 1.9 to 1.13.2. The server makes the resource pack and hands it out by itself.
+- **Newer items as themselves**: every newer item on 1.14 and newer, and most that aren't blocks on 1.9 to 1.13.2. The server makes the resource pack and hands it out by itself.
 - **Newer blocks as themselves**: [up to 242 of them](https://github.com/TrygveDev/refract/blob/v0.2.0/docs/BLOCK_LOOKS.md), on 1.14 to 26.3.
 - **On 1.8** each player can turn a few of the newer textures on from a message in the chat. It is off until they do, because of a bug in that game.
 - **Real names**: whatever is shown as something else is called what it is. Leaf litter is a dead bush on 1.8, and it is called Leaf Litter.
@@ -41,6 +41,7 @@ Update Calcite first, then replace the file in the same way. Your world and your
 - **1.8**: blows did a fifth of their damage, ladders could not be climbed, and boats lay crosswise.
 - **1.16.5 and older**: a stack could stay on the cursor after quick clicks.
 - **Thrown out of the game**: by a brown mooshroom, a croaking frog, a sitting camel or a breeze in sight, by some death messages, by a chest of full shulker boxes, for knowing nearly every recipe, or for being an operator.
+- **Slow servers** could throw a player out at the login, because Refract took too long over one step of it.
 - **Holes in the world** on 26.2 and older, where very many kinds of blocks were close together.
 - **Sounds**: many were the click of a button, another sound or nothing on older versions. Whoever's game has a sound now hears that one.
 - **Wind charges** burned like fireballs up to 1.20.2. From 1.10 on they are white and without fire now; 1.8 to 1.9.4 still show a burning one.

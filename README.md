@@ -20,7 +20,7 @@ The file is for Linux x64 and Windows x64. [What is new](https://github.com/Tryg
 
 Everyone plays in the same world. What a game doesn't know is shown as the closest thing it has, under its real name: leaf litter is a dead bush on 1.8.
 
-With a small resource pack that your server makes and hands out by itself, players see many newer things as they are: **every newer item on 1.14 and newer**, tools and spears on 1.9 to
+With a small resource pack that your server makes and hands out by itself, players see many newer things as they are: **every newer item on 1.14 and newer**, most that aren't blocks on 1.9 to
 1.13.2, and many [newer blocks](docs/BLOCK_LOOKS.md) on 1.14 to 26.3. The game asks each player once, and who says no plays on without. On 1.8
 [each player turns it on themselves](plugin/README.md#newer-textures-on-18), because of a bug in that game.
 
