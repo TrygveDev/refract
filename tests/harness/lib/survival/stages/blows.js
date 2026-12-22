@@ -21,6 +21,9 @@ export function placeOf (client, id) {
 const hurts = id => p => p.data.entityId === id && (p.name === 'damage_event' || p.name === 'hurt_animation' || (p.name === 'entity_status' && p.data.entityStatus === 2))
 const HURT = /^(entity_status|damage_event|hurt_animation)$/
 
+/** Whether a packet tells that `id` has no health left, which is what has a client play the death. 1.8 numbers its types otherwise. */
+const dies = (id, protocol) => p => p.data.entityId === id && p.data.metadata?.some(m => m.value === 0 && (protocol === 47 ? [3] : [2, 3, 'float']).includes(m.type))
+
 export default {
   name: 'blows',
   timeoutMs: 60000,
@@ -105,7 +108,7 @@ export default {
       // And a death.
       const died = Date.now()
       await server.order(`kill ${ctx.username}`)
-      if (!await ctx.until(() => theirs.since(died, /^entity_status$/).some(p => p.data.entityId === me && p.data.entityStatus === 3), 1500)) ctx.problem('another player doesn\'t see the player die')
+      if (!await ctx.until(() => theirs.since(died, /^entity_metadata$/).some(dies(me, ctx.protocol)), 1500)) ctx.problem('another player doesn\'t see the player die')
       if (!await ctx.until(async () => (await entityData(server, ctx.username, 'Health')) === 20, 6000)) ctx.problem('the player isn\'t back after a death')
       await server.order(`tp ${ctx.username} ${x} ${HOME.y} ${z} 0 0`)
       if (!await ctx.until(() => eye.client.hasEntity(me), 3000)) ctx.problem('another player doesn\'t see the player after a death')
