@@ -11,11 +11,14 @@ const SADDLE = 'equipment:{saddle:{id:"minecraft:saddle",count:1}}'
 const SINCE = { lantern: 477, bamboo: 477, candle: 755, amethyst_cluster: 755 }
 const LOW = [['lantern', 0, 0, 7]]
 const HANGS = [['stone', 0, 2, 7], ['lantern[hanging=true]', 0, 1, 7]]
-/** What is steered, what is in the way and where, from the place it starts at, two blocks ahead of the player. */
+/**
+ * What is steered, what is in the way and where, from the place it starts at, two blocks ahead of the player. Then how often the server
+ * may put it back: once where there is no room on top of the block, which Refract can't know before.
+ */
 const WAYS = [
   ['horse', 'a lantern', LOW], ['horse', 'four candles', [['candle[candles=4]', 0, 0, 7]]], ['horse', 'bamboo', [['bamboo', 0, 0, 7], ['bamboo', 0, 1, 7]]],
   ['horse', 'a lantern that hangs', HANGS], ['horse', 'three in a row', [['lantern', 0, 0, 6], ['amethyst_cluster', 1, 0, 7], ['candle', 0, 0, 8]]],
-  ['camel', 'a lantern', LOW], ['pig', 'a lantern', LOW], ['pig', 'amethyst that hangs', [['stone', 0, 1, 5], ['amethyst_cluster[facing=down]', 0, 0, 5]]],
+  ['camel', 'a lantern', LOW], ['pig', 'a lantern', LOW], ['pig', 'amethyst that hangs', [['stone', 0, 1, 5], ['amethyst_cluster[facing=down]', 0, 0, 5]], 1],
   ['oak_boat', 'a lantern over the water', [['stone', 0, 1, 7], ['lantern[hanging=true]', 0, 0, 7]]], ['oak_boat', 'amethyst over the water', [['stone', 0, 1, 7], ['amethyst_cluster[facing=down]', 0, 0, 7]]]
 ]
 
@@ -32,7 +35,7 @@ export default {
     const p = at(0, 0, 2)
     const rows = []
     try {
-      for (const [n, [kind, what, blocks]] of ways.entries()) {
+      for (const [n, [kind, what, blocks, most = 0]] of ways.entries()) {
         const name = `the ${kind} through ${what}`
         const boat = kind === 'oak_boat'
         const y = boat ? -60.4 : -60
@@ -58,7 +61,7 @@ export default {
         const apart = Math.max(Math.abs(to.x - mine.x), Math.abs(to.y - mine.y), Math.abs(to.z - mine.z))
         rows.push(`${name} ${Math.round((to.z - p.z) * 100) / 100}`)
         if (mine.z < p.z + 9.5) ctx.problem(`${name}: it only got ${(mine.z - p.z).toFixed(2)} blocks far, which proves nothing`)
-        if (mounts.corrections.length) ctx.problem(`${name}: the server put it back ${mounts.corrections.length} times`)
+        if (mounts.corrections.length > most) ctx.problem(`${name}: the server put it back ${mounts.corrections.length} times`)
         if (apart > 0.1) ctx.problem(`${name}: it is at ${[mine.x, mine.y, mine.z].map(v => v.toFixed(2)).join(' ')}, and the server has it at ${[to.x, to.y, to.z].map(v => v.toFixed(2)).join(' ')}`)
         await ride(ctx, { shift: true }, () => mounts.riding === null, 2000)
         await ride(ctx, {}, () => true, 100)

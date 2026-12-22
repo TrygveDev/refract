@@ -12,7 +12,8 @@
 /// makes is one move on the player's own way. One in which it stands still or only turns is a move too while the player is behind.
 ///
 /// The server still judges every one of these moves, by all the blocks it has. This knows only its own, so where a wall
-/// leaves no way around, the player is put back as before.
+/// leaves no way around, the player is put back as before. If it put them back from the top of a low block, there is something above
+/// it, such as the ceiling of a passage or what the block hangs from. Then the way goes around it.
 ///
 /// What a player steers is led the same way, by its own size and step: a horse goes over a lantern, a boat around it. A client from
 /// 1.9 on moves its mount itself (`mounts` has the others). A pose is not looked at: a player is taken to stand. `types.fires` is
@@ -142,6 +143,16 @@ struct Room {
 struct Track {
     last: Place? = none
     there: Place? = none
+    /// Whether nothing is stepped on, until the way is free again.
+    flat: bool = false
+}
+
+impl Track {
+    /// The server has put it back, or anywhere else. `at` is where, if that is known.
+    fn put(self, at: Place?) -> Track {
+        let (last, there) = (self.last ?? (0.0, 0.0, 0.0), self.there ?? (0.0, 0.0, 0.0))
+        return Track { last: at, there: none, flat: self.flat or (self.last != none and self.there != none and last.1 > there.1 + SLACK) }
+    }
 }
 
 pub struct Obstacles {
@@ -428,7 +439,7 @@ impl Obstacles {
     }
 
     /// The client is where the server put it, and says so next.
-    pub fn put(mut self) { self.foot = Track {} }
+    pub fn put(mut self) { self.foot = self.foot.put(none) }
 
     /// The player is on `mount` now, or on nothing that is led.
     pub fn board(mut self, mount: Body?) {
@@ -437,7 +448,7 @@ impl Obstacles {
     }
 
     /// The server has put the mount at `at`.
-    pub fn put_mount(mut self, at: Place) { self.ride = Track { last: some(at), there: none } }
+    pub fn put_mount(mut self, at: Place) { self.ride = self.ride.put(some(at)) }
 
     /// Where the server is to be told the player goes in a tick in which the client goes nowhere, if they aren't there yet.
     pub fn catch_up(mut self) -> Place? {
@@ -448,20 +459,28 @@ impl Obstacles {
 
     /// The client is at `to`. Where the server is to be told the player is.
     pub fn lead(mut self, to: Place) -> Place {
-        let next = self.next(PLAYER, self.foot.last ?? to, to)
-        self.foot = Track { last: some(next), there: some(to) }
-        return next
+        self.foot = self.next(PLAYER, self.foot, to)
+        return self.foot.last ?? to
     }
 
     /// The client has what it steers at `to`. Where the server is to be told it is.
     pub fn steer(mut self, to: Place) -> Place {
         let body = self.mount else return to
-        let next = self.next(body, self.ride.last ?? to, to)
-        self.ride = Track { last: some(next), there: some(to) }
-        return next
+        self.ride = self.next(body, self.ride, to)
+        return self.ride.last ?? to
     }
 
-    fn next(self, o: Body, from: Place, to: Place) -> Place {
+    // The body `o`, which was at `track`, goes on to `to`.
+    fn next(self, o: Body, track: Track, to: Place) -> Track {
+        let from = track.last ?? to
+        if track.flat {
+            let next = self.place(Body { half: o.half, height: o.height, step: 0.0, around: o.around, longest: o.longest }, from, to)
+            return Track { last: some(next), there: some(to), flat: next != to or self.near(o, to, to).any(|r| inside(r, to)) }
+        }
+        return Track { last: some(self.place(o, from, to)), there: some(to) }
+    }
+
+    fn place(self, o: Body, from: Place, to: Place) -> Place {
         if self.chunks.is_empty() or (to.0 - from.0).abs() > FAR or (to.1 - from.1).abs() > FAR or (to.2 - from.2).abs() > FAR { return to }
         var rooms = self.near(o, from, to)
         // The server lets a player move on in a block they are in already.
@@ -593,6 +612,42 @@ fn a_mount_goes_around_what_hangs_in_its_way() {
         assert(highest(way) == 64.0 and way.any(|p| (p.2 - 0.5).abs() > 0.5), "{kind}")
         let last = way[way.len() - 1usize]
         assert((last.0 - 10.1).abs() < SLACK, "{kind} at {last.0} {last.1} {last.2}")
+    }
+}
+
+// Amethyst that hangs, in a passage too low for any mount to go over it.
+const CLUSTER: i32 = 27613
+
+// The server has a ceiling that this knows nothing of, `room` above the ground. It puts back whoever gets higher.
+@test
+fn who_is_put_back_from_the_top_of_a_block_goes_around_it() {
+    for (block, foot, room) in [(CLUSTER, false, 1.0), (LANTERN, false, 1.2), (LANTERN, true, 2.0)] {
+        var o = world([(3, 64, 0, block)])
+        let body = if foot { PLAYER } else { body_of(i32.wrap(MOBS.position(|m| m.0 == "pig")!))! }
+        o.board(if foot { none } else { some(body) })
+        var (at, back) = ((0.5, 64.0, 0.5), 0)
+        var client = at
+        for _ in 0..45 {
+            client = (client.0 + 0.2, client.1, client.2)
+            let p = if foot { o.lead(client) } else { o.steer(client) }
+            if p.1 + body.height > 64.0 + room {
+                back += 1
+                client = at
+                if foot { o.put() } else { o.put_mount(at) }
+                continue
+            }
+            at = p
+        }
+        assert(back == 1, "put back {back} times")
+        assert(at.0 > 5.0 and at == client, "at {at.0} {at.1} {at.2}")
+        // The next one is stepped on again.
+        o.set(Position { x: i32.saturate(at.0) + 3, y: 64, z: 0 }, LANTERN)
+        var top = at.1
+        for _ in 0..30 {
+            client = (client.0 + 0.2, client.1, client.2)
+            top = top.max((if foot { o.lead(client) } else { o.steer(client) }).1)
+        }
+        assert(top == 64.5625, "{top}")
     }
 }
 
