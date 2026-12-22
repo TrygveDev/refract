@@ -108,7 +108,7 @@ async function here (program, rest, clients, own) {
   fs.mkdirSync(dir, { recursive: true })
   const args = [path.join('tests', 'harness', 'bin', program), ...clients.length ? ['--clients', clients.join(',')] : [], ...rest]
   if (!rest.some(a => /^--(task|slot)/.test(a))) args.push('--task', `bots ${path.basename(repoRoot())}`)
-  const waits = { log: say, turn: () => takeTurn() }
+  const waits = { log: say, turn: () => takeTurn(undefined, { job: 'turns/build', log: say }) }
   const at = rest.findIndex(a => a.startsWith('--calcite'))
   const server = at === -1 ? await calcite(waits) : rest[at].split('=')[1] ?? rest[at + 1]
   if (at === -1) args.push('--calcite', server)
@@ -116,7 +116,7 @@ async function here (program, rest, clients, own) {
   tidy()
   const shared = { 'survival.js': '--jobs', 'refract-e2e.js': '--at-once' }[program]
   if (shared) args.push(shared, own['at-once'] ?? '8', '--turns')
-  const turn = shared ? null : await takeTurn(undefined, { server: 'one' })
+  const turn = shared ? null : await takeTurn(undefined, { server: 'one', log: say })
   const out = path.join(dir, 'report.json')
   const one = startProcess(process.execPath, [...args, '--log-dir', dir, '--out', out], { cwd: repoRoot() })
   const { code } = await one.exited

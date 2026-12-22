@@ -46,10 +46,12 @@ if (folder && xlate) {
     const run = spawn.call(this, command, args, options)
     if (!same(command)) return run
     const [input, stdout, stderr] = [[], [], []]
-    // All of ours give the whole input at once.
-    const { end } = run.stdin
-    run.stdin.end = function (chunk, ...rest) { if (chunk) input.push(Buffer.from(chunk)); return end.call(this, chunk, ...rest) }
-    run.stdin.write = () => { throw new Error('lib/calls.js knows only an input that is given at once, with end()') }
+    // A check may say more once it has heard the first answers. It is written down as one question, and asked at once the next time: the
+    // translator takes one packet after another, and when all it says is the same, so were the first answers and what was made of them.
+    for (const name of ['write', 'end']) {
+      const own = run.stdin[name]
+      run.stdin[name] = function (chunk, ...rest) { if (chunk && typeof chunk !== 'function') input.push(Buffer.from(chunk)); return own.call(this, chunk, ...rest) }
+    }
     run.stdout?.on('data', d => stdout.push(d))
     run.stderr?.on('data', d => stderr.push(d))
     run.on('close', status => note(args, Buffer.concat(input), { status, stdout: run.stdout && Buffer.concat(stdout), stderr: run.stderr && Buffer.concat(stderr) }))

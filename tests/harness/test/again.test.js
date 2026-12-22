@@ -22,9 +22,11 @@ const [xlate, program, how] = process.argv.slice(2)
 const one = spawnSync(xlate, [program, 'one'], { input: 'a' })
 if (!one.stdout.toString().startsWith('one a')) process.exit(1)
 const two = spawn(xlate, [program, 'two'], { stdio: 'pipe' })
-two.stdout.on('data', () => {})
-two.stdin.end('b')
-two.on('close', status => { process.exitCode = status })
+let said = ''
+two.stdout.on('data', d => { said += d })
+two.stdin.write('b')
+two.stdin.end('c')
+two.on('close', () => { if (!said.startsWith('two bc')) process.exitCode = 1 })
 if (how === 'other') (await import('node:child_process')).execFileSync(xlate, ['-e', '0'])
 `
 
