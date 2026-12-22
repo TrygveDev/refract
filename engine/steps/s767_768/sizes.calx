@@ -15,10 +15,10 @@ pub const SCALE_767: i32 = 24
 const BABY: u8 = 16
 const SALMON_TYPE: u8 = 17
 
-/// How large they are, of a grown one: `Dolphin.getAgeScale`, `LivingEntity.getAgeScale` for a squid, and
-/// `Salmon.Variant.boundingBoxScale` (1.21.3 jar).
+/// How large they are, of a grown one: `Dolphin.getAgeScale` and `Salmon.Variant.boundingBoxScale`, the same in
+/// the 1.21.3 and 26.4.1 jars. A young squid was half as large until 26.4.1 made it 0.5 blocks wide and high, of 0.8.
 const YOUNG_DOLPHIN: f64 = 0.65
-const YOUNG_SQUID: f64 = 0.5
+const YOUNG_SQUID: f64 = 0.625
 const SMALL_SALMON: f64 = 0.5
 const LARGE_SALMON: f64 = 1.5
 

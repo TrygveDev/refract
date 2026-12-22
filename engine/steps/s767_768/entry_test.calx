@@ -174,9 +174,9 @@ fn young_swimmers_and_salmon_have_their_size() {
     let dolphin = told_of(mut t, "22", "100801")
     assert(dolphin == ["{meta}ff", "{sized}3fe4cccccccccccd00"], "{dolphin}")
     let squid = told_of(mut t, "79", "100801")
-    assert(squid == ["{meta}ff", "{sized}3fe000000000000000"], "{squid}")
+    assert(squid == ["{meta}ff", "{sized}3fe400000000000000"], "{squid}")
     let glowing = told_of(mut t, "3b", "100801")
-    assert(glowing == ["{meta}ff", "{sized}3fe000000000000000"], "{glowing}")
+    assert(glowing == ["{meta}ff", "{sized}3fe400000000000000"], "{glowing}")
     // The size of a salmon (104, entry 17, a string).
     let small = told_of(mut t, "68", "110405736d616c6c")
     assert(small == ["{meta}ff", "{sized}3fe000000000000000"], "{small}")

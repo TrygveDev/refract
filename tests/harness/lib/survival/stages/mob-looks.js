@@ -19,7 +19,7 @@ const SINCE = { pale_oak: 768, poplar: 777 }
 
 /** Animals 1.21.2 gave a size of their own, by type, data and size of a grown one. 1.20.5 to 1.21.1 hear of it as `scale`. */
 const SIZES = [
-  ['dolphin', ',Age:-24000', 0.65], ['squid', ',Age:-24000', 0.5], ['glow_squid', ',Age:-24000', 0.5], ['salmon', ',type:"small"', 0.5], ['salmon', ',type:"large"', 1.5], ['salmon', '', 1], ['dolphin', '', 1]
+  ['dolphin', ',Age:-24000', 0.65], ['squid', ',Age:-24000', 0.625], ['glow_squid', ',Age:-24000', 0.625], ['salmon', ',type:"small"', 0.5], ['salmon', ',type:"large"', 1.5], ['salmon', '', 1], ['dolphin', '', 1]
 ]
 
 /** How large the client was last told entity `id` is, of its usual size. */

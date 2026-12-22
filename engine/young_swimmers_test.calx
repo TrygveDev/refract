@@ -67,7 +67,7 @@ fn entry(index: u8, serializer: i32, value: i32) -> Writer {
 @test
 fn a_size_reaches_the_clients_that_have_none_of_their_own() ! Error {
     // The mob, the entry that says its size, its value, and how large that is of a grown one.
-    let cases = [("dolphin", BABY, BOOLEAN, 1, 0.65), ("squid", BABY, BOOLEAN, 1, 0.5), ("glow_squid", BABY, BOOLEAN, 1, 0.5), ("salmon", SALMON_TYPE, INT, 0, 0.5), ("salmon", SALMON_TYPE, INT, 2, 1.5)]
+    let cases = [("dolphin", BABY, BOOLEAN, 1, 0.65), ("squid", BABY, BOOLEAN, 1, 0.625), ("glow_squid", BABY, BOOLEAN, 1, 0.625), ("salmon", SALMON_TYPE, INT, 0, 0.5), ("salmon", SALMON_TYPE, INT, 2, 1.5)]
     // `scale` in 1.20.6 and 1.21.1. The games before have no such attribute, and those after know the size.
     for (client, scale) in [(47, -1), (404, -1), (758, -1), (765, -1), (766, 19), (767, 24), (768, -1), (773, -1)] {
         for (kind, index, serializer, value, by) in cases {
