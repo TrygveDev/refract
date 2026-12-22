@@ -56,6 +56,10 @@ const LATEST: f64 = 0.85
 const FATIGUE: [f64; 5] = [1.0, 0.3, 0.09, 0.0027, 0.00081]
 const MOST_HASTE: i32 = 126
 
+/// Haste 6 makes the client divide by zero for how far the arm has swung
+/// (`LivingEntity.getCurrentSwingDuration`), so it is never given.
+const STILL: i32 = 5
+
 /// How long the effects are given for, in ticks. The slowest dig takes 25 minutes less.
 const DURATION: i32 = 32767
 
@@ -64,6 +68,8 @@ const DURATION: i32 = 32767
 const PATIENCE: i32 = 3
 
 const MAX_LIST: usize = 256
+/// The blocks in a section.
+const SECTION: usize = 4096
 const MAX_STRING: i32 = 32767
 
 /// How hard a block is, and what digs it: bit 0 if only the right tool gets the drops, bits 1 to 4 for
@@ -94,6 +100,7 @@ pub struct DigSpeeds {
     pub effect_end: i32
     pub payload: i32
     pub block: i32
+    pub section: i32
     pub dig: i32
 }
 
@@ -129,8 +136,11 @@ pub struct Digger {
     /// The block the host was asked for, and how many digs have started since.
     asked: i64? = none
     since: i32 = 0
-    /// What the client needs help with now: the server's block state and how the two sides dig it.
+    /// The server's state of the block being dug, or -1 if the client needs no help with it or the host
+    /// hasn't answered yet, and what the player holds.
     state: i32 = -1
+    held: Tool = Tool { bit: 0, speed: 1.0 }
+    /// How much faster than by itself the client has been told to dig.
     factor: f64? = none
 }
 
@@ -187,7 +197,7 @@ pub fn dig_speeds(client: i32, server: i32, clientbound: List<String>, serverbou
     if pairs.is_empty() {
         return none
     }
-    return some(DigSpeeds { of: of, pairs: pairs, attribute: client >= ATTRIBUTE_FROM, login: place(clientbound, "login"), respawn: place(clientbound, "respawn"), attributes: place(clientbound, "entity_update_attributes"), effect: place(clientbound, "entity_effect"), effect_end: place(clientbound, "remove_entity_effect"), payload: place(clientbound, "custom_payload"), block: place(clientbound, "block_change"), dig: place(serverbound, "block_dig") })
+    return some(DigSpeeds { of: of, pairs: pairs, attribute: client >= ATTRIBUTE_FROM, login: place(clientbound, "login"), respawn: place(clientbound, "respawn"), attributes: place(clientbound, "entity_update_attributes"), effect: place(clientbound, "entity_effect"), effect_end: place(clientbound, "remove_entity_effect"), payload: place(clientbound, "custom_payload"), block: place(clientbound, "block_change"), section: place(clientbound, "multi_block_change"), dig: place(serverbound, "block_dig") })
 }
 
 fn place(names: List<String>, name: str) -> i32 {
@@ -202,7 +212,7 @@ impl DigSpeeds {
 
     /// The packets from the server that must not pass the translator by.
     pub fn watched(self) -> List<i32> {
-        return [self.login, self.respawn, self.attributes, self.effect, self.effect_end, self.payload, self.block]
+        return [self.login, self.respawn, self.attributes, self.effect, self.effect_end, self.payload, self.block, self.section]
     }
 
     /// Looks at the server's packet `id`, which `r` is at the start of.
@@ -212,15 +222,19 @@ impl DigSpeeds {
             let now = d.now
             d = Digger { now: now, me: try r.i32() }
         } else if id == self.respawn {
-            // The client may keep its attributes, and makes a new player without effects.
-            out.before = self.off(mut d)
-            d.haste = none
-            d.fatigue = none
-            d.conduit = -1
-            d.shown = (-1, -1)
+            // The client makes a new player without effects, and with the old one's attributes only if it
+            // is told to: by the last byte (`ClientboundRespawnPacket.KEEP_ATTRIBUTE_MODIFIERS`).
+            out.before = self.finish(mut d)
+            d = Digger { now: d.now, me: d.me, base: d.base, count: d.count, modifiers: d.modifiers.copy(), speed: d.speed, efficiency: d.efficiency }
+            let rest = r.left().saturating_sub(1)
+            try r.skip(rest)
+            if try r.u8() & 1 == 0 {
+                d = Digger { now: d.now, me: d.me }
+            }
         } else if id == self.attributes {
-            if try r.varint() == d.me and try attributes(mut d, mut r) and d.factor != none {
-                out.after = self.on(mut d)
+            if try r.varint() == d.me {
+                let lost = try attributes(mut d, mut r) and d.factor != none
+                out.after = self.help(mut d, lost)
             }
         } else if id == self.effect {
             if try r.varint() != d.me {
@@ -241,7 +255,7 @@ impl DigSpeeds {
             } else {
                 return out
             }
-            out.after = self.again(mut d)
+            out.after = self.help(mut d, false)
         } else if id == self.effect_end {
             if try r.varint() != d.me {
                 return out
@@ -258,12 +272,24 @@ impl DigSpeeds {
             } else {
                 return out
             }
-            out.after = self.again(mut d)
+            out.after = self.help(mut d, false)
         } else if id == self.block {
             let at = d.at else return out
-            if d.factor != none and try r.i64() == at and try r.varint() != d.state {
-                d.at = none
-                out.after = self.off(mut d)
+            if d.state >= 0 and try r.i64() == at {
+                out.after = self.becomes(mut d, try r.varint())
+            }
+        } else if id == self.section {
+            let at = d.at else return out
+            let p = Position.unpack_xzy(at)
+            if d.state < 0 or try r.i64() != section(p) {
+                return out
+            }
+            let within = i64((p.x & 15) << 8 | (p.z & 15) << 4 | (p.y & 15))
+            for _ in 0usize..try r.count(SECTION) {
+                let change = try r.varlong()
+                if change & 4095 == within {
+                    out.after = self.becomes(mut d, i32.wrap(change >> 12))
+                }
             }
         } else if id == self.payload {
             if try r.string(MAX_STRING) == CHANNEL {
@@ -281,18 +307,13 @@ impl DigSpeeds {
         let held = tool(try r.string(MAX_STRING))
         d.asked = none
         let digging = d.at else return
-        if at != digging {
+        // The player may have changed the tool as well since the question.
+        if at != digging or d.since > 0 {
             out.ask = some(d.ask(digging))
             return
         }
-        if state < 0 or usize.wrap(state) >= self.of.len() or self.of[usize.wrap(state)] == 0 {
-            return
-        }
-        d.state = state
-        d.factor = self.pairs[usize(self.of[usize.wrap(state)]) - 1usize].factor(held, d.efficiency, d.speed * hurry(d.level(), d.slowed()))
-        if d.factor != none {
-            out.after = self.on(mut d)
-        }
+        d.held = held
+        out.after = self.becomes(mut d, state)
     }
 
     /// Looks at a dig that goes to the server, a `block_dig` with this body. Returns what to send the
@@ -302,7 +323,7 @@ impl DigSpeeds {
         let action = try r.varint()
         let at = try r.i64()
         if action == START {
-            out.after = self.off(mut d)
+            out.after = self.finish(mut d)
             d.at = some(at)
             if d.asked == none or d.since >= PATIENCE {
                 out.ask = some(d.ask(at))
@@ -310,10 +331,38 @@ impl DigSpeeds {
                 d.since += 1
             }
         } else if action == ABORT or action == STOP {
-            d.at = none
-            out.after = self.off(mut d)
+            out.after = self.finish(mut d)
         }
         return out
+    }
+
+    // The dig is over.
+    fn finish(self, d: mut Digger) -> List<Sent> {
+        d.at = none
+        d.state = -1
+        return self.off(mut d)
+    }
+
+    // The block being dug has this state, as far as the server says.
+    fn becomes(self, d: mut Digger, state: i32) -> List<Sent> {
+        let alike = state < 0 or usize.wrap(state) >= self.of.len() or self.of[usize.wrap(state)] == 0
+        d.state = if alike { -1 } else { state }
+        return if alike { self.off(mut d) } else { self.help(mut d, false) }
+    }
+
+    // Works out what the client needs for the dig, at its start and after something it depends on has
+    // changed. `lost` if a packet of the server's took the place of what the client had been given.
+    fn help(self, d: mut Digger, lost: bool) -> List<Sent> {
+        if d.state < 0 {
+            return []
+        }
+        let pair = self.pairs[usize(self.of[usize.wrap(d.state)]) - 1usize]
+        // An older client has no attribute that would tell it of the server's speed.
+        let (both, more) = if self.attribute { (d.speed, 1.0) } else { (1.0, d.speed) }
+        let factor = pair.factor(d.held, d.efficiency, both * hurry(d.level(), d.slowed()), more) else return self.off(mut d)
+        let same = d.factor == some(factor)
+        d.factor = some(factor)
+        return if self.attribute and same and not lost { [] } else { self.on(mut d) }
     }
 
     // Gives the client the speed it needs for the dig.
@@ -338,11 +387,6 @@ impl DigSpeeds {
         }
         let real = (if let h = d.haste { h.level } else { -1 }, d.slowed())
         return self.show(mut d, real)
-    }
-
-    // After an effect of the server's own, which took the place of ours.
-    fn again(self, d: mut Digger) -> List<Sent> {
-        return if d.factor == none or self.attribute { [] } else { self.on(mut d) }
     }
 
     // The player's own `block_break_speed`, with our modifier if there is a factor.
@@ -542,12 +586,12 @@ impl Dug {
 
 impl Pair {
     // How much faster the client has to dig to take as long as the server, or none if it needs no help or
-    // can't be helped. `alike` is what hurries or slows both.
-    fn factor(self, with: Tool, efficiency: f64, alike: f64) -> f64? {
-        let server = self.server.progress(with, efficiency)
+    // can't be helped. `alike` is what hurries or slows both, and `more` what does so only on the server.
+    fn factor(self, with: Tool, efficiency: f64, alike: f64, more: f64) -> f64? {
+        let server = self.server.progress(with, efficiency) * more
         let client = self.client.progress(with, efficiency)
-        // One of them breaks it with one click.
-        if server * alike >= 1.0 or client * alike >= 1.0 or client == 0.0 {
+        // The client breaks it with one click, or never.
+        if client * alike >= 1.0 or client == 0.0 {
             return none
         }
         let f = server / client
@@ -555,10 +599,18 @@ impl Pair {
     }
 }
 
+// The section a block is in, packed as on the wire.
+fn section(p: Position) -> i64 {
+    return i64(p.x >> 4) << 42 | (i64(p.z >> 4) & 0x3F_FFFF) << 20 | (i64(p.y >> 4) & 0xF_FFFF)
+}
+
 // The levels, less one, of haste and mining fatigue that come close to `speed`, from `haste` and
 // `fatigue` on: -1 for none. As little haste as will do, because it hurries the arm as well.
 fn effects(speed: f64, haste: i32, fatigue: i32) -> (i32, i32) {
     for h in haste..=MOST_HASTE.max(haste) {
+        if h == STILL and h != haste {
+            continue
+        }
         for f in fatigue..=3 {
             let v = hurry(h, f)
             if v >= speed * LATEST and v <= speed / EARLIEST {
@@ -574,18 +626,18 @@ fn a_pickaxe_takes_as_long_for_both_sides() {
     // A copper chest shown as a chest: 15 ticks with an iron pickaxe on the server, 75 on the client.
     let chest = Pair { server: Dug { hardness: 3.0, tools: 1 | 2 }, client: Dug { hardness: 2.5, tools: 4 } }
     let iron = tool(String("minecraft:iron_pickaxe"))
-    assert(((chest.factor(iron, 0.0, 1.0) ?? 0.0) - 5.0).abs() < 0.01)
+    assert(((chest.factor(iron, 0.0, 1.0, 1.0) ?? 0.0) - 5.0).abs() < 0.01)
     // By hand the server takes 300 ticks.
-    assert(((chest.factor(tool(String()), 0.0, 1.0) ?? 0.0) - 0.25).abs() < 0.01)
-    // With haste enough for one click on the server there is nothing to help with.
-    assert(chest.factor(iron, 26.0, 3.0) == none)
+    assert(((chest.factor(tool(String()), 0.0, 1.0, 1.0) ?? 0.0) - 0.25).abs() < 0.01)
+    // With haste enough for one click on the client there is no helping it.
+    assert(chest.factor(iron, 26.0, 80.0, 1.0) == none)
 }
 
 @test
 fn a_dig_that_ends_a_little_early_is_left_alone() {
     let log = Dug { hardness: 2.0, tools: 4 }
-    assert(Pair { server: Dug { hardness: 2.5, tools: 4 }, client: log }.factor(tool(String()), 0.0, 1.0) == none)
-    assert(Pair { server: Dug { hardness: 10.0, tools: 4 }, client: log }.factor(tool(String()), 0.0, 1.0) != none)
+    assert(Pair { server: Dug { hardness: 2.5, tools: 4 }, client: log }.factor(tool(String()), 0.0, 1.0, 1.0) == none)
+    assert(Pair { server: Dug { hardness: 10.0, tools: 4 }, client: log }.factor(tool(String()), 0.0, 1.0, 1.0) != none)
 }
 
 @test
