@@ -743,6 +743,10 @@ it ends. Calcite doesn't restart in place on Windows, or with a player on whose 
 tells the players to join again and ends, and the test starts it again, as a host's start script or service does.
 Hence the run on Linux, in the [real client workflow](REAL_CLIENTS.md).
 
+`--slow-answer 1.8.9,1.12.2,1.16.5,1.20.1` gives the server a resource pack of its own, and the bots take 35 seconds to say yes to
+it. The server waits for that before it lets them in, and a game leaves that hears nothing for 30 seconds, so the longest
+silence each bot met is measured.
+
 The other parts let the plugin fetch its textures from servers that get it wrong, and join with bots that accept,
 decline, lose or ignore the pack. [LEGACY_TEXTURES.md](LEGACY_TEXTURES.md) says what they showed.
 
