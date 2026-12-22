@@ -24,9 +24,9 @@ const usage = `usage: node bin/dig-speed.js (--task <name> | --slot <n>) [--clie
   [--latency <ms round trip>] [--plugin <file>] [--calcite <exe>] [--log-dir <dir>]`
 
 // What is dug, with what, and how many ticks the server needs. The creaking heart is a log to clients
-// before 1.21.4 and the chest an oak one before 1.21.9.
+// before 1.21.4 and the chest an oak one before 1.21.9. Without wax it would turn green now and then.
 const DIGS = [
-  { block: 'copper_chest', item: 'iron_pickaxe', server: 15 },
+  { block: 'waxed_copper_chest', item: 'iron_pickaxe', server: 15 },
   { block: 'creaking_heart', item: 'diamond_axe', server: 38 },
   { block: 'stone', item: 'iron_pickaxe', server: 8 }
 ]
