@@ -379,7 +379,7 @@ clients on 1.21.5 to 26.3. The other step leaves the text alone.
 - A text without a style is a string in 26.4.1's NBT. As JSON it is written `{"text":"..."}` (`types/json_text.calx`), as Mojang's own
   servers did up to 1.20.2. 1.9 to 1.11.2 read a text with a Gson (2.2.4) that takes no string by itself: they closed the connection over
   a chest with a name, a title, a line in the chat, a boss bar or the words over the player list, left a sign blank and put a book's words in quotes. 0.2.0 has that fault.
-  JSON from a sign or a book goes through `not_alone`.
+  JSON from a sign goes through `not_alone`, and a book's pages through `stored_page`. The names and lore of items keep 1.20.4's form (`stored_json`), so that a stack comes back as it was.
 - The packets that only carry texts are declared once, in `engine/types/text_packets.calx`, and both steps use it. A new packet with a
   text in it goes there, and in `tests/harness/lib/text-places.js`, whose test fails until it does.
 - A step that makes a text itself, such as the chat frames of `s758_759`, runs it through
