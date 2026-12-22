@@ -55,6 +55,7 @@ import bundle from './bundle.js'
 import holding from './holding.js'
 import creative from './creative.js'
 import operator from './operator.js'
+import border from './border.js'
 
 export const STAGES = [
   dig,
@@ -111,5 +112,6 @@ export const STAGES = [
   bundle,
   holding,
   creative,
-  operator
+  operator,
+  border
 ]
