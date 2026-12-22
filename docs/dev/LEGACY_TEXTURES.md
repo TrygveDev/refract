@@ -23,7 +23,7 @@ repository, the plugin file, a release, a CI cache or an artifact, screenshots w
 - **On 1.8 to 1.12 there is little to gain.** There are looks to spare for about 60 of 900 missing blocks, and
   items can hardly be told apart.
 - **1.8 has a setting of its own, off.** 1.8.7 to 1.8.9 crash when a player says yes to a server's pack and
-  their game folder has no `server-resource-packs`. That is a fault in Mojang's code.
+  their game folder has no `server-resource-packs`. That is a fault in Mojang's code. So each player on 1.8 chooses, in the chat.
 - **The operator sets nothing.** The plugin makes the packs and Calcite serves them on the game's own port.
 
 ## 1. Getting a pack to the player
@@ -258,6 +258,20 @@ sent. All of it is in the top step, in 26.4's IDs. The steps below pass the carr
 block. `ctx.hold` and `ctx.release` (`engine/hold.calx`) keep packets back until the answer is there. The
 marks and names of stand-in items are those of `engine/types/patch.calx`.
 
+**The message on 1.8** (`engine/steps/s777_778/invite.calx`). With `newer_textures_1_8` off, which is the default, the
+offer waits for the player's own word:
+
+1. After `login` the step holds the world back as usual, and at the first `chunk_batch_start` asks the host what it remembers
+   about the player (`ctx.recall()`). The answer takes a tick or two.
+2. Nothing remembered: the message. `yes`, which is a game that had the pack last time: the offer. `no`: nothing. A SHA-1, for a
+   pack the player put in by hand: its look at once, or a word about the new version if the pack is another by now.
+3. The offer itself is remembered as `trying` until the game says that it has the pack. So a game that crashes leaves
+   `trying` behind, and its player gets the message at the next join and not the offer.
+
+A click in 1.8's chat can run a command, put text in the chat line or open a web address. It can't open a folder, but the game
+has a button that opens the one beside it, and both ways start there. The command is `/refract textures <word>`. It
+is taken out of the stream in the top step, for these players only, so the server never sees it.
+
 **In strict mode** (`require-trusted-plugins=true`) a trusted plugin gets every capability it declares, so there is
 nothing more to allow. A plugin that is denied `net_http`, `files` or `persistence` still loads and translates. Without
 the last one the packs are made as usual, but nothing starts the chain over.
@@ -273,6 +287,7 @@ What was looked at:
 | Fetching from Mojang, a second start, a damaged pack, nine ways to fail or be denied, and strict mode (`tests/harness/bin/textures.js`) | Run against Calcite `a72680fb` on Windows, with a look at what Calcite hands out each time |
 | Calcite serving the packs to Mojang's own client (run 50929079972, each picture read) | 1.16.5 and 1.21.4: the pack loaded, and each missing item shows its own look in a chest |
 | The same with Calcite `4a01b34d` (run 50933843575, each picture read) | 1.8.9 and 1.16.5: the game asked, downloaded the pack from Calcite and loaded it. On 1.16.5 all 710 missing items show a look of their own, and six were right in the hand. On 1.8.9 leaf litter and the moss block show theirs, and the rest their stand-ins. Two faults, neither in how the pack gets there: `dirt_path` on 1.8.9 becomes an item the game has no picture for, and `cherry_leaves` and `pale_oak_leaves` on 1.16.5 look tinted green |
+| The message on 1.8 (`tests/harness/bin/textures.js`, Calcite `9a5fc47c`, on Windows) | Verified end to end with bots: five players make the folder, download by hand, say no, say nothing and crash, and come back after the server was started again |
 | A chain that loses a step | Run once with a build that drops one on purpose: it started over and finished |
 | Bots that say yes, late, no, that it failed, or nothing, and a server with its own pack (the same command) | Verified end to end on 1.8.9, 1.14.4, 1.16.5, 1.20.1, 1.21.1, 1.21.4 and 1.21.11, with Calcite `4a01b34d` serving the packs |
 
@@ -341,6 +356,6 @@ Known gaps:
 
 ## What comes next
 
-1. On 1.8, a message in the chat that explains the folder and offers the pack to players who have made it.
-2. Carriers for the blocks of 1.13 to 1.21.11, those players meet most first. The counts above say how many fit.
+1. Carriers for the blocks of 1.13 to 1.21.11, those players meet most first. The counts above say how many fit.
    Then 1.8 to 1.12.
+2. After a yes in 1.8's chat, the chunks once more, so that the blocks in sight change too.
