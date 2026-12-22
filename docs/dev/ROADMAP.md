@@ -19,9 +19,10 @@ Take an entry out in the pull request that fixes it, and add what you find.
 
 ### Textures
 
-- **Most newer blocks have no look of their own.** With the texture pack, 1.16.2 to 1.16.5 shows 211 of the 548 blocks it lacks as
-  themselves, 1.21 and 1.21.1 65 of 251, and 1.8 three. Every other version shows none yet. *Measured.* Which blocks, and why not the others,
-  is in [BLOCK_LOOKS](../BLOCK_LOOKS.md). Next: the other versions from 1.13 to 26.3, then 1.8 to 1.12.2.
+- **Most newer blocks have no look of their own.** With the texture pack, 1.14.4 shows 242 of the 635 blocks it lacks as themselves,
+  1.16.5 211 of 548, 1.18.2 155 of 413, 1.21.1 68 of 251, and 1.8 three. 1.9 to 1.13.2, 1.19 to 1.20.6 and 1.21.2 to 26.3 show none
+  yet. *Measured.* Which blocks, and why not the others, is in [BLOCK_LOOKS](../BLOCK_LOOKS.md). Next: 1.13, 1.19 to 1.20.6 and 1.21.2 to
+  26.3, then 1.8 to 1.12.2.
 - **A block with its own look can be picked as its carrier.** In creative on 1.21.3 and older a middle click on deepslate gives a note
   block, because the game picks by itself. *Read in code.* Start: `engine/steps/s777_778/looks.calx`.
 - **After a plugin's resource pack** players on 1.20.3 to 1.21.1 see stand-ins, because nobody knows which files that pack has. From 1.21.2 on they
@@ -33,8 +34,8 @@ Take an entry out in the pull request that fixes it, and add what you find.
   front is the proxy's.
 - **On 1.8 the server list has to allow resource packs first**, and nothing tells the player so. A chat message at the first join
   would. *Read in code.*
-- **A handful of items have the wrong tint, light or shimmer** below 1.21.5: `cherry_leaves`, `pale_oak_leaves` and a few
-  more. *Measured.* The list per version is under the table in [LEGACY_TEXTURES](LEGACY_TEXTURES.md).
+- **Three items are lit a little differently in a slot** up to 1.16.5: `calibrated_sculk_sensor`, `shelf_mushroom` and `decorated_pot`.
+  *Seen in Mojang's own client.* Those games can't light them from the front, see [LEGACY_TEXTURES](LEGACY_TEXTURES.md).
 
 ### Items
 
@@ -47,6 +48,10 @@ packets. What is left:
   before the server has made a cow of it. It is back when the player has been away. *Seen in Mojang's own client.* Everything else a stand-in does
   to a mob is put right (`engine/mob_clicks.calx`), but for hearts over an animal that wasn't fed.
 - **Stand-ins stack higher or lower than the real item** up to 1.20.4, where a stack can't say its limit itself.
+- **A rare newer item has a colored name in the list on a closed box** on 1.20.5 to 1.21.11, where the game writes them all in one
+  color. *Read in code.* On older versions `uncolor` in `engine/steps/s765_766/items.calx` takes the color off.
+- **A hotbar saved in creative mode forgets enchantments in full boxes** if it was saved while many boxes were in sight and is loaded
+  on another day. *Read in code.* Why is in [MAPPINGS](MAPPINGS.md), "Creative stacks".
 - **A creative player who picks an item off a frame** on 1.21.3 or older gets it without what the version doesn't know. The game
   does that by itself, from the frame's metadata, which `engine/whole.calx` doesn't mark. *Read in code.*
 - **Items that stack have no look of their own before 1.14**, and on 1.8 none has. They show as their stand-in. From 1.9 to 1.13.2 a
@@ -99,7 +104,6 @@ packets. What is left:
 - **A click on a slow connection shows its result, then the old picture, then the result again**: for every stack up to 1.16.5, and
   for one with components from 1.17 on. Nothing is lost. The server can't check what such a client says it shows, and sends it all again.
   *Measured* with `fast-clicks` at 100 ms each way. Calcite is to get a switch to compare by item and count alone.
-- *Suspected*: renaming an item that has a stand-in's name in the anvil.
 
 ### Entities
 
@@ -111,14 +115,10 @@ out. All *read in the client's files* unless it says otherwise.
 - **Not shown at all**: cushions before 26.3.
   An ominous item spawner is an armour stand up to 1.20.4, which it should not be. *Measured.*
 - **A thrown potion can lose its colour** on 1.9 to 1.9.4. Vanilla has the same fault.
-- **Steering on 1.8**: how such a client rides and steers has not been designed yet.
 - **Not looked at**: the wood of a boat in Mojang's own client, and hitting a mob with Mojang's own 1.8.9.
 
 ### Interface
 
-- **The world border moves 20 times too fast** on 1.21.10 and older. *Read in code.* 1.21.11 counts its times in ticks, 1.21.10 the
-  movement in milliseconds and the warning in seconds. `s773_774` has to convert `initialize_world_border`,
-  `world_border_lerp_size` and `world_border_warning_delay`, and its [notes](../steps/notes/s773_774.md) need the answer.
 - **Sounds**: some newer sounds have a poor stand-in, and deepslate, copper and tuff are silent on clients without them. Stopping a
   sound by name does nothing when an older client knows it by another. *Read in the tables.* A `sounds` stage is on the branch
   `steps/stop-ui-sound`.
@@ -126,8 +126,7 @@ out. All *read in the client's files* unless it says otherwise.
   have `0xA080A0` and darken it themselves. Start: `engine/steps/s773_774/registries.calx`. On 1.21.8 and older the End also
   says it has sky light, more ambient light and another monster light level than that version's own. Check first whether a
   lower step reads the sky light for its chunks. *Read in code.*
-- **Texts.** 1.21.5 to 26.3 show the raw key of a text newer than they are, and answers to commands show the words of their key on older
-  ones. The list is in the [request](requests/legacy-texts.md), and `text/commands` has a start.
+- **Texts.** Answers to commands show the words of their key on versions without it. The list is in the [request](requests/legacy-texts.md), and `text/commands` has a start.
 - **Coordinates completed in a command are 64 too high** on 1.13 to 1.16.5. *Read in code.* It waits for command completion in Calcite.
 
 ### Joining and tags
@@ -156,7 +155,7 @@ out. All *read in the client's files* unless it says otherwise.
 - **The log shows a lost packet only once per connection.** One line for each new kind in a server run would tell an owner more. Start:
   `plugin/refract_plugin.calx` and `plugin/debug.calx`.
 - **The audit of meanings** on the branch `audit/semantics` compares what a packet's values mean in each version. It needs its
-  coverage map, tests and a CI step. Leads it has not followed: statistics, map colours, `craft_progress_bar`, types of command
+  coverage map, tests and a CI step. Leads it has not followed: map colours, `craft_progress_bar`, types of command
   arguments, the `MC|*` channels in `s340_393`, `edit_book` in `s753_754` and `s755_756`, spawns of paintings and orbs, fields
   of the configuration and login, and biomes with a particle the client lacks.
 - **Reading our packets with the client's own code**: `harness/client-decode` has the Java half, never compiled. Missing: the script

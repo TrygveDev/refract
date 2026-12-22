@@ -4,7 +4,7 @@
 #
 #   fallback <registries> <name> -> <candidate> | <candidate> ...   listed candidates, in order
 #   fallback <registries> ~<token> -> <token> | -                   replace or drop a whole token
-#   fallback <registries> *<suffix> -> <candidate> ...              names that end with the suffix
+#   fallback <registries> *<suffix> -> <candidate> ...              names that end with the suffix; a candidate `*<other>` keeps the rest
 #   fallback <registries> <prefix>* -> <candidate> ...              names that start with the prefix; a candidate `<other>*` keeps the rest
 #   shape <registries> ...                                          as fallback, tried only when no fallback leads anywhere
 #   fallback <registries> @default-empty -> <candidate> ...         last resort, blocks without a collision box
@@ -329,9 +329,9 @@ shape block *_banner -> white_banner
 shape item *_shulker_box | shulker_box -> purple_shulker_box | trapped_chest
 shape block *_shulker_box -> purple_shulker_box | chest
 shape block shulker_box -> purple_shulker_box | chest
-shape block *_glazed_terracotta -> terracotta
+shape block *_glazed_terracotta -> *_terracotta | terracotta
 shape block *_concrete_powder -> sand
-shape block *_concrete -> white_wool
+shape block *_concrete -> *_wool | white_wool
 shape block *_wall_head | *_wall_skull -> skeleton_wall_skull
 shape block *_head | *_skull -> skeleton_skull
 shape block *_ore -> stone
@@ -374,7 +374,7 @@ fallback item amethyst_cluster | large_amethyst_bud | medium_amethyst_bud | smal
 fallback item glow_lichen | light -> glowstone_dust
 fallback item resin_clump -> orange_dye
 fallback item sculk_vein -> black_dye
-fallback item shelf_mushroom -> bowl
+fallback item shelf_mushroom -> rabbit_hide -- a bowl becomes stew at a mooshroom
 fallback item candle -> bone -- a second candle goes on top of the first, a torch doesn't
 fallback item white_candle -> white_dye
 fallback item orange_candle -> orange_dye
@@ -432,7 +432,8 @@ fallback item brush -> shears -- wears out, one to a slot, and does nothing to s
 fallback item mace -> iron_sword
 fallback item breeze_rod -> blaze_rod
 fallback item wind_charge -> experience_bottle -- thrown, and 64 to a slot; a fire charge sets the ground on fire
-fallback item ominous_trial_key | trial_key -> name_tag
+fallback item ominous_trial_key -> trial_key
+fallback item trial_key -> leather -- a name tag names a mob, and leather is as red
 fallback item ominous_bottle -> honey_bottle | potion -- drunk, not thrown
 fallback item wolf_armor -> iron_horse_armor -- the game colors leather
 fallback item armadillo_scute | turtle_scute | scute -> leather

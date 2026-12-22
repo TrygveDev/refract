@@ -19,9 +19,10 @@ repository, the plugin file, a release, a CI cache or an artifact, screenshots w
   Minecraft's own models and textures.
 - **On 1.9 to 1.13.2 most items that don't stack have theirs**: 94 to 99 on each, such as copper tools, spears,
   bundles and harnesses. Items that stack are still stand-ins there.
-- **Blocks are harder.** A game has only so many states to spare. 1.16.5 shows 211 of the 548 blocks it lacks as they are, and
-  1.21.1 65 of 251: full cubes, leaves, plants, flat things, doors, trapdoors and fence gates. Most stairs and slabs, all walls and fences,
-  and everything a game draws in code can't have their look. [BLOCK_LOOKS](../BLOCK_LOOKS.md) lists every block with the reason. The other versions follow.
+- **Blocks are harder.** A game has only so many states to spare. 1.14.4 shows 242 of the 635 blocks it lacks as they are, 1.16.5
+  211 of 548, 1.18.2 155 of 413 and 1.21.1 68 of 251: full cubes, leaves, plants, flat things, doors, trapdoors and fence gates. Most stairs
+  and slabs, all walls and fences, and everything a game draws in code can't have their look. [BLOCK_LOOKS](../BLOCK_LOOKS.md) lists every
+  block with the reason. The other versions follow.
 - **For blocks there is little to gain on 1.8 to 1.12.** There are looks to spare for about 60 of 900 missing ones.
 - **1.8 has a setting of its own, off.** 1.8.7 to 1.8.9 crash when a player says yes to a server's pack and
   their game folder has no `server-resource-packs`. That is a fault in Mojang's code.
@@ -106,7 +107,6 @@ gets, and if nothing, why; and what each kind of carrier gives. Before there was
 | 1.8.9 | 909 | 56 | | 1.19.2 | 378 | 125 |
 | 1.12.2 | 860 | 60 | | 1.20.1 | 308 | 107 |
 | 1.13.2 | 710 | 196 | | 1.21.11 | 145 | 31 |
-| 1.14.4 | 635 | 191 | | | | |
 
 ### Which states are carriers
 
@@ -131,8 +131,10 @@ signals and ages show nowhere.
 ### Which look goes where
 
 A block gets its look only if all its states can have one, and if on no point it is worse than its stand-in of today in what a player bumps into, swims in, climbs, slides on or sees by.
-Of the carriers that pass, the tool takes the one that costs least (`match.js`): digging time and sound first, then what a click does, then what is aimed at. A carrier that takes over three seconds and four times
-as long to dig as the real block is refused.
+Of the carriers that pass, the tool takes the one that costs least (`match.js`): digging time and sound first, then what a click does, then what is aimed at. While the player digs, the engine gives the client the server's
+speed for the block (`engine/dig_speed.calx`, which goes by the carrier once the client has the pack). So a carrier that by itself takes over three seconds
+and four times as long to dig as the real block is not refused, but it goes last, to blocks nothing else can show. On 1.21.1 that is the straw bed
+and the stripped wood of pale oak and poplar. Up to 1.18.2 nothing is left for it to do.
 
 The order is a rule too (`wanted.js`): first what the ground is made of, then what stands on it or lies in it, both by the newest game's own files for making worlds,
 then what is crafted, then the rest. Within each, the more of those files name a block for each state it takes, the earlier it comes: a crystal that needs twelve states waits for twelve plants
@@ -245,10 +247,10 @@ install something, which is what Refract is there to avoid.
 
 | | |
 |---|---|
-| A pack | 15 KB on 1.8.9, 20 to 600 KB on 1.14 and newer with items alone. The blocks take 1.16.5 from 545 to 981 KB and 1.21.1 from 263 to 334 KB |
-| Fetched on the first start | 2.0 MB in ten parts, out of a client of 42.6 MB |
-| On the server's disk | 7.9 MB, every version's pack |
-| In the plugin | 468 KB: the recipe for the packs and the table of what to send as what |
+| A pack | 15 KB on 1.8.9, 20 to 615 KB on 1.14 and newer with items alone. The blocks take 1.14.4 from 615 to 1,077 KB, 1.16.1 from 538 to 972 and 1.18.2 from 444 to 669. 1.21.1 has 348 |
+| Fetched on the first start | 2.0 MB in eleven parts, out of a client of 42.6 MB |
+| On the server's disk | 10.2 MB, every version's pack |
+| In the plugin | 629 KB: the recipe for the packs and the table of what to send as what |
 | From the server's start to finished packs | 10 to 17 s here, 11 to 12 with the blocks of two versions, most of it waiting for the next tick between steps. Starting and joining don't wait |
 | What a step takes on the tick | Under 1 ms |
 | Limit in the game | 50 MB on 1.8.9, 100 MB on 1.16.5 |
@@ -304,7 +306,17 @@ color as see-through black there. The pack has those anew, with the same pixels 
 The game colors some items by itself, such as leaves and spawn eggs, and draws others by code, such as
 shields. Where the stand-in is one of those, the item goes as another one, under its own name.
 
-**Blocks.** On 1.16.2 to 1.16.5 and 1.21 to 1.21.1 a tool finds which block goes on which carrier (section 3). On 1.8 to 1.8.9 there are three, chosen by hand: leaf
+What armor looks like on a player or a horse is another matter: the game goes by the item, so copper armor is iron armor as
+soon as someone puts it on. From 1.21.2 a stack can say it itself, in `equippable`, by the name of a file that lists a
+picture for each layer. The pack has the newest game's files for copper (up to 1.21.8) and for the horse's layer of
+netherite (up to 1.21.10), with only the layers the game knows, because it drops a file with one it doesn't. The stand-in
+says `minecraft:copper`, and that comes off again too. Whatever else a server gives that look by name gets it as well. The
+game has a `minecraft:netherite` of its own, for armor, and that stays: the horse's is `refract:netherite`.
+
+Up to 1.21.1 the look goes with the item and nothing in the stack changes it, except an armor trim, from 1.20 on. A trim
+that covers the whole piece could show copper there. It isn't done: a piece with a trim of its own could show only one of the two.
+
+**Blocks.** On 1.14 to 1.18.2 and 1.21 to 1.21.1 a tool finds which block goes on which carrier (section 3). On 1.8 to 1.8.9 there are three, chosen by hand: leaf
 litter with every facing and amount, a full block (moss) and a plant (torchflower).
 
 | Stand-in on 1.8.9 | Carrier | The real block then goes as |
@@ -352,7 +364,8 @@ goes on then.
   the picture's edges.
 
 - **Models in pieces** (`engine/textures/cutout.calx`): the plugin reads the model and its pictures and cuts each face along the holes. The recipe says only which files. The most any block gets
-  is 110 faces.
+  is 110 faces. Where a blockstates file turns a model and keeps its picture upright (`uvlock`), the recipe has the picture turned
+  before it is cut. The game would turn the picture alone and leave the holes where they were: the sculk veins of 1.18.2 were half black on top before that.
 
 **Offering it.** The plugin asks Calcite for the address as the connection's translator is made and hands it over with
 the settings (`Settings.pack_url`). `engine/steps/s777_778/packs.calx` makes the offer and reads the answer, and `looks.calx` changes what is
@@ -375,9 +388,11 @@ What was looked at:
 | Fetching from Mojang, a second start, a damaged pack, nine ways to fail or be denied, and strict mode (`tests/harness/bin/textures.js`) | Run against Calcite `a72680fb` on Windows, with a look at what Calcite hands out each time |
 | Calcite serving the packs to Mojang's own client (run 50929079972, each picture read) | 1.16.5 and 1.21.4: the pack loaded, and each missing item shows its own look in a chest |
 | The same with Calcite `4a01b34d` (run 50933843575, each picture read) | 1.8.9 and 1.16.5: the game asked, downloaded the pack from Calcite and loaded it. On 1.16.5 all 710 missing items show a look of their own, and six were right in the hand. On 1.8.9 leaf litter and the moss block show theirs, and the rest their stand-ins. Two faults, neither in how the pack gets there: `dirt_path` on 1.8.9 becomes an item the game has no picture for, and `cherry_leaves` and `pale_oak_leaves` on 1.16.5 look tinted green |
-| **Every look of every block** beside the same block in 26.4.1, in Mojang's own client (run 50963510619, scene `new-blocks.json`, each picture read and compared with `compare-gallery.js`) | Right on both: 1,199 looks on 1.16.5 and 669 on 1.21.1. What differs is where in its place a plant stands, the sparks of a vault, and water: some looks sit on a state that can't stand in it, so they show dry. A big dripleaf on 1.16.5 is one of them. It sits on leaves, so that players can stand on it. One petal of the spore blossom is black on 1.16.5 where there is a block below: the game works out its soft shadow too far. The fix comes with the versions from 1.14 on. The kinds of blocks that lend a state look as they always did |
+| **Every look of every block** beside the same block in 26.4.1, in Mojang's own client (run 50963510619, scene `new-blocks.json`, each picture read and compared with `compare-gallery.js`) | Right on both: 1,199 looks on 1.16.5 and 669 on 1.21.1. What differs is where in its place a plant stands, the sparks of a vault, and water: some looks sit on a state that can't stand in it, so they show dry. A big dripleaf on 1.16.5 is one of them. It sits on leaves, so that players can stand on it. The kinds of blocks that lend a state look as they always did |
+| **The same on 1.14.4, 1.15.2 and 1.18.2**, which has 1.17.1's looks (run 50964423485, each picture read; compared: 1,121, 1,117 and 1,399 looks) | Right but for the sculk vein on 1.18.2, whose top was half black. That is put right and was looked at again in Mojang's 1.17.1 and 1.18.2 (run 50972336605, the two pages with veins read beside 26.4.1; nothing else had changed). What the pictures of 1.14.4 and 1.15.2 had shown before is put right: one petal of the spore blossom was black where there is a block below, because up to 1.16.5 the game works out the soft shadow too far on a model that reaches out of its place. Such a model goes without that shadow now, as the game's own pitcher plant does |
 | **Natural terrain** in Mojang's own client, beside 26.4.1 (run 50959347616, scene `natural.json`, all 14 pictures of each read): lush, dripstone and sulfur caves, the deep dark, a cherry grove, a pale garden, a poplar forest and a mangrove swamp | Right on 1.16.5 and 1.21.1: stone, ores, trees, leaves, moss, roots, petals and cave vines look as in 26.4.1. What stands out are the blocks without a look, for which the game has no spare state: moss carpets as wool ones on both (pale moss only on 1.21.1), and on 1.16.5 sculk veins and glow lichen as green vines and pointed dripstone as a wall |
-| **Playing with the pack**: bots on 1.16.5 and 1.21.1, on Calcite `9a5fc47c` with the packed plugin (`survival --packs`, stages `dig`, `new-blocks`, `block-looks`, `refused`, `place`, `substitute` and `use`, and on 1.16.5 `stand`, `pickup`, `drop` and `guesses`) | Verified end to end. Every state with a look and every real one that lends its own arrives as it should in a chunk: 3,936 on 1.16.5 and 1,679 on 1.21.1. 21 and 24 blocks were dug, one for each kind of carrier, and placed where they have an item |
+| **The same terrain on 1.14.4, 1.15.2, 1.16.1 and 1.18.2** (run 50974297879, all 14 pictures of each read beside each other) | Right: what has a look has it everywhere, on 1.14.4 too, where some solid blocks have to sit on leaves. A spectator inside the rock sees the dark back of such blocks. A player in the cave doesn't. Without a look are, up to 1.16.1, moss carpets, sculk veins, glow lichen and pointed dripstone as on 1.16.5, and on 1.14.4 and 1.15.2 also cave vines, which are ferns there. 1.18.2 has all of these but the carpet of pale moss. The grass has another color on each version: that is the biome the game is told, not the pack |
+| **Playing with the pack**: bots on 1.14.4, 1.15.2, 1.16.5, 1.17.1, 1.18.2 and 1.21.1, on Calcite `9a5fc47c` with the packed plugin (`survival --packs`, stages `dig`, `new-blocks`, `block-looks`, `refused`, `place`, `substitute` and `use`, and on 1.16.5 `stand`, `pickup`, `drop` and `guesses`) | Verified end to end. Every state with a look and every real one that lends its own arrives as it should in a chunk: 3,906 on 1.14.4, 3,831 on 1.15.2, 3,944 on 1.16.5, 4,640 on 1.17.1 and 1.18.2, and 1,679 on 1.21.1. One block for each kind of carrier was dug, 17 to 29 on each, and placed where it has an item. `stand` has the differences on 1.16.5 it had before: the client takes some blocks for smaller than they are, such as a candle, an amethyst cluster and a pitcher crop, and the server puts a player back who walks into one |
 | **Chunks of deepslate** through the engine: 1,000 of them, each with eight sections of deepslate, its ores, tuff and what else lies there (five runs each, the median) | Not slower. 1.8.9: 250 ms before the blocks, 251 with them. 1.16.5 with the pack: 133 and 127 |
 | A chain that loses a step | Seen once for real, on a busy machine: a call of 1.3 ms took 184 ms by the clock and was dropped, and the chain stood still for the two and a half minutes the test waited, because the empty server had stopped the task that looks in on it. Run since with a build that drops a fetch's result on purpose, the longest wait there is: it started over by itself, and the packs were ready 50 seconds after the start |
 | An empty server that pauses after 1 second | The chain went on, and the packs were ready after 10 seconds |
@@ -429,17 +444,40 @@ the pictures. How a pack is shared is in `tools/textures/made.json`.
 | 26.1.2, 26.2, 26.3 | 50939973582 | 180, 149 and 28 compared, each the same to the pixel. Hands read |
 | 26.4, 26.4.1 | 50937453409 | Offered nothing, joined as before |
 
-What is off, all of it in the items and none in how a pack gets there:
+What was off in those runs, all of it in the items and none in how a pack gets there:
 
-1. As items, `cherry_leaves` (up to 1.19.3), `pale_oak_leaves` (up to 1.20.6) and `mangrove_leaves` (up to 1.18.2) are tinted green.
-2. The light falls on `calibrated_sculk_sensor` (up to 1.16.5) and `shelf_mushroom` (1.15 to 1.16.5) from another side.
-3. `piglin_head` (up to 1.19.2) is Refract's own model and has its ears closer to the head; `decorated_pot` (up to 1.19.3) is darker.
-4. `ominous_bottle` shimmered as if enchanted, up to 1.20.4. Right now that it goes as another bottle: read on 1.14.3 and 1.20.4 (run 50975597760).
-5. `honey_bottle` was red and purple. Right now, in the same run on 1.14.3.
-6. `honey_block` is paler.
+1. As items, `cherry_leaves` (up to 1.19.3), `pale_oak_leaves` (up to 1.20.6) and `mangrove_leaves` (up to 1.18.2) were tinted green:
+   the game colors a model by the item it is sent. *Right since.*
+2. The light falls on `calibrated_sculk_sensor` (up to 1.16.5) and `shelf_mushroom` (1.15 to 1.16.5) from another side. 26.4.1 lights
+   them from the front. 1.14 to 1.15.1 don't know that, and 1.15.2 to 1.16.5 light the wrong sides then, so up to
+   1.16.5 the packs leave it out. *A little darker on one side.*
+3. `piglin_head` (up to 1.19.2) is Refract's own model and had its ears closer to the head and sat a pixel too high;
+   `decorated_pot` (up to 1.19.3) was darker. *Right since*, but for the pot up to 1.16.5, for the same reason as 2.
+4. `ominous_bottle` shimmered as if enchanted, up to 1.20.4. *Right since.*
+5. `honey_bottle` was red and purple. *Right since.*
+6. `honey_block` was paler. *Right since.*
 
-The copper golem statues, which have Refract's own model, lack the tip of the antenna up to 1.21.8. It is a few pixels and
-not counted above.
+The copper golem statues, which have Refract's own model, lacked the tip of the antenna up to 1.21.8, and the straw bed its
+loose straws. `wind_charge` shines a little purple up to 1.20.4, as the experience bottle it is there always does.
+
+Seen again the same way since. The number is how many items are 6 or more apart from 26.4.1, where 0 is the same picture and 255 is
+black against white. Most of those are blocks such as calcite, which 1.15 to 1.16.5 light a shade darker on every side.
+
+| Version | Run | Compared | 6 or more apart | Seen |
+|---|---|---|---|---|
+| 1.14.4 | 50971830103 | 809, of which 328 are the same to the pixel | 4 | Leaves, honey and the bottles as in 26.4.1 |
+| 1.15.2 | 50974390117 | 802 | 13 | Leaves, the ominous bottle and the piglin head as in 26.4.1. The pot and the sculk sensor are darker on one side |
+| 1.16.5 | 50974390117 | 710 | 11 | The same |
+| 1.19.2 | 50974390117 | 534 | 1, the wind charge | The same, and the pot as in 26.4.1 |
+| 1.20.4 | 50971830103 | 374 | 0 | Leaves and the ominous bottle as in 26.4.1 |
+| 1.21.3 | 50979986993 | 311 | 0 | The statues have their antenna and the straw bed its straws, as in 26.4.1 |
+| 1.21.4 | 50979986993 | 301 | 0 | The same |
+| 1.21.8 | 50979986993 | 270 | 0 | The same |
+| 1.21.10 | 50979986993 | 198 | 0 | The same |
+
+Worn armor in Mojang's own 1.21.3, 1.21.4, 1.21.8 and 1.21.10 (run 50979986993, scene `worn.json`, each picture read): copper is
+copper on the player, in the player's own window, on armor stands, with a trim, and on a horse. Netherite is netherite on a horse. Iron, gold,
+chain, turtle, elytra and netherite on a stand look as they always did.
 
 The first three blocks, leaf litter, moss and torchflower, before there was a tool that finds them:
 
@@ -521,5 +559,5 @@ What the right size is should be measured, not guessed.
 ## What comes next
 
 1. On 1.8, a message in the chat that explains the folder and offers the pack to players who have made it.
-2. The blocks of the other versions, with the same tool: 1.13 to 26.3 first, then 1.8 to 1.12.2.
+2. The blocks of the other versions, with the same tool: 1.13, 1.19 to 1.20.6 and 1.21.2 to 26.3 first, then 1.8 to 1.12.2.
 3. A block picked with the middle mouse button in creative mode comes as the item of its carrier up to 1.21.3, a note block for deepslate, because the client works that out by itself.
