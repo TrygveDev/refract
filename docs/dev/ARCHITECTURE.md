@@ -283,12 +283,16 @@ a player's whole recipe book is written anew by up to 40 steps. So are the advan
 the game never shows, end in step s772_773, but a data pack can have a thousand of its own. So `engine/later.calx` keeps it and
 takes it a few steps further in each call, up to `later.WORK` bytes, while other packets pass it.
 It leaves in the `Output` of a later packet, whichever way that one goes. What the server tells of
-the recipe book and of advancements goes that way from where it enters the chain, and so does the list of commands, which
-grows with every plugin (`pipeline.IN_STAGES`). What the slowest call is on each version, a test keeps an eye on
-([TESTING.md](TESTING.md#the-slowest-call)).
+the recipe book, of advancements and of its commands goes that way from where it enters the chain
+(`pipeline.IN_STAGES`). An operator's commands are 35 KB, and more with every plugin. A test keeps an eye on the slowest call of
+each version ([TESTING.md](TESTING.md#the-slowest-call)).
 
 Full shulker boxes are shortened for the same reason, before the first step sees them ([MAPPINGS.md](MAPPINGS.md), "Creative
 stacks").
+
+A long text goes through every step, and a book is a hundred of them. So nothing looks at a text letter by letter when there
+is another way: `Reader.java_string`, `Writer.java_string` and `json_text.add_string` look at eight bytes at once, in the loop
+itself, and copy what needs no change whole.
 
 One thing is not a step's: a client that shows a mob as another one is sent the mob's name with it.
 The engine adds that packet where the spawn enters the chain, and the steps translate it like the

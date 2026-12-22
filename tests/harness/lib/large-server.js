@@ -34,7 +34,8 @@ const gear = i => stack(GEAR[i % 8], 1, [
 const NAMES = [...items.keys()].filter(n => n !== 'air')
 const plain = i => stack(NAMES[i * 13 % NAMES.length], 1 + i % 64)
 const box = contents => stack('red_shulker_box', 1, [{ type: 'container', data: { contents: contents.map(({ itemCount, itemId, ...rest }) => ({ itemId, itemCount, ...rest })) } }])
-const book = (n, pages) => stack('written_book', 1, [{ type: 'written_book_content', data: { rawTitle: `Diary ${n}`, author: 'Refract', generation: 0, pages: many(pages, p => ({ content: s(`Day ${p} of ${n}. ${DAY.repeat(6)}`.slice(0, 500)) })), resolved: true } }])
+// A page has 14 lines of 114 pixels: about 290 letters of English, or 170 of Chinese, which are twice the bytes.
+const book = (n, text, letters) => stack('written_book', 1, [{ type: 'written_book_content', data: { rawTitle: `Diary ${n}`, author: 'Refract', generation: 0, pages: many(50, p => ({ content: s(`Day ${p} of ${n}. ${text.repeat(20)}`.slice(0, letters)) })), resolved: true } }])
 
 /** 24 sections of a hilly world: stone with ores below, a few dozen states in each up to the ground, air above. */
 function hills () {
@@ -129,7 +130,8 @@ export function largeServer () {
   add('a full box in a slot', true, ['set_slot', { windowId: 0, stateId: 1, slot: 20, item: box(many(27, i => gear(9000 + i))) }])
   add('a chest and an inventory of enchanted gear', false, ...filled(chest, chest, i => gear(3000 + i)))
   add('a chest and an inventory of blocks', false, ...filled(chest, chest, i => plain(5000 + i)))
-  add('a chest with 27 books of 50 pages', false, ...filled(27, chest, i => book(i, 50)))
+  add('a chest with 27 books of 50 pages', false, ...filled(27, chest, i => book(i, DAY, 290)))
+  add('a chest with 27 Chinese books of 50 pages', false, ...filled(27, chest, i => book(i, '今天我们去了山上的矿洞，', 170)))
   add('an enchanted item in a slot', true, ['set_slot', { windowId: 0, stateId: 1, slot: 21, item: gear(9999) }])
 
   const chunk = { ...ofCapture('map_chunk'), chunkData: hills(), blockEntities: [] }

@@ -19,8 +19,8 @@ if (!xlate) throw new Error(USAGE)
 // is the limit here, and took 2 to 7 ms where it was set. What comes many times a minute has less.
 const LIMIT = { turns: 4000, ms: 5 }
 const OFTEN = { turns: 1600, ms: 2 }
-// Above the limit and known to be, with one of their own. Half of what books take is copying them 50 times.
-const KNOWN = { 'a chest with 27 books of 50 pages': { turns: 15000, ms: 12 } }
+// Above the limit and known to be, with one of their own: the most a chest of books can hold, copied 50 times.
+const KNOWN = { 'a chest with 27 Chinese books of 50 pages': { turns: 5200, ms: 7 } }
 
 const { join, cases } = largeServer()
 const input = Buffer.concat([...join, ...cases.flatMap(c => c.frames)])
