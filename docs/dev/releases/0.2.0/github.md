@@ -16,7 +16,7 @@ One file for Linux x64 and Windows x64. No proxy, no extra port, nothing to set,
 
 Update Calcite first, then replace the file in the same way. Your world and your settings stay as they are.
 
-- **Is Calcite too old?** Then the log says `Plugin refract didn't load: it was built for calcite_v1 1.14, and this server has` and a lower number, and only players on 26.4 and 26.4.1 can join. Update Calcite and start again.
+- **Is Calcite too old?** Then the log has a line that begins with `Plugin refract didn't load`, and only players on 26.4 and 26.4.1 can join. Update Calcite and start again. You don't have to grant anything, even if an older Calcite asks for it.
 - Refract now writes its settings to `plugins/refract/config.toml`. You don't have to change any of them.
 - On the first start the server fetches 2 MB of Minecraft's textures from Mojang. Players on older versions are then asked once whether they want a small resource pack. Who says no plays on without it. `newer_textures = false` turns it off.
 - With `require-trusted-plugins=true`, look at [what Refract asks for now](https://github.com/TrygveDev/refract/blob/v0.2.0/plugin/README.md#servers-with-strict-trust): `net_http`, `files` and `persistence` are new.

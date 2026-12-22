@@ -13,8 +13,9 @@ login and whitelist work as before. The file is for Linux x64 and Windows x64.
 
 To update, stop the server and replace the file. Your world and settings stay as they are. From 0.1.0, update Calcite first.
 
-**Only players on 26.4 and 26.4.1 can join?** Then Refract didn't load. If the log says `Plugin refract didn't load: it was built for calcite_v1 1.14, and this
-server has` and a lower number, your Calcite is too old. `version` in the console shows which build you have, and `update` gets the newest.
+**Only players on 26.4 and 26.4.1 can join?** Then Refract didn't load, and the log has a line that begins with `Plugin refract didn't load`. Most often Calcite is
+too old: `version` in the console shows which build you have, and `update` gets the newest. An older one may say `missing_capability` there and ask you to grant
+something. There is no need to: with the newer Calcite it works by itself, unless you have [strict trust](#servers-with-strict-trust) on.
 
 ## What your players see
 
