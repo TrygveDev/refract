@@ -132,6 +132,10 @@ fn a_head_with_only_a_skin_gets_an_id() ! Error {
     give_id(mut other)
     assert(has_made_id(other))
     assert(other[String("Id")] != owner[String("Id")])
+    // With only a name beside it the game would look the name up, and show that player's skin.
+    var named = try owner_of("\{Name:\"Globe\",Properties:\{textures:[\{Value:\"abc\"\}]\}\}")
+    give_id(mut named)
+    assert(named[String("Id")] == owner[String("Id")] and has_made_id(named))
 }
 
 @test
