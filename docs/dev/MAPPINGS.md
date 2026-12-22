@@ -175,9 +175,10 @@ air, items to stone.
 A table gives an ID and not how it was chosen. For items `engine/mappings/names.calx` keeps that: per
 step, by ID, every item a fallback rule sends to another one, what it is shown as, and its English
 name, which is minecraft-data's `displayName` in the newest version. A rename or a new ID is not in
-the list. The name is empty where the stand-in is called the same, as with music discs. Two things
-`minecraft-data` can't tell are picked by hand in `itemnames.calx`: 1.8's dragon head and the beds
-before 1.12.
+the list. The name is empty where the stand-in is called the same, as with music discs. Three things
+`minecraft-data` can't tell are picked by hand in `itemnames.calx`: 1.8's dragon head, the beds before
+1.12, and what 1.12 calls logs and the carved pumpkin ("Oak Wood", "Pumpkin"), so that oak wood shown as an
+oak log keeps the client's own word.
 
 `engine/types/substitute.calx` reads the list (`stand_in`, `numeric_stand_in`) and does two things to
 a stack a step sends down as a stand-in:
@@ -186,7 +187,14 @@ a stack a step sends down as a stand-in:
   form is the one that shows like any item's name and not in italics like a player's: `item_name`
   from 1.20.5, `display.Name` with `"italic":false` from 1.13, and a `§r` in front before that. A
   stack with a name of its own keeps it. Stacks in entity metadata get no name, because an item
-  frame would show it.
+  frame would show it. The name is English, but for the village and treasure maps 26.3 made items of: from
+  1.13 on a client that knows them as filled maps gets the key it has for them (`own_word` in
+  `types.patch`), and shows them in the player's language.
+- **The name has the colour of the item's rarity.** The client colours a name by the item it is sent, so a mace shown
+  as an iron sword would be white and not purple. The generator lists how rare an item is where it or its stand-in isn't
+  common (`RARITIES`, from the newest version's `rarities.json` in the supplement), and `rarity_color` turns that into a
+  colour, one step up for an enchanted item as in the game. A stand-in that is called the same, such as a music disc,
+  gets no name and keeps the colour that version gives it. So does a stack whose server says how rare it is, from 1.20.5 on.
 - **It gets a mark**, the integer `Refract|<newer protocol>` in its NBT, or in `custom_data` from
   1.20.5. It holds the item's ID above the step and whether the name was added.
 
