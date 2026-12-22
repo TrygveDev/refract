@@ -110,6 +110,8 @@ export default {
         if (!await ctx.until(() => Math.abs(seen() - (size ?? value)) < 1e-6, 1000)) ctx.problem(`${type}${nbt}: the client's ${look(client, id).type} has ${seen()}, and should have ${size ?? value}`)
         await server.ask(`kill ${selector}`)
       }
+      // The next stage would take a dying one for its own.
+      await ctx.until(() => !client.bot || !Object.values(client.bot.entities).some(e => e !== client.bot.entity && e.name && e.type !== 'player'), 2000)
     } finally {
       heard.stop()
       await server.ask('kill @e[type=!minecraft:player]')

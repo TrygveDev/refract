@@ -123,6 +123,16 @@ impl Handler<Store> for SpawnEntity {
         w.u8(head)
         w.raw(velocity)
         ctx.to_client("spawn_entity_living", w)
+        if kind == FROG {
+            // The server says nothing of a temperate one, and a rabbit it says nothing of is brown.
+            var looks = Writer.new()
+            looks.varint(id)
+            looks.u8(RABBIT_COLOUR)
+            looks.varint(v119.S_INT)
+            looks.varint(rabbit(0))
+            looks.u8(v119.END)
+            ctx.to_client("entity_metadata", looks)
+        }
     }
 }
 
