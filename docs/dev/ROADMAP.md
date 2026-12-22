@@ -178,7 +178,7 @@ out. All *read in the client's files* unless it says otherwise.
 - **The round's update test stops the old version before its packs are made**, so it doesn't show that the new one keeps them. *Measured* by hand on Windows, from 0.2.0 to `e861a999` with #336 and #339:
   all 30 files stayed untouched and were ready 1.6 s after the start. Start: `--update-from` in `tests/harness/bin/textures.js`, which should wait for `Newer textures are ready` first.
 - **Scenes not run in Mojang's own client** ([REAL_CLIENTS](REAL_CLIENTS.md)): the scoreboard.
-- **Two errors in the game's own log**, in 78 visits on 22 December. A visit goes red on such a line, and nothing leaves them out. The visits' other parts all passed.
+- **Two errors in the game's own log**, in 78 visits on 22 December. A visit goes red on such a line, and nothing leaves them out. The other parts of those three visits passed.
   - 1.8.9, run 51058637869, *seen once*: `[Client thread/ERROR]: Item entity 834 has no item?!`, a second after the player joined again from the server list, right behind the message about the pack and before the first
     command. It came once and not on every tick, so the item did get its stack: *suspected* is a moment between the packet with the entity and the one with its data. The tour has no bee nest. What could
     lie there is what the cow dropped. That run's plugin had #324 taken out, which touches the login and no item.
