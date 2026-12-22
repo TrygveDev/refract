@@ -211,7 +211,7 @@ Items are easier:
 | 1.10.2 | 1067 of 1083 | 1265 KB | | 1.13 | 885 of 901 | 1144 KB |
 | 1.11.2 | 1033 of 1050 | 1219 KB | | 1.13.2 | 880 of 896 | 1062 KB |
 
-Two keep their stand-in there everywhere (`staysFor` in [`items.js`](../../tools/textures/items.js)), because the game shows more of it than a picture:
+Two kinds keep their stand-in there everywhere (`staysFor` in [`items.js`](../../tools/textures/items.js)), because the game shows more of it than a picture:
 **maps**, which it draws in the hand and in a frame, and from 1.11 on the **shulker box without a color**, whose tooltip says what is in it.
 
 ### In the hand
@@ -237,12 +237,12 @@ What that costs a player:
 |---|---|
 | Choosing a slot | It takes a round trip until the item there is its stand-in. A click on a block before that shows nothing by itself, but reaches the server, which puts the block down |
 | A click on the item in the chosen slot, or one put there | The picture on the cursor or in the slot is the other form until the server has answered, as after any click there |
-| Putting more on the same | As for every item here that stacks, [below](#in-the-hand): wrong until the server has answered |
+| Putting more on the same | As for every item here that stacks ([further down](#in-the-hand)): the count is wrong until the server has answered |
 | In creative | The game moves items by itself there. What went to or from the hand gets its form when the inventory is closed |
 | The recipe book of 1.12 to 1.13.2 | It counts what the game sees, so newer planks and the like in the inventory don't light up a recipe. Clicking it works all the same |
 
-There are too many of these for one kind of tool: a model with some hundred lines is slow to look through, and wear must have room for all. So they are
-shared out over the diamond pickaxe, axe, shovel and hoe (`SHARES`), and the ones without a stand-in in the hand stay a stone or a diamond sword.
+A game goes through all the lines of a model each time it draws the item. So these aren't all on one: the diamond pickaxe, axe, shovel and hoe
+have a share each (`SHARES`), some 150 to 190. Items without a stand-in in the hand go as a stone or a diamond sword.
 
 Up to 1.21.3 a stand-in has one look, whatever state the item is in: a recovery compass points one way, and a
 bundle doesn't show whether there is something in it. From 1.21.4 the pack has the newest game's own item
@@ -344,8 +344,8 @@ goes as another that does wear out, its *base*, with a number of its own
 
 - **It has no wear:** the stack can't break, so the game shows no bar, and its wear is the item's number. "Unbreakable" is
   kept out of the tooltip. The base is a stone sword, which does nothing by itself when it is used, or for an item that
-  stacks a diamond sword: there are 182 to 234 of those, and a stone one lasts 131 uses. An empty list of attributes takes a sword's
-  strength and speed away.
+  stacks a diamond sword: there are 182 to 234 of those, and a stone one lasts 131 uses. For one that is [its stand-in in the hand](#in-the-hand) it is
+  a diamond tool. An empty list of attributes takes a sword's strength and speed away.
 - **It is worn:** the base is the stand-in it has without the pack, such as an iron pickaxe for a copper one. The base's
   uses are cut in up to 24 stretches, more than the bar has pixels. Which stretch says how worn the item is, and where
   in the stretch says which item it is. Each has three uses there, because the game itself takes up to two off before the server
