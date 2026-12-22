@@ -65,9 +65,12 @@ export default {
         let to = await where()
         // A cart rolls on, and is somewhere else by the time the client hears of it.
         if (rails) await ctx.until(async () => { const last = to; to = await where(); await ctx.idle(200); return Math.abs(to.z - last.z) < 0.01 }, 6000)
-        const client2 = mine ?? mounts.position(id)
         row.went = round(to.z - from.z)
-        row.apart = round(Math.hypot(to.x - client2.x, to.y - client2.y, to.z - client2.z))
+        const apart = c => Math.hypot(to.x - c.x, to.y - c.y, to.z - c.z)
+        let least = apart(mine ?? mounts.position(id))
+        // What the server moves may still be going, and the client sees it pass that place a moment later.
+        if (!mine) await ctx.until(() => { least = Math.min(least, apart(mounts.position(id))); return least < 0.1 }, 600)
+        row.apart = round(least)
         row.corrections = mounts.corrections.length
         if (!mine && !rails) row.answered = mounts.answered
         row.told = mounts.known.get(id).speed === null ? 'no speed' : round(mounts.known.get(id).speed)
