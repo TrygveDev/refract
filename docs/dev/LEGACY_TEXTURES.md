@@ -254,9 +254,9 @@ install something, which is what Refract is there to avoid.
 | A pack | 15 KB on 1.8.9, 212 to 251 KB on 1.9 to 1.13.2, 20 to 615 KB on 1.14 and newer with items alone. The blocks take 1.14.4 from 615 to 1,082 KB, 1.16.1 from 538 to 972, 1.18.2 from 444 to 669, 1.20.1 from 315 to 422 and 1.21.11 from 128 to 161. 1.21.1 has 348 |
 | Fetched on the first start | 2.0 MB in eleven parts, out of a client of 42.6 MB |
 | On the server's disk | 12.1 MB, every version's pack |
-| In the plugin | 783 KB: the recipe for the packs and the table of what to send as what |
-| From the server's start to finished packs | 45 ticks, 2.3 s, and the time eleven fetches take (@MEASURED@). It was 18 s up to 0.2.0. Starting and joining don't wait |
-| What a step of making them takes on the tick | @STEP@ of CPU time at most, of the 10 ms Calcite gives a plugin. After five faults in a minute Calcite turns a plugin off, and [a step that is lost](#how-it-works) is taken again in smaller ones |
+| In the plugin | 786 KB: the recipe for the packs and the table of what to send as what |
+| From the server's start to finished packs | 2.3 s on GitHub's machines, some fifty ticks, and 2.8 s with eight times as many programs running as the machine has cores (run 51060302527). It was 18 s up to 0.2.0. Starting and joining don't wait |
+| What a step of making them takes on the tick | 1.8 ms at most (run 51060297444), of the 10 ms Calcite gives a plugin. After five faults in a minute Calcite turns a plugin off, and [a step that is lost](#how-it-works) is taken again in smaller ones |
 | Limit in the game | 50 MB on 1.8.9, 100 MB on 1.16.5 |
 | Joining, no pack offered | No change |
 | Joining, answered at once | 25 to 90 ms from the offer to the first chunk, with a bot on the same machine |
@@ -350,7 +350,7 @@ of asynchronous steps, one a call, because a call has 10 ms and keeps nothing in
    the server stops while they are made, the next start sees it by what is left beside them, and makes them all again.
 
 Calcite does what a call asks for one after the other, and hands over the answers at the next tick. So a step asks for everything at once, to add to the packs and to read
-what the next step needs, and each step takes one tick. All thirty packs take @TICKS@ steps. Up to 0.2.0 it was 368, which is where the 18 seconds came from.
+what the next step needs, and each step takes one tick. All thirty packs take some fifty steps. Up to 0.2.0 it was 368, which is where the 18 seconds came from.
 
 Whatever can't be mended ends the chain with one line in the log, and the next start begins again. That
 includes a server that ignores the `Range` and answers 200 with the whole file: it is not read. A fetch that gets no answer, or a 429 or 5xx, is tried
@@ -367,7 +367,7 @@ ends the chain with a line in the log, and the next start of the server tries ag
 too. Then a lost step waits until somebody joins.
 
 **What fills a step.** What the packs are made of, 851 KB, is in eleven pieces of at most 84 KB, each a file. In every pack the files lie in the same order as in the pieces, so a step
-reads one piece and adds what is in it to all of the packs. The changed files are made from 35 KB of their own. So nothing is read over and over: all steps together read @READ@.
+reads one piece and adds what is in it to all of the packs. The changed files are made from 35 KB of their own. So nothing is read over and over: all steps together read 1.2 MB, and none more than 84 KB.
 Until 22 December each step read everything, which took a millisecond of the processor on GitHub's machines before any work was done, and up to 0.2.0, when the plugin kit still went through the bytes one at a time, 1.8 to 6.1
 ([Calcite #1491](https://github.com/ellipog/calcite/pull/1491) mended that). The work itself is counted in loop turns (`ROOM` in `making.calx`), some 200,000 a step.
 
@@ -439,7 +439,8 @@ What was looked at:
 | **A server with a pack of its own**, bots on 1.20.4 and 1.20.6 now that their packs have blocks (`textures.js`) | Verified end to end: the server's pack on top, the block it changes as its stand-in, everything else as itself, and only stand-ins where the server's pack can't be read |
 | **The same on 1.21.4 and 1.21.11**, whose packs have blocks too now | Verified end to end. The block the server's pack changes stays its stand-in. A copper nugget on 1.21.4 stays itself although that pack changes the iron nugget it goes as: from 1.21.2 on it names a model of its own |
 | **Chunks of deepslate** through the engine: 1,000 of them, each with eight sections of deepslate, its ores, tuff and what else lies there (five runs each, the median) | Not slower. 1.8.9: 250 ms before the blocks, 251 with them. 1.16.5 with the pack: 133 and 127 |
-| A chain that loses a step | Seen once for real, on a busy machine: a call of 1.3 ms took 184 ms by the clock and was dropped, and the chain stood still for the two and a half minutes the test waited, because the empty server had stopped the task that looks in on it. Run since with a build that drops a fetch's result on purpose, the longest wait there is: it started over by itself, and the packs were ready 50 seconds after the start. On 22 December, with several test servers and builds on one machine, 6 of 24 starts had a step like that while the packs were made: 55 to 330 ms by the clock and under 4 ms of the processor, one or two a start. The packs were ready every time. Calcite counts them, and turns a plugin off at five in its window |
+| A chain that loses a step | Seen once for real, on a busy machine: a call of 1.3 ms took 184 ms by the clock and was dropped, and the chain stood still for the two and a half minutes the test waited, because the empty server had stopped the task that looks in on it. Run since with a build that drops a fetch's result on purpose, the longest wait there is: it started over by itself, and the packs were ready 50 seconds after the start. On 22 December, with several test servers and builds on one machine, 6 of 24 starts had a step like that while the packs were made: 55 to 330 ms by the clock and under 4 ms of the processor, one or two a start. Since then only that step is taken again and not all of them, three seconds later. A test drops every single step in turn, and every two in a row, and the packs are finished each time (`making.calx`) |
+| A server ten times as slow: the plugin has 1 ms of a tick instead of 10 (`textures.js --tight`, run 51060297444) | Verified end to end. One step was lost, a fetch of 1.02 ms, and taken again. The packs were ready after 8.4 seconds, and bots on 1.16.5 and 1.21.4 got theirs |
 | An empty server that pauses after 1 second | The chain went on, and the packs were ready after 10 seconds |
 | Bots that say yes, late, no, that it failed, or nothing, and a server with its own pack (the same command) | Verified end to end on 1.8.9, 1.14.4, 1.16.5, 1.20.1, 1.21.1, 1.21.4 and 1.21.11, with Calcite `4a01b34d` serving the packs |
 | **Beneath the server's own pack**: bots on 1.20.4, 1.20.6 and 1.21.1, on Calcite `3947633f`, with a pack that changes the model a copper nugget goes as, and on 1.21.1 the block states leaf litter is lent, and with one that can't be fetched | Verified end to end. Those keep their usual stand-ins. All other items go out as themselves, 352 of 353 on 1.21.1, and the chunks come after 0.3 seconds. With the pack that can't be fetched players get the usual stand-ins after 2 seconds, and the log says why |
