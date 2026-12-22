@@ -105,7 +105,7 @@ bold. **Name** says whether the player reads the real name when they aim at it, 
 | Marker | 0 × 0 | 1.17 | Armor Stand, **0.5 × 1.98** (1.8 to 1.16.5) |  |
 | Nautilus | 0.88 × 0.95 | 1.21.11 | Squid (1.8 to 1.21.10) | yes |
 | Oak Boat with Chest | 1.38 × 0.56 | 1.19 | Oak Boat (1.8 to 1.18.2) | yes |
-| Ominous Item Spawner | 0.25 × 0.25 | 1.20.5 | Armor Stand, **0.5 × 1.98** (1.8 to 1.20.4) |  |
+| Ominous Item Spawner | 0.25 × 0.25 | 1.20.5 | Armor Stand, **0.5 × 1.98** (1.8 to 1.19.3); Item Display, **0 × 0** (1.19.4 to 1.20.4) |  |
 | Pale Oak Boat | 1.38 × 0.56 | 1.21.2 | Oak Boat (1.8 to 1.21.1) | yes |
 | Pale Oak Boat with Chest | 1.38 × 0.56 | 1.21.2 | Oak Boat (1.8 to 1.18.2); Oak Boat with Chest (1.19 to 1.21.1) | yes |
 | Panda | 1.3 × 1.25 | 1.14 | Cow, **0.9 × 1.3** (1.8 to 1.8.9); Cow, **0.9 × 1.4** (1.9 to 1.9.4); Polar Bear (1.10 to 1.13.2) | yes |
@@ -246,7 +246,7 @@ These are themselves, but their game is older than the look or the behaviour, so
 | Mannequin | skin (1.8 to 1.21.8) |
 | Nautilus | baby (1.8 to 1.21.1); sitting and tame, armour, saddle (1.8 to 1.21.10) |
 | Oak Boat with Chest | shaking over bubbles (1.8 to 1.12.2) |
-| Ominous Item Spawner | item (1.8 to 1.20.4) |
+| Ominous Item Spawner | item (1.8 to 1.19.3) |
 | Pale Oak Boat | shaking over bubbles (1.8 to 1.12.2) |
 | Pale Oak Boat with Chest | shaking over bubbles (1.8 to 1.12.2) |
 | Panda | shaking its head, sneezing, eating, rolling, sitting and sneezing, personality, what it holds (1.8 to 1.13.2) |
