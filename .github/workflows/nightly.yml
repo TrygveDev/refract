@@ -28,7 +28,7 @@ jobs:
       file_run: ""
       at_once: "25"
       per_machine: "1"
-      bots: online.js; refract-e2e.js --at-once 4
+      bots: online.js; online.js --secure-chat; refract-e2e.js --at-once 4
 
   reads:
     name: Reads
