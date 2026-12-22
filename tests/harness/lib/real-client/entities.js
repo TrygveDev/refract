@@ -153,11 +153,13 @@ export function placing (e, at) {
 /** Shows what `words` ask for, picture by picture. */
 export async function showEntities (t, words) {
   t.command('difficulty normal')
-  // At night, as half of the undead burn by day.
+  // At night, as half of the undead burn by day. Night vision alone tints everything blue, so the floor shines.
   t.command('gamerule spawn_mobs false')
   t.command('gamerule advance_time false')
   t.command('time set midnight')
   t.command(`effect give ${t.name} minecraft:night_vision infinite 0 true`)
+  const floor = `fill ${t.at([-12, -1, -3])} ${t.at([12, -1, 2])}`
+  t.command(`${floor} minecraft:sea_lantern`)
   t.display.key('F1')
   for (const picture of wanted(words).flatMap(pictures)) {
     const names = picture.entities.map(e => e.type)
@@ -176,6 +178,7 @@ export async function showEntities (t, words) {
     })
   }
   t.command('kill @e[type=!minecraft:player]')
+  t.command(`${floor} minecraft:grass_block`)
   t.command(`effect clear ${t.name} minecraft:night_vision`)
   t.display.key('F1')
 }
