@@ -1,5 +1,6 @@
 # What every job of release-file.yml that plays the file needs: the file itself, the public Calcite it is played on
-# and the harness. FILE and REFRACT_CALCITE name the first two in the steps after it.
+# and the harness. FILE and REFRACT_CALCITE name the first two in the steps after it, and WORK is the runner's
+# temporary folder, with forward slashes on Windows too.
 name: release-bench
 description: The release's file, a public Calcite and the test harness
 inputs:
@@ -31,10 +32,11 @@ runs:
         mkdir "$temp/calcite" && cd "$temp/calcite"
         gh release download "$TAG" -R ellipog/calcite -p "$asset" -p SHA256SUMS
         grep " \*\?$asset\$" SHA256SUMS | sha256sum -c -
-        if [ "$RUNNER_OS" = Windows ]; then unzip -q "$asset"; else tar xzf "$asset"; fi
+        # Git Bash on GitHub's Windows has no unzip, and its tar can't read a zip. Windows' own can.
+        if [ "$RUNNER_OS" = Windows ]; then /c/Windows/System32/tar.exe -xf "$asset"; else tar xzf "$asset"; fi
         (cd "$temp/release" && sha256sum -c SHA256SUMS && cat BUILD.txt)
         {
-          echo "RUNNER_TEMP=$temp"
+          echo "WORK=$temp"
           echo "FILE=$temp/release/refract.calcite"
           echo "REFRACT_CALCITE=$temp/calcite/calcite/$exe"
           echo "REFRACT_HARNESS_CACHE=$temp/harness-cache"

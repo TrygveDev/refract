@@ -115,6 +115,8 @@ jobs:
           mkdir "$RUNNER_TEMP/look" && cd "$RUNNER_TEMP/look" && unzip -q "$GITHUB_WORKSPACE/release/refract.calcite"
           find . -type f -printf '%s %P\n' | sort -k2
           test -f native/linux-x64.so && test -f native/windows-x64.dll
+          # A library says where its sources lay as it was built. That may be a runner's folder and nobody's own.
+          if strings -a native/* | grep -iE '(/home/|[/\\]Users[/\\])' | grep -vE '/home/runner/|[/\\]Users[/\\]runneradmin[/\\]' | head | grep .; then echo "::error::a library names somebody's own folder"; exit 1; fi
           # The oldest Linux it runs on. Calcite's own nightlies ask for 2.34, and a plugin that asks for more shuts servers out.
           glibc="$(objdump -T native/linux-x64.so | grep -o 'GLIBC_2\.[0-9.]*' | sort -Vu | tail -1)"
           echo "newest glibc symbol: $glibc"
@@ -170,18 +172,18 @@ jobs:
           calcite: ${{ inputs.calcite }}
           token: ${{ github.token }}
       - name: Put it on a server nobody has set up, and join with every version
-        run: node tests/harness/bin/textures.js --task release --plugin "$FILE" --clients none --fetch none --no-asked --log-dir "$RUNNER_TEMP/out/drop-in" --out "$RUNNER_TEMP/out/drop-in.json"
+        run: node tests/harness/bin/textures.js --task release --plugin "$FILE" --clients none --fetch none --no-asked --log-dir "$WORK/out/drop-in" --out "$WORK/out/drop-in.json"
       - name: Stop and start it again
         if: ${{ !cancelled() }}
-        run: node tests/harness/bin/textures.js --task release --plugin "$FILE" --fresh none --restarts 1.8.9,1.12.2,1.16.5,1.21.4 --clients none --fetch none --no-asked --log-dir "$RUNNER_TEMP/out/restarts" --out "$RUNNER_TEMP/out/restarts.json"
+        run: node tests/harness/bin/textures.js --task release --plugin "$FILE" --fresh none --restarts 1.8.9,1.12.2,1.16.5,1.21.4 --clients none --fetch none --no-asked --log-dir "$WORK/out/restarts" --out "$WORK/out/restarts.json"
       - name: Update from the version before
         if: ${{ !cancelled() && inputs.before != '' }}
         env:
           GH_TOKEN: ${{ github.token }}
           BEFORE: ${{ inputs.before }}
         run: |
-          gh release download "$BEFORE" -R "$GITHUB_REPOSITORY" -p refract.calcite -D "$RUNNER_TEMP/before"
-          node tests/harness/bin/textures.js --task release --plugin "$FILE" --fresh none --update-from "$RUNNER_TEMP/before/refract.calcite" --clients none --fetch none --no-asked --log-dir "$RUNNER_TEMP/out/update" --out "$RUNNER_TEMP/out/update.json"
+          gh release download "$BEFORE" -R "$GITHUB_REPOSITORY" -p refract.calcite -D "$WORK/before"
+          node tests/harness/bin/textures.js --task release --plugin "$FILE" --fresh none --update-from "$WORK/before/refract.calcite" --clients none --fetch none --no-asked --log-dir "$WORK/out/update" --out "$WORK/out/update.json"
       - uses: actions/upload-artifact@v4
         if: always()
         with:
@@ -208,7 +210,7 @@ jobs:
       - name: Play a whole session with each version
         env:
           CLIENTS: ${{ fromJSON(needs.plan.outputs.parts)[matrix.part] }}
-        run: node tests/harness/bin/refract-e2e.js --task release --plugin "$FILE" --clients "$CLIENTS" --log-dir "$RUNNER_TEMP/out" --out "$RUNNER_TEMP/out/report.json"
+        run: node tests/harness/bin/refract-e2e.js --task release --plugin "$FILE" --clients "$CLIENTS" --log-dir "$WORK/out" --out "$WORK/out/report.json"
       - uses: actions/upload-artifact@v4
         if: always()
         with:
