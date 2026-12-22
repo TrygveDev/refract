@@ -26,6 +26,7 @@ import effects from './effects.js'
 import vitals from './vitals.js'
 import worlds from './worlds.js'
 import guesses from './guesses.js'
+import crossing from './crossing.js'
 import scoreboard from './scoreboard.js'
 import sidebar from './sidebar.js'
 import protectedArea from './protected.js'
@@ -71,6 +72,7 @@ export const STAGES = [
   substitute,
   window,
   guesses,
+  crossing,
   fastClicks,
   use,
   sneak,
