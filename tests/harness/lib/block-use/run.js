@@ -9,6 +9,7 @@ import { startCalcite } from '../backend.js'
 import { portsFor } from '../ports.js'
 import { targetData } from '../registry-audit.js'
 import { faultLines, pluginConfig } from '../survival/diagnostics.js'
+import { PACKS_OFF } from '../survival/packs.js'
 import { driverFor } from '../survival/run.js'
 import { ModernDriver } from '../survival/driver-modern.js'
 import { ServerView } from '../survival/server.js'
@@ -344,7 +345,7 @@ export async function runBlockUse ({ protocol, rounds, players = 8, plugin, calc
   const report = { protocol, parseErrors: [], handlerErrors: [], faults: [], problems: [], results: {} }
   const backend = await startCalcite({
     port: ports.backend, calcite, plugin, gamemode: 'survival', properties: { 'max-players': players + 1, difficulty: 'peaceful', 'spawn-protection': 0, 'view-distance': 6, 'simulation-distance': 6 },
-    copyLogTo: path.join(logDir, 'backend.log'), pluginConfig: pluginConfig({ username: 'Placer0' })
+    copyLogTo: path.join(logDir, 'backend.log'), pluginConfig: pluginConfig({ username: 'Placer0' }) + PACKS_OFF
   })
   let relay
   const all = []
