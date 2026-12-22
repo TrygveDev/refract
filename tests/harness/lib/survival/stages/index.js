@@ -53,6 +53,7 @@ import bundle from './bundle.js'
 import holding from './holding.js'
 import creative from './creative.js'
 import operator from './operator.js'
+import hoard from './hoard.js'
 
 export const STAGES = [
   dig,
@@ -89,6 +90,7 @@ export const STAGES = [
   protectedArea,
   stonecutter,
   storage,
+  hoard,
   crafting,
   recipeBook,
   furnaces,
