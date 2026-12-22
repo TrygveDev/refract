@@ -157,6 +157,8 @@ export class MineflayerDriver {
   }
 
   observe (name, data) {
+    // The data of 1.20.6 and 1.21.1 reads the window as unsigned, so -1, the cursor, came as 255.
+    if (name === 'set_slot' && data.windowId > 127) data = { ...data, windowId: data.windowId - 256 }
     for (const t of shownText(name, data)) this.texts.push(t)
     if (name === 'declare_recipes') this.recipes = data
     this.book.observe(name, data)
