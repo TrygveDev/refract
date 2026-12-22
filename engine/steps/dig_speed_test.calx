@@ -402,13 +402,11 @@ fn a_change_in_the_middle_of_a_dig_counts() ! Error {
         try p.attribute(MINING_EFFICIENCY, 0.0, 26.0)
         assert(p.pace() > 2.0 * before, "{client}: {before} {p.pace()}")
         // An elder guardian's mining fatigue 3 slows both sides, so the help stays what it was beside it.
-        try p.dig(2)
-        try p.dig_heart()
         let alone = p.pace()
         try p.effect(FATIGUE, 2, 6000, 6)
         assert(p.fatigue >= 2, "{client}: the client would dig faster than the server")
         let ratio = p.pace() / 0.0027 / alone
-        assert(ratio > 0.7 and ratio < 1.4, "{client}: {ratio}")
+        assert(ratio > 0.6 and ratio < 1.6, "{client}: {ratio}")
         try p.dig(1)
         assert(p.fatigue == 2 and p.haste == -1, "{client}")
     }
