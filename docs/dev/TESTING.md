@@ -657,6 +657,24 @@ Several branches can add stages at once if each keeps to its own file:
 - **Mob spawning, random ticks, time and weather are off,** so the ground stays as each stage left it.
 - One player, one flat world. Enchantments, chests, other players, bows, riding, looks and sounds are not covered.
 
+## Drag and drop, and the resource packs
+
+```sh
+node tests/harness/bin/textures.js --task <name>
+node tests/harness/bin/textures.js --task <name> --clients none --fetch none
+```
+
+The second command runs the first part alone, in about two minutes: a Calcite server nobody has set up starts once
+and stops, `refract.calcite` goes into its `plugins/`, and it starts again. Then a bot of each of the 52
+protocols joins. `server.properties` holds only what a test can't do without (the port, this machine alone, no
+login with Mojang), and `calcite.properties` is Calcite's own and must be the same afterwards. A version that has a
+pack must be offered it on the address the bot joined on and get the right file. The others must be asked
+nothing. The server is stopped before it has run for three minutes, because Calcite then counts it as a live
+one. It shows that the packs reach the players, not how they look: that takes the [real client](REAL_CLIENTS.md).
+
+The other parts let the plugin fetch its textures from servers that get it wrong, and join with bots that accept,
+decline, lose or ignore the pack. [LEGACY_TEXTURES.md](LEGACY_TEXTURES.md) says what they showed.
+
 ## World gallery
 
 Run from the repo root with `REFRACT_CALCITE` set to a compatible development
@@ -725,7 +743,7 @@ The inventory sweep sends a `set_slot` for each non-air server item. It checks
 the decoded packet boundary, window, slot, count, target registry and shared
 names, including numeric variants. It also checks selected substitutes such
 as explorer maps, coloured cushions and spawn eggs. These are plain stacks.
-Arbitrary component patches, creative edits, use actions and round trips need
+"Every item" below sends them with components and back again. Use actions need
 separate gameplay tests.
 
 The text sweep sends every translation key of the newest version as a chat message with two arguments. It
@@ -746,11 +764,42 @@ node tests/harness/bin/tags.js build/xlate
 node tests/harness/bin/tags.js build/xlate 754 1.17.1
 ```
 
-All four sweeps run on Linux in CI.
+These sweeps run on Linux in CI, and so does the next one.
 
 The gallery additionally checks the expected ghast model, spikes and pillars,
 all dynamic biome names and selected substitutions in fixed biome registries.
 These tests do not compare pixels or collision boxes.
+
+## Every item
+
+`item-table.js` sends every item of 26.4.1 to every older client and back, through the whole chain in both
+directions: as it is, and with each component that changes what it is or does (`lib/item-cases.js`), with the
+values the game itself gives them. It takes about 40 seconds with six jobs.
+
+```sh
+node tests/harness/bin/item-table.js build/xlate                                # every client, counts per version
+node tests/harness/bin/item-table.js build/xlate 1.8.9 1.20.4 --variants plain,worn --out build/items.json
+node tests/harness/bin/item-table.js build/xlate --write                        # and docs/ITEMS.md
+```
+
+For each stack it reads the client's packet with that version's schema, and looks for:
+
+- **broken**: `failed`, `unreadable`, `unknown` (air, or an ID the client lacks), `count`, `text`;
+- **a stand-in unlike the real item**: `kind`, `places` (a block for an item or the reverse), `use`, `stack`,
+  `wear`, `made of`, and `language` for a name the client has a word for but gets in English;
+- **something changed on the way back**: the stack goes back in a creative slot, written as the game writes it,
+  and has to be the one the server sent: `lost`, `changed`, `added`, `other item`, `other count`.
+
+What the items are comes from `lib/item-facts.json`, read from the item reports and tags of the server jar with
+`bin/item-facts.js <generated folder>`, and from the lists of kinds in `lib/item-kinds.js`.
+
+[docs/ITEMS.md](../ITEMS.md) is the result, and CI fails when it no longer fits what the engine does. A change
+that is meant to change stand-ins or components runs `--write` and commits the document, so the pull
+request shows what players of each version get instead. A stand-in nothing can be done about gets its reason in
+`lib/item-reasons.js`; the others say "Open".
+
+This is a schema check. It doesn't show what the game does with a stack, and only sends it back the creative
+way: clicks, drops and books are the survival suite's.
 
 ## Real-client checks
 
