@@ -19,8 +19,8 @@ Take an entry out in the pull request that fixes it, and add what you find.
 
 ### Textures
 
-- **Most newer blocks have no look of their own.** With the texture pack, 1.14.4 shows 242 of the 635 blocks it lacks as themselves,
-  1.16.5 211 of 548, 1.18.2 155 of 413, 1.20.1 95 of 308, 1.21.1 68 of 251, 1.21.11 42 of 145, 26.3 15 of 25, and 1.8 three. 1.9 to 1.13.2 show
+- **Most newer blocks have no look of their own.** With the texture pack, 1.14.4 shows 239 of the 635 blocks it lacks as themselves,
+  1.16.5 206 of 548, 1.18.2 159 of 413, 1.20.1 95 of 308, 1.21.1 68 of 251, 1.21.11 41 of 145, 26.3 15 of 25, and 1.8 three. 1.9 to 1.13.2 show
   none yet. *Measured.* Which blocks, and why not the others, is in [BLOCK_LOOKS](../BLOCK_LOOKS.md). Next: 1.13, then 1.8 to 1.12.2.
 - **A block with its own look can be picked as its carrier.** In creative on 1.21.3 and older a middle click on deepslate gives a note
   block, because the game picks by itself. *Read in code.* Start: `engine/steps/s777_778/looks.calx`.
@@ -32,6 +32,8 @@ Take an entry out in the pull request that fixes it, and add what you find.
   front is the proxy's.
 - **After a yes in 1.8's chat, blocks already in sight keep their old look** until the player joins again. *Measured* with bots.
   Sending the chunks once more would mend it. Start: `settle` in `engine/steps/s777_778/packs.calx`.
+- **Who joins while the packs are made, on a server that takes more than ten seconds for them,** gets theirs only at the next join. *Measured* with
+  bots. The same would mend it, and Calcite has no call for that. Start: `asked` in `plugin/textures.calx`.
 - **Three items are lit a little differently in a slot** up to 1.16.5: `calibrated_sculk_sensor`, `shelf_mushroom` and `decorated_pot`.
   *Seen in Mojang's own client.* Those games can't light them from the front, see [LEGACY_TEXTURES](LEGACY_TEXTURES.md).
 
@@ -81,10 +83,6 @@ packets. What is left:
     diamond and emerald ore, where it gets nothing, the client is through four times too soon, and the ore comes back until
     the server is. From 1.20.5 on the stack could say so itself, in `tool`. *Read in code.*
   - Conduit power doesn't hurry a client before 1.13, which has no such effect. *Read in code.*
-- **A click goes through leaf litter on 1.19 to 1.19.3** to the ground below, and digging that takes the leaves with it. *Measured* in Mojang's own
-  1.19, 1.19.2 and 1.19.3, twice on each, so their visits fail at the step after it. With the texture pack it goes as a hanging mangrove propagule there, which has a thin shape
-  higher up, and on the versions around them as tripwire. A resin clump goes as one too: *read in code*. Start: `aim` in `cost` of `tools/textures/match.js`,
-  which lets a carrier with little of the block to hit through when the stand-in, here a dead bush, is further off still.
 - **Stand-ins that are solid where the block is not.** Powder snow can be stood on up to 1.16.5. *Read in code.* Start: the block tables ([MAPPINGS](MAPPINGS.md)).
 - **Stand-ins that are not solid where the block is**: lanterns, candles, amethyst, bamboo, rods, wall hanging signs and pitcher
   crops on versions without them. Who walks into one is put back until they turn away. *Measured* with bots on 1.8.9, 1.13.2 and
@@ -148,11 +146,6 @@ out. All *read in the client's files* unless it says otherwise.
   more than 1.2 million, or 1.7 on a server without compression. *Counted.* The one that was also timed to its end, 0.9 million on 1.15.2, took
   5.2 ms there while two servers started at once, so the largest may take 7 to 10 of the 20 ms on such a machine. Then comes the tags packet (2 to 3 ms, *measured*). The aim is 1 ms a frame. `s763_764` lets 64 chunks through a tick, which
   nobody has tuned.
-- **Tags with the right name and other members** than the client's own version: `dirt`, `enderman_holdable`, `mineable/axe`,
-  `inside_step_sound_blocks`, `deepslate_ore_replaceables`, `goats_spawnable_on`, `snow_layer_cannot_survive_on` and
-  `azalea_root_replaceable`. *Measured* in the packets, the effect in play is not known.
-- **Tags that hold a stand-in**: `mineable/pickaxe` has oak doors in it, `needs_stone_tool` something like it. `s768_769` and
-  `s774_775` map their members without the check that `types.tags.members` makes. *Read in code.*
 - **Newer clients on an older server** are not supported. Add routes as protocols appear beyond the server. The steps that lead up
   don't make a general implementation.
 - **Many players at once**: joins at the same moment, memory per player and frame times during heavy play are not measured.
