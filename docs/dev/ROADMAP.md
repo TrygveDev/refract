@@ -41,8 +41,7 @@ packets. Its rows marked "Open" are what is left:
 - **A creative player who picks an item off a frame** on 1.21.3 or older gets it without what the version doesn't know. The game
   does that by itself, from the frame's metadata, which `engine/whole.calx` doesn't mark. *Read in code.*
 - **Items newer than the client have no look of their own before 1.14.** They show as their stand-in.
-- **Names and lore lose their colours** on 1.12.2 and older, and a coloured name is gone for everyone once a creative player on
-  such a client moves the item. *Measured.* The two functions to replace are named in the
+- **Names and lore lose their colours** to a player on 1.12.2 or older. *Measured.* The two functions to replace are named in the
   [request](requests/steps-legacy-items.md).
 
 ### Blocks
