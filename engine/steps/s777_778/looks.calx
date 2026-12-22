@@ -176,7 +176,7 @@ impl ItemLooks {
         // The server plays the sound, and says who can wear what.
         w.bool(false)
         w.bool(true)
-        w.string("minecraft:{asset}", MAX_STRING)
+        w.string(asset, MAX_STRING)
         w.bool(false)
         w.bool(false)
         // It can be dispensed and swapped, and wears out. A click on an animal does nothing by itself.

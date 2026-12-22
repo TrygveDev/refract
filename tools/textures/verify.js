@@ -38,7 +38,8 @@ export function faults (pack, client, protocol) {
     if (path.includes('/equipment/')) {
       const folder = path.slice(0, path.lastIndexOf('/') + 1)
       if (folder.includes('/models/') !== protocol < SINCE.equipment) out.push(`${path} is where this game doesn't look`)
-      const known = new Set([...client.files.keys()].filter(f => f.startsWith(folder)).flatMap(f => Object.keys(JSON.parse(client.readPath(f)).layers)))
+      const theirs = folder.replace(/^assets\/\w+\//, 'assets/minecraft/')
+      const known = new Set([...client.files.keys()].filter(f => f.startsWith(theirs)).flatMap(f => Object.keys(JSON.parse(client.readPath(f)).layers)))
       for (const [layer, list] of Object.entries(json.layers)) {
         if (!known.has(layer)) out.push(`${path}: this game has no layer ${layer}`)
         for (const { texture } of list) need(path, texture.replace(/^(\w+:)?/, `$1entity/equipment/${layer}/`), 'textures', '.png')

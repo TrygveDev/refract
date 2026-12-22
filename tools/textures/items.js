@@ -57,7 +57,8 @@ function worn (files, name) {
   const [, asset, part] = /^(\w+?)_(boots|leggings|chestplate|helmet|horse_armor)$/.exec(name) ?? []
   if (!part || files.protocol < NAMED) return
   const [slot, layer] = PARTS[part]
-  return files.equipment(asset, layer) ? [slot, asset] : undefined
+  const id = files.equipment(asset, layer)
+  return id && [slot, id]
 }
 
 /** The one model of an item definition that shows best what the item is. */

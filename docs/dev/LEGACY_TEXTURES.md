@@ -285,9 +285,9 @@ shields. Where the stand-in is one of those, the item goes as another one, under
 What armor looks like on a player or a horse is another matter: the game goes by the item, so copper armor is iron armor as
 soon as someone puts it on. From 1.21.2 a stack can say it itself, in `equippable`, by the name of a file that lists a
 picture for each layer. The pack has the newest game's files for copper (up to 1.21.8) and for the horse's layer of
-netherite (up to 1.21.10) under their own names, with only the layers the game knows, because it drops a file with one it
-doesn't. The stand-in says `minecraft:copper`, and that comes off again too. Whatever else a server gives that look by
-name gets it as well.
+netherite (up to 1.21.10), with only the layers the game knows, because it drops a file with one it doesn't. The stand-in
+says `minecraft:copper`, and that comes off again too. Whatever else a server gives that look by name gets it as well. The
+game has a `minecraft:netherite` of its own, for armor, and that stays: the horse's is `refract:netherite`.
 
 Up to 1.21.1 the look goes with the item and nothing in the stack changes it, except an armor trim, from 1.20 on. A trim
 that covers the whole piece could show copper there. It isn't done: a piece with a trim of its own could show only one of the two.

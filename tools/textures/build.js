@@ -218,6 +218,7 @@ export function table (packs, sizes) {
   for (const { items: list, protocols } of packs) {
     for (const { id, name, as, worn } of list) {
       const known = named.get(id) ?? { key: '', title: '' }
+      if (worn && known.worn && worn[1] !== known.worn[1]) throw new Error(`${name} is worn as ${known.worn[1]} and as ${worn[1]}`)
       if (worn) known.worn = worn
       if (how(protocols[0]) === 2) known.key = name
       if (as) known.title = items.get(name).displayName

@@ -201,17 +201,20 @@ export class Files {
 
   /**
    * What the armor `name` looks like when worn, from 1.21.2 on: a file that names a picture for each layer, such as
-   * a horse's. The client drops a file with a layer it doesn't know. Returns whether it knows `layer`.
+   * a horse's. The client drops a file with a layer it doesn't know. Returns what to call it, or nothing if the game doesn't
+   * know `layer`. The game's own files stay: netherite had no horse armor yet.
    */
   equipment (name, layer) {
     // Where the file is, and which files the client has there.
     const at = (protocol, file) => `${protocol < SINCE.equipment ? 'models/' : ''}equipment/${file}`
     const known = new Set(this.client.list(at(this.protocol, '')).flatMap(file => Object.keys(this.client.json(file).layers)))
-    if (!known.has(layer)) return false
+    if (!known.has(layer)) return
     const layers = Object.entries(this.newest.json(`equipment/${name}.json`).layers).filter(([key]) => known.has(key))
-    this.put(`assets/minecraft/${at(this.protocol, `${name}.json`)}`, text({ layers: Object.fromEntries(layers) }))
+    const file = at(this.protocol, `${name}.json`)
+    const space = this.client.has(file) ? 'refract' : 'minecraft'
+    this.put(`assets/${space}/${file}`, text({ layers: Object.fromEntries(layers) }))
     for (const [key, list] of layers) for (const { texture } of list) this.picture(`textures/entity/equipment/${key}/${bare(texture)}.png`)
-    return true
+    return `${space}:${name}`
   }
 
   /** The picture in `file`, written anew in full color where the client would misread it. */

@@ -99,11 +99,15 @@ test('worn armor has the layers the game knows, in the file it reads', () => {
   const copper = { layers: { humanoid: [{ texture: 'minecraft:copper' }], nautilus_body: [{ texture: 'minecraft:copper' }] } }
   for (const [protocol, folder] of [[768, 'models/equipment'], [769, 'equipment']]) {
     const files = new Files(jar({ 'equipment/copper.json': copper }), jar({ [`${folder}/iron.json`]: { layers: { humanoid: [] } } }), protocol)
-    assert.equal(files.equipment('copper', 'horse_body'), false)
+    assert.equal(files.equipment('copper', 'horse_body'), undefined)
     assert.equal(files.files.size, 0)
-    assert.equal(files.equipment('copper', 'humanoid'), true)
+    assert.equal(files.equipment('copper', 'humanoid'), 'minecraft:copper')
     assert.deepEqual([...files.files.keys()], [`assets/minecraft/${folder}/copper.json`, 'assets/minecraft/textures/entity/equipment/humanoid/copper.png'])
     assert.deepEqual(files.files.get(`assets/minecraft/${folder}/copper.json`).json, { layers: { humanoid: [{ texture: 'minecraft:copper' }] } })
+    // One the game has a file for goes beside it.
+    const own = new Files(jar({ 'equipment/copper.json': copper }), jar({ [`${folder}/copper.json`]: { layers: { humanoid: [] } } }), protocol)
+    assert.equal(own.equipment('copper', 'humanoid'), 'refract:copper')
+    assert.equal([...own.files.keys()][0], `assets/refract/${folder}/copper.json`)
   }
 })
 

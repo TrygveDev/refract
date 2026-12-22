@@ -616,7 +616,7 @@ fn every_item_there_and_back(client: i32) ! Error {
         assert(sent.contains(to_hex(w.into_bytes())), "{client}: {item} has no model in {sent}")
         if let (_, asset) = look.worn() {
             var name = Writer.new()
-            name.string("minecraft:{asset}", MAX_STRING)
+            name.string(asset, MAX_STRING)
             let told = sent.contains(to_hex(name.into_bytes()))
             assert(told == (looks.how == How.Model), "{client}: {item} is sent as {sent}")
         }
