@@ -522,16 +522,12 @@ fn a_text_display_goes_where_its_transformation_puts_it() {
 }
 
 // A falling block nobody sees, the first of a click area, on the stand it rides.
-fn cube(under: i32, y: f64) -> List<String> {
-    let stood = stand(under, String("1111111111111113eeeeeeeeeeeeeeee"), y)
-    let at = spawned(under + 1, String("1111111111111110eeeeeeeeeeeeeeee"), "1e", y)
+fn cube(id: i32, y: f64) -> List<String> {
+    let at = spawned(id, String("1111111111111110eeeeeeeeeeeeeeee"), "1e", y)
     // The block is 2012 in 1.19.3, and the things of an area look north like all stands.
     return [
-        stood,
-        named(under, String(), true),
         cb("spawn_entity", "{at[0usize..(at.len() - 20usize)]}008080{varint(2012)}000000000000"),
-        cb("entity_metadata", "{varint(under + 1)}000020ff"),
-        cb("set_passengers", "{varint(under)}01{varint(under + 1)}"),
+        cb("entity_metadata", "{varint(id)}000020050801ff"),
     ]
 }
 
@@ -545,7 +541,7 @@ fn sized(index: str, size: f32) -> String {
 fn a_click_area_is_made_of_things_to_click() {
     var t = translator()
     let same = "11".repeat(16usize)
-    // One block of it: a stand where a player would sit, and a falling block.
+    // One block of it: a stand where a player would sit, and a falling block that stays in the air.
     let made = down(mut t, "spawn_entity", spawned(8, same, "34", 70.0))
     var expected: List<String> = [stand(8, same, 70.75), named(8, String(), true)]
     expected.extend(cube(FURTHER, 70.02))
@@ -554,17 +550,18 @@ fn a_click_area_is_made_of_things_to_click() {
     assert(down(mut t, "rel_entity_move", String("0800001000000000")) == [moved_to(8, 71.75), moved_to(FURTHER, 71.02)])
     // A button: a silverfish, by its type in 1.19.3. A size of nothing: nothing to click.
     let button = down(mut t, "entity_metadata", data_of(8, "{sized("08", 0.4)}{sized("09", 0.3)}"))
-    assert(button.len() == 4usize and button[1] == cb("entity_destroy", "02{varint(FURTHER + 1)}{varint(FURTHER)}"), "{button}")
-    assert(button[3] == cb("entity_metadata", "{varint(FURTHER + 2)}000020040801ff"), "{button}")
+    assert(button.len() == 4usize and button[1] == cb("entity_destroy", "01{varint(FURTHER)}"), "{button}")
+    assert(button[3] == cb("entity_metadata", "{varint(FURTHER + 1)}000020040801ff"), "{button}")
     let none_left = down(mut t, "entity_metadata", data_of(8, sized("09", 0.0)))
-    assert(none_left == [moved_to(8, 70.75), cb("entity_destroy", "01{varint(FURTHER + 2)}")], "{none_left}")
+    assert(none_left == [moved_to(8, 70.75), cb("entity_destroy", "01{varint(FURTHER + 1)}")], "{none_left}")
     // On a mob nothing of it can be clicked, and off it again it can.
     _ = down(mut t, "entity_metadata", data_of(8, "{sized("08", 1.0)}{sized("09", 1.0)}"))
     let on = down(mut t, "set_passengers", String("070108"))
-    assert(on == [cb("entity_destroy", "02{varint(FURTHER + 4)}{varint(FURTHER + 3)}"), cb("set_passengers", String("070108"))], "{on}")
-    assert(down(mut t, "set_passengers", String("0700")).contains(cb("set_passengers", "{varint(FURTHER + 5)}01{varint(FURTHER + 6)}")))
+    assert(on == [cb("entity_destroy", "01{varint(FURTHER + 2)}"), cb("set_passengers", String("070108"))], "{on}")
+    let off = down(mut t, "set_passengers", String("0700"))
+    assert(off.contains(cb("entity_metadata", "{varint(FURTHER + 3)}000020050801ff")), "{off}")
     // Removed, all of it goes.
-    assert(down(mut t, "entity_destroy", String("0108")) == [cb("entity_destroy", "0308{varint(FURTHER + 6)}{varint(FURTHER + 5)}")])
+    assert(down(mut t, "entity_destroy", String("0108")) == [cb("entity_destroy", "0208{varint(FURTHER + 3)}")])
 }
 
 @test
@@ -576,7 +573,7 @@ fn a_click_area_on_a_display_is_where_that_is() {
     let on = down(mut t, "set_passengers", String("070108"))
     assert(on == [moved_to(8, 80.75), moved_to(FURTHER, 80.02)], "{on}")
     // The display gets on a mob: who knows where the area is now.
-    assert(down(mut t, "set_passengers", String("050107")).contains(cb("entity_destroy", "02{varint(FURTHER + 1)}{varint(FURTHER)}")))
+    assert(down(mut t, "set_passengers", String("050107")).contains(cb("entity_destroy", "01{varint(FURTHER)}")))
     // A display on an area is on top of it.
     _ = down(mut t, "spawn_entity", spawned(9, same, "34", 60.0))
     _ = down(mut t, "spawn_entity", spawned(10, same, "64", 50.0))
@@ -587,7 +584,7 @@ fn a_click_area_on_a_display_is_where_that_is() {
 fn a_click_on_what_an_area_is_made_of_is_a_click_on_the_area() {
     var t = translator()
     _ = down(mut t, "spawn_entity", spawned(8, "11".repeat(16usize), "34", 70.0))
-    let cube_hit = varint(FURTHER + 1)
+    let cube_hit = varint(FURTHER)
     // A blow, with the sneaking at the end.
     assert(up(mut t, "use_entity", "{cube_hit}0101") == [sb("use_entity", String("080101"))])
     // The right button: where on it, from the area's middle, and then plainly.
