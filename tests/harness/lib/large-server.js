@@ -34,8 +34,19 @@ const gear = i => stack(GEAR[i % 8], 1, [
 const NAMES = [...items.keys()].filter(n => n !== 'air')
 const plain = i => stack(NAMES[i * 13 % NAMES.length], 1 + i % 64)
 const box = contents => stack('red_shulker_box', 1, [{ type: 'container', data: { contents: contents.map(({ itemCount, itemId, ...rest }) => ({ itemId, itemCount, ...rest })) } }])
+/** A page a player has filled. */
+export const page = p => `Page ${p}. ${DAY.repeat(4)}`.slice(0, 290)
 // A page has 14 lines of 114 pixels: about 290 letters of English, or 170 of Chinese, which are twice the bytes.
 const book = (n, text, letters) => stack('written_book', 1, [{ type: 'written_book_content', data: { rawTitle: `Diary ${n}`, author: 'Refract', generation: 0, pages: many(50, p => ({ content: s(`Day ${p} of ${n}. ${text.repeat(20)}`.slice(0, letters)) })), resolved: true } }])
+
+/** The largest stacks a player has at hand: `[name, stack]`. */
+export const LARGE = [
+  ['a full box of enchanted gear', box(many(27, i => gear(7000 + i)))],
+  ['a full box of blocks', box(many(27, i => plain(7000 + i)))],
+  ['a written book of 50 pages', book(1, DAY, 290)],
+  ['a book of 100 pages being written', stack('writable_book', 1, [{ type: 'writable_book_content', data: { pages: many(100, p => ({ content: page(p) })) } }])],
+  ['an enchanted sword', gear(7000)]
+]
 
 /** 24 sections of a hilly world: stone with ores below, a few dozen states in each up to the ground, air above. */
 function hills () {

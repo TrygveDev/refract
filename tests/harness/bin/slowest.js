@@ -1,10 +1,12 @@
-// The slowest call of the engine for each client version, with what a large server sends. Calcite ends a
+// The slowest call of the engine for each client version, with what a large server sends and what a player
+// with large stacks sends back. Calcite ends a
 // player's connection when one packet takes a plugin more than 20 ms, and a server owner's processor may be
 // half as fast as this one. "The slowest call" in docs/dev/TESTING.md.
 import fs from 'node:fs'
 import os from 'node:os'
 import path from 'node:path'
 import { spawn } from 'node:child_process'
+import { largeClient } from '../lib/large-client.js'
 import { largeServer } from '../lib/large-server.js'
 import { gameVersionOf, PROTOCOLS, toProtocol } from '../lib/versions.js'
 
@@ -26,10 +28,10 @@ const { join, cases } = largeServer()
 const input = Buffer.concat([...join, ...cases.flatMap(c => c.frames)])
 const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'refract-slowest-'))
 
-function run (protocol) {
+function run (protocol, bound, sent) {
   const file = path.join(dir, `${protocol}`)
   return new Promise((resolve, reject) => {
-    const child = spawn(xlate, ['--server', '779', '--client', String(protocol), '--state', 'join', '--bound', 'clientbound', '--times', file], { stdio: ['pipe', 'ignore', 'pipe'] })
+    const child = spawn(xlate, ['--server', '779', '--client', String(protocol), '--state', 'join', '--bound', bound, '--times', file], { stdio: ['pipe', 'ignore', 'pipe'] })
     let problems = ''
     child.stderr.on('data', d => { problems += d })
     child.on('error', reject)
@@ -39,18 +41,27 @@ function run (protocol) {
       if (failed) return reject(new Error(`${protocol}: ${failed.slice(0, 400)}`))
       resolve(fs.readFileSync(file, 'utf8').trim().split('\n').map(l => l.split(' ').map(Number)))
     })
-    child.stdin.end(input)
+    child.stdin.end(sent)
   })
 }
 
-async function measure (protocol) {
-  const runs = [await run(protocol)]
-  if (ms) runs.push(await run(protocol), await run(protocol))
+// What each packet of `sent` took.
+async function spentOn (protocol, bound, sent) {
+  const runs = [await run(protocol, bound, sent)]
+  if (ms) runs.push(await run(protocol, bound, sent), await run(protocol, bound, sent))
   const spent = runs[0].map(([, turns], i) => ms ? Math.min(...runs.map(r => r[i][0])) / 1000 : turns / 1000)
   if (!ms && !spent.some(t => t)) throw new Error('xlate counts no loop turns: build it with calx build --release --fuel')
+  return spent
+}
+
+async function measure (protocol) {
+  const spent = await spentOn(protocol, 'clientbound', input)
   let at = join.length
   const rows = cases.map(({ name, often, frames }) => ({ name, often, spent: Math.max(...spent.slice(at, at += frames.length)) }))
-  return [{ name: 'the join itself', often: false, spent: Math.max(...spent.slice(0, join.length)) }, ...rows]
+  const client = largeClient(xlate, protocol)
+  const taken = await spentOn(protocol, 'both', client.input)
+  const theirs = client.cases.map(({ name, often, at: nr }) => ({ name: `from the player: ${name}`, often, spent: taken[nr] }))
+  return [{ name: 'the join itself', often: false, spent: Math.max(...spent.slice(0, join.length)) }, ...rows, ...theirs]
 }
 
 const queue = (clients.length ? clients.map(toProtocol) : PROTOCOLS).filter(p => p < 779)
