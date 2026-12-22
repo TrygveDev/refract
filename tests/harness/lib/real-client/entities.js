@@ -145,8 +145,8 @@ export function placing (e, at) {
     ? [`setblock ${cell(0, 1, -1)} minecraft:smooth_stone`]
     : e.type === 'leash_knot'
       ? [`setblock ${cell(0, 0, 0)} minecraft:oak_fence`]
-      // It flies to the player, who is nearer than 8 blocks.
-      : e.type === 'experience_orb' ? [[0, 0, 1], [0, 1, 1], [1, 0, 0], [-1, 0, 0]].map(p => `setblock ${cell(...p)} minecraft:barrier`) : []
+      // It flies to the player, who is nearer than 8 blocks, so it is shut in.
+      : e.type === 'experience_orb' ? [[0, 0, 1], [0, 0, -1], [1, 0, 0], [-1, 0, 0], [0, 1, 0]].map(p => `setblock ${cell(...p)} minecraft:barrier`) : []
   const still = e.mob ? 'NoAI:1b,PersistenceRequired:1b' : 'Motion:[0d,0d,0d],acceleration_power:0d'
   const data = ['Silent:1b,Invulnerable:1b,NoGravity:1b,Rotation:[30f,0f]', still, e.data].filter(Boolean).join(',')
   return [...blocks, `summon minecraft:${e.type} ${Math.round(e.x * 100) / 100} ${feet + y} 0.5 {${data}}`]

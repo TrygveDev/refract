@@ -46,7 +46,8 @@
     "villager{VillagerData:{type:\"minecraft:desert\",profession:\"minecraft:farmer\",level:3}}",
     "villager{VillagerData:{type:\"minecraft:snow\",profession:\"minecraft:librarian\",level:5}}",
     "zombie_villager{VillagerData:{type:\"minecraft:plains\",profession:\"minecraft:weaponsmith\",level:2}}",
-    "copper_golem{weather_state:\"oxidized\"}",
+    "copper_golem{weather_state:\"oxidized\",next_weather_age:-2L}",
+    "happy_ghast{Age:-24000}",
     "creeper{powered:1b}",
     "slime{Size:2}",
     "magma_cube{Size:2}",
@@ -62,6 +63,8 @@
     "allay{equipment:{mainhand:{id:\"minecraft:diamond\",count:1}}}",
     "fox{equipment:{mainhand:{id:\"minecraft:sweet_berries\",count:1}}}",
     "armor_stand{ShowArms:1b,equipment:{head:{id:\"minecraft:carved_pumpkin\",count:1},mainhand:{id:\"minecraft:diamond_sword\",count:1},offhand:{id:\"minecraft:shield\",count:1}}}",
+    "painting{variant:\"minecraft:alban\"}",
+    "painting{variant:\"minecraft:match\"}",
     "armor_stand{Small:1b}",
     "armor_stand{NoBasePlate:1b,Pose:{LeftArm:[-90f,0f,0f],Head:[0f,30f,0f]},ShowArms:1b}"
   ],
