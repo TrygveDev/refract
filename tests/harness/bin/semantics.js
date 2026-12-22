@@ -1,6 +1,6 @@
 #!/usr/bin/env node
 // Sends every value of every field through every step and compares what it means on both sides.
-// See docs/dev/TESTING.md, "semantics".
+// See "The meaning of every field" in docs/dev/TESTING.md.
 
 import fs from 'node:fs'
 import os from 'node:os'

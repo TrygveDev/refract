@@ -39,7 +39,7 @@ export const SEEN = {
  */
 export const KNOWN = [
   { type: /^(fishing_bobber|lightning_bolt)$/, clients: [47, 490], why: 'The jars before 1.14.4 have no register that ties these two to a class, so the tables have no data to compare with.' },
-  { about: /^Allay\.(dancing|can_duplicate)$/, clients: [759, 759], why: 'The 1.19 allay lacks both, and a client up to 1.19.2 skips an index its entity does not have (`SynchedEntityData.assignValues`).' },
+  { about: /^Allay\.(dancing|can_duplicate)$/, clients: [759, 759], why: 'The 1.19 allay lacks both, and a client up to 1.20.4 skips an index its entity does not have (`SynchedEntityData.assignValues`).' },
   { about: /^ThrowableItemProjectile\.item_stack$/, clients: [107, 110], why: 'As the servers of 1.9 did. The client skips the index and takes the colour from the item in the spawn.' },
   { about: /^(Cat|Frog|Painting)\.(painting_)?variant$/, clients: [759, 759], why: 'minecraft-data 1.19 cannot read these variants. The 1.19.2 jar takes the plain ID we send.' },
   { about: /^Wolf\.variant$/, clients: [766, 766], why: 'minecraft-data 1.20.5 takes the variant for a holder. A capture of a 1.20.6 server has the plain ID.' },

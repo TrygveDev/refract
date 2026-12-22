@@ -9,12 +9,11 @@ import path from 'node:path'
 import { spawn } from 'node:child_process'
 import { loadVersion } from './versions.js'
 import { packetTable, parsePacket, serializePacket } from './protocol.js'
-import { frame, splitFrames } from './framing.js'
+import { frame, readVarInt, splitFrames } from './framing.js'
 import { repoRoot } from './paths.js'
 
 export const TO_CLIENT = 0
 export const TO_SERVER = 1
-const END = 2
 
 const t = {
   int: v => ({ type: 'int', value: v }),
@@ -50,14 +49,14 @@ export function runBoth (xlate, server, client, state, packets) {
       const problems = Buffer.concat(err).toString().split('\n').filter(Boolean).map(l => { try { return JSON.parse(l) } catch { return { kind: 'text', packet: -1, message: l } } })
       if (status === 2) return reject(new Error(problems[0]?.message))
       const results = packets.map(() => ({ out: [], problems: [] }))
-      let at = 0
       for (const { payload } of splitFrames(Buffer.concat(out))) {
-        if (payload[0] === END) at++
-        else results[at].out.push({ way: payload[0], payload: payload.subarray(1) })
+        const number = readVarInt(payload, 1)
+        results[number.value].out.push({ way: payload[0], payload: payload.subarray(1 + number.size) })
       }
-      const other = []
-      for (const p of problems) (results[p.packet]?.problems ?? other).push(p)
-      if (at !== packets.length) return reject(new Error(`xlate stopped after ${at} of ${packets.length} packets: ${other[0]?.message}`))
+      for (const p of problems) {
+        if (!results[p.packet] || p.kind === 'bad_input') return reject(new Error(`xlate stopped: ${p.message}`))
+        results[p.packet].problems.push(p)
+      }
       resolve(results)
     })
     child.stdin.end(Buffer.concat(packets.map(p => frame(Buffer.concat([Buffer.from([p.way]), p.payload])))))
