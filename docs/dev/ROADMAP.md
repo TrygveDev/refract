@@ -28,6 +28,8 @@ Take an entry out in the pull request that fixes it, and add what you find.
   could tell. *Read in code.* Start: `OtherPack` in `engine/steps/s777_778/packs.calx`.
 - **One pack out of the server's and Refract's** is the only way on a server with a resource pack of its own up to 1.20.2, where a game holds one. Not built, and the owner hasn't
   said yes to it. What it would win, hide and cost is in [LEGACY_TEXTURES](LEGACY_TEXTURES.md#an-idea-one-pack-out-of-the-servers-and-ours).
+- **A slow server can fail to make the packs** if a step runs past Calcite's 10 ms in each of three tries. [Why, and what is under way in Calcite](LEGACY_TEXTURES.md#how-it-works). In Refract two things
+  would help beside that: starting again at the step that was dropped and not from the first, and leaving the check of a finished pack to `published`, which has its SHA-1 from Calcite.
 - **The packs behind a proxy** are not tried. Calcite serves them on the address the player joined on, which with Velocity in
   front is the proxy's.
 - **After a yes in 1.8's chat, blocks already in sight keep their old look** until the player joins again. *Measured* with bots.
@@ -141,8 +143,8 @@ out. All *read in the client's files* unless it says otherwise.
 - **Real accounts.** Mojang's own client has joined and stayed on all 52 versions, but offline. In online mode only four releases
   were tried by hand ([real-client checks](TESTING.md#real-client-checks)), the rest are bots. 1.21.2 was never started: it shares its
   protocol with 1.21.3.
-- **Join time.** Building the chain is the slowest part. On 1.8.9 it came to 8.5 million loop turns in one call, and a slow
-  processor took 21 ms for it once, which threw the player out. Now no call of a login takes more than 1.2 million, or 1.7 on a
+- **Join time.** Building the chain is the slowest part. On 1.8.9 it came to 8.5 million loop turns in one call. That is the likeliest
+  reason, not a proven one, why a player was thrown out at the first login once, by a call of 21 ms whose packet isn't known. Now no call of a login takes more than 1.2 million, or 1.7 on a
   server without compression. *Counted*, not timed. Then comes the tags packet (2 to 3 ms, *measured*). The aim is 1 ms a frame. `s763_764` lets 64 chunks through a tick, which
   nobody has tuned.
 - **Tags with the right name and other members** than the client's own version: `dirt`, `enderman_holdable`, `mineable/axe`,
@@ -153,6 +155,11 @@ out. All *read in the client's files* unless it says otherwise.
 - **Newer clients on an older server** are not supported. Add routes as protocols appear beyond the server. The steps that lead up
   don't make a general implementation.
 - **Many players at once**: joins at the same moment, memory per player and frame times during heavy play are not measured.
+- **A call that took too long on 1.21.1**, *seen once* and ours until shown otherwise: 20.262 ms of 20 in `net`, which cost the player the
+  connection. There were ten bots, the machine was busy to 94 to 99 %, and the player was flying over new land. The packet isn't
+  known, as Calcite's report went with the server's folder. By loop turns nothing stands out: in three recorded visits to the same server, 197,000 packets,
+  the dearest on 1.21.1 is the registries at the join with 548,000 (1.21.8: 320,000), and a chunk in flight takes at most 74,000 (60,000).
+  A million is 0.5 to 1.7 ms ([how](TESTING.md#the-slowest-call)).
 
 ### Tools and tests
 
