@@ -6,7 +6,8 @@ import { entityData, hit, listen, summon } from '../entities.js'
 import { send, watcher } from '../player.js'
 import { hold, uses } from './holding.js'
 
-const BLOW = 4
+// What a zombie's blow of 4 takes on Easy, which the suite plays.
+const [BLOW, TAKES] = [4, 3]
 
 export default {
   name: 'shield',
@@ -23,10 +24,12 @@ export default {
     const heal = () => server.ask(`effect give ${ctx.username} minecraft:instant_health 1 5 true`)
     const usesIt = () => uses(eye, me, protocol)
     try {
-      await server.order(`tp ${ctx.username} ${x} ${HOME.y} ${z} 0 0`)
+      /** Back where the player stood: a blow that hurts throws them back. */
+      const home = () => server.order(`tp ${ctx.username} ${x} ${HOME.y} ${z} 0 0`)
+      await home()
       await server.order(`tp RefractEye ${x} ${HOME.y} ${z + 2.5} 180 0`)
       await client.select(0)
-      const zombie = await summon(ctx, mine, 'zombie', { x: x + 0.4, z: z + 3 })
+      const zombie = await summon(ctx, mine, 'zombie', { x: x + 1.4, z: z + 2 })
       const blow = () => server.order(`damage ${ctx.username} ${BLOW} minecraft:mob_attack by ${zombie.selector}`)
       /** What a blow takes from the player: the server's word for it. */
       const takes = async () => {
@@ -45,15 +48,16 @@ export default {
         await ctx.idle(300)
         const start = Date.now()
         const [stopped, shown] = await hold(ctx, 700 + latency, { ...press && { press }, during: async () => [await takes(), usesIt()] })
-        seen[where] = { stopped: BLOW - stopped }
-        if (stopped !== 0) ctx.problem(`a raised shield in ${where} let ${stopped} of ${BLOW} damage through`, ctx.packets(/use_item|block_place|block_dig/, start))
+        seen[where] = { stopped: TAKES - stopped }
+        if (stopped !== 0) ctx.problem(`a raised shield in ${where} let ${stopped} of ${TAKES} damage through`, ctx.packets(/use_item|block_place|block_dig/, start))
         if (!shown) ctx.problem(`nobody sees the shield in ${where} raised`)
         // What a shield sounds like when it is hit. 1.8 has no such sound.
         if (protocol >= 107 && !mine.since(start, /sound/).length) ctx.problem(`a blow on the shield in ${where} makes no sound`)
         await ctx.idle(600)
         const after = await takes()
-        if (after !== BLOW) ctx.problem(`with the button let go the shield in ${where} still stopped ${BLOW - after} of ${BLOW} damage`)
+        if (after !== TAKES) ctx.problem(`with the button let go the shield in ${where} still stopped ${TAKES - after} of ${TAKES} damage`)
         await heal()
+        await home()
         await ctx.idle(600)
       }
 
@@ -67,7 +71,7 @@ export default {
       seen.axe = Boolean(mine.since(start, /^(set_)?cooldown$/).length)
       if (protocol >= 107 && !seen.axe) ctx.problem('an axe knocks the shield aside, and the client doesn\'t hear that it can\'t use it')
       await hold(ctx, 400, { during: async () => { seen.again = await takes() } })
-      if (seen.again !== BLOW) ctx.problem(`a shield that an axe knocked aside stopped ${BLOW - seen.again} of ${BLOW} damage`)
+      if (seen.again !== TAKES) ctx.problem(`a shield that an axe knocked aside stopped ${TAKES - seen.again} of ${TAKES} damage`)
       return seen
     } finally {
       mine.stop()
