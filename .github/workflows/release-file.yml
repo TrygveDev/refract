@@ -188,6 +188,7 @@ jobs:
     uses: ./.github/workflows/reads.yml
     with:
       ref: ${{ inputs.ref }}
+      calcite: ${{ inputs.calcite }}
 
   drop-in:
     name: Drag and drop (${{ matrix.os }})
