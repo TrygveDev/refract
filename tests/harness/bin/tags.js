@@ -20,15 +20,16 @@ const MEMBERS = [
   ['block', 'non_flammable_wood', 735, 760, 'crimson_planks warped_wall_sign'],
   ['block', 'replaceable_plants', 757, 762, 'fern vine glow_lichen hanging_roots'],
   // What a plant can stand on, and what is heard underfoot.
+  ['block', 'mineable/pickaxe', 755, 764, 'stone acacia_door acacia_trapdoor'],
   ['block', 'dirt', 755, 774, 'dirt grass_block podzol mycelium moss_block'],
   ['block', 'dirt', 759, 774, 'mud muddy_mangrove_roots'],
   ['block', 'inside_step_sound_blocks', 755, 762, 'snow powder_snow'],
   ['block', 'inside_step_sound_blocks', 762, 762, 'white_carpet moss_carpet crimson_roots']
 ]
-// Blocks that stand in for something newer, and would be dug at the wrong speed themselves with its tags.
+// Blocks that stand in for something newer, and would be dug at the wrong speed with its tags.
 const STRANGERS = [
-  ['block', 'mineable/pickaxe', 755, 764, 'redstone_lamp acacia_door acacia_trapdoor'],
-  ['block', 'needs_stone_tool', 755, 764, 'redstone_lamp acacia_trapdoor spawner']
+  ['block', 'mineable/pickaxe', 755, 764, 'redstone_lamp'],
+  ['block', 'needs_stone_tool', 755, 764, 'redstone_lamp']
 ]
 for (const protocol of (clients.length ? clients.map(toProtocol) : PROTOCOLS).filter(p => p >= 393)) {
   const version = loadVersion(protocol)

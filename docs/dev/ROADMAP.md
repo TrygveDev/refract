@@ -141,11 +141,6 @@ out. All *read in the client's files* unless it says otherwise.
 - **Join time.** The slowest parts are the end of the login, compression, the first configuration frame (4 to 7 ms on two cores)
   and the tags packet (2 to 3 ms). *Measured.* The aim is 1 ms a frame. `s763_764` lets 64 chunks through a tick, which
   nobody has tuned.
-- **Tags with the right name and other members** than the client's own version: `dirt`, `enderman_holdable`, `mineable/axe`,
-  `inside_step_sound_blocks`, `deepslate_ore_replaceables`, `goats_spawnable_on`, `snow_layer_cannot_survive_on` and
-  `azalea_root_replaceable`. *Measured* in the packets, the effect in play is not known.
-- **Tags that hold a stand-in**: `mineable/pickaxe` has oak doors in it, `needs_stone_tool` something like it. `s768_769` and
-  `s774_775` map their members without the check that `types.tags.members` makes. *Read in code.*
 - **Lines in the client's log**: `Unknown feature flag: minecraft:update_1_21` on 1.19.3 to 1.20.2, and `Received expired chat packet`
   on 1.19. *Measured*, no effect seen.
 - **Newer clients on an older server** are not supported. Add routes as protocols appear beyond the server. The steps that lead up
