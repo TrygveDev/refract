@@ -126,7 +126,8 @@ export default {
     const { book } = client
     const detail = {}
 
-    // Learned by holding an ingredient, as players learn them.
+    // Learned by holding an ingredient, as players learn them. That happens once, so whatever an earlier stage gave is forgotten.
+    await server.ask(`advancement revoke ${ctx.username} everything`)
     await server.order(`recipe take ${ctx.username} *`)
     await ctx.idle(300)
     book.noted = []
