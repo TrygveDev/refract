@@ -26,7 +26,7 @@ export default {
       await server.order(`tp ${ctx.username} ${x} ${HOME.y} ${z} 0 0`)
       await server.order(`tp RefractEye ${x} ${HOME.y} ${z + 2.5} 180 0`)
       await client.select(0)
-      const zombie = await summon(ctx, mine, 'zombie', { x: x + 0.5, z: z + 3 })
+      const zombie = await summon(ctx, mine, 'zombie', { x: x + 0.4, z: z + 3 })
       const blow = () => server.order(`damage ${ctx.username} ${BLOW} minecraft:mob_attack by ${zombie.selector}`)
       /** What a blow takes from the player: the server's word for it. */
       const takes = async () => {

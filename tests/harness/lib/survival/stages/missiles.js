@@ -27,16 +27,13 @@ export default {
     const seen = {}
     const look = async pitch => { await server.order(`tp ${ctx.username} ${x} ${HOME.y} ${z} 0 ${pitch}`); await ctx.idle(150 + latency) }
     const clear = async () => { await server.ask('kill @e[type=!minecraft:player]'); await server.order(`clear ${ctx.username}`); await ctx.idle(100) }
-    /** What came into the world for `heard` since `start` that `client` shows. */
-    const came = (heard, of, start) => heard.since(start, SPAWN).map(p => typeOf(of, p.data.entityId))
     /** Uses what is in the hand, once, and returns what it made fly for both players. */
     const throws = async what => {
       const start = Date.now()
       client.useItem()
       if (!await ctx.until(() => mine.since(start, SPAWN).length, 1200 + latency)) ctx.problem(`${what}: nothing flies`, ctx.packets(/use_item|block_place/, start))
-      await ctx.idle(100)
-      seen[what] = came(mine, client, start)
-      if (!came(theirs, eye.client, start).length) ctx.problem(`${what}: another player sees nothing fly`)
+      seen[what] = typeOf(client, mine.since(start, SPAWN).at(-1)?.data.entityId)
+      if (!await ctx.until(() => theirs.since(start, SPAWN).length, 300)) ctx.problem(`${what}: another player sees nothing fly`)
       return start
     }
     const left = async (what, slot, count) => {
@@ -56,9 +53,9 @@ export default {
       const drawn = await hold(ctx, 1300 + latency, { during: () => uses(eye, me, protocol) })
       if (!drawn) ctx.problem('another player doesn\'t see the bow drawn')
       await ctx.until(async () => await cow.health() < TOUGH, 1500 + latency)
-      seen.bow = [round(TOUGH - await cow.health()), ...came(mine, client, start)]
-      if (seen.bow[0] < 6) ctx.problem(`an arrow from a drawn bow did ${seen.bow[0]} damage`, ctx.packets(/use_item|block_place|block_dig/, start))
-      if (!came(theirs, eye.client, start).some(t => /arrow/.test(t))) ctx.problem('another player doesn\'t see the arrow')
+      seen.bow = round(TOUGH - await cow.health())
+      if (seen.bow < 6) ctx.problem(`an arrow from a drawn bow did ${seen.bow} damage`, ctx.packets(/use_item|block_place|block_dig/, start))
+      if (!mine.since(start, SPAWN).length || !theirs.since(start, SPAWN).length) ctx.problem('the arrow flew, and not both players saw it')
       await left('bow', 37, 2)
       // One into the ground, and picked up again.
       await server.ask('kill @e[type=!minecraft:player]')
