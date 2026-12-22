@@ -8,7 +8,8 @@
 ///
 /// A wrong guess costs nothing as long as the server doesn't happen to make the same mistake. So what the
 /// client and the server agree on needs no rule here: both put a helmet on with a shift click, the guess says
-/// it goes to the hotbar, and the server's answer is sent as something new.
+/// it goes to the hotbar, and the server's answer is sent as something new. What only the client puts on needs
+/// one, since the server does make that mistake (`PUMPKIN`).
 module guess
 
 import mappings.stack_sizes.{FROM, SIZES}
@@ -19,6 +20,12 @@ const LEAVES_RECIPES_FROM: i32 = 335
 const TELLS_LEFTOVERS_FROM: i32 = 335
 /// The first protocol (1.13.2) whose stacks begin with a byte that says whether there is one.
 const FLAGGED_FROM: i32 = 404
+
+/// A pumpkin of the games before the first that has some without a face (1.13). From 1.9 on, the first with an off
+/// hand, they put any on with a shift click, while the newest game takes one without a face to the hotbar.
+const PUMPKIN: i32 = 86
+const FACELESS_FROM: i32 = 393
+const OFF_HAND_FROM: i32 = 107
 
 /// How many of an item go in a slot at most.
 const FULL: i32 = 64
@@ -283,6 +290,7 @@ impl Rules {
         let (first, after, back) = reach(s, press) else return none
         let l = self.pile(there) else return if press.item == -1 { some([]) } else { none }
         if self.over(some(l)) { return none }
+        if press.window == 0 and l.item == PUMPKIN and self.client >= OFF_HAND_FROM and self.client < FACELESS_FROM { return none }
         let size = self.size(l.item)
         var left = l.count
         var changes: List<Change> = []
@@ -325,7 +333,7 @@ impl Rules {
         if self.over(l) or self.over(b) { return none }
         if cell == bar or (l == none and b == none) { return some([]) }
         // 1.8 puts what was in the hotbar where there is room among the player's things.
-        if self.client < 107 and cell >= BOX and l != none and b != none { return none }
+        if self.client < OFF_HAND_FROM and cell >= BOX and l != none and b != none { return none }
         return some([Change { cell: cell, stack: has }, Change { cell: bar, stack: there }])
     }
 

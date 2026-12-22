@@ -19,6 +19,7 @@ const STONE: i32 = 1
 const DIRT: i32 = 67
 const SWORD: i32 = 1073
 const PEARL: i32 = 1289
+const PUMPKIN: i32 = 446
 
 /// The numbers of three kinds of windows on the server.
 const CHEST: i32 = 2
@@ -320,6 +321,17 @@ fn a_shift_click_says_what_the_client_had_there() ! Error {
         while not p.asks.is_empty() { _ = p.reply() }
         _ = p.press_on(0, 0, 1, (PEARL, 10))
         assert(p.answer(NOTHING, [(0, (PEARL, 6)), (40, (PEARL, 16))]).is_empty(), "{client}")
+    }
+}
+
+@test
+fn what_only_the_client_puts_on_is_not_guessed() ! Error {
+    for client in CLIENTS {
+        var p = try at_home(client, [(9, (PUMPKIN, 20))])
+        p.press(9, 0, 1)
+        // From 1.9 to 1.12.2 the player has one of them on their head now.
+        let given = p.answer(NOTHING, [(9, NOTHING), (36, (PUMPKIN, 20))])
+        assert(given.is_empty() == (client < 107 or client >= 393), "{client}: {given}")
     }
 }
 
