@@ -56,8 +56,6 @@ packets. Its rows marked "Open" are what is left:
 - **Stand-ins that are not solid where the block is**: lanterns, candles, amethyst, bamboo, rods, wall hanging signs and pitcher
   crops on versions without them. Who walks into one is put back until they turn away. *Measured* with bots on 1.8.9, 1.13.2 and
   1.16.5. Those versions have nothing small and solid that looks like them.
-- **Block states the client doesn't know.** On 1.8.9 `26:4-7`, `137:2-5`, `137:8-13` and `175:12-13`, on 1.12.2 `26:4-7` and
-  `175:12-13`. *Read in the tables*, the effect on screen is not known.
 - **Leaf litter can't be placed on grass** on 1.8.9: the client takes the item for a dead bush and refuses by itself. *Measured* in
   Mojang's own client. Other items with a pickier stand-in are likely to do the same.
 - **Placing and using has not been gone through**: both halves of doors, beds and tall plants after a refusal, slabs onto slabs,
