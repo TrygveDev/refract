@@ -453,6 +453,7 @@ black against white. Most of those are blocks such as calcite, which 1.15 to 1.1
 | 1.21.3 | 50979986993 | 311 | 0 | The statues have their antenna and the straw bed its straws, as in 26.4.1 |
 | 1.21.4 | 50979986993 | 301 | 0 | The same |
 | 1.21.8 | 50979986993 | 270 | 0 | The same |
+| 1.21.10 | 50979986993 | 198 | 0 | The same |
 
 Worn armor in Mojang's own 1.21.3, 1.21.4, 1.21.8 and 1.21.10 (run 50979986993, scene `worn.json`, each picture read): copper is
 copper on the player, in the player's own window, on armor stands, with a trim, and on a horse. Netherite is netherite on a horse. Iron, gold,
