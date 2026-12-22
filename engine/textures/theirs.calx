@@ -59,6 +59,7 @@ pub fn files_in(tail: List<u8>) -> Found ! String {
         return Found.Longer(tail.len() - at + len)
     }
     var out = List<String>()
+    var known = Map<String, bool>()
     var next = at - len
     while next < at {
         if at - next < ENTRY_LEN or tail[next..next + 4] != ENTRY[..] {
@@ -71,7 +72,10 @@ pub fn files_in(tail: List<u8>) -> Found ! String {
             fail String("its list of files can't be read")
         }
         if let ours = concerns(tail[name..end]) {
-            if not out.contains(ours) { out.push(ours) }
+            if not known.contains(ours) {
+                known.insert(ours.copy(), true)
+                out.push(ours)
+            }
         }
     }
     return Found.Files(out)
