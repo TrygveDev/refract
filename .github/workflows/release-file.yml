@@ -139,6 +139,12 @@ jobs:
       parts: ${{ steps.plan.outputs.parts }}
     steps:
       - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+          cache: npm
+          cache-dependency-path: tests/harness/package-lock.json
+      - run: npm ci --prefix tests/harness --no-audit --no-fund
       # Every version the bots can play, in four parts of about the same length.
       - id: plan
         run: |
