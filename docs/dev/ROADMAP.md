@@ -24,12 +24,16 @@ Take an entry out in the pull request that fixes it, and add what you find.
   is in [BLOCK_LOOKS](../BLOCK_LOOKS.md). Next: the other versions from 1.13 to 26.3, then 1.8 to 1.12.2.
 - **A block with its own look can be picked as its carrier.** In creative on 1.21.3 and older a middle click on deepslate gives a note
   block, because the game picks by itself. *Read in code.* Start: `engine/steps/s777_778/looks.calx`.
-- **Calcite can't serve the packs yet**, so an owner needs a web server for them. #164 lets the plugin hand them to the host.
-  Left there: bots, Mojang's own 1.8.9, and a server behind a proxy.
+- **On a server with a resource pack of its own** two things go wrong. Up to 1.20.1 the game leaves when the player hasn't answered
+  and downloaded that pack within 30 seconds, because it hears nothing from the server meanwhile. From 1.20.3 the game could hold
+  Refract's pack beside it, and isn't offered it. *Seen in Mojang's own 1.14.4, 1.16.5, 1.20.1 and 1.21.4* (run 50966247999). The
+  first is under way on `steps/heard-while-asked`.
+- **The packs behind a proxy** are not tried. Calcite serves them on the address the player joined on, which with Velocity in
+  front is the proxy's.
 - **On 1.8 the server list has to allow resource packs first**, and nothing tells the player so. A chat message at the first join
   would. *Read in code.*
-- **Packs seen in Mojang's own client** on 1.14.4, 1.16.5, 1.18.2, 1.19.4, 1.21.1, 1.21.3, 1.21.4 and 1.21.11 only. The other
-  versions between them are built the same way and not looked at.
+- **A handful of items have the wrong tint, light or shimmer** below 1.21.5: `cherry_leaves`, `pale_oak_leaves`, `ominous_bottle` and a few
+  more. *Measured.* The list per version is under the table in [LEGACY_TEXTURES](LEGACY_TEXTURES.md).
 
 ### Items
 
@@ -81,9 +85,8 @@ packets. Its rows marked "Open" are what is left:
 - **The recipe book on 1.12.0** shows what the player knows, but a click on a recipe does nothing. That version moves the items
   itself and tells the server of it in one packet (`prepare_crafting_grid`), which `engine/steps/s335_338` refuses. From
   1.12.1 on the server fills the grid. Idea: turn the moves into ordinary clicks.
-- **Other windows**: storage, crafting, furnaces, brewing, anvil, enchanting, beacon, trading, riding, lectern, workshops. The
-  stages for them are in #167. 1.11.2, 1.18.2, 1.20.1, 1.20.4 and 1.21.1 were never gone through, nor brewing on 1.20.6 and
-  1.21.1.
+- **Windows**: [WINDOWS](../WINDOWS.md) has what opens as what, and which checks each version has passed and which it is owed. 1.11.2 and
+  1.20.4 were never gone through, nor brewing on 1.20.6.
 - *Suspected*: stacks with components on 1.17.1 to 26.4, the window's state number on 1.17, renaming an item that has a stand-in's
   name in the anvil, and flicker on a slow connection.
 
