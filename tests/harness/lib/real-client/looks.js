@@ -74,6 +74,21 @@ export function recordLooks (all) {
   fs.writeFileSync(FILE, JSON.stringify(Object.fromEntries(versions.map(v => [v, all[v]])), null, 1) + '\n')
 }
 
+/**
+ * Tells of one picture after the other whether the game has drawn all there is to see: it shows what was `recorded`, or, where
+ * nothing was, the same as the picture before. An item that has just come into a slot moves for a moment.
+ */
+export function asDrawn (recorded, dir) {
+  let before = {}
+  return (shot) => {
+    const looks = looksOf([shot], dir)
+    const then = recorded?.[shot.label]
+    const { wrong } = compareLooks(looks, then ? { [shot.label]: then } : before)
+    before = looks
+    return !wrong.length
+  }
+}
+
 /** How `looks` differ from the ones recorded: `{ places, most, wrong }`, `wrong` in words. */
 export function compareLooks (looks, recorded) {
   const [wrong, all] = [[], []]

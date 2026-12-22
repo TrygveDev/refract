@@ -3,7 +3,7 @@ import fs from 'node:fs'
 import os from 'node:os'
 import path from 'node:path'
 import test from 'node:test'
-import { compareLooks, looksOf } from '../lib/real-client/looks.js'
+import { asDrawn, compareLooks, inHotbar, looksOf } from '../lib/real-client/looks.js'
 import { writePng } from '../lib/real-client/picture.js'
 import { makePlayer } from '../lib/real-client/player.js'
 import { tour } from '../lib/real-client/tour.js'
@@ -61,6 +61,22 @@ test('a place that has gone or is new is told', () => {
   const recorded = { chest: { sword: 'ff0000', planks: '00ff00' } }
   assert.deepEqual(compareLooks({ chest: { sword: 'fe0103' } }, recorded).wrong, ['no picture of chest, planks'])
   assert.deepEqual(compareLooks({ chest: { sword: 'ff0000', planks: '00ff00', flowers: '000000' } }, recorded).wrong, ['chest, flowers is new, so nothing to compare it with'])
+})
+
+test('without a record a picture is done when it is like the one before, and with one when it shows that', (t) => {
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'refract-looks-'))
+  t.after(() => fs.rmSync(dir, { recursive: true, force: true }))
+  const draw = (label, red) => {
+    fs.writeFileSync(path.join(dir, 'shot.png'), picture(() => [red, 130, 140]))
+    return { label, file: 'shot.png', places: { 'hotbar 1': inHotbar(0) } }
+  }
+  const fresh = asDrawn(undefined, dir)
+  // The item is still on its way into the slot, then it lies there. The next picture starts over.
+  assert.deepEqual([200, 160, 120, 120].map(red => fresh(draw('axe', red))), [false, false, false, true])
+  assert.deepEqual([120, 120].map(red => fresh(draw('pickaxe', red))), [false, true])
+
+  const known = asDrawn(looksOf([draw('axe', 120)], dir), dir)
+  assert.deepEqual([200, 200, 120].map(red => known(draw('axe', red))), [false, false, true])
 })
 
 test('a picture is taken again while the game has not drawn what was recorded, and a wrong one stays wrong', async () => {

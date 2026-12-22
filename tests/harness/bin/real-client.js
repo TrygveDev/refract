@@ -12,7 +12,7 @@ import { GUI_SCALE, LOADED, REFUSED, serverList, sleep, startClient } from '../l
 import { startDisplay, toolsReady } from '../lib/real-client/display.js'
 import { galleryOf } from '../lib/real-client/gallery.js'
 import { startGate } from '../lib/real-client/gate.js'
-import { compareLooks, looksOf, recordedLooks } from '../lib/real-client/looks.js'
+import { asDrawn, compareLooks, looksOf, recordedLooks } from '../lib/real-client/looks.js'
 import { errors, newTroubles, rawKeys, troubles, withoutUnread } from '../lib/real-client/logs.js'
 import { install } from '../lib/real-client/mojang.js'
 import { ANSWERS, BY_CHAT, OFFERED_LATE, OWN_SENT, READY, SAYS_IT_FAILED, THINKS_MS, answerPack, expected, itemsOf, ownPack, putInByHand, serveOwn } from '../lib/real-client/packs.js'
@@ -193,8 +193,7 @@ async function session ({ installed, version, kind, options = {}, scenarios, out
     }
     const shotsDir = path.join(out, 'shots')
     // Without a record there is nothing to wait for.
-    const fits = (shot) => !recorded || !compareLooks(looksOf([shot], shotsDir), { [shot.label]: recorded[shot.label] ?? {} }).wrong.length
-    player = makePlayer({ client, server, display, shotsDir, report, log, question, lost: gaveUp, fits })
+    player = makePlayer({ client, server, display, shotsDir, report, log, question, lost: gaveUp, fits: asDrawn(recorded, shotsDir) })
     // Out by the last button of the game's menu, and in again by the first server of the list it then shows.
     player.leaveAndJoin = async () => {
       const middle = [0, Math.floor(size.height / GUI_SCALE / 4) + 114 - size.height / GUI_SCALE / 2]
