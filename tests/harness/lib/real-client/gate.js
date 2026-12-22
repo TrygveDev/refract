@@ -6,9 +6,12 @@
 // textures and models are still loading. On a slow machine the world arrives first and the client
 // crashes in its own renderer, on Mojang's own server as well.
 //
-// The game also fetches the server's resource packs here, on connections of their own: `packs` lists them.
+// The game also fetches the server's resource packs here, on connections of their own: `packs` lists
+// them. With `losePacks` they aren't there.
 
 import net from 'node:net'
+
+const PACK = /^GET \/([0-9a-f]{40}\.zip) /
 
 /** Sends what `from` says to `to`, `ms` late, in order. */
 function carry (from, to, ms) {
@@ -17,7 +20,7 @@ function carry (from, to, ms) {
   from.on('end', () => setTimeout(() => to.end(), ms))
 }
 
-export async function startGate ({ port, to, latencyMs = 0, open = async () => {} }) {
+export async function startGate ({ port, to, latencyMs = 0, open = async () => {}, losePacks = false }) {
   const sockets = new Set()
   const packs = []
   const gate = net.createServer(async (client) => {
@@ -27,6 +30,18 @@ export async function startGate ({ port, to, latencyMs = 0, open = async () => {
     client.pause()
     await open()
     if (client.destroyed) return
+    if (losePacks) {
+      const first = await new Promise((resolve) => { client.once('data', resolve); client.once('close', () => resolve(null)); client.resume() })
+      if (!first) return
+      client.pause()
+      const asked = PACK.exec(first.toString('latin1'))
+      if (asked) {
+        packs.push(asked[1])
+        client.end('HTTP/1.1 404 Not Found\r\nContent-Length: 0\r\nConnection: close\r\n\r\n')
+        return
+      }
+      client.unshift(first)
+    }
     const server = net.connect({ host: '127.0.0.1', port: to })
     sockets.add(server)
     server.setNoDelay(true)
@@ -34,7 +49,7 @@ export async function startGate ({ port, to, latencyMs = 0, open = async () => {
     client.on('close', () => server.destroy())
     server.on('close', () => setTimeout(() => client.destroy(), latencyMs))
     client.once('data', (first) => {
-      const asked = /^GET \/([0-9a-f]{40}\.zip) /.exec(first.toString('latin1'))
+      const asked = PACK.exec(first.toString('latin1'))
       if (asked) packs.push(asked[1])
     })
     carry(client, server, latencyMs)
