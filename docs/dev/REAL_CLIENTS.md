@@ -97,7 +97,7 @@ gh workflow run real-client.yml -f versions=all -f scenario=tour -f control=fals
 gh workflow run real-client.yml -f versions=all -f scenario=tour -f control=false -f at_once=26 -f per_machine=2 -f ref=$(git rev-parse origin/main)      # built from main
 ```
 
-- **A visit takes about two and a half minutes**, and two together on a machine three. GitHub gives the account 40 machines, and `ci` needs some of them, so ask before you use 26. When others work, use `at_once=8`: that takes about 13 minutes.
+- **A visit takes about a minute and three quarters** with a machine to itself, nearly three minutes on a slow one (run 51194176035). GitHub gives the account 40 machines, and `ci` needs some of them, so ask before you use 26. When others work, use `at_once=8`: that takes about 13 minutes.
   Calcite comes [from the cache](CI.md#caches). Only a branch that moves the commit in `plugin/get-sdk.sh` builds it itself, once, in about five minutes.
 - **Read the table** on each run's page (`gh run view <id>`). Green means that every part of the visit was done, the connection held, no packet
   was lost and the client logged no error.

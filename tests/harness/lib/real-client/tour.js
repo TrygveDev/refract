@@ -204,11 +204,12 @@ export async function tour (t) {
     // The server is there first. The game hears of this when it is there too, and then still loads the world.
     await t.tell('weather clear', '(Set the weather|The sky clears)', 2000)
     await t.seesGame()
-    // Out of the portal, which else fills the picture.
+    // Out of the portal, which else fills the picture, and round to look at it: on the other side is often a wall.
     display.keyDown('w')
     await t.sleep(500)
     display.keyUp('w')
-    await t.sleep(1000)
+    await t.tell(`execute as ${t.name} at @s run tp @s ~ ~ ~ ~180 ~`, 'Teleported', 500)
+    await t.sleep(700)
     t.shot('the Nether')
     await t.stand(PLAYER, [0.5, 1, 10])
     t.worldChanged()
