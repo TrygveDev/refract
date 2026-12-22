@@ -42,7 +42,7 @@ pub struct Look {
 
 // The sound of shears on what one wears, 26.4's `item.shears.snip`. Up to 1.21.5 a stack can't say another, so this is
 // the one that comes back.
-const SHEARS_SNIP: i32 = 1000
+const SHEARS_SNIP: i32 = 999
 
 // How many places wait for the server at most. It answers every tick.
 const WAITING: usize = 64

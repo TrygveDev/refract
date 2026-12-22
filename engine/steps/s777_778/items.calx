@@ -119,7 +119,10 @@ impl Items {
                 patch.give(c, c, body)
             }
             if let (c, body) = looks.worn(item) {
-                patch.give(c, c, body)
+                var given = Reader.new(body.into_bytes())
+                var sent = Writer.new()
+                try self.component(c, mut given, mut sent, 0)
+                patch.give(c, c, sent)
             }
             if let (shown, name) = looks.goes_as(item) {
                 try patch.stand_for(self.maps.ids.from, item, Tag.String(name), named, kinds)

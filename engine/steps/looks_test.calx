@@ -462,7 +462,8 @@ fn there_and_back(rig: mut Rig, item: i32) -> (List<u8>, String) ! Error {
     body.varint(item)
     body.u8(0)
     body.u8(0)
-    assert(rig.server("set_slot", body) == ["set_slot"] and rig.out.problems.is_empty())
+    let got = rig.server("set_slot", body)
+    assert(got == ["set_slot"] and rig.out.problems.is_empty(), "{rig.client}: {item} makes {rig.out.problems}")
     // The window, its state from 1.17.1 on, and the slot.
     let stack = rig.out.body(rig.out.to_client[0])[(if rig.client < 756 { 3usize } else { 4usize })..].copy()
     var back = Writer.new()
