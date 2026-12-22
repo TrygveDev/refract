@@ -61,11 +61,14 @@ that leaves of Refract's looks depends on the server's pack: where its model for
 there, and a newer item would look like the owner's number 50. So the plugin reads which files the server's pack has:
 
 - An item keeps its usual stand-in if the server's pack has the model of that stand-in, or the newer item's own. Such a model may be written for
-  a newer game than the player's. A block keeps it if the server's pack has the block states it is lent, or a model in them. The rule is `hidden_beneath` in
+  a newer game than the player's. A block keeps it if the server's pack has the block states it is lent, or a model in them. The rule is `Search` in
   `engine/textures/theirs.calx`, which works it out from Refract's own pack, so it needs no table and no look in `tools/textures`.
 - Textures don't count. A newer item with the owner's own texture shows that one.
-- The plugin fetches the end of the pack only, 64 KiB with an HTTP range, because a zip has the list of its files there. If the list is longer it asks once more.
+- The plugin fetches the end of the pack only, 64 KiB with an HTTP range, because a zip has the list of its files there. If the list is longer it fetches that in pieces of
+  128 KiB.
   It does so when the first player of such a version joins, and keeps the answer while the server runs. A look that failed is taken again after a minute.
+- An owner's pack can have tens of thousands of files, and a call has 10 ms. So the list is gone through a piece at a time and Refract's own pack in as many steps as it takes
+  (`engine/textures/looking.calx`). A step that is lost is taken again, as [when the packs are made](#how-it-works).
 - The first chunks wait for it, as for the player's answer, 30 seconds at most. If the list can't be read the player gets the usual stand-ins and the log says why.
 - Only the pack in the server's `resource-pack` is looked into, which comes before `login`. A plugin's comes after it, at the
   address the player joined on, which the server itself may not reach. After such a pack Refract takes its look back.
