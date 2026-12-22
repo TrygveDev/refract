@@ -27,11 +27,14 @@ export function overBudget (lines) {
   return line ? line.slice(line.indexOf('Plugin refract ran')).replace(/ \(fault \d+ of \d+\).*$/, '') : null
 }
 
-/** The `n` largest packets in these trace lines, as `window_items to the client, 214,312 bytes`. */
+/** The `n` packets with the largest bodies in these trace lines, each name once: `window_items to the client, 214,312 bytes`. */
 export function largestPackets (trace, n = 3) {
-  return trace.map(l => /^trace \S+ (S>C|C>S) \S+ (\S+) \S+ (\d+)B/.exec(l)).filter(Boolean)
-    .sort((a, b) => b[3] - a[3]).slice(0, n)
-    .map(([, way, name, size]) => `${name} to the ${way === 'S>C' ? 'client' : 'server'}, ${Number(size).toLocaleString('en')} bytes`)
+  const sizes = new Map()
+  for (const [, way, name, size] of trace.map(l => /^trace \S+ (S>C|C>S) \S+ (\S+) \S+ (\d+)B/.exec(l)).filter(Boolean)) {
+    const what = `${name} to the ${way === 'S>C' ? 'client' : 'server'}`
+    sizes.set(what, Math.max(sizes.get(what) ?? 0, Number(size)))
+  }
+  return [...sizes].sort((a, b) => b[1] - a[1]).slice(0, n).map(([what, size]) => `${what}, ${size.toLocaleString('en')} bytes`)
 }
 
 /** One entry per connection: `{ header, faults, lines }` from the summaries in a server log. */

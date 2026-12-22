@@ -309,6 +309,7 @@ test('a packet that took the plugin too long is told with the largest packets of
   const trace = traceLines([
     ...log,
     '[06:59:29] [Plugin Host/INFO]: [refract] trace Bot S>C play window_items 0x12 214312B => window_items 0x15 180000B | window 1',
+    '[06:59:30] [Plugin Host/INFO]: [refract] trace Bot S>C play window_items 0x12 900B => window_items 0x15 900B | window 0',
     '[06:59:29] [Plugin Host/INFO]: [refract] trace Bot C>S play window_click 0x12 90B => nothing'
   ])
   assert.deepEqual(largestPackets(trace, 2), ['window_items to the client, 214,312 bytes', 'window_click to the server, 90 bytes'])
