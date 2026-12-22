@@ -18,6 +18,26 @@ const INTO = [
   'ladder[facing=west]', 'oak_shelf[facing=west]', 'lily_pad', 'big_dripleaf', 'pitcher_crop[age=4]'
 ]
 
+/** Up a ladder four high, with the forward key held against it. */
+async function climb (ctx) {
+  const { server, client } = ctx
+  const [x, z] = [IN_THE_WAY.x, IN_THE_WAY.z]
+  const fill = (px, block) => server.order(`fill ${px} ${HOME.y} ${z} ${px} ${HOME.y + 3} ${z} minecraft:${block}`)
+  await fill(BEHIND.x, 'stone')
+  await fill(x, 'ladder[facing=west]')
+  await ctx.until(() => client.block({ x, y: HOME.y + 3, z })?.name === 'ladder', 2000)
+  const moved = client.moved
+  const start = Date.now()
+  let top = 0
+  await client.walkTo(HOME.x + 4.5, HOME.z + 0.5, () => { top = Math.max(top, client.position().y - HOME.y); return top >= 3 }, 4000)
+  const back = client.moved - moved
+  const row = { how: 'up', block: 'ladder', shown: `${Math.round(top * 10) / 10} high in ${Date.now() - start} ms`, back, to: Math.round((client.position().x - HOME.x) * 100) / 100 }
+  if (back || top < 3) ctx.problem(`up a ladder: ${row.shown}, and the server put the player back ${back} times`)
+  await fill(x, 'air')
+  await fill(BEHIND.x, 'air')
+  return row
+}
+
 export default {
   name: 'stand',
   timeoutMs: 150000,
@@ -53,6 +73,9 @@ export default {
       if (pos === IN_THE_WAY) await server.setBlock(BEHIND, 'air')
       ctx.touched.delete(spot(pos))
     }
+    await home()
+    // The driver for 26.1 and newer walks, but doesn't climb.
+    if (ctx.protocol <= 775) rows.push(await climb(ctx))
     for (const block of OVER) await walk('over', block, IN_FLOOR)
     for (const block of INTO) await walk('into', block, IN_THE_WAY)
     await home()
