@@ -1,7 +1,7 @@
 # Compatibility boundaries
 
 Refract is an in-process plugin for Calcite 26.4.1 (779). The release SDK and test host
-are pinned to [3947633f](https://github.com/ellipog/calcite/commit/3947633f65b4e569dd16194a44567f8d00e2f08e). The original login wait bug
+are pinned to [6bfbf5c3](https://github.com/ellipog/calcite/commit/6bfbf5c37cf63735936027f4c68e2987d6812013). The original login wait bug
 was fixed in [Calcite #1296](https://github.com/ellipog/calcite/pull/1296).
 [Calcite #1329](https://github.com/ellipog/calcite/pull/1329) adds the per-connection heap
 used here and has merged. See the [install guide](../../plugin/README.md) for builds and login support.
@@ -21,6 +21,12 @@ used here and has merged. See the [install guide](../../plugin/README.md) for bu
   Calcite negotiates the older exchange for 1.8 through 26.3. Refract passes the challenge
   and response through. The host checks the session and supplies the accepted profile.
   On heap-only hosts, these clients receive a refusal in online mode.
+- **Calcite moves some mounts for the player.** Since 1.9 the game of whoever steers a mount moves it and tells the
+  server where it is. 1.8 never does, and a newer game doesn't when it shows the mount as something nobody steers: a
+  strider up to 1.15.2, a happy ghast up to 1.21.5, a nautilus up to 1.21.10. For those Refract calls
+  `connection_server_steers` ([Calcite #1447](https://github.com/ellipog/calcite/pull/1447), plugin API 1.12), and the
+  server moves the mount by vanilla's own rules from the keys the player holds. The rider then sees each move a
+  round trip later than their key.
 - **Calcite leaves out the rest of a click that a block or a mob took.** An older client is shown another block in the place of one
   it doesn't know. Its game goes on after a click that the real one took, and uses the item in the hand as well. Only the server knows
   better, so Refract calls `connection_use_once` ([Calcite #1457](https://github.com/ellipog/calcite/pull/1457)) for every
@@ -32,12 +38,13 @@ used here and has merged. See the [install guide](../../plugin/README.md) for bu
   older than 26.4 at the handshake, with no message to the player and no line in the log.
   1.8 to 1.12.2 can't join there. They have no login packet to ask with, Velocity's signed forwarding refuses them
   itself, and its two older ways don't sign what they say about the player.
-- **A `restart` with an older player on stops the server.** Calcite's hot restart, on Linux and macOS, hands its
-  players to a new process, but not those whose version a plugin translates. It then tells everyone to join
-  again and ends, unless `restart-transfer-address` names another server, and whatever runs it has to start
-  it again, such as a systemd unit with `Restart=always`. Windows always does the same. With nobody older on,
-  the restart is hot and Refract and its texture packs come along
-  ([how it's tested](TESTING.md#drag-and-drop-and-the-resource-packs)).
+- **Older players have to join again after a `restart`.** Calcite's hot restart, on Linux and macOS, hands its
+  players to a new process, but not those whose version a plugin translates: what the plugin knows of them stays
+  in the old one. They are told to join again, and everyone else stays on
+  ([Calcite #1453](https://github.com/ellipog/calcite/pull/1453)). Refract and its texture packs come along
+  ([how it's tested](TESTING.md#drag-and-drop-and-the-resource-packs)). Windows has no hot restart: the server tells
+  everyone to join again and ends, unless `restart-transfer-address` names another server, and whatever runs it has
+  to start it again.
 - The native client is left alone. The plugin claims implemented older release protocols,
   using the announced version for status. Other versions follow Calcite's built-in refusal.
 
