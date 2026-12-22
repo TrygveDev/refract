@@ -604,6 +604,7 @@ with the thirteen stages from `storage` on.
 | `holding` | Items used by holding the button and letting go, with a second client watching: a spyglass, goat horn, spear and shield are in use for as long as the button is down, a trident flies when it is let go, a crossbow loads and shoots, a bundle empties by one or by all, a brush uncovers a diamond. A stab with a spear does 3 damage, a charge at a run hurts, and the client isn't slowed for it (1.9 to 1.21.10). The bot repeats a use as Mojang's client does for an item it doesn't know as held. |
 | `pockets` | Armor and the off hand by click, shift click and the swap key; dragging, collecting and throwing in the player's own window; items picked up with a chest open and with a full inventory. |
 | `bundle` | A bundle in the player's own window takes in stone and logs, gives them back on a right click, also from the cursor, and keeps what it holds as it is moved. |
+| `creative` | A creative player moves stacks with a model, a stack size, colors, data of a plugin's own and more, and splits one. The server has them afterwards exactly as they were. |
 
 A stage fails with the exact difference, and every fault the plugin logged during it is a failure too.
 Then the failed stages run once more with the plugin's [packet trace](DEBUG.md#the-trace) on, under
@@ -759,6 +760,10 @@ offered its pack and get it, and the textures may be fetched only the first time
 it ends. Calcite doesn't restart in place on Windows, or with a player on whose version a plugin translates. It
 tells the players to join again and ends, and the test starts it again, as a host's start script or service does.
 Hence the run on Linux, in the [real client workflow](REAL_CLIENTS.md).
+
+`--slow-answer 1.8.9,1.12.2,1.16.5,1.20.1` gives the server a resource pack of its own, and the bots take 35 seconds to say yes to
+it. The server waits for that before it lets them in, and a game leaves that hears nothing for 30 seconds, so the longest
+silence each bot met is measured.
 
 `--empty` and `--busy` are the first start as an owner may meet it. With the first, nobody joins until the server
 has stood empty for a minute and paused, and then for 15 seconds more. With the second, the machine has eight times as many
