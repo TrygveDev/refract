@@ -3,7 +3,7 @@ import test from 'node:test'
 import { aim, middle } from '../lib/block-use/aim.js'
 import { compareUse } from '../lib/block-use/compare.js'
 import { blocks, placing } from '../lib/block-use/plan.js'
-import { setup, turned } from '../lib/block-use/run.js'
+import { settled, setup, turned } from '../lib/block-use/run.js'
 
 const FULL = [[0, 0, 0, 16, 16, 16]]
 const world = (extra = {}) => p => extra[`${p.x} ${p.y} ${p.z}`] ?? (p.y < 0 ? FULL : [])
@@ -53,6 +53,12 @@ test('what a click makes is told as if the player looked east', () => {
   assert.equal(turned('oak_log[axis=x]', 'west'), 'oak_log[axis=x]')
   assert.equal(turned('oak_log[axis=x]', 'south'), 'oak_log[axis=z]')
   assert.equal(turned('stone', 'south'), 'stone')
+})
+
+test('what depends on chance is left out of a state', () => {
+  assert.equal(settled('cave_vines[berries=false,age=17]'), 'cave_vines[berries=false,age=0]')
+  assert.equal(settled('sculk_sensor[waterlogged=false,sculk_sensor_phase=active,power=10]'), 'sculk_sensor[waterlogged=false,sculk_sensor_phase=inactive,power=0]')
+  assert.equal(settled('wheat[age=3]'), 'wheat[age=3]')
 })
 
 test('a case is compared by what became of the blocks', () => {

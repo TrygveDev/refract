@@ -74,8 +74,12 @@ export function turned (state, side) {
   const props = text.split(',').map(p => p.split('=')).map(([k, v]) => [turn(k), k === 'rotation' ? String((Number(v) + 4 * n) % 16) : k === 'axis' && v !== 'y' && n % 2 ? (v === 'x' ? 'z' : 'x') : words(v)])
   return `${name}[${props.sort(([a], [b]) => a < b ? -1 : 1).map(p => p.join('=')).join(',')}]`
 }
-/** A state without what depends on chance or on the light. */
-const settled = state => state.replace(/^((?:weeping|twisting|cave)_vines|kelp)\[age=\d+/, '$1[age=0').replace(/^(daylight_detector\[.*)power=\d+/, '$1power=0')
+/** A state without what depends on chance, on the light or on who walks by. */
+export const settled = state => {
+  if (/^(?:weeping_vines|twisting_vines|cave_vines|kelp)\[/.test(state)) return state.replace(/age=\d+/, 'age=0')
+  if (/^(?:daylight_detector|(?:calibrated_)?sculk_sensor)\[/.test(state)) return state.replace(/power=\d+/, 'power=0').replace(/phase=\w+/, 'phase=inactive')
+  return state
+}
 const hangs = block => /(?:_hanging_sign|spore_blossom|^weeping_vines|^cave_vines|pale_hanging_moss|hanging_roots)/.test(block) && !/_wall_hanging_sign$/.test(block)
 
 class Player {
@@ -200,6 +204,8 @@ class Player {
       await driver.lookAtPoint(to)
       // The bot says where it looks in its next tick, and the server turns the block by what it was told last.
       await driver.bot.waitForTicks(1)
+      // A busy machine can leave that tick out.
+      driver.wire.write('look', { yaw, pitch, onGround: true, flags: { onGround: true, hasHorizontalCollision: false } })
       sequence = protocol >= 759 ? driver.sequence() : 0
       const held = driver.bot.heldItem
       driver.wire.write('block_place', {
@@ -235,8 +241,8 @@ class Player {
       const [x, y, z] = p.split(',').map(Number)
       const state = world.changes.get(p)
       const key = `${x - this.home.x},${y - this.home.y},${z - this.home.z}`
-      // How far water has run by now is a matter of time.
-      if (state !== undefined && this.before.get(p) !== state && !/^(?:water|lava)\[level=(?!0)/.test(names[state])) out[key] = settled(names[state])
+      // How far water, and the bubbles in it, have come by now is a matter of time.
+      if (state !== undefined && this.before.get(p) !== state && !/^(?:(?:water|lava)\[level=(?!0)|bubble_column)/.test(names[state])) out[key] = settled(names[state])
     }
     return out
   }
@@ -261,7 +267,8 @@ async function place (player, { item, block, water }) {
   player.remember()
   const clicks = {}
   const point = (x, y, z) => ({ x: home.x + x, y: home.y + y, z: home.z + z })
-  clicks.near = await player.click(point(1.5, 0, -0.5))
+  // Not along a diagonal, where the way the player faces is a matter of rounding.
+  clicks.near = await player.click(point(1.75, 0, -0.25))
   clicks.floor = await player.click(point(0.5, 0, -1.5))
   clicks.high = await player.click(point(3, 0.75, 0.5))
   clicks.low = await player.click(point(0.5, 0.25, 3))
@@ -271,6 +278,10 @@ async function place (player, { item, block, water }) {
   clicks.again = await player.click(boxes.length ? middle(there, boxes) : null)
   await sleep(SETTLE)
   const changes = player.changes()
+  for (const [k, state] of Object.entries(changes)) {
+    // The next player's dragon egg, and how much of the water a sponge took is back.
+    if ((state.startsWith('dragon_egg') && block !== 'dragon_egg') || (state === 'air' && block === 'sponge')) delete changes[k]
+  }
   return { clicks, changes, shown: player.shown(changes), left: player.count() }
 }
 

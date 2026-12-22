@@ -69,7 +69,7 @@ run(async () => {
     if (own) {
       for (const [key, r] of Object.entries(report.results)) {
         const before = known[key]
-        const same = !before || JSON.stringify([before.changes, before.left, before.spent, before.window, before.heard]) === JSON.stringify([r.changes ?? {}, r.left, r.click?.spent, r.click?.window, r.click?.heard])
+        const same = !before?.changes || JSON.stringify([before.changes, before.left, before.spent, before.window, before.heard]) === JSON.stringify([r.changes ?? {}, r.left, r.click?.spent, r.click?.window, r.click?.heard])
         known[key] = {
           changes: r.changes ?? {}, again: r.clicks && met(r.clicks.again), left: r.left, spent: r.click?.spent, window: r.click?.window, heard: r.click?.heard, start: r.start,
           acts: !!(r.changes && Object.keys(r.changes).length) || r.click?.window || undefined, varies: !same || before?.varies || undefined
