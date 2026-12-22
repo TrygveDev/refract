@@ -17,7 +17,7 @@ fn register(g: GlobalCtx, name: String, parser: String, props: LinkedMap<String,
     if not last {
         args.push(again)
     }
-    _ = try g.command_register(command_spec([name], args, 1, String(), "region"))
+    _ = try g.command_register(command_spec([name.copy()], args, 1, String(), "region"))
 }
 
 fn register_all(g: GlobalCtx) ! AbiError {

@@ -663,6 +663,16 @@ Until the fix of 2026-12-21 the first left a ghost stack on the cursor in six to
 on 1.8.9 to 1.16.5, and the default (no latency, 30 ms between clicks) in three to seven.
 `--click-tries` sets the number of tries. Judge a change to clicks by the first command.
 
+### Commands of other plugins
+
+`--beside` puts other plugins on the server. `tests/harness/plugins/commands` is one with a command for every argument Calcite lets
+a plugin use, and for six registries, one of them its own. Every player gets those commands, not only an operator:
+
+```sh
+bash tests/harness/plugins/build.sh commands
+npm run survival -- --task <name> --beside ../../build/plugin/shop.calcite --clients 754,774 --stages operator
+```
+
 ### Adding a stage
 
 1. Write `lib/survival/stages/<name>.js` with a default export and add it to `stages/index.js`:
@@ -863,6 +873,18 @@ that tags hold IDs the client has, and the members of some that a newer version 
 ```sh
 node tests/harness/bin/tags.js build/xlate
 node tests/harness/bin/tags.js build/xlate 754 1.17.1
+```
+
+The command sweep sends every argument a command of 26.4.1 can have to every client from 1.13 on: all 63 parsers with each form
+of what follows them, with and without suggestions, at the end of a command and before another word. It reads the result as
+strictly as the game does (`lib/survival/command-tree.js`). A client that meets a parser it lacks, or from 1.19.3 to 26.3 a
+registry it lacks, gives up on every command and may leave the server. A registry can be a plugin's own, so one that nobody
+knows of is among them: it may cost that argument its help while typing, and nothing else. The sweep prints what each version
+gets another parser for.
+
+```sh
+node tests/harness/bin/commands.js build/xlate
+node tests/harness/bin/commands.js build/xlate 754 1.21.11
 ```
 
 These sweeps run on Linux in CI, and so do the next two.
