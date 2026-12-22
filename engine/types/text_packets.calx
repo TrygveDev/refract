@@ -274,7 +274,6 @@ pub struct SetScore {}
 impl Texts for SetScore {
     fn copy(r: mut Reader, w: mut Writer, words: mut Words) ! Error {
         w.string(try r.string(MAX_STRING), MAX_STRING)
-        w.string(try r.string(MAX_STRING), MAX_STRING)
         w.varint(try r.varint())
         try copy_optional_down(mut r, mut w, mut words)
         try number_format(mut r, mut w, mut words)
@@ -305,9 +304,30 @@ impl Texts for ResourcePackPush {
     fn copy(r: mut Reader, w: mut Writer, words: mut Words) ! Error {
         try r.copy_to(mut w, 16usize)
         w.string(try r.string(MAX_STRING), MAX_STRING)
+        try ResourcePackPush.copy_rest(mut r, mut w, mut words)
+    }
+}
+
+impl ResourcePackPush {
+    /// What follows the pack's UUID and address: its hash, whether it is required, and the prompt.
+    pub fn copy_rest(r: mut Reader, w: mut Writer, words: mut Words) ! Error {
         w.string(try r.string(MAX_STRING), MAX_STRING)
         try r.copy_to(mut w, 1usize)
         try copy_optional_down(mut r, mut w, mut words)
+    }
+}
+
+/// `show_dialog` in play: a dialog's ID plus one, or 0 and the dialog. In configuration it is the dialog
+/// alone (`OneText`). Only the newest step has it: a client that isn't told of dialogs has none.
+pub struct ShowDialog {}
+
+impl Texts for ShowDialog {
+    fn copy(r: mut Reader, w: mut Writer, words: mut Words) ! Error {
+        let id = try r.varint()
+        w.varint(id)
+        if id == 0 {
+            try copy_down(mut r, mut w, mut words)
+        }
     }
 }
 

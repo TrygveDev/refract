@@ -51,7 +51,7 @@ const BOOLEANS: str = "bold italic underlined strikethrough obfuscated interpret
 const ITEM_TEXT: str = "custom_name item_name"
 
 /// 1.21.5, the first protocol whose texts have the form the newest server writes them in.
-const NEW_FORM_FROM: i32 = 770
+pub const NEW_FORM_FROM: i32 = 770
 
 /// Component `tag` (network or NBT form, 1.21.5 and later) with its texts written for the client
 /// (`words.component`), in 1.21.4's network form for a client up to 1.21.4. Any compound or list holding components (a registry entry, a
@@ -437,8 +437,13 @@ fn filterable(tag: Tag) -> Tag {
     return stored(tag)
 }
 
-/// Copies NBT that is a component or holds some, in `s777_778`: with its texts written for a client that
-/// reads the newest form, and as it is for an older one, whose texts `s769_770` writes.
+/// NBT that is a component or holds some, in `s777_778`: with its texts written for a client that reads the
+/// newest form, and as it is for an older one, whose texts `s769_770` writes.
+pub fn newest(tag: Tag, words: mut Words) -> Tag {
+    return if words.client < NEW_FORM_FROM { tag.copy() } else { words.adapt(tag) }
+}
+
+/// Copies NBT from `r` to `w` through `newest`.
 pub fn copy_newest(r: mut Reader, w: mut Writer, words: mut Words) ! Error {
     if words.client < NEW_FORM_FROM {
         try copy(mut r, mut w, Form.Nameless, Form.Nameless)
