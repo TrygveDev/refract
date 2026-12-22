@@ -439,6 +439,22 @@ fn a_client_without_the_attribute_hears_of_the_servers_speed() ! Error {
 }
 
 @test
+fn all_of_1_13_dig_a_chest_at_the_same_speed() ! Error {
+    // 1.13.1 numbers a chest one higher than 1.13 does, and stairs come before it.
+    for state in CHEST..CHEST + 24 {
+        var pace = 0.0
+        for client in [393, 401, 404] {
+            var p = try Player.join(client)
+            try p.dig(0)
+            try p.answer(state, "minecraft:iron_pickaxe")
+            assert(pace == 0.0 or p.pace() == pace, "{client}: {state} at {p.pace()}, not {pace}")
+            pace = p.pace()
+        }
+        assert(pace > 4.0)
+    }
+}
+
+@test
 fn a_stone_with_a_silverfish_takes_time_to_dig() ! Error {
     // Clients from 1.13 to 1.16.5 break their own with one click, which no speed can slow.
     for client in protocols() {
