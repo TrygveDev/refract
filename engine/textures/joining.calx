@@ -28,7 +28,7 @@ import textures.looks.{pack_for, packs}
 import version.{describe}
 import wire.{MAX_STRING, Reader, WireError, Writer}
 
-/// Something the server does meanwhile. Files are done in the order they were asked for.
+/// Something the server does meanwhile. Files are done in the order they were asked for, but a pack is served whenever there is time for it.
 pub enum Ask {
     /// The names in `FOLDER`, one on each line.
     List
@@ -38,7 +38,7 @@ pub enum Ask {
     Delete(String)
     /// What the file at an address has from one byte up to another.
     Fetch(String, usize, usize)
-    /// A file, for the players' games to fetch, under a name.
+    /// A file, for the players' games to fetch, under a name. What was written to it in the same call may not be in it yet.
     Serve(String, String)
 }
 
@@ -90,6 +90,7 @@ const FILES: u32 = 4
 const FILES_FETCHED: u32 = 5
 const OURS: u32 = 6
 const TOGETHER: u32 = 7
+const DOWN: u32 = 12
 const SERVED: u32 = 8
 // Nothing waits for these.
 const LISTED: u32 = 9
@@ -291,6 +292,8 @@ fn go<H: Host>(h: mut H, now: mut Now, step: u32, at: usize, piece: usize) ! Str
         FILES_FETCHED => Ask.Fetch(job.url.copy(), from, to),
         OURS => Ask.Read("textures/{job.ours()}.zip"),
         TOGETHER => Ask.Read(String(BOTH)),
+        // Whatever is asked of the files after the last write: its answer says that all of the pack is on the disk.
+        DOWN => Ask.List,
         _ => Ask.Serve(job.name(), job.joined_file()),
     }, number)
     now.waits = number
@@ -386,8 +389,9 @@ fn go_on<H: Host>(h: mut H, now: mut Now, step: u32, at: usize, piece: usize, an
             let last = try rest(answer.data[..len], job.start, now.about, answer.data[len..])
             now.size = job.start + last.len()
             try h.ask(Ask.Append(job.joined_file(), last), number_of(WRITTEN, at, 0))
-            try go(mut h, mut now, SERVED, at, 0)
+            try go(mut h, mut now, DOWN, at, 0)
         },
+        DOWN => try go(mut h, mut now, SERVED, at, 0),
         SERVED => {
             if answer.ok and answer.size == now.size {
                 try served(mut h, mut now, at, answer)
@@ -472,7 +476,7 @@ pub fn look<H: Host>(h: mut H) {
     now.looks += 1
     let (step, at, piece) = ((now.waits >> 20) & 0xF, usize((now.waits >> 14) & 0x3F), usize(now.waits & 0x3FFF))
     let patience = match step {
-        TAIL | FILES | OURS | TOGETHER => PATIENCE,
+        TAIL | FILES | OURS | TOGETHER | DOWN => PATIENCE,
         _ => PATIENCE_OUTSIDE,
     }
     if now.looks - now.moved >= patience and (now.lost < 2 or now.looks - now.before >= MINUTE) {
@@ -639,8 +643,14 @@ impl Pretend {
             if self.asked.is_empty() and not self.looks {
                 return tick
             }
+            // A server reads a pack to serve while it does something else with files, maybe before it has written what was asked for first.
+            let asked = self.asked.copy()
+            var early = Map<usize, Answer>()
+            for (i, (what, _)) in asked.enumerate() {
+                if let Ask.Serve(_, _) = what { early.insert(i, self.does(what)) }
+            }
             var answers = List<(u32, Answer)>()
-            for (what, number) in self.asked.copy() { answers.push((number, self.does(what))) }
+            for (i, (what, number)) in asked.enumerate() { answers.push((number, early.remove(i) ?? self.does(what))) }
             self.asked = []
             for (number, answer) in answers {
                 self.largest = self.largest.max(answer.data.len())

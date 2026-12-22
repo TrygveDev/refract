@@ -199,6 +199,10 @@ export function ownPack (version, changes = {}) {
     // From 1.21.11 on a block can't have an item's picture.
     ...(changes.blocks?.length ? [[`assets/minecraft/textures/${blocks}/own.png`, pink], ['assets/minecraft/models/block/own.json', json({ parent: 'minecraft:block/cube_all', textures: { all: `minecraft:${blocks}/own` } })]] : []),
     ...(changes.blocks ?? []).map(block => [`assets/minecraft/blockstates/${block}.json`, json({ variants: { [only]: { model: own } } })]),
+    // Many small ones, as a pack with items of its own has them.
+    ...Array.from({ length: changes.files ?? 0 }, (_, i) => i % 2
+      ? [`assets/minecraft/models/item/custom/weapon_${i}.json`, json({ parent: 'minecraft:item/generated', textures: { layer0: `own:item/weapon_${i}` } })]
+      : [`assets/own/textures/item/weapon_${i}.png`, pink]),
     // Files nothing uses, 64 KB each, to make the pack as large as an owner's.
     ...Array.from({ length: Math.ceil((changes.megabytes ?? 0) * 1e6 / 65536) }, (_, i) => [`assets/own/textures/${i}.png`, crypto.randomBytes(65536)])
   ])

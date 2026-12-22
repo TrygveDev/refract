@@ -18,7 +18,7 @@ import std.bytes.{hex}
 import std.hash.{sha1}
 import textures.recipe.{Changed, Taken, UNIT, recipe, whose}
 
-/// Something the server does meanwhile. Files are done in the order they were asked for.
+/// Something the server does meanwhile. Files are done in the order they were asked for, but a pack is served whenever there is time for it.
 pub enum Ask {
     /// The names in the folder, one on each line.
     List
@@ -797,8 +797,14 @@ impl Pretend {
             if tick >= self.stands_still.0 and tick < self.stands_still.1 {
                 continue
             }
+            // A server reads a pack to serve while it does something else with files, maybe before it has written what was asked for first.
+            let asked = self.asked.copy()
+            var early = Map<usize, Answer>()
+            for (i, (what, _)) in asked.enumerate() {
+                if let Ask.Serve(_) = what { early.insert(i, self.does(what)) }
+            }
             var answers = List<(u32, Answer)>()
-            for (what, number) in self.asked.copy() { answers.push((number, self.does(what))) }
+            for (i, (what, number)) in asked.enumerate() { answers.push((number, early.remove(i) ?? self.does(what))) }
             self.asked = []
             for (number, answer) in answers {
                 let before = self.stands()
