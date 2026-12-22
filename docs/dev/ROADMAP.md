@@ -24,19 +24,17 @@ Take an entry out in the pull request that fixes it, and add what you find.
   is in [BLOCK_LOOKS](../BLOCK_LOOKS.md). Next: the other versions from 1.13 to 26.3, then 1.8 to 1.12.2.
 - **A block with its own look can be picked as its carrier.** In creative on 1.21.3 and older a middle click on deepslate gives a note
   block, because the game picks by itself. *Read in code.* Start: `engine/steps/s777_778/looks.calx`.
-- **On a server with a resource pack of its own** players on 1.21.1 and older are not offered Refract's. From 1.20.3 the game could hold
-  both, but Refract's would lie on top and hide the server's models of the 176 to 255 stand-in items it changes. Reading which files the server's pack has
-  would tell which items to leave out. Next. Start: `joined` in `engine/steps/s777_778/packs.calx`.
-- **Looks for blocks on 1.21.2 to 26.3 will take those packs away again on such a server**, because they replace files of the game.
-  A second pack with the items alone, for those servers, keeps them. Start: `only_adds` in `engine/textures/looks.calx`.
-- **One pack out of the server's and Refract's** is the only way up to 1.20.2, where a game holds one. Not built, and the owner hasn't
+- **After a plugin's resource pack** players on 1.20.3 to 1.21.1 see stand-ins, because nobody knows which files that pack has. From 1.21.2 on they
+  will too, once the packs there have looks for blocks. Calcite knows the files of the pack it makes from its plugins' assets, and
+  could tell. *Read in code.* Start: `OtherPack` in `engine/steps/s777_778/packs.calx`.
+- **One pack out of the server's and Refract's** is the only way on a server with a resource pack of its own up to 1.20.2, where a game holds one. Not built, and the owner hasn't
   said yes to it. What it would win, hide and cost is in [LEGACY_TEXTURES](LEGACY_TEXTURES.md#an-idea-one-pack-out-of-the-servers-and-ours).
 - **The packs behind a proxy** are not tried. Calcite serves them on the address the player joined on, which with Velocity in
   front is the proxy's.
 - **On 1.8 the server list has to allow resource packs first**, and nothing tells the player so. A chat message at the first join
   would. *Read in code.*
-- **A handful of items have the wrong tint, light or shimmer** below 1.21.5: `cherry_leaves`, `pale_oak_leaves` and a few
-  more. *Measured.* The list per version is under the table in [LEGACY_TEXTURES](LEGACY_TEXTURES.md).
+- **Three items are lit a little differently in a slot** up to 1.16.5: `calibrated_sculk_sensor`, `shelf_mushroom` and `decorated_pot`.
+  *Seen in Mojang's own client.* Those games can't light them from the front, see [LEGACY_TEXTURES](LEGACY_TEXTURES.md).
 
 ### Items
 
@@ -45,7 +43,17 @@ packets. What is left:
 
 - **A spear's charge on foot does nothing on 1.8**, because the game walks slowly while it blocks with the sword it is shown. On
   a mount it should work, which was not played. Up to 1.21.10 a shield in the off hand goes up with every use of a spear, and slows the player too. *Read in the jars.*
+- **A brush makes a mooshroom vanish** for the player who clicks it, up to 1.12.2: the game shears it, and takes the mooshroom away
+  before the server has made a cow of it. It is back when the player has been away. *Seen in Mojang's own client.* Everything else a stand-in does
+  to a mob is put right (`engine/mob_clicks.calx`), but for hearts over an animal that wasn't fed.
 - **Stand-ins stack higher or lower than the real item** up to 1.20.4, where a stack can't say its limit itself.
+- **The tooltip of a closed shulker box leaves out what the client's version lacks**, on 1.20.4 and older, and shows names in
+  quotes on 1.12.2 and older. *Measured* in Mojang's own 1.12.2: a box of netherite things shows only how many more there are.
+  What is in the box travels as NBT below 1.20.5, and no step translates it there. The window of an open box is right. A box
+  comes back with the server's own contents, so what is in it can be shown as anything. Start: `contents` in
+  `engine/steps/s777_778/items.calx`.
+- **A hotbar saved in creative mode forgets enchantments in full boxes** if it was saved while many boxes were in sight and is loaded
+  on another day. *Read in code.* Why is in [MAPPINGS](MAPPINGS.md), "Creative stacks".
 - **A creative player who picks an item off a frame** on 1.21.3 or older gets it without what the version doesn't know. The game
   does that by itself, from the frame's metadata, which `engine/whole.calx` doesn't mark. *Read in code.*
 - **Items that stack have no look of their own before 1.14**, and on 1.8 none has. They show as their stand-in. From 1.9 to 1.13.2 a
@@ -61,8 +69,8 @@ packets. What is left:
 - **Digs of a stand-in take as long as the real block's**, since the client gets the server's speed for them
   (`engine/dig_speed.calx`). What is left of blocks that go too early or too slowly:
   - A block the client breaks with one click and the server doesn't: a lantern, a candle or an amethyst cluster as a plant or a
-    torch, and infested stone on 1.13 to 1.16.5. The player sees it go, come back, and go for good when the server is through. No
-    speed helps against a hardness of 0, only another stand-in. For infested stone that could be plain stone.
+    torch. The player sees it go, come back, and go for good when the server is through. No speed helps against a hardness of 0,
+    only another stand-in, which is why infested stone is plain stone from 1.13 to 1.16.5.
   - A block that takes the client four ticks or less by itself can be gone before the help is there. It comes back once.
   - While a dig is hurried, the arm of a client before 1.20.5 swings too fast to be seen, from about twice the speed on. *Seen* in
     Mojang's clients.
@@ -93,16 +101,11 @@ packets. What is left:
 
 ### Containers and crafting
 
-- **The recipe book on 1.12.0** shows what the player knows, but a click on a recipe does nothing. That version moves the items
-  itself and tells the server of it in one packet (`prepare_crafting_grid`), which `engine/steps/s335_338` refuses. From
-  1.12.1 on the server fills the grid. Idea: turn the moves into ordinary clicks.
 - **Windows**: [WINDOWS](../WINDOWS.md) has what opens as what, and which checks each version has passed and which it is owed. 1.11.2
-  was never gone through, nor brewing on 1.20.6.
+  was never gone through, nor brewing on 1.20.4 and 1.20.6.
 - **A click on a slow connection shows its result, then the old picture, then the result again**: for every stack up to 1.16.5, and
   for one with components from 1.17 on. Nothing is lost. The server can't check what such a client says it shows, and sends it all again.
-  *Measured* with `fast-clicks` at 100 ms each way. Calcite is to get a switch to compare by item and count alone. On 1.17 a slot
-  can also stay wrong until the next click, as its clicks have no state number (*read in code*).
-- *Suspected*: renaming an item that has a stand-in's name in the anvil.
+  *Measured* with `fast-clicks` at 100 ms each way. Calcite is to get a switch to compare by item and count alone.
 
 ### Entities
 
@@ -159,7 +162,7 @@ out. All *read in the client's files* unless it says otherwise.
 - **The log shows a lost packet only once per connection.** One line for each new kind in a server run would tell an owner more. Start:
   `plugin/refract_plugin.calx` and `plugin/debug.calx`.
 - **The audit of meanings** on the branch `audit/semantics` compares what a packet's values mean in each version. It needs its
-  coverage map, tests and a CI step. Leads it has not followed: statistics, map colours, `craft_progress_bar`, types of command
+  coverage map, tests and a CI step. Leads it has not followed: map colours, `craft_progress_bar`, types of command
   arguments, the `MC|*` channels in `s340_393`, `edit_book` in `s753_754` and `s755_756`, spawns of paintings and orbs, fields
   of the configuration and login, and biomes with a particle the client lacks.
 - **Reading our packets with the client's own code**: `harness/client-decode` has the Java half, never compiled. Missing: the script
