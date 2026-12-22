@@ -382,6 +382,7 @@ What was looked at:
 | A chain that loses a step | Seen once for real, on a busy machine: a call of 1.3 ms took 184 ms by the clock and was dropped, and the chain stood still for the two and a half minutes the test waited, because the empty server had stopped the task that looks in on it. Run since with a build that drops a fetch's result on purpose, the longest wait there is: it started over by itself, and the packs were ready 50 seconds after the start |
 | An empty server that pauses after 1 second | The chain went on, and the packs were ready after 10 seconds |
 | Bots that say yes, late, no, that it failed, or nothing, and a server with its own pack (the same command) | Verified end to end on 1.8.9, 1.14.4, 1.16.5, 1.20.1, 1.21.1, 1.21.4 and 1.21.11, with Calcite `4a01b34d` serving the packs |
+| **Beneath the server's own pack**: bots on 1.20.4, 1.20.6 and 1.21.1, on Calcite `3947633f`, with a pack that changes the model a copper nugget goes as, and on 1.21.1 the block states leaf litter is lent, and with one that can't be fetched | Verified end to end. Those keep their usual stand-ins. All other items go out as themselves, 352 of 353 on 1.21.1, and the chunks come after 0.3 seconds. With the pack that can't be fetched players get the usual stand-ins after 2 seconds, and the log says why |
 
 **Worn items and what a sword does otherwise**, in Mojang's own 1.9.4, 1.11.2, 1.12.2 and 1.13.2 (scene `worn-items.json`, runs 50973038349 and
 50974927028, the pictures of the hands and the chest read on each, and the tooltips on 1.9.4 and 1.13.2):
@@ -467,6 +468,12 @@ stayed (run 50967698805). Up to 1.20.1 the game used to leave after 30 seconds, 
 From 1.21.2 on the player gets both. In Mojang's own 1.21.3, 1.21.4, 1.21.11 and 26.3 (scene `beside-own.json`, run 50976462442, the question, the chest and both
 hands read on each) the game asked once, about the server's pack, and the player said yes after 35 seconds. The server's diamond was pink in the chest, in the hand and in the
 toast, and the newer items beside it looked like themselves.
+
+On 1.20.3 to 1.21.1 the server's pack lies on top. In Mojang's own 1.20.4, 1.20.6 and 1.21.1 (scene `beneath-own.json`, run 50980829723, the question, the blocks, the chest
+and both hands read on each) the game asked once about both packs. The server's pack there makes the diamond, the saddle, the poppy and the TNT block pink:
+
+- The two harnesses are pink like the saddle, and the red shrub and the open eyeblossom like the poppy, each under its own name. The other 18 newer items show their own look.
+- On 1.21.1 a resin block, which is lent a state of TNT, stands as red terracotta, as it does without a pack. Sulfur, pale moss, resin bricks and poplar planks show their own look.
 
 Not tested yet: 1.16.2, 1.16.3 and 1.21 with blocks (they share a pack with 1.16.5 and 1.21.1), a player's own packs on top, clients with mods such as OptiFine,
 and a server in online mode.
