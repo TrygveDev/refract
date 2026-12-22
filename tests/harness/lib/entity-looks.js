@@ -92,7 +92,7 @@ export const WEARS = Object.fromEntries([
 ].map(([t, slots]) => [t, list(slots)]))
 
 /** What the models of older clients draw, where that is less than what the packet can hold. */
-const DRAWN = {
+export const DRAWN = {
   ...WEARS,
   zombie_pigman: ['hand', 'armor'],
   // An older horse has its saddle and armour in its data.
