@@ -242,11 +242,13 @@ impl Items {
         if not (try r.present()) { return NOTHING }
         let kind = kind_of(try self.maps.item(try r.varint()))
         _ = try r.varint()
-        for _ in 0usize..(try r.count(MAX_LIST)) {
+        let added = try r.count(MAX_LIST)
+        for _ in 0usize..added {
             _ = try r.varint()
             try r.skip(4usize)
         }
-        try r.skip_varints(try r.count(MAX_LIST))
+        let removed = try r.count(MAX_LIST)
+        try r.skip_varints(removed)
         return kind
     }
 
