@@ -63,7 +63,7 @@ const mob = (protocol, id) => {
 }
 
 // The packet that puts an entity of a type in the world, and the number of the type in it.
-function spawn (version, type, living) {
+export function spawnPacket (version, type, living) {
   const p = version.protocol
   const id = [...registry('entity_type', p)].find(e => e[1] === type)?.[0]
   if (type === 'player' && p < 764) return ['named_entity_spawn', null]
@@ -88,8 +88,10 @@ function spawned (packet, to) {
 }
 
 /**
- * Checks one step, or all steps between two versions. Gives `{ type, as, problems: [text], lost: [field], fields }` for every entity
- * type of the newer side; `as` is what the older client sees it as.
+ * Checks one step, or all steps between two versions. Gives `{ type, as, named, problems, lost }` for
+ * every entity type of the newer side: `as` is what the older client sees it as, `named` whether the
+ * spawn came with a name, `problems` texts, and `lost` the fields that did not arrive as
+ * `{ field, has, instead }`: whether the client has that field, and the ones that were set instead.
  */
 export async function sweepMetadata (xlate, from, to, { only = null, renamed = (_, name) => name } = {}) {
   const [state, direction] = ['play', 'toClient']
@@ -101,8 +103,8 @@ export async function sweepMetadata (xlate, from, to, { only = null, renamed = (
     if (only && !only.test(type)) return
     const fields = entityFields(type, from.protocol)
     const living = fields.some(f => f.class === 'LivingEntity')
-    const how = spawn(from, type, living)
-    const row = { type, as: null, spawned: false, problems: new Set(), filled: new Set(), lost: [], checked: 0, unmade: [] }
+    const how = spawnPacket(from, type, living)
+    const row = { type, as: null, spawned: false, named: false, problems: new Set(), filled: new Set(), lost: [], checked: 0, unmade: [] }
     rows.push(row)
     if (!how || !table.byName.has(how[0])) { row.unmade.push('no spawn packet'); return }
     const entity = 5000 + n
@@ -146,7 +148,7 @@ function check (p, result, { from, to, state, direction, renamed }) {
     const as = o.data && spawned(o, to)
     if (as) { row.as = as; row.spawned = true }
   }
-  const fields = row.as && entityFields(row.as, to.protocol)
+  const fields = row.as ? entityFields(row.as, to.protocol) : null
   const mine = fields && { length: fields.at(-1).index + 1, find: f => fields.find(f), at: i => fields.find(f => f.index === i) }
   const entries = out.filter(o => o.name === 'entity_metadata').flatMap(o => {
     if (!o.consumed) { row.problems.add(`${field?.class}.${field?.name}=${show(p.pick)}: unreadable: ${o.error}`); return [] }
@@ -169,6 +171,7 @@ function check (p, result, { from, to, state, direction, renamed }) {
     e.field = there
     if (there) row.filled.add(`${row.as} ${there.class}.${there.name}`)
   }
+  if (!field && entries.some(e => e.field?.name === 'custom_name')) row.named = true
   if (!field || !mine) return
   row.checked++
   const name = `${field.class}.${field.name}`
@@ -176,8 +179,9 @@ function check (p, result, { from, to, state, direction, renamed }) {
   const e = wanted ? entries.find(e => e.field === wanted) : null
   if (!e) {
     const instead = entries.map(e => e.field ? `${e.field.class}.${e.field.name}` : e.index)
-    const text = `${name}:${field.serializer}${wanted ? ' (the client has it)' : ''}${instead.length ? ` -> ${instead.join(' ')}` : ''}`
-    if (!row.lost.includes(text)) row.lost.push(text)
+    // A value that crossed once is not lost, though another one of the same field may be.
+    const lost = row.lost.find(l => l.field === name) ?? row.lost[row.lost.push({ field: name, has: !!wanted, instead: [] }) - 1]
+    lost.instead = [...new Set([...lost.instead, ...instead])]
     return
   }
   // Text changes its form between versions; what it says is not this sweep's business.
