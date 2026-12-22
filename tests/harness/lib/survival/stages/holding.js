@@ -136,10 +136,13 @@ export default {
         const what = item.replace(/\[.*/, '')
         await start(item)
         const during = await hold(ctx, 900, { during: usesIt })
-        const after = !await ctx.until(() => !usesIt(), 1000)
+        // Refract tells for a spear up to 1.21.10. A game before 1.21.2 that stands quite still says something only
+        // once a second, so there it takes up to two.
+        const patience = what === 'iron_spear' && protocol >= 107 && protocol < 768 ? 2500 : 1000
+        const after = !await ctx.until(() => !usesIt(), patience)
         seen[what] = during && !after
         if (!during) ctx.problem(`${what}: held for 0.9 s, and nobody sees it used`)
-        if (after) ctx.problem(`${what}: still used a second after the button was let go`)
+        if (after) ctx.problem(`${what}: still used ${patience / 1000} s after the button was let go`)
       }
 
       await spears(ctx, start, seen)
