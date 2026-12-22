@@ -1,5 +1,5 @@
-// Runs java/Facts.java over the server jar of every release protocol, and java/OldRegistries.java
-// over the ones without a registry report (1.8 to 1.13.2).
+// Runs java/Facts.java over the server jar of every release protocol, and java/OldRegistries.java and
+// java/OldSizes.java over the ones without a registry report (1.8 to 1.13.2).
 //
 //   node tools/semantics/extract.mjs --ref <folder with the jars> --out <folder outside the repository>
 //
@@ -51,7 +51,10 @@ await Promise.all(Array.from({ length: Math.min(2, os.cpus().length) }, async ()
   for (let w; (w = queue.shift());) {
     const out = path.join(args.out, `${w.protocol}.json`)
     await java(w, 'Facts.java', w.jar, w.mappings ?? '-', out)
-    if (w.protocol <= 404) await java(w, 'OldRegistries.java', w.jar, path.join(args.out, `${w.protocol}.registries.json`))
+    if (w.protocol <= 404) {
+      await java(w, 'OldRegistries.java', w.jar, path.join(args.out, `${w.protocol}.registries.json`))
+      await java(w, 'OldSizes.java', w.jar, path.join(args.out, `${w.protocol}.sizes.json`))
+    }
     const f = JSON.parse(fs.readFileSync(out))
     console.log(w.protocol, w.version, f.enums.length, 'enums', f.classes.filter(c => c.data).length, 'synched', f.reads.length, 'reads')
   }

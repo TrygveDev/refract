@@ -24,6 +24,31 @@ const OLD_TYPES = {
 }
 const oldType = n => OLD_TYPES[n] !== undefined ? OLD_TYPES[n] : n.replace(/(?<!^)([A-Z])/g, '_$1').toLowerCase()
 
+// Boxes a constructor doesn't set with two constants: a multiple of another one, or a method that
+// also runs when the entity's kind changes. The rest without a box have the base class's.
+const OLD_BOXES = {
+  elder_guardian: () => [1.9975, 1.9975],
+  giant: () => [3.6, 10.8],
+  magma_cube: () => [0.51, 0.51],
+  skeleton: p => [0.6, p < 107 ? 1.95 : 1.99],
+  slime: () => [0.51, 0.51]
+}
+const BASE_BOX = [0.6, 1.8]
+
+/**
+ * The hit box of every entity type of a version before 1.14, as `{ type: 'width height' }`, from
+ * the classes' boxes and the class of each type. A slime's is that of size 1.
+ */
+export function oldBoxes (protocol, boxes, old) {
+  const out = {}
+  for (const [name, c] of Object.entries(old)) {
+    const type = oldType(name)
+    if (type) out[type] = (OLD_BOXES[type]?.(protocol) ?? boxes[c] ?? BASE_BOX).join(' ')
+  }
+  out.player = BASE_BOX.join(' ')
+  return out
+}
+
 const short = field => field.toLowerCase().replace(/^data_/, '').replace(/_id$/, '').replace(/^id_/, '')
 // `block_state` was the optional one until 1.19.4 added one that isn't.
 const serializer = (name, protocol) => {

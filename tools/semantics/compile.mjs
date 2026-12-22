@@ -10,7 +10,7 @@ import path from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { PROTOCOLS } from '../../tests/harness/lib/versions.js'
 import { BY_HAND, ENUMS, TABLES } from './enums.mjs'
-import { entityData } from './entities.mjs'
+import { entityData, oldBoxes } from './entities.mjs'
 
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..', '..')
 const arg = name => { const i = process.argv.indexOf('--' + name); return i < 0 ? null : process.argv[i + 1] }
@@ -225,7 +225,7 @@ outputs.set('block_properties.json', '{\n' + Object.entries(byProperties).sort((
 const readOld = p => JSON.parse(fs.readFileSync(path.join(raw, `${p}.registries.json`))).entities
 const raws = new Map()
 const readRaw = p => raws.get(p) ?? raws.set(p, JSON.parse(fs.readFileSync(path.join(raw, `${p}.json`)))).get(p)
-const entities = { serializers: {}, classes: {}, types: {} }
+const entities = { serializers: {}, classes: {}, types: {}, boxes: {} }
 const lastText = new Map()
 function changed (where, name, p, text) {
   const key = `${where} ${name}`
@@ -240,8 +240,13 @@ for (const [p, v] of entityData(sources, readRaw, readOld, problems)) {
   for (const n of new Set([...Object.keys(entities.classes), ...classes.keys()])) changed('classes', n, p, classes.get(n) ?? null)
   for (const n of new Set([...Object.keys(entities.types), ...Object.keys(v.types)])) changed('types', n, p, v.types[n]?.map(c => c[0]).join(' ') ?? null)
 }
+// From 1.14 on minecraft-data has every type's box.
+for (const { protocol: p } of sources.filter(s => s.protocol < 477)) {
+  const boxes = oldBoxes(p, JSON.parse(fs.readFileSync(path.join(raw, `${p}.sizes.json`))), readOld(p))
+  for (const [type, box] of Object.entries(boxes)) changed('boxes', type, p, box)
+}
 const lines = t => '{\n' + Object.entries(t).sort(([a], [b]) => a < b ? -1 : 1).map(([n, v]) => `    ${JSON.stringify(n)}: ${JSON.stringify(v)}`).join(',\n') + '\n  }'
-outputs.set('entities.json', `{\n  "serializers": ${lines(entities.serializers)},\n  "classes": ${lines(entities.classes)},\n  "types": ${lines(entities.types)}\n}\n`)
+outputs.set('entities.json', `{\n  "serializers": ${lines(entities.serializers)},\n  "classes": ${lines(entities.classes)},\n  "types": ${lines(entities.types)},\n  "boxes": ${lines(entities.boxes)}\n}\n`)
 
 for (const p of problems) console.error(p)
 if (problems.length) process.exitCode = 1

@@ -109,3 +109,9 @@ export function entityFields (type, protocol) {
 }
 
 export const entityTypes = protocol => Object.entries(once('entities', () => read('entities.json')).types).filter(([, t]) => at(t, protocol)).map(e => e[0])
+
+/** The hit box of an entity type before 1.14, as `[width, height]`, or null. */
+export function oldBox (type, protocol) {
+  const table = once('entities', () => read('entities.json')).boxes[type]
+  return table ? at(table, protocol)?.split(' ').map(Number) ?? null : null
+}
