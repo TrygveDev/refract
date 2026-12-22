@@ -16,7 +16,7 @@ Keep only one copy. With default settings Calcite grants what Refract asks for:
 |---|---|
 | `raw_packets` | Translating, login frames included. Without it Refract can't translate anything |
 | `net_http` and `files` | [Newer textures](#newer-textures): fetching them from Mojang once, and keeping them in `plugins/refract/files`. Denied, players on older versions see stand-ins and nothing else changes |
-| `persistence` | Noticing when the fetching has come to a stop, to start it over. Only kept until the server stops |
+| `persistence` | Noticing when the fetching has come to a stop, to start it over, which is only kept until the server stops. And remembering what a player on 1.8 answered about the [textures](#newer-textures-on-18): one word, kept with the world |
 
 If you use `require-trusted-plugins=true`, review the native binary before adding
 `refract` to `trusted-plugins` in `calcite.properties`. A capability grant alone
@@ -42,7 +42,8 @@ startup and also keeps its default.
 | `trace_lines_per_tick` | `40` | The most trace lines one connection logs in one server tick, 1 to 1000. |
 | `true_heights` | `false` | Which 256 blocks of the overworld players on 1.16.5 and older see: the lowest 256, shown 64 too high, or y 0 to 255 at the real heights. Not for flat worlds. See [True heights](#true-heights). |
 | `newer_textures` | `true` | Shows players on older versions some newer blocks and items as themselves, with a resource pack they are offered when they join. All items on 1.14 and newer, few blocks yet. See [Newer textures](#newer-textures). |
-| `newer_textures_1_8` | `false` | The same for players on 1.8. **Read [the notice](#newer-textures-on-18) first:** without a certain folder, a player's game crashes when they say yes. |
+| `newer_textures_1_8` | `false` | Offers the pack to everyone on 1.8 as they join. **Read [the notice](#newer-textures-on-18) first:** without a certain folder, a player's game crashes when they say yes. |
+| `newer_textures_1_8_message` | `true` | While `newer_textures_1_8` is `false`, tells players on 1.8 about the pack in the chat and lets each of them turn it on. See [Newer textures on 1.8](#newer-textures-on-18). |
 | `newer_textures_source` | `""` | Another address for Minecraft's client file, if the server can't reach Mojang's. |
 
 At each start Calcite adds the keys an existing file lacks, such as a setting from a newer version, and
@@ -134,15 +135,32 @@ What players notice:
 
 ### Newer textures on 1.8
 
-`newer_textures_1_8` is off because of a bug in Minecraft 1.8's own client, versions 1.8.7 to 1.8.9. Mojang
-fixed it in 1.9.
+Players on 1.8 are not offered the pack by themselves, because of a bug in Minecraft 1.8's own client, versions
+1.8.7 to 1.8.9. Mojang fixed it in 1.9.
 
 - **What happens:** the game crashes when the player says yes to a server's resource pack and there is no
   folder named `server-resource-packs` in their game folder. This happens on any server with a resource
   pack, with or without Refract.
 - **What prevents it:** making that folder once, empty, in the game folder (`.minecraft`).
 
-Turn the setting on only if your players on 1.8 know this. The server can't tell who has the folder.
+The server can't tell who has the folder, so **each player decides.** When they join, the chat says in two lines what
+the pack does and that the game crashes without the folder, with three things to click:
+
+- **Make the folder** shows how to find the place and what to name the folder. The last line turns the pack on.
+- **Download it myself** gives them the file and shows where the game keeps such packs. That way needs no
+  folder.
+- **No thanks** ends it.
+
+Who has answered doesn't get the message again: the game is offered the pack at each join from then on, or not at all.
+Who hasn't is asked again the next time. If a game closes before it has the pack, that player is not offered it at the next
+join and gets the message instead, so nobody is caught in a crash. `/refract textures` brings the message back at any
+time. Only players on 1.8 have that command, and nobody else sees any of this. After a yes in the middle of the game, items
+change at once and the blocks already in sight at the next join.
+
+- `newer_textures_1_8_message = false` turns the message off. Players on 1.8 then see the stand-ins, also those
+  who had said yes.
+- `newer_textures_1_8 = true` offers the pack to everyone on 1.8 as they join, without the message. Use it only if all
+  of them have the folder.
 
 What can be shown on which versions, and what can't, is in
 [Newer textures on older clients](../docs/dev/LEGACY_TEXTURES.md).

@@ -685,8 +685,9 @@ pack must be offered it on the address the bot joined on and get the right file.
 nothing. The server is stopped before it has run for three minutes, because Calcite then counts it as a live
 one. It shows that the packs reach the players, not how they look: that takes the [real client](REAL_CLIENTS.md).
 
-The other parts let the plugin fetch its textures from servers that get it wrong, and join with bots that accept,
-decline, lose or ignore the pack. [LEGACY_TEXTURES.md](LEGACY_TEXTURES.md) says what they showed.
+The other parts let the plugin fetch its textures from servers that get it wrong, join with bots that accept,
+decline, lose or ignore the pack, and try the message on 1.8 (`lib/textures-asked.js`): five players click in it as a game
+does, the server is started again, and they come back. [LEGACY_TEXTURES.md](LEGACY_TEXTURES.md) says what they showed.
 
 ## World gallery
 

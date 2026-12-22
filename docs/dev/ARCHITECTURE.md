@@ -262,7 +262,10 @@ ways, as the two ends are once the logins are over.
   (`ctx.ask_block(at)`), for when the server refused something without saying what is there. The
   host answers by sending the client that block as the server would, through `clientbound` like
   any other packet. A host that can't may ignore them. The plugin sends the positions to
-  the player's region and reads the block there (`plugin/blocks.calx`).
+  the player's region and reads the block there (`plugin/blocks.calx`). `remember` and `recall` are what a step
+  wants remembered about the player, and that it wants to know it (`ctx.remember(what)`, `ctx.recall()`). The host
+  answers a `recall` with a `custom_payload` on the engine's own channel, which the step takes. The plugin keeps the
+  text with the world, under the player's UUID (`plugin/memory.calx`).
 
 One thing is not a step's: a client that shows a mob as another one is sent the mob's name with it.
 The engine adds that packet where the spawn enters the chain, and the steps translate it like the

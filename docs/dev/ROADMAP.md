@@ -22,10 +22,11 @@ Take an entry out in the pull request that fixes it, and add what you find.
 - **Most newer blocks have no look of their own.** With the texture pack, a client on 1.8 or 1.16.2 to 1.16.5 sees leaf litter, moss
   and the torchflower as themselves. Every other missing block is still a stand-in. *Measured.* How many can get a look per
   version is counted in [LEGACY_TEXTURES](LEGACY_TEXTURES.md). Under way in #166 for 1.13 and newer.
-- **Calcite can't serve the packs yet**, so an owner needs a web server for them. #164 lets the plugin hand them to the host.
-  Left there: bots, Mojang's own 1.8.9, and a server behind a proxy.
-- **On 1.8 the server list has to allow resource packs first**, and nothing tells the player so. A chat message at the first join
-  would. *Read in code.*
+- **The packs wait for Calcite.** Refract hands them to the server, and the call for that is in
+  [Calcite #1435](https://github.com/ellipog/calcite/pull/1435), which isn't merged. `plugin/get-sdk.sh` pins a build that has it.
+  Behind a proxy it hasn't been tried.
+- **After a yes in 1.8's chat, blocks already in sight keep their old look** until the player joins again. *Measured* with bots.
+  Sending the chunks once more would mend it. Start: `settle` in `engine/steps/s777_778/packs.calx`.
 - **Packs seen in Mojang's own client** on 1.14.4, 1.16.5, 1.18.2, 1.19.4, 1.21.1, 1.21.3, 1.21.4 and 1.21.11 only. The other
   versions between them are built the same way and not looked at.
 
