@@ -75,7 +75,7 @@ import state.{Bound, Dir, Side, State, bound_name, client_side, state_name, stat
 import step.{Action, Hop, Names, Step, Unhandled, mistakes, resolve}
 import version.{CONFIGURATION_FROM, describe, index_in, path, step_name}
 import types.parts.{Parts}
-import whole.{Known, Packets, TRIP_WORK, Whole, arrived, leaving, mend, noted, number, stack_packets}
+import whole.{Boxes, Known, Packets, TRIP_WORK, Whole, arrived, leaving, mend, noted, number, stack_packets}
 import wire.{NO_LIMIT, Position, Reader, WireError, Writer}
 
 /// What a translator does about packets its chain doesn't handle.
@@ -672,6 +672,17 @@ pub struct Stats {
 
 // What the dispatcher needs to know about one hop, copied out of the shared tables so that
 // nothing borrowed from them is held while handlers run.
+// A stack on its way to the client that can need a note (`whole`).
+struct Going {
+    // Where it is in the packet.
+    start: usize
+    end: usize
+    stack: Parts
+    key: i64
+    // The component with what is in it, if it is a box.
+    box: i32?
+}
+
 struct HopInfo {
     action: Action
     login_codec: bool
@@ -1014,26 +1025,38 @@ impl Translator {
     }
 
     fn copy_noted(mut self, entry: usize, p: Packets, id: i32, r: mut Reader, w: mut Writer) ! Error {
-        var trips = TRIP_WORK
-        for _ in 0usize..(try p.head(id, mut r, mut w)) {
+        let count = try p.head(id, mut r, mut w)
+        let first = r.mark()
+        var stacks: List<Going> = []
+        // What is in all the boxes together, in bytes and in stacks.
+        var (bytes, inside) = (0usize, 0usize)
+        for _ in 0usize..count {
             let start = r.mark()
             let may = try p.may_lose(mut r)
             if self.whole == none {
                 self.whole = some(try Whole.new(p, self.routes.value.nodes[entry - 1usize].value.protocol, self.routes.value.nodes[1].value.protocol))
             }
-            let stack = (try self.read_stack(mut r)) else {
-                r.copy_since(start, mut w)
-                continue
+            let stack = (try self.read_stack(mut r)) else continue
+            let key = (if may { number(stack) } else { none }) else continue
+            let box = try self.box(stack)
+            if let kind = box {
+                let body = stack.body(kind) else continue
+                bytes += body.len()
+                var inner = Reader.new(body)
+                inside += try inner.length(bytes)
             }
-            let key = if may { number(stack) } else { none }
-            if let k = key {
-                let shown = (try self.shorter(p, stack)) ?? stack.whole()
-                if (try self.loses(entry, p, k, stack, shown, mut trips)) {
-                    (try noted(shown, k)).write(mut w, false)
-                    continue
-                }
-            }
-            r.copy_since(start, mut w)
+            stacks.push(Going { start: start, end: r.mark(), stack: stack, key: key, box: box })
+        }
+        r.seek(first)
+        let boxes = p.boxes(bytes, inside)
+        var trips = TRIP_WORK
+        for one in stacks {
+            if not (try self.loses(entry, p, one, mut trips)) { continue }
+            let before = one.start - r.mark()
+            try r.copy_to(mut w, before)
+            let shown = if let kind = one.box { try self.closed(one.stack, kind, boxes) } else { one.stack.whole() }
+            (try noted(shown, one.key)).write(mut w, false)
+            r.seek(one.end)
         }
         r.copy_rest_to(mut w)
     }
@@ -1043,31 +1066,33 @@ impl Translator {
         return try whole.read(mut r)
     }
 
-    fn shorter(self, p: Packets, stack: Parts) -> Parts? ! Error {
+    fn box(self, stack: Parts) -> i32? ! Error {
         let whole = self.whole else return none
-        return try whole.shorter(p, stack)
+        return try whole.box(stack)
     }
 
-    // Whether the client, which gets `stack` as `shown`, can't give it back as it is. `trips` is what the
-    // trips of this call may still cost. A stack without components takes its own whatever is left: it is
-    // small, and with a note it wouldn't go on one pile with the same item from the creative menu.
-    fn loses(mut self, entry: usize, p: Packets, key: i64, stack: Parts, shown: Parts, trips: mut usize) -> bool ! Error {
+    fn closed(self, stack: Parts, kind: i32, boxes: Boxes) -> Parts ! Error {
+        let whole = self.whole else return stack.whole()
+        return try whole.closed(stack, kind, boxes)
+    }
+
+    // Whether the client can't give a stack back as it is. `trips` is what the trips of this call may still
+    // cost. A stack without components takes its own whatever is left: it is small, and with a note it
+    // wouldn't go on one pile with the same item from the creative menu.
+    fn loses(mut self, entry: usize, p: Packets, one: Going, trips: mut usize) -> bool ! Error {
         var known = self.whole.take() else return false
-        var found = known.known(key, stack)
+        var found = known.known(one.key, one.stack)
+        if found == Known.New and (one.box != none or (p.trip(one.stack) > trips and one.stack.size() > 0usize)) {
+            if one.box == none { trips = 0usize }
+            known.keep(one.key, one.stack.whole(), one.box)
+            found = Known.Loses
+        }
         self.whole = some(known)
         if found == Known.New {
-            let cost = p.trip(shown)
-            if cost > trips and shown.added.len() + shown.removed.len() > 0usize {
-                trips = 0usize
-                var keeper = self.whole.take() else return false
-                keeper.keep(key, stack.whole())
-                self.whole = some(keeper)
-                return true
-            }
-            trips -= cost.min(trips)
-            let back = (try self.trip(entry, p, try noted(shown, key))) else return false
+            trips -= p.trip(one.stack).min(trips)
+            let back = (try self.trip(entry, p, try noted(one.stack, one.key))) else return false
             var learner = self.whole.take() else return false
-            found = learner.learn(key, stack.whole(), back)
+            found = learner.learn(one.key, one.stack.whole(), back)
             self.whole = some(learner)
         }
         return found == Known.Loses
@@ -1120,16 +1145,16 @@ impl Translator {
         }
     }
 
-    fn waiting(self, p: Packets, body: List<u8>) -> (i64, Parts)? ! Error {
+    fn waiting(self, body: List<u8>) -> (i64, Parts)? ! Error {
         let whole = self.whole else return none
-        return try whole.waiting(p, body)
+        return try whole.waiting(body)
     }
 
     // Sends the stack the client hands back on the trip it was sent without, if it was.
     fn catch_up(mut self, p: Packets, body: List<u8>) ! Error {
-        let (key, shown) = (try self.waiting(p, body)) else return
+        let (key, stack) = (try self.waiting(body)) else return
         let entry = self.entry(Bound.Clientbound)
-        let back = (try self.trip(entry, p, try noted(shown, key))) else return
+        let back = (try self.trip(entry, p, try noted(stack, key))) else return
         var learner = self.whole.take() else return
         learner.arrived(key, back)
         self.whole = some(learner)
