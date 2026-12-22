@@ -77,7 +77,8 @@ export async function tour (t) {
       display.key('1')
       const look = [2.5, height, 0.5]
       await t.stand(PLAYER, look)
-      await t.sleep(900)
+      // The crumbs of the block before fly for two seconds, and there is only ground to look at behind leaf litter.
+      await t.sleep(tool ? 900 : 2100)
       t.shot(`breaking ${name}`, tool ? { ...block(TARGET, look), 'hotbar 1': inHotbar(0) } : { floor: ofBlock(TARGET, PLAYER, look, 'floor') })
       display.buttonDown(1)
       try { notes.ms = await t.until(`${name} breaking on the server`, () => t.has(TARGET, 'air'), 8000) } finally { display.buttonUp(1) }
