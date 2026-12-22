@@ -13,9 +13,10 @@ export function profileFor (name) {
 
 /**
  * Starts the server on 127.0.0.1:`port`. `refuse` names players it answers 204 for (vanilla's
- * "didn't join"). Every request is kept in `requests`: path, username and serverId.
+ * "didn't join"), and `profile` gives the profile of any other. Every request is kept in `requests`: path, username and
+ * serverId.
  */
-export function startSessionServer ({ port, refuse = [] }) {
+export function startSessionServer ({ port, refuse = [], profile = profileFor }) {
   const requests = []
   const server = http.createServer((req, res) => {
     const url = new URL(req.url, 'http://127.0.0.1')
@@ -30,7 +31,7 @@ export function startSessionServer ({ port, refuse = [] }) {
       res.writeHead(204).end()
       return
     }
-    res.writeHead(200, { 'content-type': 'application/json' }).end(JSON.stringify(profileFor(username)))
+    res.writeHead(200, { 'content-type': 'application/json' }).end(JSON.stringify(profile(username)))
   })
   return new Promise((resolve, reject) => {
     server.once('error', reject)

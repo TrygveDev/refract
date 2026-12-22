@@ -71,8 +71,8 @@ export const ITEMS = [
 ]
 
 // From 1.9 to 1.13.2 how worn an item is tells its look (tools/textures/worn.js). What stacks goes as a diamond sword.
-const byWear = protocol => protocol > 47 && protocol < 477
-const STACK = /^diamond_sword:[1-9]\d* unbreakable$/
+export const byWear = protocol => protocol > 47 && protocol < 477
+export const STACK = /^diamond_sword:[1-9]\d* unbreakable$/
 
 // [item, what it goes as with how much wear, what the server must still have]. The disc's number depends on what
 // else goes as a stone sword.
@@ -306,7 +306,7 @@ function expect (report, protocol, dressed, usual, plain = new Set()) {
 const HELD = 30000
 
 /** Has `client` download each pack it is offered and say so, as a game does whose player said yes. `took` hears of each. */
-function takePacks (client, took = () => {}) {
+export function takePacks (client, took = () => {}) {
   const modern = client.protocol > 775
   const offered = async offer => {
     const reply = result => (modern ? client.client.send.bind(client.client) : client.wire.write.bind(client.wire))('resource_pack_receive', { hash: offer.hash, uuid: offer.uuid, result })
