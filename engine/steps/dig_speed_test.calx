@@ -23,6 +23,9 @@ const STONE: i32 = 1
 /// A copper chest, which a pickaxe digs, and a chest to clients before 1.21.9, which an axe digs.
 const CHEST: i32 = 35002
 
+/// The six stones with a silverfish in them, from the first on.
+const INFESTED: i32 = 9907
+
 /// Attributes of 26.4.1.
 const BREAK_SPEED: i32 = 7
 const MINING_EFFICIENCY: i32 = 24
@@ -433,4 +436,18 @@ fn a_client_without_the_attribute_hears_of_the_servers_speed() ! Error {
     try p.dig_heart()
     let ratio = p.pace() / before
     assert(ratio > 2.1 and ratio < 4.2, "{ratio}")
+}
+
+@test
+fn a_stone_with_a_silverfish_takes_time_to_dig() ! Error {
+    // Clients from 1.13 to 1.16.5 break their own with one click, which no speed can slow.
+    for client in protocols() {
+        if client >= 755 { continue }
+        for state in INFESTED..INFESTED + 6 {
+            var p = try Player.join(client)
+            try p.dig(0)
+            try p.answer(state, "minecraft:iron_pickaxe")
+            assert(client < 393 or not p.plain(), "{client} gets no help with {state}")
+        }
+    }
 }
