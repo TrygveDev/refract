@@ -573,7 +573,7 @@ with the thirteen stages from `storage` on.
 | `recipe-book` | On 1.12 to 1.21.1: the player learns a recipe and forgets it again, with the note where vanilla shows one. A click on it, and one with shift, fills the 2x2 grid, a crafting table, a furnace, a blast furnace or a smoker with the right items, and the result can be taken. With too little the client shows what is missing. The server keeps that the book is open and that it shows only what can be made. |
 | `furnaces` | A furnace, a blast furnace and a smoker take food and fuel by shift click, show fire and progress as the server has them, and give the result. |
 | `brewing` | A stand takes blaze powder and wart, shows its fuel and time, and turns water into awkward potions. 1.8 has no fuel slot. |
-| `anvil` | A sword is renamed and a pickaxe mended for the levels the window asks. What lies in it comes back as it closes. |
+| `anvil` | A sword is renamed and a pickaxe mended for the levels the window asks. An item the client is shown as another one costs nothing as it is, takes a new name and loses it again, and stays the item it is. What lies in it comes back as it closes. |
 | `enchanting` | With fifteen shelves the table makes three offers, the hint of the third is what the sword gets, and it costs three levels. |
 | `beacon` | One iron pays for speed, and on four levels for regeneration or a stronger speed too, on the server and in the window when it is opened again. |
 | `trading` | A villager's four offers show with the right items. Choosing one puts the payment in, and a click and a shift click on the result pay the right price. |
