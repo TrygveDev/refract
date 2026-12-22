@@ -1,6 +1,6 @@
-/// Another plugin on the server, for scenes and `shown.js`: `/see <what>` shows the player who writes it something the
+/// Another plugin on the server, for scenes and `every-value.js`: `/see <what>` shows the player who writes it something the
 /// server itself doesn't have, as plugins for lobbies, shops and quests do through Calcite's virtual objects. `/see less`
-/// changes what is shown, and `/see nothing` takes it all away. "What other plugins show" in docs/dev/TESTING.md.
+/// changes what is shown, and `/see nothing` takes it all away. "What the games themselves read" in docs/dev/TESTING.md.
 import calcite.{AbiError, CALL_KIND_COMMAND, GlobalCtx, Player, RegionCtx, STATUS_OK, VirtualObject}
 import calcite.{VIRTUAL_KIND_BOSS_BAR, VIRTUAL_KIND_CAMERA, VIRTUAL_KIND_DIALOG, VIRTUAL_KIND_FAKE_BLOCK, VIRTUAL_KIND_FAKE_ENTITY, VIRTUAL_KIND_HOLOGRAM, VIRTUAL_KIND_SCOREBOARD, VIRTUAL_KIND_TAB_LIST, VIRTUAL_KIND_WORLD_BORDER}
 import calcite.kit.{CommandInput, Dialog, arg_spec, arg_text, command_spec, input_of, to_bytes}
