@@ -68,7 +68,7 @@ fn id_in(names: List<String>, name: str) -> i32 {
 
 /// The packets for a client of protocol `client` on a server of protocol `server`, given the names of each
 /// one's play packets. None if the client is no older, or the server is one that this doesn't read.
-pub fn packets(client: i32, server: i32, server_down: List<String>, server_up: List<String>, client_down: List<String>, client_up: List<String>) -> Packets? {
+pub fn stack_packets(client: i32, server: i32, server_down: List<String>, server_up: List<String>, client_down: List<String>, client_up: List<String>) -> Packets? {
     if client >= server or server < LENGTHS_FROM { return none }
     let found = Packets {
         client: client,
