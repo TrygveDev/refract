@@ -314,8 +314,8 @@ async function use (player, { held, blocks }) {
   player.remember()
   const out = []
   for (const t of targets) {
-    // An empty bucket, which may look the same, or no more of it: the next click is to be like the first.
-    if (held && (/bucket|bottle/.test(held) || !player.count() || player.item() !== player.given)) await player.give()
+    // An empty bucket, which may look the same, no more of it, or a plant out of a pot in an empty hand: the next click is to be like the first.
+    if (held ? /bucket|bottle/.test(held) || !player.count() || player.item() !== player.given : player.count()) await player.give()
     const boxes = player.outline(t.pos)
     const click = await player.click(boxes.length ? middle(t.pos, boxes) : null)
     out.push({ key: t.key, side: t.side, start: turned(names[player.before.get(id(t.pos))] ?? '', t.side), click })
