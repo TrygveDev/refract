@@ -73,7 +73,8 @@ async function spears (ctx, start, seen) {
   try {
     await start('iron_spear')
     const [x, z] = [HOME.x + 0.5, HOME.z + 0.5]
-    const near = await summon(ctx, heard, 'cow', { x: x - 3, z })
+    // As tall as the player looks ahead, which a cow isn't, and without armor.
+    const near = await summon(ctx, heard, 'villager', { x: x - 3, z })
     await ctx.idle(1200)
     const whole = await near.health()
     stab(client, near.id)
@@ -86,7 +87,7 @@ async function spears (ctx, start, seen) {
     // A charge does its damage by speed. 1.8 walks slowly while it blocks with the sword it is shown, so
     // there it only works on a mount.
     if (protocol < 107) return
-    const far = await summon(ctx, heard, 'cow', { x: x - 9, z })
+    const far = await summon(ctx, heard, 'villager', { x: x - 9, z })
     const before = await far.health()
     const from = Date.now()
     await Promise.all([
