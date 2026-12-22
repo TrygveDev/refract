@@ -1301,6 +1301,90 @@
    "top": "d5cccb d5cccb d5cbca d1c7c6 d4cac9 d2c7c6 dad1d0 d9d0cf d7cdcc"
   }
  },
+ "1.19": {
+  "chat and a command": {
+   "hotbar 1": "352d16 623d21 523c1f c86a4c c66646 b27561 5b3d22 5a3f20 80816e"
+  },
+  "breaking pale_oak_log": {
+   "front": "2a2524 332d2c 2a2524 25201f 2d2826 2a2524 25201f 25211f 282322",
+   "top": "d7cdcd d2c9c9 d6cdcc d6cdcc d5cfcd d4cccb d6cccb d4cccb d7cecd",
+   "hotbar 1": "262b13 744932 343116 2c3014 4c3a1b 4b391c 333114 2f3313 303515"
+  },
+  "breaking sulfur": {
+   "front": "645d36 605734 635b36 5c5632 605b33 5c5631 534d2c 534c2d 524b2d",
+   "top": "b0a25f ae9f5f b1a45f b0a25e b2a460 b0a160 b2a460 b0a55e afa05e",
+   "hotbar 1": "262a13 5a3a24 3f3619 2c3014 3d3815 623d25 333114 2f3313 303414"
+  },
+  "breaking leaf_litter": {
+   "floor": "4b623c 4e663e 4d653d 4d5f3a 505937 4c643d 535233 505e3a 4a613b"
+  },
+  "three blocks placed": {
+   "planks, front": "767170 746e6e 75706f 747170 726e6d 74706f 666261 645f5f 656160",
+   "planks, top": "d6cdcc d5cccb d5ccca d0c5c4 d3cac9 d2c8c7 d9d0ce d9d0cf d7cdcc",
+   "bricks, front": "68290c 662507 692809 6a330f 6a300d 6a300d 5c2a0c 5e2c0d 59270d",
+   "bricks, top": "c25215 bb5018 bf4e15 be4d13 c75a18 c25617 bf5318 c45616 c15115",
+   "leaf litter": "455b37 4a613b 4d653e 4a5031 525e3a 4d613c 455735 585233 4f5e3a"
+  },
+  "chest": {
+   "planks": "a9a5a4 d4cccb a19e9d 938d8d 8a8584 7d7b7a 8d8a8a 777372 a5a4a4",
+   "sword": "8b8b8b 8e8684 9e766c 806a63 9d6b5e 898584 6b574a 756662 8b8b8b",
+   "wildflowers": "9d9b80 9d957c 989d95 a4aba8 9c9476 a0a4a1 8c8d84 b3a969 b3b3b3"
+  },
+  "crafting": {
+   "upper planks": "a9a5a4 d4cccb a19e9d 938d8d 8a8584 636060 8d8a8a 777372 797777",
+   "lower planks": "a9a5a4 d4cccb a19e9d 938d8d 8a8584 636060 8d8a8a 777372 797777",
+   "sticks": "8b8b8b 8a8a89 767065 8a8a89 706755 959492 767065 858482 adadad"
+  },
+  "a cow and a copper golem": {
+   "hotbar 1": "2b3117 3d3a1f 835d4c 45321a 82523a 343516 433217 3c3318 2f3514"
+  },
+  "played on": {
+   "front": "777171 756e6e 75706f 757070 716d6c 757070 676261 656160 656160",
+   "top": "d5cccb d5cccb d5cbca d1c6c5 d4cac9 d2c8c7 dad1d0 d9d0cf d7cdcc"
+  }
+ },
+ "1.19.2": {
+  "chat and a command": {
+   "hotbar 1": "352d16 623d21 523c1f c86a4c c66646 b27561 5b3d22 5a3f20 80816e"
+  },
+  "breaking pale_oak_log": {
+   "front": "2a2524 332d2c 2a2524 25201f 2d2826 2a2524 25201f 25211f 282322",
+   "top": "d7cdcd d2c9c9 d6cdcc d6cdcc d5cfcd d4cccb d6cccb d4cccb d7cecd",
+   "hotbar 1": "262b13 744932 343116 2c3014 4c3a1b 4b391c 333114 2f3313 303515"
+  },
+  "breaking sulfur": {
+   "front": "645d36 605734 635b36 5c5632 605b33 5c5631 534d2c 534c2d 524b2d",
+   "top": "b0a25f ae9f5f b1a45f b0a25e b2a460 b0a160 b2a460 b0a55e afa05e",
+   "hotbar 1": "262a13 5a3a24 3f3619 2c3014 3d3815 623d25 333114 2f3313 303414"
+  },
+  "breaking leaf_litter": {
+   "floor": "4b623c 4e663e 4d653d 4d5f3a 505937 4c643d 535233 505e3a 4a613b"
+  },
+  "three blocks placed": {
+   "planks, front": "767170 746e6e 75706f 747170 726e6d 74706f 666261 645f5f 656160",
+   "planks, top": "d6cdcc d5cccb d5ccca d0c5c4 d3cac9 d2c8c7 d9d0ce d9d0cf d7cdcc",
+   "bricks, front": "68290c 662507 692809 6a330f 6a300d 6a300d 5c2a0c 5e2c0d 59270d",
+   "bricks, top": "c25215 bb5018 bf4e15 be4d13 c75a18 c25617 bf5318 c45616 c15115",
+   "leaf litter": "455b37 4a613b 4d653e 4a5031 525e3a 4d613c 455735 585233 4f5e3a"
+  },
+  "chest": {
+   "planks": "a9a5a4 d4cccb a19e9d 938d8d 8a8584 7d7b7a 8d8a8a 777372 a5a4a4",
+   "sword": "8b8b8b 8e8684 9e766c 806a63 9d6b5e 898584 6b574a 756662 8b8b8b",
+   "wildflowers": "9d9b80 9d957c 989d95 a4aba8 9c9476 a0a4a1 8c8d84 b3a969 b3b3b3"
+  },
+  "crafting": {
+   "upper planks": "a9a5a4 d4cccb a19e9d 938d8d 8a8584 636060 8d8a8a 777372 797777",
+   "lower planks": "a9a5a4 d4cccb a19e9d 938d8d 8a8584 636060 8d8a8a 777372 797777",
+   "sticks": "8b8b8b 8a8a89 767065 8a8a89 706755 959492 767065 858482 adadad"
+  },
+  "a cow and a copper golem": {
+   "hotbar 1": "2b3117 3d3a1f 835d4c 45321a 82523a 343516 433217 3c3318 2f3514"
+  },
+  "played on": {
+   "front": "777171 756e6e 75706f 747070 716d6c 757070 676261 656160 656160",
+   "top": "d5cccb d5cccb d5cbca d1c6c5 d4cac9 d2c8c7 dad1d0 d9d0cf d7cdcc"
+  }
+ },
  "1.19.4": {
   "chat and a command": {
    "hotbar 1": "352d16 623d21 523c1f c86a4c c66646 b27561 5b3d22 5a3f20 80816e"
