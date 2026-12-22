@@ -130,10 +130,6 @@ out. All *read in the client's files* unless it says otherwise.
 - **Some sounds have a poor stand-in**: [SOUNDS](../SOUNDS.md) has them all. Deepslate, copper and tuff sound like stone where they
   could be nearer, a baby cat and most kinds of wolf sound like any mob, and ice breaks like stone. 1.8's own table is made by hand and
   misses 17 sounds that 1.8 has.
-- **The End's fog is probably nearly black** on 1.21.10 and older. The biome's colour arrives as `0x181318`, where those clients
-  have `0xA080A0` and darken it themselves. Start: `engine/steps/s773_774/registries.calx`. On 1.21.8 and older the End also
-  says it has sky light, more ambient light and another monster light level than that version's own. Check first whether a
-  lower step reads the sky light for its chunks. *Read in code.*
 - **Texts.** Answers to commands show the words of their key on versions without it. The list is in the [request](requests/legacy-texts.md), and `text/commands` has a start.
 - **Coordinates completed in a command are 64 too high** on 1.13 to 1.16.5. *Read in code.* It waits for command completion in Calcite.
 
