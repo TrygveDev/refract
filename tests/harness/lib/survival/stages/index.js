@@ -30,6 +30,7 @@ import newBlocks from './new-blocks.js'
 import stand from './stand.js'
 import storage from './storage.js'
 import crafting from './crafting.js'
+import recipeBook from './recipe-book.js'
 import furnaces from './furnaces.js'
 import brewing from './brewing.js'
 import anvil from './anvil.js'
@@ -76,6 +77,7 @@ export const STAGES = [
   stonecutter,
   storage,
   crafting,
+  recipeBook,
   furnaces,
   brewing,
   anvil,

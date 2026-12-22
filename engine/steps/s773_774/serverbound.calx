@@ -13,6 +13,7 @@ import steps.s773_774.clientbound.{action, let_go}
 import steps.s773_774.spears.{Click, is_spear}
 import steps.s773_774.store.{Store}
 import types.substitute.{peek}
+import types.window.{NOWHERE, NO_STATE}
 import wire.{Reader, Writer}
 
 const MAX_LIST: usize = 65536
@@ -34,25 +35,44 @@ impl Handler<Store> for SetCreativeModeSlot {
     }
 }
 
-/// `window_click` (vanilla `container_click`): the hashed stacks' item and component IDs. The server only sends
-/// back a slot the client has wrong, and a spear is always wrong, as the client has a sword there. So none of the
-/// slots it names holds one until the server says so.
+/// `window_click` (vanilla `container_click`): the hashed stacks' item and component IDs. In a mount
+/// shown as a hopper the slot is counted over, and what the client thinks the click did is left out, so
+/// that the server sends the whole window (`types.window`).
+///
+/// The server only sends back a slot the client has wrong, and a spear is always wrong, as the client has a
+/// sword there. So none of the slots a click names holds one until the server says so.
 pub struct ContainerClick {}
 
 impl Handler<Store> for ContainerClick {
     fn run(ctx: mut Ctx<Store>) ! Error {
         let window = try ctx.r.varint()
         ctx.w.varint(window)
-        ctx.w.varint(try ctx.r.varint())
-        // Slot, button.
-        try ctx.r.copy_to(mut ctx.w, 3usize)
+        let state = try ctx.r.varint()
+        let slot = try ctx.r.i16()
+        if ctx.store.mount.is(window) {
+            let server = ctx.store.mount.up(i32(slot))
+            let button = try ctx.r.u8()
+            let mode = try ctx.r.varint()
+            ctx.w.varint(NO_STATE)
+            ctx.w.i16(i16.wrap(server))
+            // A plain click at a pane does nothing, and no other kind of click is sent there.
+            ctx.w.u8(if server == NOWHERE { 0 } else { button })
+            ctx.w.varint(if server == NOWHERE { 0 } else { mode })
+            _ = ctx.r.rest()
+            ctx.w.varint(0)
+            ctx.w.present(false)
+            return
+        }
+        ctx.w.varint(state)
+        ctx.w.i16(slot)
+        try ctx.r.copy_to(mut ctx.w, 1usize)
         ctx.w.varint(try ctx.r.varint())
         let n = try ctx.r.count(MAX_LIST)
         ctx.w.varint(i32.wrap(n))
         for _ in 0usize..n {
-            let slot = try ctx.r.i16()
-            ctx.w.i16(slot)
-            ctx.store.spears.put(window, i32(slot), false)
+            let changed = try ctx.r.i16()
+            ctx.w.i16(changed)
+            ctx.store.spears.put(window, i32(changed), false)
             let has = try ctx.r.present()
             ctx.w.present(has)
             if has {
