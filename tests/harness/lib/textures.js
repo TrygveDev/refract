@@ -798,13 +798,13 @@ export async function runTextures ({ protocol, task, plugin, calcite, logDir, lo
     expect(visited, protocol, dressed, usual, plain)
   }
   const nowhere = { 'resource-pack': OWN, 'resource-pack-sha1': '0'.repeat(40) }
+  const looks = looksOf(protocol)
+  const goesAs = block => looks.has(stateId(block)) ? stateText(looks.get(stateId(block))).split('[')[0] : null
   if (!looksIntoOwn(pack)) await withOwn('own', nowhere, besideOwn(pack))
   else {
     // The server's changes a stand-in and a block that Refract's needs. From 1.21.2 on an item with a look names a
     // model of its own, so what the server does to the stand-in's takes nothing from it.
     const item = usual.items.copper_nugget
-    const looks = looksOf(protocol)
-    const goesAs = block => looks.has(stateId(block)) ? stateText(looks.get(stateId(block))).split('[')[0] : null
     const block = pack.states ? goesAs(LITTER[0]) : 'stone'
     const items = protocol < 768 ? ITEMS.map(row => row[0]).filter(name => usual.items[name] === item) : []
     const plain = new Set([...items, ...SCENE.map(row => row[0]).filter(name => goesAs(name) === block)])
@@ -825,8 +825,11 @@ export async function runTextures ({ protocol, task, plugin, calcite, logDir, lo
   // These games hold only one pack. The first player gets the server's own as it is, and Refract makes one of both
   // for the next. Returns how many players that takes.
   async function withJoined () {
-    const [item, block] = protocol >= 477 ? [usual.items.copper_nugget, 'stone'] : byWear(protocol) ? ['stone_sword', 'stone'] : ['diamond', 'stone']
-    const plain = new Set(protocol >= 477 ? ITEMS.map(row => row[0]).filter(name => usual.items[name] === item) : [])
+    const item = protocol >= 477 ? usual.items.copper_nugget : byWear(protocol) ? 'stone_sword' : 'diamond'
+    // The block that leaf litter goes as, where the game's files have today's names.
+    const block = (protocol >= 393 && goesAs(LITTER[0])) || 'stone'
+    const items = protocol >= 477 ? ITEMS.map(row => row[0]).filter(name => usual.items[name] === item) : []
+    const plain = new Set([...items, ...SCENE.map(row => row[0]).filter(name => goesAs(name) === block)])
     const theirs = ownPack(gameVersionOf(protocol), { items: [item], blocks: [block] })
     const files = await serveOwn(ports.spare[0], theirs)
     const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'refract-joined-'))
