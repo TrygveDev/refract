@@ -1,4 +1,4 @@
-Needs Calcite's nightly build of 22 December 2026 or newer, and a processor with AVX2: leave it out if you run Calcite's Legacy build. If you run 0.1.0, please update: it kept some versions out, and players on 26.2 and older could not break most blocks in survival.
+Needs Calcite's nightly build of 22 December 2026 or newer, and a processor with AVX2. On an older one, where you run Calcite's Legacy build, leave it out: the server crashes as it starts. If you run 0.1.0, please update: it kept some versions out, and players on 26.2 and older could not break most blocks in survival.
 
 New
 - Newer items look like themselves on 1.14 and newer, tools and spears on 1.9 to 1.13.2, and many newer blocks on 1.14 and newer. The server makes the resource pack from Minecraft's own textures and hands it out by itself. Players are asked once and can say no.

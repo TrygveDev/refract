@@ -6,11 +6,11 @@ Players on Minecraft Java 1.8 to 26.4.1 on one Calcite 26.4.1 server. Mojang's o
 
 ### Install
 
-1. Use **Calcite 26.4.1**, the nightly build of 22 December 2026 or a newer one. Type `version` in the console to see which you have, and `update` to get the newest.
+1. Use **Calcite 26.4.1**, the nightly build of 22 December 2026 or a newer one. Type `version` in the console to see which you have, and `update` to get the newest. The processor needs AVX2 (most from Intel since 2013 and from AMD since 2015): **on an older one, where you run Calcite's Legacy build, leave Refract out**, because the server crashes as it starts.
 2. Stop the server and put **refract.calcite** from below in `plugins/`. Keep only one copy.
 3. Start the server. The log says `Loaded plugin refract 0.2.0`.
 
-One file for Linux x64 and Windows x64, on a processor with AVX2 (most from Intel since 2013 and from AMD since 2015). **Leave it out if you run Calcite's Legacy build** for older processors: the server would crash as it starts. No proxy, no extra port, nothing to set, and your players install nothing. [The guide](https://github.com/TrygveDev/refract/blob/v0.2.0/plugin/README.md) has the rest.
+One file for Linux x64 and Windows x64. No proxy, no extra port, nothing to set, and your players install nothing. [The guide](https://github.com/TrygveDev/refract/blob/v0.2.0/plugin/README.md) has the rest.
 
 ### Update from 0.1.0
 

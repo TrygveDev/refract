@@ -164,7 +164,7 @@ out. All *read in the client's files* unless it says otherwise.
 
 - **Processors without AVX2 can't run Refract.** Both libraries are built for x86-64-v3, and with one in `plugins/` Calcite's Legacy build ends with an illegal instruction as it
   starts. *Measured* on Linux, with qemu as an Ivy Bridge: without Refract it starts. A bundle holds one library for each system, so a file for both needs help from
-  Calcite, or a second file built with `--cpu x86-64-v2`.
+  Calcite, or a second file built with `--cpu x86-64-v2`. Or one built that way for everybody: what that costs in speed isn't measured.
 - **The log shows a lost packet only once per connection.** One line for each new kind in a server run would tell an owner more. Start:
   `plugin/refract_plugin.calx` and `plugin/debug.calx`.
 - **The audit of meanings** on the branch `audit/semantics` compares what a packet's values mean in each version. It needs its

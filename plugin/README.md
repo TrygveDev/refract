@@ -4,15 +4,13 @@ Refract lets players on Minecraft Java 1.8 to 26.3 join your Calcite 26.4.1 serv
 
 ## Install
 
-1. Use **Calcite 26.4.1**, the nightly build of 22 December 2026 or a newer one. An older one can't load Refract.
+1. Use **Calcite 26.4.1**, the nightly build of 22 December 2026 or a newer one, on a processor with AVX2: most from Intel since 2013 and from AMD since 2015.
+   An older Calcite can't load Refract. **On an older processor, where you run Calcite's Legacy build, leave Refract out**: the server crashes as it starts.
 2. Stop the server and put [**refract.calcite**](https://github.com/TrygveDev/refract/releases/latest/download/refract.calcite) in `plugins/`. Keep only one copy.
 3. Start the server. The log says `Loaded plugin refract 0.2.0`.
 
 That's it. Players join on the address they always use, with the game as Mojang made it. There is no proxy, port or folder to set up, and your
-login and whitelist work as before.
-
-The file is for Linux x64 and Windows x64, on a processor with AVX2, as Calcite's Standard builds are: most from Intel since 2013 and from AMD since 2015.
-If yours is older and you run Calcite's Legacy build, leave Refract out for now. The server would crash as it starts, until you take the file out again.
+login and whitelist work as before. The file is for Linux x64 and Windows x64.
 
 To update, stop the server and replace the file. Your world and settings stay as they are. From 0.1.0, update Calcite first.
 

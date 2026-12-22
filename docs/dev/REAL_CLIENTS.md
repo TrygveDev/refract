@@ -114,6 +114,7 @@ where that is `0 -60 0`. The world is flat unless the scene says otherwise, and 
 | `{"say": "hello"}` | Says it in chat. |
 | `{"chat": "[No thanks]"}` | On 1.8, clicks on that text in the chat, with a picture before and after. The chat has to be open: `{"key": "t"}`. |
 | `{"question": 1}` | Makes the folder 1.8 needs, says yes to the game's question about a pack and waits until the pack is loaded. |
+| `{"rejoin": 12}` | Leaves by the game's menu and joins again from the server list, so many times. |
 | `{"wait": 1000}`, `{"shot": "name"}` | Waits; takes a picture. |
 | `{"expect": "block 2 -60 0 minecraft:air"}` | Asks the server `execute if ...` and fails if it says no. |
 
