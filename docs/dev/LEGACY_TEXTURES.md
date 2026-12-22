@@ -353,13 +353,8 @@ the pictures. How a pack is shared is in `tools/textures/made.json`.
 
 What is off, all of it in the items and none in how a pack gets there:
 
-<<<<<<< HEAD
-1. `cherry_leaves` (up to 1.19.3), `pale_oak_leaves` (up to 1.20.6) and `mangrove_leaves` (up to 1.18.2) are tinted green.
-2. The light falls on `calibrated_sculk_sensor` (up to 1.16.5) and `shelf_mushroom` (1.15 to 1.16.5) from another side.
-=======
 1. As items, `cherry_leaves` (up to 1.19.3), `pale_oak_leaves` (up to 1.20.6) and `mangrove_leaves` (up to 1.18.2) are tinted green.
-2. The light falls on `calibrated_sculk_sensor` (up to 1.16.5) and `shelf_mushroom` (1.15.2 to 1.16.5) from another side.
->>>>>>> origin/main
+2. The light falls on `calibrated_sculk_sensor` (up to 1.16.5) and `shelf_mushroom` (1.15 to 1.16.5) from another side.
 3. `piglin_head` (up to 1.19.2) is Refract's own model and has its ears closer to the head; `decorated_pot` (up to 1.19.3) is darker.
 4. `ominous_bottle` shimmers as if enchanted, up to 1.20.4.
 5. `honey_bottle` is red and purple.
@@ -378,7 +373,6 @@ The first three blocks, leaf litter, moss and torchflower, before there was a to
 | No, in a real client (run 50903433349, with an earlier pack) | Plays on with today's stand-ins | The same |
 | Real terrain, view of 10 chunks, answer after 3 s | 473 chunks, all within 0.8 s of the answer, no time-budget fault | The same |
 
-<<<<<<< HEAD
 The other answers, in Mojang's own 1.14.4, 1.16.5, 1.20.1 and 1.21.4, one for each way the game asks. The game was asked once
 in every run and stayed in, and the first chest, the mace's lines and the mace in the hand were read:
 
@@ -387,10 +381,7 @@ in every run and stayed in, and the first chest, the mace's lines and the mace i
 | No (run 50947963794) | Plays on with the stand-ins | The same | The same | The same |
 | Yes, and the download fails (run 50964652772) | Says nothing and plays on with the stand-ins | The same | Asks "Server resource pack couldn't be applied": *Proceed* or *Disconnect*. After *Proceed* the player plays on with the stand-ins | Says "1 out of 1 pack(s) failed to download" in the corner and plays on with the stand-ins |
 
-Not tested yet: a player's own packs on top, clients with mods such as OptiFine,
-=======
-Not tested yet: the versions the table says so of (under way), 1.16.2, 1.16.3 and 1.21 with blocks (they share a pack with 1.16.5 and 1.21.1), a failed download in a real client, a player's own packs on top, clients with mods such as OptiFine,
->>>>>>> origin/main
+Not tested yet: 1.16.2, 1.16.3 and 1.21 with blocks (they share a pack with 1.16.5 and 1.21.1), a player's own packs on top, clients with mods such as OptiFine,
 and a server in online mode.
 
 Known gaps:
