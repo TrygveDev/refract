@@ -190,23 +190,6 @@ pub fn skip_particle(ids: Ids, r: mut Reader) ! Error {
     try data_of(ids, id, mut r, mut gone)
 }
 
-/// Copies a sound event: an inline one as it is, a registry one mapped.
-pub fn sound(ids: Ids, r: mut Reader, w: mut Writer) ! Error {
-    try check(ids)
-    let id = try r.varint()
-    if id == 0 {
-        w.varint(0)
-        w.string(try r.string(MAX_STRING), MAX_STRING)
-        let ranged = try r.present()
-        w.present(ranged)
-        if ranged {
-            try r.copy_to(mut w, 4usize)
-        }
-        return
-    }
-    w.varint(1 + (try ids.sound(id - 1)))
-}
-
 /// Pose `p` of `ids.from` in `ids.to` (`Pose`, the enum's own number): 1.20.3 added `SLIDING`,
 /// `SHOOTING` and `INHALING` (15 to 17) for the breeze. They are standing (0) for 1.20.2, whose
 /// client reads the number straight out of the enum's values (`FriendlyByteBuf.readEnum`) and
@@ -505,24 +488,6 @@ fn an_item_moves_down_with_its_id_and_nbt_form() ! Error {
     var out = Writer.new()
     try slot(up, mut named, mut out)
     assert(out.into_bytes() == [1, 1, 64, 0x0A, 0x00, 0x00, 0x01, 0x00, 0x01, 0x61, 0x01, 0x00])
-}
-
-@test
-fn a_registry_sound_is_mapped_and_an_inline_one_kept() ! Error {
-    let ids = try Ids.between(765, 764)
-    // `entity.generic.explode`: registry ID 546 in 1.20.4 and 517 in 1.20.2 (registry reports;
-    // the 1.20.4 list has 29 new sounds before it), so 547 and 518 on the wire.
-    var r = Reader.new([0xA3, 0x04])
-    var w = Writer.new()
-    try sound(ids, mut r, mut w)
-    let bytes = w.into_bytes()
-    var back = Reader.new(bytes)
-    let id = try back.varint()
-    assert(id == 518, "{id}")
-    var inline = Reader.new([0, 1, 0x61, 1, 0x40, 0, 0, 0])
-    var out = Writer.new()
-    try sound(ids, mut inline, mut out)
-    assert(out.into_bytes() == [0, 1, 0x61, 1, 0x40, 0, 0, 0])
 }
 
 @test

@@ -492,6 +492,61 @@ fn particles_take_1_20_4_options() {
 }
 
 @test
+fn an_explosion_names_its_sound() {
+    var t = translator(State.Play)
+    for (id, name) in [(576, "minecraft:entity.generic.explode"), (198, "minecraft:entity.breeze.wind_burst"), (1526, "minecraft:entity.wind_charge.wind_burst")] {
+        assert(down(mut t, State.Play, "explosion", blast(id)) == [named_blast(name)], "{name}")
+    }
+    // entity.dragon_fireball.explode (470, 440 in 1.20.4) has a packet of its own.
+    var apart = Writer.new()
+    apart.varint(441)
+    apart.varint(4)
+    apart.i32(8)
+    apart.i32(-16)
+    apart.i32(28)
+    apart.f32(4.0)
+    apart.f32(0.7)
+    apart.i64(0)
+    let both = down(mut t, State.Play, "explosion", blast(470))
+    assert(both.len() == 2usize and both.contains(play("sound_effect", apart)) and both.contains(named_blast("minecraft:intentionally_empty")), "{both}")
+}
+
+// 1.20.6's explosion with the sound `id`, and particles explosion (22) and explosion_emitter (21).
+fn blast(id: i32) -> Writer {
+    var w = blast_head()
+    w.varint(22)
+    w.varint(21)
+    w.varint(id + 1)
+    return w
+}
+
+// The same one of 1.20.4, whose particles are one number higher.
+fn named_blast(name: str) -> String {
+    var w = blast_head()
+    w.varint(23)
+    w.varint(22)
+    w.string(name, 32767)
+    w.present(false)
+    return play("explosion", w)
+}
+
+// At 1, -2, 3.5 with one block, no knockback and interaction 0.
+fn blast_head() -> Writer {
+    var w = Writer.new()
+    w.f64(1.0)
+    w.f64(-2.0)
+    w.f64(3.5)
+    w.f32(4.0)
+    w.varint(1)
+    w.raw([0, 1, 2])
+    w.f32(0.0)
+    w.f32(0.0)
+    w.f32(0.0)
+    w.varint(0)
+    return w
+}
+
+@test
 fn sounds_1_20_4_lacks_are_the_nearest_or_none() {
     var t = translator(State.Play)
     // entity.generic.explode (576) is 546, entity.armadillo.eat (54) entity.generic.eat (545); entity.armadillo.roll (60)

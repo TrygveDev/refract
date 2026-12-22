@@ -32,6 +32,12 @@ const components = version => minecraftData(version)?.protocol.types.SlotCompone
 for (const version of ['1.21.2', '1.21.3']) if (components(version)) components(version).custom_model_data = 'varint'
 if (components('26.1')) components('26.1').instrument = components('1.21.4').instrument
 
+// The sound of an explosion in 1.20.3 and 1.20.4 is a name, where minecraft-data has a number (`ClientboundExplodePacket` of the 1.20.4 jar).
+for (const version of ['1.20.3', '1.20.4']) {
+  const sound = minecraftData(version)?.protocol.play.toClient.types.packet_explosion[1].find(f => f.name === 'sound')
+  if (sound) sound.type = ['container', [{ name: 'soundName', type: 'string' }, { name: 'fixedRange', type: ['option', 'f32'] }]]
+}
+
 /** protocol -> game versions that speak it, oldest first. The last one is the newest. */
 export const RELEASES = new Map([
   [47, ['1.8', '1.8.1', '1.8.2', '1.8.3', '1.8.4', '1.8.5', '1.8.6', '1.8.7', '1.8.8', '1.8.9']],
