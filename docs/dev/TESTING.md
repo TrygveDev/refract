@@ -1016,8 +1016,12 @@ player's packets are in the log folder. The bots don't guess
 ahead as a client does. Instead each click is checked for the server's word on the two places a client may have
 changed by itself, and a click without it is a block that stays wrong.
 
+A case that differs is played once more at the end, by at most eight players, and told only if it differs again: when the machine stands still
+for some seconds, a hundred answers come too late. `<protocol>-once.json` in the log folder has those that differed only the first time. The same
+case there in every run is worth a look.
+
 What is left out, as it isn't a fault: a second click that meets another side of the block just placed, because the
-stand-in has another form there (the log says how many), what lies around from the click before, the light a daylight
+stand-in has another form there (the log says how many), where a dragon egg jumps to, what lies around from the click before, the light a daylight
 detector measures and the age a vine starts with. A block an old client can't point at at all, such as water, is
 only told if a click does something to it on 26.4.1.
 
