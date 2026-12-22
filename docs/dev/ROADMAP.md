@@ -130,9 +130,9 @@ out. All *read in the client's files* unless it says otherwise.
 
 ### Interface
 
-- **Sounds**: some newer sounds have a poor stand-in, and deepslate, copper and tuff are silent on clients without them. Stopping a
-  sound by name does nothing when an older client knows it by another. *Read in the tables.* A `sounds` stage is on the branch
-  `steps/stop-ui-sound`.
+- **Some sounds have a poor stand-in**: [SOUNDS](../SOUNDS.md) has them all. Deepslate, copper and tuff sound like stone where they
+  could be nearer, a baby cat and most kinds of wolf sound like any mob, and ice breaks like stone. 1.8's own table is made by hand and
+  misses 17 sounds that 1.8 has.
 - **Coordinates completed in a command are 64 too high** on 1.13 to 1.16.5. *Read in code.* It waits for command completion in Calcite.
 
 ### Joining and tags
@@ -148,8 +148,6 @@ out. All *read in the client's files* unless it says otherwise.
   `azalea_root_replaceable`. *Measured* in the packets, the effect in play is not known.
 - **Tags that hold a stand-in**: `mineable/pickaxe` has oak doors in it, `needs_stone_tool` something like it. `s768_769` and
   `s774_775` map their members without the check that `types.tags.members` makes. *Read in code.*
-- **Lines in the client's log**: `Unknown feature flag: minecraft:update_1_21` on 1.19.3 to 1.20.2, and `Received expired chat packet`
-  on 1.19. *Measured*, no effect seen.
 - **Newer clients on an older server** are not supported. Add routes as protocols appear beyond the server. The steps that lead up
   don't make a general implementation.
 - **Many players at once**: joins at the same moment, memory per player and frame times during heavy play are not measured.
@@ -171,7 +169,7 @@ out. All *read in the client's files* unless it says otherwise.
   ([Behind Velocity](TESTING.md#behind-velocity)).
 - **CI** runs no survival session.
 - **Scenes not run in Mojang's own client** ([REAL_CLIENTS](REAL_CLIENTS.md)): a camel on 1.18.2, a mooshroom on 1.21.1, a small salmon
-  on 1.21.3, the scoreboard and `stopsound` for `ui`.
+  on 1.21.3, the scoreboard.
 
 ## Translation and multiplayer checks
 
