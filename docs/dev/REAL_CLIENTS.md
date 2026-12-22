@@ -51,7 +51,8 @@ where that is `0 -60 0`. The world is flat, and the player is in survival mode.
 | `{"stand": [0.5, 0, 0.5], "look": [2.5, 0.5, 0.5]}` | Puts the player there, looking at that point. |
 | `{"left": 3000}`, `{"right": 80}` | Holds a mouse button for so many milliseconds. |
 | `{"key": "e"}`, `{"hold": "w", "ms": 800}` | Presses or holds a key, by its X name (`Escape`, `F5`, `space`). |
-| `{"click": "chest", "slot": {"chest": 0}}` | Clicks a slot of the open window: `chest` or `inventory`, and `chest`, `main` or `hotbar` with a number from 0. |
+| `{"click": "chest", "slot": {"chest": 0}}` | Clicks a slot of the open window: `chest` or `inventory`, and `chest`, `main` or `hotbar` with a number from 0. `"button": 3` is the right button, `"times": 2` a double click, and `"held": "shift"` keeps that key down meanwhile. |
+| `{"drag": "inventory", "slots": [{"main": 0}, {"main": 1}]}` | Holds the button while the pointer goes over the slots, which spreads what it carries. |
 | `{"say": "hello"}` | Says it in chat. |
 | `{"wait": 1000}`, `{"shot": "name"}` | Waits; takes a picture. |
 | `{"expect": "block 2 -60 0 minecraft:air"}` | Asks the server `execute if ...` and fails if it says no. |

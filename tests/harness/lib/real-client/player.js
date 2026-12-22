@@ -124,13 +124,34 @@ export function makePlayer ({ client, server, display, shotsDir, report, log }) 
       }
       if (wrong.length) throw new Error(`the client and the server disagree: ${wrong.join(', ')}`)
     },
-    /** Clicks a slot of the open window. */
-    async click (screen, slot, button = 1, options) {
+    /** Clicks a slot of the open window: `times` times in a row, with the key `held` down. */
+    async click (screen, slot, button = 1, { held, times = 1, ...options } = {}) {
       display.pointer(...slotPoint(display, screen, slot, options))
       await sleep(200)
+      if (held) display.keyDown(held)
+      try {
+        for (let n = 0; n < times; n++) {
+          if (n) await sleep(50)
+          display.buttonDown(button)
+          await sleep(n || times > 1 ? 40 : 80)
+          display.buttonUp(button)
+        }
+      } finally { if (held) display.keyUp(held) }
+      await sleep(400)
+    },
+    /** Holds a mouse button while the pointer goes over `slots`, which spreads what it carries. */
+    async drag (screen, slots, button = 1, options) {
+      const [first, ...rest] = slots.map(slot => slotPoint(display, screen, slot, options))
+      display.pointer(...first)
+      await sleep(200)
       display.buttonDown(button)
-      await sleep(80)
-      display.buttonUp(button)
+      try {
+        for (const point of rest) {
+          await sleep(120)
+          display.pointer(...point)
+        }
+        await sleep(120)
+      } finally { display.buttonUp(button) }
       await sleep(400)
     },
 
