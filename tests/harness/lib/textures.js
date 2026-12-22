@@ -12,7 +12,7 @@ import { isState, looksOf, stateId } from './block-looks.js'
 import { repoRoot } from './paths.js'
 import { portsFor } from './ports.js'
 import { onCleanup } from './proc.js'
-import { besideOwn, looksIntoOwn, ownPack, packFor, serveOwn } from './real-client/packs.js'
+import { JOINED, besideOwn, looksIntoOwn, ownPack, packFor, serveOwn } from './real-client/packs.js'
 import { faultLines } from './survival/diagnostics.js'
 import { MineflayerDriver } from './survival/driver-mineflayer.js'
 import { ModernDriver } from './survival/driver-modern.js'
@@ -842,7 +842,7 @@ export async function runTextures ({ protocol, task, plugin, calcite, logDir, lo
     try {
       const [first, yes, no, failed] = await withServer('joined', options, async (go, backend) => {
         const visits = [await go(null, 1)]
-        if (!await until(() => backend.proc.lines.some(l => /own resource pack and the newer textures in one/.test(l)), 30000)) visits[0].report.problems.push('no pack of both was made')
+        if (!await until(() => backend.proc.lines.some(l => JOINED.test(l)), 30000)) visits[0].report.problems.push('no pack of both was made')
         for (const answer of ['yes', 'no', 'failed']) visits.push(await go(answer))
         const { url } = visits[1].report.pack ?? {}
         if (url) {

@@ -9,8 +9,8 @@ import { startCalcite } from '../lib/backend.js'
 import { cli, run, writeJson } from '../lib/cli.js'
 import { cacheRoot, repoRoot } from '../lib/paths.js'
 import { portsFor, taskFrom } from '../lib/ports.js'
-import { ownPack, serveOwn } from '../lib/real-client/packs.js'
-import { MineflayerDriver } from '../lib/survival/driver-mineflayer.js'
+import { visit } from '../lib/pack-visitor.js'
+import { JOINED, READY, ownPack, serveOwn } from '../lib/real-client/packs.js'
 import { ServerView } from '../lib/survival/server.js'
 import { until } from '../lib/textures.js'
 import { toProtocol } from '../lib/versions.js'
@@ -65,22 +65,10 @@ run(async () => {
       pluginConfig: 'newer_textures_joined_mb = 15\nnewer_textures_1_8 = true\n'
     })
     const row = { size }
-    const join = async name => {
-      const report = { parseErrors: [], handlerErrors: [] }
-      const bot = new MineflayerDriver({ port: ports.backend, protocol, username: name, report, log: () => {} })
-      const started = Date.now()
-      const joined = bot.connect(45000)
-      const offered = []
-      bot.wire.on(protocol < 765 ? 'resource_pack_send' : 'add_resource_pack', offer => {
-        offered.push(offer.url)
-        for (const result of [3, 0]) bot.wire.write('resource_pack_receive', { hash: offer.hash, uuid: offer.uuid, result })
-      })
-      await joined
-      return { bot, offered, ms: Date.now() - started }
-    }
+    const join = name => visit({ port: ports.backend, protocol, name })
     const lineWith = re => until(() => server.proc.lines.find(l => re.test(l)), 60000)
     try {
-      if (!await lineWith(/Newer textures are ready/)) throw new Error('the plugin made no packs')
+      if (!await lineWith(READY)) throw new Error('the plugin made no packs')
       const view = new ServerView(server, 'Plays')
       const ticks = async () => (await view.ask('tick query')).join(' ')
       // How long the console waits for an answer while `during` goes on, and the ticks of that time.
@@ -98,7 +86,7 @@ run(async () => {
       const first = await join('Plays')
       const began = Date.now()
       row.making = await measured(async () => {
-        if (!await lineWith(/own resource pack and the newer textures in one/)) throw new Error('no pack of both was made')
+        if (!await lineWith(JOINED)) throw new Error('no pack of both was made')
         return { ms: Date.now() - began }
       })
       const second = await join('Second')
