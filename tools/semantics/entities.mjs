@@ -27,6 +27,13 @@ const oldType = n => OLD_TYPES[n] !== undefined ? OLD_TYPES[n] : n.replace(/(?<!
 // Boxes a constructor doesn't set with two constants: a multiple of another one, or a method that
 // also runs when the entity's kind changes. The rest without a box have the base class's.
 const OLD_BOXES = {
+  // Twice its radius, which is 3 for a lingering potion's.
+  area_effect_cloud: () => [6, 0.5],
+  // 1.13 hands a fireball's to the class above in the call to its constructor.
+  dragon_fireball: () => [1, 1],
+  fireball: () => [1, 1],
+  small_fireball: () => [0.3125, 0.3125],
+  wither_skull: () => [0.3125, 0.3125],
   // Never in the old jars' registers.
   fishing_bobber: () => [0.25, 0.25],
   elder_guardian: () => [1.9975, 1.9975],

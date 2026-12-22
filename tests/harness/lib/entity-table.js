@@ -12,7 +12,7 @@ import { casesFor } from './semantic-cases.js'
 import { runInGame, TO_CLIENT } from './semantic-prelude.js'
 import { spawnPacket, sweepMetadata } from './semantic-metadata.js'
 import { entityFields, entityTypes, oldBox, registry } from './semantics.js'
-import { draws, KINDS, SEEN, SLOTS, UNSEEN, WEARS, WORN } from './entity-looks.js'
+import { draws, KINDS, KNOWN, SEEN, SLOTS, UNSEEN, WEARS, WORN } from './entity-looks.js'
 
 const minecraftData = createRequire(import.meta.url)('minecraft-data')
 export const NEWEST = PROTOCOLS.at(-1)
@@ -21,9 +21,12 @@ export const NEWEST = PROTOCOLS.at(-1)
 export const FITS = 1.35
 
 const boxes = new Map()
-/** The hit box of an entity type in a version as `[width, height]`. */
+// Of size 1. minecraft-data has the largest one's up to 1.20.4.
+const SLIMES = { magma_cube: [0.52, 0.52], slime: [0.52, 0.52] }
+/** The hit box of an entity type in a version as `[width, height]`. A slime's is that of size 1. */
 export function box (type, protocol) {
   if (protocol < 477) return oldBox(type, protocol)
+  if (type in SLIMES) return SLIMES[type]
   if (!boxes.has(protocol)) {
     const file = path.join(repoRoot(), 'data', 'supplement', 'pc', RELEASES.get(protocol).at(-1), 'entities.json')
     const list = fs.existsSync(file) ? JSON.parse(fs.readFileSync(file)) : minecraftData(loadVersion(protocol).gameVersion).entitiesArray
@@ -73,6 +76,17 @@ async function wearing (xlate, from, to) {
   return out
 }
 
+/**
+ * The problems of a row that a client could refuse, or that stopped a step: `{ field, text, known }`.
+ * Values that only changed on the way are not among them.
+ */
+export function refusals (row, protocol) {
+  return row.problems.filter(p => !/ value\S*: /.test(p)).map(text => {
+    const field = text.match(/^(\w[\w$]*\.\w+)=/)?.[1] ?? text.match(/, for (\S+)$/)?.[1] ?? null
+    return { field, text, known: KNOWN.findIndex(k => (k.type?.test(row.type) || field && k.about?.test(field)) && protocol >= k.clients[0] && protocol <= k.clients[1]) }
+  })
+}
+
 /** The table's rows for one client: `[{ type, as, itself, spawned, named, box, real, lost, problems }]`,
  * with `lost` as `{ young, kind, shows, does: [{ field, has }], wears: [slot] }`. */
 export async function clientRows (xlate, protocol) {
@@ -81,7 +95,8 @@ export async function clientRows (xlate, protocol) {
   const worn = await wearing(xlate, from, to)
   return rows.map(r => {
     const lost = {}
-    for (const { field, has } of r.lost.filter(l => !l.instead.length)) {
+    const unread = new Set(refusals(r, protocol).filter(p => p.known >= 0).map(p => p.field))
+    for (const { field, has } of r.lost.filter(l => !l.instead.length && !(l.has && unread.has(l.field)))) {
       const kind = group(field)
       if (kind) (lost[kind] ??= []).push({ field, has })
       else if (!UNSEEN.some(u => u.test(field))) throw new Error(`${field} is in neither list of lib/entity-looks.js`)

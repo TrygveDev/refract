@@ -29,13 +29,23 @@ export const SEEN = {
     'Piglin.is_charging_crossbow': 'loading a crossbow', 'Piglin.is_dancing': 'dancing', 'Pillager.is_charging_crossbow': 'loading a crossbow', 'PolarBear.standing': 'standing up',
     'PrimedTnt.fuse': 'fuse', 'Pufferfish.puff_state': 'puffing up', 'Raider.is_celebrating': 'celebrating', 'Shulker.attach_face': 'side it hangs on', 'Shulker.peek': 'opening',
     'Sniffer.state': 'sniffing and digging', 'SpellcasterIllager.spell_casting': 'casting', 'Strider.suffocating': 'shivering', 'TamableAnimal.flags': 'sitting and tame',
-    'Vex.flags': 'charging', 'Warden.client_anger_level': 'heartbeat', 'Wolf.anger_end_time': 'anger', 'Zombie.drowned_conversion': 'shaking before it turns', 'Zombie.frostbite_conversion': 'shaking before it turns'
+    'Vex.flags': 'charging', 'Warden.client_anger_level': 'heartbeat', 'Wolf.anger_end_time': 'anger', 'Zombie.drowned_conversion': 'shaking before it is a drowned', 'Zombie.frostbite_conversion': 'shaking before it is a frostbite'
   }
 }
 
-/** Data the client's own entity has a place for and does not get, and why. */
-export const KNOWN = {
-}
+/**
+ * Data that looks as if a client would refuse it and is right, by its field or its entity, with the first and last client it is
+ * seen on. Anything else of the kind fails the check, and so does an entry that is no longer needed.
+ */
+export const KNOWN = [
+  { type: /^(fishing_bobber|lightning_bolt)$/, clients: [47, 490], why: 'The jars before 1.14.4 have no register that ties these two to a class, so the tables have no data to compare with.' },
+  { about: /^Allay\.(dancing|can_duplicate)$/, clients: [759, 759], why: 'The 1.19 allay lacks both, and a client up to 1.19.2 skips an index its entity does not have (`SynchedEntityData.assignValues`).' },
+  { about: /^ThrowableItemProjectile\.item_stack$/, clients: [107, 110], why: 'As the servers of 1.9 did. The client skips the index and takes the colour from the item in the spawn.' },
+  { about: /^(Cat|Frog|Painting)\.(painting_)?variant$/, clients: [759, 759], why: 'minecraft-data 1.19 cannot read these variants. The 1.19.2 jar takes the plain ID we send.' },
+  { about: /^Wolf\.variant$/, clients: [766, 766], why: 'minecraft-data 1.20.5 takes the variant for a holder. A capture of a 1.20.6 server has the plain ID.' },
+  { about: /^AreaEffectCloud\.particle$/, clients: [759, 765], why: 'minecraft-data cannot read a vibration that follows an entity, nor the data of any particle on 1.20.4.' },
+  { about: /^Painting\.painting_variant$/, clients: [47, 777], why: 'The sweep makes up a painting that is in no registry, and our 26.4.1 protocol data writes its size as two ints where the jar has varints. Paintings of the registry arrive.' }
+]
 
 /** Fields that change nothing a player sees, or only on a client that has them. */
 export const UNSEEN = [
