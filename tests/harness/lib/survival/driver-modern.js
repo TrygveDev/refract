@@ -18,8 +18,9 @@ import { shownText } from './text.js'
 const AIR = new Set(['air', 'cave_air', 'void_air'])
 const GROUND = { onGround: true, hasHorizontalCollision: false }
 const EMPTY = { itemCount: 0 }
-// Only plain stacks: the components of others are left out, so the server corrects those.
+// Only plain stacks. The checksums of others' components are left out.
 const hashed = s => isEmpty(s) ? null : { itemId: s.itemId, itemCount: s.itemCount, components: [], removeComponents: [] }
+const plain = s => isEmpty(s) || !(s.components?.length || s.removeComponents?.length)
 
 /**
  * Milliseconds to break a block by vanilla's formula, with the hand or an iron tool of kind `tool`
@@ -275,8 +276,11 @@ export class ModernDriver {
       else this.inventory[n] = stack ?? EMPTY
     }
     this.carried = next.cursor ?? EMPTY
+    // Mojang's client sends checksums the server finds right. This one can't, and what the server sends for it can
+    // come after the stack was put down, so it asks for the whole window (no server has state -1).
+    const checked = [this.carried, ...Object.values(next.slots)].every(plain)
     this.write('window_click', {
-      windowId: screen?.id ?? 0, stateId: screen?.stateId ?? this.stateId, slot, mouseButton: button, mode,
+      windowId: screen?.id ?? 0, stateId: checked ? screen?.stateId ?? this.stateId : -1, slot, mouseButton: button, mode,
       changedSlots: Object.entries(next.slots).map(([n, stack]) => ({ location: Number(n), item: hashed(stack) })),
       cursorItem: hashed(this.carried)
     })
