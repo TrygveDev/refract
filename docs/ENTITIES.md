@@ -19,27 +19,27 @@ if neither its width nor its height is more than 35 % off, so that aiming and hi
 
 | Client | Itself | Stand-in of its size | Stand-in of another size | Not shown |
 |---|---|---|---|---|
-| 1.8 to 1.8.9 | 71 | 66 | 25 | 1 |
-| 1.9 to 1.9.4 | 82 | 59 | 21 | 1 |
-| 1.10 to 1.10.2 | 85 | 60 | 17 | 1 |
-| 1.11 to 1.11.2 | 91 | 59 | 12 | 1 |
-| 1.12 to 1.12.2 | 93 | 57 | 12 | 1 |
-| 1.13 to 1.13.2 | 102 | 52 | 8 | 1 |
-| 1.14 to 1.14.4 | 108 | 47 | 7 | 1 |
-| 1.15 to 1.15.2 | 109 | 47 | 6 | 1 |
-| 1.16 to 1.16.1 | 113 | 43 | 6 | 1 |
-| 1.16.2 to 1.16.5 | 114 | 42 | 6 | 1 |
-| 1.17 to 1.18.2 | 119 | 38 | 5 | 1 |
-| 1.19 to 1.19.2 | 131 | 27 | 4 | 1 |
-| 1.19.3 | 134 | 26 | 2 | 1 |
-| 1.19.4 to 1.20.2 | 141 | 20 | 1 | 1 |
-| 1.20.3 to 1.20.4 | 143 | 18 | 1 | 1 |
-| 1.20.5 to 1.21.1 | 147 | 15 | 0 | 1 |
-| 1.21.2 to 1.21.5 | 150 | 12 | 0 | 1 |
-| 1.21.6 to 1.21.8 | 151 | 11 | 0 | 1 |
-| 1.21.9 to 1.21.10 | 153 | 9 | 0 | 1 |
-| 1.21.11 to 26.1.2 | 157 | 5 | 0 | 1 |
-| 26.2 | 158 | 4 | 0 | 1 |
+| 1.8 to 1.8.9 | 71 | 67 | 25 | 0 |
+| 1.9 to 1.9.4 | 82 | 60 | 21 | 0 |
+| 1.10 to 1.10.2 | 85 | 61 | 17 | 0 |
+| 1.11 to 1.11.2 | 91 | 60 | 12 | 0 |
+| 1.12 to 1.12.2 | 93 | 58 | 12 | 0 |
+| 1.13 to 1.13.2 | 102 | 53 | 8 | 0 |
+| 1.14 to 1.14.4 | 108 | 48 | 7 | 0 |
+| 1.15 to 1.15.2 | 109 | 48 | 6 | 0 |
+| 1.16 to 1.16.1 | 113 | 44 | 6 | 0 |
+| 1.16.2 to 1.16.5 | 114 | 43 | 6 | 0 |
+| 1.17 to 1.18.2 | 119 | 39 | 5 | 0 |
+| 1.19 to 1.19.2 | 131 | 28 | 4 | 0 |
+| 1.19.3 | 134 | 27 | 2 | 0 |
+| 1.19.4 to 1.20.2 | 141 | 21 | 1 | 0 |
+| 1.20.3 to 1.20.4 | 143 | 19 | 1 | 0 |
+| 1.20.5 to 1.21.1 | 147 | 16 | 0 | 0 |
+| 1.21.2 to 1.21.5 | 150 | 13 | 0 | 0 |
+| 1.21.6 to 1.21.8 | 151 | 12 | 0 | 0 |
+| 1.21.9 to 1.21.10 | 153 | 10 | 0 | 0 |
+| 1.21.11 to 26.1.2 | 157 | 6 | 0 | 0 |
+| 26.2 | 158 | 5 | 0 | 0 |
 | 26.3 | 161 | 2 | 0 | 0 |
 | 26.4 | 163 | 0 | 0 | 0 |
 
@@ -73,7 +73,7 @@ bold. **Name** says whether the player reads the real name when they aim at it, 
 | Cod | 0.5 × 0.3 | 1.13 | Silverfish (1.8 to 1.12.2) | yes |
 | Copper Golem | 0.49 × 0.98 | 1.21.9 | Bat (1.8 to 1.10.2); Vex (1.11 to 1.21.8) | yes |
 | Creaking | 0.9 × 2.7 | 1.21.2 | Skeleton, **0.6 × 1.95** (1.8 to 1.8.9); Skeleton, **0.6 × 1.99** (1.9 to 1.10.2); Wither Skeleton (1.11 to 1.21.1) | yes |
-| Cushion | 1 × 0.25 | 26.3 | **not shown** (1.8 to 26.2) |  |
+| Cushion | 1 × 0.25 | 26.3 | a Falling Block of a carpet in its color, a quarter as high and clicked a whole block high, with an invisible seat (1.8 to 1.19.3); a Block Display of a carpet in its color, four times as high as a carpet (1.19.4 to 26.2) |  |
 | Dark Oak Boat | 1.38 × 0.56 | 1.9 | Oak Boat (1.8 to 1.8.9) |  |
 | Dark Oak Boat with Chest | 1.38 × 0.56 | 1.19 | Oak Boat (1.8 to 1.18.2) | yes |
 | Dolphin | 0.9 × 0.6 | 1.13 | Squid, **0.95 × 0.95** (1.8 to 1.8.9); Squid (1.9 to 1.12.2) | yes |
@@ -221,6 +221,7 @@ These are themselves, but their game is older than the look or the behaviour, so
 | Cherry Boat with Chest | shaking over bubbles (1.8 to 1.12.2) |
 | Copper Golem | weathering, handling items, what it holds (1.8 to 1.21.8) |
 | Creaking | glowing eyes, falling apart (1.8 to 1.21.1) |
+| Cushion | three quarters of its height (1.8 to 1.19.3) |
 | Dark Oak Boat | shaking over bubbles (1.8 to 1.8.9) |
 | Dark Oak Boat with Chest | shaking over bubbles (1.8 to 1.12.2) |
 | Dolphin | baby (1.8 to 1.12.2) |
@@ -231,7 +232,7 @@ These are themselves, but their game is older than the look or the behaviour, so
 | Frostbite | shaking before it is a drowned (1.8 to 1.12.2); shaking before it is a frostbite (1.8 to 26.3) |
 | Glow Squid | baby, going dark when hit (1.8 to 1.16.5) |
 | Goat | missing horn (1.8 to 1.16.5) |
-| Happy Ghast | baby, harness (1.8 to 1.21.5) |
+| Happy Ghast | harness (1.8 to 1.21.5) |
 | Husk | kind, shaking before it is a drowned, shaking before it is a frostbite (1.8 to 1.9.4) |
 | Ice Ball | item (1.8 to 1.13.2) |
 | Illusioner | celebrating (1.8 to 1.11.2); casting (1.8 to 1.10.2); what it holds (1.11 to 1.11.2) |
@@ -327,3 +328,17 @@ and gliding.
 | sliding | 1.20.3 |
 | shooting | 1.20.3 |
 | inhaling | 1.20.3 |
+
+## Fighting
+
+The server decides every fight by the newest game's rules, for players on every version alike. Refract only translates. So the
+same blow does the same damage from 1.8 as from 26.4, and these differ from what an old game taught its players:
+
+- **A weapon charges between blows on 1.8 too**, and a quick second blow does little. 1.8 has no meter for it. A sword takes
+  about 0.6 seconds, an axe a second or more.
+- **Guarding with a sword doesn't help.** A shield does: 1.8 shows one as a sword, and holding the right button raises it. With
+  a shield in the off hand, the right button raises that one, whatever sword is in the main hand.
+- **A spear only hits from 2 to 3 blocks away** up to 1.21.10. It hits from 2 to 4.5, but the older game picks what
+  is within 3. Its charge is on [the page of items](ITEMS.md).
+- Critical hits, sweeps, the mace's fall, knockback, arrows, crossbows, tridents, wind charges, potions and the fishing rod do what they do in
+  the newest game, and other players see them.
