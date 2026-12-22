@@ -25,7 +25,7 @@
     {"shot":"what the player has done"},
     {"point":[-30,138]},{"wait":800},
     {"shot":"dropped: 25 birch planks, 20 dark oak logs, 40 oak planks, 35 wool"},
-    {"point":[0,162]},{"wait":600},{"point":[0,-72]},{"wait":600},
+    {"point":[40,162]},{"wait":600},{"point":[0,-72]},{"wait":600},
     {"command":"item replace entity {player} hotbar.7 with minecraft:red_wool 2"},
     {"wait":500},
     {"press":"ctrl"},{"key":"q"},{"release":"ctrl"},{"wait":200},
@@ -33,7 +33,7 @@
     {"wait":500},
     {"key":"Escape"},{"wait":600},{"point":[51,-48]},{"wait":1500},{"point":[-30,138]},{"wait":800},
     {"shot":"and 2 red wool more: 37 wool"},
-    {"point":[0,162]},{"wait":600},{"point":[0,-72]},{"wait":600},
+    {"point":[40,162]},{"wait":600},{"point":[0,-72]},{"wait":600},
     {"expect":"entity {player}"}
   ]
 }
