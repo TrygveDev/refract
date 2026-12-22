@@ -263,10 +263,10 @@ Told by the tool that digs it best. It decides how the block looks and how long 
 | `trial_spawner` | nothing special as pickaxe | `spawner` | 1.8 to 1.20.2 | Open |
 | `snow_brick_wall` | shovel as pickaxe | `diorite_wall` | 1.14 to 26.3 | Snow has no such shape then, and this is the whitest. |
 | `calibrated_sculk_sensor` | hoe as axe | `daylight_detector` | 1.8 to 1.19.4 | Open |
-| `sniffer_egg` | nothing special as axe | `*_mushroom_block` | 1.8 to 1.19.4 | Open |
+| `sniffer_egg` | nothing special as axe | `*_mushroom_block` | 1.8 to 1.19.4 | The block is shown as this too. It is at least as big as the real one, because the server puts a player back who walks into more than they see. |
 | `pink_wool_slab` | nothing special as axe | `birch_slab` | 1.8 to 1.19.3 | Wool has none then, and wood has them in the most colors. |
 | `pink_wool_stairs` | nothing special as axe | `birch_stairs` | 1.8 to 1.19.3 | Wool has none then, and wood has them in the most colors. |
-| `decorated_pot` | nothing special as pickaxe | `terracotta` | 1.8 to 1.19.3 | Open |
+| `decorated_pot` | nothing special as pickaxe | `terracotta` | 1.8 to 1.19.3 | The block is shown as this too. It is at least as big as the real one, because the server puts a player back who walks into more than they see. |
 | `yellow_wool_slab`, `lime_wool_slab` | nothing special as axe | `bamboo_slab` | 1.19.3 to 26.2 | Wool has none then, and wood has them in the most colors. |
 | `yellow_wool_stairs`, `lime_wool_stairs` | nothing special as axe | `bamboo_stairs` | 1.19.3 to 26.2 | Wool has none then, and wood has them in the most colors. |
 | `mangrove_roots` | axe as shovel | `dirt` | 1.8 to 1.18.2 | Open |
