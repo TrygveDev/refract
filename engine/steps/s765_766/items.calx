@@ -21,6 +21,7 @@ import std.json.{Json, parse}
 import std.nbt.{Tag}
 import steps.s340_393.items.{egg_mob}
 import steps.s765_766.store.{Store, named}
+import types.heads.{give_id}
 import types.inside.{Held}
 import types.json_text.{stored_json}
 import types.substitute.{rarity_color, has_enchantments, json_name, mark, stand_in, step_named}
@@ -912,6 +913,7 @@ fn profile(r: mut Reader) -> Tag ! Error {
     if props.len() > 0 {
         out.insert(String("Properties"), Tag.Compound(props))
     }
+    give_id(mut out)
     return Tag.Compound(out)
 }
 
