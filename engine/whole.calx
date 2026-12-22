@@ -432,23 +432,22 @@ pub fn number(stack: Parts) -> i64? {
 }
 
 // A stack can be a book of a hundred pages, so it goes eight bytes at a time. Each eight are mixed so that a
-// difference in any of them reaches all the bits, and what doesn't fill eight goes last, with zeros after it.
+// difference in any of them reaches all the bits, and what doesn't fill eight goes last, with zeros before it.
 fn hash(bytes: List<u8>) -> u64 {
     var h = 14695981039346656037u64 ^ u64(bytes.len())
     var at = 0usize
     while at + 8usize <= bytes.len() {
-        h = mixed(h ^ u64_le(bytes, at))
+        h = (h ^ u64_le(bytes, at)).wrapping_mul(MIX)
+        h ^= h >> 32
         at += 8usize
     }
     var rest = 0u64
     for b in bytes[at..] { rest = (rest << 8) | u64(b) }
-    return mixed(h ^ rest)
-}
-
-fn mixed(v: u64) -> u64 {
-    let h = v.wrapping_mul(0x9E3779B97F4A7C15)
+    h = (h ^ rest).wrapping_mul(MIX)
     return h ^ (h >> 32)
 }
+
+const MIX: u64 = 0x9E3779B97F4A7C15
 
 /// `stack` with its note.
 pub fn noted(stack: Parts, key: i64) -> Parts ! Error {
