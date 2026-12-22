@@ -24,8 +24,10 @@ export default {
     const { client, server, protocol } = ctx
     const pixels = new Uint8Array(128 * 128)
     const stop = listen(client, (name, d) => {
-      if (name !== 'map' || !d.columns) return
-      for (let i = 0; i < d.data.length; i++) pixels[d.x + i % d.columns + 128 * (d.y + Math.floor(i / d.columns))] = d.data[i]
+      // Some versions' data calls the byte signed, and a whole map is 128 columns wide.
+      const columns = (d.columns ?? 0) & 255
+      if (name !== 'map' || !columns) return
+      for (let i = 0; i < d.data.length; i++) pixels[d.x + i % columns + 128 * (d.y + Math.floor(i / columns))] = d.data[i]
     })
     // Two blocks deep, so that the row behind each does not shade it.
     const row = `${HOME.z + 5}`
