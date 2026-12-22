@@ -308,7 +308,7 @@ report has `client`, `server`, `stages` (each with `ok`, `ms`, `error`, `detail`
 
 ## Direct plugin sessions
 
-Build the [plugin](../../plugin/README.md) first. In `tests/harness`, set
+Build the [plugin](BUILDING.md) first. In `tests/harness`, set
 `REFRACT_CALCITE` to the host build with the connection heap, then run:
 
 ```sh
@@ -1051,7 +1051,7 @@ assets.
 
 ## Recording compatibility
 
-Use a server built with both changes in the [install guide](../../plugin/README.md).
+Use a server of the commit in [Building Refract](BUILDING.md), or a newer one.
 With the plugin built, the harness dependencies installed, `REF` set and
 `REFRACT_CALCITE` pointing to that executable, run the relevant probes.
 

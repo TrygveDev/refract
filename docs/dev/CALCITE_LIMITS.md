@@ -4,13 +4,13 @@ Refract is an in-process plugin for Calcite 26.4.1 (779). The release SDK and te
 are pinned to [3947633f](https://github.com/ellipog/calcite/commit/3947633f65b4e569dd16194a44567f8d00e2f08e). The original login wait bug
 was fixed in [Calcite #1296](https://github.com/ellipog/calcite/pull/1296).
 [Calcite #1329](https://github.com/ellipog/calcite/pull/1329) adds the per-connection heap
-used here and has merged. See the [install guide](../../plugin/README.md) for builds and login support.
+used here and has merged. See [Building Refract](BUILDING.md) for the builds.
 
 ## What the host controls
 
 - With [Calcite #1368](https://github.com/ellipog/calcite/pull/1368), the default policy
   grants the bundle in `plugins/` its requested `raw_packets` access unless denied.
-  See the [install guide](../../plugin/README.md) for strict mode and older builds.
+  See [the guide](../../plugin/README.md#servers-with-strict-trust) for strict mode.
 - A native instance is created lazily for each claimed connection. Its memory is bounded by
   the plugin heap limit per connection and the runtime has a finite number of heap slots.
   Treat concurrent player capacity as unmeasured. The heap is released on close, failure or
