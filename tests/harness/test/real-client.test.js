@@ -389,5 +389,6 @@ test('a visit says how long each stage and check took, and how much of it was wa
   await t.check('waits for something', async () => { let left = 1; await t.until('it', () => left-- === 0, 1000) })
   assert.deepEqual(report.checks.map(c => [c.ok, c.waitedMs]), [[true, 30], [true, 0]])
   assert.ok(report.checks[0].ms >= 25 && report.checks[1].ms >= 90)
-  assert.match(timesInWords(report), /^the server 1\.5 s, the scenes 0\.2 s\. the longest checks: waits for something 0\.1 s \(0\.0 s of it fixed waits\), waits .*\. fixed waits in all checks: 0\.0 s\.$/)
+  const checks = [{ name: 'waits', ms: 31, waitedMs: 30 }, { name: 'waits for something', ms: 104, waitedMs: 0 }]
+  assert.equal(timesInWords({ stages, checks }), 'the server 1.5 s, the scenes 0.2 s. the longest checks: waits for something 0.1 s (0.0 s of it fixed waits), waits 0.0 s (0.0 s of it fixed waits). fixed waits in all checks: 0.0 s.')
 })
