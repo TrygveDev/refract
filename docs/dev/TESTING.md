@@ -1415,7 +1415,7 @@ With `--secure-chat` the server asks for signed chat, as it does by default. Eac
 tell the player why it doesn't. With `--any-chat` the server doesn't ask for it, as the README tells an owner to set it. What each version says has to come through then, and the
 server's log has to mark it `[Not Secure]` through 1.19.2 and no later.
 
-All three run every night and in the round before a release. For a branch: `gh workflow run real-client.yml --ref <branch> -f versions=none -f control=false -f bots="online.js; online.js --secure-chat; online.js --any-chat"`. The last line says how long Refract's slowest
+`--every-way` does all three, one after the other, in two minutes and a half on GitHub. That is what runs every night and in the round before a release. For a branch: `node tests/harness/bin/bots.js online.js --every-way --github --machines 1`. The last line says how long Refract's slowest
 call took. All versions join the same server, one after the other. With four servers side by side, each still making its packs, the first login on one took 20.8 ms where Calcite allows 20, and the
 player was thrown out (run 51072922504).
 

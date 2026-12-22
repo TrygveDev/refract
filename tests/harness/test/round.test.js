@@ -70,6 +70,11 @@ test('a round is shared out over as many machines as it needs', () => {
   assert.deepEqual(stagesFor('use, dig'), ['dig', 'use'])
 })
 
+test('a program that counts checks says which failed', () => {
+  assert.deepEqual(outcome([{ ok: false, passed: 5, failed: ['FAIL  1.8.9 is thrown out'] }]), { ok: false, lines: ['FAIL  1.8.9 is thrown out'], counts: '5 checks passed' })
+  assert.deepEqual(outcome([{ ok: true, passed: 5, failed: [], ways: [] }, { ok: true, passed: 2, failed: [] }]), { ok: true, lines: [], counts: '7 checks passed' })
+})
+
 test('a red log says why without what passed', () => {
   const log = ['##[group]Run npm test', 'npm test', '##[endgroup]', '✔ one (1ms)', 'an older step', '##[group]Run node x', 'node x', 'shell: bash', '##[endgroup]', 'ok 1 - fine', '✖ two (3ms)', '  Expected 1', '##[error]two failed', '##[error]Process completed with exit code 1.', '##[group]Run after', 'cleaning'].map(l => `2026-12-22T22:04:29.1234567Z ${l}`).join('\n')
   assert.equal(why(log), 'two failed\n✖ two (3ms)\n  Expected 1')
