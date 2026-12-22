@@ -442,9 +442,11 @@ black against white. Most of those are blocks such as calcite, which 1.15 to 1.1
 | 1.16.5 | 50974390117 | 710 | 11 | The same |
 | 1.19.2 | 50974390117 | 534 | 1, the wind charge | The same, and the pot as in 26.4.1 |
 | 1.20.4 | 50971830103 | 374 | 0 | Leaves and the ominous bottle as in 26.4.1 |
-| 1.21.8 | 50974390117 | 270 | 0 | The statues have their antenna. The straws at the foot of the straw bed were the wrong way round, which is put right and not seen yet |
+| 1.21.3 | 50979986993 | 311 | 0 | The statues have their antenna and the straw bed its straws, as in 26.4.1 |
+| 1.21.4 | 50979986993 | 301 | 0 | The same |
+| 1.21.8 | 50979986993 | 270 | 0 | The same |
 
-Worn armor in Mojang's own 1.21.3, 1.21.4, 1.21.8 and 1.21.10 (run 50973608590, scene `worn.json`, each picture read): copper is
+Worn armor in Mojang's own 1.21.3, 1.21.4, 1.21.8 and 1.21.10 (run 50979986993, scene `worn.json`, each picture read): copper is
 copper on the player, in the player's own window, on armor stands, with a trim, and on a horse. Netherite is netherite on a horse. Iron, gold,
 chain, turtle, elytra and netherite on a stand look as they always did.
 
