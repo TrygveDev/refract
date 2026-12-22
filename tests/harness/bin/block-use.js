@@ -55,7 +55,7 @@ run(async () => {
     for (const held of HELD) {
       if (!what.includes(held ? 'tools' : 'hand')) continue
       // With something in the hand only what does something for 26.4.1 is worth the time.
-      const wanted = held && !own ? every.filter(b => known[`use ${b.block}${b.state}|${held}`]?.acts) : every
+      const wanted = held ? every.filter(b => (known[`use ${b.block}${b.state}|${held}`] ?? { acts: own }).acts) : every
       for (let n = 0; n < wanted.length; n += 4) rounds.push({ kind: 'use', held, blocks: wanted.slice(n, n + 4) })
     }
     log(`${gameVersionOf(protocol)}: ${rounds.length} rounds`)

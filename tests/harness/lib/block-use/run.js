@@ -74,7 +74,8 @@ const hangs = block => /(?:_hanging_sign|spore_blossom|^weeping_vines|^cave_vine
 
 class Player {
   constructor (world, n) {
-    Object.assign(this, world, { n, name: `Placer${n}`, home: { x: 8 + n % 4 * APART, y: Y, z: 8 + Math.floor(n / 4) * APART }, round: 0, seen: [], heard: [] })
+    const { wide } = world
+    Object.assign(this, world, { n, name: `Placer${n}`, home: { x: 8 + n % wide * APART, y: Y, z: 8 + Math.floor(n / wide) * APART }, round: 0, seen: [], heard: [] })
   }
 
   async join () {
@@ -142,6 +143,11 @@ class Player {
     for (const [pos, block] of blocks) this.command(`setblock ${at(pos)} minecraft:${block} strict`)
     this.held = held
     await this.give()
+    // The one who looks on is to have it too, or it would count as what the clicks did.
+    const mark = plus(this.home, 7, -1, 7)
+    const block = this.round % 2 ? 'stone' : 'dirt'
+    this.command(`setblock ${at(mark)} minecraft:${block}`)
+    if (!await this.until(() => names[this.watcher.world.changes.get(id(mark))] === block, 5000)) throw new Error('the one who looks on never saw the place')
     await sleep(120)
     this.touched = new Set()
   }
@@ -286,8 +292,8 @@ async function use (player, { held, blocks }) {
   player.remember()
   const out = []
   for (const t of targets) {
-    // An empty bucket, or no more of it: the next click is to be like the first.
-    if (held && (!player.count() || player.item() !== player.given)) await player.give()
+    // An empty bucket, which may look the same, or no more of it: the next click is to be like the first.
+    if (held && (/bucket|bottle/.test(held) || !player.count() || player.item() !== player.given)) await player.give()
     const boxes = player.outline(t.pos)
     const click = await player.click(boxes.length ? middle(t.pos, boxes) : null)
     out.push({ key: t.key, side: t.side, start: turned(names[player.before.get(id(t.pos))] ?? '', t.side), click })
@@ -330,7 +336,9 @@ export async function runBlockUse ({ protocol, rounds, players = 8, plugin, calc
     if (latency) relay = await slowRelay({ port: ports.spare[0], target: backend.port, rtt: latency })
     await watcher.connect(60000)
     backend.command('gamemode spectator Watcher')
-    backend.command(`tp Watcher 32.5 ${Y + 12} 17.5`)
+    // In a square, so that the one who looks on sees all of them.
+    const wide = Math.ceil(Math.sqrt(players))
+    backend.command(`tp Watcher ${wide * APART / 2} ${Y + 12} ${wide * APART / 2}`)
     const seen = watcher.observe
     watcher.observe = (name, p) => {
       const own = place => { for (const a of all) if (Math.abs(place.x - a.home.x) <= 5 && Math.abs(place.z - a.home.z) <= 5) a.touched?.add(id(place)) }
@@ -338,7 +346,7 @@ export async function runBlockUse ({ protocol, rounds, players = 8, plugin, calc
       if (name === 'multi_block_change') for (const n of p.records) own({ x: p.chunkCoordinates.x * 16 + ((n >> 8) & 15), y: p.chunkCoordinates.y * 16 + (n & 15), z: p.chunkCoordinates.z * 16 + ((n >> 4) & 15) })
       return seen.call(watcher, name, p)
     }
-    for (let n = 0; n < players; n++) all.push(new Player({ protocol, port: relay?.port ?? backend.port, logDir, report, log, command: backend.command, watcher, facts, latency }, n))
+    for (let n = 0; n < players; n++) all.push(new Player({ protocol, port: relay?.port ?? backend.port, logDir, report, log, command: backend.command, watcher, facts, latency, wide }, n))
     for (const p of all) await p.join()
     const waiting = [...rounds]
     let done = 0
