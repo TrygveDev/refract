@@ -16,7 +16,7 @@ stacks that don't come back whole when a creative player moves them.
 
 | Version | Not in that game | Broken | Another kind | Block or item | Held back | Used another way | Stack size | Durability | Material | Known word in English | Changed on the way back |
 |---|---|---|---|---|---|---|---|---|---|---|---|
-| 1.8 to 1.8.9 | 1134 | 0 | 160 | 106 | 0 | 30 | 51 | 1 | 131 | 2 | 0 of 31000 |
+| 1.8 to 1.8.9 | 1135 | 0 | 160 | 106 | 0 | 30 | 51 | 1 | 131 | 2 | 0 of 31000 |
 | 1.9 | 1097 | 0 | 149 | 97 | 0 | 29 | 51 | 1 | 137 | 3 | 0 of 31000 |
 | 1.9.1 | 1097 | 0 | 149 | 97 | 0 | 29 | 51 | 1 | 137 | 3 | 0 of 31000 |
 | 1.9.2 | 1097 | 0 | 149 | 97 | 0 | 29 | 51 | 1 | 137 | 3 | 0 of 31000 |
