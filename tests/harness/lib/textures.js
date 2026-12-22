@@ -308,12 +308,12 @@ async function wornItems (client, server, report, hides) {
   }
 }
 
-// `plain` holds the items and blocks that keep their usual look all the same.
-function expect (report, protocol, dressed, usual, plain = new Set()) {
+// `plain` has the items and the blocks that keep their usual look all the same. The two go by different files of the pack.
+function expect (report, protocol, dressed, usual, plain = { items: new Set(), blocks: new Set() }) {
   for (const row of SCENE) {
     const [block] = row
     const seen = report.blocks?.[block]
-    const why = dressed && !plain.has(block) ? dressedProblem(row, protocol, seen, usual.blocks[block]) : seen === usual.blocks[block] ? null : `expected ${usual.blocks[block]}`
+    const why = dressed && !plain.blocks.has(block) ? dressedProblem(row, protocol, seen, usual.blocks[block]) : seen === usual.blocks[block] ? null : `expected ${usual.blocks[block]}`
     if (why) report.problems.push(`${block} shows as ${seen}, ${why}`)
   }
   // Without its look a newer block is what it usually is, and with it the real one mustn't show the same.
@@ -327,10 +327,10 @@ function expect (report, protocol, dressed, usual, plain = new Set()) {
     if (look ? one === other : one !== usual.lent[pair][0]) report.problems.push(`${newer} shows as ${one}, and ${real} as ${other}`)
   }
   // The server's own pack changes one file, and that is no reason to hide the rest.
-  if (dressed && kept < (plain.size ? lent.length / 2 : lent.length)) report.problems.push(`only ${kept} of ${lent.length} blocks have their look`)
+  if (dressed && kept < (plain.blocks.size + plain.items.size ? lent.length / 2 : lent.length)) report.problems.push(`only ${kept} of ${lent.length} blocks have their look`)
   for (const row of ITEMS) {
     const [item] = row
-    const want = dressed && !plain.has(item) ? dressedItem(row, protocol, usual.items[item]) : usual.items[item]
+    const want = dressed && !plain.items.has(item) ? dressedItem(row, protocol, usual.items[item]) : usual.items[item]
     for (const when of ['items', 'moved']) {
       const seen = report[when]?.[item]
       if (want instanceof RegExp ? !want.test(seen) : seen !== want) report.problems.push(`${item} (${when}) shows as ${seen}, expected ${want}`)
@@ -913,6 +913,8 @@ export async function runTextures ({ protocol, task, plugin, calcite, logDir, lo
   const nowhere = { 'resource-pack': OWN, 'resource-pack-sha1': '0'.repeat(40) }
   const looks = looksOf(protocol)
   const goesAs = block => looks.has(stateId(block)) ? stateText(looks.get(stateId(block))).split('[')[0] : null
+  // The blocks of the scene that go as `block`, whose files the server's own pack changes.
+  const changed = block => new Set(SCENE.map(row => row[0]).filter(name => goesAs(name) === block))
   if (!looksIntoOwn(pack)) await withOwn('own', nowhere, besideOwn(pack))
   else {
     // The server's changes a stand-in and a block that Refract's needs. From 1.21.2 on an item with a look names a
@@ -920,7 +922,7 @@ export async function runTextures ({ protocol, task, plugin, calcite, logDir, lo
     const item = usual.items.copper_nugget
     const block = pack.states ? goesAs(LITTER[0]) : 'stone'
     const items = protocol < 768 ? ITEMS.map(row => row[0]).filter(name => usual.items[name] === item) : []
-    const plain = new Set([...items, ...SCENE.map(row => row[0]).filter(name => goesAs(name) === block)])
+    const plain = { items: new Set(items), blocks: changed(block) }
     if (!item) throw new Error(`a copper nugget is no stand-in on ${gameVersionOf(protocol)}`)
     const files = await serveOwn(ports.spare[0], ownPack(gameVersionOf(protocol), { items: [item], blocks: [block] }))
     try {
@@ -941,7 +943,7 @@ export async function runTextures ({ protocol, task, plugin, calcite, logDir, lo
     const item = protocol >= 477 ? usual.items.copper_nugget : byWear(protocol) ? 'stone_sword' : 'diamond'
     const block = goesAs(LITTER[0]) ?? 'stone'
     const items = protocol >= 477 ? ITEMS.map(row => row[0]).filter(name => usual.items[name] === item) : []
-    const plain = new Set([...items, ...SCENE.map(row => row[0]).filter(name => goesAs(name) === block)])
+    const plain = { items: new Set(items), blocks: changed(block) }
     const theirs = ownPack(gameVersionOf(protocol), { items: [item], blocks: [block] })
     const files = await serveOwn(ports.spare[0], theirs)
     const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'refract-joined-'))
