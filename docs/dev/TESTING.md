@@ -308,7 +308,7 @@ report has `client`, `server`, `stages` (each with `ok`, `ms`, `error`, `detail`
 
 ## Direct plugin sessions
 
-Build the [plugin](../../plugin/README.md) first. In `tests/harness`, set
+Build the [plugin](BUILDING.md) first. In `tests/harness`, set
 `REFRACT_CALCITE` to the host build with the connection heap, then run:
 
 ```sh
@@ -588,7 +588,7 @@ with the thirteen stages from `storage` on.
 | `window` | A number key swaps two stacks, and a log becomes four planks in the 2x2 grid. |
 | `guesses` | A client up to 1.16.5 has guessed three things wrong before a click. The answer to each kind of click, from the left button to a drag, puts all of them right, and the server has as many items as before. |
 | `crossing` | The server changes a stack just as the player clicks it, and the bot hears of it only after the click. Five kinds of click leave client and server with the same stacks. |
-| `fast-clicks` | Seven quick clicks, sent without waiting for the server's answers, leave no stack behind on the cursor. Nine tries with a plain stack and nine with a named one. The report has how often the cursor changed back on the way. |
+| `fast-clicks` | Seven quick clicks, sent without waiting for the server's answers, leave no stack behind on the cursor. Nine tries each with a plain stack, a named one and an item that clients up to 1.21.8 show as another one. The report has how often the cursor changed back on the way. |
 | `use` | Bread fills the food bar and one is used up; an axe loses one point for one log. |
 | `sneak` | The server and a second client see when the player sneaks and sprints, and when they stop. Sneaking places a block on a crafting table and a chest and opens neither; without it the table opens. The sneak key gets the player off a minecart, a boat and a horse, and they don't sneak afterwards. |
 | `fight` | A charged iron sword does 6 damage to a cow and sweeps 1 off the chicken beside it, three times, and the client is told that the cow was hurt. After a zombie's blow both sides have the same health and the player is pushed. A wind charge beside the player adds the same push to their motion as in the newest game. |
@@ -627,6 +627,8 @@ with the thirteen stages from `storage` on.
 | `stacks` | Fifteen stacks with all they carry: an enchanted, named and worn sword, a filled shulker box and bundle, potions, tipped arrows, books, trimmed armor, rockets, a loaded crossbow, netherite, a mace, wind charges and a goat horn. Each is taken, put down, shift-clicked, swapped with number keys and the off hand, split, dragged, collected with a double click, thrown out and picked up. The server's stack is the same afterwards to the last component. The report counts the clicks the server had to correct. |
 | `wearing` | Copper and netherite armor, a turtle helmet, elytra, trimmed and dyed armor, heads and a shield go on with the use button, by hand and with a shift click, and come off again. A helmet used with another one on changes places with it. A second client sees each of them on the player as it should, and sees them gone. |
 | `bundle` | A bundle in the player's own window takes in stone and logs with the button the client's version has for it, gives them back on a right click, also from the cursor, changes round with a stack from 1.17 on, and keeps what it holds as it is moved. |
+| `shelves` | Books go into all six spots of a chiselled bookshelf and out again, six kinds of item into a decorated pot that is then broken, and stacks are swapped on the three spots of a shelf, one at a time and all at once with power. On a version without the block the bot uses the item in hand as well, as that game does. Nothing is lost, doubled, thrown or eaten. |
+| `used-once` | 28 blocks that an older client has as another one are clicked with a pearl, a lava or water bucket, a snowball, a bow or food in the hand: once as a click that ends there, and once as the older game does it, which goes on and uses the item too. The player and the block are the same afterwards. Where a block takes no click, the item works. The same with a pearl in the other hand, and with mobs that take an item: an allay, an axolotl, a tadpole, a goat and a happy ghast. |
 | `creative` | A creative player moves stacks with a model, a stack size, colors, data of a plugin's own and more, and splits one. The server has them afterwards exactly as they were. |
 | `hoard` | A double chest of full shulker boxes with 27 more in the inventory opens five times in a row with every box in it. The player takes one out by hand, one with a shift click and one with a number key, and moves one in creative mode there and back: each is the same box with the same things in it. Then an ender chest of full boxes, a full box opened with boxes in the inventory, a hopper that fills an open chest, and a full box picked up from the ground. |
 | `mounts` | Horse, camel, pig, strider, boat, raft, minecart, happy ghast and nautilus: got on with a right click, ridden ahead by that version's own rules, and got off with the sneak key. The distance is the one the game's formulas give, and server and client have the mount in the same place. On 1.8 a horse and a camel also go where the player looks, the horse jumps as high as its jump strength says, and the camel dashes. Where the server moves the mount, the row says how long after the key the client sees it move. |
@@ -680,7 +682,8 @@ other ones to the game, so digging, placing and moving them is worth a second ru
 ### Playing with latency
 
 `--budget <ms>` lowers the time the server lets the plugin take for one packet, which is 20 ms on a normal server. With 5
-a packet that is slow here fails the run, before it throws out a player on a slower machine.
+a packet that is slow here fails the run, before it throws out a player on a slower machine. A server built from a Calcite with
+[#1465](https://github.com/ellipog/calcite/pull/1465) says which packet it was, for whom and how large, and the harness adds the name of an older client's.
 
 `--latency <ms>` puts a relay with that round trip between the client and the server. It is for
 `fast-clicks`, where a late answer can overtake the next click, and `teleport`, where moves are still on
@@ -1145,7 +1148,7 @@ assets.
 
 ## Recording compatibility
 
-Use a server built with both changes in the [install guide](../../plugin/README.md).
+Use a server of the commit in [Building Refract](BUILDING.md), or a newer one.
 With the plugin built, the harness dependencies installed, `REF` set and
 `REFRACT_CALCITE` pointing to that executable, run the relevant probes.
 
@@ -1175,6 +1178,9 @@ To import existing direct reports, pass their JSON paths in chronological order 
 Reports without a matching `announced` value for each client must be rerun.
 New reports record their installation mode. The importer rejects `explicit-grant`
 reports. For older reports, verify the install mode before importing.
+The last column of the page is Mojang's own client. Give the script the `report.json` of a [tour](REAL_CLIENTS.md),
+`client-<version>/<version>/refract/report.json` in the run's artifact. Only a tour that passed whole counts, and one that
+failed is written down as failed, so wait with a fault that is being mended.
 The chart summarizes recorded protocol results. It does not infer a pass from packet
 schema checks, a merged step, or the availability of a protocol number.
 
