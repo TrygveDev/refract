@@ -3,6 +3,7 @@ import fs from 'node:fs'
 import test from 'node:test'
 import { embedded, inputs, resolve, runs } from './build.js'
 import { CLIENTS, meta } from './clients.js'
+import { Files } from './files.js'
 import { faults } from './verify.js'
 
 const HERE = new URL('./', import.meta.url)
@@ -50,6 +51,19 @@ test('nothing of Mojang\'s is here, and it is fetched from them', () => {
 test('a game is told its own format, in the words it knows', () => {
   assert.deepEqual(Object.keys(meta(6).pack), ['pack_format', 'description'])
   assert.deepEqual(Object.keys(meta(69).pack), ['min_format', 'max_format', 'description'])
+})
+
+test('worn armor has the layers the game knows, in the file it reads', () => {
+  const jar = files => ({ files, has: f => f in files, list: at => Object.keys(files).filter(f => f.startsWith(at)), json: f => files[f] })
+  const copper = { layers: { humanoid: [{ texture: 'minecraft:copper' }], nautilus_body: [{ texture: 'minecraft:copper' }] } }
+  for (const [protocol, folder] of [[768, 'models/equipment'], [769, 'equipment']]) {
+    const files = new Files(jar({ 'equipment/copper.json': copper }), jar({ [`${folder}/iron.json`]: { layers: { humanoid: [] } } }), protocol)
+    assert.equal(files.equipment('copper', 'horse_body'), false)
+    assert.equal(files.files.size, 0)
+    assert.equal(files.equipment('copper', 'humanoid'), true)
+    assert.deepEqual([...files.files.keys()], [`assets/minecraft/${folder}/copper.json`, 'assets/minecraft/textures/entity/equipment/humanoid/copper.png'])
+    assert.deepEqual(files.files.get(`assets/minecraft/${folder}/copper.json`).json, { layers: { humanoid: [{ texture: 'minecraft:copper' }] } })
+  }
 })
 
 test('what a pack lacks is found', () => {

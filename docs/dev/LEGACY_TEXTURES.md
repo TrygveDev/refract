@@ -237,6 +237,16 @@ has the stand-in's own model again with one line more for each number. From 1.21
 The game colors some items by itself, such as leaves and spawn eggs, and draws others by code, such as
 shields. Where the stand-in is one of those, the item goes as another one, under its own name.
 
+What armor looks like on a player or a horse is another matter: the game goes by the item, so copper armor is iron armor as
+soon as someone puts it on. From 1.21.2 a stack can say it itself, in `equippable`, by the name of a file that lists a
+picture for each layer. The pack has the newest game's files for copper (up to 1.21.8) and for the horse's layer of
+netherite (up to 1.21.10) under their own names, with only the layers the game knows, because it drops a file with one it
+doesn't. The stand-in says `minecraft:copper`, and that comes off again too. Whatever else a server gives that look by
+name gets it as well.
+
+Up to 1.21.1 the look goes with the item and nothing in the stack changes it, except an armor trim, from 1.20 on. A trim
+that covers the whole piece could show copper there. It isn't done: a piece with a trim of its own could show only one of the two.
+
 **Blocks.** On 1.16.2 to 1.16.5 and 1.21 to 1.21.1 a tool finds which block goes on which carrier (section 3). On 1.8 to 1.8.9 there are three, chosen by hand: leaf
 litter with every facing and amount, a full block (moss) and a plant (torchflower).
 

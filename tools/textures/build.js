@@ -189,8 +189,9 @@ const how = protocol => protocol < 477 ? 0 : protocol < NAMED ? 1 : 2
 export function table (packs, sizes) {
   const named = new Map()
   for (const { items: list, protocols } of packs) {
-    for (const { id, name, as } of list) {
+    for (const { id, name, as, worn } of list) {
       const known = named.get(id) ?? { key: '', title: '' }
+      if (worn) known.worn = worn
       if (how(protocols[0]) === 2) known.key = name
       if (as) known.title = items.get(name).displayName
       if (known.key || known.title) named.set(id, known)
@@ -198,7 +199,11 @@ export function table (packs, sizes) {
   }
   const names = new Bytes().varint(named.size)
   let last = 0
-  for (const [id, { key, title }] of [...named].sort((a, b) => a[0] - b[0])) { names.varint(id - last).text(key).text(title); last = id }
+  for (const [id, { key, title, worn }] of [...named].sort((a, b) => a[0] - b[0])) {
+    names.varint(id - last).text(key).text(title).varint(worn ? worn[0] : 0)
+    if (worn) names.text(worn[1])
+    last = id
+  }
   const out = new Bytes()
   out.varint(packs.length)
   for (const [i, { protocols, items: list, states, turns = [] }] of packs.entries()) {
@@ -224,7 +229,7 @@ export function table (packs, sizes) {
     }
     out.varint(one.length).raw(one.done())
   }
-  const head = new Bytes().raw('RFLK').raw([2])
+  const head = new Bytes().raw('RFLK').raw([3])
   return head.u32(head.length + 4 + out.length).raw(out.done()).raw(names.done()).done()
 }
 

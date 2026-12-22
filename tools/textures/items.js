@@ -13,6 +13,9 @@ export const DEFINED = 769
 /** An item's `custom_model_data` is this plus its ID. */
 export const NUMBERS = 14000000
 
+// The parts of a set of armor: the slot each is worn in, as an `equippable` numbers them, and the layer it is drawn on.
+const PARTS = { boots: [1, 'humanoid'], leggings: [2, 'humanoid_leggings'], chestplate: [3, 'humanoid'], helmet: [4, 'humanoid'], horse_armor: [6, 'horse_body'] }
+
 // Items the game colors by itself, whatever model they have, up to 1.21.3 (`ItemColors`). A picture
 // that has its colors already would get them twice, so those go on another item.
 const COLORED = /^(vine|lily_pad|(short_|tall_)?grass|(large_)?fern|(oak|spruce|birch|jungle|acacia|dark_oak|mangrove)_leaves|leather_\w+)$/
@@ -44,6 +47,17 @@ function kept (files, name, base, model, definition) {
   return `refract:item/${name}`
 }
 
+/**
+ * How item `name` looks when worn, for a stack that says so itself: `[slot, equipment asset]`, or nothing. The asset gets
+ * its place in the pack.
+ */
+function worn (files, name) {
+  const [, asset, part] = /^(\w+?)_(boots|leggings|chestplate|helmet|horse_armor)$/.exec(name) ?? []
+  if (!part || files.protocol < NAMED) return
+  const [slot, layer] = PARTS[part]
+  return files.equipment(asset, layer) ? [slot, asset] : undefined
+}
+
 /** The one model of an item definition that shows best what the item is. */
 export function mainModel (model) {
   switch (bare(model.type)) {
@@ -63,8 +77,9 @@ function shown (select) {
 
 /**
  * Gives the items `missing` ([{ name, id, base }]) their look, puts what that takes in `files`, and
- * returns what the engine must know: [{ id, name, as }], the items with a look, and the item of 26.4 one
- * goes as where that isn't its usual stand-in. `named` gives the client's name for an item of 26.4.
+ * returns what the engine must know: [{ id, name, as, worn }], the items with a look, the item of 26.4 one
+ * goes as where that isn't its usual stand-in, and what `worn` says. `named` gives the client's name for an
+ * item of 26.4.
  */
 export function dressItems (files, missing, named) {
   const { newest, client, protocol } = files
@@ -74,7 +89,7 @@ export function dressItems (files, missing, named) {
     const definition = newest.json(`items/${name}.json`)
     if (protocol >= DEFINED) {
       define(files, name, definition)
-      out.push({ id, name })
+      out.push({ id, name, worn: worn(files, name) })
       continue
     }
     let model = shape(files, name, definition.model)
@@ -83,7 +98,7 @@ export function dressItems (files, missing, named) {
     const flat = !model.startsWith('refract:') && !resolve(newest, model).elements
     const other = uncolored(base, definition, flat)
     const shownAs = other ? named(other) : base
-    out.push({ id, name, ...(other && { as: other }) })
+    out.push({ id, name, ...(other && { as: other }), worn: worn(files, name) })
     if (protocol >= NAMED) {
       const own = `models/item/${name}.json`
       if (bare(model) !== `item/${name}`) files.put(`assets/minecraft/${own}`, text({ parent: model }))

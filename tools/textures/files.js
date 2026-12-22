@@ -27,6 +27,8 @@ export const SINCE = {
   sprites: 775,
   // "shade_direction_override" in place of "shade": false.
   shade: 777,
+  // What is worn is told in `equipment` and not in `models/equipment`.
+  equipment: 769,
   // How an item looks on a shelf: before 1.21.9 the name fails the whole definition.
   shelf: 773,
   // The darker copper of a copper trim on copper armor.
@@ -185,6 +187,21 @@ export class Files {
     this.files.set(`assets/minecraft/${file}`, edit(file, definitionEdits(source(this.newest, file), this.protocol)))
     for (const m of modelsOf(model)) this.model(m)
     for (const t of picturesOf(model)) this.picture(t)
+  }
+
+  /**
+   * What the armor `name` looks like when worn, from 1.21.2 on: a file that names a picture for each layer, such as
+   * a horse's. The client drops a file with a layer it doesn't know. Returns whether it knows `layer`.
+   */
+  equipment (name, layer) {
+    // Where the file is, and which files the client has there.
+    const at = (protocol, file) => `${protocol < SINCE.equipment ? 'models/' : ''}equipment/${file}`
+    const known = new Set(this.client.list(at(this.protocol, '')).flatMap(file => Object.keys(this.client.json(file).layers)))
+    if (!known.has(layer)) return false
+    const layers = Object.entries(this.newest.json(`equipment/${name}.json`).layers).filter(([key]) => known.has(key))
+    this.put(`assets/minecraft/${at(this.protocol, `${name}.json`)}`, text({ layers: Object.fromEntries(layers) }))
+    for (const [key, list] of layers) for (const { texture } of list) this.picture(`textures/entity/equipment/${key}/${bare(texture)}.png`)
+    return true
   }
 
   /** A picture that code draws with, such as a chest's. */

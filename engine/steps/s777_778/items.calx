@@ -117,6 +117,9 @@ impl Items {
             if let (c, body) = looks.model(item) {
                 patch.give(c, c, body)
             }
+            if let (c, body) = looks.worn(item) {
+                patch.give(c, c, body)
+            }
             if let (shown, name) = looks.goes_as(item) {
                 try patch.stand_for(self.maps.ids.from, item, Tag.String(name), named, kinds)
                 return try self.maps.item(shown)
@@ -135,6 +138,9 @@ impl Items {
         }
         let back = real ?? (try patch.settle(self.maps.ids, item, mapped, named, kinds))
         if let (c, body) = looks.model(back) {
+            patch.take_back(c, body)
+        }
+        if let (c, body) = looks.worn(back) {
             patch.take_back(c, body)
         }
         return back

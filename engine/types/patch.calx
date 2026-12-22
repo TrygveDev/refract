@@ -23,6 +23,7 @@ pub const CUSTOM_NAME: i32 = 6
 pub const ITEM_NAME: i32 = 9
 /// The components a resource pack picks a model by.
 pub const ITEM_MODEL: i32 = 10
+pub const EQUIPPABLE: i32 = 32
 pub const CUSTOM_MODEL_DATA: i32 = 17
 
 /// A component patch as it is written, with what a stand-in's mark and name need to know of it.
@@ -36,7 +37,7 @@ pub struct Patch {
     // `custom_data`'s own body starts.
     data: (usize, usize, usize)?
     names: List<(usize, usize)>
-    // `item_model` and `custom_model_data`, as `data`, behind their type. One the patch takes away
+    // `item_model`, `custom_model_data` and `equippable`, as `data`, behind their type. One the patch takes away
     // is there with an empty place.
     models: List<(i32, usize, usize, usize)> = []
     // The type of `damage` in the destination, and where it is, as `data`.
@@ -73,7 +74,7 @@ impl Patch {
             self.limit = some((start, inside, self.body.len()))
         } else if c == MAX_DAMAGE {
             self.own_uses = true
-        } else if c == CUSTOM_MODEL_DATA or c == ITEM_MODEL {
+        } else if c == CUSTOM_MODEL_DATA or c == ITEM_MODEL or c == EQUIPPABLE {
             self.models.push((c, start, inside, self.body.len()))
         } else if c == CUSTOM_NAME or c == ITEM_NAME {
             self.names.push((start, self.body.len()))
@@ -97,7 +98,7 @@ impl Patch {
         self.gone_kept += 1
         if c == ITEM_NAME {
             self.has_name = true
-        } else if c == CUSTOM_MODEL_DATA or c == ITEM_MODEL {
+        } else if c == CUSTOM_MODEL_DATA or c == ITEM_MODEL or c == EQUIPPABLE {
             self.models.push((c, 0, 0, 0))
         }
     }
@@ -263,7 +264,7 @@ impl Patch {
         return some(real)
     }
 
-    /// Gives a stack that says nothing itself of `c`, `ITEM_MODEL` or `CUSTOM_MODEL_DATA`, the body
+    /// Gives a stack that says nothing itself of `c`, `ITEM_MODEL`, `CUSTOM_MODEL_DATA` or `EQUIPPABLE`, the body
     /// `one` for it. `to` is its type in the destination.
     pub fn give(mut self, c: i32, to: i32, one: Writer) {
         if not self.models.any(|m| m.0 == c) {
