@@ -96,8 +96,9 @@ export const STAGES = [
   text,
   newerTexts,
   kick,
-  commands,
+  // Before `commands`, which types so many that the server ends the connection at the next one of a player who is no operator.
   question,
+  commands,
   substitute,
   window,
   guesses,
