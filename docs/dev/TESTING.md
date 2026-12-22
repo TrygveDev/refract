@@ -527,6 +527,13 @@ What a player sees is in `tests/harness/scenes/quick-clicks.json`, for [Mojang's
 with 100 ms each way. Without (run 51014371823) the window of 1.8.9 jumped back between the clicks and the dirt ended in the wrong slot, and 1.16.5 swallowed the last click.
 With (run 51020248875) every picture of 1.8.9, 1.12.2 and 1.16.5 shows what was clicked, and the server has all four stacks where they were put.
 
+`every-click.json` does the same with shift, the right button, a drag, number keys, a double click and the key to throw, and opens the chest again at the end.
+Every picture of 1.12.2, 1.14.4 and 1.16.5 is right with 100 ms each way (run 51026132501), and the chest looks the same when it is opened again. On 1.8.9 it wasn't played.
+
+The kind of fault to look for is a click after which the server has just what `guess.calx` says while the game shows something else, because no one tells then. A pumpkin
+on 1.9 to 1.12.2 is one: a shift click in the player's own window puts it on their head, and the newest game leaves one without a face in the hotbar. So that click has no guess. Read in the
+game's code and unit-tested, not played.
+
 ## Translation audit
 
 Run from `tests/harness` with the same host and bundle as the direct tests.
