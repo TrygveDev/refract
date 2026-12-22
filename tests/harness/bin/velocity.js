@@ -2,6 +2,7 @@
 // Refract on a Calcite server with a real Velocity in front of it.
 import fs from 'node:fs'
 import path from 'node:path'
+import { setTimeout as sleep } from 'node:timers/promises'
 import { randomBytes } from 'node:crypto'
 import { cli, run, writeJson } from '../lib/cli.js'
 import { runBot } from '../lib/bot.js'
@@ -104,6 +105,9 @@ run(async () => {
         report.results.push(r)
         log(`${r.client} ${r.way}: ${r.right ? 'as expected' : 'WRONG'}, ${r.refusal ? `refused: ${r.said}` : r.ok ? 'played' : r.error}`)
       })
+      // The proxy passes the leave on, so it reaches the server a little after the bot is gone.
+      const left = got[0].ok && !got[0].refusal
+      for (let i = 0; left && i < 50 && !leftCleanly(calcite.proc.lines.join('\n'), got[0].username); i++) await sleep(100)
       await calcite.stop()
       calcite = null
     }
