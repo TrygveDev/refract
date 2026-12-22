@@ -35,6 +35,8 @@ const LETTERS_AT: f64 = 0.15
 const DROPPED_AT: f64 = 0.35
 /// How far above its feet a dropped item is lit (`Entity.getEyeHeight`: 0.85 of the 0.25 it is high, 1.8.9 to 1.19.3 jars).
 const DROPPED_LIT: f64 = 0.2125
+/// How far up in its block that is at least. 1.8.9 has places in steps of 1/32, so it has to be more than one of those.
+const LIT_AT: f64 = 0.04
 /// The size of a dropped block. A flat item is twice that.
 const DROPPED: f64 = 0.25
 
@@ -256,7 +258,7 @@ impl Shown {
     pub fn under(self) -> Vec3 {
         let middle = if self.kind == Kind.Block { self.transformed((0.5, 0.5, 0.5)) } else { self.translation }
         let (x, y, z) = self.moved(middle)
-        return (x, (y - DROPPED_AT).max(y.floor() + 0.01 - DROPPED_LIT), z)
+        return (x, (y - DROPPED_AT).max(y.floor() + LIT_AT - DROPPED_LIT), z)
     }
 
     /// Where the stand goes that wears it, and how its head is turned, in degrees. The stand itself looks
@@ -450,7 +452,9 @@ fn an_item_is_dropped_there_unless_a_head_can_wear_it() {
     item.translation = (0.0, 1.5, 0.0)
     assert(item.form() == Form.Dropped and near(item.under(), (10.0, 65.15, 20.0)))
     item.translation = (0.0, 1.0, 0.0)
-    assert(item.form() == Form.Dropped and near(item.under(), (10.0, 65.01 - 0.2125, 20.0)))
+    assert(item.form() == Form.Dropped and near(item.under(), (10.0, 65.04 - 0.2125, 20.0)))
+    let (_, y, _) = item.under()
+    assert((y * 32.0).floor() / 32.0 + DROPPED_LIT >= 65.0)
     item.scale = (1.0, 1.0, 0.0)
     assert(item.form() == Form.Dropped)
     item.scale = (1.0, 0.0, 0.0)
