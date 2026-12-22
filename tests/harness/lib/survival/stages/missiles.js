@@ -1,7 +1,7 @@
 // What a player throws, shoots and casts: it flies for the client and for a second player, does on the server
 // what it should, and is gone from the hand.
 import { HOME } from '../context.js'
-import { entityData, listen, summon } from '../entities.js'
+import { entityData, listen, summon, typeOf } from '../entities.js'
 import { watcher } from '../player.js'
 import { placeOf } from './blows.js'
 import { hold, uses } from './holding.js'
@@ -11,7 +11,6 @@ const round = n => Math.round(n * 100) / 100
 const SPAWN = /^spawn_entity/
 
 /** The type a client gives entity `id`, without case and underscores. */
-const typeOf = (client, id) => String(client.bot ? client.bot.entities[id]?.name : client.world.mobs.get(id)?.kind?.name).toLowerCase().replaceAll('_', '')
 
 export default {
   name: 'missiles',
