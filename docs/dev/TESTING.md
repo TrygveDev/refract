@@ -471,6 +471,21 @@ window contents. An unconfirmed local inventory prediction fails the test. Movem
 can still occur automatically, so the s768_769 unit test also checks the exact packet
 order after login and respawn. Only full runs can update the chart.
 
+## How long a dig takes
+
+`node tests/harness/bin/dig-speed.js --task dig-speed` lets one bot of each of eleven versions dig at the speed its own game would, by
+the block it is shown and what it has been told: a copper chest, which its game digs five times too slowly, a creaking heart, which it digs
+five times too fast, and stone. The server's console says whether each block is gone when the bot's game says so. `--players 60`
+puts more of them on the server, `--latency 100` makes them late. It prints the ticks with and without the help, how
+many packets the help took, how long it took to come, and whether the bot has its own speed back.
+
+On a server with 60 players who all start in the same tick the help came after 55 to 80 ms. It costs two packets a dig, or four with two
+effects, and none for a block both sides dig alike. One dig keeps the translator busy for 2 to 11 microseconds in all, in calls that may each take 20 ms.
+
+What a player sees is in `tests/harness/scenes/dig-speed.json`, for [Mojang's own client](REAL_CLIENTS.md): the same digs with haste and
+mining fatigue of the server's own, under water with and without Aqua Affinity, on a ladder, with another tool halfway, the first hit on a cow after a dig, and an
+ordinary block after a dig that was broken off, ended by a change of world, or by death.
+
 ## Translation audit
 
 Run from `tests/harness` with the same host and bundle as the direct tests.
@@ -546,7 +561,7 @@ with the thirteen stages from `storage` on.
 | `refused` | A dig outside the world border leaves the block where it was on both sides. |
 | `pickup` | The drop reaches the client as the item the server dropped. The bot walks to it, the pickup animation names the bot, and the stack lands in the server's slot with the right count. A second log joins the first. |
 | `drop` | One item and the whole stack with the drop key, the cursor's stack and one of it with a click outside the window, and a stack from outside the hotbar. The server loses exactly that many and the client sees them on the ground. |
-| `names` | Fifteen items that shared an ID before 1.13 are the right variant. Custom names, lore and damage arrive in the form that version reads. The same item given twice is one stack. |
+| `names` | Fifteen items that shared an ID before 1.13 are the right variant. Custom names, lore and damage arrive in the form that version reads, in the server's colors and styles. The same item given twice is one stack. |
 | `place` | Six blocks are placed, stay for a second, and cost one item each. |
 | `fire` | Fire goes out on both sides, by the click that version makes: up to 1.15.2 on the top face of the block below, from 1.16 on the fire itself. |
 | `teleport` | A walking player is teleported six times and stays there. The server refuses none of the moves the client sent before it heard of the teleport. |
@@ -577,7 +592,7 @@ with the thirteen stages from `storage` on.
 | `recipe-book` | On 1.12 to 1.21.1: the player learns a recipe and forgets it again, with the note where vanilla shows one. A click on it, and one with shift, fills the 2x2 grid, a crafting table, a furnace, a blast furnace or a smoker with the right items, and the result can be taken. With too little the client shows what is missing. The server keeps that the book is open and that it shows only what can be made. |
 | `furnaces` | A furnace, a blast furnace and a smoker take food and fuel by shift click, show fire and progress as the server has them, and give the result. |
 | `brewing` | A stand takes blaze powder and wart, shows its fuel and time, and turns water into awkward potions. 1.8 has no fuel slot. |
-| `anvil` | A sword is renamed and a pickaxe mended for the levels the window asks. What lies in it comes back as it closes. |
+| `anvil` | A sword is renamed and a pickaxe mended for the levels the window asks. An axe with a colored name that just lies in it is not offered as renamed. What lies in it comes back as it closes. |
 | `enchanting` | With fifteen shelves the table makes three offers, the hint of the third is what the sword gets, and it costs three levels. |
 | `beacon` | One iron pays for speed, and on four levels for regeneration or a stronger speed too, on the server and in the window when it is opened again. |
 | `trading` | A villager's four offers show with the right items. Choosing one puts the payment in, and a click and a shift click on the result pay the right price. |
@@ -744,6 +759,10 @@ offered its pack and get it, and the textures may be fetched only the first time
 it ends. Calcite doesn't restart in place on Windows, or with a player on whose version a plugin translates. It
 tells the players to join again and ends, and the test starts it again, as a host's start script or service does.
 Hence the run on Linux, in the [real client workflow](REAL_CLIENTS.md).
+
+`--slow-answer 1.8.9,1.12.2,1.16.5,1.20.1` gives the server a resource pack of its own, and the bots take 35 seconds to say yes to
+it. The server waits for that before it lets them in, and a game leaves that hears nothing for 30 seconds, so the longest
+silence each bot met is measured.
 
 `--empty` and `--busy` are the first start as an owner may meet it. With the first, nobody joins until the server
 has stood empty for a minute and paused, and then for 15 seconds more. With the second, the machine has eight times as many

@@ -24,10 +24,11 @@ Take an entry out in the pull request that fixes it, and add what you find.
   is in [BLOCK_LOOKS](../BLOCK_LOOKS.md). Next: the other versions from 1.13 to 26.3, then 1.8 to 1.12.2.
 - **A block with its own look can be picked as its carrier.** In creative on 1.21.3 and older a middle click on deepslate gives a note
   block, because the game picks by itself. *Read in code.* Start: `engine/steps/s777_778/looks.calx`.
-- **On a server with a resource pack of its own** two things go wrong. Up to 1.20.1 the game leaves when the player hasn't answered
-  and downloaded that pack within 30 seconds, because it hears nothing from the server meanwhile. From 1.20.3 the game could hold
-  Refract's pack beside it, and isn't offered it. *Seen in Mojang's own 1.14.4, 1.16.5, 1.20.1 and 1.21.4* (run 50966247999). The
-  first is under way on `steps/heard-while-asked`.
+- **On a server with a resource pack of its own** no player is offered Refract's. From 1.20.3 the game could hold both.
+  *Seen in Mojang's own 1.21.4* (run 50966247999). Refract's would lie on top, so it may only be offered where it replaces no file
+  of the game: a server's own custom items and blocks replace the same ones. Compared with the game's jars that is so for the
+  packs from 1.21.2 on, while those of 1.20.3 to 1.21.1 replace 176 to 255 files. Looks for blocks replace files too, so go by what
+  a pack holds and not by the version. Start: `joined` in `engine/steps/s777_778/packs.calx`.
 - **The packs behind a proxy** are not tried. Calcite serves them on the address the player joined on, which with Velocity in
   front is the proxy's.
 - **On 1.8 the server list has to allow resource packs first**, and nothing tells the player so. A chat message at the first join
@@ -46,10 +47,6 @@ packets. Its rows marked "Open" are what is left:
 - **A creative player's stack comes back without what the version doesn't know**: an item model, a maximum stack size, a book's
   colours. Only when that player moves it. Start: the marks in `engine/types/substitute.calx` and `patch.calx`.
 - **Items newer than the client have no look of their own before 1.14.** They show as their stand-in.
-- **Names and lore of items lose their colours** on 1.12.2 and older, and a coloured name is gone for everyone once a creative player on
-  such a client moves the item. *Measured.* The two functions to replace are named in the
-  [request](requests/steps-legacy-items.md). `legacy` in `engine/steps/s340_393/legacy.calx` writes a component as the codes those versions have; it does
-  that for entities and teams already.
 
 ### Blocks
 
@@ -57,9 +54,16 @@ packets. Its rows marked "Open" are what is left:
   only (lanterns, candles, amethyst, bamboo, eggs). Of those clicked within about half a second of each other one can come
   back once, because the server finishes one block at a time. *Measured* in Mojang's own 1.8.9 and 1.12.2. One at a time they
   break. Start: `engine/steps/s758_759/digs.calx`, which could keep the lost dig and send it again.
-- **Digs that end too early for the server**: deepslate as stone, a copper bulb as a redstone lamp, bells, some slabs. The server
-  now finishes the dig, so the block can flash back for a moment. Deepslate redstone ore may come back when it is hit early.
-  *Read in code.*
+- **Digs of a stand-in take as long as the real block's**, since the client gets the server's speed for them
+  (`engine/dig_speed.calx`). What is left of blocks that go too early or too slowly:
+  - A block the client breaks with one click and the server doesn't: a lantern, a candle or an amethyst cluster as a plant or a
+    torch, and infested stone on 1.13 to 1.16.5. The player sees it go, come back, and go for good when the server is through. No
+    speed helps against a hardness of 0, only another stand-in. For infested stone that could be plain stone.
+  - A block that takes the client four ticks or less by itself can be gone before the help is there. It comes back once.
+  - While a dig is hurried, the arm of a client before 1.20.5 swings too fast to be seen, from about twice the speed on. *Seen* in
+    Mojang's clients.
+  - What a tool may harvest is not looked at, only what it digs: a wooden pickaxe on copper is as slow as the stand-in lets it be.
+  - Conduit power doesn't hurry a client before 1.13, which has no such effect. *Read in code.*
 - **Stand-ins that are solid where the block is not.** Powder snow can be stood on up to 1.16.5. *Read in code.* Start: the block tables ([MAPPINGS](MAPPINGS.md)).
 - **Stand-ins that are not solid where the block is**: lanterns, candles, amethyst, bamboo, rods, wall hanging signs and pitcher
   crops on versions without them. Who walks into one is put back until they turn away. *Measured* with bots on 1.8.9, 1.13.2 and
