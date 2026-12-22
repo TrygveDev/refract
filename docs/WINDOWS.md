@@ -1,0 +1,43 @@
+# Windows on older clients
+
+What a player on an older client gets when they open a block, a mount or a table on the 26.4.1 server, and which versions
+that has been tried on.
+
+## Windows the client doesn't have
+
+The server's window opens as the nearest one the client knows. The slots are counted over both ways, so what goes in and
+what comes out is the server's.
+
+| Window | Clients | Opens as |
+|---|---|---|
+| Smithing table | before 1.19.4 | A hopper: template, item, material, a gray pane, result |
+| Stonecutter, loom | before 1.14 | A chest of six rows: what goes in at the left of the first row, the result at its right end, and the choices from the second row down. A click on a choice picks it |
+| Lectern | before 1.14 | The book, to read. The player can't turn the page for others or take the book out. Breaking the lectern gives it back |
+| Grindstone, cartography table | before 1.14 | An anvil |
+| Blast furnace, smoker | before 1.14 | A furnace |
+| Crafter | before 1.20.3 | A dispenser. A click on an empty slot switches it off and on |
+| Shulker box | before 1.11 | A chest |
+| Llama | before 1.11 | A donkey's window, with gray panes where the llama has no slot |
+| Nautilus | before 1.21.11 | A hopper: saddle, armor, three gray panes. The player opens it with the sneak key held, because their client shows a squid |
+
+Barrels and copper chests are chests to every client.
+
+## The recipe book
+
+| Client | Recipes it can show, when the player knows all of them |
+|---|---:|
+| 1.8 to 1.11.2 | none: the game had no recipe book |
+| 1.12.2 | 434 of the 443 it was made with |
+| 1.13.2 | 1342 |
+| 1.14.4 to 1.21.1 | 1385 |
+
+The server has 1639 recipes for its book. 254 of them are the stonecutter's, which these clients never showed there.
+1.13.2 also lacks the 43 for blast furnaces, smokers and campfires. On 1.12.0 the book shows what the player knows, but a click on a recipe does
+nothing yet. From 1.21.2 on the client gets the server's own packets.
+
+## What has been tried
+
+Bots play these checks in survival against Calcite 26.4.1 without latency. [TESTING](dev/TESTING.md#the-stages) says what each
+does: `storage`, `crafting`, `furnaces`, `brewing`, `anvil`, `enchanting`, `beacon`, `trading`, `riding`, `lectern`, `workshop`,
+`closing`, `pockets`, `smithing`, `stonecutter`, `bundle` and `recipe-book`.
+
