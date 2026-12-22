@@ -11,13 +11,15 @@
 /// in the world, and a pack of a plugin's afterwards (`refract.steps.s777_778.packs`).
 module theirs
 
-import calcite.{AbiError, AsyncOp, CAP_FILES, CAP_NET_HTTP, Connection, DATA_OWNER_GLOBAL, GlobalCtx, LIFETIME_SESSION, LOG_LEVEL_INFO, LOG_LEVEL_WARN, MESSAGE_TARGET_GLOBAL, NetCtx, PROTOCOL_STATE_PLAY, REGISTRY_ITEM, RegistryEntry}
-import calcite.kit.{FileOp, IoResult, Request, compound, file, from_bytes, http, input, result, to_bytes, u64_le}
+import calcite.{AbiError, AsyncOp, CAP_FILES, CAP_NET_HTTP, Connection, GlobalCtx, LOG_LEVEL_INFO, LOG_LEVEL_WARN, MESSAGE_TARGET_GLOBAL, NetCtx, PROTOCOL_STATE_PLAY, REGISTRY_ITEM, RegistryEntry}
+import calcite.kit.{FileOp, IoResult, Request, compound, file, from_bytes, http, input, result, u64_le}
 import refract.gen.packets.{packet_names}
 import joined
+import joined.{whole_size}
+import kept.{keep_as, kept_as}
 import refract.state.{Bound, State}
 import refract.steps.s777_778.packs.{SEVERAL_PACKS}
-import refract.textures.joined.{list_mark}
+import refract.textures.joined.{list_mark, list_start}
 import refract.textures.looks.{Looks, looks_for, pack_for}
 import refract.textures.theirs.{Found, TAIL, files_in, hidden_beneath, left_message}
 import refract.version.{describe}
@@ -52,9 +54,12 @@ struct Job {
     /// What the connections are told, once that is known.
     answer: List<u8> = []
     failed: bool = false
-    /// Which pack it is (`refract.textures.joined.list_mark`), and how many bytes it has.
+    /// Which pack it is (`refract.textures.joined.list_mark`), how many bytes it has, where its list of files starts, and whether its
+    /// server hands out parts of it.
     list: String = ""
     size: i64 = 0
+    start: i64 = 0
+    parts: bool = false
 }
 
 impl Job {
@@ -70,6 +75,8 @@ impl Job {
         w.bool(self.failed)
         w.string(self.list, MAX_STRING)
         w.i64(self.size)
+        w.i64(self.start)
+        w.bool(self.parts)
         w.raw(self.answer)
         return w.into_bytes()
     }
@@ -82,6 +89,8 @@ impl Job {
         job.failed = try r.bool()
         job.list = try r.string(MAX_STRING)
         job.size = try r.i64()
+        job.start = try r.i64()
+        job.parts = try r.bool()
         job.answer = r.rest()
         return job
     }
@@ -162,15 +171,6 @@ fn job_at(g: GlobalCtx, at: u32) -> Job? {
     return some(job)
 }
 
-/// The bytes `keep_as` kept under `name`, if any.
-pub fn kept_as(g: GlobalCtx, name: String) -> List<u8>? {
-    let ok(kept) = g.data_read(DATA_OWNER_GLOBAL, 0, LIFETIME_SESSION, name) else return none
-    let ok(tag) = from_bytes(kept) else return none
-    let ok(fields) = compound(tag) else return none
-    if let Tag.ByteArray(signed) = fields.find(String("v")) { return some(signed.map(|b| u8.wrap(b))) }
-    return none
-}
-
 fn long(fields: LinkedMap<String, Tag>, key: str) -> i64? {
     if let Tag.Long(n) = fields.find(String(key)) { return some(n) }
     return none
@@ -178,16 +178,6 @@ fn long(fields: LinkedMap<String, Tag>, key: str) -> i64? {
 
 fn keep(g: GlobalCtx, at: u32, job: Job) -> bool {
     return keep_as(g, "theirs {at}", job.write())
-}
-
-/// Keeps bytes while the server runs. False if the host won't.
-pub fn keep_as(g: GlobalCtx, name: String, bytes: List<u8>) -> bool {
-    var m = LinkedMap<String, Tag>()
-    m.insert(String("v"), Tag.ByteArray(bytes.map(|b| i8.wrap(b))))
-    match g.data_write(DATA_OWNER_GLOBAL, 0, LIFETIME_SESSION, name, to_bytes(Tag.Compound(m))) {
-        ok => return true,
-        err(_) => return false,
-    }
 }
 
 // Sends the connections that wait what is known. That reaches those in the world. Who isn't there yet
@@ -271,24 +261,15 @@ fn listed(g: GlobalCtx, at: u32, job: mut Job, r: IoResult) ! AbiError {
         },
     }
     job.list = list_mark(r.data) ?? String()
-    job.size = if r.status == 200 { i64.wrap(r.data.len()) } else { whole_size(r.headers) }
+    job.parts = r.status == 206
+    job.size = if job.parts { whole_size(r.headers) } else { i64.wrap(r.data.len()) }
+    job.start = job.size - i64.wrap(r.data.len() - (list_start(r.data) ?? 0))
     let pack = pack_for(job.protocol) else return
     if not keep(g, at, job) {
         fail_job(g, at, mut job, String("it has too many files"))
         return
     }
     _ = try file(g, FileOp.Read, "textures/{pack.sha1}.zip", [], STEP | (READ << 16) | at)
-}
-
-// How big the file is that a part was asked of, or nothing if its server doesn't say.
-fn whole_size(headers: List<(String, String)>) -> i64 {
-    for (name, value) in headers {
-        if name.to_lower_root() == "content-range" {
-            let parts = value.split("/")
-            if let size = i64.parse(parts[parts.len() - 1]) { return size }
-        }
-    }
-    return 0
 }
 
 fn looked(g: GlobalCtx, at: u32, job: mut Job, r: IoResult) ! AbiError {
@@ -313,7 +294,7 @@ fn looked(g: GlobalCtx, at: u32, job: mut Job, r: IoResult) ! AbiError {
     job.answer = left_message(some(hidden))
     tell(g, mut job)
     _ = keep(g, at, job)
-    if one_pack and job.size > 0 { try joined.want(g, job.url, job.protocol, job.list, job.size) }
+    if one_pack { try joined.want(g, job.url, job.protocol, job.list, job.size, job.start, job.parts) }
 }
 
 // The names of the items others go as by how worn they are. An entry's number is that of the first and its place.
@@ -353,7 +334,8 @@ fn name_of(g: GlobalCtx, state: i32) -> String {
 
 @test
 fn a_job_reads_back() ! WireError {
-    let job = Job { url: String("http://a/b.zip"), protocol: 767, since: -5, waiting: [1, 1 << 60], files: [String("models/item/paper.json")], answer: left_message(none), failed: true }
+    let job = Job { url: String("http://a/b.zip"), protocol: 767, since: -5, waiting: [1, 1 << 60], files: [String("models/item/paper.json")], answer: left_message(none), failed: true, list: "00ff", size: 1 << 40, start: 5, parts: true }
     let back = try Job.read(job.write())
     assert(back.url == job.url and back.protocol == 767 and back.since == -5 and back.waiting == job.waiting and back.files == job.files and back.answer == job.answer and back.failed)
+    assert(back.list == "00ff" and back.size == job.size and back.start == 5 and back.parts)
 }

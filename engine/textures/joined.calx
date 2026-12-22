@@ -7,8 +7,8 @@
 ///
 /// Only a plain zip is joined. With any other the player gets the server's pack alone.
 ///
-/// A call has 10 ms, and an owner's pack can have 10 MB. So the server's is only looked through once (`head_of`), copied up to
-/// its list, and the rest is made from its list alone (`rest`) and put behind that.
+/// An owner's pack can have 15 MB, and a plugin never has more than a piece of it at hand (`textures.joining`). So what goes behind the
+/// server's files is made from its list alone (`rest`), and from the one file that describes the pack.
 module textures.joined
 
 import std.bytes.{hex}
@@ -55,8 +55,8 @@ const ENCRYPTED: usize = 1
 
 const ABOUT: str = "pack.mcmeta"
 
-/// Before the list in a `head_of`: where that starts, and whether the description is good.
-const HEAD_LEN: usize = 5
+/// A description that is longer than this isn't read.
+const ABOUT_MOST: usize = 65536
 
 // A file in a zip's list.
 struct Listed {
@@ -75,59 +75,50 @@ struct Contents {
     files: List<Listed>
 }
 
-/// What `rest` has to know of the server's own pack: where its list starts, whether an older game can read its
-/// `pack.mcmeta`, and the list.
-pub fn head_of(theirs: List<u8>) -> List<u8> ! String {
-    let first = try contents(theirs, 0)
+/// Where the file that describes a pack is in it, from its header up to the next file's, by `list`, which is all from the list of its files on and
+/// starts at `base`. Says what is wrong if it isn't a pack that can be joined.
+pub fn about_in(list: List<u8>, base: usize) -> (usize, usize) ! String {
+    let all = try contents(list, base)
     var known = Map<String, bool>()
-    for f in first.files {
+    var from: usize? = none
+    for f in all.files {
         if known.contains(f.name) {
             fail "it has {f.name} twice"
         }
         known.insert(f.name.copy(), true)
+        if f.name == ABOUT { from = some(f.at) }
     }
-    if not known.contains(ABOUT) {
-        fail "it has no {ABOUT}"
+    let at = from else fail "it has no {ABOUT}"
+    var to = base
+    for f in all.files {
+        if f.at > at { to = to.min(f.at) }
     }
-    var out = le_bytes(first.list, 4)
-    for f in first.files {
-        if f.name == ABOUT {
-            let from = f.at + LOCAL_LEN + le(theirs, f.at + 26, 2) + le(theirs, f.at + 28, 2)
-            let about = try unpack(theirs[from..from + f.packed], u8.wrap(le(theirs, f.line + 10, 2)), u32.wrap(le(theirs, f.line + 24, 4)))
-            out.push(if has_format(about) { 1 } else { 0 })
-        }
-    }
-    out.extend(theirs[first.list..])
-    return out
+    return (at, to.min(at + ABOUT_MOST))
 }
 
-/// Where the list of a whole zip starts. `rest` goes there.
-pub fn list_start(zip: List<u8>) -> usize? {
-    let at = end_of(zip) else return none
-    return some(le(zip, at + 16, 4))
+/// Where the list starts in `tail`, the last bytes of a zip.
+pub fn list_start(tail: List<u8>) -> usize? {
+    let at = end_of(tail) else return none
+    let len = le(tail, at + 12, 4)
+    return if len > at { none } else { some(at - len) }
 }
 
-/// What goes behind the server's own files, by the pack's `head_of` and Refract's pack `ours`: the files of Refract's that it
-/// doesn't have, and the list of all.
-pub fn rest(head: List<u8>, ours: List<u8>) -> List<u8> ! String {
-    if head.len() < HEAD_LEN {
-        fail String("its list is gone")
-    }
-    // A pack for newer games alone may say so in a way that older ones can't read.
-    let (base, readable) = (le(head, 0, 4), head[4] == 1)
-    let theirs = head[HEAD_LEN..]
-    let first = try contents(theirs, base)
+/// What goes behind the server's own files: the files of Refract's pack `ours` that it doesn't have, and the list of all. `list` is all from the
+/// list of the server's own on, which starts at `base`, and `about` what it has where `about_in` says.
+pub fn rest(list: List<u8>, base: usize, about: List<u8>, ours: List<u8>) -> List<u8> ! String {
+    let first = try contents(list, base)
     let second = try contents(ours, 0)
     var known = Map<String, bool>()
     var out = List<u8>()
-    var list = List<u8>()
+    var lines = List<u8>()
     var count = 0usize
     for f in first.files {
-        if f.name == ABOUT and not readable {
+        // A pack for newer games alone may say so in a way that older ones can't read.
+        if f.name == ABOUT and not readable(list, f, about) {
             continue
         }
         known.insert(f.name.copy(), true)
-        list.extend(theirs[f.line..f.line + f.line_len])
+        lines.extend(list[f.line..f.line + f.line_len])
         count += 1
     }
     for f in second.files {
@@ -139,17 +130,30 @@ pub fn rest(head: List<u8>, ours: List<u8>) -> List<u8> ! String {
         out.extend(ours[f.at..f.at + len])
         var line = ours[f.line..f.line + f.line_len].copy()
         for (i, b) in le_bytes(at, 4).enumerate() { line[42 + i] = b }
-        list.extend(line)
+        lines.extend(line)
         count += 1
     }
     let start = base + out.len()
-    if count >= FULL_16 or start + list.len() >= FULL_32 {
+    if count >= FULL_16 or start + lines.len() >= FULL_32 {
         fail String("it is too big to join")
     }
-    let last = end(count, start, list.len())
-    out.extend(list)
+    let last = end(count, start, lines.len())
+    out.extend(lines)
     out.extend(last)
     return out
+}
+
+// Whether an older game can read the description `about`, its header first, whose line in `list` is that of `f`.
+fn readable(list: List<u8>, f: Listed, about: List<u8>) -> bool {
+    if about.len() < LOCAL_LEN or about[..4] != LOCAL[..] {
+        return false
+    }
+    let from = LOCAL_LEN + le(about, 26, 2) + le(about, 28, 2)
+    if from + f.packed > about.len() {
+        return false
+    }
+    let ok(text) = unpack(about[from..from + f.packed], u8.wrap(le(list, f.line + 10, 2)), u32.wrap(le(list, f.line + 24, 4))) else return false
+    return has_format(text)
 }
 
 // Whether a game before 1.21.9 can read this `pack.mcmeta`: it wants one number for the pack's format.
@@ -223,14 +227,17 @@ fn le(b: List<u8>, at: usize, count: usize) -> usize {
     return out
 }
 
-fn join(theirs: List<u8>, ours: List<u8>) -> List<u8> ! String {
-    let head = try head_of(theirs)
-    var out = theirs[..list_start(theirs)!].copy()
-    out.extend(try rest(head, ours))
+/// All of a joined pack at once, as `textures.joining` ought to put it together.
+pub fn whole_of(theirs: List<u8>, ours: List<u8>) -> List<u8> ! String {
+    let start = list_start(theirs) ?? 0
+    let (from, to) = try about_in(theirs[start..], start)
+    var out = theirs[..start].copy()
+    out.extend(try rest(theirs[start..], start, theirs[from..to], ours))
     return out
 }
 
-fn zipped(files: List<(str, str)>) -> List<u8> {
+/// A zip of `files`.
+pub fn zipped(files: List<(str, str)>) -> List<u8> {
     var w = Zipping.new()
     for (path, text) in files { w.add(String(path), text.to_bytes()) }
     return w.finish()
@@ -252,20 +259,20 @@ const NEW: str = "\{\"pack\":\{\"min_format\":88,\"max_format\":88,\"description
 fn the_servers_files_come_first() ! String {
     let ours = zipped([("pack.mcmeta", "Refract"), ("a.json", "ours"), ("b.json", "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb")])
     let theirs = zipped([("pack.mcmeta", OLD), ("a.json", "theirs"), ("folder/c.png", "cc")])
-    let both = try join(theirs, ours)
+    let both = try whole_of(theirs, ours)
     assert(try texts(both) == ["pack.mcmeta={OLD}", String("a.json=theirs"), String("folder/c.png=cc"), String("b.json=bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb")])
     // The server's own bytes stay where they were.
     let list = (try contents(theirs, 0)).list
     assert(both[..list] == theirs[..list])
     // And a pack can be joined again.
-    let again = try join(both, zipped([("pack.mcmeta", "x"), ("d.json", "d")]))
+    let again = try whole_of(both, zipped([("pack.mcmeta", "x"), ("d.json", "d")]))
     assert((try texts(again)).len() == 5)
 }
 
 @test
 fn a_pack_an_older_game_cant_read_gets_refracts_description() ! String {
     let ours = zipped([("pack.mcmeta", OLD), ("b.json", "b")])
-    let both = try join(zipped([("pack.mcmeta", NEW), ("a.json", "a")]), ours)
+    let both = try whole_of(zipped([("pack.mcmeta", NEW), ("a.json", "a")]), ours)
     assert(try texts(both) == [String("a.json=a"), "pack.mcmeta={OLD}", String("b.json=b")])
 }
 
@@ -273,12 +280,10 @@ fn a_pack_an_older_game_cant_read_gets_refracts_description() ! String {
 fn only_a_plain_zip_is_joined() ! String {
     let ours = zipped([("pack.mcmeta", OLD), ("b.json", "b")])
     let good = zipped([("pack.mcmeta", OLD), ("a.json", "a")])
-    _ = try join(good, ours)
+    _ = try whole_of(good, ours)
     let at = (try contents(good, 0)).list
     var encrypted = good.copy()
     encrypted[at + 8] = encrypted[at + 8] | 1
-    var elsewhere = good.copy()
-    elsewhere[at + 42] = 9
     var before = "junk".to_bytes()
     before.extend(good)
     for (what, bad) in [
@@ -286,12 +291,11 @@ fn only_a_plain_zip_is_joined() ! String {
         ("empty", List<u8>()),
         ("cut short", good[..good.len() - 1].copy()),
         ("encrypted", encrypted),
-        ("a header that isn't there", elsewhere),
         ("junk before it", before),
         ("no pack.mcmeta", zipped([("folder/pack.mcmeta", OLD)])),
         ("the same file twice", zipped([("pack.mcmeta", OLD), ("a.json", "a"), ("a.json", "b")])),
     ] {
-        if let ok(_) = join(bad, ours) { panic("joined: {what}") }
+        if let ok(_) = whole_of(bad, ours) { panic("joined: {what}") }
     }
 }
 
