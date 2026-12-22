@@ -45,6 +45,8 @@ const field = (container, name) => container[1].find(f => f.name === name)
 const leaveOut = (container, name) => { container[1] = container[1].filter(f => f.name !== name) }
 const parts = types => field(types.SlotComponent, 'data').type[1].fields
 
+const GLOBAL_POS = ['container', [{ name: 'dimensionName', type: 'string' }, { name: 'location', type: 'position' }]]
+
 /**
  * What minecraft-data has wrong, and with it the supplement, which was made from it: the first and the last protocol and what is
  * right there. Mojang's own code says so (`tools/texts`), and docs/dev/TESTING.md lists the fields.
@@ -54,6 +56,12 @@ const CORRECTIONS = [
     const to = field(play.packet_sculk_vibration_signal, 'destination').type[1]
     to.fields = { 'minecraft:block': to.fields.block, 'minecraft:entity': to.fields.entityId }
   }],
+  [759, 759, types => { Object.assign(types.entityMetadataItem[1].fields, { 19: 'varint', 20: 'varint', 22: 'varint' }) }],
+  [759, 760, types => { types.entityMetadataItem[1].fields[21] = ['option', GLOBAL_POS] }],
+  [761, 761, types => { types.entityMetadataItem[1].fields[22] = ['option', GLOBAL_POS] }],
+  [762, 765, types => { types.entityMetadataItem[1].fields.optional_global_pos = ['option', GLOBAL_POS] }],
+  [765, 765, types => { types.Particle = ['container', [{ name: 'type', type: 'varint' }, { name: 'data', type: ['particleData', { compareTo: 'type' }] }]] }],
+  [766, 772, types => { field(types.entityMetadataEntry, 'value').type[1].fields.optional_global_pos = ['option', GLOBAL_POS] }],
   [759, 764, types => {
     const vibration = Object.values(types.particleData[1].fields).find(f => field(f, 'entityEyeHeight'))
     field(vibration, 'entityEyeHeight').type[1].fields['minecraft:entity'] = 'f32'
@@ -95,7 +103,7 @@ function correct (protocol, json) {
   for (const [first, last, mend] of CORRECTIONS) if (protocol >= first && protocol <= last) mend(json.types, json.play.toClient.types)
 }
 // The bots read minecraft-data's own objects.
-for (const version of ['1.17.1', '1.18.1', '1.18.2', '1.19', '1.19.2', '1.19.3', '1.19.4', '1.20.1', '1.20.2', '1.20.6', '1.21.1', '1.21.3', '1.21.4', '1.21.5', '1.21.6', '1.21.8', '1.21.9', '1.21.11', '26.1']) {
+for (const version of ['1.17.1', '1.18.1', '1.18.2', '1.19', '1.19.2', '1.19.3', '1.19.4', '1.20.1', '1.20.2', '1.20.4', '1.20.6', '1.21.1', '1.21.3', '1.21.4', '1.21.5', '1.21.6', '1.21.8', '1.21.9', '1.21.11', '26.1']) {
   const data = minecraftData(version)
   if (data?.protocol && !data.protocol.corrected) {
     correct(data.version.version, data.protocol)

@@ -86,6 +86,8 @@ const WRITTEN_AT = [
 const ONLY = [
   // The hotbar.
   ['held_item_slot', /^slot$/, () => [1, 0, 2, 3, 4, 5, 6, 7, 8]],
+  // One thing in one place: the ingredients of a recipe with a shape have to fill it.
+  ['recipe_book_add', /<crafting_shaped>\.(width|height)$/, () => [1]],
   // The columns of a horse's chest. The widest is a llama's.
   ['open_horse_window', /^nbSlots$/, () => [1, 0, 2, 3, 4, 5]],
   // `StonecutterRecipe`: its display is the stack it makes.

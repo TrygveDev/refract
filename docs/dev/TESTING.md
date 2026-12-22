@@ -1240,6 +1240,9 @@ reads either has them wrong, and until 22 December 2026 the bots had most of the
 |---|---|---|---|
 | 1.17 to 1.18.2 | `sculk_vibration_signal.destination` | For the names `block` and `entityId` | For `minecraft:block` and `minecraft:entity` |
 | 1.19 to 1.20.2 | The vibration particle on its way to an entity | Three varints: the entity, its eye height, the destination | A varint and a float: the entity and the height |
+| 1.19 | The variants of cats, frogs and paintings in entity metadata | Missing, so nothing after them can be read | A varint |
+| 1.19 to 1.21.8 | `optional_global_pos` in entity metadata | A name | The dimension's name and a position |
+| 1.20.3, 1.20.4 | A particle in entity metadata | Only its kind | The kind and what belongs to it, such as a block |
 | 1.20.3, 1.20.4 | `explosion.sound` | A number | A name, and a range if it has one |
 | 1.20.3, 1.20.4 | `positionType` of the vibration particle | A name | A number |
 | 1.20.5 to 1.21.1 | `potion_contents.customName` | There | Came with 1.21.2 |

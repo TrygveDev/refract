@@ -43,7 +43,7 @@ const only = values.packet ? new RegExp(values.packet) : null
 const hex = c => c.payload.toString('hex')
 const at = c => `${c.packet} ${c.at}`
 /** The same, and which of the forms a value there can have. */
-const form = c => /[?#@]$/.test(c.at) ? `${at(c)} ${plainly(c.pick)}` : at(c)
+const form = c => /[?#@]$|^metadata\[\]\.type$/.test(c.at) || (typeof c.pick === 'string' && isNaN(c.pick)) ? `${at(c)} ${plainly(c.pick)}` : at(c)
 const plainly = pick => typeof pick === 'object' ? JSON.stringify(pick) : String(pick)
 
 /** Runs `fn` on each of `list`, `jobs` at a time. */
@@ -90,9 +90,9 @@ async function readable (all, session) {
     // To take away what an item doesn't have says nothing there, and everything to a game that lacks that component.
     return !taken || taken === c || hex(taken) === hex(c) || taken.packet !== c.packet || /removeComponents/.test(c.at)
   })
-  const places = new Set(good.map(at))
-  const none = [...new Set(all.map(at))].filter(p => !places.has(p))
-  return { good, none, why: p => answers[all.findIndex(c => at(c) === p)] }
+  const places = new Set(good.map(form))
+  const none = [...new Set(all.map(form))].filter(p => !places.has(p))
+  return { good, none, why: p => answers[all.findIndex(c => form(c) === p)] }
 }
 
 const folder = values.games ?? fs.mkdtempSync(path.join(os.tmpdir(), 'games-'))
@@ -121,7 +121,7 @@ try {
     for (const u of unmade) console.log(`not made: ${u.packet} ${u.where}: ${u.why}`)
     const { good, none, why } = await readable(all, session)
     console.log(`${good.length} of ${all.length} packets are read by ${VERSIONS[NEWEST]} itself, after ${passed()}`)
-    for (const place of none) console.log(`none of it read by ${VERSIONS[NEWEST]}: ${place}: ${why(place).slice(0, 160)}`)
+    for (const place of none) if (!why(place).startsWith('ok')) console.log(`none of it read by ${VERSIONS[NEWEST]}: ${place}: ${why(place).slice(0, 160)}`)
     await each(protocols, async p => {
       const { lines, from, faults } = await translated(session, p, good)
       const answers = await ask(VERSIONS[p], 'ReadPackets.java', lines)
