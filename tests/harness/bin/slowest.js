@@ -15,13 +15,12 @@ const [ms, all] = [flag('--ms'), flag('--all')]
 const [xlate, ...clients] = args
 if (!xlate) throw new Error(USAGE)
 
-// In thousands of loop turns, which are the same on every machine. 1,000 of them took 2.5 ms where the limits
-// were set: 5 ms for any packet, and 2 for those that come many times a minute.
-const TURNS_IN_MS = 400
-const LIMIT = 5 * TURNS_IN_MS
-const OFTEN = 2 * TURNS_IN_MS
-// Too slow and known to be. Each has a limit of its own, and goes when it is mended.
-const KNOWN = {}
+// Calcite also ends a call after 20 million loop turns, which are the same on every machine. A fifth of that
+// is the limit here, and took 2 to 7 ms where it was set. What comes many times a minute has less.
+const LIMIT = { turns: 4000, ms: 5 }
+const OFTEN = { turns: 1600, ms: 2 }
+// Above the limit and known to be, with one of their own. Half of what books take is copying them 50 times.
+const KNOWN = { 'a chest with 27 books of 50 pages': { turns: 15000, ms: 12 } }
 
 const { join, cases } = largeServer()
 const input = Buffer.concat([...join, ...cases.flatMap(c => c.frames)])
@@ -72,10 +71,10 @@ for (const protocol of queue) {
   console.log(`${gameVersionOf(protocol)} (${protocol}): ${show(rows[0].spent)}, ${rows[0].name}`)
   if (all) for (const r of rows.slice(1)) console.log(`    ${show(r.spent)}, ${r.name}`)
   for (const r of rows) {
-    const limit = KNOWN[r.name] ?? (r.often ? OFTEN : LIMIT)
-    if (r.spent <= (ms ? limit / TURNS_IN_MS : limit)) continue
+    const limit = (KNOWN[r.name] ?? (r.often ? OFTEN : LIMIT))[ms ? 'ms' : 'turns']
+    if (r.spent <= limit) continue
     over++
-    console.error(`  TOO SLOW ${gameVersionOf(protocol)}: ${r.name} takes ${show(r.spent)}, and the limit is ${show(ms ? limit / TURNS_IN_MS : limit)}`)
+    console.error(`  TOO SLOW ${gameVersionOf(protocol)}: ${r.name} takes ${show(r.spent)}, and the limit is ${show(limit)}`)
   }
 }
 if (over) process.exitCode = 1

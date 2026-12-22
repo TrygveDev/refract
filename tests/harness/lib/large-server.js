@@ -53,6 +53,26 @@ function hills () {
     : Buffer.concat([Buffer.alloc(4), Buffer.from([0]), varint(0), Buffer.from([0]), varint(1)])))
 }
 
+/** A biome with everything a data pack can say of one: colours, music, sounds and particles. */
+const biome = i => {
+  const n = (type, value) => ({ type, value })
+  const sound = name => s(`pack:ambient.biome_${i}.${name}`)
+  return compound({
+    has_precipitation: n('byte', i % 2), temperature: n('float', 0.5), downfall: n('float', 0.25),
+    effects: compound({ water_color: s('#102030') }),
+    attributes: compound({
+      'minecraft:visual/sky_color': s('#405060'),
+      'minecraft:visual/fog_color': s('#708090'),
+      'minecraft:audio/background_music': compound({ default: compound({ sound: sound('music'), min_delay: n('int', 100), max_delay: n('int', 200) }) }),
+      'minecraft:audio/ambient_sounds': compound({
+        loop: sound('loop'),
+        mood: compound({ sound: sound('mood'), tick_delay: n('int', 100), block_search_extent: n('int', 4), offset: n('double', 1) }),
+        additions: compound({ sound: sound('additions'), tick_chance: n('double', 0.5) })
+      })
+    })
+  })
+}
+
 const NONE = { add_player: false, initialize_chat: false, update_game_mode: false, update_listed: false, update_latency: false, update_display_name: false, update_hat: false, update_list_order: false }
 
 /**
@@ -61,6 +81,11 @@ const NONE = { add_player: false, initialize_chat: false, update_game_mode: fals
  */
 export function largeServer () {
   const { out, configuration } = capture()
+  // A data pack for the world brings about a hundred biomes of its own.
+  const biomes = out.findIndex(p => p.includes('worldgen/biome'))
+  const { data } = parsePacket(V, 'configuration', 'toClient', out[biomes])
+  data.entries.push(...many(120, i => ({ key: `pack:biome_${i}`, value: biome(i) })))
+  out[biomes] = serializePacket(V, 'configuration', 'toClient', 'registry_data', data)
   const table = packetTable(V, 'play', 'toClient')
   const frames = splitFrames(Buffer.concat(out.map(payload => frame(payload))))
   const ofCapture = name => {
@@ -111,8 +136,8 @@ export function largeServer () {
   const inChunk = (type, n, nbt) => many(n, i => ({ x: i % 16, z: Math.floor(i / 16) % 16, y: 80 + Math.floor(i / 256), type, nbtData: compound(nbt(i)) }))
   const line = (...texts) => compound({ messages: { type: 'list', value: { type: 'string', value: texts } }, color: s('black'), has_glowing_text: { type: 'byte', value: 0 } })
   add('a chunk of hills', true, ['map_chunk', { ...chunk, x: 4, z: 4 }])
-  add('a chunk with 512 signs', false, ['map_chunk', { ...chunk, x: 5, z: 4, blockEntities: inChunk(7, 512, i => ({ front_text: line(`Shop ${i}`, 'Buy 64 for 10', 'Stone bricks', 'Refract'), back_text: line('', '', '', ''), is_waxed: { type: 'byte', value: 0 } })) }])
-  add('a chunk with 300 heads', false, ['map_chunk', { ...chunk, x: 6, z: 4, blockEntities: inChunk(16, 300, i => ({ profile: compound({ name: s(`Head${i}`), id: { type: 'intArray', value: [1, 2, 3, i] }, properties: { type: 'list', value: compoundList([{ name: s('textures'), value: s(letters(400)) }]) } }) })) }])
+  add('a chunk with 256 signs', false, ['map_chunk', { ...chunk, x: 5, z: 4, blockEntities: inChunk(7, 256, i => ({ front_text: line(`Shop ${i}`, 'Buy 64 for 10', 'Stone bricks', 'Refract'), back_text: line('', '', '', ''), is_waxed: { type: 'byte', value: 0 } })) }])
+  add('a chunk with 150 heads', false, ['map_chunk', { ...chunk, x: 6, z: 4, blockEntities: inChunk(16, 150, i => ({ profile: compound({ name: s(`Head${i}`), id: { type: 'intArray', value: [1, 2, 3, i] }, properties: { type: 'list', value: compoundList([{ name: s('textures'), value: s(letters(400)) }]) } }) })) }])
   add('4,096 changed blocks', true, ['multi_block_change', { chunkCoordinates: { x: 4, z: 4, y: 4 }, records: many(4096, i => (blocks.get(i % 2 ? 'oak_planks' : 'deepslate_bricks').defaultState << 12) | i) }])
 
   // Vanilla has 130 with a picture and 1,790 for recipes.

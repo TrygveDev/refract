@@ -137,6 +137,9 @@ out. All *read in the client's files* unless it says otherwise.
   protocol with 1.21.3.
 - **[COMPATIBILITY](../COMPATIBILITY.md) and the README** should say that the client in each session is a bot, and which versions
   Mojang's own client was seen on. The page is made by `tests/harness/bin/compatibility.js`.
+- **A chest full of long books** takes 8 ms on 1.8 and 4 to 6 up to 1.20.4: 27 with 50 full pages each. *Measured.* Two such
+  chests side by side could end the connection on a slow server. The steps copy each page 50 times. Leaving the pages out needs a
+  way to give them back when the player opens the book.
 - **Join time.** The slowest parts are the end of the login, compression, the first configuration frame (4 to 7 ms on two cores)
   and the tags packet (2 to 3 ms). *Measured.* The aim is 1 ms a frame. `s763_764` lets 64 chunks through a tick, which
   nobody has tuned.
@@ -166,7 +169,7 @@ out. All *read in the client's files* unless it says otherwise.
   with no `tick_end` after it. Start: `tests/harness/lib/bot.js`.
 - **A Velocity in online mode**, with real accounts, and the resource packs behind a proxy are not tried
   ([Behind Velocity](TESTING.md#behind-velocity)).
-- **CI** runs no survival session and has no check for slow packets.
+- **CI** runs no survival session, and its check for slow packets knows only what the server sends, not the client's own.
 - **Scenes not run in Mojang's own client** ([REAL_CLIENTS](REAL_CLIENTS.md)): a camel on 1.18.2, a mooshroom on 1.21.1, a small salmon
   on 1.21.3, the scoreboard and `stopsound` for `ui`.
 

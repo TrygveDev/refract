@@ -195,7 +195,7 @@ fn compile(step: Step, dir: Dir, names: Names) -> StepHops {
 // player knows, 100 KB of them, and `advancements` one more for each: 400 KB when a player who knows them all
 // joins, which took over 20 ms through a long chain before s772_773 left out the hidden ones. A data pack's can
 // be as large. The others must not pass these.
-const IN_STAGES: [str; 5] = ["recipe_book_add", "recipe_book_remove", "recipe_book_settings", "advancements", "select_advancement_tab"]
+const IN_STAGES: [str; 6] = ["declare_commands", "recipe_book_add", "recipe_book_remove", "recipe_book_settings", "advancements", "select_advancement_tab"]
 
 struct Routes {
     dir: Dir

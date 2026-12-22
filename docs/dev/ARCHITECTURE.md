@@ -283,7 +283,9 @@ a player's whole recipe book is written anew by up to 40 steps. So are the advan
 the game never shows, end in step s772_773, but a data pack can have a thousand of its own. So `engine/later.calx` keeps it and
 takes it a few steps further in each call, up to `later.WORK` bytes, while other packets pass it.
 It leaves in the `Output` of a later packet, whichever way that one goes. What the server tells of
-the recipe book and of advancements goes that way from where it enters the chain (`pipeline.IN_STAGES`).
+the recipe book and of advancements goes that way from where it enters the chain, and so does the list of commands, which
+grows with every plugin (`pipeline.IN_STAGES`). What the slowest call is on each version, a test keeps an eye on
+([TESTING.md](TESTING.md#the-slowest-call)).
 
 Full shulker boxes are shortened for the same reason, before the first step sees them ([MAPPINGS.md](MAPPINGS.md), "Creative
 stacks").
