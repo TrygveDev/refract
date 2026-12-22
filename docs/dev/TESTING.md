@@ -332,6 +332,9 @@ clean leave fails the run. Use the separate schema validator to check packet lay
 the given one on. That is for GitHub's machines, where 13 versions take under three minutes instead of eight. Most of a session is waiting: 20 seconds of it
 for a keep-alive. On your own machine leave it at one while others work there.
 
+These bots say no when Refract offers them its pack, so the newer blocks stay the stand-ins the stages know. An offer has to be answered: whoever joins while the packs are made waits
+for theirs, and gets no world for 30 seconds if they say nothing. To play with a pack, see [below](#playing-with-the-resource-packs).
+
 Before a test server stops it says how long Refract's calls took (`/profile plugins`): how many, the mean and the slowest, in
 the report as `profile`. Calcite takes a call for a fault when it takes too long ([CALCITE_LIMITS](CALCITE_LIMITS.md)), and `--budget 10` makes that
 10 ms, to see how near a change comes. The slowest call includes the plugin's own start.
@@ -1013,6 +1016,18 @@ node tests/harness/bin/tags.js build/xlate
 node tests/harness/bin/tags.js build/xlate 754 1.17.1
 ```
 
+The statistics sweep sends a count for everything 26.4.1 counts, 10,145 things and each count another number, to every client. A client
+keeps one count for each thing, the last it gets, so the count of a newer block under its stand-in's name would hide the
+stand-in's own. Until 22 December 2026 that happened from 1.13 to 1.21.10: a player with 5,000 oak planks and 3 of pale oak could read either.
+The sweep fails when a client is told a count twice, under another thing's name, or not at all though it has the thing.
+What the client lacks is left out (`engine/types/stats.calx`). Before 1.13 the variants of a block are one count, and the sweep sees
+only that none comes twice; the sum is unit-tested in `engine/steps/s340_393/entry_test.calx`.
+
+```sh
+node tests/harness/bin/statistics.js build/xlate
+node tests/harness/bin/statistics.js build/xlate 1.16.5 1.20.4
+```
+
 The command sweep sends every argument a command of 26.4.1 can have to every client from 1.13 on: all 63 parsers with each form
 of what follows them, with and without suggestions, at the end of a command and before another word. It reads the result as
 strictly as the game does (`lib/survival/command-tree.js`). A client that meets a parser it lacks, or from 1.19.3 to 26.3 a
@@ -1241,7 +1256,8 @@ passed the scan on all 52 protocols. A concurrent encrypted run lost protocol
 ## What can't be tested automatically
 
 - **Real accounts.** `upstream/check-online.mjs` uses a local session service. Its
-  responses do not establish that a real Mojang account can join.
+  responses do not establish that a real Mojang account can join. With `--secure-chat` it also has a chat key for each
+  bot, made for the run, and the server asks for signed chat as it does by default.
 - **What a real client does with a packet.** `validate` checks layout; the bot checks what
   mineflayer understands. Neither renders the world, plays sounds, runs the client's own
   prediction or checks that a translated block looks right. Rendering, particles, sounds,
