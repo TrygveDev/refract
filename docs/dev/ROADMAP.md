@@ -20,9 +20,9 @@ Take an entry out in the pull request that fixes it, and add what you find.
 ### Textures
 
 - **Most newer blocks have no look of their own.** With the texture pack, 1.14.4 shows 242 of the 635 blocks it lacks as themselves,
-  1.16.5 211 of 548, 1.18.2 155 of 413, 1.21.1 68 of 251, and 1.8 three. 1.9 to 1.13.2, 1.19 to 1.20.6 and 1.21.2 to 26.3 show none
-  yet. *Measured.* Which blocks, and why not the others, is in [BLOCK_LOOKS](../BLOCK_LOOKS.md). Next: 1.13, 1.19 to 1.20.6 and 1.21.2 to
-  26.3, then 1.8 to 1.12.2.
+  1.16.5 211 of 548, 1.18.2 155 of 413, 1.20.1 95 of 308, 1.21.1 68 of 251, and 1.8 three. 1.9 to 1.13.2 and 1.21.2 to 26.3 show none yet.
+  *Measured.* Which blocks, and why not the others, is in [BLOCK_LOOKS](../BLOCK_LOOKS.md). Next: 1.13 and 1.21.2 to 26.3, then 1.8 to
+  1.12.2.
 - **A block with its own look can be picked as its carrier.** In creative on 1.21.3 and older a middle click on deepslate gives a note
   block, because the game picks by itself. *Read in code.* Start: `engine/steps/s777_778/looks.calx`.
 - **After a plugin's resource pack** players on 1.20.3 to 1.21.1 see stand-ins, because nobody knows which files that pack has. From 1.21.2 on they
@@ -50,6 +50,10 @@ packets. What is left:
 - **Stand-ins stack higher or lower than the real item** up to 1.20.4, where a stack can't say its limit itself.
 - **A rare newer item has a colored name in the list on a closed box** on 1.20.5 to 1.21.11, where the game writes them all in one
   color. *Read in code.* On older versions `uncolor` in `engine/steps/s765_766/items.calx` takes the color off.
+- **A piglin head on someone's head is a skeleton skull** up to 1.19.2. It is right in a slot and in the hand, but the game draws a worn
+  skull with code of its own, which no pack changes. *Measured* in the packets.
+- **Worn copper armor looks like its stand-in** up to 1.21.1. From 1.20 on an armor trim could show copper, but then a piece with a trim of its
+  own could show only one of the two. Why is in [LEGACY_TEXTURES](LEGACY_TEXTURES.md). *Read in code.*
 - **A hotbar saved in creative mode forgets enchantments in full boxes** if it was saved while many boxes were in sight and is loaded
   on another day. *Read in code.* Why is in [MAPPINGS](MAPPINGS.md), "Creative stacks".
 - **A creative player who picks an item off a frame** on 1.21.3 or older gets it without what the version doesn't know. The game
@@ -69,7 +73,9 @@ packets. What is left:
   - A block the client breaks with one click and the server doesn't: a lantern, a candle or an amethyst cluster as a plant or a
     torch. The player sees it go, come back, and go for good when the server is through. No speed helps against a hardness of 0,
     only another stand-in, which is why infested stone is plain stone from 1.13 to 1.16.5.
-  - A block that takes the client four ticks or less by itself can be gone before the help is there. It comes back once.
+  - A block that takes the client four ticks or less by itself can be gone before the help is there. It comes back once. With the texture
+    pack that is, on 1.19 to 1.19.4, what goes as a chorus flower or as cherry leaves: cherry and pale oak planks, pale oak wood, copper grates and
+    trial spawners. `cost` in `tools/textures/match.js` could prefer a carrier that is slower than the block over one that is faster.
   - While a dig is hurried, the arm of a client before 1.20.5 swings too fast to be seen, from about twice the speed on. *Seen* in
     Mojang's clients.
   - What a tool may harvest is not looked at, only what it digs: a wooden pickaxe on copper is as slow as the stand-in lets it be.
@@ -81,9 +87,10 @@ packets. What is left:
 - **Stand-ins that are not solid where the block is**: lanterns, candles, amethyst, bamboo, rods, wall hanging signs and pitcher
   crops on versions without them. Who walks into one is put back until they turn away. *Measured* with bots on 1.8.9, 1.13.2 and
   1.16.5. Those versions have nothing small and solid that looks like them.
-- **Placing and using has not been gone through**: both halves of doors, beds and tall plants after a refusal, slabs onto slabs,
-  blocks that turn by the player's look, placing against a stand-in, buckets and waterlogging before 1.13, and every block that
-  answers a click. `place`, `use` and `refused` in the survival suite cover samples.
+- **A refused placing is only tried on samples**: both halves of doors, beds and tall plants, slabs onto slabs and buckets when the
+  server says no (`refused` in the survival suite). What is allowed has been gone through: every item placed on land and in water, and
+  every block clicked with an empty hand and 29 items, does on 1.8.9, 1.12.2, 1.13.2, 1.16.5 and 1.21.1 what it does on 26.4.1
+  ([how](TESTING.md#placing-and-using-every-block)). *Verified end to end* with bots, not with latency.
 - Known from #147: a hole dug from more than 5.5 blocks away stays open on the client, a sign put back has no text, and a bucket
   emptied under spawn protection can leave water only the client sees. *Read in code.*
 
@@ -165,7 +172,7 @@ out. All *read in the client's files* unless it says otherwise.
   with no `tick_end` after it. Start: `tests/harness/lib/bot.js`.
 - **A Velocity in online mode**, with real accounts, and the resource packs behind a proxy are not tried
   ([Behind Velocity](TESTING.md#behind-velocity)).
-- **CI** runs no survival session and has no check for slow packets.
+- **CI** runs no survival session.
 - **Scenes not run in Mojang's own client** ([REAL_CLIENTS](REAL_CLIENTS.md)): a camel on 1.18.2, a mooshroom on 1.21.1, a small salmon
   on 1.21.3, the scoreboard and `stopsound` for `ui`.
 

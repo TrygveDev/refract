@@ -591,7 +591,7 @@ with the thirteen stages from `storage` on.
 | `fast-clicks` | Seven quick clicks, sent without waiting for the server's answers, leave no stack behind on the cursor. Nine tries with a plain stack and nine with a named one. The report has how often the cursor changed back on the way. |
 | `use` | Bread fills the food bar and one is used up; an axe loses one point for one log. |
 | `sneak` | The server and a second client see when the player sneaks and sprints, and when they stop. Sneaking places a block on a crafting table and a chest and opens neither; without it the table opens. The sneak key gets the player off a minecart, a boat and a horse, and they don't sneak afterwards. |
-| `fight` | A charged iron sword does 6 damage to a cow and sweeps 1 off the chicken beside it, three times, and the client is told that the cow was hurt. After a zombie's blow both sides have the same health and the player is pushed. |
+| `fight` | A charged iron sword does 6 damage to a cow and sweeps 1 off the chicken beside it, three times, and the client is told that the cow was hurt. After a zombie's blow both sides have the same health and the player is pushed. A wind charge beside the player adds the same push to their motion as in the newest game. |
 | `effects` | Every lasting effect, one at a time, shows under its own name with its strength and time and goes when it is cleared. An effect the client lacks doesn't become one that changes how it moves, sees or digs; Darkness as Blindness is meant. An effect without an end doesn't run out. |
 | `mob-looks` | Thirteen boats and rafts have their own wood, and one of a wood the client lacks has the wood its boat item gets. 1.8 has only the oak boat. Each points the way it does on the server. |
 | `floating-text` | A text display of two lines reaches 1.19.4 and newer as itself. An older client has an invisible stand for each line, with the line as a name that always shows, at the height 1.19.4 draws it. Other text, text that is too wide, a move, a transformation, a ride and the end of it follow. |
@@ -797,13 +797,13 @@ one. It shows that the packs reach the players, not how they look: that takes th
 gh workflow run real-client.yml -f versions=none -f bots='textures.js --restarts 1.8.9,1.16.5,1.21.4 --fresh none --clients none --fetch none'
 ```
 
-`--restarts` joins one server four times with each version: as it starts, after a `restart` with nobody on, after
-one with a player on 1.16.5 on, and after a stop and a start in the same folder. Each time each version must be
-offered its pack and get it, and the textures may be fetched only the first time. On Linux and macOS the first
-`restart` must be hot: a new process takes over the packs from the old one, which must not take them with it as
-it ends. Calcite doesn't restart in place on Windows, or with a player on whose version a plugin translates. It
-tells the players to join again and ends, and the test starts it again, as a host's start script or service does.
-Hence the run on Linux, in the [real client workflow](REAL_CLIENTS.md).
+`--restarts` joins one server five times with each version: as it starts, after a `restart` with nobody on, after one with
+players on, after a `restart transfer` with older players on, and after a stop and a start in the same folder. Each time
+each version must be offered its pack and get it, and the textures may be fetched only the first time. On Linux and macOS
+all three restarts must be hot: a new process takes over the packs from the old one, which must not take them with it as
+it ends. The players on 1.16.5 and 1.20.1 must be told to join again, and the one on 26.4.1 must stay on. Calcite doesn't
+restart in place on Windows. It tells the players to join again and ends, and the test starts it again, as a host's start
+script or service does. Hence the run on Linux, in the [real client workflow](REAL_CLIENTS.md).
 
 `--slow-answer 1.8.9,1.12.2,1.16.5,1.20.1` gives the server a resource pack of its own, and the bots take 35 seconds to say yes to
 it. The server waits for that before it lets them in, and a game leaves that hears nothing for 30 seconds, so the longest
@@ -901,6 +901,10 @@ Then it sends each text of `lib/text-cases.js`, with every kind of hover, click,
 From 1.20.3 on a refused text costs the player the connection. No bot notices that by itself, so `lib/strict-text.js` knows
 what each version reads. It was held to the games themselves: `tools/texts` asks thirteen of them about the same texts. The bots of every
 other suite read all they are sent with it as well, and fail with "a text the game refuses".
+
+Clients up to 1.15.2 make up an attribute their game doesn't have for that mob, fail on it, and lose the rest of the packet, such as
+how many hearts a horse has. `lib/strict-attributes.js` knows which mob has which, and every bot fails with "an attribute the game
+makes up".
 
 ```sh
 node tests/harness/bin/texts.js build/xlate                      # every client, half a minute
@@ -1009,6 +1013,26 @@ script until it gets a place. A change that is meant to change a stand-in runs t
 This is a schema check. It can't see whether a value that arrives means the same to the client: 1.10.2 has a horse's
 flags in other bits, and the page says nothing about that. Nor does it know what anything looks like.
 
+## The slowest call
+
+Calcite ends a player's connection when the plugin takes more than 20 ms of processor time, or 20 million loop turns, for one
+packet. `slowest.js` sends each client version what a large server has: a join with 120 biomes of a data pack, 200 players with
+skins, 1,000 commands of plugins, a double chest and an inventory of full shulker boxes, a hall of signs, every statistic, and so
+on (`lib/large-server.js`). Then the player clicks a full box and a full book, hands them back in creative mode and closes a book
+with 100 pages, each in that version's own format (`lib/large-client.js`). It prints the slowest packet of each version and fails when one is over its limit.
+
+```sh
+calx build --release --fuel tools/xlate/xlate.calx -o build/xlate
+node tests/harness/bin/slowest.js build/xlate               # every version, ten seconds
+node tests/harness/bin/slowest.js build/xlate --all 1.8.9   # every case of one version
+node tests/harness/bin/slowest.js build/xlate --ms 1.8.9    # in milliseconds, on a machine with nothing else to do
+```
+
+It goes by loop turns, which are the same on every machine, so it runs in `ci`. A million of them take 0.5 to 1.7 ms on the
+machine the limits were set on, depending on the work. The limit is 4 million for a packet, a fifth of Calcite's own, and 1.6
+million for one that comes many times a minute. What a player sends stays below 0.9 million. What is over it and known to be is in `KNOWN` with a limit of its own. Add a case when you find
+something else that grows with a server's age, its players or its plugins.
+
 ## The meaning of every field
 
 `semantics.js` sends every value of every field of every packet through one step at a time, both ways, and compares what each
@@ -1056,9 +1080,10 @@ for some seconds, a hundred answers come too late. `<protocol>-once.json` in the
 case there in every run is worth a look.
 
 What is left out, as it isn't a fault: a second click that meets another side of the block just placed, because the
-stand-in has another form there (the log says how many), where a dragon egg jumps to, what lies around from the click before, the light a daylight
+stand-in has another form there (the log says how many), where a dragon egg jumps to, how old a fire is and where it goes on to, what lies around from the click before, the light a daylight
 detector measures and the age a vine starts with. A block an old client can't point at at all, such as water, is
-only told if a click does something to it on 26.4.1.
+only told if a click does something to it on 26.4.1. Water plants before 1.13 and fire before 1.16 are not clicked: those clients have nothing there to aim at. TNT
+doesn't go off in these runs, or it would take the blocks of the players beside it.
 
 ## Real-client checks
 

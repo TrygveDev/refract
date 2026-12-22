@@ -4,7 +4,7 @@
 // client sends them, so a stage does not depend on what mineflayer happens to do.
 import { createRequire } from 'node:module'
 import { setTimeout as sleep } from 'node:timers/promises'
-import { droppedItem, entityName, prepareRegistry, traceClient, watchParser } from '../bot.js'
+import { correctPackets, droppedItem, entityName, prepareRegistry, traceClient, watchParser } from '../bot.js'
 import { clientLibrary, loadVersion } from '../versions.js'
 import { consoleLiftFor } from '../lift.js'
 import { predictClick } from './clicks.js'
@@ -111,6 +111,7 @@ export class MineflayerDriver {
     if (lib.derived) options.protocolVersion = lib.announce
     this.Item = require('prismarine-item')(bot.registry)
     const client = this.wire = bot._client
+    correctPackets(client, protocol)
     let versionData = null
     try { versionData = loadVersion(protocol) } catch {}
     const watch = state => watchParser(client.deserializer, { versionData, state }, report.parseErrors)
@@ -238,7 +239,10 @@ export class MineflayerDriver {
   /** Turns to a point of the world at once. */
   lookAtPoint (p) { return this.bot.lookAt(this.toClient(p), true) }
 
-  /** Digs as a client does: start, a swing each tick, then the finish and its own removal. */
+  /**
+   * Digs as a client does: start, a swing each tick, then the finish and its own removal. The game adds up its
+   * progress tick by tick, so an effect that comes during the dig counts from then on.
+   */
   async dig (pos, { face = 1, ms }) {
     const at = this.toClient(pos)
     await this.lookAt(pos)
@@ -246,9 +250,14 @@ export class MineflayerDriver {
     this.action(0, at, face, sequence)
     this.bot.swingArm()
     if (ms > 0) {
-      const end = Date.now() + ms
-      while (Date.now() < end) {
-        await sleep(Math.min(50, Math.max(1, end - Date.now())))
+      const first = this.digMs(pos)
+      let last = Date.now()
+      for (let left = ms; left > 0;) {
+        const now = this.digMs(pos)
+        const speed = first > 0 && now > 0 && Number.isFinite(first / now) ? first / now : 1
+        await sleep(Math.min(50, Math.max(1, left / speed)))
+        left -= (Date.now() - last) * speed
+        last = Date.now()
         this.alive()
         this.bot.swingArm()
       }
