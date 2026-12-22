@@ -8,8 +8,8 @@
   "steps": [
     {"stand": [0.5, 0, 0.5], "look": [0.5, 1.5, 6.5]},
     {"wait": 1500},
-    {"command": "summon minecraft:wind_charge -6 -58.5 7 {Motion:[0.1d,0.0d,0.0d],Tags:[flies]}"},
-    {"command": "summon minecraft:breeze_wind_charge -6 -57.5 7 {Motion:[0.1d,0.0d,0.0d],Tags:[flies]}"},
+    {"command": "summon minecraft:wind_charge -6 -58.5 7 {Motion:[0.1d,0.0d,0.0d],acceleration_power:0.0d,Tags:[flies]}"},
+    {"command": "summon minecraft:breeze_wind_charge -6 -57.5 7 {Motion:[0.1d,0.0d,0.0d],acceleration_power:0.0d,Tags:[flies]}"},
     {"wait": 1000},
     {"shot": "after one second"},
     {"wait": 1000},
