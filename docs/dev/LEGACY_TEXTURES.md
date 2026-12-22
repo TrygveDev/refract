@@ -291,9 +291,13 @@ the pictures. How a pack is shared is in `tools/textures/made.json`.
 | 1.16 | 50943336720 | 711 compared. 24 of 27 chests the same as on 1.16.1, the other three and the hands read. Off: 1, 2, 3, 4 |
 | 1.16.1 | 50936673484 | 711 compared, read. Off: 1, 2, 3, 4 |
 | 1.16.2 | 50943336720 | 710 compared. 24 of 27 chests the same as on 1.16.5, the other three, eight more and the hands read. Off: 1, 2, 3, 4 |
+| 1.16.3 | 50947127195 | 710 compared. 24 of 27 chests the same as on 1.16.2, the other three, the first six and the hands read. Off: 1, 2, 3, 4 |
 | 1.16.5 | 50933843575 | 710 compared, read. Off: 1, 2, 3, 4 |
+| 1.17 | 50947127195 | 586 compared. 19 of 22 chests the same as on 1.17.1, the other three, the first six and the hands read. Off: 1, 2, 3, 4 |
 | 1.17.1 | 50936673484 | 586 compared, read. Off: 1, 2, 3, 4 |
+| 1.18 | 50947127195 | 585 compared. 19 of 22 chests the same as on 1.18.2, the other three, the first six and the hands read. Off: 1, 2, 3, 4 |
 | 1.18.2 | 50941889389 | 585 compared, read. Off: 1, 2, 3, 4 |
+| 1.19 | 50947127195 | 534 compared. 18 of 20 chests the same as on 1.19.2, the other two, the first six and the hands read. Off: 1, 3, 4 |
 | 1.19.2 | 50936673484 | 534 compared, read. Off: 1, 3, 4 |
 | 1.19.3 | 50936673484 | 500 compared, read. Off: 1, 3, 4 |
 | 1.19.4 | 50925712830, 50927885574 | Read, before there was a comparison |
@@ -306,7 +310,6 @@ the pictures. How a pack is shared is in `tools/textures/made.json`.
 | 1.21.11 | 50941889389 | 181 compared, read. Right |
 | 26.1.2, 26.2, 26.3 | 50939973582 | 180, 149 and 28 compared, each the same to the pixel. Hands read |
 | 26.4, 26.4.1 | 50937453409 | Offered nothing, joined as before |
-| 1.16.3, 1.17, 1.18, 1.19 | | Not looked at yet. Each shares its pack with a version above |
 
 What is off, all of it in the items and none in how a pack gets there:
 
