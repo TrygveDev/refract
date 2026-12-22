@@ -9,8 +9,8 @@ that can load it is still `nightly-2026-12-22`. An older Calcite can't.
 
 ## Build
 
-Use Calx `0.1.0-nightly.202612201104`, Bash, Git and a Calcite executable built from that
-commit or a newer one. From the Refract repository root:
+Use Calx `0.1.0-nightly.202612201104`, Bash, Git and a Calcite executable: a public build, or one built from that
+commit or a newer one. Calcite itself needs a newer Calx, named in `.github/scripts/get-calcite.sh`. From the Refract repository root:
 
 ```sh
 CALCITE=/absolute/path/to/calcite bash plugin/build.sh
