@@ -5,6 +5,7 @@
 /// The number of profiles less one; each profile as an f32 of the hardness and a byte with bit 0 set if only the
 /// right tool gets the drops and bits 1 to 4 for the pickaxe, axe, shovel and hoe; the number of versions; each
 /// version as its protocol (u16), a count of runs, and runs of a profile's number and how many states have it.
+/// A protocol that isn't there has the blocks of the next one.
 module gen.digging
 
-pub const DIGGING: [u8; 22179] = embed("digging.bin")
+pub const DIGGING: [u8; 22549] = embed("digging.bin")

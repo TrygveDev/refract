@@ -40,10 +40,11 @@ const CONDUIT_POWER: i32 = 28
 const TIMES: i8 = 2
 const MODIFIER: str = "refract:dig_speed"
 
-/// `ServerboundPlayerActionPacket.Action`'s first three, the ones that dig.
+/// The server's numbers (26.4.1) for the start, the breaking off and the end of a dig
+/// (`ServerboundPlayerActionPacket.Action`, see `steps/player_action_test.calx`).
 const START: i32 = 0
-const ABORT: i32 = 1
-const STOP: i32 = 2
+const ABORT: i32 = 2
+const STOP: i32 = 3
 
 /// The server takes a finish when 7/10 of the dig is done (`ServerPlayerGameMode.handleBlockBreakAction`),
 /// so a client only a little faster needs no help, and one a little slower costs the player nothing.
@@ -454,7 +455,7 @@ fn hurry(haste: i32, fatigue: i32) -> f64 {
 }
 
 // The profiles in `gen.digging`, and by block state the number of its profile, on the server and on the
-// client: the newest version that isn't newer than `client` has the same blocks.
+// client: a version that isn't there has the blocks of the next one.
 fn facts(server: i32, client: i32) -> (List<Dug>, List<u8>, List<u8>) {
     var at = 0usize
     var profiles = List<Dug>()
@@ -475,7 +476,7 @@ fn facts(server: i32, client: i32) -> (List<Dug>, List<u8>, List<u8>) {
     for _ in 0usize..versions {
         let protocol = i32(DIGGING[at]) << 8 | i32(DIGGING[at + 1usize])
         at += 2
-        let wanted = protocol == server or protocol <= client
+        let wanted = protocol == server or (protocol >= client and theirs.is_empty())
         var states = List<u8>()
         for _ in 0usize..varint(mut at) {
             let profile = DIGGING[at]
