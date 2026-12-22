@@ -118,9 +118,10 @@ fn the_mapping_data_has_this_steps_tables() ! Error {
 fn sounds_go_around_the_brute() ! Error {
     let s = new_store()
     // 1.16.2 inserted `entity.parrot.imitate.piglin_brute` at 587 and the six of the brute at 626 to 631
-    // (registry reports). Each is the piglin's; the last, being turned, plays the same recordings.
-    assert((try s.down.sound(587)) == 586 and (try s.down.sound(588)) == 587)
-    assert((try s.down.sound(626)) == 616 and (try s.down.sound(631)) == 624 and (try s.down.sound(991)) == 984)
+    // (registry reports). It sounds like the zombified piglin it is shown as; the last, being turned, plays the
+    // same recordings as the piglin's. 1.16 and 1.16.1 play its own by name (`types.sound`).
+    assert((try s.down.sound(586)) == 586 and (try s.down.sound(588)) == 587)
+    assert((try s.down.sound(626)) == 974 and (try s.down.sound(631)) == 624 and (try s.down.sound(991)) == 984)
     for id in 0..985 {
         assert((try s.down.sound(try s.up.sound(id))) == id, "{id}")
     }

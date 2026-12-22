@@ -7,10 +7,6 @@ import steps.s766_767.names.{ATTRIBUTES_766, ATTRIBUTES_767, DISCS_766, ENCHANTM
 import types.ids.{Ids, by_name}
 import types.item.{Items}
 
-/// The sound events of each side (registry reports); `sounds_down` says where they differ.
-pub const SOUNDS_766: usize = 1607
-pub const SOUNDS_767: usize = 1611
-
 /// The entity types of both (the same 130, registry reports) that are `AbstractHurtingProjectile`s,
 /// the only ones `set_projectile_power` is sent for: breeze_wind_charge, dragon_fireball,
 /// fireball, small_fireball, wind_charge and wither_skull.

@@ -679,7 +679,11 @@ fallback sound item.brush.brush_sand_completed -> block.sand.break
 fallback sound item.brush.brushing.* -> item.brush.brushing
 fallback sound item.brush.brushing -> block.sand.hit
 fallback sound entity.sniffer.drop_seed -> entity.chicken.egg
-fallback sound entity.sniffer.digging -> block.rooted_dirt.hit
+fallback sound entity.sniffer.digging | entity.sniffer.digging_stop -> block.rooted_dirt.hit
+fallback sound entity.sniffer.idle | entity.sniffer.scenting | entity.sniffer.sniffing -> entity.sniffer.ambient -- as the mob it is shown as
+fallback sound entity.sniffer.searching | entity.sniffer.happy -> entity.sniffer.ambient
+fallback sound entity.camel.dash -> entity.horse.jump
+fallback sound entity.camel.step_sand -> entity.camel.step
 # Music.
 fallback sound music.overworld.cherry_grove -> music.overworld.meadow
 fallback sound music.overworld.forest | music.overworld.flower_forest | music.overworld.jungle -> music.overworld.jungle_and_forest

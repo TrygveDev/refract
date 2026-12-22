@@ -32,9 +32,11 @@ async function played (version, folder, manifest) {
   const all = await fetched(path.join(folder, `sounds-${hash}.json`), `https://resources.download.minecraft.net/${hash.slice(0, 2)}/${hash}`)
   const files = (name, depth) => (all[name]?.sounds ?? []).flatMap(s => {
     const one = typeof s === 'string' ? { name: s } : s
-    if (one.type === 'event') return depth < 4 ? files(plain(one.name), depth + 1) : []
+    const pitch = one.pitch ?? 1; const volume = one.volume ?? 1
+    // A parrot that imitates a zombie is the zombie's sound, higher and quieter.
+    if (one.type === 'event') return depth < 4 ? files(plain(one.name), depth + 1).map(f => ({ ...f, pitch: f.pitch * pitch, volume: f.volume * volume })) : []
     const file = plain(one.name)
-    return [{ file, hash: objects[`minecraft/sounds/${file}.ogg`]?.hash ?? file, pitch: one.pitch ?? 1, volume: one.volume ?? 1 }]
+    return [{ file, hash: objects[`minecraft/sounds/${file}.ogg`]?.hash ?? file, pitch, volume }]
   })
   return new Map(Object.keys(all).map(name => [name, files(name, 0)]))
 }

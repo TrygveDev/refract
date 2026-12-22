@@ -94,7 +94,7 @@ fn sounds_move_past_the_added_runs() ! Error {
     assert((try s.down.sound(0)) == 0 and (try s.down.sound(1391)) == 1320 and (try s.up.sound(1320)) == 1391)
     // `block.bamboo_wood.break` (97) is `block.wood.break`; `entity.camel.ambient` (192) is
     // `entity.horse.ambient` (532) and `entity.camel.sit` (199) has none; `block.note_block.imitate.piglin` (854) is `entity.piglin.ambient` (851).
-    assert((try s.down.sound(97)) == 1278 and (try s.down.sound(192)) == 532 and (try s.down.sound(199)) == -1 and (try s.down.sound(854)) == 851)
+    assert((try s.down.sound(97)) == 1278 and (try s.down.sound(192)) == 532 and (try s.down.played(199)) == none and (try s.down.sound(854)) == 851)
     // Up and down again is the identity on 1.19.2's events.
     for id in 0..1321 {
         assert((try s.down.sound(try s.up.sound(id))) == id, "{id}")

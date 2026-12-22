@@ -245,12 +245,12 @@ recording s760_761 block.bamboo_wood_pressure_plate.click_off -> block.metal_pre
 recording s760_761 block.bamboo_wood_pressure_plate.click_on -> block.metal_pressure_plate.click_on
 recording s760_761 block.nether_wood_pressure_plate.click_off -> block.metal_pressure_plate.click_off
 recording s760_761 block.nether_wood_pressure_plate.click_on -> block.metal_pressure_plate.click_on
-recording s760_761 block.note_block.imitate.creeper -> entity.parrot.imitate.creeper
-recording s760_761 block.note_block.imitate.ender_dragon -> entity.parrot.imitate.ender_dragon
-recording s760_761 block.note_block.imitate.piglin -> entity.parrot.imitate.piglin
-recording s760_761 block.note_block.imitate.skeleton -> entity.parrot.imitate.skeleton
-recording s760_761 block.note_block.imitate.wither_skeleton -> entity.parrot.imitate.wither_skeleton
-recording s760_761 block.note_block.imitate.zombie -> entity.parrot.imitate.zombie
+recording s760_761 block.note_block.imitate.creeper -> entity.creeper.primed
+recording s760_761 block.note_block.imitate.ender_dragon -> entity.ender_dragon.growl
+recording s760_761 block.note_block.imitate.piglin -> entity.piglin.ambient
+recording s760_761 block.note_block.imitate.skeleton -> entity.skeleton.ambient
+recording s760_761 block.note_block.imitate.wither_skeleton -> entity.wither_skeleton.ambient
+recording s760_761 block.note_block.imitate.zombie -> entity.zombie.ambient
 recording s760_761 entity.camel.saddle -> entity.pig.saddle
 recording s761_762 block.cherry_sapling.break -> block.bamboo_sapling.break
 recording s761_762 block.cherry_sapling.fall -> block.bamboo_sapling.hit
@@ -292,7 +292,7 @@ recording s772_773 block.shelf.hit -> block.chiseled_bookshelf.hit
 recording s772_773 block.shelf.place -> block.chiseled_bookshelf.place
 recording s772_773 block.shelf.step -> block.chiseled_bookshelf.step
 recording s772_773 entity.copper_golem.shear -> entity.snow_golem.shear
-recording s773_774 entity.camel_husk.saddle -> entity.camel.saddle
+recording s773_774 entity.camel_husk.saddle -> entity.pig.saddle
 recording s773_774 entity.parrot.imitate.zombie_horse -> entity.zombie_horse.ambient
 recording s773_774 entity.zombie_horse.eat -> entity.horse.eat
 recording s773_774 item.armor.equip_nautilus -> item.armor.equip_wolf
