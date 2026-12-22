@@ -258,8 +258,8 @@ pub fn want<H: Host>(h: mut H, url: String, protocol: i32, theirs: Own, before: 
         job.stage = Stage.Failed
         // Once for all versions.
         if not known {
-            let why = if theirs.size > most { "newer_textures_joined_mb is {most / 1000000}" } else { "its web server can't hand out parts of a file, so 1 MB is the most" }
-            h.say("Players on 1.20.2 and older get the server's own resource pack without the newer textures: it has {theirs.size / 1000000} MB, and {why}")
+            let why = if theirs.size > most { "the {most / 1000000} MB of newer_textures_joined_mb" } else { "the 1 MB there may be where its web server can't hand out parts of a file" }
+            h.say("Players on 1.20.2 and older get the server's own resource pack without the newer textures: it is larger than {why}")
         }
     }
     now.jobs.push(job)
@@ -851,7 +851,7 @@ fn a_pack_that_changes_meanwhile_is_left_alone() {
 @test
 fn only_a_pack_that_isnt_too_large_is_taken() {
     let fresh = pretend(0)
-    for (most, parts, why) in [(0usize, true, ""), (500000, true, "newer_textures_joined_mb is 0"), (10000000, false, "")] {
+    for (most, parts, why) in [(0usize, true, ""), (500000, true, "the 0 MB of newer_textures_joined_mb"), (10000000, false, "")] {
         var h = fresh.copy()
         h.parts = parts
         h.comes(340, most)
