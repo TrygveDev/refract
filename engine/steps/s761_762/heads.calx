@@ -109,8 +109,10 @@ fn a_block_is_found_by_its_state() {
 fn a_state_turns_its_block() {
     var heads = Heads.new()
     // An oak log along x, y and z, a furnace to the north, south, west and east, and oak stairs to the north, the upper
-    // half and the lower one.
-    for (state, turn) in [(126, (1, 1)), (127, (0, 0)), (128, (1, 0)), (4290, (0, 0)), (4292, (0, 2)), (4294, (0, 3)), (4296, (0, 1)), (2870, (2, 3)), (2880, (0, 3))] {
+    // half and the lower one. The item of a piston looks up, that of a dispenser to the north, and that of a slab or a
+    // trapdoor is the lower one: a piston to the north and up, a dispenser up and down, an upper slab, and trapdoors to
+    // the north, the upper one open and shut.
+    for (state, turn) in [(126, (1, 1)), (127, (0, 0)), (128, (1, 0)), (4290, (0, 0)), (4292, (0, 2)), (4294, (0, 3)), (4296, (0, 1)), (2870, (2, 3)), (2880, (0, 3)), (2013, (1, 0)), (2017, (0, 0)), (527, (3, 0)), (529, (1, 0)), (11017, (2, 0)), (11019, (0, 0)), (5958, (1, 0)), (5962, (2, 0))] {
         let look = heads.of_state(state)!
         assert(look.turn == turn, "{state}: {look.turn}")
     }

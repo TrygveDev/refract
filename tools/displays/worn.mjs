@@ -31,6 +31,17 @@ const NAMES = [
   [/^powder_snow$/, 'snow_block'], [/^frosted_ice$/, 'ice']
 ]
 
+/**
+ * Blocks whose states have another model than their item: how many quarter turns about x make that of the item's.
+ * A piston's item looks up and its block to the north, and a dispenser that looks up has a model for it.
+ */
+const FROM_ITEM = [
+  [/^(sticky_)?piston(_head)?$/, () => 1],
+  [/^(dispenser|dropper)$/, p => ['up', 'down'].includes(p.facing) ? 3 : 0],
+  [/_trapdoor$/, p => p.open === 'true' ? 1 : p.half === 'top' ? 2 : 0],
+  [/_slab$/, p => p.type === 'top' ? 2 : 0]
+]
+
 /** The item that shows `block`, or undefined: fluids, fire, portals and air have none. */
 export function itemOf (block, items) {
   if (/(^|_)air$/.test(block)) return undefined
@@ -63,19 +74,20 @@ export function kindOf (item, jar) {
 }
 
 /**
- * How the game turns the model of each state of `block`, as hexadecimal digits: four times the quarter turns about x,
+ * How each state of `block` turns the model of its item, as hexadecimal digits: four times the quarter turns about x,
  * and those about y. What repeats is there once. Empty if it turns none, or draws the block another way.
  */
 export function turnsOf (block, jar) {
   const file = `blockstates/${block.name}.json`
   const { variants } = jar.has(file) ? jar.json(file) : {}
   if (!variants) return ''
+  const first = FROM_ITEM.find(([name]) => name.test(block.name))?.[1] ?? (() => 0)
   const turns = [...states(block)].map(([, props]) => {
     const found = Object.entries(variants).filter(([key]) => !key || key.split(',').every(p => props[p.split('=')[0]] === p.split('=')[1]))
     if (found.length !== 1) throw new Error(`${block.name} has ${found.length} models for ${JSON.stringify(props)}`)
     // Of several the game takes one by chance.
     const { x = 0, y = 0 } = [found[0][1]].flat()[0]
-    return ((x * 4 + y) / 90).toString(16)
+    return ((x / 90 + first(props)) % 4 * 4 + y / 90).toString(16)
   }).join('')
   for (let n = 1; ; n++) {
     const part = turns.slice(0, n)
@@ -118,7 +130,7 @@ module steps.s761_762.worn
 /// behind a \`/\` is the word of \`TURNS\` that says how its states turn it.
 pub const WORN: str = "${table.join(' ')}"
 
-/// How the states of a block turn its model: a digit for each, and from the start again when there are more states.
+/// How the states of a block turn its item's model: a digit for each, and from the start again when there are more states.
 /// It is four times the quarter turns about x, and those about y (\`blockstates\` in the client's jar).
 pub const TURNS: str = "${turns.join(' ')}"
 `

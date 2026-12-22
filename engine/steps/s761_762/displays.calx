@@ -11,7 +11,7 @@
 ///   rotation, alignment, background, opacity and shadow are lost.
 /// - **A block** is worn on the stand's head, with the place and the turn it has in the display (`display`).
 ///   It has the size of a worn block or of one on a small stand, and it looks like its item. Its state only turns it, so
-///   an open door is a closed one and a lit furnace is dark.
+///   a lit furnace is dark.
 /// - **An item** is a dropped one that rides the stand, and one that is a block or a mob's head is worn.
 ///
 /// A falling block would have the right size and state. But it can be hit and clicked, and would take what is

@@ -28,6 +28,9 @@ test('a stand wears the item of a block, turned as its model is on a head', () =
   assert.equal(turnsOf(block('stairs', 0, 1, [half]), jar), 'b0')
   assert.equal(turnsOf(block('stone', 0, 0), jar), '')
   assert.throws(() => turnsOf(block('stairs', 0, 0), jar), /has 0 models/)
+  // An upper slab has a model of its own, which isn't turned. The item is a lower one.
+  const slabs = { has: () => true, json: () => ({ variants: { 'type=top': {}, 'type=bottom': {}, 'type=double': {} } }) }
+  assert.equal(turnsOf(block('oak_slab', 0, 2, [{ name: 'type', type: 'enum', num_values: 3, values: ['top', 'bottom', 'double'] }]), slabs), '800')
   assert.throws(() => words([block('stone', 1, 1)], items, jar), /begins at 1, not 0/)
   assert.throws(() => itemOf('green_wall_banner', new Map()), /no item green_banner/)
   assert.equal(itemOf('lava', new Map()), undefined)
