@@ -54,6 +54,8 @@ export async function tour (t) {
   })
 
   await t.check('run a command as an operator', async () => {
+    // The hotbar lets the ground through, and every walk ends somewhere else.
+    await t.stand(PLAYER, [2.5, 0, 0.5])
     const from = server.lines.length
     server.command(`op ${t.name}`)
     await server.waitFor(/Made .* a server operator/, 5000, from)
@@ -205,6 +207,8 @@ export async function tour (t) {
     server.command(`clear ${t.name}`)
     await t.give('hotbar.0', 'pale_oak_planks')
     display.key('1')
+    // What the cow dropped would hang in front of the planks.
+    server.command('kill @e[type=minecraft:item]')
     await t.stand(PLAYER, [2.5, 0, 0.5])
     await t.sleep(1000)
     await client.rightClick()
