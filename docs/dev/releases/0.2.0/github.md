@@ -42,6 +42,7 @@ Update Calcite first, then replace the file in the same way. Your world and your
 - **1.16.5 and older**: a stack could stay on the cursor after quick clicks.
 - **Thrown out of the game**: by a brown mooshroom, a croaking frog, a sitting camel or a breeze in sight, by some death messages, by a chest of full shulker boxes, for knowing nearly every recipe, or for being an operator.
 - **Holes in the world** on 26.2 and older, where very many kinds of blocks were close together.
+- **Wind charges** burned like fireballs up to 1.20.2. From 1.10 on they are white and without fire now; 1.8 to 1.9.4 still show a burning one.
 - **Colors** of names, teams, item lore, wolves, arrows, shields and boats on many older versions.
 
 [Every change since 0.1.0](https://github.com/TrygveDev/refract/compare/v0.1.0...v0.2.0)
