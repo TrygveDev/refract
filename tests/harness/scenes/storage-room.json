@@ -113,7 +113,7 @@
     {"right":80},
     {"wait":1500},
     {"shot":"the box on the ground"},
-    {"expect":"items block 0 -60 2 container.26 netherite_axe[enchantments~[{enchantments:\"mending\"}],damage=27]"},
+    {"expect":"items block 0 -60 2 container.26 netherite_axe[enchantments~[{enchantments:\"minecraft:mending\"}],damage=27]"},
     {"stand":[0.5,0,0.5],"look":[0.5,0.5,2.5]},
     {"wait":500},
     {"right":80},
