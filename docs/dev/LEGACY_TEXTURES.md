@@ -361,17 +361,30 @@ the pictures. How a pack is shared is in `tools/textures/made.json`.
 | 26.1.2, 26.2, 26.3 | 50939973582 | 180, 149 and 28 compared, each the same to the pixel. Hands read |
 | 26.4, 26.4.1 | 50937453409 | Offered nothing, joined as before |
 
-What is off, all of it in the items and none in how a pack gets there:
+What was off in those runs, all of it in the items and none in how a pack gets there:
 
-1. As items, `cherry_leaves` (up to 1.19.3), `pale_oak_leaves` (up to 1.20.6) and `mangrove_leaves` (up to 1.18.2) are tinted green.
-2. The light falls on `calibrated_sculk_sensor` (up to 1.16.5) and `shelf_mushroom` (1.15 to 1.16.5) from another side.
-3. `piglin_head` (up to 1.19.2) is Refract's own model and has its ears closer to the head; `decorated_pot` (up to 1.19.3) is darker.
-4. `ominous_bottle` shimmers as if enchanted, up to 1.20.4.
-5. `honey_bottle` is red and purple.
-6. `honey_block` is paler.
+1. As items, `cherry_leaves` (up to 1.19.3), `pale_oak_leaves` (up to 1.20.6) and `mangrove_leaves` (up to 1.18.2) were tinted green:
+   the game colors a model by the item it is sent. *Right since.*
+2. The light falls on `calibrated_sculk_sensor` (up to 1.16.5) and `shelf_mushroom` (1.15 to 1.16.5) from another side. 26.4.1 lights
+   them from the front. 1.14 to 1.15.1 don't know that, and 1.15.2 to 1.16.5 light the wrong sides then, so up to
+   1.16.5 the packs leave it out. *A little darker on one side.*
+3. `piglin_head` (up to 1.19.2) is Refract's own model and had its ears closer to the head and sat a pixel too high;
+   `decorated_pot` (up to 1.19.3) was darker. *Right since*, but for the pot up to 1.16.5, for the same reason as 2.
+4. `ominous_bottle` shimmered as if enchanted, up to 1.20.4. *Right since.*
+5. `honey_bottle` was red and purple. *Right since.*
+6. `honey_block` was paler. *Right since.*
 
-The copper golem statues, which have Refract's own model, lack the tip of the antenna up to 1.21.8. It is a few pixels and
-not counted above.
+The copper golem statues, which have Refract's own model, lacked the tip of the antenna up to 1.21.8, and the straw bed its
+loose straws. `wind_charge` shines a little purple up to 1.20.4, as the experience bottle it is there always does.
+
+Seen again with the packs as they are now, the same way (run 50971830103):
+
+| Version | Compared | Seen |
+|---|---|---|
+| 1.14.4 | 809, of which 328 are the same to the pixel | Leaves, honey and the bottles as in 26.4.1 |
+| 1.16.5 | 710 | Leaves and the ominous bottle as in 26.4.1 |
+| 1.19.2 | 534 | The same, and the pot |
+| 1.20.4 | 374, none apart by more than the wind charge | The same |
 
 The first three blocks, leaf litter, moss and torchflower, before there was a tool that finds them:
 
@@ -390,6 +403,12 @@ in every run and stayed in, and the first chest, the mace's lines and the mace i
 |---|---|---|---|---|
 | No (run 50947963794) | Plays on with the stand-ins | The same | The same | The same |
 | Yes, and the download fails (run 50964652772) | Says nothing and plays on with the stand-ins | The same | Asks "Server resource pack couldn't be applied": *Proceed* or *Disconnect*. After *Proceed* the player plays on with the stand-ins | Says "1 out of 1 pack(s) failed to download" in the corner and plays on with the stand-ins |
+
+**A server with a pack of its own** (`resource-pack` in `server.properties`, here with a pink diamond) asks before the player is in the
+world, and no player is offered Refract's beside it. In Mojang's own 1.8.9, 1.12.2, 1.16.5 and 1.20.1 (run 50968969409), and 1.14.4,
+1.18.2 and 1.21.4 (run 50969586583), the player took 35 seconds to say yes and then joined. The diamond was pink and the newer items
+were stand-ins, in the chest and in the hand. 1.8.9, 1.12.2, 1.16.5 and 1.20.1 were also left at the question for almost five minutes, and
+stayed (run 50967698805). Up to 1.20.1 the game used to leave after 30 seconds, see [the step's notes](../steps/notes/s763_764.md).
 
 Not tested yet: 1.16.2, 1.16.3 and 1.21 with blocks (they share a pack with 1.16.5 and 1.21.1), a player's own packs on top, clients with mods such as OptiFine,
 and a server in online mode.

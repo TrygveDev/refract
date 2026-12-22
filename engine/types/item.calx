@@ -40,6 +40,7 @@ import nbt.tag.{Form, copy, read, write}
 import mappings.lookup.{IdMap}
 import std.nbt.{Tag}
 import types.ids.{Ids, by_name}
+import types.parts.{Parts}
 import types.patch.{CUSTOM_DATA, ITEM_NAME, Patch}
 import types.text.{copy_down, copy_nbt_down}
 import types.modifier.{id_for, uuid_for}
@@ -584,6 +585,27 @@ impl Items {
         try self.removals(mut r, removed, mut patch)
         w.varint(try self.stand_in(item, mut patch, false))
         patch.write(mut w)
+    }
+
+    /// The `Slot` that comes next, taken apart and otherwise as it is. None if it is empty.
+    pub fn split(self, r: mut Reader) -> Parts? ! Error {
+        let count = try r.varint()
+        if count <= 0 { return none }
+        var stack = Parts { count: count, item: try r.varint(), added: [], removed: [] }
+        let added = try r.count(MAX_LIST)
+        let removed = try r.count(MAX_LIST)
+        for _ in 0usize..added {
+            let kind = try r.varint()
+            let c = try self.canon(kind)
+            let start = r.mark()
+            var unused = Writer.new()
+            _ = try self.component(c, mut r, mut unused, 0)
+            var body = Writer.new()
+            r.copy_since(start, mut body)
+            stack.added.push((kind, body.into_bytes()))
+        }
+        for _ in 0usize..removed { stack.removed.push(try r.varint()) }
+        return some(stack)
     }
 
     /// A 1.21.4 `Slot` from `set_creative_mode_slot` as 1.21.5's `UntrustedSlot`: the same, with
@@ -1167,7 +1189,8 @@ impl Items {
             // container_loot
             0 | 22 | 47 | 57 | 66 | 78 | 79 => try nbt(mut r, mut w),
             // custom_name, item_name
-            6 | 9 => try self.text(mut r, mut w),
+            // A name is letters before 1.13, and lore before 1.14.
+            6 | 9 => try self.text(mut r, mut w, 393),
             // bucket_entity_data
             59 => try self.data(mut r, mut w),
             // Registry IDs and numbers that are the same on both sides, and colours
@@ -1189,7 +1212,7 @@ impl Items {
             LORE => {
                 let n = try list(mut r, mut w)
                 for _ in 0usize..n {
-                    try self.text(mut r, mut w)
+                    try self.text(mut r, mut w, 477)
                 }
             },
             ENCHANTMENTS | STORED_ENCHANTMENTS => {
@@ -1600,10 +1623,12 @@ impl Items {
     }
 
     // A text component. Going from 1.21.5 to 1.21.4 its click and hover events change form
-    // (`types.text`); elsewhere it is the same NBT on both sides.
-    fn text(self, r: mut Reader, w: mut Writer) ! Error {
+    // (`types.text`); elsewhere it is the same NBT on both sides. A client older than `components` has the
+    // text as letters.
+    fn text(self, r: mut Reader, w: mut Writer, components: i32 = 0) ! Error {
         if self.ids.from == 770 and self.ids.to == 769 {
             var words = Words.new(self.ids.client)
+            words.letters = self.ids.client < components
             try copy_down(mut r, mut w, mut words)
         } else {
             try nbt(mut r, mut w)
