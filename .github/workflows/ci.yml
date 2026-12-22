@@ -107,6 +107,17 @@ jobs:
           node tests/harness/bin/texts.js "$RUNNER_TEMP/xlate"
           node tests/harness/bin/tags.js "$RUNNER_TEMP/xlate"
 
+      # Fails when docs/ITEMS.md no longer says what the engine does. "Every item" in docs/dev/TESTING.md.
+      - name: Send every item with its components to every client and back
+        if: runner.os == 'Linux'
+        run: node tests/harness/bin/item-table.js "$RUNNER_TEMP/xlate" --check
+
+      # Fails when docs/ENTITIES.md no longer says what the engine does, and when a client would get data
+      # its own entity has no place for. "Every entity" in docs/dev/TESTING.md.
+      - name: Send every entity with its data to every client
+        if: runner.os == 'Linux'
+        run: node tests/harness/bin/entities.js "$RUNNER_TEMP/xlate" --check
+
   harness:
     name: Harness unit tests (${{ matrix.os }})
     runs-on: ${{ matrix.os }}

@@ -501,7 +501,8 @@ npm run survival -- --task <name> --jobs 4 --out survival.json  # every client t
 Each client gets its own server with the plugin installed as in "Direct plugin sessions".
 `--jobs` runs several at once on neighbouring port slots. Mineflayer plays 47 to 775, and the scripted
 client of [modern-gameplay.md](../../tests/harness/modern-gameplay.md) plays 776 to 779. This suite is not
-part of CI: it needs a Calcite executable and takes about two minutes per client.
+part of CI: it needs a Calcite executable and takes about two minutes per client, and six
+with the thirteen stages from `storage` on.
 
 ### What each stage proves
 
@@ -533,6 +534,19 @@ part of CI: it needs a Calcite executable and takes about two minutes per client
 | `scoreboard` | Objectives and teams whose names share their first 16 characters, and score owners that share 40, arrive short enough for a client up to 1.17.1 to read, stay apart, and match between the scores and the teams. Removing them works too. |
 | `protected` | Under spawn protection a block dug by hand, a flower, three flowers in a row and four blocks dug fast are all shown again. Next to the area the same digs go through, and no block comes back for a moment. |
 | `stonecutter` | Eleven blocks are cut into everything their list offers, and each row makes what it shows. That covers blocks other blocks are shown as, and blocks the client lacks: those must make something, and it may look different from the row. The result can be taken. |
+| `storage` | Ten blocks that store, from a chest to a hopper, a dropper and a copper chest, open in the right window with their items. In each a stack is taken, halved, shared out one by one, shift-clicked both ways, swapped with a number key, dragged and collected with a double click. After every click both sides have the same in every slot, and nothing is lost or doubled as it closes. |
+| `crafting` | Eleven recipes in the 2x2 grid and a crafting table, by click and by shift click: the result shows and is what the server makes, also for one a client up to 1.11.2 doesn't know or knows from its own time only. Forty logs become 160 planks in one shift click. A grid that is full when the window closes comes back. |
+| `furnaces` | A furnace, a blast furnace and a smoker take food and fuel by shift click, show fire and progress as the server has them, and give the result. |
+| `brewing` | A stand takes blaze powder and wart, shows its fuel and time, and turns water into awkward potions. 1.8 has no fuel slot. |
+| `anvil` | A sword is renamed and a pickaxe mended for the levels the window asks. What lies in it comes back as it closes. |
+| `enchanting` | With fifteen shelves the table makes three offers, the hint of the third is what the sword gets, and it costs three levels. |
+| `beacon` | One iron pays for speed, on the server and in the window when it is opened again. |
+| `trading` | A villager's four offers show with the right items. Choosing one puts the payment in, and a click and a shift click on the result pay the right price. |
+| `riding` | From the saddle, a horse's window takes its armor and a donkey's chest gives its stone. |
+| `lectern` | The page turns and the book can be taken. A client without the window can open a chest right after. |
+| `workshop` | A grindstone, loom, cartography table and smithing table do their work in the client's own window or a stand-in, or keep nothing. A crafter shows its preview and switches a slot off. A chest on a jukebox opens. |
+| `closing` | A window closed by the player, a chest or a full crafting table that breaks, a player taken far away, a second window straight after the first and a death: the stack on the cursor is never lost or doubled. 105 windows in a row open. |
+| `pockets` | Armor and the off hand by click, shift click and the swap key; dragging, collecting and throwing in the player's own window; items picked up with a chest open and with a full inventory. |
 
 A stage fails with the exact difference, and every fault the plugin logged during it is a failure too.
 Then the failed stages run once more with the plugin's [packet trace](DEBUG.md#the-trace) on, under
@@ -654,7 +668,25 @@ Several branches can add stages at once if each keeps to its own file:
 - **Text** can be checked against a language file only up to 775. For 776 to 779 only a key sent as plain text is found.
 - **Races.** A clean `fast-clicks` run without latency does not prove there is no race.
 - **Mob spawning, random ticks, time and weather are off,** so the ground stays as each stage left it.
-- One player, one flat world. Enchantments, chests, other players, bows, riding, looks and sounds are not covered.
+- One player, one flat world. Bows, looks, sounds and windows two players share are not covered.
+
+## Drag and drop, and the resource packs
+
+```sh
+node tests/harness/bin/textures.js --task <name>
+node tests/harness/bin/textures.js --task <name> --clients none --fetch none
+```
+
+The second command runs the first part alone, in about two minutes: a Calcite server nobody has set up starts once
+and stops, `refract.calcite` goes into its `plugins/`, and it starts again. Then a bot of each of the 52
+protocols joins. `server.properties` holds only what a test can't do without (the port, this machine alone, no
+login with Mojang), and `calcite.properties` is Calcite's own and must be the same afterwards. A version that has a
+pack must be offered it on the address the bot joined on and get the right file. The others must be asked
+nothing. The server is stopped before it has run for three minutes, because Calcite then counts it as a live
+one. It shows that the packs reach the players, not how they look: that takes the [real client](REAL_CLIENTS.md).
+
+The other parts let the plugin fetch its textures from servers that get it wrong, and join with bots that accept,
+decline, lose or ignore the pack. [LEGACY_TEXTURES.md](LEGACY_TEXTURES.md) says what they showed.
 
 ## World gallery
 
@@ -724,7 +756,7 @@ The inventory sweep sends a `set_slot` for each non-air server item. It checks
 the decoded packet boundary, window, slot, count, target registry and shared
 names, including numeric variants. It also checks selected substitutes such
 as explorer maps, coloured cushions and spawn eggs. These are plain stacks.
-Arbitrary component patches, creative edits, use actions and round trips need
+"Every item" below sends them with components and back again. Use actions need
 separate gameplay tests.
 
 The text sweep sends every translation key of the newest version as a chat message with two arguments. It
@@ -745,11 +777,87 @@ node tests/harness/bin/tags.js build/xlate
 node tests/harness/bin/tags.js build/xlate 754 1.17.1
 ```
 
-All four sweeps run on Linux in CI.
+These sweeps run on Linux in CI, and so do the next two.
 
 The gallery additionally checks the expected ghast model, spikes and pillars,
 all dynamic biome names and selected substitutions in fixed biome registries.
 These tests do not compare pixels or collision boxes.
+
+## Every item
+
+`item-table.js` sends every item of 26.4.1 to every older client and back, through the whole chain in both
+directions: as it is, and with each component that changes what it is or does (`lib/item-cases.js`), with the
+values the game itself gives them. It takes about 40 seconds with six jobs.
+
+```sh
+node tests/harness/bin/item-table.js build/xlate                                # every client, counts per version
+node tests/harness/bin/item-table.js build/xlate 1.8.9 1.20.4 --variants plain,worn --out build/items.json
+node tests/harness/bin/item-table.js build/xlate --write                        # and docs/ITEMS.md
+```
+
+For each stack it reads the client's packet with that version's schema, and looks for:
+
+- **broken**: `failed`, `unreadable`, `unknown` (air, or an ID the client lacks), `count`, `text`;
+- **a stand-in unlike the real item**: `kind`, `places` (a block for an item or the reverse), `use`, `stack`,
+  `wear`, `made of`, and `language` for a name the client has a word for but gets in English;
+- **something changed on the way back**: the stack goes back in a creative slot, written as the game writes it,
+  and has to be the one the server sent: `lost`, `changed`, `added`, `other item`, `other count`.
+
+What the items are comes from `lib/item-facts.json`, read from the item reports and tags of the server jar with
+`bin/item-facts.js <generated folder>`, and from the lists of kinds in `lib/item-kinds.js`.
+
+[docs/ITEMS.md](../ITEMS.md) is the result, and CI fails when it no longer fits what the engine does. A change
+that is meant to change stand-ins or components runs `--write` and commits the document, so the pull
+request shows what players of each version get instead. A stand-in nothing can be done about gets its reason in
+`lib/item-reasons.js`; the others say "Open".
+
+`stand-ins.js` is shorter: what each block and item is shown as on each version, without a judgement. Before a
+change to the [mapping rules](MAPPINGS.md) take the list, and after it compare. What it prints belongs in the
+pull request, and every line of it needs a look: a rule for one material can move another.
+
+```sh
+node tests/harness/bin/stand-ins.js build/xlate --out build/before.json
+node tests/harness/bin/stand-ins.js build/xlate-new --compare build/before.json
+```
+
+This is a schema check. It doesn't show what the game does with a stack, and only sends it back the creative
+way: clicks, drops and books are the survival suite's.
+
+## Every entity
+
+`entities.js` sends the spawn of every entity type of 26.4.1, every value of all its data and what it can wear to every
+older client, and reads what arrives as that client's own entity. It takes about 25 seconds.
+
+```sh
+node tests/harness/bin/entities.js build/xlate            # writes docs/ENTITIES.md
+node tests/harness/bin/entities.js build/xlate --check    # what CI runs
+node tests/harness/bin/entities.js build/xlate --json build/entities.json
+```
+
+[docs/ENTITIES.md](../ENTITIES.md) is the result: what each entity is shown as, whether the stand-in has its size, whether it gets
+the real name, and which looks and behaviour are lost. The check fails when the page no longer fits what the engine does, and
+when a client would get data at an index or of a type its own entity doesn't have. A wrong type throws it out, and from
+1.20.5 on so does an index too many. The few such cases that are right are in `KNOWN` in `lib/entity-looks.js`, each with its reason.
+
+`lib/entity-looks.js` also says what each field shows a player. A new version's field in neither of its lists stops the
+script until it gets a place. A change that is meant to change a stand-in runs the script and commits the page.
+
+This is a schema check. It can't see whether a value that arrives means the same to the client: 1.10.2 has a horse's
+flags in other bits, and the page says nothing about that. Nor does it know what anything looks like.
+
+## The meaning of every field
+
+`semantics.js` sends every value of every field of every packet through one step at a time, both ways, and compares what each
+side means by it with the tables in `data/semantics` ([tools/semantics](../../tools/semantics/README.md)). It finds enums and IDs that
+are passed on by number, fields that don't arrive, and packets a step makes up.
+
+```sh
+node tests/harness/bin/semantics.js                        # all 51 steps, about a minute with four jobs
+node tests/harness/bin/semantics.js 404 --packet boss_bar  # one step, by its lower protocol
+```
+
+It is a tool for the person who works on a step, not a check. Many of its lines are right: the values are made up, so handlers refuse
+some, and a changed number is often the point of the step. Read the ones about your packet.
 
 ## Real-client checks
 
