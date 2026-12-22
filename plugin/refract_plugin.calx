@@ -259,7 +259,9 @@ impl Session {
 // It then goes on with a click that the real one took, and uses the item in the hand as well. Calcite knows
 // what took the click and leaves out the rest of it.
 fn tell_of_clicks(net: NetCtx) {
-    if let err(_) = net.connection_use_once(CURRENT, true) {}
+    if let err(e) = net.connection_use_once(CURRENT, true) {
+        say(net, LOG_LEVEL_WARN, "The server can't end this player's clicks where a block took them: {e.name()}")
+    }
 }
 
 // Translates one frame and sends what came of it. Returns how many problems the translator
