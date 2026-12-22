@@ -36,6 +36,7 @@ import guesses from './guesses.js'
 import crossing from './crossing.js'
 import scoreboard from './scoreboard.js'
 import sidebar from './sidebar.js'
+import bossBar from './boss-bar.js'
 import protectedArea from './protected.js'
 import stonecutter from './stonecutter.js'
 import newBlocks from './new-blocks.js'
@@ -69,6 +70,7 @@ import otherHand from './other-hand.js'
 import riderClicks from './rider-clicks.js'
 import operator from './operator.js'
 import border from './border.js'
+import map from './map.js'
 import explorerMap from './explorer-map.js'
 import sounds from './sounds.js'
 import hoard from './hoard.js'
@@ -112,6 +114,7 @@ export const STAGES = [
   clickAreas, cushion,
   scoreboard,
   sidebar,
+  bossBar,
   protectedArea,
   stonecutter,
   storage,
@@ -142,6 +145,7 @@ export const STAGES = [
   otherHand, riderClicks,
   operator,
   border,
+  map,
   explorerMap,
   sounds
 ]
