@@ -1128,6 +1128,33 @@ node tests/harness/bin/semantics.js 404 --packet boss_bar  # one step, by its lo
 It is a tool for the person who works on a step, not a check. Many of its lines are right: the values are made up, so handlers refuse
 some, and a changed number is often the point of the step. Read the ones about your packet.
 
+## What the games themselves read
+
+`every-value.js` makes a packet for each value a server of 26.4.1 can send: every number of every registry and enum, in every packet, item
+component, entity field, particle, recipe and block entity. It sends them through Refract, and then the code of each older game, taken from
+Mojang's jar, reads what comes out. A client that refuses a packet closes the connection, so each complaint is a player thrown out.
+
+```sh
+node tests/harness/bin/every-value.js build/xlate                                    # all 24 games, two to four minutes
+node tests/harness/bin/every-value.js build/xlate 1.20.4 --packet '^sound' --games ~/games    # one game and some packets
+```
+
+It needs Java 25 and, for the packets of a login, Calcite. The games are fetched from Mojang into a folder that is deleted again, or kept in
+`--games`; they may not go in the repository, a cache or an artifact. It runs every night. To run it for a branch:
+
+```sh
+gh workflow run nightly.yml --ref <branch> -f visits=false
+```
+
+A value counts when 26.4.1's own code reads it. One it takes for another value isn't something a server sends, and is left out, and so is what the rules in
+`lib/every-value.js` say no server does, such as a recipe that makes air.
+
+**What it doesn't show:** 1.8 to 1.13.2, whose code has no published names; whether the value means the same after the way down, only that the game can read it; and
+two values that only go wrong together. What Refract drops because it couldn't read it shows as a fault of its own.
+
+`--own` turns it round, and has each game read what is made from the schema the bots have of it. That is how the
+[mistakes in minecraft-data](#known-faults-in-the-libraries) were found.
+
 ## Placing and using every block
 
 The survival suite plays with chosen blocks. This one goes through all of them: players of an old version
@@ -1204,6 +1231,28 @@ passed the scan on all 52 protocols. A concurrent encrypted run lost protocol
   movement check that depends on exact client physics may pass or fail for mineflayer's reasons.
 
 ## Known faults in the libraries
+
+**minecraft-data gives these fields another form than the game does.** `CORRECTIONS` in `lib/versions.js` and the code above it put them right for the
+harness and its bots. The supplement of 26.2 to 26.4.1 was made from minecraft-data and has the same ones. Another tool that
+reads either has them wrong, and before 22 December 2026 the bots had too: what they said of these fields until then proves nothing.
+
+| Versions | Field | minecraft-data | The game |
+|---|---|---|---|
+| 1.20.3, 1.20.4 | `explosion.sound` | A number | A name, and a range if it has one |
+| 1.20.3, 1.20.4 | `positionType` of the vibration particle | A name | A number |
+| 1.20.5 to 1.21.1 | `potion_contents.customName` | There | Came with 1.21.2 |
+| 1.20.5 to 1.21.1 | `declare_recipes`, the type | Has `crafting_special_banneraddpattern`, so each type after it is one too high | Hasn't |
+| 1.21 to 26.4.1 | `width` and `height` of a painting variant written out in entity metadata | Four bytes | A varint |
+| 1.21.2, 1.21.3 | `custom_model_data` | The lists of 1.21.4 | One number |
+| 1.21.2, 1.21.3 | `explosion.playerKnockback` | Floats | Doubles |
+| 1.21.2 to 26.4.1 | `move_minecart.steps[]`: the position and the movement | Floats | Doubles |
+| 1.21.2 to 26.4.1 | `move_minecart.steps[]`: `yaw` and `pitch` | A float | A byte |
+| 1.21.9 to 26.4.1 | `bees.bees[]` | Begins with the bee's NBT | The number of the entity type comes first |
+| 26.1 | `instrument`, `jukebox_playable`, `provides_trim_material`, `damage_type` | A flag in front, and a name without it | No flag |
+| 26.1 to 26.4.1 | `damage_resistant`, `provides_banner_patterns`, `blocks_attacks.bypassedBy` | The name of a tag | A set: a tag, or a list of numbers |
+| 26.1 to 26.4.1 | `chicken/variant`, `chicken/sound_variant`, `zombie_nautilus/variant` | The number and one, or a name after 0 | The number |
+| 26.3 to 26.4.1 | `teleport_randomly` of what eating does | Only the diameter | `directional_particles` after it |
+
 
 - minecraft-protocol 1.68.0's writer for `registryEntryHolder` skips the 0 byte that marks an
   inline value instead of writing it, into a buffer from `Buffer.allocUnsafe`, so the byte is

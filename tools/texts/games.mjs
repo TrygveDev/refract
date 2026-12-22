@@ -42,7 +42,7 @@ export function games (jars, libraries) {
           else reject(new Error(`${version} answered ${answers.length} of ${lines.length}: ${err.slice(-1500)}`))
         })
         // In parts: all of it can be more than one string holds.
-    Readable.from((function * () { for (let i = 0; i < lines.length; i += 1000) yield lines.slice(i, i + 1000).join('\n') + '\n' })()).pipe(child.stdin)
+        Readable.from((function * () { for (let i = 0; i < lines.length; i += 1000) yield lines.slice(i, i + 1000).join('\n') + '\n' })()).pipe(child.stdin)
       })
     }
   }
