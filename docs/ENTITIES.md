@@ -19,21 +19,21 @@ if neither its width nor its height is more than 35 % off, so that aiming and hi
 
 | Client | Itself | Stand-in of its size | Stand-in of another size | Not shown |
 |---|---|---|---|---|
-| 1.8 to 1.8.9 | 71 | 66 | 25 | 1 |
-| 1.9 to 1.9.4 | 82 | 59 | 21 | 1 |
-| 1.10 to 1.10.2 | 85 | 60 | 17 | 1 |
-| 1.11 to 1.11.2 | 91 | 59 | 12 | 1 |
-| 1.12 to 1.12.2 | 93 | 57 | 12 | 1 |
-| 1.13 to 1.13.2 | 102 | 52 | 8 | 1 |
-| 1.14 to 1.14.4 | 108 | 47 | 7 | 1 |
-| 1.15 to 1.15.2 | 109 | 47 | 6 | 1 |
-| 1.16 to 1.16.1 | 113 | 43 | 6 | 1 |
-| 1.16.2 to 1.16.5 | 114 | 42 | 6 | 1 |
-| 1.17 to 1.18.2 | 119 | 38 | 5 | 1 |
-| 1.19 to 1.19.2 | 131 | 27 | 4 | 1 |
-| 1.19.3 | 134 | 26 | 2 | 1 |
-| 1.19.4 to 1.20.2 | 141 | 20 | 1 | 1 |
-| 1.20.3 to 1.20.4 | 143 | 18 | 1 | 1 |
+| 1.8 to 1.8.9 | 71 | 65 | 26 | 1 |
+| 1.9 to 1.9.4 | 82 | 58 | 22 | 1 |
+| 1.10 to 1.10.2 | 85 | 59 | 18 | 1 |
+| 1.11 to 1.11.2 | 91 | 58 | 13 | 1 |
+| 1.12 to 1.12.2 | 93 | 56 | 13 | 1 |
+| 1.13 to 1.13.2 | 102 | 51 | 9 | 1 |
+| 1.14 to 1.14.4 | 108 | 46 | 8 | 1 |
+| 1.15 to 1.15.2 | 109 | 46 | 7 | 1 |
+| 1.16 to 1.16.1 | 113 | 42 | 7 | 1 |
+| 1.16.2 to 1.16.5 | 114 | 41 | 7 | 1 |
+| 1.17 to 1.18.2 | 119 | 37 | 6 | 1 |
+| 1.19 to 1.19.2 | 131 | 26 | 5 | 1 |
+| 1.19.3 | 134 | 25 | 3 | 1 |
+| 1.19.4 to 1.20.2 | 141 | 19 | 2 | 1 |
+| 1.20.3 to 1.20.4 | 143 | 17 | 2 | 1 |
 | 1.20.5 to 1.21.1 | 147 | 15 | 0 | 1 |
 | 1.21.2 to 1.21.5 | 150 | 12 | 0 | 1 |
 | 1.21.6 to 1.21.8 | 151 | 11 | 0 | 1 |
@@ -87,7 +87,7 @@ bold. **Name** says whether the player reads the real name when they aim at it, 
 | Glow Item Frame | 0.5 × 0.5 | 1.17 | Item Frame (1.8 to 1.16.5) |  |
 | Glow Squid | 0.8 × 0.8 | 1.17 | Squid (1.8 to 1.16.5) | yes |
 | Goat | 0.9 × 1.3 | 1.17 | Sheep (1.8 to 1.16.5) | yes |
-| Happy Ghast | 4 × 4 | 1.21.6 | Ghast (1.8 to 1.21.5) | yes |
+| Happy Ghast | 4 × 4 | 1.21.6 | Squid, **0.95 × 0.95** (1.8 to 1.8.9); Squid, **0.8 × 0.8** (1.9 to 1.20.4); Ghast (1.20.5 to 1.21.5) | yes |
 | Hoglin | 1.4 × 1.4 | 1.16 | Cow, **0.9 × 1.3** (1.8 to 1.8.9); Cow, **0.9 × 1.4** (1.9 to 1.9.4); Polar Bear (1.10 to 1.15.2) | yes |
 | Husk | 0.6 × 1.95 | 1.10 | Zombie (1.8 to 1.9.4) | yes |
 | Ice Ball | 0.25 × 0.25 | 26.4 | Snowball (1.8 to 26.3) |  |
@@ -231,7 +231,7 @@ These are themselves, but their game is older than the look or the behaviour, so
 | Frostbite | shaking before it is a drowned (1.8 to 1.12.2); shaking before it is a frostbite (1.8 to 26.3) |
 | Glow Squid | baby, going dark when hit (1.8 to 1.16.5) |
 | Goat | missing horn (1.8 to 1.16.5) |
-| Happy Ghast | baby, harness (1.8 to 1.21.5) |
+| Happy Ghast | harness (1.8 to 1.21.5) |
 | Husk | kind, shaking before it is a drowned, shaking before it is a frostbite (1.8 to 1.9.4) |
 | Ice Ball | item (1.8 to 1.13.2) |
 | Illusioner | celebrating (1.8 to 1.11.2); casting (1.8 to 1.10.2); what it holds (1.11 to 1.11.2) |
