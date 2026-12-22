@@ -116,7 +116,7 @@ jobs:
           find . -type f -printf '%s %P\n' | sort -k2
           test -f native/linux-x64.so && test -f native/windows-x64.dll
           # A library says where its sources lay as it was built. That may be a runner's folder and nobody's own.
-          if strings -a native/* | grep -iE '(/home/|[/\\]Users[/\\])' | grep -vE '/home/runner/|[/\\]Users[/\\]runneradmin[/\\]' | head | grep .; then echo "::error::a library names somebody's own folder"; exit 1; fi
+          if strings -a native/* | grep -oiE '(/home/|[/\\]Users[/\\])[[:alnum:]._-]+' | sort -u | grep -vxE '/home/runner|[/\\]Users[/\\]runneradmin'; then echo "::error::a library names somebody's own folder"; exit 1; fi
           # The oldest Linux it runs on. Calcite's own nightlies ask for 2.34, and a plugin that asks for more shuts servers out.
           glibc="$(objdump -T native/linux-x64.so | grep -o 'GLIBC_2\.[0-9.]*' | sort -Vu | tail -1)"
           echo "newest glibc symbol: $glibc"
