@@ -34,6 +34,8 @@ const READS = [
   [/^tools\/textures\/[^/]+(?<!\.test)\.js$/, ['tools/textures/build.js']],
   [/^plugin\/(plugin\.toml|capabilities\.toml|build\.sh|description\.md)$|^(LICENSE|NOTICE)$/, [PLUGIN]]
 ]
+/** They ask about the repository as it is, so they open every file. A change to what they test reaches them by its ties. */
+export const ASKS_ALL = new Set(['reach', 'check'].map(name => `tests/harness/test/${name}.test.js`))
 // Whatever decides how the checks themselves run, and this program.
 const EVERYTHING = /^\.github\/|^\.git|(^|\/)(package(-lock)?\.json|calx\.toml|calx\.lock)$|^plugin\/get-sdk\.sh$|^tests\/harness\/(lib\/(reach|reads)|bin\/reach)\.js$/
 // Read by people. A program that does read one names it, and then it counts.

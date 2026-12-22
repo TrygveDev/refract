@@ -17,7 +17,7 @@ import { parseArgs } from 'node:util'
 import { repoRoot } from '../lib/paths.js'
 import { startProcess } from '../lib/proc.js'
 import { takeTurn } from '../lib/queue.js'
-import { changedFiles, graph, mergeBase, needs, reach, readSources } from '../lib/reach.js'
+import { ASKS_ALL, changedFiles, graph, mergeBase, needs, reach, readSources } from '../lib/reach.js'
 import { bash, calx, calxRelease, hasPassed, passedBefore, sumOf, tidy, unchanged } from '../lib/shared.js'
 import { toProtocol } from '../lib/versions.js'
 
@@ -70,7 +70,7 @@ const form = []
 const tests = []
 const sweeps = []
 const add = (list, name, what, on) => {
-  const files = new Set([...needs(on, users), ...settings])
+  const files = new Set(ASKS_ALL.has(on) ? Object.keys(sources) : [...needs(on, users), ...settings])
   list.push({ name, ...what, files, key: sumOf(root, files, [name, what.args, release, process.version, process.platform]) })
 }
 
