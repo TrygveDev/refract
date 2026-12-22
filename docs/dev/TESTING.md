@@ -542,7 +542,8 @@ from 1.17.1 to 26.3 has a stand-in for. `tests/harness/scenes/quick-stand-ins.js
 
 From 1.17 on a filled bundle did it too. `quick-bundles.json` sorts four of them with eight clicks, with 100 ms each way. Without `engine/steps/s777_778/bundles.calx` (run 51073014974) none of 1.18.2,
 1.21.1, 1.21.8 and 1.21.11 had all four where they were put: a click was left out, and the next one met a bundle still on the cursor. With it (run 51078332605) all of them do, and every picture
-shows what was clicked. FIGURES
+shows what was clicked, and of 1.17.1, 1.20.1, 1.21.4 and 26.3 too (run 51079266426). For bots there is the kind "sorting bundles" in `steady-clicks`: with 200 ms there and back an older picture
+stood for 1956 ms on 1.21.8 and 1976 ms on 1.21.1 without it, and none ever does with it.
 
 What a player sees is in `tests/harness/scenes/quick-clicks.json`, for [Mojang's own client](REAL_CLIENTS.md): four stacks sorted with eight clicks, a picture after each,
 with 100 ms each way. Without (run 51014371823) the window of 1.8.9 jumped back between the clicks and the dirt ended in the wrong slot, and 1.16.5 swallowed the last click.
