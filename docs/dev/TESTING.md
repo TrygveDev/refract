@@ -629,6 +629,8 @@ with the thirteen stages from `storage` on.
 | `bundle` | A bundle in the player's own window takes in stone and logs with the button the client's version has for it, gives them back on a right click, also from the cursor, changes round with a stack from 1.17 on, and keeps what it holds as it is moved. |
 | `creative` | A creative player moves stacks with a model, a stack size, colors, data of a plugin's own and more, and splits one. The server has them afterwards exactly as they were. |
 | `hoard` | A double chest of full shulker boxes with 27 more in the inventory opens five times in a row with every box in it. The player takes one out by hand, one with a shift click and one with a number key, and moves one in creative mode there and back: each is the same box with the same things in it. Then an ender chest of full boxes, a full box opened with boxes in the inventory, a hopper that fills an open chest, and a full box picked up from the ground. |
+| `mounts` | Horse, camel, pig, strider, boat, raft, minecart, happy ghast and nautilus: got on with a right click, ridden ahead by that version's own rules, and got off with the sneak key. The distance is the one the game's formulas give, and server and client have the mount in the same place. On 1.8 a horse and a camel also go where the player looks, the horse jumps as high as its jump strength says, and the camel dashes. Where the server moves the mount, the row says how long after the key the client sees it move. |
+| `long-ride` | Only when asked for (`--stages long-ride`), as it takes over a minute. A player rides on with one key held for longer than the server's idle limit, on a mount the server moves: a horse on 1.8, a strider on newer games. They are still there after it. |
 
 A stage fails with the exact difference, and every fault the plugin logged during it is a failure too.
 Then the failed stages run once more with the plugin's [packet trace](DEBUG.md#the-trace) on, under
@@ -799,7 +801,7 @@ gh workflow run real-client.yml -f versions=none -f bots='textures.js --restarts
 one with a player on 1.16.5 on, and after a stop and a start in the same folder. Each time each version must be
 offered its pack and get it, and the textures may be fetched only the first time. On Linux and macOS the first
 `restart` must be hot: a new process takes over the packs from the old one, which must not take them with it as
-it ends. Calcite doesn't restart in place on Windows, or with a player on whose version a plugin translates. It
+it ends. With the 1.16.5 player on, only that player has to join again. Calcite doesn't restart in place on Windows. It
 tells the players to join again and ends, and the test starts it again, as a host's start script or service does.
 Hence the run on Linux, in the [real client workflow](REAL_CLIENTS.md).
 
