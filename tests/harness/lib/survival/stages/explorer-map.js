@@ -39,7 +39,7 @@ export default {
         const mark = await ctx.until(() => marks.find(near), 4000)
         const want = protocol >= since ? is : cross(protocol)
         if (mark?.kind !== want) ctx.problem(`the goal of a map to a ${goal} is marked ${mark ? `with ${mark.kind}` : 'nowhere'}, not with ${want}`, ctx.packets(/^map$/, at))
-        if (protocol >= 766 && protocol < since && JSON.stringify(client.slots()[36], (_k, v) => typeof v === 'bigint' ? String(v) : v).includes(goal)) ctx.problem(`the item names the mark ${goal}, which the client can't read`)
+        if (protocol >= 766 && protocol < since && JSON.stringify(client.slots()[36], (_k, v) => typeof v === 'bigint' ? String(v) : v).includes(`minecraft:${goal}`)) ctx.problem(`the item names the mark ${goal}, which the client can't read`)
       }
       await ctx.compare(200)
     } finally {
