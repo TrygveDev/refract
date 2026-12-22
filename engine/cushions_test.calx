@@ -41,10 +41,10 @@ fn down(t: mut Translator, client: i32, packet: str, body: Writer) -> List<(Stri
     var all = List<(String, i32)>()
     for p in out.to_client {
         var r = Reader.new(out.body(p).copy())
-        let name = String(names[usize.wrap(p.id)])
-        // The IDs of what goes come behind their number.
-        if name == "entity_destroy" { _ = try r.varint() }
-        all.push((name, try r.varint()))
+        let name = "{names[usize.wrap(p.id)]}"
+        // The IDs of what goes come behind their number, but for 1.17, which has a packet for each.
+        let n = if name == "entity_destroy" { try r.varint() } else { 1 }
+        for _ in 0..n { all.push((if name == "destroy_entity" { "entity_destroy" } else { "{name}" }, try r.varint())) }
     }
     return all
 }
@@ -72,7 +72,7 @@ fn hit(t: mut Translator, client: i32, id: i32) -> i32 ! Error {
 
 @test
 fn every_older_client_sees_a_cushion_and_can_hit_it() ! Error {
-    for client in [47, 107, 110, 210, 340, 404, 498, 578, 754, 758, 761, 762, 763, 767, 770, 774, 776] {
+    for client in [47, 107, 110, 210, 340, 404, 498, 578, 754, 755, 758, 761, 762, 763, 767, 770, 774, 776] {
         var atlas = Atlas.new(protocols(), packet_names, step_between)
         var t = try Translator.new(mut atlas, client, SERVER, Mode.Strict)
         t.set_state(State.Play)
@@ -108,6 +108,6 @@ fn every_older_client_sees_a_cushion_and_can_hit_it() ! Error {
         gone.varint(1)
         gone.varint(CUSHION)
         let left = try down(mut t, client, "entity_destroy", gone)
-        assert(left.len() == (if client == 755 { 2usize } else { 1usize }), "{client}: {left}")
+        assert(left == [("entity_destroy", CUSHION), ("entity_destroy", ids[1])], "{client}: {left}")
     }
 }
