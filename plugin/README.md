@@ -1,8 +1,9 @@
 # Refract for Calcite
 
 Refract 0.1.0 targets **Calcite 26.4.1, protocol 779**. The native SDK and test server
-come from [Calcite at 9a5fc47c](https://github.com/ellipog/calcite/commit/9a5fc47c708d1a16b3c73da0b9615a949a1b4e5b).
-Use a server with API 1.8, connection heaps, default packet grants and legacy login.
+come from [Calcite at 3947633f](https://github.com/ellipog/calcite/commit/3947633f65b4e569dd16194a44567f8d00e2f08e).
+Use a server with plugin API 1.8, connection heaps, default packet grants and legacy login: any nightly build of
+Calcite newer than 21 December 2026.
 The [release bundle](https://github.com/TrygveDev/refract/releases/download/v0.1.0/refract.calcite)
 contains Linux x64 and Windows x64 libraries. Calcite selects the matching library.
 
@@ -26,8 +27,8 @@ That is all. Players join your server directly, on the address they use today, a
 
 **If you have a Velocity proxy in front,** players from 1.13 on can join through it, with `velocity-forwarding=true`
 in `calcite.properties` as for 26.4.1. That needs a Calcite with
-[#1436](https://github.com/ellipog/calcite/pull/1436), which isn't in a release yet. Before it, only players on 26.4
-and 26.4.1 get in. Players on 1.8 to 1.12.2 can't join a server behind Velocity.
+[#1436](https://github.com/ellipog/calcite/pull/1436): any nightly build newer than 21 December 2026. Before it, only
+players on 26.4 and 26.4.1 get in. Players on 1.8 to 1.12.2 can't join a server behind Velocity.
 
 ## Settings
 
@@ -44,7 +45,7 @@ startup and also keeps its default.
 | `trace_skip` | movement, chunks, keep-alives and other constant traffic | Packets the trace leaves out, by name. |
 | `trace_lines_per_tick` | `40` | The most trace lines one connection logs in one server tick, 1 to 1000. |
 | `true_heights` | `false` | Which 256 blocks of the overworld players on 1.16.5 and older see: the lowest 256, shown 64 too high, or y 0 to 255 at the real heights. Not for flat worlds. See [True heights](#true-heights). |
-| `newer_textures` | `true` | Shows players on older versions some newer blocks and items as themselves, with a resource pack they are offered when they join. All items on 1.14 and newer, few blocks yet. See [Newer textures](#newer-textures). |
+| `newer_textures` | `true` | Shows players on older versions some newer blocks and items as themselves, with a resource pack they are offered when they join. All items on 1.14 and newer, and many blocks on 1.16.2 to 1.16.5 and 1.21 to 1.21.1. See [Newer textures](#newer-textures). |
 | `newer_textures_1_8` | `false` | The same for players on 1.8. **Read [the notice](#newer-textures-on-18) first:** without a certain folder, a player's game crashes when they say yes. |
 | `newer_textures_source` | `""` | Another address for Minecraft's client file, if the server can't reach Mojang's. |
 
@@ -112,7 +113,9 @@ An older game has no picture of a newer block, so Refract shows it the closest o
 reaches 1.8.9 as a dead bush. A resource pack shows them as themselves, with Minecraft's own textures:
 
 - **Items: all of them on 1.14 and newer**, in the inventory, in the hand and on the ground.
-- **Blocks: few so far.** Leaf litter, moss blocks and torchflowers on 1.8 to 1.8.9 and on 1.16.2 to 1.16.5.
+- **Blocks: as many as the game has room for.** On 1.16.2 to 1.16.5 211 of the 548 it lacks, such as deepslate, copper, cherry
+  and pale oak, and on 1.21 and 1.21.1 65 of 251. On 1.8 leaf litter, moss blocks and torchflowers. The versions between have
+  none yet. [Which blocks, and why not the others](../docs/BLOCK_LOOKS.md).
 
 **Where the textures come from.** They are not in Refract. The first time the server starts, Refract
 fetches them from Mojang's own server, makes the packs and keeps them in
