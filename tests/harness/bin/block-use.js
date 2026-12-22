@@ -8,7 +8,7 @@ import { cacheRoot, repoRoot } from '../lib/paths.js'
 import { taskFrom } from '../lib/ports.js'
 import { gameVersionOf, toProtocol } from '../lib/versions.js'
 import { HELD, blocks, placing } from '../lib/block-use/plan.js'
-import { compareUse, differing, met } from '../lib/block-use/compare.js'
+import { compareUse, differing, met, metAhead } from '../lib/block-use/compare.js'
 import { readFacts, runBlockUse } from '../lib/block-use/run.js'
 
 const USAGE = `usage: node bin/block-use.js --task <name> --facts <folder>[,<folder>] --reference <file> --clients <a,b,...> [options]
@@ -72,7 +72,7 @@ run(async () => {
         const before = known[key]
         const same = !before?.changes || JSON.stringify([before.changes, before.left, before.spent, before.window, before.heard]) === JSON.stringify([r.changes ?? {}, r.left, r.click?.spent, r.click?.window, r.click?.heard])
         known[key] = {
-          changes: r.changes ?? {}, again: r.clicks && met(r.clicks.again), left: r.left, spent: r.click?.spent, window: r.click?.window, heard: r.click?.heard, start: r.start,
+          changes: r.changes ?? {}, again: r.clicks && met(r.clicks.again), met: r.click && metAhead(r), left: r.left, spent: r.click?.spent, window: r.click?.window, heard: r.click?.heard, start: r.start,
           acts: !!(r.changes && Object.keys(r.changes).length) || r.click?.window || undefined, varies: !same || before?.varies || undefined
         }
       }
@@ -86,7 +86,7 @@ run(async () => {
     fs.writeFileSync(path.join(logDir, `${protocol}-once.json`), JSON.stringify(once, null, 1))
     if (once.length) log(`  ${once.length} differed the first time and not the second`)
     log(`${gameVersionOf(protocol)}: ${Object.keys(report.results).length} cases, ${Object.entries(counts).map(([k, n]) => `${k}: ${n}`).join(', ') || 'all as on 26.4.1'}`)
-    if (elsewhere) log(`  ${elsewhere} second clicks met another side of the block, which has another form there`)
+    if (elsewhere) log(`  ${elsewhere} clicks met another block or another side of it, which has another form there`)
     if (rows.length || report.problems.length || report.faults.length) ok = false
   }
   log(`in ${logDir}`)

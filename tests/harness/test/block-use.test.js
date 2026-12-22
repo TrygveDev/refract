@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict'
 import test from 'node:test'
 import { aim, middle } from '../lib/block-use/aim.js'
-import { compareUse, differing } from '../lib/block-use/compare.js'
+import { compareUse, differing, metAhead } from '../lib/block-use/compare.js'
 import { blocks, placing } from '../lib/block-use/plan.js'
 import { settled, setup, turned } from '../lib/block-use/run.js'
 
@@ -94,4 +94,16 @@ test('a round is played again if one of its cases differs or was never answered'
   assert.deepEqual(differing(rounds, reference, results), [rounds[1], rounds[2]])
   delete results['use cake[bites=0]|hand']
   assert.deepEqual(differing(rounds, reference, results), rounds.slice(1))
+})
+
+test('a click that met another block, because of the form of a stand-in, says nothing about the block', () => {
+  const at = (side, hit) => ({ side, click: { hit: `${hit} 0.50,0.50,0.50`, answered: true } })
+  // The front of the block, whichever side of the player it is on.
+  for (const [side, hit] of [['north', '0,0,-2 3'], ['south', '0,0,2 2'], ['east', '2,0,0 4'], ['west', '-2,0,0 5']]) assert.equal(metAhead(at(side, hit)), '0,0,2 front')
+  assert.equal(metAhead(at('west', '-3,0,0 1')), '0,0,3 up')
+  assert.equal(metAhead({ side: 'west', click: null }), null)
+  const reference = { 'use tube_coral_fan|stone': { changes: { '-1,0,0': 'stone' }, met: '0,0,2 up' } }
+  const past = compareUse(reference, { 'use tube_coral_fan|stone': { ...at('east', '3,0,0 4'), changes: { '1,0,0': 'stone' } } })
+  assert.deepEqual([past.rows, past.elsewhere], [[], 1])
+  assert.equal(compareUse(reference, { 'use tube_coral_fan|stone': at('east', '2,0,0 1') }).counts['nothing happens'], 1)
 })

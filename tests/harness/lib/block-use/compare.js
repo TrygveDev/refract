@@ -10,6 +10,16 @@ const sorted = o => Object.fromEntries(Object.entries(o ?? {}).sort(([a], [b]) =
 /** The block and the side a click met, or null. */
 export const met = click => click?.hit?.split(' ').slice(0, 2).join(' ') ?? null
 
+const FRONT = { north: 3, south: 2, east: 4, west: 5 }
+/** The same for a block that is clicked on one of four sides of the player, told as if it lay ahead. */
+export function metAhead ({ side, click }) {
+  if (!click?.hit) return null
+  const [pos, face] = click.hit.split(' ')
+  const [x, y, z] = pos.split(',').map(Number)
+  const [right, away] = { north: [x, -z], south: [-x, z], east: [z, x], west: [-z, -x] }[side]
+  return `${right || 0},${y},${away || 0} ${Number(face) === FRONT[side] ? 'front' : { 0: 'down', 1: 'up' }[face] ?? 'side'}`
+}
+
 const keysOf = round => round.kind === 'place'
   ? [`place ${round.item}${round.water ? ' in water' : ''}`]
   : round.blocks.map(b => `use ${b.block}${b.state}|${round.held ?? 'hand'}`)
@@ -21,8 +31,8 @@ export function differing (rounds, reference, results) {
 }
 
 /**
- * `{ rows, counts, elsewhere }`: one row per case that differs, `kind` saying how. `elsewhere` counts the placed blocks
- * whose form is another for this client, so that the second click met another side of it: that one isn't compared.
+ * `{ rows, counts, elsewhere }`: one row per case that differs, `kind` saying how. `elsewhere` counts the clicks that met
+ * another block or another side of it, because the form of the block is another for this client: those aren't compared.
  */
 export function compareUse (reference, results) {
   const rows = []
@@ -39,6 +49,7 @@ export function compareUse (reference, results) {
       if (Object.keys(want.changes).length || want.window || want.heard) add('can\'t be clicked', key, { start: r.start, want: want.changes })
       continue
     }
+    if (r.click && want.met && want.met !== metAhead(r)) { elsewhere++; continue }
     const moved = !!r.clicks && 'again' in want && want.again !== met(r.clicks.again)
     if (moved) elsewhere++
     const [was, is] = [want.changes, r.changes].map(o => sorted(moved ? without(o) : o))
