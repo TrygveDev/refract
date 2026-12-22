@@ -125,9 +125,13 @@ export async function recordingsOf (names) {
   })))
 }
 
-/** So many sounds are played before they are stopped again: a game has a limited number of voices, and few for what is long. */
+/**
+ * So many sounds are played before they are stopped again: a game has a limited number of voices, and few for what is long. It
+ * reads what is long while it plays, so that gets a moment to begin before it is stopped.
+ */
 const AT_ONCE = 20
 const LONG_AT_ONCE = 4
+const LONG_BEGINS = 1000
 const LONG = /^music|^ambient/
 
 function * batches (names) {
@@ -156,6 +160,7 @@ export async function playSounds (t, wanted) {
         t.command(`tellraw ${t.name} "sound ${n}"`)
         t.command(`playsound minecraft:${name} master ${t.name} ${t.at([0, 0, 0])}`)
       }
+      if (batch.some(([, name]) => LONG.test(name))) await t.sleep(LONG_BEGINS)
       t.command(`stopsound ${t.name}`)
       await t.sleep(250)
     }
