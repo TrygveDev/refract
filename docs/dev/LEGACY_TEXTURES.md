@@ -36,7 +36,7 @@ set that.
 
 Behind Velocity's forwarding Calcite can't know the address. By its code and its own unit test
 (`an_address_is_the_operators_or_the_players` in `src/plugin/packs.calx`) it then answers `denied` until
-`plugin-resource-pack-url` is set, and Refract offers nothing and says in the log what to set. **Not seen in play**: older games get in behind Velocity only on a Calcite with #1436 ([limits](CALCITE_LIMITS.md#what-the-host-controls)), and that was tried without the packs.
+`plugin-resource-pack-url` is set, and Refract offers nothing and says in the log what to set. **Not seen in play**: older games have been let in behind Velocity since Calcite #1436 ([limits](CALCITE_LIMITS.md#what-the-host-controls)), and that was tried without the packs.
 
 The other way Calcite has, one pack for every plugin and every client (`assets/` in the bundle), can't be used: a plugin
 can't choose by version there, the pack's `pack.mcmeta` lacks what older games need, and it would change the game
@@ -128,6 +128,22 @@ Items are easier:
 Up to 1.21.3 a stand-in has one look, whatever state the item is in: a recovery compass points one way, and a
 bundle doesn't show whether there is something in it. From 1.21.4 the pack has the newest game's own item
 definitions, which say what changes the look.
+
+**A stack of an item that wears out.** Most missing items stack, and 1.9 to 1.13.2 only tell items apart that wear out
+and so don't stack themselves. What these games do with such a stack was tried in Mojang's own 1.12.2 and 1.13.2 on 22 December 2026
+(`tests/harness/scenes/stacks.json`, run 50959157353, 500 ms late each way, each picture of the swords read): ten stone swords that
+can't break, beside the same clicks with cobblestone.
+
+| | What the player sees |
+|---|---|
+| The count, picking up all or half, putting in an empty slot, number keys, throwing one | As with cobblestone |
+| Putting on more of the same, one or all, shift click onto the same | Wrong until the server has answered, such as 9 for 10, then right. Refract has the server answer every click there with the whole window |
+| Spreading by dragging | The same: one in each slot until the answer, then the right numbers |
+| Use on a block, with an empty other hand | Nothing by itself, and the server hears of it |
+| Use on a block, with a torch in the other hand | **The torch is placed too**, in the same click. The game goes on to the other hand when the first one's item did nothing |
+
+So it can be done for items that aren't blocks, once Refract drops the use of the other hand where the real item took the
+click. Blocks are better off with a stand-in that is a block: a sword shows none until the server has placed it.
 
 ## 4. Shape and behaviour
 
