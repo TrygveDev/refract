@@ -523,9 +523,9 @@ fn an_item_display_is_a_dropped_item_on_an_invisible_stand() {
     // A diamond (760, 739 in 1.19.3). It hovers 0.35 above its place, so the stand is that much lower, but not
     // so low that the item is lit from the block under it.
     let shown = down(mut t, "entity_metadata", data_of(8, "160701{varint(760)}0100"))
-    let item = spawned(FURTHER, second, "2d", 69.7975)
+    let item = spawned(FURTHER, second, "2d", 69.8275)
     let stack = "000000080701{varint(739)}0100"
-    assert(shown.len() == 4usize and shown[0] == moved_to(8, 69.7975), "{shown}")
+    assert(shown.len() == 4usize and shown[0] == moved_to(8, 69.8275), "{shown}")
     assert(shown[1] == cb("spawn_entity", "{item[0usize..(item.len() - 20usize)]}00808000000000000000"), "{shown[1]}")
     assert(shown[2] == cb("entity_metadata", "{varint(FURTHER)}{stack}ff"), "{shown[2]}")
     assert(shown[3] == cb("set_passengers", "0801{varint(FURTHER)}"))
