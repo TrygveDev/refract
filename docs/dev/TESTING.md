@@ -483,7 +483,7 @@ On a server with 60 players who all start in the same tick the help came after 5
 effects, and none for a block both sides dig alike. One dig keeps the translator busy for 2 to 11 microseconds in all, in calls that may each take 20 ms.
 
 What a player sees is in `tests/harness/scenes/dig-speed.json`, for [Mojang's own client](REAL_CLIENTS.md): the same digs with haste and
-mining fatigue of the server's own, under water with and without Aqua Affinity, on a ladder, with another tool halfway, and an
+mining fatigue of the server's own, under water with and without Aqua Affinity, on a ladder, with another tool halfway, the first hit on a cow after a dig, and an
 ordinary block after a dig that was broken off, ended by a change of world, or by death.
 
 ## Translation audit
