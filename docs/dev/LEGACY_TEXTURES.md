@@ -266,6 +266,7 @@ install something, which is what Refract is there to avoid.
 | From the server's start to finished packs | 2.3 s on GitHub's machines, some fifty ticks, and 2.8 s with eight times as many programs running as the machine has cores (run 51060302527). It was 18 s up to 0.2.0. Starting and joining don't wait |
 | What a step of making them takes on the tick | 1.8 ms at most (run 51060297444), of the 10 ms Calcite gives a plugin. After five faults in a minute Calcite turns a plugin off, and [a step that is lost](#how-it-works) is taken again in smaller ones |
 | Looking into a server's own pack, on 1.20.4 and 1.21.1 (`own-pack.js`, run 51072477745) | 0.7 seconds after the player joined for a pack with 100 to 2,000 files, 1 second with 10,000 and 2 with 40,000. The longest call took 4.4 ms. In one call, as it was before, it took 5.2 to 6.6 ms with up to 10,000 files, and with 40,000 it was dropped and the player waited 30 seconds for nothing (run 51068821391) |
+| Making one pack of the server's own and ours, on 1.8.9, 1.12.2, 1.16.5 and 1.20.1 (`own-pack.js`, runs 51073023857, 51073682085 and 51075857844) | 0.9 to 1.3 seconds after the first player joined for a small pack, 5 to 6 seconds for 7.5 to 10 MB with 30,000 to 40,000 files. The longest call took 4.3 ms. A join on a server without a pack of its own has calls that long too |
 | Limit in the game | 50 MB on 1.8.9, 100 MB on 1.16.5 |
 | Joining, no pack offered | No change |
 | Joining, answered at once | 25 to 90 ms from the offer to the first chunk, with a bot on the same machine |
