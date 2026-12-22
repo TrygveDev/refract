@@ -3,8 +3,6 @@ import fs from 'node:fs'
 import { stateOf } from './data.js'
 
 const TABLE = new URL('../../engine/gen/looks.bin', import.meta.url)
-/** `How.Worn` of the engine: such a table says more of each item, and what the items go as. */
-const WORN = 3
 
 /**
  * The block states of the pack for `protocol`, as pairs of 26.4's IDs: `looks` are newer blocks, each with
@@ -21,11 +19,8 @@ export function shownOn (protocol, table = fs.readFileSync(TABLE)) {
     at += 20
     varint()
     for (let turns = varint(); turns > 0; turns--) { varint(); varint() }
-    const worn = table[at] === WORN
     at += 5
-    const skip = (rows, numbers) => { for (let n = rows * numbers; n > 0; n--) varint() }
-    skip(varint(), worn ? 4 : 2)
-    if (worn) skip(varint(), 4)
+    for (let items = varint(); items > 0; items--) { varint(); varint() }
     const pairs = []
     let first = 0
     for (let runs = varint(); runs > 0; runs--) {

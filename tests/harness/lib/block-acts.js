@@ -23,6 +23,10 @@ function sentAs (protocol) {
   return protocol < first || protocol > last ? [] : stones.flatMap(([from, to, count]) => Array.from({ length: count }, (_, i) => [from + i, to + i]))
 }
 
+const packs = JSON.parse(fs.readFileSync(path.join(repoRoot(), 'tools/textures/made.json'), 'utf8')).packs
+/** Whether the pack for `protocol` shows blocks, and not items alone. */
+const hasBlocks = protocol => packs.some(p => p.blocks && p.protocols.includes(protocol))
+
 const same = (a, b) => a === b || JSON.stringify(a) === JSON.stringify(b) || (!outside(a, b).length && !outside(b, a).length)
 const known = new Map()
 /** What differs between the server's kind of state and the client's. Few pairs of kinds make up all states. */
@@ -47,7 +51,7 @@ function differs (ours, theirs) {
  */
 export function actsOtherwise (protocol, pack = protocol > 47) {
   const [server, theirs, down] = [shapesOf(779), shapesOf(protocol), below(protocol)]
-  const shown = pack ? shownOn(protocol) : { looks: [], real: [] }
+  const shown = pack && hasBlocks(protocol) ? shownOn(protocol) : { looks: [], real: [] }
   const as = new Map([...sentAs(protocol), ...shown.looks, ...shown.real])
   const out = new Map()
   for (const block of blocks.values()) {
@@ -56,7 +60,11 @@ export function actsOtherwise (protocol, pack = protocol > 47) {
       if (protocol < 393 && DERIVED({ block, props })) continue
       const kind = theirs[down[as.get(id) ?? id]]
       if (!kind || !server[id]) throw new Error(`Protocol ${protocol} has no shape for ${block.name}`)
-      for (const what of differs(server[id], kind)) found.add(what)
+      for (const what of differs(server[id], kind)) {
+        // Before 1.13 the one state of a wall that isn't left out has no post and no sides, which nobody can build. That a wall
+        // has another outline is so on 1.13 too, where every state is compared.
+        if (what === 'outline' || protocol >= 393 || !block.name.endsWith('_wall')) found.add(what)
+      }
     }
     if (found.size) out.set(block.name, ACTS.filter(a => found.has(a)))
   }
