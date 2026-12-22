@@ -11,7 +11,7 @@
 /// in the world, and a pack of a plugin's afterwards (`refract.steps.s777_778.packs`).
 module theirs
 
-import calcite.{AbiError, AsyncOp, CAP_FILES, CAP_NET_HTTP, Connection, DATA_OWNER_GLOBAL, GlobalCtx, LIFETIME_SESSION, LOG_LEVEL_INFO, LOG_LEVEL_WARN, MESSAGE_TARGET_GLOBAL, NetCtx, PROTOCOL_STATE_CONFIGURATION, PROTOCOL_STATE_PLAY}
+import calcite.{AbiError, AsyncOp, CAP_FILES, CAP_NET_HTTP, Connection, DATA_OWNER_GLOBAL, GlobalCtx, LIFETIME_SESSION, LOG_LEVEL_INFO, LOG_LEVEL_WARN, MESSAGE_TARGET_GLOBAL, NetCtx, PROTOCOL_STATE_PLAY}
 import calcite.kit.{FileOp, IoResult, Request, compound, file, from_bytes, http, input, result, to_bytes, u64_le}
 import refract.gen.packets.{packet_names}
 import refract.state.{Bound, State}
@@ -104,7 +104,7 @@ pub fn asked(g: GlobalCtx) ! AbiError {
         if job.url != url or job.protocol != protocol {
             continue
         }
-        job.waiting.push(connection)
+        if not job.waiting.contains(connection) { job.waiting.push(connection) }
         if not job.answer.is_empty() and not job.failed {
             tell(g, mut job)
             return
@@ -151,14 +151,12 @@ fn keep(g: GlobalCtx, at: u32, job: Job) -> bool {
     }
 }
 
-// Sends the connections that wait what is known.
+// Sends the connections that wait what is known. That reaches those in the world. Who isn't there yet
+// asks again on the way in.
 fn tell(g: GlobalCtx, job: mut Job) {
+    let payload = packet_names(NEW, State.Play, Bound.Clientbound)[..].position(|n| n == "custom_payload")!
     for connection in job.waiting {
-        // The player may have come into the world since, or left.
-        for (number, state) in [(PROTOCOL_STATE_PLAY, State.Play), (PROTOCOL_STATE_CONFIGURATION, State.Configuration)] {
-            let at = packet_names(NEW, state, Bound.Clientbound)[..].position(|n| n == "custom_payload") else continue
-            if let ok = g.packet_send(Connection { raw: connection }, number, u32.wrap(at), job.answer.copy()) { break }
-        }
+        if let err(_) = g.packet_send(Connection { raw: connection }, PROTOCOL_STATE_PLAY, u32.wrap(payload), job.answer.copy()) { continue }
     }
     job.waiting = []
 }

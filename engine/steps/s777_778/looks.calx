@@ -48,6 +48,8 @@ pub struct Look {
     /// plugin has looked.
     pub beneath: bool = false
     pub hidden: Hidden? = none
+    /// Where the server's own is.
+    pub url: String = ""
     /// Whether the client changes some of the blocks it has from the pack by itself, when the player
     /// digs or builds beside them.
     pub turns: bool = false

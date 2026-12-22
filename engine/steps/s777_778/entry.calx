@@ -45,7 +45,6 @@ pub fn step() -> Step {
     t.rewrite<Transfer>(down, config, cb, "transfer")
     t.custom<OtherPack>(down, config, cb, "add_resource_pack")
     t.custom<PackGone>(down, config, cb, "remove_resource_pack")
-    t.custom<Left>(down, config, cb, "custom_payload")
     t.custom<Answer>(down, config, sb, "resource_pack_receive")
     // 26.3 takes the command tree only in play.
     t.discard(down, config, cb, "declare_commands")

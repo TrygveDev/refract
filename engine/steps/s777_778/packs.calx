@@ -71,9 +71,18 @@ pub fn joined(ctx: mut Ctx<Store>) {
         },
         Phase.On => return,
         // It went out with the server's.
-        _ => {},
+        _ => wonder(mut ctx),
     }
     ctx.hold(THROUGH)
+}
+
+// Asks what the server's pack leaves, if nobody has said. The plugin can't answer a client before it is in
+// the world, so this comes more than once: the first time only has it start looking.
+fn wonder(ctx: mut Ctx<Store>) {
+    if ctx.store.look.beneath and ctx.store.look.phase != Phase.Off and ctx.store.look.hidden == none {
+        let url = ctx.store.look.url.copy()
+        ctx.ask_pack(url)
+    }
 }
 
 // Whether Refract has a pack for this client, and may offer it.
@@ -96,13 +105,14 @@ fn offer(ctx: mut Ctx<Store>) {
     ctx.store.look.phase = Phase.Offered
 }
 
-/// `chunk_batch_start`: the offer, if it is due.
+/// `chunk_batch_start`: the offer, if it is due, or the question about the server's own.
 pub struct Offer {}
 
 impl Handler<Store> for Offer {
     fn run(ctx: mut Ctx<Store>) ! Error {
         ctx.pass()
         if ctx.store.look.phase == Phase.Due { offer(mut ctx) }
+        wonder(mut ctx)
     }
 }
 
@@ -120,7 +130,8 @@ impl Handler<Store> for OtherPack {
             if client >= SEVERAL_PACKS and first and ctx.state == State.Configuration and has_one(ctx) {
                 offer(mut ctx)
                 ctx.store.look.beneath = true
-                ctx.ask_pack(url)
+                ctx.store.look.url = url
+                wonder(mut ctx)
             } else {
                 finish(mut ctx, false)
             }
@@ -152,7 +163,7 @@ impl Handler<Store> for PackGone {
     }
 }
 
-/// `custom_payload` (configuration and play): the plugin's own says what the server's pack leaves of
+/// `custom_payload`: the plugin's own says what the server's pack leaves of
 /// Refract's.
 pub struct Left {}
 

@@ -382,18 +382,24 @@ fn refracts_pack_lies_beneath_the_servers_own_where_that_may_change_the_same_fil
     for client in [765, 766, 767] {
         assert(not looks_for(client).only_adds())
         let stand_in = below(client, Registry.BlockState)[usize.wrap(LITTER)]
-        for (early, heard_first) in [(false, false), (false, true), (true, false), (true, true)] {
+        for (early, heard_first) in [(false, false), (false, true), (true, false)] {
             var rig = try beneath(client, early)
             let hidden = Hidden { items: [MOSS_ITEM], runs: [] }
-            if heard_first { assert(rig.setup("custom_payload", left_of(some(hidden.copy()))).is_empty()) }
             rig.t.set_state(State.Play)
             rig.login()
-            // The first chunks wait until both are known.
-            assert(rig.t.holding() == not (early and heard_first), "{client} {early} {heard_first}")
+            // The plugin can answer a client in the world only, so it is asked again, and the first chunks
+            // wait until all is known.
+            assert(rig.out.packs.len() == 1usize and rig.t.holding())
             assert(not rig.server("chunk_batch_start", Writer.new()).contains(String("add_resource_pack")))
-            if not early { assert(rig.answer(LOADED).is_empty()) }
-            assert(rig.t.holding() == not heard_first)
-            if not heard_first { assert(rig.server("custom_payload", left_of(some(hidden.copy()))).is_empty()) }
+            assert(rig.out.packs.len() == 1usize)
+            for hear in [heard_first, not heard_first] {
+                assert(rig.t.holding())
+                if hear {
+                    assert(rig.server("custom_payload", left_of(some(hidden.copy()))).is_empty())
+                } else if not early {
+                    assert(rig.answer(LOADED).is_empty())
+                }
+            }
             assert(not rig.t.holding())
             assert(try has_look(mut rig, LITTER_ITEM), "{client}: no look")
             assert(not try has_look(mut rig, MOSS_ITEM), "{client}: a look on a file of the server's")
