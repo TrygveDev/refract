@@ -64,7 +64,7 @@ export async function tour (t) {
     await t.until('the ingots coming', async () => await t.count('copper_ingot') === 3, 5000)
     // New items hop in the hotbar.
     await t.sleep(1200)
-    t.shot('chat and a command', { 'hotbar 1': inHotbar(0) })
+    await t.judge('chat and a command', { 'hotbar 1': inHotbar(0) })
   })
 
   for (const [name, tool, height] of [['pale_oak_log', 'copper_axe', 0.5], ['sulfur', 'copper_pickaxe', 0.5], ['leaf_litter', null, 0.03]]) {
@@ -81,7 +81,7 @@ export async function tour (t) {
       await t.stand(PLAYER, look)
       // The crumbs of the block before fly for two seconds, and there is only ground to look at behind leaf litter.
       await t.sleep(tool ? 900 : 2100)
-      t.shot(`breaking ${name}`, tool ? { ...block(TARGET, look), 'hotbar 1': inHotbar(0) } : { floor: ofBlock(TARGET, PLAYER, look, 'floor') })
+      await t.judge(`breaking ${name}`, tool ? { ...block(TARGET, look), 'hotbar 1': inHotbar(0) } : { floor: ofBlock(TARGET, PLAYER, look, 'floor') })
       display.buttonDown(1)
       try { notes.ms = await t.until(`${name} breaking on the server`, () => t.has(TARGET, 'air'), 8000) } finally { display.buttonUp(1) }
     })
@@ -105,7 +105,7 @@ export async function tour (t) {
     const look = [2.5, 0.3, 0.5]
     await t.stand(PLAYER, look)
     const [planks, bricks] = [block([2, 0, -1], look), block(TARGET, look)]
-    t.shot('three blocks placed', {
+    await t.judge('three blocks placed', {
       'planks, front': planks.front,
       'planks, top': planks.top,
       'bricks, front': bricks.front,
@@ -123,7 +123,7 @@ export async function tour (t) {
     await t.sleep(500)
     await client.rightClick()
     await t.sleep(1200)
-    t.shot('chest', { planks: inWindow('chest', { chest: 0 }), sword: inWindow('chest', { chest: 1 }), wildflowers: inWindow('chest', { chest: 13 }) })
+    await t.judge('chest', { planks: inWindow('chest', { chest: 0 }), sword: inWindow('chest', { chest: 1 }), wildflowers: inWindow('chest', { chest: 13 }) })
     await t.click('chest', { chest: 0 })
     await t.click('chest', { hotbar: 0 })
     await t.click('chest', { chest: 1 }, 1, { held: 'shift' })
@@ -143,7 +143,7 @@ export async function tour (t) {
     await t.click('crafting', { grid: 4 }, 3)
     display.pointer(5, 5)
     await t.sleep(600)
-    t.shot('crafting', { 'upper planks': inWindow('crafting', { grid: 1 }), 'lower planks': inWindow('crafting', { grid: 4 }), sticks: inWindow('crafting', { result: 0 }) })
+    await t.judge('crafting', { 'upper planks': inWindow('crafting', { grid: 1 }), 'lower planks': inWindow('crafting', { grid: 4 }), sticks: inWindow('crafting', { result: 0 }) })
     await t.click('crafting', { result: 0 }, 1, { held: 'shift' })
     display.key('Escape')
     await t.sleep(500)
@@ -162,7 +162,7 @@ export async function tour (t) {
     server.command(`summon minecraft:copper_golem 4 ${y} 3 {NoAI:1b,Rotation:[90f,0f]}`)
     await t.stand(PLAYER, [2.8, 0.9, 0.5])
     await t.sleep(1500)
-    t.shot('a cow and a copper golem', { 'hotbar 1': inHotbar(0) }, { moves: true })
+    await t.judge('a cow and a copper golem', { 'hotbar 1': inHotbar(0) }, { moves: true })
     await client.leftClick()
     await t.sleep(200)
     t.shot('the cow is hit')
@@ -214,7 +214,7 @@ export async function tour (t) {
     await t.sleep(1000)
     await client.rightClick()
     await t.sleep(700)
-    t.shot('played on', block(TARGET, [2.5, 0, 0.5]))
+    await t.judge('played on', block(TARGET, [2.5, 0, 0.5]))
     expect(await t.has(TARGET, 'pale_oak_planks'), 'the server has no planks there')
   })
 }

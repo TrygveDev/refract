@@ -66,6 +66,7 @@ async function session ({ installed, version, kind, options = {}, scenarios, out
   let display, server, client, gate, own, mojang
   let played = 0
   let player = null
+  const recorded = recordedLooks()[version]
   // Where in the client's log its player was out of the game, between leaving and joining again.
   const gone = []
   const want = pack ? expected(version, pack.answer, { untouched }) : null
@@ -190,7 +191,10 @@ async function session ({ installed, version, kind, options = {}, scenarios, out
       await reply()
       if (gate.packs.length !== before + 1) throw new Error('the client did not fetch the pack')
     }
-    player = makePlayer({ client, server, display, shotsDir: path.join(out, 'shots'), report, log, question, lost: gaveUp })
+    const shotsDir = path.join(out, 'shots')
+    // Without a record there is nothing to wait for.
+    const fits = (shot) => !recorded || !compareLooks(looksOf([shot], shotsDir), { [shot.label]: recorded[shot.label] ?? {} }).wrong.length
+    player = makePlayer({ client, server, display, shotsDir, report, log, question, lost: gaveUp, fits })
     // Out by the last button of the game's menu, and in again by the first server of the list it then shows.
     player.leaveAndJoin = async () => {
       const middle = [0, Math.floor(size.height / GUI_SCALE / 4) + 114 - size.height / GUI_SCALE / 2]
@@ -257,8 +261,9 @@ async function session ({ installed, version, kind, options = {}, scenarios, out
   report.rawKeys = rawKeys(client?.lines ?? [])
   if (player?.judged.length) {
     report.looks = looksOf(player.judged, path.join(out, 'shots'))
-    const { places, most, wrong } = compareLooks(report.looks, recordedLooks()[version] ?? {})
-    report.checks.push({ name: 'newer blocks and items look as they should', ok: !wrong.length, error: wrong.join('; ') || null, notes: { places, most } })
+    const { places, most, wrong } = compareLooks(report.looks, recorded ?? {})
+    const lateMs = Math.max(...player.judged.map(s => s.lateMs))
+    report.checks.push({ name: 'newer blocks and items look as they should', ok: !wrong.length, error: wrong.join('; ') || null, notes: { places, most, lateMs } })
   }
   if (untouched) {
     const found = errors(troubles(withoutUnread((client?.lines ?? []).slice(0, played), gone)))

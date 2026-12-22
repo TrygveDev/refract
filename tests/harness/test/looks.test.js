@@ -5,6 +5,7 @@ import path from 'node:path'
 import test from 'node:test'
 import { compareLooks, looksOf } from '../lib/real-client/looks.js'
 import { writePng } from '../lib/real-client/picture.js'
+import { makePlayer } from '../lib/real-client/player.js'
 import { tour } from '../lib/real-client/tour.js'
 
 const size = { width: 1280, height: 720 }
@@ -19,7 +20,8 @@ async function pictures () {
     client: { say: nothing, leftClick: nothing, rightClick: nothing },
     display: { ...size, keyDown () {}, keyUp () {}, key () {}, buttonDown () {}, buttonUp () {}, pointer () {} },
     at: p => p.join(' '),
-    shot (label, places) { if (places) shots.push({ label, file: `${label}.png`, places }) },
+    shot () {},
+    judge: async (label, places) => { shots.push({ label, file: `${label}.png`, places }) },
     // A part ends where it asks the server what came of it, which is after its pictures.
     check: async (name, part) => { try { await part({}) } catch {} },
     ...Object.fromEntries(['sleep', 'stand', 'give', 'until', 'has', 'test', 'count', 'click', 'clickAt', 'sameInventory', 'leaveAndJoin'].map(n => [n, nothing]))
@@ -59,4 +61,23 @@ test('a place that has gone or is new is told', () => {
   const recorded = { chest: { sword: 'ff0000', planks: '00ff00' } }
   assert.deepEqual(compareLooks({ chest: { sword: 'fe0103' } }, recorded).wrong, ['no picture of chest, planks'])
   assert.deepEqual(compareLooks({ chest: { sword: 'ff0000', planks: '00ff00', flowers: '000000' } }, recorded).wrong, ['chest, flowers is new, so nothing to compare it with'])
+})
+
+test('a picture is taken again while the game has not drawn what was recorded, and a wrong one stays wrong', async () => {
+  const taken = []
+  const player = (drawnAfter) => makePlayer({
+    client: { name: 'Nobody' }, server: { feet: 170 }, display: { shot: file => taken.push(file) }, shotsDir: 'shots', report: { shots: [] },
+    fits: () => taken.length >= drawnAfter, lateMs: 1000
+  })
+  const late = player(3)
+  await late.judge('chest', { sword: () => {} })
+  assert.equal(taken.length, 3)
+  assert.equal(new Set(taken).size, 1)
+  assert.deepEqual([late.judged.length, late.toSee.length], [1, 0])
+
+  taken.length = 0
+  const wrong = player(Infinity)
+  await wrong.judge('chest', { sword: () => {} }, { moves: true })
+  assert.ok(taken.length > 2 && wrong.judged[0].lateMs > 1000)
+  assert.deepEqual([wrong.judged.length, wrong.toSee.length], [1, 1])
 })
