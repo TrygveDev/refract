@@ -152,6 +152,10 @@ fn convert(tag: mut Tag, to_old: bool) {
             }
             _ = data.insert(String("Items"), Tag.List(kept))
         }
+        // A shield's own color counts the same way.
+        if let color = (data.get(String("Base")) ?? Tag.End).as_int() {
+            _ = data.insert(String("Base"), Tag.Int(15 - i32.wrap(color)))
+        }
         _ = tag.insert(String("BlockEntityTag"), data)
     }
     if to_old {
@@ -318,6 +322,17 @@ fn a_name_in_a_box_is_plain_text() ! Error {
     var upright = try parse_snbt("\{BlockEntityTag:\{Items:[\{tag:\{display:\{Name:'\{\"text\":\"Mace\",\"italic\":false\}'\}\}\}]\}\}")
     convert(mut upright, true)
     assert(upright.to_snbt().contains("Name:\"Mace\""), "{upright}")
+}
+
+@test
+fn a_shield_keeps_its_colors() ! Error {
+    // Red with a white creeper is 14 and 0 in 1.13, and 1 and 15 in 1.12.
+    let newer = "\{BlockEntityTag:\{Base:14,Patterns:[\{Color:0,Pattern:\"cre\"\}]\}\}"
+    var shield = try parse_snbt(newer)
+    convert(mut shield, true)
+    assert(shield.to_snbt() == "\{BlockEntityTag:\{Base:1,Patterns:[\{Color:15,Pattern:\"cre\"\}]\}\}", "{shield}")
+    convert(mut shield, false)
+    assert(shield.to_snbt() == newer, "{shield}")
 }
 
 @test
