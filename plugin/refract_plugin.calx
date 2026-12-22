@@ -261,10 +261,14 @@ impl Session {
 //
 // Such a client also can't tell the server which components a stack in a window has, as the server's are of another
 // version (`types.hashed`). So Calcite compares it by the item and the count, and doesn't send an
-// enchanted sword again after every click. A Calcite that is too old for one of these answers `unsupported`.
+// enchanted sword again after every click.
 fn tell_of_clicks(net: NetCtx) {
-    if let err(_) = net.connection_use_once(CURRENT, true) {}
-    if let err(_) = net.connection_clicks_by_item(CURRENT, true) {}
+    if let err(e) = net.connection_use_once(CURRENT, true) {
+        say(net, LOG_LEVEL_WARN, "The server can't end this player's clicks where a block took them: {e.name()}")
+    }
+    if let err(e) = net.connection_clicks_by_item(CURRENT, true) {
+        say(net, LOG_LEVEL_WARN, "The server can't compare this player's stacks by their item: {e.name()}")
+    }
 }
 
 // Translates one frame and sends what came of it. Returns how many problems the translator
