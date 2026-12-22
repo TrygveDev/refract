@@ -485,6 +485,11 @@ fn particles_take_1_20_4_options() {
     cobweb.varint(47)
     let web = down(mut t, State.Play, "world_particles", particles(1, cobweb))
     assert(web.len() == 1usize and web[0].ends_with("0000000101c1010100"), "{web}")
+    // vibration (45, 43 in 1.20.4) keeps the number that says where it goes: 1, an entity.
+    var vibration = Writer.new()
+    vibration.raw([45, 1, 5, 0x3F, 0x80, 0, 0, 20])
+    let heard = down(mut t, State.Play, "world_particles", particles(1, vibration))
+    assert(heard.len() == 1usize and heard[0].ends_with("0000000101053f80000014"), "{heard}")
     // trial_spawner_detection_ominous (103) falls back to dust, which needs a colour: it goes.
     var ominous = Writer.new()
     ominous.varint(103)
