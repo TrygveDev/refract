@@ -250,7 +250,7 @@ impl Session {
 fn relay(net: NetCtx, t: mut Translator, out: mut Output, dbg: mut Debug, player: String, protocol: i32, direction: u32, packet: u32, reported: bool) -> u64 ! AbiError {
     let way = if direction == DIRECTION_CLIENTBOUND { Bound.Clientbound } else { Bound.Serverbound }
     let id = i32.wrap(packet)
-    if t.holding() { t.clock(tick(net)) }
+    if t.times() { t.clock(tick(net)) }
     // The states a trace names packets in, before this packet can change them.
     var entry_state = State.Play
     if dbg.trace {
@@ -283,11 +283,11 @@ fn relay(net: NetCtx, t: mut Translator, out: mut Output, dbg: mut Debug, player
         let problem = out.problems[0].copy()
         try net.log(LOG_LEVEL_WARN, "Translation error in {problem.step} for {problem.name} on {problem.protocol}: {problem.message}")
     }
-    try emit(net, out, direction, false)
+    try emit(net, protocol, out, direction, false)
     if out.recall and not memory.recall(net, CURRENT) {
         // Nobody to ask, and the step waits for an answer.
         _ = t.clientbound(i32.wrap(memory.custom_payload()), memory.told(String(NO_MEMORY)), mut out)
-        try emit(net, out, direction, true)
+        try emit(net, protocol, out, direction, true)
     }
     return problems
 }
@@ -423,7 +423,7 @@ fn trace_output(net: NetCtx, t: Translator, player: String, protocol: i32, way: 
 }
 
 // `more`: the packet that arrived has been dealt with, and these come on top of it.
-fn emit(net: NetCtx, out: Output, direction: u32, more: bool) ! AbiError {
+fn emit(net: NetCtx, protocol: i32, out: Output, direction: u32, more: bool) ! AbiError {
     var replaced = more
     for packet in out.to_client {
         if not replaced and direction == DIRECTION_CLIENTBOUND {
@@ -442,7 +442,7 @@ fn emit(net: NetCtx, out: Output, direction: u32, more: bool) ! AbiError {
         }
     }
     if not replaced { try net.packet_cancel() }
-    if not out.asks.is_empty() { ask(net, CURRENT, out.asks) }
+    ask(net, CURRENT, protocol, out.asks.copy(), out.around.copy(), out.digs.copy())
     if let what = out.remember { memory.remember(net, CURRENT, what) }
     if let reason = out.close { try net.connection_disconnect(CURRENT, to_bytes(Tag.String(reason.copy()))) }
 }

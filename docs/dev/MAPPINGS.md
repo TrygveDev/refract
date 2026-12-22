@@ -146,6 +146,21 @@ What to look for in a stand-in, in this order:
 3. **It is the material its whole block is shown as**, so that a wall and its stairs go together. Where that
    has no such shape (concrete, wool), the nearest colour.
 
+An item in the hand is more than its picture. The player's game acts on it before the server has answered, so its
+stand-in is chosen by what that game does with it:
+
+1. **It can be used wherever the real one can.** Up to 1.12.2 the game says nothing to the server of a block it
+   thinks can't go there (read in 1.8.9 and 1.12.2). A lantern shown as a torch never hangs from a ceiling, and a
+   second candle never goes on the first. Torches, plants, ladders, vines, carpets and the like go few places, and
+   things that aren't blocks in the hand (dyes, dust, rods, seeds, sugar cane, signs, doors) are never held back.
+   One choice goes for every version below the one that lacks the item, because each step passes on what the one
+   above it made. From 1.13 the server is always told, and all that an item costs there is that the block shows up
+   when the server has answered.
+2. **It does nothing the real one doesn't**: puts no block down, isn't thrown or eaten, lights no fire, fills at no water.
+3. **It stacks as high**, and wears out if the real one does.
+4. **It looks like it.** From 1.14 the packs give it its own look. The game colors potions, leather and some plants by itself,
+   and would do so with that look too (`tools/textures/items.js`).
+
 `tests/harness/bin/stand-ins.js` lists every stand-in on every version and what a change to the rules changes
 ([TESTING.md](TESTING.md#every-item)).
 
@@ -160,23 +175,36 @@ air, items to stone.
 A table gives an ID and not how it was chosen. For items `engine/mappings/names.calx` keeps that: per
 step, by ID, every item a fallback rule sends to another one, what it is shown as, and its English
 name, which is minecraft-data's `displayName` in the newest version. A rename or a new ID is not in
-the list. The name is empty where the stand-in is called the same, as with music discs. Two things
-`minecraft-data` can't tell are picked by hand in `itemnames.calx`: 1.8's dragon head and the beds
-before 1.12.
+the list. The name is empty where the stand-in is called the same, as with music discs. Three things
+`minecraft-data` can't tell are picked by hand in `itemnames.calx`: 1.8's dragon head, the beds before
+1.12, and what 1.12 calls logs and the carved pumpkin ("Oak Wood", "Pumpkin"), so that oak wood shown as an
+oak log keeps the client's own word.
 
 `engine/types/substitute.calx` reads the list (`stand_in`, `numeric_stand_in`) and does two things to
 a stack a step sends down as a stand-in:
 
-- **It gets its real name**, so that leaf litter shown as a dead bush is called "Leaf Litter". The
+- **It gets its real name**, so that leaf litter shown as a brown dye is called "Leaf Litter". The
   form is the one that shows like any item's name and not in italics like a player's: `item_name`
   from 1.20.5, `display.Name` with `"italic":false` from 1.13, and a `§r` in front before that. A
   stack with a name of its own keeps it. Stacks in entity metadata get no name, because an item
-  frame would show it.
+  frame would show it. The name is English, but for the village and treasure maps 26.3 made items of: from
+  1.13 on a client that knows them as filled maps gets the key it has for them (`own_word` in
+  `types.patch`), and shows them in the player's language.
 - **It gets a mark**, the integer `Refract|<newer protocol>` in its NBT, or in `custom_data` from
   1.20.5. It holds the item's ID above the step and whether the name was added.
 
-On the way up the same step reads the mark, restores the item and removes both. The server never sees
-them: a creative client's stack is kept as it is sent, and a renamed dead bush would not stack with
+- **It shows how worn it is on its own scale.** A netherite pickaxe lasts 2031 uses and a diamond one 1561, so
+  one with half its uses gone gets 780 damage and not 1015, and none ever looks broken before it is. The real
+  number waits beside the mark, in `Refract|<newer protocol>|Damage`. The generator lists the pairs that
+  last differently, from the newest version's `maxDurability` (`WEAR` in `engine/mappings/names.calx`). A
+  stack that says itself how many uses it lasts (`max_damage`) stays as it is from 1.20.5 on, since the
+  client reads that.
+- **It says how many go in a slot**, in `max_stack_size` from 1.20.5 on, where the stand-in's own limit is another
+  (`LIMITS` in `engine/mappings/names.calx`, from the newest version's `stackSize`). An older game can't be told and
+  goes by the stand-in.
+
+On the way up the same step reads the mark, restores the item and removes them all. The server never sees
+them: a creative client's stack is kept as it is sent, and a renamed brown dye would not stack with
 leaf litter. A mark is only believed if the step does show that item as the one it is on.
 
 Each step marks for itself, so a stack may carry several. Only the first adds a name. Where no name or
@@ -325,6 +353,7 @@ prefer <step> <numeric block id> ...
 override <step> <registry> <up|down> <source> -> <destination> -- <why>
 borrow <protocol> <registries> <from protocol> -- <why>
 distrust <protocol>,... <registries> -- <why>
+absent <protocol>[-<protocol>] <id>:<meta>[-<meta>] ... -- <why>
 ```
 
 - **rename** (`renames.txt`): the game renamed an entry in this step. Applies both ways, before
@@ -342,13 +371,14 @@ distrust <protocol>,... <registries> -- <why>
   or `*_sword -> iron_sword`. The whole search runs without these first, and with them only if it found
   nothing. Every kind of stairs is one rule away from oak, while polished tuff stairs are two from stone.
 - **value**: a block state property value that stands in for another, for the nearest state.
-- **inherit**: `inherit item block` lets items use the block rules too. Exact item rules sit
-  before the block rules where both would match and the block's answer means something else as an
-  item.
+- **inherit**: `inherit item block` lets items use the block rules too. An exact rule for the item goes before an
+  exact one for the block, wherever they stand in the file: a lantern's block is a torch, its item glowstone dust.
 - **prefer**: tie-break for the flattening, which numeric block wins when several share a name.
 - **override** (`prefer.txt`): a hand fix. Wins over everything, is listed in its step's report,
   and the generator fails if either side doesn't have what it names.
 - **borrow** and **distrust** (`borrow.txt`): see "Data that isn't a version's own" above.
+- **absent** (`borrow.txt`): numeric block states the data lists and the game of these protocols doesn't have. A client draws such a
+  state as air, so nothing is mapped to it. `tools/blocks` reads from the game which ones it has.
 
 ### Overriding a fallback by hand
 
@@ -358,7 +388,7 @@ Never edit generated files. Say s761_762 shows `cherry_log` down as `birch_log` 
 
 ```text
 override s761_762 block down cherry_log -> jungle_log -- reddish bark is closer than birch
-override s761_762 block down cherry_log[axis=x] -> jungle_log[axis=x] -- one state only
+override s761_762 block down cherry_log[axis=x] -> jungle_log[axis=x] -- only the states with these properties
 override s340_393 block up 35:14 -> red_wool -- a numeric side takes id:meta
 ```
 

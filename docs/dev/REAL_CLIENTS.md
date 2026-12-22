@@ -20,7 +20,7 @@ gh run download <run id> -D out        # one folder per version
 
 | Input | What it is |
 |---|---|
-| `versions` | Game versions, separated by commas, or `all` for the newest of each protocol. One job each, twelve at a time. |
+| `versions` | Game versions, separated by commas, `all` for the newest of each protocol, or `none`. One job each, twelve at a time. |
 | `ref` | The branch, tag or commit to build Refract from. Empty means the branch the workflow runs on. |
 | `scenario` | `join`, `survival` or both, or the path of a scene file on the workflow's branch, such as `tests/harness/scenes/textures.json`. |
 | `scene` | A scene as JSON, played instead of the scenario. |
@@ -28,6 +28,7 @@ gh run download <run id> -D out        # one folder per version
 | `latency` | How many milliseconds late each way is. Real players are not on the server's own machine, and some faults only show then. |
 | `pack` | What the player does about resource packs. The run waits until Refract has made its packs. `yes` and `no` answer the game's question. `broken` says yes, and the download then fails with a 404. `own` gives the server a pack of its own, with pink diamonds, and says yes to every question. The check fails when the game asks more or fewer times than it should, or doesn't fetch what it should, so on a version without a pack it checks that nothing is asked. There is a picture of each question. For 1.8 the settings need `newer_textures_1_8 = true`. `asked` and `by-hand` are for scenes about the message on 1.8, with the settings as they come: with `asked` the folder isn't there until the step `question`, and with `by-hand` the game starts with the pack already among its own. |
 | `control` | Also run the client on Mojang's own server of its version. Turn it off to save two minutes when you only want pictures. |
+| `bots` | A program of `tests/harness/bin` to run on Linux on the same server and plugin, with its options, such as `textures.js --restarts 1.16.5`. It needs `--log-dir` and `--out`, which the job gives it, and its report and logs are the artifact `bots`. For what only Linux shows, and for when your own machine is busy. With `versions=none` nothing else runs. |
 
 ## Scenes
 
@@ -35,7 +36,9 @@ A scene is a JSON object. Every part is optional, and they are played in this or
 
 | Key | What it does |
 |---|---|
+| `world` | `natural` for a world the game makes itself, the same one each time, in place of the flat one. `tests/harness/scenes/natural.json` looks at the newer blocks of nine places in it, such as a lush cave, a cherry grove and a pale garden. Positions in `steps` and `shots` mean little there: use `tp` in a command. |
 | `commands` | Server commands, in 26.4.1's syntax and without the slash. `{player}` is the player's name. |
+| `gallery` | Versions, such as `["1.16.5", "1.21.1"]`: every block the pack for that version shows, 63 a picture, and then the real blocks that lent them a state. A game that is in the list shows its own pack's only, and any other shows them all, so with 26.4.1 beside them in `versions` you see what they should look like. `bin/compare-gallery.js` compares the two. |
 | `blocks` | Block names, with states if you like (`oak_log[axis=x]`). Seven a picture, in a row on `on` (default `grass_block`). |
 | `items` | Items, with components if you like. Put in a chest that the player opens, 27 a picture. `"newer"` stands for every item that version lacks, and `"newer 1.14.4"` for every item 1.14.4 lacks, which is how to see on the newest game what they should look like. With `"names": true` there is also a picture of each item's tooltip. |
 | `steps` | Actions, below. |
@@ -43,15 +46,18 @@ A scene is a JSON object. Every part is optional, and they are played in this or
 
 Positions in `steps` and `shots` are relative to the middle of the scene: x is east, z is south,
 y 0 is the height of the player's feet on the grass. Commands take the server's coordinates,
-where that is `0 -60 0`. The world is flat, and the player is in survival mode.
+where that is `0 -60 0`. The world is flat unless the scene says otherwise, and the player is in survival mode.
 
 | Step | Does |
 |---|---|
 | `{"command": "summon cow 3 -60 3"}` | Types a server command. |
 | `{"stand": [0.5, 0, 0.5], "look": [2.5, 0.5, 0.5]}` | Puts the player there, looking at that point. |
-| `{"left": 3000}`, `{"right": 80}` | Holds a mouse button for so many milliseconds. |
+| `{"left": 3000}`, `{"right": 80}` | Holds a mouse button for so many milliseconds. `"held": "shift"` holds a key meanwhile. |
+| `{"press": "left"}`, `{"release": "left"}` | Holds the left or right mouse button, or a key, while the next steps run, and lets go of it. |
 | `{"key": "e"}`, `{"hold": "w", "ms": 800}` | Presses or holds a key, by its X name (`Escape`, `F5`, `space`). |
-| `{"click": "chest", "slot": {"chest": 0}}` | Clicks a slot of the open window: `chest` or `inventory`, and `chest`, `main` or `hotbar` with a number from 0. |
+| `{"click": "chest", "slot": {"chest": 0}}` | Clicks a slot of the open window: `chest` or `inventory`, and `chest`, `main` or `hotbar` with a number from 0. `"rows"` is how many rows the chest has, if not 3; a hopper is one of 1 row whose first slot is number 2. `"held"` holds a key here too, and `"button": 3` is the right one. `"times": 2` is a double click. |
+| `{"drag": "inventory", "slots": [{"main": 0}, {"main": 1}]}` | Holds the button while the pointer goes over the slots, which spreads what it carries. |
+| `{"point": [-73, -40]}` | Clicks so many interface pixels right of and below the middle of the screen, for what is not a slot. |
 | `{"say": "hello"}` | Says it in chat. |
 | `{"chat": "[No thanks]"}` | On 1.8, clicks on that text in the chat, with a picture before and after. The chat has to be open: `{"key": "t"}`. |
 | `{"question": 1}` | Makes the folder 1.8 needs, says yes to the game's question about a pack and waits until the pack is loaded. |

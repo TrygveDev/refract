@@ -34,6 +34,9 @@ pub enum Effect {
     ToClient { name: str, start: usize, end: usize }
     /// The same toward the server.
     ToServer { name: str, start: usize, end: usize }
+    /// The same toward the client, but a few steps at a time (`Ctx.to_client_later`). It `replaces`
+    /// the last one of that name still waiting.
+    ToClientLater { name: str, start: usize, end: usize, replaces: bool }
     /// Send the packet being handled on unchanged.
     Pass
     /// Put one side of the step in another state.
@@ -50,6 +53,8 @@ pub enum Effect {
     Recall
     /// Have the host remember this about the player (`Ctx.remember`).
     Remember(String)
+    /// Have the host send the client the blocks beside a position that the client changes by itself.
+    AskAround(Position)
     /// A registry entry was shown as another (`Ctx.substituted`). Only asked for while the
     /// translator keeps diagnostics, which take it out again before the others are carried out.
     Substituted(Substitution)
