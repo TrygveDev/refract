@@ -26,7 +26,8 @@ server's memory, its ticks (50 ms is too slow), how long the console waited for 
   --at-once <n>      how many fetch it, up to 16 from one address, default 48
   --plugin <path>    default build/plugin/refract.calcite
   --calcite <exe>    default $REF/calcite-server/calcite/calcite[.exe]
-  --out <file>       where the report goes (default standard output)`
+  --out <file>       where the report goes (default standard output)
+  --log-dir <dir>    the servers' logs`
 
 /** The memory of the process `pid` in MB. */
 function memory (pid) {
@@ -50,12 +51,12 @@ run(async () => {
   const { values } = cli(USAGE, {
     task: { type: 'string' }, slot: { type: 'string' }, client: { type: 'string', default: '1.20.1' },
     sizes: { type: 'string', default: '1,5,10,15' }, 'at-once': { type: 'string', default: '48' },
-    plugin: { type: 'string' }, calcite: { type: 'string' }, out: { type: 'string' }
+    plugin: { type: 'string' }, calcite: { type: 'string' }, out: { type: 'string' }, 'log-dir': { type: 'string' }
   })
   const ports = portsFor(taskFrom(values))
   const plugin = path.resolve(values.plugin || path.join(repoRoot(), 'build/plugin/refract.calcite'))
   const protocol = toProtocol(values.client)
-  const folder = path.join(cacheRoot(), 'joined-load', String(Date.now()))
+  const folder = values['log-dir'] ? path.resolve(values['log-dir']) : path.join(cacheRoot(), 'joined-load', String(Date.now()))
   fs.mkdirSync(folder, { recursive: true })
   const rows = []
   for (const size of values.sizes.split(',').map(Number)) {

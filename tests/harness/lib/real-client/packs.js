@@ -189,19 +189,20 @@ export function ownPack (version, changes = {}) {
   const pink = plain([255, 0, 200])
   // Up to 1.12.2 the folders of pictures are called otherwise, and a block without states has a word for that.
   const old = client.format < 4
+  const flat = client.format === 1 ? 'builtin/generated' : 'minecraft:item/generated'
   const [items, blocks, only, own] = old ? ['items', 'blocks', 'normal', 'own'] : ['item', 'block', '', 'minecraft:block/own']
   const json = (value) => Buffer.from(JSON.stringify(value))
   return zip([
     ['pack.mcmeta', Buffer.from(JSON.stringify({ pack: { ...meta(client.format).pack, description: 'The pack of the server itself' } }))],
     ['assets/minecraft/textures/item/diamond.png', pink],
     ['assets/minecraft/textures/items/diamond.png', pink],
-    ...(changes.items ?? []).map(item => [`assets/minecraft/models/item/${item}.json`, json({ parent: 'minecraft:item/generated', textures: { layer0: `minecraft:${items}/diamond` } })]),
+    ...(changes.items ?? []).map(item => [`assets/minecraft/models/item/${item}.json`, json({ parent: flat, textures: { layer0: `minecraft:${items}/diamond` } })]),
     // From 1.21.11 on a block can't have an item's picture.
     ...(changes.blocks?.length ? [[`assets/minecraft/textures/${blocks}/own.png`, pink], ['assets/minecraft/models/block/own.json', json({ parent: 'minecraft:block/cube_all', textures: { all: `minecraft:${blocks}/own` } })]] : []),
     ...(changes.blocks ?? []).map(block => [`assets/minecraft/blockstates/${block}.json`, json({ variants: { [only]: { model: own } } })]),
     // Many small ones, as a pack with items of its own has them.
     ...Array.from({ length: changes.files ?? 0 }, (_, i) => i % 2
-      ? [`assets/minecraft/models/item/custom/weapon_${i}.json`, json({ parent: 'minecraft:item/generated', textures: { layer0: `own:item/weapon_${i}` } })]
+      ? [`assets/minecraft/models/item/custom/weapon_${i}.json`, json({ parent: flat, textures: { layer0: `own:item/weapon_${i}` } })]
       : [`assets/own/textures/item/weapon_${i}.png`, pink]),
     // Files nothing uses, 64 KB each, to make the pack as large as an owner's.
     ...Array.from({ length: Math.ceil((changes.megabytes ?? 0) * 1e6 / 65536) }, (_, i) => [`assets/own/textures/${i}.png`, crypto.randomBytes(65536)])

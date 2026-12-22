@@ -19,7 +19,8 @@ It prints what Refract said about the pack, how long that took, and how long its
   --files <a,b>      how many files the pack has besides those that change something, default 100,2000,10000,40000
   --plugin <path>    default build/plugin/refract.calcite
   --calcite <exe>    default $REF/calcite-server/calcite/calcite[.exe]
-  --out <file>       where the report goes (default standard output)`
+  --out <file>       where the report goes (default standard output)
+  --log-dir <dir>    the servers' logs`
 
 /** What Refract says once it knows what the server's own pack leaves, or that it can't tell. */
 const SAID = /Beside the server's own resource pack|see stand-ins for newer items|without the newer textures/
@@ -27,7 +28,7 @@ const SAID = /Beside the server's own resource pack|see stand-ins for newer item
 run(async () => {
   const { values } = cli(USAGE, {
     task: { type: 'string' }, slot: { type: 'string' }, clients: { type: 'string', default: '1.16.5,1.20.1,1.20.4,1.21.1' },
-    files: { type: 'string', default: '100,2000,10000,40000' }, plugin: { type: 'string' }, calcite: { type: 'string' }, out: { type: 'string' }
+    files: { type: 'string', default: '100,2000,10000,40000' }, plugin: { type: 'string' }, calcite: { type: 'string' }, out: { type: 'string' }, 'log-dir': { type: 'string' }
   })
   const ports = portsFor(taskFrom(values))
   const plugin = path.resolve(values.plugin || path.join(repoRoot(), 'build/plugin/refract.calcite'))
@@ -36,7 +37,7 @@ run(async () => {
     for (const files of values.files.split(',').map(Number)) {
       const pack = ownPack(client, { items: ['saddle', 'paper'], blocks: ['tnt'], files })
       const own = await serveOwn(ports.spare[0], pack)
-      const server = await startCalcite({ port: ports.backend, plugin, calcite: values.calcite, properties: own.properties, pluginConfig: 'newer_textures_1_8 = true\n' })
+      const server = await startCalcite({ port: ports.backend, plugin, calcite: values.calcite, properties: own.properties, pluginConfig: 'newer_textures_1_8 = true\n', copyLogTo: values['log-dir'] && path.join(path.resolve(values['log-dir']), `${client}-${files}.log`) })
       const row = { client, files, kilobytes: Math.round(pack.length / 1000) }
       const { lines } = server.proc
       try {
