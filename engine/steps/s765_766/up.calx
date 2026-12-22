@@ -13,8 +13,8 @@ module steps.s765_766.up
 import nbt.tag.{Form, read, write}
 import std.json.{Json, parse}
 import std.nbt.{Tag}
+import steps.s765_766.items.{egg_tag}
 import steps.s765_766.store.{Store, index_of}
-import types.inside.{SPAWN_EGG}
 import types.json_text.{parsing_work}
 import types.substitute.{checked, unmark}
 import wire.{MAX_STRING, Reader, Writer}
@@ -680,7 +680,9 @@ fn nested(s: Store, w: mut Writer, c: LinkedMap<String, Tag>, depth: i32) ! Erro
         if let (id, held) = s.held(real) {
             if id == name {
                 item = real
-                if held.here < 0 and held.there >> 4 == SPAWN_EGG { _ = tag.remove(String("EntityTag")) }
+                if let mob = egg_tag(held) {
+                    if field(tag, "EntityTag") == some(mob) { _ = tag.remove(String("EntityTag")) }
+                }
             }
         }
     }

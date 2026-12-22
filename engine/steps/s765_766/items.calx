@@ -18,8 +18,9 @@ module steps.s765_766.items
 
 import nbt.tag.{Form, read, write}
 import std.nbt.{Tag}
+import steps.s340_393.items.{egg_mob}
 import steps.s765_766.store.{Store, named}
-import types.inside.{SPAWN_EGG}
+import types.inside.{Held}
 import types.json_text.{stored_json}
 import types.substitute.{rarity_color, has_enchantments, json_name, mark, stand_in}
 import wire.{MAX_STRING, Reader, Writer}
@@ -259,11 +260,8 @@ fn stack_tag(s: Store, st: Stack) -> LinkedMap<String, Tag> {
         out.insert(String("id"), Tag.String(id))
         if held.here < 0 {
             out.insert(String("Damage"), Tag.Short(i16.wrap(held.there & 15)))
-            // Every egg is one item there, called by the mob it says.
-            if held.there >> 4 == SPAWN_EGG and held.name == "" {
-                var mob = LinkedMap<String, Tag>()
-                mob.insert(String("id"), Tag.String(egg_mob(s.item_name(st.item))))
-                tag.insert(String("EntityTag"), Tag.Compound(mob))
+            if let mob = egg_tag(held) {
+                if not has(tag, "EntityTag") { tag.insert(String("EntityTag"), mob) }
             }
         }
     } else {
@@ -276,15 +274,12 @@ fn stack_tag(s: Store, st: Stack) -> LinkedMap<String, Tag> {
     return out
 }
 
-// The mobs 1.11 and 1.12 call something else.
-const OLD_MOBS: [(str, str); 3] = [("evoker", "evocation_illager"), ("vindicator", "vindication_illager"), ("zombified_piglin", "zombie_pigman")]
-
-// The mob of spawn egg `egg`, as 1.11 and 1.12 call it.
-fn egg_mob(egg: String) -> String {
-    for (now, old) in OLD_MOBS {
-        if egg == "minecraft:{now}_spawn_egg" { return "minecraft:{old}" }
-    }
-    return egg.trim_suffix("_spawn_egg")
+/// The `EntityTag` a spawn egg needs before 1.13, where every egg is one item, called by the mob it says.
+pub fn egg_tag(held: Held) -> Tag? {
+    if held.egg < 0 { return none }
+    var mob = LinkedMap<String, Tag>()
+    mob.insert(String("id"), Tag.String("minecraft:{egg_mob(held.egg)}"))
+    return some(Tag.Compound(mob))
 }
 
 fn nbt_of(r: mut Reader) -> Tag ! Error {

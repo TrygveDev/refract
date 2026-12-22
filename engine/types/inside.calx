@@ -10,7 +10,7 @@
 module types.inside
 
 import mappings.lookup.{Registry, load}
-import types.substitute.{StandIn, numeric_stand_in, stand_in}
+import types.substitute.{StandIn, egg_name, numeric_stand_in, stand_in}
 
 /// The first protocol of 1.13, where items stopped being numbers with a variant.
 pub const FLAT: i32 = 393
@@ -38,8 +38,15 @@ pub fn called(name: String, to: i32) -> String {
     return name.copy()
 }
 
-/// The number of the spawn egg before 1.13, which is one item for every mob.
-pub const SPAWN_EGG: i32 = 383
+// Before 1.13 every spawn egg is one item, and says the mob itself. 1.13 has one of each from number 634 on.
+const SPAWN_EGG: i32 = 383
+const EGGS_393: i32 = 634
+const BAT: i32 = 0
+const PARROT: i32 = 23
+
+// The first protocol of 1.12, and the bed, whose damage became its color there.
+const COLORS: i32 = 335
+const BED: i32 = 355
 
 /// What an item is on the client.
 pub struct Held {
@@ -48,6 +55,8 @@ pub struct Held {
     /// The item of the newer side that this number is, for its name. Another one than asked for if the client
     /// lacks that, and -1 before 1.13, where a game takes the number.
     pub here: i32
+    /// Which of 1.13's spawn eggs it is (`types.substitute.egg_name`), or -1. Only before 1.13, where the number doesn't say.
+    pub egg: i32
     /// Its English name, or "" if the client calls it right by itself.
     pub name: str
     /// How rare it is, as `StandIn.rarity`.
@@ -58,8 +67,11 @@ pub struct Held {
 pub struct Inside {
     /// The newer protocol. The mark on an item goes by it.
     pub from: i32
+    to: i32
     there: List<i32>
+    // The first from 1.13 on, the second before.
     here: List<i32>
+    egg: List<i32>
     // Which protocol's stand-in an item gets its name from, and its number there. 0 if it needs none.
     step: List<i32>
     id: List<i32>
@@ -72,7 +84,7 @@ fn known(hi: i32, id: i32) -> StandIn? {
 impl Inside {
     /// For a client that has the items as they are.
     pub fn same(from: i32) -> Inside {
-        return Inside { from: from, there: [], here: [], step: [], id: [] }
+        return Inside { from: from, to: from, there: [], here: [], egg: [], step: [], id: [] }
     }
 
     /// For protocol `to` below `from`. It reads every table between them, which takes up to 0.2 ms, so keep it.
@@ -82,6 +94,7 @@ impl Inside {
         if down.len() < 2usize { return Inside.same(from) }
         let first = maps.table(from, down[1], Registry.Item) else return Inside.same(from)
         var there: List<i32> = []
+        var egg: List<i32> = []
         var step: List<i32> = []
         var id: List<i32> = []
         for i in 0..i32.wrap(first.len()) {
@@ -102,7 +115,13 @@ impl Inside {
                     }
                 }
             }
-            for n in 0usize..there.len() { there[n] = table.get(there[n]) ?? 0 }
+            for n in 0usize..there.len() {
+                let held = there[n]
+                there[n] = table.get(held) ?? 0
+                if hi == FLAT { egg.push(if there[n] >> 4 == SPAWN_EGG { held - EGGS_393 } else { -1 }) }
+                // One bed is all 1.11 has.
+                if hi == COLORS and there[n] >> 4 == BED { there[n] = BED * 16 }
+            }
         }
         // Before 1.13 the number is all there is.
         var here: List<i32> = []
@@ -111,7 +130,7 @@ impl Inside {
             let back = maps.compose(up, Registry.Item) else return Inside.same(from)
             for held in there { here.push(back.get(held) ?? 0) }
         }
-        return Inside { from: from, there: there, here: here, step: step, id: id }
+        return Inside { from: from, to: to, there: there, here: here, egg: egg, step: step, id: id }
     }
 
     /// What `item` is on the client. None if no item has that number, or the client has them all as they are.
@@ -119,10 +138,14 @@ impl Inside {
         if item < 0 or usize.wrap(item) >= self.there.len() { return none }
         let n = usize.wrap(item)
         let given: StandIn? = if self.step[n] == 0 { none } else { known(self.step[n], self.id[n]) }
+        let egg = if n < self.egg.len() { self.egg[n] } else { -1 }
+        // 1.11 has no parrot, whose egg is no item of its own.
+        let bird = egg == PARROT and self.to < COLORS
         return some(Held {
             there: self.there[n],
             here: if n < self.here.len() { self.here[n] } else { -1 },
-            name: if let g = given { g.name } else { "" },
+            egg: if bird { BAT } else { egg },
+            name: if let g = given { g.name } else if bird { egg_name(usize.wrap(PARROT)) } else { "" },
             rarity: if let g = given { g.rarity } else { 0 },
         })
     }

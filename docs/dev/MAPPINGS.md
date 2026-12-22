@@ -403,7 +403,8 @@ absent <protocol>[-<protocol>] <id>:<meta>[-<meta>] ... -- <why>
   rules that match a name give candidates, exact rules first, then the rest in file order. The
   first candidate the other side has wins. Candidates that don't exist become names to search
   from in turn, up to four rounds deep. After `prefix*` a candidate may end in `*` too and takes the
-  rest of the name: `granite_* -> brick_*` makes `granite_stairs` into `brick_stairs`.
+  rest of the name: `granite_* -> brick_*` makes `granite_stairs` into `brick_stairs`. After `*suffix` one may
+  begin with `*` in the same way: `*_concrete -> *_wool` keeps the color.
 - **shape** (`fallbacks.txt`): a fallback that gives the plain one of a kind, such as `*_stairs -> oak_stairs`
   or `*_sword -> iron_sword`. The whole search runs without these first, and with them only if it found
   nothing. Every kind of stairs is one rule away from oak, while polished tuff stairs are two from stone.

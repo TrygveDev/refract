@@ -85,6 +85,9 @@ fn enchantments(tag: mut Tag, src: str, dst: str, to_old: bool) {
 // Use the 1.12 entity names in EntityTag, including the two illagers.
 const EGGS: [str; 51] = ["bat", "blaze", "cave_spider", "chicken", "cod", "cow", "creeper", "dolphin", "donkey", "drowned", "elder_guardian", "enderman", "endermite", "evocation_illager", "ghast", "guardian", "horse", "husk", "llama", "magma_cube", "mooshroom", "mule", "ocelot", "parrot", "phantom", "pig", "polar_bear", "pufferfish", "rabbit", "salmon", "sheep", "shulker", "silverfish", "skeleton", "skeleton_horse", "slime", "spider", "squid", "stray", "tropical_fish", "turtle", "vex", "villager", "vindication_illager", "witch", "wither_skeleton", "wolf", "zombie", "zombie_horse", "zombie_pigman", "zombie_villager"]
 
+/// The mob of spawn egg `index` among 1.13's, by its 1.12 name.
+pub fn egg_mob(index: i32) -> str { return EGGS[usize.wrap(index)] }
+
 /// The English name of a mob's spawn egg, by the mob's 1.12 name, or "".
 pub fn egg_label(mob: String) -> str {
     for (i, kind) in EGGS.enumerate() {
@@ -279,6 +282,27 @@ fn enchantment_ids_and_spawn_egg_entity_tags_round_trip() ! Error {
     var flat = Writer.new()
     try up(s, mut legacy, mut flat)
     assert(to_hex(flat.into_bytes()) == "02a90100")
+}
+
+@test
+fn a_name_in_a_box_is_plain_text() {
+    // 1.12 shows a name as it is written, and 1.13 has it as JSON.
+    var display = empty()
+    _ = display.insert(String("Name"), Tag.String(String("\"Old friend\"")))
+    var tag = empty()
+    _ = tag.insert(String("display"), display)
+    var sword = empty()
+    _ = sword.insert(String("id"), Tag.String(String("276")))
+    _ = sword.insert(String("tag"), tag)
+    var held = empty()
+    _ = held.insert(String("Items"), Tag.List([sword]))
+    var box = empty()
+    _ = box.insert(String("BlockEntityTag"), held)
+    let before = box.to_snbt()
+    convert(mut box, true)
+    assert(box.to_snbt().contains("Name:\"Old friend\""), "{box.to_snbt()}")
+    convert(mut box, false)
+    assert(box.to_snbt() == before, "{box.to_snbt()}")
 }
 
 @test
