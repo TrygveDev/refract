@@ -90,6 +90,8 @@ pub struct Shown {
     pub stack: List<u8> = []
     /// How that is drawn on a head (`worn.WORN`), and flat if there is no saying.
     pub worn: rune = 'f'
+    /// How the state of a block turns its model about the middle.
+    pub state: Quat = (0.0, 0.0, 0.0, 1.0)
     pub context: u8 = 0
     /// What it rides, if that isn't a display. One that rides a display is where that is.
     pub vehicle: i32? = none
@@ -205,6 +207,7 @@ impl Shown {
         // A block on a head looks the way it was placed, an item in a display is turned around, and a mob's head looks
         // the way the stand does in both.
         if self.kind == Kind.Item and self.worn != 'h' { turned = product(turned, HALF) }
+        if self.kind == Kind.Block { turned = product(turned, self.state) }
         // What its model does to it on a head is undone first.
         match self.worn {
             'r' => { turned = product(turned, (0.0, -QUARTER, 0.0, QUARTER)) },
@@ -244,6 +247,13 @@ pub const NORTH: u8 = 128
 /// Half a turn about the vertical, and the sine and cosine of half a quarter turn.
 const HALF: Quat = (0.0, 1.0, 0.0, 0.0)
 const QUARTER: f64 = 0.7071067811865476
+
+/// The turn a block's state gives its model, of `x` and then `y` quarters (`BlockModelRotation`, 1.19.4 jar).
+pub fn quarters(turn: (i32, i32)) -> Quat {
+    let (x, y) = turn
+    let (half_x, half_y) = (f64(-x) * math.PI / 4.0, f64(-y) * math.PI / 4.0)
+    return product((0.0, math.sin(half_y), 0.0, math.cos(half_y)), (math.sin(half_x), 0.0, 0.0, math.cos(half_x)))
+}
 
 fn radians(angle: u8) -> f64 {
     return f64(angle_to_degrees(angle)) * math.PI / 180.0
@@ -342,6 +352,28 @@ fn a_worn_block_has_the_place_and_the_turn_of_the_displays_block() {
     block.scale = (1.0, 1.0, 1.0)
     block.vehicle = some(5)
     assert(block.form() == Form.Dropped)
+}
+
+@test
+fn a_blocks_state_turns_it_about_its_middle() {
+    var block = example(Kind.Block)
+    block.stack = [1]
+    block.worn = 'b'
+    for (turn, front, top) in [
+        // To the east, as a furnace is: its front goes from the north to the east.
+        ((0, 1), (1.0, 0.0, 0.0), (0.0, 1.0, 0.0)),
+        ((0, 2), (0.0, 0.0, 1.0), (0.0, 1.0, 0.0)),
+        // Down and up, as a dispenser is, and a log along x.
+        ((1, 0), (0.0, -1.0, 0.0), (0.0, 0.0, -1.0)),
+        ((3, 0), (0.0, 1.0, 0.0), (0.0, 0.0, 1.0)),
+        ((1, 1), (0.0, -1.0, 0.0), (1.0, 0.0, 0.0)),
+    ] {
+        block.state = quarters(turn)
+        assert(near(rotated(block.state, (0.0, 0.0, -1.0)), front) and near(rotated(block.state, (0.0, 1.0, 0.0)), top), "{turn}")
+    }
+    block.state = quarters((0, 1))
+    let (at, turned) = block.wearer(false)
+    assert(near(at, (10.5, 64.5 - 0.25 - 1.4385, 20.5)) and near(turned, (0.0, 90.0, 0.0)), "{at} {turned}")
 }
 
 @test

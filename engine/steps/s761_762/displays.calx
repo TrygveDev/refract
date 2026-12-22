@@ -10,7 +10,8 @@
 ///   player and shows through walls. So a display's scale only says where the middle of its text is, and its
 ///   rotation, alignment, background, opacity and shadow are lost.
 /// - **A block** is worn on the stand's head, with the place and the turn it has in the display (`display`).
-///   It has the size of a worn block or of one on a small stand, and it looks like its item, so its state is lost.
+///   It has the size of a worn block or of one on a small stand, and it looks like its item. Its state only turns it, so
+///   an open door is a closed one and a lit furnace is dark.
 /// - **An item** is a dropped one that rides the stand, and one that is a block or a mob's head is worn.
 ///
 /// A falling block would have the right size and state. But it can be hit and clicked, and would take what is
@@ -23,7 +24,7 @@
 module steps.s761_762.displays
 
 import step.{Ctx}
-import steps.s761_762.display.{Form, Kind, NORTH, Shown, Vec3}
+import steps.s761_762.display.{Form, Kind, NORTH, Shown, Vec3, quarters}
 import steps.s761_762.lines.{lines}
 import steps.s761_762.store.{Store}
 import types.json_text.{parsing_work}
@@ -148,15 +149,16 @@ fn item(ctx: mut Ctx<Store>, shown: mut Shown) ! Error {
 
 fn block(ctx: mut Ctx<Store>, shown: mut Shown) ! Error {
     shown.stack = []
-    if let (id, worn) = ctx.store.displays.heads.of_state(try ctx.r.varint()) {
+    if let look = ctx.store.displays.heads.of_state(try ctx.r.varint()) {
         // One of it, with no tag.
         var w = Writer.new()
         w.present(true)
-        w.varint(try ctx.store.down.item(id))
+        w.varint(try ctx.store.down.item(look.item))
         w.u8(1)
         w.u8(0)
         shown.stack = w.into_bytes()
-        shown.worn = worn
+        shown.worn = look.kind
+        shown.state = quarters(look.turn)
     }
 }
 
