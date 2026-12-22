@@ -21,6 +21,11 @@ used here and has merged. See the [install guide](../../plugin/README.md) for bu
   Calcite negotiates the older exchange for 1.8 through 26.3. Refract passes the challenge
   and response through. The host checks the session and supplies the accepted profile.
   On heap-only hosts, these clients receive a refusal in online mode.
+- Behind a [Velocity proxy](TESTING.md#behind-velocity), clients from 1.13 on are let in on the same proof as
+  26.4.1: Calcite asks the proxy who the player is and checks its signature with the shared secret. Refract
+  passes the question and the answer through. This needs [Calcite #1436](https://github.com/ellipog/calcite/pull/1436).
+  1.8 to 1.12.2 can't join there. They have no login packet to ask with, Velocity's signed forwarding refuses them
+  itself, and its two older ways don't sign what they say about the player.
 - The native client is left alone. The plugin claims implemented older release protocols,
   using the announced version for status. Other versions follow Calcite's built-in refusal.
 

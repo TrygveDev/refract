@@ -195,6 +195,10 @@ the host needs the legacy exchange merged in
 On hosts without that exchange, Refract refuses those online joins before
 session lookup. Offline joins continue to work. See [compatibility](../docs/dev/CALCITE_LIMITS.md).
 
+If a Velocity proxy is in front of the server, `velocity-forwarding=true` works as it does for 26.4.1.
+Players from 1.13 on join through the proxy, on a Calcite with
+[#1436](https://github.com/ellipog/calcite/pull/1436). 1.8 to 1.12.2 can't, and are told so.
+
 ## Build
 
 Use Calx `0.1.0-nightly.202612201104`, Bash, Git and a Calcite executable with the host changes
