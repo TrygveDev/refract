@@ -123,9 +123,9 @@ out. All *read in the client's files* unless it says otherwise.
 
 ### Interface
 
-- **Sounds**: some newer sounds have a poor stand-in, and deepslate, copper and tuff are silent on clients without them. Stopping a
-  sound by name does nothing when an older client knows it by another. *Read in the tables.* A `sounds` stage is on the branch
-  `steps/stop-ui-sound`.
+- **Some sounds have a poor stand-in**: [SOUNDS](../SOUNDS.md) has them all. Deepslate, copper and tuff sound like stone where they
+  could be nearer, a baby cat and most kinds of wolf sound like any mob, and ice breaks like stone. 1.8's own table is made by hand and
+  misses 17 sounds that 1.8 has.
 - **The End's fog is probably nearly black** on 1.21.10 and older. The biome's colour arrives as `0x181318`, where those clients
   have `0xA080A0` and darken it themselves. Start: `engine/steps/s773_774/registries.calx`. On 1.21.8 and older the End also
   says it has sky light, more ambient light and another monster light level than that version's own. Check first whether a
@@ -171,7 +171,7 @@ out. All *read in the client's files* unless it says otherwise.
   ([Behind Velocity](TESTING.md#behind-velocity)).
 - **CI** runs no survival session and has no check for slow packets.
 - **Scenes not run in Mojang's own client** ([REAL_CLIENTS](REAL_CLIENTS.md)): a camel on 1.18.2, a mooshroom on 1.21.1, a small salmon
-  on 1.21.3, the scoreboard and `stopsound` for `ui`.
+  on 1.21.3, the scoreboard.
 
 ## Translation and multiplayer checks
 

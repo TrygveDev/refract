@@ -582,7 +582,7 @@ pub const CHANGED: [(str, str); 1767] = [
     ("ui.cartography_table.take_result", ""),
     ("ui.loom.select_pattern", ""),
     ("ui.loom.take_result", ""),
-    ("ui.stonecutter.select_recipe", ""),
+    ("ui.stonecutter.select_recipe", "block.lever.click"),
     ("ui.stonecutter.take_result", ""),
     ("block.beehive.drip", ""),
     ("block.beehive.enter", ""),

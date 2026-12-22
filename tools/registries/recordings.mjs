@@ -63,7 +63,8 @@ export function closest (name, newer, older, gone, index = byRecording(older)) {
   let best
   const near = new Set(newer.get(name).flatMap(({ id }) => [...index.get(id) ?? []]))
   for (const [other, recordings] of older) {
-    if (!near.has(other)) continue
+    // In the tables of 1.19.3 and older the click of a button stands for silence.
+    if (!near.has(other) || other === 'ui.button.click') continue
     const found = { other, ...alike(newer.get(name), recordings, inCommon(name, other)), renamed: gone.has(other) }
     if (found.shared < SHARED) continue
     if (!best || found.shared - best.shared > 0.01 || (Math.abs(found.shared - best.shared) <= 0.01 && (found.renamed - best.renamed || best.off - found.off || found.sameName - best.sameName || best.other.length - other.length) > 0)) best = found

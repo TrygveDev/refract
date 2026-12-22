@@ -181,7 +181,7 @@ recording s404_477 entity.villager.work_cleric -> block.brewing_stand.brew
 recording s404_477 entity.wandering_trader.drink_potion -> entity.generic.drink -- 50 % of them
 recording s404_477 entity.witch.celebrate -> entity.witch.ambient -- 40 % of them
 recording s404_477 item.crossbow.hit -> entity.arrow.hit
-recording s404_477 ui.stonecutter.select_recipe -> ui.button.click
+recording s404_477 ui.stonecutter.select_recipe -> block.lever.click
 recording s578_735 block.fungus.step -> item.nether_wart.plant
 recording s578_735 block.lodestone.break -> block.anvil.break
 recording s578_735 block.lodestone.fall -> block.anvil.fall
