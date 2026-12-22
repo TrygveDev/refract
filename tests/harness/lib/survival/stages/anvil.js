@@ -68,7 +68,8 @@ export default {
     await step(`put in the ${newer}`, () => { click(screen.at(39)); click(0); rename(client, typed()) })
     await ctx.idle(400)
     const sent = typed()
-    if (shown()) ctx.problem(`the ${newer} with its own name (${JSON.stringify(sent)}) makes ${JSON.stringify(shown())}`)
+    // The server still has the axe's name until it hears this one, and may offer that for a moment.
+    if (!await ctx.until(() => !shown(), 1500)) ctx.problem(`the ${newer} with its own name (${JSON.stringify(sent)}) makes ${JSON.stringify(shown())}`)
     rename(client, 'Thumper')
     if (!await ctx.until(() => shown()?.customName === 'Thumper', 1500)) ctx.problem(`renaming the ${newer}: the result shows ${JSON.stringify(shown())}`)
     await cost(`renaming the ${newer}`, 1)
