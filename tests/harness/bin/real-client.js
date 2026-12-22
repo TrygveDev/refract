@@ -44,7 +44,7 @@ scenarios. Linux only. Writes logs, screenshots, report.json and summary.md to -
   --calcite <exe>       default $REF/calcite-server/calcite/calcite
   --settings <file>     a config.toml for Refract (default: debug mode with the packet trace,
                         and no packs unless --pack is given)
-  --stay <ms>           how long the join scenario stays, default 60000
+  --stay <ms>           how long the join scenario stays, default 35000
   --size <w>x<h>        the screen, default 1280x720
   --downloads <dir>     where Mojang's files go; never upload or cache it (default: a temporary folder)
   --tools <file>        wait for this file before the display is started: install-display.sh is still at work
@@ -404,7 +404,7 @@ run(async () => {
     plugin: { type: 'string', default: 'build/plugin/refract.calcite' },
     calcite: { type: 'string' },
     settings: { type: 'string' },
-    stay: { type: 'string', default: '60000' },
+    stay: { type: 'string', default: '35000' },
     size: { type: 'string', default: '1280x720' },
     downloads: { type: 'string' },
     tools: { type: 'string' },
