@@ -28,6 +28,8 @@ const OPPOSITE = { north: 'south', south: 'north', east: 'west', west: 'east' }
 // How many quarter turns to the right bring each side to the east.
 const TURNS = { north: 1, east: 0, south: 3, west: 2 }
 const ROUND = ['north', 'east', 'south', 'west']
+// The `rotation` that faces the player on each side.
+const FACES = { north: '0', east: '4', south: '8', west: '12' }
 const id = p => `${p.x},${p.y},${p.z}`
 const plus = (p, x, y, z) => ({ x: p.x + x, y: p.y + y, z: p.z + z })
 const at = p => `${p.x} ${p.y} ${p.z}`
@@ -50,6 +52,8 @@ export function setup (block, state, side) {
   const facing = row.states.find(s => s.name === 'facing')
   if (facing && !props.facing) props.facing = block === 'cocoa' ? OPPOSITE[SIDES[side].facing] : SIDES[side].facing
   if (block === 'cocoa') props.age ??= '1'
+  // The front of a sign: up to 1.19.4 a player can't write on the back.
+  if (row.states.some(s => s.name === 'rotation')) props.rotation ??= FACES[side]
   const text = p => Object.keys(p).length ? `${block}[${Object.entries(p).map(([k, v]) => `${k}=${v}`).join(',')}]` : block
   const half = row.states.find(s => s.name === 'half' && s.values?.includes('lower'))
   if (half) return { low: text({ ...props, half: 'lower' }), high: text({ ...props, half: 'upper' }) }
@@ -70,6 +74,8 @@ export function turned (state, side) {
   const props = text.split(',').map(p => p.split('=')).map(([k, v]) => [turn(k), k === 'rotation' ? String((Number(v) + 4 * n) % 16) : k === 'axis' && v !== 'y' && n % 2 ? (v === 'x' ? 'z' : 'x') : words(v)])
   return `${name}[${props.sort(([a], [b]) => a < b ? -1 : 1).map(p => p.join('=')).join(',')}]`
 }
+/** A state without what depends on chance or on the light. */
+const settled = state => state.replace(/^((?:weeping|twisting|cave)_vines|kelp)\[age=\d+/, '$1[age=0').replace(/^(daylight_detector\[.*)power=\d+/, '$1power=0')
 const hangs = block => /(?:_hanging_sign|spore_blossom|^weeping_vines|^cave_vines|pale_hanging_moss|hanging_roots)/.test(block) && !/_wall_hanging_sign$/.test(block)
 
 class Player {
@@ -100,11 +106,9 @@ class Player {
       else for (const r of data.records) this.seen.push(this.server({ x: data.chunkX * 16 + (r.horizontalPos >> 4), y: r.y, z: data.chunkZ * 16 + (r.horizontalPos & 15) }))
     }
     if (name === 'acknowledge_player_digging') this.acknowledged = data.sequenceId ?? data.sequence
-    // The next player's chest is no answer to this one's click.
-    if (/^(?:block_action|open_sign_entity|open_book)$/.test(name) && (!data.location || this.near(data.location))) this.heard.push(name)
+    // The chest clicked before, or the next player's, is no answer to this click.
+    if (/^(?:block_action|open_sign_entity|open_book)$/.test(name) && (!data.location || this.server(data.location) === this.aimed)) this.heard.push(name)
   }
-
-  near (p) { return Math.abs(p.x - this.home.x) <= 5 && Math.abs(p.z - this.home.z) <= 5 }
 
   server (p) { return id({ x: p.x, y: p.y - (this.driver.lift ?? 0), z: p.z }) }
 
@@ -182,6 +186,7 @@ class Player {
     this.heard = []
     const had = this.count()
     const { pos, face, cursor, yaw, pitch } = hit
+    this.aimed = id(pos)
     const old = protocol < 315
     const scale = v => old ? Math.trunc(v * 16) : v
     let sequence
@@ -231,7 +236,7 @@ class Player {
       const state = world.changes.get(p)
       const key = `${x - this.home.x},${y - this.home.y},${z - this.home.z}`
       // How far water has run by now is a matter of time.
-      if (state !== undefined && this.before.get(p) !== state && !/^(?:water|lava)\[level=(?!0)/.test(names[state])) out[key] = names[state]
+      if (state !== undefined && this.before.get(p) !== state && !/^(?:water|lava)\[level=(?!0)/.test(names[state])) out[key] = settled(names[state])
     }
     return out
   }
@@ -303,7 +308,10 @@ async function use (player, { held, blocks }) {
   const shown = player.shown(changes)
   for (const [k, state] of Object.entries(changes)) {
     const [x, y, z] = k.split(',').map(Number)
-    const near = targets.map((t, n) => ({ n, d: Math.hypot(t.pos.x - player.home.x - x, t.pos.z - player.home.z - z) })).sort((a, b) => a.d - b.d)[0].n
+    const egg = targets.findIndex(t => t.block === 'dragon_egg')
+    // A dragon egg jumps away, as far as the next player.
+    if (state.startsWith('dragon_egg') && egg < 0) continue
+    const near = state.startsWith('dragon_egg') ? egg : targets.map((t, n) => ({ n, d: Math.hypot(t.pos.x - player.home.x - x, t.pos.z - player.home.z - z) })).sort((a, b) => a.d - b.d)[0].n
     const { pos } = targets[near]
     // From the block, along the line from the player, so the four sides give the same.
     const [dx, dy, dz] = [x + home.x - pos.x, y, z + home.z - pos.z]

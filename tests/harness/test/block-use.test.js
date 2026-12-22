@@ -40,6 +40,7 @@ test('a block is set up whole, facing the player', () => {
   assert.deepEqual(setup('oak_door', '', 'north'), { low: 'oak_door[facing=south,half=lower]', high: 'oak_door[facing=south,half=upper]' })
   assert.deepEqual(setup('red_bed', '', 'east'), { low: 'red_bed[facing=east,part=foot]', behind: 'red_bed[facing=east,part=head]' })
   assert.deepEqual(setup('candle', '[lit=false]', 'west'), { low: 'candle[lit=false]' })
+  assert.deepEqual(setup('oak_sign', '', 'west'), { low: 'oak_sign[rotation=12]' })
 })
 
 test('what a click makes is told as if the player looked east', () => {
@@ -64,4 +65,14 @@ test('a case is compared by what became of the blocks', () => {
   assert.deepEqual(kinds(want, { changes: { '0,0,-3': 'stone' }, left: 9, click }), ['other places'])
   assert.deepEqual(kinds(want, { changes: { '0,0,-2': 'stone' }, left: 8, click: { ...click, answered: false } }), ['no answer for the client\'s guess', 'another count left'])
   assert.deepEqual(kinds({ ...want, varies: true }, { changes: {}, left: 9, click }), [])
+  assert.deepEqual(kinds({ changes: {} }, { click: { hit: null } }), [])
+  assert.deepEqual(kinds({ changes: { '0,0,0': 'stone' } }, { click: { hit: null } }), ['can\'t be clicked'])
+})
+
+test('a second click on another side of the block says nothing about the block', () => {
+  const want = { changes: { '0,0,-2': 'sea_pickle', '2,0,0': 'sea_pickle' }, again: '0,0,-2 1', left: 7 }
+  const got = (again, changes, left) => compareUse({ a: want }, { a: { changes, left, clicks: { again: { hit: again, answered: true } } } })
+  assert.deepEqual(got('0,0,-2 3 0.50,0.64,0.90', { '0,0,-2': 'sea_pickle', '0,0,-1': 'sea_pickle', '2,0,0': 'sea_pickle' }, 6), { rows: [], counts: {}, elsewhere: 1 })
+  assert.equal(got('0,0,-2 3 0.50,0.64,0.90', { '0,0,-2': 'sea_pickle', '0,0,2': 'sea_pickle' }, 8).counts['other places'], 1)
+  assert.equal(got('0,0,-2 1 0.50,1.00,0.50', { '0,0,-2': 'sea_pickle', '0,0,-1': 'sea_pickle', '2,0,0': 'sea_pickle' }, 7).counts['other places'], 1)
 })
