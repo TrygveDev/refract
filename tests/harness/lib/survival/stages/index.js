@@ -64,6 +64,7 @@ import holding from './holding.js'
 import creative from './creative.js'
 import operator from './operator.js'
 import border from './border.js'
+import bossBar from './boss-bar.js'
 import hoard from './hoard.js'
 
 export const STAGES = [
@@ -130,5 +131,6 @@ export const STAGES = [
   holding,
   creative,
   operator,
-  border
+  border,
+  bossBar
 ]
