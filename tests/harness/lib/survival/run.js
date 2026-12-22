@@ -11,7 +11,7 @@ import { MineflayerDriver } from './driver-mineflayer.js'
 import { ModernDriver } from './driver-modern.js'
 import { judge } from './known.js'
 import { slowRelay } from './latency.js'
-import { PACKS_ON, READY, READY_WITHIN, hasPack, takePacks } from './packs.js'
+import { PACKS_OFF, PACKS_ON, READY, READY_WITHIN, hasPack, takePacks } from './packs.js'
 import { ServerView } from './server.js'
 import { RULES, notReset, resetWorld } from './world.js'
 
@@ -59,7 +59,7 @@ export async function runSurvival ({ client: version, stages, plugin, calcite, t
       port: portsFor(task).backend, calcite, plugin, gamemode: 'survival',
       // Without an op the area protects nothing. Stage `protected` makes one for a while.
       properties: { difficulty: 'easy', 'spawn-protection': 16 }, copyLogTo: logFile,
-      pluginConfig: pluginConfig({ trace, username: USERNAME }) + (packs ? PACKS_ON : '')
+      pluginConfig: pluginConfig({ trace, username: USERNAME }) + (packs ? PACKS_ON : PACKS_OFF)
     })
     if (!backend.proc.lines.some(l => /Loaded plugin refract /.test(l))) throw new Error('Refract failed to load')
     if (packs && !await soon(() => backend.proc.lines.some(l => READY.test(l)), READY_WITHIN)) throw new Error('the plugin made no packs')
@@ -104,7 +104,7 @@ export async function runSurvival ({ client: version, stages, plugin, calcite, t
           if (still) throw new Error(`no clean start: ${still}`)
         }
         server.unloaded = 0
-        ctx = new StageContext({ server, client, log, options: { latency, clicks } })
+        ctx = new StageContext({ server, client, log, options: { latency, clicks, packs } })
         await timed((async () => {
           result.detail = await stage.run(ctx) ?? null
           await ctx.compare()

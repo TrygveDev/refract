@@ -17,6 +17,9 @@ import fight from './fight.js'
 import swing from './swing.js'
 import mobNames from './mob-names.js'
 import mobLooks from './mob-looks.js'
+import floatingText from './floating-text.js'
+import riders from './riders.js'
+import displays from './displays.js'
 import fastClicks from './fast-clicks.js'
 import sneak from './sneak.js'
 import effects from './effects.js'
@@ -24,12 +27,15 @@ import vitals from './vitals.js'
 import worlds from './worlds.js'
 import guesses from './guesses.js'
 import scoreboard from './scoreboard.js'
+import sidebar from './sidebar.js'
 import protectedArea from './protected.js'
 import stonecutter from './stonecutter.js'
 import newBlocks from './new-blocks.js'
+import blockLooks from './block-looks.js'
 import stand from './stand.js'
 import storage from './storage.js'
 import crafting from './crafting.js'
+import recipeBook from './recipe-book.js'
 import furnaces from './furnaces.js'
 import brewing from './brewing.js'
 import anvil from './anvil.js'
@@ -39,8 +45,61 @@ import trading from './trading.js'
 import riding from './riding.js'
 import lectern from './lectern.js'
 import workshop from './workshop.js'
+import smithing from './smithing.js'
 import closing from './closing.js'
 import pockets from './pockets.js'
+import bundle from './bundle.js'
+import holding from './holding.js'
 
-export const STAGES = [dig, newBlocks, stand, refused, pickup, drop, names, place, fire, teleport, text, kick, substitute, window, guesses, fastClicks, use, sneak, effects, vitals, worlds, fight, swing, mobNames, mobLooks, scoreboard, protectedArea,
-  stonecutter, storage, crafting, furnaces, brewing, anvil, enchanting, beacon, trading, riding, lectern, workshop, closing, pockets]
+export const STAGES = [
+  dig,
+  newBlocks,
+  blockLooks,
+  stand,
+  refused,
+  pickup,
+  drop,
+  names,
+  place,
+  fire,
+  teleport,
+  text,
+  kick,
+  substitute,
+  window,
+  guesses,
+  fastClicks,
+  use,
+  sneak,
+  effects,
+  vitals,
+  worlds,
+  fight,
+  swing,
+  mobNames,
+  mobLooks,
+  floatingText,
+  riders,
+  displays,
+  scoreboard,
+  sidebar,
+  protectedArea,
+  stonecutter,
+  storage,
+  crafting,
+  recipeBook,
+  furnaces,
+  brewing,
+  anvil,
+  enchanting,
+  beacon,
+  trading,
+  riding,
+  lectern,
+  workshop,
+  smithing,
+  closing,
+  pockets,
+  bundle,
+  holding
+]

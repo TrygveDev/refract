@@ -12,6 +12,7 @@ import { inventoryIndexToWindow } from './driver-mineflayer.js'
 import { isEmpty } from './items.js'
 import { OwnScreen, Screens, dragClicks, predictDrag, predictIn } from './menu.js'
 import { BlockPredictions } from './predictions.js'
+import { RecipeBook } from './recipe-book.js'
 import { shownText } from './text.js'
 
 const AIR = new Set(['air', 'cave_air', 'void_air'])
@@ -50,6 +51,7 @@ export class ModernDriver {
     this.carried = EMPTY
     const own = { get: n => this.inventory[n], set: (n, raw) => { this.inventory[n] = raw ?? EMPTY } }
     this.screens = new Screens(protocol, own)
+    this.book = new RecipeBook(protocol)
     this.mine = new OwnScreen(protocol, own, () => this.stateId)
     this.quickBar = 0
     this.serial = 0
@@ -59,6 +61,8 @@ export class ModernDriver {
     this.texts = []
     this.collects = []
     this.packets = []
+    /** The stacks in the hand each time the client opened a book. */
+    this.read = []
     this.watchers = new Set()
     // How often the server has put the player somewhere.
     this.moved = 0
@@ -79,6 +83,8 @@ export class ModernDriver {
     if (before) [...this.watchers].forEach((w, i) => { const b = this.block(w.pos); if (b && b.state !== before[i]) w.fn(b) })
     for (const t of shownText(name, p)) this.texts.push(t)
     if (name === 'declare_recipes') this.recipes = p
+    this.book.observe(name, p)
+    if (name === 'open_book') this.read.push(this.slots()[36 + this.held()])
     if (/^(?:block_change|multi_block_change|acknowledge_player_digging|set_slot|set_player_inventory|window_items|set_cursor_item|collect|open_window|open_horse_window|close_window|craft_progress_bar|trade_list)$/.test(name)) {
       this.packets.push({ at: Date.now(), way: 'S>C', name, data: p })
     }
@@ -288,6 +294,8 @@ export class ModernDriver {
   }
 
   useItem () { this.send('use_item', { hand: 'main_hand', sequence: ++this.serial, rotation: { x: this.at.yaw, y: this.at.pitch } }) }
+  /** Lets go of the use button. */
+  letGo () { this.action(digStatus(this.protocol).letGo, { x: 0, y: 0, z: 0 }, 0) }
   swapHands () { this.action(digStatus(this.protocol).swap, { x: 0, y: 0, z: 0 }, 0) }
 
   async use (pos, face = 1) {
@@ -305,8 +313,8 @@ export class ModernDriver {
     return near[0]?.id ?? null
   }
 
-  async useEntity (id) {
-    this.send('use_entity', { target: id, hand: 'main_hand', location: { x: 0, y: 1, z: 0 }, sneaking: false })
+  async useEntity (id, sneaking = false) {
+    this.send('use_entity', { target: id, hand: 'main_hand', location: { x: 0, y: 1, z: 0 }, sneaking })
     this.wave()
   }
 
@@ -333,7 +341,7 @@ export class ModernDriver {
 
   hasEntity (id) { return this.world.mobs.has(id) }
 
-  async walkTo (x, z, done = () => false, timeoutMs = 6000) {
+  async walkTo (x, z, done = () => false, timeoutMs = 6000, { run = false } = {}) {
     const deadline = Date.now() + timeoutMs
     while (!done() && Date.now() < deadline) {
       this.alive()
@@ -341,9 +349,9 @@ export class ModernDriver {
       const dz = z - this.at.z
       const far = Math.hypot(dx, dz)
       if (far < 0.3) break
-      const step = Math.min(0.2, far) / far
+      const step = Math.min(run ? 0.28 : 0.2, far) / far
       this.move = { x: this.at.x + dx * step, z: this.at.z + dz * step, yaw: Math.atan2(-dx, dz) * 180 / Math.PI }
-      await sleep(55)
+      await sleep(run ? 50 : 55)
     }
     await sleep(100)
   }
@@ -380,8 +388,8 @@ export class ModernDriver {
 /** The numbers of the player actions. 26.3 put one in after the first (docs/steps/notes/s776_777.md). */
 export function digStatus (protocol) {
   return protocol >= 777
-    ? { start: 0, abort: 2, stop: 3, dropAll: 4, drop: 5, swap: protocol >= 778 ? 8 : 7 }
-    : { start: 0, abort: 1, stop: 2, dropAll: 3, drop: 4, swap: 6 }
+    ? { start: 0, abort: 2, stop: 3, dropAll: 4, drop: 5, letGo: 6, swap: protocol >= 778 ? 8 : 7, stab: protocol >= 778 ? 9 : 8 }
+    : { start: 0, abort: 1, stop: 2, dropAll: 3, drop: 4, letGo: 5, swap: 6, stab: 7 }
 }
 
 // A synced position is a point, or in the newest version a path whose last point counts.

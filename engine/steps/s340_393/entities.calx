@@ -5,7 +5,8 @@ module steps.s340_393.entities
 import nbt.tag.{Form, copy}
 import step.{Ctx, Handler}
 import steps.s340_393.chunk.{effect_state, state}
-import steps.s340_393.items.{down, plain}
+import steps.s340_393.items.{down}
+import steps.s340_393.legacy.{legacy}
 import steps.s340_393.store.{Store, new_store}
 import wire.{MAX_STRING, Reader, Writer, from_hex, to_hex}
 
@@ -52,7 +53,7 @@ impl Handler<Store> for Particles {
 
 fn keep(kind: i32, index: u8) -> bool {
     return match kind {
-        // Fish, dolphin, turtle and phantom become squids or bats.
+        // Fish become silverfish, a dolphin and a turtle squids and a phantom a bat.
         8 | 12 | 52 | 57 | 72 | 73 | 90 => index < 12,
         // Drowned conversion, trident loyalty and bubble column timer.
         14 | 30 | 53 | 87 | 89 => index != 15,
@@ -100,7 +101,7 @@ fn metadata(s: Store, kind: i32, r: mut Reader, w: mut Writer) ! Error {
             3 | 4 => out.string(try r.string(MAX_STRING), MAX_STRING),
             5 => {
                 if try r.present() {
-                    out.string(plain(try r.string(262144), 256), 256)
+                    out.string(legacy(try r.string(262144), 256), 256)
                 } else { out.string(String(""), 256) }
             },
             6 => { _ = try down(s, mut r, mut out, named: false) },
