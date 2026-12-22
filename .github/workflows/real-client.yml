@@ -16,7 +16,7 @@ on:
         description: Game versions, separated by commas, or eras for one of each kind, all for the newest of each protocol, reached for those the branch can have changed, or none
         default: 1.8.9
       scenario:
-        description: "join, survival (or both: join,survival), the path of a scene file, or tour: a visit to a server with nothing set up"
+        description: "join, survival (or both: join,survival), the path of a scene file, tour: a visit to a server with nothing set up, or online-chat (or online-chat-any): chat on a server in online mode, 1.16.5 to 1.21.11"
         default: join,survival
       scene:
         description: A scene as JSON, played instead of the scenario
@@ -119,7 +119,7 @@ jobs:
           if [ "$VERSIONS" = reached ]; then
             changed="$(gh api "repos/$GITHUB_REPOSITORY/compare/main...$(git -C refract rev-parse HEAD)" --jq '.files[] | .filename, .previous_filename // empty')"
             # GitHub names 300 files at most, and nobody knows the rest.
-            if [ "$(wc -l <<< "$changed")" -ge 300 ]; then VERSIONS=all; else VERSIONS="$(node harness/.github/scripts/reached.mjs refract <<< "$changed")"; fi
+            if [ "$(wc -l <<< "$changed")" -ge 300 ]; then VERSIONS=all; else VERSIONS="$(node harness/tests/harness/bin/reach.js --root refract --files - --print versions <<< "$changed")"; fi
             echo "The change reaches: $VERSIONS" | tee -a "$GITHUB_STEP_SUMMARY"
           fi
           # One of each kind of client: where the way they are spoken to, or what they can show, changes most.
@@ -134,22 +134,18 @@ jobs:
             $v | split(",") | map(gsub("\\s"; "")) | map(select(. != "")) | . as $all
             | (($all | length) / $each | ceil) as $n | [range($n) as $i | [$all[range($i; $all | length; $n)]]]')" >> "$GITHUB_OUTPUT"
 
+      - name: See which test plugins the scene asks for
+        id: beside
+        env:
+          SCENE: ${{ inputs.scene }}
+          SCENARIO: ${{ inputs.scenario }}
+        run: |
+          if [ -z "$SCENE" ]; then SCENE='{}'; if [ -f "harness/$SCENARIO" ]; then SCENE="$(cat "harness/$SCENARIO")"; fi; fi
+          echo "plugins=$(jq -r '.beside // [] | join(" ")' <<< "$SCENE")" >> "$GITHUB_OUTPUT"
+
       # The server the plugin is built and tested against, from the same line the SDK comes from.
       - name: Read the Calcite commit
         run: echo "COMMIT=$(sed -n 's/^COMMIT=//p' refract/plugin/get-sdk.sh)" >> "$GITHUB_ENV"
-
-      - name: Cache Calx
-        if: inputs.file_run == ''
-        uses: actions/cache@v4
-        with:
-          path: ~/.calx
-          key: calx-${{ runner.os }}-${{ env.CALX_RELEASE }}
-
-      - name: Install Calx
-        if: inputs.file_run == ''
-        run: |
-          bash harness/.github/scripts/install-calx.sh
-          echo "$HOME/.calx/bin" >> "$GITHUB_PATH"
 
       # The client jobs take it from the cache.
       - name: Get Calcite
@@ -158,6 +154,25 @@ jobs:
         with:
           release: ${{ inputs.calcite }}
           commit: ${{ env.COMMIT }}
+
+      # The same sources make the same file, so nobody builds it a second time: docs/dev/CI.md, "Caches".
+      - name: Name the file after its sources
+        id: built
+        if: inputs.file_run == ''
+        run: echo "key=$(bash harness/.github/scripts/built-key.sh plugin "${{ steps.calcite.outputs.key }}" refract)" >> "$GITHUB_OUTPUT"
+
+      - name: Look whether it is built already
+        id: file
+        if: inputs.file_run == ''
+        uses: actions/cache/restore@v4
+        with:
+          path: bundle/refract.calcite
+          key: ${{ steps.built.outputs.key }}
+
+      - if: inputs.file_run == '' && steps.file.outputs.cache-hit != 'true' || steps.beside.outputs.plugins != ''
+        uses: ./harness/.github/actions/calx
+        with:
+          builds: plugin
 
       - name: Fetch the display's packages for the clients
         uses: ./harness/.github/actions/display
@@ -186,12 +201,32 @@ jobs:
           { cat bundle/BUILD.txt; echo "Calcite ${{ inputs.calcite || env.COMMIT }}, Minecraft 26.4.1"; } >> "$GITHUB_STEP_SUMMARY"
 
       - name: Build Refract
+        if: inputs.file_run == '' && steps.file.outputs.cache-hit != 'true'
+        run: CALCITE="$GITHUB_WORKSPACE/calcite-bin/calcite" REFRACT_OUT="$GITHUB_WORKSPACE/bundle" bash refract/plugin/build.sh
+
+      - name: Keep the file
+        if: inputs.file_run == '' && steps.file.outputs.cache-hit != 'true'
+        uses: actions/cache/save@v4
+        with:
+          path: bundle/refract.calcite
+          key: ${{ steps.built.outputs.key }}
+
+      - name: Say what it is built from
         if: inputs.file_run == ''
         run: |
-          CALCITE="$GITHUB_WORKSPACE/calcite-bin/calcite" bash refract/plugin/build.sh
-          mkdir -p bundle
-          cp refract/build/plugin/refract.calcite bundle/
           { echo "Refract $(git -C refract rev-parse HEAD)"; echo "Calcite ${{ inputs.calcite || env.COMMIT }}, Minecraft 26.4.1"; } | tee bundle/BUILD.txt >> "$GITHUB_STEP_SUMMARY"
+          (cd bundle && sha256sum refract.calcite)
+
+      # They go to the clients of this run only, and never into a release.
+      - name: Build the test plugins the scene asks for
+        if: steps.beside.outputs.plugins != ''
+        env:
+          PLUGINS: ${{ steps.beside.outputs.plugins }}
+        run: |
+          for id in $PLUGINS; do
+            CALCITE="$GITHUB_WORKSPACE/calcite-bin/calcite" bash harness/tests/harness/plugins/build.sh "$id"
+            cp "harness/build/plugin/$id.calcite" bundle/
+          done
 
       - uses: actions/upload-artifact@v4
         with:
