@@ -5,7 +5,7 @@ reaches 1.8.9 as a dead bush. This is about showing the newer look instead, with
 Refract offers when a player joins: what is possible on which versions, what it costs, and how
 `newer_textures` works.
 
-Checked on 2026-12-21 against Mojang's clients (decompiled, 1.8 to 26.4.1), Calcite at `2d096022`, and
+Checked on 2026-12-21 against Mojang's clients (decompiled, 1.8 to 26.4.1), Calcite at `2d096022` (`a72680fb` where it says so), and
 Mojang's terms as they stood that day. "Real client" means Mojang's own client in the `real-client`
 workflow, with somebody looking at its screenshots.
 
@@ -265,7 +265,8 @@ What was looked at:
 | Every missing item in chests in Mojang's own client, each picture read (runs 50925712830 and 50927885574) | 1.14.4, 1.16.5, 1.18.2, 1.19.4, 1.21.1, 1.21.3, 1.21.4 and 1.21.11: each item shows its own look. Six were also looked at in the hand |
 | Every item of every pack, there and back through the engine | Unit-tested |
 | Every pack read back as its game would, for names that lead nowhere and forms it doesn't know | Checked by `tools/textures/build.js` |
-| Fetching from Mojang, a second start, a damaged pack, nine ways to fail or be denied, and strict mode (`tests/harness/bin/textures.js`) | Run against Calcite `2d096022` on Windows |
+| Fetching from Mojang, a second start, a damaged pack, nine ways to fail or be denied, and strict mode (`tests/harness/bin/textures.js`) | Run against Calcite `a72680fb` on Windows, with a look at what Calcite hands out each time |
+| Calcite serving the packs to Mojang's own client (run 50929079972, each picture read) | 1.16.5 and 1.21.4: the pack loaded, and each missing item shows its own look in a chest |
 | A chain that loses a step | Run once with a build that drops one on purpose: it started over and finished |
 | Bots that say yes, late, no, that it failed, or nothing, and a server with its own pack (the same command) | Verified end to end on 1.8.9, 1.14.4, 1.16.5, 1.20.1, 1.21.1 and 1.21.11 |
 

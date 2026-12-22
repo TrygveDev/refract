@@ -7,6 +7,7 @@ import os from 'node:os'
 import path from 'node:path'
 import { setTimeout as sleep } from 'node:timers/promises'
 import { startCalcite } from './backend.js'
+import { repoRoot } from './paths.js'
 import { portsFor } from './ports.js'
 
 const READY = /Newer textures are ready/
@@ -107,12 +108,14 @@ export async function runFetching ({ task, plugin, calcite, logDir, log, only })
     // Nothing listens there, so a start that still fetches fails.
     await go('second', { dir: first, config: dead, line: READY, packs })
     await go('no-memory', { dir: first, config: dead, capabilities: '[plugins.refract]\ndeny = ["persistence"]\n', line: READY, packs })
+    // It can make them again only with its memory, which the last case took.
+    const capabilities = fs.readFileSync(path.join(repoRoot(), 'plugin', 'capabilities.toml'), 'utf8')
     fs.writeFileSync(path.join(packsIn(first), packs[0]), 'half a pack')
     fs.writeFileSync(path.join(packsIn(first), `${'0'.repeat(40)}.zip`), 'an older one')
     fs.writeFileSync(path.join(packsIn(first), 'mine.zip'), 'not ours')
-    await go('damaged', { dir: first, line: READY, packs: [...packs, 'mine.zip'].sort() })
+    await go('damaged', { dir: first, capabilities, line: READY, packs: [...packs, 'mine.zip'].sort() })
     fs.copyFileSync(path.join(packsIn(first), packs[1]), path.join(packsIn(first), packs[2]))
-    await go('swapped', { dir: first, line: READY, packs: [...packs, 'mine.zip'].sort() })
+    await go('swapped', { dir: first, capabilities, line: READY, packs: [...packs, 'mine.zip'].sort() })
     fs.rmSync(first, { recursive: true, force: true })
   }
   for (const [name, { answer, line }] of Object.entries(WRONG)) {
