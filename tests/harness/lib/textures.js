@@ -693,9 +693,6 @@ async function dropIn ({ protocol, port, backend, packs, logDir, log, name = 'Fr
  * nothing for 30 seconds, so none may be left that long without a word.
  */
 export async function runSlowAnswer ({ protocols, task, plugin, calcite, logDir, log }) {
-  // Mineflayer answers a question that comes in the configuration phase by itself.
-  const newer = protocols.filter(p => p >= 764)
-  if (newer.length) throw new Error(`no slow answer for ${newer.map(gameVersionOf).join(', ')}: the bot answers those at once`)
   const { backend: port } = portsFor(task)
   fs.mkdirSync(logDir, { recursive: true })
   const report = { ok: false, runs: [] }
@@ -857,13 +854,15 @@ export async function runTextures ({ protocol, task, plugin, calcite, logDir, lo
       check(no, 0, false)
       // A game that couldn't fetch it is given the server's own after all.
       check(failed, 1, false)
+      // All of it once, but for the 22 bytes a zip ends with: those it had when it looked into it.
       const fetched = () => files.asked() * theirs.length + files.inParts()
-      if (fetched() !== theirs.length) problem(`Refract fetched ${fetched()} bytes of the server's own pack, which has ${theirs.length}`)
+      const once = theirs.length - 22
+      if (fetched() !== once) problem(`Refract fetched ${fetched()} bytes of the server's own pack, not ${once}`)
       // It is there for the first player after a restart, without fetching the server's own again.
       await removeDir(path.join(dir, 'world'))
       const [again] = await withServer('joined-again', { ...options, plugin: undefined }, async go => { await sleep(3000); return [await go('yes')] })
       check(again, 0, true)
-      if (fetched() !== theirs.length) problem(`Refract fetched ${fetched()} bytes with the restart, not ${theirs.length}`)
+      if (fetched() !== once) problem(`Refract fetched ${fetched()} bytes with the restart, not ${once}`)
       return 5
     } finally {
       await files.stop()

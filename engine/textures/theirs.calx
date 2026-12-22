@@ -343,7 +343,7 @@ impl Search {
                 return false
             }
             let id = self.files[i].0
-            if try pack.touched(self.files[i].1) { self.hidden.items.push(id) }
+            if try pack.shows(self.files[i].1, ["models/"]) { self.hidden.items.push(id) }
         }
         for id in self.back {
             if not self.elsewhere.contains(id) { self.hidden.items.push(id) }
@@ -361,7 +361,7 @@ impl Search {
             pack.room -= pack.room.min(NAMING)
             for name in carriers(i) {
                 let path = "blockstates/{name}.json"
-                if pack.zip.find("{ASSETS}{path}") == none or try pack.touched(path) {
+                if try pack.shows(path, ["blockstates/", "models/block/"]) {
                     self.hidden.runs.push(i32.wrap(i))
                     break
                 }
@@ -405,6 +405,21 @@ impl Ours {
             ok(json) => return json,
             err(e) => fail "{self.zip.name(at)}: {e}",
         }
+    }
+
+    // Whether something of the server's shows for what has its look in `path`. An older game can have another name
+    // for that file than 26.4: 1.8 has `mossy_brick_monster_egg` for `infested_mossy_stone_bricks`. Then nobody knows
+    // which it is, and any of the `kinds` that the server's pack changes can be it.
+    fn shows(mut self, path: String, kinds: List<str>) -> bool ! String {
+        if self.zip.find(own_path(path)) != none {
+            return try self.touched(path)
+        }
+        for (have, _) in self.theirs {
+            if kinds.any(|kind| have.starts_with(kind)) {
+                return true
+            }
+        }
+        return false
     }
 
     // Whether the server's pack has Refract's file `path`, or another of Refract's that this one builds on.
@@ -618,16 +633,16 @@ fn what_stands_on_a_file_of_the_servers_stays_hidden() ! String {
     ])
     let looks = looks_with(How.Number, [], 4)
     let carriers: List<List<String>> = [[String("tnt")], [String("kelp")], [String("tnt"), String("kelp")], [String("target")]]
-    // The last carrier isn't in Refract's pack, so nobody knows what it shows.
+    // The last carrier's file has another name in Refract's pack, so it can be any that a block has.
     let cases: List<(str, List<i32>, List<i32>)> = [
-        ("models/item/diamond.json", [], [3]),
-        ("models/item/paper.json", [10, 11, 21], [3]),
-        ("models/item/bush.json", [11, 20, 9], [3]),
-        ("models/item/long.json", [10, 30], [3]),
-        ("models/item/brick.json", [30, 31], [3]),
+        ("models/item/diamond.json", [], []),
+        ("models/item/paper.json", [10, 11, 21], []),
+        ("models/item/bush.json", [11, 20, 9], []),
+        ("models/item/long.json", [10, 30], []),
+        ("models/item/brick.json", [30, 31], []),
         // The number after its item is that of another, which stands on paper.
-        ("models/item/rod.json", [9], [3]),
-        ("models/item/handheld.json", [], [3]),
+        ("models/item/rod.json", [9], []),
+        ("models/item/handheld.json", [], []),
         ("blockstates/tnt.json", [], [0, 2, 3]),
         ("models/block/moss.json", [], [1, 2, 3]),
     ]
