@@ -22,6 +22,7 @@ export default {
         ? (protocol >= 766 ? { itemCount: 0 } : protocol >= 404 ? { present: false } : { blockId: -1 })
         : protocol >= 770 ? withLengths(loadVersion(protocol), raw) : raw
       client.write('set_creative_slot', { slot, item })
+      client.lay(slot, raw)
     }
     // The server keeps components and fields in no set order.
     const sorted = (_, v) => typeof v === 'bigint' ? String(v) : v && typeof v === 'object' && !Array.isArray(v) ? Object.fromEntries(Object.entries(v).sort(([a], [b]) => a < b ? -1 : 1)) : v
