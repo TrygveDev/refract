@@ -142,9 +142,26 @@ struct Click {
     at: i64
     /// The body of the packet that began the dig.
     hit: List<u8>
+    /// What is there on the server.
+    state: i32
     /// When it was, and how many ticks the server needs.
     when: i64
     need: i64
+    /// Whether the server has been told to leave it until its turn.
+    left: bool = false
+}
+
+/// The block the server digs on at by itself, what it is, and when the server should be through.
+struct Busy {
+    at: i64
+    state: i32
+    due: i64
+}
+
+/// What is to be said about the clicks that wait: the bodies of `block_dig`s for the server, and blocks for the client.
+pub struct Turn {
+    pub digs: List<List<u8>> = []
+    pub shown: List<Sent> = []
 }
 
 /// What one connection's player digs with, as the server says, and what the client has been given.
@@ -190,8 +207,7 @@ pub struct Digger {
     through: bool = false
     /// The block whose dig the server was told of last.
     last: i64 = 0
-    /// The block the server digs on at by itself, and when it should be through.
-    busy: (i64, i64)? = none
+    busy: Busy? = none
     /// The clicks that wait for that.
     waiting: List<Click> = []
 }
@@ -322,26 +338,25 @@ impl DigSpeeds {
             }
             out.after = self.help(mut d, false)
         } else if id == self.block {
-            if d.state < 0 and d.busy == none { return out }
+            if d.state < 0 and d.idle() { return out }
             let at = try r.i64()
-            if d.state >= 0 and d.at == some(at) {
-                out.after = self.becomes(mut d, try r.varint())
-            }
-            if let (busy, _) = d.busy {
-                if busy == at { d.busy = none }
-            }
+            let state = try r.varint()
+            d.changed(at, state)
+            if d.state >= 0 and d.at == some(at) { out.after = self.becomes(mut d, state) }
         } else if id == self.section {
-            if d.state < 0 and d.busy == none { return out }
+            if d.state < 0 and d.idle() { return out }
             let changed = try r.i64()
             let digging: i64? = if d.state < 0 { none } else { within(d.at, changed) }
-            let busy: i64? = if let (at, _) = d.busy { within(some(at), changed) } else { none }
-            if digging == none and busy == none { return out }
+            let hits = d.hits_in(changed)
+            if digging == none and hits.is_empty() { return out }
             for _ in 0usize..try r.count(SECTION) {
                 let change = try r.varlong()
                 if digging == some(change & 4095) {
                     out.after = self.becomes(mut d, i32.wrap(change >> 12))
                 }
-                if busy == some(change & 4095) { d.busy = none }
+                for (at, spot) in hits {
+                    if spot == change & 4095 { d.changed(at, i32.wrap(change >> 12)) }
+                }
             }
         } else if id == self.payload {
             if try r.string(MAX_STRING) == CHANNEL {
@@ -384,16 +399,65 @@ impl DigSpeeds {
         // One that is in sight again needs no turn: the player can hit it once more.
         if server > 0.0 and (not long or (d.busy == none and d.at == some(at))) {
             d.waiting.retain(|c| c.at != at)
-            if d.waiting.len() < MOST_CLICKS {
-                d.waiting.push(Click { at: at, hit: d.hit.copy(), when: d.now, need: i64.saturate((1.0 / server).ceil()) })
+            if d.waiting.len() == MOST_CLICKS {
+                let first = d.waiting.remove(0usize)
+                out.after.push(self.still(first.at, first.state))
+            }
+            d.waiting.push(Click { at: at, hit: d.hit.copy(), state: state, when: d.now, need: i64.saturate((1.0 / server).ceil()) })
+        }
+        if long { out.after.push(self.still(at, state)) }
+    }
+
+    // The block at `at` is still there, and `state`.
+    fn still(self, at: i64, state: i32) -> Sent {
+        var w = Writer.new()
+        w.i64(at)
+        w.varint(state)
+        return Sent { id: self.block, body: w.into_bytes() }
+    }
+
+    /// The next word on the blocks the client has broken at one click. The server digs on at one of them at a time
+    /// (`ServerPlayerGameMode.hasDelayedDestroy`, 26.4.1 jar), and knows only the one it was told of last, so another one is begun
+    /// again. Not while the client digs, which that would end. One the server doesn't break is in sight again. Call it after
+    /// `watch` and `follow`.
+    pub fn turn(self, d: mut Digger) -> Turn {
+        var out = Turn {}
+        let now = d.now
+        if let b = d.busy {
+            if now > b.due + LATE {
+                out.shown.push(self.still(b.at, b.state))
+                d.busy = none
             }
         }
-        if long {
-            var w = Writer.new()
-            w.i64(at)
-            w.varint(state)
-            out.after.push(Sent { id: self.block, body: w.into_bytes() })
+        for c in d.waiting {
+            if now - c.when >= OLD { out.shown.push(self.still(c.at, c.state)) }
         }
+        d.waiting.retain(|c| now - c.when < OLD)
+        if d.waiting.is_empty() or (d.at != none and not d.through) { return out }
+        let last = d.last
+        let next = d.waiting.position(|c| c.at == last)
+        if let b = d.busy {
+            let at = b.at
+            if d.waiting.any(|c| c.at != at) {
+                // The server would show the client a block it is at when the next one begins (`handleBlockBreakAction`).
+                if let i = next {
+                    if not d.waiting[i].left {
+                        d.waiting[i].left = true
+                        out.digs.push(told(ABORT, d.waiting[i].hit))
+                    }
+                }
+                return out
+            }
+        }
+        let click = d.waiting.remove(next ?? 0usize)
+        d.busy = some(Busy { at: click.at, state: click.state, due: now + click.need })
+        let stop = told(STOP, click.hit)
+        if click.at != last {
+            d.last = click.at
+            out.digs.push(click.hit)
+        }
+        out.digs.push(stop)
+        return out
     }
 
     /// Looks at a dig that goes to the server, a `block_dig` with this body. Returns what to send the
@@ -557,27 +621,27 @@ impl DigSpeeds {
 }
 
 impl Digger {
-    /// The digs to send the server next, as bodies of a `block_dig`: the finish of a block the client has broken at one click. The
-    /// server digs on at one such block at a time (`ServerPlayerGameMode.hasDelayedDestroy`, 26.4.1 jar), and knows only the one it
-    /// was told of last, so another one is begun again. Not while the client digs, which that would end. Call it after `watch` and
-    /// `follow`.
-    pub fn turn(mut self) -> List<List<u8>> {
-        if self.waiting.is_empty() or (self.at != none and not self.through) { return [] }
-        if let (at, due) = self.busy {
-            if self.now <= due + LATE and self.waiting.any(|c| c.at != at) { return [] }
+    // Whether the server has no block to break by itself.
+    fn idle(self) -> bool { return self.busy == none and self.waiting.is_empty() }
+
+    // The server says that there is `state` at `at`: it is through there, or something else is there than what was clicked.
+    fn changed(mut self, at: i64, state: i32) {
+        if let b = self.busy {
+            if b.at == at { self.busy = none }
         }
-        let now = self.now
-        self.waiting.retain(|c| now - c.when < OLD)
-        if self.waiting.is_empty() { return [] }
-        let last = self.last
-        let click = self.waiting.remove(self.waiting.position(|c| c.at == last) ?? 0usize)
-        self.busy = some((click.at, now + click.need))
-        // The same packet, but for its first byte.
-        var stop: List<u8> = [u8.wrap(STOP)]
-        stop.extend(click.hit[1usize..click.hit.len()])
-        if click.at == last { return [stop] }
-        self.last = click.at
-        return [click.hit, stop]
+        self.waiting.retain(|c| c.at != at or c.state == state)
+    }
+
+    // The clicked blocks in the section `changed`, and their places in it.
+    fn hits_in(self, changed: i64) -> List<(i64, i64)> {
+        var found: List<(i64, i64)> = []
+        if let b = self.busy {
+            if let spot = within(some(b.at), changed) { found.push((b.at, spot)) }
+        }
+        for c in self.waiting {
+            if let spot = within(some(c.at), changed) { found.push((c.at, spot)) }
+        }
+        return found
     }
 
     fn ask(mut self, at: i64) -> Position {
@@ -732,6 +796,13 @@ impl Pair {
 // The section a block is in, packed as on the wire.
 fn section(p: Position) -> i64 {
     return i64(p.x >> 4) << 42 | (i64(p.z >> 4) & 0x3F_FFFF) << 20 | (i64(p.y >> 4) & 0xF_FFFF)
+}
+
+// The body of a `block_dig` that says something else of the block than `hit`: the same, but for its first byte.
+fn told(action: i32, hit: List<u8>) -> List<u8> {
+    var body: List<u8> = [u8.wrap(action)]
+    body.extend(hit[1usize..hit.len()])
+    return body
 }
 
 // Where the block at `at` is in `changed`, as a `multi_block_change` counts, or none if it is in another section.

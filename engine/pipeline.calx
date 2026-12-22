@@ -1117,7 +1117,9 @@ impl Translator {
 
     // Has the server dig on at a block the client has broken at one click.
     fn dig_on(mut self, digs: DigSpeeds, out: mut Output) {
-        for body in self.digger.turn() { out.push(Bound.Serverbound, digs.dig, body) }
+        let next = digs.turn(mut self.digger)
+        for body in next.digs { out.push(Bound.Serverbound, digs.dig, body) }
+        self.send_all(next.shown, mut out)
     }
 
     // Looks for clicks on mobs among the packets that go to the server, and gives the client back what its
