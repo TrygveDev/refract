@@ -35,19 +35,21 @@ const BLOCKS = [
   ['campfire[facing=north]', ['beef'], ['ender_pearl']],
   ['beehive[facing=north,honey_level=5]', [], ['ender_pearl']],
   ['respawn_anchor[charges=1]', CORE, []],
-  ['candle_cake', CORE, []],
+  // Nobody can eat with a full stomach, so this one passes the click on.
+  ['candle_cake', [], ['ender_pearl']],
   ['copper_bulb', [], ['ender_pearl', 'snowball']],
   ['chiseled_copper', [], ['ender_pearl']]
 ]
 /** Blocks that take a click with an empty hand, clicked with something in the other one. */
 const EMPTY_HANDED = ['oak_shelf[facing=north]{Items:[{Slot:0b,id:"minecraft:egg",count:4},{Slot:1b,id:"minecraft:egg",count:4},{Slot:2b,id:"minecraft:egg",count:4}]}', 'bell[attachment=floor,facing=north]', 'copper_golem_statue[facing=north]']
-/** `[mob, item it takes, what the client has it as if its own game takes the click too]`. */
+/** `[mob, item it takes, what the client has it as if its own game takes the click too, more of the mob]`. */
 const MOBS = [
   ['allay', 'ender_pearl'],
   ['axolotl', 'water_bucket', /cod|salmon|fish/],
   ['tadpole', 'water_bucket', /cod|salmon|fish/],
   ['goat', 'bucket', /cow/],
-  ['happy_ghast', 'snowball']
+  // Only a young one eats without being hurt.
+  ['happy_ghast', 'snowball', null, 'Age:-24000']
 ]
 /** How long the button stays down: a bow has to be drawn, and food eaten. */
 const HELD = { bow: 700, golden_apple: 1900 }
@@ -67,6 +69,7 @@ export default {
     // Every pearl costs health, and a charged anchor explodes outside the Nether.
     await server.order(`effect give ${ctx.username} fire_resistance infinite 0 true`)
     await server.order(`effect give ${ctx.username} resistance infinite 4 true`)
+    await server.order(`effect give ${ctx.username} saturation infinite 0 true`)
 
     /** Everything as it was before a click. */
     const reset = async (block, above) => {
@@ -80,7 +83,8 @@ export default {
       return ctx.until(() => { const b = client.block(pos); return b && !b.air ? b : null }, 3000)
     }
     const picture = async () => JSON.stringify({
-      player: (await server.inventory()).map(s => s && `${s.count} ${s.name}`).filter(Boolean),
+      // Whether the player walks over the bush's berries is chance.
+      player: (await server.inventory()).filter(s => s && s.name !== 'sweet_berries').map(s => `${s.count} ${s.name}`),
       // An anchor leaves fires where it likes.
       front: await server.block(front, ['water', 'lava']) ?? 'dry',
       holds: await server.blockData(pos, 'Items') ?? await server.blockData(pos, 'item')
@@ -137,12 +141,12 @@ export default {
       if (left[0] !== left[1]) ctx.problem(`${name}, shown as ${shown}, with a pearl in the other hand: one click leaves ${left[1]}, not ${left[0]}`)
     }
 
-    const meet = async (mob, item, again) => {
+    const meet = async (mob, item, again, more) => {
       await reset('air')
       await ctx.give(36, item, /bucket/.test(item) ? 1 : 5)
       await client.select(0)
       const [x, y, z] = [pos.x + 0.5, pos.y, pos.z + 0.5]
-      await server.ask(`summon minecraft:${mob} ${x} ${y} ${z} {NoAI:1b,Silent:1b,PersistenceRequired:1b}`)
+      await server.ask(`summon minecraft:${mob} ${x} ${y} ${z} {NoAI:1b,Silent:1b,PersistenceRequired:1b${more ? `,${more}` : ''}}`)
       const id = await ctx.until(() => client.entityAt({ x, y, z }, 3), 3000)
       if (!id) { ctx.problem(`${mob} never reached the client`); return null }
       const shown = client.mobName(id)
@@ -153,11 +157,11 @@ export default {
       const there = (await server.ask(`execute if entity @e[type=minecraft:${mob}]`)).join(' ')
       return { shown, left: JSON.stringify({ player: (await server.inventory()).map(s => s && `${s.count} ${s.name}`).filter(Boolean), mob: /passed/.test(there) }) }
     }
-    for (const [mob, item, takes] of MOBS) {
-      const once = await meet(mob, item, false)
+    for (const [mob, item, takes, more] of MOBS) {
+      const once = await meet(mob, item, false, more)
       if (!once) continue
       if (once.shown === mob || takes?.test(once.shown)) { seen[mob] = `${once.shown}, which takes the click there too`; continue }
-      const both = await meet(mob, item, true)
+      const both = await meet(mob, item, true, more)
       seen[mob] = { shown: once.shown, wrong: once.left === both?.left ? [] : [item] }
       if (once.left !== both?.left) ctx.problem(`${mob}, shown as ${once.shown}, with ${item}: one click leaves ${both?.left}, not ${once.left}`)
     }
