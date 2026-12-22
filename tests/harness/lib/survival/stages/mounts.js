@@ -6,12 +6,11 @@ import { ride } from '../player.js'
 // Everything a survival player rides and steers, got on with a right click, ridden ahead and got off
 // with the sneak key.
 const SADDLE = 'equipment:{saddle:{id:"minecraft:saddle",count:1}}'
-const speed = type => `,attributes:[{id:"minecraft:movement_speed",base:${SPEEDS[type]}}]`
 const KINDS = [
-  { what: 'horse', nbt: `Tame:1b,${SADDLE}${speed('horse')}` },
-  { what: 'camel', nbt: `${SADDLE}${speed('camel')}` },
-  { what: 'pig', nbt: `${SADDLE}${speed('pig')}` },
-  { what: 'strider', nbt: `${SADDLE}${speed('strider')}` },
+  { what: 'horse', nbt: `Tame:1b,${SADDLE}` },
+  { what: 'camel', nbt: SADDLE },
+  { what: 'pig', nbt: SADDLE },
+  { what: 'strider', nbt: SADDLE },
   { what: 'oak_boat', nbt: '', water: true },
   { what: 'bamboo_raft', nbt: '', water: true },
   { what: 'minecart', nbt: '', rails: true },
