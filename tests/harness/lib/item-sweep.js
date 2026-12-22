@@ -138,6 +138,10 @@ function echo (protocol, version, payload, header, stack) {
   return Buffer.concat([id, Buffer.from([0, SLOT]), payload.subarray(header)])
 }
 
+// Names an older game's list has for something else: every bed is red before 1.12, which the list of
+// numbers the harness reads doesn't know, and a stone slab was today's smooth stone slab before 1.14.
+const notYet = (item, protocol) => (protocol < 335 && item.endsWith('_bed')) || (protocol < 477 && item === 'stone_slab')
+
 // Before 1.13 there is one spawn egg, and its data says of what mob: a number on 1.8, a name after.
 function egg (protocol, stack) {
   const mob = protocol === 47
@@ -208,7 +212,7 @@ export function sweep (xlate, protocol, cases) {
     if (shown.count !== c.count) fault('count', `${c.count} as ${shown.count}`)
     for (const text of shown.badText) fault('text', text)
     const today = protocol < 393 && shown.id === 383 ? egg(protocol, stack) : itemName(shown.name, protocol)
-    const native = today === c.item || names.names.has(c.item)
+    const native = today === c.item || (names.names.has(c.item) && !notYet(c.item, protocol))
     if (c.variant === 'plain') {
       rows.set(c.item, { shown: today, native, name: shown.customName ?? shown.itemName })
       if (native && today !== c.item) fault('replaced', `has it, but gets ${today}`)
