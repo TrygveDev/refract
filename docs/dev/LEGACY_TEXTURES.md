@@ -605,16 +605,21 @@ player (`engine/steps/s777_778/packs.calx`). The player is asked once, and the a
 
 **What is in it.** The server's zip byte for byte up to its list of files, then those of Refract's files whose path the server's pack doesn't have, then one list for both. No file is
 unpacked, changed or mixed: on the same path the server's stands. So a newer item or block keeps its stand-in where the server's pack has a file it needs, by the same rule as
-beneath a server's pack (`hidden_beneath`). On 1.9 to 1.13.2, where how worn an item is tells its look, that is every look on an item whose model the server's pack has.
+beneath a server's pack (`Search`). On 1.9 to 1.13.2, where how worn an item is tells its look, that is every look on an item whose model the server's pack has.
 The one exception is a `pack.mcmeta` written for newer games only, which an older one can't read: Refract's goes in its place.
-Only a plain zip is taken. One that is encrypted, in several parts or in the 64-bit form, has a file twice or has no `pack.mcmeta`, goes out alone as it is.
+Only a plain zip is taken. One that is encrypted, in several parts or in the 64-bit form, or has no `pack.mcmeta` or two, goes out alone as it is.
 
 **When.** The first player of a version gets the server's pack alone and starts the work, and the next one gets both. What it was made of is kept in `textures/joined`: `known.txt` has the address, and for each version
-the SHA-1 of the server's list and of the joined pack. At the next start the plugin reads the list again and puts last time's pack up if nothing has changed, before anybody has joined.
+the SHA-1 of the server's list and of the joined pack. At the next start the plugin [looks into the server's pack](#2-other-packs-refusals-and-failures) again and puts last time's joined one up if nothing has changed, before anybody has joined.
 If the server's pack has changed, the joined one is made again and the old one deleted.
 
-**How.** `joining.calx` takes the server's pack in pieces of 256 KB, one a call: it asks its web server for that part of the file, puts it in the folder and adds it to the new pack. The list, at the end of the pack, is fetched first
-and once, and each byte of the rest once too, for all versions together and across restarts: the pieces stay in the folder. A step that gets no answer, because Calcite dropped a call that took too long or the web server didn't
+**How.** `joining.calx` takes the server's pack in pieces, one a call, and never has a word for each of its files, which can be tens of thousands:
+
+1. The list at the end of the pack goes through 128 KB at a time, for the files that Refract's has too and for the place of `pack.mcmeta`.
+2. The files before it are added to the new pack 256 KB at a time, as they are.
+3. Behind them go those of Refract's files that the server's pack doesn't have, then the server's list, a piece at a time and as it is, then the lines of Refract's files.
+
+A piece is asked of the server's web server as that part of the file and stays in the folder, so each byte of the files is fetched once, for all versions together and across restarts. A step that gets no answer, because Calcite dropped a call that took too long or the web server didn't
 reply, is taken again, as with Refract's own packs ([how it works](#how-it-works)): two of them within a minute at most, because Calcite turns a plugin off after five faults in that time. If one stays without an answer
 after four more tries, the players get the server's pack alone until the next start.
 A web server that can't hand out part of a file gives all of it to each piece, so there only a pack up to 1 MB is taken.
