@@ -3,6 +3,7 @@
 // east, z is south and y 0 is the height of the player's feet on the grass.
 
 import path from 'node:path'
+import { chatPoint } from './chat.js'
 import { GUI_SCALE, sleep } from './client.js'
 
 const EYES = 1.62
@@ -39,7 +40,7 @@ export function slotPoint (display, screen, slot, { rows = 3 } = {}) {
   return [(left + x + 8) * GUI_SCALE, (top + y + 8) * GUI_SCALE]
 }
 
-export function makePlayer ({ client, server, display, shotsDir, report, log }) {
+export function makePlayer ({ client, server, display, shotsDir, report, log, question }) {
   const name = client.name
   const y0 = server.feet
   const block = (p) => `${p[0]} ${p[1] + y0} ${p[2]}`
@@ -52,6 +53,8 @@ export function makePlayer ({ client, server, display, shotsDir, report, log }) 
     log,
     name,
     command: server.command,
+    /** Answers the game's question about a pack, which has to be there. */
+    question,
     /** A block position for a command. */
     at: block,
 
@@ -89,6 +92,17 @@ export function makePlayer ({ client, server, display, shotsDir, report, log }) 
         await sleep(100)
       }
       return Date.now() - began
+    },
+    /** Points at `label` in the chat, which has to be open, and clicks. Pictures of before and after. */
+    async clickInChat (label) {
+      display.pointer(...chatPoint(display, client.lines, label))
+      await sleep(400)
+      t.shot(`on ${label}`)
+      await client.leftClick()
+      await sleep(1000)
+      display.pointer(5, 5)
+      await sleep(300)
+      t.shot(`clicked ${label}`)
     },
     async give (slot, item) {
       server.command(`item replace entity ${name} ${slot} with minecraft:${item}`)

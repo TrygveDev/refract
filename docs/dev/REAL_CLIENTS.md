@@ -26,7 +26,7 @@ gh run download <run id> -D out        # one folder per version
 | `scene` | A scene as JSON, played instead of the scenario. |
 | `settings` | Refract's `config.toml`, with `\n` between lines. Empty means debug mode with the packet trace. |
 | `latency` | How many milliseconds late each way is. Real players are not on the server's own machine, and some faults only show then. |
-| `pack` | What the player does about resource packs. The run waits until Refract has made its packs. `yes` and `no` answer the game's question. `broken` says yes, and the download then fails with a 404. `own` gives the server a pack of its own, with pink diamonds, and says yes to every question. The check fails when the game asks more or fewer times than it should, or doesn't fetch what it should, so on a version without a pack it checks that nothing is asked. There is a picture of each question. For 1.8 the settings need `newer_textures_1_8 = true`. |
+| `pack` | What the player does about resource packs. The run waits until Refract has made its packs. `yes` and `no` answer the game's question. `broken` says yes, and the download then fails with a 404. `own` gives the server a pack of its own, with pink diamonds, and says yes to every question. The check fails when the game asks more or fewer times than it should, or doesn't fetch what it should, so on a version without a pack it checks that nothing is asked. There is a picture of each question. For 1.8 the settings need `newer_textures_1_8 = true`. `asked` and `by-hand` are for scenes about the message on 1.8, with the settings as they come: with `asked` the folder isn't there until the step `question`, and with `by-hand` the game starts with the pack already among its own. |
 | `control` | Also run the client on Mojang's own server of its version. Turn it off to save two minutes when you only want pictures. |
 
 ## Scenes
@@ -53,6 +53,8 @@ where that is `0 -60 0`. The world is flat, and the player is in survival mode.
 | `{"key": "e"}`, `{"hold": "w", "ms": 800}` | Presses or holds a key, by its X name (`Escape`, `F5`, `space`). |
 | `{"click": "chest", "slot": {"chest": 0}}` | Clicks a slot of the open window: `chest` or `inventory`, and `chest`, `main` or `hotbar` with a number from 0. |
 | `{"say": "hello"}` | Says it in chat. |
+| `{"chat": "[No thanks]"}` | On 1.8, clicks on that text in the chat, with a picture before and after. The chat has to be open: `{"key": "t"}`. |
+| `{"question": 1}` | Makes the folder 1.8 needs, says yes to the game's question about a pack and waits until the pack is loaded. |
 | `{"wait": 1000}`, `{"shot": "name"}` | Waits; takes a picture. |
 | `{"expect": "block 2 -60 0 minecraft:air"}` | Asks the server `execute if ...` and fails if it says no. |
 
