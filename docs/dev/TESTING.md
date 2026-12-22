@@ -570,6 +570,10 @@ printed as `STALE`, also when the stage still fails for another reason. Never wi
 
 ### Playing with latency
 
+`--packs` turns Refract's resource packs on for every version that has one. The player says yes, and
+the stages start once the pack is loaded: the blocks and items with a look of their own are then
+other ones to the game, so digging, placing and moving them is worth a second run.
+
 `--latency <ms>` puts a relay with that round trip between the client and the server. It is for
 `fast-clicks`, where a late answer can overtake the next click, and `teleport`, where moves are still on
 their way:
