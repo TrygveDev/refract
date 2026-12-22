@@ -21,6 +21,7 @@ module textures.sounds
 
 import gen.sounds.{SOUNDS}
 import std.bytes.{hex}
+import std.hash.{sha1}
 import std.json.{Json, parse}
 import textures.subtitles.{subtitle}
 import wire.{MAX_STRING, Reader, WireError}
@@ -156,20 +157,25 @@ pub struct Recording {
     pub path: String
 }
 
-/// What goes into the pack of a client.
-pub struct SoundPack {
-    pub recordings: List<Recording>
-    /// The file that says which sound plays which of them.
-    pub list: String
-}
+/// Where the file lies in a pack that says which sound plays which of them.
+pub const LIST: str = "assets/refract/sounds.json"
 
-/// All there is to put into the pack for `protocol`. This reads the whole table.
-pub fn sounds_for(protocol: i32) -> SoundPack? {
+/// A piece of that file for `protocol`: what it says of the `SOUNDS_A_PIECE` sounds from `from` on. The pieces one after another
+/// are the file, and after the last there is none.
+pub fn list_for(protocol: i32, piece: usize) -> String? {
     let at = pack_at(protocol) else return none
-    match gathered(protocol, at) {
-        ok(made) => return some(made),
+    match listed(protocol, at, piece * SOUNDS_A_PIECE) {
+        ok(text) => return text,
         err(e) => panic("gen/sounds.bin: {e.message}. Run node tools/textures/sounds.js --write"),
     }
+}
+
+/// So many that a piece is written well within a call of the plugin.
+const SOUNDS_A_PIECE: usize = 200
+
+/// What tells this table from another one.
+pub fn mark() -> String {
+    return hex(sha1(SOUNDS[..]))
 }
 
 /// How many bytes of recordings the pack for `protocol` has.
@@ -191,16 +197,18 @@ fn recordings_of(bits: usize) -> List<Recording> ! WireError {
     let there = bits + bytes_for(count_of_sounds())
     var out = List<Recording>()
     for i in 0usize..(try r.count(MOST)) {
-        let sha1 = try r.bytes(20)
+        let sum = try r.bytes(20)
         let size = usize.wrap(try r.varint())
         let name = try r.string(MAX_STRING)
-        if has(there, i) { out.push(Recording { sha1: hex(sha1), size: size, path: "assets/{OURS}/sounds/{name}.ogg" }) }
+        if has(there, i) { out.push(Recording { sha1: hex(sum), size: size, path: "assets/{OURS}/sounds/{name}.ogg" }) }
     }
     return out
 }
 
-fn gathered(protocol: i32, bits: usize) -> SoundPack ! WireError {
+fn listed(protocol: i32, bits: usize, first: usize) -> String? ! WireError {
     let sounds = count_of_sounds()
+    if first >= sounds { return none }
+    let last = (first + SOUNDS_A_PIECE).min(sounds)
     var r = Reader.new(SOUNDS[section(4)..])
     let files = try r.count(MOST)
     let there = bits + bytes_for(sounds)
@@ -219,16 +227,20 @@ fn gathered(protocol: i32, bits: usize) -> SoundPack ! WireError {
         let i = usize.wrap(try other.varint())
         names[i] = "{GAMES}{try other.string(MAX_STRING)}"
     }
-    var out = String("\{")
-    for place in 0usize..sounds {
+    var out = String()
+    var begun = false
+    for place in 0usize..first { begun = begun or has(bits, place) }
+    if first == 0 { out.push_str("\{") }
+    for place in first..last {
         if not has(bits, place) { continue }
         let at = sound_at(place)
         let end = if place + 1 < sounds { sound_at(place + 1) } else { section(3) }
-        if out.len() > 1usize { out.push_str(",\n") }
+        if begun { out.push_str(",\n") }
+        begun = true
         try write_sound(mut out, Reader.new(SOUNDS[at..end]), protocol, names)
     }
-    out.push_str("\}\n")
-    return SoundPack { recordings: try recordings_of(bits), list: out }
+    if last == sounds { out.push_str("\}\n") }
+    return some(out)
 }
 
 fn write_sound(out: mut String, given: own Reader, protocol: i32, names: List<String>) ! WireError {
@@ -300,14 +312,25 @@ fn a_client_with_the_pack_hears_a_newer_sound_by_a_name_of_ours() {
     assert(newer_for(47) == none and newer_for(779) == none)
 }
 
+/// The whole of the file.
+pub fn whole_list(protocol: i32) -> String {
+    var out = String()
+    var piece = 0usize
+    while let text = list_for(protocol, piece) {
+        out.push_str(text)
+        piece += 1
+    }
+    return out
+}
+
 @test
 fn every_pack_has_what_its_list_names() {
     for protocol in [107, 340, 404, 498, 754, 758, 763, 765, 769, 774, 777] {
-        let pack = sounds_for(protocol)!
-        assert(pack.recordings.len() > 20usize and weight_of(protocol) < 5100000usize)
-        let json = match parse(pack.list) { ok(read) => read, err(e) => panic("{protocol}: {e}") }
+        let recordings = recordings_for(protocol)
+        assert(recordings.len() > 20usize and weight_of(protocol) < 5100000usize)
+        let json = match parse(whole_list(protocol)) { ok(read) => read, err(e) => panic("{protocol}: {e}") }
         var files = Map<String, bool>()
-        for one in pack.recordings {
+        for one in recordings {
             assert(one.sha1.len() == 40usize and one.size > 0usize)
             files.insert(one.path.copy(), false)
         }
@@ -335,14 +358,14 @@ fn every_pack_has_what_its_list_names() {
 
 @test
 fn a_subtitle_is_the_clients_own_or_english() {
-    let list = sounds_for(754)!.list
+    let list = whole_list(754)
     // 1.16.5 has steps, and no sniffer.
     assert(list.contains("\"block.deepslate.step\":\{\"subtitle\":\"subtitles.block.generic.footsteps\""))
     assert(list.contains("\"entity.sniffer.hurt\":\{\"subtitle\":\"Sniffer is hurt\""))
     // Nobody is shown a key.
     for protocol in [107, 210, 316, 340, 404, 498, 578, 754, 756, 758, 760, 761, 762, 763, 764, 765, 766, 767, 768, 769, 770, 771, 772, 773, 774, 775, 776, 777, 778] {
-        let pack = sounds_for(protocol) else continue
-        let Json.Object(all) = parse(pack.list)! else panic("{protocol} has no list")
+        if newer_for(protocol) == none { continue }
+        let Json.Object(all) = parse(whole_list(protocol))! else panic("{protocol} has no list")
         for (name, sound) in all {
             let text = sound.get(String("subtitle")) else continue
             let its = text.as_str()!
