@@ -24,7 +24,7 @@ Update Calcite first, then replace the file in the same way. Your world and your
 ### New
 
 - **Newer items as themselves**: every newer item on 1.14 and newer, and tools, spears and others that don't stack on 1.9 to 1.13.2. The server makes the resource pack and hands it out by itself.
-- **Newer blocks as themselves**: [up to 242 of them](https://github.com/TrygveDev/refract/blob/v0.2.0/docs/BLOCK_LOOKS.md), on 1.14 to 1.21.1.
+- **Newer blocks as themselves**: [up to 242 of them](https://github.com/TrygveDev/refract/blob/v0.2.0/docs/BLOCK_LOOKS.md), on 1.14 to 26.3.
 - **On 1.8** each player can turn a few of the newer textures on from a message in the chat. It is off until they do, because of a bug in that game.
 - **Real names**: whatever is shown as something else is called what it is. Leaf litter is a dead bush on 1.8, and it is called Leaf Litter.
 - **Everything can be ridden and steered** on older versions: horses, camels, boats, striders, happy ghasts and nautiluses.
@@ -53,6 +53,8 @@ Update Calcite first, then replace the file in the same way. Your world and your
 - Many newer blocks, and all newer mobs, are still shown as the closest old one.
 - On a server with a resource pack of its own, players on 1.20.2 and older get yours alone.
 - With Velocity, 1.8 to 1.12.2 can't join, and the textures need one setting.
+- On a very busy machine Calcite can stop a call of Refract's that takes too long, and one player then loses the connection. We saw it once in an evening with ten players, on 1.21.1. They can join again.
+- On a slow server the first start may log one line about a time budget while the packs are made. It goes on by itself.
 
 [The whole list](https://github.com/TrygveDev/refract/blob/v0.2.0/plugin/README.md#what-doesnt-work-yet) · [What each version was tested with](https://github.com/TrygveDev/refract/blob/v0.2.0/docs/COMPATIBILITY.md) · [Report a problem](https://github.com/TrygveDev/refract/issues)
 

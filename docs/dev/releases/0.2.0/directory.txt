@@ -1,7 +1,7 @@
 Needs Calcite's nightly build of 22 December 2026 or newer. If you run 0.1.0, please update: it kept some versions out, and players on 26.2 and older could not break most blocks in survival.
 
 New
-- Newer items look like themselves on 1.14 and newer, tools and spears on 1.9 to 1.13.2, and many newer blocks on 1.14 to 1.21.1. The server makes the resource pack from Minecraft's own textures and hands it out by itself. Players are asked once and can say no.
+- Newer items look like themselves on 1.14 and newer, tools and spears on 1.9 to 1.13.2, and many newer blocks on 1.14 and newer. The server makes the resource pack from Minecraft's own textures and hands it out by itself. Players are asked once and can say no.
 - Older players can ride and steer everything, and see floating texts, displays and cushions.
 - The recipe book from 1.12 on. Smithing table, stonecutter, loom, lectern and crafter on versions that never had them.
 - Deaths, advancements and command answers in words. Stand-ins carry the real name.
