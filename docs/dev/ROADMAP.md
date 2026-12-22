@@ -102,7 +102,6 @@ packets. What is left:
   for one with components from 1.17 on. Nothing is lost. The server can't check what such a client says it shows, and sends it all again.
   *Measured* with `fast-clicks` at 100 ms each way. Calcite is to get a switch to compare by item and count alone. On 1.17 a slot
   can also stay wrong until the next click, as its clicks have no state number (*read in code*).
-- *Suspected*: renaming an item that has a stand-in's name in the anvil.
 
 ### Entities
 
