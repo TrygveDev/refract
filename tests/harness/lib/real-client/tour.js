@@ -110,7 +110,8 @@ export async function tour (t) {
       'planks, top': planks.top,
       'bricks, front': bricks.front,
       'bricks, top': bricks.top,
-      'leaf litter': ofBlock([2, 0, 1], PLAYER, look, 'floor')
+      // Its left third is behind the bricks.
+      'leaf litter': ofBlock([2, 0, 1.3], PLAYER, look, 'floor')
     })
     expect(!wrong.length, wrong.join(', '))
   })

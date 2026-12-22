@@ -9,6 +9,8 @@ import { readPng, coarse, project } from './picture.js'
 import { slotPoint } from './player.js'
 
 const PARTS = 3
+/** How much of a face is left out along each edge, so that the block beside it isn't taken for a part of it. */
+const EDGE = 0.1
 /** Of 255. Two visits of the same version have been 5 apart at most, and a copper axe and a copper pickaxe are 26 apart. */
 const MOST = 7
 
@@ -27,7 +29,8 @@ export const ofBlock = (spot, from, look, side) => (size) => {
   const [x, y, z] = spot
   // From the left and from the top, as they are on the screen.
   const point = { front: (u, v) => [x, y + 1 - v * 2 / 3, z + u], top: (u, v) => [x + 1 - v, y + 1, z + u], floor: (u, v) => [x + 1 - v, y, z + u] }[side]
-  return (picture) => parts((u, v) => to(point(u, v)), picture)
+  const inside = (n) => EDGE + n * (1 - 2 * EDGE)
+  return (picture) => parts((u, v) => to(point(inside(u), inside(v))), picture)
 }
 
 const slotAt = ([x, y]) => (picture) => coarse(picture, { x: x - 8 * GUI_SCALE, y: y - 8 * GUI_SCALE, w: 16 * GUI_SCALE, h: 16 * GUI_SCALE }, PARTS)
