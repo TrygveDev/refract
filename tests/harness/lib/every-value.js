@@ -107,6 +107,8 @@ export function valuesAt (version, packet) {
     if (type === 'anonymousNbt' || type === 'anonOptionalNbt') return WRITTEN[component]?.(version) ?? (type === 'anonymousNbt' ? [t.string('refract')] : null)
     if (type === 'array') return null
     if (type === 'string') return NAMED.find(([at]) => at.test(path))?.[1] ?? null
+    // Number 0 is air among items. A stack in another can't be of it, and no recipe makes it.
+    const air = !/\bresult\b/.test(path)
     const meaning = meaningOf(version.protocol, STATE, DIRECTION, packet, path)
     const list = meaning && !/^(=|checked|opaque|server)/.test(meaning) ? names(version, meaning) : null
     if (list?.kind === 'bits') return [...list.all.map(([i]) => 2 ** i), 0]
@@ -114,11 +116,10 @@ export function valuesAt (version, packet) {
       // Blocks, items and sounds have sweeps of their own, so some of each, the newest among them.
       const every = Math.max(1, Math.floor(list.all.length / 120))
       const some = list.all.filter((_, i) => i % every === 0 || i === list.all.length - 1).map(e => e[0])
-      // Number 0 is air among items. A stack in another can't be of it, and no recipe makes it.
-      return meaning !== 'reg:item' ? some : [1, ...some.filter(i => i !== 1 && (i || !/result/.test(path)))]
+      return meaning !== 'reg:item' ? some : [1, ...some.filter(i => i !== 1 && (i || air))]
     }
     // Nobody wrote down what this number is. If it has a list, the newest game says where that ends.
-    if (['varint', 'i8', 'u8'].includes(type) || type === 'holder') return [1, 0, ...Array.from({ length: 78 }, (_, i) => i + 2)]
+    if (['varint', 'i8', 'u8'].includes(type) || type === 'holder') return [1, ...(air ? [0] : []), ...Array.from({ length: 78 }, (_, i) => i + 2)]
     return null
   }
 }
