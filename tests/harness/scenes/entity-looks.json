@@ -58,7 +58,7 @@
     "vindicator{equipment:{mainhand:{id:\"minecraft:iron_axe\",count:1}}}",
     "piglin{equipment:{mainhand:{id:\"minecraft:golden_sword\",count:1}}}",
     "drowned{equipment:{mainhand:{id:\"minecraft:trident\",count:1}}}",
-    "enderman{carriedBlockState:{Name:\"minecraft:grass_block\"}}",
+    "enderman{carriedBlockState:{id:\"minecraft:grass_block\"}}",
     "allay{equipment:{mainhand:{id:\"minecraft:diamond\",count:1}}}",
     "fox{equipment:{mainhand:{id:\"minecraft:sweet_berries\",count:1}}}",
     "armor_stand{ShowArms:1b,equipment:{head:{id:\"minecraft:carved_pumpkin\",count:1},mainhand:{id:\"minecraft:diamond_sword\",count:1},offhand:{id:\"minecraft:shield\",count:1}}}",

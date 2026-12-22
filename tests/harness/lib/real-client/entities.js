@@ -19,13 +19,13 @@ const item = id => `{id:"minecraft:${id}",count:1}`
 // Data a kind needs to be there, to stay for the picture or to have a look at all.
 const DATA = {
   area_effect_cloud: 'Radius:1.2f,Duration:1000,WaitTime:0',
-  block_display: 'block_state:{Name:"minecraft:oak_stairs"}',
+  block_display: 'block_state:{id:"minecraft:oak_stairs"}',
   ender_dragon: 'DragonPhase:10',
   // Up from 2 seconds after it is made, for one second.
   evoker_fangs: 'Warmup:40',
   experience_orb: 'Value:100s',
   eye_of_ender: `Item:${item('ender_eye')}`,
-  falling_block: 'BlockState:{Name:"minecraft:sand"},Time:1',
+  falling_block: 'BlockState:{id:"minecraft:sand"},Time:1',
   firework_rocket: `LifeTime:1000,ShotAtAngle:1b,FireworksItem:${item('firework_rocket')}`,
   glow_item_frame: `Facing:3b,Item:${item('clock')}`,
   item: `Item:${item('diamond_sword')},Age:-32768s,PickupDelay:32767s`,
@@ -59,7 +59,9 @@ const THROWN = new Set(list('arrow breeze_wind_charge dragon_fireball egg ender_
 
 const has = (type, field) => entityFields(type, NEWEST).some(f => `${f.class}.${f.name}` === field)
 const isMob = type => has(type, 'Mob.mob_flags')
-const childhood = type => Object.keys(SEEN.young).find(field => has(type, field))
+// The field is there, but the server never keeps an age for them.
+const NEVER_YOUNG = new Set(list('camel_husk frog magma_cube parrot slime zombie_nautilus'))
+const childhood = type => NEVER_YOUNG.has(type) ? undefined : Object.keys(SEEN.young).find(field => has(type, field))
 
 /** One entity to show: its type, its own data, how wide and high it looks, and the block it needs. */
 function one (type, data = '', { young = false } = {}) {
