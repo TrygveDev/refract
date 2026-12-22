@@ -53,3 +53,27 @@ covers the full matrix and optional `--bot` scenarios. The test servers bind to 
 In a test, `translator.configure(Settings.read(String("key = true")))` sets it for one connection.
 Without that call a translator has the defaults.
 
+
+## A release
+
+1. **The version** goes in `plugin/plugin.toml`, `plugin/calx.toml`, `engine/calx.toml` and `engine/refract.calx`, and `cd tools/brand && node build.js --release <version>`
+   draws the picture. The texts go in `docs/dev/releases/<version>/`: `github.md`, `directory.txt` (2,000 characters at most) and `discord.md`. [RELEASE_NEWS](RELEASE_NEWS.md) has the form.
+2. **The file** is built in GitHub's workflow, from one commit of `main` on which `ci` is green:
+
+   ```sh
+   gh workflow run release-file.yml -f ref=$(git rev-parse origin/main) -f calcite=nightly-2026-12-22 -f before=v0.1.0
+   ```
+
+   It builds both libraries, packs them with the public Calcite named there, and checks that the Linux one runs wherever Calcite's own nightly does. Then it plays
+   **that very file** on that Calcite, on Linux and Windows: dropped into a server nobody has set up, after a restart, after an update from the version before,
+   and a whole session with each of the 52 versions. The artifact `refract-release` has `refract.calcite`, `SHA256SUMS` and `BUILD.txt`.
+3. **Mojang's own client** plays the same file: `gh workflow run real-client.yml -f file_run=<the run's id> -f calcite=nightly-2026-12-22 -f scenario=tour -f control=false -f versions=eras`.
+   Look at the pictures ([how](REAL_CLIENTS.md)).
+4. **The release** is a draft until somebody has read it: `gh release create v<version> --draft --target <commit> --title "Refract <version> for Calcite 26.4.1" --notes-file docs/dev/releases/<version>/github.md refract.calcite SHA256SUMS`.
+   A draft makes no tag. Publishing it does.
+5. **Calcite's plugin directory** takes the same file, see [below](#the-plugin-directory).
+
+### The plugin directory
+
+The [store](https://calcitemc.com/plugins/refract) builds a version's page from `plugin.toml` and `plugin/description.md` in the file, and takes the notes beside it. **An upload
+from a creator the store has verified is public at once**, so it is the last step.

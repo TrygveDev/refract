@@ -2,19 +2,19 @@
 
 Refract lets players on Minecraft Java 1.8 to 26.3 join your Calcite 26.4.1 server, next to those on 26.4 and 26.4.1.
 
-> This page is about the next version. [0.1.0](https://github.com/TrygveDev/refract/releases/tag/v0.1.0), the one to download today, has none
-> of the newer textures yet, nor what was put right after 21 December 2026.
-
 ## Install
 
-1. Use **Calcite 26.4.1**, a nightly build from after 22 December 2026. An older one can't load Refract.
-2. Stop the server and put **refract.calcite** in `plugins/`. Keep only one copy.
-3. Start the server. The log says `Loaded plugin refract`.
+1. Use **Calcite 26.4.1**, the nightly build of 22 December 2026 or a newer one. An older one can't load Refract.
+2. Stop the server and put [**refract.calcite**](https://github.com/TrygveDev/refract/releases/latest/download/refract.calcite) in `plugins/`. Keep only one copy.
+3. Start the server. The log says `Loaded plugin refract 0.2.0`.
 
 That's it. Players join on the address they always use, with the game as Mojang made it. There is no proxy, port or folder to set up, and your
 login and whitelist work as before. The file is for Linux x64 and Windows x64.
 
-To update, stop the server and replace the file.
+To update, stop the server and replace the file. Your world and settings stay as they are. From 0.1.0, update Calcite first.
+
+**Only players on 26.4 and 26.4.1 can join?** Then Refract didn't load. If the log says `Plugin refract didn't load: it was built for calcite_v1 1.14, and this
+server has` and a lower number, your Calcite is too old. `version` in the console shows which build you have, and `update` gets the newest.
 
 ## What your players see
 
@@ -43,7 +43,6 @@ What each version was tested with, and which ones were played in Mojang's own ga
 - **1.8** shows one rider on a mount, and can't steer with elytra.
 - **Small blocks shown as something you can walk through**, such as a lantern shown as a torch up to 1.13.2: players who walk into one are put back.
 - **Up to 1.18.2 such a block breaks at one click** for the player, and comes back until the server is through with it.
-- **Answers to commands** newer than the player's game show a few English words of the text's name instead of the sentence.
 - **Not tried yet**: many players at once, and real accounts on more than four versions. Online login on the others was tested with
   a login service of our own.
 

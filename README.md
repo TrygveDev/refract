@@ -7,15 +7,14 @@ install nothing and join on the address they always use.
 
 ## Install
 
-1. Use **Calcite 26.4.1**, a nightly build from after 22 December 2026.
-2. Stop the server and put [**refract.calcite**](https://github.com/TrygveDev/refract/releases/download/v0.1.0/refract.calcite) in `plugins/`.
+1. Use **Calcite 26.4.1**, the nightly build of 22 December 2026 or a newer one.
+2. Stop the server and put [**refract.calcite**](https://github.com/TrygveDev/refract/releases/latest/download/refract.calcite) in `plugins/`.
 3. Start the server.
 
 That's it. No proxy, no extra port, nothing to set. **[The guide](plugin/README.md)** says what your players see, what doesn't work yet, and what to do with a resource pack of
 your own, a Velocity proxy or a slow server.
 
-> The file to download is [0.1.0](https://github.com/TrygveDev/refract/releases/tag/v0.1.0), for Linux x64 and Windows x64. This page is about the next version: 0.1.0 has none of the newer textures
-> yet, nor what was put right after 21 December 2026.
+The file is for Linux x64 and Windows x64. [What is new](https://github.com/TrygveDev/refract/releases/latest), and [how to tell if your Calcite is too old](plugin/README.md#install).
 
 ## What players see
 

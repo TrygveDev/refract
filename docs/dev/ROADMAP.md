@@ -3,7 +3,7 @@
 ## Current target
 
 One native plugin on current Calcite. See the [install guide](../../plugin/README.md).
-Version 0.1.0 is [released](https://github.com/TrygveDev/refract/releases) as one `refract.calcite`, and
+Every [version](https://github.com/TrygveDev/refract/releases) is one `refract.calcite`, and
 `plugin/get-sdk.sh` pins the host revision the plugin is built and tested against. The next goal is that every item
 and block of 26.4.1 looks right and works on every client from 1.8 to 26.4.
 
