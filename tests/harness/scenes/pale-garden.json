@@ -2,6 +2,7 @@
   "items": ["pale_oak_planks", "pale_oak_door", "pale_moss_block", "creaking_heart", "pale_oak_boat", "bundle", "stone"],
   "names": true,
   "steps": [
+    {"command": "difficulty easy"},
     {"command": "gamerule spawn_mobs false"},
     {"command": "gamerule advance_time false"},
     {"command": "time set noon"},
