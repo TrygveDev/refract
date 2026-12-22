@@ -146,6 +146,9 @@ export function makePlayer ({ client, server, display, shotsDir, report, log }) 
       await sleep(200)
       display.buttonDown(button)
       try {
+        // The game counts the first slot only once the pointer moves in it.
+        await sleep(120)
+        display.pointer(first[0] + 4, first[1] + 4)
         for (const point of rest) {
           await sleep(120)
           display.pointer(...point)
