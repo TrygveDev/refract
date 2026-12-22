@@ -101,7 +101,6 @@ fn things(what: String) -> List<(u32, Tag)> {
     }
 }
 
-
 /// The objects made last. A plugin has nowhere to keep them between two commands but what Calcite stores for it, and
 /// their handles count up.
 fn made(c: RegionCtx) -> List<VirtualObject> ! AbiError {

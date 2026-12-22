@@ -269,7 +269,6 @@ impl Form {
         return joined(parts)
     }
 
-
     fn option(self, i: usize, id: String, shown: Tag) -> Tag {
         let picked = self.inputs[i].value == id
         for (n, word) in self.words.enumerate() {
