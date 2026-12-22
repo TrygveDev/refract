@@ -146,7 +146,7 @@ impl Items {
         if let (c, body) = looks.model(back) {
             patch.take_back(c, body)
         }
-        if let (c, body) = looks.worn(back) {
+        if let (c, body) = looks.dressed(back) {
             patch.take_back(c, body)
         }
         return back
