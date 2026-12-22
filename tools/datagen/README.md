@@ -13,6 +13,7 @@ Calx package `refract_datagen`. Reads each release protocol's `protocol.json` an
 | `engine/mappings/mappings.bin`, `data.calx` | The registry ID mapping tables for every step, both directions, and the module that embeds them. [docs/dev/MAPPINGS.md](../../docs/dev/MAPPINGS.md). |
 | `engine/mappings/names.calx`, `mobs.calx` | The items a step only has a stand-in for, and from which version on a client has each mob, with their English names. |
 | `engine/mappings/stack_sizes.calx` | How many of an item go in a slot in the games up to 1.16.5, where it isn't 64. |
+| `engine/mappings/sounds.calx` | The sounds each step has another name for, and those a client only plays by name. |
 | `docs/steps/mappings/sLLL_HHH.md`, `README.md` | Per step, every rename, fallback, property mismatch and override the mapping tables use. |
 
 Never edit these files by hand. Change the generator or its input and run it again.
