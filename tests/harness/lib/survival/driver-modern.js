@@ -298,8 +298,8 @@ export class ModernDriver {
   letGo () { this.action(digStatus(this.protocol).letGo, { x: 0, y: 0, z: 0 }, 0) }
   swapHands () { this.action(digStatus(this.protocol).swap, { x: 0, y: 0, z: 0 }, 0) }
 
-  async use (pos, face = 1) {
-    const normal = [[0.5, 0, 0.5], [0.5, 1, 0.5], [0.5, 0.5, 0], [0.5, 0.5, 1], [0, 0.5, 0.5], [1, 0.5, 0.5]][face]
+  async use (pos, face = 1, point = null) {
+    const normal = point ? [point.x, point.y, point.z] : [[0.5, 0, 0.5], [0.5, 1, 0.5], [0.5, 0.5, 0], [0.5, 0.5, 1], [0, 0.5, 0.5], [1, 0.5, 0.5]][face]
     this.send('block_place', {
       hand: 'main_hand', location: pos, direction: face, cursorX: normal[0], cursorY: normal[1], cursorZ: normal[2],
       insideBlock: false, worldBorderHit: false, sequence: ++this.serial

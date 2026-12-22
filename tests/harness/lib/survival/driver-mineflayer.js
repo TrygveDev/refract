@@ -332,10 +332,10 @@ export class MineflayerDriver {
   /** The swap key, from 1.9: what is held goes to the off hand and back. */
   swapHands () { this.action(6, new Vec3(0, 0, 0), 0) }
 
-  /** Uses a block with the held item. `face` is the side clicked. */
-  async use (pos, face = 1) {
+  /** Uses a block with the held item. `face` is the side clicked, `point` where in the block, or its middle. */
+  async use (pos, face = 1, point = null) {
     const normal = [new Vec3(0, -1, 0), new Vec3(0, 1, 0), new Vec3(0, 0, -1), new Vec3(0, 0, 1), new Vec3(-1, 0, 0), new Vec3(1, 0, 0)][face]
-    await this.bot.activateBlock(this.bot.blockAt(this.toClient(pos)), normal)
+    await this.bot.activateBlock(this.bot.blockAt(this.toClient(pos)), normal, point ? new Vec3(point.x, point.y, point.z) : undefined)
   }
 
   /** The ID of the entity nearest to `pos`, items and the player left out. */
