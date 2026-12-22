@@ -19,7 +19,7 @@ import { repoRoot } from '../lib/paths.js'
 import { startProcess } from '../lib/proc.js'
 import { takeTurn } from '../lib/queue.js'
 import { ASKS_ALL, changedFiles, graph, mergeBase, needs, oneOfEach, QUICK, reach, readSources } from '../lib/reach.js'
-import { bash, calx, calxRelease, hasPassed, passedBefore, sumOf, tidy, unchanged } from '../lib/shared.js'
+import { bash, calcite, calx, calxRelease, hasPassed, passedBefore, sumOf, tidy, unchanged } from '../lib/shared.js'
 import { toProtocol } from '../lib/versions.js'
 
 const { values } = parseArgs({
@@ -32,6 +32,10 @@ const { values } = parseArgs({
     // The sweeps of every version the change reaches.
     'every-version': { type: 'boolean', default: false },
     'keep-going': { type: 'boolean', default: false },
+    // Begins nothing more after so many seconds, for whoever leaves the rest to ci.
+    seconds: { type: 'string' },
+    // Mojang's games, for their own code to read what the engine makes: "What the games themselves read".
+    games: { type: 'string', default: process.env.REFRACT_GAMES },
     jobs: { type: 'string' }
   }
 })
@@ -83,7 +87,7 @@ function filesOf (on) {
 }
 const add = (list, name, what, on) => {
   const { files, sum, beside } = filesOf(on)
-  list.push({ name, ...what, files, key: sumOf(root, [], [sum, name, what.args]), ...what.xlate && { again: sumOf(root, [], [beside, name, what.args]) } })
+  list.push({ name, ...what, files, key: sumOf(root, [], [sum, name, what.args]), ...what.xlate && !what.others && { again: sumOf(root, [], [beside, name, what.args]) } })
 }
 
 if (answer.fmt.length) form.push({ name: 'calx fmt', command: exe, args: ['fmt', '--check', ...(answer.all ? ['engine', 'tools', ...answer.fmt.filter(f => f.startsWith('plugin/'))] : answer.fmt)] })
@@ -113,6 +117,9 @@ if (answer.itemTable) {
   if (values.all || values['every-version']) add(sweeps, 'item-table.js --check', { ...node(table, '--check', '--jobs', '8'), xlate: true }, table)
   else for (const protocol of reached) add(sweeps, `item-table.js ${protocol} --check`, { ...node(table, String(protocol), '--check'), xlate: true }, table)
 }
+// Its verdict comes from the games and from what a server sends as well, and lib/again.js knows of neither.
+const games = values.games && bare.length && reached.length ? program('every-value') : null
+if (games) add(sweeps, `every-value.js with ${reached.length} games`, { ...node(games, ...reached.map(String), '--games', path.resolve(values.games), '--jobs', '4'), xlate: true, others: true }, games)
 if (answer.sweeps.includes('refract_datagen')) {
   add(sweeps, 'refract_datagen --check', { command: exe, args: ['run', '--no-line', 'tools/datagen/refract_datagen.calx', '--', '--minecraft-data', 'tests/harness/node_modules/minecraft-data/minecraft-data', '--check'] }, 'tools/datagen/refract_datagen.calx')
 }
@@ -163,7 +170,8 @@ async function sweep (one) {
 }
 
 const failed = []
-const count = { ran: 0, before: 0, same: 0, tests: 0, undone: 0 }
+const count = { ran: 0, before: 0, same: 0, tests: 0, undone: 0, late: 0 }
+const late = () => values.seconds !== undefined && Date.now() - began > Number(values.seconds) * 1000
 const stopped = () => failed.length > 0 && !values['keep-going']
 /** Something others wait for: `after` waits until it is over and gives how it went, and `ready` says whether it is. */
 function gate () {
@@ -176,10 +184,11 @@ function gate () {
 async function runAll (list, jobs) {
   const waiting = [...list]
   await Promise.all(Array.from({ length: Math.min(jobs, waiting.length) }, async () => {
-    while (waiting.length && !stopped()) {
+    while (waiting.length && !stopped() && !late()) {
       const one = waiting.splice(Math.max(waiting.findIndex(w => w.waits?.ready() ?? true), 0), 1)[0]
       if (one.does) { await one.does(); continue }
       if (one.waits && !await one.waits.after()) { count.undone++; continue }
+      if (one.waits && late()) { count.late++; continue }
       const result = stopped() ? null : await (one.again ? sweep(one) : run(one))
       one.ended?.()
       // One that was ended because of another's fault says nothing.
@@ -197,7 +206,7 @@ async function runAll (list, jobs) {
       if (stopped()) for (const other of running) other.kill()
     }
   }))
-  count.undone += waiting.length
+  if (stopped()) count.undone += waiting.length; else count.late += waiting.length
 }
 
 /** Takes away what has passed on these contents before. */
@@ -229,6 +238,7 @@ if (!fs.existsSync(path.join(root, 'tests', 'harness', 'node_modules')) && (answ
   if (!npm.ok) { console.error(npm.text); process.exit(1) }
 }
 
+if (toSweep.some(s => s.others)) env.REFRACT_CALCITE = await calcite({ log: console.log })
 const jobs = Number(values.jobs) || Math.max(2, os.availableParallelism())
 const [built, compiled] = [gate(), gate()]
 const builds = () => run(build).then(({ ok, text }) => { if (!ok && !stopped()) failed.push({ ...build, text }); built.open(ok) })
@@ -238,17 +248,21 @@ const slow = toTest.filter(t => SLOW.includes(t.name))
 const whole = [...slow, ...toTest].filter(t => t.command === exe && [...t.files].filter(f => f.endsWith('.calx')).length > WHOLE)
 if (whole.length) whole[0].ended = () => compiled.open(true)
 for (const one of whole) if (one !== whole[0]) one.waits = compiled
+const sweeping = toSweep.map(one => one.xlate ? { ...one, waits: built } : one)
+const rest = toTest.slice(6)
 const list = [
-  ...toForm, ...toTest.slice(0, 6), ...slow, ...toSweep.some(s => s.xlate) ? [{ does: builds }] : [], ...toTest.slice(6),
-  ...toSweep.map(one => one.xlate ? { ...one, waits: built } : one)
+  ...toForm, ...toTest.slice(0, 6), ...slow, ...toSweep.some(s => s.xlate) ? [{ does: builds }] : [],
+  // With little time, some of both.
+  ...values.seconds ? Array.from({ length: Math.max(rest.length, sweeping.length) }, (_, i) => [rest[i], sweeping[i]]).flat().filter(Boolean) : [...rest, ...sweeping]
 ]
 const todo = [...new Set(list)]
 // Whoever waits through a pipe sees nothing else before the end.
 const told = setInterval(() => {
   const done = count.ran + count.same
-  console.log(`${done} of ${todo.length} after ${Math.round((Date.now() - began) / 1000)} s${running.size ? `, ${running.size} at a time` : ', waiting for a turn'}`)
+  console.log(`${done} of ${todo.length} after ${Math.round((Date.now() - began) / 1000)} s${running.size ? `, ${running.size} at a time` : ''}`)
 }, 30000)
-const turn = todo.filter(one => !one.again || !asked(one.again, root).length).length > SHORT ? await takeTurn() : null
+// Whoever has little time doesn't stand in line either.
+const turn = !values.seconds && todo.filter(one => !one.again || !asked(one.again, root).length).length > SHORT ? await takeTurn(undefined, { log: console.log }) : null
 await runAll(todo, jobs)
 clearInterval(told)
 turn?.giveBack()
@@ -257,7 +271,7 @@ tidy()
 // Of a program with many tests, those that passed say nothing here.
 const telling = (text) => text.trim().split('\n').filter(line => !/^(ok {4}|✔ |ℹ )/.test(line)).slice(-50).join('\n')
 for (const { name, text } of failed) console.log(`FAILED ${name}\n${telling(text)}\n`)
-const parts = [`${count.ran} checks`, count.tests && `${count.tests} tests`, count.before && `${count.before} had passed on the same contents`, count.same && `${count.same} sweeps got the answers they had passed with`, count.undone && `${count.undone} not run after the fault`]
+const parts = [`${count.ran} checks`, count.tests && `${count.tests} tests`, count.before && `${count.before} had passed on the same contents`, count.same && `${count.same} sweeps got the answers they had passed with`, count.undone && `${count.undone} not run after the fault`, count.late && `${count.late} not begun in ${values.seconds} s, which ci runs`]
 const others = every.length - reached.length
 console.log(`${failed.length ? 'FAILED' : 'ok'} after ${Math.round((Date.now() - began) / 1000)} s: ${parts.filter(Boolean).join(', ')}${others && answer.sweeps.length ? `. The sweeps of ${others} more versions are left to ${answer.sweepSome.length ? 'main, after the merge' : 'ci'} (--every-version runs them here)` : ''}`)
 process.exitCode = failed.length ? 1 : 0
