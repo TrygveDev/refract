@@ -74,7 +74,8 @@ export function compareUse (reference, results) {
       add(kind, key, { want: was, got: is, clicks })
     } else if (!moved && (r.left !== want.left || spent(r.click?.spent) !== spent(want.spent))) add('another count left', key, { want: want.left ?? -want.spent, got: r.left ?? -r.click?.spent })
     if (!!r.click?.window !== !!want.window) add(want.window ? 'no window' : 'an unexpected window', key, {})
-    if (r.click && !same(r.click.heard, want.heard)) add('another effect', key, { want: want.heard, got: r.click.heard })
+    // A spawner tells its clients each time it starts anew, clicked or not.
+    if (r.click && !key.startsWith('use spawner|') && !same(r.click.heard, want.heard)) add('another effect', key, { want: want.heard, got: r.click.heard })
   }
   const counts = {}
   for (const { kind } of rows) counts[kind] = (counts[kind] ?? 0) + 1
