@@ -1,0 +1,165 @@
+/// The owner of a player's head, `SkullOwner`: what the games from 1.8 to 1.20.4 draw a head's skin
+/// from, both on a stack and in the block's own data. It holds `Name`, `Id` and `Properties`, in which
+/// `textures` is the skin (`NbtUtils.readGameProfile`, the jars of 1.15.2, 1.16.1 and 1.20.1).
+///
+/// Two things about it changed on the way, and without them the head is Steve's:
+///
+/// - Up to 1.20.1 an owner with neither a name nor an id is thrown away, skin and all. Most heads made
+///   for decoration have only the skin, so such a head is given an id (`made_id`).
+/// - Up to 1.15.2 the id is a string. 1.16 made it four ints.
+module types.heads
+
+import std.hash.{md5}
+import std.nbt.{Tag, parse_snbt}
+import wire.{Uuid}
+
+const OWNER: str = "SkullOwner"
+const ID: str = "Id"
+const BLOCK: str = "BlockEntityTag"
+
+/// The id of a head that has `skin` and nothing else, as four ints. Two skins get two ids, because up to
+/// 1.15.2 the game keeps the skins it has loaded by name and id. The same skin always gets the same one,
+/// so that the way up can tell an id made here from a real one.
+pub fn made_id(skin: String) -> List<i32> {
+    let sum = md5(skin.to_bytes())
+    var ints = List<i32>()
+    for i in 0usize..4usize {
+        var word = 0u32
+        for k in 0usize..4usize {
+            word = (word << 8) | u32(sum[i * 4usize + k])
+        }
+        ints.push(i32.wrap(word))
+    }
+    return ints
+}
+
+/// Gives an owner that has only a skin an id, so that 1.20.1 and older keep it.
+pub fn give_id(owner: mut LinkedMap<String, Tag>) {
+    if named(owner) or owner.contains(String(ID)) { return }
+    let skin = skin_of(owner) else return
+    owner.insert(String(ID), Tag.IntArray(made_id(skin)))
+}
+
+/// Whether the owner's id is one `give_id` made, which the server doesn't know of.
+pub fn has_made_id(owner: LinkedMap<String, Tag>) -> bool {
+    if named(owner) { return false }
+    let skin = skin_of(owner) else return false
+    if let id = owner.find(String(ID)) {
+        if let Tag.IntArray(ints) = id { return ints == made_id(skin) }
+    }
+    return false
+}
+
+fn named(owner: LinkedMap<String, Tag>) -> bool {
+    if let held = owner.find(String("Name")) {
+        if let Tag.String(name) = held { return name.trim().len() > 0usize }
+    }
+    return false
+}
+
+fn skin_of(owner: LinkedMap<String, Tag>) -> String? {
+    let properties = owner.find(String("Properties")) else return none
+    let Tag.List(skins) = properties.get(String("textures")) ?? Tag.End else return none
+    if skins.len() == 0usize { return none }
+    let Tag.String(skin) = skins[0].get(String("Value")) ?? Tag.End else return none
+    return some(skin)
+}
+
+/// Writes the id of the owner in `data` as 1.15.2 and older read it. `data` is a stack's NBT, or a
+/// head's own data. False if there was none to write.
+pub fn id_as_text(data: mut Tag) -> bool {
+    return each_owner(mut data, true)
+}
+
+/// The other way: the id as 1.16 and newer read it.
+pub fn id_as_ints(data: mut Tag) -> bool {
+    return each_owner(mut data, false)
+}
+
+// The owner on a stack or in a block's data, and the one in the block's data a stack carries.
+fn each_owner(data: mut Tag, text: bool) -> bool {
+    var changed = false
+    if let held = data.remove(String(BLOCK)) {
+        var block = held
+        changed = one_owner(mut block, text)
+        _ = data.insert(String(BLOCK), block)
+    }
+    return one_owner(mut data, text) or changed
+}
+
+fn one_owner(data: mut Tag, text: bool) -> bool {
+    let owner = data.get(String(OWNER)) else return false
+    let id = owner.get(String(ID)) else return false
+    let other = (if text { as_text(id) } else { as_ints(id) }) else return false
+    var changed = owner.copy()
+    _ = changed.insert(String(ID), other)
+    _ = data.insert(String(OWNER), changed)
+    return true
+}
+
+fn as_text(id: Tag) -> Tag? {
+    let Tag.IntArray(ints) = id else return none
+    if ints.len() != 4usize { return none }
+    let most = (i64(ints[0]) << 32) | (i64(ints[1]) & 0xFFFF_FFFF)
+    let least = (i64(ints[2]) << 32) | (i64(ints[3]) & 0xFFFF_FFFF)
+    return some(Tag.String(Uuid { most: most, least: least }.hyphenated()))
+}
+
+fn as_ints(id: Tag) -> Tag? {
+    let Tag.String(text) = id else return none
+    let uuid = Uuid.parse(text) else return none
+    var ints = List<i32>()
+    for half in [uuid.most, uuid.least] {
+        ints.push(i32.wrap(half >> 32))
+        ints.push(i32.wrap(half))
+    }
+    return some(Tag.IntArray(ints))
+}
+
+@test
+fn a_head_with_only_a_skin_gets_an_id() ! Error {
+    var owner = try owner_of("\{Properties:\{textures:[\{Value:\"abc\"\}]\}\}")
+    give_id(mut owner)
+    assert(Tag.Compound(owner.copy()).to_snbt() == "\{Id:[I;-1878962024,1020415920,-694796419,685866866],Properties:\{textures:[\{Value:\"abc\"\}]\}\}", Tag.Compound(owner.copy()).to_snbt())
+    assert(has_made_id(owner))
+    var other = try owner_of("\{Properties:\{textures:[\{Value:\"abd\"\}]\}\}")
+    give_id(mut other)
+    assert(has_made_id(other))
+    assert(other[String("Id")] != owner[String("Id")])
+}
+
+@test
+fn a_head_that_has_a_name_or_an_id_keeps_what_it_has() ! Error {
+    for text in ["\{Name:\"Steve\",Properties:\{textures:[\{Value:\"abc\"\}]\}\}", "\{Id:[I;1,2,3,4],Properties:\{textures:[\{Value:\"abc\"\}]\}\}", "\{Name:\"Alex\"\}", "\{\}"] {
+        var owner = try owner_of(text)
+        give_id(mut owner)
+        assert(Tag.Compound(owner.copy()).to_snbt() == text)
+        assert(not has_made_id(owner))
+    }
+}
+
+@test
+fn the_id_is_a_string_up_to_1_15_2() ! Error {
+    let ints = "Id:[I;110787060,1156138790,-1514210135,238594805],Name:\"Notch\""
+    let text = "Id:\"069a79f4-44e9-4726-a5be-fca90e38aaf5\",Name:\"Notch\""
+    // A stack, a head's own data, and a stack that carries a head's own data.
+    for (from, to) in [("\{SkullOwner:\{{ints}\}\}", "\{SkullOwner:\{{text}\}\}"), ("\{BlockEntityTag:\{SkullOwner:\{{ints}\}\}\}", "\{BlockEntityTag:\{SkullOwner:\{{text}\}\}\}")] {
+        var data = try parse_snbt(from)
+        assert(id_as_text(mut data))
+        assert(data.to_snbt() == to, "{data}")
+        assert(not id_as_text(mut data))
+        assert(id_as_ints(mut data))
+        assert(data.to_snbt() == from, "{data}")
+        assert(not id_as_ints(mut data))
+    }
+    for plain in ["\{SkullOwner:\"Notch\"\}", "\{SkullOwner:\{Name:\"Notch\"\}\}", "\{Damage:3\}"] {
+        var data = try parse_snbt(plain)
+        assert(not id_as_text(mut data) and not id_as_ints(mut data))
+        assert(data.to_snbt() == plain, "{data}")
+    }
+}
+
+fn owner_of(text: str) -> LinkedMap<String, Tag> ! Error {
+    let Tag.Compound(m) = try parse_snbt(String(text)) else fail "not a compound"
+    return m
+}
