@@ -22,8 +22,8 @@ Take an entry out in the pull request that fixes it, and add what you find.
 - **Most newer blocks have no look of their own.** With the texture pack, a client on 1.8 or 1.16.2 to 1.16.5 sees leaf litter, moss
   and the torchflower as themselves. Every other missing block is still a stand-in. *Measured.* How many can get a look per
   version is counted in [LEGACY_TEXTURES](LEGACY_TEXTURES.md). Under way in #166 for 1.13 and newer.
-- **Calcite can't serve the packs yet**, so an owner needs a web server for them. #164 lets the plugin hand them to the host.
-  Left there: bots, Mojang's own 1.8.9, and a server behind a proxy.
+- **The packs behind a proxy** are not tried. Calcite serves them on the address the player joined on, which with Velocity in
+  front is the proxy's.
 - **On 1.8 the server list has to allow resource packs first**, and nothing tells the player so. A chat message at the first join
   would. *Read in code.*
 - **A handful of items have the wrong tint, light or shimmer** below 1.21.5: `cherry_leaves`, `pale_oak_leaves`, `ominous_bottle` and a few

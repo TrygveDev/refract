@@ -52,8 +52,8 @@ and its plugins' right after it, so Refract knows when it has to choose.
 | Client | The question | A no | A failed download |
 |---|---|---|---|
 | 1.8 to 1.16.5 | The game's own words, yes or no. The answer is remembered per server | The player stays | The player stays |
-| 1.17 to 1.20.2 | Refract's words can be added. A pack can be *required* | Stays, unless required: then the game leaves by itself | Stays |
-| 1.20.3 and newer | As above, one question per pack | As above | As above |
+| 1.17 to 1.20.2 | Refract's words can be added. A pack can be *required* | Stays, unless required: then the game leaves by itself | Stays, but has to say so: the game asks *Proceed* or *Disconnect* |
+| 1.20.3 and newer | As above, one question per pack | As above | Stays, with a word in the corner |
 
 - **Refract's offer never gets anyone kicked.** It is never required, and the server doesn't hear the answer.
 - **It can cost the server's own pack later.** Up to 1.16.5 a remembered no is given to every later pack of
@@ -350,7 +350,15 @@ The blocks, on the two versions that have some:
 | No, in a real client (run 50903433349, with an earlier pack) | Plays on with today's stand-ins | The same |
 | Real terrain, view of 10 chunks, answer after 3 s | 473 chunks, all within 0.8 s of the answer, no time-budget fault | The same |
 
-Not tested yet: the versions the table says so of (under way), a failed download in a real client, a player's own packs on top, clients with mods such as OptiFine,
+The other answers, in Mojang's own 1.14.4, 1.16.5, 1.20.1 and 1.21.4, one for each way the game asks. The game was asked once
+in every run and stayed in, and the first chest, the mace's lines and the mace in the hand were read:
+
+| | 1.14.4 | 1.16.5 | 1.20.1 | 1.21.4 |
+|---|---|---|---|---|
+| No (run 50947963794) | Plays on with the stand-ins | The same | The same | The same |
+| Yes, and the download fails (run 50964652772) | Says nothing and plays on with the stand-ins | The same | Asks "Server resource pack couldn't be applied": *Proceed* or *Disconnect*. After *Proceed* the player plays on with the stand-ins | Says "1 out of 1 pack(s) failed to download" in the corner and plays on with the stand-ins |
+
+Not tested yet: a player's own packs on top, clients with mods such as OptiFine,
 and a server in online mode.
 
 Known gaps:
