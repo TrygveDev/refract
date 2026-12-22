@@ -211,6 +211,15 @@ export function differences (item, shown, protocol, limit) {
   return out
 }
 
+/** Why the client's game takes no notice of a modifier on the stack (`ItemStack.getAttributeModifiers`). */
+function unreadModifiers (protocol, stack) {
+  if (protocol > 578 || !stack.nbtData?.value) return []
+  return (nbt.simplify(stack.nbtData).AttributeModifiers ?? []).flatMap(({ AttributeName, UUIDMost, UUIDLeast }) => [
+    ...(UUIDMost && UUIDLeast ? [] : ['a modifier without an id']),
+    ...(/^[a-z]+\.[a-zA-Z]+$/.test(AttributeName) ? [] : [`a modifier of ${AttributeName}`])
+  ])
+}
+
 /** How many of its 13 pixels the bar has left: `ItemStack.getBarWidth`, the same in every version. */
 const bar = (damage, lasts) => Math.round(13 - damage * 13 / lasts)
 
@@ -259,6 +268,7 @@ export function sweep (xlate, protocol, cases) {
     }
     if (shown.count !== c.count) fault('count', `${c.count} as ${shown.count}`)
     for (const text of shown.badText) fault('text', text)
+    for (const text of unreadModifiers(protocol, stack)) fault('unread', text)
     // 1.8 has one potion, and a bit of its data says that it's thrown.
     const today = protocol < 393 && shown.id === 383
       ? egg(protocol, stack)
