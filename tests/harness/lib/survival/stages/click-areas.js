@@ -90,8 +90,8 @@ export default {
           if (aim({ x: x + dx, y: y + h, z: z - 0.5 })) ctx.problem(`the client aims at the area when it looks ${what}`, lines())
         }
       }
-      await made('width:3f,height:2f', `${x} ${y} ${z + 1}`)
-      for (const [dx, h] of [[-1.3, 0.1], [0, 1], [1.3, 1.9]]) await click(`3 by 2, ${dx} aside and ${h} up`, { x: x + dx, y: y + h, z: z - 0.5 })
+      await made('width:3f,height:3f', `${x} ${y} ${z + 1}`)
+      for (const [dx, h] of [[-1.3, 0.1], [0, 1], [1.3, 1.9]]) await click(`3 by 3, ${dx} aside and ${h} up`, { x: x + dx, y: y + h, z: z - 0.5 })
       await made('width:0.6f,height:1.8f')
       await click('as big as a player', { x, y: y + 1.6, z })
       // Two buttons, one right above the other: the upper one is the area.
