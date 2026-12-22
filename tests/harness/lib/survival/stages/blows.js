@@ -86,6 +86,8 @@ export default {
       await ctx.give(36, 'mace')
       const below = await target('a mace')
       await server.order(`tp ${ctx.username} ${x} ${HOME.y + 7} ${z} 0 60`)
+      // A bot of ours falls from where it knows itself to be, and hears of the new place later than the server says it.
+      if (client.at) await ctx.until(() => client.at.y > HOME.y + 6, 2000)
       struck = false
       await client.fall(height => { if (!struck && height < 2) { struck = true; hit(client, below.id) } })
       seen.mace = await lost(below)
