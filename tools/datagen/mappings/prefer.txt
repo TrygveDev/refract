@@ -12,3 +12,40 @@ prefer s340_393 9 11
 # A stem beside its fruit is a grown one. Before 1.13 the client turns it to the fruit by itself.
 override s340_393 block down attached_pumpkin_stem -> 104:7 -- the sprout is the stem's default state
 override s340_393 block down attached_melon_stem -> 105:7 -- as above
+
+# Before 1.11 there are no shulker boxes. A chest is smaller than a whole block, and the server puts back who walks over one.
+override s210_315 block down white_shulker_box -> 159:0 -- a whole block of its colour
+override s210_315 block down orange_shulker_box -> 159:1 -- a whole block of its colour
+override s210_315 block down magenta_shulker_box -> 159:2 -- a whole block of its colour
+override s210_315 block down light_blue_shulker_box -> 159:3 -- a whole block of its colour
+override s210_315 block down yellow_shulker_box -> 159:4 -- a whole block of its colour
+override s210_315 block down lime_shulker_box -> 159:5 -- a whole block of its colour
+override s210_315 block down pink_shulker_box -> 159:6 -- a whole block of its colour
+override s210_315 block down gray_shulker_box -> 159:7 -- a whole block of its colour
+override s210_315 block down light_gray_shulker_box -> 159:8 -- a whole block of its colour
+override s210_315 block down cyan_shulker_box -> 159:9 -- a whole block of its colour
+override s210_315 block down purple_shulker_box -> 159:10 -- a whole block of its colour
+override s210_315 block down blue_shulker_box -> 159:11 -- a whole block of its colour
+override s210_315 block down brown_shulker_box -> 159:12 -- a whole block of its colour
+override s210_315 block down green_shulker_box -> 159:13 -- a whole block of its colour
+override s210_315 block down red_shulker_box -> 159:14 -- a whole block of its colour
+override s210_315 block down black_shulker_box -> 159:15 -- a whole block of its colour
+override s210_315 item down white_shulker_box -> 159:0 -- as the block
+override s210_315 item down orange_shulker_box -> 159:1 -- as the block
+override s210_315 item down magenta_shulker_box -> 159:2 -- as the block
+override s210_315 item down light_blue_shulker_box -> 159:3 -- as the block
+override s210_315 item down yellow_shulker_box -> 159:4 -- as the block
+override s210_315 item down lime_shulker_box -> 159:5 -- as the block
+override s210_315 item down pink_shulker_box -> 159:6 -- as the block
+override s210_315 item down gray_shulker_box -> 159:7 -- as the block
+override s210_315 item down light_gray_shulker_box -> 159:8 -- as the block
+override s210_315 item down cyan_shulker_box -> 159:9 -- as the block
+override s210_315 item down purple_shulker_box -> 159:10 -- as the block
+override s210_315 item down blue_shulker_box -> 159:11 -- as the block
+override s210_315 item down brown_shulker_box -> 159:12 -- as the block
+override s210_315 item down green_shulker_box -> 159:13 -- as the block
+override s210_315 item down red_shulker_box -> 159:14 -- as the block
+override s210_315 item down black_shulker_box -> 159:15 -- as the block
+
+override s754_755 block down big_dripleaf[tilt=full] -> fern -- the leaf hangs down and the player falls through it
+override s340_393 block down sea_pickle[waterlogged=false] -> 140:0 -- on land it is small and solid, not water
