@@ -54,6 +54,9 @@ pub struct Look {
     pub hidden: Hidden? = none
     /// Where the server's own is.
     pub url: String = ""
+    /// The server's own offer as it was, while the client has one with both packs in it (`textures.joined`) and
+    /// hasn't said what became of it.
+    pub alone: List<u8>? = none
     /// The player decides in the chat (`invite`), and has just clicked, so they are waiting to hear.
     pub invited: bool = false
     pub clicked: bool = false

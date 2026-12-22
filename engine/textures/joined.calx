@@ -8,9 +8,27 @@
 /// Only a plain zip is joined. With any other the player gets the server's pack alone.
 module textures.joined
 
+import std.bytes.{hex}
 import std.json.{Json, parse}
 import std.zip.{Writer as Zipping, Zip}
 import textures.zip.{end}
+
+/// A joined pack the host serves.
+pub struct Joined {
+    /// Which of the server's own it is made of, see `mark_of`.
+    pub mark: String
+    pub url: String
+    pub sha1: String
+}
+
+/// Short for the address of a server's own pack, in letters and digits: its FNV-1a in 64 bits.
+pub fn mark_of(url: String) -> String {
+    var h: u64 = 0xCBF29CE484222325
+    for b in url.to_bytes() { h = (h ^ u64(b)).wrapping_mul(0x100000001B3) }
+    var out = List<u8>()
+    for i in 0u64..8 { out.push(u8.wrap(h >> (56 - 8 * i))) }
+    return hex(out)
+}
 
 const LOCAL: [u8; 4] = [0x50, 0x4B, 0x03, 0x04]
 const ENTRY: [u8; 4] = [0x50, 0x4B, 0x01, 0x02]

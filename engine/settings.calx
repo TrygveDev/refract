@@ -13,6 +13,7 @@
 module settings
 
 import std.toml.{Toml, parse}
+import textures.joined.{Joined}
 
 /// A setting's value.
 pub enum Value {
@@ -66,6 +67,9 @@ pub struct Settings {
     /// Not the operator's: where this client gets its resource pack, if the host serves it one
     /// (`steps/s777_778/packs.calx`). Empty if not.
     pub pack_url: String = ""
+    /// Not the operator's either: the packs the host has for this client that are made of the server's own and
+    /// Refract's (`textures.joined`).
+    pub joined: List<Joined> = []
 }
 
 impl Settings {
