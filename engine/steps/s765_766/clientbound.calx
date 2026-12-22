@@ -102,6 +102,10 @@ const BOGGED_SHEARED: u8 = 16
 /// own (`ItemDisplay.DATA_ITEM_STACK_ID`, 1.20.4 jar).
 const SPAWNER_ITEM: u8 = 8
 const DISPLAY_ITEM_765: u8 = 23
+/// How an `item_display` draws its item (`DATA_ITEM_DISPLAY_ID`), and the way one is drawn that lies on the
+/// ground, which is how the newer client draws a spawner's (`ItemClusterRenderState`, 26.4.1 jar).
+const DISPLAY_CONTEXT_765: u8 = 24
+const GROUND: u8 = 7
 
 const END: u8 = 0xFF
 
@@ -461,6 +465,9 @@ impl Handler<Store> for EntityMetadata {
                 at = index + 1
             } else if kind == OMINOUS_ITEM_SPAWNER_766 and index == SPAWNER_ITEM {
                 at = DISPLAY_ITEM_765
+                ctx.w.u8(DISPLAY_CONTEXT_765)
+                ctx.w.varint(S_BYTE)
+                ctx.w.u8(GROUND)
             }
             ctx.w.u8(at)
             ctx.w.varint(to)
