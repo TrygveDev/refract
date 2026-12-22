@@ -82,9 +82,6 @@ packets. Its rows marked "Open" are what is left:
 
 ### Containers and crafting
 
-- **The recipe book on 1.12.0** shows what the player knows, but a click on a recipe does nothing. That version moves the items
-  itself and tells the server of it in one packet (`prepare_crafting_grid`), which `engine/steps/s335_338` refuses. From
-  1.12.1 on the server fills the grid. Idea: turn the moves into ordinary clicks.
 - **Windows**: [WINDOWS](../WINDOWS.md) has what opens as what, and which checks each version has passed and which it is owed. 1.11.2 and
   1.20.4 were never gone through, nor brewing on 1.20.6.
 - *Suspected*: stacks with components on 1.17.1 to 26.4, the window's state number on 1.17, renaming an item that has a stand-in's
