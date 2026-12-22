@@ -8,7 +8,7 @@ import steps.s777_778.clientbound.{round_trips}
 import steps.s777_778.maps.{poi}
 import steps.s777_778.store.{Store, UNKNOWN_Y, new_store}
 import types.tags.{members, restore}
-import types.text.{newest}
+import types.text.{NEW_FORM_FROM, newest}
 import wire.{MAX_STRING, Reader, Writer}
 
 const MAX_LIST: usize = 1048576
@@ -47,7 +47,7 @@ impl Handler<Store> for RegistryData {
         let attributes = registry == "minecraft:dimension_type" or registry == "minecraft:worldgen/biome"
         let chicken = registry == "minecraft:chicken_sound_variant"
         let song = registry == "minecraft:jukebox_song"
-        if not attributes and not chicken and not song {
+        if not attributes and not chicken and not song and ctx.words.client < NEW_FORM_FROM {
             ctx.pass()
             return
         }

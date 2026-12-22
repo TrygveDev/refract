@@ -16,6 +16,7 @@
 /// | `object`, a picture in a text, before 1.21.9 | the `fallback` it came with, or nothing |
 /// | the item sprites' atlas, before 1.21.11 | the atlas they were in |
 /// | a key binding | what the key does, in words |
+/// | `nbt`, a value to look up, before 1.14, and one in storage before 1.15 | nothing, as in newer games: only a server can look it up |
 /// | the item in a dialog's body | the same words as in a hover |
 ///
 /// What a version has is read from the words it has (`words.lookup`): the names of its entities, items and
@@ -27,6 +28,9 @@ import words.lookup.{Known, find}
 
 /// 1.12, the first with `keybind` contents.
 const KEYBINDS_FROM: i32 = 335
+/// 1.14, the first with `nbt` contents, and 1.15, the first where they may be in storage.
+const NBT_FROM: i32 = 477
+const STORAGE_FROM: i32 = 573
 /// 1.20.5, the first that reads an item's data in a hover as components. Older ones ignore them.
 const ITEM_DATA_FROM: i32 = 766
 /// 1.21.6, the first with dialogs.
@@ -44,15 +48,16 @@ const KEPT: [(str, i32); 17] = [("attribute_modifiers", 768), ("custom_data", 76
 /// Enchantments of a single level, whose name stands without one.
 const SINGLE: str = "aqua_affinity binding_curse channeling flame infinity mending multishot silk_touch vanishing_curse"
 
-/// The keys of `object` contents.
+/// The keys of `object` contents, and of `nbt` ones.
 const OBJECT_KEYS: str = "type object atlas sprite player hat fallback"
+const NBT_KEYS: str = "type nbt source interpret plain separator block entity storage"
 
 /// The component `m` with what `client` can't read taken out or replaced. None if it can read it all. What
 /// is inside its parts isn't looked at, only what is its own.
 pub fn readable(m: LinkedMap<String, Tag>, client: i32) -> LinkedMap<String, Tag>? {
     var own_events = false
     for (k, _) in m {
-        own_events = own_events or k == "click_event" or k == "hover_event" or k == "object" or k == "keybind" or k == "body"
+        own_events = own_events or k == "click_event" or k == "hover_event" or k == "object" or k == "keybind" or k == "nbt" or k == "body"
     }
     if not own_events {
         return none
@@ -85,12 +90,15 @@ pub fn readable(m: LinkedMap<String, Tag>, client: i32) -> LinkedMap<String, Tag
     }
     if let kind = text_at(m, "object") {
         if (kind == "atlas" or kind == "player") and client < OBJECTS_FROM {
-            return some(without_object(out))
+            return some(without(out, OBJECT_KEYS))
         }
         if kind == "atlas" and client < ITEMS_ATLAS_FROM and name_at(m, "atlas") == some("items") {
             out.insert(String("atlas"), string("minecraft:blocks"))
             changed = true
         }
+    }
+    if text_at(m, "nbt") != none and (client < NBT_FROM or (client < STORAGE_FROM and text_at(m, "storage") != none)) {
+        return some(without(out, NBT_KEYS))
     }
     if let key = text_at(m, "keybind") {
         if client < KEYBINDS_FROM or not (has(key, client) or is_foreign(key)) {
@@ -408,8 +416,9 @@ fn alone(text: Tag) -> Tag {
     }
 }
 
-// `object` contents as the text they came with for games that can't draw them.
-fn without_object(m: LinkedMap<String, Tag>) -> LinkedMap<String, Tag> {
+// A component without its contents, whose keys are `own_keys`: `object` ones as the text they came with for games that
+// can't draw them.
+fn without(m: LinkedMap<String, Tag>, own_keys: str) -> LinkedMap<String, Tag> {
     var parts = List<Tag>()
     if let fallback = m.find("fallback") {
         parts.push(alone(fallback))
@@ -424,7 +433,7 @@ fn without_object(m: LinkedMap<String, Tag>) -> LinkedMap<String, Tag> {
     var out = LinkedMap<String, Tag>()
     out.insert(String("text"), string(""))
     for (k, v) in m {
-        if k != "extra" and not OBJECT_KEYS.split(" ").contains(k) {
+        if k != "extra" and not own_keys.split(" ").contains(k) {
             out.insert(k.copy(), v.copy())
         }
     }

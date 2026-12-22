@@ -112,6 +112,7 @@ pub fn step() -> Step {
     texts(mut t, NEW_FORM_FROM)
     t.text<OneText>(config, "show_dialog", NEW_FORM_FROM)
     t.text<ShowDialog>(play, "show_dialog", NEW_FORM_FROM)
+    t.text<OneText>(play, "test_instance_block_status", NEW_FORM_FROM)
     t.rewrite<Teams>(down, play, cb, "teams")
     t.rewrite<PlayerChat>(down, play, cb, "player_chat")
     t.rewrite<BlockEntityData>(down, play, cb, "tile_entity_data")
