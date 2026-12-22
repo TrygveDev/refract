@@ -735,7 +735,7 @@ fn a_stone_with_a_silverfish_is_sent_as_the_plain_stone_where_one_click_breaks_i
         // 26.4 gets every block as it is.
         if client >= 778 { continue }
         let plain = below(client, Registry.BlockState)
-        var rig = Rig.new(client, "newer_textures = false\nnewer_textures_1_8 = false")
+        var rig = Rig.new(client, "newer_textures = false\nnewer_textures_1_8 = false\nnewer_textures_1_8_message = false")
         rig.login()
         let instead = client >= 393 and client < 755
         assert(sent_as(client).len() == (if instead { 9usize } else { 0usize }))
