@@ -19,9 +19,11 @@ Take an entry out in the pull request that fixes it, and add what you find.
 
 ### Textures
 
-- **Most newer blocks have no look of their own.** With the texture pack, a client on 1.8 or 1.16.2 to 1.16.5 sees leaf litter, moss
-  and the torchflower as themselves. Every other missing block is still a stand-in. *Measured.* How many can get a look per
-  version is counted in [LEGACY_TEXTURES](LEGACY_TEXTURES.md). Under way in #166 for 1.13 and newer.
+- **Most newer blocks have no look of their own.** With the texture pack, 1.16.2 to 1.16.5 shows 211 of the 548 blocks it lacks as
+  themselves, 1.21 and 1.21.1 65 of 251, and 1.8 three. Every other version shows none yet. *Measured.* Which blocks, and why not the others,
+  is in [BLOCK_LOOKS](../BLOCK_LOOKS.md). Next: the other versions from 1.13 to 26.3, then 1.8 to 1.12.2.
+- **A block with its own look can be picked as its carrier.** In creative on 1.21.3 and older a middle click on deepslate gives a note
+  block, because the game picks by itself. *Read in code.* Start: `engine/steps/s777_778/looks.calx`.
 - **Calcite can't serve the packs yet**, so an owner needs a web server for them. #164 lets the plugin hand them to the host.
   Left there: bots, Mojang's own 1.8.9, and a server behind a proxy.
 - **On 1.8 the server list has to allow resource packs first**, and nothing tells the player so. A chat message at the first join
@@ -36,8 +38,7 @@ packets. Its rows marked "Open" are what is left:
 
 - **A spear's charge on foot does nothing on 1.8**, because the game walks slowly while it blocks with the sword it is shown. On
   a mount it should work, which was not played. Up to 1.21.10 a shield in the off hand goes up with every use of a spear, and slows the player too. *Read in the jars.*
-- **Stand-ins stack higher or lower than the real item.** From 1.20.5 a stack can say its limit itself. Start:
-  `engine/types/patch.calx`.
+- **Stand-ins stack higher or lower than the real item** up to 1.20.4, where a stack can't say its limit itself.
 - **A creative player's stack comes back without what the version doesn't know**: an item model, a maximum stack size, a book's
   colours. Only when that player moves it. Start: the marks in `engine/types/substitute.calx` and `patch.calx`.
 - **Items newer than the client have no look of their own before 1.14.** They show as their stand-in.
