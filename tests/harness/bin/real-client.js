@@ -238,6 +238,7 @@ run(async () => {
     return sceneFrom(scene)
   })
   const settings = values.settings ? fs.readFileSync(values.settings, 'utf8') : 'debug = true\ntrace = true\n'
+  if (values.pack && !/^trace = true\s*$/m.test(settings)) throw new Error('--pack reads the trace, so the settings need `trace = true`')
 
   const began = Date.now()
   const installed = await install(version, downloads, { server: control, log })
