@@ -64,7 +64,9 @@ export default {
     const seen = {}
     ctx.touch(pos, 'air')
     ctx.touch(front, 'air')
+    // Every pearl costs health, and a charged anchor explodes outside the Nether.
     await server.order(`effect give ${ctx.username} fire_resistance infinite 0 true`)
+    await server.order(`effect give ${ctx.username} resistance infinite 4 true`)
 
     /** Everything as it was before a click. */
     const reset = async (block, above) => {
@@ -79,7 +81,8 @@ export default {
     }
     const picture = async () => JSON.stringify({
       player: (await server.inventory()).map(s => s && `${s.count} ${s.name}`).filter(Boolean),
-      front: await server.block(front, ['air', 'water', 'lava', 'fire']),
+      // An anchor leaves fires where it likes.
+      front: await server.block(front, ['water', 'lava']) ?? 'dry',
       holds: await server.blockData(pos, 'Items') ?? await server.blockData(pos, 'item')
     })
     const click = async (block, above, item, again) => {
