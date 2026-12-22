@@ -166,6 +166,14 @@ export function prepareRegistry (registry, protocol) {
 // The data of 1.17 and 1.17.1 has the height of a section without its sign, so the bot put every change below 0 that
 // comes with others in one packet far above the world.
 export function correctPackets (client, protocol) {
+  // A 1.19 game without a key leaves both the signature and the salt empty. The library makes the salt 1, and Velocity
+  // ends the connection of a client that has a salt and no signature.
+  if (protocol === 759) {
+    const write = client.write
+    client.write = function (name, params) {
+      return write.call(this, name, /^chat_(?:message|command)$/.test(name) && !client.profileKeys ? { ...params, salt: 0n } : params)
+    }
+  }
   if (protocol !== 755 && protocol !== 756) return
   client.prependListener('packet', (data, meta) => {
     if (meta.name === 'multi_block_change' && data.chunkCoordinates.y >= 2 ** 19) data.chunkCoordinates.y -= 2 ** 20
