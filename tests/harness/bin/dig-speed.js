@@ -5,6 +5,7 @@
 import fs from 'node:fs'
 import path from 'node:path'
 import { createRequire } from 'node:module'
+import { monitorEventLoopDelay } from 'node:perf_hooks'
 import { setTimeout as sleep } from 'node:timers/promises'
 import { startCalcite } from '../lib/backend.js'
 import { prepareRegistry } from '../lib/bot.js'
@@ -13,6 +14,7 @@ import { consoleLiftFor, translationFaults } from '../lib/e2e.js'
 import { cacheRoot, repoRoot } from '../lib/paths.js'
 import { portsFor, taskFrom } from '../lib/ports.js'
 import { slowRelay } from '../lib/survival/latency.js'
+import { PACKS_OFF } from '../lib/survival/packs.js'
 import { clientLibrary, toProtocol } from '../lib/versions.js'
 
 const require = createRequire(import.meta.url)
@@ -64,7 +66,7 @@ run(async () => {
   fs.mkdirSync(dir, { recursive: true })
   const log = path.join(dir, 'backend.log')
   const host = await startCalcite({
-    port: ports.backend, plugin: values.plugin || path.join(repoRoot(), 'build/plugin/refract.calcite'), calcite: values.calcite, copyLogTo: log, properties: { 'max-players': count + 1 }
+    port: ports.backend, plugin: values.plugin || path.join(repoRoot(), 'build/plugin/refract.calcite'), calcite: values.calcite, copyLogTo: log, pluginConfig: PACKS_OFF, properties: { 'max-players': count + 1 }
   })
   const latency = Number(values.latency)
   const relay = latency ? await slowRelay({ port: ports.spare[0], target: ports.backend, rtt: latency }) : null
@@ -86,7 +88,8 @@ run(async () => {
       players.push(await join(protocols[i % protocols.length], `Digger${i}`, relay ? ports.spare[0] : ports.backend, versions))
     }
     for (const [i, p] of players.entries()) {
-      const [x, z] = [(i % 16) * 5, Math.floor(i / 16) * 6]
+      // Out of each other's sight: in a crowd each bot has every other one's swings to read, and falls behind.
+      const [x, z] = [(i % 8) * 160, Math.floor(i / 8) * 160]
       p.at = [x, -60, z - 2]
       host.command(`tp ${p.name} ${x}.5 -60 ${z}.5`)
     }
@@ -97,15 +100,22 @@ run(async () => {
           host.command(`item replace entity ${p.name} hotbar.0 with minecraft:${dig.item}`)
           host.command(`setblock ${p.at.join(' ')} minecraft:${dig.block}`)
         }
-        await sleep(600 + latency)
+        for (let i = 0; i < 300 && !players.every(p => p.sees()?.hardness); i++) await sleep(50)
+        const blind = players.filter(p => !p.sees()?.hardness)
+        if (blind.length) throw new Error(`not shown the block: ${blind.map(p => `${p.name} (${p.protocol}) at ${p.bot.entity.position}, wants ${p.at}, has ${p.bot.blockAt(new Vec3(p.at[0], p.at[1], p.at[2]))?.name}, ${p.ended ?? 'connected'}`).join('; ')}`)
+        await sleep(400 + latency)
+        const lag = monitorEventLoopDelay({ resolution: 10 })
+        lag.enable()
         const dug = await Promise.all(players.map(p => p.dig(dig)))
+        lag.disable()
         await sleep(300 + latency)
         for (const [i, p] of players.entries()) {
           const gone = await ask(`block ${p.at.join(' ')} minecraft:air`)
           rows.push({ protocol: p.protocol, block: dig.block, server: dig.server, gone, plain: p.plain(), ...dug[i] })
         }
         for (const p of players) host.command(`setblock ${p.at.join(' ')} minecraft:air`)
-        console.error(`round ${round + 1}, ${dig.block}: ${rows.slice(-count).filter(r => r.gone && r.plain).length} of ${count} as they should be`)
+        const waits = dug.flatMap(d => d.wait ?? []).sort((a, b) => a - b)
+        console.error(`round ${round + 1}, ${dig.block}: ${rows.slice(-count).filter(r => r.gone && r.plain).length} of ${count} as they should be, help after ${waits.length ? `${waits[0]} to ${waits.at(-1)} ms, half of it within ${waits[waits.length >> 1]}` : 'no'} ms, this program at most ${Math.round(lag.max / 1e6)} ms late`)
       }
     }
   } finally {
@@ -149,8 +159,9 @@ async function join (protocol, name, port, versions) {
   bot.on('error', () => {})
   const lift = consoleLiftFor('calcite', protocol)
   bot._client.on('packet', (data, { name }) => {
-    if (!/^(entity_effect|remove_entity_effect|entity_update_attributes)$/.test(name) || data.entityId !== bot._client.entityId && data.entityId !== bot.entity?.id) return
+    if (!/^(entity_effect|remove_entity_effect|entity_update_attributes)$/.test(name) || data.entityId !== bot.entity?.id) return
     p.packets++
+    p.helped ??= Date.now()
     const effect = { 3: 'haste', 4: 'fatigue' }[data.effectId + 1 - first]
     // Older games keep the higher level.
     if (name === 'entity_effect' && effect) p[effect] = Math.max(p[effect], data.amplifier + 1)
@@ -160,20 +171,24 @@ async function join (protocol, name, port, versions) {
       if (speed) p.factor = speed.modifiers.reduce((n, m) => n * (1 + m.amount), 1)
     }
   })
-  for (let i = 0; i < 300 && !bot.entity?.position && !p.ended; i++) await sleep(100)
-  await new Promise(resolve => bot.entity?.position && !p.ended ? resolve() : bot.once('spawn', resolve))
+  let spawned = false
+  bot.once('spawn', () => { spawned = true })
+  for (let i = 0; i < 400 && !spawned && !p.ended; i++) await sleep(50)
+  if (!spawned) throw new Error(`${name} (${protocol}) didn't get into the world: ${p.ended ?? 'too late'}`)
+  await bot.waitForChunksToLoad()
+  p.sees = () => states[bot.blockAt(new Vec3(p.at[0], p.at[1] + lift, p.at[2]))?.stateId]
   let sequence = 0
   p.dig = async ({ item }) => {
     if (p.ended) throw new Error(`${protocol} is gone: ${p.ended}`)
     const [kind, tool] = item.split('_')
-    const shown = bot.blockAt(new Vec3(p.at[0], p.at[1] + lift, p.at[2]))?.stateId
-    const { hardness, tools } = states[shown] ?? {}
-    if (!hardness) throw new Error(`${protocol} was not shown the block (${shown})`)
+    const { hardness, tools } = p.sees() ?? {}
+    if (!hardness) throw new Error(`${protocol} was not shown the block`)
     const right = (tools >> TOOLS[tool] & 1) === 1
     const own = (right ? SPEEDS[kind] : 1) / hardness / (right || !(tools & 1) ? 30 : 100)
     const act = status => bot._client.write('block_dig', { status, location: { x: p.at[0], y: p.at[1] + lift, z: p.at[2] }, face: 1, sequence: ++sequence })
     bot.setQuickBarSlot(0)
     p.packets = 0
+    p.helped = null
     const began = Date.now()
     act(0)
     let [done, ticks] = [0, 0]
@@ -186,7 +201,7 @@ async function join (protocol, name, port, versions) {
     act(2)
     // Until the server's word on the end of the dig is here.
     for (let i = 0; i < 40 && !p.plain(); i++) await sleep(50)
-    return { ticks, alone: Math.ceil(1 / own), packets: p.packets }
+    return { ticks, alone: Math.ceil(1 / own), packets: p.packets, wait: p.helped && p.helped - began }
   }
   return p
 }

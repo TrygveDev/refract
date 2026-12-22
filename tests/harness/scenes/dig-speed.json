@@ -109,6 +109,8 @@
     {"wait": 500},
     {"press": "left"},
     {"wait": 900},
+    {"command": "effect give {player} minecraft:fire_resistance 30 0 true"},
+    {"command": "effect give {player} minecraft:resistance 30 4 true"},
     {"command": "execute in minecraft:the_nether run tp {player} 0.5 100 0.5"},
     {"wait": 3000},
     {"release": "left"},
