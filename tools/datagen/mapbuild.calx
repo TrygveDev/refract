@@ -514,6 +514,17 @@ fn replaces_tokens() {
     assert(replace_token("deepslate", "deepslate", "") == none)
 }
 
+@test
+fn a_key_names_every_state_with_its_properties() {
+    let p = |k: str, v: str| (String(k), String(v))
+    var sp = space_of(["leaf", "leaf", "leaf", "stem"])
+    sp.props = [[p("tilt", "full"), p("wet", "no")], [p("tilt", "full"), p("wet", "yes")], [p("tilt", "none"), p("wet", "no")], []]
+    assert(find_key(sp, "leaf") == [0, 1, 2])
+    assert(find_key(sp, "leaf[tilt=full]") == [0, 1])
+    assert(find_key(sp, "leaf[wet=no,tilt=full]") == [0])
+    assert(find_key(sp, "leaf[tilt=half]").is_empty() and find_key(sp, "stem[tilt=full]").is_empty())
+}
+
 fn space_of(names: List<String>) -> Space {
     var index = SortedMap<String, List<i32>>()
     for i in 0usize..names.len() {

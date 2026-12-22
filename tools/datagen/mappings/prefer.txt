@@ -3,8 +3,8 @@
 #   prefer <step> <numeric block id> ...
 #   override <step> <registry> <up|down> <source> -> <destination> -- <why>
 #
-# A source or destination is a name, `name[k=v,...]` for one block state, or `id:meta` on the
-# numeric side. An override wins over everything else and is listed in its step's report.
+# A source or destination is a name, `name[k=v,...]` for the block states with these properties, or
+# `id:meta` on the numeric side. An override wins over everything else and is listed in its step's report.
 
 # Flowing and still water and lava have the same flattened names; send them to the still ones.
 prefer s340_393 9 11
