@@ -94,6 +94,8 @@ engine/                 Calx package `refract`. The translation engine. No I/O, 
   whole.calx            What an older game can't keep of a stack, given back when a creative player hands it back.
   dig_speed.calx        The server's digging speed for blocks a client only has a stand-in for.
   mob_clicks.calx       What an older game does by itself to a stand-in and a mob it is used on, put right.
+  steady.calx           Keeps back the answer to a click if a client up to 1.16.5 shows just that already.
+  guess.calx            What such a client shows after a click, by the rules of its own game.
   session.calx          Per-connection storage and per-side protocol states.
   settings.calx         The operator's settings: the catalog, and one connection's values.
   diag.calx             What one connection lost, consumed or substituted, for debug mode.
@@ -278,6 +280,10 @@ ways, as the two ends are once the logins are over.
   answer is a `custom_payload` on `dig_speed.CHANNEL` with the block and the tool, which goes no
   further than the engine.
 
+  `remember` and `recall` are what a step wants remembered about the player, and that it wants to know it
+  (`ctx.remember(what)`, `ctx.recall()`). The host answers a `recall` with a `custom_payload` on the engine's own
+  channel, which the step takes. The plugin keeps the text with the world, under the player's UUID (`plugin/memory.calx`).
+
 A step can also say that a packet may wait (`Ctx.to_client_later`). Calcite gives one call 20 ms, and
 a player's whole recipe book is written anew by up to 40 steps. So are the advancements. Those of the recipes, which
 the game never shows, end in step s772_773, but a data pack can have a thousand of its own. So `engine/later.calx` keeps it and
@@ -312,6 +318,13 @@ shown as a dye colors a sheep up to 1.15.2, and a bucket of powder snow becomes 
 bucket. The server did none of it and says nothing. So `engine/mob_clicks.calx` follows what the server puts in the
 hotbar and the off hand, and after a click on a mob with a stand-in the client gets that stack again, and up to 1.15.2 the sheep's color and
 the pig's saddle.
+
+A fourth is a click in a window. A client up to 1.16.5 shows the result at once and doesn't say what it shows, so the server answers each
+click with the whole window. That is as old as the way back is long, and undoes on the screen what the player has clicked since.
+`engine/steady.calx` follows what the client shows, works each click out as the client does (`engine/guess.calx`), and drops an answer that says the
+same to the byte. If the two differ, or it isn't sure, the answer goes out as before. To know which clicks were made before something
+got to the client it sends a `transaction` behind each change of a window, and takes the client's answer. How many of an item go in a slot in each game comes
+from minecraft-data (`mappings/stack_sizes.calx`).
 
 A handler that fails drops its packet and reports it. Nothing a client or a server sends makes
 the engine panic or loop: handlers that keep answering each other are cut off, and a packet from
@@ -354,6 +367,8 @@ clients on 1.21.5 to 26.3. The other step leaves the text alone.
   it doesn't know, and closes the connection: a click action or a picture from 1.20.3 on, and from 1.20.5 on a mob, an item, a component or an
   enchantment named in a hover, so that a death by a newer mob would have thrown the player out. A mob in a hover becomes what the
   player sees it as, an item its name and enchantments written out, a picture its fallback, a keybind its name. The file's header has the list.
+- Up to 1.12.2 the name of an item, a mob, an objective and a team is letters, and no key is looked up in it. For those `Words.letters`
+  writes every key out in English, also one the client knows (`Words.naming`). 1.8 sees the title of a boss bar the same way.
 - The packets that only carry texts are declared once, in `engine/types/text_packets.calx`, and both steps use it. A new packet with a
   text in it goes there, and in `tests/harness/lib/text-places.js`, whose test fails until it does.
 - A step that makes a text itself, such as the chat frames of `s758_759`, runs it through
@@ -377,8 +392,11 @@ clears the byte buffer. The SDK then retains an ordinary Calx session in the con
 Status requests use the announced protocol without constructing a chain; the server list's text is
 adapted on its own. A refusal at login gets a chain for that one text. For logins,
 Calcite checks the profile. The plugin adapts the hello, compression, success and
-acknowledgement where needed. Compression setup and login success prepare the two halves
-of the chain. The first configuration frame finishes setup and drops the temporary catalog.
+acknowledgement where needed. Building a chain is the longest thing the plugin does for a player, and each call has 20 ms.
+So it is shared out: a third with the compression, a third with the login's success and the rest with the first
+configuration frame, which drops the temporary catalog (`Atlas.prepare_login`). Without compression there are two calls to
+share it. What a chain needs only for one block or one item, such as its digging speed, is looked up when the player comes to it
+and not here. `slowest.js` counts these calls on every version ([TESTING.md](TESTING.md#the-slowest-call)).
 Each session owns its translator and reuses one output buffer. A forwarded frame whose ID
 is unchanged needs no replacement. The first output in the current direction replaces the
 frame, further packets use ordered emissions and an empty result cancels the frame.

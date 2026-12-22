@@ -1,13 +1,20 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
+import fs from 'node:fs'
 import net from 'node:net'
+import os from 'node:os'
+import path from 'node:path'
 import { allowed, fill, librariesOf, offlineUuid, startLine } from '../lib/real-client/mojang.js'
+import { chatPoint, rowsOf } from '../lib/real-client/chat.js'
 import { LOADED, serverList } from '../lib/real-client/client.js'
+import { SPOT, off, place, targets } from '../lib/real-client/clicks.js'
+import { toolsReady } from '../lib/real-client/display.js'
 import { PICTURE, galleryOf, pictures, spot } from '../lib/real-client/gallery.js'
 import { startGate } from '../lib/real-client/gate.js'
-import { errors, newTroubles, rawKeys, shape, troubles } from '../lib/real-client/logs.js'
+import { errors, newTroubles, rawKeys, shape, troubles, withoutUnread } from '../lib/real-client/logs.js'
 import { expected } from '../lib/real-client/packs.js'
 import { aim, fromMiddle, slotPoint } from '../lib/real-client/player.js'
+import { statesOf } from '../../../tools/textures/data.js'
 
 test('library rules are read as the launcher reads them', () => {
   assert.equal(allowed(undefined), true)
@@ -16,6 +23,18 @@ test('library rules are read as the launcher reads them', () => {
   assert.equal(allowed([{ action: 'allow' }, { action: 'disallow', os: { name: 'linux' } }]), false)
   assert.equal(allowed([{ action: 'allow', features: { is_demo_user: true } }]), false)
   assert.equal(allowed([{ action: 'allow', features: { is_demo_user: true } }], { features: { is_demo_user: true } }), true)
+})
+
+test('a text in the chat of 1.8 is found by the rows under it', () => {
+  const display = { width: 1280, height: 720 }
+  const log = ['[Client thread/INFO]: [CHAT] first', 'something else', '[Client thread/INFO]: [CHAT] [One] [Two]']
+  const [x, y] = chatPoint(display, log, '[Two]')
+  // "[One] " is 4 + 6 + 6 + 6 + 4 + 4 wide, "[Two]" 4 + 6 + 6 + 6 + 4, and the text starts at 2.
+  assert.deepEqual([x, y], [2 * (2 + 30 + 13), 720 - 2 * 31])
+  assert.equal(chatPoint(display, log, 'first')[1], y - 18)
+  assert.throws(() => chatPoint(display, log, 'none'), /has no none/)
+  // 60 letters of 6 don't fit in 320.
+  assert.deepEqual(rowsOf(`${'a'.repeat(30)} ${'b'.repeat(30)}`), ['a'.repeat(30), 'b'.repeat(30)])
 })
 
 test('natives of older versions are unpacked and the rest goes on the classpath', () => {
@@ -88,6 +107,19 @@ test('an error in the log counts, but not what a client without an account says 
   assert.deepEqual(errors(troubles([...own, ...LOG])).map(t => t.text), ['Could not read packet'])
   // Another fault of the drawing is one.
   assert.equal(errors(troubles([own[own.length - 3], own[own.length - 2], '[12:00:07] [Render thread/ERROR]: 1281: Invalid value'])).length, 3)
+})
+
+test('a packet left over when the player is gone is no error, and one in the game is', () => {
+  const task = (second) => [`[12:01:0${second}] [Client thread/FATAL]: Error executing task`,
+    'java.util.concurrent.ExecutionException: java.lang.NullPointerException',
+    '\tat java.util.concurrent.FutureTask.report(FutureTask.java:122) ~[?:1.8.0_202]',
+    'Caused by: java.lang.NullPointerException', '\tat bcy.a(SourceFile:444) ~[1.8.9.jar:?]', '\t... 3 more']
+  const other = '[12:01:03] [Client thread/ERROR]: Something else'
+  const lines = [...task(1), ...task(2), ...task(3), other, '[12:01:09] [Client thread/INFO]: Connecting to 127.0.0.1, 31001']
+  // The player left after the first.
+  const left = withoutUnread(lines, [[6, 19]])
+  assert.deepEqual(errors(troubles(left)).map(t => [t.text, t.count]), [['Error executing task', 1], ['Something else', 1]])
+  assert.deepEqual(withoutUnread(lines, []), lines)
 })
 
 test('only a server whose settings say so offers 1.8 a pack', () => {
@@ -200,4 +232,42 @@ test('a gallery has every look of a pack once, and each block has a place of its
   }
   assert.equal(new Set(Array.from({ length: PICTURE }, (_, i) => spot(i).join())).size, PICTURE)
   assert.deepEqual(pictures('1.12.2'), [])
+})
+
+test('a block to click has a place where the game moves no plant, and the player on its open side', () => {
+  // Read in Mojang's own clients: a plant at 0 0 stands a quarter of a block to the west and north.
+  assert.deepEqual(off(0, 0), [-0.25, -0.25])
+  assert.ok(off(...SPOT).every(n => Math.abs(n) < 0.02))
+  assert.deepEqual(['d', 'u', 'w', 'n', 'weds', ''].map(place), [
+    { way: [0, 1], up: 0 }, { way: [0, 1], up: 2 }, { way: [1, 0], up: 1 }, { way: [0, 1], up: 1 }, { way: [0, -1], up: 0 }, { way: [0, 1], up: 1 }
+  ])
+})
+
+test('each block is clicked in a few places on each kind of block it goes as', () => {
+  const [litter] = statesOf('leaf_litter', { facing: 'north', segment_amount: '1' })[0]
+  const [wire] = statesOf('tripwire', {})[0]
+  const [stone] = statesOf('stone', {})[0]
+  const aims = { leaf_litter: [[1, [4, 0.5, 4], 'd'], [1, [4, 0.5, 8], 'd'], [2, [8, 0.5, 8], 'd'], [12]] }
+  const looks = Array.from({ length: 16 }, (_, i) => [litter + i, wire + i])
+  const found = targets('1.19.2', { looks: [...looks, [stone, wire + 20]] }, aims)
+  assert.deepEqual(found.map(f => [f.state, f.point, f.sides]), [
+    ['leaf_litter[segment_amount=1,facing=north]', [0.25, 0.03125, 0.25], 'd'],
+    ['leaf_litter[segment_amount=2,facing=north]', [0.25, 0.03125, 0.5], 'd'],
+    ['leaf_litter[segment_amount=3,facing=north]', [0.5, 0.03125, 0.5], 'd']
+  ])
+})
+
+test('the display is started when it is installed, and a failed installation is told', async () => {
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'refract-tools-'))
+  const file = path.join(dir, 'display')
+  try {
+    await assert.rejects(toolsReady(file, 150), /Xvfb was not installed within/)
+    setTimeout(() => fs.writeFileSync(file, '0\n'), 50)
+    await toolsReady(file, 5000)
+    fs.writeFileSync(file, '100\n')
+    fs.writeFileSync(`${file}.log`, 'Get:1\nE: Unable to locate package xvfb\n')
+    await assert.rejects(toolsReady(file, 5000), /Xvfb could not be installed: .*Unable to locate/)
+  } finally {
+    fs.rmSync(dir, { recursive: true })
+  }
 })

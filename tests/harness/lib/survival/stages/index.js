@@ -9,12 +9,16 @@ import place from './place.js'
 import fire from './fire.js'
 import text from './text.js'
 import newerTexts from './newer-texts.js'
+import commands from './commands.js'
 import kick from './kick.js'
 import teleport from './teleport.js'
 import substitute from './substitute.js'
 import window from './window.js'
 import use from './use.js'
 import fight from './fight.js'
+import blows from './blows.js'
+import shield from './shield.js'
+import missiles from './missiles.js'
 import swing from './swing.js'
 import mobNames from './mob-names.js'
 import mobLooks from './mob-looks.js'
@@ -22,7 +26,9 @@ import floatingText from './floating-text.js'
 import riders from './riders.js'
 import displays from './displays.js'
 import clickAreas from './click-areas.js'
+import cushion from './cushion.js'
 import fastClicks from './fast-clicks.js'
+import steadyClicks from './steady-clicks.js'
 import sneak from './sneak.js'
 import effects from './effects.js'
 import vitals from './vitals.js'
@@ -31,6 +37,7 @@ import guesses from './guesses.js'
 import crossing from './crossing.js'
 import scoreboard from './scoreboard.js'
 import sidebar from './sidebar.js'
+import bossBar from './boss-bar.js'
 import protectedArea from './protected.js'
 import stonecutter from './stonecutter.js'
 import newBlocks from './new-blocks.js'
@@ -60,8 +67,13 @@ import usedOnce from './used-once.js'
 import stacks from './stacks.js'
 import holding from './holding.js'
 import creative from './creative.js'
+import otherHand from './other-hand.js'
+import riderClicks from './rider-clicks.js'
 import operator from './operator.js'
 import border from './border.js'
+import map from './map.js'
+import explorerMap from './explorer-map.js'
+import sounds from './sounds.js'
 import hoard from './hoard.js'
 
 export const STAGES = [
@@ -79,26 +91,31 @@ export const STAGES = [
   text,
   newerTexts,
   kick,
+  commands,
   substitute,
   window,
   guesses,
   crossing,
-  fastClicks,
+  fastClicks, steadyClicks,
   use,
   sneak,
   effects,
   vitals,
   worlds,
   fight,
+  blows,
+  shield,
+  missiles,
   swing,
   mobNames,
   mobLooks,
   floatingText,
   riders,
   displays,
-  clickAreas,
+  clickAreas, cushion,
   scoreboard,
   sidebar,
+  bossBar,
   protectedArea,
   stonecutter,
   storage,
@@ -126,6 +143,10 @@ export const STAGES = [
   stacks,
   holding,
   creative,
+  otherHand, riderClicks,
   operator,
-  border
+  border,
+  map,
+  explorerMap,
+  sounds
 ]

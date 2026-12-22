@@ -48,6 +48,15 @@ function onePerTick (client) {
   }
 }
 
+// Keeps the last move that was sent, for `press`.
+function remembersMove (client) {
+  const write = client.write
+  client.write = function (name, params) {
+    if (/^(?:position|position_look|look)$/.test(name)) client.lastMove = { ...client.lastMove, ...params }
+    return write.call(this, name, params)
+  }
+}
+
 // 1.21.2 and 1.21.3 answer a teleport with the move first and the confirmation behind it. mineflayer
 // sends every version's in the order the others have.
 export function confirmsLast (client) {
@@ -119,6 +128,7 @@ export class MineflayerDriver {
     client.on('state', watch)
     traceClient(client, this.trace, report)
     if (protocol >= 768) onePerTick(client)
+    remembersMove(client)
     if (protocol === 768) confirmsLast(client)
     if (protocol <= 754) quietTransactions(client)
     const emit = client.emit
@@ -236,6 +246,9 @@ export class MineflayerDriver {
 
   lookAt (pos, dy = 0.5) { return this.bot.lookAt(this.toClient(pos).offset(0.5, dy, 0.5), true) }
 
+  /** Turns to a point of the world at once. */
+  lookAtPoint (p) { return this.bot.lookAt(this.toClient(p), true) }
+
   /**
    * Digs as a client does: start, a swing each tick, then the finish and its own removal. The game adds up its
    * progress tick by tick, so an effect that comes during the dig counts from then on.
@@ -311,8 +324,9 @@ export class MineflayerDriver {
     const wire = stack => stack ?? Item.toNotch(null)
     const packet = { windowId: screen?.id ?? 0, slot, mouseButton: button, mode }
     if (protocol <= 754) {
-      // The stack the click found, which only a plain click reports.
-      Object.assign(packet, { action: ++this.clicks, item: wire(mode === 0 && slot >= 0 ? before[slot] : null) })
+      // The stack the click found. Of a shift click a game reports it if any of it went, from 1.12 on only if some is left.
+      const reports = mode === 0 ? slot >= 0 : mode === 1 && slot in next.slots && (protocol < 335 || next.slots[slot])
+      Object.assign(packet, { action: ++this.clicks, item: wire(reports ? before[slot] : null) })
     } else {
       packet.changedSlots = Object.entries(next.slots).map(([n, stack]) => ({ location: Number(n), item: wire(stack) }))
       packet.cursorItem = wire(next.cursor)
@@ -363,6 +377,26 @@ export class MineflayerDriver {
     this.placeBeforeUse()
     this.write('use_item', { hand: 1, sequence: this.sequence(), rotation: { x: 0, y: 0 } })
   }
+
+  /**
+   * What the game sends for one hand of a right click (from 1.9): on the block at `pos`, or in the air without it.
+   * From 1.17 to 1.20.6 it says where it is right before each use in the air.
+   */
+  press (hand, pos, face = 1, { place = this.wire.lastMove } = {}) {
+    const sequence = this.protocol >= 759 ? this.sequence() : 0
+    if (!pos) {
+      if (this.protocol >= 755 && this.protocol <= 766) this.write('position_look', { ...place })
+      return this.write('use_item', { hand, sequence, rotation: { x: 0, y: 0 } })
+    }
+    const [side, top] = this.protocol < 315 ? [8, 16] : [0.5, 1]
+    this.write('block_place', {
+      hand, location: this.toClient(pos), direction: face, cursorX: side, cursorY: top, cursorZ: side,
+      insideBlock: false, worldBorderHit: false, sequence
+    })
+  }
+
+  /** Takes one off the stack in `slot`, as the game does at once when it puts a block down or throws. */
+  takeOne (slot) { const s = this.bot.inventory.slots[slot]; if (--s.count < 1) this.bot.inventory.slots[slot] = null }
 
   /** Lets go of the use button. */
   letGo () { this.bot.deactivateItem() }
@@ -424,6 +458,8 @@ export class MineflayerDriver {
   closeInventory () {
     this.closeWindow()
     this.wire.write('close_window', { windowId: 0 })
+    // A game drops what is at the cursor.
+    this.setCursor(null)
   }
 
   /** Item entities the client has, with their wire stacks. */
@@ -455,6 +491,31 @@ export class MineflayerDriver {
       this.bot.setControlState('sprint', false)
     }
     await sleep(100)
+  }
+
+  /** Jumps, and calls `falling` with the height above the ground on every tick of the way down. */
+  async jump (falling) {
+    this.bot.setControlState('jump', true)
+    await sleep(75)
+    this.bot.setControlState('jump', false)
+    await this.fall(falling)
+  }
+
+  /** Falls to the ground, from wherever the player is, and calls `falling` as `jump` does. */
+  async fall (falling, timeoutMs = 5000) {
+    const { entity } = this.bot
+    const floor = () => { let y = Math.floor(entity.position.y); while (y > -80 && this.bot.blockAt(new Vec3(entity.position.x, y - 1, entity.position.z))?.boundingBox !== 'block') y--; return y }
+    let last = entity.position.y
+    let down = false
+    for (const deadline = Date.now() + timeoutMs; Date.now() < deadline;) {
+      await new Promise(resolve => this.bot.once('move', resolve))
+      this.alive()
+      const { y } = entity.position
+      if (y < last) down = true
+      if (down && entity.onGround) return
+      if (down && y !== last) await falling(y - floor())
+      last = y
+    }
   }
 
   /** Uses the held item on the face of a block, then swings. */

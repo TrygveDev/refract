@@ -5,6 +5,7 @@
 import crypto from 'node:crypto'
 import fs from 'node:fs'
 import http from 'node:http'
+import path from 'node:path'
 import zlib from 'node:zlib'
 import { CLIENTS, meta } from '../../../../tools/textures/clients.js'
 import { items } from '../../../../tools/textures/data.js'
@@ -17,12 +18,17 @@ export const READY = /Newer textures are ready/
 
 /** The server's own pack on its way to the game, in Refract's trace. */
 export const OWN_SENT = /S>C \w+ add_resource_pack/
+/** What the server logs when Refract offers its pack to a player who waited for it, or came to the server before it. */
+export const OFFERED_LATE = /S>C play custom_payload .*=> .*(?:resource_pack_send|add_resource_pack)/
 
 /**
  * What a run can be about. `yes` and `no`: what the player says. `broken`: yes, and the download is
- * not there. `own`: yes, on a server that has a pack of its own.
+ * not there. `own`: yes, on a server that has a pack of its own. `asked`, on 1.8: nothing at join, and yes
+ * once the scene has clicked its way there in the chat. `by-hand`, on 1.8: the player has put the pack in themselves.
  */
-export const ANSWERS = ['yes', 'no', 'broken', 'own']
+export const ANSWERS = ['yes', 'no', 'broken', 'own', 'early', 'asked', 'by-hand']
+/** Those that begin with the message in 1.8's chat, on a server with the settings it comes with. */
+export const BY_CHAT = ['asked', 'by-hand']
 
 // 1.20.3 is the first that holds several server packs and is asked about each.
 const SEVERAL_PACKS = 765
@@ -47,7 +53,7 @@ export function packFor (version) {
 
 /**
  * Whether Refract offers `pack`, one of made.json, on a server that has one of its own: wherever the game holds
- * several. Up to 1.21.1 it lies beneath the server's, without what stands on a file that one changes.
+ * several. It lies beneath the server's, without what stands on a file that one changes.
  */
 export const besideOwn = (pack) => pack.protocols[0] >= SEVERAL_PACKS
 
@@ -63,6 +69,7 @@ export const looksIntoOwn = (pack) => besideOwn(pack) && (pack.protocols[0] < 76
 export function expected (version, answer, { untouched = false } = {}) {
   const pack = untouched && toProtocol(version) === 47 ? undefined : packFor(version)
   const one = pack ? 1 : 0
+  if (BY_CHAT.includes(answer)) return { early: 0, late: 0, unasked: 0, fetched: 0 }
   if (answer !== 'own') return { early: 0, late: one, unasked: 0, fetched: answer === 'no' ? 0 : one }
   // Every version is asked about the server's own before it is in the world. That yes counts for the server,
   // so where Refract offers its pack as well the game asks no more. Where Refract's lies beneath, both come
@@ -91,6 +98,17 @@ export async function answerPack ({ client, display, version, answer }) {
   display.pointer(x * GUI_SCALE, y * GUI_SCALE)
   await sleep(300)
   await client.leftClick()
+}
+
+/** Puts the pack the server at `port` has for `version` in the game's folder, and returns the option that turns it on. */
+export async function putInByHand ({ version, port, game }) {
+  const { sha1 } = packFor(version)
+  const response = await fetch(`http://127.0.0.1:${port}/${sha1}.zip`)
+  if (!response.ok) throw new Error(`the server answers ${response.status} for its pack`)
+  const folder = path.join(game, 'resourcepacks')
+  fs.mkdirSync(folder, { recursive: true })
+  fs.writeFileSync(path.join(folder, `${sha1}.zip`), Buffer.from(await response.arrayBuffer()))
+  return { resourcePacks: `["${sha1}.zip"]` }
 }
 
 /** The items the game `version` lacks, which it sees by the pack or as stand-ins. */
@@ -167,7 +185,8 @@ export function ownPack (version, changes = {}) {
     ['assets/minecraft/textures/item/diamond.png', pink],
     ['assets/minecraft/textures/items/diamond.png', pink],
     ...(changes.items ?? []).map(item => [`assets/minecraft/models/item/${item}.json`, Buffer.from('{"parent":"minecraft:item/generated","textures":{"layer0":"minecraft:item/diamond"}}')]),
-    ...(changes.blocks?.length ? [['assets/minecraft/models/block/own.json', Buffer.from('{"parent":"minecraft:block/cube_all","textures":{"all":"minecraft:item/diamond"}}')]] : []),
+    // From 1.21.11 on a block can't have an item's picture.
+    ...(changes.blocks?.length ? [['assets/minecraft/textures/block/own.png', pink], ['assets/minecraft/models/block/own.json', Buffer.from('{"parent":"minecraft:block/cube_all","textures":{"all":"minecraft:block/own"}}')]] : []),
     ...(changes.blocks ?? []).map(block => [`assets/minecraft/blockstates/${block}.json`, Buffer.from('{"variants":{"":{"model":"minecraft:block/own"}}}')])
   ])
 }

@@ -4,7 +4,7 @@ The `real-client` workflow starts Mojang's own client on a hidden display, joins
 Calcite server with Refract and plays a scenario or a scene. You get its log and screenshots back.
 Use it to see what a player sees, which no bot can tell you.
 
-It is not part of `ci`. Nothing waits for it, and a red run does not block a merge.
+It is not part of `ci`, and a red run does not block a merge. The [round before a release](#all-52-before-a-release) includes it.
 
 ## Ask for a run
 
@@ -21,16 +21,33 @@ gh run download <run id> -D out        # one folder per version
 
 | Input | What it is |
 |---|---|
-| `versions` | Game versions, separated by commas. `eras` for twelve, one of each kind of client, `all` for the newest of each protocol, 52, or `none`. One job each. |
-| `at_once` | How many of them play at the same time, 4 unless you say otherwise. `ci` waits for the same machines, so leave it there when others work: `all` then takes its time and holds up nobody. |
+| `versions` | Game versions, separated by commas. `eras` for twelve, one of each kind of client, `all` for the newest of each protocol, 52, `reached` for those [a branch can have changed](#only-what-a-change-reaches), or `none`. |
+| `at_once` | How many machines play at the same time, 4 unless you say otherwise. `ci` waits for the same machines, so leave it there when others work: `all` then takes its time and holds up nobody. |
+| `per_machine` | `2` lets two versions share a machine, an old and a new one, each with a server and a hidden display of its own. That is quicker for many versions, but a busy machine makes Refract's calls slower ([CI](CI.md#the-round-before-a-release)). |
+| `budget` | With `tour`: a call of Refract that takes more milliseconds than this is a fault. Each report has the slowest call anyway (`profile`). |
 | `ref` | The branch, tag or commit to build Refract from. Empty means the branch the workflow runs on. |
 | `scenario` | `join`, `survival` or both, `tour` ([below](#the-tour)), or the path of a scene file on the workflow's branch, such as `tests/harness/scenes/textures.json`. |
 | `scene` | A scene as JSON, played instead of the scenario. |
-| `settings` | Refract's `config.toml`, with `\n` between lines. Empty means debug mode with the packet trace. |
+| `settings` | Refract's `config.toml`, with `\n` between lines. Empty means debug mode with the packet trace, and without `pack` also `newer_textures = false`, since nobody would answer the game's question then. |
 | `latency` | How many milliseconds late each way is. Real players are not on the server's own machine, and some faults only show then. |
-| `pack` | What the player does about resource packs. The run waits until Refract has made its packs. `yes` and `no` answer the game's question. `broken` says yes, and the download then fails with a 404. `own` gives the server a pack of its own, with pink diamonds, and says yes to it after 35 seconds, longer than a game stays that hears nothing. The check fails when the game asks more or fewer times than it should, or doesn't fetch what it should, so on a version without a pack it checks that nothing is asked, and with `own` from 1.20.3 on that it fetches Refract's too, without a question of its own. There is a picture of each question. For 1.8 the settings need `newer_textures_1_8 = true`. |
+| `pack` | What the player does about resource packs. The run waits until Refract has made its packs, but not with `early`: there the client joins while they are made, waits for its pack, and says yes. `yes` and `no` answer the game's question. `broken` says yes, and the download then fails with a 404. `own` gives the server a pack of its own, with pink diamonds, and says yes to it after 35 seconds, longer than a game stays that hears nothing. The check fails when the game asks more or fewer times than it should, or doesn't fetch what it should, so on a version without a pack it checks that nothing is asked, and with `own` from 1.20.3 on that it fetches Refract's too, without a question of its own. There is a picture of each question. The pack for 1.8 is turned on for this, unless you give `settings` of your own: those then need `newer_textures_1_8 = true`. `asked` and `by-hand` are for scenes about the message on 1.8, with the settings as they come: with `asked` the folder isn't there until the step `question`, and with `by-hand` the game starts with the pack already among its own. |
 | `control` | Also run the client on Mojang's own server of its version. Turn it off to save two minutes when you only want pictures. |
+| `file_run` | The number of a run of `release-file.yml`: play the very file it made instead of building one. For a release ([BUILDING](BUILDING.md#a-release)). |
+| `calcite` | A public release of Calcite to play on, such as `nightly-2026-12-22`, as a server owner has it. Empty means the commit in `plugin/get-sdk.sh`. |
 | `bots` | A program of `tests/harness/bin` to run on Linux on the same server and plugin, with its options, such as `textures.js --restarts 1.16.5`. It needs `--log-dir` and `--out`, which the job gives it, and its report and logs are the artifact `bots`. For what only Linux shows, and for when your own machine is busy. With `versions=none` nothing else runs. |
+
+### Only what a change reaches
+
+`versions=reached` plays the versions that the difference between `main` and the branch can reach, and no others:
+
+```sh
+gh workflow run real-client.yml -f versions=reached -f scenario=tour -f control=false -f ref=steps/my-branch
+git diff --name-only origin/main... | node .github/scripts/reached.mjs      # which ones that would be
+```
+
+What is in `engine/steps/s107_108` serves 1.9 and everything older. But steps use each other's code, so the script follows the imports, and a step that a newer one uses counts for that one too.
+A file that the plugin itself uses, a generated table, the packs' data and anything it can't judge reach every version. Docs and tests reach none.
+Most changes reach them all: of five branches that were open on 22 December four did, and one reached 40. All 52 play on `main` every night (`nightly.yml`), and before a release.
 
 ## The tour
 
@@ -48,6 +65,28 @@ on each, so all of a version can be read in a minute. That still has to be done:
 
 It says what went wrong, not why: with nothing set up there is no trace. Play the same part as a scene with the usual settings for that.
 
+### All 52 before a release
+
+`release-file.yml` plays them all with the file it builds, on the public Calcite named there ([BUILDING](BUILDING.md#a-release)). To play them again, or without the rest:
+
+```sh
+gh workflow run real-client.yml -f versions=all -f scenario=tour -f control=false -f at_once=30 -f file_run=<its run id> -f calcite=nightly-2026-12-22
+gh workflow run real-client.yml -f versions=all -f scenario=tour -f control=false -f at_once=30 -f ref=$(git rev-parse origin/main)      # built from main
+```
+
+- **A visit takes about two and a half minutes.** GitHub gives the account 40 machines, and `ci` needs some of them, so ask before you use 30. When others work, use `at_once=8`: that takes about 17 minutes.
+  Calcite comes [from the cache](CI.md#caches). Only a branch that moves the commit in `plugin/get-sdk.sh` builds it itself, once, in about five minutes.
+- **Read the table** on each run's page (`gh run view <id>`). Green means that every part of the visit was done, the connection held, no packet
+  was lost and the client logged no error.
+- **Look at the sheets.** One line downloads a run: `gh run download <id> -D out`. The pictures are `out/client-<version>/<version>/refract/shots/sheet-*.png`. What to look for: newer blocks and items as
+  in the table in [plugin/README.md](../../plugin/README.md#what-your-players-see), nothing purple and black, a chest and a crafting grid with the right things in them, the world and the hotbar still there after death, the portal and the second join.
+- **A red one**: its `summary.md` says which part, and `client.log` and `server.log` lie beside it. Play that version once more before you call it a fault, with `-f versions=<version>`.
+  If it says the client never started or a download failed, it says nothing about Refract. A lost connection is a reason to hold the release back.
+- **Record it**: `node tests/harness/bin/compatibility.js out/client-*/*/refract/report.json` writes the last column of [COMPATIBILITY](../COMPATIBILITY.md), passed and failed.
+  Record a version when its sheets have been read.
+
+The pack for 1.8 isn't in the visit, since a server offers it to nobody there by itself. `tests/harness/scenes/asked-on-1.8.json` with `pack=asked` plays that.
+
 ## Scenes
 
 A scene is a JSON object. Every part is optional, and they are played in this order:
@@ -60,6 +99,8 @@ A scene is a JSON object. Every part is optional, and they are played in this or
 | `subtitles` | `true` to have the client write the sounds it plays in the corner, as its own setting does (1.9 and newer). That is how to see on a picture what a player hears. |
 | `commands` | Server commands, in 26.4.1's syntax and without the slash. `{player}` is the player's name. |
 | `gallery` | Versions, such as `["1.16.5", "1.21.1"]`: every block the pack for that version shows, 63 a picture, and then the real blocks that lent them a state. A game that is in the list shows its own pack's only, and any other shows them all, so with 26.4.1 beside them in `versions` you see what they should look like. `bin/compare-gallery.js` compares the two. |
+| `clicks` | Versions, as for `gallery`: every block the pack shows that isn't a whole one, up to four places of it on each kind of block it goes as. The player points at the middle of what the newest game has there and clicks once in creative mode, which breaks whatever the game takes that to be. The check names each block a click went past. With 26.4.1 beside them in `versions` you see that the test itself points right. |
+| `entities` | `"all"` for every entity of the newest game, some 40 pictures: mobs from small to large, then boats and minecarts, then the rest. `"babies"` for every mob that has young ones. Or an entity, with data if you like: `"salmon{type:\"small\"}"`. What was asked for one by one shares its pictures. The names stand in `report.json`, from left to right, and the check fails if the server has one of them no longer. An entity the client's game lacks is seen as its stand-in, so put 26.4.1 beside the others in `versions`. `tests/harness/scenes/entities.json` asks for `all` and `babies`. `entity-looks.json` beside it has 64 colours, breeds, poses and things worn, and then a blow to a cow. |
 | `blocks` | Block names, with states if you like (`oak_log[axis=x]`). Seven a picture, in a row on `on` (default `grass_block`). |
 | `items` | Items, with components if you like. Put in a chest that the player opens, 27 a picture. `"newer"` stands for every item that version lacks, and `"newer 1.14.4"` for every item 1.14.4 lacks, which is how to see on the newest game what they should look like. With `"names": true` there is also a picture of each item's tooltip. |
 | `steps` | Actions, below. |
@@ -77,9 +118,13 @@ where that is `0 -60 0`. The world is flat unless the scene says otherwise, and 
 | `{"press": "left"}`, `{"release": "left"}` | Holds the left or right mouse button, or a key, while the next steps run, and lets go of it. |
 | `{"key": "e"}`, `{"hold": "w", "ms": 800}` | Presses or holds a key, by its X name (`Escape`, `F5`, `space`). |
 | `{"click": "chest", "slot": {"chest": 0}}` | Clicks a slot of the open window: `chest` or `inventory`, and `chest`, `main` or `hotbar` with a number from 0. `"rows"` is how many rows the chest has, if not 3; a hopper is one of 1 row whose first slot is number 2. `"held"` holds a key here too, and `"button": 3` is the right one. `"times": 2` is a double click. |
+| `{"quick": "chest", "slots": [{"chest": 0}, {"chest": 9}], "gap": 150, "shot": "sorting"}` | Left clicks one slot after another, `gap` ms apart, without waiting for the server. With `shot` it takes a picture before each next click. |
 | `{"drag": "inventory", "slots": [{"main": 0}, {"main": 1}]}` | Holds the button while the pointer goes over the slots, which spreads what it carries. |
 | `{"point": [-73, -40]}` | Clicks so many interface pixels right of and below the middle of the screen, for what is not a slot. |
 | `{"say": "hello"}` | Says it in chat. |
+| `{"chat": "[No thanks]"}` | On 1.8, clicks on that text in the chat, with a picture before and after. The chat has to be open: `{"key": "t"}`. |
+| `{"question": 1}` | Makes the folder 1.8 needs, says yes to the game's question about a pack and waits until the pack is loaded. |
+| `{"rejoin": 12}` | Leaves by the game's menu and joins again from the server list, so many times. |
 | `{"wait": 1000}`, `{"shot": "name"}` | Waits; takes a picture. |
 | `{"expect": "block 2 -60 0 minecraft:air"}` | Asks the server `execute if ...` and fails if it says no. |
 
@@ -147,10 +192,11 @@ Known limits:
 `tests/harness/bin/real-client.js` runs one version, and only on Linux. The parts are in
 `tests/harness/lib/real-client/`.
 
-1. The `build` job builds Calcite at the commit `plugin/get-sdk.sh` pins and Refract from `ref`.
-   Calcite's nightlies cannot be used until one is newer than that commit.
+1. The `build` job takes Calcite [from the cache](CI.md#caches), at the commit `plugin/get-sdk.sh` pins or the public release you name,
+   and builds Refract from `ref`.
 2. Each client job reads Mojang's version manifest and downloads the client, its libraries, natives, assets
    and Java from Mojang's servers, as the launcher does. Every file is checked against its SHA-1.
+   The server starts and makes its packs meanwhile, and so does the installation of the display.
 3. Xvfb gives a display, Mesa draws on the processor and `xdotool` moves the mouse and presses keys.
 4. The client joins by its own start arguments: `--server` and `--port`, or quick play from 1.20. It
    connects through a small gate that passes the bytes on. Clients from 1.14 to 1.19.4 connect while they
@@ -163,5 +209,5 @@ Known limits:
 uploaded. Do not add a cache for them, and do not widen the upload patterns: the uploads take only
 text files and our own screenshots. The harness refuses a download folder inside the output folder.
 
-Calcite goes to the client jobs through the build cache and is not uploaded either: a build of it may only be
+Calcite goes to the client jobs through [the cache](CI.md#caches) and is not uploaded either: a build of it may only be
 passed on with its licence and notices.

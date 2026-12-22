@@ -51,10 +51,16 @@ pub enum Effect {
     Close(String)
     /// Have the host send the client the block at a position of the server's world.
     AskBlock(Position)
+    /// Have the host say what it remembers about the player (`Ctx.recall`).
+    Recall
+    /// Have the host remember this about the player (`Ctx.remember`).
+    Remember(String)
     /// Have the host send the client the blocks beside a position that the client changes by itself.
     AskAround(Position)
     /// Have the host look into the server's own resource pack at an address (`textures.theirs`).
     AskPack(String)
+    /// Have the host say when this client's pack is served (`Ctx.await_pack`).
+    AwaitPack
     /// A registry entry was shown as another (`Ctx.substituted`). Only asked for while the
     /// translator keeps diagnostics, which take it out again before the others are carried out.
     Substituted(Substitution)
