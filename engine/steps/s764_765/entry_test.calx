@@ -323,17 +323,17 @@ fn a_players_team_is_theirs_and_around_their_line_too() ! Error {
     is(try told(mut t, "scoreboard_display_objective", shows(15, "o")), ["15 shows refract.side.0"])
     is(try told(mut t, "teams", a_team("red", 0, "[R] ", ["Steve"])), [
         "red says \"[R] \" +Steve",
-        "refract.0.0 says \{\"text\":\"\",\"extra\":[\{\"text\":\"\",\"color\":\"red\",\"extra\":[\"[R] \",\"Steve\",\"\"]\},\" \",\"five\"]\}",
+        "refract.0.0 says \{\"text\":\"\",\"extra\":[\{\"text\":\"\",\"color\":\"red\",\"extra\":[\{\"text\":\"[R] \"\},\"Steve\",\{\"text\":\"\"\}]\},\" \",\{\"text\":\"five\"\}]\}",
     ])
     // A team of somebody without a line changes nothing.
     is(try told(mut t, "teams", a_team("blue", 0, "[B] ", ["Alex"])), ["blue says \"[B] \" +Alex"])
-    is(try told(mut t, "teams", a_team("red", 4, "", ["Steve"])), ["red -Steve", "refract.0.0 says \{\"text\":\"\",\"extra\":[\"Steve\",\" \",\"five\"]\}"])
+    is(try told(mut t, "teams", a_team("red", 4, "", ["Steve"])), ["red -Steve", "refract.0.0 says \{\"text\":\"\",\"extra\":[\"Steve\",\" \",\{\"text\":\"five\"\}]\}"])
     // It goes with the last sidebar that shows it.
     _ = try told(mut t, "scoreboard_objective", an_objective("p", "Other"))
     is(try told(mut t, "scoreboard_display_objective", shows(1, "p")), ["1 shows p"])
     is(try told(mut t, "scoreboard_display_objective", shows(15, "")), ["15 shows ", "no refract.side.0", "no refract.0.0"])
     // And with the objective.
-    is(try told(mut t, "scoreboard_display_objective", shows(1, "o")), ["refract.side.0 is \"Kills\"", "refract.0.0 says \{\"text\":\"\",\"extra\":[\"Steve\",\" \",\"five\"]\} +§0§0§0§r", "§0§0§0§r has 5 in refract.side.0", "1 shows refract.side.0"])
+    is(try told(mut t, "scoreboard_display_objective", shows(1, "o")), ["refract.side.0 is \"Kills\"", "refract.0.0 says \{\"text\":\"\",\"extra\":[\"Steve\",\" \",\{\"text\":\"five\"\}]\} +§0§0§0§r", "§0§0§0§r has 5 in refract.side.0", "1 shows refract.side.0"])
     is(try told(mut t, "scoreboard_objective", String("016f01")), ["no refract.side.0", "no refract.0.0", "no o"])
 }
 
