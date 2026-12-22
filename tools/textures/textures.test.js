@@ -94,6 +94,23 @@ test('a game is told its own format, in the words it knows', () => {
   assert.deepEqual(Object.keys(meta(69).pack), ['min_format', 'max_format', 'description'])
 })
 
+test('worn armor has the layers the game knows, in the file it reads', () => {
+  const jar = files => ({ files, has: f => f in files, list: at => Object.keys(files).filter(f => f.startsWith(at)), json: f => files[f] })
+  const copper = { layers: { humanoid: [{ texture: 'minecraft:copper' }], nautilus_body: [{ texture: 'minecraft:copper' }] } }
+  for (const [protocol, folder] of [[768, 'models/equipment'], [769, 'equipment']]) {
+    const files = new Files(jar({ 'equipment/copper.json': copper }), jar({ [`${folder}/iron.json`]: { layers: { humanoid: [] } } }), protocol)
+    assert.equal(files.equipment('copper', 'horse_body'), undefined)
+    assert.equal(files.files.size, 0)
+    assert.equal(files.equipment('copper', 'humanoid'), 'minecraft:copper')
+    assert.deepEqual([...files.files.keys()], [`assets/minecraft/${folder}/copper.json`, 'assets/minecraft/textures/entity/equipment/humanoid/copper.png'])
+    assert.deepEqual(files.files.get(`assets/minecraft/${folder}/copper.json`).json, { layers: { humanoid: [{ texture: 'minecraft:copper' }] } })
+    // One the game has a file for goes beside it.
+    const own = new Files(jar({ 'equipment/copper.json': copper }), jar({ [`${folder}/copper.json`]: { layers: { humanoid: [] } } }), protocol)
+    assert.equal(own.equipment('copper', 'humanoid'), 'refract:copper')
+    assert.equal([...own.files.keys()][0], `assets/refract/${folder}/copper.json`)
+  }
+})
+
 test('what a pack lacks is found', () => {
   const zip = files => ({ files: new Map(Object.keys(files).map(f => [`assets/minecraft/${f}`, {}])), readPath: p => Buffer.from(JSON.stringify(files[p.slice(17)])) })
   const client = zip({ 'textures/item/there.png': null, 'atlases/a.json': { sources: [{ textures: ['trims/x'], permutations: { gold: 'y' } }] } })
@@ -104,6 +121,32 @@ test('what a pack lacks is found', () => {
   assert.match(look({ textures: { layer0: { sprite: 'item/there' } } })[0], /no text/)
   assert.deepEqual(look({ textures: { layer0: { sprite: 'item/there' } } }, 775), [])
   assert.match(look({ elements: [{ from: [0, 0, 0], to: [1, 1, 1], faces: {}, rotation: { angle: 30, axis: 'x' } }] })[0], /turned by 30/)
+})
+
+const jar = files => {
+  const texts = new Map(Object.entries(files).map(([f, json]) => [`models/${f}.json`, JSON.stringify(json)]))
+  return { has: f => texts.has(f), read: f => Buffer.from(texts.get(f)), json: f => JSON.parse(texts.get(f)) }
+}
+
+test('a model that reaches far out of its block has no soft shadow', () => {
+  const petal = (angle, own) => ({ elements: [{ from: [8, 15.7, 0], to: [24, 15.7, 16], faces: {}, rotation: { origin: [8, 16, 0], axis: 'z', angle } }], ...own })
+  const newest = jar({ 'block/far': petal(-22.5), 'block/up': petal(-90), 'block/said': petal(0, { ambientocclusion: true }) })
+  const files = new Files(newest, jar({}), 754)
+  const edits = name => { files.model(name); return files.files.get(`assets/minecraft/models/${name}.json`).edits }
+  assert.deepEqual(edits('block/far'), [[1, 0, '"ambientocclusion": false,']])
+  assert.equal(edits('block/up'), undefined)
+  assert.equal(edits('block/said'), undefined)
+})
+
+test('what is made of a model that has changed shape since gets the newer one', () => {
+  const bed = height => ({ elements: [{ from: [0, 0, 0], to: [16, height, 16], faces: {} }] })
+  const newest = jar({ 'block/bed': bed(2), 'block/same': bed(1), 'block/a': { parent: 'minecraft:block/bed' }, 'block/b': { parent: 'block/same' } })
+  const files = new Files(newest, jar({ 'block/bed': bed(1), 'block/same': bed(1) }), 763)
+  files.model('block/a')
+  files.model('block/b')
+  assert.deepEqual([...files.files.keys()].sort(), ['assets/minecraft/models/block/a.json', 'assets/minecraft/models/block/b.json', 'assets/refract/models/block/bed.json'])
+  assert.match(JSON.stringify(files.files.get('assets/minecraft/models/block/a.json').edits), /refract:block\/bed/)
+  assert.equal(files.files.get('assets/minecraft/models/block/b.json').kind, 1)
 })
 
 test('runs and pairs say the same', () => {

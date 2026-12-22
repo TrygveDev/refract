@@ -27,13 +27,13 @@ Barrels and copper chests are chests to every client.
 | Client | Recipes it can show, when the player knows all of them |
 |---|---:|
 | 1.8 to 1.11.2 | none: the game had no recipe book |
-| 1.12.2 | 434 of the 443 it was made with |
+| 1.12 to 1.12.2 | 434 of the 443 it was made with |
 | 1.13.2 | 1342 |
 | 1.14.4 to 1.21.1 | 1385 |
 
 The server has 1639 recipes for its book. 254 of them are the stonecutter's, which these clients never showed there.
-1.13.2 also lacks the 43 for blast furnaces, smokers and campfires. On 1.12.0 the book shows what the player knows, but a click on a
-recipe does nothing yet. From 1.21.2 on the client gets the server's own packets.
+1.13.2 also lacks the 43 for blast furnaces, smokers and campfires. 1.12.0 moves the items into the grid itself, and Refract
+makes the same moves on the server with clicks. From 1.21.2 on the client gets the server's own packets.
 
 ## What has been tried
 
@@ -50,6 +50,13 @@ Bots play 17 checks in survival against Calcite 26.4.1, without latency. [TESTIN
 
 So four versions are owed some: 1.19.3, 1.20.4, 1.21.4 and 26.4.1. The others in between go through the same steps, but nobody has
 played these checks on them.
+
+Stacks keep all they carry. A check of its own moves fifteen of them about in a chest and in the player's own window: enchanted and worn
+tools, a filled shulker box and bundle, potions, tipped arrows, books, trimmed armor, rockets, a loaded crossbow, and items an older client only
+has a stand-in for. On 1.13.2, 1.14.4, 1.16.5, 1.17, 1.17.1, 1.18.2, 1.20.1, 1.21.1, 1.21.4, 1.21.11 and 26.3 the server has every one as
+it was, to the last component.
+
+The anvil shows the real name of an item the client has a stand-in for, and gives it a new one. A name the player leaves alone is kept.
 
 ## Blocks that take items without a window
 

@@ -93,6 +93,7 @@ engine/                 Calx package `refract`. The translation engine. No I/O, 
   stand_ins.calx        The real names of mobs a client only has a stand-in for.
   whole.calx            What an older game can't keep of a stack, given back when a creative player hands it back.
   dig_speed.calx        The server's digging speed for blocks a client only has a stand-in for.
+  mob_clicks.calx       What an older game does by itself to a stand-in and a mob it is used on, put right.
   session.calx          Per-connection storage and per-side protocol states.
   settings.calx         The operator's settings: the catalog, and one connection's values.
   diag.calx             What one connection lost, consumed or substituted, for debug mode.
@@ -116,6 +117,7 @@ tools/datagen/          Calx package `refract_datagen`. Reads minecraft-data and
                         docs/dev/MAPPINGS.md describes the mapping side.
 tools/supplement/       Scripts that build data/supplement from Mojang's data reports.
 tools/registries/       Reads data/registries from Mojang's servers.
+tools/texts/            Asks the games which texts they can read.
 tools/words/            Makes the table of translation keys in engine/words.
 tools/displays/         Makes the table of what an armor stand wears for a block display, in engine/steps/s761_762.
 tools/semantics/        Reads from the jars what the numbers mean, for data/semantics.
@@ -283,6 +285,9 @@ takes it a few steps further in each call, up to `later.WORK` bytes, while other
 It leaves in the `Output` of a later packet, whichever way that one goes. What the server tells of
 the recipe book and of advancements goes that way from where it enters the chain (`pipeline.IN_STAGES`).
 
+Full shulker boxes are shortened for the same reason, before the first step sees them ([MAPPINGS.md](MAPPINGS.md), "Creative
+stacks").
+
 One thing is not a step's: a client that shows a mob as another one is sent the mob's name with it.
 The engine adds that packet where the spawn enters the chain, and the steps translate it like the
 server's own ([MAPPINGS.md](MAPPINGS.md), "Stand-ins and their names").
@@ -295,6 +300,12 @@ and mining fatigue without a picture before. It writes these packets as the serv
 the steps translate them. It watches the server's own effects and modifiers to put them
 back afterwards, so the host has to tell the engine the time (`clock`) while `times` says so. How hard
 every block of every version is comes from the games ([tools/blocks](../../tools/blocks/README.md)).
+
+A third is what a game does by itself when its player clicks a mob. It goes by the item it shows: an orange candle
+shown as a dye colors a sheep up to 1.15.2, and a bucket of powder snow becomes milk at a cow on every version that shows it as a
+bucket. The server did none of it and says nothing. So `engine/mob_clicks.calx` follows what the server puts in the
+hotbar and the off hand, and after a click on a mob with a stand-in the client gets that stack again, and up to 1.15.2 the sheep's color and
+the pig's saddle.
 
 A handler that fails drops its packet and reports it. Nothing a client or a server sends makes
 the engine panic or loop: handlers that keep answering each other are cut off, and a packet from
@@ -327,11 +338,18 @@ version, is generated from `protocol.json`.
 The server sends most texts as a translation key, and an old client shows a key it doesn't have as it
 is. That can't be mended step by step: each step only sees the next version, and by the time a text
 has reached 1.12.2 its arguments may already be flattened to a string. So a text is adapted **once, for the client that
-reads it**, in the newest step that opens every text anyway (`s769_770`, for its new click events).
+reads it**: in `s769_770` for clients up to 1.21.4, which opens every text anyway for its new click events, and in `s777_778` for
+clients on 1.21.5 to 26.3. The other step leaves the text alone.
 
 - `ctx.words` (`engine/words/component.calx`) knows the client's protocol, which `Session.serve` tells every
   step. `Words.adapt` gives a component the key the client has the same text under, so the player keeps
   their language, or English: as `fallback` from 1.19.4, written out with its arguments before.
+- `engine/words/readable.calx` takes out what the client's game can't read. A client refuses a whole text for one thing in it that
+  it doesn't know, and closes the connection: a click action or a picture from 1.20.3 on, and from 1.20.5 on a mob, an item, a component or an
+  enchantment named in a hover, so that a death by a newer mob would have thrown the player out. A mob in a hover becomes what the
+  player sees it as, an item its name and enchantments written out, a picture its fallback, a keybind its name. The file's header has the list.
+- The packets that only carry texts are declared once, in `engine/types/text_packets.calx`, and both steps use it. A new packet with a
+  text in it goes there, and in `tests/harness/lib/text-places.js`, whose test fails until it does.
 - A step that makes a text itself, such as the chat frames of `s758_759`, runs it through
   `Words.adapt_outer`. Its parts have been adapted already.
 - A text written out has a limit on its length, counted for the whole packet (`REPEATS` and `MAX_NESTING`

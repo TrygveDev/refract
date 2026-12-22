@@ -8,6 +8,7 @@ import names from './names.js'
 import place from './place.js'
 import fire from './fire.js'
 import text from './text.js'
+import newerTexts from './newer-texts.js'
 import kick from './kick.js'
 import teleport from './teleport.js'
 import substitute from './substitute.js'
@@ -27,6 +28,7 @@ import effects from './effects.js'
 import vitals from './vitals.js'
 import worlds from './worlds.js'
 import guesses from './guesses.js'
+import crossing from './crossing.js'
 import scoreboard from './scoreboard.js'
 import sidebar from './sidebar.js'
 import protectedArea from './protected.js'
@@ -53,9 +55,12 @@ import wearing from './wearing.js'
 import bundle from './bundle.js'
 import shelves from './shelves.js'
 import usedOnce from './used-once.js'
+import stacks from './stacks.js'
 import holding from './holding.js'
 import creative from './creative.js'
 import operator from './operator.js'
+import border from './border.js'
+import hoard from './hoard.js'
 
 export const STAGES = [
   dig,
@@ -70,10 +75,12 @@ export const STAGES = [
   fire,
   teleport,
   text,
+  newerTexts,
   kick,
   substitute,
   window,
   guesses,
+  crossing,
   fastClicks,
   use,
   sneak,
@@ -93,6 +100,7 @@ export const STAGES = [
   protectedArea,
   stonecutter,
   storage,
+  hoard,
   crafting,
   recipeBook,
   furnaces,
@@ -111,7 +119,9 @@ export const STAGES = [
   bundle,
   shelves,
   usedOnce,
+  stacks,
   holding,
   creative,
-  operator
+  operator,
+  border
 ]
