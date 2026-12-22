@@ -1,6 +1,6 @@
 import { at } from '../context.js'
 import { entityData } from '../entities.js'
-import { Mounts, SPEEDS, STICKS, distance } from '../mount.js'
+import { Mounts, SPEEDS, STICKS, distance, leap } from '../mount.js'
 import { ride } from '../player.js'
 
 // Everything a survival player rides and steers, got on with a right click, ridden ahead and got off
@@ -67,6 +67,7 @@ export default {
         row.went = round(to.z - from.z)
         row.apart = round(Math.hypot(to.x - client2.x, to.y - client2.y, to.z - client2.z))
         row.corrections = mounts.corrections.length
+        if (!mine && !rails) row.answered = mounts.answered
         row.told = mounts.known.get(id).speed === null ? 'no speed' : round(mounts.known.get(id).speed)
         if (!rails) {
           // A strider off lava shivers, and the server tells of a lower speed.
@@ -76,6 +77,8 @@ export default {
         } else if (row.went < 3) ctx.problem(`the minecart went ${row.went} blocks`)
         if (row.apart > 0.5) ctx.problem(`${what}: the server and the client have it ${row.apart} blocks apart`)
         if (row.corrections) ctx.problem(`${what}: the server put it back ${row.corrections} times`)
+        // 1.8 only asks: for a turn, a jump and a dash. A newer game does these itself.
+        if (ctx.protocol < 107 && ['horse', 'camel'].includes(what)) await this.ask(ctx, mounts, { id, what, row, where })
         if (mounts.riding !== id) ctx.problem(`${what}: the player is no longer on it`)
         else if (!await ride(ctx, { shift: true }, () => mounts.riding === null, 2000)) ctx.problem(`${what}: the sneak key doesn't get the player off`)
         await ride(ctx, {}, () => true, 100)
@@ -90,7 +93,27 @@ export default {
     await server.order(`clear ${ctx.username}`)
     await server.order(`tp ${ctx.username} 8.5 -60 8.5 0 0`)
     await ctx.idle(500)
-    return { seen, summary: Object.entries(seen).map(([k, v]) => `${k} as ${v.as}: ${v.went}/${v.should ?? '-'} blocks, ${v.apart} apart, ${v.steers}`).join('; ') }
+    const more = v => ['turned', 'jumped', 'dashed', 'answered'].filter(k => v[k] !== undefined).map(k => `, ${k} ${[v[k]].flat().join('/')}`).join('')
+    return { seen, summary: Object.entries(seen).map(([k, v]) => `${k} as ${v.as}: ${v.went}/${v.should ?? '-'} blocks${more(v)}, ${v.apart} apart, ${v.steers}`).join('; ') }
+  },
+
+  async ask (ctx, mounts, { id, what, row, where }) {
+    const before = await where()
+    await mounts.drive(id, { forward: true }, { ticks: 15, rest: 15, yaw: 90 })
+    await ctx.idle(300)
+    const turned = await where()
+    row.turned = [round(turned.x - before.x), round(turned.z - before.z)]
+    if (row.turned[0] > -distance(what, 15, 15, SPEEDS[what]) / 2 || Math.abs(row.turned[1]) > 0.5) ctx.problem(`${what}: looking west it went ${row.turned.join(' and ')} blocks along x and z`)
+    await mounts.drive(id, { forward: what === 'camel' }, { ticks: 30, jump: true })
+    await ctx.idle(300)
+    const after = await where()
+    if (what === 'horse') {
+      row.jumped = [round(mounts.top - turned.y), round(leap())]
+      if (Math.abs(row.jumped[0] - row.jumped[1]) > 0.3) ctx.problem(`the horse jumped ${row.jumped[0]} blocks high, not ${row.jumped[1]}`)
+    } else {
+      row.dashed = round(Math.hypot(after.x - turned.x, after.z - turned.z))
+      if (row.dashed < 6) ctx.problem(`the camel dashed ${row.dashed} blocks`)
+    }
   },
 
   // Out of the world: killed here it would leave something for the player to pick up.

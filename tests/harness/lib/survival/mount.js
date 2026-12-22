@@ -49,6 +49,13 @@ export function distance (type, ticks, rest, speed) {
   return far
 }
 
+/** How high a horse jumps with a full jump bar, by its `jump_strength` (`AbstractHorse.executeRidersJump`). */
+export function leap (strength = 0.7) {
+  let [height, velocity] = [0, strength]
+  while (velocity > 0) { height += velocity; velocity = (velocity - 0.08) * 0.98 }
+  return height
+}
+
 /** Follows every entity the client is told of, from before it appears. `stop()` when done. */
 export class Mounts {
   constructor (ctx) {
@@ -134,9 +141,11 @@ export class Mounts {
 
   /**
    * Rides for `ticks` ticks with `keys` held and `rest` more with none, looking along +z, as this version's own
-   * client does. Returns where its game has the vehicle in the end, or null if it doesn't move it itself.
+   * client does. Returns where its game has the vehicle in the end, or null if it doesn't move it itself. For a mount
+   * the server moves, `yaw` looks elsewhere and `jump` lets go of a full jump bar first; `top` is then how high the
+   * client saw it go, and `answered` how many milliseconds after the first key it saw it move.
    */
-  async drive (id, keys, { ticks, rest = 0, held = null }) {
+  async drive (id, keys, { ticks, rest = 0, held = null, yaw = 0, jump = false }) {
     const { client, ctx } = this
     const old = ctx.protocol <= 767
     const { type, speed } = this.known.get(id)
@@ -153,12 +162,15 @@ export class Mounts {
       wire.write = function (name, fields) { return /^(?:position|position_look|look|flying)$/.test(name) ? undefined : write.call(this, name, fields) }
     }
     const start = Date.now()
+    this.top = at.y
+    this.answered = null
     try {
+      if (jump) this.tell('entity_action', { entityId: client.selfId(), actionId: 'start_riding_jump', jumpBoost: 100 })
       for (let tick = 0; tick < ticks + rest; tick++) {
         const now = tick < ticks ? keys : {}
         client.alive()
         if (!old && (tick === 0 || tick === ticks)) new Keys(client).input(now)
-        this.tell('look', { yaw: 0, pitch: 0, onGround: false, flags: { onGround: false, hasHorizontalCollision: false } })
+        this.tell('look', { yaw, pitch: 0, onGround: false, flags: { onGround: false, hasHorizontalCollision: false } })
         if (old) this.tell('steer_vehicle', { sideways: 0, forward: now.forward ? 0.98 : 0, jump: (now.jump ? 1 : 0) | (now.shift ? 2 : 0) })
         if (mine) {
           const next = advance(type, this.moving.velocity, Boolean(now.forward), speed ?? SPEEDS[type])
@@ -168,6 +180,9 @@ export class Mounts {
           this.move()
         }
         await ctx.idle(Math.max(1, start + (tick + 1) * 50 - Date.now()))
+        const seen = this.position(id) ?? at
+        this.top = Math.max(this.top, seen.y)
+        if (this.answered === null && Math.hypot(seen.x - at.x, seen.z - at.z) > 0.01) this.answered = Date.now() - start
       }
       return this.moving && { x: this.moving.x, y: this.moving.y - (client.lift ?? 0), z: this.moving.z }
     } finally {
