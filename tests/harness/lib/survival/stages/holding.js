@@ -1,4 +1,6 @@
 import { at, HOME, spot } from '../context.js'
+import { digStatus } from '../driver-modern.js'
+import { hit, listen as hear, summon, swing } from '../entities.js'
 import { clientStack } from '../items.js'
 import { listen, watcher } from '../player.js'
 import { HELD, itemName, use } from '../../item-kinds.js'
@@ -47,8 +49,63 @@ function uses ({ client: other }, id, protocol) {
   return Boolean(other.world.mobs.get(id)?.metadata.get('living_entity_flags') & 1)
 }
 
+/**
+ * One left click on a creature with a spear. From 1.21.11 on the game tells the server of a stab, whatever it
+ * points at, and swings its arm, which from 26.3 on the server does alone (`Minecraft.startAttack`). An older
+ * one takes it for a hit with the sword it is shown.
+ */
+function stab (client, id) {
+  if (client.protocol < 774) return hit(client, id)
+  client.action(digStatus(client.protocol).stab, { x: 0, y: 0, z: 0 }, 0)
+  if (client.protocol < 777) swing(client)
+}
+
+/** An iron spear does 1 and its own 2. */
+const STAB = 3
+
 const LETTERS = ['oak_planks', 'cobblestone', 'dirt', 'bread', 'stick', 'coal']
 const contents = `bundle[bundle_contents=[${LETTERS.map(id => `{id:"minecraft:${id}",count:1}`).join(',')}]]`
+
+/** A stab and a charge have to hurt, not only to look right. */
+async function spears (ctx, start, seen) {
+  const { server, client, protocol } = ctx
+  const heard = hear(client)
+  try {
+    await start('iron_spear')
+    const [x, z] = [HOME.x + 0.5, HOME.z + 0.5]
+    const near = await summon(ctx, heard, 'cow', { x: x - 3, z })
+    await ctx.idle(1200)
+    const whole = await near.health()
+    stab(client, near.id)
+    await ctx.until(async () => await near.health() < whole, 1000)
+    await ctx.idle(100)
+    seen.stab = Math.round((whole - await near.health()) * 100) / 100
+    if (seen.stab !== STAB) ctx.problem(`iron_spear: a stab did ${seen.stab} damage, not ${STAB}`)
+    await server.ask('kill @e[type=!minecraft:player]')
+
+    // A charge does its damage by speed. 1.8 walks slowly while it blocks with the sword it is shown, so
+    // there it only works on a mount.
+    if (protocol < 107) return
+    const far = await summon(ctx, heard, 'cow', { x: x - 9, z })
+    const before = await far.health()
+    const from = Date.now()
+    await Promise.all([
+      hold(ctx, 2200),
+      client.walkTo(x - 7.5, z, () => false, 2200, { run: true })
+    ])
+    seen.charge = Math.round((before - (await far.health() ?? 0)) * 100) / 100
+    if (!(seen.charge > 0)) ctx.problem('iron_spear: a charge at a run hurt nothing')
+    // The game slows a player down who uses something.
+    const slowed = heard.since(from, /^entity_metadata$/).some(({ data }) => data.entityId === client.selfId() &&
+      data.metadata.some(m => m.key === hands(protocol) && m.value & 1))
+    if (slowed && protocol < 774) ctx.problem('iron_spear: the client is told that it uses something, and slows down')
+  } finally {
+    heard.stop()
+    await server.ask('kill @e[type=!minecraft:player]')
+    await server.order(`tp ${ctx.username} ${HOME.x + 0.5} ${HOME.y} ${HOME.z + 0.5} 90 0`)
+    await ctx.idle(300)
+  }
+}
 
 export default {
   name: 'holding',
@@ -83,6 +140,8 @@ export default {
         if (!during) ctx.problem(`${what}: held for 0.9 s, and nobody sees it used`)
         if (after) ctx.problem(`${what}: still used a second after the button was let go`)
       }
+
+      await spears(ctx, start, seen)
 
       await start('trident')
       if (await hold(ctx, 900, { during: () => flying('trident') })) ctx.problem('trident: thrown before the button was let go')

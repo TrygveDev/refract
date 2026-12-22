@@ -60,6 +60,8 @@ export class ModernDriver {
     this.collects = []
     this.packets = []
     this.watchers = new Set()
+    // How often the server has put the player somewhere.
+    this.moved = 0
     this.predictions = new BlockPredictions(p => this.block(p)?.state, (p, state) => this.show(p, state))
     this.swing = this.version.protocolJson.play.toServer.types.packet_arm_animation ? 'arm_animation' : 'punch'
   }
@@ -96,6 +98,7 @@ export class ModernDriver {
         const next = {}
         for (const k of ['x', 'y', 'z', 'yaw', 'pitch']) next[k] = p[k] + (p.flags[k] ? this.at?.[k] ?? 0 : 0)
         this.at = next
+        this.moved++
         this.send('teleport_confirm', { teleportId: p.teleportId, ...next })
         this.move = null
         this.send('position_look', { ...next, flags: GROUND })
@@ -332,7 +335,7 @@ export class ModernDriver {
 
   hasEntity (id) { return this.world.mobs.has(id) }
 
-  async walkTo (x, z, done = () => false, timeoutMs = 6000) {
+  async walkTo (x, z, done = () => false, timeoutMs = 6000, { run = false } = {}) {
     const deadline = Date.now() + timeoutMs
     while (!done() && Date.now() < deadline) {
       this.alive()
@@ -340,9 +343,9 @@ export class ModernDriver {
       const dz = z - this.at.z
       const far = Math.hypot(dx, dz)
       if (far < 0.3) break
-      const step = Math.min(0.2, far) / far
+      const step = Math.min(run ? 0.28 : 0.2, far) / far
       this.move = { x: this.at.x + dx * step, z: this.at.z + dz * step, yaw: Math.atan2(-dx, dz) * 180 / Math.PI }
-      await sleep(55)
+      await sleep(run ? 50 : 55)
     }
     await sleep(100)
   }
@@ -379,8 +382,8 @@ export class ModernDriver {
 /** The numbers of the player actions. 26.3 put one in after the first (docs/steps/notes/s776_777.md). */
 export function digStatus (protocol) {
   return protocol >= 777
-    ? { start: 0, abort: 2, stop: 3, dropAll: 4, drop: 5, letGo: 6, swap: protocol >= 778 ? 8 : 7 }
-    : { start: 0, abort: 1, stop: 2, dropAll: 3, drop: 4, letGo: 5, swap: 6 }
+    ? { start: 0, abort: 2, stop: 3, dropAll: 4, drop: 5, letGo: 6, swap: protocol >= 778 ? 8 : 7, stab: protocol >= 778 ? 9 : 8 }
+    : { start: 0, abort: 1, stop: 2, dropAll: 3, drop: 4, letGo: 5, swap: 6, stab: 7 }
 }
 
 // A synced position is a point, or in the newest version a path whose last point counts.

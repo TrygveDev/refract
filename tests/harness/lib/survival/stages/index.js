@@ -26,6 +26,8 @@ import guesses from './guesses.js'
 import scoreboard from './scoreboard.js'
 import protectedArea from './protected.js'
 import stonecutter from './stonecutter.js'
+import newBlocks from './new-blocks.js'
+import stand from './stand.js'
 import storage from './storage.js'
 import crafting from './crafting.js'
 import furnaces from './furnaces.js'
@@ -41,5 +43,5 @@ import closing from './closing.js'
 import pockets from './pockets.js'
 import holding from './holding.js'
 
-export const STAGES = [dig, refused, pickup, drop, names, place, fire, teleport, text, kick, substitute, window, guesses, fastClicks, use, sneak, effects, vitals, worlds, fight, swing, mobNames, mobLooks, scoreboard, protectedArea,
+export const STAGES = [dig, newBlocks, stand, refused, pickup, drop, names, place, fire, teleport, text, kick, substitute, window, guesses, fastClicks, use, sneak, effects, vitals, worlds, fight, swing, mobNames, mobLooks, scoreboard, protectedArea,
   stonecutter, storage, crafting, furnaces, brewing, anvil, enchanting, beacon, trading, riding, lectern, workshop, closing, pockets, holding]

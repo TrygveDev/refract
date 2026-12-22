@@ -182,7 +182,7 @@ before 1.12.
 `engine/types/substitute.calx` reads the list (`stand_in`, `numeric_stand_in`) and does two things to
 a stack a step sends down as a stand-in:
 
-- **It gets its real name**, so that leaf litter shown as a dead bush is called "Leaf Litter". The
+- **It gets its real name**, so that leaf litter shown as a brown dye is called "Leaf Litter". The
   form is the one that shows like any item's name and not in italics like a player's: `item_name`
   from 1.20.5, `display.Name` with `"italic":false` from 1.13, and a `§r` in front before that. A
   stack with a name of its own keeps it. Stacks in entity metadata get no name, because an item
@@ -191,7 +191,7 @@ a stack a step sends down as a stand-in:
   1.20.5. It holds the item's ID above the step and whether the name was added.
 
 On the way up the same step reads the mark, restores the item and removes both. The server never sees
-them: a creative client's stack is kept as it is sent, and a renamed dead bush would not stack with
+them: a creative client's stack is kept as it is sent, and a renamed brown dye would not stack with
 leaf litter. A mark is only believed if the step does show that item as the one it is on.
 
 Each step marks for itself, so a stack may carry several. Only the first adds a name. Where no name or
