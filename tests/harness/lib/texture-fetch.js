@@ -46,6 +46,27 @@ async function listen (answer, port) {
   return { requests, stop: () => new Promise(resolve => { server.close(resolve); server.closeAllConnections() }) }
 }
 
+/**
+ * Hands out Minecraft's client as Mojang does, but late: `delay` is how many milliseconds for each part, or a
+ * promise of when to begin. With null it says that there is none.
+ */
+export async function slowMojang (port, delay) {
+  const recipe = fs.readFileSync(path.join(repoRoot(), 'engine', 'gen', 'textures.bin')).subarray(0, 200).toString('latin1')
+  const [url] = /https:\/\/[\w./-]+client\.jar/.exec(recipe)
+  const { stop } = await listen(async (req, res) => {
+    if (delay === null) return res.writeHead(404).end()
+    try {
+      const part = fetch(url, { headers: { range: req.headers.range } }).then(async r => ({ status: r.status, body: Buffer.from(await r.arrayBuffer()) }))
+      const [answer] = await Promise.all([part, typeof delay === 'number' ? sleep(delay) : delay])
+      res.writeHead(answer.status)
+      res.end(answer.body)
+    } catch {
+      res.destroy()
+    }
+  }, port)
+  return { source: `http://127.0.0.1:${port}/client.jar`, stop }
+}
+
 // The name the pack behind `file` ought to have by its bytes, or "nothing".
 async function served (port, file) {
   const answer = await fetch(`http://127.0.0.1:${port}/${file}`).catch(() => null)

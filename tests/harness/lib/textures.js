@@ -4,7 +4,6 @@
 import { spawn } from 'node:child_process'
 import crypto from 'node:crypto'
 import fs from 'node:fs'
-import http from 'node:http'
 import os from 'node:os'
 import path from 'node:path'
 import { setTimeout as sleep } from 'node:timers/promises'
@@ -18,6 +17,7 @@ import { faultLines } from './survival/diagnostics.js'
 import { MineflayerDriver } from './survival/driver-mineflayer.js'
 import { ModernDriver } from './survival/driver-modern.js'
 import { ServerView } from './survival/server.js'
+import { slowMojang } from './texture-fetch.js'
 import { gameVersionOf } from './versions.js'
 import { lackedWorn } from '../../../tools/textures/build.js'
 import { items as newest } from '../../../tools/textures/data.js'
@@ -465,24 +465,6 @@ export async function runFirstStart ({ when, protocols, task, plugin, calcite, l
   }
   report.ok = report.problems.length === 0 && report.runs.length === protocols.length && report.runs.every(r => r.problems.length === 0)
   return report
-}
-
-// Hands out Minecraft's client as Mojang does, each part `delay` milliseconds late, or says that there is none.
-async function slowMojang (port, delay) {
-  const recipe = fs.readFileSync(path.join(repoRoot(), 'engine', 'gen', 'textures.bin')).subarray(0, 200).toString('latin1')
-  const [url] = /https:\/\/[\w./-]+client\.jar/.exec(recipe)
-  const server = http.createServer(async (req, res) => {
-    if (delay === null) return res.writeHead(404).end()
-    try {
-      const [answer] = await Promise.all([fetch(url, { headers: { range: req.headers.range } }).then(async r => ({ status: r.status, body: Buffer.from(await r.arrayBuffer()) })), sleep(delay)])
-      res.writeHead(answer.status)
-      res.end(answer.body)
-    } catch {
-      res.destroy()
-    }
-  })
-  await new Promise((resolve, reject) => { server.once('error', reject); server.listen(port, '127.0.0.1', resolve) })
-  return { source: `http://127.0.0.1:${port}/client.jar`, stop: () => new Promise(resolve => { server.close(resolve); server.closeAllConnections() }) }
 }
 
 /**

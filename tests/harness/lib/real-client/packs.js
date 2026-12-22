@@ -24,7 +24,7 @@ export const OWN_SENT = /S>C \w+ add_resource_pack/
  * not there. `own`: yes, on a server that has a pack of its own. `asked`, on 1.8: nothing at join, and yes
  * once the scene has clicked its way there in the chat. `by-hand`, on 1.8: the player has put the pack in themselves.
  */
-export const ANSWERS = ['yes', 'no', 'broken', 'own', 'asked', 'by-hand']
+export const ANSWERS = ['yes', 'no', 'broken', 'own', 'early', 'asked', 'by-hand']
 /** Those that begin with the message in 1.8's chat, on a server with the settings it comes with. */
 export const BY_CHAT = ['asked', 'by-hand']
 
