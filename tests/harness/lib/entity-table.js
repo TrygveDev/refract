@@ -12,7 +12,7 @@ import { casesFor } from './semantic-cases.js'
 import { runInGame, TO_CLIENT } from './semantic-prelude.js'
 import { spawnPacket, sweepMetadata } from './semantic-metadata.js'
 import { entityFields, entityTypes, oldBox, registry } from './semantics.js'
-import { draws, SEEN, SLOTS, UNSEEN, WEARS, WORN } from './entity-looks.js'
+import { draws, KINDS, SEEN, SLOTS, UNSEEN, WEARS, WORN } from './entity-looks.js'
 
 const minecraftData = createRequire(import.meta.url)('minecraft-data')
 export const NEWEST = PROTOCOLS.at(-1)
@@ -36,7 +36,14 @@ export function box (type, protocol) {
 
 export const fits = (a, b) => [0, 1].every(i => a[i] === b[i] || Math.max(a[i], b[i]) / Math.min(a[i], b[i]) <= FITS)
 
-const group = field => Object.keys(SEEN).find(k => SEEN[k].includes(field)) ?? null
+const group = field => Object.keys(SEEN).find(k => field in SEEN[k]) ?? null
+
+/** Whether an entity shown as `as` is itself all the same, because the game had it as a kind of that type. */
+const isKind = (row, protocol) => KINDS.some(k => k.type === row.type && k.as === row.as && protocol >= (k.from ?? 0) && protocol < k.to && (!k.field || Number(row.came[k.field]) === k.value))
+
+// The first protocol that shows each mob and boat as itself, from the engine's own table; the engine names a
+// stand-in for the clients before it (engine/stand_ins.calx). 0 for what never has a name.
+const namedBefore = new Map([...fs.readFileSync(path.join(repoRoot(), 'engine', 'mappings', 'mobs.calx'), 'utf8').matchAll(/^ {4}\("(\w+)", ".*", (\d+)\),$/gm)].map(m => [m[1], Number(m[2])]))
 
 // The slots a client is told of when an entity of each type wears something in them.
 async function wearing (xlate, from, to) {
@@ -66,23 +73,24 @@ async function wearing (xlate, from, to) {
   return out
 }
 
-/** The table's rows for one client: `[{ type, as, box, real, named, lost: { young, kind, shows, does, wears } }]`. */
+/** The table's rows for one client: `[{ type, as, itself, spawned, named, box, real, lost, problems }]`,
+ * with `lost` as `{ young, kind, shows, does: [{ field, has }], wears: [slot] }`. */
 export async function clientRows (xlate, protocol) {
   const [from, to] = [loadVersion(NEWEST), loadVersion(protocol)]
   const rows = await sweepMetadata(xlate, from, to)
   const worn = await wearing(xlate, from, to)
   return rows.map(r => {
     const lost = {}
-    for (const { field } of r.lost.filter(l => !l.instead.length)) {
+    for (const { field, has } of r.lost.filter(l => !l.instead.length)) {
       const kind = group(field)
-      if (kind) (lost[kind] ??= []).push(field)
+      if (kind) (lost[kind] ??= []).push({ field, has })
       else if (!UNSEEN.some(u => u.test(field))) throw new Error(`${field} is in neither list of lib/entity-looks.js`)
     }
     if (r.as) {
       const gone = (WEARS[r.type] ?? []).filter(slot => !worn[r.type][slot] || !draws(r.as, slot, protocol))
       if (gone.length) lost.wears = gone
     }
-    return { type: r.type, as: r.as, spawned: r.spawned, named: r.named, real: box(r.type, NEWEST), box: r.as && box(r.as, protocol), lost, problems: r.problems }
+    return { type: r.type, as: r.as, itself: r.spawned && (r.as === r.type || isKind(r, protocol)), spawned: r.spawned, named: r.spawned && protocol < namedBefore.get(r.type), real: box(r.type, NEWEST), box: r.as && box(r.as, protocol), lost, problems: r.problems }
   })
 }
 

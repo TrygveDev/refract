@@ -88,9 +88,9 @@ function spawned (packet, to) {
 }
 
 /**
- * Checks one step, or all steps between two versions. Gives `{ type, as, named, problems, lost }` for
- * every entity type of the newer side: `as` is what the older client sees it as, `named` whether the
- * spawn came with a name, `problems` texts, and `lost` the fields that did not arrive as
+ * Checks one step, or all steps between two versions. Gives `{ type, as, came, problems, lost }` for
+ * every entity type of the newer side: `as` is what the older client sees it as, `came` the data that
+ * was set along with the spawn as `{ field: value }`, `problems` texts, and `lost` the fields that did not arrive as
  * `{ field, has, instead }`: whether the client has that field, and the ones that were set instead.
  */
 export async function sweepMetadata (xlate, from, to, { only = null, renamed = (_, name) => name } = {}) {
@@ -104,7 +104,7 @@ export async function sweepMetadata (xlate, from, to, { only = null, renamed = (
     const fields = entityFields(type, from.protocol)
     const living = fields.some(f => f.class === 'LivingEntity')
     const how = spawnPacket(from, type, living)
-    const row = { type, as: null, spawned: false, named: false, problems: new Set(), filled: new Set(), lost: [], checked: 0, unmade: [] }
+    const row = { type, as: null, spawned: false, came: {}, problems: new Set(), filled: new Set(), lost: [], checked: 0, unmade: [] }
     rows.push(row)
     if (!how || !table.byName.has(how[0])) { row.unmade.push('no spawn packet'); return }
     const entity = 5000 + n
@@ -150,7 +150,8 @@ function check (p, result, { from, to, state, direction, renamed }) {
   }
   const fields = row.as ? entityFields(row.as, to.protocol) : null
   const mine = fields && { length: fields.at(-1).index + 1, find: f => fields.find(f), at: i => fields.find(f => f.index === i) }
-  const entries = out.filter(o => o.name === 'entity_metadata').flatMap(o => {
+  // Before 1.15 a mob's spawn has data of its own.
+  const entries = out.filter(o => o.name === 'entity_metadata' || !o.consumed || o.data.metadata).flatMap(o => {
     if (!o.consumed) { row.problems.add(`${field?.class}.${field?.name}=${show(p.pick)}: unreadable: ${o.error}`); return [] }
     const leaves = leavesOf(to, state, direction, o.name, o.data)
     const list = []
@@ -171,7 +172,7 @@ function check (p, result, { from, to, state, direction, renamed }) {
     e.field = there
     if (there) row.filled.add(`${row.as} ${there.class}.${there.name}`)
   }
-  if (!field && entries.some(e => e.field?.name === 'custom_name')) row.named = true
+  if (!field) for (const e of entries) if (e.field) row.came[`${e.field.class}.${e.field.name}`] = e.leaves.at(-1)?.raw ?? e.leaves.at(-1)?.value
   if (!field || !mine) return
   row.checked++
   const name = `${field.class}.${field.name}`

@@ -2,30 +2,39 @@
 // docs/ENTITIES.md is made with it (lib/entity-table.js); everything else there is measured.
 
 /**
- * The synched fields a player can see, by what they show. A field that is in no list here and not in
- * `UNSEEN` stops the table, so that a new version's fields get a place.
+ * The synched fields a player can see, by what they show, with the page's words for them. A field that is
+ * in no list here and not in `UNSEEN` stops the table, so that a new version's fields get a place.
  */
 export const SEEN = {
-  young: ['AgeableMob.baby', 'Zombie.baby', 'Piglin.baby', 'Zoglin.baby'],
-  kind: [
-    'Axolotl.variant', 'Bogged.sheared', 'Cat.variant', 'Chicken.variant', 'CopperGolem.weather_state', 'Cow.variant', 'Fox.type', 'Frog.variant',
-    'Goat.has_left_horn', 'Goat.has_right_horn', 'Horse.type_variant', 'Llama.variant', 'Mannequin.profile', 'MushroomCow.type', 'Painting.painting_variant', 'Panda.hidden_gene',
-    'Panda.main_gene', 'Parrot.variant', 'Phantom.size', 'Pig.variant', 'Rabbit.type', 'Salmon.type', 'Shulker.color', 'TropicalFish.type_variant',
-    'Villager.villager_data', 'Wolf.variant', 'Zombie.special_type', 'ZombieNautilus.variant', 'ZombieVillager.villager_data'
-  ],
-  shows: [
-    'AreaEffectCloud.particle', 'AreaEffectCloud.radius', 'Arrow.effect_color', 'Cushion.color', 'Display$BlockDisplay.block_state', 'Display$ItemDisplay.item_stack',
-    'Display$TextDisplay.text', 'EyeOfEnder.item_stack', 'Fireball.item_stack', 'OminousItemSpawner.item', 'PrimedTnt.block_state', 'ThrowableItemProjectile.item_stack',
-    'ThrownTrident.foil'
-  ],
-  does: [
-    'AbstractBoat.bubble_time', 'Allay.dancing', 'Armadillo.armadillo_state', 'Axolotl.playing_dead', 'Bee.flags', 'Camel.dash', 'Camel.last_pose_change_tick',
-    'Cat.is_lying', 'Cat.relax_state_one', 'CopperGolem.copper_golem_state', 'Creaking.is_active', 'Creaking.is_tearing_down', 'EndCrystal.beam_target', 'EnderDragon.phase',
-    'Fox.flags', 'Frog.tongue_target', 'GlowSquid.dark_ticks_remaining', 'Mob.mob_flags', 'Panda.eat_counter', 'Panda.flags', 'Panda.sneeze_counter', 'Panda.unhappy_counter',
-    'Piglin.is_charging_crossbow', 'Piglin.is_dancing', 'Pillager.is_charging_crossbow', 'PolarBear.standing', 'PrimedTnt.fuse', 'Pufferfish.puff_state',
-    'Raider.is_celebrating', 'Shulker.attach_face', 'Shulker.peek', 'Sniffer.state', 'SpellcasterIllager.spell_casting', 'Strider.suffocating',
-    'TamableAnimal.flags', 'Vex.flags', 'Warden.client_anger_level', 'Wolf.anger_end_time', 'Zombie.drowned_conversion', 'Zombie.frostbite_conversion'
-  ]
+  young: { 'AgeableMob.baby': 'baby', 'Zombie.baby': 'baby', 'Piglin.baby': 'baby', 'Zoglin.baby': 'baby' },
+  kind: {
+    'Axolotl.variant': 'colour', 'Bogged.sheared': 'sheared', 'Cat.variant': 'breed', 'Chicken.variant': 'climate variant', 'CopperGolem.weather_state': 'weathering',
+    'Cow.variant': 'climate variant', 'Fox.type': 'colour', 'Frog.variant': 'colour', 'Goat.has_left_horn': 'missing horn', 'Goat.has_right_horn': 'missing horn',
+    'Horse.type_variant': 'colour', 'Llama.variant': 'colour', 'Mannequin.profile': 'skin', 'MushroomCow.type': 'colour', 'Painting.painting_variant': 'picture',
+    'Panda.hidden_gene': 'personality', 'Panda.main_gene': 'personality', 'Parrot.variant': 'colour', 'Phantom.size': 'size', 'Pig.variant': 'climate variant',
+    'Rabbit.type': 'colour', 'Salmon.type': 'size', 'Shulker.color': 'colour', 'TropicalFish.type_variant': 'pattern', 'Villager.villager_data': 'profession',
+    'Wolf.variant': 'breed', 'Zombie.special_type': 'kind', 'ZombieNautilus.variant': 'climate variant', 'ZombieVillager.villager_data': 'profession'
+  },
+  shows: {
+    'AreaEffectCloud.particle': 'particle', 'AreaEffectCloud.radius': 'size', 'Arrow.effect_color': 'colour of its effect', 'Cushion.color': 'colour',
+    'Display$BlockDisplay.block_state': 'block', 'Display$ItemDisplay.item_stack': 'item', 'Display$TextDisplay.text': 'text', 'EyeOfEnder.item_stack': 'item',
+    'Fireball.item_stack': 'item', 'OminousItemSpawner.item': 'item', 'PrimedTnt.block_state': 'block', 'ThrowableItemProjectile.item_stack': 'item', 'ThrownTrident.foil': 'glint'
+  },
+  does: {
+    'AbstractBoat.bubble_time': 'shaking over bubbles', 'Allay.dancing': 'dancing', 'Armadillo.armadillo_state': 'rolling up', 'Axolotl.playing_dead': 'playing dead',
+    'Bee.flags': 'anger, nectar and stinger', 'Camel.dash': 'dash', 'Camel.last_pose_change_tick': 'sitting', 'Cat.is_lying': 'lying down', 'Cat.relax_state_one': 'relaxing',
+    'CopperGolem.copper_golem_state': 'handling items', 'Creaking.is_active': 'glowing eyes', 'Creaking.is_tearing_down': 'falling apart', 'EndCrystal.beam_target': 'beam',
+    'EnderDragon.phase': 'phase', 'Fox.flags': 'sitting, sleeping and pouncing', 'Frog.tongue_target': 'tongue', 'GlowSquid.dark_ticks_remaining': 'going dark when hit',
+    'Mob.mob_flags': 'raised arms', 'Panda.eat_counter': 'eating', 'Panda.flags': 'rolling, sitting and sneezing', 'Panda.sneeze_counter': 'sneezing', 'Panda.unhappy_counter': 'shaking its head',
+    'Piglin.is_charging_crossbow': 'loading a crossbow', 'Piglin.is_dancing': 'dancing', 'Pillager.is_charging_crossbow': 'loading a crossbow', 'PolarBear.standing': 'standing up',
+    'PrimedTnt.fuse': 'fuse', 'Pufferfish.puff_state': 'puffing up', 'Raider.is_celebrating': 'celebrating', 'Shulker.attach_face': 'side it hangs on', 'Shulker.peek': 'opening',
+    'Sniffer.state': 'sniffing and digging', 'SpellcasterIllager.spell_casting': 'casting', 'Strider.suffocating': 'shivering', 'TamableAnimal.flags': 'sitting and tame',
+    'Vex.flags': 'charging', 'Warden.client_anger_level': 'heartbeat', 'Wolf.anger_end_time': 'anger', 'Zombie.drowned_conversion': 'shaking before it turns', 'Zombie.frostbite_conversion': 'shaking before it turns'
+  }
+}
+
+/** Data the client's own entity has a place for and does not get, and why. */
+export const KNOWN = {
 }
 
 /** Fields that change nothing a player sees, or only on a client that has them. */
@@ -40,6 +49,28 @@ export const UNSEEN = [
 ]
 
 const list = text => text.split(' ')
+const boats = (from, to, woods, first = 0) => list(woods).flatMap((wood, i) => [[`${wood}_boat`, 'boat'], ...from < 759 ? [] : [[`${wood}_chest_boat`, 'chest_boat']]].map(([type, as]) => ({ type: type.replace('bamboo_boat', 'bamboo_raft').replace('bamboo_chest_boat', 'bamboo_chest_raft'), as, field: 'Boat.type', value: i + first, from, to })))
+/**
+ * What an older game has as a kind of another type, with the value that says so in the entity's data, or
+ * under another name. `to` is the first protocol where that is over.
+ */
+export const KINDS = [
+  { type: 'zombified_piglin', as: 'zombie_pigman', to: 735 },
+  { type: 'oak_boat', as: 'boat', to: 107 },
+  { type: 'splash_potion', as: 'potion', to: 770 },
+  { type: 'lingering_potion', as: 'potion', from: 107, to: 770 },
+  { type: 'elder_guardian', as: 'guardian', field: 'Guardian.guardian_flags', value: 4, to: 315 },
+  ...['donkey', 'mule', 'zombie_horse', 'skeleton_horse'].map((type, i) => ({ type, as: 'horse', field: 'Horse.horse_type', value: i + 1, to: 315 })),
+  { type: 'wither_skeleton', as: 'skeleton', field: 'Skeleton.skeleton_type', value: 1, to: 315 },
+  { type: 'stray', as: 'skeleton', field: 'Skeleton.skeleton_type', value: 2, from: 210, to: 315 },
+  { type: 'husk', as: 'zombie', field: 'Zombie.zombie_type', value: 6, from: 210, to: 315 },
+  { type: 'zombie_villager', as: 'zombie', field: 'Zombie.zombie_villager', value: 1, to: 107 },
+  { type: 'zombie_villager', as: 'zombie', field: 'Zombie.zombie_type', value: 1, from: 107, to: 315 },
+  ...boats(107, 759, 'oak spruce birch jungle acacia dark_oak'),
+  ...boats(759, 761, 'oak spruce birch jungle acacia dark_oak mangrove'),
+  ...boats(761, 762, 'oak spruce birch jungle acacia dark_oak mangrove bamboo'),
+  ...boats(762, 768, 'oak spruce birch jungle acacia cherry dark_oak mangrove bamboo')
+]
 const HUMANS = list('armor_stand bogged drowned frostbite giant husk mannequin parched piglin piglin_brute player skeleton stray wither_skeleton zombie zombie_villager zombified_piglin')
 /** What a player can see on the entities of the newest version, by the slots of `entity_equipment`. */
 export const WEARS = Object.fromEntries([
@@ -54,13 +85,14 @@ export const WEARS = Object.fromEntries([
 const DRAWN = {
   ...WEARS,
   zombie_pigman: ['hand', 'armor'],
-  skeleton_horse: [],
-  zombie_horse: [],
   // An older horse has its saddle and armour in its data.
   horse: ['body', 'saddle']
 }
+// 1.21.5 is the first with a saddle for undead horses (`ModelLayers.ZOMBIE_HORSE_SADDLE`), and 1.21.11
+// the first with armour (`UNDEAD_HORSE_ARMOR`).
 export const draws = (type, slot, protocol) => {
   if (type === 'wolf') return protocol >= 766
+  if (type === 'skeleton_horse' || type === 'zombie_horse') return protocol >= (slot === 'body' ? 774 : 770)
   return (DRAWN[type] ?? []).includes(slot)
 }
 

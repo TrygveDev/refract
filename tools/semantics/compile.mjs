@@ -242,7 +242,8 @@ for (const [p, v] of entityData(sources, readRaw, readOld, problems)) {
 }
 // From 1.14 on minecraft-data has every type's box.
 for (const { protocol: p } of sources.filter(s => s.protocol < 477)) {
-  const boxes = oldBoxes(p, JSON.parse(fs.readFileSync(path.join(raw, `${p}.sizes.json`))), readOld(p))
+  // 1.13 has a register of entities that Facts.java reads, the ones before it have not.
+  const boxes = oldBoxes(p, JSON.parse(fs.readFileSync(path.join(raw, `${p}.sizes.json`))), p < 393 ? readOld(p) : readRaw(p).entities)
   for (const [type, box] of Object.entries(boxes)) changed('boxes', type, p, box)
 }
 const lines = t => '{\n' + Object.entries(t).sort(([a], [b]) => a < b ? -1 : 1).map(([n, v]) => `    ${JSON.stringify(n)}: ${JSON.stringify(v)}`).join(',\n') + '\n  }'
