@@ -587,6 +587,7 @@ with the thirteen stages from `storage` on.
 | `pockets` | Armor and the off hand by click, shift click and the swap key; dragging, collecting and throwing in the player's own window; items picked up with a chest open and with a full inventory. |
 | `bundle` | A bundle in the player's own window takes in stone and logs, gives them back on a right click, also from the cursor, and keeps what it holds as it is moved. |
 | `shelves` | Books go into all six spots of a chiselled bookshelf and out again, six kinds of item into a decorated pot that is then broken, and stacks are swapped on the three spots of a shelf, one at a time and all at once with power. On a version without the block the bot uses the item in hand as well, as that game does. Nothing is lost, doubled, thrown or eaten. |
+| `used-once` | 28 blocks that an older client has as another one are clicked with a pearl, a lava or water bucket, a snowball, a bow or food in the hand: once as a click that ends there, and once as the older game does it, which goes on and uses the item too. The player and the block are the same afterwards. Where a block takes no click, the item works. The same with a pearl in the other hand, and with mobs that take an item: an allay, an axolotl, a tadpole, a goat and a happy ghast. |
 
 A stage fails with the exact difference, and every fault the plugin logged during it is a failure too.
 Then the failed stages run once more with the plugin's [packet trace](DEBUG.md#the-trace) on, under

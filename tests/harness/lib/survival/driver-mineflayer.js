@@ -324,7 +324,29 @@ export class MineflayerDriver {
   }
 
   /** Uses the held item on nothing. */
-  useItem () { this.bot.activateItem() }
+  useItem () {
+    this.placeBeforeUse()
+    this.bot.activateItem()
+  }
+
+  /** From 1.17 to 1.20.6 the game says where the player is and looks before each use (`MultiPlayerGameMode.useItem`). */
+  placeBeforeUse () {
+    if (this.protocol < 755 || this.protocol > 766) return
+    const { position: { x, y, z }, yaw, pitch, onGround } = this.bot.entity
+    this.write('position_look', { x, y, z, yaw: 180 - yaw * 180 / Math.PI, pitch: -pitch * 180 / Math.PI, onGround })
+  }
+
+  /** What the game goes on with when the main hand did nothing: the other hand on the block, and then by itself. */
+  useOtherHand (pos, face) {
+    const [x, z] = [0.5, face === 2 ? 0 : 0.5]
+    const unit = this.protocol < 315 ? 16 : 1
+    this.write('block_place', {
+      location: this.toClient(pos), direction: face, hand: 1, cursorX: x * unit, cursorY: 0.5 * unit, cursorZ: z * unit,
+      insideBlock: false, worldBorderHit: false, sequence: this.sequence()
+    })
+    this.placeBeforeUse()
+    this.write('use_item', { hand: 1, sequence: this.sequence(), rotation: { x: 0, y: 0 } })
+  }
 
   /** Lets go of the use button. */
   letGo () { this.bot.deactivateItem() }
@@ -345,6 +367,9 @@ export class MineflayerDriver {
       .map(e => ({ id: e.id, d: e.position.distanceTo(at) })).filter(e => e.d < within).sort((a, b) => a.d - b.d)
     return near[0]?.id ?? null
   }
+
+  /** What the client has entity `id` as. */
+  mobName (id) { return entityName(this.bot.entities[id]?.name) }
 
   async useEntity (id, sneaking = false) {
     // As mineflayer's activateEntity, which always says that nobody sneaks. 1.16 and newer say it in this packet.

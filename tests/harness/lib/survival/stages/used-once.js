@@ -2,6 +2,7 @@
 // know that a block takes clicks when it is shown another one there. Its own game goes on and uses the
 // item too, in the same tick. Each block is clicked twice, once without that and once with it, and the player, the block
 // and the place in front of it have to be the same afterwards. Where the block takes no click, the item has to work.
+// The same with an item in the other hand, and with mobs that take one.
 import { at, spot } from '../context.js'
 
 const LECTERN = '{Page:0,Book:{id:"minecraft:written_book",count:1,components:{"minecraft:written_book_content":{title:{raw:"Tale"},author:"Someone",pages:[{raw:"one"}]}}}}'
@@ -33,8 +34,20 @@ const BLOCKS = [
   ['composter[level=8]', CORE, []],
   ['campfire[facing=north]', ['beef'], ['ender_pearl']],
   ['beehive[facing=north,honey_level=5]', [], ['ender_pearl']],
+  ['respawn_anchor[charges=1]', CORE, []],
+  ['candle_cake', CORE, []],
   ['copper_bulb', [], ['ender_pearl', 'snowball']],
   ['chiseled_copper', [], ['ender_pearl']]
+]
+/** Blocks that take a click with an empty hand, clicked with something in the other one. */
+const EMPTY_HANDED = ['oak_shelf[facing=north]{Items:[{Slot:0b,id:"minecraft:egg",count:4},{Slot:1b,id:"minecraft:egg",count:4},{Slot:2b,id:"minecraft:egg",count:4}]}', 'bell[attachment=floor,facing=north]', 'copper_golem_statue[facing=north]']
+/** `[mob, item it takes, what the client has it as if its own game takes the click too]`. */
+const MOBS = [
+  ['allay', 'ender_pearl'],
+  ['axolotl', 'water_bucket', /cod|salmon|fish/],
+  ['tadpole', 'water_bucket', /cod|salmon|fish/],
+  ['goat', 'bucket', /cow/],
+  ['happy_ghast', 'snowball']
 ]
 /** How long the button stays down: a bow has to be drawn, and food eaten. */
 const HELD = { bow: 700, golden_apple: 1900 }
@@ -101,6 +114,49 @@ export default {
         await click(block, above, item, true)
         if (await server.count(item) !== 4) { row.wrong.push(item); ctx.problem(`${name}, shown as ${shown}, takes no click, and yet ${item} isn't used: ${await server.count(item)} of 5 left`) }
       }
+    }
+
+    for (const block of ctx.protocol < 107 ? [] : EMPTY_HANDED) {
+      const name = block.replace(/[[{].*$/, '')
+      const shown = (await reset(block))?.name
+      if (!shown || shown === name || STOPS.test(shown)) continue
+      const left = []
+      for (const both of [false, true]) {
+        if (!await reset(block)) break
+        await ctx.give(45, 'ender_pearl', 5)
+        await client.select(0)
+        await client.use(pos, 2)
+        if (both) client.useOtherHand(pos, 2)
+        await ctx.idle(450)
+        left.push(await picture())
+      }
+      seen[`${name}, other hand`] = left[0] === left[1] ? 'right' : 'wrong'
+      if (left[0] !== left[1]) ctx.problem(`${name}, shown as ${shown}, with a pearl in the other hand: one click leaves ${left[1]}, not ${left[0]}`)
+    }
+
+    const meet = async (mob, item, again) => {
+      await reset('air')
+      await ctx.give(36, item, /bucket/.test(item) ? 1 : 5)
+      await client.select(0)
+      const [x, y, z] = [pos.x + 0.5, pos.y, pos.z + 0.5]
+      await server.ask(`summon minecraft:${mob} ${x} ${y} ${z} {NoAI:1b,Silent:1b,PersistenceRequired:1b}`)
+      const id = await ctx.until(() => client.entityAt({ x, y, z }, 3), 3000)
+      if (!id) { ctx.problem(`${mob} never reached the client`); return null }
+      const shown = client.mobName(id)
+      await client.useEntity(id)
+      if (again) client.useItem()
+      // Milk that the player never asked to drink takes a second and a half.
+      await ctx.idle(item === 'bucket' ? 2200 : 450)
+      const there = (await server.ask(`execute if entity @e[type=minecraft:${mob}]`)).join(' ')
+      return { shown, left: JSON.stringify({ player: (await server.inventory()).map(s => s && `${s.count} ${s.name}`).filter(Boolean), mob: /passed/.test(there) }) }
+    }
+    for (const [mob, item, takes] of MOBS) {
+      const once = await meet(mob, item, false)
+      if (!once) continue
+      if (once.shown === mob || takes?.test(once.shown)) { seen[mob] = `${once.shown}, which takes the click there too`; continue }
+      const both = await meet(mob, item, true)
+      seen[mob] = { shown: once.shown, wrong: once.left === both?.left ? [] : [item] }
+      if (once.left !== both?.left) ctx.problem(`${mob}, shown as ${once.shown}, with ${item}: one click leaves ${both?.left}, not ${once.left}`)
     }
     await reset('air').catch(() => {})
     await server.ask(`effect clear ${ctx.username}`)
