@@ -216,7 +216,7 @@ test('a block built of parts is as good as a whole one when no side has a gap', 
     deep: plane([8, 0, 1], [16, 16, 1], 'north'),
     away: plane([8, 0, 0], [16, 16, 0], 'south'),
     holed: { ...plane([8, 0, 0], [16, 16, 0], 'north'), textures: { all: 'block/b' } }
-  }, { a: picture([255, 255], [255, 255]), b: picture([255, 0], [255, 255]) })
+  }, { a: picture([255, 255], [255, 255]), b: picture([0, 255], [255, 255]) })
   const whole = (names, turn = {}) => shapeOf(jar, names.map(name => ({ model: `block/${name}`, ...turn }))).wrapped
   assert.ok(north && whole(['body', 'left', 'right']) && whole(['body', 'left', 'right'], { y: 90 }))
   for (const last of ['left', 'deep', 'away', 'holed']) assert.equal(whole(['body', 'left', last]), false, last)
