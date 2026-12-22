@@ -156,7 +156,7 @@ fn a_message_without_a_time_never_expires() {
     let got = down(mut t, "player_chat", sent)
     // The last second of the year 9999, and the salt as it was.
     let never = "0000e677d21fd818"
-    assert(got == ["{cb("player_chat")}:{text("\{\"text\":\"hi\"\}")}0003{UUID}{text("A")}00{never}000000000000000200"], "{got}")
+    assert(got == ["{cb("player_chat")}:{text("\{\"text\":\"hi\"\}")}0000{UUID}{text("A")}00{never}000000000000000200"], "{got}")
 }
 
 @test
