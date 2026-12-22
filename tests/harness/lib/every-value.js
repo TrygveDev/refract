@@ -1,5 +1,6 @@
 // Every packet of the newest version with every value its game has for each field, one at a time: what a server
 // could send a player in play. `tools/texts` holds what a client gets of it to the client's own game.
+import { generateKeyPairSync } from 'node:crypto'
 import { createRequire } from 'node:module'
 import { casesFor } from './semantic-cases.js'
 import { meaningOf } from './semantic-fields.js'
@@ -91,11 +92,15 @@ const ONLY = [
   ['declare_recipes', /^stoneCutterRecipes\[\]\.slotDisplay\.type$/, v => [[...registry('slot_display', v.protocol)].find(([, name]) => /item_stack$/.test(name))[0]]]
 ]
 
+/** The key a player's chat is signed with, which the game takes apart as it reads it. */
+const KEY = generateKeyPairSync('rsa', { modulusLength: 2048 }).publicKey.export({ type: 'spki', format: 'der' })
+
 /** Every value to try at a place, plain one first, or null for the schema's own. */
 export function valuesAt (version, packet) {
   return (path, type) => {
     const only = ONLY.find(([name, where]) => name === packet && where.test(path))
     if (only) return only[2](version)
+    if (type === 'buffer') return /publicKey\.keyBytes$/.test(path) ? [KEY] : null
     const component = /<([a-z_/]+)>[^<]*$/.exec(path)?.[1]
     const at = /[nN]bt$/.test(type) && WRITTEN_AT.find(([where]) => where.test(path))
     if (at) return at[1]()
