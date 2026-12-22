@@ -44,12 +44,16 @@ Bots play 17 checks in survival against Calcite 26.4.1, without latency. [TESTIN
 | Client | Passed | Still owed |
 |---|---:|---|
 | 1.8.9 | 16 | none: it has no recipe book |
-| 1.12.2, 1.13.2, 1.14.4 | 17 | none |
-| 1.15.2 | 13 | `smithing`, `stonecutter`, `bundle`, `recipe-book` |
-| 1.16.5, 1.18.2 | 17 | none |
-| 1.19.3 | 9 | `crafting`, `furnaces`, `brewing`, `anvil`, `enchanting`, `trading`, `closing`, `pockets` |
-| 1.20.1, 1.21.1 | 17 | none |
+| 1.12.2, 1.13.2, 1.14.4, 1.15.2, 1.16.5, 1.18.2, 1.20.1, 1.21.1 | 17 | none |
+| 1.19.3, 1.20.4 | 9 | `crafting`, `furnaces`, `brewing`, `anvil`, `enchanting`, `trading`, `closing`, `pockets` |
 | 1.21.4, 26.4.1 | 13 | `smithing`, `stonecutter`, `bundle`, `recipe-book` |
 
-The versions in between go through the same steps, but nobody has played these checks on them. Shelves, chiselled bookshelves and
-decorated pots, which take items without a window, have no check yet.
+So four versions are owed some: 1.19.3, 1.20.4, 1.21.4 and 26.4.1. The others in between go through the same steps, but nobody has
+played these checks on them.
+
+## Blocks that take items without a window
+
+Decorated pots before 1.19.4, chiselled bookshelves before 1.20 and shelves before 1.21.9 are shown as a plain block. Putting items in and taking them out works,
+also in the right one of a bookshelf's six spots. But the player's own game doesn't know that the block took the click, and
+**uses the held item as well**: a pearl put in a pot is followed by one that is thrown, and a lava bucket taken off a shelf is poured
+out. *Seen* in Mojang's 1.8.9, 1.12.2, 1.18.2 and 1.21.4. Only the server can tell, so Calcite is getting a switch for it.
