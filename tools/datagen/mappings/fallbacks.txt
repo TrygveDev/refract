@@ -427,7 +427,7 @@ fallback item breeze_rod -> blaze_rod
 fallback item wind_charge -> experience_bottle -- thrown, and 64 to a slot; a fire charge sets the ground on fire
 fallback item ominous_trial_key | trial_key -> name_tag
 fallback item ominous_bottle -> honey_bottle | potion -- drunk, not thrown
-fallback item wolf_armor -> leather_horse_armor | iron_horse_armor
+fallback item wolf_armor -> iron_horse_armor -- the game colors leather
 fallback item armadillo_scute | turtle_scute | scute -> leather
 fallback item crossbow -> bow
 fallback item trident -> iron_sword
