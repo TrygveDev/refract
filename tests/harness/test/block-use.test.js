@@ -2,7 +2,7 @@ import assert from 'node:assert/strict'
 import test from 'node:test'
 import { aim, middle } from '../lib/block-use/aim.js'
 import { compareUse, differing, metAhead, withoutChance } from '../lib/block-use/compare.js'
-import { blocks, placing } from '../lib/block-use/plan.js'
+import { blocks, nothingToHit, placing } from '../lib/block-use/plan.js'
 import { settled, setup, turned } from '../lib/block-use/run.js'
 
 const FULL = [[0, 0, 0, 16, 16, 16]]
@@ -117,4 +117,10 @@ test('what a fire or a dragon egg does by chance is no difference', () => {
   assert.notDeepEqual(...withoutChance(key, { '-1,0,0': 'fire[age=0,up=false]' }, { '-1,0,0': 'stone' }))
   assert.deepEqual(...withoutChance('use dragon_egg|stone', { '0,0,0': 'air' }, { '0,0,0': 'air', '-2,1,3': 'dragon_egg' }))
   assert.notDeepEqual(...withoutChance('use dragon_egg|stone', { '0,0,0': 'air' }, {}))
+})
+
+test('a version clicks only what its players can aim at', () => {
+  assert.ok(nothingToHit(340, 'kelp') && !nothingToHit(393, 'kelp'))
+  assert.ok(nothingToHit(578, 'soul_fire') && !nothingToHit(735, 'soul_fire'))
+  assert.ok(!nothingToHit(47, 'campfire') && !nothingToHit(47, 'fire_coral'))
 })

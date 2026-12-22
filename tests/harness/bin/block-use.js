@@ -7,7 +7,7 @@ import { cli, run } from '../lib/cli.js'
 import { cacheRoot, repoRoot } from '../lib/paths.js'
 import { taskFrom } from '../lib/ports.js'
 import { gameVersionOf, toProtocol } from '../lib/versions.js'
-import { HELD, blocks, placing } from '../lib/block-use/plan.js'
+import { HELD, blocks, nothingToHit, placing } from '../lib/block-use/plan.js'
 import { compareUse, differing, met, metAhead, sorted } from '../lib/block-use/compare.js'
 import { readFacts, runBlockUse } from '../lib/block-use/run.js'
 
@@ -53,7 +53,7 @@ run(async () => {
     for (const kind of ['place', 'water']) {
       if (what.includes(kind)) rounds.push(...placing().filter(c => only.test(c.item)).map(c => ({ kind: 'place', ...c, water: kind === 'water' })))
     }
-    const every = blocks().filter(b => only.test(b.block))
+    const every = blocks().filter(b => only.test(b.block) && !nothingToHit(protocol, b.block))
     for (const held of HELD) {
       if (!what.includes(held ? 'tools' : 'hand')) continue
       // With something in the hand only what does something for 26.4.1 is worth the time.
@@ -73,7 +73,7 @@ run(async () => {
         const same = !before?.changes || JSON.stringify([sorted(before.changes), before.left, before.spent, before.window, before.heard]) === JSON.stringify([sorted(r.changes), r.left, r.click?.spent, r.click?.window, r.click?.heard])
         known[key] = {
           changes: sorted(r.changes), again: r.clicks && met(r.clicks.again), met: r.click && metAhead(r), left: r.left, spent: r.click?.spent, window: r.click?.window, heard: r.click?.heard, start: r.start,
-          acts: !!(r.changes && Object.keys(r.changes).length) || r.click?.window || undefined, varies: !same || before?.varies || undefined
+          acts: !!(r.changes && Object.keys(r.changes).length) || r.click?.window || before?.acts || undefined, varies: !same || before?.varies || undefined
         }
       }
       fs.writeFileSync(values.reference, JSON.stringify(known))

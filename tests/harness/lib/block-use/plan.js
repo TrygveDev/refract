@@ -60,3 +60,8 @@ export function blocks () {
     return wants.map(state => ({ block: b.name, state }))
   })
 }
+
+/** Whether a version's players have nothing there to aim at: water plants are water before 1.13, and nobody aims at a fire before 1.16. */
+export const nothingToHit = (protocol, block) => protocol < 393
+  ? /^(?:kelp|kelp_plant|seagrass|tall_seagrass|sea_pickle|fire|soul_fire)$/.test(block)
+  : protocol < 735 && /^(?:soul_)?fire$/.test(block)
