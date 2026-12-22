@@ -285,6 +285,8 @@ export class ModernDriver {
   }
 
   useItem () { this.send('use_item', { hand: 'main_hand', sequence: ++this.serial, rotation: { x: this.at.yaw, y: this.at.pitch } }) }
+  /** Lets go of the use button. */
+  letGo () { this.action(digStatus(this.protocol).letGo, { x: 0, y: 0, z: 0 }, 0) }
   swapHands () { this.action(digStatus(this.protocol).swap, { x: 0, y: 0, z: 0 }, 0) }
 
   async use (pos, face = 1) {
@@ -377,8 +379,8 @@ export class ModernDriver {
 /** The numbers of the player actions. 26.3 put one in after the first (docs/steps/notes/s776_777.md). */
 export function digStatus (protocol) {
   return protocol >= 777
-    ? { start: 0, abort: 2, stop: 3, dropAll: 4, drop: 5, swap: protocol >= 778 ? 8 : 7 }
-    : { start: 0, abort: 1, stop: 2, dropAll: 3, drop: 4, swap: 6 }
+    ? { start: 0, abort: 2, stop: 3, dropAll: 4, drop: 5, letGo: 6, swap: protocol >= 778 ? 8 : 7 }
+    : { start: 0, abort: 1, stop: 2, dropAll: 3, drop: 4, letGo: 5, swap: 6 }
 }
 
 // A synced position is a point, or in the newest version a path whose last point counts.

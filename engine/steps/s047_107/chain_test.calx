@@ -290,3 +290,52 @@ fn slots_of_the_stored_inventory_reach_window_zero() ! Error {
     _ = t.clientbound(0x16, from_hex("fe0027 012a01000000"), mut out)
     client(out, 0x2f, "000005 012a01000000")
 }
+
+@test
+fn the_button_is_let_go_when_the_client_stops_using_a_stand_in() ! Error {
+    // What the client sends, a use of an item in the air by its ID and damage or a tick (`flying`), and
+    // the server's word that the player (entity 1) uses something. The tick at which the server hears that
+    // the button is up, or -1.
+    let compass = "8:ffffffffffffffffff0159010000000000 00".replace(" ", "")
+    let bow = "8:ffffffffffffffffff0105010000000000 00".replace(" ", "")
+    let on = "S:01050001ff"
+    let off = "S:01050000ff"
+    for (sent, expected) in [
+        // One click, and the server's word comes two ticks later.
+        ("{compass} . . {on} . . . . .", 5),
+        // Held for nine ticks.
+        ("{compass} {on} . . . . {compass} . . . . {compass} . . . . . .", 13),
+        // A slow connection: the word comes after the button is up.
+        ("{compass} . . . . . . . . {on} . .", 9),
+        // Nothing is used, or no longer.
+        ("{compass} . . . . . . .", -1),
+        ("{compass} {on} . . {off} . . . .", -1),
+        // The client says so itself.
+        ("{bow} {on} . . . . . . . .", -1),
+    ] {
+        var t = try translator(107)
+        var out = Output.new()
+        _ = t.clientbound(0x23, from_hex("00000001 00 00 01 14 0764656661756c74 00"), mut out)
+        assert(out.problems.is_empty())
+        var tick = 0
+        var heard = -1
+        for packet in sent.split(" ") {
+            if packet == "." {
+                tick += 1
+                _ = t.serverbound(3, from_hex("01"), mut out)
+                for p in out.to_server {
+                    if p.id == 0x13 {
+                        assert(heard == -1 and to_hex(out.body(p)) == "05000000000000000000")
+                        heard = tick
+                    }
+                }
+            } else if packet.starts_with("S:") {
+                _ = t.clientbound(0x39, from_hex(packet[2..].copy()), mut out)
+            } else {
+                _ = t.serverbound(8, from_hex(packet[2..].copy()), mut out)
+            }
+            assert(out.problems.is_empty())
+        }
+        assert(heard == expected, "{sent}: let go at {heard}")
+    }
+}

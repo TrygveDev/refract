@@ -317,6 +317,9 @@ export class MineflayerDriver {
   /** Uses the held item on nothing. */
   useItem () { this.bot.activateItem() }
 
+  /** Lets go of the use button. */
+  letGo () { this.bot.deactivateItem() }
+
   /** The swap key, from 1.9: what is held goes to the off hand and back. */
   swapHands () { this.action(6, new Vec3(0, 0, 0), 0) }
 
