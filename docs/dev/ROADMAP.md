@@ -181,8 +181,8 @@ out. All *read in the client's files* unless it says otherwise.
 - **A Velocity in online mode**, with real accounts, and the resource packs behind a proxy are not tried
   ([Behind Velocity](TESTING.md#behind-velocity)).
 - **CI** runs no survival session.
-- **The check of online login is older than our texts** on 1.8 to 1.11.2. Since #145 a refused login says so in words there, as those games don't know the key, and `upstream/older-client.mjs` still
-  expects the key. All else passes on 1.8 to 26.3. No workflow runs it: `release-file.yml` plays with `online-mode=false` only, so before a release it has to be run by hand.
+- **No workflow runs the check of online login**: `release-file.yml` plays with `online-mode=false` only, so before a release it has to be run by hand ([BUILDING](BUILDING.md#a-release)).
+  Start: `upstream/check-online.mjs --legacy-online`, which takes the file and a public Calcite.
 - **The round's update test stops the old version before its packs are made**, so it doesn't show that the new one keeps them. *Measured* by hand for 0.2.0 to 0.2.1: all 30 files stayed untouched and
   were ready 1.6 s after the start. Start: `--update-from` in `tests/harness/bin/textures.js`, which should wait for `Newer textures are ready` first.
 - **Scenes not run in Mojang's own client** ([REAL_CLIENTS](REAL_CLIENTS.md)): the scoreboard.
