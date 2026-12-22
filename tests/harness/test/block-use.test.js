@@ -1,0 +1,55 @@
+import assert from 'node:assert/strict'
+import test from 'node:test'
+import { aim, middle } from '../lib/block-use/aim.js'
+import { compareUse } from '../lib/block-use/compare.js'
+import { blocks, placing } from '../lib/block-use/plan.js'
+import { setup } from '../lib/block-use/run.js'
+
+const FULL = [[0, 0, 0, 16, 16, 16]]
+const world = (extra = {}) => p => extra[`${p.x} ${p.y} ${p.z}`] ?? (p.y < 0 ? FULL : [])
+const feet = { x: 0.5, y: 0, z: 0.5 }
+
+test('a click lands on the first outline on its way', () => {
+  const ground = aim(feet, { x: 0.5, y: 0, z: -1.5 }, world())
+  assert.deepEqual([ground.pos, ground.face, ground.cursor], [{ x: 0, y: -1, z: -2 }, 1, { x: 0.5, y: 1, z: 0.5 }])
+  assert.equal(Math.round(Math.abs(ground.yaw)), 180)
+  assert.equal(aim(feet, { x: 0.5, y: 5, z: -9 }, world()), null)
+  // A torch leaves the ground behind it in reach, a full block does not.
+  const high = p => aim(feet, { x: 0.5, y: 0, z: -1.9 }, world({ '0 0 -2': p }))
+  assert.deepEqual([high(FULL).pos.y, high(FULL).face], [0, 3])
+  assert.equal(high([[6, 0, 0, 10, 2, 2]]).pos.y, 0)
+  assert.equal(high([]).pos.y, -1)
+})
+
+test('a click on a low block goes to its top and one on a high block to its front', () => {
+  const at = { x: 0, y: 0, z: -2 }
+  const click = boxes => aim(feet, middle(at, boxes), world({ '0 0 -2': boxes })).face
+  assert.equal(click([[0, 0, 0, 16, 2, 16]]), 1)
+  assert.equal(click(FULL), 3)
+})
+
+test('every block is clicked and every item that places one is placed', () => {
+  const items = placing()
+  assert.ok(items.length > 1100 && items.some(c => c.item === 'cocoa_beans' && c.block === 'cocoa'))
+  assert.ok(!items.some(c => /command_block|barrier/.test(c.item)))
+  const all = new Set(blocks().map(b => b.block))
+  for (const name of ['lantern', 'oak_door', 'golden_dandelion', 'copper_golem_statue']) assert.ok(all.has(name), name)
+})
+
+test('a block is set up whole, facing the player', () => {
+  assert.deepEqual(setup('oak_door', '', 'north'), { low: 'oak_door[facing=south,half=lower]', high: 'oak_door[facing=south,half=upper]' })
+  assert.deepEqual(setup('red_bed', '', 'east'), { low: 'red_bed[facing=east,part=foot]', behind: 'red_bed[facing=east,part=head]' })
+  assert.deepEqual(setup('candle', '[lit=false]', 'west'), { low: 'candle[lit=false]' })
+})
+
+test('a case is compared by what became of the blocks', () => {
+  const want = { changes: { '0,0,-2': 'stone' }, left: 9 }
+  const click = { hit: '0,-1,-2 1 0.50,1.00,0.50', answered: true }
+  const kinds = (reference, result) => compareUse({ a: reference }, { a: result }).rows.map(r => r.kind)
+  assert.deepEqual(kinds(want, { changes: { '0,0,-2': 'stone' }, left: 9, click }), [])
+  assert.deepEqual(kinds(want, { changes: {}, left: 10, click }), ['nothing happens'])
+  assert.deepEqual(kinds(want, { changes: { '0,0,-2': 'dirt' }, left: 9, click }), ['another block'])
+  assert.deepEqual(kinds(want, { changes: { '0,0,-3': 'stone' }, left: 9, click }), ['other places'])
+  assert.deepEqual(kinds(want, { changes: { '0,0,-2': 'stone' }, left: 8, click: { ...click, answered: false } }), ['no answer for the client\'s guess', 'another count left'])
+  assert.deepEqual(kinds({ ...want, varies: true }, { changes: {}, left: 9, click }), [])
+})

@@ -898,6 +898,29 @@ node tests/harness/bin/semantics.js 404 --packet boss_bar  # one step, by its lo
 It is a tool for the person who works on a step, not a check. Many of its lines are right: the values are made up, so handlers refuse
 some, and a changed number is often the point of the step. Read the ones about your packet.
 
+## Placing and using every block
+
+The survival suite plays with chosen blocks. This one goes through all of them: players of an old version
+place every item that places a block (on the ground, on two walls, under a ceiling, on itself and at their
+feet) and click every block with an empty hand and with the items that do something to it. A 26.4.1 client
+looks on and says what became of the blocks, and that is compared with the same clicks by a 26.4.1 player.
+
+Each click goes where that version's own client would send it: along the line from the eye to the first outline
+it meets, with the outlines of the blocks it is shown. Those come from Mojang's servers
+([tools/blocks](../../tools/blocks/README.md)) and are not in the repository.
+
+```sh
+cd tests/harness
+# What 26.4.1 does. Twice, so what depends on chance is known and left out.
+node bin/block-use.js --task <name> --facts <folders> --reference <file> --clients 26.4.1
+node bin/block-use.js --task <name> --facts <folders> --reference <file> --clients 26.4.1
+node bin/block-use.js --task <name> --facts <folders> --reference <file> --clients 1.8.9,1.12.2,1.16.5
+```
+
+`--what place`, `water`, `hand` or `tools` plays one part, and `--only <regex>` some blocks. The bots don't guess
+ahead as a client does. Instead each click is checked for the server's word on the two places a client may have
+changed by itself, and a click without it is a block that stays wrong.
+
 ## Real-client checks
 
 [Real clients in CI](REAL_CLIENTS.md) runs Mojang's own client for any version, unattended, and gives
