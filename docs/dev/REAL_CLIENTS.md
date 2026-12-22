@@ -60,10 +60,24 @@ sulfur and leaf litter with newer tools, places three newer blocks, empties a ch
 cow, dies and comes back, goes through a portal, leaves by the game's menu, joins again from the server list, and plays on.
 
 The server is asked what came of each part. The run also fails when the connection is lost, when Refract reports a packet it couldn't translate, and on any error
-in the client's log but those a client without an account always has (`ITS_OWN` in `lib/real-client/logs.js`). `sheet-1.png` and so on in `shots/` hold all pictures of a visit, nine
-on each, so all of a version can be read in a minute. That still has to be done: a stand-in in the wrong color fails nothing.
+in the client's log but those a client without an account always has (`ITS_OWN` in `lib/real-client/logs.js`). It says what went wrong, not why: with nothing set up there is no trace. Play the same part as a scene with the usual settings for that.
 
-It says what went wrong, not why: with nothing set up there is no trace. Play the same part as a scene with the usual settings for that.
+#### What the pictures are compared with
+
+Blocks and items look the same in every visit of a version, to the pixel. So 22 places in nine of the pictures are compared with what somebody has seen there before and found right: the blocks that are
+broken and placed, and the items in the hotbar, the chest and the crafting table. `tests/harness/looks.json` has them, nine colors a place, each the mean of a ninth of it. That is far too coarse to
+see a texture in. The check fails when one of the nine is more than 7 of 255 away from what it was. Two visits of the same version were 5 apart at most in three runs of all 52, a copper axe and a copper pickaxe are 26 apart, and a block that wasn't placed more than 50.
+A picture that doesn't fit is taken again for eight seconds, because a game on a busy machine draws late. Where nothing is recorded yet, it is taken until two in a row are alike. `lateMs` in the notes says how long the last one took.
+
+**The rest a person has to look at**, because it moves or is never the same twice: mobs, the world, the Nether, the sky, chat, menus, and what the player holds. `summary.md` names those pictures, and `sheet-1.png` and `sheet-2.png`
+in `shots/` hold them, nine on each.
+
+When a look changes on purpose, or for a new version, look at the pictures in `shots/` and record them. Versions of which another part failed are left as they are:
+
+```sh
+gh run download <id> -D out
+node tests/harness/bin/looks.js out/client-*/*/refract/report.json
+```
 
 ### All 52 before a release
 
@@ -78,8 +92,8 @@ gh workflow run real-client.yml -f versions=all -f scenario=tour -f control=fals
   Calcite comes [from the cache](CI.md#caches). Only a branch that moves the commit in `plugin/get-sdk.sh` builds it itself, once, in about five minutes.
 - **Read the table** on each run's page (`gh run view <id>`). Green means that every part of the visit was done, the connection held, no packet
   was lost and the client logged no error.
-- **Look at the sheets.** One line downloads a run: `gh run download <id> -D out`. The pictures are `out/client-<version>/<version>/refract/shots/sheet-*.png`. What to look for: newer blocks and items as
-  in the table in [plugin/README.md](../../plugin/README.md#what-your-players-see), nothing purple and black, a chest and a crafting grid with the right things in them, the world and the hotbar still there after death, the portal and the second join.
+- **Look at the sheets.** One line downloads a run: `gh run download <id> -D out`. The pictures are `out/client-<version>/<version>/refract/shots/sheet-*.png`. What to look for: nothing purple and black,
+  no hole in the world, the cow and the golem's stand-in, the inventory, and the world and the hotbar still there after death, the portal and the second join.
 - **A red one**: its `summary.md` says which part, and `client.log` and `server.log` lie beside it. Play that version once more before you call it a fault, with `-f versions=<version>`.
   If it says the client never started or a download failed, it says nothing about Refract. A lost connection is a reason to hold the release back.
 - **Record it**: `node tests/harness/bin/compatibility.js out/client-*/*/refract/report.json` writes the column "Mojang's own game" of [COMPATIBILITY](../COMPATIBILITY.md), passed and failed.
@@ -99,7 +113,7 @@ A scene is a JSON object. Every part is optional, and they are played in this or
 | `subtitles` | `true` to have the client write the sounds it plays in the corner, as its own setting does (1.9 and newer). That is how to see on a picture what a player hears. |
 | `commands` | Server commands, in 26.4.1's syntax and without the slash. `{player}` is the player's name. |
 | `gallery` | Versions, such as `["1.16.5", "1.21.1"]`: every block the pack for that version shows, 63 a picture, and then the real blocks that lent them a state. A game that is in the list shows its own pack's only, and any other shows them all, so with 26.4.1 beside them in `versions` you see what they should look like. `bin/compare-gallery.js` compares the two. |
-| `clicks` | Versions, as for `gallery`: every block the pack shows that isn't a whole one, up to four places of it on each kind of block it goes as. The player points at the middle of what the newest game has there and clicks once in creative mode, which breaks whatever the game takes that to be. The check names each block a click went past. With 26.4.1 beside them in `versions` you see that the test itself points right. |
+| `clicks` | Versions, as for `gallery`: every block the pack shows that isn't a whole one, up to four places of it on each kind of block it goes as. The player points at the middle of what the newest game has there and clicks once in creative mode, which breaks whatever the game takes that to be. Only that block may be gone after it, and none of the stone around it: a block falls too when the stone it hangs on is dug. The check names each block a click went past. With 26.4.1 beside them in `versions` you see that the test itself points right. |
 | `entities` | `"all"` for every entity of the newest game, some 40 pictures: mobs from small to large, then boats and minecarts, then the rest. `"babies"` for every mob that has young ones. Or an entity, with data if you like: `"salmon{type:\"small\"}"`. What was asked for one by one shares its pictures. The names stand in `report.json`, from left to right, and the check fails if the server has one of them no longer. An entity the client's game lacks is seen as its stand-in, so put 26.4.1 beside the others in `versions`. `tests/harness/scenes/entities.json` asks for `all` and `babies`. `entity-looks.json` beside it has 64 colours, breeds, poses and things worn, and then a blow to a cow. |
 | `blocks` | Block names, with states if you like (`oak_log[axis=x]`). Seven a picture, in a row on `on` (default `grass_block`). |
 | `items` | Items, with components if you like. Put in a chest that the player opens, 27 a picture. `"newer"` stands for every item that version lacks, and `"newer 1.14.4"` for every item 1.14.4 lacks, which is how to see on the newest game what they should look like. With `"names": true` there is also a picture of each item's tooltip. |

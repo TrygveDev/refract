@@ -332,6 +332,9 @@ clean leave fails the run. Use the separate schema validator to check packet lay
 the given one on. That is for GitHub's machines, where 13 versions take under three minutes instead of eight. Most of a session is waiting: 20 seconds of it
 for a keep-alive. On your own machine leave it at one while others work there.
 
+These bots say no when Refract offers them its pack, so the newer blocks stay the stand-ins the stages know. An offer has to be answered: whoever joins while the packs are made waits
+for theirs, and gets no world for 30 seconds if they say nothing. To play with a pack, see [below](#playing-with-the-resource-packs).
+
 Before a test server stops it says how long Refract's calls took (`/profile plugins`): how many, the mean and the slowest, in
 the report as `profile`. Calcite takes a call for a fault when it takes too long ([CALCITE_LIMITS](CALCITE_LIMITS.md)), and `--budget 10` makes that
 10 ms, to see how near a change comes. The slowest call includes the plugin's own start.
@@ -531,6 +534,11 @@ of how many of an item go in a slot.
 | sorting | 1086 / 1143 / 1045 | 0 |
 
 With 100 ms there and back it was at most 176 ms, and most kinds never did it.
+
+From 1.21.5 on only stand-ins did it, for which there is the kind "sorting stand-ins": six stacks of items these versions lack.
+With 200 ms there and back an older picture stood for 1450 ms on 1.21.8 and 1252 ms on 1.21.11 (run 51065827532). With `engine/checksums.calx` none ever does (run 51065081087).
+`calx test engine/checksums.calx` compares the checksums with 17 the 26.4.1 jar made, and `calx test engine/steps/stand_in_test.calx` clicks on every item a client
+from 1.17.1 to 26.3 has a stand-in for. `tests/harness/scenes/quick-stand-ins.json` shows it in Mojang's own client.
 
 What a player sees is in `tests/harness/scenes/quick-clicks.json`, for [Mojang's own client](REAL_CLIENTS.md): four stacks sorted with eight clicks, a picture after each,
 with 100 ms each way. Without (run 51014371823) the window of 1.8.9 jumped back between the clicks and the dirt ended in the wrong slot, and 1.16.5 swallowed the last click.
@@ -748,8 +756,8 @@ npm run survival -- --task <name> --clients 47 --stages teleport --latency 100
 
 Until the fix of 2026-12-21 the first left a ghost stack on the cursor in six to nine tries out of nine
 on 1.8.9 to 1.16.5, and the default (no latency, 30 ms between clicks) in three to seven.
-`--click-tries` sets the number of tries. Judge a change to clicks by the first command, and by `steady-clicks` with 100 and 200 ms: up to 1.16.5
-no older picture may show at all.
+`--click-tries` sets the number of tries. Judge a change to clicks by the first command, and by `steady-clicks` with 100 and 200 ms: no older picture may show at all,
+but for a filled bundle from 1.17 on.
 
 ### Commands of other plugins
 
@@ -1013,6 +1021,18 @@ node tests/harness/bin/tags.js build/xlate
 node tests/harness/bin/tags.js build/xlate 754 1.17.1
 ```
 
+The statistics sweep sends a count for everything 26.4.1 counts, 10,145 things and each count another number, to every client. A client
+keeps one count for each thing, the last it gets, so the count of a newer block under its stand-in's name would hide the
+stand-in's own. Until 22 December 2026 that happened from 1.13 to 1.21.10: a player with 5,000 oak planks and 3 of pale oak could read either.
+The sweep fails when a client is told a count twice, under another thing's name, or not at all though it has the thing.
+What the client lacks is left out (`engine/types/stats.calx`). Before 1.13 the variants of a block are one count, and the sweep sees
+only that none comes twice; the sum is unit-tested in `engine/steps/s340_393/entry_test.calx`.
+
+```sh
+node tests/harness/bin/statistics.js build/xlate
+node tests/harness/bin/statistics.js build/xlate 1.16.5 1.20.4
+```
+
 The command sweep sends every argument a command of 26.4.1 can have to every client from 1.13 on: all 63 parsers with each form
 of what follows them, with and without suggestions, at the end of a command and before another word. It reads the result as
 strictly as the game does (`lib/survival/command-tree.js`). A client that meets a parser it lacks, or from 1.19.3 to 26.3 a
@@ -1241,7 +1261,8 @@ passed the scan on all 52 protocols. A concurrent encrypted run lost protocol
 ## What can't be tested automatically
 
 - **Real accounts.** `upstream/check-online.mjs` uses a local session service. Its
-  responses do not establish that a real Mojang account can join.
+  responses do not establish that a real Mojang account can join. With `--secure-chat` it also has a chat key for each
+  bot, made for the run, and the server asks for signed chat as it does by default.
 - **What a real client does with a packet.** `validate` checks layout; the bot checks what
   mineflayer understands. Neither renders the world, plays sounds, runs the client's own
   prediction or checks that a translated block looks right. Rendering, particles, sounds,
@@ -1363,10 +1384,13 @@ didn't:
 | Blocks | `engine/mappings/mappings.bin`, and `blocks` in `tools/textures/made.json`: those the pack shows, and those that look right already. 1.8 without the pack, as it is off there |
 | Items | "Not in that game" in [ITEMS](../ITEMS.md), and `items` in `made.json` |
 | Mobs, sounds | "Itself" in [ENTITIES](../ENTITIES.md), "The same recordings" in [SOUNDS](../SOUNDS.md) |
+| Use: blocks | [BLOCKS](../BLOCKS.md), which the same script writes: the shape and hardness of every version's blocks (`tools/blocks/shapes.bin`), what each block goes as (`mappings.bin` and `engine/textures/alike.calx`) and what the pack shows (`engine/gen/looks.bin`) |
 | Use: items | "Used alike" in ITEMS |
 | Use: windows | The two lists at the top of [WINDOWS](../WINDOWS.md), which are written by hand. ▸ comes from its table of what bots have played |
 
 **What works differently** is `docs/what-differs.json`, one line for each thing a player notices: `up_to` is the newest version it goes for, `from` the oldest
 if that isn't 1.8, `how` one of `measured`, `read in code` and `its own game`, and `readme` is for the few that the README has room for. Write `what` as part of a sentence.
+A sentence about blocks can name one and what it does, such as `"while": "touch candle"` (the words are in
+`tests/harness/lib/block-acts.js`). The script then stops when the tables no longer say so for just those versions.
 Who mends something changes or takes out its line in the same pull request and runs the script again. While the last release still has the fault, the line says so:
 "with Refract 0.2.0 ...". It goes when the next one is out.
