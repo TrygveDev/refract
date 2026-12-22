@@ -2,6 +2,7 @@
 // Refract on a Calcite server with a real Velocity in front of it.
 import fs from 'node:fs'
 import path from 'node:path'
+import { randomBytes } from 'node:crypto'
 import { cli, run, writeJson } from '../lib/cli.js'
 import { runBot } from '../lib/bot.js'
 import { runModernBot } from '../lib/modern-bot.js'
@@ -10,6 +11,7 @@ import { leftCleanly, translationFaults } from '../lib/e2e.js'
 import { portsFor, taskFrom } from '../lib/ports.js'
 import { cacheRoot, repoRoot } from '../lib/paths.js'
 import { relay, startVelocity, VELOCITY } from '../lib/velocity.js'
+import { consoleLiftFor } from '../lib/lift.js'
 import { gameVersionOf, toProtocol } from '../lib/versions.js'
 
 const DEFAULT_CLIENTS = '1.8.9,1.12.2,1.13.2,1.16.5,1.19.2,1.20.1,1.20.4,1.21.4,26.3,26.4.1'
@@ -55,16 +57,15 @@ run(async () => {
   const clients = values.clients.split(',').map(s => toProtocol(s.trim()))
   const report = { ok: false, velocity: `${VELOCITY.version} build ${VELOCITY.build}`, logDir, results: [], problems: [] }
   const running = []
+  const secret = randomBytes(16).toString('hex')
+  const logOf = protocol => path.join(logDir, `calcite-${protocol}.log`)
   let calcite
-  const copyLogTo = path.join(logDir, 'calcite.log')
   try {
-    calcite = await startCalcite({ port, calcite: values.calcite, plugin, gamemode: 'creative', forwardingSecret: true, copyLogTo, properties: { 'online-mode': Boolean(values['online-mode']) } })
-    if (!calcite.proc.lines.some(l => /Loaded plugin refract /.test(l))) throw new Error('Refract failed to load')
     const proxy = (at, secret, forwarding, name) => startVelocity({ port: at, backendPort: port, secret, forwarding, copyLogTo: path.join(logDir, `velocity-${name}.log`) })
     const proxies = await Promise.all([
-      proxy(signed, calcite.secret, 'modern', 'signed'),
-      proxy(other, `not ${calcite.secret}`, 'modern', 'other-secret'),
-      proxy(legacy, calcite.secret, 'legacy', 'legacy')
+      proxy(signed, secret, 'modern', 'signed'),
+      proxy(other, `not ${secret}`, 'modern', 'other-secret'),
+      proxy(legacy, secret, 'legacy', 'legacy')
     ])
     running.push(...proxies)
     // What the server answered through a proxy. A client still sending when the proxy closes can
@@ -72,17 +73,19 @@ run(async () => {
     const told = username => proxies.flatMap(p => p.proc.lines)
       .find(l => l.includes(` ${username} (`) && l.includes('disconnected while connecting to calcite: ')) ?? ''
     running.push(await relay({ port: player, to: signed, from: PLAYER_ADDRESS }))
-    log('Calcite and Velocity are up')
+    log('Velocity is up')
 
     const join = async (way, at, protocol, stages) => {
       const username = `${way}_${protocol}`
       const bot = protocol >= 776 ? runModernBot : runBot
-      const r = await bot({ port: at, version: protocol, username, stages, stayMs: 1000, console: calcite.command, trace: path.join(logDir, `${username}.txt`) })
+      const r = await bot({ port: at, version: protocol, username, stages, stayMs: 1000, console: calcite.command, consoleLift: consoleLiftFor('calcite', protocol), trace: path.join(logDir, `${username}.txt`) })
       const failed = r.stages.find(s => !s.ok)
       return { way, client: gameVersionOf(protocol), protocol, username, stages: r.stages.map(s => `${s.name}:${s.ok ? 'pass' : 'FAIL'}`), in: r.stages.some(s => s.name === 'login' && s.ok), ok: r.ok, kicked: r.kicked, error: failed ? `${failed.name}: ${failed.error}` : null }
     }
-    // One client at a time in the world, and those that are turned away beside it.
+    // Each version gets a new world, with those that are turned away beside the one that's let in.
     for (const protocol of clients) {
+      calcite = await startCalcite({ port, calcite: values.calcite, plugin, gamemode: 'creative', forwardingSecret: secret, copyLogTo: logOf(protocol), properties: { 'online-mode': Boolean(values['online-mode']) } })
+      if (!calcite.proc.lines.some(l => /Loaded plugin refract /.test(l))) throw new Error('Refract failed to load')
       const asks = protocol >= 393
       const wants = [
         ['signed', player, asks ? null : PROXY_OLD],
@@ -101,14 +104,16 @@ run(async () => {
         report.results.push(r)
         log(`${r.client} ${r.way}: ${r.right ? 'as expected' : 'WRONG'}, ${r.refusal ? `refused: ${r.said}` : r.ok ? 'played' : r.error}`)
       })
+      await calcite.stop()
+      calcite = null
     }
   } catch (e) {
     report.problems.push(e.message)
   } finally {
-    for (const r of running.reverse()) await r.stop()
     if (calcite) await calcite.stop()
+    for (const r of running.reverse()) await r.stop()
   }
-  const text = fs.existsSync(copyLogTo) ? fs.readFileSync(copyLogTo, 'utf8') : ''
+  const text = clients.map(logOf).filter(f => fs.existsSync(f)).map(f => fs.readFileSync(f, 'utf8')).join('\n')
   const lines = text.split(/\r?\n/)
   for (const r of report.results) {
     if (!r.refusal) {
