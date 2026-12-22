@@ -4,7 +4,7 @@ import assert from 'node:assert/strict'
 import minecraftData from 'minecraft-data'
 import { parseSnbt } from '../lib/survival/snbt.js'
 import { ServerView, feedback, serverStack, windowSlots } from '../lib/survival/server.js'
-import { plainText, component, rawKeys } from '../lib/survival/text.js'
+import { plainText, component, looks, rawKeys } from '../lib/survival/text.js'
 import { clientStack, isEmpty, isNative, stackProblems } from '../lib/survival/items.js'
 import { blockProblem, compareState, inventoryDiff } from '../lib/survival/compare.js'
 import { KNOWN, judge } from '../lib/survival/known.js'
@@ -22,6 +22,7 @@ import { hit, listen } from '../lib/survival/entities.js'
 import { isSwing, moves } from '../lib/survival/stages/swing.js'
 import { nameOf, says } from '../lib/survival/stages/mob-names.js'
 import { woodOf, woods } from '../lib/survival/stages/mob-looks.js'
+import { seats } from '../lib/survival/stages/riders.js'
 import { mapOrder, stonecutterRows } from '../lib/survival/recipes.js'
 import { Screen, menuNames, menuOf } from '../lib/survival/menu.js'
 import { translationFaults } from '../lib/e2e.js'
@@ -141,6 +142,17 @@ test('names and lore must be in the form the version reads', () => {
   assert.deepEqual(stackProblems(47, named, legacy(267, 1, 0, { Name: name('Excalibur'), Lore: lore('Forged') })), [])
   assert.ok(stackProblems(47, named, legacy(267, 1, 0, { Name: name('{"text":"Excalibur"}'), Lore: lore('Forged') })).some(p => /JSON/.test(p)))
   assert.ok(stackProblems(47, named, legacy(267, 1)).some(p => /name/.test(p)))
+})
+
+test('names and lore must look as the server has them', () => {
+  const shop = { text: '', italic: false, extra: [{ text: 'Shop ', color: '#ff5556' }, { text: 'open', bold: true }] }
+  const named = stack('iron_sword', 1, { 'minecraft:custom_name': shop, 'minecraft:lore': [{ text: 'Click', color: 'gray' }] })
+  const sword = (name, line) => legacy(267, 1, 0, { Name: { type: 'string', value: name }, Lore: { type: 'list', value: { type: 'string', value: [line] } } })
+  assert.deepEqual(stackProblems(47, named, sword('§cShop §r§lopen', '§7§oClick')), [])
+  assert.match(stackProblems(47, named, sword('Shop open', '§7§oClick'))[0], /name should look like/)
+  assert.match(stackProblems(47, named, sword('§cShop §lopen', '§7§oClick'))[0], /name should look like/)
+  assert.match(stackProblems(47, named, sword('§cShop §r§lopen', '§7Click'))[0], /lore 1 should look like/)
+  assert.deepEqual(looks([{ text: 'a', color: 'red' }, 'b'], { italic: true }), [{ look: 'red italic', text: 'ab' }])
 })
 
 test('an empty stack is recognised in every version\'s form', () => {
@@ -426,4 +438,19 @@ test('minecraft-data numbers the recipe types of 1.20.5 to 1.21.1 as the clients
     const { packet_declare_recipes: [, [{ type: [, { type: [, fields] }] }]] } = minecraftData(version).protocol.play.toClient.types
     assert.equal(fields.find(f => f.name === 'type').type[1].mappings[19], 'minecraft:stonecutting')
   }
+})
+
+test('a rider sits only when the client has both it and its mount', () => {
+  const spawn = entityId => ({ name: 'spawn_entity_living', data: { entityId } })
+  const old = { name: 'attach_entity', data: { entityId: 2, vehicleId: 1, leash: false } }
+  const newer = { name: 'set_passengers', data: { entityId: 1, passengers: [2] } }
+  const gone = data => ({ name: 'entity_destroy', data })
+  for (const sit of [old, newer]) {
+    assert.equal(seats([spawn(1), sit, spawn(2)]).size, 0)
+    assert.deepEqual([...seats([spawn(1), sit, spawn(2), sit])], [[2, 1]])
+    assert.equal(seats([spawn(1), spawn(2), sit, gone({ entityIds: [2] }), spawn(2)]).size, 0)
+    assert.equal(seats([spawn(1), spawn(2), sit, gone({ entityId: 1 })]).size, 0)
+  }
+  assert.equal(seats([spawn(1), spawn(2), newer, { name: 'set_passengers', data: { entityId: 1, passengers: [] } }]).size, 0)
+  assert.equal(seats([spawn(1), spawn(2), old, { name: 'attach_entity', data: { entityId: 2, vehicleId: -1, leash: false } }]).size, 0)
 })

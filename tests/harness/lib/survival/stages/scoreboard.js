@@ -5,12 +5,14 @@ import { listen } from '../player.js'
 
 const MAX_NAME = 16
 const MAX_OWNER = 40
+/** The number format of 1.20.3 that is a text (the others are none and a style). */
+const FIXED = 2
 const LINE = 'A line of the sidebar that is much longer than any player'
 
 /** What a client keeps of its scoreboard packets: names, and the problems it has reading them. */
 export class Scoreboard {
   constructor (protocol) {
-    Object.assign(this, { protocol, objectives: new Set(), slots: new Map(), scores: new Map(), teams: new Map(), problems: [] })
+    Object.assign(this, { protocol, objectives: new Set(), slots: new Map(), scores: new Map(), teams: new Map(), titles: new Map(), fixed: new Map(), prefixes: new Map(), suffixes: new Map(), problems: [] })
   }
 
   read (what, text, limit) {
@@ -22,14 +24,18 @@ export class Scoreboard {
     if (name === 'scoreboard_objective') {
       const objective = this.read('the objective', p.name, MAX_NAME)
       if (p.action === 1) this.objectives.delete(objective)
-      else this.objectives.add(objective)
+      else {
+        this.objectives.add(objective)
+        this.titles.set(objective, p.displayText)
+        this.fixed.set(objective, p.number_format === FIXED ? p.styling : undefined)
+      }
     } else if (name === 'scoreboard_display_objective') {
       this.slots.set(p.position, this.read('the shown objective', p.name, MAX_NAME))
     } else if (name === 'scoreboard_score') {
       const owner = this.read('the score of', p.itemName, MAX_OWNER)
       const objective = this.read('the score in', p.scoreName, MAX_NAME)
       if (p.action === 1) this.reset(owner, objective)
-      else this.scores.set(`${objective}\n${owner}`, { objective, owner, value: p.value })
+      else this.scores.set(`${objective}\n${owner}`, { objective, owner, value: p.value, name: p.display_name, format: p.number_format === undefined ? undefined : p.number_format === FIXED ? p.styling : null })
     } else if (name === 'reset_score') {
       this.reset(p.entity_name, p.objective_name)
     } else if (name === 'teams' || name === 'scoreboard_team') {
@@ -40,6 +46,8 @@ export class Scoreboard {
         if (p.mode === 4 || p.mode === 'leave') members.delete(member)
         else members.add(member)
       }
+      if ('prefix' in p && p.prefix !== undefined) this.prefixes.set(team, p.prefix)
+      if ('suffix' in p && p.suffix !== undefined) this.suffixes.set(team, p.suffix)
       if (p.mode === 1 || p.mode === 'remove') this.teams.delete(team)
       else this.teams.set(team, members)
     }
@@ -62,8 +70,10 @@ export default {
     const lines = [`${LINE} 1`, `${LINE} 2`].map(l => l.replaceAll(' ', '_'))
     const scores = objective => [...board.scores.values()].filter(s => s.objective === objective)
     try {
-      for (const o of objectives) await server.ask(`scoreboard objectives add ${o} dummy`)
+      for (const o of objectives) await server.ask(`scoreboard objectives add ${o} dummy {text:"Points",color:"gold"}`)
       for (const t of teams) await server.ask(`team add ${t}`)
+      await server.ask(`team modify ${teams[0]} color red`)
+      await server.ask(`team modify ${teams[0]} prefix {text:"[Red] ",color:"gold"}`)
       await server.ask(`scoreboard objectives setdisplay sidebar ${objectives[0]}`)
       await server.ask(`scoreboard objectives setdisplay list ${objectives[1]}`)
       for (const [i, line] of lines.entries()) {
@@ -85,6 +95,12 @@ export default {
       const line = value => shown.find(s => s.value === value)?.owner
       if (!teamOf(line(1)) || !teamOf(line(2)) || teamOf(line(1)) === teamOf(line(2))) ctx.problem(`the two lines are in the teams "${teamOf(line(1))}" and "${teamOf(line(2))}", not one in each`)
       if (teamOf(username) !== teamOf(line(1))) ctx.problem(`${username} is in the team "${teamOf(username)}", not with the first line`)
+      // Up to 1.12.2 a colour is a code in the text, and a team's colour is the last one in its prefix.
+      const [title, prefix] = [board.titles.get(sidebar), board.prefixes.get(teamOf(username))]
+      const coloured = ctx.protocol <= 340
+        ? title === '§6Points' && prefix === '§6[Red] §c'
+        : [title, prefix].every(text => JSON.stringify(text ?? '').includes('gold'))
+      if (!coloured) ctx.problem(`the sidebar's title is ${JSON.stringify(title)} and the red team's prefix ${JSON.stringify(prefix)}, without their colours`)
 
       await server.ask(`scoreboard players reset ${lines[0]}`)
       await server.ask(`team leave ${lines[1]}`)

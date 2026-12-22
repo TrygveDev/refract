@@ -18,6 +18,8 @@ import swing from './swing.js'
 import mobNames from './mob-names.js'
 import mobLooks from './mob-looks.js'
 import floatingText from './floating-text.js'
+import riders from './riders.js'
+import displays from './displays.js'
 import fastClicks from './fast-clicks.js'
 import sneak from './sneak.js'
 import effects from './effects.js'
@@ -25,9 +27,11 @@ import vitals from './vitals.js'
 import worlds from './worlds.js'
 import guesses from './guesses.js'
 import scoreboard from './scoreboard.js'
+import sidebar from './sidebar.js'
 import protectedArea from './protected.js'
 import stonecutter from './stonecutter.js'
 import newBlocks from './new-blocks.js'
+import blockLooks from './block-looks.js'
 import stand from './stand.js'
 import storage from './storage.js'
 import crafting from './crafting.js'
@@ -46,10 +50,13 @@ import closing from './closing.js'
 import pockets from './pockets.js'
 import bundle from './bundle.js'
 import stacks from './stacks.js'
+import holding from './holding.js'
+import creative from './creative.js'
 
 export const STAGES = [
   dig,
   newBlocks,
+  blockLooks,
   stand,
   refused,
   pickup,
@@ -74,7 +81,10 @@ export const STAGES = [
   mobNames,
   mobLooks,
   floatingText,
+  riders,
+  displays,
   scoreboard,
+  sidebar,
   protectedArea,
   stonecutter,
   storage,
@@ -93,5 +103,7 @@ export const STAGES = [
   closing,
   pockets,
   bundle,
-  stacks
+  stacks,
+  holding,
+  creative
 ]

@@ -1,6 +1,6 @@
 import { at } from '../context.js'
 import { act, closeChecked, holdings, openBlock } from '../containers.js'
-import { clientStack } from '../items.js'
+import { clientStack, written } from '../items.js'
 import { payload } from '../menu.js'
 
 /** Types a name into an anvil as this version's client does. */
@@ -47,25 +47,34 @@ export default {
     await step('shift click the mended pickaxe', () => click(2, 0, 1))
     if (await level() !== 26) ctx.problem(`mending: the player has ${await level()} levels, not 26`)
 
+    // The text field starts with the name as the client has it, colors and all. That must not count as another name.
+    await ctx.give(39, 'iron_axe[custom_name={text:"Timber",color:"red",bold:true}]')
+    const colored = client.slots()[39]
+    const field = client.protocol >= 393 ? 'Timber' : written(ctx.protocol, colored).name
+    await step('put in an axe with a colored name', () => { click(screen.at(39)); click(0); rename(client, field) })
+    await ctx.idle(500)
+    if (shown()) ctx.problem(`an axe with a colored name: the client typed ${JSON.stringify(field)}, and is offered ${JSON.stringify(shown())}`)
+    await step('take the axe out', () => { click(0); click(screen.at(39)) })
+
     // An item the client is shown as another one, under a name Refract gave it. The game puts that name in the
     // text field and sends it, and it has to count as no new name.
     const [newer, called] = ctx.protocol < 766 ? ['mace', 'Mace'] : ctx.protocol < 773 ? ['copper_sword', 'Copper Sword'] : ['iron_sword', 'Iron Sword']
     await ctx.give(39, `${newer}[enchantments={unbreaking:3},damage=4]`)
-    const field = () => { const name = clientStack(ctx.protocol, screen.read(0))?.customName; return name ? `${ctx.protocol < 393 && name === called ? '§r' : ''}${name}` : '' }
+    const typed = () => { const name = clientStack(ctx.protocol, screen.read(0))?.customName; return name ? `${ctx.protocol < 393 && name === called ? '§r' : ''}${name}` : '' }
     const kept = async (what, slot, name) => {
       const c = (await server.inventory())[slot]
       if (c?.name !== newer || c.components['minecraft:custom_name'] !== name || c.components['minecraft:damage'] !== 4 || c.components['minecraft:enchantments']?.['minecraft:unbreaking'] !== 3) ctx.problem(`${what}: the server has ${JSON.stringify(c)}`)
     }
-    await step(`put in the ${newer}`, () => { click(screen.at(39)); click(0); rename(client, field()) })
+    await step(`put in the ${newer}`, () => { click(screen.at(39)); click(0); rename(client, typed()) })
     await ctx.idle(400)
-    const sent = field()
+    const sent = typed()
     if (shown()) ctx.problem(`the ${newer} with its own name (${JSON.stringify(sent)}) makes ${JSON.stringify(shown())}`)
     rename(client, 'Thumper')
     if (!await ctx.until(() => shown()?.customName === 'Thumper', 1500)) ctx.problem(`renaming the ${newer}: the result shows ${JSON.stringify(shown())}`)
     await cost(`renaming the ${newer}`, 1)
     await step(`take the renamed ${newer}`, () => { click(2); click(screen.at(21)) })
     await kept(`renaming the ${newer}`, 21, 'Thumper')
-    await step(`put in the renamed ${newer}`, () => { click(screen.at(21)); click(0); rename(client, field()) })
+    await step(`put in the renamed ${newer}`, () => { click(screen.at(21)); click(0); rename(client, typed()) })
     rename(client, '')
     if (!await ctx.until(() => shown() && shown().customName !== 'Thumper', 1500)) ctx.problem(`taking the name off the ${newer}: the result shows ${JSON.stringify(shown())}`)
     await step(`take the ${newer} without a name`, () => { click(2); click(screen.at(21)) })
