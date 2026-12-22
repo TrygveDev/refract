@@ -109,7 +109,7 @@ const OVERWORLD: str = "136d696e6563726166743a6f766572776f726c64"
 const SEED: str = "96460dec9a923d24"
 
 // Block states (block reports): `cherry_log[axis=y]` is 146 in 1.20.1 and 142 in 1.19.4;
-// A sniffer egg keeps its hatch stage on a single turtle egg in 1.19.4.
+// 1.19.4 shows a sniffer egg as a red mushroom block, however far it is hatched.
 const CHERRY_LOG_763: i32 = 146
 const CHERRY_LOG_762: i32 = 142
 const SNIFFER_EGG_763: i32 = 12659
