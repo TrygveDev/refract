@@ -6,16 +6,17 @@ import os from 'node:os'
 import path from 'node:path'
 import { cli, need, run } from '../lib/cli.js'
 import { translationFaults, leftCleanly } from '../lib/e2e.js'
+import { visit } from '../lib/pack-visitor.js'
 import { portsFor } from '../lib/ports.js'
 import { toProtocol } from '../lib/versions.js'
-import { GUI_SCALE, LOADED, REFUSED, serverList, sleep, startClient } from '../lib/real-client/client.js'
+import { GUI_SCALE, LOADED, REFUSED, serverList, sleep, startClient, within } from '../lib/real-client/client.js'
 import { startDisplay, toolsReady } from '../lib/real-client/display.js'
 import { galleryOf } from '../lib/real-client/gallery.js'
 import { startGate } from '../lib/real-client/gate.js'
 import { asDrawn, compareLooks, looksOf, recordedLooks } from '../lib/real-client/looks.js'
-import { errors, newTroubles, rawKeys, troubles, withoutUnread } from '../lib/real-client/logs.js'
+import { errors, inWords, newTroubles, rawKeys, troubles, withoutSoundEngine, withoutUnread } from '../lib/real-client/logs.js'
 import { install } from '../lib/real-client/mojang.js'
-import { ANSWERS, BY_CHAT, OFFERED_LATE, OWN_SENT, READY, SAYS_IT_FAILED, THINKS_MS, answerPack, expected, itemsOf, ownPack, putInByHand, serveOwn } from '../lib/real-client/packs.js'
+import { ANSWERS, BY_CHAT, JOINED, OFFERED_LATE, OWN_SENT, READY, SAYS_IT_FAILED, THINKS_MS, answerPack, expected, itemsOf, ownPack, putInByHand, serveOwn } from '../lib/real-client/packs.js'
 import { fromMiddle, makePlayer } from '../lib/real-client/player.js'
 import { SCENARIOS, sceneFrom } from '../lib/real-client/scenarios.js'
 import { calciteServer, freshServer, vanillaServer, worldOf } from '../lib/real-client/server.js'
@@ -47,10 +48,10 @@ scenarios. Linux only. Writes logs, screenshots, report.json and summary.md to -
   --latency <ms>        how late each way is, default 0
   --pack <what>         wait for Refract's resource packs, and when the game asks about one say yes or
                         no. broken: say yes, and the download fails. own: say yes, on a server that
-                        has a pack of its own, with pink diamonds. early: say yes, and join while the
-                        packs are still being made. asked and by-hand: for scenes about
-                        the message on 1.8. The settings have to turn the
-                        packs on for the version, and trace what is sent
+                        has a pack of its own, with pink diamonds, and where a player with a game that
+                        holds only one pack has been before. early: say yes, and join while the packs are
+                        still being made. asked and by-hand: for scenes about the message on 1.8. The
+                        settings have to turn the packs on for the version, and trace what is sent
   --slot <n>            picks the ports, default 100`
 
 const NAME = 'RefractReal'
@@ -87,11 +88,19 @@ async function session ({ installed, version, kind, options = {}, scenarios, out
     server = await startServer({ port, dir, logFile: serverLog, properties: own?.properties, source: mojang?.source })
     if (early) server.waitFor(joined, 600000).then(comes, () => {})
     else if (pack) await server.waitFor(READY, 60000)
+    if (want?.own === 0) {
+      // The pack of both is made for the first player with such a game, who doesn't have it yet.
+      const { bot } = await visit({ port, protocol: toProtocol(version), name: 'First' })
+      await server.waitFor(JOINED, 60000).catch(() => { throw new Error('no pack of both was made') })
+      await bot.quit()
+    }
     if (tools) await toolsReady(tools)
     for (const line of ['time set 6000', 'weather clear']) server.command(line)
     display = await startDisplay({ ...size, dir: path.join(work, 'display'), number })
     await turn?.begin
     const began = Date.now()
+    // Another player may have been there. What is said of the client begins here.
+    const before = server.lines.length
     log(`starting the client on ${installed.java.name}`)
     // The client gives up on a silent server after 30 seconds, so the gate opens before that.
     const open = async () => { await client.waitFor(LOADED, 25000).catch(() => {}); await sleep(1000) }
@@ -125,8 +134,15 @@ async function session ({ installed, version, kind, options = {}, scenarios, out
       client.focus()
       questions++
       picture(`00-question-${questions}.png`)
-      const [from, asked] = [client.lines.length, Date.now()]
+      const [from, asked, fetched] = [client.lines.length, Date.now(), gate.packs.length]
       await answerPack({ client, display, version, answer: pack.answer })
+      // On a busy machine the question can come after the answer, which then goes nowhere. One that arrived shows: the
+      // client fetches the pack, or loads the one it has. The server's own pack doesn't come through the gate.
+      const taken = () => gate.packs.length > fetched || client.lines.slice(from).some(l => LOADED.test(l))
+      for (let again = 0; !['no', 'own'].includes(pack.answer) && !await within(6000, taken) && again < 5; again++) {
+        log('the client does not fetch the pack, answering again')
+        await answerPack({ client, display, version, answer: pack.answer })
+      }
       await sleep(1000)
       picture(`00-question-${questions}-answered.png`)
       if (pack.answer === 'no') return
@@ -142,7 +158,7 @@ async function session ({ installed, version, kind, options = {}, scenarios, out
       await sleep(2000)
     }
     if (want?.early) {
-      await server.waitFor(OWN_SENT, 300000)
+      await server.waitFor(OWN_SENT, 300000, before)
       await reply(THINKS_MS)
     }
     // Some versions show why they left and log nothing, so the server's word counts too. The
@@ -184,7 +200,7 @@ async function session ({ installed, version, kind, options = {}, scenarios, out
       if (gate.packs.length !== want.fetched) wrong.push(`the client fetched ${gate.packs.length} of Refract's packs, not ${want.fetched}`)
       const at = (line) => server.lines.findIndex(l => line.test(l))
       if (early && at(READY) < at(joined)) wrong.push('the packs were ready before the client joined')
-      if (own && own.asked() !== 1) wrong.push(`the client asked ${own.asked()} times for the server's own pack`)
+      if (own && own.asked() !== want.own) wrong.push(`the client asked ${own.asked()} times for the server's own pack, not ${want.own}`)
       report.checks.push({ name: `pack: ${pack.answer}`, ok: !wrong.length, error: wrong.join('; ') || null, notes: { questions, loadedMs } })
     }
     client.focus()
@@ -239,6 +255,7 @@ async function session ({ installed, version, kind, options = {}, scenarios, out
       since = { client: client.lines.length, server: Infinity }
       gone.push([client.lines.length, Infinity])
       await player.clickAt(fromMiddle(display, middle))
+      player.worldChanged()
       await server.waitFor(new RegExp(`${name} lost connection: Disconnected`), 10000, from)
       await seesList()
     }
@@ -301,8 +318,11 @@ async function session ({ installed, version, kind, options = {}, scenarios, out
     report.checks.push({ name: 'newer blocks and items look as they should', ok: !wrong.length, error: wrong.join('; ') || null, notes: { places, most, lateMs } })
   }
   if (untouched) {
-    const found = errors(troubles(withoutUnread((client?.lines ?? []).slice(0, played), gone)))
-    report.checks.push({ name: 'no error in the client\'s log', ok: !found.length, error: found.map(t => t.text.slice(0, 200)).join('; ') || null, notes: {} })
+    const changes = player?.worldChanges ?? []
+    const { kept, heard } = withoutSoundEngine(withoutUnread((client?.lines ?? []).slice(0, played), gone), changes, version)
+    const { error, onlySound } = inWords(errors(troubles(kept)), heard, version)
+    report.soundEngine = { heard, changes: changes.length, only: onlySound }
+    report.checks.push({ name: 'no error in the client\'s log', ok: !error, error, notes: Object.fromEntries(Object.entries(heard).map(([said, n]) => [`the sound engine: ${said}`, n])) })
   }
   report.gaveUp = client?.lines.find(l => REFUSED.test(l)) ?? (/did not get in|left again/.test(report.error ?? '') ? report.error : null)
   // Others are still on a server they share, and its log is there when it has stopped.
@@ -314,7 +334,9 @@ function judge (report, serverText, name, out) {
   report.faults = translationFaults(serverText)
   // The last time they were in.
   report.cleanLeave = leftCleanly(serverText.slice(Math.max(0, serverText.lastIndexOf(` ${name}[`))), name)
-  report.ok = !report.error && !report.crashes.length && !report.faults.length && report.checks.every(c => c.ok) && (report.server === 'vanilla' || report.cleanLeave)
+  const whole = !report.error && !report.crashes.length && !report.faults.length && (report.server === 'vanilla' || report.cleanLeave)
+  report.ok = whole && report.checks.every(c => c.ok)
+  if (report.soundEngine) report.soundEngine.only &&= whole && report.checks.filter(c => !c.ok).length === 1
   fs.writeFileSync(path.join(out, 'report.json'), JSON.stringify(report, null, 2) + '\n')
   return report
 }
@@ -447,17 +469,23 @@ run(async () => {
     reports.push(r)
     baseline = r.troubles.map(t => t.shape)
   }
-  const main = await session({
-    ...common,
-    kind: 'calcite',
-    options,
-    out: path.join(out, 'refract'),
-    scenarios,
-    baseline,
-    pack,
-    untouched,
-    startServer: (o) => ahead ?? startServer(o)
-  })
+  const visit = (o) => session({ ...common, kind: 'calcite', options, out: path.join(out, 'refract'), scenarios, baseline, pack, untouched, ...o })
+  let main = await visit({ startServer: (o) => ahead ?? startServer(o) })
+  // Red for nothing but a line of the game's sound engine that other versions say by themselves: once more, and that one counts.
+  if (main.soundEngine?.only) {
+    const { error } = main.checks.find(c => !c.ok)
+    log(`only the sound engine's line was wrong, so the visit is played once more: ${error}`)
+    fs.renameSync(path.join(out, 'refract'), path.join(out, 'refract-first'))
+    const first = main.soundEngine
+    main = await visit({ startServer, work: path.join(work, 'again') })
+    main.checks.push({ name: 'played once more', ok: true, error: null, notes: { 'the first visit was whole but for': error } })
+    // Both count for how often it comes.
+    if (main.soundEngine) {
+      main.soundEngine.changes += first.changes
+      for (const [said, n] of Object.entries(first.heard)) main.soundEngine.heard[said] = (main.soundEngine.heard[said] ?? 0) + n
+    }
+    fs.writeFileSync(path.join(out, 'refract', 'report.json'), JSON.stringify(main, null, 2) + '\n')
+  }
   reports.push(main)
   const text = summary(version, reports)
   fs.writeFileSync(path.join(out, 'summary.md'), text)

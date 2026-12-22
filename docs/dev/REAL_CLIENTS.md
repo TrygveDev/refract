@@ -23,7 +23,7 @@ gh run download <run id> -D out        # one folder per version
 |---|---|
 | `versions` | Game versions, separated by commas. `eras` for twelve, one of each kind of client, `all` for the newest of each protocol, 52, `reached` for those [a branch can have changed](#only-what-a-change-reaches), or `none`. |
 | `at_once` | How many machines play at the same time, 4 unless you say otherwise. `ci` waits for the same machines, so leave it there when others work: `all` then takes its time and holds up nobody. |
-| `per_machine` | `2` lets two versions share a machine, an old and a new one, each with a server and a hidden display of its own. That is quicker for many versions, but a busy machine makes Refract's calls slower ([CI](CI.md#the-round-before-a-release)). |
+| `per_machine` | `2` lets two versions share a machine, an old and a new one, each with a server and a hidden display of its own. The nightly run and the round before a release do so, because it is quicker for many versions ([CI](CI.md#the-round-before-a-release)). To look at how fast Refract is, leave it at 1. |
 | `budget` | With `tour`: a call of Refract that takes more milliseconds than this is a fault. Each report has the slowest call anyway (`profile`). |
 | `ref` | The branch, tag or commit to build Refract from. Empty means the branch the workflow runs on. |
 | `scenario` | `join`, `survival` or both, `tour` ([below](#the-tour)), or the path of a scene file on the workflow's branch, such as `tests/harness/scenes/textures.json`. |
@@ -61,7 +61,11 @@ sulfur and leaf litter with newer tools, places three newer blocks, empties a ch
 cow, dies and comes back, goes through a portal, leaves by the game's menu, joins again from the server list, and plays on.
 
 The server is asked what came of each part. The run also fails when the connection is lost, when Refract reports a packet it couldn't translate, and on any error
-in the client's log but those a client without an account always has (`ITS_OWN` in `lib/real-client/logs.js`). It says what went wrong, not why: with nothing set up there is no trace. Play the same part as a scene with the usual settings for that.
+in the client's log but those a client without an account always has (`ITS_OWN` in `lib/real-client/logs.js`), and what the game's sound engine says by itself as the player changes worlds.
+That is `Stop: Invalid name parameter.`, and up to 1.13.2 `Error in class 'Source'` with `Channel null in method 'stop'`: word for word, from the sound engine's own thread, within five seconds of a change of world, and only on the versions
+that have said it on Mojang's own server without Refract (`SOUND_ENGINE` in the same file has them, with the runs). There it came 10 times in 2,200 changes. Each report counts these lines on every version, and the run's table says how often they came in all visits
+together, so that one can see if it becomes more. On any other version the line is an error. When it is all that was wrong, the report says where it was seen without Refract, and the visit is played once more: the second one counts, and
+the first is beside it in `refract-first`. A visit says what went wrong, not why: with nothing set up there is no trace. Play the same part as a scene with the usual settings for that.
 
 #### What the pictures are compared with
 
@@ -85,11 +89,11 @@ node tests/harness/bin/looks.js out/client-*/*/refract/report.json
 `release-file.yml` plays them all with the file it builds, on the public Calcite named there ([BUILDING](BUILDING.md#a-release)). To play them again, or without the rest:
 
 ```sh
-gh workflow run real-client.yml -f versions=all -f scenario=tour -f control=false -f at_once=30 -f file_run=<its run id> -f calcite=nightly-2026-12-22
-gh workflow run real-client.yml -f versions=all -f scenario=tour -f control=false -f at_once=30 -f ref=$(git rev-parse origin/main)      # built from main
+gh workflow run real-client.yml -f versions=all -f scenario=tour -f control=false -f at_once=26 -f per_machine=2 -f file_run=<its run id> -f calcite=nightly-2026-12-22
+gh workflow run real-client.yml -f versions=all -f scenario=tour -f control=false -f at_once=26 -f per_machine=2 -f ref=$(git rev-parse origin/main)      # built from main
 ```
 
-- **A visit takes about two and a half minutes.** GitHub gives the account 40 machines, and `ci` needs some of them, so ask before you use 30. When others work, use `at_once=8`: that takes about 17 minutes.
+- **A visit takes about two and a half minutes**, and two together on a machine three. GitHub gives the account 40 machines, and `ci` needs some of them, so ask before you use 26. When others work, use `at_once=8`: that takes about 13 minutes.
   Calcite comes [from the cache](CI.md#caches). Only a branch that moves the commit in `plugin/get-sdk.sh` builds it itself, once, in about five minutes.
 - **Read the table** on each run's page (`gh run view <id>`). Green means that every part of the visit was done, the connection held, no packet
   was lost and the client logged no error.
@@ -155,6 +159,7 @@ where that is `0 -60 0`. The world is flat unless the scene says otherwise, and 
 | `{"drag": "inventory", "slots": [{"main": 0}, {"main": 1}]}` | Holds the button while the pointer goes over the slots, which spreads what it carries. |
 | `{"point": [-73, -40]}` | Clicks so many interface pixels right of and below the middle of the screen, for what is not a slot. |
 | `{"say": "hello"}` | Says it in chat. |
+| `{"type": "Dear diary"}` | Types it into the screen that is open, such as a book or a sign. |
 | `{"chat": "[No thanks]"}` | On 1.8, clicks on that text in the chat, with a picture before and after. The chat has to be open: `{"key": "t"}`. |
 | `{"question": 1}` | Makes the folder 1.8 needs, says yes to the game's question about a pack and waits until the pack is loaded. |
 | `{"rejoin": 12}` | Leaves by the game's menu and joins again from the server list, so many times. |

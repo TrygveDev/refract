@@ -27,8 +27,8 @@ Take an entry out in the pull request that fixes it, and add what you find. What
   block, because the game picks by itself. *Read in code.* Start: `engine/steps/s777_778/looks.calx`.
 - **After a plugin's resource pack** players on 1.20.3 to 26.3 see stand-ins, because nobody knows which files that pack has. Calcite knows the files of the pack it makes from its plugins' assets, and
   could tell. *Read in code.* Start: `OtherPack` in `engine/steps/s777_778/packs.calx`.
-- **One pack out of the server's and Refract's** is the only way on a server with a resource pack of its own up to 1.20.2, where a game holds one. Not built, and the owner hasn't
-  said yes to it. What it would win, hide and cost is in [LEGACY_TEXTURES](LEGACY_TEXTURES.md#an-idea-one-pack-out-of-the-servers-and-ours).
+- **A pack of the server's own over 10 MB** goes to players on 1.20.2 and older without the newer textures, and so does a pack from another plugin. Why, and how smaller ones are joined, is in
+  [LEGACY_TEXTURES](LEGACY_TEXTURES.md#one-pack-out-of-the-servers-and-ours).
 - **The packs behind a proxy** are not tried. Calcite serves them on the address the player joined on, which with Velocity in
   front is the proxy's.
 - **After a yes in 1.8's chat, blocks already in sight keep their old look** until the player joins again. *Measured* with bots.
@@ -113,8 +113,9 @@ packets. What is left:
 
 - **Windows**: [WINDOWS](../WINDOWS.md) has what opens as what, and which versions bots have played every check on. The versions
   in between are left, and so are the ones it names as not played with latency.
-- **A click on a filled bundle shows its result, then the old picture, then the result again**, from 1.17 on on a slow connection. Nothing is lost.
-  *Measured* with `fast-clicks` with 200 ms there and back. Every other stack stays as the player clicked it (`engine/steady.calx`, `engine/checksums.calx`).
+- **A click that fills or empties a bundle is answered with the bundle again**, from 1.17 on. On a slow connection the player may have clicked on by then, sees an older picture for a moment, and a click
+  made in it can go missing. *Read in the code.* One that only moves the bundle isn't (`engine/steps/s777_778/bundles.calx`), nor is one on any other stack (`engine/steady.calx`, `engine/checksums.calx`).
+  Idea: make the server's own checksum of `bundle_contents`, which takes that of every component a stack in it can have.
 
 ### Entities
 
@@ -174,13 +175,13 @@ out. All *read in the client's files* unless it says otherwise.
   ([Behind Velocity](TESTING.md#behind-velocity)).
 - **CI** runs no survival session.
 - **Scenes not run in Mojang's own client** ([REAL_CLIENTS](REAL_CLIENTS.md)): the scoreboard.
-- **Two errors in the game's own log**, in 78 visits on 22 December. A visit goes red on such a line, and nothing leaves them out. The other parts of those three visits passed.
+- **Two errors in the game's own log**, on 22 December. A visit goes red on such a line, and nothing leaves them out. The other parts of those visits passed.
   - 1.8.9, run 51058637869, *seen once*: `[Client thread/ERROR]: Item entity 834 has no item?!`, a second after the player joined again from the server list. It is the game's own (*read in the client's
     files*). A dropped item comes in two packets, the entity and then its data with the stack, and 1.8.9 takes in what has arrived once a frame. If only the first is there, it draws the item as a stone
     block for that frame and logs this. No rule lets the line through yet.
-  - The sound engine as the player leaves a world, *seen three times* in some 130 visits. 1.14.3 and 1.16.3, run 51056978835: `[Sound engine/ERROR]: Stop: Invalid name parameter.` On 1.14.3 as the player went into the Nether, in the same second as the advancement
-    `We Need to Go Deeper`. On 1.16.3 on the way back, in the same second as `Teleported RefractReal to 0.5, 170, 0.5`. 1.13.1, run 51064638100: `Error in class 'Source'` and `Channel null in method 'stop'`, in the same second as it left by the game's menu. *Suspected* is the game's own sound engine, stopping a sound it had already dropped with
-    the world. Not tried on Mojang's own server: the control run only joins, and goes through no portal.
+  - The sound engine at a change of world: `Stop: Invalid name parameter.` It is the game's own on 1.14.1, 1.14.3, 1.16.3, 1.16.5 and 1.19.3, where it no longer turns a visit red ([REAL_CLIENTS](REAL_CLIENTS.md#the-tour)). *Suspected* to be on
+    every version from 1.14 on. 1.21.4 logged it in a visit (run 51067464342), as the player went into the Nether, and not on Mojang's own server, where it has changed worlds 400 times.
+    Start: `SOUND_ENGINE` in `tests/harness/lib/real-client/logs.js`. A version goes in when it has said it with no Refract near.
 
 ## Translation and multiplayer checks
 
