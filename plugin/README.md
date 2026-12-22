@@ -26,9 +26,9 @@ With [a small resource pack](#newer-textures) from your server, much of it is sh
 | 26.4, 26.4.1 | their own game has them | their own game has them | nothing, Refract leaves them alone |
 | 1.21.2 to 26.3 | as themselves | the closest old one | |
 | 1.21, 1.21.1 | as themselves | [some as themselves](../docs/BLOCK_LOOKS.md) | |
-| 1.17 to 1.20.6 | as themselves | the closest old one | |
-| 1.16.2 to 1.16.5 | as themselves | [many as themselves](../docs/BLOCK_LOOKS.md) | 256 of the world's 384 blocks of height |
-| 1.14 to 1.16.1 | as themselves | the closest old one | the same |
+| 1.19 to 1.20.6 | as themselves | the closest old one | |
+| 1.17 to 1.18.2 | as themselves | [many as themselves](../docs/BLOCK_LOOKS.md) | |
+| 1.14 to 1.16.5 | as themselves | [many as themselves](../docs/BLOCK_LOOKS.md) | 256 of the world's 384 blocks of height |
 | 1.9 to 1.13.2 | tools, spears and others that don't stack as themselves | the closest old one | the same |
 | 1.8 | the closest old one | the closest old one | the same, and no off hand or attack cooldown to see |
 
@@ -44,7 +44,7 @@ What each version was tested with, and which ones were played in Mojang's own ga
 - **1.8** shows one rider on a mount, and can't steer with elytra.
 - **Small blocks shown as something you can walk through**, such as a lantern shown as a torch up to 1.13.2: players who walk into one are put back.
 - **Up to 1.18.2 such a block breaks at one click** for the player, and comes back until the server is through with it.
-- **Answers to commands** can be a raw key, like `commands.item…`, on 1.21.5 to 26.3, where the text is newer than the game.
+- **Answers to commands** newer than the player's game show a few English words of the text's name instead of the sentence.
 - **Not tried yet**: many players at once, and real accounts on more than four versions. Online login on the others was tested with
   a login service of our own.
 
@@ -97,7 +97,10 @@ itself, such as `http://203.0.113.5:25566/`. Without it the log says so, and pla
 - **The first start** makes the packs beside everything else. On a slow machine that takes longer, and nothing waits for it.
 - **If your server can't reach Mojang**, set `newer_textures_source` to another address for Minecraft's client file, or leave it: players see
   the old blocks and items.
-- **If players on older versions are thrown out** and the log says that refract `ran past its 20 ms budget`, give it more room in `plugins/capabilities.toml`:
+- **If a player on an older version is thrown out** and the log says `Plugin refract ran over its time budget in net: ran past its 20 ms budget`,
+  one packet took Refract longer than Calcite lets a plugin work. That is a fault in Refract, so please [report it](https://github.com/TrygveDev/refract/issues)
+  with the player's version, what they were doing and the line from the log. Until it is fixed you can give Refract more time in `plugins/capabilities.toml`.
+  Leave the other lines of the section as they are, and restart the server:
 
   ```toml
   [plugins.refract]
@@ -105,8 +108,8 @@ itself, such as `http://203.0.113.5:25566/`. Without it the log says so, and pla
   fault-limit = 0
   ```
 
-  Calcite ends a connection when one packet takes a plugin more than 20 ms of work, and turns a plugin off after five such faults in a minute. `fault-limit = 0`
-  keeps Refract on. It should never be that slow on an ordinary machine, so please [tell us](https://github.com/TrygveDev/refract/issues) what the players were doing.
+  After five such faults in a minute Calcite switches Refract off for everybody until the next restart. `fault-limit = 0` prevents that, in a Calcite from
+  22 December 2026 or later: the one player still loses the connection, and nobody else does.
 
 ## Settings
 
