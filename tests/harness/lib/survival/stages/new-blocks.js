@@ -11,7 +11,9 @@ const DIGS = [
   ['lantern', PICK], ['soul_lantern', PICK], ['lightning_rod', PICK], ['amethyst_cluster', PICK],
   ['copper_bulb', PICK], ['stonecutter', PICK], ['sculk_sensor', PICK], ['crafter', PICK],
   ['bamboo', AXE], ['campfire', AXE], ['lectern', AXE],
-  ['candle', null], ['big_dripleaf', null], ['turtle_egg', null], ['moss_block', null]
+  ['candle', null], ['big_dripleaf', null], ['turtle_egg', null], ['moss_block', null],
+  // With their own look (`--packs`) these three are other blocks to the client, moss a note block.
+  ['leaf_litter', null], ['torchflower', null]
 ]
 // One after the other without a rest, as a player digs a tunnel.
 const ROW = [at(2, 0, -1), HERE, at(2, 0, 1)]
