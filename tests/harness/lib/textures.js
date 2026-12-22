@@ -857,12 +857,13 @@ export async function runTextures ({ protocol, task, plugin, calcite, logDir, lo
       check(no, 0, false)
       // A game that couldn't fetch it is given the server's own after all.
       check(failed, 1, false)
-      if (files.asked() !== 1) problem(`the server's own pack was fetched ${files.asked()} times`)
+      const fetched = () => files.asked() * theirs.length + files.inParts()
+      if (fetched() !== theirs.length) problem(`Refract fetched ${fetched()} bytes of the server's own pack, which has ${theirs.length}`)
       // It is there for the first player after a restart, without fetching the server's own again.
       await removeDir(path.join(dir, 'world'))
       const [again] = await withServer('joined-again', { ...options, plugin: undefined }, async go => { await sleep(3000); return [await go('yes')] })
       check(again, 0, true)
-      if (files.asked() !== 1) problem(`the server's own pack was fetched ${files.asked()} times with the restart`)
+      if (fetched() !== theirs.length) problem(`Refract fetched ${fetched()} bytes with the restart, not ${theirs.length}`)
       return 5
     } finally {
       await files.stop()

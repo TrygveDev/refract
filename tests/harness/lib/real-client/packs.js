@@ -194,30 +194,34 @@ export function ownPack (version, changes = {}) {
 }
 
 /**
- * Hands out `bytes` on `port` and counts how often it is asked for them, by a game, and for their end, by
- * Refract. Without `bytes` nothing is there.
+ * Hands out `bytes` on `port` and counts how often it is asked for them, by a game, and by Refract for their end, and
+ * how many bytes go out in other parts. Without `bytes` nothing is there.
  */
 export async function serveOwn (port, bytes) {
   let asked = 0
   let ends = 0
+  let inParts = 0
   const server = http.createServer((req, res) => {
-    const last = Number(/^bytes=-(\d+)$/.exec(req.headers.range ?? '')?.[1] ?? 0)
-    if (last) ends++; else asked++
+    const [, first, last] = /^bytes=(\d*)-(\d+)$/.exec(req.headers.range ?? '') ?? []
+    if (!last) asked++; else if (!first) ends++
     if (!bytes) {
       res.writeHead(404)
       res.end()
       return
     }
-    const from = last ? Math.max(0, bytes.length - last) : 0
-    const range = last ? { 'content-range': `bytes ${from}-${bytes.length - 1}/${bytes.length}` } : {}
-    res.writeHead(last ? 206 : 200, { 'content-type': 'application/zip', 'content-length': bytes.length - from, ...range })
-    res.end(bytes.subarray(from))
+    const from = !last ? 0 : first ? Number(first) : Math.max(0, bytes.length - last)
+    const to = first ? Math.min(Number(last) + 1, bytes.length) : bytes.length
+    if (first) inParts += to - from
+    const range = last ? { 'content-range': `bytes ${from}-${to - 1}/${bytes.length}` } : {}
+    res.writeHead(last ? 206 : 200, { 'content-type': 'application/zip', 'content-length': to - from, ...range })
+    res.end(bytes.subarray(from, to))
   })
   await new Promise((resolve, reject) => { server.once('error', reject); server.listen(port, '127.0.0.1', resolve) })
   return {
     properties: { 'resource-pack': `http://127.0.0.1:${port}/own.zip`, 'resource-pack-sha1': crypto.createHash('sha1').update(bytes ?? '').digest('hex') },
     asked: () => asked,
     ends: () => ends,
+    inParts: () => inParts,
     stop: () => new Promise((resolve) => { server.close(resolve); server.closeAllConnections() })
   }
 }
