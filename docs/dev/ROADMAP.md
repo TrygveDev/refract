@@ -70,8 +70,9 @@ packets. What is left:
   (`engine/dig_speed.calx`). What is left of blocks that go too early or too slowly:
   - A block the client breaks with one click and the server doesn't: a lantern, a candle or an amethyst cluster as a plant or a
     torch. One click is enough, where 26.4.1 wants the button held, and the server is through on its own time. *Measured* with bots (`one-click`).
-    Until then a block that takes it more than 1.5 seconds is in sight again, and flickers for a player who holds the button. To want the
-    button held, the engine would have to tell one click from a held button, which clicks again every six ticks once the block is back.
+    Until then a block that takes it more than 1.5 seconds is in sight again, and a player who holds the button digs it as on 26.4.1. What
+    goes as something without any hardness, such as a lantern as a torch, flickers. To want the button held, the engine would have to
+    tell one click from a held button, which clicks again every six ticks once the block is back.
     No speed helps against a hardness of 0, only another stand-in, which is why infested stone is plain stone from 1.13 to 1.16.5.
   - A block that takes the client four ticks or less by itself can be gone before the help is there. It comes back once. With the texture
     pack that is, on 1.19 to 1.19.4, what goes as a chorus flower or as cherry leaves: cherry and pale oak planks, pale oak wood, copper grates and
