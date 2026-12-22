@@ -199,8 +199,8 @@ Items are easier:
 
 | Client | Items with a look | Pack | | Client | Items with a look | Pack |
 |---|---|---|---|---|---|---|
-| 1.14.4 | 809 of 809 | 995 KB | | 1.20.6 | 356 of 356 | 348 KB |
-| 1.15.2 | 802 of 802 | 969 KB | | 1.21.1 | 353 of 353 | 347 KB |
+| 1.14.4 | 809 of 809 | 1015 KB | | 1.20.6 | 356 of 356 | 348 KB |
+| 1.15.2 | 802 of 802 | 990 KB | | 1.21.1 | 353 of 353 | 347 KB |
 | 1.16.1 | 711 of 711 | 923 KB | | 1.21.3 | 311 of 311 | 281 KB |
 | 1.16.5 | 710 of 710 | 922 KB | | 1.21.4 | 301 of 301 | 322 KB |
 | 1.17.1 | 586 of 586 | 658 KB | | 1.21.5 | 290 of 290 | 286 KB |
@@ -215,8 +215,8 @@ Items are easier:
 | Client | Items with a look | Pack | | Client | Items with a look | Pack |
 |---|---|---|---|---|---|---|
 | 1.9.4 | 1074 of 1090 | 1253 KB | | 1.12.2 | 983 of 1000 | 1187 KB |
-| 1.10.2 | 1067 of 1083 | 1267 KB | | 1.13 | 885 of 901 | 1143 KB |
-| 1.11.2 | 1033 of 1050 | 1222 KB | | 1.13.2 | 880 of 896 | 1061 KB |
+| 1.10.2 | 1067 of 1083 | 1267 KB | | 1.13 | 885 of 901 | 1164 KB |
+| 1.11.2 | 1033 of 1050 | 1222 KB | | 1.13.2 | 880 of 896 | 1082 KB |
 
 Two kinds keep their stand-in there everywhere (`staysFor` in [`items.js`](../../tools/textures/items.js)), because the game shows more of it than a picture:
 **maps**, which it draws in the hand and in a frame, and from 1.11 on the **shulker box without a color**, whose tooltip says what is in it.
@@ -320,14 +320,14 @@ install something, which is what Refract is there to avoid.
 
 | | |
 |---|---|
-| A pack | 1.1 to 1.3 MB on 1.9 to 1.13.2, and with items alone 20 to 615 KB on 1.14 and newer. 1.8.9 has 516 KB, nearly all of it blocks. The blocks take 1.14.4 from 615 to 994, 1.16.1 from 538 to 923, 1.18.2 from 444 to 657, 1.20.1 from 315 to 421 and 1.21.11 from 128 to 160. 1.21.1 has 347 |
+| A pack | 1.1 to 1.3 MB on 1.9 to 1.13.2, and with items alone 20 to 615 KB on 1.14 and newer. 1.8.9 has 516 KB, nearly all of it blocks. The blocks take 1.14.4 from 615 to 1,015, 1.16.1 from 538 to 923, 1.18.2 from 444 to 657, 1.20.1 from 315 to 421 and 1.21.11 from 128 to 160. 1.21.1 has 347 |
 | Fetched on the first start | 2.1 MB in eleven parts, out of a client of 42.6 MB |
-| On the server's disk | 18.3 MB, every version's pack |
-| In the plugin | 1,036 KB: the recipe for the packs and the table of what to send as what |
+| On the server's disk | 18.4 MB, every version's pack |
+| In the plugin | 1,038 KB: the recipe for the packs and the table of what to send as what |
 | From the server's start to finished packs | 2.3 s on GitHub's machines, some fifty ticks, and 2.8 s with eight times as many programs running as the machine has cores (run 51060302527). Since 1.9 to 1.13.2 have the newer blocks and food too it is some seventy ticks, 3 to 4 s in run 51193965111. It was 18 s up to 0.2.0. Starting and joining don't wait |
 | What a step of making them takes on the tick | 1.8 ms at most (run 51060297444), of the 10 ms Calcite gives a plugin. After five faults in a minute Calcite turns a plugin off, and [a step that is lost](#how-it-works) is taken again in smaller ones |
 | Looking into a server's own pack, on 1.20.4 and 1.21.1 (`own-pack.js`, run 51072477745) | 0.7 seconds after the player joined for a pack with 100 to 2,000 files, 1 second with 10,000 and 2 with 40,000. The longest call took 4.4 ms. In one call, as it was before, it took 5.2 to 6.6 ms with up to 10,000 files, and with 40,000 it was dropped and the player waited 30 seconds for nothing (run 51068821391) |
-| Making one pack of the server's own and ours, on 1.8.9, 1.12.2, 1.13.2, 1.16.5 and 1.20.1 (`own-pack.js`, runs 51073023857, 51073682085, 51075857844 and 51081175096) | 0.9 to 1.3 seconds after the first player joined for a small pack, 5 to 6 seconds for 7.5 to 10 MB with 30,000 to 40,000 files. The longest call took 4.3 ms, and 5.3 on 1.13.2. A join on a server without a pack of its own has calls of 4.4 ms there |
+| Making one pack of the server's own and ours, on 1.8.9, 1.12.2, 1.13.2, 1.16.5 and 1.20.1 (`own-pack.js`, runs 51073023857, 51073682085, 51075857844 and 51081175096) | 0.9 to 1.3 seconds after the first player joined for a small pack, 5 to 6 seconds for 7.5 to 10 MB with 30,000 to 40,000 files. The longest call took 4.3 ms, and 5.3 on 1.13.2. Since 1.9 to 1.13.2 have nearly every newer item in its own look it is 6.2 to 6.9 ms there and as before on the others (run 51197459529), at a join on a server without a pack of its own too: when the client says it has the pack, the first of what was held for it goes out in the same call, the stonecutter's recipes with it. A player's packet may take 20 |
 | Handing it out, on a server with 1.16.5 players (`joined-load.js`, runs 51076634910 and 51079443914) | A pack of 1 MB is made in 0.7 seconds, 5 MB in 1.4, 10 in 2.4 and 15 in 3.3. Of 48 players who fetch it at once from the server's own port all get it, the last after 0.8, 3.1, 5.9 and 8.7 seconds, and meanwhile the ticks take as long as before and somebody else joins in the same 0.4 seconds. The server has 118 MB of memory in use before anybody has joined and 163 with all of that going on, with 10 MB as with 15 |
 | Limit in the game | 50 MB on 1.8.9, 100 MB on 1.16.5 |
 | Joining, no pack offered | No change |
