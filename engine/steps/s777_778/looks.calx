@@ -165,7 +165,7 @@ impl ItemLooks {
 
     /// What tells the client how `item` looks when worn, where its stand-in would look like itself: an
     /// `equippable` and its body. Games before 1.21.2 go by the item alone.
-    pub fn worn(self, item: i32) -> (i32, Writer)? {
+    pub fn dressed(self, item: i32) -> (i32, Writer)? {
         if self.how != How.Model {
             return none
         }

@@ -118,7 +118,7 @@ impl Items {
             if let (c, body) = looks.model(item) {
                 _ = patch.give(c, c, body)
             }
-            if let (c, body) = looks.worn(item) {
+            if let (c, body) = looks.dressed(item) {
                 var given = Reader.new(body.into_bytes())
                 var sent = Writer.new()
                 try self.component(c, mut given, mut sent, 0)
