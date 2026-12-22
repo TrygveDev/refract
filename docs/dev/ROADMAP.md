@@ -38,8 +38,8 @@ packets. Its rows marked "Open" are what is left:
   1.12.2, bundles, spyglasses, goat horns and brushes on the versions without them. The server never hears that the button was let go. *Read in
   the packets.*
 - **Stand-ins stack higher or lower than the real item** up to 1.20.4, where a stack can't say its limit itself.
-- **A creative player's stack comes back without what the version doesn't know**: an item model, a maximum stack size, a book's
-  colours. Only when that player moves it. Start: the marks in `engine/types/substitute.calx` and `patch.calx`.
+- **A creative player who picks an item off a frame** on 1.21.3 or older gets it without what the version doesn't know. The game
+  does that by itself, from the frame's metadata, which `engine/whole.calx` doesn't mark. *Read in code.*
 - **Items newer than the client have no look of their own before 1.14.** They show as their stand-in.
 - **Names and lore lose their colours** on 1.12.2 and older, and a coloured name is gone for everyone once a creative player on
   such a client moves the item. *Measured.* The two functions to replace are named in the

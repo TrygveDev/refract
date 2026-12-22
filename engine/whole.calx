@@ -35,9 +35,10 @@ const PLAIN_FROM: i32 = 393
 
 const NOTE: str = "Refract|whole"
 
-/// A window the server never opens (its numbers end at 100) and a slot nothing watches, for the trip.
+/// A window the server never opens (its numbers end at 100), for the way down of the trip. On the way up the
+/// stack is dropped, which is slot -1. So no step takes it for something in the player's inventory.
 const NOWHERE: i32 = 120
-const NO_SLOT: i16 = 1
+const DROPPED: i16 = -1
 
 /// How many bytes of stacks a connection keeps before it forgets the ones it hasn't sent for longest, and
 /// how many of the stacks that need no keeping it knows.
@@ -123,7 +124,7 @@ pub fn leaving(stack: Parts) -> List<u8> {
     var w = Writer.new()
     w.varint(NOWHERE)
     w.varint(0)
-    w.i16(NO_SLOT)
+    w.i16(0)
     stack.write(mut w, false)
     return w.into_bytes()
 }
@@ -242,7 +243,7 @@ impl Whole {
         if p.client >= 756 { _ = try r.varint() }
         _ = try r.i16()
         var w = Writer.new()
-        w.i16(NO_SLOT)
+        w.i16(DROPPED)
         if let items = self.client {
             let stack = (try items.split(mut r)) else { fail "the client got no stack" }
             stack.write(mut w, true)
@@ -251,26 +252,28 @@ impl Whole {
         }
         return w.into_bytes()
     }
+}
 
-    /// `body`, the server's `set_creative_slot` as the steps made it, with what the client's game couldn't keep.
-    /// None if the stack has no note.
-    pub fn mend(self, body: own List<u8>) -> List<u8>? ! Error {
-        var r = Reader.new(body)
-        let slot = try r.i16()
-        var stack = (try Parts.read_lengths(mut r)) else return none
-        let key = (try stack.take(NOTE)) else return none
-        var w = Writer.new()
-        w.i16(slot)
-        for half in self.kept {
+/// `body`, the server's `set_creative_slot` as the steps made it, with what the client's game couldn't keep.
+/// None if the stack has no note. `whole` is what the connection knows, if it has sent any stack yet.
+pub fn mend(whole: Whole?, body: own List<u8>) -> List<u8>? ! Error {
+    var r = Reader.new(body)
+    let slot = try r.i16()
+    var stack = (try Parts.read_lengths(mut r)) else return none
+    let key = (try stack.take(NOTE)) else return none
+    var w = Writer.new()
+    w.i16(slot)
+    if let known = whole {
+        for half in known.kept {
             let k = half.find(key) else continue
             if k.back.item == stack.item {
                 merge(k.item, k.back, stack).write(mut w, true)
                 return some(w.into_bytes())
             }
         }
-        stack.write(mut w, true)
-        return some(w.into_bytes())
     }
+    stack.write(mut w, true)
+    return some(w.into_bytes())
 }
 
 /// The number of `stack`: FNV-1a of all of it but the count. None for a stack that is too large to keep.

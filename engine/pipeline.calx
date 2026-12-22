@@ -74,7 +74,7 @@ import state.{Bound, Dir, Side, State, bound_name, client_side, state_name, stat
 import step.{Action, Hop, Names, Step, Unhandled, mistakes, resolve}
 import version.{CONFIGURATION_FROM, describe, index_in, path, step_name}
 import types.parts.{Parts}
-import whole.{Known, Packets, Whole, arrived, leaving, noted, number, packets}
+import whole.{Known, Packets, Whole, arrived, leaving, mend, noted, number, packets}
 import wire.{NO_LIMIT, Position, Reader, WireError, Writer}
 
 /// What a translator does about packets its chain doesn't handle.
@@ -1035,11 +1035,10 @@ impl Translator {
         let routes = self.routes.copy()
         let p = routes.value.stacks else return
         if id != p.given or self.session.state(0usize, Bound.Serverbound) != State.Play { return }
-        let whole = self.whole else return
         for i in first..out.to_server.len() {
             if out.to_server[i].id != p.creative { continue }
             // One that can't be read is the server's to refuse.
-            if let ok(some(mended)) = whole.mend(out.body(out.to_server[i])) {
+            if let ok(some(mended)) = mend(self.whole, out.body(out.to_server[i])) {
                 let start = out.bytes.len()
                 out.bytes.extend(mended)
                 out.to_server[i] = Packet { id: p.creative, start: start, end: out.bytes.len() }
