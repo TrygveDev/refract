@@ -1,0 +1,1682 @@
+{
+ "1.8.9": {
+  "chat and a command": {
+   "hotbar 1": "2d3220 595c4f 464a39 a2a2a2 a1a1a1 868685 414637 3a3e2a 7b7e6f"
+  },
+  "breaking pale_oak_log": {
+   "front": "1e1b11 1e170d 241f14 1f1b11 1a140b 1e1a10 1d1a10 17120a 1a170e",
+   "top": "484832 4b4832 454531 4e412c 57462e 4f432c 4c402b 52422b 4c402b",
+   "hotbar 1": "252b16 6d7066 32341d 2a2e16 4b452b 484b38 353216 2f3116 2d3216"
+  },
+  "breaking sulfur": {
+   "front": "664d18 694b14 664d18 5c4516 5e4312 5d4616 533e14 543c10 533f14",
+   "top": "8b7430 92772f 8b7430 ad8026 b78223 ad7f25 ad7f26 b68222 ad8026",
+   "hotbar 1": "262b17 52554a 3d3e26 2a2e16 3d3717 5f6156 353216 2f3116 2e3318"
+  },
+  "breaking leaf_litter": {
+   "floor": "5b603d 734a17 6a4b1d 5d603a 705323 5d5630 556344 556444 56603f"
+  },
+  "three blocks placed": {
+   "planks, front": "6d6c4c 796f4c 7b724f 5d5d41 645b3f 635b3e 55563c 585137 595138",
+   "planks, top": "7f8760 9a986a 9a986a 9e9c6d bfae78 bead77 9a986a c0b079 c2b27a",
+   "bricks, front": "5b3e34 513027 5a4036 4b332a 4b342e 4b372f 46322b 412a24 45342d",
+   "bricks, top": "79624f 786250 776d5d 926656 8e5f52 8b6a5d 966959 8a5c4f 876457",
+   "leaf litter": "513e2e 6e4f1f 564c26 4a412b 6f5020 685125 43543e 4b5d41 576040"
+  },
+  "chest": {
+   "planks": "9e9781 bdaf80 97917e 81785b 7a704d 7b7768 848073 6e674f a5a39d",
+   "sword": "8b8b8b 8c8c8c 999999 717171 9d9d9d 898989 625d53 727272 8b8b8b",
+   "wildflowers": "8b8b8a 9d9360 958c6c a29759 cdba26 a69d75 8f8a7a a3944e b5b4b0"
+  },
+  "crafting": {
+   "upper planks": "9e9781 bdaf80 97917e 81785b 7a704d 605a46 848073 6e674f 77746c",
+   "lower planks": "9e9781 bdaf80 97917e 81785b 7a704d 605a46 848073 6e674f 77746c",
+   "sticks": "8b8b8b 8a8a89 767065 8a8a89 706755 969593 767065 858482 afafaf"
+  },
+  "a cow and a copper golem": {
+   "hotbar 1": "292f19 3c402b 7e7f7a 35392a 818279 33381e 393621 353826 2e3317"
+  },
+  "played on": {
+   "front": "76704d 7b714d 76704e 635d40 665e40 645e41 59543b 5b533a 575138",
+   "top": "7a815c 858961 777e5a aba16f c3b27a a39869 ac9e6c c6b67d a79d6d"
+  }
+ },
+ "1.9": {
+  "chat and a command": {
+   "hotbar 1": "342e19 654025 533c22 ca6c4d c86848 b47762 5b3d24 5a3e22 7e7f6f"
+  },
+  "breaking pale_oak_log": {
+   "front": "1a140c 1c160c 20190f 1c150c 19130b 1a140b 19130b 16110a 18130b",
+   "top": "4e3e29 52422b 4c3d28 4f402a 58462e 50402a 463824 4c3d28 463824",
+   "hotbar 1": "272c17 754a33 343118 2b2f17 4c3a1c 4b381d 333116 303417 2e3316"
+  },
+  "breaking sulfur": {
+   "front": "684a14 694b14 684a13 5f4412 5f4312 5f4412 523a0f 533b10 563e11",
+   "top": "b68222 b78323 b68222 b58122 b68122 b78323 b07e21 b07e21 af7d21",
+   "hotbar 1": "282c17 5b3a25 3f361b 2b2f17 3d3717 623d26 333116 303417 2e3216"
+  },
+  "breaking leaf_litter": {
+   "floor": "595f3d 7b521d 64542a 566546 725120 605b35 596240 54684a 57603f"
+  },
+  "three blocks placed": {
+   "planks, front": "6f6645 706747 6c6445 686041 665e40 655c3f 5a5239 5a5138 564e36",
+   "planks, top": "c4b27a c2b17a b8a472 c2b079 bfaf78 b7a371 bbab75 bdae78 b4a170",
+   "bricks, front": "553b34 4c2f27 533830 462921 4b3029 492f28 46322c 432b25 45302a",
+   "bricks, top": "926356 8b5a4c 8e5e51 8d5e51 8d5c4e 92685d 8f6054 86574a 8b5b4f",
+   "leaf litter": "483b34 65481b 7c5521 433828 6b5123 6a5427 474f3a 4b5e43 546546"
+  },
+  "chest": {
+   "planks": "9e9781 bdaf80 97917e 81785b 7a704d 7b7768 848073 6e674f a5a39d",
+   "sword": "8b8b8b 8e8784 a0776d 806a63 9f6c5f 898584 6b584a 756662 8b8b8b",
+   "wildflowers": "9e9b80 9d957c 999e95 a5aca9 9d9476 a1a5a2 8d8d85 b5aa69 b5b5b5"
+  },
+  "crafting": {
+   "upper planks": "9e9781 bdaf80 97917e 81785b 7a704d 605a46 848073 6e674f 77746c",
+   "lower planks": "9e9781 bdaf80 97917e 81785b 7a704d 605a46 848073 6e674f 77746c",
+   "sticks": "8b8b8b 8a8a89 767065 8a8a89 706755 969593 767065 858482 afafaf"
+  },
+  "a cow and a copper golem": {
+   "hotbar 1": "272d18 424127 865f4e 45321c 83533c 37391c 423118 392e17 32391b"
+  },
+  "played on": {
+   "front": "706646 716847 716848 665d40 655d40 665d40 5a5239 5a533a 595138",
+   "top": "c1b079 c2b17a bead77 c1b179 c2b37a bcad77 b3a470 b9aa75 b5a773"
+  }
+ },
+ "1.9.1": {
+  "chat and a command": {
+   "hotbar 1": "352e19 654126 533d22 ca6c4d c86848 b47762 5b3d24 5a3e22 7e7f6f"
+  },
+  "breaking pale_oak_log": {
+   "front": "1a140c 1c160c 20190f 1c150c 19130b 1a140b 19130b 16110a 18130b",
+   "top": "4e3e29 52422b 4c3d28 4f402a 58462e 50402a 463824 4c3d28 463824",
+   "hotbar 1": "272c17 754a33 343118 2b2f17 4c3a1c 4b381d 333116 303417 2e3316"
+  },
+  "breaking sulfur": {
+   "front": "684a14 694b14 684a13 5f4412 5f4312 5f4412 523a0f 533b10 563e11",
+   "top": "b68222 b78323 b68222 b58122 b68122 b78323 b07e21 b07e21 af7d21",
+   "hotbar 1": "282c17 5b3a25 3f361b 2b2f17 3d3717 623d26 333116 303417 2e3216"
+  },
+  "breaking leaf_litter": {
+   "floor": "595f3d 7b521d 64542a 566546 725120 605b35 596240 54684a 57603f"
+  },
+  "three blocks placed": {
+   "planks, front": "6f6645 706747 6c6445 686041 665e40 655c3f 5a5239 5a5138 564e36",
+   "planks, top": "c4b27a c2b17a b8a472 c2b079 bfaf78 b7a371 bbab75 bdae78 b4a170",
+   "bricks, front": "553b34 4c2f27 533830 462921 4b3029 492f28 46322c 432b25 45302a",
+   "bricks, top": "926356 8b5a4c 8e5e51 8d5e51 8d5c4e 92685d 8f6054 86574a 8b5b4f",
+   "leaf litter": "483b34 65481b 7c5521 433828 6b5123 6a5427 474f3a 4b5e43 546546"
+  },
+  "chest": {
+   "planks": "9e9781 bdaf80 97917e 81785b 7a704d 7b7768 848073 6e674f a5a39d",
+   "sword": "8b8b8b 8e8784 a0776d 806a63 9f6c5f 898584 6b584a 756662 8b8b8b",
+   "wildflowers": "9e9b80 9d957c 999e95 a5aca9 9d9476 a1a5a2 8d8d85 b5aa69 b5b5b5"
+  },
+  "crafting": {
+   "upper planks": "9e9781 bdaf80 97917e 81785b 7a704d 605a46 848073 6e674f 77746c",
+   "lower planks": "9e9781 bdaf80 97917e 81785b 7a704d 605a46 848073 6e674f 77746c",
+   "sticks": "8b8b8b 8a8a89 767065 8a8a89 706755 969593 767065 858482 afafaf"
+  },
+  "a cow and a copper golem": {
+   "hotbar 1": "272d18 424127 865f4e 45321c 83533c 37391c 423118 392e17 32391b"
+  },
+  "played on": {
+   "front": "706646 716847 716848 665d40 655d40 665d40 5a5239 5a533a 595138",
+   "top": "c1b079 c1b17a bdad76 c1b179 c2b27a bcad77 b3a470 b9aa75 b5a773"
+  }
+ },
+ "1.9.4": {
+  "chat and a command": {
+   "hotbar 1": "352e19 654126 533d22 ca6c4d c86848 b47762 5b3d24 5a3f22 7e7f6f"
+  },
+  "breaking pale_oak_log": {
+   "front": "1a140c 1c160c 20190f 1c150c 19130b 1a140b 19130b 16110a 18130b",
+   "top": "4e3e29 52422b 4c3d28 4f402a 58462e 50402a 463824 4c3d28 463824",
+   "hotbar 1": "272c17 754a33 343118 2b2f17 4c3a1c 4b381d 333116 303417 2e3316"
+  },
+  "breaking sulfur": {
+   "front": "684a14 694b14 684a13 5f4412 5f4312 5f4412 523a0f 533b10 563e11",
+   "top": "b68222 b78323 b68222 b58122 b68122 b78323 b07e21 b07e21 af7d21",
+   "hotbar 1": "282c17 5b3a25 3f361b 2b2f17 3d3717 623d26 333116 303417 2e3216"
+  },
+  "breaking leaf_litter": {
+   "floor": "595f3d 7b521d 64542a 566546 725120 605b35 596240 54684a 57603f"
+  },
+  "three blocks placed": {
+   "planks, front": "6f6645 706747 6c6445 686041 665e40 655c3f 5a5239 5a5138 564e36",
+   "planks, top": "c4b27a c2b17a b8a472 c2b079 bfaf78 b7a371 bbab75 bdae78 b4a170",
+   "bricks, front": "553b34 4c2f27 533830 462921 4b3029 492f28 46322c 432b25 45302a",
+   "bricks, top": "926356 8b5a4c 8e5e51 8d5e51 8d5c4e 92685d 8f6054 86574a 8b5b4f",
+   "leaf litter": "483b34 65481b 7c5521 433828 6b5123 6a5427 474f3a 4b5e43 546546"
+  },
+  "chest": {
+   "planks": "9e9781 bdaf80 97917e 81785b 7a704d 7b7768 848073 6e674f a5a39d",
+   "sword": "8b8b8b 8e8784 a0776d 806a63 9f6c5f 898584 6b584a 756662 8b8b8b",
+   "wildflowers": "9e9b80 9d957c 999e95 a5aca9 9d9476 a1a5a2 8d8d85 b5aa69 b5b5b5"
+  },
+  "crafting": {
+   "upper planks": "9e9781 bdaf80 97917e 81785b 7a704d 605a46 848073 6e674f 77746c",
+   "lower planks": "9e9781 bdaf80 97917e 81785b 7a704d 605a46 848073 6e674f 77746c",
+   "sticks": "8b8b8b 8a8a89 767065 8a8a89 706755 969593 767065 858482 afafaf"
+  },
+  "a cow and a copper golem": {
+   "hotbar 1": "272d18 424127 865f4e 45321c 83533c 37391c 423118 392e17 32391b"
+  },
+  "played on": {
+   "front": "706646 716847 716848 665d40 655d40 665d40 5a5239 5a533a 595138",
+   "top": "c1b179 c2b27a bead77 c1b179 c2b37b bcad77 b3a470 b9aa75 b5a773"
+  }
+ },
+ "1.10.2": {
+  "chat and a command": {
+   "hotbar 1": "36311b 633e24 523a21 ca6c4d c86848 b47762 5c3f25 573b1f 7d7e6e"
+  },
+  "breaking pale_oak_log": {
+   "front": "1a140c 1c160c 20190f 1c150c 19130b 1a140b 19130b 16110a 18130b",
+   "top": "4e3e29 52422b 4c3d28 4f402a 58462e 50402a 463824 4c3d28 463824",
+   "hotbar 1": "272c17 754a33 343118 2b2f17 4c3a1c 4b381d 333116 303417 2e3316"
+  },
+  "breaking sulfur": {
+   "front": "684a14 694b14 684a13 5f4412 5f4312 5f4412 523a0f 533b10 563e11",
+   "top": "b68222 b78323 b68222 b58122 b68122 b78323 b07e21 b07e21 af7d21",
+   "hotbar 1": "282c17 5b3a25 3f361b 2b2f17 3d3717 623d26 333116 303417 2e3216"
+  },
+  "breaking leaf_litter": {
+   "floor": "595f3d 7b521d 64542a 566546 725120 605b35 596240 54684a 57603f"
+  },
+  "three blocks placed": {
+   "planks, front": "6f6645 706747 6c6445 686041 665e40 655c3f 5a5239 5a5138 564e36",
+   "planks, top": "c4b27a c2b17a b8a472 c2b079 bfaf78 b7a371 bbab75 bdae78 b4a170",
+   "bricks, front": "553b34 4c2f27 533830 462921 4b3029 492f28 46322c 432b25 45302a",
+   "bricks, top": "926356 8b5a4c 8e5e51 8d5e51 8d5c4e 92685d 8f6054 86574a 8b5b4f",
+   "leaf litter": "483b34 65481b 7c5521 433828 6b5123 6a5427 474f3a 4b5e43 546546"
+  },
+  "chest": {
+   "planks": "9e9781 bdaf80 97917e 81785b 7a704d 7b7768 848073 6e674f a5a39d",
+   "sword": "8b8b8b 8e8784 a0776d 806a63 9f6c5f 898584 6b584a 756662 8b8b8b",
+   "wildflowers": "9e9b80 9d957c 999e95 a5aca9 9d9476 a1a5a2 8d8d85 b5aa69 b5b5b5"
+  },
+  "crafting": {
+   "upper planks": "9e9781 bdaf80 97917e 81785b 7a704d 605a46 848073 6e674f 77746c",
+   "lower planks": "9e9781 bdaf80 97917e 81785b 7a704d 605a46 848073 6e674f 77746c",
+   "sticks": "8b8b8b 8a8a89 767065 8a8a89 706755 969593 767065 858482 afafaf"
+  },
+  "a cow and a copper golem": {
+   "hotbar 1": "272d18 424127 865f4e 45321c 83533c 37391c 423118 392e17 32391b"
+  },
+  "played on": {
+   "front": "706646 716847 716848 665d40 655d40 665d40 5a5239 5b533a 595138",
+   "top": "c0b079 c1b17a bdac76 c1b079 c2b27a bcad77 b3a470 b8aa75 b4a773"
+  }
+ },
+ "1.11": {
+  "chat and a command": {
+   "hotbar 1": "352e19 654126 533d22 ca6c4d c86848 b47762 5b3d24 5a3f22 7e7f6f"
+  },
+  "breaking pale_oak_log": {
+   "front": "1a140c 1c160c 20190f 1c150c 19130b 1a140b 19130b 16110a 18130b",
+   "top": "4e3e29 52422b 4c3d28 4f402a 58462e 50402a 463824 4c3d28 463824",
+   "hotbar 1": "272c17 754a33 343118 2b2f17 4c3a1c 4b381d 333116 303417 2e3316"
+  },
+  "breaking sulfur": {
+   "front": "684a14 694b14 684a13 5f4412 5f4312 5f4412 523a0f 533b10 563e11",
+   "top": "b68222 b78323 b68222 b58122 b68122 b78323 b07e21 b07e21 af7d21",
+   "hotbar 1": "282c17 5b3a25 3f361b 2b2f17 3d3717 623d26 333116 303417 2e3216"
+  },
+  "breaking leaf_litter": {
+   "floor": "5b5e3b 754c18 5f4418 576545 725423 5d532c 596240 556545 565c3b"
+  },
+  "three blocks placed": {
+   "planks, front": "6f6645 706747 6c6445 686041 665e40 655c3f 5a5239 5a5138 564e36",
+   "planks, top": "c4b27a c2b17a b8a472 c2b079 bfaf78 b7a371 bbab75 bdae78 b4a170",
+   "bricks, front": "553b34 4c2f27 533830 462921 4b3029 492f28 46322c 432b25 45302a",
+   "bricks, top": "926356 8b5a4c 8e5e51 8d5e51 8d5c4e 92685d 8f6054 86574a 8b5b4f",
+   "leaf litter": "4e3b31 6a4d20 614b20 443928 705425 684b1d 474f3a 4d593c 506144"
+  },
+  "chest": {
+   "planks": "9e9781 bdaf80 97917e 81785b 7a704d 7b7768 848073 6e674f a5a39d",
+   "sword": "8b8b8b 8e8784 a0776d 806a63 9f6c5f 898584 6b584a 756662 8b8b8b",
+   "wildflowers": "9e9b80 9d957c 999e95 a5aca9 9d9476 a1a5a2 8d8d85 b5aa69 b5b5b5"
+  },
+  "crafting": {
+   "upper planks": "9e9781 bdaf80 97917e 81785b 7a704d 605a46 848073 6e674f 77746c",
+   "lower planks": "9e9781 bdaf80 97917e 81785b 7a704d 605a46 848073 6e674f 77746c",
+   "sticks": "8b8b8b 8a8a89 767065 8a8a89 706755 969593 767065 858482 afafaf"
+  },
+  "a cow and a copper golem": {
+   "hotbar 1": "272d18 424127 865f4e 45321c 83533c 37391c 423118 392e17 32391b"
+  },
+  "played on": {
+   "front": "706646 716847 716848 665d40 655d40 665d40 5a5239 5b533a 595138",
+   "top": "c1b079 c2b27a bdad77 c1b179 c3b37b bcad77 b3a470 b9aa75 b5a773"
+  }
+ },
+ "1.11.2": {
+  "chat and a command": {
+   "hotbar 1": "342e19 654025 533c22 ca6c4d c86848 b47762 5b3d24 5a3e22 7e7f6f"
+  },
+  "breaking pale_oak_log": {
+   "front": "1a140c 1c160c 20190f 1c150c 19130b 1a140b 19130b 16110a 18130b",
+   "top": "4e3e29 52422b 4c3d28 4f402a 58462e 50402a 463824 4c3d28 463824",
+   "hotbar 1": "272c17 754a33 343118 2b2f17 4c3a1c 4b381d 333116 303417 2e3316"
+  },
+  "breaking sulfur": {
+   "front": "684a14 694b14 684a13 5f4412 5f4312 5f4412 523a0f 533b10 563e11",
+   "top": "b68222 b78323 b68222 b58122 b68122 b78323 b07e21 b07e21 af7d21",
+   "hotbar 1": "282c17 5b3a25 3f361b 2b2f17 3d3717 623d26 333116 303417 2e3216"
+  },
+  "breaking leaf_litter": {
+   "floor": "5b5e3b 754c18 5f4418 576545 725423 5d532c 596240 556545 565c3b"
+  },
+  "three blocks placed": {
+   "planks, front": "6f6645 706747 6c6445 686041 665e40 655c3f 5a5239 5a5138 564e36",
+   "planks, top": "c4b27a c2b17a b8a472 c2b079 bfaf78 b7a371 bbab75 bdae78 b4a170",
+   "bricks, front": "553b34 4c2f27 533830 462921 4b3029 492f28 46322c 432b25 45302a",
+   "bricks, top": "926356 8b5a4c 8e5e51 8d5e51 8d5c4e 92685d 8f6054 86574a 8b5b4f",
+   "leaf litter": "4e3b31 6a4d20 614b20 443928 705425 684b1d 474f3a 4d593c 506144"
+  },
+  "chest": {
+   "planks": "9e9781 bdaf80 97917e 81785b 7a704d 7b7768 848073 6e674f a5a39d",
+   "sword": "8b8b8b 8e8784 a0776d 806a63 9f6c5f 898584 6b584a 756662 8b8b8b",
+   "wildflowers": "9e9b80 9d957c 999e95 a5aca9 9d9476 a1a5a2 8d8d85 b5aa69 b5b5b5"
+  },
+  "crafting": {
+   "upper planks": "9e9781 bdaf80 97917e 81785b 7a704d 605a46 848073 6e674f 77746c",
+   "lower planks": "9e9781 bdaf80 97917e 81785b 7a704d 605a46 848073 6e674f 77746c",
+   "sticks": "8b8b8b 8a8a89 767065 8a8a89 706755 969593 767065 858482 afafaf"
+  },
+  "a cow and a copper golem": {
+   "hotbar 1": "272d18 424127 865f4e 45321c 83533c 37391c 423118 392e17 32391b"
+  },
+  "played on": {
+   "front": "706646 716847 716848 665d40 655d40 665d40 5a5239 5b533a 595138",
+   "top": "c1b079 c1b17a bdad77 c1b179 c2b37a bcad77 b3a470 b9aa75 b5a773"
+  }
+ },
+ "1.12": {
+  "chat and a command": {
+   "hotbar 1": "362f1a 664227 523b21 ca6c4d c86848 b47762 5d3f26 593d21 7f806f"
+  },
+  "breaking pale_oak_log": {
+   "front": "1a140c 1c160c 20190f 1c150c 19130b 1a140b 19130b 16110a 18130b",
+   "top": "4e3e29 52422b 4c3d28 4f402a 58462e 50402a 463824 4c3d28 463824",
+   "hotbar 1": "272c17 754a33 343118 2b2f17 4c3a1c 4b381d 333116 303417 2e3316"
+  },
+  "breaking sulfur": {
+   "front": "684a14 694b14 684a13 5f4412 5f4312 5f4412 523a0f 533b10 563e11",
+   "top": "b68222 b78323 b68222 b58122 b68122 b78323 b07e21 b07e21 af7d21",
+   "hotbar 1": "282c17 5b3a25 3f361b 2b2f17 3d3717 623d26 333116 303417 2e3216"
+  },
+  "breaking leaf_litter": {
+   "floor": "5b5e3b 754c18 5f4418 576545 725423 5d532c 596240 556545 565c3b"
+  },
+  "three blocks placed": {
+   "planks, front": "6f6645 706747 6c6445 686041 665e40 655c3f 5a5239 5a5138 564e36",
+   "planks, top": "c4b27a c2b17a b8a472 c2b079 bfaf78 b7a371 bbab75 bdae78 b4a170",
+   "bricks, front": "553b34 4c2f27 533830 462921 4b3029 492f28 46322c 432b25 45302a",
+   "bricks, top": "926356 8b5a4c 8e5e51 8d5e51 8d5c4e 92685d 8f6054 86574a 8b5b4f",
+   "leaf litter": "4e3b31 6a4d20 614b20 443928 705425 684b1d 474f3a 4d593c 506144"
+  },
+  "chest": {
+   "planks": "9e9781 bdaf80 97917e 81785b 7a704d 7b7768 848073 6e674f a5a39d",
+   "sword": "8b8b8b 8e8784 a0776d 806a63 9f6c5f 898584 6b584a 756662 8b8b8b",
+   "wildflowers": "9e9b80 9d957c 999e95 a5aca9 9d9476 a1a5a2 8d8d85 b5aa69 b5b5b5"
+  },
+  "crafting": {
+   "upper planks": "9e9781 bdaf80 97917e 81785b 7a704d 605a46 848073 6e674f 77746c",
+   "lower planks": "9e9781 bdaf80 97917e 81785b 7a704d 605a46 848073 6e674f 77746c",
+   "sticks": "8b8b8b 8a8a89 767065 8a8a89 706755 969593 767065 858482 afafaf"
+  },
+  "a cow and a copper golem": {
+   "hotbar 1": "272d18 424127 865f4e 45321c 83533c 37391c 423118 392e17 32391b"
+  },
+  "played on": {
+   "front": "706646 716847 716848 665d40 655d40 665d40 5a5239 5b533a 595138",
+   "top": "c1b079 c2b27a bdad77 c1b179 c3b37b bcad77 b3a470 b9aa75 b5a773"
+  }
+ },
+ "1.12.1": {
+  "chat and a command": {
+   "hotbar 1": "362f1a 664227 523b21 ca6c4d c86848 b47762 5d3f26 593d21 7f806f"
+  },
+  "breaking pale_oak_log": {
+   "front": "1a140c 1c160c 20190f 1c150c 19130b 1a140b 19130b 16110a 18130b",
+   "top": "4e3e29 52422b 4c3d28 4f402a 58462e 50402a 463824 4c3d28 463824",
+   "hotbar 1": "272c17 754a33 343118 2b2f17 4c3a1c 4b381d 333116 303417 2e3316"
+  },
+  "breaking sulfur": {
+   "front": "684a14 694b14 684a13 5f4412 5f4312 5f4412 523a0f 533b10 563e11",
+   "top": "b68222 b78323 b68222 b58122 b68122 b78323 b07e21 b07e21 af7d21",
+   "hotbar 1": "282c17 5b3a25 3f361b 2b2f17 3d3717 623d26 333116 303417 2e3216"
+  },
+  "breaking leaf_litter": {
+   "floor": "5b5e3b 754c18 5f4418 576545 725423 5d532c 596240 556545 565c3b"
+  },
+  "three blocks placed": {
+   "planks, front": "6f6645 706747 6c6445 686041 665e40 655c3f 5a5239 5a5138 564e36",
+   "planks, top": "c4b27a c2b17a b8a472 c2b079 bfaf78 b7a371 bbab75 bdae78 b4a170",
+   "bricks, front": "553b34 4c2f27 533830 462921 4b3029 492f28 46322c 432b25 45302a",
+   "bricks, top": "926356 8b5a4c 8e5e51 8d5e51 8d5c4e 92685d 8f6054 86574a 8b5b4f",
+   "leaf litter": "4e3b31 6a4d20 614b20 443928 705425 684b1d 474f3a 4d593c 506144"
+  },
+  "chest": {
+   "planks": "9e9781 bdaf80 97917e 81785b 7a704d 7b7768 848073 6e674f a5a39d",
+   "sword": "8b8b8b 8e8784 a0776d 806a63 9f6c5f 898584 6b584a 756662 8b8b8b",
+   "wildflowers": "9e9b80 9d957c 999e95 a5aca9 9d9476 a1a5a2 8d8d85 b5aa69 b5b5b5"
+  },
+  "crafting": {
+   "upper planks": "9e9781 bdaf80 97917e 81785b 7a704d 605a46 848073 6e674f 77746c",
+   "lower planks": "9e9781 bdaf80 97917e 81785b 7a704d 605a46 848073 6e674f 77746c",
+   "sticks": "8b8b8b 8a8a89 767065 8a8a89 706755 969593 767065 858482 afafaf"
+  },
+  "a cow and a copper golem": {
+   "hotbar 1": "272d18 424127 865f4e 45321c 83533c 37391c 423118 392e17 32391b"
+  },
+  "played on": {
+   "front": "706646 716847 716848 665d40 655d40 665d40 5a5239 5b533a 595138",
+   "top": "c1b079 c2b27a bead77 c1b179 c3b37b bcad77 b3a470 b9aa75 b5a773"
+  }
+ },
+ "1.12.2": {
+  "chat and a command": {
+   "hotbar 1": "362f1a 664227 523b21 ca6c4d c86848 b47762 5d3f25 583d20 7e7f6f"
+  },
+  "breaking pale_oak_log": {
+   "front": "1a140c 1c160c 20190f 1c150c 19130b 1a140b 19130b 16110a 18130b",
+   "top": "4e3e29 52422b 4c3d28 4f402a 58462e 50402a 463824 4c3d28 463824",
+   "hotbar 1": "272c17 754a33 343118 2b2f17 4c3a1c 4b381d 333116 303417 2e3316"
+  },
+  "breaking sulfur": {
+   "front": "684a14 694b14 684a13 5f4412 5f4312 5f4412 523a0f 533b10 563e11",
+   "top": "b68222 b78323 b68222 b58122 b68122 b78323 b07e21 b07e21 af7d21",
+   "hotbar 1": "282c17 5b3a25 3f361b 2b2f17 3d3717 623d26 333116 303417 2e3216"
+  },
+  "breaking leaf_litter": {
+   "floor": "5b5e3b 754c18 5f4418 576545 725423 5d532c 596240 556545 565c3b"
+  },
+  "three blocks placed": {
+   "planks, front": "6f6645 706747 6c6445 686041 665e40 655c3f 5a5239 5a5138 564e36",
+   "planks, top": "c4b27a c2b17a b8a472 c2b079 bfaf78 b7a371 bbab75 bdae78 b4a170",
+   "bricks, front": "553b34 4c2f27 533830 462921 4b3029 492f28 46322c 432b25 45302a",
+   "bricks, top": "926356 8b5a4c 8e5e51 8d5e51 8d5c4e 92685d 8f6054 86574a 8b5b4f",
+   "leaf litter": "4e3b31 6a4d20 614b20 443928 705425 684b1d 474f3a 4d593c 506144"
+  },
+  "chest": {
+   "planks": "9e9781 bdaf80 97917e 81785b 7a704d 7b7768 848073 6e674f a5a39d",
+   "sword": "8b8b8b 8e8784 a0776d 806a63 9f6c5f 898584 6b584a 756662 8b8b8b",
+   "wildflowers": "9e9b80 9d957c 999e95 a5aca9 9d9476 a1a5a2 8d8d85 b5aa69 b5b5b5"
+  },
+  "crafting": {
+   "upper planks": "9e9781 bdaf80 97917e 81785b 7a704d 605a46 848073 6e674f 77746c",
+   "lower planks": "9e9781 bdaf80 97917e 81785b 7a704d 605a46 848073 6e674f 77746c",
+   "sticks": "8b8b8b 8a8a89 767065 8a8a89 706755 969593 767065 858482 afafaf"
+  },
+  "a cow and a copper golem": {
+   "hotbar 1": "272d18 424127 865f4e 45321c 83533c 37391c 423118 392e17 32391b"
+  },
+  "played on": {
+   "front": "706646 716847 716848 665d40 655d40 665d40 5a5239 5b533a 595138",
+   "top": "c1b079 c2b27a bdad77 c1b179 c3b37a bcad77 b3a470 b9aa75 b5a773"
+  }
+ },
+ "1.13": {
+  "chat and a command": {
+   "hotbar 1": "342e19 633e24 513a20 ca6c4d c86848 b47762 5a3c23 593e22 7e7f6f"
+  },
+  "breaking pale_oak_log": {
+   "front": "1a140c 1c160c 20190f 1c150c 19130b 1a140b 19130b 16110a 18130b",
+   "top": "4e3e29 52422b 4c3d28 4f402a 58462e 50402a 453724 4b3c27 443724",
+   "hotbar 1": "262c17 764a33 333017 2c3118 4d3a1c 4b391e 343217 323518 303619"
+  },
+  "breaking sulfur": {
+   "front": "684a14 694b14 684a13 5f4412 5f4312 5f4412 523a0f 533b10 563e11",
+   "top": "b68222 b78323 b68222 b58122 b68122 b78323 ad7b21 ac7b21 ac7b20",
+   "hotbar 1": "272c17 5b3b25 3f351b 2c3118 3e3817 623d27 343217 323518 303518"
+  },
+  "breaking leaf_litter": {
+   "floor": "6d592c 675226 675a30 546648 5b603f 566141 4d664b 4f684d 4c654a"
+  },
+  "three blocks placed": {
+   "planks, front": "6f6645 706747 6c6445 686041 665e40 645b3f 5a5239 5a5138 554d35",
+   "planks, top": "c4b27a c2b17a b8a472 c2b079 bfaf78 b7a371 bbab75 bdae78 b4a170",
+   "bricks, front": "553b34 4c2f27 533830 462921 4b3029 492f28 46322c 432b25 45302a",
+   "bricks, top": "926356 8b5a4c 8e5e51 8d5e51 8d5c4e 92685d 8f6054 86574a 8b5b4f",
+   "leaf litter": "463933 64562e 6a491a 3f392a 5e5833 4e5e41 404f3d 455c43 4b6349"
+  },
+  "chest": {
+   "planks": "9e9781 bdaf80 97917e 81785b 7a704d 7b7768 848073 6e674f a5a39d",
+   "sword": "8b8b8b 8e8784 a0776d 806a63 9f6c5f 898584 6b584a 756662 8b8b8b",
+   "wildflowers": "9e9b80 9d957c 999e95 a5aca9 9d9476 a1a5a2 8d8d85 b5aa69 b5b5b5"
+  },
+  "crafting": {
+   "upper planks": "9e9781 bdaf80 97917e 81785b 7a704d 605a46 848073 6e674f 77746c",
+   "lower planks": "9e9781 bdaf80 97917e 81785b 7a704d 605a46 848073 6e674f 77746c",
+   "sticks": "8b8b8b 8a8a89 767065 8a8a89 706755 969593 767065 858482 afafaf"
+  },
+  "a cow and a copper golem": {
+   "hotbar 1": "272c17 3c3922 855e4d 44321c 83523b 36371b 423118 392e16 303619"
+  },
+  "played on": {
+   "front": "706646 716847 716848 665d40 655d40 665d40 5a5239 5a5238 595138",
+   "top": "bfae78 c0b079 bcab76 c0af78 c2b27a bbac77 b2a370 b8aa75 b4a773"
+  }
+ },
+ "1.13.1": {
+  "chat and a command": {
+   "hotbar 1": "342e19 633e24 513a20 ca6c4d c86848 b47762 5a3c23 593e22 7e7f6f"
+  },
+  "breaking pale_oak_log": {
+   "front": "1a140c 1c160c 20190f 1c150c 19130b 1a140b 19130b 16110a 18130b",
+   "top": "4e3e29 52422b 4c3d28 4f402a 58462e 50402a 453724 4b3c27 443724",
+   "hotbar 1": "262c17 754a33 333017 2b3117 4c3a1c 4b391d 343217 313518 303618"
+  },
+  "breaking sulfur": {
+   "front": "684a14 694b14 684a13 5f4412 5f4312 5f4412 523a0f 533b10 563e11",
+   "top": "b68222 b78323 b68222 b58122 b68122 b78323 ad7b21 ac7b21 ac7b20",
+   "hotbar 1": "272c17 5b3b25 3f351b 2c3118 3e3817 623d27 343217 323518 303518"
+  },
+  "breaking leaf_litter": {
+   "floor": "6d592c 675226 675a30 546648 5b603f 566141 4d664b 4f684d 4c654a"
+  },
+  "three blocks placed": {
+   "planks, front": "6f6645 706747 6c6445 686041 665e40 645b3f 5a5239 5a5138 554d35",
+   "planks, top": "c4b27a c2b17a b8a472 c2b079 bfaf78 b7a371 bbab75 bdae78 b4a170",
+   "bricks, front": "553b34 4c2f27 533830 462921 4b3029 492f28 46322c 432b25 45302a",
+   "bricks, top": "926356 8b5a4c 8e5e51 8d5e51 8d5c4e 92685d 8f6054 86574a 8b5b4f",
+   "leaf litter": "463933 64562e 6a491a 3f392a 5e5833 4e5e41 404f3d 455c43 4b6349"
+  },
+  "chest": {
+   "planks": "9e9781 bdaf80 97917e 81785b 7a704d 7b7768 848073 6e674f a5a39d",
+   "sword": "8b8b8b 8e8784 a0776d 806a63 9f6c5f 898584 6b584a 756662 8b8b8b",
+   "wildflowers": "9e9b80 9d957c 999e95 a5aca9 9d9476 a1a5a2 8d8d85 b5aa69 b5b5b5"
+  },
+  "crafting": {
+   "upper planks": "9e9781 bdaf80 97917e 81785b 7a704d 605a46 848073 6e674f 77746c",
+   "lower planks": "9e9781 bdaf80 97917e 81785b 7a704d 605a46 848073 6e674f 77746c",
+   "sticks": "8b8b8b 8a8a89 767065 8a8a89 706755 969593 767065 858482 afafaf"
+  },
+  "a cow and a copper golem": {
+   "hotbar 1": "272c17 3c3922 855e4d 44321c 83523b 36371b 423118 392e16 303619"
+  },
+  "played on": {
+   "front": "706646 716847 716848 665d40 655d40 665d40 5a5239 5a5238 595138",
+   "top": "bdad77 beaf78 baaa75 bfae77 c1b179 baab76 b2a36f b8a974 b4a672"
+  }
+ },
+ "1.13.2": {
+  "chat and a command": {
+   "hotbar 1": "342e19 633e24 513a20 ca6c4d c86848 b47762 5a3c23 593e22 7e7e6f"
+  },
+  "breaking pale_oak_log": {
+   "front": "1a140c 1c160c 20190f 1c150c 19130b 1a140b 19130b 16110a 18130b",
+   "top": "4e3e29 52422b 4c3d28 4f402a 58462e 50402a 453724 4b3c27 443724",
+   "hotbar 1": "262c17 754a33 333017 2b3117 4c3a1c 4b391d 343217 313518 303618"
+  },
+  "breaking sulfur": {
+   "front": "684a14 694b14 684a13 5f4412 5f4312 5f4412 523a0f 533b10 563e11",
+   "top": "b68222 b78323 b68222 b58122 b68122 b78323 ad7b21 ac7b21 ac7b20",
+   "hotbar 1": "272c17 5b3b25 3f351b 2c3118 3e3817 623d27 343217 313518 303518"
+  },
+  "breaking leaf_litter": {
+   "floor": "6d592c 675226 675a30 546648 5b603f 566141 4d664b 4f684d 4c654a"
+  },
+  "three blocks placed": {
+   "planks, front": "6f6645 706747 6c6445 686041 665e40 645b3f 5a5239 5a5138 554d35",
+   "planks, top": "c4b27a c2b17a b8a472 c2b079 bfaf78 b7a371 bbab75 bdae78 b4a170",
+   "bricks, front": "553b34 4c2f27 533830 462921 4b3029 492f28 46322c 432b25 45302a",
+   "bricks, top": "926356 8b5a4c 8e5e51 8d5e51 8d5c4e 92685d 8f6054 86574a 8b5b4f",
+   "leaf litter": "463933 64562e 6a491a 3f392a 5e5833 4e5e41 404f3d 455c43 4b6349"
+  },
+  "chest": {
+   "planks": "9e9781 bdaf80 97917e 81785b 7a704d 7b7768 848073 6e674f a5a39d",
+   "sword": "8b8b8b 8e8784 a0776d 806a63 9f6c5f 898584 6b584a 756662 8b8b8b",
+   "wildflowers": "9e9b80 9d957c 999e95 a5aca9 9d9476 a1a5a2 8d8d85 b5aa69 b5b5b5"
+  },
+  "crafting": {
+   "upper planks": "9e9781 bdaf80 97917e 81785b 7a704d 605a46 848073 6e674f 77746c",
+   "lower planks": "9e9781 bdaf80 97917e 81785b 7a704d 605a46 848073 6e674f 77746c",
+   "sticks": "8b8b8b 8a8a89 767065 8a8a89 706755 969593 767065 858482 afafaf"
+  },
+  "a cow and a copper golem": {
+   "hotbar 1": "272c17 3c3922 855e4d 44321c 83523b 36371b 423118 392e16 303619"
+  },
+  "played on": {
+   "front": "706646 716847 716848 665d40 655d40 665d40 5a5239 5a5238 595138",
+   "top": "bdad77 beae78 baaa74 bfae77 c0b079 baab76 b2a36f b8a974 b4a672"
+  }
+ },
+ "1.14": {
+  "chat and a command": {
+   "hotbar 1": "38331c 643f24 533d22 ca6c4d c86848 b47762 5b3d24 573b1f 7e7e6e"
+  },
+  "breaking pale_oak_log": {
+   "front": "2f2a28 322d2b 2f2b29 272322 302a29 2b2624 252220 231f1e 272322",
+   "top": "9c9993 b1aea9 9a9892 c0b9b6 dad1d0 beb8b5 b9b3af d4cccb b9b2af",
+   "hotbar 1": "272d17 764b34 353219 2c3218 4c391b 4b381d 353217 2f3115 2f3417"
+  },
+  "breaking sulfur": {
+   "front": "645d37 676039 635c36 5d5732 635c35 5b5532 504c2b 524b2d 544f2e",
+   "top": "9c965b a8a05e 9b965a afa460 baac64 afa461 b3a863 b9ac63 ada160",
+   "hotbar 1": "282d18 5c3b26 40371c 2d3219 3d3716 633e27 353317 2f3215 303417"
+  },
+  "breaking leaf_litter": {
+   "floor": "4f694e 4f694d 4d674c 4f654a 535d44 4d664b 5c553b 4f5f45 4a6248"
+  },
+  "three blocks placed": {
+   "planks, front": "7f7d7a 847f7e 837d7d 706e6b 736e6e 746e6e 676562 666261 666161",
+   "planks, top": "abafa4 bbb9b2 b8b6af cac6c1 dfd6d4 dcd2d1 ccc9c3 e3dad9 ded4d3",
+   "bricks, front": "6f3310 74350d 6e320f 662f0f 6a2d0c 622a0c 5c2a0d 612b0b 58260c",
+   "bricks, top": "ac622e a95822 994f24 ce6427 cd5715 b9521b d06b2c cd5816 b8501b",
+   "leaf litter": "562e14 455b43 4d664b 4c4026 49533c 556045 3f4b36 445941 5b583e"
+  },
+  "chest": {
+   "planks": "a9a6a5 d6cecd a3a09f 928d8c 8f8988 838080 8c8a89 7b7676 a8a7a7",
+   "sword": "8b8b8b 8e8784 a0776d 806a63 9f6c5f 898584 6b584a 756662 8b8b8b",
+   "wildflowers": "9e9b80 9d957c 999e95 a5aca9 9d9476 a1a5a2 8d8d85 b5aa69 b5b5b5"
+  },
+  "crafting": {
+   "upper planks": "a9a6a5 d6cecd a3a09f 928d8c 8f8988 6b6767 8c8a89 7b7676 7c7a7a",
+   "lower planks": "a9a6a5 d6cecd a3a09f 928d8c 8f8988 6b6767 8c8a89 7b7676 7c7a7a",
+   "sticks": "8b8b8b 8a8a89 767065 8a8a89 706755 969593 767065 858482 afafaf"
+  },
+  "a cow and a copper golem": {
+   "hotbar 1": "29311a 3e3b23 855e4d 46341e 83523b 333318 433218 3a3018 303618"
+  },
+  "played on": {
+   "front": "898584 8d8786 85807f 736f6e 767171 716c6c 676362 676362 635e5e",
+   "top": "abaca4 b3b1aa a3a39b d4ceca dbd2d1 c8c0bd dad4d1 e1d8d7 cac1bf"
+  }
+ },
+ "1.14.2": {
+  "chat and a command": {
+   "hotbar 1": "38321c 644025 523c22 ca6c4d c86848 b47762 5a3c23 593d21 7f8070"
+  },
+  "breaking pale_oak_log": {
+   "front": "2f2a28 322d2b 2f2b29 272322 302a29 2b2624 252220 231f1e 272322",
+   "top": "9c9993 b1aea9 9a9892 c0b9b6 dad1d0 beb8b5 b9b3af d4cccb b9b2af",
+   "hotbar 1": "272d17 764b34 353219 2c3218 4c391b 4b381d 353217 2f3115 2f3417"
+  },
+  "breaking sulfur": {
+   "front": "645d37 676039 635c36 5d5732 635c35 5b5532 504c2b 524b2d 544f2e",
+   "top": "9c965b a8a05e 9b965a afa460 baac64 afa461 b3a863 b9ac63 ada160",
+   "hotbar 1": "282d18 5c3b26 40371c 2d3218 3d3716 633e27 353217 2f3115 303417"
+  },
+  "breaking leaf_litter": {
+   "floor": "4f694e 4f694d 4d674c 4f654a 535d44 4d664b 5c553b 4f5f45 4a6248"
+  },
+  "three blocks placed": {
+   "planks, front": "7f7d7a 847f7e 837d7d 706e6b 736e6e 746e6e 676562 666261 666161",
+   "planks, top": "abafa4 bbb9b2 b8b6af cac6c1 dfd6d4 dcd2d1 ccc9c3 e3dad9 ded4d3",
+   "bricks, front": "6f3310 74350d 6e320f 662f0f 6a2d0c 622a0c 5c2a0d 612b0b 58260c",
+   "bricks, top": "ac622e a95822 994f24 ce6427 cd5715 b9521b d06b2c cd5816 b8501b",
+   "leaf litter": "562e14 455b43 4d664b 4c4026 49533c 556045 3f4b36 445941 5b583e"
+  },
+  "chest": {
+   "planks": "a9a6a5 d6cecd a3a09f 928d8c 8f8988 838080 8c8a89 7b7676 a8a7a7",
+   "sword": "8b8b8b 8e8784 a0776d 806a63 9f6c5f 898584 6b584a 756662 8b8b8b",
+   "wildflowers": "9e9b80 9d957c 999e95 a5aca9 9d9476 a1a5a2 8d8d85 b5aa69 b5b5b5"
+  },
+  "crafting": {
+   "upper planks": "a9a6a5 d6cecd a3a09f 928d8c 8f8988 6b6767 8c8a89 7b7676 7c7a7a",
+   "lower planks": "a9a6a5 d6cecd a3a09f 928d8c 8f8988 6b6767 8c8a89 7b7676 7c7a7a",
+   "sticks": "8b8b8b 8a8a89 767065 8a8a89 706755 969593 767065 858482 afafaf"
+  },
+  "a cow and a copper golem": {
+   "hotbar 1": "29311a 3e3b23 855e4d 46341e 83523b 333318 433218 3a3018 303618"
+  },
+  "played on": {
+   "front": "898584 8d8786 85807f 736f6e 767171 716c6c 676362 676362 635e5e",
+   "top": "acaca4 b4b1ab a3a39b d4ceca dcd2d1 c8c0be dad4d1 e1d8d7 cac2bf"
+  }
+ },
+ "1.14.4": {
+  "chat and a command": {
+   "hotbar 1": "362f1a 643f25 523b21 ca6c4d c86848 b47762 5a3c23 5a3e22 7f8070"
+  },
+  "breaking pale_oak_log": {
+   "front": "312b2a 35302e 312b2a 282322 302a29 2b2625 272221 231f1e 282322",
+   "top": "beb5b3 ccc5c3 bcb3b2 cbc2c0 dad2d1 cac1c0 b9aead c9c0bf bbb0af",
+   "hotbar 1": "272d17 754b34 343219 2c3117 4d3a1c 4c3a1e 343216 2f3316 303618"
+  },
+  "breaking sulfur": {
+   "front": "6c633b 6a623a 6b633a 615a34 645d35 5f5733 534e2c 534c2d 58512f",
+   "top": "b8aa63 bdb165 b9ac64 b9ab63 baac64 b9ab65 bcae66 baad63 b8aa63",
+   "hotbar 1": "282d18 5b3b26 40371c 2c3118 3e3817 633e27 343216 2f3316 303518"
+  },
+  "breaking leaf_litter": {
+   "floor": "4e684c 506a4e 4d664b 50664b 525c44 4d664b 5e593e 526449 4c654b"
+  },
+  "three blocks placed": {
+   "planks, front": "847f7e 837e7d 827d7c 787372 777372 767171 6a6665 676261 666161",
+   "planks, top": "e3d9d8 dfd4d3 d8cecd e4dad9 dfd6d5 dbd0d0 e7dedd e4dbda dcd2d1",
+   "bricks, front": "76340f 76340c 76330d 6d330e 6e310d 6b2e0c 5f2b0c 612b0b 5c280c",
+   "bricks, top": "ce5a19 c75316 bf4915 cf5d18 d15c17 c85517 cf601d cd5816 c55016",
+   "leaf litter": "582b11 445b43 4c654a 4f3e24 49533c 536146 3e4733 435841 59583e"
+  },
+  "chest": {
+   "planks": "a9a6a5 d6cecd a3a09f 928d8c 8f8988 838080 8c8a89 7b7676 a8a7a7",
+   "sword": "8b8b8b 8e8784 a0776d 806a63 9f6c5f 898584 6b584a 756662 8b8b8b",
+   "wildflowers": "9e9b80 9d957c 999e95 a5aca9 9d9476 a1a5a2 8d8d85 b5aa69 b5b5b5"
+  },
+  "crafting": {
+   "upper planks": "a9a6a5 d6cecd a3a09f 928d8c 8f8988 6b6767 8c8a89 7b7676 7c7a7a",
+   "lower planks": "a9a6a5 d6cecd a3a09f 928d8c 8f8988 6b6767 8c8a89 7b7676 7c7a7a",
+   "sticks": "8b8b8b 8a8a89 767065 8a8a89 706755 969593 767065 858482 afafaf"
+  },
+  "a cow and a copper golem": {
+   "hotbar 1": "292f19 3e3a23 855e4e 45331d 83523b 35361a 423118 382d16 2d3115"
+  },
+  "played on": {
+   "front": "85807f 847e7e 827d7c 797473 787473 777271 6b6666 676362 676261",
+   "top": "ddd4d3 d9cfce d3c9c8 e0d6d5 dcd2d1 d8cdcc e6dddc e3dad9 dacfce"
+  }
+ },
+ "1.15": {
+  "chat and a command": {
+   "hotbar 1": "363118 613d21 533d20 c86b4c c66646 b27561 5d4024 573b1d 7d7e6c"
+  },
+  "breaking pale_oak_log": {
+   "front": "312b2a 35302e 312b2a 282322 302a29 2b2625 272221 231f1e 282322",
+   "top": "beb5b3 ccc5c3 bcb3b2 cbc2c0 dad2d1 cac1c0 b9aead c9c0bf bbb0af",
+   "hotbar 1": "282d14 754a32 353216 2d3115 4c3a1b 4c3a1c 343215 303414 313615"
+  },
+  "breaking sulfur": {
+   "front": "6c633b 6a623a 6b633a 615a34 645d35 5f5733 534e2c 534c2d 58512f",
+   "top": "b8aa63 bdb165 b9ac64 b9ab63 baac64 b9ab65 bcae66 baad63 b8aa63",
+   "hotbar 1": "292d15 5b3b24 40371a 2d3115 3e3816 623d25 343215 303414 313515"
+  },
+  "breaking leaf_litter": {
+   "floor": "516a40 536c42 4f683f 52683f 545d3b 50683f 5f5938 55653e 52673f"
+  },
+  "three blocks placed": {
+   "planks, front": "847f7e 837e7d 827d7c 787372 777372 767171 6a6665 676261 666161",
+   "planks, top": "e3d9d8 dfd4d3 d8cecd e4dad9 dfd6d5 dbd0d0 e7dedd e4dbda dcd2d1",
+   "bricks, front": "76340f 76340c 76330d 6d330e 6e310d 6b2e0c 5f2b0c 612b0b 5c280c",
+   "bricks, top": "ce5a19 c75316 bf4915 cf5d18 d15c17 c85517 cf601d cd5816 c55016",
+   "leaf litter": "592b10 475c38 4f673f 503f1f 4b5434 55623c 40482b 465a37 5b5937"
+  },
+  "chest": {
+   "planks": "a4a1a0 c6bebd 9c9998 9b9594 8b8584 7d7b7a 918e8d 7b7676 a5a4a4",
+   "sword": "8b8b8b 8e8684 9e766c 806a63 9d6b5e 898584 6b574a 756662 8b8b8b",
+   "wildflowers": "9d9b80 9d957c 989d95 a4aba8 9c9476 a0a4a1 8c8d84 b3a969 b3b3b3"
+  },
+  "crafting": {
+   "upper planks": "a4a1a0 c6bebd 9c9998 9b9594 8b8584 636060 918e8d 7b7676 797777",
+   "lower planks": "a4a1a0 c6bebd 9c9998 9b9594 8b8584 636060 918e8d 7b7676 797777",
+   "sticks": "8b8b8b 8a8a89 767065 8a8a89 706755 959492 767065 858482 adadad"
+  },
+  "a cow and a copper golem": {
+   "hotbar 1": "2a3015 3e3b20 835d4c 45331a 81513a 353617 423116 382d14 2d3212"
+  },
+  "played on": {
+   "front": "858080 847f7e 837d7d 797473 787473 777271 6b6666 676362 676261",
+   "top": "e4dad9 dfd5d4 d9cfcd e4dbd9 e0d6d5 dcd1d0 e9e0df e6dcdb ddd2d1"
+  }
+ },
+ "1.15.1": {
+  "chat and a command": {
+   "hotbar 1": "363118 613d21 533d20 c86b4c c66646 b27561 5d4024 573b1d 7d7e6c"
+  },
+  "breaking pale_oak_log": {
+   "front": "312b2a 35302e 312b2a 282322 302a29 2b2625 272221 231f1e 282322",
+   "top": "beb5b3 ccc5c3 bcb3b2 cbc2c0 dad2d1 cac1c0 b9aead c9c0bf bbb0af",
+   "hotbar 1": "282d14 754a32 353216 2d3115 4c3a1b 4c3a1c 343215 303414 313615"
+  },
+  "breaking sulfur": {
+   "front": "6c633b 6a623a 6b633a 615a34 645d35 5f5733 534e2c 534c2d 58512f",
+   "top": "b8aa63 bdb165 b9ac64 b9ab63 baac64 b9ab65 bcae66 baad63 b8aa63",
+   "hotbar 1": "292d15 5b3b24 40371a 2d3115 3e3816 623d25 343215 303414 313515"
+  },
+  "breaking leaf_litter": {
+   "floor": "516a40 536c42 50673f 52683f 545d3b 50683f 5f5938 55653e 4f673f"
+  },
+  "three blocks placed": {
+   "planks, front": "847f7e 837e7d 827d7c 787372 777372 767171 6a6665 676261 666161",
+   "planks, top": "e3d9d8 dfd4d3 d8cecd e4dad9 dfd6d5 dbd0d0 e7dedd e4dbda dcd2d1",
+   "bricks, front": "76340f 76340c 76330d 6d330e 6e310d 6b2e0c 5f2b0c 612b0b 5c280c",
+   "bricks, top": "ce5a19 c75316 bf4915 cf5d18 d15c17 c85517 cf601d cd5816 c55016",
+   "leaf litter": "592b10 475c38 4f673f 503f1f 4b5434 55623c 40482b 465a37 5b5937"
+  },
+  "chest": {
+   "planks": "a4a1a0 c6bebd 9c9998 9b9594 8b8584 7d7b7a 918e8d 7b7676 a5a4a4",
+   "sword": "8b8b8b 8e8684 9e766c 806a63 9d6b5e 898584 6b574a 756662 8b8b8b",
+   "wildflowers": "9d9b80 9d957c 989d95 a4aba8 9c9476 a0a4a1 8c8d84 b3a969 b3b3b3"
+  },
+  "crafting": {
+   "upper planks": "a4a1a0 c6bebd 9c9998 9b9594 8b8584 636060 918e8d 7b7676 797777",
+   "lower planks": "a4a1a0 c6bebd 9c9998 9b9594 8b8584 636060 918e8d 7b7676 797777",
+   "sticks": "8b8b8b 8a8a89 767065 8a8a89 706755 959492 767065 858482 adadad"
+  },
+  "a cow and a copper golem": {
+   "hotbar 1": "2a3015 3e3b20 835d4c 45331a 81513a 353617 423116 382d14 2d3212"
+  },
+  "played on": {
+   "front": "858080 847f7e 837d7d 797473 787473 777271 6b6666 676362 676261",
+   "top": "e4dad9 dfd5d4 d9cfcd e4dbd9 e0d6d5 dcd1d0 e9e0df e6dcdb ddd2d1"
+  }
+ },
+ "1.16": {
+  "chat and a command": {
+   "hotbar 1": "363118 613d21 533d20 c86b4c c66646 b27561 5d4024 573b1d 7d7e6c"
+  },
+  "breaking pale_oak_log": {
+   "front": "312b2a 35302e 312b2a 282322 302a29 2b2625 272221 231f1e 282322",
+   "top": "beb5b3 ccc5c3 bcb3b2 cbc2c0 dad2d1 cac1c0 b9aead c9c0bf bbb0af",
+   "hotbar 1": "282d14 754a32 353216 2d3115 4c3a1b 4c3a1c 343215 303414 313615"
+  },
+  "breaking sulfur": {
+   "front": "6c633b 6a623a 6b633a 615a34 645d35 5f5733 534e2c 534c2d 58512f",
+   "top": "b8aa63 bdb165 b9ac64 b9ab63 baac64 b9ab65 bcae66 baad63 b8aa63",
+   "hotbar 1": "292d15 5b3b24 40371a 2d3115 3e3816 623d25 343215 303414 313515"
+  },
+  "breaking leaf_litter": {
+   "floor": "516a40 536c42 4f683f 52683f 545d3b 50683f 5f5938 55653e 4f673f"
+  },
+  "three blocks placed": {
+   "planks, front": "847f7e 837e7d 827d7c 787372 777372 767171 6a6665 676261 666161",
+   "planks, top": "e3d9d8 dfd4d3 d8cecd e4dad9 dfd6d5 dbd0d0 e7dedd e4dbda dcd2d1",
+   "bricks, front": "76340f 76340c 76330d 6d330e 6e310d 6b2e0c 5f2b0c 612b0b 5c280c",
+   "bricks, top": "ce5a19 c75316 bf4915 cf5d18 d15c17 c85517 cf601d cd5816 c55016",
+   "leaf litter": "592b10 475c38 4f673f 503f1f 4b5434 55623c 40482b 465a37 5b5937"
+  },
+  "chest": {
+   "planks": "a4a1a0 c6bebd 9c9998 9b9594 8b8584 7d7b7a 918e8d 7b7676 a5a4a4",
+   "sword": "8b8b8b 8e8684 9e766c 806a63 9d6b5e 898584 6b574a 756662 8b8b8b",
+   "wildflowers": "9d9b80 9d957c 989d95 a4aba8 9c9476 a0a4a1 8c8d84 b3a969 b3b3b3"
+  },
+  "crafting": {
+   "upper planks": "a4a1a0 c6bebd 9c9998 9b9594 8b8584 636060 918e8d 7b7676 797777",
+   "lower planks": "a4a1a0 c6bebd 9c9998 9b9594 8b8584 636060 918e8d 7b7676 797777",
+   "sticks": "8b8b8b 8a8a89 767065 8a8a89 706755 959492 767065 858482 adadad"
+  },
+  "a cow and a copper golem": {
+   "hotbar 1": "2a3015 3e3b20 835d4c 45331a 81513a 353617 423116 382d14 2d3212"
+  },
+  "played on": {
+   "front": "858080 847f7e 837d7d 797473 787473 777271 6b6666 676362 676261",
+   "top": "e4dad9 dfd5d4 d9cfcd e4dbd9 e0d6d5 dcd1d0 e9e0df e6dcdb ddd2d1"
+  }
+ },
+ "1.16.1": {
+  "chat and a command": {
+   "hotbar 1": "363017 643f22 523b1f c86b4c c66646 b27561 5a3c21 5a3f20 7f7f6d"
+  },
+  "breaking pale_oak_log": {
+   "front": "312b2a 35302e 312b2a 282322 302a29 2b2625 272221 231f1e 282322",
+   "top": "beb5b3 ccc5c3 bcb3b2 cbc2c0 dad2d1 cac1c0 b9aead c9c0bf bbb0af",
+   "hotbar 1": "282d14 754a32 353216 2d3115 4c3a1b 4c3a1c 343215 303414 313615"
+  },
+  "breaking sulfur": {
+   "front": "6c633b 6a623a 6b633a 615a34 645d35 5f5733 534e2c 534c2d 58512f",
+   "top": "b8aa63 bdb165 b9ac64 b9ab63 baac64 b9ab65 bcae66 baad63 b8aa63",
+   "hotbar 1": "292d15 5b3b24 40371a 2d3115 3e3816 623d25 343215 303414 313515"
+  },
+  "breaking leaf_litter": {
+   "floor": "516a40 536c42 4f683f 52683f 545d3b 50683f 5f5938 55653e 4f673f"
+  },
+  "three blocks placed": {
+   "planks, front": "847f7e 837e7d 827d7c 787372 777372 767171 6a6665 676261 666161",
+   "planks, top": "e3d9d8 dfd4d3 d8cecd e4dad9 dfd6d5 dbd0d0 e7dedd e4dbda dcd2d1",
+   "bricks, front": "76340f 76340c 76330d 6d330e 6e310d 6b2e0c 5f2b0c 612b0b 5c280c",
+   "bricks, top": "ce5a19 c75316 bf4915 cf5d18 d15c17 c85517 cf601d cd5816 c55016",
+   "leaf litter": "592b10 475c38 4f673f 503f1f 4b5434 55623c 40482b 465a37 5b5937"
+  },
+  "chest": {
+   "planks": "a4a1a0 c6bebd 9c9998 9b9594 8b8584 7d7b7a 918e8d 7b7676 a5a4a4",
+   "sword": "8b8b8b 8e8684 9e766c 806a63 9d6b5e 898584 6b574a 756662 8b8b8b",
+   "wildflowers": "9d9b80 9d957c 989d95 a4aba8 9c9476 a0a4a1 8c8d84 b3a969 b3b3b3"
+  },
+  "crafting": {
+   "upper planks": "a4a1a0 c6bebd 9c9998 9b9594 8b8584 636060 918e8d 7b7676 797777",
+   "lower planks": "a4a1a0 c6bebd 9c9998 9b9594 8b8584 636060 918e8d 7b7676 797777",
+   "sticks": "8b8b8b 8a8a89 767065 8a8a89 706755 959492 767065 858482 adadad"
+  },
+  "a cow and a copper golem": {
+   "hotbar 1": "2a3015 3e3b20 835d4c 45331a 81513a 353617 423116 382d14 2d3212"
+  },
+  "played on": {
+   "front": "858080 847f7e 837d7d 797473 787473 777271 6b6666 676362 676261",
+   "top": "e4dad9 dfd5d4 d9cfcd e4dbd9 e0d6d5 dcd1d0 e9e0df e6dcdb ddd2d1"
+  }
+ },
+ "1.16.2": {
+  "chat and a command": {
+   "hotbar 1": "373118 623d21 50391e c86b4c c66646 b27561 5c3e22 573b1e 7d7d6c"
+  },
+  "breaking pale_oak_log": {
+   "front": "312b2a 35302e 312b2a 282322 302a29 2b2625 272221 231f1e 282322",
+   "top": "beb5b3 ccc5c3 bcb3b2 cbc2c0 dad2d1 cac1c0 b9aead c9c0bf bbb0af",
+   "hotbar 1": "282d14 754a32 353216 2d3115 4c3a1b 4c3a1c 343215 303414 313615"
+  },
+  "breaking sulfur": {
+   "front": "6c633b 6a623a 6b633a 615a34 645d35 5f5733 534e2c 534c2d 58512f",
+   "top": "b8aa63 bdb165 b9ac64 b9ab63 baac64 b9ab65 bcae66 baad63 b8aa63",
+   "hotbar 1": "292d15 5b3b24 40371a 2d3115 3e3816 623d25 343215 303414 313515"
+  },
+  "breaking leaf_litter": {
+   "floor": "516a40 536c42 4f683f 52683f 545d3b 50683f 635937 55653e 4f673f"
+  },
+  "three blocks placed": {
+   "planks, front": "847f7e 837e7d 827d7c 787372 777372 767171 6a6665 676261 666161",
+   "planks, top": "e3d9d8 dfd4d3 d8cecd e4dad9 dfd6d5 dbd0d0 e7dedd e4dbda dcd2d1",
+   "bricks, front": "76340f 76340c 76330d 6d330e 6e310d 6b2e0c 5f2b0c 612b0b 5c280c",
+   "bricks, top": "ce5a19 c75316 bf4915 cf5d18 d15c17 c85517 cf601d cd5816 c55016",
+   "leaf litter": "592b10 475c38 4f673f 503f1f 4b5434 55623c 40482b 465a37 5b5937"
+  },
+  "chest": {
+   "planks": "a4a1a0 c6bebd 9c9998 9b9594 8b8584 7d7b7a 918e8d 7b7676 a5a4a4",
+   "sword": "8b8b8b 8e8684 9e766c 806a63 9d6b5e 898584 6b574a 756662 8b8b8b",
+   "wildflowers": "9d9b80 9d957c 989d95 a4aba8 9c9476 a0a4a1 8c8d84 b3a969 b3b3b3"
+  },
+  "crafting": {
+   "upper planks": "a4a1a0 c6bebd 9c9998 9b9594 8b8584 636060 918e8d 7b7676 797777",
+   "lower planks": "a4a1a0 c6bebd 9c9998 9b9594 8b8584 636060 918e8d 7b7676 797777",
+   "sticks": "8b8b8b 8a8a89 767065 8a8a89 706755 959492 767065 858482 adadad"
+  },
+  "a cow and a copper golem": {
+   "hotbar 1": "2a3015 3e3b20 835d4c 45331a 81513a 353617 423116 382d14 2d3212"
+  },
+  "played on": {
+   "front": "858080 847f7e 837d7d 797473 787473 777271 6b6666 676362 676261",
+   "top": "e4dad9 dfd5d4 d9cfcd e4dbd9 e0d6d5 dcd1d0 e9e0df e6dcdb ddd2d1"
+  }
+ },
+ "1.16.5": {
+  "chat and a command": {
+   "hotbar 1": "363017 643f22 523b1f c86b4c c66646 b27561 5a3c21 5a3f20 7f7f6d"
+  },
+  "breaking pale_oak_log": {
+   "front": "312b2a 35302e 312b2a 282322 302a29 2b2625 272221 231f1e 282322",
+   "top": "beb5b3 ccc5c3 bcb3b2 cbc2c0 dad2d1 cac1c0 b9aead c9c0bf bbb0af",
+   "hotbar 1": "282d14 754a32 353216 2d3115 4c3a1b 4c3a1c 343215 303414 313615"
+  },
+  "breaking sulfur": {
+   "front": "6c633b 6a623a 6b633a 615a34 645d35 5f5733 534e2c 534c2d 58512f",
+   "top": "b8aa63 bdb165 b9ac64 b9ab63 baac64 b9ab65 bcae66 baad63 b8aa63",
+   "hotbar 1": "292d15 5b3b24 40371a 2d3115 3e3816 623d25 343215 303414 313515"
+  },
+  "breaking leaf_litter": {
+   "floor": "516a40 536c42 4f683f 52683f 545d3b 50683f 5f5938 55653e 4f673f"
+  },
+  "three blocks placed": {
+   "planks, front": "847f7e 837e7d 827d7c 787372 777372 767171 6a6665 676261 666161",
+   "planks, top": "e3d9d8 dfd4d3 d8cecd e4dad9 dfd6d5 dbd0d0 e7dedd e4dbda dcd2d1",
+   "bricks, front": "76340f 76340c 76330d 6d330e 6e310d 6b2e0c 5f2b0c 612b0b 5c280c",
+   "bricks, top": "ce5a19 c75316 bf4915 cf5d18 d15c17 c85517 cf601d cd5816 c55016",
+   "leaf litter": "592b10 475c38 4f673f 503f1f 4b5434 55623c 40482b 465a37 5b5937"
+  },
+  "chest": {
+   "planks": "a4a1a0 c6bebd 9c9998 9b9594 8b8584 7d7b7a 918e8d 7b7676 a5a4a4",
+   "sword": "8b8b8b 8e8684 9e766c 806a63 9d6b5e 898584 6b574a 756662 8b8b8b",
+   "wildflowers": "9d9b80 9d957c 989d95 a4aba8 9c9476 a0a4a1 8c8d84 b3a969 b3b3b3"
+  },
+  "crafting": {
+   "upper planks": "a4a1a0 c6bebd 9c9998 9b9594 8b8584 636060 918e8d 7b7676 797777",
+   "lower planks": "a4a1a0 c6bebd 9c9998 9b9594 8b8584 636060 918e8d 7b7676 797777",
+   "sticks": "8b8b8b 8a8a89 767065 8a8a89 706755 959492 767065 858482 adadad"
+  },
+  "a cow and a copper golem": {
+   "hotbar 1": "2a3015 3e3b20 835d4c 45331a 81513a 353617 423116 382d14 2d3212"
+  },
+  "played on": {
+   "front": "858080 847f7e 837d7d 797473 787473 777271 6b6666 676362 676261",
+   "top": "e4dad9 dfd5d4 d9cfcd e4dbd9 e0d6d5 dcd1d0 e9e0df e6dcdb ddd2d1"
+  }
+ },
+ "1.17": {
+  "chat and a command": {
+   "hotbar 1": "363117 623e21 50391e c86a4c c66646 b27561 5a3b21 583c1e 7d7d6c"
+  },
+  "breaking pale_oak_log": {
+   "front": "2c2725 302b2a 2c2726 24201f 2b2625 272322 221e1d 1f1c1b 24201f",
+   "top": "a8a09e b5aead a69e9d b6adac c4bcbc b5adac a89f9e b6aead a9a09e",
+   "hotbar 1": "252912 744931 333015 2b2f13 4c391a 4a381a 333013 2e3112 2e3313"
+  },
+  "breaking sulfur": {
+   "front": "615935 5f5935 605934 57512e 595330 554f2e 4b4628 4a4428 4f492a",
+   "top": "9f9456 a49958 a09556 a69959 a79b5a a6995a a89c5b a69c59 a59959",
+   "hotbar 1": "252912 593923 3e3519 2b2f13 3d3715 613c25 333013 2e3112 2f3213"
+  },
+  "breaking leaf_litter": {
+   "floor": "475c38 485e3a 485d39 485a37 4d5637 495f3a 4e4b2f 495736 445836"
+  },
+  "three blocks placed": {
+   "planks, front": "767271 767170 74706f 6b6767 6b6766 6a6565 5f5b5b 5c5857 5c5757",
+   "planks, top": "cbc3c2 c8bebd c2b8b7 ccc3c2 c8bfbf c5bbba cfc7c6 cdc4c4 c5bcbb",
+   "bricks, front": "6a2f0e 6a2f0b 6a2e0c 612e0d 622c0c 60290a 55260b 57270a 52240b",
+   "bricks, top": "b34e15 ac4813 a64011 b95215 bb5214 b44b14 ba5519 b74e14 b14814",
+   "leaf litter": "50270e 415534 475d39 493a1d 454d30 4d5937 3b4428 405332 525032"
+  },
+  "chest": {
+   "planks": "a9a5a4 d4cccb a19e9d 928d8c 8a8584 7d7b7b 8d8a8a 777372 a5a4a4",
+   "sword": "8b8b8b 8e8684 9e766c 806a63 9d6b5e 898584 6b574a 756662 8b8b8b",
+   "wildflowers": "9d9b80 9d957c 989d95 a4aba8 9c9476 a0a4a1 8c8d84 b3a969 b3b3b3"
+  },
+  "crafting": {
+   "upper planks": "a9a5a4 d4cccb a19e9d 928d8c 8a8584 636060 8d8a8a 777372 787777",
+   "lower planks": "a9a5a4 d4cccb a19e9d 928d8c 8a8584 636060 8d8a8a 777372 787777",
+   "sticks": "8b8b8b 8a8a89 767065 8a8a89 706755 959492 767065 858482 adadad"
+  },
+  "a cow and a copper golem": {
+   "hotbar 1": "292f16 3c391f 835c4c 44311a 82513a 333415 423116 3c3116 2e3313"
+  },
+  "played on": {
+   "front": "787372 767170 75706f 6d6867 6c6867 6a6665 605c5b 5d5958 5c5757",
+   "top": "ccc3c2 c8bfbd c2b9b8 cdc4c2 c9c0bf c5bbba d1c8c7 cec5c4 c5bcbb"
+  }
+ },
+ "1.17.1": {
+  "chat and a command": {
+   "hotbar 1": "332c15 623d21 50391e c86a4c c66646 b27561 5c3e22 563a1d 7c7c6b"
+  },
+  "breaking pale_oak_log": {
+   "front": "2c2725 302b2a 2c2726 24201f 2b2625 272322 221e1d 1f1c1b 24201f",
+   "top": "a8a09e b5aead a69e9d b6adac c4bcbc b5adac a89f9e b6aead a9a09e",
+   "hotbar 1": "252912 744931 333015 2b2f13 4c391a 4a381a 333013 2e3112 2e3313"
+  },
+  "breaking sulfur": {
+   "front": "615935 5f5935 605934 57512e 595330 554f2e 4b4628 4a4428 4f492a",
+   "top": "9f9456 a49958 a09556 a69959 a79b5a a6995a a89c5b a69c59 a59959",
+   "hotbar 1": "252912 593923 3e3519 2b2f13 3d3715 613c25 333013 2e3112 2f3213"
+  },
+  "breaking leaf_litter": {
+   "floor": "475c38 4a5f3a 4e603a 485a37 4d5637 495f3a 4e4b2f 495736 445836"
+  },
+  "three blocks placed": {
+   "planks, front": "767271 767170 74706f 6b6767 6b6766 6a6565 5f5b5b 5c5857 5c5757",
+   "planks, top": "cbc3c2 c8bebd c2b8b7 ccc3c2 c8bfbf c5bbba cfc7c6 cdc4c4 c5bcbb",
+   "bricks, front": "6a2f0e 6a2f0b 6a2e0c 612e0d 622c0c 60290a 55260b 57270a 52240b",
+   "bricks, top": "b34e15 ac4813 a64011 b95215 bb5214 b44b14 ba5519 b74e14 b14814",
+   "leaf litter": "50270e 415534 475d39 493a1d 454d30 4d5937 3b4428 405332 525032"
+  },
+  "chest": {
+   "planks": "a9a5a4 d4cccb a19e9d 928d8c 8a8584 7d7b7b 8d8a8a 777372 a5a4a4",
+   "sword": "8b8b8b 8e8684 9e766c 806a63 9d6b5e 898584 6b574a 756662 8b8b8b",
+   "wildflowers": "9d9b80 9d957c 989d95 a4aba8 9c9476 a0a4a1 8c8d84 b3a969 b3b3b3"
+  },
+  "crafting": {
+   "upper planks": "a9a5a4 d4cccb a19e9d 928d8c 8a8584 636060 8d8a8a 777372 787777",
+   "lower planks": "a9a5a4 d4cccb a19e9d 928d8c 8a8584 636060 8d8a8a 777372 787777",
+   "sticks": "8b8b8b 8a8a89 767065 8a8a89 706755 959492 767065 858482 adadad"
+  },
+  "a cow and a copper golem": {
+   "hotbar 1": "292f16 3c391f 835c4c 44311a 82513a 333415 423116 3c3116 2e3313"
+  },
+  "played on": {
+   "front": "787372 767170 75706f 6d6867 6c6867 6a6665 605c5b 5d5958 5c5757",
+   "top": "ccc3c2 c8bfbd c2b9b8 cdc4c2 c9c0bf c5bbba d1c8c7 cec5c4 c5bcbb"
+  }
+ },
+ "1.18.2": {
+  "chat and a command": {
+   "hotbar 1": "3a341a 623d21 523c1f c86b4c c66646 b27561 5b3d22 573b1d 7d7e6c"
+  },
+  "breaking pale_oak_log": {
+   "front": "2e2928 332e2c 2f2928 262221 2e2827 2a2524 25201f 211e1d 262221",
+   "top": "b3aaa8 c0b9b7 b1a8a7 c1b8b7 d0c8c7 c0b8b7 b3a9a8 c1b9b7 b3aaa8",
+   "hotbar 1": "262b13 744932 343116 2c3014 4c3a1b 4b391c 333114 2f3313 303515"
+  },
+  "breaking sulfur": {
+   "front": "675f38 655e38 665e37 5d5631 5f5833 5b5431 4f4a2a 4f482b 544e2d",
+   "top": "a99d5b aea35d ab9e5c b0a35f b2a45f b1a360 b3a661 b1a55e b0a25e",
+   "hotbar 1": "262a13 5a3a24 3f3619 2c3014 3d3815 623d25 333114 2f3313 303414"
+  },
+  "breaking leaf_litter": {
+   "floor": "4b623c 4d643d 4c633d 4c603a 525b3a 4e653e 535032 4e5d39 485e39"
+  },
+  "three blocks placed": {
+   "planks, front": "7e7978 7d7877 7c7676 726e6d 716d6d 716c6b 656160 625d5d 615c5c",
+   "planks, top": "d8cfce d4cac9 cec4c3 d9d0ce d5ccca d1c6c6 dcd4d3 dad1d0 d1c8c7",
+   "bricks, front": "71320e 70320c 70310d 68310e 692f0c 662c0b 5b290c 5c290b 58260b",
+   "bricks, top": "be5316 b74d14 b14413 c55716 c75715 bf5015 c55b1b c35315 bc4c15",
+   "leaf litter": "552a10 455a37 4c633c 4e3e1e 495233 525e3a 3f482a 445836 575535"
+  },
+  "chest": {
+   "planks": "a9a5a4 d4cccb a19e9d 928d8c 8a8584 7d7b7b 8d8a8a 777372 a5a4a4",
+   "sword": "8b8b8b 8e8684 9e766c 806a63 9d6b5e 898584 6b574a 756662 8b8b8b",
+   "wildflowers": "9d9b80 9d957c 989d95 a4aba8 9c9476 a0a4a1 8c8d84 b3a969 b3b3b3"
+  },
+  "crafting": {
+   "upper planks": "a9a5a4 d4cccb a19e9d 928d8c 8a8584 636060 8d8a8a 777372 787777",
+   "lower planks": "a9a5a4 d4cccb a19e9d 928d8c 8a8584 636060 8d8a8a 777372 787777",
+   "sticks": "8b8b8b 8a8a89 767065 8a8a89 706755 959492 767065 858482 adadad"
+  },
+  "a cow and a copper golem": {
+   "hotbar 1": "2b3117 3d3a1f 835d4c 45321a 82523a 343516 433217 3c3318 2f3514"
+  },
+  "played on": {
+   "front": "7f7a79 7d7877 7c7676 736e6d 726e6d 716c6b 666160 625e5d 615c5c",
+   "top": "d8cfce d4cac9 cec4c3 d9d0cf d5cccb d1c7c6 ddd4d3 dad1d1 d1c7c6"
+  }
+ },
+ "1.19.4": {
+  "chat and a command": {
+   "hotbar 1": "342d16 623e21 513b1e c86a4c c66646 b27561 5c3f23 573b1d 7c7d6b"
+  },
+  "breaking pale_oak_log": {
+   "front": "2e2928 332e2c 2e2928 262221 2d2827 292423 25211f 211e1d 262221",
+   "top": "b2a9a8 c0b9b7 b0a8a7 c1b8b7 d0c8c7 c0b8b7 b0a6a5 bfb7b5 b2a8a6",
+   "hotbar 1": "262b13 744932 343116 2c3014 4c3a1b 4b391c 333114 2f3313 303515"
+  },
+  "breaking sulfur": {
+   "front": "675f38 655e38 665e37 5c5631 5f5833 5a5330 4f4a2a 4f482b 544e2d",
+   "top": "aa9d5b aea35d ab9e5c b0a35f b2a45f b1a360 b3a561 b1a55e afa25e",
+   "hotbar 1": "262a13 5a3a24 3f3619 2c3014 3d3815 623d25 333114 2f3313 303414"
+  },
+  "breaking leaf_litter": {
+   "floor": "4b623c 4d643d 4c633d 4c603b 525b3a 4d653e 535032 4e5c39 485e39"
+  },
+  "three blocks placed": {
+   "planks, front": "7e7979 7d7877 7c7776 726e6d 716d6d 716c6b 656160 625d5d 615c5c",
+   "planks, top": "d8cfce d4cac9 cec4c3 d9d0ce d5ccca d1c6c6 dcd4d2 d9d1cf d1c7c6",
+   "bricks, front": "71320e 70320c 70310d 68310e 692f0c 662c0b 5b290c 5c290b 58260b",
+   "bricks, top": "be5316 b74d14 b14413 c55817 c75715 bf5015 c65b1b c35315 bc4c15",
+   "leaf litter": "552a0f 455a37 4c633c 4e3e1e 495232 525e3a 3f482a 445836 575535"
+  },
+  "chest": {
+   "planks": "a9a5a4 d4cccb a19e9d 938d8d 8a8584 7d7b7a 8d8a8a 777372 a5a4a4",
+   "sword": "8b8b8b 8e8684 9e766c 806a63 9d6b5e 898584 6b574a 756662 8b8b8b",
+   "wildflowers": "9d9b80 9d957c 989d95 a4aba8 9c9476 a0a4a1 8c8d84 b3a969 b3b3b3"
+  },
+  "crafting": {
+   "upper planks": "a9a5a4 d4cccb a19e9d 938d8d 8a8584 636060 8d8a8a 777372 797777",
+   "lower planks": "a9a5a4 d4cccb a19e9d 938d8d 8a8584 636060 8d8a8a 777372 797777",
+   "sticks": "8b8b8b 8a8a89 767065 8a8a89 706755 959492 767065 858482 adadad"
+  },
+  "a cow and a copper golem": {
+   "hotbar 1": "2b3117 3d3a1f 835d4c 45321a 82523a 343516 433217 3c3318 2f3514"
+  },
+  "played on": {
+   "front": "7f7979 7d7877 7c7676 736e6d 726e6d 716c6b 656160 625d5d 615c5c",
+   "top": "d8cfce d4cac9 cec4c3 d9d0cf d5cccb d1c7c6 ddd5d3 dad1d0 d1c7c6"
+  }
+ },
+ "1.20.1": {
+  "chat and a command": {
+   "hotbar 1": "342d16 623e21 513b1e c86a4c c66646 b27561 5c3f23 573b1d 7c7d6b"
+  },
+  "breaking pale_oak_log": {
+   "front": "2e2928 332e2c 2e2928 262221 2d2827 292423 25211f 211e1d 262221",
+   "top": "b2a9a8 c0b9b7 b0a8a7 c1b8b7 d0c8c7 c0b8b7 b0a6a5 bfb7b5 b2a8a6",
+   "hotbar 1": "262b13 744932 343116 2c3014 4c3a1b 4b391c 333114 2f3313 303515"
+  },
+  "breaking sulfur": {
+   "front": "675f38 655e38 665e37 5c5631 5f5833 5a5330 4f4a2a 4f482b 544e2d",
+   "top": "aa9d5b aea35d ab9e5c b0a35f b2a45f b1a360 b3a561 b1a55e afa25e",
+   "hotbar 1": "262a13 5a3a24 3f3619 2c3014 3d3815 623d25 333114 2f3313 303414"
+  },
+  "breaking leaf_litter": {
+   "floor": "4b623c 4d643d 4c633d 4c603b 525b3a 4d653e 535032 4e5c39 485e39"
+  },
+  "three blocks placed": {
+   "planks, front": "7e7979 7d7877 7c7776 726e6d 716d6d 716c6b 656160 625d5d 615c5c",
+   "planks, top": "d8cfce d4cac9 cec4c3 d9d0ce d5ccca d1c6c6 dcd4d2 d9d1cf d1c7c6",
+   "bricks, front": "71320e 70320c 70310d 68310e 692f0c 662c0b 5b290c 5c290b 58260b",
+   "bricks, top": "be5316 b74d14 b14413 c55817 c75715 bf5015 c65b1b c35315 bc4c15",
+   "leaf litter": "552a0f 455a37 4c633c 4e3e1e 495232 525e3a 3f482a 445836 575535"
+  },
+  "chest": {
+   "planks": "a9a5a4 d4cccb a19e9d 938d8d 8a8584 7d7b7a 8d8a8a 777372 a5a4a4",
+   "sword": "8b8b8b 8e8684 9e766c 806a63 9d6b5e 898584 6b574a 756662 8b8b8b",
+   "wildflowers": "9d9b80 9d957c 989d95 a4aba8 9c9476 a0a4a1 8c8d84 b3a969 b3b3b3"
+  },
+  "crafting": {
+   "upper planks": "a9a5a4 d4cccb a19e9d 938d8d 8a8584 636060 8d8a8a 777372 797777",
+   "lower planks": "a9a5a4 d4cccb a19e9d 938d8d 8a8584 636060 8d8a8a 777372 797777",
+   "sticks": "8b8b8b 8a8a89 767065 8a8a89 706755 959492 767065 858482 adadad"
+  },
+  "a cow and a copper golem": {
+   "hotbar 1": "2b3117 3d3a1f 835d4c 45321a 82523a 343516 433217 3c3318 2f3514"
+  },
+  "played on": {
+   "front": "7f7979 7d7877 7c7676 736e6d 726e6d 716c6b 656160 625d5d 615c5c",
+   "top": "d7cecd d3c9c8 cdc3c2 d8cfce d4cbca d0c6c5 ddd4d3 dad1d0 d1c7c6"
+  }
+ },
+ "1.20.2": {
+  "chat and a command": {
+   "hotbar 1": "342d16 623e21 513b1e c86a4c c66646 b27561 5c3f23 573b1d 7c7d6b"
+  },
+  "breaking pale_oak_log": {
+   "front": "2e2928 332e2c 2e2928 262221 2d2827 292423 25211f 211e1d 262221",
+   "top": "b2a9a8 c0b9b7 b0a8a7 c1b8b7 d0c8c7 c0b8b7 b0a6a5 bfb7b5 b2a8a6",
+   "hotbar 1": "262b13 744932 343116 2c3014 4c3a1b 4b391c 333114 2f3313 303515"
+  },
+  "breaking sulfur": {
+   "front": "675f38 655e38 665e37 5c5631 5f5833 5a5330 4f4a2a 4f482b 544e2d",
+   "top": "aa9d5b aea35d ab9e5c b0a35f b2a45f b1a360 b3a561 b1a55e afa25e",
+   "hotbar 1": "262a13 5a3a24 3f3619 2c3014 3d3815 623d25 333114 2f3313 303414"
+  },
+  "breaking leaf_litter": {
+   "floor": "4b623c 4d643d 4c633d 4c603b 525b3a 4d653e 535032 4e5c39 485e39"
+  },
+  "three blocks placed": {
+   "planks, front": "7e7979 7d7877 7c7776 726e6d 716d6d 716c6b 656160 625d5d 615c5c",
+   "planks, top": "d8cfce d4cac9 cec4c3 d9d0ce d5ccca d1c6c6 dcd4d2 d9d1cf d1c7c6",
+   "bricks, front": "71320e 70320c 70310d 68310e 692f0c 662c0b 5b290c 5c290b 58260b",
+   "bricks, top": "be5316 b74d14 b14413 c55817 c75715 bf5015 c65b1b c35315 bc4c15",
+   "leaf litter": "552a0f 455a37 4c633c 4e3e1e 495232 525e3a 3f482a 445836 575535"
+  },
+  "chest": {
+   "planks": "a9a5a4 d4cccb a19e9d 938d8d 8a8584 7d7b7a 8d8a8a 777372 a5a4a4",
+   "sword": "8b8b8b 8e8684 9e766c 806a63 9d6b5e 898584 6b574a 756662 8b8b8b",
+   "wildflowers": "9d9b80 9d957c 989d95 a4aba8 9c9476 a0a4a1 8c8d84 b3a969 b3b3b3"
+  },
+  "crafting": {
+   "upper planks": "a9a5a4 d4cccb a19e9d 938d8d 8a8584 636060 8d8a8a 777372 797777",
+   "lower planks": "a9a5a4 d4cccb a19e9d 938d8d 8a8584 636060 8d8a8a 777372 797777",
+   "sticks": "8b8b8b 8a8a89 767065 8a8a89 706755 959492 767065 858482 adadad"
+  },
+  "a cow and a copper golem": {
+   "hotbar 1": "2b3117 3d3a1f 835d4c 45321a 82523a 343516 433217 3c3318 2f3514"
+  },
+  "played on": {
+   "front": "7f7979 7d7877 7c7676 736e6d 726e6d 716c6b 666160 625d5d 615c5c",
+   "top": "d7cecd d3c9c8 cdc3c2 d8cfce d4cbca d0c6c5 ddd4d3 dad1d0 d1c7c6"
+  }
+ },
+ "1.20.4": {
+  "chat and a command": {
+   "hotbar 1": "342d16 623e21 513b1e c86a4c c66646 b27561 5c3f23 573b1d 7c7d6b"
+  },
+  "breaking pale_oak_log": {
+   "front": "2e2928 332e2c 2e2928 262221 2d2827 292423 25211f 211e1d 262221",
+   "top": "b2a9a8 c0b9b7 b0a8a7 c1b8b7 d0c8c7 c0b8b7 b0a6a5 bfb7b5 b2a8a6",
+   "hotbar 1": "262b13 744932 343116 2c3014 4c3a1b 4b391c 333114 2f3313 303515"
+  },
+  "breaking sulfur": {
+   "front": "675f38 655e38 665e37 5c5631 5f5833 5a5330 4f4a2a 4f482b 544e2d",
+   "top": "aa9d5b aea35d ab9e5c b0a35f b2a45f b1a360 b3a561 b1a55e afa25e",
+   "hotbar 1": "262a13 5a3a24 3f3619 2c3014 3d3815 623d25 333114 2f3313 303414"
+  },
+  "breaking leaf_litter": {
+   "floor": "4b623c 4d643d 4c633d 4c603b 525b3a 4d653e 535032 4e5c39 485e39"
+  },
+  "three blocks placed": {
+   "planks, front": "7e7979 7d7877 7c7776 726e6d 716d6d 716c6b 656160 625d5d 615c5c",
+   "planks, top": "d8cfce d4cac9 cec4c3 d9d0ce d5ccca d1c6c6 dcd4d2 d9d1cf d1c7c6",
+   "bricks, front": "71320e 70320c 70310d 68310e 692f0c 662c0b 5b290c 5c290b 58260b",
+   "bricks, top": "be5316 b74d14 b14413 c55817 c75715 bf5015 c65b1b c35315 bc4c15",
+   "leaf litter": "552a0f 455a37 4c633c 4e3e1e 495232 525e3a 3f482a 445836 575535"
+  },
+  "chest": {
+   "planks": "a9a5a4 d4cccb a19e9d 938d8d 8a8584 7d7b7a 8d8a8a 777372 a5a4a4",
+   "sword": "8b8b8b 8e8684 9e766c 806a63 9d6b5e 898584 6b574a 756662 8b8b8b",
+   "wildflowers": "9d9b80 9d957c 989d95 a4aba8 9c9476 a0a4a1 8c8d84 b3a969 b3b3b3"
+  },
+  "crafting": {
+   "upper planks": "a9a5a4 d4cccb a19e9d 938d8d 8a8584 636060 8d8a8a 777372 797777",
+   "lower planks": "a9a5a4 d4cccb a19e9d 938d8d 8a8584 636060 8d8a8a 777372 797777",
+   "sticks": "8b8b8b 8a8a89 767065 8a8a89 706755 959492 767065 858482 adadad"
+  },
+  "a cow and a copper golem": {
+   "hotbar 1": "2b3117 3d3a1f 835d4c 45321a 82523a 343516 433217 3c3318 2f3514"
+  },
+  "played on": {
+   "front": "7f7979 7d7877 7c7676 736e6d 726e6d 716c6b 666160 625d5d 615c5c",
+   "top": "d7cecd d3c9c8 cdc3c2 d8cfce d4cbca d0c6c5 ddd4d3 dad1d0 d1c7c6"
+  }
+ },
+ "1.20.6": {
+  "chat and a command": {
+   "hotbar 1": "342d16 623e21 513b1e c86a4c c66646 b27561 5c3f23 573b1d 7c7d6b"
+  },
+  "breaking pale_oak_log": {
+   "front": "2e2928 332e2c 2e2928 262221 2d2827 292423 25211f 211e1d 262221",
+   "top": "b2a9a8 c0b9b7 b0a8a7 c1b8b7 d0c8c7 c0b8b7 b0a6a5 bfb7b5 b2a8a6",
+   "hotbar 1": "262b13 744932 343116 2c3014 4c3a1b 4b391c 333114 2f3313 303515"
+  },
+  "breaking sulfur": {
+   "front": "675f38 655e38 665e37 5c5631 5f5833 5a5330 4f4a2a 4f482b 544e2d",
+   "top": "aa9d5b aea35d ab9e5c b0a35f b2a45f b1a360 b3a561 b1a55e afa25e",
+   "hotbar 1": "262a13 5a3a24 3f3619 2c3014 3d3815 623d25 333114 2f3313 303414"
+  },
+  "breaking leaf_litter": {
+   "floor": "4b623c 4d643d 4c633d 4c603b 525b3a 4d653e 535032 4e5c39 485e39"
+  },
+  "three blocks placed": {
+   "planks, front": "7e7979 7d7877 7c7776 726e6d 716d6d 716c6b 656160 625d5d 615c5c",
+   "planks, top": "d8cfce d4cac9 cec4c3 d9d0ce d5ccca d1c6c6 dcd4d2 d9d1cf d1c7c6",
+   "bricks, front": "71320e 70320c 70310d 68310e 692f0c 662c0b 5b290c 5c290b 58260b",
+   "bricks, top": "be5316 b74d14 b14413 c55817 c75715 bf5015 c65b1b c35315 bc4c15",
+   "leaf litter": "552a0f 455a37 4c633c 4e3e1e 495232 525e3a 3f482a 445836 575535"
+  },
+  "chest": {
+   "planks": "a9a5a4 d4cccb a19e9d 938d8d 8a8584 7d7b7a 8d8a8a 777372 a5a4a4",
+   "sword": "8b8b8b 8e8684 9e766c 806a63 9d6b5e 898584 6b574a 756662 8b8b8b",
+   "wildflowers": "9d9b80 9d957c 989d95 a4aba8 9c9476 a0a4a1 8c8d84 b3a969 b3b3b3"
+  },
+  "crafting": {
+   "upper planks": "a9a5a4 d4cccb a19e9d 938d8d 8a8584 636060 8d8a8a 777372 797777",
+   "lower planks": "a9a5a4 d4cccb a19e9d 938d8d 8a8584 636060 8d8a8a 777372 797777",
+   "sticks": "8b8b8b 8a8a89 767065 8a8a89 706755 959492 767065 858482 adadad"
+  },
+  "a cow and a copper golem": {
+   "hotbar 1": "2b3117 3d3a1f 835d4c 45321a 82523a 343516 433217 3c3318 2f3514"
+  },
+  "played on": {
+   "front": "7f7979 7d7877 7c7676 736e6d 726e6d 716c6b 666160 625d5d 615c5c",
+   "top": "d7cecd d3c9c8 cdc3c2 d8cfce d4cbca d0c6c5 ddd4d3 dad1d0 d1c7c6"
+  }
+ },
+ "1.21.3": {
+  "chat and a command": {
+   "hotbar 1": "383219 644023 513a1e c86b4c c66646 b27560 5a3c22 5a3f20 7e7f6d"
+  },
+  "breaking pale_oak_log": {
+   "front": "2e2928 332e2c 2e2928 262221 2d2827 292423 25211f 211e1d 262221",
+   "top": "b2a9a8 c0b9b7 b0a8a7 c1b8b7 d0c8c7 c0b8b7 b0a6a5 bfb7b5 b2a8a6",
+   "hotbar 1": "262b13 744931 333015 2b3014 4c391a 4a371a 343114 303313 2d3213"
+  },
+  "breaking sulfur": {
+   "front": "675f38 655e38 665e37 5c5631 5f5833 5a5330 4f4a2a 4f482b 544e2d",
+   "top": "aa9d5b aea35d ab9e5c b0a35f b2a45f b1a360 b3a561 b1a55e afa25e",
+   "hotbar 1": "262a13 5a3923 3e3519 2b3014 3d3715 613c25 343114 303313 2e3112"
+  },
+  "breaking leaf_litter": {
+   "floor": "4d643d 4f673f 4c633c 4e633c 515939 4c633c 554f31 4b5a37 475c38"
+  },
+  "three blocks placed": {
+   "planks, front": "7e7979 7d7877 7c7776 726e6d 716d6d 716c6b 656160 625d5d 615c5c",
+   "planks, top": "d8cfce d4cac9 cec4c3 d9d0ce d5ccca d1c6c6 dcd4d2 d9d1cf d1c7c6",
+   "bricks, front": "71320e 70320c 70310d 68310e 692f0c 662c0b 5b290c 5c290b 58260b",
+   "bricks, top": "be5316 b74d14 b14413 c55817 c75715 bf5015 c65b1b c35315 bc4c15",
+   "leaf litter": "552a0f 455a37 4c633c 4e3e1e 495232 525e3a 3f482a 445836 575535"
+  },
+  "chest": {
+   "planks": "a9a5a4 d4cccb a19e9d 938d8d 8a8584 7d7b7a 8d8a8a 777372 a5a4a4",
+   "sword": "8b8b8b 8e8684 9e766c 806a63 9d6b5e 898584 6b574a 756662 8b8b8b",
+   "wildflowers": "9d9b80 9d957c 989d95 a4aba8 9c9476 a0a4a1 8c8d84 b3a969 b3b3b3"
+  },
+  "crafting": {
+   "upper planks": "a9a5a4 d4cccb a19e9d 938d8d 8a8584 636060 8d8a8a 777372 797777",
+   "lower planks": "a9a5a4 d4cccb a19e9d 938d8d 8a8584 636060 8d8a8a 777372 797777",
+   "sticks": "8b8b8b 8a8a89 767065 8a8a89 706755 959492 767065 858482 adadad"
+  },
+  "a cow and a copper golem": {
+   "hotbar 1": "2b3117 3d3a1f 835d4c 45321a 82523a 353617 433217 3c3318 323816"
+  },
+  "played on": {
+   "front": "7f7a79 7d7877 7c7776 736e6d 726e6d 716c6b 666160 625e5d 625d5c",
+   "top": "d7cecd d4c9c8 cdc3c2 d8cfce d4cbca d0c6c5 ddd4d3 dbd1d0 d1c7c6"
+  }
+ },
+ "1.21.4": {
+  "chat and a command": {
+   "hotbar 1": "383219 644023 513a1e c86b4c c66646 b27560 5a3c22 5a3f20 7e7f6d"
+  },
+  "breaking pale_oak_log": {
+   "front": "2e2928 332e2c 2e2928 262221 2d2827 292423 25211f 211e1d 262221",
+   "top": "b2a9a8 c0b9b7 b0a8a7 c1b8b7 d0c8c7 c0b8b7 b0a6a5 bfb7b5 b2a8a6",
+   "hotbar 1": "262b13 744931 333015 2b3014 4c391a 4a371a 343114 303313 2d3213"
+  },
+  "breaking sulfur": {
+   "front": "675f38 655e38 665e37 5c5631 5f5833 5a5330 4f4a2a 4f482b 544e2d",
+   "top": "aa9d5b aea35d ab9e5c b0a35f b2a45f b1a360 b3a561 b1a55e afa25e",
+   "hotbar 1": "262a13 5a3923 3e3519 2b3014 3d3715 613c25 343114 303313 2e3112"
+  },
+  "breaking leaf_litter": {
+   "floor": "4d643d 4f673f 4c633c 4e633c 515939 4c633c 554f31 4b5a37 475c38"
+  },
+  "three blocks placed": {
+   "planks, front": "7e7979 7d7877 7c7776 726e6d 716d6d 716c6b 656160 625d5d 615c5c",
+   "planks, top": "d8cfce d4cac9 cec4c3 d9d0ce d5ccca d1c6c6 dcd4d2 d9d1cf d1c7c6",
+   "bricks, front": "71320e 70320c 70310d 68310e 692f0c 662c0b 5b290c 5c290b 58260b",
+   "bricks, top": "be5316 b74d14 b14413 c55817 c75715 bf5015 c65b1b c35315 bc4c15",
+   "leaf litter": "552a0f 455a37 4c633c 4e3e1e 495232 525e3a 3f482a 445836 575535"
+  },
+  "chest": {
+   "planks": "a9a5a4 d4cccb a19e9d 938d8d 8a8584 7d7b7a 8d8a8a 777372 a5a4a4",
+   "sword": "8b8b8b 8e8684 9e766c 806a63 9d6b5e 898584 6b574a 756662 8b8b8b",
+   "wildflowers": "9d9b80 9d957c 989d95 a4aba8 9c9476 a0a4a1 8c8d84 b3a969 b3b3b3"
+  },
+  "crafting": {
+   "upper planks": "a9a5a4 d4cccb a19e9d 938d8d 8a8584 636060 8d8a8a 777372 797777",
+   "lower planks": "a9a5a4 d4cccb a19e9d 938d8d 8a8584 636060 8d8a8a 777372 797777",
+   "sticks": "8b8b8b 8a8a89 767065 8a8a89 706755 959492 767065 858482 adadad"
+  },
+  "a cow and a copper golem": {
+   "hotbar 1": "2b3117 3d3a1f 835d4c 45321a 82523a 353617 433217 3c3318 323816"
+  },
+  "played on": {
+   "front": "7f7a79 7d7877 7c7776 736e6d 726e6d 716c6b 666160 625e5d 625d5c",
+   "top": "d7cecd d4c9c8 cdc3c2 d8cfce d4cbca d1c6c5 ded5d3 dbd1d0 d2c7c6"
+  }
+ },
+ "1.21.5": {
+  "chat and a command": {
+   "hotbar 1": "363017 623e21 50391d c86a4c c66646 b27561 5b3e22 583c1e 7d7d6b"
+  },
+  "breaking pale_oak_log": {
+   "front": "2e2928 332e2c 2e2928 262221 2d2827 292423 25211f 211e1d 262221",
+   "top": "b2a9a8 c0b9b7 b0a8a7 c1b8b7 d0c8c7 c0b8b7 b0a6a5 bfb7b5 b2a8a6",
+   "hotbar 1": "262b13 744931 333015 2b3014 4c391a 4a371a 343114 303313 2d3213"
+  },
+  "breaking sulfur": {
+   "front": "675f38 655e38 665e37 5c5631 5f5833 5a5330 4f4a2a 4f482b 544e2d",
+   "top": "aa9d5b aea35d ab9e5c b0a35f b2a45f b1a360 b3a561 b1a55e afa25e",
+   "hotbar 1": "262a13 5a3923 3e3519 2b3014 3d3715 613c25 343114 303313 2e3112"
+  },
+  "breaking leaf_litter": {
+   "floor": "4d643d 4f673f 4c633c 4e633c 505a39 4c633c 575434 4f5f3a 4b623c"
+  },
+  "three blocks placed": {
+   "planks, front": "7e7979 7d7877 7c7776 726e6d 716d6d 716c6b 656160 625d5d 615c5c",
+   "planks, top": "d8cfce d4cac9 cec4c3 d9d0ce d5ccca d1c6c6 dcd4d2 d9d1cf d1c7c6",
+   "bricks, front": "71320e 70320c 70310d 68310e 692f0c 662c0b 5b290c 5c290b 58260b",
+   "bricks, top": "be5316 b74d14 b14413 c55817 c75715 bf5015 c65b1b c35315 bc4c15",
+   "leaf litter": "552a0f 455a37 4c633c 4e3e1e 495333 525f3a 3f482a 445836 565736"
+  },
+  "chest": {
+   "planks": "a9a5a4 d4cccb a19e9d 938d8d 8a8584 7d7b7a 8d8a8a 777372 a5a4a4",
+   "sword": "8b8b8b 8e8684 9e766c 806a63 9d6b5e 898584 6b574a 756662 8b8b8b",
+   "wildflowers": "9d9b80 9d957c 989d95 a4aba8 9c9476 a0a4a1 8c8d84 b3a969 b3b3b3"
+  },
+  "crafting": {
+   "upper planks": "a9a5a4 d4cccb a19e9d 938d8d 8a8584 636060 8d8a8a 777372 797777",
+   "lower planks": "a9a5a4 d4cccb a19e9d 938d8d 8a8584 636060 8d8a8a 777372 797777",
+   "sticks": "8b8b8b 8a8a89 767065 8a8a89 706755 959492 767065 858482 adadad"
+  },
+  "a cow and a copper golem": {
+   "hotbar 1": "2b3117 3d3a1f 835d4c 45321a 82523a 353617 433217 3c3318 323816"
+  },
+  "played on": {
+   "front": "7f7a79 7d7877 7c7776 736e6d 726e6d 716c6b 666160 625e5d 625d5c",
+   "top": "d7cecd d4c9c8 cdc3c2 d8cfce d4cbca d0c6c5 ddd4d3 dbd1d0 d1c7c6"
+  }
+ },
+ "1.21.6": {
+  "chat and a command": {
+   "hotbar 1": "363017 623e21 50391d c86a4c c66646 b27561 5b3e22 583c1e 7d7d6c"
+  },
+  "breaking pale_oak_log": {
+   "front": "2e2928 332e2c 2f2a28 262221 2e2827 292523 252120 221e1d 262221",
+   "top": "b2a9a8 c0b9b7 b0a8a7 c1b8b7 d0c8c7 c0b8b7 b0a6a5 bfb7b5 b2a8a7",
+   "hotbar 1": "262b13 744931 333015 2b3014 4c391a 4a371a 343114 303313 2d3213"
+  },
+  "breaking sulfur": {
+   "front": "675f38 655e38 665f38 5c5632 5f5933 5a5331 504b2a 4f482b 544e2d",
+   "top": "aa9d5b aea35d ab9e5c b0a35f b2a460 b1a360 b3a561 b1a55f afa25f",
+   "hotbar 1": "272a13 5a3923 3e3519 2b3014 3d3715 613c25 343114 303313 2e3113"
+  },
+  "breaking leaf_litter": {
+   "floor": "4d653e 4f673f 4c633d 4f633d 515a3a 4c633d 575434 50603b 4c623c"
+  },
+  "three blocks placed": {
+   "planks, front": "7e7979 7d7877 7c7776 726e6d 726d6d 716c6b 656161 625e5d 615d5c",
+   "planks, top": "d8cfce d4cac9 cec4c3 d9d0ce d5cccb d1c6c6 dcd4d3 d9d1d0 d1c7c7",
+   "bricks, front": "71320f 70320c 70310d 68310e 692f0d 662c0b 5b290c 5c2a0b 58260c",
+   "bricks, top": "be5317 b74d15 b14413 c55817 c75716 bf5116 c65b1c c35415 bc4d15",
+   "leaf litter": "552a10 455b37 4c633d 4e3e1f 495333 525f3b 3f482b 445836 575736"
+  },
+  "chest": {
+   "planks": "a9a5a4 d4cccb a19e9d 938d8d 8a8584 7d7b7a 8d8a8a 777372 a5a4a4",
+   "sword": "8b8b8b 8e8684 9e766c 806a63 9d6b5e 898584 6b574a 756662 8b8b8b",
+   "wildflowers": "9d9b80 9d957c 989d95 a4aba8 9c9476 a0a4a1 8c8d84 b3a969 b3b3b3"
+  },
+  "crafting": {
+   "upper planks": "a9a5a4 d4cccb a19e9d 938d8d 8a8584 636060 8d8a8a 777372 797777",
+   "lower planks": "a9a5a4 d4cccb a19e9d 938d8d 8a8584 636060 8d8a8a 777372 797777",
+   "sticks": "8b8b8b 8a8a89 767065 8a8a89 706755 959492 767065 858482 adadad"
+  },
+  "a cow and a copper golem": {
+   "hotbar 1": "2b3117 3d3a20 835d4c 45321a 82523a 353617 433217 3c3318 323816"
+  },
+  "played on": {
+   "front": "7f7a79 7e7877 7c7776 736f6e 726e6d 716c6b 666261 625e5d 625d5c",
+   "top": "d7cecd d3c9c8 cdc3c2 d8cfce d4cbca d0c6c5 ddd4d3 dbd1d0 d1c7c6"
+  }
+ },
+ "1.21.8": {
+  "chat and a command": {
+   "hotbar 1": "363017 623e21 50391d c86a4c c66646 b27561 5b3e22 583c1e 7d7d6c"
+  },
+  "breaking pale_oak_log": {
+   "front": "2e2928 332e2c 2f2a28 262221 2e2827 292523 252120 221e1d 262221",
+   "top": "b2a9a8 c0b9b7 b0a8a7 c1b8b7 d0c8c7 c0b8b7 b0a6a5 bfb7b5 b2a8a7",
+   "hotbar 1": "262b13 744931 333015 2b3014 4c391a 4a371a 343114 303313 2d3213"
+  },
+  "breaking sulfur": {
+   "front": "675f38 655e38 665f38 5c5632 5f5933 5a5331 504b2a 4f482b 544e2d",
+   "top": "aa9d5b aea35d ab9e5c b0a35f b2a460 b1a360 b3a561 b1a55f afa25f",
+   "hotbar 1": "272a13 5a3923 3e3519 2b3014 3d3715 613c25 343114 303313 2e3113"
+  },
+  "breaking leaf_litter": {
+   "floor": "4d653e 4f673f 4c633d 4f633d 515a3a 4c633d 575434 50603b 4c623c"
+  },
+  "three blocks placed": {
+   "planks, front": "7e7979 7d7877 7c7776 726e6d 726d6d 716c6b 656161 625e5d 615d5c",
+   "planks, top": "d8cfce d4cac9 cec4c3 d9d0ce d5cccb d1c6c6 dcd4d3 d9d1d0 d1c7c7",
+   "bricks, front": "71320f 70320c 70310d 68310e 692f0d 662c0b 5b290c 5c2a0b 58260c",
+   "bricks, top": "be5317 b74d15 b14413 c55817 c75716 bf5116 c65b1c c35415 bc4d15",
+   "leaf litter": "552a10 455b37 4c633d 4e3e1f 495333 525f3b 3f482b 445836 575736"
+  },
+  "chest": {
+   "planks": "a9a5a4 d4cccb a19e9d 938d8d 8a8584 7d7b7a 8d8a8a 777372 a5a4a4",
+   "sword": "8b8b8b 8e8684 9e766c 806a63 9d6b5e 898584 6b574a 756662 8b8b8b",
+   "wildflowers": "9d9b80 9d957c 989d95 a4aba8 9c9476 a0a4a1 8c8d84 b3a969 b3b3b3"
+  },
+  "crafting": {
+   "upper planks": "a9a5a4 d4cccb a19e9d 938d8d 8a8584 636060 8d8a8a 777372 797777",
+   "lower planks": "a9a5a4 d4cccb a19e9d 938d8d 8a8584 636060 8d8a8a 777372 797777",
+   "sticks": "8b8b8b 8a8a89 767065 8a8a89 706755 959492 767065 858482 adadad"
+  },
+  "a cow and a copper golem": {
+   "hotbar 1": "2b3117 3d3a20 835d4c 45321a 82523a 353617 433217 3c3318 323816"
+  },
+  "played on": {
+   "front": "7f7a79 7e7877 7c7776 736f6e 726e6d 716c6b 666261 625e5d 625d5c",
+   "top": "d7cecd d3c9c8 cdc3c2 d8cfce d4cbca d0c6c5 ded5d3 dbd1d0 d2c7c6"
+  }
+ },
+ "1.21.10": {
+  "chat and a command": {
+   "hotbar 1": "39341a 654123 523c1f c86b4c c66646 b27561 5b3e22 5b4020 7e7f6d"
+  },
+  "breaking pale_oak_log": {
+   "front": "312b2a 36302f 312c2a 282423 302b29 2c2725 272322 231f1e 292423",
+   "top": "bcb3b1 cac3c2 bab1b0 ccc2c1 dbd3d2 cbc1c1 b9afae cac0bf bbb1b0",
+   "hotbar 1": "272c14 744a32 343116 2d3215 4c3a1b 4b391b 343215 313514 2f3414"
+  },
+  "breaking sulfur": {
+   "front": "6c643b 6b633b 6c643a 615b34 645d36 5f5833 544f2d 534c2e 585230",
+   "top": "b3a661 b8ac63 b4a761 baac64 bbad65 baac66 bdaf67 bbae64 b9ab64",
+   "hotbar 1": "272c14 5a3a24 3f3619 2d3215 3e3815 623d25 343215 313514 2f3314"
+  },
+  "breaking leaf_litter": {
+   "floor": "526a41 536d43 506840 536840 555f3c 506840 5c5937 54653e 506840"
+  },
+  "three blocks placed": {
+   "planks, front": "85807f 847e7e 837d7d 787473 787373 777271 6b6666 676362 676261",
+   "planks, top": "e4dad9 e0d5d4 d9cfce e5dbda e0d7d6 dcd1d0 e8dfde e5dcdb ddd2d1",
+   "bricks, front": "773510 77350d 77330e 6e340f 6f310d 6b2e0c 602b0d 612c0c 5d280c",
+   "bricks, top": "c85818 c15115 ba4814 d05d18 d25c17 c95517 d0601d cd5816 c65116",
+   "leaf litter": "5a2c11 495f3b 506940 524121 4d5836 56643e 434c2d 485d39 5b5c39"
+  },
+  "chest": {
+   "planks": "a9a5a4 d4cccb a19e9d 938d8d 8a8584 7d7b7a 8d8a8a 777372 a5a4a4",
+   "sword": "8b8b8b 8e8684 9e766c 806a63 9d6b5e 898584 6b574a 756662 8b8b8b",
+   "wildflowers": "9d9b80 9d957c 989d95 a4aba8 9c9476 a0a4a1 8c8d84 b3a969 b3b3b3"
+  },
+  "crafting": {
+   "upper planks": "a9a5a4 d4cccb a19e9d 938d8d 8a8584 636060 8d8a8a 777372 797777",
+   "lower planks": "a9a5a4 d4cccb a19e9d 938d8d 8a8584 636060 8d8a8a 777372 797777",
+   "sticks": "8b8b8b 8a8a89 767065 8a8a89 706755 959492 767065 858482 adadad"
+  },
+  "a cow and a copper golem": {
+   "hotbar 1": "2c3218 3e3b20 845d4c 45331b 82523b 363818 433317 3e3418 333a17"
+  },
+  "played on": {
+   "front": "858080 847f7e 837e7d 797474 787473 777272 6b6766 676362 676262",
+   "top": "e3d9d8 dfd4d3 d9cecd e3dad9 dfd6d5 dcd0d0 e9e0df e6dddc ddd2d1"
+  }
+ },
+ "1.21.11": {
+  "chat and a command": {
+   "hotbar 1": "393319 633f22 523b1f c86a4c c66646 b27561 5b3e22 563a1d 7d7e6c"
+  },
+  "breaking pale_oak_log": {
+   "front": "322c2b 36302e 322c2b 292423 302b2a 2c2726 272221 24201f 282423",
+   "top": "b7aeac c4bcbb b5adab ccc3c2 dad1d0 cbc2c1 bcb2b1 cbc2c1 bdb3b2",
+   "hotbar 1": "272c14 744a32 343116 2d3215 4c3a1b 4b391b 343215 313514 2f3414"
+  },
+  "breaking sulfur": {
+   "front": "6c643b 6b633b 6c643a 615b34 645d36 605834 544e2d 534c2e 585230",
+   "top": "b3a561 b7ab63 b4a761 baac65 bcae66 baac65 bdaf67 bbae64 b9ab64",
+   "hotbar 1": "272c14 5a3a24 3f3619 2d3215 3e3815 623d25 343215 313514 2f3314"
+  },
+  "breaking leaf_litter": {
+   "floor": "526b42 536c42 506940 526840 555f3d 506840 5c5937 54643e 506840"
+  },
+  "three blocks placed": {
+   "planks, front": "85807f 847e7e 837d7c 787373 777272 767170 6b6666 686363 676262",
+   "planks, top": "e3d9d8 dfd5d4 d9cecd e5dbda e0d6d5 dcd1d0 e8dfde e5dcdb dcd2d1",
+   "bricks, front": "773510 77350d 77340e 6c330e 6e310d 6b2d0c 602c0d 622d0c 5d290c",
+   "bricks, top": "c85818 c05015 b94714 d05d19 d25c17 c95517 d1611d cd5917 c65116",
+   "leaf litter": "5a2d11 49603b 506940 524121 4d5836 56643e 434c2d 485d39 5b5c39"
+  },
+  "chest": {
+   "planks": "a9a5a4 d4cccb a19e9d 928d8c 8a8584 7d7b7b 8d8a8a 777372 a5a4a4",
+   "sword": "8b8b8b 8e8684 9e766c 806a63 9d6b5e 898584 6b574a 756662 8b8b8b",
+   "wildflowers": "9d9b80 9d957c 989d95 a4aba8 9c9476 a0a4a1 8c8d84 b3a969 b3b3b3"
+  },
+  "crafting": {
+   "upper planks": "a9a5a4 d4cccb a19e9d 928d8c 8a8584 636060 8d8a8a 777372 787777",
+   "lower planks": "a9a5a4 d4cccb a19e9d 928d8c 8a8584 636060 8d8a8a 777372 787777",
+   "sticks": "8b8b8b 8a8a89 767065 8a8a89 706755 959492 767065 858482 adadad"
+  },
+  "a cow and a copper golem": {
+   "hotbar 1": "2c3218 3e3b20 845d4c 45331b 82523a 363818 433318 3e3418 333a17"
+  },
+  "played on": {
+   "front": "858080 847f7e 837d7d 777372 767271 767070 6b6666 686363 676262",
+   "top": "e3d9d8 dfd4d3 d8cdcc e4dbda e0d7d5 dcd1d0 e9e0df e5dcdb dcd2d1"
+  }
+ },
+ "26.1.2": {
+  "chat and a command": {
+   "hotbar 1": "393419 644023 533c1f ca6c4c c86848 b47762 5d3e23 573b1d 7f7f6e"
+  },
+  "breaking pale_oak_log": {
+   "front": "322d2b 36302f 322d2c 292524 312c2a 2d2826 272322 24201f 292423",
+   "top": "bab1af c7bfbe b8afae d0c7c5 ddd4d3 cec6c4 bfb5b3 cec5c4 c0b6b4",
+   "hotbar 1": "272d14 764b32 353216 2d3215 4d3a1b 4b391c 353315 313514 2f3414"
+  },
+  "breaking sulfur": {
+   "front": "6e663c 6c643c 6d653b 635c35 665f37 615a34 55502e 544d2e 5a5430",
+   "top": "b6a862 baae64 b7aa62 bdaf66 bfb167 bdaf66 c0b268 beb165 bcad65",
+   "hotbar 1": "282c14 5b3b24 40361a 2d3215 3e3816 633d25 353315 313514 2f3314"
+  },
+  "breaking leaf_litter": {
+   "floor": "546d43 546e43 526a41 546a41 56613e 516a41 5e5a38 55663f 516a41"
+  },
+  "three blocks placed": {
+   "planks, front": "878281 86807f 857f7e 797574 797474 787372 6c6867 696564 696463",
+   "planks, top": "e7dddc e3d8d7 ddd2d0 e8dfdd e3dad9 e0d5d4 ece3e2 e9dfde e0d5d4",
+   "bricks, front": "793610 79360d 79340e 6e340f 6f310d 6c2e0c 622c0d 632e0d 5e290d",
+   "bricks, top": "cb5919 c35116 bc4815 d35e19 d55d17 cc5617 d4621e d15a17 c95316",
+   "leaf litter": "5b2d11 4a613c 526a41 534221 4e5937 57663f 444d2e 495f3a 5d5d3a"
+  },
+  "chest": {
+   "planks": "aaa6a5 d6cecd a29f9e 948e8e 8c8685 7e7c7c 8d8a8a 787473 a6a5a5",
+   "sword": "8b8b8b 8e8784 a0776d 806a63 9f6c5f 898584 6b584a 756662 8b8b8b",
+   "wildflowers": "9e9b80 9d957c 999e95 a5aca9 9d9476 a1a5a2 8d8d85 b5aa69 b5b5b5"
+  },
+  "crafting": {
+   "upper planks": "aaa6a5 d6cecd a29f9e 948e8e 8c8685 646160 8d8a8a 787473 797777",
+   "lower planks": "aaa6a5 d6cecd a29f9e 948e8e 8c8685 646160 8d8a8a 787473 797777",
+   "sticks": "8b8b8b 8a8a89 767065 8a8a89 706755 969593 767065 858482 afafaf"
+  },
+  "a cow and a copper golem": {
+   "hotbar 1": "2c3318 3f3c21 855e4d 46341b 84533b 363818 443418 3e3518 343b17"
+  },
+  "played on": {
+   "front": "878281 86807f 847f7e 797473 787373 777271 6c6867 696464 686363",
+   "top": "e6dddb e2d8d7 dcd1d0 e7dedc e3d9d8 dfd4d3 ece3e1 e9dfde e0d5d4"
+  }
+ },
+ "26.2": {
+  "chat and a command": {
+   "hotbar 1": "3a341a 664124 533c1f ca6c4d c86848 b47762 5c3e22 5c4121 80816e"
+  },
+  "breaking pale_oak_log": {
+   "front": "322d2b 36302f 322d2c 292524 312c2a 2d2826 272322 24201f 292423",
+   "top": "bab1af c7bfbe b8afae d0c7c5 ddd4d3 cec6c4 bfb5b3 cec5c4 c0b6b4",
+   "hotbar 1": "272d14 764b32 353216 2d3215 4d3a1b 4b391c 353315 313514 2f3414"
+  },
+  "breaking sulfur": {
+   "front": "6e663c 6c643c 6d653b 635c35 665f37 615a34 55502e 544d2e 5a5430",
+   "top": "b6a862 baae64 b7aa62 bdaf66 bfb167 bdaf66 c0b268 beb165 bcad65",
+   "hotbar 1": "282c14 5b3b24 40361a 2d3215 3e3816 633d25 353315 313514 2f3314"
+  },
+  "breaking leaf_litter": {
+   "floor": "546d43 546e43 526a41 546a41 56613e 516a41 5e5a38 55663f 516a41"
+  },
+  "three blocks placed": {
+   "planks, front": "878281 86807f 857f7e 797574 797474 787372 6c6867 696564 696463",
+   "planks, top": "e7dddc e3d8d7 ddd2d0 e8dfdd e3dad9 e0d5d4 ece3e2 e9dfde e0d5d4",
+   "bricks, front": "793610 79360d 79340e 6e340f 6f310d 6c2e0c 622c0d 632e0d 5e290d",
+   "bricks, top": "cb5919 c45116 bc4815 d35e19 d55d17 cc5617 d4621e d15a17 c95316",
+   "leaf litter": "5b2d11 4a613c 526a41 534221 4e5937 57663f 444d2e 495f3a 5d5d3a"
+  },
+  "chest": {
+   "planks": "aaa6a5 d6cecd a29f9e 948e8e 8c8685 7e7c7c 8d8a8a 787473 a6a5a5",
+   "sword": "8b8b8b 8e8784 a0776d 806a63 9f6c5f 898584 6b584a 756662 8b8b8b",
+   "wildflowers": "9e9b80 9d957c 999e95 a5aca9 9d9476 a1a5a2 8d8d85 b5aa69 b5b5b5"
+  },
+  "crafting": {
+   "upper planks": "aaa6a5 d6cecd a29f9e 948e8e 8c8685 646160 8d8a8a 787473 797777",
+   "lower planks": "aaa6a5 d6cecd a29f9e 948e8e 8c8685 646160 8d8a8a 787473 797777",
+   "sticks": "8b8b8b 8a8a89 767065 8a8a89 706755 969593 767065 858482 afafaf"
+  },
+  "a cow and a copper golem": {
+   "hotbar 1": "2c3318 3f3c21 855e4d 46341b 84533b 363818 443418 3e3518 343b17"
+  },
+  "played on": {
+   "front": "878281 86807f 847f7e 797473 787373 777271 6c6867 696464 686363",
+   "top": "e6dddb e2d8d7 dcd1d0 e8dedd e3dad8 dfd4d3 ece3e2 e9dfde e0d5d4"
+  }
+ },
+ "26.4.1": {
+  "chat and a command": {
+   "hotbar 1": "373118 643f22 523a1e ca6c4d c86848 b47762 5d4023 593d1f 7e7f6d"
+  },
+  "breaking pale_oak_log": {
+   "front": "322d2b 36302f 332d2c 292524 312c2a 2d2826 272322 24201f 292423",
+   "top": "bab1af c7bfbe b8afae d0c7c5 ddd4d3 cec6c4 bfb5b3 cec5c4 c0b6b4",
+   "hotbar 1": "272d14 764b32 353216 2d3215 4d3a1b 4b391c 353315 313514 2f3414"
+  },
+  "breaking sulfur": {
+   "front": "6e663c 6c643c 6d653b 635c35 665f37 615a34 55502e 544d2e 5a5430",
+   "top": "b6a862 baae64 b7aa62 bdaf66 bfb167 bdaf66 c0b268 beb165 bcad65",
+   "hotbar 1": "282c14 5b3b24 40361a 2d3215 3e3816 633d25 353315 313514 2f3314"
+  },
+  "breaking leaf_litter": {
+   "floor": "546d43 546e43 526a41 546a41 56613e 516a41 5e5a38 58663f 516a41"
+  },
+  "three blocks placed": {
+   "planks, front": "878281 86807f 857f7e 797574 797474 787372 6c6867 696564 696463",
+   "planks, top": "e7dddc e3d8d7 ddd2d0 e8dfdd e3dad9 e0d5d4 ece3e2 e9dfde e0d5d4",
+   "bricks, front": "793610 79360d 79340e 6e340f 6f310d 6c2e0c 622c0d 632e0d 5e290d",
+   "bricks, top": "cb5919 c45116 bc4815 d35e19 d55d17 cc5617 d4621e d15a17 c95316",
+   "leaf litter": "5b2d11 4b613c 526a41 534221 4e5937 57663f 444d2e 495f3a 5d5d3a"
+  },
+  "chest": {
+   "planks": "aaa6a5 d6cecd a29f9e 948e8e 8c8685 7e7c7c 8d8a8a 787473 a6a5a5",
+   "sword": "8b8b8b 8e8784 a0776d 806a63 9f6c5f 898584 6b584a 756662 8b8b8b",
+   "wildflowers": "9e9b80 9d957c 999e95 a5aca9 9d9476 a1a5a2 8d8d85 b5aa69 b5b5b5"
+  },
+  "crafting": {
+   "upper planks": "aaa6a5 d6cecd a29f9e 948e8e 8c8685 646160 8d8a8a 787473 797777",
+   "lower planks": "aaa6a5 d6cecd a29f9e 948e8e 8c8685 646160 8d8a8a 787473 797777",
+   "sticks": "8b8b8b 8a8a89 767065 8a8a89 706755 969593 767065 858482 afafaf"
+  },
+  "a cow and a copper golem": {
+   "hotbar 1": "2c3318 3f3c21 855e4d 46341b 84533b 363818 443418 3e3518 343b17"
+  },
+  "played on": {
+   "front": "878281 86807f 847f7e 797473 787373 777271 6c6867 696464 686363",
+   "top": "e6dcdb e2d8d7 dbd0cf e7dedc e2d9d8 dfd4d3 ebe2e1 e8dfde dfd4d3"
+  }
+ }
+}
