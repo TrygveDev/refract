@@ -37,7 +37,7 @@ const SCENE = [
 
 // [item, its number in 26.4, 1.8.9 with the pack as id:damage, what it goes as up to 1.21.3 if that
 // isn't its usual stand-in]. The numbers are the engine's own (engine/textures/looks.calx).
-const ITEMS = [
+export const ITEMS = [
   ['leaf_litter', 343, '97:1'],
   ['moss_block', 345, '97:3'],
   ['torchflower', 326, null],
@@ -49,7 +49,7 @@ const ITEMS = [
 ]
 
 // The usual look of an item, with what tells a client that has the pack which model to draw.
-function dressedItem ([item, id, old, other], protocol, usual) {
+export function dressedItem ([item, id, old, other], protocol, usual) {
   if (protocol < 393) return old ?? usual
   if (usual === item) return usual
   const base = protocol < 769 && other ? other : usual
@@ -69,7 +69,7 @@ const ANSWERS = {
   silent: { sends: async () => {}, look: false }
 }
 
-function shown (client, pos) {
+export function shown (client, pos) {
   const block = client.bot.world && client.bot.blockAt(client.toClient(pos))
   if (!block) return null
   if (client.protocol < 393) return `${block.type}:${block.metadata}`
@@ -77,7 +77,7 @@ function shown (client, pos) {
   return block.name + (properties.length ? `[${properties.map(([k, v]) => `${k}=${v}`).join(',')}]` : '')
 }
 
-function stackLook (client, slot) {
+export function stackLook (client, slot) {
   const item = client.bot.inventory.slots[slot]
   if (!item) return null
   if (client.protocol < 393) return `${item.type}:${item.metadata}`
@@ -86,7 +86,7 @@ function stackLook (client, slot) {
   return model === undefined ? item.name : `${item.name} ${model}`
 }
 
-async function until (check, ms) {
+export async function until (check, ms) {
   for (const deadline = Date.now() + ms; ; await sleep(50)) {
     const value = await check()
     if (value || Date.now() > deadline) return value
@@ -95,7 +95,7 @@ async function until (check, ms) {
 
 // How long the packs may take. The plugin looks every 35 seconds whether the work stands still, which
 // it does when Calcite drops a call on a busy machine, and starts it over at the second such look.
-const READY_WITHIN = 150000
+export const READY_WITHIN = 150000
 
 const place = i => ({ x: 2 + (i % 8) * 2, y: -60, z: 3 + Math.floor(i / 8) * 2 })
 // Placed while the bots watch, so it comes as a block change and not in a chunk.
