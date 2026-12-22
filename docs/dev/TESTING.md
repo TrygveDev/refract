@@ -66,8 +66,8 @@ node tests/harness/bin/check.js
 checks what your branch and your uncommitted changes can have broken ([below](#what-a-change-reaches)), and nothing else: formatting, `calx check`, the Calx and Node tests, the sweeps, the tables and the pages. The
 nearest tests go first, and the first fault ends it and is printed. When all is well it prints one line, and one every half minute until then. It is what you run before a push. `ci` checks the same on both systems, and `main` everything.
 
-**When a change reaches more than 14 versions, the sweeps look at one of each kind here** (`KINDS` in `lib/reach.js`, twelve of them, and the newest), and the last line says how many are left to `ci`. `ci` sweeps them all in about five minutes on machines of its own, and nothing gets into
-`main` before that. Here all of them took most of the time of a machine that ten threads share. The tests of the engine run for every version as ever.
+**When a change reaches more than 16 versions, the sweeps look at one of each kind here** (`KINDS` in `lib/reach.js`, twelve of them, and the newest), and the last line says how many are left and to whom. When something other than steps has changed, `ci` sweeps them all before anything is merged.
+When only steps have, `ci` takes the same few and `main` sweeps the rest minutes after the merge ([why](CI.md#only-what-a-change-reaches)). With `--every-version` you see them before. All of them for every change took most of the time of a machine that ten threads share. The tests of the engine run for every version as ever.
 
 | Option | What |
 |---|---|
@@ -75,7 +75,7 @@ nearest tests go first, and the first fault ends it and is printed. When all is 
 | `--files a,b` | As if only these had changed |
 | `--keep-going` | The rest too, after a fault |
 | `--again` | Also what has passed before |
-| `--every-version` | The sweeps of every version, where the change reaches more than 14 |
+| `--every-version` | The sweeps of every version, where the change reaches more than 16 |
 | `--all` | Everything `ci` runs, on this system |
 
 **It does nothing twice.** What passed is remembered by the sum of every file the check hangs on, the compiler and its options, and all worktrees of a machine share that. So a check another worktree has run on the same

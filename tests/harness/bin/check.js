@@ -18,7 +18,7 @@ import { asked, noting, remember, sameAnswers } from '../lib/again.js'
 import { repoRoot } from '../lib/paths.js'
 import { startProcess } from '../lib/proc.js'
 import { takeTurn } from '../lib/queue.js'
-import { ASKS_ALL, changedFiles, graph, mergeBase, needs, oneOfEach, reach, readSources } from '../lib/reach.js'
+import { ASKS_ALL, changedFiles, graph, mergeBase, needs, oneOfEach, QUICK, reach, readSources } from '../lib/reach.js'
 import { bash, calx, calxRelease, hasPassed, passedBefore, sumOf, tidy, unchanged } from '../lib/shared.js'
 import { toProtocol } from '../lib/versions.js'
 
@@ -29,7 +29,7 @@ const { values } = parseArgs({
     all: { type: 'boolean', default: false },
     list: { type: 'boolean', default: false },
     again: { type: 'boolean', default: false },
-    // The sweeps of every version the change reaches, which ci runs in any case.
+    // The sweeps of every version the change reaches.
     'every-version': { type: 'boolean', default: false },
     'keep-going': { type: 'boolean', default: false },
     jobs: { type: 'string' }
@@ -40,8 +40,6 @@ const { values } = parseArgs({
 const SHORT = 80
 // They take many times as long as the others, so they begin at once.
 const SLOW = ['calx test engine/steps/stand_in_test.calx', 'calx test engine/steps/looks_test.calx', 'calx test engine/steps/dig_speed_test.calx', 'calx test engine/steps/player_action_test.calx']
-/** So many versions are all swept. */
-const SOME = 14
 /** A program with more sources than this holds the whole engine: they have some 340, and the next largest 88. */
 const WHOLE = 200
 const SAFE_ONLY = ['engine/refract.calx', 'plugin/refract_plugin.calx']
@@ -99,9 +97,9 @@ for (const file of nearest(answer.tests)) add(tests, `calx test ${file}`, { comm
 for (const file of nearest(answer.node)) add(tests, `node --test ${file}`, node('--test', file), file)
 if (answer.docs) add(tests, 'compatibility.js --check', node('tests/harness/bin/compatibility.js', '--check'), 'tests/harness/bin/compatibility.js')
 
-// Of many versions one of each kind, as `ci` checks them all in five minutes on machines of its own, and here ten threads share one.
+// Of many versions one of each kind, by the rule `ci` has for a change of steps alone. Others have machines for the rest, and here ten threads share one.
 const every = answer.sweepVersions.map(toProtocol).filter(p => p !== 779)
-const reached = every.length <= SOME || values.all || values['every-version'] ? every : oneOfEach(every)
+const reached = every.length <= QUICK || values.all || values['every-version'] ? every : oneOfEach(every)
 const xlate = path.join(root, 'build', 'check', process.platform === 'win32' ? 'xlate.exe' : 'xlate')
 const build = { name: 'xlate', command: exe, args: ['build', '--no-line', '--release', '--fuel', 'tools/xlate/xlate.calx', '-o', xlate] }
 const program = (name) => `tests/harness/bin/${name}.js`
@@ -261,5 +259,5 @@ const telling = (text) => text.trim().split('\n').filter(line => !/^(ok {4}|✔ 
 for (const { name, text } of failed) console.log(`FAILED ${name}\n${telling(text)}\n`)
 const parts = [`${count.ran} checks`, count.tests && `${count.tests} tests`, count.before && `${count.before} had passed on the same contents`, count.same && `${count.same} sweeps got the answers they had passed with`, count.undone && `${count.undone} not run after the fault`]
 const others = every.length - reached.length
-console.log(`${failed.length ? 'FAILED' : 'ok'} after ${Math.round((Date.now() - began) / 1000)} s: ${parts.filter(Boolean).join(', ')}${others && answer.sweeps.length ? `. The sweeps of ${others} more versions are left to ci (--every-version runs them here)` : ''}`)
+console.log(`${failed.length ? 'FAILED' : 'ok'} after ${Math.round((Date.now() - began) / 1000)} s: ${parts.filter(Boolean).join(', ')}${others && answer.sweeps.length ? `. The sweeps of ${others} more versions are left to ${answer.sweepSome.length ? 'main, after the merge' : 'ci'} (--every-version runs them here)` : ''}`)
 process.exitCode = failed.length ? 1 : 0
