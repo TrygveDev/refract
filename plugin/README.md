@@ -29,8 +29,9 @@ With [a small resource pack](#newer-textures) from your server, much of it is sh
 | 1.19 to 26.3 | as themselves | [some as themselves](../docs/BLOCK_LOOKS.md) | |
 | 1.17 to 1.18.2 | as themselves | [many as themselves](../docs/BLOCK_LOOKS.md) | |
 | 1.14 to 1.16.5 | as themselves | [many as themselves](../docs/BLOCK_LOOKS.md) | 256 of the world's 384 blocks of height |
-| 1.9 to 1.13.2 | [most that aren't blocks](../docs/ITEMS.md#with-the-pack-on-19-to-1132) as themselves | the closest old one | the same |
-| 1.8 | the closest old one | the closest old one | the same, and no off hand or attack cooldown to see |
+| 1.13 to 1.13.2 | [most that aren't blocks](../docs/ITEMS.md#with-the-pack-on-19-to-1132) as themselves | [many as themselves](../docs/BLOCK_LOOKS.md) | the same |
+| 1.9 to 1.12.2 | [most that aren't blocks](../docs/ITEMS.md#with-the-pack-on-19-to-1132) as themselves | [a few as themselves](../docs/BLOCK_LOOKS.md) | the same |
+| 1.8 | the closest old one | the closest old one, or [a few as themselves](#newer-textures-on-18) for those who turn it on | the same, and no off hand or attack cooldown to see |
 
 Players who say no to the pack get the closest old one everywhere. Newer mobs are always the closest old one.
 What becomes what: [items](../docs/ITEMS.md), [blocks](../docs/BLOCK_LOOKS.md), [mobs](../docs/ENTITIES.md), [sounds](../docs/SOUNDS.md), [windows](../docs/WINDOWS.md).
@@ -81,7 +82,8 @@ The server can't tell who has the folder. So when a player on 1.8 joins, the cha
 
 Who has answered doesn't get the message again, and who said yes is offered the pack at each join. If a game closes before it has the pack, its player gets
 the message the next time and not the pack. `/refract textures` brings the message back. After a yes, items change at once, and blocks
-already in sight at the next join. What they get for it is few things: leaf litter, moss blocks and torchflowers.
+already in sight at the next join. What they get for it is [56 newer blocks](../docs/BLOCK_LOOKS.md#18-to-189), such as leaf litter, moss, deepslate and
+copper ore, and six of them as items too.
 
 `newer_textures_1_8_message = false` turns the message off, and then nobody on 1.8 gets the pack. `newer_textures_1_8 = true` offers it to all of
 them as they join, without the message: only for a server where everyone on 1.8 has the folder.

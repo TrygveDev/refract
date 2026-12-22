@@ -30,6 +30,22 @@ window, and writes it down. That takes a Java of 25 or newer and is done once fo
 node tools/textures/facts/fetch.mjs <a folder outside the repository> [version...]
 ```
 
+1.13 and 1.13.2 can't be asked that way, because Mojang has no list of the names in their code. Theirs come from
+1.14.4's answers and what `tools/blocks` reads from the old games:
+
+```sh
+node tools/blocks/old-facts.mjs <another folder> 1.13 1.13.2
+node tools/textures/facts/thirteen.mjs <the first folder> <the other>
+```
+
+1.8 to 1.12.2 take a third way. Their states are numbers, and the client's code says which line of a file draws each.
+`facts/OldLooks.java` asks it, and the rest comes from `tools/blocks` again:
+
+```sh
+node tools/blocks/old-facts.mjs <another folder>
+node tools/textures/facts/old.mjs <the first folder> <the other>
+```
+
 `build.js` looks for the answers in `build/textures/facts`: make that a link to the folder, or copy them there.
 
 **For a new Minecraft version:** change `VERSION` in `jar.js` and the folder in `data.js`, give the version that
@@ -51,7 +67,7 @@ wrote in `engine/gen`. A new kind of item model stops it with the item's name.
 | `facts.js`, `tint.js` | What a state is to the player, and what colors it |
 | `report.js` | Writes [BLOCK_LOOKS](../../docs/BLOCK_LOOKS.md): what each version shows, and why not the rest |
 | `shown.js` | Reads back from `looks.bin` what a client gets in place of what |
-| `looks.js` | The three blocks of 1.8.9, still chosen by hand |
+| `old.js` | What `carriers.js` does, for 1.8 to 1.12.2: whole lines of a file in place of states, and the six items these games can spare |
 | `verify.js` | Reads a finished pack as its game does |
 | `jar.js` | Fetches a client and finds files in it |
 | `recipe.js` | Writes `engine/gen/textures.bin`, the recipe the plugin makes the packs by |
