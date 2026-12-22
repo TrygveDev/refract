@@ -11,8 +11,8 @@ module steps.s764_765.packs
 import step.{Ctx, Handler}
 import steps.s764_765.store.{Store}
 import types.json_text.{copy_optional_as_json}
-import types.tags.{every_member}
-import wire.{MAX_STRING}
+import types.tags.{every_member, members}
+import wire.{MAX_STRING, Writer}
 
 const MAX_LIST: usize = 1048576
 
@@ -62,6 +62,7 @@ impl Handler<Store> for UpdateTags {
     fn run(ctx: mut Ctx<Store>) ! Error {
         let n = try ctx.r.count(MAX_LIST)
         ctx.w.varint(i32.wrap(n))
+        var scratch = Writer.new()
         for _ in 0usize..n {
             let registry = try ctx.r.string(MAX_STRING)
             ctx.w.string(registry, MAX_STRING)
@@ -69,7 +70,11 @@ impl Handler<Store> for UpdateTags {
             ctx.w.varint(i32.wrap(tags))
             for _ in 0usize..tags {
                 try ctx.r.copy_string(mut ctx.w, MAX_STRING)
-                try every_member(registry, ctx.store.down, mut ctx.r, mut ctx.w)
+                if registry == "minecraft:block" {
+                    try members(registry, ctx.store.down, ctx.store.up, mut ctx.r, mut ctx.w, mut scratch)
+                } else {
+                    try every_member(registry, ctx.store.down, mut ctx.r, mut ctx.w)
+                }
             }
         }
     }
