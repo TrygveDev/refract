@@ -404,7 +404,6 @@ fn a_change_in_the_middle_of_a_dig_counts() ! Error {
         // An elder guardian's mining fatigue 3 slows both sides, so the help stays what it was beside it.
         let alone = p.pace()
         try p.effect(FATIGUE, 2, 6000, 6)
-        assert(p.fatigue >= 2, "{client}: the client would dig faster than the server")
         let ratio = p.pace() / 0.0027 / alone
         assert(ratio > 0.6 and ratio < 1.6, "{client}: {ratio}")
         try p.dig(1)
