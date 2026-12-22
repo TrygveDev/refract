@@ -29,9 +29,13 @@ server's memory, its ticks (50 ms is too slow), how long the console waited for 
   --out <file>       where the report goes (default standard output)
   --log-dir <dir>    the servers' logs`
 
-/** The memory of the process `pid` in MB. */
+/** The memory of the process `pid` in MB. On Linux Calcite runs the server as a process of the one that was started, so with that. */
 function memory (pid) {
-  if (process.platform !== 'win32') return Math.round(Number(/VmRSS:\s+(\d+)/.exec(fs.readFileSync(`/proc/${pid}/status`, 'utf8'))[1]) / 1000)
+  if (process.platform !== 'win32') {
+    const children = fs.readFileSync(`/proc/${pid}/task/${pid}/children`, 'utf8').split(' ').filter(Boolean)
+    const own = Math.round(Number(/VmRSS:\s+(\d+)/.exec(fs.readFileSync(`/proc/${pid}/status`, 'utf8'))?.[1] ?? 0) / 1000)
+    return children.reduce((sum, child) => sum + memory(child), own)
+  }
   const line = execFileSync('tasklist', ['/FO', 'CSV', '/NH', '/FI', `PID eq ${pid}`], { encoding: 'utf8' })
   return Math.round(Number(line.split('","').at(-1).replace(/\D/g, '')) / 1000)
 }
