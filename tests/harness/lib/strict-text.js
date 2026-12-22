@@ -89,7 +89,8 @@ export function faults (text, protocol) {
       selector: () => string(`${at}.selector`, v.selector),
       nbt: () => { if (!['block', 'entity', ...protocol >= 573 ? ['storage'] : []].some(k => k in v)) bad(at, 'nbt of nothing') },
       object: () => {
-        if (v.object === 'atlas' ? v.sprite === undefined : v.object !== 'player' || v.player === undefined) bad(`${at}.object`, `no ${v.object} of this kind`)
+        const of = v.object ?? ('sprite' in v ? 'atlas' : 'player')
+        if (of === 'atlas' ? v.sprite === undefined : of !== 'player' || v.player === undefined) bad(`${at}.object`, `no ${of} of this kind`)
         if (v.fallback !== undefined) component(v.fallback, `${at}.fallback`)
       }
     }
@@ -97,8 +98,10 @@ export function faults (text, protocol) {
     if (protocol < 477) delete kinds.nbt
     if (protocol < 773) delete kinds.object
     if (!json && v.type !== undefined && !(v.type in kinds)) return bad(at, `no such type as ${v.type}`)
-    const kind = !json && v.type !== undefined ? v.type : Object.keys(kinds).find(k => k in v)
-    if (!kind || !(kind in v)) return bad(at, `no contents this game knows in ${JSON.stringify(v).slice(0, 200)}`)
+    // The server leaves out what kind of picture one is.
+    const there = k => k in v || (k === 'object' && ('sprite' in v || 'player' in v))
+    const kind = !json && v.type !== undefined ? v.type : Object.keys(kinds).find(there)
+    if (!kind || !there(kind)) return bad(at, `no contents this game knows in ${JSON.stringify(v).slice(0, 200)}`)
     kinds[kind]()
   }
 

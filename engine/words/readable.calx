@@ -50,6 +50,8 @@ const SINGLE: str = "aqua_affinity binding_curse channeling flame infinity mendi
 
 /// The keys of `object` contents, and of `nbt` ones.
 const OBJECT_KEYS: str = "type object atlas sprite player hat fallback"
+/// What else a component of a picture may have. The server leaves `object` itself out.
+const STYLE_KEYS: str = "extra color font bold italic underlined strikethrough obfuscated shadow_color insertion click_event hover_event"
 const NBT_KEYS: str = "type nbt source interpret plain separator block entity storage"
 
 /// The component `m` with what `client` can't read taken out or replaced. None if it can read it all. What
@@ -57,7 +59,7 @@ const NBT_KEYS: str = "type nbt source interpret plain separator block entity st
 pub fn readable(m: LinkedMap<String, Tag>, client: i32) -> LinkedMap<String, Tag>? {
     var own_events = false
     for (k, _) in m {
-        own_events = own_events or k == "click_event" or k == "hover_event" or k == "object" or k == "keybind" or k == "nbt" or k == "body"
+        own_events = own_events or k == "click_event" or k == "hover_event" or k == "object" or k == "sprite" or k == "player" or k == "keybind" or k == "nbt" or k == "body"
     }
     if not own_events {
         return none
@@ -88,11 +90,11 @@ pub fn readable(m: LinkedMap<String, Tag>, client: i32) -> LinkedMap<String, Tag
             out.insert(k.copy(), v.copy())
         }
     }
-    if let kind = text_at(m, "object") {
-        if (kind == "atlas" or kind == "player") and client < OBJECTS_FROM {
+    if is_picture(m) {
+        if client < OBJECTS_FROM {
             return some(without(out, OBJECT_KEYS))
         }
-        if kind == "atlas" and client < ITEMS_ATLAS_FROM and name_at(m, "atlas") == some("items") {
+        if client < ITEMS_ATLAS_FROM and name_at(m, "atlas") == some("items") {
             out.insert(String("atlas"), string("minecraft:blocks"))
             changed = true
         }
@@ -106,6 +108,21 @@ pub fn readable(m: LinkedMap<String, Tag>, client: i32) -> LinkedMap<String, Tag
         }
     }
     return if changed { some(out) } else { none }
+}
+
+// Whether `m` has `object` contents: a sprite of an atlas, or a player's head. Other data may have a player, too.
+fn is_picture(m: LinkedMap<String, Tag>) -> bool {
+    if let kind = text_at(m, "object") {
+        return kind == "atlas" or kind == "player"
+    }
+    var of_picture = false
+    for (k, _) in m {
+        if not OBJECT_KEYS.split(" ").contains(k) and not STYLE_KEYS.split(" ").contains(k) {
+            return false
+        }
+        of_picture = of_picture or k == "sprite" or k == "player"
+    }
+    return of_picture
 }
 
 // What becomes of a part of a component.
@@ -562,6 +579,11 @@ fn clicks_pictures_and_keys_from_later_are_replaced() {
     let written = shown(sprite, 772)
     assert(written == parse(#"{text:"",color:"red",extra:[{text:"pork"},{text:"!"}]}"#).to_snbt(), written)
     assert(shown(sprite, 773) == parse(#"{object:"atlas",atlas:"minecraft:blocks",sprite:"item/porkchop",color:"red",fallback:"pork",extra:["!"]}"#).to_snbt())
+    // As the server writes them.
+    assert(shown(#"{sprite:"item/porkchop",fallback:"pork"}"#, 772) == parse(#"{text:"",extra:[{text:"pork"}]}"#).to_snbt())
+    assert(shown(#"{player:{name:"Ann"},hat:0b}"#, 772) == parse(#"{text:""}"#).to_snbt())
+    let other = #"{player:{name:"Ann"},level:3}"#
+    assert(shown(other, 772) == parse(other).to_snbt())
     let key = #"{keybind:"key.quickActions"}"#
     assert(shown(key, 770) == parse(#"{translate:"key.quickActions"}"#).to_snbt() and shown(key, 771) == parse(key).to_snbt())
     assert(shown(#"{keybind:"key.jump"}"#, 316) == parse(#"{translate:"key.jump"}"#).to_snbt())
