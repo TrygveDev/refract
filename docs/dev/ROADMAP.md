@@ -107,7 +107,8 @@ packets. What is left:
 - **A click on a slow connection shows its result, then the old picture, then the result again**: for every stack up to 1.16.5, whose
   clicks never say what the client shows, so the server sends it all again. From 1.17 on only for a filled bundle, and from 1.21.5 on for an
   item the client has a stand-in for, such as a copper sword on 1.21.8: the click names it only by a checksum. Nothing is lost.
-  *Measured* with `fast-clicks` at 200 ms each way.
+  *Measured* with `fast-clicks` at 200 ms each way. For the stand-ins each step could note the checksum of the `custom_data` it sends down, with the
+  real item, and look a click up in that.
 
 ### Entities
 
