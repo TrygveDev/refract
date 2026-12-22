@@ -275,7 +275,8 @@ ways, as the two ends are once the logins are over.
   further than the engine.
 
 A step can also say that a packet may wait (`Ctx.to_client_later`). Calcite gives one call 20 ms, and
-a player's whole recipe book is written anew by up to 40 steps. So are the advancements, which hold one for every recipe learned. So `engine/later.calx` keeps it and
+a player's whole recipe book is written anew by up to 40 steps. So are the advancements. Those of the recipes, which
+the game never shows, end in step s772_773, but a data pack can have a thousand of its own. So `engine/later.calx` keeps it and
 takes it a few steps further in each call, up to `later.WORK` bytes, while other packets pass it.
 It leaves in the `Output` of a later packet, whichever way that one goes. What the server tells of
 the recipe book and of advancements goes that way from where it enters the chain (`pipeline.IN_STAGES`).
