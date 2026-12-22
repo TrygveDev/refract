@@ -1,0 +1,95 @@
+import { at } from '../context.js'
+import { entityData } from '../entities.js'
+import { Mounts, SPEEDS, STICKS, distance } from '../mount.js'
+import { ride } from '../player.js'
+
+// Everything a survival player rides and steers, got on with a right click, ridden ahead and got off
+// with the sneak key.
+const SADDLE = 'equipment:{saddle:{id:"minecraft:saddle",count:1}}'
+const speed = type => `,attributes:[{id:"minecraft:movement_speed",base:${SPEEDS[type]}}]`
+const KINDS = [
+  { what: 'horse', nbt: `Tame:1b,${SADDLE}${speed('horse')}` },
+  { what: 'camel', nbt: `${SADDLE}${speed('camel')}` },
+  { what: 'pig', nbt: `${SADDLE}${speed('pig')}` },
+  { what: 'strider', nbt: `${SADDLE}${speed('strider')}` },
+  { what: 'oak_boat', nbt: '', water: true },
+  { what: 'bamboo_raft', nbt: '', water: true },
+  { what: 'minecart', nbt: '', rails: true }
+]
+const [TICKS, REST] = [30, 25]
+const round = n => Math.round(n * 100) / 100
+
+export default {
+  name: 'mounts',
+  timeoutMs: 180000,
+  async run (ctx) {
+    const { server, client } = ctx
+    const mounts = new Mounts(ctx)
+    const seen = {}
+    const p = at(0, 0, 2)
+    try {
+      for (const { what, nbt, water, rails } of KINDS) {
+        const tag = `mount_${what}`
+        const selector = `@e[tag=${tag},limit=1]`
+        const where = async () => { const [x, y, z] = await entityData(server, selector, 'Pos') ?? []; return { x, y, z } }
+        await server.order(`clear ${ctx.username}`)
+        await server.order(`tp ${ctx.username} 8.5 -60 8.5 0 0`)
+        if (water) await server.order(`fill ${p.x - 1} -61 ${p.z - 1} ${p.x + 1} -61 ${p.z + 24} minecraft:water`)
+        if (rails) {
+          await server.order(`fill ${p.x} -60 ${p.z + 1} ${p.x} -60 ${p.z + 14} minecraft:rail`)
+          await server.order(`setblock ${p.x} -61 ${p.z} minecraft:redstone_block`)
+          await server.order(`setblock ${p.x} -60 ${p.z} minecraft:powered_rail`)
+        }
+        const stick = STICKS[what]?.stick ?? null
+        if (stick) await ctx.give(36, stick)
+        await client.select(0)
+        await server.order(`summon minecraft:${what} ${p.x}.5 ${water ? -60.4 : -60} ${p.z}.5 {Silent:1b,Tags:["${tag}"]${nbt && ',' + nbt}}`)
+        const row = seen[what] = {}
+        const id = await ctx.until(() => client.entityAt({ x: p.x + 0.5, y: p.y, z: p.z + 0.5 }, 2), 3000)
+        if (!id) { ctx.problem(`the ${what} never reached the client`); continue }
+        await ctx.idle(water ? 1000 : 300)
+        row.as = mounts.known.get(id)?.type
+        await client.useEntity(id)
+        if (!await ctx.until(() => mounts.riding === id, 2000)) { ctx.problem(`${what}, shown as ${row.as}: a right click doesn't get the player on it`); await this.away(ctx, selector); continue }
+        await ctx.idle(200)
+        const { yes, why } = mounts.steers(id, stick)
+        row.steers = yes ? 'its own game' : why
+        const from = await where()
+        const mine = await mounts.drive(id, { forward: true }, { ticks: TICKS, rest: REST, held: stick })
+        await ctx.idle(300)
+        const to = await where()
+        const client2 = mine ?? mounts.position(id)
+        row.went = round(to.z - from.z)
+        row.apart = round(Math.hypot(to.x - client2.x, to.y - client2.y, to.z - client2.z))
+        row.corrections = mounts.corrections.length
+        row.told = mounts.known.get(id).speed === null ? 'no speed' : round(mounts.known.get(id).speed)
+        if (!rails) {
+          row.should = round(distance(what, TICKS, REST, SPEEDS[what]))
+          // What walks on by itself has gone on while the server answered.
+          if (row.went < row.should / 2) ctx.problem(`${what}, shown as ${row.as}: went ${row.went} blocks, not ${row.should} (${row.steers})`)
+        } else if (row.went < 3) ctx.problem(`the minecart went ${row.went} blocks`)
+        if (row.apart > 0.5) ctx.problem(`${what}: the server and the client have it ${row.apart} blocks apart`)
+        if (row.corrections) ctx.problem(`${what}: the server put it back ${row.corrections} times`)
+        if (mounts.riding !== id) ctx.problem(`${what}: the player is no longer on it`)
+        else if (!await ride(ctx, { shift: true }, () => mounts.riding === null, 2000)) ctx.problem(`${what}: the sneak key doesn't get the player off`)
+        await ride(ctx, {}, () => true, 100)
+        await this.away(ctx, selector)
+        if (water) await server.order(`fill ${p.x - 1} -61 ${p.z - 1} ${p.x + 1} -61 ${p.z + 24} minecraft:grass_block`)
+        if (rails) {
+          await server.order(`fill ${p.x} -60 ${p.z} ${p.x} -60 ${p.z + 14} minecraft:air`)
+          await server.order(`setblock ${p.x} -61 ${p.z} minecraft:grass_block`)
+        }
+      }
+    } finally { mounts.stop() }
+    await server.order(`clear ${ctx.username}`)
+    await server.order(`tp ${ctx.username} 8.5 -60 8.5 0 0`)
+    await ctx.idle(500)
+    return { seen, summary: Object.entries(seen).map(([k, v]) => `${k} as ${v.as}: ${v.went}/${v.should ?? '-'} blocks, ${v.apart} apart, ${v.steers}`).join('; ') }
+  },
+
+  // Out of the world: killed here it would leave something for the player to pick up.
+  async away (ctx, selector) {
+    await ctx.server.order(`ride ${ctx.username} dismount`)
+    await ctx.server.ask(`tp ${selector} 8 -400 8`)
+  }
+}
