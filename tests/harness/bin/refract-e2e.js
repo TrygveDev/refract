@@ -5,7 +5,8 @@ import path from 'node:path'
 import { cli, run, writeJson } from '../lib/cli.js'
 import { directClients, directResults, refresh } from '../lib/compatibility.js'
 import { runE2E } from '../lib/e2e.js'
-import { taskFrom } from '../lib/ports.js'
+import { sideBySide } from '../lib/side-by-side.js'
+import { SLOTS, slotFor, taskFrom } from '../lib/ports.js'
 import { cacheRoot, repoRoot } from '../lib/paths.js'
 import { toProtocol, gameVersionOf } from '../lib/versions.js'
 
@@ -20,6 +21,8 @@ Connects each bot directly to Calcite with Refract installed.
   --no-compression     disable network compression on the test server
   --record             update the compatibility chart with these results
   --clients <a,b,...>  client versions, default ${DEFAULT_CLIENTS}
+  --at-once <n>        how many of them play at the same time, each in a process and on a server of its own.
+                       They take the port slots from the given one on. Default 1
   --plugin <path>      default build/plugin/refract.calcite
   --calcite <exe>      default $REF/calcite-server/calcite/calcite[.exe]
   --stay <ms>          how long the bot idles in its stay stage, default 20000
@@ -36,6 +39,7 @@ run(async () => {
     'dig-first': { type: 'boolean' },
     'no-compression': { type: 'boolean' },
     clients: { type: 'string', default: DEFAULT_CLIENTS },
+    'at-once': { type: 'string', default: '1' },
     plugin: { type: 'string' },
     calcite: { type: 'string' },
     stay: { type: 'string', default: '20000' },
@@ -58,8 +62,28 @@ run(async () => {
       throw new Error('Use --clients with protocols through 768 for --dig-first')
     }
   }
+  const clients = values.clients.split(',').map(s => s.trim()).filter(Boolean)
+  const atOnce = Number(values['at-once'])
+  if (!(Number.isInteger(atOnce) && atOnce >= 1)) throw new Error(`--at-once is a number from 1 on, not ${values['at-once']}`)
+  if (atOnce > 1) {
+    if (new Set(clients.map(toProtocol)).size !== clients.length) throw new Error('Name each version once with --at-once')
+    const slot = slotFor(task)
+    const passed = ['translations', 'dig-first', 'no-compression'].filter(name => values[name]).map(name => `--${name}`)
+    if (values.calcite) passed.push('--calcite', values.calcite)
+    fs.mkdirSync(logDir, { recursive: true })
+    summary.clients = await sideBySide(clients, atOnce, {
+      command: (client, worker, out) => [import.meta.filename, '--slot', String((slot + worker) % SLOTS), '--clients', client, '--plugin', plugin,
+        '--stay', values.stay, '--timeout', values.timeout, '--log-dir', logDir, '--out', out, ...passed],
+      outDir: logDir,
+      log
+    })
+    summary.ok = summary.clients.every(c => c.ok)
+    if (values.record) refresh(directResults(summary.clients, installation))
+    writeJson(values.out, summary)
+    return summary.ok ? 0 : 1
+  }
   const attempts = new Map()
-  for (const client of values.clients.split(',').map(s => s.trim()).filter(Boolean)) {
+  for (const client of clients) {
     const protocol = toProtocol(client)
     const name = gameVersionOf(protocol)
     const attempt = (attempts.get(protocol) ?? 0) + 1

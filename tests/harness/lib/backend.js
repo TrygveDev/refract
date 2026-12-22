@@ -139,7 +139,7 @@ export async function startCalcite (opts) {
   const shared = sharedCacheDir()
   if (fs.existsSync(shared)) {
     fs.mkdirSync(path.join(dir, 'cache'), { recursive: true })
-    for (const f of fs.readdirSync(shared)) fs.copyFileSync(path.join(shared, f), path.join(dir, 'cache', f))
+    for (const f of fs.readdirSync(shared).filter(isVanilla)) fs.copyFileSync(path.join(shared, f), path.join(dir, 'cache', f))
   }
 
   const logFile = path.join(dir, 'harness-backend.log')
@@ -185,11 +185,17 @@ function saveSharedCache (dir) {
   if (!fs.existsSync(src)) return
   fs.mkdirSync(shared, { recursive: true })
   for (const f of fs.readdirSync(src)) {
-    if (!/^vanilla-.*\.data$/.test(f)) continue
+    if (!isVanilla(f)) continue
     const dst = path.join(shared, f)
-    if (!fs.existsSync(dst)) fs.copyFileSync(path.join(src, f), dst)
+    if (fs.existsSync(dst)) continue
+    // Under its own name only when it is whole: another server may start and copy it meanwhile.
+    const half = `${dst}.${process.pid}`
+    fs.copyFileSync(path.join(src, f), half)
+    try { fs.renameSync(half, dst) } catch { fs.rmSync(half, { force: true }) }
   }
 }
+
+const isVanilla = f => /^vanilla-.*\.data$/.test(f)
 
 /** Removes a folder, retrying while Windows still holds files the process had open. */
 export async function removeDir (dir) {
