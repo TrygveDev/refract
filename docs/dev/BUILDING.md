@@ -3,8 +3,8 @@
 For the plugin's code see [ARCHITECTURE.md](ARCHITECTURE.md), and for its tests [TESTING.md](TESTING.md). How a server owner installs and
 sets it is in [the guide](../../plugin/README.md).
 
-The SDK and the test server come from [Calcite at 3947633f](https://github.com/ellipog/calcite/commit/3947633f65b4e569dd16194a44567f8d00e2f08e),
-plugin API 1.8, pinned in `plugin/get-sdk.sh`. An older Calcite can't load the plugin.
+The SDK and the test server come from [Calcite at 6bfbf5c3](https://github.com/ellipog/calcite/commit/6bfbf5c37cf63735936027f4c68e2987d6812013),
+plugin API 1.14, pinned in `plugin/get-sdk.sh`. An older Calcite can't load the plugin. The first public build that can is `nightly-2026-12-22`.
 
 ## Build
 
@@ -18,11 +18,8 @@ CALCITE=/absolute/path/to/calcite bash plugin/build.sh
 The script fetches the pinned SDK, builds a safe-only plugin with interrupt polling,
 and packs `build/plugin/refract.calcite` for the local OS and CPU. No compiler is needed to install it.
 
-To package both x64 platforms, build the Linux plugin with the pinned compiler and
-SDK from the same source revision. Rename the compiled library to `linux-x64.so`
-and pass its path to `bash plugin/build.sh /path/to/linux-x64.so` on Windows.
-The script includes both libraries, the directory listing, license and notices.
-Test the resulting archive on each platform before publishing.
+A file for both x64 platforms is built by the workflow of [a release](#a-release). By hand: build the other library with the pinned compiler and
+SDK from the same source revision, name it `linux-x64.so` or `windows-x64.dll`, and give its path to `bash plugin/build.sh`.
 
 ## Verify
 
