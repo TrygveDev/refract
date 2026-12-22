@@ -190,8 +190,9 @@ const LISTS = parse(fs.readFileSync(path.join(repoRoot(), 'data/registries/item.
  */
 function contents (protocol, stack) {
   if (protocol >= 766) {
+    // An empty place is an empty stack, or from 26.1 on nothing at all.
     const held = stack.components.find(c => c.type === 'container' || c.type === 'bundle_contents')?.data.contents ?? []
-    return held.map((stack, place) => ({ place, stack })).filter(({ stack }) => stack.itemCount)
+    return held.map((stack, place) => ({ place, stack })).filter(({ stack }) => stack?.itemCount)
   }
   const tag = nbt.simplify(stack.nbtData ?? nbt.comp({}))
   return (tag.BlockEntityTag?.Items ?? tag.Items ?? []).map(({ Slot, id, Count, Damage, tag }, i) => {
