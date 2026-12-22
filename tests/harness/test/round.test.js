@@ -1,5 +1,5 @@
 import assert from 'node:assert/strict'
-import { spawnSync } from 'node:child_process'
+import { execFile } from 'node:child_process'
 import path from 'node:path'
 import test from 'node:test'
 import { why } from '../lib/github.js'
@@ -76,9 +76,10 @@ test('a red log says why without what passed', () => {
   assert.match(why(Array.from({ length: 99 }, (_, i) => `2026-12-22T22:04:29.1Z ##[error]fault ${i}`).join('\n')), /^fault 0\n[\s\S]*fault 9\nand 89 more errors$/)
 })
 
-test('the command refuses what no bot plays, and says how it is used', () => {
-  const bots = (...args) => spawnSync(process.execPath, [path.join(import.meta.dirname, '../bin/bots.js'), ...args], { encoding: 'utf8' })
-  assert.match(bots('--clients', '999').stderr, /999/)
-  assert.match(bots('nothing.js', '--clients', '47').stderr, /there is no nothing\.js/)
-  assert.match(bots('--help').stdout, /--github/)
+test('the command refuses what no bot plays, and says how it is used', async () => {
+  const bots = (...args) => new Promise(resolve => execFile(process.execPath, [path.join(import.meta.dirname, '../bin/bots.js'), ...args], (_error, stdout, stderr) => resolve(stdout + stderr)))
+  const said = await Promise.all([bots('--clients', '999'), bots('nothing.js', '--clients', '47'), bots('--help')])
+  assert.match(said[0], /999/)
+  assert.match(said[1], /there is no nothing\.js/)
+  assert.match(said[2], /--github/)
 })

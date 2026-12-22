@@ -66,12 +66,16 @@ node tests/harness/bin/check.js
 checks what your branch and your uncommitted changes can have broken ([below](#what-a-change-reaches)), and nothing else: formatting, `calx check`, the Calx and Node tests, the sweeps, the tables and the pages. The
 nearest tests go first, and the first fault ends it and is printed. When all is well it prints one line, and one every half minute until then. It is what you run before a push. `ci` checks the same on both systems, and `main` everything.
 
+**When a change reaches more than 14 versions, the sweeps look at one of each kind here** (`KINDS` in `lib/reach.js`, twelve of them, and the newest), and the last line says how many are left to `ci`. `ci` sweeps them all in about five minutes on machines of its own, and nothing gets into
+`main` before that. Here all of them took most of the time of a machine that ten threads share. The tests of the engine run for every version as ever.
+
 | Option | What |
 |---|---|
 | `--list` | What it would run |
 | `--files a,b` | As if only these had changed |
 | `--keep-going` | The rest too, after a fault |
 | `--again` | Also what has passed before |
+| `--every-version` | The sweeps of every version, where the change reaches more than 14 |
 | `--all` | Everything `ci` runs, on this system |
 
 **It does nothing twice.** What passed is remembered by the sum of every file the check hangs on, the compiler and its options, and all worktrees of a machine share that. So a check another worktree has run on the same
@@ -80,7 +84,7 @@ more than the 64 programs Calx keeps by itself. A test that fails is run once mo
 
 **A sweep whose answers are the same doesn't run again** (`lib/calls.js`, `lib/again.js`). A sweep reads files and what `tools/xlate` puts out, and nothing else, and most of its time goes into reading that. So when one passes, what it asked the
 translator is written down with the sum of each answer and of each file it opened. After a change in the engine the new translator is asked the same first. When every answer is the same byte for byte, and the files are too, the sweep would say what it
-said, and it has passed. When one differs, it runs. Every version is by itself, so all versions the change reaches are checked each time, and only those that get something else take long.
+said, and it has passed. When one differs, it runs. Every version is by itself, so only those that get something else take long.
 
 It uses the compiler `ci` uses. When the machine's own `calx` is another release, it fetches that one into the shared folder and leaves the machine's alone. The folder is `refract-dev` in `%LOCALAPPDATA%` or `~/.cache`, or
 `REFRACT_SHARED`: up to 8 GB of programs and as much of compiled files (`CALX_CACHE_MB`), a compiler, a Calcite, the last thirty plugins, and what has passed. All of it can be deleted at any time.
@@ -89,7 +93,7 @@ It runs as many at a time as there are processors and memory for, at low priorit
 it through the queue.
 
 **How long it takes** (22 December, on a machine with 16 threads that others used too): a fault in the step you work on is found after 1 to 3 seconds. Everything a change in `s107_108` reaches, 67 checks with all sweeps, takes 31 seconds after an edit that
-changes no answer, and 1 second when nothing has changed. One wrong sound number there, which no test looks at, was found by `sounds.js` after 35 seconds. A change that reaches every version takes 7 to 8 minutes the first time.
+changes no answer, and 1 second when nothing has changed. One wrong sound number there, which no test looks at, was found by `sounds.js` after 35 seconds.
 
 ## A round of bots
 

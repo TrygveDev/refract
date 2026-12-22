@@ -18,7 +18,7 @@ import { asked, noting, remember, sameAnswers } from '../lib/again.js'
 import { repoRoot } from '../lib/paths.js'
 import { startProcess } from '../lib/proc.js'
 import { takeTurn } from '../lib/queue.js'
-import { ASKS_ALL, changedFiles, graph, KINDS, mergeBase, needs, reach, readSources } from '../lib/reach.js'
+import { ASKS_ALL, changedFiles, graph, mergeBase, needs, oneOfEach, reach, readSources } from '../lib/reach.js'
 import { bash, calx, calxRelease, hasPassed, passedBefore, sumOf, tidy, unchanged } from '../lib/shared.js'
 import { toProtocol } from '../lib/versions.js'
 
@@ -29,7 +29,7 @@ const { values } = parseArgs({
     all: { type: 'boolean', default: false },
     list: { type: 'boolean', default: false },
     again: { type: 'boolean', default: false },
-    // What it does by itself now.
+    // The sweeps of every version the change reaches, which ci runs in any case.
     'every-version': { type: 'boolean', default: false },
     'keep-going': { type: 'boolean', default: false },
     jobs: { type: 'string' }
@@ -40,6 +40,10 @@ const { values } = parseArgs({
 const SHORT = 80
 // They take many times as long as the others, so they begin at once.
 const SLOW = ['calx test engine/steps/stand_in_test.calx', 'calx test engine/steps/looks_test.calx', 'calx test engine/steps/dig_speed_test.calx', 'calx test engine/steps/player_action_test.calx']
+/** So many versions are all swept. */
+const SOME = 14
+/** A program with more sources than this holds the whole engine: they have some 340, and the next largest 88. */
+const WHOLE = 200
 const SAFE_ONLY = ['engine/refract.calx', 'plugin/refract_plugin.calx']
 const PAGES = ['entities', 'sounds']
 
@@ -95,8 +99,9 @@ for (const file of nearest(answer.tests)) add(tests, `calx test ${file}`, { comm
 for (const file of nearest(answer.node)) add(tests, `node --test ${file}`, node('--test', file), file)
 if (answer.docs) add(tests, 'compatibility.js --check', node('tests/harness/bin/compatibility.js', '--check'), 'tests/harness/bin/compatibility.js')
 
-// One of each kind of client first.
-const reached = answer.sweepVersions.map(toProtocol).filter(p => p !== 779).sort((a, b) => KINDS.includes(b) - KINDS.includes(a) || a - b)
+// Of many versions one of each kind, as `ci` checks them all in five minutes on machines of its own, and here ten threads share one.
+const every = answer.sweepVersions.map(toProtocol).filter(p => p !== 779)
+const reached = every.length <= SOME || values.all || values['every-version'] ? every : oneOfEach(every)
 const xlate = path.join(root, 'build', 'check', process.platform === 'win32' ? 'xlate.exe' : 'xlate')
 const build = { name: 'xlate', command: exe, args: ['build', '--no-line', '--release', '--fuel', 'tools/xlate/xlate.calx', '-o', xlate] }
 const program = (name) => `tests/harness/bin/${name}.js`
@@ -106,9 +111,8 @@ for (const name of bare.filter(s => PAGES.includes(s))) add(sweeps, `${name}.js 
 for (const protocol of reached) for (const name of bare.filter(s => !PAGES.includes(s))) add(sweeps, `${name}.js ${protocol}`, { ...node(program(name), String(protocol)), xlate: true }, program(name))
 if (answer.itemTable) {
   const table = program('item-table')
-  // A version compares what the page says of it. When the page or what makes it has changed, all of it is made again.
-  const own = needs(table, users, { translator: false })
-  if (values.all || changed.some(f => own.has(f))) add(sweeps, 'item-table.js --check', { ...node(table, '--check', '--jobs', '8'), xlate: true }, table)
+  // A version compares what the page says of it, and all of them together the whole page.
+  if (values.all || values['every-version']) add(sweeps, 'item-table.js --check', { ...node(table, '--check', '--jobs', '8'), xlate: true }, table)
   else for (const protocol of reached) add(sweeps, `item-table.js ${protocol} --check`, { ...node(table, String(protocol), '--check'), xlate: true }, table)
 }
 if (answer.sweeps.includes('refract_datagen')) {
@@ -163,15 +167,23 @@ async function sweep (one) {
 const failed = []
 const count = { ran: 0, before: 0, same: 0, tests: 0, undone: 0 }
 const stopped = () => failed.length > 0 && !values['keep-going']
-/** Runs `list`, `jobs` at a time. One that has to come `after` something waits for that. The first fault ends everything. */
+/** Something others wait for: `after` waits until it is over and gives how it went, and `ready` says whether it is. */
+function gate () {
+  const one = { over: false, ready: () => one.over }
+  const went = new Promise(resolve => { one.open = (well) => { one.over = true; resolve(well) } })
+  one.after = () => went
+  return one
+}
+/** Runs `list`, `jobs` at a time, and first what waits for nothing. The first fault ends everything. */
 async function runAll (list, jobs) {
   const waiting = [...list]
   await Promise.all(Array.from({ length: Math.min(jobs, waiting.length) }, async () => {
     while (waiting.length && !stopped()) {
-      const one = waiting.shift()
+      const one = waiting.splice(Math.max(waiting.findIndex(w => w.waits?.ready() ?? true), 0), 1)[0]
       if (one.does) { await one.does(); continue }
-      if (one.after && !await one.after()) { count.undone++; continue }
+      if (one.waits && !await one.waits.after()) { count.undone++; continue }
       const result = stopped() ? null : await (one.again ? sweep(one) : run(one))
+      one.ended?.()
       // One that was ended because of another's fault says nothing.
       if (!result || (!result.ok && stopped())) { count.undone++; continue }
       if (result.ok) {
@@ -220,12 +232,17 @@ if (!fs.existsSync(path.join(root, 'tests', 'harness', 'node_modules')) && (answ
 }
 
 const jobs = Number(values.jobs) || Math.max(2, os.availableParallelism())
-let built = null
-const isBuilt = () => (built ??= run(build).then(({ ok, text }) => { if (!ok && !stopped()) failed.push({ ...build, text }); return ok }))
+const [built, compiled] = [gate(), gate()]
+const builds = () => run(build).then(({ ok, text }) => { if (!ok && !stopped()) failed.push({ ...build, text }); built.open(ok) })
+// Thirty tests hold the whole engine, and no other more than a quarter of it. Half of what is compiled for one is the same for all of
+// them, and when they start at once each makes it for itself. So one goes first.
 const slow = toTest.filter(t => SLOW.includes(t.name))
+const whole = [...slow, ...toTest].filter(t => t.command === exe && [...t.files].filter(f => f.endsWith('.calx')).length > WHOLE)
+if (whole.length) whole[0].ended = () => compiled.open(true)
+for (const one of whole) if (one !== whole[0]) one.waits = compiled
 const list = [
-  ...toForm, ...toTest.slice(0, 6), ...slow, ...toSweep.some(s => s.xlate) ? [{ does: isBuilt }] : [], ...toTest.slice(6),
-  ...toSweep.map(one => one.xlate ? { ...one, after: isBuilt } : one)
+  ...toForm, ...toTest.slice(0, 6), ...slow, ...toSweep.some(s => s.xlate) ? [{ does: builds }] : [], ...toTest.slice(6),
+  ...toSweep.map(one => one.xlate ? { ...one, waits: built } : one)
 ]
 const todo = [...new Set(list)]
 // Whoever waits through a pipe sees nothing else before the end.
@@ -243,5 +260,6 @@ tidy()
 const telling = (text) => text.trim().split('\n').filter(line => !/^(ok {4}|✔ |ℹ )/.test(line)).slice(-50).join('\n')
 for (const { name, text } of failed) console.log(`FAILED ${name}\n${telling(text)}\n`)
 const parts = [`${count.ran} checks`, count.tests && `${count.tests} tests`, count.before && `${count.before} had passed on the same contents`, count.same && `${count.same} sweeps got the answers they had passed with`, count.undone && `${count.undone} not run after the fault`]
-console.log(`${failed.length ? 'FAILED' : 'ok'} after ${Math.round((Date.now() - began) / 1000)} s: ${parts.filter(Boolean).join(', ')}`)
+const others = every.length - reached.length
+console.log(`${failed.length ? 'FAILED' : 'ok'} after ${Math.round((Date.now() - began) / 1000)} s: ${parts.filter(Boolean).join(', ')}${others && answer.sweeps.length ? `. The sweeps of ${others} more versions are left to ci (--every-version runs them here)` : ''}`)
 process.exitCode = failed.length ? 1 : 0
