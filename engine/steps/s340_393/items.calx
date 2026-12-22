@@ -124,6 +124,20 @@ fn convert(tag: mut Tag, to_old: bool) {
     if let block = tag.remove(String("BlockEntityTag")) {
         var data = block
         patterns(mut data)
+        // What is in a box has its numbers already (`steps.s765_766.items`).
+        if let Tag.List(stacks) = data.remove(String("Items")) ?? Tag.End {
+            var kept: List<Tag> = []
+            for stack in stacks {
+                var one = stack.copy()
+                if let inner = one.remove(String("tag")) {
+                    var own_tag = inner
+                    convert(mut own_tag, to_old)
+                    _ = one.insert(String("tag"), own_tag)
+                }
+                kept.push(one)
+            }
+            _ = data.insert(String("Items"), Tag.List(kept))
+        }
         _ = tag.insert(String("BlockEntityTag"), data)
     }
     if to_old {
