@@ -30,6 +30,9 @@ const NARROW: f64 = 0.75
 const LOW: f64 = 0.7
 /// How much of an area may stay out of reach at its edges. One block is 0.02 more than a falling block.
 const SPARED: f64 = 0.1
+/// An area this much wider than whole blocks at most has blocks in it, such as the barrier under a chair, and stands out
+/// from them so that a click hits it and not them. There nothing is spared.
+const AROUND: f64 = 0.1
 /// The most packets an area takes. All of them answer one packet of the server's, and each goes through the 36 steps
 /// from here to 1.8, of the 4096 one packet may take in all (`pipeline.MAX_HOPS`).
 const MOST_PACKETS: usize = 100
@@ -49,20 +52,30 @@ fn most(sort: Sort, falls: bool) -> usize {
     return MOST_PACKETS / each
 }
 
-// How many things of size `one` cover `whole`.
-fn count(whole: f64, one: f64) -> i32 {
+// How many things of size `one` cover `whole`, but for the `rest` at its edges.
+fn count(whole: f64, one: f64, rest: f64 = SPARED) -> i32 {
     var n = 1
-    while n < i32.wrap(MOST_PACKETS) and f64(n) * one < whole - SPARED { n += 1 }
+    while n < i32.wrap(MOST_PACKETS) and f64(n) * one < whole - rest { n += 1 }
     return n
 }
 
-// The middle of number `i` of `n` from the middle of all. The outer ones are flush with the edges, unless that leaves
-// room between them: then what is spared is at the edges, and nobody aims past them in the middle.
-fn spread(i: i32, n: i32, whole: f64, one: f64) -> f64 {
+// What may be spared at the sides of an area `width` wide.
+fn spared(width: f64) -> f64 {
+    let over = width - width.floor()
+    return if width > 1.0 and over > 0.0001 and over <= AROUND { 0.0 } else { SPARED }
+}
+
+// How far number `i` of `n` is from the first. They reach from edge to edge. If that leaves less room between them than
+// may be spared, they touch: nobody aims past them in the middle.
+fn apart(i: i32, n: i32, whole: f64, one: f64) -> f64 {
     if n == 1 { return 0.0 }
     let flush = (whole - one) / f64(n - 1)
-    let apart = if f64(n) * one >= whole - SPARED { flush.min(one) } else { flush }
-    return apart * (f64(i) - f64(n - 1) / 2.0)
+    return f64(i) * (if f64(n) * one >= whole - SPARED { flush.min(one) } else { flush })
+}
+
+// The middle of number `i` of `n` from the middle of all.
+fn aside(i: i32, n: i32, whole: f64, one: f64) -> f64 {
+    return apart(i, n, whole, one) - apart(n - 1, n, whole, one) / 2.0
 }
 
 /// What an area `width` wide and `height` high is made of. Nothing if it has no size. `falls` says that a falling block
@@ -78,20 +91,15 @@ pub fn tiles(width: f64, height: f64, falls: bool) -> List<Tile> {
     let sort = if height < LOW { Sort.Silverfish } else if width < NARROW { Sort.Bat } else { Sort.Cube }
     let (wide, high) = size(sort)
     let whole = count(height, high)
-    let (across, up, hollow) = fitted(count(width, wide), whole, most(sort, falls))
+    let (across, up, hollow) = fitted(count(width, wide, spared(width)), whole, most(sort, falls))
     for k in 0..up {
-        let y = if up < whole {
-            f64(k) * high
-        } else if up == 1 {
-            // Its top is where the area has it, and what is too much under the area: there is often a floor.
-            height - high
-        } else {
-            spread(k, up, height, high) + (height - high) / 2.0
-        }
+        // The uppermost has its top where the area has it. What is spared, or too much, is at the bottom: there is often
+        // a floor.
+        let y = if up < whole { f64(k) * high } else { height - high - apart(up - 1 - k, up, height, high) }
         for i in 0..across {
             for j in 0..across {
                 if inside(i, across) and inside(j, across) and (hollow or inside(k, up)) { continue }
-                out.push(Tile { sort: sort, at: (spread(i, across, width, wide), y, spread(j, across, width, wide)) })
+                out.push(Tile { sort: sort, at: (aside(i, across, width, wide), y, aside(j, across, width, wide)) })
             }
         }
     }
@@ -173,6 +181,22 @@ fn an_area_is_covered_from_edge_to_edge() {
         assert(not hit(all, 0.0, height + 0.05, 0.0), "{width} by {height} is too high")
         assert(not hit(all, width / 2.0 + 0.15, height / 2.0, 0.0), "{width} by {height} is too wide")
     }
+}
+
+@test
+fn an_area_around_blocks_stands_out_from_them() {
+    // A barrier under a chair, a wardrobe two blocks high, and a table two blocks wide.
+    for (width, height, n) in [(1.02, 1.02, 4usize), (1.02, 2.02, 8usize), (2.02, 1.02, 9usize), (1.001, 1.001, 4usize)] {
+        let all = tiles(width, height, true)
+        assert(all.len() == n, "{width} by {height}: {all.len()}")
+        let (edge, top) = (width / 2.0 - 0.00001, height - 0.00001)
+        for y in [0.1, height / 2.0, top] {
+            for (x, z) in [(edge, 0.0), (-edge, 0.3), (0.3, edge), (0.0, -edge), (edge, edge)] {
+                assert(hit(all, x, y, z), "{width} by {height}: nothing at {x}, {y}, {z}")
+            }
+        }
+    }
+    assert(tiles(1.0, 1.0, true).len() == 1usize)
 }
 
 @test

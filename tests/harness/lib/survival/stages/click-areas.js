@@ -45,11 +45,14 @@ export default {
         return size ? [{ id: e.id, at: { x: at.x, y: at.y - client.lift, z: at.z }, size }] : []
       })
     }
+    // The middle of the floor of a block that stands in the area, if one does. A click that reaches it first hits the block.
+    let block = null
     /** What the player aims at who looks at `to`: its ID and the place on it. */
     const aim = to => {
       if (!old) return { id: client.entityAt({ x, y, z }, 4, 'interaction'), on: { x: 0, y: 0.5, z: 0 } }
       const past = { x: eye.x + (to.x - eye.x) * 3, y: eye.y + (to.y - eye.y) * 3, z: eye.z + (to.z - eye.z) * 3 }
-      const all = targets().map(t => ({ ...t, d: reach(eye, past, t.at, ...t.size) })).filter(t => t.d !== null).sort((a, b) => a.d - b.d)
+      const wall = (block && reach(eye, past, block, 1, 1)) ?? 1
+      const all = targets().map(t => ({ ...t, d: reach(eye, past, t.at, ...t.size) })).filter(t => t.d !== null && t.d < wall).sort((a, b) => a.d - b.d)
       if (!all.length) return null
       const [{ id, at, d }] = all
       return { id, on: { x: eye.x + (past.x - eye.x) * d - at.x, y: eye.y + (past.y - eye.y) * d - at.y, z: eye.z + (past.z - eye.z) * d - at.z } }
@@ -90,6 +93,11 @@ export default {
           if (aim({ x: x + dx, y: y + h, z: z - 0.5 })) ctx.problem(`the client aims at the area when it looks ${what}`, lines())
         }
       }
+      // Around a barrier, as furniture is made: from the front, and from above.
+      block = { x, y, z }
+      await made('width:1.02f,height:1.02f')
+      for (const [what, h, far] of [['front', 0.5, 0], ['top', 1, 0.2]]) await click(`the ${what} of a chair`, { x: x + 0.1, y: y + h, z: z + far })
+      block = null
       await made('width:3f,height:3f', `${x} ${y} ${z + 1}`)
       for (const [dx, h] of [[-1.3, 0.1], [0, 1], [1.3, 1.9]]) await click(`3 by 3, ${dx} aside and ${h} up`, { x: x + dx, y: y + h, z: z - 0.5 })
       await made('width:0.6f,height:1.8f')
