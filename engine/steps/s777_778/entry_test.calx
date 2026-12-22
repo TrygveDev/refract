@@ -401,8 +401,8 @@ fn a_bundle_that_only_moves_is_checked_by_its_item() {
     let away = up(mut t, "window_click", "010200060001020006000028{held}00")
     assert(away == ["{name}:010200060001020006000028{moved}00"], "{away}")
     // Stone from slot 7, put into the bundle in its slot.
-    _ = up(mut t, "window_click", String("0102000700000100070001010500 00".replace(" ", "")))
-    let filled = up(mut t, "window_click", "01020028000001 0028{held}00".replace(" ", ""))
+    _ = up(mut t, "window_click", String("010200070000010007000101050000"))
+    let filled = up(mut t, "window_click", "010200280000010028{held}00")
     assert(filled == ["{name}:010200280000010028{gone}00"], "{filled}")
     // The server puts a bundle on the cursor: count 1, item 1177 and nothing more. A right click then empties it into slot 8.
     _ = down(mut t, State.Play, "set_cursor_item", String("0199090000"))
