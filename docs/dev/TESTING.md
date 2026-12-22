@@ -328,6 +328,14 @@ Each report includes the bot stages, a clean-leave check and the log directory. 
 translation error, a plugin time-budget fault, an incomplete bot session or a missing
 clean leave fails the run. Use the separate schema validator to check packet layouts.
 
+`--at-once 4` plays four versions at the same time, each in a process and on a server of its own, on the port slots from
+the given one on. That is for GitHub's machines, where 13 versions take under three minutes instead of eight. Most of a session is waiting: 20 seconds of it
+for a keep-alive. On your own machine leave it at one while others work there.
+
+Before a test server stops it says how long Refract's calls took (`/profile plugins`): how many, the mean and the slowest, in
+the report as `profile`. Calcite takes a call for a fault when it takes too long ([CALCITE_LIMITS](CALCITE_LIMITS.md)), and `--budget 10` makes that
+10 ms, to see how near a change comes. The slowest call includes the plugin's own start.
+
 To see what Refract did to a connection, turn on debug mode: [DEBUG.md](DEBUG.md) explains the output
 and how to turn a glitch from a real client into a report, and
 `node plugin/debug-check.mjs --task <name>` checks debug mode end to end.
@@ -529,11 +537,12 @@ with 100 ms each way. Without (run 51014371823) the window of 1.8.9 jumped back 
 With (run 51020248875) every picture of 1.8.9, 1.12.2 and 1.16.5 shows what was clicked, and the server has all four stacks where they were put.
 
 `every-click.json` does the same with shift, the right button, a drag, number keys, a double click and the key to throw, and opens the chest again at the end.
-Every picture of 1.12.2, 1.14.4 and 1.16.5 is right with 100 ms each way (run 51026132501), and the chest looks the same when it is opened again. On 1.8.9 it wasn't played.
+Every picture of 1.8.9, 1.12.2, 1.13.2 and 1.16.5 is right with 100 ms each way (run 51053763559), and of 1.14.4 too (run 51026132501), and the chest looks the same
+when it is opened again.
 
 The kind of fault to look for is a click after which the server has just what `guess.calx` says while the game shows something else, because no one tells then. A pumpkin
-on 1.9 to 1.12.2 is one: a shift click in the player's own window puts it on their head, and the newest game leaves one without a face in the hotbar. So that click has no guess. Read in the
-game's code and unit-tested, not played.
+on 1.9 to 1.12.2 is one: a shift click in the player's own window puts it on their head, and the newest game leaves one without a face in the hotbar. So that click has no guess. `own-window.json`
+shift clicks a stack, both pumpkins, a helmet and a shield there: with 100 ms each way every picture of 1.8.9, 1.12.2, 1.13.2 and 1.16.5 is right (run 51050868015).
 
 ## Translation audit
 
@@ -839,6 +848,9 @@ login with Mojang), and `calcite.properties` is Calcite's own and must be the sa
 pack must be offered it on the address the bot joined on and get the right file. The others must be asked
 nothing. The server is stopped before it has run for three minutes, because Calcite then counts it as a live
 one. It shows that the packs reach the players, not how they look: that takes the [real client](REAL_CLIENTS.md).
+
+Two more players, on 1.16.5 and 1.20.1, never answer the offer. Refract holds the world back for 30 seconds and must then let them in without a
+pack. All others answer as a game does, here and in the tests of a restart and an update.
 
 ```sh
 gh workflow run real-client.yml -f versions=none -f bots='textures.js --restarts 1.8.9,1.16.5,1.21.4 --fresh none --clients none --fetch none'
