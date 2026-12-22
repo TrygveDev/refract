@@ -13,6 +13,7 @@ import { promisify } from 'node:util'
 import { CLIENTS } from '../clients.js'
 import { VERSION } from '../jar.js'
 import { SHARED } from '../places.js'
+import { classes } from './java.mjs'
 
 const at = file => fileURLToPath(new URL(file, import.meta.url))
 const [CLIENT, THIRTEEN, OLD, SERVER] = ['fetch.mjs', 'thirteen.mjs', 'old.mjs', '../../blocks/old-facts.mjs'].map(at)
@@ -50,6 +51,7 @@ export async function facts (versions) {
     if (free > 0) free--
     else await new Promise(resolve => waiting.push(resolve))
     try {
+      classes() // Once, before several games want them.
       const { stdout } = await run(process.execPath, command, { maxBuffer: 1 << 26 })
       console.log(stdout.trim())
     } catch (e) {
