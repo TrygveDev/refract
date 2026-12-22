@@ -5,14 +5,20 @@
 /// player as a message, and the region sends each block as the server would, in a `block_change`
 /// of the server's own protocol. That comes back through the connection's translator, so the step
 /// that asked needs nothing more.
-import calcite.{BlockPos, Connection, MESSAGE_TARGET_PLAYER, NetCtx, PROTOCOL_STATE_PLAY, Player, RegionCtx, World}
+///
+/// The blocks a player starts to dig (`Output.digs`) go the same way. What comes back is a packet of
+/// the plugin's own with the block and the tool, which the translator keeps (`dig_speed`).
+import calcite.{BlockPos, Connection, GAME_MODE_ADVENTURE, GAME_MODE_SURVIVAL, MESSAGE_TARGET_PLAYER, NetCtx, PROTOCOL_STATE_PLAY, Player, RegionCtx, World}
+import refract.dig_speed.{CHANNEL}
 import refract.gen.packets.{packet_names}
 import refract.state.{Bound, State}
 import refract.wire.{Position, Reader, Writer}
+import std.nbt.{Tag, decode_any}
 import translate.{NEW}
 
-// The channel of these messages, the only ones the plugin sends itself.
+// The channels of these messages, the only ones the plugin sends itself.
 const BLOCKS: u64 = 1
+const DIGS: u64 = 2
 
 /// How far from the player's eyes a block may be, in blocks. The server lets a player dig as far as
 /// the `block_interaction_range`, 4.5 in survival, and 1 more. A plugin reads blocks as they are, also those
@@ -24,16 +30,29 @@ const REACH: f64 = 5.5
 // `Player.DEFAULT_EYE_HEIGHT`.
 const EYES: f64 = 1.62
 
-/// Sends the positions to the player's region. A host that refuses leaves the client as it was, which
-/// is no reason to fail the frame.
+// A longer stack than any tool's isn't read.
+const MAX_STACK: usize = 65536
+
+/// Asks for the blocks at these positions. A host that refuses leaves the client as it was, which is no
+/// reason to fail the frame.
 pub fn ask(net: NetCtx, current: Connection, positions: List<Position>) {
+    send(net, current, BLOCKS, positions)
+}
+
+/// Asks for the blocks the player has started to dig, and for the tool.
+pub fn ask_digs(net: NetCtx, current: Connection, positions: List<Position>) {
+    send(net, current, DIGS, positions)
+}
+
+// Sends the positions to the player's region.
+fn send(net: NetCtx, current: Connection, channel: u64, positions: List<Position>) {
     let ok(player) = net.connection_player(current) else return
     var w = Writer.new()
     w.u64(player.raw)
     for p in positions {
         w.i64(p.pack_xzy())
     }
-    if let err(_) = net.message_send(MESSAGE_TARGET_PLAYER, player.raw, u32.wrap(BLOCKS), w.into_bytes(), 0) {
+    if let err(_) = net.message_send(MESSAGE_TARGET_PLAYER, player.raw, u32.wrap(channel), w.into_bytes(), 0) {
         return
     }
 }
@@ -41,7 +60,7 @@ pub fn ask(net: NetCtx, current: Connection, positions: List<Position>) {
 /// A message on `channel` that arrived in a region. The player may have left or moved since, so
 /// what can't be answered is left out: an error here would count as a fault of the plugin.
 pub fn answer(region: RegionCtx, channel: u64) {
-    if channel != BLOCKS {
+    if channel != BLOCKS and channel != DIGS {
         return
     }
     let ok(input) = region.invocation_input() else return
@@ -50,7 +69,17 @@ pub fn answer(region: RegionCtx, channel: u64) {
     let player = Player { raw: raw }
     let ok(place) = region.player_location(player) else return
     let ok(connection) = region.player_connection(player) else return
-    let id = block_change() else return
+    let digs = channel == DIGS
+    let id = packet_id(if digs { "custom_payload" } else { "block_change" }) else return
+    var tool = String()
+    if digs {
+        // Nobody else digs at a speed of their own.
+        let ok(mode) = region.player_game_mode(player) else return
+        if mode != GAME_MODE_SURVIVAL and mode != GAME_MODE_ADVENTURE {
+            return
+        }
+        tool = held(region, player)
+    }
     while r.left() > 0 {
         let ok(packed) = r.i64() else return
         let at = Position.unpack_xzy(packed)
@@ -59,18 +88,44 @@ pub fn answer(region: RegionCtx, channel: u64) {
         }
         let ok(state) = region.block_get(World { raw: place.world }, BlockPos { x: at.x, y: at.y, z: at.z }) else continue
         var w = Writer.new()
+        if digs {
+            w.string(String(CHANNEL), 32767)
+        }
         w.i64(packed)
         w.varint(i32.wrap(state))
+        if digs {
+            w.string(tool, 32767)
+        }
         if let err(_) = region.packet_send(connection, PROTOCOL_STATE_PLAY, id, w.into_bytes()) {
             return
         }
     }
 }
 
-// The server's ID of `block_change`.
-fn block_change() -> u32? {
+// The name of the item in the player's hand, or nothing.
+fn held(region: RegionCtx, player: Player) -> String {
+    let ok(slot) = region.player_selected_slot(player) else return String()
+    let ok(inventory) = region.player_inventory(player) else return String()
+    let ok(stack) = region.inventory_get(inventory, slot) else return String()
+    return name_of(stack)
+}
+
+// The name of the item in a stack as the host writes it: NBT with an `id`.
+fn name_of(stack: List<u8>) -> String {
+    if stack.is_empty() or stack.len() > MAX_STACK {
+        return String()
+    }
+    var at = 0usize
+    let ok(tag) = decode_any(stack, mut at) else return String()
+    let Tag.Compound(fields) = tag else return String()
+    let Tag.String(id) = fields.find("id") else return String()
+    return id
+}
+
+// The server's ID of the clientbound packet `wanted`.
+fn packet_id(wanted: str) -> u32? {
     for (id, name) in packet_names(NEW, State.Play, Bound.Clientbound).enumerate() {
-        if name == "block_change" {
+        if name == wanted {
             return some(u32.wrap(id))
         }
     }
@@ -101,6 +156,6 @@ fn reach_is_measured_to_the_near_side() {
 }
 
 @test
-fn the_server_has_a_block_change() {
-    assert(block_change() != none)
+fn the_server_has_both_packets() {
+    assert(packet_id("block_change") != none and packet_id("custom_payload") != none)
 }
