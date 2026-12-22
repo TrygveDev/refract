@@ -3,7 +3,10 @@
 ///
 /// Each step is a call the server makes with the answer to the one before: list the folder, fetch the parts of Minecraft's
 /// client, change the few files that need it, put the packs together, and have every pack served. A step asks for all it needs in one
-/// go, such as to add to a pack and to read the source again, since the server does them in that order.
+/// go, such as to add to the packs and to read what comes next, since the server does them in that order.
+///
+/// What the packs are made of is in pieces, a file each. All packs grow side by side: a step has one piece, and adds what is in it to as many of
+/// them as there is room for. So each piece is read once or a few times, and a step never handles more than it uses.
 ///
 /// A server drops a call that takes too long, and skips one when a tick has no time left. Then nothing the step did
 /// has happened: not what it asked for, and not what it remembered. So what is remembered always says how far the packs are, and
@@ -13,7 +16,7 @@ module textures.making
 
 import std.bytes.{hex}
 import std.hash.{sha1}
-import textures.recipe.{UNIT, recipe}
+import textures.recipe.{Changed, Taken, UNIT, recipe, whose}
 
 /// Something the server does meanwhile. Files are done in the order they were asked for.
 pub enum Ask {
@@ -46,8 +49,8 @@ pub interface Host {
     /// Whether what it is told to remember is there in the next call. If not, everything still happens, but nothing is taken
     /// again.
     fn keeps(self) -> bool
-    fn recall(self, key: str) -> u64
-    fn remember(mut self, key: str, value: u64)
+    fn recall(self) -> List<u64>
+    fn remember(mut self, numbers: List<u64>)
     /// The answer comes to `took` with `number`.
     fn ask(mut self, what: own Ask, number: u32) ! Error
     /// Stops serving a pack.
@@ -60,15 +63,14 @@ pub interface Host {
     fn packs(self) -> usize
     fn sha1(self, pack: usize) -> String
     fn parts(self) -> usize
-    fn take(self, part: usize, body: List<u8>) -> List<u8> ! Error
-    fn change(self, from: usize, room: usize, source: List<u8>) -> (List<u8>, usize?) ! Error
+    fn take(self, part: usize, body: List<u8>) -> Taken ! Error
+    fn change(self, from: usize, room: usize, originals: List<u8>) -> Changed ! Error
 }
 
 pub const FOLDER: str = "textures"
-/// What all packs are made of: only there meanwhile.
-const SOURCE: str = "textures/source.bin"
-/// What Refract 0.2 left behind if it was stopped meanwhile.
-const HALF: str = "half.bin"
+/// What the changed files are made from. This and the pieces of the source are only there while the packs are made.
+const ORIGINALS: str = "textures/originals.bin"
+const HALFWAY: str = ".bin"
 
 /// The numbers that go with what is asked for: this, 4 bits for the run, 4 for the step the answer is for, and 16 for the place.
 pub const STEP: u32 = 0x54000000
@@ -78,17 +80,19 @@ const LISTED: u32 = 1
 const FETCHED: u32 = 2
 // The place is the first file to change.
 const CHANGING: u32 = 3
-// The place is a pack times `UNITS`, and how many `UNIT`s into it.
+// The place is a piece times `PACKS`, plus a pack, all times `UNITS`, and how many `UNIT`s of files into that. After the pieces of the source come the
+// recipe's own files, and then the lists that close the packs.
 const PACKING: u32 = 4
 // The place is a pack. Nothing waits for these two, or for the next.
 const SERVED: u32 = 5
 const WRITTEN: u32 = 6
 const GONE: u32 = 7
-const UNITS: usize = 1024
+const PACKS: usize = 64
+const UNITS: usize = 64
 
-/// How much a step does, as `recipe` counts it: some 130,000 loop turns, a third of a millisecond here. Each time a step is lost the next
+/// How much a step does, as `recipe` counts it: some 200,000 loop turns, half a millisecond here. Each time a step is lost the next
 /// ones do a quarter of that.
-const ROOM: usize = 2400
+const ROOM: usize = 3600
 
 /// How many looks in a row may find everything where it was before the answer is asked for again. A fetch and the serving go through
 /// other hands and can take longer. If the first answer comes after all, it is as good.
@@ -103,7 +107,7 @@ const FETCHES: u64 = 4
 /// How often a pack is made again that came out wrong.
 const AGAIN: u64 = 2
 
-/// What is remembered from one call to the next, each under a name of its own.
+/// What is remembered from one call to the next.
 struct Now {
     /// 0 if the server remembers nothing, and then so is all the rest.
     run: u64 = 0
@@ -116,6 +120,9 @@ struct Now {
     asked: u64 = 0
     served: u64 = 0
     ours: u64 = 0
+    /// The packs that are being made now, and whether everything they are made of is on the disk.
+    making: u64 = 0
+    whole: u64 = 0
     /// Packs that came out wrong.
     wrong: u64 = 0
     /// Goes up with each step.
@@ -135,50 +142,17 @@ struct Now {
 }
 
 fn read<H: Host>(h: H) -> Now {
-    return Now {
-        run: h.recall("textures_run"),
-        waits: h.recall("textures_waits"),
-        over: h.recall("textures_over"),
-        made: h.recall("textures_made"),
-        asked: h.recall("textures_asked"),
-        served: h.recall("textures_served"),
-        ours: h.recall("textures_ours"),
-        wrong: h.recall("textures_wrong"),
-        beat: h.recall("textures_beat"),
-        seen: h.recall("textures_seen"),
-        looks: h.recall("textures_looks"),
-        moved: h.recall("textures_moved"),
-        lost: h.recall("textures_lost"),
-        row: h.recall("textures_row"),
-        last: h.recall("textures_last"),
-        before: h.recall("textures_before"),
-        failed: h.recall("textures_failed"),
-        retry: h.recall("textures_retry"),
+    let n = h.recall()
+    if n.len() != 20usize {
+        return Now {}
     }
+    return Now { run: n[0], waits: n[1], over: n[2], made: n[3], asked: n[4], served: n[5], ours: n[6], making: n[7], whole: n[8], wrong: n[9], beat: n[10], seen: n[11], looks: n[12], moved: n[13], lost: n[14], row: n[15], last: n[16], before: n[17], failed: n[18], retry: n[19] }
 }
 
 fn keep<H: Host>(h: mut H, now: Now) {
-    if not h.keeps() {
-        return
+    if h.keeps() {
+        h.remember([now.run, now.waits, now.over, now.made, now.asked, now.served, now.ours, now.making, now.whole, now.wrong, now.beat, now.seen, now.looks, now.moved, now.lost, now.row, now.last, now.before, now.failed, now.retry])
     }
-    h.remember("textures_run", now.run)
-    h.remember("textures_waits", now.waits)
-    h.remember("textures_over", now.over)
-    h.remember("textures_made", now.made)
-    h.remember("textures_asked", now.asked)
-    h.remember("textures_served", now.served)
-    h.remember("textures_ours", now.ours)
-    h.remember("textures_wrong", now.wrong)
-    h.remember("textures_beat", now.beat)
-    h.remember("textures_seen", now.seen)
-    h.remember("textures_looks", now.looks)
-    h.remember("textures_moved", now.moved)
-    h.remember("textures_lost", now.lost)
-    h.remember("textures_row", now.row)
-    h.remember("textures_last", now.last)
-    h.remember("textures_before", now.before)
-    h.remember("textures_failed", now.failed)
-    h.remember("textures_retry", now.retry)
 }
 
 fn bit(pack: usize) -> u64 {
@@ -190,10 +164,10 @@ impl Now {
         return STEP | (u32.wrap(self.run & 0xF) << 20) | (step << 16) | u32.wrap(place)
     }
 
-    // The first pack from `from` on that isn't made.
-    fn missing(self, from: usize, packs: usize) -> usize? {
+    // The first pack from `from` on that is being made.
+    fn next(self, from: usize, packs: usize) -> usize? {
         for i in from..packs {
-            if self.made & bit(i) == 0 {
+            if self.making & bit(i) != 0 {
                 return some(i)
             }
         }
@@ -214,6 +188,10 @@ fn file_name<H: Host>(h: H, pack: usize) -> String {
     return "{h.sha1(pack)}.zip"
 }
 
+fn piece_file(piece: usize) -> String {
+    return "{FOLDER}/source-{piece}.bin"
+}
+
 /// Where a pack is in the plugin's files.
 pub fn path_of(hash: String) -> String {
     return "{FOLDER}/{hash}.zip"
@@ -221,22 +199,15 @@ pub fn path_of(hash: String) -> String {
 
 /// Begins, when the server starts. What an earlier start still had under way is left alone.
 pub fn start<H: Host>(h: mut H) {
-    var now = Now { run: h.recall("textures_run") }
-    begin(mut h, mut now)
-    keep(mut h, now)
-}
-
-fn begin<H: Host>(h: mut H, now: mut Now) {
+    var now = Now { run: read(h).run }
     if h.keeps() {
+        // What was asked in the last run isn't listened to in this one.
         now.run += 1
     }
-    // What was asked in the last run isn't listened to in this one.
-    now.asked = now.served
-    now.failed = 0
-    now.retry = 0
     if let err(e) = go(mut h, mut now, LISTED, 0) {
         end(mut h, mut now, e.message())
     }
+    keep(mut h, now)
 }
 
 // Asks for what the next step needs.
@@ -244,9 +215,11 @@ fn go<H: Host>(h: mut H, now: mut Now, step: u32, place: usize) ! Error {
     let number = now.number(step, place)
     now.waits = u64(number)
     try h.ask(match step {
-        LISTED => Ask.List,
         FETCHED => Ask.Fetch(place),
-        _ => Ask.Read(SOURCE),
+        CHANGING => Ask.Read(String(ORIGINALS)),
+        PACKING if place / UNITS / PACKS < recipe().ours() => Ask.Read(piece_file(place / UNITS / PACKS)),
+        // Nothing is needed but an answer.
+        _ => Ask.List,
     }, number)
 }
 
@@ -265,8 +238,16 @@ fn end<H: Host>(h: mut H, now: mut Now, why: String) {
     now.over = 1
     now.waits = 0
     h.rest()
-    if let err(_) = h.ask(Ask.Delete(SOURCE), now.number(GONE, 0)) { now.over = 1 }
+    clear(mut h, now)
     h.warn("No newer textures for {if some_have_theirs { "some " } else { "" }}players on older versions, who see stand-ins: {why}. Refract tries again when the server starts")
+}
+
+// Deletes what the packs were made of. A file that isn't there is as good.
+fn clear<H: Host>(h: mut H, now: Now) {
+    if let err(_) = h.ask(Ask.Delete(String(ORIGINALS)), now.number(GONE, 0)) { return }
+    for i in 0usize..recipe().ours() {
+        if let err(_) = h.ask(Ask.Delete(piece_file(i)), now.number(GONE, 0)) { return }
+    }
 }
 
 /// Takes the answer to what was asked with `number`, and goes on from there. False if that is none of this module's numbers.
@@ -309,7 +290,7 @@ fn go_on<H: Host>(h: mut H, now: mut Now, number: u32, answer: Answer) ! Error {
         LISTED => try listed(mut h, mut now, place == 1, answer),
         FETCHED => try fetched(mut h, mut now, place, answer),
         CHANGING => try changing(mut h, mut now, place, answer),
-        PACKING => try packing(mut h, mut now, place / UNITS, place % UNITS * UNIT, answer),
+        PACKING => try packing(mut h, mut now, place / UNITS / PACKS, place / UNITS % PACKS, place % UNITS * UNIT, answer),
         _ => {},
     }
 }
@@ -321,12 +302,13 @@ fn went(answer: Answer, as_asked: str) ! Error {
     }
 }
 
-// What is in the folder that an older Refract made and nobody needs now: only files named as packs are, by a SHA-1.
+// What is in the folder that nobody needs now: packs an older Refract made, which are named by a SHA-1, and what a server left behind that
+// stopped while it made them.
 fn stale(there: List<String>, wanted: List<String>) -> List<String> {
     var out = List<String>()
     for name in there {
         let named = name.len() == 44usize and name.ends_with(".zip") and name[..40].to_bytes().all(|b| (b >= b'0' and b <= b'9') or (b >= b'a' and b <= b'f'))
-        if name == HALF or (named and not wanted.contains(name)) {
+        if name.ends_with(HALFWAY) or (named and not wanted.contains(name)) {
             out.push(name.copy())
         }
     }
@@ -351,22 +333,29 @@ fn listed<H: Host>(h: mut H, now: mut Now, finished: bool, answer: Answer) ! Err
                 now.made |= bit(i)
             }
         }
-        for name in stale(there, wanted) {
+        let old = stale(there, wanted)
+        for name in old {
             try h.ask(Ask.Delete("{FOLDER}/{name}"), now.number(GONE, 0))
         }
-        if not h.keeps() and now.made != all(packs) {
-            // Nobody would know which are left to make.
+        // All packs grow side by side, so if one was under way none can be trusted. And a server that remembers nothing couldn't tell which are left to make.
+        if old.any(|name| name.ends_with(HALFWAY)) or (not h.keeps() and now.made != all(packs)) {
             now.made = 0
         }
     }
     try serve(mut h, mut now)
-    let first = now.missing(0, packs) else {
+    try make(mut h, mut now)
+}
+
+// Makes the packs that are missing, if any.
+fn make<H: Host>(h: mut H, now: mut Now) ! Error {
+    let packs = h.packs()
+    now.making = all(packs) & ~now.made
+    if now.making == 0 {
         now.waits = 0
         return
     }
-    if finished {
-        // One of them was damaged. What they are made of is still there.
-        try go(mut h, mut now, PACKING, first * UNITS)
+    if now.whole != 0 {
+        try pack_on(mut h, mut now, 0, 0, 0)
         return
     }
     h.say("Fetching the textures of newer blocks and items from {recipe().version}'s client")
@@ -406,10 +395,11 @@ fn fetched<H: Host>(h: mut H, now: mut Now, part: usize, answer: Answer) ! Error
     if answer.status != 206 {
         fail "the server they are fetched from answered {answer.status}"
     }
-    let bytes = try h.take(part, answer.data)
+    let taken = try h.take(part, answer.data)
     now.failed = 0
     now.retry = 0
-    try h.ask(if part == 0 { Ask.Write(SOURCE, bytes) } else { Ask.Append(SOURCE, bytes) }, now.number(WRITTEN, 0))
+    try add(mut h, now, piece_file(taken.piece), taken.first, taken.source)
+    try add(mut h, now, String(ORIGINALS), part == 0, taken.originals)
     if part + 1 < h.parts() {
         try go(mut h, mut now, FETCHED, part + 1)
     } else {
@@ -417,53 +407,88 @@ fn fetched<H: Host>(h: mut H, now: mut Now, part: usize, answer: Answer) ! Error
     }
 }
 
-// Adds the next changed files to the source.
-fn changing<H: Host>(h: mut H, now: mut Now, from: usize, answer: Answer) ! Error {
-    try went(answer, "read")
-    let (bytes, next) = try h.change(from, now.room(), answer.data)
-    try h.ask(Ask.Append(SOURCE, bytes), now.number(WRITTEN, 0))
-    if let n = next {
-        try go(mut h, mut now, CHANGING, n)
-    } else if let pack = now.missing(0, h.packs()) {
-        try go(mut h, mut now, PACKING, pack * UNITS)
-    } else {
-        try go(mut h, mut now, LISTED, 1)
+// Begins a file, or adds to it.
+fn add<H: Host>(h: mut H, now: Now, path: own String, first: bool, bytes: own List<u8>) ! Error {
+    if first {
+        try h.ask(Ask.Write(path, bytes), now.number(WRITTEN, 0))
+    } else if not bytes.is_empty() {
+        try h.ask(Ask.Append(path, bytes), now.number(WRITTEN, 0))
     }
 }
 
-// Makes as much of the packs as there is room for. They get their names at once: a server that stops meanwhile leaves one
-// that isn't finished, and the next start notices when it has it served.
-fn packing<H: Host>(h: mut H, now: mut Now, first: usize, start_at: usize, answer: Answer) ! Error {
+// Makes the next changed files.
+fn changing<H: Host>(h: mut H, now: mut Now, start_at: usize, answer: Answer) ! Error {
     try went(answer, "read")
-    // What the steps before wrote is on the disk by now.
-    try serve(mut h, mut now)
-    let r = recipe()
-    var pack = first
     var from = start_at
     var room = now.room()
     loop {
-        let piece = try r.piece(pack, from, room, answer.data)
-        room = piece.room
-        let next = piece.next
-        let path = path_of(h.sha1(pack))
-        try h.ask(if from == 0 { Ask.Write(path, piece.bytes) } else { Ask.Append(path, piece.bytes) }, now.number(WRITTEN, 0))
-        if let place = next {
-            try go(mut h, mut now, PACKING, pack * UNITS + place / UNIT)
+        let made = try h.change(from, room, answer.data)
+        try add(mut h, now, piece_file(made.piece), made.first, made.source.copy())
+        let next = made.next else break
+        from = next
+        room = made.room
+        if room == 0 {
+            try go(mut h, mut now, CHANGING, from)
             return
         }
-        now.made |= bit(pack)
-        now.ours |= bit(pack)
-        let after = now.missing(pack + 1, h.packs()) else {
-            try go(mut h, mut now, LISTED, 1)
-            return
+    }
+    now.whole = 1
+    try pack_on(mut h, mut now, 0, 0, 0)
+}
+
+// Goes on with the first pack from `pack` on that is being made, or with the next piece if that was the last of them.
+fn pack_on<H: Host>(h: mut H, now: mut Now, piece: usize, pack: usize, from: usize) ! Error {
+    let packs = h.packs()
+    if not h.keeps() {
+        now.making = all(packs)
+    }
+    let place = if let at = now.next(pack, packs) {
+        (piece * PACKS + at) * UNITS + (if at == pack { from / UNIT } else { 0 })
+    } else if piece <= recipe().ours() {
+        ((piece + 1) * PACKS + now.next(0, packs)!) * UNITS
+    } else {
+        try go(mut h, mut now, LISTED, 1)
+        return
+    }
+    try go(mut h, mut now, PACKING, place)
+}
+
+// Adds as much of a piece to the packs as there is room for. They have their names from the start. A server that stops meanwhile leaves the pieces
+// beside them, which is how the next start sees that they aren't finished.
+fn packing<H: Host>(h: mut H, now: mut Now, piece: usize, first: usize, start_at: usize, answer: Answer) ! Error {
+    let r = recipe()
+    if piece < r.ours() { try went(answer, "read") }
+    // What the steps before wrote is on the disk by now.
+    try serve(mut h, mut now)
+    if not h.keeps() {
+        now.making = all(h.packs())
+    }
+    var from = start_at
+    var room = now.room()
+    for pack in first..h.packs() {
+        if now.making & bit(pack) == 0 {
+            continue
         }
         if room == 0 {
-            try go(mut h, mut now, PACKING, after * UNITS)
+            try pack_on(mut h, mut now, piece, pack, 0)
             return
         }
-        pack = after
+        let made = if piece <= r.ours() { try r.piece(pack, piece, from, room, answer.data) } else { r.closing(pack, from, room) }
+        let path = path_of(h.sha1(pack))
+        try add(mut h, now, path, piece == 0 and from == 0, made.bytes.copy())
+        if let next = made.next {
+            try pack_on(mut h, mut now, piece, pack, next)
+            return
+        }
+        room = made.room
         from = 0
+        if piece > r.ours() {
+            now.made |= bit(pack)
+            now.ours |= bit(pack)
+        }
     }
+    let end_of_packs = h.packs()
+    try pack_on(mut h, mut now, piece, end_of_packs, 0)
 }
 
 fn served<H: Host>(h: mut H, now: mut Now, pack: usize, answer: Answer) ! Error {
@@ -498,7 +523,8 @@ fn served<H: Host>(h: mut H, now: mut Now, pack: usize, answer: Answer) ! Error 
     now.asked &= ~bit(pack)
     now.served &= ~bit(pack)
     if now.waits == 0 {
-        begin(mut h, mut now)
+        // Nothing else is under way.
+        try make(mut h, mut now)
     }
 }
 
@@ -506,7 +532,8 @@ fn ready<H: Host>(h: mut H, now: mut Now) {
     now.over = 1
     now.waits = 0
     h.rest()
-    if let err(_) = h.ask(Ask.Delete(SOURCE), now.number(GONE, 0)) { now.over = 1 }
+    // If they were all there, so is nothing else.
+    if now.whole != 0 or not h.keeps() { clear(mut h, now) }
     h.say("Newer textures are ready for players on older versions")
 }
 
@@ -570,7 +597,7 @@ fn look_at<H: Host>(h: mut H, now: mut Now) ! Error {
 // A server that forgets, drops calls, and has files, a client of Minecraft's and packs of its own making.
 struct Pretend {
     remembers: bool = true
-    kept: Map<String, u64> = Map<String, u64>()
+    kept: List<u64> = List<u64>()
     files: Map<String, List<u8>> = Map<String, List<u8>>()
     /// What was asked for in the calls so far, and in this one, which counts only if the call comes through.
     asked: List<(Ask, u32)> = List<(Ask, u32)>()
@@ -581,6 +608,7 @@ struct Pretend {
     serves: List<usize> = List<usize>()
     count: usize = 0
     names: List<String> = List<String>()
+    source: List<u8> = List<u8>()
     /// The calls that are dropped, by their number, and those that ask for more bytes than this to be written.
     drops: List<usize> = List<usize>()
     most: usize = 1 << 30
@@ -589,6 +617,8 @@ struct Pretend {
     faults: List<usize> = List<usize>()
     fetches: usize = 0
     reads: usize = 0
+    bytes: usize = 0
+    largest: usize = 0
     /// The ticks in which nothing that was asked for gets done.
     stands_still: (usize, usize) = (0, 0)
     /// What the web server says to the first so many fetches instead of the part: 0 for no answer at all.
@@ -596,27 +626,28 @@ struct Pretend {
     with: i32 = 0
 }
 
-const PARTS: usize = 11
-const PART: usize = 100000
-const CHANGES: usize = 60
-const CHANGED: usize = 1000
+// How many bytes a part gives of what the changed files are made from.
+const ORIGINAL: usize = 1000
+// How much room a changed file takes.
+const CHANGE: usize = 100
 
-fn pretend_part(part: usize) -> List<u8> {
+// What all packs are made of here, in the recipe's own pieces.
+fn pretend_source() -> List<u8> {
     var out = List<u8>()
-    for i in 0usize..PART { out.push(u8.wrap(i * 7 + i / 251 + part)) }
+    for i in 0usize..recipe().pieces.map(|p| p.len).sum() { out.push(u8.wrap(i * 7 + i / 251)) }
     return out
 }
 
-fn pretend_change(at: usize) -> List<u8> {
+fn pretend_originals(part: usize) -> List<u8> {
     var out = List<u8>()
-    for i in 0usize..CHANGED { out.push(u8.wrap(i * 3 + at)) }
+    for i in 0usize..ORIGINAL { out.push(u8.wrap(i * 3 + part)) }
     return out
 }
 
 impl Host for Pretend {
     fn keeps(self) -> bool { return self.remembers }
-    fn recall(self, key: str) -> u64 { return if self.remembers { self.kept.get(key) ?? 0 } else { 0 } }
-    fn remember(mut self, key: str, value: u64) { self.kept.insert(String(key), value) }
+    fn recall(self) -> List<u64> { return if self.remembers { self.kept.copy() } else { [] } }
+    fn remember(mut self, numbers: List<u64>) { self.kept = numbers.copy() }
     fn ask(mut self, what: own Ask, number: u32) ! Error { self.now.push((what, number)) }
     fn withdraw(mut self, pack: usize) { self.serves = self.serves.filter(|p| p != pack) }
     fn say(mut self, line: String) { self.log.push(line.copy()) }
@@ -624,25 +655,42 @@ impl Host for Pretend {
     fn rest(mut self) { self.looks = false }
     fn packs(self) -> usize { return self.count }
     fn sha1(self, pack: usize) -> String { return self.names[pack].copy() }
-    fn parts(self) -> usize { return PARTS }
-    fn take(self, part: usize, body: List<u8>) -> List<u8> ! Error {
-        assert(body == pretend_part(part))
-        return body.copy()
+    fn parts(self) -> usize { return recipe().parts.len() }
+    fn take(self, part: usize, body: List<u8>) -> Taken ! Error {
+        assert(body == pretend_originals(part))
+        let (piece, first, source) = self.share(part, recipe().pieces.map(|p| p.parts))
+        return Taken { piece: piece, first: first, source: source, originals: body.copy() }
     }
-    fn change(self, from: usize, room: usize, source: List<u8>) -> (List<u8>, usize?) ! Error {
-        // Everything before is there, and nothing twice.
-        assert(source.len() == PARTS * PART + from * CHANGED)
-        var out = List<u8>()
-        var i = from
-        while i < CHANGES and (i == from or (i - from) * 100 < room) {
-            out.extend(pretend_change(i))
-            i += 1
+    fn change(self, from: usize, room: usize, originals: List<u8>) -> Changed ! Error {
+        // All of them are there, and none twice.
+        assert(originals.len() == self.parts() * ORIGINAL)
+        let counts = recipe().pieces.map(|p| p.changed)
+        let (piece, first, bytes) = self.share(from, counts)
+        var out = Changed { piece: piece, first: first, source: bytes, next: none, room: room.saturating_sub(CHANGE) }
+        for i in from + 1..counts.sum() {
+            let (at, _, more) = self.share(i, counts)
+            if at != piece or out.room == 0 {
+                out.next = some(i)
+                break
+            }
+            out.source.extend(more)
+            out.room = out.room.saturating_sub(CHANGE)
         }
-        return (out, if i < CHANGES { some(i) } else { none })
+        return out
     }
 }
 
 impl Pretend {
+    // What number `n` of the parts, or of the changed files, gives of the source: each the same share of its piece.
+    fn share(self, n: usize, counts: List<usize>) -> (usize, bool, List<u8>) {
+        let (piece, first) = whose(n, counts)
+        let sizes = recipe().pieces.map(|p| p.len)
+        let before = sizes[..piece].sum()
+        let nth = n - counts[..piece].sum()
+        let (from, to) = (sizes[piece] * nth / counts[piece], sizes[piece] * (nth + 1) / counts[piece])
+        return (piece, first, self.source[before + from..before + to])
+    }
+
     // The SHA-1 of a pack's file, if there is one.
     fn hash_of(self, pack: usize) -> String? {
         let bytes = self.files.find(path_of(self.names[pack])) else return none
@@ -659,7 +707,10 @@ impl Pretend {
             },
             Read(path) => {
                 self.reads += 1
-                return if let bytes = self.files.find(path) { Answer { ok: true, data: bytes.copy() } } else { Answer { error: "it isn't there" } }
+                let bytes = self.files.find(path)?.copy() else return Answer { error: "it isn't there" }
+                self.bytes += bytes.len()
+                self.largest = self.largest.max(bytes.len())
+                return Answer { ok: true, data: bytes }
             },
             Write(path, bytes) => self.files.insert(path.copy(), bytes.copy()),
             Append(path, bytes) => {
@@ -671,7 +722,7 @@ impl Pretend {
                 if self.fetches <= self.refuses {
                     return if self.with == 0 { Answer { error: "nobody answers" } } else { Answer { ok: true, status: self.with } }
                 }
-                return Answer { ok: true, status: 206, data: pretend_part(part) }
+                return Answer { ok: true, status: 206, data: pretend_originals(part) }
             },
             Serve(pack) => {
                 let hash = self.hash_of(pack) else return Answer { error: "it isn't there" }
@@ -694,7 +745,7 @@ impl Pretend {
             }
         }
         if self.drops.contains(self.calls - 1) or bytes > self.most {
-            self.faults.push(usize.wrap(before.kept.get("textures_looks") ?? 0))
+            self.faults.push(if before.kept.is_empty() { 0 } else { usize.wrap(before.kept[12]) })
             self.kept = before.kept
             self.log = before.log
             self.serves = before.serves
@@ -757,12 +808,9 @@ impl Pretend {
 
 // The first `packs` packs, made of what `Pretend` has.
 fn pretend(packs: usize) -> Pretend ! Error {
-    var source = List<u8>()
-    for i in 0usize..PARTS { source.extend(pretend_part(i)) }
-    for i in 0usize..CHANGES { source.extend(pretend_change(i)) }
     let r = recipe()
-    var out = Pretend { count: packs }
-    for i in 0usize..packs { out.names.push(hex(sha1(try r.whole(i, source)))) }
+    var out = Pretend { count: packs, source: pretend_source() }
+    for i in 0usize..packs { out.names.push(hex(sha1(try r.whole(i, out.source)))) }
     return out
 }
 
@@ -771,8 +819,8 @@ fn all_packs_are_made_in_few_steps() ! Error {
     var h = try pretend(recipe().packs())
     h.starts()
     let ticks = h.runs(1000)
-    println("{h.count} packs in {ticks} ticks, {h.reads} reads")
-    assert(h.finished() and h.fetches == PARTS and h.log.len() == 2usize)
+    println("{h.count} packs in {ticks} ticks, {h.reads} reads, {h.bytes} bytes read, {h.largest} at most in a step")
+    assert(h.finished() and h.fetches == h.parts() and h.log.len() == 2usize)
     assert(ticks <= 70, "{ticks} ticks")
 }
 
@@ -783,7 +831,7 @@ fn a_step_that_is_dropped_is_taken_again() ! Error {
     h.starts()
     _ = h.runs(1000)
     let calls = h.calls
-    assert(h.finished() and calls > PARTS)
+    assert(h.finished() and calls > h.parts())
     for first in 0usize..calls {
         for many in [1usize, 2] {
             h = fresh.copy()
@@ -867,7 +915,6 @@ fn a_later_start_only_makes_what_is_missing_or_damaged() ! Error {
     _ = h.runs(1000)
     let (fetches, calls) = (h.fetches, h.calls)
     h.serves = []
-    h.files.insert(String("textures/half.bin"), [1])
     h.files.insert(String("textures/0123456789012345678901234567890123456789.zip"), [1])
     h.starts()
     assert(h.runs(1000) <= 20 and h.finished() and h.fetches == fetches and h.calls < calls + 10)
@@ -878,7 +925,25 @@ fn a_later_start_only_makes_what_is_missing_or_damaged() ! Error {
     h.log = []
     h.starts()
     _ = h.runs(1000)
-    assert(h.finished() and h.fetches == fetches + PARTS and h.log.len() == 3usize and h.log[1].contains(h.names[0]), "{h.log}")
+    assert(h.finished() and h.fetches == fetches + h.parts() and h.log.len() == 3usize and h.log[1].contains(h.names[0]), "{h.log}")
+}
+
+@test
+fn packs_a_server_stopped_in_the_middle_of_are_made_again() ! Error {
+    var h = try pretend(3)
+    h.starts()
+    _ = h.runs(1000)
+    let fetches = h.fetches
+    for left in ["textures/source-3.bin", "textures/half.bin"] {
+        // They look whole, but nothing says they are.
+        h.files.insert(String(left), [1])
+        h.serves = []
+        h.log = []
+        h.starts()
+        _ = h.runs(1000)
+        assert(h.finished() and h.log.len() == 2usize, "{h.log}")
+    }
+    assert(h.fetches == fetches + h.parts() * 2)
 }
 
 @test
@@ -913,10 +978,12 @@ fn a_fetch_that_fails_is_tried_again_for_a_while() ! Error {
 }
 
 @test
-fn every_number_says_its_run_step_and_place() ! Error {
+fn every_number_says_its_run_step_and_place() {
     let r = recipe()
-    assert(r.packs() <= 64 and all(64) == u64.MAX and all(2) == 3)
-    for i in 0usize..r.packs() { assert((try r.files_in(i)) * 2 <= UNITS * UNIT) }
-    let n = Now { run: 18 }.number(PACKING, 63 * UNITS + UNITS - 1)
+    assert(r.packs() <= PACKS and all(64) == u64.MAX and all(2) == 3)
+    for i in 0usize..r.packs() { assert(r.files_in(i) <= UNITS * UNIT) }
+    // The last number is that of the list that closes a pack.
+    assert(((r.ours() + 1) * PACKS + PACKS - 1) * UNITS + UNITS - 1 <= 0xFFFF)
+    let n = Now { run: 18 }.number(PACKING, 0xFFFF)
     assert(n & 0xFF000000 == STEP and (n >> 20) & 0xF == 2 and (n >> 16) & 0xF == PACKING and n & 0xFFFF == 65535)
 }

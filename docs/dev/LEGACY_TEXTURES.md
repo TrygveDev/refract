@@ -342,15 +342,15 @@ of asynchronous steps, one a call, because a call has 10 ms and keeps nothing in
 `engine/textures/making.calx`, which knows nothing of Calcite, so a test can play the server. `plugin/textures.calx` is its hands:
 
 1. Look in `plugins/refract/files/textures`, have every pack there served, and delete what an older Refract left. If none is missing, that is all.
-2. Fetch each part, compare its SHA-256, take the textures out and compare each one's CRC.
+2. Fetch each part, compare its SHA-256 and take the textures out.
 3. Change the files that need it.
-4. Make each pack that is missing (`engine/textures/recipe.calx`), as many files and packs a step as there is room for. The
+4. Make the packs that are missing (`engine/textures/recipe.calx`), all side by side, as many files a step as there is room for. The
    recipe is fixed, so every server makes the same bytes, and the SHA-1 can be in the engine.
-5. Have each pack served as soon as it is whole. Calcite takes a copy and its SHA-1, which has to be the engine's. One that is damaged, or was never
-   finished because the server stopped, is deleted and made again, by itself.
+5. Have each pack served as soon as it is whole. Calcite takes a copy and its SHA-1, which has to be the engine's. One that is damaged is deleted and made again, by itself. If
+   the server stops while they are made, the next start sees it by what is left beside them, and makes them all again.
 
-Calcite does what a call asks for one after the other, and hands over the answers at the next tick. So a step asks for everything at once, to add to a pack and to read
-the source for the next step, and each step takes one tick. All thirty packs take 45 steps. Up to 0.2.0 it was 368, which is where the 18 seconds came from.
+Calcite does what a call asks for one after the other, and hands over the answers at the next tick. So a step asks for everything at once, to add to the packs and to read
+what the next step needs, and each step takes one tick. All thirty packs take @TICKS@ steps. Up to 0.2.0 it was 368, which is where the 18 seconds came from.
 
 Whatever can't be mended ends the chain with one line in the log, and the next start begins again. That
 includes a server that ignores the `Range` and answers 200 with the whole file: it is not read. A fetch that gets no answer, or a 429 or 5xx, is tried
@@ -366,9 +366,10 @@ made before stays. An answer that comes twice is used once, because its number i
 ends the chain with a line in the log, and the next start of the server tries again. A server nobody has joined stops its tasks after a minute (`pause-when-empty-seconds`), the one that looks
 too. Then a lost step waits until somebody joins.
 
-**What fills a step.** Each reads the source, 841 KB, and writes up to about as much. The plugin kit went through those bytes one at a time, twice, which took 1.8 to 6.1 ms of the
-processor on GitHub's machines (run 51020346176) and sent one step over the 10 ms (run 51025400464). Since [Calcite #1491](https://github.com/ellipog/calcite/pull/1491) it copies them in one go. That is in the
-kit, so it holds on any Calcite that loads the plugin. The work itself is counted in loop turns (`ROOM` in `making.calx`), some 130,000 a step.
+**What fills a step.** What the packs are made of, 851 KB, is in eleven pieces of at most 84 KB, each a file. In every pack the files lie in the same order as in the pieces, so a step
+reads one piece and adds what is in it to all of the packs. The changed files are made from 35 KB of their own. So nothing is read over and over: all steps together read @READ@.
+Until 22 December each step read everything, which took a millisecond of the processor on GitHub's machines before any work was done, and up to 0.2.0, when the plugin kit still went through the bytes one at a time, 1.8 to 6.1
+([Calcite #1491](https://github.com/ellipog/calcite/pull/1491) mended that). The work itself is counted in loop turns (`ROOM` in `making.calx`), some 200,000 a step.
 
 **Making a pack.** Most files are copied as they lie in Mojang's file, still packed. The rest need work:
 

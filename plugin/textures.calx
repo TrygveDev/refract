@@ -8,20 +8,22 @@
 /// get the usual stand-ins until the packs are there.
 module textures
 
-import calcite.{AbiError, AsyncOp, CAP_FILES, CAP_NET_HTTP, CAP_PERSISTENCE, Connection, FEATURE_ASYNC_IO, GlobalCtx, LOG_LEVEL_INFO, LOG_LEVEL_WARN, NetCtx, STATUS_DENIED, Task}
-import calcite.kit.{FileOp, PackSource, Request, TaskOn, cancel_task, file, http, input, publish_pack, recall, remember, result, schedule, u64_le}
+import calcite.{AbiError, AsyncOp, CAP_FILES, CAP_NET_HTTP, CAP_PERSISTENCE, Connection, DATA_OWNER_GLOBAL, FEATURE_ASYNC_IO, GlobalCtx, LIFETIME_SESSION, LOG_LEVEL_INFO, LOG_LEVEL_WARN, NetCtx, STATUS_DENIED, Task}
+import calcite.kit.{FileOp, PackSource, Request, TaskOn, cancel_task, compound, file, from_bytes, http, input, publish_pack, recall, remember, result, schedule, to_bytes, u64_le}
 import refract.settings.{Settings}
 import refract.steps.s777_778.packs.{setting_for}
 import refract.textures.looks.{Pack, pack_for, packs}
 import refract.textures.making
 import refract.textures.making.{Answer, Ask, FOLDER, Host, path_of}
-import refract.textures.recipe.{Part, recipe}
+import refract.textures.recipe.{Changed, Part, Taken, recipe}
+import std.nbt.{Tag}
 
 /// The callback number of `watch`, and how many ticks lie between two looks.
 pub const WATCH: u32 = 0x55000000
 const LOOK_EVERY: u32 = 20
-/// Where the task that looks is remembered.
+/// Where the task that looks is remembered, and how far the packs are.
 const LOOKS: str = "textures_task"
+const MAKING: str = "textures_making"
 
 struct Server {
     g: GlobalCtx
@@ -43,12 +45,19 @@ impl Host for Server {
         return self.remembers
     }
 
-    fn recall(self, key: str) -> u64 {
-        return if self.remembers { recall(self.g.token, String(key)) ?? 0 } else { 0 }
+    fn recall(self) -> List<u64> {
+        if not self.remembers { return [] }
+        let ok(kept) = self.g.data_read(DATA_OWNER_GLOBAL, 0, LIFETIME_SESSION, String(MAKING)) else return []
+        let ok(tag) = from_bytes(kept) else return []
+        let ok(fields) = compound(tag) else return []
+        if let Tag.LongArray(numbers) = fields.find(String("v")) { return numbers.map(|n| u64.wrap(n)) }
+        return []
     }
 
-    fn remember(mut self, key: str, value: u64) {
-        if let err(_) = remember(self.g.token, String(key), value) { return }
+    fn remember(mut self, numbers: List<u64>) {
+        var m = LinkedMap<String, Tag>()
+        m.insert(String("v"), Tag.LongArray(numbers.map(|n| i64.wrap(n))))
+        if let err(_) = self.g.data_write(DATA_OWNER_GLOBAL, 0, LIFETIME_SESSION, String(MAKING), to_bytes(Tag.Compound(m))) { return }
     }
 
     fn ask(mut self, what: own Ask, number: u32) ! Error {
@@ -75,7 +84,7 @@ impl Host for Server {
 
     fn rest(mut self) {
         // One that is gone already is as good.
-        if let err(_) = cancel_task(self.g, Task { raw: self.recall(LOOKS) }) { return }
+        if let err(_) = cancel_task(self.g, Task { raw: recall(self.g.token, String(LOOKS)) ?? 0 }) { return }
     }
 
     fn packs(self) -> usize {
@@ -90,12 +99,12 @@ impl Host for Server {
         return recipe().parts.len()
     }
 
-    fn take(self, part: usize, body: List<u8>) -> List<u8> ! Error {
+    fn take(self, part: usize, body: List<u8>) -> Taken ! Error {
         return try recipe().take(part, body)
     }
 
-    fn change(self, from: usize, room: usize, source: List<u8>) -> (List<u8>, usize?) ! Error {
-        return try recipe().change(from, room, source)
+    fn change(self, from: usize, room: usize, originals: List<u8>) -> Changed ! Error {
+        return try recipe().change(from, room, originals)
     }
 }
 
@@ -146,7 +155,7 @@ pub fn start(g: GlobalCtx, settings: Settings) ! AbiError {
     making.start(mut s)
     if s.remembers {
         // Over and over, not one at a time: a look can be skipped too.
-        s.remember(LOOKS, (try schedule(g, TaskOn.Global, LOOK_EVERY, LOOK_EVERY, WATCH, [])).raw)
+        try remember(g.token, String(LOOKS), (try schedule(g, TaskOn.Global, LOOK_EVERY, LOOK_EVERY, WATCH, [])).raw)
     }
 }
 

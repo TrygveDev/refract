@@ -414,7 +414,7 @@ async function joinWithPack (bot) {
   await joined
 }
 
-const TIGHT = `${fs.readFileSync(path.join(repoRoot(), 'plugin', 'capabilities.toml'), 'utf8')}tick-budget-ms = 2\nframe-budget-ms = 20\n`
+const TIGHT = `${fs.readFileSync(path.join(repoRoot(), 'plugin', 'capabilities.toml'), 'utf8')}tick-budget-ms = 1\nframe-budget-ms = 10\n`
 
 /** Keeps every core busy eight times over until it is stopped. */
 function keepBusy () {
@@ -429,7 +429,7 @@ function keepBusy () {
  * - `empty`: nobody joins until the server has stopped its ticks, as it does after a minute with nobody on.
  * - `busy`: the machine has far more to do than it can from before the start until the packs are ready, so
  *   Calcite drops calls of the plugin that take too long. For a machine of its own, not for anyone's desk.
- * - `tight`: the plugin has 2 ms of a tick instead of 10, as if the server were five times as slow.
+ * - `tight`: the plugin has 1 ms of a tick instead of 10, as if the server were ten times as slow.
  */
 export async function runFirstStart ({ when, protocols, task, plugin, calcite, logDir, log }) {
   const { backend: port } = portsFor(task)
