@@ -56,6 +56,9 @@ function dressedItem ([item, id, old, other], protocol, usual) {
   return protocol < 768 ? `${base} ${14000000 + id}` : `${base} minecraft:${item}`
 }
 
+// A server that is up, whether it started or took over from another process.
+const UP = /Done \([\d.]+s\)!|Took over (\d+|no) players?/
+
 // The clients whose packs have blocks.
 const WITH_BLOCKS = [47, 754]
 
@@ -228,13 +231,84 @@ export async function runFresh ({ protocols, task, plugin, calcite, logDir, log 
   return report
 }
 
-async function dropIn ({ protocol, port, backend, packs, logDir, log }) {
-  const username = `Fresh${protocol}`
+/**
+ * A server whose packs outlive it: the players of `protocols` join it as it is, after a `restart` with
+ * nobody on, after one with a player of an older version on, and after a stop and a start. Each time
+ * each is offered its pack and gets it. On Linux and macOS the first of the restarts is a hot one,
+ * where a new process takes over from the old. The textures are fetched only once.
+ */
+export async function runRestarts ({ protocols, task, plugin, calcite, logDir, log }) {
+  const { backend: port } = portsFor(task)
+  fs.mkdirSync(logDir, { recursive: true })
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'refract-restarts-'))
+  const packs = JSON.parse(fs.readFileSync(path.join(repoRoot(), 'tools', 'textures', 'made.json'))).packs
+  const report = { ok: false, problems: [], runs: [], took: {} }
+  const start = (name, options) => startCalcite({ port, calcite, dir, keep: true, pluginConfig: 'newer_textures_1_8 = true\n', copyLogTo: path.join(logDir, `${name}.log`), ...options })
+  const count = (backend, line) => backend.proc.lines.filter(l => line.test(l)).length
+  const READY = /Newer textures are ready/
+  // The old process lives on for a few seconds, and once ended it has taken the packs with it.
+  const LET_GO = /so this one (lets go|sends its players there)/
+  const inPlace = process.platform !== 'win32'
+  const round = async (when, backend, ready) => {
+    const began = Date.now()
+    if (!await until(ready, READY_WITHIN)) throw new Error(`${when}: the server or its packs did not come`)
+    report.took[when] = Date.now() - began
+    await sleep(3000)
+    const at = report.runs.length
+    const waiting = [...protocols]
+    const next = async () => {
+      while (waiting.length) {
+        const run = await dropIn({ protocol: waiting.shift(), port, backend, packs, logDir, log, name: `R${at}v`, on18: true })
+        report.runs.push({ ...run, answer: `${when}: ${run.answer}` })
+      }
+    }
+    await Promise.all([next(), next(), next()])
+  }
+  /** Types `restart`, and gives what is true once a new process has the server and its packs. */
+  const restart = (backend) => {
+    const [done, ready, gone] = [UP, READY, LET_GO].map(line => count(backend, line))
+    backend.command('restart')
+    return () => count(backend, UP) > done && count(backend, READY) > ready && (!inPlace || count(backend, LET_GO) > gone)
+  }
+  try {
+    let backend = await start('first', { plugin })
+    try {
+      await round('first start', backend, () => count(backend, READY) > 0)
+      await round('restart', backend, restart(backend))
+      const stays = new MineflayerDriver({ port, protocol: 754, username: 'Stays', trace: path.join(logDir, 'stays.txt'), report: { parseErrors: [], handlerErrors: [] }, log })
+      await stays.connect(45000)
+      await round('restart with a player on', backend, restart(backend))
+      await stays.quit()
+      report.hot = count(backend, LET_GO)
+      if (count(backend, /RESTART FAILED|Restart failed/)) report.problems.push('a restart failed')
+      if (inPlace && report.hot !== 2) report.problems.push(`${report.hot} of 2 restarts were hot`)
+      if (count(backend, /Fetching the textures/) !== 1) report.problems.push('the textures were fetched again')
+    } finally {
+      await backend.stop()
+    }
+    backend = await start('second')
+    try {
+      await round('stop and start', backend, () => count(backend, READY) > 0)
+      if (count(backend, /Fetching the textures/)) report.problems.push('the textures were fetched again after a stop')
+    } finally {
+      await backend.stop()
+    }
+  } catch (e) {
+    report.problems.push(e.stack)
+  } finally {
+    await removeDir(dir)
+  }
+  report.ok = report.problems.length === 0 && report.runs.length === 4 * protocols.length && report.runs.every(r => r.problems.length === 0)
+  return report
+}
+
+async function dropIn ({ protocol, port, backend, packs, logDir, log, name = 'Fresh', on18 = false }) {
+  const username = `${name}${protocol}`
   // The textures on 1.8 are off until the server's owner turns them on (docs/dev/LEGACY_TEXTURES.md).
-  const pack = protocol === 47 ? undefined : packs.find(p => p.protocols.includes(protocol))
+  const pack = protocol === 47 && !on18 ? undefined : packs.find(p => p.protocols.includes(protocol))
   const report = { protocol, answer: `${gameVersionOf(protocol)}, ${pack ? 'has a pack' : 'has none'}`, problems: [], parseErrors: [], handlerErrors: [], offers: 0 }
   const modern = protocol > 775
-  const client = new (modern ? ModernDriver : MineflayerDriver)({ port, protocol, username, trace: path.join(logDir, `${protocol}.txt`), report, log })
+  const client = new (modern ? ModernDriver : MineflayerDriver)({ port, protocol, username, trace: path.join(logDir, `${name === 'Fresh' ? '' : name}${protocol}.txt`), report, log })
   const offered = async offer => {
     report.offers++
     try {
@@ -276,8 +350,9 @@ async function dropIn ({ protocol, port, backend, packs, logDir, log }) {
     report.shard = look()
     const [item, id] = ITEMS.find(([item]) => item === 'amethyst_shard')
     const dressed = protocol < 768 ? ` ${14000000 + id}` : ` minecraft:${item}`
-    const isMissing = !!pack && !report.shard?.startsWith(item)
-    if (!report.shard || (isMissing && !report.shard.endsWith(dressed)) || (!pack && report.shard.includes(' '))) report.problems.push(`${item} shows as ${report.shard}`)
+    // 1.8 has no look for it, with the pack or without.
+    const isMissing = !!pack && protocol !== 47 && !report.shard?.startsWith(item)
+    if (!report.shard || (isMissing && !report.shard.endsWith(dressed)) || ((!pack || protocol === 47) && report.shard.includes(' '))) report.problems.push(`${item} shows as ${report.shard}`)
     client.alive()
     report.problems.push(...faultLines(backend.proc.lines, username), ...report.parseErrors.map(e => `parse error: ${JSON.stringify(e)}`), ...report.handlerErrors.map(e => `handler: ${JSON.stringify(e)}`))
   } catch (e) {
