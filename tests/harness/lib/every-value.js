@@ -81,9 +81,21 @@ const WRITTEN_AT = [
   [/bees\[\]|entityData|nbtData/, () => [t.comp({ a: t.int(1) }), t.comp({})]]
 ]
 
+/** What a server only sends some of, though the newest game reads more: packet, place and values, plain one first. */
+const ONLY = [
+  // The hotbar.
+  ['held_item_slot', /^slot$/, () => [1, 0, 2, 3, 4, 5, 6, 7, 8]],
+  // The columns of a horse's chest. The widest is a llama's.
+  ['open_horse_window', /^nbSlots$/, () => [1, 0, 2, 3, 4, 5]],
+  // `StonecutterRecipe`: its display is the stack it makes.
+  ['declare_recipes', /^stoneCutterRecipes\[\]\.slotDisplay\.type$/, v => [[...registry('slot_display', v.protocol)].find(([, name]) => /item_stack$/.test(name))[0]]]
+]
+
 /** Every value to try at a place, plain one first, or null for the schema's own. */
 export function valuesAt (version, packet) {
   return (path, type) => {
+    const only = ONLY.find(([name, where]) => name === packet && where.test(path))
+    if (only) return only[2](version)
     const component = /<([a-z_/]+)>[^<]*$/.exec(path)?.[1]
     const at = /[nN]bt$/.test(type) && WRITTEN_AT.find(([where]) => where.test(path))
     if (at) return at[1]()
@@ -97,8 +109,8 @@ export function valuesAt (version, packet) {
       // Blocks, items and sounds have sweeps of their own, so some of each, the newest among them.
       const every = Math.max(1, Math.floor(list.all.length / 120))
       const some = list.all.filter((_, i) => i % every === 0 || i === list.all.length - 1).map(e => e[0])
-      // Number 0 is air among items, and a stack in another can't be of it.
-      return meaning === 'reg:item' ? [1, ...some.filter(i => i !== 1)] : some
+      // Number 0 is air among items. A stack in another can't be of it, and no recipe makes it.
+      return meaning !== 'reg:item' ? some : [1, ...some.filter(i => i !== 1 && (i || !/result/.test(path)))]
     }
     // Nobody wrote down what this number is. If it has a list, the newest game says where that ends.
     if (['varint', 'i8', 'u8'].includes(type) || type === 'holder') return [1, 0, ...Array.from({ length: 78 }, (_, i) => i + 2)]
