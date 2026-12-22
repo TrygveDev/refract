@@ -99,7 +99,6 @@ packets. What is left:
 - **A click on a slow connection shows its result, then the old picture, then the result again**: for every stack up to 1.16.5, and
   for one with components from 1.17 on. Nothing is lost. The server can't check what such a client says it shows, and sends it all again.
   *Measured* with `fast-clicks` at 100 ms each way. Calcite is to get a switch to compare by item and count alone.
-- *Suspected*: renaming an item that has a stand-in's name in the anvil.
 
 ### Entities
 
@@ -156,7 +155,7 @@ out. All *read in the client's files* unless it says otherwise.
 - **The log shows a lost packet only once per connection.** One line for each new kind in a server run would tell an owner more. Start:
   `plugin/refract_plugin.calx` and `plugin/debug.calx`.
 - **The audit of meanings** on the branch `audit/semantics` compares what a packet's values mean in each version. It needs its
-  coverage map, tests and a CI step. Leads it has not followed: statistics, map colours, `craft_progress_bar`, types of command
+  coverage map, tests and a CI step. Leads it has not followed: map colours, `craft_progress_bar`, types of command
   arguments, the `MC|*` channels in `s340_393`, `edit_book` in `s753_754` and `s755_756`, spawns of paintings and orbs, fields
   of the configuration and login, and biomes with a particle the client lacks.
 - **Reading our packets with the client's own code**: `harness/client-decode` has the Java half, never compiled. Missing: the script
