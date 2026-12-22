@@ -32,8 +32,12 @@ export default {
     const walk = async (how, block, pos) => {
       await home()
       if (pos === IN_THE_WAY) await server.setBlock(BEHIND, 'stone')
-      const seen = await ctx.put(pos, block)
+      const before = client.block(pos)?.state
+      await ctx.put(pos, block)
+      await ctx.until(() => client.block(pos)?.state !== before, 1000)
+      const shown = client.block(pos)?.name
       const start = Date.now()
+      const moved = client.moved
       // Until past the block, or no further on for half a second.
       let last = { x: -Infinity, at: start }
       await client.walkTo(HOME.x + 4.5, HOME.z + 0.5, () => {
@@ -42,9 +46,9 @@ export default {
         return x > HOME.x + 3.4 || Date.now() - last.at > 500
       }, 3000)
       await ctx.idle(ctx.options.latency ?? 0)
-      const back = client.packets.filter(p => p.at >= start && p.way === 'S>C' && p.name === 'position').length
-      rows.push({ how, block, shown: seen?.name, back })
-      if (back) ctx.problem(`${how} ${block} at ${spot(pos)}, shown as ${seen?.name}: the server put the player back ${back} times`, ctx.packets(/^position/, start, 4))
+      const back = client.moved - moved
+      rows.push({ how, block, shown, back, to: Math.round((client.position().x - HOME.x) * 100) / 100 })
+      if (back) ctx.problem(`${how} ${block} at ${spot(pos)}, shown as ${shown}: the server put the player back ${back} times`)
       await server.setBlock(pos, pos === IN_FLOOR ? 'grass_block' : 'air')
       if (pos === IN_THE_WAY) await server.setBlock(BEHIND, 'air')
       ctx.touched.delete(spot(pos))
@@ -54,6 +58,6 @@ export default {
     await home()
     await server.ask('kill @e[type=minecraft:item]')
     await ctx.compare()
-    return { rows, summary: rows.map(r => `${r.block.replace(/\[.*/, '')} ${r.shown} ${r.back}`).join(', ') }
+    return { rows, summary: rows.map(r => `${r.block.replace(/\[.*/, '')} ${r.shown} ${r.back} (${r.to})`).join(', ') }
   }
 }
