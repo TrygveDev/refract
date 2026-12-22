@@ -567,3 +567,41 @@ fn effects(speed: f64, haste: i32, fatigue: i32) -> (i32, i32) {
     }
     return if speed < 1.0 { (haste, 3) } else { (MOST_HASTE.max(haste), fatigue) }
 }
+
+@test
+fn a_pickaxe_takes_as_long_for_both_sides() {
+    // A copper chest shown as a chest: 15 ticks with an iron pickaxe on the server, 75 on the client.
+    let chest = Pair { server: Dug { hardness: 3.0, tools: 1 | 2 }, client: Dug { hardness: 2.5, tools: 4 } }
+    let iron = tool(String("minecraft:iron_pickaxe"))
+    assert(((chest.factor(iron, 0.0, 1.0) ?? 0.0) - 5.0).abs() < 0.01)
+    // By hand the server takes 300 ticks.
+    assert(((chest.factor(tool(String()), 0.0, 1.0) ?? 0.0) - 0.25).abs() < 0.01)
+    // With haste enough for one click on the server there is nothing to help with.
+    assert(chest.factor(iron, 26.0, 3.0) == none)
+}
+
+@test
+fn a_dig_that_ends_a_little_early_is_left_alone() {
+    let log = Dug { hardness: 2.0, tools: 4 }
+    assert(Pair { server: Dug { hardness: 2.5, tools: 4 }, client: log }.factor(tool(String()), 0.0, 1.0) == none)
+    assert(Pair { server: Dug { hardness: 10.0, tools: 4 }, client: log }.factor(tool(String()), 0.0, 1.0) != none)
+}
+
+@test
+fn haste_and_fatigue_come_close_to_every_speed() {
+    for n in 1..260 {
+        let speed = f64(n) * 0.1
+        let (haste, fatigue) = effects(speed, -1, -1)
+        let v = hurry(haste, fatigue)
+        assert(v >= speed * LATEST and v <= speed / EARLIEST, "{speed} got {v}")
+    }
+    for n in 1..100 {
+        let speed = f64(n) * 0.01
+        let (haste, fatigue) = effects(speed, -1, -1)
+        let v = hurry(haste, fatigue)
+        assert(v >= speed * LATEST and v <= speed / EARLIEST, "{speed} got {v}")
+    }
+    // The server's own effects stay on.
+    let (haste, fatigue) = effects(0.2, 0, 0)
+    assert(haste >= 0 and fatigue >= 0)
+}

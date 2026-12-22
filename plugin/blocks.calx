@@ -119,7 +119,7 @@ fn name_of(stack: List<u8>) -> String {
     let ok(tag) = decode_any(stack, mut at) else return String()
     let Tag.Compound(fields) = tag else return String()
     let Tag.String(id) = fields.find("id") else return String()
-    return id
+    return id.copy()
 }
 
 // The server's ID of the clientbound packet `wanted`.
