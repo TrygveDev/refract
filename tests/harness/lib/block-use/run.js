@@ -79,8 +79,8 @@ class Player {
   }
 
   async join () {
-    const { protocol, port, logDir, report, log } = this
-    const driver = this.driver = new (driverFor(protocol))({ port, protocol, username: this.name, trace: path.join(logDir, `${this.name}.txt`), report, log })
+    const { protocol, port, logDir, traced, report, log } = this
+    const driver = this.driver = new (driverFor(protocol))({ port, protocol, username: this.name, trace: traced ? path.join(logDir, `${this.name}.txt`) : null, report, log })
     const observe = driver.observe
     driver.observe = (name, data) => {
       this.see(name, data)
@@ -316,9 +316,10 @@ async function use (player, { held, blocks }) {
 
 /**
  * Plays `rounds`, `{ kind: 'place' | 'use', … }`, with `players` clients of `protocol`. Returns a
- * map from the case's name to what happened. `facts` has the outlines this version's blocks have.
+ * map from the case's name to what happened. `facts` has the outlines this version's blocks have. `traced`
+ * writes every packet of every player, which is gigabytes for all blocks.
  */
-export async function runBlockUse ({ protocol, rounds, players = 8, plugin, calcite, task, logDir, facts, latency = 0, log = () => {} }) {
+export async function runBlockUse ({ protocol, rounds, players = 8, plugin, calcite, task, logDir, facts, latency = 0, traced = false, log = () => {} }) {
   fs.mkdirSync(logDir, { recursive: true })
   const ports = portsFor(task)
   const report = { protocol, parseErrors: [], handlerErrors: [], faults: [], problems: [], results: {} }
@@ -328,7 +329,7 @@ export async function runBlockUse ({ protocol, rounds, players = 8, plugin, calc
   })
   let relay
   const all = []
-  const watcher = new ModernDriver({ port: backend.port, protocol: 779, username: 'Watcher', trace: path.join(logDir, 'Watcher.txt'), report: { parseErrors: report.parseErrors, handlerErrors: report.handlerErrors }, log })
+  const watcher = new ModernDriver({ port: backend.port, protocol: 779, username: 'Watcher', trace: traced ? path.join(logDir, 'Watcher.txt') : null, report: { parseErrors: report.parseErrors, handlerErrors: report.handlerErrors }, log })
   try {
     const shared = new ServerView(backend, 'Watcher')
     for (const rule of ['spawn_mobs false', 'random_tick_speed 0', 'advance_time false', 'advance_weather false', 'block_drops false', 'entity_drops false']) await shared.order(`gamerule minecraft:${rule}`)
@@ -346,7 +347,7 @@ export async function runBlockUse ({ protocol, rounds, players = 8, plugin, calc
       if (name === 'multi_block_change') for (const n of p.records) own({ x: p.chunkCoordinates.x * 16 + ((n >> 8) & 15), y: p.chunkCoordinates.y * 16 + (n & 15), z: p.chunkCoordinates.z * 16 + ((n >> 4) & 15) })
       return seen.call(watcher, name, p)
     }
-    for (let n = 0; n < players; n++) all.push(new Player({ protocol, port: relay?.port ?? backend.port, logDir, report, log, command: backend.command, watcher, facts, latency, wide }, n))
+    for (let n = 0; n < players; n++) all.push(new Player({ protocol, port: relay?.port ?? backend.port, logDir, report, log, command: backend.command, watcher, facts, latency, traced, wide }, n))
     for (const p of all) await p.join()
     const waiting = [...rounds]
     let done = 0

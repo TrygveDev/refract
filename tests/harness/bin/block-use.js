@@ -23,6 +23,7 @@ What becomes of the blocks is compared with what the same clicks do for a 26.4.1
   --only <regex>       only items and blocks that match
   --players <n>        how many play at once, default 8
   --latency <ms>       play through a relay with this round trip
+  --trace              write every packet of every player to the log folder. Use it with --only
   --plugin <path>      default build/plugin/refract.calcite
   --calcite <exe>      default as in the survival suite
   --log-dir <dir>      default tests/harness/.cache/block-use/<time>`
@@ -31,7 +32,7 @@ run(async () => {
   const { values } = cli(USAGE, {
     task: { type: 'string' }, slot: { type: 'string' }, facts: { type: 'string' }, reference: { type: 'string' }, clients: { type: 'string' },
     what: { type: 'string', default: 'place,water,hand,tools' }, only: { type: 'string', default: '' }, players: { type: 'string', default: '8' },
-    latency: { type: 'string', default: '0' }, plugin: { type: 'string' }, calcite: { type: 'string' }, 'log-dir': { type: 'string' }
+    latency: { type: 'string', default: '0' }, trace: { type: 'boolean', default: false }, plugin: { type: 'string' }, calcite: { type: 'string' }, 'log-dir': { type: 'string' }
   })
   if (!values.facts || !values.reference || !values.clients) throw new Error(USAGE)
   const log = m => process.stderr.write(`[block-use] ${m}\n`)
@@ -61,7 +62,7 @@ run(async () => {
     log(`${gameVersionOf(protocol)}: ${rounds.length} rounds`)
     const report = await runBlockUse({
       protocol, rounds, players: Number(values.players), plugin, calcite: values.calcite, task: taskFrom(values), logDir: path.join(logDir, String(protocol)),
-      facts: readFacts(file), latency: Number(values.latency), log: m => log(`  ${m}`)
+      facts: readFacts(file), latency: Number(values.latency), traced: values.trace, log: m => log(`  ${m}`)
     })
     fs.writeFileSync(path.join(logDir, `${protocol}.json`), JSON.stringify(report))
     for (const p of [...report.problems, ...report.refusedCommands, ...report.faults, ...report.parseErrors.map(e => JSON.stringify(e)), ...report.handlerErrors.map(e => JSON.stringify(e))].slice(0, 20)) log(`  ${p.slice(0, 300)}`)

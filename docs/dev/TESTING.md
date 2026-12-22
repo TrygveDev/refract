@@ -961,7 +961,12 @@ node bin/block-use.js --task <name> --facts <folders> --reference <file> --clien
 node bin/block-use.js --task <name> --facts <folders> --reference <file> --clients 1.8.9,1.12.2,1.16.5
 ```
 
-`--what place`, `water`, `hand` or `tools` plays one part, and `--only <regex>` some blocks. The bots don't guess
+Thirty players (`--players 30`) take about twenty minutes for the first reference, and five to ten for each run after, which only
+tries what did something. A state is told as if the player looked east, since the same block may stand on another side of the
+player from run to run.
+
+`--what place`, `water`, `hand` or `tools` plays one part, and `--only <regex>` some blocks. With `--trace` every
+player's packets are in the log folder. The bots don't guess
 ahead as a client does. Instead each click is checked for the server's word on the two places a client may have
 changed by itself, and a click without it is a block that stays wrong.
 
