@@ -6,7 +6,7 @@
 // the picture (`t.judge`). A fixed wait is left only before a picture for a person to look at, and where the game takes no clicks.
 
 import { inHotbar, inWindow, ofBlock } from './looks.js'
-import { expect, fromMiddle } from './player.js'
+import { expect, fromMiddle, purple } from './player.js'
 
 /** The height of the player's feet there: over the hills of the world, and where 1.16.5 and older still see. */
 export const FEET = 170
@@ -191,7 +191,9 @@ export async function tour (t) {
     server.command(`fill ${t.at([-5, -1, -7])} ${t.at([-2, 3, -6])} minecraft:obsidian`)
     server.command(`fill ${t.at([-4, 0, -6])} ${t.at([-3, 2, -6])} minecraft:nether_portal[axis=x]`)
     await t.stand([-3, 0, -3.5], [-3, 1.2, -6])
-    await t.sleep(500)
+    // A slow machine draws the new blocks late.
+    await t.sees([display.width / 2 + 40, display.height / 2 - 40], purple)
+    await t.sleep(300)
     t.shot('portal')
     display.keyDown('w')
     await t.sleep(900)
@@ -202,6 +204,10 @@ export async function tour (t) {
     // The server is there first. The game hears of this when it is there too, and then still loads the world.
     await t.tell('weather clear', '(Set the weather|The sky clears)', 2000)
     await t.seesGame()
+    // Out of the portal, which else fills the picture.
+    display.keyDown('w')
+    await t.sleep(500)
+    display.keyUp('w')
     await t.sleep(1000)
     t.shot('the Nether')
     await t.stand(PLAYER, [0.5, 1, 10])

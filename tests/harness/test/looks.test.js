@@ -5,7 +5,7 @@ import path from 'node:path'
 import test from 'node:test'
 import { asDrawn, compareLooks, inHotbar, looksOf } from '../lib/real-client/looks.js'
 import { writePng } from '../lib/real-client/picture.js'
-import { edgeOfHotbar, makePlayer, uncovered } from '../lib/real-client/player.js'
+import { edgeOfHotbar, loading, makePlayer, meanOf, purple, uncovered } from '../lib/real-client/player.js'
 import { tour } from '../lib/real-client/tour.js'
 
 const size = { width: 1280, height: 720 }
@@ -146,4 +146,12 @@ test('a window, a menu or a loading screen over the game is seen by the edge of 
   const began = Date.now()
   assert.equal(await player.seesGame(5000), false)
   assert.ok(Date.now() - began < 1000)
+})
+
+test('the loading screen over a menu and a portal are told by their colour', () => {
+  assert.deepEqual(meanOf(String.fromCharCode(10, 20, 30, 20, 40, 60)), [15, 30, 45])
+  // As it is, half gone, and white on 1.14 and 1.15. Then the menu's dirt, and a menu in front of the world.
+  assert.deepEqual([[239, 50, 61], [134, 38, 38], [255, 255, 255], [30, 22, 16], [130, 160, 200]].map(loading), [true, true, true, false, false])
+  // Three places in a portal, then the sky, the grass, and obsidian.
+  assert.deepEqual([[83, 16, 160], [120, 60, 200], [45, 20, 95], [120, 167, 255], [90, 120, 60], [15, 15, 24]].map(purple), [true, true, true, false, false, false])
 })

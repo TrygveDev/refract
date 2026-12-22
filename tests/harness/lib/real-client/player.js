@@ -58,6 +58,16 @@ export function slotPoint (display, screen, slot, { rows = 3 } = {}) {
  */
 export const edgeOfHotbar = ({ width, height }) => ({ x: width / 2 + 89 * GUI_SCALE, y: height - 20 * GUI_SCALE, w: 2 * GUI_SCALE, h: 18 * GUI_SCALE })
 const EDGE = [71, 0].map(grey => String.fromCharCode(grey).repeat(3 * GUI_SCALE)).join('')
+/** The mean red, green and blue of a part of the screen. */
+export function meanOf (part) {
+  const sums = [0, 0, 0]
+  for (let i = 0; i < part.length; i++) sums[i % 3] += part.charCodeAt(i)
+  return sums.map(sum => sum / (part.length / 3))
+}
+/** The loading screen over a menu, also while it goes away: red since 1.16, and white on 1.14 and 1.15. */
+export const loading = ([r, g, b]) => (r > 45 && r > 2 * Math.max(g, b)) || Math.min(r, g, b) > 230
+/** A Nether portal in front of the player. The sky and the grass have more green than red. */
+export const purple = ([r, g, b]) => r > g && b > g
 export const uncovered = (edge) => edge === EDGE.repeat(18 * GUI_SCALE)
 
 /** The point so many interface pixels right of and below the middle of the screen. */
@@ -118,6 +128,15 @@ export function makePlayer ({ client, server, display, shotsDir, report, log, qu
       return true
     },
     seesWindow: (most = 3000) => t.seesGame(most, { covered: true }),
+    /** Waits until 8 by 8 pixels of the screen are as `is` says of their mean colour. A picture that is late is no fault. */
+    async sees ([x, y], is, most = 5000) {
+      const began = Date.now()
+      while (!is(meanOf(display.part(Math.round(x), Math.round(y), 8, 8)))) {
+        if (Date.now() - began > most || lost()) return false
+        await sleep(50)
+      }
+      return true
+    },
     isOut: () => Boolean(lost()),
     client,
     server,

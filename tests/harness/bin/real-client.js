@@ -18,7 +18,7 @@ import { errors, inWords, newTroubles, rawKeys, troubles, withoutSoundEngine, wi
 import { install } from '../lib/real-client/mojang.js'
 import { ANSWERS, BY_CHAT, JOINED, OFFERED_LATE, OWN_SENT, READY, SAYS_IT_FAILED, THINKS_MS, answerPack, expected, itemsOf, ownPack, putInByHand, serveOwn } from '../lib/real-client/packs.js'
 import { onlineChat, startAccount, takesAccount } from '../lib/real-client/account.js'
-import { fromMiddle, makePlayer } from '../lib/real-client/player.js'
+import { fromMiddle, loading, makePlayer } from '../lib/real-client/player.js'
 import { SCENARIOS, sceneFrom } from '../lib/real-client/scenarios.js'
 import { calciteServer, freshServer, vanillaServer, worldOf } from '../lib/real-client/server.js'
 import { MOST, NAMES, meeting, shared, together } from '../lib/real-client/several.js'
@@ -232,7 +232,9 @@ async function session ({ installed, version, kind, options = {}, scenarios, out
       const [began, most, from] = [Date.now(), turn ? 9000 : 5000, gone.at(-1)[0]]
       const reloads = () => client.lines.findIndex((l, i) => i >= from && /Reloading ResourceManager/.test(l))
       if (!turn && await within(1500, () => reloads() >= 0)) await client.waitFor(LOADED, most, reloads()).catch(() => {})
-      await sleep(turn ? most : Math.min(1500, Math.max(0, most - (Date.now() - began))))
+      if (turn) await sleep(most)
+      else await player.sees([2, 2], colour => !loading(colour), Math.max(0, most - (Date.now() - began)))
+      await sleep(300)
       player.shot('the server list')
       gone.at(-1)[1] = client.lines.length
       since = { client: client.lines.length, server: server.lines.length }
