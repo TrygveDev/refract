@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict'
 import test from 'node:test'
 import { aim, middle } from '../lib/block-use/aim.js'
-import { compareUse, differing, metAhead } from '../lib/block-use/compare.js'
+import { compareUse, differing, metAhead, withoutChance } from '../lib/block-use/compare.js'
 import { blocks, placing } from '../lib/block-use/plan.js'
 import { settled, setup, turned } from '../lib/block-use/run.js'
 
@@ -106,4 +106,15 @@ test('a click that met another block, because of the form of a stand-in, says no
   const past = compareUse(reference, { 'use tube_coral_fan|stone': { ...at('east', '3,0,0 4'), changes: { '1,0,0': 'stone' } } })
   assert.deepEqual([past.rows, past.elsewhere], [[], 1])
   assert.equal(compareUse(reference, { 'use tube_coral_fan|stone': at('east', '2,0,0 1') }).counts['nothing happens'], 1)
+})
+
+test('what a fire or a dragon egg does by chance is no difference', () => {
+  const key = 'use oak_stairs|flint_and_steel'
+  const [was, is] = withoutChance(key, { '-1,0,0': 'fire[age=0,up=false]' }, { '-1,0,0': 'fire[age=3,up=false]', '0,0,0': 'air', '0,0,1': 'fire[age=1,up=true]' })
+  assert.deepEqual(was, is)
+  // No fire at all is one.
+  assert.notDeepEqual(...withoutChance(key, { '-1,0,0': 'fire[age=0,up=false]' }, {}))
+  assert.notDeepEqual(...withoutChance(key, { '-1,0,0': 'fire[age=0,up=false]' }, { '-1,0,0': 'stone' }))
+  assert.deepEqual(...withoutChance('use dragon_egg|stone', { '0,0,0': 'air' }, { '0,0,0': 'air', '-2,1,3': 'dragon_egg' }))
+  assert.notDeepEqual(...withoutChance('use dragon_egg|stone', { '0,0,0': 'air' }, {}))
 })

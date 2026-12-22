@@ -359,7 +359,7 @@ export async function runBlockUse ({ protocol, rounds, players = 8, plugin, calc
   const watcher = new ModernDriver({ port: backend.port, protocol: 779, username: 'Watcher', trace: traced ? path.join(logDir, 'Watcher.txt') : null, report: { parseErrors: report.parseErrors, handlerErrors: report.handlerErrors }, log })
   try {
     const shared = new ServerView(backend, 'Watcher')
-    for (const rule of ['spawn_mobs false', 'random_tick_speed 0', 'advance_time false', 'advance_weather false', 'block_drops false', 'entity_drops false']) await shared.order(`gamerule minecraft:${rule}`)
+    for (const rule of ['spawn_mobs false', 'random_tick_speed 0', 'advance_time false', 'advance_weather false', 'tnt_explodes false', 'block_drops false', 'entity_drops false']) await shared.order(`gamerule minecraft:${rule}`)
     await shared.order('time set noon')
     if (latency) relay = await slowRelay({ port: ports.spare[0], target: backend.port, rtt: latency })
     await watcher.connect(60000)

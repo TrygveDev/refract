@@ -8,6 +8,19 @@ const without = o => Object.fromEntries(Object.entries(o ?? {}).filter(([k]) => 
 /** The changes in one order, whichever came first. */
 export const sorted = o => Object.fromEntries(Object.entries(o ?? {}).sort(([a], [b]) => a < b ? -1 : 1))
 
+/**
+ * Two cases' changes without what chance does: how old a fire is and where it goes on to, and where a dragon egg lands.
+ * A fire has to be there for both, and what else changed counts where both have it.
+ */
+export function withoutChance (key, was, is) {
+  const fire = o => Object.values(o).some(s => /^(?:soul_)?fire\b/.test(s))
+  const burning = fire(was) && fire(is)
+  const keep = (o, other) => sorted(Object.fromEntries(Object.entries(o)
+    .filter(([pos, s]) => !(burning && !(pos in other)) && !(key.startsWith('use dragon_egg|') && s === 'dragon_egg'))
+    .map(([pos, s]) => [pos, s.replace(/^fire\[age=\d+/, 'fire[age=0')])))
+  return [keep(was, is), keep(is, was)]
+}
+
 /** The block and the side a click met, or null. */
 export const met = click => click?.hit?.split(' ').slice(0, 2).join(' ') ?? null
 
@@ -53,7 +66,7 @@ export function compareUse (reference, results) {
     if (r.click && want.met && want.met !== metAhead(r)) { elsewhere++; continue }
     const moved = !!r.clicks && 'again' in want && want.again !== met(r.clicks.again)
     if (moved) elsewhere++
-    const [was, is] = [want.changes, r.changes].map(o => sorted(moved ? without(o) : o))
+    const [was, is] = withoutChance(key, ...[want.changes, r.changes].map(o => moved ? without(o) : o ?? {}))
     if (!same(was, is)) {
       const [w, i] = [Object.keys(was), Object.keys(is)]
       const names = o => Object.values(o).map(s => s.replace(/\[.*/, '')).sort()
