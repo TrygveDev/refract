@@ -88,8 +88,8 @@ It uses the compiler `ci` uses. When the machine's own `calx` is another release
 It runs as many at a time as there are processors and memory for, at low priority. On a machine with a queue for long jobs (`REFRACT_QUEUE`, or `cache/orchestrator/heavy.sh` in the reference folder) it takes its turn there by itself when there is much to do, so don't start
 it through the queue.
 
-**How long it takes** (22 December, on a machine with 16 threads that others used too): a fault in the step you work on is found after 1 to 3 seconds; everything a change in `s107_108` reaches, 55 checks with all sweeps, takes 38 seconds after an edit and
-1 second when nothing has changed.
+**How long it takes** (22 December, on a machine with 16 threads that others used too): a fault in the step you work on is found after 1 to 3 seconds. Everything a change in `s107_108` reaches, 67 checks with all sweeps, takes 31 seconds after an edit that
+changes no answer, and 1 second when nothing has changed. One wrong sound number there, which no test looks at, was found by `sounds.js` after 35 seconds. A change that reaches every version takes 7 to 8 minutes the first time.
 
 ## A round of bots
 
