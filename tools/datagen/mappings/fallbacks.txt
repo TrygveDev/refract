@@ -345,6 +345,7 @@ fallback item lantern -> glowstone_dust
 fallback item soul_lantern -> lantern
 fallback item scaffolding -> sugar_cane
 fallback item end_rod -> blaze_rod
+fallback item pointed_dripstone -> flint
 fallback item soul_campfire -> campfire
 fallback item campfire -> blaze_powder
 fallback item barrel | copper_chest | *_copper_chest -> trapped_chest -- two chests side by side take no third
@@ -406,7 +407,8 @@ shape item *_chest_boat -> oak_chest_boat | oak_boat | boat
 shape item *_raft -> oak_boat | boat
 shape item *_chest_raft -> oak_chest_boat | oak_boat | boat
 fallback item music_disc_* -> music_disc_13
-fallback item *_pottery_sherd | *_smithing_template | *_banner_pattern -> brick | paper
+fallback item *_banner_pattern -> globe_banner_pattern | paper -- the loom lets the player put one in
+fallback item *_pottery_sherd | *_smithing_template -> brick | paper
 fallback item *_armor_trim_smithing_template -> paper
 shape item *_horse_armor -> iron_horse_armor | saddle
 fallback item blue_dye -> lapis_lazuli -- the dyes before 1.14
@@ -438,7 +440,7 @@ fallback item tropical_fish_bucket | pufferfish_bucket | salmon_bucket | cod_buc
 fallback item ice_ball -> snowball
 fallback item sweet_berries | glow_berries -> apple
 fallback item suspicious_stew -> mushroom_stew
-fallback item knowledge_book -> book
+fallback item knowledge_book -> enchanted_book
 fallback item debug_stick -> stick
 shape item *_bucket -> bucket
 shape item *_sword -> iron_sword
@@ -491,7 +493,7 @@ fallback item beetroot_seeds | torchflower_seeds | pitcher_pod -> wheat_seeds
 fallback item beetroot_soup -> mushroom_stew
 fallback item chorus_fruit -> apple
 fallback item popped_chorus_fruit -> nether_brick
-fallback item dragon_breath -> glass_bottle
+fallback item dragon_breath -> magenta_dye -- an empty bottle is filled at water
 fallback item elytra -> leather_chestplate -- worn in the chest slot
 fallback item end_crystal -> nether_star
 fallback item shulker_shell -> purple_dye
