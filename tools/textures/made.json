@@ -1,5 +1,5 @@
 {
-  "inputs": "9dd4befcd932e818",
+  "inputs": "56a75f34085554cd",
   "version": "26.4.1",
   "fetched": {"parts":11,"bytes":2087198,"files":2966,"used":462904},
   "pieces": [29891,79994,81556,28248,81406,53616,85206,83086,81802,50718,71920,81782,50708,85015,72534,78621,81266,77124,60580,85852,85735,23675],
@@ -67,7 +67,7 @@
     "tools/textures/states.js": "06b271f91e83452d",
     "tools/textures/tint.js": "e37e47e644051bfa",
     "tools/textures/verify.js": "059d06b4b542cd66",
-    "tools/textures/version.js": "71273e8391db9c1c",
+    "tools/textures/version.js": "784792074064719c",
     "tools/textures/wanted.js": "7eec63d386bf4378",
     "tools/textures/worn.js": "cf0dce031d71d0fd",
     "tools/textures/pack.calx": "06acd49ce4a9fee0",
