@@ -50,10 +50,10 @@ export function calx (root = repoRoot()) {
     ...process.env,
     NO_COLOR: '1',
     CALX_NO_UPDATE_CHECK: '1',
-    // By itself Calx keeps 64 programs, and we have more than 300 files with tests. A folder of our own, because any other
-    // `calx` on the machine would cut the usual one down to that again.
+    // By itself Calx keeps 64 programs, and we have more than 300 files with tests, whose programs take nearly 2 GB for one branch.
+    // A folder of our own, because any other `calx` on the machine would cut the usual one down to that again.
     CALX_CACHE: path.join(sharedRoot(), 'calx-cache'),
-    CALX_CACHE_MB: process.env.CALX_CACHE_MB ?? '4096'
+    CALX_CACHE_MB: process.env.CALX_CACHE_MB ?? '8192'
   }
   const says = (exe) => { const r = spawnSync(exe, ['--version'], { encoding: 'utf8', env }); return r.status === 0 && r.stdout.includes(` ${release.slice(1)} `) }
   if (says('calx')) return { exe: 'calx', env, release }
@@ -65,6 +65,33 @@ export function calx (root = repoRoot()) {
     execFileSync(bash(), [path.join(root, '.github', 'scripts', 'install-calx.sh')], { env: { ...env, CALX_RELEASE: release, CALX_DEST: dest }, stdio: ['ignore', 'ignore', 'inherit'] })
   }
   return { exe, env, release }
+}
+
+/**
+ * The Calcite that `main` asks for, in plugin/get-sdk.sh: `$REFRACT_CALCITE` when that is set, or else built once from its source into
+ * the shared folder, as on GitHub, which takes three minutes. `turn` is asked for before that.
+ */
+export async function calcite ({ log = () => {}, turn = async () => null } = {}) {
+  if (process.env.REFRACT_CALCITE) return process.env.REFRACT_CALCITE
+  const root = repoRoot()
+  const commit = /^COMMIT=([0-9a-f]{40})$/m.exec(fs.readFileSync(path.join(root, 'plugin', 'get-sdk.sh'), 'utf8'))[1]
+  const home = path.join(sharedRoot(), `calcite-${commit}`)
+  const exe = path.join(home, process.platform === 'win32' ? 'calcite.exe' : 'calcite')
+  if (fs.existsSync(exe)) return exe
+  const has = await turn()
+  const mine = `${home}.${process.pid}`
+  try {
+    log(`building Calcite ${commit.slice(0, 8)}, which main asks for, into ${home}`)
+    fs.mkdirSync(mine, { recursive: true })
+    await promisify(execFile)(bash(), ['.github/scripts/get-calcite.sh', 'get', mine.replaceAll('\\', '/')], { cwd: root, env: { ...process.env, COMMIT: commit, RELEASE: '' }, maxBuffer: 2 ** 26 })
+      .catch(e => { throw new Error(`Calcite ${commit.slice(0, 8)} doesn't build here; set REFRACT_CALCITE to one you have:\n${`${e.stdout}\n${e.stderr}`.trim().split('\n').slice(-30).join('\n')}`) })
+    fs.rmSync(path.join(mine, 'calcite.pdb'), { force: true })
+    try { fs.renameSync(mine, home) } catch (e) { if (!fs.existsSync(exe)) throw e }
+    return exe
+  } finally {
+    has?.giveBack()
+    fs.rmSync(mine, { recursive: true, force: true })
+  }
 }
 
 /** The sum of `files` under `root`, by name and content, and of `more`, whatever else the answer hangs on. */
@@ -123,24 +150,21 @@ export async function builtPlugin (calcite, { log = () => {}, turn = async () =>
   }
 }
 
-/** Deletes what nobody has made again for two weeks, once a day. It looks only for what has passed and for plugins, of which it keeps thirty. */
+/**
+ * Deletes what nobody has used for two weeks, once a day, and all but the thirty newest plugins. It looks only for what these programs
+ * have made themselves: names that are a sum.
+ */
 export function tidy (now = Date.now()) {
-  const built = path.join(sharedRoot(), 'built')
-  const plugins = (fs.existsSync(built) ? fs.readdirSync(built) : []).filter(n => /^[0-9a-f]{64}\.calcite/.test(n)).flatMap(name => {
-    const file = path.join(built, name)
-    const at = fs.statSync(file, { throwIfNoEntry: false })
-    return at ? [{ file, at: at.mtimeMs }] : []
-  }).sort((a, b) => b.at - a.at)
-  // One a server has just been told of is among the newest.
-  for (const [i, { file, at }] of plugins.entries()) if (i >= 30 || now - at > 14 * DAY) try { fs.rmSync(file) } catch { /* in use, or another worktree was first */ }
-  const root = path.join(sharedRoot(), 'passed')
-  const stamp = path.join(root, 'tidied')
-  if (!fs.existsSync(root) || (fs.existsSync(stamp) && now - fs.statSync(stamp).mtimeMs < DAY)) return
+  const shared = sharedRoot()
+  const stamp = path.join(shared, 'passed', 'tidied')
+  if (!fs.existsSync(path.dirname(stamp)) || (fs.existsSync(stamp) && now - fs.statSync(stamp).mtimeMs < DAY)) return
   fs.writeFileSync(stamp, '')
-  for (const dir of fs.readdirSync(root).filter(d => /^[0-9a-f]{2}$/.test(d))) {
-    for (const name of fs.readdirSync(path.join(root, dir)).filter(n => /^[0-9a-f]{64}\.json/.test(n))) {
-      const file = path.join(root, dir, name)
-      try { if (now - fs.statSync(file).mtimeMs > 14 * DAY) fs.rmSync(file) } catch { /* another worktree was first */ }
-    }
-  }
+  const drop = (file) => { try { fs.rmSync(file) } catch { /* in use, or another worktree was first */ } }
+  const list = (...parts) => { try { return fs.readdirSync(path.join(shared, ...parts)).map(name => path.join(shared, ...parts, name)) } catch { return [] } }
+  const files = (dir) => fs.readdirSync(dir).filter(n => /^[0-9a-f]{64}(\.|$)/.test(n)).map(n => path.join(dir, n))
+  const at = (file) => fs.statSync(file, { throwIfNoEntry: false })?.mtimeMs ?? now
+  for (const dir of [...list('passed'), ...list('again'), ...list('again', 'inputs')].filter(d => /^[0-9a-f]{2}$/.test(path.basename(d)))) for (const file of files(dir)) if (now - at(file) > 14 * DAY) drop(file)
+  // One a server has just been told of is among the newest.
+  const plugins = fs.existsSync(path.join(shared, 'built')) ? files(path.join(shared, 'built')).sort((a, b) => at(b) - at(a)) : []
+  for (const [i, file] of plugins.entries()) if (i >= 30 || now - at(file) > 14 * DAY) drop(file)
 }

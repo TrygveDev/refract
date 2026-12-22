@@ -379,7 +379,8 @@ jobs:
           [[ "${args[0]}" =~ ^[a-z0-9-]+\.js$ ]] || { echo "::error::bots starts with the name of a program in tests/harness/bin"; exit 1; }
           out="$RUNNER_TEMP/bots"
           mkdir -p "$out"
-          node "tests/harness/bin/${args[0]}" --task bots "${args[@]:1}" --log-dir "$out" --out "$out/report.json" || { echo "::error::${args[*]} failed"; exit 1; }
+          # Ports from 31000 on. Linux hands out those from 32768 on to whoever connects, so a server may find one of them taken.
+          node "tests/harness/bin/${args[0]}" --slot 100 "${args[@]:1}" --log-dir "$out" --out "$out/report.json" || { echo "::error::${args[*]} failed"; exit 1; }
 
       - uses: actions/upload-artifact@v4
         if: always()

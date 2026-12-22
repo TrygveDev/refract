@@ -50,6 +50,9 @@ test('a fault is said once with its versions, and what was not played or known i
   const { ok, lines, counts } = outcome(reports)
   assert.deepEqual([ok, lines, counts], [false, ['dig on 47 340: it stayed', `dig on 47: ${busy}`], '2 versions, 1 stage passed, 2 failed, 1 skipped, 1 with a known fault'])
   assert.deepEqual(outcome([{ ok: true, clients: [report(47, [stage('dig')])] }]), { ok: true, lines: [], counts: '1 version, 1 stage passed' })
+  // One that passed the second time is still a failure, and says so.
+  const again = outcome([{ ok: false, clients: [report(47, [stage('dig', 'fail', ['it stayed'])], { traced: { logDir: '', stages: [stage('dig')] } }), report(340, [stage('dig', 'fail', ['it stayed'])], { traced: { logDir: '', stages: [stage('dig', 'fail')] } })] }])
+  assert.deepEqual([again.ok, again.lines, again.counts], [false, ['dig on 47 340: it stayed (passed when it was played again on 47)'], '2 versions, 0 stages passed, 2 failed, 1 of them only the first time'])
   // Of machines that said nothing there is nothing to be glad about.
   assert.equal(outcome([]).ok, false)
   // refract-e2e.js says its stages in words.

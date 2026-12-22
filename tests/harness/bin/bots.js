@@ -5,14 +5,13 @@ import fs from 'node:fs'
 import path from 'node:path'
 import { run } from '../lib/cli.js'
 import { fault, follow, gh, isRed, minutes } from '../lib/github.js'
-import { defaultCalcite } from '../lib/backend.js'
 import { directClients } from '../lib/compatibility.js'
 import { repoRoot } from '../lib/paths.js'
 import { startProcess } from '../lib/proc.js'
 import { takeTurn } from '../lib/queue.js'
 import { changedFiles, mergeBase, reach, readSources } from '../lib/reach.js'
 import { canPlay, isShort, machinesFor, outcome, secondsFor, shares, stagesFor } from '../lib/round.js'
-import { builtPlugin, tidy } from '../lib/shared.js'
+import { builtPlugin, calcite, tidy } from '../lib/shared.js'
 import { CLIENTS } from '../lib/survival/parts.js'
 import { ERAS, toProtocol } from '../lib/versions.js'
 
@@ -109,11 +108,12 @@ async function here (program, rest, clients, own) {
   fs.mkdirSync(dir, { recursive: true })
   const args = [path.join('tests', 'harness', 'bin', program), ...clients.length ? ['--clients', clients.join(',')] : [], ...rest]
   if (!rest.some(a => /^--(task|slot)/.test(a))) args.push('--task', `bots ${path.basename(repoRoot())}`)
-  if (!rest.some(a => a.startsWith('--plugin'))) {
-    const at = rest.findIndex(a => a.startsWith('--calcite'))
-    args.push('--plugin', await builtPlugin(at === -1 ? defaultCalcite() : rest[at].split('=')[1] ?? rest[at + 1], { log: say, turn: () => takeTurn() }))
-    tidy()
-  }
+  const waits = { log: say, turn: () => takeTurn() }
+  const at = rest.findIndex(a => a.startsWith('--calcite'))
+  const server = at === -1 ? await calcite(waits) : rest[at].split('=')[1] ?? rest[at + 1]
+  if (at === -1) args.push('--calcite', server)
+  if (!rest.some(a => a.startsWith('--plugin'))) args.push('--plugin', await builtPlugin(server, waits))
+  tidy()
   const shared = { 'survival.js': '--jobs', 'refract-e2e.js': '--at-once' }[program]
   if (shared) args.push(shared, own['at-once'] ?? '8', '--turns')
   const turn = shared ? null : await takeTurn(undefined, { server: 'one' })

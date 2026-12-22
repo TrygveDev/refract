@@ -39,8 +39,14 @@ export function outcome (reports, most = 30) {
   const lines = []
   if (staged) {
     const { problems, stale } = overview(clients)
+    // Every stage that fails is played a second time, with the trace. One that passes then may be a rare fault or a busy machine.
+    const second = (stage, protocol) => clients.find(c => c.protocol === protocol)?.traced?.stages.find(s => s.name === stage)?.status
+    const twice = (stage, where) => {
+      const passed = where.filter(p => second(stage, p) === 'pass')
+      return !passed.length ? '' : passed.length === where.length ? ' (passed when it was played again)' : ` (passed when it was played again on ${passed.join(' ')})`
+    }
     const list = (versions) => versions.length > 12 ? `${versions.length} versions, ${versions.slice(0, 8).join(' ')} and on` : versions.join(' ')
-    for (const { stage, problem, status, protocols: where } of problems) if (status === 'fail') lines.push(`${stage} on ${list(where)}: ${problem.slice(0, 300)}`)
+    for (const { stage, problem, status, protocols: where } of problems) if (status === 'fail') lines.push(`${stage} on ${list(where)}: ${problem.slice(0, 300)}${twice(stage, where)}`)
     for (const c of clients) {
       if (c.error) lines.push(`${c.client} (${c.protocol}): ${c.error.slice(0, 300)}`)
       // Busy, it says less: whoever reads this should know.
@@ -51,7 +57,8 @@ export function outcome (reports, most = 30) {
   const cut = lines.length > most ? [...lines.slice(0, most), `and ${lines.length - most} more lines like these, in the reports`] : lines
   const stages = staged ? clients.flatMap(c => c.stages) : []
   const of = (status) => stages.filter(s => s.status === status).length
+  const again = clients.flatMap(c => (staged && c.traced?.stages) || []).filter(s => s.status === 'pass').length
   const known = stages.filter(s => ['known', 'unseen', 'fixed'].includes(s.status)).length
-  const counts = [`${protocols.length} version${protocols.length === 1 ? '' : 's'}`, stages.length && `${of('pass')} stage${of('pass') === 1 ? '' : 's'} passed`, of('fail') && `${of('fail')} failed`, of('skipped') && `${of('skipped')} skipped`, known && `${known} with a known fault`]
+  const counts = [`${protocols.length} version${protocols.length === 1 ? '' : 's'}`, stages.length && `${of('pass')} stage${of('pass') === 1 ? '' : 's'} passed`, of('fail') && `${of('fail')} failed${again ? `, ${again} of them only the first time` : ''}`, of('skipped') && `${of('skipped')} skipped`, known && `${known} with a known fault`]
   return { ok, lines: cut, counts: counts.filter(Boolean).join(', ') }
 }

@@ -125,7 +125,7 @@ function closure (from, users, skip = () => false) {
  * Every file the answer of `check` hangs on, itself included: what it uses, and what that uses.
  * With the same contents in all of them it says the same.
  */
-export function needs (check, users) {
+export function needs (check, users, { translator = true } = {}) {
   let used = turned.get(users)
   if (!used) {
     used = {}
@@ -140,7 +140,7 @@ export function needs (check, users) {
   if (inCi(check)) return from(check, () => false)
   // As in `closure`: of a Calx file that a Node program reads, only the text counts. But xlate is run.
   const seen = from(check, inCi)
-  if (seen.has(XLATE)) for (const file of from(XLATE, () => false)) seen.add(file)
+  if (translator && seen.has(XLATE)) for (const file of from(XLATE, () => false)) seen.add(file)
   return seen
 }
 const turned = new WeakMap()
