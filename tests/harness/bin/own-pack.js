@@ -13,9 +13,10 @@ import { toProtocol } from '../lib/versions.js'
 const USAGE = `usage: node bin/own-pack.js (--task <name> | --slot <n>) [options]
 
 Starts a server with a resource pack of its own, with each number of files in turn, and lets a player of each version join.
-It prints what Refract said about the pack, how long that took, and how long its slowest call was. A call of a plugin has 10 ms.
+It prints what Refract said about the pack, how long that took, how many calls and how much time in them, and how long its slowest call was
+until then and before the player came. A call of a plugin has 10 ms.
 
-  --clients <a,b>    default 1.16.5,1.20.1,1.20.4,1.21.1
+  --clients <a,b>    default 1.8.9,1.12.2,1.16.5,1.20.1,1.20.4,1.21.1
   --files <a,b>      how many files the pack has besides those that change something, default 100,2000,10000,40000
   --plugin <path>    default build/plugin/refract.calcite
   --calcite <exe>    default $REF/calcite-server/calcite/calcite[.exe]
@@ -27,7 +28,7 @@ const SAID = /Beside the server's own resource pack|see stand-ins for newer item
 
 run(async () => {
   const { values } = cli(USAGE, {
-    task: { type: 'string' }, slot: { type: 'string' }, clients: { type: 'string', default: '1.16.5,1.20.1,1.20.4,1.21.1' },
+    task: { type: 'string' }, slot: { type: 'string' }, clients: { type: 'string', default: '1.8.9,1.12.2,1.16.5,1.20.1,1.20.4,1.21.1' },
     files: { type: 'string', default: '100,2000,10000,40000' }, plugin: { type: 'string' }, calcite: { type: 'string' }, out: { type: 'string' }, 'log-dir': { type: 'string' }
   })
   const ports = portsFor(taskFrom(values))
@@ -42,10 +43,13 @@ run(async () => {
       const { lines } = server.proc
       try {
         if (!await until(() => lines.some(l => READY.test(l)), 60000)) throw new Error('the plugin made no packs')
+        const before = await server.askProfile()
         const began = Date.now()
         const { bot } = await visit({ port: ports.backend, protocol: toProtocol(client), name: 'Plays' })
         const said = await until(() => lines.find(l => SAID.test(l) || JOINED.test(l)), 60000)
         row.ms = Date.now() - began
+        const after = await server.askProfile()
+        Object.assign(row, { calls: after.calls - before.calls, busyMs: Math.round(after.calls * after.meanUs - before.calls * before.meanUs) / 1000, slowestMs: after.slowestMs, slowestBeforeMs: before.slowestMs })
         row.said = said ? said.replace(/^.*\[refract\] /, '') : 'nothing'
         await bot.quit()
       } catch (e) {
@@ -54,7 +58,6 @@ run(async () => {
         await server.stop()
         await own.stop()
       }
-      row.slowestMs = server.profile?.slowestMs
       row.over = lines.filter(l => /ran over its time budget/.test(l)).map(l => l.replace(/^.*budget: /, '').replace(/; report.*/, ''))
       rows.push(row)
       process.stderr.write(`${JSON.stringify(row)}\n`)

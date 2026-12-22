@@ -3,12 +3,12 @@
 /// a word that lasts from one call to the next. `theirs` says when.
 module joined
 
-import calcite.{AbiError, AsyncOp, CAP_FILES, CAP_NET_HTTP, Connection, GlobalCtx, LOG_LEVEL_INFO, LOG_LEVEL_WARN, NetCtx, RegionCtx, Task}
+import calcite.{AbiError, AsyncOp, CAP_NET_HTTP, Connection, GlobalCtx, LOG_LEVEL_INFO, LOG_LEVEL_WARN, NetCtx, RegionCtx, Task}
 import calcite.kit.{FileOp, IoResult, PackSource, Request, TaskOn, cancel_task, file, http, input, packs, publish_pack, recall as recall_number, remember as remember_number, result, schedule, u64_le}
 import kept.{keep_as, kept_as}
 import refract.settings.{Settings}
 import refract.steps.s777_778.packs.{setting_for}
-import refract.textures.joined.{Joined}
+import refract.textures.joined.{Joined, Own}
 import refract.textures.joining
 import refract.textures.joining.{Answer, Ask, FOLDER, Host, KNOWN, STEP, sha1_of}
 import refract.textures.looks.{pack_for}
@@ -98,15 +98,11 @@ fn most(g: GlobalCtx) -> usize {
     return usize.wrap(settings_of(g).number("newer_textures_joined_mb").max(0)) * 1000000
 }
 
-/// Has a pack made for clients of `protocol` out of the server's own at `url`: `size` bytes, whose list of files is `list` and begins at
-/// `start`. `parts` is whether its web server hands out parts of it.
-pub fn want(g: GlobalCtx, url: String, protocol: i32, list: String, size: i64, start: i64, parts: bool) ! AbiError {
+/// Has a pack made for clients of `protocol` out of the server's own at `url`.
+pub fn want(g: GlobalCtx, url: String, protocol: i32, theirs: Own) {
     let pack = pack_for(protocol) else return
-    if size <= 0 or start < 0 or not try g.has_capability(CAP_FILES) {
-        return
-    }
     var s = Server { g: g }
-    joining.want(mut s, url, protocol, list, usize.wrap(size), usize.wrap(start), parts, sha1_of(last_time(g), pack.protocols[0], list), most(g))
+    joining.want(mut s, url, protocol, theirs, sha1_of(last_time(g), pack.protocols[0], theirs.list), most(g))
 }
 
 /// Takes the result of one of the operations and goes on from there. False if `target` isn't one of these callbacks.
@@ -116,7 +112,7 @@ pub fn done(g: GlobalCtx, target: u64) -> bool ! AbiError {
         return false
     }
     let r = try result(g, AsyncOp { raw: u64_le(try input(g)) })
-    var a = Answer { ok: r.ok, error: r.error, status: r.status, whole: usize.wrap(whole_size(r.headers)), data: r.data }
+    var a = Answer { ok: r.ok, error: r.error, status: r.status, whole: whole_size(r.headers), data: r.data }
     if let p = r.pack {
         a.sha1 = p.sha1.copy()
         a.size = usize.wrap(p.size)
@@ -160,11 +156,11 @@ fn last_time(g: GlobalCtx) -> String {
 }
 
 /// How big the file is that a part was asked of, or nothing if its server doesn't say.
-pub fn whole_size(headers: List<(String, String)>) -> i64 {
+pub fn whole_size(headers: List<(String, String)>) -> usize {
     for (name, value) in headers {
         if name.to_lower_root() == "content-range" {
             let parts = value.split("/")
-            if let size = i64.parse(parts[parts.len() - 1]) { return size }
+            if let size = i64.parse(parts[parts.len() - 1]) { return usize.wrap(size.max(0)) }
         }
     }
     return 0
@@ -195,4 +191,10 @@ fn what_was_known_last_time_reads_back() {
     let (url, protocols) = versions(text)!
     assert(url == "http://a/b.zip" and protocols == [340, 764])
     assert(sha1_of(text, 764, "00ff") == "5678" and sha1_of(text, 764, "0011").is_empty() and sha1_of(String(), 764, "00ff").is_empty())
+}
+
+@test
+fn the_size_of_the_whole_file_is_what_the_web_server_says() {
+    let said = |value: str| whole_size([(String("content-type"), String("a/5")), (String("Content-Range"), String(value))])
+    assert(said("bytes 5-9/1234") == 1234 and said("bytes 5-9/*") == 0 and whole_size([]) == 0)
 }
