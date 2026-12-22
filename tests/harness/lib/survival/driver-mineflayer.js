@@ -338,11 +338,10 @@ export class MineflayerDriver {
   }
 
   async useEntity (id, sneaking = false) {
-    // 1.16 and newer say it in the packet. mineflayer takes it from keys of its own.
-    const { bot } = this
-    const { getControlState } = bot
-    bot.getControlState = key => key === 'sneak' ? sneaking : getControlState(key)
-    try { await bot.activateEntity(bot.entities[id]) } finally { bot.getControlState = getControlState }
+    // As mineflayer's activateEntity, which always says that nobody sneaks. 1.16 and newer say it in this packet.
+    const at = this.bot.entities[id].position.offset(0, 1, 0)
+    await this.bot.lookAt(at, false)
+    this.write('use_entity', { target: id, mouse: 0, sneaking, hand: 0, location: at.scaled(0) })
   }
 
   /** Closes the open window as the client does: at once, with nothing left on the cursor. */
