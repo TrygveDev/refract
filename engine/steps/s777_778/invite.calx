@@ -55,7 +55,7 @@ pub fn folder() -> List<Tag> {
         line([gold("1. "), white("Press Esc, then Options, Resource Packs, Open resource pack folder.")]),
         line([gold("2. "), white("In the window that opens, go up one folder. You see folders such as saves and logs there.")]),
         line([gold("3. "), white("Make a new folder there, and name it exactly "), named(), white(".")]),
-        line([gold("4. "), button("I made it, turn the textures on", command(ON), "green", "Your game asks about a pack. Say yes.")]),
+        line([gold("4. "), button("I made it, turn the textures on", command(ON), "green", "Only when the folder is there."), white(" Then say yes when your game asks.")]),
     ]
 }
 
@@ -96,7 +96,12 @@ pub fn others() -> List<Tag> {
 }
 
 fn warning() -> Tag {
-    return line([colored("Careful: ", "red"), white("Minecraft 1.8.7 to 1.8.9 crashes on any server's texture pack if one folder is missing. Make it first, or download the pack yourself.")])
+    return line([
+        colored("Careful: ", "red"),
+        white("Minecraft 1.8.7 to 1.8.9 has a bug. The game crashes on a server's pack if it has no folder named "),
+        colored(FOLDER_NAME, "yellow"),
+        white(". Make that folder first, or download the pack yourself."),
+    ])
 }
 
 fn choices() -> Tag {

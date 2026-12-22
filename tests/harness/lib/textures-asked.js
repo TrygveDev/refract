@@ -17,7 +17,7 @@ const PROTOCOL = 47
 // What a 1.8 game can send in one line, a click's command included.
 const LONGEST_LINE = 100
 
-const WARNING = /1\.8\.7 to 1\.8\.9 crashes/
+const WARNING = /1\.8\.7 to 1\.8\.9 has a bug\. The game crashes .* server-resource-packs\./
 const CLOSED = /closed last time/
 const ON = /Newer textures are on\./
 
@@ -135,7 +135,7 @@ const PLAYERS = {
       p.check('the message is not there once', p.said(WARNING) === 1)
       await p.wears(false)
       await p.click('[Make the folder]')
-      p.check('no word about the folder', p.said(/server-resource-packs/) === 1)
+      p.check('no word about the folder', p.said(/name it exactly server-resource-packs/) === 1)
       p.check('the pack was offered too early', p.report.offers === 0)
       await p.click('[I made it, turn the textures on]')
       await until(() => p.said(ON), 5000)
