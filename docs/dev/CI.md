@@ -58,10 +58,9 @@ with a song of its own, which wasn't played. Online login passed on 1.8 to 26.3.
 51071217092). By the clock the slowest call of a visit is longer, 25 ms in the middle of the 52 and 73 at most, against 12 and 44 with a machine each (run 51067470540), but Calcite counts processor time. Before #348 made the packs in small steps, three
 visits of eight went over it. A visit takes about 190 seconds that way instead of 150, which is far less than waiting for a second turn. `-f per_machine=1` gives each its own machine again.
 
-**Four bots on a machine** (`-f at_once`) make such a call more frequent as well: 1 of 104 sessions had one with one bot at a time (run 51053771322), 2, 4
-and 0 of 104 with four (runs 51053766867, 51057492203 and 51058637869). Those come some seconds after the player joined, while the packs are made. The session is red all the same, and stays so until
-somebody has looked: `backend.log` says when it was, and a call over the limit during a login is another fault and keeps players out. Play the version again with `-f at_once=1`, which
-takes 9 minutes for all of them and not 4. Each report says how long the slowest call took.
+**Four bots on a machine** (`-f at_once`) play all 104 sessions in 4 minutes instead of 9. Since #348 no call has gone over the limit that way: 52 of 52 sessions on one Linux machine (run 51074810877), and the slowest call until the packs
+were ready took 1.4 to 2.3 ms with one bot (runs 51073682085 and 51074373749). On Windows it isn't measured yet. Before #348, 2, 4 and 0 of 104 sessions had such a call (runs 51053766867, 51057492203 and 51058637869), some seconds after
+the player joined. A session with one is red: `backend.log` says when it was, and during a login it keeps players out. `-f at_once=1` plays them one after the other. Each report says how long the slowest call took.
 
 **What finds a slow login.** `slowest.js` in `ci` counts loop turns, so it finds one on every machine, every time. The round finds it when a machine is slow enough: with the
 login of before #324 put back, run 51058637869 lost a 1.8.9 player in drag and drop on Windows (20.6 ms of 20), and all 104 sessions of the bots passed.
