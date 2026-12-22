@@ -107,9 +107,11 @@ packets. What is left:
 
 - **Windows**: [WINDOWS](../WINDOWS.md) has what opens as what, and which checks each version has passed and which it is owed. 1.11.2
   was never gone through, nor brewing on 1.20.4 and 1.20.6.
-- **A click on a slow connection shows its result, then the old picture, then the result again**: for every stack up to 1.16.5, and
-  for one with components from 1.17 on. Nothing is lost. The server can't check what such a client says it shows, and sends it all again.
-  *Measured* with `fast-clicks` at 100 ms each way. Calcite is to get a switch to compare by item and count alone.
+- **A click on a slow connection shows its result, then the old picture, then the result again**: for every stack up to 1.16.5, whose
+  clicks never say what the client shows, so the server sends it all again. From 1.17 on only for a filled bundle, and from 1.21.5 on for an
+  item the client has a stand-in for, such as a copper sword on 1.21.8: the click names it only by a checksum. Nothing is lost.
+  *Measured* with `fast-clicks` with 200 ms there and back. For the stand-ins each step could note the checksum of the `custom_data` it sends down, with the
+  real item, and look a click up in that.
 
 ### Entities
 
@@ -171,7 +173,7 @@ out. All *read in the client's files* unless it says otherwise.
   with no `tick_end` after it. Start: `tests/harness/lib/bot.js`.
 - **A Velocity in online mode**, with real accounts, and the resource packs behind a proxy are not tried
   ([Behind Velocity](TESTING.md#behind-velocity)).
-- **CI** runs no survival session and has no check for slow packets.
+- **CI** runs no survival session.
 - **Scenes not run in Mojang's own client** ([REAL_CLIENTS](REAL_CLIENTS.md)): a camel on 1.18.2, a mooshroom on 1.21.1, a small salmon
   on 1.21.3, the scoreboard and `stopsound` for `ui`.
 
