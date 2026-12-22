@@ -386,6 +386,10 @@ Seen again with the packs as they are now, the same way (run 50971830103):
 | 1.19.2 | 534 | The same, and the pot |
 | 1.20.4 | 374, none apart by more than the wind charge | The same |
 
+Worn armor in Mojang's own 1.21.3, 1.21.4, 1.21.8 and 1.21.10 (run 50973608590, scene `worn.json`, each picture read): copper is
+copper on the player, in the player's own window, on armor stands, with a trim, and on a horse. Netherite is netherite on a horse. Iron, gold,
+chain, turtle, elytra and netherite on a stand look as they always did.
+
 The first three blocks, leaf litter, moss and torchflower, before there was a tool that finds them:
 
 | | 1.8.9 | 1.16.5 |

@@ -19,7 +19,7 @@
     {"name": "netherite and iron horse armor", "from": [-4, 0, 9.5], "look": [-8, 1, 9.5]}
   ],
   "steps": [
-    {"stand": [0.5, 0, 0.5], "look": [0.5, 1.5, -10]},
+    {"stand": [0.5, 0, -4.5], "look": [0.5, 1.5, -15]},
     {"key": "F5"},
     {"wait": 800},
     {"shot": "the player from behind"},
