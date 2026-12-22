@@ -213,7 +213,7 @@ These are themselves, but their game is older than the look or the behaviour, so
 | Bee | baby (1.8 to 1.11.2); anger, nectar and stinger (1.8 to 1.14.4) |
 | Birch Boat | shaking over bubbles (1.8 to 1.8.9) |
 | Birch Boat with Chest | shaking over bubbles (1.8 to 1.12.2) |
-| Block Display | the exact size, its state, sliding, glowing and anything under a fifth of a block (1.8 to 1.19.3) |
+| Block Display | the exact size, all of its state but the way it faces, sliding, glowing and anything under a fifth of a block (1.8 to 1.19.3) |
 | Bogged | sheared (1.8 to 1.20.4) |
 | Camel | dash, sitting (1.8 to 1.19.2) |
 | Camel Husk | dash, sitting (1.8 to 1.19.2) |
