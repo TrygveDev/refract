@@ -86,10 +86,20 @@ export function makePlayer ({ client, server, display, shotsDir, report, log, qu
       await sleep(500)
     },
 
-    /** A picture of the client's screen. */
-    shot (label) {
+    /** The pictures with `places`, for `looksOf`. */
+    judged: [],
+    /** The ones a person has to look at. */
+    toSee: [],
+
+    /**
+     * A picture of the client's screen. `places` are the ones in it that always look the same, which are compared with
+     * what was recorded (looks.js). Then nobody has to look at the picture, unless something `moves` in it.
+     */
+    shot (label, places, { moves = false } = {}) {
       const file = nextShot(label)
       display.shot(path.join(shotsDir, file))
+      if (places) t.judged.push({ label, file, places })
+      if (!places || moves) t.toSee.push(file)
       return file
     },
 
@@ -190,7 +200,9 @@ export function makePlayer ({ client, server, display, shotsDir, report, log, qu
         display.buttonUp(1)
         if (label) {
           await sleep(due + gap * 0.7 - Date.now())
-          pictures.push(display.shotNow(path.join(shotsDir, nextShot(`${label} ${n + 1}`))))
+          const file = nextShot(`${label} ${n + 1}`)
+          t.toSee.push(file)
+          pictures.push(display.shotNow(path.join(shotsDir, file)))
         }
         due += gap
         await sleep(due - Date.now())
