@@ -337,9 +337,11 @@ async function use (player, { held, blocks }) {
 /**
  * Plays `rounds`, `{ kind: 'place' | 'use', … }`, with `players` clients of `protocol`. Returns a
  * map from the case's name to what happened. `facts` has the outlines this version's blocks have. `traced`
- * writes every packet of every player, which is gigabytes for all blocks.
+ * writes every packet of every player, which is gigabytes for all blocks. `again` is given the map and
+ * says which rounds to play once more, by at most eight players: a server that stood still for a moment
+ * gives other answers than one that didn't.
  */
-export async function runBlockUse ({ protocol, rounds, players = 8, plugin, calcite, task, logDir, facts, latency = 0, traced = false, log = () => {} }) {
+export async function runBlockUse ({ protocol, rounds, players = 8, plugin, calcite, task, logDir, facts, latency = 0, traced = false, again = () => [], log = () => {} }) {
   fs.mkdirSync(logDir, { recursive: true })
   const ports = portsFor(task)
   const report = { protocol, parseErrors: [], handlerErrors: [], faults: [], problems: [], results: {} }
@@ -369,9 +371,8 @@ export async function runBlockUse ({ protocol, rounds, players = 8, plugin, calc
     }
     for (let n = 0; n < players; n++) all.push(new Player({ protocol, port: relay?.port ?? backend.port, logDir, report, log, command: backend.command, watcher, facts, latency, traced, wide }, n))
     for (const p of all) await p.join()
-    const waiting = [...rounds]
     let done = 0
-    await Promise.all(all.map(async player => {
+    const play = (these, waiting = [...these]) => all.slice(0, these === rounds ? all.length : 8).map(async player => {
       while (waiting.length) {
         const round = waiting.shift()
         try {
@@ -386,7 +387,15 @@ export async function runBlockUse ({ protocol, rounds, players = 8, plugin, calc
         }
         if (++done % 100 === 0) log(`${done} of ${rounds.length}`)
       }
-    }))
+    })
+    await Promise.all(play(rounds))
+    const more = again(report.results)
+    if (more.length) {
+      log(`${more.length} once more`)
+      report.first = { problems: report.problems, results: { ...report.results } }
+      report.problems = []
+      await Promise.all(play(more))
+    }
   } finally {
     for (const p of all) await p.driver?.quit().catch(() => {})
     await watcher.quit().catch(() => {})

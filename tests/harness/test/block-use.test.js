@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict'
 import test from 'node:test'
 import { aim, middle } from '../lib/block-use/aim.js'
-import { compareUse } from '../lib/block-use/compare.js'
+import { compareUse, differing } from '../lib/block-use/compare.js'
 import { blocks, placing } from '../lib/block-use/plan.js'
 import { settled, setup, turned } from '../lib/block-use/run.js'
 
@@ -81,4 +81,17 @@ test('a second click on another side of the block says nothing about the block',
   assert.deepEqual(got('0,0,-2 3 0.50,0.64,0.90', { '0,0,-2': 'sea_pickle', '0,0,-1': 'sea_pickle', '2,0,0': 'sea_pickle' }, 6), { rows: [], counts: {}, elsewhere: 1 })
   assert.equal(got('0,0,-2 3 0.50,0.64,0.90', { '0,0,-2': 'sea_pickle', '0,0,2': 'sea_pickle' }, 8).counts['other places'], 1)
   assert.equal(got('0,0,-2 1 0.50,1.00,0.50', { '0,0,-2': 'sea_pickle', '0,0,-1': 'sea_pickle', '2,0,0': 'sea_pickle' }, 7).counts['other places'], 1)
+})
+
+test('a round is played again if one of its cases differs or was never answered', () => {
+  const rounds = [
+    { kind: 'place', item: 'stone', water: false }, { kind: 'place', item: 'stone', water: true }, { kind: 'place', item: 'lever', water: false },
+    { kind: 'use', held: null, blocks: [{ block: 'bell', state: '' }, { block: 'cake', state: '[bites=0]' }] }
+  ]
+  const same = { changes: {}, click: { hit: '0,0,-2 3 0.50,0.50,1.00', answered: true } }
+  const reference = { 'place stone': same, 'place stone in water': same, 'place lever': same, 'use bell|hand': same, 'use cake[bites=0]|hand': same }
+  const results = { 'place stone': same, 'place stone in water': { ...same, changes: { '1,0,-1': 'stone' } }, 'use bell|hand': same, 'use cake[bites=0]|hand': same }
+  assert.deepEqual(differing(rounds, reference, results), [rounds[1], rounds[2]])
+  delete results['use cake[bites=0]|hand']
+  assert.deepEqual(differing(rounds, reference, results), rounds.slice(1))
 })

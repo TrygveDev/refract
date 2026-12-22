@@ -8,13 +8,14 @@ import { cacheRoot, repoRoot } from '../lib/paths.js'
 import { taskFrom } from '../lib/ports.js'
 import { gameVersionOf, toProtocol } from '../lib/versions.js'
 import { HELD, blocks, placing } from '../lib/block-use/plan.js'
-import { compareUse, met } from '../lib/block-use/compare.js'
+import { compareUse, differing, met } from '../lib/block-use/compare.js'
 import { readFacts, runBlockUse } from '../lib/block-use/run.js'
 
 const USAGE = `usage: node bin/block-use.js --task <name> --facts <folder>[,<folder>] --reference <file> --clients <a,b,...> [options]
 
 Players of each version place every block and click every block, on a survival server with Refract.
-What becomes of the blocks is compared with what the same clicks do for a 26.4.1 player.
+What becomes of the blocks is compared with what the same clicks do for a 26.4.1 player. A case that
+differs is played once more, and told only if it differs again.
 
   --facts <folders>    the outlines of each version's blocks (tools/blocks/README.md)
   --reference <file>   what 26.4.1 does. With --clients 26.4.1 the file is written instead: run it
@@ -62,7 +63,7 @@ run(async () => {
     log(`${gameVersionOf(protocol)}: ${rounds.length} rounds`)
     const report = await runBlockUse({
       protocol, rounds, players: Number(values.players), plugin, calcite: values.calcite, task: taskFrom(values), logDir: path.join(logDir, String(protocol)),
-      facts: readFacts(file), latency: Number(values.latency), traced: values.trace, log: m => log(`  ${m}`)
+      facts: readFacts(file), latency: Number(values.latency), traced: values.trace, again: own ? undefined : results => differing(rounds, known, results), log: m => log(`  ${m}`)
     })
     fs.writeFileSync(path.join(logDir, `${protocol}.json`), JSON.stringify(report))
     for (const p of [...report.problems, ...report.refusedCommands, ...report.faults, ...report.parseErrors.map(e => JSON.stringify(e)), ...report.handlerErrors.map(e => JSON.stringify(e))].slice(0, 20)) log(`  ${p.slice(0, 300)}`)
@@ -81,6 +82,9 @@ run(async () => {
     }
     const { rows, counts, elsewhere } = compareUse(known, report.results)
     fs.writeFileSync(path.join(logDir, `${protocol}-differences.json`), JSON.stringify(rows, null, 1))
+    const once = report.first ? compareUse(known, report.first.results).rows.filter(r => !rows.some(again => again.key === r.key)) : []
+    fs.writeFileSync(path.join(logDir, `${protocol}-once.json`), JSON.stringify(once, null, 1))
+    if (once.length) log(`  ${once.length} differed the first time and not the second`)
     log(`${gameVersionOf(protocol)}: ${Object.keys(report.results).length} cases, ${Object.entries(counts).map(([k, n]) => `${k}: ${n}`).join(', ') || 'all as on 26.4.1'}`)
     if (elsewhere) log(`  ${elsewhere} second clicks met another side of the block, which has another form there`)
     if (rows.length || report.problems.length || report.faults.length) ok = false

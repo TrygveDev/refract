@@ -10,6 +10,16 @@ const sorted = o => Object.fromEntries(Object.entries(o ?? {}).sort(([a], [b]) =
 /** The block and the side a click met, or null. */
 export const met = click => click?.hit?.split(' ').slice(0, 2).join(' ') ?? null
 
+const keysOf = round => round.kind === 'place'
+  ? [`place ${round.item}${round.water ? ' in water' : ''}`]
+  : round.blocks.map(b => `use ${b.block}${b.state}|${round.held ?? 'hand'}`)
+
+/** The rounds with a case that differs, or that has no result. */
+export function differing (rounds, reference, results) {
+  const keys = new Set(compareUse(reference, results).rows.map(r => r.key))
+  return rounds.filter(round => keysOf(round).some(k => keys.has(k) || !results[k]))
+}
+
 /**
  * `{ rows, counts, elsewhere }`: one row per case that differs, `kind` saying how. `elsewhere` counts the placed blocks
  * whose form is another for this client, so that the second click met another side of it: that one isn't compared.
