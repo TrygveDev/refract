@@ -265,6 +265,25 @@ fn an_egg_in_a_box_is_of_the_mob_it_is_in_the_hand() {
 }
 
 @test
+fn a_name_in_a_box_has_the_color_of_the_list() {
+    // A mace (1093), epic, in the hand and in a box, and one a player named in red.
+    let s = seen_by(765)
+    assert(tag_of(down(s, stack(1093, []))).contains("\"color\":\"light_purple\""))
+    let boxed = inside_of(down(s, box_of([1093])))
+    assert(boxed[0].contains("Mace") and not boxed[0].contains("color"), "{boxed}")
+    var name = LinkedMap<String, Tag>()
+    name.insert(String("text"), Tag.String(String("Hammer")))
+    name.insert(String("color"), Tag.String(String("red")))
+    var data = Writer.new()
+    write(mut data, Form.Nameless, some(Tag.Compound(name)))
+    var held = Writer.new()
+    held.varint(1)
+    held.raw(stack(1093, [(5, data)]))
+    let own_name = inside_of(down(s, stack(523, [(51, held)])))
+    assert(own_name[0].contains("Hammer") and own_name[0].contains("red"), "{own_name}")
+}
+
+@test
 fn every_item_comes_back_out_of_a_box_as_itself() {
     // One version per way an item is written, and each that renamed one.
     for client in [765, 764, 762, 754, 578, 404, 340, 315, 47] {
