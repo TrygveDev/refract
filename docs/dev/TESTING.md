@@ -533,6 +533,7 @@ of how many of an item go in a slot.
 With 100 ms there and back it was at most 176 ms, and most kinds never did it.
 
 From 1.21.5 on only stand-ins did it, for which there is the kind "sorting stand-ins": six stacks of items these versions lack.
+With 200 ms there and back an older picture stood for 1450 ms on 1.21.8 and 1252 ms on 1.21.11 (run 51065827532). With `engine/checksums.calx` none ever does (run 51065081087).
 `calx test engine/checksums.calx` compares the checksums with 17 the 26.4.1 jar made, and `calx test engine/steps/stand_in_test.calx` clicks on every item a client
 from 1.17.1 to 26.3 has a stand-in for. `tests/harness/scenes/quick-stand-ins.json` shows it in Mojang's own client.
 
