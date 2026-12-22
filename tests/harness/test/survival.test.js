@@ -12,6 +12,7 @@ import { faultLines, pluginConfig, summaries, traceLines } from '../lib/survival
 import { confirmsLast, inventoryIndexToWindow, predictsDrop, readsWindowMinusTwo } from '../lib/survival/driver-mineflayer.js'
 import { breakMs, digStatus } from '../lib/survival/driver-modern.js'
 import { predictClick } from '../lib/survival/clicks.js'
+import { parsersOf, paths, registriesIn, unreadable } from '../lib/survival/command-tree.js'
 import { slowRelay } from '../lib/survival/latency.js'
 import { BlockPredictions } from '../lib/survival/predictions.js'
 import { overview } from '../lib/survival/overview.js'
@@ -21,7 +22,7 @@ import { hitsFire } from '../lib/survival/stages/fire.js'
 import { hit, listen } from '../lib/survival/entities.js'
 import { isSwing, moves } from '../lib/survival/stages/swing.js'
 import { nameOf, says } from '../lib/survival/stages/mob-names.js'
-import { woodOf, woods } from '../lib/survival/stages/mob-looks.js'
+import { bow, woodOf, woods } from '../lib/survival/stages/mob-looks.js'
 import { seats } from '../lib/survival/stages/riders.js'
 import { mapOrder, stonecutterRows } from '../lib/survival/recipes.js'
 import { Screen, menuNames, menuOf } from '../lib/survival/menu.js'
@@ -376,6 +377,13 @@ test('a mob\'s name is read from either driver, and only a client from 1.13 on m
   assert.ok(!says(null, 'Husk', 'husk', 754))
 })
 
+test('a 1.8 boat has the yaw of its stern, counted from east', () => {
+  // 40 degrees and 90 less, in 256ths of a turn.
+  assert.equal(Math.round(bow(107, { yaw: 28 })), 39)
+  assert.equal(Math.round(bow(47, { yaw: -36 })), 39)
+  assert.equal(bow(47, { yaw: -64 }), 0)
+})
+
 test('a boat\'s wood is read where and as each version has it', () => {
   assert.equal(woods(758).length, 6)
   assert.deepEqual([760, 761, 762].map(p => woods(p).indexOf('mangrove')), [6, 6, 7])
@@ -453,4 +461,24 @@ test('a rider sits only when the client has both it and its mount', () => {
   }
   assert.equal(seats([spawn(1), spawn(2), newer, { name: 'set_passengers', data: { entityId: 1, passengers: [] } }]).size, 0)
   assert.equal(seats([spawn(1), spawn(2), old, { name: 'attach_entity', data: { entityId: 2, vehicleId: -1, leash: false } }]).size, 0)
+})
+
+test('a tree of commands is read as strictly as Mojang\'s client reads it', () => {
+  const literal = (name, ...children) => ({ flags: { command_node_type: 1 }, children, extraNodeData: { name } })
+  const argument = (name, parser, registry, ...children) => ({ flags: { command_node_type: 2 }, children, extraNodeData: { name, parser, properties: registry && { registry } } })
+  const nodes = [
+    { flags: { command_node_type: 0 }, children: [1, 4] },
+    literal('time', 2), literal('set', 3), argument('time', 'minecraft:time'),
+    literal('recipe', 5, 6), argument('recipe', 'minecraft:resource', 'minecraft:recipe', 6), argument('damage', 'minecraft:resource', 'minecraft:damage_type')
+  ]
+  const tree = { nodes, rootIndex: 0 }
+  assert.deepEqual(paths(tree).map(([words]) => words), ['/time', '/time set', '/time set <time>', '/recipe', '/recipe <recipe>', '/recipe <recipe> <damage>'])
+  assert.deepEqual(unreadable(404, tree), ['/time set <time> has the parser minecraft:time', '/recipe <recipe> has the parser minecraft:resource', '/recipe <recipe> <damage> has the parser minecraft:resource'])
+  assert.deepEqual(unreadable(757, tree), ['/recipe <recipe> has the parser minecraft:resource', '/recipe <recipe> <damage> has the parser minecraft:resource'])
+  // 1.18.2 to 1.19.2 look nothing up, and neither does 26.4.
+  for (const protocol of [758, 760, 778]) assert.deepEqual(unreadable(protocol, tree), [])
+  assert.deepEqual(unreadable(761, tree), ['/recipe <recipe> looks up the registry minecraft:recipe', '/recipe <recipe> <damage> looks up the registry minecraft:damage_type'])
+  assert.deepEqual(unreadable(777, tree, registriesIn('registry_data', { id: 'minecraft:damage_type' })), ['/recipe <recipe> looks up the registry minecraft:recipe'])
+  assert.deepEqual(registriesIn('login', { dimensionCodec: { value: { 'minecraft:damage_type': {} } } }), ['minecraft:damage_type'])
+  assert.deepEqual([393, 477, 758, 759].map(p => parsersOf(p)?.has('minecraft:nbt') ?? null), [true, false, false, null])
 })
