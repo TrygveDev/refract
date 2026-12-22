@@ -260,7 +260,7 @@ impl Session {
 // what took the click and leaves out the rest of it.
 //
 // Such a client also can't tell the server which components a stack in a window has, as the server's are of another
-// version (`types.item.Items.hashed`). So Calcite compares it by the item and the count, and doesn't send an
+// version (`types.hashed`). So Calcite compares it by the item and the count, and doesn't send an
 // enchanted sword again after every click. A Calcite that is too old for one of these answers `unsupported`.
 fn tell_of_clicks(net: NetCtx) {
     if let err(_) = net.connection_use_once(CURRENT, true) {}
