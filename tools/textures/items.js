@@ -3,7 +3,7 @@
 // Up to 1.21.1 the stand-in item gets a number, its `custom_model_data`, on which the stand-in's own
 // model picks another. From 1.21.2 a stack names its model itself (`item_model`), and from 1.21.4 the
 // name is that of an item definition, which the pack can take from the newest client as it is.
-import { bare, edit, resolve, text } from './files.js'
+import { bare, edit, resolve, text, tint } from './files.js'
 import { shape } from './shapes.js'
 
 /** The first protocol whose stacks name their model, and the first with item definitions. */
@@ -25,6 +25,23 @@ function uncolored (base, definition, flat) {
   // The game colors every potion. Milk is drunk too, one to a slot.
   if (base === 'potion') return 'milk_bucket'
   return flat && COLORED.test(base) ? 'paper' : null
+}
+
+/**
+ * The model of a block that keeps its own colors on the stand-in `base`: where the game would color it by
+ * that one, it gets a copy the game leaves alone. A color of the item's own is put on its picture.
+ */
+function kept (files, name, base, model, definition) {
+  const colored = resolve(files.newest, model).elements?.some(e => Object.values(e.faces).some(f => f.tintindex !== undefined))
+  if (!COLORED.test(base) || !colored) return model
+  const own = definition.model.tints?.[0]
+  if (!own) return files.untinted(model)
+  if (own.type !== 'minecraft:constant') throw new Error(`${name} has the color ${own.type} on ${base}`)
+  const { parent, textures } = files.newest.json(`models/${bare(model)}.json`)
+  const [key, picture] = Object.entries(textures)[0]
+  files.put(`assets/refract/textures/item/${name}.png`, tint(`textures/${bare(picture)}.png`, own.value & 0xFFFFFF))
+  files.put(`assets/refract/models/item/${name}.json`, text({ parent: files.untinted(parent), textures: { [key]: `refract:item/${name}` } }))
+  return `refract:item/${name}`
 }
 
 /** The one model of an item definition that shows best what the item is. */
@@ -60,7 +77,8 @@ export function dressItems (files, missing, named) {
       out.push({ id, name })
       continue
     }
-    const model = shape(files, name, definition.model) ?? mainModel(definition.model).model
+    let model = shape(files, name, definition.model)
+    if (!model) model = kept(files, name, base, mainModel(definition.model).model, definition)
     files.model(model)
     const flat = !model.startsWith('refract:') && !resolve(newest, model).elements
     const other = uncolored(base, definition, flat)
