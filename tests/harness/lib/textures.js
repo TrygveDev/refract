@@ -704,7 +704,7 @@ export async function runTextures ({ protocol, task, plugin, calcite, logDir, lo
       if (files.asked() !== 1) problem(`the server's own pack was fetched ${files.asked()} times`)
       // It is there for the first player after a restart, without fetching the server's own again.
       await removeDir(path.join(dir, 'world'))
-      const [again] = await withServer('joined-again', options, async go => { await sleep(3000); return [await go('yes')] })
+      const [again] = await withServer('joined-again', { ...options, plugin: undefined }, async go => { await sleep(3000); return [await go('yes')] })
       check(again, 0, true)
       if (files.asked() !== 1) problem(`the server's own pack was fetched ${files.asked()} times with the restart`)
       return 5

@@ -267,8 +267,8 @@ fn served(g: GlobalCtx, at: usize, made: bool, pack: PublishedPack) ! AbiError {
     all[at].stage = Stage.Served
     all[at].sha1 = pack.sha1.copy()
     keep(g, all)
+    say(g, LOG_LEVEL_INFO, "Players on {describe(all[at].protocol)} get the server's own resource pack and the newer textures in one, {pack.size / 1000} KB")
     if made {
-        say(g, LOG_LEVEL_INFO, "Players on {describe(all[at].protocol)} get the server's own resource pack and the newer textures in one, {pack.size / 1000} KB")
         _ = try file(g, FileOp.Delete, String(BOTH), [], STEP | (GONE << 16))
     }
     // The server offers one pack of its own, so an address from before is no use.
@@ -316,7 +316,10 @@ pub fn known(g: GlobalCtx, r: IoResult) -> (String, List<i32>)? {
         return none
     }
     let text = String.from_utf8(r.data.copy()) else return none
-    if let err(_) = g.data_write(DATA_OWNER_GLOBAL, 0, LIFETIME_SESSION, String(LAST_TIME), to_bytes(Tag.String(text.copy()))) { return none }
+    // Calcite keeps compounds only.
+    var m = LinkedMap<String, Tag>()
+    m.insert(String("v"), Tag.String(text.copy()))
+    if let err(_) = g.data_write(DATA_OWNER_GLOBAL, 0, LIFETIME_SESSION, String(LAST_TIME), to_bytes(Tag.Compound(m))) { return none }
     return versions(text)
 }
 
@@ -331,7 +334,10 @@ fn versions(text: String) -> (String, List<i32>)? {
 
 fn last_time(g: GlobalCtx) -> String {
     let ok(kept) = g.data_read(DATA_OWNER_GLOBAL, 0, LIFETIME_SESSION, String(LAST_TIME)) else return String()
-    return match from_bytes(kept) { ok(Tag.String(text)) => text, _ => String() }
+    let ok(tag) = from_bytes(kept) else return String()
+    let ok(fields) = compound(tag) else return String()
+    if let Tag.String(text) = fields.find(String("v")) { return text.copy() }
+    return String()
 }
 
 // The SHA-1 the pack for `protocol` made of `list` had then, or nothing.
