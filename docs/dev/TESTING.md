@@ -605,7 +605,8 @@ why the engine does this, since no bot changes a mob by itself. Seen before and 
 | 1.16.5 | 50976351040 | 50978713394 | Took the item it fed, or the ingot for the golem, and made milk and stew |
 
 Newer mobs are in `tests/harness/scenes/husbandry.json`: twenty clicks on ones that an older game shows as another. Without this (run 51197815160) wheat
-went into a strider and a camel, cod into an armadillo and bones into a fox, a strider gave milk, and an orange dye colored a goat.
+went into a strider and a camel, cod into an armadillo and bones into a fox, a strider gave milk, and an orange dye colored a goat. With it (run 51199490102) all of that is gone on 1.8.9, 1.12.2, 1.15.2, 1.18.2 and 1.20.4, but for the
+hearts over the strider on 1.8.9.
 
 The name and the stew stayed even so, because nothing sent afterwards takes them back. Since a trial key is shown as leather and a shelf mushroom
 as rabbit hide, both are gone too, with the packs and without (runs 50981907506 and 50982712896).
