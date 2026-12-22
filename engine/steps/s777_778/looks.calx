@@ -12,7 +12,7 @@ module steps.s777_778.looks
 import mappings.lookup.{IdMap}
 import textures.looks.{How, Item, Looks, MODEL_BASE, Run}
 import types.patch.{CUSTOM_MODEL_DATA, ITEM_MODEL}
-import wire.{MAX_STRING, Position, Writer}
+import wire.{MAX_STRING, Position, Uuid, Writer}
 
 /// Where a connection is with its pack.
 pub enum Phase {
@@ -29,8 +29,8 @@ pub enum Phase {
 /// The pack of one connection.
 pub struct Look {
     pub phase: Phase = Phase.Off
-    /// The server, or another plugin, sent a pack of its own.
-    pub others: bool = false
+    /// The packs the server, or another plugin, sent of its own.
+    pub others: List<Uuid> = []
     /// Whether the client changes some of the blocks it has from the pack by itself, when the player
     /// digs or builds beside them.
     pub turns: bool = false
