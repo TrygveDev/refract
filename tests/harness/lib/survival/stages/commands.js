@@ -44,8 +44,9 @@ export default {
       await ctx.idle(150)
       const texts = client.texts.slice(from)
       shown.push({ command, texts: texts.map(t => plainText(component(t.raw))), raw: texts.map(t => component(t.raw)) })
+      // 1.8 has its boss bars above the hotbar, and hiding one empties that line.
+      if (!texts.some(t => plainText(component(t.raw)).trim())) ctx.problem(`/${command}: an empty answer`)
       for (const t of texts) {
-        if (!plainText(component(t.raw)).trim()) ctx.problem(`/${command}: an empty answer`)
         for (const k of rawKeys(t.raw, protocol, language)) ctx.problem(`/${command}: shows the key ${k.key} (${k.path})`)
       }
     }
