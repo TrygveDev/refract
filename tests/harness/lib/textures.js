@@ -98,8 +98,8 @@ async function until (check, ms) {
   }
 }
 
-// How long the packs may take. The plugin looks every 35 seconds whether the work stands still, which
-// it does when Calcite drops a call on a busy machine, and starts it over at the second such look.
+// How long the packs may take. The work stands still when Calcite drops a call on a busy machine, and
+// the plugin starts it over when it has for 15 seconds, or for 35 while something is being fetched.
 const READY_WITHIN = 150000
 // Calcite's word when nobody has been on for `pause-when-empty-seconds`, a minute if nobody changed it.
 const PAUSED = /Server empty for \d+ seconds, pausing/
