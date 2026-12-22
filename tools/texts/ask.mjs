@@ -17,12 +17,17 @@ if (rest.length) {
 } else {
   const refused = {}
   // Before 1.20.3 a text is JSON.
-  for (const [protocol, version] of Object.entries(VERSIONS).filter(([p]) => p >= 765)) {
+  const todo = Object.entries(VERSIONS).filter(([p]) => p >= 765)
+  const some = async () => {
+    for (let next; (next = todo.shift());) await askAll(...next)
+  }
+  const askAll = async (protocol, version) => {
     const answers = await ask(version, 'ReadTexts.java', CASES.map(([, text]) => bytes(protocol < 770 ? oldForm(text) : text).toString('hex')))
     refused[protocol] = CASES.flatMap(([name], i) => answers[i] === 'ok' ? [] : [name])
     if (process.env.SAY) CASES.forEach(([name], i) => { if (answers[i] !== 'ok') console.log(version, name, '|', answers[i].slice(0, 300)) })
     console.log(version, 'reads', CASES.length - refused[protocol].length, 'of', CASES.length)
   }
+  await Promise.all([some(), some()])
   // By text: the protocols that refuse it.
   const table = Object.fromEntries(CASES.map(([name]) => [name, Object.keys(refused).filter(p => refused[p].includes(name)).map(Number)]).filter(([, p]) => p.length))
   fs.writeFileSync(path.join(path.dirname(fileURLToPath(import.meta.url)), 'refused.json'), '{\n' + Object.entries(table).map(([k, v]) => `  ${JSON.stringify(k)}: ${JSON.stringify(v)}`).join(',\n') + '\n}\n')
