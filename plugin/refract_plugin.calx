@@ -257,11 +257,9 @@ impl Session {
 
 // An older client is shown another block in the place of one it doesn't know, such as a bookshelf for a shelf.
 // It then goes on with a click that the real one took, and uses the item in the hand as well. Calcite knows
-// what took the click and leaves out the rest of it. One that is too old for this answers `unsupported`.
+// what took the click and leaves out the rest of it.
 fn tell_of_clicks(net: NetCtx) {
-    if let err(_) = net.connection_use_once(CURRENT, true) {
-        return
-    }
+    if let err(_) = net.connection_use_once(CURRENT, true) {}
 }
 
 // Translates one frame and sends what came of it. Returns how many problems the translator
