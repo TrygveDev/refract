@@ -392,8 +392,8 @@ node bin/velocity.js --task <name>
 ```
 
 It downloads the pinned Velocity from PaperMC once and checks its checksum. Velocity needs Java 25 (`java`, or
-`REFRACT_JAVA`). It starts Calcite with Refract and `velocity-forwarding=true`, and three Velocity in offline
-mode, all on 127.0.0.1 and the task's ports. Each client then tries four ways in:
+`REFRACT_JAVA`). It starts three Velocity in offline mode, and for each version a new Calcite with Refract and
+`velocity-forwarding=true`, all on 127.0.0.1 and the task's ports. Each client then tries four ways in:
 
 | Way | 1.13 and newer | 1.8 to 1.12.2 |
 |---|---|---|
