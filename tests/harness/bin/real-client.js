@@ -14,7 +14,7 @@ import { startDisplay, toolsReady } from '../lib/real-client/display.js'
 import { galleryOf } from '../lib/real-client/gallery.js'
 import { startGate } from '../lib/real-client/gate.js'
 import { asDrawn, compareLooks, looksOf, recordedLooks } from '../lib/real-client/looks.js'
-import { asksWhatIsHeard, judgeFor, recordingsOf, soundLines } from '../lib/real-client/heard.js'
+import { asksWhatIsHeard, earsFor, recordingsOf, soundLines } from '../lib/real-client/heard.js'
 import { errors, inWords, newTroubles, rawKeys, troubles, withoutSoundEngine, withoutUnread } from '../lib/real-client/logs.js'
 import { install } from '../lib/real-client/mojang.js'
 import { ANSWERS, BY_CHAT, JOINED, OFFERED_LATE, OWN_SENT, READY, SAYS_IT_FAILED, THINKS_MS, answerPack, expected, itemsOf, ownPack, putInByHand, serveOwn } from '../lib/real-client/packs.js'
@@ -70,7 +70,7 @@ const minorOf = (version) => {
  * One client on one server. Everything it finds goes in the report it returns. With others on the same server it has a
  * `name` of its own, `serverLog` is theirs too, and it is started in its `turn`: `begin` says when, and it calls `over`.
  */
-async function session ({ installed, version, kind, options = {}, scenarios, out, work, port, number, size, latencyMs, startServer, to = port, account, tools, baseline, pack = null, judgeSound = null, untouched = false, name = NAME, serverLog = path.join(out, 'server.log'), turn, log }) {
+async function session ({ installed, version, kind, options = {}, scenarios, out, work, port, number, size, latencyMs, startServer, to = port, account, tools, baseline, pack = null, ears = null, untouched = false, name = NAME, serverLog = path.join(out, 'server.log'), turn, log }) {
   const report = { version, server: kind, java: installed.java.name, ok: false, error: null, joinedMs: null, checks: [], shots: [], troubles: [], rawKeys: [], faults: [], crashes: [], cleanLeave: null }
   fs.mkdirSync(out, { recursive: true })
   const clientLog = path.join(out, 'client.log')
@@ -123,7 +123,7 @@ async function session ({ installed, version, kind, options = {}, scenarios, out
     }
     if (usesList) writeList()
     const byHand = pack?.answer === 'by-hand' ? await putInByHand({ version, port, game }) : {}
-    client = startClient(installed, { display, dir: path.join(work, `client-${kind}`), logFile: clientLog, name, server: { host: '127.0.0.1', port: gate.port }, account: account?.client, options: { ...options, ...byHand }, sounds: Boolean(judgeSound) })
+    client = startClient(installed, { display, dir: path.join(work, `client-${kind}`), logFile: clientLog, name, server: { host: '127.0.0.1', port: gate.port }, account: account?.client, options: { ...options, ...byHand }, sounds: Boolean(ears) })
     await client.joinByMenu()
     const picture = (name) => { display.shot(path.join(out, 'shots', name)); report.shots.push(name) }
     let questions = 0
@@ -222,7 +222,7 @@ async function session ({ installed, version, kind, options = {}, scenarios, out
     const shotsDir = path.join(out, 'shots')
     // Without a record there is nothing to wait for.
     player = makePlayer({ client, server, display, shotsDir, report, log, question, lost: gaveUp, fits: asDrawn(recorded, shotsDir) })
-    player.judgeSound = judgeSound
+    player.ears = ears
     const seesList = async () => {
       // Several games on one machine take longer to get there.
       await sleep(turn ? 9000 : 5000)
@@ -486,8 +486,8 @@ run(async () => {
     baseline = r.troubles.map(t => t.shape)
   }
   if (pack?.changes?.sounds) pack.changes.sounds = await recordingsOf(pack.changes.sounds)
-  const judgeSound = listens ? await judgeFor(version) : null
-  const visit = (o) => session({ ...common, kind: 'calcite', options, judgeSound, out: path.join(out, 'refract'), scenarios, baseline, pack, untouched, account, ...o })
+  const ears = listens ? await earsFor(version) : null
+  const visit = (o) => session({ ...common, kind: 'calcite', options, ears, out: path.join(out, 'refract'), scenarios, baseline, pack, untouched, account, ...o })
   let main = await visit({ startServer: (o) => ahead ?? startServer(o) })
   // Red for nothing but a line of the game's sound engine that other versions say by themselves: once more, and that one counts.
   if (main.soundEngine?.only) {

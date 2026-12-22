@@ -389,11 +389,13 @@ test('what a game played is read from its own log, in each form it has had', () 
 test('a recording is the right one by its name or by its bytes', () => {
   const judge = judgeOf(
     { files: new Map([['old/name', 'aa'], ['step/stone1', 'bb']]) },
-    { files: new Map([['new/name', 'aa'], ['new/other', 'cc']]), sounds: new Map([['entity.new', ['new/name', 'new/other']]]) }
+    { files: new Map([['new/name', 'aa'], ['new/other', 'cc']]), sounds: new Map([['entity.new', ['new/name', 'new/other']]]) },
+    () => 'entity.old'
   )
   assert.equal(judge('entity.new', { file: 'new/other' }), 'right')
   assert.equal(judge('entity.new', { file: 'old/name' }), 'right')
   assert.equal(judge('entity.new', { file: 'step/stone1' }), 'another')
+  assert.equal(judge('entity.new', { event: 'minecraft:entity.old', file: 'step/stone1' }), 'own')
   assert.equal(judge('entity.new', undefined), 'nothing')
 })
 
@@ -402,7 +404,7 @@ test('each sound of a list gets what was played after its mark, and a step waits
   assert.deepEqual([...byMark(lines)].map(([n, played]) => [n, played.map(p => p.file)]), [[0, ['a']], [1, []], [2, ['b']]])
   assert.ok(asksWhatIsHeard({ sounds: 'all' }) && asksWhatIsHeard({ steps: [{ wait: 1 }, { hears: 'x' }] }))
   assert.ok(!asksWhatIsHeard({ subtitles: true, steps: [{ wait: 1 }] }))
-  const t = { client: { lines }, judgeSound: (sound, p) => p.file === sound ? 'right' : 'another', sleep: () => new Promise(resolve => setTimeout(resolve, 5)) }
+  const t = { client: { lines }, ears: { judge: (sound, p) => p.file === sound ? 'right' : 'another' }, sleep: () => new Promise(resolve => setTimeout(resolve, 5)) }
   assert.equal(await hears(t, 'b', 0, 20), 'b')
   await assert.rejects(hears(t, 'a', 4, 20), /played b for minecraft:y/)
 })

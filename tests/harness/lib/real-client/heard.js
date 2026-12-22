@@ -2,12 +2,13 @@
 // sound. That is off as the game comes, and a scene with `sounds` or a step `hears` turns it on.
 //
 // A recording is the same one if it has the same name or the same bytes as one of those the newest game plays for that
-// sound. The names are from Mojang's lists, which are read here and kept nowhere.
+// sound. The names are from Mojang's lists, which are read here and kept nowhere. Some were made anew and named otherwise at
+// once, so a game's own recording for a sound that is the same one by its name, or by our table, is told apart as `own`.
 
 import fs from 'node:fs'
 import path from 'node:path'
-import { NEWEST, soundsOf } from '../sound-table.js'
-import { gameVersionOf } from '../versions.js'
+import { NEWEST, sameAs, soundsOf } from '../sound-table.js'
+import { gameVersionOf, toProtocol } from '../versions.js'
 import { recording, soundFiles } from './mojang.js'
 
 /** The game's own settings for its log (`log4j2.xml` in its jar), and with them the lines marked as the sound engine's. */
@@ -47,15 +48,17 @@ export function playedIn (line) {
 
 /**
  * Tells whether what the game played is what the newest one plays for a sound. `here` and `newest` are what
- * `soundFiles` gives: `{ files, sounds }`, the bytes' SHA-1 of each recording and the recordings of each sound.
+ * `soundFiles` gives: `{ files, sounds }`, the bytes' SHA-1 of each recording and the recordings of each sound. `known` is what the
+ * game calls a sound of the newest one, or null.
  */
-export function judgeOf (here, newest) {
+export function judgeOf (here, newest, known = () => null) {
   return (sound, played) => {
     if (!played) return 'nothing'
     const right = newest.sounds.get(sound) ?? []
     if (right.includes(played.file)) return 'right'
     const bytes = here.files.get(played.file)
-    return bytes && right.some(f => newest.files.get(f) === bytes) ? 'right' : 'another'
+    if (bytes && right.some(f => newest.files.get(f) === bytes)) return 'right'
+    return played.event === `minecraft:${known(sound)}` ? 'own' : 'another'
   }
 }
 
@@ -72,12 +75,18 @@ export function byMark (lines) {
   return heard
 }
 
-/** For the installed game and the newest one, from Mojang's lists. */
-export async function judgeFor (version) {
-  return judgeOf(await soundFiles(version), await soundFiles(gameVersionOf(NEWEST)))
+/**
+ * For a player with the game `version`, from Mojang's lists: `judge`, and `has`, whether our table says that this game has the
+ * recordings of a sound.
+ */
+export async function earsFor (version) {
+  const [here, newest] = await Promise.all([version, gameVersionOf(NEWEST)].map(soundFiles))
+  const known = (sound) => sameAs(sound, toProtocol(version))
+  // A few sounds are there and silent, such as a cod's.
+  return { judge: judgeOf(here, newest, known), has: (sound) => known(sound) !== null && Boolean(newest.sounds.get(sound)?.length) }
 }
 
-const KINDS = ['right', 'another', 'nothing']
+const KINDS = ['right', 'own', 'another', 'nothing']
 
 /** Whether a scene needs the game's word for what it plays. */
 export const asksWhatIsHeard = (scene) => Boolean(scene.sounds) || (scene.steps ?? []).some(s => s.hears)
@@ -85,7 +94,7 @@ export const asksWhatIsHeard = (scene) => Boolean(scene.sounds) || (scene.steps 
 /** Waits until the game has played `sound` as the newest one does, in its log after line `from`. Returns the recording. */
 export async function hears (t, sound, from, withinMs = 5000) {
   const played = () => t.client.lines.slice(from).map(playedIn).filter(Boolean)
-  const right = () => played().find(p => t.judgeSound(sound, p) === 'right')
+  const right = () => played().find(p => t.ears.judge(sound, p) === 'right')
   const end = Date.now() + withinMs
   while (!right()) {
     if (Date.now() > end) throw new Error(`the game played ${played().map(p => `${p.file} for ${p.event}`).join(', ') || 'nothing'}`)
@@ -98,8 +107,8 @@ export async function hears (t, sound, from, withinMs = 5000) {
 export function soundLines (rows) {
   const of = (kind) => rows.filter(r => r.heard === kind)
   return [
-    `The game says it played ${of('right').length} of ${rows.length} sounds with the newest game's recording, ${of('another').length} with another and ${of('nothing').length} not at all.`,
-    '', '```', ...rows.filter(r => r.heard !== 'right').slice(0, 40).map(r => `${r.sound}: ${r.file ?? 'nothing'}`), '```'
+    `The game says it played ${of('right').length} of ${rows.length} sounds with the newest game's recording, ${of('own').length} with its own of the same sound, ${of('another').length} with another and ${of('nothing').length} not at all.`,
+    '', '```', ...rows.filter(r => !['right', 'own'].includes(r.heard)).slice(0, 40).map(r => `${r.sound}: ${r.file ?? 'nothing'}`), '```'
   ]
 }
 
@@ -113,21 +122,35 @@ export async function recordingsOf (names) {
   })))
 }
 
-/** So many sounds are played before they are stopped again: a game has a limited number of voices. */
+/** So many sounds are played before they are stopped again: a game has a limited number of voices, and few for what is long. */
 const AT_ONCE = 20
+const LONG_AT_ONCE = 4
+const LONG = /^music|^ambient/
+
+function * batches (names) {
+  let batch = []
+  for (const [n, name] of names.entries()) {
+    if (batch.length === AT_ONCE || batch.filter(([, name]) => LONG.test(name)).length === LONG_AT_ONCE) {
+      yield batch
+      batch = []
+    }
+    batch.push([n, name])
+  }
+  yield batch
+}
 
 /**
  * Has the server play each of `wanted`, a list or `all` for every sound of the newest game, and writes down in the report
- * what the game says it played: `{ sound, as, file, heard }`, where `heard` is right, another or nothing.
+ * what the game says it played: `{ sound, as, file, heard }`, where `heard` is right, own, another or nothing.
  */
 export async function playSounds (t, wanted) {
   const names = wanted === 'all' ? soundsOf(NEWEST) : wanted
   await t.check(`${names.length} sounds`, async (notes) => {
     await t.stand([0.5, 0, 0.5], [0.5, 1.6, 6])
     const from = t.client.lines.length
-    for (let i = 0; i < names.length; i += AT_ONCE) {
-      for (const [k, name] of names.slice(i, i + AT_ONCE).entries()) {
-        t.command(`tellraw ${t.name} "sound ${i + k}"`)
+    for (const batch of batches(names)) {
+      for (const [n, name] of batch) {
+        t.command(`tellraw ${t.name} "sound ${n}"`)
         t.command(`playsound minecraft:${name} master ${t.name} ${t.at([0, 0, 0])}`)
       }
       t.command(`stopsound ${t.name}`)
@@ -138,10 +161,13 @@ export async function playSounds (t, wanted) {
     const heard = byMark(t.client.lines.slice(from))
     const rows = names.map((sound, n) => {
       const [played] = heard.get(n) ?? []
-      return { sound, as: played?.event ?? null, file: played?.file ?? null, heard: t.judgeSound(sound, played) }
+      return { sound, as: played?.event ?? null, file: played?.file ?? null, heard: t.ears.judge(sound, played) }
     })
     t.sounds.push(...rows)
     for (const kind of KINDS) notes[kind] = rows.filter(r => r.heard === kind).length
     if (!notes.right && !notes.another) throw new Error('the game said of no sound that it played it')
+    // What docs/SOUNDS.md says, by the game's own word.
+    const amiss = rows.filter(r => t.ears.has(r.sound) && !['right', 'own'].includes(r.heard))
+    if (amiss.length) throw new Error(`the table has these as right: ${amiss.map(r => `${r.sound} (${r.file ?? 'nothing'})`).join(', ')}`)
   })
 }
