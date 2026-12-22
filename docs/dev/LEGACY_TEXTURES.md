@@ -17,8 +17,8 @@ repository, the plugin file, a release, a CI cache or an artifact, screenshots w
 
 - **Every missing item has its own look on 1.14 and newer.** 809 items on 1.14.4, 28 on 26.3, with
   Minecraft's own models and textures.
-- **On 1.9 to 1.13.2 most items that aren't blocks have theirs**: 262 of 896 on 1.13.2, 306 to 325 of about 1,050 on the older ones, such as
-  copper tools, spears, bundles, ingots, templates, sherds and spawn eggs. Most of the rest are blocks, which a player has to be able to put down.
+- **On 1.9 to 1.13.2 nearly every one has too**: 880 of 896 on 1.13.2 and all but 16 or 17 of about 1,050 on the older ones. A block, food or anything
+  else the game itself does something with is [its stand-in while the player holds it](#in-the-hand), because being usable goes before looks.
 - **Blocks are harder.** A game has only so many states to spare. 1.13.2 shows 248 of the 713 blocks it lacks as they are, 1.14.4 240 of 635, 1.16.5
   207 of 548, 1.18.2 160 of 413, 1.20.1 95 of 308, 1.21.1 68 of 251, 1.21.11 41 of 145 and 26.3 15 of 25: full cubes, leaves, plants, flat things, doors, trapdoors and fence gates. Most stairs
   and slabs, all walls and fences, and everything a game draws in code can't have their look. [BLOCK_LOOKS](../BLOCK_LOOKS.md) lists every
@@ -186,7 +186,7 @@ Items are easier:
 | Client | How a stand-in item is told apart | How many |
 |---|---|---|
 | 1.8 to 1.12.2 | By item and damage value | The six infested blocks. Only good for items that are blocks |
-| 1.9 to 1.13.2 | Also by how worn it is, but only items that wear out | **Most missing items that aren't blocks, done.** [How](#how-it-works) |
+| 1.9 to 1.13.2 | Also by how worn it is, but only items that wear out | **All but 16 or 17, done.** [How](#how-it-works) |
 | 1.14 and newer | `custom_model_data`, a number on the item | **Every missing item, done** |
 | 1.21.2 and newer | Also `item_model`, a name | **Every missing item, done** |
 
@@ -207,23 +207,42 @@ Items are easier:
 
 | Client | Items with a look | Pack | | Client | Items with a look | Pack |
 |---|---|---|---|---|---|---|
-| 1.9.4 | 325 of 1090 | 760 KB | | 1.12.2 | 306 of 1000 | 764 KB |
-| 1.10.2 | 324 of 1083 | 776 KB | | 1.13.2 | 262 of 896 | 843 KB |
-| 1.11.2 | 308 of 1050 | 765 KB | | | | |
+| 1.9.4 | 1074 of 1090 | 1251 KB | | 1.12.2 | 983 of 1000 | 1184 KB |
+| 1.10.2 | 1067 of 1083 | 1265 KB | | 1.13 | 885 of 901 | 1144 KB |
+| 1.11.2 | 1033 of 1050 | 1219 KB | | 1.13.2 | 880 of 896 | 1062 KB |
 
-What keeps its stand-in there (`staysFor` in [`items.js`](../../tools/textures/items.js)), because being usable goes before the look.
-[ITEMS](../ITEMS.md) counts them:
+Two keep their stand-in there everywhere (`staysFor` in [`items.js`](../../tools/textures/items.js)), because the game shows more of it than a picture:
+**maps**, which it draws in the hand and in a frame, and from 1.11 on the **shulker box without a color**, whose tooltip says what is in it.
 
-- **Blocks that go as a block.** The game puts one down at once, and a sword would show none until the server has. A block that goes as something
-  else anyway loses nothing, such as a lantern (glowstone dust), a candle (a bone or a dye), leaf litter (cocoa beans) or, up to 1.12.2, a coral
-  (a dye). Those have their look.
-- **Food and drink**, which the player's own game holds to the mouth.
-- **Maps**, which show their picture in the hand.
-- **Wind charges**, which rest after each throw. The game shows that on every item of a kind, so on every stack that goes as a sword.
+### In the hand
+
+An item that wears out does nothing by itself when it is used. That suits an ingot, but not a block, which the game puts down at once. So whatever
+the game itself does something with (`restsFor`; [ITEMS](../ITEMS.md) counts them) goes in two forms. In the slot of the hotbar that is chosen, and in the other hand, it is
+its usual stand-in, and everywhere else itself: in the rest of the hotbar, the inventory, every window, a frame, on the ground and in the hands of others. That is for:
+
+- **Blocks that go as a block.** One that goes as something else anyway loses nothing, such as a lantern (glowstone dust), a candle (a bone or a
+  dye), leaf litter (cocoa beans) or, up to 1.12.2, a coral (a dye). Those have their look in the hand too.
+- **Food and drink**, which the player's own game holds to the mouth, and suspicious stew.
+- **Wind charges**, which rest after each throw. The game shows that on every item of a kind, so on every stack that goes as that tool.
 - **Dyes and banner patterns.** These games have no loom, so Refract shows it in a chest with the patterns to choose from (`steps/s767_768/choices.calx`), and
-  that step has to know what lies in it. A sword comes from the step above and would hide it. The four dyes look right as they are: ink, lapis lazuli and the like.
-- **Shulker boxes, boats and rafts, and buckets and bowls with something in them.** Their stand-ins do something of their own when they
-  are used, and none of the items that wear out does.
+  that step has to know what lies in it. A tool comes from the step above and would hide it, so they are their stand-ins in there as well, and
+  so is what lies in a stonecutter, which is a chest in the same way.
+- **Boats and rafts, and buckets with something in them**, and up to 1.10.2 shulker boxes.
+
+[`hand.calx`](../../engine/steps/s777_778/hand.calx) keeps what the server has said is in the player's 46 slots, and which one is chosen. When the player or the server chooses another, both slots
+are sent once more, each in the form it has now, and so is a slot after a throw and the two of a loom. It keeps nothing for a game without a pack, or with one from 1.14 on.
+What that costs a player:
+
+| | |
+|---|---|
+| Choosing a slot | It takes a round trip until the item there is its stand-in. A click on a block before that shows nothing by itself, but reaches the server, which puts the block down |
+| A click on the item in the chosen slot, or one put there | The picture on the cursor or in the slot is the other form until the server has answered, as after any click there |
+| Putting more on the same | As for every item here that stacks, [below](#in-the-hand): wrong until the server has answered |
+| In creative | The game moves items by itself there. What went to or from the hand gets its form when the inventory is closed |
+| The recipe book of 1.12 to 1.13.2 | It counts what the game sees, so newer planks and the like in the inventory don't light up a recipe. Clicking it works all the same |
+
+There are too many of these for one kind of tool: a model with some hundred lines is slow to look through, and wear must have room for all. So they are
+shared out over the diamond pickaxe, axe, shovel and hoe (`SHARES`), and the ones without a stand-in in the hand stay a stone or a diamond sword.
 
 Up to 1.21.3 a stand-in has one look, whatever state the item is in: a recovery compass points one way, and a
 bundle doesn't show whether there is something in it. From 1.21.4 the pack has the newest game's own item
@@ -294,10 +313,10 @@ install something, which is what Refract is there to avoid.
 
 | | |
 |---|---|
-| A pack | With items alone 212 to 251 KB on 1.9 to 1.13.2 and 20 to 615 KB on 1.14 and newer. 1.8.9 has 516 KB, nearly all of it blocks. The blocks take 1.12.2 from 238 to 764 KB, 1.13.2 from 212 to 843, 1.14.4 from 615 to 994, 1.16.1 from 538 to 923, 1.18.2 from 444 to 657, 1.20.1 from 315 to 421 and 1.21.11 from 128 to 160. 1.21.1 has 347 |
-| Fetched on the first start | 2.0 MB in eleven parts, out of a client of 42.6 MB |
-| On the server's disk | 16.0 MB, every version's pack |
-| In the plugin | 897 KB: the recipe for the packs and the table of what to send as what |
+| A pack | 1.1 to 1.3 MB on 1.9 to 1.13.2, and with items alone 20 to 615 KB on 1.14 and newer. 1.8.9 has 516 KB, nearly all of it blocks. The blocks take 1.14.4 from 615 to 994, 1.16.1 from 538 to 923, 1.18.2 from 444 to 657, 1.20.1 from 315 to 421 and 1.21.11 from 128 to 160. 1.21.1 has 347 |
+| Fetched on the first start | 2.1 MB in eleven parts, out of a client of 42.6 MB |
+| On the server's disk | 18.3 MB, every version's pack |
+| In the plugin | 1,036 KB: the recipe for the packs and the table of what to send as what |
 | From the server's start to finished packs | 2.3 s on GitHub's machines, some fifty ticks, and 2.8 s with eight times as many programs running as the machine has cores (run 51060302527). It was 18 s up to 0.2.0. Starting and joining don't wait |
 | What a step of making them takes on the tick | 1.8 ms at most (run 51060297444), of the 10 ms Calcite gives a plugin. After five faults in a minute Calcite turns a plugin off, and [a step that is lost](#how-it-works) is taken again in smaller ones |
 | Looking into a server's own pack, on 1.20.4 and 1.21.1 (`own-pack.js`, run 51072477745) | 0.7 seconds after the player joined for a pack with 100 to 2,000 files, 1 second with 10,000 and 2 with 40,000. The longest call took 4.4 ms. In one call, as it was before, it took 5.2 to 6.6 ms with up to 10,000 files, and with 40,000 it was dropped and the player waited 30 seconds for nothing (run 51068821391) |

@@ -77,7 +77,9 @@ pub fn as_sent(stack: List<u8>) -> List<u8> ! WireError {
     w.varint(try r.varint())
     for _ in 0usize..added {
         w.varint(try r.varint())
-        let len = try r.length(MAX_LIST)
+        // A written book has more in one than a list may have.
+        let left = r.left()
+        let len = try r.length(left)
         w.raw(try r.bytes(len))
     }
     r.copy_rest_to(mut w)
