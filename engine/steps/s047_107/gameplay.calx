@@ -178,11 +178,12 @@ fn held(item: i32, damage: i32) -> bool {
 /// Once per client tick: tells the server that the button was let go, for an item 1.8 shows as one that
 /// isn't held, such as a spyglass as a compass. From 1.9 on the server's word that the player uses something
 /// makes the client say so itself. 1.8 knows nothing of that, but sends a use every fourth tick while the
-/// button is down, so it is up when the fifth goes by without one.
+/// button is down, so it is up when the fifth goes by without one. One more is waited for, as a horn let
+/// go too early can't be blown again for seven seconds.
 fn let_go(ctx: mut Ctx<Store>) {
     if ctx.store.loose < 0 { return }
     ctx.store.loose += 1
-    if ctx.store.loose < 5 { return }
+    if ctx.store.loose < 6 { return }
     let using = if let player = ctx.store.entities.get(ctx.store.player) { player.using_item } else { false }
     if using {
         var body = Writer.new()

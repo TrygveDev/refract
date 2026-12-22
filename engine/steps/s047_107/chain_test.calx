@@ -302,9 +302,9 @@ fn the_button_is_let_go_when_the_client_stops_using_a_stand_in() ! Error {
     let off = "S:01050000ff"
     for (sent, expected) in [
         // One click, and the server's word comes two ticks later.
-        ("{compass} . . {on} . . . . .", 5),
+        ("{compass} . . {on} . . . . . .", 6),
         // Held for nine ticks.
-        ("{compass} {on} . . . . {compass} . . . . {compass} . . . . . .", 13),
+        ("{compass} {on} . . . . {compass} . . . . {compass} . . . . . . .", 14),
         // A slow connection: the word comes after the button is up.
         ("{compass} . . . . . . . . {on} . .", 9),
         // Nothing is used, or no longer.

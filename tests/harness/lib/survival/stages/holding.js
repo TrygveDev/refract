@@ -28,7 +28,7 @@ async function hold (ctx, ms, { press = () => ctx.client.useItem(), during } = {
     await press()
     let last = Date.now()
     for (const end = last + ms; Date.now() < end;) {
-      await ctx.idle(50)
+      await ctx.idle(10)
       if (!using && Date.now() - last >= 200) { await press(); last = Date.now() }
     }
     const seen = await during?.()
@@ -57,6 +57,9 @@ export default {
     const { server, client, protocol } = ctx
     const seen = {}
     const eye = await watcher(ctx)
+    // The second client stands in front, where an arrow would hit it.
+    await server.order(`tp ${ctx.username} ${HOME.x + 0.5} ${HOME.y} ${HOME.z + 0.5} 90 0`)
+    await ctx.idle(300)
     const usesIt = () => uses(eye, client.selfId(), protocol)
     const inHand = async () => (await server.inventory())[36]
     const flying = async type => (await server.ask(`execute if entity @e[type=minecraft:${type}]`)).some(l => l.startsWith('Test passed'))
@@ -94,7 +97,10 @@ export default {
       if (!loaded) ctx.problem('crossbow: not loaded after 1.6 s')
       else {
         await hold(ctx, 60)
-        if (!await ctx.until(() => flying('arrow'), 1500)) ctx.problem('crossbow: loaded, and doesn\'t shoot')
+        if (!await ctx.until(() => flying('arrow'), 1500)) {
+          const left = (await inHand())?.components['minecraft:charged_projectiles']?.length
+          ctx.problem(`crossbow: loaded, and ${left ? 'doesn\'t shoot' : 'empty after the shot, with no arrow in the air'}`)
+        }
       }
       seen.crossbow = Boolean(loaded)
 
@@ -116,8 +122,8 @@ export default {
       await start('brush')
       await server.order(`setblock ${spot(sand)} minecraft:suspicious_sand{item:{id:"minecraft:diamond",count:1}}`)
       await ctx.until(() => { const b = client.block(sand); return b && !b.air }, 2000)
-      // The server brushes what the player looks at.
-      await server.order(`tp ${ctx.username} ${HOME.x + 0.5} ${HOME.y} ${HOME.z + 0.5} facing ${sand.x + 0.5} ${sand.y + 0.9} ${sand.z + 0.5}`)
+      // The server brushes what the player looks at: the middle of the top, two blocks to the east.
+      await server.order(`tp ${ctx.username} ${HOME.x + 0.5} ${HOME.y} ${HOME.z + 0.5} -90 17.2`)
       await ctx.idle(300)
       await hold(ctx, 6500, { press: () => client.use(sand, 1) })
       seen.brush = await server.hasBlock(sand, 'sand')
