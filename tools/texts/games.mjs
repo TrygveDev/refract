@@ -1,4 +1,5 @@
 // Runs a program of `java/` inside a version's own jar, with one question a line and one answer for each. See README.md.
+import { Readable } from 'node:stream'
 import fs from 'node:fs'
 import os from 'node:os'
 import path from 'node:path'
@@ -21,14 +22,14 @@ export function games (jars, libraries) {
   const have = new Set(fs.readdirSync(libraries))
   return {
     has: version => fs.existsSync(path.join(jars, `${version}.jar`)),
-    /** What `program` says of each of `lines` in the game of `version`. */
-    ask (version, program, lines) {
+    /** What `program` says of each of `lines` in the game of `version`. `more` is what else the program is told. */
+    ask (version, program, lines, ...more) {
       const names = JSON.parse(fs.readFileSync(path.join(jars, `${version}.json`))).libraries.map(l => l.downloads?.artifact?.path?.split('/').at(-1)).filter(n => n && have.has(n))
       const mappings = path.join(jars, `${version}.txt`)
       const classPath = [path.join(jars, `${version}.jar`), ...new Set(names.map(n => path.join(libraries, n)))].join(path.delimiter)
       return new Promise((resolve, reject) => {
         // Its log files go to the folder it starts in.
-        const child = spawn('java', ['-Xmx1g', '-cp', classPath, path.join(here, 'java', program), fs.existsSync(mappings) ? mappings : '-'], { cwd: fs.mkdtempSync(path.join(os.tmpdir(), 'texts-')) })
+        const child = spawn('java', ['-Xmx1g', '-cp', classPath, path.join(here, 'java', program), fs.existsSync(mappings) ? mappings : '-', ...more], { cwd: fs.mkdtempSync(path.join(os.tmpdir(), 'texts-')) })
         let out = '', err = ''
         child.stdout.on('data', d => { out += d })
         child.stderr.on('data', d => { err += d })
@@ -40,7 +41,8 @@ export function games (jars, libraries) {
           if (answers.length === lines.length) resolve(answers)
           else reject(new Error(`${version} answered ${answers.length} of ${lines.length}: ${err.slice(-1500)}`))
         })
-        child.stdin.end(lines.join('\n') + '\n')
+        // In parts: all of it can be more than one string holds.
+    Readable.from((function * () { for (let i = 0; i < lines.length; i += 1000) yield lines.slice(i, i + 1000).join('\n') + '\n' })()).pipe(child.stdin)
       })
     }
   }

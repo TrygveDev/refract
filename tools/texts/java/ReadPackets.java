@@ -9,7 +9,7 @@ import java.util.function.Function;
 /**
  * Has a Minecraft version's own client code read the packets a server sends it, from 1.14.4 on:
  *
- *     java -cp <client jar and its libraries> ReadPackets.java <mappings.txt or ->  < packets  > answers
+ *     java -cp <client jar and its libraries> ReadPackets.java <mappings.txt or -> [again]  < packets  > answers
  *
  * One packet a line: `c` for the configuration state or `p` for play, a space, and the packet with its number, uncompressed, in
  * hexadecimal, in the order they are sent. One line for each comes back: `ok`, or what the game says is wrong. A client that gets an error
@@ -18,6 +18,9 @@ import java.util.function.Function;
  * From 1.20.5 on what a packet names is looked up in the registries the server sent, so the packets of the
  * configuration come first. The last of them, `finish_configuration`, has the client load all of it at once, and its answer is
  * what the client says of the registries and tags as a whole.
+ *
+ * With `again`, from 1.20.5 on, a packet of play that it reads is written by the same code, and comes back in hexadecimal after `ok`. A game
+ * takes some numbers it has nothing for as another one, and that is how to see it.
  *
  * This is the reading alone. What the game does with a packet afterwards can still go wrong.
  */
@@ -35,6 +38,7 @@ public final class ReadPackets {
   private static Reader configuration;
   private static Reader play;
   private static Object collector;
+  private static Object playCodec;
 
   public static void main(String[] args) {
     Game.run(answers -> {
@@ -51,7 +55,7 @@ public final class ReadPackets {
           int left = (int) Class.forName("io.netty.buffer.ByteBuf").getMethod("readableBytes").invoke(bytes);
           if (left > 0) throw new IllegalStateException(left + " bytes more than " + Game.named(read.getClass()) + " takes");
           if (line.charAt(0) == 'c') configured(read);
-          answer = "ok";
+          answer = args.length > 1 && line.charAt(0) == 'p' ? "ok " + written(read) : "ok";
         } catch (Throwable e) {
           answer = "fails: " + Game.complaint(e);
         }
@@ -79,6 +83,15 @@ public final class ReadPackets {
     return bytes -> Game.cls("net.minecraft.network.codec.StreamDecoder").getMethod(decode(), Object.class).invoke(codec, bytes);
   }
 
+  private static String written(Object packet) throws Exception {
+    Object bytes = Class.forName("io.netty.buffer.Unpooled").getMethod("buffer").invoke(null);
+    String encoder = "net.minecraft.network.codec.StreamEncoder";
+    Game.method(encoder, "encode", bytes, packet).invoke(playCodec, bytes, packet);
+    byte[] out = new byte[(int) Class.forName("io.netty.buffer.ByteBuf").getMethod("readableBytes").invoke(bytes)];
+    Class.forName("io.netty.buffer.ByteBuf").getMethod("readBytes", byte[].class).invoke(bytes, (Object) out);
+    return HexFormat.of().formatHex(out);
+  }
+
   private static String decode() throws Exception {
     return Game.method("net.minecraft.network.codec.StreamDecoder", "decode", new Object()).getName();
   }
@@ -97,7 +110,9 @@ public final class ReadPackets {
         String simple = "net.minecraft.network.protocol.SimpleUnboundProtocol";
         // Both have had other names: the field until 1.21, the class until 1.21.4.
         Object unbound = Game.field(GAME, Game.hasField(GAME, "CLIENTBOUND") ? "CLIENTBOUND" : "CLIENTBOUND_TEMPLATE");
-        play = reader(Game.call(Game.has(simple) ? simple : "net.minecraft.network.ProtocolInfo$Unbound", unbound, "bind", with));
+        Object bound = Game.call(Game.has(simple) ? simple : "net.minecraft.network.ProtocolInfo$Unbound", unbound, "bind", with);
+        playCodec = Game.call("net.minecraft.network.ProtocolInfo", bound, "codec");
+        play = reader(bound);
       }
       default -> {}
     }
