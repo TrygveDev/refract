@@ -17,7 +17,8 @@ packages=(xvfb openbox xdotool x11-utils x11-xserver-utils imagemagick unzip
 apt() { sudo apt-get -q -o Acquire::Retries=5 -o Acquire::http::Timeout=10 -o Acquire::https::Timeout=10 "$@"; }
 
 from_folder() { ls "$1"/*.deb > /dev/null 2>&1 && sudo dpkg --install "$1"/*.deb; }
-from_ubuntu() { apt update && apt install -y --no-install-recommends "${packages[@]}"; }
+# After a dpkg that failed, some packages may be there without what they need.
+from_ubuntu() { apt update && apt install -y --fix-broken --no-install-recommends && apt install -y --no-install-recommends "${packages[@]}"; }
 
 case "${1:-}" in
   fetch)

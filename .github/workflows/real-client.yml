@@ -220,6 +220,10 @@ jobs:
         if: always()
         run: cat "$RUNNER_TEMP/out/${{ matrix.version }}/summary.md" >> "$GITHUB_STEP_SUMMARY" || true
 
+      - name: What was said as the display was installed
+        if: always()
+        run: grep -nE '^(dpkg|E:|Err:|W:)|rror' "$RUNNER_TEMP/display.log" || true
+
       - uses: actions/upload-artifact@v4
         if: always()
         with:
