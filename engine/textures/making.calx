@@ -11,6 +11,8 @@
 /// the step that was lost is taken again, a smaller one this time. An answer that comes twice is used once.
 module textures.making
 
+import std.bytes.{hex}
+import std.hash.{sha1}
 import textures.recipe.{UNIT, recipe}
 
 /// Something the server does meanwhile. Files are done in the order they were asked for.
@@ -213,8 +215,8 @@ fn file_name<H: Host>(h: H, pack: usize) -> String {
 }
 
 /// Where a pack is in the plugin's files.
-pub fn path_of(sha1: String) -> String {
-    return "{FOLDER}/{sha1}.zip"
+pub fn path_of(hash: String) -> String {
+    return "{FOLDER}/{hash}.zip"
 }
 
 /// Begins, when the server starts. What an earlier start still had under way is left alone.
@@ -367,6 +369,7 @@ fn listed<H: Host>(h: mut H, now: mut Now, finished: bool, answer: Answer) ! Err
         try go(mut h, mut now, PACKING, first * UNITS)
         return
     }
+    h.say("Fetching the textures of newer blocks and items from {recipe().version}'s client")
     try go(mut h, mut now, FETCHED, 0)
 }
 
@@ -562,4 +565,358 @@ fn look_at<H: Host>(h: mut H, now: mut Now) ! Error {
         return
     }
     try go(mut h, mut now, what, place)
+}
+
+// A server that forgets, drops calls, and has files, a client of Minecraft's and packs of its own making.
+struct Pretend {
+    remembers: bool = true
+    kept: Map<String, u64> = Map<String, u64>()
+    files: Map<String, List<u8>> = Map<String, List<u8>>()
+    /// What was asked for in the calls so far, and in this one, which counts only if the call comes through.
+    asked: List<(Ask, u32)> = List<(Ask, u32)>()
+    now: List<(Ask, u32)> = List<(Ask, u32)>()
+    /// Whether `look` is called, the lines in the log, and the packs that are served.
+    looks: bool = true
+    log: List<String> = List<String>()
+    serves: List<usize> = List<usize>()
+    count: usize = 0
+    names: List<String> = List<String>()
+    /// The calls that are dropped, by their number, and those that ask for more bytes than this to be written.
+    drops: List<usize> = List<usize>()
+    most: usize = 1 << 30
+    calls: usize = 0
+    /// At which look each one was lost.
+    faults: List<usize> = List<usize>()
+    fetches: usize = 0
+    reads: usize = 0
+    /// The ticks in which nothing that was asked for gets done.
+    stands_still: (usize, usize) = (0, 0)
+    /// What the web server says to the first so many fetches instead of the part: 0 for no answer at all.
+    refuses: usize = 0
+    with: i32 = 0
+}
+
+const PARTS: usize = 11
+const PART: usize = 100000
+const CHANGES: usize = 60
+const CHANGED: usize = 1000
+
+fn pretend_part(part: usize) -> List<u8> {
+    var out = List<u8>()
+    for i in 0usize..PART { out.push(u8.wrap(i * 7 + i / 251 + part)) }
+    return out
+}
+
+fn pretend_change(at: usize) -> List<u8> {
+    var out = List<u8>()
+    for i in 0usize..CHANGED { out.push(u8.wrap(i * 3 + at)) }
+    return out
+}
+
+impl Host for Pretend {
+    fn keeps(self) -> bool { return self.remembers }
+    fn recall(self, key: str) -> u64 { return if self.remembers { self.kept.get(key) ?? 0 } else { 0 } }
+    fn remember(mut self, key: str, value: u64) { self.kept.insert(String(key), value) }
+    fn ask(mut self, what: own Ask, number: u32) ! Error { self.now.push((what, number)) }
+    fn withdraw(mut self, pack: usize) { self.serves = self.serves.filter(|p| p != pack) }
+    fn say(mut self, line: String) { self.log.push(line.copy()) }
+    fn warn(mut self, line: String) { self.log.push("warning: {line}") }
+    fn rest(mut self) { self.looks = false }
+    fn packs(self) -> usize { return self.count }
+    fn sha1(self, pack: usize) -> String { return self.names[pack].copy() }
+    fn parts(self) -> usize { return PARTS }
+    fn take(self, part: usize, body: List<u8>) -> List<u8> ! Error {
+        assert(body == pretend_part(part))
+        return body.copy()
+    }
+    fn change(self, from: usize, room: usize, source: List<u8>) -> (List<u8>, usize?) ! Error {
+        // Everything before is there, and nothing twice.
+        assert(source.len() == PARTS * PART + from * CHANGED)
+        var out = List<u8>()
+        var i = from
+        while i < CHANGES and (i == from or (i - from) * 100 < room) {
+            out.extend(pretend_change(i))
+            i += 1
+        }
+        return (out, if i < CHANGES { some(i) } else { none })
+    }
+}
+
+impl Pretend {
+    // The SHA-1 of a pack's file, if there is one.
+    fn hash_of(self, pack: usize) -> String? {
+        let bytes = self.files.find(path_of(self.names[pack])) else return none
+        return some(hex(sha1(bytes)))
+    }
+
+    // Does what was asked for, in that order, and says what came of it.
+    fn does(mut self, what: Ask) -> Answer {
+        match what {
+            List => {
+                var names = List<String>()
+                for (path, _) in self.files { names.push(path["textures/".len()..]) }
+                return Answer { ok: true, data: names.join("\n").to_bytes() }
+            },
+            Read(path) => {
+                self.reads += 1
+                return if let bytes = self.files.find(path) { Answer { ok: true, data: bytes.copy() } } else { Answer { error: "it isn't there" } }
+            },
+            Write(path, bytes) => self.files.insert(path.copy(), bytes.copy()),
+            Append(path, bytes) => {
+                if let there = mut self.files.find(path) { there.extend(bytes) } else { return Answer { error: "it isn't there" } }
+            },
+            Delete(path) => _ = self.files.remove(path),
+            Fetch(part) => {
+                self.fetches += 1
+                if self.fetches <= self.refuses {
+                    return if self.with == 0 { Answer { error: "nobody answers" } } else { Answer { ok: true, status: self.with } }
+                }
+                return Answer { ok: true, status: 206, data: pretend_part(part) }
+            },
+            Serve(pack) => {
+                let hash = self.hash_of(pack) else return Answer { error: "it isn't there" }
+                self.serves.push(pack)
+                return Answer { ok: true, sha1: hash }
+            },
+        }
+        return Answer { ok: true }
+    }
+
+    // The end of a call. One that is dropped leaves nothing behind.
+    fn ends(mut self, before: own Pretend) {
+        self.calls += 1
+        var bytes = 0usize
+        for (what, _) in self.now {
+            match what {
+                Write(_, b) => bytes += b.len(),
+                Append(_, b) => bytes += b.len(),
+                _ => {},
+            }
+        }
+        if self.drops.contains(self.calls - 1) or bytes > self.most {
+            self.faults.push(usize.wrap(before.kept.get("textures_looks") ?? 0))
+            self.kept = before.kept
+            self.log = before.log
+            self.serves = before.serves
+            self.looks = before.looks
+            self.now = []
+            return
+        }
+        for (what, number) in self.now { self.asked.push((what.copy(), number)) }
+        self.now = []
+    }
+
+    // How it stood before a call, without what a call doesn't change.
+    fn stands(self) -> Pretend {
+        return Pretend { kept: self.kept.copy(), log: self.log.copy(), serves: self.serves.copy(), looks: self.looks }
+    }
+
+    // Runs the server for at most so many ticks, or until there's nothing left to do. Gives the ticks it took.
+    fn runs(mut self, ticks: usize) -> usize {
+        for tick in 0usize..ticks {
+            if tick % 20 == 19 and self.looks {
+                let before = self.stands()
+                look(mut self)
+                self.ends(before)
+            }
+            if self.asked.is_empty() and not self.looks {
+                return tick
+            }
+            if tick >= self.stands_still.0 and tick < self.stands_still.1 {
+                continue
+            }
+            var answers = List<(u32, Answer)>()
+            for (what, number) in self.asked.copy() { answers.push((number, self.does(what))) }
+            self.asked = []
+            for (number, answer) in answers {
+                let before = self.stands()
+                assert(took(mut self, number, answer))
+                self.ends(before)
+            }
+        }
+        return ticks
+    }
+
+    fn starts(mut self) {
+        self.looks = true
+        start(mut self)
+        for (what, number) in self.now { self.asked.push((what.copy(), number)) }
+        self.now = []
+    }
+
+    // Whether every pack is whole and served, and nothing else is left.
+    fn finished(self) -> bool {
+        for i in 0usize..self.count {
+            if not self.serves.contains(i) or (self.hash_of(i) ?? String()) != self.names[i] {
+                return false
+            }
+        }
+        return self.files.len() == self.count and not self.looks and self.log[self.log.len() - 1usize].starts_with("Newer textures are ready")
+    }
+}
+
+// The first `packs` packs, made of what `Pretend` has.
+fn pretend(packs: usize) -> Pretend ! Error {
+    var source = List<u8>()
+    for i in 0usize..PARTS { source.extend(pretend_part(i)) }
+    for i in 0usize..CHANGES { source.extend(pretend_change(i)) }
+    let r = recipe()
+    var out = Pretend { count: packs }
+    for i in 0usize..packs { out.names.push(hex(sha1(try r.whole(i, source)))) }
+    return out
+}
+
+@test
+fn all_packs_are_made_in_few_steps() ! Error {
+    var h = try pretend(recipe().packs())
+    h.starts()
+    let ticks = h.runs(1000)
+    println("{h.count} packs in {ticks} ticks, {h.reads} reads")
+    assert(h.finished() and h.fetches == PARTS and h.log.len() == 2usize)
+    assert(ticks <= 70, "{ticks} ticks")
+}
+
+@test
+fn a_step_that_is_dropped_is_taken_again() ! Error {
+    let fresh = try pretend(4)
+    var h = fresh.copy()
+    h.starts()
+    _ = h.runs(1000)
+    let calls = h.calls
+    assert(h.finished() and calls > PARTS)
+    for first in 0usize..calls {
+        for many in [1usize, 2] {
+            h = fresh.copy()
+            for i in first..first + many { h.drops.push(i) }
+            h.starts()
+            _ = h.runs(4000)
+            assert(h.finished(), "without calls {h.drops}: {h.log}")
+            assert(h.log.len() == 2usize, "without calls {h.drops}: {h.log}")
+        }
+    }
+}
+
+@test
+fn an_answer_that_comes_twice_is_used_once() ! Error {
+    let fresh = try pretend(3)
+    for from in 0usize..40 {
+        var h = fresh.copy()
+        // Long enough to be asked for again, twice.
+        h.stands_still = (from, from + 500)
+        h.starts()
+        _ = h.runs(2000)
+        assert(h.finished() and h.log.len() == 2usize, "still from tick {from}: {h.log}")
+    }
+}
+
+@test
+fn a_start_in_the_middle_begins_again() ! Error {
+    let fresh = try pretend(3)
+    for after in 0usize..30 {
+        var h = fresh.copy()
+        h.starts()
+        _ = h.runs(after)
+        h.serves = []
+        h.starts()
+        _ = h.runs(2000)
+        assert(h.finished(), "started again after {after} ticks: {h.log}")
+    }
+}
+
+@test
+fn a_slow_server_gets_there_in_smaller_steps() ! Error {
+    var h = try pretend(4)
+    h.most = 120000
+    h.starts()
+    _ = h.runs(20000)
+    assert(h.finished() and h.faults.len() > 0usize, "{h.log}, lost at {h.faults}")
+}
+
+@test
+fn a_server_that_drops_everything_is_left_in_peace() ! Error {
+    var h = try pretend(1)
+    h.most = 0
+    h.starts()
+    _ = h.runs(20000)
+    assert(not h.looks and h.log.len() == 2usize and h.log[1].contains("too busy") and h.asked.is_empty(), "{h.log}")
+    // Calcite counts five faults in a minute.
+    for i in 0usize..h.faults.len().saturating_sub(3) { assert(h.faults[i + 3] - h.faults[i] >= usize.wrap(MINUTE), "lost at {h.faults}") }
+}
+
+@test
+fn a_server_that_remembers_nothing_gets_its_packs() ! Error {
+    var h = try pretend(4)
+    h.remembers = false
+    h.starts()
+    h.looks = false
+    _ = h.runs(1000)
+    assert(h.finished(), "{h.log}")
+    // One is gone.
+    _ = h.files.remove(path_of(h.names[1]))
+    h.serves = []
+    h.starts()
+    h.looks = false
+    _ = h.runs(1000)
+    assert(h.finished(), "{h.log}")
+}
+
+@test
+fn a_later_start_only_makes_what_is_missing_or_damaged() ! Error {
+    var h = try pretend(4)
+    h.starts()
+    _ = h.runs(1000)
+    let (fetches, calls) = (h.fetches, h.calls)
+    h.serves = []
+    h.files.insert(String("textures/half.bin"), [1])
+    h.files.insert(String("textures/0123456789012345678901234567890123456789.zip"), [1])
+    h.starts()
+    assert(h.runs(1000) <= 20 and h.finished() and h.fetches == fetches and h.calls < calls + 10)
+    // One is gone, and one was never finished.
+    _ = h.files.remove(path_of(h.names[2]))
+    h.files.insert(path_of(h.names[0]), [80, 75])
+    h.serves = []
+    h.log = []
+    h.starts()
+    _ = h.runs(1000)
+    assert(h.finished() and h.fetches == fetches + PARTS and h.log.len() == 3usize and h.log[1].contains(h.names[0]), "{h.log}")
+}
+
+@test
+fn a_pack_that_never_comes_out_right_is_given_up() ! Error {
+    var h = try pretend(3)
+    h.names[1] = String("0123456789012345678901234567890123456789")
+    h.starts()
+    _ = h.runs(4000)
+    assert(not h.looks and h.log[h.log.len() - 1usize].contains("is damaged") and h.log[h.log.len() - 1usize].contains("for some players"), "{h.log}")
+    assert(h.serves.contains(0) and h.serves.contains(2) and not h.serves.contains(1))
+}
+
+@test
+fn a_fetch_that_fails_is_tried_again_for_a_while() ! Error {
+    for with in [0, 503, 429] {
+        var h = try pretend(1)
+        h.with = with
+        h.refuses = 4
+        h.starts()
+        _ = h.runs(2000)
+        assert(h.finished() and h.log.len() == 2usize, "{h.log}")
+    }
+    for (with, tries) in [(0, 5usize), (503, 5), (404, 1), (200, 1)] {
+        var h = try pretend(1)
+        h.with = with
+        h.refuses = 100
+        h.starts()
+        let ticks = h.runs(2000)
+        assert(not h.looks and h.fetches == tries and h.log.len() == 2usize and h.log[1].contains("fetch"), "{with}: {h.fetches}, {h.log}")
+        assert(ticks < 400, "{ticks} ticks")
+    }
+}
+
+@test
+fn every_number_says_its_run_step_and_place() ! Error {
+    let r = recipe()
+    assert(r.packs() <= 64 and all(64) == u64.MAX and all(2) == 3)
+    for i in 0usize..r.packs() { assert((try r.files_in(i)) * 2 <= UNITS * UNIT) }
+    let n = Now { run: 18 }.number(PACKING, 63 * UNITS + UNITS - 1)
+    assert(n & 0xFF000000 == STEP and (n >> 20) & 0xF == 2 and (n >> 16) & 0xF == PACKING and n & 0xFFFF == 65535)
 }
