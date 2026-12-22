@@ -116,10 +116,10 @@ export default {
       if (found < 0 || ctx.shownRaw(client.slots()[found]) === 'nothing') ctx.problem('the box that lay on the ground is not in the inventory')
       return { summary: `81 of ${box}` }
     } finally {
-      await server.order(`gamemode survival ${server.username}`).catch(() => {})
-      await server.ask(`clear ${ctx.username}`)
-      for (let n = 0; n < 27; n++) await server.ask(`item replace entity ${ctx.username} enderchest.${n} with air`)
-      for (const pos of places) await server.setBlock(pos, 'air')
+      // A player the server threw out can't be cleaned up after, and that is not what went wrong.
+      const tidy = [`gamemode survival ${server.username}`, `clear ${ctx.username}`, ...Array.from({ length: 27 }, (_, n) => `item replace entity ${ctx.username} enderchest.${n} with air`)]
+      for (const command of tidy) await server.ask(command)
+      for (const pos of places) await server.setBlock(pos, 'air').catch(() => {})
       await server.ask('kill @e[type=item]')
     }
   }

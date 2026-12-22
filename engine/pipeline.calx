@@ -75,7 +75,7 @@ import state.{Bound, Dir, Side, State, bound_name, client_side, state_name, stat
 import step.{Action, Hop, Names, Step, Unhandled, mistakes, resolve}
 import version.{CONFIGURATION_FROM, describe, index_in, path, step_name}
 import types.parts.{Parts}
-import whole.{Boxes, Known, Packets, TRIP_WORK, Whole, arrived, leaving, mend, noted, number, stack_packets}
+import whole.{Known, Packets, TRIP_WORK, Stack, Whole, arrived, leaving, mend, noted, number, stack_packets}
 import wire.{NO_LIMIT, Position, Reader, WireError, Writer}
 
 /// What a translator does about packets its chain doesn't handle.
@@ -677,10 +677,8 @@ struct Going {
     // Where it is in the packet.
     start: usize
     end: usize
-    stack: Parts
+    stack: Stack
     key: i64
-    // The component with what is in it, if it is a box.
-    box: i32?
 }
 
 struct HopInfo {
@@ -1037,15 +1035,10 @@ impl Translator {
                 self.whole = some(try Whole.new(p, self.routes.value.nodes[entry - 1usize].value.protocol, self.routes.value.nodes[1].value.protocol))
             }
             let stack = (try self.read_stack(mut r)) else continue
-            let key = (if may { number(stack) } else { none }) else continue
-            let box = try self.box(stack)
-            if let kind = box {
-                let body = stack.body(kind) else continue
-                bytes += body.len()
-                var inner = Reader.new(body)
-                inside += try inner.length(bytes)
-            }
-            stacks.push(Going { start: start, end: r.mark(), stack: stack, key: key, box: box })
+            let key = (if may { number(stack.parts) } else { none }) else continue
+            bytes += stack.bytes
+            inside += stack.inside
+            stacks.push(Going { start: start, end: r.mark(), stack: stack, key: key })
         }
         r.seek(first)
         let boxes = p.boxes(bytes, inside)
@@ -1054,45 +1047,35 @@ impl Translator {
             if not (try self.loses(entry, p, one, mut trips)) { continue }
             let before = one.start - r.mark()
             try r.copy_to(mut w, before)
-            let shown = if let kind = one.box { try self.closed(one.stack, kind, boxes) } else { one.stack.whole() }
-            (try noted(shown, one.key)).write(mut w, false)
+            (try noted(one.stack.shown(boxes), one.key)).write(mut w, false)
             r.seek(one.end)
         }
         r.copy_rest_to(mut w)
     }
 
-    fn read_stack(self, r: mut Reader) -> Parts? ! Error {
+    fn read_stack(self, r: mut Reader) -> Stack? ! Error {
         let whole = self.whole else return none
         return try whole.read(mut r)
-    }
-
-    fn box(self, stack: Parts) -> i32? ! Error {
-        let whole = self.whole else return none
-        return try whole.box(stack)
-    }
-
-    fn closed(self, stack: Parts, kind: i32, boxes: Boxes) -> Parts ! Error {
-        let whole = self.whole else return stack.whole()
-        return try whole.closed(stack, kind, boxes)
     }
 
     // Whether the client can't give a stack back as it is. `trips` is what the trips of this call may still
     // cost. A stack without components takes its own whatever is left: it is small, and with a note it
     // wouldn't go on one pile with the same item from the creative menu.
     fn loses(mut self, entry: usize, p: Packets, one: Going, trips: mut usize) -> bool ! Error {
+        let box = one.stack.box
         var known = self.whole.take() else return false
-        var found = known.known(one.key, one.stack)
-        if found == Known.New and (one.box != none or (p.trip(one.stack) > trips and one.stack.size() > 0usize)) {
-            if one.box == none { trips = 0usize }
-            known.keep(one.key, one.stack.whole(), one.box)
+        var found = known.known(one.key, one.stack.parts)
+        if found == Known.New and (box != none or (p.trip(one.stack.parts) > trips and one.stack.parts.size() > 0usize)) {
+            if box == none { trips = 0usize }
+            known.keep(one.key, one.stack.parts.whole(), box)
             found = Known.Loses
         }
         self.whole = some(known)
         if found == Known.New {
-            trips -= p.trip(one.stack).min(trips)
-            let back = (try self.trip(entry, p, try noted(one.stack, one.key))) else return false
+            trips -= p.trip(one.stack.parts).min(trips)
+            let back = (try self.trip(entry, p, try noted(one.stack.parts, one.key))) else return false
             var learner = self.whole.take() else return false
-            found = learner.learn(one.key, one.stack.whole(), back)
+            found = learner.learn(one.key, one.stack.parts.whole(), back)
             self.whole = some(learner)
         }
         return found == Known.Loses

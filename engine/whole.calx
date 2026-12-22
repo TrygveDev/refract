@@ -27,7 +27,7 @@
 /// hotbar the player saved on another day, is taken off and the stack passes as the steps made it.
 module whole
 
-import steps.s777_778.items.{Items as NewItems}
+import steps.s777_778.items.{Closed, Items as NewItems}
 import steps.s777_778.maps.{Maps}
 import types.ids.{Ids}
 import types.item.{Items}
@@ -202,17 +202,10 @@ impl Codec {
         }
     }
 
-    // `body`, what is in a box, as a game shows it.
-    fn listed(self, body: List<u8>, brief: bool) -> List<u8> ! Error {
+    // The stack that comes next, and what a game shows of it if it is a closed box and the codec can shorten one.
+    fn split(self, r: mut Reader) -> (Parts, Closed?)? ! Error {
         return match self {
-            Codec.Older(_) => body.copy(),
-            Codec.Newer(items) => try items.listed(body, brief),
-        }
-    }
-
-    fn split(self, r: mut Reader) -> Parts? ! Error {
-        return match self {
-            Codec.Older(items) => try items.split(mut r),
+            Codec.Older(items) => if let stack = try items.split(mut r) { some((stack, none)) } else { none },
             Codec.Newer(items) => try items.split(mut r),
         }
     }
@@ -239,6 +232,31 @@ pub struct Whole {
     fine: List<Set<i64>>
 }
 
+/// A stack of the server's on its way to the client.
+pub struct Stack {
+    pub parts: Parts
+    /// The component with what is in it, if it is a box with more in it than a trip should carry.
+    pub box: i32?
+    closed: Closed?
+    /// How much is in that box, in bytes and in slots.
+    pub bytes: usize
+    pub inside: usize
+}
+
+impl Stack {
+    /// The stack as it goes down in a packet whose boxes go down as `boxes`.
+    pub fn shown(self, boxes: Boxes) -> Parts {
+        if self.box == none { return self.parts.whole() }
+        let look = self.closed else return self.parts.whole()
+        return match boxes {
+            Boxes.Full => self.parts.whole(),
+            Boxes.Listed => with_box(self.parts, self.box, some(look.listed.copy())),
+            Boxes.Brief => with_box(self.parts, self.box, some(look.brief.copy())),
+            Boxes.Shut => with_box(self.parts, self.box, none),
+        }
+    }
+}
+
 pub enum Known {
     New
     Fine
@@ -254,8 +272,20 @@ impl Whole {
     }
 
     /// The server's stack that comes next.
-    pub fn read(self, r: mut Reader) -> Parts? ! Error {
-        return try self.server.split(mut r)
+    pub fn read(self, r: mut Reader) -> Stack? ! Error {
+        let (parts, closed) = (try self.server.split(mut r)) else return none
+        var box: i32? = none
+        var (bytes, inside) = (0usize, 0usize)
+        if closed != none {
+            for (kind, body) in parts.added {
+                if body.len() <= SMALL_BOX or not (try self.server.holds(kind)) { continue }
+                var inner = Reader.new(body.copy())
+                box = some(kind)
+                bytes = body.len()
+                inside = try inner.length(bytes)
+            }
+        }
+        return some(Stack { parts: parts, box: box, closed: closed, bytes: bytes, inside: inside })
     }
 
     /// What is known of `stack`, whose number is `key`.
@@ -274,27 +304,6 @@ impl Whole {
         return Known.New
     }
 
-    /// The component with what is in `stack`, if it is a box with more in it than a trip should carry.
-    pub fn box(self, stack: Parts) -> i32? ! Error {
-        for (kind, body) in stack.added {
-            if body.len() > SMALL_BOX and (try self.server.holds(kind)) { return some(kind) }
-        }
-        return none
-    }
-
-    /// `stack`, a box with `kind` in it, as it goes down.
-    pub fn closed(self, stack: Parts, kind: i32, boxes: Boxes) -> Parts ! Error {
-        var out = stack.whole()
-        let at = out.added.position(|c| c.0 == kind) else return out
-        match boxes {
-            Boxes.Full => {},
-            Boxes.Listed => out.added[at] = (kind, try self.server.listed(stack.added[at].1, false)),
-            Boxes.Brief => out.added[at] = (kind, try self.server.listed(stack.added[at].1, true)),
-            Boxes.Shut => _ = out.added.remove(at),
-        }
-        return out
-    }
-
     /// Keeps `stack` without knowing what would come back of it. `box` is the component with what is in it.
     pub fn keep(mut self, key: i64, stack: own Parts, box: i32?) {
         self.add(key, Kept { item: stack, back: none, box: box })
@@ -310,8 +319,7 @@ impl Whole {
         for half in self.kept {
             let k = half.find(key) else continue
             if k.back != none { return none }
-            let kind = k.box else return some((key, k.item.whole()))
-            return some((key, try self.closed(k.item, kind, Boxes.Shut)))
+            return some((key, with_box(k.item, k.box, none)))
         }
         return none
     }
@@ -366,7 +374,7 @@ impl Whole {
         var w = Writer.new()
         w.i16(DROPPED)
         if let items = self.client {
-            let stack = (try items.split(mut r)) else { fail "the client got no stack" }
+            let (stack, _) = (try items.split(mut r)) else { fail "the client got no stack" }
             stack.write(mut w, true)
         } else {
             r.copy_rest_to(mut w)
@@ -414,6 +422,19 @@ pub fn number(stack: Parts) -> i64? {
 pub fn noted(stack: Parts, key: i64) -> Parts ! Error {
     var out = stack.whole()
     try out.put(NOTE, key)
+    return out
+}
+
+// `stack` with `body` as what is in it.
+fn with_box(stack: Parts, kind: i32?, body: List<u8>?) -> Parts {
+    var out = Parts { count: stack.count, item: stack.item, added: [], removed: stack.removed.copy() }
+    for (k, own_body) in stack.added {
+        if some(k) != kind {
+            out.added.push((k, own_body.copy()))
+        } else if let other = body {
+            out.added.push((k, other.copy()))
+        }
+    }
     return out
 }
 

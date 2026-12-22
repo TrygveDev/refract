@@ -68,6 +68,14 @@ const STONE: i32 = 1
 const MAX_STACK: i32 = 64
 const MORE: [u8; 6] = [0x08, 0x00, 0x03, 0xe2, 0x80, 0xa6]
 
+/// What a game shows of a closed box, as the `container` component of the box.
+pub struct Closed {
+    /// Every stack in its slot, the first five with what names them, and nothing else of any.
+    pub listed: List<u8>
+    /// The first four, and one that stands for the others. The same as `listed` if there are no more than five.
+    pub brief: List<u8>
+}
+
 /// What an ID set (`HolderSet` on the wire) holds, which says which map its IDs go through.
 pub enum SetOf {
     Items
@@ -208,10 +216,13 @@ impl Items {
         return itself
     }
 
-    /// The `Slot` that comes next, taken apart and otherwise as it is. None if it is empty.
-    pub fn split(self, r: mut Reader) -> Parts? ! Error {
+    /// The `Slot` that comes next, taken apart and otherwise as it is, and what a game shows of it if it is a
+    /// closed box. None if it is empty.
+    pub fn split(self, r: mut Reader) -> (Parts, Closed?)? ! Error {
         let count = try r.varint()
         if count <= 0 { return none }
+        var closed: Closed? = none
+        var unused = Writer.new()
         var stack = Parts { count: count, item: try r.varint(), added: [], removed: [] }
         let added = try r.count(MAX_LIST)
         let removed = try r.count(MAX_LIST)
@@ -219,53 +230,60 @@ impl Items {
             let kind = try r.varint()
             let c = try self.maps.canon(kind)
             let start = r.mark()
-            var unused = Writer.new()
-            try self.component(c, mut r, mut unused, 0)
+            if c == CONTAINER {
+                closed = some(try self.contents(mut r))
+            } else {
+                unused.clear()
+                try self.component(c, mut r, mut unused, 0)
+            }
             var body = Writer.new()
             r.copy_since(start, mut body)
             stack.added.push((kind, body.into_bytes()))
         }
         for _ in 0usize..removed { stack.removed.push(try r.varint()) }
-        return some(stack)
+        return some((stack, closed))
     }
 
-    /// `body`, a `container` component, with what a game shows of a closed box: every stack is there, the
-    /// first five with what names them, and none has anything else. If `brief` and there are more than five,
-    /// it has the first four and one that stands for the others.
-    pub fn listed(self, body: List<u8>, brief: bool) -> List<u8> ! Error {
-        var r = Reader.new(body.copy())
+    // Passes over a `container` component and gives what a game shows of it.
+    fn contents(self, r: mut Reader) -> Closed ! Error {
         var w = Writer.new()
         // The first four without the empty slots, and how many stacks there are.
         var four = Writer.new()
         var stacks = 0
+        // What `component` makes of what it passes over.
+        var unused = Writer.new()
         for _ in 0usize..(try list(mut r, mut w)) {
             if not (try present(mut r, mut w)) { continue }
             stacks += 1
+            if stacks > LISTED {
+                try self.named(mut r, mut w, mut unused, false)
+                continue
+            }
             var one = Writer.new()
-            try self.named(mut r, mut one, stacks <= LISTED)
-            let bytes = one.into_bytes()
+            try self.named(mut r, mut one, mut unused, true)
             if stacks < LISTED {
                 four.present(true)
-                four.raw(bytes)
+                four.append(one)
             }
-            w.raw(bytes)
+            w.append(one)
         }
-        if not brief or stacks <= LISTED { return w.into_bytes() }
-        var out = Writer.new()
-        out.varint(LISTED)
-        out.raw(four.into_bytes())
-        out.present(true)
-        out.varint(STONE)
-        out.varint((stacks - LISTED + 1).min(MAX_STACK))
-        out.varint(1)
-        out.varint(0)
-        out.varint(NAMING[0])
-        for b in MORE { out.u8(b) }
-        return out.into_bytes()
+        let listed = w.into_bytes()
+        if stacks <= LISTED { return Closed { listed: listed.copy(), brief: listed } }
+        var brief = Writer.new()
+        brief.varint(LISTED)
+        brief.append(four)
+        brief.present(true)
+        brief.varint(STONE)
+        brief.varint((stacks - LISTED + 1).min(MAX_STACK))
+        brief.varint(1)
+        brief.varint(0)
+        brief.varint(NAMING[0])
+        for b in MORE { brief.u8(b) }
+        return Closed { listed: listed, brief: brief.into_bytes() }
     }
 
     // An `ItemStackTemplate` with only what names it, if it is `shown`.
-    fn named(self, r: mut Reader, w: mut Writer, shown: bool) ! Error {
+    fn named(self, r: mut Reader, w: mut Writer, unused: mut Writer, shown: bool) ! Error {
         _ = try varint(mut r, mut w)
         _ = try varint(mut r, mut w)
         let added = try r.count(MAX_LIST)
@@ -276,7 +294,7 @@ impl Items {
             let kind = try r.varint()
             let c = try self.maps.canon(kind)
             let start = r.mark()
-            var unused = Writer.new()
+            unused.clear()
             try self.component(c, mut r, mut unused, 0)
             if not shown or not NAMING.contains(c) { continue }
             kept.varint(kind)
@@ -293,7 +311,7 @@ impl Items {
         for _ in 0usize..removed { _ = try r.varint() }
         w.varint(n)
         w.varint(0)
-        w.raw(kept.into_bytes())
+        w.append(kept)
     }
 
     /// Whether `kind` is the component with what is in a box.
@@ -1207,6 +1225,17 @@ fn hex(n: i32) -> String {
     return to_hex(w.into_bytes())
 }
 
+// What a game shows of a box with `body` in it.
+fn shut(items: Items, body: List<u8>) -> Closed ! Error {
+    var w = Writer.new()
+    for n in [1, 1, 1, 0, CONTAINER] { w.varint(n) }
+    w.raw(body)
+    var r = Reader.new(w.into_bytes())
+    let (stack, shown) = (try items.split(mut r)) else { fail "no stack" }
+    assert(r.left() == 0usize and stack.added.len() == 1usize and stack.added[0].1 == body)
+    return shown!
+}
+
 @test
 fn a_box_shows_what_a_game_shows_of_it() ! Error {
     let items = down()
@@ -1215,13 +1244,15 @@ fn a_box_shows_what_a_game_shows_of_it() ! Error {
     // Every stack in its slot, five with their names.
     var all = String("0e")
     for i in 1..8 { all = "{all}000101{hex(i)}{if i <= 5 { named.copy() } else { String("0000") }}" }
-    assert(to_hex(try items.listed(stones(7), false)) == all, to_hex(try items.listed(stones(7), false)))
+    let seven = try shut(items, stones(7))
+    assert(to_hex(seven.listed) == all, to_hex(seven.listed))
     // Four stacks, and three more.
     var brief = String("05")
     for i in 1..5 { brief = "{brief}0101{hex(i)}{named}" }
-    assert(to_hex(try items.listed(stones(7), true)) == "{brief}0101030100060800 03e280a6".replace(" ", ""), to_hex(try items.listed(stones(7), true)))
+    assert(to_hex(seven.brief) == "{brief}0101030100060800 03e280a6".replace(" ", ""), to_hex(seven.brief))
     // Five have room.
-    assert((try items.listed(stones(5), true)) == (try items.listed(stones(5), false)))
+    let five = try shut(items, stones(5))
+    assert(five.brief == five.listed)
     assert(to_hex(stones(1)) == "02000101 01{rock}".replace(" ", ""))
 }
 
@@ -1233,7 +1264,7 @@ fn a_book_and_a_head_in_a_box_go_without_pages_and_skin() ! Error {
     let kept = "3a 01 54 00 01 41 00 00 01"
     let skinless = "49 00 01 02 426f 00 00 00 00 00 00"
     let body = from_hex("02 01 01 01 01 00 {book} 01 01 01 01 00 {head}".replace(" ", ""))
-    let shown = to_hex(try down().listed(body, false))
+    let shown = to_hex((try shut(down(), body)).listed)
     assert(shown == "02 01 01 01 01 00 {kept} 01 01 01 01 00 {skinless}".replace(" ", ""), shown)
 }
 
