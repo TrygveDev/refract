@@ -59,7 +59,7 @@ impl Handler<Store> for Event {
 }
 
 /// The kinds of mark 1.12.2 lacks: sixteen banners, which become its red marker, and from 26 on the red cross of a
-/// buried treasure, which becomes its white one (`MapDecoration.Type`, 1.12.2 and 1.13.2 jars).
+/// buried treasure or a newer place, which becomes its white one (`MapDecoration.Type`, 1.12.2 and 1.13.2 jars).
 const BANNERS_393: i32 = 10
 const RED_X_393: i32 = 26
 const RED_MARKER: i32 = 2
