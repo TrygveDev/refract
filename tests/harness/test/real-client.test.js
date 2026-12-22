@@ -9,10 +9,11 @@ import { chatPoint, rowsOf } from '../lib/real-client/chat.js'
 import { LOADED, serverList } from '../lib/real-client/client.js'
 import { SPOT, off, place, targets } from '../lib/real-client/clicks.js'
 import { toolsReady } from '../lib/real-client/display.js'
+import { meeting, shared } from '../lib/real-client/several.js'
 import { PICTURE, galleryOf, pictures, spot } from '../lib/real-client/gallery.js'
 import { startGate } from '../lib/real-client/gate.js'
 import { errors, newTroubles, rawKeys, shape, troubles, withoutUnread } from '../lib/real-client/logs.js'
-import { expected } from '../lib/real-client/packs.js'
+import { expected, ownPack } from '../lib/real-client/packs.js'
 import { aim, fromMiddle, slotPoint } from '../lib/real-client/player.js'
 import { statesOf } from '../../../tools/textures/data.js'
 
@@ -126,6 +127,13 @@ test('only a server whose settings say so offers 1.8 a pack', () => {
   assert.equal(expected('1.8.9', 'yes').late, 1)
   assert.deepEqual(expected('1.8.9', 'yes', { untouched: true }), { early: 0, late: 0, unasked: 0, fetched: 0 })
   assert.equal(expected('1.16.5', 'yes', { untouched: true }).late, 1)
+})
+
+test("the server's own pack is written as each game reads it", () => {
+  const changes = { items: ['saddle'], blocks: ['tnt'] }
+  const [older, newer] = ['1.12.2', '1.16.5'].map(version => ownPack(version, changes).toString('latin1'))
+  assert.ok(older.includes('"layer0":"minecraft:items/diamond"') && older.includes('textures/blocks/own.png') && older.includes('{"variants":{"normal":{"model":"own"}}}'))
+  assert.ok(newer.includes('"layer0":"minecraft:item/diamond"') && newer.includes('textures/block/own.png') && newer.includes('{"variants":{"":{"model":"minecraft:block/own"}}}'))
 })
 
 test('the server list is written as the game reads it', () => {
@@ -270,4 +278,36 @@ test('the display is started when it is installed, and a failed installation is 
   } finally {
     fs.rmSync(dir, { recursive: true })
   }
+})
+
+test('several players wait for each other, and not for one who has left', async () => {
+  const meet = meeting(3)
+  const seen = []
+  const player = async (name, rounds) => {
+    for (let round = 1; round <= rounds; round++) {
+      await meet.all()
+      seen.push(`${name}${round}`)
+    }
+    meet.leave()
+  }
+  await Promise.all([player('a', 3), player('b', 1), player('c', 3)])
+  assert.deepEqual(seen.map(s => s.slice(1)), ['1', '1', '1', '2', '2', '3', '3'])
+})
+
+test('players on one server ask its console one after the other', async () => {
+  let asking = 0
+  const server = shared({
+    ask: async (line) => {
+      assert.equal(++asking, 1)
+      await new Promise(resolve => setTimeout(resolve, 5))
+      asking--
+      if (line === 'bad') throw new Error('no answer')
+      return line
+    },
+    stop: () => 'stopped'
+  })
+  const answers = await Promise.allSettled(['one', 'bad', 'two'].map(line => server.ask(line)))
+  assert.deepEqual(answers.map(a => a.value ?? a.reason.message), ['one', 'no answer', 'two'])
+  await server.stop()
+  assert.equal(server.end(), 'stopped')
 })
