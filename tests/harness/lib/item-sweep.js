@@ -157,8 +157,11 @@ const NEAR = {
   boat: ['boat'], 'music disc': ['music disc']
 }
 
-/** Why `shown` isn't the same sort of thing as `item` to the player's own game: a list of `[class, detail]`. */
-export function differences (item, shown, protocol) {
+/**
+ * Why `shown` isn't the same sort of thing as `item` to the player's own game: a list of `[class, detail]`.
+ * `limit` is how many go in a slot if the stack says so itself.
+ */
+export function differences (item, shown, protocol, limit) {
   const out = []
   const [real, fake] = [kind(item), kind(shown)]
   if (real !== fake && !NEAR[real]?.includes(fake)) out.push(['kind', `${real} as ${fake}`])
@@ -172,10 +175,22 @@ export function differences (item, shown, protocol) {
     else if (HELD.has(does) && !HELD.has(seems)) out.push(['use', `can't ${does}`])
     else out.push(['use', `${does ?? 'nothing'} as ${seems ?? 'nothing'}`])
   }
-  const [most, allowed] = [FACTS[item].stack ?? 64, FACTS[shown].stack ?? 64]
+  const [most, allowed] = [FACTS[item].stack ?? 64, limit ?? FACTS[shown].stack ?? 64]
   if (most !== allowed) out.push(['stack', `${most} as ${allowed}`])
   if (Boolean(FACTS[item].wears) !== Boolean(FACTS[shown].wears)) out.push(['wear', FACTS[item].wears ? 'no durability bar' : 'wears for nothing'])
   return out
+}
+
+/** How many of its 13 pixels the bar has left: `ItemStack.getBarWidth`, the same in every version. */
+const bar = (damage, lasts) => Math.round(13 - damage * 13 / lasts)
+
+/** What is wrong with how worn `shown` looks with `seen` damage, for an `item` with `damage`, or null. */
+export function wrongBar (item, damage, shown, seen) {
+  const [real, fake] = [FACTS[item].wears, FACTS[shown]?.wears]
+  if (!real || !fake) return null
+  const worn = damage > 0
+  if (worn === seen > 0 && seen < fake && Math.abs(bar(damage, real) - bar(seen, fake)) <= 1) return null
+  return `${real} uses shown as ${fake}`
 }
 
 /**
@@ -218,11 +233,16 @@ export function sweep (xlate, protocol, cases) {
       ? egg(protocol, stack)
       : protocol === 47 && shown.id === 373 && stack.itemDamage & 16384 ? 'splash_potion' : itemName(shown.name, protocol)
     const native = today === c.item || (names.names.has(c.item) && !notYet(c.item, protocol))
+    if (c.variant === 'worn' && !native && !stack.components?.some(x => x.type === 'max_damage')) {
+      const wrong = wrongBar(c.item, c.components[0].data, today, shown.damage)
+      if (wrong && !faults.some(f => f.item === c.item && f.class === 'wear')) faults.push({ item: c.item, variant: 'plain', nr: 0, class: 'wear', detail: wrong })
+    }
     if (c.variant === 'plain') {
       rows.set(c.item, { shown: today, native, name: shown.customName ?? shown.itemName })
       if (native && today !== c.item) fault('replaced', `has it, but gets ${today}`)
       if (!native) {
-        for (const [kind, detail] of differences(c.item, today, protocol)) fault(kind, detail)
+        const limit = stack.components?.find(x => x.type === 'max_stack_size')?.data
+        for (const [kind, detail] of differences(c.item, today, protocol, limit)) fault(kind, detail)
         const english = ids.get(c.item).displayName
         const name = shown.customName ?? shown.itemName
         const key = knownKey(c.item, protocol)
