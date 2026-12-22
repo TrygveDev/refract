@@ -246,6 +246,8 @@ class Player {
       const key = `${x - this.home.x},${y - this.home.y},${z - this.home.z}`
       // How far water, and the bubbles in it, have come by now is a matter of time.
       if (state !== undefined && this.before.get(p) !== state && !/^(?:(?:water|lava)\[level=(?!0)|bubble_column)/.test(names[state])) out[key] = settled(names[state])
+      // The onlooker saw a button change, and it has gone back by itself.
+      else if (/_button\[.*powered=false/.test(names[state])) out[key] = settled(names[state].replace('powered=false', 'powered=true'))
     }
     return out
   }
