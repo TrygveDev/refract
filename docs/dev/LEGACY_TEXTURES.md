@@ -17,11 +17,12 @@ repository, the plugin file, a release, a CI cache or an artifact, screenshots w
 
 - **Every missing item has its own look on 1.14 and newer.** 809 items on 1.14.4, 28 on 26.3, with
   Minecraft's own models and textures.
+- **On 1.9 to 1.13.2 most items that don't stack have theirs**: 94 to 99 on each, such as copper tools, spears,
+  bundles and harnesses. Items that stack are still stand-ins there.
 - **Blocks are harder.** A game has only so many states to spare. 1.16.5 shows 211 of the 548 blocks it lacks as they are, and
   1.21.1 65 of 251: full cubes, leaves, plants, flat things, doors, trapdoors and fence gates. Most stairs and slabs, all walls and fences,
   and everything a game draws in code can't have their look. [BLOCK_LOOKS](../BLOCK_LOOKS.md) lists every block with the reason. The other versions follow.
-- **On 1.8 to 1.12 there is little to gain.** There are looks to spare for about 60 of 900 missing blocks, and
-  items can hardly be told apart.
+- **For blocks there is little to gain on 1.8 to 1.12.** There are looks to spare for about 60 of 900 missing ones.
 - **1.8 has a setting of its own, off.** 1.8.7 to 1.8.9 crash when a player says yes to a server's pack and
   their game folder has no `server-resource-packs`. That is a fault in Mojang's code. So each player on 1.8 chooses, in the chat.
 - **The operator sets nothing.** The plugin makes the packs and Calcite serves them on the game's own port.
@@ -48,6 +49,28 @@ A game before 1.20.3 holds **one** server pack. A second one replaces the first.
 UUID and they stack. So for older clients Refract offers nothing when the server or a plugin has a
 pack, and gives up its own look if one comes later. Calcite sends the server's pack before `login`
 and its plugins' right after it, so Refract knows when it has to choose.
+
+From 1.21.2 Refract's pack goes beside the server's. The one that comes last lies on top (read in the 26.3 jar,
+`DownloadedPackSource` and `ServerPackManager`), and that is Refract's. It may only be offered where it replaces no file of the
+game: the server's own items and blocks replace the same ones, and would be hidden. The packs with looks for items alone are like that
+from 1.21.2 on, and `tools/textures/build.js` stops if one isn't. The engine goes by what a pack holds (`only_adds` in
+`engine/textures/looks.calx`). After a yes to the server's pack the game fetches Refract's without a question, and after a no it turns it
+down by itself (the same jar). When the server takes all packs away, the engine names the server's one by one, so that Refract's stays.
+
+The packs of 1.20.3 to 1.21.1 replace the models of 176 to 255 stand-in items, and looks for blocks replace block states on any version. Such a
+pack goes out right before the server's and lies **beneath** it, so nothing the server's owner drew is ever hidden. The game asks once about both. What
+that leaves of Refract's looks depends on the server's pack: where its model for paper has numbers from 1 to 50, Refract's 14000123 reaches the 50
+there, and a newer item would look like the owner's number 50. So the plugin reads which files the server's pack has:
+
+- An item keeps its usual stand-in if the server's pack has the model of that stand-in, or the newer item's own. Such a model may be written for
+  a newer game than the player's. A block keeps it if the server's pack has the block states it is lent, or a model in them. The rule is `hidden_beneath` in
+  `engine/textures/theirs.calx`, which works it out from Refract's own pack, so it needs no table and no look in `tools/textures`.
+- Textures don't count. A newer item with the owner's own texture shows that one.
+- The plugin fetches the end of the pack only, 64 KiB with an HTTP range, because a zip has the list of its files there. If the list is longer it asks once more.
+  It does so when the first player of such a version joins, and keeps the answer while the server runs. A look that failed is taken again after a minute.
+- The first chunks wait for it, as for the player's answer, 30 seconds at most. If the list can't be read the player gets the usual stand-ins and the log says why.
+- Only the pack in the server's `resource-pack` is looked into, which comes before `login`. A plugin's comes after it, at the
+  address the player joined on, which the server itself may not reach. After such a pack Refract takes its look back.
 
 | Client | The question | A no | A failed download |
 |---|---|---|---|
@@ -120,7 +143,7 @@ Items are easier:
 | Client | How a stand-in item is told apart | How many |
 |---|---|---|
 | 1.8.9 | By item and damage value only | The six infested blocks. Only good for items that are blocks |
-| 1.9 to 1.13.2 | Also by how worn it is, but only items that wear out | Up to the 117 missing items on 1.12.2 that don't stack |
+| 1.9 to 1.13.2 | Also by how worn it is, but only items that wear out | **94 to 99 of the missing items that don't stack, done.** [How](#how-it-works) |
 | 1.14 and newer | `custom_model_data`, a number on the item | **Every missing item, done** |
 | 1.21.2 and newer | Also `item_model`, a name | **Every missing item, done** |
 
@@ -138,6 +161,16 @@ Items are easier:
 | 1.20.1 | 431 of 431 | 304 KB | | 26.1.2 | 180 of 180 | 128 KB |
 | 1.20.2 | 431 of 431 | 304 KB | | 26.2 | 149 of 149 | 107 KB |
 | 1.20.4 | 374 of 374 | 273 KB | | 26.3 | 28 of 28 | 20 KB |
+
+| Client | Items with a look | Pack | | Client | Items with a look | Pack |
+|---|---|---|---|---|---|---|
+| 1.9.4 | 99 of 1117 | 89 KB | | 1.12.2 | 97 of 1042 | 88 KB |
+| 1.10.2 | 99 of 1111 | 89 KB | | 1.13.2 | 94 of 896 | 85 KB |
+| 1.11.2 | 98 of 1091 | 89 KB | | | | |
+
+Left out there among those that don't stack: shulker boxes, boats and rafts, and buckets and bowls with something in
+them. Their stand-ins do something of their own when they are used, and none of the items that wear out does. Being
+usable goes before the look.
 
 Up to 1.21.3 a stand-in has one look, whatever state the item is in: a recovery compass points one way, and a
 bundle doesn't show whether there is something in it. From 1.21.4 the pack has the newest game's own item
@@ -234,6 +267,40 @@ model to draw. Up to 1.21.1 that is the number 14000000 + the item's 26.4 ID in 
 has the stand-in's own model again with one line more for each number. From 1.21.2 it is the item's name in
 `item_model`. The mark comes off again when the client sends the item back.
 
+From 1.9 to 1.13.2 a model can only go by how worn a stack is, and only for an item that wears out. So an item that
+doesn't stack goes as another that does wear out, its *base*, with a number of its own
+([`worn.js`](../../tools/textures/worn.js), [`worn.calx`](../../engine/textures/worn.calx)):
+
+- **It has no wear:** the stack can't break, so the game shows no bar, and its wear is the item's number. "Unbreakable" is
+  kept out of the tooltip. The base is a stone sword, which does nothing by itself when it is used. An empty list of
+  attributes takes a sword's strength and speed away.
+- **It is worn:** the base is the stand-in it has without the pack, such as an iron pickaxe for a copper one. The base's
+  uses are cut in up to 24 stretches, more than the bar has pixels. Which stretch says how worn the item is, and where
+  in the stretch says which item it is. Each has three uses there, because the game itself takes up to two off before the server
+  says so.
+- **It is a real one of that base:** it goes as it is, but for a wear that would show it as another item. That is moved
+  by a few uses, for this client only.
+
+The stack's own wear, and what was put on it, is noted in the stack and undone when the client sends it back.
+
+What else a stone sword is, for the items that aren't a sword (read in the 1.12.2 jar, and played in Mojang's own 1.9.4, 1.11.2, 1.12.2 and
+1.13.2 but for the crafting grid and the cooldown):
+
+| | In that game | What is done |
+|---|---|---|
+| Hitting | 5 damage, slower than a hand | An empty list of attributes: a hand's |
+| Wear bar, breaking | Wears by one or two at each hit or dig | Can't break, so neither |
+| Tooltip | "Unbreakable", its damage and speed | Hidden, and none |
+| Digging | Cobwebs 15 times faster, leaves and plants 1.5 times | Nothing. The server decides, and the block comes back: a cobweb after one to two seconds |
+| Creative | A sword breaks no block | Nothing. The click reaches the server, which breaks it, so it goes one round trip later |
+| Two in a crafting grid | Up to 1.11.2 the game shows a repaired sword by itself | Nothing. The server says at once what the grid gives |
+| Right click | Nothing, on a block, on an animal or in the air | Then the other hand acts, as with any stand-in that does nothing |
+| Cooldown | A goat horn's is the horn's, not the sword's | Not shown. The server keeps it |
+
+Up to 1.12.2 the game reads its pictures with Java's own reader. That makes a gray one too bright, and one that names a single
+color as see-through black there. The pack has those anew, with the same pixels in full color (`readable` in
+[`files.js`](../../tools/textures/files.js)). Iron nautilus armor is one.
+
 The game colors some items by itself, such as leaves and spawn eggs, and draws others by code, such as
 shields. Where the stand-in is one of those, the item goes as another one, under its own name.
 
@@ -316,7 +383,7 @@ What was looked at:
 | | |
 |---|---|
 | Every missing item in chests in Mojang's own client | The table below, version by version |
-| **Drag and drop**: a server nobody has set up, started once, then `refract.calcite` in its `plugins/` and a restart (`tests/harness/bin/textures.js --clients none --fetch none`, on Windows, Calcite `57cfa37cb`) | Verified end to end with bots on all 52 protocols: `calcite.properties` as Calcite wrote it, no setting of Refract's changed, packs ready 10 seconds after the restart. 1.14 to 26.3 are each offered their own pack on the address they joined on, and download it. 1.8 to 1.13.2, 26.4 and 26.4.1 are asked nothing |
+| **Drag and drop**: a server nobody has set up, started once, then `refract.calcite` in its `plugins/` and a restart (`tests/harness/bin/textures.js --clients none --fetch none`, on Windows, Calcite `57cfa37cb`) | Verified end to end with bots on all 52 protocols: `calcite.properties` as Calcite wrote it, no setting of Refract's changed, packs ready 10 seconds after the restart. 1.14 to 26.3 are each offered their own pack on the address they joined on, and download it. 1.8 to 1.13.2, 26.4 and 26.4.1 are asked nothing. That was before 1.9 to 1.13.2 had packs |
 | Every item of every pack, there and back through the engine | Unit-tested |
 | Every pack read back as its game would, for names that lead nowhere and forms it doesn't know | Checked by `tools/textures/build.js` |
 | Fetching from Mojang, a second start, a damaged pack, nine ways to fail or be denied, and strict mode (`tests/harness/bin/textures.js`) | Run against Calcite `a72680fb` on Windows, with a look at what Calcite hands out each time |
@@ -331,6 +398,15 @@ What was looked at:
 | A chain that loses a step | Seen once for real, on a busy machine: a call of 1.3 ms took 184 ms by the clock and was dropped, and the chain stood still for the two and a half minutes the test waited, because the empty server had stopped the task that looks in on it. Run since with a build that drops a fetch's result on purpose, the longest wait there is: it started over by itself, and the packs were ready 50 seconds after the start |
 | An empty server that pauses after 1 second | The chain went on, and the packs were ready after 10 seconds |
 | Bots that say yes, late, no, that it failed, or nothing, and a server with its own pack (the same command) | Verified end to end on 1.8.9, 1.14.4, 1.16.5, 1.20.1, 1.21.1, 1.21.4 and 1.21.11, with Calcite `4a01b34d` serving the packs |
+| **Beneath the server's own pack**: bots on 1.20.4, 1.20.6 and 1.21.1, on Calcite `3947633f`, with a pack that changes the model a copper nugget goes as, and on 1.21.1 the block states leaf litter is lent, and with one that can't be fetched | Verified end to end. Those keep their usual stand-ins. All other items go out as themselves, 352 of 353 on 1.21.1, and the chunks come after 0.3 seconds. With the pack that can't be fetched players get the usual stand-ins after 2 seconds, and the log says why |
+
+**Worn items and what a sword does otherwise**, in Mojang's own 1.9.4, 1.11.2, 1.12.2 and 1.13.2 (scene `worn-items.json`, runs 50973038349 and
+50974927028, the pictures of the hands and the chest read on each, and the tooltips on 1.9.4 and 1.13.2):
+
+- New, a little worn, half worn and nearly broken, 27 kinds and states show the right item with a bar as long as it should be, also the real
+  tools beside them. A copper pickaxe that digs a stone is worn by one on the server and stays a copper pickaxe all the while.
+- A harness has no sword's lines in its tooltip. A harness and a mace hit a pig, and a disc used on grass does nothing.
+- In creative a disc in the hand breaks a block. In survival it breaks a cobweb for the player alone, and the server puts it back after one to two seconds.
 
 The items in Mojang's own client, version by version. Each run's scene is `tests/harness/scenes/newer-items.json`: the
 pack is accepted, everything the version lacks lies in chests, and six things are held in the hand. "Compared" is
@@ -340,6 +416,8 @@ the pictures. How a pack is shared is in `tools/textures/made.json`.
 | Version | Run | Seen |
 |---|---|---|
 | 1.8.9 | 50933843575 | Read. Leaf litter and moss show their own look, the rest their stand-ins; `dirt_path` has no picture |
+| 1.9.4, 1.12.2 | 50971665624, 50975597760 | 99 and 97 items with a look, read. Right. In the first run iron nautilus armor was too bright and black behind |
+| 1.11.2, 1.13.2 | 50971665624 | 98 and 94 with a look, read. Right on 1.13.2, and on 1.11.2 but for the same armor, which has the same file as on 1.12.2 now |
 | 1.14, 1.14.1, 1.14.2, 1.14.3 | 50942480813 | 809 items compared on each, the four the same but for what shimmers. The first twelve chests of 1.14 and all hands read. Off: 1, 2, 3, 4, 5 and 6 below |
 | 1.14.4 | 50925712830, 50927885574 | Read, before there was a comparison |
 | 1.15, 1.15.1 | 50943336720 | 802 compared on each. 25 of 30 chests are the same to the pixel as on 1.15.2, and the other five, eight chests of 1.15 and the hands were read. Off: 1, 2, 3, 4 |
@@ -372,8 +450,8 @@ What is off, all of it in the items and none in how a pack gets there:
 1. As items, `cherry_leaves` (up to 1.19.3), `pale_oak_leaves` (up to 1.20.6) and `mangrove_leaves` (up to 1.18.2) are tinted green.
 2. The light falls on `calibrated_sculk_sensor` (up to 1.16.5) and `shelf_mushroom` (1.15 to 1.16.5) from another side.
 3. `piglin_head` (up to 1.19.2) is Refract's own model and has its ears closer to the head; `decorated_pot` (up to 1.19.3) is darker.
-4. `ominous_bottle` shimmers as if enchanted, up to 1.20.4.
-5. `honey_bottle` is red and purple.
+4. `ominous_bottle` shimmered as if enchanted, up to 1.20.4. Right now that it goes as another bottle: read on 1.14.3 and 1.20.4 (run 50975597760).
+5. `honey_bottle` was red and purple. Right now, in the same run on 1.14.3.
 6. `honey_block` is paler.
 
 The copper golem statues, which have Refract's own model, lack the tip of the antenna up to 1.21.8. It is a few pixels and
@@ -398,10 +476,20 @@ in every run and stayed in, and the first chest, the mace's lines and the mace i
 | Yes, and the download fails (run 50964652772) | Says nothing and plays on with the stand-ins | The same | Asks "Server resource pack couldn't be applied": *Proceed* or *Disconnect*. After *Proceed* the player plays on with the stand-ins | Says "1 out of 1 pack(s) failed to download" in the corner and plays on with the stand-ins |
 
 **A server with a pack of its own** (`resource-pack` in `server.properties`, here with a pink diamond) asks before the player is in the
-world, and no player is offered Refract's beside it. In Mojang's own 1.8.9, 1.12.2, 1.16.5 and 1.20.1 (run 50968969409), and 1.14.4,
-1.18.2 and 1.21.4 (run 50969586583), the player took 35 seconds to say yes and then joined. The diamond was pink and the newer items
+world. Up to 1.20.2 no player is offered Refract's beside it. In Mojang's own 1.8.9, 1.12.2, 1.16.5 and 1.20.1 (run 50968969409), 1.14.4 and
+1.18.2 (run 50969586583) and 1.20.2 (run 50970973162), the player took 35 seconds to say yes and then joined. The diamond was pink and the newer items
 were stand-ins, in the chest and in the hand. 1.8.9, 1.12.2, 1.16.5 and 1.20.1 were also left at the question for almost five minutes, and
 stayed (run 50967698805). Up to 1.20.1 the game used to leave after 30 seconds, see [the step's notes](../steps/notes/s763_764.md).
+
+From 1.21.2 on the player gets both. In Mojang's own 1.21.3, 1.21.4, 1.21.11 and 26.3 (scene `beside-own.json`, run 50976462442, the question, the chest and both
+hands read on each) the game asked once, about the server's pack, and the player said yes after 35 seconds. The server's diamond was pink in the chest, in the hand and in the
+toast, and the newer items beside it looked like themselves.
+
+On 1.20.3 to 1.21.1 the server's pack lies on top. In Mojang's own 1.20.4, 1.20.6 and 1.21.1 (scene `beneath-own.json`, run 50980829723, the question, the blocks, the chest
+and both hands read on each) the game asked once about both packs. The server's pack there makes the diamond, the saddle, the poppy and the TNT block pink:
+
+- The two harnesses are pink like the saddle, and the red shrub and the open eyeblossom like the poppy, each under its own name. The other 18 newer items show their own look.
+- On 1.21.1 a resin block, which is lent a state of TNT, stands as red terracotta, as it does without a pack. Sulfur, pale moss, resin bricks and poplar planks show their own look.
 
 Not tested yet: 1.16.2, 1.16.3 and 1.21 with blocks (they share a pack with 1.16.5 and 1.21.1), a player's own packs on top, clients with mods such as OptiFine,
 and a server in online mode.
@@ -414,6 +502,37 @@ Known gaps:
 - A game puts a server's pack above the player's own, and takes an item's model from one pack only. So on 1.14 to
   1.21.1 a player whose own pack changes the *model* of a stand-in item sees Minecraft's own model for it. Own
   textures stay.
+
+## An idea: one pack out of the server's and ours
+
+*Not built. Reasoned from what is written above and from the engine's code; what is marked "to check" was not looked up.*
+
+Many servers have a resource pack of their own, and their players on 1.20.2 and older get none of Refract's looks, because the game holds only
+one server pack there. From 1.20.3 on that needs no joining (section 2). For the older ones the plugin could make one pack out of the two: fetch the server's, put
+Refract's files in, keep the result in its folder, and change the address and the checksum in the server's own offer on its way to an older
+player. The player is asked once, and the answer goes to the server as the answer about its own pack, so a pack that is required stays required.
+
+| Both have | What the joined pack takes | What that hides or breaks |
+|---|---|---|
+| The same texture | The server's. A newer item with the owner's own art then shows it on older versions too | Nothing |
+| A model of a stand-in item (1.14 to 1.20.2) | The server's, with Refract's lines added to its list. A game takes the last line whose number is reached, and Refract's start at 14000000, so they go last, with one more at the end that leads back to the server's own | An item is left out, and keeps its plain stand-in, if the server's model for it uses numbers that high |
+| A model of an item that wears out (1.9 to 1.13.2) | The server's, and no looks on that item | The items told apart on it are plain stand-ins. Servers of that time put their own items on just these numbers |
+| A model or a block state of a newer block or item | Refract's: the server's is written for the newest game, and an older one may not be able to read it | The owner's change to that model isn't seen on older versions, as today |
+| The block states of a carrier, such as a note block | The server's, and none of Refract's blocks on that carrier | Those blocks keep their stand-ins. The engine has to know which ones for each server, where its table is fixed today |
+
+What it costs, and what speaks against it:
+
+- **The server's own port hands out the whole pack.** An owner with a pack of 50 MB has it somewhere made for that. Joined, every older player
+  fetches it from the game server, which slows the game for everyone while it lasts. This is the strongest reason against doing it for large packs.
+- **Disk and time.** Up to 1.20.2 there are 16 packs of Refract's. A server's pack of 30 MB would take 480 MB joined with each. Making one only when
+  the first player of a version comes keeps that down, but that player gets the server's pack alone.
+- **The limits of the old games** hold for the joined pack: 50 MB on 1.8.9 and 100 MB on 1.16.5.
+- **A new pack at the same address** has to be noticed, so the server's is fetched again at each start, and its checksum compared if the owner gave one.
+- **What can go wrong is the owner's pack.** If fetching, reading or joining fails, the player gets the server's pack as it is, and the log says so.
+- **A plugin's pack**, sent in play, comes after the server's and takes its place up to 1.20.2. Those would stay without Refract's looks.
+
+**Turning it off**: one setting in `config.toml`, on by default only up to a size that doesn't hurt, such as 10 MB. `newer_textures = false` turns it off with the rest.
+What the right size is should be measured, not guessed.
 
 ## What comes next
 

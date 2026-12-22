@@ -18,7 +18,15 @@
 /// The offer goes out with the server's first chunks. By then a server or plugin with a pack of its
 /// own has sent it: Calcite sends the server's in configuration and its plugins' right after
 /// `login` (its `push_plugin_resource_pack`). A client before 1.20.3 holds one server pack, so
-/// Refract offers those nothing then, and takes its own look back if another pack comes later.
+/// Refract offers those nothing then, and takes its own look back if another pack comes later. The
+/// later ones hold several, and the last to come lies on top:
+///
+/// - From 1.21.2 on Refract's replaces no file of the game (`Looks.only_adds`), so it is offered beside the
+///   server's and hides nothing of it.
+/// - On 1.20.3 to 1.21.1 it holds models of the game's own items, which the server's may have changed. So
+///   it goes out right before the server's and lies beneath it, and the plugin looks which files the
+///   server's has (`textures.theirs`): what stands on one of those keeps its usual stand-in. That is done
+///   for the server's own pack only, which comes in configuration. After any other Refract takes its look back.
 ///
 /// From `login` until the client has answered, the engine keeps back what the server sends
 /// (`Ctx.hold`): a chunk that left before the answer would show the old stand-ins until the client
@@ -27,12 +35,14 @@
 module steps.s777_778.packs
 
 import nbt.tag.{Form, write}
+import state.{State}
 import std.nbt.{Tag}
 import step.{Ctx, Handler, MEMORY}
 import steps.s777_778.invite
 import steps.s777_778.looks.{ItemLooks, Phase}
 import steps.s777_778.store.{Store}
 import textures.looks.{looks_for, pack_for}
+import textures.theirs.{CHANNEL, hear}
 import wire.{MAX_STRING, Uuid, Writer}
 
 /// The first protocol whose client holds several server packs, each under its UUID: 1.20.3.
@@ -50,11 +60,9 @@ const DECLINED: i32 = 1
 const ACCEPTED: i32 = 3
 const DOWNLOADED: i32 = 4
 
-/// What goes on to the client while it decides: what keeps the connection, and the packs.
-const THROUGH: str = "keep_alive ping kick_disconnect add_resource_pack remove_resource_pack chunk_batch_start"
-
-// The same while the host is asked what it remembers: its answer is a `custom_payload` too.
-const THROUGH_ASKED: str = "keep_alive ping kick_disconnect add_resource_pack remove_resource_pack chunk_batch_start custom_payload"
+/// What goes on to the client while it decides: what keeps the connection, the packs, and what the
+/// plugin has to say (`Told`).
+const THROUGH: str = "keep_alive ping kick_disconnect add_resource_pack remove_resource_pack chunk_batch_start custom_payload"
 
 // What the host remembers about a player on 1.8.
 const YES: str = "yes"
@@ -71,36 +79,43 @@ pub fn setting_for(client: i32) -> str {
 
 /// After `login`: whether there is a pack to offer.
 pub fn joined(ctx: mut Ctx<Store>) {
-    let offered = ctx.flag(setting_for(ctx.words.client))
-    let invited = not offered and ctx.words.client == V1_8 and ctx.flag("newer_textures_1_8_message")
-    if ctx.store.look.phase != Phase.Off or not (offered or invited) {
-        return
+    match ctx.store.look.phase {
+        Phase.Off => {
+            let invited = invites(ctx)
+            ctx.store.look.invited = invited
+            if not (invited or has_one(ctx)) or (not ctx.store.look.others.is_empty() and not looks_for(ctx.words.client).only_adds()) {
+                return
+            }
+            ctx.store.look.phase = if invited { Phase.Unasked } else { Phase.Due }
+        },
+        Phase.On => return,
+        // It went out with the server's.
+        _ => wonder(mut ctx),
     }
-    if pack_for(ctx.words.client) == none or ctx.pack_url().is_empty() {
-        return
-    }
-    ctx.store.look.invited = invited
-    if ctx.store.look.others {
-        return
-    }
-    ctx.store.look.phase = if invited { Phase.Unasked } else { Phase.Due }
-    ctx.hold(if invited { THROUGH_ASKED } else { THROUGH })
+    ctx.hold(THROUGH)
 }
 
-/// `chunk_batch_start`: the offer, if it is due. The player is in the server's world by now, so the host
-/// can say what it remembers about them.
-pub struct Offer {}
-
-impl Handler<Store> for Offer {
-    fn run(ctx: mut Ctx<Store>) ! Error {
-        ctx.pass()
-        if ctx.store.look.phase == Phase.Due {
-            offer(mut ctx)
-        } else if ctx.store.look.phase == Phase.Unasked {
-            ctx.store.look.phase = Phase.Asked
-            ctx.recall()
-        }
+// Asks what the server's pack leaves, if nobody has said. The plugin can't answer a client before it is in
+// the world, so this comes more than once: the first time only has it start looking.
+fn wonder(ctx: mut Ctx<Store>) {
+    if ctx.store.look.beneath and ctx.store.look.phase != Phase.Off and ctx.store.look.hidden == none {
+        let url = ctx.store.look.url.copy()
+        ctx.ask_pack(url)
     }
+}
+
+// Whether Refract has a pack for this client, and may offer it.
+fn has_one(ctx: Ctx<Store>) -> bool {
+    return ctx.flag(setting_for(ctx.words.client)) and is_there(ctx)
+}
+
+fn is_there(ctx: Ctx<Store>) -> bool {
+    return pack_for(ctx.words.client) != none and not ctx.pack_url().is_empty()
+}
+
+// Whether this client is told about its pack in the chat, and not offered it.
+fn invites(ctx: Ctx<Store>) -> bool {
+    return ctx.words.client == V1_8 and not ctx.flag(setting_for(V1_8)) and ctx.flag("newer_textures_1_8_message") and is_there(ctx)
 }
 
 fn offer(ctx: mut Ctx<Store>) {
@@ -120,35 +135,44 @@ fn offer(ctx: mut Ctx<Store>) {
     }
 }
 
-/// `custom_payload`: what the host remembers about the player, if it is that.
-pub struct Memory {}
+/// `chunk_batch_start`: the offer, if it is due, or the question about the server's own. The player is in the server's
+/// world by now, so the host can say what it remembers about them.
+pub struct Offer {}
 
-impl Handler<Store> for Memory {
+impl Handler<Store> for Offer {
     fn run(ctx: mut Ctx<Store>) ! Error {
-        if (try ctx.r.string(MAX_STRING)) != MEMORY {
-            ctx.pass()
-            return
-        }
-        let said = try ctx.r.string(MAX_STRING)
-        if ctx.store.look.phase != Phase.Asked {
-            return
-        }
-        if said == YES {
+        ctx.pass()
+        if ctx.store.look.phase == Phase.Due {
             offer(mut ctx)
-            return
+        } else if ctx.store.look.phase == Phase.Unasked {
+            ctx.store.look.phase = Phase.Asked
+            ctx.recall()
         }
-        if said == by_hand(ctx.words.client) {
-            finish(mut ctx, true)
-            return
-        }
-        finish(mut ctx, false)
-        if said.is_empty() {
-            tell(mut ctx, invite.invitation())
-        } else if said == TRYING {
-            tell(mut ctx, invite.cut_short())
-        } else if said.starts_with(HAND) {
-            tell(mut ctx, invite.out_of_date())
-        }
+        wonder(mut ctx)
+    }
+}
+
+// What the host remembers about the player.
+fn remembered(ctx: mut Ctx<Store>) ! Error {
+    let said = try ctx.r.string(MAX_STRING)
+    if ctx.store.look.phase != Phase.Asked {
+        return
+    }
+    if said == YES {
+        offer(mut ctx)
+        return
+    }
+    if said == by_hand(ctx.words.client) {
+        finish(mut ctx, true)
+        return
+    }
+    finish(mut ctx, false)
+    if said.is_empty() {
+        tell(mut ctx, invite.invitation())
+    } else if said == TRYING {
+        tell(mut ctx, invite.cut_short())
+    } else if said.starts_with(HAND) {
+        tell(mut ctx, invite.out_of_date())
     }
 }
 
@@ -171,7 +195,7 @@ impl Handler<Store> for Click {
         }
         let word = line[invite.COMMAND.len()..].copy().trim()
         let phase = ctx.store.look.phase
-        if ctx.store.look.others {
+        if not ctx.store.look.others.is_empty() {
             tell(mut ctx, invite.others())
         } else if word == invite.FOLDER {
             tell(mut ctx, invite.folder())
@@ -217,11 +241,71 @@ pub struct OtherPack {}
 
 impl Handler<Store> for OtherPack {
     fn run(ctx: mut Ctx<Store>) ! Error {
-        ctx.store.look.others = true
-        if ctx.words.client < SEVERAL_PACKS {
-            finish(mut ctx, false)
+        let id = try ctx.r.uuid()
+        let url = try ctx.r.string(MAX_STRING)
+        let first = ctx.store.look.others.is_empty()
+        if not ctx.store.look.others.contains(id) { ctx.store.look.others.push(id) }
+        let client = ctx.words.client
+        if client < SEVERAL_PACKS or not looks_for(client).only_adds() {
+            if client >= SEVERAL_PACKS and first and ctx.state == State.Configuration and has_one(ctx) {
+                offer(mut ctx)
+                ctx.store.look.beneath = true
+                ctx.store.look.url = url
+                wonder(mut ctx)
+            } else {
+                finish(mut ctx, false)
+            }
         }
         ctx.pass()
+    }
+}
+
+/// `remove_resource_pack` (configuration and play): one of the others is gone, or all are. The server
+/// doesn't know of Refract's, so that one stays.
+pub struct PackGone {}
+
+impl Handler<Store> for PackGone {
+    fn run(ctx: mut Ctx<Store>) ! Error {
+        if try ctx.r.bool() {
+            let id = try ctx.r.uuid()
+            ctx.store.look.others.retain(|other| other != id)
+            ctx.pass()
+            return
+        }
+        let gone = ctx.store.look.others.copy()
+        ctx.store.look.others.clear()
+        for id in gone {
+            var w = Writer.new()
+            w.bool(true)
+            w.uuid(id)
+            ctx.to_client("remove_resource_pack", w)
+        }
+    }
+}
+
+/// `custom_payload`: what the plugin itself has to say.
+pub struct Told {}
+
+impl Handler<Store> for Told {
+    fn run(ctx: mut Ctx<Store>) ! Error {
+        let channel = try ctx.r.string(MAX_STRING)
+        if channel == CHANNEL {
+            try left(mut ctx)
+        } else if channel == MEMORY {
+            try remembered(mut ctx)
+        } else {
+            ctx.pass()
+        }
+    }
+}
+
+// What the server's pack leaves of Refract's.
+fn left(ctx: mut Ctx<Store>) ! Error {
+    ctx.store.look.hidden = try hear(mut ctx.r)
+    if ctx.store.look.hidden == none {
+        finish(mut ctx, false)
+    } else if ctx.store.look.phase == Phase.Beneath {
+        finish(mut ctx, true)
     }
 }
 
@@ -236,6 +320,10 @@ impl Handler<Store> for Answer {
         }
         let action = try ctx.r.varint()
         if ctx.store.look.phase == Phase.Off or action == ACCEPTED or action == DOWNLOADED {
+            return
+        }
+        if action == LOADED and ctx.store.look.beneath and ctx.store.look.hidden == none {
+            ctx.store.look.phase = Phase.Beneath
             return
         }
         finish(mut ctx, action == LOADED)
@@ -280,7 +368,8 @@ fn finish(ctx: mut Ctx<Store>, loaded: bool) {
 
 fn wear(ctx: mut Ctx<Store>) {
     ctx.store.look.phase = Phase.On
-    let looks = looks_for(ctx.words.client)
+    var looks = looks_for(ctx.words.client)
+    if let hidden = ctx.store.look.hidden { looks = hidden.from(looks) }
     ctx.store.look.dress(mut ctx.store.down.maps.ids.states, looks.states)
     ctx.store.look.turns = looks.turns
     ctx.store.down.looks = some(ItemLooks.of(looks))
