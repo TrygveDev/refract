@@ -18,6 +18,7 @@ import refract.textures.making.{Answer, Ask, FOLDER, Host, path_of}
 import refract.textures.recipe.{Changed, Part, Taken, recipe}
 import refract.wire.{Reader, Writer}
 import std.nbt.{Tag}
+import theirs
 import theirs.{handle_of, keep_as, kept_as, say}
 
 /// The message of a connection whose client waits for its pack: `blocks` and `theirs` have the numbers before it.
@@ -94,6 +95,10 @@ impl Host for Server {
     fn rest(mut self) {
         // One that is gone already is as good.
         if let err(_) = cancel_task(self.g, Task { raw: recall(self.g.token, String(LOOKS)) ?? 0 }) { return }
+    }
+
+    fn done(mut self) {
+        if let err(_) = theirs.prepare(self.g) { return }
     }
 
     fn packs(self) -> usize {

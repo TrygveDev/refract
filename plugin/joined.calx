@@ -1,0 +1,391 @@
+/// Makes one resource pack out of the server's own and Refract's for each version up to 1.20.2 that a player
+/// comes with (`refract.textures.joined`), since those games hold only one of a server's.
+///
+/// `theirs` has looked into the server's own by then and says which one it is: a checksum of its list of files,
+/// which has one of every file. Packs are kept under that and the SHA-1 of Refract's, so a server with the same pack as
+/// last time fetches none of it again. One is made at a time, in a chain of small steps like `textures`:
+///
+/// 1. The one from last time is put up, if it is there and has the SHA-1 it had then. A server can stop in the middle.
+/// 2. If not, the server's own is read from the folder, or fetched, and looked through.
+/// 3. It is read once more, and what goes before its list becomes the new pack.
+/// 4. What goes behind that is made from the list and Refract's pack, and put there.
+/// 5. The pack is put up.
+///
+/// The server's own may be large, so no step copies it more than once, and a call gets the result of one operation.
+///
+/// The result is somebody else's work with Refract's behind it. It stays in this server's folder and goes to its
+/// players only. If anything fails, players get the server's own pack as it is, and the log says why.
+module joined
+
+import calcite.{AbiError, AsyncOp, CAP_FILES, CAP_NET_HTTP, Connection, DATA_OWNER_GLOBAL, GlobalCtx, LIFETIME_SESSION, LOG_LEVEL_INFO, LOG_LEVEL_WARN, NetCtx, RegionCtx}
+import calcite.kit.{FileOp, IoResult, PackSource, PublishedPack, Request, compound, file, from_bytes, http, input, packs, publish_pack, result, to_bytes, u64_le}
+import refract.settings.{Settings}
+import refract.steps.s777_778.packs.{setting_for}
+import refract.textures.joined.{Joined, head_of, list_mark, list_start, mark_of, rest}
+import refract.textures.looks.{pack_for, packs as refracts}
+import refract.version.{describe}
+import refract.wire.{MAX_STRING, Reader, WireError, Writer}
+import std.nbt.{Tag}
+
+const FOLDER: str = "textures/joined"
+/// The list of the server's own (`head_of`) and Refract's pack behind it, only there meanwhile.
+const BOTH: str = "textures/joined/both.bin"
+/// The server's address, and a line for each pack: its version, the list it is made of and its SHA-1. For the next start.
+const KNOWN: str = "textures/joined/known.txt"
+
+// Callback numbers: the step a result belongs to, and the number of its job.
+const STEP: u32 = 0x57000000
+const LISTED: u32 = 1
+const OLD: u32 = 2
+const THERE: u32 = 3
+const FETCHED: u32 = 4
+const KEPT: u32 = 5
+const LOOKED: u32 = 6
+const AGAIN: u32 = 7
+const BEGUN: u32 = 8
+const REFRACTS: u32 = 9
+const TOGETHER: u32 = 10
+const REST: u32 = 11
+const WRITTEN: u32 = 12
+const PUBLISHED: u32 = 13
+const REMEMBERED: u32 = 14
+const GONE: u32 = 15
+
+const JOBS: str = "joined"
+const LAST_TIME: str = "joined_last_time"
+
+enum Stage {
+    Waiting
+    Making
+    Served
+    Failed
+}
+
+struct Job {
+    url: String
+    /// The first protocol of Refract's pack, which stands for all that share it.
+    protocol: i32
+    /// Which pack the server's own is.
+    list: String
+    /// The SHA-1 of the pack, once there is one.
+    sha1: String
+    stage: Stage
+}
+
+fn jobs(g: GlobalCtx) -> List<Job> {
+    let ok(kept) = g.data_read(DATA_OWNER_GLOBAL, 0, LIFETIME_SESSION, String(JOBS)) else return []
+    let ok(tag) = from_bytes(kept) else return []
+    let ok(fields) = compound(tag) else return []
+    if let Tag.ByteArray(signed) = fields.find(String("v")) {
+        if let ok(all) = read(signed.map(|b| u8.wrap(b))) { return all }
+    }
+    return []
+}
+
+fn keep(g: GlobalCtx, all: List<Job>) {
+    var m = LinkedMap<String, Tag>()
+    m.insert(String("v"), Tag.ByteArray(written(all).map(|b| i8.wrap(b))))
+    if let err(_) = g.data_write(DATA_OWNER_GLOBAL, 0, LIFETIME_SESSION, String(JOBS), to_bytes(Tag.Compound(m))) { return }
+}
+
+fn written(all: List<Job>) -> List<u8> {
+    var w = Writer.new()
+    w.varint(i32.wrap(all.len()))
+    for job in all {
+        w.string(job.url, MAX_STRING)
+        w.varint(job.protocol)
+        w.string(job.list, MAX_STRING)
+        w.string(job.sha1, MAX_STRING)
+        w.u8(match job.stage { Stage.Waiting => 0, Stage.Making => 1, Stage.Served => 2, Stage.Failed => 3 })
+    }
+    return w.into_bytes()
+}
+
+fn read(bytes: own List<u8>) -> List<Job> ! WireError {
+    var r = Reader.new(bytes)
+    var out = List<Job>()
+    for _ in 0usize..(try r.count(1024)) {
+        let (url, protocol, list, sha1) = (try r.string(MAX_STRING), try r.varint(), try r.string(MAX_STRING), try r.string(MAX_STRING))
+        let stage = match try r.u8() { 0 => Stage.Waiting, 1 => Stage.Making, 2 => Stage.Served, _ => Stage.Failed }
+        out.push(Job { url: url, protocol: protocol, list: list, sha1: sha1, stage: stage })
+    }
+    return out
+}
+
+/// The most bytes a server's own pack may have, by the settings. None is joined with 0.
+fn most(g: GlobalCtx) -> i64 {
+    return Settings.read(match g.config_read() { ok(text) => text, err(_) => String() }).number("newer_textures_joined_mb") * 1000000
+}
+
+/// Has a pack made for clients of `protocol` out of the server's own at `url`, `size` bytes of it, with the list
+/// `list`, unless there is one or making it has failed.
+pub fn want(g: GlobalCtx, url: String, protocol: i32, list: String, size: i64) ! AbiError {
+    let pack = pack_for(protocol) else return
+    let (first, limit) = (pack.protocols[0], most(g))
+    var all = jobs(g)
+    if limit == 0 or all.any(|j| j.url == url and j.protocol == first and j.list == list) {
+        return
+    }
+    if size > limit {
+        // Once for all versions.
+        if not all.any(|j| j.url == url and j.list == list) {
+            say(g, LOG_LEVEL_INFO, "Players on 1.20.2 and older get the server's own resource pack without the newer textures: it has {size / 1000000} MB, and newer_textures_joined_mb is {limit / 1000000}")
+        }
+        all.push(Job { url: url.copy(), protocol: first, list: list.copy(), sha1: String(), stage: Stage.Failed })
+        keep(g, all)
+        return
+    }
+    let begun = not all.is_empty()
+    all.push(Job { url: url.copy(), protocol: first, list: list.copy(), sha1: sha1_of(last_time(g), first, list), stage: Stage.Waiting })
+    keep(g, all)
+    if begun { try next(g) } else { _ = try file(g, FileOp.List, String(FOLDER), [], STEP | (LISTED << 16)) }
+}
+
+// Goes on to a job that waits, if none is under way.
+fn next(g: GlobalCtx) ! AbiError {
+    var all = jobs(g)
+    if all.any(|j| j.stage == Stage.Making) {
+        return
+    }
+    let at = all.position(|j| j.stage == Stage.Waiting) else return
+    all[at].stage = Stage.Making
+    keep(g, all)
+    if all[at].sha1.is_empty() { _ = try file(g, FileOp.Read, own_file(all[at]), [], number_of(THERE, at)) } else { try put_up(g, at, all[at], OLD) }
+}
+
+fn put_up(g: GlobalCtx, at: usize, job: Job, then: u32) ! AbiError {
+    _ = try publish_pack(g, name_of(job.protocol, job.url), PackSource.File(file_of(job)), number_of(then, at), file_name: "Server and newer textures.zip")
+}
+
+fn number_of(step: u32, at: usize) -> u32 {
+    return STEP | (step << 16) | u32.wrap(at)
+}
+
+// The name Calcite knows a pack by.
+fn name_of(protocol: i32, url: String) -> String {
+    return "{protocol}.{mark_of(url)}"
+}
+
+fn file_of(job: Job) -> String {
+    let ours = if let pack = pack_for(job.protocol) { pack.sha1.copy() } else { String() }
+    return "{FOLDER}/{job.list}-{ours}.zip"
+}
+
+fn own_file(job: Job) -> String {
+    return "{FOLDER}/{job.list}.zip"
+}
+
+/// Takes the result of one of the chain's operations and starts the next. False if `target` isn't one of this
+/// file's callbacks.
+pub fn done(g: GlobalCtx, target: u64) -> bool ! AbiError {
+    let number = u32.wrap(target)
+    if number & 0xFF000000 != STEP {
+        return false
+    }
+    let r = try result(g, AsyncOp { raw: u64_le(try input(g)) })
+    let (step, at) = ((number >> 16) & 0xFF, usize(number & 0xFFFF))
+    if step == GONE or step == REMEMBERED {
+        return true
+    }
+    let all = jobs(g)
+    if step == LISTED {
+        if r.ok { try tidy(g, String.from_utf8(r.data.copy()) ?? String(), all) }
+        try next(g)
+        return true
+    }
+    if at >= all.len() {
+        return true
+    }
+    if let err(e) = go_on(g, step, at, all[at], r) { try give_up(g, at, "Calcite answered {e.name()}") }
+    return true
+}
+
+fn go_on(g: GlobalCtx, step: u32, at: usize, job: Job, r: IoResult) ! AbiError {
+    if step == OLD {
+        if let p = r.pack {
+            if p.sha1 == job.sha1 {
+                try served(g, at, false, p)
+                return
+            }
+            try g.resource_pack_withdraw(name_of(job.protocol, job.url))
+        }
+        _ = try file(g, FileOp.Read, own_file(job), [], number_of(THERE, at))
+        return
+    }
+    if step == THERE and (not r.ok or (list_mark(r.data) ?? String()) != job.list) {
+        if not try g.has_capability(CAP_NET_HTTP) or not try g.has_capability(CAP_FILES) {
+            try give_up(g, at, String("it isn't granted `net_http` and `files`"))
+            return
+        }
+        _ = try http(g, Request.get(job.url.copy()), number_of(FETCHED, at))
+        return
+    }
+    if not r.ok {
+        try give_up(g, at, r.error.copy())
+        return
+    }
+    let ours = pack_for(job.protocol)!
+    match step {
+        FETCHED => {
+            if r.status != 200 {
+                try give_up(g, at, "its server answered {r.status}")
+            } else if (list_mark(r.data) ?? String()) != job.list {
+                try give_up(g, at, String("it has changed since"))
+            } else {
+                _ = try file(g, FileOp.Write, own_file(job), r.data, number_of(KEPT, at))
+            }
+        },
+        KEPT => _ = try file(g, FileOp.Read, own_file(job), [], number_of(THERE, at)),
+        THERE => match head_of(r.data) {
+            ok(head) => _ = try file(g, FileOp.Write, String(BOTH), head, number_of(LOOKED, at)),
+            err(why) => try give_up(g, at, why),
+        },
+        LOOKED => _ = try file(g, FileOp.Read, own_file(job), [], number_of(AGAIN, at)),
+        AGAIN => _ = try file(g, FileOp.Write, file_of(job), r.data[..list_start(r.data)!], number_of(BEGUN, at)),
+        BEGUN => _ = try file(g, FileOp.Read, "textures/{ours.sha1}.zip", [], number_of(REFRACTS, at)),
+        REFRACTS => _ = try file(g, FileOp.Append, String(BOTH), r.data, number_of(TOGETHER, at)),
+        TOGETHER => _ = try file(g, FileOp.Read, String(BOTH), [], number_of(REST, at)),
+        REST => {
+            let head = r.data.len() - r.data.len().min(ours.size)
+            match rest(r.data[..head], r.data[head..]) {
+                ok(bytes) => _ = try file(g, FileOp.Append, file_of(job), bytes, number_of(WRITTEN, at)),
+                err(why) => try give_up(g, at, why),
+            }
+        },
+        WRITTEN => try put_up(g, at, job, PUBLISHED),
+        PUBLISHED => if let p = r.pack { try served(g, at, true, p) } else { try give_up(g, at, String("Calcite can't serve it")) },
+        _ => {},
+    }
+}
+
+fn say(g: GlobalCtx, level: u32, line: String) {
+    if let err(_) = g.log(level, line) { return }
+}
+
+fn served(g: GlobalCtx, at: usize, made: bool, pack: PublishedPack) ! AbiError {
+    var all = jobs(g)
+    all[at].stage = Stage.Served
+    all[at].sha1 = pack.sha1.copy()
+    keep(g, all)
+    say(g, LOG_LEVEL_INFO, "Players on {describe(all[at].protocol)} get the server's own resource pack and the newer textures in one, {pack.size / 1000} KB")
+    if made {
+        _ = try file(g, FileOp.Delete, String(BOTH), [], STEP | (GONE << 16))
+    }
+    // The server offers one pack of its own, so an address from before is no use.
+    let url = all[at].url.copy()
+    let lines = all.filter(|j| j.url == url and j.stage != Stage.Failed and not j.sha1.is_empty()).map(|j| "{j.protocol} {j.list} {j.sha1}\n")
+    _ = try file(g, FileOp.Write, String(KNOWN), "{url}\n{lines.join("")}".to_bytes(), STEP | (REMEMBERED << 16))
+    try next(g)
+}
+
+fn give_up(g: GlobalCtx, at: usize, why: String) ! AbiError {
+    var all = jobs(g)
+    all[at].stage = Stage.Failed
+    keep(g, all)
+    say(g, LOG_LEVEL_WARN, "Players on {describe(all[at].protocol)} get the server's own resource pack without the newer textures: {why}")
+    try next(g)
+}
+
+// Deletes the packs made of another one of the server's, or of one Refract no longer has.
+fn tidy(g: GlobalCtx, there: String, all: List<Job>) ! AbiError {
+    for name in stale(there.split("\n"), all.map(|j| j.list.copy())) {
+        _ = try file(g, FileOp.Delete, "{FOLDER}/{name}", [], STEP | (GONE << 16))
+    }
+}
+
+fn stale(there: List<String>, lists: List<String>) -> List<String> {
+    let ours = refracts().map(|p| p.sha1.copy())
+    var out = List<String>()
+    for name in there {
+        if name.ends_with(".zip") {
+            let parts = name[..name.len() - 4].split("-")
+            if not lists.contains(parts[0]) or (parts.len() > 1 and not ours.contains(parts[1])) { out.push(name.copy()) }
+        }
+    }
+    return out
+}
+
+/// Reads what the server's address and its players' versions were last time, for `known`.
+pub fn recall(g: GlobalCtx, callback: u32) ! AbiError {
+    if most(g) > 0 { _ = try file(g, FileOp.Read, String(KNOWN), [], callback) }
+}
+
+/// The address and the versions in what `recall` read.
+pub fn known(g: GlobalCtx, r: IoResult) -> (String, List<i32>)? {
+    if not r.ok {
+        return none
+    }
+    let text = String.from_utf8(r.data.copy()) else return none
+    // Calcite keeps compounds only.
+    var m = LinkedMap<String, Tag>()
+    m.insert(String("v"), Tag.String(text.copy()))
+    if let err(_) = g.data_write(DATA_OWNER_GLOBAL, 0, LIFETIME_SESSION, String(LAST_TIME), to_bytes(Tag.Compound(m))) { return none }
+    return versions(text)
+}
+
+fn versions(text: String) -> (String, List<i32>)? {
+    let lines = text.split("\n")
+    var protocols = List<i32>()
+    for line in lines[1..] {
+        if let n = i32.parse(line.split(" ")[0]) { protocols.push(n) }
+    }
+    return some((lines[0].copy(), protocols))
+}
+
+fn last_time(g: GlobalCtx) -> String {
+    let ok(kept) = g.data_read(DATA_OWNER_GLOBAL, 0, LIFETIME_SESSION, String(LAST_TIME)) else return String()
+    let ok(tag) = from_bytes(kept) else return String()
+    let ok(fields) = compound(tag) else return String()
+    if let Tag.String(text) = fields.find(String("v")) { return text.copy() }
+    return String()
+}
+
+// The SHA-1 the pack for `protocol` made of `list` had then, or nothing.
+fn sha1_of(text: String, protocol: i32, list: String) -> String {
+    let start = "{protocol} {list} "
+    for line in text.split("\n") {
+        if line.starts_with(start) { return line[start.len()..].copy() }
+    }
+    return String()
+}
+
+/// The packs there are for the client of `connection`, on `protocol`.
+pub fn for_client(net: NetCtx, connection: Connection, protocol: i32, settings: Settings) -> List<Joined> {
+    var out = List<Joined>()
+    let pack = pack_for(protocol) else return out
+    if settings.number("newer_textures_joined_mb") == 0 or not settings.flag(setting_for(protocol)) {
+        return out
+    }
+    let ok(all) = packs(RegionCtx { token: net.token }) else return out
+    let start = "{pack.protocols[0]}."
+    for p in all {
+        if p.name.starts_with(start) {
+            if let ok(url) = net.resource_pack_url(connection, p.name) {
+                out.push(Joined { mark: p.name[start.len()..].copy(), url: url, sha1: p.sha1.copy() })
+            }
+        }
+    }
+    return out
+}
+
+@test
+fn jobs_read_back() ! WireError {
+    let all: List<Job> = [Job { url: String("http://a/b.zip"), protocol: 340, list: String("00ff"), sha1: String("12"), stage: Stage.Making }, Job { url: String("http://a/c.zip"), protocol: 47, list: String(), sha1: String(), stage: Stage.Failed }]
+    let back = try read(written(all))
+    assert(back.len() == 2 and back[0].url == all[0].url and back[0].protocol == 340 and back[0].list == "00ff" and back[0].sha1 == "12" and back[0].stage == Stage.Making and back[1].stage == Stage.Failed)
+}
+
+@test
+fn only_packs_of_no_use_are_deleted() {
+    let ours = refracts()[1].sha1.copy()
+    let there: List<String> = [String("aa.zip"), "aa-{ours}.zip", String("aa-0011.zip"), String("bb.zip"), "bb-{ours}.zip", String("known.txt"), String()]
+    assert(stale(there, [String("aa")]) == [String("aa-0011.zip"), String("bb.zip"), "bb-{ours}.zip"])
+}
+
+@test
+fn what_was_known_last_time_reads_back() {
+    let text = String("http://a/b.zip\n340 00ff 1234\n764 00ff 5678\n")
+    let (url, protocols) = versions(text)!
+    assert(url == "http://a/b.zip" and protocols == [340, 764])
+    assert(sha1_of(text, 764, "00ff") == "5678" and sha1_of(text, 764, "0011").is_empty() and sha1_of(String(), 764, "00ff").is_empty())
+}

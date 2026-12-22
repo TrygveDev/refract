@@ -11,10 +11,13 @@
 /// in the world, and a pack of a plugin's afterwards (`refract.steps.s777_778.packs`).
 module theirs
 
-import calcite.{AbiError, AsyncOp, CAP_FILES, CAP_NET_HTTP, Connection, DATA_OWNER_GLOBAL, GlobalCtx, LIFETIME_SESSION, LOG_LEVEL_INFO, LOG_LEVEL_WARN, MESSAGE_TARGET_GLOBAL, NetCtx, PROTOCOL_STATE_PLAY}
+import calcite.{AbiError, AsyncOp, CAP_FILES, CAP_NET_HTTP, Connection, DATA_OWNER_GLOBAL, GlobalCtx, LIFETIME_SESSION, LOG_LEVEL_INFO, LOG_LEVEL_WARN, MESSAGE_TARGET_GLOBAL, NetCtx, PROTOCOL_STATE_PLAY, REGISTRY_ITEM, RegistryEntry}
 import calcite.kit.{FileOp, IoResult, Request, compound, file, from_bytes, http, input, result, to_bytes, u64_le}
 import refract.gen.packets.{packet_names}
+import joined
 import refract.state.{Bound, State}
+import refract.steps.s777_778.packs.{SEVERAL_PACKS}
+import refract.textures.joined.{list_mark}
 import refract.textures.looks.{Looks, looks_for, pack_for}
 import refract.textures.theirs.{Found, TAIL, files_in, hidden_beneath, left_message}
 import refract.version.{describe}
@@ -29,6 +32,7 @@ pub const ASKED: u64 = 4
 const STEP: u32 = 0x56000000
 const LISTED: u32 = 1
 const READ: u32 = 2
+const KNOWN: u32 = 3
 
 /// How many packs are looked into while the server runs, times the versions that need it.
 const JOBS: u32 = 64
@@ -48,6 +52,9 @@ struct Job {
     /// What the connections are told, once that is known.
     answer: List<u8> = []
     failed: bool = false
+    /// Which pack it is (`refract.textures.joined.list_mark`), and how many bytes it has.
+    list: String = ""
+    size: i64 = 0
 }
 
 impl Job {
@@ -61,6 +68,8 @@ impl Job {
         w.varint(i32.wrap(self.files.len()))
         for f in self.files { w.string(f, MAX_STRING) }
         w.bool(self.failed)
+        w.string(self.list, MAX_STRING)
+        w.i64(self.size)
         w.raw(self.answer)
         return w.into_bytes()
     }
@@ -71,6 +80,8 @@ impl Job {
         for _ in 0usize..(try r.count(65536)) { job.waiting.push(try r.u64()) }
         for _ in 0usize..(try r.count(1048576)) { job.files.push(try r.string(MAX_STRING)) }
         job.failed = try r.bool()
+        job.list = try r.string(MAX_STRING)
+        job.size = try r.i64()
         job.answer = r.rest()
         return job
     }
@@ -103,13 +114,25 @@ pub fn asked(g: GlobalCtx) ! AbiError {
     let ok(connection) = r.u64() else return
     let ok(protocol) = r.varint() else return
     let ok(url) = r.string(MAX_STRING) else return
+    try look(g, url, protocol, some(connection))
+}
+
+/// Once Refract's packs are there: looks into the pack the server had last time, for the versions its players came
+/// with, so that a joined one is there before the first of them.
+pub fn prepare(g: GlobalCtx) ! AbiError {
+    try joined.recall(g, STEP | (KNOWN << 16))
+}
+
+fn look(g: GlobalCtx, url: String, protocol: i32, connection: u64?) ! AbiError {
     let now = try g.server_tick()
     for at in 0..JOBS {
         var job = job_at(g, at) ?? Job { url: url.copy(), protocol: protocol, since: -AGAIN - 1, failed: true }
         if job.url != url or job.protocol != protocol {
             continue
         }
-        if not job.waiting.contains(connection) { job.waiting.push(connection) }
+        if let c = connection {
+            if not job.waiting.contains(c) { job.waiting.push(c) }
+        }
         if not job.answer.is_empty() and not job.failed {
             tell(g, mut job)
             return
@@ -128,7 +151,8 @@ pub fn asked(g: GlobalCtx) ! AbiError {
         return
     }
     // A server that gives each player an address of their own.
-    var one = Job { url: url, protocol: protocol, since: now, waiting: [connection], answer: left_message(none) }
+    var one = Job { url: url.copy(), protocol: protocol, since: now, answer: left_message(none) }
+    if let c = connection { one.waiting.push(c) }
     tell(g, mut one)
 }
 
@@ -208,13 +232,19 @@ pub fn done(g: GlobalCtx, target: u64) -> bool ! AbiError {
         return false
     }
     let r = try result(g, AsyncOp { raw: u64_le(try input(g)) })
+    if (number >> 16) & 0xFF == KNOWN {
+        if let (url, protocols) = joined.known(g, r) {
+            for protocol in protocols { try look(g, url, protocol, none) }
+        }
+        return true
+    }
     let at = number & 0xFFFF
     let found = job_at(g, at) else return true
     var job = found
     if (number >> 16) & 0xFF == LISTED {
         try listed(g, at, mut job, r)
     } else {
-        looked(g, at, mut job, r)
+        try looked(g, at, mut job, r)
     }
     return true
 }
@@ -240,6 +270,8 @@ fn listed(g: GlobalCtx, at: u32, job: mut Job, r: IoResult) ! AbiError {
             return
         },
     }
+    job.list = list_mark(r.data) ?? String()
+    job.size = if r.status == 200 { i64.wrap(r.data.len()) } else { whole_size(r.headers) }
     let pack = pack_for(job.protocol) else return
     if not keep(g, at, job) {
         fail_job(g, at, mut job, String("it has too many files"))
@@ -248,13 +280,24 @@ fn listed(g: GlobalCtx, at: u32, job: mut Job, r: IoResult) ! AbiError {
     _ = try file(g, FileOp.Read, "textures/{pack.sha1}.zip", [], STEP | (READ << 16) | at)
 }
 
-fn looked(g: GlobalCtx, at: u32, job: mut Job, r: IoResult) {
+// How big the file is that a part was asked of, or nothing if its server doesn't say.
+fn whole_size(headers: List<(String, String)>) -> i64 {
+    for (name, value) in headers {
+        if name.to_lower_root() == "content-range" {
+            let parts = value.split("/")
+            if let size = i64.parse(parts[parts.len() - 1]) { return size }
+        }
+    }
+    return 0
+}
+
+fn looked(g: GlobalCtx, at: u32, job: mut Job, r: IoResult) ! AbiError {
     if not r.ok {
         fail_job(g, at, mut job, "Refract's own can't be read: {r.error}")
         return
     }
     let looks = looks_for(job.protocol)
-    let hidden = match hidden_beneath(looks, r.data.copy(), job.files, carriers(g, looks)) {
+    let hidden = match hidden_beneath(looks, r.data.copy(), job.files, carriers(g, looks), bases(g, looks)) {
         ok(found) => found,
         err(e) => {
             fail_job(g, at, mut job, "Refract's own can't be read: {e}")
@@ -262,11 +305,26 @@ fn looked(g: GlobalCtx, at: u32, job: mut Job, r: IoResult) {
         },
     }
     let left = looks.items.len() - hidden.items.len()
-    if let err(_) = g.log(LOG_LEVEL_INFO, "Beside the server's own resource pack, players on {describe(job.protocol)} see {left} of {looks.items.len()} newer items as they are") { return }
+    let one_pack = job.protocol < SEVERAL_PACKS
+    if not one_pack {
+        if let err(_) = g.log(LOG_LEVEL_INFO, "Beside the server's own resource pack, players on {describe(job.protocol)} see {left} of {looks.items.len()} newer items as they are") { return }
+    }
     job.files = []
     job.answer = left_message(some(hidden))
     tell(g, mut job)
     _ = keep(g, at, job)
+    if one_pack and job.size > 0 { try joined.want(g, job.url, job.protocol, job.list, job.size) }
+}
+
+// The names of the items others go as by how worn they are. An entry's number is that of the first and its place.
+fn bases(g: GlobalCtx, looks: Looks) -> List<String> {
+    let first = match g.id_resolve(REGISTRY_ITEM, String("minecraft:air")) { ok(entry) => entry.raw, err(_) => 0 }
+    var out = List<String>()
+    for base in looks.worn {
+        let name = match g.id_name(RegistryEntry { raw: first + u64.wrap(base.id) }) { ok(name) => name, err(_) => String() }
+        out.push(if name.starts_with("minecraft:") { name["minecraft:".len()..].copy() } else { name })
+    }
+    return out
 }
 
 // The names of the blocks each run of states goes as.

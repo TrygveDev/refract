@@ -59,6 +59,8 @@ pub interface Host {
     fn warn(mut self, line: String)
     /// No more calls of `look`.
     fn rest(mut self)
+    /// Every pack is served.
+    fn done(mut self)
 
     fn packs(self) -> usize
     fn sha1(self, pack: usize) -> String
@@ -552,6 +554,7 @@ fn ready<H: Host>(h: mut H, now: mut Now) {
     // If they were all there, so is nothing else.
     if now.whole != 0 or not h.keeps() { clear(mut h, now) }
     h.say("Newer textures are ready for players on older versions")
+    h.done()
 }
 
 /// Sees whether anything has moved since the last time, about a second ago, and takes the step again that seems lost.
@@ -670,6 +673,7 @@ impl Host for Pretend {
     fn say(mut self, line: String) { self.log.push(line.copy()) }
     fn warn(mut self, line: String) { self.log.push("warning: {line}") }
     fn rest(mut self) { self.looks = false }
+    fn done(mut self) { assert(self.serves.len() >= self.count) }
     fn packs(self) -> usize { return self.count }
     fn sha1(self, pack: usize) -> String { return self.names[pack].copy() }
     fn parts(self) -> usize { return recipe().parts.len() }

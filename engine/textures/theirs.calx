@@ -1,10 +1,11 @@
-/// What a server's own resource pack leaves of Refract's, where Refract's lies beneath it.
+/// What a server's own resource pack leaves of Refract's, where Refract's lies beneath it or is joined with it
+/// (`textures.joined`).
 ///
 /// Up to 1.21.1 a game has no model of an item's own choosing: Refract's pack replaces the models of the
-/// stand-ins, and picks a newer item's by a number in each. A server's pack that has the same file lies
-/// on top (`steps.s777_778.packs`), and shows its own item for that number. The same goes for the block
-/// states Refract lends. So the plugin reads which files the server's pack has, and what stands on one of
-/// them keeps its usual stand-in.
+/// stand-ins, and picks a newer item's by a number in each, or up to 1.13.2 by how worn it is. A server's pack
+/// that has the same file goes first (`steps.s777_778.packs`), and shows its own item for that number. The same
+/// goes for the block states Refract lends. So the plugin reads which files the server's pack has, and what
+/// stands on one of them keeps its usual stand-in.
 ///
 /// Only the list of files is read, which a zip has at its end. A pack can be 250 MB, and the server's
 /// owner pays for each byte that is fetched.
@@ -157,8 +158,9 @@ pub fn hear(r: mut Reader) -> Hidden? ! WireError {
 }
 
 /// What stays hidden of `looks` beneath a server's pack with the files `theirs`. `ours` is Refract's
-/// pack for them, and `carriers` has the names of the blocks each of `looks.states` goes as.
-pub fn hidden_beneath(looks: Looks, ours: own List<u8>, theirs: List<String>, carriers: List<List<String>>) -> Hidden ! String {
+/// pack for them, `carriers` has the names of the blocks each of `looks.states` goes as, and `bases` that of
+/// each of `looks.worn`.
+pub fn hidden_beneath(looks: Looks, ours: own List<u8>, theirs: List<String>, carriers: List<List<String>>, bases: List<String>) -> Hidden ! String {
     var pack = Ours { zip: try Zip.open(ours), theirs: Map<String, bool>(), known: Map<String, bool>() }
     for path in theirs { pack.theirs.insert(path.copy(), true) }
     var out = Hidden {}
@@ -186,6 +188,19 @@ pub fn hidden_beneath(looks: Looks, ours: own List<u8>, theirs: List<String>, ca
         }
         for id in back {
             if not elsewhere.contains(id) { out.items.push(id) }
+        }
+    } else if looks.how == How.Worn {
+        for (i, base) in looks.worn.enumerate() {
+            let path = "models/item/{bases[i]}.json"
+            let at = pack.zip.find("{ASSETS}{path}")
+            let lines = if let found = at { marks(try pack.read(found)) } else { [] }
+            for item in looks.items {
+                if item.goes_as != some(base.id) {
+                    continue
+                }
+                let model = shown_at(lines, f64(item.look) / f64(base.uses)) ?? path.copy()
+                if pack.theirs.contains(path) or model == path or try pack.touched(model) { out.items.push(item.id) }
+            }
         }
     } else {
         for item in looks.items {
@@ -301,6 +316,33 @@ fn numbers(json: Json) -> List<(i32, String)> {
     return out
 }
 
+// From how worn on the model of an item that wears out shows which other, as long as it can't break and isn't in
+// use: so Refract sends a newer item that is whole. One that is worn has lines of its own that lead to the same.
+fn marks(json: Json) -> List<(f64, String)> {
+    var out = List<(f64, String)>()
+    let list = json.get(String("overrides")) ?? Json.Null
+    for i in 0..list.len() {
+        let line = list.at(i) ?? Json.Null
+        let when = line.get(String("predicate")) ?? Json.Null
+        let from = (when.get(String("damage")) ?? Json.Null).as_f64() else continue
+        if let Json.Object(all) = when {
+            if all.len() == 1usize {
+                out.push((from, model_file((line.get(String("model")) ?? Json.Null).as_str() ?? String())))
+            }
+        }
+    }
+    return out
+}
+
+// The model a client shows for an item that is worn by `wear`, from 0 to 1: the last whose number is reached.
+fn shown_at(lines: List<(f64, String)>, wear: f64) -> String? {
+    var out: String? = none
+    for (from, model) in lines {
+        if wear >= from { out = some(model.copy()) }
+    }
+    return out
+}
+
 // A zip of `files`, with a comment.
 fn zipped(files: List<(String, String)>) -> List<u8> {
     var w = Zipping.new()
@@ -391,7 +433,7 @@ fn what_stands_on_a_file_of_the_servers_stays_hidden() ! String {
         ("models/block/moss.json", [], [1, 2, 3]),
     ]
     for (theirs, items, runs) in cases {
-        let found = try hidden_beneath(looks, ours.copy(), [String(theirs)], carriers)
+        let found = try hidden_beneath(looks, ours.copy(), [String(theirs)], carriers, [])
         assert(found.items == items and found.runs == runs, "{theirs}: {found.items}, {found.runs}")
     }
 }
@@ -411,4 +453,42 @@ fn what_the_servers_pack_leaves_is_told_and_heard() ! WireError {
     let left = Hidden { items: [whole.items[1].id], runs: [0] }.from(whole.copy())
     assert(left.items.len() + 1 == whole.items.len() and left.items[1].id == whole.items[2].id)
     assert(left.states.len() + 1 == whole.states.len() and left.states[0].first == whole.states[1].first)
+}
+
+// A line for an item that is worn by `number` and a half less of `uses`.
+fn worn_look(number: i32, uses: i32, more: str, model: str) -> String {
+    return "\{\"predicate\":\{{more}\"damage\":{(f64(number) - 0.5) / f64(uses)}\},\"model\":\"{model}\"\}"
+}
+
+@test
+fn a_model_of_the_servers_hides_what_is_told_apart_by_wear() ! String {
+    var looks = looks_for(340)
+    let base = looks.worn.filter(|b| b.looks >= 3)[0]
+    looks.worn = [base]
+    looks.items.retain(|i| i.goes_as == some(base.id) and i.look <= 3)
+    assert(looks.items.len() == 3usize)
+    let uses = base.uses
+    let lines: List<String> = [
+        worn_look(1, uses, "", "item/flute"),
+        worn_look(2, uses, "", "refract:item/drum"),
+        worn_look(3, uses, "", "minecraft:block/bell"),
+        worn_look(4, uses, "", "item/sword"),
+        worn_look(1, uses, "\"damaged\":1,", "item/sword"),
+        worn_look(1, uses, "\"pulling\":1,", "item/drawn"),
+    ]
+    let ours = zipped([
+        (String("assets/minecraft/models/item/sword.json"), "\{\"parent\":\"item/handheld\",\"overrides\":[{lines.join(",")}]\}"),
+        (String("assets/minecraft/models/item/flute.json"), child("item/handheld")),
+        (String("assets/refract/models/item/drum.json"), child("item/flute")),
+        (String("assets/minecraft/models/block/bell.json"), child("block/cube")),
+    ])
+    let cases: List<(str, List<i32>)> = [("models/item/diamond.json", []), ("models/item/sword.json", [1, 2, 3]), ("models/item/flute.json", [1, 2]), ("models/block/bell.json", [3])]
+    for (theirs, wanted) in cases {
+        let found = try hidden_beneath(looks, ours.copy(), [String(theirs)], [], [String("sword")])
+        for item in looks.items {
+            assert(found.items.contains(item.id) == wanted.contains(item.look), "{theirs}: {found.items}")
+        }
+    }
+    // A base whose model isn't in Refract's pack shows nothing of it.
+    assert((try hidden_beneath(looks, ours, [], [], [String("bow")])).items.len() == 3usize)
 }
