@@ -50,6 +50,13 @@ pub struct Override {
     pub why: String
 }
 
+/// A sound the older side of a step has the recordings of, under another name.
+pub struct Recording {
+    pub step: String
+    pub hi: String
+    pub lo: String
+}
+
 pub struct Borrow {
     pub protocol: i32
     pub reg: usize
@@ -70,6 +77,7 @@ pub struct Known {
 
 pub struct Rules {
     pub renames: List<Rename>
+    pub recordings: List<Recording>
     pub fallbacks: List<Fallback>
     /// Block state property values that stand in for each other: `true` for `low`.
     pub values: List<(String, String)>
@@ -91,7 +99,7 @@ pub struct Rules {
 
 impl Rules {
     pub fn new() -> Rules {
-        return Rules { renames: [], fallbacks: [], values: [], prefer: [], overrides: [], borrows: [], distrust: [], absent: [], known: [], inherit: [] }
+        return Rules { renames: [], recordings: [], fallbacks: [], values: [], prefer: [], overrides: [], borrows: [], distrust: [], absent: [], known: [], inherit: [] }
     }
 }
 
@@ -154,6 +162,11 @@ pub fn parse_rules(rules: mut Rules, file: String, text: String) ! String {
                 fail "{where_}: the only word allowed after the names is `?`"
             }
             rules.renames.push(Rename { step: w[1].copy(), regs: try regs_of(w[2], where_), lo: w[3].copy(), hi: w[4].copy(), unsure, source: why })
+        } else if kind == "recording" {
+            if w.len() != 5 or not is_step(w[1]) or w[3] != "->" {
+                fail "{where_}: write `recording sLLL_HHH <hi sound> -> <lo sound>`"
+            }
+            rules.recordings.push(Recording { step: w[1].copy(), hi: w[2].copy(), lo: w[4].copy() })
         } else if kind == "fallback" or kind == "shape" {
             let arrow = w.position(|x| x == "->") ?? 0
             if arrow < 3 or arrow + 1 >= w.len() {
@@ -283,7 +296,7 @@ pub fn parse_rules(rules: mut Rules, file: String, text: String) ! String {
             let b = try regs_of(w[2], where_)
             rules.inherit.push((a[0], b[0]))
         } else {
-            fail "{where_}: unknown rule `{kind}`; one of rename, fallback, shape, value, prefer, override, borrow, distrust, absent, known, inherit"
+            fail "{where_}: unknown rule `{kind}`; one of rename, recording, fallback, shape, value, prefer, override, borrow, distrust, absent, known, inherit"
         }
     }
 }

@@ -662,7 +662,7 @@ fallback sound ambient.* -> ambient.cave
 fallback sound block.note_block.* -> block.note_block.harp | block.note.harp
 fallback sound *.click_on -> block.wooden_button.click_on
 fallback sound *.click_off -> block.wooden_button.click_off
-fallback sound @default -> ui.button.click
+fallback sound @default -> intentionally_empty | ui.button.click -- neither is played: `types.sound` of the engine
 
 # Effects. minecraft-data names them in CamelCase.
 fallback effect ConduitPower -> WaterBreathing
