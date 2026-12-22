@@ -51,11 +51,10 @@ function writeProps (file, props) {
  * Calcite counts from when the plugin has loaded, over all its handlers, work in the background included.
  */
 export function pluginProfile (line) {
-  const said = /refract \S+ \(\w+\).* (\d+) calls?\s+([\d.]+) (\S+) a call\s+max ([\d.]+) ms\s+(\d+) over budget, (\d+) faults?/.exec(line)
+  const said = /refract \S+ \(\w+\).* (\d+) calls?\s+([\d.]+) \S+ a call\s+max ([\d.]+) ms\s+(\d+) over budget, (\d+) faults?/.exec(line)
   if (!said) return null
-  const unit = said.splice(3, 1)[0]
-  const [calls, mean, slowestMs, overBudget, faults] = said.slice(1).map(Number)
-  return { calls, meanUs: unit === 'ms' ? mean * 1000 : mean, slowestMs, overBudget, faults }
+  const [calls, meanUs, slowestMs, overBudget, faults] = said.slice(1).map(Number)
+  return { calls, meanUs, slowestMs, overBudget, faults }
 }
 
 function sharedCacheDir () {
