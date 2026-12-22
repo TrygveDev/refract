@@ -24,10 +24,11 @@ Take an entry out in the pull request that fixes it, and add what you find.
   is in [BLOCK_LOOKS](../BLOCK_LOOKS.md). Next: the other versions from 1.13 to 26.3, then 1.8 to 1.12.2.
 - **A block with its own look can be picked as its carrier.** In creative on 1.21.3 and older a middle click on deepslate gives a note
   block, because the game picks by itself. *Read in code.* Start: `engine/steps/s777_778/looks.calx`.
-- **On a server with a resource pack of its own** two things go wrong. Up to 1.20.1 the game leaves when the player hasn't answered
-  and downloaded that pack within 30 seconds, because it hears nothing from the server meanwhile. From 1.20.3 the game could hold
-  Refract's pack beside it, and isn't offered it. *Seen in Mojang's own 1.14.4, 1.16.5, 1.20.1 and 1.21.4* (run 50966247999). The
-  first is under way on `steps/heard-while-asked`.
+- **On a server with a resource pack of its own** no player is offered Refract's. From 1.20.3 the game could hold both.
+  *Seen in Mojang's own 1.21.4* (run 50966247999). Refract's would lie on top, so it may only be offered where it replaces no file
+  of the game: a server's own custom items and blocks replace the same ones. Compared with the game's jars that is so for the
+  packs from 1.21.2 on, while those of 1.20.3 to 1.21.1 replace 176 to 255 files. Looks for blocks replace files too, so go by what
+  a pack holds and not by the version. Start: `joined` in `engine/steps/s777_778/packs.calx`.
 - **The packs behind a proxy** are not tried. Calcite serves them on the address the player joined on, which with Velocity in
   front is the proxy's.
 - **On 1.8 the server list has to allow resource packs first**, and nothing tells the player so. A chat message at the first join
@@ -37,19 +38,15 @@ Take an entry out in the pull request that fixes it, and add what you find.
 
 ### Items
 
-[ITEMS](../ITEMS.md) lists what every item becomes on every version and what a creative player's stack loses. *Measured* in the
-packets. Its rows marked "Open" are what is left:
+[ITEMS](../ITEMS.md) lists what every item becomes on every version, and why where that isn't like the real one. *Measured* in the
+packets. What is left:
 
 - **A spear's charge on foot does nothing on 1.8**, because the game walks slowly while it blocks with the sword it is shown. On
   a mount it should work, which was not played. Up to 1.21.10 a shield in the off hand goes up with every use of a spear, and slows the player too. *Read in the jars.*
 - **Stand-ins stack higher or lower than the real item** up to 1.20.4, where a stack can't say its limit itself.
-- **A creative player's stack comes back without what the version doesn't know**: an item model, a maximum stack size, a book's
-  colours. Only when that player moves it. Start: the marks in `engine/types/substitute.calx` and `patch.calx`.
+- **A creative player who picks an item off a frame** on 1.21.3 or older gets it without what the version doesn't know. The game
+  does that by itself, from the frame's metadata, which `engine/whole.calx` doesn't mark. *Read in code.*
 - **Items newer than the client have no look of their own before 1.14.** They show as their stand-in.
-- **Names and lore of items lose their colours** on 1.12.2 and older, and a coloured name is gone for everyone once a creative player on
-  such a client moves the item. *Measured.* The two functions to replace are named in the
-  [request](requests/steps-legacy-items.md). `legacy` in `engine/steps/s340_393/legacy.calx` writes a component as the codes those versions have; it does
-  that for entities and teams already.
 
 ### Blocks
 
@@ -66,6 +63,9 @@ packets. Its rows marked "Open" are what is left:
   - While a dig is hurried, the arm of a client before 1.20.5 swings too fast to be seen, from about twice the speed on. *Seen* in
     Mojang's clients.
   - What a tool may harvest is not looked at, only what it digs: a wooden pickaxe on copper is as slow as the stand-in lets it be.
+  - A copper pickaxe is shown as an iron one up to 1.21.8, which is right for all it can harvest (a speed of 6 for 5). On gold, redstone,
+    diamond and emerald ore, where it gets nothing, the client is through four times too soon, and the ore comes back until
+    the server is. From 1.20.5 on the stack could say so itself, in `tool`. *Read in code.*
   - Conduit power doesn't hurry a client before 1.13, which has no such effect. *Read in code.*
 - **Stand-ins that are solid where the block is not.** Powder snow can be stood on up to 1.16.5. *Read in code.* Start: the block tables ([MAPPINGS](MAPPINGS.md)).
 - **Stand-ins that are not solid where the block is**: lanterns, candles, amethyst, bamboo, rods, wall hanging signs and pitcher
@@ -115,10 +115,6 @@ out. All *read in the client's files* unless it says otherwise.
 
 ### Interface
 
-- **Commands of operators.** An operator on 1.16 to 1.18.1 gets a command tree the client can't read, and on 1.13 to 1.15.2 none at
-  all. *Measured* with bots, not with Mojang's own client. 1.18.2 added two argument types, `resource_or_tag` and `resource`, and
-  `s757_758` passes them on. Start: turn both into a word with suggestions from the server there, as
-  `engine/steps/s758_759/commands.calx` does for `template_mirror`.
 - **The world border moves 20 times too fast** on 1.21.10 and older. *Read in code.* 1.21.11 counts its times in ticks, 1.21.10 the
   movement in milliseconds and the warning in seconds. `s773_774` has to convert `initialize_world_border`,
   `world_border_lerp_size` and `world_border_warning_delay`, and its [notes](../steps/notes/s773_774.md) need the answer.
@@ -171,7 +167,7 @@ out. All *read in the client's files* unless it says otherwise.
   ([Behind Velocity](TESTING.md#behind-velocity)).
 - **CI** runs no survival session and has no check for slow packets.
 - **Scenes not run in Mojang's own client** ([REAL_CLIENTS](REAL_CLIENTS.md)): a camel on 1.18.2, a mooshroom on 1.21.1, a small salmon
-  on 1.21.3, the scoreboard and `stopsound` for `ui`, and an operator on 1.16.5 or 1.18.1.
+  on 1.21.3, the scoreboard and `stopsound` for `ui`.
 
 ## Translation and multiplayer checks
 

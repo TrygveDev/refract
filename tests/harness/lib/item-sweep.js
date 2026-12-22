@@ -128,32 +128,49 @@ function open (stack) {
   return { ...stack, components }
 }
 
+/** A client's stack as its creative packet has it from 1.21.5 on: each component as bytes, with their length. */
+export function withLengths (version, stack) {
+  return {
+    ...stack,
+    components: stack.components.map(({ type, data }) => {
+      const whole = codec(version, 'toClient').createPacketBuffer('SlotComponent', { type, data })
+      return { type, data: whole.subarray(readVarInt(whole).size) }
+    })
+  }
+}
+
+/** `tag` with the fields of every compound the other way round. */
+export function turned (tag) {
+  if (tag?.type === 'compound') return { ...tag, value: turnedFields(tag.value) }
+  if (tag?.type === 'list' && tag.value.type === 'compound') return { ...tag, value: { ...tag.value, value: tag.value.value.map(turnedFields) } }
+  return tag
+}
+const turnedFields = fields => Object.fromEntries(Object.entries(fields).reverse().map(([key, value]) => [key, turned(value)]))
+
 /**
- * The client's stack as its own creative packet has it. From 1.15 to 1.20.4 the game writes down how worn a
+ * The client's stack as its own creative packet has it. The game keeps the fields of a compound, and the
+ * components, in an order of its own, so here they come the other way round. From 1.15 to 1.20.4 the game writes down how worn a
  * thing is as soon as it holds it (`ItemStack.setTag`), and from 1.21.5 each component goes with its length.
  */
 function echo (protocol, version, payload, header, stack) {
   const packet = item => serializePacket(version, 'play', 'toServer', 'set_creative_slot', { slot: SLOT, item })
   if (protocol >= 770) {
-    return packet({
-      ...stack,
-      components: stack.components.map(({ type, data }) => {
-        const whole = codec(version, 'toClient').createPacketBuffer('SlotComponent', { type, data })
-        return { type, data: whole.subarray(readVarInt(whole).size) }
-      })
-    })
+    return packet(withLengths(version, { ...stack, components: stack.components.toReversed().map(c => c.type === 'custom_data' ? { ...c, data: turned(c.data) } : c) }))
   }
   if (protocol >= 573 && protocol <= 765 && itemRegistry(protocol).rows.get(stack.itemId)?.maxDurability) {
     const tag = stack.nbtData?.value ? stack.nbtData : { type: 'compound', name: '', value: {} }
-    if (!tag.value.Damage) return packet({ ...stack, nbtData: { ...tag, value: { ...tag.value, Damage: { type: 'int', value: 0 } } } })
+    if (!tag.value.Damage) return packet({ ...stack, nbtData: turned({ ...tag, value: { ...tag.value, Damage: { type: 'int', value: 0 } } }) })
   }
+  if (protocol <= 765 && stack.nbtData?.value) return packet({ ...stack, nbtData: turned(stack.nbtData) })
   const id = encodeVarInt(packetTable(version, 'play', 'toServer').byName.get('set_creative_slot'))
   return Buffer.concat([id, Buffer.from([0, SLOT]), payload.subarray(header)])
 }
 
 // Names an older game's list has for something else: every bed is red before 1.12, which the list of
-// numbers the harness reads doesn't know, and a stone slab was today's smooth stone slab before 1.14.
-const notYet = (item, protocol) => (protocol < 335 && item.endsWith('_bed')) || (protocol < 477 && item === 'stone_slab')
+// numbers the harness reads doesn't know, nor that dragons had no head in 1.8, and a stone slab was today's
+// smooth stone slab before 1.14.
+const notYet = (item, protocol) => (protocol < 335 && item.endsWith('_bed')) || (protocol < 477 && item === 'stone_slab') ||
+  (protocol === 47 && item === 'dragon_head')
 
 // Before 1.13 there is one spawn egg, and its data says of what mob: a number on 1.8, a name after.
 function egg (protocol, stack) {
