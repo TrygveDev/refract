@@ -47,6 +47,7 @@ import closing from './closing.js'
 import pockets from './pockets.js'
 import bundle from './bundle.js'
 import shelves from './shelves.js'
+import usedOnce from './used-once.js'
 import holding from './holding.js'
 
 export const STAGES = [
@@ -97,5 +98,6 @@ export const STAGES = [
   pockets,
   bundle,
   shelves,
+  usedOnce,
   holding
 ]
