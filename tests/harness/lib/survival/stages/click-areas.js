@@ -6,7 +6,7 @@ import { entityData, hit, listen } from '../entities.js'
 import { seats } from './riders.js'
 
 /** How wide and high what an area is made of is for a game before 1.19.4, by its name without case and underscores. */
-const SIZES = { fallingblock: [0.98, 0.98], fallingsand: [0.98, 0.98], bat: [0.5, 0.9], silverfish: [0.4, 0.3] }
+const SIZES = { fallingblock: [0.98, 0.98], fallingsand: [0.98, 0.98], fallingobjects: [0.98, 0.98], bat: [0.5, 0.9], silverfish: [0.4, 0.3] }
 const EYE = 1.62
 
 /** How far along the line from `from` to `to` the box is `wide` and `high` that stands at `at`, or null if the line misses it. */
@@ -47,7 +47,7 @@ export default {
     }
     /** What the player aims at who looks at `to`: its ID and the place on it. */
     const aim = to => {
-      if (!old) return { id: client.entityAt({ x, y, z }, 4), on: { x: 0, y: 0.5, z: 0 } }
+      if (!old) return { id: client.entityAt({ x, y, z }, 4, 'interaction'), on: { x: 0, y: 0.5, z: 0 } }
       const past = { x: eye.x + (to.x - eye.x) * 3, y: eye.y + (to.y - eye.y) * 3, z: eye.z + (to.z - eye.z) * 3 }
       const all = targets().map(t => ({ ...t, d: reach(eye, past, t.at, ...t.size) })).filter(t => t.d !== null).sort((a, b) => a.d - b.d)
       if (!all.length) return null
