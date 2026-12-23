@@ -76,8 +76,9 @@ fn newer_armor_on_somebody_is_leather_dyed_like_it() ! Error {
     for client in protocols().filter(|p| p < 778) {
         var t = try joined(client)
         for (slot, armor, leather, dye, since) in WORN {
-            // Before 1.14 a horse has no leather, and some of those games hear nothing of its armor this way.
-            let itself = client >= since or (slot == 6 and client < HAS_LEATHER_HORSE_FROM)
+            // Before 1.14 a horse has no leather, and both of these are iron or diamond there (`looks_test`).
+            if slot == 6 and client < HAS_LEATHER_HORSE_FROM { continue }
+            let itself = client >= since
             for (n, more) in [(0, ""), (1, GLINT)] {
                 let got = try seen(mut t, slot, armor, n, String(more))
                 let dyed = try seen(mut t, slot, leather, n + 1, "{more}{dye}")
