@@ -21,8 +21,10 @@ pub const SHELF: i32 = 39
 /// How many things lie on a shelf.
 pub const PLACES: usize = 3
 
-/// How many are shown at most, and how many chunks from the player's.
+/// How many are shown at most, to a game that has displays and to one before 1.19.4, which gets two entities for each, and how many
+/// chunks from the player's.
 const MOST: usize = 512
+const MOST_BEFORE: usize = 192
 const FAR: i32 = 2
 
 /// The first and last of our own IDs. `laid` has those below.
@@ -69,6 +71,7 @@ pub enum Word {
 pub struct Shelves {
     /// Whether the client is one that needs them shown.
     serves: bool
+    most: usize
     chunks: Map<i64, List<Shelf>>
     /// The chunks in which something is shown, and how many displays there are.
     shown: List<i64>
@@ -138,11 +141,14 @@ fn both(a: Thing?, b: Thing?) -> (Thing, Thing)? {
 
 impl Shelves {
     pub fn new() -> Shelves {
-        return Shelves { serves: false, chunks: Map<i64, List<Shelf>>(), shown: [], count: 0, left: [], center: none, due: false, next: FIRST_ID }
+        return Shelves { serves: false, most: MOST, chunks: Map<i64, List<Shelf>>(), shown: [], count: 0, left: [], center: none, due: false, next: FIRST_ID }
     }
 
     /// The client is one of protocol `client`: 1.21.9 has shelves.
-    pub fn serve(mut self, client: i32) { self.serves = client < 773 }
+    pub fn serve(mut self, client: i32) {
+        self.serves = client < 773
+        self.most = if client < 762 { MOST_BEFORE } else { MOST }
+    }
 
     /// A chunk arrived whole, whose sections `r` is at, `from` the block with this y up. `found` are the block entities of its shelves.
     pub fn load(mut self, x: i32, z: i32, from: i32, r: mut Reader, found: List<(Position, Tag)>) ! Error {
@@ -255,7 +261,7 @@ impl Shelves {
                             if let there = lies {
                                 if had and all[i].stale & bit == 0 { continue }
                                 if not had {
-                                    if self.count >= MOST { continue }
+                                    if self.count >= self.most { continue }
                                     if all[i].first == 0 {
                                         if self.next > LAST_ID - i32.wrap(PLACES) { self.next = FIRST_ID }
                                         all[i].first = self.next

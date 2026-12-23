@@ -5,6 +5,7 @@
 import { at, describe } from '../context.js'
 import { listen } from '../entities.js'
 import { serverStack } from '../server.js'
+import { seats } from './riders.js'
 
 const sorted = v => Array.isArray(v) ? v.map(sorted) : v && typeof v === 'object' ? Object.fromEntries(Object.entries(v).sort(([a], [b]) => a < b ? -1 : 1).map(([k, x]) => [k, sorted(x)])) : v
 /** A server stack without its count, as a key. A written book somebody has opened is `resolved`. */
@@ -64,11 +65,12 @@ export default {
       await ctx.compare(300)
     }
     /**
-     * A game from 1.19.4 on that has no shelves is shown what lies on one: an item on display for each thing, in its place. The things
-     * the client sees there, by place.
+     * A game that has no shelves is shown what lies on one: an item on display for each thing, in its place. The things the client sees
+     * there, by place.
      */
-    const shows = protocol >= 762 && protocol < 773
+    const shows = protocol < 773
     const lying = () => {
+      if (protocol < 762) return new Map(hovering().map((_id, n) => [n, 'something']))
       const [on, item, moved] = [new Map(), protocol < 764 ? 22 : 23, protocol < 764 ? 10 : 11]
       for (const { name, data } of heard.since(began, /^(?:spawn_entity|entity_metadata|entity_destroy)$/)) {
         if (name === 'spawn_entity' && Math.hypot(data.x - pos.x - 0.5, data.y - pos.y, data.z - pos.z - 0.5) < 0.01) on.set(data.entityId, {})
@@ -82,10 +84,15 @@ export default {
       // It faces north, with the first place on the right of who looks at it from behind.
       return new Map([...on.values()].map(({ item, at }) => [at && Math.abs(at[2] - 0.25) < 0.07 ? 1 - at[0] / 0.3125 : `out of place at ${at}`, item]))
     }
+    // Before 1.19.4 it is a dropped item that rides a stand.
+    const hovering = () => [...seats(heard.since(began, /./))].filter(([rider, mount]) => {
+      const [thing, stand] = [client.bot.entities[rider], client.bot.entities[mount]]
+      return thing && stand && /^item(_stack)?$/i.test(thing.name) && Math.hypot(stand.position.x - pos.x - 0.5, stand.position.z - pos.z - 0.5) < 0.6
+    }).map(([id]) => id)
     const shown = async what => {
       if (!shows) return
       const wanted = await server.items(pos)
-      const right = () => { const now = lying(); return now.size === wanted.size && [...wanted].every(([n, s]) => now.get(n)?.includes(s.name)) }
+      const right = () => { const now = lying(); return now.size === wanted.size && (protocol < 762 || [...wanted].every(([n, s]) => now.get(n)?.includes(s.name))) }
       if (!await ctx.until(right, 2000)) ctx.problem(`${what}: the client is shown ${JSON.stringify([...lying()])} on the shelf, not ${JSON.stringify([...wanted].map(([n, s]) => [n, s.name]))}`, ctx.packets(/spawn_entity|entity_metadata|entity_destroy|tile_entity_data/))
     }
     const boxed = async () => [...(await server.items(pos)).values()]

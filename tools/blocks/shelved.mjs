@@ -24,16 +24,16 @@ const DRAWN = {
 }
 const WHOLE = [0, 16]
 
-/** The model an item has on a shelf most of the time, and what the game draws in its place, if anything. */
-function modelOf (m) {
+/** The models an item has on a shelf most of the time, each with what the game draws in its place, if anything. */
+function modelsOf (m) {
   const type = plain(m.type)
-  if (type === 'model') return { model: m.model }
-  if (type === 'special') return { model: m.base, drawn: plain(m.model.type) }
-  if (type === 'composite') return modelOf(m.models[0])
-  if (type === 'condition') return modelOf(m.on_false)
+  if (type === 'model') return [{ model: m.model, moved: m.transformation }]
+  if (type === 'special') return [{ model: m.base, drawn: plain(m.model.type) }]
+  if (type === 'composite') return m.models.flatMap(modelsOf)
+  if (type === 'condition') return modelsOf(m.on_false)
   const here = plain(m.property ?? '') === 'display_context' && m.cases.find(c => [c.when].flat().includes('on_shelf'))?.model
   const other = here || (m.fallback ?? (m.cases ?? m.entries)?.[0].model)
-  return other ? modelOf(other) : {}
+  return other ? modelsOf(other) : []
 }
 
 /** What `name` and the models it builds on say of where it is shown and what it is made of. */
@@ -55,20 +55,31 @@ const turn = ([x, y, z], [rx, ry, rz]) => {
   ;[y, z] = [y * Math.cos(a) - z * Math.sin(a), y * Math.sin(a) + z * Math.cos(a)]
   return [x, y, z]
 }
+/** Where a part of an item goes that has a place of its own, as the foot of a bed: turned, and then moved. */
+function put (at, moved) {
+  if (!moved) return at
+  const [x, y, z, w] = moved.left_rotation
+  const cross = (a, b) => [a[1] * b[2] - a[2] * b[1], a[2] * b[0] - a[0] * b[2], a[0] * b[1] - a[1] * b[0]]
+  const t = cross([x, y, z], at).map(v => 2 * v)
+  const u = cross([x, y, z], t)
+  return at.map((v, i) => v + w * t[i] + u[i] + moved.translation[i])
+}
 const placed = (t = {}) => ({ rotation: t.rotation ?? [0, 0, 0], translation: (t.translation ?? [0, 0, 0]).map(v => v / 16), scale: (t.scale ?? [1, 1, 1])[0] })
 
 /** How many times as large as in a frame the item is on a shelf, and how far up and out it goes there: with its middle in the middle, and on the board. */
 function lies (name) {
-  const { model, drawn } = modelOf(jar.json(`items/${name}.json`).model)
-  if (!model) return [1, 0, 0, 0]
-  const { display, elements } = whole(model)
-  const shelf = placed(display.on_shelf)
-  const frame = placed(display.fixed)
-  const boxes = drawn ? [[[0, DRAWN[drawn][0], 0], [16, DRAWN[drawn][1], 16]]] : elements?.map(e => [e.from, e.to]) ?? [[[0, WHOLE[0], 0], [16, WHOLE[1], 16]]]
-  if (boxes.flat(2).some(v => v === undefined)) throw new Error(`${name}: ${drawn} has no height here`)
-  const heights = boxes.flatMap(([a, b]) => [a, b].flatMap(x => [a, b].flatMap(y => [a, b].map(z =>
-    turn([x[0], y[1], z[2]].map(v => (v / 16 - 0.5) * shelf.scale), shelf.rotation)[1] + shelf.translation[1]))))
+  const parts = modelsOf(jar.json(`items/${name}.json`).model).map(({ model, drawn, moved }) => ({ drawn, moved, ...whole(model) }))
+  if (!parts.length) return [1, 0, 0, 0]
+  const heights = parts.flatMap(({ display, elements, drawn, moved }) => {
+    if (drawn && !DRAWN[drawn]) throw new Error(`${name}: ${drawn} has no height here`)
+    const shelf = placed(display.on_shelf)
+    const [low, high] = DRAWN[drawn] ?? WHOLE
+    const boxes = (!drawn && elements?.map(e => [e.from, e.to])) || [[[0, low, 0], [16, high, 16]]]
+    return boxes.flatMap(([a, b]) => [a, b].flatMap(x => [a, b].flatMap(y => [a, b].map(z =>
+      turn(put([x[0], y[1], z[2]].map(v => v / 16), moved).map(v => (v - 0.5) * shelf.scale), shelf.rotation)[1] + shelf.translation[1]))))
+  })
   const [low, high] = [Math.min(...heights), Math.max(...heights)]
+  const [shelf, frame] = [placed(parts[0].display.on_shelf), placed(parts[0].display.fixed)]
   const larger = shelf.scale / frame.scale
   // In blocks: a quarter of what the models say. Where the frame has the item is made up for.
   const near = v => Math.round(v * 64) / 64
