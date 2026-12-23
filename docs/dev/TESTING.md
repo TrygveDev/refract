@@ -88,6 +88,8 @@ more than the 64 programs Calx keeps by itself. A test that fails is run once mo
 translator is written down with the sum of each answer and of each file it opened. After a change in the engine the new translator is asked the same first. When every answer is the same byte for byte, and the files are too, the sweep would say what it
 said, and it has passed. When one differs, it runs. Every version is by itself, so only those that get something else take long.
 
+**Import `minecraft-data` only for what you use of it.** `minecraftData(version)` reads all it has of a version, up to 5 MB, and until 23 December every program of the harness read 80 MB of 24 versions as it began, to put a few packets right. `loadVersion` in `lib/versions.js` reads the one file with the packets, already put right.
+
 It uses the compiler `ci` uses. When the machine's own `calx` is another release, it fetches that one into the shared folder and leaves the machine's alone. The folder is `refract-dev` in `%LOCALAPPDATA%` or `~/.cache`, or
 `REFRACT_SHARED`: up to 8 GB of programs and as much of compiled files (`CALX_CACHE_MB`), a compiler, a Calcite, the last thirty plugins, and what has passed. All of it can be deleted at any time.
 
