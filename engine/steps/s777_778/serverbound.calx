@@ -159,13 +159,14 @@ fn put(w: mut Writer, place: Place) {
     w.f64(place.2)
 }
 
-/// `teleport_confirm` (vanilla `accept_teleportation`), unchanged: the server has the player where it put them, which the client's
-/// next move says.
+/// `teleport_confirm` (vanilla `accept_teleportation`), unchanged: the server has the player where it put them, which the client
+/// says behind the number of the teleport.
 pub struct Arrived {}
 
 impl Handler<Store> for Arrived {
     fn run(ctx: mut Ctx<Store>) ! Error {
-        ctx.store.obstacles.put()
+        _ = try ctx.r.varint()
+        ctx.store.obstacles.put(some((try ctx.r.f64(), try ctx.r.f64(), try ctx.r.f64())))
         ctx.pass()
     }
 }

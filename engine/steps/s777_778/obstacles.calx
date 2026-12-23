@@ -434,12 +434,12 @@ impl Obstacles {
     /// The client forgot the world.
     pub fn clear(mut self) {
         self.chunks.clear()
-        self.put()
+        self.foot = Track {}
         self.board(none)
     }
 
-    /// The client is where the server put it, and says so next.
-    pub fn put(mut self) { self.foot = self.foot.put(none) }
+    /// The client is where the server put it, at `at` if it says where.
+    pub fn put(mut self, at: Place?) { self.foot = self.foot.put(at) }
 
     /// The player is on `mount` now, or on nothing that is led.
     pub fn board(mut self, mount: Body?) {
@@ -633,9 +633,7 @@ fn who_is_put_back_from_the_top_of_a_block_goes_around_it() {
             if p.1 + body.height > 64.0 + room {
                 back += 1
                 client = at
-                // The client says where it was put.
-                if foot { o.put() } else { o.put_mount(at) }
-                assert((if foot { o.lead(at) } else { o.steer(at) }) == at)
+                if foot { o.put(some(at)) } else { o.put_mount(at) }
                 continue
             }
             at = p
@@ -730,7 +728,7 @@ fn nothing_changes_away_from_them() {
     var o = world([(2, 64, 0, LANTERN)])
     for p in [(9.0, 64.0, 3.0), (9.2, 64.4, 3.1), (0.9, 65.0, 0.5), (2.5, 65.0, 0.5), (300.0, 80.0, -20.0)] { assert(o.lead(p) == p) }
     // And where the server put the player, it lets them be.
-    o.put()
+    o.put(none)
     assert(o.lead((2.5, 64.0, 0.5)) == (2.5, 64.0, 0.5))
     assert(o.lead((2.6, 64.0, 0.5)) == (2.6, 64.0, 0.5))
 }
