@@ -119,6 +119,12 @@ export function withTable (text, table) {
   return `${text.slice(0, start + MARKS[0].length)}\n\n${table}\n\n${text.slice(end)}`
 }
 
+/** `text` with the short table that `other` has. */
+export function withTableOf (text, other) {
+  const [start, end] = MARKS.map(m => other.indexOf(m))
+  return start < 0 || end < start ? text : withTable(text, other.slice(start + MARKS[0].length, end).trim())
+}
+
 export function page (results, numbers, facts) {
   const of = numbers.get(PROTOCOLS.at(-1))
   const count = n => n.toLocaleString('en')
