@@ -539,13 +539,14 @@ marks and names of stand-in items are those of `engine/types/patch.calx`.
 
 **Who comes while the packs are made** waits for theirs. Asked for the address, Calcite says then that there is no such pack. The step in the engine holds
 the world back all the same (`ctx.await_pack()`), and the connection asks the plugin's global part, which knows how far the chain is (`stands` in
-`making.calx`). As soon as that player's pack is served it sends them the address, and the offer goes out as usual. After ten seconds, or if the chain has ended, it sends
-an empty one, and they are let in with the usual stand-ins. Who was let in for the time it took is sent the address later, in the world. It is the same on every version:
+`making.calx`). It says at once whether the pack is being made. As soon as that player's pack is served it sends them the address, and the offer goes out as usual. After ten seconds, or if the chain has ended, it sends
+an empty one, and they are let in with the usual stand-ins. Who was let in for the time it took is sent the address later, in the world. A busy server may take half a minute to pass the question on
+([why](CALCITE_LIMITS.md#what-the-host-controls)), so without a word within a second the player is let in too. Where the settings want no pack nobody asks. It is the same on every version:
 
 | Who | Gets the pack |
 |---|---|
 | Joins while the packs are made, and theirs is there within ten seconds | At once, before the world |
-| Joins while the packs are made, and it takes longer | In the world, as soon as theirs is there. After a yes the blocks around them and the items they have change (below). |
+| Joins while the packs are made, and it takes longer, or the server is too busy to say so within a second | In the world, as soon as theirs is there. After a yes the blocks around them and the items they have change (below). |
 | Joins on 1.8, where the chat tells of the pack | The message comes when the pack is there, and the offer after a yes |
 | Joins a server with a pack of its own, on 1.20.3 or newer, while the packs are made | At the next join. The two have to go out together, and the server's own isn't kept waiting |
 | Joins a server with a pack of its own, on 1.20.2 or older | The first player of a version at the next join, everyone after them at once: the two are [made into one](#one-pack-out-of-the-servers-and-ours) then |
