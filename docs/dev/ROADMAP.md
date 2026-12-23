@@ -152,11 +152,13 @@ out. All *read in the client's files* unless it says otherwise.
 - **Real accounts.** Mojang's own client has joined and stayed on all 52 versions, but offline. In online mode only four releases
   were tried by hand ([real-client checks](TESTING.md#real-client-checks)), the rest are bots. 1.21.2 was never started: it shares its
   protocol with 1.21.3.
-- **Join time.** Building the chain is the slowest part. On 1.8.9 it came to 8.5 million loop turns in one call, the first configuration
+- **Join time.** Building the chain was the slowest part. On 1.8.9 it came to 8.5 million loop turns in one call, the first configuration
   frame (`custom_payload`). On one of GitHub's machines Calcite stopped that call at 21.7 ms, and the player was out. Now no call of a login takes
-  more than 1.1 million, or 1.4 on a server without compression. *Counted.* The one that was also timed to its end, 0.9 million on 1.15.2, took
-  5.2 ms there while two servers started at once, so the largest may take 7 to 10 of the 20 ms on such a machine. Then comes the tags packet (2 to 3 ms, *measured*). The aim is 1 ms a frame. `s763_764` lets 64 chunks through a tick, which
+  more than 0.6 million (*counted*), or 1.7 ms there (*timed*, run 51252868890). What takes longest now comes right after it: the tags, up to
+  8 ms on the slowest of GitHub's machines (*timed*, run 51253252148), and the registries, up to 6 (run 51253245004). The aim is 1 ms a frame. `s763_764` lets 64 chunks through a tick, which
   nobody has tuned.
+- **A step's storage is moved for every packet one of its handlers gets**, and back after it. *Read in code.* What that costs was never measured, so time it
+  before building a way around it. Start: `Live.run` in `engine/step.calx`.
 - **Newer clients on an older server** are not supported. Add routes as protocols appear beyond the server. The steps that lead up
   don't make a general implementation.
 - **Many players at once**: joins at the same moment, memory per player and frame times during heavy play are not measured.
@@ -174,6 +176,8 @@ out. All *read in the client's files* unless it says otherwise.
 
 - **The Windows library hasn't run on a processor without AVX2.** It is built the same way as the Linux one, which [has](TESTING.md#on-a-processor-without-avx2). qemu's user mode
   runs Linux programs only, so it takes such a computer, or a whole Windows inside qemu.
+- **The Linux ARM64 library is only played in drag and drop**, on GitHub's machines: every version joins once, and a restart. The 52 whole sessions and Mojang's own client run on x64 alone, and how long
+  a call takes on a small ARM machine isn't measured. Start: `sessions` in `.github/workflows/release-file.yml`.
 - **The log shows a lost packet only once per connection.** One line for each new kind in a server run would tell an owner more. Start:
   `plugin/refract_plugin.calx` and `plugin/debug.calx`.
 - **The audit of meanings** on the branch `audit/semantics` compares what a packet's values mean in each version. It needs its

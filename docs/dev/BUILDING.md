@@ -24,8 +24,8 @@ ordinary builds and on its Legacy build for processors without AVX2. Calx's own 
 The lower level costs 0.1% of the translator's processor time on an EPYC 9V45 and 1.0% on an EPYC 7763, over 11 versions from 1.8.9 to 26.3, and the packs are ready as soon
 (run 51193835073). Calx's own hashes still use AVX2 where the processor has it. Calx takes no such level on ARM. [How to try it](TESTING.md#on-a-processor-without-avx2).
 
-A file for both x64 platforms is built by the workflow of [a release](#a-release). By hand: build the other library with the pinned compiler and
-SDK from the same source revision, name it `linux-x64.so` or `windows-x64.dll`, and give its path to `bash plugin/build.sh`.
+A file for Linux x64, Linux ARM64 and Windows x64 is built by the workflow of [a release](#a-release). By hand: build the other libraries with the pinned compiler and
+SDK from the same source revision, name them `linux-x64.so`, `linux-arm64.so` or `windows-x64.dll`, and give their paths to `bash plugin/build.sh`.
 
 ## Verify
 
@@ -67,10 +67,12 @@ Without that call a translator has the defaults.
    gh workflow run release-file.yml -f ref=$(git rev-parse origin/main) -f calcite=nightly-2026-12-23 -f before=v0.2.0
    ```
 
-   It builds both libraries, packs them with the public Calcite named there, and checks that the Linux one runs wherever Calcite's own nightly does and that neither needs AVX2. Then **that very file**
+   It builds all three libraries, packs them with the public Calcite named there, and checks that the Linux ones run wherever Calcite's own nightly does and that neither x64 one needs AVX2. Then **that very file**
    is played on that Calcite: on Linux and Windows dropped into a server nobody has set up, after a restart, after an update from the version before,
    and in a whole session with each of the 52 versions, four at a time on four machines for each system. And Mojang's own client visits it with all 52. Beside that,
    the code of the 51 older games reads every value a server can send, as Refract of that commit passes it on, and every version logs in online.
+   **On Linux ARM64 only drag and drop is played**: the server nobody has set up, the restart, and the update once the version before has a library for it, which 0.2.0 hasn't. The 52 sessions and Mojang's own client
+   run on x64 only.
    The artifact `refract-release` has `refract.calcite`, `SHA256SUMS` and `BUILD.txt`. The run takes all 40 machines GitHub gives the account, so ask first when others work
    ([CI](CI.md#the-round-before-a-release)).
 3. **The pictures** of the 52 visits have to be looked at. [REAL_CLIENTS](REAL_CLIENTS.md#all-52-before-a-release) says what to look for.
@@ -90,7 +92,7 @@ The [store](https://calcitemc.com/plugins/refract) builds a version's page from 
 from a creator the store has verified is public at once**, so it is the last step, after the release on GitHub.
 
 1. Open [Refract's releases in the Studio](https://calcitemc.com/plugins/studio/project?id=refract&tab=releases) and sign in with the GitHub account that owns the project.
-2. **Upload bundle**: choose the release's `refract.calcite`. It is the file whose sum is in `SHA256SUMS`, up to 16 MiB.
+2. **Upload bundle**: choose the release's `refract.calcite`. It is the file whose sum is in `SHA256SUMS`. The Studio takes up to 128 MiB, and the MCP below up to 16 MiB (16,777,216 bytes), as Calcite's source and docs said on 23 December 2026.
 3. **Release notes**: paste `docs/dev/releases/<version>/directory.txt`. **Git tag**: `v<version>`.
 4. **Upload**. The version, the systems and the plugin API come from the file. Look at the store's page afterwards.
 5. Pictures go up on the project's **Media** tab. [The list](../../assets/brand/README.md) says which.
