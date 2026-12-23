@@ -114,8 +114,8 @@ impl Store {
         return some(reg.names[usize.wrap(id)].copy())
     }
 
-    /// Whether the client is told of the trim pattern `pattern`. A game logs an error for one it doesn't know, for each piece of
-    /// armor in every frame (`ArmorTrim.getTrim`, 1.19.4 to 1.20.4 jars).
+    /// Whether the client is told of the trim pattern `pattern`. 1.19.4 and 1.20.1 log an error for one they don't know, for each piece
+    /// of armor in every frame (seen in both games; 1.20.4 says nothing).
     pub fn knows_trim(self, pattern: String) -> bool {
         let reg = self.registries.find("minecraft:trim_pattern") else return true
         return not reg.unmade.contains(pattern) and (self.client != 762 or not reg.unmade_762.contains(pattern))
