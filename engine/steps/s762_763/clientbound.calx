@@ -134,7 +134,6 @@ fn entities(ids: Ids, n: usize, r: mut Reader, w: mut Writer) ! Error {
     }
 }
 
-
 impl Through<Store> for Chunk {
     fn pass(store: mut Store, column: mut Column, words: mut Words) -> bool ! Error {
         if store.sections >= 0 and usize.wrap(store.sections) != column.sections.len() { return false }

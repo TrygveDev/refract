@@ -316,7 +316,6 @@ fn entities(n: usize, r: mut Reader, w: mut Writer) ! Error {
     }
 }
 
-
 impl Through<Store> for Chunk {
     fn pass(store: mut Store, column: mut Column, words: mut Words) -> bool ! Error {
         if not column.map_states(store.down.maps.value.states) { return false }
