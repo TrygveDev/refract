@@ -16,12 +16,13 @@ import path from 'node:path'
 import { pathToFileURL } from 'node:url'
 import { parseArgs } from 'node:util'
 import { asked, noting, remember, sameAnswers } from '../lib/again.js'
+import { ownTemp } from '../lib/own-temp.js'
 import { repoRoot } from '../lib/paths.js'
 import { killTrees, startProcess } from '../lib/proc.js'
 import { takeTurn } from '../lib/queue.js'
 import { ASKS_ALL, changedFiles, graph, mergeBase, needs, oneOfEach, QUICK, reach, readSources } from '../lib/reach.js'
 import { bash, calcite, calx, calxRelease, forAllTests, hasPassed, linkingLess, passedBefore, sumOf, tidy, unchanged } from '../lib/shared.js'
-import { cameOf, faultHeard, ofSource, testProgram, whatFailed } from '../lib/test-program.js'
+import { cameOf, faultHeard, LEFT_OUT, ofSource, testProgram, unlinked, whatFailed, FROM_ALL } from '../lib/test-program.js'
 import { toProtocol } from '../lib/versions.js'
 
 const { values } = parseArgs({
@@ -55,6 +56,8 @@ const PAGES = ['entities', 'sounds']
 
 const root = repoRoot()
 const began = Date.now()
+// Before anything takes the environment as it is.
+ownTemp()
 const sources = readSources(root)
 const users = (() => { try { return graph(sources) } catch (e) { console.error(e.message); process.exit(1) } })()
 const changed = values.all ? ['.github/'] : values.files ? values.files.split(',').filter(Boolean) : changedFiles(root, values.base ?? mergeBase(root))
@@ -106,7 +109,7 @@ for (const file of nearest(answer.tests)) add(tests, `calx test ${file}`, { comm
 const opened = path.join(root, 'build', 'check', 'opened')
 fs.rmSync(opened, { recursive: true, force: true })
 const noted = (file) => ({ REFRACT_READS: path.join(opened, path.basename(file)), NODE_OPTIONS: [env?.NODE_OPTIONS, `--import=${pathToFileURL(path.join(root, 'tests/harness/lib/reads.js'))}`].filter(Boolean).join(' ') })
-for (const file of nearest(answer.node)) add(tests, `node --test ${file}`, { ...node('--test', file), env: { ...env, ...noted(file) }, wavers: true, opened: noted(file).REFRACT_READS }, file)
+for (const file of nearest(answer.node)) add(tests, `node --test ${file}`, { ...node('--import', './tests/harness/lib/ends.js', '--test', file), env: { ...env, ...noted(file) }, wavers: true, opened: noted(file).REFRACT_READS }, file)
 if (answer.docs) add(tests, 'compatibility.js --check', node('tests/harness/bin/compatibility.js', '--check'), 'tests/harness/bin/compatibility.js')
 
 // Of many versions one of each kind, by the rule `ci` has for a change of steps alone. Others have machines for the rest, and here ten threads share one.
@@ -152,6 +155,8 @@ async function room () {
   going++
   begun.push(Date.now())
 }
+/** Nothing is silent for so long and ends all the same: the longest compile and the longest sweep take some minutes on a full machine. */
+const SILENT = 10 * 60 * 1000
 /** Runs one program. It ends when this one does, however that comes, or as soon as `enough` says so of a line. */
 async function run ({ command, args, xlate: needsXlate, env: own = env }, { instead, its = instead ? env : own, enough = () => false } = {}) {
   const given = [...(instead ?? args)]
@@ -161,7 +166,7 @@ async function run ({ command, args, xlate: needsXlate, env: own = env }, { inst
   if (stopped()) { going--; return { ok: false, text: '' } }
   const started = Date.now()
   let ending = false
-  const one = startProcess(command, given, { cwd: root, env: its, onLine: (line) => { if (!ending && enough(line)) { ending = true; one.kill() } } })
+  const one = startProcess(command, given, { cwd: root, env: its, label: 'it', silent: SILENT, onLine: (line) => { if (!ending && enough(line)) { ending = true; one.kill() } } })
   running.add(one)
   const { code } = await one.exited
   running.delete(one)
@@ -274,7 +279,9 @@ async function runTogether (list) {
   try { made = testProgram(root, into) } catch (e) { return oneByOne(e.message) }
   const { program, names } = made
   const mine = new Map(list.map(one => [one.test, names.get(one.test)]))
-  const { text: said, seconds } = await run({ command: exe, args: ['test', '--no-line', program, ...[...mine.values()].map(n => n.pick)], env: forAllTests(env) }, { enough: values['keep-going'] ? undefined : faultHeard() })
+  const ask = (more) => run({ command: exe, args: ['test', '--no-line', program, ...[...mine.values()].map(n => n.pick)], env: { ...forAllTests(env), ...more } }, { enough: values['keep-going'] ? undefined : faultHeard() })
+  let { text: said, seconds } = await ask()
+  if (!stopped() && unlinked(said)) { console.log(LEFT_OUT); ({ text: said, seconds } = await ask(FROM_ALL)) }
   // Ended because of another's fault, it says nothing.
   if (stopped()) return false
   const text = ofSource(said, into)

@@ -13,6 +13,7 @@ import fs from 'node:fs'
 import os from 'node:os'
 import path from 'node:path'
 import { parseArgs } from 'node:util'
+import { ownTemp } from '../lib/own-temp.js'
 import { repoRoot } from '../lib/paths.js'
 import { startProcess } from '../lib/proc.js'
 import { calx, forAllTests } from '../lib/shared.js'
@@ -23,6 +24,7 @@ const { values: { confirm }, positionals } = parseArgs({ options: { confirm: { t
 const quiet = Number(process.env.QUIET || 180) * 1000
 const root = repoRoot()
 const began = Date.now()
+ownTemp()
 if (!process.env.CI) os.setPriority(os.constants.priority.PRIORITY_BELOW_NORMAL)
 const { exe, env } = calx(root)
 // `ci` has what main built, elsewhere.
@@ -53,7 +55,7 @@ async function test (args, env) {
 }
 
 const { passed, all, failed } = await runAll(some, {
-  together: (picks) => test(['--no-line', program, ...picks], forAllTests(env)),
+  together: (picks, more) => test(['--no-line', program, ...picks], { ...forAllTests(env), ...more }),
   alone: confirm && ((file, tests) => test([file, ...tests], env)),
   say: (text) => console.log(text)
 })
