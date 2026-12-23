@@ -118,7 +118,7 @@ node tests/harness/bin/engine-tests.js engine/wire.calx engine/picks_test.calx  
 node tests/harness/bin/engine-tests.js                                           # all of them
 ```
 
-After an edit it compiles only what the edit changed, so an answer about `looks_test.calx` came after 2 to 4 seconds on 23 December, where `calx test` took 30 to 145 on the same full machine, and all 1,587 tests after 24. It says which test failed, where and why. For the calls that led there, run
+After an edit it compiles only what the edit changed, so an answer about `looks_test.calx` came after 2 to 4 seconds on 23 December, where `calx test` took 30 to 145 on the same full machine, and all 1,587 tests after 24. Right after a merge of `main` they took 78. It says which test failed, where and why. For the calls that led there, run
 `calx test <file> <name>`. For the files of `tools/` and `plugin/` there is only `calx test`. It needs no turn in the queue.
 
 ## A round of bots
