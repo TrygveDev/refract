@@ -18,8 +18,8 @@ const HALF = 12
 
 const item = (slot, id, count = 1, components = '') => `{Slot:${slot}b,id:"minecraft:${id}",count:${count}${components && `,components:{${components}}`}}`
 const holds = (...items) => `{Items:[${items.join(',')}]}`
-/** Where the page of an open book is, under its text. Up to 1.13.2 a book leaves the world behind it as bright as it was. */
-const PAGE = [0, -50]
+/** Where the page of an open book is, beside its text and over the lectern behind it. Up to 1.13.2 a book leaves the world as bright as it was. */
+const PAGE = [30, -125]
 const paper = ([r, g, b]) => r > 200 && g > 190 && b > 150 && r > b
 
 /**
