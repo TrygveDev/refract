@@ -140,7 +140,8 @@ gh workflow run real-client.yml -f versions=1.16.5,1.19.2,1.21.1 -f control=fals
 
 There is no account in it. A login service of our own (`lib/real-client/account.js`) knows one made-up player, lets them join and certifies their chat key, as Mojang's
 does for an account. The game and the server are started with its address, which both have a setting for. In games before 1.16 Mojang's address can't be
-changed, and 26.1 and newer ignore the setting, so it goes from 1.16.5 to 1.21.11. It says nothing about a real account.
+changed, and 26.1 and newer ignore the setting, so it goes from 1.16.5 to 1.21.11. 1.19.3 and 1.19.4 are left out: they check every chat key with Mojang's own key, which is in their files, and leave when the
+key is one of ours. It says nothing about a real account.
 
 ## Between two servers behind Velocity
 
@@ -152,7 +153,8 @@ Two servers, each with Refract and `plugin-resource-pack-url`, stand behind one 
 Then `/server second`, where the ground is sand and the pocket is empty, and the same again there. Then back to the first, where their things have to be, and 35 seconds more, longer than a game stays that hears nothing.
 Both servers' logs are judged, and beside the pictures you get `server-second.log` and `server-velocity.log`. It goes from 1.13 on, since Velocity refuses anything older.
 
-From 1.16.5 to 1.21.11 Velocity is in online mode, with the made-up player and the login service of the section above. The other games can't be told of that service, so there Velocity is in offline mode.
+From 1.16.5 to 1.21.11 Velocity is in online mode, with the made-up player and the login service of the section above. From 1.19 to 1.19.4 that player gets no chat key, because Velocity (1.19 to 1.19.2) or the game (1.19.3
+and 1.19.4) refuses one that Mojang hasn't signed. The other games can't be told of the service, so there Velocity is in offline mode.
 
 ## Scenes
 
