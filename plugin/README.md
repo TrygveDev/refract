@@ -121,7 +121,7 @@ A player downloads the sounds once, together with the textures (up to 1.5 MB), a
 | 1.9 to 1.18.2 | 5 MB |
 | 1.19 to 1.20.2 | 4 to 5 MB |
 | 1.20.3 to 1.21.4 | 3 to 4 MB |
-| 1.21.5 to 26.1.2 | 1 to 2.5 MB |
+| 1.21.5 to 26.1.2 | 1 to 3 MB |
 | 26.2 and 26.3 | up to 0.5 MB |
 
 The server hands them out itself, and fetches as much from Mojang once for each version that comes by. They stay in `plugins/refract/files/textures/sounds`, a file of
