@@ -338,7 +338,7 @@ fn go<H: Host>(h: mut H, now: mut Now, step: u32, at: usize) ! String {
 }
 
 /// Takes the answer to what was asked with `number`, and goes on from there. False if that is none of this module's numbers.
-pub fn took<H: Host>(h: mut H, number: u32, answer: Answer) -> bool {
+pub fn took<H: Host>(h: mut H, number: u32, answer: own Answer) -> bool {
     if number & 0xFF000000 != STEP {
         return false
     }
@@ -361,7 +361,7 @@ pub fn took<H: Host>(h: mut H, number: u32, answer: Answer) -> bool {
     return true
 }
 
-fn go_on<H: Host>(h: mut H, now: mut Now, step: u32, at: usize, answer: Answer) ! String {
+fn go_on<H: Host>(h: mut H, now: mut Now, step: u32, at: usize, answer: own Answer) ! String {
     match step {
         ENDED => {
             // 206 is a part. A server that doesn't know ranges answers 200 with the whole file.
@@ -429,7 +429,7 @@ fn go_on<H: Host>(h: mut H, now: mut Now, step: u32, at: usize, answer: Answer) 
             let looks = looks_for(now.jobs[at].protocol)
             let bases = h.bases(looks)
             var work = try work_of(h)
-            if try work.search.go_on(looks, answer.data.copy(), index, work.found, |from: i32, count: i32, by: i32| h.names(from, count, by), bases, ROOM >> u32.wrap(2 * now.slow)) {
+            if try work.search.go_on(looks, answer.data, index, work.found, |from: i32, count: i32, by: i32| h.names(from, count, by), bases, ROOM >> u32.wrap(2 * now.slow)) {
                 done(mut h, mut now, at, looks, work)
             } else {
                 h.remember(String(WORK), work.write())
@@ -653,7 +653,7 @@ impl Pretend {
             self.asked = []
             for (number, answer) in answers {
                 let before = self.stands()
-                assert(took(mut self, number, answer))
+                assert(took(mut self, number, answer.copy()))
                 self.ends(before, true)
             }
         }

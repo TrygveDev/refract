@@ -75,14 +75,16 @@ impl Coated {
         self.shut.push(0)
     }
 
-    /// Which of the section's blocks are solid. Those of the sections beside it aren't known, and what lies against them counts as seen.
-    pub fn lies_in(mut self, solid: List<bool>) {
+    /// Which of the section's blocks are solid, a bit for each. Those of the sections beside it aren't known, and what lies against them counts as seen.
+    pub fn lies_in(mut self, solid: [u64; 64]) {
         for (i, block) in self.blocks.enumerate() {
             let index = block >> 19
             let (x, z, y) = (index & 15, (index >> 4) & 15, index >> 8)
             var all = 0
             for (side, (inside, by)) in [(y > 0, -256), (y < 15, 256), (z > 0, -16), (z < 15, 16), (x > 0, -1), (x < 15, 1)].enumerate() {
-                if inside and solid[usize.wrap(index + by)] { all = all | (1 << i32.wrap(side)) }
+                if not inside { continue }
+                let other = usize.wrap(index + by)
+                if (solid[other >> 6] >> u64(other & 63)) & 1 == 1 { all = all | (1 << i32.wrap(side)) }
             }
             self.shut[i] = all
         }
@@ -663,9 +665,7 @@ fn a_block_in_the_ground_has_no_side_that_shows() {
     var section = Coated.new(4)
     section.add(0, 100, 6)
     section.add(273, 100, 6)
-    var solid = List<bool>()
-    for _ in 0..4096 { solid.push(true) }
-    section.lies_in(solid)
+    section.lies_in([0xFFFFFFFFFFFFFFFF; 64])
     // What is beside the first in other sections isn't known.
     assert(section.shut[0] == 0b101010 and section.shut[1] == 0b111111)
 }
