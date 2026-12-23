@@ -1,0 +1,86 @@
+/// Shows a client up to 1.18.2 the server's blocks again where it has used a bucket.
+///
+/// The game pours a bucket out, fills one and lays a lily pad by itself, before the server has a say (`BucketItem.use`, 1.18.2 client
+/// jar; `ItemBucket.onItemRightClick`, 1.8.9). Where the server doesn't let the player, as under spawn protection or when a plugin
+/// refuses, it says nothing but the number of the use (`block_changed_ack`), at which a game from 1.19 on takes back what it did. An
+/// older one doesn't know that number. It kept water nobody else saw, and could swim in it.
+///
+/// So when the number comes, the host is asked to tell the client the blocks in its line of sight (`Output.looks`), along the look
+/// the use was sent with. If the server did as the client, they are what the client has already.
+///
+/// All this is at the server's end of the chain and in the server's format.
+module pours
+
+import gen.picks.{POURED}
+import mappings.mobs.{NEWEST}
+import mob_clicks.{Hands}
+import wire.{Reader}
+
+/// The first protocol (1.19) that takes back by itself what the server didn't do.
+const TAKES_BACK_FROM: i32 = 759
+
+/// A player uses a bucket every four ticks at most, and the server answers every tick.
+const MOST: usize = 16
+
+/// The off hand among the slots of `Hands`.
+const OFF_HAND: i32 = 9
+
+/// What a (client, server) pair needs.
+pub struct Pours {
+    /// The client's `use_item`, as the server gets it.
+    use: i32
+    /// The server's `block_changed_ack`.
+    pub done: i32
+}
+
+/// Where a player looks, in degrees.
+pub struct Look {
+    pub yaw: f32
+    pub pitch: f32
+}
+
+/// A use the server hasn't answered yet.
+struct Use {
+    sequence: i32
+    look: Look
+}
+
+/// The uses of one connection's player.
+pub struct Poured {
+    uses: List<Use> = []
+}
+
+/// What a client of protocol `client` needs on a server of protocol `server`, whose play packets are `clientbound` and
+/// `serverbound`. None if it takes things back by itself.
+pub fn pours(client: i32, server: i32, clientbound: List<String>, serverbound: List<String>) -> Pours? {
+    if client >= TAKES_BACK_FROM or server != NEWEST { return none }
+    let use = serverbound.position(|n| n == "use_item") else return none
+    let done = clientbound.position(|n| n == "acknowledge_player_digging") else return none
+    return some(Pours { use: i32.wrap(use), done: i32.wrap(done) })
+}
+
+impl Pours {
+    /// Looks at packet `id` on its way to the server, which `r` is at the start of.
+    pub fn follow(self, p: mut Poured, hands: Hands, id: i32, r: mut Reader) ! Error {
+        if id != self.use { return }
+        let slot = if (try r.varint()) == 1 { OFF_HAND } else { hands.hand() }
+        let held = hands.stack(slot) else return
+        if not POURED.contains(held.item) { return }
+        let sequence = try r.varint()
+        if p.uses.len() >= MOST { _ = p.uses.remove(0usize) }
+        p.uses.push(Use { sequence: sequence, look: Look { yaw: try r.f32(), pitch: try r.f32() } })
+    }
+}
+
+impl Poured {
+    /// The looks of the uses that the server is through with, by the `body` of its `block_changed_ack`.
+    pub fn through(mut self, body: List<u8>) -> List<Look> {
+        if self.uses.is_empty() { return [] }
+        var r = Reader.new(body.copy())
+        // One that can't be read is reported by the step that reads it.
+        let ok(sequence) = r.varint() else return []
+        let out = self.uses.filter(|u| u.sequence <= sequence).map(|u| Look { yaw: u.look.yaw, pitch: u.look.pitch })
+        self.uses.retain(|u| u.sequence > sequence)
+        return out
+    }
+}
