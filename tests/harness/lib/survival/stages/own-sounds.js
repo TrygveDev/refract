@@ -8,7 +8,11 @@ import { played } from './sounds.js'
 /** The first version that makes each sound itself, and what it is called there, the newest first; before 1.9 by 1.8's own names. */
 const THUNDER = { by: 755, names: { 393: ['entity.lightning_bolt.thunder', 'entity.lightning_bolt.impact'], 107: ['entity.lightning.thunder', 'entity.lightning.impact'], 47: ['ambient.weather.thunder', 'random.explode'] } }
 const BREAKS = { by: 477, names: { 107: ['entity.item.break'], 47: ['random.break'] } }
+/** What is picked up is heard by itself since 1.9. */
+const POP = { by: 107, names: { 47: ['random.pop'] } }
+const RING = { by: 107, names: { 47: ['random.orb'] } }
 const WATCHED = /thunder|impact|explode|break$/
+const PICKED = /random\.(pop|orb)$|pickup$/
 
 const wanted = ({ by, names }, protocol) => protocol >= by ? [] : names[Math.max(...Object.keys(names).map(Number).filter(p => p <= protocol))]
 
@@ -19,7 +23,8 @@ export default {
     const { server, client, protocol } = ctx
     const list = load('sound').get(protocol)?.list ?? []
     const heard = []
-    const stop = listen(client, (name, p) => { const sound = played(list, name, p); if (sound && WATCHED.test(sound)) heard.push(sound) })
+    let watched = WATCHED
+    const stop = listen(client, (name, p) => { const sound = played(list, name, p); if (sound && watched.test(sound)) heard.push(sound) })
     const hears = async (what, want, act) => {
       heard.length = 0
       await act()
@@ -33,6 +38,10 @@ export default {
       const there = `${x + 5} ${y} ${z + 5}`
       await hears('lightning', wanted(THUNDER, protocol), () => server.ask(`summon lightning_bolt ${there}`))
       await hears('silent lightning', [], () => server.ask(`summon lightning_bolt ${there} {Silent:1b}`))
+      watched = PICKED
+      await hears('an item picked up', wanted(POP, protocol), () => server.ask(`summon item ${x} ${y} ${z} {Item:{id:"minecraft:stick"},PickupDelay:0s}`))
+      await hears('experience picked up', wanted(RING, protocol), () => server.ask(`summon experience_orb ${x} ${y} ${z} {Value:1s}`))
+      watched = WATCHED
       const breaks = wanted(BREAKS, protocol)
       await server.order(`item replace entity ${ctx.username} armor.head with leather_helmet[damage=54]`)
       await hears('a helmet that breaks', breaks, () => server.ask(`damage ${ctx.username} 4 minecraft:cactus`))
