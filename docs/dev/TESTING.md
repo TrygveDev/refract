@@ -1283,8 +1283,8 @@ flags in other bits, and the page says nothing about that. Nor does it know what
 
 ## Every sound
 
-`sounds.js` sends each sound of 26.4.1 to every older client and reads what arrives by that game's own list. It takes about seven
-seconds.
+`sounds.js` sends each sound of 26.4.1 to every older client, once as to a player who took the pack with [the newer sounds](LEGACY_TEXTURES.md#the-newer-sounds) and once as to one who didn't, and
+reads what arrives by that game's own list.
 
 ```sh
 node tests/harness/bin/sounds.js build/xlate            # writes docs/SOUNDS.md
@@ -1293,7 +1293,7 @@ node tests/harness/bin/sounds.js build/xlate --check    # what CI runs
 
 [docs/SOUNDS.md](../SOUNDS.md) is the result. The check fails when the page is out of date, when a client hears something else, or
 nothing, for a sound whose recordings it has, when it is told a sound it doesn't know, and when it hears the click of a button for
-anything else. Which recordings are the same comes from the rules ([MAPPINGS.md](MAPPINGS.md#sounds)), not from the engine's tables.
+anything else. It fails too when a client with the pack isn't told to play a sound the pack has by its name there. Which recordings are the same comes from the rules ([MAPPINGS.md](MAPPINGS.md#sounds)), not from the engine's tables.
 
 This is a schema check. Nobody has listened to every stand-in.
 

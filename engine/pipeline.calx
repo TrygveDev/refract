@@ -887,6 +887,11 @@ impl Translator {
         self.session.configure(settings)
     }
 
+    /// Whether the client has the recordings of the newer sounds from its pack, and so is told to play them by their names there.
+    pub fn sounding(mut self, on: bool) {
+        self.newer = if on { newer_for(self.routes.value.nodes[0].value.protocol) } else { none }
+    }
+
     /// The connection's settings.
     pub fn settings(self) -> Shared<Settings> {
         return self.session.settings.copy()
@@ -1886,7 +1891,7 @@ impl Translator {
                     }
                 },
                 Effect.Dressed(on) => self.digger.dressed = on,
-                Effect.Sounding(on) => self.newer = if on { newer_for(self.routes.value.nodes[0].value.protocol) } else { none },
+                Effect.Sounding(on) => self.sounding(on),
                 Effect.Close(reason) => {
                     if out.close == none {
                         out.close = some(reason.copy())

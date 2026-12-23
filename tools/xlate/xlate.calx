@@ -2,7 +2,7 @@
 ///
 /// ```
 /// xlate --server <protocol> --client <protocol> --state <state> --bound <bound>
-///       [--reverse-out <file>] [--times <file>] [--login <kind>] [--memory] [--settings <toml>] [--strict]
+///       [--reverse-out <file>] [--times <file>] [--login <kind>] [--memory] [--settings <toml>] [--sounds] [--strict]
 /// ```
 ///
 /// Standard input is a stream of packets going `bound`, in the format of the side they come
@@ -76,6 +76,8 @@ struct Args {
     login: String?
     /// The plugin's settings, as in its config.toml: `true_heights = true`.
     settings: String?
+    /// The client has taken the pack with the newer sounds.
+    sounds: bool
     /// Write what a player's heap holds after each input packet, in place of what the packets became.
     memory: bool
     /// Refuse to start if any step of the chain leaves a packet unhandled.
@@ -292,6 +294,9 @@ fn started(args: Args, state: State, join: bool) -> Translator? {
     var t = made
     if let settings = args.settings {
         t.configure(Settings.read(settings.copy()))
+    }
+    if args.sounds {
+        t.sounding(true)
     }
     if state != State.Handshake {
         t.set_state(state)
