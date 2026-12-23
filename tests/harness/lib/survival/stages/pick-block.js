@@ -39,6 +39,9 @@ export default {
         const item = block.replace(/\[.*/, '')
         await clear()
         await client.select(0)
+        // `put` is content with any block there, so the one before has to be gone first.
+        await server.setBlock(HERE, 'air')
+        await ctx.until(() => client.block(HERE)?.air)
         await ctx.put(HERE, block)
         const taken = client.pick(HERE)
         if (!taken) { ctx.problem(`${item} goes as ${client.block(HERE)?.name}, which has no item`); continue }
