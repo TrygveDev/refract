@@ -143,7 +143,7 @@ struct Room {
 struct Track {
     last: Place? = none
     there: Place? = none
-    /// Whether nothing is stepped on, until the way is free again.
+    /// Whether nothing is stepped on, until none of these blocks is near.
     flat: bool = false
 }
 
@@ -475,7 +475,7 @@ impl Obstacles {
         let from = track.last ?? to
         if track.flat {
             let next = self.place(Body { half: o.half, height: o.height, step: 0.0, around: o.around, longest: o.longest }, from, to)
-            return Track { last: some(next), there: some(to), flat: next != to or self.near(o, to, to).any(|r| inside(r, to)) }
+            return Track { last: some(next), there: some(to), flat: next != to or not self.near(o, to, to).is_empty() }
         }
         return Track { last: some(self.place(o, from, to)), there: some(to) }
     }
@@ -633,7 +633,9 @@ fn who_is_put_back_from_the_top_of_a_block_goes_around_it() {
             if p.1 + body.height > 64.0 + room {
                 back += 1
                 client = at
+                // The client says where it was put.
                 if foot { o.put() } else { o.put_mount(at) }
+                assert((if foot { o.lead(at) } else { o.steer(at) }) == at)
                 continue
             }
             at = p
