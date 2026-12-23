@@ -182,7 +182,7 @@ the stand-in under it, and light falls on both alike.
 
 An item says by a number which coat it is. The games before 1.14 have no such number, but they do pick a tool's or a piece of armor's model by how
 worn it is, and an unbreakable one can be worn as much as we like without anybody seeing it. That is how newer items get their look there already
-([How it works](#how-it-works)), and the coats take the wear those leave over: 6,092 models on 34 items on 1.12.2. Helmets stay out of it, as a stand
+([How it works](#how-it-works)), and the coats take the wear those leave over: 8,142 models on 34 items on 1.12.2. Helmets stay out of it, as a stand
 would put them on, and so do the two swords whose wear is full.
 
 | | What Refract does about it |
@@ -389,16 +389,16 @@ install something, which is what Refract is there to avoid.
 
 | | |
 |---|---|
-| A pack | 3.6 to 4.0 MB with 8,800 to 9,800 files on 1.9 to 1.12.2, 2.8 MB on 1.13.2, 2.5 on 1.14.4, 2.2 on 1.16.5, 1.6 on 1.18.2, 1.2 on 1.20.1, 1.1 on 1.21.1, 0.7 on 1.21.11 and 0.1 on 26.3. 1.8.9 has 0.5. The models of displays are most of it: without them 1.9.4 has 1.3 MB and 1.14.4 1.0. A game fetches it once and keeps it |
+| A pack | 3.8 to 4.1 MB with 9,100 to 10,000 files on 1.9 to 1.12.2, 2.9 MB on 1.13.2, 2.7 on 1.14.4, 2.3 on 1.16.5, 1.8 on 1.18.2, 1.3 on 1.20.1, 1.1 on 1.21.1, 0.7 on 1.21.11 and 0.1 on 26.3. 1.8.9 has 0.5. The models of displays are most of it: without them 1.9.4 has 1.3 MB and 1.14.4 1.0. A game fetches it once and keeps it |
 | Fetched on the first start | 2.1 MB in eleven parts, out of a client of 42.6 MB |
-| On the server's disk | 51 MB, every version's pack |
-| In the plugin | 3.7 MB before the file is packed: the recipe for the packs and the table of what to send as what |
-| From the server's start to finished packs | 2.3 s on GitHub's machines, some fifty ticks, and 2.8 s with eight times as many programs running as the machine has cores (run 51060302527). Since 1.9 to 1.13.2 have the newer blocks and food too it is some seventy ticks, 3 to 4 s in run 51193965111. The models of displays over stand-ins made it 88, smaller steps 117, the models for armor stands 138, and those of 1.9 to 1.13.2 179, which is about five and a half seconds more in all (counted in `making.calx`, not measured on a server). It was 18 s up to 0.2.0. Starting and joining don't wait |
+| On the server's disk | 54 MB, every version's pack |
+| In the plugin | 3.8 MB before the file is packed: the recipe for the packs and the table of what to send as what |
+| From the server's start to finished packs | 2.3 s on GitHub's machines, some fifty ticks, and 2.8 s with eight times as many programs running as the machine has cores (run 51060302527). Since 1.9 to 1.13.2 have the newer blocks and food too it is some seventy ticks, 3 to 4 s in run 51193965111. The models of displays over stand-ins made it 88, smaller steps 117, the models for armor stands 138, and those of 1.9 to 1.13.2 and of whole fences 185, which is about six seconds more in all (counted in `making.calx`, not measured on a server). It was 18 s up to 0.2.0. Starting and joining don't wait |
 | What a step of making them takes on the tick | 1.8 ms at most (run 51060297444), of the 10 ms Calcite gives a plugin. After five faults in a minute Calcite turns a plugin off, and [a step that is lost](#how-it-works) is taken again in smaller ones |
 | Looking into a server's own pack, on 1.20.4 and 1.21.1 (`own-pack.js`, run 51072477745) | 0.7 seconds after the player joined for a pack with 100 to 2,000 files, 1 second with 10,000 and 2 with 40,000. The longest call took 4.4 ms. In one call, as it was before, it took 5.2 to 6.6 ms with up to 10,000 files, and with 40,000 it was dropped and the player waited 30 seconds for nothing (run 51068821391) |
 | Making one pack of the server's own and ours, on 1.8.9, 1.12.2, 1.13.2, 1.16.5 and 1.20.1 (`own-pack.js`, runs 51073023857, 51073682085, 51075857844 and 51081175096) | 0.9 to 1.3 seconds after the first player joined for a small pack, 5 to 6 seconds for 7.5 to 10 MB with 30,000 to 40,000 files. The longest call took 4.3 ms, and 5.3 on 1.13.2. Since 1.9 to 1.13.2 have nearly every newer item in its own look it is 6.2 to 6.9 ms there and as before on the others (run 51197459529), at a join on a server without a pack of its own too: when the client says it has the pack, the first of what was held for it goes out in the same call, the stonecutter's recipes with it. A player's packet may take 20 |
 | Handing it out, on a server with players on 1.16.5, 1.20.1 or 1.8.9 (`joined-load.js`, runs 51076634910, 51079443914 and 51205492553) | A pack of 1 MB is made in 0.7 seconds, 10 MB in 2.4, 25 in 5.3 and 50 in 10. Of 48 players who fetch it at once from the server's own port all get it, the last after 0.8, 5.9, 14 and 29 seconds, because Calcite sends 80 MiB a second at most, to all together. Meanwhile the ticks take as long as before and somebody else joins in the same 0.4 seconds. The server has 118 MB of memory in use before anybody has joined and 168 with all of that going on, with 50 MB as with 10 |
-| Putting many files into one pack, for players on 1.8.9, 1.12.2, 1.13.2 and 1.20.1 (`own-pack.js`, runs 51207719565 and 51208205265) | A pack of 40,000 files and 10 MB takes six to seven seconds from the first player on, one of 64,000 files seven to ten. The longest call of the plugin is as long as on a server without a pack, 3 to 8 ms, whatever the number of files. A zip has room for 65,534 files, the newer textures included: with 64,000 of the server's own there is no room left on 1.12.2 and 1.13.2, so those players get the server's own alone |
+| Putting many files into one pack, for players on 1.8.9, 1.12.2, 1.13.2 and 1.20.1 (`own-pack.js`, runs 51207719565 and 51208205265) | A pack of 40,000 files and 10 MB takes six to seven seconds from the first player on, one of 64,000 files seven to ten. The longest call of the plugin is as long as on a server without a pack, 3 to 8 ms, whatever the number of files. A zip has room for 65,534 files, the newer textures included: with 64,000 of the server's own there is no room left on 1.12.2 and 1.13.2, so those players get the server's own alone. By their number of files 1.9 to 1.12.2 have room for some 55,000 now |
 | Limit in the game | 50 MB on 1.8.9, 100 MB on 1.16.5 |
 | Joining, no pack offered | No change |
 | Joining, answered at once | 25 to 90 ms from the offer to the first chunk, with a bot on the same machine |
@@ -509,7 +509,7 @@ of asynchronous steps, one a call, because a call has 10 ms and keeps nothing in
    the server stops while they are made, the next start sees it by what is left beside them, and makes them all again.
 
 Calcite does what a call asks for one after the other, and hands over the answers at the next tick. So a step asks for everything at once, to add to the packs and to read
-what the next step needs, and each step takes one tick. All packs take 179 steps, nine seconds. Up to 0.2.0 it was 368, which is where the 18 seconds came from.
+what the next step needs, and each step takes one tick. All packs take 185 steps, nine seconds. Up to 0.2.0 it was 368, which is where the 18 seconds came from.
 
 Whatever can't be mended ends the chain with one line in the log, and the next start begins again. That
 includes a server that ignores the `Range` and answers 200 with the whole file: it is not read. A fetch that gets no answer, or a 429 or 5xx, is tried
