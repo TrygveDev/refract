@@ -1570,31 +1570,47 @@ gh workflow run real-client.yml --ref <branch> -f versions=none -f bots="evening
 | Option | What it is for |
 |---|---|
 | `--perf 60` | Looks for so many seconds at what the server spends its time on, with Linux's `perf`: `perf.txt` in the run's file has the share of every function. |
-| `--steady 8` | Fails with `KEEPS GROWING` if the server has over 8 MiB more for each player in the last quarter than in the second. Every night does it with 20 players and with `--town`. A server that kept growing had 12 MiB more and up, a sound one 3 at most. With fewer than 20 the usual evening is no use for it: the land they load is still 11 to 16 MiB a player in that time. [What makes a player's heap grow](CALCITE_LIMITS.md#what-the-host-controls). |
+| `--steady 8` | Fails with `KEEPS GROWING`, the limit and by how much it was passed, if the server has over 8 MiB more for each player in the last quarter than in the second. [Every night does it](#the-two-evenings-of-every-night). [What makes a player's heap grow](CALCITE_LIMITS.md#what-the-host-controls). |
 | `--town` | Not the usual evening: everybody takes the pack with the newer textures and runs through a town of newer blocks. From 1.14 on the nearest of them have displays or armor stands over their stand-ins. |
 | `--at-once` | Everybody joins in the same second, as after a restart. |
-| `--record` | Keeps what the server sent the first 26.4.1 player, for `weigh.js` and `xlate`. Such a file has the game's world in it: never put it in the repository or in an artifact. |
-| `--weigh` | Sends that through the translator for each older version, in a heap like the one Calcite gives a player: what the heap holds, how long a packet takes, and which were the largest and the dearest. `weigh.js` does the same with a file you kept. |
+| `--record` | Keeps what the server sent the first 26.4.1 player, for `weigh.js` and `xlate`. Such a file has the game's world, registries and recipes in it: never put it in the repository or in an artifact. |
+| `--weigh` | Sends that through the translator for each older version, in a heap like the one Calcite gives a player: what the heap holds, how long a packet takes, and which were the largest and the dearest. `weigh.js` does the same with a file you kept. Without `--record`, and always on GitHub, the recording lies in a temporary folder outside the one that is uploaded, and goes when the program ends. |
 | `--crowd 18` | With `--weigh`: among so many players who get each packet in turn, so that little is still in the processor's cache. With `--perf` also function by function. |
 | `--count 1.8.9` | With `--weigh`: the instructions of each function, counted by valgrind, which are the same every time. |
+
+### The two evenings of every night
+
+The nightly plays two evenings of four minutes with `--steady 8`, each on a machine of its own for five and a half minutes: 20 players of the seven versions as usual, and four on
+1.16.5, 1.19.3, 1.19.4 and 1.20.1 with `--town`. The line that begins with `KEEPS GROWING` says what was passed. To see the same on this computer:
+
+```sh
+node tests/harness/bin/evening.js --task <name> --players 4 --clients 1.16.5,1.19.3,1.19.4,1.20.1 --town --minutes 4 --rest 10 --steady 8
+```
+
+**It is steady on GitHub's machines.** Five evenings of 20 grew by 0.2 to 2.0 MiB a player and four towns by 0.8 to 1.3 (runs 51319223476 and 51321493328, on five kinds of
+processor), and 47 evenings of 20 before them by 2.4 at most. A build from before [#535](https://github.com/TrygveDev/refract/pull/535), whose heaps grew without end, fails in the town
+with 14.8, and had 10 to 12 with 20 players after three minutes.
+A usual evening with fewer than 20 players is no use for it: the land they load is still 11 to 16 MiB a player in that time.
 
 ### What older players cost
 
 *Measured* on 23 December 2026 on GitHub's machines with 4 processors, the players on the same machine. Everybody builds, digs, fights and flies
-over new land all the time, which is more than on most evenings.
+over new land all the time, which is more than on most evenings. A tick has 50 ms.
 
-| Who plays | The server's memory | A tick | Refract in it |
-|---|---|---|---|
-| 20 of seven versions, 1.8.9 to 26.4.1 (runs 51243068002 and 51252742885) | 1.03 to 1.08 GB, level from the second minute on | 47 to 85 ms | 8.6 to 18.5 ms |
-| 20 on 26.4.1 without Refract (51211061129) | 0.84 GB, level | 34 ms | |
-| 50 of seven versions (51252768981) | 1.5 GB | 124 ms | 29 ms |
-| 50 on 26.4.1 without Refract (51252768981) | 1.1 GB | 96 ms | |
-| 20 on 1.16.5 to 1.20.1 in a town of displays and armor stands (51252742885) | 0.54 GB, level | 18 ms | 5.7 ms |
+| Who plays | The server's memory | A tick | Refract in it | Run |
+|---|---|---|---|---|
+| 20 of seven versions, 1.8.9 to 26.4.1 | 1.0 GB, level | 62 to 63 ms | 10 to 11 ms | 51321493328, two evenings |
+| 20 on 26.4.1 without Refract | 0.9 GB | 45 ms | | 51319223476 |
+| 50 of seven versions | 1.1 GB, level | 192 ms | 53 ms | 51321493328 |
+| 50 on 26.4.1 without Refract | 1.1 GB, level | 96 ms | | 51252768981, on a faster machine |
+| 20 on 1.16.5 to 1.20.1 in a town of displays and armor stands | 0.54 GB, level | 18 ms | 5.7 ms | 51252742885, before #560 |
 
-- **Memory**: what Refract keeps of a player is 16 MiB on 1.8.9, 15 on 1.12.2, 12 on 1.16.5, 11 on 1.20.1, 9 on 1.21.1, 6 on 1.21.8 and 1 on 26.3
-  (`--weigh`). It is given back when they leave.
-- **Time**: 0.3 to 0.9 ms of each tick for a player, most of it for chunks. A machine like this one is full with 20 such players also without Refract.
-- **More than 20 ms in one call** costs a player the connection. It happened 10 times in 63 evenings with 197 million calls, always with a chunk
+- **Memory**: a player's heap takes 6 MiB on 1.8.9, 1.12.2 and 1.16.5, 5 on 1.20.1, 4 on 1.21.1 and 3 on 1.21.8 (`--weigh`, run 51321493328). It was 14 to 6 before
+  [#560](https://github.com/TrygveDev/refract/pull/560). All of it is given back when they leave.
+- **Time**: about half a millisecond of each tick for a player when 20 play, most of it for chunks, and 0.7 to 1.1 ms with 50. A machine like this one is nearly full with 20 such players
+  without Refract too. The builds of 22 December, 23:05 UTC, and of 23 December, 11:15, in turn on the same machine (`evening-pair.js`, run 51319556361): 23.1 and 11.1 ms of a tick on one,
+  17.9 and 10.3 on another.
+- **More than 20 ms in one call** costs a player the connection. It happened 12 times in 80 evenings with 245 million calls
   ([what is known](ROADMAP.md#remaining-work)).
 
 ## The meaning of every field
