@@ -26,10 +26,6 @@ pub type Place = (f64, f64, f64)
 /// The first client that has displays. An older one gets armor stands.
 pub const DISPLAYS: i32 = 762
 
-// The first client that gets half as many stands as others get displays. An older one gets a quarter: twenty players on 1.12.2 in a town took a server
-// 0.17 ms of each tick apiece with 512 of them (docs/dev/LEGACY_TEXTURES.md, "Displays over a stand-in").
-const HALF: i32 = 393
-
 /// How far from the player's eyes the middle of a block may be that has some.
 const FAR: i32 = 32
 
@@ -184,8 +180,6 @@ pub struct Laid {
     /// How many it gets at most, and whether they are armor stands.
     most: usize = 0
     stands: bool = false
-    /// Of so many displays the client gets one.
-    share: usize = 1
     /// How often the nearest were looked for.
     turn: i32
     next: i32
@@ -358,17 +352,14 @@ impl Laid {
     }
 
     /// Says which client this is for.
-    pub fn serve(mut self, client: i32) {
-        self.stands = client < DISPLAYS
-        self.share = if client >= DISPLAYS { 1 } else if client >= HALF { 2 } else { 4 }
-    }
+    pub fn serve(mut self, client: i32) { self.stands = client < DISPLAYS }
 
     /// The client has the pack, in which these blocks have a coat. It gets at most `most` displays (`newer_textures_displays`), or half as
     /// many armor stands, each of which costs a game several times as much to draw (docs/dev/LEGACY_TEXTURES.md, "Displays over a
-    /// stand-in"), and up to 1.12.2 a quarter. With 0 no block counts as one that has a coat, so nothing is remembered either.
+    /// stand-in"). With 0 no block counts as one that has a coat, so nothing is remembered either.
     pub fn dress(mut self, coats: Coats, how: How, most: usize) {
         if most == 0 { return }
-        self.most = most / self.share
+        self.most = if self.stands { most / 2 } else { most }
         self.coats = coats.copy()
         self.how = how
     }
