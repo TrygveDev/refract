@@ -1191,6 +1191,9 @@ gh workflow run real-client.yml -f versions=none -f bots='own-pack.js --clients 
 the longest took. That one ran on a machine of GitHub's, so it says little about a slower one, but shows when a call grows with the owner's pack.
 On 1.20.2 and older it waits until the two packs are one. `none` among the numbers of files is a server without a pack of its own, which shows what of it is the join itself.
 
+`--sounds` leaves the newer sounds on, as they are on a server nobody set up, so several packs are made at once. It waits for the sounds too and prints how many calls
+were over their time within a minute (`inAMinute`). Up to three are no fault there, because a slow machine may lose that many ([how it works](LEGACY_TEXTURES.md#how-it-works)). A fourth is.
+
 ```sh
 gh workflow run real-client.yml -f versions=none -f bots='joined-load.js --sizes 1,5,10,15'
 ```

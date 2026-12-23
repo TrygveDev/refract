@@ -5,19 +5,20 @@
 /// in one visit.
 module sounds
 
-import calcite.{AbiError, AsyncOp, CAP_FILES, CAP_NET_HTTP, CAP_PERSISTENCE, Connection, FEATURE_ASYNC_IO, GlobalCtx, LOG_LEVEL_INFO, LOG_LEVEL_WARN, MESSAGE_TARGET_GLOBAL, NetCtx, RegionCtx, Task}
+import calcite.{AbiError, AsyncOp, CAP_FILES, CAP_PERSISTENCE, Connection, FEATURE_ASYNC_IO, GlobalCtx, LOG_LEVEL_INFO, LOG_LEVEL_WARN, MESSAGE_TARGET_GLOBAL, NetCtx, RegionCtx, Task}
 import calcite.kit.{TaskOn, cancel_task, input, packs, recall as recall_number, remember as remember_number, result, schedule, u64_le}
 import joined
 import kept.{keep_as, kept_as}
 import refract.settings.{Settings}
 import refract.textures.gathering
 import refract.textures.gathering.{STEP, is_recording, name_for}
-import refract.textures.joining.{Answer, Ask, Host}
+import refract.textures.joining.{Answer, Ask, Host, is_outside}
 import refract.textures.looks.{pack_for}
 import refract.textures.sounds.{Served, newer_for}
 import refract.wire.{Reader, Writer}
 import std.bytes.{hex}
 import std.hash.{sha1}
+import turns
 
 /// The message of a connection whose client could use the newer sounds and has none: `textures`, `theirs`, `blocks` and `unsigned` have
 /// the numbers before it.
@@ -45,10 +46,20 @@ impl Host for Server {
     }
 
     fn ask(mut self, what: own Ask, number: u32) ! String {
-        if let Ask.Fetch(_, _, _) = what {
-            let ok(true) = self.g.has_capability(CAP_NET_HTTP) else fail String("Refract isn't granted `net_http`")
-        }
-        if let err(e) = joined.does(self.g, what, number, "Refract newer sounds.zip") { fail "Calcite answered {e.name()}" }
+        _ = try joined.asked(self.g, what, number, "Refract newer sounds.zip")
+    }
+
+    fn step(mut self, what: own Ask, number: u32) ! String {
+        let outside = is_outside(what)
+        turns.take(self.g, try joined.asked(self.g, what, number, "Refract newer sounds.zip"), number, outside)
+    }
+
+    fn free_turns(mut self) -> usize {
+        return turns.free(self.g)
+    }
+
+    fn missing(mut self, number: u32) {
+        turns.lost(self.g, number)
     }
 
     fn withdraw(mut self, name: String) {

@@ -27,6 +27,7 @@ import std.zip.{Writer as Zipping}
 import textures.joined.{Listing, Own, mark_of, own_of, whole_of}
 import textures.looks.{pack_for, packs}
 import textures.theirs.{PIECE as LINES_PIECE}
+import textures.turns.{TURNS, Turns, most_in_a_minute}
 import version.{describe}
 import wire.{MAX_STRING, Reader, WireError, Writer}
 
@@ -58,12 +59,27 @@ pub struct Answer {
     pub size: usize = 0
 }
 
+/// Whether something goes through other hands than the server's own, and can take long.
+pub fn is_outside(what: Ask) -> bool {
+    return match what {
+        Fetch(_, _, _) => true,
+        Serve(_, _) => true,
+        _ => false,
+    }
+}
+
 pub interface Host {
     /// What it was told to remember by the calls before.
     fn recall(self) -> List<u8>
     fn remember(mut self, what: List<u8>)
     /// The answer comes to `took` with `number`.
     fn ask(mut self, what: own Ask, number: u32) ! String
+    /// The same for the step a job waits for. It takes one of the turns all jobs share (`textures.turns`) and gives it back when its answer comes.
+    fn step(mut self, what: own Ask, number: u32) ! String
+    /// How many turns are free. A step may only be asked for if one is.
+    fn free_turns(mut self) -> usize
+    /// The answer with `number` doesn't come: the call that was to get it may have been lost.
+    fn missing(mut self, number: u32)
     /// Stops serving a pack.
     fn withdraw(mut self, name: String)
     fn say(mut self, line: String)
@@ -108,8 +124,8 @@ const PATIENCE: u64 = 3
 const PATIENCE_OUTSIDE: u64 = 10
 /// How many times an answer is asked for again.
 const TRIES: u64 = 4
-/// Calcite turns a plugin off after five faults in a minute, and a lost step may have been one.
-const MINUTE: u64 = 60
+/// How many looks a web server gets at most that gave no good answer, and twice as many each time before.
+const PATIENCE_AT_MOST: u64 = 60
 
 enum Stage {
     Waiting
@@ -162,6 +178,10 @@ impl Job {
     }
 }
 
+const ASKED: u64 = 0
+const HELD: u64 = 1
+const REFUSED: u64 = 2
+
 /// What is remembered from one call to the next.
 struct Now {
     jobs: List<Job> = List<Job>()
@@ -175,11 +195,10 @@ struct Now {
     /// The looks so far, and how many there were as it last moved.
     looks: u64 = 0
     moved: u64 = 0
-    /// Steps lost: in a row, all, and at which look the last two were.
+    /// Steps in a row that were lost or came to nothing.
     row: u64 = 0
-    lost: u64 = 0
-    last: u64 = 0
-    before: u64 = 0
+    /// How the step in `waits` stands: it was asked for, or no turn was free, or what came was no use.
+    stands: u64 = ASKED
     /// Why the last fetch failed.
     why: String = String()
 }
@@ -197,7 +216,7 @@ impl Now {
             w.string(job.sha1, MAX_STRING)
             w.u8(match job.stage { Stage.Waiting => 0, Stage.Making => 1, Stage.Served => 2, Stage.Failed => 3 })
         }
-        for n in [u64(self.waits), u64(self.size), self.looks, self.moved, self.row, self.lost, self.last, self.before] { w.u64(n) }
+        for n in [u64(self.waits), u64(self.size), self.looks, self.moved, self.row, self.stands] { w.u64(n) }
         w.string(self.why, MAX_STRING)
         self.listing.write(mut w)
         w.raw(self.about)
@@ -219,9 +238,7 @@ impl Now {
         now.looks = try r.u64()
         now.moved = try r.u64()
         now.row = try r.u64()
-        now.lost = try r.u64()
-        now.last = try r.u64()
-        now.before = try r.u64()
+        now.stands = try r.u64()
         now.why = try r.string(MAX_STRING)
         now.listing = try Listing.read(mut r)
         now.about = r.rest()
@@ -295,7 +312,10 @@ fn go<H: Host>(h: mut H, now: mut Now, step: u32, at: usize, piece: usize) ! Str
     let number = number_of(step, at, piece)
     let (from, to) = job.piece(piece)
     let (first, last) = job.lines(piece)
-    try h.ask(match step {
+    now.waits = number
+    now.stands = if h.free_turns() == 0 { HELD } else { ASKED }
+    if now.stands == HELD { return }
+    try h.step(match step {
         LIST | LINES => Ask.Read(job.list_file(piece)),
         LIST_FETCHED => Ask.Fetch(job.url.copy(), job.theirs.start + first, job.theirs.start + last),
         FILES => Ask.Read(job.piece_file(piece)),
@@ -306,7 +326,6 @@ fn go<H: Host>(h: mut H, now: mut Now, step: u32, at: usize, piece: usize) ! Str
         DOWN => Ask.List(String(FOLDER)),
         _ => Ask.Serve(job.name(), job.joined_file()),
     }, number)
-    now.waits = number
 }
 
 /// Takes the answer to what was asked with `number`, and goes on from there. False if that is none of this module's numbers.
@@ -439,6 +458,7 @@ fn go_on<H: Host>(h: mut H, now: mut Now, step: u32, at: usize, piece: usize, an
 fn part(now: mut Now, job: Job, answer: Answer, from: usize, to: usize) -> List<u8>? ! String {
     if not answer.ok or answer.status == 429 or answer.status >= 500 {
         now.why = if answer.ok { "its web server answered {answer.status}" } else { answer.error.copy() }
+        now.stands = REFUSED
         return none
     }
     if answer.status == 206 {
@@ -519,11 +539,14 @@ pub fn look<H: Host>(h: mut H) {
         OLD | LIST_FETCHED | FILES_FETCHED | SERVED => PATIENCE_OUTSIDE,
         _ => PATIENCE,
     }
-    if now.looks - now.moved >= patience and (now.lost < 2 or now.looks - now.before >= MINUTE) {
-        now.row += 1
-        now.lost += 1
-        now.before = now.last
-        now.last = now.looks
+    let wait = match now.stands {
+        HELD => 0u64,
+        REFUSED => (patience << u32.wrap(now.row)).min(PATIENCE_AT_MOST),
+        _ => patience,
+    }
+    if now.looks - now.moved >= wait {
+        if now.stands == ASKED { h.missing(now.waits) }
+        if now.stands != HELD { now.row += 1 }
         now.moved = now.looks
         if let err(why) = again(mut h, mut now, step, at, piece) {
             failed(mut h, mut now, at, why)
@@ -566,8 +589,8 @@ fn stale(there: List<String>, lists: List<String>) -> List<String> {
     return out
 }
 
-// A server that drops calls, and has files, packs of Refract's and an owner's pack at an address.
-struct Pretend {
+/// A server that drops calls, and has files, packs of Refract's and an owner's pack at an address. `textures.gathering` has one run beside its own.
+pub struct Pretend {
     kept: List<u8> = List<u8>()
     files: Map<String, List<u8>> = Map<String, List<u8>>()
     /// What was asked for in the calls so far, and in this one, which counts only if the call comes through.
@@ -586,7 +609,12 @@ struct Pretend {
     drops: List<usize> = List<usize>()
     most: usize = 1 << 30
     calls: usize = 0
-    lost: List<u64> = List<u64>()
+    /// The time in milliseconds, and when each one was lost.
+    clock: i64 = 0
+    pub lost: List<i64> = List<i64>()
+    pub turns: Turns = Turns {}
+    /// From when until when each step is too much for it.
+    pub slow: (i64, i64) = (0, 0)
     fetches: usize = 0
     /// The most bytes one answer had.
     largest: usize = 0
@@ -596,6 +624,13 @@ impl Host for Pretend {
     fn recall(self) -> List<u8> { return self.kept.copy() }
     fn remember(mut self, what: List<u8>) { self.kept = what.copy() }
     fn ask(mut self, what: own Ask, number: u32) ! String { self.now.push((what, number)) }
+    fn step(mut self, what: own Ask, number: u32) ! String {
+        assert(self.turns.free(self.clock) > 0usize)
+        self.turns.take(u64(number), number, is_outside(what), self.clock)
+        self.now.push((what, number))
+    }
+    fn free_turns(mut self) -> usize { return self.turns.free(self.clock) }
+    fn missing(mut self, number: u32) { self.turns.lost(number, self.clock) }
     fn withdraw(mut self, name: String) { _ = self.serves.remove(name) }
     fn say(mut self, line: String) { self.log.push(line.copy()) }
     fn warn(mut self, line: String) { self.log.push("warning: {line}") }
@@ -656,8 +691,9 @@ impl Pretend {
             }
         }
         if self.drops.contains(self.calls - 1) or bytes > self.most {
-            self.lost.push(recalled(before).looks)
+            self.lost.push(self.clock)
             self.kept = before.kept
+            self.turns = before.turns
             self.log = before.log
             self.serves = before.serves
             self.looks = before.looks
@@ -669,41 +705,49 @@ impl Pretend {
     }
 
     fn stands(self) -> Pretend {
-        return Pretend { kept: self.kept.copy(), log: self.log.copy(), serves: self.serves.copy(), looks: self.looks }
+        return Pretend { kept: self.kept.copy(), turns: self.turns.copy(), log: self.log.copy(), serves: self.serves.copy(), looks: self.looks }
+    }
+
+    // One tick of the server. False if there's nothing left to do.
+    pub fn ticks(mut self, tick: usize) -> bool {
+        self.clock += 50
+        if tick % 20 == 19 and self.looks {
+            let before = self.stands()
+            look(mut self)
+            self.ends(before)
+        }
+        if self.asked.is_empty() and not self.looks {
+            return false
+        }
+        // A server reads a pack to serve while it does something else with files, maybe before it has written what was asked for first.
+        let asked = self.asked.copy()
+        var early = Map<usize, Answer>()
+        for (i, (what, _)) in asked.enumerate() {
+            if let Ask.Serve(_, _) = what { early.insert(i, self.does(what)) }
+        }
+        var answers = List<(u32, Answer)>()
+        for (i, (what, number)) in asked.enumerate() { answers.push((number, early.remove(i) ?? self.does(what))) }
+        self.asked = []
+        for (number, answer) in answers {
+            self.largest = self.largest.max(answer.data.len())
+            let before = self.stands()
+            if self.turns.give_back(u64(number)) and self.clock >= self.slow.0 and self.clock < self.slow.1 { self.drops.push(self.calls) }
+            assert(took(mut self, number, answer))
+            self.ends(before)
+        }
+        return true
     }
 
     // Runs the server until there's nothing left to do. Gives the ticks it took.
     fn runs(mut self) -> usize {
         for tick in 0usize..20000 {
-            if tick % 20 == 19 and self.looks {
-                let before = self.stands()
-                look(mut self)
-                self.ends(before)
-            }
-            if self.asked.is_empty() and not self.looks {
-                return tick
-            }
-            // A server reads a pack to serve while it does something else with files, maybe before it has written what was asked for first.
-            let asked = self.asked.copy()
-            var early = Map<usize, Answer>()
-            for (i, (what, _)) in asked.enumerate() {
-                if let Ask.Serve(_, _) = what { early.insert(i, self.does(what)) }
-            }
-            var answers = List<(u32, Answer)>()
-            for (i, (what, number)) in asked.enumerate() { answers.push((number, early.remove(i) ?? self.does(what))) }
-            self.asked = []
-            for (number, answer) in answers {
-                self.largest = self.largest.max(answer.data.len())
-                let before = self.stands()
-                assert(took(mut self, number, answer))
-                self.ends(before)
-            }
+            if not self.ticks(tick) { return tick }
         }
         panic("it never ends: {self.log}")
     }
 
     // A player on `protocol` has come, and `textures.theirs` has looked into the pack.
-    fn comes(mut self, protocol: i32, most: usize) {
+    pub fn comes(mut self, protocol: i32, most: usize) {
         var theirs = own_of(self.theirs)!
         theirs.parts = self.parts
         let known = String.from_utf8(self.files.find(String(KNOWN))?.copy() ?? []) ?? String()
@@ -714,7 +758,7 @@ impl Pretend {
     }
 
     // Whether players on `protocol` get the pack of both, and it is what it ought to be.
-    fn has(self, protocol: i32) -> bool {
+    pub fn has(self, protocol: i32) -> bool {
         let pack = pack_for(protocol)!
         let path = self.serves.find("{pack.protocols[0]}.{mark_of(URL)}") else return false
         let bytes = self.files.find(path) else return false
@@ -729,8 +773,8 @@ fn zip_of(files: List<(str, String)>, level: u32) -> List<u8> {
     return w.finish()
 }
 
-// An owner's pack of three pieces and its list, with the file that describes it on the border of two, and `more` small files.
-fn pretend(more: usize) -> Pretend {
+/// An owner's pack of three pieces and its list, with the file that describes it on the border of two, and `more` small files.
+pub fn pretend(more: usize) -> Pretend {
     var noise = 1u32
     var big = List<u8>()
     for _ in 0usize..PIECE {
@@ -811,7 +855,7 @@ fn a_server_that_drops_everything_is_left_in_peace() {
     h.comes(754, 10000000)
     _ = h.runs()
     assert(h.log.len() == 2usize and h.log[1].contains("too busy") and h.serves.is_empty(), "{h.log}")
-    for i in 0usize..h.lost.len().saturating_sub(3) { assert(h.lost[i + 3] - h.lost[i] >= MINUTE, "lost at {h.lost}") }
+    assert(most_in_a_minute(h.lost) == TURNS, "lost at {h.lost}")
 }
 
 @test
@@ -872,9 +916,9 @@ fn only_a_pack_that_isnt_too_large_is_taken() {
 @test
 fn what_is_remembered_reads_back() ! WireError {
     let job = Job { url: String(URL), protocol: 340, theirs: Own { list: String("00ff"), size: 9, start: 5, len: 3, count: 2, parts: true }, sha1: String("12"), stage: Stage.Served }
-    let back = try Now.read(Now { jobs: [job], waits: number_of(SERVED, 63, 16383), about: [1, 2], size: 5, looks: 6, moved: 7, row: 8, lost: 9, last: 10, before: 11, why: "why" }.write())
+    let back = try Now.read(Now { jobs: [job], waits: number_of(SERVED, 63, 16383), about: [1, 2], size: 5, looks: 6, moved: 7, row: 8, stands: REFUSED, why: "why" }.write())
     assert(back.jobs.len() == 1usize and back.jobs[0].url == URL and back.jobs[0].theirs.start == 5 and back.jobs[0].theirs.count == 2 and back.jobs[0].theirs.parts and back.jobs[0].stage == Stage.Served)
-    assert(back.waits == number_of(SERVED, 63, 16383) and back.about == [1, 2] and back.size == 5 and back.before == 11 and back.why == "why")
+    assert(back.waits == number_of(SERVED, 63, 16383) and back.about == [1, 2] and back.size == 5 and back.row == 8 and back.stands == REFUSED and back.why == "why")
     assert(back.waits & 0xFF000000 == STEP and (back.waits >> 20) & 0xF == SERVED and (back.waits >> 14) & 0x3F == 63)
 }
 
