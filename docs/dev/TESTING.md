@@ -752,6 +752,20 @@ The same scene shows what a mob does that comes before its chunk. In runs 511994
 and the client had six mobs in its queue that were gone by then. With `engine/early.calx` (runs 51204926972 and 51204932244) seven mobs wait for their chunk in each game, the armadillo
 is there on 1.12.2, and all twenty clicks are right on 1.12.2 and 1.13.2. `calx test engine/early_test.calx` tests who waits and for how long.
 
+`tests/harness/scenes/mobs-come-back.json` is about mobs that a command or a plugin puts 300 blocks away and back beside the player: a cow, a sheep, a pig with a chicken on it, a cow in a boat and an armor stand. Seen in Mojang's own
+games, before and after:
+
+| Version | Run before | What came back | Run after | What came back |
+|---|---|---|---|---|
+| 1.8.9 | 51329194089 | All but the armor stand and the two riders | 51330753748 | Everybody |
+| 1.12.2, 1.13.2, 1.16.5 | 51329194089 | Nobody | 51330753748 | Everybody |
+| 1.18.2, 1.19.4, 1.21.1 | 51329873748 | Nobody | 51330753748 | Everybody |
+| 1.14.4, 1.17.1, 1.20.1, 1.20.4, 1.20.6 | | | 51330753748 | Everybody |
+| 1.21.3 | | | 51330753748 | All but the two riders |
+| 1.21.4, 1.21.8, 26.4.1 | 51329873748 | All but the two riders | | |
+
+From 1.21.2 on Refract leaves these mobs alone, and 26.4.1 itself loses the riders the same way with no Refract between it and the server.
+
 The name and the stew stayed even so, because nothing sent afterwards takes them back. Since a trial key is shown as leather and a shelf mushroom
 as rabbit hide, both are gone too, with the packs and without (runs 50981907506 and 50982712896).
 
