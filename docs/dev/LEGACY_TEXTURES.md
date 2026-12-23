@@ -652,6 +652,10 @@ Worn armor in Mojang's own 1.21.3, 1.21.4, 1.21.8 and 1.21.10 (run 50979986993, 
 copper on the player, in the player's own window, on armor stands, with a trim, and on a horse. Netherite is netherite on a horse. Iron, gold,
 chain, turtle, elytra and netherite on a stand look as they always did.
 
+The same scene on 1.20.1, 1.20.4, 1.20.6 and 1.21.1 (run 51211208467, the pictures of the player from the front, the player's own window, the stands and the
+horse read on each): copper is copper on the player, in the window and on a stand, with none of the iron to be seen. With a trim of its own it is iron with
+that trim, and on a horse it is iron.
+
 The first three blocks, leaf litter, moss and torchflower, before there was a tool that finds them:
 
 | | 1.8.9 | 1.16.5 |

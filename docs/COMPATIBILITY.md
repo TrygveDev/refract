@@ -102,9 +102,9 @@ has seen every one of them there. What was played is in the two columns behind t
 | In survival, a middle click on a newer block doesn't take it in hand | 1.8 to 1.21.3 | read in code |
 | With Refract 0.2.0 a middle click on a newer block in creative gives another one | 1.8 to 1.21.3 | measured |
 | Lines a plugin adds to the player list can be in another order | 1.8 to 1.21.1 | measured |
-| A horse's copper armor looks like iron armor | 1.8 to 1.21.1 | read in code |
+| A horse's copper armor looks like iron armor | 1.8 to 1.21.1 | measured |
 | With Refract 0.2.0 worn copper armor looks like iron armor | 1.20 to 1.21.1 | read in code |
-| Worn copper armor with a trim looks like iron armor with it | 1.20 to 1.21.1 | read in code |
+| Worn copper armor with a trim looks like iron armor with it | 1.20 to 1.21.1 | measured |
 | With Refract 0.2.0 a goat horn with a melody of the server's data pack throws the player out | 1.21 to 1.21.1 | measured |
 | With Refract 0.2.0 a goat horn with a melody of the server's data pack hides everything in the inventory | 1.8 to 1.20.6 | measured |
 | A few newer items stack higher or lower than they should | 1.8 to 1.20.4 | measured |
