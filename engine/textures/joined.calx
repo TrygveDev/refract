@@ -7,7 +7,7 @@
 ///
 /// Only a plain zip is joined. With any other the player gets the server's pack alone.
 ///
-/// An owner's pack can have 15 MB, and a plugin never has more than a piece of it at hand (`textures.joining`). So what goes behind the
+/// An owner's pack can have 50 MB, and a plugin never has more than a piece of it at hand (`textures.joining`). So what goes behind the
 /// server's files is made from its list alone (`Listing`), a piece at a time as well, and from the one file that describes the pack.
 module textures.joined
 
