@@ -19,8 +19,9 @@ const MAX_KEPT: usize = 4194304
 /// How many server ticks the engine waits before it lets go by itself: 30 seconds.
 pub const HOLD_TICKS: i64 = 600
 
-/// And how many while all it waits for is what the host remembers (`step.Ctx.recall`): a second. A host with
-/// much to do answers late: Calcite hands a plugin's messages over in a tick that has time left for plugins.
+/// And how many while all it waits for is a word of the host's, what it remembers (`step.Ctx.recall`) or whether the
+/// client's pack is coming (`step.Ctx.await_pack`): a second. A host with much to do answers late: Calcite hands a
+/// plugin's messages over in a tick that has time left for plugins.
 pub const ANSWER_TICKS: i64 = 20
 
 /// A packet kept back: its ID and body.
