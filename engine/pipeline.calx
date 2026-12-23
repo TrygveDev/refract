@@ -622,12 +622,8 @@ impl Atlas {
                 fast[play][usize.wrap(id)] = -1
             }
         }
-<<<<<<< HEAD
-        let routes = Shared(Routes { dir: dir, nodes: nodes, steps: steps, fast: fast, stand_ins: mobs, stacks: stacks, dig_speeds: digs, clicks: clicks, steady: steadied, checksums: summed, sounds: sounds, mounts: ridden, early: first_chunks, in_stages: in_stages, unhandled: missing, stubs: stubs })
-=======
         let legs = build_legs(nodes, steps)
-        let routes = Shared(Routes { dir: dir, nodes: nodes, steps: steps, fast: fast, legs: legs, stand_ins: mobs, stacks: stacks, dig_speeds: digs, clicks: clicks, steady: steadied, checksums: summed, sounds: sounds, mounts: ridden, in_stages: in_stages, unhandled: missing, stubs: stubs })
->>>>>>> origin/main
+        let routes = Shared(Routes { dir: dir, nodes: nodes, steps: steps, fast: fast, legs: legs, stand_ins: mobs, stacks: stacks, dig_speeds: digs, clicks: clicks, steady: steadied, checksums: summed, sounds: sounds, mounts: ridden, early: first_chunks, in_stages: in_stages, unhandled: missing, stubs: stubs })
         self.route_keys.push(key)
         self.routes.push(routes.copy())
         return routes
