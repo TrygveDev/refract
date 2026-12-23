@@ -38,7 +38,7 @@
   {"up_to": "1.19.4", "what": "with Refract 0.2.0 worn copper armor looks like iron armor", "how": "read in code"},
   {"up_to": "1.19.4", "what": "copper armor on others looks like leather armor dyed like copper, and on the player themself like iron armor", "how": "measured"},
   {"up_to": "1.19.4", "from": "1.19.4", "what": "with Refract 0.2.0 an item that a plugin or a data pack puts on display is seen from behind", "how": "measured"},
-  {"up_to": "1.19.3", "what": "a shelf looks like an open trapdoor of its wood", "how": "read in code"},
+  {"up_to": "1.19.3", "what": "a shelf looks like an open trapdoor of its wood", "how": "measured"},
   {"up_to": "1.19.3", "what": "the smithing table opens as a hopper", "how": "measured", "readme": true},
   {"up_to": "1.19.3", "from": "1.19", "what": "with Refract 0.2.0 a click goes through leaf litter, torchflower crops and resin clumps", "how": "measured", "readme": true},
   {"up_to": "1.19.3", "what": "with Refract 0.2.0 holograms of three lines and more lose lines, and figures a plugin shows near them vanish or turn up elsewhere", "how": "measured", "readme": true},
