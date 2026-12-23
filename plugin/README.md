@@ -110,6 +110,9 @@ Players get the pack from your server, on the address and port they play on.
 - From 1.9 on, many newer blocks, such as stairs, doors and signs, are drawn with something Refract lays over them: displays, or on 1.9 to
   1.19.3 armor stands nobody sees. Only the nearest get one. If players with weak computers find a town of such blocks slow, lower
   `newer_textures_displays` in [the settings](#settings), or set it to 0.
+- They cost your server time too, most of all for players on 1.12.2: 0.15 ms of each tick for each of them, measured with twenty who kept running through a dense town of such
+  blocks. That is 3 ms for all twenty, and a tick has 50. It was 0.09 ms for a player on 1.9.4 and 0.02 on 1.13.2. With many players on 1.12.2 in such a town and a server that is
+  short of time, set `newer_textures_displays` to 0. Lowering it saves little of this, and it counts for players on every version.
 - On 1.16.5 and older the pack also takes the clouds away. These games draw them [right above the sea](#true-heights), as white boxes on every beach.
 
 To turn the pack off, set `newer_textures = false` in [the settings](#settings). How it works, and what can't be shown and why, is in
@@ -250,7 +253,7 @@ startup. New settings are added to your file by themselves.
 |---|---|---|
 | `newer_textures` | `true` | Offers players on older versions a resource pack that shows [newer blocks and items](#newer-textures) as themselves. |
 | `newer_sounds` | `true` | Gives them [the newer sounds](#newer-sounds) with that pack, up to 5 MB more for each player, once. Needs `newer_textures`. |
-| `newer_textures_displays` | `1024` | How many displays at most each player on 1.19.4 to 26.3 gets over newer blocks near them, 0 to 1024. Players on 1.13 to 1.19.3 get half as many armor stands, which are slower to draw, and players on 1.9 to 1.12.2 a quarter. With 0 these blocks look like the closest old ones. |
+| `newer_textures_displays` | `1024` | How many displays at most each player on 1.19.4 to 26.3 gets over newer blocks near them, 0 to 1024. Players on 1.13 to 1.19.3 get half as many armor stands, which are slower to draw, and players on 1.9 to 1.12.2 a quarter. With 0 these blocks look like the closest old ones, and a server with many players on 1.12.2 saves [up to 0.15 ms of each tick for each](#newer-textures). |
 | `newer_textures_1_8` | `false` | Offers the pack to everyone on 1.8 as they join. **Read [the notice](#newer-textures-on-18) first:** without a certain folder, a player's game crashes when they say yes. |
 | `newer_textures_1_8_message` | `true` | While `newer_textures_1_8` is `false`, tells players on 1.8 about the pack in the chat and lets [each of them turn it on](#newer-textures-on-18). |
 | `newer_textures_joined_mb` | `25` | How large [your own resource pack](#a-resource-pack-of-your-own) may be, in MB, for players on 1.20.2 and older to get it and the newer textures in one file. 0 to 50, and 0 turns it off. |
