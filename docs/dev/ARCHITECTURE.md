@@ -191,6 +191,8 @@ A step lives in `engine/steps/sLLL_HHH/` and describes one adjacent pair. For ea
 | drop | The other side has no such packet and needs nothing in its place. | None |
 | custom | A function that may emit any number of packets toward the client and toward the server, read and write the step's connection storage, and ask for a state change. | Whatever it does |
 
+A rewrite or custom can have a quick handler that looks at the packet first, for the small packets that come most often (STEPS.md, "Quick handlers").
+
 A step must give an action for every packet that exists on only one side. `calx test` on the step
 fails if one is missing. A packet without one is **unhandled**. A stub is a step with no actions
 at all: packets with the same name on both sides pass as "same" and every other packet is
@@ -456,6 +458,12 @@ Calcite accepts the TCP connection. Refract intercepts the handshake, leaves the
 protocol alone, and claims a known older protocol with `TRANSLATE_FLAG_CONNECTION_HEAP`.
 Two bytes pass the announced protocol from the handshake to the first frame. That frame
 clears the byte buffer. The SDK then retains an ordinary Calx session in the connection heap.
+
+The claim also says that the connection can be taken up again (`TRANSLATE_FLAG_RESUME`, plugin API 1.20;
+an older Calcite refuses the flag, and Refract then claims without it). After a hot restart Calcite shows the
+new process's Refract the same handshake, and the first frame is then one of play: the chain starts there with
+nothing known of the client. Calcite has the client configured again next, which starts its game over, so
+nothing of the old chain is missed.
 
 Status requests use the announced protocol without constructing a chain; the server list's text is
 adapted on its own. A refusal at login gets a chain for that one text. For logins,
