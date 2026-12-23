@@ -103,9 +103,10 @@ export async function make (entry, world, minecraftData) {
     const [name, props] = stateOf(up[below(protocol)[id]])
     return /_sign$/.test(name) ? partsOf(newest.json(`blockstates/${name}.json`), props) : null
   }
+  const moved = id => chosen.states[below(protocol)[id]].is.moved
   const wearing = protocol < NUMBERED
   if (flat && chosen) chosen.left = chosen.left.map(one => ({ ...one, block: drawnHere(one.block) }))
-  const coats = protocol >= COATS && chosen ? coated({ newest, client, left: chosen.left.filter(one => one.why !== 'same'), under: drawn, sign, whole: wearing }).coats : []
+  const coats = protocol >= COATS && chosen ? coated({ newest, client, left: chosen.left.filter(one => one.why !== 'same'), under: drawn, sign, moved, whole: wearing }).coats : []
   let laid = coats.length && !wearing ? dressCoats(files, coats) : null
   let looks = []
   let lacks = 0

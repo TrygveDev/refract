@@ -141,7 +141,7 @@ export function oldStates (folder, version, { up, next }) {
       const key = `${old} ${block}`
       if (!known.has(key)) known.set(key, { ...its, layer: b.layer, tool: b.tool, dug: b.dug ? b.dug.split(' ') : [] })
       // Before 1.13 only a whole block keeps the side of the next from being drawn.
-      const is = { ...now, collision: shapes[collision], outline: shapes[outline], hard, hides: now.solid, key: [collision, outline, hard, now.key].join() }
+      const is = { ...now, collision: shapes[collision], outline: shapes[outline], hard, moved: b.moved, hides: now.solid, key: [collision, outline, hard, now.key].join() }
       all[id] = { id, block, props, line, placed: b.placed, is: Object.freeze(is), facts: known.get(key), wet: block === 'water' }
     }
   }

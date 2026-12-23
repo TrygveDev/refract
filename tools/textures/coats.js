@@ -193,17 +193,18 @@ const many = looks => looks.reduce((n, { states }) => n + states.length, 0)
  * state of the newest game, as `partsOf` does, or null. `sign` gives for one that goes as a sign what the newest game draws that sign with, or null: an older
  * one draws it by code, in the same shape. `bare` are the looks that go without one: two slabs on each other, which are a whole block, and up to half of the states
  * where the stand-in lies another way than the block, as a button on the ground does up to 1.12.2 (`some`). With `whole` a whole block gets one too. That is
- * for games that have hardly a state to lend, so that most whole blocks are left.
+ * for games that have hardly a state to lend, so that most whole blocks are left. `moved` says whether the client draws a state off its place, by where in the
+ * world it is, as flowers and grass are. A coat stands still, and such a stand-in would stick out beside it.
  */
-export function coated ({ newest, client, left, under: now, sign = () => null, whole = false }) {
+export function coated ({ newest, client, left, under: now, sign = () => null, moved = () => false, whole = false }) {
   const drawn = ([parts, sign]) => sign ? seen(newest, sign) : parts && seen(client, parts)
   const out = []
   const not = []
   for (const { block } of left) {
     const bare = []
     const shows = []
-    // Flames have other holes from one moment to the next.
-    let why = /fire$/.test(block.name) ? 'shows' : null
+    // Flames have other holes from one moment to the next, and only those of campfires the same as their stand-in's.
+    let why = /^(soul_)?fire$/.test(block.name) ? 'shows' : null
     for (const look of block.looks) {
       if (why) break
       if (!look.parts.length) continue
@@ -213,7 +214,7 @@ export function coated ({ newest, client, left, under: now, sign = () => null, w
       const coat = seen(newest, look.parts)
       const below = [...new Set(look.states.map(id => JSON.stringify([now(id), sign(id)])))].map(s => drawn(JSON.parse(s)))
       if (!coat || below.some(b => !b?.form.spots.length)) { why = 'code'; continue }
-      if (!below.every(b => covers(coat.form, b.form))) { bare.push(look); shows.push(look) }
+      if (look.states.some(moved) || !below.every(b => covers(coat.form, b.form))) { bare.push(look); shows.push(look) }
     }
     if (!why && many(shows) > many(block.looks) / 2) why = 'shows'
     if (!why && bare.length === block.looks.length) why = 'cube'
