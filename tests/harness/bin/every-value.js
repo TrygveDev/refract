@@ -35,6 +35,7 @@ what comes out: 1.8 to 26.4, or the versions named. Fails if a game refuses one,
   --again            do both all the same
   --session <file>   what a server sends as a player joins (tools/texts/session.mjs). Without it Calcite is started for it
   --shown <file>     the test plugin of that name as a .calcite file: the player who joins is shown everything it has
+  --packs <names>    our own data packs of those names, with commas (tests/harness/lib/data-pack.js), on the server that is joined
   --packet <regex>   only these packets
   --jobs <n>         games at a time (default 4, each takes one processor and half a GB)
   --part <i>/<n>     every n-th of the games, from the i-th on
@@ -43,7 +44,7 @@ what comes out: 1.8 to 26.4, or the versions named. Fails if a game refuses one,
   --out <file>       everything that was refused, as JSON`
 
 const { values, positionals: [xlate, ...wanted] } = cli(USAGE, {
-  games: { type: 'string' }, session: { type: 'string' }, shown: { type: 'string' }, packet: { type: 'string' }, jobs: { type: 'string', default: '4' }, again: { type: 'boolean' }, part: { type: 'string', default: '1/1' }, own: { type: 'boolean' }, out: { type: 'string' }
+  games: { type: 'string' }, session: { type: 'string' }, shown: { type: 'string' }, packs: { type: 'string' }, packet: { type: 'string' }, jobs: { type: 'string', default: '4' }, again: { type: 'boolean' }, part: { type: 'string', default: '1/1' }, own: { type: 'boolean' }, out: { type: 'string' }
 }, { allowPositionals: true })
 if (!xlate) { console.error(USAGE); process.exit(2) }
 
@@ -122,11 +123,12 @@ async function readable (all, session) {
 async function joinOf (sessions) {
   const { recordSession } = await tool('session.mjs')
   const calcite = defaultCalcite()
-  if (!sessions || !calcite) return recordSession({ shown: values.shown })
-  const sum = crypto.createHash('sha256').update(JSON.stringify(loadVersion(NEWEST, { prefer: 'supplement' }).protocolJson))
-  for (const f of [calcite, path.join(repoRoot(), 'tools', 'texts', 'session.mjs'), ...values.shown ? [values.shown] : []]) sum.update(fs.readFileSync(f))
+  const shows = { shown: values.shown, dataPacks: values.packs?.split(',') }
+  if (!sessions || !calcite) return recordSession(shows)
+  const sum = crypto.createHash('sha256').update(JSON.stringify([loadVersion(NEWEST, { prefer: 'supplement' }).protocolJson, shows.dataPacks]))
+  for (const f of [calcite, ...['tools/texts/session.mjs', 'tests/harness/lib/backend.js', 'tests/harness/lib/data-pack.js'].map(f => path.join(repoRoot(), f)), ...values.shown ? [values.shown] : []]) sum.update(fs.readFileSync(f))
   const file = path.join(sessions, `${sum.digest('hex')}.txt`)
-  if (!fs.existsSync(file)) writeWhole(file, (await recordSession({ shown: values.shown })).join('\n') + '\n')
+  if (!fs.existsSync(file)) writeWhole(file, (await recordSession(shows)).join('\n') + '\n')
   return fs.readFileSync(file, 'utf8').trim().split('\n')
 }
 
