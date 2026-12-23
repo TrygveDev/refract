@@ -12,7 +12,8 @@
 module theirs
 
 import calcite.{AbiError, AsyncOp, CAP_FILES, CAP_NET_HTTP, Connection, GlobalCtx, LOG_LEVEL_INFO, LOG_LEVEL_WARN, MESSAGE_TARGET_GLOBAL, NetCtx, PROTOCOL_STATE_PLAY, REGISTRY_ITEM, RegistryEntry, Task}
-import calcite.kit.{FileOp, Request, TaskOn, cancel_task, compound, file, from_bytes, http, input, recall as recall_number, remember as remember_number, result, schedule, u64_le}
+import calcite.kit.{FileOp, Request, TaskOn, cancel_task, compound, from_bytes, http, input, recall as recall_number, remember as remember_number, schedule, u64_le}
+import tracing.{file, result}
 import joined
 import joined.{whole_size}
 import kept.{keep_as, kept_as}

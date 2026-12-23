@@ -1,0 +1,29 @@
+/// Only for a trial: how long the bytes of an answer and of what is written take on their way.
+module tracing
+
+import calcite.{AbiError, AsyncOp, GlobalCtx, LOG_LEVEL_INFO}
+import calcite.kit
+import calcite.kit.{FileOp, IoResult}
+import std.time.{ThreadClock}
+
+const LARGE: usize = 20000
+
+pub fn result(g: GlobalCtx, op: AsyncOp) -> IoResult ! AbiError {
+    let from = unsafe { ThreadClock.now() }
+    let r = try kit.result(g, op)
+    let took = unsafe { ThreadClock.now() }.nanos_since(from) / 1000
+    if r.data.len() > LARGE {
+        if let err(_) = g.log(LOG_LEVEL_INFO, "GOT {took} us, {r.data.len()} bytes") { return r }
+    }
+    return r
+}
+
+pub fn file(g: GlobalCtx, op: FileOp, path: String, data: List<u8>, callback: u32) -> AsyncOp ! AbiError {
+    let from = unsafe { ThreadClock.now() }
+    let out = try kit.file(g, op, path, data, callback)
+    let took = unsafe { ThreadClock.now() }.nanos_since(from) / 1000
+    if data.len() > LARGE {
+        if let err(_) = g.log(LOG_LEVEL_INFO, "GAVE {took} us, {data.len()} bytes") { return out }
+    }
+    return out
+}
