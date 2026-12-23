@@ -133,16 +133,9 @@ impl Coats {
         return COAT_BASE - MODEL_BASE + (if self.base == COAT_BASE { number - COAT_BASE } else { i32.wrap(item) * MOST_USES + number })
     }
 
-    /// The numbers of the models that go as item `item`.
-    pub fn numbers(self, item: usize) -> List<i32> {
-        var out = List<i32>()
-        for b in self.blocks {
-            if b.item != item { continue }
-            var count = 0
-            for models in self.patterns[b.pattern] { for n in models { count = count.max((n >> 3) + 1) } }
-            for i in 0..count { out.push(self.base + b.model + i) }
-        }
-        return out
+    /// The number of the first model of each block that goes as item `item`. `without` asks for no other: a pickaxe has up to 1,561.
+    pub fn firsts(self, item: usize) -> List<i32> {
+        return self.blocks.filter(|b| b.item == item).map(|b| self.base + b.model)
     }
 
     /// Without those whose numbers a client can't get at. `hidden` has them as `key` says.

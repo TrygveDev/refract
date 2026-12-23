@@ -24,8 +24,8 @@ until then and before the player came. "each" is how much time it took from one 
   --out <file>       where the report goes (default standard output)
   --log-dir <dir>    the servers' logs`
 
-/** From 1.9 to 1.13.2 the blocks and items have their looks from these, the pickaxe up to 1,561. A pack with other files alone isn't searched. */
-const WORN = ['stone_sword', 'diamond_pickaxe']
+/** From 1.9 to 1.13.2 a pack that doesn't change this either isn't searched for items. The pickaxe, with up to 1,561 looks, is left alone: then each is looked up. */
+const WORN = ['stone_sword']
 /** What it says of a pack that is over the limit, on 1.20.2 and older. */
 const LARGE = /larger than the \d+ MB of newer_textures_joined_mb/
 /** What Refract says once it knows what the server's own pack leaves, or that it can't tell. */

@@ -328,7 +328,7 @@ impl Search {
                     if pack.theirs.contains(path) or file == path { self.hidden.items.push(item.id) } else { self.files.push((item.id, pack.place(file))) }
                 }
                 let n = looks.coats.items.position(|id| id == base.id) else continue
-                for number in looks.coats.numbers(n) {
+                for number in looks.coats.firsts(n) {
                     let key = looks.coats.key(n, number)
                     let file = if let line = shown_at(lines, f64(number) / f64(base.uses)) { lines[line].1.copy() } else { path.copy() }
                     if pack.theirs.contains(path) or file == path { self.hidden.items.push(key) } else { self.files.push((key, pack.place(file))) }
@@ -675,7 +675,7 @@ fn marks(json: Json) -> List<(f64, String)> {
 }
 
 // The line whose model a client shows for an item that is worn by `wear`, from 0 to 1: the last whose number is reached. A tool
-// has up to 1,561 lines, and as many are asked for in one call, so it halves what `marks` made.
+// has up to 1,561 lines, and hundreds are asked for in one call, so it halves what `marks` made.
 fn shown_at(lines: List<(f64, String)>, wear: f64) -> usize? {
     var (low, high) = (0usize, lines.len())
     while low < high {
@@ -924,6 +924,33 @@ fn a_model_of_the_servers_hides_what_is_told_apart_by_wear() ! String {
     }
     // A base whose model isn't in Refract's pack shows nothing of it.
     assert((try search(looks, ours, [String("models/item/diamond.json")], [], [String("bow")], 0)).0.items.len() == 3usize)
+}
+
+@test
+fn a_model_of_the_servers_hides_the_blocks_drawn_with_it_by_wear() ! String {
+    var looks = looks_for(340)
+    let base = looks.worn.filter(|b| looks.coats.items.contains(b.id))[0]
+    let n = looks.coats.items.position(|id| id == base.id)!
+    looks.worn = [base]
+    looks.items = []
+    looks.states = []
+    var all = looks.coats.firsts(n)
+    all.sort()
+    let (first, next) = (all[0], all.filter(|number| number > all[0])[0])
+    let (one, blocks) = (all.filter(|number| number == first).len(), looks.coats.runs().len())
+    let ours = zipped([
+        (String("assets/minecraft/models/item/sword.json"), "\{\"overrides\":[{worn_look(first, base.uses, "", "block/bell")},{worn_look(next, base.uses, "", "refract:block/drum")}]\}"),
+        (String("assets/minecraft/models/block/bell.json"), child("block/cube")),
+        (String("assets/refract/models/block/drum.json"), child("block/horn")),
+        (String("assets/minecraft/models/block/horn.json"), child("block/cube")),
+    ])
+    let cases: List<(str, usize)> = [("models/item/diamond.json", 0), ("models/block/bell.json", one), ("models/block/horn.json", all.len() - one), ("models/item/sword.json", all.len())]
+    for (theirs, gone) in cases {
+        for room in [1000000usize, 0] {
+            let (found, _) = try search(looks, ours, [String(theirs)], [], [String("sword")], room)
+            assert(looks.coats.without(found.items).runs().len() == blocks - gone, "{theirs}: {found.items.len()} of {all.len()}")
+        }
+    }
 }
 
 @test
