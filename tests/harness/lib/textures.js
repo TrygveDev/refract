@@ -162,8 +162,9 @@ export async function until (check, ms) {
 }
 
 // How long the packs may take. The work stands still when Calcite drops a call on a busy machine, and
-// the plugin takes that step again after 3 seconds, or 10 while something is being fetched, but only twice a minute.
-export const READY_WITHIN = 150000
+// the plugin takes that step again after 3 seconds, or 10 while something is being fetched. After three such calls all of it waits until the
+// first lies more than a minute back, or a minute and a half if it was a fetch (engine/textures/turns.calx).
+export const READY_WITHIN = 240000
 const READY = /Newer textures are ready/
 // Calcite's word when nobody has been on for `pause-when-empty-seconds`, a minute if nobody changed it.
 const PAUSED = /Server empty for \d+ seconds, pausing/
@@ -1006,7 +1007,7 @@ export async function runTextures ({ protocol, task, plugin, calcite, logDir, lo
     try {
       const [first, yes, no, failed] = await withServer('joined', options, async (go, backend) => {
         const visits = [await go(null, 1)]
-        if (!await until(() => backend.proc.lines.some(l => JOINED.test(l)), 30000)) visits[0].report.problems.push('no pack of both was made')
+        if (!await until(() => backend.proc.lines.some(l => JOINED.test(l)), READY_WITHIN)) visits[0].report.problems.push('no pack of both was made')
         for (const answer of ['yes', 'no', 'failed']) visits.push(await go(answer))
         const { url } = visits[1].report.pack ?? {}
         if (url) {
@@ -1025,9 +1026,14 @@ export async function runTextures ({ protocol, task, plugin, calcite, logDir, lo
       const fetched = () => files.asked() * theirs.length + files.inParts()
       const once = theirs.length - 22
       if (fetched() !== once) problem(`Refract fetched ${fetched()} bytes of the server's own pack, not ${once}`)
-      // It is there for the first player after a restart, without fetching the server's own again.
+      // It is up again soon after a restart, before anybody has joined and without fetching the server's own again.
       await removeDir(path.join(dir, 'world'))
-      const [again] = await withServer('joined-again', { ...options, plugin: undefined }, async go => { await sleep(3000); return [await go('yes')] })
+      const [again] = await withServer('joined-again', { ...options, plugin: undefined }, async (go, backend) => {
+        const up = await until(() => backend.proc.lines.some(l => JOINED.test(l)), READY_WITHIN)
+        const run = await go('yes')
+        if (!up) run.report.problems.push('no pack of both was put up again')
+        return [run]
+      })
       check(again, 0, true)
       if (fetched() !== once) problem(`Refract fetched ${fetched()} bytes with the restart, not ${once}`)
       return 5

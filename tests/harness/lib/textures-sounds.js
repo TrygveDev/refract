@@ -24,7 +24,7 @@ const UP = /Newer sounds are ready for players on/
 /** A call that took too long, so nothing it did has happened. Making a pack goes on after one, but late. */
 const DROPPED = /Plugin refract ran over its time budget/
 /** How long making one may take on a slow line. */
-export const MADE_WITHIN = 120000
+export const MADE_WITHIN = 240000
 
 const FAILED = 1 + 1
 const DECLINED = 1
