@@ -1248,7 +1248,7 @@ fn copper_armor_with_a_trim_of_its_own_keeps_that() ! Error {
     }
 }
 
-// On somebody else copper armor is leather dyed like it where the pack doesn't show it (`steps.s777_778.copper`): with a trim of
+// On somebody else copper armor is leather dyed like it where the pack doesn't show it (`steps.s777_778.armor`): with a trim of
 // its own up to 1.21.1. From 1.21.2 on the stack names the picture of its armor beside any trim.
 @test
 fn copper_armor_on_somebody_goes_by_what_the_pack_shows() ! Error {
