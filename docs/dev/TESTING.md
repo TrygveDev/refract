@@ -82,12 +82,12 @@ When only steps have, `ci` takes the same few and `main` sweeps the rest minutes
 
 **It does nothing twice.** What passed is remembered by the sum of every file the check hangs on, the compiler and its options, and all worktrees of a machine share that. So a check another worktree has run on the same
 contents is done, and after an edit only what hangs on that edit runs again. They share what Calx compiled as well: `--no-line` leaves the folder's path out of the C, which makes it the same in every worktree, and `CALX_CACHE_MB` keeps
-more than the 64 programs Calx keeps by itself. A test that fails is run once more without `--no-line`, for the whole trace.
+more than the 64 programs Calx keeps by itself.
 
-**The engine's tests are one program there** (`lib/test-program.js`). `calx test` takes one file, and builds the whole engine around it. A change in `wire.calx` reaches 270 such files, and started the compiler as many times. So when more than six are left after the
-nearest three, a copy of the engine is written to `build/check/tests` in which a test is a function other modules may call, with one more module that calls them all. That is compiled once, with `-O1`, as five files took most of the time and take a third of it that
-way. What Calx checks of a program's memory stays in. The tests of a file run one after another in one process, but for those five. **What fails there is run once more by itself**, as `ci` runs it, and that counts: it gives the lines and the trace, and if it passes the
-check says so and goes on. `main` and `--all` run every file by itself, and [a pull request](CI.md#the-engines-tests-as-one-program) does as this does. When the copy doesn't compile, all of them run one by one, as before.
+**The engine's tests are one program there** (`lib/test-program.js`). `calx test` takes one file, and builds the whole engine around it. A change in `wire.calx` reaches 270 such files, and started the compiler as many times. So a copy of the engine is written to `build/check/tests` in which a test is a function other modules may call, with one more module that calls them all. That is compiled once, with `-O1`, as five files took most of the time and take a third of it that
+way. What Calx checks of a program's memory stays in. The tests of a file run one after another in one process, but for those five. The nearest three files go first and don't wait for a turn in the queue, and all others follow. **What fails there is a fault**: it says which test, where and why, and which `calx test` shows the calls that led there. Only a
+test that couldn't even start, as happens on a machine without memory, is run once more by itself. `main` and `--all` run every file by itself, and [a pull request](CI.md#the-engines-tests-as-one-program) does as this does, but there what fails is confirmed by itself.
+When the copy doesn't compile, all of them run one by one.
 
 **A sweep whose answers are the same doesn't run again** (`lib/calls.js`, `lib/again.js`). A sweep reads files and what `tools/xlate` puts out, and nothing else, and most of its time goes into reading that. So when one passes, what it asked the
 translator is written down with the sum of each answer and of each file it opened. After a change in the engine the new translator is asked the same first. When every answer is the same byte for byte, and the files are too, the sweep would say what it
@@ -106,7 +106,7 @@ it through the queue.
 
 **How long it takes** (22 December, on a machine with 16 threads that others used too): a fault in the step you work on is found after 1 to 3 seconds. Everything a change in `s107_108` reaches, 67 checks with all sweeps, takes 31 seconds after an edit that
 changes no answer, and 1 second when nothing has changed. One wrong sound number there, which no test looks at, was found by `sounds.js` after 35 seconds.
-Everything a harmless change in `wire.calx` reaches, 1,493 tests and all sweeps, took 40 seconds on 23 December, and one wrong item number that only `stand_in_test.calx` notices was found after 38. The first round after Calx or most of the engine has changed takes minutes longer, as all is compiled anew.
+Everything a harmless change in `wire.calx` reaches, 1,493 tests and all sweeps, took 40 to 55 seconds on 23 December, and one wrong item number that two files of tests notice, neither of them near it, was found after 15. The first round after Calx or most of the engine has changed takes minutes longer, as all is compiled anew.
 
 ### One test, again and again
 
@@ -552,6 +552,7 @@ connection without a word.
 node bin/velocity-play.js --task <name>                  # every version from 1.13 on, about 90 seconds
 node bin/velocity-play.js --task <name> --signed         # signed chat, on servers that kept online-mode=true
 node bin/velocity-play.js --task <name> --no-pack-url    # without plugin-resource-pack-url
+node bin/velocity-play.js --task <name> --own-pack       # both servers have a resource pack that everybody must take
 ```
 
 A login service of ours stands in for Mojang's, and Velocity asks it (`-Dmojang.sessionserver`). Each player logs in, takes Refract's pack from the server's own address, gets an item whose look is in
@@ -560,7 +561,7 @@ and the address Velocity forwards, and the player the account's skin. A player t
 can't log in online, so they come through a second Velocity in offline mode.
 
 *Verified end to end* on 23 December 2026 with Velocity 4.4.1 and Calcite 1fe34cec: all 41 versions from 1.13 to 26.4.1. With `--signed` the 37 from 1.13 to 26.1.2: 1.19.3 and newer sign and are heard on both servers,
-older ones are told why nobody hears them.
+older ones are told why nobody hears them. With `--own-pack` all 41, and one on 1.16.5 who says no to the pack is sent away.
 
 Mojang's own client goes between two such servers too ([REAL_CLIENTS](REAL_CLIENTS.md#between-two-servers-behind-velocity)). *Verified end to end* on 23 December 2026 on 20 versions from 1.13.2 to 26.4.1
 (runs 51199897553, 51202304243 and 51204687047): newer blocks and items had their own look on both servers, before and after each change, and nobody was asked about the pack twice. 1.20.2 loads it again at every
@@ -1485,6 +1486,26 @@ the states of a connection, the two directions, and what starts the game's regis
 
 **What it doesn't show:** whether the value means the same after the way down, only that the game can read it; and
 two values that only go wrong together. What Refract drops because it couldn't read it shows as a fault of its own.
+
+### What the server reads of the older games
+
+`--up` goes the other way: every value a player of an older game can send in play, first read by that game's own code, then sent up through Refract and read by
+26.4.1's. A server that can't read a packet closes the connection, and one Refract drops is a click that never happened.
+
+```sh
+node tests/harness/bin/every-value.js build/xlate --up --games ~/games                             # all 51 games, 4 minutes
+node tests/harness/bin/every-value.js build/xlate 1.12.2 --up --packet set_creative_slot --games ~/games
+```
+
+Most of it is what a player in creative mode has in hand, as the server takes such a stack as it is sent (`lib/creative-stacks.js`): every stack a server can send
+back again, what the game's own list has, a picked block with what is in it, and what players make by command and keep in a saved hotbar, such as a sword with
+sharpness 1000. Up to 1.12.2 a book, a name on the anvil or a command block goes through a plugin channel
+(`lib/old-channels.js`). What a player writes is short, long and in letters of more than a byte. `NEVER` in `lib/every-value.js` has what the game's server reads and
+no player sends, each with the reason.
+
+It leaves out what is sent once as a player joins, and what only answers a packet no server of ours sends (`ONCE`).
+
+### What the bots' schema has wrong
 
 `--own` turns it round, and has each game read what is made from the schema the bots have of it. That is how the
 [mistakes in minecraft-data](#known-faults-in-the-libraries) were found.
