@@ -20,6 +20,7 @@ import textures.joined.{Own, mark, own_of, sum_on}
 import textures.looks.{Looks, MODEL_BASE, looks_for, pack_for}
 import textures.theirs.{Hidden, PIECE, Search, TAIL, index_of, left_message, list_in, ours_in, shared}
 import textures.trims.{ATLAS}
+import textures.turns.{TURNS, Turns, most_in_a_minute}
 import version.{describe}
 import wire.{MAX_STRING, Reader, WireError, Writer}
 
@@ -44,12 +45,27 @@ pub struct Answer {
     pub whole: usize = 0
 }
 
+/// Whether something comes from a web server, and can take long.
+pub fn is_outside(what: Ask) -> bool {
+    return match what {
+        End(_, _) => true,
+        Fetch(_, _, _) => true,
+        _ => false,
+    }
+}
+
 pub interface Host {
     /// What it was told to remember under a name by the calls before.
     fn recall(self, name: String) -> List<u8>
     fn remember(mut self, name: String, what: List<u8>)
     /// The answer comes to `took` with `number`.
     fn ask(mut self, what: own Ask, number: u32) ! String
+    /// The same for the step a job waits for. It takes one of the turns all jobs share (`textures.turns`) and gives it back when its answer comes.
+    fn step(mut self, what: own Ask, number: u32) ! String
+    /// How many turns are free. A step may only be asked for if one is.
+    fn free_turns(mut self) -> usize
+    /// The answer with `number` doesn't come: the call that was to get it may have been lost.
+    fn missing(mut self, number: u32)
     /// Sends a connection the message `what`.
     fn tell(mut self, connection: u64, what: List<u8>)
     fn say(mut self, line: String)
@@ -96,8 +112,6 @@ const PATIENCE: u64 = 3
 const PATIENCE_OUTSIDE: u64 = 10
 /// How many times in a row an answer is asked for again.
 const TRIES: u64 = 4
-/// Calcite turns a plugin off after five faults in a minute, and a lost step may have been one.
-const MINUTE: u64 = 60
 
 enum Stage {
     Waiting
@@ -142,12 +156,11 @@ struct Now {
     /// The looks so far, and how many there were as it last moved.
     looks: u64 = 0
     moved: u64 = 0
-    /// Steps lost: in a row, in this job, all, and at which look the last two were.
+    /// Steps lost: in a row, and in this job.
     row: u64 = 0
     slow: u64 = 0
-    lost: u64 = 0
-    last: u64 = 0
-    before: u64 = 0
+    /// Whether the step in `waits` isn't asked for yet, as no turn was free.
+    held: bool = false
 }
 
 impl Now {
@@ -163,9 +176,9 @@ impl Now {
             for c in job.waiting { w.u64(c) }
         }
         w.string(self.url, MAX_STRING)
-        for on in [self.parts, self.whole] { w.bool(on) }
+        for on in [self.parts, self.whole, self.held] { w.bool(on) }
         for n in [self.size, self.start, self.len, self.count, self.end, self.piece] { w.u64(u64(n)) }
-        for n in [u64(self.waits), u64(self.turn), self.looks, self.moved, self.row, self.slow, self.lost, self.last, self.before] { w.u64(n) }
+        for n in [u64(self.waits), u64(self.turn), self.looks, self.moved, self.row, self.slow] { w.u64(n) }
         return w.into_bytes()
     }
 
@@ -182,6 +195,7 @@ impl Now {
         now.url = try r.string(MAX_STRING)
         now.parts = try r.bool()
         now.whole = try r.bool()
+        now.held = try r.bool()
         now.size = usize.wrap(try r.u64())
         now.start = usize.wrap(try r.u64())
         now.len = usize.wrap(try r.u64())
@@ -194,9 +208,6 @@ impl Now {
         now.moved = try r.u64()
         now.row = try r.u64()
         now.slow = try r.u64()
-        now.lost = try r.u64()
-        now.last = try r.u64()
-        now.before = try r.u64()
         return now
     }
 
@@ -328,13 +339,15 @@ fn go<H: Host>(h: mut H, now: mut Now, step: u32, at: usize) ! String {
     let number = STEP | (step << 20) | (u32.wrap(at) << 14) | now.turn
     let (from, to) = now.next_piece()
     let pack = pack_for(now.jobs[at].protocol) else fail String("there is none for them")
-    try h.ask(match step {
+    now.waits = number
+    now.held = h.free_turns() == 0
+    if now.held { return }
+    try h.step(match step {
         ENDED => Ask.End(now.url.copy(), now.end),
         FILES => Ask.Read(piece_file(now.piece)),
         FETCHED => Ask.Fetch(now.url.copy(), now.start + from, now.start + to),
         _ => Ask.Read("textures/{pack.sha1}.zip"),
     }, number)
-    now.waits = number
 }
 
 /// Takes the answer to what was asked with `number`, and goes on from there. False if that is none of this module's numbers.
@@ -520,12 +533,12 @@ pub fn look<H: Host>(h: mut H) {
     now.looks += 1
     let (step, at) = ((now.waits >> 20) & 0xF, usize((now.waits >> 14) & 0x3F))
     let patience = if step == ENDED or step == FETCHED { PATIENCE_OUTSIDE } else { PATIENCE }
-    if now.looks - now.moved >= patience and (now.lost < 2 or now.looks - now.before >= MINUTE) {
-        now.row += 1
-        now.slow = (now.slow + 1).min(3)
-        now.lost += 1
-        now.before = now.last
-        now.last = now.looks
+    if now.held or now.looks - now.moved >= patience {
+        if not now.held {
+            h.missing(now.waits)
+            now.row += 1
+            now.slow = (now.slow + 1).min(3)
+        }
         now.moved = now.looks
         if let err(why) = again(mut h, mut now, step, at) {
             failed(mut h, mut now, at, why)
@@ -561,13 +574,23 @@ struct Pretend {
     drops: List<usize> = List<usize>()
     busy: bool = false
     calls: usize = 0
-    lost: List<u64> = List<u64>()
+    /// The time in milliseconds, and when each one was lost.
+    clock: i64 = 0
+    lost: List<i64> = List<i64>()
+    turns: Turns = Turns {}
 }
 
 impl Host for Pretend {
     fn recall(self, name: String) -> List<u8> { return self.kept.find(name)?.copy() ?? [] }
     fn remember(mut self, name: String, what: List<u8>) { self.kept.insert(name.copy(), what.copy()) }
     fn ask(mut self, what: own Ask, number: u32) ! String { self.now.push((what, number)) }
+    fn step(mut self, what: own Ask, number: u32) ! String {
+        assert(self.turns.free(self.clock) > 0usize)
+        self.turns.take(u64(number), number, is_outside(what), self.clock)
+        self.now.push((what, number))
+    }
+    fn free_turns(mut self) -> usize { return self.turns.free(self.clock) }
+    fn missing(mut self, number: u32) { self.turns.lost(number, self.clock) }
     fn tell(mut self, connection: u64, what: List<u8>) { self.told.push((connection, what.copy())) }
     fn say(mut self, line: String) { self.log.push(line.copy()) }
     fn warn(mut self, line: String) { self.log.push("warning: {line}") }
@@ -616,15 +639,16 @@ impl Pretend {
     }
 
     fn stands(self) -> Pretend {
-        return Pretend { kept: self.kept.copy(), told: self.told.copy(), joined: self.joined.copy(), log: self.log.copy(), looks: self.looks }
+        return Pretend { kept: self.kept.copy(), turns: self.turns.copy(), told: self.told.copy(), joined: self.joined.copy(), log: self.log.copy(), looks: self.looks }
     }
 
     // The end of a call. One that is dropped leaves nothing behind.
     fn ends(mut self, before: own Pretend, answered: bool) {
         self.calls += 1
         if self.drops.contains(self.calls - 1) or (self.busy and answered) {
-            self.lost.push(recalled(before).looks)
+            self.lost.push(self.clock)
             self.kept = before.kept
+            self.turns = before.turns
             self.told = before.told
             self.joined = before.joined
             self.log = before.log
@@ -640,6 +664,7 @@ impl Pretend {
     // Runs the server until there's nothing left to do. Gives the ticks it took.
     fn runs(mut self) -> usize {
         for tick in 0usize..20000 {
+            self.clock += 50
             if tick % 20 == 19 and self.looks {
                 let before = self.stands()
                 look(mut self)
@@ -653,6 +678,7 @@ impl Pretend {
             self.asked = []
             for (number, answer) in answers {
                 let before = self.stands()
+                _ = self.turns.give_back(u64(number))
                 assert(took(mut self, number, answer.copy()))
                 self.ends(before, true)
             }
@@ -765,9 +791,7 @@ fn a_server_that_drops_everything_is_left_in_peace() {
     h.comes(765, 1, 0)
     _ = h.runs()
     assert(h.told == [(1, left_message(none))] and h.log.len() == 1usize and h.log[0].contains("too busy"), "{h.log}")
-    // Never more than three within a minute.
-    assert(h.lost.len() == 5usize)
-    for i in 3usize..h.lost.len() { assert(h.lost[i] - h.lost[i - 3] >= MINUTE, "{h.lost}") }
+    assert(h.lost.len() == 5usize and most_in_a_minute(h.lost) == TURNS, "lost at {h.lost}")
 }
 
 @test

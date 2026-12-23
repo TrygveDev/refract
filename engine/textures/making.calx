@@ -11,12 +11,14 @@
 /// A server drops a call that takes too long, and skips one when a tick has no time left. Then nothing the step did
 /// has happened: not what it asked for, and not what it remembered. So what is remembered always says how far the packs are, and
 /// `waits` says which answer comes next. `look` is called about once a second. If nothing has moved for a while it asks for that answer again, and
-/// the step that was lost is taken again, a smaller one this time. An answer that comes twice is used once.
+/// the step that was lost is taken again, a smaller one this time. An answer that comes twice is used once. Calcite turns a plugin off that
+/// loses too many, so a step needs a turn (`textures.turns`), and waits for one if it has to.
 module textures.making
 
 import std.bytes.{hex}
 import std.hash.{sha1}
 import textures.recipe.{Changed, Taken, UNIT, recipe, whose}
+import textures.turns.{TURNS, Turns, most_in_a_minute}
 
 /// Something the server does meanwhile. Files are done in the order they were asked for, but a pack is served whenever there is time for it.
 pub enum Ask {
@@ -53,6 +55,12 @@ pub interface Host {
     fn remember(mut self, numbers: List<u64>)
     /// The answer comes to `took` with `number`.
     fn ask(mut self, what: own Ask, number: u32) ! Error
+    /// The same for the step a job waits for. It takes one of the turns all jobs share (`textures.turns`) and gives it back when its answer comes.
+    fn step(mut self, what: own Ask, number: u32) ! Error
+    /// How many turns are free. A step may only be asked for if one is.
+    fn free_turns(mut self) -> usize
+    /// The answer with `number` doesn't come: the call that was to get it may have been lost.
+    fn missing(mut self, number: u32)
     /// Stops serving a pack.
     fn withdraw(mut self, pack: usize)
     fn say(mut self, line: String)
@@ -101,8 +109,6 @@ const ROOM: usize = 2400
 /// other hands and can take longer. If the first answer comes after all, it is as good.
 const PATIENCE: u64 = 3
 const PATIENCE_OUTSIDE: u64 = 10
-/// Calcite turns a plugin off after five faults in a minute. A lost step may have been one, so there are at most `ASKS` new tries in so many looks.
-const MINUTE: u64 = 60
 /// How many tries one step gets.
 const TRIES: u64 = 6
 /// How often a fetch is tried again that failed, after 1, 2, 4 and 8 looks.
@@ -134,11 +140,11 @@ struct Now {
     seen: u64 = 0
     looks: u64 = 0
     moved: u64 = 0
-    /// Steps lost: all, in a row, and at which look the last two were.
+    /// Steps lost: all, and in a row.
     lost: u64 = 0
     row: u64 = 0
-    last: u64 = 0
-    before: u64 = 0
+    /// Whether the step in `waits` isn't asked for yet, as no turn was free.
+    held: u64 = 0
     /// Fetches that failed in a row, and the look at which to try again.
     failed: u64 = 0
     retry: u64 = 0
@@ -146,15 +152,15 @@ struct Now {
 
 fn read<H: Host>(h: H) -> Now {
     let n = h.recall()
-    if n.len() != 20usize {
+    if n.len() != 19usize {
         return Now {}
     }
-    return Now { run: n[0], waits: n[1], over: n[2], made: n[3], asked: n[4], served: n[5], ours: n[6], making: n[7], whole: n[8], wrong: n[9], beat: n[10], seen: n[11], looks: n[12], moved: n[13], lost: n[14], row: n[15], last: n[16], before: n[17], failed: n[18], retry: n[19] }
+    return Now { run: n[0], waits: n[1], over: n[2], made: n[3], asked: n[4], served: n[5], ours: n[6], making: n[7], whole: n[8], wrong: n[9], beat: n[10], seen: n[11], looks: n[12], moved: n[13], lost: n[14], row: n[15], held: n[16], failed: n[17], retry: n[18] }
 }
 
 fn keep<H: Host>(h: mut H, now: Now) {
     if h.keeps() {
-        h.remember([now.run, now.waits, now.over, now.made, now.asked, now.served, now.ours, now.making, now.whole, now.wrong, now.beat, now.seen, now.looks, now.moved, now.lost, now.row, now.last, now.before, now.failed, now.retry])
+        h.remember([now.run, now.waits, now.over, now.made, now.asked, now.served, now.ours, now.making, now.whole, now.wrong, now.beat, now.seen, now.looks, now.moved, now.lost, now.row, now.held, now.failed, now.retry])
     }
 }
 
@@ -217,7 +223,9 @@ pub fn start<H: Host>(h: mut H) {
 fn go<H: Host>(h: mut H, now: mut Now, step: u32, place: usize) ! Error {
     let number = now.number(step, place)
     now.waits = u64(number)
-    try h.ask(match step {
+    now.held = if h.free_turns() == 0 { 1 } else { 0 }
+    if now.held != 0 { return }
+    try h.step(match step {
         FETCHED => Ask.Fetch(place),
         CHANGING => Ask.Read(String(ORIGINALS)),
         PACKING if place / UNITS / PACKS < recipe().ours() => Ask.Read(piece_file(place / UNITS / PACKS)),
@@ -592,27 +600,28 @@ fn look_at<H: Host>(h: mut H, now: mut Now) ! Error {
         }
         return
     }
-    let patience = if now.waits == 0 or what == FETCHED { PATIENCE_OUTSIDE } else { PATIENCE }
-    if now.looks - now.moved < patience {
-        return
+    if now.held == 0 {
+        let patience = if now.waits == 0 or what == FETCHED { PATIENCE_OUTSIDE } else { PATIENCE }
+        if now.looks - now.moved < patience {
+            return
+        }
+        h.missing(if now.waits == 0 { now.number(SERVED, 0) } else { number })
+        if now.row == TRIES {
+            fail "the server was too busy to finish them"
+        }
+        now.row += 1
+        now.lost += 1
     }
-    if now.lost >= 2 and now.looks - now.before < MINUTE {
-        return
-    }
-    if now.row == TRIES {
-        fail "the server was too busy to finish them"
-    }
-    now.row += 1
-    now.lost += 1
-    now.before = now.last
-    now.last = now.looks
     now.moved = now.looks
-    if now.waits == 0 {
+    if now.waits != 0 {
+        try go(mut h, mut now, what, place)
+        return
+    }
+    now.held = if h.free_turns() == 0 { 1 } else { 0 }
+    if now.held == 0 {
         now.asked = now.served
         try serve(mut h, mut now)
-        return
     }
-    try go(mut h, mut now, what, place)
 }
 
 // A server that forgets, drops calls, and has files, a client of Minecraft's and packs of its own making.
@@ -634,8 +643,10 @@ struct Pretend {
     drops: List<usize> = List<usize>()
     most: usize = 1 << 30
     calls: usize = 0
-    /// At which look each one was lost.
-    faults: List<usize> = List<usize>()
+    /// The time in milliseconds, and when each one was lost.
+    clock: i64 = 0
+    faults: List<i64> = List<i64>()
+    turns: Turns = Turns {}
     fetches: usize = 0
     reads: usize = 0
     bytes: usize = 0
@@ -670,6 +681,15 @@ impl Host for Pretend {
     fn recall(self) -> List<u64> { return if self.remembers { self.kept.copy() } else { [] } }
     fn remember(mut self, numbers: List<u64>) { self.kept = numbers.copy() }
     fn ask(mut self, what: own Ask, number: u32) ! Error { self.now.push((what, number)) }
+    fn step(mut self, what: own Ask, number: u32) ! Error {
+        if self.remembers {
+            assert(self.turns.free(self.clock) > 0usize)
+            self.turns.take(u64(number), number, if let Ask.Fetch(_) = what { true } else { false }, self.clock)
+        }
+        self.now.push((what, number))
+    }
+    fn free_turns(mut self) -> usize { return self.turns.free(self.clock) }
+    fn missing(mut self, number: u32) { self.turns.lost(number, self.clock) }
     fn withdraw(mut self, pack: usize) { self.serves = self.serves.filter(|p| p != pack) }
     fn say(mut self, line: String) { self.log.push(line.copy()) }
     fn warn(mut self, line: String) { self.log.push("warning: {line}") }
@@ -767,8 +787,9 @@ impl Pretend {
             }
         }
         if self.drops.contains(self.calls - 1) or bytes > self.most {
-            self.faults.push(if before.kept.is_empty() { 0 } else { usize.wrap(before.kept[12]) })
+            self.faults.push(self.clock)
             self.kept = before.kept
+            self.turns = before.turns
             self.log = before.log
             self.serves = before.serves
             self.looks = before.looks
@@ -781,12 +802,13 @@ impl Pretend {
 
     // How it stood before a call, without what a call doesn't change.
     fn stands(self) -> Pretend {
-        return Pretend { kept: self.kept.copy(), log: self.log.copy(), serves: self.serves.copy(), looks: self.looks }
+        return Pretend { kept: self.kept.copy(), turns: self.turns.copy(), log: self.log.copy(), serves: self.serves.copy(), looks: self.looks }
     }
 
     // Runs the server for at most so many ticks, or until there's nothing left to do. Gives the ticks it took.
     fn runs(mut self, ticks: usize) -> usize {
         for tick in 0usize..ticks {
+            self.clock += 50
             if tick % 20 == 19 and self.looks {
                 let before = self.stands()
                 look(mut self)
@@ -809,6 +831,7 @@ impl Pretend {
             self.asked = []
             for (number, answer) in answers {
                 let before = self.stands()
+                _ = self.turns.give_back(u64(number))
                 assert(took(mut self, number, answer))
                 self.ends(before)
             }
@@ -915,8 +938,7 @@ fn a_server_that_drops_everything_is_left_in_peace() ! Error {
     h.starts()
     _ = h.runs(20000)
     assert(not h.looks and h.log.len() == 2usize and h.log[1].contains("too busy") and h.asked.is_empty(), "{h.log}")
-    // Calcite counts five faults in a minute.
-    for i in 0usize..h.faults.len().saturating_sub(3) { assert(h.faults[i + 3] - h.faults[i] >= usize.wrap(MINUTE), "lost at {h.faults}") }
+    assert(h.faults.len() == usize.wrap(TRIES) + 1 and most_in_a_minute(h.faults) <= TURNS, "lost at {h.faults}")
 }
 
 @test

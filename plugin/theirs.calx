@@ -20,11 +20,12 @@ import refract.gen.packets.{packet_names}
 import refract.state.{Bound, State}
 import refract.textures.joined.{Own}
 import refract.textures.looking
-import refract.textures.looking.{Answer, Ask, Host, STEP}
+import refract.textures.looking.{Answer, Ask, Host, STEP, is_outside}
 import refract.textures.looks.{Looks}
 import refract.wire.{MAX_STRING, Reader, Writer}
 import std.nbt.{Tag}
 import translate.{NEW}
+import turns
 
 /// The message a connection sends: `blocks` has the numbers before it.
 pub const ASKED: u64 = 4
@@ -54,6 +55,23 @@ impl Host for Server {
         let ok(true) = self.g.has_capability(CAP_FILES) else fail String("Refract isn't granted `files`")
         let ok(true) = self.g.has_capability(CAP_NET_HTTP) else fail String("Refract isn't granted `net_http`")
         if let err(e) = self.does(what, number) { fail "Calcite answered {e.name()}" }
+    }
+
+    fn step(mut self, what: own Ask, number: u32) ! String {
+        let ok(true) = self.g.has_capability(CAP_FILES) else fail String("Refract isn't granted `files`")
+        let ok(true) = self.g.has_capability(CAP_NET_HTTP) else fail String("Refract isn't granted `net_http`")
+        match self.does(what, number) {
+            ok(op) => turns.take(self.g, op, number, is_outside(what)),
+            err(e) => fail "Calcite answered {e.name()}",
+        }
+    }
+
+    fn free_turns(mut self) -> usize {
+        return turns.free(self.g)
+    }
+
+    fn missing(mut self, number: u32) {
+        turns.lost(self.g, number)
     }
 
     fn tell(mut self, connection: u64, what: List<u8>) {
@@ -113,8 +131,8 @@ impl Host for Server {
 }
 
 impl Server {
-    fn does(self, what: Ask, number: u32) ! AbiError {
-        _ = match what {
+    fn does(self, what: Ask, number: u32) -> AsyncOp ! AbiError {
+        return match what {
             Read(path) => try file(self.g, FileOp.Read, path, [], number),
             Write(path, bytes) => try file(self.g, FileOp.Write, path, bytes, number),
             End(url, len) => try self.fetch(url, "bytes=-{len}", number),

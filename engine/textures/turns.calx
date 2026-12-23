@@ -1,0 +1,220 @@
+/// Counts the steps of all the jobs that make packs together: `textures.making`, `textures.joining`, `textures.gathering` and `textures.looking`.
+///
+/// Calcite turns a plugin off after five faults within 60 seconds, for everybody and until the server starts again. A call that takes too long is
+/// one. Nothing it did has happened then, so it can't say so itself, and a job only sees that an answer stays away, some seconds later. By then others may
+/// have lost a step too. So it isn't enough to count what was lost. There are three turns:
+///
+/// - A step takes one when it is asked for. If none is free it isn't asked for, and its job waits until one is.
+/// - The call that gets its answer gives it back, and may take it again for the next step. If that call is lost, so is that it gave it back.
+/// - A step that is given up as lost keeps its turn until the call that was to get its answer lies more than a minute back.
+///
+/// So never more than three steps are lost within a minute, by all jobs together. That leaves two faults for whatever else a plugin does, and for the calls that
+/// have next to nothing to do, which take no turn: a file was written, or deleted, or a pack is served.
+///
+/// Calcite's minute slides, by a clock that only goes forward, and begins anew when the plugin is loaded. This one goes by the server's
+/// clock, which somebody can set, and lives through a restart where Calcite hands on what a plugin remembers. Neither makes it shorter.
+module textures.turns
+
+import wire.{Reader, WireError, Writer}
+
+/// How many steps there may be that nobody has the answer to yet or that were lost within the last minute.
+pub const TURNS: usize = 3
+/// How long a lost step counts, in milliseconds: Calcite's minute and a second more.
+const MINUTE: i64 = 61000
+/// How long an answer can take that comes from outside: Calcite gives a web server 30 seconds. One that was given up can still come, and be lost only then.
+const OUTSIDE: i64 = 30000
+/// After so long nobody comes for a turn any more. Its job has ended, and the call that was to get its last answer was lost.
+const FORGOTTEN: i64 = 300000
+
+struct Turn {
+    /// What the server calls the thing it was asked for, and the job's own number for it.
+    op: u64
+    number: u32
+    since: i64
+    outside: bool
+    /// Until when it counts once it is lost, or 0.
+    until: i64 = 0
+}
+
+pub struct Turns {
+    taken: List<Turn> = List<Turn>()
+    /// What the clock said last.
+    clock: i64 = 0
+}
+
+impl Turns {
+    /// For a server that ought to remember and doesn't: as if three had been lost just now.
+    pub fn unsure(now: i64) -> Turns {
+        var out = Turns { clock: now }
+        for _ in 0usize..TURNS { out.taken.push(Turn { op: 0, number: 0, since: now, outside: false, until: now + MINUTE }) }
+        return out
+    }
+
+    /// The plugin has been loaded. No answer comes to what was asked before that.
+    pub fn begin(mut self) {
+        self.taken.retain(|t| t.until != 0)
+    }
+
+    // A clock that is set back takes what is kept with it.
+    fn at(mut self, now: i64) {
+        let back = self.clock - now
+        if back > 0 {
+            for i in 0usize..self.taken.len() {
+                self.taken[i].since -= back
+                if self.taken[i].until != 0 { self.taken[i].until -= back }
+            }
+        }
+        self.clock = now
+        self.taken.retain(|t| if t.until != 0 { now < t.until } else { now - t.since < FORGOTTEN })
+    }
+
+    /// How many steps may be asked for at `now`, in milliseconds.
+    pub fn free(mut self, now: i64) -> usize {
+        self.at(now)
+        return TURNS.saturating_sub(self.taken.len())
+    }
+
+    /// A step was asked for, under the job's `number`, and the server calls it `op`.
+    pub fn take(mut self, op: u64, number: u32, outside: bool, now: i64) {
+        self.at(now)
+        self.taken.push(Turn { op: op, number: number, since: now, outside: outside })
+    }
+
+    /// The answer to `op` is there. False if that had no turn.
+    pub fn give_back(mut self, op: u64) -> bool {
+        // Where one number stands for several, the last that was asked for.
+        let at = self.taken.position(|t| t.op == op and t.until == 0) ?? self.taken.position(|t| t.op == op) else return false
+        _ = self.taken.remove(at)
+        return true
+    }
+
+    /// The answer with a job's `number` doesn't come.
+    pub fn lost(mut self, number: u32, now: i64) {
+        self.at(now)
+        if let at = self.taken.position(|t| t.number == number and t.until == 0) {
+            let last = if self.taken[at].outside { self.taken[at].since + OUTSIDE } else { now }
+            self.taken[at].until = last.max(now) + MINUTE
+        } else {
+            // One that took no turn.
+            self.taken.push(Turn { op: 0, number: number, since: now, outside: false, until: now + MINUTE })
+        }
+    }
+
+    pub fn write(self) -> List<u8> {
+        var w = Writer.new()
+        w.i64(self.clock)
+        w.varint(i32.wrap(self.taken.len()))
+        for t in self.taken {
+            w.u64(t.op)
+            w.u64(u64(t.number))
+            w.i64(t.since)
+            w.bool(t.outside)
+            w.i64(t.until)
+        }
+        return w.into_bytes()
+    }
+
+    pub fn read(bytes: own List<u8>) -> Turns ! WireError {
+        var r = Reader.new(bytes)
+        var out = Turns { clock: try r.i64() }
+        for _ in 0usize..(try r.count(1024)) {
+            out.taken.push(Turn { op: try r.u64(), number: u32.wrap(try r.u64()), since: try r.i64(), outside: try r.bool(), until: try r.i64() })
+        }
+        return out
+    }
+}
+
+/// The most of these times that lie within 60 seconds, as Calcite counts them: one that is exactly 60 seconds old is out.
+pub fn most_in_a_minute(times: List<i64>) -> usize {
+    var most = 0usize
+    for (i, last) in times.enumerate() { most = most.max(times[..i + 1].filter(|t| last - t < 60000).len()) }
+    return most
+}
+
+@test
+fn a_turn_comes_back_with_the_answer() {
+    var t = Turns {}
+    for (i, op) in [1u64, 2, 3].enumerate() {
+        assert(t.free(1000) == TURNS - i)
+        t.take(op, u32.wrap(op), false, 1000)
+    }
+    assert(t.free(1000) == 0usize)
+    assert(t.give_back(2) and not t.give_back(2) and not t.give_back(9) and t.free(1000) == 1usize)
+    // What is only slow counts for as long as it takes.
+    assert(t.free(200000) == 1usize)
+}
+
+@test
+fn a_lost_step_keeps_its_turn_for_more_than_a_minute() {
+    var t = Turns {}
+    t.take(1, 7, false, 1000)
+    t.take(2, 8, true, 1000)
+    t.lost(7, 4000)
+    t.lost(8, 11000)
+    assert(t.free(4000 + 60000) == 1usize)
+    assert(t.free(4000 + 61000) == 2usize)
+    // A web server may have answered this one 20 seconds after it was given up.
+    assert(t.free(1000 + 30000 + 60000) == 2usize)
+    assert(t.free(1000 + 30000 + 61000) == 3usize)
+}
+
+@test
+fn an_answer_that_comes_late_wasnt_lost() {
+    var t = Turns {}
+    t.take(1, 7, true, 0)
+    t.lost(7, 10000)
+    t.take(2, 7, true, 10000)
+    assert(t.free(12000) == 1usize)
+    assert(t.give_back(1) and t.free(12000) == 2usize)
+    // The second is still to come.
+    t.lost(7, 20000)
+    assert(t.free(20000) == 2usize and t.give_back(2) and t.free(20000) == 3usize)
+}
+
+@test
+fn a_lost_call_without_a_turn_counts_too() {
+    var t = Turns {}
+    t.lost(5, 1000)
+    assert(t.free(1000) == 2usize and t.free(61999) == 2usize and t.free(62000) == 3usize)
+}
+
+@test
+fn a_clock_that_is_set_makes_no_minute_shorter_or_longer() {
+    var t = Turns {}
+    t.take(1, 7, false, 1000000)
+    t.lost(7, 1003000)
+    // An hour back, at once.
+    assert(t.free(1003000 - 3600000) == 2usize)
+    assert(t.free(1003000 - 3600000 + 60999) == 2usize)
+    assert(t.free(1003000 - 3600000 + 61000) == 3usize)
+}
+
+@test
+fn what_nobody_comes_for_is_forgotten() {
+    var t = Turns {}
+    t.take(1, 7, false, 1000)
+    assert(t.free(1000 + FORGOTTEN - 1) == 2usize and t.free(1000 + FORGOTTEN) == 3usize)
+    // After the plugin was loaded again only what was lost counts.
+    t.take(2, 8, false, 400000)
+    t.take(3, 9, false, 400000)
+    t.lost(9, 403000)
+    t.begin()
+    assert(t.free(403000) == 2usize)
+}
+
+@test
+fn a_server_that_forgot_the_count_waits_a_minute() {
+    var t = Turns.unsure(5000)
+    assert(t.free(5000) == 0usize and t.free(65999) == 0usize and t.free(66000) == TURNS)
+}
+
+@test
+fn turns_read_back() ! WireError {
+    var t = Turns {}
+    t.take(1 << 60, 0x58123456, true, 1000)
+    t.take(2, 8, false, 1500)
+    t.lost(8, 5000)
+    var back = try Turns.read(t.write())
+    assert(back.write() == t.write() and back.taken.len() == 2usize and back.clock == 5000)
+    assert(back.give_back(1 << 60) and back.free(5000) == 2usize)
+}

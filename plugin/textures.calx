@@ -21,6 +21,7 @@ import refract.wire.{Reader, Writer}
 import std.nbt.{Tag}
 import theirs
 import theirs.{handle_of, say}
+import turns
 
 /// The message of a connection whose client waits for its pack: `blocks` and `theirs` have the numbers before it.
 pub const WAITS: u64 = 5
@@ -72,13 +73,21 @@ impl Host for Server {
     }
 
     fn ask(mut self, what: own Ask, number: u32) ! Error {
-        if let Ask.Fetch(part) = what {
-            try self.fetch(part, number)
-            return
-        }
-        if let err(e) = self.does(what, number) {
-            fail "Calcite answered {e.name()}"
-        }
+        _ = try self.asked(what, number)
+    }
+
+    fn step(mut self, what: own Ask, number: u32) ! Error {
+        let outside = if let Ask.Fetch(_) = what { true } else { false }
+        let op = try self.asked(what, number)
+        if self.remembers { turns.take(self.g, op, number, outside) }
+    }
+
+    fn free_turns(mut self) -> usize {
+        return turns.free(self.g)
+    }
+
+    fn missing(mut self, number: u32) {
+        turns.lost(self.g, number)
     }
 
     fn withdraw(mut self, pack: usize) {
@@ -124,8 +133,17 @@ impl Host for Server {
 }
 
 impl Server {
-    fn does(self, what: Ask, number: u32) ! AbiError {
-        _ = match what {
+    fn asked(self, what: Ask, number: u32) -> AsyncOp ! Error {
+        if let Ask.Fetch(part) = what { return try self.fetch(part, number) }
+        match self.does(what, number) {
+            ok(op) => return op,
+            err(e) => fail "Calcite answered {e.name()}",
+        }
+    }
+
+    // Anything but a fetch.
+    fn does(self, what: Ask, number: u32) -> AsyncOp ! AbiError {
+        return match what {
             List => try file(self.g, FileOp.List, String(FOLDER), [], number),
             Read(path) => try file(self.g, FileOp.Read, path, [], number),
             Write(path, bytes) => try file(self.g, FileOp.Write, path, bytes, number),
@@ -133,12 +151,12 @@ impl Server {
             Delete(path) => try file(self.g, FileOp.Delete, path, [], number),
             // Calcite keeps a copy, and takes the file's SHA-1.
             Serve(at) => try publish_pack(self.g, name_of(self.all[at]), PackSource.File(path_of(self.all[at].sha1)), number, file_name: "Refract newer textures.zip"),
-            Fetch(_) => return,
+            Fetch(_) => panic("`fetch` does that"),
         }
     }
 
     // Asks for one part of the client.
-    fn fetch(self, at: usize, number: u32) ! Error {
+    fn fetch(self, at: usize, number: u32) -> AsyncOp ! Error {
         let ok(true) = self.g.has_capability(CAP_NET_HTTP) else {
             fail "Refract isn't granted `net_http`, which it needs once to fetch them from Mojang"
         }
@@ -147,8 +165,9 @@ impl Server {
         let other = settings.text("newer_textures_source")
         var ask = Request.get(if other.is_empty() { r.url.copy() } else { other })
         ask.headers.push((String("Range"), range(r.parts[at])))
-        if let err(e) = http(self.g, ask, number) {
-            fail "the address in newer_textures_source can't be asked ({e.name()})"
+        match http(self.g, ask, number) {
+            ok(op) => return op,
+            err(e) => fail "the address in newer_textures_source can't be asked ({e.name()})",
         }
     }
 }
