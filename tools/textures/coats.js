@@ -173,7 +173,11 @@ export function coated ({ newest, client, left, under: standIn }) {
       if (!coat || below.some(b => !b?.form.spots.length)) { why = 'code'; break }
       if (!below.every(b => covers(coat.form, b.form))) { why = 'shows'; break }
     }
-    if (!why && bare.length === block.looks.length) why = 'cube'
+    if (!why && bare.length === block.looks.length) {
+      // Each side of such a block is shown from the place beside it (`lids`), where it is as light as it has to be.
+      if (!bare.every(look => look.shape.shape === 'cube' && look.parts.length === 1 && Object.keys(lids(newest, first(look.parts[0]))).length === 6)) why = 'cube'
+      bare.length = 0
+    }
     if (why) not.push({ block, why })
     else out.push({ block, bare })
   }
