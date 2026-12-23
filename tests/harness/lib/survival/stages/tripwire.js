@@ -11,6 +11,9 @@ const POSTS = [at(-3, 0, 2), at(3, 0, 2)]
 const HOOKS = [at(-2, 0, 2), at(2, 0, 2)]
 const STRING = [at(-1, 0, 2), at(0, 0, 2), at(1, 0, 2)]
 const FACING = ['east', 'west']
+const SIDES = ['north', 'east', 'south', 'west']
+// A held button puts something down every four ticks.
+const NEXT_CLICK = 200
 const [CLICK_WEST, CLICK_EAST, CLICK_SOUTH] = [4, 5, 3]
 
 const name = id => stateText(id).replace(/\[.*$/, '')
@@ -36,15 +39,22 @@ export default {
     /** Waits until the server has `props` at `pos`, and then until the client shows just that. */
     const both = async (when, pos, block, props) => {
       const text = written(block, props)
-      if (!await ctx.until(() => server.hasBlock(pos, text), 2000)) return ctx.problem(`${when}: the server has no ${text} at ${spot(pos)}`)
-      const state = wanted(block, props)
+      if (!await ctx.until(() => server.hasBlock(pos, text), 2000)) {
+        const wrong = []
+        for (const [k, v] of Object.entries(props)) if (!await server.hasBlock(pos, `${block}[${k}=${v}]`)) wrong.push(k)
+        return ctx.problem(`${when}: the server has no ${text} at ${spot(pos)}${wrong.length < Object.keys(props).length ? `, but one with another ${wrong.join(' and ')}` : ''}`)
+      }
+      // The rest is as the server has it: a string put back in the middle ties itself to one side only, in Mojang's own game as well.
+      const all = { ...props }
+      for (const side of block === 'tripwire' ? SIDES : []) all[side] ??= String(await server.hasBlock(pos, `tripwire[${side}=true]`))
+      const state = wanted(block, all)
       if (!await ctx.until(() => client.block(pos)?.state === state, 1500 + latency)) {
         const seen = client.block(pos)
-        ctx.problem(`${when}: ${text} at ${spot(pos)} shows as ${newer.get(seen?.state) ?? seen?.name} (state ${seen?.state}, not ${state})`, ctx.packets(/block_change|section_blocks|acknowledge/))
+        ctx.problem(`${when}: ${written(block, all)} at ${spot(pos)} shows as ${newer.get(seen?.state) ?? seen?.name} (state ${seen?.state}, not ${state})`, ctx.packets(/block_change|section_blocks|acknowledge/))
       }
     }
     const hooks = (when, props) => Promise.all(HOOKS.map((pos, i) => both(when, pos, 'tripwire_hook', { facing: FACING[i], ...props })))
-    const string = (when, props, which = STRING) => Promise.all(which.map(pos => both(when, pos, 'tripwire', { east: 'true', west: 'true', north: 'false', south: 'false', disarmed: 'false', powered: 'false', ...props })))
+    const string = (when, props, which = STRING) => Promise.all(which.map(pos => both(when, pos, 'tripwire', { disarmed: 'false', powered: 'false', ...props })))
     const taut = async when => { await hooks(when, { attached: 'true', powered: 'false' }); await string(when, { attached: 'true' }) }
 
     // Whatever the client gets for the string on the way, it is never the state of a newer block, or one would flash up.
@@ -84,6 +94,7 @@ export default {
       ctx.touch(pos, 'tripwire')
       await client.place({ ...pos, y: pos.y - 1 }, 1)
       if (!await ctx.until(() => server.hasBlock(pos, 'tripwire'), 1500)) ctx.problem(`the string at ${spot(pos)} was never placed`)
+      await ctx.idle(NEXT_CLICK)
     }
     await taut('put up')
 
@@ -95,7 +106,9 @@ export default {
     await taut('left again')
     notes.push(`stepped on: ${pulls} times a hook was pulled`)
 
-    // Cut with shears nobody hears it, and by hand the hooks are pulled once more.
+    // Cut with shears nobody hears it, and by hand the hooks are pulled once more. The piece that falls down would lie in the string
+    // beside it and pull them again.
+    await server.order('gamerule block_drops false')
     for (const [what, slot, heard] of [['cut with shears', 2, false], ['torn by hand', 8, true]]) {
       await client.select(slot)
       pulls = 0
@@ -110,6 +123,7 @@ export default {
       await client.place({ ...STRING[1], y: STRING[1].y - 1 }, 1)
       await taut(`put up again, after it was ${what}`)
     }
+    await server.order('gamerule block_drops true')
     for (const what of flashed) ctx.problem(`the string was ${what} to the client for a moment`)
     for (const stop of undo) stop()
     await ctx.compare()
@@ -145,6 +159,7 @@ async function mushroom (ctx, { both, stay }) {
   const ms = client.digMs(here)
   await client.dig(here, { ms })
   if (!await ctx.until(() => server.hasBlock(here, 'air'), 1500)) ctx.problem(`the shelf mushroom is still there after a dig of ${ms} ms`)
+  if (!await ctx.until(async () => await server.count('shelf_mushroom') === 2 || (await server.drops()).some(d => d.name === 'shelf_mushroom'), 1500)) ctx.problem('the shelf mushroom that was dug left nothing behind')
   await ctx.idle(500)
   if (!client.block(here)?.air) ctx.problem(`the shelf mushroom is dug, and the client shows ${client.block(here)?.name}`)
   await server.setBlock(post, 'air')
