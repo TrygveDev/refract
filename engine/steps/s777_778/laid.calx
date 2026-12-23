@@ -49,6 +49,15 @@ pub const RINGS: [(f64, f64); 9] = [
 /// little lets the block under it through. So one that a player runs past isn't moved at each of them (`stays`).
 const SLACK: i32 = 2
 
+/// How many displays a client gets at most, whatever the setting allows. With 1,024 those of these games cost a server over 0.1 ms of each tick
+/// for each player who runs through a town of newer blocks (docs/dev/LEGACY_TEXTURES.md, "Displays over a stand-in").
+fn limit_of(client: i32) -> usize {
+    return match client {
+        762 | 774 => 768usize,
+        _ => 1024usize,
+    }
+}
+
 /// What is in a section: each block's place in the order chunk data has them, `(y * 16 + z) * 16 + x`, over 16 bits of its state and 3 of
 /// how many models it has. They are in that order here too.
 pub struct Coated {
@@ -124,6 +133,8 @@ pub struct Laid {
     /// How many it gets at most, and whether they are armor stands.
     most: usize = 0
     stands: bool = false
+    /// How many this client gets at most, whatever the setting allows (`limit_of`).
+    limit: usize = 1024
     /// How often the nearest were looked for.
     turn: i32
     next: i32
@@ -287,14 +298,17 @@ impl Laid {
     }
 
     /// Says which client this is for.
-    pub fn serve(mut self, client: i32) { self.stands = client < DISPLAYS }
+    pub fn serve(mut self, client: i32) {
+        self.stands = client < DISPLAYS
+        self.limit = limit_of(client)
+    }
 
     /// The client has the pack, in which these blocks have a coat. It gets at most `most` displays (`newer_textures_displays`), or half as
     /// many armor stands, each of which costs a game several times as much to draw (docs/dev/LEGACY_TEXTURES.md, "Displays over a
     /// stand-in"). With 0 no block counts as one that has a coat, so nothing is remembered either.
     pub fn dress(mut self, coats: Coats, how: How, most: usize) {
         if most == 0 { return }
-        self.most = if self.stands { most / 2 } else { most }
+        self.most = if self.stands { most / 2 } else { most.min(self.limit) }
         self.coats = coats.copy()
         self.how = how
     }
@@ -578,7 +592,7 @@ fn only_the_nearest_have_one() {
 @test
 fn a_client_gets_as_many_as_allowed() {
     let looks = looks_for(767)
-    for (client, allowed, most) in [(762, MOST, 1024usize), (761, MOST, 512usize), (762, 300usize, 300usize), (761, 300usize, 150usize), (762, 0usize, 0usize), (761, 0usize, 0usize)] {
+    for (client, allowed, most) in [(763, MOST, 1024usize), (762, MOST, 768usize), (774, MOST, 768usize), (761, MOST, 512usize), (762, 300usize, 300usize), (761, 300usize, 150usize), (762, 0usize, 0usize), (761, 0usize, 0usize)] {
         var laid = Laid.new()
         let (state, _) = stairs(dressed((0.5, 64.0, 0.5)))
         laid.serve(client)
