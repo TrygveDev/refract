@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Gets a Calcite server for Linux or Windows x64: the public release $RELEASE, or else $COMMIT built from source.
+# Gets a Calcite server for Linux or Windows, x64 or ARM64: the public release $RELEASE, or else $COMMIT built from source.
 #
 #   get-calcite.sh key         prints the name it has in the cache
 #   get-calcite.sh get <dir>   puts the server and what lies beside it in <dir>
@@ -18,10 +18,16 @@ release="${RELEASE:-}"
 commit="${COMMIT:-}"
 
 case "$(uname -s)" in
-  Linux*) os=linux; asset=calcite-linux-x64.tar.gz ;;
-  MINGW* | MSYS* | CYGWIN*) os=windows; asset=calcite-windows-x64.zip ;;
+  Linux*) os=linux; ext=tar.gz ;;
+  MINGW* | MSYS* | CYGWIN*) os=windows; ext=zip ;;
   *) echo "get-calcite.sh: no Calcite is used on $(uname -s) here" >&2; exit 1 ;;
 esac
+case "$(uname -m)" in
+  x86_64 | amd64) arch=x64 ;;
+  arm64 | aarch64) arch=arm64 ;;
+  *) echo "get-calcite.sh: no Calcite is used on $(uname -m) here" >&2; exit 1 ;;
+esac
+asset="calcite-$os-$arch.$ext"
 
 # GitHub's downloads stand nearly still now and then: 50 MB have taken five minutes. A new try is mostly fast, so give up
 # on one that stays under 1 MB/s for ten seconds, and only let the last one take its time.
@@ -53,8 +59,8 @@ fi
 
 case "$mode" in
   key)
-    if [ -n "$release" ]; then echo "calcite-$os-x64-$release-${sum:0:16}"
-    else echo "calcite-$os-x64-$commit-$calx"; fi
+    if [ -n "$release" ]; then echo "calcite-$os-$arch-$release-${sum:0:16}"
+    else echo "calcite-$os-$arch-$commit-$calx"; fi
     ;;
   get)
     mkdir -p "${2:?usage: get-calcite.sh get <dir>}"
