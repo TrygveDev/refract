@@ -20,7 +20,7 @@ const json = (res, body) => res.writeHead(200, { 'content-type': 'application/js
 const pem = (key, type, name) => `-----BEGIN RSA ${name} KEY-----\n${key.export({ type, format: 'der' }).toString('base64').replace(/.{1,76}/g, '$&\n')}-----END RSA ${name} KEY-----\n`
 
 /**
- * The service for the player `name`. `client` is what the game is started with and `server` what Calcite is.
+ * The service for the player `name`, on `port`, or on a free one with 0. `client` is what the game is started with and `server` what Calcite is.
  * `asked` has the paths they asked for, without what was in the questions.
  */
 export async function startAccount (port, name) {
@@ -82,7 +82,7 @@ export async function startAccount (port, name) {
   })
   server.listen(port, '127.0.0.1')
   await once(server, 'listening')
-  origin = `http://127.0.0.1:${port}`
+  origin = `http://127.0.0.1:${server.address().port}`
   return {
     asked,
     client: { origin, id, token },
