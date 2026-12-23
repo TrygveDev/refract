@@ -4,11 +4,12 @@ Needs Calcite's nightly build of 23 December 2026 or newer. Type update in the c
 
 Fixed
 - Thrown out or kept out: 1.21.2 to 26.2 by a brewing stand, 1.20.3 and 1.20.4 by explosions, 1.9 to 1.11.2 by a chest with a name, 1.20.5 to 26.3 by data packs with newer content, 1.12 to 1.20.4 by some items from a saved hotbar.
+- Mobs brought from far away by a command or plugin are there up to 1.21.1.
 - Explosions up to 1.14.4, thunder up to 1.16.5 and many mobs' voices are heard.
 - Stacks no longer jump back on a slow connection, and players walk through small blocks.
 
 New
-- {{DIRBLOCKS}}
+- Most newer blocks near a player show as themselves from 1.9 on, with the resource pack your server makes: 664 of 863 on 1.12.2, 461 of 548 on 1.16.5, 229 of 251 on 1.21.1.
 - Newer sounds on 1.9 and newer, from the second join. newer_sounds = false turns them off.
 - Runs on Linux ARM64, and on processors without AVX2 with Calcite's Legacy build.
 - Your own resource pack and the newer textures together on 1.20.2 and older too, up to 25 MB.

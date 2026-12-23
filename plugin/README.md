@@ -53,7 +53,7 @@ How much of 26.4.1 they see or hear as itself, once they said yes to the pack:
 <!-- End of the table of versions. -->
 
 **Red means that much looks different, not that it doesn't work.** From 1.9 to 1.13.2 the pack shows [nearly every newer item](../docs/ITEMS.md#with-the-pack-on-19-to-1132), but
-a block or food is an older one while the player holds it. Up to 1.12.2 it shows some fifty newer blocks. Players who say no to it get the closest old one everywhere, and the same mobs.
+a block or food is an older one while the player holds it. Most newer blocks show as themselves from 1.9 on, many of them only [up to 32 blocks away](#newer-textures); on 1.8 it is about sixty. Players who say no to it get the closest old one everywhere, and the same mobs.
 
 What becomes what: [items](../docs/ITEMS.md), [blocks](../docs/BLOCK_LOOKS.md), [mobs](../docs/ENTITIES.md), [sounds](../docs/SOUNDS.md), [windows](../docs/WINDOWS.md), and [how each block acts](../docs/BLOCKS.md).
 Every single version, how each number is counted, and what was played in Mojang's own game: [compatibility](../docs/COMPATIBILITY.md). It is about the newest code, which can be a little ahead of the last release.
@@ -114,7 +114,7 @@ Players get the pack from your server, on the address and port they play on.
 - What the server sends waits for the answer, 30 seconds at most.
 - The game remembers a no for your server, for every later pack too. The player changes it by editing the server in their list.
 - From 1.9 on, many newer blocks, such as stairs, doors and signs, are drawn with something Refract lays over them: displays, or on 1.9 to
-  1.19.3 armor stands nobody sees. Only the nearest get one. If players with weak computers find a town of such blocks slow, lower
+  1.19.3 armor stands nobody sees. Only the nearest get one, up to 32 blocks away, and the others look like the closest old block. If players with weak computers find a town of such blocks slow, lower
   `newer_textures_displays` in [the settings](#settings), or set it to 0.
 - They cost your server time too, most of all for players on 1.12.2: 0.17 ms of each tick for each of them, measured with twenty who kept running through a dense town of such
   blocks. That is a little over 3 ms for all twenty, and a tick has 50. It was 0.1 ms for a player on 1.9.4 and 0.02 on 1.13.2. If your server is short of time and many play on 1.12.2, lower
@@ -237,6 +237,7 @@ Know this before you set them up:
   or two there that say `Plugin refract ran over its time budget`: Refract then takes that step again, in smaller ones, and goes on.
 - **If your server has [a resource pack of its own](#a-resource-pack-of-your-own)**, players on 1.14.4 may wait most of a minute for the newer textures the first time, or not get them on that visit.
   They see the usual stand-ins until then.
+- **A chest full of full shulker boxes**, opened with an inventory full of them, can cost a player on 1.11.2 or 1.12.2 the connection. They can join again.
 - **If your server can't reach Mojang**, set `newer_textures_source` to another address for Minecraft's client file, or leave it: players see
   the old blocks and items.
 - **If a player on an older version is thrown out** and the log says `Plugin refract ran over its time budget in net: ran past its 20 ms budget`,

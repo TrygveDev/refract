@@ -21,7 +21,7 @@ Your world and settings stay as they are, and there is nothing you have to set. 
 
 ### New
 
-- **Newer blocks as themselves**, with the resource pack your server makes: {{BLOCKS}} of 26.4.1's blocks. [Every block](https://github.com/TrygveDev/refract/blob/v0.3.0/docs/BLOCK_LOOKS.md).
+- **Newer blocks as themselves**, with the resource pack your server makes: 1.9.4 shows 717 of the 933 blocks it lacks, 1.12.2 664 of 863, 1.13.2 605 of 713, 1.16.5 461 of 548 and 1.21.1 229 of 251. In 0.2.0 none below 1.14 had its own look, and it was 212 on 1.16.5 and 69 on 1.21.1. Many of them, such as stairs, doors, signs and copper, show up to 32 blocks away, for the nearest few hundred. The rest are the closest older block. [Every block](https://github.com/TrygveDev/refract/blob/v0.3.0/docs/BLOCK_LOOKS.md).
 - **Newer items as themselves**: all of them on 1.14 and newer, and 98 % on 1.9 to 1.13.2, where a block or food is an older one while the player holds it.
 - **Newer sounds** on 1.9 to 26.3, with Minecraft's own recordings, from the second time a player joins. It is a download of up to 5 MB, once. `newer_sounds = false` turns it off.
 - **Linux ARM64**, and **processors without AVX2** with Calcite's Legacy build. One file has it all. ARM64 is by [Ayinaki](https://github.com/Ayinaki).
@@ -38,7 +38,7 @@ Your world and settings stay as they are, and there is nothing you have to set. 
 - **Small blocks**, such as a lantern shown as a torch: players walk through them, and are no longer put back.
 - **Blocks the server didn't allow**, such as water, doors and chests, no longer stay in sight up to 1.20.4.
 - **Holograms and figures of other plugins** up to 1.19.3 are whole.
-- **Mobs a plugin or command brings from far away** are there up to 1.21.1.
+- **Mobs a plugin or command brings from far away** are there on 1.8 to 1.21.1, and so is whoever rides them. In 0.2.0 most of them couldn't be seen.
 - **Leaf litter** on 1.19 to 1.19.3 can be clicked.
 - **1.8 on a busy server**: a player who came back could wait a minute for the world. In our tests it is about a second now, and was 3.6 at most with 50 players.
 
@@ -53,7 +53,9 @@ Your world and settings stay as they are, and there is nothing you have to set. 
 ### What doesn't work yet
 
 - **Many older players are heavy.** 50 on a mix of versions, who built and flew all the time, cost 53 ms of each tick on GitHub's small machine. A tick has 50 ms in all, so it ran slowly. 100 were never tried.
-- **1.8 to 1.12.2 still look furthest from the real thing**: {{OLDEST}} Newer mobs are the closest old one on every version.
+- **1.8 to 1.12.2 still look furthest from the real thing**: on 1.8 about a third of 26.4.1's blocks and items look like themselves, and on 1.9 to 1.12.2 a newer block or food is an older one while the player holds it. Newer mobs are the closest old one on every version.
+- **Many players on 1.12.2** cost more with the newer blocks: up to 0.17 ms of each tick for each of them in a town full of such blocks. `newer_textures_displays = 0` in [the settings](https://github.com/TrygveDev/refract/blob/v0.3.0/plugin/README.md#settings) saves that, and then everybody sees the closest older blocks there.
+- **A chest full of full shulker boxes**, opened with an inventory full of them, can cost a player on 1.11.2 or 1.12.2 the connection on a slow server. They can join again.
 - **Once in a long while** a call of Refract's takes longer than Calcite allows on a busy server, and one player loses the connection. It happened 13 times in 268 million calls. They can join again.
 - After a `restart` players on older versions have to join again. Calcite has mended that right after its build of 23 December, so a newer one should keep them on Linux. We haven't tried it with a nightly build.
 - 1.16.5 and older see 256 of the world's 384 blocks of height.
