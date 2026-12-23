@@ -27,6 +27,9 @@ pub const OMINOUS_ITEM_SPAWNER_766: i32 = 61
 pub struct Synced {
     pub names: List<String>
     pub field: Writer
+    /// The trim patterns among them whose template 1.20.4 lacks, and those whose template only 1.19.4 lacks. A game isn't told of them.
+    pub unmade: List<String>
+    pub unmade_762: List<String>
 }
 
 pub struct Store {
@@ -109,6 +112,13 @@ impl Store {
             return none
         }
         return some(reg.names[usize.wrap(id)].copy())
+    }
+
+    /// Whether the client is told of the trim pattern `pattern`. A game logs an error for one it doesn't know, for each piece of
+    /// armor in every frame (`ArmorTrim.getTrim`, 1.19.4 to 1.20.4 jars).
+    pub fn knows_trim(self, pattern: String) -> bool {
+        let reg = self.registries.find("minecraft:trim_pattern") else return true
+        return not reg.unmade.contains(pattern) and (self.client != 762 or not reg.unmade_762.contains(pattern))
     }
 
     /// The index of entry `entry` in registry `name`, or none.
