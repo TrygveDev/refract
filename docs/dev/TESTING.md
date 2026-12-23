@@ -91,6 +91,8 @@ When the copy doesn't compile, all of them run one by one.
 
 **A Node test that opens a file `reach.js` doesn't know it for is red here too**, as in [`ci`](#what-a-change-reaches), with what to do about it. The check compares what the test opened with what its result is shared by.
 
+**A check that hangs is ended.** One that says nothing for ten minutes counts as failed, and a file of Node tests ends three seconds after its last test, also when one that failed has left a connection open (`lib/ends.js`, here and in `ci`). Until 23 December such a file never ended, and one check stood still for 85 minutes.
+
 **A Node test that fails runs once more.** A few count on an answer within a second, which a full machine doesn't always give. When it passes the second time, the check goes on and prints what it said the first time, so that somebody mends it. `ci` runs each once.
 
 **A sweep whose answers are the same doesn't run again** (`lib/calls.js`, `lib/again.js`). A sweep reads files and what `tools/xlate` puts out, and nothing else, and most of its time goes into reading that. So when one passes, what it asked the
@@ -937,6 +939,7 @@ with the thirteen stages from `storage` on.
 | `signs` | A minecart with TNT on a powered rail is lit, and the client hears of it by the number its own game knows, so that the cart flashes. A nautilus is fed a pufferfish, and the client shows hearts or smoke, also where the nautilus is a squid. |
 | `husbandry` | Twenty newer mobs are fed, caught in a bucket, milked, saddled, dressed, sheared and hit, on every version by the mob it shows for them, and the server does what it does for a player of its own version. Over each that falls in love the client shows hearts. What the game takes for food, such as wheat for a strider shown as a cow, is still in the hand. |
 | `by-hand` | An armor stand is dressed with a helmet, a chestplate and a sword, loses the helmet to a click on its head, and falls after two hits. A compass goes into an item frame, is turned, and comes out before the frame does. A cow is put on a lead, tied to a fence and let go, and gets a name from a tag. Each click has the place on the thing it hit, as that version's own client sends it. |
+| `writing-signs` | The player puts down an oak and a cherry sign, writes four lines, clicks it and writes four others, dyes it and waxes it. The editor opens each time but after the wax, and what was written is on the server and comes back. |
 | `there-and-back` | The player is teleported 400 blocks away and back, for 50 ms to 1.5 s each time, with six cows at both places. The cows are there again each time, and so is another player who goes away and comes back. Up to 1.13.2 no mob comes before the chunk it is in (`engine/early.calx`), and no chunk with a mob in it comes twice. The report has how many the server sent early on newer versions. |
 | `mounts` | Horse, camel, pig, strider, boat, raft, minecart, happy ghast and nautilus: got on with a right click, ridden ahead by that version's own rules, and got off with the sneak key. The distance is the one the game's formulas give, and server and client have the mount in the same place. On 1.8 a horse and a camel also go where the player looks, the horse jumps as high as its jump strength says, and the camel dashes. Where the server moves the mount, the row says how long after the key the client sees it move. |
 | `long-ride` | Only when asked for (`--stages long-ride`), as it takes over a minute. A player rides on with one key held for longer than the server's idle limit, on a mount the server moves: a horse on 1.8, a strider on newer games. They are still there after it. |
@@ -1333,6 +1336,22 @@ The gallery additionally checks the expected ghast model, spikes and pillars,
 all dynamic biome names and selected substitutions in fixed biome registries.
 These tests do not compare pixels or collision boxes.
 
+#### What a game takes for granted
+
+A packet can be read without a fault and still be about something the client doesn't have. Until December 2026 a brewing stand told clients of 26.2 and
+older of a third and a fourth number, where their window has two: the game took them out of a list and failed. The bots took any number.
+What a failure costs depends on the game. From 1.21.2 on it closes the connection. Up to 1.21.1 the packet is lost and the player stays: 1.20.5 to 1.21.1 would leave only if the
+server's login asked for it (`strictErrorHandling`), and Refract says no. Read in the code of each game from 1.14 on, and *seen* on 26.2 and 1.21.1.
+
+`lib/strict-state.js` remembers what a client was told, by the rules of Mojang's own, and every bot fails with "something the
+game fails on" when
+
+- a window gets a stack or a number for a place it lacks,
+- an entity gets a value of another kind than it keeps there, or one past its last,
+- something that isn't alive swings, picks something up or has attributes,
+- a boss bar or a waypoint changes that isn't there,
+- an objective is made twice, or a player leaves a team without being on it.
+
 ## Every item
 
 `item-table.js` sends every item of 26.4.1 to every older client and back, through the whole chain in both
@@ -1394,8 +1413,8 @@ node tests/harness/bin/entities.js build/xlate --json build/entities.json
 
 [docs/ENTITIES.md](../ENTITIES.md) is the result: what each entity is shown as, whether the stand-in has its size, whether it gets
 the real name, and which looks and behaviour are lost. The check fails when the page no longer fits what the engine does, and
-when a client would get data at an index or of a type its own entity doesn't have. A wrong type throws it out, and from
-1.20.5 on so does an index too many. The few such cases that are right are in `KNOWN` in `lib/entity-looks.js`, each with its reason.
+when a client would get data at an index or of a type its own entity doesn't have. The game fails on both, and from 1.21.2 on
+that ends the connection ([why](#what-a-game-takes-for-granted)). The few such cases that are right are in `KNOWN` in `lib/entity-looks.js`, each with its reason.
 
 `lib/entity-looks.js` also says what each field shows a player. A new version's field in neither of its lists stops the
 script until it gets a place. A change that is meant to change a stand-in runs the script and commits the page.
@@ -1412,6 +1431,10 @@ reads what arrives by that game's own list.
 node tests/harness/bin/sounds.js build/xlate            # writes docs/SOUNDS.md
 node tests/harness/bin/sounds.js build/xlate --check    # what CI runs
 ```
+
+It also fails for a mob that an older game hears nothing of, or only the thump of anybody who is hurt (`voiceless` in `tests/harness/lib/sound-table.js`, with the few that are
+left so on purpose). Until 23 December 2026 that was half of the cows, pigs, chickens and cats, six of the seven kinds of wolf, and most of the young. `tests/harness/scenes/voices.json`
+has Mojang's own games play one of each.
 
 [docs/SOUNDS.md](../SOUNDS.md) is the result. The check fails when the page is out of date, when a client hears something else, or
 nothing, for a sound whose recordings it has, when it is told a sound it doesn't know, and when it hears the click of a button for
