@@ -13,7 +13,7 @@ import { meeting, shared } from '../lib/real-client/several.js'
 import { PICTURE, galleryOf, pictures, spot } from '../lib/real-client/gallery.js'
 import { startGate } from '../lib/real-client/gate.js'
 import { asksWhatIsHeard, byMark, hears, judgeOf, playedIn } from '../lib/real-client/heard.js'
-import { errors, newTroubles, rawKeys, shape, troubles, withoutUnread, inWords, withoutSoundEngine } from '../lib/real-client/logs.js'
+import { errors, newTroubles, rawKeys, shape, troubles, withoutUnread, inWords, withoutLateItems, withoutSoundEngine } from '../lib/real-client/logs.js'
 import { outcome, table } from '../lib/real-client/table.js'
 import { expected, itemsOf, ownPack } from '../lib/real-client/packs.js'
 import { aim, fromMiddle, makePlayer, slotPoint } from '../lib/real-client/player.js'
@@ -143,6 +143,20 @@ test('what the sound engine says by itself at a change of world is let through, 
   }
 })
 
+test('an item drawn a frame before the game knows what it is is let through, and one that waits longer is not', () => {
+  const said = id => `[14:00:00] [Client thread/ERROR]: Item entity ${id} has no item?!`
+  const other = '[14:00:01] [Client thread/ERROR]: Something else'
+  assert.deepEqual(withoutLateItems([said(834), other, said(834)], '1.9.4'), { kept: [other], late: 1 })
+  // A version that hasn't said it on Mojang's own server.
+  assert.deepEqual(withoutLateItems([said(834)], '1.12.2'), { kept: [said(834)], late: 1 })
+  // Two frames or more, and never told what it is.
+  const never = Array(4).fill(said(5))
+  assert.deepEqual(withoutLateItems([...never, said(834)], '1.9.4'), { kept: never, late: 1 })
+  // Too many of them to be chance.
+  assert.deepEqual(withoutLateItems([said(1), said(2)], '1.9.4').kept, [])
+  assert.deepEqual(withoutLateItems([said(1), said(2), said(3)], '1.9.4'), { kept: [said(1), said(2), said(3)], late: 3 })
+})
+
 test('a visit with nothing wrong but a line of the sound engine says where that was seen without Refract', () => {
   const line = '[13:59:49] [Sound engine/ERROR]: Stop: Invalid name parameter.'
   const judge = (lines, version) => {
@@ -172,10 +186,13 @@ test('a packet left over when the player is gone is no error, and one in the gam
     '\tat java.util.concurrent.FutureTask.report(FutureTask.java:122) ~[?:1.8.0_202]',
     'Caused by: java.lang.NullPointerException', '\tat bcy.a(SourceFile:444) ~[1.8.9.jar:?]', '\t... 3 more']
   const other = '[12:01:03] [Client thread/ERROR]: Something else'
-  const lines = [...task(1), ...task(2), ...task(3), other, '[12:01:09] [Client thread/INFO]: Connecting to 127.0.0.1, 31001']
-  // The player left after the first.
-  const left = withoutUnread(lines, [[6, 19]])
-  assert.deepEqual(errors(troubles(left)).map(t => [t.text, t.count]), [['Error executing task', 1], ['Something else', 1]])
+  const again = '[12:01:05] [Client thread/INFO]: Connecting to 127.0.0.1, 31001'
+  const lines = [...task(1), ...task(2), ...task(3), other, again, ...task(6)]
+  const said = lines => errors(troubles(lines)).map(t => [t.text, t.count])
+  // The player left after the first and joined again before the last.
+  assert.deepEqual(said(withoutUnread(lines, [6])), [['Error executing task', 2], ['Something else', 1]])
+  // One that doesn't join again is gone to the end.
+  assert.deepEqual(said(withoutUnread(lines, [6, 20])), [['Error executing task', 1], ['Something else', 1]])
   assert.deepEqual(withoutUnread(lines, []), lines)
 })
 
@@ -188,6 +205,14 @@ test('only a server whose settings say so offers 1.8 a pack', () => {
 test('a server with a pack of its own hands out one of both where the game holds only one', () => {
   for (const version of ['1.8.9', '1.12.2', '1.16.5', '1.20.2']) assert.deepEqual(expected(version, 'own'), { early: 1, late: 0, unasked: 0, fetched: 1, own: 0 }, version)
   for (const version of ['1.20.4', '1.21.4']) assert.deepEqual(expected(version, 'own'), { early: 1, late: 0, unasked: 0, fetched: 1, own: 1 }, version)
+})
+
+test('the newer sounds come in the one pack a game holds, or beside it with the same question', () => {
+  for (const version of ['1.9.4', '1.16.5', '1.20.2']) assert.deepEqual(expected(version, 'sounds'), { early: 0, late: 1, unasked: 0, fetched: 1 }, version)
+  for (const version of ['1.20.4', '26.2']) assert.deepEqual(expected(version, 'sounds'), { early: 0, late: 1, unasked: 0, fetched: 2 }, version)
+  // 1.8 gets none, and the newest needs none.
+  assert.equal(expected('1.8.9', 'sounds').fetched, 1)
+  assert.equal(expected('26.4.1', 'sounds').fetched, 0)
 })
 
 test("the server's own pack is written as each game reads it", () => {
