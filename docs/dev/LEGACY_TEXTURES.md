@@ -525,8 +525,12 @@ can happen on a busy machine, however little the call does. Nothing the call did
 for 3 looks, or 10 while something is fetched or served, it asks for that answer again, and the same step is taken again with a quarter of the work. Everything
 made before stays. An answer that comes twice is used once, because its number is no longer the one that is waited for.
 
-**That can't switch Refract off.** Calcite does it after five faults within 60 seconds. There are at most two new tries in 60 looks, so three faults. A step that is lost six more times in a row
-ends the chain with a line in the log, and the next start of the server tries again. A server nobody has joined stops its tasks after a minute (`pause-when-empty-seconds`), the one that looks
+**That can't switch Refract off** (`engine/textures/turns.calx`, `plugin/turns.calx`). Calcite does it after five faults within 60 seconds, and four tasks can be at work at once: these packs, the joined ones, the look into the server's own pack and the
+newer sounds. So they share three turns. A step takes one before it is asked for and gives it back in the call that brings its answer. If Calcite cuts that call off, the giving back hasn't happened either. A lost one keeps its turn for a minute more, a minute and a half if it was a fetch. As long as three are out nothing new is asked for, by any
+of them, and each goes on by itself once one is free. So however slow the machine is, no more than three of their calls are lost in a minute, and two of the five faults are left for the rest of the plugin.
+Counting only what was lost wouldn't do, since that shows seconds later, when the others have long lost theirs. A hot restart keeps the turns, and a plugin whose turns are gone begins as if three had just been lost.
+A wait for a turn is no failed try. A step that is lost six more times in a row
+ends the chain with a line in the log, and the next start of the server tries again. A slow server can take some minutes longer for its packs that way, and until they are there players see the stand-ins. A server nobody has joined stops its tasks after a minute (`pause-when-empty-seconds`), the one that looks
 too. Then a lost step waits until somebody joins.
 
 **What fills a step.** What the packs are made of, 1400 KB, is in 19 pieces of at most 86 KB, each a file. In every pack the files lie in the same order as in the pieces, so a step
@@ -821,7 +825,7 @@ If the server's pack has changed, the joined one is made again and the old one d
 3. Behind them go those of Refract's files that the server's pack doesn't have, then the server's list, a piece at a time and as it is, then the lines of Refract's files.
 
 A piece is asked of the server's web server as that part of the file and stays in the folder, so each byte of the files is fetched once, for all versions together and across restarts. A step that gets no answer, because Calcite dropped a call that took too long or the web server didn't
-reply, is taken again, as with Refract's own packs ([how it works](#how-it-works)): two of them within a minute at most, because Calcite turns a plugin off after five faults in that time. If one stays without an answer
+reply, is taken again, as with Refract's own packs and out of the same three turns ([how it works](#how-it-works)), after 10 seconds, then 20, 40 and 60. If one stays without an answer
 after four more tries, the players get the server's pack alone until the next start.
 A web server that can't hand out part of a file gives all of it to each piece, so there only a pack up to 1 MB is taken.
 
@@ -860,9 +864,9 @@ noise first, a disc last), and a second recording of the same sound is worth les
 | 1.9 to 1.20.2 | one pack | Such a game holds one. Refract's, with the sounds behind the textures. If its download fails, the one without the sounds is offered |
 
 **Making one** (`engine/textures/gathering.calx`, and `plugin/sounds.calx` for what it needs of Calcite). The first player who could use a pack has it made: 40 to 640
-recordings, each a file of its own at `resources.download.minecraft.net`, 8 at a time at most. Each is checked against its SHA-1 and goes behind the ones before in the
+recordings, each a file of its own at `resources.download.minecraft.net`, two at a time at most, so one of the three turns is left for a pack somebody waits for. Each is checked against its SHA-1 and goes behind the ones before in the
 file, then the list of sounds, then the zip's own list. Calcite gives all calls of a plugin in one tick 10 ms together, and what a call over that did has not happened, so what is remembered
-says which answers are still to come, and one that stays away is asked for again. On our machine a pack is there three seconds after the player. It stays in `textures/sounds`, and the next start only checks and serves it.
+says which answers are still to come, and one that stays away is asked for again. On our machine a pack is there 10 to 16 seconds after the player. With 8 at a time it was three, but then a slow server could lose more than three calls in a minute. It stays in `textures/sounds`, and the next start only checks and serves it.
 
 **What a player is told.** Once the game says it has the pack, a sound the pack has goes out as `refract:block.deepslate.step` instead of its stand-in (`textures.sounds`, `types/sound.calx`), at
 once after the answer and never before. A no, a failed download or another plugin's pack in its place leaves everything as it was.
