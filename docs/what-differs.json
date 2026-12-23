@@ -5,6 +5,8 @@
   {"up_to": "26.3", "from": "1.9", "what": "with Refract 0.2.0 the pack has no newer sounds, and the closest old ones play", "how": "measured"},
   {"up_to": "1.21.10", "what": "the game doesn't show a spear being charged", "how": "read in code", "readme": true},
   {"up_to": "1.21.10", "what": "a nautilus opens its window only with the sneak key held", "how": "measured"},
+  {"up_to": "1.21.8", "what": "the line below a mannequin's name doesn't show", "how": "read in code"},
+  {"up_to": "1.21.8", "what": "with Refract 0.2.0 a mannequin is an armor stand", "how": "measured"},
   {"up_to": "1.21.5", "what": "a dialog the server opens is a question in the chat, with words to click", "how": "measured"},
   {"up_to": "1.21.5", "what": "with Refract 0.2.0 a dialog the server opens doesn't show", "how": "measured"},
   {"up_to": "1.21.3", "what": "in creative, picking a newer block can give another one", "how": "read in code"},
