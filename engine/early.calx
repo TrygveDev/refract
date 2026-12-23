@@ -178,7 +178,7 @@ impl Early {
 
     /// The body of the server's packet `id` if it goes on now, whole or without the mobs the client doesn't know yet.
     pub fn keep(self, a: mut Arrivals, id: i32, body: own List<u8>) -> List<u8>? {
-        if a.mobs.is_empty() and not self.watched().contains(id) { return some(body) }
+        if a.mobs.is_empty() and id != self.chunk and id != self.unload and id != self.login and id != self.respawn and id != self.spawn { return some(body) }
         var r = Reader.new(body)
         // A packet that can't be read is reported by the step that reads it.
         let fate = match self.fate(mut a, id, mut r) {
