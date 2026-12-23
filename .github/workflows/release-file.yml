@@ -75,7 +75,7 @@ jobs:
           bash plugin/get-sdk.sh
           cd plugin
           calx build --plugin --plugin-interrupt --release --cpu x86-64-v2 refract_plugin.calx
-          mkdir library && mv refract_plugin.dll library/windows-x64.dll
+          mkdir -p library/symbols && mv refract_plugin.dll library/windows-x64.dll && mv refract_plugin.pdb library/symbols/
           git rev-parse HEAD > library/commit
       - uses: actions/upload-artifact@v4
         with:
@@ -108,10 +108,12 @@ jobs:
           bash plugin/get-sdk.sh
           cd plugin
           calx build --plugin --plugin-interrupt --release refract_plugin.calx
-          mkdir library
+          mkdir -p library/symbols
           lib=refract_plugin.so
           [ -f "$lib" ] || lib=librefract_plugin.so
-          mv "$lib" library/linux-arm64.so
+          mv "$lib" library/symbols/linux-arm64.so
+          # Without debug information, as plugin/build.sh does for x64.
+          strip --strip-all -o library/linux-arm64.so library/symbols/linux-arm64.so
           git rev-parse HEAD > library/commit
       - uses: actions/upload-artifact@v4
         with:
@@ -147,6 +149,7 @@ jobs:
       - name: Pack it with the Windows and Linux ARM64 libraries
         env:
           GH_TOKEN: ${{ github.token }}
+          REFRACT_SYMBOLS: ${{ github.workspace }}/symbols
         run: |
           bash workflow/.github/scripts/wait-for-artifact.sh windows-library "$RUNNER_TEMP/library" "Windows library"
           bash workflow/.github/scripts/wait-for-artifact.sh linux-arm64-library "$RUNNER_TEMP/library-arm64" "Linux ARM64 library"
@@ -156,6 +159,7 @@ jobs:
           # Calx has compiled everything by now, so this mostly packs.
           CALCITE="$GITHUB_WORKSPACE/calcite-bin/calcite" bash plugin/build.sh "$RUNNER_TEMP/library/windows-x64.dll" "$RUNNER_TEMP/library-arm64/linux-arm64.so"
           mkdir release && cp build/plugin/refract.calcite release/
+          cp "$RUNNER_TEMP"/library/symbols/* "$RUNNER_TEMP"/library-arm64/symbols/* symbols/
           (cd release && sha256sum refract.calcite > SHA256SUMS)
       - name: Look at what is in it
         run: |
@@ -182,12 +186,21 @@ jobs:
             echo "Refract $(sed -n 's/^version = "\(.*\)"/\1/p' plugin.toml), commit $COMMIT, plugin API $(sed -n 's/^api_version = "\(.*\)"/\1/p' plugin.toml)"
             echo "SHA-256 $(cut -d' ' -f1 "$GITHUB_WORKSPACE/release/SHA256SUMS"), $(stat -c %s "$GITHUB_WORKSPACE/release/refract.calcite") bytes"
           } | tee "$GITHUB_WORKSPACE/release/BUILD.txt" >> "$GITHUB_STEP_SUMMARY"
+          size="$(stat -c %s "$GITHUB_WORKSPACE/release/refract.calcite")"
+          [ "$size" -le 16777216 ] || echo "::warning::the file has $size bytes, and the plugin directory's MCP takes 16777216 at most (docs/dev/BUILDING.md)"
       - uses: actions/upload-artifact@v4
         with:
           name: refract-release
           path: release
           if-no-files-found: error
           retention-days: 30
+      # The libraries' debug information, which the file leaves out: what a crash says is read with it.
+      - uses: actions/upload-artifact@v4
+        with:
+          name: refract-symbols
+          path: symbols
+          if-no-files-found: error
+          retention-days: 90
 
   plan:
     name: Plan

@@ -51,6 +51,13 @@ if [ "$arch" = x64 ]; then level=(--cpu x86-64-v2); fi
 (cd "$here" && calx build --plugin --plugin-interrupt --release ${level[@]+"${level[@]}"} refract_plugin.calx)
 lib="$here/refract_plugin.$ext"
 if [ ! -f "$lib" ]; then lib="$here/librefract_plugin.$ext"; fi
+# A release leaves out a Linux library's debug information, 1.9 MB of the packed file that no server loads, and keeps the
+# library as it was built in $REFRACT_SYMBOLS (docs/dev/BUILDING.md, "How large the file is").
+if [ -n "${REFRACT_SYMBOLS:-}" ] && [ "$os" = linux ]; then
+  mkdir -p "$REFRACT_SYMBOLS"
+  cp "$lib" "$REFRACT_SYMBOLS/$os-$arch.$ext"
+  strip --strip-all "$lib"
+fi
 mv "$lib" "$stage/native/$os-$arch.$ext"
 rm -f "$here/refract_plugin.h" "$here/refract_plugin.lib" "$here/refract_plugin.pdb" "$here/refract_plugin.exp"
 # Optionally bundle other platforms built from this exact source revision.
