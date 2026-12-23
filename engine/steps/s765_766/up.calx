@@ -196,8 +196,9 @@ fn components(s: Store, tag: own LinkedMap<String, Tag>, p: mut Patch, depth: i3
         }
         if let Tag.List(lines) = display.remove(String("Lore")) ?? Tag.End {
             var w = Writer.new()
-            w.varint(i32.wrap(lines.len().min(MAX_LINES)))
-            for line in lines.iter().take(MAX_LINES) {
+            let most = lines.len().min(MAX_LINES)
+            w.varint(i32.wrap(most))
+            for line in lines[..most] {
                 let text = line.as_str() ?? String("")
                 write(mut w, Form.Nameless, some(text_tag(text)))
             }
@@ -381,8 +382,9 @@ fn components(s: Store, tag: own LinkedMap<String, Tag>, p: mut Patch, depth: i3
         if let Tag.List(l) = field(f, "Explosions") ?? Tag.End {
             list = l
         }
-        w.varint(i32.wrap(list.len().min(MAX_EXPLOSIONS)))
-        for e in list.iter().take(MAX_EXPLOSIONS) {
+        let most = list.len().min(MAX_EXPLOSIONS)
+        w.varint(i32.wrap(most))
+        for e in list[..most] {
             if let Tag.Compound(c) = e {
                 explosion(mut w, c)
             } else {
@@ -521,8 +523,9 @@ fn books(rest: mut LinkedMap<String, Tag>, p: mut Patch) ! Error {
         return
     }
     var w = Writer.new()
-    w.varint(i32.wrap(list.len().min(MAX_PAGES)))
-    for (i, page) in list.iter().take(MAX_PAGES).enumerate() {
+    let most = list.len().min(MAX_PAGES)
+    w.varint(i32.wrap(most))
+    for (i, page) in list[..most].enumerate() {
         w.string(first(page.as_str() ?? String(""), MAX_PAGE), MAX_STRING)
         if let f = filters.find("{i}") {
             w.present(true)
@@ -597,10 +600,10 @@ fn profile(w: mut Writer, t: Tag) {
         w.varint(0)
         return
     }
-    let name = text_in(m, "Name") ?? String(" ")
-    let known = is_player_name(name)
+    let owner = text_in(m, "Name") ?? String(" ")
+    let known = is_player_name(owner)
     w.present(known)
-    if known { w.string(name, MAX_STRING) }
+    if known { w.string(owner, MAX_STRING) }
     let real: Tag? = if has_made_id(m) { none } else { field(m, "Id") }
     if let Tag.IntArray(id) = real ?? Tag.End {
         w.present(true)
@@ -746,12 +749,25 @@ fn at_least_0(value: i32) -> i32 {
 
 // The first `most` letters of `text`, as Java counts them.
 fn first(text: String, most: usize) -> String {
-    return if text.utf16_len() <= most { text.copy() } else { text.utf16_prefix(most) }
+    if text.utf16_len() <= most { return text.copy() }
+    var out = String()
+    var left = most
+    for ch in text.runes() {
+        let units = if u32(ch) > 0xffff { 2usize } else { 1usize }
+        if units > left { break }
+        left -= units
+        out.push(ch)
+    }
+    return out
 }
 
 // Whether a player can have this name (`StringUtil.isValidPlayerName`). A head of anyone else has only its skin.
 fn is_player_name(name: String) -> bool {
-    return name.utf16_len() <= MAX_PLAYER_NAME and not name.to_bytes().iter().any(|b| b <= 32u8 or b >= 127u8)
+    if name.utf16_len() > MAX_PLAYER_NAME { return false }
+    for b in name.to_bytes() {
+        if b <= 32u8 or b >= 127u8 { return false }
+    }
+    return true
 }
 
 fn int_or(t: Tag?, default: i32) -> i32 {
