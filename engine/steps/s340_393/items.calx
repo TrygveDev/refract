@@ -8,7 +8,7 @@ import std.json.{Json, parse}
 import std.nbt.{Tag, parse_snbt}
 import steps.s340_393.legacy.{item_name}
 import steps.s340_393.store.{Store, new_store}
-import types.substitute.{rarity_color, egg_name, has_enchantments, fields_of, json_name, legacy_name, mark, mark_key, stand_in, step_named, unmark, wear_back, wear_down}
+import types.substitute.{rarity_color, egg_name, has_enchantments, fields_of, json_name, legacy_name, mark, mark_key, stand_in, step_named, still_shining, unmark, wear_back, wear_down}
 import wire.{Reader, Writer, from_hex, to_hex}
 
 /// Plain text for old display names and scoreboard fields, bounded in UTF-16.
@@ -79,7 +79,7 @@ fn enchantments(tag: mut Tag, src: str, dst: str, to_old: bool) {
             break
         }
     }
-    _ = tag.insert(String(dst), Tag.List(out))
+    _ = tag.insert(String(dst), Tag.List(if dst == "ench" { still_shining(list, out) } else { out }))
 }
 
 // Use the 1.12 entity names in EntityTag, including the two illagers.
