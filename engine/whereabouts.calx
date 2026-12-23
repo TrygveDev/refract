@@ -1,7 +1,7 @@
 /// Where a mob is after the server has moved it, read from the server's own packets (docs/steps/notes/s777_778.md has their form).
 module whereabouts
 
-import wire.{Reader, WireError}
+import wire.{Reader, WireError, degrees_to_angle}
 
 /// The most places in one packet.
 const MAX_LIST: usize = 65536
@@ -10,6 +10,7 @@ const MAX_LIST: usize = 65536
 pub struct Moves {
     step: i32
     step_and_look: i32
+    look: i32
     pub path: i32
     cart: i32
     teleport: i32
@@ -25,6 +26,7 @@ pub fn moves(packets: List<str>) -> Moves {
     return Moves {
         step: place(packets, "rel_entity_move"),
         step_and_look: place(packets, "entity_move_look"),
+        look: place(packets, "entity_look"),
         path: place(packets, "sync_entity_position"),
         cart: place(packets, "move_minecart"),
         teleport: place(packets, "entity_teleport"),
@@ -79,5 +81,18 @@ impl Moves {
             )
         }
         return to
+    }
+
+    /// The yaw and the pitch, as angles of a byte, that packet `id` gives a mob, or none if it says neither. They are at the end of each packet.
+    pub fn turned(self, id: i32, body: List<u8>) -> (u8, u8)? ! WireError {
+        // How far they are from the end: two angles alone, before whether it is on the ground, and before a minecart's weight.
+        let angles = if id == self.step_and_look { 2usize } else if id == self.look { 3usize } else if id == self.cart { 6usize } else { 0usize }
+        if angles > 0usize { return if body.len() > angles { some((body[body.len() - angles], body[body.len() - angles + 1usize])) } else { none } }
+        // Two floats. Behind them are the head's or which parts are added to what was, and whether it is on the ground.
+        if (id != self.path and id != self.teleport) or body.len() < 13usize { return none }
+        var r = Reader.new(body[body.len() - 13usize..])
+        let (yaw, pitch) = (try r.f32(), try r.f32())
+        if id == self.teleport and (try r.i32()) & 24 != 0 { return none }
+        return some((degrees_to_angle(yaw), degrees_to_angle(pitch)))
     }
 }

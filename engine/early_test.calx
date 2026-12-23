@@ -1,12 +1,14 @@
 /// Mobs that come before their chunk, through the real steps (`early`).
 module early_test
 
+import early.{Arrivals, early}
 import gen.packets.{packet_names}
 import mappings.mobs.{MOBS}
 import pipeline.{Mode, Output, Translator}
 import refract.{atlas}
 import state.{Bound, State}
-import wire.{Reader, Writer}
+import whereabouts.{place}
+import wire.{Reader, WireError, Writer}
 
 const SERVER: i32 = 779
 
@@ -120,12 +122,8 @@ fn a_mob_that_moves_waits_for_the_chunk_it_moves_to() {
         _ = down(mut t, client, "map_chunk", chunk(0, 0))
         // Somebody far away, who is back right after that.
         assert(down(mut t, client, "spawn_entity", spawn(20, 400.0, 400.0)).is_empty())
-        var back = numbers([20, 0])
-        for v in [3.0, 64.0, 3.0] { back.f64(v) }
-        for _ in 0..3 { back.f32(0.0) }
-        back.bool(true)
-        let all = down(mut t, client, "sync_entity_position", back)
-        assert(not all.is_empty() and all[0] == "spawn_entity_living 20" and all.contains("entity_teleport 20"), "{client}: {all}")
+        let all = down(mut t, client, "sync_entity_position", put(20, 3.0, 3.0))
+        assert(not all.is_empty() and all[0] == "spawn_entity_living 20" and not all.contains("entity_teleport 20"), "{client}: {all}")
         // One that walks over the edge, half a block at a time, and one that jumps by 20 blocks.
         assert(down(mut t, client, "spawn_entity", spawn(21, 16.9, 3.0)).is_empty())
         assert(down(mut t, client, "rel_entity_move", walked(21)).is_empty())
@@ -165,6 +163,49 @@ fn a_mob_that_moves_waits_for_the_chunk_it_moves_to() {
     }
 }
 
+// It is there now, and looks west and a little down.
+fn put(mob: i32, x: f64, z: f64) -> Writer {
+    var w = numbers([mob, 0])
+    for v in [x, 65.0, z] { w.f64(v) }
+    for v in [90.0f32, 45.0f32, 90.0f32] { w.f32(v) }
+    w.bool(true)
+    return w
+}
+
+@test
+fn a_mob_that_moved_comes_where_it_is_by_then() ! WireError {
+    let names = packet_names(SERVER, State.Play, Bound.Clientbound)
+    let waits = early(340, SERVER, names)!
+    var a = Arrivals.new()
+    assert(waits.keep(mut a, place(names, "login"), chunk(0, 0).into_bytes()) != none)
+    // Told of far away, then put near here, and from there half a block on.
+    for (name, body) in [("spawn_entity", spawn(20, 400.0, 400.0)), ("entity_look", numbers([20, 9, 0, 1])), ("sync_entity_position", put(20, 3.0, 5.0)), ("rel_entity_move", walked(20)), ("entity_metadata", numbers([20, 255]))] {
+        assert(waits.keep(mut a, place(names, name), body.copy().into_bytes()) == none)
+    }
+    // One that only turned, and one that did nothing.
+    for (name, body) in [("spawn_entity", spawn(21, 4.0, 4.0)), ("entity_look", numbers([21, 9, 0, 1])), ("spawn_entity", spawn(22, 5.0, 5.0))] {
+        assert(waits.keep(mut a, place(names, name), body.copy().into_bytes()) == none)
+    }
+    assert(waits.keep(mut a, place(names, "map_chunk"), chunk(0, 0).into_bytes()) != none)
+    let wanted: List<(i32, f64, f64, f64, u8, u8, usize)> = [(20, 2.5, 65.0, 5.0, 32, 64, 2), (21, 4.0, 64.0, 4.0, 0, 9, 1), (22, 5.0, 64.0, 5.0, 0, 0, 1)]
+    var seen = 0usize
+    while seen < 3usize {
+        let packets = a.next()
+        var r = Reader.new(packets[0].body.copy())
+        let mob = try r.varint()
+        let (_, x, y, z, pitch, yaw, count) = wanted[wanted.position(|w| w.0 == mob)!]
+        try r.skip(16usize)
+        _ = try r.varint()
+        assert(packets[0].id == place(names, "spawn_entity") and packets.len() == count, "{mob}")
+        assert((try r.f64()) == x and (try r.f64()) == y and (try r.f64()) == z, "{mob}")
+        // No speed, then the angles, the head's as it was, and the data.
+        assert((try r.bytes(5usize)) == [0u8, pitch, yaw, 0, 0], "{mob}")
+        assert(r.left() == 0usize)
+        seen += 1
+    }
+    assert(not a.waits())
+}
+
 // Half a block against x.
 fn walked(mob: i32) -> Writer {
     var w = numbers([mob, 1])
@@ -194,15 +235,44 @@ fn a_rider_and_a_mount_wait_for_each_other() {
     for (mount, rider) in [(20, 21), (21, 20)] {
         var t = playing(client)
         assert(down(mut t, client, "spawn_entity", spawn(mount, 3.0, 3.0)).is_empty())
+        let first = down(mut t, client, "map_chunk", chunk(0, 0))
         assert(down(mut t, client, "spawn_entity", spawn(rider, 20.0, 3.0)).is_empty())
         assert(down(mut t, client, "set_passengers", numbers([mount, 1, rider])).is_empty())
-        let first = down(mut t, client, "map_chunk", chunk(0, 0))
         assert(of(first, mount).len() > 0usize and of(first, rider).is_empty() and not first.contains("set_passengers {mount}"), "{first}")
         // Nobody rides it by now, which must not be undone.
         assert(down(mut t, client, "set_passengers", numbers([mount, 0])) == ["set_passengers {mount}"])
         assert(down(mut t, client, "set_passengers", numbers([mount, 1, rider])).is_empty())
         let second = down(mut t, client, "map_chunk", chunk(1, 0))
         assert(of(second, rider).len() > 0usize and second[second.len() - 1usize] == "set_passengers {mount}", "{second}")
+    }
+}
+
+@test
+fn who_rides_comes_with_the_mount() {
+    for client in [47, 340, 404] {
+        let sits = if client == 47 { "attach_entity" } else { "set_passengers" }
+        // The server may tell of either first, and says nothing more of where the rider is. A second one sits on the first.
+        for tells in [[20, 21, 22], [22, 21, 20]] {
+            var t = playing(client)
+            _ = down(mut t, client, "map_chunk", chunk(0, 0))
+            for mob in tells { assert(down(mut t, client, "spawn_entity", spawn(mob, 400.0, 400.0)).is_empty()) }
+            assert(down(mut t, client, "set_passengers", numbers([20, 1, 21])).is_empty())
+            assert(down(mut t, client, "set_passengers", numbers([21, 1, 22])).is_empty())
+            let all = down(mut t, client, "sync_entity_position", put(20, 3.0, 3.0))
+            for mob in 20..23 { assert(all.contains("spawn_entity_living {mob}"), "{client}: {all}") }
+            assert(all.filter(|p| p.starts_with(sits)).len() == 2usize and all[all.len() - 1usize].starts_with(sits), "{client}: {all}")
+        }
+        // Not one that got off before, nor one that rides another.
+        var t = playing(client)
+        _ = down(mut t, client, "map_chunk", chunk(0, 0))
+        for mob in 20..24 { assert(down(mut t, client, "spawn_entity", spawn(mob, 400.0, 400.0)).is_empty()) }
+        assert(down(mut t, client, "set_passengers", numbers([20, 1, 21])).is_empty())
+        assert(down(mut t, client, "set_passengers", numbers([22, 1, 23])).is_empty())
+        assert(down(mut t, client, "set_passengers", numbers([20, 0])).is_empty())
+        let all = down(mut t, client, "sync_entity_position", put(20, 3.0, 3.0))
+        assert(of(all, 20).len() > 0usize and of(all, 21).is_empty() and of(all, 23).is_empty(), "{client}: {all}")
+        // Its own place counts again.
+        assert(down(mut t, client, "sync_entity_position", put(21, 4.0, 4.0)).contains("spawn_entity_living 21"), "{client}")
     }
 }
 
