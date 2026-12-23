@@ -63,11 +63,13 @@ fn gone(x: i32, z: i32) -> Writer {
     return w
 }
 
-fn spawn(mob: i32, x: f64, z: f64) -> Writer {
+fn spawn(mob: i32, x: f64, z: f64) -> Writer { return kind("cow", mob, x, z) }
+
+fn kind(name: str, mob: i32, x: f64, z: f64) -> Writer {
     var w = Writer.new()
     w.varint(mob)
     w.raw([0; 16])
-    w.varint(i32.wrap(MOBS.position(|m| m.0 == "cow")!))
+    w.varint(i32.wrap(MOBS.position(|m| m.0 == name)!))
     w.f64(x)
     w.f64(64.0)
     w.f64(z)
@@ -179,11 +181,11 @@ fn a_mob_that_moved_comes_where_it_is_by_then() ! WireError {
     var a = Arrivals.new()
     assert(waits.keep(mut a, place(names, "login"), chunk(0, 0).into_bytes()) != none)
     // Told of far away, then put near here, and from there half a block on.
-    for (name, body) in [("spawn_entity", spawn(20, 400.0, 400.0)), ("entity_look", numbers([20, 9, 0, 1])), ("sync_entity_position", put(20, 3.0, 5.0)), ("rel_entity_move", walked(20)), ("entity_metadata", numbers([20, 255]))] {
+    for (name, body) in [("spawn_entity", spawn(20, 400.0, 400.0)), ("entity_look", numbers([20, 1, 9, 0])), ("sync_entity_position", put(20, 3.0, 5.0)), ("rel_entity_move", walked(20)), ("entity_metadata", numbers([20, 255]))] {
         assert(waits.keep(mut a, place(names, name), body.copy().into_bytes()) == none)
     }
     // One that only turned, and one that did nothing.
-    for (name, body) in [("spawn_entity", spawn(21, 4.0, 4.0)), ("entity_look", numbers([21, 9, 0, 1])), ("spawn_entity", spawn(22, 5.0, 5.0))] {
+    for (name, body) in [("spawn_entity", spawn(21, 4.0, 4.0)), ("entity_look", numbers([21, 1, 9, 0])), ("spawn_entity", spawn(22, 5.0, 5.0))] {
         assert(waits.keep(mut a, place(names, name), body.copy().into_bytes()) == none)
     }
     assert(waits.keep(mut a, place(names, "map_chunk"), chunk(0, 0).into_bytes()) != none)
@@ -276,6 +278,21 @@ fn who_rides_comes_with_the_mount() {
     }
 }
 
+// The first picture of all, so the server doesn't say which. The end of the bundle says that this was all.
+@test
+fn a_painting_of_the_first_kind_is_complete_when_its_chunk_comes() {
+    for client in [47, 340, 404] {
+        var t = playing(client)
+        for mob in [20, 21] {
+            assert(down(mut t, client, "bundle_delimiter", Writer.new()).is_empty())
+            assert(down(mut t, client, "spawn_entity", kind("painting", mob, 3.0, f64(mob) - 17.0)).is_empty())
+            assert(down(mut t, client, "bundle_delimiter", Writer.new()).is_empty())
+        }
+        let all = down(mut t, client, "map_chunk", chunk(0, 0))
+        for mob in [20, 21] { assert(all.contains("spawn_entity_painting {mob}"), "{client}: {all}") }
+    }
+}
+
 @test
 fn a_crowd_comes_a_few_at_a_time() {
     let client = 340
@@ -304,8 +321,23 @@ fn one_that_waits_too_long_goes_without_its_chunk() {
 }
 
 @test
-fn a_game_that_keeps_them_apart_gets_them_at_once() {
-    for client in [477, 754, 774] {
+fn up_to_1_21_1_one_that_was_put_near_from_far_away_waits_until_then() {
+    for client in [477, 578, 754, 758, 759, 762, 765, 767] {
+        var t = playing(client)
+        let comes = |p: String| p == "spawn_entity_living 20" or p == "spawn_entity 20"
+        _ = down(mut t, client, "map_chunk", chunk(0, 0))
+        assert(down(mut t, client, "spawn_entity", spawn(20, 400.0, 400.0)).is_empty(), "{client}")
+        assert(down(mut t, client, "entity_head_rotation", turned(20, 10)).is_empty(), "{client}")
+        let all = down(mut t, client, "sync_entity_position", put(20, 3.0, 3.0))
+        assert(not all.is_empty() and comes(all[0].copy()) and not all.contains("bundle_delimiter"), "{client}: {all}")
+        // Up to 1.18.2 a painting comes with its picture.
+        if client > 758 { assert(down(mut t, client, "spawn_entity", kind("painting", 21, 400.0, 400.0)) == ["spawn_entity 21"], "{client}") }
+    }
+}
+
+@test
+fn a_game_that_puts_them_there_at_once_gets_them_at_once() {
+    for client in [768, 774] {
         var t = playing(client)
         assert(down(mut t, client, "spawn_entity", spawn(20, 3.0, 3.0)).len() > 0usize, "{client}")
     }

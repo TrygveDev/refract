@@ -85,8 +85,8 @@ impl Moves {
 
     /// The yaw and the pitch, as angles of a byte, that packet `id` gives a mob, or none if it says neither. They are at the end of each packet.
     pub fn turned(self, id: i32, body: List<u8>) -> (u8, u8)? ! WireError {
-        // How far they are from the end: two angles alone, before whether it is on the ground, and before a minecart's weight.
-        let angles = if id == self.step_and_look { 2usize } else if id == self.look { 3usize } else if id == self.cart { 6usize } else { 0usize }
+        // How far they are from the end. A minecart's weight is behind them.
+        let angles = if id == self.step_and_look or id == self.look { 2usize } else if id == self.cart { 6usize } else { 0usize }
         if angles > 0usize { return if body.len() > angles { some((body[body.len() - angles], body[body.len() - angles + 1usize])) } else { none } }
         // Two floats. Behind them are the head's or which parts are added to what was, and whether it is on the ground.
         if (id != self.path and id != self.teleport) or body.len() < 13usize { return none }

@@ -14,16 +14,22 @@
 /// goes by the first of the two: a mob on its feet only walks to the second, and it doesn't walk while it is in the queue. So one that
 /// moves while it waits here waits for the chunk it is in by then, and comes as if it had been there from the start. Whoever rides is
 /// where the mount is, and the server says nothing of their own place.
+///
+/// From 1.14 to 1.21.1 there is no queue, but a mob told of where the client has no chunk doesn't walk either, so one that was put near
+/// the player from far away was never seen (Mojang's own 1.16.5, 1.18.2, 1.19.4 and 1.21.1, `mobs-come-back.json`). From 1.21.2 on the
+/// game puts it there at once, as the server's own does. So up to 1.21.1 a mob waits here too.
 module early
 
 import hold.{Kept}
-import mappings.mobs.{NEWEST}
+import mappings.mobs.{MOBS, NEWEST}
 import types.lpvec
 import whereabouts.{Moves, moves, place}
 import wire.{Reader, WireError, Writer}
 
 /// The last protocol (1.13.2) whose game has the queue.
 const QUEUES: i32 = 404
+/// The last (1.21.1) that shows nobody who was put near the player from where it has no chunk.
+const STUCK: i32 = 767
 
 /// What one call lets go: mobs until it is that many packets.
 pub const MAX_PACKETS: usize = 24
@@ -57,6 +63,11 @@ pub struct Early {
     latest: List<i32>
     moves: List<i32>
     ways: Moves
+    // What never waits, or -1: a painting hangs where it is, and where the client has no queue nothing is wrong with one that comes early.
+    never: i32
+    /// The end of a bundle, or -1. A painting without a word on its picture is complete with it (`steps.s766_767`), so one follows each
+    /// mob that comes. Only for games without bundles, since it would begin one in the others.
+    pub ends: i32
 }
 
 // A mob that waits: where it is, its yaw and pitch if it has turned, whether either is news since it was first told of, its chunk, what
@@ -131,9 +142,10 @@ fn coming(body: List<u8>, at: (f64, f64, f64), turned: (u8, u8)?) -> List<u8> ! 
 fn along(v: f64) -> i32 { return i32.saturate((v / 16.0).floor()) }
 
 /// What a client of protocol `client` needs on a server of protocol `server`, whose clientbound play packets are `packets`. None if
-/// its game has no such queue, or the server is one that this doesn't read.
+/// its game takes a mob before its chunk, or the server is one that this doesn't read.
 pub fn early(client: i32, server: i32, packets: List<str>) -> Early? {
-    if client > QUEUES or server != NEWEST { return none }
+    if client > STUCK or server != NEWEST { return none }
+    let painting = if let at = MOBS.position(|m| m.0 == "painting") { i32.wrap(at) } else { -1 }
     return some(Early {
         chunk: place(packets, "map_chunk"),
         unload: place(packets, "unload_chunk"),
@@ -149,6 +161,8 @@ pub fn early(client: i32, server: i32, packets: List<str>) -> Early? {
         latest: places(packets, LATEST.to_list()),
         moves: places(packets, MOVES.to_list()),
         ways: moves(packets),
+        never: if client > QUEUES { painting } else { -1 },
+        ends: if client > QUEUES { -1 } else { place(packets, "bundle_delimiter") },
     })
 }
 
@@ -273,11 +287,11 @@ impl Early {
         } else if id == self.spawn {
             let mob = try r.varint()
             try r.skip(16usize)
-            _ = try r.varint()
+            let kind = try r.varint()
             let at = (try r.f64(), try r.f64(), try r.f64())
             let chunk = key(along(at.0), along(at.2))
             _ = a.take(mob)
-            if not a.joined or a.chunks.contains(chunk) or a.leaving == some(mob) { return Fate.Goes }
+            if not a.joined or a.chunks.contains(chunk) or a.leaving == some(mob) or kind == self.never { return Fate.Goes }
             a.mobs.insert(mob, Waiting { at: at, chunk: chunk, packets: [], full: false })
             return Fate.Waits(mob, mob)
         } else if id == self.removed {
