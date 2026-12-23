@@ -242,7 +242,7 @@ fn below(client: i32, registry: Registry) -> List<i32> {
         }
         let step = maps.table(all[at], all[at - 1usize], registry)!
         if out.is_empty() {
-            out = step.map.copy()
+            out = step.to_list()
         } else if all[at] == 210 and registry == Registry.BlockState {
             // The data's list of 1.10 lacks the blocks it added, so the step names what stands in for them.
             let named = make(210, 110)
@@ -267,7 +267,7 @@ fn above(client: i32, registry: Registry) -> List<i32> {
         }
         let step = maps.table(all[i - 1], all[i], registry)!
         if out.is_empty() {
-            out = step.map.copy()
+            out = step.to_list()
         } else {
             for id in mut out {
                 id = step.get(id) ?? 0

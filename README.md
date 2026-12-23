@@ -14,7 +14,7 @@ install nothing and join on the address they always use.
 That's it. No proxy, no extra port, nothing to set. **[The guide](plugin/README.md)** says what your players see, what doesn't work yet, and what to do with a resource pack of
 your own, a Velocity proxy or a slow server.
 
-The file is for Linux x64 and Windows x64. [What is new](https://github.com/TrygveDev/refract/releases/latest), and [how to tell if your Calcite is too old](plugin/README.md#install).
+The file is for Linux x64 and Windows x64. The version after 0.2.0 runs on Linux ARM64 too. [What is new](https://github.com/TrygveDev/refract/releases/latest), and [how to tell if your Calcite is too old](plugin/README.md#install).
 
 ## What players see
 
