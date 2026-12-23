@@ -15,7 +15,7 @@ const SHOWN = ['holograms', 'people', 'displays', 'sidebar', 'scores', 'team', '
 
 /** Those lines. With `shown`, that plugin as a .calcite file, the player is then shown everything it has. */
 export async function recordSession ({ shown } = {}) {
-  const { backend: port } = portsFor('texts-session')
+  const { backend: port } = portsFor(`texts-session-${process.pid}`)
   const server = await startCalcite({ port, beside: shown ? [shown] : [] })
   const version = loadVersion(779, { prefer: 'supplement' })
   const lines = []
