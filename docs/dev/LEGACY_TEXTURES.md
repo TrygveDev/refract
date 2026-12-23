@@ -41,6 +41,9 @@ Behind Velocity's forwarding Calcite can't know the address. By its code and its
 (`an_address_is_the_operators_or_the_players` in `src/plugin/packs.calx`) it then answers `denied` until
 `plugin-resource-pack-url` is set, and Refract offers nothing and says in the log what to set. With it set, every version from 1.13 to 26.3 got its pack in play, and kept it on the next server behind the same proxy ([Behind Velocity](TESTING.md#behind-velocity)).
 
+A server with a pack of its own asks before `login`, which Velocity doesn't hand on to a game up to 1.20.1. Those are asked as soon as they are in the
+world (`vouch` in `engine/steps/s777_778/packs.calx`). The plugin knows of a Velocity by the question Calcite asks it at the login.
+
 The other way Calcite has, one pack for every plugin and every client (`assets/` in the bundle), can't be used: a plugin
 can't choose by version there, the pack's `pack.mcmeta` lacks what older games need, and it would change the game
 for players on 26.4.1, who need nothing.
@@ -174,7 +177,7 @@ the stand-in under it, and light falls on both alike.
 | **The stand-in may not stick out.** A display can't hide what is beside it | Only a block that covers its stand-in whole gets one: stairs on stairs, a wall on a wall, a lantern on a lantern. `coats.js` compares them dot for dot, in every state |
 | **Two faces in one place flicker** | A coat is a five-thousandth of a block larger on each side, which is too little to hide the frame around the block or the cracks in it. Beyond the player's reach a game can't tell so little apart, and the whole coat moves up to a four-hundredth of a block toward the player |
 | **A display is as bright as the place it is in.** The lower side of stairs fills its block's, so it's dark on one side and light on the other | A side that fills the block's is a model of its own, shown from the place beside it, and only while the player can come to see that side |
-| **Each display is an entity**, and a city of them is slow | At most 1,024 are out, for the nearest blocks within 32 blocks. That is a house, not a city. On a machine without a graphics card, where all pictures are made by the processor, 512 took 1 to 3 ms of each picture and 1,024 about 5 (run 51194894196: 1.16.5, 1.21.1 and 26.3). A block takes one to seven. They are looked for anew each time the player has gone a block |
+| **Each display is an entity**, and a city of them is slow | At most 1,024 are out, for the nearest blocks within 32 blocks. That is a house, not a city. On a machine without a graphics card, where all pictures are made by the processor, 512 took 1 to 3 ms of each picture and 1,024 about 5 (run 51194894196: 1.16.5, 1.21.1 and 26.3). A block takes one to seven. They are looked for anew each time the player has gone a block. In a dense town that changes 75 displays for each tick of a sprint. They go past the steps between (`engine/alike.calx`), or it would take a millisecond of each tick for one player on 1.19.4 |
 | **Whole blocks** let no light in, so a display in one is black | They get none. Most of them have a state to go on anyway |
 | **What the game draws by code**: copper chests, signs, a straw bed | There is no model to lay over it |
 
@@ -442,7 +445,15 @@ a turtle shell up to 1.12.2 go the same way, each in its own color.
 Up to 1.13.2 a horse's armor is a number that only iron, gold and diamond armor have. So newer armor on a horse is sent as its usual stand-in there, whatever the pack has for the
 item: copper and leather are iron, netherite is diamond.
 
-What the player has on is in their inventory, and up to 1.19.4 copper armor is always iron armor there, in the window and from behind, as netherite is diamond up to 1.15.2.
+What the player has on is in their inventory, where the game goes by the stack. So up to 1.19.4 a stack of copper armor is a stack of that dyed leather armor, wherever it lies, with
+the pack or without it (`own_leather`), and netherite armor is from 1.9 to 1.15.2. It has the armor's name and a mark, is as worn as the armor, and comes back as itself. With
+the pack it has the armor's own picture too: the game puts the dye on the first layer of whatever model leather armor has, so the picture is there twice, and the second layer covers
+the first. What stays as it was:
+
+- copper boots on 1.17 to 1.19.4 are iron boots, because the game lets who wears leather ones walk on powder snow, and the server doesn't
+- netherite armor on 1.8 is diamond armor, because that game counts the armor bar from the items, and leather would empty most of it. Later ones are told
+- a turtle shell up to 1.12.2 is its stand-in
+- up to 1.16.1 the game says "Dyed" below the name
 
 **Blocks.** A tool finds which block goes on which carrier (section 3).
 

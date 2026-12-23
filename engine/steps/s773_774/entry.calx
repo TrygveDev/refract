@@ -39,6 +39,8 @@ pub fn step() -> Step {
     t.custom<RemoveEntities>(down, play, cb, "entity_destroy")
     t.rewrite<EntityMetadata>(down, play, cb, "entity_metadata")
     t.custom<EntityStatus>(down, play, cb, "entity_status")
+    // What a nautilus and a parched have of their own starts at 16.
+    t.plain_below(down, play, cb, "entity_metadata", 16)
     t.rewrite<UpdateTags>(down, play, cb, "tags")
 
     // Clientbound play: the world border's times.
