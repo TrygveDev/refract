@@ -190,9 +190,10 @@ impl<S> Ctx<S> {
         self.effects.push(Effect.Hold(String(through)))
     }
 
-    /// Keeps back what `hold` keeps for as long again, if it hasn't been let go. `recall` leaves it a second.
-    pub fn hold_on(mut self) {
-        self.effects.push(Effect.HoldOn)
+    /// Keeps back what `hold` keeps for `ticks` more from now on, if it hasn't been let go. `recall` and `await_pack` leave
+    /// it a second.
+    pub fn hold_on(mut self, ticks: i64) {
+        self.effects.push(Effect.HoldOn(ticks))
     }
 
     /// Lets go of what `hold` kept back: the engine translates it as if it came now, a few packets
@@ -255,7 +256,8 @@ impl<S> Ctx<S> {
     }
 
     /// Asks the host to say when the pack of this client is served, or that it won't be soon. The answer comes as a
-    /// `custom_payload` of the server's on the channel `READY` of `steps.s777_778.packs`.
+    /// `custom_payload` of the server's on the channel `READY` of `steps.s777_778.packs`. A busy host may take long, as with
+    /// `recall`, so what `hold` keeps is let go after `hold.ANSWER_TICKS` unless a word of the host's has the step `hold_on`.
     pub fn await_pack(mut self) {
         self.effects.push(Effect.AwaitPack)
     }

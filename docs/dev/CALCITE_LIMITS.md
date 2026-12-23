@@ -12,9 +12,9 @@ used here and has merged. See [Building Refract](BUILDING.md) for the builds.
   grants the bundle in `plugins/` its requested `raw_packets` access unless denied.
   See [the guide](../../plugin/README.md#servers-with-strict-trust) for strict mode.
 - A native instance is created lazily for each claimed connection. Its memory is bounded by
-  the plugin heap limit per connection and the runtime has a finite number of heap slots.
-  Treat concurrent player capacity as unmeasured. The heap is released on close, failure or
-  disable. This feature is native only.
+  the plugin heap limit per connection, and there are at most 256 of them (`MAX_CONNECTION_HEAPS`): whoever comes on
+  another version than 26.4.1 after that is closed out, and the log says why. [How much memory one takes](TESTING.md#what-older-players-cost).
+  The heap is released on close, failure or disable. This feature is native only.
 - Calcite owns authentication and access checks. Refract translates legacy hello and success
   packets, starts compression at the older protocol's boundary and acknowledges login on
   behalf of clients predating configuration. With [Calcite #1350](https://github.com/ellipog/calcite/pull/1350),
@@ -54,9 +54,10 @@ used here and has merged. See [Building Refract](BUILDING.md) for the builds.
   ([how it's tested](TESTING.md#drag-and-drop-and-the-resource-packs)). Windows has no hot restart: the server tells
   everyone to join again and ends, unless `restart-transfer-address` names another server, and whatever runs it has
   to start it again.
-- **What a plugin sends to a region arrives late on a busy server.** Calcite hands such messages over in a tick that has time left for plugins, and the rest wait for the next. With
+- **What a plugin sends to a region, or to its own global part, arrives late on a busy server.** Calcite hands such messages over in a tick whose budget for the plugin isn't spent, and the rest wait for the next. With many
+  older players on, translating their packets spends it, tick after tick. With
   twenty players on one of GitHub's machines an answer took over 20 seconds. So nothing a player waits for may hang on one: what Refract remembers about a player
-  (`ctx.recall`) keeps their world back for a second at most, and counts also when it comes later.
+  (`ctx.recall`) and whether their texture pack is coming (`ctx.await_pack`) keep their world back for a second at most, and count also when they come later.
 - **A list that grows anew each time takes more and more of a player's heap.** The runtime lets a block at the end of
   the heap grow where it lies, and doesn't look for a freed one of the new size. When something small lands behind it, it
   moves on, and what it leaves is never taken again. The lists of the nearest blocks with a display did this: three players
