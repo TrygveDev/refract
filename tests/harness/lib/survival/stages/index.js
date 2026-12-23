@@ -13,6 +13,7 @@ import commands from './commands.js'
 import question from './question.js'
 import kick from './kick.js'
 import teleport from './teleport.js'
+import teleportKinds from './teleport-kinds.js'
 import substitute from './substitute.js'
 import window from './window.js'
 import use from './use.js'
@@ -104,7 +105,7 @@ export const STAGES = [
   names,
   place,
   fire,
-  teleport,
+  teleport, teleportKinds,
   text,
   newerTexts,
   kick,
