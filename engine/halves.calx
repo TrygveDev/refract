@@ -86,7 +86,6 @@ impl Halves {
 
     /// Whether `answered` looks at the server's packet `id`.
     pub fn watches(self, id: i32) -> bool { return id == self.done }
-
 }
 
 impl Placing {
