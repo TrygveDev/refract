@@ -77,6 +77,15 @@ test('a program that never ends its output is ended, and its log says why', asyn
   assert.ok(fs.statSync(logFile).size < most + 1000)
 })
 
+test('a program that says nothing any more is ended, and one that goes on talking is not', async () => {
+  const start = (script) => startProcess(process.execPath, ['-e', script], { label: 'it', silent: 4000 })
+  const [stuck, slow] = [start("console.log('began'); setInterval(() => {}, 1000)"), start("let n = 0; const more = setInterval(() => { console.log(++n); if (n === 10) clearInterval(more) }, 500)")]
+  const [{ code }, { code: well }] = await Promise.all([stuck.exited, slow.exited])
+  assert.notEqual(code, 0)
+  assert.deepEqual(stuck.lines, ['began', '[harness] it said nothing for 4 s and was ended'])
+  assert.deepEqual([well, slow.lines], [0, Array.from({ length: 10 }, (_, i) => String(i + 1))])
+})
+
 test('a trace takes no more than its limit, and says so once', t => {
   const file = path.join(folder(t), 'trace')
   const trace = limitedLog(file, 20)
