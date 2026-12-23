@@ -11,7 +11,8 @@
 /// So while the player looks through a spyglass the client gets a walking speed below zero, and after that the server's again.
 ///
 /// From 1.16.2 on a player can turn such changes of the view down or off ("FOV Effects"), and then this one is as small. The rim of the
-/// spyglass isn't there, and the player walks at full speed.
+/// spyglass isn't there. From 1.9 on the game slows the player down meanwhile, as the newer ones do, since the server says that they use
+/// something. 1.8 doesn't.
 ///
 /// All this is at the server's end of the chain and in the server's format.
 module spyglass
