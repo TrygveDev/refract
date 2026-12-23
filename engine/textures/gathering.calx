@@ -316,7 +316,7 @@ pub fn is_recording(number: u32) -> bool {
 }
 
 /// Takes the answer to what was asked with `number`, and goes on from there. False if that is none of this module's numbers. `tick` is the server's.
-pub fn took<H: Host>(h: mut H, number: u32, answer: Answer, tick: i64) -> bool {
+pub fn took<H: Host>(h: mut H, number: u32, answer: own Answer, tick: i64) -> bool {
     if number & 0xFF000000 != STEP {
         return false
     }
@@ -356,7 +356,7 @@ pub fn took<H: Host>(h: mut H, number: u32, answer: Answer, tick: i64) -> bool {
     return true
 }
 
-fn go_on<H: Host>(h: mut H, now: mut Now, step: u32, at: usize, which: usize, answer: Answer) ! String {
+fn go_on<H: Host>(h: mut H, now: mut Now, step: u32, at: usize, which: usize, answer: own Answer) ! String {
     let job = now.jobs[at].copy()
     match step {
         OLD => {
@@ -499,11 +499,15 @@ fn write_list<H: Host>(h: mut H, now: mut Now, at: usize, piece: usize) ! String
 }
 
 // What a new pack takes over from the one with the textures: its files, their lines in the list, and how many they are.
-fn base_of(zip: List<u8>, alone: bool) -> (List<u8>, List<u8>, usize) ! String {
+fn base_of(zip: own List<u8>, alone: bool) -> (List<u8>, List<u8>, usize) ! String {
     let place = try list_in(zip)
     if place.count == 0 or place.back > zip.len() { fail String("Refract's own pack can't be read") }
     let list = zip[place.start..place.start + place.len].copy()
-    if not alone { return (zip[..place.start].copy(), list, place.count) }
+    if not alone {
+        var files = zip
+        files.truncate(place.start)
+        return (files, list, place.count)
+    }
     var at = 0usize
     while let (name, ends, after) = try line_at(list, at) {
         if list[name..ends] == ABOUT.to_bytes() {
