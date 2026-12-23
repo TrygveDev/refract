@@ -169,13 +169,13 @@ function others (variants, taken) {
   return out
 }
 
-// The keys of a model's pictures that the game colors by the biome.
-function gray ({ elements = [], textures }) {
+/** The keys of a model's pictures that the game colors by the biome. */
+export function gray ({ elements = [], textures }) {
   return new Set(elements.flatMap(e => Object.values(e.faces)).filter(f => f.tintindex !== undefined).map(f => lastOf(textures, f.texture.slice(1))))
 }
 
-// The picture `name` painted in one color.
-function paint (files, name, kind) {
+/** The picture `name` painted in one color. */
+export function paint (files, name, kind) {
   const picture = `${name}_${kind}`
   files.put(`assets/refract/textures/${picture}.png`, tint(`textures/${name}.png`, COLORS[kind]))
   return `refract:${picture}`

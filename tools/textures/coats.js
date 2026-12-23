@@ -6,10 +6,12 @@
 // lower one of stairs, keeps the light from getting through. The game draws it as bright as the block beside it, so it is a model of its own that is
 // shown from there: a ceiling of slabs would else be as bright from below as the roof is from above.
 import { createHash } from 'node:crypto'
+import { gray, paint } from './blocks.js'
 import { itemId } from './data.js'
 import { bare, lastOf, resolve, shaped, text, turnedBy } from './files.js'
 import { DEFINED, NAMED } from './items.js'
 import { PLACES, UV, alphaOf, facing, leaning, lock, locks, texture, turned } from './states.js'
+import { COLORS, PAINTED, tintOf } from './tint.js'
 import { wornModel } from './worn.js'
 
 /** The first protocol that can have coats: 1.9, whose models can go by how worn an item is. */
@@ -76,6 +78,8 @@ function maskOf (picture) {
   return maskKnown.get(picture)
 }
 
+const PAINT = new RegExp(`^${PAINTED}$`)
+
 const known = new WeakMap()
 /**
  * What a player sees of `parts`, with the models of `jar` and the pictures of `drawn`, as { form, pictures }, or null for what a game draws by itself. `form` has
@@ -86,7 +90,7 @@ function seen (jar, parts, drawn = jar) {
   const list = parts.map(first).map(({ model, x = 0, y = 0, uvlock }) => {
     const { elements = [], textures } = resolve(jar, model)
     const names = [...new Set(elements.flatMap(e => Object.values(e.faces).map(f => lastOf(textures, f.texture.slice(1)))))]
-    const pictures = names.map(name => texture(textures, `#${name}`))
+    const pictures = names.map(name => texture(textures, `#${name}`)?.replace(PAINT, '$1'))
     return { elements, textures, turn: { x, y }, uvlock: !!uvlock, names, pictures, files: pictures.map(name => alphaOf(drawn, name)), file: elements.length ? shaped(jar, model) : null }
   })
   if (list.some(p => p.files.includes(null))) return null
@@ -208,7 +212,7 @@ export function coated ({ newest, client, left, under: now, sign = () => null, w
       if (why) break
       if (!look.parts.length) continue
       if (!whole && (look.shape.shape === 'cube' || look.shape.shape === 'clear cube')) { bare.push(look); continue }
-      if (look.shape.tinted) { why = 'color'; continue }
+      if (look.shape.tinted && block.facts.tinted && !COLORS[tintOf(block.name, block.facts)]) { why = 'color'; continue }
       if (!plain(newest, look.parts)) { why = 'unread'; continue }
       const coat = seen(newest, look.parts)
       const below = [...new Set(look.states.map(id => JSON.stringify([now(id), sign(id)])))].map(s => drawn(JSON.parse(s)))
@@ -265,6 +269,14 @@ function onHead ({ protocol }, side = 0) {
   return { display: { head: { translation: by.map(n => round(n / WORN * 16)), scale: [1, 1, 1].map(n => round(n / WORN)) } } }
 }
 
+// A picture in the pack, painted if it is one the game colors by the biome: a display has no biome.
+function picked (files, { model, paint: color }, picture) {
+  const { textures, ...rest } = resolve(files.newest, model)
+  if (color && [...gray({ textures, ...rest })].some(key => texture(textures, `#${key}`) === picture)) return paint(files, bare(picture), color)
+  files.texture(picture)
+  return picture
+}
+
 function dress (files, part) {
   const out = []
   const { newest } = files
@@ -273,9 +285,9 @@ function dress (files, part) {
     const shape = `coat/${side}${turn ? turn * 90 : ''}`
     const g = GROW / 1000
     files.put(`assets/refract/models/${shape}.json`, text({ textures: { particle: '#all' }, elements: [{ from: BLOCK.from.map(n => n - g), to: BLOCK.to.map(n => n + g), faces: { [side]: { uv: [0, 0, 16, 16], texture: '#all', ...(turn && { rotation: turn * 90 }) } } }], ...onHead(files, SIDES.indexOf(side) + 1) }))
-    files.texture(picture)
-    const name = `coat/${side}${turn ? turn * 90 : ''}/${bare(picture).replace(/^block\//, '')}`
-    files.put(`assets/refract/models/${name}.json`, text({ parent: `refract:${shape}`, textures: { all: picture } }))
+    const all = picked(files, part, picture)
+    const name = `coat/${side}${turn ? turn * 90 : ''}/${bare(all).replace(/^(refract:)?block\//, '')}`
+    files.put(`assets/refract/models/${name}.json`, text({ parent: `refract:${shape}`, textures: { all } }))
     out.push([`refract:${name}`, SIDES.indexOf(side) + 1])
   }
   const left = seen(newest, [part]).form.spots.filter(s => !own[SIDES[s.side]] || !onEdge(s))
@@ -295,8 +307,9 @@ function onEdge ({ at, side, lean }) {
 }
 
 // The shape, turned and a little larger, once for all blocks that have it, and the pictures of this one: [name in the pack, the side it is shown from or 0].
-function rest (files, { model, x = 0, y = 0, uvlock }, without, side) {
+function rest (files, part, without, side) {
   const { newest } = files
+  const { model, x = 0, y = 0, uvlock } = part
   const file = shaped(newest, model)
   const locked = uvlock && (x || y)
   const mark = `${x ? `_x${x}` : ''}${y ? `_y${y}` : ''}${locked ? '_l' : ''}${without ? `_${without}` : ''}`
@@ -306,8 +319,7 @@ function rest (files, { model, x = 0, y = 0, uvlock }, without, side) {
   files.put(`assets/refract/models/${shape}.json`, turnedBy(file, how, x, y, GROW, without))
   const { elements, textures } = resolve(newest, model)
   const keys = [...new Set(elements.flatMap(e => Object.values(e.faces).map(f => f.texture.slice(1))))]
-  const pictures = Object.fromEntries(keys.map(key => [key, textures[lastOf(textures, key)]]))
-  for (const t of Object.values(pictures)) files.texture(t)
+  const pictures = Object.fromEntries(keys.map(key => [key, picked(files, part, textures[lastOf(textures, key)])]))
   const own = `coat/${bare(model).replace(/^block\//, '')}${mark}`
   files.put(`assets/refract/models/${own}.json`, text({ parent: `refract:${shape}`, textures: pictures, ...onHead(files, side) }))
   return [`refract:${own}`, side]
@@ -330,7 +342,8 @@ export function dressCoats (files, coats, wears) {
   const numbers = new Map()
   const all = [...coats].map(c => ({ ...c, from: Math.min(...c.block.looks.flatMap(l => l.states)) })).sort((a, b) => a.from - b.from)
   for (const [i, { block, bare: none, from }] of all.entries()) {
-    const parts = new Map(block.looks.flatMap(look => look.states.map(id => [id, none.includes(look) ? [] : look.parts.map(first)])))
+    const color = block.facts.tinted && tintOf(block.name, block.facts)
+    const parts = new Map(block.looks.flatMap(look => look.states.map(id => [id, none.includes(look) ? [] : look.parts.map(p => color ? { ...first(p), paint: color } : first(p))])))
     const local = []
     const pattern = [...parts].sort((a, b) => a[0] - b[0]).map(([, list]) => list.flatMap(part => dressed(files, part)).map(([name, from]) => {
       if (!local.includes(name)) local.push(name)
@@ -417,7 +430,7 @@ export function torn (files, newest, coats, { patterns, blocks, worn }, protocol
 function alike (one, other) {
   if (!one || !other || one.form.spots.length !== other.form.spots.length) return false
   const needs = needed(one.form, other.form)
-  return !!needs && [[needs[0], one, other], [needs[1], other, one]].every(([list, a, b]) => list.every(([of, those]) => those.some(o => a.pictures[of] === b.pictures[o])))
+  return !!needs && [[needs[0], one, other], [needs[1], other, one]].every(([list, a, b]) => list.every(([of, those]) => those.some(o => bare(a.pictures[of]) === bare(b.pictures[o]))))
 }
 
 // Which pictures of two forms must be the same for that, as [one of the one's, those of the other that will do], both ways. Null if the forms differ.
