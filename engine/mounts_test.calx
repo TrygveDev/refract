@@ -41,6 +41,14 @@ fn login() -> Writer {
     return w
 }
 
+// Only the start of the chunk the mounts are in.
+fn chunk() -> Writer {
+    var w = Writer.new()
+    w.i32(0)
+    w.i32(0)
+    return w
+}
+
 fn spawn(name: str) -> Writer {
     var kind = -1
     for (i, m) in MOBS.enumerate() {
@@ -74,6 +82,7 @@ fn the_host_hears_which_mounts_the_server_moves() {
         for (client, wanted) in [(without, some(true)), (with, none)] {
             var t = playing(client)
             assert(told(mut t, "login", login()) == none)
+            _ = told(mut t, "map_chunk", chunk())
             _ = told(mut t, "spawn_entity", spawn(name))
             assert(told(mut t, "set_passengers", seated([PLAYER])) == wanted, "{name} on {client}")
             assert(told(mut t, "set_passengers", seated([])) == (if wanted == none { none } else { some(false) }), "{name} on {client}")
@@ -82,8 +91,20 @@ fn the_host_hears_which_mounts_the_server_moves() {
     // A camel is a horse for this client, and the client moves that.
     var newer = playing(758)
     _ = told(mut newer, "login", login())
+    _ = told(mut newer, "map_chunk", chunk())
     _ = told(mut newer, "spawn_entity", spawn("camel"))
     assert(told(mut newer, "set_passengers", seated([PLAYER])) == none)
+}
+
+@test
+fn the_host_hears_of_a_mount_that_waited_for_its_chunk() {
+    // The client has neither the strider nor who rides it before the chunk is there (`early`).
+    var t = playing(578)
+    _ = told(mut t, "login", login())
+    assert(told(mut t, "spawn_entity", spawn("strider")) == none)
+    assert(told(mut t, "set_passengers", seated([PLAYER])) == none)
+    assert(told(mut t, "map_chunk", chunk()) == some(true))
+    assert(told(mut t, "set_passengers", seated([])) == some(false))
 }
 
 @test
