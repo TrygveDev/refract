@@ -79,7 +79,8 @@ there, and a newer item would look like the owner's number 50. So the plugin rea
   128 KiB.
   It does so when the first player of such a version joins, and keeps the answer while the server runs. A look that failed is taken again after a minute.
 - An owner's pack can have tens of thousands of files, and a call has 10 ms. So the list is gone through a piece at a time and Refract's own pack in as many steps as it takes
-  (`engine/textures/looking.calx`). A step that is lost is taken again, as [when the packs are made](#how-it-works).
+  (`engine/textures/looking.calx`). A step that is lost is taken again, as [when the packs are made](#how-it-works). The first of those steps sorts the list of Refract's files, so that the others find one by halves. Each
+  used to open the whole zip, which with the 9,760 files of 1.9.4 made every step 8 to 11 ms long, and some were dropped (run 51323037073).
 - Every player on an older version asks about it, some more than once, and Calcite gives all those questions of a tick 10 ms together. A question reads and writes only which packs are looked into and who waits,
   under 1 KB. What the steps have found so far, 40 KB at most, is remembered apart. It used to be one, of 187 KB, and on a machine with four processors a few players at once took Refract over its time until Calcite
   switched it off (run 51237414340).
