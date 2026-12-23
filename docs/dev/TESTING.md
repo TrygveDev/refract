@@ -1192,7 +1192,8 @@ the longest took. That one ran on a machine of GitHub's, so it says little about
 On 1.20.2 and older it waits until the two packs are one. `none` among the numbers of files is a server without a pack of its own, which shows what of it is the join itself.
 
 `--sounds` leaves the newer sounds on, as they are on a server nobody set up, so several packs are made at once. It waits for the sounds too and prints how many calls
-were over their time within a minute (`inAMinute`). Up to three are no fault there, because a slow machine may lose that many ([how it works](LEGACY_TEXTURES.md#how-it-works)). A fourth is.
+were over their time within a minute (`inAMinute`). Up to three are no fault there, because a slow machine may lose that many ([how it works](LEGACY_TEXTURES.md#how-it-works)). A fourth is. If the look into
+the pack gives up after five lost steps in a row, a second player joins a minute later, and then it has to come through (`again`).
 
 ```sh
 gh workflow run real-client.yml -f versions=none -f bots='joined-load.js --sizes 1,5,10,15'

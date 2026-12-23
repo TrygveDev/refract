@@ -240,7 +240,7 @@ Know this before you set them up:
 - **The first start** makes the packs beside everything else. On a slow machine that takes longer, and nothing waits for it. The log may have a line
   or two there that say `Plugin refract ran over its time budget`: Refract then takes that step again, in smaller ones, and goes on. [What it means if there are more](#what-doesnt-work-yet).
 - **If your server has [a resource pack of its own](#a-resource-pack-of-your-own)**, players on older versions may wait some minutes for the newer textures the first time, or not get them on that visit.
-  They see the usual stand-ins until then.
+  They see the usual stand-ins until then. On a very slow one they may never get them, and keep your pack.
 - **A chest full of full shulker boxes**, opened with an inventory full of them, can cost a player on 1.11.2 or 1.12.2 the connection. They can join again.
 - **If your server can't reach Mojang**, set `newer_textures_source` to another address for Minecraft's client file, or leave it: players see
   the old blocks and items.
