@@ -195,4 +195,3 @@ fn player_entry(r: mut Reader, w: mut Writer, actions: u8) ! Error {
         }
     }
 }
-
