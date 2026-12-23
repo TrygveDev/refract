@@ -82,8 +82,15 @@ pub struct Listing {
     at: usize = 0
     sum: List<u8> = List<u8>()
     count: usize = 0
-    /// The files of Refract's pack that it hasn't had so far, by `textures.theirs.short`.
+    /// The files of Refract's pack that it hasn't had so far, by `textures.theirs.short`, in the order of that pack.
     ours: List<u64> = List<u64>()
+    /// How far the list of Refract's pack has been gone through, and how many of `ours` lie before that. First for `names`, then for `behind`.
+    past: usize = 0
+    taken: usize = 0
+    /// How many files went behind the server's so far, their bytes, and those of what goes behind the server's list.
+    added: usize = 0
+    files: usize = 0
+    lines: usize = 0
     /// The line of the file that describes the pack, where that is in the list, and whether the new pack goes without it.
     about: List<u8> = List<u8>()
     line: usize = 0
@@ -91,21 +98,45 @@ pub struct Listing {
 }
 
 impl Listing {
-    /// The start, for Refract's pack `ours`.
+    /// The start, for Refract's pack `ours`, all at once.
     pub fn of(ours: List<u8>) -> Listing ! String {
-        let place = try list_in(ours)
-        let list = ours[ours.len() - place.back..ours.len() - place.back + place.len]
         var out = Listing {}
-        var at = 0usize
-        while let (name, end, next) = try line_at(list, at) {
-            out.ours.push(short(list[name..end]))
-            at = next
-        }
+        while not try out.names(ours) {}
         return out
     }
 
+    /// Takes down which files Refract's pack `ours` has, a piece of its list at a time: up to 1.12.2 it has nearly 10,000. Whether that was the last.
+    pub fn names(mut self, ours: List<u8>) -> bool ! String {
+        let list = try self.next_of(ours)
+        var at = 0usize
+        while let (name, end, next) = try line_at(list, at) {
+            self.ours.push(short(list[name..end]))
+            at = next
+        }
+        return try self.goes_on(ours, at)
+    }
+
+    // The next piece of the list of `ours`. Its last line may not be all there.
+    fn next_of(self, ours: List<u8>) -> List<u8> ! String {
+        let place = try list_in(ours)
+        let start = ours.len() - place.back
+        return ours[start + self.past..start + (self.past + PIECE).min(place.len)]
+    }
+
+    // Goes `by` bytes on in that list. Whether that was the end, and then it begins anew.
+    fn goes_on(mut self, ours: List<u8>, by: usize) -> bool ! String {
+        let place = try list_in(ours)
+        self.past += by
+        if self.past < place.len {
+            if by == 0 { fail String("the list of files in Refract's pack can't be read") }
+            return false
+        }
+        self.past = 0
+        return true
+    }
+
     pub fn write(self, w: mut Writer) {
-        for n in [self.at, self.count, self.line] { w.u64(u64(n)) }
+        for n in [self.at, self.count, self.line, self.past, self.taken, self.added, self.files, self.lines] { w.u64(u64(n)) }
         w.bool(self.without)
         w.varint(i32.wrap(self.ours.len()))
         for name in self.ours { w.u64(name) }
@@ -116,7 +147,13 @@ impl Listing {
     }
 
     pub fn read(r: mut Reader) -> Listing ! WireError {
-        var out = Listing { at: usize.wrap(try r.u64()), count: usize.wrap(try r.u64()), line: usize.wrap(try r.u64()), without: try r.bool() }
+        var out = Listing { at: usize.wrap(try r.u64()), count: usize.wrap(try r.u64()), line: usize.wrap(try r.u64()) }
+        out.past = usize.wrap(try r.u64())
+        out.taken = usize.wrap(try r.u64())
+        out.added = usize.wrap(try r.u64())
+        out.files = usize.wrap(try r.u64())
+        out.lines = usize.wrap(try r.u64())
+        out.without = try r.bool()
         for _ in 0usize..(try r.count(FULL_16)) { out.ours.push(try r.u64()) }
         let sum_len = try r.count(FULL_16)
         out.sum = try r.bytes(sum_len)
@@ -176,42 +213,47 @@ impl Listing {
         return (from, theirs.start.min(from + ABOUT_MOST.min(LOCAL_LEN + self.about.len() + le(self.about, 20, 4) + EXTRA)))
     }
 
-    /// What goes behind the server's own files: the files of Refract's pack `ours` that it doesn't have. And what goes behind the server's
-    /// list: the lines of those, and the end. `about` is what `about_in` says.
-    pub fn behind(mut self, theirs: Own, about: List<u8>, ours: List<u8>) -> (List<u8>, List<u8>) ! String {
+    /// What goes behind the server's own files next: those files of Refract's pack `ours` that it doesn't have, out of a piece of that pack's
+    /// list. And what goes behind the server's list: the lines of those, and with the last of them the end. Then whether it was the last.
+    /// `about` is what `about_in` says.
+    pub fn behind(mut self, theirs: Own, about: List<u8>, ours: List<u8>) -> (List<u8>, List<u8>, bool) ! String {
         // A pack for newer games alone may say so in a way that older ones can't read.
-        self.without = not readable(self.about, about)
-        var wanted = Map<u64, bool>()
-        for name in self.ours { wanted.insert(name, true) }
-        if self.without { wanted.insert(short(ABOUT.to_bytes()), true) }
-        let place = try list_in(ours)
-        let list = ours[ours.len() - place.back..ours.len() - place.back + place.len]
+        if self.past == 0 { self.without = not readable(self.about, about) }
+        let list = try self.next_of(ours)
+        let describes = ABOUT.to_bytes()
         var (files, lines) = (List<u8>(), List<u8>())
-        var (count, len) = (theirs.count, theirs.len)
-        if self.without {
-            count -= 1
-            len -= self.about.len()
-        }
         var at = 0usize
         while let (name, end, next) = try line_at(list, at) {
-            if wanted.contains(short(list[name..end])) {
+            let wanted = self.taken < self.ours.len() and self.ours[self.taken] == short(list[name..end])
+            if wanted { self.taken += 1 }
+            if wanted or (self.without and list[name..end] == describes[..]) {
                 let from = le(list, at + 42, 4)
-                let to = theirs.start + files.len()
+                let to = theirs.start + self.files + files.len()
                 files.extend(ours[from..from + LOCAL_LEN + le(ours, from + 26, 2) + le(ours, from + 28, 2) + le(list, at + 20, 4)])
                 var line = list[at..next].copy()
                 for i in 0usize..4 { line[42 + i] = u8.wrap(to >> (8 * i)) }
                 lines.extend(line)
-                count += 1
+                self.added += 1
             }
             at = next
         }
-        let start = theirs.start + files.len()
-        len += lines.len()
+        self.files += files.len()
+        self.lines += lines.len()
+        if not try self.goes_on(ours, at) { return (files, lines, false) }
+        let count = theirs.count + self.added - if self.without { 1usize } else { 0 }
+        let (start, len) = (theirs.start + self.files, self.len(theirs) + self.lines)
         if count >= FULL_16 or start + len >= FULL_32 {
             fail String("a zip can't have more than 65,534 files or 4 GB, and with those it is over that")
         }
-        lines.extend(end_of(count, start, len))
-        return (files, lines)
+        let last = end_of(count, start, len)
+        self.lines += last.len()
+        lines.extend(last)
+        return (files, lines, true)
+    }
+
+    /// How large the new pack is, once `behind` has come to its end.
+    pub fn size(self, theirs: Own) -> usize {
+        return theirs.start + self.files + self.len(theirs) + self.lines
     }
 
     /// How much of the server's list the new pack has.
@@ -269,9 +311,15 @@ pub fn whole_of(theirs: List<u8>, ours: List<u8>) -> List<u8> ! String {
     for at in 0usize..(list.len() + PIECE - 1) / PIECE { try listing.go_on(list[at * PIECE..((at + 1) * PIECE).min(list.len())], own_pack) }
     try listing.finish(own_pack)
     let (from, to) = listing.about_in(own_pack)
-    let (files, lines) = try listing.behind(own_pack, theirs[from..to], ours)
     var out = theirs[..own_pack.start].copy()
-    out.extend(files)
+    var lines = List<u8>()
+    var all = false
+    while not all {
+        let (files, more, last) = try listing.behind(own_pack, theirs[from..to], ours)
+        out.extend(files)
+        lines.extend(more)
+        all = last
+    }
     // In two pieces, wherever the line is that is left out.
     let half = list.len() / 2
     out.extend(listing.kept(list[..half], 0))
