@@ -95,12 +95,12 @@ const KINDS = ['right', 'own', 'another', 'nothing']
 export const asksWhatIsHeard = (scene) => Boolean(scene.sounds) || (scene.steps ?? []).some(s => s.hears)
 
 /**
- * Waits until the game has played `sound` as the newest one does, in its log after line `from`. Returns the recording. With `times` it
- * listens for a second more, and fails if the game has played it more or less often than that.
+ * Waits until the game has played `sound`, or one of a list, as the newest one does, in its log after line `from`. Returns the recording.
+ * With `times` it listens for a second more, and fails if the game has played it more or less often than that.
  */
 export async function hears (t, sound, from, withinMs = 5000, times = null, moreMs = 1000) {
   const played = () => t.client.lines.slice(from).map(playedIn).filter(Boolean)
-  const right = () => played().filter(p => t.ears.judge(sound, p) === 'right')
+  const right = () => played().filter(p => [sound].flat().some(s => t.ears.judge(s, p) === 'right'))
   const said = () => `the game played ${played().map(p => `${p.file} for ${p.event}`).join(', ') || 'nothing'}`
   const end = Date.now() + withinMs
   while (right().length < (times ?? 1)) {

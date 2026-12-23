@@ -458,7 +458,7 @@ test('each sound of a list gets what was played after its mark, and a step waits
   const t = { client: { lines }, ears: { judge: (sound, p) => p.file === sound ? 'right' : 'another' }, sleep: () => new Promise(resolve => setTimeout(resolve, 5)) }
   assert.equal(await hears(t, 'b', 0, 20), 'b')
   await assert.rejects(hears(t, 'a', 4, 20), /played b for minecraft:y/)
-  assert.equal(await hears(t, 'b', 0, 20, 1, 1), 'b')
+  assert.equal(await hears(t, ['c', 'b'], 0, 20, 1, 1), 'b')
   await assert.rejects(hears(t, 'b', 0, 20, 2, 1), /the game played/)
   t.client.lines.push(t.client.lines.at(-1))
   await assert.rejects(hears(t, 'b', 0, 20, 1, 1), /^Error: 2 times, not 1/)
