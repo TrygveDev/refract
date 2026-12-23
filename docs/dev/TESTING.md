@@ -1909,4 +1909,4 @@ if that isn't 1.8, `how` one of `measured`, `read in code` and `its own game`, a
 A sentence about blocks can name one and what it does, such as `"while": "touch candle"` (the words are in
 `tests/harness/lib/block-acts.js`). The script then stops when the tables no longer say so for just those versions.
 Who mends something changes or takes out its line in the same pull request and runs the script again. While the last release still has the fault, the line says so:
-"with Refract 0.2.0 ...". It goes when the next one is out.
+"with Refract 0.3.0 ...". It goes when the next one is out.

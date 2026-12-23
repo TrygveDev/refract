@@ -1,0 +1,19 @@
+If you run 0.2.0, please update: it throws players out in ordinary play, and 0.3.0 doesn't.
+
+Needs Calcite's nightly build of 23 December 2026 or newer. Type update in the console first. On an older one the log says that Calcite is too old.
+
+Fixed
+- Thrown out or kept out: 1.21.2 to 26.2 by a brewing stand, 1.20.3 and 1.20.4 by explosions, 1.9 to 1.11.2 by a chest with a name, 1.20.5 to 26.3 by data packs with newer content, 1.12 to 1.20.4 by some items from a saved hotbar.
+- Explosions up to 1.14.4, thunder up to 1.16.5 and many mobs' voices are heard.
+- Stacks no longer jump back on a slow connection, and players walk through small blocks.
+
+New
+- {{DIRBLOCKS}}
+- Newer sounds on 1.9 and newer, from the second join. newer_sounds = false turns them off.
+- Runs on Linux ARM64, and on processors without AVX2 with Calcite's Legacy build.
+- Your own resource pack and the newer textures together on 1.20.2 and older too, up to 25 MB.
+- Lighter joins, and about half the time for 20 mixed older players.
+
+To update, stop the server, replace refract.calcite and start again. World and settings stay.
+
+Not yet: 50 older players at once were too heavy for a small machine, and 100 were never tried. 1.8 to 1.12.2 look furthest from the real thing. 1.16.5 and older see 256 of 384 blocks of height. After a restart, players on older versions have to join again.
