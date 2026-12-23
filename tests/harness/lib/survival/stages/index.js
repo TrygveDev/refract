@@ -36,6 +36,10 @@ import effects from './effects.js'
 import vitals from './vitals.js'
 import worlds from './worlds.js'
 import ownWorlds from './own-worlds.js'
+import modes from './modes.js'
+import elytra from './elytra.js'
+import bed from './bed.js'
+import otherPlayer from './other-player.js'
 import guesses from './guesses.js'
 import crossing from './crossing.js'
 import scoreboard from './scoreboard.js'
@@ -116,7 +120,7 @@ export const STAGES = [
   sneak,
   effects,
   vitals,
-  worlds,
+  worlds, modes, elytra, bed, otherPlayer,
   ownWorlds,
   fight,
   blows,
