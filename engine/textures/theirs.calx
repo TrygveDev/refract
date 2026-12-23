@@ -382,7 +382,11 @@ impl Search {
                 pack.may_be(["models/"])
             } else {
                 let path = path_of(try pack.name(usize.wrap(place)))
-                try pack.touched(path)
+                let known = (try pack.touched(path)) else {
+                    self.at = i
+                    return false
+                }
+                known
             }
             if hides { self.hidden.items.push(id) }
         }
@@ -413,7 +417,11 @@ impl Search {
             }
             for name in lent {
                 let path = pack.file_of(name) ?? "blockstates/{name}.json"
-                if try pack.shows(path, ["blockstates/", "models/block/"]) {
+                let hides = (try pack.shows(path, ["blockstates/", "models/block/"])) else {
+                    self.at = i
+                    return false
+                }
+                if hides {
                     self.hidden.runs.push(i32.wrap(i))
                     break
                 }
@@ -446,6 +454,8 @@ struct Ours {
     files: Map<String, String>
     /// How many bytes there is still room for.
     room: usize
+    /// Whether this step has found out about a file, so that it may stop.
+    further: bool = false
 }
 
 /// What it takes to find and open a file, in bytes of a longer one.
@@ -530,9 +540,9 @@ impl Ours {
 
     // Whether something of the server's shows for what has its look in `path`. An older game can have another name
     // for that file than 26.4: 1.20.2 has `grass` for `short_grass`. Then nobody knows which it is, and any of the
-    // `kinds` that the server's pack changes can be it.
-    fn shows(mut self, path: String, kinds: List<str>) -> bool ! String {
-        return if self.find(own_path(path)) != none { try self.touched(path) } else { self.may_be(kinds) }
+    // `kinds` that the server's pack changes can be it. None as `touched` has it.
+    fn shows(mut self, path: String, kinds: List<str>) -> bool? ! String {
+        return if self.find(own_path(path)) != none { try self.touched(path) } else { some(self.may_be(kinds)) }
     }
 
     fn may_be(self, kinds: List<str>) -> bool {
@@ -546,28 +556,37 @@ impl Ours {
 
     // Whether the server's pack has Refract's file `path`, or another of Refract's that this one builds on.
     // The game's own models under those don't count: what the server makes of them is meant.
-    fn touched(mut self, path: String) -> bool ! String {
+    // None if there is no room left to find out. What was found out until then is known in the next step: the states of one block can have dozens of models.
+    fn touched(mut self, path: String) -> bool? ! String {
         if self.theirs.is_empty() {
-            return false
+            return some(false)
         }
-        let at = self.find(own_path(path)) else return false
+        let at = self.find(own_path(path)) else return some(false)
         if self.known[at] != UNKNOWN {
-            return self.known[at] == CHANGED
+            return some(self.known[at] == CHANGED)
         }
         var yes = self.theirs.contains(path)
-        // Said first, so that a model that leads back to itself ends.
-        self.known[at] = if yes { CHANGED } else { SAME }
         if not yes {
+            if self.room == 0 and self.further {
+                return none
+            }
+            // Said first, so that a model that leads back to itself ends.
+            self.known[at] = SAME
             let states = path.starts_with("blockstates/")
             for model in models(try self.read(at)) {
-                if try self.touched(if states { block_file(model) } else { model_file(model) }) {
+                let changed = (try self.touched(if states { block_file(model) } else { model_file(model) })) else {
+                    self.known[at] = UNKNOWN
+                    return none
+                }
+                if changed {
                     yes = true
                     break
                 }
             }
-            self.known[at] = if yes { CHANGED } else { SAME }
         }
-        return yes
+        self.known[at] = if yes { CHANGED } else { SAME }
+        self.further = true
+        return some(yes)
     }
 }
 
@@ -796,7 +815,7 @@ fn stand_in(id: i32, first: str, second: str) -> String {
     return "\{\"parent\":\"item/generated\",\"overrides\":[{line(id, first)},{line(id + 1, second)}]\}"
 }
 
-fn child(parent: str) -> String {
+fn child(parent: String) -> String {
     return "\{\"parent\":\"{parent}\"\}"
 }
 
@@ -950,6 +969,30 @@ fn a_model_of_the_servers_hides_the_blocks_drawn_with_it_by_wear() ! String {
             let (found, _) = try search(looks, ours, [String(theirs)], [], [String("sword")], room)
             assert(looks.coats.without(found.items).runs().len() == blocks - gone, "{theirs}: {found.items.len()} of {all.len()}")
         }
+    }
+}
+
+@test
+fn a_block_with_many_models_takes_as_many_steps_as_it_needs() ! String {
+    var looks = looks_for(340)
+    looks.items = []
+    looks.worn = []
+    looks.states = [looks.states[0]]
+    let first = looks.states[0].first
+    var files: List<(String, String)> = []
+    var said = List<String>()
+    for i in 0..15 {
+        said.push("\"power={i}\":\{\"model\":\"plate_{i}\"\}")
+        files.push(("assets/minecraft/models/block/plate_{i}.json", child("refract:block/flat_{i}")))
+        files.push(("assets/refract/models/block/flat_{i}.json", child(if i == 14 { "block/thin" } else { "block/cube" })))
+    }
+    files.push((String("assets/minecraft/models/block/thin.json"), child("block/cube")))
+    files.push((String("assets/minecraft/blockstates/plate.json"), "\{\"variants\":\{{said.join(",")}\}\}"))
+    for (theirs, hidden) in [("models/block/thin.json", 1usize), ("blockstates/plate.json", 1), ("blockstates/stone.json", 0)] {
+        let (all, once) = try search(looks, zipped(files), [String(theirs)], [(first, String("plate"))], [], 1000000)
+        let (found, steps) = try search(looks, zipped(files), [String(theirs)], [(first, String("plate"))], [], 0)
+        assert(all.runs.len() == hidden and found.runs == all.runs, "{theirs}: {all.runs} and {found.runs}")
+        assert(once == 2 and (steps > 15 or theirs == "blockstates/plate.json"), "{theirs}: {once} and {steps} steps")
     }
 }
 

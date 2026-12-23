@@ -96,12 +96,14 @@ export function partsBeside (jar, { line, placed }, id) {
   return partsOf(jar.json(`blockstates/${file}.json`), is).map(p => [p].flat().map(whole)).map(p => p.length > 1 ? p : p[0])
 }
 
-// The state these games draw a straight wall as when something lies on it: with a post. In the newest it has high sides there instead.
+// The state these games draw a wall as that has no post in the newest game but has one there: a straight one that something lies on, which has high sides
+// instead, and one where four meet.
 const posts = new Map()
 function posted (id) {
   if (!posts.has(id)) {
     const [name, props] = stateOf(id)
-    const bare = props.up === 'false' && ['north', 'east', 'south', 'west'].some(side => props[side] === 'tall')
+    const sides = ['north', 'east', 'south', 'west'].map(side => props[side])
+    const bare = props.up === 'false' && (sides.includes('tall') || !sides.includes('none'))
     posts.set(id, bare ? statesOf(name, { ...props, up: 'true' })[0][0] : id)
   }
   return posts.get(id)

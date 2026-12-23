@@ -26,6 +26,8 @@ until then and before the player came. "each" is how much time it took from one 
 
 /** From 1.9 to 1.13.2 a pack that doesn't change this either isn't searched for items. The pickaxe, with up to 1,561 looks, is left alone: then each is looked up. */
 const WORN = ['stone_sword']
+/** Refract's pack has the first of these from 1.13 on, and the second, which lends more states than most, before. Without one it has no blocks are looked at. */
+const BLOCKS = ['tnt', 'light_weighted_pressure_plate']
 /** What it says of a pack that is over the limit, on 1.20.2 and older. */
 const LARGE = /larger than the \d+ MB of newer_textures_joined_mb/
 /** What Refract says once it knows what the server's own pack leaves, or that it can't tell. */
@@ -42,7 +44,7 @@ run(async () => {
   for (const client of values.clients.split(',')) {
     for (const files of values.files.split(',')) {
       const none = files === 'none'
-      const pack = none ? '' : ownPack(client, { items: byWear(toProtocol(client)) ? WORN : ['saddle', 'paper'], blocks: ['tnt'], files: Number(files) })
+      const pack = none ? '' : ownPack(client, { items: byWear(toProtocol(client)) ? WORN : ['saddle', 'paper'], blocks: BLOCKS, files: Number(files) })
       const own = none ? undefined : await serveOwn(ports.spare[0], pack)
       const server = await startCalcite({ port: ports.backend, plugin, calcite: values.calcite, properties: own?.properties, pluginConfig: 'newer_textures_1_8 = true\n', copyLogTo: values['log-dir'] && path.join(path.resolve(values['log-dir']), `${client}-${files}.log`) })
       const row = { client, files, kilobytes: Math.round(pack.length / 1000) }
