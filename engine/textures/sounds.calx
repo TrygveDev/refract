@@ -21,7 +21,6 @@ module textures.sounds
 
 import gen.sounds.{SOUNDS}
 import std.bytes.{hex}
-import std.hash.{sha1}
 import std.json.{Json, parse}
 import textures.subtitles.{subtitle}
 import wire.{MAX_STRING, Reader, WireError}
@@ -132,19 +131,36 @@ fn compare(wanted: List<u8>, at: usize) -> i32 {
     return i32.wrap(wanted.len()) - i32.wrap(len)
 }
 
+// The VarInt at `at`, and where the next thing starts. A fetched recording has this module look through the table once more, so it is read
+// where it lies.
+fn varint_at(at: usize) -> (usize, usize) {
+    var (value, shift, next) = (0usize, 0u32, at)
+    loop {
+        let byte = SOUNDS[next]
+        value |= usize(byte & 0x7F) << shift
+        next += 1
+        if byte < 0x80 { break }
+        shift += 7
+    }
+    return (value, next)
+}
+
 // Where the bits of the pack for `protocol` start.
 fn pack_at(protocol: i32) -> usize? {
-    let start = section(3)
-    var r = Reader.new(SOUNDS[start..section(4)])
-    let first = r.mark()
-    for _ in 0usize..r.count(MOST)! {
-        let next = usize.wrap(r.varint()!) + r.mark()
+    var (packs, at) = varint_at(section(3))
+    while packs > 0 {
+        packs -= 1
+        let (len, from) = varint_at(at)
+        at = from + len
+        var (protocols, next) = varint_at(from)
         var is_it = false
-        for _ in 0usize..r.count(MOST)! {
-            if r.varint()! == protocol { is_it = true }
+        while protocols > 0 {
+            protocols -= 1
+            let (one, after) = varint_at(next)
+            is_it = is_it or i32.wrap(one) == protocol
+            next = after
         }
-        if is_it { return some(start + r.mark() - first) }
-        r.seek(next)
+        if is_it { return some(next) }
     }
     return none
 }
@@ -173,34 +189,35 @@ pub fn list_for(protocol: i32, piece: usize) -> String? {
 /// So many that a piece is written well within a call of the plugin.
 const SOUNDS_A_PIECE: usize = 200
 
-/// What tells this table from another one.
-pub fn mark() -> String {
-    return hex(sha1(SOUNDS[..]))
-}
-
-/// How many bytes of recordings the pack for `protocol` has.
-pub fn weight_of(protocol: i32) -> usize {
+/// How many recordings the pack for `protocol` has.
+pub fn count_for(protocol: i32) -> usize {
     let at = pack_at(protocol) else return 0
-    var sum = 0usize
-    for one in recordings_of(at)! { sum += one.size }
-    return sum
+    let there = at + bytes_for(count_of_sounds())
+    var count = 0usize
+    for i in 0usize..varint_at(section(4)).0 {
+        if has(there, i) { count += 1 }
+    }
+    return count
 }
 
-/// The recordings the pack for `protocol` has.
-pub fn recordings_for(protocol: i32) -> List<Recording> {
-    let at = pack_at(protocol) else return []
-    return recordings_of(at)!
-}
-
-fn recordings_of(bits: usize) -> List<Recording> ! WireError {
-    var r = Reader.new(SOUNDS[section(4)..])
-    let there = bits + bytes_for(count_of_sounds())
+/// The recordings the pack for `protocol` has, or `most` of them from number `from` on.
+pub fn recordings_for(protocol: i32, from: usize = 0, most: usize = MOST) -> List<Recording> {
     var out = List<Recording>()
-    for i in 0usize..(try r.count(MOST)) {
-        let sum = try r.bytes(20)
-        let size = usize.wrap(try r.varint())
-        let name = try r.string(MAX_STRING)
-        if has(there, i) { out.push(Recording { sha1: hex(sum), size: size, path: "assets/{OURS}/sounds/{name}.ogg" }) }
+    let bits = pack_at(protocol) else return out
+    let there = bits + bytes_for(count_of_sounds())
+    let (all, first) = varint_at(section(4))
+    var (at, before) = (first, 0usize)
+    for i in 0usize..all {
+        if out.len() == most { break }
+        let (size, name) = varint_at(at + 20)
+        let (len, text) = varint_at(name)
+        if has(there, i) {
+            before += 1
+            if before > from {
+                out.push(Recording { sha1: hex(SOUNDS[at..at + 20]), size: size, path: "assets/{OURS}/sounds/{String.from_utf8(SOUNDS[text..text + len]) ?? String()}.ogg" })
+            }
+        }
+        at = text + len
     }
     return out
 }
@@ -327,7 +344,12 @@ pub fn whole_list(protocol: i32) -> String {
 fn every_pack_has_what_its_list_names() {
     for protocol in [107, 340, 404, 498, 754, 758, 763, 765, 769, 774, 777] {
         let recordings = recordings_for(protocol)
-        assert(recordings.len() > 20usize and weight_of(protocol) < 5100000usize)
+        var weight = 0usize
+        for one in recordings { weight += one.size }
+        assert(recordings.len() > 20usize and recordings.len() == count_for(protocol) and weight < 5100000usize)
+        let some_of_them = recordings_for(protocol, from: 7, most: 3)
+        assert(some_of_them.len() == 3usize and some_of_them[0].sha1 == recordings[7].sha1 and some_of_them[2].path == recordings[9].path)
+        assert(recordings_for(protocol, from: recordings.len() - 1, most: 3).len() == 1usize)
         let json = match parse(whole_list(protocol)) { ok(read) => read, err(e) => panic("{protocol}: {e}") }
         var files = Map<String, bool>()
         for one in recordings {

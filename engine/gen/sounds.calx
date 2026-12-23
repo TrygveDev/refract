@@ -5,3 +5,6 @@
 module gen.sounds
 
 pub const SOUNDS: [u8; 239075] = embed("sounds.bin")
+
+/// The SHA-1 of these bytes, which tells this table from another one.
+pub const MARK: str = "90eb7d4226dfc9d7703139e5e1f62d63c2254a66"

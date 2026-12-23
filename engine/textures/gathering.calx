@@ -18,16 +18,17 @@
 /// If it can't be done, the log says why, players get the pack without the sounds, and it is tried again for one who comes later.
 module textures.gathering
 
+import gen.sounds.{MARK}
+import gen.versions.{game_version}
 import std.bytes.{hex}
 import std.hash.{sha1}
 import std.zip.{Writer as Zipping, Zip as Reading}
 import std.zlib.{crc32}
 import textures.joining.{Answer, Ask, Host}
 import textures.looks.{Pack, pack_for, packs}
-import textures.sounds.{LIST as SOUNDS_FILE, Recording, list_for, mark, newer_for, recordings_for, whole_list}
+import textures.sounds.{LIST as SOUNDS_FILE, Recording, count_for, list_for, newer_for, recordings_for, whole_list}
 import textures.theirs.{le, line_at, list_in}
 import textures.zip.{File, central, end, local}
-import version.{describe}
 import wire.{MAX_STRING, Reader, WireError, Writer}
 
 /// Where Mojang has the recordings, each under its SHA-1.
@@ -121,6 +122,13 @@ impl Job {
 /// The name under which the server serves the pack with the sounds for clients of `protocol`, the first of those that share it.
 pub fn name_for(protocol: i32) -> String {
     return "sounds.{protocol}"
+}
+
+// Who gets the pack whose first protocol is `protocol`: "1.16.2 to 1.16.5".
+fn games(protocol: i32) -> String {
+    let its = if let pack = pack_for(protocol) { pack.protocols.copy() } else { [protocol] }
+    let (first, last) = (game_version(its[0]) ?? "{its[0]}", game_version(its[its.len() - 1]) ?? "{its[its.len() - 1]}")
+    return if first == last { first } else { "{first} to {last}" }
 }
 
 // Where a recording is in the zip, and its CRC-32. It is nowhere yet if `at` is 0, as every zip begins with something else.
@@ -232,15 +240,15 @@ fn number_of(step: u32, job: usize, which: usize) -> u32 {
 }
 
 // The file of the pack with the sounds for the clients of `pack`. Its name says what is in it.
-fn file_for(pack: Pack, sounds: String) -> String {
-    return "{pack.protocols[0]}-{hex(sha1("{pack.sha1} {sounds}".to_bytes()))[..16]}.zip"
+fn file_for(pack: Pack) -> String {
+    return "{pack.protocols[0]}-{hex(sha1("{pack.sha1} {MARK}".to_bytes()))[..16]}.zip"
 }
 
 /// As the server starts: puts up the packs from last time, and deletes what is left of older ones.
 pub fn start<H: Host>(h: mut H) {
     // If it can't be asked, the packs are made again when somebody comes.
     if let err(_) = h.ask(Ask.Read(String(KNOWN)), number_of(FINISHED, 0, 0)) { return }
-    if let err(_) = h.ask(Ask.List, number_of(NAMES, 0, 0)) { return }
+    if let err(_) = h.ask(Ask.List(String(FOLDER)), number_of(NAMES, 0, 0)) { return }
 }
 
 /// Has the pack for clients of `protocol` made, unless there is one or making it has just failed. `tick` is the server's.
@@ -253,7 +261,7 @@ pub fn want<H: Host>(h: mut H, protocol: i32, tick: i64) {
         if now.jobs[at].stage != Stage.Failed or (tick - now.jobs[at].failed < LATER and tick >= now.jobs[at].failed) { return }
         now.jobs[at].stage = Stage.Waiting
     } else {
-        now.jobs.push(Job { protocol: first, file: file_for(pack, mark()) })
+        now.jobs.push(Job { protocol: first, file: file_for(pack) })
     }
     if now.at() == none { next(mut h, mut now) }
     h.remember(now.write())
@@ -290,7 +298,7 @@ fn go<H: Host>(h: mut H, now: mut Now, step: u32, at: usize) ! String {
         BASE | LAST => Ask.Read(job.base()),
         TEXT => Ask.Read(String(HALFWAY)),
         // Whatever is asked of the files after the last write: its answer says that all of the pack is on the disk.
-        DOWN => Ask.List,
+        DOWN => Ask.List(String(FOLDER)),
         _ => Ask.Serve(job.name(), job.path()),
     }, number)
 }
@@ -347,6 +355,9 @@ fn go_on<H: Host>(h: mut H, now: mut Now, step: u32, at: usize, which: usize, an
         OLD => {
             if answer.ok and answer.sha1 == job.sha1 {
                 now.jobs[at].stage = Stage.Served
+                if not now.jobs.any(|j| j.stage == Stage.Finished) {
+                    h.say("Newer sounds are ready for players on {now.jobs.filter(|j| j.stage == Stage.Served).map(|j| games(j.protocol)).join(", ")}")
+                }
             } else {
                 // The next player who needs it has it made again.
                 if answer.ok { h.withdraw(job.name()) }
@@ -365,13 +376,13 @@ fn go_on<H: Host>(h: mut H, now: mut Now, step: u32, at: usize, which: usize, an
             let begins = try base_of(answer.data, job.alone())
             try h.ask(Ask.Write(job.path(), begins.files.copy()), number_of(WRITTEN, at, 0))
             now.size = begins.files.len()
-            now.placed = recordings_for(job.protocol).map(|_| Placed {})
+            now.placed.clear()
+            for _ in 0usize..count_for(job.protocol) { now.placed.push(Placed {}) }
             now.waits = 0
             try fetch(mut h, mut now, at)
         },
         FETCHED => {
-            let all = recordings_for(job.protocol)
-            let one = all[which].copy()
+            let one = recording(job.protocol, which)
             if let why = wrong(one, answer) {
                 now.why = why
                 now.tries += 1
@@ -427,7 +438,7 @@ fn go_on<H: Host>(h: mut H, now: mut Now, step: u32, at: usize, which: usize, an
             now.jobs[at].sha1 = answer.sha1.copy()
             let known = now.jobs.filter(|j| j.stage == Stage.Served).map(|j| "{j.file} {j.sha1}\n")
             try h.ask(Ask.Write(String(KNOWN), known.join("").to_bytes()), number_of(GONE, 0, 0))
-            h.say("Players on {describe(job.protocol)} who join from now on hear newer sounds as they are: {now.placed.len() - 1} recordings from Mojang, {answer.size / 1000} KB with everything in that pack")
+            h.say("Players on {games(job.protocol)} who join from now on hear newer sounds as they are: {now.placed.len() - 1} recordings from Mojang, {answer.size / 1000} KB with everything in that pack")
             next(mut h, mut now)
         },
         _ => {},
@@ -436,13 +447,17 @@ fn go_on<H: Host>(h: mut H, now: mut Now, step: u32, at: usize, which: usize, an
 
 // Asks for more recordings, as many as there may be at once.
 fn fetch<H: Host>(h: mut H, now: mut Now, at: usize) ! String {
-    let all = recordings_for(now.jobs[at].protocol)
-    while now.next < all.len() and now.flying.len() < now.width {
-        try h.ask(asked_for(all[now.next]), number_of(FETCHED, at, now.next))
+    let more = now.width.saturating_sub(now.flying.len()).min(now.placed.len() - now.next)
+    for one in recordings_for(now.jobs[at].protocol, from: now.next, most: more) {
+        try h.ask(asked_for(one), number_of(FETCHED, at, now.next))
         // 0 is one to ask for again.
         now.flying.push((now.next, now.looks.max(1)))
         now.next += 1
     }
+}
+
+fn recording(protocol: i32, which: usize) -> Recording {
+    return recordings_for(protocol, from: which, most: 1)[0].copy()
 }
 
 fn asked_for(one: Recording) -> Ask {
@@ -519,7 +534,7 @@ fn list_of(job: Job, now: Now, begins: Begins) -> List<u8> {
 fn failed<H: Host>(h: mut H, now: mut Now, at: usize, why: String, tick: i64) {
     now.jobs[at].stage = Stage.Failed
     now.jobs[at].failed = tick
-    h.warn("Players on {describe(now.jobs[at].protocol)} hear the closest old sounds for newer ones: {why}. It is tried again for one who joins in ten minutes or later")
+    h.warn("Players on {games(now.jobs[at].protocol)} hear the closest old sounds for newer ones: {why}. It is tried again for one who joins in ten minutes or later")
     for file in [now.jobs[at].path(), String(HALFWAY)] {
         if let err(_) = h.ask(Ask.Delete(file.copy()), number_of(GONE, 0, 0)) { break }
     }
@@ -561,7 +576,6 @@ fn again<H: Host>(h: mut H, now: mut Now, at: usize) ! String {
         }
         return
     }
-    let all = recordings_for(now.jobs[at].protocol)
     for i in 0usize..now.flying.len() {
         let (which, since) = now.flying[i]
         if since != 0 {
@@ -570,19 +584,18 @@ fn again<H: Host>(h: mut H, now: mut Now, at: usize) ! String {
             now.width = 2
             if now.tries > TRIES { fail if now.why.is_empty() { String("the server was too busy to finish it") } else { now.why.copy() } }
         }
-        try h.ask(asked_for(all[which]), number_of(FETCHED, at, which))
+        try h.ask(asked_for(recording(now.jobs[at].protocol, which)), number_of(FETCHED, at, which))
         now.flying[i] = (which, now.looks)
     }
 }
 
 // The packs of last time that are still of use.
 fn finished(now: mut Now, known: String) {
-    let sounds = mark()
     for line in known.split("\n") {
         let parts = line.split(" ")
         if parts.len() != 2usize { continue }
         for pack in packs() {
-            if file_for(pack, sounds) != parts[0] or now.jobs.any(|j| j.protocol == pack.protocols[0]) { continue }
+            if file_for(pack) != parts[0] or now.jobs.any(|j| j.protocol == pack.protocols[0]) { continue }
             now.jobs.push(Job { protocol: pack.protocols[0], file: parts[0].copy(), sha1: parts[1].copy(), stage: Stage.Finished })
         }
     }
@@ -590,8 +603,7 @@ fn finished(now: mut Now, known: String) {
 
 // Deletes the packs in the folder that this Refract wouldn't make.
 fn tidy<H: Host>(h: mut H, there: String) {
-    let sounds = mark()
-    let ours = packs().map(|p| file_for(p, sounds))
+    let ours = packs().map(|p| file_for(p))
     for name in there.split("\n") {
         if not name.ends_with(".zip") or ours.contains(name) { continue }
         if let err(_) = h.ask(Ask.Delete("{FOLDER}/{name}"), number_of(GONE, 0, 0)) { return }
@@ -635,7 +647,7 @@ impl Host for Pretend {
 impl Pretend {
     fn does(mut self, what: Ask) -> Answer {
         match what {
-            List => {
+            List(_) => {
                 var names = List<String>()
                 for (path, _) in self.files {
                     if path.starts_with(FOLDER) { names.push(path[FOLDER.len() + 1..]) }
@@ -785,6 +797,7 @@ fn a_pack_is_made_when_a_player_comes_and_kept() {
     h.runs()
     h.comes(775)
     h.runs()
+    assert(h.log.len() == 3usize and h.log[2].starts_with("Newer sounds are ready for players on 26.1"), "{h.log}")
     assert(h.has(775) and h.has(776) and h.fetches == fetches and not h.files.contains(String("textures/sounds/775-0011223344556677.zip")))
 }
 

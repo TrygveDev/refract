@@ -33,7 +33,7 @@ export const ANSWERS = ['yes', 'no', 'broken', 'own', 'early', 'asked', 'by-hand
 export const BY_CHAT = ['asked', 'by-hand']
 
 // 1.20.3 is the first that holds several server packs and is asked about each.
-const SEVERAL_PACKS = 765
+export const SEVERAL_PACKS = 765
 
 /**
  * How long the player thinks about the server's own pack. The server waits in its configuration phase for
