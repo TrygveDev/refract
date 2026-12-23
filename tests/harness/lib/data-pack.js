@@ -36,7 +36,7 @@ const MINE = {
     'minecraft:visual/sky_color': '#88ccff',
     'minecraft:visual/fog_color': '#ffeecc',
     'minecraft:visual/water_fog_color': '#0a3050',
-    'minecraft:audio/ambient_sounds': { loop: sound('wind'), additions: { sound: sound('bird'), tick_chance: 0.01 }, mood: { block_search_extent: 8, offset: 2, sound: 'minecraft:ambient.cave', tick_delay: 6000 } },
+    'minecraft:audio/ambient_sounds': { loop: sound('wind'), additions: [{ sound: sound('bird'), tick_chance: 0.01 }, { sound: 'minecraft:ambient.cave', tick_chance: 0.002 }], mood: { block_search_extent: 8, offset: 2, sound: 'minecraft:ambient.cave', tick_delay: 6000 } },
     'minecraft:audio/background_music': { default: { sound: sound('song'), min_delay: 1200, max_delay: 2400 }, creative: { sound: 'minecraft:music.creative', min_delay: 1200, max_delay: 2400, replace_current_music: true } }
   }, { grass_color: '#55ee55', foliage_color: '#22aa22', dry_foliage_color: '#aa8855' }),
   'worldgen/biome/heights': biome({ 'minecraft:visual/ambient_particles': { argument: [{ particle: { type: 'minecraft:ash' }, probability: 0.02 }], modifier: 'append' } }, { grass_color_modifier: 'dark_forest' }, { has_precipitation: true, temperature: -0.7, temperature_modifier: 'frozen' }),
@@ -115,6 +115,7 @@ const NEWER = {
   'worldgen/biome/new_snacks': biome(particles({ type: 'minecraft:item', item: { id: 'minecraft:ice_ball', components: { 'minecraft:custom_name': 'Ball' } } })),
   'worldgen/biome/sparks': biome(particles({ type: 'minecraft:flash', color: -1 }, { type: 'minecraft:effect', color: 255, power: 1 })),
   'dimension_type/glade': world({ min_y: 0, height: 256, logical_height: 256, monster_spawn_light_level: { type: 'minecraft:weighted_list', distribution: [{ data: 3, weight: 1 }, { data: { type: 'minecraft:uniform', min_inclusive: 0, max_inclusive: 5 }, weight: 2 }] }, attributes: { ...particles({ type: 'minecraft:freezing' }), 'minecraft:visual/default_dripstone_particle': { type: 'minecraft:freezing' }, 'minecraft:audio/background_music': { default: { sound: 'minecraft:music.overworld.sulfur_caves', min_delay: 1200, max_delay: 2400 } } }, timelines: 'new:glade', default_clock: 'minecraft:overworld' }),
+  'dimension_type/deep': world({ min_y: 0, height: 256, logical_height: 256, monster_spawn_light_level: { type: 'minecraft:very_biased_to_bottom', min_inclusive: 0, max_inclusive: 7 } }),
   'timeline/glade': { clock: 'minecraft:overworld', period_ticks: 24000, tracks: { 'minecraft:visual/ambient_particles': { keyframes: [{ ticks: 0, value: [{ particle: { type: 'minecraft:freezing' }, probability: 0.01 }] }, { ticks: 12000, value: [] }] } } },
 
   'enchantment/spread': strong({ supported_items: ['minecraft:mace', 'minecraft:poplar_planks', 'minecraft:ice_ball', 'minecraft:iron_spear'], primary_items: ['minecraft:mace', 'minecraft:ice_ball'], exclusive_set: ['minecraft:lunge', 'minecraft:sharpness'], slots: ['saddle', 'mainhand'] }),
