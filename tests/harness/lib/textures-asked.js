@@ -107,10 +107,12 @@ class Player {
     return this.report.chat.filter(line => what.test(line)).length
   }
 
-  // Whether the game is sent the looks of the pack, in the chunks it got at join and in its inventory.
-  async wears (dressed, chunks = dressed) {
+  // Whether the game is sent the looks of the pack, in the chunks and in its inventory. After a yes in the
+  // world the chunks come again, so what is in sight changes there and then.
+  async wears (dressed) {
+    if (dressed) await until(() => shown(this.client, LITTER_AT) === dressedLitter(), 5000)
     const block = shown(this.client, LITTER_AT)
-    this.check(`leaf litter in a chunk is ${block}`, (block === dressedLitter()) === chunks)
+    this.check(`leaf litter in a chunk is ${block}`, (block === dressedLitter()) === dressed)
     const server = new ServerView(this.backend, this.username)
     await server.order(`clear ${this.username}`)
     await server.setSlot(36, ITEM[0], 3)
@@ -145,7 +147,7 @@ const PLAYERS = {
       await p.click('[I made it, turn the textures on]')
       await until(() => p.said(ON), 5000)
       p.check('the pack is not on after the click', p.report.offers === 1 && p.said(ON) === 1)
-      return await p.wears(true, false)
+      return await p.wears(true)
     }
     p.check(`${p.report.offers} offers`, p.report.offers === 1)
     p.check('told again', p.said(WARNING) === 0 && p.said(ON) === 0)
@@ -159,7 +161,7 @@ const PLAYERS = {
       p.check(`${url} is not the pack`, !!url && await sha1Of(url) === pack.sha1)
       await p.click("[I'm using it now]")
       p.check('no answer', p.said(ON) === 1)
-      return await p.wears(true, false)
+      return await p.wears(true)
     }
     p.check('told or offered again', p.said(WARNING) === 0 && p.report.offers === 0)
     await p.wears(true)
