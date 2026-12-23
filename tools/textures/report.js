@@ -120,7 +120,7 @@ what stands on it or lies in it, and what is crafted. The rest go as the closest
 A lichen, a sculk vein or a clump of resin can lie on any of six sides, and pale moss climbs on any of four: 64 looks and more. Where a
 game has no room for them all, one that lies on several sides is drawn on one or two of them.
 
-From 1.14 on a block no state is left for keeps its stand-in, and Refract [lays displays over it](dev/LEGACY_TEXTURES.md#displays-over-a-stand-in)
+From 1.9 on a block no state is left for keeps its stand-in, and Refract [lays displays over it](dev/LEGACY_TEXTURES.md#displays-over-a-stand-in)
 that look like the newer block, if they cover the stand-in whole. Up to 1.19.3, which has no displays, armor stands nobody sees do the same.
 At most 1,024 displays or 512 stands are out at a time, for the nearest such blocks up to 32 blocks away. Farther off a player sees the stand-in.
 A server can allow fewer, or none (\`newer_textures_displays\` in [the settings](../plugin/README.md#settings)).
@@ -146,6 +146,6 @@ ${packs.map(({ versions, chosen: c }) => `## ${versions}
 
 | | Blocks |
 |---|---|
-${[['Shown as they are', c.shown.filter(s => !s.fewer).map(s => s.block)], ['Shown on fewer sides than they are on', c.shown.filter(s => s.fewer).map(s => s.block)], ['Shown by displays over the stand-in', coats(c)], ...reasons.map(why => [WHY[why][0].toUpperCase() + WHY[why].slice(1), rest(c, why)])].filter(([, blocks]) => blocks.length).map(([why, blocks]) => row([`${why} (${blocks.length})`, names(blocks)])).join('\n')}`).join('\n\n')}
+${[['Shown as they are', c.shown.filter(s => !s.fewer).map(s => s.block)], ['Shown on fewer sides than they are on', c.shown.filter(s => s.fewer).map(s => s.block)], ['Shown by displays over the stand-in', coats(c)], ...reasons.map(why => [WHY[why][0].toUpperCase() + WHY[why].slice(1), rest(c, why)]), ['Of these, shown by displays in most of their states', c.left.filter(l => l.some).map(l => l.block)]].filter(([, blocks]) => blocks.length).map(([why, blocks]) => row([`${why} (${blocks.length})`, names(blocks)])).join('\n')}`).join('\n\n')}
 `
 }

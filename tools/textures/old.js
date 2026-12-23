@@ -5,9 +5,9 @@
 // themselves, and each needs another that looks and acts the same. facts/OldLooks.java asked the client for the lines.
 import fs from 'node:fs'
 import path from 'node:path'
-import { items, states } from './data.js'
+import { items, stateOf, states, statesOf } from './data.js'
 import { bare, resolve, text } from './files.js'
-import { drawer } from './states.js'
+import { drawer, partsOf } from './states.js'
 
 /** The first protocol whose blockstates files name whole states, and whose models name their folder. */
 export const FLAT = 393
@@ -44,6 +44,21 @@ export function joined (jar, parts) {
   }))
 }
 
+// What these games draw by the data that lies beside a block, which has its color, its kind or what is in it (`augment` in engine/steps/s340_393/chunk.calx),
+// by the names since, with the first protocol that does.
+const TOLD = [
+  [/^\w+_banner$/, 47],
+  [/^(skeleton|wither_skeleton|zombie|player|creeper)_(wall_)?(skull|head)$/, 47],
+  [/^dragon_(wall_)?head$/, 107],
+  [/^(?!straw_)\w+_bed$/, 335],
+  [/^potted_(azure_bluet|(red|orange|white|pink)_tulip|oxeye_daisy)$/, 47],
+  // Up to 1.13.2 that is what a stone slab looks like.
+  [/^smooth_stone_slab$/, 47]
+]
+
+/** Whether `protocol` draws block `name`, which it doesn't have, as itself although it has no state of its own for it. */
+export const toldOf = (name, protocol) => TOLD.some(([names, from]) => protocol >= from && names.test(name))
+
 /**
  * With so few cubes to lend, a block of stone that differs only in which way it lies has one look, as it lies when it
  * is made: basalt on its side shows as basalt that stands. Not so a trunk, whose rings would show on the wrong side.
@@ -61,9 +76,50 @@ export function partsOfLine (jar, line) {
   const { variants } = jar.json(`blockstates/${file}.json`)
   const found = variants?.[variant]
   if (!found) return []
-  const whole = ({ model, ...turned }) => ({ model: model.replace(/^(\w+:)?/, '$1block/'), ...turned })
   return [Array.isArray(found) ? found.map(whole) : whole(found)]
 }
+
+// Up to 1.12.2 a model is named without its folder there.
+const whole = ({ model, ...turned }) => ({ model: model.replace(/^(\w+:)?/, '$1block/'), ...turned })
+
+/**
+ * What draws `state` of `oldStates` where it is the stand-in of state `id` of the newest game. A block that looks at the ones beside it before it
+ * is drawn, such as a fence, finds there what the server's does, so what the properties of `id` say of its shape goes for both.
+ */
+export function partsBeside (jar, { line, placed }, id) {
+  if (!line || !placed) return line ? partsOfLine(jar, line) : null
+  const [, props] = stateOf(posted(id))
+  const [file, variant] = line.split('#')
+  const is = Object.fromEntries(variant.split(',').map(p => p.split('=')))
+  // A wall's side is low or tall by now.
+  for (const key of Object.keys(is)) if ((SHAPING.includes(key) || /_door$/.test(file)) && key in props) is[key] = { none: 'false', low: 'true', tall: 'true' }[props[key]] ?? props[key]
+  return partsOf(jar.json(`blockstates/${file}.json`), is).map(p => [p].flat().map(whole)).map(p => p.length > 1 ? p : p[0])
+}
+
+// The state these games draw a wall as that has no post in the newest game but has one there: a straight one that something lies on, which has high sides
+// instead, and one where four meet.
+const posts = new Map()
+function posted (id) {
+  if (!posts.has(id)) {
+    const [name, props] = stateOf(id)
+    const sides = ['north', 'east', 'south', 'west'].map(side => props[side])
+    const bare = props.up === 'false' && (sides.includes('tall') || !sides.includes('none'))
+    posts.set(id, bare ? statesOf(name, { ...props, up: 'true' })[0][0] : id)
+  }
+  return posts.get(id)
+}
+
+/** `block` of blocks.js with each state among those of the look these games draw it with. */
+export function drawnHere (block) {
+  const moved = block.looks.flatMap(look => look.states).filter(id => posted(id) !== id)
+  if (!moved.length) return block
+  const looks = block.looks.map(look => ({ ...look, states: look.states.filter(id => posted(id) === id) }))
+  for (const id of moved) looks.find(look => look.states.includes(posted(id))).states.push(id)
+  return { ...block, looks: looks.filter(look => look.states.length) }
+}
+
+// The properties that these games work out from the blocks beside one. A door has all of its own from its two halves together.
+const SHAPING = ['shape', 'north', 'east', 'south', 'west', 'up', 'in_wall', 'hinge']
 
 /**
  * The states of `version` by their number: { id, block, props, line, is, facts, ... } as `carriers` of carriers.js has
@@ -87,7 +143,7 @@ export function oldStates (folder, version, { up, next }) {
       const key = `${old} ${block}`
       if (!known.has(key)) known.set(key, { ...its, layer: b.layer, tool: b.tool, dug: b.dug ? b.dug.split(' ') : [] })
       // Before 1.13 only a whole block keeps the side of the next from being drawn.
-      const is = { ...now, collision: shapes[collision], outline: shapes[outline], hard, hides: now.solid, key: [collision, outline, hard, now.key].join() }
+      const is = { ...now, collision: shapes[collision], outline: shapes[outline], hard, moved: b.moved, hides: now.solid, key: [collision, outline, hard, now.key].join() }
       all[id] = { id, block, props, line, placed: b.placed, is: Object.freeze(is), facts: known.get(key), wet: block === 'water' }
     }
   }

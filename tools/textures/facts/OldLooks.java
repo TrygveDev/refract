@@ -29,8 +29,9 @@ import java.util.zip.ZipFile;
  * files alone don't tell. The jars have no names: a class is found by the texts in it, a method by its types.
  * Nothing is started but the registries and the list of which state is drawn by what. No window opens.
  *
- * The answer is { block: { layer, tinted, placed, states: { "<ID * 16 + damage>": "file#variant" or null } } }.
- * `placed` says the block looks at its neighbors before it is drawn, so a state alone doesn't tell the variant.
+ * The answer is { block: { layer, placed, moved, states: { "<ID * 16 + damage>": "file#variant" or null } } }.
+ * `placed` says the block looks at its neighbors before it is drawn, so a state alone doesn't tell the variant, and `moved`
+ * that the client draws it a little off its place, as flowers and grass are.
  */
 public final class OldLooks {
   static URLClassLoader loader;
@@ -146,11 +147,14 @@ public final class OldLooks {
       }
     }
 
-    // The one enumeration a block gives without being asked anything, whose names are those of layers.
-    Method layerOf = null;
+    // Two enumerations a block gives without being asked anything: one's names are those of layers, the other's the ways it is moved.
+    Method layerOf = null, movedBy = null;
     for (Method m : blockType.getDeclaredMethods()) {
       if (!m.getReturnType().isEnum() || m.getParameterCount() > 0) continue;
-      for (Object o : m.getReturnType().getEnumConstants()) if (o.toString().equals("Mipped Cutout")) layerOf = m;
+      for (Object o : m.getReturnType().getEnumConstants()) {
+        if (o.toString().equals("Mipped Cutout")) layerOf = m;
+        if (o.toString().equals("XYZ")) movedBy = m;
+      }
     }
     // What a block's state becomes with its neighbors known: a state for a state, something to read from, and a place.
     Method placed = null;
@@ -171,7 +175,7 @@ public final class OldLooks {
       Object at = drawn.get(e.getValue());
       if (at == null) none++;
       if (!lists.containsKey(name)) {
-        lists.put(name, new StringJoiner(",", "{\"layer\":" + quote(call(layerOf, block)) + ",\"placed\":" + overridden(block.getClass(), blockType, placed) + ",\"states\":{", "}}"));
+        lists.put(name, new StringJoiner(",", "{\"layer\":" + quote(call(layerOf, block)) + ",\"placed\":" + overridden(block.getClass(), blockType, placed) + ",\"moved\":" + !call(movedBy, block).toString().equals("NONE") + ",\"states\":{", "}}"));
       }
       lists.get(name).add("\"" + e.getKey() + "\":" + quote(at == null ? null : at.toString().replace("minecraft:", "")));
     }
