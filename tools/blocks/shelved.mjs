@@ -24,14 +24,15 @@ const DRAWN = {
 }
 const WHOLE = [0, 16]
 
-/** The model an item has most of the time, and what the game draws in its place, if anything. */
+/** The model an item has on a shelf most of the time, and what the game draws in its place, if anything. */
 function modelOf (m) {
   const type = plain(m.type)
   if (type === 'model') return { model: m.model }
   if (type === 'special') return { model: m.base, drawn: plain(m.model.type) }
   if (type === 'composite') return modelOf(m.models[0])
   if (type === 'condition') return modelOf(m.on_false)
-  const other = m.fallback ?? (m.cases ?? m.entries)?.[0].model
+  const here = plain(m.property ?? '') === 'display_context' && m.cases.find(c => [c.when].flat().includes('on_shelf'))?.model
+  const other = here || (m.fallback ?? (m.cases ?? m.entries)?.[0].model)
   return other ? modelOf(other) : {}
 }
 
