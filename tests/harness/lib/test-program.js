@@ -86,6 +86,7 @@ export function cameOf (said, names) {
 
 // So many files are run by themselves at most, and with so many tests that never end the rest isn't waited for. It is red then anyway.
 const [ALONE, STUCK] = [20, 3]
+const list = (names) => names.slice(0, 5).join(', ') + (names.length > 5 ? ` and ${names.length - 5} more` : '')
 
 /**
  * Runs the tests of `names` as one program, and what fails there once more by itself, which counts: `{ passed, all, failed }`, the last
@@ -124,13 +125,13 @@ export async function runAll (names, { together, alone, say, jobs = 4 }) {
       const { said, ended } = await alone(file, names.get(file).long ? before : [])
       for (const [, name] of said.matchAll(/^ok {4}(\w+)\s*$/gm)) left.get(file).delete(name)
       const still = [...left.get(file)]
-      if (!still.length) { say(`::warning file=${file}::This failed in one program with the other tests, and passes by itself: ${before.join(', ')}`); continue }
+      if (!still.length) { say(`::warning file=${file}::This failed in one program with the other tests, and passes by itself: ${list(before)}`); continue }
       failed.push(file)
       const unheard = still.filter(name => !new RegExp(`^FAIL {2}${name}\\b`, 'm').test(said))
       say([`::group::calx test ${file} failed`, ...said.split('\n').filter(line => !line.startsWith('ok    ')), '::endgroup::',
         ...ended || !unheard.length ? [] : [`${unheard.shift()} in ${file} never ended`],
-        ...unheard.length ? [`Never ran in ${file}: ${unheard.join(', ')}`] : [],
-        `::error file=${file}::calx test failed for ${file}: ${still.join(', ')}`].join('\n'))
+        ...unheard.length ? [`Never ran in ${file}: ${list(unheard)}`] : [],
+        `::error file=${file}::calx test failed for ${file}: ${list(still)}`].join('\n'))
     }
   }))
   if (more.length) say(`::error::${more.length} more files failed or never ran, and weren't run by themselves: ${more.join(' ')}`)

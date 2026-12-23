@@ -21,7 +21,8 @@ const { exe, env } = calx(root)
 // `ci` has what main built, elsewhere.
 if (process.env.CALX_CACHE) env.CALX_CACHE = process.env.CALX_CACHE
 
-const { program, names } = testProgram(root, path.join(root, 'build', 'check', 'tests'))
+const into = path.join(root, 'build', 'check', 'tests')
+const { program, names } = testProgram(root, into)
 const files = process.argv.length > 2 ? process.argv.slice(2) : [...names.keys()]
 const strange = files.filter(file => !names.has(file))
 if (strange.length) {
@@ -39,7 +40,8 @@ async function test (args, env) {
   wait()
   await running.exited
   clearTimeout(timer)
-  return { said: running.lines.join('\n'), ended }
+  // What it says of the copy is of the source, line for line.
+  return { said: running.lines.join('\n').replaceAll(`${into.replaceAll('\\', '/')}/`, ''), ended }
 }
 
 const say = (text) => console.log(text)
