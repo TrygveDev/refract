@@ -72,9 +72,14 @@ Your world and settings stay as they are, and there is nothing you have to set. 
 
 This very file, on Calcite's public nightly of 23 December 2026:
 
-{{TESTED}}
+- **Mojang's own game on all 52 versions**: a visit each to a server with nothing set up. It took the textures, dug and placed newer blocks, opened a chest and 22 other windows, crafted, hit a mob, died, went to the Nether and back, left and joined again. What went wrong with Refract was the llama on 1.9 to 1.10.2, as said above. On five versions one step of making the packs took too long and was taken again.
+- **Bots on all 52 versions, on Linux and on Windows**: a whole session each. And on each of the 32 kinds of connection what a player does in survival, without the packs and with them: 5,771 checks, all passed.
+- **Online login on 1.8 to 26.3**, at a login service of our own and not Mojang's.
+- **Dropped into an empty server** on Linux x64, Linux ARM64 and Windows, and restarted. On Linux x64 and Windows also put in the place of 0.2.0.
+- **A server with its own resource pack**, of up to 40,000 files, for 21 versions. No server lost more than three calls in a minute while it made its packs. Calcite turns a plugin off after five.
+- **Bedrock and older Java players together**, with bots, on Linux and on Windows.
 
-Not tried: an ARM server of one's own (GitHub's were), a real Bedrock game, 100 players, and real accounts on more than four versions, and Windows on a processor without AVX2.
+Not tried: an ARM server of one's own (GitHub's were), a real Bedrock game, 100 players, real accounts on more than four versions, and Windows on a processor without AVX2.
 
 SHA-256 of `refract.calcite`  
-`{{SHA}}`
+`6e7332c5b788b4d3d1bd99041727720c2c8806d024adb6800e37d147cfb07e8f`
