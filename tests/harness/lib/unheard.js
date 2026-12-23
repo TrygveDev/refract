@@ -113,7 +113,7 @@ export async function clientUnheard (xlate, protocol) {
       if (up) continue
       const { name, data, error } = parsePacket(version, 'play', 'toClient', payload)
       if (error) throw new Error(`${cases[packets[from][0]]?.what}: ${error}`)
-      const sound = played(soundsOf(protocol), name, data)
+      const sound = played(soundsOf(protocol), name, data, protocol)
       if (sound !== null) got[packets[from][0]].push(sound)
     }
     for (const [i, { what, sounds }] of cases.entries()) {

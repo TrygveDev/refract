@@ -43,7 +43,7 @@ export default {
     const { server, client, protocol } = ctx
     const list = load('sound').get(protocol)?.list ?? []
     const heard = []; let watched = WATCHED
-    const stop = listen(client, (name, p) => { const sound = played(list, name, p); if (sound && watched.test(sound)) heard.push(sound) })
+    const stop = listen(client, (name, p) => { const sound = played(list, name, p, protocol); if (sound && watched.test(sound)) heard.push(sound) })
     const hears = async (what, want, act) => {
       heard.length = 0
       await act()
