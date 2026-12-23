@@ -337,6 +337,11 @@ export class Files {
     return this.protocol < SINCE.plainPictures && misread(this.newest.read(file)) ? tint(file, 0xFFFFFF) : copy(file)
   }
 
+  /** No clouds: a picture of Minecraft's own with nothing in it in the place of theirs. */
+  clearSky () {
+    this.files.set('assets/minecraft/textures/environment/clouds.png', this.readable('textures/block/redstone_dust_overlay.png'))
+  }
+
   /** A picture that code draws with, such as a chest's. */
   picture (file) {
     if (!this.client.has(file)) this.files.set(`assets/minecraft/${file}`, this.readable(file))

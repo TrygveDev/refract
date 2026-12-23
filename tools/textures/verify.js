@@ -22,6 +22,7 @@ export function faults (pack, client, protocol) {
     if (folder === 'textures' && made.has(rest)) return
     if (!has(`assets/${space}/${folder}/${rest}${end}`)) out.push(`${path} names ${name}, which is nowhere`)
   }
+  if (pack.files.has('assets/minecraft/textures/environment/clouds.png') !== protocol < 755) out.push('the clouds of this game are at sea level, or gone for no reason')
   const model = (path, name) => { if (!/^(minecraft:)?builtin\//.test(name)) need(path, name, 'models', '.json') }
   for (const [path] of pack.files) {
     const bytes = pack.readPath(path)
