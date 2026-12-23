@@ -160,12 +160,17 @@ out. All *read in the client's files* unless it says otherwise.
   before building a way around it. Start: `Live.run` in `engine/step.calx`.
 - **Newer clients on an older server** are not supported. Add routes as protocols appear beyond the server. The steps that lead up
   don't make a general implementation.
-- **Many players at once**: joins at the same moment, memory per player and frame times during heavy play are not measured.
-- **A call that took too long on 1.21.1**, *seen once* and ours until shown otherwise: 20.262 ms of 20 in `net`, which cost the player the
-  connection. There were ten bots, the machine was busy to 94 to 99 %, and the player was flying over new land. The packet isn't
-  known, as Calcite's report went with the server's folder. By loop turns nothing stands out: in three recorded visits to the same server, 197,000 packets,
-  the dearest on 1.21.1 is the registries at the join with 548,000 (1.21.8: 320,000), and a chunk in flight takes at most 74,000 (60,000).
-  A million is 0.5 to 1.7 ms ([how](TESTING.md#the-slowest-call)).
+- **Many players at once** are *measured* with bots, up to 50 of seven versions for some minutes ([what they cost](TESTING.md#what-older-players-cost)). Left: 100, an hour or
+  more, and joins of so many in the same second.
+- **A player on 1.8.9 who comes back to a busy server may wait half a minute for the world**, *seen* with bots on GitHub's machines: up to 36 s among 20 players and up to 57 s among 50,
+  also since #557 (runs 51319223476 and 51321493328). It is Refract's: it keeps the world back until its own global part says whether a pack is coming, and on a busy server that answer
+  comes late (*traced* in run 51322197356). [#565](https://github.com/TrygveDev/refract/pull/565), not merged yet, waits a second for it. With it they were in after 0.6 to 3.6 s (run 51323629799).
+- **What the evening's bots can't do on 1.8.9**: they never see the zombie they are to fight, and now and then a block they just placed isn't there or a chest never opens. *Seen*
+  in every evening. The [survival suite](TESTING.md#survival-gameplay) summons zombies, places blocks and opens chests on 1.8.9 too, so the tool is *suspected*. Nobody has looked.
+- **A chunk that takes more than 20 ms now and then**, *seen* 13 times in 86 evenings of bots on GitHub's machines, among 268 million calls. Calcite then
+  ends that player's connection, and they come back. The eight whose report was kept were all chunks, of 27 to 37 KB, to players on 1.16.5, 1.20.1, 1.21.1 and 1.21.8,
+  and took 25 to 53 ms on the processor. The work doesn't explain it: a chunk in flight takes at most 74,000 loop turns, and a million is 0.5 to 1.7 ms
+  ([how](TESTING.md#the-slowest-call)). What holds such a call up isn't known.
 - **Making the texture packs goes over its 10 ms now and then**, *suspected* to be a slow moment of the machine, and not shown. Calcite then drops that step, Refract takes it again, and the packs come a
   second or two later. In one night (run 51240426147) it was once each in the visits of 1.13.2 (10.2 ms), 1.15.2 (10.3) and 1.21.3 (13.2 on the processor), 3 of 52, three seconds after the start with nobody on. The night before
   (run 51232380070) had 0 of 52. It was also seen in runs 51212256404 (10.7 ms) and 51232779934 (12.8), before the late packs and the Calcite they need. Against that stand 24,000 steps on GitHub's machines, some with every processor
@@ -209,8 +214,8 @@ Three rounds of ten simultaneous joins passed. Separate tests added one player
 every 250 ms on a fresh flat world at each size. Groups of 10, 50, 100 and
 200 players passed player list, group chat, keep-alive and disconnect checks
 with zero reported translator faults. These tests rotated ten protocols from
-47 to 775. Heavy gameplay, world generation, sustained memory use and real
-accounts at these player counts are still unmeasured.
+47 to 775. Heavy play is measured with
+up to 50 ([what they cost](TESTING.md#what-older-players-cost)), real accounts at these player counts are not.
 
 ## One-file install
 
