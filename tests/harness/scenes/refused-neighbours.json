@@ -69,7 +69,7 @@
     {"stand": [0.5, 0, 0.5], "look": [2.5, 0.5, -0.5]},
     {"wait": 300},
     {"left": 80},
-    {"wait": 1500},
+    {"wait": 300},
     {"stand": [0.5, 2.5, 4.5], "look": [0.5, 0, -1.5]},
     {"wait": 800},
     {"shot": "the server refused to let the stone beside a fence and a wall be broken"},

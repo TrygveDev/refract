@@ -4,6 +4,7 @@
 //
 // Then a door. A game up to 1.18.2 places both halves by itself and is told only of the lower one, so the bot does the same first.
 // And a fence beside another, and dirt dug beside one: from 1.13 on such a game turns the fence that stands by itself, and so does the bot.
+// In creative the dirt has to be back within a second.
 import { HOME, at, spot } from '../context.js'
 
 const RADIUS = 16
@@ -77,7 +78,7 @@ export default {
         const door = blocksByName.oak_door ?? blocksByName.wooden_door
         const lower = at(2, 0, 1)
         const upper = at(2, 1, 1)
-        await ctx.put(lower, 'air')
+        await server.setBlock(lower, 'air')
         await ctx.give(36, 'cherry_door', 2)
         await client.select(0)
         await ctx.idle(200)
@@ -94,8 +95,8 @@ export default {
         const { minStateId, maxStateId } = client.bot.registry.blocksByName.oak_fence
         const beside = at(2, 0, 1)
         const post = at(2, 0, 2)
-        const refused = async (what, block, act) => {
-          await ctx.put(beside, block)
+        const refused = async (what, block, act, patience = PATIENCE) => {
+          await server.setBlock(beside, block)
           await ctx.put(post, 'oak_fence')
           await ctx.idle(300)
           const { state } = client.block(post)
@@ -103,17 +104,21 @@ export default {
           client.bot._updateBlockState(client.toClient(post), state === minStateId ? maxStateId : minStateId)
           const guessed = client.block(post).state !== state
           await act()
-          const back = await ctx.until(() => client.block(post)?.state === state, PATIENCE)
+          const back = await ctx.until(() => client.block(post)?.state === state && Boolean(client.block(beside)?.air) === (block === 'air'), patience)
           rows.push({ what, block: 'oak_fence', before: state, shown: client.block(post)?.state, again: 0, ms: Date.now() - start })
           if (!guessed) ctx.problem(`${what}: the bot never turned the fence`)
-          else if (!back) ctx.problem(`${what}: the server refused it, but the client shows the fence beside it in state ${client.block(post)?.state}, not ${state}`, ctx.packets(/block_place|block_dig|block_change|acknowledge/, start, 12))
+          else if (!back) ctx.problem(`${what}: the server refused it, but the client shows ${client.block(beside)?.name} there and the fence beside it in state ${client.block(post)?.state}, not ${state}`, ctx.packets(/block_place|block_dig|block_change|acknowledge/, start, 12))
         }
         await ctx.give(36, 'oak_fence', 2)
         await client.select(0)
         await refused('a fence beside a fence', 'air', () => client.place(at(2, -1, 1), 1))
         await client.select(8)
         await refused('dirt beside a fence', 'dirt', () => client.dig(beside, { ms: client.digMs(beside) }))
-        await ctx.put(beside, 'air')
+        // In creative the first hit breaks a block, so nobody has to wait whether the server is only slower.
+        await server.order(`gamemode creative ${ctx.username}`)
+        await refused('dirt beside a fence, in creative', 'dirt', () => client.dig(beside, { ms: 0 }), wait)
+        await server.order(`gamemode survival ${ctx.username}`)
+        await server.setBlock(beside, 'air')
       }
       await ctx.compare()
     })

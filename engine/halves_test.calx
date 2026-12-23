@@ -4,7 +4,7 @@ module halves_test
 import gen.packets.{packet_names}
 import gen.picks.{TALL}
 import gen.versions.{protocols}
-import halves.{BEGAN, DUG, PLACED}
+import halves.{BEGAN, PLACED}
 import pipeline.{Atlas, Mode, Output, Translator}
 import state.{Bound, State}
 import steps.all.{step_between}
@@ -110,7 +110,7 @@ impl Player {
         return self.server("acknowledge_player_digging", w).tried.map(|t| (t.did, t.item, t.next.x - t.at.x, t.next.y - t.at.y, t.next.z - t.at.z))
     }
 
-    // The player begins to dig the block, is through with it, or gives up. Returns the number the server gets.
+    // The player begins to dig the block (0), gives up (1) or is through with it (2). Returns the number the server gets.
     fn digs(mut self, action: i32) -> i32 ! Error {
         var w = Writer.new()
         if self.client < 107 { w.u8(u8.wrap(action)) } else { w.varint(action) }
@@ -169,7 +169,7 @@ fn a_refused_half_is_asked_for_on_every_version_that_needs_it() ! Error {
 }
 
 @test
-fn what_is_placed_and_dug_is_looked_at_where_the_game_keeps_how_blocks_are_joined() ! Error {
+fn the_host_looks_at_what_was_placed_where_the_game_keeps_how_blocks_are_joined_and_at_digs() ! Error {
     for client in protocols() {
         if client >= TAKES_BACK_FROM { continue }
         var p = try Player.new(client)
@@ -185,11 +185,10 @@ fn what_is_placed_and_dug_is_looked_at_where_the_game_keeps_how_blocks_are_joine
         p.give(0, NO_BLOCK)
         let (_, other) = try p.places(0, SOUTH)
         assert(p.tried(other).is_empty(), "{client}")
-        // A dig that is given up changes nothing.
+        // Only the start of a dig is one in creative.
         let began = try p.digs(0)
-        assert(p.tried(began) == if keeps { [(BEGAN, 0, 0, 0, 0)] } else { [] }, "{client}")
-        _ = try p.digs(1)
+        assert(p.tried(began) == [(BEGAN, 0, 0, 0, 0)], "{client}")
         let through = try p.digs(2)
-        assert(p.tried(through) == if keeps { [(DUG, 0, 0, 0, 0)] } else { [] }, "{client}")
+        assert(p.tried(through).is_empty(), "{client}")
     }
 }

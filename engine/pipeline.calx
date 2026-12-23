@@ -931,8 +931,8 @@ pub struct Output {
     /// packets first.
     pub close: String?
     /// The blocks a handler asked for (`Ctx.ask_block`): send the client a `block_change` of what
-    /// the server's world has there, as a packet of the server's. A host without a world leaves
-    /// them.
+    /// the server's world has there, as a packet of the server's, and unless that is air one of each block
+    /// beside it, which the client may have parted from it. A host without a world leaves them.
     pub asks: List<Position>
     /// Whether a handler asked what the host remembers about the player (`Ctx.recall`), and what it is to
     /// remember from now on (`Ctx.remember`).
@@ -958,9 +958,9 @@ pub struct Output {
     /// Where the upper half of a door or a tall plant can be that the server is through with (`halves`): send the client the blocks
     /// there, as for `asks`, but not one without air beside it, where the client can't have put anything.
     pub halves: List<Position>
-    /// What the player placed and dug that the server is through with (`halves`): where it refused, send the client the blocks around,
-    /// as for `halves`. It has refused what was placed if the block on the side clicked doesn't give that item, and a dig if the block is still
-    /// there. One that only began counts in creative alone, where the first hit breaks the block.
+    /// What the player placed and began to dig that the server is through with (`halves`): where it refused, send the client the blocks around,
+    /// as for `halves`. It has refused what was placed if the block on the side clicked doesn't give that item. A dig counts in creative
+    /// alone, where the first hit breaks the block: it is refused if the block is still there, and then the client is sent that one as well.
     pub tried: List<Tried>
     /// The addresses of the server's own resource packs a handler asked about (`Ctx.ask_pack`): send the
     /// client what `textures.theirs.left_message` makes of each, as a packet of the server's. A host that can't

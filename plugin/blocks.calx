@@ -17,8 +17,8 @@
 ///
 /// Where the upper half of a door can be (`Output.halves`) goes the way of the first ones.
 ///
-/// What a player placed or dug (`Output.tried`) is looked at once the server is through with it. Where it refused, the client is told
-/// the blocks around, which it has turned by itself.
+/// What a player placed, or dug in creative (`Output.tried`), is looked at once the server is through with it. Where it refused, the client
+/// is told the blocks around, which it has turned by itself. So it is with a block that comes back after a dig (`Ctx.ask_block`).
 import calcite.{BlockPos, Connection, GAME_MODE_ADVENTURE, GAME_MODE_CREATIVE, GAME_MODE_SURVIVAL, Location, MESSAGE_TARGET_PLAYER, NetCtx, PROTOCOL_STATE_PLAY, Player, RegionCtx, World}
 import refract.dig_speed.{CHANNEL}
 import refract.gen.packets.{packet_names}
@@ -33,7 +33,7 @@ import std.nbt.{Tag, decode_any}
 import translate.{NEW}
 
 // The channels of these messages: blocks, places to look around, blocks the player has started to dig, questions what
-// they look at, where they looked with a bucket, upper halves, and what they placed and dug. All name the player first, and those but `BLOCKS`,
+// they look at, where they looked with a bucket, upper halves, and what they placed or began to dig. All name the player first, and those but `BLOCKS`,
 // `DIGS`, `HALVES` and `TRIED` the client's protocol after that.
 pub const BLOCKS: u64 = 1
 pub const AROUND: u64 = 2
@@ -117,7 +117,7 @@ pub fn ask(net: NetCtx, current: Connection, protocol: i32, blocks: own List<Pos
     }
 }
 
-/// Sends what the player placed and dug to their region, to tell the client the blocks around where the server refused it.
+/// Sends what the player placed and began to dig to their region, to tell the client the blocks around where the server refused it.
 pub fn ask_tried(net: NetCtx, current: Connection, tried: List<Tried>) {
     if tried.is_empty() { return }
     let ok(player) = net.connection_player(current) else return
@@ -200,6 +200,7 @@ pub fn answer(region: RegionCtx, channel: u64) {
             if let err(_) = region.packet_send(connection, PROTOCOL_STATE_PLAY, id, w.into_bytes()) {
                 return
             }
+            if channel == BLOCKS and state != AIR and not tell_around(region, World { raw: place.world }, connection, id, p) { return }
         }
     }
 }
@@ -266,8 +267,7 @@ fn tell_looks(region: RegionCtx, player: Player, connection: Connection, protoco
     }
 }
 
-// Tells the client the blocks around what it placed or dug, for each in `r` that the server refused. None that it can't see, and no air: a
-// block it has placed there since may be on its way to the server.
+// Tells the client the blocks around what it placed, or dug in creative, for each in `r` that the server refused.
 fn tell_refused(region: RegionCtx, player: Player, connection: Connection, place: Location, r: mut Reader) {
     let id = packet_id("block_change") else return
     let ok(mode) = region.player_game_mode(player) else return
@@ -282,15 +282,21 @@ fn tell_refused(region: RegionCtx, player: Player, connection: Connection, place
         if not within_reach(place.x, place.y + EYES, place.z, at) or (did == BEGAN and mode != GAME_MODE_CREATIVE) { continue }
         let ok(state) = region.block_get(world, BlockPos { x: next.x, y: next.y, z: next.z }) else continue
         if if did == PLACED { picks.given(i32.wrap(state)) == item } else { state == AIR } { continue }
-        var around = sides(at)
-        if next != at { around.extend(sides(next)) }
-        for p in around {
-            if p == at or p == next { continue }
-            let ok(kept) = region.block_get(world, BlockPos { x: p.x, y: p.y, z: p.z }) else continue
-            if kept == AIR or not open(region, world, p) { continue }
-            if not tell(region, connection, id, p, kept) { return }
-        }
+        if did == BEGAN and not tell(region, connection, id, at, state) { return }
+        if not tell_around(region, world, connection, id, at) { return }
+        if next != at and not tell_around(region, world, connection, id, next) { return }
     }
+}
+
+// Tells the client the blocks beside `at`. None that it can't see, and no air: a block it has placed there since may be on its way to the
+// server. False if the connection takes no more.
+fn tell_around(region: RegionCtx, world: World, connection: Connection, id: u32, at: Position) -> bool {
+    for p in sides(at) {
+        let ok(state) = region.block_get(world, BlockPos { x: p.x, y: p.y, z: p.z }) else continue
+        if state == AIR or not open(region, world, p) { continue }
+        if not tell(region, connection, id, p, state) { return false }
+    }
+    return true
 }
 
 // Sends the client the block at `at`. False if the connection takes no more.

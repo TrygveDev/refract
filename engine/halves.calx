@@ -10,8 +10,11 @@
 ///
 /// From 1.13 on the game also turns the blocks around what it places or digs, by itself: a fence gets an arm toward a new fence, and
 /// loses the one toward a fence that is gone. When the server then sends the block, the game leaves those beside it alone, and up to
-/// 1.12.2 it works them out as it draws. So the host is asked what came of each block placed and dug too (`Tried`), and tells of
+/// 1.12.2 it works them out as it draws. So the host is asked what came of each block placed too (`Tried`), and tells of
 /// those around it when the server refused.
+///
+/// In creative the first hit breaks a block. Under spawn protection the server says nothing of one it refused, and the step that notices
+/// (`steps.s758_759.digs`) waits some seconds, as in survival the server can be about to break it. So the host looks at that as well.
 ///
 /// All this is at the server's end of the chain and in the server's format.
 module halves
@@ -37,28 +40,28 @@ const OFF_HAND: i32 = 9
 
 const UP: i32 = 1
 
-/// What the player did, in `Tried`: placed a block, was through with digging one, or began to.
+/// What the player did, in `Tried`: placed a block, or began to dig one.
 pub const PLACED: i32 = 0
-pub const DUG: i32 = 1
-pub const BEGAN: i32 = 2
+pub const BEGAN: i32 = 1
 
 /// Of `block_dig`.
 const START: i32 = 0
-const STOP: i32 = 2
 
 /// What a (client, server) pair needs.
 pub struct Halves {
     /// The client's `block_place`, as the server gets it.
     place: i32
-    /// The client's `block_dig`, as the server gets it, or none if the game works out by itself how blocks are joined.
-    dig: i32?
+    /// The client's `block_dig`, as the server gets it.
+    dig: i32
+    /// Whether the game keeps how a block is joined to those beside it.
+    joins: bool
     /// The server's `block_changed_ack`.
     pub done: i32
 }
 
-/// A block the player has placed or dug.
+/// A block the player has placed, or begun to dig.
 pub struct Tried {
-    /// `PLACED`, `DUG` or `BEGAN`.
+    /// `PLACED` or `BEGAN`.
     pub did: i32
     /// The item placed, or 0.
     pub item: i32
@@ -92,11 +95,8 @@ pub fn halves(client: i32, server: i32, clientbound: List<String>, serverbound: 
     if client >= TAKES_BACK_FROM or server != NEWEST { return none }
     let place = serverbound.position(|n| n == "block_place") else return none
     let done = clientbound.position(|n| n == "acknowledge_player_digging") else return none
-    var dig: i32? = none
-    if client >= KEEPS_ARMS_FROM {
-        if let at = serverbound.position(|n| n == "block_dig") { dig = some(i32.wrap(at)) }
-    }
-    return some(Halves { place: i32.wrap(place), dig: dig, done: i32.wrap(done) })
+    let dig = serverbound.position(|n| n == "block_dig") else return none
+    return some(Halves { place: i32.wrap(place), dig: i32.wrap(dig), joins: client >= KEEPS_ARMS_FROM, done: i32.wrap(done) })
 }
 
 fn copied(p: Position) -> Position { return Position { x: p.x, y: p.y, z: p.z } }
@@ -116,21 +116,18 @@ fn above(at: Position, face: i32) -> List<Position> {
 impl Halves {
     /// Looks at packet `id` on its way to the server, which `r` is at the start of.
     pub fn follow(self, p: mut Placing, hands: Hands, id: i32, r: mut Reader) ! Error {
-        if let dig = self.dig {
-            if id == dig {
-                let action = try r.varint()
-                if action != START and action != STOP { return }
-                let at = Position.unpack_xzy(try r.i64())
-                _ = try r.varint()
-                let sequence = try r.varint()
-                p.wait_for(Placed { sequence: sequence, above: [], tried: some(Tried { did: if action == STOP { DUG } else { BEGAN }, item: 0, at: copied(at), next: at }) })
-                return
-            }
+        if id == self.dig {
+            if (try r.varint()) != START { return }
+            let at = Position.unpack_xzy(try r.i64())
+            _ = try r.varint()
+            let sequence = try r.varint()
+            p.wait_for(Placed { sequence: sequence, above: [], tried: some(Tried { did: BEGAN, item: 0, at: copied(at), next: at }) })
+            return
         }
         if id != self.place { return }
         let held = hands.stack(if (try r.varint()) == 1 { OFF_HAND } else { hands.hand() }) else return
         let tall = TALL.contains(held.item)
-        let joined = self.dig != none and is_block(held.item)
+        let joined = self.joins and is_block(held.item)
         if not tall and not joined { return }
         let at = Position.unpack_xzy(try r.i64())
         let face = try r.varint()
