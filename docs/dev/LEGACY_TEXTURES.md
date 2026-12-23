@@ -407,8 +407,17 @@ netherite (up to 1.21.10), with only the layers the game knows, because it drops
 says `minecraft:copper`, and that comes off again too. Whatever else a server gives that look by name gets it as well. The
 game has a `minecraft:netherite` of its own, for armor, and that stays: the horse's is `refract:netherite`.
 
-Up to 1.21.1 the look goes with the item and nothing in the stack changes it, except an armor trim, from 1.20 on. A trim
-that covers the whole piece could show copper there. It isn't done: a piece with a trim of its own could show only one of the two.
+Up to 1.21.1 the look goes with the item and nothing in the stack changes it, except an armor trim, from 1.20 on. So there copper
+armor is iron armor with a trim, `refract:worn`, whose picture is the whole of the copper armor and hides the iron
+([`trims.calx`](../../engine/textures/trims.calx)). The pattern isn't in the game's registry: 1.20.5 to 1.21.1 get it written out in
+the stack, and 1.20 to 1.20.4 in its NBT. It comes off again when a creative player sends the stack back. Three things stay iron:
+
+- a piece with a trim of its own, because a stack has room for one. It keeps that one.
+- a horse's armor, which has no trims
+- on 1.20 to 1.20.4, with a pack of the server's own that has trims too. The game has one list of their pictures
+  (`atlases/armor_trims.json`), two packs in one have one, and that is the server's.
+
+Up to 1.19.4 copper armor is always iron armor when worn.
 
 **Blocks.** A tool finds which block goes on which carrier (section 3).
 
