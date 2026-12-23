@@ -131,14 +131,18 @@ jobs:
         id: calx
         with:
           builds: tests ${{ matrix.builds }}
-      - name: The engine's tests as one program
-        if: needs.reach.outputs.together != '[]'
-        env: { FILES: "${{ join(fromJSON(needs.reach.outputs.together), ' ') }}" }
-        run: node tests/harness/bin/engine-tests.js --confirm $FILES
+      # The engine's tests as one program and the other files, at the same time: Calx compiles a program with one processor for most of
+      # the time, and there are four.
       - name: calx test
-        if: ${{ !cancelled() && needs.reach.outputs.tests != '[]' }}
-        env: { ONLY: "${{ join(fromJSON(needs.reach.outputs.tests), ' ') }}" }
-        run: bash .github/scripts/calx-ci.sh test ${{ matrix.part }}
+        env:
+          FILES: ${{ join(fromJSON(needs.reach.outputs.together), ' ') }}
+          ONLY: ${{ join(fromJSON(needs.reach.outputs.tests), ' ') }}
+          PART: ${{ matrix.part }}
+        run: |
+          {
+            if [ -n "$FILES" ]; then echo 'node tests/harness/bin/engine-tests.js --confirm $FILES'; fi
+            if [ -n "$ONLY" ]; then echo 'bash .github/scripts/calx-ci.sh test "$PART"'; fi
+          } | bash .github/scripts/together.sh
 
       - name: Leave out what Calx hasn't used for longest
         if: github.event_name == 'push' && steps.calx.outputs.hit != 'true'
@@ -244,8 +248,8 @@ jobs:
           key: ${{ steps.calx.outputs.key }}
 
   # Sends every item with its components to every client and back. It keeps four processors busy for two minutes, so three
-  # machines share the versions. The last one puts the three reports together. It fails when docs/ITEMS.md no longer says what
-  # the engine does, and when a version is missing. "Every item" in docs/dev/TESTING.md. When a pull request reaches only some
+  # machines share the versions. Whichever is done last puts the three reports together, so none waits for another. It fails when
+  # docs/ITEMS.md no longer says what the engine does, and when a version is missing. "Every item" in docs/dev/TESTING.md. When a pull request reaches only some
   # versions, one machine takes them and holds what the page says of those to what it found.
   items:
     name: Every item (${{ matrix.part }})
@@ -257,6 +261,9 @@ jobs:
       actions: read
     runs-on: ubuntu-latest
     timeout-minutes: 30
+    # `true` from the machine that compared docs/ITEMS.md. The last job of all holds the run to it.
+    outputs:
+      compared: ${{ steps.compare.outputs.compared || steps.some.outputs.compared }}
     strategy:
       fail-fast: false
       matrix:
@@ -281,6 +288,7 @@ jobs:
           echo "REFRACT_READS=$RUNNER_TEMP/reads" >> "$GITHUB_ENV"
           echo "NOTE_READS=--import=$(node -p 'url.pathToFileURL(path.resolve("tests/harness/lib/reads.js")).href')" >> "$GITHUB_ENV"
       - name: Send every item to these versions and back
+        id: some
         env:
           NODE_OPTIONS: ${{ env.NOTE_READS }}
           PART: ${{ matrix.part }}
@@ -290,6 +298,7 @@ jobs:
           if [ -n "$VERSIONS" ]; then what=($VERSIONS --check)
           else what=(--part "$PART" --out "$RUNNER_TEMP/items/items-${{ matrix.number }}.json"); fi
           node tests/harness/bin/item-table.js "$RUNNER_TEMP/xlate" "${what[@]}"
+          if [ -n "$VERSIONS" ]; then echo compared=true >> "$GITHUB_OUTPUT"; fi
       - name: Compare what they opened with what reach.js says
         shell: bash
         run: node tests/harness/bin/reach.js --verify "$REFRACT_READS"
@@ -300,14 +309,16 @@ jobs:
           path: ${{ runner.temp }}/items/items-${{ matrix.number }}.json
           if-no-files-found: error
           retention-days: 1
-      - name: Compare docs/ITEMS.md with all three parts
-        if: matrix.last && !matrix.versions
+      - name: Compare docs/ITEMS.md with all three parts, if this is the last
+        id: compare
+        if: "!matrix.versions"
         shell: bash
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
-          for n in 1 2; do bash .github/scripts/wait-for-artifact.sh "items-$n" "$RUNNER_TEMP/items" "Every item ($n/3)"; done
+          bash .github/scripts/last-of.sh "$RUNNER_TEMP/items" items-1 items-2 items-3 || exit $(( $? == 3 ? 0 : 1 ))
           node tests/harness/bin/item-table.js --from "$RUNNER_TEMP/items" --check
+          echo compared=true >> "$GITHUB_OUTPUT"
 
   harness:
     name: Harness unit tests (${{ matrix.os }})
@@ -380,6 +391,8 @@ jobs:
           RESULTS: ${{ toJSON(needs) }}
         run: |
           jq -r 'to_entries[] | "\(.key): \(.value.result)"' <<< "$RESULTS"
+          # The three machines of "Every item" leave the page to the last of them. If each took another for that, nobody looked at it.
+          jq -e '.items.result != "success" or .items.outputs.compared == "true"' <<< "$RESULTS" > /dev/null || { echo "::error::No machine of Every item compared docs/ITEMS.md. Start them again"; exit 1; }
           jq -e '.reach.result == "success" and all(.[]; .result == "success" or .result == "skipped")' <<< "$RESULTS" > /dev/null
 
   # A branch can read what main has in the cache and nothing of another branch's. So the server at the commit

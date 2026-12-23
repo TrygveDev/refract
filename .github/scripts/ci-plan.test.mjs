@@ -101,7 +101,7 @@ test('each sweep is dealt to one machine, with as few machines as take no longer
 test('the sweeps of a step look at the versions it reaches, and one machine does it', () => {
   const commands = jobs => Object.fromEntries(jobs.sweeps.flatMap(m => m.commands.split('\n')).map(c => [/(\w[\w-]*)\.(js|calx)/.exec(c)[1], c]))
   const old = plan(understood(reach(['engine/steps/s107_108/entry.calx'], sources)))
-  assert.deepEqual([old.sweeps.length, old.items], [1, [{ number: 1, part: '2 versions', last: true, versions: '1.8.9 1.9' }]])
+  assert.deepEqual([old.sweeps.length, old.items], [1, [{ number: 1, part: '2 versions', versions: '1.8.9 1.9' }]])
   assert.match(commands(old).texts, /texts\.js "\$RUNNER_TEMP\/xlate" 1\.8\.9 1\.9$/)
   // It compares a page about all of them.
   assert.match(commands(old).entities, /--check$/)

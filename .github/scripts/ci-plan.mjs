@@ -113,8 +113,8 @@ export function dealt (names, some = [], whole = []) {
 
 /** The machines that send every item: three for every version, and one for some. */
 function items (some, whole) {
-  if (!some.length || whole.includes('item-table')) return [1, 2, 3].map(n => ({ number: n, part: `${n}/3`, last: n === 3, versions: '' }))
-  return [{ number: 1, part: `${some.length} version${some.length === 1 ? '' : 's'}`, last: true, versions: some.join(' ') }]
+  if (!some.length || whole.includes('item-table')) return [1, 2, 3].map(n => ({ number: n, part: `${n}/3`, versions: '' }))
+  return [{ number: 1, part: `${some.length} version${some.length === 1 ? '' : 's'}`, versions: some.join(' ') }]
 }
 
 /** The outputs of the job, by name: the machines of each job, where an empty list means it doesn't run, and the files they take. */
