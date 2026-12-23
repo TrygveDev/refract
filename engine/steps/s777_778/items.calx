@@ -37,7 +37,7 @@
 module steps.s777_778.items
 
 import nbt.tag.{Form, copy}
-import steps.s777_778.armor.{leather_for, own_leather, stays_usual}
+import steps.s777_778.armor.{HIDES_DYE_FROM, leather_for, own_leather, stays_usual}
 import steps.s777_778.bundles.{NOTHING, kind_of}
 import steps.s777_778.looks.{ItemLooks}
 import steps.s777_778.maps.{DISPENSE_BEHAVIOR, Maps, SILENT_777}
@@ -203,6 +203,8 @@ impl Items {
             }
             if let (_, dye, _) = own_leather(item, self.client) {
                 _ = patch.give(DYED_COLOR_778, try self.dye(), dye)
+                // Not hidden as a whole, and one component that is.
+                if self.client >= HIDES_DYE_FROM { _ = patch.give(TOOLTIP_DISPLAY, TOOLTIP_DISPLAY, Writer.on([0, 1, u8.wrap(try self.dye())])) }
             }
             if let (shown, name, rarity) = self.goes_as(item) {
                 try patch.stand_for(self.maps.ids, item, name, rarity, named, kinds)
@@ -224,6 +226,8 @@ impl Items {
         let back = real ?? (try patch.settle(self.maps.ids, item, mapped, named, kinds))
         if let (_, dye, _) = own_leather(back, self.client) {
             patch.take_back(DYED_COLOR_778, dye)
+            // 26.4 has `split_lines` before that.
+            patch.take_back(TOOLTIP_DISPLAY, Writer.on([1, 0, 1, u8.wrap(DYED_COLOR_778)]))
         }
         if let looks = self.looks {
             if let (c, body) = looks.model(back) {

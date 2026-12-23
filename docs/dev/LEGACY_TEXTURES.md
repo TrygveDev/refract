@@ -450,7 +450,7 @@ the first. What stays as it was:
 - copper boots on 1.17 to 1.19.4 are iron boots, because the game lets who wears leather ones walk on powder snow, and the server doesn't
 - netherite armor on 1.8 is diamond armor, because that game counts the armor bar from the items, and leather would empty most of it. Later ones are told
 - a turtle shell up to 1.12.2 is its stand-in
-- the game says "Dyed" below the name
+- up to 1.16.1 the game says "Dyed" below the name
 
 **Blocks.** A tool finds which block goes on which carrier (section 3).
 

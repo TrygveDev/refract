@@ -35,6 +35,9 @@ const COUNTS_ITEMS: i32 = 47
 const HAS_POWDER_SNOW_FROM: i32 = 755
 const SHOWS_COPPER_FROM: i32 = 763
 
+/// From 1.16.2 on a stack can hide that it is dyed.
+pub const HIDES_DYE_FROM: i32 = 751
+
 /// What a stack is called that is leather in the player's own window. All of them are common.
 const NAMES: [(i32, str); 8] = [
     (1095, "Copper Helmet"), (1096, "Copper Chestplate"), (1097, "Copper Leggings"), (1098, "Copper Boots"),
