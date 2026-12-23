@@ -69,6 +69,7 @@ import riding from './riding.js'
 import mounts from './mounts.js'
 import longRide from './long-ride.js'
 import husbandry from './husbandry.js'
+import byHand from './by-hand.js'
 import thereAndBack from './there-and-back.js'
 import lectern from './lectern.js'
 import workshop from './workshop.js'
@@ -81,6 +82,7 @@ import shelves from './shelves.js'
 import usedOnce from './used-once.js'
 import stacks from './stacks.js'
 import hidden from './hidden.js'
+import lines from './lines.js'
 import holding from './holding.js'
 import signs from './signs.js'
 import creative from './creative.js'
@@ -133,7 +135,7 @@ export const STAGES = [
   swing,
   mobNames,
   mobLooks,
-  mannequin, hidden,
+  mannequin, hidden, lines,
   floatingText,
   riders,
   displays,
@@ -157,7 +159,7 @@ export const STAGES = [
   riding,
   mounts,
   longRide,
-  husbandry, signs,
+  husbandry, byHand, signs,
   thereAndBack,
   lectern,
   workshop,

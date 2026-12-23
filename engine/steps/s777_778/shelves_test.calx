@@ -1,10 +1,14 @@
 /// What lies on a shelf, for games that have none.
 module steps.s777_778.shelves_test
 
+import nbt.tag.{Form, write}
 import std.nbt.{Tag}
-import steps.s777_778.shelved.{Shelves, Word}
-import steps.s777_778.store.{new_store}
+import steps.s777_778.clientbound.{Chunk}
+import steps.s777_778.shelved.{SHELF, Shelves, Word}
+import steps.s777_778.store.{new_store, serve}
+import types.column.{Column}
 import wire.{Position, Reader, Writer, to_hex}
+import words.component.{Words}
 
 /// `oak_shelf` facing south, and how many states it has for one way (minecraft-data).
 const SOUTH: i32 = 4620
@@ -95,6 +99,53 @@ fn what_was_shown_goes_in_another_world_and_with_its_chunk() ! Error {
     // 1.21.9 has shelves of its own.
     shelves.serve(773)
     assert(not shelves.wants())
+}
+
+// A chunk that goes through the steps in one piece (`types.column`).
+@test
+fn a_chunk_brings_its_shelves() ! Error {
+    var data = Writer.new()
+    // Below it a section of air.
+    data.raw([0, 0, 0, 0, 0, 0, 0, 0])
+    var second = section(SOUTH)
+    second.copy_rest_to(mut data)
+    let bytes = data.into_bytes()
+    var chunk = Writer.new()
+    chunk.i32(2)
+    chunk.i32(-3)
+    // One heightmap, of two longs.
+    chunk.varint(1)
+    chunk.varint(1)
+    chunk.varint(2)
+    chunk.i64(5)
+    chunk.i64(6)
+    chunk.varint(i32.wrap(bytes.len()))
+    chunk.raw(bytes)
+    // Two block entities: a chest and the shelf, at 1, 3 in the chunk and y -46.
+    chunk.varint(2)
+    chunk.raw([0x24, 0xff, 0xd2])
+    chunk.varint(1)
+    write(mut chunk, Form.Nameless, some(compound([])))
+    chunk.raw([0x13, 0xff, 0xd2])
+    chunk.varint(SHELF)
+    write(mut chunk, Form.Nameless, some(holding([on_it(1, "minecraft:stone")])))
+    chunk.u8(7)
+    let body = chunk.into_bytes()
+    for client in [772, 773] {
+        var store = new_store()
+        serve(mut store, client)
+        store.min_ys.push(-64)
+        store.dimension = 0
+        store.shelves.went(2, -3)
+        var column = Column.new(body.copy())
+        var words = Words.new(client)
+        assert(try Chunk.pass(mut store, mut column, mut words))
+        // The light is what is left of the packet.
+        assert(column.light + 1usize == body.len() and column.r.left() == 1usize)
+        // 1.21.9 has shelves of its own.
+        let shown = told(store.shelves.look())
+        assert(if client < 773 { shown == ["{FIRST + 1} at 33 -46 -45 to 1, 1 false: 1 true"] } else { shown.is_empty() }, "{shown}")
+    }
 }
 
 // What item `id` with `components` becomes as a stack.

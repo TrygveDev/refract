@@ -1,7 +1,7 @@
 # Compatibility boundaries
 
 Refract is an in-process plugin for Calcite 26.4.1 (779). The release SDK and test host
-are pinned to [1fe34cec](https://github.com/ellipog/calcite/commit/1fe34cecc82611364120aa51e3d54500521fa626). The original login wait bug
+are pinned to [326e10a2](https://github.com/ellipog/calcite/commit/326e10a2f9eb14104a5392b84776d567d4201525). The original login wait bug
 was fixed in [Calcite #1296](https://github.com/ellipog/calcite/pull/1296).
 [Calcite #1329](https://github.com/ellipog/calcite/pull/1329) adds the per-connection heap
 used here and has merged. See [Building Refract](BUILDING.md) for the builds.
@@ -31,17 +31,17 @@ used here and has merged. See [Building Refract](BUILDING.md) for the builds.
   it doesn't know. Its game goes on after a click that the real one took, and uses the item in the hand as well. Only the server knows
   better, so Refract calls `connection_use_once` ([Calcite #1457](https://github.com/ellipog/calcite/pull/1457)) for every
   client it translates. What takes time, such as eating or drawing a bow, the client starts to show until the server stops it.
-  From a boat it holds for 1.17 to 1.20.1 since [Calcite #1487](https://github.com/ellipog/calcite/pull/1487), which the pinned commit has. On the
-  nightly of 22 December 2026, built before that was merged, a click there can still use the item as well.
+  From a boat it holds for 1.17 to 1.20.1 since [Calcite #1487](https://github.com/ellipog/calcite/pull/1487).
+- **Calcite sends a client its chunks and items once more** when Refract calls `connection_resend` ([Calcite #1517](https://github.com/ellipog/calcite/pull/1517), plugin API 1.16), for one that got
+  the newer textures while it was in the world ([LEGACY_TEXTURES](LEGACY_TEXTURES.md#how-it-works)). Two small things are left there: with a view distance over 32 the near chunks wait for all the
+  far ones, and a torch placed in the tick its chunk goes again can come with the light from before.
 - **Calcite compares a stack of an older client by its item and count.** A click says since 1.21.5 what the client has in each slot, with
   a checksum for each component, and Refract can't make the server's checksums for an older client's stack. It gives none and calls
   `connection_clicks_by_item` ([Calcite #1452](https://github.com/ellipog/calcite/pull/1452)). Without it Calcite sends an
   enchanted or named stack again after every click, and with latency it jumps back onto the cursor for a moment.
 - **Behind a [Velocity proxy](TESTING.md#behind-velocity)**, clients from 1.13 on are let in on the same proof as
   26.4.1: Calcite asks the proxy who the player is and checks its signature with the shared secret. Refract
-  passes the question and the answer through. This needs [Calcite #1436](https://github.com/ellipog/calcite/pull/1436),
-  on Calcite's main since 22 December 2026. Without it, `velocity-forwarding=true` closes the connection of everyone
-  older than 26.4 at the handshake, with no message to the player and no line in the log.
+  passes the question and the answer through ([Calcite #1436](https://github.com/ellipog/calcite/pull/1436)).
   1.8 to 1.12.2 can't join there. They have no login packet to ask with, Velocity's signed forwarding refuses them
   itself, and its two older ways don't sign what they say about the player.
 - **Older players have to join again after a `restart`, until Calcite hands them on.** Calcite's hot restart, on Linux and
@@ -54,6 +54,12 @@ used here and has merged. See [Building Refract](BUILDING.md) for the builds.
   ([how it's tested](TESTING.md#drag-and-drop-and-the-resource-packs)). Windows has no hot restart: the server tells
   everyone to join again and ends, unless `restart-transfer-address` names another server, and whatever runs it has
   to start it again.
+- **A list that grows anew each time takes more and more of a player's heap.** The runtime lets a block at the end of
+  the heap grow where it lies, and doesn't look for a freed one of the new size. When something small lands behind it, it
+  moves on, and what it leaves is never taken again. The lists of the nearest blocks with a display did this: three players
+  in a town full of them went from 27 to 220 MiB in three minutes. [Calx #225](https://github.com/ellipog/calx/pull/225),
+  open, mends it, and Refract needs a Calcite built with it. Until then keep a list that is filled again and
+  again, or `reserve` what it takes at once. An ordinary evening of seven versions stays at 78 MiB.
 - **On Windows Calcite can't load Refract in a folder whose path has 115 characters or more.** It unpacks the library to `cache/plugins/bundles/`, which makes a path of 260, and the log says
   `Plugin refract didn't load: its library didn't open: cache/plugins/bundles/…: not found`. A shorter folder helps. The fault is Calx's, which measures a relative path without the folder it counts from
   ([Calx #228](https://github.com/ellipog/calx/pull/228), open). Paths longer than that work once it is in.

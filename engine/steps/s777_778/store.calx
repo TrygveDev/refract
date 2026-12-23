@@ -76,6 +76,7 @@ pub fn serve(store: mut Store, client: i32) {
     store.hand.serve(client)
     store.obstacles.serve(client)
     store.shelves.serve(client)
+    store.coats.serve(client)
 }
 
 impl Store {
