@@ -1694,7 +1694,8 @@ impl Translator {
     // Sends the next of the mobs whose chunk the client has now.
     fn let_in(mut self, out: mut Output) {
         let routes = self.routes.copy()
-        if routes.value.early == none or not self.arrivals.waits() or self.server_state(Bound.Clientbound) != State.Play { return }
+        let waits = routes.value.early else return
+        if not self.arrivals.waits() or self.server_state(Bound.Clientbound) != State.Play { return }
         var sent = 0usize
         while sent < MAX_PACKETS {
             // One after the other: a rider waits until the mount is there.
@@ -1705,6 +1706,7 @@ impl Translator {
                 self.hops_left = MAX_HOPS
                 self.enter(Bound.Clientbound, p.id, p.body.copy(), mut out)
             }
+            if waits.ends >= 0 { self.enter(Bound.Clientbound, waits.ends, [], mut out) }
         }
     }
 

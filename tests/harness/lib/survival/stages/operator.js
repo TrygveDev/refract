@@ -2,8 +2,7 @@
 // the big tree of commands. The client must be able to read all of it, complete a command with it, and
 // use one.
 import { paths, registriesIn, unreadable } from '../command-tree.js'
-import { listen, send } from '../player.js'
-import { takePacks } from '../packs.js'
+import { joins, listen, send } from '../player.js'
 import { component, plainText } from '../text.js'
 
 const NAME = 'RefractOp'
@@ -28,12 +27,7 @@ class Guest {
     })
   }
 
-  /** Joins, and says yes to a pack as the player did: the world waits for the answer. */
-  async join () {
-    const joined = this.client.connect()
-    if (this.ctx.options.packs) takePacks(this.client)
-    await joined
-  }
+  join () { return joins(this.ctx, this.client) }
 
   until (ready, ms) {
     return this.ctx.until(() => {

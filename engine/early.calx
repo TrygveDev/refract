@@ -8,17 +8,28 @@
 ///
 /// A server of that time sent a mob behind its chunk. A newer one sends it once the chunk is due, because its own client
 /// keeps mobs and chunks apart. So for an older one the mob waits here, with all the server says of it meanwhile, in the server's format
-/// and before the first step. Behind its chunk come the mobs that wait for it, a few in each call. One that moves waits for the chunk
-/// it is in by then: a server can say that somebody is far away, and right after that they are back.
+/// and before the first step. Behind its chunk come the mobs that wait for it, a few in each call.
+///
+/// A server says that somebody is where it last told of them, which can be far away, and right after that where they are. The queue
+/// goes by the first of the two: a mob on its feet only walks to the second, and it doesn't walk while it is in the queue. So one that
+/// moves while it waits here waits for the chunk it is in by then, and comes as if it had been there from the start. Whoever rides is
+/// where the mount is, and the server says nothing of their own place.
+///
+/// From 1.14 to 1.21.1 there is no queue, but a mob told of where the client has no chunk doesn't walk either, so one that was put near
+/// the player from far away was never seen (Mojang's own 1.16.5, 1.18.2, 1.19.4 and 1.21.1, `mobs-come-back.json`). From 1.21.2 on the
+/// game puts it there at once, as the server's own does. So up to 1.21.1 a mob waits here too.
 module early
 
 import hold.{Kept}
-import mappings.mobs.{NEWEST}
+import mappings.mobs.{MOBS, NEWEST}
+import types.lpvec
 import whereabouts.{Moves, moves, place}
 import wire.{Reader, WireError, Writer}
 
 /// The last protocol (1.13.2) whose game has the queue.
 const QUEUES: i32 = 404
+/// The last (1.21.1) that shows nobody who was put near the player from where it has no chunk.
+const STUCK: i32 = 767
 
 /// What one call lets go: mobs until it is that many packets.
 pub const MAX_PACKETS: usize = 24
@@ -32,9 +43,9 @@ const MAX_LIST: usize = 65536
 const ABOUT: [str; 15] = ["rel_entity_move", "entity_move_look", "entity_look", "move_minecart", "entity_head_rotation", "entity_velocity", "add_entity_motion", "sync_entity_position", "entity_teleport", "entity_metadata", "entity_equipment", "entity_update_attributes", "entity_effect", "remove_entity_effect", "camera"]
 /// Those that show something for a moment. A mob nobody can see yet doesn't need them.
 const MOMENTS: [str; 5] = ["animation", "swing_animation", "damage_event", "hurt_animation", "collect"]
-/// Those of `ABOUT` that make an earlier one of the same kind needless, and those that say how a mob moves.
-const LATEST: [str; 4] = ["entity_look", "entity_head_rotation", "entity_velocity", "camera"]
-const MOVES: [str; 5] = ["rel_entity_move", "entity_move_look", "entity_look", "move_minecart", "entity_teleport"]
+/// Those of `ABOUT` that make an earlier one of the same kind needless, and those that say where a mob is.
+const LATEST: [str; 3] = ["entity_head_rotation", "entity_velocity", "camera"]
+const MOVES: [str; 6] = ["rel_entity_move", "entity_move_look", "entity_look", "move_minecart", "entity_teleport", "sync_entity_position"]
 
 /// What a (client, server) pair needs. Made once and shared by its connections.
 pub struct Early {
@@ -47,17 +58,24 @@ pub struct Early {
     riders: i32
     leash: i32
     status: i32
-    place: i32
     about: List<i32>
     moments: List<i32>
     latest: List<i32>
     moves: List<i32>
     ways: Moves
+    // What never waits, or -1: a painting hangs where it is, and where the client has no queue nothing is wrong with one that comes early.
+    never: i32
+    /// The end of a bundle, or -1. A painting without a word on its picture is complete with it (`steps.s766_767`), so one follows each
+    /// mob that comes. Only for games without bundles, since it would begin one in the others.
+    pub ends: i32
 }
 
-// A mob that waits: where it is, its chunk, what the server has said of it, and whether it goes without its chunk.
+// A mob that waits: where it is, its yaw and pitch if it has turned, whether either is news since it was first told of, its chunk, what
+// the server has said of it, and whether it goes without its chunk.
 struct Waiting {
     at: (f64, f64, f64)
+    turned: (u8, u8)? = none
+    moved: bool = false
     chunk: i64
     packets: List<Told>
     full: bool
@@ -75,6 +93,8 @@ pub struct Arrivals {
     joined: bool = false
     chunks: Set<i64>
     mobs: Map<i32, Waiting>
+    /// Which mob each of them rides, if any.
+    seats: Map<i32, i32>
     /// The mobs whose chunk is there now, in the order they leave in.
     ready: Deque<i32>
     /// The one that leaves right now.
@@ -100,12 +120,32 @@ fn places(names: List<str>, wanted: List<str>) -> List<i32> {
 
 fn key(x: i32, z: i32) -> i64 { return (i64(x) << 32) | (i64(z) & 0xFFFFFFFF) }
 
+// The body of `spawn_entity` for a mob that has moved since.
+fn coming(body: List<u8>, at: (f64, f64, f64), turned: (u8, u8)?) -> List<u8> ! Error {
+    var r = Reader.new(body.copy())
+    var w = Writer.new()
+    w.varint(try r.varint())
+    try r.copy_to(mut w, 16usize)
+    w.varint(try r.varint())
+    try r.skip(24usize)
+    for v in [at.0, at.1, at.2] { w.f64(v) }
+    try lpvec.copy(mut r, mut w)
+    if let (yaw, pitch) = turned {
+        try r.skip(2usize)
+        w.u8(pitch)
+        w.u8(yaw)
+    }
+    r.copy_rest_to(mut w)
+    return w.into_bytes()
+}
+
 fn along(v: f64) -> i32 { return i32.saturate((v / 16.0).floor()) }
 
 /// What a client of protocol `client` needs on a server of protocol `server`, whose clientbound play packets are `packets`. None if
-/// its game has no such queue, or the server is one that this doesn't read.
+/// its game takes a mob before its chunk, or the server is one that this doesn't read.
 pub fn early(client: i32, server: i32, packets: List<str>) -> Early? {
-    if client > QUEUES or server != NEWEST { return none }
+    if client > STUCK or server != NEWEST { return none }
+    let painting = if let at = MOBS.position(|m| m.0 == "painting") { i32.wrap(at) } else { -1 }
     return some(Early {
         chunk: place(packets, "map_chunk"),
         unload: place(packets, "unload_chunk"),
@@ -116,17 +156,18 @@ pub fn early(client: i32, server: i32, packets: List<str>) -> Early? {
         riders: place(packets, "set_passengers"),
         leash: place(packets, "attach_entity"),
         status: place(packets, "entity_status"),
-        place: place(packets, "sync_entity_position"),
         about: places(packets, ABOUT.to_list()),
         moments: places(packets, MOMENTS.to_list()),
         latest: places(packets, LATEST.to_list()),
         moves: places(packets, MOVES.to_list()),
         ways: moves(packets),
+        never: if client > QUEUES { painting } else { -1 },
+        ends: if client > QUEUES { -1 } else { place(packets, "bundle_delimiter") },
     })
 }
 
 impl Arrivals {
-    pub fn new() -> Arrivals { return Arrivals { chunks: Set<i64>(), mobs: Map<i32, Waiting>(), ready: Deque<i32>() } }
+    pub fn new() -> Arrivals { return Arrivals { chunks: Set<i64>(), mobs: Map<i32, Waiting>(), seats: Map<i32, i32>(), ready: Deque<i32>() } }
 
     /// Whether any mob waits.
     pub fn waits(self) -> bool { return not self.mobs.is_empty() }
@@ -139,6 +180,7 @@ impl Arrivals {
 
     fn forget(mut self) {
         self.mobs.clear()
+        self.seats.clear()
         self.ready.clear()
         self.kept = 0
     }
@@ -154,6 +196,8 @@ impl Arrivals {
             if not ready { continue }
             let waiting = self.take(mob) else continue
             for told in waiting.packets { out.push(Kept { id: told.packet.id, body: told.packet.body.copy() }) }
+            // The first says that it comes.
+            if waiting.moved { if let ok(there) = coming(out[0].body, waiting.at, waiting.turned) { out[0].body = there } }
             self.leaving = some(mob)
         }
         return out
@@ -162,8 +206,34 @@ impl Arrivals {
     // Takes a mob out, if it waits.
     fn take(mut self, mob: i32) -> Waiting? {
         let waiting = self.mobs.remove(mob) else return none
+        _ = self.seats.remove(mob)
         self.kept -= waiting.packets.len()
         return some(waiting)
+    }
+
+    // `mob` waits, and is at `at` now, in `chunk`. So is whoever rides it.
+    fn put(mut self, mob: i32, at: (f64, f64, f64), chunk: i64) {
+        var all: List<i32> = [mob]
+        while let next = all.pop() {
+            let waiting = mut self.mobs.find(next) else continue
+            // Also when two ride each other, which no game has.
+            if waiting.at == at { continue }
+            waiting.at = at
+            waiting.moved = true
+            if chunk != waiting.chunk and self.chunks.contains(chunk) { self.ready.push_last(next) }
+            waiting.chunk = chunk
+            for (rider, mount) in self.seats { if mount == next { all.push(rider) } }
+        }
+    }
+
+    // These mobs, and no others, ride `mount` now.
+    fn seat(mut self, mount: i32, riders: List<i32>) {
+        var off: List<i32> = []
+        for (rider, on) in self.seats { if on == mount { off.push(rider) } }
+        for rider in off { _ = self.seats.remove(rider) }
+        for rider in riders { if self.mobs.contains(rider) { self.seats.insert(rider, mount) } }
+        let (at, chunk) = if let waiting = self.mobs.find(mount) { (waiting.at, waiting.chunk) } else { return }
+        for rider in riders { self.put(rider, at, chunk) }
     }
 
     // The first of these mobs that waits.
@@ -217,11 +287,11 @@ impl Early {
         } else if id == self.spawn {
             let mob = try r.varint()
             try r.skip(16usize)
-            _ = try r.varint()
+            let kind = try r.varint()
             let at = (try r.f64(), try r.f64(), try r.f64())
             let chunk = key(along(at.0), along(at.2))
             _ = a.take(mob)
-            if not a.joined or a.chunks.contains(chunk) or a.leaving == some(mob) { return Fate.Goes }
+            if not a.joined or a.chunks.contains(chunk) or a.leaving == some(mob) or kind == self.never { return Fate.Goes }
             a.mobs.insert(mob, Waiting { at: at, chunk: chunk, packets: [], full: false })
             return Fate.Waits(mob, mob)
         } else if id == self.removed {
@@ -246,11 +316,12 @@ impl Early {
                 waiting.packets.retain(|t| t.packet.id != id or t.about != mobs[0])
                 a.kept -= before - waiting.packets.len()
             }
+            if id == self.riders { a.seat(mobs[0], mobs[1..]) }
             if let mob = a.first(mobs) { return Fate.Waits(mob, mobs[0]) }
         } else if id == self.status {
             let mob = try r.i32()
             if a.mobs.contains(mob) { return Fate.Waits(mob, mob) }
-        } else if self.about.contains(id) or id == self.place {
+        } else if self.about.contains(id) {
             let mob = try r.varint()
             if a.mobs.contains(mob) { return Fate.Waits(mob, mob) }
         } else if self.moments.contains(id) {
@@ -266,27 +337,39 @@ impl Early {
         return try self.ways.after(id, mut r, at)
     }
 
+    // Moves or turns a mob that waits.
+    fn move(self, a: mut Arrivals, mob: i32, id: i32, body: List<u8>) {
+        var to = (0.0, 0.0, 0.0)
+        if let waiting = mut a.mobs.find(mob) {
+            if let ok(turned) = self.ways.turned(id, body) {
+                if turned != none {
+                    waiting.turned = turned
+                    waiting.moved = true
+                }
+            }
+            to = match self.after(id, body, waiting.at) {
+                ok(there) => there,
+                err(_) => return,
+            }
+        }
+        a.put(mob, to, key(along(to.0), along(to.2)))
+    }
+
     // Adds what the server says of a mob that waits, in place of what it makes needless.
     fn add(self, a: mut Arrivals, mob: i32, told: own Told) {
-        var waiting = a.take(mob) else return
         let id = told.packet.id
-        if id == self.place {
-            waiting.packets.retain(|t| t.packet.id != id and not self.moves.contains(t.packet.id))
-        } else if self.latest.contains(id) {
-            waiting.packets.retain(|t| t.packet.id != id)
+        if self.moves.contains(id) {
+            self.move(mut a, mob, id, told.packet.body)
+            return
         }
-        if let ok(to) = self.after(id, told.packet.body, waiting.at) {
-            waiting.at = to
-            let chunk = key(along(to.0), along(to.2))
-            if chunk != waiting.chunk and a.chunks.contains(chunk) { a.ready.push_last(mob) }
-            waiting.chunk = chunk
-        }
+        let waiting = mut a.mobs.find(mob) else return
+        let before = waiting.packets.len()
+        if self.latest.contains(id) { waiting.packets.retain(|t| t.packet.id != id) }
         waiting.packets.push(told)
-        a.kept += waiting.packets.len()
+        a.kept = a.kept - before + waiting.packets.len()
         if not waiting.full and (waiting.packets.len() > MAX_ONE or a.kept > MAX_ALL) {
             waiting.full = true
             a.ready.push_last(mob)
         }
-        a.mobs.insert(mob, waiting)
     }
 }

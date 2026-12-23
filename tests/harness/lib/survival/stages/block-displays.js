@@ -23,7 +23,8 @@ const WIDE = 13
 const name = id => stateText(id).replace(/\[.*$/, '')
 
 const PACKETS = /^(spawn_entity(_living)?|entity_destroy|entity_metadata|entity_equipment|rel_entity_move)$/
-const numbered = value => Number(/\b141\d{5}\b/.exec(JSON.stringify(value, (_k, v) => typeof v === 'bigint' ? String(v) : v))?.[0])
+/** The number of the model a stack shows over a block, NaN for any other stack. */
+export const numbered = value => Number(/\b141\d{5}\b/.exec(JSON.stringify(value, (_k, v) => typeof v === 'bigint' ? String(v) : v))?.[0])
 
 /** The same for one of the items `wears`, by the IDs the client has for them, whose wear says which model it has. */
 function worn ({ item }, wears) {

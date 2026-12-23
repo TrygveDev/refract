@@ -101,7 +101,7 @@ engine/                 Calx package `refract`. The translation engine. No I/O, 
   played.calx           What an item in use sounds like where today's server tells everybody and an older game has played it already, or the other way round: flint and steel, armor, a saddle, a burp.
   own_hands.calx        What 1.8 doesn't hear of the player's own hands: blocks put down (gen/places.calx), buttons, a hoe; and up to 1.12.2 an axe on a log.
   mob_clicks.calx       What an older game does by itself to a stand-in and a mob it is used on, put right.
-  early.calx            Keeps a mob back until a client up to 1.13.2 has the chunk it is in.
+  early.calx            Keeps a mob back until a client up to 1.21.1 has the chunk it is in.
   moods.calx            Hearts and smoke over a mob whose stand-in can't have them.
   whereabouts.calx      Where a mob is after the server has moved it, for the two above.
   steady.calx           Keeps back the answer to a click if a client up to 1.16.5 shows just that already.
@@ -357,6 +357,10 @@ Another is what a game does with a mob it gets before the chunk the mob is in. U
 is tried again and again and nobody behind it gets a turn. The player then sees none of them until they change worlds. A server of that time never sent a mob
 so early, and a newer one does, since its own client keeps the two apart. So `engine/early.calx` follows which chunks the client has, and keeps a mob back with
 all the server says of it until its chunk is there. That happens in the server's format before the first step, so the steps see a mob that came later.
+
+The server also tells of a mob where it last was, which can be hundreds of blocks away, and of the way to the player right after that. A mob on its feet
+only walks there, and up to 1.21.1 no mob walks where the client has no chunk, queue or not. So who was put near the player from far away was never seen. In `early.calx` such a mob waits
+for the chunk it is in by then, whoever rides goes by the mount, and both come as if they had been there from the start. Paintings don't wait from 1.14 on, since they never move.
 
 A fourth is a click in a window. A client up to 1.16.5 shows the result at once and doesn't say what it shows, so the server answers each
 click with the whole window. That is as old as the way back is long, and undoes on the screen what the player has clicked since.
