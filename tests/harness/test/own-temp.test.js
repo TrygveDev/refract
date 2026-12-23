@@ -1,5 +1,5 @@
 import assert from 'node:assert/strict'
-import { spawnSync } from 'node:child_process'
+import { execFile, spawnSync } from 'node:child_process'
 import fs from 'node:fs'
 import os from 'node:os'
 import path from 'node:path'
@@ -84,6 +84,16 @@ test('a program that says nothing any more is ended, and one that goes on talkin
   assert.notEqual(code, 0)
   assert.deepEqual(stuck.lines, ['began', '[harness] it said nothing for 4 s and was ended'])
   assert.deepEqual([well, slow.lines], [0, Array.from({ length: 10 }, (_, i) => String(i + 1))])
+})
+
+test('a file of tests ends when its tests have, also when one of them left something open, and says what failed', async t => {
+  const dir = folder(t)
+  const [open, shut] = ['open', 'shut'].map(name => path.join(dir, `${name}.test.mjs`))
+  fs.writeFileSync(open, "import net from 'node:net'; import { test } from 'node:test'; test('it', async () => { await new Promise(done => net.createServer().listen(0, '127.0.0.1', done)); throw new Error('the reason') })")
+  fs.writeFileSync(shut, "import { test } from 'node:test'; test('it', () => {})")
+  const { NODE_TEST_CONTEXT: _, ...env } = process.env
+  const run = (file) => new Promise(resolve => execFile(process.execPath, ['--import', lib('ends.js'), '--test', file], { env, timeout: 60000 }, (error, stdout) => resolve([error?.code ?? 0, stdout.includes('Error: the reason')])))
+  assert.deepEqual(await Promise.all([open, shut].map(run)), [[1, true], [0, false]])
 })
 
 test('a trace takes no more than its limit, and says so once', t => {

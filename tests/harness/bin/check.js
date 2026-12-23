@@ -109,7 +109,7 @@ for (const file of nearest(answer.tests)) add(tests, `calx test ${file}`, { comm
 const opened = path.join(root, 'build', 'check', 'opened')
 fs.rmSync(opened, { recursive: true, force: true })
 const noted = (file) => ({ REFRACT_READS: path.join(opened, path.basename(file)), NODE_OPTIONS: [env?.NODE_OPTIONS, `--import=${pathToFileURL(path.join(root, 'tests/harness/lib/reads.js'))}`].filter(Boolean).join(' ') })
-for (const file of nearest(answer.node)) add(tests, `node --test ${file}`, { ...node('--test', '--test-force-exit', file), env: { ...env, ...noted(file) }, wavers: true, opened: noted(file).REFRACT_READS }, file)
+for (const file of nearest(answer.node)) add(tests, `node --test ${file}`, { ...node('--import', './tests/harness/lib/ends.js', '--test', file), env: { ...env, ...noted(file) }, wavers: true, opened: noted(file).REFRACT_READS }, file)
 if (answer.docs) add(tests, 'compatibility.js --check', node('tests/harness/bin/compatibility.js', '--check'), 'tests/harness/bin/compatibility.js')
 
 // Of many versions one of each kind, by the rule `ci` has for a change of steps alone. Others have machines for the rest, and here ten threads share one.
