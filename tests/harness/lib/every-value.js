@@ -114,8 +114,8 @@ const TYPED = [
   [/^set_game_rule$/, /value$/, () => ['true', 'false', '3']],
   [/^set_test_block$/, /message$/, () => ['', 'done']]
 ]
-/** What a client sends once, or only as the answer to something no server of ours asks: another check has it. */
-const ONCE = /^(custom_payload|configuration_acknowledged|chat_session_update|cookie_response|custom_click_action|debug_\w+)$/
+/** What a client sends once, or only as the answer to something no server of ours asks: another check has it. For the stacks see `creative-stacks.js`. */
+const ONCE = /^(set_creative_slot|custom_payload|configuration_acknowledged|chat_session_update|cookie_response|custom_click_action|debug_\w+)$/
 
 /** The key a player's chat is signed with, which the game takes apart as it reads it. Nobody's, and the same in every run, so that the answers of a run hold for the next. */
 const KEY = createPublicKey({ key: { kty: 'RSA', n: Buffer.alloc(256, 0xb5).toString('base64url'), e: 'AQAB' }, format: 'jwk' }).export({ type: 'spki', format: 'der' })
@@ -170,7 +170,7 @@ export function everyValue (version, { only = null, limit = 30000, direction = '
     if (only ? !only.test(packet) : elsewhere.test(packet)) continue
     const plain = new Set(SHARED.filter(([owner]) => owner !== packet).flatMap(e => e[1]))
     const { cases, failures, cut } = casesFor(version, STATE, direction, packet, valuesAt(version, packet, direction), { plain, limit })
-    for (const c of cases) out.push({ packet, at: c.at, pick: c.pick, payload: c.payload })
+    for (const c of cases) out.push({ packet, at: c.at, pick: c.pick, payload: c.payload, data: c.data })
     for (const [where, why] of failures) unmade.push({ packet, where, why })
     if (cut) unmade.push({ packet, where: `${cut} more`, why: 'over the limit' })
   }

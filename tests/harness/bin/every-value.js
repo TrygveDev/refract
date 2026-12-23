@@ -9,6 +9,7 @@ import { pathToFileURL } from 'node:url'
 import { defaultCalcite } from '../lib/backend.js'
 import { cli, shareOf } from '../lib/cli.js'
 import { givenTwice } from '../lib/entity-ids.js'
+import { creativeStacks, sentBack } from '../lib/creative-stacks.js'
 import { everyValue } from '../lib/every-value.js'
 import { readVarInt } from '../lib/framing.js'
 import { repoRoot } from '../lib/paths.js'
@@ -167,7 +168,10 @@ try {
   } else if (values.up) {
     await each(protocols, async p => {
       const version = loadVersion(p)
-      const { cases, unmade } = everyValue(version, { only, direction: 'toServer' })
+      const { cases: single, unmade } = everyValue(version, { only, direction: 'toServer' })
+      const stacks = !only || only.test('set_creative_slot') ? [...sentBack(version, everyValue(version, { only: /^set_slot$/ }).cases), ...creativeStacks(version)] : []
+      for (const c of new Map(stacks.filter(c => c.failed).map(c => [c.at, c])).values()) console.log(`${VERSIONS[p]}, not made: ${c.packet} ${c.at}: ${c.failed}`)
+      const cases = [...single, ...stacks.filter(c => !c.failed)]
       for (const u of unmade) console.log(`${VERSIONS[p]}, not made: ${u.packet} ${u.where}: ${u.why}`)
       // What the game's own server can't read, no player of it sends.
       const start = await translated(session, p, [])
