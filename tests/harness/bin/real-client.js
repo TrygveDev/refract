@@ -123,19 +123,19 @@ async function session ({ installed, version, kind, options = {}, scenarios, out
     const before = server.lines.length
     log(`starting the client on ${installed.java.name}`)
     // The client gives up on a silent server after 30 seconds, and one that is let in before it has loaded crashes or can't be
-    // asked anything. So on a machine that takes longer it starts again: the second time its files are at hand.
+    // asked anything. So on a machine that takes longer it starts again without a server, and joins by its menu when it has loaded.
+    let starting = false
+    const covered = () => loading(meanOf(display.part(2, 2, 8, 8)))
     const open = async () => {
-      while (!await client.waitFor(LOADED, 25000).then(() => true, () => false)) {
-        if (!client.alive() || report.starts > 2) return
-        log('the game has not loaded after 25 s, so it starts again before it is let in')
-        starting = true
-        await client.proc.stop(5000)
-        gate.hangUp()
-        start()
-        starting = false
-        await client.waitFor(/Connecting to /, 60000).catch(() => {})
-      }
-      await sleep(1000)
+      const loaded = await client.waitFor(LOADED, 25000).then(() => true, () => false)
+      if (loaded || !client.alive()) return await sleep(1000)
+      log('the game has not loaded after 25 s, so it starts again and joins by its menu')
+      starting = true
+      await client.proc.stop(5000)
+      gate.hangUp()
+      start({ byMenu: true })
+      starting = false
+      await client.joinByMenu(() => within(30000, () => !covered())).catch(e => log(`it could not join by its menu: ${e.message}`))
     }
     gate = await startGate({ port: port + 1, to, latencyMs, open, losePacks: pack?.answer === 'broken' })
     // 1.8.7 to 1.8.9 crash on their first server pack if this folder is missing (docs/dev/LEGACY_TEXTURES.md).
@@ -153,10 +153,9 @@ async function session ({ installed, version, kind, options = {}, scenarios, out
     }
     if (usesList) writeList()
     const byHand = pack?.answer === 'by-hand' ? await putInByHand({ version, port, game }) : {}
-    let starting = false
-    const start = () => {
+    const start = (more) => {
       report.starts = (report.starts ?? 0) + 1
-      client = startClient(installed, { display, dir: path.join(work, `client-${kind}`), logFile: clientLog, name, server: { host: '127.0.0.1', port: gate.port }, account: account?.client, options: { ...options, ...byHand }, sounds: Boolean(ears) })
+      client = startClient(installed, { display, dir: path.join(work, `client-${kind}`), logFile: clientLog, name, server: { host: '127.0.0.1', port: gate.port }, account: account?.client, options: { ...options, ...byHand }, sounds: Boolean(ears), ...more })
     }
     start()
     await client.joinByMenu()
@@ -171,7 +170,7 @@ async function session ({ installed, version, kind, options = {}, scenarios, out
     }
     const reply = async (thinksMs = 2000) => {
       // Nobody can answer under the screen the game loads its own things behind, which goes away slowly on a slow machine.
-      await within(10000, () => !loading(meanOf(display.part(2, 2, 8, 8))))
+      await within(10000, () => !covered())
       await sleep(thinksMs)
       client.focus()
       questions++
