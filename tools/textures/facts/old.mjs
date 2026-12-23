@@ -2,7 +2,7 @@
 //   node tools/textures/facts/old.mjs <the folder of fetch.mjs> <the folder of tools/blocks/old-facts.mjs> [version...]
 // after `old-facts.mjs <that folder>` (`all.mjs` runs both), which asks the servers for shapes and digging time. OldLooks.java
 // asks the clients which line of which file draws a state. The first folder gets both, <version>.json:
-// { blocks: { name: { tool, dug, layer, placed, states: { ID: [collision, outline, hardness, line] } } }, shapes }.
+// { blocks: { name: { tool, dug, layer, placed, moved, states: { ID: [collision, outline, hardness, line] } } }, shapes }.
 import fs from 'node:fs'
 import path from 'node:path'
 import { execFileSync } from 'node:child_process'
@@ -22,7 +22,7 @@ for (const version of asked.length ? asked : ['1.8.9', '1.9.4', '1.10.2', '1.11.
   fs.rmSync(drawn)
   const { blocks, shapes } = read(path.join(old, `${version}.json`))
   const out = {}
-  for (const [name, { layer, placed, states }] of Object.entries(looks)) {
+  for (const [name, { layer, placed, moved, states }] of Object.entries(looks)) {
     const own = blocks[name]
     if (!own) throw new Error(`${version}: the server has no ${name}`)
     out[name] = {
@@ -30,6 +30,7 @@ for (const version of asked.length ? asked : ['1.8.9', '1.9.4', '1.10.2', '1.11.
       dug: own.dug,
       layer: LAYERS[layer],
       placed,
+      moved,
       states: Object.fromEntries(Object.entries(states).map(([id, line]) => [id, [...own.states[id].slice(0, 3), line]]))
     }
   }

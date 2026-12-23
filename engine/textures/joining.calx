@@ -9,10 +9,10 @@
 /// last time fetches none of it again. One is made at a time:
 ///
 /// 1. The one from last time is put up, if it has the SHA-1 it had then. A server can stop in the middle.
-/// 2. If not, the list of the server's own is gone through for the files that Refract's pack has too, a piece at a time, each read from the folder or fetched.
+/// 2. If not, the names of Refract's files are taken down, and the list of the server's own is gone through for the files that Refract's pack has too, a piece at a time, each read from the folder or fetched.
 /// 3. Then what comes before the list, which goes into the new pack as it is.
-/// 4. Behind that go the files of Refract's that the server's own doesn't have, the server's list, the lines of those files, and the end. Then the new
-///    pack is put up.
+/// 4. Behind that go the files of Refract's that the server's own doesn't have, some of them at a time, the server's list, the lines of those files, and
+///    the end. Then the new pack is put up.
 ///
 /// An owner's pack can have 50 MB and tens of thousands of files, and no step has more of it than one piece. The pieces stay in the folder, so that
 /// the next version's pack is made without fetching them again.
@@ -362,8 +362,7 @@ fn go_on<H: Host>(h: mut H, now: mut Now, step: u32, at: usize, piece: usize, an
             if not answer.ok {
                 fail answer.error.copy()
             }
-            now.listing = try Listing.of(answer.data)
-            try go(mut h, mut now, LIST, at, 0)
+            if try now.listing.names(answer.data) { try go(mut h, mut now, LIST, at, 0) } else { try go(mut h, mut now, NAMES, at, piece + 1) }
         },
         LIST => {
             let (from, to) = job.lines(piece)
@@ -397,11 +396,15 @@ fn go_on<H: Host>(h: mut H, now: mut Now, step: u32, at: usize, piece: usize, an
             if not answer.ok {
                 fail answer.error.copy()
             }
-            let (files, last) = try now.listing.behind(job.theirs, now.about, answer.data)
+            let (files, lines, all) = try now.listing.behind(job.theirs, now.about, answer.data)
             now.about = []
-            now.size = job.theirs.start + files.len() + now.listing.len(job.theirs) + last.len()
-            try h.ask(Ask.Append(job.joined_file(), files), number_of(WRITTEN, at, 0))
-            try h.ask(Ask.Write(String(BEHIND), last), number_of(WRITTEN, at, 0))
+            if not files.is_empty() { try h.ask(Ask.Append(job.joined_file(), files), number_of(WRITTEN, at, 0)) }
+            try h.ask(if piece == 0 { Ask.Write(String(BEHIND), lines) } else { Ask.Append(String(BEHIND), lines) }, number_of(WRITTEN, at, 0))
+            if not all {
+                try go(mut h, mut now, OURS, at, piece + 1)
+                return
+            }
+            now.size = now.listing.size(job.theirs)
             try go(mut h, mut now, LINES, at, 0)
         },
         LINES => {
@@ -873,6 +876,24 @@ fn what_is_remembered_reads_back() ! WireError {
     assert(back.jobs.len() == 1usize and back.jobs[0].url == URL and back.jobs[0].theirs.start == 5 and back.jobs[0].theirs.count == 2 and back.jobs[0].theirs.parts and back.jobs[0].stage == Stage.Served)
     assert(back.waits == number_of(SERVED, 63, 16383) and back.about == [1, 2] and back.size == 5 and back.before == 11 and back.why == "why")
     assert(back.waits & 0xFF000000 == STEP and (back.waits >> 20) & 0xF == SERVED and (back.waits >> 14) & 0x3F == 63)
+}
+
+@test
+fn a_pack_of_ours_with_many_files_is_joined_in_pieces() {
+    // Refract's packs for 1.9 to 1.12.2 have nearly 10,000 files. All of them in one call took more than the 10 ms there are.
+    var h = pretend(20)
+    var w = Zipping.new()
+    w.add(String("pack.mcmeta"), "ours".to_bytes(), level: 0)
+    // Some of them the server's own has too.
+    for i in 0usize..6000 { w.add(if i % 500 == 7 { "assets/shop/models/item/weapon_{i / 500}.json" } else { "assets/refract/models/coat/a_block_with_a_long_name_{i}.json" }, "ours {i}".to_bytes(), level: 0) }
+    let ours = w.finish()
+    assert(own_of(ours)!.len > 4 * LINES_PIECE)
+    h.files.insert("textures/{pack_for(340)!.sha1}.zip", ours)
+    // What goes behind the server's list is added in one go in the end, which is as it lies on the disk. All of it with its files would be twice as much.
+    h.most = 3 * PIECE
+    h.comes(340, 10000000)
+    _ = h.runs()
+    assert(h.has(340) and h.lost.is_empty() and h.log.len() == 1usize, "{h.log}")
 }
 
 @test

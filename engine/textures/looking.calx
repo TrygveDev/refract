@@ -18,7 +18,7 @@ import std.zip.{Writer as Zipping}
 import steps.s777_778.packs.{SEVERAL_PACKS}
 import textures.joined.{Own, mark, own_of, sum_on}
 import textures.looks.{Looks, MODEL_BASE, looks_for, pack_for}
-import textures.theirs.{Hidden, PIECE, Search, TAIL, left_message, list_in, ours_in, shared}
+import textures.theirs.{Hidden, PIECE, Search, TAIL, index_of, left_message, list_in, ours_in, shared}
 import textures.trims.{ATLAS}
 import version.{describe}
 import wire.{MAX_STRING, Reader, WireError, Writer}
@@ -68,6 +68,8 @@ const FOLDER: str = "textures/theirs"
 const NOW: str = "theirs"
 /// What only the steps need is apart: a question comes with every player, and reading all of that takes a hundred times as long as the rest.
 const WORK: str = "theirs work"
+/// Where each file of Refract's pack is (`index_of`), which the first step of the search finds out for the others.
+const INDEX: str = "theirs index"
 
 /// How many bytes of the files in Refract's pack a step reads, of up to a million there are. After a step that was lost it is a quarter of
 /// that, and so on.
@@ -336,7 +338,7 @@ fn go<H: Host>(h: mut H, now: mut Now, step: u32, at: usize) ! String {
 }
 
 /// Takes the answer to what was asked with `number`, and goes on from there. False if that is none of this module's numbers.
-pub fn took<H: Host>(h: mut H, number: u32, answer: Answer) -> bool {
+pub fn took<H: Host>(h: mut H, number: u32, answer: own Answer) -> bool {
     if number & 0xFF000000 != STEP {
         return false
     }
@@ -359,7 +361,7 @@ pub fn took<H: Host>(h: mut H, number: u32, answer: Answer) -> bool {
     return true
 }
 
-fn go_on<H: Host>(h: mut H, now: mut Now, step: u32, at: usize, answer: Answer) ! String {
+fn go_on<H: Host>(h: mut H, now: mut Now, step: u32, at: usize, answer: own Answer) ! String {
     match step {
         ENDED => {
             // 206 is a part. A server that doesn't know ranges answers 200 with the whole file.
@@ -418,10 +420,16 @@ fn go_on<H: Host>(h: mut H, now: mut Now, step: u32, at: usize, answer: Answer) 
             if not answer.ok {
                 fail "Refract's own can't be read: {answer.error}"
             }
+            let index = h.recall(String(INDEX))
+            if index.is_empty() {
+                h.remember(String(INDEX), try index_of(answer.data))
+                try go(mut h, mut now, SEARCH, at)
+                return
+            }
             let looks = looks_for(now.jobs[at].protocol)
             let bases = h.bases(looks)
             var work = try work_of(h)
-            if try work.search.go_on(looks, answer.data.copy(), work.found, |from: i32, count: i32, by: i32| h.names(from, count, by), bases, ROOM >> u32.wrap(2 * now.slow)) {
+            if try work.search.go_on(looks, answer.data, index, work.found, |from: i32, count: i32, by: i32| h.names(from, count, by), bases, ROOM >> u32.wrap(2 * now.slow)) {
                 done(mut h, mut now, at, looks, work)
             } else {
                 h.remember(String(WORK), work.write())
@@ -465,6 +473,7 @@ fn through<H: Host>(h: mut H, now: mut Now, at: usize, piece: List<u8>) ! String
     }
     work.ours = []
     h.remember(String(WORK), work.write())
+    h.remember(String(INDEX), [])
     try go(mut h, mut now, SEARCH, at)
 }
 
@@ -479,6 +488,7 @@ fn done<H: Host>(h: mut H, now: mut Now, at: usize, looks: Looks, work: Work) {
     let found = left_message(some(Hidden { items: work.search.hidden.items.copy(), runs: work.search.hidden.runs.copy(), trims: trims }))
     h.remember(answer_of(at), found)
     h.remember(String(WORK), [])
+    h.remember(String(INDEX), [])
     now.jobs[at].stage = Stage.Done
     tell(mut h, mut now, at, found)
     if protocol < SEVERAL_PACKS { h.join(url, protocol, Own { list: mark(work.sum), size: now.size, start: now.start, len: now.len, count: now.count, parts: now.parts }) }
@@ -489,6 +499,7 @@ fn failed<H: Host>(h: mut H, now: mut Now, at: usize, why: String) {
     h.warn("Players on {describe(now.jobs[at].protocol)} see stand-ins for newer items: Refract can't tell which files the server's own resource pack has ({why})")
     now.jobs[at].stage = Stage.Failed
     h.remember(String(WORK), [])
+    h.remember(String(INDEX), [])
     tell(mut h, mut now, at, left_message(none))
 }
 
@@ -642,7 +653,7 @@ impl Pretend {
             self.asked = []
             for (number, answer) in answers {
                 let before = self.stands()
-                assert(took(mut self, number, answer))
+                assert(took(mut self, number, answer.copy()))
                 self.ends(before, true)
             }
         }
@@ -722,7 +733,9 @@ fn no_block_is_looked_at_for_a_pack_that_changes_items_alone() {
     h.theirs = zip_of([(String("pack.mcmeta"), String("own")), ("{MODELS}/new_11.json", String("own")), (String("assets/minecraft/textures/block/stone.png"), String("own"))])
     h.comes(765, 1, 0)
     _ = h.runs()
-    assert(h.told == [(1, left_message(some(Hidden { items: [23], runs: [] })))] and h.calls == 6, "{h.calls}: {h.log}")
+    assert(h.told == [(1, left_message(some(Hidden { items: [23], runs: [] })))] and h.calls == 7, "{h.calls}: {h.log}")
+    // What only the steps need doesn't stay.
+    for name in [WORK, INDEX] { assert(h.recall(String(name)).is_empty()) }
 }
 
 @test
