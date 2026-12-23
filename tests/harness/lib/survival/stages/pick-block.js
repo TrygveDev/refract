@@ -58,7 +58,11 @@ export default {
         const got = await becomes(36, item)
         if (got !== item) ctx.problem(`a middle click on ${item} gives ${got}`, ctx.packets(/creative|set_slot|set_player_inventory/))
         await ctx.give(37, item)
-        const [mine, given] = [36, 37].map(n => JSON.stringify(client.slots()[n]))
+        // With the pack 1.9 to 1.13.2 show the stand-in in the chosen slot, so that it can be put down.
+        await client.select(8)
+        const both = () => [36, 37].map(n => JSON.stringify(client.slots()[n]))
+        await ctx.until(() => both()[0] === both()[1], 1500)
+        const [mine, given] = both()
         if (mine !== given) ctx.problem(`the client has ${mine} for the ${item} it picked, and gets ${given} for one`)
         seen.push(`${other} is ${got}`)
         if (i > 1) continue
