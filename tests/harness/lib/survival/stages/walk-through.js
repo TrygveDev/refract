@@ -4,7 +4,8 @@
 import { at, HOME } from '../context.js'
 import { entityData } from '../entities.js'
 
-const [WALK, RUN, JUMP] = ['walks', 'runs', 'jumps']
+const [WALK, RUN, JUMP, STOP] = ['walks', 'runs', 'jumps', 'stops']
+const CARPET = 1 / 16
 /**
  * How, and what is in the way: a block and where, from the player's place. Then how often the server may put the player back:
  * once where there is no room on top of the block, which Refract can't know before.
@@ -28,7 +29,12 @@ const WAYS = [
   [RUN, 'a lantern that hangs', [['stone', 2, 2, 0], ['lantern[hanging=true]', 2, 1, 0]]],
   [RUN, 'three in a row', [['lantern', 2, 0, 0], ['end_rod', 3, 0, 0], ['candle[candles=3]', 4, 0, 0]]],
   [JUMP, 'a lantern', [['lantern', 2, 0, 0]]],
-  [JUMP, 'an end rod', [['end_rod', 2, 0, 0]]]
+  [JUMP, 'an end rod', [['end_rod', 2, 0, 0]]],
+  // A sixteenth of a block high. Up to 1.16.5 the client has nothing there to stand on (docs/dev/BLOCKS.md).
+  [WALK, 'moss carpets', [['moss_carpet', 2, 0, 0], ['moss_carpet', 3, 0, 0], ['moss_carpet', 4, 0, 0]]],
+  [RUN, 'moss carpets', [['moss_carpet', 2, 0, 0], ['moss_carpet', 3, 0, 0], ['moss_carpet', 4, 0, 0]]],
+  [JUMP, 'moss carpets', [['moss_carpet', 1, 0, 0], ['moss_carpet', 2, 0, 0], ['moss_carpet', 3, 0, 0]]],
+  [STOP, 'moss carpets', [['moss_carpet', 2, 0, 0], ['moss_carpet', 3, 0, 0]]]
 ]
 
 export default {
@@ -46,7 +52,7 @@ export default {
       await ctx.idle(100 + latency)
       const moved = client.moved
       let last = { x: -Infinity, at: Date.now() }
-      const going = client.walkTo(HOME.x + 6.5, HOME.z + 0.5, () => {
+      const going = client.walkTo(HOME.x + (how === STOP ? 3 : 6.5), HOME.z + 0.5, () => {
         const { x } = client.position()
         if (x > last.x + 0.05) last = { x, at: Date.now() }
         return Date.now() - last.at > 500
@@ -59,7 +65,9 @@ export default {
       await ctx.idle(200 + latency)
       const back = client.moved - moved
       const [here, there] = [client.position(), await entityData(server, ctx.username, 'Pos')]
-      const apart = Math.max(Math.abs(here.x - there[0]), Math.abs(here.y - there[1]), Math.abs(here.z - there[2]))
+      // Who stands on a carpet their game doesn't have is as much lower there.
+      const lower = how === STOP ? CARPET : 0
+      const apart = Math.max(Math.abs(here.x - there[0]), Math.abs(here.y - there[1]) - lower, Math.abs(here.z - there[2]))
       rows.push(`${how} ${what} ${Math.round((here.x - HOME.x) * 100) / 100}`)
       if (back > most) ctx.problem(`the player ${how} through ${what}: the server put them back ${back} times`)
       if (apart > 0.05) ctx.problem(`the player ${how} through ${what}: they are at ${[here.x, here.y, here.z].map(v => v.toFixed(2)).join(' ')}, and the server has them at ${there.map(v => v.toFixed(2)).join(' ')}`)
