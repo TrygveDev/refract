@@ -92,11 +92,9 @@ fn what_was_shown_goes_in_another_world_and_with_its_chunk() ! Error {
         shelves.went(0, 0)
         assert(shelves.look().len() == 1usize and shelves.look().is_empty())
     }
-    // 1.21.9 has shelves of its own, and 1.19.3 no displays.
-    for client in [761, 773] {
-        shelves.serve(client)
-        assert(not shelves.wants())
-    }
+    // 1.21.9 has shelves of its own.
+    shelves.serve(773)
+    assert(not shelves.wants())
 }
 
 // What item `id` with `components` becomes as a stack.

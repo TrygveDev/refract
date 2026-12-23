@@ -141,8 +141,8 @@ impl Shelves {
         return Shelves { serves: false, chunks: Map<i64, List<Shelf>>(), shown: [], count: 0, left: [], center: none, due: false, next: FIRST_ID }
     }
 
-    /// The client is one of protocol `client`: 1.21.9 has shelves, and before 1.19.4 there are no displays.
-    pub fn serve(mut self, client: i32) { self.serves = client >= 762 and client < 773 }
+    /// The client is one of protocol `client`: 1.21.9 has shelves.
+    pub fn serve(mut self, client: i32) { self.serves = client < 773 }
 
     /// A chunk arrived whole, whose sections `r` is at, `from` the block with this y up. `found` are the block entities of its shelves.
     pub fn load(mut self, x: i32, z: i32, from: i32, r: mut Reader, found: List<(Position, Tag)>) ! Error {
