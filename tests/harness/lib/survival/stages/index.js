@@ -72,6 +72,7 @@ import usedOnce from './used-once.js'
 import stacks from './stacks.js'
 import holding from './holding.js'
 import creative from './creative.js'
+import pickBlock from './pick-block.js'
 import otherHand from './other-hand.js'
 import riderClicks from './rider-clicks.js'
 import operator from './operator.js'
@@ -153,7 +154,7 @@ export const STAGES = [
   usedOnce,
   stacks,
   holding,
-  creative,
+  creative, pickBlock,
   otherHand, riderClicks,
   operator,
   border,
