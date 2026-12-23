@@ -121,7 +121,7 @@ On 1.9 to 26.3 the pack has newer sounds too, with Minecraft's own recordings: d
 one. When the first player of a version comes, the server fetches from Mojang what that version lacks and makes a pack with it, in a few seconds. **Players hear them from the next
 time they join**: nobody is asked about a pack twice in one visit, or waits for this one.
 
-A player downloads the sounds once, together with the textures (up to 1.5 MB), and the game keeps them:
+A player downloads the sounds once, together with the textures (up to 4 MB), and the game keeps them:
 
 | Version | Sounds |
 |---|---:|
