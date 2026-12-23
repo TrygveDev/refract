@@ -9,7 +9,8 @@
 /// end of configuration come.
 module steps.s765_766.registries
 
-import nbt.tag.{Form, read, write_field}
+import nbt.tag.{Form, read, write, write_field}
+import state.{State}
 import std.nbt.{Tag}
 import step.{Ctx, Handler}
 import steps.s762_763.names.{NEW_TEMPLATES_763}
@@ -61,6 +62,31 @@ impl Handler<Store> for CookieRequest {
         w.string(try ctx.r.string(MAX_STRING), MAX_STRING)
         w.present(false)
         ctx.to_server("cookie_response", w)
+    }
+}
+
+/// `transfer` (configuration and play): the server sends the player on to another address, and 1.20.4 can't go anywhere by itself.
+/// In play they are told where in the chat and stay, as the server keeps them until they leave. In configuration they would wait
+/// for a world that never comes, so they are shown out with the same words.
+pub struct Transfer {}
+
+/// The port an address needn't name.
+const PORT: i32 = 25565
+
+impl Handler<Store> for Transfer {
+    fn run(ctx: mut Ctx<Store>) ! Error {
+        let host = try ctx.r.string(MAX_STRING)
+        let port = try ctx.r.varint()
+        let address = if port == PORT { host } else { "{host}:{port}" }
+        let said = "This server sends you on to {address}. Your game can't go there by itself, so add that address to your servers and join it."
+        if ctx.state == State.Configuration {
+            ctx.close(said)
+            return
+        }
+        var chat = Writer.new()
+        write(mut chat, Form.Nameless, some(Tag.String(said)))
+        chat.bool(false)
+        ctx.to_client("system_chat", chat)
     }
 }
 

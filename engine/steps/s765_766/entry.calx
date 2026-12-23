@@ -7,14 +7,14 @@
 /// up for the creative and container packets (`up`); particles, entity metadata, attributes,
 /// mob effects, recipes and the command tree take 1.20.4's forms; registry IDs are mapped in
 /// every packet that carries them: block states, blocks, items, particles, sounds, entity types
-/// and mob effects. Cookies are answered as by a client that has none.
+/// and mob effects. Cookies are answered as by a client that has none, and a player who is sent on to another server is told where.
 module steps.s765_766.entry
 
 import state.{Bound, Dir, State}
 import step.{Step, Table}
 import steps.s765_766.clientbound.{Advancements, BlockAction, BlockChange, BlockEntityData, Chunk, ContainerContent, ContainerSetSlot, Cooldown, EntityEffect, EntityMetadata, Explode, HorseWindow, LevelEvent, LevelParticles, Login, MapData, MerchantOffers, MultiBlockChange, RemoveEffect, RemoveEntities, Respawn, ServerData, SetEquipment, Sound, SoundEntity, SpawnEntity, Statistics, UpdateAttributes, UpdateRecipes}
 import steps.s765_766.commands.{Commands}
-import steps.s765_766.registries.{ConfigTags, CookieRequest, EncryptionBegin, FinishConfiguration, KnownPacks, LoginSuccess, PlayTags, RegistryData}
+import steps.s765_766.registries.{ConfigTags, CookieRequest, EncryptionBegin, FinishConfiguration, KnownPacks, LoginSuccess, PlayTags, RegistryData, Transfer}
 import steps.s765_766.serverbound.{ChatCommand, ContainerClick, SetCreativeModeSlot}
 import steps.s765_766.store.{Store, new_store}
 
@@ -31,13 +31,13 @@ pub fn step() -> Step {
     t.rewrite<EncryptionBegin>(down, login, cb, "encryption_begin")
     t.rewrite<LoginSuccess>(down, login, cb, "success")
 
-    // Cookies, and the transfers and cookie stores 1.20.4 has no place for.
+    // Cookies, which 1.20.4 can't keep, and transfers, which it can't follow.
     for state in [login, config, play] {
         t.custom<CookieRequest>(down, state, cb, "cookie_request")
     }
     for state in [config, play] {
         t.discard(down, state, cb, "store_cookie")
-        t.discard(down, state, cb, "transfer")
+        t.custom<Transfer>(down, state, cb, "transfer")
     }
 
     // Configuration.

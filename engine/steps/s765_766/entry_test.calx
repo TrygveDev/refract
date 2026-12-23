@@ -171,6 +171,33 @@ fn known_packs_and_cookies_are_answered_for_the_client() {
     assert(cookie.client.len() == 0usize and cookie.server == [to_server(State.Play, "cookie_response", answer)], "{cookie.server}")
 }
 
+fn sent_on(host: str, port: i32) -> Writer {
+    var w = Writer.new()
+    w.string(host, 32767)
+    w.varint(port)
+    return w
+}
+
+fn where_to(address: str) -> String {
+    return "This server sends you on to {address}. Your game can't go there by itself, so add that address to your servers and join it."
+}
+
+@test
+fn who_is_sent_on_to_another_server_is_told_where() {
+    var t = translator(State.Play)
+    for (port, at) in [(25565, "play.example.com"), (25570, "play.example.com:25570")] {
+        var chat = Writer.new()
+        nbt(mut chat, Tag.String(where_to(at)))
+        chat.bool(false)
+        assert(down(mut t, State.Play, "transfer", sent_on("play.example.com", port)) == [play("system_chat", chat)])
+    }
+    // Nobody waits for them while they join, so they are shown out.
+    t.set_state(State.Configuration)
+    var out = Output.new()
+    _ = t.clientbound(id_of(766, State.Configuration, Bound.Clientbound, "transfer"), sent_on("play.example.com", 25570).into_bytes(), mut out)
+    assert(out.close == some(where_to("play.example.com:25570")) and out.to_client.is_empty() and out.problems.is_empty(), "{out.close ?? String("none")}")
+}
+
 @test
 fn registries_become_one_codec_before_the_tags() ! Error {
     var t = translator(State.Configuration)
