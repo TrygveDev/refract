@@ -10,8 +10,9 @@
 /// from 1.8 to 26.4).
 ///
 /// A block that breaks is one of these events too, and every game knows it: it plays the sound of the block it shows. So deepslate broke
-/// like stone on 1.16.5. A client that has the block's own sound with Refract's pack gets that sound and the pieces in its place
-/// (`gen.breaks`). Without the pack it keeps the event, whose sound fits what it shows.
+/// like stone on 1.16.5, and a newer block that Refract's pack draws on a note block broke like wood. A client with the newer sounds gets the
+/// block's own sound and the pieces in place of the event, if its game doesn't have the block or the sound (`gen.breaks`). Without the pack it
+/// keeps the event, whose sound fits what it shows.
 ///
 /// Not here, because an older game or the server has a sound for it already: 1053 and 1054, a splash potion, which the games up to
 /// 26.2 play with its cloud, and 3008, a brushed block, which up to 1.19.3 breaks (`steps.s761_762`).
@@ -172,11 +173,11 @@ impl WorldEvents {
         return if out.is_empty() { none } else { some(out) }
     }
 
-    // A block with a sound only the pack has. The game throws the pieces from all over the block, each its own way, and so does this.
+    // A block or a sound the game itself doesn't have. It would throw the pieces from all over the block, each its own way, and so does this.
     fn broken(self, at: Position, state: i32, newer: Newer?, chance: mut Chance) -> List<Sent>? {
         let has = newer else return none
-        let (_, sound, count, height) = run_of(state)
-        if sound == 0 or has.by_number(sound - 1) == none { return none }
+        let (_, since, sound, count, height) = run_of(state)
+        if sound == 0 or (self.client >= since and has.by_number(sound - 1) == none) { return none }
         var out = List<Sent>()
         if count > 0 {
             let high = f32.nearest(height) / 16.0
@@ -213,7 +214,7 @@ impl WorldEvents {
 const SPREAD: f32 = 0.29
 
 // The run `state` is in.
-fn run_of(state: i32) -> (i32, i32, i32, i32) {
+fn run_of(state: i32) -> (i32, i32, i32, i32, i32) {
     var (lo, hi) = (0usize, BREAKS.len())
     while hi - lo > 1 {
         let mid = (lo + hi) / 2
@@ -273,8 +274,16 @@ fn a_game_gets_what_it_lacks() ! Error {
     assert(world_events(778, NEWEST, names) == none and world_events(340, 776, names) == none)
 }
 
+// A block new in `since` whose sound every game has.
+fn old_block(since: i32) -> i32 {
+    for (first, from, sound, _, _) in BREAKS {
+        if from == since and newer_for(107)!.by_number(sound - 1) == none { return first }
+    }
+    panic("{since} brought no such block")
+}
+
 @test
-fn a_block_breaks_with_its_own_sound_if_the_pack_has_it() ! Error {
+fn a_block_breaks_with_its_own_sound_for_who_has_the_pack() ! Error {
     let names: List<String> = [String("sound_effect"), String("world_event"), String("world_particles")]
     let at = Position { x: 1, y: 64, z: -3 }
     var chance = Chance {}
@@ -289,6 +298,11 @@ fn a_block_breaks_with_its_own_sound_if_the_pack_has_it() ! Error {
     assert((try pieces.varint()) == PIECE and (try pieces.varint()) == ore)
     var sound = Reader.new(out[1].body.copy())
     assert(newer_for(754)!.by_number((try sound.varint()) - 1) == some(String("refract:block.deepslate.break")) and (try sound.varint()) == BLOCKS)
+    // Crying obsidian, new in 1.16, sounds like stone, which is no sound of the pack's.
+    let crying = old_block(735)
+    let older = world_events(578, NEWEST, names)!
+    assert(older.instead(event_body(BROKEN, at, crying), mut chance, newer: newer_for(578))!.len() == 2usize and older.instead(event_body(BROKEN, at, crying), mut chance) == none)
+    assert(old.instead(event_body(BROKEN, at, crying), mut chance, newer: newer_for(754)) == none)
     // The last block, and what is no block.
     assert(run_of(1 << 20) == BREAKS[BREAKS.len() - 1] and run_of(-1) == BREAKS[0])
 }
