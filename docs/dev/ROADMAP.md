@@ -168,9 +168,6 @@ out. All *read in the client's files* unless it says otherwise.
   don't make a general implementation.
 - **Many players at once** are *measured* with bots, up to 50 of seven versions for some minutes ([what they cost](TESTING.md#what-older-players-cost)). Left: 100, an hour or
   more, and joins of so many in the same second.
-- **A player on 1.8.9 who comes back to a busy server may wait half a minute for the world**, *seen* with bots on GitHub's machines: up to 36 s among 20 players and up to 57 s among 50,
-  also since #557 (runs 51319223476 and 51321493328). It is Refract's: it keeps the world back until its own global part says whether a pack is coming, and on a busy server that answer
-  comes late (*traced* in run 51322197356). [#565](https://github.com/TrygveDev/refract/pull/565), not merged yet, waits a second for it. With it they were in after 0.6 to 3.6 s (run 51323629799).
 - **What the evening's bots can't do on 1.8.9**: they never see the zombie they are to fight, and now and then a block they just placed isn't there or a chest never opens. *Seen*
   in every evening. The [survival suite](TESTING.md#survival-gameplay) summons zombies, places blocks and opens chests on 1.8.9 too, so the tool is *suspected*. Nobody has looked.
 - **A chunk that takes more than 20 ms now and then**, *seen* 13 times in 86 evenings of bots on GitHub's machines, among 268 million calls. Calcite then
