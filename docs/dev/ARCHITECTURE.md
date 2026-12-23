@@ -95,6 +95,7 @@ engine/                 Calx package `refract`. The translation engine. No I/O, 
   dig_speed.calx        The server's digging speed for blocks a client only has a stand-in for.
   spyglass.calx         The narrow view through a spyglass, for a client that has none.
   world_events.calx     The sound, the smoke and the sparks of what happens in the world and an older game has no word for, and what a block sounds like that breaks (gen/breaks.calx).
+  explosions.calx       The sound, the cloud and the smoke of an explosion, for a game that shows them all alike.
   mob_clicks.calx       What an older game does by itself to a stand-in and a mob it is used on, put right.
   early.calx            Keeps a mob back until a client up to 1.13.2 has the chunk it is in.
   steady.calx           Keeps back the answer to a click if a client up to 1.16.5 shows just that already.
@@ -457,6 +458,12 @@ Calcite accepts the TCP connection. Refract intercepts the handshake, leaves the
 protocol alone, and claims a known older protocol with `TRANSLATE_FLAG_CONNECTION_HEAP`.
 Two bytes pass the announced protocol from the handshake to the first frame. That frame
 clears the byte buffer. The SDK then retains an ordinary Calx session in the connection heap.
+
+The claim also says that the connection can be taken up again (`TRANSLATE_FLAG_RESUME`, plugin API 1.20;
+an older Calcite refuses the flag, and Refract then claims without it). After a hot restart Calcite shows the
+new process's Refract the same handshake, and the first frame is then one of play: the chain starts there with
+nothing known of the client. Calcite has the client configured again next, which starts its game over, so
+nothing of the old chain is missed.
 
 Status requests use the announced protocol without constructing a chain; the server list's text is
 adapted on its own. A refusal at login gets a chain for that one text. For logins,
