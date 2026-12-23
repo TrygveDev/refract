@@ -16,7 +16,7 @@ import step.{MEMORY, NO_MEMORY}
 import steps.all.{step_between}
 import steps.s316_335.store.{make}
 import steps.s777_778.armor.{own_leather}
-import steps.s777_778.packs.{PACK, ready_message}
+import steps.s777_778.packs.{BEING_MADE, MADE_WITHIN, PACK, ready_message}
 import std.nbt.{Tag}
 import std.zlib.{crc32}
 import textures.alike.{sent_as}
@@ -558,6 +558,62 @@ fn a_client_that_comes_while_its_pack_is_made_waits_for_it() ! Error {
         var rig = Rig.new(client, text, url: COMING)
         rig.login()
         assert(not rig.t.holding())
+    }
+}
+
+// A client whose host has no pack for it and is too busy to say in time whether one is coming.
+fn rig_unanswered(client: i32, text: str) -> Rig {
+    var rig = Rig.new(client, text, url: COMING)
+    rig.t.clock(10)
+    rig.login()
+    _ = rig.server("chunk_batch_start", Writer.new())
+    assert(rig.out.awaits)
+    rig.t.clock(50)
+    assert(rig.block(LITTER).is_empty())
+    rig.t.clock(50 + ANSWER_TICKS - 1)
+    assert(rig.block(LITTER).is_empty())
+    rig.t.clock(50 + ANSWER_TICKS)
+    assert(rig.block(LITTER) == ["block_change", "block_change", "block_change"] and not rig.t.holding())
+    // It isn't asked again with the next chunks.
+    _ = rig.server("chunk_batch_start", Writer.new())
+    assert(not rig.out.awaits)
+    return rig
+}
+
+@test
+fn a_host_that_is_slow_to_say_whether_a_pack_is_coming_holds_nobody_up() ! Error {
+    for (client, text) in [(47, ""), (47, ON), (754, ON)] {
+        let plain = below(client, Registry.BlockState)
+        // None is coming.
+        var rig = rig_unanswered(client, text)
+        assert(rig.ready("").is_empty() and not rig.t.holding() and not rig.out.resend)
+        assert(rig.block(LITTER) == ["block_change"] and (try rig.shown()) == plain[usize.wrap(LITTER)])
+        // One is, and it is offered in the world once it is there.
+        rig = rig_unanswered(client, text)
+        assert(rig.ready(BEING_MADE).is_empty() and not rig.t.holding())
+        let sent = rig.ready(URL)
+        if text == ON {
+            assert(sent == ["resource_pack_send"] and rig.answer(LOADED).is_empty() and rig.out.resend)
+        } else {
+            assert(sent.is_empty() and rig.out.recall and rig.remembered(String()).contains("chat"))
+        }
+    }
+}
+
+@test
+fn a_client_waits_longer_for_a_pack_that_is_being_made() {
+    for client in CLIENTS {
+        var rig = Rig.new(client, ON, url: COMING)
+        rig.login()
+        _ = rig.server("chunk_batch_start", Writer.new())
+        rig.t.clock(50)
+        assert(rig.ready(BEING_MADE).is_empty() and rig.t.holding())
+        rig.t.clock(52)
+        rig.t.clock(52 + MADE_WITHIN)
+        assert(rig.block(LITTER).is_empty() and rig.t.holding())
+        // The host says by then that it takes too long. If that comes late too, the world still comes.
+        rig.t.clock(52 + MADE_WITHIN + 2 * ANSWER_TICKS)
+        assert(rig.block(LITTER) == ["block_change", "block_change"] and not rig.t.holding())
     }
 }
 

@@ -164,6 +164,10 @@ The order is a rule too (`wanted.js`): first what the ground is made of, then wh
 then what is crafted, then the rest. Within each, the more of those files name a block for each state it takes, the earlier it comes: a crystal that needs twelve states waits for twelve plants
 that need one.
 
+**The shelf mushroom comes last of all**, whatever those files say of it: six poplar trees name it and all of them are in one forest, and it takes eight states. It gets what is left over when everything else has been
+served: states of a tripwire on 1.13 to 1.13.2, 1.17 to 1.21.1 and 1.21.4, and mostly of sugar cane on 1.21.2, 1.21.3 and 1.21.5 to 26.2. **On 1.14 to 1.16.5 there aren't eight left**, so there it stays a brown mushroom, and as
+it doesn't cover that, no display or armor stand can be laid over it either.
+
 From 1.14 on there are three rules more:
 
 - **A block moves over for another.** When there is nothing left that a block can go on, the tool looks whether one that already has a carrier would do as well, or nearly, on another kind,
@@ -553,13 +557,14 @@ marks and names of stand-in items are those of `engine/types/patch.calx`.
 
 **Who comes while the packs are made** waits for theirs. Asked for the address, Calcite says then that there is no such pack. The step in the engine holds
 the world back all the same (`ctx.await_pack()`), and the connection asks the plugin's global part, which knows how far the chain is (`stands` in
-`making.calx`). As soon as that player's pack is served it sends them the address, and the offer goes out as usual. After ten seconds, or if the chain has ended, it sends
-an empty one, and they are let in with the usual stand-ins. Who was let in for the time it took is sent the address later, in the world. It is the same on every version:
+`making.calx`). It says at once whether the pack is being made. As soon as that player's pack is served it sends them the address, and the offer goes out as usual. After ten seconds, or if the chain has ended, it sends
+an empty one, and they are let in with the usual stand-ins. Who was let in for the time it took is sent the address later, in the world. A busy server may take half a minute to pass the question on
+([why](CALCITE_LIMITS.md#what-the-host-controls)), so without a word within a second the player is let in too. Where the settings want no pack nobody asks. It is the same on every version:
 
 | Who | Gets the pack |
 |---|---|
 | Joins while the packs are made, and theirs is there within ten seconds | At once, before the world |
-| Joins while the packs are made, and it takes longer | In the world, as soon as theirs is there. After a yes the blocks around them and the items they have change (below). |
+| Joins while the packs are made, and it takes longer, or the server is too busy to say so within a second | In the world, as soon as theirs is there. After a yes the blocks around them and the items they have change (below). |
 | Joins on 1.8, where the chat tells of the pack | The message comes when the pack is there, and the offer after a yes |
 | Joins a server with a pack of its own, on 1.20.3 or newer, while the packs are made | At the next join. The two have to go out together, and the server's own isn't kept waiting |
 | Joins a server with a pack of its own, on 1.20.2 or older | The first player of a version at the next join, everyone after them at once: the two are [made into one](#one-pack-out-of-the-servers-and-ours) then |
@@ -620,6 +625,8 @@ What was looked at:
 | **The same on 1.13, 1.13.1 and 1.13.2** (run 51069300566) | Verified end to end, with 4,057, 4,041 and 4,041 states in the chunks |
 | **The same on 1.8.9, 1.9.4, 1.10.2, 1.11.2 and 1.12.2** (run 51076878183) | Verified end to end, with 573 states in the chunks on 1.8.9 and 578 on the others. Right after a teleport a dig is slow for up to a second on 1.12.2: that game says only once a second that it stands on the ground, and the server counts it as in the air until then. That is vanilla's own |
 | **The same on 1.21.3 to 26.3** (ten clients, on Calcite `40bfc3f8`) | Verified end to end, with 1,377 states in the chunks on 1.21.3, 1,146 on 1.21.4, 1,060 on 1.21.5, 1,012 on 1.21.6 and 1.21.8, 1,020 on 1.21.10 and 1.21.11, 1,016 on 26.1.2, 990 on 26.2 and 578 on 26.3. On 1.21.3 and 1.21.10 one step of making the packs was held up while the machine was busy, which the harness counts as a fault. All seven stages passed there too |
+| **Shelf mushrooms, and a real tripwire beside them**, in Mojang's own 1.13.2, 1.17.1, 1.19.2, 1.20.1, 1.21.3, 1.21.8 and 26.2 beside 26.4.1 (scene `shelf-mushrooms.json`, run 51319044043, all nine pictures of each read) | The mushrooms look the same on all: small and large, one above the other, from below, from above and around a trunk. The string hangs between its hooks, pulls them when the player stands in it, and lets go of them when it is cut |
+| **Playing with those**: bots on 1.13.2, 1.17.1 and each version from 1.18.2 to 26.2 (stages `tripwire` and `block-looks`) | Verified end to end. Two hooks and three pieces of string are placed, walked through, cut and torn as the server has them, and none was ever a newer block to the client. A shelf mushroom is placed, clicked, dug at a touch and walked past without the player being put back. In the chunks 673 to 3,736 states of newer blocks and 370 to 2,230 of real ones, none wrong |
 | **Two slabs on each other**, and the oak slab only a command gives, in Mojang's own 1.8.9, 1.13.2, 1.16.5, 1.18.2 and 1.21.1 beside 26.4.1 (scene `double-slabs.json`, run 51187092574, all 28 blocks read on each) | From 1.13.2 on all as in 26.4.1, but for mud bricks up to 1.16.5, which are bricks, and on 1.13.2 a single blackstone slab, which is cobblestone: smooth sandstone, which is met more often, has the one look there is for it. On 1.8.9 each is its whole block, with its look where that has one: blackstone, tuff, sulfur and calcite |
 | **Playing with those packs**: bots on 1.8.9, 1.12.2, 1.13.2, 1.14.4, 1.16.5, 1.18.2, 1.19.3, 1.21.1 and 1.21.11 (run 51187092574, six stages) | Verified end to end, with 118 to 3,310 states of newer blocks in the chunks and 346 to 1,970 of real ones, none wrong. Of each kind of borrowed state one block was placed and dug |
 | **Soul fire** in Mojang's own 1.13.2, 1.14.4 and 1.15.2 beside 1.16.5 and 26.4.1 (scene `soul-fire.json`, run 51189332319, all five pictures of each read) | Blue, on soul sand and on soul soil, and it stays so when the player puts a stone beside it. One lit with flint and steel is blue too, and a click puts it out. Real fire is orange, on the ground at ages 0 and 1 and on a wall. The light around it is fire's, a little brighter than in 26.4.1 |

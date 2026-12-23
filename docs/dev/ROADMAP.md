@@ -26,6 +26,11 @@ Take an entry out in the pull request that fixes it, and add what you find. What
   themselves, 1.12.2 664 of 863, 1.13.2 604 of 713, 1.14.4 530 of 635, 1.16.5 461 of 548, 1.18.2 354 of 413 and 1.21.1 228 of 251. They are there for the nearest blocks up to 32 blocks away,
   1,024 at most and 512 stands. Farther off, or in a city of newer stairs, a player sees the stand-ins. *Seen* in Mojang's own game. What still goes
   as something else is what the game draws by code (copper chests, golem statues) and what is smaller than its stand-in: chains, candles, hanging signs on 1.19.2 and older, bells, lecterns.
+- **On 1.14 to 1.16.5 a shelf mushroom is a brown mushroom.** It takes eight states, and fewer are left there of any kind it could go on ([why](LEGACY_TEXTURES.md#which-look-goes-where)). *Measured.*
+- **The middle one of three pieces of string from north to south can be a newer block for one round trip** as the player puts it down, on 1.13 to 1.16.5 and 1.19 to 1.21.3. The game makes that state by itself, it looks like string tied to
+  nothing, and so it is lent: on 1.20.1 to a resin clump. The server's answer puts it right. *Read in the tables.* Keeping it would cost one state (`TripWireBlock` in `tools/textures/carriers.js`).
+- **Two changes within a twentieth of a second can leave a string slack on the player's screen**, up to 1.18.2. What the plugin reads of the blocks around a placed one (`Ctx.ask_around`) goes out a tick later, behind
+  what the server has said since. *Seen* once with a bot on 1.13.2 that put down three pieces within 0.1 s. A held button takes 0.2 s for each. Start: `answer` in `plugin/blocks.calx`, the channel `AROUND`.
 - **In survival a middle click on a newer block takes nothing in hand** on 1.21.3 and older, even if the player has that block. The game looks for the
   stand-in's item by itself, and tells the server only when it finds one. *Read in code.* In creative it says what it took, and there `engine/picks.calx` puts it
   right. Still a stand-in there: a block picked with the control key held, which comes with what is in it, and one picked while swimming or gliding, when
@@ -162,9 +167,6 @@ out. All *read in the client's files* unless it says otherwise.
   don't make a general implementation.
 - **Many players at once** are *measured* with bots, up to 50 of seven versions for some minutes ([what they cost](TESTING.md#what-older-players-cost)). Left: 100, an hour or
   more, and joins of so many in the same second.
-- **A player on 1.8.9 who comes back to a busy server may wait half a minute for the world**, *seen* with bots on GitHub's machines: up to 36 s among 20 players and up to 57 s among 50,
-  also since #557 (runs 51319223476 and 51321493328). It is Refract's: it keeps the world back until its own global part says whether a pack is coming, and on a busy server that answer
-  comes late (*traced* in run 51322197356). [#565](https://github.com/TrygveDev/refract/pull/565), not merged yet, waits a second for it. With it they were in after 0.6 to 3.6 s (run 51323629799).
 - **What the evening's bots can't do on 1.8.9**: they never see the zombie they are to fight, and now and then a block they just placed isn't there or a chest never opens. *Seen*
   in every evening. The [survival suite](TESTING.md#survival-gameplay) summons zombies, places blocks and opens chests on 1.8.9 too, so the tool is *suspected*. Nobody has looked.
 - **A chunk that takes more than 20 ms now and then**, *seen* 13 times in 86 evenings of bots on GitHub's machines, among 268 million calls. Calcite then
