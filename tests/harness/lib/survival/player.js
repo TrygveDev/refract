@@ -124,17 +124,22 @@ export async function flags (server, names = FLAGS) {
   return on
 }
 
+/** Has another client join beside the player. It says yes to a pack as the first one did: the world waits for the answer. */
+export async function joins (ctx, client) {
+  const joined = client.connect()
+  if (ctx.options.packs) takePacks(client)
+  await joined
+}
+
 /**
  * A second client of the same version beside the player. `see()` is what it has of them: the names of
  * the shared flags that are set and, from 1.14 on, the pose by number. `client` is the client itself.
- * It says yes to a pack as the first one did: the world waits for the answer. Close it with `quit()`.
+ * Close it with `quit()`.
  */
 export async function watcher (ctx, name = 'RefractEye') {
   const { client, server } = ctx
   const other = new client.constructor({ port: client.port, protocol: client.protocol, username: name, trace: null, report: { parseErrors: [], handlerErrors: [], announced: null }, log: () => {} })
-  const joined = other.connect()
-  if (ctx.options.packs) takePacks(other)
-  await joined
+  await joins(ctx, other)
   const p = client.position()
   await server.order(`tp ${name} ${p.x} ${p.y} ${p.z + 5} 180 0`)
   const id = client.selfId()
