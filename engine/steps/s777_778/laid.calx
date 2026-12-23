@@ -35,9 +35,9 @@ const EYES: f64 = 1.62
 /// stands out by the difference, and its dark side shows as a row of dots.
 pub const RINGS: [(f64, f64); 5] = [(8.0, 0.0), (12.0, 0.0002), (17.0, 0.0005), (24.0, 0.0012), (34.0, 0.0026)]
 
-/// The first of our own IDs, of which `s776_777` and `s761_762` have others: from this one up to `LAST_ID`.
+/// The first of our own IDs, of which `s776_777`, `shelved` and `s761_762` have others: from this one up to `LAST_ID`.
 const FIRST_ID: i32 = -805306368
-const LAST_ID: i32 = -536870913
+const LAST_ID: i32 = -537919489
 
 /// What is in a section: each block's place in the order chunk data has them, `(y * 16 + z) * 16 + x`, over 16 bits of its state and 3 of
 /// how many models it has. They are in that order here too.
