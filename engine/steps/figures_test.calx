@@ -150,3 +150,24 @@ fn second(t: mut Translator, client: i32) -> List<Packet> {
     w.f32(1.0)
     return down(mut t, client, "update_time", w)
 }
+
+@test
+fn a_figure_that_crouches_does_so_before_poses() {
+    for client in [47, 340, 404] {
+        var t = translator(client)
+        _ = put_up(mut t, client, "Bo")
+        // On fire, then crouching, and then no longer on fire.
+        var fire = Writer.new()
+        fire.raw([u8.wrap(ENTITY), 0, 0, 1, 0xff])
+        _ = down(mut t, client, "entity_metadata", fire)
+        var pose = Writer.new()
+        pose.raw([u8.wrap(ENTITY), 6, 20, 5, 0xff])
+        let crouched = first(down(mut t, client, "entity_metadata", pose), "entity_metadata")
+        let flags = if client == 47 { "0500037f" } else { "05000003ff" }
+        assert(crouched == flags, "{client}: {crouched}")
+        var out = Writer.new()
+        out.raw([u8.wrap(ENTITY), 0, 0, 0, 0xff])
+        let stays = first(down(mut t, client, "entity_metadata", out), "entity_metadata")
+        assert(stays == (if client == 47 { "0500027f" } else { "05000002ff" }), "{client}: {stays}")
+    }
+}

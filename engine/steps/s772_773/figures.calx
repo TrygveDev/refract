@@ -31,10 +31,21 @@ const PLAYER_772: i32 = 149
 /// The first client (1.19.3) that knows of players who aren't in the list.
 const UNLISTED: i32 = 761
 
-/// Entries of a mannequin's data: the custom name and whether it always shows, which every entity has, and the profile.
+/// The first client (1.14) that has poses. One before it has a bit in an entity's flags for some.
+const POSES: i32 = 477
+
+/// Entries of a mannequin's data: the flags, the custom name, whether it always shows and the pose, which every entity has, and the profile.
+const FLAGS: u8 = 0
 const NAME: u8 = 2
 const NAME_SHOWS: u8 = 3
+const POSE: u8 = 6
 const PROFILE: u8 = 17
+
+/// `Pose.CROUCHING` and `Pose.FALL_FLYING`, and the bits of the flags for them (`Entity.FLAG_CROUCHING` and `FLAG_FALL_FLYING`), 26.4.1 jar.
+const CROUCHING: i32 = 5
+const GLIDING: i32 = 1
+const CROUCHES: u8 = 0x02
+const GLIDES: u8 = 0x80
 
 /// What `player_info` does: add a player, with the game mode, whether they are listed, and the latency.
 const ADDS: u8 = 0x1D
@@ -62,6 +73,8 @@ const MAX_LIST: usize = 1048576
 struct Said {
     name: List<u8>? = none
     shows: bool? = none
+    flags: u8? = none
+    pose: i32? = none
     /// The properties of the profile, as an entry has them.
     properties: List<u8>? = none
     /// The rest, for the player it is shown as.
@@ -100,7 +113,7 @@ pub fn go_on(ctx: mut Ctx<Store>) {
 /// The data of mannequin `id`, which `ctx.r` is at.
 pub fn tell(ctx: mut Ctx<Store>, id: i32) ! Error {
     let said = try read_said(mut ctx)
-    let rest = said.rest.copy()
+    let (rest, given, pose) = (said.rest.copy(), said.flags, said.pose)
     let first = if let waiting = ctx.store.figures.waiting { waiting.id == id } else { false }
     if first {
         let waiting = ctx.store.figures.waiting.take() else return
@@ -108,12 +121,29 @@ pub fn tell(ctx: mut Ctx<Store>, id: i32) ! Error {
     } else {
         rename(mut ctx, id, said)
     }
-    if rest.is_empty() { return }
+    let flags = flagged(mut ctx, id, given, pose)
+    if rest.is_empty() and flags == none { return }
     var w = Writer.new()
     w.varint(id)
+    if let bits = flags {
+        w.u8(FLAGS)
+        // A byte.
+        w.varint(0)
+        w.u8(bits)
+    }
     w.raw(rest)
     w.u8(metadata.END)
     ctx.to_client("entity_metadata", w)
+}
+
+/// The flags of figure `id` for a client without poses, if they or its pose are new. A server sets a pose alone, as a command does.
+fn flagged(ctx: mut Ctx<Store>, id: i32, given: u8?, pose: i32?) -> u8? {
+    if given == none and pose == none { return none }
+    let figure = mut ctx.store.figures.known.find(id) else return given
+    figure.flags = given ?? figure.flags
+    figure.pose = pose ?? figure.pose
+    if ctx.words.client >= POSES { return given }
+    return some(figure.flags | (if figure.pose == CROUCHING { CROUCHES } else if figure.pose == GLIDING { GLIDES } else { 0 }))
 }
 
 /// These entities are gone.
@@ -279,6 +309,14 @@ fn read_said(ctx: mut Ctx<Store>) -> Said ! Error {
         try metadata.value(ctx.store.down, entry.serializer, mut ctx.r, mut value)
         let bytes = value.into_bytes()
         match entry.index {
+            FLAGS => {
+                said.flags = some(bytes[0usize])
+                continue
+            },
+            POSE => {
+                var pose = Reader.new(bytes.copy())
+                said.pose = some(try pose.varint())
+            },
             NAME => {
                 // Whether there is one, then the text.
                 said.name = some(if bytes[0usize] == 0 { [] } else { bytes[1usize..].copy() })

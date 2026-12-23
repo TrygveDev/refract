@@ -98,6 +98,9 @@ pub struct Figure {
     pub x: f64
     pub y: f64
     pub z: f64
+    /// The flags the server gave it, and its pose.
+    pub flags: u8 = 0
+    pub pose: i32 = 0
     pub listed: bool = true
     /// The seconds since the entry came, and those with the figure in view.
     pub age: i32 = 0

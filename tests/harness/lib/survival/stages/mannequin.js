@@ -71,6 +71,11 @@ export default {
         if (!await ctx.until(() => says(team(), 'Shopkeeper'), 1000)) ctx.problem(`its team does not have its name: ${JSON.stringify(team())}`)
         await server.order(`data merge entity ${all} {CustomName:"Night watch"}`)
         if (!await ctx.until(() => says(team(), 'Night watch'), 1500)) ctx.problem(`it has a new name, and its team does not: ${JSON.stringify(team())}`)
+        // A client before 1.14 has a bit in the entity's flags for it.
+        const data = () => client.bot?.entities[one.id]?.metadata ?? []
+        const crouches = () => !client.bot || (protocol < 477 ? (data()[0] & 2) === 2 : data()[6] === 5)
+        await server.order(`data merge entity ${all} {pose:"crouching"}`)
+        if (!await ctx.until(crouches, 1500)) ctx.problem(`it crouches, and the client has the flags ${data()[0]} and the pose ${data()[6]}`)
         // From 1.19.3 on it was never in the list. Before that it goes from there once the player has seen it, and stays in the world.
         if (protocol < 761 && !await ctx.until(() => entries(one.uuid).at(-1).gone, 6000)) ctx.problem('it is still in the list of players')
         if (!client.hasEntity(one.id)) ctx.problem('it is gone from the world')
