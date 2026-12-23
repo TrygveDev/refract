@@ -514,6 +514,8 @@ override s340_393 block up 35:14 -> red_wool -- a numeric side takes id:meta
 
 A bare name on the source side means all its states. Block to block by bare names keeps the
 properties: each state goes to the nearest state of the new block, so the first line keeps the
-log's axis. Otherwise everything goes to the one state named, or to a bare name's default state.
+log's axis. A state named by some of its properties keeps the others in the same way: with
+`oak_shelf[facing=north] -> oak_trapdoor[facing=north,open=true]` a shelf in water is a trapdoor in water, a dry one a dry one, and
+what a shelf doesn't have, such as `half`, is the trapdoor's default. Some states to a bare name go to its default state.
 Run the generator, check the report's "Hand overrides" list, run `--check`, and commit the rule
 file with the regenerated output.
