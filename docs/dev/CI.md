@@ -143,10 +143,16 @@ the ten minutes `wait-for-artifact.sh` waits.
 **Is a library still the same?** Two builds of one commit differ in what no server loads: debug information on Linux, the build's ID and time on Windows. In four builds of `bfd5940f`, two of them from nothing, everything a server loads
 was the same byte for byte on Linux x64, and on Windows all but those.
 
-**The last whole round** is run 51062524840 of 22 December, on `e861a999` with #336 and #339, before #348 made the packs in smaller steps. It took 9 minutes and 40 seconds. All 104 sessions went through every stage,
-drag and drop, restarts and the update from 0.2.0 passed on both systems, and 47 of 52 visits were whole. Red were Leaf Litter on 1.19, 1.19.2 and 1.19.3, and a call of 10.3 to 11.6 ms while the packs were made: in one
-session (1.14.1 on Windows) and two visits, 1.21.5 and 26.4.1, which were whole the second time (run 51065905400). What had been fixed since 0.2.0 was right in Mojang's client on seven versions (run 51064534752), but for a disc
-with a song of its own. That was played later: 0.2.0 throws 1.21.1 and 1.21.4 out (run 51179957266), and `main` doesn't (run 51180677320). Online login passed on 1.8 to 26.3.
+**The last whole round** is run 51356695852 of 23 December, on `62ab9b55`, for 0.3.0. It took nine minutes. 103 of 104 sessions, drag and drop, restarts, the update from 0.2.0 and online login passed, and 42 of 52 visits were whole. Red were:
+
+- one call over Calcite's time limit while the packs were made, in five visits (1.9.4, 1.9.1, 1.11, 1.17 and 26.4, 10.1 to 11.7 ms) and in one session (1.21.1 on Windows, where the machine stood still for 54 ms)
+- the llama's window on 1.9.1, 1.9.2, 1.9.4 and 1.10.2 ([not understood](ROADMAP.md#seen-in-tests-and-not-understood))
+- 1.17.1 on a machine so slow that it was evening in the game by the last picture
+- 1.21.3, whose own download thread stumbled over a list the game changed meanwhile, so it had no newer sounds
+- 1.8.9, which didn't start: two games on one machine unpacked the same Java at once.
+
+1.8.9, 1.9.2, 1.10.2 and 1.21.3 were whole with a machine to themselves (run 51358083296). Beside it, on the same file: the bots' survival on all 32 protocols without packs (2,856 passed, none failed, run 51357205954) and with them (2,915, run 51357212065), `by-hand` on 1.21.6 ten times (run 51357218218),
+servers with a pack of their own (runs 51357194607, 51357199997, 51357224024 and 51359871321, at most three calls over the limit in a minute), five scenes (runs 51357230232, 51357236067, 51357242162, 51357247804 and 51357253106) and Bedrock on Linux (run 51357265781) and Windows.
 
 **Two visits share a machine**, an old version and a new one, so all 52 start at once on 26 machines. Three rounds of all 52 like that had no call of Refract over Calcite's limit (runs 51064638100, 51067464342 and
 51071217092). By the clock the slowest call of a visit is longer, 25 ms in the middle of the 52 and 73 at most, against 12 and 44 with a machine each (run 51067470540), but Calcite counts processor time. Before #348 made the packs in small steps, three

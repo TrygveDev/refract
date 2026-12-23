@@ -126,7 +126,8 @@ run(async () => {
       args: service.args,
       properties: { 'online-mode': true, 'enforce-secure-profile': secure, 'max-players': 100 },
       // What an owner with such a bridge sets, with strict trust on.
-      calciteProperties: { 'trusted-plugins': 'bridge,refract', 'require-trusted-plugins': true, 'local-identity-provider': 'bridge' }
+      // On Linux Calcite's supervisor holds the port otherwise, and then it takes no players from a bridge.
+      calciteProperties: { 'trusted-plugins': 'bridge,refract', 'require-trusted-plugins': true, 'local-identity-provider': 'bridge', 'crash-keep-players': false }
     })
     running.push(server)
     const uuidOf = name => profile(name).id.replace(/^(.{8})(.{4})(.{4})(.{4})(.{12})$/, '$1-$2-$3-$4-$5')

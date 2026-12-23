@@ -149,7 +149,7 @@ export function page (results, numbers, facts) {
     '**A red field means "looks or sounds different", not "doesn\'t work".** The percentage is how much of 26.4.1 a player sees or hears as itself, once they said',
     `yes to [the resource pack](../plugin/README.md#newer-textures) the server offers: ${colours}. It is rounded down.`,
     'In the three columns called "Use" it is how much works just like on 26.4.1.', '',
-    'This page is about the newest code, on `main`. The last release, 0.2.0, is a little behind it: the lines that name it say where a player notices.', '',
+    'This page is about the newest code, on `main`. When the last release, 0.3.0, is behind it, the lines that name it say where a player notices.', '',
     line(['Version', 'Protocol', 'Bots', 'Mojang\'s own game', 'Blocks', 'Items', 'Mobs', 'Sounds', 'Use: blocks', 'Use: items', 'Use: windows', 'What works differently, from here down']),
     '|---|---:|:---:|---|---:|---:|---:|---:|---:|---:|---:|---|',
     ...rows.map(line), '',

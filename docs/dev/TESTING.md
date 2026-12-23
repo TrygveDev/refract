@@ -622,7 +622,8 @@ one leaves, is gone for everybody, and comes back with the same UUID. The older 
 
 `--clients` chooses the older versions, up to 26.1. **No Bedrock client and no Geyser take part**: the Bedrock players are bots that speak what a bridge speaks to the server.
 
-On 23 December 2026, on Windows with Calcite 326e10a2: 101 checks passed with the five versions it takes by itself and 85 with signed chat, and with fifteen others from 1.9.4 to 26.1 it was 432 and 334. It turned red when Refract was
+On 23 December 2026, on Windows with Calcite 326e10a2: 101 checks passed with the five versions it takes by itself and 85 with signed chat, and with fifteen others from 1.9.4 to 26.1 it was 432 and 334. On Linux
+with `nightly-2026-12-23` both passed too (run 51336713346), and nobody from the bridge got in without `crash-keep-players=false` (run 51336096109). It turned red when Refract was
 built to lose steps or a bridge's chat, when everybody was offered a pack, and when a Bedrock player came back with another UUID.
 
 ## Through a restart
@@ -1188,7 +1189,7 @@ gh workflow run real-client.yml -f versions=none -f bots='own-pack.js --clients 
 
 `own-pack.js` starts a server with a resource pack of its own, of so many files, and lets a player join. It prints how long Refract looked into that pack, in how many calls, and how long
 the longest took. That one ran on a machine of GitHub's, so it says little about a slower one, but shows when a call grows with the owner's pack.
-On 1.20.2 and older it waits until the two packs are one. `none` among the numbers of files is a server without a pack of its own, which shows what of it is the join itself.
+On 1.20.2 and older it waits until the two packs are one. If the look into the pack gives up after five lost steps in a row, a second player joins a minute later, and then it has to come through (`again`). `none` among the numbers of files is a server without a pack of its own, which shows what of it is the join itself.
 
 `--sounds` leaves the newer sounds on, as they are on a server nobody set up, so several packs are made at once. It waits for the sounds too and prints how many calls
 were over their time within a minute (`inAMinute`). Up to three are no fault there, because a slow machine may lose that many ([how it works](LEGACY_TEXTURES.md#how-it-works)). A fourth is.
@@ -1926,4 +1927,4 @@ if that isn't 1.8, `how` one of `measured`, `read in code` and `its own game`, a
 A sentence about blocks can name one and what it does, such as `"while": "touch candle"` (the words are in
 `tests/harness/lib/block-acts.js`). The script then stops when the tables no longer say so for just those versions.
 Who mends something changes or takes out its line in the same pull request and runs the script again. While the last release still has the fault, the line says so:
-"with Refract 0.2.0 ...". It goes when the next one is out.
+"with Refract 0.3.0 ...". It goes when the next one is out.

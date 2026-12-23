@@ -4,8 +4,10 @@ For the plugin's code see [ARCHITECTURE.md](ARCHITECTURE.md), for its tests [TES
 sets it is in [the guide](../../plugin/README.md).
 
 The SDK and the test server come from [Calcite at 326e10a2](https://github.com/ellipog/calcite/commit/326e10a2f9eb14104a5392b84776d567d4201525),
-pinned in `plugin/get-sdk.sh`. That SDK has plugin API 1.16, and the plugin asks for it in `plugin.toml` since it uses `connection_resend`, so the first public build that can load it is
-`nightly-2026-12-23`. An older Calcite can't.
+pinned in `plugin/get-sdk.sh`. That SDK has plugin API 1.16, and the plugin asks for it in `plugin.toml` since it uses `connection_resend`, so the first public build that has all of it is
+`nightly-2026-12-23`. Calcite loads a plugin that asks for a newer minor version than it has, and says nothing. So Refract says it itself in the log (`say_if_old` in `plugin/refract_plugin.calx`):
+on `nightly-2026-12-22` everything loads and only what is new in 1.16 is missing, and an older one refuses the plugin for `missing_capability`. *Tried* on both, and on
+`nightly-2026-12-23`, which gets no such line. Whoever moves the pin changes the date in `NEEDS` there.
 
 ## Build
 
@@ -64,7 +66,7 @@ Without that call a translator has the defaults.
 2. **The file, and everything that plays it**, is one run of GitHub's workflow, from one commit of `main` on which `ci` is green:
 
    ```sh
-   gh workflow run release-file.yml -f ref=$(git rev-parse origin/main) -f calcite=nightly-2026-12-23 -f before=v0.2.0
+   gh workflow run release-file.yml -f ref=$(git rev-parse origin/main) -f calcite=nightly-2026-12-23 -f before=v<the last version>
    ```
 
    It builds all three libraries, packs them with the public Calcite named there, and checks that the Linux ones run wherever Calcite's own nightly does and that neither x64 one needs AVX2. Then **that very file**
@@ -96,7 +98,7 @@ from a creator the store has verified is public at once**, so it is the last ste
 3. **Release notes**: paste `docs/dev/releases/<version>/directory.txt`. **Git tag**: `v<version>`.
 4. **Upload**. The version, the systems and the plugin API come from the file. Look at the store's page afterwards.
 5. Pictures go up on the project's **Media** tab. [The list](../../assets/brand/README.md) says which.
-   With the release after 0.2.0, on the owner's word, picture 3 is replaced by [how much each version gets](../../assets/compatibility.svg), as a 1920 x 1080 PNG drawn from that release's commit.
+   With 0.3.0, on the owner's word, picture 3 is replaced by [how much each version gets](../../assets/compatibility.svg), as a 1920 x 1080 PNG drawn from that release's commit.
 
 An agent can do the same from a small script, as was done for 0.2.0: it calls `upload_release` of the directory's MCP with the project, its `revision` (`get_project` has it), the file as base64, the
 notes and the tag, and afterwards `get_release` with the file's SHA-256 should say `approved`. That needs the owner's word and a creator key they make in the Studio and give for that one upload. The key goes in no file of the repository.

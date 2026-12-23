@@ -1,6 +1,6 @@
 /// Calcite owns the socket, transport, authentication and admission checks.
 /// Refract claims only known non-native protocols, with one engine per connection.
-import calcite.{AbiError, CALL_KIND_ASYNC, CALL_KIND_FRAME, CALL_KIND_MESSAGE, CALL_KIND_PACKET, CALL_KIND_TASK, Connection, DIRECTION_CLIENTBOUND, DIRECTION_SERVERBOUND, FRAME_DIRECTION_CLOSED, GlobalCtx, LOG_LEVEL_INFO, LOG_LEVEL_WARN, NetCtx, PRIORITY_EARLY, PROTOCOL_STATE_HANDSHAKE, PROTOCOL_STATE_LOGIN, PROTOCOL_STATE_PLAY, PROTOCOL_STATE_STATUS, RegionCtx, STATUS_BAD_ARGUMENT, STATUS_OK, TRANSLATE_FLAG_CONNECTION_HEAP, TRANSLATE_FLAG_LEGACY_LOGIN}
+import calcite.{ABI_MAJOR, ABI_MINOR, AbiError, CALL_KIND_ASYNC, CALL_KIND_FRAME, CALL_KIND_MESSAGE, CALL_KIND_PACKET, CALL_KIND_TASK, Connection, DIRECTION_CLIENTBOUND, DIRECTION_SERVERBOUND, FRAME_DIRECTION_CLOSED, GlobalCtx, LOG_LEVEL_INFO, LOG_LEVEL_WARN, NetCtx, PRIORITY_EARLY, PROTOCOL_STATE_HANDSHAKE, PROTOCOL_STATE_LOGIN, PROTOCOL_STATE_PLAY, PROTOCOL_STATE_STATUS, RegionCtx, STATUS_BAD_ARGUMENT, STATUS_OK, TRANSLATE_FLAG_CONNECTION_HEAP, TRANSLATE_FLAG_LEGACY_LOGIN}
 import calcite.abi.{ConnectionFrames, connection_frame}
 import blocks.{AROUND, BLOCKS, DIGS, HALVES, LOOKS, SIGHT, TRIED, answer, ask, ask_tried}
 import calcite.kit.{to_bytes}
@@ -8,7 +8,7 @@ import memory
 import debug.{Debug, Sent, client_fields, quiet_summary, server_fields, summary, trace_line}
 import refract.diag.{loss_name}
 import refract.pipeline.{Atlas, Mode, Output, Translator}
-import refract.refract.{atlas}
+import refract.refract.{VERSION, atlas}
 import refract.settings.{Settings, default_text}
 import refract.steps.s777_778.packs.{ready_message}
 import refract.state.{Bound, State}
@@ -33,9 +33,13 @@ const CURRENT: Connection = Connection { raw: 0x0900000000000000 }
 /// Written out until the pinned SDK has it.
 const RESUME: u32 = 16
 
+/// The first public Calcite with the plugin API of the pinned SDK (plugin/get-sdk.sh). Change the two together.
+const NEEDS: str = "nightly build of 23 December 2026"
+
 @export_c("calcite_v1_on_load")
 fn load(ctx: u64) -> i32 {
     let g = GlobalCtx { token: ctx }
+    say_if_old(g)
     if let err(e) = g.packet_intercept(PROTOCOL_STATE_HANDSHAKE, DIRECTION_SERVERBOUND, 0, PRIORITY_EARLY) { return e.code }
     if let err(e) = g.log(LOG_LEVEL_INFO, "Refract native translator for protocol {NEW}") { return e.code }
     // Settings are a convenience: a host that can't keep them still gets a working translator.
@@ -454,6 +458,14 @@ fn say(net: NetCtx, level: u32, line: String) {
     if let err(_) = net.log(level, line) {
         return
     }
+}
+
+/// Calcite loads a plugin that asks for a newer plugin API than it has. What it lacks then fails later, in words that say
+/// nothing about its age.
+fn say_if_old(g: GlobalCtx) {
+    let has = match g.abi_version() { ok(v) => v, err(_) => return }
+    if has >= (ABI_MAJOR << 16 | ABI_MINOR) { return }
+    say_global(g, LOG_LEVEL_WARN, "This Calcite is too old for Refract {VERSION}, which needs the {NEEDS} or a newer one. Players on older versions can't join, or something won't work for them. Type update in the console to get the newest, then start the server again")
 }
 
 fn say_global(g: GlobalCtx, level: u32, line: String) {

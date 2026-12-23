@@ -60,7 +60,7 @@ be installed. The artwork itself is original and under the repository's [MIT lic
 cd tools/brand
 npm ci
 node build.js                   # every picture
-node build.js --release 0.2.0   # release.svg and release.png
+node build.js --release 0.3.0   # release.svg and release.png
 node build.js --animation       # refract.webm and refract.gif, needs ffmpeg
 ```
 
