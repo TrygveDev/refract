@@ -88,7 +88,7 @@ const WORN = [
   ['iron_pickaxe[damage=13]', /^iron_pickaxe:16$/, { damage: 13 }],
   ['iron_pickaxe[damage=18]', /^iron_pickaxe:18$/, { damage: 18 }],
   ['music_disc_pigstep', /^stone_sword:\d+ unbreakable$/, {}],
-  ['netherite_helmet[damage=406]', /^diamond_helmet:348$/, { damage: 406 }]
+  ['netherite_helmet[damage=406]', /^leather_helmet:50$/, { damage: 406 }]
 ]
 
 // The usual look of an item, with what tells a client that has the pack which model to draw. Up to 1.12.2 a few of the
