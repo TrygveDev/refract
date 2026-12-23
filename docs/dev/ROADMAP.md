@@ -124,6 +124,8 @@ out. All *read in the client's files* unless it says otherwise.
 
 - **Stand-ins of another size**, *measured* with the table, where the old game has nothing closer that also moves and answers as the entity does: a turtle is a squid and a phantom a bat up to 1.12.2, a bee a
   parrot or a bat up to 1.14.4, a warden an iron golem up to 1.18.2, a camel a horse up to 1.19.2 so that it can be ridden, a llama a horse up to 1.10.2. Start: `tools/datagen/mappings/fallbacks.txt`.
+- **The back of a sign** is blank up to 1.19.4, whose signs have one side. A sign that hangs or stands could be shown turned round, with the other text, to a player
+  who is behind it. Nobody has tried it. *Read in code.* Start: `block_entity_nbt` in `engine/steps/s762_763/clientbound.calx`.
 - **A mannequin before 1.21.9** is a player with its skin, gear, pose and name. The line below its name is left out: a text display could show it
   from 1.19.4 on. So is a name that only shows when the player aims at the figure, and a skin the server knows by its owner's name alone, which a newer game
   looks up at Mojang. Start: `engine/steps/s772_773/figures.calx`.
