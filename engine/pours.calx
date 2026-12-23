@@ -97,6 +97,9 @@ impl Pours {
         p.uses.push(Use { sequence: sequence, look: Look { yaw: try r.f32(), pitch: try r.f32(), blocks: self.blocks }, slot: slot, item: held.item })
     }
 
+    /// Whether `answered` looks at the server's packet `id`.
+    pub fn watches(self, id: i32) -> bool { return id == self.done }
+
     /// Looks at the `body` of the server's `block_changed_ack`: it is through with the uses up to there.
     pub fn answered(self, p: mut Poured, hands: Hands, body: List<u8>) -> Answer {
         var out = Answer {}
