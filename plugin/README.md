@@ -69,9 +69,8 @@ Every single version, how each number is counted, and what was played in Mojang'
 - **On a server in online mode, players on 1.19.2 and older can't chat** until you [change one setting](#chat-on-a-server-in-online-mode).
 - **Many older players take a lot of the server's time.** On one of GitHub's small machines Refract took 10 to 11 ms of each tick for 20 bots on a mix of versions, who built and flew about all the time, and
   53 ms for 50. A tick has 50 ms in all, so that server ran slowly. Nobody has tried 100. [The numbers](../docs/dev/TESTING.md#what-older-players-cost).
-- **On a slow server, making the packs can go over Calcite's time limit.** The log then says `Plugin refract ran over its time budget in async`. Refract takes that step again, but the newer
-  sounds may come about a minute later, and [one pack made of yours and ours](#a-resource-pack-of-your-own) not on that visit. **Five such calls within a minute make Calcite switch Refract off, for
-  every player on an older version**, until you restart the server. The most we have seen is three. `newer_sounds = false` in [the settings](#settings) takes the sounds' share of that work away.
+- **A slow server can take some minutes longer to make its packs**, and players on older versions see the usual stand-ins until then. The log may say `Plugin refract ran over its time budget in async`.
+  Refract takes that step again, and after three of them it waits for a minute, since Calcite turns a plugin off after five. `newer_sounds = false` in [the settings](#settings) takes the sounds' share of that work away.
 - **Small blocks shown as something you can walk through**, such as a lantern shown as a torch up to 1.13.2, or a candle up to 1.16.5: one click
   is enough to break it, and it is gone when the server is through. A slow one is in sight again until then.
 - **On 1.9 to 1.10.2, where a llama looks like a donkey**, a click on one with a chest while sneaking has sometimes put the player in the saddle in our tests, instead of opening the chest. 0.2.0 did
@@ -240,7 +239,7 @@ Know this before you set them up:
 
 - **The first start** makes the packs beside everything else. On a slow machine that takes longer, and nothing waits for it. The log may have a line
   or two there that say `Plugin refract ran over its time budget`: Refract then takes that step again, in smaller ones, and goes on. [What it means if there are more](#what-doesnt-work-yet).
-- **If your server has [a resource pack of its own](#a-resource-pack-of-your-own)**, players on older versions may wait most of a minute for the newer textures the first time, or not get them on that visit.
+- **If your server has [a resource pack of its own](#a-resource-pack-of-your-own)**, players on older versions may wait some minutes for the newer textures the first time, or not get them on that visit.
   They see the usual stand-ins until then.
 - **A chest full of full shulker boxes**, opened with an inventory full of them, can cost a player on 1.11.2 or 1.12.2 the connection. They can join again.
 - **If your server can't reach Mojang**, set `newer_textures_source` to another address for Minecraft's client file, or leave it: players see

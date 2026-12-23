@@ -20,12 +20,10 @@ Take an entry out in the pull request that fixes it, and add what you find. What
 
 ### First after 0.3.0
 
-- **Making the packs can switch Refract off on a slow server.** Calcite does that to a plugin after five calls over its time limit within a minute, and it stays off until the server restarts
-  (Calcite's `docs/plugins/capabilities-and-budgets.md`). Three jobs make packs: one the textures, one the pack that joins them with a server's own, and one the newer sounds. Each takes a lost step again at most twice in a
-  minute, so each counts to three on its own, and nothing counts them together. *Measured* in the round before 0.3.0: three lost calls in ten seconds on 1.9.4 while the sounds were made, 10.1 to 10.8 ms
-  against the limit of 10, with two visits on the machine (run 51341526375), and two on 1.14.4 while a server's own pack was joined, 11.4 and 11.7 ms, after which nobody had the joined pack on that visit
-  (run 51342034293). Five in a minute have not been seen. What helps: smaller steps, and one count for all three.
-  Start: `MINUTE` in `making.calx`, `joining.calx` and `gathering.calx` of `engine/textures`, and the branch `textures/steps-within-budget`, whose `tools/textures/steps.calx` counts what each step costs on every version.
+- **Some steps of making a pack are too long for a slow server.** Calcite cuts off a call that takes more than 10 ms of the processor. Refract takes it again, and after three of them all the jobs that make packs wait until the first is more than a minute back
+  ([how it works](LEGACY_TEXTURES.md#how-it-works)), so it isn't switched off, but the packs come some minutes later. *Measured* in the round before that was so: three lost calls in ten seconds on 1.9.4 while the sounds were
+  made, 10.1 to 10.8 ms (run 51341526375), and two on 1.14.4 while a server's own pack was joined, 11.4 and 11.7 ms (run 51342034293). What helps is smaller steps.
+  Start: the branch `textures/steps-within-budget`, whose `tools/textures/steps.calx` counts what each step costs on every version.
 
 ### Textures
 

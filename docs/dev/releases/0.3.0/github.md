@@ -61,8 +61,7 @@ Your world and settings stay as they are, and there is nothing you have to set. 
 - 1.16.5 and older see 256 of the world's 384 blocks of height.
 - With Velocity, 1.8 to 1.12.2 can't join, and the textures need one setting.
 - **On Windows 10 and 11** the pack can stand still when two downloads of any program do. The player is let in after 30 seconds at most, with the older-looking blocks. It should be rare, and [the guide has a setting for it](https://github.com/TrygveDev/refract/blob/v0.3.0/plugin/README.md#what-doesnt-work-yet).
-- **On a slow server, making the packs can go over Calcite's time limit.** The log says so (`ran over its time budget in async`), and the newer sounds may come about a minute later. Five such calls within a minute make Calcite switch Refract off, for every player on an older version, until you restart the server. The most we saw was three. `newer_sounds = false` takes the sounds' share of that work away.
-- **Your own resource pack on a slow server**: players on older versions may wait most of a minute for the newer textures the first time, or not get them on that visit. They see the usual stand-ins until then.
+- **A slow server can take some minutes longer to make its packs**, most of all with a resource pack of your own. Players on older versions see the usual stand-ins until then, and may have to join again to get the pack. The log may say `ran over its time budget in async`, and Refract takes that step again. `newer_sounds = false` takes the sounds' share of that work away.
 - **On 1.9 to 1.10.2** a click on a llama with a chest while sneaking sometimes put the player in the saddle in our tests, instead of opening the chest. 0.2.0 did that too.
 - On a slow connection a filled bundle can jump back for a moment after a click.
 
