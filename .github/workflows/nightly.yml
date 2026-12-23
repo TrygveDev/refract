@@ -11,8 +11,9 @@ name: nightly
 
 on:
   schedule:
-    # When nobody waits for a machine.
+    # When nobody waits for a machine. GitHub may drop a run of a clock, so the later one plays the night if the first hasn't.
     - cron: "23 1 * * *"
+    - cron: "47 3 * * *"
   workflow_dispatch:
 
 permissions:
@@ -20,8 +21,23 @@ permissions:
   actions: read
 
 jobs:
+  due:
+    name: Whether tonight is played already
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    outputs:
+      due: ${{ steps.due.outputs.due }}
+    steps:
+      - uses: actions/checkout@v4
+      - id: due
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: node .github/scripts/nightly-due.mjs
+
   visits:
     name: Visits
+    needs: due
+    if: needs.due.outputs.due == 'true'
     uses: ./.github/workflows/real-client.yml
     with:
       versions: all
@@ -37,6 +53,8 @@ jobs:
 
   checks:
     name: Checks
+    needs: due
+    if: needs.due.outputs.due == 'true'
     uses: ./.github/workflows/ci.yml
     # Its job for old caches asks for this, and only runs on a push.
     permissions:
@@ -45,6 +63,8 @@ jobs:
 
   reads:
     name: Reads
+    needs: due
+    if: needs.due.outputs.due == 'true'
     uses: ./.github/workflows/reads.yml
     with:
       ref: ""
