@@ -80,7 +80,7 @@ export default {
       const dry = one.states.map((models, i) => ({ id: one.first + i, models })).filter(s => !/waterlogged=true/.test(stateText(s.id)))
       return dry.reduce((a, b) => b.models.length > a.models.length ? b : a)
     })
-    const placed = kinds.map((kind, i) => ({ ...kind, pos: at(2 * (i % WIDE) - WIDE + 1, 1 + 2 * Math.floor(i / WIDE), 5) }))
+    const placed = kinds.map((kind, i) => ({ ...kind, pos: at(2 * (i % WIDE) - Math.min(WIDE, kinds.length) + 1, 1 + 2 * Math.floor(i / WIDE), 5) }))
     // `eye` as [x, y, z]: what is shown from a side has to be there for who can see that side, and may be for who nearly can.
     const wanted = ({ models, pos: { x, y, z } }, [ex, ey, ez]) => models.map(m => ({
       model: m >> 3,
