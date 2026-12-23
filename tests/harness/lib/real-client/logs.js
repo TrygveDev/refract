@@ -126,10 +126,10 @@ export function withoutSoundEngine (lines, changes, version) {
 /**
  * What a game logs when it draws a frame between the two packets a dropped item comes in, the entity and then what it is, and the
  * versions that did so on Mojang's own server, with no Refract near. It shows a block of stone for that frame. There it was 29 items of
- * 90,000 on 1.8.9 (run 51202901760), and 11 and 1 of 30,000 on 1.9.4 and 1.10.2 (run 51199443667). Another version is added when it has
- * done so there too, and not before.
+ * 90,000 on 1.8.9 (run 51202901760), some 50, 13 and 10 on 1.9.1, 1.9.2 and 1.9 (run 51204222573), and 11 and 1 of 30,000 on 1.9.4 and
+ * 1.10.2 (run 51199443667).
  */
-const LATE_ITEM = { words: /^Item entity (\d+) has no item\?!$/, versions: ['1.8.9', '1.9.4', '1.10.2'] }
+const LATE_ITEM = { words: /^Item entity (\d+) has no item\?!$/, versions: ['1.8.9', '1.9', '1.9.1', '1.9.2', '1.9.4', '1.10.2'] }
 // One frame says it once to three times for an item. An item that says it more often waited longer than chance has it.
 const ONE_FRAME = 3
 // So many items of a visit may be late.
