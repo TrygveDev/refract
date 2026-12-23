@@ -5,6 +5,7 @@
 import { at, describe } from '../context.js'
 import { listen } from '../entities.js'
 import { serverStack } from '../server.js'
+import { numbered } from './block-displays.js'
 import { seats } from './riders.js'
 
 const sorted = v => Array.isArray(v) ? v.map(sorted) : v && typeof v === 'object' ? Object.fromEntries(Object.entries(v).sort(([a], [b]) => a < b ? -1 : 1).map(([k, x]) => [k, sorted(x)])) : v
@@ -68,7 +69,8 @@ export default {
     }
     /**
      * A game that has no shelves is shown what lies on one: an item on display for each thing, in its place. One that has them is shown
-     * the things it doesn't know. The things the client sees there, by place.
+     * the things it doesn't know. The things the client sees there, by place. With the pack a display shows the shelf itself as well, which is
+     * the stage `block-displays`' to look at.
      */
     const shows = protocol < 778
     const unknown = name => protocol < (NEWER[name] ?? 773)
@@ -80,12 +82,12 @@ export default {
         for (const id of name === 'entity_destroy' ? data.entityIds : []) on.delete(id)
         const known = name === 'entity_metadata' && on.get(data.entityId)
         for (const { key, value } of known ? data.metadata : []) {
-          if (key === item) known.item = ctx.shownRaw(value)
+          if (key === item) Object.assign(known, { item: ctx.shownRaw(value), shelf: numbered(value) })
           if (key === moved) known.at = [value.x, value.y, value.z]
         }
       }
       // It faces north, with the first place on the right of who looks at it from behind.
-      return new Map([...on.values()].map(({ item, at }) => [at && Math.abs(at[2] - 0.25) < 0.07 ? 1 - at[0] / 0.3125 : `out of place at ${at}`, item]))
+      return new Map([...on.values()].filter(d => !d.shelf).map(({ item, at }) => [at && Math.abs(at[2] - 0.25) < 0.07 ? 1 - at[0] / 0.3125 : `out of place at ${at}`, item]))
     }
     // Before 1.19.4 it is a dropped item that rides a stand.
     const hovering = () => [...seats(heard.since(began, /./))].filter(([rider, mount]) => {

@@ -150,7 +150,7 @@ impl Items {
                 item = leather
             }
         }
-        w.varint(try self.stand_in(item, mut patch, true, stays_usual(item, self.client)))
+        w.varint(try self.stand_in(item, mut patch, 0, true, stays_usual(item, self.client)))
         patch.write(mut w)
     }
 
@@ -180,13 +180,15 @@ impl Items {
         w.varint(count)
         let item = try r.varint()
         var patch = try self.patch(mut r, depth)
-        w.varint(try self.stand_in(item, mut patch, named, held and self.rests(item)))
+        w.varint(try self.stand_in(item, mut patch, depth, named, held and self.rests(item)))
         patch.write(mut w)
     }
 
     // Item `item` in the destination, as `types.item` does it: a stand-in's patch gets its mark
-    // and name going down, and loses them going up. A `usual` one gets nothing of the pack's.
-    fn stand_in(self, item: i32, patch: mut Patch, named: bool, usual: bool = false) -> i32 ! Error {
+    // and name going down, and loses them going up. A `usual` one gets nothing of the pack's. What lies in another stack, at a
+    // `depth` above 0, gets no wear for its look: a game that goes by the wear shows no more of it than its name, and all the steps
+    // would carry it for each of the thousands of stacks in somebody's boxes.
+    fn stand_in(self, item: i32, patch: mut Patch, depth: i32, named: bool, usual: bool = false) -> i32 ! Error {
         if self.maps.down() { try self.unseen.show(mut patch, self.maps, named) } else { try unshow(mut patch) }
         let mapped = try self.maps.item(item)
         let kinds = (CUSTOM_DATA, ITEM_NAME)
@@ -202,7 +204,7 @@ impl Items {
                     try self.component(c, mut given, mut sent, 0)
                     _ = patch.give(c, c, sent)
                 }
-                try looks.wear(item, mut patch)
+                if depth == 0 { try looks.wear(item, mut patch) }
             }
             if let (_, dye, _) = own_leather(item, self.client) {
                 _ = patch.give(DYED_COLOR_778, try self.dye(), dye)
@@ -263,7 +265,7 @@ impl Items {
         let item = try r.varint()
         let count = try r.varint()
         var patch = try self.patch(mut r, depth)
-        w.varint(try self.stand_in(item, mut patch, named))
+        w.varint(try self.stand_in(item, mut patch, depth, named))
         w.varint(count)
         patch.write(mut w)
     }
@@ -453,7 +455,7 @@ impl Items {
             }
         }
         try self.removals(mut r, removed, mut patch)
-        w.varint(try self.stand_in(item, mut patch, false))
+        w.varint(try self.stand_in(item, mut patch, 0, false))
         patch.write(mut w)
     }
 

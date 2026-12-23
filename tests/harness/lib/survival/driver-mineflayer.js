@@ -156,7 +156,8 @@ export class MineflayerDriver {
       try {
         if (hidden(event, args[0]) || screens.ignores(event, args[0])) return true
         const answer = emit.call(this, event, ...args)
-        if ((event === 'window_items' || event === 'set_slot') && args[0].windowId === 0) recraft()
+        // Of single slots only those of the grid make the game match a recipe, and not the result the server puts beside it.
+        if (args[0]?.windowId === 0 && (event === 'window_items' || (event === 'set_slot' && args[0].slot > 0 && args[0].slot < 5))) recraft()
         if (event === 'block_change' || event === 'multi_block_change') predictions?.settle(event, args[0])
         if (event === 'acknowledge_player_digging') predictions?.acknowledge(args[0].sequenceId)
         return answer

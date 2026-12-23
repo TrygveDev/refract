@@ -161,9 +161,10 @@ export function entityName (name) {
 // Boxes Mojang's 1.8.9 has and minecraft-data gives as those of 1.9, by metadata (tools/blocks reads them from the game).
 const BOXES_1_8 = {
   ladder: Array.from({ length: 16 }, (_, side) => [side === 3 ? [0, 0, 0, 1, 1, 0.125] : side === 4 ? [0.875, 0, 0, 1, 1, 1] : side === 5 ? [0, 0, 0, 0.125, 1, 1] : [0, 0, 0.875, 1, 1, 1]]),
-  waterlily: Array(16).fill([[0, 0, 0, 1, 0.015625, 1]]),
-  farmland: Array(16).fill([[0, 0, 0, 1, 1, 1]])
+  waterlily: Array(16).fill([[0, 0, 0, 1, 0.015625, 1]])
 }
+// Farmland is a whole block up to 1.9.4, and minecraft-data has it a sixteenth lower from 1.9 on.
+const FARMLAND = Array(16).fill([[0, 0, 0, 1, 1, 1]])
 
 // How hard blocks up to 1.12.2 are in the game where minecraft-data has 0, so that a bot broke them at one click, and the one it is the
 // other way round for (tools/blocks reads that from the games too).
@@ -176,6 +177,7 @@ function boxesByMetadata (registry, protocol) {
     const own = blocks[block.name]
     if (Array.isArray(own)) block.stateShapes = own.map(id => shapes[id])
     if (protocol === 47 && BOXES_1_8[block.name]) block.stateShapes = BOXES_1_8[block.name]
+    if (protocol < 210 && block.name === 'farmland') block.stateShapes = FARMLAND
     block.hardness = HARDNESS.find(([name]) => name.test(block.name))?.[1] ?? block.hardness
   }
 }

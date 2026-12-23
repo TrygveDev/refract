@@ -37,19 +37,20 @@ export function played (list, name, p, protocol) {
   if (name !== 'sound_effect' && name !== 'entity_sound_effect') return null
   const event = p.sound ?? p.soundId
   if (typeof event === 'number') {
-    // In 1.19.3 and 1.19.4 it is one more than the sound's own number, which the library doesn't know of this packet.
-    const number = name === 'entity_sound_effect' && [761, 762].includes(protocol) ? event - 1 : event
+    // From 1.19.3 on it is one more than the sound's own number, which the library doesn't know of this packet up to 1.20.4.
+    const number = name === 'entity_sound_effect' && protocol >= 761 ? event - 1 : event
     return list[number] ?? `number ${number}`
   }
   return event.soundId !== undefined ? list[event.soundId] ?? `number ${event.soundId}` : plain(event.data.soundName)
 }
 
 // The first protocol a name holds from, the newest first; null is silence. 1.19.3 has the sounds of cherry wood and the
-// sniffer among its files, and 1.20.4 the armadillo's and the vault's, all without a number.
+// sniffer among its files, and 1.20.4 the armadillo's and the vault's, all without a number. Before that an armadillo is an ocelot, which
+// eats like a cat, and 1.14 is the first game with a recording of that.
 const HEARD = {
   'block.note_block.harp': { 393: 'block.note_block.harp', 107: 'block.note.harp', 47: 'note.harp' },
   'block.cherry_wood_door.open': { 761: 'block.cherry_wood_door.open', 107: 'block.wooden_door.open', 47: 'random.door_open' },
-  'entity.armadillo.eat': { 765: 'entity.armadillo.eat', 107: 'entity.generic.eat', 47: 'random.eat' },
+  'entity.armadillo.eat': { 765: 'entity.armadillo.eat', 477: 'entity.cat.eat', 107: 'entity.generic.eat', 47: 'random.eat' },
   'block.vault.activate': { 765: 'block.vault.activate', 47: null },
   'entity.cow.hurt': { 107: 'entity.cow.hurt', 47: 'mob.cow.hurt' },
   'entity.sniffer.hurt': { 761: 'entity.sniffer.hurt', 210: 'entity.polar_bear.hurt', 107: 'entity.cow.hurt', 47: 'mob.cow.hurt' }

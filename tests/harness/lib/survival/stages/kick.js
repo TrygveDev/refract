@@ -2,6 +2,7 @@
 // second player takes them, so that the suite's own bot stays connected.
 import { clientLibrary } from '../../versions.js'
 import { loginAt } from '../../login-probe.js'
+import { joins } from '../player.js'
 import { component, languageOf, plainText, rawKeys } from '../text.js'
 
 const NAME = 'RefractGuest'
@@ -24,7 +25,7 @@ export default {
     const out = async (what, command) => {
       const report = { parseErrors: [], handlerErrors: [], announced: null }
       const guest = new client.constructor({ port: client.port, protocol, username: NAME, trace: null, report, log: () => {} })
-      await guest.connect()
+      await joins(ctx, guest)
       await server.order(command)
       await ctx.until(() => guest.ended, 5000)
       const last = guest.texts.filter(t => /disconnect/.test(t.packet)).at(-1)

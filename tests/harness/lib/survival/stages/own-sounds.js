@@ -24,8 +24,8 @@ const DEEDS = [
   { what: 'a shovel on grass', item: 'iron_shovel', on: 'grass_block', turns: 'dirt_path', 47: 'dig.gravel' },
   { what: 'an axe on a log', item: 'iron_axe', on: 'birch_log', turns: 'stripped_birch_log', 47: 'step.wood', 107: 'block.wood.hit' },
   { what: 'a stick on a log', item: 'stick', on: 'birch_log' },
-  // It comes out again after a second, which every game is told of.
-  { what: 'a button', item: 'birch_planks', on: 'stone_button[face=floor,facing=north]', 47: 'random.click' },
+  // It comes out again after a second, which every game is told of. In 1.8 that is the same sound.
+  { what: 'a button', item: 'birch_planks', on: 'stone_button[face=floor,facing=north]', 47: 'random.click', again: 47 },
   // These today's server tells everybody, and the games in between have played them already.
   { what: 'flint and steel on a campfire', item: 'flint_and_steel', on: 'campfire[lit=false]', turns: 'campfire', 47: 'fire.ignite', 778: 'item.flintandsteel.use' },
   { what: 'shears on a hive', item: 'shears', on: 'beehive[honey_level=5]', 773: 'block.beehive.shear' },
@@ -93,6 +93,8 @@ export default {
           // These games know no use of an axe on a log, and so go on with the other hand at once.
           if (protocol >= 107 && protocol < 393 && deed.on.endsWith('_log')) client.useOtherHand(spot, 1)
         })
+        // Or the next deed would hear it.
+        if (deed.again === protocol && !await ctx.until(() => heard.length > 1, 2000)) ctx.problem(`${deed.what} isn't heard as it comes out again`)
         did[deed.what] = [...heard]
       }
       return { did, thunder: wanted(THUNDER, protocol), breaks }

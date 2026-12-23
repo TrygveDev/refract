@@ -396,14 +396,12 @@ fn a_mob_that_was_kept_back_still_gets_its_name() {
         assert(rig.server("spawn_entity", w).is_empty())
         _ = rig.server("chunk_batch_start", Writer.new())
         var got = rig.answer(LOADED)
-        if client < 477 {
-            // It still waits for its chunk (`early`), of which only the start is read here.
-            assert(got.is_empty(), "{client}: {got.join(" ")}")
-            var chunk = Writer.new()
-            chunk.i32(0)
-            chunk.i32(0)
-            got = rig.server("map_chunk", chunk)
-        }
+        // It still waits for its chunk (`early`), of which only the start is read here.
+        assert(got.is_empty(), "{client}: {got.join(" ")}")
+        var chunk = Writer.new()
+        chunk.i32(0)
+        chunk.i32(0)
+        got = rig.server("map_chunk", chunk)
         assert(got.len() >= 2usize and got[got.len() - 2usize..] == ["spawn_entity_living", "entity_metadata"], "{client}: {got.join(" ")}")
     }
 }
@@ -1761,6 +1759,7 @@ const COPPER_PICKAXE: i32 = 1055
 const IRON_PICKAXE: i32 = 1070
 const COPPER_SPEAR: i32 = 1474
 const IRON_SWORD: i32 = 1068
+const RED_BOX: i32 = 693
 
 const DEEPSLATE: i32 = 8
 const HONEY_BOTTLE: i32 = 1559
@@ -1893,6 +1892,24 @@ fn a_worn_item_keeps_its_wear_behind_its_look() ! Error {
             assert(sent.contains(worn_by(wear, client)), "{client}: {item} with {patch} is sent as {sent}")
             assert(sent.contains(hex_text("Unbreakable")) == not shows, "{client}: {item} with {patch} is sent as {sent}")
         }
+    }
+}
+
+@test
+fn an_item_in_a_box_has_its_name_and_no_look() ! Error {
+    // A closed box shows no pictures in these games. The look of all that is in somebody's boxes made a full double chest half as slow
+    // again on 1.11.2 to 1.13.2.
+    for client in [316, 340, 404] {
+        var rig = Rig.new(client, ON)
+        rig.login()
+        _ = rig.server("chunk_batch_start", Writer.new())
+        assert(rig.answer(LOADED).is_empty())
+        // A copper pickaxe in the first slot of a red box.
+        let (stack, back) = try there_and_back(mut rig, RED_BOX, "01004e01019f08010000")
+        let sent = to_hex(stack)
+        assert(sent.contains(hex_text("Copper Pickaxe")), "{client}: {sent}")
+        for tag in ["Unbreakable", "HideFlags"] { assert(not sent.contains(hex_text(tag)), "{client}: {tag} is in {sent}") }
+        assert(back == untouched(RED_BOX, "01004e0701019f08010000"), "{client}: came back as {back}")
     }
 }
 

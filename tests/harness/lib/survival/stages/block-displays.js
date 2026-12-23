@@ -21,7 +21,8 @@ const NEAR = 0.01
 const name = id => stateText(id).replace(/\[.*$/, '')
 
 const PACKETS = /^(spawn_entity(_living)?|entity_destroy|entity_metadata|entity_equipment|rel_entity_move)$/
-const numbered = value => Number(/\b141\d{5}\b/.exec(JSON.stringify(value, (_k, v) => typeof v === 'bigint' ? String(v) : v))?.[0])
+/** The number of the model a stack shows over a block, NaN for any other stack. */
+export const numbered = value => Number(/\b141\d{5}\b/.exec(JSON.stringify(value, (_k, v) => typeof v === 'bigint' ? String(v) : v))?.[0])
 
 /** The displays the client has of ours, by their ID: { number, at }, with the middle of what each draws. `sides` has the side each model is shown from,
  *  and the client's world lies `lift` above the server's. */
