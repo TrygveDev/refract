@@ -724,5 +724,4 @@ What was looked at, all on Calcite's nightly of 2026-12-22:
 
 ## What comes next
 
-1. After a yes in 1.8's chat, the chunks once more, so that the blocks in sight change too.
-2. A block picked with the middle mouse button in creative mode comes as the item of its carrier up to 1.21.3, a note block for deepslate, because the client works that out by itself.
+After a yes in 1.8's chat, the chunks once more, so that the blocks in sight change too.
