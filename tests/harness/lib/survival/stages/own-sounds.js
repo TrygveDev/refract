@@ -72,7 +72,12 @@ export default {
         if (deed.on) await ctx.put(spot, deed.on)
         if (deed.turns) ctx.touch(spot, deed.turns)
         const want = protocol < 107 ? deed[47] : protocol < 393 ? deed[107] : undefined
-        await hears(deed.what, want ? [want] : [], () => deed.on ? client.use(spot, 1) : client.place({ ...spot, y: spot.y - 1 }, 1))
+        await hears(deed.what, want ? [want] : [], async () => {
+          if (!deed.on) return client.place({ ...spot, y: spot.y - 1 }, 1)
+          await client.use(spot, 1)
+          // These games know no use of an axe on a log, and so go on with the other hand at once.
+          if (protocol >= 107 && protocol < 393 && deed.on.endsWith('_log')) client.useOtherHand(spot, 1)
+        })
         did[deed.what] = [...heard]
       }
       return { did, thunder: wanted(THUNDER, protocol), breaks }

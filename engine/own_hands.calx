@@ -66,13 +66,14 @@ pub struct OwnHands {
 }
 
 /// A use of an item on a block that the server isn't through with: the block and the one beside it, whether the server has said how they are,
-/// what is in the hand, and the number of the use.
+/// what is in the hand, what is in the other one if the game tried that too, and the number of the use.
 struct Use {
     at: Position
     beside: Position
     told: bool = false
     told_beside: bool = false
     item: i32
+    other: i32 = -1
     sequence: i32
 }
 
@@ -100,15 +101,26 @@ pub fn own_hands(client: i32, server: i32, clientbound: List<String>, serverboun
 
 /// Looks at the client's `block_place` on its way to the server, which `r` is at the start of.
 pub fn used(d: mut Doings, hands: Hands, r: mut Reader) ! Error {
-    let slot = if (try r.varint()) == 1 { OFF_HAND } else { hands.hand() }
+    let off = (try r.varint()) == 1
+    let slot = if off { OFF_HAND } else { hands.hand() }
     let at = try r.position(NEWEST)
     let face = try r.varint()
     // Where on that side, whether the player's head is in the block, and whether it is the world's border.
     try r.skip(14usize)
     let sequence = try r.varint()
     let beside = next_to(at, face) else return
+    let item = hands.stack(slot)?.item ?? -1
+    // A game that sees no use in the one hand tries the other right after, on the same block. It is one click.
+    if off and d.uses.len() > 0 {
+        let last = d.uses.len() - 1
+        if d.uses[last].at == at and d.uses[last].beside == beside {
+            d.uses[last].other = item
+            d.uses[last].sequence = sequence
+            return
+        }
+    }
     if d.uses.len() >= MOST { _ = d.uses.remove(0usize) }
-    d.uses.push(Use { at, beside, item: hands.stack(slot)?.item ?? -1, sequence })
+    d.uses.push(Use { at, beside, item, sequence })
 }
 
 impl OwnHands {
@@ -156,7 +168,7 @@ impl OwnHands {
             let again = if clicked { d.uses[i].told } else { d.uses[i].told_beside }
             if clicked { d.uses[i].told = true } else { d.uses[i].told_beside = true }
             if not again { continue }
-            let (number, volume, pitch) = self.sound_of(d.uses[i].item, state, clicked) else continue
+            let (number, volume, pitch) = self.sound_of(d.uses[i].item, d.uses[i].other, state, clicked) else continue
             var name = Writer.new()
             name.varint(number)
             let middle = (f64(at.x) + 0.5, f64(at.y) + 0.5, f64(at.z) + 0.5)
@@ -166,9 +178,11 @@ impl OwnHands {
         }
     }
 
-    // What it sounds like when a block turns into `state` under a hand with `item`: the sound's number plus one, how loud and how high.
-    fn sound_of(self, item: i32, state: i32, clicked: bool) -> (i32, f32, f32)? {
-        if item > 0 and given(state) == item {
+    // What it sounds like when a block turns into `state` under a hand with `item`, and `other` in the other one: the sound's number plus
+    // one, how loud and how high.
+    fn sound_of(self, item: i32, other: i32, state: i32, clicked: bool) -> (i32, f32, f32)? {
+        let from = given(state)
+        if from > 0 and (from == item or from == other) {
             if self.client >= PLAYS_FROM { return none }
             let (_, number, volume, pitch) = PLACES[run_of(state)]
             return if number == 0 { none } else { some((number, volume, pitch)) }
@@ -282,5 +296,25 @@ fn a_use_is_read_as_the_server_gets_it() ! Error {
         try used(mut d, Hands.new(), mut r)
         let last = d.uses[d.uses.len() - 1]
         assert(last.beside == Position { x, y, z } and last.sequence == 7 + face and last.item == -1)
+    }
+}
+
+@test
+fn both_hands_on_one_block_are_one_use() ! Error {
+    let place_with = |off: i32, x: i32, sequence: i32| {
+        var w = Writer.new()
+        w.varint(off)
+        w.position(Position { x, y: 64, z: -3 }, NEWEST)
+        w.varint(1)
+        for _ in 0..14 { w.u8(0) }
+        w.varint(sequence)
+        w.into_bytes()
+    }
+    var d = Doings {}
+    // The axe on a log, and what 1.9 to 1.12.2 do right after: the off hand on the same log. Then another log.
+    for (off, x, sequence, uses) in [(0, 1, 7, 1usize), (1, 1, 8, 1), (0, 2, 9, 2), (0, 2, 10, 3)] {
+        var r = Reader.new(place_with(off, x, sequence))
+        try used(mut d, Hands.new(), mut r)
+        assert(d.uses.len() == uses and d.uses[uses - 1].sequence == sequence, "{sequence}: {d.uses.len()}")
     }
 }
