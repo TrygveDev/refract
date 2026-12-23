@@ -22,6 +22,17 @@ const WAYS = [
   ['oak_boat', 'a lantern over the water', [['stone', 0, 1, 7], ['lantern[hanging=true]', 0, 0, 7]]], ['oak_boat', 'amethyst over the water', [['stone', 0, 1, 7], ['amethyst_cluster[facing=down]', 0, 0, 7]]]
 ]
 
+/**
+ * How often something was put back. A server that fell behind reads several moves at once, and answers each of them before the client
+ * hears of the first: what comes within two of its ticks is one time.
+ */
+export function times (corrections) {
+  let n = 0
+  let first = -Infinity
+  for (const { at } of corrections) if (at - first > 100) { n++; first = at }
+  return n
+}
+
 export default {
   name: 'steer-through',
   timeoutMs: 120000,
@@ -61,7 +72,8 @@ export default {
         const apart = Math.max(Math.abs(to.x - mine.x), Math.abs(to.y - mine.y), Math.abs(to.z - mine.z))
         rows.push(`${name} ${Math.round((to.z - p.z) * 100) / 100}`)
         if (mine.z < p.z + 9.5) ctx.problem(`${name}: it only got ${(mine.z - p.z).toFixed(2)} blocks far, which proves nothing`)
-        if (mounts.corrections.length > most) ctx.problem(`${name}: the server put it back ${mounts.corrections.length} times`)
+        const back = times(mounts.corrections)
+        if (back > most) ctx.problem(`${name}: the server put it back ${back} times`)
         if (apart > 0.1) ctx.problem(`${name}: it is at ${[mine.x, mine.y, mine.z].map(v => v.toFixed(2)).join(' ')}, and the server has it at ${[to.x, to.y, to.z].map(v => v.toFixed(2)).join(' ')}`)
         await ride(ctx, { shift: true }, () => mounts.riding === null, 2000)
         await ride(ctx, {}, () => true, 100)
