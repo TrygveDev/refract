@@ -93,7 +93,7 @@ impl Handler<Store> for Login {
         ctx.store.enter(try spawn_info(mut ctx.r, mut ctx.w))
         // Online mode, enforces secure chat.
         try ctx.r.copy_to(mut ctx.w, 2usize)
-        send_alike(mut ctx.store.down.maps.ids.states, sent_as(ctx.words.client))
+        send_alike(mut ctx.store.down.maps.ids.maps.value.states, sent_as(ctx.words.client))
         joined(mut ctx)
     }
 }
@@ -148,6 +148,31 @@ impl Handler<Store> for RemoveEntities {
         for _ in 0usize..n {
             _ = ctx.store.entities.remove(try ctx.r.varint())
         }
+        ctx.pass()
+    }
+}
+
+/// `set_passengers`, only watched: what the player rides (`obstacles.steer`).
+pub struct SetPassengers {}
+
+impl Handler<Store> for SetPassengers {
+    fn run(ctx: mut Ctx<Store>) ! Error {
+        let vehicle = try ctx.r.varint()
+        var mine = false
+        for _ in 0usize..(try ctx.r.count(MAX_LIST)) {
+            if (try ctx.r.varint()) == ctx.store.me { mine = true }
+        }
+        ctx.store.ride(vehicle, mine)
+        ctx.pass()
+    }
+}
+
+/// `vehicle_move` (vanilla `move_vehicle`), only watched: the server puts back what the player steers.
+pub struct VehiclePut {}
+
+impl Handler<Store> for VehiclePut {
+    fn run(ctx: mut Ctx<Store>) ! Error {
+        ctx.store.obstacles.put_mount((try ctx.r.f64(), try ctx.r.f64(), try ctx.r.f64()))
         ctx.pass()
     }
 }

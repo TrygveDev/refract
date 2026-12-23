@@ -4,7 +4,7 @@
 // client sends them, so a stage does not depend on what mineflayer happens to do.
 import { createRequire } from 'node:module'
 import { setTimeout as sleep } from 'node:timers/promises'
-import { correctPackets, droppedItem, entityName, prepareRegistry, signChat, traceClient, watchParser } from '../bot.js'
+import { correctPackets, droppedItem, entityName, onePerTick, prepareRegistry, signChat, traceClient, watchParser } from '../bot.js'
 import { clientLibrary, loadVersion } from '../versions.js'
 import { consoleLiftFor } from '../lift.js'
 import { predictClick } from './clicks.js'
@@ -45,21 +45,6 @@ export function inventoryIndexToWindow (n) {
   if (n <= 8) return n + 36
   if (n >= 36 && n <= 39) return 44 - n
   return n === 40 ? 45 : n
-}
-
-// From 1.21.2 a client ends each tick with a packet and moves at most once in it; the server kicks
-// for a second move. After a respawn mineflayer answers the teleport late and moves again at once.
-function onePerTick (client) {
-  const write = client.write
-  let moved = false
-  client.write = function (name, params) {
-    if (name === 'tick_end') moved = false
-    else if (/^(?:position|position_look|look|flying)$/.test(name)) {
-      if (moved) return
-      moved = true
-    }
-    return write.call(this, name, params)
-  }
 }
 
 // Keeps the last move that was sent, for `press`.
@@ -385,6 +370,17 @@ export class MineflayerDriver {
     const next = predictDrag(screen, this.cursor(), slots, button)
     const clicks = dragClicks(slots, button)
     clicks.forEach(([slot, b], n) => this.clickAs(slot, b, 5, screen, n === clicks.length - 1 ? next : { slots: {}, cursor: this.cursor() }))
+  }
+
+  /** What the game puts in the hotbar for a middle click on its block at `pos`, or null if that has no item of its name. */
+  pick (pos) {
+    const block = this.bot.blockAt(this.toClient(pos))
+    const item = block && this.bot.registry.itemsByName[block.name]
+    if (!item) return null
+    // Up to 1.12.2 an item has the block's data, but for how it lies (`Block.damageDropped`).
+    const turns = /(?:log2?|slab\d?|leaves2?)$/.test(block.name)
+    const data = this.protocol >= 393 || /(?:stairs|fence|chest|furnace)$/.test(block.name) ? 0 : turns ? block.metadata & (/slab/.test(block.name) ? 7 : 3) : block.metadata
+    return this.Item.toNotch(new this.Item(item.id, 1, data))
   }
 
   /** The result a client before 1.12 works out for the 2x2 grid whenever a slot of it is set. */
