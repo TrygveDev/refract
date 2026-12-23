@@ -1848,7 +1848,7 @@ impl Items {
             // `DyedItemColor`: the colour, then the tooltip flag.
             DYED_COLOR => try r.copy_to(mut w, 5usize),
             // `ItemEnchantments`: enchantment and level pairs, then the tooltip flag. One the
-            // destination doesn't get is left out.
+            // destination doesn't get is left out, and so is one of level 0, which 1.21.2 and later refuse.
             ENCHANTMENTS | STORED_ENCHANTMENTS => {
                 let n = try r.count(MAX_LIST)
                 var body = Writer.new()
@@ -1856,7 +1856,8 @@ impl Items {
                 for _ in 0usize..n {
                     let enchantment = try self.ids.enchantment(try r.varint())
                     let level = try r.varint()
-                    if let e = enchantment {
+                    let e = enchantment else continue
+                    if level > 0 or before_1_21_2(self.ids.to) {
                         body.varint(e)
                         body.varint(level)
                         kept += 1
