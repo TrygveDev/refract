@@ -46,7 +46,7 @@ This page is about the newest code, on `main`. The last release, 0.2.0, is a lit
 | 1.15.2 | 578 | ✅ | ✅ 1.15.2 | 🟧 70 % | 🟩 100 % | 🟧 66 % | 🟨 83 % | 🟨 83 % | 🟩 94 % | 🟨 83 % ▸ | |
 | 1.15.1 | 575 | ✅ | ✅ 1.15.1 | 🟧 70 % | 🟩 100 % | 🟧 66 % | 🟨 83 % | 🟨 83 % | 🟩 94 % | 🟨 83 % ▸ | |
 | 1.15 | 573 | ✅ | ✅ 1.15 | 🟧 70 % | 🟩 100 % | 🟧 66 % | 🟨 83 % | 🟨 83 % | 🟩 94 % | 🟨 83 % ▸ | |
-| 1.14.4 | 498 | ✅ | ✅ 1.14.4 | 🟧 70 % | 🟩 100 % | 🟧 66 % | 🟨 82 % | 🟨 83 % | 🟩 94 % | 🟨 83 % ▸ | |
+| 1.14.4 | 498 | ✅ | ✅ 1.14.4 | 🟧 70 % | 🟩 100 % | 🟧 66 % | 🟨 82 % | 🟨 83 % | 🟩 94 % | 🟨 83 % ▸ | With Refract 0.2.0 TNT, creepers and all other explosions make no sound |
 | 1.14.3 | 490 | ✅ | ✅ 1.14.3 | 🟧 70 % | 🟩 100 % | 🟧 66 % | 🟨 82 % | 🟨 83 % | 🟩 94 % | 🟨 83 % ▸ | |
 | 1.14.2 | 485 | ✅ | ✅ 1.14.2 | 🟧 70 % | 🟩 100 % | 🟧 66 % | 🟨 82 % | 🟨 83 % | 🟩 94 % | 🟨 83 % ▸ | |
 | 1.14.1 | 480 | ✅ | ✅ 1.14.1 | 🟧 70 % | 🟩 100 % | 🟧 66 % | 🟨 82 % | 🟨 83 % | 🟩 94 % | 🟨 83 % ▸ | |
@@ -115,7 +115,7 @@ has seen every one of them there. What was played is in the two columns behind t
 | With Refract 0.2.0 nobody can join a server whose data pack has a world where mobs need light chosen by weight | 1.19 to 1.20.4 | measured |
 | Who blows a goat horn with a melody of the server's data pack hears one of the game's own | 1.19 to 1.20.4 | read in code |
 | With Refract 0.2.0 a bucket, bottle or boat used a little too far away, or where the server doesn't allow it, looks used | 1.8 to 1.20.4 | measured |
-| With Refract 0.2.0 a wind charge bursts with the bang and the cloud of TNT, and a ghast's fireball has a cloud that is too large | 1.8 to 1.20.2 | read in code |
+| With Refract 0.2.0 a wind charge bursts with the bang and the cloud of TNT, and a ghast's fireball has a cloud that is too large | 1.8 to 1.20.2 | measured |
 | A crafter opens as a dispenser that doesn't show what it would make | 1.8 to 1.20.2 | measured |
 | Worn copper armor looks like iron armor | 1.8 to 1.19.4 | read in code |
 | With Refract 0.2.0 an item that a plugin or a data pack puts on display is seen from behind | 1.19.4 | measured |
@@ -138,6 +138,7 @@ has seen every one of them there. What was played is in the two columns behind t
 | With Refract 0.2.0 a click goes through spore blossoms | 1.14 to 1.16.5 | measured |
 | With Refract 0.2.0 any stack jumps back for a moment after quick clicks on a slow connection | 1.8 to 1.16.5 | measured |
 | With Refract 0.2.0 bone meal gives no green sparks | 1.8 to 1.16.5 | read in code |
+| With Refract 0.2.0 TNT, creepers and all other explosions make no sound | 1.8 to 1.14.4 | measured |
 | With Refract 0.2.0 lava that hardens doesn't hiss | 1.8 to 1.13.2 | read in code |
 | Lanterns are among those small blocks | 1.8 to 1.13.2 | measured |
 | Lecterns, looms, stonecutters, grindstones and cartography tables open as other windows | 1.8 to 1.13.2 | measured |

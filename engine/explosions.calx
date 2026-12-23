@@ -1,7 +1,9 @@
 /// What an explosion sounds and looks like on an older game.
 ///
-/// Up to 1.20.2 a game plays one sound and shows one cloud for every explosion: the packet only says where it is. So a wind charge burst
-/// like TNT, a ghast's fireball had the cloud of a creeper, and what a server had silenced was heard. Since 26.4 the push is a packet of
+/// Up to 1.20.2 a game shows one cloud for every explosion and plays one sound: the packet only says where it is. So a wind charge burst
+/// like TNT, a ghast's fireball had the cloud of a creeper, and what a server had silenced was heard. Up to 1.14.4 there was no sound at
+/// all: those games leave it to the server, which sent it by itself then (`doExplosionB` of the 1.8.9 jar and the same method up to
+/// 1.14.4 plays it to nobody on the client). Since 26.4 the push is a packet of
 /// its own (`add_entity_motion`), and an explosion is nothing but its sound and its look. These games get it as an ordinary sound
 /// and an ordinary particle, for which the steps look for the older game's nearest like for any other.
 ///
