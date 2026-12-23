@@ -56,8 +56,8 @@ packets. What is left:
   color. *Read in code.* On older versions `uncolor` in `engine/steps/s765_766/items.calx` takes the color off.
 - **A piglin head on someone's head is a skeleton skull** up to 1.19.2. It is right in a slot and in the hand, but the game draws a worn
   skull with code of its own, which no pack changes. *Measured* in the packets.
-- **Worn copper armor looks like its stand-in** up to 1.21.1. From 1.20 on an armor trim could show copper, but then a piece with a trim of its
-  own could show only one of the two. Why is in [LEGACY_TEXTURES](LEGACY_TEXTURES.md). *Read in code.*
+- **Worn copper armor looks like iron armor** up to 1.19.4, and a horse's up to 1.21.1. On 1.20 to 1.21.1 so does a piece with a trim of its own.
+  Nothing else in a stack changes what armor looks like there. Why is in [LEGACY_TEXTURES](LEGACY_TEXTURES.md). *Read in code.*
 - **A hotbar saved in creative mode forgets enchantments in full boxes** if it was saved while many boxes were in sight and is loaded
   on another day. *Read in code.* Why is in [MAPPINGS](MAPPINGS.md), "Creative stacks".
 - **A creative player who picks an item off a frame** on 1.21.3 or older gets it without what the version doesn't know. The game
@@ -102,14 +102,13 @@ packets. What is left:
   On 1.9.4 and 1.14.4, each gone through once, one case of some 15,700 differs, and why hasn't been looked into: on 1.9.4 a bucket of powder snow
   does nothing on a chiseled bookshelf, and on 1.14.4 black concrete powder has become concrete after a click on it with an oak sign.
   1.17.1, 1.19.4 and 1.20.4 are still to be gone through.
-- Known from #147: a hole dug from more than 5.5 blocks away stays open on the client, a sign put back has no text, and a bucket
-  emptied under spawn protection can leave water only the client sees. *Read in code.*
+- A hole dug from more than 5.5 blocks away stays open on the client up to 1.18.2, because the plugin tells of no block that far away: it
+  could be one Calcite hides from the player. *Read in code.*
 
 ### Movement
 
-- **Small blocks an older game has less of, on a mount.** On foot the player is led over or around a lantern the client walks through
-  (`engine/steps/s777_778/obstacles.calx`). A horse or a boat steered into one is put back. *Read in code.* Players who crouch, swim or glide are
-  taken to stand, so one who crawls under a hanging lantern is led around it. *Read in code.*
+- **Small blocks an older game has less of, in another pose.** Players who crouch, swim or glide are taken to stand
+  (`engine/steps/s777_778/obstacles.calx`), so one who crawls under a hanging lantern is led around it. *Read in code.*
 - **Beds, elytra and game modes** have stages on the branch `steps/modes`, which found no fault. They need rows in
   [TESTING](TESTING.md) and a pull request. More kinds of teleport are on `harness/teleport-kinds`.
 
@@ -136,8 +135,11 @@ out. All *read in the client's files* unless it says otherwise.
 - **Some sounds have a poor stand-in**: [SOUNDS](../SOUNDS.md) has them all. Since [the pack has newer sounds](LEGACY_TEXTURES.md#the-newer-sounds) this is about
   players who say no to it, about their first visit, about 1.8, and about a quarter of the sounds on 1.9 to 1.12.2 that the 5 MB have no room for. 1.8's own
   table is made by hand and misses 17 sounds that 1.8 has.
-- **What the pack's sounds don't reach yet**: a block that breaks (`world_event` 2001, which a game turns into the sound of the block it shows), an explosion's own
-  sound, sounds that follow an entity up to 1.19.2, and players on 1.20.2 and older on a server with a pack of its own, whose one pack has no sounds.
+- **What an older game still doesn't see of the world**: the purple trail of an enderman, a shulker, a dragon egg or a player who ate a chorus fruit up to 26.2, since 26.3 shows it by an event
+  of its own; copper that is scraped or waxed up to 1.16.5, dust under a mace up to 1.20.4, and flames of a trial spawner. Their sounds are there.
+  *Read in code.* Start: `LEFT` in `tests/harness/lib/world-events.js`, and `engine/world_events.calx`.
+- **What the pack's sounds don't reach yet**: a block that breaks (`world_event` 2001, which a game turns into the sound of the block it shows), what a mob does and the server only says by a number
+  (`entity_status`: an evoker's fangs, a totem up to 1.10.2, an armadillo that peeks), an explosion's own sound, sounds that follow an entity up to 1.19.2, and players on 1.20.2 and older on a server with a pack of its own, whose one pack has no sounds.
   *Read in code.* Start: `engine/types/sound.calx`, and `engine/textures/joining.calx` for the last.
 - **Coordinates completed in a command are 64 too high** on 1.13 to 1.16.5. *Read in code.* It waits for command completion in Calcite.
 
@@ -170,15 +172,8 @@ out. All *read in the client's files* unless it says otherwise.
   coverage map, tests and a CI step. Leads it has not followed: map colours, `craft_progress_bar`, types of command
   arguments, the `MC|*` channels in `s340_393`, `edit_book` in `s753_754` and `s755_756`, spawns of paintings and orbs, fields
   of the configuration and login, and biomes with a particle the client lacks.
-- **Reading our packets with the client's own code**: `harness/client-decode` has the Java half, never compiled. Missing: the script
-  that fetches the client, translates and reports, and the docs.
-- **The bot can send two positions in one tick** after a respawn on 1.21.2 and newer, and the server then removes it with
-  `invalid_player_movement`, as vanilla would. *Seen once* on 1.21.4 on a busy machine. Mineflayer sends a `position_look` of its own
-  with no `tick_end` after it. Start: `tests/harness/lib/bot.js`.
 - **A real account behind a Velocity** is not tried. Bots on every version from 1.13 are, and Mojang's own client on 20 of them, with a login service of ours
   ([Behind Velocity](TESTING.md#behind-velocity)).
-- **CI** runs no survival session.
-- **Scenes not run in Mojang's own client** ([REAL_CLIENTS](REAL_CLIENTS.md)): the scoreboard.
 - **An error in the game's own log**, on 22 December. A visit goes red on such a line, and nothing leaves it out on most versions. The other parts of those visits passed.
   - The sound engine at a change of world: `Stop: Invalid name parameter.` It is the game's own on 1.14.1, 1.14.3, 1.16.3, 1.16.5 and 1.19.3, where it no longer turns a visit red ([REAL_CLIENTS](REAL_CLIENTS.md#the-tour)). *Suspected* to be on
     every version from 1.14 on. 1.21.4 logged it in a visit (run 51067464342), as the player went into the Nether, and not on Mojang's own server, where it has changed worlds 400 times.
