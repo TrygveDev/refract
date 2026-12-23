@@ -38,8 +38,9 @@ function houses (states, every, random) {
 }
 
 /**
- * The session for xlate's `--bound both`, on `protocol`: `{ input, parts }`, or null where no block has displays. `parts` is
- * `[{ name, from, to }]`, with the numbers of the packets in the input.
+ * The session for xlate's `--bound both` and `--pack`, on `protocol`: `{ input, parts, ticks }`, or null where no block has displays. `parts`
+ * is `[{ name, from, to }]`, with the numbers of the packets in the input. One in `every` blocks of the houses is a newer one, `ticks` is how
+ * long the player walks, and the chunks go `radius` far from where they start.
  */
 export function town (protocol, { every = 8, ticks = 200, radius = 3 } = {}) {
   const { coats } = shownOn(protocol)
@@ -82,5 +83,5 @@ export function town (protocol, { every = 8, ticks = 200, radius = 3 } = {}) {
     server('block_change', { location: { x: Math.floor(place.x) + 2, y: 73, z: 8 }, type: states[0] })
     quiet(2)
   })
-  return { input: Buffer.concat(packets.map(([way, payload]) => both(way, payload))), parts, count: packets.length }
+  return { input: Buffer.concat(packets.map(([way, payload]) => both(way, payload))), parts, ticks }
 }
