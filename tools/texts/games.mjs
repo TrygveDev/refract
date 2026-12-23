@@ -20,10 +20,11 @@ export const VERSIONS = {
 const here = path.dirname(fileURLToPath(import.meta.url))
 
 /**
- * A game starts for a few questions and is one of several, so one thread to clean up memory is enough, and the compiler that takes
- * long to make faster code doesn't earn that back: 17 s of processors for 66,000 packets instead of 32.
+ * How Java starts for `count` questions. It is one of several, so one thread to clean up memory is enough. The compiler that takes long
+ * to make faster code doesn't earn that back for a few of them, nor from 1.19 on for all: 17 s of processors for 66,000 packets instead
+ * of 32. From 1.13 to 1.18.2 it does (runs 51192913892 and 51209565327).
  */
-const SPARING = ['-Xmx1g', '-XX:+UseSerialGC', '-XX:TieredStopAtLevel=1']
+const sparing = (version, count) => ['-Xmx1g', '-XX:+UseSerialGC', ...count < 20000 || Object.entries(VERSIONS).some(([p, name]) => name === version && p >= 759) ? ['-XX:TieredStopAtLevel=1'] : []]
 
 const KEPT = 400
 /** What a game said of the same lines before, asked by the same program, in `folder`: it would say it again. */
@@ -69,7 +70,7 @@ export function games (jars, libraries, { answers: folder } = {}) {
       return new Promise((resolve, reject) => {
         // Its log files go to the folder it starts in.
         const cwd = fs.mkdtempSync(path.join(os.tmpdir(), 'texts-'))
-        const child = spawn('java', [...SPARING, '-cp', classPath, path.join(here, 'java', program), fs.existsSync(mappings) ? mappings : '-', ...more], { cwd })
+        const child = spawn('java', [...sparing(version, lines.length), '-cp', classPath, path.join(here, 'java', program), fs.existsSync(mappings) ? mappings : '-', ...more], { cwd })
         // Whoever else works on this machine goes first.
         if (child.pid) os.setPriority(child.pid, os.constants.priority.PRIORITY_BELOW_NORMAL)
         let out = '', err = ''
