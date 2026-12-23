@@ -10,6 +10,8 @@
   {"up_to": "1.21.10", "from": "1.20.5", "what": "with Refract 0.2.0 nobody can join a server whose data pack gives a biome two extra sounds", "how": "measured"},
   {"up_to": "1.21.10", "what": "the game doesn't show a spear being charged", "how": "read in code", "readme": true},
   {"up_to": "1.21.10", "what": "a nautilus opens its window only with the sneak key held", "how": "measured"},
+  {"up_to": "1.21.8", "what": "a shelf looks like an open trapdoor of its wood, flaps for a moment when clicked, and doesn't show what is on it", "how": "read in code"},
+  {"up_to": "1.21.8", "what": "with Refract 0.2.0 a shelf looks like a whole bookcase, and a copper golem's statue like stone", "how": "measured"},
   {"up_to": "1.21.8", "what": "with Refract 0.2.0 blocks that are blown up don't smoke", "how": "read in code"},
   {"up_to": "1.21.8", "what": "the line below a mannequin's name doesn't show", "how": "read in code"},
   {"up_to": "1.21.8", "what": "with Refract 0.2.0 a mannequin is an armor stand", "how": "measured"},
