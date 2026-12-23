@@ -295,9 +295,7 @@ fn started(args: Args, state: State, join: bool) -> Translator? {
     if let settings = args.settings {
         t.configure(Settings.read(settings.copy()))
     }
-    if args.sounds {
-        t.sounding(true)
-    }
+    if args.sounds { t.sounding(true) }
     if state != State.Handshake {
         t.set_state(state)
     }
@@ -413,6 +411,7 @@ fn main() {
     if let settings = args.settings {
         translator.configure(Settings.read(settings.copy()))
     }
+    if args.sounds { translator.sounding(true) }
     if state != State.Handshake {
         translator.set_state(state)
     }

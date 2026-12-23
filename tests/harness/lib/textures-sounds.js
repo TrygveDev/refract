@@ -112,7 +112,7 @@ export async function runSounds ({ protocols, task, plugin, calcite, logDir, log
   const files = path.join(dir, 'plugins', 'refract', 'files', 'textures')
   let backend
   const start = async (name, options) => {
-    backend = await startCalcite({ port, calcite, dir, keep: true, copyLogTo: path.join(logDir, `${name}.log`), ...options })
+    backend = await startCalcite({ port, calcite, dir, keep: true, sounds: true, copyLogTo: path.join(logDir, `${name}.log`), ...options })
     if (!await until(() => count(READY), READY_WITHIN)) throw new Error(`${name}: the packs did not come`)
   }
   const count = line => backend.proc.lines.filter(l => line.test(l)).length
