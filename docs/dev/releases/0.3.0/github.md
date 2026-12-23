@@ -1,6 +1,6 @@
 ![Refract 0.3.0 for Calcite 26.4.1](https://raw.githubusercontent.com/TrygveDev/refract/v0.3.0/assets/brand/release.png)
 
-Nothing in ordinary play that we know of throws older players out any more, and they see and hear far more of 26.4.1 as it is.
+The faults of 0.2.0 that threw older players out are mended, and these players see and hear far more of 26.4.1 as it is.
 
 **If you run 0.2.0, please update.** It loses players like this, and 0.3.0 doesn't:
 
@@ -8,8 +8,8 @@ Nothing in ordinary play that we know of throws older players out any more, and 
 - **1.20.3 and 1.20.4**: so did every explosion nearby, and every vibration on its way to a sculk sensor.
 - **1.9 to 1.11.2**: so did a chest with a name, and a title, boss bar or chat line without a color or style.
 - **1.20.5 to 26.3**: nobody got into a server whose data pack uses something newer than their game, such as a new particle in a biome.
-- **1.12 to 1.20.4**: a creative player was thrown out by an item from a saved hotbar with an enchantment above level 255.
-- **1.21 and 1.21.1**: so was anybody with a goat horn in sight that has a melody of a data pack.
+- **1.12 to 1.20.4**: so did an item with an enchantment above level 255, when a creative player took it from a saved hotbar.
+- **1.21 and 1.21.1**: so did a goat horn with a melody of the server's data pack.
 
 ### Update
 
@@ -40,20 +40,21 @@ Your world and settings stay as they are, and there is nothing you have to set. 
 - **Holograms and figures of other plugins** up to 1.19.3 are whole.
 - **Mobs a plugin or command brings from far away** are there up to 1.21.1.
 - **Leaf litter** on 1.19 to 1.19.3 can be clicked.
-- **1.8 on a busy server**: a player who came back could wait a minute for the world. It is about a second now, and 3.6 at most with 50 players.
+- **1.8 on a busy server**: a player who came back could wait a minute for the world. In our tests it is about a second now, and was 3.6 at most with 50 players.
 
 [Every change since 0.2.0](https://github.com/TrygveDev/refract/compare/v0.2.0...v0.3.0)
 
 ### Lighter
 
-- **Joining** takes a third of the time or less for Refract, so slow servers lose nobody at the login.
+- **Joining** takes Refract a third to a half of the time, so a slow server is less likely to lose a player at the login.
 - **Many players**: 20 on a mix of older versions cost about half. On two of GitHub's machines 23.1 ms of a tick became 11.1, and 17.9 became 10.3, against a build from the evening after 0.2.0.
-- **Memory** no longer grows while a player walks about, and is about half.
+- **Memory** for an older player no longer grows as they walk about, and is about half or less.
 
 ### What doesn't work yet
 
 - **Many older players are heavy.** 50 on a mix of versions, who built and flew all the time, cost 53 ms of each tick on GitHub's small machine. A tick has 50 ms in all, so it ran slowly. 100 were never tried.
 - **1.8 to 1.12.2 still look furthest from the real thing**: {{OLDEST}} Newer mobs are the closest old one on every version.
+- **Once in a long while** a call of Refract's takes longer than Calcite allows on a busy server, and one player loses the connection. It happened 13 times in 268 million calls. They can join again.
 - After a `restart` players on older versions have to join again. Calcite has mended that right after its build of 23 December, so a newer one should keep them on Linux. We haven't tried it with a nightly build.
 - 1.16.5 and older see 256 of the world's 384 blocks of height.
 - With Velocity, 1.8 to 1.12.2 can't join, and the textures need one setting.
@@ -69,7 +70,7 @@ This very file, on Calcite's public nightly of 23 December 2026:
 
 {{TESTED}}
 
-Not tried: an ARM server of one's own (GitHub's were), a real Bedrock game, 100 players, and real accounts on more than four versions.
+Not tried: an ARM server of one's own (GitHub's were), a real Bedrock game, 100 players, and real accounts on more than four versions, and Windows on a processor without AVX2.
 
 SHA-256 of `refract.calcite`  
 `{{SHA}}`
