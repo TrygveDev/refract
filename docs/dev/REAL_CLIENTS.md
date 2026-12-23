@@ -285,7 +285,9 @@ Known limits:
    connects through a small gate that passes the bytes on. Clients from 1.14 to 1.19.4 connect while they
    still load their textures, and on a slow machine that crashes them on Mojang's server too, so the gate
    opens when they are done. Only the first connection waits: the game also fetches its resource packs
-   through the gate. The gate also adds the latency you ask for.
+   through the gate. The gate also adds the latency you ask for. A game gives up on a silent server after
+   30 seconds, so one that hasn't loaded after 25 is stopped at the gate and started again, at most twice:
+   its files are at hand then. The log says so, and `starts` in the report counts them.
    1.17 crashes on any server when it is started that way, so it joins through Multiplayer, Direct Connection.
 
 **Mojang's files stay on the runner.** They go in a folder outside the repository and outside what is
