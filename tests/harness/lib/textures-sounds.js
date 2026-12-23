@@ -9,7 +9,7 @@ import { setTimeout as sleep } from 'node:timers/promises'
 import { removeDir, startCalcite } from './backend.js'
 import { repoRoot } from './paths.js'
 import { portsFor } from './ports.js'
-import { READY, SEVERAL_PACKS } from './real-client/packs.js'
+import { READY, SEVERAL_PACKS, SOUNDS_MADE as MADE } from './real-client/packs.js'
 import { faultLines } from './survival/diagnostics.js'
 import { MineflayerDriver } from './survival/driver-mineflayer.js'
 import { ModernDriver } from './survival/driver-modern.js'
@@ -18,11 +18,10 @@ import { gameVersionOf } from './versions.js'
 import { Jar } from '../../../tools/textures/jar.js'
 import { read } from '../../../tools/textures/sounds.js'
 
-/** What the plugin says when it has made a pack with sounds, and when it couldn't. */
-export const MADE = /who join from now on hear newer sounds as they are: (\d+) recordings/
+/** What the plugin says when it couldn't make a pack with sounds. */
+const NOT_MADE = /hear the closest old sounds for newer ones: (.*)/
 /** What it says after a start, when the packs from before are up again. */
 const UP = /Newer sounds are ready for players on/
-const NOT_MADE = /hear the closest old sounds for newer ones: (.*)/
 /** A call that took too long, so nothing it did has happened. Making a pack goes on after one, but late. */
 const DROPPED = /Plugin refract ran over its time budget/
 /** How long making one may take on a slow line. */
