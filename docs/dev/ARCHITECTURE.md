@@ -97,6 +97,7 @@ engine/                 Calx package `refract`. The translation engine. No I/O, 
   world_events.calx     The sound, the smoke and the sparks of what happens in the world and an older game has no word for, and what a block sounds like that breaks (gen/breaks.calx).
   explosions.calx       The sound, the cloud and the smoke of an explosion, for a game that shows them all alike.
   unheard.calx          The thunder and the gear that breaks, which today's server leaves to the game and an older game to the server.
+  own_hands.calx        What 1.8 doesn't hear of the player's own hands: blocks put down (gen/places.calx), buttons, a hoe; and up to 1.12.2 an axe on a log.
   mob_clicks.calx       What an older game does by itself to a stand-in and a mob it is used on, put right.
   early.calx            Keeps a mob back until a client up to 1.13.2 has the chunk it is in.
   moods.calx            Hearts and smoke over a mob whose stand-in can't have them.
@@ -487,6 +488,10 @@ or Refract offers one of those packs there, with the same SHA-1 and from 1.20.3 
 chain gets the answers of a client that has loaded it. This is done once for each pack. After one the client doesn't have,
 the rest go out as well, since the last to come lies on top. 1.20.2 lets go of its packs as it goes back to
 configuration, so it is asked as always, and so is every client if Calcite hands on no bytes.
+
+A client up to 1.20.1 may have the one pack made of the server's own and Refract's ([how](LEGACY_TEXTURES.md#one-pack-out-of-the-servers-and-ours)).
+A process that has just started may not have that one ready when the players are back, a second later. So the bytes also say where it is and which pack of the
+server's it stands for (address and SHA-1), and Refract offers it in that one's place as if the plugin had it (`Packs.joined`).
 
 Status requests use the announced protocol without constructing a chain; the server list's text is
 adapted on its own. A refusal at login gets a chain for that one text. For logins,
