@@ -161,11 +161,10 @@ out. All *read in the client's files* unless it says otherwise.
   don't make a general implementation.
 - **Many players at once** are *measured* with bots, up to 50 of seven versions for some minutes ([what they cost](TESTING.md#what-older-players-cost)). Left: 100, an hour or
   more, and joins of so many in the same second. With 50 of them on one of GitHub's machines most of the 1.8.9 players weren't in within a minute.
-- **A call that took too long on 1.21.1**, *seen once* and ours until shown otherwise: 20.262 ms of 20 in `net`, which cost the player the
-  connection. There were ten bots, the machine was busy to 94 to 99 %, and the player was flying over new land. The packet isn't
-  known, as Calcite's report went with the server's folder. By loop turns nothing stands out: in three recorded visits to the same server, 197,000 packets,
-  the dearest on 1.21.1 is the registries at the join with 548,000 (1.21.8: 320,000), and a chunk in flight takes at most 74,000 (60,000).
-  A million is 0.5 to 1.7 ms ([how](TESTING.md#the-slowest-call)).
+- **A chunk that takes more than 20 ms now and then**, *seen* 10 times in 63 evenings of bots on GitHub's machines, among 197 million calls. Calcite then
+  ends that player's connection, and they come back. The five whose report was kept were all chunks, of 27 to 31 KB, to players on 1.20.1, 1.21.1 and 1.21.8,
+  and took 32 to 53 ms on the processor. The work doesn't explain it: a chunk in flight takes at most 74,000 loop turns, and a million is 0.5 to 1.7 ms
+  ([how](TESTING.md#the-slowest-call)). What holds such a call up isn't known.
 - **Making the texture packs goes over its 10 ms now and then**, *suspected* to be a slow moment of the machine, and not shown. Calcite then drops that step, Refract takes it again, and the packs come a
   second or two later. In one night (run 51240426147) it was once each in the visits of 1.13.2 (10.2 ms), 1.15.2 (10.3) and 1.21.3 (13.2 on the processor), 3 of 52, three seconds after the start with nobody on. The night before
   (run 51232380070) had 0 of 52. It was also seen in runs 51212256404 (10.7 ms) and 51232779934 (12.8), before the late packs and the Calcite they need. Against that stand 24,000 steps on GitHub's machines, some with every processor
