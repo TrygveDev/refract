@@ -7,7 +7,7 @@
 /// pack of their own beside it, which takes no more from that one than the file that says for which game it is. One is made at a time:
 ///
 /// 1. The beginning is written, out of the pack with the textures. If that isn't there yet, as on a server's first start, it is tried again.
-/// 2. The recordings are fetched from Mojang, several at a time, each a file of its own there. Each goes behind the ones before as it comes, if it has its
+/// 2. The recordings are fetched from Mojang, two at a time, each a file of its own there. Each goes behind the ones before as it comes, if it has its
 ///    SHA-1, and what is remembered is where it went.
 /// 3. The file that says which sound plays which of them is written, a piece at a time, and goes behind them.
 /// 4. The list of the zip's files is the last. Then the pack is served.
@@ -24,10 +24,12 @@ import std.bytes.{hex}
 import std.hash.{sha1}
 import std.zip.{Writer as Zipping, Zip as Reading}
 import std.zlib.{crc32}
-import textures.joining.{Answer, Ask, Host}
+import textures.joining
+import textures.joining.{Answer, Ask, Host, is_outside}
 import textures.looks.{Pack, pack_for, packs}
 import textures.sounds.{LIST as SOUNDS_FILE, Recording, count_for, list_for, newer_for, recordings_for, whole_list}
 import textures.theirs.{le, line_at, list_in}
+import textures.turns.{TURNS, Turns, most_in_a_minute}
 import textures.zip.{File, central, end, local}
 import wire.{MAX_STRING, Reader, WireError, Writer}
 
@@ -65,10 +67,9 @@ const WRITTEN: u32 = 11
 const GONE: u32 = 12
 const JOBS: usize = 64
 
-/// How many recordings are fetched at once, at most and to begin with. All of them can come in one tick, and that has 10 ms for
-/// everything the plugin does. A server that had to drop a call gets fewer.
-const AT_ONCE: usize = 8
-const AT_FIRST: usize = 4
+/// How many turns have to be free for a recording to be asked for. So there are two at once at most, and one turn is left for the packs that
+/// players wait for.
+const FREE: usize = 2
 /// How many looks may find everything where it was before an answer is asked for again. Fetching and serving take longer:
 /// Calcite gives a web server 30 seconds.
 const PATIENCE: u64 = 5
@@ -78,8 +79,6 @@ const TRIES: u64 = 24
 /// How many looks lie between two tries to read a pack that isn't there yet, and how many of these there are.
 const PAUSE: u64 = 5
 const PAUSES: u64 = 60
-/// Calcite turns a plugin off after five faults in a minute, and a lost answer may have been one.
-const MINUTE: u64 = 60
 /// How many ticks after a failure the next player has it tried again: ten minutes.
 const LATER: i64 = 12000
 
@@ -152,17 +151,16 @@ struct Now {
     placed: List<Placed> = List<Placed>()
     /// The recordings that were asked for, and at which look. One to ask for again has 0 there.
     flying: List<(usize, u64)> = List<(usize, u64)>()
-    /// The next one to ask for, and how many there may be at once.
+    /// The next one to ask for.
     next: usize = 0
-    width: usize = AT_FIRST
     /// The looks so far, and how many there were as it last moved.
     looks: u64 = 0
     moved: u64 = 0
-    /// Answers that had to be asked for again, and at which look the last two were lost.
+    /// Answers that had to be asked for again.
     tries: u64 = 0
     pauses: u64 = 0
-    last: u64 = 0
-    before: u64 = 0
+    /// Whether the step in `waits` isn't asked for yet, as no turn was free.
+    held: bool = false
     /// What was wrong with the last one.
     why: String = String()
 }
@@ -178,7 +176,8 @@ impl Now {
             w.u8(match job.stage { Stage.Waiting => 0, Stage.Finished => 1, Stage.Making => 2, Stage.Served => 3, Stage.Failed => 4 })
             w.i64(job.failed)
         }
-        for n in [u64(self.waits), u64(self.size), u64(self.begins), u64(self.next), u64(self.width), self.looks, self.moved, self.tries, self.pauses, self.last, self.before] { w.u64(n) }
+        for n in [u64(self.waits), u64(self.size), u64(self.begins), u64(self.next), self.looks, self.moved, self.tries, self.pauses] { w.u64(n) }
+        w.bool(self.held)
         w.string(self.why, MAX_STRING)
         w.varint(i32.wrap(self.placed.len()))
         for p in self.placed {
@@ -206,13 +205,11 @@ impl Now {
         now.size = usize.wrap(try r.u64())
         now.begins = usize.wrap(try r.u64())
         now.next = usize.wrap(try r.u64())
-        now.width = usize.wrap(try r.u64())
         now.looks = try r.u64()
         now.moved = try r.u64()
         now.tries = try r.u64()
         now.pauses = try r.u64()
-        now.last = try r.u64()
-        now.before = try r.u64()
+        now.held = try r.bool()
         now.why = try r.string(MAX_STRING)
         for _ in 0usize..(try r.count(65536)) { now.placed.push(Placed { at: u32.wrap(try r.i32()), crc: u32.wrap(try r.i32()) }) }
         for _ in 0usize..(try r.count(65536)) { now.flying.push((usize.wrap(try r.varint()), try r.u64())) }
@@ -222,17 +219,6 @@ impl Now {
     // The job that is under way.
     fn at(self) -> usize? {
         return self.jobs.position(|j| j.stage == Stage.Making)
-    }
-
-    // Whether an answer may be asked for again now, if a lost one was a fault of the plugin's.
-    fn may(self) -> bool {
-        return self.last == 0 or self.before == 0 or self.looks - self.before >= MINUTE
-    }
-
-    fn lost(mut self) {
-        self.tries += 1
-        self.before = self.last
-        self.last = self.looks
     }
 }
 
@@ -285,7 +271,6 @@ fn next<H: Host>(h: mut H, now: mut Now) {
     }
     now.jobs[at].stage = Stage.Making
     now.next = 0
-    now.width = AT_FIRST
     now.moved = now.looks
     now.tries = 0
     now.pauses = 0
@@ -300,7 +285,9 @@ fn go<H: Host>(h: mut H, now: mut Now, step: u32, at: usize) ! String {
     let number = number_of(step, at, 0)
     now.waits = number
     now.moved = now.looks
-    try h.ask(match step {
+    now.held = h.free_turns() == 0
+    if now.held { return }
+    try h.step(match step {
         BASE => Ask.Read(job.base()),
         TEXT => Ask.Read(String(HALFWAY)),
         LAST => Ask.Read(String(BEGINNING)),
@@ -408,7 +395,6 @@ fn go_on<H: Host>(h: mut H, now: mut Now, step: u32, at: usize, which: usize, an
             now.placed[which] = Placed { at: u32.wrap(now.size), crc: file.crc }
             now.size += bytes.len()
             now.flying.retain(|f| f.0 != which)
-            now.width = (now.width + 1).min(AT_ONCE)
             if now.placed.any(|p| p.at == 0) { try fetch(mut h, mut now, at) } else { try write_list(mut h, mut now, at, 0) }
         },
         LISTED => {
@@ -453,14 +439,21 @@ fn go_on<H: Host>(h: mut H, now: mut Now, step: u32, at: usize, which: usize, an
     }
 }
 
-// Asks for more recordings, as many as there may be at once.
+// Asks for recordings, as many as there are turns for: those that didn't come first, and then the next ones.
 fn fetch<H: Host>(h: mut H, now: mut Now, at: usize) ! String {
-    let more = now.width.saturating_sub(now.flying.len()).min(now.placed.len() - now.next)
-    for one in recordings_for(now.jobs[at].protocol, from: now.next, most: more) {
-        try h.ask(asked_for(one), number_of(FETCHED, at, now.next))
+    while h.free_turns() >= FREE {
+        let missed = now.flying.position(|f| f.1 == 0)
+        let which = if let i = missed { now.flying[i].0 } else { now.next }
+        if which == now.placed.len() { return }
+        try h.step(asked_for(recording(now.jobs[at].protocol, which)), number_of(FETCHED, at, which))
         // 0 is one to ask for again.
-        now.flying.push((now.next, now.looks.max(1)))
-        now.next += 1
+        let since = now.looks.max(1)
+        if let i = missed {
+            now.flying[i] = (which, since)
+        } else {
+            now.flying.push((which, since))
+            now.next += 1
+        }
     }
 }
 
@@ -495,7 +488,10 @@ fn write_list<H: Host>(h: mut H, now: mut Now, at: usize, piece: usize) ! String
         return
     }
     now.waits = number_of(LISTED, at, piece)
-    try h.ask(if piece == 0 { Ask.Write(String(HALFWAY), text.to_bytes()) } else { Ask.Append(String(HALFWAY), text.to_bytes()) }, now.waits)
+    now.moved = now.looks
+    now.held = h.free_turns() == 0
+    if now.held { return }
+    try h.step(if piece == 0 { Ask.Write(String(HALFWAY), text.to_bytes()) } else { Ask.Append(String(HALFWAY), text.to_bytes()) }, now.waits)
 }
 
 // What a new pack takes over from the one with the textures: its files, their lines in the list, and how many they are.
@@ -570,13 +566,17 @@ fn again<H: Host>(h: mut H, now: mut Now, at: usize) ! String {
         return
     }
     if now.waits != 0 {
-        if now.looks - now.moved < (if step == OLD or step == SERVED { PATIENCE_OUTSIDE } else { PATIENCE }) or not now.may() { return }
-        now.lost()
-        // A step that is lost each time is too much for this server.
-        if now.tries > 4 { fail String("the server was too busy to finish it") }
+        if not now.held {
+            if now.looks - now.moved < (if step == OLD or step == SERVED { PATIENCE_OUTSIDE } else { PATIENCE }) { return }
+            h.missing(now.waits)
+            now.tries += 1
+            // A step that is lost each time is too much for this server.
+            if now.tries > 4 { fail String("the server was too busy to finish it") }
+        }
         if step == LISTED {
-            // What was written before it is there, or isn't: from the beginning.
-            try write_list(mut h, mut now, at, 0)
+            // What was written before it is there, or isn't: from the beginning. One that only had to wait for its turn goes on where it was.
+            let piece = if now.held { usize(now.waits & 0x3FFF) } else { 0 }
+            try write_list(mut h, mut now, at, piece)
         } else {
             try go(mut h, mut now, step, at)
         }
@@ -584,15 +584,13 @@ fn again<H: Host>(h: mut H, now: mut Now, at: usize) ! String {
     }
     for i in 0usize..now.flying.len() {
         let (which, since) = now.flying[i]
-        if since != 0 {
-            if now.looks - since < PATIENCE_OUTSIDE or not now.may() { continue }
-            now.lost()
-            now.width = 2
-            if now.tries > TRIES { fail if now.why.is_empty() { String("the server was too busy to finish it") } else { now.why.copy() } }
-        }
-        try h.ask(asked_for(recording(now.jobs[at].protocol, which)), number_of(FETCHED, at, which))
-        now.flying[i] = (which, now.looks)
+        if since == 0 or now.looks - since < PATIENCE_OUTSIDE { continue }
+        h.missing(number_of(FETCHED, at, which))
+        now.tries += 1
+        if now.tries > TRIES { fail if now.why.is_empty() { String("the server was too busy to finish it") } else { now.why.copy() } }
+        now.flying[i] = (which, 0)
     }
+    try fetch(mut h, mut now, at)
 }
 
 // The packs of last time that are still of use.
@@ -632,9 +630,12 @@ struct Pretend {
     /// The calls that are dropped, by their number.
     drops: List<usize> = List<usize>()
     calls: usize = 0
-    /// The looks at which one was.
-    lost: List<usize> = List<usize>()
-    seconds: usize = 0
+    /// The time in milliseconds, and when each one was lost.
+    clock: i64 = 0
+    lost: List<i64> = List<i64>()
+    turns: Turns = Turns {}
+    /// From when until when each step is too much for it.
+    slow: (i64, i64) = (0, 0)
     fetches: usize = 0
     /// The most recordings that were asked for at once.
     busiest: usize = 0
@@ -644,6 +645,13 @@ impl Host for Pretend {
     fn recall(self) -> List<u8> { return self.kept.copy() }
     fn remember(mut self, what: List<u8>) { self.kept = what.copy() }
     fn ask(mut self, what: own Ask, number: u32) ! String { self.now.push((what, number)) }
+    fn step(mut self, what: own Ask, number: u32) ! String {
+        assert(self.turns.free(self.clock) > 0usize)
+        self.turns.take(u64(number), number, is_outside(what), self.clock)
+        self.now.push((what, number))
+    }
+    fn free_turns(mut self) -> usize { return self.turns.free(self.clock) }
+    fn missing(mut self, number: u32) { self.turns.lost(number, self.clock) }
     fn withdraw(mut self, name: String) { _ = self.serves.remove(name) }
     fn say(mut self, line: String) { self.log.push(line.copy()) }
     fn warn(mut self, line: String) { self.log.push("warning: {line}") }
@@ -691,15 +699,16 @@ impl Pretend {
     }
 
     fn stands(self) -> Pretend {
-        return Pretend { kept: self.kept.copy(), log: self.log.copy(), serves: self.serves.copy(), looks: self.looks }
+        return Pretend { kept: self.kept.copy(), turns: self.turns.copy(), log: self.log.copy(), serves: self.serves.copy(), looks: self.looks }
     }
 
     // A call is over. Either all it did has happened, or nothing.
     fn ends(mut self, before: own Pretend) {
         self.calls += 1
         if self.drops.contains(self.calls - 1) {
-            self.lost.push(self.seconds)
+            self.lost.push(self.clock)
             self.kept = before.kept.copy()
+            self.turns = before.turns.copy()
             self.log = before.log.copy()
             self.serves = before.serves.copy()
             self.looks = before.looks
@@ -715,24 +724,31 @@ impl Pretend {
         self.busiest = self.busiest.max(self.asked.filter(|a| is_recording(a.1)).len())
     }
 
+    // One tick of the server. False if there's nothing left to do.
+    fn ticks(mut self, tick: usize) -> bool {
+        self.clock += 50
+        if tick % 20 == 19 and self.looks {
+            let before = self.stands()
+            look(mut self, i64.wrap(tick))
+            self.ends(before)
+        }
+        if self.asked.is_empty() and not self.looks { return false }
+        let asked = self.asked.copy()
+        self.asked = []
+        for (what, number) in asked {
+            let answer = self.does(what)
+            let before = self.stands()
+            if self.turns.give_back(u64(number)) and self.clock >= self.slow.0 and self.clock < self.slow.1 { self.drops.push(self.calls) }
+            assert(took(mut self, number, answer, i64.wrap(tick)))
+            self.ends(before)
+        }
+        return true
+    }
+
     // Runs the server until there's nothing left to do.
     fn runs(mut self) {
         for tick in 0usize..200000 {
-            if tick % 20 == 19 and self.looks {
-                self.seconds += 1
-                let before = self.stands()
-                look(mut self, i64.wrap(tick))
-                self.ends(before)
-            }
-            if self.asked.is_empty() and not self.looks { return }
-            let asked = self.asked.copy()
-            self.asked = []
-            for (what, number) in asked {
-                let answer = self.does(what)
-                let before = self.stands()
-                assert(took(mut self, number, answer, i64.wrap(tick)))
-                self.ends(before)
-            }
+            if not self.ticks(tick) { return }
         }
         panic("it never ends: {self.log}")
     }
@@ -793,7 +809,7 @@ fn a_pack_is_made_when_a_player_comes_and_kept() {
     h.runs()
     assert(h.has(775) and h.has(776) and h.serves.len() == 2usize and h.log.len() == 2usize and not h.looks, "{h.log}")
     let fetches = h.fetches
-    assert(fetches == recordings_for(775).len() + recordings_for(776).len() and h.busiest <= AT_ONCE and h.busiest > AT_FIRST)
+    assert(fetches == recordings_for(775).len() + recordings_for(776).len() and h.busiest == TURNS + 1 - FREE)
     for file in [HALFWAY, BEGINNING] { assert(not h.files.contains(String(file)), "{file}") }
     // The next start only serves it, and one of another Refract goes.
     h.kept = []
@@ -850,29 +866,40 @@ fn a_call_that_is_dropped_costs_no_recording() {
 }
 
 @test
-fn a_server_that_drops_everything_is_left_in_peace() {
+fn a_server_that_drops_every_step_is_left_in_peace() {
     var h = pretend()
+    h.slow = (0, i64.MAX)
     h.comes(777)
-    for i in 0usize..20000 { h.drops.push(i) }
-    for tick in 0usize..40000 {
-        if tick % 20 == 19 and h.looks {
-            // What `look` itself does comes through, or nothing would ever end.
-            h.seconds += 1
-            look(mut h, i64.wrap(tick))
-            h.done()
-        }
-        let asked = h.asked.copy()
-        h.asked = []
-        for (what, number) in asked {
-            let answer = h.does(what)
-            let before = h.stands()
-            assert(took(mut h, number, answer, i64.wrap(tick)))
-            h.ends(before)
-        }
-        if h.asked.is_empty() and not h.looks { break }
-    }
+    h.runs()
     assert(h.log.len() == 1usize and h.log[0].contains("too busy") and h.serves.is_empty(), "{h.log}")
-    for i in 0usize..h.lost.len().saturating_sub(4) { assert(h.lost[i + 4] - h.lost[i] >= 50, "lost at {h.lost}") }
+    assert(h.lost.len() > TURNS and most_in_a_minute(h.lost) == TURNS, "lost at {h.lost}")
+}
+
+@test
+fn two_jobs_that_lose_steps_share_one_count_and_both_finish() {
+    // Slow from the start, from the first recordings on, and for so long that both wait more than once.
+    for slow in [(0i64, 30000i64), (500, 45000), (0, 100000)] {
+        var joined = joining.pretend(0)
+        var h = pretend()
+        joined.slow = slow
+        h.slow = slow
+        joined.comes(340, 10000000)
+        h.turns = joined.turns.copy()
+        h.comes(777)
+        for tick in 0usize..40000 {
+            joined.turns = h.turns.copy()
+            let one = joined.ticks(tick)
+            h.turns = joined.turns.copy()
+            let other = h.ticks(tick)
+            if not one and not other { break }
+        }
+        var lost = joined.lost.copy()
+        lost.extend(h.lost)
+        lost.sort()
+        assert(not joined.lost.is_empty() and not h.lost.is_empty(), "{slow}: {joined.lost} and {h.lost}")
+        assert(most_in_a_minute(lost) == TURNS, "{slow}: {joined.lost} and {h.lost}")
+        assert(joined.has(340) and h.has(777) and h.clock > slow.1, "{slow}: {h.log}")
+    }
 }
 
 @test
@@ -913,12 +940,14 @@ fn a_pack_waits_for_the_textures() {
     h.comes(777)
     for second in 0usize..30 {
         if second == 20 { h.files.insert(base.copy(), zip.copy()) }
+        h.clock += 1000
         look(mut h, 0)
         h.done()
         let asked = h.asked.copy()
         h.asked = []
         for (what, number) in asked {
             let answer = h.does(what)
+            _ = h.turns.give_back(u64(number))
             assert(took(mut h, number, answer, 0))
             h.done()
         }
