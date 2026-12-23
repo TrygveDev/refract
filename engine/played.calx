@@ -125,17 +125,16 @@ pub struct Lately {
 /// its game shares the work as the server does.
 pub fn played(client: i32, server: i32, clientbound: List<String>, serverbound: List<String>) -> Played? {
     if client >= LIGHTS_UNTIL or client >= server or server != NEWEST { return none }
-    var shared = Played {
-        client, watched: [], use_on: place(serverbound, "block_place"), use: place(serverbound, "use_item"), interact: place(serverbound, "use_entity"),
-        login: place(clientbound, "login"), status: place(clientbound, "entity_status"), done: place(clientbound, "acknowledge_player_digging"),
-        damage: place(clientbound, "damage_event"), event: place(clientbound, "world_event"), sound: place(clientbound, "sound_effect"),
+    let (login, status, sound, done) = (place(clientbound, "login"), place(clientbound, "entity_status"), place(clientbound, "sound_effect"), place(clientbound, "acknowledge_player_digging"))
+    let (damage, event) = (place(clientbound, "damage_event"), place(clientbound, "world_event"))
+    var watched: List<i32> = [login, status]
+    if client >= PLAYS_FROM { watched.extend([done, sound]) }
+    if client >= PLAYS_FROM and client < THORNS_UNTIL { watched.push(damage) }
+    if client >= WAXES_FROM and client < WAXES_UNTIL { watched.push(event) }
+    return some(Played {
+        client, watched, login, status, done, damage, event, sound, use_on: place(serverbound, "block_place"), use: place(serverbound, "use_item"), interact: place(serverbound, "use_entity"),
         sound_of: place(clientbound, "entity_sound_effect"),
-    }
-    shared.watched.extend([shared.login, shared.status])
-    if client >= PLAYS_FROM { shared.watched.extend([shared.done, shared.sound]) }
-    if client >= PLAYS_FROM and client < THORNS_UNTIL { shared.watched.push(shared.damage) }
-    if client >= WAXES_FROM and client < WAXES_UNTIL { shared.watched.push(shared.event) }
-    return some(shared)
+    })
 }
 
 impl Played {
