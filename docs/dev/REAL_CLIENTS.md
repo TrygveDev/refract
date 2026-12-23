@@ -129,6 +129,10 @@ game's menu, wait for each other at the server list, and click on the server at 
 `joinedMs` in the notes says how long after that moment the server let each of them in. The pictures show every player's view of the others,
 with their names in the list, and of everybody's wool.
 
+After the first ring the server gives them teams and scores: a color and a word before and after each name, a number under it, hearts in the
+player list, and a sidebar that only the first one's team may see. The pictures of the first ring are without, those after it with, and in the last three
+each player has got it all with the join.
+
 It is a check of right and wrong. Four games drawn by one processor say nothing about how fast anything is. The server's log is in the
 folder of the first version's artifact, and `--settings` can turn the trace on.
 
