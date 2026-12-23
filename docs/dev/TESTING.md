@@ -1611,7 +1611,7 @@ over new land all the time, which is more than on most evenings. A tick has 50 m
 - **Time**: about half a millisecond of each tick for a player when 20 play, most of it for chunks, and 0.7 to 1.1 ms with 50. A machine like this one is nearly full with 20 such players
   without Refract too. The builds of runs 51193492609 (22 December, 23:05 UTC) and 51319223476 (23 December, 11:19) in turn on the same machine (`evening-pair.js`, run 51319556361): 23.1 and 11.1 ms of a tick on one,
   17.9 and 10.3 on another.
-- **More than 20 ms in one call** costs a player the connection. It happened 12 times in 80 evenings with 245 million calls
+- **More than 20 ms in one call** costs a player the connection. It happened 13 times in 86 evenings with 268 million calls
   ([what is known](ROADMAP.md#remaining-work)).
 
 ## The meaning of every field

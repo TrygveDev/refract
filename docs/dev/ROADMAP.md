@@ -163,15 +163,14 @@ out. All *read in the client's files* unless it says otherwise.
   don't make a general implementation.
 - **Many players at once** are *measured* with bots, up to 50 of seven versions for some minutes ([what they cost](TESTING.md#what-older-players-cost)). Left: 100, an hour or
   more, and joins of so many in the same second.
-- **A player on 1.8.9 who comes back to a busy server may wait half a minute for the world**, *seen* with bots on GitHub's machines, also since #557 lets the world come after a
-  second. In run 51319223476, which has it, they waited 19 to 33 s in two of three evenings of 20 players and 0.6 and 2.1 s in the third. Among 50 players it was 33 to 50 s, and one of
-  eight never got in. Run 51321493328, with #560 too, had 2 to 36 and 26 to 57 s. Before it (51252742885, 51252768981) it was 8 to 23 and 23 to 48 s. The first join takes half a second, and the other six versions were in
-  within 4 s, 1.12.2 with the same bot library. Whether it is Refract or the bot isn't known.
+- **A player on 1.8.9 who comes back to a busy server may wait half a minute for the world**, *seen* with bots on GitHub's machines: up to 36 s among 20 players and up to 57 s among 50,
+  also since #557 (runs 51319223476 and 51321493328). It is Refract's: it keeps the world back until its own global part says whether a pack is coming, and on a busy server that answer
+  comes late (*traced* in run 51322197356). [#565](https://github.com/TrygveDev/refract/pull/565), not merged yet, waits a second for it. With it they were in after 0.6 to 3.6 s (run 51323629799).
 - **What the evening's bots can't do on 1.8.9**: they never see the zombie they are to fight, and now and then a block they just placed isn't there or a chest never opens. *Seen*
   in every evening. The [survival suite](TESTING.md#survival-gameplay) summons zombies, places blocks and opens chests on 1.8.9 too, so the tool is *suspected*. Nobody has looked.
-- **A chunk that takes more than 20 ms now and then**, *seen* 12 times in 80 evenings of bots on GitHub's machines, among 245 million calls. Calcite then
-  ends that player's connection, and they come back. The seven whose report was kept were all chunks, of 27 to 32 KB, to players on 1.20.1, 1.21.1 and 1.21.8,
-  none older, and took 25 to 53 ms on the processor. The work doesn't explain it: a chunk in flight takes at most 74,000 loop turns, and a million is 0.5 to 1.7 ms
+- **A chunk that takes more than 20 ms now and then**, *seen* 13 times in 86 evenings of bots on GitHub's machines, among 268 million calls. Calcite then
+  ends that player's connection, and they come back. The eight whose report was kept were all chunks, of 27 to 37 KB, to players on 1.16.5, 1.20.1, 1.21.1 and 1.21.8,
+  and took 25 to 53 ms on the processor. The work doesn't explain it: a chunk in flight takes at most 74,000 loop turns, and a million is 0.5 to 1.7 ms
   ([how](TESTING.md#the-slowest-call)). What holds such a call up isn't known.
 - **Making the texture packs goes over its 10 ms now and then**, *suspected* to be a slow moment of the machine, and not shown. Calcite then drops that step, Refract takes it again, and the packs come a
   second or two later. In one night (run 51240426147) it was once each in the visits of 1.13.2 (10.2 ms), 1.15.2 (10.3) and 1.21.3 (13.2 on the processor), 3 of 52, three seconds after the start with nobody on. The night before
