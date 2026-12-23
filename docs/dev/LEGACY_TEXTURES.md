@@ -414,7 +414,7 @@ the stack, and 1.20 to 1.20.4 in its NBT. It comes off again when a creative pla
 
 - a piece with a trim of its own, because a stack has room for one. It keeps that one.
 - a horse's armor, which has no trims
-- on 1.20 to 1.20.4, with a pack of the server's own that has trims too. The game has one list of their pictures
+- on 1.20 to 1.20.2, with a pack of the server's own that has trims too. The game has one list of their pictures
   (`atlases/armor_trims.json`), two packs in one have one, and that is the server's.
 
 Up to 1.19.4 copper armor is always iron armor when worn.
