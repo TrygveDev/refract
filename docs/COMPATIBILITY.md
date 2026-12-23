@@ -20,7 +20,7 @@ This page is about the newest code, on `main`. The last release, 0.2.0, is a lit
 | 26.1 to 26.1.2 | 775 | ✅ | ✅ 26.1.2 | 🟩 92 % | 🟩 100 % | 🟩 96 % | 🟩 98 % | 🟩 99 % | 🟩 98 % | 🟩 95 % ▸ | |
 | 1.21.11 | 774 | ✅ | ✅ 1.21.11 | 🟩 92 % | 🟩 100 % | 🟩 96 % | 🟩 98 % | 🟩 99 % | 🟩 98 % | 🟩 95 % ▸ | |
 | 1.21.9 to 1.21.10 | 773 | ✅ | ✅ 1.21.10 | 🟩 92 % | 🟩 100 % | 🟩 93 % | 🟩 97 % | 🟩 99 % | 🟩 98 % | 🟩 91 % ▸ | With Refract 0.2.0 nobody can join a server whose data pack gives a biome two extra sounds (1.20.5 to 1.21.10); the game doesn't show a spear being charged; a nautilus opens its window only with the sneak key held |
-| 1.21.7 to 1.21.8 | 772 | ✅ | ✅ 1.21.8 | 🟨 87 % | 🟩 100 % | 🟩 92 % | 🟩 97 % | 🟩 97 % | 🟩 98 % | 🟩 91 % ▸ | |
+| 1.21.7 to 1.21.8 | 772 | ✅ | ✅ 1.21.8 | 🟨 87 % | 🟩 100 % | 🟩 92 % | 🟩 97 % | 🟩 97 % | 🟩 98 % | 🟩 91 % ▸ | The line below a mannequin's name doesn't show; with Refract 0.2.0 a mannequin is an armor stand |
 | 1.21.6 | 771 | ✅ | ✅ 1.21.6 | 🟨 87 % | 🟩 100 % | 🟩 92 % | 🟩 97 % | 🟩 97 % | 🟩 98 % | 🟩 91 % ▸ | |
 | 1.21.5 | 770 | ✅ | ✅ 1.21.5 | 🟨 87 % | 🟩 100 % | 🟩 92 % | 🟩 96 % | 🟩 97 % | 🟩 98 % | 🟩 91 % ▸ | A dialog the server opens is a question in the chat, with words to click; with Refract 0.2.0 a dialog the server opens doesn't show |
 | 1.21.4 | 769 | ✅ | ✅ 1.21.4 | 🟨 87 % | 🟩 100 % | 🟩 92 % | 🟩 95 % | 🟩 96 % | 🟩 98 % | 🟩 91 % ▸ | |
@@ -51,7 +51,7 @@ This page is about the newest code, on `main`. The last release, 0.2.0, is a lit
 | 1.14.2 | 485 | ✅ | ✅ 1.14.2 | 🟧 70 % | 🟩 100 % | 🟧 66 % | 🟨 82 % | 🟨 83 % | 🟩 94 % | 🟨 83 % ▸ | |
 | 1.14.1 | 480 | ✅ | ✅ 1.14.1 | 🟧 70 % | 🟩 100 % | 🟧 66 % | 🟨 82 % | 🟨 83 % | 🟩 94 % | 🟨 83 % ▸ | |
 | 1.14 | 477 | ✅ | ✅ 1.14 | 🟧 70 % | 🟩 100 % | 🟧 66 % | 🟨 82 % | 🟨 83 % | 🟩 94 % | 🟨 83 % ▸ | |
-| 1.13.2 | 404 | ✅ | ✅ 1.13.2 | 🟧 64 % | 🟩 99 % | 🟧 62 % | 🟨 79 % | 🟨 80 % | 🟩 92 % | 🟧 54 % ▸ | With Refract 0.2.0 lava that hardens doesn't hiss; lanterns are among those small blocks; lecterns, looms, stonecutters, grindstones and cartography tables open as other windows; with the pack, a stack shows a wrong count for a moment when more is put on it (1.9 to 1.13.2); with the pack, a newer block or food is an older one while the player holds it (1.9 to 1.13.2) |
+| 1.13.2 | 404 | ✅ | ✅ 1.13.2 | 🟧 64 % | 🟩 99 % | 🟧 62 % | 🟨 79 % | 🟨 80 % | 🟩 92 % | 🟧 54 % ▸ | With Refract 0.2.0 lava that hardens doesn't hiss; with Refract 0.2.0 mobs can be out of sight after a teleport, until the player goes to another world; lanterns are among those small blocks; lecterns, looms, stonecutters, grindstones and cartography tables open as other windows; with the pack, a stack shows a wrong count for a moment when more is put on it (1.9 to 1.13.2); with the pack, a newer block or food is an older one while the player holds it (1.9 to 1.13.2) |
 | 1.13.1 | 401 | ✅ | ✅ 1.13.1 | 🟧 64 % | 🟩 99 % | 🟧 62 % | 🟨 79 % | 🟨 80 % | 🟩 92 % | 🟧 54 % ▸ | |
 | 1.13 | 393 | ✅ | ✅ 1.13 | 🟧 64 % | 🟩 99 % | 🟧 62 % | 🟨 79 % | 🟨 79 % | 🟩 92 % | 🟧 54 % ▸ | |
 | 1.12.2 | 340 | ✅ | ✅ 1.12.2 | 🟥 38 % | 🟩 98 % | 🟧 57 % | 🟨 75 % | 🟧 72 % | 🟩 91 % | 🟧 54 % ▸ | A mooshroom is gone for the player who brushed it until they have been away; with Refract 0.2.0 a dispenser's smoke goes the wrong way; the game doesn't show a trident being aimed |
@@ -100,6 +100,8 @@ has seen every one of them there. What was played is in the two columns behind t
 | With Refract 0.2.0 nobody can join a server whose data pack gives a biome two extra sounds | 1.20.5 to 1.21.10 | measured |
 | The game doesn't show a spear being charged | 1.8 to 1.21.10 | read in code |
 | A nautilus opens its window only with the sneak key held | 1.8 to 1.21.10 | measured |
+| The line below a mannequin's name doesn't show | 1.8 to 1.21.8 | read in code |
+| With Refract 0.2.0 a mannequin is an armor stand | 1.8 to 1.21.8 | measured |
 | A dialog the server opens is a question in the chat, with words to click | 1.8 to 1.21.5 | measured |
 | With Refract 0.2.0 a dialog the server opens doesn't show | 1.8 to 1.21.5 | measured |
 | In survival, a middle click on a newer block doesn't take it in hand | 1.8 to 1.21.3 | read in code |
@@ -139,6 +141,7 @@ has seen every one of them there. What was played is in the two columns behind t
 | With Refract 0.2.0 any stack jumps back for a moment after quick clicks on a slow connection | 1.8 to 1.16.5 | measured |
 | With Refract 0.2.0 bone meal gives no green sparks | 1.8 to 1.16.5 | read in code |
 | With Refract 0.2.0 lava that hardens doesn't hiss | 1.8 to 1.13.2 | read in code |
+| With Refract 0.2.0 mobs can be out of sight after a teleport, until the player goes to another world | 1.8 to 1.13.2 | measured |
 | Lanterns are among those small blocks | 1.8 to 1.13.2 | measured |
 | Lecterns, looms, stonecutters, grindstones and cartography tables open as other windows | 1.8 to 1.13.2 | measured |
 | With the pack, a stack shows a wrong count for a moment when more is put on it | 1.9 to 1.13.2 | measured |
