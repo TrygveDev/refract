@@ -18,7 +18,7 @@ import { asksWhatIsHeard, earsFor, recordingsOf, soundLines } from '../lib/real-
 import { errors, inWords, newTroubles, rawKeys, troubles, withoutSoundEngine, withoutUnread } from '../lib/real-client/logs.js'
 import { install } from '../lib/real-client/mojang.js'
 import { ANSWERS, BY_CHAT, JOINED, OFFERED_LATE, OWN_SENT, READY, SAYS_IT_FAILED, THINKS_MS, answerPack, expected, itemsOf, ownPack, putInByHand, serveOwn } from '../lib/real-client/packs.js'
-import { onlineChat, startAccount, takesAccount } from '../lib/real-client/account.js'
+import { onlineChat, startAccount, takesAccount, takesChatKey } from '../lib/real-client/account.js'
 import { fromMiddle, loading, makePlayer } from '../lib/real-client/player.js'
 import { SCENARIOS, sceneFrom } from '../lib/real-client/scenarios.js'
 import { calciteServer, freshServer, vanillaServer, worldOf } from '../lib/real-client/server.js'
@@ -37,7 +37,7 @@ scenarios. Linux only. Writes logs, screenshots, report.json and summary.md to -
                         server with nothing set up but refract.calcite in plugins/, with the pack accepted.
                         Or online-chat, alone: a server in online mode with a login service of ours, and
                         online-chat-any the same with enforce-secure-profile=false. From 1.16.5 to
-                        1.21.11.
+                        1.21.11, but for 1.19.3 and 1.19.4.
                         Or velocity, alone: two servers behind a Velocity, with the pack accepted. The player goes
                         from one to the other and back. From 1.13.2
                         Or together, alone: --version is then several, separated by commas, on one server, and
@@ -480,9 +480,9 @@ run(async () => {
   const options = {}
   let listens = false
   const enforced = { 'online-chat': true, 'online-chat-any': false }[values.scenario.trim()]
-  if (enforced !== undefined && !takesAccount(version)) throw new Error('only the games from 1.16.5 to 1.21.11 can be told of a login service of ours, and 1.19.3 and 1.19.4 take no chat key from it')
+  if (enforced !== undefined && !(takesAccount(version) && takesChatKey(version))) throw new Error('only the games from 1.16.5 to 1.21.11 can be told of a login service of ours, and 1.19.3 and 1.19.4 take no chat key from it')
   // Behind Velocity the player logs in online where the game can be told of our login service.
-  const account = enforced === undefined && !(behindVelocity && takesAccount(version)) ? null : await startAccount(portsFor(values.slot).spare[1], NAME)
+  const account = enforced === undefined && !(behindVelocity && takesAccount(version)) ? null : await startAccount(portsFor(values.slot).spare[1], NAME, { chatKey: takesChatKey(version, { behindVelocity }) })
   const scenarios = behindVelocity ? [visitBoth] : account ? [onlineChat(version, enforced)] : values.scenario.split(',').map(s => s.trim()).filter(Boolean).map(s => {
     if (s === 'join') return (t) => SCENARIOS.join(t, { stayMs: Number(values.stay) })
     if (Object.hasOwn(SCENARIOS, s)) return SCENARIOS[s]
