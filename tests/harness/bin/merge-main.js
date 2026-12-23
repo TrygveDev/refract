@@ -13,15 +13,16 @@ import { startProcess } from '../lib/proc.js'
 import { takeTurn } from '../lib/queue.js'
 import { changedFiles, graph, readSources } from '../lib/reach.js'
 import { calx } from '../lib/shared.js'
+import { gameVersionOf, PROTOCOLS } from '../lib/versions.js'
 
 const USAGE = `usage: node tests/harness/bin/merge-main.js [options]
 
 Merges origin/main into this branch. It makes the files again that programs make, where both sides changed what they are made from,
 keeps both of two additions in the same place, and leaves the rest to you. Then mend those, and run it again: it goes on from there.
 
-  --from <ref>       merges that instead of origin/main
-  --facts <folder>   what the games say of their blocks (tools/blocks/README.md), for the two programs that need it`
+  --from <ref>   merges that instead of origin/main`
 
+const FACTS = 'tools/textures/facts/all.mjs'
 const root = repoRoot()
 const git = (...args) => execFileSync('git', args, { cwd: root, encoding: 'utf8', maxBuffer: 1 << 28, stdio: ['ignore', 'pipe', 'pipe'] })
 const lines = (text) => text.split('\n').filter(Boolean)
@@ -50,10 +51,16 @@ function mend (file) {
 }
 
 /** Runs a maker, and says whether it could. */
-async function make (maker, { exe, env, xlate }, facts) {
-  const { by, args = [], measured, long } = maker
-  const given = [...measured ? [xlate] : [], ...maker.facts ? [facts] : [], ...args]
+async function make ({ by, args = [], measured, long, facts }, { exe, env, xlate }) {
   const began = Date.now()
+  const given = [...measured ? [xlate] : [], ...args]
+  if (facts) {
+    const asked = startProcess(process.execPath, [FACTS, ...facts === 'newest' ? [gameVersionOf(PROTOCOLS.at(-1))] : []], { cwd: root, env: process.env })
+    if ((await asked.exited).code !== 0) return console.log(`FAILED ${FACTS}, for ${by}\n${asked.lines.slice(-20).join('\n')}`), false
+    // It ends with where the answers lie. Those of the older servers know how long a block takes to dig.
+    const folder = asked.lines.filter(Boolean).at(-1)
+    given.push(...facts === 'all' ? [path.join(folder, 'servers')] : [], folder)
+  }
   const turn = long ? await takeTurn(undefined, { job: 'made', log: console.log }) : null
   const one = by.endsWith('.calx')
     ? startProcess(exe, ['run', '--release', '--no-line', by, '--', ...given], { cwd: root, env })
@@ -66,7 +73,7 @@ async function make (maker, { exe, env, xlate }, facts) {
 }
 
 run(async () => {
-  const { values } = cli(USAGE, { from: { type: 'string', default: 'origin/main' }, facts: { type: 'string', default: process.env.REFRACT_FACTS } })
+  const { values } = cli(USAGE, { from: { type: 'string', default: 'origin/main' } })
   process.chdir(root)
   os.setPriority(os.constants.priority.PRIORITY_BELOW_NORMAL)
   if (!says('MERGE_HEAD')) {
@@ -92,15 +99,13 @@ run(async () => {
   const base = git('merge-base', 'HEAD', 'MERGE_HEAD').trim()
   const [ours, theirs] = ['HEAD', 'MERGE_HEAD'].map(side => changedFiles(root, base, side))
   const anew = stale({ ours, theirs, open: fs.existsSync(kept) ? JSON.parse(fs.readFileSync(kept, 'utf8')) : [], users: graph(readSources(root)) })
-  const byHand = anew.filter(m => m.facts && !values.facts)
-  const can = anew.filter(m => !byHand.includes(m))
-  const { exe, env } = can.some(m => m.measured || m.by.endsWith('.calx')) ? calx(root) : {}
+  const { exe, env } = anew.some(m => m.measured || m.by.endsWith('.calx')) ? calx(root) : {}
   const tools = { exe, env: { ...env, CALX_LTO: '0' }, xlate: path.join(root, 'build', 'check', process.platform === 'win32' ? 'xlate.exe' : 'xlate') }
-  // Those that read nothing another one makes run side by side. One that is left to a person stops those after it.
+  // Those that read nothing another one makes run side by side.
   const done = new Map()
   let translator
-  for (const maker of can) {
-    const first = maker.after.map(m => done.get(m.by) ?? false)
+  for (const maker of anew) {
+    const first = maker.after.map(m => done.get(m.by))
     done.set(maker.by, (async () => {
       const before = await Promise.all(first)
       if (before.includes(false)) return false
@@ -114,16 +119,16 @@ run(async () => {
         })()
         if (!await translator) return false
       }
-      return make(maker, tools, values.facts && path.resolve(values.facts))
+      return make(maker, tools)
     })())
   }
   const all = await Promise.all(done.values())
-  if (byHand.length) {
-    console.log(`\nBoth sides changed what these are made from. Run them, or this again with --facts:\n${byHand.map(m => `  node ${m.by} ${m.measured ? '<xlate> ' : ''}<facts folder>`).join('\n')}`)
+  // Without this `git merge --abort` refuses to take back what was made.
+  git('add', '-u')
+  if (all.includes(false)) {
+    console.log('\nMend that, and run this again (git merge --abort takes all of it back).')
     return 1
   }
-  if (all.includes(false)) throw new Error('Mend that, and run this again.')
-  git('add', '-u')
   git('commit', '-q', '--no-edit')
   fs.rmSync(kept, { force: true })
   console.log(`merged ${values.from}: ${git('log', '-1', '--format=%h').trim()}. Now node tests/harness/bin/check.js`)

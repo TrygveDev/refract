@@ -6,8 +6,8 @@ const MINECRAFT_DATA = 'tests/harness/node_modules/minecraft-data/minecraft-data
 /**
  * In the order they run, as a later one reads what an earlier one wrote. `makes` has the files, `also` programs it runs beside itself.
  * `measured` ones ask the translator, so nearly every change could reach them. `check.js` runs their `--check`, and they only run where
- * both sides changed the page. Those with `by` for a `calx` program run optimized. `facts` needs what the games say of themselves,
- * which isn't in the repository.
+ * both sides changed the page. `facts` needs what the games say of themselves, of the newest one or of `all`, which tools/textures/facts/all.mjs
+ * asks them once on each machine.
  */
 export const MAKERS = [
   {
@@ -17,13 +17,13 @@ export const MAKERS = [
   },
   { by: 'tools/blocks/picks.mjs', makes: /^engine\/gen\/picks\.calx$/ },
   { by: 'tools/textures/sounds.js', args: ['--write'], makes: /^engine\/gen\/sounds\.(bin|calx)$/ },
-  { by: 'tools/blocks/breaks.mjs', facts: true, makes: /^engine\/gen\/(breaks|places)\.calx$/ },
+  { by: 'tools/blocks/breaks.mjs', facts: 'newest', makes: /^engine\/gen\/(breaks|places)\.calx$/ },
   { by: 'tools/textures/build.js', also: ['tools/textures/pack.calx'], long: true, makes: /^engine\/gen\/(looks\.(bin|calx)|textures\.bin)$|^docs\/BLOCK_LOOKS\.md$|^tools\/textures\/(made|aims)\.json$/ },
   { by: 'tools/blocks/obstacles.mjs', makes: /^engine\/gen\/obstacles\.calx$/ },
   { by: 'tests/harness/bin/entities.js', measured: true, makes: /^docs\/ENTITIES\.md$/ },
   { by: 'tests/harness/bin/sounds.js', measured: true, makes: /^docs\/SOUNDS\.md$/ },
   { by: 'tests/harness/bin/item-table.js', args: ['--write', '--jobs', '8'], measured: true, makes: /^docs\/ITEMS\.md$/ },
-  { by: 'tools/blocks/digging.mjs', facts: true, measured: true, makes: /^engine\/gen\/digging\.(bin|calx)$/ },
+  { by: 'tools/blocks/digging.mjs', facts: 'all', measured: true, makes: /^engine\/gen\/digging\.(bin|calx)$/ },
   { by: 'tests/harness/bin/compatibility.js', makes: /^docs\/(COMPATIBILITY|BLOCKS)\.md$|^assets\/compatibility\.svg$/, partly: ['README.md', 'plugin/README.md'] }
 ]
 
