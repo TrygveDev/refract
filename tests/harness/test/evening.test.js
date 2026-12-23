@@ -10,6 +10,12 @@ import { averages, orderOf } from '../lib/evening/pair.js'
 import { growing, readMspt, readProfile, readThreads, readTicks, summarize, told } from '../lib/evening/summary.js'
 import { recordIn } from '../lib/evening/weigh.js'
 
+/** A clock that is there as soon as somebody waits for it. */
+function clock () {
+  let ms = 0
+  return { now: () => ms, sleep: async more => { ms += more } }
+}
+
 /** A client on land where `solid(x, y, z)` says what is there. */
 function clientOn (solid, at) {
   const sent = []
@@ -34,7 +40,7 @@ test('an elytra carries a player far for the height it takes', () => {
 
 test('a flight ends before the hill, not in it', async () => {
   const hill = clientOn((x, y, z) => y < 0 || z >= 12, { x: 0.5, y: 30, z: 0.5 })
-  await fly(hill, 0, 4000)
+  await fly(hill, 0, 4000, clock())
   assert.ok(hill.at.z <= 11.7, `${hill.at.z}`)
   assert.ok(hill.sent.every(p => !p.onGround))
 })
@@ -47,7 +53,7 @@ test('a flier the server puts back goes on from there', async () => {
     soar.call(this, p, onGround)
     if (!back && p.z > 5) { back = this.sent.length; this.at = { x: 0.5, y: 60, z: 0.5 } }
   }
-  await fly(sky, 0, 2500)
+  await fly(sky, 0, 2500, clock())
   const next = sky.sent[back]
   assert.ok(next.z < 1 && next.y > 59, JSON.stringify(next))
 })
@@ -55,7 +61,7 @@ test('a flier the server puts back goes on from there', async () => {
 test('on foot a player steps up one block and never stands in one', async () => {
   const solid = (x, y, z) => y < (z >= 3 ? 1 : 0)
   const walker = clientOn(solid, { x: 0.5, y: 0, z: 0.5 })
-  await roam(walker, 0, 1800, () => 0)
+  await roam(walker, 0, 1800, () => 0, clock())
   assert.equal(walker.at.y, 1)
   assert.ok(walker.at.z > 4)
   for (const p of walker.sent) for (const dz of [-0.3, 0.3]) assert.ok(open(walker, p.x, p.y + 0.01, p.z + dz), JSON.stringify(p))
@@ -69,7 +75,7 @@ test('a walker who died goes on from the spawn', async () => {
     soar.call(this, p, onGround)
     if (!died && this.sent.length === 10) { died = 10; this.at = { x: 100.5, y: 0, z: 0.5 } }
   }
-  await roam(walker, 0, 1000, () => 0)
+  await roam(walker, 0, 1000, () => 0, clock())
   assert.ok(walker.sent.slice(died).every(p => p.x > 100), JSON.stringify(walker.sent[died]))
 })
 

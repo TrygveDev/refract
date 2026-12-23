@@ -3,6 +3,8 @@ import { setTimeout as sleep } from 'node:timers/promises'
 import { glide } from './glide.js'
 
 const TICK = 50
+/** The time and how to wait. A test has one of its own, which no busy machine holds up. */
+const CLOCK = { now: Date.now, sleep }
 // What a player walks and flies through.
 const OPEN = /air$|water|lava|grass$|fern|flower|tulip|dandelion|poppy|orchid|allium|bluet|daisy|cornflower|lily_of|sapling|vine|lichen|seagrass|kelp|bush|roots|sprouts|torch|petals|litter|mushroom$|sugar_cane|_portal|fire$|snow$|sign|banner|cobweb|sculk_vein|eyeblossom|propagule/
 
@@ -29,7 +31,7 @@ const moved = (client, at) => {
  * Flies from where the player is, in the air, toward `yaw`, until something is in the way, the land isn't there yet for
  * two seconds, or `ms` are over. Returns how far it went.
  */
-export async function fly (client, yaw, ms) {
+export async function fly (client, yaw, ms, clock = CLOCK) {
   const from = client.position()
   let at = from
   let motion = { x: 0, y: -0.1, z: 0 }
@@ -37,8 +39,8 @@ export async function fly (client, yaw, ms) {
   client.write('entity_action', { entityId: client.selfId(), actionId: 'start_fall_flying', jumpBoost: 0 })
   client.inAir(true)
   try {
-    const start = Date.now()
-    for (let n = 1; Date.now() - start < ms && waited < 40; n++) {
+    const start = clock.now()
+    for (let n = 1; clock.now() - start < ms && waited < 40; n++) {
       client.alive()
       const put = moved(client, at)
       if (put) { at = put; motion = { x: 0, y: -0.1, z: 0 } }
@@ -50,29 +52,29 @@ export async function fly (client, yaw, ms) {
       if (clear === false && client.block({ x: Math.floor(to.x), y: Math.floor(to.y), z: Math.floor(to.z) })) break
       if (clear) { motion = next; at = to; waited = 0 } else waited++
       client.soar({ ...at, yaw, pitch })
-      await sleep(Math.max(0, start + n * TICK - Date.now()))
+      await clock.sleep(Math.max(0, start + n * TICK - clock.now()))
     }
   } finally { client.inAir(false) }
   return Math.hypot(at.x - from.x, at.z - from.z)
 }
 
 /** Walks over land toward `yaw` for `ms`, jumping up steps of one block and turning at what is higher. Returns how far it got. */
-export async function roam (client, yaw, ms, random = Math.random) {
+export async function roam (client, yaw, ms, random = Math.random, clock = CLOCK) {
   const from = client.position()
   if (client.roam) await client.roam(yaw, ms, random)
-  else await onFoot(client, yaw, ms, random)
+  else await onFoot(client, yaw, ms, random, clock)
   const p = client.position()
   return Math.hypot(p.x - from.x, p.z - from.z)
 }
 
 /** The same for a driver without a physics engine: full blocks only, gravity and jumps as the game has them. */
-async function onFoot (client, yaw, ms, random) {
+async function onFoot (client, yaw, ms, random, clock) {
   let at = client.position()
   let fall = 0
-  const start = Date.now()
+  const start = clock.now()
   client.inAir(true)
   try {
-    for (let n = 1; Date.now() - start < ms; n++) {
+    for (let n = 1; clock.now() - start < ms; n++) {
       client.alive()
       const put = moved(client, at)
       if (put) { at = put; fall = 0 }
@@ -92,7 +94,7 @@ async function onFoot (client, yaw, ms, random) {
       }
       at = next
       client.soar({ ...at, yaw, pitch: 0 }, stands(client, at))
-      await sleep(Math.max(0, start + n * TICK - Date.now()))
+      await clock.sleep(Math.max(0, start + n * TICK - clock.now()))
     }
     // Not left hanging in the air.
     for (let n = 0; n < 60 && !stands(client, at); n++) {
@@ -100,7 +102,7 @@ async function onFoot (client, yaw, ms, random) {
       at = fits(client, down) ? down : { ...at, y: Math.floor(at.y + 0.001) }
       fall = (fall - 0.08) * 0.98
       client.soar({ ...at, yaw, pitch: 0 }, stands(client, at))
-      await sleep(TICK)
+      await clock.sleep(TICK)
     }
   } finally { client.inAir(false) }
 }
