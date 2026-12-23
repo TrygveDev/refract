@@ -44,7 +44,7 @@ export default {
         for (const [k, v] of Object.entries(props)) if (!await server.hasBlock(pos, `${block}[${k}=${v}]`)) wrong.push(k)
         return ctx.problem(`${when}: the server has no ${text} at ${spot(pos)}${wrong.length < Object.keys(props).length ? `, but one with another ${wrong.join(' and ')}` : ''}`)
       }
-      // The rest is as the server has it: a string put back in the middle ties itself to one side only, in Mojang's own game as well.
+      // The rest is as the server has it: the string beside one put back in the middle may stay untied to it.
       const all = { ...props }
       for (const side of block === 'tripwire' ? SIDES : []) all[side] ??= String(await server.hasBlock(pos, `tripwire[${side}=true]`))
       const state = wanted(block, all)
