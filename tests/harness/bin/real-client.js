@@ -122,8 +122,21 @@ async function session ({ installed, version, kind, options = {}, scenarios, out
     // Another player may have been there. What is said of the client begins here.
     const before = server.lines.length
     log(`starting the client on ${installed.java.name}`)
-    // The client gives up on a silent server after 30 seconds, so the gate opens before that.
-    const open = async () => { await client.waitFor(LOADED, 25000).catch(() => {}); await sleep(1000) }
+    // The client gives up on a silent server after 30 seconds, and one that is let in before it has loaded crashes or can't be
+    // asked anything. So on a machine that takes longer it starts again: the second time its files are at hand.
+    const open = async () => {
+      while (!await client.waitFor(LOADED, 25000).then(() => true, () => false)) {
+        if (!client.alive() || report.starts > 2) return
+        log('the game has not loaded after 25 s, so it starts again before it is let in')
+        starting = true
+        await client.proc.stop(5000)
+        gate.hangUp()
+        start()
+        starting = false
+        await client.waitFor(/Connecting to /, 60000).catch(() => {})
+      }
+      await sleep(1000)
+    }
     gate = await startGate({ port: port + 1, to, latencyMs, open, losePacks: pack?.answer === 'broken' })
     // 1.8.7 to 1.8.9 crash on their first server pack if this folder is missing (docs/dev/LEGACY_TEXTURES.md).
     const game = path.join(work, `client-${kind}`, 'game')
@@ -140,7 +153,12 @@ async function session ({ installed, version, kind, options = {}, scenarios, out
     }
     if (usesList) writeList()
     const byHand = pack?.answer === 'by-hand' ? await putInByHand({ version, port, game }) : {}
-    client = startClient(installed, { display, dir: path.join(work, `client-${kind}`), logFile: clientLog, name, server: { host: '127.0.0.1', port: gate.port }, account: account?.client, options: { ...options, ...byHand }, sounds: Boolean(ears) })
+    let starting = false
+    const start = () => {
+      report.starts = (report.starts ?? 0) + 1
+      client = startClient(installed, { display, dir: path.join(work, `client-${kind}`), logFile: clientLog, name, server: { host: '127.0.0.1', port: gate.port }, account: account?.client, options: { ...options, ...byHand }, sounds: Boolean(ears) })
+    }
+    start()
     await client.joinByMenu()
     const picture = (name) => { display.shot(path.join(out, 'shots', name)); report.shots.push(name) }
     let questions = 0
@@ -152,9 +170,7 @@ async function session ({ installed, version, kind, options = {}, scenarios, out
       loadedAt = client.lines.findIndex((l, i) => i >= from && LOADED.test(l)) + 1
     }
     const reply = async (thinksMs = 2000) => {
-      // On a slow machine the question comes while the game still loads what it starts with. Nobody can answer it under that
-      // screen, and the end of that loading would look like a yes that arrived.
-      await client.waitFor(LOADED, 60000).catch(() => { throw new Error('the game had not loaded its own things a minute after the server asked') })
+      // Nobody can answer under the screen the game loads its own things behind, which goes away slowly on a slow machine.
       await within(10000, () => !loading(meanOf(display.part(2, 2, 8, 8))))
       await sleep(thinksMs)
       client.focus()
@@ -194,7 +210,7 @@ async function session ({ installed, version, kind, options = {}, scenarios, out
     let since = { client: 0, server: 0 }
     const gaveUp = () => client.lines.slice(since.client).find(l => REFUSED.test(l)) ?? server.lines.slice(since.server).find(l => left.test(l))
     while (!server.lines.some(l => joined.test(l))) {
-      if (!client.alive()) throw new Error('the client ended before it joined')
+      if (!client.alive() && !starting) throw new Error('the client ended before it joined')
       if (gaveUp()) throw new Error(`the client did not get in: ${gaveUp().slice(0, 400)}`)
       if (Date.now() - began > 300000) throw new Error('the client did not join within 5 minutes')
       await sleep(200)
