@@ -12,7 +12,7 @@ import calcite.{AbiError, AsyncOp, CAP_FILES, CAP_NET_HTTP, CAP_PERSISTENCE, Con
 import kept.{keep_as, kept_as}
 import calcite.kit.{FileOp, PackSource, Request, TaskOn, cancel_task, compound, file, from_bytes, http, input, publish_pack, recall, remember, result, schedule, to_bytes, u64_le}
 import refract.settings.{Settings}
-import refract.steps.s777_778.packs.{ready_message, setting_for}
+import refract.steps.s777_778.packs.{BEING_MADE, MADE_WITHIN, ready_message, setting_for}
 import refract.textures.looks.{Pack, pack_for, packs}
 import refract.textures.making
 import refract.textures.making.{Answer, Ask, FOLDER, Host, path_of}
@@ -24,8 +24,6 @@ import theirs.{handle_of, say}
 
 /// The message of a connection whose client waits for its pack: `blocks` and `theirs` have the numbers before it.
 pub const WAITS: u64 = 5
-/// How many ticks it waits at most: 10 seconds.
-const PATIENCE: i64 = 200
 /// Where those that wait are remembered: the connection, its pack, and the tick it came. One that was let in without its pack
 /// is told when it is there, and has `LET_IN` for the tick.
 const WAITING: str = "textures waiting"
@@ -159,9 +157,14 @@ fn range(part: Part) -> String {
     return "bytes={part.from}-{part.from + part.len - 1usize}"
 }
 
+// Whether the settings want any pack. If not, `start` makes none, and none is coming.
+fn wanted(settings: Settings) -> bool {
+    return settings.flag("newer_textures") or settings.flag("newer_textures_1_8")
+}
+
 /// Has the packs made and served, if the settings want them and the host can do its part.
 pub fn start(g: GlobalCtx, settings: Settings) ! AbiError {
-    if not settings.flag("newer_textures") and not settings.flag("newer_textures_1_8") {
+    if not wanted(settings) {
         return
     }
     var s = try server(g)
@@ -216,13 +219,15 @@ pub fn asked(g: GlobalCtx) ! AbiError {
     let s = try server(g)
     let at = s.all[..].position(|p| p.protocols.contains(protocol)) else return
     var all = waiting(g)
-    // It asks with each batch of chunks.
+    // It asks again after another `login`.
     if not all.any(|w| w.connection == connection) {
         all.push(Waiting { connection: connection, pack: at, since: try g.server_tick() })
         if not keep_as(g, String(WAITING), written(all)) {
             say(g, connection, ready_message(String()))
             return
         }
+        // Without a word within a second the client is let in.
+        if let Coming = making.stands(s, at) { say(g, connection, ready_message(String(BEING_MADE))) }
     }
     answer(g, s)
 }
@@ -278,7 +283,7 @@ fn answer(g: GlobalCtx, s: Server) {
                 say(g, one.connection, ready_message(url))
             },
             Coming => {
-                if one.since == LET_IN or (now - one.since < PATIENCE and now >= one.since) {
+                if one.since == LET_IN or (now - one.since < MADE_WITHIN and now >= one.since) {
                     left.push(one)
                 } else {
                     say(g, one.connection, ready_message(String()))
@@ -323,7 +328,7 @@ pub fn find(net: NetCtx, connection: Connection, protocol: i32, settings: mut Se
         },
         err(e) => e,
     }
-    settings.pack_coming = e.code == STATUS_NOT_FOUND
+    settings.pack_coming = e.code == STATUS_NOT_FOUND and wanted(settings)
     if e.code == STATUS_DENIED and settings.flag(setting_for(protocol)) {
         if let err(_) = net.log(LOG_LEVEL_WARN, "A player gets no newer textures: Calcite can't tell at which address their game reached it. Behind a proxy, set plugin-resource-pack-url in calcite.properties") { return }
     }
@@ -335,6 +340,13 @@ fn who_waits_is_read_back() {
     let back = read_waiting(written(all))
     assert(back.len() == 2usize and back[0].connection == 1 << 60 and back[0].pack == 29usize and back[0].since == -4 and back[1].since == 1 << 40)
     assert(read_waiting([]).is_empty())
+}
+
+@test
+fn no_pack_is_coming_to_a_server_that_wants_none() {
+    assert(wanted(Settings.defaults()) and wanted(Settings.read(String("newer_textures = false\nnewer_textures_1_8 = true"))))
+    // The message of 1.8 alone is no reason to make one: `start` doesn't, so no player may wait for it.
+    assert(not wanted(Settings.read(String("newer_textures = false\nnewer_textures_1_8_message = true"))))
 }
 
 @test

@@ -881,6 +881,7 @@ with the thirteen stages from `storage` on.
 | `one-click` | The player clicks once on seven small blocks, such as a lantern by hand and with a pickaxe, amethyst, a rod, a candle and bamboo, and stands still. Each is gone on both sides when the server's own time for it is up, no more than 0.6 s later. One the client breaks at that click and the server needs over 1.5 s for is in sight again within 0.6 s. Then three lanterns with a pickaxe, three turtle eggs and three candles, a quarter of a second apart: all go, and none the client has broken is in sight again. Last the button is held at a copper chest, with a golden axe and so much haste that a chest breaks at one click: the client may break it three times at most, and digs at its own speed afterwards. Mojang's own client plays `tests/harness/scenes/one-click.json`, and `button-held.json` for that chest. |
 | `block-looks` | Only with `--packs`, and on versions whose pack has blocks. Every state that has its own look, and every real one that lends its own, reaches the client in a chunk as the pack expects. One block for each kind of borrowed state is placed by the player, shows its look, and is gone on both sides within four seconds of the dig the client thinks it takes. Up to 1.18.2 a block the client changed by itself, beside one it placed, is put right. |
 | `block-displays` | Only with `--packs`, on 1.14 and newer. One block of each kind that is shown by displays: as many displays as can be seen from the front, from above and from behind, none once it is dug, none from 100 blocks away, and all again after the way back and after a visit to the Nether. A floor of 2,304 such blocks gets at most 1,024 displays or 512 armor stands, and at least nine tenths of them. |
+| `tripwire` | The player puts up two hooks and three pieces of string, walks into it and out on the other side, cuts it with shears, puts it up again and tears it by hand. The server has it as in the game: the hooks are pulled by the player and by the torn string, not by the shears. The client shows each state as the pack expects, and never one that is a newer block to it. With `--packs`, where a shelf mushroom has its look, the player also places one, clicks it with a block in hand, digs it, and walks through where it hangs at the feet and at the head, without being put back. |
 | `stand` | The player walks over fifteen blocks in the floor and into twenty-one in the way, each one a kind the client may have another shape for, with that client's own boxes, and climbs a ladder. The server never puts them back. |
 | `walk-through` | The player walks, runs and jumps through what an older game has nothing small and solid for: a lantern, candles, amethyst, a rod, bamboo and a sign on a wall, alone, hanging, in a row, in a narrow passage and under a low ceiling. The server doesn't put them back, but for once under the ceiling, and has them where the client does afterwards. 1.8.9, 1.9.4, 1.12.2, 1.13.2, 1.14.4, 1.15.2, 1.16.5, 1.18.2, 1.19.4, 1.20.1 and 1.21.11 pass it and `stand` (run 51186063751), and six of them with 100 ms there and back (51186069182). The bot for 26.1 and newer knows no walls and skips both. Mojang's own 1.8.9, 1.12.2, 1.14.4 and 1.16.5 play `tests/harness/scenes/small-blocks.json`. |
 | `steer-through` | The same on what the player steers, from 1.9 on: a horse, a camel and a pig go over a lantern, candles and amethyst and around what hangs or stands higher, and a boat goes around a lantern over the water. The server doesn't put them back, but for once where there is no room on top of the block, and has them where the client does afterwards. A game that has the block itself is left out, because the bot rides through everything. |
@@ -1535,6 +1536,84 @@ bit leaves holes behind that nothing else fits in. The player gets 160 new chunk
 made without the room it needs: use `Writer.room` for it.
 The same walk says what a chunk takes: at most 234,000 turns up to 1.15.2 and 49,000 from 1.16 on, with a limit a little above. With many
 players on a server most of the time goes there ([how to write such a loop](STEPS.md#what-comes-many-times)).
+
+## An evening with many players
+
+`evening.js` answers what many older players cost a server: its memory, its processor time and Refract's part of every tick. It starts a
+server with a world the game made and a village in it. Players of the versions people use build and dig, open chests, fight a zombie, walk
+and fly over new land, go to the Nether, leave and come back, all with ordinary packets. They look at little of what they are sent, so this
+is no test of what a player sees: that is what the [survival suite](#survival-gameplay) is for.
+
+```sh
+node tests/harness/bin/evening.js --task <name> --players 7 --minutes 4 --stay 90 --rest 15             # does the tool itself still work
+node tests/harness/bin/evening.js --task <name> --players 20 --minutes 4                                # what older players cost
+node tests/harness/bin/evening.js --task <name> --players 20 --minutes 4 --clients 26.4.1 --no-plugin   # the same evening without Refract
+```
+
+**Numbers come from GitHub's machines**, never from a computer somebody works on. Several programs go in one run, each on a machine of its
+own, and an evening of 4 minutes is done in ten:
+
+```sh
+evening="evening.js --players 20 --minutes 4"
+gh workflow run real-client.yml --ref <branch> -f versions=none -f bots="$evening;$evening --perf 60;$evening --clients 26.4.1 --no-plugin"
+node tests/harness/bin/wait.js <run>
+```
+
+The players run on the same machine as the server, which has 4 processors, so they slow it down as well. The report says how long each of
+the server's threads ran and how long it waited for a processor, for each tick. Don't take the numbers for those of a server of your own.
+
+**GitHub's machines are not alike**: the same code took a third more on one than on another. So whether a change helps is only seen on one
+machine. `evening-pair.js` plays with two builds in turn, before, after, after, before. A build is a file, or the number of a run whose build it fetches:
+
+```sh
+gh workflow run real-client.yml --ref <branch> -f versions=none -f bots="evening-pair.js --before <run> --after <run>"
+```
+
+| Option | What it is for |
+|---|---|
+| `--perf 60` | Looks for so many seconds at what the server spends its time on, with Linux's `perf`: `perf.txt` in the run's file has the share of every function. |
+| `--steady 8` | Fails with `KEEPS GROWING`, the limit and by how much it was passed, if the server has over 8 MiB more for each player in the last quarter than in the second. [Every night does it](#the-two-evenings-of-every-night). [What makes a player's heap grow](CALCITE_LIMITS.md#what-the-host-controls). |
+| `--town` | Not the usual evening: everybody takes the pack with the newer textures and runs through a town of newer blocks. From 1.14 on the nearest of them have displays or armor stands over their stand-ins. |
+| `--at-once` | Everybody joins in the same second, as after a restart. |
+| `--record` | Keeps what the server sent the first 26.4.1 player, for `weigh.js` and `xlate`. Such a file has the game's world, registries and recipes in it: never put it in the repository or in an artifact. |
+| `--weigh` | Sends that through the translator for each older version, in a heap like the one Calcite gives a player: what the heap holds, how long a packet takes, and which were the largest and the dearest. `weigh.js` does the same with a file you kept. Without `--record`, and always on GitHub, the recording lies in a temporary folder outside the one that is uploaded, and goes when the program ends. |
+| `--crowd 18` | With `--weigh`: among so many players who get each packet in turn, so that little is still in the processor's cache. With `--perf` also function by function. |
+| `--count 1.8.9` | With `--weigh`: the instructions of each function, counted by valgrind, which are the same every time. |
+
+### The two evenings of every night
+
+The nightly plays two evenings of four minutes with `--steady 8`, each on a machine of its own for five and a half minutes: 20 players of the seven versions as usual, and four on
+1.16.5, 1.19.3, 1.19.4 and 1.20.1 with `--town`. The line that begins with `KEEPS GROWING` says what was passed. To see the same on this computer:
+
+```sh
+node tests/harness/bin/evening.js --task <name> --players 4 --clients 1.16.5,1.19.3,1.19.4,1.20.1 --town --minutes 4 --rest 10 --steady 8
+```
+
+**It is steady on GitHub's machines.** Five evenings of 20 grew by 0.2 to 2.0 MiB a player and four towns by 0.8 to 1.3 (runs 51319223476 and 51321493328, on five kinds of
+processor), and 47 evenings of 20 before them by 2.4 at most. A build from before [#535](https://github.com/TrygveDev/refract/pull/535), whose heaps grew without end, fails in the town
+with 14.8, and had 10 to 12 with 20 players after three minutes.
+A usual evening with fewer than 20 players is no use for it: the land they load is still 11 to 16 MiB a player in that time.
+
+### What older players cost
+
+*Measured* on 23 December 2026 on GitHub's machines with 4 processors, the players on the same machine. Everybody builds, digs, fights and flies
+over new land all the time, which is more than on most evenings. A tick has 50 ms.
+
+| Who plays | The server's memory | A tick | Refract in it | Run |
+|---|---|---|---|---|
+| 20 of seven versions, 1.8.9 to 26.4.1 | 1.0 GB, level | 62 to 63 ms | 10 to 11 ms | 51321493328, two evenings |
+| 20 on 26.4.1 without Refract | 0.9 GB | 45 ms | | 51319223476 |
+| 50 of seven versions | 1.1 GB, level | 192 ms | 53 ms | 51321493328 |
+| 50 on 26.4.1 without Refract | 1.1 GB, level | 96 ms | | 51252768981, on a faster machine |
+| 20 on 1.16.5 to 1.20.1 in a town of displays and armor stands | 0.54 GB, level | 18 ms | 5.7 ms | 51252742885, before #560 |
+
+- **Memory**: a player's heap takes 6 MiB on 1.8.9, 1.12.2 and 1.16.5, 5 on 1.20.1, 4 on 1.21.1 and 3 on 1.21.8 (`--weigh`, run 51321493328). It was 14 to 6 before
+  [#560](https://github.com/TrygveDev/refract/pull/560). All of it is given back when they leave.
+- **Time**: about half a millisecond of each tick for a player when 20 play, most of it for chunks, and 0.7 to 1.1 ms with 50. A machine like this one is nearly full with 20 such players
+  without Refract too. The builds of runs 51193492609 (22 December, 23:05 UTC) and 51319223476 (23 December, 11:19) in turn on the same machine (`evening-pair.js`, run 51319556361): 23.1 and 11.1 ms of a tick on one,
+  17.9 and 10.3 on another.
+- **More than 20 ms in one call** costs a player the connection. It happened 13 times in 86 evenings with 268 million calls
+  ([what is known](ROADMAP.md#remaining-work)).
 
 ## The meaning of every field
 
