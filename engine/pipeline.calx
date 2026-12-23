@@ -1524,7 +1524,11 @@ impl Translator {
             }
         }
         if let watch = routes.value.pours {
-            if id == watch.done { out.looks.extend(self.poured.through(body)) }
+            if id == watch.done {
+                let answer = watch.answered(mut self.poured, self.hands, body)
+                self.send_all(answer.client, mut out)
+                out.looks.extend(answer.looks)
+            }
         }
         let digs = routes.value.dig_speeds else {
             self.deliver_named(entry, id, body, mut out)

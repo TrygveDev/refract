@@ -12,8 +12,10 @@ import wire.{Reader, Writer}
 
 const SERVER: i32 = 779
 
-/// The first protocol that takes back by itself what the server didn't do.
+/// The first protocol that takes back by itself what the server didn't do to a block, and the first whose items reach as far as the
+/// server says.
 const TAKES_BACK_FROM: i32 = 759
+const REACHES_ALIKE_FROM: i32 = 766
 
 /// The items of 26.4, for what is no bucket: 1 is stone.
 const STONE: i32 = 1
@@ -29,6 +31,8 @@ fn id_of(protocol: i32, bound: Bound, packet: str) -> i32 {
 struct Player {
     client: i32
     t: Translator
+    /// What the client got with the server's last answer.
+    here: List<String> = []
 }
 
 impl Player {
@@ -99,28 +103,42 @@ impl Player {
     fn through(mut self, sequence: i32) -> List<(f32, f32)> {
         var w = Writer.new()
         w.varint(sequence)
-        return self.server("acknowledge_player_digging", w).looks.map(|l| (l.yaw, l.pitch))
+        let out = self.server("acknowledge_player_digging", w)
+        let names = packet_names(self.client, State.Play, Bound.Clientbound)
+        self.here = out.to_client.map(|p| names[usize.wrap(p.id)].copy()).filter(|n| n != "transaction")
+        return out.looks.map(|l| (l.yaw, l.pitch))
     }
 }
 
 @test
-fn the_blocks_are_told_again_after_a_bucket_on_every_version_that_needs_it() ! Error {
+fn a_bucket_is_given_back_on_every_version_that_needs_it() ! Error {
     for client in protocols() {
         if client > 767 { continue }
         var p = try Player.new(client)
         for bucket in POURED {
             p.give(0, bucket)
             let first = try p.uses(0, 90.0f32, 60.0f32)
-            if client >= TAKES_BACK_FROM {
-                assert(p.through(first).is_empty(), "{client}")
+            if client >= REACHES_ALIKE_FROM {
+                assert(p.through(first).is_empty() and p.here.iter().all(|n| n != "set_slot"), "{client}: {p.here}")
                 break
+            }
+            if client >= TAKES_BACK_FROM {
+                // It takes the block back by itself, but not the bucket.
+                assert(p.through(first).is_empty() and p.here.contains(String("set_slot")), "{client}: {p.here}")
+                continue
             }
             assert(p.through(first - 1).is_empty(), "{client}")
             assert(p.through(first) == [(90.0f32, 60.0f32)], "{client}: {bucket}")
-            assert(p.through(first).is_empty(), "{client}")
+            assert(p.here == ["set_slot"], "{client}: {p.here}")
+            assert(p.through(first).is_empty() and p.here.is_empty(), "{client}")
+            // The server has let the player: it has put something else in the hand.
+            let poured = try p.uses(0, 90.0f32, 60.0f32)
+            p.give(0, STONE)
+            assert(p.through(poured) == [(90.0f32, 60.0f32)] and p.here.is_empty(), "{client}: {p.here}")
         }
         if client >= TAKES_BACK_FROM { continue }
         // Two before the server has answered, and one from the other hand.
+        p.give(0, POURED[0])
         _ = try p.uses(0, 10.0f32, 20.0f32)
         let second = try p.uses(0, 30.0f32, 40.0f32)
         assert(p.through(second) == [(10.0f32, 20.0f32), (30.0f32, 40.0f32)], "{client}")
@@ -130,7 +148,7 @@ fn the_blocks_are_told_again_after_a_bucket_on_every_version_that_needs_it() ! E
         if client >= 107 {
             p.give(40, POURED[1])
             let other = try p.uses(1, 10.0f32, 20.0f32)
-            assert(p.through(other) == [(10.0f32, 20.0f32)], "{client}")
+            assert(p.through(other) == [(10.0f32, 20.0f32)] and p.here == ["set_slot"], "{client}: {p.here}")
         }
     }
 }
@@ -139,7 +157,7 @@ fn the_blocks_are_told_again_after_a_bucket_on_every_version_that_needs_it() ! E
 fn nothing_else_is_a_bucket_to_the_client() {
     let maps = load()
     for client in protocols() {
-        if client >= TAKES_BACK_FROM { continue }
+        if client >= REACHES_ALIKE_FROM { continue }
         let down = maps.chain(SERVER, client)!
         let buckets = POURED.map(|item| maps.trace(down, Registry.Item, item)!)
         for item in 0..ITEMS {
