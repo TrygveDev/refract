@@ -1,0 +1,356 @@
+/// Counts what each step of making the packs costs, for every version, on a pretend server with Minecraft's own client:
+///
+/// ```sh
+/// calx build --release --fuel steps.calx -o steps
+/// steps <client.jar>
+/// ```
+module steps
+
+import refract.textures.gathering
+import refract.textures.joined.{Own, whole_of}
+import refract.textures.joining
+import refract.textures.looking
+import refract.textures.looks.{Looks, Pack, packs}
+import refract.textures.making
+import refract.textures.recipe.{Changed, Taken, recipe}
+import refract.textures.sounds.{newer_for}
+import std.bytes.{hex}
+import std.env.{args}
+import std.fs.{read}
+import std.hash.{sha1}
+import std.time.{ThreadClock}
+import std.zip.{Writer as Zipping, Zip}
+
+extern "C" fn cx_fuel_set(fuel: i64)
+extern "C" fn cx_fuel_left() -> i64
+
+const TURNS: i64 = 1000000000000
+
+struct Cost {
+    part: str
+    step: u32
+    of: String
+    turns: usize
+    nanos: u64
+    given: usize
+    gave: usize
+    kept: usize
+}
+
+struct Disk {
+    files: Map<String, List<u8>> = Map<String, List<u8>>()
+    costs: List<Cost> = List<Cost>()
+    of: String = String()
+    ticks: usize = 0
+}
+
+impl Disk {
+    fn names(self, folder: String) -> List<u8> {
+        var out = List<String>()
+        for (path, _) in self.files { if path.starts_with("{folder}/") { out.push(path[folder.len() + 1..]) } }
+        return out.join("\n").to_bytes()
+    }
+
+    fn write(mut self, path: String, bytes: own List<u8>) { self.files.insert(path.copy(), bytes) }
+
+    fn append(mut self, path: String, bytes: List<u8>) {
+        let there = mut self.files.find(path) else panic("{path} isn't there")
+        there.extend(bytes)
+    }
+}
+
+struct Timer { from: ThreadClock }
+
+fn begin() -> Timer {
+    unsafe { cx_fuel_set(TURNS) }
+    return Timer { from: unsafe { ThreadClock.now() } }
+}
+
+fn end(t: Timer) -> (usize, u64) {
+    let left = unsafe { cx_fuel_left() }
+    return (usize.wrap(TURNS - left), unsafe { ThreadClock.now() }.nanos_since(t.from))
+}
+
+// Refract's own packs.
+struct Making {
+    disk: Disk
+    jar: List<u8>
+    all: List<Pack>
+    kept: List<u64> = List<u64>()
+    asked: List<(making.Ask, u32)> = List<(making.Ask, u32)>()
+    ready: bool = false
+}
+
+impl making.Host for Making {
+    fn keeps(self) -> bool { return true }
+    fn recall(self) -> List<u64> { return self.kept.copy() }
+    fn remember(mut self, numbers: List<u64>) { self.kept = numbers.copy() }
+    fn ask(mut self, what: own making.Ask, number: u32) ! Error { self.asked.push((what, number)) }
+    fn withdraw(mut self, pack: usize) { panic("pack {pack} came out wrong") }
+    fn say(mut self, line: String) { print("{line}\n") }
+    fn warn(mut self, line: String) { panic(line) }
+    fn rest(mut self) { self.ready = true }
+    fn done(mut self) { self.ready = true }
+    fn packs(self) -> usize { return self.all.len() }
+    fn sha1(self, pack: usize) -> String { return self.all[pack].sha1.copy() }
+    fn parts(self) -> usize { return recipe().parts.len() }
+    fn take(self, part: usize, body: List<u8>) -> Taken ! Error { return try recipe().take(part, body) }
+    fn change(self, from: usize, room: usize, originals: List<u8>) -> Changed ! Error { return try recipe().change(from, room, originals) }
+}
+
+fn make(h: mut Making) {
+    making.start(mut h)
+    while not h.asked.is_empty() {
+        h.disk.ticks += 1
+        let asked = h.asked.copy()
+        h.asked = []
+        for (what, number) in asked {
+            var a = making.Answer { ok: true }
+            match what {
+                List => a.data = h.disk.names(String("textures")),
+                Read(path) => a.data = h.disk.files[path].copy(),
+                Write(path, bytes) => h.disk.write(path, bytes.copy()),
+                Append(path, bytes) => h.disk.append(path, bytes),
+                Delete(path) => _ = h.disk.files.remove(path),
+                Fetch(part) => {
+                    let p = recipe().parts[part].copy()
+                    a.status = 206
+                    a.data = h.jar[p.from..p.from + p.len].copy()
+                },
+                Serve(pack) => a.sha1 = hex(sha1(h.disk.files["textures/{packs()[pack].sha1}.zip"])),
+            }
+            let given = a.data.len()
+            let t = begin()
+            assert(making.took(mut h, number, a))
+            let (turns, nanos) = end(t)
+            var gave = 0usize
+            for (after, _) in h.asked { gave += match after { Write(_, b) => b.len(), Append(_, b) => b.len(), _ => 0 } }
+            h.disk.costs.push(Cost { part: "making", step: (number >> 18) & 7, of: String("all"), turns: turns, nanos: nanos, given: given, gave: gave, kept: 0 })
+        }
+    }
+}
+
+// An owner's pack, looked into.
+struct Looking {
+    disk: Disk
+    theirs: List<u8>
+    blocks: List<String>
+    keeps: Map<String, List<u8>> = Map<String, List<u8>>()
+    asked: List<(looking.Ask, u32)> = List<(looking.Ask, u32)>()
+    kept: usize = 0
+    told: List<u8> = List<u8>()
+    joined: Own? = none
+    log: List<String> = List<String>()
+}
+
+impl looking.Host for Looking {
+    fn recall(self, name: String) -> List<u8> { return self.keeps.find(name)?.copy() ?? [] }
+    fn remember(mut self, name: String, what: List<u8>) {
+        self.kept = self.kept.max(what.len())
+        self.keeps.insert(name.copy(), what.copy())
+    }
+    fn ask(mut self, what: own looking.Ask, number: u32) ! String { self.asked.push((what, number)) }
+    fn tell(mut self, connection: u64, what: List<u8>) { self.told = what.copy() }
+    fn say(mut self, line: String) { self.log.push(line.copy()) }
+    fn warn(mut self, line: String) { panic(line) }
+    fn watch(mut self, on: bool) { return }
+    // The server's names aren't known here. Any block of the pack's does.
+    fn names(self, first: i32, count: i32, step: i32) -> List<String> { return [self.blocks[usize.wrap(first) % self.blocks.len()].copy()] }
+    fn bases(self, looks: Looks) -> List<String> {
+        let names = ["diamond_hoe", "diamond_axe", "diamond_pickaxe", "iron_sword", "stone_sword", "bow", "shears", "flint_and_steel"]
+        var out = List<String>()
+        for i in 0usize..looks.worn.len() { out.push(String(names[i % names.len()])) }
+        return out
+    }
+    fn join(mut self, url: String, protocol: i32, theirs: Own) { self.joined = some(theirs.copy()) }
+}
+
+const URL: str = "http://a/b.zip"
+
+fn look(h: mut Looking, protocol: i32) {
+    looking.wanted(mut h, String(URL), protocol, some(1), 0)
+    while not h.asked.is_empty() {
+        h.disk.ticks += 1
+        let asked = h.asked.copy()
+        h.asked = []
+        for (what, number) in asked {
+            var a = looking.Answer { ok: true }
+            match what {
+                Read(path) => a.data = h.disk.files[path].copy(),
+                Write(path, bytes) => h.disk.write(path, bytes.copy()),
+                End(_, len) => {
+                    a.status = 206
+                    a.whole = h.theirs.len()
+                    a.data = h.theirs[h.theirs.len() - h.theirs.len().min(len)..].copy()
+                },
+                Fetch(_, from, to) => {
+                    a.status = 206
+                    a.whole = h.theirs.len()
+                    a.data = h.theirs[from..to].copy()
+                },
+            }
+            let given = a.data.len()
+            h.kept = 0
+            let t = begin()
+            assert(looking.took(mut h, number, a))
+            let (turns, nanos) = end(t)
+            var gave = 0usize
+            for (after, _) in h.asked { gave += match after { Write(_, b) => b.len(), _ => 0 } }
+            h.disk.costs.push(Cost { part: "looking", step: (number >> 20) & 0xF, of: h.disk.of.copy(), turns: turns, nanos: nanos, given: given, gave: gave, kept: h.kept })
+        }
+    }
+}
+
+// Both packs in one, and the packs with sounds.
+struct Joining {
+    disk: Disk
+    theirs: List<u8>
+    keeps: List<u8> = List<u8>()
+    asked: List<(joining.Ask, u32)> = List<(joining.Ask, u32)>()
+    served: List<String> = List<String>()
+    log: List<String> = List<String>()
+}
+
+impl joining.Host for Joining {
+    fn recall(self) -> List<u8> { return self.keeps.copy() }
+    fn remember(mut self, what: List<u8>) { self.keeps = what.copy() }
+    fn ask(mut self, what: own joining.Ask, number: u32) ! String { self.asked.push((what, number)) }
+    fn withdraw(mut self, name: String) { panic(name) }
+    fn say(mut self, line: String) { self.log.push(line.copy()) }
+    fn warn(mut self, line: String) { panic(line) }
+    fn watch(mut self, on: bool) { return }
+}
+
+fn join(h: mut Joining, sounds: bool) {
+    while not h.asked.is_empty() {
+        h.disk.ticks += 1
+        let asked = h.asked.copy()
+        h.asked = []
+        for (what, number) in asked {
+            var a = joining.Answer { ok: true }
+            match what {
+                List(folder) => a.data = h.disk.names(folder),
+                Read(path) => {
+                    if let bytes = h.disk.files.find(path) { a.data = bytes.copy() } else { a = joining.Answer { error: "{path} isn't there" } }
+                },
+                Write(path, bytes) => h.disk.write(path, bytes.copy()),
+                Append(path, bytes) => h.disk.append(path, bytes),
+                Delete(path) => _ = h.disk.files.remove(path),
+                Fetch(url, from, to) => {
+                    a.status = 206
+                    if sounds {
+                        a.sha1 = url[url.len() - 40..].copy()
+                        for i in from..to { a.data.push(u8.wrap(i)) }
+                    } else {
+                        a.whole = h.theirs.len()
+                        a.data = h.theirs[from..to].copy()
+                    }
+                },
+                Serve(_, path) => {
+                    a.sha1 = hex(sha1(h.disk.files[path]))
+                    a.size = h.disk.files[path].len()
+                    h.served.push(path.copy())
+                },
+            }
+            let given = a.data.len()
+            let t = begin()
+            assert(if sounds { gathering.took(mut h, number, a, 0) } else { joining.took(mut h, number, a) })
+            let (turns, nanos) = end(t)
+            var gave = 0usize
+            for (after, _) in h.asked { gave += match after { Write(_, b) => b.len(), Append(_, b) => b.len(), _ => 0 } }
+            h.disk.costs.push(Cost { part: if sounds { "gathering" } else { "joining" }, step: (number >> 20) & 0xF, of: h.disk.of.copy(), turns: turns, nanos: nanos, given: given, gave: gave, kept: h.keeps.len() })
+        }
+    }
+}
+
+// An owner's pack of so many files, which changes an item and a block of `ours`.
+fn owners(files: usize, ours: Zip) -> List<u8> {
+    var w = Zipping.new()
+    w.add(String("pack.mcmeta"), "\{\"pack\":\{\"pack_format\":3,\"description\":\"own\"\}\}".to_bytes(), level: 0)
+    for i in 0usize..files { w.add("assets/minecraft/models/item/custom/weapon_of_the_shop_{i}.json", "own".to_bytes(), level: 0) }
+    for folder in ["assets/minecraft/models/item/", "assets/minecraft/blockstates/"] {
+        for i in 0usize..ours.len() {
+            if ours.name(i).starts_with(folder) {
+                w.add(ours.name(i), "own".to_bytes(), level: 0)
+                break
+            }
+        }
+    }
+    return w.finish()
+}
+
+fn blocks_of(ours: Zip) -> List<String> {
+    let folder = "assets/minecraft/blockstates/"
+    var out = List<String>()
+    for i in 0usize..ours.len() { if ours.name(i).starts_with(folder) { out.push(ours.name(i)[folder.len()..ours.name(i).len() - 5].copy()) } }
+    if out.is_empty() { out.push(String("stone")) }
+    return out
+}
+
+fn main() ! Error {
+    let given = args()
+    let jar = match read(given[0].copy()) { ok(b) => b, err(e) => fail "{given[0]}: {e}" }
+    var m = Making { disk: Disk {}, jar: jar, all: packs() }
+    make(mut m)
+    assert(m.ready)
+    var disk = m.disk
+    print("made in {disk.ticks} steps\n")
+    disk.ticks = 0
+    for pack in packs() {
+        let protocol = pack.protocols[0]
+        if given.len() > 1 and given[1] != "{protocol}" { continue }
+        let zip = disk.files["textures/{pack.sha1}.zip"].copy()
+        let ours = match Zip.open(zip.copy()) { ok(z) => z, err(e) => fail e }
+        for files in [20usize, 40000] {
+            disk.of = "{protocol} with {files}"
+            let theirs = owners(files, ours)
+            var l = Looking { disk: disk, theirs: theirs.copy(), blocks: blocks_of(ours) }
+            look(mut l, protocol)
+            disk = l.disk
+            let looked = disk.ticks
+            if let own_pack = l.joined {
+                var j = Joining { disk: disk, theirs: theirs }
+                joining.want(mut j, String(URL), protocol, own_pack, String(), 100000000)
+                join(mut j, false)
+                assert(j.served.len() == 1 and j.disk.files[j.served[0]] == (match whole_of(j.theirs, zip) { ok(b) => b, err(e) => fail e }), "{j.log}")
+                disk = j.disk
+            }
+            print("{disk.of}: looked in {looked} ticks, joined in {disk.ticks - looked}, {l.log}\n")
+            disk.ticks = 0
+            // Another pack of the same name follows.
+            var old = List<String>()
+            for (path, _) in disk.files { if path.starts_with("textures/theirs/") or path.starts_with("textures/joined/") { old.push(path.copy()) } }
+            for path in old { _ = disk.files.remove(path) }
+        }
+        if newer_for(protocol) != none {
+            disk.of = "{protocol}"
+            var s = Joining { disk: disk, theirs: [] }
+            gathering.want(mut s, protocol, 0)
+            join(mut s, true)
+            assert(s.served.len() == 1, "{s.log}")
+            disk = s.disk
+            print("{disk.of}: sounds in {disk.ticks} ticks\n")
+            disk.ticks = 0
+        }
+    }
+    report(disk.costs)
+}
+
+fn report(all: List<Cost>) {
+    var seen = List<(str, u32)>()
+    for c in all { if not seen.contains((c.part, c.step)) { seen.push((c.part, c.step)) } }
+    print("module step: calls; the most turns (thousands), KB in, KB out, KB kept, ms here\n")
+    for (part, step) in seen {
+        let these = all.filter(|c| c.part == part and c.step == step)
+        var top = these[0].copy()
+        var (given, gave, kept, nanos) = (0usize, 0usize, 0usize, 0u64)
+        for c in these {
+            if c.turns > top.turns { top = c.copy() }
+            given = given.max(c.given)
+            gave = gave.max(c.gave)
+            kept = kept.max(c.kept)
+            nanos = nanos.max(c.nanos)
+        }
+        print("{part} {step}: {these.len()}; {top.turns / 1000} on {top.of}, {given / 1000}, {gave / 1000}, {kept / 1000}, {nanos / 1000}us\n")
+    }
+}
