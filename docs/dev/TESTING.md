@@ -568,16 +568,19 @@ Everyone stands on one server, each with diamonds in their hand, a number of the
 somebody types `restart`, and the server goes on in a new process, which knows nothing of what Refract knew. Each player must
 be on still, stand where the server has them, on grass, hold their diamonds, and see the pig, their neighbour, and in the
 tab list every name once and no other. They walk, say something, and a block changes before them. Then it all happens
-once more. The one on 26.4.1 goes through it without a new login.
+once more. The one on 26.4.1 goes through it without a new login. Nobody may be offered a resource pack that their game has, and 1.20.2 must be
+([why](ARCHITECTURE.md#the-plugin)). `calx test engine/kept_packs.calx` and `calx test engine/steps/looks_test.calx` have the same without a server, with
+packs that change, are refused or are taken away as well.
 
 It takes a Calcite that hands translated players on ([limits](CALCITE_LIMITS.md#what-the-host-controls)). With any other, everybody on an
 older version is told to join again, and the check fails.
 
-*Verified end to end* on 23 December 2026 on Linux (run 51212114022), with Calcite as [#1603](https://github.com/ellipog/calcite/pull/1603) has it: all 52 versions from 1.8 to
-26.4.1 stayed through both restarts. The new process had their connections 0.9 seconds after the command, and the last of
-them was in the game again after 2.2.
+*Verified end to end* on 23 December 2026 on Linux (run 51236368304), with Calcite as [#1603](https://github.com/ellipog/calcite/pull/1603) has it: all 52 versions from 1.8 to
+26.4.1 stayed through both restarts, and only 1.20.2 was offered a pack again. The new process had their connections 0.7 seconds after the command, and the last of
+them was in the game again after 1.8.
 
-Behind a Velocity (run 51212569396) 40 of 41 stayed. The one on 1.13.2 was thrown out after the first restart, for [a call that took too long](ROADMAP.md#joining-and-tags).
+Behind a Velocity all 41 stayed (run 51236396259). In the run before (51212569396) the one on 1.13.2 was thrown out after the first restart, for [a call that took too long](ROADMAP.md#joining-and-tags),
+and nothing has been done about that call yet.
 
 ## Proving the harness
 
@@ -882,7 +885,7 @@ with the thirteen stages from `storage` on.
 | `bundle` | A bundle in the player's own window takes in stone and logs with the button the client's version has for it, gives them back on a right click, also from the cursor, changes round with a stack from 1.17 on, and keeps what it holds as it is moved. |
 | `shelves` | Books go into all six spots of a chiselled bookshelf and out again, six kinds of item into a decorated pot that is then broken, and stacks are swapped on the three spots of a shelf, one at a time and all at once with power. On a version without the block the bot uses the item in hand as well, as that game does. Nothing is lost, doubled, thrown or eaten. |
 | `used-once` | 28 blocks that an older client has as another one are clicked with a pearl, a lava or water bucket, a snowball, a bow or food in the hand: once as a click that ends there, and once as the older game does it, which goes on and uses the item too. The player and the block are the same afterwards. Where a block takes no click, the item works. The same with a pearl in the other hand, and with mobs that take an item: an allay, an axolotl, a tadpole, a goat and a happy ghast. |
-| `creative` | A creative player moves stacks with a model, a stack size, colors, data of a plugin's own and more, and splits one. The server has them afterwards exactly as they were. |
+| `creative` | A creative player moves stacks with a model, a stack size, colors, data of a plugin's own and more, and splits one. The server has them afterwards exactly as they were. Up to 1.20.4 the player also takes a sword with sharpness 1000 from a saved hotbar, and stays. |
 | `pick-block` | Up to 1.21.3: a creative player middle clicks on eight newer blocks, among them a slab, a wall and a chest, which the game answers by putting the stand-in in the hotbar. The server has the real block there, and the client shows it as it shows any other of that kind. A second click on the same block takes the first one in hand and leaves the other slot empty. The stand-in itself, taken out of the creative window, stays what it is. Mojang's own client plays `tests/harness/scenes/pick-block.json`. |
 | `hoard` | A double chest of full shulker boxes with 27 more in the inventory opens five times in a row with every box in it. The player takes one out by hand, one with a shift click and one with a number key, and moves one in creative mode there and back: each is the same box with the same things in it. Then an ender chest of full boxes, a full box opened with boxes in the inventory, a hopper that fills an open chest, and a full box picked up from the ground. |
 | `husbandry` | Twenty newer mobs are fed, caught in a bucket, milked, saddled, dressed, sheared and hit, on every version by the mob it shows for them, and the server does what it does for a player of its own version. What the game takes for food, such as wheat for a strider shown as a cow, is still in the hand. |
