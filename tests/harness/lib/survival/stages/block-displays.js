@@ -9,9 +9,9 @@ import { listen } from '../entities.js'
 const FIRST = 14100000
 /** The first version with items on display. Before it each is an armor stand, so far above the floor of its place (`FEET` in coats.calx of s777_778). */
 const DISPLAYS = 762
-/** How many there are at most (`MOST` and `MOST_STANDS` in laid.calx). */
+/** How many there are at most: half as many armor stands as displays, and a quarter before the version `HALF` (`Laid.serve` in laid.calx). */
 const MOST = 1024
-const MOST_STANDS = 512
+const HALF = 393
 const FEET = 20 / 4096
 /** The place beside a block that a model is shown from. */
 const BESIDE = [[0, 0, 0], [0, -1, 0], [0, 1, 0], [0, 0, -1], [0, 0, 1], [-1, 0, 0], [1, 0, 0]]
@@ -156,7 +156,7 @@ export default {
       }
 
       // More than there may be: a floor of them, of which the nearest have theirs.
-      const limit = protocol < DISPLAYS ? MOST_STANDS : MOST
+      const limit = protocol < HALF ? MOST / 4 : protocol < DISPLAYS ? MOST / 2 : MOST
       const slab = coats.find(c => /_(slab|stairs)$/.test(name(c.first)))
       const floor = stateText(slab.first + slab.states.findIndex((models, i) => models.length && !/waterlogged=true/.test(stateText(slab.first + i))))
       await server.order(`fill ${spot(at(-24, 3, -24))} ${spot(at(23, 3, 23))} minecraft:${floor}`)
