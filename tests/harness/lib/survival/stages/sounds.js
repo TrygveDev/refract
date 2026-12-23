@@ -37,8 +37,8 @@ export function played (list, name, p, protocol) {
   if (name !== 'sound_effect' && name !== 'entity_sound_effect') return null
   const event = p.sound ?? p.soundId
   if (typeof event === 'number') {
-    // In 1.19.3 and 1.19.4 it is one more than the sound's own number, which the library doesn't know of this packet.
-    const number = name === 'entity_sound_effect' && [761, 762].includes(protocol) ? event - 1 : event
+    // From 1.19.3 on it is one more than the sound's own number, which the library doesn't know of this packet up to 1.20.4.
+    const number = name === 'entity_sound_effect' && protocol >= 761 ? event - 1 : event
     return list[number] ?? `number ${number}`
   }
   return event.soundId !== undefined ? list[event.soundId] ?? `number ${event.soundId}` : plain(event.data.soundName)
