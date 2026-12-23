@@ -9,13 +9,14 @@ import { fetched } from '../lib/evening/builds.js'
 import { cli, need, run, writeJson } from '../lib/cli.js'
 import { cacheRoot, repoRoot } from '../lib/paths.js'
 
-const USAGE = `usage: node bin/evening-town.js --slot <n> --main <build> --clients <a,b,..> [options]
+const USAGE = `usage: node bin/evening-town.js --slot <n> --clients <a,b,..> [options]
 
   A build is a refract.calcite, or the number of a run of real-client.yml, whose build is fetched with gh.
 
+  --main <build>      also with the displays of that build
   --this <build>      default build/plugin/refract.calcite
-  --displays <n>      how many displays at most, default 1024
-  --rounds <n>        how often there and back, default 1: three evenings each way. Each takes the minutes and two more
+  --displays <a,b,..> how many displays at most, default 1024. More than one number: evenings with each
+  --rounds <n>        how often there and back, default 1: an evening each way with each. Each takes the minutes and two more
   --players <n>       default 20
   --minutes <n>       default 2
   --slowest           also ask the translator at $REFRACT_XLATE for the slowest calls
@@ -30,11 +31,13 @@ run(async () => {
     slot: { type: 'string' }, main: { type: 'string' }, this: { type: 'string', default: path.join(repoRoot(), 'build/plugin/refract.calcite') }, clients: { type: 'string' }, displays: { type: 'string', default: '1024' },
     rounds: { type: 'string', default: '1' }, players: { type: 'string', default: '20' }, minutes: { type: 'string', default: '2' }, slowest: { type: 'boolean', default: false }, 'log-dir': { type: 'string' }, out: { type: 'string' }
   })
-  need(values, ['slot', 'main', 'clients'], USAGE)
+  need(values, ['slot', 'clients'], USAGE)
   const dir = path.resolve(values['log-dir'] || path.join(cacheRoot(), 'evening', `town-${Date.now()}`))
-  const [main, mine] = [values.main, values.this].map((build, i) => fetched(build, path.join(cacheRoot(), 'builds', `town-${i}`)))
-  const kinds = { none: [mine, '0'], main: [main, values.displays], this: [mine, values.displays] }
-  const order = Array.from({ length: Number(values.rounds) }, () => ['none', 'main', 'this', 'this', 'main', 'none']).flat()
+  const [main, mine] = [values.main, values.this].map((build, i) => build && fetched(build, path.join(cacheRoot(), 'builds', `town-${i}`)))
+  const most = values.displays.split(',')
+  const kinds = { none: [mine, '0'], ...(main && { main: [main, most[0]] }), ...Object.fromEntries(most.map(n => [`this-${n}`, [mine, n]])) }
+  const there = Object.keys(kinds)
+  const order = Array.from({ length: Number(values.rounds) }, () => [...there, ...there.toReversed()]).flat()
   const evenings = []
   for (const [i, name] of order.entries()) {
     const folder = path.join(dir, `${i + 1}-${name}`)
@@ -50,7 +53,7 @@ run(async () => {
   const of = (name, what) => evenings.filter(e => e.name === name).map(e => e[what])
   const none = mean(of('none', 'each'))
   const costs = {}
-  for (const name of ['main', 'this']) {
+  for (const name of there.slice(1)) {
     costs[name] = Number((mean(of(name, 'each')) - none).toFixed(4))
     console.log(`${values.clients}, displays of ${name.padEnd(4)}: ${costs[name].toFixed(3)} ms per tick and player over ${none.toFixed(3)} without (${of(name, 'each').map(e => (e - none).toFixed(3)).join(', ')}; without: ${of('none', 'each').map(e => (e - none).toFixed(3)).join(', ')}), ${mean(of(name, 'kb')).toFixed(0)} KB a second instead of ${mean(of('none', 'kb')).toFixed(0)}`)
   }
