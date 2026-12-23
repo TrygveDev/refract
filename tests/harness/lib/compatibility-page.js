@@ -43,6 +43,13 @@ export function whatDiffers (list = JSON.parse(fs.readFileSync(path.join(repoRoo
   return facts
 }
 
+/** The text of docs/what-differs.json, one fact to a line, with the newest versions first and otherwise as it was. */
+export function newestFirst (text) {
+  const facts = text.split('\n').filter(l => /^\s*\{/.test(l)).map(l => l.replace(/,\s*$/, ''))
+  const place = (line) => at(JSON.parse(line).up_to)
+  return `[\n${facts.sort((a, b) => place(b) - place(a)).join(',\n')}\n]\n`
+}
+
 const range = names => names.length === 1 || names[0] === names.at(-1) ? names[0] : `${names[0]} to ${names.at(-1)}`
 const sentence = text => text && text[0].toUpperCase() + text.slice(1)
 

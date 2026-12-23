@@ -5,7 +5,7 @@ import fs from 'node:fs'
 import os from 'node:os'
 import path from 'node:path'
 import { cli, run } from '../lib/cli.js'
-import { withTableOf } from '../lib/compatibility-page.js'
+import { newestFirst, withTableOf } from '../lib/compatibility-page.js'
 import { FROM_ELSEWHERE, MAKERS, makerOf, stale } from '../lib/made.js'
 import { settle } from '../lib/merging.js'
 import { repoRoot } from '../lib/paths.js'
@@ -44,7 +44,7 @@ function mend (file) {
   if ([base, ours, theirs].includes(null)) return false
   if (MAKERS.some(m => m.partly?.includes(file))) [base, ours] = [base, ours].map(text => withTableOf(text, theirs))
   const { text: now, settled, left } = settle(file, base, ours, theirs)
-  fs.writeFileSync(path.join(root, file), now)
+  fs.writeFileSync(path.join(root, file), settled.length && !left && file === 'docs/what-differs.json' ? newestFirst(now) : now)
   for (const line of settled) console.log(`both kept in ${file}: ${line}`)
   return !left
 }
