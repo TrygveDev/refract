@@ -117,6 +117,22 @@ const TYPED = [
 /** What a client sends once, or only as the answer to something no server of ours asks: another check has it. For the stacks see `creative-stacks.js`. */
 const ONCE = /^(set_creative_slot|custom_payload|configuration_acknowledged|chat_session_update|cookie_response|custom_click_action|debug_\w+)$/
 
+/** What an older game's server reads and no player of it sends: packet, place, and which of the values, or all. */
+const NEVER = [
+  // What is in the hotbar the game goes to by itself, and asks for nothing (`Inventory.pickSlot`).
+  [/^pick_item$/, /./, pick => !(pick >= 9 && pick <= 35)],
+  [/^pick_item$/, /^$/],
+  // Air, and a lit furnace, which was never an item.
+  [/^set_creative_slot$/, /^item\.blockId$/, pick => ['0', '62'].includes(String(pick))],
+  [/^set_creative_slot$/, /<(pot_decorations|container)>.*(decorations\[\]|itemId)$/, pick => String(pick) === '0'],
+  // A painting is one of the server's list. 26.4 reads no other, and no server sends one.
+  [/^set_creative_slot$/, /<painting\/variant>(@|\.~)/, pick => pick !== 'id'],
+  // A chest that only opens for an item with a component 26.4 has under another name.
+  [/^set_creative_slot$/, /<lock>$/, pick => /swing_animation/.test(JSON.stringify(pick))]
+]
+/** Whether a player's game could send this case. */
+export const isSent = ({ packet, at, pick }) => !NEVER.some(([name, where, which]) => name.test(packet) && where.test(at) && (!which || which(pick)))
+
 /** The key a player's chat is signed with, which the game takes apart as it reads it. Nobody's, and the same in every run, so that the answers of a run hold for the next. */
 const KEY = createPublicKey({ key: { kty: 'RSA', n: Buffer.alloc(256, 0xb5).toString('base64url'), e: 'AQAB' }, format: 'jwk' }).export({ type: 'spki', format: 'der' })
 
