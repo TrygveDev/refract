@@ -85,6 +85,8 @@ pub const PLAYED: [str; 3] = ["block_place", "use_item", "use_entity"]
 /// What a (client, server) pair needs.
 pub struct Played {
     client: i32
+    /// The server's packets that `hears` has to see.
+    pub watched: List<i32>
     // The client's packets, as the server gets them.
     use_on: i32
     use: i32
@@ -123,25 +125,20 @@ pub struct Lately {
 /// its game shares the work as the server does.
 pub fn played(client: i32, server: i32, clientbound: List<String>, serverbound: List<String>) -> Played? {
     if client >= LIGHTS_UNTIL or client >= server or server != NEWEST { return none }
-    return some(Played {
-        client, use_on: place(serverbound, "block_place"), use: place(serverbound, "use_item"), interact: place(serverbound, "use_entity"),
+    var shared = Played {
+        client, watched: [], use_on: place(serverbound, "block_place"), use: place(serverbound, "use_item"), interact: place(serverbound, "use_entity"),
         login: place(clientbound, "login"), status: place(clientbound, "entity_status"), done: place(clientbound, "acknowledge_player_digging"),
         damage: place(clientbound, "damage_event"), event: place(clientbound, "world_event"), sound: place(clientbound, "sound_effect"),
         sound_of: place(clientbound, "entity_sound_effect"),
-    })
+    }
+    shared.watched.extend([shared.login, shared.status])
+    if client >= PLAYS_FROM { shared.watched.extend([shared.done, shared.sound]) }
+    if client >= PLAYS_FROM and client < THORNS_UNTIL { shared.watched.push(shared.damage) }
+    if client >= WAXES_FROM and client < WAXES_UNTIL { shared.watched.push(shared.event) }
+    return some(shared)
 }
 
 impl Played {
-    /// The server's packets that `hears` has to see.
-    pub fn watched(self) -> List<i32> {
-        var ids: List<i32> = [self.login, self.status]
-        if self.client < PLAYS_FROM { return ids }
-        ids.extend([self.done, self.sound])
-        if self.client < THORNS_UNTIL { ids.push(self.damage) }
-        if self.client >= WAXES_FROM and self.client < WAXES_UNTIL { ids.push(self.event) }
-        return ids
-    }
-
     /// Looks at packet `id` on its way to the server, which `r` is at the start of.
     pub fn follow(self, l: mut Lately, hands: Hands, id: i32, r: mut Reader) ! Error {
         if id == self.interact {
@@ -369,7 +366,7 @@ fn thorns_and_wax_come_with_what_shows_them() ! Error {
         let shared = played(client, NEWEST, from_server(), from_client())!
         var l = Lately {}
         assert(shared.hears(mut l, hands, 3, from(sound, 64), mut chance).0, "{client}: {sound} by itself")
-        if shared.watched().contains(id) { assert(shared.hears(mut l, hands, id, before, mut chance).0) }
+        if shared.watched.contains(id) { assert(shared.hears(mut l, hands, id, before, mut chance).0) }
         assert(shared.hears(mut l, hands, 3, from(sound, 64), mut chance).0 == gets, "{client}: {sound}")
         assert(shared.hears(mut l, hands, 3, from(sound, 64), mut chance).0, "{client}: {sound} again")
     }
