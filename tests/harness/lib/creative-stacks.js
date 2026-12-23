@@ -177,6 +177,10 @@ function made (p) {
   ]
 }
 
+/** An egg with each thing that lives or moves in the game, by the name the game has for it. From 1.21.9 on it is a number, which the other cases have. */
+const mobs = p => (load('entity_type').get(p)?.list ?? []).filter(Boolean).map(name => ({ id: t.string(p < 315 ? name : `minecraft:${name}`), CustomName: t.string(p < 393 ? 'Bob' : '{"text":"Bob"}') }))
+const EGG = 'pig_spawn_egg'
+
 const LEGACY = { sign: 323, brewing_stand: 379, comparator: 404, flower_pot: 390, red_bed: 355, white_banner: 425, noteblock: 25, spawn_egg: 383, skull: 397, firework_rocket: 401, player_head: 397, filled_map: 358 }
 
 /**
@@ -222,8 +226,10 @@ export function creativeStacks (version) {
     }
   }
   if (p < 766) {
+    if (p >= 107) for (const mob of mobs(p)) say(`an egg with ${mob.id.value}`, stack(number(p < 393 ? 'spawn_egg' : EGG), { EntityTag: t.comp(mob) }))
     for (const [name, tag, damage] of [...listed(p), ...made(p)]) if (number(name) !== undefined) say(`${name} ${JSON.stringify(t.simplify(t.comp(tag ?? {})))}`, stack(number(name), tag, damage))
   } else {
+    if (p < 773) for (const mob of mobs(p)) say(`an egg with ${mob.id.value}`, { itemCount: 1, itemId: number(EGG), addedComponentCount: 1, removedComponentCount: 0, components: [{ type: 'entity_data', data: t.comp(mob) }], removeComponents: [] })
     for (const [name, components] of componentsOf(p)) say(`${name} with ${components[0].type}`, { itemCount: 1, itemId: number(name), addedComponentCount: components.length, removedComponentCount: 0, components, removeComponents: [] })
   }
   return out

@@ -115,7 +115,7 @@ const TYPED = [
   [/^set_test_block$/, /message$/, () => ['', 'done']]
 ]
 /** What a client sends once, or only as the answer to something no server of ours asks: another check has it. For the stacks see `creative-stacks.js`. */
-const ONCE = /^(set_creative_slot|custom_payload|configuration_acknowledged|chat_session_update|cookie_response|custom_click_action|debug_\w+)$/
+const ONCE = /^(set_creative_slot|custom_payload|keep_alive|configuration_acknowledged|chat_session_update|cookie_response|custom_click_action|debug_\w+)$/
 
 /** What an older game's server reads and no player of it sends: packet, place, and which of the values, or all. */
 const NEVER = [
@@ -123,8 +123,11 @@ const NEVER = [
   [/^pick_item$/, /./, pick => !(pick >= 9 && pick <= 35)],
   [/^pick_item$/, /^$/],
   // Air, and a lit furnace, which was never an item.
-  [/^set_creative_slot$/, /^item\.blockId$/, pick => ['0', '62'].includes(String(pick))],
+  [/^(set_creative_slot|window_click)$/, /^item\.blockId$/, pick => ['0', '62'].includes(String(pick))],
   [/^set_creative_slot$/, /<(pot_decorations|container)>.*(decorations\[\]|itemId)$/, pick => String(pick) === '0'],
+  // The grid of a table has nine places, and the player's own things 36.
+  [/^prepare_crafting_grid$/, /craftingSlot$/, pick => !(pick >= 1 && pick <= 9)],
+  [/^prepare_crafting_grid$/, /playerSlot$/, pick => pick > 35],
   // A painting is one of the server's list. 26.4 reads no other, and no server sends one.
   [/^set_creative_slot$/, /<painting\/variant>(@|\.~)/, pick => pick !== 'id'],
   // A chest that only opens for an item with a component 26.4 has under another name.
