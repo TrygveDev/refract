@@ -101,6 +101,10 @@ packets. What is left:
   every block clicked with an empty hand and 29 items, does on 1.8.9, 1.9.4, 1.12.2, 1.13.2, 1.14.4, 1.16.5, 1.17.1, 1.19.4, 1.20.4 and 1.21.1 what it does on 26.4.1
   ([how](TESTING.md#placing-and-using-every-block)). *Verified end to end* with bots; on 1.12.2 and 1.16.5 also with 100 ms of
   latency, but for the clicks with something in the hand.
+- **What lies on a shelf turns** up to 1.19.3, because it is shown as something dropped. The hand of an armor stand nobody sees would hold it still, but each kind of
+  item sits differently in it, so it needs a table for each. Start: `tools/blocks/shelved.mjs`, which has one for item displays. The pattern of a banner and the trim of armor are left out on
+  every version (`docs/steps/notes/s777_778.md`, "What lies on a shelf"). 1.21.9 to 26.3 have shelves of their own, and their block entities keep the names of the items: one the client doesn't know
+  is probably not shown there. *Read in code*, nobody has looked.
 - **A fence keeps an arm toward a fence the server refused beside it**, on 1.13 to 1.18.2: the game turns the blocks around by itself, and nobody tells it of those again. *Seen in Mojang's own
   client* on 1.13.2, 1.14.4, 1.16.5 and 1.18.2 (run 51245575815), and not on 1.12.2, which works it out as it draws, nor on 1.19.4. Panes, walls, stairs and chests should do the same. Start:
   `engine/halves.calx`, which does it for the upper half of a door, and `Ctx.ask_around`. The stack in the hand also looks one smaller then, on 1.21.4 too.
