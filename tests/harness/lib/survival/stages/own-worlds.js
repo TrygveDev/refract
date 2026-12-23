@@ -5,8 +5,8 @@ import { HOME } from '../context.js'
 import { Mirror, agree } from '../player.js'
 
 const OVER = 'minecraft:overworld'
-/** What a client up to 1.15.2 takes each for: it knows the game's own three, and goes by the sky and the roof (s578_735). */
-const TAKEN_FOR = { 'my:cellar': 'minecraft:the_nether' }
+/** What a client up to 1.15.2 is told each is, as it has only the game's own three: by the sky light and the roof (s578_735), and a world with the End's sky has no light from it (s772_773). */
+const TAKEN_FOR = { 'my:cellar': 'minecraft:the_nether', 'my:island': 'minecraft:the_end' }
 
 export default {
   name: 'own-worlds',
