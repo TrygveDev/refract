@@ -118,7 +118,7 @@
     {"expect":"block 9 -60 8 minecraft:stone"},
     {"command":"setblock 9 -60 8 air"},
     {"wait":500},
-    {"stand":[0.5,0,7],"look":[0.5,1,9.5]},
+    {"stand":[0.5,0,6.5],"look":[0.5,1,9.5]},
     {"wait":900},
     {"right":80},
     {"wait":500},

@@ -171,7 +171,9 @@ impl Hidden {
     /// What the pack `looks` is about shows with the server's own on top.
     pub fn from(self, looks: own Looks) -> Looks {
         var left = looks
-        left.items.retain(|i| not self.items.contains(i.id))
+        var gone = Set<i32>()
+        for id in self.items { gone.insert(id) }
+        left.items.retain(|i| not gone.contains(i.id))
         var states = List<Run>()
         for (i, run) in left.states.enumerate() {
             if not self.runs.contains(i32.wrap(i)) { states.push(run) }
@@ -587,6 +589,7 @@ fn numbers(json: Json) -> List<(i32, String)> {
 
 // From how worn on the model of an item that wears out shows which other, as long as it can't break and isn't in
 // use: so Refract sends a newer item that is whole. One that is worn has lines of its own that lead to the same.
+// Each number is above the one before: a line with a number that a later one has or is below never shows.
 fn marks(json: Json) -> List<(f64, String)> {
     var out = List<(f64, String)>()
     let list = json.get(String("overrides")) ?? Json.Null
@@ -596,6 +599,7 @@ fn marks(json: Json) -> List<(f64, String)> {
         let from = (when.get(String("damage")) ?? Json.Null).as_f64() else continue
         if let Json.Object(all) = when {
             if all.len() == 1usize {
+                while not out.is_empty() and out[out.len() - 1].0 >= from { _ = out.pop() }
                 out.push((from, model_file((line.get(String("model")) ?? Json.Null).as_str() ?? String())))
             }
         }
@@ -603,13 +607,15 @@ fn marks(json: Json) -> List<(f64, String)> {
     return out
 }
 
-// The line whose model a client shows for an item that is worn by `wear`, from 0 to 1: the last whose number is reached.
+// The line whose model a client shows for an item that is worn by `wear`, from 0 to 1: the last whose number is reached. A tool
+// has up to 1,561 lines, and as many are asked for in one call, so it halves what `marks` made.
 fn shown_at(lines: List<(f64, String)>, wear: f64) -> usize? {
-    var out: usize? = none
-    for (i, (from, _)) in lines.enumerate() {
-        if wear >= from { out = some(i) }
+    var (low, high) = (0usize, lines.len())
+    while low < high {
+        let mid = (low + high) / 2
+        if wear >= lines[mid].0 { low = mid + 1 } else { high = mid }
     }
-    return out
+    return if low == 0 { none } else { some(low - 1) }
 }
 
 // A zip of `files`, with a comment.
@@ -827,6 +833,23 @@ fn a_model_of_the_servers_hides_what_is_told_apart_by_wear() ! String {
     }
     // A base whose model isn't in Refract's pack shows nothing of it.
     assert((try search(looks, ours, [String("models/item/diamond.json")], [], [String("bow")], 0)).0.items.len() == 3usize)
+}
+
+@test
+fn the_line_that_shows_is_the_last_whose_number_is_reached() ! String {
+    let cases: List<List<f64>> = [[], [0.5], [0.1, 0.2, 0.3], [0.1, 0.3, 0.2, 0.4], [0.4, 0.3, 0.3, 0.2], [0.0, 0.0, 0.9, 0.1, 0.5, 0.5]]
+    for all in cases {
+        var said = List<String>()
+        for (i, n) in all.enumerate() { said.push("\{\"predicate\":\{\"damage\":{n}\},\"model\":\"item/m{i}\"\}") }
+        let lines = marks(parse("\{\"overrides\":[{said.join(",")}]\}")!)
+        for tenth in 0..12 {
+            let wear = f64(tenth) / 10.0 + 0.05
+            var last: String? = none
+            for (i, n) in all.enumerate() { if wear >= n { last = some("models/item/m{i}.json") } }
+            let shown = if let at = shown_at(lines, wear) { some(lines[at].1.copy()) } else { none }
+            assert(shown == last, "{all} at {wear}: {shown}")
+        }
+    }
 }
 
 @test
