@@ -10,6 +10,12 @@ import { gameVersionOf, loadVersion } from '../versions.js'
 const MB = 1048576
 const mb = n => (n / MB).toFixed(1)
 
+/**
+ * Where an evening's visits are recorded. What a server sent has the game's world, registries and recipes in it, so that is the evening's
+ * own folder `dir` only when somebody wants to `keep` it, and never on GitHub, which uploads from there. Otherwise a temporary one.
+ */
+export const recordIn = (dir, keep, env = process.env) => keep && !env.GITHUB_ACTIONS ? dir : fs.mkdtempSync(path.join(os.tmpdir(), 'refract-visits-'))
+
 /** The heap after each packet and what it took: `[[used, taken, microseconds, turns, most held], ...]`, the first before any. */
 function weigh (xlate, protocol, stream, beside = []) {
   return new Promise((resolve, reject) => {

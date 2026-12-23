@@ -1,10 +1,14 @@
 import assert from 'node:assert/strict'
+import fs from 'node:fs'
+import os from 'node:os'
+import path from 'node:path'
 import test from 'node:test'
 import { glide, lookVector } from '../lib/evening/glide.js'
 import { fly, open, roam } from '../lib/evening/land.js'
 import { homeOf, numbers } from '../lib/evening/player.js'
 import { averages, orderOf } from '../lib/evening/pair.js'
 import { growing, readMspt, readProfile, readThreads, readTicks, summarize, told } from '../lib/evening/summary.js'
+import { recordIn } from '../lib/evening/weigh.js'
 
 /** A client on land where `solid(x, y, z)` says what is there. */
 function clientOn (solid, at) {
@@ -100,7 +104,7 @@ test('an evening comes down to memory a player, and what stayed after they left'
   const s = summarize({ players: 10, samples, profiles: [], late: [], stray: [], marks: { empty: 0, coming: 10, playing: 20, leaving: 60, left: 60, end: 80 }, people: [{ protocol: 47, joins: 2, joinMs: [300, 400], did: { build: 3 }, failed: { chest: ['never opened'] }, lost: [], far: 12, parseErrors: [], handlerErrors: [] }] })
   assert.deepEqual(s.memory, { empty: 100, quarters: [180, 200, 220, 240], most: 240, left: 140, perPlayer: 14, grew: 4 })
   assert.equal(growing(s, 4), null)
-  assert.match(growing(s, 3), /^KEEPS GROWING: 180, 200, 220, 240 MiB .* 4 MiB more for each player/)
+  assert.match(growing(s, 3), /^KEEPS GROWING: 4 MiB more for each of 10 players .* over the limit of 3 .* 180, 200, 220, 240 MiB/)
   assert.match(growing({ memory: { quarters: [180, null, 220, 240], grew: 24 } }, 30), /isn't known/)
   assert.deepEqual([s.done, s.failed, s.refract], [{ build: 3 }, { chest: ['47: never opened'] }, null])
   assert.ok(told(s).some(l => l.includes('chest failed 1x: 47: never opened')))
@@ -111,4 +115,14 @@ test('two builds play in turn, so that a machine that slows down does so for bot
   const evening = (name, whole, refract, perCall) => ({ name, summary: { ticks: { whole: { mean: whole }, refract: { mean: refract } }, refract: { perCall } } })
   const both = averages([evening('before', 80, 20, 0.018), evening('after', 70, 10, 0.009), evening('after', 72, 12, 0.011), evening('before', 82, 22, 0.02)])
   assert.deepEqual(both, { before: { refract: 21, each: [20, 22], perCall: 19, rest: 60 }, after: { refract: 11, each: [10, 12], perCall: 10, rest: 60 } })
+})
+
+test('what a server sent is never recorded where GitHub uploads from', () => {
+  const dir = path.join(os.tmpdir(), 'an-evening')
+  assert.equal(recordIn(dir, true, {}), dir)
+  for (const [keep, env] of [[true, { GITHUB_ACTIONS: 'true' }], [false, { GITHUB_ACTIONS: 'true' }], [false, {}]]) {
+    const folder = recordIn(dir, keep, env)
+    assert.ok(path.relative(dir, folder).startsWith('..'), folder)
+    fs.rmdirSync(folder)
+  }
 })

@@ -12,7 +12,7 @@ import { cli, run, writeJson } from '../lib/cli.js'
 import { FLOOR, PORTAL, homeOf } from '../lib/evening/player.js'
 import { machineLoad, sampleProcess, watchProcess } from '../lib/evening/measure.js'
 import { growing, summarize, told } from '../lib/evening/summary.js'
-import { countInstructions, sampleCrowd, weighAll } from '../lib/evening/weigh.js'
+import { countInstructions, recordIn, sampleCrowd, weighAll } from '../lib/evening/weigh.js'
 import { cacheRoot, repoRoot } from '../lib/paths.js'
 import { portsFor, taskFrom } from '../lib/ports.js'
 import { overBudget } from '../lib/survival/diagnostics.js'
@@ -113,7 +113,7 @@ run(async () => {
   if (values['no-plugin'] && protocols.some(p => p !== 779)) throw new Error('Without Refract only 26.4.1 can join: --clients 26.4.1')
   if (values.weigh && !protocols.slice(0, players).includes(779)) throw new Error('--weigh needs a 26.4.1 player to record: --clients 26.4.1,... or more --players')
   if (values.record && process.env.GITHUB_ACTIONS && !values.weigh) throw new Error('A recording is never uploaded, so --record is of no use on GitHub: --weigh uses it there')
-  const recorded = values.record || values.weigh
+  const visitsIn = values.record || values.weigh ? recordIn(dir, values.record) : null
   const log = m => console.log(`[evening] ${m}`)
   const lines = []
   const backend = await startCalcite({
@@ -155,7 +155,7 @@ run(async () => {
         })
         workers.push(child)
       }
-      workers.at(-1).send({ player: { n: first + n, protocol: protocols[n % protocols.length], port: backend.port, stay: Number(values.stay), only: values.town ? ['town'] : values.only?.split(','), packs: values.town, record: recorded && n === protocols.indexOf(779) ? dir : null } })
+      workers.at(-1).send({ player: { n: first + n, protocol: protocols[n % protocols.length], port: backend.port, stay: Number(values.stay), only: values.town ? ['town'] : values.only?.split(','), packs: values.town, record: n === protocols.indexOf(779) ? visitsIn : null } })
       if (!values['at-once']) await sleep(1500)
     }
     // Their first join is a time of its own: what they need then, they need once.
@@ -197,13 +197,12 @@ run(async () => {
   report.summary = summarize(report)
   if (values.weigh) {
     // The longest visit says the most.
-    const visits = fs.readdirSync(dir).filter(f => /^Eve\d+-\d+\.bin$/.test(f)).sort((a, b) => fs.statSync(path.join(dir, b)).size - fs.statSync(path.join(dir, a)).size)
-    const what = { xlate: values.xlate || process.env.REFRACT_XLATE || path.join(repoRoot(), 'build/xlate'), record: path.join(dir, visits[0]), log }
+    const visits = fs.readdirSync(visitsIn).filter(f => /^Eve\d+-\d+\.bin$/.test(f)).map(f => path.join(visitsIn, f)).sort((a, b) => fs.statSync(b).size - fs.statSync(a).size)
+    if (!visits.length) throw new Error('nothing was recorded to weigh')
+    const what = { xlate: values.xlate || process.env.REFRACT_XLATE || path.join(repoRoot(), 'build/xlate'), record: visits[0], log }
     report.weights = await weighAll({ ...what, clients: OLDER.map(toProtocol), crowd: Number(values.crowd) })
     if (values.perf && Number(values.crowd)) report.sampled = sampleCrowd({ ...what, clients: OLDER.map(toProtocol), crowd: Number(values.crowd) })
     if (values.count) report.counts = countInstructions({ ...what, clients: values.count.split(',').map(v => toProtocol(v.trim())) })
-    // What the server sent has its world in it, and on GitHub this folder is uploaded for everybody.
-    if (!values.record || process.env.GITHUB_ACTIONS) for (const f of fs.readdirSync(dir)) if (f.endsWith('.bin')) fs.rmSync(path.join(dir, f))
   }
   writeJson(values.out || path.join(dir, 'report.json'), report)
   for (const l of told(report.summary)) log(l)
@@ -211,6 +210,6 @@ run(async () => {
   for (const l of report.perf ?? []) log(l)
   log(`in ${dir}`)
   const grew = values.steady === undefined ? null : growing(report.summary, Number(values.steady))
-  if (grew) log(grew)
+  if (grew) log(process.env.GITHUB_ACTIONS ? `\n::error::${grew}` : grew)
   return grew ? 1 : 0
 })

@@ -100,7 +100,7 @@ export function growing (s, limit) {
   const { grew, quarters } = s.memory
   if (quarters.includes(null)) return `the server's memory isn't known for every quarter: ${quarters.join(', ')} MiB`
   if (grew <= limit) return null
-  return `KEEPS GROWING: ${quarters.join(', ')} MiB over the four quarters, ${grew} MiB more for each player from the second to the last, and the limit is ${limit}`
+  return `KEEPS GROWING: ${grew} MiB more for each of ${s.players} players from the second quarter to the last, over the limit of ${limit} (--steady). The server had ${quarters.join(', ')} MiB in the four quarters`
 }
 
 const tally = list => Object.entries(list.reduce((all, x) => ({ ...all, [x]: (all[x] ?? 0) + 1 }), {})).sort((a, b) => b[1] - a[1])
