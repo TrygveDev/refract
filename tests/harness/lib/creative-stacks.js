@@ -102,7 +102,82 @@ function componentsOf (p) {
   ].filter(c => c[2])
 }
 
-const LEGACY = { sign: 323, brewing_stand: 379, comparator: 404, flower_pot: 390, red_bed: 355, white_banner: 425, noteblock: 25, spawn_egg: 383, skull: 397, firework_rocket: 401 }
+/**
+ * Stacks as players make them with a command in a world of their own, and keep in a saved hotbar: levels no table gives, lines, signs
+ * and books written by hand, names of things the newest game calls something else. Up to 1.20.4 the game checks none of it.
+ */
+function made (p) {
+  const text = s => t.string(p < 393 ? s : JSON.stringify({ text: s }))
+  const enchanted = (...list) => ({ [p < 393 ? 'ench' : 'Enchantments']: t.list(t.comp(list.map(([number, name, lvl]) => ({ id: p < 393 ? t.short(number) : t.string(name), lvl: t.short(lvl) })))) })
+  const modifier = more => ({ AttributeModifiers: t.list(t.comp([{ AttributeName: t.string(p < 735 ? 'generic.attackDamage' : 'minecraft:generic.attack_damage'), Name: t.string('Strong'), Amount: t.double(50), Operation: t.int(0), ...p < 735 ? { UUIDMost: t.long([1, 2]), UUIDLeast: t.long([3, 4]) } : { UUID: t.intArray([1, 2, 3, 4]) }, ...more }])) })
+  const effect = more => ({ [p < 764 ? 'CustomPotionEffects' : 'custom_potion_effects']: t.list(t.comp([{ ...p < 764 ? { Id: (p < 759 ? t.byte : t.int)(5), Amplifier: t.byte(1), Duration: t.int(600) } : { id: t.string('minecraft:strength'), amplifier: t.byte(1), duration: t.int(600) }, ...more }])) })
+  const [amplifier, duration] = p < 764 ? ['Amplifier', 'Duration'] : ['amplifier', 'duration']
+  const inside = (id, more) => ({ Slot: t.byte(0), id: t.string(`minecraft:${id}`), Count: t.byte(1), ...p < 393 && { Damage: t.short(0) }, ...more })
+  const lines = n => Array.from({ length: n }, (_, i) => text(`Line ${i}`))
+  const strings = list => t.list(t.string(list.map(x => x.value)))
+  return [
+    ['diamond_sword', enchanted([16, 'minecraft:sharpness', 1000], [34, 'minecraft:unbreaking', 32767])],
+    ['diamond_sword', enchanted([16, 'minecraft:sharpness', 0])],
+    ['diamond_sword', enchanted([16, 'minecraft:sharpness', -1])],
+    ['diamond_sword', enchanted([16, 'sharpness', 3])],
+    ['diamond_sword', enchanted([16, 'minecraft:sharpness', 3], [16, 'minecraft:sharpness', 5])],
+    ['diamond_sword', enchanted([99, 'other:thing', 3])],
+    ['diamond_sword', { [p < 393 ? 'ench' : 'Enchantments']: t.list(t.comp([{}])) }],
+    ['diamond_sword', { Unbreakable: t.byte(1), HideFlags: t.int(63), display: t.comp({ Name: text('Bane') }) }],
+    ['diamond_sword', { HideFlags: t.int(255) }],
+    ['diamond_sword', { RepairCost: t.int(-1) }],
+    ['diamond_sword', { RepairCost: t.int(2147483647) }],
+    ['diamond_sword', { Damage: t.int(-5) }, p < 393 ? -5 : 0],
+    ['diamond_sword', { Damage: t.int(30000) }, p < 393 ? 30000 : 0],
+    ['diamond_sword', modifier({})],
+    ['diamond_sword', modifier({ Slot: t.string('mainhand') })],
+    ['diamond_sword', modifier({ Slot: t.string('hand') })],
+    ['diamond_sword', modifier({ Operation: t.int(5) })],
+    ['diamond_sword', modifier({ Name: t.string('') })],
+    ['diamond_sword', modifier({ Name: t.string('Übermäßig Stark!') })],
+    ['diamond_sword', modifier({ AttributeName: t.string('my.own') })],
+    ['stone', { display: t.comp({ Name: t.string(''), Lore: t.list(t.string([''])) }) }],
+    ['stone', { display: t.comp({ Name: t.string('not json {') }) }],
+    ['stone', { display: t.comp({ Name: t.string('{"text":"Name","color":"no such color"}') }) }],
+    ...['{"text":"Name","color":"reset"}', '{"text":"Name","bold":"true","italic":1}', '{"text":5,"extra":[]}', '{"color":"red","extra":["Name",["a","b"]]}', '{"translate":"%s","with":[5,true]}', '{"text":"Name","font":"My Font"}', '{"score":{"name":"a"}}', '["",{"text":"Name"}]', '[]', '7'].map(name => ['stone', { display: t.comp({ Name: t.string(name), Lore: t.list(t.string([name])) }) }]),
+    ['stone', { display: t.comp({ Name: t.string('{"text":"Name","hoverEvent":{"action":"show_item","value":"{id:stone}"},"clickEvent":{"action":"open_url","value":"no address"}}') }) }],
+    ['stone', { display: t.comp({ Lore: strings(lines(60)) }) }],
+    ['stone', { CustomModelData: t.int(-7), Mine: t.comp({ a: t.int(1) }) }],
+    ['stone', { CanPlaceOn: t.list(t.string(['minecraft:stone', '#minecraft:logs', 'minecraft:oak_log[axis=y]', 'other:block', 'minecraft:grass'])), CanDestroy: t.list(t.string(['minecraft:chain', 'grass', 'minecraft:bed'])) }],
+    ['leather_chestplate', { display: t.comp({ color: t.int(-1) }) }],
+    ['leather_chestplate', { display: t.comp({ color: t.int(0x1abcdef) }) }],
+    ['potion', effect({})],
+    ['potion', effect({ [amplifier]: t.byte(-1), [duration]: t.int(-1) })],
+    ['potion', effect({ [amplifier]: t.byte(127), [duration]: t.int(2147483647) })],
+    ['potion', { ...effect({}), CustomPotionColor: t.int(-1), Potion: t.string('other:potion') }],
+    ['written_book', { title: t.string('A title that is longer than the game itself lets a player write'), author: t.string('Someone'), generation: t.int(7), pages: t.list(t.string(['Plain words', '{"text":"json"}', '{"broken', ''])) }],
+    ['written_book', { title: t.string('No pages'), author: t.string('Someone') }],
+    ['written_book', { pages: t.list(t.string(['"No title"'])) }],
+    ['writable_book', { pages: t.list(t.string(Array.from({ length: 100 }, (_, i) => `Page ${i}`))) }],
+    ['firework_rocket', { Fireworks: t.comp({ Flight: t.byte(-1), Explosions: t.list(t.comp([{ Type: t.byte(9), Colors: t.intArray([]) }])) }) }],
+    ['firework_rocket', { Fireworks: t.comp({ Flight: t.byte(127), Explosions: t.list(t.comp([{ Type: t.byte(1), Colors: t.intArray([-1, 16711680]), FadeColors: t.intArray([255]), Flicker: t.byte(1), Trail: t.byte(1) }])) }) }],
+    ['filled_map', { map: t.int(-1), Decorations: t.list(t.comp([{ id: t.string('+'), type: t.byte(99), x: t.double(0), z: t.double(0), rot: t.double(400) }])) }],
+    ['compass', { LodestonePos: t.comp({ X: t.int(1), Y: t.int(2), Z: t.int(3) }), LodestoneDimension: t.string('other:world'), LodestoneTracked: t.byte(0) }],
+    ['chest', { BlockEntityTag: t.comp({ Items: t.list(t.comp([inside('stone', { Count: t.byte(127) }), inside('stone', { Slot: t.byte(40) }), inside('stone', { Slot: t.byte(-1) }), inside('stone', { Slot: t.byte(3), Count: t.byte(0) }), inside('air', { Slot: t.byte(4) }), inside('other_thing', { Slot: t.byte(5) })])), Lock: t.string('Key'), CustomName: text('Mine') }) }],
+    ['chest', { BlockEntityTag: t.comp({ LootTable: t.string('minecraft:chests/simple_dungeon'), LootTableSeed: t.long([0, 5]) }) }],
+    ['player_head', { SkullOwner: t.comp({ Name: t.string('A name that is too long'), Properties: t.comp({}) }) }],
+    ['player_head', { SkullOwner: t.string('') }],
+    ['player_head', { SkullOwner: t.comp({ Id: p < 735 ? t.string('no number') : t.intArray([1, 2]), Properties: t.comp({ textures: t.list(t.comp([{ Value: t.string('e30='), Signature: t.string('c2ln') }])) }) }) }],
+    ['white_banner', { BlockEntityTag: t.comp({ Patterns: t.list(t.comp([{ Pattern: t.string('zz'), Color: t.int(3) }, { Pattern: t.string('cre'), Color: t.int(99) }])) }) }],
+    ['crossbow', { Charged: t.byte(1), ChargedProjectiles: t.list(t.comp([{ id: t.string('minecraft:arrow'), Count: t.byte(1) }, { id: t.string('minecraft:air'), Count: t.byte(1) }])) }],
+    ['bundle', { Items: t.list(t.comp([{ id: t.string('minecraft:stone'), Count: t.byte(64) }, { id: t.string('minecraft:stone'), Count: t.byte(64) }, { id: t.string('other:thing'), Count: t.byte(1) }])) }],
+    ['iron_chestplate', { Trim: t.comp({ material: t.string('other:material'), pattern: t.string('minecraft:coast') }) }],
+    ['goat_horn', { instrument: t.string('other:instrument') }],
+    ['knowledge_book', { Recipes: t.list(t.string(['minecraft:stick', 'Not A Name'])) }],
+    ['debug_stick', { DebugProperty: t.comp({ 'minecraft:chain': t.string('axis'), 'minecraft:oak_log': t.string('axis') }) }],
+    ['suspicious_stew', p < 764 ? { Effects: t.list(t.comp([{ EffectId: (p < 759 ? t.byte : t.int)(99), EffectDuration: t.int(-5) }])) } : { effects: t.list(t.comp([{ id: t.string('other:effect'), duration: t.int(-5) }])) }],
+    ['oak_stairs', { BlockStateTag: t.comp({ facing: t.string('sideways'), half: t.int(1), other: t.string('x') }) }],
+    ['armor_stand', { EntityTag: t.comp({ Small: t.byte(1), CustomName: text('Stand') }) }],
+    ['bat_spawn_egg', { EntityTag: t.comp({ id: t.string('minecraft:zombie'), CustomName: text('Bob'), Health: t.float(100) }) }]
+  ]
+}
+
+const LEGACY = { sign: 323, brewing_stand: 379, comparator: 404, flower_pot: 390, red_bed: 355, white_banner: 425, noteblock: 25, spawn_egg: 383, skull: 397, firework_rocket: 401, player_head: 397, filled_map: 358 }
 
 /**
  * Stacks with every value of everything on them, as a server sends them and a creative player's game sends them back:
@@ -147,7 +222,7 @@ export function creativeStacks (version) {
     }
   }
   if (p < 766) {
-    for (const [name, tag, damage] of listed(p)) if (number(name) !== undefined) say(`${name} ${JSON.stringify(t.simplify(t.comp(tag ?? {})))}`, stack(number(name), tag, damage))
+    for (const [name, tag, damage] of [...listed(p), ...made(p)]) if (number(name) !== undefined) say(`${name} ${JSON.stringify(t.simplify(t.comp(tag ?? {})))}`, stack(number(name), tag, damage))
   } else {
     for (const [name, components] of componentsOf(p)) say(`${name} with ${components[0].type}`, { itemCount: 1, itemId: number(name), addedComponentCount: components.length, removedComponentCount: 0, components, removeComponents: [] })
   }
