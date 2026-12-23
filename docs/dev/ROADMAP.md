@@ -27,6 +27,11 @@ Take an entry out in the pull request that fixes it, and add what you find. What
 - **From 1.14 on [displays](LEGACY_TEXTURES.md#displays-over-a-stand-in) show the rest**, up to 1.19.3 armor stands: 488 of 635 on 1.14.4, 435 of 548 on 1.16.5, 338 of 413 on 1.18.2, 220 of 251 on
   1.21.1. They are there for the nearest blocks up to 32 blocks away, 1,024 at most and 512 stands. Farther off, or in a city of newer stairs, a player sees the stand-ins. *Seen* in Mojang's own game. What still goes
   as something else is what the game draws by code (signs, copper chests, golem statues), and a few whose stand-in sticks out or that give light.
+- **On 1.14 to 1.16.5 a shelf mushroom is a brown mushroom.** It takes eight states, and fewer are left there of any kind it could go on ([why](LEGACY_TEXTURES.md#which-look-goes-where)). *Measured.*
+- **The middle one of three pieces of string from north to south can be a newer block for one round trip** as the player puts it down, on 1.13 to 1.16.5 and 1.19 to 1.21.3. The game makes that state by itself, it looks like string tied to
+  nothing, and so it is lent: on 1.20.1 to a resin clump. The server's answer puts it right. *Read in the tables.* Keeping it would cost one state (`TripWireBlock` in `tools/textures/carriers.js`).
+- **Two changes within a twentieth of a second can leave a string slack on the player's screen**, up to 1.18.2. What the plugin reads of the blocks around a placed one (`Ctx.ask_around`) goes out a tick later, behind
+  what the server has said since. *Seen* once with a bot on 1.13.2 that put down three pieces within 0.1 s. A held button takes 0.2 s for each. Start: `answer` in `plugin/blocks.calx`, the channel `AROUND`.
 - **In survival a middle click on a newer block takes nothing in hand** on 1.21.3 and older, even if the player has that block. The game looks for the
   stand-in's item by itself, and tells the server only when it finds one. *Read in code.* In creative it says what it took, and there `engine/picks.calx` puts it
   right. Still a stand-in there: a block picked with the control key held, which comes with what is in it, and one picked while swimming or gliding, when
