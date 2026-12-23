@@ -222,6 +222,8 @@ Know this before you set them up:
   ```
 
   A plugin named there can do anything your server can, so name only those you trust.
+- **On Linux, Bedrock Identity needs `crash-keep-players=false`** in `calcite.properties`. Otherwise a part of Calcite that keeps players through a crash holds the server's port, the log says that
+  `local-identity-provider` is inactive, and no Bedrock player gets in. With it off, a crash of the server disconnects everybody, and they can join again. On Windows there is nothing to set.
 - **Players on 1.19.2 and older can't be heard by anyone**, Bedrock players included, until you [change one setting](#chat-on-a-server-in-online-mode). Read there what that changes for everybody.
   They hear the others either way. Bedrock Bridge without Bedrock Identity doesn't start with that setting changed.
 - **Not behind [Velocity](#a-velocity-proxy).** The bridge needs `velocity-forwarding=false`. On a server set up for Velocity, which has `online-mode=false`, that lets anybody in under any name.

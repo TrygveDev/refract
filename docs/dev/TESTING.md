@@ -622,7 +622,8 @@ one leaves, is gone for everybody, and comes back with the same UUID. The older 
 
 `--clients` chooses the older versions, up to 26.1. **No Bedrock client and no Geyser take part**: the Bedrock players are bots that speak what a bridge speaks to the server.
 
-On 23 December 2026, on Windows with Calcite 326e10a2: 101 checks passed with the five versions it takes by itself and 85 with signed chat, and with fifteen others from 1.9.4 to 26.1 it was 432 and 334. It turned red when Refract was
+On 23 December 2026, on Windows with Calcite 326e10a2: 101 checks passed with the five versions it takes by itself and 85 with signed chat, and with fifteen others from 1.9.4 to 26.1 it was 432 and 334. On Linux
+with `nightly-2026-12-23` both passed too (run 51336713346), and nobody from the bridge got in without `crash-keep-players=false` (run 51336096109). It turned red when Refract was
 built to lose steps or a bridge's chat, when everybody was offered a pack, and when a Bedrock player came back with another UUID.
 
 ## Through a restart
