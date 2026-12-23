@@ -1,0 +1,165 @@
+// A real tripwire, on a game that takes other blocks for one: with the pack, a shelf mushroom and others are states of a
+// tripwire to it, and the real string goes as another state that looks the same (docs/BLOCK_LOOKS.md). So the string has to
+// come as string and nothing else, whatever happens to it, and to work. Then what a player does with a shelf mushroom.
+import { below } from '../../../../../tools/textures/mappings.js'
+import { statesOf } from '../../../../../tools/textures/data.js'
+import { shownOn, stateText } from '../../../../../tools/textures/shown.js'
+import { at, HOME, spot } from '../context.js'
+import { entityData } from '../entities.js'
+
+const POSTS = [at(-3, 0, 2), at(3, 0, 2)]
+const HOOKS = [at(-2, 0, 2), at(2, 0, 2)]
+const STRING = [at(-1, 0, 2), at(0, 0, 2), at(1, 0, 2)]
+const FACING = ['east', 'west']
+const [CLICK_WEST, CLICK_EAST, CLICK_SOUTH] = [4, 5, 3]
+
+const name = id => stateText(id).replace(/\[.*$/, '')
+
+export default {
+  name: 'tripwire',
+  timeoutMs: 90000,
+  async run (ctx) {
+    const { server, client, protocol } = ctx
+    const { looks, real } = ctx.options.packs ? shownOn(protocol) : { looks: [], real: [] }
+    const lent = new Map([...looks, ...real])
+    const table = below(protocol)
+    const number = id => table ? table[id] : id
+    const latency = ctx.options.latency ?? 0
+    // What the client is to have for a block of the server, and what it takes for a newer block.
+    const wanted = (block, props) => {
+      const [[id]] = statesOf(block, props)
+      return number(lent.get(id) ?? id)
+    }
+    const newer = new Map(looks.map(([a, b]) => [number(b), stateText(a)]))
+    const written = (block, props) => `${block}[${Object.entries(props).map(p => p.join('=')).join()}]`
+
+    /** Waits until the server has `props` at `pos`, and then until the client shows just that. */
+    const both = async (when, pos, block, props) => {
+      const text = written(block, props)
+      if (!await ctx.until(() => server.hasBlock(pos, text), 2000)) return ctx.problem(`${when}: the server has no ${text} at ${spot(pos)}`)
+      const state = wanted(block, props)
+      if (!await ctx.until(() => client.block(pos)?.state === state, 1500 + latency)) {
+        const seen = client.block(pos)
+        ctx.problem(`${when}: ${text} at ${spot(pos)} shows as ${newer.get(seen?.state) ?? seen?.name} (state ${seen?.state}, not ${state})`, ctx.packets(/block_change|section_blocks|acknowledge/))
+      }
+    }
+    const hooks = (when, props) => Promise.all(HOOKS.map((pos, i) => both(when, pos, 'tripwire_hook', { facing: FACING[i], ...props })))
+    const string = (when, props, which = STRING) => Promise.all(which.map(pos => both(when, pos, 'tripwire', { east: 'true', west: 'true', north: 'false', south: 'false', disarmed: 'false', powered: 'false', ...props })))
+    const taut = async when => { await hooks(when, { attached: 'true', powered: 'false' }); await string(when, { attached: 'true' }) }
+
+    // Whatever the client gets for the string on the way, it is never the state of a newer block, or one would flash up.
+    const flashed = new Set()
+    const pulled = new Set(['true', 'false'].map(attached => FACING.map(facing => wanted('tripwire_hook', { facing, attached, powered: 'true' }))).flat())
+    let pulls = 0
+    const undo = [
+      ...STRING.map(pos => client.watchBlock(pos, b => { if (newer.has(b.state)) flashed.add(newer.get(b.state)) })),
+      ...HOOKS.map(pos => client.watchBlock(pos, b => { if (pulled.has(b.state)) pulls++ }))
+    ]
+    const stay = async (what, x, z, done) => {
+      const moved = client.moved
+      await client.walkTo(x, z, done, 5000)
+      await ctx.idle(200 + latency)
+      const [here, there] = [client.position(), await entityData(server, ctx.username, 'Pos')]
+      const apart = Math.max(Math.abs(here.x - there[0]), Math.abs(here.y - there[1]), Math.abs(here.z - there[2]))
+      if (client.moved > moved) ctx.problem(`${what}: the server put the player back ${client.moved - moved} times`)
+      if (apart > 0.05) ctx.problem(`${what}: the player is at ${[here.x, here.y, here.z].map(v => v.toFixed(2)).join(' ')}, and the server has them at ${there.map(v => v.toFixed(2)).join(' ')}`)
+    }
+    const notes = []
+
+    // Put up by the player.
+    for (const pos of POSTS) await ctx.put(pos, 'stone')
+    await ctx.give(36, 'tripwire_hook', 2)
+    await ctx.give(37, 'string', 8)
+    await ctx.give(38, 'shears')
+    await client.select(0)
+    await client.place(POSTS[0], CLICK_EAST)
+    await client.place(POSTS[1], CLICK_WEST)
+    for (const pos of HOOKS) {
+      ctx.touch(pos, 'tripwire_hook')
+      if (!await ctx.until(() => server.hasBlock(pos, 'tripwire_hook'), 1500)) ctx.problem(`the hook at ${spot(pos)} was never placed`)
+    }
+    await hooks('without string', { attached: 'false', powered: 'false' })
+    await client.select(1)
+    for (const pos of STRING) {
+      ctx.touch(pos, 'tripwire')
+      await client.place({ ...pos, y: pos.y - 1 }, 1)
+      if (!await ctx.until(() => server.hasBlock(pos, 'tripwire'), 1500)) ctx.problem(`the string at ${spot(pos)} was never placed`)
+    }
+    await taut('put up')
+
+    // Walked into, and out of on the other side.
+    await stay('into the string', HOME.x + 0.5, HOME.z + 2.5)
+    await hooks('stepped on', { attached: 'true', powered: 'true' })
+    await string('stepped on', { attached: 'true', powered: 'true' }, [STRING[1]])
+    await stay('out of the string', HOME.x + 0.5, HOME.z + 4.5)
+    await taut('left again')
+    notes.push(`stepped on: ${pulls} times a hook was pulled`)
+
+    // Cut with shears nobody hears it, and by hand the hooks are pulled once more.
+    for (const [what, slot, heard] of [['cut with shears', 2, false], ['torn by hand', 8, true]]) {
+      await client.select(slot)
+      pulls = 0
+      await client.dig(STRING[1], { ms: client.digMs(STRING[1]) })
+      if (!await ctx.until(() => server.hasBlock(STRING[1], 'air'), 1500)) ctx.problem(`${what}: the server still has the string`)
+      await hooks(what, { attached: 'false', powered: 'false' })
+      await string(what, { attached: 'false', east: 'false' }, [STRING[0]])
+      await string(what, { attached: 'false', west: 'false' }, [STRING[2]])
+      if (!await ctx.until(() => client.block(STRING[1])?.air, 1500)) ctx.problem(`${what}: the client shows ${client.block(STRING[1])?.name} where the string was`)
+      if (pulls > 0 !== heard) ctx.problem(`${what}: the client saw the hooks pulled ${pulls} times`)
+      await client.select(1)
+      await client.place({ ...STRING[1], y: STRING[1].y - 1 }, 1)
+      await taut(`put up again, after it was ${what}`)
+    }
+    for (const what of flashed) ctx.problem(`the string was ${what} to the client for a moment`)
+    for (const stop of undo) stop()
+    await ctx.compare()
+
+    if (looks.some(([id]) => name(id) === 'shelf_mushroom')) notes.push(await mushroom(ctx, { both, stay }))
+    return { summary: notes.join('; ') }
+  }
+}
+
+// Placed, clicked, dug and walked through.
+async function mushroom (ctx, { both, stay }) {
+  const { server, client } = ctx
+  const [post, here, front] = [at(0, 1, -3), at(0, 1, -2), at(0, 1, -1)]
+  await server.order(`tp ${ctx.username} ${HOME.x + 0.5} ${HOME.y} ${HOME.z + 0.5} 180 0`)
+  await ctx.until(() => Math.abs(client.position().z - HOME.z - 0.5) < 0.1, 2000)
+  await ctx.put(post, 'stone')
+  await ctx.give(36, 'shelf_mushroom', 2)
+  await client.select(0)
+  await client.place(post, CLICK_SOUTH)
+  if (!await ctx.until(() => server.hasBlock(here, 'shelf_mushroom'), 1500)) ctx.problem('the shelf mushroom was never placed')
+  const age = await server.hasBlock(here, 'shelf_mushroom[age=0]') ? '0' : '1'
+  await both('placed', here, 'shelf_mushroom', { facing: 'south', age })
+
+  // A click with a block in the hand puts it in front.
+  await ctx.give(37, 'cobblestone', 2)
+  await client.select(1)
+  await client.place(here, CLICK_SOUTH)
+  if (!await ctx.until(() => server.hasBlock(front, 'cobblestone'), 1500)) ctx.problem('a click on the shelf mushroom put no block in front of it')
+  await both('clicked', here, 'shelf_mushroom', { facing: 'south', age })
+  await server.setBlock(front, 'air')
+
+  await client.select(8)
+  const ms = client.digMs(here)
+  await client.dig(here, { ms })
+  if (!await ctx.until(() => server.hasBlock(here, 'air'), 1500)) ctx.problem(`the shelf mushroom is still there after a dig of ${ms} ms`)
+  await ctx.idle(500)
+  if (!client.block(here)?.air) ctx.problem(`the shelf mushroom is dug, and the client shows ${client.block(here)?.name}`)
+  await server.setBlock(post, 'air')
+
+  // On a wall beside the way, so that the way leads through it, at the feet and at the head.
+  for (const [wide, dy] of [['0', 0], ['1', 0], ['0', 1], ['1', 1]]) {
+    await server.order(`tp ${ctx.username} ${HOME.x + 0.5} ${HOME.y} ${HOME.z + 0.5} -90 0`)
+    await ctx.until(() => Math.hypot(client.position().x - HOME.x - 0.5, client.position().z - HOME.z - 0.5) < 0.1, 2000)
+    await ctx.put(at(2, dy, 1), 'stone')
+    await ctx.put(at(2, dy, 0), `shelf_mushroom[facing=north,age=${wide}]`)
+    await both('beside the way', at(2, dy, 0), 'shelf_mushroom', { facing: 'north', age: wide })
+    await stay(`past a shelf mushroom of age ${wide}, ${dy} up`, HOME.x + 4.5, HOME.z + 0.5)
+    if (client.position().x < HOME.x + 4) ctx.problem(`the player got no farther than ${client.position().x.toFixed(2)} past a shelf mushroom of age ${wide}, ${dy} up`)
+    for (const dz of [0, 1]) await server.setBlock(at(2, dy, dz), 'air')
+  }
+  await server.ask('kill @e[type=minecraft:item]')
+  return `a shelf mushroom of age ${age} was dug in ${ms} ms`
+}
