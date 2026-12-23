@@ -17,4 +17,4 @@ New
 
 To update, stop the server, replace refract.calcite and start again. World and settings stay.
 
-Not yet: 50 older players at once were too heavy for a small machine, and 100 were never tried. 1.8 to 1.12.2 look furthest from the real thing. 1.16.5 and older see 256 of 384 blocks of height. After a restart, players on older versions have to join again.
+Not yet: 50 older players at once were too heavy for a small machine, and 100 were never tried. 1.8 to 1.12.2 look furthest from the real thing. 1.16.5 and older see 256 of 384 blocks of height. After a restart, players on older versions have to join again. On a slow server, making the packs can go over Calcite's time limit. Five times within a minute switch Refract off until a restart; the most we saw was three.

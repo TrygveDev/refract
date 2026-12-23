@@ -525,7 +525,7 @@ can happen on a busy machine, however little the call does. Nothing the call did
 for 3 looks, or 10 while something is fetched or served, it asks for that answer again, and the same step is taken again with a quarter of the work. Everything
 made before stays. An answer that comes twice is used once, because its number is no longer the one that is waited for.
 
-**That can't switch Refract off.** Calcite does it after five faults within 60 seconds. There are at most two new tries in 60 looks, so three faults. A step that is lost six more times in a row
+**That alone can't switch Refract off.** Calcite does it after five faults within 60 seconds. There are at most two new tries in 60 looks, so three faults. The joined pack and the newer sounds are made by jobs of their own, and each counts for itself, so together they could reach five ([ROADMAP](ROADMAP.md#first-after-030)). A step that is lost six more times in a row
 ends the chain with a line in the log, and the next start of the server tries again. A server nobody has joined stops its tasks after a minute (`pause-when-empty-seconds`), the one that looks
 too. Then a lost step waits until somebody joins.
 
