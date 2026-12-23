@@ -144,7 +144,7 @@ export async function startCalcite (opts) {
     fs.mkdirSync(path.join(dir, 'plugins'), { recursive: true })
     fs.writeFileSync(path.join(dir, 'plugins', 'capabilities.toml'), opts.capabilities)
   }
-  const quiet = opts.plugin && !opts.fresh && !opts.sounds && !/^newer_sounds/m.test(opts.pluginConfig ?? '') ? 'newer_sounds = false\n' : ''
+  const quiet = (opts.plugin || opts.pluginConfig != null) && !opts.fresh && !opts.sounds && !/^newer_sounds/m.test(opts.pluginConfig ?? '') ? 'newer_sounds = false\n' : ''
   if (opts.pluginConfig != null || quiet) {
     fs.mkdirSync(path.join(dir, 'plugins', 'refract'), { recursive: true })
     fs.writeFileSync(path.join(dir, 'plugins', 'refract', 'config.toml'), `${quiet}${opts.pluginConfig ?? ''}`)
