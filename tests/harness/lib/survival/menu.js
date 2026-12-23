@@ -193,7 +193,9 @@ export function predictIn (screen, cursor, slot, button, mode) {
   if (mode === 0) {
     if (!held || !there || same(there, held)) {
       if (held) {
-        const put = Math.min(button === 0 ? held.itemCount : 1, Math.max(0, most(held) - (there?.itemCount ?? 0)))
+        // Up to 1.13.2 an empty slot takes a whole stack, also of what doesn't stack (tried in Mojang's own, docs/dev/LEGACY_TEXTURES.md).
+        const room = !there && screen.protocol <= 404 ? 64 : most(held) - (there?.itemCount ?? 0)
+        const put = Math.min(button === 0 ? held.itemCount : 1, Math.max(0, room))
         return put ? { slots: { [slot]: some(held, (there?.itemCount ?? 0) + put) }, cursor: some(held, held.itemCount - put) } : nothing
       }
       if (!there) return nothing
