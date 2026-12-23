@@ -41,6 +41,9 @@ Behind Velocity's forwarding Calcite can't know the address. By its code and its
 (`an_address_is_the_operators_or_the_players` in `src/plugin/packs.calx`) it then answers `denied` until
 `plugin-resource-pack-url` is set, and Refract offers nothing and says in the log what to set. With it set, every version from 1.13 to 26.3 got its pack in play, and kept it on the next server behind the same proxy ([Behind Velocity](TESTING.md#behind-velocity)).
 
+A server with a pack of its own asks before `login`, which Velocity doesn't hand on to a game up to 1.20.1. Those are asked as soon as they are in the
+world (`vouch` in `engine/steps/s777_778/packs.calx`). The plugin knows of a Velocity by the question Calcite asks it at the login.
+
 The other way Calcite has, one pack for every plugin and every client (`assets/` in the bundle), can't be used: a plugin
 can't choose by version there, the pack's `pack.mcmeta` lacks what older games need, and it would change the game
 for players on 26.4.1, who need nothing.
@@ -442,7 +445,15 @@ a turtle shell up to 1.12.2 go the same way, each in its own color.
 Up to 1.13.2 a horse's armor is a number that only iron, gold and diamond armor have. So newer armor on a horse is sent as its usual stand-in there, whatever the pack has for the
 item: copper and leather are iron, netherite is diamond.
 
-What the player has on is in their inventory, and up to 1.19.4 copper armor is always iron armor there, in the window and from behind, as netherite is diamond up to 1.15.2.
+What the player has on is in their inventory, where the game goes by the stack. So up to 1.19.4 a stack of copper armor is a stack of that dyed leather armor, wherever it lies, with
+the pack or without it (`own_leather`), and netherite armor is from 1.9 to 1.15.2. It has the armor's name and a mark, is as worn as the armor, and comes back as itself. With
+the pack it has the armor's own picture too: the game puts the dye on the first layer of whatever model leather armor has, so the picture is there twice, and the second layer covers
+the first. What stays as it was:
+
+- copper boots on 1.17 to 1.19.4 are iron boots, because the game lets who wears leather ones walk on powder snow, and the server doesn't
+- netherite armor on 1.8 is diamond armor, because that game counts the armor bar from the items, and leather would empty most of it. Later ones are told
+- a turtle shell up to 1.12.2 is its stand-in
+- up to 1.16.1 the game says "Dyed" below the name
 
 **Blocks.** A tool finds which block goes on which carrier (section 3).
 
