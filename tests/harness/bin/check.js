@@ -15,6 +15,7 @@ import os from 'node:os'
 import path from 'node:path'
 import { parseArgs } from 'node:util'
 import { asked, noting, remember, sameAnswers } from '../lib/again.js'
+import { ownTemp } from '../lib/own-temp.js'
 import { repoRoot } from '../lib/paths.js'
 import { killTrees, startProcess } from '../lib/proc.js'
 import { takeTurn } from '../lib/queue.js'
@@ -54,6 +55,8 @@ const PAGES = ['entities', 'sounds']
 
 const root = repoRoot()
 const began = Date.now()
+// Before anything takes the environment as it is.
+ownTemp()
 const sources = readSources(root)
 const users = (() => { try { return graph(sources) } catch (e) { console.error(e.message); process.exit(1) } })()
 const changed = values.all ? ['.github/'] : values.files ? values.files.split(',').filter(Boolean) : changedFiles(root, values.base ?? mergeBase(root))
