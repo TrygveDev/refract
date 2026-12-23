@@ -1419,6 +1419,7 @@ is for Mojang's own 1.8.9; of its steps only the axe on a log is for 1.12.2, who
 A few sounds have changed sides the other way: today's server tells everybody of flint and steel, shears on a hive, armor that is put on and a saddle on a pig, which older games play by themselves, so their player heard each twice. And since
 26.4 the player's own game burps after a meal, which up to 26.3 waits for the server. `engine/played.calx` keeps back the one and adds the other. The check here only compares its numbers with the newest game's lists of sounds, items and food;
 the stage `own-sounds` and `tests/harness/scenes/own-items.json` do the rest. Where `"times": 1` stands in a scene, Mojang's own game must play that sound once and not twice.
+1.9.4 fails there at the helmet: its own game plays that twice, and played it three times before.
 
 This is a schema check. Nobody has listened to every stand-in.
 
