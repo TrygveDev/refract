@@ -240,3 +240,12 @@ fn a_game_that_keeps_them_apart_gets_them_at_once() {
         assert(down(mut t, client, "spawn_entity", spawn(20, 3.0, 3.0)).len() > 0usize, "{client}")
     }
 }
+
+@test
+fn never_ends() {
+    var seen = [1, 2, 3]
+    while seen.len() > 0usize {
+        seen.push(seen[seen.len() - 1usize] % 7 + 1)
+        if seen.len() > 100usize { seen = [1, 2, 3] }
+    }
+}

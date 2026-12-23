@@ -1792,3 +1792,17 @@ fn adds_up() {
     let four = from_hex("02 0102")
     assert(four.len() == 3usize)
 }
+
+fn deeper(n: i64) -> i64 {
+    return deeper(n + 1) * 3 + n
+}
+
+@test
+fn crashes() {
+    assert(deeper(1) == 0)
+}
+
+@test
+fn after_the_crash() {
+    assert(from_hex("00").len() == 1usize)
+}
