@@ -157,6 +157,8 @@ out. All *read in the client's files* unless it says otherwise.
   more than 0.6 million (*counted*), or 1.7 ms there (*timed*, run 51252868890). What takes longest now comes right after it: the tags, up to
   8 ms on the slowest of GitHub's machines (*timed*, run 51253252148), and the registries, up to 6 (run 51253245004). The aim is 1 ms a frame. `s763_764` lets 64 chunks through a tick, which
   nobody has tuned.
+- **A step's storage is moved for every packet one of its handlers gets**, and back after it. *Read in code.* What that costs was never measured, so time it
+  before building a way around it. Start: `Live.run` in `engine/step.calx`.
 - **Newer clients on an older server** are not supported. Add routes as protocols appear beyond the server. The steps that lead up
   don't make a general implementation.
 - **Many players at once**: joins at the same moment, memory per player and frame times during heavy play are not measured.
