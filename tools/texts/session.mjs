@@ -36,10 +36,22 @@ const OWN = [
   'advancement grant Refract everything',
   'recipe give Refract my:club'
 ]
+/** The same for the pack with newer names in every place. */
+const NEWER = [
+  'item replace entity Refract hotbar.0 with diamond_sword[enchantments={"new:spread":3,"new:single":1,"new:far_sight":1,"new:loud":1,"new:busy":2}]',
+  'item replace entity Refract hotbar.1 with music_disc_13[jukebox_playable="new:storm"]',
+  'item replace entity Refract hotbar.2 with painting[painting/variant="new:storm"]',
+  'item replace entity Refract hotbar.3 with goat_horn[instrument="new:howl"]',
+  'item replace entity Refract armor.chest with iron_chestplate[trim={material:"new:ice",pattern:"new:ice"}]',
+  'execute at Refract run summon wolf ~2 ~ ~ {sound_variant:"new:cold",NoAI:1b}',
+  'execute at Refract run summon chicken ~3 ~ ~ {sound_variant:"new:cold",NoAI:1b}',
+  'execute at Refract run summon painting ~ ~ ~3 {variant:"new:storm",facing:2b}',
+  'dialog show Refract new:items'
+]
 
 /**
  * Those lines. With `shown`, that plugin as a .calcite file, the player is then shown everything it has. With `dataPacks`, our own data
- * packs of those names (lib/data-pack.js), the player gets what `mine` adds and is sent through its worlds.
+ * packs of those names (lib/data-pack.js), the player gets what `mine` and `newer` add and is sent through the worlds of `mine`.
  */
 export async function recordSession ({ shown, dataPacks } = {}) {
   const { backend: port } = portsFor('texts-session')
@@ -62,6 +74,10 @@ export async function recordSession ({ shown, dataPacks } = {}) {
       client.send('chat_command', { command: `see ${what}` })
       await sleep(400)
       if (!seen) throw new Error(`the test plugin has nothing to see for ${what}`)
+    }
+    if (dataPacks?.includes('newer')) {
+      for (const command of NEWER) server.command(command)
+      await sleep(1500)
     }
     if (dataPacks?.includes('mine')) {
       for (const command of OWN) server.command(command)
