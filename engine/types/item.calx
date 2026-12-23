@@ -2941,6 +2941,13 @@ fn teleport_randomly_loses_its_particle_flag() ! Error {
 }
 
 @test
+fn an_enchantment_of_level_0_stays_behind_going_up_to_1_21_2() ! Error {
+    // enchantments (9 in 1.21.1, 10 in 1.21.3): 1 at level 3 and 2 at level 0, shown.
+    let items = try Items.new(try Ids.between(767, 768))
+    assert((try run(items, "0101010009020103020001", 0)) == "010101000a01010301")
+}
+
+@test
 fn a_melody_written_out_gets_no_durability_damage_going_up() ! Error {
     // Sound 1, 7 seconds, range 64, in 26.3 a durability damage, then the text "a".
     let lower = "000240e000004280000008000161"
