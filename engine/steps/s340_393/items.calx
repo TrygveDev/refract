@@ -66,6 +66,11 @@ fn enchantments(tag: mut Tag, src: str, dst: str, to_old: bool) {
     for entry in list {
         var value = entry.copy()
         let old = value.remove(String("id")) else continue
+        // The glint alone (`still_shining`) is an entry without a name from here on up. A step above may send the stack back as it came.
+        if not to_old and old.as_int() == some(-1i64) {
+            out.push(Tag.Compound(LinkedMap<String, Tag>()))
+            continue
+        }
         for (i, name) in ENCHANTS.enumerate() {
             if to_old {
                 let key = old.as_str() ?? String("")
@@ -287,6 +292,19 @@ fn components_are_bounded_without_splitting_unicode() {
     assert(plain(String("\{\"text\":\"a\",\"extra\":[\"😀x\"]\}"), 3) == "a😀")
     assert(plain(String("abc"), 2) == "ab")
     assert(offer(32) == 70 and offer(29) == -1)
+}
+
+@test
+fn a_glint_alone_goes_down_and_back_up() {
+    var data = empty()
+    _ = data.insert(String("Enchantments"), Tag.List([empty()]))
+    for _ in 0..2 {
+        convert(mut data, true)
+        let Tag.List(shown) = data.get(String("ench")) ?? Tag.End else panic("no glint")
+        assert(shown.len() == 1usize and shown[0].get(String("id")) == some(Tag.Short(-1)))
+        convert(mut data, false)
+        assert(data.get(String("Enchantments")) == some(Tag.List([empty()])))
+    }
 }
 
 @test
