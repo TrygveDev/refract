@@ -11,6 +11,9 @@ import wire.{Writer, from_hex, to_hex}
 const SERVER: i32 = 779
 const SOMEBODY: i32 = 78
 
+/// `horse` among the entity types of 26.4 (registry report).
+const HORSE: i32 = 68
+
 /// The first protocol (1.21.9) with copper armor, and the first (1.14) with leather armor for a horse.
 const HAS_COPPER_FROM: i32 = 773
 const HAS_LEATHER_HORSE_FROM: i32 = 477
@@ -49,6 +52,17 @@ fn joined(client: i32) -> Translator ! Error {
     var atlas = Atlas.new(protocols(), packet_names, step_between)
     var t = try Translator.new(mut atlas, client, SERVER, Mode.Strict)
     t.set_state(State.Play)
+    // Somebody is a horse, for the armor of one. What else a horse has on makes no difference here.
+    var w = Writer.new()
+    w.varint(SOMEBODY)
+    for _ in 0..2 { w.i64(0) }
+    w.varint(HORSE)
+    for _ in 0..3 { w.f64(0.0) }
+    // The speed, the three angles and the data.
+    for _ in 0..5 { w.u8(0) }
+    var out = Output.new()
+    _ = t.clientbound(id_of(SERVER, "spawn_entity"), w.into_bytes(), mut out)
+    assert(out.problems.is_empty())
     return t
 }
 
@@ -60,7 +74,7 @@ fn copper_armor_on_somebody_is_leather_dyed_like_it() ! Error {
             let horse = slot == 6
             for (n, more) in [(0, ""), (1, GLINT)] {
                 let got = try seen(mut t, slot, copper, n, String(more))
-                let dyed = try seen(mut t, slot, leather, n + 1, "{DYE}{more}")
+                let dyed = try seen(mut t, slot, leather, n + 1, "{more}{DYE}")
                 // Before 1.14 a horse stays in iron, and some of those games hear nothing of it this way.
                 let still = horse and client < HAS_LEATHER_HORSE_FROM
                 assert(if still { got == "" or got != dyed } else { got != "" and got == dyed }, "{client} {slot}: {got} for {dyed}")
@@ -73,7 +87,7 @@ fn copper_armor_on_somebody_is_leather_dyed_like_it() ! Error {
 fn copper_armor_that_says_how_it_looks_is_left_alone() ! Error {
     for client in protocols().filter(|p| p < HAS_COPPER_FROM) {
         var t = try joined(client)
-        assert((try seen(mut t, 5, 1095, 1, String(PLAIN_HEAD))) != (try seen(mut t, 5, 1091, 2, "{DYE}{PLAIN_HEAD}")), "{client}")
+        assert((try seen(mut t, 5, 1095, 1, String(PLAIN_HEAD))) != (try seen(mut t, 5, 1091, 2, "{PLAIN_HEAD}{DYE}")), "{client}")
     }
 }
 
