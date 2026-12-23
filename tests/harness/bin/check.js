@@ -316,7 +316,8 @@ async function testing () {
   let one = true
   for (const [i, part] of parts.entries()) {
     if (i) await Promise.race([inLine.after(), halt.after()])
-    one = one && !stopped() && await runTogether(part)
+    // Once begun they all run, so with little time only the nearest do for certain.
+    one = one && !stopped() && !(i && late()) && await runTogether(part)
     gates[i].open(true)
   }
 }

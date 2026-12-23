@@ -34,10 +34,16 @@ export async function takeTurn (who = process.env.REFRACT_THREAD ?? path.basenam
   let said = ''
   const slow = setTimeout(() => log('waiting for a turn on this machine'), 5000)
   child.stderr.on('data', d => { said += d })
-  signal?.addEventListener('abort', () => killTrees([child]))
   await new Promise((resolve, reject) => {
     child.stdout.on('data', d => { if (String(d).includes('turn')) resolve() })
     child.on('error', reject)
+    // What the queue's script has started may hold on to its output for longer, and nobody listens to that any more.
+    signal?.addEventListener('abort', () => {
+      killTrees([child])
+      for (const stream of child.stdio) stream.destroy()
+      child.unref()
+      reject(new Error('left the line'))
+    })
     child.on('close', code => reject(Object.assign(new Error(`no turn on this machine: ${said.trim() || `the queue ended with ${code}`}`), { code })))
   }).finally(() => clearTimeout(slow))
   return { giveBack () { child.stdin.end() } }
