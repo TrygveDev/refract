@@ -19,7 +19,7 @@ import { connects, errors, inWords, newTroubles, rawKeys, troubles, withoutLateI
 import { install } from '../lib/real-client/mojang.js'
 import { ANSWERS, BY_CHAT, JOINED, OFFERED_LATE, OWN_SENT, READY, SAYS_IT_FAILED, SOUNDS_MADE, THINKS_MS, answerPack, expected, itemsOf, newerSounds, ownPack, putInByHand, serveOwn } from '../lib/real-client/packs.js'
 import { onlineChat, startAccount, takesAccount, takesChatKey } from '../lib/real-client/account.js'
-import { fromMiddle, loading, makePlayer } from '../lib/real-client/player.js'
+import { fromMiddle, loading, makePlayer, meanOf } from '../lib/real-client/player.js'
 import { SCENARIOS, sceneFrom } from '../lib/real-client/scenarios.js'
 import { calciteServer, freshServer, vanillaServer, worldOf } from '../lib/real-client/server.js'
 import { MOST, NAMES, meeting, shared, together } from '../lib/real-client/several.js'
@@ -152,6 +152,10 @@ async function session ({ installed, version, kind, options = {}, scenarios, out
       loadedAt = client.lines.findIndex((l, i) => i >= from && LOADED.test(l)) + 1
     }
     const reply = async (thinksMs = 2000) => {
+      // On a slow machine the question comes while the game still loads what it starts with. Nobody can answer it under that
+      // screen, and the end of that loading would look like a yes that arrived.
+      await client.waitFor(LOADED, 60000).catch(() => { throw new Error('the game had not loaded its own things a minute after the server asked') })
+      await within(10000, () => !loading(meanOf(display.part(2, 2, 8, 8))))
       await sleep(thinksMs)
       client.focus()
       questions++
