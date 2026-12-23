@@ -749,9 +749,10 @@ pub struct Output {
     /// `picks.CHANNEL`, as a packet of the server's, with the number (varint) and the block states in their line of sight, the
     /// nearest first and up to the first that `picks.fills` (how many, then each, varints). A host without a world leaves them.
     pub picks: List<i32>
-    /// Where the player looked as they used a bucket the server is through with (`pours`): send the client a `block_change` for each
-    /// block on that line from their eyes, `picks.along`, up to the first that `picks.fills`, and for the air before a block. A host
-    /// without a world leaves them.
+    /// Where the player looked as they used a bucket or the like that the server is through with (`pours`). For each with `blocks` send the
+    /// client a `block_change` for each block on that line from their eyes, `picks.along`, up to the first that `picks.fills`, and for the
+    /// air before a block. If there is any, send a `set_player_inventory` with nothing for the first of the slots 0 to 35 that is free. A
+    /// host without a world leaves them.
     pub looks: List<Look>
     /// The addresses of the server's own resource packs a handler asked about (`Ctx.ask_pack`): send the
     /// client what `textures.theirs.left_message` makes of each, as a packet of the server's. A host that can't

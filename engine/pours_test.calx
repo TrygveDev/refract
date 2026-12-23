@@ -106,6 +106,7 @@ impl Player {
         let out = self.server("acknowledge_player_digging", w)
         let names = packet_names(self.client, State.Play, Bound.Clientbound)
         self.here = out.to_client.map(|p| names[usize.wrap(p.id)].copy()).filter(|n| n != "transaction")
+        assert(out.looks.all(|l| l.blocks == (self.client < TAKES_BACK_FROM)), "{self.client}")
         return out.looks.map(|l| (l.yaw, l.pitch))
     }
 }
@@ -119,12 +120,12 @@ fn a_bucket_is_given_back_on_every_version_that_needs_it() ! Error {
             p.give(0, bucket)
             let first = try p.uses(0, 90.0f32, 60.0f32)
             if client >= REACHES_ALIKE_FROM {
-                assert(p.through(first).is_empty() and p.here.iter().all(|n| n != "set_slot"), "{client}: {p.here}")
+                assert(p.through(first).is_empty() and not p.here.contains(String("set_slot")), "{client}: {p.here}")
                 break
             }
             if client >= TAKES_BACK_FROM {
                 // It takes the block back by itself, but not the bucket.
-                assert(p.through(first).is_empty() and p.here.contains(String("set_slot")), "{client}: {p.here}")
+                assert(p.through(first).len() == 1usize and p.here.contains(String("set_slot")), "{client}: {p.here}")
                 continue
             }
             assert(p.through(first - 1).is_empty(), "{client}")

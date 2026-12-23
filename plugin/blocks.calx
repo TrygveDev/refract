@@ -13,7 +13,7 @@
 /// up to the first they can't see past, and the translator keeps it as well (`picks`).
 ///
 /// Where a player looked as they used a bucket (`Output.looks`) is asked too, once the server is through with it. The client is then
-/// told the blocks on that line, as the server would tell it.
+/// told the blocks on that line and the first free slot, as the server would tell it.
 import calcite.{BlockPos, Connection, GAME_MODE_ADVENTURE, GAME_MODE_CREATIVE, GAME_MODE_SURVIVAL, Location, MESSAGE_TARGET_PLAYER, NetCtx, PROTOCOL_STATE_PLAY, Player, RegionCtx, World}
 import refract.dig_speed.{CHANNEL}
 import refract.gen.packets.{packet_names}
@@ -51,6 +51,9 @@ const LOW_EYES: f64 = 1.27
 const OLD_LOW_EYES: f64 = 1.54
 const LOWER_FROM: i32 = 477
 
+// The slots of a player's inventory that things are put in: the hotbar first, then the rest.
+const STORED: i32 = 36
+
 // Bits of `EntitySnapshot.flags` and `Abilities.flags`.
 const SNEAKING: u32 = 2
 const FLYING: u32 = 2
@@ -82,6 +85,7 @@ pub fn ask(net: NetCtx, current: Connection, protocol: i32, blocks: own List<Pos
         for look in looks {
             w.f32(look.yaw)
             w.f32(look.pitch)
+            w.bool(look.blocks)
         }
         if let err(_) = net.message_send(MESSAGE_TARGET_PLAYER, player.raw, u32.wrap(LOOKS), w.into_bytes(), 0) {
             return
@@ -196,13 +200,16 @@ fn tell_sight(region: RegionCtx, player: Player, connection: Connection, protoco
 }
 
 // Tells the client the blocks where it looked with a bucket: on the line of each look in `r` up to the first that fills its place,
-// and the air before each, where it would have poured. Nobody sees past that one, so nothing is told that anti-xray hides.
+// and the air before each, where it would have poured. Nobody sees past that one, so nothing is told that anti-xray hides. Then the
+// first free slot, where it would have put what it filled.
 fn tell_looks(region: RegionCtx, player: Player, connection: Connection, protocol: i32, place: Location, r: mut Reader) {
     let id = packet_id("block_change") else return
     let height = place.y + eyes(region, player, protocol)
     while r.left() > 0 {
         let ok(yaw) = r.f32() else return
         let ok(pitch) = r.f32() else return
+        let ok(blocks) = r.bool() else return
+        if not blocks { continue }
         var before: Position? = none
         for p in picks.along(place.x, height, place.z, f64(yaw), f64(pitch)) {
             let ok(state) = region.block_get(World { raw: place.world }, BlockPos { x: p.x, y: p.y, z: p.z }) else break
@@ -216,6 +223,17 @@ fn tell_looks(region: RegionCtx, player: Player, connection: Connection, protoco
             if not tell(region, connection, id, p, state) { return }
             if picks.fills(i32.wrap(state)) { break }
         }
+    }
+    let slots = packet_id("set_player_inventory") else return
+    let ok(inventory) = region.player_inventory(player) else return
+    for slot in 0..STORED {
+        let ok(stack) = region.inventory_get(inventory, u32.wrap(slot)) else return
+        if not name_of(stack).is_empty() { continue }
+        var w = Writer.new()
+        w.varint(slot)
+        w.varint(0)
+        if let err(_) = region.packet_send(connection, PROTOCOL_STATE_PLAY, slots, w.into_bytes()) { return }
+        return
     }
 }
 

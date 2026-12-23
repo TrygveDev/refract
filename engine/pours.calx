@@ -3,15 +3,15 @@
 /// The game pours a bucket out, fills one and lays a lily pad by itself, before the server has a say (`BucketItem.use`, 1.18.2 client
 /// jar; `ItemBucket.onItemRightClick`, 1.8.9). Where the server doesn't do it too, it says nothing but the number of the use
 /// (`block_changed_ack`), at which a game from 1.19 on takes back what it did to a block. An older one doesn't know that number. It
-/// kept water nobody else saw, and could swim in it. No version takes back what it did to the stack: the bucket looks empty, or the
-/// boat is gone from the hand.
+/// kept water nobody else saw, and could swim in it. No version takes back what it did to the stacks: the bucket looks empty, the boat
+/// is gone from the hand, or one of three bottles is full and in the first free slot (`ItemUtils.createFilledResult`).
 ///
 /// That is so under spawn protection and where a plugin refuses, but also anywhere else: up to 1.20.4 these items reach 5 blocks
 /// (`Item.getPlayerPOVHitResult`), and the server's 4.5 (`block_interaction_range`).
 ///
-/// So when the number comes, the client gets the stack in its hand again if the server still has that item there. One up to 1.18.2 is
-/// also told the blocks in its line of sight, by the host (`Output.looks`), along the look the use was sent with. If the server did as
-/// the client, they are what the client has already.
+/// So when the number comes, the client gets the stack in its hand again if the server still has that item there. The host tells it
+/// the first slot that is free on the server (`Output.looks`), and one up to 1.18.2 also the blocks in its line of sight, along the look
+/// the use was sent with. If the server did as the client, all that is what the client has already.
 ///
 /// All this is at the server's end of the chain and in the server's format.
 module pours
@@ -47,10 +47,12 @@ pub struct Pours {
     inventory: i32
 }
 
-/// Where a player looks, in degrees.
+/// Where a player looked, in degrees, as they used such an item.
 pub struct Look {
     pub yaw: f32
     pub pitch: f32
+    /// Whether the client has to be told the blocks on that line.
+    pub blocks: bool
 }
 
 /// A use the server hasn't answered yet.
@@ -92,7 +94,7 @@ impl Pours {
         if not POURED.contains(held.item) { return }
         let sequence = try r.varint()
         if p.uses.len() >= MOST { _ = p.uses.remove(0usize) }
-        p.uses.push(Use { sequence: sequence, look: Look { yaw: try r.f32(), pitch: try r.f32() }, slot: slot, item: held.item })
+        p.uses.push(Use { sequence: sequence, look: Look { yaw: try r.f32(), pitch: try r.f32(), blocks: self.blocks }, slot: slot, item: held.item })
     }
 
     /// Looks at the `body` of the server's `block_changed_ack`: it is through with the uses up to there.
@@ -104,7 +106,7 @@ impl Pours {
         let ok(sequence) = r.varint() else return out
         for u in p.uses {
             if u.sequence > sequence { continue }
-            if self.blocks { out.looks.push(Look { yaw: u.look.yaw, pitch: u.look.pitch }) }
+            out.looks.push(Look { yaw: u.look.yaw, pitch: u.look.pitch, blocks: u.look.blocks })
             let held = hands.stack(u.slot) else continue
             if held.item != u.item { continue }
             var w = Writer.new()
