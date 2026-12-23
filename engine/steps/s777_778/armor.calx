@@ -27,6 +27,9 @@ const COPPER: i32 = 0xff875f
 const NETHERITE: i32 = 0x5e4e57
 const TURTLE: i32 = 0x47b656
 
+/// The first and the last of the armor for a horse among the items of 26.4 (registry report).
+const HORSE_ARMOR: (i32, i32) = (1431, 1436)
+
 /// `dyed_color` among the components of 26.4 (registry report).
 pub const DYED_COLOR: i32 = 48
 
@@ -44,6 +47,12 @@ const PIECES: [(i32, i32, i32, i32); 11] = [
     (1431, HORSE, COPPER, 773),
     (1435, HORSE, NETHERITE, 774),
 ]
+
+/// Whether `item` on somebody has to be its usual stand-in for a client of protocol `client`, whatever the pack has for it. Before 1.14 the
+/// armor of a horse is a number, which only goes with the game's own armor for one (`steps.s404_477.items`).
+pub fn stays_usual(item: i32, client: i32) -> bool {
+    return client < HAS_LEATHER_HORSE_FROM and item >= HORSE_ARMOR.0 and item <= HORSE_ARMOR.1
+}
 
 /// The leather that a client of protocol `client` is shown for `item` on somebody, with the body of its `dyed_color`, if `item` is armor it
 /// doesn't know.

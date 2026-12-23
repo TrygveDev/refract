@@ -422,6 +422,9 @@ like copper ([`armor.calx`](../../engine/steps/s777_778/armor.calx)): it has the
 first two of those three on 1.20 to 1.21.1, and for a horse from 1.14 on, which had no leather armor before. Netherite armor up to 1.15.2, a horse's from 1.14 to 1.21.1 and
 a turtle shell up to 1.12.2 go the same way, each in its own color.
 
+Up to 1.13.2 a horse's armor is a number that only iron, gold and diamond armor have. So newer armor on a horse is sent as its usual stand-in there, whatever the pack has for the
+item: copper and leather are iron, netherite is diamond.
+
 What the player has on is in their inventory, and up to 1.19.4 copper armor is always iron armor there, in the window and from behind, as netherite is diamond up to 1.15.2.
 
 **Blocks.** A tool finds which block goes on which carrier (section 3).

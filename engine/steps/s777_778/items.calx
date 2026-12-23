@@ -37,7 +37,7 @@
 module steps.s777_778.items
 
 import nbt.tag.{Form, copy}
-import steps.s777_778.armor.{DYED_COLOR, leather_for}
+import steps.s777_778.armor.{DYED_COLOR, leather_for, stays_usual}
 import steps.s777_778.bundles.{NOTHING, kind_of}
 import steps.s777_778.looks.{ItemLooks}
 import steps.s777_778.maps.{DISPENSE_BEHAVIOR, Maps, SILENT_777}
@@ -142,7 +142,7 @@ impl Items {
                 item = leather
             }
         }
-        w.varint(try self.stand_in(item, mut patch, true))
+        w.varint(try self.stand_in(item, mut patch, true, stays_usual(item, client)))
         patch.write(mut w)
     }
 
@@ -167,20 +167,20 @@ impl Items {
         w.varint(count)
         let item = try r.varint()
         var patch = try self.patch(mut r, depth)
-        w.varint(try self.stand_in(item, mut patch, named, held))
+        w.varint(try self.stand_in(item, mut patch, named, held and self.rests(item)))
         patch.write(mut w)
     }
 
     // Item `item` in the destination, as `types.item` does it: a stand-in's patch gets its mark
-    // and name going down, and loses them going up.
-    fn stand_in(self, item: i32, patch: mut Patch, named: bool, held: bool = false) -> i32 ! Error {
+    // and name going down, and loses them going up. A `usual` one gets nothing of the pack's.
+    fn stand_in(self, item: i32, patch: mut Patch, named: bool, usual: bool = false) -> i32 ! Error {
         let mapped = try self.maps.item(item)
         let kinds = (CUSTOM_DATA, ITEM_NAME)
         let looks = self.looks else {
             return try patch.settle(self.maps.ids, item, mapped, named, kinds)
         }
         if self.maps.down() {
-            if held and looks.rests(item) { return try patch.settle(self.maps.ids, item, mapped, named, kinds) }
+            if usual { return try patch.settle(self.maps.ids, item, mapped, named, kinds) }
             if let (c, body) = looks.model(item) {
                 _ = patch.give(c, c, body)
             }
