@@ -88,6 +88,14 @@ export function unread (asked, lines) {
 }
 
 /**
+ * Windows for desktops sends two files at a time, of all its programs, and lets the rest wait. So while any two downloads stood still
+ * somewhere on the machine, no bot got its pack. With this Calcite reads the files itself, as it will once Calx's mend is in it
+ * (docs/dev/CALCITE_LIMITS.md, "a pack's download"). Editions for servers, as on GitHub, have no such limit and stay as they are.
+ * `CALX_NET_FILE_PARTS=0` in the environment leaves it out, to try a Calcite that has the mend.
+ */
+const FILES_IN_PARTS = process.platform === 'win32' && !/Server/.test(os.version()) ? { CALX_NET_FILE_PARTS: process.env.CALX_NET_FILE_PARTS ?? '1' } : {}
+
+/**
  * Starts Calcite. Options:
  * - `port` (required): where it listens, on 127.0.0.1;
  * - `calcite`: the executable (default `$REF/calcite-server/calcite/calcite[.exe]`, or
@@ -188,7 +196,7 @@ export async function startCalcite (opts) {
   }
 
   const logFile = path.join(dir, 'harness-backend.log')
-  const proc = startProcess(exe, opts.args ?? [], { cwd: dir, env: opts.fresh ? { CI: '1' } : undefined, logFile, label: 'calcite', onLine: opts.onLine })
+  const proc = startProcess(exe, opts.args ?? [], { cwd: dir, env: { ...opts.fresh && { CI: '1' }, ...FILES_IN_PARTS }, logFile, label: 'calcite', onLine: opts.onLine })
   const handle = {
     port: opts.port,
     dir,

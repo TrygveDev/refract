@@ -23,7 +23,7 @@ export function hasPack (protocol) {
 /**
  * Answers every offer the way the game does when the player says yes: accepted, the download, and
  * loaded or failed. Call it right after `connect`, before that has been waited for. Returns the
- * offers, each with its `url`, and once it is answered `done`, with `loaded` or an `error`.
+ * offers, each with its `url`, how many `bytes` came and `of` how many, and once it is answered `done`, with `loaded` or an `error`.
  */
 export function takePacks (client) {
   const offers = []
@@ -34,12 +34,18 @@ export function takePacks (client) {
     else client.wire.write('resource_pack_receive', answer)
   }
   const take = async offer => {
-    const row = { url: offer.url }
+    const row = { url: offer.url, bytes: 0 }
     offers.push(row)
     try {
       reply(offer, 3)
       const response = await fetch(offer.url)
-      const sha1 = crypto.createHash('sha1').update(Buffer.from(await response.arrayBuffer())).digest('hex')
+      row.of = Number(response.headers.get('content-length'))
+      const sum = crypto.createHash('sha1')
+      for await (const part of response.body) {
+        row.bytes += part.length
+        sum.update(part)
+      }
+      const sha1 = sum.digest('hex')
       const good = response.status === 200 && sha1 === offer.hash
       if (good) row.loaded = true
       else row.error = `the download gave ${response.status} and ${sha1}, not ${offer.hash}`
@@ -57,4 +63,11 @@ export function takePacks (client) {
     }
   } else client.wire.on(client.protocol < 765 ? 'resource_pack_send' : 'add_resource_pack', take)
   return offers
+}
+
+/** What a player who doesn't get in is still waiting for, if it is a pack: Refract keeps the world back until it is loaded. */
+export function stillFetching (offers) {
+  const row = offers.find(o => !o.done)
+  if (!row) return ''
+  return `, and the pack's download hasn't ended: ${row.of === undefined ? 'no answer' : `${row.bytes} of ${row.of} bytes`} from ${row.url}`
 }

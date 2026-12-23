@@ -1,4 +1,6 @@
+import http from 'node:http'
 import net from 'node:net'
+import { EventEmitter } from 'node:events'
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import minecraftData from 'minecraft-data'
@@ -29,6 +31,7 @@ import { seats } from '../lib/survival/stages/riders.js'
 import { mapOrder, stonecutterRows } from '../lib/survival/recipes.js'
 import { OwnScreen, Screen, menuNames, menuOf, predictIn } from '../lib/survival/menu.js'
 import { translationFaults } from '../lib/e2e.js'
+import { stillFetching, takePacks } from '../lib/survival/packs.js'
 
 const stack = (name, count = 1, components = {}) => ({ name, count, components })
 
@@ -106,6 +109,37 @@ test('what a stage has waited for is older than what it does next', async () => 
     let came = 0
     assert.equal(await ctx.until(() => { came = Date.now(); return 'here' }), 'here')
     assert.ok(came < Date.now(), 'both in one millisecond')
+  }
+})
+
+test('a player who waits for a pack says how much of it has come', async () => {
+  let more
+  const server = http.createServer((_, answer) => {
+    answer.writeHead(200, { 'content-length': 1000 })
+    answer.flushHeaders()
+    more = part => answer.write(part)
+  })
+  await new Promise(resolve => server.listen(0, '127.0.0.1', resolve))
+  const url = `http://127.0.0.1:${server.address().port}/pack.zip`
+  try {
+    const wire = Object.assign(new EventEmitter(), { write: () => {} })
+    const offers = takePacks({ protocol: 404, wire })
+    assert.equal(stillFetching(offers), '')
+    wire.emit('resource_pack_send', { url, hash: '' })
+    assert.equal(stillFetching(offers), `, and the pack's download hasn't ended: no answer from ${url}`)
+    const says = async text => {
+      for (let i = 0; i < 200 && !stillFetching(offers).includes(text); i++) await new Promise(resolve => setTimeout(resolve, 10))
+      assert.equal(stillFetching(offers), `, and the pack's download hasn't ended: ${text} from ${url}`)
+    }
+    await says('0 of 1000 bytes')
+    more(Buffer.alloc(400))
+    await says('400 of 1000 bytes')
+    more(Buffer.alloc(600))
+    for (let i = 0; i < 200 && !offers[0].done; i++) await new Promise(resolve => setTimeout(resolve, 10))
+    assert.equal(stillFetching(offers), '')
+  } finally {
+    server.closeAllConnections()
+    server.close()
   }
 })
 

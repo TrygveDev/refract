@@ -12,7 +12,7 @@ import { MineflayerDriver } from './driver-mineflayer.js'
 import { ModernDriver } from './driver-modern.js'
 import { judge } from './known.js'
 import { slowRelay } from './latency.js'
-import { PACKS_OFF, PACKS_ON, READY, READY_WITHIN, hasPack, takePacks } from './packs.js'
+import { PACKS_OFF, PACKS_ON, READY, READY_WITHIN, hasPack, stillFetching, takePacks } from './packs.js'
 import { ServerView } from './server.js'
 import { RULES, notReset, resetWorld } from './world.js'
 
@@ -75,7 +75,7 @@ export async function runSurvival ({ client: version, stages, plugin, calcite, t
       client = new Driver({ port: relay?.port ?? backend.port, protocol, username: USERNAME, trace: path.join(logDir, `trace-${++joins}.txt`), report, log })
       const joined = client.connect()
       const offers = packs ? takePacks(client) : []
-      await joined
+      await joined.catch(e => { throw new Error(`${e.message}${stillFetching(offers)}`) })
       if (packs) {
         if (hasPack(protocol)) await soon(() => offers[0]?.done, 10000)
         report.packs.push(...offers)
