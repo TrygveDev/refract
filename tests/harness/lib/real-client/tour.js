@@ -30,7 +30,8 @@ const WINDOWS = [
   { what: 'furnace', block: `furnace[facing=west]${holds(item(0, 'raw_iron', 3), item(1, 'coal'))}` },
   { what: 'blast furnace', block: `blast_furnace[facing=west]${holds(item(0, 'raw_iron', 3), item(1, 'coal'))}` },
   { what: 'smoker', block: `smoker[facing=west]${holds(item(0, 'beef', 3), item(1, 'coal'))}` },
-  { what: 'brewing stand', block: `brewing_stand${holds(item(0, 'potion', 1, '"minecraft:potion_contents":{potion:"minecraft:water"}'), item(3, 'nether_wart'), item(4, 'blaze_powder'))}` },
+  // 1.8 takes a click on its foot only.
+  { what: 'brewing stand', aim: 0.1, block: `brewing_stand${holds(item(0, 'potion', 1, '"minecraft:potion_contents":{potion:"minecraft:water"}'), item(3, 'nether_wart'), item(4, 'blaze_powder'))}` },
   { what: 'crafter', block: `crafter{disabled_slots:[I;4],Items:[${item(0, 'copper_ingot', 2)}]}` },
   { what: 'enchanting table', block: 'enchanting_table' },
   { what: 'anvil', block: 'anvil' },
@@ -195,7 +196,7 @@ export async function tour (t) {
     const page = fromMiddle(display, PAGE)
     notes.windows = 0
     server.command(`clear ${t.name}`)
-    for (const { what, block, above, under, mob, tag, sneaks, book } of WINDOWS) {
+    for (const { what, block, aim = 0.5, above, under, mob, tag, sneaks, book } of WINDOWS) {
       const at = t.at([2, 1, 0])
       server.command('kill @e[type=!minecraft:player]')
       server.command(`setblock ${at} minecraft:air`)
@@ -204,7 +205,7 @@ export async function tour (t) {
       if (block) server.command(`setblock ${t.at(TARGET)} minecraft:${block}`)
       if (above) server.command(`setblock ${at} minecraft:${above}`)
       if (mob) server.command(`summon minecraft:${mob} 2.8 ${y} 0.5 {NoAI:1b,Silent:1b,Rotation:[90f,0f],${tag}}`)
-      await t.stand(PLAYER, above ? [2.5, 1.5, 0.5] : [mob ? 2.8 : 2.5, 0.5, 0.5])
+      await t.stand(PLAYER, [mob ? 2.8 : 2.5, above ? 1.5 : aim, 0.5])
       if (sneaks) {
         display.keyDown('shift')
         await t.sleep(200)
@@ -223,9 +224,11 @@ export async function tour (t) {
         if (!closed) wrong.push(`the window of the ${what} stays open`)
       } else wrong.push(`the ${what} opens no window`)
       if (under) server.command(`fill ${t.at([1, -1, -1])} ${t.at([3, -1, 1])} minecraft:grass_block`)
+      // It falls over for a second when it dies, and would take the click meant for the next one.
+      if (mob) await t.tell('tp @e[type=!minecraft:player] 0 -200 0', 'Teleported', 500)
     }
-    server.command(`setblock ${t.at([2, 1, 0])} minecraft:air`)
     server.command('kill @e[type=!minecraft:player]')
+    server.command(`setblock ${t.at([2, 1, 0])} minecraft:air`)
     expect(!wrong.length, wrong.join(', '))
   })
 
