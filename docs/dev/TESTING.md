@@ -575,7 +575,7 @@ server: Velocity lets the server ask again. It then hands the player's answer to
 ```sh
 node tests/harness/bin/bots.js restart.js --github                     # every version at once, two restarts
 node tests/harness/bin/bots.js restart.js --velocity --github          # the same behind a Velocity, from 1.13 on
-node tests/harness/bin/bots.js restart.js --own-pack --github          # on a server that has a resource pack of its own
+node tests/harness/bin/bots.js restart.js --own-pack --github          # on a server that has a resource pack of its own, also with --velocity
 node bin/restart.js --task <name> --times 0                            # on Windows: the check alone, without a restart
 ```
 
@@ -598,8 +598,8 @@ Behind a Velocity all 41 stayed (run 51236396259). In the run before (5121256939
 and nothing has been done about that call yet.
 
 With `--own-pack` somebody of each version comes first, so that Refract makes one pack out of the server's own and its own for those after them. Nobody who has that
-may be offered the server's alone. *Verified end to end* the same day (run 51238003342, bots 1): all 52 stayed through both restarts, and only 1.20.2 was offered a pack again. That run ended
-red all the same, for two calls of 12.2 and 10.5 ms of the 10 allowed while the packs were made, before any restart.
+may be offered the server's alone. *Verified end to end* on 23 December 2026 (run 51242438734): all 52 stayed through both restarts, and so did all 41 from 1.13 on
+behind a Velocity. Only 1.20.2 was offered a pack again.
 
 ## Proving the harness
 
