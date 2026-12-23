@@ -206,7 +206,7 @@ impl Listing {
         let start = theirs.start + files.len()
         len += lines.len()
         if count >= FULL_16 or start + len >= FULL_32 {
-            fail String("it is too big to join")
+            fail String("a zip can't have more than 65,534 files or 4 GB, and with those it is over that")
         }
         lines.extend(end_of(count, start, len))
         return (files, lines)
