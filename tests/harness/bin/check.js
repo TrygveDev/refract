@@ -126,7 +126,8 @@ if (answer.itemTable) {
 const games = values.games && bare.length && reached.length ? program('every-value') : null
 if (games) add(sweeps, `every-value.js with ${reached.length} games`, { ...node(games, ...reached.map(String), '--games', path.resolve(values.games), '--jobs', '4'), xlate: true, others: true }, games)
 if (answer.sweeps.includes('refract_datagen')) {
-  add(sweeps, 'refract_datagen --check', { command: exe, args: ['run', '--no-line', 'tools/datagen/refract_datagen.calx', '--', '--minecraft-data', 'tests/harness/node_modules/minecraft-data/minecraft-data', '--check'] }, 'tools/datagen/refract_datagen.calx')
+  // Optimized it takes 4 seconds of processors instead of 15, and still checks every index and division.
+  add(sweeps, 'refract_datagen --check', { command: exe, env: { ...env, CALX_LTO: '0' }, args: ['run', '--release', '--no-line', 'tools/datagen/refract_datagen.calx', '--', '--minecraft-data', 'tests/harness/node_modules/minecraft-data/minecraft-data', '--check'] }, 'tools/datagen/refract_datagen.calx')
 }
 
 // --- Running it -----------------------------------------------------------------------------------------------------
