@@ -10,7 +10,7 @@ Refract lets players on Minecraft Java 1.8 to 26.3 join your Calcite 26.4.1 serv
 3. Start the server. The log says `Loaded plugin refract 0.2.0`.
 
 That's it. Players join on the address they always use, with the game as Mojang made it. There is no proxy, port or folder to set up, and your
-login and whitelist work as before. The file is for Linux x64 and Windows x64.
+login and whitelist work as before. The file is for Linux x64 and Windows x64. The version after 0.2.0 runs on Linux ARM64 too.
 
 **Is your server in online mode?** Then players on 1.19.2 and older can't chat until you [change one setting](#chat-on-a-server-in-online-mode).
 
@@ -34,7 +34,7 @@ How much of 26.4.1 they see or hear as itself, once they said yes to the pack:
 |---|:---:|---:|---:|---:|---:|---:|---|
 | 26.4 to 26.4.1 | ✅ | 🟩 100 % | 🟩 100 % | 🟩 100 % | 🟩 100 % | 🟩 100 % | Nothing |
 | 26.1 to 26.3 | ✅ | 🟩 99 % | 🟩 100 % | 🟩 96 % | 🟩 98 % | 🟩 99 % | After a restart of the server players have to join again themselves; with Refract 0.2.0 a brewing stand throws the player out as it opens (1.21.3 to 26.2) |
-| 1.21.9 to 1.21.11 | ✅ | 🟩 99 % | 🟩 100 % | 🟩 93 % | 🟩 97 % | 🟩 98 % | The same, and the game doesn't show a spear being charged (up to 1.21.10) |
+| 1.21.9 to 1.21.11 | ✅ | 🟩 99 % | 🟩 100 % | 🟩 93 % | 🟩 97 % | 🟩 98 % | The same, and with Refract 0.2.0 half of the cows, pigs, chickens and cats and most of the young never make a sound but a thump when they are hurt; the game doesn't show a spear being charged (up to 1.21.10) |
 | 1.21.2 to 1.21.8 | ✅ | 🟩 98 % | 🟩 100 % | 🟩 92 % | 🟩 95 % | 🟩 97 % | The same |
 | 1.19.4 to 1.21.1 | ✅ | 🟩 97 % | 🟩 100 % | 🟨 86 % | 🟩 93 % | 🟩 97 % | The same |
 | 1.19 to 1.19.3 | ✅ | 🟩 94 % | 🟩 100 % | 🟨 80 % | 🟩 93 % | 🟩 95 % | The same, and the smithing table opens as a hopper; with Refract 0.2.0 a click goes through leaf litter, torchflower crops and resin clumps (1.19 to 1.19.3); with Refract 0.2.0 holograms of three lines and more lose lines, and figures a plugin shows near them vanish or turn up elsewhere; on a server in online mode nobody sees their chat until the owner sets `enforce-secure-profile=false` (up to 1.19.2) |
@@ -62,6 +62,8 @@ Every single version, how each number is counted, and what was played in Mojang'
 - **1.16.5 and older see 256 blocks of height**, from the bottom of the world up, or [from y 0](#true-heights).
 - **1.8** shows one rider on a mount, and can't steer with elytra.
 - **On a server in online mode, players on 1.19.2 and older can't chat** until you [change one setting](#chat-on-a-server-in-online-mode).
+- **On a busy server a player on 1.8 to 1.8.9 who joins may see no world for half a minute or longer**, with 0.2.0. The version after it has that mended. Until then
+  `newer_textures_1_8_message = false` [among the settings](#settings) helps, but then nobody on 1.8 is told of the newer textures or can turn them on.
 - **Small blocks shown as something you can walk through**, such as a lantern shown as a torch up to 1.13.2, or a candle up to 1.16.5: one click
   is enough to break it, and it is gone when the server is through. A slow one is in sight again until then, with 0.2.0 only after two to four seconds. With 0.2.0
   players who walk into one are put back too. The version after 0.2.0 lets them through.
@@ -192,6 +194,31 @@ back, and keep their pack. **1.8 to 1.12.2 can't**: Velocity's signed forwarding
 
 `plugin-resource-pack-url` is for the [newer textures](#newer-textures), which Velocity can't hand out. The server gives them out on the port it listens on, so that port has to be open to players.
 Nobody gets past the proxy that way: whoever tries to join there is turned away. Without the setting the log says what to set, and players see the old blocks and items.
+
+## Bedrock players
+
+Refract is for Java games. If you want Bedrock players too, there are plugins for that, such as [Bedrock Bridge](https://calcitemc.com/store/plugins/bedrock) with
+[Bedrock Identity](https://calcitemc.com/store/plugins/bedrock_identity). **They are somebody else's** and Refract doesn't need them: how to set them up, what they can do and whom to ask is on
+their own pages. They take more than a file in `plugins/`, among other things Java 21 on the server and a port of their own.
+
+Refract can run beside them. Bedrock players come in as if on 26.4.1, so Refract changes nothing for them and doesn't ask them about its [textures](#newer-textures). They and your Java players,
+from 1.8 up, are then in one world. A real Bedrock game together with real older Java games hasn't been tried yet.
+
+Know this before you set them up:
+
+- **They change who gets in.** Java players are checked with Mojang as before. With Bedrock Identity, Bedrock players need no Java account: the plugin says who they are, from their Xbox account,
+  and your server believes it. Keep `online-mode=true`, and your whitelist if you have one. How a Bedrock player gets on it is on the plugin's page.
+- **They ask for [strict trust](#servers-with-strict-trust).** With `require-trusted-plugins=true` Calcite loads Refract only if `trusted-plugins` in `calcite.properties` names it. With only the
+  bridge's two there, your server starts without it, and older games can't join. Name all three, and keep what else you have there:
+
+  ```properties
+  trusted-plugins=bedrock,bedrock_identity,refract
+  ```
+
+  A plugin named there can do anything your server can, so name only those you trust.
+- **Players on 1.19.2 and older can't be heard by anyone**, Bedrock players included, until you [change one setting](#chat-on-a-server-in-online-mode). Read there what that changes for everybody.
+  They hear the others either way. Bedrock Bridge without Bedrock Identity doesn't start with that setting changed.
+- **Not behind [Velocity](#a-velocity-proxy).** The bridge needs `velocity-forwarding=false`. On a server set up for Velocity, which has `online-mode=false`, that lets anybody in under any name.
 
 ## A slow server
 

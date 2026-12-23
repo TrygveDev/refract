@@ -8,6 +8,7 @@ import { limitedLog } from './proc.js'
 import { packetTable } from './protocol.js'
 import { textFaults } from './strict-text.js'
 import { Attributes } from './strict-attributes.js'
+import { Known } from './strict-state.js'
 
 const require = createRequire(import.meta.url)
 const mineflayer = require('mineflayer')
@@ -65,6 +66,10 @@ export function watchParser (parser, tracked, parseProblems) {
       tracked.attributes ??= new Attributes(tracked.versionData.protocol)
       for (const error of tracked.attributes.faults(r.data?.name, r.data?.params)) {
         parseProblems.push({ kind: 'an attribute the game makes up', state: tracked.state, name: r.data?.name ?? null, size: buffer.length, error })
+      }
+      tracked.known ??= new Known(tracked.versionData)
+      for (const error of tracked.known.faults(r.data?.name, r.data?.params)) {
+        parseProblems.push({ kind: 'something the game fails on', state: tracked.state, name: r.data?.name ?? null, size: buffer.length, error })
       }
     }
     return r
@@ -202,12 +207,13 @@ export function correctPackets (client, protocol) {
 }
 
 /**
- * Lets `client` of 1.19.3 or newer sign what it says with `keys` (chat-keys.js), also on the next server of a proxy: the game begins a
- * new session there and forgets what it has seen, and the library does neither.
+ * Gives `client` its `keys` (chat-keys.js). 1.19 to 1.19.2 show theirs as they log in, and have no chat session. 1.19.3 and newer sign what
+ * they say, also on the next server of a proxy: the game begins a new session there and forgets what it has seen, and the library does neither.
  */
-export function signChat (client, id, keys) {
+export function signChat (client, protocol, id, keys) {
   client.profileKeys = keys
   client.session = { selectedProfile: { id: id.replaceAll('-', '') } }
+  if (protocol < 761) return
   let first = true
   client.on('login', () => {
     // The library's own.
