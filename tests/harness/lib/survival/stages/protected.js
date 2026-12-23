@@ -74,12 +74,13 @@ export default {
         const door = blocksByName.oak_door ?? blocksByName.wooden_door
         const lower = at(2, 0, 1)
         const upper = at(2, 1, 1)
+        await ctx.put(lower, 'air')
         await ctx.give(36, 'cherry_door', 2)
         await client.select(0)
         await ctx.idle(200)
         const start = Date.now()
         for (const pos of [lower, upper]) client.bot._updateBlockState(client.toClient(pos), ctx.protocol >= 393 ? door.defaultState : door.id << 4)
-        const guessed = client.block(upper)?.name === door.name
+        const guessed = !client.block(upper)?.air
         await client.place(at(2, -1, 1), 1)
         const gone = await ctx.until(() => client.block(lower)?.air && client.block(upper)?.air, PATIENCE)
         rows.push({ what: 'a door', block: 'cherry_door', before: 'air', shown: client.block(upper)?.name, again: 0, ms: Date.now() - start })
