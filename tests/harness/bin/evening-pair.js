@@ -1,11 +1,12 @@
 #!/usr/bin/env node
 // Two builds of Refract in the same evening (evening.js) on the same machine, in turn: before, after, after, before. GitHub's
 // machines differ by a third, so an evening on one of them says little about an evening on another.
-import { execFileSync, spawnSync } from 'node:child_process'
+import { spawnSync } from 'node:child_process'
 import fs from 'node:fs'
 import path from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { cli, need, run, writeJson } from '../lib/cli.js'
+import { fetched } from '../lib/evening/builds.js'
 import { averages, orderOf } from '../lib/evening/pair.js'
 import { cacheRoot } from '../lib/paths.js'
 
@@ -25,12 +26,6 @@ const USAGE = `usage: node bin/evening-pair.js --slot <n> --before <build> --aft
   --perf <seconds>    look at what the server spends its time on in each evening, as evening.js has it
   --log-dir <dir>     default tests/harness/.cache/evening/pair-<time>
   --out <file>        the numbers, default pair.json in that folder`
-
-function fetched (build, dir) {
-  if (!/^\d+$/.test(build)) return path.resolve(build)
-  execFileSync('gh', ['run', 'download', build, '-R', process.env.GITHUB_REPOSITORY || 'TrygveDev/refract', '-n', 'refract-plugin', '-D', dir], { stdio: 'inherit' })
-  return path.join(dir, 'refract.calcite')
-}
 
 run(async () => {
   const { values } = cli(USAGE, {
