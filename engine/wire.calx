@@ -1786,3 +1786,9 @@ fn work_is_limited_and_shared_with_a_part() ! Error {
     assert((try free.length(9usize)) == 2usize)
     assert(Reader.new([]).work_left() == NO_LIMIT)
 }
+
+@test
+fn adds_up() {
+    let four = from_hex("02 0102")
+    assert(four.len() == 3usize)
+}
