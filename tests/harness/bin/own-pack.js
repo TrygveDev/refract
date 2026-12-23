@@ -16,13 +16,13 @@ const USAGE = `usage: node bin/own-pack.js (--task <name> | --slot <n>) [options
 Starts a server with a resource pack of its own, with each number of files in turn, and lets a player of each version join.
 It prints what Refract said about the pack, how long that took, how many calls and how much time in them, and how long its slowest call was
 until then and before the player came. "each" is how much time it took from one look at that to the next, 50 ms later. A call of a plugin has 10 ms.
+A look into the pack that gives up on a slow machine has to come through for a second player, a minute later ("again").
 
   --clients <a,b>    default 1.8.9,1.12.2,1.16.5,1.20.1,1.20.4,1.21.1
   --files <a,b>      how many files the pack has besides those that change something, default 100,2000,10000,40000.
                      none: a server without a pack of its own, to see what of it is the join itself
   --sounds           with the newer sounds too, as a server has them that nobody set up. So several packs are made at once. It waits for the
-                     sounds as well, and a call over its time is no fault as long as there are no more than three in a minute.
-                     A look into the pack that gives up on a slow machine has to come through for a second player, a minute later (again)
+                     sounds as well, and a call over its time is no fault as long as there are no more than three in a minute
   --plugin <path>    default build/plugin/refract.calcite
   --calcite <exe>    default $REF/calcite-server/calcite/calcite[.exe]
   --out <file>       where the report goes (default standard output)
@@ -81,10 +81,10 @@ run(async () => {
           last = now
           return lines.findLast(l => SAID.test(l) && !BUSY.test(l) || JOINED.test(l)) ?? (row.again ? undefined : lines.find(l => BUSY.test(l)))
         }
-        // The sounds take turns with it, and a slow server lets all of them wait for a minute and more.
-        const within = none ? 3000 : values.sounds ? 240000 : 60000
+        // After three lost calls the plugin waits for a minute and more, and the sounds take their turns with it.
+        const within = none ? 3000 : 240000
         let said = await until(heard, within)
-        if (values.sounds && said && BUSY.test(said)) {
+        if (said && BUSY.test(said)) {
           // It has given up for now, and the next player a minute later has it tried again.
           row.again = true
           await sleep(65000)

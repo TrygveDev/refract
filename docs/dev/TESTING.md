@@ -1189,11 +1189,10 @@ gh workflow run real-client.yml -f versions=none -f bots='own-pack.js --clients 
 
 `own-pack.js` starts a server with a resource pack of its own, of so many files, and lets a player join. It prints how long Refract looked into that pack, in how many calls, and how long
 the longest took. That one ran on a machine of GitHub's, so it says little about a slower one, but shows when a call grows with the owner's pack.
-On 1.20.2 and older it waits until the two packs are one. `none` among the numbers of files is a server without a pack of its own, which shows what of it is the join itself.
+On 1.20.2 and older it waits until the two packs are one. If the look into the pack gives up after five lost steps in a row, a second player joins a minute later, and then it has to come through (`again`). `none` among the numbers of files is a server without a pack of its own, which shows what of it is the join itself.
 
 `--sounds` leaves the newer sounds on, as they are on a server nobody set up, so several packs are made at once. It waits for the sounds too and prints how many calls
-were over their time within a minute (`inAMinute`). Up to three are no fault there, because a slow machine may lose that many ([how it works](LEGACY_TEXTURES.md#how-it-works)). A fourth is. If the look into
-the pack gives up after five lost steps in a row, a second player joins a minute later, and then it has to come through (`again`).
+were over their time within a minute (`inAMinute`). Up to three are no fault there, because a slow machine may lose that many ([how it works](LEGACY_TEXTURES.md#how-it-works)). A fourth is.
 
 ```sh
 gh workflow run real-client.yml -f versions=none -f bots='joined-load.js --sizes 1,5,10,15'
