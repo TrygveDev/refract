@@ -27,7 +27,8 @@ Take an entry out in the pull request that fixes it, and add what you find. What
   1,024 at most, 512 stands and up to 1.12.2 256. Farther off, or in a city of newer stairs, a player sees the stand-ins. *Seen* in Mojang's own game. What still goes
   as something else is what the game draws by code (copper chests, golem statues) and what is smaller than its stand-in: chains, candles, hanging signs on 1.19.2 and older, bells, lecterns.
 - **Armor stands over newer blocks cost a server more on 1.12.2 than elsewhere**: 0.15 ms of each tick for each player who runs through a town of them, against 0.09 on 1.9.4 and 0.02 on 1.13.2.
-  *Measured* with twenty bots (run 51329764556). Half as many stands saved 0.02 of it, so the rest is in the chunks, where the newer blocks are looked for. An owner can set `newer_textures_displays` to 0.
+  *Measured* with twenty bots (run 51329764556). With 512 stands it was 0.17, so most of it doesn't come from how many there are. It is *suspected* to be in the chunks,
+  where the newer blocks are looked for. Once that is quicker, 512 may be right there too: with 256 the walls of a house with a roof of newer slabs are stand-ins from inside. An owner can set `newer_textures_displays` to 0.
   Start: `engine/steps/s777_778/chunk.calx`, and `evening.js --town --perf`.
 - **On 1.14 to 1.16.5 a shelf mushroom is a brown mushroom.** It takes eight states, and fewer are left there of any kind it could go on ([why](LEGACY_TEXTURES.md#which-look-goes-where)). *Measured.*
 - **The middle one of three pieces of string from north to south can be a newer block for one round trip** as the player puts it down, on 1.13 to 1.16.5 and 1.19 to 1.21.3. The game makes that state by itself, it looks like string tied to
