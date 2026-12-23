@@ -75,6 +75,7 @@ Every single version, how each number is counted, and what was played in Mojang'
   is enough to break it, and it is gone when the server is through. A slow one is in sight again until then.
 - **On 1.9 to 1.10.2, where a llama looks like a donkey**, a click on one with a chest while sneaking has sometimes put the player in the saddle in our tests, instead of opening the chest. 0.2.0 did
   that too, and we don't know why yet.
+- **Crossbows load too fast on 1.8 to 1.13.2**, which have none of their own. If your server has PvP, keep that in mind.
 - **On a slow connection** a filled bundle can jump back for a moment when a player on 1.17 to 26.3 puts something in it or takes something out.
 - **On a server on Windows 10 or 11 the texture pack can stand still.** Those send only two files at a time this way for the whole machine. When two downloads of any program stand still,
   the pack waits too: the player is let in after 30 seconds at most, with the older-looking blocks and items. That should be rare, but nobody has measured how often it happens. If
@@ -118,7 +119,8 @@ Players get the pack from your server, on the address and port they play on.
 - What the server sends waits for the answer, 30 seconds at most.
 - The game remembers a no for your server, for every later pack too. The player changes it by editing the server in their list.
 - From 1.9 on, many newer blocks, such as stairs, doors and signs, are drawn with something Refract lays over them: displays, or on 1.9 to
-  1.19.3 armor stands nobody sees. Only the nearest get one, up to 32 blocks away, and the others look like the closest old block. If players with weak computers find a town of such blocks slow, lower
+  1.19.3 armor stands nobody sees. Only the nearest get one, up to 32 blocks away, and the others look like the closest old block. On 1.12.2 one that faces a way, such as a copper door that opens,
+  flickers for a moment when it changes. If players with weak computers find a town of such blocks slow, lower
   `newer_textures_displays` in [the settings](#settings), or set it to 0.
 - They cost your server time too, most of all for players on 1.12.2: 0.17 ms of each tick for each of them, measured with twenty who kept running through a dense town of such
   blocks. That is a little over 3 ms for all twenty, and a tick has 50. It was 0.1 ms for a player on 1.9.4 and 0.02 on 1.13.2. If your server is short of time and many play on 1.12.2, lower

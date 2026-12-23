@@ -53,7 +53,7 @@ Your world and settings stay as they are, and there is nothing you have to set. 
 ### What doesn't work yet
 
 - **Many older players are heavy.** 50 on a mix of versions, who built and flew all the time, cost 53 ms of each tick on GitHub's small machine. A tick has 50 ms in all, so it ran slowly. 100 were never tried.
-- **1.8 to 1.12.2 still look furthest from the real thing**: on 1.8 about a third of 26.4.1's blocks and items look like themselves, and on 1.9 to 1.12.2 a newer block or food is an older one while the player holds it. Newer mobs are the closest old one on every version.
+- **1.8 to 1.12.2 still look furthest from the real thing**: on 1.8 about a third of 26.4.1's blocks and items look like themselves, and on 1.9 to 1.12.2 a newer block or food is an older one while the player holds it. On 1.12.2 a newer block that faces a way, such as a copper door that opens, flickers for a moment when it changes. Newer mobs are the closest old one on every version.
 - **Many players on 1.12.2** cost more with the newer blocks: up to 0.17 ms of each tick for each of them in a town full of such blocks. `newer_textures_displays = 0` in [the settings](https://github.com/TrygveDev/refract/blob/v0.3.0/plugin/README.md#settings) saves that, and then everybody sees the closest older blocks there.
 - **A chest full of full shulker boxes**, opened with an inventory full of them, can cost a player on 1.11.2 or 1.12.2 the connection on a slow server. They can join again.
 - **Once in a long while** a call of Refract's takes longer than Calcite allows on a busy server, and one player loses the connection. It happened 13 times in 268 million calls. They can join again.
@@ -63,6 +63,7 @@ Your world and settings stay as they are, and there is nothing you have to set. 
 - **On Windows 10 and 11** the pack can stand still when two downloads of any program do. The player is let in after 30 seconds at most, with the older-looking blocks. It should be rare, and [the guide has a setting for it](https://github.com/TrygveDev/refract/blob/v0.3.0/plugin/README.md#what-doesnt-work-yet).
 - **A slow server can take some minutes longer to make its packs**, most of all with a resource pack of your own. Players on older versions see the usual stand-ins until then, and may have to join again to get the pack. A very slow one may never get yours and ours together, and then they keep your pack and the stand-ins. The log may say `ran over its time budget in async`, and Refract takes that step again. `newer_sounds = false` takes the sounds' share of that work away.
 - **On 1.9 to 1.10.2** a click on a llama with a chest while sneaking sometimes put the player in the saddle in our tests, instead of opening the chest. 0.2.0 did that too.
+- **Crossbows load too fast on 1.8 to 1.13.2**, which have none of their own. If your server has PvP, keep that in mind.
 - On a slow connection a filled bundle can jump back for a moment after a click.
 
 [The whole list](https://github.com/TrygveDev/refract/blob/v0.3.0/plugin/README.md#what-doesnt-work-yet) · [What each version sees](https://github.com/TrygveDev/refract/blob/v0.3.0/docs/COMPATIBILITY.md) · [Report a problem](https://github.com/TrygveDev/refract/issues)
