@@ -18,7 +18,8 @@ const CASES = [
   ['strider', 'saddle', wears('saddle', 'saddle')], ['camel', 'saddle', wears('saddle', 'saddle')], ['llama', 'red_carpet', wears('body', 'red_carpet'), 'Tame:1b'],
   ['happy_ghast', 'white_harness', wears('body', 'white_harness')],
   ['allay', 'diamond', wears('mainhand', 'diamond')], ['piglin', 'gold_ingot', wears('offhand', 'gold_ingot'), 'IsImmuneToZombification:1b'],
-  ['bogged', 'shears', { path: 'sheared', right: n => n === 1, says: 'is sheared' }],
+  // The sun would burn it, and nothing hurts a mob for half a second after that.
+  ['bogged', 'shears', { path: 'sheared', right: n => n === 1, says: 'is sheared' }, 'active_effects:[{id:"minecraft:fire_resistance",duration:-1,show_particles:0b}]'],
   ['llama', 'chest', { path: 'ChestedHorse', right: n => n === 1, says: 'has a chest' }, 'Tame:1b'],
   // Nothing comes of these. The game would take what it shows for a cow, a wolf or an ocelot.
   ['strider', 'wheat', null], ['strider', 'bucket', null], ['fox', 'bone', null], ['armadillo', 'cod', null]
