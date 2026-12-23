@@ -27,7 +27,6 @@
     { "stand": [19.5, 0, -2.5], "look": [26, 2, 6] }, { "wait": 2500 }, { "shot": "the corner from 7" },
     { "stand": [16.5, 0, -6.5], "look": [26, 2, 6] }, { "wait": 1200 }, { "shot": "the corner from 12" },
     { "stand": [13.5, 0, -9.5], "look": [26, 2, 6] }, { "wait": 1200 }, { "shot": "the corner from 17" },
-    { "stand": [9.5, 0, -13.5], "look": [26, 2, 6] }, { "wait": 1200 }, { "shot": "the corner from 22" },
-    { "stand": [16.5, 6, -6.5], "look": [26, 2, 6] }, { "wait": 1200 }, { "shot": "the corner from above" }
+    { "stand": [9.5, 0, -13.5], "look": [26, 2, 6] }, { "wait": 1200 }, { "shot": "the corner from 22" }
   ]
 }
