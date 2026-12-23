@@ -1495,7 +1495,8 @@ node tests/harness/bin/every-value.js build/xlate 1.12.2 --up --packet set_creat
 
 Most of it is what a player in creative mode has in hand, as the server takes such a stack as it is sent (`lib/creative-stacks.js`): every stack a server can send
 back again, what the game's own list has, a picked block with what is in it, and what players make by command and keep in a saved hotbar, such as a sword with
-sharpness 1000. What a player writes is short, long and in letters of more than a byte. `NEVER` in `lib/every-value.js` has what the game's server reads and
+sharpness 1000. Up to 1.12.2 a book, a name on the anvil or a command block goes through a plugin channel
+(`lib/old-channels.js`). What a player writes is short, long and in letters of more than a byte. `NEVER` in `lib/every-value.js` has what the game's server reads and
 no player sends, each with the reason.
 
 It leaves out what is sent once as a player joins, and what only answers a packet no server of ours sends (`ONCE`).

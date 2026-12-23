@@ -2,6 +2,7 @@ import assert from 'node:assert/strict'
 import test from 'node:test'
 import { creativeStacks, sentBack } from '../lib/creative-stacks.js'
 import { everyValue, isSent } from '../lib/every-value.js'
+import { channelPackets } from '../lib/old-channels.js'
 import { parsePacket } from '../lib/protocol.js'
 import { loadVersion } from '../lib/versions.js'
 
@@ -27,4 +28,11 @@ test('what no player sends is left out', () => {
   assert.equal(isSent({ packet: 'pick_item', at: 'slot', pick: 12 }), true)
   assert.equal(isSent({ packet: 'set_creative_slot', at: 'item.components[].data<container>.contents[].itemId', pick: 0 }), false)
   assert.equal(isSent({ packet: 'set_creative_slot', at: 'item.components[].data<container>.contents[].itemId', pick: 5 }), true)
+})
+
+test('the old games have a channel for what later ones have a packet for', () => {
+  assert.equal(channelPackets(loadVersion(393)).length, 0)
+  const said = protocol => new Set(channelPackets(loadVersion(protocol)).map(c => c.at))
+  assert.equal(said(47).has('MC|AdvCdm') && !said(47).has('MC|Struct'), true)
+  assert.equal(said(340).has('MC|AdvCmd') && said(340).has('MC|Struct'), true)
 })
