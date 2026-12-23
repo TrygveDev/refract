@@ -27,7 +27,7 @@ import translate.{NEW}
 pub const BLOCKS: u64 = 1
 pub const AROUND: u64 = 2
 pub const DIGS: u64 = 3
-pub const SIGHT: u64 = 7
+pub const SIGHT: u64 = 9
 
 /// How far from the player's eyes a block may be, in blocks. The server lets a player dig as far as
 /// the `block_interaction_range`, 4.5 in survival, and 1 more. A plugin reads blocks as they are, also those
