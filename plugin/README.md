@@ -10,7 +10,7 @@ Refract lets players on Minecraft Java 1.8 to 26.3 join your Calcite 26.4.1 serv
 3. Start the server. The log says `Loaded plugin refract 0.2.0`.
 
 That's it. Players join on the address they always use, with the game as Mojang made it. There is no proxy, port or folder to set up, and your
-login and whitelist work as before. The file is for Linux x64 and Windows x64.
+login and whitelist work as before. The file is for Linux x64 and Windows x64. The version after 0.2.0 runs on Linux ARM64 too.
 
 **Is your server in online mode?** Then players on 1.19.2 and older can't chat until you [change one setting](#chat-on-a-server-in-online-mode).
 

@@ -1132,7 +1132,8 @@ The second command runs the first part alone, in about two minutes: a Calcite se
 and stops, `refract.calcite` goes into its `plugins/`, and it starts again. Then a bot of each of the 52
 protocols joins. `server.properties` holds only what a test can't do without (the port, this machine alone, no
 login with Mojang), and `calcite.properties` is Calcite's own and must be the same afterwards. A version that has a
-pack must be offered it on the address the bot joined on and get the right file. The others must be asked
+pack must be offered it on the address the bot joined on and get the right file. On 1.16.2 to 1.16.5 and on 1.20.1 that is mostly the one with
+the newer sounds: somebody with such a game was there first, so the server has made it by then, and what is in it is compared. The others must be asked
 nothing. The server is stopped before it has run for three minutes, because Calcite then counts it as a live
 one. It shows that the packs reach the players, not how they look: that takes the [real client](REAL_CLIENTS.md).
 
@@ -1217,7 +1218,7 @@ The Legacy build is `calcite-linux-x64-v2.tar.gz` of a Calcite release. The cras
 budgets are wide because everything takes longer in qemu. `textures.js --task fresh` works the same way, and then only says that `calcite.properties` changed, which the script does.
 
 *Verified end to end* on `nightly-2026-12-22` (run 51193835073): 1.8.9, 1.12.2, 1.16.5 and 1.21.4 each played a whole session, the packs were made, and 1.16.5 and 1.21.4 wore them. The same source at Calx's
-own level ended that server as it started. [A release](BUILDING.md#a-release) counts the AVX instructions in both libraries.
+own level ended that server as it started. [A release](BUILDING.md#a-release) counts the AVX instructions in both x64 libraries.
 
 ## World gallery
 
