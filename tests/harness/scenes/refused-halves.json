@@ -1,4 +1,5 @@
 {
+  "protected": 16,
   "commands": [
     "setworldspawn 0 -60 0",
     "op RefractOp",
