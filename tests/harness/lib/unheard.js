@@ -41,11 +41,11 @@ const TURNED = { 'block.stone_button.click_on': /_button$/, 'block.comparator.cl
  */
 export function turned (text = fs.readFileSync(path.join(repoRoot(), 'engine', 'own_hands.calx'), 'utf8')) {
   const rows = [...text.matchAll(/^ {4}\((\d+), (\d+), \d, (\d+), "([a-z0-9_.]+)",/gm)].map(([, first, last, number, name]) => ({ first: Number(first), last: Number(last), number: Number(number), name }))
-  const { blocksArray } = blocksOf(NEWEST)
+  const blocks = JSON.parse(fs.readFileSync(path.join(loadVersion(NEWEST).dataDir, 'blocks.json'), 'utf8'))
   const out = rows.filter(r => soundsOf(NEWEST)[r.number] !== r.name).map(r => `${r.name} is ${soundsOf(NEWEST).indexOf(r.name)}, not ${r.number}`)
   for (const [sound, kind] of Object.entries(TURNED)) {
     const mine = rows.filter(r => r.name === sound)
-    for (const { name, minStateId, maxStateId } of blocksArray) {
+    for (const { name, minStateId, maxStateId } of blocks) {
       const within = mine.some(r => r.first <= minStateId && maxStateId <= r.last); const touches = mine.some(r => r.first <= maxStateId && minStateId <= r.last)
       if (kind.test(name) ? !within : touches) out.push(`${sound}: ${name} (${minStateId} to ${maxStateId}) is ${kind.test(name) ? 'left out' : 'in a row of it'}`)
     }
