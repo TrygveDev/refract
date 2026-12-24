@@ -4,6 +4,8 @@ import { at, spot } from '../context.js'
 
 /** The last protocol of 1.16.5, and of 1.20.2. */
 const [CANDLES, BULBS] = [754, 764]
+/** From 1.9 on prismarine-chunk reads each eight bytes of light, a row of 16 blocks, from the last to the first: what is at x = 5 it finds at 11. */
+const column = (protocol, x) => protocol > 47 ? x ^ 14 : x
 
 export default {
   name: 'newer-lights',
@@ -17,7 +19,7 @@ export default {
     const shines = async (block, own) => {
       await server.order(`setblock ${spot(lamp)} minecraft:${block}`)
       const start = Date.now()
-      const light = () => [0, 1, 2].map(n => client.bot.world.getBlockLight(client.toClient({ ...lamp, x: lamp.x + n })))
+      const light = () => [0, 1, 2].map(n => client.bot.world.getBlockLight(client.toClient({ ...lamp, x: column(ctx.protocol, lamp.x + n) })))
       const want = [0, 1, 2].map(n => Math.max(0, own - n))
       const came = await ctx.until(() => String(light()) === String(want), 4000)
       rows.push({ block, light: light(), ms: Date.now() - start })
