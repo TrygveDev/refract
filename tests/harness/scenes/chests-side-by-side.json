@@ -1,0 +1,41 @@
+{
+  "view": 6,
+  "commands": [
+    "gamerule spawn_mobs false",
+    "gamerule advance_time false",
+    "time set 6000",
+    "weather clear"
+  ],
+  "steps": [
+    { "command": "fill 0 -60 0 11 -57 0 minecraft:oak_planks" },
+    { "command": "fill 0 -60 1 0 -58 1 minecraft:chest[facing=south,type=right]" },
+    { "command": "fill 1 -60 1 1 -58 1 minecraft:chest[facing=south,type=left]" },
+    { "command": "clone 0 -60 1 1 -58 1 2 -60 1" },
+    { "command": "clone 0 -60 1 3 -58 1 4 -60 1" },
+    { "command": "clone 0 -60 1 3 -58 1 8 -60 1" },
+    { "stand": [6, 0, 7.5], "look": [6, 1, 1] },
+    { "wait": 3000 },
+    { "shot": "a wall of double chests" },
+    { "command": "fill 0 -60 1 11 -58 1 minecraft:chest[facing=south]" },
+    { "wait": 1500 },
+    { "shot": "a wall of single chests" },
+    { "command": "fill 0 -59 1 11 -58 1 minecraft:air" },
+    { "command": "fill 0 -60 1 11 -60 1 minecraft:air" },
+    { "command": "setblock 0 -60 1 minecraft:chest[facing=south,type=right]" },
+    { "command": "setblock 1 -60 1 minecraft:chest[facing=south,type=left]" },
+    { "command": "setblock 2 -60 1 minecraft:trapped_chest[facing=south,type=right]" },
+    { "command": "setblock 3 -60 1 minecraft:trapped_chest[facing=south,type=left]" },
+    { "command": "clone 0 -60 1 3 -60 1 4 -60 1" },
+    { "command": "setblock 9 -60 1 minecraft:chest[facing=south]" },
+    { "command": "setblock 11 -60 1 minecraft:trapped_chest[facing=south]" },
+    { "wait": 1500 },
+    { "shot": "chests and trapped chests in turn" },
+    { "command": "fill 0 -60 1 11 -60 1 minecraft:air" },
+    { "command": "setblock 2 -60 1 minecraft:chest[facing=south]" },
+    { "command": "setblock 3 -60 1 minecraft:chest[facing=west]" },
+    { "command": "setblock 6 -60 1 minecraft:chest[facing=south]" },
+    { "command": "setblock 6 -60 2 minecraft:chest[facing=south]" },
+    { "wait": 1500 },
+    { "shot": "two that look different ways and one behind another" }
+  ]
+}
