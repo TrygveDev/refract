@@ -3,10 +3,15 @@
 /// tools/words/README.md says how it is made and what its lines mean.
 module words.lookup
 
+import std.bytes.{find_byte, u64_be}
 import words.keys.{KEYS}
 
 const NEWLINE: u8 = 10
 const SPACE: u8 = 32
+const DASH: u8 = 45
+
+// Twice as much as the longest line takes, with its end.
+const PIECE: usize = 320
 
 /// What a client can do with a translation key.
 pub enum Known {
@@ -24,43 +29,40 @@ pub enum Known {
 
 /// What a client speaking `client` can do with `key`.
 pub fn find(key: String, client: i32) -> Known {
-    let (start, end) = line_of(key) else return Known.Foreign
+    let line = line_of(key) else return Known.Foreign
     // The line is `key range range...`, each range `from-to`, `from-` or `from`, with `=other`
-    // after it where the client has another key.
-    let line = String.from_utf8(KEYS[start..end]) ?? String()
-    for (i, part) in line.split(" ").enumerate() {
-        if i == 0usize {
-            continue
+    // after it where the client has another key. A chest of enchanted gear asks for a hundred keys,
+    // so the ranges are read where they stand.
+    var i = key.len()
+    while i < line.len() {
+        // Behind the space.
+        i += 1usize
+        let (from, after) = number(line, i)
+        i = after
+        var to = from
+        if i < line.len() and line[i] == DASH {
+            let (last, behind) = number(line, i + 1usize)
+            to = if last == 0 { i32.MAX } else { last }
+            i = behind
         }
-        let range = part.split("=")
-        if not covers(range[0], client) {
-            continue
+        let next = if i < line.len() and line[i] == SPACE { i } else { find_byte(line, SPACE, i) ?? line.len() }
+        if client >= from and client <= to {
+            return if next == i { Known.Same } else { renamed(String.from_utf8(line[i + 1usize..next]) ?? String()) }
         }
-        if range.len() < 2usize {
-            return Known.Same
-        }
-        return renamed(range[1])
+        i = next
     }
     return Known.Lost
 }
 
-fn covers(range: String, client: i32) -> bool {
-    let ends = range.split("-")
-    let from = number(ends[0])
-    if ends.len() < 2usize {
-        return client == from
-    }
-    return client >= from and (ends[1].len() == 0usize or client <= number(ends[1]))
-}
-
-// The table is generated, so a number that isn't one is a build fault, and the test that reads
-// every line finds it.
-fn number(text: String) -> i32 {
+// The number that starts at `at` in `line`, 0 if none does, and where it ends.
+fn number(line: List<u8>, at: usize) -> (i32, usize) {
     var n = 0
-    for b in text.to_bytes() {
-        n = n * 10 + i32(b) - 48
+    var i = at
+    while i < line.len() and line[i] >= 48 and line[i] <= 57 {
+        n = n * 10 + i32(line[i]) - 48
+        i += 1usize
     }
-    return n
+    return (n, i)
 }
 
 // `other` or `other(213)`: the arguments the old text wants, one digit each.
@@ -77,46 +79,56 @@ fn renamed(how: String) -> Known {
     return Known.As { key: parts[0].copy(), order: order }
 }
 
-// Where the line of `key` starts and ends in KEYS, by binary search: the lines are sorted by the
-// bytes of their keys.
-fn line_of(key: String) -> (usize, usize)? {
+// The line of `key` in KEYS, by binary search: the lines are sorted by the bytes of their keys.
+//
+// The processor looks for the ends of the lines, many bytes at a time. It is given a piece of the table that is long enough,
+// since what is passed on of a constant is a copy, and one of the whole table takes longer than everything else here.
+fn line_of(key: String) -> List<u8>? {
     let wanted = key.to_bytes()
+    // No key of the game has a space, and behind one stand a line's ranges.
+    if find_byte(wanted, SPACE) != none or find_byte(wanted, NEWLINE) != none { return none }
+    // Both are where a line starts. What is between them can hold the key.
     var lo = 0usize
     var hi = KEYS.len()
-    while lo < hi {
-        var start = lo + (hi - lo) / 2usize
-        while start > lo and KEYS[start - 1usize] != NEWLINE {
-            start -= 1usize
-        }
-        var end = start
-        while KEYS[end] != NEWLINE {
-            end += 1usize
-        }
-        let order = compare(wanted, start)
-        if order == 0 {
-            return some((start, end))
-        }
-        if order < 0 {
-            hi = start
-        } else {
-            lo = end + 1usize
-        }
+    while hi - lo > PIECE {
+        let middle = lo + (hi - lo) / 2usize
+        // The end of the line in the middle, and the whole of the next.
+        let near = KEYS[middle..(middle + PIECE).min(KEYS.len())]
+        let start = (find_byte(near, NEWLINE) ?? 0usize) + 1usize
+        let order = compare(wanted, near, start)
+        if order == 0 { return some(line_at(near, start)) }
+        if order < 0 { hi = middle + start } else { lo = middle + start }
+    }
+    let near = KEYS[lo..hi]
+    var start = 0usize
+    while start < near.len() {
+        let order = compare(wanted, near, start)
+        if order == 0 { return some(line_at(near, start)) }
+        if order < 0 { return none }
+        start = (find_byte(near, NEWLINE, start) ?? near.len()) + 1usize
     }
     return none
 }
 
-// Below 0 if `wanted` sorts before the key of the line at `start`, above 0 if after it.
-fn compare(wanted: List<u8>, start: usize) -> i32 {
-    for (i, b) in wanted.enumerate() {
-        let there = KEYS[start + i]
-        if there == SPACE or there == NEWLINE {
-            return 1
-        }
-        if b != there {
-            return i32(b) - i32(there)
-        }
+fn line_at(near: List<u8>, start: usize) -> List<u8> {
+    return near[start..find_byte(near, NEWLINE, start) ?? near.len()]
+}
+
+// Below 0 if `wanted` sorts before the key of the line at `start` in `near`, above 0 if after it. Eight bytes at a time first: a
+// space and the end of a line sort before everything a key has.
+fn compare(wanted: List<u8>, near: List<u8>, start: usize) -> i32 {
+    var i = 0usize
+    while i + 8usize <= wanted.len() and start + i + 8usize <= near.len() {
+        let (a, b) = (u64_be(wanted, i), u64_be(near, start + i))
+        if a != b { return if a < b { -1 } else { 1 } }
+        i += 8usize
     }
-    let after = KEYS[start + wanted.len()]
+    while i < wanted.len() {
+        let there = near[start + i]
+        if wanted[i] != there { return i32(wanted[i]) - i32(there) }
+        i += 1usize
+    }
+    let after = near[start + i]
     return if after == SPACE or after == NEWLINE { 0 } else { -1 }
 }
 
@@ -160,6 +172,9 @@ fn a_key_is_known_renamed_or_lost_by_protocol() {
     assert(shown(find("zzz", 47)) == "foreign")
     // A key that starts like another.
     assert(shown(find("block.minecraft", 779)) == "foreign")
+    // A key with what stands behind it in the table.
+    assert(shown(find("accessibility.onboarding.accessibility.button 765-", 779)) == "foreign")
+    assert(shown(find("accessibility.onboarding.accessibility.button", 779)) == "same")
 }
 
 @test
@@ -168,5 +183,12 @@ fn every_line_is_found_and_the_newest_client_knows_it() {
     assert(keys.len() > 8000usize)
     for key in keys {
         assert(shown(find(key, 779)) == "same", key)
+    }
+    var start = 0usize
+    for i in 0usize..KEYS.len() {
+        if KEYS[i] == NEWLINE {
+            assert(i + 1usize - start <= PIECE / 2usize)
+            start = i + 1usize
+        }
     }
 }
