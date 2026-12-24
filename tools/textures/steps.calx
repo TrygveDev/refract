@@ -10,12 +10,13 @@
 /// written and has remembered. What those take on the slowest of GitHub's machines was measured (docs/dev/LEGACY_TEXTURES.md, "In small steps").
 module steps
 
+import refract.steps.s777_778.packs.{SEVERAL_PACKS}
 import refract.textures.gathering
-import refract.textures.joined.{Own, mark_of}
+import refract.textures.joined.{Own}
 import refract.textures.joining
 import refract.textures.listing.{whole_of}
 import refract.textures.looking
-import refract.textures.looks.{Pack, packs}
+import refract.textures.looks.{Pack, pack_for, packs}
 import refract.textures.making
 import refract.textures.recipe.{Changed, Taken, recipe}
 import refract.textures.sounds.{newer_for}
@@ -300,10 +301,11 @@ fn join(h: mut Joining, sounds: bool) {
     }
 }
 
-// An owner's pack of so many files, which changes an item and a block of `ours`.
-fn owners(files: usize, ours: Zip) -> List<u8> {
+// An owner's pack of so many files, which changes an item and a block of `ours`. One for newer games alone has no format 1.21.8 can read.
+fn owners(files: usize, ours: Zip, newer: bool) -> List<u8> {
     var w = Zipping.new()
-    w.add(String("pack.mcmeta"), "\{\"pack\":\{\"pack_format\":3,\"description\":\"own\"\}\}".to_bytes(), level: 0)
+    let format = if newer { "\"min_format\":[104,0],\"max_format\":[104,0]" } else { "\"pack_format\":3" }
+    w.add(String("pack.mcmeta"), "\{\"pack\":\{{format},\"description\":\"own\"\}\}".to_bytes(), level: 0)
     for i in 0usize..files { w.add("assets/minecraft/models/item/custom/weapon_of_the_shop_{i}.json", "own".to_bytes(), level: 0) }
     for folder in ["assets/minecraft/models/item/", "assets/minecraft/blockstates/"] {
         for i in 0usize..ours.len() {
@@ -330,9 +332,12 @@ fn main() ! Error {
         if given.len() > 1 and given[1] != "{protocol}" { continue }
         let zip = disk.files["textures/{pack.sha1}.zip"].copy()
         let ours = match Zip.open(zip.copy()) { ok(z) => z, err(e) => fail e }
+        // From 1.20.3 on the server's own isn't joined with Refract's but copied, once for all games that can't read it.
+        let copied = protocol >= SEVERAL_PACKS
+        let into = if copied { disk.files["textures/{pack_for(SEVERAL_PACKS)!.sha1}.zip"].copy() } else { zip }
         for files in [20usize, 40000] {
             disk.of = "{protocol} with {files}"
-            let theirs = owners(files, ours)
+            let theirs = owners(files, ours, copied)
             var l = Looking { disk: disk, theirs: theirs.copy() }
             look(mut l, protocol)
             disk = l.disk
@@ -341,17 +346,17 @@ fn main() ! Error {
                 var j = Joining { disk: disk, theirs: theirs }
                 joining.want(mut j, String(URL), protocol, own_pack, String(), 100000000)
                 join(mut j, false)
-                assert(j.served.len() == 1 and j.disk.files[j.served[0]] == (match whole_of(j.theirs, zip) { ok(b) => b, err(e) => fail e }), "{j.log}")
+                assert(j.served.len() == 1 and j.disk.files[j.served[0]] == (match whole_of(j.theirs, into, copied) { ok(b) => b, err(e) => fail e }), "{j.log}")
                 disk = j.disk
                 let both = disk.ticks - looked
-                if newer_for(protocol) != none {
+                if newer_for(protocol) != none and not copied {
                     var s = Joining { disk: disk, theirs: [] }
-                    for (url, one, own_too) in j.both { gathering.want_with(mut s, one, mark_of(url), own_too) }
+                    for (url, one, own_too) in j.both { gathering.want_with(mut s, one, url, own_too) }
                     join(mut s, true)
                     assert(s.served.len() == 1, "{s.log}")
                     disk = s.disk
                 }
-                print("{disk.of}: joined in {both} ticks, and with sounds in {disk.ticks - looked - both}\n")
+                print("{disk.of}: {if copied { "copied" } else { "joined" }} in {both} ticks, and with sounds in {disk.ticks - looked - both}\n")
             }
             print("{disk.of}: looked in {looked} ticks, {l.log}\n")
             disk.ticks = 0
