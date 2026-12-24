@@ -27,7 +27,7 @@ module nbt.tag
 
 import std.nbt.{Tag}
 import std.zlib
-import wire.{Reader, WireError, Writer, from_hex, to_hex}
+import wire.{ARRAY_BYTE_WORK, NAMED_WORK, Reader, SKIP_WORK, WireError, Writer, from_hex, to_hex}
 
 /// How the root tag is laid out.
 pub enum Form {
@@ -77,10 +77,6 @@ const TAG_COST: i64 = 8
 // one that is passed over. A step that passes over an item's data has often read it as well, to
 // look for a mark, so its texts and arrays count here. Measured in a server.
 const READ_WORK: i64 = 75
-const SKIP_WORK: i64 = 55
-// More for a tag with a name, which goes into a map.
-const NAMED_WORK: i64 = 50
-const ARRAY_BYTE_WORK: i64 = 2
 
 struct Meter {
     left: i64
@@ -250,7 +246,7 @@ pub fn skip(r: mut Reader, form: Form) ! WireError {
         let name = usize(try r.u16())
         try r.skip(name)
     }
-    try skip_payload(mut r, kind, 0)
+    try skip_payload(mut r, kind)
 }
 
 /// Copies one tag from `r` to `w` as bytes, without building it, and changes the root from
@@ -276,60 +272,38 @@ pub fn copy(r: mut Reader, w: mut Writer, from: Form, to: Form) ! WireError {
         w.u16(0)
     }
     let start = r.mark()
-    try skip_payload(mut r, kind, 0)
+    try skip_payload(mut r, kind)
     r.copy_since(start, mut w)
 }
 
-/// Whether a compound anywhere in the tag that comes next has a field with one of these `names`. Builds nothing and reads nothing, so a step
-/// can ask it before it takes a stack's tag apart: a full box is a tree of a hundred tags, and most steps have nothing to change in it.
-pub fn has_field(r: mut Reader, form: Form, names: List<str>) -> bool ! WireError {
+/// Passes over the tag that comes next if no compound in it has a field with one of these `names`. False leaves the reader in front of the tag,
+/// and so does a root with a name, which is written without it. Builds nothing, so a step can ask it before it takes a stack's tag apart: a
+/// full box is a tree of a hundred tags, and most steps have nothing to change in it.
+pub fn skip_without(r: mut Reader, form: Form, names: List<str>) -> bool ! WireError {
     let start = r.mark()
     let kind = try r.u8()
-    var found = false
-    if kind != END {
-        try check_kind(kind)
-        if form == Form.Named {
-            let name = usize(try r.u16())
-            try r.skip(name)
-        }
-        found = try seek_field(mut r, kind, 0, names)
-    }
+    if kind == END { return true }
+    try check_kind(kind)
+    if (form != Form.Named or (try r.u16()) == 0) and (try pass(mut r, kind, names)) { return true }
     r.seek(start)
-    return found
+    return false
 }
 
-// Passes over a payload as `skip_payload` does, up to the first field with one of the `names`.
-fn seek_field(r: mut Reader, kind: u8, depth: i32, names: List<str>) -> bool ! WireError {
-    if kind == LIST {
-        let start = r.mark()
-        let elem = try r.u8()
-        if elem == COMPOUND or elem == LIST {
-            try check_depth(depth)
-            let n = try r.i32()
-            for _ in 0..n {
-                if try seek_field(mut r, elem, depth + 1, names) { return true }
-            }
-            return false
-        }
-        r.seek(start)
+fn skip_payload(r: mut Reader, kind: u8) ! WireError {
+    _ = try pass(mut r, kind, [])
+}
+
+// Passes over a payload. False, and somewhere in it, if a compound in it has a field with one of the `names`.
+fn pass(r: mut Reader, kind: u8, names: List<str>) -> bool ! WireError {
+    let start = r.mark()
+    match r.pass_tag(kind, names) {
+        All => return true,
+        Named => return false,
+        Odd => {},
     }
-    if kind != COMPOUND {
-        try skip_payload(mut r, kind, depth)
-        return false
-    }
-    try check_depth(depth)
-    loop {
-        let k = try r.u8()
-        if k == END { return false }
-        try check_kind(k)
-        let len = usize(try r.u16())
-        for name in names {
-            if name.len() == len and r.next_is(name) { return true }
-        }
-        try r.skip(len)
-        try r.work(NAMED_WORK + i64.wrap(len))
-        if try seek_field(mut r, k, depth + 1, names) { return true }
-    }
+    // Something is wrong with it, or it is nested unusually deep. This walk says what.
+    r.seek(start)
+    return try pass_slowly(mut r, kind, 0, names)
 }
 
 fn skip_array(r: mut Reader, unit: usize) ! WireError {
@@ -338,7 +312,7 @@ fn skip_array(r: mut Reader, unit: usize) ! WireError {
     try r.skip(len * unit)
 }
 
-fn skip_payload(r: mut Reader, kind: u8, depth: i32) ! WireError {
+fn pass_slowly(r: mut Reader, kind: u8, depth: i32, names: List<str>) -> bool ! WireError {
     try r.work(SKIP_WORK)
     match kind {
         BYTE => try r.skip(1usize),
@@ -354,7 +328,7 @@ fn skip_payload(r: mut Reader, kind: u8, depth: i32) ! WireError {
             let elem = try r.u8()
             let n = try r.i32()
             if n <= 0 {
-                return
+                return true
             }
             if elem == END {
                 fail bad("Missing type on ListTag")
@@ -365,7 +339,7 @@ fn skip_payload(r: mut Reader, kind: u8, depth: i32) ! WireError {
                 fail bad("NBT list of {n} tags, but only {r.left()} bytes left")
             }
             for _ in 0usize..count {
-                try skip_payload(mut r, elem, depth + 1)
+                if not (try pass_slowly(mut r, elem, depth + 1, names)) { return false }
             }
         },
         COMPOUND => {
@@ -376,16 +350,18 @@ fn skip_payload(r: mut Reader, kind: u8, depth: i32) ! WireError {
                     break
                 }
                 try check_kind(k)
-                let name = usize(try r.u16())
-                try r.skip(name)
-                try r.work(NAMED_WORK + i64.wrap(name))
-                try skip_payload(mut r, k, depth + 1)
+                let len = usize(try r.u16())
+                if names.any(|name| name.len() == len and r.next_is(name)) { return false }
+                try r.skip(len)
+                try r.work(NAMED_WORK + i64.wrap(len))
+                if not (try pass_slowly(mut r, k, depth + 1, names)) { return false }
             }
         },
         INT_ARRAY => try skip_array(mut r, 4usize),
         LONG_ARRAY => try skip_array(mut r, 8usize),
         _ => fail bad("unknown NBT tag type {kind}"),
     }
+    return true
 }
 
 /// Writes `tag` in `form`, with an empty root name where the form has one. `none`, and an end

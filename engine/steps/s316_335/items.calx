@@ -4,7 +4,7 @@
 module steps.s316_335.items
 
 import mappings.lookup.{Registry}
-import nbt.tag.{Form, copy, has_field, read, skip, write}
+import nbt.tag.{Form, read, skip, skip_without, write}
 import std.nbt.{Tag}
 import step.{Ctx, Handler}
 import steps.s316_335.store.{Store, make}
@@ -305,9 +305,12 @@ pub fn slot(s: Store, r: mut Reader, w: mut Writer, up: bool, named: bool = true
         return none
     }
     // 1.11 has other enchantments and mobs, and all else as it is.
-    if not up and hi == 316 and id != EGG and not substituted and not (try has_field(mut r, Form.Named, ["ench", "StoredEnchantments", "EntityTag", "SpawnData", "SpawnPotentials"])) {
-        try copy(mut r, mut w, Form.Named, Form.Named)
-        return none
+    if not up and hi == 316 and id != EGG and not substituted {
+        let from = r.mark()
+        if try skip_without(mut r, Form.Named, ["ench", "StoredEnchantments", "EntityTag", "SpawnData", "SpawnPotentials"]) {
+            r.copy_since(from, mut w)
+            return none
+        }
     }
     if not up { fields = try fields_of(try read(mut r, Form.Named)) }
     if not up and (hi == 316 or hi == 315) {
