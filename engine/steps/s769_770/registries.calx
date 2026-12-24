@@ -197,7 +197,6 @@ impl Handler<Store> for UpdateTags {
     }
 }
 
-
 @test
 fn entries_get_what_1_21_4_requires() {
     var assets = LinkedMap<String, Tag>()

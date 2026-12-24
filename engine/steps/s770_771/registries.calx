@@ -92,7 +92,6 @@ impl Handler<Store> for UpdateTags {
     }
 }
 
-
 @test
 fn cloud_height_leaves_a_dimension_type() {
     var m = LinkedMap<String, Tag>()
