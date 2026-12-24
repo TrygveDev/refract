@@ -220,7 +220,7 @@ export async function runSoundsWithOwn ({ protocols, task, plugin, calcite, logD
   let backend
   const count = line => backend.proc.lines.filter(l => line.test(l)).length
   const start = async (name, options) => {
-    backend = await startCalcite({ port, calcite, dir, keep: true, sounds: true, properties: files.properties, copyLogTo: path.join(logDir, `${name}.log`), ...options })
+    backend = await startCalcite({ port, calcite, dir, keep: true, sounds: true, pluginConfig: ON_1_8, properties: files.properties, copyLogTo: path.join(logDir, `${name}.log`), ...options })
     if (!await until(() => count(READY), READY_WITHIN)) throw new Error(`${name}: the packs did not come`)
   }
   const isWhat = (protocol, { hash }) => hash === own ? 'own' : hash === whole.get(protocol) ? 'everything' : 'both'
@@ -288,7 +288,7 @@ export async function runSoundsWithOwn ({ protocols, task, plugin, calcite, logD
     if (count(MADE)) report.problems.push('packs were made again after a restart')
     if (files.asked() + files.inParts() !== asked) report.problems.push("the server's own pack was fetched again after a restart")
     await backend.stop()
-    await start('own-off', { pluginConfig: 'newer_sounds = false\n' })
+    await start('own-off', { pluginConfig: `newer_sounds = false\n${ON_1_8}` })
     if (!await until(() => count(JOINED) >= protocols.length, READY_WITHIN)) report.problems.push('the packs without sounds were not put up again')
     await each('turned off', 'both')
   } catch (e) {
