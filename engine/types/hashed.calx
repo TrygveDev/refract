@@ -4,13 +4,15 @@
 /// The hash of a value whose form has changed isn't the server's, and the steps below 1.21.5 can't
 /// make one at all. So a stack goes up with the item and the count alone, and the server compares it by
 /// these (`connection_clicks_by_item`, which the plugin asks for). A click changes nothing else about a stack, with
-/// two exceptions that keep their hashes:
+/// two exceptions:
 ///
-/// - **A filled bundle**, where the click puts something in or takes something out. The client works that out by its own
-///   rules, so the server has to see it. The last step leaves the hash out where a click only moves the bundle (`steps.s777_778.bundles`).
-/// - **A stack with `custom_data`** from 1.21.5 on. It may stand in for another item (`types.substitute`), and
+/// - **A stack with `custom_data`** from 1.21.5 on keeps its hashes. It may stand in for another item (`types.substitute`), and
 ///   the mark that names it can't be read in a hash. If the client got that stack from Refract, `checksums` has put what the mark says
 ///   in the place of the hash.
+/// - **A bundle** that a click fills or empties. What goes in, what comes out and in which order is the same from 1.17 to
+///   26.4.1 (`BundleItem` and `BundleContents`, eight jars), so the server has in it what the client has. It goes by how
+///   many of an item fill a slot, which a stack says from 1.20.5 on where that is another number than the client knows. For the few
+///   items that can't say so before, `steps.s765_766.bundles` asks for the whole window.
 ///
 /// Up to 1.21.4 the mark can be read. Read either way, it goes up as a component no game has, of type `MARK + hi` and with the item
 /// as its hash, until the step that replaced the item takes it off.
