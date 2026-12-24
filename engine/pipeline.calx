@@ -85,6 +85,7 @@ import session.{Call, Effect, Instance, Io, Seen, Session}
 import settings.{Settings}
 import stand_ins.{StandIns, stand_ins}
 import steady.{Heard, STEADIED, Shown, Steady, WATCHED, at_cursor, steady}
+import riptide.{MOVES, Riptide, Thrower, riptide}
 import spyglass.{Eye, Spyglass, flown, spyglass}
 import state.{Bound, Dir, Side, State, bound_name, client_side, state_name, states, table_index}
 import step.{Action, Hop, Names, Places, Step, Unhandled, listed, mistakes, resolve}
@@ -238,6 +239,8 @@ struct Routes {
     halves: Halves?
     // What a client without a spyglass needs to look through one.
     spyglass: Spyglass?
+    // What a client without a trident needs to be carried by one.
+    riptide: Riptide?
     // What the client shows after a click, or none if it says so itself (`steady`).
     steady: Steady?
     // The packets about resource packs, or none if the client doesn't keep them (`kept_packs`).
@@ -708,6 +711,13 @@ impl Atlas {
             for id in s.watched() { fast[play][usize.wrap(id)] = -1 }
             if let at = nodes[0].value.names[back].position(|n| n == "abilities") { fast[back][at] = -1 }
         }
+        let carried = riptide(client, server, nodes[top].value.names[play], nodes[top].value.names[back])
+        if let c = carried {
+            for id in c.watched() { fast[play][usize.wrap(id)] = -1 }
+            for move in MOVES {
+                if let at = nodes[0].value.names[back].position(|n| n == move) { fast[back][at] = -1 }
+            }
+        }
         let steadied = steady(client, server, nodes[0].value.names[play], nodes[0].value.names[back], nodes[top].value.names[back])
         if steadied != none {
             for name in WATCHED {
@@ -770,6 +780,7 @@ impl Atlas {
             if let p = poured { looks = looks or p.watches(id) }
             if let h = halved { looks = looks or h.watches(id) }
             if let s = looked { looks = looks or s.watches(id) }
+            if let c = carried { looks = looks or c.watched().contains(id) }
             if let e = first_chunks { looks = looks or e.watched().contains(id) }
             if let m = moody { looks = looks or m.watched().contains(id) }
             looked_at.push(looks)
@@ -789,6 +800,7 @@ impl Atlas {
             pours: poured,
             halves: halved,
             spyglass: looked,
+            riptide: carried,
             steady: steadied,
             packs: packed,
             checksums: summed,
@@ -1109,6 +1121,8 @@ pub struct Translator {
     placing: Placing = Placing {}
     // What the player looks through, for `spyglass`.
     eye: Eye = Eye {}
+    // Where the player looks, for `riptide`.
+    thrower: Thrower = Thrower {}
     ear: Ear = Ear {}
     // The mobs followed for `moods`.
     moody: Moody
@@ -1319,6 +1333,7 @@ impl Translator {
                 self.follow_pours(out)
                 self.follow_halves(out)
                 self.follow_flight(out)
+                self.follow_look(out)
                 self.follow_hands(out)
                 self.follow_played(out)
                 self.follow_clicks(mut out)
@@ -1389,6 +1404,7 @@ impl Translator {
         let routes = self.routes.copy()
         let follower = routes.value.steady else return Heard.Other
         if self.client_state(Bound.Serverbound) != State.Play { return Heard.Other }
+        follower.let_go(mut self.shown, id, body, self.hands)
         return follower.hear(mut self.shown, id, body)
     }
 
@@ -1536,6 +1552,18 @@ impl Translator {
             var r = Reader.new(out.body(packet))
             // One that can't be read is the server's to refuse.
             if let err(_) = flown(mut self.eye, mut r) { continue }
+        }
+    }
+
+    // Looks for the player's moves among the packets that go to the server (`riptide`).
+    fn follow_look(mut self, out: Output) {
+        let routes = self.routes.copy()
+        let trident = routes.value.riptide else return
+        for packet in out.to_server {
+            if not trident.moves(packet.id) or self.server_state(Bound.Serverbound) != State.Play { continue }
+            var r = Reader.new(out.body(packet))
+            // One that can't be read is the server's to refuse.
+            if let err(_) = trident.moved(mut self.thrower, packet.id, mut r) { continue }
         }
     }
 
@@ -1710,7 +1738,7 @@ impl Translator {
         }
     }
 
-    // What the client hears ahead of the server's packet `id` that its game would wait for.
+    // What the client hears ahead of the server's packet `id` that its game would wait for, and the push of a trident that is heard.
     fn add_sounds(mut self, id: i32, body: List<u8>) -> List<Sent> {
         let routes = self.routes.copy()
         var out = List<Sent>()
@@ -1719,6 +1747,9 @@ impl Translator {
         }
         if let hands = routes.value.own_hands {
             if self.doings.waits() and hands.watched().contains(id) { out.extend(hands.hears(mut self.doings, id, body, mut self.chance)) }
+        }
+        if let trident = routes.value.riptide {
+            if trident.watched().contains(id) { out.extend(trident.throws(mut self.thrower, id, body)) }
         }
         return out
     }

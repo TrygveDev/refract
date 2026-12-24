@@ -14,8 +14,16 @@ All output goes to the server log with the prefix `[refract]`. The plugin has no
 | With `trace = true` | One line per packet, except those in `trace_skip` |
 | The player leaves | The summary |
 
-With `debug` off, a connection that lost packets still logs its first error and one line of
-counts when it closes.
+With `debug` off, the log still gets one line for each kind of lost packet in a server run, with the player it hit first (`plugin/lost.calx`):
+
+```
+Translation error in s758_759 for entity_effect on 759: not enough bytes: 1 wanted, 0 left (first for R758, 1.18.2 (protocol 758))
+```
+
+A kind is the step, the packet and what went wrong. Its message isn't part of it, for that may have the number of a block or a mob. The next player who loses the same packet adds no line,
+and neither does the same one again. Past 64 kinds the log says that it leaves out the rest. And each connection that lost packets has one line of counts when it closes.
+
+*Tried* on 24 December 2026 on Windows, with two handlers broken on purpose: 1.8.9, 1.16.5 and 1.18.2 lost six packets each, and the log got two such lines and three of counts.
 
 ## The summary
 

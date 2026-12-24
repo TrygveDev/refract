@@ -147,6 +147,7 @@ export function entityName (name) {
   switch (name) {
     case 'Cow': return 'cow'
     case 'Sheep': return 'sheep'
+    case 'Zombie': return 'zombie'
     case 'ArmorStand':
     case 'armorstand': return 'armor_stand'
     case 'Item':

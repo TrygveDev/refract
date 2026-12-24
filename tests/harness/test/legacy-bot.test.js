@@ -90,7 +90,7 @@ test('legacy sign and entity names match the client registry', () => {
     const data = minecraftData(clientLibrary(protocol).version)
     assert.ok(data.blocksByName[signBlock(protocol)], String(protocol))
     const names = data.entitiesArray.map(e => entityName(e.name))
-    for (const target of ['cow', 'sheep', 'armor_stand', 'item']) assert.ok(names.includes(target), protocol + ' ' + target)
+    for (const target of ['cow', 'sheep', 'zombie', 'armor_stand', 'item']) assert.ok(names.includes(target), protocol + ' ' + target)
   }
   assert.notEqual(entityName('item_frame'), 'item')
   assert.equal(clientLibrary(108).version, '1.9.1-pre2')
