@@ -44,6 +44,12 @@ pub enum Effect {
     ToClientAlike { name: str, start: usize, end: usize, kind: i32 }
     /// What was learned of such packets no longer holds (`Ctx.forget_alike`).
     ForgetAlike
+    /// The same as `ToClient`, but it stays at the client's end until `FetchAside` (`Ctx.to_client_aside`).
+    ToClientAside { name: str, start: usize, end: usize, of: i64 }
+    /// The client's world lies elsewhere from here on (`Ctx.moves_world`).
+    MovesWorld
+    FetchAside { of: i64?, last_first: bool }
+    DropAside
     /// Send the packet being handled on unchanged.
     Pass
     /// Put one side of the step in another state.
@@ -104,6 +110,8 @@ pub struct Call {
     pub hi_clientbound: State
     /// Whether the translator keeps diagnostics, so that `Ctx.substituted` records anything.
     pub diagnose: bool = false
+    /// The host's clock in server ticks (`Ctx.now`).
+    pub tick: i64 = 0
 }
 
 /// A registry entry a handler showed as another (`Ctx.substituted`).

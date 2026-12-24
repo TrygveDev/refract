@@ -18,3 +18,9 @@ export function averages (evenings) {
   }
   return { before: of('before'), after: of('after') }
 }
+
+/** How long the first joins of an evening's `people` took: the shortest, the one in the middle and the longest, in milliseconds. */
+export function joinsOf (people) {
+  const all = people.map(p => p.joinMs[0]).filter(ms => ms !== undefined).sort((a, b) => a - b)
+  return { first: all[0], half: all[Math.ceil(all.length / 2) - 1], last: all.at(-1) }
+}

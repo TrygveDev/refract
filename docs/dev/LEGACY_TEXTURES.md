@@ -52,11 +52,11 @@ for players on 26.4.1, who need nothing.
 ## 2. Other packs, refusals and failures
 
 A game before 1.20.3 holds **one** server pack. A second one replaces the first. From 1.20.3 each has a
-UUID and they stack. So for older clients Refract offers nothing when the server or a plugin has a
-pack, and gives up its own look if one comes later. Calcite sends the server's pack before `login`
-and its plugins' right after it, so Refract knows when it has to choose.
+UUID and they stack. So older games get [one pack out of the two](#one-pack-out-of-the-servers-and-ours) when the server or a plugin has one, and
+newer ones both. Calcite sends the server's pack before `login` and the one it makes of its plugins' files right after it. A plugin can also
+send one at any time.
 
-On 1.20.3 and newer Refract's pack goes out with the server's. The one that comes last lies on top (read in the 26.3 jar, `DownloadedPackSource` and
+On 1.20.3 and newer Refract's pack goes out right before the first of the others, or is there already. The one that comes last lies on top (read in the 26.3 jar, `DownloadedPackSource` and
 `ServerPackManager`). After a yes to the first the game fetches the other without a question, and after a no it turns it down by itself (the same
 jar). When the server takes all packs away, the engine names the server's one by one, so that Refract's stays.
 
@@ -77,7 +77,7 @@ there, and a newer item would look like the owner's number 50. So the plugin rea
 - Textures don't count. A newer item with the owner's own texture shows that one.
 - The plugin fetches the end of the pack only, 64 KiB with an HTTP range, because a zip has the list of its files there. If the list is longer it fetches that in pieces of
   128 KiB.
-  It does so when the first player of such a version joins, and keeps the answer while the server runs. A look that failed is taken again after a minute.
+  It does so when the first player of such a version is sent that pack, and keeps the answer while the server runs, for the last 64 packs. A look that failed is taken again after a minute.
 - An owner's pack can have tens of thousands of files, and a call has 10 ms. So its list is gone through 128 KB a step. A name is looked up in a table of the [recipe](#in-small-steps), and then the recipe says what of
   Refract's stands on the files the two have in common, as much of that a step as there is room for (`engine/textures/looking.calx` and `search.calx`). None of Refract's packs is opened for it, and none has to be there yet. A step that is lost is
   taken again, as [when the packs are made](#how-it-works).
@@ -86,8 +86,17 @@ there, and a newer item would look like the owner's number 50. So the plugin rea
   switched it off (run 51237414340).
 - All versions that share one of Refract's packs share the answer.
 - The first chunks wait for it, as for the player's answer, 30 seconds at most. If the list can't be read the player gets the usual stand-ins and the log says why.
-- Only the pack in the server's `resource-pack` is looked into, which comes before `login`. A plugin's comes after it, at the
-  address the player joined on, which the server itself may not reach. After such a pack Refract takes its look back.
+- **Every pack is looked into**, the server's own and those of plugins, and a stand-in stays wherever one of them changes a file it needs. If one goes away, the looks it hid come
+  back, and Calcite sends the chunks and items once more.
+- **A pack that Calcite serves for a plugin** has the address the player joined on, such as `http://play.example.org:25565/<sha1>.zip`. The server itself often can't reach that, for
+  example behind a router at home. So Refract asks this machine first, on the same port, and only then that address. Players join on different names, so it knows such a pack by the SHA-1.
+- **A pack that comes while the player is in the world** is read first, and until then the looks stay. Then the blocks and items that it changes become stand-ins.
+- After a pack that can't be read Refract takes its look back, because that one may change anything.
+- **A pack whose format the game can't read takes all others with it.** 1.20.3 to 1.21.8 want a `pack_format` in a pack's `pack.mcmeta`. If one of the server's packs has none, the game
+  says "ignoring all" in its log and loads none of them, Refract's neither (seen in Mojang's own 1.20.4 and 1.21.1, run 51206997456). A pack for 1.21.9 and newer only says `min_format` and
+  `max_format`, and the one Calcite makes of its plugins' files is such a pack. So those games get a copy of it with a `pack.mcmeta` they can read, made in the same way as
+  [one pack out of the two](#one-pack-out-of-the-servers-and-ours) and with nothing else changed. One copy does for all of them. The first player of these versions joins before there is
+  one, and sees stand-ins. After a restart it is there from the start.
 
 | Client | The question | A no | A failed download |
 |---|---|---|---|
@@ -341,13 +350,12 @@ and so don't stack themselves. What these games do with such a stack was tried i
 
 ### No clouds up to 1.16.5
 
-These games see the world 64 blocks too high and draw their clouds at a height of their own, which comes to one block above the sea
+With `whole_height = false` these games see the world 64 blocks too high and draw their clouds at a height of their own, which comes to one block above the sea
 ([the step's notes](../steps/notes/s754_755.md#clouds-horizon-and-void-fog)). On a beach, in a swamp and on a boat a player stood among white boxes. No packet moves the clouds, but what
 they look like is a picture, `textures/environment/clouds.png`, and the game leaves out whatever is see-through in it. So the packs have a picture there with nothing in it, one of Minecraft's own
 (`redstone_dust_overlay.png`; `clearSky` in `tools/textures/files.js`). The sky is then as with the game's own setting *Clouds: Off*.
 
-With [`true_heights`](../../plugin/README.md#true-heights) the clouds would hang where they should, and are gone all the same: a pack is known by its SHA-1, so one with clouds would be another pack for each of these versions, for a
-setting few servers have.
+With [the window that moves](WHOLE_HEIGHT.md), and with [`true_heights`](../../plugin/README.md#true-heights), the clouds would hang where they should, and are gone all the same: a pack is known by its SHA-1, so one with clouds is another pack for each of these versions.
 
 ## 4. Shape and behaviour
 
@@ -466,8 +474,19 @@ color as see-through black there. The pack has those anew, with the same pixels 
 The game colors some items by itself, such as leaves and spawn eggs, and draws others by code, such as
 shields. Where the stand-in is one of those, the item goes as another one, under its own name.
 
-What armor looks like on a player or a horse is another matter: the game goes by the item, so copper armor is iron armor as
-soon as the player puts it on. From 1.21.2 a stack can say it itself, in `equippable`, by the name of a file that lists a
+What armor looks like on a player or a horse is another matter. This is what each game goes by:
+
+| Game | On a player, a mob or an armor stand | On a horse |
+|---|---|---|
+| 1.8 to 1.13.2 | The item. The stack gives only leather a color | A number: iron, gold or diamond |
+| 1.14 to 1.19.4 | The item, as before | The item, and leather has a color |
+| 1.20 to 1.21.1 | The item, and over it the trim in the stack. A pack can add pictures of trims | The item, without trims |
+| 1.21.2 to 1.21.3 | The stack: `equippable` names a file in `models/equipment` | The same |
+| 1.21.4 and later | The stack: `equippable` names a file in `equipment` | The same |
+
+1.19.4 has trims too, but only with an experiment turned on. No game before 1.20.5 draws armor on a wolf.
+
+So up to 1.21.1 copper armor is iron armor as soon as the player puts it on. From 1.21.2 a stack can say it itself, in `equippable`, by the name of a file that lists a
 picture for each layer. The pack has the newest game's files for copper (up to 1.21.8) and for the horse's layer of
 netherite (up to 1.21.10), with only the layers the game knows, because it drops a file with one it doesn't. The stand-in
 says `minecraft:copper`, and that comes off again too. Whatever else a server gives that look by name gets it as well. The
@@ -476,12 +495,18 @@ game has a `minecraft:netherite` of its own, for armor, and that stays: the hors
 Up to 1.21.1 the look goes with the item and nothing in the stack changes it, except an armor trim, from 1.20 on. So there copper
 armor is iron armor with a trim, `refract:worn`, whose picture is the whole of the copper armor and hides the iron
 ([`trims.calx`](../../engine/textures/trims.calx)). The pattern isn't in the game's registry: 1.20.5 to 1.21.1 get it written out in
-the stack, and 1.20 to 1.20.4 in its NBT. It comes off again when a creative player sends the stack back. Three things stay iron:
+the stack, and 1.20 to 1.20.4 in its NBT. It comes off again when a creative player sends the stack back. A piece with a trim of its own has no room for another, so
+it goes as leather armor dyed like copper with that trim, as all copper armor does up to 1.19.4, and the pack has its picture on the leather too. Three things stay iron:
 
-- a piece with a trim of its own, because a stack has room for one. It keeps that one.
+- boots with a trim of their own on the player's feet, as leather ones walk on powder snow
 - a horse's armor, which has no trims
 - on 1.20 to 1.20.2, with a pack of the server's own that has trims too. The game has one list of their pictures
   (`atlases/armor_trims.json`), two packs in one have one, and that is the server's.
+
+**Bolt and Flow** came with 1.20.5. 1.20 to 1.20.4 aren't told of them, because they log an error for a pattern they don't know, in every frame. The pack has their pictures, and
+adds them to that list of the game's with the game's own colors for each material. The pattern is then written out in the stack too, as `refract:bolt` and `refract:flow`, so that
+nobody without the pack is sent to a picture that isn't there. Only the first step knows whether there is a pack, and only the last one which pattern it is, so the first leaves a
+note on every stack with a trim (`Refract|trim`). Without the pack the armor has no trim, as before.
 
 Others are easier, because `set_equipment` is for their picture alone. Wherever the pack doesn't show copper armor on them, or there is no pack, they wear leather armor dyed
 like copper ([`armor.calx`](../../engine/steps/s777_778/armor.calx)): it has the same shape, and only its straps stay brown. That is so on every version up to 1.19.4, for the
@@ -856,10 +881,11 @@ player (`engine/steps/s777_778/packs.calx`). The player is asked once, and the a
 **What is in it.** The server's zip byte for byte up to its list of files, then those of Refract's files whose path the server's pack doesn't have, then one list for both. No file is
 unpacked, changed or mixed: on the same path the server's stands. So a newer item or block keeps its stand-in where the server's pack has a file it needs, by the same rule as
 beneath a server's pack (`Search`). On 1.9 to 1.13.2, where how worn an item is tells its look, that is every look on an item whose model the server's pack has.
-The one exception is a `pack.mcmeta` written for newer games only, which an older one can't read: Refract's goes in its place.
+The one exception is a `pack.mcmeta` written for newer games only, which an older one can't read: Refract's goes in its place. That is all there is to
+the copy that 1.20.3 to 1.21.8 get of such a pack, which has none of Refract's other files: those stay in the pack beneath it.
 Only a plain zip is taken. One that is encrypted, in several parts or in the 64-bit form, or has no `pack.mcmeta` or two, goes out alone as it is.
 
-**When.** The first player of a version gets the server's pack alone and starts the work, and the next one gets both. What it was made of is kept in `textures/joined`: `known.txt` has the address, and for each version
+**When.** The first player of a version gets the server's pack alone and starts the work, and the next one gets both. What it was made of is kept in `textures/joined`: `known.txt` has the address of each such pack, and for each version
 the SHA-1 of the server's list and of the joined pack. At the next start the plugin [looks into the server's pack](#2-other-packs-refusals-and-failures) again and puts last time's joined one up if nothing has changed, before anybody has joined.
 If the server's pack has changed, the joined one is made again and the old one deleted.
 
@@ -881,7 +907,9 @@ A web server that can't hand out part of a file gives all of it to each piece, s
   notice, but at home with 20 Mbit/s up 25 MB takes ten seconds, in which everyone else's game may lag. 1.8.9 takes no pack over 50 MB (52,428,800 bytes). Calcite publishes up to 250 MiB.
 - **Disk.** There are 18 packs of Refract's up to 1.20.2, and Calcite keeps a copy of each that is up. So with every version seen a pack of 10 MB takes 360 MB, one of 25 MB 900, and once more its own size for its pieces. Each is made only when its first
   player comes. A plugin may have 1 GiB up at a time, which 18 packs of 50 MB and Refract's own stay below. Those with [the newer sounds](#the-newer-sounds) in them come on top, as far as that goes.
-- **A plugin's pack**, sent in play, comes after the server's and takes its place up to 1.20.2. Those players see stand-ins.
+- **A plugin's pack** is joined in the same way, whenever it comes. It takes the place of the server's own up to 1.20.2, as it does without Refract, so the joined one is then made of that pack and Refract's.
+  Refract fetches it from this server in pieces, which Calcite gives out since [#1598](https://github.com/ellipog/calcite/pull/1598). Its public nightly of 23 December has that.
+- **A player who said no** to a pack isn't asked about Refract's again when another one comes.
 - **1.8** follows `newer_textures_1_8`: the question that crashes a game without the folder is the server's own there, and Refract's changes nothing in it.
 - The file is the owner's work. It stays in the server's folder and goes to its players only.
 
@@ -892,11 +920,13 @@ What was looked at, all on Calcite's nightly of 2026-12-22:
 | **Bots** on 1.8.9, 1.12.2, 1.13.2, 1.16.5, 1.18.2 and 1.20.2 (`textures.js`, runs 51080892643 and 51080902238), on a server whose pack changes an item that lends its look and from 1.13 on the block leaf litter borrows: the first player, then a yes, a no and a download that fails, then a restart | Verified end to end. The first gets the server's pack alone, a yes shows both, a no and a failed download the stand-ins, and after the failed one the server's own is offered. The server's files are in the joined pack as they were. Its web server is asked for each byte once, but for the 22 at the end, and for the end again after the restart |
 | **Mojang's own client** on 1.8.9, 1.12.2, 1.16.5, 1.20.1 (run 51079436496), 1.20.2 (run 51080371582) and 1.13.2 (run 51081175096), on a server whose pack paints a diamond, the saddle, the poppy and TNT pink (scene `beneath-own.json`, each picture of the blocks, the chest and the hand read) | Verified end to end. One question, one download, and nothing said twice. What the server painted is pink. What stands on it is a stand-in: from 1.14 on harnesses on the saddle, everywhere red shrubs on the poppy, resin on 1.20.1 and pale moss on 1.16.5 on the TNT. The rest shows its own look |
 | **A real block that lends its state**, in Mojang's own 1.12.2, 1.13.2, 1.18.2 and 1.20.4, on a server whose pack changes `note_block.json` and `tripwire.json` (scene `own-block-file.json`, before the search went by the lender's file in run 51183994466 and after in run 51184000031, all 21 blocks read on each) | Before, on all but 1.12.2, each of the 14 real blocks showed as a newer one: two cobblestone slabs on each other as basalt, a creaking heart or polished cinnabar. After, each shows as itself, the newer blocks beside them keep their looks, and the note block is what the server's pack makes of it. 1.12.2 shares neither file with Refract's pack and was right before |
+| **The pack Calcite makes of another plugin's files**: bots on 1.16.5, 1.20.1, 1.20.4, 1.21.1, 1.21.8 and 1.21.11 (`textures.js --pack-plugin`), on Calcite `c3d1d5cf` with #1598, and on 1.16.5, 1.20.4 and 1.21.11 once more with the packs made in small steps (run 51581315961) | Verified end to end. From 1.20.3 on Refract's goes beneath it, and up to 1.21.8 the plugin's goes as the copy. The older ones get it alone the first time, then one pack out of the two, and the same one at once after a restart. What the plugin changes stays a stand-in |
+| **The same in Mojang's own client** on 1.16.5, 1.20.1, 1.21.11 (run 51206997456), 1.20.4, 1.21.1, 1.21.4 and 1.21.8 (run 51209841304), and on 1.16.5, 1.20.4, 1.21.1 and 1.21.5 with the pack that comes late in it as well (run 51245328294), with a plugin that paints the diamond, the saddle, the poppy and TNT pink (`pack=plugin`, the pictures of the items and blocks read on each) | Verified end to end. What the plugin painted is pink, what stands on it is a stand-in, the rest shows its own look. In the first run 1.20.4 and 1.21.1 showed neither pack, because of the format, and every check had passed all the same. The checks look for the game's "ignoring all" since. Again on 2026-12-24 with the packs made in small steps, on 1.16.5, 1.20.1, 1.20.4, 1.21.1, 1.21.8 and 1.21.11 (run 51579500250, the pictures of 1.16.5, 1.20.4 and 1.21.8 read): the same |
 | **A player who takes 35 seconds to say yes** on 1.12.2, 1.20.1, 1.20.2 and 1.21.1 (`textures.js --slow-answer`, run 51080371582) | Let in, and never without a word for longer than 15 seconds |
 
 ## The newer sounds
 
-From 1.9 on a server can have a game play a sound by its name, and a pack can bring recordings under names of its own. So Refract has a second table
+A server can have a game play a sound by its name, and a pack can bring recordings under names of its own. So Refract has a second table
 beside the looks: `engine/gen/sounds.bin`, written by `tools/textures/sounds.js` from Mojang's own lists. It says for each group of versions which of 26.4.1's sounds
 they lack, which recordings those need, and under which SHA-1 Mojang hands each one out. Names, sizes and sums are all that is in Refract.
 
@@ -919,15 +949,21 @@ publishes up to 250 MiB. All recordings would be over the limit of 1.9 to 1.12.2
 | From | A player gets | How |
 |---|---|---|
 | 1.20.3 | two packs, asked about in one question | The sounds are a pack of their own with a UUID of their own. Two packs offered in the same tick are one question, one download and one reload (*read in 26.4.1's own classes*, and played on 1.20.4, 1.21.4 and 26.2) |
-| 1.9 to 1.20.2 | one pack | Such a game holds one. Refract's, with the sounds behind the textures. If its download fails, the one without the sounds is offered |
-| 1.9 to 1.20.2, on a server with a pack of its own | one pack | The server's, the textures and the sounds. If its download fails, the one of [the server's and the textures](#one-pack-out-of-the-servers-and-ours), and then the server's own |
+| 1.8 to 1.20.2 | one pack | Such a game holds one. Refract's, with the sounds behind the textures. If its download fails, the one without the sounds is offered |
+| 1.8 to 1.20.2, on a server with a pack of its own | one pack | The server's, the textures and the sounds. If its download fails, the one of [the server's and the textures](#one-pack-out-of-the-servers-and-ours), and then the server's own |
 
 **Making one** (`engine/textures/gathering.calx`, and `plugin/sounds.calx` for what it needs of Calcite). The first player who could use a pack has it made. Up to 1.20.2 it begins with the textures, out of [the pieces](#in-small-steps). Then come 40 to 1,050
 recordings, each a file of its own at `resources.download.minecraft.net`, two at a time at most, so one of the three turns is left for a pack somebody waits for. Each is checked against its SHA-1 and goes behind the ones before in the
 file, then the list of sounds, then the zip's own list. Calcite gives all calls of a plugin in one tick 10 ms together, and what a call over that did has not happened, so what is remembered
-says which answers are still to come, and one that stays away is asked for again. On our machine a pack is there 10 to 16 seconds after the player. With 8 at a time it was three, but then a slow server could lose more than three calls in a minute. It stays in `textures/sounds`, and the next start only checks and serves it.
+says which answers are still to come, and one that stays away is asked for again. On GitHub's machines a pack is there 4 (26.1.2) to 30 seconds (1.9.4) after the player (run 51581309596). With 8 at a time it was three, but then a slow server could lose more than three calls in a minute. It stays in `textures/sounds`, and the next start only checks and serves it.
 
-**On a server with a pack of its own**, a game up to 1.20.2 gets the sounds behind that and the textures. `joining.calx` says when the pack of those two is up (`Host.joined`), and `gathering.want_with` makes one more with the sounds
+**After an update** of Refract with other sounds or textures, the server makes the packs anew as it starts, one after the other, for each version that had one. So players hear newer sounds at their first visit
+after it too. The old file's name says which version it was for, and it stays until the new one is served, so a server that is stopped in between goes on with it at the next start. A version somebody joins with in the meantime goes first.
+
+**Only the very first players of a version go without them**, for that one visit. A pack could be sent to them as soon as it is there, but a game loads all its resources again for that, behind its loading screen: three seconds and more
+in which the player can't see or move, in the middle of play, and with up to 13 MB to fetch before. The textures do that to those who come right after a server got Refract, since everything they see depends on it. For the sounds it isn't worth it.
+
+**On a server with a pack of its own or of a plugin**, a game up to 1.20.2 gets the sounds behind that and the textures. `joining.calx` says when the pack of those two is up (`Host.joined`), and `gathering.want_with` makes one more with the sounds
 in it: the server's files out of the pieces that are in the folder already, so the server's web server isn't asked again, then the textures, the recordings, and the lists of all three. Its name has a mark of the
 server's address in it, and its file the SHA-1 of the server's list, so the one with an older pack of the server's goes when that changes.
 A player who comes before it is there gets what there is by then, so the first ones on a new server download the server's files up to three times: alone, with the textures, and with the sounds.
@@ -939,8 +975,22 @@ and from 45 MB on none. The log says which don't. On the disk they take as much 
 **What a player is told.** Once the game says it has the pack, a sound the pack has goes out as `refract:block.deepslate.step` instead of its stand-in (`textures.sounds`, `types/sound.calx`), at
 once after the answer and never before. A no, a failed download or another plugin's pack in its place leaves everything as it was.
 
+**What it doesn't reach.** Steps, digging, and from 1.9 on placing are played by the player's own game, by the sound group of the block it shows them. So the player's own steps on deepslate sound like its stand-in, with the pack too, while
+everybody else's sound right. Three ways around it were looked at on 24 December 2026, *read in the code* of 1.14.4, 1.16.5, 1.20.1 and 26.3, and none works:
+
+- **The pack changes the group's sounds.** A group belongs to a block and not to a state, and real blocks have the same one. What makes the stand-in sound like deepslate does so with every stone.
+- **The server plays the right one too.** Then both are heard, as the game's own can't be taken away: a player's steps don't ask whether that player is silent (`LocalPlayer.playSound`).
+- **The server breaks the block, and not the game.** That sound would be right, but late by the way to the server and back, and the block would stay as long.
+
+What is left is the choice of the stand-in, and `tools/textures/match.js` takes one that sounds alike where it can. A look often needs a state that no real block uses, and there are few: up to 1.16.5 many newer blocks are note blocks to the game, and
+sound like wood, such as deepslate ores on 1.14.4.
+
 **Subtitles** (`engine/textures/subtitles.calx`). A sound's subtitle is the game's own if it has those words, or else a short English one of ours, since a game shows a key it doesn't know as it is.
+
+**What turns a sound down.** From 1.9 on the server says with each sound whether it is a block's, a monster's or a player's. 1.8 has that in its lists of sounds, so its pack says it for each (`groupOf` in `tools/textures/sounds.js`):
+as 1.8 has its own, with all steps beside the friendly mobs, and monsters by the newest game's own word for whose sound it is (*read in the 26.4.1 jar*). It shows no subtitles, so its list has none.
 
 **How sure.** Every sound for every version by the client's own schema, with and without the pack (`sounds.js`). Bots on eleven versions compare each recording they get with Mojang's SHA-1, and say no, lose
 the pack and come back after a restart (`textures.js --sounds`). Mojang's own games with the pack say in their logs which recording they play for each of the 2,049 sounds ([REAL_CLIENTS](REAL_CLIENTS.md#scenes), `pack=sounds`).
+Mojang's own 1.8.9 plays all 1,951 right that the table calls right, 1,499 of them from the pack (run 51582501912). On a server with a pack of its own it has that one's pictures and the sounds (run 51582520707).
 Nobody has listened to them.

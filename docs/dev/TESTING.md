@@ -191,7 +191,7 @@ node tests/harness/bin/made.js --github               # what hangs on something 
 node tests/harness/bin/made.js --github docs/ITEMS.md engine/gen/loudness.calx    # those files, by whatever makes them
 ```
 
-It waits for the run and puts the files in place, staged, as if they had been made here. `merge-main.js` then commits the merge, and `made.js` leaves the commit to you. Commit your change before `made.js`, since GitHub makes them from that. Stop it whenever you like: the same command goes on with the run there is, for a day. When a program fails it says why, and puts in place what the others made. Mend it and run the same again: it only makes what is left, and what hangs on something you have changed since. You can go on working while it waits. A made file you have changed meanwhile stays as you have it, and it names that one.
+It waits for the run and puts the files in place, staged, as if they had been made here. `merge-main.js` then commits the merge, and `made.js` leaves the commit to you. Commit your change before `made.js`, since GitHub makes them from that. Stop it whenever you like: the same command goes on with the run there is, for a day. When a program fails, or ends well without having written any of its files, it says so, and puts in place what the others made. Mend it and run the same again: it only makes what is left, and what hangs on something you have changed since. You can go on working while it waits. A made file you have changed meanwhile stays as you have it, and it names that one.
 Without `--github` both do it here. `made.js` names no page that is measured by itself, as nearly every change could reach those: `check.js` says when one is out of date.
 
 What goes there is a commit with what is in the index, on a branch `made/…` that is gone again as soon as the run has begun. [`made.yml`](../../.github/workflows/made.yml) runs the programs on a machine that fetches the games from Mojang and is gone afterwards. What comes back are only the files that `lib/made.js` knows, which are in the repository anyway: another one fails the run there, and isn't taken here. GitHub keeps them for a day.
@@ -962,7 +962,7 @@ with the thirteen stages from `storage` on.
 | `elytra` | From 1.9 on: the server hears that the player glides, lets them without taking a move back, tells the client so, has a rocket used on the way, and hears them land. |
 | `bed` | A click on a bed at night lays the player down for both sides. They get up by the button and in the morning, stand where the server has them, and walk on from there. |
 | `other-player` | A second player with a sword and a helmet walks, goes far away, dies, goes to the Nether, is a spectator, is invisible, rides a pig and sleeps in a bed, and is back each time. The client has them once, within 0.2 blocks of where the server does, with both things, sitting, lying or invisible while they are and not after, and not at all while they are away. The same after the client's own player was in the Nether and after they died. |
-| `own-worlds` | On a server of its own, with two data packs of ours (`lib/data-pack.js`). One has something newer than every older game in each place where an entry can name something, and the player gets in all the same. The other has four worlds: one like the Overworld, one 1,024 blocks high from y -256, one with a roof and without light, and one with the End's sky. In each the player stands where the server has them, on grass, digs a block, places one and walks, and the server follows without a word. Seven items with something of the pack's own, such as a horn with its melody, are moved in creative mode and come back to the server as they were. A jukebox plays the pack's song and Tears, a newer one of the game's, and up to 1.20.6 the client is told to play their sounds by name, and to stop them once the jukebox is gone (1.8 can't). |
+| `own-worlds` | On a server of its own, with two data packs of ours (`lib/data-pack.js`). One has something newer than every older game in each place where an entry can name something, and the player gets in all the same. The other has four worlds: one like the Overworld, one 1,024 blocks high from y -256, one with a roof and without light, and one with the End's sky. In each the player stands where the server has them, on grass, digs a block, places one and walks, and the server follows without a word. Seven items with something of the pack's own, such as a horn with its melody, are moved in creative mode and come back to the server as they were. A jukebox plays the pack's song and Tears, a newer one of the game's, and up to 1.20.6 the client is told to play their sounds by name, and to stop them once the jukebox is gone (1.8 can't). A horn with the pack's melody is heard once by who blows it: up to 1.20.4 the client is told, and later games play it. |
 | `scoreboard` | Objectives and teams whose names share their first 16 characters, and score owners that share 40, arrive short enough for a client up to 1.17.1 to read, stay apart, and match between the scores and the teams. A title and a team's prefix keep their colours, and a title that is the name of a block says so in words up to 1.12.2. Removing them works too. |
 | `sidebar` | Scores with a name of their own, two of them the same, one of sixty letters and one with a fixed text for its number: the sidebar says so on every version (up to 1.12.2 the longest is cut). Twenty new names for a line change its team and nothing else, and no line is ever missing. The player's own team and the player list stay as they are, and nothing is left when the objective goes. |
 | `boss-bar` | Two boss bars with title, fullness, colour and notches, a new title, hidden, shown again and removed. On 1.8 the title and a percentage stand above the hotbar and are still there after five seconds. |
@@ -1058,6 +1058,8 @@ other ones to the game, so digging, placing and moving them is worth a second ru
 `--budget <ms>` lowers the time the server lets the plugin take for one packet, which is 20 ms on a normal server. With 5
 a packet that is slow here fails the run, before it throws out a player on a slower machine. A server built from a Calcite with
 [#1465](https://github.com/ellipog/calcite/pull/1465) says which packet it was, for whom and how large, and the harness adds the name of an older client's.
+
+`--settings` adds lines to Refract's `config.toml`. The nightly plays the suite on 1.8.9, 1.12.2 and 1.16.5 with `--settings whole_height=true`, as long as that isn't the default ([WHOLE_HEIGHT](WHOLE_HEIGHT.md)).
 
 `--latency <ms>` puts a relay with that round trip between the client and the server. It is for
 `fast-clicks`, where a late answer can overtake the next click, and `teleport`, where moves are still on
@@ -1189,7 +1191,7 @@ and the one on 26.4.1 must stay on. Calcite doesn't
 restart in place on Windows. It tells the players to join again and ends, and the test starts it again, as a host's start
 script or service does. Hence the run on Linux, in the [real client workflow](REAL_CLIENTS.md).
 
-`--sounds 1.12.2,1.16.5,1.20.4 --fresh none --clients none --fetch none --no-asked` is about [the newer sounds](LEGACY_TEXTURES.md#the-newer-sounds), in about a minute. A player of each version comes to a new server, which fetches the
+`--sounds 1.8.9,1.12.2,1.16.5,1.20.4 --fresh none --clients none --fetch none --no-asked` is about [the newer sounds](LEGACY_TEXTURES.md#the-newer-sounds), in about a minute. A player of each version comes to a new server, which fetches the
 recordings from Mojang and makes the pack while they are there, and then they come back: to take it, to say no, to lose it on the way, after the server was stopped and started, and with `newer_sounds` off.
 Each time it looks at which packs they are offered, at the SHA-1 of every recording in them, and at the name by which they are told to play a sound their game lacks. The report says how long the pack took and how many
 calls Calcite dropped. Those up to 1.20.2 come to a second server too, one with a pack of its own: the first gets that alone, the next one pack with the server's own files, the textures and the sounds in it, and one whose game can't
@@ -1203,6 +1205,17 @@ From 0.2.0 to `main` of 22 December, where #348 had changed every pack, 30 were 
 `--slow-answer 1.8.9,1.12.2,1.16.5,1.20.1` gives the server a resource pack of its own, and the bots take 35 seconds to say yes to
 it. The server waits for that before it lets them in, and a game leaves that hears nothing for 30 seconds, so the longest
 silence each bot met is measured.
+
+```sh
+bash tests/harness/plugins/build.sh pack
+node tests/harness/bin/textures.js --task <name> --clients 1.16.5,1.21.4 --fresh none --fetch none --no-asked --pack-plugin build/plugin/pack.calcite
+```
+
+On GitHub a program of the bots gets each test plugin it names as `build/plugin/<id>.calcite`: `-f versions=none -f bots="textures.js --clients 1.16.5,1.21.4 --fresh none --fetch none --no-asked --pack-plugin build/plugin/pack.calcite"`.
+
+`--pack-plugin` puts a second plugin on one more server, which does nothing but bring files for the game. The test puts the files into it, so that each version finds changed what it needs: the model of an item that
+lends its look, and the block states of a block that lends one. Calcite makes a pack of them and offers it to everyone. From 1.20.3 on the bots must get Refract's beneath it, and up to 1.21.8 a copy of it with a `pack_format`, which
+Calcite's lacks. The older ones must get it alone the first time, one pack out of the two after that, and the same one at once after a restart. What the plugin changed must stay a stand-in, and the rest must have its look.
 
 ```sh
 gh workflow run real-client.yml -f versions=none -f bots='own-pack.js --clients 1.20.4,1.21.1 --files 100,40000'
@@ -1544,7 +1557,7 @@ tested in the engine (`voices`, `voices_test`), since the translator has none, a
 
 A few sounds have changed sides the other way: today's server tells everybody of flint and steel, shears on a hive, armor that is put on and a saddle on a pig, which older games play by themselves, so their player heard each twice. And since
 26.4 the player's own game burps after a meal, which up to 26.3 waits for the server. `engine/played.calx` keeps back the one and adds the other. The check here only compares its numbers with the newest game's lists of sounds, items and food;
-the stage `own-sounds` and `tests/harness/scenes/own-items.json` do the rest. Where `"times": 1` stands in a scene, Mojang's own game must play that sound once and not twice.
+the stage `own-sounds` and `tests/harness/scenes/own-items.json` do the rest. A goat horn is the player's own game's too, and there are none up to 1.18.2: the stage `own-worlds` blows one of a data pack, and `tests/harness/scenes/own-horn.json` with `pack=sounds` two of the game's. Where `"times": 1` stands in a scene, Mojang's own game must play that sound once and not twice.
 1.9.4 fails there at the helmet: its own game plays that twice, and played it three times before.
 
 This is a schema check. Nobody has listened to every stand-in.
@@ -1561,7 +1574,8 @@ skins, 1,000 commands of plugins, a double chest and an inventory of full shulke
 on (`lib/large-server.js`). Then the player clicks a full box and a full book, hands them back in creative mode and closes a book
 with 100 pages, each in that version's own format (`lib/large-client.js`). First come the calls of the login itself, which
 build the player's translator, on a server with compression and on one without. A player whose game takes the pack with the newer textures gets
-the whole join after their answer. Last, a player with the pack from 1.19.4 on sprints
+the whole join after their answer. A player up to 1.16.5 goes down a shaft, past the height at which the [window onto the world](WHOLE_HEIGHT.md)
+moves and the land around them is sent once more. Last, a player with the pack from 1.19.4 on sprints
 through a town in which one block in eight is a newer one with displays over it (`lib/town.js`). A tick of that has a limit too, 20,000 turns. It prints the slowest packet of each version and fails when one is over its limit.
 
 ```sh
@@ -1569,6 +1583,12 @@ calx build --release --fuel tools/xlate/xlate.calx -o build/xlate
 node tests/harness/bin/slowest.js build/xlate               # every version, ten seconds
 node tests/harness/bin/slowest.js build/xlate --all 1.8.9   # every case of one version
 node tests/harness/bin/slowest.js build/xlate --ms 1.8.9    # in milliseconds, on a machine with nothing else to do
+```
+
+Milliseconds worth writing down come from GitHub's machines. They are slower than the one the limits were set on, so `TOO SLOW` only fails the tool when it counts turns:
+
+```sh
+gh workflow run real-client.yml --ref <branch> -f versions=none -f control=false -f bots='slowest.js --ms --all 1.8.9 1.12.2 1.16.5'
 ```
 
 It goes by loop turns, which are the same on every machine, so it runs in `ci`. A million of them take 0.5 to 1.7 ms on the
@@ -1621,6 +1641,8 @@ gh workflow run real-client.yml --ref <branch> -f versions=none -f bots="evening
 gh workflow run real-client.yml --ref <branch> -f versions=none -f bots="evening-pair.js --town --settings-before newer_textures_displays=0"    # what an option costs
 ```
 
+It takes `--at-once` and `--only` as `evening.js` does, and then says when the first player, half of them and the last were in.
+
 | Option | What it is for |
 |---|---|
 | `--perf 60` | Looks for so many seconds at what the server spends its time on, with Linux's `perf`: `perf.txt` in the run's file has the share of every function. |
@@ -1635,7 +1657,7 @@ gh workflow run real-client.yml --ref <branch> -f versions=none -f bots="evening
 ### The two evenings of every night
 
 The nightly plays two evenings of four minutes with `--steady 8`, each on a machine of its own for five and a half minutes: 20 players of the seven versions as usual, and four on
-1.16.5, 1.19.3, 1.19.4 and 1.20.1 with `--town`. The line that begins with `KEEPS GROWING` says what was passed. To see the same on this computer:
+1.16.5, 1.19.3, 1.19.4 and 1.20.1 with `--town`. A third is [at every height](#players-at-every-height), five players with `whole_height = true` and without `--steady`. The line that begins with `KEEPS GROWING` says what was passed. To see the same on this computer:
 
 ```sh
 node tests/harness/bin/evening.js --task <name> --players 4 --clients 1.16.5,1.19.3,1.19.4,1.20.1 --town --minutes 4 --rest 10 --steady 8
@@ -1670,6 +1692,16 @@ over new land all the time, which is more than on most evenings. A tick has 50 m
 - **More than 20 ms in one call** costs a player the connection. It happened 13 times in 86 evenings with 268 million calls
   ([what is known](ROADMAP.md#remaining-work)).
 
+### Players at every height
+
+`shaft` and `sky` are played only when `--only` names them. In `shaft` a player up to 1.16.5 goes down a shaft of their own from Y 140 to 12 and is teleported back up, in `sky` they glide from Y 300 to the land, so the [window onto the
+world](WHOLE_HEIGHT.md) moves for many of them at different moments. That is with `whole_height = true`, and `--settings whole_height=false` plays the same evening without it.
+
+```sh
+evening="evening.js --players 20 --minutes 3 --rest 15 --only shaft,sky --clients 1.8.9,1.12.2,1.13.2,1.14.4,1.16.5"
+gh workflow run real-client.yml --ref <branch> -f versions=none -f control=false -f bots="$evening --settings whole_height=true;$evening --settings whole_height=false"
+```
+
 ### Everybody joins in the same second
 
 As after a restart on Windows, or when an event begins. The players then stroll and open chests at home for a minute.
@@ -1694,6 +1726,32 @@ Refract's. With 100 this machine is too small for the server and its players tog
 
 With 100, 19 bots on 1.21.1 and 1.21.8 left by themselves and came back, 22 times in all: mineflayer gives up when a chunk near it takes over ten seconds. From 1.20.2 on a game says how many chunks it can take in a tick, by how
 long the last ones took it, and mineflayer does the same. That their own machine was too busy to take them faster is what this suggests, and not measured.
+
+### Chunks on a slow line
+
+Up to 1.20.1 a game doesn't say how fast it can take chunks, so Refract finds out ([how](../steps/notes/s763_764.md)). `chunk-times.js` says what that does: a player joins and is then put 5,000 blocks away, with 10 chunks
+of land around them, and the server says a line every tenth of a second. It tells when the 25th chunk, half of them and the last arrive, and how long a line of the server waited at most. The builds take turns on the same
+server program, and a line of `100/10` is 100 ms late each way and carries 10 Mbit/s to the game.
+
+```sh
+gh workflow run real-client.yml --ref <branch> -f versions=none -f control=false -f bots="chunk-times.js --builds <run>,build/plugin/refract.calcite;chunk-times.js --builds build/plugin/refract.calcite --answers never"
+gh workflow run real-client.yml --ref <branch> -f versions=1.8.9,1.20.1 -f control=false -f scenario=tests/harness/scenes/chunks-line.json -f latency=100/10     # the same in Mojang's own game
+```
+
+`--answers` is for a game that answers two seconds late, only at first or never: all chunks have to come then too.
+
+*Measured* on 24 December 2026, with builds from before and after [#609](https://github.com/TrygveDev/refract/pull/609). The first two columns are how long a line of the server waited at most, in Mojang's own games (runs 51577018358 and
+51577548578). The last is when the last of 473 chunks was there after the player was put far away, for a bot that answers (run 51577894146, two rounds, the mean).
+
+| Game | Waited after a far teleport, there and back, on `100/10` | Waited at the join | All chunks on `100/10` | All chunks without latency |
+|---|---|---|---|---|
+| 1.8.9 | 1.7 and 2.0 s, now 0.46 and 0.31 | 2.5 s, now 1.6 | 3.3 s, now 3.6 | 0.51 s, now 0.51 |
+| 1.12.2 | 1.7 and 1.6 s, now 0.61 and 0.38 | 2.2 s, now 1.9 | 3.0 s, now 3.2 | 0.48 s, now 0.46 |
+| 1.16.5 | 2.0 and 1.8 s, now 0.61 and 0.44 | 1.9 s, now 1.9 | 3.1 s, now 3.3 | 0.47 s, now 0.46 |
+| 1.20.1 | 1.9 and 1.8 s, now 0.71 and 0.49 | 2.1 s, now 1.8 | 3.1 s, now 3.2 | 0.45 s, now 0.47 |
+
+- **At the join little is gained**: the first 128 chunks go at once, before anything is known of the line, and the game itself is busy with loading.
+- **Many at once** are in as soon as before: with 20 the last was in after 4.5 s and now 4.6, with 50 after 11.6 and now 11.1 (`evening-pair.js --at-once`, run 51577544273, each build twice).
 
 ## The meaning of every field
 

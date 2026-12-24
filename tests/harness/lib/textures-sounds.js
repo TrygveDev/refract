@@ -23,6 +23,8 @@ const NOT_MADE = /hear the closest old sounds for newer ones: (.*)/
 const UP = /Newer sounds are ready for players on/
 /** A call that took too long, so nothing it did has happened. Making a pack goes on after one, but late. */
 const DROPPED = /Plugin refract ran over its time budget/
+/** A game that has no folder for packs crashes at the question, so by itself 1.8 isn't asked. A bot has none to lack. */
+const ON_1_8 = 'newer_textures_1_8 = true\n'
 /** How long making one may take on a slow line. */
 export const MADE_WITHIN = 240000
 
@@ -76,9 +78,21 @@ async function visit ({ protocol, port, backend, logDir, log, username, newer, a
   }
 }
 
+// What stands in a pack's name for what is in it, for one that no Refract makes.
+const AGED = '0011223344556677'
+
+/** Makes the packs in `folder` those of an older Refract, which had other sounds. */
+function ageSounds (folder) {
+  const aged = text => text.replace(/-[0-9a-f]{16}\.zip/g, `-${AGED}.zip`)
+  for (const name of fs.readdirSync(folder)) if (name !== aged(name)) fs.renameSync(path.join(folder, name), path.join(folder, aged(name)))
+  const known = path.join(folder, 'known.txt')
+  fs.writeFileSync(known, aged(fs.readFileSync(known, 'utf8')))
+}
+
 /**
  * A new server, and a player of each of `protocols` who comes, goes and comes back. The first visit has the pack without sounds and is asked
- * nothing more. From the second one on they get the sounds, also after the server was stopped and started, when nothing is fetched again.
+ * nothing more. From the second one on they get the sounds, also after the server was stopped and started, when nothing is fetched again. After an
+ * update of Refract the packs are made anew before anybody comes.
  */
 export async function runSounds ({ protocols, task, plugin, calcite, logDir, log }) {
   const { backend: port } = portsFor(task)
@@ -89,7 +103,7 @@ export async function runSounds ({ protocols, task, plugin, calcite, logDir, log
   const files = path.join(dir, 'plugins', 'refract', 'files', 'textures')
   let backend
   const start = async (name, options) => {
-    backend = await startCalcite({ port, calcite, dir, keep: true, sounds: true, copyLogTo: path.join(logDir, `${name}.log`), ...options })
+    backend = await startCalcite({ port, calcite, dir, keep: true, sounds: true, pluginConfig: ON_1_8, copyLogTo: path.join(logDir, `${name}.log`), ...options })
     if (!await until(() => count(READY), READY_WITHIN)) throw new Error(`${name}: the packs did not come`)
   }
   const count = line => backend.proc.lines.filter(l => line.test(l)).length
@@ -164,7 +178,14 @@ export async function runSounds ({ protocols, task, plugin, calcite, logDir, log
     await each('after a restart', back)
     if (count(MADE)) report.problems.push('packs were made again after a restart')
     await backend.stop()
-    await start('off', { pluginConfig: 'newer_sounds = false\n' })
+    ageSounds(path.join(files, 'sounds'))
+    await start('updated')
+    if (!await until(() => count(MADE) >= protocols.length || count(NOT_MADE), MADE_WITHIN + 20000 * protocols.length)) report.problems.push('the packs of an older Refract were not made anew')
+    await each('after an update', back)
+    const old = fs.readdirSync(path.join(files, 'sounds')).filter(name => name.includes(AGED))
+    if (old.length) report.problems.push(`what an older Refract had made is still there: ${old.join(', ')}`)
+    await backend.stop()
+    await start('off', { pluginConfig: `newer_sounds = false\n${ON_1_8}` })
     await each('turned off', async ({ several, run, textures, ...o }) => {
       const seen = await visit(o)
       expect({ ...run, textures, problems: run.problems }, seen.packs, 'textures')
@@ -176,7 +197,7 @@ export async function runSounds ({ protocols, task, plugin, calcite, logDir, log
     await backend?.stop()
     await removeDir(dir)
   }
-  report.ok = report.problems.length === 0 && report.runs.length === 6 * protocols.length && report.runs.every(r => r.problems.length === 0)
+  report.ok = report.problems.length === 0 && report.runs.length === 7 * protocols.length && report.runs.every(r => r.problems.length === 0)
   return report
 }
 
@@ -199,7 +220,7 @@ export async function runSoundsWithOwn ({ protocols, task, plugin, calcite, logD
   let backend
   const count = line => backend.proc.lines.filter(l => line.test(l)).length
   const start = async (name, options) => {
-    backend = await startCalcite({ port, calcite, dir, keep: true, sounds: true, properties: files.properties, copyLogTo: path.join(logDir, `${name}.log`), ...options })
+    backend = await startCalcite({ port, calcite, dir, keep: true, sounds: true, pluginConfig: ON_1_8, properties: files.properties, copyLogTo: path.join(logDir, `${name}.log`), ...options })
     if (!await until(() => count(READY), READY_WITHIN)) throw new Error(`${name}: the packs did not come`)
   }
   const isWhat = (protocol, { hash }) => hash === own ? 'own' : hash === whole.get(protocol) ? 'everything' : 'both'
@@ -267,7 +288,7 @@ export async function runSoundsWithOwn ({ protocols, task, plugin, calcite, logD
     if (count(MADE)) report.problems.push('packs were made again after a restart')
     if (files.asked() + files.inParts() !== asked) report.problems.push("the server's own pack was fetched again after a restart")
     await backend.stop()
-    await start('own-off', { pluginConfig: 'newer_sounds = false\n' })
+    await start('own-off', { pluginConfig: `newer_sounds = false\n${ON_1_8}` })
     if (!await until(() => count(JOINED) >= protocols.length, READY_WITHIN)) report.problems.push('the packs without sounds were not put up again')
     await each('turned off', 'both')
   } catch (e) {
