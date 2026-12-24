@@ -672,6 +672,7 @@ an empty one, and they are let in with the usual stand-ins. Who was let in for t
 **A pack that comes in the world.** What the game has by then was sent with the usual stand-ins, and would keep them. So once the game has the pack, Refract calls `connection_resend`
 ([Calcite #1517](https://github.com/ellipog/calcite/pull/1517), plugin API 1.16), and Calcite sends the chunks around the player and the items they have once more, the nearest chunks first, at most 64 a tick and at
 the pace the game takes them. They go through every step as they did the first time (`ctx.resend()`). The same happens after a yes in 1.8's chat, and when another plugin's pack takes the place of Refract's.
+Up to 1.12.2 such a chunk goes as a partial one, so that the mobs in it stay ([why](../steps/notes/s340_393.md#a-chunk-the-client-has-already)).
 
 **The message on 1.8** (`engine/steps/s777_778/invite.calx`). With `newer_textures_1_8` off, which is the default, the
 offer waits for the player's own word:
