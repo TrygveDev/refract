@@ -35,9 +35,9 @@ turn and doors open, so those states are left out. How long a block takes to dig
 | 1.14 to 1.14.4 | 1093 | 38 | 39 | 2 | 65 | 206 |
 | 1.13.1 to 1.13.2 | 1049 | 50 | 48 | 1 | 93 | 250 |
 | 1.13 | 1045 | 49 | 48 | 1 | 93 | 255 |
-| 1.11 to 1.12.2 | 951 | 49 | 48 | 1 | 104 | 350 |
-| 1.10 to 1.10.2 | 950 | 49 | 48 | 1 | 105 | 351 |
-| 1.9 to 1.9.4 | 945 | 49 | 48 | 1 | 105 | 354 |
+| 1.11 to 1.12.2 | 948 | 48 | 48 | 1 | 104 | 353 |
+| 1.10 to 1.10.2 | 947 | 48 | 48 | 1 | 105 | 354 |
+| 1.9 to 1.9.4 | 940 | 48 | 48 | 1 | 105 | 359 |
 | 1.8 to 1.8.9 | 911 | 46 | 57 | 6 | 134 | 393 |
 
 26.4 and 26.4.1 have all of them right. A block can have more than one mark.
@@ -60,7 +60,8 @@ The player's game takes the block away at the first click, and the server breaks
 | 1.19.3 | `cherry_pressure_plate` |
 | 1.9 to 1.13.2, 1.17 to 1.18.2 | `sculk_vein` |
 | 1.8 to 1.16.5 | `light`, `candle`, `*_candle` (16), `ice_crystal`, `amethyst_cluster`, `large_amethyst_bud`, `medium_amethyst_bud`, `small_amethyst_bud`, `lightning_rod` (8), `big_dripleaf`, `big_dripleaf_stem` |
-| 1.9 to 1.16.5 | `glow_lichen`, `powder_snow` |
+| 1.13 to 1.16.5 | `glow_lichen` |
+| 1.9 to 1.16.5 | `powder_snow` |
 | 1.14 to 1.16.5 | `moss_carpet` |
 | 1.14 to 1.14.4 | `soul_soil` |
 | 1.8 to 1.13.2 | `bamboo`, `lantern`, `soul_lantern`, `copper_lantern` (8), `bamboo_sapling` |
@@ -127,17 +128,15 @@ The player has another box to aim at, so a click near its edge can meet somethin
 | Versions | Blocks |
 |---|---|
 | 1.8 to 26.3 | `icicle` |
-| 1.8 to 26.2 | `straw_bed`, `red_shrub`, `shelf_mushroom`, `dragon_head` |
+| 1.8 to 26.2 | `straw_bed`, `red_shrub`, `nether_wart`, `shelf_mushroom`, `dragon_head` |
 | 1.13 to 26.2 | `poplar_pressure_plate` |
-| 1.8 to 1.8.9, 1.13 to 26.2 | `nether_wart` |
 | 1.21.9 to 26.2 | `potted_poplar_sapling` |
 | 1.8 to 1.12.2, 1.21.4 to 26.2 | `poplar_button` |
 | 1.8 to 1.21.11 | `golden_dandelion` |
 | 1.21.9 to 1.21.11 | `potted_golden_dandelion` |
 | 1.8 to 1.21.8 | `*_shelf` (13), `copper_golem_statue` (8) |
 | 1.8 to 1.21.5 | `dried_ghast` |
-| 1.8 to 1.21.4 | `bush`, `short_dry_grass`, `tall_dry_grass`, `cactus_flower`, `pitcher_crop`, `wildflowers`, `leaf_litter`, `firefly_bush` |
-| 1.8 to 1.8.9, 1.13 to 1.21.4 | `carrots`, `potatoes` |
+| 1.8 to 1.21.4 | `bush`, `short_dry_grass`, `tall_dry_grass`, `cactus_flower`, `carrots`, `potatoes`, `pitcher_crop`, `wildflowers`, `leaf_litter`, `firefly_bush` |
 | 1.8 to 1.21.3 | `resin_clump`, `open_eyeblossom`, `closed_eyeblossom` |
 | 1.8 to 1.21.1 | `pale_moss_carpet`, `pale_hanging_moss` |
 | 1.13 to 1.21.1 | `pale_oak_pressure_plate` |
@@ -166,5 +165,5 @@ The player has another box to aim at, so a click near its edge can meet somethin
 | 1.8 to 1.13 | `dead_tube_coral`, `dead_brain_coral`, `dead_bubble_coral`, `dead_fire_coral`, `dead_horn_coral` |
 | 1.8 to 1.12.2 | `*_sapling` (8), `*_fence_gate` (13), `*_button` (12), `short_grass`, `fern`, `dead_bush`, `seagrass`, `tall_seagrass`, `piston_head`, `moving_piston`, `dandelion`, `poppy`, `blue_orchid`, `allium`, `azure_bluet`, `*_tulip` (4), `oxeye_daisy`, `brown_mushroom`, `red_mushroom`, `torch`, `wall_torch`, `lever`, `redstone_torch`, `redstone_wall_torch`, `stone_button`, `cactus`, `soul_torch`, `soul_wall_torch`, `copper_torch`, `copper_wall_torch`, `attached_pumpkin_stem`, `attached_melon_stem`, `pumpkin_stem`, `melon_stem`, `brewing_stand`, `end_portal_frame`, `anvil`, `chipped_anvil`, `damaged_anvil`, `hopper`, `chorus_plant`, `structure_void`, `kelp`, `kelp_plant`, `turtle_egg`, `tube_coral`, `brain_coral`, `bubble_coral`, `fire_coral`, `horn_coral`, `dead_tube_coral_fan`, `dead_brain_coral_fan`, `dead_bubble_coral_fan`, `dead_fire_coral_fan`, `dead_horn_coral_fan`, `tube_coral_fan`, `brain_coral_fan`, `bubble_coral_fan`, `fire_coral_fan`, `horn_coral_fan`, `dead_tube_coral_wall_fan`, `dead_brain_coral_wall_fan`, `dead_bubble_coral_wall_fan`, `dead_fire_coral_wall_fan`, `dead_horn_coral_wall_fan`, `tube_coral_wall_fan`, `brain_coral_wall_fan`, `bubble_coral_wall_fan`, `fire_coral_wall_fan`, `horn_coral_wall_fan`, `sea_pickle`, `conduit`, `polished_blackstone_button` |
 | 1.9 to 1.10.2 | `cocoa` |
-| 1.9 to 1.9.4 | `muddy_mangrove_roots`, `soul_soil`, `sculk`, `poplar_log` |
+| 1.9 to 1.9.4 | `muddy_mangrove_roots`, `soul_soil`, `polished_deepslate`, `polished_deepslate_slab`, `cherry_leaves`, `pale_oak_leaves` |
 | 1.8 to 1.8.9 | `wheat`, `ladder`, `iron_bars`, `copper_bars` (8), `glass_pane`, `lily_pad`, `tripwire_hook`, `tripwire`, `*_stained_glass_pane` (16), `end_rod`, `beetroots`, `end_gateway`, `lightning_rod` (8) |

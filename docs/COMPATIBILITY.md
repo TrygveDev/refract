@@ -59,11 +59,11 @@ This page is about the newest code, on `main`. When the last release, 0.3.0, is 
 | 1.12 | 335 | ✅ | ✅ 1.12 | 🟩 93 % | 🟩 98 % | 🟧 57 % | 🟨 75 % | 🟧 72 % | 🟩 91 % | 🟧 54 % ▸ | |
 | 1.11.1 to 1.11.2 | 316 | ✅ | ✅ 1.11.2 | 🟩 93 % | 🟩 98 % | 🟧 55 % | 🟧 74 % | 🟧 72 % | 🟩 91 % | 🟧 54 % ▸ | There is no recipe book |
 | 1.11 | 315 | ✅ | ✅ 1.11 | 🟩 93 % | 🟩 98 % | 🟧 55 % | 🟧 74 % | 🟧 72 % | 🟩 91 % | 🟧 54 % ▸ | |
-| 1.10 to 1.10.2 | 210 | ✅ | ✅ 1.10.2 | 🟩 92 % | 🟩 98 % | 🟧 52 % | 🟧 72 % | 🟧 72 % | 🟩 90 % | 🟥 45 % ▸ | A shulker box opens as a chest |
-| 1.9.3 to 1.9.4 | 110 | ✅ | ✅ 1.9.4 | 🟩 92 % | 🟩 98 % | 🟧 50 % | 🟧 72 % | 🟧 72 % | 🟩 90 % | 🟥 45 % ▸ | |
-| 1.9.2 | 109 | ✅ | ✅ 1.9.2 | 🟩 92 % | 🟩 98 % | 🟧 50 % | 🟧 72 % | 🟧 72 % | 🟩 90 % | 🟥 45 % ▸ | |
-| 1.9.1 | 108 | ✅ | ✅ 1.9.1 | 🟩 92 % | 🟩 98 % | 🟧 50 % | 🟧 72 % | 🟧 72 % | 🟩 90 % | 🟥 45 % ▸ | |
-| 1.9 | 107 | ✅ | ✅ 1.9 | 🟩 92 % | 🟩 98 % | 🟧 50 % | 🟧 72 % | 🟧 72 % | 🟩 90 % | 🟥 45 % ▸ | |
+| 1.10 to 1.10.2 | 210 | ✅ | ✅ 1.10.2 | 🟩 93 % | 🟩 98 % | 🟧 52 % | 🟧 72 % | 🟧 72 % | 🟩 90 % | 🟥 45 % ▸ | A shulker box opens as a chest |
+| 1.9.3 to 1.9.4 | 110 | ✅ | ✅ 1.9.4 | 🟩 93 % | 🟩 98 % | 🟧 50 % | 🟧 72 % | 🟧 71 % | 🟩 90 % | 🟥 45 % ▸ | |
+| 1.9.2 | 109 | ✅ | ✅ 1.9.2 | 🟩 93 % | 🟩 98 % | 🟧 50 % | 🟧 72 % | 🟧 71 % | 🟩 90 % | 🟥 45 % ▸ | |
+| 1.9.1 | 108 | ✅ | ✅ 1.9.1 | 🟩 93 % | 🟩 98 % | 🟧 50 % | 🟧 72 % | 🟧 71 % | 🟩 90 % | 🟥 45 % ▸ | |
+| 1.9 | 107 | ✅ | ✅ 1.9 | 🟩 93 % | 🟩 98 % | 🟧 50 % | 🟧 72 % | 🟧 71 % | 🟩 90 % | 🟥 45 % ▸ | |
 | 1.8 to 1.8.9 | 47 | ✅ | ✅ 1.8.9 | 🟥 31 % | 🟥 32 % | 🟥 43 % | 🟥 22 % | 🟧 69 % | 🟨 89 % | 🟥 45 % ▸ | The pack is off until the player turns it on; there is no off hand and no attack cooldown to see; the player's own netherite armor looks like diamond armor; powder snow can be stood on; a mount shows one rider, and elytra can't be steered |
 
 Versions in one row speak the same protocol. The last column adds up: a player on 1.12.2 has what stands in that row and in every row above it, but for what names
