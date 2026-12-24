@@ -1560,7 +1560,8 @@ skins, 1,000 commands of plugins, a double chest and an inventory of full shulke
 on (`lib/large-server.js`). Then the player clicks a full box and a full book, hands them back in creative mode and closes a book
 with 100 pages, each in that version's own format (`lib/large-client.js`). First come the calls of the login itself, which
 build the player's translator, on a server with compression and on one without. A player whose game takes the pack with the newer textures gets
-the whole join after their answer. Last, a player with the pack from 1.19.4 on sprints
+the whole join after their answer. A player up to 1.16.5 goes down a shaft, past the height at which the [window onto the world](WHOLE_HEIGHT.md)
+moves and the land around them is sent once more. Last, a player with the pack from 1.19.4 on sprints
 through a town in which one block in eight is a newer one with displays over it (`lib/town.js`). A tick of that has a limit too, 20,000 turns. It prints the slowest packet of each version and fails when one is over its limit.
 
 ```sh
@@ -1568,6 +1569,12 @@ calx build --release --fuel tools/xlate/xlate.calx -o build/xlate
 node tests/harness/bin/slowest.js build/xlate               # every version, ten seconds
 node tests/harness/bin/slowest.js build/xlate --all 1.8.9   # every case of one version
 node tests/harness/bin/slowest.js build/xlate --ms 1.8.9    # in milliseconds, on a machine with nothing else to do
+```
+
+Milliseconds worth writing down come from GitHub's machines:
+
+```sh
+gh workflow run real-client.yml --ref <branch> -f versions=none -f control=false -f bots='slowest.js --ms --all 1.8.9 1.12.2 1.16.5'
 ```
 
 It goes by loop turns, which are the same on every machine, so it runs in `ci`. A million of them take 0.5 to 1.7 ms on the
@@ -1663,6 +1670,16 @@ over new land all the time, which is more than on most evenings. A tick has 50 m
   in turn on one machine (run 51559254461). A player's heap took 6 MiB instead of 5 on 1.16.5 and 4 instead of 3 on 1.21.8, and the same on the other four (runs 51556737306 and 51556741243).
 - **More than 20 ms in one call** costs a player the connection. It happened 13 times in 86 evenings with 268 million calls
   ([what is known](ROADMAP.md#remaining-work)).
+
+### Players at every height
+
+`shaft` and `sky` are played only when `--only` names them. In `shaft` a player up to 1.16.5 goes down a shaft of their own from Y 140 to 12 and up again, in `sky` they glide from Y 300 to the land, so the [window onto the
+world](WHOLE_HEIGHT.md) moves for many of them at different moments. `--settings whole_height=false` plays the same evening without the window.
+
+```sh
+evening="evening.js --players 20 --minutes 3 --rest 15 --only shaft,sky --clients 1.8.9,1.12.2,1.13.2,1.14.4,1.16.5"
+gh workflow run real-client.yml --ref <branch> -f versions=none -f control=false -f bots="$evening;$evening --settings whole_height=false"
+```
 
 ### Everybody joins in the same second
 

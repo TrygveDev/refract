@@ -15,11 +15,14 @@ import { packetTable, serializePacket } from '../lib/protocol.js'
 import { PACK, PACK_URL, town } from '../lib/town.js'
 import { gameVersionOf, loadVersion, PROTOCOLS, toProtocol } from '../lib/versions.js'
 
-const USAGE = 'usage: slowest.js path/to/xlate [--ms] [--all] [clients ...]\n  xlate has to be built with calx build --release --fuel\n  --ms   go by the processor time instead of loop turns, the least of three runs\n  --all  print every case, not just the slowest'
+const USAGE = 'usage: slowest.js [path/to/xlate] [--ms] [--all] [clients ...]\n  xlate has to be built with calx build --release --fuel, and is $REFRACT_XLATE when none is named\n  --ms   go by the processor time instead of loop turns, the least of three runs\n  --all  print every case, not just the slowest'
 const args = process.argv.slice(2)
 const flag = name => args.includes(name) && !!args.splice(args.indexOf(name), 1)
 const [ms, all] = [flag('--ms'), flag('--all')]
-const [xlate, ...clients] = args
+// What `real-client.yml` gives every program of its `bots`. This one starts no server and prints what it has to say.
+for (const name of ['--slot', '--log-dir', '--out']) if (args.includes(name)) args.splice(args.indexOf(name), 2)
+const xlate = /^[^\d]|[\\/]/.test(args[0] ?? '') ? args.shift() : process.env.REFRACT_XLATE
+const clients = args
 if (!xlate) throw new Error(USAGE)
 
 // Calcite also ends a call after 20 million loop turns, which are the same on every machine. A fifth of that

@@ -393,12 +393,12 @@ jobs:
       - name: npm ci
         run: npm ci --prefix tests/harness --no-audit --no-fund
 
-      # For evening.js, which weighs what an older player costs.
+      # For evening.js, which weighs what an older player costs, and for slowest.js.
       - name: Name the compiler
-        if: contains(matrix.run, '--weigh')
+        if: contains(matrix.run, '--weigh') || startsWith(matrix.run, 'slowest.js')
         run: |
           echo "CALX_RELEASE=$(sed -n 's/^  CALX_RELEASE: //p' .github/workflows/ci.yml)" >> "$GITHUB_ENV"
-      - if: contains(matrix.run, '--weigh')
+      - if: contains(matrix.run, '--weigh') || startsWith(matrix.run, 'slowest.js')
         uses: ./.github/actions/calx
         with:
           builds: xlate
