@@ -133,6 +133,10 @@ export function sampleCrowd ({ xlate, record, clients, crowd, top = 60, log = ()
   } finally { fs.rmSync(dir, { recursive: true, force: true }) }
 }
 
+// Valgrind counts an instruction for each byte of a large copy, which glibc leaves to one instruction of the processor. So a copy was a third
+// of the count, and a fourteenth of the time. With this glibc copies in a loop, 128 bytes a turn, which counts about as it costs.
+const LOOPS = 'glibc.cpu.x86_rep_movsb_threshold=2000000000:glibc.cpu.x86_rep_stosb_threshold=2000000000'
+
 /**
  * Which functions the engine spends its work in for each protocol, in instructions that valgrind counts: the same on every
  * machine and every time, unlike time. `own` is what a function did itself, `with` what it did with all it called, and
@@ -147,7 +151,7 @@ export function countInstructions ({ xlate, record, clients, packets = 20000, to
   try {
     for (const protocol of clients) {
       const file = path.join(dir, String(protocol))
-      const run = spawnSync('valgrind', ['--tool=callgrind', `--callgrind-out-file=${file}`, path.resolve(xlate), '--server', '779', '--client', String(protocol), '--state', 'join', '--bound', 'clientbound'], { input, maxBuffer: 2 ** 31 - 1 })
+      const run = spawnSync('valgrind', ['--tool=callgrind', `--callgrind-out-file=${file}`, path.resolve(xlate), '--server', '779', '--client', String(protocol), '--state', 'join', '--bound', 'clientbound'], { input, maxBuffer: 2 ** 31 - 1, env: { ...process.env, GLIBC_TUNABLES: LOOPS } })
       const total = Number(/Collected : (\d+)/.exec(String(run.stderr))?.[1])
       if (!total) throw new Error(`valgrind said: ${String(run.error ?? run.stderr).slice(-600)}`)
       const annotate = (...options) => execFileSync('callgrind_annotate', ['--auto=no', '--threshold=100', ...options, file], { encoding: 'utf8', maxBuffer: 2 ** 30 }).split('\n')
