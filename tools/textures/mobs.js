@@ -50,6 +50,46 @@ const SMALL_SULFUR_CUBE = { scale: 0.999, lower: 18.837, bones: ['cube'] }
 const DROWNED = { classes: ['monster/zombie/DrownedModel', ...ZOMBIE], method: 'createBodyLayerWithCustomLeftArmsAndLegs', bones: LIMBS }
 const SMALL_DROWNED = { classes: ['monster/zombie/BabyDrownedModel', 'monster/zombie/BabyZombieModel', ...ZOMBIE], method: 'createBodyLayer', bones: LIMBS }
 const PIGLIN = ['monster/piglin/PiglinModel', 'monster/piglin/AbstractPiglinModel', 'player/PlayerModel', 'HumanoidModel']
+// What flies or swims goes by the clock, whether it gets anywhere or not. In degrees a tick, as the game counts it.
+const hovering = (degrees, bones) => ({ round: 360 / degrees, rest: 1, clock: 1, bones })
+// Both wings are level in the air, and on the ground turned by `resting` the way they are made.
+const beating = resting => hovering(120.32113, { right_wing: [[2, 0.15 * Math.PI], [1, 0, 1, 0, -resting]], left_wing: [[2, -0.15 * Math.PI], [1, 0, 1, 0, resting]] })
+const BEE = { method: 'createBodyLayer', bones: ['right_wing', 'left_wing'], turned: Object.fromEntries(['front_legs', 'middle_legs', 'back_legs'].map(leg => [leg, [Math.PI / 4, 0, 0]])) }
+// 16 degrees up and down, in place of the tenth of a radian they are made with.
+const PHANTOM = { classes: ['monster/phantom/PhantomModel'], method: 'createBodyLayer', lower: 21 }
+const flapping = side => [[2, side * 16 * Math.PI / 180, 1, 0, -side * 0.1]]
+const STRIDER = {
+  method: 'createBodyLayer',
+  bones: ['body', 'right_leg', 'left_leg'],
+  waves: { round: 2 * Math.PI / 0.75, gain: 4, legs: 1, bones: { body: [[2, 0.1, 2, -Math.PI / 2]], right_leg: [[0, 0.5, 1, Math.PI / 2], [2, 0.0436, 1, Math.PI]], left_leg: [[0, 0.5, 1, -Math.PI / 2], [2, 0.0436]] } }
+}
+// `WardenModel.animateWalk`. Its head hangs on its body, and sways the other way.
+const WARDEN = {
+  classes: ['monster/warden/WardenModel'],
+  bones: ['body', ...LIMBS],
+  waves: {
+    round: 2 * Math.PI / 0.8662,
+    gain: 6,
+    legs: 1,
+    bones: {
+      body: [[2, 0.05, 1, -Math.PI / 2], [0, 0.35]],
+      head: [[2, 0.15, 1, -Math.PI / 2], [0, 0.42, 1, Math.PI / 2]],
+      left_leg: [[0, 0.5]],
+      right_leg: [[0, -0.5]],
+      left_arm: [[0, -0.4]],
+      right_arm: [[0, -0.4, 1, -Math.PI / 2]]
+    }
+  }
+}
+// An axolotl in water (`AdultAxolotlModel.setupWaterHoveringAnimation`): its legs lie along it, and its tail goes from side to side.
+const trailing = (side, [x, y, z]) => [[0, 0, 1, 0, x], [1, 0, 1, 0, side * y], [2, 0, 1, 0, side * z]]
+const AXOLOTL = hovering(0.075 * 180 / Math.PI, {
+  tail: [[1, 0.5]],
+  left_hind_leg: trailing(1, [2.356, 0.471, 1.728]),
+  right_hind_leg: trailing(-1, [2.356, 0.471, 1.728]),
+  left_front_leg: trailing(1, [0.785, 2.042, 0]),
+  right_front_leg: trailing(-1, [0.785, 2.042, 0])
+})
 const FROSTBITE = { classes: ['monster/zombie/FrostbiteModel', ...ZOMBIE], method: 'createBodyLayerWithCustomLeftArmsAndLegs', bones: LIMBS }
 
 /**
@@ -104,7 +144,31 @@ export const SHAPES = {
   piglin: { classes: ['monster/piglin/AdultPiglinModel', ...PIGLIN], method: 'createBodyLayer', bones: LIMBS },
   piglin_baby: { classes: ['monster/piglin/BabyPiglinModel', ...PIGLIN], method: 'createBodyLayer', bones: LIMBS },
   fox: { ...FOUR_LEGS, classes: ['animal/fox/AdultFoxModel', 'animal/fox/FoxModel'] },
-  fox_baby: { ...FOUR_LEGS, classes: ['animal/fox/BabyFoxModel', 'animal/fox/FoxModel'] }
+  fox_baby: { ...FOUR_LEGS, classes: ['animal/fox/BabyFoxModel', 'animal/fox/FoxModel'] },
+  bee: { ...BEE, classes: ['animal/bee/AdultBeeModel', 'animal/bee/BeeModel'], waves: beating(-0.2618) },
+  bee_baby: { ...BEE, classes: ['animal/bee/BabyBeeModel', 'animal/bee/BeeModel'], waves: beating(0.3491) },
+  phantom: {
+    ...PHANTOM,
+    bones: ['body', 'left_wing_base', 'left_wing_tip', 'right_wing_base', 'right_wing_tip', 'head'],
+    waves: hovering(7.448451, { left_wing_base: flapping(1), left_wing_tip: flapping(1), right_wing_base: flapping(-1), right_wing_tip: flapping(-1) })
+  },
+  phantom_eyes: { ...PHANTOM, bones: ['body', 'head'], without: ['body', 'tail_base', 'tail_tip', 'left_wing_base', 'left_wing_tip', 'right_wing_base', 'right_wing_tip'] },
+  axolotl: { classes: ['animal/axolotl/AdultAxolotlModel'], method: 'createBodyLayer', bones: ['head', 'tail', ...PAWS], waves: AXOLOTL },
+  axolotl_baby: { classes: ['animal/axolotl/BabyAxolotlModel'], method: 'createBodyLayer', bones: ['head', 'tail'], waves: hovering(0.075 * 180 / Math.PI, { tail: [[1, 0.5]] }) },
+  goat: { ...FOUR_LEGS, classes: ['animal/goat/GoatModel', 'QuadrupedModel'], bones: ['head', 'nose', ...PAWS] },
+  goat_baby: { ...FOUR_LEGS, classes: ['animal/goat/BabyGoatModel', 'animal/goat/GoatModel', 'QuadrupedModel'] },
+  strider: { ...STRIDER, classes: ['monster/strider/AdultStriderModel', 'monster/strider/StriderModel'] },
+  strider_baby: { ...STRIDER, classes: ['monster/strider/BabyStriderModel', 'monster/strider/StriderModel'] },
+  warden: { ...WARDEN, method: 'createBodyLayer' },
+  warden_glow: { ...WARDEN, method: 'createBioluminescentLayer' },
+  allay: {
+    classes: ['animal/allay/AllayModel'],
+    method: 'createBodyLayer',
+    bones: ['head', 'right_wing', 'left_wing'],
+    turned: { right_arm: [0, 0, 0.436], left_arm: [0, 0, -0.436] },
+    waves: hovering(20, { right_wing: [[0, 0, 1, 0, 0.436], [1, 0.15 * Math.PI, 1, 0, -Math.PI / 4]], left_wing: [[0, 0, 1, 0, 0.436], [1, -0.15 * Math.PI, 1, 0, Math.PI / 4]] })
+  },
+  frog: { classes: ['animal/frog/FrogModel'], method: 'createBodyLayer', bones: ['body', 'right_arm', 'left_arm', 'right_leg', 'left_leg'], without: ['tongue', 'croaking_body'], walk: ['FrogAnimation', 'FROG_WALK'] }
 }
 
 const CLIMATES = ['temperate', 'cold', 'warm']
@@ -134,7 +198,15 @@ export const TYPES = {
   drowned: { baby: true, like: 'zombie' },
   piglin: { baby: true },
   piglin_brute: {},
-  fox: { says: 'type', baby: true }
+  fox: { says: 'type', baby: true },
+  bee: { says: 'flags', baby: true },
+  phantom: {},
+  axolotl: { says: 'variant', baby: true },
+  goat: { baby: true },
+  strider: { says: 'suffocating', baby: true },
+  warden: {},
+  allay: {},
+  frog: { says: 'variant', among: ['frog_variant', 'temperate', 'warm', 'cold'], strides: [25, 1] }
 }
 
 /**
@@ -221,7 +293,31 @@ export const LOOKS = [
   { type: 'piglin', kinds: [0], since: 735, shadow: 0.5, layers: [{ shape: 'piglin', picture: 'piglin/piglin' }] },
   { type: 'piglin', kinds: [0], baby: true, since: 735, shadow: 0.25, layers: [{ shape: 'piglin_baby', picture: 'piglin/piglin_baby' }] },
   { type: 'piglin_brute', kinds: [0], since: 751, shadow: 0.5, layers: [{ shape: 'piglin', picture: 'piglin/piglin_brute' }] },
-  ...['fox', 'fox_snow'].flatMap((picture, kind) => ['', '_baby'].map(age => ({ type: 'fox', kinds: [kind], baby: !!age, since: 477, shadow: age ? 0.2 : 0.4, layers: [{ shape: `fox${age}`, picture: `fox/${picture}${age}` }] })))
+  ...['fox', 'fox_snow'].flatMap((picture, kind) => ['', '_baby'].map(age => ({ type: 'fox', kinds: [kind], baby: !!age, since: 477, shadow: age ? 0.2 : 0.4, layers: [{ shape: `fox${age}`, picture: `fox/${picture}${age}` }] }))),
+  // A bee's bits: 2 rolls, 4 has stung, 8 carries nectar.
+  ...['bee', 'bee_nectar'].flatMap((picture, nectar) => ['', '_baby'].map(age => ({
+    type: 'bee',
+    kinds: [0, 2, 4, 6].map(bits => bits + 8 * nectar),
+    baby: !!age,
+    since: 573,
+    shadow: age ? 0.2 : 0.4,
+    layers: [{ shape: `bee${age}`, picture: `bee/${picture}${age}` }]
+  }))),
+  { type: 'phantom', kinds: [0], since: 393, shadow: 0.75, layers: [{ shape: 'phantom', picture: 'phantom/phantom' }, { shape: 'phantom_eyes', picture: 'phantom/phantom_eyes', shines: true }] },
+  ...['lucy', 'wild', 'gold', 'cyan', 'blue'].flatMap((color, kind) => ['', '_baby'].map(age => ({
+    type: 'axolotl',
+    kinds: [kind],
+    baby: !!age,
+    since: 755,
+    shadow: age ? 0.25 : 0.5,
+    layers: [{ shape: `axolotl${age}`, picture: `axolotl/axolotl_${color}${age}` }]
+  }))),
+  ...['', '_baby'].map(age => ({ type: 'goat', kinds: [0], baby: !!age, since: 755, shadow: age ? 0.35 : 0.7, layers: [{ shape: `goat${age}`, picture: `goat/goat${age}` }] })),
+  // One out of lava is cold.
+  ...['strider', 'strider_cold'].flatMap((picture, kind) => ['', '_baby'].map(age => ({ type: 'strider', kinds: [kind], baby: !!age, since: 735, shadow: age ? 0.25 : 0.5, layers: [{ shape: `strider${age}`, picture: `strider/${picture}${age}` }] }))),
+  { type: 'warden', kinds: [0], since: 759, shadow: 0.9, layers: [{ shape: 'warden', picture: 'warden/warden' }, { shape: 'warden_glow', picture: 'warden/warden_bioluminescent_layer', shines: true }] },
+  { type: 'allay', kinds: [0], since: 759, shadow: 0.4, layers: [{ shape: 'allay', picture: 'allay/allay' }] },
+  ...['temperate', 'warm', 'cold'].map((climate, kind) => ({ type: 'frog', kinds: [kind], since: 759, shadow: 0.3, layers: [{ shape: 'frog', picture: `frog/frog_${climate}` }] }))
 ]
 
 const shapeNames = Object.keys(SHAPES)
