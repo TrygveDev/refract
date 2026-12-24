@@ -7,7 +7,7 @@ import path from 'node:path'
 import { chatPoint } from './chat.js'
 import { GUI_SCALE, sleep } from './client.js'
 import { timeOfDay } from './logs.js'
-import { pixels, readPng } from './picture.js'
+import { pixels, readPng, sheetOf, writePng } from './picture.js'
 
 const EYES = 1.62
 
@@ -168,6 +168,18 @@ export function makePlayer ({ client, server, display, shotsDir, report, log, qu
       display.shot(path.join(shotsDir, file))
       if (look) t.toSee.push(file)
       return file
+    },
+
+    /**
+     * Every picture the game draws while `during` runs, on one sheet, from the left and from the top: a part of the screen, `w` by `h` pixels around
+     * its middle. For what is wrong for a moment only. Returns how many ms after the start each came.
+     */
+    async film (label, [w, h], during) {
+      const pictures = await display.film({ x: (display.width - w) >> 1, y: (display.height - h) >> 1, w, h }, during)
+      const file = nextShot(label)
+      fs.writeFileSync(path.join(shotsDir, file), writePng(sheetOf(pictures, Math.max(1, Math.floor(1920 / w)))))
+      t.toSee.push(file)
+      return pictures.map(p => p.ms)
     },
 
     /**

@@ -61,6 +61,13 @@ jobs:
           REFRACT_TEXTURES: ${{ runner.temp }}/textures
           NODE_OPTIONS: ${{ env.NOTE_READS }}
         run: node tools/textures/build.js --fresh
+      # On a server each step has to fit in a call of the plugin (docs/dev/LEGACY_TEXTURES.md, "In small steps").
+      - name: Count what each step costs a server
+        working-directory: tools/textures
+        env: { CALX_LTO: "0" }
+        run: |
+          calx build --release --fuel steps.calx -o "$RUNNER_TEMP/steps"
+          "$RUNNER_TEMP/steps" "$RUNNER_TEMP/textures/clients/$(node -p "JSON.parse(fs.readFileSync('made.json')).version").jar" | tee "$RUNNER_TEMP/steps.txt"
       - name: Compare the list of sounds with Mojang's
         env: { REFRACT_TEXTURES: "${{ runner.temp }}/textures" }
         run: node tools/textures/sounds.js --check

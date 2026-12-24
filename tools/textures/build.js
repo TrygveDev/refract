@@ -18,7 +18,6 @@ import { CLIENTS } from './clients.js'
 import { itemId, items, rarity } from './data.js'
 import { factsOf } from './facts.js'
 import { FACTS, facts } from './facts/all.mjs'
-import { NAMED } from './items.js'
 import { VERSION, clientFile, fetchJar, locate } from './jar.js'
 import { clear, engine, hashOf, keep, kept, keyOf, sources, tables } from './kept.js'
 import { Lanes } from './lanes.js'
@@ -27,7 +26,7 @@ import { FLAT } from './old.js'
 import { MINECRAFT_DATA, OUT, ROOT } from './places.js'
 import { Bytes, finish, plan, recipe } from './recipe.js'
 import { report } from './report.js'
-import { WORN } from './version.js'
+import { how } from './stands.js'
 import { met } from './wanted.js'
 
 const HERE = fileURLToPath(new URL('./', import.meta.url))
@@ -46,9 +45,6 @@ function spoken (protocols, newest, folder) {
   const names = all.filter(v => protocols.includes(v.version) && v.usesNetty && /^\d+(\.\d+)+$/.test(v.minecraftVersion)).sort((a, b) => a.dataVersion - b.dataVersion).map(v => v.minecraftVersion)
   return !names.length || names[0] === newest ? newest : `${names[0]} to ${newest}`
 }
-
-/** How a client with the pack tells its items apart. The numbers are those of `How` in looks.calx. */
-const how = protocol => protocol < WORN ? 0 : protocol < 477 ? 3 : protocol < NAMED ? 1 : 2
 
 // What is laid over stand-ins (coats.js), as the engine reads it.
 function laid (one, coats) {

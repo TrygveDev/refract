@@ -1,0 +1,41 @@
+{
+  "commands": [
+    "difficulty peaceful",
+    "time set noon",
+    "gamerule minecraft:advance_weather false",
+    "weather clear"
+  ],
+  "steps": [
+    {"stand": [0.5, 0, 0.5], "look": [0.5, 1.2, 3.5]},
+    {"other": {"stand": [0.5, 0, 3.5], "look": [10.5, 1.62, 3.5], "item": "iron_spear"}},
+    {"wait": 2500},
+    {"shot": "a spear at rest from the side"},
+    {"other": "press"},
+    {"wait": 1000},
+    {"shot": "charging from the side"},
+    {"other": {"stand": [0.5, 0, 3.5], "look": [0.5, 1.62, 0.5]}},
+    {"wait": 1000},
+    {"shot": "charging at the player"},
+    {"other": {"stand": [0.5, 0, 3.5], "look": [10.5, 6, 3.5]}},
+    {"wait": 1000},
+    {"shot": "charging while it looks up"},
+    {"other": "release"},
+    {"wait": 1500},
+    {"shot": "at rest again"},
+    {"command": "item replace entity Other weapon.mainhand with minecraft:iron_sword"},
+    {"wait": 700},
+    {"shot": "a sword"},
+    {"command": "item replace entity Other weapon.mainhand with minecraft:netherite_spear[enchantments={\"minecraft:lunge\":3}]"},
+    {"other": "press"},
+    {"wait": 1000},
+    {"shot": "charging with an enchanted netherite spear"},
+    {"other": "release"},
+    {"command": "item replace entity {player} weapon.mainhand with minecraft:iron_spear"},
+    {"other": {"stand": [0.5, 0, 9.5], "look": [0.5, 1.62, 0.5]}},
+    {"key": "F5"},
+    {"wait": 700},
+    {"right": 1200, "shot": "the player's own body charging"},
+    {"key": "F5"},
+    {"key": "F5"}
+  ]
+}
