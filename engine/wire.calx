@@ -1159,6 +1159,52 @@ impl Reader {
         return true
     }
 
+    /// Passes over up to `n` components of a stack, each a kind and a body, and gives how many. `forms` has the form of the body at its kind:
+    /// a VarInt (1), a nameless tag (2), a list of such tags (3), or a list of two VarInts each (4). It stops before one of another form, and
+    /// before one it can't pass, for the ordinary reads to handle or refuse. A window of full boxes has ten thousand of them.
+    pub fn pass_components(mut self, n: usize, forms: List<u8>) -> usize {
+        let size = self.end
+        var passed = 0usize
+        while passed < n {
+            let start = self.at
+            if start + 1usize >= size { break }
+            let kind = usize(self.data[start])
+            let form = if kind < forms.len() { forms[kind] } else { 0u8 }
+            if form == 0 { break }
+            var at = start + 1usize
+            // How many tags there are, or VarInts.
+            var tags = if form == 2 { 1usize } else { 0usize }
+            var numbers = if form == 1 { 1usize } else { 0usize }
+            if form >= 3 {
+                let many = usize(self.data[at])
+                if many >= 128usize or i64.wrap(many) * ENTRY_WORK > self.spare { break }
+                self.spare -= i64.wrap(many) * ENTRY_WORK
+                if form == 3 { tags = many } else { numbers = many * 2usize }
+                at += 1usize
+            }
+            while numbers > 0usize and at < size {
+                // Of one byte or two.
+                if self.data[at] >= 128 { at += 1usize }
+                if at < size and self.data[at] >= 128 { break }
+                at += 1usize
+                numbers -= 1usize
+            }
+            self.at = at
+            while tags > 0usize and self.at < size {
+                let of = self.data[self.at]
+                self.at += 1usize
+                if of != 0 and self.pass_tag(of, []) != Passed.All { break }
+                tags -= 1usize
+            }
+            if numbers + tags > 0usize or self.at > size {
+                self.at = start
+                break
+            }
+            passed += 1usize
+        }
+        return passed
+    }
+
     /// Whether the bytes from `from`, where this reader has been, up to where it is now have these `bytes` among them.
     pub fn had_all(self, from: usize, bytes: str) -> bool {
         return from < self.at and find(self.data[from..self.at], bytes.to_bytes()) != none
@@ -1923,6 +1969,21 @@ fn ids_are_mapped_until_one_that_needs_a_closer_look() {
     var r = Reader.new(from_hex("0001020103"))
     var w = Writer.new()
     assert(r.map_every_id(mut w, 5usize, down) == 4 and r.left() == 1usize and written(w) == "0000ac0200")
+}
+
+@test
+fn components_are_passed_over_up_to_one_of_another_form() {
+    let forms: List<u8> = [2, 1, 1, 3, 4]
+    // A tag with a byte in it, a number of two bytes, two texts, two pairs, and one with no form.
+    let body = "00 0a 01 0001 61 05 00  02 ff01  03 02 08 0001 62 08 0000  04 02 0102 800103  05 07".replace(" ", "")
+    var r = Reader.new(from_hex(body))
+    assert(r.pass_components(1usize, forms) == 1 and r.left() == body.len() / 2usize - 8usize)
+    assert(r.pass_components(9usize, forms) == 3 and r.left() == 2usize)
+    // A tag that is cut off, numbers that are, and one of three bytes: nothing of it is read.
+    for hex in ["000a010001", "0402010203", "0180", "01808001", "0302080001", "03", ""] {
+        var other = Reader.new(from_hex(hex))
+        assert(other.pass_components(1usize, forms) == 0 and other.left() == hex.len() / 2usize, hex)
+    }
 }
 
 @test
