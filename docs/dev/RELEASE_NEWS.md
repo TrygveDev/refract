@@ -20,6 +20,7 @@ What isn't clear from the titles of the pull requests. Take a line away once it 
 - A chest and an inventory full of enchanted gear take less than half the time on every older version (#644).
 - The statistics screen of somebody who has played for a long time takes a seventh of the time on 1.8.9, and many blocks that change at once less than half (#646).
 - A chest and an inventory full of full shulker boxes take about a third less time on every older version, and on 1.10.2 and older a chest of anything does too (#654).
+- Signs have their colors on older games: a line in a color of its own was black up to 1.15.2, and every dyed sign up to 1.13.2. They get the nearest color those games have.
 - A chunk with many signs takes about half the time on every older version, and one with many heads a third less on 1.8.9 (#663).
 - A chest and an inventory of blocks, food and other plain things take a quarter of the time on 1.12.2 and older (#670).
 - A chest of full written books takes about half the time on every older version (#673).

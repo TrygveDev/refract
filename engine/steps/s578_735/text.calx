@@ -20,31 +20,11 @@ module steps.s578_735.text
 
 import std.json.{Json, parse}
 import std.nbt.{Tag}
+import types.named_colors.{COLORED, in_names, nearest}
 import wire.{Reader, Writer}
 
 /// The longest component text of both (`FriendlyByteBuf.readComponent`: 262,144).
 pub const MAX_COMPONENT: i32 = 262144
-
-/// The 16 named colours and their RGB (`ChatFormatting`, 1.16 jar).
-const NAMES: [str; 16] = ["black", "dark_blue", "dark_green", "dark_aqua", "dark_red", "dark_purple", "gold", "gray", "dark_gray", "blue", "green", "aqua", "red", "light_purple", "yellow", "white"]
-const RGB: [i32; 16] = [0x000000, 0x0000AA, 0x00AA00, 0x00AAAA, 0xAA0000, 0xAA00AA, 0xFFAA00, 0xAAAAAA, 0x555555, 0x5555FF, 0x55FF55, 0x55FFFF, 0xFF5555, 0xFF55FF, 0xFFFF55, 0xFFFFFF]
-
-/// The named colour nearest to `rgb`.
-pub fn nearest(rgb: i32) -> str {
-    var best = 0usize
-    var distance = i64.MAX
-    for i in 0usize..16usize {
-        let dr = i64((rgb >> 16) & 255) - i64((RGB[i] >> 16) & 255)
-        let dg = i64((rgb >> 8) & 255) - i64((RGB[i] >> 8) & 255)
-        let db = i64(rgb & 255) - i64(RGB[i] & 255)
-        let d = dr * dr + dg * dg + db * db
-        if d < distance {
-            distance = d
-            best = i
-        }
-    }
-    return NAMES[best]
-}
 
 /// A component's JSON text as 1.15.2 reads it. Text that isn't JSON is left as it is: 1.15.2
 /// fails on it as 1.16 would.
@@ -70,7 +50,6 @@ pub fn on_item(tag: mut Tag) -> bool {
 /// How 1.16 begins what is shown when a text is pointed at. Quotes in what a player wrote have a `\` before them, so this is nothing but that.
 const POINTED: str = "\"contents\":"
 const SHOWN: str = "\"action\":\"show_text\",\"contents\":"
-const COLORED: str = "\"color\":\"#"
 
 /// Whether a stack's NBT, as it is in the packet, may have something for `on_item`, by the texts that stand in it.
 pub const CHANGES: [str; 2] = ["\"#", POINTED]
@@ -104,31 +83,8 @@ fn page(text: String) -> String? {
         now = now.replace(SHOWN, "\"action\":\"show_text\",\"value\":")
         if now.contains(POINTED) { now = down(now) }
     }
-    if now.contains(COLORED) {
-        var out = String()
-        for (i, part) in now.split(COLORED).enumerate() {
-            if i > 0usize {
-                // The six digits and the quote behind them.
-                if let rgb = six_digits(part) {
-                    out.push_str("\"color\":\"")
-                    out.push_str(nearest(rgb))
-                    out.push_str(part[6usize..part.len()])
-                    continue
-                }
-                out.push_str(COLORED)
-            }
-            out.push_str(part)
-        }
-        now = out
-    }
+    if let other = in_names(now) { now = other }
     return if now == text or now.len() > MAX_STORED { none } else { some(now) }
-}
-
-// The colour whose six digits `text` begins with, up to a quote.
-fn six_digits(text: String) -> i32? {
-    if text.len() < 7usize or text.byte_at(6usize) != 0x22 { return none }
-    for i in 0usize..6usize { if text.byte_at(i) >= 0x80 { return none } }
-    return i32.parse_radix(text[0usize..6usize], 16)
 }
 
 // The longest string NBT holds.
