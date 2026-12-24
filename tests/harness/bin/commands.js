@@ -13,9 +13,8 @@ if (!xlate) throw new Error('usage: commands.js path/to/xlate [clients ...]')
 const text = s => Buffer.concat([encodeVarInt(Buffer.byteLength(s)), Buffer.from(s)])
 const byte = (...n) => Buffer.from(n)
 const bounds = size => Buffer.concat([byte(3), Buffer.alloc(size), Buffer.alloc(size, 1)])
-// No client is sent the first three, and the last is a plugin's own.
-const UNKNOWN = ['minecraft:advancement', 'minecraft:recipe', 'minecraft:worldgen/structure', 'shop:things']
-const registries = [...UNKNOWN, 'minecraft:entity_type', 'minecraft:mob_effect'].map(text)
+// No client is sent the first three, and the fourth is a plugin's own.
+const registries = ['minecraft:advancement', 'minecraft:recipe', 'minecraft:worldgen/structure', 'shop:things', 'minecraft:entity_type', 'minecraft:mob_effect'].map(text)
 // What follows a parser of 26.4.1, in each form; the others have nothing.
 const FORMS = {
   integer: [byte(0), bounds(4)], float: [byte(0), bounds(4)], long: [byte(0), bounds(8)], double: [byte(0), bounds(8)],
@@ -30,6 +29,10 @@ const SUGGESTIONS = [null, byte(0), byte(1), byte(2), byte(3), Buffer.concat([by
 const native = loadVersion(779)
 const PARSERS = Object.values(JSON.stringify(native.protocolJson.types.command_node).match(/"name":"parser","type":\["mapper",.*?"mappings":(\{.*?\})/).slice(1).map(JSON.parse)[0]).map(n => n.replace('minecraft:', ''))
 
+// An argument the client reads with its own lists has another one beside it, which takes what is newer than
+// the client. So has one with a list of the client's for its suggestions: 1 the sounds, 2 the mobs.
+const NEWER = /^(?:item_stack|item_predicate|item_slot|block_state|block_predicate|particle|objective_criteria)$/
+
 const nodes = []
 const sent = []
 PARSERS.forEach((parser, id) => {
@@ -38,7 +41,7 @@ PARSERS.forEach((parser, id) => {
       // At the end of a command, and with a word after it.
       for (const more of [false, true]) {
         const name = `${parser}-${nodes.length}`
-        sent.push({ name, parser })
+        sent.push({ name, parser, newer: NEWER.test(parser) || suggestion?.[0] === 1 || suggestion?.[0] === 2 })
         nodes.push(Buffer.concat([byte(0x06 | (suggestion ? 0x10 : 0)), more ? byte(1, 1) : byte(0), text(name), encodeVarInt(id), form, suggestion ?? Buffer.alloc(0)]))
       }
     }
@@ -63,18 +66,20 @@ for (const protocol of (clients.length ? clients.map(toProtocol) : PROTOCOLS).fi
   if (name !== 'declare_commands' || !consumed) throw new Error(`${protocol}: ${error || `${name}, not all of it read`}`)
   const errors = unreadable(protocol, data)
   // Before 1.21.6 a dialog is answered with `/refract answer <answer>`, three nodes the server doesn't have.
-  const all = nodes.length + first + (protocol < 771 ? 3 : 0)
+  const all = nodes.length + first + sent.filter(s => s.newer).length + (protocol < 771 ? 3 : 0)
   if (data.nodes.length !== all) errors.push(`${data.nodes.length} nodes instead of ${all}`)
   const known = parsersOf(protocol) ?? new Set(Object.values(JSON.stringify(version.protocolJson.types.command_node).match(/"name":"parser","type":\["mapper",.*?"mappings":(\{.*?\})/).slice(1).map(JSON.parse)[0]))
   const standIns = new Set()
-  sent.forEach(({ name, parser }, i) => {
+  const beside = new Map(data.nodes.map(n => [n.extraNodeData?.name, n]))
+  sent.forEach(({ name, parser, newer }, i) => {
     const got = data.nodes[first + i]?.extraNodeData
     if (got?.name !== name) return errors.push(`${name} came as ${got?.name}`)
     if (typeof got.parser !== 'string') errors.push(`${name} has the parser number ${got.parser}, which this version lacks`)
+    if (newer && beside.get(`newer ${name}`)?.extraNodeData.parser !== 'minecraft:score_holder') errors.push(`${name} has nothing beside it for what is newer`)
     const names = [`minecraft:${parser}`, SAME[parser]]
     if (names.includes(got.parser)) return
-    // A registry the client lacks is why these three may be another although the version has them.
-    const why = /^resource(?:_or_tag|_selector)?$/.test(parser) && UNKNOWN.includes(got.properties?.registry ?? 'shop:things')
+    // The client may have the registry, and shows what is newer in it in red.
+    const why = /^resource(?:_or_tag|_selector)?$/.test(parser)
     if (names.some(n => known.has(n)) && !why) errors.push(`${name} came as ${got.parser}, and the version has its own`)
     standIns.add(parser)
   })
