@@ -6,7 +6,7 @@
 /// (`textures/looks.calx`).
 module gen.looks
 
-pub const RECIPE: [u8; 5000745] = embed("textures.bin")
+pub const RECIPE: [u8; 5001309] = embed("textures.bin")
 pub const LOOKS: [u8; 535117] = embed("looks.bin")
 
 /// The mobs some packs show as themselves: where in its data one says which look it has and whether it is a baby, or 0, and what it is like if it does more
