@@ -4,6 +4,7 @@ module steps.s047_107.entities
 import state.{Bound, Dir, State}
 import session.{Seen}
 import step.{Ctx, Handler, Quick, Table}
+import steps.s047_107.fish
 import steps.s047_107.inventory.{let_go, uses}
 import steps.s047_107.metadata.{convert}
 import steps.s047_107.names.{STANDS, is_full, is_mob, nearer, over, update, update_all}
@@ -91,6 +92,7 @@ impl Handler<Store> for Mob {
         ctx.store.entities.insert(id, entity)
         if let text = name { called(mut ctx.store, id, text) }
         update(mut ctx, id)
+        fish.update(mut ctx, id)
     }
 }
 
@@ -187,6 +189,7 @@ impl Handler<Store> for Metadata {
             let named = name != none
             if let text = name { called(mut ctx.store, id, text) }
             update(mut ctx, id, named: named, flagged: entity.flags != flags)
+            fish.update(mut ctx, id)
         }
         if used and not uses(ctx.store) { let_go(mut ctx) }
     }
@@ -219,12 +222,16 @@ impl Handler<Store> for Destroy {
         var removed = Set<i32>()
         for _ in 0usize..count { removed.insert(try ctx.r.varint()) }
         // The stands of those that go, and who sat on them.
-        var (stands, off) = (List<i32>(), List<i32>())
+        var (stands, swimmers, off) = (List<i32>(), List<i32>(), List<i32>())
         let full = is_full(ctx.store)
         for id in removed {
             if ctx.store.entities.get(id)?.titled == some(true) {
                 stands.push(STANDS + id)
                 ctx.store.titled -= 1
+            }
+            if ctx.store.entities.get(id)?.swims == some(true) {
+                swimmers.push(id)
+                ctx.store.swimming -= 1
             }
             _ = ctx.store.entities.remove(id)
             ctx.store.hats.goes(id)
@@ -247,7 +254,11 @@ impl Handler<Store> for Destroy {
             for id in stands { body.varint(id) }
             ctx.to_client("entity_destroy", body)
         }
-        for id in off { update(mut ctx, id) }
+        if not swimmers.is_empty() { fish.gone(mut ctx, swimmers) }
+        for id in off {
+            update(mut ctx, id)
+            fish.update(mut ctx, id)
+        }
         if full and not is_full(ctx.store) { update_all(mut ctx) }
     }
 }
@@ -277,6 +288,10 @@ impl Handler<Store> for Teleport {
 
 // The stand over a mob goes where the mob goes.
 fn lead(ctx: mut Ctx<Store>, id: i32, before: Entity, after: Entity) {
+    if after.swims {
+        let (from, to) = (fish.stand(before), fish.stand(after))
+        if near(from, to) { relative(mut ctx, fish.STANDS + id, from, to, false) } else { absolute(mut ctx, fish.STANDS + id, to, false) }
+    }
     if not after.titled { return }
     let (from, to) = (over(before), over(after))
     if moved(from, to) == [0, 0, 0] { return }
@@ -344,7 +359,7 @@ fn small_move(store: mut Store, r: mut Reader, w: mut Writer, look: bool) -> See
     let before = store.entities.get(id) else return Seen.Full
     let after = try stepped(before, mut r, look)
     let ground = try r.bool()
-    if tied(before, after) or not near(before, after) or before.titled { return Seen.Full }
+    if tied(before, after) or not near(before, after) or before.titled or before.swims { return Seen.Full }
     store.entities.insert(id, after)
     w.varint(id)
     for delta in moved(before, after) { w.i8(i8.wrap(delta)) }
@@ -418,11 +433,14 @@ impl Handler<Store> for Look {
         let yaw = try ctx.r.u8()
         let pitch = try ctx.r.u8()
         var shown = yaw
+        var turned: (Entity, Entity)? = none
         if let entity = mut ctx.store.entities.find(id) {
+            let before = entity
             entity.yaw = yaw
             entity.pitch = pitch
             if entity.kind == LEASH_KNOT { return }
             shown = heading(entity)
+            turned = some((before, entity))
         }
         var body = Writer.new()
         body.varint(id)
@@ -430,6 +448,7 @@ impl Handler<Store> for Look {
         body.u8(pitch)
         ctx.r.copy_rest_to(mut body)
         ctx.forward("entity_look", body)
+        if let (before, after) = turned { if after.swims { lead(mut ctx, id, before, after) } }
     }
 }
 
@@ -482,7 +501,10 @@ impl Handler<Store> for Passengers {
                 mount(mut ctx, NOBODY, vehicle)
             }
         }
-        for id in [previous, selected, vehicle] { update(mut ctx, id) }
+        for id in [previous, selected, vehicle] {
+            update(mut ctx, id)
+            fish.update(mut ctx, id)
+        }
     }
 }
 

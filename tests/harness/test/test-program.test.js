@@ -128,9 +128,12 @@ test('a program that lacks what Calx left out is made once more from all of the 
   assert.deepEqual([bad.passed, bad.failed, bad.asked.length], [0, files, 2])
   assert.match(bad.said, /undefined symbol: textures_making__went/)
   // Two parts that disagree about a size: many tests fail with the same words, and none of them is wrong.
-  const torn = [`FAIL  ${wire}: exit status 102;    calx: a block was freed with a size it wasn't allocated with;0 passed, 1 failed`]
-  const mended = await played({ together: [torn, [`ok    ${wire}`]], files, confirm: false })
-  assert.deepEqual([mended.passed, mended.failed, mended.asked], [2, [], ['f1_of_', 'f1_of_ CALX_NO_INCR']])
+  const [torn, loose] = ["a block was freed with a size it wasn't allocated with", "a block that wasn't allocated was freed; this is a bug in calx, please report it"]
+    .map(words => [`FAIL  ${wire}: exit status 102;    calx: ${words};0 passed, 1 failed`])
+  for (const one of [torn, loose]) {
+    const mended = await played({ together: [one, [`ok    ${wire}`]], files, confirm: false })
+    assert.deepEqual([mended.passed, mended.failed, mended.asked], [2, [], ['f1_of_', 'f1_of_ CALX_NO_INCR']])
+  }
   // Made from all of it and still so, it is a fault like any other.
   const still = await played({ together: [torn, torn], files, confirm: false })
   assert.deepEqual([still.passed, still.failed, still.asked.length], [0, files, 2])

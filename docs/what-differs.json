@@ -10,6 +10,7 @@
   {"up_to": "1.21.8", "what": "the pattern of a banner and the trim of armor don't show on a shelf", "how": "read in code"},
   {"up_to": "1.21.8", "what": "the line below a mannequin's name doesn't show", "how": "read in code"},
   {"up_to": "1.21.5", "what": "a dialog the server opens is a book with words to click, and what has to be typed is written in the chat", "how": "measured"},
+  {"up_to": "1.21.5", "what": "who rides a happy ghast doesn't see it, because it would hide everything below them", "how": "measured"},
   {"up_to": "1.21.3", "what": "in survival, a middle click on a newer block doesn't take it in hand", "how": "read in code"},
   {"up_to": "1.21.1", "from": "1.9", "what": "the game doesn't show a spear being charged", "how": "read in code", "readme": true},
   {"up_to": "1.21.1", "from": "1.14", "what": "a horse's copper or netherite armor looks like leather armor in the color of it", "how": "measured"},
@@ -61,6 +62,7 @@
   {"up_to": "1.8.9", "what": "with the pack, who wears one of 100 older blocks on the head sees a flat picture beside themselves from outside", "how": "measured"},
   {"up_to": "1.8.9", "what": "there is no off hand and no attack cooldown to see", "how": "its own game", "readme": true},
   {"up_to": "1.8.9", "what": "the player's own netherite armor looks like diamond armor", "how": "measured"},
+  {"up_to": "1.8.9", "what": "a fish is the picture of its item, which swims without wriggling and is as bright at night as by day", "how": "measured"},
   {"up_to": "1.8.9", "what": "powder snow can be stood on", "how": "measured", "while": "closed powder_snow"},
   {"up_to": "1.8.9", "what": "a mount shows one rider, and elytra can't be steered", "how": "its own game", "readme": true}
 ]
