@@ -43,16 +43,11 @@ used here and has merged. See [Building Refract](BUILDING.md) for the builds.
   passes the question and the answer through ([Calcite #1436](https://github.com/ellipog/calcite/pull/1436)).
   1.8 to 1.12.2 can't join there. They have no login packet to ask with, Velocity's signed forwarding refuses them
   itself, and its two older ways don't sign what they say about the player.
-- **Older players have to join again after a `restart` on a Calcite up to `nightly-2026-12-23`.** Calcite's hot restart, on Linux and
-  macOS, hands its players to a new process, but not those whose version a plugin translates: what the plugin knows of
-  them stays in the old one. They are told to join again, and everyone else stays on
-  ([Calcite #1453](https://github.com/ellipog/calcite/pull/1453)).
-  [Calcite #1603](https://github.com/ellipog/calcite/pull/1603), merged on 23 December after that day's nightly, hands them on too and starts their game over where
-  they stand, for a plugin that says it can take them up again. Refract says so already
-  ([through a restart](TESTING.md#through-a-restart)), and needs no new version for it. Refract and its texture packs come along
-  ([how it's tested](TESTING.md#drag-and-drop-and-the-resource-packs)). Windows has no hot restart: the server tells
-  everyone to join again and ends, unless `restart-transfer-address` names another server, and whatever runs it has
-  to start it again.
+- **A `restart` keeps older players on Linux only.** Calcite's hot restart hands its players to a new process, and starts the game of those whose version a plugin translates over where they stand
+  ([Calcite #1603](https://github.com/ellipog/calcite/pull/1603)), for a plugin that says it can take them up again. Refract does, and its packs come along
+  ([through a restart](TESTING.md#through-a-restart), [how the packs are tested](TESTING.md#drag-and-drop-and-the-resource-packs)). On macOS Calcite does the same, but Refract has no library for it.
+  Windows has no hot restart: the server tells everyone to join again, 26.4.1 too, and ends, and whatever runs it has to start it again. With
+  `restart-transfer-address` in `calcite.properties` and `accepts-transfers` in `server.properties` it sends its players to that address instead. Games before 1.20.5 can't be sent on, so Calcite tells those to join again.
 - **What a plugin sends to a region, or to its own global part, arrives late on a busy server.** Calcite hands such messages over in a tick whose budget for the plugin isn't spent, and the rest wait for the next. With many
   older players on, translating their packets spends it, tick after tick. With
   twenty players on one of GitHub's machines an answer took over 20 seconds. So nothing a player waits for may hang on one: what Refract remembers about a player

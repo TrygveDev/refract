@@ -643,20 +643,20 @@ once more. The one on 26.4.1 goes through it without a new login. Nobody may be 
 ([why](ARCHITECTURE.md#the-plugin)). `calx test engine/kept_packs.calx` and `calx test engine/steps/looks_test.calx` have the same without a server, with
 packs that change, are refused or are taken away as well.
 
-It takes a Calcite that hands translated players on ([limits](CALCITE_LIMITS.md#what-the-host-controls)). With any other, everybody on an
-older version is told to join again, and the check fails.
+*Verified end to end* on 24 December 2026 on Linux (run 51557022303), on Calcite's `nightly-2026-12-24`: all 52 versions from 1.8 to 26.4.1 stayed through both restarts, and only 1.20.2
+was offered a pack again. So did all 41 behind a Velocity. A new process had their connections about half a second after the command, once 3.5, and the last of
+them was in the game again within 1.7 to 1.9 seconds, that time 5.8.
 
-*Verified end to end* on 23 December 2026 on Linux (run 51236368304), with Calcite as [#1603](https://github.com/ellipog/calcite/pull/1603) has it: all 52 versions from 1.8 to
-26.4.1 stayed through both restarts, and only 1.20.2 was offered a pack again. The new process had their connections 0.7 seconds after the command, and the last of
-them was in the game again after 1.8.
+Windows has no such restart ([limits](CALCITE_LIMITS.md#what-the-host-controls)). *Verified end to end* there on the same day and build, with 1.8.9, 1.12.2, 1.16.5, 1.20.4, 1.21.4, 26.3 and 26.4.1: each is told
+"The server is restarting. Join again in a moment.", and the server ends. With an address to send them to, 1.20.5, 26.3 and 26.4.1 were sent there, and 1.8.9, 1.20.1, 1.20.2 and 1.20.4 told to join again.
 
-Behind a Velocity all 41 stayed (run 51236396259). In the run before (51212569396) the one on 1.13.2 was thrown out after the first restart, for a call of 21.9 ms:
+On 23 December, behind a Velocity, the one on 1.13.2 was thrown out (run 51212569396) after the first restart, for a call of 21.9 ms:
 the list of recipes, which went out as soon as the game said that it had the pack. That list goes a few steps at a time now, and the dearest call of that moment has 0.5 million
 loop turns instead of 1.7 ([the slowest call](#the-slowest-call)).
 
 With `--own-pack` somebody of each version comes first, so that Refract makes one pack out of the server's own and its own for those after them. Nobody who has that
 may be offered the server's alone. *Verified end to end* on 23 December 2026 (run 51242438734): all 52 stayed through both restarts, and so did all 41 from 1.13 on
-behind a Velocity. Only 1.20.2 was offered a pack again.
+behind a Velocity. Only 1.20.2 was offered a pack again. The packs of both have grown since then, and take a minute or more to make instead of ten seconds. The check waits three for them.
 
 ## Proving the harness
 
