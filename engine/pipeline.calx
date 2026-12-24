@@ -108,6 +108,37 @@ import voices.{Heard as Voiced, Voices, voices}
 import whereabouts.{Follow, Followed, OWN_MOVES, follow}
 import world_events.{Chance, WorldEvents, world_events}
 
+// Who looks at a packet of the server's before the steps do, each by the function of `Translator` that is named (`Routes.looks`, `enter`).
+const NOBODY: u32 = 0
+// `later`
+const FOR_LATER: u32 = 1
+// `keep_early`
+const FOR_EARLY: u32 = 2
+// `add_sounds`
+const FOR_HEARING: u32 = 4
+// `share_sounds`
+const FOR_PLAYED: u32 = 8
+// `tell_event`
+const FOR_EVENTS: u32 = 16
+// `put_sound` and `name_sound`
+const FOR_SOUNDS: u32 = 32
+// `watch_hands`
+const FOR_HANDS: u32 = 64
+// `note_stacks`
+const FOR_STACKS: u32 = 128
+// `follow_ride`
+const FOR_RIDE: u32 = 256
+// `follow_eye`
+const FOR_EYE: u32 = 512
+// `see_brush`
+const FOR_BRUSH: u32 = 1024
+// `feel`
+const FOR_MOODS: u32 = 2048
+// `deliver_watched`
+const FOR_WATCHED: u32 = 4096
+// `deliver_named`
+const FOR_NAMES: u32 = 8192
+
 /// What a translator does about packets its chain doesn't handle.
 pub enum Mode {
     /// `Translator.new` fails and lists every unhandled packet in the chain. For tests and for
@@ -275,9 +306,9 @@ struct Routes {
     in_stages: List<i32>
     // The one of them that is `DEAR`, or -1.
     dear: i32
-    // By ID in play on the server's side: whether anything here looks at the packet before the steps do. Most pass at once.
+    // By ID in play on the server's side: who looks at the packet before the steps do (`FOR_LATER` and those below it), a bit for each. Most pass at once.
     // Whatever `enter` hands a packet to has to say so in `routes_for`, or it never sees it.
-    looked_at: List<bool>
+    looks: List<u32>
     // The mounts the client can't move, if there are any.
     mounts: Mounts?
     // The hearts and the smoke of mobs the client has a stand-in for, or none if its game shows them all (`moods`).
@@ -818,33 +849,34 @@ impl Atlas {
             }
         }
         let legs = build_legs(nodes, steps)
-        var looked_at = List<bool>()
+        var looks = List<u32>()
+        // Whom `follows` and `likens` speak for is asked for each packet, as that hangs on the mobs in sight.
         for n in 0usize..nodes[top].value.names[play].len() {
             let id = i32.wrap(n)
-            var looks = in_stages.contains(id)
-            if let s = sounds { looks = looks or s.watched().contains(id) }
-            if let e = events { looks = looks or id == e.event }
-            if let b = blasts { looks = looks or id == b.explosion }
-            if let q = quiet { looks = looks or q.watched().contains(id) }
-            if let h = hands { looks = looks or h.always().contains(id) }
-            if let p = shared { looks = looks or p.watched.contains(id) }
-            if let c = clicks { looks = looks or c.watched().contains(id) }
-            if let p = stacks { looks = looks or p.carries(id) }
-            if let m = ridden { looks = looks or m.watches(id) }
-            if let d = digs { looks = looks or d.watches(id) }
-            if let m = mobs { looks = looks or m.watches(id) }
-            if let p = picked { looks = looks or p.watches(id) }
-            if let p = poured { looks = looks or p.watches(id) }
-            if let h = halved { looks = looks or h.watches(id) }
-            if let d = denied { looks = looks or d.watched().contains(id) }
-            if let s = looked { looks = looks or s.watches(id) }
-            if let c = carried { looks = looks or c.watched().contains(id) }
-            if let b = brushed { looks = looks or b.watched().contains(id) }
-            if let e = first_chunks { looks = looks or e.watched().contains(id) }
-            if let m = moody { looks = looks or id == m.event }
-            if let v = voiced { looks = looks or v.watched().contains(id) }
-            if let f = followed { looks = looks or f.watched().contains(id) }
-            looked_at.push(looks)
+            var who = NOBODY
+            if in_stages.contains(id) { who |= FOR_LATER }
+            if let e = first_chunks { if e.watched().contains(id) { who |= FOR_EARLY } }
+            if let q = quiet { if q.watched().contains(id) { who |= FOR_HEARING } }
+            if let h = hands { if h.always().contains(id) { who |= FOR_HEARING } }
+            if let c = carried { if c.watched().contains(id) { who |= FOR_HEARING } }
+            if let v = voiced { if v.watched().contains(id) { who |= FOR_HEARING } }
+            if let p = shared { if p.watched.contains(id) { who |= FOR_PLAYED } }
+            if let e = events { if id == e.event { who |= FOR_EVENTS } }
+            if let b = blasts { if id == b.explosion { who |= FOR_EVENTS } }
+            if let s = sounds { if s.watched().contains(id) { who |= FOR_SOUNDS } }
+            if let c = clicks { if c.watched().contains(id) { who |= FOR_HANDS } }
+            if let p = stacks { if p.carries(id) { who |= FOR_STACKS } }
+            if let m = ridden { if m.watches(id) { who |= FOR_RIDE } }
+            if let s = looked { if s.watches(id) { who |= FOR_EYE } }
+            if let b = brushed { if b.watched().contains(id) { who |= FOR_BRUSH } }
+            if let m = moody { if id == m.event { who |= FOR_MOODS } }
+            if let p = picked { if p.watches(id) { who |= FOR_WATCHED } }
+            if let p = poured { if p.watches(id) { who |= FOR_WATCHED } }
+            if let d = denied { if d.watched().contains(id) { who |= FOR_WATCHED } }
+            if let h = halved { if h.watches(id) { who |= FOR_WATCHED } }
+            if let d = digs { if d.watches(id) { who |= FOR_WATCHED } }
+            if let m = mobs { if m.watches(id) { who |= FOR_NAMES } }
+            looks.push(who)
         }
         let alike_mobs = likenesses(client, server, nodes[top].value.names[play], nodes[top].value.names[table_index(State.Play, Bound.Serverbound)], nodes[top].value.names[table_index(State.Configuration, Bound.Clientbound)], nodes[0].value.names[table_index(State.Play, Bound.Serverbound)])
         // One to a line, so that two branches that each add one don't get in each other's way.
@@ -883,7 +915,7 @@ impl Atlas {
             early: first_chunks,
             in_stages: in_stages,
             dear: dear,
-            looked_at: looked_at,
+            looks: looks,
             unhandled: missing,
             stubs: stubs,
         })
@@ -1864,39 +1896,78 @@ impl Translator {
         return left <= 0
     }
 
+    // Who looks at the server's play packet `id` on its way in.
+    fn looks_at(self, id: i32) -> u32 {
+        if id < 0 or usize.wrap(id) >= self.routes.value.looks.len() { return NOBODY }
+        return self.routes.value.looks[usize.wrap(id)]
+    }
+
     // Delivers a packet that enters the chain now, straight from its sender or after it was held.
     fn enter(mut self, way: Bound, id: i32, body: own List<u8>, out: mut Output) {
         let entry = self.entry(way)
         if way == Bound.Clientbound and self.session.state(entry, way) == State.Play {
-            // Nothing below sees a packet that isn't in `looked_at`, but for one about a mob that waits (`early`) or is followed (`whereabouts`).
-            if not self.arrivals.waits() and not self.ear.waits() and not self.follows(id) and not self.likens(id) and not self.doings.waits() and id >= 0 and usize.wrap(id) < self.routes.value.looked_at.len() and not self.routes.value.looked_at[usize.wrap(id)] {
+            // Each looks at a few packets only, and most come many times a second. So whoever isn't asked for costs nothing.
+            var who = self.looks_at(id)
+            let (moves, likens) = (self.follows(id), self.likens(id))
+            let hears = who & FOR_HEARING != 0 or self.ear.waits() or self.doings.waits()
+            if who == NOBODY and not moves and not likens and not hears and not self.arrivals.waits() {
                 self.deliver(entry, way, id, body, 0, mut out)
                 return
             }
-            if self.routes.value.in_stages.contains(id) {
+            if who & FOR_LATER != 0 {
                 self.later.add(Late { node: entry, state: State.Play, id: id, body: body, fresh: false, weight: if id == self.routes.value.dear { DEAR_WEIGHT } else { 1 } }, false)
                 return
             }
-            let known = self.keep_early(id, body) else return
-            self.follow_mobs(id, known)
-            for p in self.add_sounds(id, known) { self.enter(way, p.id, p.body.copy(), mut out) }
-            let (goes, more) = self.share_sounds(id, known)
-            for p in more { self.enter(way, p.id, p.body.copy(), mut out) }
-            if not goes { return }
-            if let instead = self.tell_event(id, known) {
-                for p in instead { self.enter(way, p.id, p.body.copy(), mut out) }
-                return
+            var now = id
+            var known = body
+            if who & FOR_EARLY != 0 or self.arrivals.waits() {
+                let goes = self.keep_early(id, known) else return
+                known = goes
             }
-            let (now, placed) = self.put_sound(id, known)
-            let named = self.name_sound(now, placed) else return
-            let watched = self.watch_hands(now, named)
-            let sent = self.note_stacks(entry, now, watched)
-            let same = self.follow_ride(now, sent, mut out)
-            let (seen, view) = self.follow_eye(now, same)
-            let used = self.see_brush(now, seen)
-            let mood = self.feel(now, used)
-            let (alike, parts) = self.follow_likeness(now, used, mut out)
-            self.deliver_watched(entry, now, alike, mut out)
+            if moves { self.follow_mobs(id, known) }
+            if hears { for p in self.add_sounds(id, known) { self.enter(way, p.id, p.body.copy(), mut out) } }
+            if who & FOR_PLAYED != 0 {
+                let (goes, more) = self.share_sounds(id, known)
+                for p in more { self.enter(way, p.id, p.body.copy(), mut out) }
+                if not goes { return }
+            }
+            if who & FOR_EVENTS != 0 {
+                if let instead = self.tell_event(id, known) {
+                    for p in instead { self.enter(way, p.id, p.body.copy(), mut out) }
+                    return
+                }
+            }
+            if who & FOR_SOUNDS != 0 {
+                let (named, placed) = self.put_sound(id, known)
+                now = named
+                who = self.looks_at(now)
+                let heard = self.name_sound(now, placed) else return
+                known = heard
+            }
+            if who & FOR_HANDS != 0 { known = self.watch_hands(now, known) }
+            if who & FOR_STACKS != 0 { known = self.note_stacks(entry, now, known) }
+            if who & FOR_RIDE != 0 { known = self.follow_ride(now, known, mut out) }
+            var view: Sent? = none
+            if who & FOR_EYE != 0 {
+                let (seen, behind) = self.follow_eye(now, known)
+                known = seen
+                view = behind
+            }
+            if who & FOR_BRUSH != 0 { known = self.see_brush(now, known) }
+            let mood = if who & FOR_MOODS != 0 { self.feel(now, known) } else { none }
+            var parts = List<Drawn>()
+            if self.likens(now) {
+                let (alike, drawn) = self.follow_likeness(now, known, mut out)
+                known = alike
+                parts = drawn
+            }
+            if who & FOR_WATCHED != 0 {
+                self.deliver_watched(entry, now, known, mut out)
+            } else if who & FOR_NAMES != 0 {
+                self.deliver_named(entry, now, known, mut out)
+            } else {
+                self.deliver(entry, way, now, known, 0, mut out)
+            }
             self.send_drawn(parts, mut out)
             if let v = view { self.send_all([v], mut out) }
             if let v = mood { self.send_all([v], mut out) }
