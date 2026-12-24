@@ -24,14 +24,14 @@ What somebody saw who looked at whole evenings in Mojang's own games, worst firs
 
 - **With the pack, a player of 1.8 can't build where the stands of a newer whole block have their feet**, which is the free place in front of each side that can be seen, also when the block they
   click there is an older one. No release has this yet (0.3.0 is older than those stands), and none is to go out with it: it is mended, or the stands are switched off. *Seen* in Mojang's own 1.8.9 (scene
-  `beside-newer-blocks.json`, run 51670824721: 5 of 6 places refused). Torches, doors and signs go down. The likely reason: the game itself refuses a solid block where a living thing is, also one without a size,
+  `beside-newer-blocks.json` of #710, run 51670824721: 5 of 6 places refused). Torches, doors and signs go down. The likely reason: the game itself refuses a solid block where a living thing is, also one without a size,
   and then says only that the item was used in the air. Ways out, none tried:
   - A stand exactly on the edge of a place shouldn't be in the way. On the higher edge it takes its light from the next place, so the pictures would have to lie otherwise in their items (`tools/textures/plates.js`).
   - Refract works out which block was meant from where the player looks. For that it has to know the older blocks around them too.
   - The stands go away only within the player's reach, and only while they hold a block. The newer blocks there are stand-ins for as long.
 
-  To switch the stands off: `if most == 0 or self.unwanted or how == How.Swap { return }` in `Laid.dress` (`engine/steps/s777_778/laid.calx`), which is what `newer_textures_displays = 0` does. The 101 whole blocks are
-  stand-ins on 1.8 again then, and the pages that count them have to say so. Start: `engine/steps/s777_778/plates.calx`.
+  To switch the stands off: `if most == 0 or self.unwanted or how == How.Swap { return }` in `Laid.dress` (`engine/steps/s777_778/laid.calx`), which is what `newer_textures_displays = 0` does. Tried
+  with the tests of the engine only: the seven that fail are about the stands themselves. The 101 whole blocks are stand-ins on 1.8 again, and the pages that count them have to say so. Start: `engine/steps/s777_778/plates.calx`.
 
 ### Textures
 
