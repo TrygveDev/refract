@@ -3,9 +3,13 @@
 /// A call that Calcite cuts off leaves nothing behind, so what is written here is undone with the rest of it. That is how a lost step keeps its turn.
 module turns
 
-import calcite.{AsyncOp, CAP_PERSISTENCE, GlobalCtx}
+import calcite.{AsyncOp, CAP_PERSISTENCE, GlobalCtx, LOG_LEVEL_INFO}
 import calcite.kit.{input, u64_le}
 import kept.{keep_as, kept_as}
+import refract.textures.gathering
+import refract.textures.joining
+import refract.textures.looking
+import refract.textures.making
 import refract.textures.turns.{TURNS, Turns}
 
 const NAME: str = "turns"
@@ -47,8 +51,20 @@ pub fn take(g: GlobalCtx, op: AsyncOp, number: u32, outside: bool) {
     _ = keep_as(g, String(NAME), all.write())
 }
 
+// Which step of which job has a number. Calcite's own warning only says that a call took too long, and not which.
+fn named(number: u32) -> String {
+    let job = number & 0xFF000000
+    if job == making.STEP { return "Step {(number >> 18) & 7} of making the resource packs" }
+    let step = (number >> 20) & 15
+    if job == looking.STEP { return "Step {step} of looking into the server's own resource pack" }
+    if job == joining.STEP { return "Step {step} of joining the server's own resource pack with the newer textures" }
+    if job == gathering.STEP { return "Step {step} of making a resource pack with the newer sounds" }
+    return String("A step")
+}
+
 /// The answer with a job's `number` doesn't come.
 pub fn lost(g: GlobalCtx, number: u32) {
+    if let err(_) = g.log(LOG_LEVEL_INFO, "{named(number)} got no answer, as happens on a busy server. Refract takes it again ({number & 0xFFFFFF})") { return }
     let ok(now) = g.server_now_millis() else return
     var all = all_of(g, now)
     all.lost(number, now)

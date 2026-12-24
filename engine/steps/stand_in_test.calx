@@ -24,6 +24,10 @@ const MARK: str = "526566726163747c"
 /// One component, `map_id` 0, and none removed.
 const MAP_ZERO: str = "0100310100"
 
+/// What a stack's tooltip leaves out and the dye of leather, as 1.21.5 to 1.21.8 number them.
+const TOOLTIP_770: i32 = 15
+const DYE_770: i32 = 35
+
 fn id_of(protocol: i32, bound: Bound, packet: str) -> i32 {
     for (i, name) in packet_names(protocol, State.Play, bound).enumerate() {
         if name == packet {
@@ -67,9 +71,23 @@ fn stand_ins(client: i32, count: i32) -> List<StandIn?> ! Error {
     return out
 }
 
+// Goes past component `c` of a stand-in as a client from 1.21.5 on has it. It is the mark or the name, both NBT, how many go in
+// a slot, a number, or what makes leather armor look like copper: its dye, and that the tooltip doesn't tell of it.
+fn go_past(c: i32, r: mut Reader) ! Error {
+    if c == MAX_STACK_SIZE {
+        _ = try r.varint()
+    } else if c == TOOLTIP_770 {
+        // Not all of it, and one component.
+        for _ in 0..3 { _ = try r.varint() }
+    } else if c == DYE_770 {
+        _ = try r.i32()
+    } else {
+        try skip(mut r, Form.Nameless)
+    }
+}
+
 // The stack in the client's `set_slot` as its creative packet has it. From 1.21.5 that one gives
-// the length of each component. The components are the mark and the name, both NBT, and how many go in
-// a slot, a number.
+// the length of each component.
 fn echoed(stack: List<u8>, client: i32) -> List<u8> ! Error {
     if client < 770 {
         return stack.copy()
@@ -85,7 +103,7 @@ fn echoed(stack: List<u8>, client: i32) -> List<u8> ! Error {
         let c = try r.varint()
         w.varint(c)
         let start = r.mark()
-        if c == MAX_STACK_SIZE { _ = try r.varint() } else { try skip(mut r, Form.Nameless) }
+        try go_past(c, mut r)
         w.varint(i32.wrap(r.mark() - start))
         r.copy_since(start, mut w)
     }
@@ -108,8 +126,9 @@ fn hashed(stack: List<u8>) -> List<u8> ! Error {
     for _ in 0..added {
         let c = try r.varint()
         w.varint(c)
-        if c == MAX_STACK_SIZE {
-            w.i32(try r.varint())
+        if c == MAX_STACK_SIZE or c == TOOLTIP_770 or c == DYE_770 {
+            try go_past(c, mut r)
+            w.i32(0)
         } else {
             w.i32(i32.wrap(checksum((try read(mut r, Form.Nameless)) ?? Tag.End)))
         }
@@ -121,8 +140,8 @@ fn hashed(stack: List<u8>) -> List<u8> ! Error {
 // What the server hears of the stack on the cursor when a client from 1.17.1 on clicks slot 9 with it.
 fn clicked(t: mut Translator, client: i32, stack: List<u8>) -> String {
     var w = Writer.new()
-    // Window 0, state 1, the slot, button 0, mode 0 and no changed slots.
-    w.raw([0u8, 1u8, 0u8, 9u8, 0u8, 0u8, 0u8])
+    // Window 0, state 1, the slot, button 0, mode 0 and one changed slot: the same, empty now.
+    w.raw([0u8, 1u8, 0u8, 9u8, 0u8, 0u8, 1u8, 0u8, 9u8, 0u8])
     w.raw(stack)
     var out = Output.new()
     _ = t.serverbound(id_of(client, Bound.Serverbound, "window_click"), w.into_bytes(), mut out)
@@ -132,7 +151,7 @@ fn clicked(t: mut Translator, client: i32, stack: List<u8>) -> String {
 // One of `item` as the server compares it: no components and none removed.
 fn checked_by(item: i32) -> String {
     var w = Writer.new()
-    w.raw([0u8, 1u8, 0u8, 9u8, 0u8, 0u8, 0u8, 1u8])
+    w.raw([0u8, 1u8, 0u8, 9u8, 0u8, 0u8, 1u8, 0u8, 9u8, 0u8, 1u8])
     w.varint(item)
     w.raw([1u8, 0u8, 0u8])
     return to_hex(w.into_bytes())

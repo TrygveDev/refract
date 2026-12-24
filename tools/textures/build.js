@@ -15,19 +15,19 @@ import { fileURLToPath } from 'node:url'
 import { parseArgs } from 'node:util'
 import { aims } from './aims.js'
 import { CLIENTS } from './clients.js'
-import { itemId, items, rarity } from './data.js'
+import { entityHeight, entityId, itemId, items, rarity } from './data.js'
 import { factsOf } from './facts.js'
 import { FACTS, facts } from './facts/all.mjs'
-import { NAMED } from './items.js'
 import { VERSION, clientFile, fetchJar, locate } from './jar.js'
 import { clear, engine, hashOf, keep, kept, keyOf, sources, tables } from './kept.js'
 import { Lanes } from './lanes.js'
 import { above, below } from './mappings.js'
 import { FLAT } from './old.js'
+import { MOB_NUMBERS, SHEETS, dressMobs } from './mobs.js'
 import { MINECRAFT_DATA, OUT, ROOT } from './places.js'
-import { Bytes, finish, plan, recipe } from './recipe.js'
+import { Bytes, filesOf, finish, plan, recipe } from './recipe.js'
 import { report } from './report.js'
-import { WORN } from './version.js'
+import { how } from './stands.js'
 import { met } from './wanted.js'
 
 const HERE = fileURLToPath(new URL('./', import.meta.url))
@@ -36,9 +36,6 @@ const MADE = path.join(HERE, 'made.json')
 const PAGE = path.join(ROOT, 'docs/BLOCK_LOOKS.md')
 const AIMS = path.join(HERE, 'aims.json')
 
-// The files of the client that `made` of files.js is made from.
-const filesOf = ({ file, pictures = [], more = [] }) => [file, ...pictures.map(p => p.file), ...more].filter(Boolean)
-
 // The games that speak `protocols`, as `1.16.2 to 1.16.5`.
 function spoken (protocols, newest, folder) {
   const all = JSON.parse(fs.readFileSync(path.join(folder, 'data/pc/common/protocolVersions.json'), 'utf8'))
@@ -46,9 +43,6 @@ function spoken (protocols, newest, folder) {
   const names = all.filter(v => protocols.includes(v.version) && v.usesNetty && /^\d+(\.\d+)+$/.test(v.minecraftVersion)).sort((a, b) => a.dataVersion - b.dataVersion).map(v => v.minecraftVersion)
   return !names.length || names[0] === newest ? newest : `${names[0]} to ${newest}`
 }
-
-/** How a client with the pack tells its items apart. The numbers are those of `How` in looks.calx. */
-const how = protocol => protocol < WORN ? 0 : protocol < 477 ? 3 : protocol < NAMED ? 1 : 2
 
 // What is laid over stand-ins (coats.js), as the engine reads it.
 function laid (one, coats) {
@@ -93,7 +87,7 @@ export function table (packs, sizes) {
   }
   const out = new Bytes()
   out.varint(packs.length)
-  for (const [i, { protocols, items: list, bases, states, turns = [], coats }] of packs.entries()) {
+  for (const [i, { protocols, items: list, bases, states, turns = [], coats, mobs = [] }] of packs.entries()) {
     const one = new Bytes().varint(protocols.length)
     for (const p of protocols) one.varint(p)
     one.raw(Buffer.from(sizes[i].sha1, 'hex')).varint(sizes[i].size)
@@ -124,9 +118,14 @@ export function table (packs, sizes) {
       last = first
     }
     laid(one, coats)
+    one.varint(mobs.length)
+    for (const { type, kind, shadow, layers } of mobs) {
+      one.varint(entityId(type)).varint(kind).varint(Math.round(shadow * 100)).varint(Math.round(entityHeight(type) * 100)).varint(layers.length)
+      for (const { shape, shines, number } of layers) one.varint(shape * 2 + (shines ? 1 : 0)).varint(number - MOB_NUMBERS)
+    }
     out.varint(one.length).raw(one.done())
   }
-  const head = new Bytes().raw('RFLK').raw([6])
+  const head = new Bytes().raw('RFLK').raw([7])
   return head.u32(head.length + 4 + out.length).raw(out.done()).raw(names.done()).done()
 }
 
@@ -144,8 +143,10 @@ pub const LOOKS: [u8; ${tableSize}] = embed("looks.bin")
 
 /** What the packs are made from, as { name: hash }: the programs, 26.4's names, what makes the packs of the engine, and what the mappings say of each version. */
 export function inputs () {
+  // stands.js reads the table through shown.js, and this writes it.
+  const { 'engine/gen/looks.bin': _, ...programs } = sources('build.js')
   return {
-    ...sources('build.js'),
+    ...programs,
     ...engine(),
     ...Object.fromEntries(CLIENTS.map(c => [`the mappings of ${c.version}`, tables(c.protocols)]))
   }
@@ -194,7 +195,9 @@ async function main () {
     return pack && { ...pack, entry, files: new Map(pack.files) }
   }))
   const there = packs.filter(Boolean)
-  const first = plan(newest, locate(newest, there.flatMap(p => [...p.files.values()].flatMap(filesOf))), there)
+  for (const p of there) dressMobs(p, await fetchJar(p.version))
+  const needed = [...there.flatMap(p => [...p.files.values()]), ...SHEETS.map(s => s.file)]
+  const first = plan(newest, locate(newest, needed.flatMap(filesOf)), there, SHEETS)
   // The files the plugin changes are made by the engine's own code, which must have the recipe for
   // them first. With those the packs can be laid out, and the engine makes them all as a check.
   write(first, there)
@@ -209,7 +212,7 @@ async function main () {
   const versions = there.map((p, i) => {
     const { sha1, size, files } = done.sizes[i]
     if (said.get(p.protocols[0]) !== sha1) throw new Error(`the engine makes another pack for ${p.version}: ${said.get(p.protocols[0])}, not ${sha1}`)
-    return { version: p.version, protocols: p.protocols, missingItems: p.lacks, items: p.items.length - p.swaps, states: p.states.reduce((n, r) => n + r[1], 0), files, size, sha1, ...(p.chosen && { blocks: p.blocks }) }
+    return { version: p.version, protocols: p.protocols, missingItems: p.lacks, items: p.items.length - p.swaps, states: p.states.reduce((n, r) => n + r[1], 0), files, size, sha1, ...(p.chosen && { blocks: p.blocks }), ...(p.mobs?.length && { mobs: [...new Set(p.mobs.map(m => m.type))] }) }
   })
   // Read back as the game would, unless the same pack made from the same was.
   const wrong = (await Promise.all(there.map(async (p, i) => {

@@ -49,6 +49,35 @@ export function readPng (png) {
   return { width, height, at: out, clear }
 }
 
+/** A part of the screen out of the file Xvfb keeps it in, an X window dump of 32 bits a pixel: { width, height, at }. */
+export function fromXwd (bytes, { x, y, w, h }) {
+  const field = n => bytes.readUInt32BE(n * 4)
+  if (field(1) !== 7 || field(11) !== 32) throw new Error(`a screen of ${field(11)} bits a pixel, version ${field(1)}`)
+  const [from, line, least] = [field(0) + field(19) * 12, field(12), field(7) === 0]
+  const at = Buffer.alloc(w * h * 3)
+  for (let j = 0; j < h; j++) {
+    for (let i = 0; i < w; i++) {
+      const p = from + (y + j) * line + (x + i) * 4
+      const to = (j * w + i) * 3
+      for (let c = 0; c < 3; c++) at[to + c] = bytes[p + (least ? 2 - c : c + 1)]
+    }
+  }
+  return { width: w, height: h, at }
+}
+
+/** Pictures of one size beside and below each other, `across` in a row, with a white line between. */
+export function sheetOf (pictures, across) {
+  const { width: w, height: h } = pictures[0]
+  const columns = Math.min(across, pictures.length)
+  const [width, height] = [columns * (w + 2) - 2, Math.ceil(pictures.length / columns) * (h + 2) - 2]
+  const at = Buffer.alloc(width * height * 3, 255)
+  for (const [n, p] of pictures.entries()) {
+    const [x, y] = [n % columns * (w + 2), Math.floor(n / columns) * (h + 2)]
+    for (let j = 0; j < h; j++) p.at.copy(at, ((y + j) * width + x) * 3, j * w * 3, (j + 1) * w * 3)
+  }
+  return { width, height, at }
+}
+
 /** The pixels in a part of a picture, as one text: equal pixels, equal text. */
 export function pixels ({ width, at }, x, y, w, h) {
   return Array.from({ length: h }, (_, row) => at.toString('latin1', ((y + row) * width + x) * 3, ((y + row) * width + x + w) * 3)).join('')

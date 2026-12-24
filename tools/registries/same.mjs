@@ -21,11 +21,34 @@ for (const file of ['recordings.txt', 'renames.txt']) {
   }
 }
 
+// 1.8 names its sounds otherwise, and more than one of them can play the same recordings: by a version's own name for a sound, those of 1.8.
+const OLDEST = 47
+const NEXT = 107
+const users = [NEXT, 'newest'].map(() => new Map())
+/** What 1.8 calls its own sounds. */
+export const OLDEST_SOUNDS = new Set()
+let section = -1
+for (const line of fs.readFileSync(new URL('./sounds-1.8.txt', import.meta.url), 'utf8').split('\n')) {
+  const [, old, names] = /^(?!#)(\S+):(.*)$/.exec(line) ?? []
+  if (/^== /.test(line)) section++
+  if (!old) continue
+  OLDEST_SOUNDS.add(old)
+  for (const name of names.split(' ').filter(Boolean)) (users[section].get(name) ?? users[section].set(name, []).get(name)).push(old)
+}
+const [ofNext, ofNewest] = users
+
 /** The sounds of the newest version that `protocol` has among its files and in no list, by what it calls them. */
 export const filed = protocol => files.get(protocol)
 
+/** All that the game of `protocol` calls the recordings of `sound`, which is more than one name only on 1.8. */
+export function allAs (sound, protocol) {
+  if (protocol !== OLDEST) return [sameAs(sound, protocol)].filter(Boolean)
+  return ofNewest.get(sound) ?? ofNext.get(sameAs(sound, NEXT)) ?? []
+}
+
 /** What the game of `protocol` calls the recordings of `sound`, or null if it lacks them. */
 export function sameAs (sound, protocol) {
+  if (protocol === OLDEST) return allAs(sound, protocol)[0] ?? null
   if (files.get(protocol).has(sound)) return files.get(protocol).get(sound)
   let name = sound
   for (let k = PROTOCOLS.length - 1; PROTOCOLS[k] > protocol; k--) {

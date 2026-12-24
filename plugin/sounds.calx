@@ -14,6 +14,7 @@ import refract.textures.gathering
 import refract.textures.gathering.{STEP, is_recording, name_for}
 import refract.textures.joining.{Answer, Ask, Host, is_outside}
 import refract.textures.looks.{pack_for}
+import refract.textures.recipe.{recipe}
 import refract.textures.sounds.{Served, newer_for}
 import refract.wire.{Reader, Writer}
 import std.bytes.{hex}
@@ -60,6 +61,10 @@ impl Host for Server {
 
     fn missing(mut self, number: u32) {
         turns.lost(self.g, number)
+    }
+
+    fn is_piece(self, piece: usize, bytes: List<u8>) ! String {
+        if let err(e) = recipe().is_piece(piece, bytes) { fail e.message() }
     }
 
     fn withdraw(mut self, name: String) {

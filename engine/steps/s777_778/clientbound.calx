@@ -7,7 +7,6 @@ import nbt.tag.{Form, read}
 import session.{Seen}
 import std.nbt.{Tag}
 import step.{Ctx, Handler, Quick, Through}
-import steps.s777_778.bundles.{next_kind}
 import steps.s777_778.chunk.{biome_sections, open, sections}
 import steps.s777_778.coats.{lay, plays}
 import steps.s777_778.hand.{in_own, item_of}
@@ -843,7 +842,6 @@ impl Handler<Store> for ContainerContent {
         ctx.w.varint(i32.wrap(n))
         ctx.store.hand.fill(window, n)
         for i in 0usize..n { try stack_in(mut ctx, window, i32.wrap(i)) }
-        ctx.store.held = try next_kind(mut ctx.r)
         note(mut ctx)
         try ctx.store.down.slot(mut ctx.r, mut ctx.w)
     }
@@ -868,7 +866,6 @@ pub struct SetCursorItem {}
 
 impl Handler<Store> for SetCursorItem {
     fn run(ctx: mut Ctx<Store>) ! Error {
-        ctx.store.held = try next_kind(mut ctx.r)
         note(mut ctx)
         try ctx.store.down.slot(mut ctx.r, mut ctx.w)
     }

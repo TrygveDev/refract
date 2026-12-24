@@ -14,6 +14,8 @@
 ///   states: first since, count, target, step
 ///   coats:  items: the ones they go as; patterns: count of states, and for each of those its count of models and their
 ///           numbers among the block's times 8, plus which side of the block it is shown from (`Model`); blocks: first state since, pattern, first model, which of the items
+///   mobs:   type, which of the type's looks, how wide its shadow is and how high it stands in hundredths of a block, and its layers: which shape
+///           times 2, plus 1 if it shines, and the number of its first model behind `MOB_BASE`
 /// names: item since, text name in the game's registry or nothing, text English name or nothing, how rare it is,
 ///   slot it is worn in or 0, and with a slot: text what it looks like there
 /// ```
@@ -166,6 +168,8 @@ pub struct Model {
 
 /// The number of the model of a coat is this plus its place among those of its pack.
 pub const COAT_BASE: i32 = 14100000
+/// The number of the first model of a mob is this and more.
+pub const MOB_BASE: i32 = 14200000
 /// More than any item can be used.
 const MOST_USES: i32 = 2048
 
@@ -234,6 +238,27 @@ impl Item {
     }
 }
 
+/// What a mob the client lacks looks like: models that displays show in the place of its stand-in (`likeness`).
+pub struct Mob {
+    pub kind: i32
+    /// Which of its looks, as `likeness` tells them apart.
+    pub look: i32
+    /// How far its shadow reaches, and how high it stands, in blocks.
+    pub shadow: f64
+    pub high: f64
+    pub layers: List<Layer>
+}
+
+/// One picture on one shape. A mob has one or more of them, one over the other: its own, and such as its eyes.
+pub struct Layer {
+    /// Which of the shapes, whose sheets say where its parts are joined (`textures.bones`).
+    pub shape: usize
+    /// Whether it is as bright in the dark as in the light.
+    pub shines: bool
+    /// The model of its first bone. Those of the others follow.
+    pub number: i32
+}
+
 /// All a pack changes.
 pub struct Looks {
     pub how: How
@@ -241,6 +266,7 @@ pub struct Looks {
     pub items: List<Item>
     pub states: List<Run>
     pub coats: Coats
+    pub mobs: List<Mob>
     /// What the items go as, where they are told apart by wear.
     pub worn: List<Base>
     /// Whether the client changes some of what these states go as by itself, see `turns`.
@@ -252,7 +278,7 @@ pub struct Looks {
     pub bases: u32
 }
 
-const FORMAT: u8 = 6
+const FORMAT: u8 = 7
 const MOST: usize = 65536
 
 // The data is generated, and a test reads it all, so a fault in it is a build fault and panics.
@@ -273,6 +299,11 @@ pub fn pack_for(protocol: i32) -> Pack? {
         }
     }
     return none
+}
+
+/// Its number among them, and so in the recipe.
+pub fn place_of(protocol: i32) -> usize? {
+    return packs().position(|p| p.protocols.contains(protocol))
 }
 
 /// What the pack for clients of `protocol` changes: nothing if there is none.
@@ -357,7 +388,7 @@ fn looks_of(protocol: i32) -> Looks ! WireError {
         }
         r.seek(next)
     }
-    return Looks { how: How.Swap, items: [], states: [], coats: Coats.none_at_all(), worn: [], turns: false, trims: false, bases: 0 }
+    return Looks { how: How.Swap, items: [], states: [], coats: Coats.none_at_all(), mobs: [], worn: [], turns: false, trims: false, bases: 0 }
 }
 
 fn body(r: mut Reader, names: usize) -> Looks ! WireError {
@@ -415,7 +446,16 @@ fn body(r: mut Reader, names: usize) -> Looks ! WireError {
     }
     var coats = try coats_in(mut r)
     if how == How.Worn { coats.base = 1 }
-    return Looks { how: how, items: items, states: states, coats: coats, worn: worn, turns: turning > 0usize, trims: false, bases: bases }
+    var mobs = List<Mob>()
+    for _ in 0usize..(try r.count(MOST)) {
+        var mob = Mob { kind: try r.varint(), look: try r.varint(), shadow: f64(try r.varint()) / 100.0, high: f64(try r.varint()) / 100.0, layers: [] }
+        for _ in 0usize..(try r.count(MOST)) {
+            let shape = try r.varint()
+            mob.layers.push(Layer { shape: usize.wrap(shape / 2), shines: shape % 2 == 1, number: MOB_BASE + (try r.varint()) })
+        }
+        mobs.push(mob)
+    }
+    return Looks { how: how, items: items, states: states, coats: coats, mobs: mobs, worn: worn, turns: turning > 0usize, trims: false, bases: bases }
 }
 
 fn coats_in(r: mut Reader) -> Coats ! WireError {

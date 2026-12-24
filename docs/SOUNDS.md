@@ -16,13 +16,14 @@ silence: no sound is better than a wrong one. Without the pack those it has are 
 
 | Client | The same recordings | From the pack | Stand-in | Nothing | The pack's sounds |
 |---|---|---|---|---|---|
-| 1.9 to 1.9.4 | 534 | 949 | 288 | 278 | 5.0 MB |
-| 1.10 to 1.10.2 | 551 | 944 | 280 | 274 | 5.0 MB |
-| 1.11 to 1.11.2 | 583 | 935 | 269 | 262 | 5.0 MB |
-| 1.12 to 1.12.2 | 612 | 926 | 264 | 247 | 5.0 MB |
-| 1.13 to 1.13.2 | 733 | 889 | 226 | 203 | 5.0 MB |
-| 1.14 to 1.14.4 | 868 | 829 | 198 | 156 | 5.0 MB |
-| 1.15 to 1.15.2 | 888 | 822 | 195 | 146 | 5.0 MB |
+| 1.8 to 1.8.9 | 452 | 0 | 1139 | 458 |  |
+| 1.9 to 1.9.4 | 534 | 949 | 272 | 294 | 5.0 MB |
+| 1.10 to 1.10.2 | 551 | 944 | 264 | 290 | 5.0 MB |
+| 1.11 to 1.11.2 | 583 | 935 | 253 | 278 | 5.0 MB |
+| 1.12 to 1.12.2 | 612 | 926 | 248 | 263 | 5.0 MB |
+| 1.13 to 1.13.2 | 733 | 889 | 216 | 213 | 5.0 MB |
+| 1.14 to 1.14.4 | 868 | 829 | 188 | 166 | 5.0 MB |
+| 1.15 to 1.15.2 | 888 | 822 | 185 | 156 | 5.0 MB |
 | 1.16 to 1.16.5 | 1061 | 720 | 143 | 128 | 5.0 MB |
 | 1.17 to 1.17.1 | 1260 | 581 | 108 | 103 | 5.0 MB |
 | 1.18 to 1.18.2 | 1271 | 580 | 98 | 103 | 5.0 MB |
@@ -48,22 +49,28 @@ silence: no sound is better than a wrong one. Without the pack those it has are 
 **What a game plays by itself stays its own**, with or without the pack: your own steps, the blocks you dig and place, and a block that breaks. Your game takes these
 from the block it shows. So deepslate that looks like stone sounds like stone under your own feet, and like deepslate under everybody else's.
 
-1.8 calls its sounds something else altogether, and this tool can't tell its own from a stand-in. It plays something for
-1,608 of them.
+1.8 calls its sounds something else altogether. Which of them play the same recordings is in `tools/registries/sounds-1.8.txt`, read out of Mojang's
+own lists.
 
 ## What is heard in place of what
 
-Without the pack, or where it hasn't the sound. By whose sound it is, for the clients that lack it, from 1.9 on. A `*` is the same end as the sound's own: `block.wood.*` for
+Without the pack, or where it hasn't the sound. By whose sound it is, for the clients that lack it, from 1.9 on: 1.8 hears its own name for
+what is said of 1.9 (`engine/steps/s047_107/sounds.calx`). A `*` is the same end as the sound's own: `block.wood.*` for
 `break` is `block.wood.break`.
 
 | Whose | Which | Heard as |
 |---|---|---|
-| `ambient.basalt_deltas` | additions, loop, mood | `ambient.cave` (1.9 to 1.15.2) |
-| `ambient.crimson_forest` | additions, loop, mood | `ambient.cave` (1.9 to 1.15.2) |
-| `ambient.nether_wastes` | additions, loop, mood | `ambient.cave` (1.9 to 1.15.2) |
-| `ambient.soul_sand_valley` | additions, loop, mood | `ambient.cave` (1.9 to 1.15.2) |
-| `ambient.underwater` | enter, exit, loop, loop.additions, loop.additions.rare, loop.additions.ultra_rare | `ambient.cave` (1.9 to 1.12.2) |
-| `ambient.warped_forest` | additions, loop, mood | `ambient.cave` (1.9 to 1.15.2) |
+| `ambient.basalt_deltas` | additions, loop | nothing (1.9 to 1.15.2) |
+| `ambient.basalt_deltas` | mood | `ambient.cave` (1.9 to 1.15.2) |
+| `ambient.crimson_forest` | additions, loop | nothing (1.9 to 1.15.2) |
+| `ambient.crimson_forest` | mood | `ambient.cave` (1.9 to 1.15.2) |
+| `ambient.nether_wastes` | additions, loop | nothing (1.9 to 1.15.2) |
+| `ambient.nether_wastes` | mood | `ambient.cave` (1.9 to 1.15.2) |
+| `ambient.soul_sand_valley` | additions, loop | nothing (1.9 to 1.15.2) |
+| `ambient.soul_sand_valley` | mood | `ambient.cave` (1.9 to 1.15.2) |
+| `ambient.underwater` | enter, exit, loop, loop.additions, loop.additions.rare, loop.additions.ultra_rare | nothing (1.9 to 1.12.2) |
+| `ambient.warped_forest` | additions, loop | nothing (1.9 to 1.15.2) |
+| `ambient.warped_forest` | mood | `ambient.cave` (1.9 to 1.15.2) |
 | `block.amethyst_block` | chime | nothing (1.9 to 1.16.5) |
 | `block.amethyst_block` | resonate | nothing (1.9 to 1.16.5); `block.amethyst_block.chime` (1.17 to 1.19.3) |
 | `block.amethyst_block` | break, fall, hit, place, step | `block.stone.*` (1.9 to 1.16.5) |
