@@ -48,7 +48,7 @@ Nothing, on none of the seven versions, with the pack or without it.
 
 | What a player notices | Versions | How to see it | Where it stands |
 |---|---|---|---|
-| Nobody can build on from a newer whole block, with the pack: a solid block can't be put beside it, on it or on a floor of them. The game refuses by itself, as the stands that carry the pictures are in that place. Torches, doors and signs go down | 1.8 to 1.8.9 since #642, *seen* on 1.8.9, and not on 1.12.2 and 1.13.2 | `beside-newer-blocks`, `evening-house` | Open, with 1.8. The pack is off there until a player turns it on |
+| Nobody can build on from a newer whole block, with the pack: a solid block can't be put beside it, on it or on a floor of them. The game refuses by itself, as the stands that carry the pictures are in that place. Torches, doors and signs go down | 1.8 to 1.8.9 since #642, *seen* on 1.8.9, and not on 1.9.4, 1.12.2 and 1.13.2 | `beside-newer-blocks`, `evening-house` | Open, with 1.8. The pack is off there until a player turns it on |
 | In adventure mode nobody could break or place anything with a tool that says which blocks it is for (`can_break`, `can_place_on`), and its tooltip said nothing of them | 1.8 to 1.20.4, *seen* on 1.8.9, 1.12.2 and 1.16.5. With the pack, newer blocks on every version | `evening-more` | Mended (#721) |
 | It snowed in a meadow, and the grass was the color of a cold place | 1.8 to 1.16.1, *seen* on five | `evening-around` | Mended (#655) |
 | Everything below the horizon was white on the back of a happy ghast | 1.8 to 1.21.5, *seen* from 1.8.9 to 1.18.2 | `evening-farm` | Mended (#664) |
