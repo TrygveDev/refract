@@ -14,7 +14,7 @@ A client opens those as themselves, but for these:
 
 | Window | Clients | Opens as |
 |---|---|---|
-| Jukebox | before 26.4 | A chest of three rows |
+| Jukebox | before 26.4 | A chest of three rows, as it looks in 26.4 too. The disc that comes next doesn't say so |
 | Smithing table | before 1.19.4 | A hopper: template, item, material, a gray pane, result |
 | Stonecutter, loom | before 1.14 | A chest of six rows: what goes in at the left of the first row, the result at its right end, and the choices from the second row down. A click on a choice picks it |
 | Lectern | before 1.14 | The book, to read. One page more at its end says which page others see, turns the lectern to any other, and takes the book out |
