@@ -1,7 +1,7 @@
 # Calx field guide for Refract
 
 A reference to scan, not a tutorial. It assumes you know Rust, C or Java and the Minecraft
-protocol. Examples originally tested with `calx 0.1.0-nightly.202612171854`. The plugin and CI now use `calx 0.1.0-nightly.202612201104` (do not `calx update`). Where the
+protocol. Examples originally tested with `calx 0.1.0-nightly.202612171854`. The plugin and CI now use `calx 0.1.0-nightly.202612240214` (do not `calx update`). Where the
 documentation (`$REF/calx-docs/calx-full.md`) and the compiler disagree, this guide follows the
 compiler and says so.
 

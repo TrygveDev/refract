@@ -4,7 +4,7 @@ Refract lets players on Minecraft Java 1.8 to 26.3 join your Calcite 26.4.1 serv
 
 ## Install
 
-1. Use **Calcite 26.4.1**, the nightly build of 23 December 2026 or a newer one. On an older one players on older versions can't join, or something won't work
+1. Use **Calcite 26.4.1**, the nightly build of 24 December 2026 or a newer one. On an older one players on older versions can't join, or something won't work
    for them, and [the log says so](#is-calcite-too-old). Calcite's Legacy build, for processors without AVX2, is fine too.
 2. Stop the server and put [**refract.calcite**](https://github.com/TrygveDev/refract/releases/latest/download/refract.calcite) in `plugins/`. Keep only one copy.
 3. Start the server. The log says `Loaded plugin refract 0.3.0`.
@@ -22,8 +22,7 @@ Then the log has a line that says `This Calcite is too old for Refract`. `versio
 before 22 December 2026 says `missing_capability` as well and asks you to grant something. There is no need to: with a newer Calcite it works by itself, unless you
 have [strict trust](#servers-with-strict-trust) on.
 
-**Only players on 26.4 and 26.4.1 can join?** Then Refract didn't load, and the log has a line that begins with `Plugin refract didn't load`. Most often that is an old Calcite. If the line ends
-with `.part: not found` on Windows, the path of your server's folder is too long: move it to one of fewer than 115 characters.
+**Only players on 26.4 and 26.4.1 can join?** Then Refract didn't load, and the log has a line that begins with `Plugin refract didn't load`. Most often that is an old Calcite.
 
 ## What your players see
 
@@ -37,7 +36,7 @@ How much of 26.4.1 they see or hear as itself, once they said yes to the pack:
 | Version | Joins and plays | Blocks | Items | Mobs | Sounds | Use | What works differently |
 |---|:---:|---:|---:|---:|---:|---:|---|
 | 26.4 to 26.4.1 | ✅ | 🟩 100 % | 🟩 100 % | 🟩 100 % | 🟩 100 % | 🟩 100 % | Nothing |
-| 26.1 to 26.3 | ✅ | 🟩 99 % | 🟩 100 % | 🟩 96 % | 🟩 98 % | 🟩 99 % | After a restart of the server players have to join again themselves |
+| 26.1 to 26.3 | ✅ | 🟩 99 % | 🟩 100 % | 🟩 96 % | 🟩 98 % | 🟩 99 % | With the pack, some newer blocks turn into the closest older one from 32 blocks away, and nearer where there are very many of them (1.9 to 26.3) |
 | 1.21.9 to 1.21.11 | ✅ | 🟩 99 % | 🟩 100 % | 🟩 93 % | 🟩 97 % | 🟩 98 % | The same, and the game doesn't show a spear being charged (up to 1.21.10) |
 | 1.21.2 to 1.21.8 | ✅ | 🟩 98 % | 🟩 100 % | 🟩 92 % | 🟩 95 % | 🟩 97 % | The same |
 | 1.19.4 to 1.21.1 | ✅ | 🟩 97 % | 🟩 100 % | 🟨 86 % | 🟩 93 % | 🟩 97 % | The same |
@@ -60,10 +59,8 @@ Every single version, how each number is counted, and what was played in Mojang'
 
 ## What doesn't work yet
 
-- **After a `restart` players on older versions have to join again.** Everyone on 26.4 and 26.4.1 stays on. Calcite took in
-  [what the others need](https://github.com/ellipog/calcite/pull/1603) right after its build of 23 December, so on Linux a newer build should keep them on too. We tried that with the change
-  itself, not yet with a nightly build. On Windows Calcite can't restart by itself: it stops, and
-  whatever runs your server has to start it again.
+- **On Windows everyone has to join again after a `restart`**, whatever version they play. Calcite can't restart by itself there: it stops, and
+  whatever runs your server has to start it again. On Linux everyone stays on, and older games load the world anew where they stood.
 - **1.16.5 and older see 256 blocks of height**, from the bottom of the world up, or [from y 0](#true-heights).
 - **1.8** shows one rider on a mount, and can't steer with elytra.
 - **On a server in online mode, players on 1.19.2 and older can't chat** until you [change one setting](#chat-on-a-server-in-online-mode).

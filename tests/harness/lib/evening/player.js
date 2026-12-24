@@ -133,11 +133,14 @@ export class EveningPlayer {
     const at = { x: home.x + 0.5, y: home.y, z: home.z + 3.5 }
     await this.ask(`summon minecraft:zombie ${at.x} ${at.y} ${at.z} {Tags:["${this.name}"]}`)
     let id = null
-    if (!await this.until(() => { id = client.entityAt(at, 2, 'zombie'); return id != null }, 4000)) throw new Error('the zombie was never seen')
-    for (const end = Date.now() + 20000; client.hasEntity(id) && Date.now() < end; await sleep(650)) { client.alive(); hit(client, id) }
-    const killed = !client.hasEntity(id)
-    await this.ask(`kill @e[type=minecraft:zombie,tag=${this.name}]`)
-    if (!killed) throw new Error('the zombie was never beaten')
+    try {
+      if (!await this.until(() => { id = client.entityAt(at, 2, 'zombie'); return id != null }, 4000)) throw new Error('the zombie was never seen')
+      for (const end = Date.now() + 20000; client.hasEntity(id) && Date.now() < end; await sleep(650)) { client.alive(); hit(client, id) }
+      if (client.hasEntity(id)) throw new Error('the zombie was never beaten')
+    } finally {
+      // One that stays pushes the player about and stands where the next block goes.
+      await this.ask(`kill @e[type=minecraft:zombie,tag=${this.name}]`)
+    }
   }
 
   async stroll () {

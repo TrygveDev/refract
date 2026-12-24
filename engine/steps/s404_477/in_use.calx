@@ -1,0 +1,66 @@
+/// The packets that tell what the player uses, and the word that has a client go on with it. Why is in `steps/s404_477/hands.calx`.
+module steps.s404_477.in_use
+
+import step.{Ctx, Handler}
+import steps.s404_477.hands.{IN_USE, OLD_FLAGS}
+import steps.s404_477.store.{Store}
+import types.v1161.{S_BYTE}
+import wire.{Writer}
+
+/// `entity_status`: the player is through with what they ate or drank. The game ends the use by itself then.
+const FINISHED: i8 = 9
+
+/// `block_dig`: the button was let go.
+const LET_GO: i32 = 5
+
+/// The client has just got another stack for what the player uses: it goes on with that one.
+pub fn go_on(ctx: mut Ctx<Store>) {
+    let player = ctx.store.player else return
+    let told = ctx.store.hands.told
+    for flags in [told & ~IN_USE, told] {
+        var w = Writer.new()
+        w.varint(player)
+        w.u8(OLD_FLAGS)
+        w.varint(S_BYTE)
+        w.u8(flags)
+        w.u8(255)
+        ctx.to_client("entity_metadata", w)
+    }
+}
+
+/// `entity_status` of the player, which `event` it is.
+pub fn hears(store: mut Store, entity: i32, event: i8) {
+    if event == FINISHED and store.player == some(entity) { store.hands.stop() }
+}
+
+/// `held_item_slot` (vanilla `set_carried_item`) from the server and from the client: only watched.
+pub struct Told {}
+
+impl Handler<Store> for Told {
+    fn run(ctx: mut Ctx<Store>) ! Error {
+        ctx.store.hands.select(i32(try ctx.r.i8()))
+        ctx.pass()
+    }
+}
+
+pub struct Chosen {}
+
+impl Handler<Store> for Chosen {
+    fn run(ctx: mut Ctx<Store>) ! Error {
+        ctx.store.hands.select(i32(try ctx.r.i16()))
+        ctx.pass()
+    }
+}
+
+/// `block_dig` (vanilla `player_action`): the position is another number on each side, and the button may have been let go.
+pub struct Dig {}
+
+impl Handler<Store> for Dig {
+    fn run(ctx: mut Ctx<Store>) ! Error {
+        let action = try ctx.r.varint()
+        if action == LET_GO { ctx.store.hands.stop() }
+        ctx.w.varint(action)
+        ctx.w.position(try ctx.r.position(ctx.from), ctx.to)
+        ctx.r.copy_rest_to(mut ctx.w)
+    }
+}

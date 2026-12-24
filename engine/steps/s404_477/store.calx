@@ -2,6 +2,7 @@
 module steps.s404_477.store
 
 import mappings.lookup.{IdMap, Registry, load}
+import steps.s404_477.hands.{Hands}
 import types.ids.{Ids}
 
 /// Only populated sections are stored. Missing skylight defaults to full brightness.
@@ -28,11 +29,18 @@ pub struct Store {
     pub menu: i32
     pub closed: u8?
     pub dimension: i32?
+    /// What the player uses.
+    pub hands: Hands
 }
 
 /// Start with the two adjacent registry tables.
 pub fn new_store() -> Store {
-    return Store { down: Ids.between(477, 404)!, up: Ids.between(404, 477)!, kinds: Map<i32, i32>(), names: Map<i32, String>(), positions: Map<i32, (f64, f64, f64)>(), player: none, dimension: none, difficulty: 2, biomes: load().table(477, 404, Registry.Biome)!, effects: load().table(477, 404, Registry.Effect)!, lights: Map<i64, Light>(), sleeping: Set<i32>(), omitted: Set<String>(), menu: -1, closed: none }
+    return Store { down: Ids.between(477, 404)!, up: Ids.between(404, 477)!, kinds: Map<i32, i32>(), names: Map<i32, String>(), positions: Map<i32, (f64, f64, f64)>(), player: none, dimension: none, difficulty: 2, biomes: load().table(477, 404, Registry.Biome)!, effects: load().table(477, 404, Registry.Effect)!, lights: Map<i64, Light>(), sleeping: Set<i32>(), omitted: Set<String>(), menu: -1, closed: none, hands: Hands {} }
+}
+
+/// Tells the step who the chain is for.
+pub fn serve(store: mut Store, client: i32) {
+    store.hands.serve(client)
 }
 
 impl Store {

@@ -1,7 +1,7 @@
 # Compatibility boundaries
 
 Refract is an in-process plugin for Calcite 26.4.1 (779). The release SDK and test host
-are pinned to [326e10a2](https://github.com/ellipog/calcite/commit/326e10a2f9eb14104a5392b84776d567d4201525). The original login wait bug
+are pinned to [0eab04c6](https://github.com/ellipog/calcite/commit/0eab04c6e6b90891d26bc0de7091c9dc359715b5), which is `nightly-2026-12-24`. The original login wait bug
 was fixed in [Calcite #1296](https://github.com/ellipog/calcite/pull/1296).
 [Calcite #1329](https://github.com/ellipog/calcite/pull/1329) adds the per-connection heap
 used here and has merged. See [Building Refract](BUILDING.md) for the builds.
@@ -20,7 +20,6 @@ used here and has merged. See [Building Refract](BUILDING.md) for the builds.
   behalf of clients predating configuration. With [Calcite #1350](https://github.com/ellipog/calcite/pull/1350),
   Calcite negotiates the older exchange for 1.8 through 26.3. Refract passes the challenge
   and response through. The host checks the session and supplies the accepted profile.
-  On heap-only hosts, these clients receive a refusal in online mode.
 - **Calcite moves some mounts for the player.** Since 1.9 the game of whoever steers a mount moves it and tells the
   server where it is. 1.8 never does, and a newer game doesn't when it shows the mount as something nobody steers: a
   strider up to 1.15.2, a happy ghast up to 1.21.5, a nautilus up to 1.21.10. For those Refract calls
@@ -44,29 +43,15 @@ used here and has merged. See [Building Refract](BUILDING.md) for the builds.
   passes the question and the answer through ([Calcite #1436](https://github.com/ellipog/calcite/pull/1436)).
   1.8 to 1.12.2 can't join there. They have no login packet to ask with, Velocity's signed forwarding refuses them
   itself, and its two older ways don't sign what they say about the player.
-- **Older players have to join again after a `restart` on a Calcite up to `nightly-2026-12-23`.** Calcite's hot restart, on Linux and
-  macOS, hands its players to a new process, but not those whose version a plugin translates: what the plugin knows of
-  them stays in the old one. They are told to join again, and everyone else stays on
-  ([Calcite #1453](https://github.com/ellipog/calcite/pull/1453)).
-  [Calcite #1603](https://github.com/ellipog/calcite/pull/1603), merged on 23 December after that day's nightly, hands them on too and starts their game over where
-  they stand, for a plugin that says it can take them up again. Refract says so already
-  ([through a restart](TESTING.md#through-a-restart)), and needs no new version for it. Refract and its texture packs come along
-  ([how it's tested](TESTING.md#drag-and-drop-and-the-resource-packs)). Windows has no hot restart: the server tells
-  everyone to join again and ends, unless `restart-transfer-address` names another server, and whatever runs it has
-  to start it again.
+- **A `restart` keeps older players on Linux only.** Calcite's hot restart hands its players to a new process, and starts the game of those whose version a plugin translates over where they stand
+  ([Calcite #1603](https://github.com/ellipog/calcite/pull/1603)), for a plugin that says it can take them up again. Refract does, and its packs come along
+  ([through a restart](TESTING.md#through-a-restart), [how the packs are tested](TESTING.md#drag-and-drop-and-the-resource-packs)). On macOS Calcite does the same, but Refract has no library for it.
+  Windows has no hot restart: the server tells everyone to join again, 26.4.1 too, and ends, and whatever runs it has to start it again. With
+  `restart-transfer-address` in `calcite.properties` and `accepts-transfers` in `server.properties` it sends its players to that address instead. Games before 1.20.5 can't be sent on, so Calcite tells those to join again.
 - **What a plugin sends to a region, or to its own global part, arrives late on a busy server.** Calcite hands such messages over in a tick whose budget for the plugin isn't spent, and the rest wait for the next. With many
   older players on, translating their packets spends it, tick after tick. With
   twenty players on one of GitHub's machines an answer took over 20 seconds. So nothing a player waits for may hang on one: what Refract remembers about a player
   (`ctx.recall`) and whether their texture pack is coming (`ctx.await_pack`) keep their world back for a second at most, and count also when they come later.
-- **A list that grows anew each time takes more and more of a player's heap.** The runtime lets a block at the end of
-  the heap grow where it lies, and doesn't look for a freed one of the new size. When something small lands behind it, it
-  moves on, and what it leaves is never taken again. The lists of the nearest blocks with a display did this: three players
-  in a town full of them went from 27 to 220 MiB in three minutes. [Calx #225](https://github.com/ellipog/calx/pull/225),
-  open, mends it, and Refract needs a Calcite built with it. Until then keep a list that is filled again and
-  again, or `reserve` what it takes at once. An ordinary evening of seven versions stays at 78 MiB.
-- **On Windows Calcite can't load Refract in a folder whose path has 115 characters or more.** It unpacks the library to `cache/plugins/bundles/`, which makes a path of 260, and the log says
-  `Plugin refract didn't load: its library didn't open: cache/plugins/bundles/…: not found`. A shorter folder helps. The fault is Calx's, which measures a relative path without the folder it counts from
-  ([Calx #228](https://github.com/ellipog/calx/pull/228), open). Paths longer than that work once it is in.
 - The native client is left alone. The plugin claims implemented older release protocols,
   using the announced version for status. Other versions follow Calcite's built-in refusal.
 

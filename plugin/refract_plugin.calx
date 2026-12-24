@@ -1,6 +1,6 @@
 /// Calcite owns the socket, transport, authentication and admission checks.
 /// Refract claims only known non-native protocols, with one engine per connection.
-import calcite.{ABI_MAJOR, ABI_MINOR, AbiError, CALL_KIND_ASYNC, CALL_KIND_FRAME, CALL_KIND_MESSAGE, CALL_KIND_PACKET, CALL_KIND_TASK, Connection, DIRECTION_CLIENTBOUND, DIRECTION_SERVERBOUND, FRAME_DIRECTION_CLOSED, GlobalCtx, LOG_LEVEL_INFO, LOG_LEVEL_WARN, NetCtx, PRIORITY_EARLY, PROTOCOL_STATE_HANDSHAKE, PROTOCOL_STATE_LOGIN, PROTOCOL_STATE_PLAY, PROTOCOL_STATE_STATUS, RegionCtx, STATUS_BAD_ARGUMENT, STATUS_OK, TRANSLATE_FLAG_CONNECTION_HEAP, TRANSLATE_FLAG_LEGACY_LOGIN}
+import calcite.{ABI_MAJOR, ABI_MINOR, AbiError, CALL_KIND_ASYNC, CALL_KIND_FRAME, CALL_KIND_MESSAGE, CALL_KIND_PACKET, CALL_KIND_TASK, Connection, DIRECTION_CLIENTBOUND, DIRECTION_SERVERBOUND, FRAME_DIRECTION_CLOSED, GlobalCtx, LOG_LEVEL_INFO, LOG_LEVEL_WARN, NetCtx, PRIORITY_EARLY, PROTOCOL_STATE_HANDSHAKE, PROTOCOL_STATE_LOGIN, PROTOCOL_STATE_PLAY, PROTOCOL_STATE_STATUS, RegionCtx, STATUS_BAD_ARGUMENT, STATUS_OK, TRANSLATE_FLAG_CONNECTION_HEAP, TRANSLATE_FLAG_LEGACY_LOGIN, TRANSLATE_FLAG_RESUME}
 import calcite.abi.{ConnectionFrames, connection_frame}
 import blocks.{AROUND, BLOCKS, DIGS, HALVES, LOOKS, SIGHT, TRIED, answer, ask, ask_tried}
 import calcite.kit.{to_bytes}
@@ -19,6 +19,7 @@ import refract.textures.gathering
 import std.nbt.{Tag}
 import textures
 import joined
+import lost
 import sounds
 import theirs
 import translate.{Handshake, NEW, hello, legacy_login, read_handshake, status_for, success, translates, write_handshake}
@@ -27,14 +28,8 @@ import unsigned
 
 const CURRENT: Connection = Connection { raw: 0x0900000000000000 }
 
-/// The SDK's `TRANSLATE_FLAG_RESUME`, plugin API 1.20: this connection can be taken up again in the
-/// game, with nothing known of it but its handshake. Calcite then keeps the player through a hot
-/// restart, shows the new process's plugin the handshake again and has the client configured again.
-/// Written out until the pinned SDK has it.
-const RESUME: u32 = 16
-
 /// The first public Calcite with the plugin API of the pinned SDK (plugin/get-sdk.sh). Change the two together.
-const NEEDS: str = "nightly build of 23 December 2026"
+const NEEDS: str = "nightly build of 24 December 2026"
 
 @export_c("calcite_v1_on_load")
 fn load(ctx: u64) -> i32 {
@@ -115,6 +110,8 @@ fn call(ctx: u64, kind: u32, target: u64, len: u32) -> i32 {
             if let err(_) = sounds.asked(GlobalCtx { token: ctx }) { return STATUS_OK }
         } else if target == unsigned.REFUSED {
             unsigned.told(GlobalCtx { token: ctx })
+        } else if target == lost.LOST {
+            lost.heard(GlobalCtx { token: ctx })
         } else {
             answer(RegionCtx { token: ctx }, target)
             memory.serve(RegionCtx { token: ctx }, target)
@@ -127,40 +124,23 @@ fn claim(net: NetCtx) ! AbiError {
     let h = read_handshake(try net.handshake_read()) else return
     if not translates(h.protocol) or h.intention < 1 or h.intention > 3 { return }
     try net.handshake_replace(write_handshake(Handshake { protocol: NEW, host: h.host, port: h.port, intention: h.intention }))
-    var legacy = legacy_login(h.protocol, h.intention)
-    let extra = if legacy { TRANSLATE_FLAG_LEGACY_LOGIN } else { 0u32 }
-    // A host rejects a flag it doesn't know before claiming the connection. Without RESUME its
-    // players join again after a restart.
-    if not try claimed(net, h.protocol, extra | RESUME) and not try claimed(net, h.protocol, extra) {
-        // A heap-only host. Keep offline support there and explicitly refuse any incompatible
-        // challenge.
-        legacy = false
-        try net.connection_translate(CURRENT, h.protocol, TRANSLATE_FLAG_CONNECTION_HEAP)
-    }
+    // RESUME: after a hot restart the new process can take this connection up again, with nothing
+    // known of it but its handshake and what the old one kept.
+    let login = if legacy_login(h.protocol, h.intention) { TRANSLATE_FLAG_LEGACY_LOGIN } else { 0u32 }
+    try net.connection_translate(CURRENT, h.protocol, TRANSLATE_FLAG_CONNECTION_HEAP | TRANSLATE_FLAG_RESUME | login)
     // Hand off the protocol to the first frame, and after it what the process before a restart kept
     // for this one. Clear the buffer once consumed.
-    var first: List<u8> = [u8.wrap(h.protocol >> 8), u8.wrap(h.protocol), if legacy { 1u8 } else { 0u8 }]
+    var first: List<u8> = [u8.wrap(h.protocol >> 8), u8.wrap(h.protocol)]
     if let ok(kept) = net.connection_state_read(CURRENT) { first.extend(kept) }
     try net.connection_state_write(CURRENT, first)
 }
 
-// Claims the connection with `flags` besides the one heap for each. False if the host doesn't know
-// one of them.
-fn claimed(net: NetCtx, protocol: i32, flags: u32) -> bool ! AbiError {
-    if let err(e) = net.connection_translate(CURRENT, protocol, TRANSLATE_FLAG_CONNECTION_HEAP | flags) {
-        if e.code != STATUS_BAD_ARGUMENT { fail e }
-        return false
-    }
-    return true
-}
-
 struct Session {
     protocol: i32 = 0
-    legacy: bool = false
     preparing: Atlas? = none
     translator: Translator? = none
     output: Output
-    reported: bool = false
+    lost: lost.Told = lost.Told {}
     // Read from config.toml on the connection's first frame, and handed to the translator.
     settings: Settings? = none
     player: String = "?"
@@ -204,10 +184,9 @@ impl Session {
     fn dispatch(mut self, net: NetCtx, state: u32, direction: u32, packet: u32) ! AbiError {
         if self.protocol == 0 {
             let kept = try net.connection_state_read(CURRENT)
-            if kept.len() < 3 { fail invalid() }
-            self.legacy = kept[2] == 1
+            if kept.len() < 2 { fail invalid() }
             self.protocol = (i32(kept[0]) << 8) | i32(kept[1])
-            self.kept = kept[3..]
+            self.kept = kept[2..]
             try net.connection_state_write(CURRENT, [])
             if state != PROTOCOL_STATE_STATUS {
                 self.settings = some(Settings.read(match net.config_read() { ok(text) => text, err(_) => String() }))
@@ -271,11 +250,7 @@ impl Session {
             tell_of_clicks(net)
         }
         if let t = mut self.translator {
-            let n = try relay(net, mut t, mut self.output, mut self.debug, self.player, self.protocol, direction, packet, self.reported)
-            if n > 0 {
-                self.problems += n
-                self.reported = true
-            }
+            self.problems += try relay(net, mut t, mut self.output, mut self.debug, mut self.lost, self.player, self.protocol, direction, packet)
             // Calcite hands this to the process after a restart (`claim`).
             if let packs = t.packs_kept() { try net.connection_state_write(CURRENT, packs) }
         }
@@ -328,11 +303,7 @@ impl Session {
             t.set_state(State.Login)
             var out = Output.new()
             var quiet = Debug {}
-            _ = try relay(net, mut t, mut out, mut quiet, self.player, self.protocol, direction, packet, false)
-        } else if packet == 1 and not self.legacy {
-            // A legacy client cannot answer Calcite's X25519 challenge.
-            try net.packet_cancel()
-            try net.connection_disconnect(CURRENT, to_bytes(Tag.String(String("This server cannot authenticate this client version."))))
+            _ = try relay(net, mut t, mut out, mut quiet, mut self.lost, self.player, self.protocol, direction, packet)
         } else if packet == 3 {
             var r = Reader.new(try net.packet_read())
             let ok(threshold) = r.varint() else fail invalid()
@@ -378,8 +349,8 @@ fn tell_of_clicks(net: NetCtx) {
 }
 
 // Translates one frame and sends what came of it. Returns how many problems the translator
-// reported. `reported` says whether the connection logged its first problem already.
-fn relay(net: NetCtx, t: mut Translator, out: mut Output, dbg: mut Debug, player: String, protocol: i32, direction: u32, packet: u32, reported: bool) -> u64 ! AbiError {
+// reported. `told` has the kinds the log was told of for this connection.
+fn relay(net: NetCtx, t: mut Translator, out: mut Output, dbg: mut Debug, told: mut lost.Told, player: String, protocol: i32, direction: u32, packet: u32) -> u64 ! AbiError {
     let way = if direction == DIRECTION_CLIENTBOUND { Bound.Clientbound } else { Bound.Serverbound }
     let id = i32.wrap(packet)
     if t.times() { t.clock(tick(net)) }
@@ -411,9 +382,8 @@ fn relay(net: NetCtx, t: mut Translator, out: mut Output, dbg: mut Debug, player
             trace_output(net, t, player, protocol, way, line, out)
         }
         announce(net, mut t, player)
-    } else if not reported and problems > 0 {
-        let problem = out.problems[0].copy()
-        try net.log(LOG_LEVEL_WARN, "Translation error in {problem.step} for {problem.name} on {problem.protocol}: {problem.message}")
+    } else if problems > 0 {
+        lost.tell(net, mut told, out.problems, player, protocol)
     }
     try emit(net, protocol, out, direction, false)
     if out.recall and not memory.recall(net, CURRENT) {

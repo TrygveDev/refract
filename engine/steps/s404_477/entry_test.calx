@@ -278,3 +278,49 @@ fn an_ocelot_that_trusts_the_player_shows_it_as_a_tamed_one_does() {
     check(mut t, "entity_status", "0000000528", "0000000506")
     check(mut t, "entity_status", "0000000512", "0000000512")
 }
+
+// What the client gets of the server's packet: each as its name's place and its body.
+fn shown(t: mut Translator, name: str, src: str) -> List<String> {
+    var out = Output.new()
+    if let Routed.Forward(id) = t.clientbound(id_of(477, Bound.Clientbound, name), from_hex(String(src)), mut out) { return ["{id}:{String(src)}"] }
+    assert(out.problems.is_empty())
+    var got = List<String>()
+    for p in out.to_client { got.push("{p.id}:{to_hex(out.body(p))}") }
+    return got
+}
+
+@test
+fn a_use_goes_on_with_the_new_stack() {
+    var t = translator()
+    let slot = id_of(404, Bound.Clientbound, "set_slot")
+    let data = id_of(404, Bound.Clientbound, "entity_metadata")
+    let login = "00000005 00 00000000 14 04666c6174 0a 00"
+    _ = translated(mut t, Bound.Clientbound, "login", from_hex(login))
+    _ = translated(mut t, Bound.Serverbound, "held_item_slot", from_hex("0002"))
+    // Stone in the hand, slot 38: nothing more is said until the player uses it.
+    let stone = "00 0026 01 01 01 00"
+    assert(shown(mut t, "set_slot", stone) == ["{slot}:00002601010100"])
+    let on: List<String> = ["{slot}:00002601010100", "{data}:05060000ff", "{data}:05060001ff"]
+    check(mut t, "entity_metadata", "05 070001 ff", "05 060001 ff")
+    assert(shown(mut t, "set_slot", stone) == on)
+    assert(shown(mut t, "set_slot", "00 0025 01 01 01 00").len() == 1usize)
+    assert(shown(mut t, "window_items", "00 0001 00").len() == 3usize and shown(mut t, "window_items", "01 0001 00").len() == 1usize)
+    // The client ends it: the button is let go, it is eaten, or something else is taken in hand. So does the server.
+    for (bound, name, body) in [
+        (Bound.Serverbound, "block_dig", "05 0000000000000000 00"),
+        (Bound.Clientbound, "entity_status", "00000005 09"),
+        (Bound.Serverbound, "held_item_slot", "0003"),
+        (Bound.Clientbound, "entity_metadata", "05 070000 ff"),
+        (Bound.Clientbound, "login", login),
+    ] {
+        _ = translated(mut t, Bound.Serverbound, "held_item_slot", from_hex("0002"))
+        _ = translated(mut t, Bound.Clientbound, "entity_metadata", from_hex("05070001ff"))
+        assert(shown(mut t, "set_slot", stone) == on, name)
+        _ = translated(mut t, bound, name, from_hex(String(body)))
+        _ = translated(mut t, Bound.Serverbound, "held_item_slot", from_hex("0002"))
+        assert(shown(mut t, "set_slot", stone).len() == 1usize, name)
+    }
+    // Another player's hands are their own.
+    _ = shown(mut t, "entity_metadata", "06 070001 ff")
+    assert(shown(mut t, "set_slot", stone).len() == 1usize)
+}
