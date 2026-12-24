@@ -28,7 +28,7 @@
     "firework_rocket[fireworks={flight_duration:2,explosions:[{shape:\"star\",colors:[16711680],fade_colors:[65280],has_trail:true,has_twinkle:true}]}]",
     "crossbow[charged_projectiles=[{id:\"minecraft:spectral_arrow\"}],enchantments={multishot:1}]",
     "shield[base_color=\"blue\",banner_patterns=[{pattern:\"minecraft:flow\",color:\"white\"},{pattern:\"minecraft:stripe_top\",color:\"red\"}]]",
-    "decorated_pot[pot_decorations=[\"minecraft:flow_pottery_sherd\",\"minecraft:brick\",\"minecraft:angler_pottery_sherd\",\"minecraft:brick\"]]",
+    "decorated_pot[pot_decorations={back:\"minecraft:flow_pottery_sherd\",left:\"minecraft:brick\",right:\"minecraft:angler_pottery_sherd\",front:\"minecraft:brick\"}]",
     "bee_nest[bees=[{entity_data:{id:\"minecraft:bee\"},ticks_in_hive:0,min_ticks_in_hive:600}],block_state={honey_level:\"5\"}]",
     "ominous_trial_key",
     "bolt_armor_trim_smithing_template",
@@ -44,7 +44,7 @@
     "netherite_horse_armor",
     "wolf_armor[damage=30,dyed_color=255]",
     "sulfur",
-    "elytra[damage=432]",
+    "elytra[damage=431]",
     "golden_dandelion",
     "player_head[profile=\"Notch\"]"
   ],
