@@ -25,7 +25,6 @@ export function pairs ({ names, meet }) {
     /** Until something is so, for as long as the other player may need. */
     const until = async (test, ms = 9000) => { for (const end = Date.now() + ms; Date.now() < end; await t.sleep(300)) if (await test()) return true; return false }
     const boat = `@e[tag=b${lane},limit=1]`
-    const sits = (who) => t.test(`entity ${who} as ${who} on vehicle`)
     const middle = `${x} ${t.server.feet} 2`
     // A window's buttons that are counted from the top, as a book's are.
     const fromTop = (dx, y) => [t.display.width / 2 + dx * GUI_SCALE, y * GUI_SCALE]
@@ -264,14 +263,14 @@ export function pairs ({ names, meet }) {
           t.display.keyUp('shift')
           await t.sleep(900)
           shot('the first is out')
-          expect(await sits(other), 'the other fell out with the first')
+          expect(await t.test(`entity ${other} as ${other} on vehicle if entity @s[tag=b${lane}]`), 'the other fell out with the first')
           t.command(`ride ${t.name} mount ${boat}`)
           await t.sleep(2000)
           shot('the other way round')
           t.command(`damage ${boat} 5 minecraft:player_attack by ${t.name}`)
           await t.sleep(1500)
           shot('the boat broke')
-          expect(!await sits(t.name) && !await sits(other), 'somebody still sits')
+          expect(!await t.test(`entity ${boat}`), 'the boat is still there')
         },
         sees: async () => {
           for (const [ms, what] of [[2100, 'in one boat'], [1300, 'rowed'], [1400, 'the first is out'], [1900, 'the other way round'], [2100, 'the boat broke']]) {
