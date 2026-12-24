@@ -36,12 +36,18 @@ export const COAT_NUMBERS = 14100000
 
 // The items a coat goes as. The game looks through all the numbers of an item for each it draws, so they are shared out. All are whole blocks
 // without holes, which the game draws without looking for what shines through.
+// The one behind them is for what is see-through: from 1.15 on the game draws an item of any other block without that.
 const ITEMS = ['stone', 'granite', 'polished_granite', 'diorite', 'polished_diorite', 'andesite', 'polished_andesite', 'cobblestone', 'bedrock', 'bricks', 'mossy_cobblestone', 'obsidian', 'netherrack', 'clay', 'end_stone', 'nether_bricks']
+const CLEAR = 'ice'
 
 // How much larger a coat is than what lies under it, on each side, in thousandths of a sixteenth of a block. That is enough for the game to tell which is
 // in front where the player can reach, and so little that the frame around the block and the cracks in it still show. Farther off the engine moves
 // the whole coat toward the player.
 const GROW = 3
+// From 1.15 on the game draws a skull nearer to the eye than it is, by 1/4096 of the way (`entityCutoutNoCullZOffset`, 1.16.5 jar), so that it shows on a wall. A head over one is that much larger, for the 16 blocks
+// it is shown from.
+const OVER_SKULL = 70
+const NEARER = 573
 
 // How far a dot of the stand-in may be from one of the coat and still lie under it, in sixteenths of a block. A dot is one wide.
 const NEAR = 0.75
@@ -159,8 +165,8 @@ function formOf (list) {
 
 // How much of a stand-in may show in the holes of its coat, of all its dots: a door's windows have some of the old one's wood in them, and leaves have leaves.
 const THROUGH = 1 / 3
-// Scaffolding goes as a ladder, and that lies wholly within its frame. All of it may show there: it is what one climbs in both.
-const mayShow = ({ name }) => name === 'scaffolding' ? 1 : THROUGH
+// Scaffolding goes as a ladder, and that lies wholly within its frame. All of it may show there: it is what one climbs in both. What creeps over a wall goes as a vine, whose green isn't theirs.
+const mayShow = ({ name }) => ({ scaffolding: 1, sculk_vein: 0.05, resin_clump: 0.05, glow_lichen: 0.05 })[name] ?? THROUGH
 
 /** Whether `coat` hides `under`, which lies in the same place, but for `most` of its dots in the holes. Both are forms. */
 const covered = new Map()
@@ -217,8 +223,8 @@ const many = looks => looks.reduce((n, { states }) => n + states.length, 0)
  * Which of the blocks `left` a coat can show, as [{ block, bare, some, unders }], and why the others can't. `under` gives what the client draws for a
  * state of the newest game, as `partsOf` does, or null. `code` gives for one that goes as what an older game draws by code, such as a sign or a chest, what the newest game has for that, or
  * null: it has the same shape. `bare` are the looks that go without one: two slabs on each other, which are a whole block, and up to half of the states
- * where the stand-in lies another way than the block, as a button on the ground does up to 1.12.2 (`some`). With `whole` a whole block gets one too. That is
- * for games that have hardly a state to lend, so that most whole blocks are left. `moved` says whether the client draws a state off its place, by where in the
+ * where the stand-in lies another way than the block, as a button on the ground does up to 1.12.2 (`some`). With `whole` a whole block gets one too: up to 1.12.2 there is
+ * hardly a state to lend, so that most whole blocks are left, and later those that shine, for which there never is one. `moved` says whether the client draws a state off its place, by where in the
  * world it is, as flowers and grass are. A coat stands still, and such a stand-in would stick out beside it.
  *
  * `beneath` (under.js) finds what the client gets in place of a stand-in that would show, and `unders` has what it found for each look. Not for a sign: what is written on
@@ -317,9 +323,10 @@ function dress (files, part) {
   if (ours(part)) {
     const spun = spunOf(files.protocol, newest, part)
     const { elements, textures } = resolve(newest, spun?.model ?? part.model)
-    const grown = elements.map(e => ({ ...e, from: e.from.map(n => round(n - GROW / 1000)), to: e.to.map(n => round(n + GROW / 1000)) }))
+    const by = (files.protocol >= NEARER && overSkull(part) ? OVER_SKULL : GROW) / 1000
+    const grown = elements.map(e => ({ ...e, from: e.from.map(n => round(n - by)), to: e.to.map(n => round(n + by)) }))
     const name = part.model.replace('refract:', 'coat/')
-    for (const t of Object.values(textures)) files.texture(t)
+    for (const t of Object.values(textures)) files.onSheet(t)
     files.put(`assets/refract/models/${name}.json`, text({ textures, elements: grown, ...onHead(files, 0, spun?.by) }))
     return [[`refract:${name}`, 0]]
   }
@@ -335,9 +342,9 @@ function dress (files, part) {
   }
   const left = seen(newest, [part]).form.spots.filter(s => !own[SIDES[s.side]] || !onEdge(s))
   if (!left.length) return out
-  // Before 1.14 whole blocks have coats, and it's dark in those. So the books in a chiseled bookshelf are shown from the place beside it, as a whole side is, and so
+  // Before 1.19.4 whole blocks have coats, and it's dark in those. So the books in a chiseled bookshelf are shown from the place beside it, as a whole side is, and so
   // are the two sides of mud bricks that have their picture mirrored.
-  if (files.protocol < NUMBERED && left.every(onEdge)) {
+  if (files.protocol < DISPLAYS && left.every(onEdge)) {
     for (const side of SIDES.keys()) if (left.some(s => s.side === side)) out.push(rest(files, part, 63 & ~(1 << side), side + 1))
   } else out.push(rest(files, part, SIDES.reduce((all, side, i) => all | (own[side] ? 1 << i : 0), 0), 0))
   return out
@@ -368,6 +375,7 @@ const FEW = 16
 
 // Whether a part is a model of code.js, which is in none of Mojang's files.
 const ours = ({ model }) => model.startsWith('refract:')
+const overSkull = ({ model }) => model.startsWith('refract:code/piglin_')
 // How an armor stand has such a model on that it turns itself (`spun` in code.js), or nothing.
 const spunOf = (protocol, newest, part) => protocol < DISPLAYS && ours(part) ? newest.json(`models/${part.model}.json`).spun : undefined
 
@@ -421,7 +429,8 @@ function rest (files, part, without, side) {
  * models of coats are added. There a block's first model is counted within its item, and `worn` has each item's name in the client and its uses.
  */
 export function dressCoats (files, coats, wears) {
-  const on = wears ? WORN_ITEMS.filter(wears.uses) : ITEMS
+  const clear = block => !wears && block.looks.some(l => l.shape?.veil > 1)
+  const on = wears ? WORN_ITEMS.filter(wears.uses) : coats.some(c => clear(c.block)) ? [...ITEMS, CLEAR] : ITEMS
   const bases = new Map(wears?.bases.map(b => [b.name, { ...b, models: [...b.models] }]))
   const models = []
   const known = new Map()
@@ -451,7 +460,7 @@ export function dressCoats (files, coats, wears) {
       base.models.push(...local)
       base.looks += local.length
     } else {
-      const item = i % on.length
+      const item = clear(block) ? ITEMS.length : i % ITEMS.length
       if (!numbers.has(on[item])) numbers.set(on[item], [])
       numbers.get(on[item]).push(...local.map((name, n) => [COAT_NUMBERS + models.length + n, name]))
       blocks.push([from, known.get(key), models.length, item])
@@ -462,7 +471,7 @@ export function dressCoats (files, coats, wears) {
     files.files.set(`assets/minecraft/models/item/${wears.named(name)}.json`, wornModel(files, wears.named(name), uses, models, worn))
   }
   if (files.protocol >= NAMED) {
-    for (const [i, base] of ITEMS.entries()) if (numbers.has(base)) files.put(...named(files, i, numbers.get(base)))
+    for (const [i, base] of on.entries()) if (numbers.has(base)) files.put(...named(files, i, numbers.get(base)))
     numbers.clear()
   }
   return { items: on.map(itemId), unders, patterns: [...known.keys()].map(k => JSON.parse(k)), blocks, models, numbers, bases: [...bases.values()].sort((a, b) => a.id - b.id), worn: wears && on.map(name => [wears.named(name), wears.uses(name)]) }
@@ -503,7 +512,7 @@ export function torn (files, newest, coats, { patterns, blocks, worn }, protocol
       return tables.get(item).findLast(o => Object.entries(o.predicate).every(([key, from]) => is[key] >= from))?.model
     }
     if (!tables.has(item)) {
-      const said = protocol < NAMED ? files.json(`models/item/${ITEMS[item]}.json`).overrides : protocol < DEFINED ? files.json(`models/refract:item/coat_${item}.json`).overrides : files.json(`items/refract:coat_${item}.json`).model.entries
+      const said = protocol < NAMED ? files.json(`models/item/${ITEMS[item] ?? CLEAR}.json`).overrides : protocol < DEFINED ? files.json(`models/refract:item/coat_${item}.json`).overrides : files.json(`items/refract:coat_${item}.json`).model.entries
       tables.set(item, said.filter(o => o.threshold ?? o.predicate.custom_model_data !== undefined).map(o => o.threshold === undefined ? [o.predicate.custom_model_data, o.model] : [o.threshold, o.model.model]))
     }
     // The last one that isn't above the number.
