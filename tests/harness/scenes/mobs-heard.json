@@ -15,8 +15,8 @@
     {"shot": "a copper golem"},
     {"command": "kill @e[type=minecraft:copper_golem]"},
     {"wait": 1500},
-    {"command": "summon minecraft:copper_golem 0.5 -60 5.5 {NoAI:1b,Rotation:[180f,0f],weather_state:\"oxidized\"}"},
-    {"hears": "entity.copper_golem_oxidized.spin", "within": 20000},
-    {"shot": "an oxidized one"}
+    {"command": "summon minecraft:copper_golem 0.5 -60 5.5 {NoAI:1b,Rotation:[180f,0f],weather_state:\"weathered\"}"},
+    {"hears": "entity.copper_golem_weathered.spin", "within": 20000},
+    {"shot": "a weathered one"}
   ]
 }
