@@ -87,16 +87,16 @@ const shapeOf = name => SHAPES[name] ? name : /_(stairs|slab|carpet)$/.exec(name
 // So each side of the item that looks to the front or the back has a picture with its very corners, which is never farther than that side. The picture for a back is lit as one, which
 // is the same for a wall, but not for a floor. So that it is seldom seen there, the front has the picture `COPIES` times more, each a little smaller than the one before, by so much of a sixteenth of a
 // block on each side in turn: one of so many is nearly always nearest. How often something else than the picture was seen, worked out for floors and walls 2 to 16 blocks away: 1 to 2 % of it with
-// the smaller ones alone, as it was in Mojang's 1.8.9 too, and mostly less than 0.05 % like this (docs/dev/LEGACY_TEXTURES.md).
+// the smaller ones alone, as it was in Mojang's 1.8.9 too, and 0.02 % like this, drawn by a graphics card the way 1.8 does (docs/dev/LEGACY_TEXTURES.md).
 const COPIES = 16
 const LESS = 0.05
 const SHRINKS = [[1, 0.3, 0.6, 0.1], [0.1, 1, 0.3, 0.6], [0.6, 0.1, 1, 0.3], [0.3, 0.6, 0.1, 1]]
 // How far inside the item's own faces, in sixteenths of a block, so that they are what one sees of it in a hand, in a frame or on the ground, up to some twelve blocks away: that of the pictures with the
 // corners of a side, and that of the smaller ones, which one would sooner see through it. And how thick a block's depth is on a head, in blocks. Thinner, a floor shows more of the picture for the back. A
 // side has the very numbers of its picture as long as the two are less apart than a number of 32 bits can tell, some 0.0000002 blocks: farther apart or thicker, more of the item's own front is seen.
-const INSET = 0.02
+const INSET = 0.015
 const DEEPER = 0.06
-const THICK = 1e-5
+const THICK = 3e-5
 // How much larger the picture is than the side of its block, on each edge, in blocks: 1.8 has a stand only at every 32nd of a block.
 const GROW = 0.0012
 
