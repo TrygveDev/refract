@@ -60,8 +60,6 @@ pub struct Patch {
     // The stack says itself how rare it is, and the client reads that.
     own_rarity: bool = false
     enchanted: bool = false
-    /// It is a bundle with something in it. The codec sets this.
-    pub filled: bool = false
     /// The enchantments the client lacks: the component they are in, the number and the level. And whether it has one that
     /// the client knows. The codec sets both.
     pub unseen: List<(i32, i32, i32)> = []

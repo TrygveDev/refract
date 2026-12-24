@@ -8,6 +8,8 @@ import { chatPoint } from './chat.js'
 import { GUI_SCALE, sleep } from './client.js'
 import { timeOfDay } from './logs.js'
 import { pixels, readPng, sheetOf, writePng } from './picture.js'
+import { fillsWith } from '../survival/bundles.js'
+import { protocolOfGameVersion } from '../versions.js'
 
 const EYES = 1.62
 
@@ -303,16 +305,18 @@ export function makePlayer ({ client, server, display, shotsDir, report, log, qu
     },
     /**
      * Clicks one slot after another, `gap` ms from one to the next, as somebody who sorts a chest does. With a
-     * `label`, a picture is taken late in each gap: what the player sees before the next click.
+     * `label`, a picture is taken late in each gap: what the player sees before the next click. A slot with `button` is
+     * clicked with that one, and one with `fills` with the button that puts something into a bundle.
      */
     async quick (screen, slots, gap, label, options) {
       const pictures = []
       let due = Date.now()
       for (const [n, slot] of slots.entries()) {
         display.pointer(...slotPoint(display, screen, slot, options))
-        display.buttonDown(1)
+        const button = slot.fills ? 1 + 2 * fillsWith(protocolOfGameVersion(client.version)) : slot.button ?? 1
+        display.buttonDown(button)
         await pause(30)
-        display.buttonUp(1)
+        display.buttonUp(button)
         if (label) {
           await pause(due + gap * 0.7 - Date.now())
           const file = nextShot(`${label} ${n + 1}`)

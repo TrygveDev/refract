@@ -4,7 +4,6 @@
 module steps.s777_778.serverbound
 
 import step.{Ctx, Handler}
-import steps.s777_778.bundles.{NOTHING, only_moves}
 import steps.s777_778.clientbound.{show}
 import steps.s777_778.coats.{lay}
 import steps.s777_778.hand.{as_sent, item_of}
@@ -228,9 +227,9 @@ impl Handler<Store> for SetCreativeModeSlot {
 
 /// `window_click` (vanilla `container_click`): the hashed stacks' item and component IDs.
 ///
-/// The server often can't check a bundle that the click filled (`types.item.Items.hashed_from_slot`), and sends it on
-/// the cursor again. That is late: the client may have put the bundle down since, and says so in its next click. The server
-/// then finds the client right and sends nothing, and the bundle that was on its way shows on the cursor as well as
+/// The server can't check a stack with `custom_data` that isn't Refract's (`types.hashed`), and sends it on
+/// the cursor again. That is late: the client may have put it down since, and says so in its next click. The server
+/// then finds the client right and sends nothing, and the stack that was on its way shows on the cursor as well as
 /// in its slot. A drag does that every time, as its clicks leave together when the button is let go. So the first
 /// click whose cursor the server can check again asks for the whole window, with the cursor (`broadcastFullState`,
 /// 1.21.5 and 26.4.1 jars). For a slot the server does so itself: each one it sends has a new state ID, which that
@@ -246,37 +245,22 @@ impl Handler<Store> for ContainerClick {
         let window = try ctx.r.varint()
         let state = try ctx.r.varint()
         var click = Writer.new()
-        let slot = try ctx.r.i16()
-        let button = try ctx.r.u8()
-        let mode = try ctx.r.varint()
-        click.i16(slot)
-        click.u8(button)
-        click.varint(mode)
+        // The slot and the button, and the mode.
+        try ctx.r.copy_to(mut click, 3usize)
+        click.varint(try ctx.r.varint())
         let n = try ctx.r.count(MAX_LIST)
         click.varint(i32.wrap(n))
-        let start = ctx.r.mark()
-        var there = NOTHING
-        for _ in 0usize..n {
-            let at = try ctx.r.i16()
-            let kind = try ctx.store.up.hashed_kind(mut ctx.r)
-            // A drag names its slots only here.
-            if at == slot or slot < 0 { there = kind }
-        }
-        let held = try ctx.store.up.hashed_kind(mut ctx.r)
-        ctx.r.seek(start)
-        let fills = not only_moves(mode, i32(button), ctx.store.held, there, held)
-        ctx.store.held = held
         for _ in 0usize..n {
             try ctx.r.copy_to(mut click, 2usize)
             let has = try ctx.r.present()
             click.present(has)
             if has {
-                _ = try ctx.store.up.hashed(mut ctx.r, mut click, fills)
+                _ = try ctx.store.up.hashed(mut ctx.r, mut click)
             }
         }
         let carried = try ctx.r.present()
         click.present(carried)
-        let whole = if carried { try ctx.store.up.hashed(mut ctx.r, mut click, fills) } else { true }
+        let whole = if carried { try ctx.store.up.hashed(mut ctx.r, mut click) } else { true }
         ctx.w.varint(window)
         ctx.w.varint(if whole and ctx.store.cursor_sent { NO_STATE } else { state })
         ctx.w.raw(click.into_bytes())

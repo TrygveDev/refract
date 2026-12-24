@@ -24,6 +24,7 @@ import mappings.lookup.{Registry}
 import nbt.tag.{Form, read, write}
 import settings.{Settings}
 import state.{Bound, Dir, Side, State}
+import textures.looks.{How, Mob}
 import types.column.{Column}
 import wire.{Position, Reader, Writer}
 
@@ -74,6 +75,11 @@ pub enum Effect {
     AskPack(String)
     /// Have the host say when this client's pack is served (`Ctx.await_pack`).
     AwaitPack
+    /// These mobs have a look in the pack the client has now (`Ctx.likenesses`).
+    Likenesses { looks: List<Mob>, how: How, most: usize }
+    /// Have the host say where the parts of those mobs are joined (`Ctx.ask_sheets`), and what it said (`Ctx.sheets`).
+    AskSheets
+    Sheets(List<u8>)
     /// Have the host send the client its chunks and items once more (`Ctx.resend`).
     Resend
     /// Tell the host that the server wants chat signed and this client can't (`Ctx.chat_refused`).

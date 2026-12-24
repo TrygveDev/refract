@@ -43,6 +43,15 @@ if neither its width nor its height is more than 35 % off, so that aiming and hi
 | 26.3 | 161 | 2 | 0 | 0 |
 | 26.4 | 163 | 0 | 0 | 0 |
 
+## With the pack
+
+A player who has said yes to [the resource pack](../plugin/README.md#newer-textures) sees some mobs their game lacks as they really look, in place of the stand-in. That one is still there, though nobody sees it, so
+its size below goes on deciding what a click or a blow hits. [MOB_LOOKS](dev/MOB_LOOKS.md) says how it works.
+
+| Entity | Shown as itself on |
+|---|---|
+| Copper Golem | 1.19.4 to 1.21.8 |
+
 ## What each one is shown as
 
 71 are themselves on every client: Armor Stand, Arrow, Bat, Blaze, Cat, Cave Spider, Chicken, Cow, Creeper, Donkey, Elder Guardian, End Crystal, Ender Dragon, Enderman, Endermite, Experience Orb, Eye of Ender, Falling Block, Fireball, Firework Rocket, Fishing Bobber, Ghast, Giant, Guardian, Horse, Iron Golem, Item, Item Frame, Leash Knot, Lightning Bolt, Magma Cube, Minecart, Minecart with Chest, Minecart with Command Block, Minecart with Furnace, Minecart with Hopper, Minecart with Monster Spawner, Minecart with TNT, Mooshroom, Mule, Oak Boat, Ocelot, Painting, Pig, Player, Primed TNT, Rabbit, Sheep, Silverfish, Skeleton, Skeleton Horse, Slime, Small Fireball, Snow Golem, Snowball, Spider, Splash Potion, Squid, Thrown Bottle o' Enchanting, Thrown Egg, Thrown Ender Pearl, Villager, Witch, Wither, Wither Skeleton, Wither Skull, Wolf, Zombie, Zombie Horse, Zombie Villager, Zombified Piglin.

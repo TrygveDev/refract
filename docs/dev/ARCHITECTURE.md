@@ -105,6 +105,7 @@ engine/                 Calx package `refract`. The translation engine. No I/O, 
   mob_clicks.calx       What an older game does by itself to a stand-in and a mob it is used on, put right.
   early.calx            Keeps a mob back until a client up to 1.21.1 has the chunk it is in.
   moods.calx            Hearts and smoke over a mob whose stand-in can't have them.
+  likeness.calx         Newer mobs as they really look, with displays over their stand-ins (docs/dev/MOB_LOOKS.md).
   voices.calx           What a mob is heard doing that today's game plays by itself and an older one shows as another mob: a warden's heart, an evoker's fangs, a breeze.
   whereabouts.calx      Where a mob or the player is after the server or they themselves have moved, for the three above and for sounds that go with a mob.
   steady.calx           Keeps back the answer to a click if a client up to 1.16.5 shows just that already.
@@ -375,8 +376,9 @@ from minecraft-data (`mappings/stack_sizes.calx`).
 From 1.17 on a click says what the client shows, and the server is quiet if that is right. Since 1.21.5 it says so with a checksum of each component. The
 mark that names the item behind a stand-in is one of them, and no step can read it there. So `engine/checksums.calx` notes the marks on their way to the client under
 the checksum the client will make of them, and puts what they say in the place of the checksum in a click. The steps then take the marks off as they do up to 1.21.4.
-What is in a bundle also goes up as a checksum, because the client works out by its own rules what a click puts in. The server mostly can't match it, and sends the bundle again. So the last step
-leaves it out where a click only moves the bundle (`engine/steps/s777_778/bundles.calx`).
+What is in a bundle also goes up as a checksum, which the server mostly can't match. The rules for what a click puts in and takes out are the same in every game from 1.17.1 to 26.4.1, so
+`engine/types/hashed.calx` leaves that checksum out, and the server compares a bundle by item and count. Up to 1.20.4 a client can think of another number of an item to a slot than the server, and then something else
+goes into its bundle. Where such an item is in the click, and where a click with a bundle that isn't surely full changed nothing for the client, `engine/steps/s765_766/bundles.calx` asks for the whole window.
 
 A fifth is a middle click in creative. Up to 1.21.3 the client picks by itself, from the block it is shown, and only says which item is in the hotbar now, so a
 newer block gave its stand-in, or the block that lends it its place in Refract's pack. When one plain item comes to the hotbar, `engine/picks.calx` asks the host for
