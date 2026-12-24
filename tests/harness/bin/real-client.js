@@ -183,8 +183,14 @@ async function session ({ installed, version, kind, options = {}, scenarios, out
     const loadsFetched = async (packs, why) => {
       if (!await within(60000, () => gate.packs.length >= packs)) throw new Error('the client did not fetch the pack')
       await loads(client.lines.length, why)
-      // The screen that hides the world meanwhile goes away slowly, and pictures come next.
+      // The screen that hides the world meanwhile goes away slowly, and pictures come next. 1.16.5 loads all of it once more after that
+      // when a pack comes before the one it had is loaded.
       await within(10000, () => !covered())
+      const again = () => client.lines.findIndex((l, i) => i >= loadedAt && /Reloading ResourceManager/.test(l))
+      if (await within(2000, () => again() >= 0)) {
+        await loads(again(), why)
+        await within(10000, () => !covered())
+      }
     }
     const reply = async (thinksMs = 2000) => {
       // Nobody can answer under the screen the game loads its own things behind, which goes away slowly on a slow machine.
