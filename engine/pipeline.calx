@@ -63,6 +63,7 @@
 module pipeline
 
 import alike.{Alike, HEAD, marked}
+import brushing.{Brush, Brushing, brushing}
 import checksums.{Checksums, Sent as Summed, checksums}
 import diag.{Diagnostics, Loss}
 import dig_speed.{DigSpeeds, Digger, Sent, Watched, dig_speeds}
@@ -259,6 +260,8 @@ struct Routes {
     /// What the client's game leaves to the server and today's server to the game.
     unheard: Unheard?
     own_hands: OwnHands?
+    // What a client without a brush needs to see and hear its player work with one.
+    brushing: Brushing?
     played: Played?
     // The IDs of `IN_STAGES` in play on the server's side.
     in_stages: List<i32>
@@ -710,6 +713,11 @@ impl Atlas {
             fast[play][usize.wrap(p.done)] = -1
             if let at = nodes[0].value.names[back].position(|n| n == "use_item") { fast[back][at] = -1 }
         }
+        let brushed = brushing(client, server, nodes[top].value.names[play], nodes[top].value.names[back])
+        if let b = brushed {
+            for id in b.watched() { fast[play][usize.wrap(id)] = -1 }
+            if let at = nodes[0].value.names[back].position(|n| n == "block_place") { fast[back][at] = -1 }
+        }
         let halved = halves(client, server, nodes[top].value.names[play], nodes[top].value.names[back])
         if let h = halved {
             fast[play][usize.wrap(h.done)] = -1
@@ -807,6 +815,7 @@ impl Atlas {
             if let h = halved { looks = looks or h.watches(id) }
             if let s = looked { looks = looks or s.watches(id) }
             if let c = carried { looks = looks or c.watched().contains(id) }
+            if let b = brushed { looks = looks or b.watched().contains(id) }
             if let e = first_chunks { looks = looks or e.watched().contains(id) }
             if let m = moody { looks = looks or id == m.event }
             if let v = voiced { looks = looks or v.watched().contains(id) }
@@ -837,6 +846,7 @@ impl Atlas {
             blasts: blasts,
             unheard: quiet,
             own_hands: hands,
+            brushing: brushed,
             played: shared,
             mounts: ridden,
             moods: moody,
@@ -1158,6 +1168,8 @@ pub struct Translator {
     followed: Followed
     voiced: Voiced = Voiced {}
     doings: Doings = Doings {}
+    // What the player brushes, for `brushing`.
+    brush: Brush = Brush {}
     lately: Lately = Lately {}
     // What the client shows, for `steady`.
     shown: Shown
@@ -1315,6 +1327,7 @@ impl Translator {
         if not self.later.is_empty() {
             return none
         }
+        if self.brush.waits(self.digger.now) { return none }
         // So can it be about a mob that waits, or take one that is ready along.
         if way == Bound.Clientbound and self.arrivals.waits() {
             return none
@@ -1367,6 +1380,7 @@ impl Translator {
                 self.follow_look(out)
                 self.follow_player(out)
                 self.follow_hands(out)
+                self.follow_brush(out)
                 self.follow_played(out)
                 self.follow_clicks(mut out)
             }
@@ -1378,6 +1392,7 @@ impl Translator {
         self.speak(mut out)
         _ = self.spare_packs(looked, mut out)
         self.keep_steady(way, heard, mut out)
+        self.go_on_brushing(mut out)
         self.note_checksums(out)
     }
 
@@ -1729,8 +1744,9 @@ impl Translator {
             let sent = self.note_stacks(entry, now, watched)
             let same = self.follow_ride(now, sent, mut out)
             let (seen, view) = self.follow_eye(now, same)
-            let mood = self.feel(now, seen)
-            self.deliver_watched(entry, now, seen, mut out)
+            let used = self.see_brush(now, seen)
+            let mood = self.feel(now, used)
+            self.deliver_watched(entry, now, used, mut out)
             if let v = view { self.send_all([v], mut out) }
             if let v = mood { self.send_all([v], mut out) }
         } else {
@@ -1746,6 +1762,7 @@ impl Translator {
                 self.voiced.clear()
                 self.ear = Ear {}
                 self.doings.clear()
+                self.brush = Brush {}
                 self.lately = Lately {}
             }
         }
@@ -1831,6 +1848,40 @@ impl Translator {
             // One that can't be read is the server's to refuse.
             if let err(_) = hands.follow(mut self.doings, self.hands, packet.id, mut r) { continue }
         }
+    }
+
+    // Looks for the block that is clicked among the packets that go to the server (`brushing`).
+    fn follow_brush(mut self, out: Output) {
+        let routes = self.routes.copy()
+        let work = routes.value.brushing else return
+        if out.to_server.is_empty() or self.server_state(Bound.Serverbound) != State.Play { return }
+        for packet in out.to_server {
+            var r = Reader.new(out.body(packet))
+            // One that can't be read is the server's to refuse.
+            if let err(_) = work.follow(mut self.brush, packet.id, mut r) { continue }
+        }
+    }
+
+    // Looks at the server's packet `id` for `brushing`, and gives it back.
+    fn see_brush(mut self, id: i32, body: own List<u8>) -> List<u8> {
+        let routes = self.routes.copy()
+        let work = routes.value.brushing else return body
+        if not work.watched().contains(id) { return body }
+        var r = Reader.new(body)
+        // A packet that can't be read is reported by the step that reads it.
+        if let err(_) = work.watch(mut self.brush, self.hands, id, mut r, self.digger.now) { return r.into_bytes() }
+        return r.into_bytes()
+    }
+
+    // Tells the client of the stroke of its player's brush that is due.
+    fn go_on_brushing(mut self, out: mut Output) {
+        if not self.brush.waits(self.digger.now) { return }
+        let routes = self.routes.copy()
+        let work = routes.value.brushing else return
+        let told = work.stroke(mut self.brush, self.digger.now, mut self.chance)
+        if told.is_empty() { return }
+        self.doings.swings()
+        self.send_all(told, mut out)
     }
 
     // Whether the client gets the server's packet `id`, or has played it already, and what it hears ahead of it (`played`).

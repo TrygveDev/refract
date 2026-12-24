@@ -31,7 +31,7 @@ This page is about the newest code, on `main`. When the last release, 0.3.0, is 
 | 1.20.2 | 764 | ✅ | ✅ 1.20.2 | 🟩 97 % | 🟩 100 % | 🟨 86 % | 🟩 93 % | 🟩 96 % | 🟩 97 % | 🟨 87 % ▸ | A crafter opens as a dispenser that doesn't show what it would make |
 | 1.20 to 1.20.1 | 763 | ✅ | ✅ 1.20.1 | 🟩 97 % | 🟩 100 % | 🟨 86 % | 🟩 93 % | 🟩 96 % | 🟩 97 % | 🟨 87 % ▸ | |
 | 1.19.4 | 762 | ✅ | ✅ 1.19.4 | 🟩 97 % | 🟩 100 % | 🟨 86 % | 🟩 93 % | 🟩 96 % | 🟩 97 % | 🟨 87 % ▸ | A sign shows nothing on its back, whatever is written there; copper armor looks like leather armor dyed like copper when worn; the player's own copper boots look like iron boots (1.17 to 1.19.4) |
-| 1.19.3 | 761 | ✅ | ✅ 1.19.3 | 🟩 97 % | 🟩 100 % | 🟨 82 % | 🟩 93 % | 🟩 95 % | 🟩 97 % | 🟨 83 % ▸ | A shelf looks like an open trapdoor of its wood; what is on a shelf hovers before it and turns, as something dropped does; the smithing table opens as a hopper; the game doesn't show a brush at work |
+| 1.19.3 | 761 | ✅ | ✅ 1.19.3 | 🟩 97 % | 🟩 100 % | 🟨 82 % | 🟩 93 % | 🟩 95 % | 🟩 97 % | 🟨 83 % ▸ | A shelf looks like an open trapdoor of its wood; what is on a shelf hovers before it and turns, as something dropped does; the smithing table opens as a hopper; a brush at work goes up and down like a tool and raises no dust, and others only hear it |
 | 1.19.1 to 1.19.2 | 760 | ✅ | ✅ 1.19.2 | 🟩 95 % | 🟩 100 % | 🟨 80 % | 🟩 93 % | 🟩 93 % | 🟩 97 % | 🟨 83 % ▸ | On a server in online mode nobody sees their chat until the owner sets `enforce-secure-profile=false`; a worn piglin head looks like a skeleton skull |
 | 1.19 | 759 | ✅ | ✅ 1.19 | 🟩 95 % | 🟩 100 % | 🟨 80 % | 🟩 93 % | 🟩 93 % | 🟩 97 % | 🟨 83 % ▸ | |
 | 1.18.2 | 758 | ✅ | ✅ 1.18.2 | 🟩 95 % | 🟩 100 % | 🟧 73 % | 🟩 90 % | 🟩 93 % | 🟩 97 % | 🟨 83 % ▸ | The game doesn't show a goat horn being blown |
@@ -117,7 +117,7 @@ has seen every one of them there. What was played is in the two columns behind t
 | A shelf looks like an open trapdoor of its wood | 1.8 to 1.19.3 | measured |
 | What is on a shelf hovers before it and turns, as something dropped does | 1.8 to 1.19.3 | measured |
 | The smithing table opens as a hopper | 1.8 to 1.19.3 | measured |
-| The game doesn't show a brush at work | 1.8 to 1.19.3 | read in code |
+| A brush at work goes up and down like a tool and raises no dust, and others only hear it | 1.8 to 1.19.3 | measured |
 | On a server in online mode nobody sees their chat until the owner sets `enforce-secure-profile=false` | 1.8 to 1.19.2 | measured |
 | A worn piglin head looks like a skeleton skull | 1.8 to 1.19.2 | measured |
 | The game doesn't show a goat horn being blown | 1.8 to 1.18.2 | read in code |
