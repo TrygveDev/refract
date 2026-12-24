@@ -82,6 +82,8 @@ impl LoginHandler<Store> for Login {
         registry.write_root(mut ctx.w, some(world.old_codec(codec)))
         let (whole, true_heights) = (ctx.flag("whole_height"), ctx.flag("true_heights"))
         try world.dimension(mut ctx.store, whole, true_heights, mut ctx.r, mut ctx.w)
+        ctx.store.world = try ctx.r.string(MAX_STRING)
+        ctx.w.string(ctx.store.world, MAX_STRING)
         ctx.drop_aside()
         ctx.r.copy_rest_to(mut ctx.w)
         ctx.store.kinds.clear()
@@ -90,13 +92,28 @@ impl LoginHandler<Store> for Login {
     }
 }
 
+/// 1.14, the first that keeps its chunks when a dead player comes back into the same world (`steps.s404_477.entities.Respawn`).
+const KEEPS_CHUNKS: i32 = 477
+
 /// `respawn`: the dimension type, as in `login`.
+///
+/// After a death in the same world the client keeps its chunks (`ClientPacketListener.handleRespawn`, 1.14.4 and 1.16.5 jars), and the server takes none
+/// away from a dead player but sends them all again. Until then who died in a mine and wakes up over it would be inside of
+/// what was around them there, so what lies at another height is taken away with their first place (`shift.PlayerPosition`).
 pub struct Respawn {}
 
 impl Handler<Store> for Respawn {
     fn run(ctx: mut Ctx<Store>) ! Error {
         let (whole, true_heights) = (ctx.flag("whole_height"), ctx.flag("true_heights"))
+        let (first, chunks) = (ctx.store.first, ctx.store.window.all())
         try world.dimension(mut ctx.store, whole, true_heights, mut ctx.r, mut ctx.w)
+        let name = try ctx.r.string(MAX_STRING)
+        ctx.w.string(name, MAX_STRING)
+        if ctx.store.window.moves and name == ctx.store.world and ctx.words.client >= KEEPS_CHUNKS {
+            ctx.store.first = first
+            ctx.store.window.stays(first, chunks)
+        }
+        ctx.store.world = name
         ctx.drop_aside()
         ctx.r.copy_rest_to(mut ctx.w)
         ctx.store.kinds.clear()

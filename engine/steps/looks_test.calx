@@ -2509,6 +2509,48 @@ fn laid_with(rig: mut Rig, state: i32) -> List<(String, List<u8>)> ! Error {
 }
 
 @test
+fn a_spectator_has_the_same_stands_where_the_pack_hides_their_ghosts() ! Error {
+    for client in [110, 340, 404, 498, 754, 761] {
+        // One with a model that is shown from below, and one from its own place or from above.
+        let coats = looks_for(client).coats
+        var state = -1
+        for (first, count) in coats.runs() {
+            for s in first..first + count { if state == -1 and coats.count(s) > 1 and coats.sides(s) & 8 != 0 { state = s } }
+        }
+        for stands in [false, true] {
+            var rig = offered(client, EITHER, true)
+            _ = says_of_it(mut rig, LOADED)
+            rig.t.set_state(State.Play)
+            rig.login()
+            _ = rig.server("custom_payload", left_of(some(Hidden { stands: stands })))
+            _ = rig.server("chunk_batch_start", Writer.new())
+            var at = Writer.new()
+            for v in [2.5, 68.0, 1.5] { at.f64(v) }
+            at.u8(1)
+            _ = rig.does("position", at)
+            var mode = Writer.new()
+            mode.u8(3)
+            mode.f32(3.0)
+            _ = rig.server("game_state_change", mode)
+            var heights = Set<i64>()
+            for (name, body) in try laid_with(mut rig, state) {
+                if not name.starts_with("spawn_entity") { continue }
+                var r = Reader.new(body.copy())
+                _ = try r.varint()
+                _ = try r.uuid()
+                _ = if client < 477 { i32(try r.u8()) } else { try r.varint() }
+                _ = try r.f64()
+                let y = try r.f64()
+                heights.insert(i64.saturate(((y - y.floor()) * 4096.0).floor()))
+            }
+            // Where their feet are: in the middle of their place, where the game's light allows it. From 1.17 on no picture hides a ghost.
+            let wanted: List<i64> = if stands or client >= 755 { [] } else if client < 477 { [20, 2048] } else if client < 735 { [2048] } else { [20] }
+            assert(heights.len() == wanted.len() and wanted.all(|h| heights.contains(h)), "{client}, {stands}: {heights}")
+        }
+    }
+}
+
+@test
 fn versions_from_1_9_on_have_displays_over_stand_ins() {
     var seen = 0usize
     for pack in packs() {
@@ -2631,7 +2673,7 @@ fn displays_over_stand_ins(from: usize) ! Error {
                     if got.any(|p| p.0 == says and to_hex(p.1).contains(hex)) { marks += 1 }
                 }
                 assert(marks == spawned, "{client}: {marks} of {spawned} displays of {found} name their model")
-                // The same displays show it when it turns or opens: a new armor stand would be drawn turned wrong at first.
+                // The same displays show it when it turns or opens: an armor stand that is gone would be drawn for a while beside a new one.
                 let sides = models.map(|m| m.side)
                 for state in found + 1..first + count {
                     let (as_item, now) = looks.coats.of(state) else continue
@@ -2718,8 +2760,8 @@ fn a_floor_of_newer_blocks_costs_the_steps_little() ! Error {
                 continue
             }
             for x in 0..16 { for z in 0..16 { assert(places.contains((x, z)), "{client}: nothing at {x}, {z} among {places.len()}") } }
-            // The floor is at 67, and an armor stand a little above the floor of its place.
-            let floor_there = i64(there.y - 3) * 4096 + (if client < 762 { 20i64 } else { 0i64 })
+            // The floor is at 67, and an armor stand above the floor of its place: by half a block, or from 1.16 on hardly.
+            let floor_there = i64(there.y - 3) * 4096 + (if client >= 762 { 0i64 } else if client >= 735 { 20i64 } else { 2048i64 })
             assert(heights.contains(floor_there), "{client}: {heights} for {floor_there}")
         }
     }
