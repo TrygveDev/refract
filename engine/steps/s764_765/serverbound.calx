@@ -5,6 +5,7 @@ module steps.s764_765.serverbound
 
 import step.{Ctx, Handler}
 import steps.s764_765.clientbound.{holds, show_switch}
+import steps.s764_765.crafter.{RESULT, meant}
 import steps.s764_765.store.{Store}
 import types.v120
 import types.window.{NO_STATE}
@@ -23,19 +24,20 @@ impl Handler<Store> for SetCreativeModeSlot {
 }
 
 /// `window_click` (vanilla `container_click`): the changed slots' stacks and the carried one. In a crafter
-/// shown as a dispenser a click may switch a slot first (`crafter`). What the client thinks a click on a
-/// pane did is left out, so that the server sends the whole window (`types.window`).
+/// shown as a crafting table the slots are in other places, and a click may switch one first (`crafter`). What the client thinks a click on a
+/// pane or on the result did is left out, so that the server sends the whole window (`types.window`).
 pub struct ContainerClick {}
 
 impl Handler<Store> for ContainerClick {
     fn run(ctx: mut Ctx<Store>) ! Error {
         let window = try ctx.r.u8()
         let state = try ctx.r.varint()
-        let slot = try ctx.r.i16()
+        let place = try ctx.r.i16()
         let button = try ctx.r.u8()
         let mode = try ctx.r.varint()
         let crafter = ctx.store.crafter.is(i32(window))
-        let blind = crafter and ctx.store.crafter.barred(i32(slot))
+        let slot = if crafter { i16.wrap(meant(i32(place))) } else { place }
+        let blind = crafter and (i32(slot) == RESULT or ctx.store.crafter.barred(i32(slot)))
         if crafter {
             if let on = ctx.store.crafter.switched(i32(slot), i32(button), mode) {
                 var out = Writer.new()
@@ -63,7 +65,8 @@ impl Handler<Store> for ContainerClick {
         let n = try ctx.r.count(MAX_LIST)
         out.varint(i32.wrap(n))
         for _ in 0usize..n {
-            let changed = try ctx.r.i16()
+            var changed = try ctx.r.i16()
+            if crafter { changed = i16.wrap(meant(i32(changed))) }
             out.i16(changed)
             let there = try holds(mut ctx)
             if crafter { ctx.store.crafter.fill(i32(changed), there) }

@@ -5,7 +5,7 @@ import os from 'node:os'
 import path from 'node:path'
 import test from 'node:test'
 import { SWEEPS, graph, reach, readSources, releases } from '../lib/reach.js'
-import { FROM_ELSEWHERE, MAKERS, makerOf, stale } from '../lib/made.js'
+import { FROM_ELSEWHERE, MAKERS, makerOf, named, stale } from '../lib/made.js'
 import { repoRoot } from '../lib/paths.js'
 
 const table = "  [47, ['1.8.8', '1.8.9']],\n  [340, ['1.12.2']],\n  [755, ['1.17']],\n  [765, ['1.20.4']],\n  [779, ['26.4.1']]\n"
@@ -196,6 +196,16 @@ test('makes again only what both sides changed the sources of, and what is made 
   // What the translator is asked for is only made again when git couldn't merge it.
   assert.ok(!by(tables).includes('entities.js'))
   assert.ok(by(after([], [], ['docs/ENTITIES.md'])).includes('entities.js'))
+})
+
+test('finds makers by their names and by what they make', () => {
+  const users = graph(readSources(repoRoot()))
+  const by = (...names) => named(names, users).map(m => path.posix.basename(m.by))
+  assert.deepEqual(by('docs/ITEMS.md', 'tools/textures/build.js', 'engine/gen/looks.bin'), ['build.js', 'item-table.js'])
+  assert.deepEqual(by('README.md'), ['compatibility.js'])
+  // The translator answers with what the packs put into the engine.
+  assert.deepEqual(named(['docs/ITEMS.md', 'engine/gen/looks.bin'], users).at(-1).after.map(m => m.by), ['tools/textures/build.js'])
+  assert.throws(() => by('docs/dev/ROADMAP.md'), /ROADMAP/)
 })
 
 test('knows who makes every file that says it is made', () => {
