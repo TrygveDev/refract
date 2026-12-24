@@ -130,6 +130,10 @@ impl Host for Server {
     fn change(self, from: usize, room: usize, originals: List<u8>) -> Changed ! Error {
         return try recipe().change(from, room, originals)
     }
+
+    fn is_piece(self, piece: usize, bytes: List<u8>) ! Error {
+        try recipe().is_piece(piece, bytes)
+    }
 }
 
 impl Server {

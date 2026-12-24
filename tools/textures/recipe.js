@@ -1,8 +1,10 @@
 // The recipe: what the plugin fetches and how it makes the packs from it, as bytes built into the
 // engine. engine/textures/recipe.calx reads it and has the same layout in its comment.
 //
-// A pack is a list of entries, and each entry says everything its zip needs: name, sizes and CRC. So
-// the plugin computes nothing while it puts packs together, and can do it a few entries at a time.
+// A pack is a set of entries, and each entry has everything its zip says of it: name, sizes and CRC. So
+// the plugin computes nothing while it puts packs together, and can do it a few entries at a time. Nothing here has to be
+// gone through to find something else: every table has rows of one length, or says where each thing is. The plugin has some
+// milliseconds for a step, and a table it has to read from the start takes longer with every file more.
 import { createHash } from 'node:crypto'
 import { crc32, deflateRawSync } from 'node:zlib'
 
@@ -17,6 +19,8 @@ export class Bytes {
   }
 
   text (s) { const b = Buffer.from(s, 'utf8'); return this.varint(b.length).raw(b) }
+  u16 (n) { return this.raw([n >> 8, n & 255]) }
+  u24 (n) { return this.raw([n >> 16, (n >> 8) & 255, n & 255]) }
   u32 (n) { const b = Buffer.alloc(4); b.writeUInt32BE(n >>> 0); return this.raw(b) }
   done () { return Buffer.concat(this.parts) }
 }
@@ -33,8 +37,10 @@ const FETCHED = 2
  * adds what is in it to every pack, because reading everything at each step was most of what a step took.
  */
 const PIECE = 84 * 1024
-/** How many of them the plugin has numbers for (`making.calx`). */
-const MOST_PIECES = 30
+/** How many files of the packs the plugin goes through before it asks itself whether there is time for more. */
+const BATCH = 128
+/** How many batches the plugin has numbers for (`making.calx`). */
+const MOST_BATCHES = 2047
 
 const textOf = json => JSON.stringify(json) + '\n'
 const keyOf = f => JSON.stringify(f)
@@ -109,26 +115,28 @@ export function finish (p, bytes) {
     if (last.changed && at - last.from <= PIECE) Object.assign(last, { to: at, changed: last.changed + 1 })
     else pieces.push({ from: last.to, to: at, parts: 0, changed: 1 })
   }
-  if (pieces.length > MOST_PIECES) throw new Error(`what the packs are made of is in ${pieces.length} pieces, and the plugin has numbers for ${MOST_PIECES}: raise PIECE`)
   return { ...p, pieces, done: made }
 }
 
+// The parts of the jar, 48 bytes each, and the files in them, 8 bytes each, so that the plugin finds any of them at once.
 function rawTable (p) {
-  const out = new Bytes().varint(p.where.parts.length)
-  for (const part of p.where.parts) out.varint(part.from).varint(part.to - part.from).varint(part.files).raw(Buffer.from(part.sha256, 'hex'))
-  out.varint(p.where.files.length)
+  const out = new Bytes().u32(p.where.parts.length)
+  let first = 0
+  for (const part of p.where.parts) {
+    out.u32(part.from).u32(part.to - part.from).u32(first).u32(part.files).raw(Buffer.from(part.sha256, 'hex'))
+    first += part.files
+  }
   for (const f of p.where.files) {
     if (f.method !== STORED && f.method !== DEFLATED) throw new Error(`${f.name} is packed by method ${f.method}`)
     const { at, original } = p.raw.get(f.name)
-    out.varint(f.from).varint(f.packed * 4 + (at === null ? 0 : 1) + (original === null ? 0 : 2))
+    out.u32(f.from).u32(f.packed * 4 + (at === null ? 0 : 1) + (original === null ? 0 : 2))
   }
   return out
 }
 
-// The files to change: which one, where it is among those that are kept for it, and what to do.
+// The files to change: which one, where it is among those that are kept for it, and what to do. In front, where each ends.
 function madeTable (p) {
-  const out = new Bytes().varint(p.made.length)
-  for (const f of p.made) {
+  const all = p.made.map(f => {
     const place = (to, { original, packed, size, method }) => to.varint(original).varint(packed).varint(size).raw([method])
     const body = place(new Bytes().raw([f.kind]), p.raw.get(f.file))
     if (f.kind === 2) body.raw([f.color >> 16, (f.color >> 8) & 255, f.color & 255])
@@ -147,8 +155,17 @@ function madeTable (p) {
       body.varint(f.how).varint(f.turn).varint(f.grow).varint(f.without).varint(f.more?.length ?? 0)
       for (const [i, file] of (f.more ?? []).entries()) place(body, p.raw.get(file)).varint(f.turns[i][0]).varint(f.turns[i][1])
     }
-    out.varint(body.length).raw(body.done())
-  }
+    return body
+  })
+  return indexed(all)
+}
+
+// Things of any length one after another: how many, where each ends, and then they.
+function indexed (all) {
+  const out = new Bytes().u32(all.length)
+  let end = 0
+  for (const one of all) out.u32(end += one.length)
+  for (const one of all) out.raw(one.done())
   return out
 }
 
@@ -166,6 +183,53 @@ function zipped (p, { path, f }, texts) {
 // The order in every pack: as the bytes lie in the pieces, and then what is in the recipe itself. One place can have several names.
 const byPlace = (a, b) => a.in !== b.in ? b.in - a.in : a.at - b.at || (a.path < b.path ? -1 : a.path > b.path ? 1 : 0)
 
+/** A path's place in the table of names: the last bits of its FNV-1a in 64 bits, as `short` of theirs.calx has it. */
+export function short (path) {
+  let h = 0xCBF29CE484222325n
+  for (const b of Buffer.from(path, 'utf8')) h = ((h ^ BigInt(b)) * 0x100000001B3n) & 0xFFFFFFFFFFFFFFFFn
+  return h
+}
+
+// Every path once, with the first of its entries, and a table to find it by its name. Each entry says which has the same path next.
+function pathTable (entries) {
+  const paths = new Map()
+  for (const [i, e] of entries.entries()) {
+    const known = paths.get(e.path)
+    if (known) entries[known.last].next = i + 1
+    else paths.set(e.path, { number: paths.size, first: i })
+    paths.get(e.path).last = i
+    e.name = paths.get(e.path).number
+  }
+  const [rows, texts] = [new Bytes().u32(paths.size), new Bytes()]
+  for (const [path, { first }] of paths) {
+    rows.u32(texts.length).u32(first)
+    texts.u16(Buffer.byteLength(path)).raw(Buffer.from(path, 'utf8'))
+  }
+  let slots = 1024
+  while (slots < paths.size * 2) slots *= 2
+  const table = Buffer.alloc(slots * 3)
+  for (const [path, { number }] of paths) {
+    let at = Number(short(path) & BigInt(slots - 1))
+    while (table.readUIntBE(at * 3, 3)) at = (at + 1) % slots
+    table.writeUIntBE(number + 1, at * 3, 3)
+  }
+  return [rows.raw(texts.done()), new Bytes().raw(table)]
+}
+
+// The entries in batches of at most `BATCH`, none of which is in two pieces: the first entry of each, and its piece. Then one more behind the last.
+function batchesOf (p, entries) {
+  const pieceOf = e => e.in === HERE ? p.pieces.length : p.pieces.findIndex(piece => e.at >= piece.from && e.at + e.packed <= piece.to)
+  const out = []
+  for (const [i, e] of entries.entries()) {
+    const piece = pieceOf(e)
+    if (piece < 0) throw new Error(`${e.path} is in no piece of the source`)
+    const last = out.at(-1)
+    if (!last || last.piece !== piece || i - last.first === BATCH) out.push({ first: i, piece })
+  }
+  if (out.length > MOST_BATCHES) throw new Error(`the packs have files in ${out.length} batches, and the plugin has numbers for ${MOST_BATCHES}`)
+  return [...out, { first: entries.length, piece: p.pieces.length + 1 }]
+}
+
 /**
  * The recipe, and each pack's SHA-1 and size.
  *
@@ -173,8 +237,6 @@ const byPlace = (a, b) => a.in !== b.in ? b.in - a.in : a.at - b.at || (a.path <
  * engine needs to make them.
  */
 export function recipe (p) {
-  const first = rawTable(p)
-  const second = madeTable(p)
   const texts = new Map()
   const packed = new Bytes()
   for (const s of p.done ? p.texts : []) {
@@ -186,38 +248,69 @@ export function recipe (p) {
   }
   const entries = p.done ? [...p.entries].map(([id, e]) => ({ id, ...zipped(p, e, texts) })).sort(byPlace) : []
   const number = new Map(entries.map((e, i) => [e.id, i]))
-  const index = new Bytes()
+  const [paths, names] = pathTable(entries)
   const table = new Bytes()
   for (const e of entries) {
-    index.u32(table.length)
-    table.raw([e.in === HERE ? e.method | 1 : e.method]).varint(e.at).varint(e.packed).varint(e.size).u32(e.crc).text(e.path)
+    table.raw([e.in === HERE ? e.method | 1 : e.method]).u24(e.name).u32(e.at).u32(e.next ?? 0).u32(0).raw(about(e).subarray(10))
   }
-  // Which piece an entry's bytes are in. What is in the recipe itself counts as one more.
-  const pieceOf = e => e.in === HERE ? p.pieces.length : p.pieces.findIndex(piece => e.at >= piece.from && e.at + e.packed <= piece.to)
-  const lists = new Bytes().varint(p.done ? p.packs.length : 0)
-  const places = new Bytes()
+  const batches = p.done ? batchesOf(p, entries) : []
   const packs = []
+  const lists = new Bytes().u32(p.done ? p.packs.length : 0)
   for (const { files } of p.done ? p.packs : []) {
     const own = [...files].map(([path, f]) => number.get(`${path}\0${keyOf(f)}`)).sort((a, b) => a - b)
-    const from = Array.from({ length: p.pieces.length + 1 }, () => [])
-    for (const n of own) from[pieceOf(entries[n])].push(n)
-    for (const some of from) {
-      places.u32(lists.length)
-      lists.varint(some.length)
-      some.forEach((n, i) => lists.varint(i ? n - some[i - 1] : n))
+    const bits = Buffer.alloc(Math.ceil(entries.length / 8))
+    for (const n of own) bits[n >> 3] |= 1 << (n & 7)
+    lists.raw(bits)
+    // How many files the pack has before each batch, how long they are in the zip, and their lines in its list.
+    let [count, bytes, lines] = [0, 0, 0]
+    for (const [i, { first }] of batches.entries()) {
+      lists.u32(count).u32(bytes).u32(lines)
+      while (count < own.length && own[count] < (batches[i + 1]?.first ?? first)) {
+        const { path, packed } = entries[own[count++]]
+        const name = Buffer.byteLength(path)
+        bytes += 30 + name + packed
+        lines += 46 + name
+      }
     }
     packs.push(measure(own.map(n => entries[n])))
   }
-  const head = new Bytes().raw('RFTX').raw([5]).text(p.where.version).text(p.where.url)
-  const pieces = new Bytes().varint(p.pieces.length)
-  for (const { from, to, parts, changed } of p.pieces) pieces.varint(to - from).varint(parts).varint(changed)
-  pieces.raw(places.done())
-  const sections = [first, second, index, table, packed, lists, pieces]
+  const pieces = new Bytes().u32(p.pieces.length)
+  for (const [i, { from, to, parts, changed }] of p.pieces.entries()) {
+    const first = batches.findIndex(b => b.piece >= i)
+    pieces.u32(to - from).u32(parts).u32(changed).u32(p.done ? crc32(sourceOf(p, i)) : 0).u32(Math.max(first, 0))
+  }
+  const rows = new Bytes()
+  for (const { first, piece } of batches) rows.u32(first).u32(piece)
+  const sections = [rawTable(p), madeTable(p), table, paths, names, packed, rows, lists, pieces]
+  const head = new Bytes().raw('RFTX').raw([6]).text(p.where.version).text(p.where.url)
   // Where each section starts, counted from the start of the recipe.
   let at = head.length + 4 * sections.length
   for (const s of sections) { head.u32(at); at += s.length }
   for (const s of sections) head.raw(s.done())
   return { bytes: head.done(), packs, entries: entries.length, pieces: p.pieces.map(piece => piece.to - piece.from) }
+}
+
+// What piece `i` of the source is made of, as the plugin has it.
+function sourceOf (p, i) {
+  const { from, to } = p.pieces[i]
+  p.source ??= Buffer.concat([
+    ...p.where.files.filter(f => p.raw.get(f.name).at !== null).map(f => p.jar.bytes.subarray(f.from, f.from + f.packed)),
+    ...p.made.map(f => p.done.get(keyOf(f)).bytes)
+  ])
+  return p.source.subarray(from, to)
+}
+
+// What a zip says of a file, both before it and in the list at the end.
+function about ({ path, method, crc, packed, size }) {
+  const out = Buffer.alloc(26)
+  out.writeUInt16LE(method === STORED ? 10 : 20, 0)
+  out.writeUInt16LE(method, 4)
+  out.writeUInt16LE(0x21, 8)
+  out.writeUInt32LE(crc, 10)
+  out.writeUInt32LE(packed, 14)
+  out.writeUInt32LE(size, 18)
+  out.writeUInt16LE(Buffer.byteLength(path), 22)
+  return out
 }
 
 // The zip of a pack, for its size and SHA-1. engine/textures/zip.calx writes the same.
@@ -227,14 +320,7 @@ function measure (entries) {
   let at = 0
   for (const e of entries) {
     const name = Buffer.from(e.path, 'utf8')
-    const common = Buffer.alloc(26)
-    common.writeUInt16LE(e.method === STORED ? 10 : 20, 0)
-    common.writeUInt16LE(e.method, 4)
-    common.writeUInt16LE(0x21, 8)
-    common.writeUInt32LE(e.crc, 10)
-    common.writeUInt32LE(e.packed, 14)
-    common.writeUInt32LE(e.size, 18)
-    common.writeUInt16LE(name.length, 22)
+    const common = about(e)
     const start = Buffer.from('PK\x03\x04', 'latin1')
     for (const b of [start, common, name, e.bytes]) hash.update(b)
     const rest = Buffer.alloc(14)
