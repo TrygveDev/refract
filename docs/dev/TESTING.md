@@ -1697,14 +1697,15 @@ It takes `--at-once` and `--only` as `evening.js` does, and then says when the f
 
 | Option | What it is for |
 |---|---|
-| `--perf 60` | Looks for so many seconds at what the server spends its time on, with Linux's `perf`: `perf.txt` in the run's file has the share of every function. |
+| `--perf 60` | Looks for so many seconds at what the server spends its time on, with Linux's `perf`: `perf.txt` in the run's file has the share of every function. Then for half as long at who called whom on the server's thread: `perf-callers.txt` has how long each function ran together with what it called, and for whom libc copied and cleared. |
 | `--steady 8` | Fails with `KEEPS GROWING`, the limit and by how much it was passed, if the server has over 8 MiB more for each player in the last quarter than in the second. [Every night does it](#the-two-evenings-of-every-night). |
 | `--town` | Not the usual evening: everybody takes the pack with the newer textures and runs through a town of newer blocks. From 1.9 on the nearest of them have displays or armor stands over their stand-ins. |
 | `--at-once` | Everybody joins in the same second, as after a restart. |
 | `--record` | Keeps what the server sent the first 26.4.1 player, for `weigh.js` and `xlate`. Such a file has the game's world, registries and recipes in it: never put it in the repository or in an artifact. |
-| `--weigh` | Sends that through the translator for each older version, in a heap like the one Calcite gives a player: what the heap holds, how long a packet takes, and which were the largest and the dearest. `weigh.js` does the same with a file you kept. Without `--record`, and always on GitHub, the recording lies in a temporary folder outside the one that is uploaded, and goes when the program ends. |
+| `--weigh` | Sends that through the translator for each older version, in a heap like the one Calcite gives a player: what the heap holds, how long a packet takes, and which were the largest and the dearest, and which kinds of packet the time goes to. `weigh.js` does the same with a file you kept. Without `--record`, and always on GitHub, the recording lies in a temporary folder outside the one that is uploaded, and goes when the program ends. |
 | `--crowd 18` | With `--weigh`: among so many players who get each packet in turn, so that little is still in the processor's cache. With `--perf` also function by function. |
-| `--count 1.8.9` | With `--weigh`: the instructions of each function, counted by valgrind, which are the same every time. |
+| `--count 1.8.9` | With `--weigh`: the instructions of each function, counted by valgrind, which are the same every time. A large copy counts as it costs, and not as an instruction for each byte (`LOOPS` in `lib/evening/weigh.js`). |
+| `--against main` | With `--weigh`: whether each version gets the same bytes from the engine of that branch or commit for this evening, and with `--count` how many instructions each of the two takes. For a change that only makes something cheaper. |
 
 ### The two evenings of every night
 
