@@ -42,6 +42,7 @@ import steps.s777_778.bundles.{NOTHING, kind_of}
 import steps.s777_778.looks.{ItemLooks}
 import steps.s777_778.maps.{DISPENSE_BEHAVIOR, Maps, SILENT_777}
 import steps.s777_778.unseen.{ENCHANTMENTS, STORED_ENCHANTMENTS, Unseen, unshow}
+import textures.trims.{LACKS_PATTERNS, PICTURED}
 import types.hashed.{Hashed}
 import types.parts.{Parts}
 import types.patch.{CUSTOM_DATA, DYED_COLOR_778, ITEM_NAME, Patch, TRIM_778}
@@ -154,6 +155,12 @@ impl Items {
         patch.write(mut w)
     }
 
+    // Whether the client's pack has pictures of trims that its game lacks (`textures.trims`).
+    fn pictures_trims(self) -> bool {
+        let looks = self.looks else return false
+        return looks.trims and self.client <= LACKS_PATTERNS
+    }
+
     // What `dyed_color` is in the destination.
     fn dye(self) -> i32 ! Error {
         return (try self.maps.component(DYED_COLOR_778)) ?? DYED_COLOR_778
@@ -193,6 +200,7 @@ impl Items {
         let mapped = try self.maps.item(item)
         let kinds = (CUSTOM_DATA, ITEM_NAME)
         if self.maps.down() {
+            if self.pictures_trims() and patch.says(TRIM_778) { try patch.note(PICTURED, 1, CUSTOM_DATA) }
             if usual { return try patch.settle(self.maps.ids, item, mapped, named, kinds) }
             if let looks = self.looks {
                 if let (c, body) = looks.model(item) {
@@ -218,6 +226,7 @@ impl Items {
             return try patch.settle(self.maps.ids, item, mapped, named, kinds)
         }
         if let looks = self.looks { try looks.unwear(mut patch) }
+        _ = try patch.noted(PICTURED, CUSTOM_DATA)
         // Going up `mapped` is the item the client's stack is of, and the mark may name another.
         var real: i32? = none
         if let meant = try patch.marked(self.maps.ids.to) {

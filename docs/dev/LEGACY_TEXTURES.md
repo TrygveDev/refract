@@ -466,8 +466,19 @@ color as see-through black there. The pack has those anew, with the same pixels 
 The game colors some items by itself, such as leaves and spawn eggs, and draws others by code, such as
 shields. Where the stand-in is one of those, the item goes as another one, under its own name.
 
-What armor looks like on a player or a horse is another matter: the game goes by the item, so copper armor is iron armor as
-soon as the player puts it on. From 1.21.2 a stack can say it itself, in `equippable`, by the name of a file that lists a
+What armor looks like on a player or a horse is another matter. This is what each game goes by:
+
+| Game | On a player, a mob or an armor stand | On a horse |
+|---|---|---|
+| 1.8 to 1.13.2 | The item. The stack gives only leather a color | A number: iron, gold or diamond |
+| 1.14 to 1.19.4 | The item, as before | The item, and leather has a color |
+| 1.20 to 1.21.1 | The item, and over it the trim in the stack. A pack can add pictures of trims | The item, without trims |
+| 1.21.2 to 1.21.3 | The stack: `equippable` names a file in `models/equipment` | The same |
+| 1.21.4 and later | The stack: `equippable` names a file in `equipment` | The same |
+
+1.19.4 has trims too, but only with an experiment turned on. No game before 1.20.5 draws armor on a wolf.
+
+So up to 1.21.1 copper armor is iron armor as soon as the player puts it on. From 1.21.2 a stack can say it itself, in `equippable`, by the name of a file that lists a
 picture for each layer. The pack has the newest game's files for copper (up to 1.21.8) and for the horse's layer of
 netherite (up to 1.21.10), with only the layers the game knows, because it drops a file with one it doesn't. The stand-in
 says `minecraft:copper`, and that comes off again too. Whatever else a server gives that look by name gets it as well. The
@@ -482,6 +493,11 @@ the stack, and 1.20 to 1.20.4 in its NBT. It comes off again when a creative pla
 - a horse's armor, which has no trims
 - on 1.20 to 1.20.2, with a pack of the server's own that has trims too. The game has one list of their pictures
   (`atlases/armor_trims.json`), two packs in one have one, and that is the server's.
+
+**Bolt and Flow** came with 1.20.5. 1.20 to 1.20.4 aren't told of them, because they log an error for a pattern they don't know, in every frame. The pack has their pictures, and
+adds them to that list of the game's with the game's own colors for each material. The pattern is then written out in the stack too, as `refract:bolt` and `refract:flow`, so that
+nobody without the pack is sent to a picture that isn't there. Only the first step knows whether there is a pack, and only the last one which pattern it is, so the first leaves a
+note on every stack with a trim (`Refract|trim`). Without the pack the armor has no trim, as before.
 
 Others are easier, because `set_equipment` is for their picture alone. Wherever the pack doesn't show copper armor on them, or there is no pack, they wear leather armor dyed
 like copper ([`armor.calx`](../../engine/steps/s777_778/armor.calx)): it has the same shape, and only its straps stay brown. That is so on every version up to 1.19.4, for the

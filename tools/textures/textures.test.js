@@ -171,6 +171,26 @@ test('copper armor is a trim where a stack can\'t say what is worn', () => {
   assert.throws(() => files.trims('bronze'), /no trim for bronze/)
 })
 
+test('a game without some patterns of trims gets their pictures beside copper armor', () => {
+  const palettes = { palette_key: 'trims/color_palettes/trim_palette', permutations: { gold: 'trims/color_palettes/gold' } }
+  const packed = (...patterns) => {
+    const newest = { list: folder => ['bolt.png', 'bolt.png.mcmeta', 'coast.png', ...patterns].map(file => folder + file) }
+    const client = {
+      has: file => file === 'textures/trims/models/armor/coast.png',
+      json: () => ({ sources: [{ type: 'paletted_permutations', textures: ['trims/models/armor/coast'], ...palettes }] })
+    }
+    const files = new Files(newest, client, 765)
+    files.trims('copper')
+    return files.files
+  }
+  const files = packed()
+  const textures = ['refract:trims/models/armor/bolt', 'refract:trims/models/armor/bolt_leggings']
+  assert.deepEqual(files.get('assets/minecraft/atlases/armor_trims.json').json.sources.slice(2), [{ type: 'paletted_permutations', textures, ...palettes }])
+  assert.ok(files.has('assets/refract/textures/trims/models/armor/bolt_leggings.png'))
+  assert.ok(![...files.keys()].some(path => path.includes('coast')))
+  assert.throws(() => packed('zigzag.png'), /no pattern zigzag/)
+})
+
 test('up to 1.16.5 a pack takes the clouds away, and later none does', () => {
   const pack = (...paths) => ({ files: new Map(paths.map(p => [p, {}])) })
   const files = new Files({ has: () => true, read: () => Buffer.alloc(40, 6) }, { has: () => true }, 754)
