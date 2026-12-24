@@ -9,6 +9,8 @@ import step.{Ctx, Handler, Table}
 import steps.s047_107.fish.{clicked}
 import steps.s047_107.inventory
 import steps.s047_107.inventory.{plain, uses}
+import steps.s047_107.loading.{loads}
+import steps.s047_107.loads.{Loads}
 import steps.s047_107.metadata.{light}
 import steps.s047_107.names.{teamed, under, update_all, walked}
 import steps.s047_107.off_hand.{SHIELD}
@@ -23,6 +25,7 @@ fn world(store: mut Store, dimension: i32) {
     store.entities.insert(store.player, Entity { kind: 0 })
     store.riders.clear()
     store.seats.clear()
+    store.shells.clear()
     store.hats.clear()
     store.names.clear()
     store.faint.clear()
@@ -31,6 +34,7 @@ fn world(store: mut Store, dimension: i32) {
     store.brewing = -1
     store.enchanting = -1
     store.thin.clear()
+    store.loads.elsewhere()
     _ = store.in_use.end()
 }
 
@@ -46,6 +50,7 @@ impl Handler<Store> for Join {
         ctx.store.bosses.clear()
         ctx.store.teams.clear()
         ctx.store.members.clear()
+        ctx.store.loads = Loads { on: ctx.flag("attack_cooldown_1_8") }
         world(mut ctx.store, i32(dimension))
         ctx.pass()
     }
@@ -110,6 +115,7 @@ impl Handler<Store> for Moved {
         for id in ctx.store.teleports.moved() { confirm(mut ctx, id) }
         swing(mut ctx)
         ctx.pass()
+        loads(mut ctx)
         let_go(mut ctx)
         inventory.wear_anew(mut ctx)
     }
@@ -127,6 +133,7 @@ fn placed(ctx: mut Ctx<Store>, name: str) ! Error {
     body.f64(sz)
     ctx.r.copy_rest_to(mut body)
     ctx.to_server(name, body)
+    loads(mut ctx)
     inventory.wear_anew(mut ctx)
     walked(mut ctx, (x, y, z))
 }
@@ -187,6 +194,7 @@ impl Handler<Store> for Swing {
 fn swing(ctx: mut Ctx<Store>) {
     if not ctx.store.swing { return }
     ctx.store.swing = false
+    ctx.store.loads.swings()
     var body = Writer.new()
     body.varint(0)
     ctx.to_server("arm_animation", body)
@@ -215,6 +223,7 @@ impl Handler<Store> for Interact {
         let action = try ctx.r.varint()
         body.varint(action)
         if action == 1 {
+            ctx.store.loads.hits()
             ctx.forward("use_entity", body)
             swing(mut ctx)
             return
@@ -266,7 +275,10 @@ struct Abilities {}
 
 impl Handler<Store> for Abilities {
     fn run(ctx: mut Ctx<Store>) ! Error {
-        ctx.store.mouth.unharmed = (try ctx.r.u8()) & 1 != 0
+        let flags = try ctx.r.u8()
+        ctx.store.mouth.unharmed = flags & 1 != 0
+        // Nothing hurts those who watch and those who build, and only these take what they like.
+        ctx.store.loads.watches = flags & 9 == 1
         ctx.pass()
     }
 }
@@ -319,6 +331,7 @@ impl Handler<Store> for Use {
             ctx.store.in_use.begin(long)
         } else {
             if face > 5 { fail "invalid placement face {face}" }
+            ctx.store.loads.places()
             body.position(pos, 107)
             body.varint(i32(face))
             body.varint(0)
@@ -335,6 +348,7 @@ impl Handler<Store> for Dig {
     fn run(ctx: mut Ctx<Store>) ! Error {
         let action = try ctx.r.u8()
         ctx.pass()
+        if action < 3 { ctx.store.loads.dig() }
         // The client has less in its hand than what waits.
         if action == 3 or action == 4 { ctx.store.in_use.forget() }
         if action == 5 { inventory.let_go(mut ctx) }
@@ -348,6 +362,7 @@ impl Handler<Store> for Chosen {
     fn run(ctx: mut Ctx<Store>) ! Error {
         let slot = i32(try ctx.r.i16())
         ctx.pass()
+        ctx.store.loads.chooses()
         if let body = ctx.store.in_use.select(slot) { ctx.to_client("set_slot", body) }
     }
 }
@@ -358,6 +373,7 @@ impl Handler<Store> for Told {
     fn run(ctx: mut Ctx<Store>) ! Error {
         let slot = i32(try ctx.r.i8())
         ctx.pass()
+        ctx.store.loads.chooses()
         if let body = ctx.store.in_use.select(slot) { ctx.to_client("set_slot", body) }
     }
 }
@@ -520,8 +536,7 @@ impl Handler<Store> for Second {
     }
 }
 
-/// Registers player packets. Keepalives are VarInts in both versions and
-/// therefore belong on the engine's passthrough path.
+/// Registers player packets.
 pub fn register(t: mut Table<Store>) {
     t.custom<Join>(Dir.Down, State.Play, Bound.Clientbound, "login")
     t.custom<Respawn>(Dir.Down, State.Play, Bound.Clientbound, "respawn")

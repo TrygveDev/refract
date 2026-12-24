@@ -31,7 +31,7 @@ This page is about the newest code. The last release, 0.3.0, is a little behind 
 | 1.21.2 to 1.21.3 | 768 | ✅ | ✅ 1.21.3 | 🟩 99 % | 🟩 100 % | 🟩 96 % | 🟩 98 % | 🟩 96 % | 🟩 98 % | 🟩 95 % ▸ | In survival, a middle click on a newer block doesn't take it in hand |
 | 1.21 to 1.21.1 | 767 | ✅ | ✅ 1.21.1 | 🟩 99 % | 🟩 100 % | 🟩 95 % | 🟩 98 % | 🟩 96 % | 🟩 98 % | 🟩 95 % ▸ | The game doesn't show a spear being charged (1.9 to 1.21.1); a horse's copper or netherite armor looks like leather armor in the color of it (1.14 to 1.21.1); copper armor with a trim looks like leather armor dyed like copper with it, and the player's own boots like iron ones (1.20 to 1.21.1) |
 | 1.20.5 to 1.20.6 | 766 | ✅ | ✅ 1.20.6 | 🟩 99 % | 🟩 100 % | 🟩 95 % | 🟩 98 % | 🟩 96 % | 🟩 98 % | 🟩 95 % ▸ | |
-| 1.20.3 to 1.20.4 | 765 | ✅ | ✅ 1.20.4 | 🟩 99 % | 🟩 100 % | 🟩 93 % | 🟩 98 % | 🟩 96 % | 🟩 97 % | 🟩 95 % ▸ | In adventure mode a tool that may break a block only in one state, or with something in it, cracks it in every other too, and it comes back; a restart that sends everyone on to another address (`restart-transfer-address`) tells them to join again instead; an item from a saved hotbar with an enchantment above level 255 has it at 255 (1.12 to 1.20.4); a few newer items stack higher or lower than they should |
+| 1.20.3 to 1.20.4 | 765 | ✅ | ✅ 1.20.4 | 🟩 99 % | 🟩 100 % | 🟩 93 % | 🟩 98 % | 🟩 96 % | 🟩 97 % | 🟩 95 % ▸ | In adventure mode a tool that may break a block only in one state, or with something in it, cracks it in every other too, and it comes back; a restart that sends everyone on to another address (`restart-transfer-address`) tells them to join again instead; an item from a saved hotbar with an enchantment above level 255 has it at 255 (1.12 to 1.20.4); a mob or player whose size a plugin changed looks as large as any other, and is hit where the changed one is; a player's own weight, strength of a jump, height of a step and reach stay as they are, whatever a plugin sets them to; a few newer items stack higher or lower than they should |
 | 1.20.2 | 764 | ✅ | ✅ 1.20.2 | 🟩 99 % | 🟩 100 % | 🟩 93 % | 🟩 98 % | 🟩 96 % | 🟩 97 % | 🟩 95 % ▸ | Without the pack a crafter opens as a crafting table |
 | 1.20 to 1.20.1 | 763 | ✅ | ✅ 1.20.1 | 🟩 99 % | 🟩 100 % | 🟩 93 % | 🟩 98 % | 🟩 96 % | 🟩 97 % | 🟩 95 % ▸ | |
 | 1.19.4 | 762 | ✅ | ✅ 1.19.4 | 🟩 99 % | 🟩 100 % | 🟩 93 % | 🟩 98 % | 🟩 96 % | 🟩 97 % | 🟩 95 % ▸ | A sign shows nothing on its back, whatever is written there; an armor trim newer than the game, such as Bolt, isn't on the armor (1.19.4); copper armor looks like leather armor dyed like copper when worn; the player's own copper boots look like iron boots (1.17 to 1.19.4) |
@@ -68,7 +68,7 @@ This page is about the newest code. The last release, 0.3.0, is a little behind 
 | 1.9.2 | 109 | ✅ | ✅ 1.9.2 | 🟩 94 % | 🟩 98 % | 🟨 79 % | 🟩 95 % | 🟧 74 % | 🟩 90 % | 🟨 75 % ▸ | |
 | 1.9.1 | 108 | ✅ | ✅ 1.9.1 | 🟩 94 % | 🟩 98 % | 🟨 79 % | 🟩 95 % | 🟧 74 % | 🟩 90 % | 🟨 75 % ▸ | |
 | 1.9 | 107 | ✅ | ✅ 1.9 | 🟩 94 % | 🟩 98 % | 🟨 79 % | 🟩 95 % | 🟧 74 % | 🟩 90 % | 🟨 75 % ▸ | |
-| 1.8 to 1.8.9 | 47 | ✅ | ✅ 1.8.9 | 🟥 31 % | 🟥 32 % | 🟥 43 % | 🟥 22 % | 🟧 70 % | 🟨 89 % | 🟥 45 % ▸ | The pack is off until the player turns it on; with the pack, some newer blocks look as they really do, most of those only up to some nine blocks away, and the others look like a similar 1.8 block; with the pack, who wears one of 100 older blocks on the head sees a flat picture beside themselves from outside; there is no off hand and no attack cooldown to see; the player's own netherite armor looks like diamond armor; powder snow can be stood on; elytra open with two quick presses of the jump key in the air, not one, and a turn or a dive comes as late as the way to the server and back takes; who glides hears no wind, and stands upright to themselves |
+| 1.8 to 1.8.9 | 47 | ✅ | ✅ 1.8.9 | 🟥 31 % | 🟥 32 % | 🟥 43 % | 🟥 22 % | 🟧 70 % | 🟨 89 % | 🟥 45 % ▸ | The pack is off until the player turns it on; with the pack, some newer blocks look as they really do, most of those only up to some nine blocks away, and the others look like a similar 1.8 block; with the pack, who wears one of 100 older blocks on the head sees a flat picture beside themselves from outside; there is no off hand; how far a weapon has loaded after a blow is a thin line under the crosshair in four steps, not a small sword, and there is none while a title of the server's shows; the player's own netherite armor looks like diamond armor; powder snow can be stood on; elytra can't be steered |
 | 1.8 to 1.8.9 with the pack turned on | 47 | ✅ | ✅ 1.8.9 | 🟥 43 % | 🟥 32 % | 🟥 43 % | 🟩 95 % | 🟧 70 % | 🟨 89 % | 🟥 45 % ▸ | |
 
 Versions in one row speak to a server in the same way, by the same protocol number. The last column says each thing once, in the row of the newest version it is true for.
@@ -117,6 +117,8 @@ has seen every one of them there. What was played is in the two columns behind t
 | In adventure mode a tool that may break a block only in one state, or with something in it, cracks it in every other too, and it comes back | 1.8 to 1.20.4 | read in code |
 | A restart that sends everyone on to another address (`restart-transfer-address`) tells them to join again instead | 1.8 to 1.20.4 | measured |
 | An item from a saved hotbar with an enchantment above level 255 has it at 255 | 1.12 to 1.20.4 | measured |
+| A mob or player whose size a plugin changed looks as large as any other, and is hit where the changed one is | 1.8 to 1.20.4 | measured |
+| A player's own weight, strength of a jump, height of a step and reach stay as they are, whatever a plugin sets them to | 1.8 to 1.20.4 | measured |
 | A few newer items stack higher or lower than they should | 1.8 to 1.20.4 | measured |
 | Without the pack a crafter opens as a crafting table | 1.8 to 1.20.2 | measured |
 | A sign shows nothing on its back, whatever is written there | 1.8 to 1.19.4 | its own game |
@@ -168,7 +170,8 @@ has seen every one of them there. What was played is in the two columns behind t
 | The pack is off until the player turns it on | 1.8 to 1.8.9 | measured |
 | With the pack, some newer blocks look as they really do, most of those only up to some nine blocks away, and the others look like a similar 1.8 block | 1.8 to 1.8.9 | measured |
 | With the pack, who wears one of 100 older blocks on the head sees a flat picture beside themselves from outside | 1.8 to 1.8.9 | measured |
-| There is no off hand and no attack cooldown to see | 1.8 to 1.8.9 | its own game |
+| There is no off hand | 1.8 to 1.8.9 | its own game |
+| How far a weapon has loaded after a blow is a thin line under the crosshair in four steps, not a small sword, and there is none while a title of the server's shows | 1.8 to 1.8.9 | measured |
 | The player's own netherite armor looks like diamond armor | 1.8 to 1.8.9 | measured |
 | Powder snow can be stood on | 1.8 to 1.8.9 | measured |
 | Elytra open with two quick presses of the jump key in the air, not one, and a turn or a dive comes as late as the way to the server and back takes | 1.8 to 1.8.9 | measured |
