@@ -7,7 +7,7 @@ import std.json.{Json}
 import step.{Ctx, Handler, Table}
 import steps.s047_107.inventory
 import steps.s047_107.inventory.{plain, uses}
-import steps.s047_107.names.{under}
+import steps.s047_107.names.{under, walked}
 import steps.s047_107.off_hand.{SHIELD}
 import steps.s047_107.store.{Boss, Entity, FULL, Mouth, Store}
 import steps.s340_393.legacy.{legacy}
@@ -19,6 +19,7 @@ fn world(store: mut Store, dimension: i32) {
     store.entities.insert(store.player, Entity { kind: 0 })
     store.riders.clear()
     store.names.clear()
+    store.faint.clear()
     store.brewing = -1
     store.enchanting = -1
     store.thin.clear()
@@ -115,6 +116,7 @@ fn placed(ctx: mut Ctx<Store>, name: str) ! Error {
     body.f64(sz)
     ctx.r.copy_rest_to(mut body)
     ctx.to_server(name, body)
+    walked(mut ctx, (x, y, z))
 }
 
 struct MovedTo {}

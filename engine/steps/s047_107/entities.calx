@@ -6,7 +6,7 @@ import session.{Seen}
 import step.{Ctx, Handler, Quick, Table}
 import steps.s047_107.inventory.{let_go, uses}
 import steps.s047_107.metadata.{convert}
-import steps.s047_107.names.{STANDS, is_mob, over, update}
+import steps.s047_107.names.{STANDS, is_mob, nearer, over, update}
 import steps.s047_107.store.{Entity, Store, packed}
 import wire.{Reader, Writer, degrees_to_angle, from_hex, to_hex}
 
@@ -224,6 +224,7 @@ impl Handler<Store> for Destroy {
             if ctx.store.entities.get(id)?.titled == some(true) { stands.push(STANDS + id) }
             _ = ctx.store.entities.remove(id)
             _ = ctx.store.names.remove(id)
+            ctx.store.faint.remove(id)
             if let rider = ctx.store.riders.remove(id) { off.push(rider) }
         }
         var detached = List<i32>()
@@ -271,6 +272,7 @@ fn lead(ctx: mut Ctx<Store>, id: i32, before: Entity, after: Entity) {
     let (from, to) = (over(before), over(after))
     if moved(from, to) == [0, 0, 0] { return }
     if near(from, to) { relative(mut ctx, STANDS + id, from, to, false) } else { absolute(mut ctx, STANDS + id, to, false) }
+    nearer(mut ctx, id)
 }
 
 // What an entity moved, in the client's units of 1/32 block. Quantize endpoints, not deltas. Multiple

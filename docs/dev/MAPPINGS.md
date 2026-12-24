@@ -337,7 +337,7 @@ the boats 1.21.2 did the same with. `engine/stand_ins.calx` adds the name:
 - It is a custom name that doesn't always show, so the client draws it only on the mob the player
   aims at within reach. A boat gets one too, but 1.15.2 and 1.19 draw such a name only on mobs
   (`EntityRenderer.shouldShowName`), and the others in between are taken to do the same.
-- On 1.8 the name of ten of them always shows (`MISTAKEN`), up to 32 blocks away and not through a wall: enemies that go as something that leaves a player alone, such as a
+- On 1.8 the name of ten of them always shows (`MISTAKEN`), clearly from 12 blocks on, and faintly up to 32 blocks away, where a wall hides it: enemies that go as something that leaves a player alone, such as a
   hoglin as a cow and a ravager as an iron golem, and a happy ghast and an axolotl, which go as an enemy.
 - 1.8 draws no name over a mob that isn't aimed at, also when the server says that it always shows (`EntityLivingBase.getAlwaysRenderNameTagForRender` is
   always false, 1.8.9 jar). Over players and armor stands it does. So over each mob whose name always shows is an armor stand nobody sees, which has the name and

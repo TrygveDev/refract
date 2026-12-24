@@ -21,6 +21,8 @@ pub struct Entity {
     /// The server says that its name always shows, and there is a stand that shows it (`names`).
     pub shows: bool = false
     pub titled: bool = false
+    /// That name can be read, though the mob sneaks.
+    pub clear: bool = false
     /// It isn't grown up, or how large it is if it is a slime.
     pub child: bool = false
     pub size: u8 = 1
@@ -53,6 +55,9 @@ pub struct Store {
     pub riders: Map<i32, i32>
     /// The names of mobs that have one.
     pub names: Map<i32, String>
+    /// Those of them that sneak and have a stand, and where the player is.
+    pub faint: Set<i32>
+    pub at: (f64, f64, f64) = (0.0, 0.0, 0.0)
     pub brewing: i32 = -1
     /// The open enchanting table, and the enchantment and level it hints at for each offer, -1 for none.
     pub enchanting: i32 = -1
@@ -87,6 +92,7 @@ pub fn create() -> Store {
         entities: Map<i32, Entity>(),
         riders: Map<i32, i32>(),
         names: Map<i32, String>(),
+        faint: Set<i32>(),
         pockets: Pockets {},
         in_use: InUse {},
         bosses: LinkedMap<String, Boss>(),
