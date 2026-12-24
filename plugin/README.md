@@ -140,7 +140,7 @@ With the pack, players on 1.19.4 and newer see some mobs their game lacks as the
 ### Newer sounds
 
 On 1.9 to 26.3 the pack has newer sounds too, with Minecraft's own recordings: deepslate, copper and tuff no longer sound like stone, and a warden or a sniffer sounds like
-one. When the first player of a version comes, the server fetches from Mojang what that version lacks and makes a pack with it, in a few seconds. **Players hear them from the next
+one. When the first player of a version comes, the server fetches from Mojang what that version lacks and makes a pack with it, in half a minute or less. **Players hear them from the next
 time they join**: nobody is asked about a pack twice in one visit, or waits for this one.
 
 A player downloads the sounds once, together with the textures (up to 4 MB), and the game keeps them:
