@@ -404,9 +404,9 @@ impl Items {
         return Items { ids: ids, kinds_in: kinds_in, kinds_out: kinds_out }
     }
 
-    // Whether `protocol` sends templates and plain registry IDs (26.1) rather than slots and
-    // "holder or name" (1.21.11).
-    fn templates(protocol: i32) -> bool {
+    /// Whether `protocol` sends templates and plain registry IDs (26.1) rather than slots and
+    /// "holder or name" (1.21.11).
+    pub fn templates(protocol: i32) -> bool {
         return protocol >= 775
     }
 
@@ -2129,11 +2129,20 @@ impl Items {
     /// and the entries' IDs.
     pub fn id_set(self, r: mut Reader, w: mut Writer, of: SetOf) ! Error {
         let n = try r.varint()
-        w.varint(n)
         if n == 0 {
-            try string(mut r, mut w)
+            let name = try r.string(MAX_STRING)
+            if of == SetOf.Items {
+                if let members = self.ids.maps.value.gone.find(name) {
+                    w.varint(i32.wrap(members.len()) + 1)
+                    for id in members { w.varint(try self.ids.item(id)) }
+                    return
+                }
+            }
+            w.varint(n)
+            w.string(name, MAX_STRING)
             return
         }
+        w.varint(n)
         if n < 0 or usize.wrap(n - 1) > r.left() {
             fail "a set of {n - 1} entries with {r.left()} bytes left"
         }
