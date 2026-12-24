@@ -3,12 +3,12 @@ import { Choices, act, holdings, openBlock, shownMenu } from '../containers.js'
 import { describe } from '../items.js'
 
 // Blocks whose window many clients lack. `slots` go in, `result` comes out of slot `out`, after
-// pressing `button` where the window has a list to choose from. `min` is the oldest version whose
+// pressing `button` where the window has a list to choose from, which makes `pattern`. `min` is the oldest version whose
 // own window can do it; older ones may get a stand-in or none, and lose nothing.
 const KINDS = [
   { what: 'grindstone', menu: 'grindstone', block: 'grindstone[face=floor]', slots: [['iron_sword[enchantments={sharpness:2}]', 1]], out: 2, result: 'iron_sword', min: 47 },
-  { what: 'loom', menu: 'loom', block: 'loom', slots: [['white_banner', 1], ['red_dye', 1]], button: 20, out: 3, result: 'white_banner', min: 47 },
-  { what: 'loom with a pattern', menu: 'loom', block: 'loom', slots: [['yellow_banner', 1], ['blue_dye', 1], ['creeper_banner_pattern', 1]], button: 0, out: 3, result: 'yellow_banner', min: 47 },
+  { what: 'loom', menu: 'loom', block: 'loom', slots: [['white_banner', 1], ['red_dye', 1]], button: 20, pattern: 'diagonal_up_right', out: 3, result: 'white_banner', min: 47 },
+  { what: 'loom with a pattern', menu: 'loom', block: 'loom', slots: [['yellow_banner', 1], ['blue_dye', 1], ['creeper_banner_pattern', 1]], button: 0, pattern: 'creeper', out: 3, result: 'yellow_banner', min: 47 },
   { what: 'cartography table', menu: 'cartography_table', block: 'cartography_table', slots: ['filled_map', 'paper'], out: 2, result: 'filled_map', min: 47 }
 ]
 
@@ -19,7 +19,7 @@ export default {
     const { server, client, protocol } = ctx
     const pos = at(0, 0, 2)
     const seen = {}
-    for (const { what, menu, block, slots, button, out, result: makes, min } of KINDS) {
+    for (const { what, menu, block, slots, button, pattern, out, result: makes, min } of KINDS) {
       client.closeWindow()
       await server.order(`clear ${ctx.username}`)
       await server.setBlock(pos, 'air')
@@ -49,8 +49,15 @@ export default {
           const looks = raw => JSON.stringify(raw?.nbtData ?? null)
           if (!await ctx.until(() => looks(screen.read(result)) === looks(choice), 1500)) ctx.problem(`${what}: chose ${looks(choice)}, and the result is ${looks(screen.read(result))}`)
         } else if (button !== undefined && protocol >= min) {
-          client.write('enchant_item', { windowId: screen.id, enchantment: button })
+          // Up to 1.18.2 a pattern has its number in the game's own list, from 1, and the one of an item is chosen by itself.
+          const own = menu === 'loom' && protocol < 759
+          if (!own || slots.length < 3) client.write('enchant_item', { windowId: screen.id, enchantment: own ? button + 1 : button })
           await ctx.idle(300)
+          if (own && slots.length < 3) {
+            // Bricks have an item now, and these games still offer them without. All of the window comes again, with what was chosen before.
+            screen.write(result, null)
+            client.write('enchant_item', { windowId: screen.id, enchantment: 34 })
+          }
         }
         const made = await ctx.until(() => screen.read(result), 1500)
         if (!made && protocol >= min) ctx.problem(`${what}: no result shows`)
@@ -58,7 +65,10 @@ export default {
           await step('take the result', () => { click(result); click(screen.at(20)) })
           const got = (await server.inventory())[20]
           if (got?.name !== makes) ctx.problem(`${what}: the server has ${describe(got)} after taking the result, not ${makes}`)
-          else if (menu === 'loom' && !got.components['minecraft:banner_patterns']?.length) ctx.problem(`${what}: the banner has no pattern`)
+          else if (menu === 'loom') {
+            const on = got.components['minecraft:banner_patterns']?.map(layer => layer.pattern)
+            if (String(on) !== `minecraft:${pattern}`) ctx.problem(`${what}: the banner has ${on ?? 'no pattern'}, not ${pattern}`)
+          }
           seen[what] += `, gave ${describe(got)}`
         } else {
           client.closeWindow()
