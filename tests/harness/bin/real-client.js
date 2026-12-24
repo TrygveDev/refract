@@ -283,7 +283,8 @@ async function session ({ installed, version, kind, options = {}, scenarios, out
     const question = async () => {
       makeFolder()
       const before = gate.packs.length
-      if (late) await server.waitFor(OFFERED_LATE, 90000).catch(() => { throw new Error('the client was not offered the pack in the world') })
+      // It is there some 100 s after the join, and the scene can be at this step 15 s after that.
+      if (late) await server.waitFor(OFFERED_LATE, 180000).catch(() => { throw new Error('the client was not offered the pack in the world') })
       // Who has the server's own by then has said yes already.
       if (own) await loadsFetched(before + 1, 'the client had not loaded the pack a minute after it was offered')
       else await reply()
