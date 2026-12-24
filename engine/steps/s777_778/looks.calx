@@ -64,6 +64,8 @@ pub struct Other {
     pub waits: bool = false
     /// Whether it has said that it has this one.
     pub loaded: bool = false
+    /// Whether what it was offered is a copy it can read (`textures.joined`).
+    pub copied: bool = false
 }
 
 /// The pack of one connection.
@@ -71,6 +73,8 @@ pub struct Look {
     pub phase: Phase = Phase.Off
     /// The other packs the client has, the last one on top. A client that holds one pack has only the last one here.
     pub others: List<Other> = []
+    /// Those it dropped because it couldn't read one of them, until there is a copy it can read (`packs.read_again`).
+    pub unread: List<Other> = []
     /// What of Refract's stays hidden now.
     pub hidden: Hidden = Hidden {}
     /// Whether the player said no to Refract's.

@@ -30,8 +30,8 @@
 ///   the plugin looks which files each of them has (`textures.theirs`): what stands on one of those keeps its
 ///   usual stand-in.
 ///
-/// 1.20.3 to 1.21.8 lose all packs if they can't read what one says of its format, so in the place of such a one they get a copy they can read, from
-/// `textures.joined` too.
+/// 1.20.3 to 1.21.8 drop all packs they were offered with one whose format they can't read, so in the place of such a one they get a copy they can read, from
+/// `textures.joined` too. The first player it is made for has dropped them by then, and gets all of them once more (`read_again`).
 ///
 /// A pack nobody can read may change anything. After one of those Refract takes its look back.
 ///
@@ -68,7 +68,7 @@ import steps.s777_778.coats
 import steps.s777_778.invite
 import steps.s777_778.looks.{ItemLooks, Other, Phase}
 import steps.s777_778.store.{Store}
-import textures.joined.{Joined, mark_of}
+import textures.joined.{Joined, ONE_FORMAT, mark_of}
 import textures.looks.{How, looks_for, pack_for}
 import textures.theirs.{CHANNEL, Hidden, hear}
 import types.text.{NEW_FORM_FROM}
@@ -109,6 +109,8 @@ const DECLINED: i32 = 1
 const FAILED: i32 = 2
 const ACCEPTED: i32 = 3
 const DOWNLOADED: i32 = 4
+// It has it and can't use it, or one that came with it.
+const UNUSABLE: i32 = 6
 // The client had it, and the server took it away or offered another with the same UUID.
 const DISCARDED: i32 = 7
 
@@ -171,6 +173,12 @@ fn wonder(ctx: mut Ctx<Store>, there: bool) {
             continue
         }
         other.asked = there
+        urls.push(other.url.copy())
+    }
+    // The host can only say later that there is a copy to who is there.
+    for other in mut ctx.store.look.unread {
+        if other.asked or not there { continue }
+        other.asked = true
         urls.push(other.url.copy())
     }
     for url in urls { ctx.ask_pack(url) }
@@ -278,7 +286,7 @@ fn arrived(ctx: mut Ctx<Store>) ! Error {
     // The last to come lies on top, so the others come once more.
     for at in 0usize..ctx.store.look.others.len() {
         ctx.store.look.others[at].again = true
-        push_other(mut ctx, at)
+        push_other(mut ctx, at, none)
     }
     wonder(mut ctx, true)
 }
@@ -451,13 +459,42 @@ impl Handler<Store> for OtherPack {
 }
 
 // Offers the client the other one at `at`, or a copy it can read if there is one.
-fn push_other(ctx: mut Ctx<Store>, at: usize) {
+fn push_other(ctx: mut Ctx<Store>, at: usize, since: Joined?) {
     let other = ctx.store.look.others[at].copy()
-    if let copy = ctx.joined_pack(other.url, other.sha1) {
-        push_as(mut ctx, other, copy.url, copy.sha1)
-    } else {
-        push_as(mut ctx, other, other.url, other.sha1)
+    let copy = made_of(ctx, other, since)
+    ctx.store.look.others[at].loaded = false
+    ctx.store.look.others[at].copied = copy != none
+    if let made = copy { push_as(mut ctx, other, made.url, made.sha1) } else { push_as(mut ctx, other, other.url, other.sha1) }
+}
+
+// What the host has made of `other`. What it has said just now, in `since`, isn't among the rest yet.
+fn made_of(ctx: Ctx<Store>, other: Other, since: Joined?) -> Joined? {
+    if let made = since {
+        if made.mark == mark_of(other.url) { return some(made.copy()) }
     }
+    return ctx.joined_pack(other.url, other.sha1)
+}
+
+// Offers a client the packs it has dropped once more, when there is a copy by now of one that it couldn't read. Refract's comes before them, as ever.
+fn read_again(ctx: mut Ctx<Store>, since: Joined?) {
+    // It says what became of each, and the last word isn't in before that.
+    if ctx.store.look.phase == Phase.Offered or ctx.store.look.others.any(|other| not other.loaded) { return }
+    let dropped = ctx.store.look.unread.copy()
+    if not dropped.any(|other| not other.copied and made_of(ctx, other, since) != none) { return }
+    ctx.store.look.unread = []
+    let had = ctx.store.look.others.len()
+    var from = had
+    ctx.store.look.others.extend(dropped)
+    if ctx.store.look.phase == Phase.Off and not ctx.store.look.refused and has_one(ctx) {
+        offer(mut ctx)
+        from = 0
+    }
+    for at in from..ctx.store.look.others.len() {
+        ctx.store.look.others[at].again = at < had
+        push_other(mut ctx, at, since)
+    }
+    let there = ctx.state == State.Play
+    wonder(mut ctx, there)
 }
 
 // Offers the client the pack at `url` as the server offered `other`.
@@ -499,9 +536,10 @@ fn beside(ctx: mut Ctx<Store>, other: own Other) {
     }
     let id = other.id
     ctx.store.look.others.retain(|one| one.id != id)
+    ctx.store.look.unread.retain(|one| one.id != id)
     ctx.store.look.others.push(other)
     let last = ctx.store.look.others.len() - 1
-    push_other(mut ctx, last)
+    push_other(mut ctx, last, none)
     wonder(mut ctx, false)
 }
 
@@ -547,19 +585,14 @@ fn offer_in_place(ctx: mut Ctx<Store>, made: Joined) {
 fn made_since(ctx: mut Ctx<Store>) ! Error {
     let made = Joined { mark: try ctx.r.string(MAX_STRING), url: try ctx.r.string(MAX_STRING), sha1: try ctx.r.string(MAX_STRING) }
     ctx.joined_since(made)
-    change_over(mut ctx, some(made))
+    if ctx.words.client < SEVERAL_PACKS { change_over(mut ctx, some(made)) } else { read_again(mut ctx, some(made)) }
 }
 
 // Offers a client that has the other one alone the pack of both, if there is one by now. The player isn't asked about it, as they said yes to the
 // other one, and the server knows since then that they have its pack. One who hasn't answered yet, or is still fetching it, gets it after that.
 fn change_over(ctx: mut Ctx<Store>, since: Joined?) {
     let at = ctx.store.look.others.position(|other| other.waits and other.loaded) else return
-    let other = ctx.store.look.others[at].copy()
-    var found = ctx.joined_pack(other.url, other.sha1)
-    if let made = since {
-        if made.mark == mark_of(other.url) { found = some(made.copy()) }
-    }
-    let made = found else return
+    let made = made_of(ctx, ctx.store.look.others[at], since) else return
     ctx.store.look.others[at].waits = false
     offer_in_place(mut ctx, made)
     ctx.store.look.phase = Phase.Offered
@@ -610,9 +643,11 @@ impl Handler<Store> for PackGone {
         if try ctx.r.bool() {
             let id = try ctx.r.uuid()
             ctx.pass()
+            ctx.store.look.unread.retain(|other| other.id != id)
             without(mut ctx, id)
             return
         }
+        ctx.store.look.unread.clear()
         let gone = ctx.store.look.others.map(|other| other.id)
         ctx.store.look.others.clear()
         for id in gone {
@@ -715,7 +750,16 @@ impl Handler<Store> for Answer {
             tell_server(mut ctx, id, action)
             if action == ACCEPTED or action == DOWNLOADED { return }
             if ctx.words.client >= SEVERAL_PACKS {
+                if let at = ctx.store.look.others.position(|other| other.id == id) {
+                    if action == LOADED {
+                        ctx.store.look.others[at].loaded = true
+                    } else if action == UNUSABLE and ctx.words.client <= ONE_FORMAT {
+                        let other = ctx.store.look.others[at].copy()
+                        ctx.store.look.unread.push(other)
+                    }
+                }
                 if action != LOADED { without(mut ctx, id) }
+                read_again(mut ctx, none)
                 return
             }
             if let at = ctx.store.look.others.position(|other| other.id == id) {
@@ -726,7 +770,9 @@ impl Handler<Store> for Answer {
         }
         // Where the client holds one pack and another was offered since, that one's answer counts.
         let replaced = ctx.words.client < SEVERAL_PACKS and not ctx.store.look.others.is_empty()
-        if ctx.store.look.phase == Phase.Off or action == ACCEPTED or action == DOWNLOADED or replaced {
+        // It had this one, and gets it once more.
+        let twice = action == DISCARDED and ctx.store.look.phase == Phase.Offered
+        if ctx.store.look.phase == Phase.Off or action == ACCEPTED or action == DOWNLOADED or replaced or twice {
             return
         }
         if ctx.store.look.sounds {
@@ -743,6 +789,7 @@ impl Handler<Store> for Answer {
         if ctx.store.look.invited {
             settle(mut ctx, action)
         }
+        read_again(mut ctx, none)
     }
 }
 
