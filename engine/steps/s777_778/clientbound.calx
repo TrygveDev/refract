@@ -22,6 +22,7 @@ import steps.s777_778.shelves.{lay_out}
 import steps.s777_778.store.{Store}
 import steps.s777_778.values.{END, next, particle, recipe_display, slot_display, value}
 import textures.alike.{sent_as}
+import textures.looks.{MOB_IDS}
 import types.column.{Column}
 import types.cutting.{Cuts, item_set}
 import types.fires.{Burning}
@@ -328,7 +329,8 @@ impl Handler<Store> for SyncEntityPosition {
         try ctx.r.copy_to(mut ctx.w, 8usize)
         let head = try ctx.r.f32()
         try ctx.r.copy_to(mut ctx.w, 1usize)
-        if has_head(ctx.store.entities.get(mob) ?? -1) {
+        // The stands that show a newer mob (`likeness`) have a pose for that.
+        if (mob < MOB_IDS.0 or mob > MOB_IDS.1) and has_head(ctx.store.entities.get(mob) ?? -1) {
             var w = Writer.new()
             w.varint(mob)
             w.u8(degrees_to_angle(head))

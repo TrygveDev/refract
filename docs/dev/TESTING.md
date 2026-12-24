@@ -2104,7 +2104,9 @@ game was played on every protocol of the family. "Use" is blocks, items and wind
 the same rows (`lib/compatibility-chart.js`). Look at it about 850 and 340 pixels wide after changing how it is drawn: that is GitHub on a computer and on a phone.
 
 **What works differently** is `docs/what-differs.json`, one line for each thing a player notices: `up_to` is the newest version it goes for, `from` the oldest
-if that isn't 1.8, `how` one of `measured`, `read in code` and `its own game`, and `readme` is for the few that the short table has room for. Write `what` as part of a sentence.
+if that isn't 1.8, and `how` one of `measured`, `read in code` and `its own game`. Write `what` as part of a sentence.
+A line with `readme` instead of `what` is for the short table, which has room for a few: whole short sentences that somebody understands who has never heard of Refract. Each row says all
+that goes for it. `pack` is for 1.8, which has two rows: `off` for who has no pack, `on` for who turned it on.
 A sentence about blocks can name one and what it does, such as `"while": "touch candle"` (the words are in
 `tests/harness/lib/block-acts.js`). The script then stops when the tables no longer say so for just those versions.
 Who mends something changes or takes out its line in the same pull request and runs the script again. While the last release still has the fault, the line says so:

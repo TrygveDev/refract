@@ -413,7 +413,7 @@ fn relay(net: NetCtx, t: mut Translator, out: mut Output, dbg: mut Debug, told: 
     }
     if out.resend { textures.resend(net, CURRENT) }
     if out.sheets { sheets.ask(net, CURRENT) }
-    if out.wakes { wakes.ask(net, CURRENT) }
+    if out.wakes { wakes.ask(net, CURRENT, out.wakes_each) }
     return problems
 }
 
