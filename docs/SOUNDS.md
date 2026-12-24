@@ -438,7 +438,7 @@ what is said of 1.9 (`engine/steps/s047_107/sounds.calx`). A `*` is the same end
 | `entity.parrot` | imitate.vindicator | `entity.witch.ambient` (1.9 to 1.10.2) |
 | `entity.parrot` | imitate.warden | nothing (1.9 to 1.16.5) |
 | `entity.parrot` | step | `block.stone.*` (1.9 to 1.11.2) |
-| `entity.phantom` | ambient, death, hurt | `entity.bat.*` (1.9 to 1.12.2) |
+| `entity.phantom` | ambient, death, hurt | `entity.bat.*` (1.9 to 1.10.2); `entity.vex.*` (1.11 to 1.12.2) |
 | `entity.phantom` | bite, flap, swoop | nothing (1.9 to 1.12.2) |
 | `entity.pig` | eat | `entity.generic.*` (1.9 to 1.21.11) |
 | `entity.pig_big` | ambient, death, hurt | `entity.pig.*` (1.9 to 1.21.11) |
@@ -508,8 +508,9 @@ what is said of 1.9 (`engine/steps/s047_107/sounds.calx`). A `*` is the same end
 | `entity.wandering_trader` | ambient, death, hurt, no, yes | `entity.villager.*` (1.9 to 1.13.2) |
 | `entity.wandering_trader` | disappeared, drink_milk, reappeared | nothing (1.9 to 1.13.2) |
 | `entity.wandering_trader` | trade | `entity.villager.trading` (1.9 to 1.12.2); `entity.villager.*` (1.13 to 1.13.2) |
-| `entity.warden` | agitated, ambient, angry, attack_impact, dig, emerge, heartbeat, listening, listening_angry, nearby_close, nearby_closer, nearby_closest, roar, sniff, sonic_boom, sonic_charge | nothing (1.9 to 1.18.2) |
-| `entity.warden` | death, hurt, step | `entity.irongolem.*` (1.9 to 1.12.2); `entity.iron_golem.*` (1.13 to 1.18.2) |
+| `entity.warden` | agitated, angry, attack_impact, dig, emerge, heartbeat, listening, listening_angry, nearby_close, nearby_closer, nearby_closest, roar, sniff, sonic_boom, sonic_charge | nothing (1.9 to 1.18.2) |
+| `entity.warden` | ambient, death, hurt | `entity.endermen.*` (1.9 to 1.12.2); `entity.enderman.*` (1.13 to 1.18.2) |
+| `entity.warden` | step | `entity.irongolem.*` (1.9 to 1.12.2); `entity.iron_golem.*` (1.13 to 1.18.2) |
 | `entity.warden` | tendril_clicks | nothing (1.9 to 1.16.5) |
 | `entity.wind_charge` | wind_burst | `entity.enderdragon.flap` (1.9 to 1.12.2); `entity.ender_dragon.flap` (1.13 to 1.20.2) |
 | `entity.wolf_angry` | ambient, death, growl, hurt, pant, whine | `entity.wolf.*` (1.9 to 1.21.4) |
