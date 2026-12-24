@@ -1,0 +1,1846 @@
+{
+ "max_fps": 260,
+ "own": {
+  "raw": {
+   "assets/minecraft/models/item/red_wool.json": {
+    "textures": {
+     "all": "blocks/wool_colored_red",
+     "particle": "blocks/wool_colored_red",
+     "new": "blocks/wool_colored_lime"
+    },
+    "elements": [
+     {
+      "from": [
+       0,
+       0,
+       0
+      ],
+      "to": [
+       16,
+       16,
+       16
+      ],
+      "faces": {
+       "down": {
+        "texture": "#all",
+        "cullface": "down"
+       },
+       "up": {
+        "texture": "#all",
+        "cullface": "up"
+       },
+       "north": {
+        "texture": "#all",
+        "cullface": "north"
+       },
+       "south": {
+        "texture": "#all",
+        "cullface": "south"
+       },
+       "west": {
+        "texture": "#all",
+        "cullface": "west"
+       },
+       "east": {
+        "texture": "#all",
+        "cullface": "east"
+       }
+      }
+     },
+     {
+      "from": [
+       0,
+       0,
+       15.985
+      ],
+      "to": [
+       16,
+       16,
+       15.985
+      ],
+      "faces": {
+       "south": {
+        "texture": "#new",
+        "uv": [
+         16,
+         0,
+         0,
+         16
+        ]
+       }
+      }
+     },
+     {
+      "from": [
+       0,
+       0,
+       0.015
+      ],
+      "to": [
+       16,
+       16,
+       0.015
+      ],
+      "faces": {
+       "north": {
+        "texture": "#new",
+        "uv": [
+         0,
+         0,
+         16,
+         16
+        ]
+       }
+      }
+     },
+     {
+      "from": [
+       0.005,
+       0.05,
+       0.015
+      ],
+      "to": [
+       15.985,
+       15.97,
+       0.015
+      ],
+      "faces": {
+       "north": {
+        "texture": "#new",
+        "uv": [
+         0.015,
+         0.03,
+         15.995,
+         15.95
+        ]
+       }
+      }
+     },
+     {
+      "from": [
+       0.06,
+       0.01,
+       0.015
+      ],
+      "to": [
+       15.9,
+       15.97,
+       0.015
+      ],
+      "faces": {
+       "north": {
+        "texture": "#new",
+        "uv": [
+         0.1,
+         0.03,
+         15.94,
+         15.99
+        ]
+       }
+      }
+     },
+     {
+      "from": [
+       0.045,
+       0.09,
+       0.015
+      ],
+      "to": [
+       15.985,
+       15.85,
+       0.015
+      ],
+      "faces": {
+       "north": {
+        "texture": "#new",
+        "uv": [
+         0.015,
+         0.15,
+         15.955,
+         15.91
+        ]
+       }
+      }
+     },
+     {
+      "from": [
+       0.2,
+       0.06,
+       0.015
+      ],
+      "to": [
+       15.88,
+       15.98,
+       0.015
+      ],
+      "faces": {
+       "north": {
+        "texture": "#new",
+        "uv": [
+         0.12,
+         0.02,
+         15.8,
+         15.94
+        ]
+       }
+      }
+     },
+     {
+      "from": [
+       0.025,
+       0.25,
+       0.015
+      ],
+      "to": [
+       15.925,
+       15.85,
+       0.015
+      ],
+      "faces": {
+       "north": {
+        "texture": "#new",
+        "uv": [
+         0.075,
+         0.15,
+         15.975,
+         15.75
+        ]
+       }
+      }
+     },
+     {
+      "from": [
+       0.18,
+       0.03,
+       0.015
+      ],
+      "to": [
+       15.7,
+       15.91,
+       0.015
+      ],
+      "faces": {
+       "north": {
+        "texture": "#new",
+        "uv": [
+         0.3,
+         0.09,
+         15.82,
+         15.97
+        ]
+       }
+      }
+     },
+     {
+      "from": [
+       0.105,
+       0.21,
+       0.015
+      ],
+      "to": [
+       15.965,
+       15.65,
+       0.015
+      ],
+      "faces": {
+       "north": {
+        "texture": "#new",
+        "uv": [
+         0.035,
+         0.35,
+         15.895,
+         15.79
+        ]
+       }
+      }
+     }
+    ],
+    "display": {
+     "thirdperson": {
+      "rotation": [
+       10,
+       -45,
+       170
+      ],
+      "translation": [
+       0,
+       1.5,
+       -2.75
+      ],
+      "scale": [
+       0.375,
+       0.375,
+       0.375
+      ]
+     },
+     "head": {
+      "rotation": [
+       0,
+       0,
+       0
+      ],
+      "translation": [
+       0,
+       -12.6,
+       11.425097
+      ],
+      "scale": [
+       2.287543,
+       2.287543,
+       0.000045714285714285716
+      ]
+     }
+    }
+   },
+   "assets/minecraft/models/item/orange_wool.json": {
+    "textures": {
+     "all": "blocks/wool_colored_orange",
+     "particle": "blocks/wool_colored_orange",
+     "new": "blocks/wool_colored_lime"
+    },
+    "elements": [
+     {
+      "from": [
+       0,
+       0,
+       0
+      ],
+      "to": [
+       16,
+       16,
+       16
+      ],
+      "faces": {
+       "down": {
+        "texture": "#all",
+        "cullface": "down"
+       },
+       "up": {
+        "texture": "#all",
+        "cullface": "up"
+       },
+       "north": {
+        "texture": "#all",
+        "cullface": "north"
+       },
+       "south": {
+        "texture": "#all",
+        "cullface": "south"
+       },
+       "west": {
+        "texture": "#all",
+        "cullface": "west"
+       },
+       "east": {
+        "texture": "#all",
+        "cullface": "east"
+       }
+      }
+     },
+     {
+      "from": [
+       0,
+       0,
+       15.985
+      ],
+      "to": [
+       16,
+       16,
+       15.985
+      ],
+      "faces": {
+       "south": {
+        "texture": "#new",
+        "uv": [
+         16,
+         0,
+         0,
+         16
+        ]
+       }
+      }
+     },
+     {
+      "from": [
+       0,
+       0,
+       0.015
+      ],
+      "to": [
+       16,
+       16,
+       0.015
+      ],
+      "faces": {
+       "north": {
+        "texture": "#new",
+        "uv": [
+         0,
+         0,
+         16,
+         16
+        ]
+       }
+      }
+     },
+     {
+      "from": [
+       0.005,
+       0.05,
+       0.015
+      ],
+      "to": [
+       15.985,
+       15.97,
+       0.015
+      ],
+      "faces": {
+       "north": {
+        "texture": "#new",
+        "uv": [
+         0.015,
+         0.03,
+         15.995,
+         15.95
+        ]
+       }
+      }
+     },
+     {
+      "from": [
+       0.06,
+       0.01,
+       0.015
+      ],
+      "to": [
+       15.9,
+       15.97,
+       0.015
+      ],
+      "faces": {
+       "north": {
+        "texture": "#new",
+        "uv": [
+         0.1,
+         0.03,
+         15.94,
+         15.99
+        ]
+       }
+      }
+     },
+     {
+      "from": [
+       0.045,
+       0.09,
+       0.015
+      ],
+      "to": [
+       15.985,
+       15.85,
+       0.015
+      ],
+      "faces": {
+       "north": {
+        "texture": "#new",
+        "uv": [
+         0.015,
+         0.15,
+         15.955,
+         15.91
+        ]
+       }
+      }
+     },
+     {
+      "from": [
+       0.2,
+       0.06,
+       0.015
+      ],
+      "to": [
+       15.88,
+       15.98,
+       0.015
+      ],
+      "faces": {
+       "north": {
+        "texture": "#new",
+        "uv": [
+         0.12,
+         0.02,
+         15.8,
+         15.94
+        ]
+       }
+      }
+     },
+     {
+      "from": [
+       0.025,
+       0.25,
+       0.015
+      ],
+      "to": [
+       15.925,
+       15.85,
+       0.015
+      ],
+      "faces": {
+       "north": {
+        "texture": "#new",
+        "uv": [
+         0.075,
+         0.15,
+         15.975,
+         15.75
+        ]
+       }
+      }
+     },
+     {
+      "from": [
+       0.18,
+       0.03,
+       0.015
+      ],
+      "to": [
+       15.7,
+       15.91,
+       0.015
+      ],
+      "faces": {
+       "north": {
+        "texture": "#new",
+        "uv": [
+         0.3,
+         0.09,
+         15.82,
+         15.97
+        ]
+       }
+      }
+     },
+     {
+      "from": [
+       0.105,
+       0.21,
+       0.015
+      ],
+      "to": [
+       15.965,
+       15.65,
+       0.015
+      ],
+      "faces": {
+       "north": {
+        "texture": "#new",
+        "uv": [
+         0.035,
+         0.35,
+         15.895,
+         15.79
+        ]
+       }
+      }
+     }
+    ],
+    "display": {
+     "thirdperson": {
+      "rotation": [
+       10,
+       -45,
+       170
+      ],
+      "translation": [
+       0,
+       1.5,
+       -2.75
+      ],
+      "scale": [
+       0.375,
+       0.375,
+       0.375
+      ]
+     },
+     "head": {
+      "rotation": [
+       0,
+       0,
+       0
+      ],
+      "translation": [
+       0,
+       -11.771429,
+       15.081554
+      ],
+      "scale": [
+       2.287543,
+       2.287543,
+       0.000045714285714285716
+      ]
+     }
+    }
+   },
+   "assets/minecraft/models/item/yellow_wool.json": {
+    "textures": {
+     "all": "blocks/wool_colored_yellow",
+     "particle": "blocks/wool_colored_yellow",
+     "new": "blocks/wool_colored_lime"
+    },
+    "elements": [
+     {
+      "from": [
+       0,
+       0,
+       0
+      ],
+      "to": [
+       16,
+       16,
+       16
+      ],
+      "faces": {
+       "down": {
+        "texture": "#all",
+        "cullface": "down"
+       },
+       "up": {
+        "texture": "#all",
+        "cullface": "up"
+       },
+       "north": {
+        "texture": "#all",
+        "cullface": "north"
+       },
+       "south": {
+        "texture": "#all",
+        "cullface": "south"
+       },
+       "west": {
+        "texture": "#all",
+        "cullface": "west"
+       },
+       "east": {
+        "texture": "#all",
+        "cullface": "east"
+       }
+      }
+     },
+     {
+      "from": [
+       0,
+       0,
+       15.985
+      ],
+      "to": [
+       16,
+       16,
+       15.985
+      ],
+      "faces": {
+       "south": {
+        "texture": "#new",
+        "uv": [
+         16,
+         0,
+         0,
+         16
+        ]
+       }
+      }
+     },
+     {
+      "from": [
+       0,
+       0,
+       0.015
+      ],
+      "to": [
+       16,
+       16,
+       0.015
+      ],
+      "faces": {
+       "north": {
+        "texture": "#new",
+        "uv": [
+         0,
+         0,
+         16,
+         16
+        ]
+       }
+      }
+     },
+     {
+      "from": [
+       0.005,
+       0.05,
+       0.015
+      ],
+      "to": [
+       15.985,
+       15.97,
+       0.015
+      ],
+      "faces": {
+       "north": {
+        "texture": "#new",
+        "uv": [
+         0.015,
+         0.03,
+         15.995,
+         15.95
+        ]
+       }
+      }
+     },
+     {
+      "from": [
+       0.06,
+       0.01,
+       0.015
+      ],
+      "to": [
+       15.9,
+       15.97,
+       0.015
+      ],
+      "faces": {
+       "north": {
+        "texture": "#new",
+        "uv": [
+         0.1,
+         0.03,
+         15.94,
+         15.99
+        ]
+       }
+      }
+     },
+     {
+      "from": [
+       0.045,
+       0.09,
+       0.015
+      ],
+      "to": [
+       15.985,
+       15.85,
+       0.015
+      ],
+      "faces": {
+       "north": {
+        "texture": "#new",
+        "uv": [
+         0.015,
+         0.15,
+         15.955,
+         15.91
+        ]
+       }
+      }
+     },
+     {
+      "from": [
+       0.2,
+       0.06,
+       0.015
+      ],
+      "to": [
+       15.88,
+       15.98,
+       0.015
+      ],
+      "faces": {
+       "north": {
+        "texture": "#new",
+        "uv": [
+         0.12,
+         0.02,
+         15.8,
+         15.94
+        ]
+       }
+      }
+     },
+     {
+      "from": [
+       0.025,
+       0.25,
+       0.015
+      ],
+      "to": [
+       15.925,
+       15.85,
+       0.015
+      ],
+      "faces": {
+       "north": {
+        "texture": "#new",
+        "uv": [
+         0.075,
+         0.15,
+         15.975,
+         15.75
+        ]
+       }
+      }
+     },
+     {
+      "from": [
+       0.18,
+       0.03,
+       0.015
+      ],
+      "to": [
+       15.7,
+       15.91,
+       0.015
+      ],
+      "faces": {
+       "north": {
+        "texture": "#new",
+        "uv": [
+         0.3,
+         0.09,
+         15.82,
+         15.97
+        ]
+       }
+      }
+     },
+     {
+      "from": [
+       0.105,
+       0.21,
+       0.015
+      ],
+      "to": [
+       15.965,
+       15.65,
+       0.015
+      ],
+      "faces": {
+       "north": {
+        "texture": "#new",
+        "uv": [
+         0.035,
+         0.35,
+         15.895,
+         15.79
+        ]
+       }
+      }
+     }
+    ],
+    "display": {
+     "thirdperson": {
+      "rotation": [
+       10,
+       -45,
+       170
+      ],
+      "translation": [
+       0,
+       1.5,
+       -2.75
+      ],
+      "scale": [
+       0.375,
+       0.375,
+       0.375
+      ]
+     },
+     "head": {
+      "rotation": [
+       0,
+       0,
+       0
+      ],
+      "translation": [
+       0,
+       -11.771429,
+       11.425097
+      ],
+      "scale": [
+       2.287543,
+       2.287543,
+       0.000045714285714285716
+      ]
+     }
+    }
+   },
+   "assets/minecraft/models/item/purple_wool.json": {
+    "textures": {
+     "all": "blocks/wool_colored_purple",
+     "particle": "blocks/wool_colored_purple",
+     "new": "blocks/furnace_front_off"
+    },
+    "elements": [
+     {
+      "from": [
+       0,
+       0,
+       0
+      ],
+      "to": [
+       16,
+       16,
+       16
+      ],
+      "faces": {
+       "down": {
+        "texture": "#all",
+        "cullface": "down"
+       },
+       "up": {
+        "texture": "#all",
+        "cullface": "up"
+       },
+       "north": {
+        "texture": "#all",
+        "cullface": "north"
+       },
+       "south": {
+        "texture": "#all",
+        "cullface": "south"
+       },
+       "west": {
+        "texture": "#all",
+        "cullface": "west"
+       },
+       "east": {
+        "texture": "#all",
+        "cullface": "east"
+       }
+      }
+     },
+     {
+      "from": [
+       0,
+       0,
+       15.985
+      ],
+      "to": [
+       16,
+       16,
+       15.985
+      ],
+      "faces": {
+       "south": {
+        "texture": "#new",
+        "uv": [
+         16,
+         0,
+         0,
+         16
+        ]
+       }
+      }
+     },
+     {
+      "from": [
+       0,
+       0,
+       0.015
+      ],
+      "to": [
+       16,
+       16,
+       0.015
+      ],
+      "faces": {
+       "north": {
+        "texture": "#new",
+        "uv": [
+         0,
+         0,
+         16,
+         16
+        ]
+       }
+      }
+     },
+     {
+      "from": [
+       0.005,
+       0.05,
+       0.015
+      ],
+      "to": [
+       15.985,
+       15.97,
+       0.015
+      ],
+      "faces": {
+       "north": {
+        "texture": "#new",
+        "uv": [
+         0.015,
+         0.03,
+         15.995,
+         15.95
+        ]
+       }
+      }
+     },
+     {
+      "from": [
+       0.06,
+       0.01,
+       0.015
+      ],
+      "to": [
+       15.9,
+       15.97,
+       0.015
+      ],
+      "faces": {
+       "north": {
+        "texture": "#new",
+        "uv": [
+         0.1,
+         0.03,
+         15.94,
+         15.99
+        ]
+       }
+      }
+     },
+     {
+      "from": [
+       0.045,
+       0.09,
+       0.015
+      ],
+      "to": [
+       15.985,
+       15.85,
+       0.015
+      ],
+      "faces": {
+       "north": {
+        "texture": "#new",
+        "uv": [
+         0.015,
+         0.15,
+         15.955,
+         15.91
+        ]
+       }
+      }
+     },
+     {
+      "from": [
+       0.2,
+       0.06,
+       0.015
+      ],
+      "to": [
+       15.88,
+       15.98,
+       0.015
+      ],
+      "faces": {
+       "north": {
+        "texture": "#new",
+        "uv": [
+         0.12,
+         0.02,
+         15.8,
+         15.94
+        ]
+       }
+      }
+     },
+     {
+      "from": [
+       0.025,
+       0.25,
+       0.015
+      ],
+      "to": [
+       15.925,
+       15.85,
+       0.015
+      ],
+      "faces": {
+       "north": {
+        "texture": "#new",
+        "uv": [
+         0.075,
+         0.15,
+         15.975,
+         15.75
+        ]
+       }
+      }
+     },
+     {
+      "from": [
+       0.18,
+       0.03,
+       0.015
+      ],
+      "to": [
+       15.7,
+       15.91,
+       0.015
+      ],
+      "faces": {
+       "north": {
+        "texture": "#new",
+        "uv": [
+         0.3,
+         0.09,
+         15.82,
+         15.97
+        ]
+       }
+      }
+     },
+     {
+      "from": [
+       0.105,
+       0.21,
+       0.015
+      ],
+      "to": [
+       15.965,
+       15.65,
+       0.015
+      ],
+      "faces": {
+       "north": {
+        "texture": "#new",
+        "uv": [
+         0.035,
+         0.35,
+         15.895,
+         15.79
+        ]
+       }
+      }
+     }
+    ],
+    "display": {
+     "thirdperson": {
+      "rotation": [
+       10,
+       -45,
+       170
+      ],
+      "translation": [
+       0,
+       1.5,
+       -2.75
+      ],
+      "scale": [
+       0.375,
+       0.375,
+       0.375
+      ]
+     },
+     "head": {
+      "rotation": [
+       0,
+       0,
+       0
+      ],
+      "translation": [
+       0,
+       -12.6,
+       11.425097
+      ],
+      "scale": [
+       2.287543,
+       2.287543,
+       0.000045714285714285716
+      ]
+     }
+    }
+   },
+   "assets/minecraft/models/item/magenta_wool.json": {
+    "textures": {
+     "all": "blocks/wool_colored_magenta",
+     "particle": "blocks/wool_colored_magenta",
+     "new": "blocks/furnace_front_off"
+    },
+    "elements": [
+     {
+      "from": [
+       0,
+       0,
+       0
+      ],
+      "to": [
+       16,
+       16,
+       16
+      ],
+      "faces": {
+       "down": {
+        "texture": "#all",
+        "cullface": "down"
+       },
+       "up": {
+        "texture": "#all",
+        "cullface": "up"
+       },
+       "north": {
+        "texture": "#all",
+        "cullface": "north"
+       },
+       "south": {
+        "texture": "#all",
+        "cullface": "south"
+       },
+       "west": {
+        "texture": "#all",
+        "cullface": "west"
+       },
+       "east": {
+        "texture": "#all",
+        "cullface": "east"
+       }
+      }
+     },
+     {
+      "from": [
+       0,
+       0,
+       15.985
+      ],
+      "to": [
+       16,
+       16,
+       15.985
+      ],
+      "faces": {
+       "south": {
+        "texture": "#new",
+        "uv": [
+         16,
+         0,
+         0,
+         16
+        ]
+       }
+      }
+     },
+     {
+      "from": [
+       0,
+       0,
+       0.015
+      ],
+      "to": [
+       16,
+       16,
+       0.015
+      ],
+      "faces": {
+       "north": {
+        "texture": "#new",
+        "uv": [
+         0,
+         0,
+         16,
+         16
+        ]
+       }
+      }
+     },
+     {
+      "from": [
+       0.005,
+       0.05,
+       0.015
+      ],
+      "to": [
+       15.985,
+       15.97,
+       0.015
+      ],
+      "faces": {
+       "north": {
+        "texture": "#new",
+        "uv": [
+         0.015,
+         0.03,
+         15.995,
+         15.95
+        ]
+       }
+      }
+     },
+     {
+      "from": [
+       0.06,
+       0.01,
+       0.015
+      ],
+      "to": [
+       15.9,
+       15.97,
+       0.015
+      ],
+      "faces": {
+       "north": {
+        "texture": "#new",
+        "uv": [
+         0.1,
+         0.03,
+         15.94,
+         15.99
+        ]
+       }
+      }
+     },
+     {
+      "from": [
+       0.045,
+       0.09,
+       0.015
+      ],
+      "to": [
+       15.985,
+       15.85,
+       0.015
+      ],
+      "faces": {
+       "north": {
+        "texture": "#new",
+        "uv": [
+         0.015,
+         0.15,
+         15.955,
+         15.91
+        ]
+       }
+      }
+     },
+     {
+      "from": [
+       0.2,
+       0.06,
+       0.015
+      ],
+      "to": [
+       15.88,
+       15.98,
+       0.015
+      ],
+      "faces": {
+       "north": {
+        "texture": "#new",
+        "uv": [
+         0.12,
+         0.02,
+         15.8,
+         15.94
+        ]
+       }
+      }
+     },
+     {
+      "from": [
+       0.025,
+       0.25,
+       0.015
+      ],
+      "to": [
+       15.925,
+       15.85,
+       0.015
+      ],
+      "faces": {
+       "north": {
+        "texture": "#new",
+        "uv": [
+         0.075,
+         0.15,
+         15.975,
+         15.75
+        ]
+       }
+      }
+     },
+     {
+      "from": [
+       0.18,
+       0.03,
+       0.015
+      ],
+      "to": [
+       15.7,
+       15.91,
+       0.015
+      ],
+      "faces": {
+       "north": {
+        "texture": "#new",
+        "uv": [
+         0.3,
+         0.09,
+         15.82,
+         15.97
+        ]
+       }
+      }
+     },
+     {
+      "from": [
+       0.105,
+       0.21,
+       0.015
+      ],
+      "to": [
+       15.965,
+       15.65,
+       0.015
+      ],
+      "faces": {
+       "north": {
+        "texture": "#new",
+        "uv": [
+         0.035,
+         0.35,
+         15.895,
+         15.79
+        ]
+       }
+      }
+     }
+    ],
+    "display": {
+     "thirdperson": {
+      "rotation": [
+       10,
+       -45,
+       170
+      ],
+      "translation": [
+       0,
+       1.5,
+       -2.75
+      ],
+      "scale": [
+       0.375,
+       0.375,
+       0.375
+      ]
+     },
+     "head": {
+      "rotation": [
+       0,
+       0,
+       0
+      ],
+      "translation": [
+       0,
+       -11.771429,
+       15.081554
+      ],
+      "scale": [
+       2.287543,
+       2.287543,
+       0.000045714285714285716
+      ]
+     }
+    }
+   }
+  }
+ },
+ "commands": [
+  "gamerule spawn_mobs false",
+  "gamerule advance_time false",
+  "time set 6000",
+  "kill @e[type=!player]",
+  "fill -8 -61 0 -1 -61 15 minecraft:blue_wool",
+  "fill 0 -61 0 7 -61 15 minecraft:lime_wool",
+  "fill -8 -60 16 -1 -57 16 minecraft:blue_wool",
+  "fill 0 -60 16 7 -57 16 minecraft:lime_wool",
+  "fill -8 -56 0 -1 -56 15 minecraft:blue_wool",
+  "fill 0 -56 0 7 -56 15 minecraft:lime_wool",
+  "fill -9 -60 0 -9 -57 15 minecraft:blue_wool",
+  "fill 8 -60 0 8 -57 15 minecraft:lime_wool",
+  "summon armor_stand -7.5 -59.75 15.375 {Invisible:1b,NoGravity:1b,Marker:1b,Small:1b,Rotation:[180f,0f],Tags:[\"f0\"],Pose:{Head:[0f,0f,0f]},equipment:{head:{id:\"minecraft:red_wool\"}}}",
+  "execute at @e[tag=f0] run summon armor_stand ~1 ~ ~ {Invisible:1b,NoGravity:1b,Marker:1b,Small:1b,Rotation:[180f,0f],Tags:[\"f0\"],Pose:{Head:[0f,0f,0f]},equipment:{head:{id:\"minecraft:red_wool\"}}}",
+  "execute at @e[tag=f0] run summon armor_stand ~2 ~ ~ {Invisible:1b,NoGravity:1b,Marker:1b,Small:1b,Rotation:[180f,0f],Tags:[\"f0\"],Pose:{Head:[0f,0f,0f]},equipment:{head:{id:\"minecraft:red_wool\"}}}",
+  "execute at @e[tag=f0] run summon armor_stand ~4 ~ ~ {Invisible:1b,NoGravity:1b,Marker:1b,Small:1b,Rotation:[180f,0f],Tags:[\"f0\"],Pose:{Head:[0f,0f,0f]},equipment:{head:{id:\"minecraft:red_wool\"}}}",
+  "execute at @e[tag=f0] run summon armor_stand ~ ~1 ~ {Invisible:1b,NoGravity:1b,Marker:1b,Small:1b,Rotation:[180f,0f],Tags:[\"f0\"],Pose:{Head:[0f,0f,0f]},equipment:{head:{id:\"minecraft:red_wool\"}}}",
+  "execute at @e[tag=f0] run summon armor_stand ~ ~2 ~ {Invisible:1b,NoGravity:1b,Marker:1b,Small:1b,Rotation:[180f,0f],Tags:[\"f0\"],Pose:{Head:[0f,0f,0f]},equipment:{head:{id:\"minecraft:red_wool\"}}}",
+  "summon armor_stand -7.5 -59.9375 0.96875 {Invisible:1b,NoGravity:1b,Marker:1b,Small:1b,Rotation:[180f,0f],Tags:[\"f1\"],Pose:{Head:[-90f,0f,0f]},equipment:{head:{id:\"minecraft:orange_wool\"}}}",
+  "execute at @e[tag=f1] run summon armor_stand ~1 ~ ~ {Invisible:1b,NoGravity:1b,Marker:1b,Small:1b,Rotation:[180f,0f],Tags:[\"f1\"],Pose:{Head:[-90f,0f,0f]},equipment:{head:{id:\"minecraft:orange_wool\"}}}",
+  "execute at @e[tag=f1] run summon armor_stand ~2 ~ ~ {Invisible:1b,NoGravity:1b,Marker:1b,Small:1b,Rotation:[180f,0f],Tags:[\"f1\"],Pose:{Head:[-90f,0f,0f]},equipment:{head:{id:\"minecraft:orange_wool\"}}}",
+  "execute at @e[tag=f1] run summon armor_stand ~4 ~ ~ {Invisible:1b,NoGravity:1b,Marker:1b,Small:1b,Rotation:[180f,0f],Tags:[\"f1\"],Pose:{Head:[-90f,0f,0f]},equipment:{head:{id:\"minecraft:orange_wool\"}}}",
+  "execute at @e[tag=f1] run summon armor_stand ~ ~ ~1 {Invisible:1b,NoGravity:1b,Marker:1b,Small:1b,Rotation:[180f,0f],Tags:[\"f1\"],Pose:{Head:[-90f,0f,0f]},equipment:{head:{id:\"minecraft:orange_wool\"}}}",
+  "execute at @e[tag=f1] run summon armor_stand ~ ~ ~2 {Invisible:1b,NoGravity:1b,Marker:1b,Small:1b,Rotation:[180f,0f],Tags:[\"f1\"],Pose:{Head:[-90f,0f,0f]},equipment:{head:{id:\"minecraft:orange_wool\"}}}",
+  "execute at @e[tag=f1] run summon armor_stand ~ ~ ~4 {Invisible:1b,NoGravity:1b,Marker:1b,Small:1b,Rotation:[180f,0f],Tags:[\"f1\"],Pose:{Head:[-90f,0f,0f]},equipment:{head:{id:\"minecraft:orange_wool\"}}}",
+  "execute at @e[tag=f1] run summon armor_stand ~ ~ ~8 {Invisible:1b,NoGravity:1b,Marker:1b,Small:1b,Rotation:[180f,0f],Tags:[\"f1\"],Pose:{Head:[-90f,0f,0f]},equipment:{head:{id:\"minecraft:orange_wool\"}}}",
+  "summon armor_stand -7.5 -57.40625 0.03125 {Invisible:1b,NoGravity:1b,Marker:1b,Small:1b,Rotation:[180f,0f],Tags:[\"f2\"],Pose:{Head:[90f,0f,0f]},equipment:{head:{id:\"minecraft:yellow_wool\"}}}",
+  "execute at @e[tag=f2] run summon armor_stand ~1 ~ ~ {Invisible:1b,NoGravity:1b,Marker:1b,Small:1b,Rotation:[180f,0f],Tags:[\"f2\"],Pose:{Head:[90f,0f,0f]},equipment:{head:{id:\"minecraft:yellow_wool\"}}}",
+  "execute at @e[tag=f2] run summon armor_stand ~2 ~ ~ {Invisible:1b,NoGravity:1b,Marker:1b,Small:1b,Rotation:[180f,0f],Tags:[\"f2\"],Pose:{Head:[90f,0f,0f]},equipment:{head:{id:\"minecraft:yellow_wool\"}}}",
+  "execute at @e[tag=f2] run summon armor_stand ~4 ~ ~ {Invisible:1b,NoGravity:1b,Marker:1b,Small:1b,Rotation:[180f,0f],Tags:[\"f2\"],Pose:{Head:[90f,0f,0f]},equipment:{head:{id:\"minecraft:yellow_wool\"}}}",
+  "execute at @e[tag=f2] run summon armor_stand ~ ~ ~1 {Invisible:1b,NoGravity:1b,Marker:1b,Small:1b,Rotation:[180f,0f],Tags:[\"f2\"],Pose:{Head:[90f,0f,0f]},equipment:{head:{id:\"minecraft:yellow_wool\"}}}",
+  "execute at @e[tag=f2] run summon armor_stand ~ ~ ~2 {Invisible:1b,NoGravity:1b,Marker:1b,Small:1b,Rotation:[180f,0f],Tags:[\"f2\"],Pose:{Head:[90f,0f,0f]},equipment:{head:{id:\"minecraft:yellow_wool\"}}}",
+  "execute at @e[tag=f2] run summon armor_stand ~ ~ ~4 {Invisible:1b,NoGravity:1b,Marker:1b,Small:1b,Rotation:[180f,0f],Tags:[\"f2\"],Pose:{Head:[90f,0f,0f]},equipment:{head:{id:\"minecraft:yellow_wool\"}}}",
+  "execute at @e[tag=f2] run summon armor_stand ~ ~ ~8 {Invisible:1b,NoGravity:1b,Marker:1b,Small:1b,Rotation:[180f,0f],Tags:[\"f2\"],Pose:{Head:[90f,0f,0f]},equipment:{head:{id:\"minecraft:yellow_wool\"}}}",
+  "summon armor_stand -7.375 -59.75 0.5 {Invisible:1b,NoGravity:1b,Marker:1b,Small:1b,Rotation:[270f,0f],Tags:[\"f3\"],Pose:{Head:[0f,0f,0f]},equipment:{head:{id:\"minecraft:red_wool\"}}}",
+  "execute at @e[tag=f3] run summon armor_stand ~ ~ ~1 {Invisible:1b,NoGravity:1b,Marker:1b,Small:1b,Rotation:[270f,0f],Tags:[\"f3\"],Pose:{Head:[0f,0f,0f]},equipment:{head:{id:\"minecraft:red_wool\"}}}",
+  "execute at @e[tag=f3] run summon armor_stand ~ ~ ~2 {Invisible:1b,NoGravity:1b,Marker:1b,Small:1b,Rotation:[270f,0f],Tags:[\"f3\"],Pose:{Head:[0f,0f,0f]},equipment:{head:{id:\"minecraft:red_wool\"}}}",
+  "execute at @e[tag=f3] run summon armor_stand ~ ~ ~4 {Invisible:1b,NoGravity:1b,Marker:1b,Small:1b,Rotation:[270f,0f],Tags:[\"f3\"],Pose:{Head:[0f,0f,0f]},equipment:{head:{id:\"minecraft:red_wool\"}}}",
+  "execute at @e[tag=f3] run summon armor_stand ~ ~ ~8 {Invisible:1b,NoGravity:1b,Marker:1b,Small:1b,Rotation:[270f,0f],Tags:[\"f3\"],Pose:{Head:[0f,0f,0f]},equipment:{head:{id:\"minecraft:red_wool\"}}}",
+  "execute at @e[tag=f3] run summon armor_stand ~ ~1 ~ {Invisible:1b,NoGravity:1b,Marker:1b,Small:1b,Rotation:[270f,0f],Tags:[\"f3\"],Pose:{Head:[0f,0f,0f]},equipment:{head:{id:\"minecraft:red_wool\"}}}",
+  "execute at @e[tag=f3] run summon armor_stand ~ ~2 ~ {Invisible:1b,NoGravity:1b,Marker:1b,Small:1b,Rotation:[270f,0f],Tags:[\"f3\"],Pose:{Head:[0f,0f,0f]},equipment:{head:{id:\"minecraft:red_wool\"}}}",
+  "fill -24 -60 16 -17 -53 16 minecraft:blue_wool",
+  "fill 16 -60 16 23 -53 16 minecraft:blue_wool",
+  "summon armor_stand -23.5 -59.75 15.375 {Invisible:1b,NoGravity:1b,Marker:1b,Small:1b,Rotation:[180f,0f],Tags:[\"f4\"],Pose:{Head:[0f,0f,0f]},equipment:{head:{id:\"minecraft:red_wool\"}}}",
+  "execute at @e[tag=f4] run summon armor_stand ~1 ~ ~ {Invisible:1b,NoGravity:1b,Marker:1b,Small:1b,Rotation:[180f,0f],Tags:[\"f4\"],Pose:{Head:[0f,0f,0f]},equipment:{head:{id:\"minecraft:red_wool\"}}}",
+  "execute at @e[tag=f4] run summon armor_stand ~2 ~ ~ {Invisible:1b,NoGravity:1b,Marker:1b,Small:1b,Rotation:[180f,0f],Tags:[\"f4\"],Pose:{Head:[0f,0f,0f]},equipment:{head:{id:\"minecraft:red_wool\"}}}",
+  "execute at @e[tag=f4] run summon armor_stand ~4 ~ ~ {Invisible:1b,NoGravity:1b,Marker:1b,Small:1b,Rotation:[180f,0f],Tags:[\"f4\"],Pose:{Head:[0f,0f,0f]},equipment:{head:{id:\"minecraft:red_wool\"}}}",
+  "execute at @e[tag=f4] run summon armor_stand ~ ~1 ~ {Invisible:1b,NoGravity:1b,Marker:1b,Small:1b,Rotation:[180f,0f],Tags:[\"f4\"],Pose:{Head:[0f,0f,0f]},equipment:{head:{id:\"minecraft:red_wool\"}}}",
+  "execute at @e[tag=f4] run summon armor_stand ~ ~2 ~ {Invisible:1b,NoGravity:1b,Marker:1b,Small:1b,Rotation:[180f,0f],Tags:[\"f4\"],Pose:{Head:[0f,0f,0f]},equipment:{head:{id:\"minecraft:red_wool\"}}}",
+  "execute at @e[tag=f4] run summon armor_stand ~ ~4 ~ {Invisible:1b,NoGravity:1b,Marker:1b,Small:1b,Rotation:[180f,0f],Tags:[\"f4\"],Pose:{Head:[0f,0f,0f]},equipment:{head:{id:\"minecraft:red_wool\"}}}",
+  "summon armor_stand 16.5 -59.75 15.375 {Invisible:1b,NoGravity:1b,Marker:1b,Small:1b,Rotation:[180f,0f],Tags:[\"f5\"],Pose:{Head:[-0.195f,0f,0f]},equipment:{head:{id:\"minecraft:red_wool\"}}}",
+  "execute at @e[tag=f5] run summon armor_stand ~1 ~ ~ {Invisible:1b,NoGravity:1b,Marker:1b,Small:1b,Rotation:[180f,0f],Tags:[\"f5\"],Pose:{Head:[-0.195f,0f,0f]},equipment:{head:{id:\"minecraft:red_wool\"}}}",
+  "execute at @e[tag=f5] run summon armor_stand ~2 ~ ~ {Invisible:1b,NoGravity:1b,Marker:1b,Small:1b,Rotation:[180f,0f],Tags:[\"f5\"],Pose:{Head:[-0.195f,0f,0f]},equipment:{head:{id:\"minecraft:red_wool\"}}}",
+  "execute at @e[tag=f5] run summon armor_stand ~4 ~ ~ {Invisible:1b,NoGravity:1b,Marker:1b,Small:1b,Rotation:[180f,0f],Tags:[\"f5\"],Pose:{Head:[-0.195f,0f,0f]},equipment:{head:{id:\"minecraft:red_wool\"}}}",
+  "execute at @e[tag=f5] run summon armor_stand ~ ~1 ~ {Invisible:1b,NoGravity:1b,Marker:1b,Small:1b,Rotation:[180f,0f],Tags:[\"f5\"],Pose:{Head:[-0.195f,0f,0f]},equipment:{head:{id:\"minecraft:red_wool\"}}}",
+  "execute at @e[tag=f5] run summon armor_stand ~ ~2 ~ {Invisible:1b,NoGravity:1b,Marker:1b,Small:1b,Rotation:[180f,0f],Tags:[\"f5\"],Pose:{Head:[-0.195f,0f,0f]},equipment:{head:{id:\"minecraft:red_wool\"}}}",
+  "execute at @e[tag=f5] run summon armor_stand ~ ~4 ~ {Invisible:1b,NoGravity:1b,Marker:1b,Small:1b,Rotation:[180f,0f],Tags:[\"f5\"],Pose:{Head:[-0.195f,0f,0f]},equipment:{head:{id:\"minecraft:red_wool\"}}}",
+  "fill 30 -60 6 33 -60 6 minecraft:stone",
+  "setblock 34 -60 6 minecraft:furnace[facing=north]",
+  "summon armor_stand 30.5 -59.75 5.375 {Invisible:1b,NoGravity:1b,Marker:1b,Small:1b,Rotation:[180f,0f],Tags:[\"f6\"],Pose:{Head:[0f,0f,0f]},equipment:{head:{id:\"minecraft:purple_wool\"}}}",
+  "execute at @e[tag=f6] run summon armor_stand ~1 ~ ~ {Invisible:1b,NoGravity:1b,Marker:1b,Small:1b,Rotation:[180f,0f],Tags:[\"f6\"],Pose:{Head:[0f,0f,0f]},equipment:{head:{id:\"minecraft:purple_wool\"}}}",
+  "execute at @e[tag=f6] run summon armor_stand ~2 ~ ~ {Invisible:1b,NoGravity:1b,Marker:1b,Small:1b,Rotation:[180f,0f],Tags:[\"f6\"],Pose:{Head:[0f,0f,0f]},equipment:{head:{id:\"minecraft:purple_wool\"}}}",
+  "summon armor_stand 30.5 -58.9375 6.96875 {Invisible:1b,NoGravity:1b,Marker:1b,Small:1b,Rotation:[180f,0f],Tags:[\"f7\"],Pose:{Head:[-90f,0f,0f]},equipment:{head:{id:\"minecraft:magenta_wool\"}}}",
+  "execute at @e[tag=f7] run summon armor_stand ~1 ~ ~ {Invisible:1b,NoGravity:1b,Marker:1b,Small:1b,Rotation:[180f,0f],Tags:[\"f7\"],Pose:{Head:[-90f,0f,0f]},equipment:{head:{id:\"minecraft:magenta_wool\"}}}",
+  "execute at @e[tag=f7] run summon armor_stand ~2 ~ ~ {Invisible:1b,NoGravity:1b,Marker:1b,Small:1b,Rotation:[180f,0f],Tags:[\"f7\"],Pose:{Head:[-90f,0f,0f]},equipment:{head:{id:\"minecraft:magenta_wool\"}}}",
+  "setblock 40 -59 6 minecraft:stone",
+  "setblock 41 -59 6 minecraft:stone",
+  "setblock 42 -59 6 minecraft:stone",
+  "summon item_frame 40 -59 5 {Facing:2b,Item:{id:\"minecraft:red_wool\"}}",
+  "summon item 40.5 -60 3.5 {Item:{id:\"minecraft:red_wool\"},PickupDelay:32767s,NoGravity:1b}",
+  "summon item_frame 41 -59 5 {Facing:2b,Item:{id:\"minecraft:orange_wool\"}}",
+  "summon item 41.5 -60 3.5 {Item:{id:\"minecraft:orange_wool\"},PickupDelay:32767s,NoGravity:1b}",
+  "summon item_frame 42 -59 5 {Facing:2b,Item:{id:\"minecraft:purple_wool\"}}",
+  "summon item 42.5 -60 3.5 {Item:{id:\"minecraft:purple_wool\"},PickupDelay:32767s,NoGravity:1b}"
+ ],
+ "items": [
+  "red_wool",
+  "orange_wool",
+  "yellow_wool",
+  "purple_wool",
+  "magenta_wool",
+  "lime_wool"
+ ],
+ "steps": [
+  {
+   "command": "gamemode creative {player}"
+  },
+  {
+   "stand": [
+    0,
+    0,
+    1.5
+   ],
+   "look": [
+    0,
+    1.5,
+    16
+   ]
+  },
+  {
+   "wait": 4000
+  },
+  {
+   "shot": "the room"
+  },
+  {
+   "stand": [
+    0,
+    0,
+    9.5
+   ],
+   "look": [
+    0,
+    -1.5,
+    14
+   ]
+  },
+  {
+   "wait": 800
+  },
+  {
+   "shot": "the floor"
+  },
+  {
+   "stand": [
+    0,
+    0,
+    6.5
+   ],
+   "look": [
+    0,
+    5,
+    12
+   ]
+  },
+  {
+   "wait": 800
+  },
+  {
+   "shot": "the ceiling"
+  },
+  {
+   "stand": [
+    -3.5,
+    0,
+    4.5
+   ],
+   "look": [
+    -8,
+    1.5,
+    8
+   ]
+  },
+  {
+   "wait": 800
+  },
+  {
+   "shot": "the wall to the west"
+  },
+  {
+   "stand": [
+    -3.5,
+    0,
+    13.5
+   ],
+   "look": [
+    -3.5,
+    1.6,
+    16
+   ]
+  },
+  {
+   "wait": 800
+  },
+  {
+   "shot": "pointing at a wall"
+  },
+  {
+   "press": "left"
+  },
+  {
+   "wait": 60
+  },
+  {
+   "release": "left"
+  },
+  {
+   "stand": [
+    0,
+    0,
+    -12
+   ],
+   "look": [
+    0,
+    3,
+    16
+   ]
+  },
+  {
+   "wait": 800
+  },
+  {
+   "shot": "from 28 blocks off"
+  },
+  {
+   "stand": [
+    -20,
+    0,
+    2
+   ],
+   "look": [
+    -20,
+    4,
+    16
+   ]
+  },
+  {
+   "wait": 800
+  },
+  {
+   "shot": "straight wall 14 off"
+  },
+  {
+   "stand": [
+    -20,
+    0,
+    -8
+   ],
+   "look": [
+    -20,
+    4,
+    16
+   ]
+  },
+  {
+   "wait": 800
+  },
+  {
+   "shot": "straight wall 24 off"
+  },
+  {
+   "stand": [
+    20,
+    0,
+    -8
+   ],
+   "look": [
+    20,
+    4,
+    16
+   ]
+  },
+  {
+   "wait": 800
+  },
+  {
+   "shot": "leaning wall 24 off"
+  },
+  {
+   "stand": [
+    32.5,
+    0,
+    2
+   ],
+   "look": [
+    32.5,
+    0.5,
+    6
+   ]
+  },
+  {
+   "wait": 800
+  },
+  {
+   "shot": "a picture with an up"
+  },
+  {
+   "stand": [
+    41.5,
+    0,
+    1
+   ],
+   "look": [
+    41.5,
+    1,
+    6
+   ]
+  },
+  {
+   "wait": 800
+  },
+  {
+   "shot": "in frames and on the ground"
+  },
+  {
+   "key": "1"
+  },
+  {
+   "command": "item replace entity {player} hotbar.0 with minecraft:red_wool"
+  },
+  {
+   "wait": 1200
+  },
+  {
+   "shot": "in the hand"
+  },
+  {
+   "key": "F5"
+  },
+  {
+   "wait": 700
+  },
+  {
+   "key": "F5"
+  },
+  {
+   "wait": 700
+  },
+  {
+   "shot": "in the hand from before"
+  },
+  {
+   "key": "F5"
+  },
+  {
+   "wait": 700
+  },
+  {
+   "stand": [
+    0,
+    0,
+    1.5
+   ],
+   "look": [
+    0,
+    1.5,
+    16
+   ]
+  },
+  {
+   "key": "F3"
+  },
+  {
+   "wait": 6000
+  },
+  {
+   "wait": 2500
+  },
+  {
+   "shot": "with stands a"
+  },
+  {
+   "wait": 2500
+  },
+  {
+   "shot": "with stands b"
+  },
+  {
+   "wait": 2500
+  },
+  {
+   "shot": "with stands c"
+  },
+  {
+   "command": "kill @e[type=armor_stand]"
+  },
+  {
+   "wait": 5000
+  },
+  {
+   "wait": 2500
+  },
+  {
+   "shot": "without stands a"
+  },
+  {
+   "wait": 2500
+  },
+  {
+   "shot": "without stands b"
+  },
+  {
+   "wait": 2500
+  },
+  {
+   "shot": "without stands c"
+  }
+ ]
+}
