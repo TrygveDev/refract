@@ -56,6 +56,7 @@
 module steps.s777_778.packs
 
 import hold.{ANSWER_TICKS, HOLD_TICKS}
+import likeness.{sheets_message}
 import nbt.tag.{Form, write}
 import state.{State}
 import std.nbt.{Tag}
@@ -64,7 +65,7 @@ import steps.s777_778.coats
 import steps.s777_778.invite
 import steps.s777_778.looks.{ItemLooks, Phase}
 import steps.s777_778.store.{Store}
-import textures.looks.{looks_for, pack_for}
+import textures.looks.{How, looks_for, pack_for}
 import textures.theirs.{CHANNEL, hear}
 import types.text.{NEW_FORM_FROM}
 import types.text_packets.{ResourcePackPush}
@@ -78,6 +79,8 @@ const V1_8: i32 = 47
 
 /// The channel of the host's answer to `Ctx.await_pack`.
 pub const READY: str = "refract:pack"
+/// The channel of the host's answer to `Ctx.ask_sheets`.
+pub const SHEETS: str = "refract:sheets"
 
 /// Its first answer, in place of an address, while the pack is being made.
 pub const BEING_MADE: str = "being made"
@@ -185,6 +188,14 @@ pub fn ready_message(url: String) -> List<u8> {
     var w = Writer.new()
     w.string(String(READY), MAX_STRING)
     w.string(url, MAX_STRING)
+    return w.into_bytes()
+}
+
+/// What the host says to `Ctx.ask_sheets`: `sheets` in the order the recipe has them.
+pub fn sheets_answer(sheets: List<List<u8>>) -> List<u8> {
+    var w = Writer.new()
+    w.string(String(SHEETS), MAX_STRING)
+    w.raw(sheets_message(sheets))
     return w.into_bytes()
 }
 
@@ -508,6 +519,9 @@ impl Handler<Store> for Told {
             try remembered(mut ctx)
         } else if channel == READY {
             try arrived(mut ctx)
+        } else if channel == SHEETS {
+            let sheets = ctx.r.rest()
+            ctx.sheets(sheets)
         } else {
             ctx.pass()
         }
@@ -598,6 +612,7 @@ fn finish(ctx: mut Ctx<Store>, loaded: bool) {
         ctx.store.down.looks = none
         ctx.store.up.looks = none
         coats.undress(mut ctx)
+        ctx.likenesses([], How.Swap, 0usize)
     }
     ctx.dressed(loaded)
     if loaded != had { ctx.resend() }
@@ -617,4 +632,7 @@ fn wear(ctx: mut Ctx<Store>) {
     ctx.store.coats.dress(looks.coats, looks.how, usize.wrap(ctx.number("newer_textures_displays")), ghosts)
     ctx.store.down.looks = some(ItemLooks.of(looks))
     ctx.store.up.looks = some(ItemLooks.of(looks))
+    let most = usize.wrap(ctx.number("newer_mobs"))
+    ctx.likenesses(looks.mobs, looks.how, most)
+    if most > 0 and not looks.mobs.is_empty() { ctx.ask_sheets() }
 }

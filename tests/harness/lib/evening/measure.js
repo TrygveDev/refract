@@ -3,6 +3,7 @@ import { execFileSync, spawn } from 'node:child_process'
 import fs from 'node:fs'
 import os from 'node:os'
 import path from 'node:path'
+import { setTimeout as sleep } from 'node:timers/promises'
 
 const MB = 1048576
 
@@ -93,4 +94,18 @@ export function machineLoad () {
     before = now
     return all ? busy / all : 0
   }
+}
+
+/** The ticks of `/profile start` to `stop`, from the report Calcite leaves in the server's folder. */
+export async function profiled (dir) {
+  const folder = path.join(dir, 'debug', 'profiling')
+  for (const by = Date.now() + 20000; Date.now() < by; await sleep(250)) {
+    const file = fs.existsSync(folder) && fs.readdirSync(folder).find(f => f.endsWith('.calcite-profile.json'))
+    if (!file) continue
+    try {
+      const { summary, ticks } = JSON.parse(fs.readFileSync(path.join(folder, file), 'utf8'))
+      return { summary, ticks: ticks.map(t => [t.ns, t.plugin_ns]) }
+    } catch {}
+  }
+  return null
 }

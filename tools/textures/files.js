@@ -9,7 +9,7 @@ export const text = json => ({ kind: 0, json })
 export const copy = file => ({ kind: 1, file })
 export const tint = (file, color) => ({ kind: 2, file, color })
 /** The picture `file`, whose dots that show let all but `alpha` of 255 through. */
-export const faint = (file, alpha) => ({ kind: 7, file, alpha })
+export const faint = (file, alpha) => ({ kind: 3, file, alpha })
 /** `file` with each [from, length, replacement] of `edits` done to its text, in order. */
 export const edit = (file, edits) => edits.length ? { kind: 4, file, edits } : copy(file)
 
@@ -25,6 +25,12 @@ export const pieces = (file, how, pictures, more = []) => ({ kind: 5, file, how,
  * block go, a bit for each. The models `more`, [{ file, how, x, y }], become part of it.
  */
 export const turnedBy = (file, how, x, y, grow, without, more = []) => ({ kind: 6, file, how, turn: x / 90 + y / 90 * 4, grow, without, ...more.length && { more: more.map(m => m.file), turns: more.map(m => [m.how, m.x / 90 + m.y / 90 * 4]) } })
+
+/**
+ * A part of a mob as a model, from the model classes in `files` by what `how` says of the shape (`SHAPES` in mobs.js): that of bone number `part`, or `sheet`
+ * for where all bones are joined. One change makes all models of a shape, a line each.
+ */
+export const mobPart = (files, how, part) => ({ kind: part === 'sheet' ? 8 : 7, files, how, part })
 
 // In the order the engine has them.
 const SIDES = ['down', 'up', 'north', 'south', 'west', 'east']

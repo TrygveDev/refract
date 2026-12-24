@@ -44,7 +44,11 @@ const BATCH = 128
 const MOST_BATCHES = 2047
 
 const textOf = json => JSON.stringify(json) + '\n'
-const keyOf = f => JSON.stringify(f)
+// All models of a mob's parts come out of one change, a line each.
+const keyOf = f => JSON.stringify(f.kind === 7 ? { ...f, part: undefined } : f)
+
+/** The files of the client that `f` of files.js is made from. */
+export const filesOf = ({ file, files = [], pictures = [], more = [] }) => [file, ...files, ...pictures.map(p => p.file), ...more].filter(Boolean)
 
 /** `file` of the client with `edits` done, as the plugin does them. */
 function edited (jar, { file, edits }) {
@@ -63,9 +67,9 @@ function edited (jar, { file, edits }) {
 
 /**
  * Lays out what all packs are made of. `packs` are [{ files: Map of path to what files.js makes }];
- * `where` is what `locate` gives for the files they need.
+ * `where` is what `locate` gives for the files they need. `sheets` are changed files no pack has, [{ name, file }], which the plugin reads itself.
  */
-export function plan (jar, where, packs) {
+export function plan (jar, where, packs, sheets = []) {
   const texts = new Map()
   const made = new Map()
   const entries = new Map()
@@ -80,9 +84,11 @@ export function plan (jar, where, packs) {
       entries.set(id, { path, f })
     }
   }
+  // Last, so that they are in one piece or two.
+  for (const { file } of sheets) made.set(keyOf(file), file)
   // Where the plugin keeps each file: `at` among those that go into a pack as they are, and `from` among those it changes.
   const asIs = new Set([...entries.values()].filter(e => e.f.kind === 1).map(e => e.f.file))
-  const toChange = new Set([...made.values()].flatMap(f => [f.file, ...(f.pictures ?? []).map(p => p.file), ...(f.more ?? [])]))
+  const toChange = new Set([...made.values()].flatMap(filesOf))
   const raw = new Map()
   const pieces = []
   let at = 0
@@ -99,7 +105,7 @@ export function plan (jar, where, packs) {
     if (last && at - last.from <= PIECE) Object.assign(last, { to: at, parts: last.parts + 1 })
     else pieces.push({ from: last?.to ?? 0, to: at, parts: 1, changed: 0 })
   }
-  return { jar, where, raw, pieces, texts: [...texts.keys()], made: [...made.values()], entries, packs }
+  return { jar, where, raw, pieces, texts: [...texts.keys()], made: [...made.values()], entries, packs, sheets }
 }
 
 /** The files `plan` has the plugin change. `bytes` is what those changed by the engine came to. */
@@ -139,9 +145,9 @@ function rawTable (p) {
 function madeTable (p) {
   const all = p.made.map(f => {
     const place = (to, { original, packed, size, method }) => to.varint(original).varint(packed).varint(size).raw([method])
-    const body = place(new Bytes().raw([f.kind]), p.raw.get(f.file))
+    const body = place(new Bytes().raw([f.kind]), p.raw.get(filesOf(f)[0]))
     if (f.kind === 2) body.raw([f.color >> 16, (f.color >> 8) & 255, f.color & 255])
-    if (f.kind === 7) body.raw([f.alpha])
+    if (f.kind === 3) body.raw([f.alpha])
     if (f.kind === 4) {
       body.varint(f.edits.length)
       let at = 0
@@ -157,6 +163,16 @@ function madeTable (p) {
       body.varint(f.how).varint(f.turn).varint(f.grow).varint(f.without).varint(f.more?.length ?? 0)
       for (const [i, file] of (f.more ?? []).entries()) place(body, p.raw.get(file)).varint(f.turns[i][0]).varint(f.turns[i][1])
     }
+    if (f.kind === 7 || f.kind === 8) {
+      const { method, given, size, scale, bones, without, picture } = f.how
+      body.varint(f.files.length - 1)
+      for (const file of f.files.slice(1)) place(body, p.raw.get(file))
+      body.text(method).varint(size[0]).varint(size[1]).varint(Math.round(scale * 10000)).text(picture)
+      body.varint(given.length)
+      // How much larger every box is in thousandths, a yes or no, or a whole number.
+      for (const g of given) typeof g === 'boolean' ? body.varint(1).varint(g ? 1 : 0) : g.grow === undefined ? body.varint(2).varint(g) : body.varint(0).varint(Math.round(g.grow * 1000))
+      for (const names of [bones, without]) { body.varint(names.length); for (const name of names) body.text(name) }
+    }
     return body
   })
   return indexed(all)
@@ -171,6 +187,26 @@ function indexed (all) {
   return out
 }
 
+// Line `n` of a changed file, or all of it.
+function part ({ at, bytes }, n) {
+  if (n === null) return { at, bytes }
+  let from = 0
+  for (let i = 0; i < n; i++) from = bytes.indexOf(10, from) + 1
+  return { at: at + from, bytes: bytes.subarray(from, bytes.indexOf(10, from) + 1) }
+}
+
+// Where the plugin finds the sheets: the piece, where in it, and how long.
+function sheetTable (p) {
+  const out = new Bytes().u32(p.sheets.length)
+  for (const { name, file } of p.sheets) {
+    const { at, bytes } = p.done?.get(keyOf(file)) ?? { at: 0, bytes: [] }
+    const piece = p.done ? p.pieces.findIndex(q => at >= q.from && at + bytes.length <= q.to) : 0
+    if (piece < 0) throw new Error(`the sheet of ${name} is in no piece`)
+    out.u32(piece).u32(p.done ? at - p.pieces[piece].from : 0).u32(bytes.length)
+  }
+  return out
+}
+
 /** An entry of a pack as its zip needs it, and its bytes. */
 function zipped (p, { path, f }, texts) {
   if (f.kind === 0) return { path, ...texts.get(textOf(f.json)), in: HERE }
@@ -178,7 +214,7 @@ function zipped (p, { path, f }, texts) {
     const r = p.raw.get(f.file)
     return { path, in: FETCHED, method: r.method, at: r.at, packed: r.packed, size: r.size, crc: r.crc, bytes: p.jar.bytes.subarray(r.from, r.from + r.packed) }
   }
-  const { at, bytes } = p.done.get(keyOf(f))
+  const { at, bytes } = part(p.done.get(keyOf(f)), f.kind === 7 ? f.part : null)
   return { path, in: FETCHED, method: STORED, at, packed: bytes.length, size: bytes.length, crc: crc32(bytes), bytes }
 }
 
@@ -330,8 +366,8 @@ export function recipe (p) {
   }
   const rows = new Bytes()
   for (const { first, piece } of batches) rows.u32(first).u32(piece)
-  const sections = [rawTable(p), madeTable(p), table, paths, find, packed, rows, lists, pieces, on, indexed(stands)]
-  const head = new Bytes().raw('RFTX').raw([6]).text(p.where.version).text(p.where.url)
+  const sections = [rawTable(p), madeTable(p), table, paths, find, packed, rows, lists, pieces, on, indexed(stands), sheetTable(p)]
+  const head = new Bytes().raw('RFTX').raw([7]).text(p.where.version).text(p.where.url)
   // Where each section starts, counted from the start of the recipe.
   let at = head.length + 4 * sections.length
   for (const s of sections) { head.u32(at); at += s.length }
