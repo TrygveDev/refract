@@ -30,14 +30,39 @@ const HOW = {
   'its own game': 'that game never had it, on any server'
 }
 
+const written = () => JSON.parse(fs.readFileSync(path.join(repoRoot(), 'docs/what-differs.json'), 'utf8'))
+
+/**
+ * What the short table says works differently, newest first: the lines of docs/what-differs.json with `readme`, each in whole sentences. `pack` is
+ * for the version with two rows: `off` for who has no pack, `on` for who has it.
+ */
+export function inShort (list = written()) {
+  return list.filter(f => 'readme' in f).map(f => {
+    const { up_to: last, from: first = releases[0], readme, pack, ...rest } = f
+    if (typeof readme !== 'string' || ![undefined, 'on', 'off'].includes(pack) || Object.keys(rest).length) throw new Error(`docs/what-differs.json: ${JSON.stringify(f)}`)
+    if (at(first) > at(last)) throw new Error(`docs/what-differs.json: ${first} is newer than ${last}`)
+    if (!/^[A-Z].*\.$/.test(readme) || readme.includes('|')) throw new Error(`docs/what-differs.json: write "${readme}" as a sentence`)
+    return { first, last, readme, pack }
+  })
+}
+
+/** The sentences for a row of the short table with the versions `names`, those that go for the fewest newer versions first. One that isn't for all of them says so. */
+export function sentencesFor (short, names, pack) {
+  const [oldest, newest] = [names[0], names.at(-1)]
+  return short.filter(f => at(f.first) <= at(newest) && at(f.last) >= at(oldest) && (!f.pack || f.pack === pack)).sort((a, b) => at(a.last) - at(b.last)).map(({ first, last, readme }) => {
+    const only = [at(first) > at(oldest) && `${first} and newer`, at(last) < at(newest) && `${last} and older`].filter(Boolean)
+    return only.length ? `${readme.slice(0, -1)} (${only.length === 2 ? range([first, last]) : only[0]}).` : readme
+  }).join(' ')
+}
+
 /** What a player notices beside the numbers, newest first: docs/what-differs.json, with the versions each goes for. */
-export function whatDiffers (list = JSON.parse(fs.readFileSync(path.join(repoRoot(), 'docs/what-differs.json'), 'utf8'))) {
-  const facts = list.map(f => {
-    const { up_to: last, from: first = releases[0], what, how, readme = false, while: as, ...rest } = f
-    if (typeof what !== 'string' || !(how in HOW) || typeof readme !== 'boolean' || Object.keys(rest).length) throw new Error(`docs/what-differs.json: ${JSON.stringify(f)}`)
+export function whatDiffers (list = written()) {
+  const facts = list.filter(f => !('readme' in f)).map(f => {
+    const { up_to: last, from: first = releases[0], what, how, while: as, ...rest } = f
+    if (typeof what !== 'string' || !(how in HOW) || Object.keys(rest).length) throw new Error(`docs/what-differs.json: ${JSON.stringify(f)}`)
     if (at(first) > at(last)) throw new Error(`docs/what-differs.json: ${first} is newer than ${last}`)
     if (!/^[a-z1-9]/.test(what) || /[.;|]$/.test(what) || what.includes('|')) throw new Error(`docs/what-differs.json: write "${what}" as part of a sentence`)
-    return { first, last, what, how, readme, as }
+    return { first, last, what, how, as }
   })
   if (facts.some((f, i) => i && at(facts[i - 1].last) < at(f.last))) throw new Error('docs/what-differs.json: the newest versions go first')
   return facts
@@ -76,45 +101,54 @@ const line = cells => `| ${cells.join(' | ')} |`.replaceAll('|  |', '| |')
 /** The versions that are near enough to each other to be one row for a player, newest first. */
 const FAMILIES = ['26.4 to 26.4.1', '26.1 to 26.3', '1.21.9 to 1.21.11', '1.21.2 to 1.21.8', '1.19.4 to 1.21.1', '1.19 to 1.19.3', '1.17 to 1.18.2', '1.14 to 1.16.5', '1.13 to 1.13.2', '1.9 to 1.12.2', '1.8 to 1.8.9']
 
+/** Why one version has two rows. No number is of both. */
+const TWICE = 'On 1.8 the resource pack is off until the player turns it on, so 1.8 has two rows: one without it and one with it'
+const WITH_PACK = 'with the pack turned on'
+
 /**
  * One row for each family, for the short table and the picture. A number is the lowest of the family's versions, and `plays` only true
- * when the bots and Mojang's own game did all of it on every one.
+ * when the bots and Mojang's own game did all of it on every one. A family where the pack is off until the player turns it on has a second row, with it.
  */
-export function familyRows (results, numbers, facts) {
-  const rows = FAMILIES.map(name => {
+export function familyRows (results, numbers, short) {
+  const rows = FAMILIES.flatMap(name => {
     const ids = protocolsOf(name)
     const names = ids.flatMap(id => RELEASES.get(id))
     if (range(names) !== name) throw new Error(`${name} cuts a protocol in two`)
-    const all = ids.map(id => numbers.get(id))
-    const least = pick => lowest(all.map(pick))
     const used = ({ use }) => Object.values(use).reduce((a, b) => ({ count: a.count + b.count, of: a.of + b.of }), { count: 0, of: 0 })
-    return {
-      name,
-      ids,
-      plays: ids.every(id => bots(results[id]) === '✅' && typeof results[id].client === 'string'),
-      blocks: least(n => n.blocks),
-      items: least(n => n.items),
-      mobs: least(n => n.mobs),
-      sounds: least(n => n.sounds),
-      use: least(used),
-      words: wordsFor(facts.filter(f => f.readme), names)
+    const row = (name, all, words) => {
+      const least = pick => lowest(all.map(pick))
+      return {
+        name,
+        ids,
+        plays: ids.every(id => bots(results[id]) === '✅' && typeof results[id].client === 'string'),
+        blocks: least(n => n.blocks),
+        items: least(n => n.items),
+        mobs: least(n => n.mobs),
+        sounds: least(n => n.sounds),
+        use: least(used),
+        words
+      }
     }
+    const all = ids.map(id => numbers.get(id))
+    const turnedOn = all.map(n => n.withPack).filter(Boolean)
+    if (turnedOn.length && turnedOn.length !== all.length) throw new Error(`The pack is off on some versions of ${name} only`)
+    return [
+      row(name, all, sentencesFor(short, names, 'off')),
+      ...(turnedOn.length ? [{ ...row(`${name} ${WITH_PACK}`, turnedOn, sentencesFor(short, names, 'on')), short: `${name.split(' ')[0]} with pack`, withPack: true }] : [])
+    ]
   })
-  if (rows.flatMap(r => r.ids).sort((a, b) => a - b).join() !== PROTOCOLS.join()) throw new Error('The families don\'t have every version once')
+  if (rows.filter(r => !r.withPack).flatMap(r => r.ids).sort((a, b) => a - b).join() !== PROTOCOLS.join()) throw new Error('The families don\'t have every version once')
   return rows
 }
 
 /** The table for the two READMEs. */
 export function shortTable (rows) {
-  const told = ({ words }, i) => {
-    const before = rows.slice(0, i).some(r => r.words)
-    return words ? (before ? `The same, and ${words}` : sentence(words)) : before ? 'The same' : 'Nothing'
-  }
   return [
     line(['Version', 'Joins and plays', 'Blocks', 'Items', 'Mobs', 'Sounds', 'Use', 'What works differently']),
     '|---|:---:|---:|---:|---:|---:|---:|---|',
-    ...rows.map((r, i) => line([r.name, r.plays ? '✅' : '⚠️ not all of it', ...[r.blocks, r.items, r.mobs, r.sounds, r.use].map(share), told(r, i)])), '',
-    `${colours}, rounded down. A row has the number of its lowest version. **Use** is how many of all blocks, items and windows work just like on 26.4.1.`
+    ...rows.map(r => line([r.name, r.plays ? '✅' : '⚠️ not all of it', ...[r.blocks, r.items, r.mobs, r.sounds, r.use].map(share), r.words || 'Nothing'])), '',
+    `${colours}, rounded down. A row for several versions has the lowest number of them. **Use** is how many blocks, items and windows work just like on 26.4.1.`,
+    `${TWICE}.`
   ].join('\n')
 }
 
@@ -135,26 +169,32 @@ export function withTableOf (text, other) {
 export function page (results, numbers, facts) {
   const of = numbers.get(PROTOCOLS.at(-1))
   const count = n => n.toLocaleString('en')
-  const rows = [...PROTOCOLS].reverse().map(id => {
-    const n = numbers.get(id)
+  const rows = [...PROTOCOLS].reverse().flatMap(id => {
     const names = RELEASES.get(id)
-    const windows = share(n.use.windows) + (n.use.windows.played ? ' ▸' : '')
-    return [range(names), id, bots(results[id]), own(results[id]?.client), ...[n.blocks, n.items, n.mobs, n.sounds, n.use.blocks, n.use.items].map(share), windows, sentence(wordsFor(facts, names))]
+    const row = (name, n, words) => {
+      const windows = share(n.use.windows) + (n.use.windows.played ? ' ▸' : '')
+      return [name, id, bots(results[id]), own(results[id]?.client), ...[n.blocks, n.items, n.mobs, n.sounds, n.use.blocks, n.use.items].map(share), windows, words]
+    }
+    const { withPack, ...n } = numbers.get(id)
+    return [row(range(names), n, sentence(wordsFor(facts, names))), ...(withPack ? [row(`${range(names)} ${WITH_PACK}`, withPack, '')] : [])]
   })
   return [
     '<!-- GENERATED by tests/harness/bin/compatibility.js. Do not edit by hand. -->', '',
     '# How much works on each version', '',
-    'Players on every version from 1.8 to 26.4.1 join the same Calcite 26.4.1 server and play in the same world. An older game doesn\'t know everything',
-    'in it. What it lacks is shown as the nearest thing it has, and most of that works like the real one.', '',
-    '**A red field means "looks or sounds different", not "doesn\'t work".** The percentage is how much of 26.4.1 a player sees or hears as itself, once they said',
-    `yes to [the resource pack](../plugin/README.md#newer-textures) the server offers: ${colours}. It is rounded down.`,
-    'In the three columns called "Use" it is how much works just like on 26.4.1.', '',
-    'This page is about the newest code, on `main`. When the last release, 0.3.0, is behind it, the lines that name it say where a player notices.', '',
+    'With Refract, players on every version from 1.8 to 26.4.1 play together on one Minecraft server that runs Calcite 26.4.1. An older game doesn\'t have everything',
+    'that is new in 26.4.1. It shows the most similar thing it has instead, and most of that works like the real thing.', '',
+    '**Red means "looks or sounds different", not "doesn\'t work".** The columns from Blocks to Sounds say how much of 26.4.1 a player sees or hears as it really is.',
+    'The three columns called "Use" say how much works just like on 26.4.1. The numbers are for players who said yes to',
+    `[the resource pack](../plugin/README.md#newer-textures) that the server offers them. They are rounded down: ${colours}.`, '',
+    `**${TWICE}.**`,
+    '1.8.7 to 1.8.9 crash on a server\'s resource pack until the player has made a folder for it. So Refract doesn\'t offer it to anybody on 1.8, and',
+    '[players turn it on themselves](../plugin/README.md#newer-textures-on-18).', '',
+    'This page is about the newest code. The last release, 0.3.0, is a little behind it. Where a player notices that, the line says so.', '',
     line(['Version', 'Protocol', 'Bots', 'Mojang\'s own game', 'Blocks', 'Items', 'Mobs', 'Sounds', 'Use: blocks', 'Use: items', 'Use: windows', 'What works differently, from here down']),
     '|---|---:|:---:|---|---:|---:|---:|---:|---:|---:|---:|---|',
     ...rows.map(line), '',
-    'Versions in one row speak the same protocol. The last column adds up: a player on 1.12.2 has what stands in that row and in every row above it, but for what names',
-    'other versions. 26.4 and 26.4.1 have all of it.', '',
+    'Versions in one row speak to a server in the same way, by the same protocol number. The last column says each thing once, in the row of the newest version it is true for.',
+    'It is true for all older versions below as well, unless it names the versions.', '',
     '## What the columns say', '',
     '- **Bots** are programs that speak a version\'s protocol, compared with the server at every step. A check mark means that one joined and got its chunks, went through 18 stages of',
     '  ordinary play, such as moving, chat, blocks, chests, mobs, death and the Nether, left cleanly, and also joined with an account at a login service of our own, not Mojang\'s.',

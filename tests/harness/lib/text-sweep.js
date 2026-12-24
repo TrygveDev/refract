@@ -45,7 +45,9 @@ export async function sweepPlaces (xlate, protocol) {
     const early = all.filter(([, state]) => state === 'configuration')
     read('configuration', early, await runBoth(xlate, NEWEST, protocol, 'configuration', early.map(([, s, n, d]) => pack(s, n, d))))
   }
-  const late = all.filter(([, state]) => state === 'play')
+  // Large packets that can wait come a part further with each that is sent after them.
+  const more = Array.from({ length: 60 }, (_, i) => ['a packet after them', 'play', 'keep_alive', { keepAliveId: BigInt(i) }])
+  const late = [...all.filter(([, state]) => state === 'play'), ...more]
   read('play', late, (await runWhole(xlate, protocol, [...BEFORE.map(b => pack(...b)), ...late.map(([, s, n, d]) => pack(s, n, d))])).slice(BEFORE.length))
   return out
 }

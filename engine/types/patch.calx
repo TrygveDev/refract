@@ -9,7 +9,7 @@ module types.patch
 import nbt.tag.{Form, read, write}
 import std.nbt.{Tag}
 import types.ids.{Ids}
-import types.substitute.{checked, rarity_color, fields_of, limit, marks, put_mark, stand_in, take_mark, wear_back, wear_down}
+import types.substitute.{checked, rarity_color, fields_of, limit, marks, put_mark, stand_in, stand_in_of, take_mark, wear_back, wear_down}
 import wire.{Reader, Writer, from_hex, to_hex}
 import words.lookup.{Known, find}
 
@@ -205,7 +205,7 @@ impl Patch {
     /// types of `custom_data` and `item_name` in the destination.
     pub fn settle(mut self, ids: Ids, item: i32, mapped: i32, named: bool, kinds: (i32, i32)) -> i32 ! Error {
         if ids.down() {
-            let known = stand_in(ids.from, item) else return mapped
+            let known = stand_in_of(ids, item) else return mapped
             try self.stand_for(ids, item, String(known.name), known.rarity, named, kinds)
             return mapped
         }

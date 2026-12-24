@@ -31,12 +31,21 @@
 ///   structures, which no client is told of. 1.19.3 to 26.3 look the registry up as they read the
 ///   tree and throw if they don't have it (`holderLookup`, 1.19.3 to 1.20.4 jars; `lookupOrThrow`,
 ///   1.21.1 to 26.3). 1.21.11 and 26.3 then leave with "Network Protocol Error"; 1.20.1 logs it and
-///   keeps the tree it had, without the operator's commands (Mojang's own clients). Their
+///   keeps the tree it had, without the operator's commands (Mojang's own clients). Where they have
+///   it, they show a name in red that isn't in theirs, as a newer mob's or effect's. Their
 ///   `resource_key` and `resource_or_tag_key` read the same text and look nothing up, so an argument
-///   of a registry the client at the end of the chain lacks becomes one of those, with the server
-///   asked for suggestions. A plugin's command may name any registry, also one of its own. A
-///   `resource_selector` looks its registry up too (1.21.5 to 26.3 jars) and becomes any word. That
-///   client may be older than 26.3, which is why it is settled here once.
+///   becomes one of those, with the server asked for suggestions. A `resource_selector` looks its
+///   registry up too (1.21.5 to 26.3 jars) and becomes any word.
+/// - **Names only the server knows.** A client reads an item, a block, a particle, a slot and a
+///   criterion with its own lists: what is newer than the client is red, and nothing comes after it
+///   (`ItemParser`, `BlockStateParser`, 1.13.2 to 26.3 jars). So such an argument gets a second one
+///   beside it, `newer item` beside `item`, that takes any word. A client takes the first of the two
+///   that reads on to the end (`CommandDispatcher.parseNodes`), so what it knows it still reads
+///   itself, spaces in brackets and all. The server suggests the names.
+///
+/// A client forgets the question it has asked when it asks another, and then shows none of the
+/// suggestions (`ClientSuggestionProvider.customSuggestion`, `CommandDispatcher.getCompletionSuggestions`):
+/// of the arguments that may come in the same place, only one more may ask.
 ///
 /// The configuration `commands` packet, new in 26.4, is dropped by the table: 26.3 only takes
 /// the tree in play.
@@ -50,6 +59,7 @@ import wire.{MAX_STRING, Reader, Writer, from_hex, to_hex}
 const MAX_NODES: usize = 1048576
 const MAX_CHILDREN: usize = 65536
 
+const REDIRECTS: u8 = 0x08
 const SUGGESTS: u8 = 0x10
 
 const PARSERS_777: str = "brigadier:bool brigadier:float brigadier:double brigadier:integer brigadier:long brigadier:string entity game_profile block_pos column_pos vec3 vec2 block_state block_predicate item_stack item_predicate team_color hex_color component style message nbt nbt_tag nbt_path objective objective_criteria operation particle angle rotation scoreboard_slot score_holder swizzle team item_slot item_slots resource_location function entity_anchor int_range float_range dimension gamemode time resource_or_tag resource_or_tag_key resource resource_key resource_selector template_mirror template_rotation heightmap loot_table loot_predicate loot_modifier context_float_provider context_int_provider slot_source dialog feature swing_animation uuid"
@@ -57,35 +67,19 @@ const PARSERS_777: str = "brigadier:bool brigadier:float brigadier:double brigad
 const PARSERS_778: str = "angle block_pos block_predicate block_state bool column_pos component context_float_provider context_int_provider dialog dimension double entity entity_anchor feature float float_range function game_profile gamemode greedy_string heightmap hex_color int_range integer item_predicate item_slot item_slots item_stack long loot_modifier loot_predicate loot_table message nbt nbt_path nbt_tag objective objective_criteria operation particle pattern quoted_string resource resource_location resource_or_tag resource_selector rotation score_holder scoreboard_slot slot_source style swing_animation swizzle team team_color template_mirror template_rotation time uuid vec2 vec3 word"
 
 const SUGGESTIONS_778: [str; 4] = ["minecraft:ask_server", "minecraft:available_sounds", "minecraft:summonable_entities", "minecraft:post_effects"]
+const ASK_SERVER: i32 = 0
+const SOUNDS: i32 = 1
+const MOBS: i32 = 2
 const LITERAL: i32 = 4
-
-/// The registries with entries a command can name that every client from 1.19.3 on has: the ones
-/// built into the game (registry reports) and the ones it is sent when it joins.
-const REGISTRIES: str = "attribute banner_pattern block block_entity_type cat_variant chat_type custom_stat dimension_type enchantment entity_type fluid frog_variant game_event instrument item menu mob_effect painting_variant particle_type point_of_interest_type potion sound_event villager_profession villager_type worldgen/biome"
-/// The others, by the first protocol whose client has them. One that is in neither list is treated
-/// as unknown, which costs the client only its own check of the name.
-const LATER_REGISTRIES: [(i32, str); 8] = [
-    (762, "damage_type trim_material trim_pattern"),
-    (766, "wolf_variant"),
-    (767, "jukebox_song"),
-    (770, "chicken_variant cow_variant pig_variant test_environment test_instance wolf_sound_variant"),
-    (771, "dialog"),
-    (774, "game_rule timeline zombie_nautilus_variant"),
-    (775, "cat_sound_variant chicken_sound_variant cow_sound_variant pig_sound_variant world_clock"),
-    (776, "sulfur_cube_archetype"),
-]
 
 /// 26.4 parser ID → 26.3 parser ID, built once per connection.
 pub struct Parsers {
     names: List<String>
     to: List<i32>
-    /// The registries the client has.
-    registries: Set<String>
 }
 
 impl Parsers {
-    /// For the client of protocol `client`, at the end of the chain.
-    pub fn new(client: i32) -> Parsers {
+    pub fn new() -> Parsers {
         let old = PARSERS_777.split(" ")
         let names = PARSERS_778.split(" ")
         var to = List<i32>()
@@ -101,18 +95,7 @@ impl Parsers {
                 none => -1,
             })
         }
-        var registries = Set<String>()
-        for name in REGISTRIES.split(" ") {
-            registries.insert("minecraft:{name}")
-        }
-        for (from, later) in LATER_REGISTRIES {
-            if client >= from {
-                for name in later.split(" ") {
-                    registries.insert("minecraft:{name}")
-                }
-            }
-        }
-        return Parsers { names: names, to: to, registries: registries }
+        return Parsers { names: names, to: to }
     }
 }
 
@@ -139,6 +122,13 @@ const LOOT_MODIFIER: i32 = 30
 const LOOT_PREDICATE: i32 = 31
 const LOOT_TABLE: i32 = 32
 const SLOT_SOURCE: i32 = 50
+const BLOCK_PREDICATE: i32 = 2
+const BLOCK_STATE: i32 = 3
+const ITEM_PREDICATE: i32 = 25
+const ITEM_SLOT: i32 = 26
+const ITEM_STACK: i32 = 28
+const OBJECTIVE_CRITERIA: i32 = 38
+const PARTICLE: i32 = 40
 
 // The properties of 26.4 parser `id`, from 26.4's form to 26.3's. `leaf` says the node has no
 // children.
@@ -188,85 +178,209 @@ fn bounds(size: usize, r: mut Reader, w: mut Writer) ! Error {
     }
 }
 
+/// Who suggests what an argument may be.
+enum Asks {
+    /// The client, or nobody.
+    Not
+    /// The server, already.
+    Server
+    /// The server does better: it has the newer names, and none that are gone.
+    Rather
+    /// The client from its own lists, so the one beside it asks for the rest.
+    Beside
+}
+
+/// A node on its way: what is read of it, and what comes after its children is written already.
+struct Node {
+    flags: u8
+    children: List<i32>
+    /// The redirect target, for the one beside it.
+    redirect: i32?
+    name: String
+    /// 26.3's parser with its properties.
+    parser: List<u8>
+    suggestion: str?
+    asks: Asks
+    /// Whether the client may not know what the server does, and gets a second node.
+    newer: bool
+}
+
 /// Copies a 26.4 command tree to 26.3's form.
 pub fn tree(p: Parsers, r: mut Reader, w: mut Writer) ! Error {
     let n = try r.count(MAX_NODES)
-    w.varint(i32.wrap(n))
+    var nodes = List<Node>()
+    // Where the one beside a node is, or 0: the server never has an argument first.
+    var beside = List<i32>()
+    var more = List<Node>()
     for _ in 0usize..n {
-        try node(p, mut r, mut w)
+        let one = try node(p, mut r)
+        if one.newer {
+            beside.push(i32.wrap(n + more.len()))
+            more.push(second(p, one))
+        } else {
+            beside.push(0)
+        }
+        nodes.push(one)
     }
-    w.varint(try r.varint())
+    let root = try r.varint()
+    for at in 0usize..n {
+        let children = nodes[at].children.copy()
+        one_asks(children, beside, mut nodes, mut more)
+    }
+    w.varint(i32.wrap(n + more.len()))
+    for one in nodes {
+        write(one, beside, mut w)
+    }
+    for one in more {
+        write(one, beside, mut w)
+    }
+    w.varint(root)
 }
 
-fn node(p: Parsers, r: mut Reader, w: mut Writer) ! Error {
-    var flags = try r.u8()
-    var body = Writer.new()
-    let children = try r.count(MAX_CHILDREN)
-    body.varint(i32.wrap(children))
-    for _ in 0usize..children {
-        body.varint(try r.varint())
+// Of `children`, which come in the same place, has one ask the server that wants to, unless one does.
+fn one_asks(children: List<i32>, beside: List<i32>, nodes: mut List<Node>, more: mut List<Node>) {
+    var wants: usize? = none
+    for child in children {
+        let at = usize.wrap(child)
+        if child < 0 or at >= nodes.len() { continue }
+        match nodes[at].asks {
+            Asks.Not => {},
+            Asks.Server => return,
+            Asks.Rather | Asks.Beside => if wants == none { wants = some(at) },
+        }
     }
-    if (flags & 0x08) != 0 {
-        body.varint(try r.varint())
+    let at = wants else return
+    if nodes[at].asks == Asks.Rather {
+        nodes[at].suggestion = some(SUGGESTIONS_778[0])
+        nodes[at].asks = Asks.Server
+    } else {
+        let its = usize.wrap(beside[at]) - nodes.len()
+        more[its].suggestion = some(SUGGESTIONS_778[0])
+        nodes[at].asks = Asks.Server
+    }
+}
+
+// The one beside `one`: any text up to the next space, in the same place and with the same after it.
+fn second(p: Parsers, one: Node) -> Node {
+    return Node {
+        flags: one.flags & ~SUGGESTS,
+        children: one.children.copy(),
+        redirect: one.redirect,
+        name: "newer {one.name}",
+        parser: any_word(p),
+        suggestion: none,
+        asks: Asks.Not,
+        newer: false,
+    }
+}
+
+// A score holder may be any text up to the next space, and no other parser of 26.3's takes one.
+fn any_word(p: Parsers) -> List<u8> {
+    var w = Writer.new()
+    w.varint(p.to[usize.wrap(SCORE_HOLDER)])
+    w.u8(0)
+    return w.into_bytes()
+}
+
+fn write(one: Node, beside: List<i32>, w: mut Writer) {
+    w.u8(if one.suggestion != none { one.flags | SUGGESTS } else { one.flags })
+    var children = one.children.copy()
+    for child in one.children {
+        if child >= 0 and usize.wrap(child) < beside.len() and beside[usize.wrap(child)] != 0 {
+            children.push(beside[usize.wrap(child)])
+        }
+    }
+    w.varint(i32.wrap(children.len()))
+    for child in children {
+        w.varint(child)
+    }
+    if let to = one.redirect { w.varint(to) }
+    let kind = one.flags & 0x03
+    if kind == 1 or kind == 2 {
+        w.string(one.name.copy(), MAX_STRING)
+    }
+    w.raw(one.parser)
+    if let from = one.suggestion { w.string(from, MAX_STRING) }
+}
+
+fn node(p: Parsers, r: mut Reader) -> Node ! Error {
+    let flags = try r.u8()
+    var children = List<i32>()
+    for _ in 0usize..(try r.count(MAX_CHILDREN)) {
+        children.push(try r.varint())
     }
     let kind = flags & 0x03
-    if kind == 1 or kind == 2 {
-        body.string(try r.string(MAX_STRING), MAX_STRING)
-    }
+    let redirect = if (flags & REDIRECTS) != 0 { some(try r.varint()) } else { none }
+    let name = if kind == 1 or kind == 2 { try r.string(MAX_STRING) } else { String("") }
+    var one = Node { flags: flags & ~SUGGESTS, children: children, redirect: redirect, name: name, parser: List<u8>(), suggestion: none, asks: Asks.Not, newer: false }
     if kind == 2 {
-        let id = try r.varint()
-        if id < 0 or usize.wrap(id) >= p.names.len() {
-            fail "command argument type {id} doesn't exist in protocol 778"
-        }
-        let to = p.to[usize.wrap(id)]
-        if to < 0 {
-            fail "command argument type {p.names[usize.wrap(id)]} has no 26.3 parser"
-        }
-        var asks = id == PATTERN
+        try argument(p, (flags & SUGGESTS) != 0, mut one, mut r)
+    }
+    return one
+}
+
+// What an argument's name is followed by.
+fn argument(p: Parsers, suggests: bool, one: mut Node, r: mut Reader) ! Error {
+    let id = try r.varint()
+    if id < 0 or usize.wrap(id) >= p.names.len() {
+        fail "command argument type {id} doesn't exist in protocol 778"
+    }
+    let to = p.to[usize.wrap(id)]
+    if to < 0 {
+        fail "command argument type {p.names[usize.wrap(id)]} has no 26.3 parser"
+    }
+    var asks = id == PATTERN
+    if id == RESOURCE_SELECTOR {
+        _ = try r.string(MAX_STRING)
+        asks = true
+        one.parser = any_word(p)
+    } else {
+        var body = Writer.new()
         if id == RESOURCE or id == RESOURCE_OR_TAG {
-            let registry = try r.string(MAX_STRING)
-            asks = not p.registries.contains(registry)
             // 26.3's `resource_key` comes right after `resource`, and `resource_or_tag_key` after
             // `resource_or_tag`.
-            body.varint(if asks { to + 1 } else { to })
-            body.string(registry, MAX_STRING)
-        } else if id == RESOURCE_SELECTOR {
-            let registry = try r.string(MAX_STRING)
-            asks = not p.registries.contains(registry)
-            if asks {
-                // A selector is an ID with `*` and `?` in it. A score holder may be any text up to
-                // the next space, and no other parser of 26.3's takes one.
-                body.varint(p.to[usize.wrap(SCORE_HOLDER)])
-                body.u8(0)
-            } else {
-                body.varint(to)
-                body.string(registry, MAX_STRING)
-            }
+            body.varint(to + 1)
+            body.string(try r.string(MAX_STRING), MAX_STRING)
+            asks = true
         } else {
             body.varint(to)
-            try properties(id, children == 0usize, mut r, mut body)
+            try properties(id, one.children.is_empty(), mut r, mut body)
         }
-        if (flags & SUGGESTS) != 0 {
-            let suggestion = try r.varint()
-            if suggestion == LITERAL {
-                let values = try r.count(MAX_CHILDREN)
-                for _ in 0usize..values {
-                    _ = try r.string(MAX_STRING)
-                }
-                body.string(SUGGESTIONS_778[0], MAX_STRING)
-            } else if suggestion >= 0 and suggestion < LITERAL {
-                body.string(SUGGESTIONS_778[usize.wrap(suggestion)], MAX_STRING)
-            } else {
-                // One nobody has told us of: the server knows it.
-                body.string(SUGGESTIONS_778[0], MAX_STRING)
-            }
-        } else if asks {
-            flags = flags | SUGGESTS
-            body.string(SUGGESTIONS_778[0], MAX_STRING)
-        }
+        one.parser = body.into_bytes()
     }
-    w.u8(flags)
-    w.raw(body.into_bytes())
+    match id {
+        ITEM_STACK | BLOCK_STATE | ITEM_SLOT | OBJECTIVE_CRITERIA => {
+            one.newer = true
+            one.asks = Asks.Rather
+        },
+        ITEM_PREDICATE | BLOCK_PREDICATE | PARTICLE => {
+            one.newer = true
+            one.asks = Asks.Beside
+        },
+        _ => {},
+    }
+    if suggests {
+        let from = try r.varint()
+        if from == LITERAL {
+            for _ in 0usize..(try r.count(MAX_CHILDREN)) {
+                _ = try r.string(MAX_STRING)
+            }
+        }
+        if from == SOUNDS or from == MOBS {
+            // The client's own list, without the newer ones.
+            one.suggestion = some(SUGGESTIONS_778[usize.wrap(from)])
+            one.newer = true
+            one.asks = Asks.Beside
+        } else {
+            // A list, or one nobody has told us of: the server knows it. A client that doesn't know
+            // a name here asks the server too (`SuggestionProviders.getProvider`).
+            one.suggestion = some(SUGGESTIONS_778[if from > ASK_SERVER and from < LITERAL { usize.wrap(from) } else { 0usize }])
+            one.asks = Asks.Server
+        }
+    } else if asks {
+        one.suggestion = some(SUGGESTIONS_778[0])
+        one.asks = Asks.Server
+    }
 }
 
 /// `declare_commands` in play.
@@ -274,7 +388,7 @@ pub struct Commands {}
 
 impl Handler<Store> for Commands {
     fn run(ctx: mut Ctx<Store>) ! Error {
-        try tree(Parsers.new(ctx.words.client), mut ctx.r, mut ctx.w)
+        try tree(Parsers.new(), mut ctx.r, mut ctx.w)
     }
 }
 
@@ -283,13 +397,9 @@ impl Handler<Store> for Commands {
 // vec3 61, time 58, resource 43, loot_table 32.
 
 fn run(hex: String) -> String ! Error {
-    return try run_for(777, hex)
-}
-
-fn run_for(client: i32, hex: String) -> String ! Error {
     var r = Reader.new(from_hex(hex.replace(" ", "")))
     var w = Writer.new()
-    try tree(Parsers.new(client), mut r, mut w)
+    try tree(Parsers.new(), mut r, mut w)
     if r.left() != 0usize {
         fail "{r.left()} bytes left"
     }
@@ -311,7 +421,7 @@ fn arg(flags: str, rest: String) -> String {
 
 @test
 fn every_26_4_parser_has_a_26_3_form() {
-    let p = Parsers.new(777)
+    let p = Parsers.new()
     assert(p.names.len() == 63usize)
     var missing = 0
     for t in p.to {
@@ -341,49 +451,74 @@ fn properties_26_3_lacks_are_dropped() ! Error {
 }
 
 @test
-fn a_registry_the_client_has_stays_a_resource() ! Error {
-    let effects = text("minecraft:mob_effect")
-    assert((try run(arg("02", "2b {effects}"))) == arg("02", "2e {effects}"))
-    assert((try run(arg("02", "2d {effects}"))) == arg("02", "2c {effects}"))
-}
-
-@test
-fn a_registry_the_client_lacks_is_a_key_the_server_suggests() ! Error {
+fn a_name_from_a_registry_is_looked_up_by_the_server() ! Error {
     let ask = text("minecraft:ask_server")
-    // No client is told of the advancements or the structures.
-    let advancements = text("minecraft:advancement")
-    let structures = text("minecraft:worldgen/structure")
-    assert((try run(arg("02", "2b {advancements}"))) == arg("12", "2f {advancements} {ask}"))
-    assert((try run(arg("02", "2d {structures}"))) == arg("12", "2d {structures} {ask}"))
-    // What the tree says about suggestions is kept: 0 asks the server.
-    assert((try run(arg("12", "2b {advancements} 00"))) == arg("12", "2f {advancements} {ask}"))
-    // Clocks came with 26.1, damage types with 1.19.4.
-    let clocks = text("minecraft:world_clock")
-    let damage = text("minecraft:damage_type")
-    assert((try run_for(775, arg("02", "2b {clocks}"))) == arg("02", "2e {clocks}"))
-    assert((try run_for(774, arg("02", "2b {clocks}"))) == arg("12", "2f {clocks} {ask}"))
-    assert((try run_for(762, arg("02", "2b {damage}"))) == arg("02", "2e {damage}"))
-    assert((try run_for(761, arg("02", "2b {damage}"))) == arg("12", "2f {damage} {ask}"))
-}
-
-@test
-fn a_registry_nobody_thought_of_costs_only_its_argument() ! Error {
-    let ask = text("minecraft:ask_server")
-    let things = text("shop:things")
-    // An argument of a plugin's own registry, then a selector of one.
-    assert((try run(arg("02", "2b {things}"))) == arg("12", "2f {things} {ask}"))
-    assert((try run(arg("02", "2e {things}"))) == arg("12", "1f 00 {ask}"))
-    let tests = text("minecraft:test_instance")
-    assert((try run(arg("02", "2e {tests}"))) == arg("02", "30 {tests}"))
+    // The client has the first registry and not what is newer in it. No client is told of the
+    // others, and the last is a plugin's own.
+    for registry in ["minecraft:mob_effect", "minecraft:advancement", "minecraft:worldgen/structure", "shop:things"] {
+        let of = text(registry)
+        assert((try run(arg("02", "2b {of}"))) == arg("12", "2f {of} {ask}"))
+        assert((try run(arg("02", "2d {of}"))) == arg("12", "2d {of} {ask}"))
+        assert((try run(arg("02", "2e {of}"))) == arg("12", "1f 00 {ask}"))
+        // What the tree says about suggestions is kept: 0 asks the server.
+        assert((try run(arg("12", "2b {of} 00"))) == arg("12", "2f {of} {ask}"))
+    }
     // A kind of suggestion that 26.4.1 doesn't have.
     assert((try run(arg("12", "3e 09"))) == arg("12", "05 00 {ask}"))
 }
 
+// The root with `children`, then their nodes; root index 0.
+fn under_root(children: str, nodes: String) -> String {
+    let n = children.split(" ").len()
+    let all = "{hex_byte(n + 1usize)} 00 {hex_byte(n)} {children} {nodes} 00"
+    return all.replace(" ", "")
+}
+
+fn hex_byte(n: usize) -> String {
+    return to_hex([u8.wrap(n)])
+}
+
+@test
+fn what_is_newer_than_the_client_is_any_word_beside_its_own() ! Error {
+    let ask = text("minecraft:ask_server")
+    let newer = text("newer a")
+    // An item, 28 in 26.4 and 14 in 26.3: the server suggests, and the second node has nothing to
+    // add. It runs as the first one does.
+    assert((try run(under_root("01", String("06 00 0161 1c")))) == under_root("01 02", "16 00 0161 0e {ask} 06 00 {newer} 1f 00"))
+    // A block to look for, 2 and 13: the client suggests what it knows, and the server the rest.
+    assert((try run(under_root("01", String("06 00 0161 02")))) == under_root("01 02", "06 00 0161 0d 16 00 {newer} 1f 00 {ask}"))
+    // A mob to summon.
+    let mobs = text("minecraft:summonable_entities")
+    let kinds = text("minecraft:entity_type")
+    assert((try run(under_root("01", "12 00 0161 2b {kinds} 02"))) == under_root("01 02", "12 00 0161 2f {kinds} {mobs} 12 00 {newer} 1f 00 {ask}"))
+}
+
+@test
+fn the_one_beside_goes_where_the_first_goes() ! Error {
+    let ask = text("minecraft:ask_server")
+    let newer = text("newer a")
+    // A block with a word after it, and one that goes back to the root.
+    assert((try run("04 00 02 01 02 02 01 03 0161 03 0a 00 00 0161 03 05 00 0178 00".replace(" ", "")))
+        == "06 00 04 01 02 04 05 12 01 03 0161 0c {ask} 0a 00 00 0161 0c 05 00 0178 02 01 03 {newer} 1f 00 0a 00 00 {newer} 1f 00 00".replace(" ", ""))
+}
+
+@test
+fn only_one_of_those_in_a_place_asks_the_server() ! Error {
+    let ask = text("minecraft:ask_server")
+    let newer = text("newer a")
+    // An item and a block.
+    assert((try run(under_root("01 02", String("02 00 0161 1c 02 00 0161 03"))))
+        == under_root("01 02 03 04", "12 00 0161 0e {ask} 02 00 0161 0c 02 00 {newer} 1f 00 02 00 {newer} 1f 00"))
+    // A particle, and a word the server has been asked about.
+    assert((try run(under_root("01 02", String("02 00 0161 28 12 00 0161 3e 00"))))
+        == under_root("01 02 03", "02 00 0161 1b 12 00 0161 05 00 {ask} 02 00 {newer} 1f 00"))
+}
+
 @test
 fn suggestions_become_names_and_a_literal_list_asks_the_server() ! Error {
-    // greedy_string suggesting summonable entities (2).
-    let names = text("minecraft:summonable_entities")
-    assert((try run(arg("12", "14 02"))) == arg("12", "05 02 {names}"))
+    // greedy_string suggesting a post effect (3).
+    let names = text("minecraft:post_effects")
+    assert((try run(arg("12", "14 03"))) == arg("12", "05 02 {names}"))
     // A literal list of two values.
     let ask = text("minecraft:ask_server")
     assert((try run(arg("12", "14 04 02 0178 0179"))) == arg("12", "05 02 {ask}"))

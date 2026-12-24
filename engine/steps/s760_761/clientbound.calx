@@ -14,7 +14,7 @@ import types.chunk.{sections_counted}
 import types.column.{Column}
 import types.stats
 import types.substitute.{note}
-import types.tags.{members, restore}
+import types.tags.{pass_tags}
 import types.v119
 import wire.{MAX_STRING, Reader, Writer, from_hex, to_hex}
 import words.component.{Words}
@@ -645,15 +645,8 @@ impl Handler<Store> for UpdateTags {
         for _ in 0usize..n {
             let registry = try ctx.r.string(MAX_STRING)
             ctx.w.string(registry, MAX_STRING)
-            let tags = try ctx.r.count(MAX_LIST)
-            ctx.w.varint(i32.wrap(tags))
-            var entries = Writer.new()
-            for _ in 0usize..tags {
-                try ctx.r.copy_string(mut ctx.w, MAX_STRING)
-                try members(registry, ctx.store.down, ctx.store.up, mut ctx.r, mut ctx.w, mut entries)
-            }
+            try pass_tags(registry, ctx.store.down, ctx.store.up, mut ctx.r, mut ctx.w)
         }
-        try restore(ctx.lo, mut ctx.w)
     }
 }
 

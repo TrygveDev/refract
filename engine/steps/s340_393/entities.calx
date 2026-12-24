@@ -3,8 +3,10 @@
 module steps.s340_393.entities
 
 import nbt.tag.{Form, copy}
+import fish.{KINDS, UNSEEN}
 import step.{Ctx, Handler}
 import steps.s340_393.chunk.{effect_state, state}
+import steps.s340_393.fish.{SHOWS, Told, comes, leave, told}
 import steps.s340_393.items.{down}
 import steps.s340_393.legacy.{legacy}
 import steps.s340_393.store.{Store, new_store}
@@ -63,12 +65,14 @@ fn keep(kind: i32, index: u8) -> bool {
     }
 }
 
-fn metadata(s: Store, kind: i32, r: mut Reader, w: mut Writer) ! Error {
+// With `hides`, the client is told that nobody sees the entity. Gives what the server says of that.
+fn metadata(s: Store, kind: i32, r: mut Reader, w: mut Writer, hides: bool = false) -> Told ! Error {
+    var said = Told {}
     for _ in 0..256 {
         let index = try r.u8()
         if index == 255 {
             w.u8(255)
-            return
+            return said
         }
         let ty = try r.varint()
         if ty == 15 {
@@ -87,7 +91,8 @@ fn metadata(s: Store, kind: i32, r: mut Reader, w: mut Writer) ! Error {
         match ty {
             0 => {
                 let flags = try r.u8()
-                out.u8(if index == 0 { flags & 0xEF } else { flags })
+                if index == 0 { said.flags = some(flags & 0xEF) }
+                out.u8(if index == 0 { (flags & 0xEF) | (if hides { UNSEEN } else { 0 }) } else { flags })
             },
             1 | 11 => {
                 let v = try r.varint()
@@ -105,7 +110,11 @@ fn metadata(s: Store, kind: i32, r: mut Reader, w: mut Writer) ! Error {
                 } else { out.string(String(""), 256) }
             },
             6 => { _ = try down(s, mut r, mut out, named: false) },
-            7 => out.bool(try r.bool()),
+            7 => {
+                let is = try r.bool()
+                if index == 3 { said.named = some(is) }
+                out.bool(is)
+            },
             8 => try r.copy_to(mut out, 12usize),
             9 => try r.copy_to(mut out, 8usize),
             10 | 12 => {
@@ -133,18 +142,41 @@ fn remember(s: mut Store, id: i32, kind: i32) ! Error {
     s.kinds.insert(id, kind)
 }
 
+/// Where the data of a fish tells 1.8 which it is (`steps.s047_107.fish`), which no game has anything in.
+const WHICH_FISH: u8 = 200
+
+fn integer(w: mut Writer, key: u8, value: i32) {
+    w.u8(key)
+    w.u8(1)
+    w.varint(value)
+}
+
 /// A mob's initial metadata is inline, after the position, angles and velocity.
 pub struct Mob {}
 impl Handler<Store> for Mob {
     fn run(ctx: mut Ctx<Store>) ! Error {
         let id = try ctx.r.varint()
-        ctx.w.varint(id)
-        try ctx.r.copy_to(mut ctx.w, 16usize)
+        var body = Writer.new()
+        body.varint(id)
+        try ctx.r.copy_to(mut body, 16usize)
         let kind = try ctx.r.varint()
-        ctx.w.varint(try ctx.store.down.entity(kind))
-        try ctx.r.copy_to(mut ctx.w, 33usize)
-        try metadata(ctx.store, kind, mut ctx.r, mut ctx.w)
+        body.varint(try ctx.store.down.entity(kind))
+        let at = [try ctx.r.f64(), try ctx.r.f64(), try ctx.r.f64()]
+        for v in at { body.f64(v) }
+        let yaw = try ctx.r.u8()
+        body.u8(yaw)
+        try ctx.r.copy_to(mut body, 8usize)
+        if ctx.words.client >= SHOWS {
+            comes(mut ctx.store, id, kind, at, yaw)
+        } else {
+            for (fish, damage) in KINDS {
+                if fish == kind { integer(mut body, WHICH_FISH, i32(damage) + 1) }
+            }
+        }
+        let said = try metadata(ctx.store, kind, mut ctx.r, mut body)
         try remember(mut ctx.store, id, kind)
+        ctx.forward("spawn_entity_living", body)
+        told(mut ctx, id, said)
     }
 }
 
@@ -155,7 +187,7 @@ impl Handler<Store> for Player {
         let id = try ctx.r.varint()
         ctx.w.varint(id)
         try ctx.r.copy_to(mut ctx.w, 42usize)
-        try metadata(ctx.store, 92, mut ctx.r, mut ctx.w)
+        _ = try metadata(ctx.store, 92, mut ctx.r, mut ctx.w)
         _ = ctx.store.kinds.remove(id)
     }
 }
@@ -188,8 +220,11 @@ pub struct Metadata {}
 impl Handler<Store> for Metadata {
     fn run(ctx: mut Ctx<Store>) ! Error {
         let id = try ctx.r.varint()
-        ctx.w.varint(id)
-        try metadata(ctx.store, ctx.store.kinds.get(id) ?? 0, mut ctx.r, mut ctx.w)
+        var body = Writer.new()
+        body.varint(id)
+        let said = try metadata(ctx.store, ctx.store.kinds.get(id) ?? 0, mut ctx.r, mut body, hides: ctx.store.fish.shows(id))
+        ctx.forward("entity_metadata", body)
+        told(mut ctx, id, said)
     }
 }
 
@@ -197,13 +232,14 @@ impl Handler<Store> for Metadata {
 pub struct Destroy {}
 impl Handler<Store> for Destroy {
     fn run(ctx: mut Ctx<Store>) ! Error {
-        let n = try ctx.r.count(65536usize)
-        ctx.w.count(n)
-        for _ in 0usize..n {
+        ctx.pass()
+        var ids = List<i32>()
+        for _ in 0usize..try ctx.r.count(65536usize) {
             let id = try ctx.r.varint()
             _ = ctx.store.kinds.remove(id)
-            ctx.w.varint(id)
+            ids.push(id)
         }
+        leave(mut ctx, ids)
     }
 }
 
@@ -261,7 +297,7 @@ fn names_stacks_block_states_and_booleans_change_serializers() ! Error {
     let s = new_store()
     var r = Reader.new(from_hex(String("02050103224122060600600100070dC908080701ff")))
     var w = Writer.new()
-    try metadata(s, 18, mut r, mut w)
+    _ = try metadata(s, 18, mut r, mut w)
     assert(to_hex(w.into_bytes()) == "020301410605002301000e00070ca3c003080601ff")
 }
 
@@ -270,7 +306,7 @@ fn an_unknown_serializer_fails_even_on_a_substituted_mob() {
     let s = new_store()
     var r = Reader.new([13, 16, 255])
     var w = Writer.new()
-    if let ok = metadata(s, 90, mut r, mut w) { panic("accepted unknown serializer") }
+    if let ok(_) = metadata(s, 90, mut r, mut w) { panic("accepted an unknown serializer") }
 }
 
 @test
@@ -279,7 +315,7 @@ fn zombie_villager_and_substitute_metadata_do_not_change_client_field_types() ! 
     for (kind, src, dst) in [(89, "0f0701100700110103ff", "0f0600100103ff"), (90, "0c0101ff", "ff"), (-60, "070103ff", "070103ff"), (-10, "0901c908ff", "0901a3c003ff"), (-3, "090f03c908ff", "0901250a01a3c0030b0100ff")] {
         var r = Reader.new(from_hex(String(src)))
         var w = Writer.new()
-        try metadata(s, kind, mut r, mut w)
+        _ = try metadata(s, kind, mut r, mut w)
         let mapped = to_hex(w.into_bytes())
         assert(mapped == dst, "kind {kind} produced {mapped}")
     }

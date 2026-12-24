@@ -9,15 +9,21 @@
 /// end of configuration come.
 module steps.s765_766.registries
 
-import nbt.tag.{Form, read, write_field}
+import nbt.tag.{Form, read, skip, write_field}
 import std.nbt.{Tag}
 import step.{Ctx, Handler}
 import steps.s762_763.names.{NEW_TEMPLATES_763}
 import steps.s765_766.store.{Synced, Store, index_of}
-import types.tags.{members, restore}
+import types.tags.{pass_by, pass_tags}
 import wire.{MAX_STRING, Reader, Writer}
 
 const MAX_LIST: usize = 1048576
+
+// Kinds of tags.
+const INT: u8 = 3
+const STRING: u8 = 8
+const LIST: u8 = 9
+const COMPOUND: u8 = 10
 
 /// The registries of 1.20.4's codec, in the order a 1.20.4 server sends them (the 1.20.4
 /// capture). 1.20.6 also synchronizes `wolf_variant` and `banner_pattern`, which 1.20.4 lacks or
@@ -118,6 +124,10 @@ fn send_codec(ctx: mut Ctx<Store>) {
     ctx.store.codec_sent = true
 }
 
+// The registries of `CODEC_765` with something to change or to leave out in an entry. The entries of the others are copied as they are: a data
+// pack can bring hundreds of biomes.
+const REFORMED: [str; 3] = ["minecraft:trim_pattern", "minecraft:trim_material", "minecraft:dimension_type"]
+
 // Convert each registry on its own frame. Keep every name for later ID lookups,
 // even if that entry has no data. Validate ignored registries with the same
 // budgeted reader as included ones. Do not publish a partial replacement.
@@ -126,15 +136,45 @@ pub fn decode_registry(name: String, r: mut Reader) -> Synced ! Error {
     let included = CODEC_765.position(|k| k == name)
     let newer = NEW_TEMPLATES_763.split(" ")
     var names = List<String>()
-    var list = List<Tag>()
+    var field = if included == none { Writer.new() } else { Writer.room(r.left() + r.left() / 4usize) }
+    if included != none {
+        field.field(COMPOUND, name)
+        field.field(STRING, String("type"))
+        field.java_string(name)
+        field.field(LIST, String("value"))
+    }
+    // What the list holds and how many of it are written once that is known.
+    let counted = field.len()
+    if included != none {
+        field.u8(0)
+        field.i32(0)
+    }
+    let reformed = REFORMED.any(|one| name == one)
+    var kept = 0
     var skipped = 0usize
     var unmade = List<String>()
     var unmade_762 = List<String>()
     for i in 0usize..n {
         names.push(try r.string(MAX_STRING))
         if not (try r.present()) { continue }
+        let start = r.mark()
+        if not reformed {
+            let kind = try r.u8()
+            // No tag at all.
+            if kind == 0 { continue }
+            let body = r.mark()
+            r.seek(start)
+            try skip(mut r, Form.Nameless)
+            if included != none {
+                entry_head(mut field, names[i], i32.wrap(i))
+                field.field(kind, String("element"))
+                r.copy_since(body, mut field)
+                field.u8(0)
+                kept += 1
+            }
+            continue
+        }
         let element = try read(mut r, Form.Nameless) else continue
-        let index = included else continue
         // Old clients resolve template_item against their built-in items.
         // Keep server indices in names for stack translation. The old client
         // looks patterns up by name, so compact just its codec IDs.
@@ -148,20 +188,25 @@ pub fn decode_registry(name: String, r: mut Reader) -> Synced ! Error {
                 if newer.contains(item) { unmade_762.push(names[i].copy()) }
             }
         }
-        var one = LinkedMap<String, Tag>()
-        one.insert(String("name"), Tag.String(names[i].copy()))
-        one.insert(String("id"), Tag.Int(i32.wrap(i - skipped)))
-        one.insert(String("element"), element_765(CODEC_765[index], element))
-        list.push(Tag.Compound(one))
+        entry_head(mut field, names[i], i32.wrap(i - skipped))
+        write_field(mut field, String("element"), element_765(name, element))
+        field.u8(0)
+        kept += 1
     }
-    var field = Writer.new()
     if included != none {
-        var data = LinkedMap<String, Tag>()
-        data.insert(String("type"), Tag.String(name.copy()))
-        data.insert(String("value"), Tag.List(list))
-        write_field(mut field, name, Tag.Compound(data))
+        if kept > 0 { field.put(counted, COMPOUND) }
+        for i in 0usize..4 { field.put(counted + 1usize + i, u8.wrap(kept >> (24 - 8 * i32.wrap(i)))) }
+        field.u8(0)
     }
     return Synced { names: names, field: field, unmade: unmade, unmade_762: unmade_762 }
+}
+
+// What stands in front of an entry's data in the list of its registry.
+fn entry_head(w: mut Writer, name: String, id: i32) {
+    w.field(STRING, String("name"))
+    w.java_string(name)
+    w.field(INT, String("id"))
+    w.i32(id)
 }
 
 // Emit the same nameless root in codec order even when packets were reordered
@@ -180,7 +225,7 @@ fn codec(s: Store, w: mut Writer) {
 // plain name in 1.20.4 (`ArmorMaterials`, a string enum) and by its namespaced registry name in
 // 1.20.6; a dimension's `monster_spawn_light_level`, when a distribution, nests its bounds
 // under `value` in 1.20.4 (`IntProvider.CODEC` of 1.20.4) and has them beside `type` in 1.20.6.
-fn element_765(registry: str, element: own Tag) -> Tag {
+fn element_765(registry: String, element: own Tag) -> Tag {
     var out = match element {
         Tag.Compound(m) => m,
         other => return other,
@@ -254,26 +299,10 @@ pub fn tags_body(s: Store, r: mut Reader, w: mut Writer) ! Error {
         let keep = TAGGED_765.position(|t| registry == t) != none
         var one = Writer.new()
         one.string(registry, MAX_STRING)
-        let tags = try r.count(MAX_LIST)
-        one.varint(i32.wrap(tags))
-        var entries = Writer.new()
-        for _ in 0usize..tags {
-            try r.copy_string(mut one, MAX_STRING)
-            if registry != "minecraft:banner_pattern" {
-                try members(registry, s.down, s.up, mut r, mut one, mut entries)
-                continue
-            }
-            let ids = try r.count(MAX_LIST)
-            entries.clear()
-            var count = 0
-            for _ in 0usize..ids {
-                let name = s.entry_name("minecraft:banner_pattern", try r.varint()) else continue
-                let id = index_of(s.banner_names, name) else continue
-                entries.varint(id)
-                count += 1
-            }
-            one.varint(count)
-            one.append(entries)
+        if registry == "minecraft:banner_pattern" {
+            try pass_by(mut r, mut one, |id| if let name = s.entry_name("minecraft:banner_pattern", id) { index_of(s.banner_names, name) ?? -1 } else { -1 })
+        } else {
+            try pass_tags(registry, s.down, s.up, mut r, mut one)
         }
         if keep {
             body.raw(one.into_bytes())
@@ -282,7 +311,6 @@ pub fn tags_body(s: Store, r: mut Reader, w: mut Writer) ! Error {
     }
     w.varint(kept)
     w.raw(body.into_bytes())
-    try restore(765, mut w)
 }
 
 /// `encryption_begin` (login): 1.20.5 appended whether the client should authenticate with

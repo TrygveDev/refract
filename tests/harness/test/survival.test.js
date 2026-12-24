@@ -13,7 +13,7 @@ import { confirmsLast, inventoryIndexToWindow, pastOneClick, predictsDrop, reads
 import { ModernDriver, breakMs, digStatus } from '../lib/survival/driver-modern.js'
 import { predictClick } from '../lib/survival/clicks.js'
 import { hold } from '../lib/survival/held-button.js'
-import { parsersOf, paths, registriesIn, unreadable } from '../lib/survival/command-tree.js'
+import { parsersOf, paths, registriesIn, silenced, unreadable } from '../lib/survival/command-tree.js'
 import { slowRelay } from '../lib/survival/latency.js'
 import { BlockPredictions } from '../lib/survival/predictions.js'
 import { overview } from '../lib/survival/overview.js'
@@ -611,6 +611,9 @@ test('a tree of commands is read as strictly as Mojang\'s client reads it', () =
   assert.deepEqual(unreadable(777, tree, registriesIn('registry_data', { id: 'minecraft:damage_type' })), ['/recipe <recipe> looks up the registry minecraft:recipe'])
   assert.deepEqual(registriesIn('login', { dimensionCodec: { value: { 'minecraft:damage_type': {} } } }), ['minecraft:damage_type'])
   assert.deepEqual([393, 477, 758, 759].map(p => parsersOf(p)?.has('minecraft:nbt') ?? null), [true, false, false, null])
+  assert.deepEqual(silenced(tree), [])
+  const asks = name => ({ flags: { command_node_type: 2 }, children: [], extraNodeData: { name, suggestionType: 'minecraft:ask_server' } })
+  assert.deepEqual(silenced({ nodes: [{ flags: { command_node_type: 0 }, children: [1, 2] }, asks('item'), asks('block')], rootIndex: 0 }), ['after /: item, block'])
 })
 
 test('a block that breaks at one click takes as long as the attribute makes it', () => {
@@ -635,13 +638,16 @@ function digger (times, after) {
 }
 
 test('a held button breaks at one click, digs, or gets nowhere, by the speed the player has', async () => {
+  // It ends after so many ticks and not by the clock, which a busy machine doesn't keep up with.
+  const after = ticks => ({ patience: 60000, enough: () => ticks-- === 0 })
   // One that goes at one click, is back, and has no speed left for it from then on.
   const slow = digger([0, Infinity], 2)
-  assert.equal((await hold(slow, {}, { patience: 400 })).broken, 1)
+  assert.equal((await hold(slow, {}, after(8))).broken, 1)
   assert.deepEqual(slow.did, ['hit', 'gone', 'hit', 'give up'])
   // One that takes three ticks, and then again after the rest.
   const own = digger([150], 1)
-  let ticks = 0
-  assert.equal((await hold(own, {}, { patience: 2000, enough: () => ticks++ === 18 })).broken, 2)
+  assert.equal((await hold(own, {}, after(18))).broken, 2)
   assert.deepEqual(own.did, ['hit', 'finish', 'gone', 'hit', 'finish', 'gone'])
+  // One without any speed, until the time is up.
+  assert.equal((await hold(digger([Infinity], 1), {}, { patience: 100 })).broken, 0)
 })

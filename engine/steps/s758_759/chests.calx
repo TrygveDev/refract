@@ -1,0 +1,114 @@
+/// What shows the chest of a boat that has one, for a client before 1.19. Such a client gets the boat alone (`Kind.Boat`), and nobody would see that there is
+/// something to open.
+///
+/// Its own games seat a second rider in the back of a boat, right where the chest is (`Boat.positionRider`, 1.18.2 jar; `AbstractChestBoat`, 26.4.1 jar). So an armor
+/// stand nobody sees rides there with a chest on its head. The client takes it along by itself, also in the boat its player steers. It has no size: whoever aims at
+/// it has the boat.
+///
+/// - **The front seat** is for who really rides, so that they sit and steer as ever. While nobody does, a second stand with nothing on sits there. The first
+///   rider of a boat is in its front, and one alone in its middle.
+/// - **It turns** with the boat only if the client's player steers. For anyone else it is told each time the boat is.
+/// - **It is small**, so that the chest is no higher than the rim of the boat. It is three fifths as wide as the real one.
+///
+/// 1.8 has one seat in a boat, and gets none.
+module steps.s758_759.chests
+
+import step.{Ctx}
+import steps.s758_759.store.{Chest, Store}
+import types.v119
+import wire.{Writer}
+
+/// The first game with two seats in a boat, 1.9.
+const TWO_SEATS: i32 = 107
+
+/// 1.18.2's entity type of an armor stand and its chest (registry report), its entity data that is used here, and the place of what is on a head.
+const ARMOR_STAND: i32 = 1
+const CHEST: i32 = 245
+const FLAGS: u8 = 0
+const STAND_FLAGS: u8 = 15
+const INVISIBLE: u8 = 0x20
+const SMALL: u8 = 0x01
+const NO_SIZE: u8 = 0x10
+const HEAD: u8 = 5
+
+/// Puts a chest in the boat `boat`, which came into the world at `at` just now.
+pub fn load(ctx: mut Ctx<Store>, boat: i32, uuid: List<u8>, at: (f64, f64, f64), yaw: u8) {
+    if ctx.words.client < TWO_SEATS { return }
+    let it = Chest { front: ctx.store.next, back: ctx.store.next + 1, yaw: yaw }
+    ctx.store.next += 2
+    for (n, id) in [it.front, it.back].enumerate() {
+        // Another one than the boat's and each other's.
+        var its = uuid.copy()
+        for i in 8usize..16 { its[i] = ~its[i] }
+        its[0] ^= u8.wrap(n)
+        stand(mut ctx, id, its, at, yaw)
+    }
+    var w = Writer.new()
+    w.varint(it.back)
+    w.u8(HEAD)
+    w.present(true)
+    w.varint(CHEST)
+    w.u8(1)
+    // No tag.
+    w.u8(0)
+    ctx.to_client("entity_equipment", w)
+    ctx.store.chests.insert(boat, it)
+    seat(mut ctx, boat, [])
+}
+
+/// Who sits in the boat `boat`: `riders`, and its chest behind them.
+pub fn seat(ctx: mut Ctx<Store>, boat: i32, riders: List<i32>) {
+    let it = ctx.store.chests.get(boat) else return
+    var all = riders.copy()
+    all.extend(if riders.is_empty() { [it.front, it.back] } else { [it.back, it.front] })
+    var w = Writer.new()
+    w.varint(boat)
+    w.count(all.len())
+    for id in all { w.varint(id) }
+    ctx.to_client("set_passengers", w)
+}
+
+/// The boat `boat` stands as `yaw` says from now on.
+pub fn turn(ctx: mut Ctx<Store>, boat: i32, yaw: u8) {
+    let it = ctx.store.chests.get(boat) else return
+    if it.yaw == yaw { return }
+    ctx.store.chests.insert(boat, Chest { front: it.front, back: it.back, yaw: yaw })
+    var w = Writer.new()
+    w.varint(it.back)
+    w.u8(yaw)
+    w.u8(0)
+    w.bool(false)
+    ctx.to_client("entity_look", w)
+}
+
+/// Forgets the boat `boat`. Returns the stands that go with it.
+pub fn unload(store: mut Store, boat: i32) -> List<i32> {
+    let it = store.chests.remove(boat) else return []
+    return [it.front, it.back]
+}
+
+fn stand(ctx: mut Ctx<Store>, id: i32, uuid: List<u8>, at: (f64, f64, f64), yaw: u8) {
+    var w = Writer.new()
+    w.varint(id)
+    w.raw(uuid)
+    w.varint(ARMOR_STAND)
+    w.f64(at.0)
+    w.f64(at.1)
+    w.f64(at.2)
+    w.u8(yaw)
+    w.u8(0)
+    w.u8(yaw)
+    // No speed.
+    for _ in 0..3 { w.i16(0) }
+    ctx.to_client("spawn_entity_living", w)
+    var looks = Writer.new()
+    looks.varint(id)
+    looks.u8(FLAGS)
+    looks.varint(v119.S_BYTE)
+    looks.u8(INVISIBLE)
+    looks.u8(STAND_FLAGS)
+    looks.varint(v119.S_BYTE)
+    looks.u8(SMALL | NO_SIZE)
+    looks.u8(v119.END)
+    ctx.to_client("entity_metadata", looks)
+}

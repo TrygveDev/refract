@@ -7,6 +7,7 @@ module steps.s758_759.clientbound
 import nbt.tag.{Form, copy, skip}
 import session.{Seen}
 import step.{Ctx, Handler, Quick, Through}
+import steps.s758_759.chests
 import steps.s758_759.serverbound.{finish}
 import steps.s758_759.store.{ALLAY, BOAT, BOAT_WOOD, CHEST_BOAT, ENCHANTMENT_MENU, FALLING_BLOCK, FROG, GOAT, JUNGLE_WOOD, Kind, MANGROVE_WOOD, PAINTING, Painting, RABBIT_COLOUR, Store, TADPOLE, WARDEN, not_living, old_block_entity, old_game_event, old_painting, rabbit}
 import types.changed.{pass_records}
@@ -15,7 +16,7 @@ import types.column.{Column}
 import types.stats
 import types.substitute.{note}
 import types.v119
-import types.tags.{members, restore}
+import types.tags.{pass_by, pass_tags}
 import wire.{MAX_STRING, Position, Reader, Writer}
 import words.component.{Words}
 
@@ -123,6 +124,7 @@ impl Handler<Store> for SpawnEntity {
             w.i32(if kind == FALLING_BLOCK { try ctx.store.down.state(data) } else { data })
             w.raw(velocity)
             ctx.to_client("spawn_entity", w)
+            if kind == CHEST_BOAT { chests.load(mut ctx, id, uuid, (x, y, z), yaw) }
             return
         }
         w.u8(yaw)
@@ -143,30 +145,64 @@ impl Handler<Store> for SpawnEntity {
     }
 }
 
-/// `entity_destroy` (vanilla `remove_entities`): only watched, to forget the entities whose
-/// metadata the step changes.
+/// `entity_destroy` (vanilla `remove_entities`): forgets the entities whose metadata the step changes, and takes what shows
+/// a boat's chest away with the boat (`chests`).
 pub struct RemoveEntities {}
 
 impl Handler<Store> for RemoveEntities {
     fn run(ctx: mut Ctx<Store>) ! Error {
         let n = try ctx.r.count(MAX_LIST)
+        var gone = List<i32>()
         for _ in 0usize..n {
-            _ = ctx.store.kinds.remove(try ctx.r.varint())
+            let id = try ctx.r.varint()
+            _ = ctx.store.kinds.remove(id)
+            gone.push(id)
+            gone.extend(chests.unload(mut ctx.store, id))
         }
-        ctx.pass()
+        if gone.len() == n {
+            ctx.pass()
+            return
+        }
+        var w = Writer.new()
+        w.count(gone.len())
+        for id in gone { w.varint(id) }
+        ctx.to_client("entity_destroy", w)
     }
 }
 
-/// Whatever moves or turns an entity is as it was, but for a painting (`Painting`).
+/// `set_passengers`: a boat's chest sits behind who rides in it (`chests`).
+pub struct Passengers {}
+
+impl Handler<Store> for Passengers {
+    fn run(ctx: mut Ctx<Store>) ! Error {
+        let vehicle = try ctx.r.varint()
+        if not ctx.store.chests.contains(vehicle) {
+            ctx.pass()
+            return
+        }
+        var riders = List<i32>()
+        for _ in 0usize..(try ctx.r.count(MAX_LIST)) { riders.push(try ctx.r.varint()) }
+        chests.seat(mut ctx, vehicle, riders)
+    }
+}
+
+impl Quick<Store> for Passengers {
+    fn see(store: mut Store, r: mut Reader, w: mut Writer) -> Seen ! Error {
+        return if store.chests.contains(try r.varint()) { Seen.Full } else { Seen.Same }
+    }
+}
+
+/// Whatever moves or turns an entity is as it was, but for a painting (`Painting`) and a boat with a chest (`chests`).
 pub struct Moved {}
 
 impl Quick<Store> for Moved {
     fn see(store: mut Store, r: mut Reader, w: mut Writer) -> Seen ! Error {
-        return if hung(store, try r.varint()) == none { Seen.Same } else { Seen.Full }
+        let id = try r.varint()
+        return if hung(store, id) == none and not store.chests.contains(id) { Seen.Same } else { Seen.Full }
     }
 }
 
-/// `rel_entity_move` and `entity_move_look`: not for a painting.
+/// `rel_entity_move`: not for a painting.
 pub struct StepBy {}
 
 impl Handler<Store> for StepBy {
@@ -182,19 +218,40 @@ impl Handler<Store> for StepBy {
     }
 }
 
+/// `entity_move_look`: the same, and a boat's chest turns with it.
+pub struct StepAndTurn {}
+
+impl Handler<Store> for StepAndTurn {
+    fn run(ctx: mut Ctx<Store>) ! Error {
+        let from = ctx.r.mark()
+        let id = try ctx.r.varint()
+        if not ctx.store.chests.contains(id) {
+            ctx.r.seek(from)
+            try StepBy.run(mut ctx)
+            return
+        }
+        _ = try ctx.r.bytes(6usize)
+        let yaw = try ctx.r.u8()
+        ctx.pass()
+        chests.turn(mut ctx, id, yaw)
+    }
+}
+
 /// `entity_look`: not for a painting, as clients up to 1.12.2 count a turn as a move of nothing
-/// (`NetHandlerPlayClient.handleEntityMovement`, 1.8.9 jar).
+/// (`NetHandlerPlayClient.handleEntityMovement`, 1.8.9 jar). A boat's chest turns with it.
 pub struct Look {}
 
 impl Handler<Store> for Look {
     fn run(ctx: mut Ctx<Store>) ! Error {
-        if hung(ctx.store, try ctx.r.varint()) == none {
-            ctx.pass()
-        }
+        let id = try ctx.r.varint()
+        if hung(ctx.store, id) != none { return }
+        let yaw = try ctx.r.u8()
+        ctx.pass()
+        chests.turn(mut ctx, id, yaw)
     }
 }
 
-/// `entity_teleport`: not for a painting (`Painting`).
+/// `entity_teleport`: not for a painting (`Painting`). A boat's chest turns with it.
 pub struct Teleport {}
 
 impl Handler<Store> for Teleport {
@@ -205,7 +262,10 @@ impl Handler<Store> for Teleport {
             rehang(mut ctx, id, p, to)
             return
         }
+        _ = try ctx.r.bytes(24usize)
+        let yaw = try ctx.r.u8()
         ctx.pass()
+        chests.turn(mut ctx, id, yaw)
     }
 }
 
@@ -880,27 +940,10 @@ impl Handler<Store> for UpdateTags {
             let keep = kept_registries.contains(registry)
             var w = Writer.new()
             w.string(registry, MAX_STRING)
-            let tags = try ctx.r.count(MAX_LIST)
-            w.varint(i32.wrap(tags))
-            var entries = Writer.new()
-            for _ in 0usize..tags {
-                try ctx.r.copy_string(mut w, MAX_STRING)
-                if registry != "minecraft:game_event" {
-                    try members(registry, ctx.store.down, ctx.store.up, mut ctx.r, mut w, mut entries)
-                    continue
-                }
-                let ids = try ctx.r.count(MAX_LIST)
-                entries.clear()
-                var count = 0
-                for _ in 0usize..ids {
-                    let to = old_game_event(try ctx.r.varint())
-                    if to >= 0 {
-                        entries.varint(to)
-                        count += 1
-                    }
-                }
-                w.varint(count)
-                w.append(entries)
+            if registry == "minecraft:game_event" {
+                try pass_by(mut ctx.r, mut w, old_game_event)
+            } else {
+                try pass_tags(registry, ctx.store.down, ctx.store.up, mut ctx.r, mut w)
             }
             if keep {
                 out.raw(w.into_bytes())
@@ -909,7 +952,6 @@ impl Handler<Store> for UpdateTags {
         }
         ctx.w.varint(registries)
         ctx.w.raw(out.into_bytes())
-        try restore(ctx.lo, mut ctx.w)
     }
 }
 

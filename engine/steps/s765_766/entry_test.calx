@@ -9,7 +9,6 @@ import state.{Bound, State}
 import std.nbt.{Tag, parse_snbt}
 import step.{Step, expect_complete}
 import steps.s765_766.entry.{step}
-import types.tags.{restore}
 import wire.{Writer, from_hex, to_hex}
 
 @test
@@ -208,7 +207,7 @@ fn registries_become_one_codec_before_the_tags() ! Error {
     var want = Writer.new()
     want.varint(1)
     want.string("minecraft:item", 32767)
-    want.varint(3)
+    want.varint(5)
     want.string("minecraft:a", 32767)
     want.varint(1)
     want.varint(1)
@@ -217,7 +216,11 @@ fn registries_become_one_codec_before_the_tags() ! Error {
     want.string("minecraft:c", 32767)
     want.varint(1)
     want.varint(2)
-    try restore(765, mut want)
+    // Two tags that 1.20.5 has no more. What they were made of isn't sent, apart from the one item that is named by its ID.
+    want.string("minecraft:axolotl_tempt_items", 32767)
+    want.varint(0)
+    want.string("minecraft:tools", 32767)
+    want.varints([1, 1178])
     assert(sent == [to_client(State.Configuration, "registry_data", codec), to_client(State.Configuration, "tags", want)], "{sent}")
     // The end of configuration doesn't send it again.
     let finish = down(mut t, State.Configuration, "finish_configuration", Writer.new())

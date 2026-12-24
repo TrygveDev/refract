@@ -21,7 +21,7 @@ import types.heads.{placed_down}
 import types.sound.{numbered}
 import types.stats
 import types.substitute.{note}
-import types.tags.{TAG_LISTS, members}
+import types.tags.{TAG_LISTS, pass_tags}
 import types.v1161.{MAX_LIST, S_BYTE, S_COMPONENT, S_INT, S_OPTIONAL_COMPONENT, entry_value, heightmaps_spanning, next, particle_data, recipes, sections_burning, skip_value, slot}
 import wire.{MAX_STRING, Position, Reader, Writer}
 
@@ -625,16 +625,7 @@ pub struct Tags {}
 
 impl Handler<Store> for Tags {
     fn run(ctx: mut Ctx<Store>) ! Error {
-        var entries = Writer.new()
-        for name in TAG_LISTS {
-            let registry = String(name)
-            let n = try ctx.r.count(MAX_LIST)
-            ctx.w.varint(i32.wrap(n))
-            for _ in 0usize..n {
-                try ctx.r.copy_string(mut ctx.w, MAX_STRING)
-                try members(registry, ctx.store.down, ctx.store.up, mut ctx.r, mut ctx.w, mut entries)
-            }
-        }
+        for name in TAG_LISTS { try pass_tags(String(name), ctx.store.down, ctx.store.up, mut ctx.r, mut ctx.w) }
     }
 }
 

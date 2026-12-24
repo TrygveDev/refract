@@ -117,11 +117,12 @@ export const ofSource = (said, into) => said.replaceAll(`${into.replaceAll('\\',
 /**
  * Whether Calx put the program together wrongly. After an edit it compiles only what has changed, and leaves out now and then what another
  * part still calls ("undefined symbol: textures_making__went"), or lets two parts disagree about how large something is: then every test
- * that has to do with it ends in "a block was freed with a size it wasn't allocated with". Nothing is wrong with the source then, and
- * with `FROM_ALL` in its environment it makes the program from all of it, which takes some ten seconds more.
+ * that has to do with it ends in "a block was freed with a size it wasn't allocated with" or in "a block that wasn't allocated was freed".
+ * Nothing is wrong with the source then, and with `FROM_ALL` in its environment it makes the program from all of it, which takes some ten
+ * seconds more.
  */
 export const unlinked = (said) => (/undefined symbol: |undefined reference to /.test(said) && !/^(ok {4}|FAIL {2})/m.test(said)) ||
-  /^ {4}calx: a block was freed with a size it wasn't allocated with/m.test(said)
+  /^ {4}calx: a block (was freed with a size it wasn't allocated with|that wasn't allocated was freed)/m.test(said)
 export const FROM_ALL = { CALX_NO_INCR: '1' }
 export const LEFT_OUT = 'Calx left something out, or mixed old with new, when it compiled only what has changed. Once more, from all of it.'
 

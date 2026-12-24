@@ -151,7 +151,8 @@ function checkTitle (ctx, what, screen, title) {
   const tree = component(screen.title)
   const shown = plainText(tree).replace(/<([^>]+)>/g, (all, key) => language?.[key] ?? tree.fallback ?? all)
   if (!shown.trim()) ctx.problem(`${what}: the window has no title`)
-  if (title && shown !== title) ctx.problem(`${what}: the title is "${shown}", not "${title}"`)
+  // Nobody has the names of the newest game here.
+  if (title && language && shown !== title) ctx.problem(`${what}: the title is "${shown}", not "${title}"`)
 }
 
 /** Puts a block entity down and opens it, with `both` as a game does that goes on with the other hand before the server has answered. */

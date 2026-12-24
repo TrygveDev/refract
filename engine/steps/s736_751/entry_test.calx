@@ -12,7 +12,6 @@ import steps.s736_751.codec.{same}
 import steps.s736_751.entry.{step}
 import textures.looks.{COAT_IDS}
 import types.substitute.{json_name, mark, tag_of}
-import types.tags.{restore}
 import wire.{MAX_STRING, Reader, Writer, from_hex, to_hex}
 
 @test
@@ -519,7 +518,8 @@ fn tags_leave_out_what_1_16_1_lacks() ! Error {
     var e = Writer.new()
     for group in 0..4 {
         w.varint(1)
-        e.varint(1)
+        // 1.16.1's `furnace_materials` comes back, with nothing: the tag it was made of isn't sent.
+        e.varint(if group == 1 { 2 } else { 1 })
         w.string(s("minecraft:t"), MAX_STRING)
         e.string(s("minecraft:t"), MAX_STRING)
         if group == 1 {
@@ -529,6 +529,8 @@ fn tags_leave_out_what_1_16_1_lacks() ! Error {
             w.varint(791)
             e.varint(1)
             e.varint(572)
+            e.string(s("minecraft:furnace_materials"), MAX_STRING)
+            e.varint(0)
         } else if group == 3 {
             // The brute and a zombified piglin.
             w.varint(2)
@@ -543,6 +545,5 @@ fn tags_leave_out_what_1_16_1_lacks() ! Error {
             e.varint(5)
         }
     }
-    try restore(736, mut e)
     assert(down(mut t, "tags", w) == [cb("tags", e)])
 }
