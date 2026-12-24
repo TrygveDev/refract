@@ -142,7 +142,7 @@ and chickens of cold and warm places, which 1.21.4 and older don't have. [ENTITI
 - One that rides something is the old mob, and so are those beyond the nearest 32, or fewer where the mobs have many parts or never hold still: of bogged it is 21, and of happy ghasts 12. Change that number with `newer_mobs` in [the settings](#settings). 32 golems take 0.04 to 0.09 ms of
   a tick for each player who sees them.
 - On 1.9 to 1.19.3 it is half as many, so 16 golems, because armor stands show them there, which those games draw more slowly. The same stands show newer blocks, so there are fewer over blocks while such mobs are near. Mobs
-  shown so have no shadow, their eyes don't shine at night, and a happy ghast is too large for it and stays the old mob.
+  shown so have no shadow, and a happy ghast is too large for it and stays the old mob: only its young look real.
 
 ### Newer windows
 
