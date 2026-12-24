@@ -1187,7 +1187,7 @@ pack. All others answer as a game does, here and in the tests of a restart and a
 
 **How the server gets the textures** is a part of its own, without players (`--fetch`, played unless you say `none`): a first start that fetches them from Mojang, a second that has to find them on the disk, one
 without the plugin's memory, damaged and swapped files, and a web server in Mojang's place that does one thing wrong at a time. Each time it compares what lies in the folder, what the server hands out and what the
-log says. It takes two minutes, and the nightly plays it.
+log says. It takes a minute and a half, and the nightly plays it.
 
 ```sh
 gh workflow run real-client.yml -f versions=none -f bots='textures.js --restarts 1.8.9,1.16.5,1.21.4 --fresh none --clients none --fetch none'
