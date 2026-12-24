@@ -11,6 +11,8 @@
 /// each time that is a twentieth more: ten for the longest fall. Its own game does the rest, so nothing lags behind the player's keys. The level goes as they land. Up to
 /// then it takes little from a jump, since a fall that was short had a low one.
 ///
+/// Who climbs a ladder goes up without getting slower, which nobody does who has jumped, and has no level.
+///
 /// The effect has no particles, and so these games show no icon for it.
 module steps.s340_393.falls
 
@@ -26,6 +28,9 @@ const AIR: f64 = 0.98
 /// How many moves the client makes until it hears the answer to one. Whoever jumps comes to the top in that time, and gets the first level then.
 const LATE: i32 = 2
 
+/// By less than this in a tick only somebody who climbs gets slower on their way up, whichever level they have.
+const SLOWS: f64 = 0.005
+
 /// The least and the most a level can be.
 const LEAST: i32 = -11
 const MOST: i32 = -1
@@ -35,8 +40,9 @@ pub struct Falls {
     /// Whether they have the effect, and whether they have a Levitation of the server's own, which goes before it.
     pub slow: bool = false
     pub floats: bool = false
-    // The height they were at last, how fast the newest game would have them fall by now, and the level the client has.
+    // The height they were at last and how far up they had come with that move, how fast the newest game would have them fall by now, and the level the client has.
     height: f64? = none
+    rise: f64 = 0.0
     speed: f64? = none
     level: i32? = none
 }
@@ -65,12 +71,15 @@ impl Falls {
 
     /// The player has come to the height `to`, or not moved, and stands on the ground or flies or neither. Returns what the client is to be told.
     pub fn moved(mut self, to: f64?, stands: bool, flies: bool) -> Level? {
-        let before = self.height
+        let rise = if let height = to { height - (self.height ?? height) } else { 0.0 }
+        // Nor does anybody begin to fall with the first move up.
+        let climbs = rise > 0.0 and rise > self.rise - SLOWS and (self.rise > 0.0 or self.speed == none)
         if let height = to { self.height = some(height) }
-        if not self.slow or self.floats or stands or flies { return self.ends() }
+        self.rise = rise
+        if not self.slow or self.floats or stands or flies or climbs { return self.ends() }
         let speed = if let was = self.speed { (was - LIGHT) * AIR } else {
             // Whether they fall by the time this is there.
-            var v = if to != none { (to ?? 0.0) - (before ?? to ?? 0.0) } else { 0.0 }
+            var v = rise
             for _ in 0..LATE { if v > 0.0 { v = (v - WEIGHT) * AIR } }
             if v > 0.0 { return none }
             0.0
@@ -147,6 +156,10 @@ fn a_level_goes_when_the_player_lands_flies_or_is_lifted() {
     // Slow Falling ends in the air.
     f.slow = false
     assert(level(f.moved(some(78.4), false, false)) == 0)
+    // On a ladder the player goes up as fast in each tick, and has no level from the second on.
+    f.slow = true
+    assert(level(f.moved(some(78.5), false, false)) == 99 and level(f.moved(some(78.6), false, false)) == 99 and level(f.moved(some(78.7), false, false)) == 99)
+    assert(level(f.moved(some(78.6), false, false)) == -1 and level(f.moved(some(78.7), false, false)) == 99 and level(f.moved(some(78.8), false, false)) == 0)
     // The fall was so long that no level is higher.
     f.slow = true
     var most = 0
