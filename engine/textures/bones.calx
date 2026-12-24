@@ -11,7 +11,7 @@ module textures.bones
 
 import std.java.math.{acos, cos, sin}
 import textures.cutout.{SIDES, list}
-import textures.shapes.{Cube, Part, Shape}
+import textures.shapes.{Cube, Part, Pose, Shape}
 import wire.{Reader, WireError, Writer}
 
 pub struct Vec {
@@ -360,3 +360,66 @@ fn faces_of(b: Cube, corners: List<Vec>, low: Vec, high: Vec, turn: Turn, size: 
 }
 
 fn is_far(n: f64, low: f64, high: f64) -> bool { return (n - low).abs() > (n - high).abs() }
+
+fn a_box(from: [f32; 3], size: [f32; 3]) -> Cube {
+    return Cube { from: from, size: size, grow: [0.0, 0.0, 0.0], u: 0, v: 0, mirror: false, stretch: (1.0, 1.0), sides: 63 }
+}
+
+// A body of 8 by 6 by 4 on legs of 9, with a head on it.
+fn a_mob() -> Shape {
+    return Shape {
+        parts: [
+            Part { name: "root", on: 0, pose: Pose {}, boxes: [] },
+            Part { name: "body", on: 0, pose: Pose { at: [0.0, 15.0, 0.0] }, boxes: [a_box([-4.0, -6.0, -2.0], [8.0, 6.0, 4.0])] },
+            Part { name: "head", on: 1, pose: Pose { at: [0.0, -6.0, 0.0] }, boxes: [a_box([-3.0, -5.0, -3.0], [6.0, 5.0, 6.0])] },
+            Part { name: "right_leg", on: 0, pose: Pose { at: [-2.0, 15.0, 0.0] }, boxes: [a_box([-1.0, 0.0, -1.0], [2.0, 9.0, 2.0])] },
+        ],
+        width: 64,
+        height: 64,
+    }
+}
+
+fn is_near(a: f64, b: f64) -> bool { return (a - b).abs() < 0.0011 }
+
+@test
+fn a_mob_stands_on_the_ground_with_each_part_on_its_joint() ! String {
+    let made = try bones(a_mob(), ["body", "head", "right_leg"], [], "refract:item/mob/it")
+    let all = made.map(|m| m.0)
+    assert(all.map(|b| b.on) == [0usize, 0, 1, 0])
+    assert(all.map(|b| b.role) == [Role.Still, Role.Still, Role.Looks, Role.Leg])
+    // Nothing is left for the mob itself, once all its parts move.
+    assert(all.map(|b| b.is_empty()) == [true, false, false, false])
+    assert(is_near(all[1].at.y, 9.0 / 16.0) and is_near(all[2].at.y, 6.0 / 16.0))
+    // A shape has the mob's right at smaller x, and so has a display.
+    assert(is_near(all[3].at.x, -2.0 / 16.0) and is_near(all[3].at.y + all[3].low, 0.0))
+    // Its head reaches from the joint up, and hangs in the middle of its model with the face to the north.
+    let head = String.from_utf8(made[2].1.copy())!
+    assert(head.starts_with("\{\"textures\":\{\"0\":\"refract:item/mob/it\"") and head.contains("\"from\":[5,8,5],\"to\":[11,13,11]"), head)
+}
+
+@test
+fn a_part_can_be_left_out_and_a_name_that_is_none_is_refused() ! String {
+    let made = try bones(a_mob(), ["body"], ["head"], "it")
+    assert(made.len() == 2 and is_near(made[1].0.high, 6.0 / 16.0))
+    if let ok(_) = bones(a_mob(), ["tail"], [], "it") { panic("it has no tail") }
+}
+
+@test
+fn a_large_model_is_made_smaller_and_shown_larger() ! String {
+    var shape = a_mob()
+    shape.parts[1].boxes = [a_box([-30.0, -6.0, -2.0], [60.0, 6.0, 4.0])]
+    let made = try bones(shape, ["body"], ["head"], "it")
+    assert(made[1].0.scale == 2.0 and String.from_utf8(made[1].1.copy())!.contains("\"from\":[-7,8,7],\"to\":[23,11,9]"))
+}
+
+@test
+fn a_sheet_says_what_the_bones_are() ! Error {
+    let made = match bones(a_mob(), ["body", "head", "right_leg"], [], "it") { ok(all) => all, err(e) => fail "{e}" }
+    let read = match read_sheet(sheet_of(made)) { ok(all) => all, err(e) => fail "{e}" }
+    assert(read.len() == 4)
+    for (i, b) in read.enumerate() {
+        let from = made[i].0
+        assert(b.on == from.on and b.role == from.role and is_near(b.at.y, from.at.y) and is_near(b.turn[3], from.turn[3]) and b.scale == from.scale and is_near(b.low, from.low))
+    }
+    if let ok(_) = read_sheet([1, 3, 0]) { panic("a bone hangs on one that isn't there") }
+}
