@@ -18,6 +18,7 @@ They are in `tests/harness/scenes/`, and [REAL_CLIENTS](REAL_CLIENTS.md) says ho
 | `evening-mobs.json` | Mobs that charge, run, leap and dive, animals about, mobs that are hurt and die, and what is left of them after a walk of 400 blocks, a death out of sight and a trip to the Nether |
 | `evening-more.json` | What no other scene has: a tool that may break only some blocks, a clock and compasses, a cloud on the ground, and more |
 | `evening-works.json` | Work: a tool on wood, copper, grass and a pumpkin, a cake with a candle, levers that move a lamp, a piston, a bulb, a dropper and a door, a repeater, a hopper, what falls, vines to climb and a pearl |
+| `evening-together.json` | What was new on 24 December, all at once: titles, a clear and a reset while a weapon loads, a sign, a lever, a chest and a stone by hand on newer blocks, a box in a chest, elytra out of it and on, a rocket into a wall of newer blocks and a chest opened there, the inventory in flight |
 | `changed-body.json` | A player and mobs whose size a plugin changed, and a player with little weight, strong legs, high steps, long arms and quick hands |
 | `typing-commands.json` | An operator who types the names of newer things |
 | `beside-newer-blocks.json` | A stone put beside, on and under a newer block, and on a floor of them |
@@ -27,6 +28,7 @@ Two more need several players at once: `each-other` and [`pairs`](REAL_CLIENTS.m
 Played so far with the pack and without it: 1.8.9, 1.9.4, 1.12.2, 1.13.2, 1.14.4, 1.16.5 and 1.18.2, on 24 December 2026. With the pack, all six
 evenings: 1.10.2, 1.11.2, 1.15.2, 1.17.1, 1.19.2, 1.19.4, 1.20.1 and 1.20.4 too, and nothing was new there. The first three (`around`, `house`, `farm`) with the pack: 1.20.6, 1.21.1 and 1.21.4, and nothing was new,
 and once more on 1.8.9, 1.9.4, 1.12.2 and 1.16.5 after a day of changes, which showed what 1.8 refuses beside a newer block.
+`evening-together` and `evening-house` on 1.8.9, once everything of 24 December was in: nothing gets in the way of anything else, with the pack or without it. Only what stands below about building beside newer blocks is still so.
 `evening-more` with the pack: 1.8.9, 1.12.2, 1.16.5, 1.18.2, 1.20.4, 1.21.4 and 1.21.11. `evening-works`: 1.8.9, 1.12.2 and 1.16.5.
 
 **Not played yet:** `evening-night`, `evening-nether` and `evening-words` on 1.20.6, 1.21.1 and 1.21.4, and any evening on 1.21.3, 1.21.5 to 1.21.10, 26.1.2, 26.2 and 26.3. Of 1.21.11 only `evening-more`.
@@ -53,6 +55,7 @@ Nothing, on none of the seven versions, with the pack or without it.
 | It snowed in a meadow, and the grass was the color of a cold place | 1.8 to 1.16.1, *seen* on five | `evening-around` | Mended (#655) |
 | Everything below the horizon was white on the back of a happy ghast | 1.8 to 1.21.5, *seen* from 1.8.9 to 1.18.2 | `evening-farm` | Mended (#664) |
 | A command that names a newer item, block, mob or effect was red while it was typed, and completed nothing | from 1.13, *seen* from 1.13.2 to 1.18.2 | `typing-commands` | Mended (#674) |
+| An operator who types `/time set ` is offered nothing. Sent, the command works | 1.13 to 1.13.2, *seen* on 1.13.2 and not on 1.14.4 | Type it | Open, in [ROADMAP](ROADMAP.md) |
 | A lead was gone from sight once the mob got a name tag | 1.8 to 1.13.2, *seen* on four | `evening-farm` | Mended (#658) |
 | "Press E to open your inventory" stayed on the screen for good | 1.8 to 1.11.2, *seen* on 1.8.9 and 1.9.4 | `evening-night` | Mended (#660) |
 | Wind Charged, Weaving, Oozing and Infested were called Weakness, though none of them makes a hit weaker | 1.8 to 1.20.4, *seen* from 1.8.9 to 1.18.2 | `evening-night` | Mended (#660) |
