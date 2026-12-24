@@ -28,7 +28,8 @@ export function shownOn (protocol, table = fs.readFileSync(TABLE)) {
     const next = at + length
     const protocols = Array.from({ length: varint() }, varint)
     if (!protocols.includes(protocol)) { at = next; continue }
-    at += 20
+    // The SHA-1 of the pack, and of the one that leaves the game its clouds.
+    at += 40
     varint()
     for (let turns = varint(); turns > 0; turns--) { varint(); varint() }
     const worn = table[at] === WORN
