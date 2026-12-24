@@ -121,6 +121,28 @@ test('a player who falls while the server is asked is in no other window for it'
   assert.deepEqual([await off.level(), off.client.lift], [64, 64])
 })
 
+test('who comes down from the sky glides until they are home, however long the console takes', async () => {
+  const client = Object.assign(clientOn((x, y, z) => y < 141, { x: 0.5, y: 141, z: 0.5 }), { lift: 0, placed: 0, putAt: null, folded: 0, inAir (on) { if (!on) this.folded = this.sent.length } })
+  let asked = 0
+  const player = new EveningPlayer({
+    n: 0, protocol: 754, port: 0, log () {},
+    ask: async command => {
+      const to = /run tp \S+ (\S+) (\S+) (\S+)/.exec(command)
+      if (to) {
+        Object.assign(client, { at: { x: +to[1], y: +to[2], z: +to[3] }, putAt: +to[2], placed: client.placed + 1 })
+        return ['Teleported Eve0']
+      }
+      asked = client.sent.length
+      await new Promise(resolve => setTimeout(resolve, 400))
+      return [`Eve0 has the following entity data: ${client.at.y}d`]
+    }
+  })
+  Object.assign(player, { client, glides: 200 })
+  await player.sky()
+  assert.ok(asked > 0 && client.folded >= asked + 4, `folded the elytra after ${client.folded} of its moves, asked after ${asked}`)
+  assert.equal(client.at.y >= 141, true)
+})
+
 test('what `/profile plugins` and `/mspt` say is read', () => {
   const profile = readProfile(['Plugins  (1, since each loaded; ms/t is own time a tick over the last minute)', '  refract 0.1.0 (native)  2.40 ms/t  269089 calls  32.0 µs a call  max 24.44 ms  1 over budget, 2 faults  heap 15 KB', '    by handler: net 8618.95 ms (100%)  ·  on_load 3.31 ms (0%)'])
   assert.deepEqual({ ...profile, heap: Math.round(profile.heap * 1024) }, { perTick: 2.4, calls: 269089, perCall: 0.032, longest: 24.44, overBudget: 1, faults: 2, heap: 15, handlers: { net: 8618.95, on_load: 3.31 } })

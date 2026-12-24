@@ -1690,7 +1690,8 @@ Read the lines about what failed before the times: a trip that wasn't there in t
 too much to do a player who was put up high has fallen for seconds before they know it, and that isn't the window. In the first such evening, of 24 December 2026, 74 of 143 trips to the sky and 3 of 158 down the shaft failed, all by the bots' own doing
 (run 51582479904): they learned their height from the console's answer, they took a `/tp` that was still on its way for a fault of 64 blocks, and their library left standing what a chunk that comes anew
 leaves out, so they landed on ground that no game of Mojang's would still have. All three are mended, each with a test that failed before,
-and of 227 and 258 trips of the same twenty none failed (run 51605351348).
+and of 227 and 258 trips of the same twenty none failed (run 51605351348). Five players died there on their way home: they folded their elytra before they asked the console, and took the fall along through the teleport.
+Now they glide until they are home.
 
 ```sh
 evening="evening.js --players 20 --minutes 3 --rest 15 --only shaft,sky --clients 1.8.9,1.12.2,1.13.2,1.14.4,1.16.5"

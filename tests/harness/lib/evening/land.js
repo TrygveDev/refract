@@ -29,9 +29,9 @@ const moved = (client, at) => {
 
 /**
  * Flies from where the player is, in the air, toward `yaw`, until something is in the way, the land isn't there yet for
- * two seconds, or `ms` are over. The first `dive` ticks go down. Returns how far it went.
+ * two seconds, or `ms` are over and nobody says `longer`. The first `dive` ticks go down. Returns how far it went.
  */
-export async function fly (client, yaw, ms, clock = CLOCK, dive = 25) {
+export async function fly (client, yaw, ms, clock = CLOCK, dive = 25, longer = () => false) {
   const from = client.position()
   let at = from
   let motion = { x: 0, y: -0.1, z: 0 }
@@ -40,7 +40,7 @@ export async function fly (client, yaw, ms, clock = CLOCK, dive = 25) {
   client.inAir(true)
   try {
     const start = clock.now()
-    for (let n = 1; clock.now() - start < ms && waited < 40; n++) {
+    for (let n = 1; (clock.now() - start < ms || longer()) && waited < 40; n++) {
       client.alive()
       const put = moved(client, at)
       if (put) { at = put; motion = { x: 0, y: -0.1, z: 0 } }

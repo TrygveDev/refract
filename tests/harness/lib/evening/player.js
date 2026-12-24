@@ -39,7 +39,7 @@ export class EveningPlayer {
    * server sent on each visit there, for `xlate --state join --bound clientbound`, and what they were doing.
    */
   constructor ({ n, protocol, port, ask, log, stay = 240, only = null, packs = false, record = null }) {
-    Object.assign(this, { n, protocol, port, ask, log, stay, packs, record, name: `Eve${n}`, home: homeOf(n), random: numbers(n + 1), flights: 0 })
+    Object.assign(this, { n, protocol, port, ask, log, stay, packs, record, name: `Eve${n}`, home: homeOf(n), random: numbers(n + 1), flights: 0, glides: 12000 })
     this.report = { name: this.name, protocol, joins: 0, joinMs: [], putMs: [], deaths: 0, did: {}, failed: {}, lost: [], far: 0, parseErrors: [], handlerErrors: [] }
     this.plan = only?.includes('town') ? ['town'] : [...Object.entries(EVENING).filter(([what]) => !only || only.includes(what)), ...Object.entries(PAST_THE_WINDOW).filter(([what]) => only?.includes(what))].flatMap(([what, often]) => Array(often).fill(what))
   }
@@ -239,10 +239,21 @@ export class EveningPlayer {
     const yaw = this.away()
     await this.put(home.x + 0.5, 300, home.z + 0.5, yaw, 35)
     if (!await this.until(() => client.position().y > 280 && client.position().y < 310, 5000)) throw new Error('never got up into the sky')
-    this.report.far += await fly(client, yaw, 12000, undefined, 400)
-    const wrong = await this.level()
-    if (wrong) throw new Error(`the player's game was ${wrong} blocks off`)
-    await this.goHome()
+    // They glide until they are home. Who folds the elytra to wait for the console falls like a stone, and takes the fall along through the teleport.
+    let up = true
+    const flight = fly(client, yaw, this.glides, undefined, 1e9, () => up)
+    flight.catch(() => {})
+    try {
+      await Promise.race([flight, sleep(this.glides)])
+      const at = client.position()
+      this.report.far += Math.hypot(at.x - home.x, at.z - home.z)
+      const wrong = await this.level()
+      if (wrong) throw new Error(`the player's game was ${wrong} blocks off`)
+      await this.goHome()
+    } finally {
+      up = false
+      await flight
+    }
   }
 
   /** On foot over land of its own. */
