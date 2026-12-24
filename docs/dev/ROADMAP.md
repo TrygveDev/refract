@@ -18,14 +18,6 @@ One section per area. Each entry says what a player notices, on which versions, 
 Take an entry out in the pull request that fixes it, and add what you find. What a player notices in ordinary play also has a line in
 `docs/what-differs.json`, from which the [table of all versions](../COMPATIBILITY.md) is made ([how](TESTING.md#the-numbers-on-that-page)).
 
-### First after 0.3.0
-
-- **Some steps of making a pack are too long for a slow server.** Calcite cuts off a call that takes more than 10 ms of the processor. Refract takes it again, and after three of them all the jobs that make packs wait until the first is more than a minute back
-  ([how it works](LEGACY_TEXTURES.md#how-it-works)), so it isn't switched off, but the packs come some minutes later. A look into a server's own pack gives up after five tries in a row and starts over for the next player a minute later, so where one step is always too long
-  those players never get the two packs together. *Measured* on 1.14.4 with a pack of 10,000 files: five of five tries lost on one of GitHub's machines, 10.1 to 10.7 ms (run 51355566125), one of eight such starts. *Measured* in the round before that was so: three lost calls in ten seconds on 1.9.4 while the sounds were
-  made, 10.1 to 10.8 ms (run 51341526375), and two on 1.14.4 while a server's own pack was joined, 11.4 and 11.7 ms (run 51342034293). What helps is smaller steps.
-  Start: the branch `textures/steps-within-budget`, whose `tools/textures/steps.calx` counts what each step costs on every version.
-
 ### Textures
 
 - **1.8 shows 105 of the 948 newer blocks as themselves**: 60 on states to spare, and 45 such as banners and heads by the data beside them. None of those states is left that anything newer could use ([why](LEGACY_TEXTURES.md#18-to-1122)), and it can't pick a
@@ -143,6 +135,8 @@ out. All *read in the client's files* unless it says otherwise.
 
 - **Stand-ins of another size**, *measured* with the table, where the old game has nothing closer that also moves and answers as the entity does: a turtle is a squid and a phantom a bat up to 1.12.2, a bee a
   parrot or a bat up to 1.14.4, a warden an iron golem up to 1.18.2, a camel a horse up to 1.19.2 so that it can be ridden, a llama a horse up to 1.10.2. Start: `tools/datagen/mappings/fallbacks.txt`.
+- **Newer mobs as they really look**: with the pack, the copper golem on 1.19.4 and newer ([MOB_LOOKS](MOB_LOOKS.md)). Next are the other mobs players meet most, and walks of their own out of the client's animations. Games before 1.19.4 have
+  no displays and would need armor stands. A mob that is a baby, is scaled or holds something isn't shown so yet, and boats can't be: a boat is drawn although it is told to be invisible. *Seen in Mojang's own game* on 1.20.1, 1.21.4 and 1.21.10.
 - **A mannequin before 1.21.9** is a player with its skin, gear, pose and name. The line below its name is left out: a text display could show it
   from 1.19.4 on. So is a name that only shows when the player aims at the figure, and a skin the server knows by its owner's name alone, which a newer game
   looks up at Mojang. Start: `engine/steps/s772_773/figures.calx`.
@@ -157,6 +151,7 @@ out. All *read in the client's files* unless it says otherwise.
   and 7 of 15 with 0.2.0, and 0 of 40 on 1.17 to 1.19 (runs 51341526375, 51346662973, 51346673118, 51346683130 and 51356695852, and with 0.2.0 51346668112, 51346677712 and 51346689418). In all of those two games shared a machine. With a machine
   to itself it was 0 of 14 (runs 51349908840, 51349914209, 51349919821, 51349924927 and 51358083296), so it has to do with how busy the machine is. In scenes that only click donkeys and llamas
   each of 168 llamas opened on those versions (runs 51345508584, 51345514356 and 51348206736). Whether that is Refract or the visit isn't known.
+  1.8.9 had a llama without a window in a tour too (run 51556568258). That it is the same fault is *suspected*.
 - **A hit that didn't hurt a llama** on 1.21.1, once, in the bots' `husbandry` with packs (run 51341940223). It passed when it was played again at once, and seven times of seven after that.
 
 ### Interface
@@ -185,10 +180,8 @@ out. All *read in the client's files* unless it says otherwise.
   before building a way around it. Start: `Live.run` in `engine/step.calx`.
 - **Newer clients on an older server** are not supported. Add routes as protocols appear beyond the server. The steps that lead up
   don't make a general implementation.
-- **Many players at once** are *measured* with bots, up to 50 of seven versions for some minutes ([what they cost](TESTING.md#what-older-players-cost)). Left: 100, an hour or
-  more, and joins of so many in the same second.
-- **What the evening's bots can't do on 1.8.9**: they never see the zombie they are to fight, and now and then a block they just placed isn't there or a chest never opens. *Seen*
-  in every evening. The [survival suite](TESTING.md#survival-gameplay) summons zombies, places blocks and opens chests on 1.8.9 too, so the tool is *suspected*. Nobody has looked.
+- **Many players at once** are *measured* with bots: up to 50 of seven versions for some minutes ([what they cost](TESTING.md#what-older-players-cost)), and 100 who
+  [join in the same second](TESTING.md#everybody-joins-in-the-same-second). Left: 100 who play a whole evening, and an hour or more.
 - **A chunk that takes more than 20 ms now and then**, *seen* 13 times in 86 evenings of bots on GitHub's machines, among 268 million calls. Calcite then
   ends that player's connection, and they come back. The eight whose report was kept were all chunks, of 27 to 37 KB, to players on 1.16.5, 1.20.1, 1.21.1 and 1.21.8,
   and took 25 to 53 ms on the processor. The work doesn't explain it: a chunk in flight takes at most 74,000 loop turns, and a million is 0.5 to 1.7 ms

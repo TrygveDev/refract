@@ -81,6 +81,8 @@ wrote in `engine/gen`. A new kind of item model stops it with the item's name.
 |---|---|
 | `clients.js` | The versions that get a pack, and which protocols share one |
 | `items.js` | How every missing item gets its look, for each way a game can tell items apart |
+| `mobs.js` | Which newer mobs a pack shows as themselves, from which class of the newest client, and which of their parts move ([MOB_LOOKS](../../docs/dev/MOB_LOOKS.md)) |
+| `mob.calx` | Puts the boxes of one mob together from a client's jar, to compare with the game's own |
 | `worn.js` | The models of items that 1.9 to 1.13.2 tell apart by how worn they are |
 | `shapes.js` | Models of our own for the few items a game draws by code, such as chests and heads |
 | `files.js` | Which files of the newest client a model needs, and the edits that make them readable for an older game |
@@ -100,7 +102,9 @@ wrote in `engine/gen`. A new kind of item model stops it with the item's name.
 | `facts/all.mjs` | Asks every game what its blocks are to the player |
 | `facts/java.mjs` | How the programs in Java that ask them are compiled, once for all of them, and run |
 | `recipe.js` | Writes `engine/gen/textures.bin`, the recipe the plugin makes the packs by |
+| `stands.js` | Which files each look stands on, for the recipe: what a server's own pack hides follows from that |
 | `pack.calx` | Makes the packs as the plugin does (`engine/textures`) |
+| `steps.calx` | Counts what each step of that costs a server, and fails if one costs too much ([in small steps](../../docs/dev/LEGACY_TEXTURES.md#in-small-steps)) |
 | `data.js`, `mappings.js` | Read the block states, the items and the engine's mappings |
 | `version.js` | What one version's pack is made of |
 | `lanes.js`, `lane.js` | The threads the versions are worked through in |

@@ -1,16 +1,21 @@
-/// Counts what each step of making the packs costs, for every version, on a pretend server with Minecraft's own client:
+/// Counts what each step of making the packs costs, for every version, on a pretend server with Minecraft's own client, and fails if one is too much for
+/// a call of a plugin. `packs.yml` runs it:
 ///
 /// ```sh
 /// calx build --release --fuel steps.calx -o steps
-/// steps <client.jar>
+/// steps <client.jar> [first protocol]
 /// ```
+///
+/// A clock says something else on every machine, and on a busy one each time. So it counts the turns of loops, and the bytes a step is given, asks to have
+/// written and has remembered. What those take on the slowest of GitHub's machines was measured (docs/dev/LEGACY_TEXTURES.md, "In small steps").
 module steps
 
 import refract.textures.gathering
-import refract.textures.joined.{Own, whole_of}
+import refract.textures.joined.{Own}
 import refract.textures.joining
+import refract.textures.listing.{whole_of}
 import refract.textures.looking
-import refract.textures.looks.{Looks, Pack, packs}
+import refract.textures.looks.{Pack, packs}
 import refract.textures.making
 import refract.textures.recipe.{Changed, Taken, recipe}
 import refract.textures.sounds.{newer_for}
@@ -27,6 +32,9 @@ extern "C" fn cx_fuel_left() -> i64
 
 const TURNS: i64 = 1000000000000
 
+/// The most a step may take, in microseconds as `Cost.micros` works them out. A call has 10,000, which all of the plugin's calls in a tick share.
+const MOST: usize = 3000
+
 struct Cost {
     part: str
     step: u32
@@ -36,6 +44,11 @@ struct Cost {
     given: usize
     gave: usize
     kept: usize
+}
+
+impl Cost {
+    // 0.3 milliseconds for the call itself, one for 100,000 turns, and one for a megabyte.
+    fn micros(self) -> usize { return 300 + self.turns / 100 + (self.given + self.gave + 2 * self.kept) / 1000 }
 }
 
 struct Disk {
@@ -146,7 +159,6 @@ fn make(h: mut Making) {
 struct Looking {
     disk: Disk
     theirs: List<u8>
-    blocks: List<String>
     keeps: Map<String, List<u8>> = Map<String, List<u8>>()
     asked: List<(looking.Ask, u32)> = List<(looking.Ask, u32)>()
     kept: usize = 0
@@ -172,14 +184,6 @@ impl looking.Host for Looking {
     fn say(mut self, line: String) { self.log.push(line.copy()) }
     fn warn(mut self, line: String) { panic(line) }
     fn watch(mut self, on: bool) { return }
-    // The server's names aren't known here. Any block of the pack's does.
-    fn names(self, first: i32, count: i32, step: i32) -> List<String> { return [self.blocks[usize.wrap(first) % self.blocks.len()].copy()] }
-    fn bases(self, looks: Looks) -> List<String> {
-        let names = ["diamond_hoe", "diamond_axe", "diamond_pickaxe", "iron_sword", "stone_sword", "bow", "shears", "flint_and_steel"]
-        var out = List<String>()
-        for i in 0usize..looks.worn.len() { out.push(String(names[i % names.len()])) }
-        return out
-    }
     fn join(mut self, url: String, protocol: i32, theirs: Own) { self.joined = some(theirs.copy()) }
 }
 
@@ -194,6 +198,7 @@ fn look(h: mut Looking, protocol: i32) {
         for (what, number) in asked {
             var a = looking.Answer { ok: true }
             match what {
+                Turn => a.data = h.disk.names(String(looking.FOLDER)),
                 Read(path) => a.data = h.disk.files[path].copy(),
                 Write(path, bytes) => h.disk.write(path, bytes.copy()),
                 End(_, len) => {
@@ -240,6 +245,9 @@ impl joining.Host for Joining {
     }
     fn free_turns(mut self) -> usize { return self.disk.turns.free(self.disk.clock()) }
     fn missing(mut self, number: u32) { panic("step {number} was lost") }
+    fn is_piece(self, piece: usize, bytes: List<u8>) ! String {
+        if let err(e) = recipe().is_piece(piece, bytes) { fail e.message() }
+    }
     fn withdraw(mut self, name: String) { panic(name) }
     fn say(mut self, line: String) { self.log.push(line.copy()) }
     fn warn(mut self, line: String) { panic(line) }
@@ -305,14 +313,6 @@ fn owners(files: usize, ours: Zip) -> List<u8> {
     return w.finish()
 }
 
-fn blocks_of(ours: Zip) -> List<String> {
-    let folder = "assets/minecraft/blockstates/"
-    var out = List<String>()
-    for i in 0usize..ours.len() { if ours.name(i).starts_with(folder) { out.push(ours.name(i)[folder.len()..ours.name(i).len() - 5].copy()) } }
-    if out.is_empty() { out.push(String("stone")) }
-    return out
-}
-
 fn main() ! Error {
     let given = args()
     let jar = match read(given[0].copy()) { ok(b) => b, err(e) => fail "{given[0]}: {e}" }
@@ -330,7 +330,7 @@ fn main() ! Error {
         for files in [20usize, 40000] {
             disk.of = "{protocol} with {files}"
             let theirs = owners(files, ours)
-            var l = Looking { disk: disk, theirs: theirs.copy(), blocks: blocks_of(ours) }
+            var l = Looking { disk: disk, theirs: theirs.copy() }
             look(mut l, protocol)
             disk = l.disk
             let looked = disk.ticks
@@ -359,24 +359,24 @@ fn main() ! Error {
             disk.ticks = 0
         }
     }
-    report(disk.costs)
+    try report(disk.costs)
 }
 
-fn report(all: List<Cost>) {
+fn report(all: List<Cost>) ! Error {
     var seen = List<(str, u32)>()
     for c in all { if not seen.contains((c.part, c.step)) { seen.push((c.part, c.step)) } }
-    print("module step: calls; the most turns (thousands), KB in, KB out, KB kept, ms here\n")
+    print("module step: how many; the dearest in us, of what, thousand turns, KB in, KB out, KB kept; and the most us it took here\n")
+    var worst = 0usize
     for (part, step) in seen {
         let these = all.filter(|c| c.part == part and c.step == step)
         var top = these[0].copy()
-        var (given, gave, kept, nanos) = (0usize, 0usize, 0usize, 0u64)
+        var nanos = 0u64
         for c in these {
-            if c.turns > top.turns { top = c.copy() }
-            given = given.max(c.given)
-            gave = gave.max(c.gave)
-            kept = kept.max(c.kept)
+            if c.micros() > top.micros() { top = c.copy() }
             nanos = nanos.max(c.nanos)
         }
-        print("{part} {step}: {these.len()}; {top.turns / 1000} on {top.of}, {given / 1000}, {gave / 1000}, {kept / 1000}, {nanos / 1000}us\n")
+        print("{part} {step}: {these.len()}; {top.micros()} {top.of}, {top.turns / 1000}, {top.given / 1000}, {top.gave / 1000}, {top.kept / 1000}; {nanos / 1000}\n")
+        worst = worst.max(top.micros())
     }
+    if worst > MOST { fail "a step takes {worst} us, and {MOST} is the most (docs/dev/LEGACY_TEXTURES.md, \"In small steps\")" }
 }

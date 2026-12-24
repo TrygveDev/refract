@@ -7,6 +7,7 @@
 // milliseconds for a step, and a table it has to read from the start takes longer with every file more.
 import { createHash } from 'node:crypto'
 import { crc32, deflateRawSync } from 'node:zlib'
+import { code, how, itemsOn, jsonOf, leads, looker, statesOn } from './stands.js'
 
 export class Bytes {
   parts = []
@@ -266,6 +267,45 @@ function batchesOf (p, entries) {
   return [...out, { first: entries.length, piece: p.pieces.length + 1 }]
 }
 
+// The files that each model, item and block's states lead to: where that is for each entry, or 0, and the table. Many lead to the same.
+function leadsTable (entries, known) {
+  const out = new Bytes().raw([0])
+  const before = new Map()
+  const at = entries.map(e => {
+    if (!/^assets\/\w+\/(models|items|blockstates)\/.*\.json$/.test(e.path) || e.path.includes('/models/equipment/')) return 0
+    const to = leads(e.path, jsonOf(e)).filter(path => known.has(path)).map(path => known.get(path))
+    if (!to.length) return 0
+    const key = to.join()
+    if (!before.has(key)) {
+      before.set(key, out.length)
+      out.varint(to.length)
+      for (const n of to) out.varint(n)
+    }
+    return before.get(key)
+  })
+  return [at, out]
+}
+
+// What the items, coats and states of a pack stand on (stands.js), as theirs.calx reads it.
+function standsTable (groups, runs, number) {
+  const out = new Bytes().varint(groups.length)
+  for (const { on, things } of groups) {
+    out.varint(on ? number(on) + 1 : 0).varint(things.length)
+    let last = 0
+    for (const [key, what] of things.toSorted((a, b) => a[0] - b[0])) { out.varint(key - last).varint(code(what, number)); last = key }
+  }
+  out.varint(runs.length)
+  let before = ''
+  for (const on of runs) {
+    // As the one before, if it says none.
+    const codes = on.map(what => code(what, number))
+    out.varint(codes.join() === before ? 0 : codes.length)
+    if (codes.join() !== before) for (const n of codes) out.varint(n)
+    before = codes.join()
+  }
+  return out
+}
+
 /**
  * The recipe, and each pack's SHA-1 and size.
  *
@@ -284,15 +324,21 @@ export function recipe (p) {
   }
   const entries = p.done ? [...p.entries].map(([id, e]) => ({ id, ...zipped(p, e, texts) })).sort(byPlace) : []
   const number = new Map(entries.map((e, i) => [e.id, i]))
-  const [paths, names] = pathTable(entries)
+  const [paths, find] = pathTable(entries)
+  const known = new Map(entries.map(e => [e.path, e.name]))
+  const [led, on] = leadsTable(entries, known)
   const table = new Bytes()
-  for (const e of entries) {
-    table.raw([e.in === HERE ? e.method | 1 : e.method]).u24(e.name).u32(e.at).u32(e.next ?? 0).u32(0).raw(about(e).subarray(10))
+  for (const [i, e] of entries.entries()) {
+    table.raw([e.in === HERE ? e.method | 1 : e.method]).u24(e.name).u32(e.at).u32(e.next ?? 0).u32(led[i]).raw(about(e).subarray(10))
   }
   const batches = p.done ? batchesOf(p, entries) : []
   const packs = []
+  const stands = []
+  // The items whose definitions some game asks for by their name (`key` in the engine's table).
+  const names = new Set(p.packs.filter(pack => how(pack.protocols[0]) === 2).flatMap(pack => pack.items.map(i => i.id)))
   const lists = new Bytes().u32(p.done ? p.packs.length : 0)
-  for (const { files } of p.done ? p.packs : []) {
+  for (const pack of p.done ? p.packs : []) {
+    const { files } = pack
     const own = [...files].map(([path, f]) => number.get(`${path}\0${keyOf(f)}`)).sort((a, b) => a - b)
     const bits = Buffer.alloc(Math.ceil(entries.length / 8))
     for (const n of own) bits[n >> 3] |= 1 << (n & 7)
@@ -309,6 +355,8 @@ export function recipe (p) {
       }
     }
     packs.push(measure(own.map(n => entries[n])))
+    const look = looker(own.map(n => entries[n]))
+    stands.push(standsTable(itemsOn(pack, look, names), statesOn(pack, look), path => known.get(path)))
   }
   const pieces = new Bytes().u32(p.pieces.length)
   for (const [i, { from, to, parts, changed }] of p.pieces.entries()) {
@@ -317,7 +365,7 @@ export function recipe (p) {
   }
   const rows = new Bytes()
   for (const { first, piece } of batches) rows.u32(first).u32(piece)
-  const sections = [rawTable(p), madeTable(p), table, paths, names, packed, rows, lists, pieces, sheetTable(p)]
+  const sections = [rawTable(p), madeTable(p), table, paths, find, packed, rows, lists, pieces, on, indexed(stands), sheetTable(p)]
   const head = new Bytes().raw('RFTX').raw([7]).text(p.where.version).text(p.where.url)
   // Where each section starts, counted from the start of the recipe.
   let at = head.length + 4 * sections.length

@@ -10,6 +10,8 @@ import { enumNames } from './semantics.js'
 
 export const PAGE = path.join(repoRoot(), 'docs', 'ENTITIES.md')
 const newest = RELEASES.get(NEWEST).at(-1)
+/** Which mobs each version's pack shows as themselves over their stand-ins (tools/textures/mobs.js). */
+const PACKS = JSON.parse(fs.readFileSync(path.join(repoRoot(), 'tools', 'textures', 'made.json'), 'utf8')).packs
 
 // The English names, from the engine's own table.
 const english = new Map([...fs.readFileSync(path.join(repoRoot(), 'engine', 'mappings', 'mobs.calx'), 'utf8').matchAll(/^ {4}\("(\w+)", "(.*)", \d+\),$/gm)].map(m => [m[1], m[2]]))
@@ -120,6 +122,13 @@ horse up to 1.10.2, and a birch boat a boat up to 1.21.1. A **stand-in** is anot
 if neither its width nor its height is more than ${Math.round((FITS - 1) * 100)} % off, so that aiming and hitting feel the same.
 
 ${lines(['Client', 'Itself', 'Stand-in of its size', 'Stand-in of another size', 'Not shown'], groups.map(({ c, ps }) => [clients(ps), c.itself, c.fit, c.other, c.none]))}
+
+## With the pack
+
+A player who has said yes to [the resource pack](../plugin/README.md#newer-textures) sees some mobs their game lacks as they really look, in place of the stand-in. That one is still there, though nobody sees it, so
+its size below goes on deciding what a click or a blow hits. [MOB_LOOKS](dev/MOB_LOOKS.md) says how it works.
+
+${lines(['Entity', 'Shown as itself on'], [...gather(PACKS.flatMap(p => (p.mobs ?? []).flatMap(type => p.protocols.map(id => [type, id]))))].map(([type, ps]) => [called(type), clients(ps)]).sort(([a], [b]) => a.localeCompare(b, 'en')))}
 
 ## What each one is shown as
 
