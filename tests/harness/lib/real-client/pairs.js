@@ -15,12 +15,14 @@ export function pairs ({ names, meet }) {
     const first = nr % 2 === 0
     const other = names[first ? nr + 1 : nr - 1]
     const x = lane * LANE
-    // Three blocks from each other, and what is between them is at z 2.
-    const place = (away = 3) => first ? [x + 0.5, 0, 2.5 - away / 2] : [x + 0.5, 0, 2.5 + away / 2]
-    const at = (away = 3, height = 1.2) => first ? [x + 0.5, height, 2.5 + away / 2] : [x + 0.5, height, 2.5 - away / 2]
+    // Three blocks from each other, and what is between them is at z 2. Not quite three: `tp` moves a whole number to the middle of its block.
+    const place = (away = 2.9) => first ? [x + 0.5, 0, 2.5 - away / 2] : [x + 0.5, 0, 2.5 + away / 2]
+    const at = (away = 2.9, height = 1.2) => first ? [x + 0.5, height, 2.5 + away / 2] : [x + 0.5, height, 2.5 - away / 2]
     const health = async (who) => Number(/([\d.]+)f/.exec(await t.server.ask(`data get entity ${who} Health`, new RegExp(`${who} has the following entity data`)))?.[1])
     const holds = (item, slot = 'weapon.mainhand', who = t.name) => t.command(`item replace entity ${who} ${slot} with minecraft:${item}`)
     const has = (item, who = t.name) => t.test(`items entity ${who} container.* ${item}`)
+    /** Until something is so, for as long as the other player may need. */
+    const until = async (test, ms = 9000) => { for (const end = Date.now() + ms; Date.now() < end; await t.sleep(300)) if (await test()) return true; return false }
     const middle = `${x} ${t.server.feet} 2`
     // A window's buttons that are counted from the top, as a book's are.
     const fromTop = (dx, y) => [t.display.width / 2 + dx * GUI_SCALE, y * GUI_SCALE]
@@ -77,10 +79,18 @@ export function pairs ({ names, meet }) {
           whole = await health(other)
           expect(whole === 20, `${other} has ${whole}, though behind a shield`)
         },
-        sees: async () => { t.display.buttonDown(3); await t.sleep(1500); shot('a shield'); await t.sleep(900); t.display.buttonUp(3) }
+        sees: async () => {
+          t.display.buttonDown(3)
+          await t.sleep(700)
+          shot('a shield, before the hit')
+          await t.sleep(800)
+          shot('a shield')
+          await t.sleep(900)
+          t.display.buttonUp(3)
+        }
       })
       await act(`${who} shoots`, turn, {
-        away: 9,
+        away: 8.9,
         height: 1.5,
         before: () => { holds('bow'); holds('arrow 5', 'hotbar.8') },
         does: async () => {
@@ -115,7 +125,7 @@ export function pairs ({ names, meet }) {
         after: () => t.command('kill @e[type=minecraft:item]')
       })
       await act(`${who} puts something in a chest both look into`, turn, {
-        height: 0.5,
+        height: 0,
         before: () => { t.command(`setblock ${middle} minecraft:chest`); holds(SPEAR, 'hotbar.0') },
         does: async () => {
           await t.client.rightClick()
@@ -149,7 +159,7 @@ export function pairs ({ names, meet }) {
         height: 0,
         before: () => holds('oak_sign'),
         does: async () => {
-          await t.stand(place(3), [x + 0.5, 0, 2.5])
+          await t.stand(place(), [x + 0.5, 0, 2.5])
           await t.sleep(300)
           await t.client.rightClick()
           await t.sleep(900)
@@ -165,7 +175,7 @@ export function pairs ({ names, meet }) {
           shot('the sign')
         },
         // From beside whoever wrote it.
-        sees: async () => { await t.stand([x + 1.8, 0, first ? 4 : 1], [x + 0.5, 0.8, 2.5]); await t.sleep(4200); shot('the sign') },
+        sees: async () => { await t.stand([x + 1.8, 0, first ? 3.9 : 1.1], [x + 0.5, 0.8, 2.5]); await t.sleep(4200); shot('the sign') },
         after: () => t.command(`setblock ${middle} minecraft:air`)
       })
       await act(`${who} writes a book`, turn, {
@@ -180,8 +190,7 @@ export function pairs ({ names, meet }) {
           await t.clickAt(fromTop(51, 206))
           await t.sleep(700)
           t.command(`item replace entity ${other} weapon.mainhand from entity ${t.name} weapon.mainhand`)
-          await t.sleep(5500)
-          // The other one has signed it by now.
+          await until(() => t.test(`items entity ${other} weapon.mainhand written_book`), 14000)
           t.command(`item replace entity ${t.name} weapon.mainhand from entity ${other} weapon.mainhand`)
           await t.sleep(700)
           await t.client.rightClick()
@@ -192,7 +201,8 @@ export function pairs ({ names, meet }) {
           expect(await t.test(`items entity ${t.name} weapon.mainhand written_book`), 'the book is not signed')
         },
         sees: async () => {
-          await t.sleep(4300)
+          await until(() => t.test(`items entity ${t.name} weapon.mainhand writable_book`))
+          await t.sleep(700)
           await t.client.rightClick()
           await t.sleep(900)
           shot('reading it')
@@ -211,10 +221,13 @@ export function pairs ({ names, meet }) {
           await t.client.leftClick()
           await t.sleep(900)
           shot('killed')
-          await t.stand([x + 0.5, 0, 2.5], at())
-          await t.sleep(500)
-          await t.stand(at(3, 0), [x + 0.5, 1, 9])
-          await t.sleep(800)
+          // What lies there can be picked up two seconds after it fell.
+          await t.sleep(1000)
+          for (const [dx, away] of [[0, 1.4], [0, 2.9], [0, 4.1], [1.1, 2.9], [-1.1, 2.9]]) {
+            const [, , z] = at(away)
+            await t.stand([x + 0.5 + dx, 0, z], [x + 0.5, 1, 9.5])
+            await t.sleep(400)
+          }
           shot('what was left')
           expect(await has('copper_ingot'), 'nothing was left of them')
         },
