@@ -12,6 +12,7 @@ module textures.bones
 import std.java.math.{acos, cos, sin}
 import textures.cutout.{SIDES, list}
 import textures.shapes.{Cube, Part, Shape}
+import wire.{Reader, WireError, Writer}
 
 pub struct Vec {
     pub x: f64 = 0.0
@@ -166,6 +167,32 @@ pub fn bones(shape: Shape, names: List<String>, without: List<String>, picture: 
         let bone = Bone { on: on, at: Vec { x: rest.at.x / 16.0, y: -rest.at.y / 16.0, z: -rest.at.z / 16.0 }, turn: [q[0], -q[1], -q[2], q[3]], scale: smaller, low: if boxes[at].is_empty() { 0.0 } else { low / 16.0 }, high: if boxes[at].is_empty() { 0.0 } else { high / 16.0 } }
         if on > out.len() or (on == out.len() and at > 0) { fail "{names[out.len() - 1]} is named before what it hangs on" }
         out.push((bone, try model(shape, boxes[at], smaller, picture)))
+    }
+    return out
+}
+
+/// The sheet of a mob: where its parts are joined, for whoever shows them. 1 byte how many bones, and for each: 1 byte the bone it hangs on, and ten
+/// f32: where its joint is, how it is turned, how much larger it is shown, and how far it reaches down and up.
+pub fn sheet_of(made: List<(Bone, List<u8>)>) -> List<u8> {
+    var w = Writer.new()
+    w.u8(u8.wrap(made.len()))
+    for (b, _) in made {
+        w.u8(u8.wrap(b.on))
+        for n in [b.at.x, b.at.y, b.at.z, b.turn[0], b.turn[1], b.turn[2], b.turn[3], b.scale, b.low, b.high] { w.f32(f32.nearest(n)) }
+    }
+    return w.into_bytes()
+}
+
+/// The bones of a sheet.
+pub fn read_sheet(bytes: own List<u8>) -> List<Bone> ! WireError {
+    var r = Reader.new(bytes)
+    var out = List<Bone>()
+    for _ in 0usize..usize(try r.u8()) {
+        let on = usize(try r.u8())
+        if on > out.len() { fail WireError { message: "a bone hangs on one behind it" } }
+        var n: [f64; 10] = [0.0; 10]
+        for i in 0usize..10 { n[i] = f64(try r.f32()) }
+        out.push(Bone { on: on, at: Vec { x: n[0], y: n[1], z: n[2] }, turn: [n[3], n[4], n[5], n[6]], scale: n[7], low: n[8], high: n[9] })
     }
     return out
 }

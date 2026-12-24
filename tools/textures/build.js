@@ -15,7 +15,7 @@ import { fileURLToPath } from 'node:url'
 import { parseArgs } from 'node:util'
 import { aims } from './aims.js'
 import { CLIENTS } from './clients.js'
-import { itemId, items, rarity } from './data.js'
+import { entityId, itemId, items, rarity } from './data.js'
 import { factsOf } from './facts.js'
 import { FACTS, facts } from './facts/all.mjs'
 import { NAMED } from './items.js'
@@ -24,8 +24,9 @@ import { clear, engine, hashOf, keep, kept, keyOf, sources, tables } from './kep
 import { Lanes } from './lanes.js'
 import { above, below } from './mappings.js'
 import { FLAT } from './old.js'
+import { MOB_NUMBERS, SHEETS, dressMobs } from './mobs.js'
 import { MINECRAFT_DATA, OUT, ROOT } from './places.js'
-import { Bytes, finish, plan, recipe } from './recipe.js'
+import { Bytes, filesOf, finish, plan, recipe } from './recipe.js'
 import { report } from './report.js'
 import { WORN } from './version.js'
 import { met } from './wanted.js'
@@ -35,9 +36,6 @@ const GEN = path.join(ROOT, 'engine/gen')
 const MADE = path.join(HERE, 'made.json')
 const PAGE = path.join(ROOT, 'docs/BLOCK_LOOKS.md')
 const AIMS = path.join(HERE, 'aims.json')
-
-// The files of the client that `made` of files.js is made from.
-const filesOf = ({ file, pictures = [], more = [] }) => [file, ...pictures.map(p => p.file), ...more].filter(Boolean)
 
 // The games that speak `protocols`, as `1.16.2 to 1.16.5`.
 function spoken (protocols, newest, folder) {
@@ -93,7 +91,7 @@ export function table (packs, sizes) {
   }
   const out = new Bytes()
   out.varint(packs.length)
-  for (const [i, { protocols, items: list, bases, states, turns = [], coats }] of packs.entries()) {
+  for (const [i, { protocols, items: list, bases, states, turns = [], coats, mobs = [] }] of packs.entries()) {
     const one = new Bytes().varint(protocols.length)
     for (const p of protocols) one.varint(p)
     one.raw(Buffer.from(sizes[i].sha1, 'hex')).varint(sizes[i].size)
@@ -124,9 +122,11 @@ export function table (packs, sizes) {
       last = first
     }
     laid(one, coats)
+    one.varint(mobs.length)
+    for (const { type, kind, shape, number } of mobs) one.varint(entityId(type)).varint(kind).varint(shape).varint(number - MOB_NUMBERS)
     out.varint(one.length).raw(one.done())
   }
-  const head = new Bytes().raw('RFLK').raw([6])
+  const head = new Bytes().raw('RFLK').raw([7])
   return head.u32(head.length + 4 + out.length).raw(out.done()).raw(names.done()).done()
 }
 
@@ -194,7 +194,9 @@ async function main () {
     return pack && { ...pack, entry, files: new Map(pack.files) }
   }))
   const there = packs.filter(Boolean)
-  const first = plan(newest, locate(newest, there.flatMap(p => [...p.files.values()].flatMap(filesOf))), there)
+  for (const p of there) dressMobs(p, await fetchJar(p.version))
+  const needed = [...there.flatMap(p => [...p.files.values()]), ...SHEETS.map(s => s.file)]
+  const first = plan(newest, locate(newest, needed.flatMap(filesOf)), there, SHEETS)
   // The files the plugin changes are made by the engine's own code, which must have the recipe for
   // them first. With those the packs can be laid out, and the engine makes them all as a check.
   write(first, there)

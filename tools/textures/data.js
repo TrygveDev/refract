@@ -22,6 +22,13 @@ export function itemId (name) {
   return items.get(name).id
 }
 
+const entities = new Map(load(path.join(NEWEST, 'entities.json')).map(e => [e.name, e.id]))
+
+export function entityId (name) {
+  if (!entities.has(name)) throw new Error(`26.4 has no entity ${name}`)
+  return entities.get(name)
+}
+
 /** Where minecraft-data's `kind` for a Java version is, or data/supplement's. */
 export function dataPath (minecraftData, version, kind) {
   const ours = fileURLToPath(new URL(`../../data/supplement/pc/${version}/${kind}.json`, import.meta.url))

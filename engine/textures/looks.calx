@@ -14,6 +14,7 @@
 ///   states: first since, count, target, step
 ///   coats:  items: the ones they go as; patterns: count of states, and for each of those its count of models and their
 ///           numbers among the block's times 8, plus which side of the block it is shown from (`Model`); blocks: first state since, pattern, first model, which of the items
+///   mobs:   type, which of the type's looks, which shape, number of its first model behind `MOB_BASE`
 /// names: item since, text name in the game's registry or nothing, text English name or nothing, how rare it is,
 ///   slot it is worn in or 0, and with a slot: text what it looks like there
 /// ```
@@ -166,6 +167,8 @@ pub struct Model {
 
 /// The number of the model of a coat is this plus its place among those of its pack.
 pub const COAT_BASE: i32 = 14100000
+/// The number of the first model of a mob is this and more.
+pub const MOB_BASE: i32 = 14200000
 /// More than any item can be used.
 const MOST_USES: i32 = 2048
 
@@ -234,6 +237,17 @@ impl Item {
     }
 }
 
+/// What a mob the client lacks looks like: models that displays show over its stand-in (`steps.s777_778.mobs`).
+pub struct Mob {
+    pub kind: i32
+    /// Which of its looks, as `steps.s777_778.mobs` tells them apart.
+    pub look: i32
+    /// Which of the shapes, whose sheets say where its parts are joined (`textures.bones`).
+    pub shape: usize
+    /// The model of its first bone. Those of the others follow.
+    pub number: i32
+}
+
 /// All a pack changes.
 pub struct Looks {
     pub how: How
@@ -241,6 +255,7 @@ pub struct Looks {
     pub items: List<Item>
     pub states: List<Run>
     pub coats: Coats
+    pub mobs: List<Mob>
     /// What the items go as, where they are told apart by wear.
     pub worn: List<Base>
     /// Whether the client changes some of what these states go as by itself, see `turns`.
@@ -252,7 +267,7 @@ pub struct Looks {
     pub bases: u32
 }
 
-const FORMAT: u8 = 6
+const FORMAT: u8 = 7
 const MOST: usize = 65536
 
 // The data is generated, and a test reads it all, so a fault in it is a build fault and panics.
@@ -357,7 +372,7 @@ fn looks_of(protocol: i32) -> Looks ! WireError {
         }
         r.seek(next)
     }
-    return Looks { how: How.Swap, items: [], states: [], coats: Coats.none_at_all(), worn: [], turns: false, trims: false, bases: 0 }
+    return Looks { how: How.Swap, items: [], states: [], coats: Coats.none_at_all(), mobs: [], worn: [], turns: false, trims: false, bases: 0 }
 }
 
 fn body(r: mut Reader, names: usize) -> Looks ! WireError {
@@ -415,7 +430,11 @@ fn body(r: mut Reader, names: usize) -> Looks ! WireError {
     }
     var coats = try coats_in(mut r)
     if how == How.Worn { coats.base = 1 }
-    return Looks { how: how, items: items, states: states, coats: coats, worn: worn, turns: turning > 0usize, trims: false, bases: bases }
+    var mobs = List<Mob>()
+    for _ in 0usize..(try r.count(MOST)) {
+        mobs.push(Mob { kind: try r.varint(), look: try r.varint(), shape: usize.wrap(try r.varint()), number: MOB_BASE + (try r.varint()) })
+    }
+    return Looks { how: how, items: items, states: states, coats: coats, mobs: mobs, worn: worn, turns: turning > 0usize, trims: false, bases: bases }
 }
 
 fn coats_in(r: mut Reader) -> Coats ! WireError {
