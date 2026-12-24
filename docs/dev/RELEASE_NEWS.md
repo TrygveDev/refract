@@ -35,6 +35,9 @@ What isn't clear from the titles of the pull requests. Take a line away once it 
 - A chest and an inventory of enchanted gear take about a fifth less time on 1.15.2 and older (#676).
 - On a server with a data pack of many biomes, the longest call of a join takes a little over half as long, on every older version (#680).
 - A wall of chests is there in full on 1.8 to 1.12.2. Those games showed only its first chest, so most of a storage room was invisible (#650).
+- Without the pack, what hurts no longer looks harmless on older games. A cauldron of lava looked like one of water, powder snow like firm snow, and up to 1.9.4 magma like netherrack. They are a burning furnace, white glass
+  and a lit lamp now, and a sculk shrieker is a pale slab one sees in the dark (#748).
+- Without the pack, red, orange and yellow poplars and cherry trees have their color on every version that lacks them, as wool. They were green (#748).
 - On 1.12.2 and older a comparator that is on looks like one. It was dark and pointed the wrong way. And levers on a floor or a ceiling lie as they were set, not crosswise (#736).
 - Mobs that stand still, item frames, paintings and armor stands stay in sight on 1.8 to 1.12.2 when a player takes the pack in the world. They were gone until they moved or the player
   came back, and nearly every player of 1.8 takes it there the first time (#662).
