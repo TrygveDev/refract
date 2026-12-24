@@ -23,7 +23,7 @@ export default {
   timeoutMs: 120000,
   async run (ctx) {
     const { server, client, protocol } = ctx
-    if (protocol < 107 || !client.press) return { skipped: 'no second hand, or a bot that has no buttons' }
+    if (protocol < 107 || !client.press || !client.wire) return { skipped: 'no second hand, or a bot that has no buttons' }
     const mounts = new Mounts(ctx)
     const p = at(0, 0, 2)
     const seen = {}
