@@ -332,6 +332,14 @@ test('before 1.13 a sapling is aimed at like a sapling', () => {
   }
 })
 
+test('no green shows between the gray leaves of a pale oak sapling', () => {
+  for (const protocol of [110, 210, 315, 340]) {
+    const { looks, under } = shownOn(protocol)
+    const on = new Map([...looks, ...under])
+    for (const [id] of states(blocks.get('pale_oak_sapling'))) assert.ok(on.has(id), `protocol ${protocol}`)
+  }
+})
+
 // A coat of a composter lies over the stand-in, and the game draws the water of that by itself.
 test('the water in a cauldron stands no higher than the compost of the block it stands in for', () => {
   const down = below(340)
