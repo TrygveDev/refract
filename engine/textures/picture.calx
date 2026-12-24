@@ -239,12 +239,12 @@ fn a_tint_multiplies_and_keeps_what_is_see_through() ! String {
 
 @test
 fn a_picture_with_a_list_of_colors_gets_another_list() ! String {
-    let rows: List<u8> = [0, 0b0100_0000]
+    let rows: List<u8> = [0, 0b0000_0000, 0, 0b1000_0000]
     var png: List<u8> = [137, 80, 78, 71, 13, 10, 26, 10]
-    chunk(mut png, "IHDR", [0, 0, 0, 2, 0, 0, 0, 1, 1, 3, 0, 0, 0])
+    chunk(mut png, "IHDR", [0, 0, 0, 1, 0, 0, 0, 2, 1, 3, 0, 0, 0])
     chunk(mut png, "PLTE", [200, 100, 50, 255, 255, 255])
     chunk(mut png, "tRNS", [0])
-    var data: List<u8> = [0x78, 0x01, 1, 2, 0, 253, 255]
+    var data: List<u8> = [0x78, 0x01, 1, 4, 0, 251, 255]
     data.extend(rows)
     put_u32_be(mut data, adler32(rows))
     chunk(mut png, "IDAT", data)
@@ -252,7 +252,7 @@ fn a_picture_with_a_list_of_colors_gets_another_list() ! String {
     let made = try tinted(png, [255, 128, 0])
     let p = try decode(made)
     assert(made.len() == png.len())
-    assert(pixel(p, 0, 0) == (200, 50, 0, 0) and pixel(p, 1, 0) == (255, 128, 0, 255))
+    assert(pixel(p, 0, 0) == (200, 50, 0, 0) and pixel(p, 0, 1) == (255, 128, 0, 255))
 }
 
 @test
