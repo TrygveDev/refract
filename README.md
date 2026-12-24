@@ -46,9 +46,11 @@ Every version from 1.8 to 26.4.1 joins and plays. How much of 26.4.1 a player on
 | 1.14 to 1.16.5 | ✅ | 🟩 92 % | 🟩 100 % | 🟧 66 % | 🟩 96 % | 🟩 90 % | The same, and players see 256 of the world's 384 blocks of height |
 | 1.13 to 1.13.2 | ✅ | 🟩 95 % | 🟩 99 % | 🟧 62 % | 🟩 96 % | 🟨 87 % | The same, and a lectern opens as its book, and without the pack looms, stonecutters, grindstones and cartography tables open as other windows |
 | 1.9 to 1.12.2 | ✅ | 🟩 93 % | 🟩 98 % | 🟧 50 % | 🟩 95 % | 🟨 83 % | The same |
-| 1.8 to 1.8.9 | ✅ | 🟥 31 % | 🟥 32 % | 🟥 43 % | 🟩 95 % | 🟨 81 % | The same, and the pack is off until the player turns it on; there is no off hand and no attack cooldown to see; a mount shows one rider, and elytra can't be steered |
+| 1.8 to 1.8.9 | ✅ | 🟥 31 % | 🟥 32 % | 🟥 43 % | 🟥 22 % | 🟨 81 % | The same, and the pack is off until the player turns it on; with the pack, whole newer blocks turn into the closest older one some nine blocks away, and the others always are it; there is no off hand and no attack cooldown to see; a mount shows one rider, and elytra can't be steered |
+| 1.8 to 1.8.9 with the pack turned on | ✅ | 🟥 43 % | 🟥 32 % | 🟥 43 % | 🟩 95 % | 🟨 81 % | The same |
 
 🟩 90 % or more · 🟨 75 % or more · 🟧 50 % or more · 🟥 less, rounded down. A row has the number of its lowest version. **Use** is how many of all blocks, items and windows work just like on 26.4.1.
+On 1.8 the pack is off until the player turns it on, so 1.8 has a row for everybody who joins and one for who did.
 
 <!-- End of the table of versions. -->
 
