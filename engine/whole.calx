@@ -270,9 +270,12 @@ pub struct Stack {
 }
 
 impl Stack {
-    /// The stack as it goes down in a packet whose boxes go down as `boxes`.
-    pub fn shown(self, boxes: Boxes) -> Parts {
-        if self.box == none { return self.parts.whole() }
+    /// Writes the stack with its note, as it goes down in a packet whose boxes go down as `boxes`.
+    pub fn write_noted(self, boxes: Boxes, key: i64, w: mut Writer) ! Error {
+        if self.box == none { try self.parts.write_with(NOTE, key, mut w) } else { try self.shown(boxes).write_with(NOTE, key, mut w) }
+    }
+
+    fn shown(self, boxes: Boxes) -> Parts {
         let look = self.closed else return self.parts.whole()
         return match boxes {
             Boxes.Full => self.parts.whole(),
@@ -451,16 +454,24 @@ pub fn number(stack: Parts) -> i64? {
 fn hash(bytes: List<u8>, before: u64) -> u64 {
     var h = 14695981039346656037u64 ^ u64(bytes.len()) ^ before
     var at = 0usize
-    while at + 32usize <= bytes.len() {
-        h = (h ^ u64_le(bytes, at)).wrapping_mul(MIX)
-        h ^= h >> 32
-        h = (h ^ u64_le(bytes, at + 8usize)).wrapping_mul(MIX)
-        h ^= h >> 32
-        h = (h ^ u64_le(bytes, at + 16usize)).wrapping_mul(MIX)
-        h ^= h >> 32
-        h = (h ^ u64_le(bytes, at + 24usize)).wrapping_mul(MIX)
-        h ^= h >> 32
-        at += 32usize
+    if bytes.len() >= 32usize {
+        // Four at once, each with a number of its own, which the processor does side by side.
+        var (a, b, c, d) = (h, h ^ 1, h ^ 2, h ^ 3)
+        while at + 32usize <= bytes.len() {
+            a = (a ^ u64_le(bytes, at)).wrapping_mul(MIX)
+            a ^= a >> 32
+            b = (b ^ u64_le(bytes, at + 8usize)).wrapping_mul(MIX)
+            b ^= b >> 32
+            c = (c ^ u64_le(bytes, at + 16usize)).wrapping_mul(MIX)
+            c ^= c >> 32
+            d = (d ^ u64_le(bytes, at + 24usize)).wrapping_mul(MIX)
+            d ^= d >> 32
+            at += 32usize
+        }
+        for lane in [a, b, c, d] {
+            h = (h ^ lane).wrapping_mul(MIX)
+            h ^= h >> 32
+        }
     }
     while at + 8usize <= bytes.len() {
         h = (h ^ u64_le(bytes, at)).wrapping_mul(MIX)
