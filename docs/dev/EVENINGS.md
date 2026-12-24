@@ -55,7 +55,7 @@ Nothing, on none of the seven versions, with the pack or without it.
 | A torchflower or pitcher plant looks full-grown from the moment it is sown, without the pack | up to 1.19.4, *seen* on all seven | `evening-farm`, `pack=no` | Mended (#667) |
 | A hive full of honey looks like an empty one, without the pack | up to 1.14.4, *seen* on five | `evening-farm`, `pack=no` | Mended (#667) |
 | A loom made another pattern than the one that was clicked, the next in its list | 1.14 to 1.18.2, *seen* on 1.14.4 and 1.18.2 | `loom` | Mended (#718) |
-| A comparator that is on was dark and pointed the other way | 1.8 to 1.12.2, *seen* on 1.8.9 and 1.12.2 | `levers` | Mended (#LEVER) |
+| A comparator that is on was dark and pointed the other way | 1.8 to 1.12.2, *seen* on 1.8.9 and 1.12.2 | `levers` | Mended (#736) |
 | What a plugin changes about a body does nothing: size, weight, the strength of a jump, the height of a step, how far one reaches. A mob made small is hit where the small one is, and looks as large as ever | 1.8 to 1.20.4, *seen* on 1.8.9, 1.16.5 and 1.20.4 | `changed-body` | Open, and in the table now: those games have no such thing. A stronger jump and less weight could be shown by effects |
 | The chat said "Set Spawn" after a bed | 1.8 to 1.14.4, *seen* on five | `evening-house` | Mended (#674) |
 | A breeze is hidden in black smoke, with the pack | 1.9 to 1.20.2, *seen* on 1.9.4, 1.12.2 and 1.16.5 | `evening-mobs` | Open, with the mobs: what carries its parts is a blaze, whose game makes the smoke |
@@ -67,7 +67,7 @@ Nothing, on none of the seven versions, with the pack or without it.
 
 | What a player notices | Versions | How to see it | Where it stands |
 |---|---|---|---|
-| Levers on a floor or under a ceiling lay crosswise | 1.8 to 1.12.2, *seen* on 1.8.9 and 1.12.2 | `levers` | Mended (#LEVER) |
+| Levers on a floor or under a ceiling lay crosswise | 1.8 to 1.12.2, *seen* on 1.8.9 and 1.12.2 | `levers` | Mended (#736) |
 | A spear in the hand is a small flat picture, and from 1.21.4 on it lies across the player instead of standing upright, with the pack | 1.9 to 1.21.10, *seen* on seven | `charging-spear` | Being mended |
 | Copper chests are gift boxes from 24 to 26 December, as every chest is there | 1.14.4 to 1.18.2, *seen* | `evening-house` on those days | Mended with the pack (#671). Without it, and on 1.8, the stand-in is a chest |
 | A decorated pot is a plain block of terracotta | 1.14 to 1.19.3, *seen* | `evening-house` | Mended with the pack (#671) |
