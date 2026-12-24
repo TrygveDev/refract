@@ -5,7 +5,7 @@
 /// calx run pack.calx -- packs <client.jar> <folder>     # every pack, named <SHA-1>.zip
 /// ```
 ///
-/// `packs` prints a line for each pack: the first protocol it is for, its SHA-1 and its size.
+/// `packs` prints a line for each pack: the first protocol it is for, its SHA-1, that of the one that leaves the game its clouds, and its size.
 import refract.textures.looks.{packs}
 import refract.textures.recipe.{recipe}
 import std.bytes.{hex}
@@ -41,10 +41,15 @@ fn main() ! Error {
         source.extend(bytes)
     }
     for (at, pack) in packs().enumerate() {
-        let made = r.whole(at, source)
-        let hash = hex(sha1(made))
-        try save("{given[2]}/{hash}.zip", made)
-        print("{pack.protocols[0]} {hash} {made.len()}\n")
+        var hashes = List<String>()
+        var size = 0usize
+        for kind in [r.copy(), recipe(clouds: true)] {
+            let made = kind.whole(at, source)
+            hashes.push(hex(sha1(made)))
+            size = made.len()
+            try save("{given[2]}/{hashes[hashes.len() - 1]}.zip", made)
+        }
+        print("{pack.protocols[0]} {hashes.join(" ")} {size}\n")
     }
 }
 

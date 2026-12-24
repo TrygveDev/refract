@@ -28,6 +28,8 @@ What isn't clear from the titles of the pull requests. Take a line away once it 
   that names blocks, and with the pack no newer block on any version. The tooltip names the right blocks (#721).
 - A chest and an inventory full of full shulker boxes take about a third less time on every older version, and on 1.10.2 and older a chest of anything does too (#654).
 - A chunk with many signs takes about half the time on every older version, and one with many heads a third less on 1.8.9 (#663).
+- With `whole_height = true` or `true_heights = true`, players on 1.16.5 and older with the pack have their clouds again. The server makes those packs once more at its first start, and players download them
+  again (#672).
 - A chest and an inventory of blocks, food and other plain things take a quarter of the time on 1.12.2 and older (#670).
 - A chest of full written books takes about half the time on every older version (#673).
 - A chest and an inventory of enchanted gear take about a fifth less time on 1.15.2 and older (#676).

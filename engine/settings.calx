@@ -170,6 +170,12 @@ impl Settings {
         }
     }
 
+    /// Whether a game up to 1.16.5 sees the world at its real heights, so that its clouds, always at y 128, are above the land. If not, they hang
+    /// right above the sea, and the packs show none.
+    pub fn leaves_clouds(self) -> bool {
+        return self.flag("whole_height") or self.flag("true_heights")
+    }
+
     /// A number's value. Panics if `key` isn't a number in the catalog.
     pub fn number(self, key: str) -> i64 {
         match self.values[self.at(key)] {
