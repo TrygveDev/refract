@@ -147,6 +147,10 @@ size as the layer below it: where two faces are in one place, a game shows the o
 
 Everything else stays with the stand-in, which is there but not seen: hits, clicks, leashes, riding, sounds and particles.
 
+**Packets that are alike** (`told`) go through the steps once. From then on the engine fills in the few places in which they differ, and that is where most of the speed comes from. But the steps never hear of a display that came so, and some
+remember which entity is a display: 1.20.1 has its data under other numbers, and 1.21.11 and older games are only given an item for what they know to have one. So a packet with a kind of 0, which does go through the steps, needs a spawn that
+did too. The display with the block a sulfur cube has inside is the only one so far. `every_step_takes_what_is_sent` in `likeness_test.calx` sends all of it both ways and compares.
+
 The **name** of a mob would hang on the stand-in at its height, and an invisible mob shows none. So it is a text display over the real mob's head. One that only shows to who aims at the mob is seen from four blocks here.
 
 **The stand-in is seen instead**
@@ -207,5 +211,12 @@ A mob Mojang changes in a later version comes out right by itself, as long as it
 | 1.21.1 | 0.12 ms | 0.087 ms | 1290 instead of 190 |
 | 1.21.4 | 0.08 ms | 0.046 ms | 1320 instead of 210 |
 | 1.21.8 | 0.07 ms | 0.038 ms | 1160 instead of 210 |
+
+Mobs of more parts, or that never hold still, for the looks alone:
+
+| Near the player | Shown | 1.19.4 | 1.20.1 | 1.21.1 |
+|---|---|---|---|---|
+| 32 bogged | 21 | 0.069 ms | 0.065 ms | not measured |
+| 16 happy ghasts | 12 | 0.092 ms | not measured | 0.081 ms |
 
 The aim is less than 0.1 ms for the looks. That is why 32 is the most anyone sees unless the owner sets [`newer_mobs`](../../plugin/README.md#settings) higher, and the nearest come first.

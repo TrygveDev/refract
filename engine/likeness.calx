@@ -19,7 +19,7 @@
 /// data hasn't come yet.
 module likeness
 
-import alike.{NONE, Place, doubles, floats, half, ids, number, pair, put, shorts, turn}
+import alike.{HEAD, NONE, Place, doubles, floats, half, ids, number, pair, put, shorts, turn}
 import gen.looks.{MOB_DATA}
 import mappings.mobs.{MOBS, NEWEST}
 import nbt.tag.{Form, skip}
@@ -124,6 +124,7 @@ const STEPS: i32 = 4
 const POSES: i32 = 5
 const FALLING: i32 = 6
 const FACING: i32 = 7
+const SPRINGS: i32 = 8
 const MODELS: i32 = 1000
 
 /// What every mob's data says of how it is, and there the bit of one that attacks (`Mob.isAggressive`).
@@ -863,7 +864,9 @@ impl Likenesses {
             out.push(Drawn { id: self.metadata, body: w.into_bytes() })
         }
         for (i, p) in parts.enumerate() {
-            out.push(self.arrival(p.id, self.display, b.at))
+            let lands = self.arrival(p.id, self.display, b.at)
+            // What is inside is a stack of the server's, so its packet goes through the steps, and they have to know of the display.
+            out.push(if p.number == INSIDE { Drawn { id: lands.id, body: lands.body[HEAD..] } } else { lands })
             let scale = scale_of(m, b, p.shape, p.bone, p.number)
             var w = Writer.new()
             w.varint(p.id)
@@ -1001,6 +1004,25 @@ impl Likenesses {
         if turns and self.client >= TURNS { self.face(m.parts(b), after_this.body, mut out) }
         let all = springs or (turns and self.client < TURNS)
         if all or looks or swings or arms { self.pose(m, b, TICKS, all, looks, swings, arms, mut out) }
+        if springs { self.stretch(m, b, mut out) }
+    }
+
+    // Tells how high a cube is, and that much narrower (`AbstractCubeMobRenderer.applySizeAndSquish`). It is a packet of its own next to the
+    // pose, because one of a kind has three places at most.
+    fn stretch(self, m: Likeness, b: Body, out: mut List<Drawn>) {
+        let tall = tall_of(b)
+        for p in m.parts(b) {
+            let scale = scale_of(m, b, p.shape, p.bone, p.number)
+            var w = Writer.new()
+            w.varint(p.id)
+            takes_from_now(mut w, TICKS)
+            w.u8(SCALE)
+            w.varint(VECTOR)
+            let from = w.len()
+            for n in [scale / tall, scale * tall, scale / tall] { w.f32(f32.nearest(n)) }
+            w.u8(END)
+            out.push(told(SPRINGS, self.metadata, w, [number(0usize), floats(from), NONE]))
+        }
     }
 
     // How a mob holds its arms now.
@@ -1016,8 +1038,7 @@ impl Likenesses {
     // Tells the client where the bones are now: all of them, or the one that looks, those that swing and the arms, and what hangs on them.
     fn pose(self, m: Likeness, b: Body, takes: i32, all: bool, looks: bool, swings: bool, arms: bool, out: mut List<Drawn>) {
         let look = b.look else return
-        let is_cube = self.is_like(b, LIKE_A_CUBE)
-        let tall = 1.0 + f64(b.said.taller) / 100.0
+        let tall = tall_of(b)
         var id = b.first + 2
         for layer in m.looks[look].layers {
             let poses = self.poses(b, m.sheets[layer.shape])
@@ -1032,11 +1053,7 @@ impl Likenesses {
                 if along and not bone.is_empty() {
                     var w = Writer.new()
                     w.varint(id)
-                    for (index, n) in [(STARTS, 0), (TAKES, takes)] {
-                        w.u8(index)
-                        w.varint(INT)
-                        w.varint(n)
-                    }
+                    takes_from_now(mut w, takes)
                     w.u8(TRANSLATION)
                     w.varint(VECTOR)
                     let from = w.len()
@@ -1047,15 +1064,8 @@ impl Likenesses {
                     let turns_from = w.len()
                     // A display shows an item from behind, and what a cube has inside is a block that faces the way the cube does.
                     for n in if layer.number == INSIDE { after(as_now, around(1, PI)) } else { as_now } { w.f32(f32.nearest(n)) }
-                    if is_cube {
-                        // `AbstractCubeMobRenderer.applySizeAndSquish`: as much narrower as it is higher.
-                        let scale = scale_of(m, b, layer.shape, i, layer.number)
-                        w.u8(SCALE)
-                        w.varint(VECTOR)
-                        for n in [scale / tall, scale * tall, scale / tall] { w.f32(f32.nearest(n)) }
-                    }
                     w.u8(END)
-                    out.push(told(if is_cube { 0 } else if takes == TICKS { POSES } else { FALLING }, self.metadata, w, [number(0usize), floats(from), turn(turns_from)]))
+                    out.push(told(if takes == TICKS { POSES } else { FALLING }, self.metadata, w, [number(0usize), floats(from), turn(turns_from)]))
                 }
                 id += 1
             }
@@ -1244,6 +1254,18 @@ fn taller(b: Body) -> i32 {
         to *= 0.6
     }
     return i32.saturate((squeezed / (if b.baby { 1.5 } else { 2.0 }) * 100.0 + 0.5).floor())
+}
+
+// How high a cube is of what it is at rest.
+fn tall_of(b: Body) -> f64 { return 1.0 + f64(b.said.taller) / 100.0 }
+
+// A display goes from how it is to what the packet says in `ticks`.
+fn takes_from_now(w: mut Writer, ticks: i32) {
+    for (index, n) in [(STARTS, 0), (TAKES, ticks)] {
+        w.u8(index)
+        w.varint(INT)
+        w.varint(n)
+    }
 }
 
 // How large a display is. A block inside a small cube is half as large as it is in the world (`SulfurCubeInnerLayer`).

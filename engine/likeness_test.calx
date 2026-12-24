@@ -1,11 +1,11 @@
 /// Newer mobs as they really look: what a client gets for one, and that every step takes it (`likeness`).
 module likeness_test
 
-import alike.{HEAD}
+import alike.{Alike, HEAD, marked}
 import gen.packets.{packet_names}
 import likeness.{Drawn, Likeness, Likenesses, likenesses, sheets_message}
 import mappings.mobs.{MOBS}
-import pipeline.{Mode, Output, Translator}
+import pipeline.{Atlas, Mode, Output, Translator}
 import refract.{atlas}
 import state.{Bound, State}
 import std.java.math.{acos, sin}
@@ -16,7 +16,7 @@ import wire.{Reader, Writer}
 const SERVER: i32 = 779
 const GOLEM: i32 = 77
 /// Every client that lacks the copper golem and can show displays, and one that has it.
-const CLIENTS: [i32; 11] = [762, 763, 764, 765, 766, 767, 768, 769, 770, 771, 772]
+const CLIENTS: [i32; 12] = [762, 763, 764, 765, 766, 767, 768, 769, 770, 771, 772, 774]
 
 fn kind_of(name: str) -> i32 { return i32.wrap(MOBS.to_list().position(|m| m.0 == name)!) }
 
@@ -49,6 +49,8 @@ struct Client {
     l: Likenesses
     m: Likeness
     now: i64 = 1
+    // All it got, as the engine sends it.
+    all: List<Drawn> = []
 }
 
 fn joined(protocol: i32, most: usize) -> Client { return walking(protocol, most, Walk {}) }
@@ -86,8 +88,13 @@ impl Client {
     // What the client gets for the server's packet `name`: its names and bodies in the server's format, that packet first.
     fn gets(mut self, name: str, body: own Writer) -> List<(String, List<u8>)> {
         let bytes = body.into_bytes()
-        if not self.l.watches(self.m, id_of(name)) { return [(String(name), bytes)] }
+        if not self.l.watches(self.m, id_of(name)) {
+            self.all.push(Drawn { id: id_of(name), body: bytes.copy() })
+            return [(String(name), bytes)]
+        }
         let (instead, behind) = self.l.follow(mut self.m, id_of(name), bytes)
+        self.all.push(Drawn { id: id_of(name), body: instead.copy() })
+        self.all.extend(behind.copy())
         var out: List<(String, List<u8>)> = [(String(name), instead)]
         out.extend(named(behind))
         return out
@@ -104,7 +111,9 @@ impl Client {
     // What it gets once `ticks` have passed.
     fn waits(mut self, ticks: i64) -> List<(String, List<u8>)> {
         self.now += ticks
-        return named(self.l.beat(mut self.m, self.now))
+        let told = self.l.beat(mut self.m, self.now)
+        self.all.extend(told.copy())
+        return named(told)
     }
 
     fn spawns(mut self, id: i32, x: f64) -> List<(String, List<u8>)> { return self.spawns_a("copper_golem", id, x) }
@@ -580,7 +589,6 @@ fn a_cow_of_a_cold_place_is_shown_and_the_usual_one_left_to_the_game() {
     for id in 3..7 { assert(c.gets("entity_metadata", one_entry_of(id, 18, 23, 3)).len() == 1usize) }
 }
 
-// Every packet for a client goes through its steps, and none of them has anything to say.
 // What a cube wears on its body, behind a hand without anything in it.
 fn swallowed(id: i32, item: i32) -> Writer {
     var w = Writer.new()
@@ -614,12 +622,12 @@ fn a_cube_shows_what_it_has_inside() {
     assert(sizes(c.waits(3)).is_empty())
 }
 
-// How high the displays of a cube are told to be, by what a pose says behind where they are and how they are turned.
+// How high the displays of a cube are told to be: its packets have that behind the ID and two numbers.
 fn sizes(all: List<(String, List<u8>)>) -> List<f32> {
     var out = List<f32>()
     for (name, body) in all {
-        if name != "entity_metadata" or body.len() < 54 or body[5..7] != [8, 1] { continue }
-        var r = Reader.new(body[body.len() - 13..])
+        if name != "entity_metadata" or body.len() < 25 or body[11..13] != [12, 39] { continue }
+        var r = Reader.new(body[13..25])
         let wide = r.f32()!
         out.push(r.f32()!)
         assert(is_near(r.f32()!, wide))
@@ -647,45 +655,82 @@ fn a_cube_is_high_when_it_jumps_and_flat_when_it_lands() {
     }
 }
 
+// Every packet for a client goes through its steps, and none of them has anything to say. Of those that are alike only the first does
+// (`alike`), and what is filled in after it is what the steps would have made, also of the packets that come behind.
 @test
 fn every_step_takes_what_is_sent() ! Error {
     var catalog = atlas()
+    let names = packet_names(SERVER, State.Play, Bound.Clientbound)
     for client in CLIENTS {
         var c = joined(client, 8usize)
-        var all = c.spawns(GOLEM, 0.0)
-        all.extend(c.is_told(GOLEM, 0x40, "Rusty", 2))
+        _ = c.spawns(GOLEM, 0.0)
+        _ = c.is_told(GOLEM, 0x40, "Rusty", 2)
         var step = Writer.new()
         for n in [GOLEM, 0] { step.varint(n) }
         for by in [0, 0, 900] { step.i16(i16.wrap(by)) }
-        all.extend(c.gets("rel_entity_move", step))
-        all.extend(c.waits(3))
-        all.extend(c.gets("sync_entity_position", place(9.0)))
-        var hurt = Writer.new()
-        for n in [GOLEM, 1, 0, 0] { hurt.varint(n) }
-        hurt.bool(false)
-        all.extend(c.gets("damage_event", hurt))
-        all.extend(c.waits(12))
-        var dies = Writer.new()
-        dies.i32(GOLEM)
-        dies.u8(3)
-        all.extend(c.gets("entity_status", dies))
-        var gone = Writer.new()
-        for n in [1, GOLEM] { gone.varint(n) }
-        all.extend(c.gets("entity_destroy", gone))
-        all.extend(c.spawns_a("sulfur_cube", 5, 0.0))
-        all.extend(c.gets("entity_metadata", one_entry_of(5, 0, 0, 0)))
-        all.extend(c.gets("entity_equipment", swallowed(5, 1)))
-        var t = match Translator.new(mut catalog, client, SERVER, Mode.Strict) { ok(made) => made, err(e) => fail e.message }
-        t.set_state(State.Play)
-        let names = packet_names(client, State.Play, Bound.Clientbound)
-        let theirs = packet_names(SERVER, State.Play, Bound.Clientbound)
-        for (name, body) in all {
-            var out = Output.new()
-            let at = i32.wrap(theirs.position(|n| n == name)!)
-            if t.begin_packet(Bound.Clientbound, at, mut out) != none { continue }
-            t.translate_body(Bound.Clientbound, at, body.copy(), mut out)
-            for p in out.problems { fail "{client} {name} {p.step}: {p.message}" }
-            if name == "entity_metadata" { assert(out.to_client.map(|p| String(names[usize.wrap(p.id)])).contains("entity_metadata"), "{client} loses data") }
+        _ = c.gets("rel_entity_move", step)
+        _ = c.waits(3)
+        _ = c.gets("sync_entity_position", place(9.0))
+        for id in [5, 6] {
+            _ = c.spawns_a("sulfur_cube", id, 0.0)
+            _ = c.gets("entity_metadata", one_entry_of(id, 0, 0, 0))
+            _ = c.gets("entity_equipment", swallowed(id, 1))
+            var leap = Writer.new()
+            for n in [id, 0] { leap.varint(n) }
+            for by in [0, 1700, 0] { leap.i16(i16.wrap(by)) }
+            _ = c.gets("rel_entity_move", leap)
+            for _ in 0..4 { _ = c.waits(3) }
+        }
+        for id in [GOLEM, 5] {
+            var hurt = Writer.new()
+            for n in [id, 1, 0, 0] { hurt.varint(n) }
+            hurt.bool(false)
+            _ = c.gets("damage_event", hurt)
+            _ = c.waits(12)
+            var dies = Writer.new()
+            dies.i32(id)
+            dies.u8(3)
+            _ = c.gets("entity_status", dies)
+            var gone = Writer.new()
+            for n in [1, id] { gone.varint(n) }
+            _ = c.gets("entity_destroy", gone)
+        }
+        var (long, short) = (try joins(mut catalog, client), try joins(mut catalog, client))
+        var known = Alike.new()
+        for p in c.all {
+            let name = names[usize.wrap(p.id)]
+            let body = if p.kind > 0 { p.body[HEAD..] } else { p.body.copy() }
+            let whole = try told_by(mut long, p.id, body)
+            if name == "entity_metadata" { assert(not whole.is_empty(), "{client} loses data") }
+            if p.kind == 0 {
+                assert((try told_by(mut short, p.id, body)) == whole, "{client} {name} {body}")
+                continue
+            }
+            if not known.knows(i64(p.kind)) { known.learn(i64(p.kind), p.body, some(try told_by(mut short, p.id, marked(p.body)))) }
+            var bytes = List<u8>()
+            let ends = known.fill(i64(p.kind), p.body, mut bytes) else fail "{client} {name} of kind {p.kind} isn't alike"
+            var filled = List<(i32, List<u8>)>()
+            var start = 0usize
+            for (id, end) in ends {
+                filled.push((id, bytes[start..end]))
+                start = end
+            }
+            assert(filled == whole, "{client} {name} of kind {p.kind}: {filled} and not {whole}")
         }
     }
+}
+
+fn joins(catalog: mut Atlas, client: i32) -> Translator ! Error {
+    var t = match Translator.new(mut catalog, client, SERVER, Mode.Strict) { ok(made) => made, err(e) => fail e.message }
+    t.set_state(State.Play)
+    return t
+}
+
+// What the client gets of a packet that goes through the steps.
+fn told_by(t: mut Translator, id: i32, body: List<u8>) -> List<(i32, List<u8>)> ! Error {
+    var out = Output.new()
+    if t.begin_packet(Bound.Clientbound, id, mut out) != none { return [(id, body.copy())] }
+    t.translate_body(Bound.Clientbound, id, body.copy(), mut out)
+    for p in out.problems { fail "{id} {p.step}: {p.message}" }
+    return out.to_client.map(|p| (p.id, out.body(p)))
 }
