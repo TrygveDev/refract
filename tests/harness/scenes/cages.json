@@ -1,0 +1,40 @@
+{
+  "commands": [
+    "gamerule spawn_mobs false",
+    "gamerule advance_time false",
+    "gamerule random_tick_speed 0",
+    "gamerule command_block_output false",
+    "time set noon",
+    "kill @e[type=!player]",
+    "difficulty easy"
+  ],
+  "steps": [
+    {"command":"setblock -4 -60 5 spawner{SpawnData:{entity:{id:\"minecraft:zombified_piglin\"}},MaxNearbyEntities:0s}"},
+    {"command":"setblock -2 -60 5 spawner{SpawnData:{entity:{id:\"minecraft:iron_golem\"}},MaxNearbyEntities:0s}"},
+    {"command":"setblock 0 -60 5 spawner{SpawnData:{entity:{id:\"minecraft:snow_golem\"}},MaxNearbyEntities:0s}"},
+    {"command":"setblock 2 -60 5 spawner{SpawnData:{entity:{id:\"minecraft:bogged\"}},MaxNearbyEntities:0s}"},
+    {"command":"setblock 4 -60 5 spawner{SpawnData:{entity:{id:\"minecraft:breeze\"}},MaxNearbyEntities:0s}"},
+    {"stand":[0.5,0,0.5],"look":[0.5,0.8,5.5]},
+    {"wait":2000},
+    {"shot":"spawners with a zombified piglin, an iron golem, a snow golem, a bogged and a breeze"},
+    {"command":"fill -8 -60 -8 8 -50 8 air"},
+    {"command":"setblock 0 -60 5 trial_spawner{required_player_range:1}"},
+    {"wait":1200},
+    {"shot":"a trial spawner at rest"},
+    {"command":"setblock 0 -60 5 air"},
+    {"command":"setblock 0 -60 5 trial_spawner{normal_config:{spawn_potentials:[{weight:1,data:{entity:{id:\"minecraft:zombie\",NoAI:1b,Silent:1b}}}],simultaneous_mobs:1.0f,total_mobs:1.0f,ticks_between_spawn:200}}"},
+    {"wait":2500},
+    {"shot":"a trial spawner that has seen the player"},
+    {"command":"kill @e[type=!player]"},
+    {"command":"fill -8 -60 -8 8 -50 8 air"},
+    {"command":"setblock 0 -60 3 vault[facing=north]{config:{loot_table:\"minecraft:chests/trial_chambers/reward\",key_item:{id:\"minecraft:trial_key\",count:1}}}"},
+    {"stand":[0.5,0,0.5],"look":[0.5,0.6,3.5]},
+    {"wait":2500},
+    {"shot":"a vault close by"},
+    {"wait":1300},
+    {"shot":"and a second later"},
+    {"stand":[0.5,0,-4.5],"look":[0.5,0.6,3.5]},
+    {"wait":2500},
+    {"shot":"the vault from afar"}
+  ]
+}

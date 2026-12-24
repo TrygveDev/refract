@@ -329,6 +329,20 @@ A potion that is only effects of a plugin, all of them known, needs none of that
 `Refract|brew` in the item's own data says which potion it was, plus 256 if the color is ours, 512 if the name is and 1024 if the hiding is. A stack that comes back is by that what it was.
 An effect or a potion of a new version goes into the tables of `brews.calx`, with the first protocol that has it.
 
+### What turns in a cage
+
+A spawner has its mob in its data by name, and no step looks into it. So a game that lacks the mob, or calls it otherwise, had an empty cage: every newer mob, but also the zombified piglin
+up to 1.15.2 and the iron golem and the snow golem up to 1.12.2. `steps/s777_778/cages.calx` puts the name there that the client's game has for the mob, or that of its stand-in.
+
+A trial spawner is a spawner up to 1.20.2 and a vault one up to 1.20.4. Their data went, and a spawner without any has a pig in flames in it, on every version. Now
+
+- a trial spawner has its own mob in flames while it is active, which is when its data says when the next one comes;
+- a vault has the item it shows, in flames, while a player who can open it is near;
+- at any other time the cage is empty and without flames. It has the cloud of an effect in it, which no game draws, as one with nothing in it is a pig again up to 1.17.1, and a
+  `RequiredPlayerRange` of 0, behind which a game draws no flames.
+
+An item in a cage is read as it stands there, not by any step, so `s765_766/blocks.calx` writes it as the client at the end of the chain has it: its number and damage up to 1.12.2, its name above.
+
 ### Creative stacks
 
 A server in creative mode keeps the stack the player's game sends, and an older game only sends what it knows. So each
