@@ -7,7 +7,7 @@ import std.nbt.{Tag}
 import steps.s762_763.names.{SHARDS_762, SHERDS_763}
 import steps.s762_763.store.{DECORATED_POT, HANGING_SIGN, SIGN}
 import types.json_text.{not_alone}
-import wire.{Reader, Writer}
+import wire.{Passed, Reader, Writer}
 
 /// A sign line with no text, as JSON.
 const EMPTY_LINE: str = "\"\""
@@ -21,6 +21,15 @@ pub fn block_entity_nbt(kind: i32, r: mut Reader, w: mut Writer) ! Error {
     if kind != SIGN and kind != HANGING_SIGN and kind != DECORATED_POT {
         try copy(mut r, mut w, Form.Named, Form.Named)
         return
+    }
+    if kind != DECORATED_POT {
+        let start = r.mark()
+        var old = Writer.new()
+        if try copy_old_sign(mut r, mut old) {
+            w.append(old)
+            return
+        }
+        r.seek(start)
     }
     let tag = try read(mut r, Form.Named)
     let changed = match tag {
@@ -47,6 +56,63 @@ pub fn old_sign(tag: Tag) -> Tag {
         }
     }
     return Tag.Compound(out)
+}
+
+const TEXTS: [str; 4] = ["Text1", "Text2", "Text3", "Text4"]
+
+// `old_sign` without a tree. False, and nothing of it matters, for a sign with a filtered line or without its four.
+fn copy_old_sign(r: mut Reader, w: mut Writer) -> bool ! Error {
+    if not r.next_is("\u{a}\0\0") { return false }
+    try r.copy_to(mut w, 3usize)
+    loop {
+        let (kind, name) = try r.field()
+        if kind == 0 { break }
+        let start = r.mark()
+        if name == "front_text" {
+            if kind != 10 or r.field_at("filtered_messages") != none { return false }
+            let (list, lines) = r.field_at("messages") else return false
+            let color = r.field_at("color")
+            let glowing = r.field_at("has_glowing_text")
+            r.seek(lines)
+            if list != 9 or (try r.u8()) != 8 or (try r.i32()) != 4 { return false }
+            for text in TEXTS {
+                w.field(8, text)
+                let n = try r.u16()
+                // See `not_alone`.
+                let alone = n > 0 and r.next_is("\"")
+                if n > 32000 { return false }
+                w.u16(if alone { n + 9 } else { n })
+                if alone { w.raw("\{\"text\":".to_bytes()) }
+                try r.copy_to(mut w, usize(n))
+                if alone { w.u8(0x7D) }
+            }
+            w.field(8, "Color")
+            if let (form, at) = color {
+                if form != 8 { return false }
+                r.seek(at)
+                w.java_string(try r.java_string())
+            } else {
+                w.java_string("black")
+            }
+            var shines: u8 = 0
+            if let (form, at) = glowing {
+                if form != 1 { return false }
+                r.seek(at)
+                shines = if (try r.u8()) != 0 { 1 } else { 0 }
+            }
+            w.field(1, "GlowingText")
+            w.u8(shines)
+            r.seek(start)
+        } else if name != "back_text" and name != "is_waxed" {
+            w.field(kind, name)
+            if r.pass_tag(kind, []) != Passed.All { return false }
+            r.copy_since(start, mut w)
+            continue
+        }
+        if r.pass_tag(kind, []) != Passed.All { return false }
+    }
+    w.u8(0)
+    return true
 }
 
 fn front_lines(text: Tag, out: mut LinkedMap<String, Tag>) {

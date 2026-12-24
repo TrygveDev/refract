@@ -2,13 +2,15 @@
 module steps.s109_110.entry
 
 import gen.packets.{packet_names}
-import nbt.tag.{Form, read, write}
+import nbt.tag.{Form, read, skip, write}
 import pipeline.{Atlas, Mode, Output, Translator}
 import session.{Nothing, nothing}
 import state.{Bound, Dir, State}
+import std.bytes.{find_byte}
 import std.json.{Json, parse}
 import std.nbt.{Tag}
 import step.{Ctx, Handler, Step, Table, expect_complete}
+import types.tiles.{name_at, number_at}
 import wire.{Position, Reader, Writer, from_hex, to_hex}
 
 fn action(id: String) -> u8 {
@@ -27,14 +29,15 @@ fn action(id: String) -> u8 {
     }
 }
 
-fn coordinate(data: Tag, key: str) -> i32 ! Error {
-    let Tag.Int(value) = data.get(String(key)) else fail "block entity has no integer {key}"
+fn coordinate(r: mut Reader, start: usize, key: str) -> i32 ! Error {
+    let value = (try number_at(mut r, start, key)) else fail "block entity has no integer {key}"
     return value
 }
 
 // The 1.9 network reader uses strict Gson 2.2.4. Even a quoted string is
 // rejected at the root, though the same string works as the text field.
 fn component(line: String) -> String {
+    if is_plain(line) { return line.copy() }
     let text = match parse(line.copy()) {
         ok(Json.Object(_)) => return line.copy(),
         ok(Json.Array(items)) if not items.is_empty() => return line.copy(),
@@ -45,16 +48,32 @@ fn component(line: String) -> String {
     return "\{\"text\":{Json.Str(text)}\}"
 }
 
-fn sign(ctx: mut Ctx<Nothing>, pos: Position, data: Tag) {
+// Whether `line` is a text without a style, which is what most lines are, so that it needs no parsing.
+fn is_plain(line: String) -> bool {
+    let bytes = line.to_bytes()
+    let n = bytes.len()
+    return n >= 11usize and line.starts_with("\{\"text\":\"") and line.ends_with("\"\}") and find_byte(bytes, 0x22, 9usize) == some(n - 2usize) and find_byte(bytes, 0x5C) == none
+}
+
+// Tells the client the lines of the sign whose data begins at `start`. The reader is behind it, and stays there.
+fn sign(ctx: mut Ctx<Nothing>, pos: Position, start: usize) ! Error {
+    let end = ctx.r.mark()
     var body = Writer.new()
     body.position(pos, ctx.to)
-    for i in 1..5 {
-        let line = match data.get("Text{i}") {
-            some(Tag.String(text)) => component(text),
-            _ => String(#"{"text":""}"#),
+    ctx.r.seek(start + 3usize)
+    for name in ["Text1", "Text2", "Text3", "Text4"] {
+        var line = String(#"{"text":""}"#)
+        if let (kind, at) = ctx.r.field_at(name) {
+            if kind == 8 {
+                let fields = ctx.r.mark()
+                ctx.r.seek(at)
+                line = component(try ctx.r.java_string())
+                ctx.r.seek(fields)
+            }
         }
         body.string(line, 32767)
     }
+    ctx.r.seek(end)
     ctx.to_client("update_sign", body)
 }
 
@@ -71,24 +90,27 @@ impl Handler<Nothing> for Chunk {
         // The rewrite reaches the client first. A block must exist before its update.
         let count = try ctx.r.count(65536usize)
         for _ in 0usize..count {
-            let data = (try read(mut ctx.r, Form.Named)) else fail "missing chunk block entity"
-            let Tag.String(id) = data.get(String("id")) else fail "missing block entity id"
+            if not ctx.r.next_is("\u{a}\0\0") { fail "missing chunk block entity" }
+            let start = ctx.r.mark()
+            try skip(mut ctx.r, Form.Named)
+            let id = try name_at(mut ctx.r, start)
+            if id == "" { fail "missing block entity id" }
             let kind = action(id)
             if kind == 0 {
                 continue
             }
             let pos = Position {
-                x: try coordinate(data, "x"),
-                y: try coordinate(data, "y"),
-                z: try coordinate(data, "z"),
+                x: try coordinate(mut ctx.r, start, "x"),
+                y: try coordinate(mut ctx.r, start, "y"),
+                z: try coordinate(mut ctx.r, start, "z"),
             }
             if kind == 9 {
-                sign(mut ctx, pos, data)
+                try sign(mut ctx, pos, start)
             } else {
                 var body = Writer.new()
                 body.position(pos, ctx.to)
                 body.u8(kind)
-                write(mut body, Form.Named, some(data))
+                ctx.r.copy_since(start, mut body)
                 ctx.to_client("tile_entity_data", body)
             }
         }
@@ -107,11 +129,13 @@ impl Handler<Nothing> for Tile {
             ctx.pass()
             return
         }
-        let Tag.Compound(fields) = (try read(mut ctx.r, Form.Named)) else fail "missing sign compound"
+        let start = ctx.r.mark()
+        if not ctx.r.next_is("\u{a}\0\0") { fail "missing sign compound" }
+        try skip(mut ctx.r, Form.Named)
         if ctx.r.left() != 0usize {
             fail "trailing bytes after sign compound"
         }
-        sign(mut ctx, pos, Tag.Compound(fields))
+        try sign(mut ctx, pos, start)
     }
 }
 

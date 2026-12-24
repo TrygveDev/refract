@@ -16,10 +16,12 @@ const KINDS = [
   { what: 'oak_boat', nbt: '', water: true },
   { what: 'bamboo_raft', nbt: '', water: true },
   { what: 'minecart', nbt: '', rails: true },
-  { what: 'happy_ghast', nbt: 'equipment:{body:{id:"minecraft:white_harness",count:1}}', ahead: 2 },
+  // Its rider's eyes are inside a ghast, which an older client has in its place.
+  { what: 'happy_ghast', nbt: 'equipment:{body:{id:"minecraft:white_harness",count:1}}', ahead: 2, hides: 'ghast' },
   { what: 'nautilus', nbt: SADDLE, tamed: true, water: true, deep: true }
 ]
 const [TICKS, REST] = [30, 25]
+const INVISIBLE = 0x20
 const round = n => Math.round(n * 100) / 100
 
 export default {
@@ -32,7 +34,7 @@ export default {
     const p = at(0, 0, 2)
     try {
       const uuid = (await entityData(server, ctx.username, 'UUID')).join(',')
-      for (const { what, nbt, water, rails, deep, tamed, plain, ahead = 0 } of KINDS) {
+      for (const { what, nbt, water, rails, deep, tamed, plain, hides, ahead = 0 } of KINDS) {
         const own = [nbt, tamed && `Owner:[I;${uuid}]`].filter(Boolean).join(',')
         const [floor, y] = [deep ? -62 : -61, deep ? -61.9 : water ? -60.4 : -60]
         const tag = `mount_${what}`
@@ -60,6 +62,8 @@ export default {
         await client.useEntity(id)
         if (!await ctx.until(() => mounts.riding === id, 2000)) { ctx.problem(`${what}, shown as ${row.as}: a right click doesn't get the player on it`); await this.away(ctx, selector); continue }
         await ctx.idle(200)
+        const isHidden = () => Boolean((mounts.known.get(id).data.get(0) ?? 0) & INVISIBLE)
+        if (hides === row.as && !isHidden()) ctx.problem(`${what}: its rider sees nothing but the ${row.as} they sit in`)
         const { yes, why } = mounts.steers(id, stick)
         row.steers = yes ? 'its own game' : why
         const from = await where()
@@ -89,6 +93,7 @@ export default {
         if (ctx.protocol < 107 && ['horse', 'camel'].includes(what)) await this.ask(ctx, mounts, { id, what, row, where })
         if (mounts.riding !== id) ctx.problem(`${what}: the player is no longer on it`)
         else if (!await ride(ctx, { shift: true }, () => mounts.riding === null, 2000)) ctx.problem(`${what}: the sneak key doesn't get the player off`)
+        else if (!await ctx.until(() => !isHidden(), 1000)) ctx.problem(`${what}: nobody sees it once its rider is off`)
         await ride(ctx, {}, () => true, 100)
         await this.away(ctx, selector)
         if (water) await server.order(`fill ${p.x - 1} ${floor} ${p.z - 1} ${p.x + 1} -61 ${p.z + 24} minecraft:grass_block`)

@@ -45,9 +45,11 @@ How much of 26.4.1 they see or hear as itself, once they said yes to the pack:
 | 1.14 to 1.16.5 | ✅ | 🟩 92 % | 🟩 100 % | 🟧 72 % | 🟩 96 % | 🟩 90 % | The same, and players see 256 of the world's 384 blocks of height |
 | 1.13 to 1.13.2 | ✅ | 🟩 95 % | 🟩 99 % | 🟧 68 % | 🟩 96 % | 🟨 87 % | The same, and a lectern opens as its book, and without the pack looms, stonecutters, grindstones and cartography tables open as other windows |
 | 1.9 to 1.12.2 | ✅ | 🟩 93 % | 🟩 98 % | 🟧 56 % | 🟩 95 % | 🟨 83 % | The same |
-| 1.8 to 1.8.9 | ✅ | 🟥 31 % | 🟥 32 % | 🟥 43 % | 🟩 95 % | 🟨 81 % | The same, and the pack is off until the player turns it on; with the pack, whole newer blocks turn into the closest older one some nine blocks away, and the others always are it; there is no off hand and no attack cooldown to see; a mount shows one rider, and elytra can't be steered |
+| 1.8 to 1.8.9 | ✅ | 🟥 31 % | 🟥 32 % | 🟥 43 % | 🟥 22 % | 🟨 81 % | The same, and the pack is off until the player turns it on; with the pack, whole newer blocks turn into the closest older one some nine blocks away, and the others always are it; there is no off hand and no attack cooldown to see; a mount shows one rider, and elytra can't be steered |
+| 1.8 to 1.8.9 with the pack turned on | ✅ | 🟥 43 % | 🟥 32 % | 🟥 43 % | 🟩 95 % | 🟨 81 % | The same |
 
 🟩 90 % or more · 🟨 75 % or more · 🟧 50 % or more · 🟥 less, rounded down. A row has the number of its lowest version. **Use** is how many of all blocks, items and windows work just like on 26.4.1.
+On 1.8 the pack is off until the player turns it on, so 1.8 has a row for everybody who joins and one for who did.
 
 <!-- End of the table of versions. -->
 
@@ -139,7 +141,7 @@ and chickens of cold and warm places, which 1.21.4 and older don't have. [ENTITI
   armadillo rolling up. That one is a ball at once.
 - A happy ghast wears its harness, with the goggles down while somebody rides, and a nautilus its saddle and its armor.
 - Boats of pale oak and poplar look like oak ones to games that lack them. Those games draw a boat even when they are told to hide it, so nothing can be shown in its place.
-- Who steers a happy ghast or a nautilus sees it as the old mob while they do. Everyone else sees the real one, also those who sit behind them on a ghast.
+- Who steers a nautilus sees it as the old mob while they do, and who sits on a happy ghast doesn't see it, because it would hide everything below them. Everyone else sees the real ones.
 - A hit or a click goes by the size of the old mob, which is still there although nobody sees it.
 - One that rides something is the old mob, and so are those beyond the nearest 32, or fewer where the mobs have many parts or never hold still: of bogged it is 21, and of happy ghasts 12. Change that number with `newer_mobs` in [the settings](#settings). 32 golems take 0.04 to 0.09 ms of
   a tick for each player who sees them.
