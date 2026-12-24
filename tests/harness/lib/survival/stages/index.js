@@ -58,6 +58,7 @@ import steerThrough from './steer-through.js'
 import walkThrough from './walk-through.js'
 import softGround from './soft-ground.js'
 import oneClick from './one-click.js'
+import waterPlants from './water-plants.js'
 import storage from './storage.js'
 import crafting from './crafting.js'
 import recipeBook from './recipe-book.js'
@@ -107,7 +108,7 @@ export const STAGES = [
   blockLooks, blockDisplays, tripwire,
   stand,
   walkThrough, softGround, steerThrough,
-  oneClick,
+  oneClick, waterPlants,
   refused,
   pickup,
   drop,
