@@ -1,0 +1,179 @@
+/// What a connection asks the region that has its player (`blocks`), a portion at a time.
+///
+/// Calcite lets a plugin's messages wait while a server has no time for them, and hands out all that wait once it has. So a player has one portion on its way at
+/// most. What comes up meanwhile is gathered here, each question once, and goes when the region is done with what it was asked before.
+module asking
+
+import blocks.{ask, ask_plants, ask_tried, heard, is_heard}
+import calcite.{Connection, NetCtx}
+import memory.{custom_payload}
+import refract.halves.{BEGAN, Tried}
+import refract.pipeline.{Output}
+import refract.pours.{Look}
+import refract.water_plants.{Click}
+import refract.wire.{MAX_STRING, Position, Writer}
+
+/// How many questions go at once. For each the region looks at some blocks.
+const PORTION: usize = 8
+
+/// How many of a kind wait. Who does more than that before the server has a moment has long gone on from the first.
+const KEPT: usize = 64
+
+/// How many ticks later a portion of which nothing is heard is taken for lost.
+const PATIENCE: i64 = 200
+
+/// Questions by their kind, as `Output` has them.
+struct Questions {
+    asks: List<Position> = []
+    around: List<Position> = []
+    digs: List<Position> = []
+    picks: List<i32> = []
+    looks: List<Look> = []
+    halves: List<Position> = []
+    tried: List<Tried> = []
+    plants: List<Click> = []
+}
+
+impl Questions {
+    // How many there are of each kind.
+    fn sizes(self) -> [usize; 8] {
+        return [self.asks.len(), self.around.len(), self.digs.len(), self.picks.len(), self.looks.len(), self.halves.len(), self.tried.len(), self.plants.len()]
+    }
+
+    fn is_empty(self) -> bool { return not self.sizes()[..].any(|n| n > 0) }
+}
+
+/// The questions of a connection.
+pub struct Asking {
+    waiting: Questions = Questions {}
+    /// How many messages the region isn't done with, and since when.
+    flying: usize = 0
+    since: i64 = 0
+    /// The packet it says so in.
+    said_in: u32 = 0
+}
+
+impl Asking {
+    /// Takes the questions in `out`. The same one again changes nothing.
+    pub fn hear(mut self, out: Output) {
+        add(mut self.waiting.asks, out.asks)
+        add(mut self.waiting.around, out.around)
+        add(mut self.waiting.digs, out.digs)
+        add(mut self.waiting.picks, out.picks)
+        add(mut self.waiting.looks, out.looks)
+        add(mut self.waiting.halves, out.halves)
+        add(mut self.waiting.tried, out.tried)
+        // Each click is one, and has an answer of its own.
+        self.waiting.plants.extend(out.plants)
+        newest(mut self.waiting.plants)
+    }
+
+    /// Whether there is something to ask.
+    pub fn waits(self) -> bool { return not self.waiting.is_empty() }
+
+    /// Whether the server's packet `id` may be the region's word that it is done with a message.
+    pub fn listens(self, id: u32) -> bool { return self.flying > 0 and id == self.said_in }
+
+    /// Whether `body` is that word.
+    pub fn takes(mut self, body: List<u8>) -> bool {
+        if not is_heard(body) { return false }
+        if self.flying > 0 { self.flying -= 1 }
+        return true
+    }
+
+    /// Sends the next portion, unless the region still has one.
+    pub fn send(mut self, net: NetCtx, current: Connection, protocol: i32, now: i64) {
+        let p = self.next(now) else return
+        self.said_in = custom_payload()
+        // The server may not know the player yet, and then there is nobody to wait for.
+        self.flying = ask(net, current, protocol, p.asks, p.around, p.digs, p.picks, p.looks, p.halves) + ask_tried(net, current, p.tried) + ask_plants(net, current, protocol, p.plants)
+    }
+
+    fn next(mut self, now: i64) -> Questions? {
+        if not self.waits() or (self.flying > 0 and now - self.since < PATIENCE) { return none }
+        var room = PORTION
+        // How fast a block breaks is asked first: the player is at it.
+        let digs = first(mut self.waiting.digs, mut room)
+        let p = Questions {
+            digs: digs, picks: first(mut self.waiting.picks, mut room), looks: first(mut self.waiting.looks, mut room), plants: first(mut self.waiting.plants, mut room),
+            asks: first(mut self.waiting.asks, mut room), around: first(mut self.waiting.around, mut room), halves: first(mut self.waiting.halves, mut room),
+            tried: first(mut self.waiting.tried, mut room)
+        }
+        // Each kind is a message.
+        self.flying = p.sizes()[..].filter(|n| n > 0).len()
+        self.since = now
+        return some(p)
+    }
+}
+
+// Adds those of `more` that aren't in `all` yet.
+fn add<T: Equal>(all: mut List<T>, more: List<T>) {
+    for one in more { if not all.contains(one) { all.push(one.copy()) } }
+    newest(mut all)
+}
+
+fn newest<T>(all: mut List<T>) {
+    while all.len() > KEPT { _ = all.remove(0) }
+}
+
+// Takes the first of `all`, as many as there is room for.
+fn first<T>(all: mut List<T>, room: mut usize) -> List<T> {
+    var out = List<T>()
+    while room > 0 and not all.is_empty() {
+        out.push(all.remove(0))
+        room -= 1
+    }
+    return out
+}
+
+@test
+fn a_players_questions_go_in_portions() {
+    var a = Asking {}
+    var out = Output.new()
+    // As many blocks as a player can place in a minute on a server that has no moment for any of it, each looked at from two sides.
+    for i in 0..1200 {
+        let at = Position { x: i / 2 % 40, y: 64, z: 0 }
+        out.clear()
+        out.around.push(at)
+        out.tried.push(Tried { did: BEGAN, item: 0, at: at, next: at })
+        a.hear(out)
+        if let p = a.next(i64(i) / 20) {
+            assert(i == 0 and p.around.len() == 1 and p.tried.len() == 1, "{i}")
+        }
+    }
+    // The server has time again. The region answers a portion and hears of the next by that.
+    var portions = 0
+    var around = List<Position>()
+    var tried = 0usize
+    while a.flying > 0 {
+        for _ in 0..a.flying { assert(a.takes(heard())) }
+        let p = a.next(100) else break
+        let n = p.sizes()[..].sum()
+        assert(n <= PORTION, "{n}")
+        around.extend(p.around)
+        tried += p.tried.len()
+        portions += 1
+    }
+    // Forty places twice, and none of them a second time.
+    assert(around.len() == 40 and tried == 40 and portions == 10, "{around.len()} {tried} {portions}")
+    assert(not a.waits())
+}
+
+@test
+fn one_question_at_a_time_and_the_next_when_that_is_answered() {
+    var a = Asking {}
+    var out = Output.new()
+    out.digs.push(Position { x: 1, y: 2, z: 3 })
+    a.hear(out)
+    assert(a.next(5)!.digs.len() == 1 and a.flying == 1 and not a.waits())
+    a.hear(out)
+    assert(a.waits() and a.next(6) == none)
+    // What isn't the region's word is somebody else's.
+    var w = Writer.new()
+    w.string(String("minecraft:brand"), MAX_STRING)
+    assert(not a.takes(w.into_bytes()) and a.next(7) == none)
+    assert(a.takes(heard()) and a.next(7)!.digs.len() == 1)
+    // A word that never comes isn't waited for.
+    a.hear(out)
+    assert(a.next(7 + PATIENCE - 1) == none and a.next(7 + PATIENCE) != none)
+}

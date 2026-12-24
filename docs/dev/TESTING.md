@@ -1725,6 +1725,8 @@ It takes `--at-once` and `--only` as `evening.js` does, and then says when the f
 | `--perf 60` | Looks for so many seconds at what the server spends its time on, with Linux's `perf`: `perf.txt` in the run's file has the share of every function, and `perf-lines.txt` where in the plugin's six dearest functions the time goes, instruction by instruction. Then for half as long at who called whom on the server's thread: `perf-callers.txt` has how long each function ran together with what it called, and for whom libc and the system copied, cleared and read clocks. |
 | `--steady 8` | Fails with `KEEPS GROWING`, the limit and by how much it was passed, if the server has over 8 MiB more for each player in the last quarter than in the second. [Every night does it](#the-two-evenings-of-every-night). |
 | `--town` | Not the usual evening: everybody takes the pack with the newer textures and runs through a town of newer blocks. From 1.9 on the nearest of them have displays or armor stands over their stand-ins. |
+| `--packs` | Everybody takes the pack with the newer textures, which an owner has on from the start. The usual evening has it off. `evening-pair.js --packs after` says what it costs. |
+| `--among 30` | So many peaceful newer mobs, of ten kinds, walk about the village, and everybody takes the pack. `evening-pair.js --among 30 --settings-before newer_mobs=0` says what their looks cost. |
 | `--at-once` | Everybody joins in the same second, as after a restart. |
 | `--record` | Keeps what the server sent the first 26.4.1 player, for `weigh.js` and `xlate`. Such a file has the game's world, registries and recipes in it: never put it in the repository or in an artifact. |
 | `--weigh` | Sends that through the translator for each older version, in a heap like the one Calcite gives a player: what the heap holds, how long a packet takes, and which were the largest and the dearest, and which kinds of packet the time goes to. `weigh.js` does the same with a file you kept. Without `--record`, and always on GitHub, the recording lies in a temporary folder outside the one that is uploaded, and goes when the program ends. |
@@ -1762,6 +1764,9 @@ over new land all the time, which is more than on most evenings. A tick has 50 m
 | 100 of seven versions | 1.4 GB, level | 263 ms | 73 ms | the same run, on another machine |
 | 50 and 100 on 26.4.1 without Refract | 1.0 and 1.1 GB, level | 54 and 139 ms | | the same run, on two others |
 | 20 on 1.16.5 to 1.20.1 in a town of displays and armor stands | 0.54 GB, level | 18 ms | 5.7 ms | 51252742885, before #560 |
+| 20 and 50 of seven versions, 24 December in the evening | | | 6.4 and 49 ms | 51657425217, with #701 |
+| 20 of seven versions without the pack, and with it | | | 5.6 and 6.3 ms | 51665388592 |
+| 20 of seven versions, and the same with newer mobs shown as they are | | | 6.9 and 7.4 ms | 51661701890 |
 
 - **Memory**: a player's heap takes 6 MiB on 1.8.9, 1.12.2 and 1.16.5, 5 on 1.20.1, 4 on 1.21.1 and 3 on 1.21.8 (`--weigh`, run 51321493328). It was 14 to 6 before
   [#560](https://github.com/TrygveDev/refract/pull/560). All of it is given back when they leave.
@@ -1770,6 +1775,9 @@ over new land all the time, which is more than on most evenings. A tick has 50 m
   17.9 and 10.3 on another.
 - **Room made ahead for what is as large as a chunk** (`roomy` in `engine/wire.calx`) was there for memory, and since 24 December 2026 it is for speed. Without it a call took 7.8 µs instead of 7.0, in four evenings
   in turn on one machine (run 51559254461). A player's heap took 6 MiB instead of 5 on 1.16.5 and 4 instead of 3 on 1.21.8, and the same on the other four (runs 51556737306 and 51556741243).
+- **What the many small costs came to** on 24 December 2026, each with both builds in turn on one machine. The day's new blocks, mobs and sounds made an evening of 20 dearer, from 6.7 to 7.8 ms of a tick, and one of 50 from 46 to 51
+  (run 51652227060). Asking only who looks at a packet ([#701](https://github.com/TrygveDev/refract/pull/701)) took 5 % off again (6.8 to 6.4 ms, and 51.5 to 49.0). Three more ideas gained nothing that could be told from the noise of 1 to 3 %,
+  so they are not in: tables nearer in memory (#723), each followed mob in a box (#727), and following no mobs for who doesn't get to see them as they look (#728).
 - **More than 20 ms in one call** costs a player the connection. It happened 13 times in 86 evenings with 268 million calls
   ([what is known](ROADMAP.md#remaining-work)), and in none of the 37 million calls of the evenings with 50 and 100.
 
