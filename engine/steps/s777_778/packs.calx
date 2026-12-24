@@ -233,10 +233,11 @@ pub fn sheets_answer(sheets: List<List<u8>>) -> List<u8> {
     return w.into_bytes()
 }
 
-/// What the host sends for `Output.wakes`.
-pub fn wake_message() -> List<u8> {
+/// What the host sends for `Output.wakes`, and whether it is the last for now.
+pub fn wake_message(last: bool) -> List<u8> {
     var w = Writer.new()
     w.string(String(WAKE), MAX_STRING)
+    w.bool(last)
     return w.into_bytes()
 }
 
@@ -658,7 +659,8 @@ impl Handler<Store> for Told {
         } else if channel == LENT {
             ctx.store.coats.lend(usize.wrap(try ctx.r.varint()))
         } else if channel == WAKE {
-            // It has done what it is for.
+            // It has done what it is for, and the last says that there may be more.
+            if try ctx.r.bool() { ctx.woke() }
         } else {
             ctx.pass()
         }

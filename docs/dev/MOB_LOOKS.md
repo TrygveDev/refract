@@ -190,6 +190,8 @@ Things the stand-in has a layer of its own for need nothing here: a game draws t
 4. **It turns, looks and walks.** Once in three ticks at most, the bones that move are told where they are three ticks later, and the game goes there by itself. How the body follows the head is worked out as the game does it (`BodyRotationControl`).
 5. **It goes on by itself**: its legs come to rest, its body follows its head half a second later, the red goes away. No packet tells of that, a game up to 1.21.1 says nothing for up to a second while its player stands still, and Calcite has the plugin work only when
    something comes or goes. So for these games the engine asks for a turn three ticks later (`Output.wakes`, `plugin/wakes.calx`), for as long as a mob is at such a thing.
+   It asks for the next as the last one comes (`Ctx.woke`), so there is one question of a player on its way at most. A server that is behind lets them wait, and with a question every third tick 14 players had a
+   thousand waiting after some seconds (run 51665388592), which then came all at once.
 6. **It is hurt or dies.** The parts are red for half a second. A dead mob falls over in 12 ticks, and is gone when the server says so.
 7. **It goes away**, or the player does. The parts go too.
 

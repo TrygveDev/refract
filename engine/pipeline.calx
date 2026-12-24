@@ -1062,7 +1062,8 @@ pub struct Output {
     /// them, on the channel `steps.s777_778.packs.SHEETS` as a packet of the server's. A host that has none leaves it.
     pub sheets: bool
     /// Whether a mob that is shown as it is goes on by itself (`likeness`), and the client may be silent meanwhile: send the client, two ticks from now, what
-    /// `steps.s777_778.packs.wake_message` makes, as a packet of the server's. It only gives the engine a turn. A host that can't leaves it.
+    /// `steps.s777_778.packs.wake_message` makes, as a packet of the server's. It only gives the engine a turn, and says when it was the last. Before that one
+    /// has come the engine doesn't ask again. A host that can't says so (`Translator.unwoken`).
     /// With `wakes_each` it is to be sent in each of the next three ticks.
     pub wakes: bool
     pub wakes_each: bool
@@ -2495,6 +2496,9 @@ impl Translator {
         self.wakes(l, mut out)
     }
 
+    /// The host can't come back for what `Output.wakes` asked, so it may be asked again.
+    pub fn unwoken(mut self) { self.likeness.unwoken() }
+
     // Has the host come back if a mob that is shown as it is goes on by itself.
     fn wakes(mut self, l: Likenesses, out: mut Output) {
         if not l.wakes(mut self.likeness) { return }
@@ -3176,6 +3180,11 @@ impl Translator {
                 // The host's own word, so it can always be read.
                 Effect.Sheets(sheets) => if let err(_) = self.likeness.hear(sheets.copy()) { self.likeness.clear() },
                 Effect.Haunts(on) => self.likeness.haunt(on),
+                Effect.Woke => {
+                    self.likeness.woke(self.digger.now)
+                    // A beat asks by itself, but there may have been one in this tick.
+                    if let l = self.routes.value.likenesses.copy() { if not self.likeness.due(self.digger.now) { self.wakes(l, mut out) } }
+                },
                 Effect.Resend => {
                     // What is kept back is translated as it is let go.
                     let kept = if let h = self.held { not h.is_open() } else { false }
