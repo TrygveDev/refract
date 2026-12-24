@@ -289,6 +289,11 @@ Because there are so few, some rules are other than on 1.13 and newer:
 **What grows in water stays water.** Before 1.13 a block can't be a plant and water at once. Seagrass and kelp on a spare line would be holes of
 air in the sea, so they go as the water they stand in. Corals are too much of a reef to be left out, and go as flowers in such a hole. A coral fan has its own look there.
 
+From 1.9 on displays draw kelp, seagrass and sea pickles over that water, but the crosshair still goes through them: a click on kelp began to dig the sand behind it, or was a swing at
+nothing. So with each start of a dig, and with a swing that is a click of its own, the host is asked for the first of these plants on the player's line of sight, up to the block they hit or as
+far as they reach (`engine/water_plants.calx`, `tell_plants` in `plugin/blocks.calx`). If there is one, the server gets the start of a dig at it, and as it has no hardness it is gone at once. The
+boxes are those a 26.4.1 game aims at. The block behind is dug as well while the button is held, since the player's own game does so. In creative both go with one click.
+
 A line has room for one model. Where the newest game puts several together, such as the parts of a sculk shrieker, the plugin joins them if they
 lie alike and don't mean two pictures by one name. 1.8 to 1.8.9 take a model's parent or its elements but not both, so the pack has them joined there.
 
