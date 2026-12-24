@@ -104,7 +104,8 @@ engine/                 Calx package `refract`. The translation engine. No I/O, 
   mob_clicks.calx       What an older game does by itself to a stand-in and a mob it is used on, put right.
   early.calx            Keeps a mob back until a client up to 1.21.1 has the chunk it is in.
   moods.calx            Hearts and smoke over a mob whose stand-in can't have them.
-  whereabouts.calx      Where a mob is after the server has moved it, for the two above.
+  voices.calx           What a mob is heard doing that today's game plays by itself and an older one shows as another mob: a warden's heart, an evoker's fangs, a breeze.
+  whereabouts.calx      Where a mob or the player is after the server or they themselves have moved, for the three above and for sounds that go with a mob.
   steady.calx           Keeps back the answer to a click if a client up to 1.16.5 shows just that already.
   guess.calx            What such a client shows after a click, by the rules of its own game.
   checksums.calx        What a client from 1.21.5 on means by the checksum of a stand-in it clicks on.
@@ -409,6 +410,10 @@ go (`steps/s047_107/in_use.calx`). A crossbow is a bow there, which takes an arr
 The hearts over an animal that is fed are the game's too. The server only sends a number, and the game draws them if that kind of mob can have any. A squid
 has none, and up to 1.21.10 a nautilus is one. So `engine/moods.calx` follows the few mobs whose stand-in has none, and sends an ordinary
 cloud of the same particles behind such a number.
+
+What a mob is heard doing is partly the game's as well. For some the server says a number: fangs that snap, a sniffer that digs. A warden's heart, a phantom's wings and a breeze go by the game's own clock.
+`engine/voices.calx` plays these where the mob is, to a client whose game has no such mob but whose pack has the recordings (`textures.sounds`). A stand-in would be wrong for a sound that comes again and again.
+Up to 1.19.2 a game can follow a mob with a sound only by the sound's number, and what the pack brings has a name. So such a sound is put where the mob is at that moment (`Names.put` in `types/sound.calx`). It doesn't move on with it.
 
 A handler that fails drops its packet and reports it. Nothing a client or a server sends makes
 the engine panic or loop: handlers that keep answering each other are cut off, and a packet from
