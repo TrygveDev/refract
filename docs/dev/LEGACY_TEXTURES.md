@@ -312,6 +312,13 @@ What that costs a player:
 | In creative | The game moves items by itself there. What went to or from the hand gets its form when the inventory is closed |
 | The recipe book of 1.12 to 1.13.2 | It counts what the game sees, so newer planks and the like in the inventory don't light up a recipe. Clicking it works all the same |
 
+**Why a block isn't itself in the hand until the player begins to build.** Then only the first block of a row would come a round trip late, and the hand would change once.
+But the first block is often the one that can't be late. Who jumps to put a block under themselves is more than a block high for five ticks, from
+the third to the eighth (0.42 up, less 0.08 and 2 % each tick). With 100 ms of delay each way the server's block is there four to five ticks after the click, so only a click in the very first of them
+would do, and after any later one the player falls into the block. Changing to the stand-in at the jump comes too late in the same way, for the server hears of the jump
+a tick after it and its answer takes those four to five ticks too. Changing before that, for everyone who stands at an edge or sneaks, makes the block in the hand change its picture
+again and again while the player only walks about. So it stays its stand-in. This was worked out and not played.
+
 A game goes through all the lines of a model each time it draws the item. So these aren't all on one: the diamond pickaxe, axe, shovel and hoe
 have a share each (`SHARES`), some 130 to 160. Items without a stand-in in the hand go as a stone sword, or those that stack as a diamond or an iron
 sword (`STACKS`), some 120 to 150 as each.

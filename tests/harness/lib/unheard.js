@@ -115,9 +115,33 @@ export function pouredOut (text = fs.readFileSync(path.join(repoRoot(), 'engine'
   return out
 }
 
+const STAGES = ['', 'exposed_', 'weathered_', 'oxidized_']
+/** What opens or turns under a click by itself, and copper that doesn't rust. */
+const NO_COPPER = /_(door|trapdoor|torch|ore)$|^raw_/
+
+/** What `own_hands.calx` has wrong of copper, axes and honeycomb: a list of texts. Every state of each kind of copper has to be in its table, at the stage it says. */
+export function rubbed (text = fs.readFileSync(path.join(repoRoot(), 'engine', 'own_hands.calx'), 'utf8')) {
+  const out = numbers(text, { SCRAPE: ['sound', 'item.axe.scrape'], WAX_OFF: ['sound', 'item.axe.wax_off'], WAX_ON: ['sound', 'item.honeycomb.wax_on'], HONEYCOMB: ['item', 'honeycomb'] })
+  const axes = /const AXES: [^=]*= \[([^\]]*)\]/.exec(text)[1].match(/\d+/g).map(Number)
+  const real = load('item').get(NEWEST).list.flatMap((name, n) => /_axe$/.test(name) ? [n] : [])
+  if (axes.join() !== real.join()) out.push(`the axes are ${real.join(', ')}`)
+  const rows = [.../const COPPER: [^=]*= \[([^\]]*)\]/.exec(text)[1].matchAll(/\((\d+), (\d+)\)/g)].map(m => m.slice(1).map(Number))
+  const stageOf = state => { for (const [first, size] of rows) if (state >= first && state < first + 8 * size) return Math.floor((state - first) / size); return -1 }
+  const blocks = JSON.parse(fs.readFileSync(path.join(loadVersion(NEWEST).dataDir, 'blocks.json'), 'utf8'))
+  const names = new Set(blocks.map(b => b.name))
+  for (const { name, minStateId, maxStateId } of blocks) {
+    const plain = name.replace(/^waxed_/, ''); const stage = Math.max(...STAGES.map((s, i) => plain.startsWith(s) ? i : 0))
+    // Each kind that can be waxed has a block of that name.
+    const rusts = names.has(`waxed_${plain}`) && !NO_COPPER.test(name)
+    const want = rusts ? stage + (name === plain ? 0 : 4) : -1
+    if (stageOf(minStateId) !== want || stageOf(maxStateId) !== want) out.push(`${name} (${minStateId} to ${maxStateId}) is ${stageOf(minStateId)} in COPPER, not ${want}`)
+  }
+  return out
+}
+
 /** What is wrong for every client: a list of texts. */
 export const unheardFaults = async (xlate, protocols = PROTOCOLS.slice(0, -1)) =>
-  [...numbers(), ...shared(), ...shot(), ...thrown(), ...turned(), ...pouredOut(), ...brushed(), ...[...(await eachClient(import.meta.url, 'clientUnheard', xlate, protocols)).values()].flat()]
+  [...numbers(), ...shared(), ...shot(), ...thrown(), ...turned(), ...rubbed(), ...pouredOut(), ...brushed(), ...[...(await eachClient(import.meta.url, 'clientUnheard', xlate, protocols)).values()].flat()]
 
 export async function clientUnheard (xlate, protocol) {
   const ids = packetTable(loadVersion(NEWEST), 'play', 'toClient').byName
