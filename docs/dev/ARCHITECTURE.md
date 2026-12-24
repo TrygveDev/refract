@@ -94,6 +94,7 @@ engine/                 Calx package `refract`. The translation engine. No I/O, 
   stand_ins.calx        The real names of mobs a client only has a stand-in for, and the hearts of mounts.
   whole.calx            What an older game can't keep of a stack, given back when a creative player hands it back.
   dig_speed.calx        The server's digging speed for blocks a client only has a stand-in for.
+  water_plants.calx     Kelp, seagrass and sea pickles, which the player sees and can't aim at up to 1.12.2.
   spyglass.calx         The narrow view through a spyglass, for a client that has none.
   brushing.calx         The arm and the sound of the player's own brush at work, for a client that has none.
   riptide.calx          The push of a trident with Riptide, for a client that has no tridents.

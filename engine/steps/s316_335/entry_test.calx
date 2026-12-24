@@ -13,7 +13,7 @@ import steps.s315_316.entry as c
 import steps.s316_335.entry as d
 import steps.s340_393.chunk.{unpack}
 import types.v1161.{pack_spanning}
-import wire.{Reader, Writer, from_hex, to_hex}
+import wire.{MAX_STRING, Reader, Writer, from_hex, to_hex}
 
 fn find(lo: i32, hi: i32) -> Step? {
     return match (lo, hi) {
@@ -132,7 +132,7 @@ fn the_result_of_a_recipe_follows_each_change_of_the_grid() {
 fn item_and_world_variants_survive_or_substitute_at_the_correct_step() {
     var t = session(110, 335)
     var out = Output.new()
-    for (stack, shown) in [("00fb01000e00", "002301000e"), ("01c401000000", "0173010000"), ("011601012c00", "011601012c00"), ("00d640000000", "002340000e")] {
+    for (stack, shown) in [("00fb01000e00", "002301000e"), ("01c401000000", "0172010000"), ("011601012c00", "011601012c00"), ("00d640000000", "002340000e")] {
         let slot = to_hex(down(mut t, "set_slot", from_hex("000024{stack}"), "set_slot"))
         assert(slot.starts_with("000024{shown}"), "{stack} became {slot}")
         // The client may send it back in creative mode. The server must see its own item.
@@ -186,6 +186,27 @@ fn the_inventory_key_asks_for_the_window_of_what_the_player_rides() {
     assert(to_hex(out.body(out.to_server[0])) == "000700")
     _ = t.serverbound(key, [0], mut out)
     assert(out.to_server[0].id == id(335, Bound.Serverbound, "client_command") and to_hex(out.body(out.to_server[0])) == "00")
+}
+
+@test
+fn a_player_has_opened_their_inventory_before() {
+    var t = session(110, 335)
+    // Jumped 5 times, and nothing at all.
+    for stat in [some("stat.jump"), none] {
+        var had = Writer.new()
+        var want = Writer.new()
+        had.count(if stat == none { 0 } else { 1 })
+        want.count(if stat == none { 1 } else { 2 })
+        want.string("achievement.openInventory", MAX_STRING)
+        want.varint(1)
+        if let name = stat {
+            had.string(name, MAX_STRING)
+            had.varint(5)
+            want.string(name, MAX_STRING)
+            want.varint(5)
+        }
+        assert(down(mut t, "statistics", had.into_bytes(), "statistics") == want.into_bytes())
+    }
 }
 
 @test

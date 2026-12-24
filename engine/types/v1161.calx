@@ -43,7 +43,7 @@ import types.fires.{Burning}
 import types.heads.{stack_down, stack_up}
 import types.ids.{Ids}
 import types.modifiers.{modifiers_down, modifiers_up}
-import types.substitute.{Shape, copy_stack}
+import types.substitute.{Shape, copy_stack, stood_in}
 import wire.{MAX_STRING, Reader, Writer, from_hex}
 
 /// The end of an entity's metadata.
@@ -113,30 +113,57 @@ pub fn slot(ids: Ids, r: mut Reader, w: mut Writer, named: bool = true) ! Error 
         return
     }
     // 1.15.2 knows 16 colours in names and lore, and has the owner of a head and attribute modifiers in another form.
+    if ids.to == 578 {
+        w.varint(try ids.item(item))
+        w.i8(try r.i8())
+        if let fields = try stood_in(ids, item, shape, mut r) {
+            var data = Tag.Compound(fields)
+            _ = tag_down(mut data)
+            nbt.write(mut w, Form.Named, some(data))
+        } else {
+            try copy_changed(mut r, mut w, true)
+        }
+        return
+    }
     var mapped = Writer.new()
     try copy_stack(ids, item, shape, mut r, mut mapped)
     var stack = Reader.new(mapped.into_bytes())
     w.varint(try stack.varint())
     w.i8(try stack.i8())
-    let start = stack.mark()
-    // Nearly no stack has any of the three, and one with a colour of its own has a `#` somewhere.
-    let same = try skip_without(mut stack, Form.Named, ["SkullOwner", "Owner", "AttributeModifiers"])
-    if same and (ids.to != 578 or not stack.had(start, 35)) {
-        stack.copy_since(start, mut w)
+    try copy_changed(mut stack, mut w, false)
+}
+
+// Copies a stack's tag from 1.16's form to that of 1.15.2 if `down`, or the other way.
+fn copy_changed(r: mut Reader, w: mut Writer, down: bool) ! Error {
+    let start = r.mark()
+    // Nearly no stack has any of the three, and one with a colour of its own has it as `"#rrggbb"`. The byte of a `#` alone is in most: it is
+    // also a length or a number.
+    let same = try skip_without(mut r, Form.Named, ["SkullOwner", "Owner", "AttributeModifiers"])
+    if same and not (down and r.had_all(start, "\"#")) {
+        r.copy_since(start, mut w)
         return
     }
-    stack.seek(start)
-    if let original = try nbt.read(mut stack, Form.Named) {
+    r.seek(start)
+    if let original = try nbt.read(mut r, Form.Named) {
         var data = original
-        let down = ids.to == 578
-        let owner = if down { stack_down(mut data) } else { stack_up(mut data) }
-        let modifiers = if down { modifiers_down(mut data) } else if ids.from == 578 { modifiers_up(mut data) } else { false }
-        if (down and on_item(mut data)) or owner or modifiers {
+        if if down { tag_down(mut data) } else { tag_up(mut data) } {
             nbt.write(mut w, Form.Named, some(data))
             return
         }
     }
-    stack.copy_since(start, mut w)
+    r.copy_since(start, mut w)
+}
+
+// Whether there was something to change.
+fn tag_down(data: mut Tag) -> bool {
+    let owner = stack_down(mut data)
+    let modifiers = modifiers_down(mut data)
+    return on_item(mut data) or owner or modifiers
+}
+
+fn tag_up(data: mut Tag) -> bool {
+    let owner = stack_up(mut data)
+    return modifiers_up(mut data) or owner
 }
 
 /// Copies the data of a particle of type `id` (the type was read already; it maps to itself,

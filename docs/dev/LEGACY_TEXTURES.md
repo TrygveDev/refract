@@ -289,6 +289,11 @@ Because there are so few, some rules are other than on 1.13 and newer:
 **What grows in water stays water.** Before 1.13 a block can't be a plant and water at once. Seagrass and kelp on a spare line would be holes of
 air in the sea, so they go as the water they stand in. Corals are too much of a reef to be left out, and go as flowers in such a hole. A coral fan has its own look there.
 
+From 1.9 on displays draw kelp, seagrass and sea pickles over that water, but the crosshair still goes through them: a click on kelp began to dig the sand behind it, or was a swing at
+nothing. So with each start of a dig, and with a swing that is a click of its own, the host is asked for the first of these plants on the player's line of sight, up to the block they hit or as
+far as they reach (`engine/water_plants.calx`, `tell_plants` in `plugin/blocks.calx`). If there is one, the server gets the start of a dig at it, and as it has no hardness it is gone at once. The
+boxes are those a 26.4.1 game aims at. The block behind is dug as well while the button is held, since the player's own game does so. In creative both go with one click.
+
 A line has room for one model. Where the newest game puts several together, such as the parts of a sculk shrieker, the plugin joins them if they
 lie alike and don't mean two pictures by one name. 1.8 to 1.8.9 take a model's parent or its elements but not both, so the pack has them joined there.
 
@@ -1011,7 +1016,10 @@ A web server that can't hand out part of a file gives all of it to each piece, s
 **What can go wrong is the owner's pack**, so any failure leads back to the server's question as it was, with a line in the log. A player whose download of the joined one fails is offered the server's own.
 
 - **The server's own port hands out the whole pack**, which is why there is a limit, `newer_textures_joined_mb`: 25 as it comes, 50 at most. A game keeps the file, so each player costs that once. A server in a data center doesn't
-  notice, but at home with 20 Mbit/s up 25 MB takes ten seconds, in which everyone else's game may lag. 1.8.9 takes no pack over 50 MB (52,428,800 bytes). Calcite publishes up to 250 MiB.
+  notice, but at home with 20 Mbit/s up 25 MB takes ten seconds, in which everyone else's game may lag. Calcite publishes up to 250 MiB.
+- **A game takes a pack only up to a size**: 50 MB (52,428,800 bytes) in 1.8 to 1.14.4, 100 MB in 1.15 to 1.17.1 and 250 MB from 1.18 on (*read in code*, `most_for` in `engine/textures/joined.calx`).
+  The setting counts the server's pack alone, and Refract's comes on top, so with 50 a pack of more than 47.4 MB would be too much for 1.9 to 1.9.4 and one of more than 49.6 for 1.14.4. No pack is made for those games
+  then. They get the server's own alone, and the log says so for each.
 - **Disk.** There are 18 packs of Refract's up to 1.20.2, and Calcite keeps a copy of each that is up. So with every version seen a pack of 10 MB takes 360 MB, one of 25 MB 900, and once more its own size for its pieces. Each is made only when its first
   player comes. A plugin may have 1 GiB up at a time, which 18 packs of 50 MB and Refract's own stay below. Those with [the newer sounds](#the-newer-sounds) in them come on top, as far as that goes.
 - **A plugin's pack** is joined in the same way, whenever it comes. It takes the place of the server's own up to 1.20.2, as it does without Refract, so the joined one is then made of that pack and Refract's.
@@ -1050,7 +1058,7 @@ How much that should be was weighed on 24 December 2026. The time is that of the
 | And the discs | 31 MB, 25 s | 27 MB, 21 s | 17 MB, 14 s | 2.2 MB | Some sounds are the same each time |
 | All recordings, without the discs | 47 MB, 38 s | 32 MB, 26 s | 17 MB, 14 s | 2.2 MB | Discs |
 
-The first visit isn't longer for it: who comes when the pack isn't there yet gets the textures alone. The games would take more. *Read in their code:* 50 MB (52,428,800 bytes) in 1.8 to 1.14.4, 100 MB in 1.15.2 to 1.17.1, 250 MB from 1.18.2 on, and Calcite
+The first visit isn't longer for it: who comes when the pack isn't there yet gets the textures alone. The games would take more. *Read in their code:* 50 MB (52,428,800 bytes) in 1.8 to 1.14.4, 100 MB in 1.15 to 1.17.1, 250 MB from 1.18 on, and Calcite
 publishes up to 250 MiB. All recordings would be over the limit of 1.9 to 1.12.2 together with the textures.
 
 | From | A player gets | How |
@@ -1075,7 +1083,7 @@ in it: the server's files out of the pieces that are in the folder already, so t
 server's address in it, and its file the SHA-1 of the server's list, so the one with an older pack of the server's goes when that changes.
 A player who comes before it is there gets what there is by then, so the first ones on a new server download the server's files up to three times: alone, with the textures, and with the sounds.
 
-It isn't made where it would be larger than the game takes: 50 MB (52,428,800 bytes) up to 1.14.4, 100 MB up to 1.17.1 and 250 MB from 1.18.2 on (*read in code*). Nor is it where it would take the room of a pack that matters more. Calcite hands out 1 GiB
+It isn't made where it would be larger than the game takes: 50 MB (52,428,800 bytes) up to 1.14.4, 100 MB up to 1.17.1 and 250 MB from 1.18 on (*read in code*). Nor is it where it would take the room of a pack that matters more. Calcite hands out 1 GiB
 for one plugin, and Refract's own packs and one with the textures for each version come first (`has_room`). With a pack of 10 MB every version gets its sounds, with one of 25 MB more than half of them do, those that come first,
 and from 45 MB on none. The log says which don't. On the disk they take as much again as the joined ones without the sounds, and the sounds.
 

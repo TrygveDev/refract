@@ -967,7 +967,7 @@ impl Handler<Store> for ContainerContent {
         ctx.store.bundles.carry(newer(carried))
         note(mut ctx)
         try ctx.store.down.slot(mut ctx.r, mut out)
-        ctx.to_client("window_items", out)
+        ctx.window_to_client(out)
     }
 }
 
