@@ -58,7 +58,7 @@ const MAX_FINE: usize = 4096
 const MAX_STACK: usize = 1048576
 
 /// What the trips of one call may cost, in bytes times steps. This much takes about a millisecond.
-pub const TRIP_WORK: usize = 65536
+pub const TRIP_WORK: usize = 16384
 /// What a trip costs however small the stack is, in bytes.
 const TRIP_BASE: usize = 56
 /// A box with more bytes in it than this never takes a trip.

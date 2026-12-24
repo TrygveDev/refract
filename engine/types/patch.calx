@@ -81,28 +81,22 @@ impl Patch {
 
     /// Adds component `c`, type `to` in the destination, with the body `one`.
     pub fn add(mut self, c: i32, to: i32, one: Writer) {
-        let start = self.body.len()
-        self.body.varint(to)
-        if self.prefixed {
-            self.body.varint(i32.wrap(one.len()))
-        }
-        let inside = self.body.len()
-        self.body.append(one)
+        let (start, inside, end) = self.body.component(to, one, self.prefixed)
         self.kept += 1
         if c == CUSTOM_DATA {
-            self.data = some((start, inside, self.body.len()))
+            self.data = some((start, inside, end))
         } else if LOOKED_AT.contains(c) {
             if c == DAMAGE { self.damage_kind = to }
-            self.models.push((c, start, inside, self.body.len()))
+            self.models.push((c, start, inside, end))
         } else if c == MAX_STACK_SIZE {
-            self.limit = some((start, inside, self.body.len()))
+            self.limit = some((start, inside, end))
         } else if c == RARITY {
             self.own_rarity = true
         } else if c == ENCHANTMENTS {
             // How many there are comes first.
-            self.enchanted = self.range(inside, self.body.len())[0] != 0
+            self.enchanted = self.body.at(inside) != 0
         } else if c == CUSTOM_NAME or c == ITEM_NAME {
-            self.names.push((start, self.body.len()))
+            self.names.push((start, end))
             self.has_name = true
         }
     }
@@ -129,9 +123,9 @@ impl Patch {
     }
 
     fn range(self, start: usize, end: usize) -> List<u8> {
-        var bytes = List<u8>()
-        self.body.append_to(mut bytes)
-        return bytes[start..end]
+        var bytes = Writer.new()
+        bytes.part_of(self.body, start, end)
+        return bytes.into_bytes()
     }
 
     fn custom_data(self) -> LinkedMap<String, Tag> ! Error {

@@ -4,7 +4,7 @@
 module steps.s316_335.items
 
 import mappings.lookup.{Registry}
-import nbt.tag.{Form, copy_without, read, skip, write}
+import nbt.tag.{Form, read, skip, skip_without, write}
 import std.nbt.{Tag}
 import step.{Ctx, Handler}
 import steps.s316_335.store.{Store, make}
@@ -193,9 +193,14 @@ pub fn legacy(s: Store, id: i32, damage: i32) -> (i32, i32) ! Error {
 }
 
 const EGG: i32 = 383
-// What a stack's tag has if a step changes something in it.
-const CHANGED: [str; 4] = ["ench", "StoredEnchantments", "EntityTag", "BlockEntityTag"]
-const CHANGED_316: [str; 5] = ["ench", "StoredEnchantments", "EntityTag", "SpawnData", "SpawnPotentials"]
+// What a stack's tag has if a step changes something in it, apart from its enchantments.
+const CHANGED: [str; 2] = ["EntityTag", "BlockEntityTag"]
+const CHANGED_316: [str; 3] = ["EntityTag", "SpawnData", "SpawnPotentials"]
+// The enchantments a step takes away, each as a field `id` with a short.
+const GONE: [str; 2] = ["\u{2}\0\u{2}id\0\u{a}", "\u{2}\0\u{2}id\0G"]
+const GONE_316: [str; 1] = ["\u{2}\0\u{2}id\0\u{16}"]
+// A field `id` with another kind of number, as a plugin may write it. These are read one by one.
+const OTHER_IDS: [str; 3] = ["\u{1}\0\u{2}id", "\u{3}\0\u{2}id", "\u{4}\0\u{2}id"]
 const RED_BED: i32 = 14
 
 // The English name of the spawn egg with this `EntityTag`, by its 1.11 name.
@@ -309,7 +314,13 @@ pub fn slot(s: Store, r: mut Reader, w: mut Writer, up: bool, named: bool = true
     }
     // Below 1.11.2 there are other enchantments and mobs, and below 1.11 the blocks have other names as well. All else is as it is.
     if not up and id != EGG and not substituted {
-        if try copy_without(mut r, mut w, if hi == 316 { CHANGED_316[..] } else { CHANGED[..] }) { return none }
+        let tag = r.mark()
+        if (try skip_without(mut r, Form.Named, if hi == 316 { CHANGED_316[..] } else { CHANGED[..] })) and not has_gone(r, tag, hi) {
+            // A compound with nothing in it, of four bytes, becomes no tag.
+            if r.mark() - tag == 4usize { w.u8(0) } else { r.copy_since(tag, mut w) }
+            return none
+        }
+        r.seek(tag)
     }
     if not up { fields = try fields_of(try read(mut r, Form.Named)) }
     if not up and (hi == 316 or hi == 315) {
@@ -337,6 +348,12 @@ pub fn slot(s: Store, r: mut Reader, w: mut Writer, up: bool, named: bool = true
     }
     write(mut w, Form.Named, tag_of(fields))
     return if substituted { some((key_of(id, damage), key_of(dst, variant))) } else { none }
+}
+
+// Whether the tag from `from` up to where `r` is may have an enchantment that the step below `hi` takes away.
+fn has_gone(r: Reader, from: usize, hi: i32) -> bool {
+    let gone = if hi == 316 { GONE_316[..] } else { GONE[..] }
+    return gone.any(|id| r.had_all(from, id)) or OTHER_IDS.any(|id| r.had_all(from, id))
 }
 
 // Converts the stack that comes next for the client, and tells debug mode if
