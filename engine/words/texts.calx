@@ -5,7 +5,7 @@ module words.texts
 
 /// Key and text, sorted by key (a test checks it). `%s` is the next argument, `%1$s` a certain
 /// one and `%%` a percent sign, as in the game's own texts.
-pub const TEXTS: [(str, str); 1077] = [
+pub const TEXTS: [(str, str); 1078] = [
     ("advMode.notEnabled.spawner", "Spawner commands are turned off on this server"),
     ("advMode.setCommand.disabled", "Command set, but command blocks are turned off here: %1$s"),
     ("advancements.empty", "There is nothing to show yet"),
@@ -158,6 +158,7 @@ pub const TEXTS: [(str, str); 1077] = [
     ("block.minecraft.redstone_block", "Block of Redstone"),
     ("block.minecraft.repeater", "Redstone Repeater"),
     ("block.minecraft.resin_block", "Block of Resin"),
+    ("block.minecraft.set_spawn", "You will come back here from now on"),
     ("block.minecraft.smooth_quartz", "Smooth Quartz Block"),
     ("block.minecraft.spawn.not_valid", "Your bed or respawn anchor is gone, empty or blocked, so you start at the world spawn"),
     ("block.minecraft.spawner", "Monster Spawner"),

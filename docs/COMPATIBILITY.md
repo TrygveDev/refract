@@ -26,7 +26,7 @@ This page is about the newest code, on `main`. When the last release, 0.3.0, is 
 | 1.21.9 to 1.21.10 | 773 | ✅ | ✅ 1.21.10 | 🟩 99 % | 🟩 100 % | 🟩 96 % | 🟩 99 % | 🟩 99 % | 🟩 98 % | 🟩 95 % ▸ | The player doesn't see their own spear being charged, only that of others (1.21.2 to 1.21.10); a nautilus opens its window only with the sneak key held, and the inventory key in its saddle opens the player's own (1.12 to 1.21.10); an enchanting table gives no hint of an enchantment the game lacks |
 | 1.21.7 to 1.21.8 | 772 | ✅ | ✅ 1.21.8 | 🟩 98 % | 🟩 100 % | 🟩 96 % | 🟩 99 % | 🟩 97 % | 🟩 98 % | 🟩 95 % ▸ | With the pack, a newer mob walks and looks around like the real one, but a golem opens a chest and an armadillo rolls up without a movement (1.19.4 to 1.21.8); a shelf flaps for a moment when clicked; the pattern of a banner and the trim of armor don't show on a shelf; the line below a mannequin's name doesn't show |
 | 1.21.6 | 771 | ✅ | ✅ 1.21.6 | 🟩 98 % | 🟩 100 % | 🟩 96 % | 🟩 99 % | 🟩 97 % | 🟩 98 % | 🟩 95 % ▸ | |
-| 1.21.5 | 770 | ✅ | ✅ 1.21.5 | 🟩 98 % | 🟩 100 % | 🟩 96 % | 🟩 99 % | 🟩 97 % | 🟩 98 % | 🟩 95 % ▸ | A dialog the server opens is a book with words to click, and what has to be typed is written in the chat; who rides a happy ghast doesn't see it, because it would hide everything below them |
+| 1.21.5 | 770 | ✅ | ✅ 1.21.5 | 🟩 98 % | 🟩 100 % | 🟩 96 % | 🟩 99 % | 🟩 97 % | 🟩 98 % | 🟩 95 % ▸ | A dialog the server opens is a book with words to click, and what has to be typed is written in the chat |
 | 1.21.4 | 769 | ✅ | ✅ 1.21.4 | 🟩 98 % | 🟩 100 % | 🟩 96 % | 🟩 99 % | 🟩 97 % | 🟩 98 % | 🟩 95 % ▸ | |
 | 1.21.2 to 1.21.3 | 768 | ✅ | ✅ 1.21.3 | 🟩 98 % | 🟩 100 % | 🟩 96 % | 🟩 98 % | 🟩 96 % | 🟩 98 % | 🟩 95 % ▸ | In survival, a middle click on a newer block doesn't take it in hand |
 | 1.21 to 1.21.1 | 767 | ✅ | ✅ 1.21.1 | 🟩 98 % | 🟩 100 % | 🟩 95 % | 🟩 98 % | 🟩 96 % | 🟩 98 % | 🟩 95 % ▸ | The game doesn't show a spear being charged (1.9 to 1.21.1); a horse's copper or netherite armor looks like leather armor in the color of it (1.14 to 1.21.1); copper armor with a trim looks like leather armor dyed like copper with it, and the player's own boots like iron ones (1.20 to 1.21.1) |
@@ -58,7 +58,7 @@ This page is about the newest code, on `main`. When the last release, 0.3.0, is 
 | 1.13.2 | 404 | ✅ | ✅ 1.13.2 | 🟩 95 % | 🟩 99 % | 🟧 62 % | 🟩 96 % | 🟨 81 % | 🟩 92 % | 🟨 83 % ▸ | A horse's copper armor looks like iron armor, and its netherite armor like diamond armor; a lectern opens as its book, and without the pack looms, stonecutters, grindstones and cartography tables open as other windows; with the pack, newer flowers and other small blocks turn into the closest older ones from 16 blocks away (1.9 to 1.13.2); with the pack, a newer block that is smaller than any older one shows no cracks while it is dug (1.9 to 1.13.2); with the pack, the lid of a copper chest stays shut while somebody looks into it (1.9 to 1.13.2); with the pack, a decorated pot shows plain sides, whatever sherds it is made of (1.9 to 1.13.2); a lectern doesn't show the book that lies on it (1.13 to 1.13.2); with the pack, a stack shows a wrong count for a moment when more is put on it (1.9 to 1.13.2); with the pack, a newer full block or food is an older one while the player holds it (1.9 to 1.13.2); scaffolding is a ladder: the player climbs it by walking against it, and slides down from its top unless they sneak; weeping and twisting vines can only be climbed against a wall |
 | 1.13.1 | 401 | ✅ | ✅ 1.13.1 | 🟩 95 % | 🟩 99 % | 🟧 62 % | 🟩 96 % | 🟨 81 % | 🟩 92 % | 🟨 83 % ▸ | |
 | 1.13 | 393 | ✅ | ✅ 1.13 | 🟩 95 % | 🟩 99 % | 🟧 62 % | 🟩 96 % | 🟨 81 % | 🟩 92 % | 🟨 83 % ▸ | |
-| 1.12.2 | 340 | ✅ | ✅ 1.12.2 | 🟩 93 % | 🟩 98 % | 🟧 57 % | 🟩 95 % | 🟨 75 % | 🟩 91 % | 🟨 83 % ▸ | With the pack, kelp, seagrass and sea pickles have no outline when the player looks at them, but a click picks them (1.9 to 1.12.2); a column of bubbles doesn't lift the player; chests that stand side by side are shown as chests and trapped chests in turn, and the player can't put one down beside a double one that looks the same; the game doesn't show a trident being aimed; copper and netherite armor say "Dyed" below their name |
+| 1.12.2 | 340 | ✅ | ✅ 1.12.2 | 🟩 93 % | 🟩 98 % | 🟧 57 % | 🟩 95 % | 🟨 75 % | 🟩 91 % | 🟨 83 % ▸ | With the pack, kelp, seagrass and sea pickles have no outline when the player looks at them, but a click picks them (1.9 to 1.12.2); a column of bubbles doesn't lift the player; chests that stand side by side are shown as chests and trapped chests in turn, and the player can't put one down beside a double one that looks the same; the game doesn't show a trident being aimed; copper and netherite armor say "Dyed" below their name; a fish is the picture of its item: it swims without wriggling, and is as bright at night as by day; a fish doesn't show the name of a name tag (1.9 to 1.12.2) |
 | 1.12.1 | 338 | ✅ | ✅ 1.12.1 | 🟩 93 % | 🟩 98 % | 🟧 57 % | 🟩 95 % | 🟨 75 % | 🟩 91 % | 🟨 83 % ▸ | |
 | 1.12 | 335 | ✅ | ✅ 1.12 | 🟩 93 % | 🟩 98 % | 🟧 57 % | 🟩 95 % | 🟨 75 % | 🟩 91 % | 🟨 83 % ▸ | |
 | 1.11.1 to 1.11.2 | 316 | ✅ | ✅ 1.11.2 | 🟩 93 % | 🟩 98 % | 🟧 55 % | 🟩 95 % | 🟨 75 % | 🟩 91 % | 🟨 83 % ▸ | There is no recipe book |
@@ -68,7 +68,7 @@ This page is about the newest code, on `main`. When the last release, 0.3.0, is 
 | 1.9.2 | 109 | ✅ | ✅ 1.9.2 | 🟩 93 % | 🟩 98 % | 🟧 50 % | 🟩 95 % | 🟧 74 % | 🟩 90 % | 🟨 75 % ▸ | |
 | 1.9.1 | 108 | ✅ | ✅ 1.9.1 | 🟩 93 % | 🟩 98 % | 🟧 50 % | 🟩 95 % | 🟧 74 % | 🟩 90 % | 🟨 75 % ▸ | |
 | 1.9 | 107 | ✅ | ✅ 1.9 | 🟩 93 % | 🟩 98 % | 🟧 50 % | 🟩 95 % | 🟧 74 % | 🟩 90 % | 🟨 75 % ▸ | |
-| 1.8 to 1.8.9 | 47 | ✅ | ✅ 1.8.9 | 🟥 31 % | 🟥 32 % | 🟥 43 % | 🟥 22 % | 🟧 70 % | 🟨 89 % | 🟥 45 % ▸ | The pack is off until the player turns it on; with the pack, whole newer blocks turn into the closest older one some nine blocks away, and the others always are it; with the pack, who wears one of 100 older blocks on the head sees a flat picture beside themselves from outside; there is no off hand and no attack cooldown to see; the player's own netherite armor looks like diamond armor; a fish is the picture of its item, which swims without wriggling and is as bright at night as by day; a boat with a chest looks like one without; powder snow can be stood on; a mount shows one rider, and elytra can't be steered |
+| 1.8 to 1.8.9 | 47 | ✅ | ✅ 1.8.9 | 🟥 31 % | 🟥 32 % | 🟥 43 % | 🟥 22 % | 🟧 70 % | 🟨 89 % | 🟥 45 % ▸ | The pack is off until the player turns it on; with the pack, whole newer blocks turn into the closest older one some nine blocks away, and the others always are it; with the pack, who wears one of 100 older blocks on the head sees a flat picture beside themselves from outside; there is no off hand and no attack cooldown to see; the player's own netherite armor looks like diamond armor; a boat with a chest looks like one without; powder snow can be stood on; a mount shows one rider, and elytra can't be steered |
 | 1.8 to 1.8.9 with the pack turned on | 47 | ✅ | ✅ 1.8.9 | 🟥 43 % | 🟥 32 % | 🟥 43 % | 🟩 95 % | 🟧 70 % | 🟨 89 % | 🟥 45 % ▸ | |
 
 Versions in one row speak the same protocol. The last column adds up: a player on 1.12.2 has what stands in that row and in every row above it, but for what names
@@ -107,7 +107,6 @@ has seen every one of them there. What was played is in the two columns behind t
 | The pattern of a banner and the trim of armor don't show on a shelf | 1.8 to 1.21.8 | read in code |
 | The line below a mannequin's name doesn't show | 1.8 to 1.21.8 | read in code |
 | A dialog the server opens is a book with words to click, and what has to be typed is written in the chat | 1.8 to 1.21.5 | measured |
-| Who rides a happy ghast doesn't see it, because it would hide everything below them | 1.8 to 1.21.5 | measured |
 | In survival, a middle click on a newer block doesn't take it in hand | 1.8 to 1.21.3 | read in code |
 | The game doesn't show a spear being charged | 1.9 to 1.21.1 | read in code |
 | A horse's copper or netherite armor looks like leather armor in the color of it | 1.14 to 1.21.1 | measured |
@@ -154,6 +153,8 @@ has seen every one of them there. What was played is in the two columns behind t
 | Chests that stand side by side are shown as chests and trapped chests in turn, and the player can't put one down beside a double one that looks the same | 1.8 to 1.12.2 | measured |
 | The game doesn't show a trident being aimed | 1.8 to 1.12.2 | read in code |
 | Copper and netherite armor say "Dyed" below their name | 1.8 to 1.12.2 | read in code |
+| A fish is the picture of its item: it swims without wriggling, and is as bright at night as by day | 1.8 to 1.12.2 | measured |
+| A fish doesn't show the name of a name tag | 1.9 to 1.12.2 | measured |
 | There is no recipe book | 1.8 to 1.11.2 | its own game |
 | A shulker box opens as a chest | 1.8 to 1.10.2 | measured |
 | The pack is off until the player turns it on | 1.8 to 1.8.9 | measured |
@@ -161,7 +162,6 @@ has seen every one of them there. What was played is in the two columns behind t
 | With the pack, who wears one of 100 older blocks on the head sees a flat picture beside themselves from outside | 1.8 to 1.8.9 | measured |
 | There is no off hand and no attack cooldown to see | 1.8 to 1.8.9 | its own game |
 | The player's own netherite armor looks like diamond armor | 1.8 to 1.8.9 | measured |
-| A fish is the picture of its item, which swims without wriggling and is as bright at night as by day | 1.8 to 1.8.9 | measured |
 | A boat with a chest looks like one without | 1.8 to 1.8.9 | its own game |
 | Powder snow can be stood on | 1.8 to 1.8.9 | measured |
 | A mount shows one rider, and elytra can't be steered | 1.8 to 1.8.9 | its own game |

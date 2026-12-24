@@ -1,0 +1,29 @@
+{
+  "commands": ["time set noon", "difficulty peaceful", "gamerule random_tick_speed 0"],
+  "items": [
+    "netherite_ingot", "netherite_scrap", "copper_ingot", "copper_nugget", "raw_copper", "honeycomb", "iron_nugget", "flint", "ghast_tear",
+    "diamond", "iron_ingot", "gold_ingot", "gold_nugget", "raw_iron", "slime_ball", "nether_brick", "brick", "blaze_powder",
+    "red_shulker_box", "orange_shulker_box", "yellow_shulker_box", "lime_shulker_box", "blue_shulker_box", "purple_shulker_box", "white_shulker_box", "black_shulker_box", "shulker_box"
+  ],
+  "names": true,
+  "steps": [
+    {"command": "clear {player}"},
+    {"command": "item replace entity {player} hotbar.0 with minecraft:netherite_ingot 3"},
+    {"command": "item replace entity {player} hotbar.1 with minecraft:copper_ingot 3"},
+    {"command": "item replace entity {player} hotbar.2 with minecraft:red_shulker_box[container=[{slot:0,item:{id:diamond,count:3}}]]"},
+    {"command": "item replace entity {player} hotbar.3 with minecraft:iron_nugget 3"},
+    {"stand": [0.5, 0, 0.5], "look": [0.5, 0, 3.5]},
+    {"key": "1"}, {"wait": 800}, {"shot": "netherite in the hand"},
+    {"key": "2"}, {"wait": 800}, {"shot": "copper in the hand"},
+    {"key": "3"}, {"wait": 800}, {"shot": "a red box in the hand"},
+    {"right": 80}, {"wait": 1000}, {"shot": "the box put down"},
+    {"expect": "block 0 -60 3 minecraft:red_shulker_box"},
+    {"key": "1"}, {"right": 80}, {"wait": 1500}, {"shot": "and opened"},
+    {"key": "Escape"}, {"wait": 500},
+    {"command": "summon item -1.5 -60 4.5 {Item:{id:\"netherite_ingot\",count:1},PickupDelay:32767}"},
+    {"command": "summon item -0.5 -60 4.5 {Item:{id:\"copper_ingot\",count:1},PickupDelay:32767}"},
+    {"command": "summon item 1.5 -60 4.5 {Item:{id:\"blue_shulker_box\",count:1},PickupDelay:32767}"},
+    {"command": "summon item 2.5 -60 4.5 {Item:{id:\"honeycomb\",count:1},PickupDelay:32767}"},
+    {"wait": 1200}, {"shot": "on the ground"}
+  ]
+}

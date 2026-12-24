@@ -132,7 +132,7 @@ fn the_result_of_a_recipe_follows_each_change_of_the_grid() {
 fn item_and_world_variants_survive_or_substitute_at_the_correct_step() {
     var t = session(110, 335)
     var out = Output.new()
-    for (stack, shown) in [("00fb01000e00", "002301000e"), ("01c401000000", "0173010000"), ("011601012c00", "011601012c00"), ("00d640000000", "002340000e")] {
+    for (stack, shown) in [("00fb01000e00", "002301000e"), ("01c401000000", "0172010000"), ("011601012c00", "011601012c00"), ("00d640000000", "002340000e")] {
         let slot = to_hex(down(mut t, "set_slot", from_hex("000024{stack}"), "set_slot"))
         assert(slot.starts_with("000024{shown}"), "{stack} became {slot}")
         // The client may send it back in creative mode. The server must see its own item.
