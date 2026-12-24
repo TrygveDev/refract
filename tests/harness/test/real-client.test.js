@@ -277,6 +277,8 @@ test('slots are where the interface draws them', () => {
   assert.deepEqual(slotPoint(display, 'crafting', { hotbar: 8 }), slotPoint(display, 'inventory', { hotbar: 8 }))
   assert.deepEqual(slotPoint(display, 'crafting', { grid: 4 }), [(232 + 56) * 2, (97 + 43) * 2])
   assert.deepEqual(slotPoint(display, 'crafting', { result: 0 }), [(232 + 132) * 2, (97 + 43) * 2])
+  assert.deepEqual(slotPoint(display, 'hopper', { hopper: 4 }), [(232 + 124) * 2, (113 + 28) * 2])
+  assert.deepEqual(slotPoint(display, 'hopper', { hotbar: 0 }), [(232 + 16) * 2, (113 + 117) * 2])
   assert.deepEqual(fromMiddle(display, [-73, -40]), [640 - 146, 360 - 80])
 })
 

@@ -1,8 +1,9 @@
 /// The windows of 1.14 for clients before it: the stonecutter, the loom, the grindstone and the cartography table.
 ///
 /// The first two open as a chest of six rows: what goes in at the left of the first row, what comes out at its right end, and in the other
-/// rows everything that can be made of it, as stacks to click. The other two are left to the step that knows what such a client has
-/// (`steps.s404_477.menus`). A client that shows windows as pictures (`types.pictures`) has all four as they are, over a chest of three rows. Twelve
+/// rows everything that can be made of it, as stacks to click. The other two open as a hopper: what goes in, two panes and what comes out. An
+/// anvil has slots for that too, but the game writes "Repair & Name" over it, lets the player type a name, and says what it thinks that the work
+/// costs (`GuiRepair`, 1.8.9 and 1.12.2 jars). A client that shows windows as pictures (`types.pictures`) has all four as they are, over a chest of three rows. Twelve
 /// choices fit in a stonecutter then and in a loom, and a click on the upper or the lower end of the bar beside them goes on to others.
 ///
 /// A click on a choice is the button the window has for it (`container_button_click`), and is answered as any click in a window shown as another is
@@ -23,6 +24,7 @@ const CARTOGRAPHY_MENU: i32 = 23
 const STONECUTTER_MENU: i32 = 24
 const GENERIC_9X3: i32 = 2
 const GENERIC_9X6: i32 = 5
+const HOPPER: i32 = 16
 
 /// The first version with these windows, 1.14.
 const HAS_THEM: i32 = 477
@@ -31,6 +33,10 @@ const HAS_THEM: i32 = 477
 const SLOTS: usize = 54
 const FIRST: usize = 9
 const MOST: usize = SLOTS - FIRST
+
+/// The slots of the hopper, and where the two inputs and the result are in it.
+const HOPPER_SLOTS: usize = 5
+const IN_HOPPER: [i32; 3] = [0, 1, 4]
 
 /// The chest of three rows has the choices in four columns of all its rows, from this column on. The bar is in the one after them, and in a loom
 /// what is chosen on the banner in the next.
@@ -115,17 +121,19 @@ impl Choices {
             match menu {
                 STONECUTTER_MENU => [0, 8],
                 LOOM_MENU => [0, 1, 2, 8],
+                GRINDSTONE_MENU | CARTOGRAPHY_MENU => IN_HOPPER.to_list(),
                 _ => return none,
             }
         }
-        self.board.open(window, if pictured { usize.wrap(CHEST) } else { SLOTS }, places)
+        let (kind, size) = if pictured { (GENERIC_9X3, usize.wrap(CHEST)) } else if places == IN_HOPPER.to_list() { (HOPPER, HOPPER_SLOTS) } else { (GENERIC_9X6, SLOTS) }
+        self.board.open(window, size, places)
         self.menu = menu
         self.pictured = pictured
         self.inputs = []
         for _ in 1usize..places.len() { self.inputs.push(-1) }
         self.chosen = -1
         self.row = 0
-        return some(if pictured { GENERIC_9X3 } else { GENERIC_9X6 })
+        return some(kind)
     }
 
     /// The server has `stack` in slot `slot`, as it is for the client, and it is of item `item`.
@@ -192,7 +200,7 @@ impl Choices {
         var others = List<(i32, List<u8>)>()
         for (n, stack) in made.enumerate() { others.push((self.place(i32.wrap(n)), stack.copy())) }
         if not self.pictured {
-            for place in 0..i32.wrap(FIRST) { others.push((place, pane())) }
+            for place in 0..i32.wrap(if self.chooses() { FIRST } else { HOPPER_SLOTS }) { others.push((place, pane())) }
             // The result is what is made, and its slot shows that it is empty.
             _ = others.pop()
             return self.board.lay(others)
@@ -307,8 +315,23 @@ fn a_stonecutter_offers_what_the_item_can_be_cut_into() {
     assert([0, 1, 8, 9, 54].map(|place| c.board.shown.up(place)) == [0, NOWHERE, 1, NOWHERE, 2])
     // The seven panes between, and the choices.
     assert(laid(mut c) == [0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10] and c.board.at(1) == pane() and c.board.at(10) == [3u8])
-    // Neither is shown without a picture, and an ordinary chest isn't theirs.
-    for menu in [0, GRINDSTONE_MENU, CARTOGRAPHY_MENU] { assert(c.open(4, menu, false) == none and not c.board.is(3)) }
+    // An ordinary chest isn't theirs.
+    assert(c.open(4, 0, false) == none and not c.board.is(3))
+}
+
+@test
+fn two_inputs_and_a_result_are_a_hopper() {
+    var c = Choices.new()
+    c.serve(47)
+    for menu in [GRINDSTONE_MENU, CARTOGRAPHY_MENU] {
+        assert(c.open(4, menu, false) == some(HOPPER) and c.board.is(4))
+        assert(laid(mut c) == [0, 1, 2, 3])
+        c.put(0, 5, STACK.to_list())
+        c.put(2, 6, [2u8])
+        assert(laid(mut c) == [0, 4] and c.board.at(1) == pane() and c.board.at(4) == [2u8])
+        // The inputs, the panes, the result and the player's first slot. Nothing in it is a choice.
+        assert([0, 1, 2, 3, 4, 5].map(|place| c.board.shown.up(place)) == [0, 1, NOWHERE, NOWHERE, 2, 3] and c.pressed(3) == none)
+    }
 }
 
 @test
