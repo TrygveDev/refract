@@ -14,6 +14,7 @@ What isn't clear from the titles of the pull requests. Take a line away once it 
 - From 1.9 to 1.12.2 with the pack, a click on kelp, seagrass or a sea pickle picks it. It went through them to the ground behind (#668).
 - A rocket carries who glides on 1.9 to 1.11 too. It did nothing for them, as only 1.11.1 and newer work that out by themselves (#693).
 - An elevator of bubbles carries the player on 1.8 to 1.12.2, up over soul sand and down over magma, as fast and as high as on 26.4.1. For those games it was still water (#698).
+- Slow Falling works on 1.9 to 1.12.2: the player floats down as slowly and as far as on 26.4.1. Those games have no such effect, and it did nothing for them (#706).
 - A chest full of written books takes a third of the time or less on every older version. On a slow server it could take so long that Calcite ended the player's connection (#640).
 - A chest and an inventory full of enchanted gear take less than half the time on every older version (#644).
 - The statistics screen of somebody who has played for a long time takes a seventh of the time on 1.8.9, and many blocks that change at once less than half (#646).
@@ -34,6 +35,9 @@ What isn't clear from the titles of the pull requests. Take a line away once it 
   stayed the closest old ones until the player came back (#692).
 - The line over the hotbar has its colors on 1.8 to 1.10.2: health bars, mana and what else plugins write there was all white. Up to 1.15.2 that was so for the lines a plugin sends as a chat
   message (#688).
+- Newer potions say what they are. Up to 1.20.4 wind charging, weaving, oozing and infestation were an "Uncraftable Potion" with "No Effects" in a pink bottle, on 1.8 a bottle of water. Now they have
+  their name, their color, what they do and for how long. So do the turtle master and slow falling up to 1.12.2, freezing up to 26.3, and an ominous bottle says its omen. A potion that a plugin puts
+  together itself has the color of what is in it, where it was pink up to 1.20.4 (#703).
 - More blocks are said to act as on 26.4.1 than before, by 0.1 to 0.8 points, and by 2 to 3.3 on 1.9 to 1.12.2 (1.12.2: 952, now 995). That is only **counted more exactly**, and nothing new in play:
   less than a pixel is no other shape, and a click on what a game shows nothing for is no click (#627). What is new in play is 0.6 to 0.7 points from 1.9 to 1.16.5, the blocks that no longer break
   at one click.

@@ -10,6 +10,7 @@ import fire from './fire.js'
 import text from './text.js'
 import newerTexts from './newer-texts.js'
 import hotbarLine from './hotbar-line.js'
+import newerPotions from './newer-potions.js'
 import commands from './commands.js'
 import question from './question.js'
 import kick from './kick.js'
@@ -91,6 +92,7 @@ import hidden from './hidden.js'
 import lines from './lines.js'
 import holding from './holding.js'
 import bubbles from './bubbles.js'
+import falls from './falls.js'
 import riptide from './riptide.js'
 import signs from './signs.js'
 import creative from './creative.js'
@@ -120,7 +122,7 @@ export const STAGES = [
   fire,
   teleport, teleportKinds,
   text,
-  newerTexts, hotbarLine,
+  newerTexts, hotbarLine, newerPotions,
   kick,
   // Before `commands`, which types so many that the server ends the connection at the next one of a player who is no operator.
   question,
@@ -181,6 +183,7 @@ export const STAGES = [
   stacks,
   holding,
   bubbles,
+  falls,
   riptide,
   creative, pickBlock,
   otherHand, riderClicks,
