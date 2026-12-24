@@ -187,6 +187,8 @@ const BODY: u8 = 6
 /// come for a block it goes, and in a tick at most (`LivingEntity.updateWalkAnimation`).
 struct Says {
     look: u8
+    /// Which look it has while the server says nothing of it, which is so for what every one of its kind begins with.
+    usual: i32
     baby: u8
     like: u8
     strides: (f64, f64)
@@ -351,7 +353,7 @@ pub struct Likeness {
     now: i64 = 0
     /// Whether the mobs that are there have to be shown, or shown as before.
     anew: bool = false
-    /// Whether the client has said that it takes no pack.
+    /// Whether the client has no pack and gets none, so that nobody has to know of its mobs.
     refused: bool = false
     /// Whether the player sees armor stands nobody else sees, and so none of these.
     haunted: bool = false
@@ -379,13 +381,13 @@ struct Shown {
 impl Likeness {
     pub fn new() -> Likeness { return Likeness { mobs: SortedMap<i32, Body>(), entries: SortedMap<i32, List<i32>>(), next: MOB_IDS.0 } }
 
-    /// The client has a pack with `looks` now, or none. At most `most` mobs are shown.
-    pub fn wear(mut self, looks: own List<Mob>, how: How, most: usize) {
+    /// The client has a pack with `looks` now, or none, but may get one `later`. At most `most` mobs are shown.
+    pub fn wear(mut self, looks: own List<Mob>, how: How, most: usize, later: bool = false) {
         self.leave()
         self.looks = if most == 0 { List<Mob>() } else { looks }
         self.how = how
         self.most = most
-        self.refused = self.looks.is_empty()
+        self.refused = self.looks.is_empty() and not later
         self.anew = true
     }
 
@@ -626,9 +628,9 @@ pub fn likenesses(client: i32, server: i32, packets: List<str>, back: List<str>,
 // What there is to know of the type `name`.
 fn says(name: str) -> Says? {
     let at = MOB_DATA.to_list().position(|l| l.0 == name) else return none
-    let (_, look, baby, like, strides, words) = MOB_DATA[at]
+    let (_, look, usual, baby, like, strides, words) = MOB_DATA[at]
     let among = words.split(" ")
-    return some(Says { look: look, baby: baby, like: like, strides: (f64(strides.0), f64(strides.1)), registry: "minecraft:{among[0]}", names: among[1..].map(|n| "minecraft:{n}") })
+    return some(Says { look: look, usual: usual, baby: baby, like: like, strides: (f64(strides.0), f64(strides.1)), registry: "minecraft:{among[0]}", names: among[1..].map(|n| "minecraft:{n}") })
 }
 
 impl Likenesses {
@@ -873,7 +875,8 @@ impl Likenesses {
         try r.skip(16usize)
         let kind = try r.varint()
         _ = m.mobs.remove(mob)
-        if kind < 0 or usize.wrap(kind) >= self.says.len() or self.says[usize.wrap(kind)] == none { return }
+        if kind < 0 or usize.wrap(kind) >= self.says.len() { return }
+        let its = self.says[usize.wrap(kind)] else return
         if not m.looks.is_empty() and not m.looks.any(|l| l.kind == kind) { return }
         if m.mobs.len() >= MAX_KNOWN { m.mobs.clear() }
         let at = Vec { x: try r.f64(), y: try r.f64(), z: try r.f64() }
@@ -881,7 +884,7 @@ impl Likenesses {
         let pitch = f64(angle_to_degrees(try r.u8()))
         let yaw = f64(angle_to_degrees(try r.u8()))
         let head = f64(angle_to_degrees(try r.u8()))
-        m.mobs.insert(mob, Body { kind: kind, look: m.look_of(kind, 0, false), at: at, yaw: yaw, head: head, pitch: pitch, body: yaw, held: head, since: m.now, came: m.now, near: m.mobs.len() < m.most })
+        m.mobs.insert(mob, Body { kind: kind, variant: its.usual, look: m.look_of(kind, its.usual, false), at: at, yaw: yaw, head: head, pitch: pitch, body: yaw, held: head, since: m.now, came: m.now, near: m.mobs.len() < m.most })
     }
 
     // `set_passengers`. What rides something goes where that goes, and the server says nothing of it until it has got off.
@@ -1384,7 +1387,7 @@ impl Likenesses {
             for (i, bone) in m.sheets[layer.shape].bones.enumerate() {
                 let is_arm = bone.role == Role.Arm or bone.role == Role.OtherArm
                 let steps = if walks { not m.sheets[layer.shape].walk.bones[i].is_empty() } else if is_arm { b.said.arms == SWINGING } else { bone.role == Role.Leg or bone.role == Role.OtherLeg }
-                let itself = (looks and bone.role == Role.Looks) or (swings and steps) or (arms and is_arm)
+                let itself = (looks and (bone.role == Role.Looks or bone.role == Role.Turns)) or (swings and steps) or (arms and is_arm)
                 let along = all or itself or (i > 0 and those[bone.on])
                 those.push(along)
                 if along and not bone.is_empty() {
@@ -1435,6 +1438,7 @@ fn held(sheet: Sheet, whole: [f64; 4], s: Stance, fit: Fit) -> List<([f64; 4], V
                 angles[0] = pitch
                 angles[1] = head
             },
+            Role.Turns => angles[1] = head,
             Role.Leg => angles[0] = swing * 1.4,
             Role.OtherLeg => angles[0] = -swing * 1.4,
             Role.Arm | Role.OtherArm => {

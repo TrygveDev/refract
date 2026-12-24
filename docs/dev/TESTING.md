@@ -936,6 +936,7 @@ with the thirteen stages from `storage` on.
 | `teleport` | A walking player is teleported six times and stays there. The server refuses none of the moves the client sent before it heard of the teleport. |
 | `teleport-kinds` | Moved by a distance, three times at once, to where the player already stands, off a minecart and right after a respawn, on foot at the time where that can be. The server refuses no move, both sides have the player in the same place, and the next two blocks on foot arrive. |
 | `newer-texts` | Texts with what came after 1.20.4 in them arrive and leave the player in the game: hovers with a spear and a mace, buttons for a dialog and a plugin, a picture, a head and a key, in chat, in a title, on a sign, as a name and in a dialog. So do four deaths, by a bogged, a parched, a breeze and a creaking, after which the player respawns. |
+| `hotbar-line` | A line of a plugin over the hotbar has its three colors where the client draws it: in the letters of a chat message up to 1.10.2, which is all that game draws of it, and as a text from then on. A line without anything in it arrives and leaves the player in the game, and a click on a locked chest says so there. |
 | `text` | An advancement and seven deaths, alone, by a mob and on the run from one, show no translation key the client's own language file lacks, and no key as plain text. |
 | `question` | Up to 1.21.5 a dialog with a text to write, a choice and two buttons opens as a book. The bot clicks in it and writes in the chat as a player would, the book opens again with each answer, the hand is as it was, the server hears both in the command the button runs, and words of an older question do nothing. Then one comes while a chest is open, and the server still takes clicks in the inventory. Mojang's own client plays `tests/harness/scenes/question.json`. |
 | `commands` | The player, an operator by then, types about 95 commands: what one does on an ordinary evening, scoreboards, teams, boss bars, data and ticks, and a mistake in each. Every one is answered, and no answer shows a key as in `text`. |
@@ -967,7 +968,7 @@ with the thirteen stages from `storage` on.
 | `vitals` | Health, max health, extra hearts, food, experience, air, armor points and speed are the same on both sides when the player is hurt, fed, given levels, dressed or put under water. |
 | `worlds` | Through a Nether portal, an End portal, the credits and a death. After each the client has the place, the bars, the attributes, the effects, the game mode and the items the server has, stands on loaded ground, and the server follows it again. |
 | `modes` | Survival, creative, adventure and spectator: the client knows the mode and what it may do, flies where the server lets it, goes through walls as a spectator, and walks on the ground in survival afterwards. |
-| `elytra` | From 1.9 on: the server hears that the player glides, lets them without taking a move back, tells the client so, has a rocket used on the way, and hears them land. |
+| `elytra` | From 1.9 on: the server hears that the player glides, lets them without taking a move back, tells the client so, has a rocket used on the way, and hears them land. While the rocket burns, 1.9 to 1.11 are told with every move how it pulls, and 1.11.1 and newer aren't, as they know. `tests/harness/scenes/rockets.json` has Mojang's own games fly. |
 | `bed` | A click on a bed at night lays the player down for both sides. They get up by the button and in the morning, stand where the server has them, and walk on from there. |
 | `other-player` | A second player with a sword and a helmet walks, goes far away, dies, goes to the Nether, is a spectator, is invisible, rides a pig and sleeps in a bed, and is back each time. The client has them once, within 0.2 blocks of where the server does, with both things, sitting, lying or invisible while they are and not after, and not at all while they are away. The same after the client's own player was in the Nether and after they died. |
 | `own-worlds` | On a server of its own, with two data packs of ours (`lib/data-pack.js`). One has something newer than every older game in each place where an entry can name something, and the player gets in all the same. The other has four worlds: one like the Overworld, one 1,024 blocks high from y -256, one with a roof and without light, and one with the End's sky. In each the player stands where the server has them, on grass, digs a block, places one and walks, and the server follows without a word. Seven items with something of the pack's own, such as a horn with its melody, are moved in creative mode and come back to the server as they were. A jukebox plays the pack's song and Tears, a newer one of the game's, and up to 1.20.6 the client is told to play their sounds by name, and to stop them once the jukebox is gone (1.8 can't). A horn with the pack's melody is heard once by who blows it: up to 1.20.4 the client is told, and later games play it. |
@@ -1632,6 +1633,33 @@ made without the room it needs: use `Writer.room` for it.
 The same walk says what a chunk takes: at most 234,000 turns up to 1.15.2 and 49,000 from 1.16 on, with a limit a little above. With many
 players on a server most of the time goes there ([how to write such a loop](STEPS.md#what-comes-many-times)).
 
+## The same bytes as before
+
+A change that only makes something cheaper must change nothing a player gets. `same-bytes.js` sends the same packets through the engine of where your branch left `main` and through yours, for all 51 older versions, and
+compares every byte that comes out and every problem either reports. It builds both itself.
+
+```sh
+node tests/harness/bin/same-bytes.js                                   # what is in this folder against where the branch left main
+node tests/harness/bin/same-bytes.js --before 91aab2b4b --clients 1.8.9,1.16.5
+node tests/harness/bin/same-bytes.js --no-sweeps                       # in a quarter of the time, and it finds less
+node tests/harness/bin/same-bytes.js --seed 2 --each 40                # other made-up packets, and more of them
+node tests/harness/bin/same-bytes.js --record visit.bin                # and an evening that evening.js --record kept
+```
+
+It took 74 seconds on 24 December, on a machine others used too, for 7.3 million packets and 1.4 GiB of answers. When something differs it names the version, the packet before and now, the packet it came of, and the bytes where
+they part, and ends with 1. A painting that was one number off on purpose was found on all 39 versions it reaches, and on no other.
+
+Each version has several conversations, each in the order the packets would come, so that what a step remembers counts too (`lib/same-bytes.js`):
+
+- what a large server sends, a walk of 12 chunks and the crowd of [the slowest call](#the-slowest-call),
+- the large stacks a player clicks and hands back,
+- twelve of every packet there is, from both sides in turn, with random contents about a dozen entities. One in ten or so is refused, and has to be refused for the same reason,
+- a walk through a town of newer blocks with the pack, on the versions that take one,
+- what the sweeps asked for this version when they last passed on this machine, which `check.js` [keeps](#while-you-work). They have the cases somebody thought about: the painting was found by them alone.
+  A machine where no `check.js` ran in two days has none, and so has GitHub.
+
+**What it can't show**: whether the bytes were right before, as only the [sweeps](#block-state-and-inventory-sweeps) and the games know that. Nor what the plugin itself does with them (`plugin/refract_plugin.calx`), as this is only the engine.
+
 ## An evening with many players
 
 `evening.js` answers what many older players cost a server: its memory, its processor time and Refract's part of every tick. It starts a
@@ -2077,7 +2105,9 @@ game was played on every protocol of the family. "Use" is blocks, items and wind
 the same rows (`lib/compatibility-chart.js`). Look at it about 850 and 340 pixels wide after changing how it is drawn: that is GitHub on a computer and on a phone.
 
 **What works differently** is `docs/what-differs.json`, one line for each thing a player notices: `up_to` is the newest version it goes for, `from` the oldest
-if that isn't 1.8, `how` one of `measured`, `read in code` and `its own game`, and `readme` is for the few that the short table has room for. Write `what` as part of a sentence.
+if that isn't 1.8, and `how` one of `measured`, `read in code` and `its own game`. Write `what` as part of a sentence.
+A line with `readme` instead of `what` is for the short table, which has room for a few: whole short sentences that somebody understands who has never heard of Refract. Each row says all
+that goes for it. `pack` is for 1.8, which has two rows: `off` for who has no pack, `on` for who turned it on.
 A sentence about blocks can name one and what it does, such as `"while": "touch candle"` (the words are in
 `tests/harness/lib/block-acts.js`). The script then stops when the tables no longer say so for just those versions.
 Who mends something changes or takes out its line in the same pull request and runs the script again. While the last release still has the fault, the line says so:
