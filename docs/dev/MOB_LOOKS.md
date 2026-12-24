@@ -135,7 +135,8 @@ and `among` in `TYPES` says which look each name is. The first name has the look
 **A wolf** is more than its coat: it can be angry, tame, and sit. `also` in `TYPES` says what of its data adds how much to the number of its look, and `MOB_STATES` in `engine/gen/looks.calx` has that: a bit, a number, or a time that is still to come.
 Nobody says when a wolf's anger ends, only until when it lasts. So `likeness` reads the server's time (`update_time`) while there is an angry one, and never else. Cats and foxes sit, foxes sleep, pandas sit and lie on their backs, and camels sit in the same way.
 
-**The young** of nearly all mobs got shapes of their own in 26.1, and most older games have the mob but draw its young as a small grown one. So these have looks only for their young, and the grown ones are left to the game. A look can be `dyed` as a
+**The young** of nearly all mobs got shapes of their own in 26.1, and most older games have the mob but draw its young as a small grown one. So these have looks only for their young, and the grown ones are left to the game. `MOB_DATA` says from which game on that is so, because until a player has the pack any mob that could have a look is followed:
+a grown sheep is let go as soon as its data has come. A look can be `dyed` as a
 lamb's wool is, in the color the mob's data gives (`dye`). What a child of a village wears goes by where it is from, as with the grown ones, but nothing on its head.
 
 **Looks that share models.** The games up to 1.13.2 have room for some 14,500 models in all, coats of blocks and items among them, and a wolf alone has nine coats that can be angry, tame or sit. So a part that looks the same in two looks is one model:
