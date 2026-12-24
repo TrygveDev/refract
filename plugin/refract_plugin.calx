@@ -19,6 +19,7 @@ import refract.textures.gathering
 import std.nbt.{Tag}
 import textures
 import joined
+import lost
 import sheets
 import sounds
 import theirs
@@ -113,6 +114,8 @@ fn call(ctx: u64, kind: u32, target: u64, len: u32) -> i32 {
             if let err(_) = sounds.asked(GlobalCtx { token: ctx }) { return STATUS_OK }
         } else if target == unsigned.REFUSED {
             unsigned.told(GlobalCtx { token: ctx })
+        } else if target == lost.LOST {
+            lost.heard(GlobalCtx { token: ctx })
         } else {
             answer(RegionCtx { token: ctx }, target)
             memory.serve(RegionCtx { token: ctx }, target)
@@ -141,7 +144,7 @@ struct Session {
     preparing: Atlas? = none
     translator: Translator? = none
     output: Output
-    reported: bool = false
+    lost: lost.Told = lost.Told {}
     // Read from config.toml on the connection's first frame, and handed to the translator.
     settings: Settings? = none
     player: String = "?"
@@ -251,11 +254,7 @@ impl Session {
             tell_of_clicks(net)
         }
         if let t = mut self.translator {
-            let n = try relay(net, mut t, mut self.output, mut self.debug, self.player, self.protocol, direction, packet, self.reported)
-            if n > 0 {
-                self.problems += n
-                self.reported = true
-            }
+            self.problems += try relay(net, mut t, mut self.output, mut self.debug, mut self.lost, self.player, self.protocol, direction, packet)
             // Calcite hands this to the process after a restart (`claim`).
             if let packs = t.packs_kept() { try net.connection_state_write(CURRENT, packs) }
         }
@@ -308,7 +307,7 @@ impl Session {
             t.set_state(State.Login)
             var out = Output.new()
             var quiet = Debug {}
-            _ = try relay(net, mut t, mut out, mut quiet, self.player, self.protocol, direction, packet, false)
+            _ = try relay(net, mut t, mut out, mut quiet, mut self.lost, self.player, self.protocol, direction, packet)
         } else if packet == 3 {
             var r = Reader.new(try net.packet_read())
             let ok(threshold) = r.varint() else fail invalid()
@@ -354,8 +353,8 @@ fn tell_of_clicks(net: NetCtx) {
 }
 
 // Translates one frame and sends what came of it. Returns how many problems the translator
-// reported. `reported` says whether the connection logged its first problem already.
-fn relay(net: NetCtx, t: mut Translator, out: mut Output, dbg: mut Debug, player: String, protocol: i32, direction: u32, packet: u32, reported: bool) -> u64 ! AbiError {
+// reported. `told` has the kinds the log was told of for this connection.
+fn relay(net: NetCtx, t: mut Translator, out: mut Output, dbg: mut Debug, told: mut lost.Told, player: String, protocol: i32, direction: u32, packet: u32) -> u64 ! AbiError {
     let way = if direction == DIRECTION_CLIENTBOUND { Bound.Clientbound } else { Bound.Serverbound }
     let id = i32.wrap(packet)
     if t.times() { t.clock(tick(net)) }
@@ -387,9 +386,8 @@ fn relay(net: NetCtx, t: mut Translator, out: mut Output, dbg: mut Debug, player
             trace_output(net, t, player, protocol, way, line, out)
         }
         announce(net, mut t, player)
-    } else if not reported and problems > 0 {
-        let problem = out.problems[0].copy()
-        try net.log(LOG_LEVEL_WARN, "Translation error in {problem.step} for {problem.name} on {problem.protocol}: {problem.message}")
+    } else if problems > 0 {
+        lost.tell(net, mut told, out.problems, player, protocol)
     }
     try emit(net, protocol, out, direction, false)
     if out.recall and not memory.recall(net, CURRENT) {

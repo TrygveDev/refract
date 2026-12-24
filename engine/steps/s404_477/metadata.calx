@@ -2,6 +2,7 @@
 module steps.s404_477.metadata
 
 import step.{Ctx}
+import steps.s404_477.hands.{FLAGS}
 import steps.s404_477.stacks.{slot}
 import steps.s404_477.store.{Store}
 import steps.s498_573.forms.{value}
@@ -152,6 +153,13 @@ pub fn entries(ctx: mut Ctx<Store>, id: i32, kind: i32, name: str, w: mut Writer
         }
         if e.index == 2 and e.serializer == S_OPTIONAL_COMPONENT and mount(kind) != none { try name_tag(mut ctx, id) }
         w.u8(index)
+        if e.index == FLAGS and e.serializer == S_BYTE and ctx.store.player == some(id) {
+            let flags = try ctx.r.u8()
+            ctx.store.hands.tell(flags)
+            w.varint(S_BYTE)
+            w.u8(flags)
+            continue
+        }
         if living(kind) and e.index == 13 and e.serializer == S_BYTE {
             let flags = try ctx.r.u8()
             w.varint(S_BYTE)

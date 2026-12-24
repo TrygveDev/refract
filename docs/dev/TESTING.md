@@ -643,20 +643,21 @@ once more. The one on 26.4.1 goes through it without a new login. Nobody may be 
 ([why](ARCHITECTURE.md#the-plugin)). `calx test engine/kept_packs.calx` and `calx test engine/steps/looks_test.calx` have the same without a server, with
 packs that change, are refused or are taken away as well.
 
-It takes a Calcite that hands translated players on ([limits](CALCITE_LIMITS.md#what-the-host-controls)). With any other, everybody on an
-older version is told to join again, and the check fails.
+*Verified end to end* on 24 December 2026 on Linux (run 51557022303), on Calcite's `nightly-2026-12-24`: all 52 versions from 1.8 to 26.4.1 stayed through both restarts, and only 1.20.2
+was offered a pack again. So did all 41 behind a Velocity. A new process had their connections about half a second after the command, once 3.5, and the last of
+them was in the game again within 1.7 to 1.9 seconds, that time 5.8.
 
-*Verified end to end* on 23 December 2026 on Linux (run 51236368304), with Calcite as [#1603](https://github.com/ellipog/calcite/pull/1603) has it: all 52 versions from 1.8 to
-26.4.1 stayed through both restarts, and only 1.20.2 was offered a pack again. The new process had their connections 0.7 seconds after the command, and the last of
-them was in the game again after 1.8.
+Windows has no such restart ([limits](CALCITE_LIMITS.md#what-the-host-controls)). *Verified end to end* there on the same day and build, with 1.8.9, 1.12.2, 1.16.5, 1.20.4, 1.21.4, 26.3 and 26.4.1: each is told
+"The server is restarting. Join again in a moment.", and the server ends. With an address to send them to, 1.20.5, 26.3 and 26.4.1 were sent there, and 1.8.9, 1.20.1, 1.20.2 and 1.20.4 told to join again.
 
-Behind a Velocity all 41 stayed (run 51236396259). In the run before (51212569396) the one on 1.13.2 was thrown out after the first restart, for a call of 21.9 ms:
+On 23 December, behind a Velocity, the one on 1.13.2 was thrown out (run 51212569396) after the first restart, for a call of 21.9 ms:
 the list of recipes, which went out as soon as the game said that it had the pack. That list goes a few steps at a time now, and the dearest call of that moment has 0.5 million
 loop turns instead of 1.7 ([the slowest call](#the-slowest-call)).
 
 With `--own-pack` somebody of each version comes first, so that Refract makes one pack out of the server's own and its own for those after them. Nobody who has that
 may be offered the server's alone. *Verified end to end* on 23 December 2026 (run 51242438734): all 52 stayed through both restarts, and so did all 41 from 1.13 on
-behind a Velocity. Only 1.20.2 was offered a pack again.
+behind a Velocity. Only 1.20.2 was offered a pack again. The packs of both have grown since then and take longer to make, about a minute instead of ten seconds, so the check waits up to three minutes for them.
+On 24 December all 52 and all 41 were right again (run 51558900773), but both rounds are red for two steps of making those packs that took 10.0 to 11.2 ms, where Calcite allows 10.
 
 ## Proving the harness
 
@@ -964,7 +965,7 @@ with the thirteen stages from `storage` on.
 | `workshop` | A grindstone, loom and cartography table do their work in the client's own window or a stand-in, or keep nothing. A crafter shows its preview and switches a slot off, and a stand-in switches it by the same clicks. A chest on a jukebox opens. |
 | `smithing` | A sword becomes netherite by clicks, an iron chestplate gets a trim by shift clicks, number keys put things in and take them out, and what does not belong in the table comes back. Before 1.19.4 it is a hopper with a pane, and clicks on the pane do nothing. |
 | `closing` | A window closed by the player, a chest or a full crafting table that breaks, a player taken far away, a second window straight after the first and a death: the stack on the cursor is never lost or doubled. 105 windows in a row open. |
-| `holding` | Items used by holding the button and letting go, with a second client watching: a spyglass, goat horn, spear and shield are in use for as long as the button is down, and up to 1.16.5 the spyglass zooms for just as long, a trident flies when it is let go, a crossbow loads and shoots, a bundle empties by one or by all (`tests/harness/scenes/bundles-used.json` has Mojang's own 1.8.9, 1.12.2, 1.16.5 and 1.20.4 do it, run 51201075242), a brush uncovers a diamond. A stab with a spear does 3 damage, a charge at a run hurts, and the client is neither slowed for it nor told that it is hurt itself (1.9 to 1.21.10). The bot repeats a use as Mojang's client does for an item it doesn't know as held, every fourth of its ticks. |
+| `holding` | Items used by holding the button and letting go, with a second client watching: a spyglass, goat horn, spear and shield are in use for as long as the button is down, and up to 1.16.5 the spyglass zooms for just as long, a trident flies when it is let go, a crossbow takes its 25 ticks to load, also if the button stays down, shoots with a click and is empty then, with as many arrows left for the client as for the server, a bundle empties by one or by all, and no more once the button is up (`tests/harness/scenes/bundles-used.json` has Mojang's own 1.8.9, 1.12.2, 1.16.5 and 1.20.4 do it, run 51201075242), a brush uncovers a diamond. A stab with a spear does 3 damage, a charge at a run hurts, and the client is neither slowed for it nor told that it is hurt itself (1.9 to 1.21.10). The bot repeats a use as Mojang's client does for an item it doesn't know as held, every fourth of its ticks, and up to 1.13.2 it begins anew when the stack in its hand changes, as that game does. `crossbows.json` is the crossbow and the bundle in Mojang's own game. |
 | `operator` | A second player joins, is made an operator, loses it, and joins again as an operator. Each time the client can read the whole tree of commands: every argument is one its version has, and 1.19.3 to 26.3 know every registry the tree makes them look up. An advancement is completed and `/time` works. 1.8 to 1.12.2 have no tree and complete `/tim`. |
 | `border` | The world border grows at 20 blocks a second for the client too, from where the server has it, and so it does for a second player who joins on the way. Both warn as many seconds ahead as the server is set to. |
 | `map` | A map drawn over 29 kinds of ground, one for each color a map got since 1.12 and three older ones. Every pixel has a color the client's own game knows, and the server's where it does: an older client stops at an unknown one, and the map stays blank. |
@@ -1590,7 +1591,7 @@ gh workflow run real-client.yml --ref <branch> -f versions=none -f bots="evening
 | Option | What it is for |
 |---|---|
 | `--perf 60` | Looks for so many seconds at what the server spends its time on, with Linux's `perf`: `perf.txt` in the run's file has the share of every function. |
-| `--steady 8` | Fails with `KEEPS GROWING`, the limit and by how much it was passed, if the server has over 8 MiB more for each player in the last quarter than in the second. [Every night does it](#the-two-evenings-of-every-night). [What makes a player's heap grow](CALCITE_LIMITS.md#what-the-host-controls). |
+| `--steady 8` | Fails with `KEEPS GROWING`, the limit and by how much it was passed, if the server has over 8 MiB more for each player in the last quarter than in the second. [Every night does it](#the-two-evenings-of-every-night). |
 | `--town` | Not the usual evening: everybody takes the pack with the newer textures and runs through a town of newer blocks. From 1.9 on the nearest of them have displays or armor stands over their stand-ins. |
 | `--at-once` | Everybody joins in the same second, as after a restart. |
 | `--record` | Keeps what the server sent the first 26.4.1 player, for `weigh.js` and `xlate`. Such a file has the game's world, registries and recipes in it: never put it in the repository or in an artifact. |
@@ -1609,7 +1610,8 @@ node tests/harness/bin/evening.js --task <name> --players 4 --clients 1.16.5,1.1
 
 **It is steady on GitHub's machines.** Five evenings of 20 grew by 0.2 to 2.0 MiB a player and four towns by 0.8 to 1.3 (runs 51319223476 and 51321493328, on five kinds of
 processor), and 47 evenings of 20 before them by 2.4 at most. A build from before [#535](https://github.com/TrygveDev/refract/pull/535), whose heaps grew without end, fails in the town
-with 14.8, and had 10 to 12 with 20 players after three minutes.
+with 14.8, and had 10 to 12 with 20 players after three minutes. Up to `nightly-2026-12-23` a list that grew anew again and again left memory behind in a player's heap.
+Since then ([Calx #225](https://github.com/ellipog/calx/pull/225)) it doesn't: with nothing kept or reserved for that, 20 players grew by -1.4 MiB each and the town by 0.8 (run 51556737306).
 A usual evening with fewer than 20 players is no use for it: the land they load is still 11 to 16 MiB a player in that time.
 
 ### What older players cost

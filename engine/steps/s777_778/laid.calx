@@ -183,8 +183,8 @@ pub struct Laid {
     /// How often the nearest were looked for.
     turn: i32
     next: i32
-    // What `nearest` found last, and how many displays there are at each distance. Kept, for a player's heap lives as long as they stay,
-    // and a list that grows anew at each step they take can leave a block behind in it each time (docs/dev/CALCITE_LIMITS.md).
+    // What `nearest` found last, and how many displays there are at each distance. Kept, so that
+    // they don't grow anew at each step the player takes.
     nearby: List<Near>
     counts: List<usize>
 }
