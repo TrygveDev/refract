@@ -48,19 +48,22 @@ pub enum Phase {
 /// A pack the server, or another plugin, sent of its own.
 pub struct Other {
     pub id: Uuid
-    /// Where it is, its SHA-1 as the server says it, and the rest of the offer: whether it is required, and why. Only for a client that holds several packs.
+    /// Where it is, its SHA-1 as the server says it, and the rest of the offer: whether it is required, and why.
     pub url: String
-    pub sha1: String = ""
-    pub rest: List<u8> = []
+    pub sha1: String
+    pub rest: List<u8>
     /// Whether it was offered once more, after Refract's, and the client hasn't said yet that the first one is gone.
     pub again: bool = false
     /// What of Refract's stays hidden with it (`textures.theirs`), once the plugin has looked.
     pub hidden: Hidden? = none
     /// Whether the plugin was asked when the player was in the world for sure.
     pub asked: bool = false
-    /// The offer as it was, while the client has one with both packs in it (`textures.joined`) and hasn't said what became
-    /// of it.
-    pub alone: List<u8>? = none
+    /// Whether the client was offered one with both packs in it (`textures.joined`) in the place of this and hasn't said what became of it.
+    pub both: bool = false
+    /// Whether the client got this one alone because there was none with both, and is to get that when there is.
+    pub waits: bool = false
+    /// Whether it has said that it has this one.
+    pub loaded: bool = false
 }
 
 /// The pack of one connection.

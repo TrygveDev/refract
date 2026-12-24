@@ -17,7 +17,7 @@ import steps.all.{step_between}
 import steps.s316_335.store.{make}
 import steps.s777_778.armor.{own_leather}
 import steps.s777_778.numbers.{go_past_numbers, numbers_of}
-import steps.s777_778.packs.{BEING_MADE, MADE_WITHIN, PACK, ready_message}
+import steps.s777_778.packs.{BEING_MADE, MADE_WITHIN, PACK, joined_message, ready_message}
 import std.nbt.{Tag}
 import std.zlib.{crc32}
 import textures.alike.{sent_as}
@@ -1015,6 +1015,15 @@ fn asked_for(rig: Rig) -> (String, bool) ! Error {
     return found[0].copy()
 }
 
+// What a client in the world says about the last pack, and how many answers reach the server.
+fn says_there(rig: mut Rig, action: i32) -> usize {
+    var w = Writer.new()
+    if rig.client < 210 { w.string(String(JOINED_SHA1), 40) }
+    w.varint(action)
+    _ = rig.t.serverbound(id_of(rig.client, Bound.Serverbound, "resource_pack_receive"), w.into_bytes(), mut rig.out)
+    return rig.out.to_server.len()
+}
+
 // What the client says about it, and how many answers reach the server.
 fn says_of_it(rig: mut Rig, action: i32) -> usize {
     let state = if rig.client < 764 { State.Play } else { State.Configuration }
@@ -1144,6 +1153,118 @@ fn the_newer_sounds_come_in_the_pack_that_has_the_servers_own_too() ! Error {
             _ = after.server("custom_payload", left_of(some(Hidden { items: [], runs: [] })))
             assert(plays_newer(mut after), "{client}: silent after a restart")
         }
+    }
+}
+
+// The host's word that there is one of both by now.
+fn made_of(at: str = "http://theirs/a.zip") -> Writer {
+    var w = Writer.new()
+    w.raw(joined_message(Joined { mark: mark_of(at), url: String(JOINED), sha1: String(JOINED_SHA1) }))
+    return w
+}
+
+// The address in the offers of the last output, to a client in the world.
+fn offered_there(rig: Rig) -> List<String> ! Error {
+    var found = List<String>()
+    for (i, name) in rig.names().enumerate() {
+        if name != "resource_pack_send" { continue }
+        var r = Reader.new(rig.out.body(rig.out.to_client[i]))
+        found.push(try r.string(MAX_STRING))
+    }
+    return found
+}
+
+@test
+fn who_got_the_servers_alone_gets_the_joined_pack_once_it_is_made() ! Error {
+    let (today, plain) = ("0123456789012345678901234567890123456789", "http://theirs/a.zip")
+    for client in [47, 109, 340, 404, 754, 763, 764] {
+        // It can be there before the client has the server's own.
+        for sooner in [false, true] {
+            var rig = offered(client, EITHER, false, sha1: today)
+            assert(try asked_for(rig) == (String(plain), false) and rig.out.packs == [String(plain)], "{client}")
+            if not sooner { assert(says_of_it(mut rig, ACCEPTED) == 1usize and says_of_it(mut rig, LOADED) == 1usize) }
+            rig.t.set_state(State.Play)
+            rig.login()
+            assert(not rig.t.holding())
+            // Who isn't in the world can't be told, so the plugin is asked once more there.
+            _ = rig.server("chunk_batch_start", Writer.new())
+            assert(rig.out.packs == [String(plain)] and not rig.out.awaits, "{client}: {rig.out.packs}")
+            _ = rig.server("chunk_batch_start", Writer.new())
+            assert(rig.out.packs.is_empty())
+            _ = rig.server("custom_payload", left_of(some(Hidden { items: [], runs: [] })))
+            _ = rig.server("custom_payload", made_of())
+            if sooner {
+                assert((try offered_there(rig)).is_empty(), "{client}")
+                assert(says_there(mut rig, LOADED) == 1usize, "{client}")
+            }
+            assert(try offered_there(rig) == [String(JOINED)], "{client}: {rig.names()}")
+            // The server knows that they have its pack, and hears nothing more. What they have is sent anew.
+            assert(rig.answer(ACCEPTED).is_empty() and not rig.t.holding() and not rig.out.resend)
+            assert(rig.answer(LOADED).is_empty() and rig.out.resend, "{client}")
+            _ = rig.server("custom_payload", made_of())
+            assert((try offered_there(rig)).is_empty())
+            // It is theirs over a restart too, whether the host has it by then or not.
+            if client == 764 { continue }
+            let kept = rig.t.packs_kept()!
+            for ready in [true, false] {
+                let after = offered(client, EITHER, ready, kept: kept, sha1: today)
+                assert(after.out.to_client.is_empty() and after.out.to_server.len() == 2usize, "{client}: {after.names()}")
+            }
+        }
+        // Who said no isn't asked again, and nobody whose game couldn't fetch the first.
+        for action in [DECLINED, FAILED] {
+            var no = offered(client, EITHER, false)
+            assert(says_of_it(mut no, action) == 1usize)
+            no.t.set_state(State.Play)
+            no.login()
+            _ = no.server("custom_payload", made_of())
+            assert((try offered_there(no)).is_empty(), "{client}")
+        }
+        // One who can't fetch the joined one gets the server's own back.
+        var lost = offered(client, EITHER, false)
+        assert(says_of_it(mut lost, LOADED) == 1usize)
+        lost.t.set_state(State.Play)
+        lost.login()
+        _ = lost.server("custom_payload", made_of())
+        _ = lost.answer(FAILED)
+        assert(try offered_there(lost) == [String(plain)], "{client}")
+        assert(lost.answer(LOADED).is_empty() and not lost.out.resend)
+        _ = lost.server("custom_payload", made_of())
+        assert((try offered_there(lost)).is_empty())
+        // Another one came in its place meanwhile.
+        var other = offered(client, EITHER, false)
+        assert(says_of_it(mut other, LOADED) == 1usize)
+        other.t.set_state(State.Play)
+        other.login()
+        _ = other.server("add_resource_pack", theirs(Uuid { most: 3, least: 4 }, PLUGINS))
+        _ = other.server("custom_payload", made_of())
+        assert((try offered_there(other)).is_empty(), "{client}")
+    }
+}
+
+// On a server's first start Refract's comes before the one made of both.
+@test
+fn the_joined_pack_is_asked_for_once_refracts_is_made() ! Error {
+    for client in [47, 340, 754, 763] {
+        var rig = Rig.new(client, EITHER, url: COMING)
+        rig.login()
+        assert(rig.t.holding())
+        assert(rig.server("add_resource_pack", theirs(Uuid { most: 1, least: 2 })) .contains("resource_pack_send"), "{client}")
+        assert(not rig.t.holding() and rig.out.packs.is_empty(), "{client}")
+        assert(says_there(mut rig, LOADED) == 1usize)
+        _ = rig.server("chunk_batch_start", Writer.new())
+        assert(rig.out.awaits and rig.out.packs.is_empty(), "{client}")
+        // It takes too long first.
+        assert(rig.ready("").is_empty() and rig.out.packs.is_empty())
+        assert(rig.ready(URL).is_empty() and rig.out.packs == [String(THEIRS)], "{client}: {rig.out.packs}")
+        _ = rig.server("chunk_batch_start", Writer.new())
+        assert(not rig.out.awaits and rig.out.packs.is_empty())
+        _ = rig.server("custom_payload", made_of(THEIRS))
+        assert(try offered_there(rig) == [String(JOINED)], "{client}")
+        _ = rig.answer(LOADED)
+        assert(not rig.out.resend and rig.out.packs.is_empty())
+        _ = rig.server("custom_payload", left_of(some(Hidden { items: [], runs: [] })))
+        assert(rig.out.resend, "{client}")
     }
 }
 
