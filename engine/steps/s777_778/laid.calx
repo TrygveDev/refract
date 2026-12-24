@@ -60,6 +60,9 @@ const SLACK: i32 = 2
 const HELD: f64 = 2.0
 const NEW: i32 = FAR - 2
 
+/// How many blocks a piston pushes at most.
+const PUSHED: i32 = 12
+
 /// In `Coated.shut`: the block two below is solid. On 1.8 what shows the lower side is as bright as that place, so it would be black.
 const TWO_BELOW: i32 = 64
 
@@ -125,6 +128,12 @@ impl Coated {
     }
 
     pub fn is_empty(self) -> bool { return self.blocks.is_empty() }
+
+    // The state of the block at `index`, or -1 if it has no coat.
+    fn state(self, index: i32) -> i32 {
+        let (at, there) = self.find(index)
+        return if there { (self.blocks[at] >> 3) & 0xFFFF } else { -1 }
+    }
 
     // The block at `index` is `state` now, with so many models, and against solid blocks on the sides `shut`, as far as is known. Whether that changes anything.
     fn set(mut self, index: i32, state: i32, count: i32, shut: i32 = 0) -> bool {
@@ -222,7 +231,7 @@ pub enum Said {
     /// The display `id` of this model is moved this way now, and was that way before.
     Moves(i32, Model, (i32, i32, i32, i32), (i32, i32, i32, i32))
     Goes(i32)
-    /// The same, of a block that others show now.
+    /// The same, where a stand must not be drawn for a moment more: others show its block now, or the block is on its way.
     Drops(i32)
 }
 
@@ -517,6 +526,44 @@ impl Laid {
         if changed and self.near(at.x >> 4, at.z >> 4) { self.looked = none }
     }
 
+    /// The piston at `from` goes out toward `way`, which is an index in `AROUND`, and pushes what is in front of it. The server says where that is when it is there, three ticks from now, so until
+    /// then what was shown would stay where the blocks were. Gives what is to go at once.
+    pub fn pushed(mut self, from: Position, way: usize) -> List<Said> {
+        var out = List<Said>()
+        if way >= AROUND.len() { return out }
+        let by = AROUND[way]
+        for n in 1..PUSHED + 1 {
+            let at = Position { x: from.x + by.0 * n, y: from.y + by.1 * n, z: from.z + by.2 * n }
+            let key = chunk_key(at.x >> 4, at.z >> 4)
+            var found = self.chunks.remove(key) ?? List<Coated>()
+            var was = -1
+            if let i = found.position(|s| s.section == at.y >> 4) {
+                was = found[i].state(index_of(at))
+                if was >= 0 { _ = found[i].set(index_of(at), 0, 0) }
+                if found[i].is_empty() { _ = found.remove(i) }
+            }
+            if not found.is_empty() { self.chunks.insert(key, found) }
+            // Any other block may end the row, or go with it. Of the coats behind it nothing is known, so they wait for the server's word.
+            if was < 0 { return out }
+            if let old = self.shown.remove(key_of(at)) { gone(old, mut out, true) }
+            // What isn't solid may be broken by the one before it, and pushes nothing.
+            if not is_solid(was) { return out }
+        }
+        return out
+    }
+
+    /// What the sticky piston at `from` that goes in, away from `way`, may pull. The server says in the next tick if it did. If it didn't, the block has its coat again when the nearest are looked for.
+    pub fn pulled(mut self, from: Position, way: usize) -> List<Said> {
+        var out = List<Said>()
+        if way >= AROUND.len() { return out }
+        let by = AROUND[way]
+        if let old = self.shown.remove(key_of(Position { x: from.x + by.0 * 2, y: from.y + by.1 * 2, z: from.z + by.2 * 2 })) {
+            gone(old, mut out, true)
+            self.looked = none
+        }
+        return out
+    }
+
     // `Coated.meets` for the block at `at`.
     fn meets(mut self, at: Position, side: i32, solid: bool) -> (bool, bool) {
         let key = chunk_key(at.x >> 4, at.z >> 4)
@@ -650,8 +697,13 @@ fn apart(section: i32, v: f64) -> i32 {
     return i32.saturate((low - v).max(v - high).max(0.0).floor())
 }
 
-fn gone(old: Shown, out: mut List<Said>) {
-    for i in 0usize..16 { if (old.there >> i32.wrap(i)) & 1 == 1 { out.push(Said.Goes(old.first + id_of(old.ids, i))) } }
+// `at_once` where a stand that is drawn for a moment more would be seen in the air.
+fn gone(old: Shown, out: mut List<Said>, at_once: bool = false) {
+    for i in 0usize..16 {
+        if (old.there >> i32.wrap(i)) & 1 == 0 { continue }
+        let id = old.first + id_of(old.ids, i)
+        out.push(if at_once { Said.Drops(id) } else { Said.Goes(id) })
+    }
 }
 
 // The default of `newer_textures_displays`.
@@ -775,6 +827,30 @@ fn a_block_that_changes_keeps_those_shown_from_the_same_places() {
         others.push(Model { number: n, side: 2 })
     }
     assert(kept(Shown { state: 1, turn: 1, first: 100, ids: IN_ORDER, there: 4095, sides: 0, moved: (0, 0, 0, 0) }, many, others, 4095, false) == none)
+}
+
+@test
+fn what_a_piston_pushes_or_pulls_goes_at_once() {
+    var laid = dressed((0.5, 64.0, 0.5))
+    let (state, _) = stairs(laid)
+    let place = |x: i32| Position { x: x, y: 64, z: 3 }
+    let east = 5usize
+    // Stairs aren't solid, so for all this knows they may break, and the one behind them stays until the server says otherwise.
+    for x in [1, 2] { laid.set(place(x), state) }
+    let shown = told(laid.look()).0
+    assert(told(laid.pushed(place(0), east)) == (0usize, 0usize, shown / 2) and told(laid.look()) == (0usize, 0usize, 0usize))
+    // Where they are then the server says.
+    laid.set(place(1), 0)
+    laid.set(place(2), state)
+    laid.set(place(3), state)
+    assert(told(laid.look()).0 == shown / 2)
+    // Nothing with a coat is in front of it, or that way isn't one.
+    assert(laid.pushed(place(-4), east).is_empty() and laid.pushed(place(1), 9usize).is_empty() and laid.pulled(place(-4), east).is_empty())
+    // One that is pulled goes, and comes again if it wasn't.
+    assert(not laid.due() and told(laid.pulled(place(0), east)) == (0usize, 0usize, shown / 2))
+    assert(laid.due() and told(laid.look()) == (shown / 2, 0usize, 0usize))
+    laid.set(place(2), 0)
+    assert(told(laid.look()) == (0usize, 0usize, shown / 2))
 }
 
 @test

@@ -2597,6 +2597,32 @@ fn on_1_8_each_stand_holds_its_picture_as_it_should() ! Error {
     }
 }
 
+@test
+fn on_1_8_what_a_piston_moves_leaves_no_picture_behind() ! Error {
+    let state = looks_for(47).coats.runs()[0].0
+    for (piston, does, from, all) in [(149, 0u8, -1, 2usize), (138, 0u8, -1, 2usize), (138, 1u8, -2, 1usize), (149, 1u8, -2, 0usize), (54, 0u8, -1, 0usize)] {
+        var rig = with_plates(ON, (8.5, 70.0, 8.5))
+        var stands = 0usize
+        for z in [11, 12] {
+            var w = Writer.new()
+            w.position(Position { x: 8, y: 70, z: z }, SERVER)
+            w.varint(state)
+            stands += rig.server("block_change", w).filter(|n| n == "spawn_entity_living").len()
+        }
+        // South is 3.
+        var w = Writer.new()
+        w.position(Position { x: 8, y: 70, z: 11 + from }, SERVER)
+        w.u8(does)
+        w.u8(3u8)
+        w.varint(piston)
+        let told = rig.server("block_action", w)
+        let bare = told.filter(|n| n == "entity_equipment").len()
+        assert(told[0] == "block_action" and bare == told.filter(|n| n == "entity_destroy").len(), "{told}")
+        // Both blocks have as many sides that a player sees, but for the one between them.
+        assert(if all == 2usize { bare == stands or bare + 1usize == stands } else if all == 1usize { bare > 0usize and bare < stands } else { bare == 0usize }, "{piston} {does}: {bare} of {stands}")
+    }
+}
+
 // `entity_equipment` of the newest server: `who` wears item `item` on the head.
 fn puts_on(rig: mut Rig, who: i32, item: i32) -> List<(i32, i32)> ! Error {
     var w = Writer.new()

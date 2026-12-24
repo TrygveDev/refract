@@ -98,6 +98,18 @@ pub fn lay(ctx: mut Ctx<Store>) ! Error {
     try tell(mut ctx, said)
 }
 
+/// The piston at `at` goes out toward `way` (`Laid.pushed`).
+pub fn push(ctx: mut Ctx<Store>, at: Position, way: usize) {
+    let said = ctx.store.coats.pushed(at, way)
+    destroy(mut ctx, said)
+}
+
+/// The sticky piston at `at` goes in, away from `way` (`Laid.pulled`).
+pub fn pull(ctx: mut Ctx<Store>, at: Position, way: usize) {
+    let said = ctx.store.coats.pulled(at, way)
+    destroy(mut ctx, said)
+}
+
 /// The player is in game mode `mode` now. A spectator sees armor stands that are invisible too, like ghosts (`Entity.isInvisibleTo`, 1.14.4 and
 /// 1.19.3 jars). Up to 1.16.5 the pack has a picture for them that is as good as nothing then (`clearGhosts` in tools/textures/files.js). Where the server's own pack has another, and
 /// from 1.17 on, a spectator gets the stand-ins alone.
