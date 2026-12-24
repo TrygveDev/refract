@@ -179,6 +179,13 @@ async function session ({ installed, version, kind, options = {}, scenarios, out
       await client.waitFor(LOADED, 60000, from).catch(() => { throw new Error(why) })
       loadedAt = client.lines.findIndex((l, i) => i >= from && LOADED.test(l)) + 1
     }
+    // A game that holds one pack puts the old one away before it fetches the next, and says then too that it has loaded.
+    const loadsFetched = async (packs, why) => {
+      if (!await within(60000, () => gate.packs.length >= packs)) throw new Error('the client did not fetch the pack')
+      await loads(client.lines.length, why)
+      // The screen that hides the world meanwhile goes away slowly, and pictures come next.
+      await within(10000, () => !covered())
+    }
     const reply = async (thinksMs = 2000) => {
       // Nobody can answer under the screen the game loads its own things behind, which goes away slowly on a slow machine.
       await within(10000, () => !covered())
@@ -229,11 +236,12 @@ async function session ({ installed, version, kind, options = {}, scenarios, out
     if (pack) {
       if (early && !late && (want.late || want.unasked)) {
         await server.waitFor(OFFERED_LATE, 60000).catch(() => { throw new Error('the client was let in without a pack: they took too long to make') })
-        // A game says several times that it has loaded. What it still says of the server's own pack isn't about this one.
-        loadedAt = client.lines.length
       }
       for (let i = 0; i < want.late; i++) await reply()
-      for (let i = 0; i < want.unasked; i++) await loads(loadedAt, 'the client had not loaded the pack beside the server\'s own a minute after it joined')
+      for (let i = want.unasked; i > 0; i--) {
+        const why = 'the client had not loaded the pack beside the server\'s own a minute after it joined'
+        await (pack.comes ? loadsFetched(want.fetched - i + 1, why) : loads(loadedAt, why))
+      }
       if (!questions) {
         await sleep(3000)
         client.focus()
@@ -268,10 +276,10 @@ async function session ({ installed, version, kind, options = {}, scenarios, out
     // A player who has read the message makes the folder while the game runs, and then says yes.
     const question = async () => {
       makeFolder()
-      const [before, from] = [gate.packs.length, client.lines.length]
+      const before = gate.packs.length
       if (late) await server.waitFor(OFFERED_LATE, 90000).catch(() => { throw new Error('the client was not offered the pack in the world') })
       // Who has the server's own by then has said yes already.
-      if (own) await loads(from, 'the client had not loaded the pack a minute after it was offered')
+      if (own) await loadsFetched(before + 1, 'the client had not loaded the pack a minute after it was offered')
       else await reply()
       if (gate.packs.length !== before + 1) throw new Error('the client did not fetch the pack')
     }
