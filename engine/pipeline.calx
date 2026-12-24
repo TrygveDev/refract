@@ -83,7 +83,7 @@ import moods.{Moods, moods}
 import mounts.{Mounts, Ride, mounts}
 import own_hands.{Doings, HANDED, OwnHands, own_hands}
 import picks.{PICKED, Picker, Picks, Told, picks}
-import played.{Lately, PLAYED, Played, played}
+import played.{Horns, Lately, PLAYED, Played, played}
 import pours.{Look, Poured, Pours, pours}
 import session.{Call, Effect, Instance, Io, Seen, Session}
 import settings.{Settings}
@@ -680,7 +680,7 @@ impl Atlas {
                 if let at = nodes[0].value.names[back].position(|n| n == name) { fast[back][at] = -1 }
             }
         }
-        let shared = played(client, server, nodes[top].value.names[play], nodes[top].value.names[back])
+        let shared = played(client, server, nodes[top].value.names[play], nodes[top].value.names[back], nodes[top].value.names[table_index(State.Configuration, Bound.Clientbound)])
         if let p = shared {
             for id in p.watched {
                 if id >= 0 { fast[play][usize.wrap(id)] = -1 }
@@ -1200,6 +1200,8 @@ pub struct Translator {
     // What the player brushes, for `brushing`.
     brush: Brush = Brush {}
     lately: Lately = Lately {}
+    // The goat horns the server has, for `played`.
+    horns: Horns = Horns {}
     // What the client shows, for `steady`.
     shown: Shown
     // What the client can only name by its checksum.
@@ -1808,6 +1810,7 @@ impl Translator {
             if let v = mood { self.send_all([v], mut out) }
         } else {
             let first = out.to_server.len()
+            if way == Bound.Clientbound { self.learn_horns(id, body) }
             self.deliver(entry, way, id, body, 0, mut out)
             if way == Bound.Serverbound {
                 self.mend_stacks(id, first, mut out)
@@ -1947,7 +1950,15 @@ impl Translator {
         let routes = self.routes.copy()
         let shared = routes.value.played else return (true, [])
         if not shared.watched.contains(id) { return (true, []) }
-        return shared.hears(mut self.lately, self.hands, id, body, mut self.chance)
+        return shared.hears(mut self.lately, self.hands, self.horns, id, body, mut self.chance)
+    }
+
+    // Looks for the goat horns in what the server says before the game is in the world (`played`).
+    fn learn_horns(mut self, id: i32, body: List<u8>) {
+        let routes = self.routes.copy()
+        let shared = routes.value.played else return
+        if id < 0 or id != shared.registry or self.server_state(Bound.Clientbound) != State.Configuration { return }
+        shared.learns(mut self.horns, body)
     }
 
     // Looks for items used among the packets that go to the server (`played`).
