@@ -1171,7 +1171,7 @@ and the one on 26.4.1 must stay on. Calcite doesn't
 restart in place on Windows. It tells the players to join again and ends, and the test starts it again, as a host's start
 script or service does. Hence the run on Linux, in the [real client workflow](REAL_CLIENTS.md).
 
-`--sounds 1.12.2,1.16.5,1.20.4 --fresh none --clients none --fetch none --no-asked` is about [the newer sounds](LEGACY_TEXTURES.md#the-newer-sounds), in about a minute. A player of each version comes to a new server, which fetches the
+`--sounds 1.8.9,1.12.2,1.16.5,1.20.4 --fresh none --clients none --fetch none --no-asked` is about [the newer sounds](LEGACY_TEXTURES.md#the-newer-sounds), in about a minute. A player of each version comes to a new server, which fetches the
 recordings from Mojang and makes the pack while they are there, and then they come back: to take it, to say no, to lose it on the way, after the server was stopped and started, and with `newer_sounds` off.
 Each time it looks at which packs they are offered, at the SHA-1 of every recording in them, and at the name by which they are told to play a sound their game lacks. The report says how long the pack took and how many
 calls Calcite dropped. In every other test the newer sounds are off, unless the server is one nobody has set up: each version that joins costs Mojang up to 5 MB.

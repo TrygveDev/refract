@@ -23,6 +23,8 @@ const NOT_MADE = /hear the closest old sounds for newer ones: (.*)/
 const UP = /Newer sounds are ready for players on/
 /** A call that took too long, so nothing it did has happened. Making a pack goes on after one, but late. */
 const DROPPED = /Plugin refract ran over its time budget/
+/** A game that has no folder for packs crashes at the question, so by itself 1.8 isn't asked. A bot has none to lack. */
+const ON_1_8 = 'newer_textures_1_8 = true\n'
 /** How long making one may take on a slow line. */
 export const MADE_WITHIN = 240000
 
@@ -89,7 +91,7 @@ export async function runSounds ({ protocols, task, plugin, calcite, logDir, log
   const files = path.join(dir, 'plugins', 'refract', 'files', 'textures')
   let backend
   const start = async (name, options) => {
-    backend = await startCalcite({ port, calcite, dir, keep: true, sounds: true, copyLogTo: path.join(logDir, `${name}.log`), ...options })
+    backend = await startCalcite({ port, calcite, dir, keep: true, sounds: true, pluginConfig: ON_1_8, copyLogTo: path.join(logDir, `${name}.log`), ...options })
     if (!await until(() => count(READY), READY_WITHIN)) throw new Error(`${name}: the packs did not come`)
   }
   const count = line => backend.proc.lines.filter(l => line.test(l)).length
@@ -164,7 +166,7 @@ export async function runSounds ({ protocols, task, plugin, calcite, logDir, log
     await each('after a restart', back)
     if (count(MADE)) report.problems.push('packs were made again after a restart')
     await backend.stop()
-    await start('off', { pluginConfig: 'newer_sounds = false\n' })
+    await start('off', { pluginConfig: `newer_sounds = false\n${ON_1_8}` })
     await each('turned off', async ({ several, run, textures, ...o }) => {
       const seen = await visit(o)
       expect({ ...run, textures, problems: run.problems }, seen.packs, 'textures')
