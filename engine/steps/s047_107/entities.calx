@@ -6,7 +6,7 @@ import session.{Seen}
 import step.{Ctx, Handler, Quick, Table}
 import steps.s047_107.fish
 import steps.s047_107.inventory.{let_go, uses}
-import steps.s047_107.metadata.{convert}
+import steps.s047_107.metadata.{convert, light}
 import steps.s047_107.names.{STANDS, is_full, is_mob, nearer, over, update, update_all}
 import steps.s047_107.seats
 import steps.s047_107.seats.{BOAT, mount}
@@ -505,7 +505,13 @@ fn sit(ctx: mut Ctx<Store>, vehicle: i32, all: List<i32>) {
         // Its seat may not have been where the boat is yet.
         if boat and apart.is_empty() { if let it = ctx.store.entities.get(vehicle) { absolute(mut ctx, vehicle, it, false) } }
     }
+    for id in before { if let it = mut ctx.store.entities.find(id) { it.sits = false } }
+    for id in after {
+        if let it = mut ctx.store.entities.find(id) { it.sits = true }
+        light(mut ctx, id)
+    }
     for id in before {
+        if not after.contains(id) { light(mut ctx, id) }
         update(mut ctx, id)
         fish.update(mut ctx, id)
     }
