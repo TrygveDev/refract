@@ -16,6 +16,7 @@ import { buildFixture } from '../lib/fixtures.js'
 import { fixturesRoot } from '../lib/paths.js'
 import { startTap } from '../lib/tap.js'
 import { leftCleanly, consoleLiftFor, translationFaults } from '../lib/e2e.js'
+import { windowMoves } from '../lib/lift.js'
 import { startSessionServer, profileFor } from '../lib/session-server.js'
 import { startProcess } from '../lib/proc.js'
 
@@ -283,6 +284,8 @@ test('e2e takes 64 off the console Ys for a 1.16.5 or older client on Calcite, a
   assert.equal(consoleLiftFor('calcite', 755), 0)
   assert.equal(consoleLiftFor('calcite', 779), 0)
   assert.equal(consoleLiftFor('squid', 754), 0)
+  const move = { x: 0, y: 64, z: 0, yaw: 0, pitch: 0, flags: 0x1F }
+  assert.deepEqual([windowMoves(47, move), windowMoves(754, { ...move, y: -128 }), windowMoves(755, move), windowMoves(754, { ...move, flags: 0 }), windowMoves(754, { ...move, yaw: 3 }), windowMoves(754, { ...move, y: 0.5 })], [64, -128, 0, 0, 0, 0])
 })
 
 test('one bundle installs without writing any server policy', t => {

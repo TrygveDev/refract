@@ -15,11 +15,14 @@ import { packetTable, serializePacket } from '../lib/protocol.js'
 import { PACK, PACK_URL, town } from '../lib/town.js'
 import { gameVersionOf, loadVersion, PROTOCOLS, toProtocol } from '../lib/versions.js'
 
-const USAGE = 'usage: slowest.js path/to/xlate [--ms] [--all] [clients ...]\n  xlate has to be built with calx build --release --fuel\n  --ms   go by the processor time instead of loop turns, the least of three runs\n  --all  print every case, not just the slowest'
+const USAGE = 'usage: slowest.js [path/to/xlate] [--ms] [--all] [clients ...]\n  xlate has to be built with calx build --release --fuel, and is $REFRACT_XLATE when none is named\n  --ms   go by the processor time instead of loop turns, the least of three runs\n  --all  print every case, not just the slowest'
 const args = process.argv.slice(2)
 const flag = name => args.includes(name) && !!args.splice(args.indexOf(name), 1)
 const [ms, all] = [flag('--ms'), flag('--all')]
-const [xlate, ...clients] = args
+// What `real-client.yml` gives every program of its `bots`. This one starts no server and prints what it has to say.
+for (const name of ['--slot', '--log-dir', '--out']) if (args.includes(name)) args.splice(args.indexOf(name), 2)
+const xlate = /^[^\d]|[\\/]/.test(args[0] ?? '') ? args.shift() : process.env.REFRACT_XLATE
+const clients = args
 if (!xlate) throw new Error(USAGE)
 
 // Calcite also ends a call after 20 million loop turns, which are the same on every machine. Less than a sixth of that
@@ -42,7 +45,7 @@ const chunkLimit = protocol => protocol < 735 ? 280 : 65
 // go. In thousands of turns for each tick. It was 150 before the displays went past the steps (`engine/alike.calx`).
 const SPRINT = 20
 
-const { join, cases, stay } = largeServer()
+const { join, cases, stay, view, crowd, place } = largeServer()
 const walk = [...join, ...stay(160)]
 const input = Buffer.concat([...join, ...cases.flatMap(c => c.frames)])
 ownTemp()
@@ -92,7 +95,7 @@ async function measure (protocol) {
   const client = largeClient(xlate, protocol)
   const taken = await spentOn(protocol, 'both', client.input)
   const theirs = client.cases.map(({ name, often, at: nr }) => ({ name: `from the player: ${name}`, often, spent: taken[nr] }))
-  return [...await login(protocol), ...await dressed(protocol), { name: 'the join itself', often: false, spent: Math.max(...spent.slice(0, join.length)) }, ...rows, ...theirs]
+  return [...await login(protocol), ...await dressed(protocol), ...await goDown(protocol), { name: 'the join itself', often: false, spent: Math.max(...spent.slice(0, join.length)) }, ...rows, ...theirs]
 }
 
 // The join of a player whose game takes the pack. The world is kept back until it says that it has it, and what waits goes a few packets at a time. 26.4 knows
@@ -112,6 +115,22 @@ async function dressed (protocol) {
   const spent = await spentOn(protocol, 'both', Buffer.concat(packets.map(([way, p]) => both(way, p))), ['--pack', PACK_URL, '--settings', 'newer_textures_1_8 = true'])
   if (!ms && Math.max(...spent.slice(answer)) < 50) throw new Error(`${protocol}: nothing waited for the answer about the pack`)
   return [{ name: 'the join of a player who takes the pack', dressed: true, spent: Math.max(...spent.slice(answer)) }]
+}
+
+// The calls of a player up to 1.16.5 who goes down a shaft, past the height at which the window onto the world moves (`docs/dev/WHOLE_HEIGHT.md`):
+// the server sends every chunk once more.
+async function goDown (protocol) {
+  if (protocol > 754) return []
+  const own = loadVersion(protocol)
+  const at = y => [1, serializePacket(own, 'play', 'toServer', 'position', { x: 8, y, z: 8, onGround: true, flags: { onGround: true } })]
+  const sent = frames => splitFrames(Buffer.concat(frames)).map(f => [0, f.payload])
+  // 1.8 names no teleport: it answers a `transaction` behind each, and they count down from -1 (`engine/steps/s047_107/teleports.calx`).
+  const arrived = protocol >= 107 ? [['teleport_confirm', { teleportId: 2 }]] : [1, 2, 3, 4].map(n => ['transaction', { windowId: 0, action: -n, accepted: true }])
+  const packets = [...sent([...join, place(8, 60, 8), ...view(), ...crowd]), ...arrived.map(p => [1, serializePacket(own, 'play', 'toServer', ...p)]), at(60)]
+  const [begin, down] = [packets.length, sent(view())]
+  packets.push(at(39.5), at(39), ...down)
+  const spent = await spentOn(protocol, 'both', Buffer.concat(packets.map(([way, p]) => both(way, p))), ['--settings', 'whole_height = true'])
+  return [{ name: 'the window onto the world moves', often: false, spent: Math.max(...spent.slice(begin)) }]
 }
 
 // The calls of a player who comes to a town and walks through it, and what the walk takes for each tick. Nothing where no block has displays.
@@ -190,4 +209,5 @@ for (const [protocol, each] of visits) {
   over++
   console.error(`  TOO SLOW ${gameVersionOf(protocol)}: a tick of a sprint through a town of newer blocks takes ${show(each)}, and the limit is ${SPRINT}k turns`)
 }
-if (over) process.exitCode = 1
+// Turns are the same everywhere, but how long they take is up to the machine.
+if (over && !ms) process.exitCode = 1

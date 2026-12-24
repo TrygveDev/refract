@@ -7,7 +7,7 @@ import { setTimeout as sleep } from 'node:timers/promises'
 import { correctPackets, droppedItem, entityName, onePerTick, prepareRegistry, signChat, traceClient, watchParser } from '../bot.js'
 import { serializePacket } from '../protocol.js'
 import { clientLibrary, loadVersion } from '../versions.js'
-import { consoleLiftFor } from '../lift.js'
+import { consoleLiftFor, windowMoves } from '../lift.js'
 import { predictClick } from './clicks.js'
 import { blockNames } from './compare.js'
 import { OwnScreen, Screens, craftsItself, dragClicks, localResult, predictDrag, predictIn } from './menu.js'
@@ -187,7 +187,10 @@ export class MineflayerDriver {
     if (name === 'declare_recipes') this.recipes = data
     this.book.observe(name, data)
     if (name === 'open_book' || (name === 'custom_payload' && /^(?:MC\|BOpen|minecraft:book_open)$/.test(data.channel))) this.read.push(this.slots()[36 + this.held()])
-    if (name === 'position') this.moved++
+    if (name === 'position') {
+      this.moved++
+      this.lift += windowMoves(this.protocol, data)
+    }
     if (name === 'collect') this.collects.push({ item: data.collectedEntityId, collector: data.collectorEntityId, count: data.pickupItemCount ?? null })
     if (/^(block_change|multi_block_change|acknowledge_player_digging|set_slot|set_player_inventory|window_items|set_cursor_item|transaction|collect|open_window|open_horse_window|close_window|craft_progress_bar|trade_list)$/.test(name)) {
       this.packets.push({ at: Date.now(), way: 'S>C', name, data })
