@@ -1633,6 +1633,8 @@ over new land all the time, which is more than on most evenings. A tick has 50 m
 - **Time**: about half a millisecond of each tick for a player when 20 play, most of it for chunks, and 0.7 to 1.1 ms with 50. A machine like this one is nearly full with 20 such players
   without Refract too. The builds of runs 51193492609 (22 December, 23:05 UTC) and 51319223476 (23 December, 11:19) in turn on the same machine (`evening-pair.js`, run 51319556361): 23.1 and 11.1 ms of a tick on one,
   17.9 and 10.3 on another.
+- **Room made ahead for what is as large as a chunk** (`roomy` in `engine/wire.calx`) was there for memory, and since 24 December 2026 it is for speed. Without it a call took 7.8 µs instead of 7.0, in four evenings
+  in turn on one machine (run 51559254461). A player's heap took 6 MiB instead of 5 on 1.16.5 and 4 instead of 3 on 1.21.8, and the same on the other four (runs 51556737306 and 51556741243).
 - **More than 20 ms in one call** costs a player the connection. It happened 13 times in 86 evenings with 268 million calls
   ([what is known](ROADMAP.md#remaining-work)).
 
