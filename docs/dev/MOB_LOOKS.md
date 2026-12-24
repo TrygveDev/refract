@@ -117,7 +117,8 @@ mob's speed makes it (`gain`) and how strong it is at least (`rest`), whether st
 `walks.waving` makes the same 16 points of it as of an animation. The numbers are those of the model's `setupAnim`, with y going down and z to the back.
 A pose is told every three ticks at most, so a bee's wings, which go up and down in three ticks, would stand still. They beat once in seven here (`FLUTTER`).
 
-**Held another way.** Code may also hold a part another way than the class makes it: a bee in the air has its legs drawn up. `turned` says how, for a part that is no bone of its own.
+**Held another way.** Code may also hold a part another way than the class makes it: a bee in the air has its legs drawn up. `turned` says how: three angles, and three more numbers in
+sixteenths of a block if the part is moved as well, as those of a wolf that sits (`AdultWolfModel.setSittingPose`). A leg that is moved doesn't swing. A part that is no bone of its own can only be turned by quarters and halves of those.
 
 **Mobs only games before 1.19.4 lack**, such as a fox on 1.13.2 or a piglin on 1.15.2, are in the same lists, and `since` says from which version on a game has them. No pack for displays has them. Each part is an armor stand there, so a mob
 has as few as it can: a piglin's ears and a fox's tail hardly move, and are on the head and the body.
@@ -131,15 +132,22 @@ gives it a shape of its own. What tells them apart is in the mob's data. `TYPES`
 A **variant**, such as that of a cow of a cold place, is a number there: that of an entry in one of the server's registries, whose order a data pack can change. So `likeness` reads the names when the server sends them (`Likenesses.lists`),
 and `among` in `TYPES` says which look each name is. The first name has the look 0. That is also what a mob has whose data says nothing of it, and one whose variant a data pack has added.
 
+**A wolf** is more than its coat: it can be angry, tame, and sit. `also` in `TYPES` says what of its data adds how much to the number of its look, and `MOB_STATES` in `engine/gen/looks.calx` has that: a bit, a number, or a time that is still to come.
+Nobody says when a wolf's anger ends, only until when it lasts. So `likeness` reads the server's time (`update_time`) while there is an angry one, and never else.
+
 **Mobs the game has too.** 1.21.4 and older have the usual cow, pig and chicken, and not those of cold and warm places. Those have a look and the usual ones have none, so the game draws them as ever. One without a look is left alone from its first
 data on, so a farm full of usual cows costs nothing more. If a command changes the variant of such a cow, it is seen once the player comes back to it.
 
 `Pack.mobs` has them all as `Mob`: the type, which look, whether it is a baby's, how wide its shadow is, how high the mob is, and its layers.
 A **layer** is a picture on a shape, with the number of its first model. Bone `n` of that layer is model `number + n`, unless it is what the mob has inside. The numbers start at 14,200,000 (`MOB_BASE`) and are the same in every pack. A layer that `shines` is as
 bright at night as by day. Glowing eyes are a layer: the mob's shape with all but the head left out (`without`), and the picture with only the eyes. It has the same
-size as the layer below it: where two faces are in one place, a game shows the one it draws last.
+size as the layer below it: where two faces are in one place, a game shows the one it draws last. Where that isn't sure, `over` in `SHAPES` has the boxes of the upper one reach a little further.
+One that is `dyed` has the color of its mob's collar, and a model for each of the sixteen, one color behind the other. The same layer has the same models in every look.
 
-**What it wears.** A happy ghast's harness, and a nautilus's saddle and armor, are layers too: `GEAR` in `mobs.js` has each with its slot, its item, its picture and the shape Mojang has for it, and `Mob.gear` those a mob can wear. The server says
+**Red.** A mob that is hurt has seven tenths of its color and three of red (`OverlayTexture`). A game can mix a color into a model, but that only makes it darker: enough for a light mob, and hardly seen on a warden. So those in `DARK`
+in `mobs.js` have models in that red behind their own, and so have all of them up to 1.13.2, whose games mix no color into them at all.
+
+**What it wears.** A happy ghast's harness, a nautilus's saddle and armor, a wolf's armor and a strider's saddle are layers too: `GEAR` in `mobs.js` has each with its slot, its item, its picture and the shape Mojang has for it, and `Mob.gear` those a mob can wear. The server says
 what a mob wears (`entity_equipment`). When that changes, the mob is shown anew with those layers over its own. They don't turn red when the mob is hurt, just as in the newest game. Only grown mobs wear something, and only a mob that is `like` a `mount` in `TYPES` is
 looked at for it. Below a harness the ghast itself is a sixteenth smaller, or the two would lie in one place (`fits`, by `HappyGhastModel.setupAnim`): its models are the same, and the engine shows them smaller and closer together (`Fit`).
 Things the stand-in has a layer of its own for need nothing here: a game draws the saddle of a pig, and the armor of a skeleton, although nobody sees the pig or the skeleton.
@@ -198,7 +206,7 @@ times as large at most, so a mob with a part that would have to be larger can't 
 
 | Games | What is different in their packs |
 |---|---|
-| 1.9 to 1.13.2 | An item's look goes by how worn it is (`tools/textures/worn.js`), and each part has a second model in red, as nothing there takes a color. Pictures have to be square, so they are filled up with nothing |
+| 1.9 to 1.13.2 | An item's look goes by how worn it is (`tools/textures/worn.js`), and each part has a second model in red. Pictures have to be square, so they are filled up with nothing |
 | 1.9 to 1.14.4 | What a stand wears is drawn from behind too. So a flat box has one side only (`from_behind`), or the two show in stripes |
 | 1.9 to 1.16.1 | What a stand wears is as bright as the place it looks from, which is its feet if it has no size |
 | 1.16.2 to 1.19.3 | It is as bright as the brightest place the stand would reach if it had a size |
@@ -244,6 +252,8 @@ A mob Mojang changes in a later version comes out right by itself, as long as it
 - **It doesn't do what only its own model does**: a golem that opens a chest, a creaking that strikes, a skeleton that waves. An armadillo is a ball at once, without rolling up. Each looks around and walks.
 - **What the stand-in's own game does with it is still seen.** On 1.19.4 to 1.20.2 a breeze smokes, because its stand-in is a blaze, and where a sulfur cube lands there are a slime's green drops.
 - **A sulfur cube that is about to blow up** doesn't flash or swell.
+- **A wolf holds its tail as high as one in full health**, doesn't tilt its head for a bone and doesn't shake itself. Its armor has no color and no cracks, and none on the legs, which would be four more parts for a few dots.
+  A pale one is the game's own wolf, so its armor isn't seen.
 - **What a nautilus or a happy ghast wears has no glint** if it is enchanted, and the ropes of a ghast that holds others on leashes aren't on its harness.
 - **A boat of pale oak or poplar is an oak one**, up to 1.21.1 and 26.2. Displays can't mend that. Nobody must see the stand-in while they are there, but a game draws a boat that is told to be invisible all the same, so there would be two boats in one
   place. And it can't be another entity that does hide, because the player couldn't row that. Another picture for the oak boat in the pack would change every oak boat.
