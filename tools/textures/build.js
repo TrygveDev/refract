@@ -143,8 +143,10 @@ pub const LOOKS: [u8; ${tableSize}] = embed("looks.bin")
 
 /** What the packs are made from, as { name: hash }: the programs, 26.4's names, what makes the packs of the engine, and what the mappings say of each version. */
 export function inputs () {
+  // stands.js reads the table through shown.js, and this writes it.
+  const { 'engine/gen/looks.bin': _, ...programs } = sources('build.js')
   return {
-    ...sources('build.js'),
+    ...programs,
     ...engine(),
     ...Object.fromEntries(CLIENTS.map(c => [`the mappings of ${c.version}`, tables(c.protocols)]))
   }
