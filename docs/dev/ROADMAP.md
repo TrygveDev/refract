@@ -119,8 +119,6 @@ packets. What is left:
   second sooner than on 26.4.1, and from 25 blocks as late (*its own game*, scene `falls.json`). 1.8 begins only 2.3 blocks down, since what is told then could take the next jump from who has just landed. To begin
   sooner Refract would have to know the ground before the player.
 - **Stand-ins that are solid where the block is not.** Powder snow can be stood on up to 1.16.5 by who has no pack, on 1.8 by who has not turned it on (*measured* with bots). [BLOCKS](../BLOCKS.md) has them all, on every version. Start: the block tables ([MAPPINGS](MAPPINGS.md)).
-- **On 1.8 a solid block can't be put beside, on or under a newer whole block**, with the pack. That game refuses a place where a living thing stands, and the stands that carry the
-  pictures are there. *Measured* (`beside-newer-blocks.json`). A mark without size on the lowest edge of the place may not count, or the click in the air could be taken for one on the block.
 - **A refused placing is only tried on samples**: doors, beds, a tall plant, fences and what else is joined to its neighbours, and buckets when the
   server says no (scenes `refused-halves.json` and `refused-neighbours.json`, and `protected` and `buckets` in the survival suite). What is allowed has been gone through: every item placed on land and in water, and
   every block clicked with an empty hand and 29 items, does on 1.8.9, 1.9.4, 1.12.2, 1.13.2, 1.14.4, 1.16.5, 1.17.1, 1.19.4, 1.20.4 and 1.21.1 what it does on 26.4.1
