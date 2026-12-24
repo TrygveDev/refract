@@ -1102,9 +1102,9 @@ fn plays_newer(rig: mut Rig) -> bool {
 @test
 fn the_newer_sounds_come_in_the_pack_that_has_the_servers_own_too() ! Error {
     let today = "0123456789012345678901234567890123456789"
-    for client in [109, 340, 404, 758, 763, 764] {
+    for client in [47, 109, 340, 404, 758, 763, 764] {
         // It goes before the one without them, unless nobody wants it.
-        for (text, address) in [(EITHER, SOUNDING), ("newer_sounds = false", JOINED)] {
+        for (text, address) in [(EITHER, SOUNDING), ("newer_textures_1_8 = true\nnewer_sounds = false", JOINED)] {
             var rig = offered(client, text, true, sounds: true)
             assert(try asked_for(rig) == (String(address), true), "{client}")
             assert(says_of_it(mut rig, ACCEPTED) == 1usize and says_of_it(mut rig, LOADED) == 1usize)
