@@ -20,7 +20,7 @@
     { "command": "time set noon" },
     { "command": "kill @e[type=!player]" },
     { "command": "summon armor_stand -2.5 -60 0.5 {Marker:1b,Invisible:1b,NoGravity:1b,Rotation:[180f,0f],equipment:{head:{id:\"minecraft:stone\",count:1}}}" },
-    { "command": "summon block_display 0 -60 0.5 {block_state:{Name:\"minecraft:stone\"}}" },
+    { "command": "summon block_display 0 -60 0.5 {block_state:{id:\"minecraft:stone\"}}" },
     { "command": "summon item_display 3 -59.5 0.5 {item:{id:\"minecraft:diamond\",count:1}}" },
     { "wait": 2500 },
     { "shot": "stone on a head, a block display and an item display" },
