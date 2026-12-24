@@ -31,9 +31,14 @@
     {"command": "setblock 2 -60 0 minecraft:suspicious_gravel"},
     {"wait": 700},
     {"press": "right"},
+    {"wait": 300},
     {"shot": "brushing with the other hand"},
-    {"wait": 200},
+    {"wait": 100},
     {"shot": "brushing with the other hand two"},
+    {"wait": 100},
+    {"shot": "brushing with the other hand three"},
+    {"wait": 100},
+    {"shot": "brushing with the other hand four"},
     {"release": "right"},
     {"wait": 1500}
   ]
