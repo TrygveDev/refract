@@ -356,7 +356,9 @@ export function match (blocks, spare, now, protocol) {
       for (const to of open) {
         let more = -Infinity
         for (const { block, l } of those) {
-          more = Math.max(more, (offers(block, l.look, true).known.get(kindOf(to)) ?? Infinity) - l.cost)
+          // Nobody is to bump into powder snow so that a pitcher plant has room.
+          const bumps = [to, carrier].map(c => volume(apart(l.look.is.collision, c.is.collision)))
+          more = Math.max(more, bumps[0] > bumps[1] + 1e-6 ? Infinity : (offers(block, l.look, true).known.get(kindOf(to)) ?? Infinity) - l.cost)
           if (more > WORSE) break
         }
         more += its.get(kindOf(carrier)) / 100
