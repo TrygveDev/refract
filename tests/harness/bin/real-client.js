@@ -13,7 +13,7 @@ import { toProtocol } from '../lib/versions.js'
 import { GUI_SCALE, LOADED, REFUSED, serverList, sleep, startClient, within } from '../lib/real-client/client.js'
 import { startDisplay, toolsReady } from '../lib/real-client/display.js'
 import { galleryOf } from '../lib/real-client/gallery.js'
-import { startGate } from '../lib/real-client/gate.js'
+import { lineOf, startGate } from '../lib/real-client/gate.js'
 import { asDrawn, compareLooks, looksOf, recordedLooks } from '../lib/real-client/looks.js'
 import { asksWhatIsHeard, earsFor, recordingsOf, soundLines } from '../lib/real-client/heard.js'
 import { connects, errors, inScene, inWords, newTroubles, rawKeys, troubles, withoutLateItems, withoutSoundEngine, withoutUnread } from '../lib/real-client/logs.js'
@@ -58,7 +58,7 @@ scenarios. Linux only. Writes logs, screenshots, report.json and summary.md to -
   --tools <file>        wait for this file before the display is started: install-display.sh is still at work
   --slot <n>            which ports and which hidden display to use, default 100. Two at once need one each
   --budget <ms>         on a tour: count a call of Refract that takes longer than this as a fault
-  --latency <ms>        how late each way is, default 0
+  --latency <ms>        how late each way is, default 0. 100/10: and the way to the game carries 10 Mbit/s
   --pack <what>         wait for Refract's resource packs, and when the game asks about one say yes or
                         no. broken: say yes, and the download fails. own: say yes, on a server that
                         has a pack of its own, with pink diamonds, and where a player with a game that
@@ -81,7 +81,7 @@ const minorOf = (version) => {
  * One client on one server. Everything it finds goes in the report it returns. With others on the same server it has a
  * `name` of its own, `serverLog` is theirs too, and it is started in its `turn`: `begin` says when, and it calls `over`.
  */
-async function session ({ installed, version, kind, options = {}, scenarios, out, work, port, number, size, latencyMs, startServer, to = port, account, tools, baseline, pack = null, ears = null, untouched = false, scene = false, name = NAME, serverLog = path.join(out, 'server.log'), turn, log }) {
+async function session ({ installed, version, kind, options = {}, scenarios, out, work, port, number, size, latencyMs, mbit, startServer, to = port, account, tools, baseline, pack = null, ears = null, untouched = false, scene = false, name = NAME, serverLog = path.join(out, 'server.log'), turn, log }) {
   const report = { version, server: kind, java: installed.java.name, ok: false, error: null, joinedMs: null, checks: [], shots: [], troubles: [], rawKeys: [], faults: [], crashes: [], cleanLeave: null, stages: [] }
   const stage = stopwatch(report.stages)
   fs.mkdirSync(out, { recursive: true })
@@ -145,7 +145,7 @@ async function session ({ installed, version, kind, options = {}, scenarios, out
       starting = false
       await client.joinByMenu(() => within(30000, () => !covered())).catch(e => log(`it could not join by its menu: ${e.message}`))
     }
-    gate = await startGate({ port: port + 1, to, latencyMs, open, losePacks: pack?.answer === 'broken' })
+    gate = await startGate({ port: port + 1, to, latencyMs, mbit, open, losePacks: pack?.answer === 'broken' })
     // 1.8.7 to 1.8.9 crash on their first server pack if this folder is missing (docs/dev/LEGACY_TEXTURES.md).
     const game = path.join(work, `client-${kind}`, 'game')
     // They come from the servers themselves then, and not through the proxy.
@@ -558,6 +558,7 @@ run(async () => {
     for (const id of scene.beside ?? []) beside.push(path.join(path.dirname(path.resolve(values.plugin)), `${id}.calcite`))
     if (scene.subtitles) options.showSubtitles = true
     if (scene.max_fps) options.maxFps = scene.max_fps
+    if (scene.view) { options.renderDistance = scene.view; world['view-distance'] = scene.view }
     if (asksWhatIsHeard(scene)) listens = true
     if (scene.own && pack) pack.changes = scene.own
     return sceneFrom(scene)
@@ -591,7 +592,7 @@ run(async () => {
   const began = Date.now()
   const installed = await install(version, downloads, { server: control, log })
   log(`downloaded and checked in ${Math.round((Date.now() - began) / 1000)} s`)
-  const common = { installed, version, work, port, number, size: { width, height }, latencyMs: Number(values.latency), tools: values.tools, log }
+  const common = { installed, version, work, port, number, size: { width, height }, ...lineOf(values.latency), tools: values.tools, log }
   const reports = []
   let baseline = null
   if (control) {
@@ -672,7 +673,7 @@ async function several ({ values, versions, out, work, downloads, size }) {
         to: port,
         number: at.slot,
         size,
-        latencyMs: Number(values.latency),
+        ...lineOf(values.latency),
         tools: values.tools,
         turn,
         // They all draw on the same processor.

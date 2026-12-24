@@ -13,7 +13,7 @@ import { toolsReady } from '../lib/real-client/display.js'
 import { meeting, shared } from '../lib/real-client/several.js'
 import { PICTURE, galleryOf, pictures, spot } from '../lib/real-client/gallery.js'
 import { startFilm } from '../lib/real-client/film.js'
-import { startGate } from '../lib/real-client/gate.js'
+import { lineOf, startGate } from '../lib/real-client/gate.js'
 import { asksWhatIsHeard, byMark, hears, judgeOf, playedIn } from '../lib/real-client/heard.js'
 import { errors, inScene, newTroubles, rawKeys, shape, troubles, withoutUnread, inWords, withoutLateItems, withoutSoundEngine } from '../lib/real-client/logs.js'
 import { outcome, table } from '../lib/real-client/table.js'
@@ -292,6 +292,25 @@ test('the gate holds the client until it opens, then passes bytes both ways', as
   assert.equal(await answer, '>again')
 })
 
+test('a slow line takes as long as its bytes do, and loses none', async (t) => {
+  assert.deepEqual([lineOf('0'), lineOf('100/10')], [{ latencyMs: 0, mbit: 0 }, { latencyMs: 100, mbit: 10 }])
+  assert.throws(() => lineOf('10 Mbit'), /milliseconds/)
+  const all = Buffer.from(Array.from({ length: 250000 }, (_, i) => i % 251))
+  const sends = net.createServer(s => s.once('data', () => s.end(all)))
+  await new Promise(resolve => sends.listen(0, '127.0.0.1', resolve))
+  const gate = await startGate({ port: 0, to: sends.address().port, latencyMs: 20, mbit: 10 })
+  t.after(() => { sends.close(); return gate.stop() })
+  const client = net.connect({ port: gate.port, host: '127.0.0.1' })
+  const parts = []
+  client.on('data', d => parts.push(d))
+  const began = performance.now()
+  client.write('go')
+  await new Promise(resolve => client.once('end', resolve))
+  assert.ok(Buffer.concat(parts).equals(all))
+  // 250,000 bytes are two million bits.
+  assert.ok(performance.now() - began >= 200, `${performance.now() - began} ms`)
+})
+
 test('a game that is stopped at the gate is never let in, and the one started after it is', async (t) => {
   let heard = ''
   const server = net.createServer(socket => socket.on('data', d => { heard += d }))
@@ -512,7 +531,7 @@ test('a film has every picture once, and a sheet for the time around each mark',
     draw(1, 2, 3)
     const film = startFilm({ framebuffer: path.join(dir, 'screen') }, dir, 'a test')
     const drawn = async (...colour) => { draw(...colour); await new Promise(resolve => setTimeout(resolve, 400)) }
-    await drawn(1, 2, 3)
+    await film.begun
     film.mark()
     await drawn(200, 100, 50)
     const { files, pictures, marks } = await film.cut()

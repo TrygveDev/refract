@@ -87,13 +87,17 @@ export function sheetsOf (frames, marks, most = COLUMNS * ROWS) {
  */
 export function startFilm (display, dir, name) {
   const child = fork(fileURLToPath(import.meta.url), [display.framebuffer, dir, name], { stdio: ['ignore', 'inherit', 'inherit', 'ipc'] })
+  let began
+  const begun = new Promise(resolve => { began = resolve })
   const ended = new Promise((resolve, reject) => {
-    child.once('message', resolve)
+    child.on('message', (said) => said.files ? resolve(said) : began())
     child.once('error', reject)
     child.once('exit', code => reject(new Error(`the film ended with status ${code}`)))
   })
   ended.catch(() => {})
   return {
+    /** The first picture is there. */
+    begun,
     mark: (time = Date.now()) => { if (child.connected) child.send({ mark: time }) },
     async cut () {
       if (child.connected) child.send({ cut: true })
@@ -121,6 +125,8 @@ function record (file, dir, name) {
     }
     if (frames.length >= MOST) clearInterval(timer)
   }
+  look()
+  process.send({ begun: true })
   const timer = setInterval(look, 12)
   process.on('disconnect', () => process.exit(1))
   process.on('message', ({ mark, cut }) => {

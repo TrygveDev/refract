@@ -246,7 +246,7 @@ async function showItems (t, items, names) {
  * each part optional and played in that order. See docs/dev/REAL_CLIENTS.md.
  */
 export function sceneFrom (scene) {
-  const known = ['world', 'protected', 'beside', 'operator', 'subtitles', 'max_fps', 'own', 'commands', 'gallery', 'pages', 'clicks', 'entities', 'blocks', 'on', 'items', 'names', 'sounds', 'steps', 'shots']
+  const known = ['world', 'protected', 'beside', 'operator', 'subtitles', 'max_fps', 'view', 'own', 'commands', 'gallery', 'pages', 'clicks', 'entities', 'blocks', 'on', 'items', 'names', 'sounds', 'steps', 'shots']
   const odd = Object.keys(scene).filter(k => !known.includes(k))
   if (odd.length) throw new Error(`a scene has no ${odd.join(', ')}; it has ${known.join(', ')}`)
   const before = (scene.commands ?? []).map(command => ({ command }))
@@ -265,6 +265,24 @@ export function sceneFrom (scene) {
 }
 
 const BUTTONS = { left: 1, middle: 2, right: 3 }
+
+/**
+ * Sends the player a line of chat every `every` milliseconds, and `end` gives how many milliseconds later each was in the game's log: how long what the
+ * server says takes to arrive just then. -1 is one that never came.
+ */
+function howLate ({ client, server, name }, every) {
+  const [sent, came] = [[], []]
+  let seen = client.lines.length
+  const look = () => {
+    for (; seen < client.lines.length; seen++) {
+      const n = /CHAT\] late (\d+)/.exec(client.lines[seen])?.[1]
+      if (n) came[n] ??= Math.round(performance.now() - sent[n])
+    }
+  }
+  const watch = setInterval(look, 5)
+  const says = setInterval(() => { sent.push(performance.now()); server.command(`tellraw ${name} "late ${sent.length - 1}"`) }, every)
+  return { end () { look(); clearInterval(watch); clearInterval(says); return sent.map((_, n) => came[n] ?? -1) } }
+}
 
 /** Plays steps one after another. The first key of a step says what it does. */
 async function play (t, steps) {
@@ -318,7 +336,8 @@ async function play (t, steps) {
           let seen = server.lines.length
           const marks = step.marks && new RegExp(step.marks)
           const watch = marks && setInterval(() => { for (; seen < server.lines.length; seen++) if (marks.test(server.lines[seen])) running.mark() }, 5)
-          film = { cut: async () => { clearInterval(watch); return running.cut() } }
+          const late = step.late && howLate(t, step.late)
+          film = { cut: async () => { clearInterval(watch); const cut = await running.cut(); return late ? { ...cut, late: late.end() } : cut } }
           break
         }
         case 'cut': {
