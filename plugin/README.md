@@ -137,7 +137,7 @@ and chickens of cold and warm places, which 1.21.4 and older don't have. [ENTITI
   armadillo rolling up. That one is a ball at once.
 - A happy ghast wears its harness, with the goggles down while somebody rides, and a nautilus its saddle and its armor.
 - Boats of pale oak and poplar look like oak ones to games that lack them. Those games draw a boat even when they are told to hide it, so nothing can be shown in its place.
-- Who steers a happy ghast or a nautilus sees it as the old mob while they do. Everyone else sees the real one, also those who sit behind them on a ghast.
+- Who steers a nautilus sees it as the old mob while they do, and who sits on a happy ghast doesn't see it, because it would hide everything below them. Everyone else sees the real ones.
 - A hit or a click goes by the size of the old mob, which is still there although nobody sees it.
 - One that rides something is the old mob, and so are those beyond the nearest 32, or fewer where the mobs have many parts or never hold still: of bogged it is 21, and of happy ghasts 12. Change that number with `newer_mobs` in [the settings](#settings). 32 golems take 0.04 to 0.09 ms of
   a tick for each player who sees them.
