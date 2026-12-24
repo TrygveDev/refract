@@ -8,7 +8,8 @@ import std.zlib.{adler32, crc32}
 // Nothing Refract touches is larger, and an unpacked picture has to fit a deflate block.
 const MOST_PIXELS: u64 = 4096
 
-/// `png` with each color multiplied by `rgb`, as a client tints a block, and with its transparency.
+/// `png` with each color multiplied by `rgb`, as a client tints a block, and with its transparency. One that is wider than it is high gets empty rows below, as games
+/// before 1.14 want the pictures of blocks square.
 pub fn tinted(png: List<u8>, rgb: List<u8>) -> List<u8> ! String { return try redone(png, rgb, none) }
 
 /// `png` with `alpha` for each dot that shows.
@@ -27,7 +28,11 @@ fn redone(png: List<u8>, rgb: List<u8>, alpha: u8?) -> List<u8> ! String {
             rows.push(if let weak = alpha { if a < 128 { 0u8 } else { weak } } else { a })
         }
     }
-    return try encode(p.width, p.height, rows)
+    let square = p.height.max(p.width)
+    for _ in p.height..square {
+        for _ in 0usize..=p.width * 4 { rows.push(0) }
+    }
+    return try encode(p.width, square, rows)
 }
 
 fn pixel(p: Decoded, x: usize, y: usize) -> (u8, u8, u8, u8) {
@@ -93,4 +98,11 @@ fn a_tint_multiplies_and_keeps_what_is_see_through() ! String {
 fn what_shows_is_faint_and_the_rest_nothing() ! String {
     let p = try decode(try faint(drawing(|x, _| x == 3), 28))
     assert(pixel(p, 3, 5) == (200, 100, 50, 28) and pixel(p, 4, 5).3 == 0)
+}
+
+@test
+fn a_wide_picture_gets_empty_rows_below() ! String {
+    let row: List<u8> = [0, 200, 100, 50, 255, 1, 2, 3, 255]
+    let p = try decode(try tinted(try encode(2, 1, row), [255, 255, 255]))
+    assert(p.width == 2 and p.height == 2 and pixel(p, 1, 0) == (1, 2, 3, 255) and pixel(p, 1, 1).3 == 0)
 }

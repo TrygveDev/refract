@@ -59,7 +59,7 @@ const frame = { model: 'block/frame' }
 const newest = withShapes({
   has: () => false,
   read: () => null,
-  json: () => ({ variants: Object.fromEntries([...states(blocks.get('bell'))].map(([, { attachment, facing }]) => [`attachment=${attachment},facing=${facing}`, frame])) })
+  json: file => ({ variants: Object.fromEntries([...states(blocks.get(/(\w+)\.json/.exec(file)[1]))].map(([, { attachment, facing }]) => [`${attachment ? `attachment=${attachment},` : ''}facing=${facing}`, frame])) })
 })
 const drawn = id => { const [name, props] = stateOf(id); return partsOf(newest.json(`blockstates/${name}.json`), props) }
 const idsOf = name => [...states(blocks.get(name))].map(([id]) => id)
@@ -119,10 +119,32 @@ test('a chest reaches the edge of its block on the side of its other half alone'
 
 test('a bell hangs in its frame, and a block has a look for each way it is drawn', () => {
   for (const id of idsOf('bell')) assert.deepEqual(drawn(id).map(p => p.model), ['block/frame', 'refract:code/bell'])
+  for (const id of idsOf('lectern')) assert.equal(drawn(id).length, stateOf(id)[1].has_book === 'true' ? 2 : 1)
   const looksOf = name => reshaped({ name, looks: [{ parts: [], states: idsOf(name), shape: { veil: 0 } }] }, newest).looks
-  // Four ways to face, times the three kinds of chest and the four poses. A head has sixteen, and four on a wall.
-  assert.deepEqual(['copper_chest', 'oxidized_copper_golem_statue', 'piglin_head', 'piglin_wall_head', 'decorated_pot'].map(name => looksOf(name).length), [12, 16, 16, 4, 4])
+  // Four ways to face, times the three kinds of chest and the four poses. A head has sixteen, and four on a wall. A lectern is the same frame here whichever way it faces, but its book isn't.
+  assert.deepEqual(['copper_chest', 'oxidized_copper_golem_statue', 'piglin_head', 'piglin_wall_head', 'decorated_pot', 'lectern'].map(name => looksOf(name).length), [12, 16, 16, 4, 4, 5])
   for (const look of looksOf('copper_chest')) assert.deepEqual([look.states.length, look.parts.length, look.shape], [2, 1, { veil: 0, shape: 'model' }])
   const plain = { name: 'stone', looks: [] }
   assert.equal(reshaped(plain, newest), plain)
+})
+
+test('a book lies on a lectern as the game puts it there, with its pages up and to the reader', () => {
+  const sum = (a, b) => a.map((n, i) => n + b[i])
+  const spin = (axis, degrees, [x, y, z]) => {
+    const [c, s] = [Math.cos(degrees * Math.PI / 180), Math.sin(degrees * Math.PI / 180)]
+    return { x: [x, c * y - s * z, s * y + c * z], y: [c * x + s * z, y, c * z - s * x], z: [c * x - s * y, s * x + c * y, z] }[axis]
+  }
+  // LecternRenderer (26.4.1 jar) by the degrees of the side to the right of the front, as the game counts them, and BookModel with its lids at 90.
+  const RIGHT = { north: 270, east: 0, south: 90, west: 180 }
+  const pages = [[0.51, 0, -2.5], [0.51, 0, 2.5]]
+  for (const id of idsOf('lectern')) {
+    const { facing, has_book: has } = stateOf(id)[1]
+    if (has !== 'true') continue
+    const { elements } = newest.json(`models/${drawn(id)[1].model}.json`)
+    const middles = elements.map(({ from, to, rotation: { origin, axis, angle } }) => sum(origin, spin(axis, angle, from.map((n, i) => (n + to[i]) / 2 - origin[i]))))
+    for (const [i, page] of pages.entries()) {
+      const wanted = sum([8, 17, 8], spin('y', -RIGHT[facing], spin('z', 67.5, sum(page, [0, -2, 0]))))
+      assert.ok(middles[i + 3].every((n, at) => Math.abs(n - wanted[at]) < 0.01), `${facing}: ${middles[i + 3]} for ${wanted}`)
+    }
+  }
 })
