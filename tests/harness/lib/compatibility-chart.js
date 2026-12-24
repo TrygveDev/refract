@@ -58,7 +58,7 @@ export function chart (rows, passed, all) {
   COLUMNS.forEach(([, name], i) => svg.push(text(name, middle(i), 183, 1.5, white, 'middle')))
   rows.forEach((row, i) => {
     const y = TOP + i * (CELL.height + CELL.gap)
-    svg.push(text(row.name, EDGE, y + 27.5, 1.5, white))
+    svg.push(text(row.short ?? row.name, EDGE, y + 27.5, 1.5, white))
     COLUMNS.forEach(([key], j) => svg.push(field(column(j), y, row[key])))
   })
   let x = EDGE
@@ -68,6 +68,6 @@ export function chart (rows, passed, all) {
     x += 30 + textWidth(label, 1.5) + 18
   })
   svg.push(text('Red means it looks or sounds different, not broken.', EDGE, bottom + 76, 1.5, white))
-  svg.push(text('With the texture pack on.', EDGE, bottom + 108, 1.25, ice))
+  svg.push(text('With the texture pack on. On 1.8 a player has to turn it on first.', EDGE, bottom + 108, 1.25, ice))
   return svg.join('\n') + '\n</svg>\n'
 }

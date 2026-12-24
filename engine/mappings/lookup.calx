@@ -100,8 +100,6 @@ fn word(at: usize) -> usize { return usize(WORDS[at]) }
 // Where the run at `run` goes: twice what it adds to an ID, or twice the one ID that all of it goes to, plus 1.
 fn goes_at(run: usize) -> i32 { return i32.wrap(u32(WORDS[run + 1usize]) | u32(WORDS[run + 2usize]) << 16) }
 
-fn goes_to(goes: i32, id: i32) -> i32 { return if goes & 1 == 0 { id + (goes >> 1) } else { goes >> 1 } }
-
 // IDs from `begins` on, up to the next run's, that all go the same way: `goes` as in the data.
 struct Run {
     begins: i32
@@ -119,7 +117,9 @@ fn unfold(runs: List<Run>, len: usize) -> List<i32> {
     out.reserve(len)
     for (i, run) in runs.enumerate() {
         let end = if i + 1usize < runs.len() { runs[i + 1usize].begins } else { i32.wrap(len) }
-        for id in run.begins..end { out.push(goes_to(run.goes, id)) }
+        // Before 1.21.5 a table of states has 27,000 IDs, so this calls nothing.
+        let (by, one) = (run.goes >> 1, run.goes & 1 == 1)
+        for id in run.begins..end { out.push(if one { by } else { id + by }) }
     }
     return out
 }

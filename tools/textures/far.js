@@ -4,8 +4,8 @@ import { mean, texture } from './states.js'
 import { COLORS, tintOf } from './tint.js'
 
 const known = new WeakMap()
-// The mean color of a picture, or null if the jar has none of that name.
-function meanOf (jar, name) {
+/** The mean color of a picture, or null if the jar has none of that name. */
+export function meanOf (jar, name) {
   if (!known.has(jar)) known.set(jar, new Map())
   const all = known.get(jar)
   if (!all.has(name)) all.set(name, jar.has(`textures/${name}.png`) ? mean(jar.read(`textures/${name}.png`)) : null)
