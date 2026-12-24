@@ -1,0 +1,144 @@
+/// The windows an older game lacks, as Refract's pack shows them. Such a window opens as a chest of three rows, and an item in it has a model that is
+/// the whole window (tools/textures/windows.js, which has the same numbers in `PICTURES`). What changes while it is open is an item too.
+///
+/// The picture lies in the first of the chest's slots that the window has none for. A client draws the slots one after another, so all that is
+/// real comes on top of it. Whether a client shows them is in `Ctx.pictures`. One that doesn't gets what it had before: another window, and
+/// panes in the slots that window lacks.
+///
+/// Like every newer item's look, a picture is picked by a number in `custom_model_data`, from 1.21.2 on in the model an item names itself, and before 1.14
+/// by how worn an item is that can't break.
+module types.pictures
+
+import nbt.tag.{Form, read, write}
+import std.nbt.{Tag}
+import wire.{Reader, Writer}
+
+/// The number of a picture is this and more.
+pub const WINDOW_BASE: i32 = 14300000
+
+/// The pictures, in the order they have in the pack.
+pub const CRAFTER: i32 = 1
+pub const CRAFTER_POWERED: i32 = 2
+pub const CRAFTER_OFF: i32 = 3
+
+/// How many slots the chest has, and how many the player has below them.
+pub const CHEST: i32 = 27
+pub const PLAYERS: i32 = 36
+
+/// The first version whose items can have several looks, 1.9, and the first that lacks no window, 1.21.11.
+const LOOKS_FROM: i32 = 107
+const LACKS_NONE: i32 = 774
+/// The first with `custom_model_data`, 1.14.
+const NUMBERED: i32 = 477
+
+/// A line of a window's title is this wide, and so far from its left side. What a space takes of it.
+const WIDTH: i32 = 176
+const LEFT: i32 = 8
+const SPACE: i32 = 4
+
+/// The items that carry the pictures, by their IDs in the version a stack is written for: `knowledge_book`, and before 1.14 `chainmail_helmet`.
+pub struct Carriers {
+    pub book: i32
+    pub helmet: i32
+}
+
+/// Whether a client of `protocol` with its pack from Refract has pictures of windows.
+pub fn shows(protocol: i32) -> bool { return protocol >= LOOKS_FROM and protocol < LACKS_NONE }
+
+/// The stack for picture `picture`, as a version before 1.20.5 has it. `form` is how that version writes NBT, and `client` who gets it in the end.
+pub fn tagged(w: mut Writer, carriers: Carriers, form: Form, client: i32, picture: i32) {
+    let worn = client < NUMBERED
+    var name = LinkedMap<String, Tag>()
+    name.insert(String("Name"), Tag.String(String("\{\"text\":\" \"\}")))
+    var fields = LinkedMap<String, Tag>()
+    fields.insert(String("display"), Tag.Compound(name))
+    // Nothing of what the item is shows in its tooltip.
+    fields.insert(String("HideFlags"), Tag.Int(127))
+    if worn {
+        fields.insert(String("Damage"), Tag.Int(picture))
+        fields.insert(String("Unbreakable"), Tag.Byte(1))
+    } else {
+        fields.insert(String("CustomModelData"), Tag.Int(WINDOW_BASE + picture))
+    }
+    w.present(true)
+    w.varint(if worn { carriers.helmet } else { carriers.book })
+    w.i8(1)
+    write(mut w, form, some(Tag.Compound(fields)))
+}
+
+/// The title `title` moved right by `by` dots, or a little less.
+pub fn moved(title: own Tag, by: i32) -> Tag {
+    if by < SPACE { return title }
+    var out = LinkedMap<String, Tag>()
+    out.insert(String("text"), Tag.String(" ".repeat(usize.wrap(by / SPACE))))
+    out.insert(String("extra"), Tag.List([title]))
+    return Tag.Compound(out)
+}
+
+/// The title `title` in the middle of the window, as near as spaces get it there.
+pub fn centered(title: own Tag) -> Tag {
+    let left = (WIDTH - wide(title)) / 2 - LEFT
+    return moved(title, left + SPACE / 2)
+}
+
+// How wide the game writes a text, in dots: right for the letters of English, and near it for others. What it names in the game's own words is as wide as its
+// `fallback`, and without one unknown, so that it stays where it is.
+fn wide(text: Tag) -> i32 {
+    match text {
+        Tag.String(s) => return letters(s),
+        Tag.Compound(m) => {
+            var out = -1
+            for key in ["text", "fallback"] {
+                if out >= 0 { break }
+                let said = m.find(key) else continue
+                if let Tag.String(s) = said { out = letters(s) }
+            }
+            if out < 0 { return WIDTH }
+            let more = m.find("extra") else return out
+            if let Tag.List(parts) = more { for one in parts { out += wide(one) } }
+            return out
+        },
+        _ => return WIDTH,
+    }
+}
+
+fn letters(s: String) -> i32 {
+    var out = 0
+    for c in s.runes() {
+        out += match c {
+            'i' | '!' | ',' | '.' | ':' | ';' | '|' => 2,
+            'l' | '\'' | '`' => 3,
+            't' | 'I' | ' ' | '[' | ']' | '"' => 4,
+            'f' | 'k' | '<' | '>' | '(' | ')' | '{' | '}' | '*' => 5,
+            '@' | '~' => 7,
+            _ => 6,
+        }
+    }
+    return out
+}
+
+@test
+fn a_title_is_put_in_the_middle() {
+    // 39 dots wide, so 68 from the left, where the chest's is at 8 already.
+    let Tag.Compound(m) = centered(Tag.String(String("Crafter"))) else panic("no component")
+    assert(m["text"] == Tag.String(" ".repeat(15)) and m["extra"] == Tag.List([Tag.String(String("Crafter"))]))
+    let long = Tag.String("a crafter with a name that takes up the whole of a window")
+    assert(centered(long.copy()) == long)
+    var word = LinkedMap<String, Tag>()
+    word.insert(String("translate"), Tag.String(String("container.crafter")))
+    assert(centered(Tag.Compound(word.copy())) == Tag.Compound(word))
+}
+
+@test
+fn a_picture_goes_by_a_number_or_by_wear() ! Error {
+    let both = Carriers { book: 1120, helmet: 820 }
+    for (client, item, key) in [(404, 820, "Damage"), (477, 1120, "CustomModelData")] {
+        var w = Writer.new()
+        tagged(mut w, both, Form.Nameless, client, CRAFTER)
+        var r = Reader.new(w.into_bytes())
+        assert((try r.present()) and (try r.varint()) == item and (try r.i8()) == 1)
+        let Tag.Compound(m) = (try read(mut r, Form.Nameless)) ?? Tag.Byte(0) else panic("no NBT")
+        assert(m.contains(String(key)), "{client}")
+    }
+    assert(not shows(47) and shows(107) and shows(773) and not shows(774))
+}

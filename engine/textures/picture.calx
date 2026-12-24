@@ -1,4 +1,4 @@
-/// What a pack needs done to a texture: a color put on a gray one.
+/// What a pack needs done to a texture: a color put on a gray one, or several laid on one.
 module textures.picture
 
 import std.bytes.{put_u16_le, put_u32_be}
@@ -23,6 +23,30 @@ pub fn tinted(png: List<u8>, rgb: List<u8>) -> List<u8> ! String {
         }
     }
     return try encode(p.width, p.height, rows)
+}
+
+/// A picture `side` wide and high with each of `parts` on it, a PNG and how far it is from the left and from the top. Between them one sees through it.
+pub fn sheet(side: usize, parts: List<(List<u8>, usize, usize)>) -> List<u8> ! String {
+    let line = side * 4 + 1
+    var blank = List<u8>()
+    for _ in 0usize..line { blank.push(0) }
+    var rows = List<u8>()
+    for _ in 0usize..side { rows.extend(blank) }
+    for (png, left, top) in parts {
+        let p = try decode(png, MOST_PIXELS)
+        if left + p.width > side or top + p.height > side { fail "a picture of {p.width} by {p.height} doesn't fit at {left}, {top}" }
+        for y in 0usize..p.height {
+            for x in 0usize..p.width {
+                let (r, g, b, a) = pixel(p, x, y)
+                let at = (top + y) * line + 1 + (left + x) * 4
+                rows[at] = r
+                rows[at + 1] = g
+                rows[at + 2] = b
+                rows[at + 3] = a
+            }
+        }
+    }
+    return try encode(side, side, rows)
 }
 
 fn pixel(p: Decoded, x: usize, y: usize) -> (u8, u8, u8, u8) {
@@ -82,4 +106,14 @@ fn a_tint_multiplies_and_keeps_what_is_see_through() ! String {
     let p = try decode(made)
     assert(p.width == 16 and p.height == 16 and p.channels == 4)
     assert(pixel(p, 3, 5) == (200, 50, 0, 255) and pixel(p, 4, 5).3 == 0)
+}
+
+@test
+fn pictures_are_laid_on_one() ! String {
+    let one = drawing(|x, y| x == 0 and y == 15)
+    let p = try decode(try sheet(64, [(one.copy(), 0, 0), (one.copy(), 20, 48)]))
+    assert(p.width == 64 and p.height == 64 and p.channels == 4)
+    assert(pixel(p, 0, 15) == (200, 100, 50, 255) and pixel(p, 20, 63) == (200, 100, 50, 255))
+    assert(pixel(p, 0, 63).3 == 0 and pixel(p, 21, 63).3 == 0 and pixel(p, 63, 0).3 == 0)
+    if let ok(_) = sheet(32, [(one, 17, 0)]) { panic("it reaches over the edge") }
 }

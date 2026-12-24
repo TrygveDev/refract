@@ -162,6 +162,10 @@ function madeTable (p) {
       body.varint(f.how).varint(f.turn).varint(f.grow).varint(f.without).varint(f.more?.length ?? 0)
       for (const [i, file] of (f.more ?? []).entries()) place(body, p.raw.get(file)).varint(f.turns[i][0]).varint(f.turns[i][1])
     }
+    if (f.kind === 9) {
+      body.varint(f.side).varint(f.places[0][0]).varint(f.places[0][1]).varint(f.more.length)
+      for (const [i, file] of f.more.entries()) place(body, p.raw.get(file)).varint(f.places[i + 1][0]).varint(f.places[i + 1][1])
+    }
     if (f.kind === 7 || f.kind === 8) {
       const { method, given, size, scale, bones, without, picture } = f.how
       body.varint(f.files.length - 1)
