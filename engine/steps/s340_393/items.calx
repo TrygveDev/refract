@@ -316,7 +316,9 @@ fn a_tag_that_is_copied_is_the_one_that_would_be_built() ! Error {
         "\{Enchantments:[\{id:\"minecraft:impaling\",lvl:1s\},SHARP],StoredEnchantments:[SHARP]\}", "\{Enchantments:[\{id:\"minecraft:impaling\",lvl:1s\}]\}",
         "\{Enchantments:[\{\}]\}", "\{Enchantments:[]\}", "\{StoredEnchantments:[\{id:\"minecraft:riptide\",lvl:1s\}]\}",
         "\{display:\{color:5L\}\}", "\{display:\{color:5s,Name:7\}\}", "\{map:12,\"Refract|766\":9\}", "\{\"Refract|766\":8,\"Refract|766|Damage\":3,KEPT,Enchantments:[SHARP]\}",
-        "\{\"Refract|766\":9,Enchantments:[SHARP],display:\{Name:'\{\"text\":\"Mace\",\"italic\":false\}'\}\}", "\{BlockEntityTag:\{Base:14\},KEPT\}",
+        "\{\"Refract|766\":9,Enchantments:[SHARP],display:\{Name:'\{\"text\":\"Mace\",\"italic\":false\}'\}\}", "\{BlockEntityTag:\{Base:14\},KEPT\}", "\{BlockEntityTag:\{Items:[]\},KEPT\}",
+        "\{BlockEntityTag:\{x:1,Items:[\{Slot:0b,id:\"1\"\},\{Slot:1b,tag:\{KEPT,\"Refract|766\":9,Enchantments:[SHARP]\},id:\"276\"\},\{tag:\{\}\}]\},KEPT\}",
+        "\{BlockEntityTag:\{Items:[\{tag:\{display:\{Name:'\{\"text\":\"Mace\",\"italic\":false\}'\}\}\}]\}\}", "\{BlockEntityTag:\{Items:[\{tag:\{BlockEntityTag:\{Base:1\}\}\}]\}\}",
     ]
     var copied = 0
     // A stone, a pickaxe and a map.
@@ -349,7 +351,7 @@ fn a_tag_that_is_copied_is_the_one_that_would_be_built() ! Error {
             for (key, value) in fields { assert(whole.get(key) == some(value.copy()), "{text}: {key} is {value}") }
         }
     }
-    assert(copied == 24, "{copied} were copied")
+    assert(copied == 33, "{copied} were copied")
 }
 
 @test

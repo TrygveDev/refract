@@ -8,6 +8,8 @@ import nbt.tag.{skip_payload}
 import steps.s340_393.legacy.{item_name}
 import wire.{Reader, Writer}
 
+// The kind of the tag and its name, which is empty.
+const HEAD: usize = 3
 const SHORT: u8 = 2
 const INT: u8 = 3
 const LONG: u8 = 4
@@ -39,28 +41,34 @@ pub fn enchantment_name(number: i64) -> str? {
 pub fn enchantment_at(index: usize) -> i16 { return NUMBERS[index] }
 
 /// Copies the tag that comes next as 1.12.2 reads it. Gives the number in its field `number`, which 1.12.2 has beside the tag: how worn a tool
-/// is, or which map it is. None, with nothing read or written, for a tag that takes more: with the data of a block, with a name a step above gave,
-/// or without an enchantment that 1.12.2 knows among those it has.
+/// is, or which map it is. None, with nothing read or written, for a tag that takes more: with a banner's patterns, with a name a step above
+/// gave, or without an enchantment that 1.12.2 knows among those it has.
 pub fn copy_down(r: mut Reader, w: mut Writer, number: str) -> i32? ! Error {
     let start = r.mark()
     let before = w.len()
-    if let held = try fields_down(mut r, mut w, number) { return some(held) }
-    r.seek(start)
-    w.cut(before)
-    return none
-}
-
-fn fields_down(r: mut Reader, w: mut Writer, number: str) -> i32? ! Error {
     if r.next_is("\0") {
         w.u8(try r.u8())
         return some(0)
     }
     if not r.next_is("\u{a}\0\0") { return none }
-    let head = w.len()
+    try r.copy_to(mut w, HEAD)
+    if let held = try fields_down(mut r, mut w, number, false) {
+        // Nothing is left of it but the end.
+        if w.len() == before + HEAD + 1usize {
+            w.cut(before)
+            w.u8(0)
+        }
+        return some(held)
+    }
+    r.seek(start)
+    w.cut(before)
+    return none
+}
+
+// The fields of a stack's tag, and the end of them. `boxed` is for a stack in a box: its name is shown in gray, so there it begins without the
+// `§r` that makes it upright, and a step above gave it no colour.
+fn fields_down(r: mut Reader, w: mut Writer, number: str, boxed: bool) -> i32? ! Error {
     var held = 0
-    let first = r.mark()
-    try r.skip(3usize)
-    r.copy_since(first, mut w)
     loop {
         let from = r.mark()
         let kind = try r.u8()
@@ -75,13 +83,19 @@ fn fields_down(r: mut Reader, w: mut Writer, number: str) -> i32? ! Error {
             if not (try enchantments_down(mut r, mut w, if name == "Enchantments" { "ench" } else { "StoredEnchantments" })) { return none }
             continue
         }
+        if name == number { return none }
         if name == "display" and kind == COMPOUND {
             r.copy_since(from, mut w)
-            if not (try display_down(mut r, mut w)) { return none }
+            if not (try display_down(mut r, mut w, boxed)) { return none }
             continue
         }
-        if name == number or name == "BlockEntityTag" { return none }
-        if kind == INT and name.starts_with("Refract|") and i32.parse(name.trim_prefix("Refract|")) != none {
+        if name == "BlockEntityTag" {
+            if kind != COMPOUND { return none }
+            r.copy_since(from, mut w)
+            if not (try block_down(mut r, mut w)) { return none }
+            continue
+        }
+        if not boxed and kind == INT and name.starts_with("Refract|") and i32.parse(name.trim_prefix("Refract|")) != none {
             // The mark of a stand-in is odd if the step named it (`types.substitute`).
             if ((try r.i32()) & 1) == 1 { return none }
         } else {
@@ -89,13 +103,50 @@ fn fields_down(r: mut Reader, w: mut Writer, number: str) -> i32? ! Error {
         }
         r.copy_since(from, mut w)
     }
-    if w.len() == head + 3usize { w.cut(head) }
     w.u8(0)
     return some(held)
 }
 
+// What a box holds has its numbers already (`steps.s765_766.items`), and a tag that changes as that of any stack. False for the colours of a
+// banner or a shield, which count the other way.
+fn block_down(r: mut Reader, w: mut Writer) -> bool ! Error {
+    loop {
+        let from = r.mark()
+        let kind = try r.u8()
+        if kind == 0 { break }
+        let name = try r.java_string()
+        if name == "Patterns" or name == "Base" { return false }
+        if name != "Items" or kind != LIST or not r.next_is("\u{a}") {
+            try skip_payload(mut r, kind)
+            r.copy_since(from, mut w)
+            continue
+        }
+        _ = try r.u8()
+        let n = try r.i32()
+        r.copy_since(from, mut w)
+        for _ in 0..n {
+            // Up to the tag, and what comes behind it.
+            var copied = r.mark()
+            loop {
+                let held = try r.u8()
+                if held == 0 { break }
+                if (try r.java_string()) != "tag" or held != COMPOUND {
+                    try skip_payload(mut r, held)
+                    continue
+                }
+                r.copy_since(copied, mut w)
+                if (try fields_down(mut r, mut w, "", true)) == none { return false }
+                copied = r.mark()
+            }
+            r.copy_since(copied, mut w)
+        }
+    }
+    w.u8(0)
+    return true
+}
+
 // Its name becomes letters. 1.12.2 dyes leather only with an int, and a colour that isn't to be told of comes as a long.
-fn display_down(r: mut Reader, w: mut Writer) -> bool ! Error {
+fn display_down(r: mut Reader, w: mut Writer, boxed: bool) -> bool ! Error {
     loop {
         let from = r.mark()
         let kind = try r.u8()
@@ -103,7 +154,8 @@ fn display_down(r: mut Reader, w: mut Writer) -> bool ! Error {
         let name = try r.java_string()
         if name == "Name" and kind == STRING {
             r.copy_since(from, mut w)
-            w.java_string(item_name(try r.java_string()))
+            let shown = item_name(try r.java_string())
+            w.java_string(if boxed { shown.trim_prefix("§r") } else { shown })
             continue
         }
         if name == "color" and kind != INT {

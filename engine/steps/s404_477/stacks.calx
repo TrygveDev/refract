@@ -2,7 +2,6 @@
 /// components in 1.13.2 and should stay as they are.
 module steps.s404_477.stacks
 
-import nbt.tag.{Form, skip}
 import std.json.{Json}
 import steps.s340_393.legacy
 import types.ids.{Ids}
@@ -44,11 +43,13 @@ pub fn slot(ids: Ids, r: mut Reader, w: mut Writer, named: bool = true) ! Error 
     w.varint(try stack.varint())
     w.i8(try stack.i8())
     let start = stack.mark()
-    try skip(mut stack, Form.Named)
-    let end = stack.mark()
+    let end = start + stack.left()
     var copied = start
-    if let count = try lines_at(mut stack, start) {
-        stack.seek(count)
+    stack.seek(end)
+    // Most have no lore, and finding that out this way is one search.
+    let count = if stack.had_all(start, "Lore") { try lines_at(mut stack, start) } else { none }
+    if let at = count {
+        stack.seek(at)
         let lines = try stack.i32()
         stack.copy_since(start, mut w)
         for _ in 0..lines {
