@@ -84,6 +84,8 @@ pub struct Lift {
     all: Map<i64, Map<i32, i32>> = Map<i64, Map<i32, i32>>()
     // Whether the player flies as one in creative or spectator does.
     pub flies: bool = false
+    /// Whether they glide, which 1.8 is told of on its own (`s315_316.flight`).
+    pub glides: bool = false
     /// What else the newest game does to them that 1.8 doesn't.
     pub carried: Carried = Carried {}
     // Where the player is, how they came there, and what they steer.
@@ -246,8 +248,8 @@ impl Lift {
         // Who has been put there stands still.
         let put = before == none or gone.x.abs() > FAR or gone.y.abs() > FAR or gone.z.abs() > FAR
         if put { gone = Way {} }
-        self.carried.moved(at.y, gone.y, stands or self.flies or put)
-        if self.flies or not self.near(at) {
+        self.carried.moved(at.y, gone.y, stands or self.flies or self.glides or put)
+        if self.flies or self.glides or not self.near(at) {
             self.gone = Way {}
             return none
         }

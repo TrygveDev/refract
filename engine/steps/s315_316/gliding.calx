@@ -1,0 +1,199 @@
+/// The packets by which a player of 1.8 opens their elytra and glides (`wings`, `flight`).
+module steps.s315_316.gliding
+
+import nbt.tag.{Form, skip}
+import session.{Seen}
+import state.{Bound, Dir, State}
+import step.{Ctx, Handler, Quick, Table}
+import steps.s315_316.flight.{FASTEST, Way}
+import steps.s315_316.wings.{FLIES}
+import steps.s316_335.store.{Store}
+import wire.{Reader, Writer}
+
+/// The first protocol (1.9) with elytra.
+pub const BEFORE: i32 = 107
+
+/// The unit of a speed.
+const UNIT: f64 = 8000.0
+
+/// The `entity_action` of who opens their elytra. From who glides already the server takes it as the end of it (`ServerGamePacketListenerImpl.handlePlayerCommand`, 26.4.1 jar).
+const OPENS: i32 = 8
+
+/// Where a player's own window has what is on their chest, and window -2, which numbers the slots as they are stored.
+const CHEST: i32 = 6
+const STORED: i32 = 38
+
+/// Of a `position`: x, y and z are all added to what the client has.
+const ADDED: u8 = 7
+
+/// `v` for the client's player.
+pub fn speeds(ctx: mut Ctx<Store>, v: Way) {
+    var w = Writer.new()
+    w.varint(ctx.store.flight.player)
+    for part in [v.x, v.y, v.z] { w.i16(i16.wrap(i64.round(part.max(-FASTEST).min(FASTEST) * UNIT))) }
+    ctx.to_client("entity_velocity", w)
+}
+
+fn opens(ctx: mut Ctx<Store>) {
+    var w = Writer.new()
+    for n in [ctx.store.flight.player, OPENS, 0] { w.varint(n) }
+    ctx.to_server("entity_action", w)
+}
+
+// Tells the client whether its player may fly and does, if it goes by something else.
+fn settle(ctx: mut Ctx<Store>, always: bool = false) {
+    let glides = ctx.store.flight.glides
+    if not always and not ctx.store.wings.unsaid(glides) { return }
+    let (flags, fast, walks) = ctx.store.wings.told(glides)
+    var w = Writer.new()
+    w.u8(flags)
+    w.f32(fast)
+    w.f32(walks)
+    ctx.to_client("abilities", w)
+}
+
+/// The server says whether the client's player glides.
+pub fn says(store: mut Store, glides: bool) {
+    store.flight.says(glides)
+    store.wings.answered()
+}
+
+/// The client's player has so much air.
+pub fn breathes(ctx: mut Ctx<Store>, air: i32) { if ctx.store.flight.breathes(air) { opens(mut ctx) } }
+
+/// The client's player has made a move.
+pub fn guides(ctx: mut Ctx<Store>, to: Way?, stands: bool) {
+    let glides = ctx.store.flight.glides
+    ctx.store.wings.moved(to?.y, stands, glides)
+    settle(mut ctx)
+    let told = ctx.store.flight.guided(to, stands) else return
+    speeds(mut ctx, told.speed)
+    // A client answers one of the player's own window that wasn't accepted, whatever is open.
+    var asks = Writer.new()
+    asks.i8(0)
+    asks.i16(told.number)
+    asks.bool(false)
+    ctx.to_client("transaction", asks)
+}
+
+/// `abilities` of the server's.
+struct Allowed {}
+impl Handler<Store> for Allowed {
+    fn run(ctx: mut Ctx<Store>) ! Error {
+        if not ctx.store.wings.needed {
+            ctx.pass()
+            return
+        }
+        ctx.store.wings.allowed(try ctx.r.u8(), try ctx.r.f32(), try ctx.r.f32())
+        settle(mut ctx, always: true)
+    }
+}
+
+/// `abilities` of the client's: two presses of the jump key. The server hears of them only from who flies by its word.
+struct Pressed {}
+impl Handler<Store> for Pressed {
+    fn run(ctx: mut Ctx<Store>) ! Error {
+        if not ctx.store.wings.needed or ctx.store.wings.granted() {
+            ctx.pass()
+            return
+        }
+        let flies = (try ctx.r.u8()) & FLIES != 0
+        let glides = ctx.store.flight.glides
+        if ctx.store.wings.pressed(flies, glides) {
+            ctx.store.flight.asks()
+            opens(mut ctx)
+        }
+    }
+}
+
+/// The client's `transaction`: the server hears nothing of those it didn't ask for.
+struct Answers {}
+impl Handler<Store> for Answers {
+    fn run(ctx: mut Ctx<Store>) ! Error {
+        _ = try ctx.r.u8()
+        if ctx.store.flight.answered(try ctx.r.i16()) { return }
+        ctx.pass()
+    }
+}
+
+/// `position`: the server puts the player somewhere.
+struct Put {}
+impl Handler<Store> for Put {
+    fn run(ctx: mut Ctx<Store>) ! Error {
+        ctx.pass()
+        if not ctx.store.wings.needed { return }
+        try ctx.r.skip(32usize)
+        let flags = try ctx.r.u8()
+        if flags & ADDED != ADDED { ctx.store.flight.put(try ctx.r.varint()) }
+    }
+}
+
+// What the player has on their chest comes next.
+fn wears(store: mut Store, r: mut Reader) ! Error {
+    let id = i32(try r.i16())
+    var damage = 0
+    if id != -1 {
+        _ = try r.u8()
+        damage = i32(try r.i16())
+    }
+    store.wings.wears(id, damage)
+}
+
+/// `set_slot`, only looked at.
+struct Slot {}
+impl Quick<Store> for Slot {
+    fn see(store: mut Store, r: mut Reader, w: mut Writer) -> Seen ! Error {
+        if not store.wings.needed { return Seen.Full }
+        let window = try r.i8()
+        let slot = i32(try r.i16())
+        if (window == 0 and slot == CHEST) or (window == -2 and slot == STORED) { try wears(mut store, mut r) }
+        return Seen.Full
+    }
+}
+
+/// `window_items`, only looked at.
+struct Contents {}
+impl Quick<Store> for Contents {
+    fn see(store: mut Store, r: mut Reader, w: mut Writer) -> Seen ! Error {
+        if not store.wings.needed or (try r.u8()) != 0 or (try r.i16()) <= i16.wrap(CHEST) { return Seen.Full }
+        for _ in 0..CHEST {
+            if (try r.i16()) == -1 { continue }
+            try r.skip(3usize)
+            try skip(mut r, Form.Named)
+        }
+        try wears(mut store, mut r)
+        return Seen.Full
+    }
+}
+
+/// `update_health`: whether the player is too hungry to run.
+struct Health {}
+impl Handler<Store> for Health {
+    fn run(ctx: mut Ctx<Store>) ! Error {
+        ctx.pass()
+        _ = try ctx.r.f32()
+        ctx.store.wings.food = try ctx.r.varint()
+    }
+}
+
+/// `steer_vehicle`: the player rides.
+struct Steers {}
+impl Handler<Store> for Steers {
+    fn run(ctx: mut Ctx<Store>) ! Error {
+        ctx.pass()
+        ctx.store.wings.steers()
+    }
+}
+
+/// Declares what this needs to see.
+pub fn register(t: mut Table<Store>) {
+    let (down, play, cb, sb) = (Dir.Down, State.Play, Bound.Clientbound, Bound.Serverbound)
+    t.custom<Allowed>(down, play, cb, "abilities")
+    t.custom<Put>(down, play, cb, "position")
+    t.custom<Health>(down, play, cb, "update_health")
+    t.quick<Slot>(down, play, cb, "set_slot")
+    t.quick<Contents>(down, play, cb, "window_items")
+    t.custom<Pressed>(down, play, sb, "abilities")
+    t.custom<Answers>(down, play, sb, "transaction")
+    t.custom<Steers>(down, play, sb, "steer_vehicle")
+}

@@ -1,4 +1,9 @@
-/// How a player glides, and how a rocket pulls them, for a game that knows only the first (`rockets`).
+/// How a player glides, and how a rocket pulls them, for a game that knows only the first (`rockets`), and for 1.8, which knows neither (`wings`).
+///
+/// 1.8 is told a speed for each tick of the glide. The client's player does nothing by themselves meanwhile, so the speed is reckoned from the last one that was sent, and
+/// goes on for as long as an answer needs without knowing what came of it. What the client can meet is a wall. A `transaction` behind each speed shows which move
+/// was made with it. One that went less far than told ran against something, and the speed that way is gone, as in the newest game. One that went further or the other way
+/// was a blow, which the server gave the client by itself, and the glide goes on from there.
 module steps.s315_316.flight
 
 import std.math.{PI, cos, sin}
@@ -14,11 +19,30 @@ const REMEMBERED: i32 = 20
 /// More rockets than anyone has on them at a time.
 const MOST: usize = 16
 
+/// The fastest a packet can tell of, in blocks per tick.
+pub const FASTEST: f64 = 3.9
+
+/// A move is no further than this from the speed it was told unless something came in between. 1.8 takes a speed below 0.005 for none.
+const NEAR: f64 = 0.01
+
+/// So many speeds may be on their way. A client that answers none any more is told none.
+const WAITING: usize = 64
+
+/// The numbers of the `transaction`s, which nobody else has (`s340_393.bubbles`).
+const FIRST: i16 = -30900
+const LAST: i16 = -30000
+
 /// A place or a speed.
 pub struct Way {
     pub x: f64 = 0.0
     pub y: f64 = 0.0
     pub z: f64 = 0.0
+}
+
+/// A speed for the client, and the number of the `transaction` behind it.
+pub struct Told {
+    pub number: i16
+    pub speed: Way
 }
 
 /// The client's player: how they fly, and the rockets that carry them.
@@ -33,6 +57,20 @@ pub struct Flight {
     // The speed the client was sent last, and for how many moves it is still good.
     speed: Way = Way {}
     left: i32 = 0
+    // For 1.8: how far the last move went, and how far the one before the player asked to glide.
+    gone: Way = Way {}
+    asked: Way? = none
+    // The speeds on their way, the last one that is there since the last move, and the next number.
+    told: List<Told> = []
+    there: Way? = none
+    // How far the speeds since the last place that is known should have carried them, or none if a move had no speed. 1.8 keeps moves below 0.03 to itself.
+    due: Way? = none
+    next: i16 = FIRST
+    // The teleport the client hasn't confirmed yet.
+    held: i32? = none
+    // How much air the player had last, and whether the server was asked to end the glide.
+    air: i32 = 0
+    folds: bool = false
 }
 
 // How a player who glides with speed `v` moves in the next tick (`EntityLivingBase.moveEntityWithHeading`, 1.9.4 jar, and the same still in
@@ -127,6 +165,83 @@ impl Flight {
     pub fn carried(self) -> bool { return not self.rockets.is_empty() }
 }
 
+// What is left of `v` on one axis when a move told to go `had` went `gone`.
+fn after(v: f64, had: f64, gone: f64) -> f64 {
+    if (had - gone).abs() <= NEAR { return v }
+    return if gone * had >= 0.0 and gone.abs() < had.abs() { 0.0 } else { gone }
+}
+
+// For 1.8.
+impl Flight {
+    /// The player asks to glide. The client flies from here on, and so forgets how fast they fell.
+    pub fn asks(mut self) { self.asked = some(self.gone) }
+
+    /// The server says whether the player glides.
+    pub fn says(mut self, glides: bool) {
+        if glides and not self.glides { self.speed = self.asked ?? self.gone }
+        if not glides { self.folds = false }
+        self.glides = glides
+        self.asked = none
+    }
+
+    /// The player has so much air. Whether the server has to be asked to end the glide, as their head is under water: they swim there, which the client can do itself.
+    pub fn breathes(mut self, air: i32) -> bool {
+        let under = air < self.air
+        self.air = air
+        if not under or not self.glides or self.folds { return false }
+        self.folds = true
+        return true
+    }
+
+    /// The server puts the player somewhere, with the teleport `id`. They stand still there, and are told nothing until the client has confirmed it.
+    pub fn put(mut self, id: i32) {
+        self.held = some(id)
+        self.speed = Way {}
+    }
+
+    /// The client has confirmed the teleport `id`.
+    pub fn confirmed(mut self, id: i32) { if self.held == some(id) { self.held = none } }
+
+    /// The client gives back the `transaction` with `number`. Whether it is one of these.
+    pub fn answered(mut self, number: i16) -> bool {
+        let at = self.told.position(|t| t.number == number) else return false
+        self.there = some(self.told[at].speed)
+        for _ in 0usize..at + 1usize { _ = self.told.remove(0usize) }
+        return true
+    }
+
+    /// The player has come to `to`, or not moved, and stands on the ground or not. Returns the speed to go on with if they glide.
+    pub fn guided(mut self, to: Way?, stands: bool) -> Told? {
+        let from = self.at
+        self.gone = Way {}
+        if let place = to {
+            if let before = from { self.gone = Way { x: place.x - before.x, y: place.y - before.y, z: place.z - before.z } }
+            self.at = some(place)
+        }
+        if let was = self.due {
+            self.due = if let told = self.there { some(Way { x: was.x + told.x, y: was.y + told.y, z: was.z + told.z }) } else { none }
+        }
+        self.there = none
+        var had: Way? = none
+        if to != none {
+            had = self.due
+            self.due = some(Way {})
+        }
+        if not self.glides or stands or self.folds or self.held != none or self.told.len() >= WAITING { return none }
+        var v = self.speed
+        if let h = had { v = Way { x: after(v.x, h.x, self.gone.x), y: after(v.y, h.y, self.gone.y), z: after(v.z, h.z, self.gone.z) } }
+        v = glide(v, self.yaw, self.pitch)
+        let look = looks(self.yaw, self.pitch)
+        for _ in self.rockets { v = pull(v, look) }
+        let within = |part: f64| part.max(-FASTEST).min(FASTEST)
+        self.speed = Way { x: within(v.x), y: within(v.y), z: within(v.z) }
+        let told = Told { number: self.next, speed: self.speed }
+        self.next = if self.next == LAST { FIRST } else { i16.wrap(i32(self.next) + 1) }
+        self.told.push(told)
+        return some(told)
+    }
+}
+
 // A player who glides for three seconds and has a rocket on them for the first half, in a game that knows how a rocket
 // pulls, and in one that is told of it `late` ticks after each of its moves.
 @test
@@ -185,4 +300,136 @@ fn who_hits_a_wall_or_stands_is_pushed_no_further() {
     assert(again.x < 0.61 and again.z < 0.61)
     f.glides = false
     assert(f.moved(some(Way { x: 501.0, y: 90.0, z: 501.0 }), false) == none)
+}
+
+// A player who falls for `falls` ticks, opens their elytra, looks where `looks` says for each tick after it, and meets a wall in the south at `wall`. In the newest game, or in
+// 1.8, where an answer needs `late` ticks. Gives where they are after each tick of the glide.
+fn flies(late: usize?, falls: i32, turns: fn(i32) -> (f64, f64), ticks: i32, wall: f64 = 1e9) -> List<Way> {
+    var f = Flight { player: 7 }
+    var (at, v, out) = (Way { y: 200.0 }, Way { z: 0.2 }, List<Way>())
+    // What is on its way to the client.
+    var sent = List<Told?>()
+    for _ in 0usize..late ?? 0usize { sent.push(none) }
+    for tick in -falls..ticks {
+        if tick < 0 { v = Way { x: v.x * 0.91, y: (v.y - 0.08) * 0.98, z: v.z * 0.91 } } else if late == none {
+            let (yaw, pitch) = turns(tick)
+            v = glide(v, yaw, pitch)
+        }
+        if tick == 0 {
+            f.asks()
+            f.says(true)
+        }
+        if tick >= 0 and late != none {
+            if let told = sent.remove(0usize) {
+                assert(f.answered(told.number))
+                v = told.speed
+            }
+        }
+        let z = (at.z + v.z).min(wall)
+        if z == wall { v.z = z - at.z }
+        at = Way { x: at.x + v.x, y: at.y + v.y, z: z }
+        if tick >= 0 { out.push(at) }
+        if late != none {
+            if tick >= 0 {
+                let (yaw, pitch) = turns(tick + 1)
+                f.yaw = yaw
+                f.pitch = pitch
+            }
+            let told = f.guided(some(at), false)
+            assert((told != none) == (tick >= 0))
+            if tick >= 0 { sent.push(told) }
+            // 1.8 as it flies, without a word.
+            if z == wall { v.z = 0.0 }
+            if tick >= 0 { v = Way { x: v.x * 0.91, y: v.y * 0.6, z: v.z * 0.91 } }
+        } else if z == wall { v.z = 0.0 }
+    }
+    return out
+}
+
+fn between(a: Way, b: Way) -> f64 { return ((a.x - b.x) * (a.x - b.x) + (a.y - b.y) * (a.y - b.y) + (a.z - b.z) * (a.z - b.z)).sqrt() }
+
+@test
+fn who_is_told_of_the_glide_goes_the_same_way() {
+    let ahead = |_: i32| (0.0, 5.0)
+    let dives = |tick: i32| if tick < 40 { (0.0, 5.0) } else if tick < 60 { (0.0, 50.0) } else { (0.0, -20.0) }
+    for (turns, most) in [(ahead, 1.0), (dives, 7.0)] {
+        let goal = flies(none, 10, turns, 200)
+        for late in [1usize, 2, 4, 6] {
+            let way = flies(some(late), 10, turns, 200)
+            // They come there later, by the ticks an answer needs, and by about one block for each of these.
+            let off = between(way[199usize], goal[199usize - late])
+            assert(off < most + f64.nearest(late), "{late}: {off}, {way[199usize]} instead of {goal[199usize - late]}")
+        }
+    }
+}
+
+@test
+fn who_glides_against_a_wall_comes_down_along_it() {
+    let ahead = |_: i32| (0.0, 5.0)
+    for late in [1usize, 4, 12] {
+        let way = flies(some(late), 10, ahead, 120, wall: 20.0)
+        let goal = flies(none, 10, ahead, 120, wall: 20.0)
+        assert(way[119usize].z == 20.0 and goal[119usize].z == 20.0)
+        // Neither held up there nor thrown down.
+        assert((way[119usize].y - goal[119usize].y).abs() < 3.0 + 0.6 * f64.nearest(late), "{late}: {way[119usize].y} instead of {goal[119usize].y}")
+    }
+}
+
+@test
+fn a_move_too_small_to_be_told_is_no_wall() {
+    var f = Flight { player: 7 }
+    f.says(true)
+    var (y, known) = (90.0, 90.0)
+    var told = f.guided(some(Way { y: y }), false)!
+    for _ in 0..12 {
+        let before = told.speed.y
+        assert(f.answered(told.number))
+        y += before
+        let far = (y - known).abs() > 0.03
+        if far { known = y }
+        told = f.guided(if far { some(Way { y: y }) } else { none }, false)!
+        // Always a little faster down, looking straight ahead from a stand.
+        assert(told.speed.y < before, "{told.speed.y} after {before}")
+    }
+}
+
+@test
+fn a_blow_goes_on_in_the_glide() {
+    var f = Flight { player: 7 }
+    var y = 90.0
+    f.says(true)
+    // Four speeds are on their way, and the blow comes with the first of them.
+    var told = List<Told>()
+    for _ in 0..4 {
+        told.push(f.guided(some(Way { y: y }), false)!)
+        y -= 0.1
+    }
+    assert(f.answered(told[0].number))
+    let v = f.guided(some(Way { x: 0.4, y: y + 0.5, z: 0.0 }), false)!.speed
+    assert(v.x > 0.3 and v.y > 0.2, "{v}")
+}
+
+@test
+fn a_teleport_water_and_a_silent_client_end_what_is_told() {
+    var f = Flight { player: 7 }
+    let at = |y: f64| some(Way { y: y })
+    f.says(true)
+    assert(f.guided(at(90.0), false) != none and f.guided(at(90.0), true) == none)
+    // Put somewhere: nothing until the client is there, and from there without a speed.
+    f.put(3)
+    assert(f.guided(at(89.0), false) == none)
+    f.confirmed(2)
+    assert(f.guided(at(89.0), false) == none)
+    f.confirmed(3)
+    let v = f.guided(at(50.0), false)!.speed
+    assert(v.y > -0.1 and v.z.abs() < 0.01, "{v}")
+    // Under water the server is asked once to end it.
+    assert(not f.breathes(300) and f.breathes(299) and not f.breathes(298))
+    assert(f.guided(at(49.0), false) == none)
+    f.says(false)
+    f.says(true)
+    assert(not f.breathes(300))
+    var n = 0
+    for _ in 0..200 { if f.guided(at(49.0), false) != none { n += 1 } }
+    assert(n == 62, "{n}")
 }

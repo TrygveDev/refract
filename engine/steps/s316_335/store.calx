@@ -4,6 +4,7 @@ module steps.s316_335.store
 
 import mappings.lookup.{IdMap, Registry, load}
 import steps.s315_316.flight.{Flight}
+import steps.s315_316.wings.{Wings}
 import types.ids.{Ids}
 import types.window.{ShownAs}
 
@@ -38,6 +39,8 @@ pub struct Store {
     pub mount: ShownAs
     /// How the player flies, which only the step from 316 keeps (`rockets`).
     pub flight: Flight
+    /// Whether a player of 1.8 may open their elytra (`gliding`).
+    pub wings: Wings
 }
 
 fn set_block(ids: mut Ids, id: i32, block: i32, damage: i32, map_item: bool = true) {
@@ -71,7 +74,7 @@ pub fn make(hi: i32, lo: i32) -> Store {
         ids.maps.value.entities.set(102, 92)
         ids.maps.value.entities.set(30, 30)
     }
-    return Store { ids: ids, objects: load().table(hi, lo, Registry.ObjectType)!, sky: true, enchanting: -1, table: -1, made_by_hand: [], made_at_table: [], tracked: Map<i32, Entity>(), mount: ShownAs.new(), flight: Flight {} }
+    return Store { ids: ids, objects: load().table(hi, lo, Registry.ObjectType)!, sky: true, enchanting: -1, table: -1, made_by_hand: [], made_at_table: [], tracked: Map<i32, Entity>(), mount: ShownAs.new(), flight: Flight {}, wings: Wings {} }
 }
 
 @test

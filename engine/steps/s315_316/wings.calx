@@ -1,0 +1,236 @@
+/// How a player of 1.8, whose game has no elytra, opens the ones they wear.
+///
+/// The newest game begins to glide when the jump key goes down in the air, and says so. 1.8 says nothing of that key. But who may fly, as in creative, begins and ends it by
+/// pressing it twice within seven ticks, and that the client does tell. So whoever wears elytra may fly here, with a speed of 0. The two presses open the elytra. While
+/// they glide the client flies: neither its weight nor its keys move the player then, and what does is told by `flight`.
+///
+/// Who swims or climbs presses the key as well, and would hang in the water until the server has said no. So nobody may fly whose way isn't that of
+/// somebody who stands, jumps or falls. Nor may who stands there hungry, as 1.8 lets everybody run who may fly.
+///
+/// Whoever may fly by the server's word, as in creative, does so and opens no elytra.
+module steps.s315_316.wings
+
+/// Of `abilities`: who flies, and who may.
+pub const FLIES: u8 = 2
+pub const MAY: u8 = 4
+
+/// Elytra, and the damage from which on they carry nobody (`ItemElytra.isBroken`, 1.9.4 jar).
+const ELYTRA: i32 = 443
+const BROKEN: i32 = 431
+
+/// Who has no more food than this can't run.
+const HUNGRY: i32 = 6
+
+/// The weight of a player, what the air leaves of a speed, and how far a move can be from that of somebody who falls, since the client doesn't tell of a move it finds too small.
+const WEIGHT: f64 = 0.08
+const AIR: f64 = 0.98
+const NEAR: f64 = 0.035
+
+/// After so many moves in a row that are none of a fall the player swims or climbs, and so many are counted at most.
+const ODD: i32 = 4
+const ODDEST: i32 = 6
+
+/// For how many moves the server's answer is waited for, and how long somebody is taken to ride after the client steered.
+const WAITS: i32 = 10
+const RIDES: i32 = 3
+
+/// What the client's player wears and may do.
+pub struct Wings {
+    /// Whether the client's game has no elytra.
+    pub needed: bool = false
+    /// Whether the player wears some that still carry them.
+    pub worn: bool = false
+    pub food: i32 = 20
+    // What the server said last: whether the player may fly and does, and the speeds.
+    flags: u8 = 0
+    fast: f32 = 0.05
+    walks: f32 = 0.1
+    // What the client goes by.
+    may: bool = false
+    flies: bool = false
+    // For how many moves more the server may still say yes.
+    asked: i32 = 0
+    // The height the player was at, how far they came down or up with the last move, whether they stood after it, and how many moves in a row were none of a fall.
+    height: f64? = none
+    rise: f64 = 0.0
+    stands: bool = false
+    odd: i32 = 0
+    rides: i32 = 0
+}
+
+impl Wings {
+    /// The player is in another world, where the client begins anew.
+    pub fn elsewhere(mut self) {
+        self.may = false
+        self.flies = false
+        self.asked = 0
+        self.height = none
+    }
+
+    /// The player has the item `id` with so much `damage` on their chest.
+    pub fn wears(mut self, id: i32, damage: i32) { self.worn = id == ELYTRA and damage < BROKEN }
+
+    /// Whether the server itself lets the player fly.
+    pub fn granted(self) -> bool { return self.flags & MAY != 0 }
+
+    /// The server's `abilities`.
+    pub fn allowed(mut self, flags: u8, fast: f32, walks: f32) {
+        self.flags = flags
+        self.fast = fast
+        self.walks = walks
+    }
+
+    /// The client says that it flies now, or no longer. Whether the server is to be asked to open the elytra.
+    pub fn pressed(mut self, flies: bool, glides: bool) -> bool {
+        self.flies = flies
+        if not flies or glides or not self.worn or self.stands { return false }
+        self.asked = WAITS
+        return true
+    }
+
+    /// The server has said whether the player glides.
+    pub fn answered(mut self) { self.asked = 0 }
+
+    pub fn steers(mut self) { self.rides = RIDES }
+
+    /// The player has come to the height `to`, or not moved, and stands on the ground or not.
+    pub fn moved(mut self, to: f64?, stands: bool, glides: bool) {
+        let from = self.height ?? (to ?? 0.0)
+        let rise = (to ?? from) - from
+        if to != none { self.height = to }
+        let falls = stands or self.stands or (rise - (self.rise - WEIGHT) * AIR).abs() < NEAR
+        self.odd = if stands or glides { 0 } else if falls { (self.odd - 1).max(0) } else { (self.odd + 1).min(ODDEST) }
+        self.rise = rise
+        self.stands = stands
+        if self.asked > 0 { self.asked -= 1 }
+        if self.rides > 0 { self.rides -= 1 }
+    }
+
+    // Whether the client's player is to be allowed to fly, and is to do it.
+    fn wants(self, glides: bool) -> (bool, bool) {
+        let flies = (glides or self.asked > 0) and not self.stands
+        let may = self.worn and self.rides == 0 and self.odd < ODD and (not self.stands or self.food > HUNGRY)
+        return (flies or may, flies)
+    }
+
+    /// Whether the client goes by something else than it should.
+    pub fn unsaid(self, glides: bool) -> bool {
+        if self.granted() { return false }
+        let (may, flies) = self.wants(glides)
+        return may != self.may or flies != self.flies
+    }
+
+    /// The `abilities` the client is to have: the flags and the two speeds.
+    pub fn told(mut self, glides: bool) -> (u8, f32, f32) {
+        if self.granted() {
+            self.may = true
+            self.flies = self.flags & FLIES != 0
+            return (self.flags, self.fast, self.walks)
+        }
+        let (may, flies) = self.wants(glides)
+        self.may = may
+        self.flies = flies
+        return (self.flags | (if may { MAY } else { 0u8 }) | (if flies { FLIES } else { 0u8 }), if may { 0.0 } else { self.fast }, self.walks)
+    }
+}
+
+// Has the player go by each of `rises`, and gives for each move whether the client may fly after it.
+fn goes(w: mut Wings, rises: List<f64>) -> List<bool> {
+    var (y, out) = (w.height ?? 64.0, List<bool>())
+    for rise in rises {
+        y += rise
+        w.moved(if rise.abs() < 0.03 { none } else { some(y) }, false, false)
+        if w.unsaid(false) { _ = w.told(false) }
+        out.push(w.may)
+    }
+    return out
+}
+
+fn standing() -> Wings {
+    var w = Wings { needed: true, worn: true }
+    w.moved(some(64.0), true, false)
+    _ = w.told(false)
+    return w
+}
+
+@test
+fn who_stands_jumps_or_falls_may_open_them() {
+    var w = standing()
+    assert(w.may and not w.flies)
+    var (v, rises) = (0.42, List<f64>())
+    for _ in 0..60 {
+        rises.push(v)
+        v = (v - WEIGHT) * AIR
+    }
+    assert(not goes(mut w, rises).contains(false))
+}
+
+@test
+fn who_swims_or_climbs_may_not() {
+    // Up a ladder, down one, up in water, sinking in it, and hanging on.
+    for by in [0.1176, -0.15, 0.1, -0.1, 0.0] {
+        var w = standing()
+        var rises = List<f64>()
+        for _ in 0..20 { rises.push(by) }
+        let after = goes(mut w, rises)
+        assert(after[0] and not after[7] and not after[19], "{by}: {after}")
+        // They fall again.
+        var (v, on) = (0.0, List<f64>())
+        for _ in 0..10 {
+            v = (v - WEIGHT) * AIR
+            on.push(v)
+        }
+        assert(goes(mut w, on)[9], "{by}")
+    }
+}
+
+@test
+fn two_presses_open_them_and_the_ground_folds_them() {
+    var w = standing()
+    // On the ground the client flies at once, and is told not to.
+    assert(not w.pressed(true, false) and w.unsaid(false) and w.told(false) == (4, 0.0, 0.1))
+    w.moved(some(64.4), false, false)
+    assert(w.pressed(true, false) and not w.unsaid(false))
+    // The server says yes.
+    w.answered()
+    assert(not w.unsaid(true))
+    // Two more presses don't fold them, and nobody is asked again.
+    assert(not w.pressed(false, true) and w.unsaid(true) and w.told(true) == (6, 0.0, 0.1))
+    // The client lands and stops by itself, before the server has seen it.
+    w.moved(some(64.0), true, true)
+    _ = w.pressed(false, true)
+    assert(not w.unsaid(true) and not w.unsaid(false))
+}
+
+@test
+fn who_is_refused_or_never_answered_falls_on() {
+    var w = standing()
+    w.moved(some(64.4), false, false)
+    assert(w.pressed(true, false))
+    w.answered()
+    assert(w.unsaid(false) and w.told(false) == (4, 0.0, 0.1))
+    assert(w.pressed(true, false))
+    for _ in 0..WAITS {
+        assert(not w.unsaid(false))
+        w.moved(some(64.4), false, false)
+    }
+    assert(w.unsaid(false))
+}
+
+@test
+fn nobody_may_fly_without_them_or_hungry_or_in_the_saddle() {
+    var w = standing()
+    w.wears(ELYTRA, BROKEN)
+    assert(w.told(false) == (0, 0.05, 0.1))
+    w.wears(ELYTRA, 5)
+    w.food = HUNGRY
+    assert(w.told(false) == (0, 0.05, 0.1))
+    // In the air it does no harm.
+    w.moved(some(64.4), false, false)
+    assert(w.told(false) == (4, 0.0, 0.1))
+    w.steers()
+    assert(w.told(false) == (0, 0.05, 0.1))
+    // In creative the server's word counts.
+    w.allowed(13, 0.05, 0.1)
+    assert(w.granted() and not w.unsaid(false) and w.told(false) == (13, 0.05, 0.1))
+}

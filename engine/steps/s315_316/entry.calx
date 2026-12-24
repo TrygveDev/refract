@@ -6,6 +6,7 @@ import gen.packets.{packet_names}
 import state.{Bound, Dir, State}
 import step.{Ctx, Handler, Step, expect_complete}
 import steps.s316_335.entry.{common}
+import steps.s315_316.gliding
 import steps.s315_316.rockets
 import steps.s316_335.store.{Store, make}
 
@@ -44,6 +45,7 @@ pub fn step() -> Step {
     t.custom<Open>(Dir.Down, State.Play, Bound.Clientbound, "open_window")
     t.rewrite<Property>(Dir.Down, State.Play, Bound.Clientbound, "craft_progress_bar")
     rockets.register(mut t)
+    gliding.register(mut t)
     return t.build(fresh)
 }
 

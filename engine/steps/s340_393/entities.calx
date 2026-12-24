@@ -216,12 +216,16 @@ impl Handler<Store> for ObjectSpawn {
     }
 }
 
-// How much air the client's own player has, if that is among the first two entries: the flags and the air.
+/// Of an entity's flags: it glides.
+const GLIDES: u8 = 128
+
+// Whether the client's own player glides and how much air they have, if that is among the first two entries: the flags and the air.
 fn breath(ctx: mut Ctx<Store>) ! Error {
     var r = ctx.r.copy()
     var index = try r.u8()
     if index == 0 {
-        try r.skip(2usize)
+        try r.skip(1usize)
+        ctx.store.lift.glides = (try r.u8()) & GLIDES != 0
         index = try r.u8()
     }
     if index != 1 { return }

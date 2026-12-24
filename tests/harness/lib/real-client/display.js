@@ -108,6 +108,8 @@ export async function startDisplay ({ width, height, dir, number = 99 }) {
     keyUp: (name) => { tool('xdotool', ['keyup', name]) },
     type: (text) => { tool('xdotool', ['type', '--delay', '40', '--', text]) },
     pointer: (x, y) => { tool('xdotool', ['mousemove', String(Math.round(x)), String(Math.round(y))]) },
+    /** So many pixels to the right and down from where the pointer is. */
+    moves: (x, y) => { tool('xdotool', ['mousemove_relative', '--', String(x), String(y)]) },
     buttonDown: (button) => { tool('xdotool', ['mousedown', String(button)]) },
     buttonUp: (button) => { tool('xdotool', ['mouseup', String(button)]) },
     // From the window manager's own list. Only the client opens windows here, and a search by name
