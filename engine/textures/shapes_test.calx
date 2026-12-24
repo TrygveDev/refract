@@ -1,9 +1,10 @@
 /// The boxes of a made-up mob, whose class is put together here byte by byte: nothing in the repository is Mojang's.
 module textures.shapes_test
 
+import std.java.math.{sin}
 import textures.classes.{Class}
 import textures.shapes.{Shape, animation, shape}
-import textures.walks.{What, pace}
+import textures.walks.{POINTS, What, dangling, looks, pace}
 import wire.{Writer}
 
 const GEOM: str = "net/minecraft/client/model/geom/"
@@ -63,6 +64,12 @@ impl Written {
         let both = self.pair(12, named, told)
         let whole = self.pair(tag, of, both)
         self.op(code, whole)
+    }
+
+    // What the model is told of the mob.
+    fn state(mut self, what: String) {
+        self.code.u8(43)
+        self.member(180, 9, "test/State", what, "F")
     }
 
     fn number(mut self, n: f32) {
@@ -252,12 +259,55 @@ fn a_walk_is_as_its_class_says() ! String {
 @test
 fn a_model_says_how_fast_it_walks() ! String {
     var c = Written { constants: Writer.new(), code: Writer.new() }
-    c.number(7.0)
-    c.number(9.5)
+    c.state("walkAnimationPos")
+    c.state("walkAnimationSpeed")
     c.code.u8(13)
     c.number(2.5)
     c.member(182, 10, "{MOVES}KeyframeAnimation", "applyWalk", "(FFFF)V")
     c.code.u8(177)
-    assert((try pace([try Class.read(a_mob("")), try Class.read(c.into_method("setupAnim"))])) == (2.0f32, 2.5f32))
+    let its = try pace([try Class.read(a_mob("")), try Class.read(c.into_method("setupAnim"))])
+    assert(its.faster == 2.0 and its.gain == 2.5 and its.rest == 0.0 and its.legs == 1.0 and its.clock == 0.0)
     if let ok(_) = pace([try Class.read(a_mob(""))]) { panic("it has no walk") }
+}
+
+// One that swims goes on while it stands, at a tenth of a second for a tick, and one that hovers only knows the clock.
+@test
+fn a_model_may_move_by_the_clock() ! String {
+    var c = Written { constants: Writer.new(), code: Writer.new() }
+    c.state("walkAnimationPos")
+    c.state("ageInTicks")
+    c.number(10.0)
+    c.code.u8(110)
+    c.code.u8(98)
+    c.state("walkAnimationSpeed")
+    c.number(0.25)
+    c.code.u8(98)
+    c.code.u8(13)
+    c.number(3.0)
+    c.member(182, 10, "{MOVES}KeyframeAnimation", "applyWalk", "(FFFF)V")
+    c.code.u8(177)
+    let swims = try pace([try Class.read(c.into_method("setupAnim"))])
+    assert(swims.faster == 2.0 and swims.gain == 3.0 and swims.rest == 0.25 and swims.legs == 1.0 and is_a_tenth(swims.clock), "{swims.clock}")
+    var h = Written { constants: Writer.new(), code: Writer.new() }
+    h.state("idle")
+    h.state("ageInTicks")
+    h.member(182, 10, "{MOVES}KeyframeAnimation", "apply", "(L;F)V")
+    h.code.u8(177)
+    let class = try Class.read(h.into_method("setupAnim"))
+    let hovers = try pace([class.copy()])
+    assert(hovers.rest == 1.0 and hovers.legs == 0.0 and hovers.clock == 1.0 and not try looks([class]))
+    var l = Written { constants: Writer.new(), code: Writer.new() }
+    l.state("yRot")
+    l.code.u8(177)
+    assert(try looks([try Class.read(a_mob("")), try Class.read(l.into_method("setupAnim"))]))
+}
+
+fn is_a_tenth(n: f64) -> bool { return (n - 0.1).abs() < 0.000001 }
+
+@test
+fn tentacles_dangle_one_after_the_other() {
+    let walk = dangling(["body", "tentacle0", "tentacle1"])
+    assert(walk.bones.map(|b| b.len()) == [0usize, 0, POINTS, POINTS] and walk.clock == 1.0)
+    for i in 0usize..2 { assert((walk.at(2 + i, 0.25)![0] - (0.2 * sin(1.5707963267948966 + f64.nearest(i)) + 0.4)).abs() < 0.0001) }
+    assert(dangling(["body", "head"]).round == 0.0)
 }
