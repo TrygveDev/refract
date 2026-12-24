@@ -161,8 +161,8 @@ out. All *read in the client's files* unless it says otherwise.
 - **What an older game still doesn't see of the world**: the purple line from where an enderman, a shulker, a dragon egg or a player who ate a chorus fruit was to where they went, up to 26.2: 26.3 draws it for an event of its
   own. The cloud at the place an enderman or a player left is there, because the server still sends the older word for that too; copper that is scraped or waxed up to 1.16.5, dust under a mace up to 1.20.4, and flames of a trial spawner. Their sounds are there.
   *Read in code.* Start: `LEFT` in `tests/harness/lib/world-events.js`, and `engine/world_events.calx`.
-- **What the pack's sounds don't reach yet**: what a player digs and steps on, and from 1.9 on what they place, which a game plays by itself; copper that a player scrapes or waxes up to 1.16.5, which only others hear; what a mob does and the server only says by a number
-  (`entity_status`: an evoker's fangs, a totem up to 1.10.2, an armadillo that peeks), sounds that follow an entity up to 1.19.2, and players on 1.20.2 and older on a server with a pack of its own, whose one pack has no sounds.
+- **What the pack's sounds don't reach yet**: what a player digs and steps on, and from 1.9 on what they place, which a game plays by itself; copper that a player scrapes or waxes up to 1.16.5, which only others hear; what a mob does that the server only says by a number or not at all
+  (`engine/voices.calx` plays it, but the pack only has a copper golem's head and a breeze so far, not an evoker's fangs, a totem up to 1.10.2, an armadillo that peeks, a phantom's wings or a warden's heart), and players on 1.20.2 and older on a server with a pack of its own, whose one pack has no sounds.
   *Read in code.* Start: `engine/types/sound.calx`, and `engine/textures/joining.calx` for the last.
 - **Coordinates completed in a command are 64 too high** on 1.13 to 1.16.5. *Read in code.* It waits for command completion in Calcite.
 
@@ -186,10 +186,6 @@ out. All *read in the client's files* unless it says otherwise.
   ends that player's connection, and they come back. The eight whose report was kept were all chunks, of 27 to 37 KB, to players on 1.16.5, 1.20.1, 1.21.1 and 1.21.8,
   and took 25 to 53 ms on the processor. The work doesn't explain it: a chunk in flight takes at most 74,000 loop turns, and a million is 0.5 to 1.7 ms
   ([how](TESTING.md#the-slowest-call)). What holds such a call up isn't known.
-- **Making the texture packs goes over its 10 ms now and then**, *suspected* to be a slow moment of the machine, and not shown. Calcite then drops that step, Refract takes it again, and the packs come a
-  second or two later. In one night (run 51240426147) it was once each in the visits of 1.13.2 (10.2 ms), 1.15.2 (10.3) and 1.21.3 (13.2 on the processor), 3 of 52, three seconds after the start with nobody on. The night before
-  (run 51232380070) had 0 of 52. It was also seen in runs 51212256404 (10.7 ms) and 51232779934 (12.8), before the late packs and the Calcite they need. Against that stand 24,000 steps on GitHub's machines, some with every processor
-  busy, of 1.35 ms at most (run 51243531578). Nobody has caught the step it is.
 
 ### Tools and tests
 

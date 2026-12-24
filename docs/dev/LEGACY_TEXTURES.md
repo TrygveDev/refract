@@ -311,6 +311,13 @@ What that costs a player:
 | In creative | The game moves items by itself there. What went to or from the hand gets its form when the inventory is closed |
 | The recipe book of 1.12 to 1.13.2 | It counts what the game sees, so newer planks and the like in the inventory don't light up a recipe. Clicking it works all the same |
 
+**Why a block isn't itself in the hand until the player begins to build.** Then only the first block of a row would come a round trip late, and the hand would change once.
+But the first block is often the one that can't be late. Who jumps to put a block under themselves is more than a block high for five ticks, from
+the third to the eighth (0.42 up, less 0.08 and 2 % each tick). With 100 ms of delay each way the server's block is there four to five ticks after the click, so only a click in the very first of them
+would do, and after any later one the player falls into the block. Changing to the stand-in at the jump comes too late in the same way, for the server hears of the jump
+a tick after it and its answer takes those four to five ticks too. Changing before that, for everyone who stands at an edge or sneaks, makes the block in the hand change its picture
+again and again while the player only walks about. So it stays its stand-in. This was worked out and not played.
+
 A game goes through all the lines of a model each time it draws the item. So these aren't all on one: the diamond pickaxe, axe, shovel and hoe
 have a share each (`SHARES`), some 130 to 160. Items without a stand-in in the hand go as a stone sword, or those that stack as a diamond or an iron
 sword (`STACKS`), some 120 to 150 as each.
@@ -398,8 +405,8 @@ install something, which is what Refract is there to avoid.
 | Fetched on the first start | 2.1 MB in eleven parts, out of a client of 42.6 MB |
 | On the server's disk | 54 MB, every version's pack, and 1.9 MB in the pieces they are made of |
 | In the plugin | 4.4 MB before the file is packed: the recipe for the packs and the table of what to send as what |
-| From the server's start to finished packs | 2.3 s on GitHub's machines, some fifty ticks, and 2.8 s with eight times as many programs running as the machine has cores (run 51060302527). Since 1.9 to 1.13.2 have the newer blocks and food too it is some seventy ticks, 3 to 4 s in run 51193965111. The models of displays over stand-ins made it 88, smaller steps 117, the models for armor stands 138, and those of 1.9 to 1.13.2 and of whole fences 185. With the recipe that has everything worked out it is 115 (counted in `making.calx`, not measured on a server). It was 18 s up to 0.2.0. Starting and joining don't wait |
-| What a step of making them takes on the tick | 2 ms at most by [the count](#in-small-steps), of the 10 ms Calcite gives a plugin. After five faults in a minute Calcite turns a plugin off, and [a step that is lost](#how-it-works) is taken again in smaller ones |
+| From the server's start to finished packs | 2.3 s on GitHub's machines, some fifty ticks, and 2.8 s with eight times as many programs running as the machine has cores (run 51060302527). Since 1.9 to 1.13.2 have the newer blocks and food too it is some seventy ticks, 3 to 4 s in run 51193965111. The models of displays over stand-ins made it 88, smaller steps 117, the models for armor stands 138, and those of 1.9 to 1.13.2 and of whole fences 185. With the recipe that has everything worked out it is 134, 6.7 s (counted in `making.calx`, not measured on a server). It was 18 s up to 0.2.0. Starting and joining don't wait |
+| What a step of making them takes on the tick | 1.7 ms at most on twelve of GitHub's machines ([each kind of step](#in-small-steps)), of the 10 ms Calcite gives a plugin. After five faults in a minute Calcite turns a plugin off, and [a step that is lost](#how-it-works) is taken again in smaller ones |
 | Looking into a server's own pack, on 1.20.4 and 1.21.1 (`own-pack.js`, run 51072477745) | 0.7 seconds after the player joined for a pack with 100 to 2,000 files, 1 second with 10,000 and 2 with 40,000. The longest call took 4.4 ms. In one call, as it was before, it took 5.2 to 6.6 ms with up to 10,000 files, and with 40,000 it was dropped and the player waited 30 seconds for nothing (run 51068821391) |
 | Making one pack of the server's own and ours, on 1.8.9, 1.12.2, 1.13.2, 1.16.5 and 1.20.1 (`own-pack.js`, runs 51073023857, 51073682085, 51075857844 and 51081175096) | 0.9 to 1.3 seconds after the first player joined for a small pack, 5 to 6 seconds for 7.5 to 10 MB with 30,000 to 40,000 files. The longest call took 4.3 ms, and 5.3 on 1.13.2. Since 1.9 to 1.13.2 have nearly every newer item in its own look it is 6.2 to 6.9 ms there and as before on the others (run 51197459529), at a join on a server without a pack of its own too: when the client says it has the pack, the first of what was held for it goes out in the same call, the stonecutter's recipes with it. A player's packet may take 20 |
 | Handing it out, on a server with players on 1.16.5, 1.20.1 or 1.8.9 (`joined-load.js`, runs 51076634910, 51079443914 and 51205492553) | A pack of 1 MB is made in 0.7 seconds, 10 MB in 2.4, 25 in 5.3 and 50 in 10. Of 48 players who fetch it at once from the server's own port all get it, the last after 0.8, 5.9, 14 and 29 seconds, because Calcite sends 80 MiB a second at most, to all together. Meanwhile the ticks take as long as before and somebody else joins in the same 0.4 seconds. The server has 118 MB of memory in use before anybody has joined and 168 with all of that going on, with 50 MB as with 10 |
@@ -515,7 +522,7 @@ of asynchronous steps, one a call, because a call has 10 ms and keeps nothing in
    the server stops while they are made, the next start sees it by what is left beside them, and makes them all again.
 
 Calcite does what a call asks for one after the other, and hands over the answers at the next tick. So a step asks for everything at once, to add to the packs and to read
-what the next step needs, and each step takes one tick. All packs take 115 steps, six seconds. It was 185 in 0.3.0, and 368 up to 0.2.0, which is where the 18 seconds came from.
+what the next step needs, and each step takes one tick. All packs take 134 steps, seven seconds. It was 185 in 0.3.0, and 368 up to 0.2.0, which is where the 18 seconds came from.
 
 Whatever can't be mended ends the chain with one line in the log, and the next start begins again. That
 includes a server that ignores the `Range` and answers 200 with the whole file: it is not read. A fetch that gets no answer, or a 429 or 5xx, is tried
@@ -815,11 +822,19 @@ from the pieces, and no step of any of them opens a finished pack.
 
 **What each step costs** is counted, not timed, because a clock says something else on each machine and each time (`tools/textures/steps.calx`). It plays every step for every version, with a pack of the server's own of 20 files and one of 40,000, and counts
 turns of loops and bytes. 100,000 turns count as a millisecond, and so does a megabyte, with 0.3 for the call itself. That is what they take at most on the older of GitHub's processors (an EPYC 7763). `packs.yml` fails when a step comes to more than 3 ms by that.
-The kinds of step that take longest, timed on twelve of GitHub's machines:
+The kinds of step that take longest, each version's dearest timed twice on twelve of GitHub's machines (run 51565475786):
 
-TIMED
+| Step | Counted, ms | Middle | Most |
+|---|---|---|---|
+| Making the packs: change files (`CHANGING`) | 1.8 | 1.1 | 1.7 |
+| Joining: go through the list of the server's own pack (`LIST_FETCHED`) | 1.9 | 0.4 | 1.0 |
+| Looking: the same (`FETCHED`) | 1.6 | 0.6 | 0.8 |
+| Joining: add Refract's files (`OURS`) | 1.3 | 0.2 | 0.7 |
+| Joining: the end of the list (`LAST`) | 1.3 | 0.2 | 0.7 |
+| Making the packs: add files (`PACKING`) | 1.6 | 0.4 | 0.5 |
+| Making one with sounds, the dearest of its steps | 1.8 | 0.2 | 0.4 |
 
-One run of 24 took three times as long for a step as all the others, on a machine with nothing else to do. Mojang's own game beside the server does the same. That is why a step has room for 1 ms (`ROOM` in `recipe.calx`) and not for five.
+With steps three times as large, one run of 24 took 6.5 ms for a step that took the others 2.2, on a machine with nothing else to do. Mojang's own game beside the server does the same. That is why a step has room for 1 ms (`ROOM` in `recipe.calx`) and not for five.
 
 **For whoever puts more into the packs:**
 

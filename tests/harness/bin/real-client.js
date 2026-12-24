@@ -6,6 +6,7 @@ import os from 'node:os'
 import path from 'node:path'
 import { cli, need, run } from '../lib/cli.js'
 import { translationFaults, leftCleanly } from '../lib/e2e.js'
+import { NEWEST } from '../lib/entity-table.js'
 import { visit } from '../lib/pack-visitor.js'
 import { portsFor } from '../lib/ports.js'
 import { toProtocol } from '../lib/versions.js'
@@ -18,6 +19,7 @@ import { asksWhatIsHeard, earsFor, recordingsOf, soundLines } from '../lib/real-
 import { connects, errors, inScene, inWords, newTroubles, rawKeys, troubles, withoutLateItems, withoutSoundEngine, withoutUnread } from '../lib/real-client/logs.js'
 import { install } from '../lib/real-client/mojang.js'
 import { ANSWERS, BY_CHAT, JOINED, OFFERED_LATE, OWN_SENT, READY, SAYS_IT_FAILED, SOUNDS_MADE, THINKS_MS, answerPack, expected, itemsOf, newerSounds, ownPack, putInByHand, serveOwn } from '../lib/real-client/packs.js'
+import { another } from '../lib/real-client/other.js'
 import { onlineChat, startAccount, takesAccount, takesChatKey } from '../lib/real-client/account.js'
 import { fromMiddle, loading, makePlayer, meanOf } from '../lib/real-client/player.js'
 import { SCENARIOS, sceneFrom } from '../lib/real-client/scenarios.js'
@@ -266,6 +268,7 @@ async function session ({ installed, version, kind, options = {}, scenarios, out
     // Without a record there is nothing to wait for.
     player = makePlayer({ client, server, display, shotsDir, report, log, question, lost: gaveUp, fits: asDrawn(recorded, shotsDir) })
     player.ears = ears
+    player.other = another(name => visit({ port, protocol: kind === 'calcite' ? NEWEST : toProtocol(version), name }))
     const seesList = async () => {
       // The game takes the server's pack off first, and says when it has read its own things again. The loading screen goes
       // away slowly then and takes no clicks. Several games on one machine take longer to get there.
@@ -386,6 +389,7 @@ async function session ({ installed, version, kind, options = {}, scenarios, out
     if (display) fs.writeFileSync(path.join(out, 'windows.txt'), display.tree())
   } finally {
     turn?.over()
+    await player?.other.quit().catch(e => log(`the other player: ${e.message}`))
     stage('the game, until it has quit')
     if (client) {
       // A game that is closed while it still takes the pack off says that it can't read its own files.
