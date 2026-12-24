@@ -12,6 +12,7 @@ import steps.s754_755.shift.{remember}
 import steps.s754_755.window.{Kept, Painting, Thing, key}
 import steps.s754_755.world
 import types.map_colors.{copy_colors}
+import types.stats
 import types.substitute.{note}
 import types.v116
 import types.v117.{slot}
@@ -27,13 +28,6 @@ const MAX_COMPONENT: i32 = 262144
 /// jukebox starts a record) the record's item (`LevelRenderer.levelEvent`, both clients).
 const EVENT_BREAK: i32 = 2001
 const EVENT_RECORD: i32 = 1010
-
-/// The `stat_type` registry, the same in both (registry reports).
-const STAT_MINED: i32 = 0
-const STAT_DROPPED: i32 = 5
-const STAT_KILLED: i32 = 6
-const STAT_KILLED_BY: i32 = 7
-const STAT_CUSTOM: i32 = 8
 
 /// The shulker's attach position in 1.16.5 (`Shulker.DATA_ATTACH_POS_ID`): an optional block
 /// position, serializer 10.
@@ -861,23 +855,6 @@ impl Handler<Store> for BlockAction {
     }
 }
 
-// Whether `id` maps down to something 1.16.5 has as itself, not a stand-in: up again it comes
-// back.
-fn own_block(store: Store, id: i32) -> i32? ! Error {
-    let to = try store.down.block(id)
-    return if (try store.up.block(to)) == id { some(to) } else { none }
-}
-
-fn own_item(store: Store, id: i32) -> i32? ! Error {
-    let to = try store.down.item(id)
-    return if (try store.up.item(to)) == id { some(to) } else { none }
-}
-
-fn own_entity(store: Store, id: i32) -> i32? ! Error {
-    let to = try store.down.entity(id)
-    return if (try store.up.entity(to)) == id { some(to) } else { none }
-}
-
 /// `statistics` (vanilla `award_stats`): each statistic's ID is in the registry its type names
 /// (blocks for `mined`, items for `crafted` to `dropped`, entity types for `killed` and
 /// `killed_by`, `custom_stat` for `custom`, `store.old_custom_stat`). A statistic of something
@@ -886,23 +863,7 @@ pub struct Statistics {}
 
 impl Handler<Store> for Statistics {
     fn run(ctx: mut Ctx<Store>) ! Error {
-        let n = try ctx.r.count(MAX_LIST)
-        var kept = Writer.new()
-        var count = 0
-        for _ in 0usize..n {
-            let kind = try ctx.r.varint()
-            let id = try ctx.r.varint()
-            let value = try ctx.r.varint()
-            let to = if kind == STAT_MINED { try own_block(ctx.store, id) } else if kind > STAT_MINED and kind <= STAT_DROPPED { try own_item(ctx.store, id) } else if kind == STAT_KILLED or kind == STAT_KILLED_BY { try own_entity(ctx.store, id) } else if kind == STAT_CUSTOM { old_custom_stat(id) } else { some(id) }
-            if let t = to {
-                kept.varint(kind)
-                kept.varint(t)
-                kept.varint(value)
-                count += 1
-            }
-        }
-        ctx.w.varint(count)
-        ctx.w.raw(kept.into_bytes())
+        try stats.rewrite(mut ctx.r, mut ctx.w, ctx.store.down, ctx.store.up, old_custom_stat)
     }
 }
 
