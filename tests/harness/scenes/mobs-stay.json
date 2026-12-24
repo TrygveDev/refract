@@ -20,6 +20,8 @@
     { "command": "summon painting 0 -58 9 {facing:2b,variant:\"minecraft:kebab\"}" },
     { "command": "summon cow -8.5 -60 18.5 {NoAI:1b,Silent:1b,Rotation:[180f,0f]}" },
     { "command": "summon pig 9.5 -60 18.5 {NoAI:1b,Silent:1b,Rotation:[180f,0f]}" },
+    { "command": "summon copper_golem -6 -60 6.5 {NoAI:1b,Silent:1b,Rotation:[180f,0f]}" },
+    { "command": "summon cow 7 -60 7.5 {NoAI:1b,Silent:1b,Rotation:[180f,0f],variant:\"minecraft:cold\"}" },
     { "wait": 2500 },
     { "shot": "all of them before the pack is there" },
     { "question": 1 },
