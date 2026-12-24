@@ -4,7 +4,7 @@
 // client sends them, so a stage does not depend on what mineflayer happens to do.
 import { createRequire } from 'node:module'
 import { setTimeout as sleep } from 'node:timers/promises'
-import { correctPackets, droppedItem, entityName, onePerTick, prepareRegistry, signChat, traceClient, watchParser } from '../bot.js'
+import { correctPackets, droppedItem, emptiesSections, entityName, onePerTick, prepareRegistry, signChat, traceClient, watchParser } from '../bot.js'
 import { serializePacket } from '../protocol.js'
 import { clientLibrary, loadVersion } from '../versions.js'
 import { consoleLiftFor, windowMoves } from '../lift.js'
@@ -110,6 +110,9 @@ export class MineflayerDriver {
     this.book = new RecipeBook(protocol)
     // How often the server has put the player somewhere.
     this.moved = 0
+    // How often it was not the window onto the world that did, and the client's height the last time.
+    this.placed = 0
+    this.putAt = null
     this.ended = null
   }
 
@@ -133,6 +136,7 @@ export class MineflayerDriver {
     this.Item = require('prismarine-item')(bot.registry)
     const client = this.wire = bot._client
     correctPackets(client, protocol)
+    emptiesSections(client, bot)
     if (this.account) signChat(client, protocol, this.account.id, this.account.keys)
     let versionData = null
     try { versionData = loadVersion(protocol) } catch {}
@@ -190,7 +194,9 @@ export class MineflayerDriver {
     if (name === 'open_book' || (name === 'custom_payload' && /^(?:MC\|BOpen|minecraft:book_open)$/.test(data.channel))) this.read.push(this.slots()[36 + this.held()])
     if (name === 'position') {
       this.moved++
-      this.lift += windowMoves(this.protocol, data)
+      const by = windowMoves(this.protocol, data)
+      this.lift += by
+      if (!by) { this.placed++; this.putAt = data.y }
     }
     if (name === 'collect') this.collects.push({ item: data.collectedEntityId, collector: data.collectorEntityId, count: data.pickupItemCount ?? null })
     if (/^(block_change|multi_block_change|acknowledge_player_digging|set_slot|set_player_inventory|window_items|set_cursor_item|transaction|collect|open_window|open_horse_window|close_window|craft_progress_bar|trade_list)$/.test(name)) {

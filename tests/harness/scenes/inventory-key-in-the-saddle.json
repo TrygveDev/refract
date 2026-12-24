@@ -1,0 +1,29 @@
+{
+  "commands": [
+    "time set noon",
+    "gamerule advance_time false",
+    "gamerule spawn_mobs false",
+    "tp {player} 0.5 -60 0.5 0 0",
+    "summon minecraft:nautilus 0.5 -60 3.5 {NoAI:1b,Silent:1b,Tags:[\"one\"],Owner:[I;1,2,3,4],equipment:{saddle:{id:\"minecraft:saddle\",count:1}}}",
+    "summon minecraft:oak_chest_boat 5.5 -60 3.5 {Tags:[\"two\"],Items:[{Slot:0b,id:\"minecraft:apple\",count:5}]}"
+  ],
+  "steps": [
+    {"wait": 1000},
+    {"key": "e"}, {"wait": 800},
+    {"shot": "On foot the own inventory"},
+    {"key": "Escape"}, {"wait": 300},
+    {"command": "ride {player} mount @e[tag=one,limit=1]"}, {"wait": 1000},
+    {"key": "e"}, {"wait": 1200},
+    {"shot": "On the nautilus its window"},
+    {"key": "Escape"}, {"wait": 500},
+    {"command": "ride {player} dismount"}, {"wait": 500},
+    {"command": "ride {player} mount @e[tag=two,limit=1]"}, {"wait": 1000},
+    {"key": "e"}, {"wait": 1200},
+    {"shot": "In the boat its chest"},
+    {"key": "Escape"}, {"wait": 500},
+    {"command": "ride {player} dismount"}, {"wait": 500},
+    {"key": "e"}, {"wait": 800},
+    {"shot": "On foot the own inventory again"},
+    {"key": "Escape"}
+  ]
+}

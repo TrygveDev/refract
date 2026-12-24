@@ -54,6 +54,8 @@ const LOADED: i32 = 0
 const DECLINED: i32 = 1
 const FAILED: i32 = 2
 const ACCEPTED: i32 = 3
+const DOWNLOADED: i32 = 4
+const DISCARDED: i32 = 7
 
 struct Rig {
     t: Translator
@@ -1329,6 +1331,77 @@ fn a_client_gets_a_copy_of_a_pack_it_cant_read() ! Error {
     }
 }
 
+// The packs in the last output with their addresses, and what else is in the offer of the last one.
+fn offers_in(rig: Rig) -> (List<(Uuid, String)>, List<u8>) ! Error {
+    var (found, rest) = (List<(Uuid, String)>(), List<u8>())
+    for (i, name) in rig.names().enumerate() {
+        if name != "add_resource_pack" { continue }
+        var r = Reader.new(rig.out.body(rig.out.to_client[i]))
+        found.push((try r.uuid(), try r.string(MAX_STRING)))
+        _ = try r.string(40)
+        rest = r.rest()
+    }
+    return (found, rest)
+}
+
+// Who comes while the packs are made has the server's own by then. Refract's has to lie beneath it all the same.
+@test
+fn a_pack_that_is_made_meanwhile_goes_beneath_the_servers_own() ! Error {
+    let its = Uuid { most: 1, least: 2 }
+    for client in holding_several() {
+        let looks = looks_for(client)
+        let (one, two) = (looks.items[0], looks.items[1])
+        for (let_in, answered) in [(false, true), (false, false), (true, true)] {
+            var rig = Rig.new(client, ON, url: COMING)
+            rig.t.set_state(State.Configuration)
+            assert(rig.setup("add_resource_pack", theirs(its)) == ["add_resource_pack"])
+            rig.t.set_state(State.Play)
+            // A server that waits for the answer has it before `login`.
+            if answered { assert(answers_about(mut rig, its, ACCEPTED) == 1usize and answers_about(mut rig, its, LOADED) == 1usize) }
+            rig.login()
+            assert(rig.t.holding())
+            // The plugin begins to look into it right away.
+            _ = rig.server("chunk_batch_start", Writer.new())
+            assert(rig.out.awaits and rig.out.packs == [String(THEIRS)])
+            if let_in {
+                _ = rig.ready("")
+                assert(not rig.t.holding() and not try has_look(mut rig, two))
+            }
+            _ = rig.server("custom_payload", left_of(some(Hidden { items: [one.id], runs: [] })))
+            assert(rig.t.holding() == not let_in and rig.out.packs.is_empty())
+            // Both at once, so the game loads them together. The server's comes with all it said the first time.
+            assert(rig.ready(URL) == ["add_resource_pack", "add_resource_pack"], "{client}: {rig.names()}")
+            let (sent, rest) = try offers_in(rig)
+            assert(sent == [(PACK, String(URL)), (its, String(THEIRS))] and rest == [1, 0], "{client}: {rest}")
+            // The game lets go of the first one. The server knew all along that its pack is there.
+            assert(answers_about(mut rig, its, DISCARDED) == 0usize)
+            let news = if answered { 0usize } else { 1 }
+            for action in [ACCEPTED, DOWNLOADED, LOADED] { assert(answers_about(mut rig, its, action) == news, "{client}") }
+            assert(rig.answer(ACCEPTED).is_empty() and not rig.out.resend and rig.t.holding() == not let_in)
+            _ = rig.answer(LOADED)
+            assert(not rig.t.holding() and rig.out.resend == let_in, "{client}")
+            assert(not try has_look(mut rig, one) and try has_look(mut rig, two), "{client}")
+            // The server has another one in its place, and hears about that.
+            assert(rig.server("add_resource_pack", theirs(its, "http://more/c.zip")) == ["add_resource_pack"])
+            for action in [DISCARDED, ACCEPTED, LOADED] { assert(answers_about(mut rig, its, action) == 1usize, "{client}") }
+            _ = rig.server("custom_payload", left_of(some(Hidden { items: [two.id], runs: [] }), "http://more/c.zip"))
+            assert(rig.out.resend and try has_look(mut rig, one) and not try has_look(mut rig, two), "{client}")
+        }
+        // A game that loses the server's when it comes again shows all of Refract's, and the server hears of it.
+        var rig = Rig.new(client, ON, url: COMING)
+        rig.t.set_state(State.Play)
+        rig.login()
+        // This one is a plugin's, which comes in the world.
+        _ = rig.server("add_resource_pack", theirs(its))
+        assert(rig.t.holding() and answers_about(mut rig, its, LOADED) == 1usize)
+        _ = rig.server("chunk_batch_start", Writer.new())
+        assert(rig.ready(URL).len() == 2usize)
+        _ = rig.server("custom_payload", left_of(some(Hidden { items: [one.id], runs: [] })))
+        assert(rig.answer(LOADED).is_empty() and not rig.t.holding() and not try has_look(mut rig, one))
+        assert(answers_about(mut rig, its, FAILED) == 1usize and rig.out.resend and try has_look(mut rig, one), "{client}")
+    }
+}
+
 // Who said no isn't asked once more because the server's own is gone.
 @test
 fn a_client_that_said_no_isnt_asked_again() ! Error {
@@ -2436,6 +2509,48 @@ fn laid_with(rig: mut Rig, state: i32) -> List<(String, List<u8>)> ! Error {
 }
 
 @test
+fn a_spectator_has_the_same_stands_where_the_pack_hides_their_ghosts() ! Error {
+    for client in [110, 340, 404, 498, 754, 761] {
+        // One with a model that is shown from below, and one from its own place or from above.
+        let coats = looks_for(client).coats
+        var state = -1
+        for (first, count) in coats.runs() {
+            for s in first..first + count { if state == -1 and coats.count(s) > 1 and coats.sides(s) & 8 != 0 { state = s } }
+        }
+        for stands in [false, true] {
+            var rig = offered(client, EITHER, true)
+            _ = says_of_it(mut rig, LOADED)
+            rig.t.set_state(State.Play)
+            rig.login()
+            _ = rig.server("custom_payload", left_of(some(Hidden { stands: stands })))
+            _ = rig.server("chunk_batch_start", Writer.new())
+            var at = Writer.new()
+            for v in [2.5, 68.0, 1.5] { at.f64(v) }
+            at.u8(1)
+            _ = rig.does("position", at)
+            var mode = Writer.new()
+            mode.u8(3)
+            mode.f32(3.0)
+            _ = rig.server("game_state_change", mode)
+            var heights = Set<i64>()
+            for (name, body) in try laid_with(mut rig, state) {
+                if not name.starts_with("spawn_entity") { continue }
+                var r = Reader.new(body.copy())
+                _ = try r.varint()
+                _ = try r.uuid()
+                _ = if client < 477 { i32(try r.u8()) } else { try r.varint() }
+                _ = try r.f64()
+                let y = try r.f64()
+                heights.insert(i64.saturate(((y - y.floor()) * 4096.0).floor()))
+            }
+            // Where their feet are: in the middle of their place, where the game's light allows it. From 1.17 on no picture hides a ghost.
+            let wanted: List<i64> = if stands or client >= 755 { [] } else if client < 477 { [20, 2048] } else if client < 735 { [2048] } else { [20] }
+            assert(heights.len() == wanted.len() and wanted.all(|h| heights.contains(h)), "{client}, {stands}: {heights}")
+        }
+    }
+}
+
+@test
 fn versions_from_1_9_on_have_displays_over_stand_ins() {
     var seen = 0usize
     for pack in packs() {
@@ -2558,7 +2673,7 @@ fn displays_over_stand_ins(from: usize) ! Error {
                     if got.any(|p| p.0 == says and to_hex(p.1).contains(hex)) { marks += 1 }
                 }
                 assert(marks == spawned, "{client}: {marks} of {spawned} displays of {found} name their model")
-                // The same displays show it when it turns or opens: a new armor stand would be drawn turned wrong at first.
+                // The same displays show it when it turns or opens: an armor stand that is gone would be drawn for a while beside a new one.
                 let sides = models.map(|m| m.side)
                 for state in found + 1..first + count {
                     let (as_item, now) = looks.coats.of(state) else continue
@@ -2645,8 +2760,8 @@ fn a_floor_of_newer_blocks_costs_the_steps_little() ! Error {
                 continue
             }
             for x in 0..16 { for z in 0..16 { assert(places.contains((x, z)), "{client}: nothing at {x}, {z} among {places.len()}") } }
-            // The floor is at 67, and an armor stand a little above the floor of its place.
-            let floor_there = i64(there.y - 3) * 4096 + (if client < 762 { 20i64 } else { 0i64 })
+            // The floor is at 67, and an armor stand above the floor of its place: by half a block, or from 1.16 on hardly.
+            let floor_there = i64(there.y - 3) * 4096 + (if client >= 762 { 0i64 } else if client >= 735 { 20i64 } else { 2048i64 })
             assert(heights.contains(floor_there), "{client}: {heights} for {floor_there}")
         }
     }

@@ -29,8 +29,8 @@ turn and doors open, so those states are left out. How long a block takes to dig
 | 1.19 to 1.19.2 | 1232 | 2 | 16 | 0 | 29 | 78 |
 | 1.18 to 1.18.2 | 1227 | 3 | 16 | 0 | 30 | 83 |
 | 1.17 to 1.17.1 | 1226 | 3 | 16 | 0 | 30 | 84 |
-| 1.16.2 to 1.16.5 | 1170 | 25 | 39 | 1 | 55 | 139 |
-| 1.16 to 1.16.1 | 1161 | 25 | 39 | 1 | 64 | 148 |
+| 1.16.2 to 1.16.5 | 1170 | 24 | 39 | 2 | 55 | 139 |
+| 1.16 to 1.16.1 | 1161 | 24 | 39 | 2 | 64 | 148 |
 | 1.15 to 1.15.2 | 1112 | 24 | 39 | 2 | 64 | 197 |
 | 1.14 to 1.14.4 | 1112 | 23 | 39 | 2 | 65 | 197 |
 | 1.13.1 to 1.13.2 | 1068 | 20 | 48 | 4 | 93 | 241 |
@@ -129,7 +129,7 @@ These are the 70 a player meets most, the first one most: what the ground is mad
 | `kelp` | – | – | – | `water`: outline | `water`: outline |
 | `end_gateway` | – | – | – | – | `end_portal`: outline |
 | `pale_moss_block` | `tnt`: one click | `tnt`: one click | – | – | – |
-| `closed_eyeblossom` | `acacia_sapling`: outline | `carrots`: outline | `potatoes`: outline | – | `poppy`: outline |
+| `closed_eyeblossom` | `tripwire`: outline | `carrots`: outline | `potatoes`: outline | – | `poppy`: outline |
 
 ## Which ones
 
@@ -143,7 +143,7 @@ The player's game takes the block away at the first click, and the server breaks
 |---|---|
 | 1.15 to 1.21.1 | `pale_moss_block` |
 | 1.14 to 1.21.1 | `pale_moss_carpet` |
-| 1.16 to 1.18.2 | `sculk_vein` |
+| 1.17 to 1.18.2 | `sculk_vein` |
 | 1.8 to 1.16.5 | `candle`, `*_candle` (16), `big_dripleaf`, `big_dripleaf_stem` |
 | 1.14 to 1.16.5 | `glow_lichen`, `moss_carpet` |
 | 1.9 to 1.16.5 | `powder_snow` |
@@ -170,8 +170,7 @@ The player can't walk through it, though everybody else can.
 | Versions | Blocks |
 |---|---|
 | 1.20 to 1.21.4 | `pitcher_crop` |
-| 1.8 to 1.16.5 | `resin_clump` |
-| 1.8 to 1.15.2 | `sculk_vein` |
+| 1.8 to 1.16.5 | `resin_clump`, `sculk_vein` |
 | 1.8 to 1.13.2 | `glow_lichen`, `pale_moss_carpet` |
 | 1.8 to 1.8.9 | `powder_snow` |
 

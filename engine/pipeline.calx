@@ -836,7 +836,7 @@ impl Atlas {
             if let f = followed { looks = looks or f.watched().contains(id) }
             looked_at.push(looks)
         }
-        let alike_mobs = likenesses(client, server, nodes[top].value.names[play], nodes[top].value.names[table_index(State.Play, Bound.Serverbound)])
+        let alike_mobs = likenesses(client, server, nodes[top].value.names[play], nodes[top].value.names[table_index(State.Play, Bound.Serverbound)], nodes[top].value.names[table_index(State.Configuration, Bound.Clientbound)])
         // One to a line, so that two branches that each add one don't get in each other's way.
         let routes = Shared(Routes {
             dir: dir,
@@ -1849,7 +1849,8 @@ impl Translator {
         } else {
             let first = out.to_server.len()
             if way == Bound.Clientbound { self.learn_horns(id, body) }
-            self.deliver(entry, way, id, body, 0, mut out)
+            let told = if way == Bound.Clientbound { self.follow_registry(entry, id, body) } else { body }
+            self.deliver(entry, way, id, told, 0, mut out)
             if way == Bound.Serverbound {
                 self.mend_stacks(id, first, mut out)
             } else {
@@ -2319,6 +2320,14 @@ impl Translator {
         let l = routes.value.likenesses else return (body, [])
         if not l.watches(self.likeness, id) { return (body, []) }
         return l.follow(mut self.likeness, id, body)
+    }
+
+    // Looks at a packet from before the player joins for `likeness`, which has to know what the numbers of a mob's variants stand for. Gives it back.
+    fn follow_registry(mut self, entry: usize, id: i32, body: own List<u8>) -> List<u8> {
+        let routes = self.routes.copy()
+        let l = routes.value.likenesses else return body
+        if id != l.registry or self.session.state(entry, Bound.Clientbound) != State.Configuration { return body }
+        return l.lists(mut self.likeness, body)
     }
 
     // Has the mobs that are shown as they are go on with what they do, once a tick.
