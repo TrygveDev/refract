@@ -10,11 +10,13 @@ pub struct Store {
     pub kinds: Map<i32, i32>
     pub player: i32?
     pub dimension: i32?
+    /// Whether a dead player comes back without the screen that says so (the game rule `immediate_respawn`).
+    pub at_once: bool
 }
 
 /// Start with the two adjacent registry tables.
 pub fn new_store() -> Store {
-    return Store { down: Ids.between(573, 498)!, up: Ids.between(498, 573)!, kinds: Map<i32, i32>(), player: none, dimension: none }
+    return Store { down: Ids.between(573, 498)!, up: Ids.between(498, 573)!, kinds: Map<i32, i32>(), player: none, dimension: none, at_once: false }
 }
 
 impl Store {

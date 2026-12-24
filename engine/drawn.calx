@@ -1,0 +1,22 @@
+/// A packet the client gets for a mob that is shown as it is (`likeness`).
+module drawn
+
+import alike.{Place, put}
+import wire.{Writer}
+
+/// A packet for the client in the server's format, and its kind if it is one of many alike: then the places are in front of its body (`alike.put`).
+pub struct Drawn {
+    pub id: i32
+    pub body: List<u8>
+    pub kind: i32 = 0
+}
+
+/// The bytes of an ID of ours.
+pub const ID: usize = 5
+
+pub fn told(kind: i32, id: i32, w: own Writer, places: [Place; 3]) -> Drawn {
+    if kind == 0 { return Drawn { id: id, body: w.into_bytes() } }
+    var body = List<u8>()
+    put(w, places, mut body)
+    return Drawn { id: id, body: body, kind: kind }
+}
