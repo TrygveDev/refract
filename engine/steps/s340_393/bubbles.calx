@@ -1,0 +1,354 @@
+/// Columns of bubbles, which lift a player or pull them down, for games that take them for still water: 1.8 to 1.12.2.
+///
+/// A column is a block since 1.13, and the game works out for its own player what it does to them, tick after tick
+/// (`BubbleColumnBlock.entityInside` and `Entity.handleOnInsideBubbleColumn`, 26.4.1 jar). The server says nothing of it, so on the older games an elevator of
+/// bubbles was a shaft of water.
+///
+/// Here every move of the client's stands for a tick, and is answered with the speed the newest game would go on with. By the time the answer
+/// is there the player has made some more moves, with the answers before it. How many shows a `transaction` behind each answer, which the client gives back unseen by its
+/// player just before the move that has it. So where the player will be by then can be worked out from the last move and what is on its way (`Lift.ahead`), and the push ends
+/// at the surface and not some blocks above it.
+///
+/// An answer is a whole speed, and what the player steers is part of it: the client adds to each speed what its keys do, so that shows in the
+/// moves, and is taken to go on. An explosion only adds to a speed, and nothing would have to be guessed, but each is heard, and takes one of the few voices these games have.
+module steps.s340_393.bubbles
+
+import steps.s340_393.chests.{chunk_key, place_key}
+import wire.{Position}
+
+/// The states of 1.13: a column that pulls down, over magma, and one that lifts, over soul sand.
+const DOWN: i32 = 8576
+const UP: i32 = 8577
+
+/// So many are kept of a chunk. Whoever has more in one swims in the others as in water.
+pub const MOST: usize = 4096
+
+/// How wide and high a player is, and how far the box that meets blocks is within that.
+const WIDE: f64 = 0.6
+const HIGH: f64 = 1.8
+const WITHIN: f64 = 0.00001
+/// How high the water is in the uppermost block of a column, and how much deeper than its feet a player of the older games has to be in water to swim.
+const SURFACE: f64 = 0.8888889
+const DEEP: f64 = 0.4
+
+/// What a key held down can add to a speed in a tick, on the ground and in water, and the jump key in water.
+const STEERS: f64 = 0.15
+const RISES: f64 = 0.05
+
+/// Further than this nobody goes in a tick, so the server has put the player there.
+const FAR: f64 = 8.0
+
+/// How many moves an answer is taken to need before the first came, and at most.
+const LATE: i64 = 2
+const LATEST: i64 = 20
+/// How many may be on their way. A client that answers none any more gets none.
+const WAITING: usize = 64
+
+/// The numbers of the `transaction`s, which nobody else has: `steady` counts up from 0, and a server's are its own.
+const FIRST: i16 = -32000
+const LAST: i16 = -31000
+
+/// A place or a speed.
+pub struct Way {
+    pub x: f64 = 0.0
+    pub y: f64 = 0.0
+    pub z: f64 = 0.0
+}
+
+impl Way {
+    fn plus(self, o: Way) -> Way { return Way { x: self.x + o.x, y: self.y + o.y, z: self.z + o.z } }
+}
+
+pub fn bubbles(id: i32) -> bool { return id == DOWN or id == UP }
+
+/// The speed the client is to go on with, and the number of the `transaction` behind it.
+pub struct Push {
+    pub number: i16
+    pub speed: Way
+    // The move it answers.
+    on: i64
+}
+
+/// The columns the client has, by `chunk_key` and `place_key`, and how its player moves in them.
+pub struct Lift {
+    all: Map<i64, Map<i32, i32>> = Map<i64, Map<i32, i32>>()
+    // Whether the player flies as one in creative or spectator does.
+    pub flies: bool = false
+    // Where the player is, how they came there, and what they steer.
+    at: Way? = none
+    gone: Way = Way {}
+    steered: Way = Way {}
+    // How many moves there were, and how many an answer needs.
+    moves: i64 = 0
+    late: i64 = LATE
+    // The answers on their way, and the last one that is there since the last move.
+    waits: List<Push> = []
+    there: Way? = none
+    next: i16 = FIRST
+}
+
+// The number of the block `at` is in.
+fn cell(at: f64) -> i32 { return i32.wrap(i64.round(at.floor())) }
+
+impl Lift {
+    /// The client is in another world.
+    pub fn clear(mut self) {
+        self.all.clear()
+        self.at = none
+        self.gone = Way {}
+    }
+
+    /// A chunk is gone.
+    pub fn goes(mut self, chunk: i64) { _ = self.all.remove(chunk) }
+
+    /// The client has got the sections `mask` of a chunk anew, with the columns `now`.
+    pub fn comes(mut self, chunk: i64, mask: i32, now: own Map<i32, i32>) {
+        var kept = now
+        for (place, id) in self.all.remove(chunk) ?? Map<i32, i32>() { if mask & (1 << (place >> 12)) == 0 { kept.insert(place, id) } }
+        if not kept.is_empty() { self.all.insert(chunk, kept) }
+    }
+
+    /// `id` is at `pos` from now on.
+    pub fn set(mut self, pos: Position, id: i32) {
+        let key = chunk_key(pos.x, pos.z)
+        if not bubbles(id) and not self.all.contains(key) { return }
+        var here = self.all.remove(key) ?? Map<i32, i32>()
+        if not bubbles(id) { _ = here.remove(place_key(pos.x, pos.y, pos.z)) } else if here.len() < MOST { here.insert(place_key(pos.x, pos.y, pos.z), id) }
+        if not here.is_empty() { self.all.insert(key, here) }
+    }
+
+    // What a block is, if it is one of a column.
+    fn block(self, x: i32, y: i32, z: i32) -> i32? {
+        if y < 0 or y > 255 { return none }
+        let here = self.all.find(chunk_key(x, z)) else return none
+        return here.get(place_key(x, y, z))
+    }
+
+    // The blocks of columns that a player at `p` is in, from below, and whether each is the uppermost.
+    fn inside(self, p: Way) -> List<(i32, bool)> {
+        var out = List<(i32, bool)>()
+        let half = WIDE / 2.0 - WITHIN
+        for y in cell(p.y + WITHIN)..cell(p.y + HIGH - WITHIN) + 1 {
+            for x in cell(p.x - half)..cell(p.x + half) + 1 {
+                for z in cell(p.z - half)..cell(p.z + half) + 1 {
+                    if let id = self.block(x, y, z) { out.push((id, self.block(x, y + 1, z) == none)) }
+                }
+            }
+        }
+        return out
+    }
+
+    // Whether a player at `p` swims, who has to be `deep` in the water of a column.
+    fn wet(self, p: Way, deep: f64) -> bool {
+        let half = WIDE / 2.0 - WITHIN
+        for y in cell(p.y + deep)..cell(p.y + HIGH - deep) + 1 {
+            for x in cell(p.x - half)..cell(p.x + half) + 1 {
+                for z in cell(p.z - half)..cell(p.z + half) + 1 {
+                    if self.block(x, y, z) != none and (self.block(x, y + 1, z) != none or p.y + deep < f64(y) + SURFACE) { return true }
+                }
+            }
+        }
+        return false
+    }
+
+    // The speed an older game goes on with after a tick in which its player came from `p` by `m`, without what they steer
+    // (`EntityLivingBase.travel`, 1.12.2 jar).
+    fn older(self, p: Way, m: Way) -> Way {
+        if self.wet(p, DEEP) { return Way { x: m.x * 0.8, y: m.y * 0.8 - 0.02, z: m.z * 0.8 } }
+        return Way { x: m.x * 0.91, y: (m.y - 0.08) * 0.98, z: m.z * 0.91 }
+    }
+
+    // How fast the newest game goes on up or down, or none if the player is in no column then.
+    fn newest(self, p: Way, m: Way) -> f64? {
+        var blocks = self.inside(p.plus(m))
+        if blocks.is_empty() { return none }
+        var v = if self.wet(p, 0.0) { m.y * 0.8 - 0.005 } else { (m.y - 0.08) * 0.98 }
+        // It asks the blocks in the order the player meets them.
+        if m.y < 0.0 { blocks.reverse() }
+        for (id, top) in blocks {
+            v = match (id == UP, top) {
+                (true, false) => (v + 0.06).min(0.7),
+                (true, true) => (v + 0.1).min(1.8),
+                (false, false) => (v - 0.03).max(-0.3),
+                (false, true) => (v - 0.03).max(-0.9),
+            }
+        }
+        return some(v)
+    }
+
+    // Whether there is a column in one of the chunks around `p`.
+    fn near(self, p: Way) -> bool {
+        for x in [p.x - 1.0, p.x + 1.0] {
+            for z in [p.z - 1.0, p.z + 1.0] { if self.all.contains(chunk_key(cell(x), cell(z))) { return true } }
+        }
+        return false
+    }
+
+    // Where the player will be when the next answer is there, from where they go on, and how.
+    fn ahead(self, at: Way, stands: bool) -> (Way, Way) {
+        var (from, m, ground, next) = (at.plus(Way { x: -self.gone.x, y: -self.gone.y, z: -self.gone.z }), self.gone, stands, 0usize)
+        for tick in self.moves + 1..self.moves + self.late + 1 {
+            var told: Way? = none
+            while next < self.waits.len() and self.waits[next].on + self.late < tick {
+                told = some(self.waits[next].speed)
+                next += 1usize
+            }
+            let v = told ?? self.older(from, m)
+            from = from.plus(m)
+            m = v.plus(self.steered)
+            if m.y > 0.0 { ground = false } else if ground { m.y = 0.0 }
+        }
+        return (from, m)
+    }
+
+    /// The player has come to `to`, or not moved, and stands on the ground or not. Returns the speed to go on with if a column has them.
+    pub fn moved(mut self, to: Way?, stands: bool) -> Push? {
+        self.moves += 1
+        let before = self.at
+        if let place = to { self.at = some(place) }
+        let told = self.there
+        self.there = none
+        if self.all.is_empty() or self.flies {
+            self.gone = Way {}
+            return none
+        }
+        let at = self.at else return none
+        let from = before ?? at
+        let gone = Way { x: at.x - from.x, y: at.y - from.y, z: at.z - from.z }
+        if not self.near(at) or gone.x.abs() > FAR or gone.y.abs() > FAR or gone.z.abs() > FAR {
+            self.gone = Way {}
+            return none
+        }
+        // What they steer is what the last move has beside the speed they had.
+        let had = told ?? self.older(Way { x: from.x - self.gone.x, y: from.y - self.gone.y, z: from.z - self.gone.z }, self.gone)
+        let keys = |has: f64, own_speed: f64, least: f64, most: f64| if has - own_speed >= least and has - own_speed <= most { has - own_speed } else { 0.0 }
+        self.steered = Way { x: keys(gone.x, had.x, -STEERS, STEERS), y: if stands { 0.0 } else { keys(gone.y, had.y, 0.0, RISES) }, z: keys(gone.z, had.z, -STEERS, STEERS) }
+        self.gone = gone
+        if self.waits.len() >= WAITING { return none }
+        let (then, m) = self.ahead(at, stands)
+        let v = self.newest(then, m) else return none
+        let alone = self.older(then, m)
+        if (v - alone.y).abs() < 0.002 { return none }
+        let push = Push { number: self.next, speed: Way { x: alone.x, y: v, z: alone.z }, on: self.moves }
+        self.next = if self.next == LAST { FIRST } else { i16.wrap(i32(self.next) + 1) }
+        self.waits.push(push)
+        return some(push)
+    }
+
+    /// The client gives back the `transaction` with `number`. Whether it is one of these.
+    pub fn answered(mut self, number: i16) -> bool {
+        let at = self.waits.position(|p| p.number == number) else return false
+        let push = self.waits[at]
+        self.there = some(push.speed)
+        self.late = (self.moves - push.on).min(LATEST)
+        for _ in 0usize..at + 1usize { _ = self.waits.remove(0usize) }
+        return true
+    }
+}
+
+// A player who swims or falls in a column of `high` blocks of `id` over ground at 60, for `ticks`, in the newest game, or in an older one whose moves are answered
+// `late` ticks after them. Gives where they are after each tick.
+fn rides(id: i32, high: i32, from: Way, late: usize?, ticks: i32, jumps: bool = false) -> List<Way> {
+    var l = Lift {}
+    for y in 60..60 + high { l.set(Position { x: 0, y: y, z: 0 }, id) }
+    var (at, v, out) = (from, Way {}, List<Way>())
+    // What is on its way to the client: with each move so far the answer to it, if there was one.
+    var sent = List<Push?>()
+    for _ in 0usize..late ?? 0usize { sent.push(none) }
+    _ = l.moved(some(at), false)
+    for _ in 0..ticks {
+        let was = at
+        let swims = if late == none { l.wet(at, 0.0) } else { l.wet(at, DEEP) }
+        if jumps and swims { v.y += 0.04 }
+        at = at.plus(v)
+        let stands = at.y <= 60.0
+        if stands { at.y = 60.0 }
+        let m = Way { x: 0.0, y: at.y - was.y, z: 0.0 }
+        out.push(at)
+        v = l.older(was, m)
+        if late == none {
+            v.y = l.newest(was, m) ?? (if l.wet(was, 0.0) { m.y * 0.8 - 0.005 } else { v.y })
+            continue
+        }
+        sent.push(l.moved(some(at), stands))
+        if let push = sent.remove(0usize) {
+            assert(l.answered(push.number))
+            v = push.speed
+        }
+    }
+    return out
+}
+
+fn highest(way: List<Way>) -> f64 {
+    var most = 0.0
+    for i in 40usize..way.len() { most = most.max(way[i].y) }
+    return most
+}
+
+@test
+fn a_column_lifts_as_high_and_as_fast_as_in_the_newest_game() {
+    let there = |way: List<Way>| way.position(|a| a.y > 78.0) ?? 999usize
+    for jumps in [false, true] {
+        let goal = rides(UP, 20, Way { x: 0.5, y: 60.0, z: 0.5 }, none, 200, jumps: jumps)
+        for late in [0usize, 1, 2, 4, 8] {
+            let way = rides(UP, 20, Way { x: 0.5, y: 60.0, z: 0.5 }, some(late), 200, jumps: jumps)
+            // It begins later by the time an answer needs, and nobody shoots out of the water.
+            assert(there(way) + 3usize > there(goal) and there(way) <= there(goal) + late, "{late}: {there(way)} instead of {there(goal)}")
+            assert((highest(way) - highest(goal)).abs() < 0.8, "{late}: {highest(way)} instead of {highest(goal)}")
+        }
+    }
+}
+
+@test
+fn a_column_over_magma_pulls_to_the_ground() {
+    let ground = |way: List<Way>| way.position(|a| a.y <= 60.1) ?? 999usize
+    let goal = rides(DOWN, 20, Way { x: 0.5, y: 78.0, z: 0.5 }, none, 200)
+    for late in [0usize, 1, 2, 4, 8] {
+        let way = rides(DOWN, 20, Way { x: 0.5, y: 78.0, z: 0.5 }, some(late), 200)
+        assert(ground(way) + 2usize > ground(goal) and ground(way) <= ground(goal) + late, "{late}: {ground(way)} instead of {ground(goal)}")
+    }
+}
+
+@test
+fn who_is_in_no_column_or_flies_is_let_be() {
+    var l = Lift {}
+    let at = |y: f64| some(Way { x: 0.5, y: y, z: 0.5 })
+    assert(l.moved(at(64.0), false) == none)
+    l.set(Position { x: 0, y: 64, z: 0 }, UP)
+    // Beside it, and in it.
+    let beside = some(Way { x: 1.5, y: 64.0, z: 0.5 })
+    for _ in 0..3 { assert(l.moved(beside, false) == none) }
+    _ = l.moved(at(64.0), false)
+    assert(l.moved(at(64.0), false) != none)
+    l.flies = true
+    assert(l.moved(at(64.0), false) == none)
+    l.flies = false
+    // It has dried up.
+    l.set(Position { x: 0, y: 64, z: 0 }, 0)
+    assert(l.all.is_empty() and l.moved(at(64.0), false) == none)
+    // A chunk that comes anew brings its own, and one that goes takes them along.
+    let one = |place: i32| {
+        var all = Map<i32, i32>()
+        all.insert(place, UP)
+        all
+    }
+    l.comes(chunk_key(0, 0), 0xFFFF, one(place_key(0, 64, 0)))
+    l.comes(chunk_key(0, 0), 1 << 2, one(place_key(0, 40, 0)))
+    assert(l.block(0, 64, 0) == some(UP) and l.block(0, 40, 0) == some(UP))
+    l.comes(chunk_key(0, 0), 1 << 4, Map<i32, i32>())
+    assert(l.block(0, 64, 0) == none and l.block(0, 40, 0) == some(UP))
+    l.goes(chunk_key(0, 0))
+    assert(l.all.is_empty())
+}
+
+@test
+fn a_client_that_answers_nothing_is_told_nothing_more() {
+    var l = Lift {}
+    l.set(Position { x: 0, y: 64, z: 0 }, UP)
+    var told = 0usize
+    for _ in 0..500 { if l.moved(some(Way { x: 0.5, y: 64.0, z: 0.5 }), true) != none { told += 1usize } }
+    assert(told == WAITING, "{told}")
+    // It answers the last one after all, and with it the ones before.
+    assert(not l.answered(0) and l.answered(i16.wrap(i32(FIRST) + i32.wrap(WAITING) - 1)) and l.waits.is_empty())
+    assert(l.moved(some(Way { x: 0.5, y: 64.0, z: 0.5 }), true) != none)
+}
