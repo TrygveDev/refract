@@ -5,6 +5,7 @@ import fs from 'node:fs'
 import os from 'node:os'
 import path from 'node:path'
 import { splitFrames } from '../framing.js'
+import { compare } from '../same-bytes.js'
 import { gameVersionOf, loadVersion } from '../versions.js'
 
 const MB = 1048576
@@ -16,7 +17,7 @@ const mb = n => (n / MB).toFixed(1)
  */
 export const recordIn = (dir, keep, env = process.env) => keep && !env.GITHUB_ACTIONS ? dir : fs.mkdtempSync(path.join(os.tmpdir(), 'refract-visits-'))
 
-/** The heap after each packet and what it took: `[[used, taken, microseconds, turns, most held], ...]`, the first before any. */
+/** The heap after each packet and what it took: `[[used, taken, microseconds, turns, most held, went on as it was], ...]`, the first before any. */
 function weigh (xlate, protocol, stream, beside = []) {
   return new Promise((resolve, reject) => {
     const child = spawn(xlate, ['--server', '779', '--client', String(protocol), '--state', 'join', '--bound', 'clientbound', '--memory', ...beside.length ? ['--beside', beside.join(',')] : []], { stdio: ['pipe', 'pipe', 'pipe'] })
@@ -38,12 +39,27 @@ export function spread (list) {
   return { middle: at(0.5), p99: at(0.99), p999: at(0.999), longest: sorted.at(-1) }
 }
 
+/** What each kind of packet took, the dearest first: `[{ name, count, whole, micros, turns }]`. `whole` is how many went on as they were. */
+export function byName (packets, nameOf) {
+  const kinds = new Map()
+  for (const [i, [,, micros, turns, , whole]] of packets.entries()) {
+    const name = nameOf(i)
+    if (!kinds.has(name)) kinds.set(name, { name, count: 0, whole: 0, micros: 0, turns: 0 })
+    const kind = kinds.get(name)
+    kind.count++
+    kind.whole += whole
+    kind.micros += micros
+    kind.turns += turns
+  }
+  return [...kinds.values()].sort((a, b) => b.turns - a.turns || b.micros - a.micros)
+}
+
 /**
  * Weighs `record`, a file of `evening.js`, for each protocol of `clients`, one after the other, so that none waits for a processor.
  * `crowd`: that many players of these versions get every packet in turn, and the time of one of them is told beside the time alone.
- * `times`: the visit this many times over, as one long stay. `steps`: how many of the largest steps up, and of the dearest packets, are named.
+ * `times`: the visit this many times over, as one long stay. `steps`: how many of the largest steps up, and of the dearest packets, are named, and `kinds` how many kinds of packet.
  */
-export async function weighAll ({ xlate, record, clients, times = 1, steps = 6, crowd = 0, log = () => {} }) {
+export async function weighAll ({ xlate, record, clients, times = 1, steps = 6, kinds = 15, crowd = 0, log = () => {} }) {
   const once = fs.readFileSync(record)
   const frames = splitFrames(once)
   const table = loadVersion(779).protocolJson
@@ -57,7 +73,8 @@ export async function weighAll ({ xlate, record, clients, times = 1, steps = 6, 
   const begins = frames.findIndex(f => f.id === finish && f.payload.length === 1) + 1
   const stream = Buffer.concat([once, ...Array(times - 1).fill(once.subarray(frames[begins].offset))])
   const frameAt = i => frames[i < frames.length ? i : begins + (i - frames.length) % (frames.length - begins)]
-  const said = i => { const f = frameAt(i); return `${names[i < begins ? 'configuration' : 'play']['0x' + f.id.toString(16).padStart(2, '0')] ?? f.id} of ${f.payload.length} bytes, ${during(i)}` }
+  const nameOf = i => { const { id } = frameAt(i); return names[i < begins ? 'configuration' : 'play']['0x' + id.toString(16).padStart(2, '0')] ?? String(id) }
+  const said = i => `${nameOf(i)} of ${frameAt(i).payload.length} bytes, ${during(i)}`
   log(`${frames.length} packets, ${mb(once.length)} MiB, ${doing.length} activities`)
   const all = {}
   for (const protocol of clients) {
@@ -78,6 +95,7 @@ export async function weighAll ({ xlate, record, clients, times = 1, steps = 6, 
       turns: { ...spread(turns), all: sum(turns) },
       grew: named(packets, (r, i) => r[1] - rows[i][1]),
       dearest: named(packets, r => r[2]),
+      kinds: byName(packets, nameOf),
       fault: code ? `ended with ${code} ${err}` : null
     }
     all[protocol] = w
@@ -92,6 +110,9 @@ export async function weighAll ({ xlate, record, clients, times = 1, steps = 6, 
     if (w.turns.all) log(`    in loop turns ${w.turns.middle}, ${w.turns.p99}, ${w.turns.p999} and ${w.turns.longest}, ${(w.turns.all / 1e6).toFixed(1)} million in all`)
     for (const [d, what] of w.grew) log(`    +${mb(d)} MiB: ${what}`)
     for (const [d, what] of w.dearest) log(`    ${d} µs: ${what}`)
+    const whole = w.kinds.reduce((a, k) => a + k.whole, 0)
+    log(`    ${whole} of ${packets.length} packets went on as they were. By kind, the dearest first: how many, their share of the turns and of the time`)
+    for (const k of w.kinds.slice(0, kinds)) log(`    ${String(k.count).padStart(7)} ${(100 * k.turns / (w.turns.all || 1)).toFixed(1).padStart(5)} % ${(100 * k.micros / w.micros.all).toFixed(1).padStart(5)} %  ${k.name}${k.whole ? `, ${k.whole} as they were` : ''}`)
   }
   return all
 }
@@ -138,6 +159,32 @@ export function countInstructions ({ xlate, record, clients, packets = 20000, to
       for (const [n, name] of all[protocol].own.slice(0, top)) log(`    ${(100 * n / total).toFixed(1).padStart(5)} %  ${name}`)
     }
   } finally { fs.rmSync(dir, { recursive: true, force: true }) }
+  return all
+}
+
+/**
+ * What a change in the engine saves on this very evening: whether each version still gets the same bytes, and how many instructions
+ * `after` needs for each hundred of `before`. `counts` is of `countInstructions` for `after`.
+ */
+export async function against ({ before, after, record, clients, counts, log = () => {} }) {
+  const all = {}
+  const input = fs.readFileSync(record)
+  for (const protocol of clients) {
+    const [{ differs }] = await compare({ before, after, protocol, list: [{ name: 'the evening', input, args: ['--clock', '40'], bound: 'clientbound' }] })
+    all[protocol] = { differs }
+    log(`${gameVersionOf(protocol)}: ${differs ?? 'the same bytes'}`)
+  }
+  const counted = Object.keys(counts ?? {}).map(Number)
+  const earlier = countInstructions({ xlate: before, record, clients: counted, top: 0 })
+  for (const protocol of counted) {
+    const [was, is] = [earlier[protocol].total, counts[protocol].total]
+    all[protocol] = { ...all[protocol], before: was, after: is }
+    log(`${gameVersionOf(protocol)}: ${(was / 1e6).toFixed(1)} million instructions before and ${(is / 1e6).toFixed(1)} now, ${(100 * is / was).toFixed(1)} of a hundred`)
+    const own = new Map(earlier[protocol].own.map(([n, name]) => [name, n]))
+    const moved = new Map(counts[protocol].own.map(([n, name]) => [name, n - (own.get(name) ?? 0)]))
+    for (const [name, n] of own) if (!moved.has(name)) moved.set(name, -n)
+    for (const [name, n] of [...moved].sort((a, b) => Math.abs(b[1]) - Math.abs(a[1])).slice(0, 12)) if (Math.abs(n) > was / 2000) log(`    ${n > 0 ? '+' : ''}${(100 * n / was).toFixed(2)} %  ${name}`)
+  }
   return all
 }
 
