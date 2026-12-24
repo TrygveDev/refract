@@ -9,7 +9,7 @@
 /// of quarters. What is left is turned as nearly as the game can.
 module textures.bones
 
-import std.java.math.{acos, cos, sin}
+import std.java.math.{acos, asin, atan2, cos, sin}
 import textures.cutout.{SIDES, list}
 import textures.shapes.{Cube, Part, Pose, Shape}
 import wire.{Reader, WireError, Writer}
@@ -63,8 +63,8 @@ pub struct Bone {
     pub role: Role
     /// Where its joint is, from that of the bone it hangs on, in blocks and as a display has them: x to the mob's left, y up, z ahead.
     pub at: Vec
-    /// How it is turned there, as a quaternion.
-    pub turn: [f64; 4]
+    /// How it is turned there, in radians: around x, then around y, then around z. A game changes these three by themselves when the part moves.
+    pub turn: [f64; 3]
     /// How much larger its model is to be shown. What hangs on it isn't larger for that.
     pub scale: f64
     /// How far its boxes reach down and up from the joint, in blocks and as it is turned at rest. Both 0 without boxes.
@@ -126,27 +126,19 @@ fn joined(outer: Placed, inner: Placed) -> Placed {
     return Placed { turn: times(outer.turn, inner.turn), scale: outer.scale * inner.scale, at: point(outer, inner.at) }
 }
 
-fn quaternion(t: Turn) -> [f64; 4] {
-    let r = t.rows
-    let trace = r[0] + r[4] + r[8]
-    let (x, y, z, w) = if trace > 0.0 {
-        (r[7] - r[5], r[2] - r[6], r[3] - r[1], trace + 1.0)
-    } else if r[0] >= r[4] and r[0] >= r[8] {
-        (1.0 + r[0] - r[4] - r[8], r[1] + r[3], r[2] + r[6], r[7] - r[5])
-    } else if r[4] >= r[8] {
-        (r[1] + r[3], 1.0 + r[4] - r[0] - r[8], r[5] + r[7], r[2] - r[6])
-    } else {
-        (r[2] + r[6], r[5] + r[7], 1.0 + r[8] - r[0] - r[4], r[3] - r[1])
-    }
-    let len = (x * x + y * y + z * z + w * w).sqrt()
-    return [x / len, y / len, z / len, w / len]
+// The three angles of a turn, as a part's pose has them.
+fn angles(t: Turn) -> [f64; 3] {
+    let up = (-t.rows[6]).max(-1.0).min(1.0)
+    // Turned by a quarter around y, one of the other two is as good as both.
+    if up.abs() > 0.99999 { return [atan2(-t.rows[5], t.rows[4]), asin(up), 0.0] }
+    return [atan2(t.rows[7], t.rows[8]), asin(up), atan2(t.rows[3], t.rows[0])]
 }
 
-/// The bones of `shape` by the names of their parts, without the parts in `without`: each with its model, which has the picture `picture`. The first is
-/// the whole mob, and `names` has the others. A part comes after what it hangs on, so do the names.
+/// The bones of `shape` by the names of their parts: each with its model, which has the picture `picture`. The first is the whole mob, and `names` has the
+/// others. A part comes after what it hangs on, so do the names. The parts in `without` are there without their boxes.
 pub fn bones(shape: Shape, names: List<String>, without: List<String>, picture: String) -> List<(Bone, List<u8>)> ! String {
-    // For each part the bone it belongs to, where it is there, and whether it is left out.
-    var where = List<(usize, Placed, bool)>()
+    // For each part the bone it belongs to, and where it is there.
+    var where = List<(usize, Placed)>()
     var of_parts: List<usize> = [0]
     var rests = List<(usize, Placed)>()
     var boxes: List<List<(Cube, Placed)>> = [[]]
@@ -154,22 +146,22 @@ pub fn bones(shape: Shape, names: List<String>, without: List<String>, picture: 
         let here = placed(p)
         if i == 0 {
             // The mob stands on its feet and not on its middle.
-            where.push((0, Placed { turn: here.turn, scale: here.scale, at: Vec { x: here.at.x, y: here.at.y - FEET, z: here.at.z } }, false))
+            where.push((0, Placed { turn: here.turn, scale: here.scale, at: Vec { x: here.at.x, y: here.at.y - FEET, z: here.at.z } }))
         } else {
-            let (bone, there, gone) = where[p.on]
+            let (bone, there) = where[p.on]
             let now = joined(there, here)
             if names.contains(p.name) {
                 if of_parts.any(|n| n > 0 and shape.parts[n].name == p.name) { fail "there are two parts {p.name}" }
-                where.push((of_parts.len(), Placed { turn: Turn { rows: NO_TURN }, scale: now.scale, at: Vec() }, gone or without.contains(p.name)))
+                where.push((of_parts.len(), Placed { turn: Turn { rows: NO_TURN }, scale: now.scale, at: Vec() }))
                 of_parts.push(i)
                 rests.push((bone, now))
                 boxes.push([])
             } else {
-                where.push((bone, now, gone or without.contains(p.name)))
+                where.push((bone, now))
             }
         }
-        let (bone, there, gone) = where[i]
-        if gone { continue }
+        if without.contains(p.name) { continue }
+        let (bone, there) = where[i]
         for b in p.boxes { boxes[bone].push((b, there)) }
     }
     if of_parts.len() != names.len() + 1 { fail "not all of {names} are parts" }
@@ -192,9 +184,9 @@ pub fn bones(shape: Shape, names: List<String>, without: List<String>, picture: 
         var smaller = 1.0f64
         while reach / smaller > REACH { smaller *= 2.0 }
         let on = if at == 0 { 0usize } else { order.position(|o| o == rests[at - 1].0)! }
-        let q = quaternion(rest.turn)
+        let q = angles(rest.turn)
         // A display has the mob's front ahead of it: what is up in it is down in a shape, and what is ahead behind.
-        let bone = Bone { on: on, role: if at == 0 { Role.Still } else { role_of(names[out.len() - 1]) }, at: Vec { x: rest.at.x / 16.0, y: -rest.at.y / 16.0, z: -rest.at.z / 16.0 }, turn: [q[0], -q[1], -q[2], q[3]], scale: smaller, low: if boxes[at].is_empty() { 0.0 } else { low / 16.0 }, high: if boxes[at].is_empty() { 0.0 } else { high / 16.0 } }
+        let bone = Bone { on: on, role: if at == 0 { Role.Still } else { role_of(names[out.len() - 1]) }, at: Vec { x: rest.at.x / 16.0, y: -rest.at.y / 16.0, z: -rest.at.z / 16.0 }, turn: [q[0], -q[1], -q[2]], scale: smaller, low: if boxes[at].is_empty() { 0.0 } else { low / 16.0 }, high: if boxes[at].is_empty() { 0.0 } else { high / 16.0 } }
         if on > out.len() or (on == out.len() and at > 0) { fail "{names[out.len() - 1]} is named before what it hangs on" }
         out.push((bone, try model(shape, boxes[at], smaller, picture)))
     }
@@ -202,14 +194,14 @@ pub fn bones(shape: Shape, names: List<String>, without: List<String>, picture: 
 }
 
 /// The sheet of a mob: where its parts are joined, for whoever shows them. 1 byte how many bones, and for each: 1 byte the bone it hangs on, 1 byte how it
-/// moves, and ten f32: where its joint is, how it is turned, how much larger it is shown, and how far it reaches down and up.
+/// moves, and nine f32: where its joint is, how it is turned, how much larger it is shown, and how far it reaches down and up.
 pub fn sheet_of(made: List<(Bone, List<u8>)>) -> List<u8> {
     var w = Writer.new()
     w.u8(u8.wrap(made.len()))
     for (b, _) in made {
         w.u8(u8.wrap(b.on))
         w.u8(u8.wrap(roles().position(|r| r == b.role)!))
-        for n in [b.at.x, b.at.y, b.at.z, b.turn[0], b.turn[1], b.turn[2], b.turn[3], b.scale, b.low, b.high] { w.f32(f32.nearest(n)) }
+        for n in [b.at.x, b.at.y, b.at.z, b.turn[0], b.turn[1], b.turn[2], b.scale, b.low, b.high] { w.f32(f32.nearest(n)) }
     }
     return w.into_bytes()
 }
@@ -223,9 +215,9 @@ pub fn read_sheet(bytes: own List<u8>) -> List<Bone> ! WireError {
         if on > out.len() { fail WireError { message: "a bone hangs on one behind it" } }
         let role = usize(try r.u8())
         if role >= roles().len() { fail WireError { message: "a bone moves in way {role}" } }
-        var n: [f64; 10] = [0.0; 10]
-        for i in 0usize..10 { n[i] = f64(try r.f32()) }
-        out.push(Bone { on: on, role: roles()[role], at: Vec { x: n[0], y: n[1], z: n[2] }, turn: [n[3], n[4], n[5], n[6]], scale: n[7], low: n[8], high: n[9] })
+        var n: [f64; 9] = [0.0; 9]
+        for i in 0usize..9 { n[i] = f64(try r.f32()) }
+        out.push(Bone { on: on, role: roles()[role], at: Vec { x: n[0], y: n[1], z: n[2] }, turn: [n[3], n[4], n[5]], scale: n[6], low: n[7], high: n[8] })
     }
     return out
 }
@@ -419,7 +411,17 @@ fn a_sheet_says_what_the_bones_are() ! Error {
     assert(read.len() == 4)
     for (i, b) in read.enumerate() {
         let from = made[i].0
-        assert(b.on == from.on and b.role == from.role and is_near(b.at.y, from.at.y) and is_near(b.turn[3], from.turn[3]) and b.scale == from.scale and is_near(b.low, from.low))
+        assert(b.on == from.on and b.role == from.role and is_near(b.at.y, from.at.y) and is_near(b.turn[1], from.turn[1]) and b.scale == from.scale and is_near(b.low, from.low))
     }
     if let ok(_) = read_sheet([1, 3, 0]) { panic("a bone hangs on one that isn't there") }
+}
+
+@test
+fn the_angles_of_a_turn_make_the_same_turn() {
+    for (x, y, z) in [(0.3f64, -0.4f64, 0.5f64), (0.0, 0.0, 0.0), (-2.0, 1.2, 0.1), (0.7, PI / 2.0, 0.0), (0.2, -PI / 2.0, 0.0)] {
+        let t = times(times(around(2, z), around(1, y)), around(0, x))
+        let a = angles(t)
+        let again = times(times(around(2, a[2]), around(1, a[1])), around(0, a[0]))
+        for i in 0usize..9 { assert(is_near(t.rows[i], again.rows[i]), "{x} {y} {z}: {t.rows} and {again.rows}") }
+    }
 }

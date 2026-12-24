@@ -74,7 +74,7 @@ import halves.{Halves, Placing, Tried, halves}
 import hold.{ANSWER_TICKS, Held, Kept}
 import kept_packs.{ANSWER, OFFERS, PackPackets, Packs, pack_packets}
 import later.{FORGET, Late, Later, WORK}
-import likeness.{Likeness, Likenesses, likenesses}
+import likeness.{Drawn, Likeness, Likenesses, likenesses}
 import mob_clicks.{FOLLOWED, Hands, MobClicks, mob_clicks}
 import moods.{Moods, Moody, moods}
 import mounts.{Mounts, Ride, mounts}
@@ -777,7 +777,7 @@ impl Atlas {
             if let m = moody { looks = looks or m.watched().contains(id) }
             looked_at.push(looks)
         }
-        let alike_mobs = likenesses(client, server, nodes[top].value.names[play])
+        let alike_mobs = likenesses(client, server, nodes[top].value.names[play], nodes[top].value.names[table_index(State.Play, Bound.Serverbound)])
         // One to a line, so that two branches that each add one don't get in each other's way.
         let routes = Shared(Routes {
             dir: dir,
@@ -1337,6 +1337,7 @@ impl Translator {
                 self.follow_hands(out)
                 self.follow_played(out)
                 self.follow_clicks(mut out)
+                self.follow_place(out)
             }
         }
         let looked = self.spare_packs(0usize, mut out)
@@ -1683,7 +1684,7 @@ impl Translator {
             let (felt, mood) = self.follow_mood(id, seen)
             let (alike, parts) = self.follow_likeness(id, felt)
             self.deliver_watched(entry, id, alike, mut out)
-            self.send_all(parts, mut out)
+            self.send_drawn(parts, mut out)
             if let v = view { self.send_all([v], mut out) }
             if let v = mood { self.send_all([v], mut out) }
         } else {
@@ -2051,7 +2052,7 @@ impl Translator {
     }
 
     // Looks at the server's packet `id` for `likeness`. Gives it back, with what the client gets behind it.
-    fn follow_likeness(mut self, id: i32, body: own List<u8>) -> (List<u8>, List<Sent>) {
+    fn follow_likeness(mut self, id: i32, body: own List<u8>) -> (List<u8>, List<Drawn>) {
         let routes = self.routes.copy()
         let l = routes.value.likenesses else return (body, [])
         if not l.watches(self.likeness, id) { return (body, []) }
@@ -2064,7 +2065,31 @@ impl Translator {
         let routes = self.routes.copy()
         let l = routes.value.likenesses else return
         let packets = l.beat(mut self.likeness, self.digger.now)
-        self.send_all(packets, mut out)
+        self.send_drawn(packets, mut out)
+    }
+
+    // Sends the client what `likeness` has for it.
+    fn send_drawn(mut self, packets: own List<Drawn>, out: mut Output) {
+        let entry = self.entry(Bound.Clientbound)
+        for p in packets {
+            self.hops_left = MAX_HOPS
+            let late = Late { node: entry, state: State.Play, id: p.id, body: p.body.copy(), fresh: false, kind: p.kind }
+            if p.kind > 0 { self.send_alike(late, mut out) } else { self.deliver(entry, Bound.Clientbound, p.id, late.body, 0, mut out) }
+        }
+    }
+
+    // Looks for where the player goes among the packets that go to the server (`likeness`).
+    fn follow_place(mut self, out: Output) {
+        if self.likeness.is_idle() or out.to_server.is_empty() { return }
+        let routes = self.routes.copy()
+        let l = routes.value.likenesses else return
+        if self.server_state(Bound.Serverbound) != State.Play { return }
+        for packet in out.to_server {
+            if packet.id != l.stands and packet.id != l.stands_and_looks { continue }
+            var r = Reader.new(out.body(packet))
+            // One that can't be read is the server's to refuse.
+            if let err(_) = self.likeness.stands(mut r) { continue }
+        }
     }
 
     // Looks at the server's packet `id` for `spyglass`. Gives it back, with what the client gets behind it.
@@ -2688,7 +2713,7 @@ impl Translator {
                     out.awaits = true
                     if let h = mut self.held { h.wait(ANSWER_TICKS) }
                 },
-                Effect.Likenesses { looks, how } => self.likeness.wear(looks.copy(), how),
+                Effect.Likenesses { looks, how, most } => self.likeness.wear(looks.copy(), how, most),
                 Effect.AskSheets => out.sheets = true,
                 // The host's own word, so it can always be read.
                 Effect.Sheets(sheets) => if let err(_) = self.likeness.hear(sheets.copy()) { self.likeness.clear() },

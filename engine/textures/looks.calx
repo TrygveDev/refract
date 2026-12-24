@@ -14,7 +14,8 @@
 ///   states: first since, count, target, step
 ///   coats:  items: the ones they go as; patterns: count of states, and for each of those its count of models and their
 ///           numbers among the block's times 8, plus which side of the block it is shown from (`Model`); blocks: first state since, pattern, first model, which of the items
-///   mobs:   type, which of the type's looks, which shape, number of its first model behind `MOB_BASE`
+///   mobs:   type, which of the type's looks, how wide its shadow is and how high it stands in hundredths of a block, and its layers: which shape
+///           times 2, plus 1 if it shines, and the number of its first model behind `MOB_BASE`
 /// names: item since, text name in the game's registry or nothing, text English name or nothing, how rare it is,
 ///   slot it is worn in or 0, and with a slot: text what it looks like there
 /// ```
@@ -237,13 +238,23 @@ impl Item {
     }
 }
 
-/// What a mob the client lacks looks like: models that displays show over its stand-in (`steps.s777_778.mobs`).
+/// What a mob the client lacks looks like: models that displays show in the place of its stand-in (`likeness`).
 pub struct Mob {
     pub kind: i32
-    /// Which of its looks, as `steps.s777_778.mobs` tells them apart.
+    /// Which of its looks, as `likeness` tells them apart.
     pub look: i32
+    /// How far its shadow reaches, and how high it stands, in blocks.
+    pub shadow: f64
+    pub high: f64
+    pub layers: List<Layer>
+}
+
+/// One picture on one shape. A mob has one or more of them, one over the other: its own, and such as its eyes.
+pub struct Layer {
     /// Which of the shapes, whose sheets say where its parts are joined (`textures.bones`).
     pub shape: usize
+    /// Whether it is as bright in the dark as in the light.
+    pub shines: bool
     /// The model of its first bone. Those of the others follow.
     pub number: i32
 }
@@ -432,7 +443,12 @@ fn body(r: mut Reader, names: usize) -> Looks ! WireError {
     if how == How.Worn { coats.base = 1 }
     var mobs = List<Mob>()
     for _ in 0usize..(try r.count(MOST)) {
-        mobs.push(Mob { kind: try r.varint(), look: try r.varint(), shape: usize.wrap(try r.varint()), number: MOB_BASE + (try r.varint()) })
+        var mob = Mob { kind: try r.varint(), look: try r.varint(), shadow: f64(try r.varint()) / 100.0, high: f64(try r.varint()) / 100.0, layers: [] }
+        for _ in 0usize..(try r.count(MOST)) {
+            let shape = try r.varint()
+            mob.layers.push(Layer { shape: usize.wrap(shape / 2), shines: shape % 2 == 1, number: MOB_BASE + (try r.varint()) })
+        }
+        mobs.push(mob)
     }
     return Looks { how: how, items: items, states: states, coats: coats, mobs: mobs, worn: worn, turns: turning > 0usize, trims: false, bases: bases }
 }

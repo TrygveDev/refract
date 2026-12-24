@@ -17,26 +17,42 @@ const MODELS = 'net/minecraft/client/model/'
 
 /**
  * Shapes by name: the model class and what it needs besides, the method, what that is given, how large its picture is where the method doesn't
- * say, how much larger the game draws the mob, the parts that move and those that aren't shown. A part comes after what it hangs on.
+ * say, how much larger the game draws the mob, the parts that move and those whose boxes aren't shown. A part comes after what it hangs on.
  */
 export const SHAPES = {
-  copper_golem: { classes: ['animal/golem/CopperGolemModel'], method: 'createBodyLayer', bones: ['body', 'head', 'left_arm', 'right_arm', 'left_leg', 'right_leg'] }
+  copper_golem: { classes: ['animal/golem/CopperGolemModel'], method: 'createBodyLayer', bones: ['body', 'head', 'left_arm', 'right_arm', 'left_leg', 'right_leg'] },
+  copper_golem_eyes: { classes: ['animal/golem/CopperGolemModel'], method: 'createBodyLayer', bones: ['body', 'head'], without: ['body', 'left_arm', 'right_arm', 'left_leg', 'right_leg'] }
 }
 
 /**
- * What a mob looks like: its type, which of its looks it is (`kind_of` in engine/steps/s777_778/mobs.calx), its shape, its picture and the
- * first protocol that has it.
+ * What a mob looks like: its type, which of its looks it is (`LOOKS` in engine/likeness.calx), the first protocol that has it, how far its shadow
+ * reaches (what its renderer tells `MobRenderer`), and its layers, one over the other: each a picture on a shape, and whether it shines in the dark.
  */
 export const LOOKS = [
-  { type: 'copper_golem', kind: 0, shape: 'copper_golem', picture: 'copper_golem/copper_golem', since: 773 }
+  ...['', '_exposed', '_weathered', '_oxidized'].map((worn, kind) => ({
+    type: 'copper_golem',
+    kind,
+    since: 773,
+    shadow: 0.5,
+    layers: [
+      { shape: 'copper_golem', picture: `copper_golem/copper_golem${worn}` },
+      { shape: 'copper_golem_eyes', picture: `copper_golem/copper_golem_eyes${worn}`, shines: true }
+    ]
+  }))
 ]
 
 const shapeNames = Object.keys(SHAPES)
 
-// Where the numbers of a look's models start. They are the same in every pack.
-const numbers = []
+// Where the numbers of a layer's models start. They are the same in every pack.
 let next = MOB_NUMBERS
-for (const { shape } of LOOKS) { numbers.push(next); next += SHAPES[shape].bones.length + 1 }
+const numbered = LOOKS.map(look => ({
+  ...look,
+  layers: look.layers.map(layer => {
+    const number = next
+    next += SHAPES[layer.shape].bones.length + 1
+    return { ...layer, number }
+  })
+}))
 
 /** What the plugin makes of a shape: the model of bone `part`, or with none the sheet that says where all of them are joined. */
 export function made (name, picture, part) {
@@ -54,16 +70,24 @@ export function dressMobs (pack, client) {
   if (protocol < DISPLAYS) return
   const entries = []
   const own = pack.protocols.at(-1)
-  for (const [i, { type, kind, shape, picture, since }] of LOOKS.entries()) {
+  // The first model of a shape has its boxes, and the others are that one with another picture.
+  const boxes = new Map()
+  for (const { type, kind, since, shadow, layers } of numbered) {
     if (own >= since) continue
-    const name = `refract:item/mob/${picture.replaceAll('/', '_')}`
-    pack.files.set(`assets/refract/textures/${name.slice(8)}.png`, copy(`textures/entity/${picture}.png`))
-    for (let part = 0; part <= SHAPES[shape].bones.length; part++) {
-      const model = `refract:item/mob/${shape}/${kind}_${part}`
-      pack.files.set(`assets/refract/models/${model.slice(8)}.json`, made(shape, name, part))
-      entries.push([numbers[i] + part, model])
+    for (const { shape, picture, number } of layers) {
+      const short = picture.replaceAll('/', '_')
+      const name = `refract:item/mob/${short}`
+      pack.files.set(`assets/refract/textures/${name.slice(8)}.png`, copy(`textures/entity/${picture}.png`))
+      if (!boxes.has(shape)) boxes.set(shape, picture)
+      for (let part = 0; part <= SHAPES[shape].bones.length; part++) {
+        const first = `refract:item/mob/${shape}/${part}`
+        const is = boxes.get(shape) === picture
+        const model = is ? first : `refract:item/mob/${shape}/${short}_${part}`
+        pack.files.set(`assets/refract/models/${model.slice(8)}.json`, is ? made(shape, name, part) : text({ parent: first, textures: { 0: name, particle: name } }))
+        entries.push([number + part, model])
+      }
     }
-    pack.mobs.push({ type, kind, shape: shapeNames.indexOf(shape), number: numbers[i] })
+    pack.mobs.push({ type, kind, shadow, layers: layers.map(({ shape, shines, number }) => ({ shape: shapeNames.indexOf(shape), shines, number })) })
   }
   if (!entries.length) return
   const usual = `minecraft:item/${CARRIER}`

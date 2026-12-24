@@ -264,9 +264,9 @@ impl<S> Ctx<S> {
     }
 
     /// Tells the engine which newer mobs have a look in the pack the client has now, and how it tells an item's models apart
-    /// (`likeness`). None are shown before the sheets are there (`sheets`), and with an empty list none any longer.
-    pub fn likenesses(mut self, looks: List<Mob>, how: How) {
-        self.effects.push(Effect.Likenesses { looks: looks.copy(), how: how })
+    /// (`likeness`). At most `most` mobs are shown so, none before the sheets are there (`sheets`), and with an empty list none any longer.
+    pub fn likenesses(mut self, looks: List<Mob>, how: How, most: usize) {
+        self.effects.push(Effect.Likenesses { looks: looks.copy(), how: how, most: most })
     }
 
     /// Asks the host for the sheets of the mobs in the packs. They come as a `custom_payload` of the server's on the channel `SHEETS` of

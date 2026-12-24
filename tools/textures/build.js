@@ -15,7 +15,7 @@ import { fileURLToPath } from 'node:url'
 import { parseArgs } from 'node:util'
 import { aims } from './aims.js'
 import { CLIENTS } from './clients.js'
-import { entityId, itemId, items, rarity } from './data.js'
+import { entityHeight, entityId, itemId, items, rarity } from './data.js'
 import { factsOf } from './facts.js'
 import { FACTS, facts } from './facts/all.mjs'
 import { NAMED } from './items.js'
@@ -123,7 +123,10 @@ export function table (packs, sizes) {
     }
     laid(one, coats)
     one.varint(mobs.length)
-    for (const { type, kind, shape, number } of mobs) one.varint(entityId(type)).varint(kind).varint(shape).varint(number - MOB_NUMBERS)
+    for (const { type, kind, shadow, layers } of mobs) {
+      one.varint(entityId(type)).varint(kind).varint(Math.round(shadow * 100)).varint(Math.round(entityHeight(type) * 100)).varint(layers.length)
+      for (const { shape, shines, number } of layers) one.varint(shape * 2 + (shines ? 1 : 0)).varint(number - MOB_NUMBERS)
+    }
     out.varint(one.length).raw(one.done())
   }
   const head = new Bytes().raw('RFLK').raw([7])

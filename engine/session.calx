@@ -72,7 +72,7 @@ pub enum Effect {
     /// Have the host say when this client's pack is served (`Ctx.await_pack`).
     AwaitPack
     /// These mobs have a look in the pack the client has now (`Ctx.likenesses`).
-    Likenesses { looks: List<Mob>, how: How }
+    Likenesses { looks: List<Mob>, how: How, most: usize }
     /// Have the host say where the parts of those mobs are joined (`Ctx.ask_sheets`), and what it said (`Ctx.sheets`).
     AskSheets
     Sheets(List<u8>)
