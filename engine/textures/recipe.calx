@@ -36,7 +36,8 @@
 ///                                    picture, ten-thousandths of its size, text picture; what the method is given: how many, and for each 0 and
 ///                                    thousandths, 1 and a yes or no or 2 and a number; and twice how many names and the names: those that move,
 ///                                    and those that aren't there; how many parts are turned another way than the class has them, and for each
-///                                    text its name and three numbers in ten-thousandths of a radian; and how armor stands wear them (`bones.FROM_BEHIND` and what
+///                                    text its name, whether it is moved too, three numbers in ten-thousandths of a radian, and three in those of
+///                                    a sixteenth of a block if it is, and then it holds still; and how armor stands wear them (`bones.FROM_BEHIND` and what
 ///                                    follows it), or 0. Out comes a model for each part, a line each (`bones.calx`)
 ///               8 a mob's sheet:     as 7 up to those, and text the field its walk is in and the parts that hold still in it, with spaces between,
 ///                                    or nothing. Then the last class is the one that has it. And the waves it moves in instead: their round, and if
@@ -783,8 +784,12 @@ fn changed(kind: u8, r: mut Reader, plain: List<u8>, originals: List<u8>) -> Lis
         for i in 0usize..2 {
             for _ in 0usize..(try r.count(MOST)) { names[i].push(try r.string(MAX_STRING)) }
         }
-        var turns = List<(String, [f64; 3])>()
-        for _ in 0usize..(try r.count(MOST)) { turns.push((try r.string(MAX_STRING), [try part_of(mut r), try part_of(mut r), try part_of(mut r)])) }
+        var turns = List<(String, [f64; 3], [f64; 3]?)>()
+        for _ in 0usize..(try r.count(MOST)) {
+            let (name, moved) = (try r.string(MAX_STRING), (try r.varint()) != 0)
+            let turn = [try part_of(mut r), try part_of(mut r), try part_of(mut r)]
+            turns.push((name, turn, if moved { some([try part_of(mut r), try part_of(mut r), try part_of(mut r)]) } else { none }))
+        }
         let field = if kind == 8 { try r.string(MAX_STRING) } else { String() }
         // A mob with a walk of its own has the class of that last.
         let moves: Class? = if field == "" { none } else { classes.pop() }
@@ -793,9 +798,10 @@ fn changed(kind: u8, r: mut Reader, plain: List<u8>, originals: List<u8>) -> Lis
         var made_of = try shape(classes, method, given, (width, height), f32.nearest(f64(scale) / 10000.0))
         // Down is the way y goes in a shape.
         made_of.parts[0].pose.at[1] += f32.nearest(f64(lower) / 1000.0)
-        for (name, turn) in turns {
+        for (name, turn, moved) in turns {
             let at = made_of.parts.position(|p| p.name == name) else fail "there is no {name} to turn"
             for axis in 0usize..3 { made_of.parts[at].pose.turn[axis] = f32.nearest(turn[axis]) }
+            if let by = moved { for axis in 0usize..3 { made_of.parts[at].pose.at[axis] += f32.nearest(by[axis]) } }
         }
         // Whether the head of an armor stand wears it, and how (`FROM_BEHIND` and what follows it).
         let worn_as = if kind == 7 { u32.wrap(try r.varint()) } else { 0 }
@@ -812,6 +818,8 @@ fn changed(kind: u8, r: mut Reader, plain: List<u8>, originals: List<u8>) -> Lis
         var made = try bones(made_of, names[0], names[1], picture, dots)
         if kind == 8 {
             for one in mut made { if one.0.role == Role.Looks { one.0.role = eyes } }
+            // In a pose of its own a leg doesn't swing.
+            for (i, name) in names[0].enumerate() { if turns.any(|t| t.0 == name and t.2 != none) { made[i + 1].0.role = Role.Still } }
             let round = try part_of(mut r)
             var own_walk = Walk {}
             if round != 0.0 {

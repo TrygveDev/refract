@@ -188,7 +188,7 @@ function madeTable (p) {
       for (const g of given) typeof g === 'boolean' ? body.varint(1).varint(g ? 1 : 0) : g.grow === undefined ? body.varint(2).varint(g) : body.varint(0).varint(Math.round(g.grow * 1000))
       for (const names of [bones, without]) { body.varint(names.length); for (const name of names) body.text(name) }
       body.varint(Object.keys(turned).length)
-      for (const [name, turn] of Object.entries(turned)) { body.text(name); for (const n of turn) body.part(n) }
+      for (const [name, turn] of Object.entries(turned)) { body.text(name).varint(turn.length > 3 ? 1 : 0); for (const n of turn) body.part(n) }
       if (f.kind === 7) body.varint(worn ?? 0)
       else {
         body.text(walk).part(waves?.round ?? 0)
