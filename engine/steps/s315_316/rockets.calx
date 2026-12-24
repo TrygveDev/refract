@@ -1,0 +1,147 @@
+/// Has a rocket carry a gliding player whose game can't do that yet.
+///
+/// Whoever lets off a rocket while gliding is pulled along by it. The server says which rocket hangs on whom, and the game works out the rest
+/// for its own player: once per tick for as long as the rocket is there, it brings the speed halfway to one and a half times the way the
+/// player looks, and adds a tenth (`FireworkRocketEntity.tick`, 26.4.1 jar). 1.11.1 was the first to do so. 1.9 to 1.11 let the rocket go and glide on.
+///
+/// Here every move of the client's stands for a tick, and is answered with the speed it should go on with. An answer takes as long as
+/// the connection does, so what the client tells of its place is some ticks old. A speed worked out from that would swing up and down. So the
+/// speed is reckoned from the last one that was sent (`glide`), and only the first is taken from the player's moves.
+module steps.s315_316.rockets
+
+import state.{Bound, Dir, State}
+import step.{Ctx, Handler, Table}
+import steps.s315_316.flight.{Flight, Way}
+import steps.s316_335.entities.{Destroy, Metadata, field}
+import steps.s316_335.store.{Store}
+import steps.s316_335.world.{Join, Respawn}
+import wire.{Writer}
+
+/// A rocket among the objects.
+const ROCKET: i32 = -76
+/// The rocket's field with whom it hangs on, and the serializer of a whole number.
+const CARRIES: u8 = 7
+const INTEGER: u8 = 1
+/// Every entity's field of flags, their serializer, and the flag of gliding.
+const FLAGS: u8 = 0
+const BYTE: u8 = 0
+const GLIDES: i32 = 128
+
+/// The fastest a packet can tell of, in blocks per tick, and its unit.
+const FASTEST: f64 = 3.9
+const UNIT: f64 = 8000.0
+
+/// `login`: which one is the client's player.
+pub struct Begin {}
+impl Handler<Store> for Begin {
+    fn run(ctx: mut Ctx<Store>) ! Error {
+        let start = ctx.r.mark()
+        ctx.store.flight = Flight { player: try ctx.r.i32() }
+        ctx.r.seek(start)
+        try Join.run(mut ctx)
+    }
+}
+
+/// `respawn`: the rockets stayed in the other world.
+pub struct Elsewhere {}
+impl Handler<Store> for Elsewhere {
+    fn run(ctx: mut Ctx<Store>) ! Error {
+        ctx.store.flight = Flight { player: ctx.store.flight.player }
+        try Respawn.run(mut ctx)
+    }
+}
+
+/// `entity_metadata`: whether the player glides, and whom a rocket hangs on.
+pub struct Told {}
+impl Handler<Store> for Told {
+    fn run(ctx: mut Ctx<Store>) ! Error {
+        let start = ctx.r.mark()
+        let id = try ctx.r.varint()
+        if id == ctx.store.flight.player {
+            if let flags = try field(ctx.store, 0, FLAGS, BYTE, mut ctx.r) { ctx.store.flight.glides = flags & GLIDES != 0 }
+        } else if let entity = ctx.store.tracked.get(id) {
+            if entity.kind == ROCKET {
+                if let on = try field(ctx.store, ROCKET, CARRIES, INTEGER, mut ctx.r) { ctx.store.flight.hangs(id, on) }
+            }
+        }
+        ctx.r.seek(start)
+        try Metadata.run(mut ctx)
+    }
+}
+
+/// `entity_destroy`: a rocket that has burnt out.
+pub struct Gone {}
+impl Handler<Store> for Gone {
+    fn run(ctx: mut Ctx<Store>) ! Error {
+        if ctx.store.flight.carried() {
+            let start = ctx.r.mark()
+            for _ in 0usize..(try ctx.r.count(65536usize)) { ctx.store.flight.lets_go(try ctx.r.varint()) }
+            ctx.r.seek(start)
+        }
+        try Destroy.run(mut ctx)
+    }
+}
+
+/// `teleport_confirm`: the server has put the player somewhere, where they stand still.
+pub struct Placed {}
+impl Handler<Store> for Placed {
+    fn run(ctx: mut Ctx<Store>) ! Error {
+        ctx.store.flight.placed()
+        ctx.pass()
+    }
+}
+
+fn moves(ctx: mut Ctx<Store>, places: bool, turns: bool) ! Error {
+    var to: Way? = none
+    if places { to = some(Way { x: try ctx.r.f64(), y: try ctx.r.f64(), z: try ctx.r.f64() }) }
+    if turns {
+        ctx.store.flight.yaw = f64(try ctx.r.f32())
+        ctx.store.flight.pitch = f64(try ctx.r.f32())
+    }
+    let stands = (try ctx.r.u8()) != 0
+    ctx.pass()
+    if let v = ctx.store.flight.moved(to, stands) {
+        var w = Writer.new()
+        w.varint(ctx.store.flight.player)
+        for part in [v.x, v.y, v.z] { w.i16(i16.wrap(i64.round(part.max(-FASTEST).min(FASTEST) * UNIT))) }
+        ctx.to_client("entity_velocity", w)
+    }
+}
+
+/// `position`.
+pub struct Goes {}
+impl Handler<Store> for Goes {
+    fn run(ctx: mut Ctx<Store>) ! Error { try moves(mut ctx, true, false) }
+}
+
+/// `position_look`.
+pub struct GoesAndTurns {}
+impl Handler<Store> for GoesAndTurns {
+    fn run(ctx: mut Ctx<Store>) ! Error { try moves(mut ctx, true, true) }
+}
+
+/// `look`.
+pub struct Turns {}
+impl Handler<Store> for Turns {
+    fn run(ctx: mut Ctx<Store>) ! Error { try moves(mut ctx, false, true) }
+}
+
+/// `flying`.
+pub struct Stays {}
+impl Handler<Store> for Stays {
+    fn run(ctx: mut Ctx<Store>) ! Error { try moves(mut ctx, false, false) }
+}
+
+/// Declares what this needs to see.
+pub fn register(t: mut Table<Store>) {
+    let (down, play, cb, sb) = (Dir.Down, State.Play, Bound.Clientbound, Bound.Serverbound)
+    t.custom<Begin>(down, play, cb, "login")
+    t.custom<Elsewhere>(down, play, cb, "respawn")
+    t.rewrite<Told>(down, play, cb, "entity_metadata")
+    t.custom<Gone>(down, play, cb, "entity_destroy")
+    t.custom<Placed>(down, play, sb, "teleport_confirm")
+    t.custom<Goes>(down, play, sb, "position")
+    t.custom<GoesAndTurns>(down, play, sb, "position_look")
+    t.custom<Turns>(down, play, sb, "look")
+    t.custom<Stays>(down, play, sb, "flying")
+}
