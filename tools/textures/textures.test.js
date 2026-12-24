@@ -278,6 +278,26 @@ test('what is made of a model that has changed shape since gets the newer one', 
   assert.equal(files.files.get('assets/minecraft/models/block/b.json').kind, 1)
 })
 
+test('a spear is held upright in a game that does not lift the arm for it, by either picture', () => {
+  const held = (rotation, more = {}) => ({ rotation, translation: [0, 2, 2], scale: [1.7, 1.7, 0.85], ...more })
+  const model = { gui_light: 'front', parent: 'item/generated', display: { firstperson_righthand: held([-20, 90, -35]), firstperson_lefthand: held([-20, -90, 35]), thirdperson_righthand: held([5, 270, -40]), thirdperson_lefthand: held([5, -270, 40]) } }
+  const newest = jar({ 'item/spear_in_hand': model, 'item/generated': {} })
+  const turned = (protocol, icon) => {
+    const files = new Files(newest, jar({ 'item/generated': {} }), protocol)
+    const name = files.spear(icon)
+    const [[path, { edits }]] = files.files
+    assert.equal(path, `assets/${name.replace(':', '/models/')}.json`)
+    let s = newest.read('models/item/spear_in_hand.json').toString()
+    for (const [at, length, by] of [...edits].reverse()) s = s.slice(0, at) + by + s.slice(at + length)
+    const { gui_light: light, display } = JSON.parse(s)
+    return [light, ...Object.values(display).map(d => d.rotation.join(' '))]
+  }
+  // The picture for the hand, with the arm's 26 degrees.
+  assert.deepEqual(turned(769, false), ['front', '-20 90 -35', '-20 -90 35', '31 270 -40', '31 -270 40'])
+  // The one for a slot has its tip on the other side, so it is turned around.
+  assert.deepEqual(turned(340, true), [undefined, '-20 -90 35', '-20 90 -35', '31 90 40', '31 -90 -40'])
+})
+
 test('up to 1.12.2 an item whose model has the name of another one there gets the newer one', () => {
   const stairs = side => ({ elements: [{ from: [0, 0, 0], to: [16, 8, 16], faces: {} }], textures: { side } })
   const both = files => ({ ...jar(files), version: 'test' })
