@@ -10,7 +10,7 @@
   {"up_to": "1.21.8", "what": "a shelf flaps for a moment when clicked", "how": "read in code"},
   {"up_to": "1.21.8", "what": "the pattern of a banner and the trim of armor don't show on a shelf", "how": "read in code"},
   {"up_to": "1.21.8", "what": "the line below a mannequin's name doesn't show", "how": "read in code"},
-  {"up_to": "1.21.5", "what": "a dialog the server opens is a question in the chat, with words to click", "how": "measured"},
+  {"up_to": "1.21.5", "what": "a dialog the server opens is a book with words to click, and what has to be typed is written in the chat", "how": "measured"},
   {"up_to": "1.21.3", "what": "in survival, a middle click on a newer block doesn't take it in hand", "how": "read in code"},
   {"up_to": "1.21.1", "from": "1.9", "what": "the game doesn't show a spear being charged", "how": "read in code", "readme": true},
   {"up_to": "1.21.1", "from": "1.14", "what": "a horse's copper or netherite armor looks like leather armor in the color of it", "how": "measured"},

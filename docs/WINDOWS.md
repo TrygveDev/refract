@@ -28,6 +28,18 @@ A client opens those as themselves, but for these:
 Barrels and copper chests are chests to every client, and a dropper is a dispenser. The [table of all versions](COMPATIBILITY.md) counts from
 the two lists above, so a new kind of window goes in both ([how](dev/TESTING.md#the-numbers-on-that-page)).
 
+## Dialogs
+
+A dialog is a window with a text, things to fill in and buttons, which a server or a plugin can open since 1.21.6. Up to 1.21.5 it opens as
+a book: the title, the text, each choice and each button as a word to click. A click on a button closes the book, and the server hears the
+same as from a newer game.
+
+A book has no line to type in. So a click on `[write]` closes it, and the chat says where to click for a line that is ready to be filled in.
+After Enter the book opens again with what was written. A player who has closed the book gets it back with `[open again]` in the chat, as
+long as nothing was answered and no other dialog came.
+
+A window that was open closes when the book comes. While the player joins, before they are in the world, a dialog doesn't show.
+
 ## The recipe book
 
 | Client | Recipes it can show, when the player knows all of them |
