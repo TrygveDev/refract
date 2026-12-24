@@ -52,6 +52,7 @@ import stonecutter from './stonecutter.js'
 import newBlocks from './new-blocks.js'
 import blockLooks from './block-looks.js'
 import blockDisplays from './block-displays.js'
+import tripwire from './tripwire.js'
 import stand from './stand.js'
 import steerThrough from './steer-through.js'
 import walkThrough from './walk-through.js'
@@ -70,6 +71,7 @@ import mounts from './mounts.js'
 import longRide from './long-ride.js'
 import husbandry from './husbandry.js'
 import byHand from './by-hand.js'
+import writingSigns from './writing-signs.js'
 import thereAndBack from './there-and-back.js'
 import lectern from './lectern.js'
 import workshop from './workshop.js'
@@ -84,6 +86,7 @@ import stacks from './stacks.js'
 import hidden from './hidden.js'
 import lines from './lines.js'
 import holding from './holding.js'
+import riptide from './riptide.js'
 import signs from './signs.js'
 import creative from './creative.js'
 import pickBlock from './pick-block.js'
@@ -100,7 +103,7 @@ import hoard from './hoard.js'
 export const STAGES = [
   dig,
   newBlocks,
-  blockLooks, blockDisplays,
+  blockLooks, blockDisplays, tripwire,
   stand,
   walkThrough, steerThrough,
   oneClick,
@@ -159,7 +162,7 @@ export const STAGES = [
   riding,
   mounts,
   longRide,
-  husbandry, byHand, signs,
+  husbandry, byHand, writingSigns, signs,
   thereAndBack,
   lectern,
   workshop,
@@ -172,6 +175,7 @@ export const STAGES = [
   usedOnce,
   stacks,
   holding,
+  riptide,
   creative, pickBlock,
   otherHand, riderClicks,
   operator,

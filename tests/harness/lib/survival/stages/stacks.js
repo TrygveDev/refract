@@ -4,7 +4,7 @@
 // ones afterwards, down to the last component.
 import { act, containerDiff, openScreen, shownMenu } from '../containers.js'
 import { at, spot } from '../context.js'
-import { clientStack } from '../items.js'
+import { clientStack, itemRegistry } from '../items.js'
 
 const tool = (item, id, count = 1, components = '') => `{slot:${id},item:{id:"minecraft:${item}",count:${count}${components && `,components:{${components}}`}}}`
 /** `[what, item, count]`: a command's form of the item, and how many a player has of it. */
@@ -54,6 +54,9 @@ export default {
     const pos = at(0, 0, 2)
     const seen = {}
     await ctx.put(pos, 'chest[facing=south]')
+    // Not the slot the stacks come to: with a pack, 1.9 to 1.13.2 show some items as another one in the hand than elsewhere, and a click
+    // there shows the wrong one of the two until the server has answered (docs/dev/LEGACY_TEXTURES.md, "In the hand").
+    await client.select(4)
     for (const [what, item, count] of STACKS) {
       await server.order(`clear ${ctx.username}`)
       await server.order(`data merge block ${spot(pos)} {Items:[]}`)
@@ -89,7 +92,10 @@ export default {
         await step('put one', () => click(4, 1))
         await step('put the rest', () => click(5))
         await step('take the other half', () => click(2))
-        await step('drag a share', () => client.drag([7, 8, mine(30)], 0, screen))
+        // The same page says that these games lay down one in each slot, until the server has answered, of a stack they get as a tool.
+        const { itemId, blockId } = client.cursor() ?? {}
+        const stacks = itemRegistry(protocol).rows.get(itemId ?? blockId)?.stackSize !== 1
+        await step('drag a share', () => client.drag([7, 8, mine(30)], 0, screen), { exact: stacks })
         if (client.cursor()) await step('put what is left', () => click(9))
         await step('take a share', () => click(7))
         await step('collect with a double click', () => click(7, 0, 6), { exact: false })

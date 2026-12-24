@@ -4,12 +4,30 @@
 |---|---|---|
 | `ci.yml` | Every pull request, every push to `main`, by `nightly.yml`, and by hand | Checks, formatting, unit tests on Linux and Windows, and the sweeps over every version ([TESTING](TESTING.md)) |
 | `real-client.yml` | By hand | Mojang's own client ([REAL_CLIENTS](REAL_CLIENTS.md)) |
-| `nightly.yml` | Every night at 01:23 UTC, at 03:47 if GitHub has dropped that one ([`nightly-due.mjs`](../../.github/scripts/nightly-due.mjs)), and by hand | Mojang's own client in all 52 versions on what is on `main`, [five of them on one server](REAL_CLIENTS.md#several-at-once), the code of 51 of them on [every value a server can send](TESTING.md#what-the-games-themselves-read), [online login](TESTING.md#online-login), [a bot's whole session](TESTING.md#direct-plugin-sessions) on each version, and all of `ci`. A red one is somebody's to look at the next morning: a branch only plays what [its change reaches](REAL_CLIENTS.md#only-what-a-change-reaches) |
+| `nightly.yml` | Every night at 01:23 UTC, at 03:47 if GitHub has dropped that one ([`nightly-due.mjs`](../../.github/scripts/nightly-due.mjs)), and by hand | Mojang's own client in all 52 versions on what is on `main`, [five of them on one server](REAL_CLIENTS.md#several-at-once), the code of 51 of them on [every value a server can send](TESTING.md#what-the-games-themselves-read), [online login](TESTING.md#online-login), [a bot's whole session](TESTING.md#direct-plugin-sessions) on each version, two [evenings with many players](TESTING.md#an-evening-with-many-players) that fail if the server's memory keeps growing, and all of `ci`. A red one is somebody's to look at the next morning: a branch only plays what [its change reaches](REAL_CLIENTS.md#only-what-a-change-reaches) |
 | `reads.yml` | By `nightly.yml` and `release-file.yml`, and by hand for a branch | The games' own code on [every value a server can send](TESTING.md#what-the-games-themselves-read), and the server's on every value a player can |
+| `made.yml` | By `merge-main.js --github` and `made.js --github` | [Makes the files again that programs make](TESTING.md#on-github), such as the packs' recipe, and gives them back |
 | `release-file.yml` | By hand | The round before a release: builds its one file and plays it in every way there is, on both systems ([below](#the-round-before-a-release)) |
 
 The account runs 40 jobs at once, all workflows and branches together. More than that wait in line. Look at what is
 running (`gh run list`) before you start something large.
+
+## How long it takes
+
+Before is 21 and 22 December, now is the night to 23 December. With the wait for a machine, where it says so.
+
+| | Before | Now |
+|---|---|---|
+| `ci` for a pull request | 9 to 10 minutes | 3 min 23 s in the middle of 66 green runs, wait included, and 4 min 46 s of the next 60, when all 40 machines were in use |
+| `ci` for a change of the docs alone | the same | half a minute |
+| Every item, every packet, and the logins, for each version | 111, 96 and 32 s | 94, 52 and 13 s |
+| Calcite for a branch | 228 to 342 s, compiled anew | 4 s, from what `main` has stored. The first runs after Refract asks for a newer Calcite still compile it |
+| The tour of Mojang's client on 1.8.9, 1.16.5, 1.21.4 and 26.2 | 108, 147, 126 and 140 s | 70, 101, 82 and 98 to 107 s |
+| The bots' whole session on each version, at night | 545 s | 226 s |
+| What the games read, the longest machine's part | 564 s | 414 s |
+| The one file for a release | 114 to 119 s | 44 s |
+
+What a pull request no longer looks at itself is told [below](#only-what-a-change-reaches). `main` and the night do.
 
 ## The checks of a pull request
 
@@ -110,20 +128,32 @@ One run of `release-file.yml` ([BUILDING](BUILDING.md#a-release) has the command
 
 | Job | What | Machines |
 |---|---|---|
-| Windows library, refract.calcite | Both libraries at the same time, starting from what `ci` compiled on `main`. The second job packs the file once the first is done (`wait-for-artifact.sh`) | 2 |
-| Drag and drop | A server nobody has set up, a restart, and an update from the version before, at the same time | 2 |
+| Windows library, Linux ARM64 library, refract.calcite | All three libraries at the same time, the x64 ones starting from what `ci` compiled on `main`. The third job packs the file once the other two are done (`wait-for-artifact.sh`) | 3 |
+| Drag and drop | A server nobody has set up, a restart, and an update from the version before, at the same time, on Linux x64, Linux ARM64 and Windows. On ARM64 the update is left out while the version before has no library for it, as 0.2.0 hasn't | 3 |
 | Sessions 0 to 3 | A whole session of a bot on each of the 52 versions, four at a time | 8 |
-| Reads | The code of the 51 games before 26.4.1 reads every value a server can send, and 26.4.1's every value they can (`reads.yml`, [TESTING](TESTING.md#what-the-games-themselves-read)), beside the rest from the start | 3 |
+| Reads | The code of the 51 games before 26.4.1 reads every value a server can send, and 26.4.1's every value they can (`reads.yml`, [TESTING](TESTING.md#what-the-games-themselves-read)), beside the rest from the start | 5 |
 | Visits | Mojang's own client on each of the 52 versions ([REAL_CLIENTS](REAL_CLIENTS.md#all-52-before-a-release)) | 26, with two visits on each |
 | Online login | A session that is valid and one that isn't, on each of the 50 versions up to 26.3, and then what a player says where the server asks for signed chat and where it doesn't, on the 48 below 26.2 ([TESTING](TESTING.md#online-login)). It is the job `Bots` of the visits, and runs without any visits too | 1 |
 
-After the build that is all of the 40 machines there are. What waits in line makes the round longer, so tell the others first. For a round that leaves them room:
+After the build that is three more than the 40 machines there are, so the last three jobs start when the first are through. What else waits in line makes the round longer, so tell the others first. For a round that leaves them room:
 `-f visits=eras` plays 12 versions of Mojang's client instead of all, and `-f visits=none` none of them.
 
-**The last whole round** is run 51062524840 of 22 December, on `e861a999` with #336 and #339, before #348 made the packs in smaller steps. It took 9 minutes and 40 seconds. All 104 sessions went through every stage,
-drag and drop, restarts and the update from 0.2.0 passed on both systems, and 47 of 52 visits were whole. Red were Leaf Litter on 1.19, 1.19.2 and 1.19.3, and a call of 10.3 to 11.6 ms while the packs were made: in one
-session (1.14.1 on Windows) and two visits, 1.21.5 and 26.4.1, which were whole the second time (run 51065905400). What had been fixed since 0.2.0 was right in Mojang's client on seven versions (run 51064534752), but for a disc
-with a song of its own. That was played later: 0.2.0 throws 1.21.1 and 1.21.4 out (run 51179957266), and `main` doesn't (run 51180677320). Online login passed on 1.8 to 26.3.
+**Linux ARM64** is only played in drag and drop, not in the 52 sessions and not with Mojang's own client. `ci` doesn't build that library, so it always starts from nothing: 35 seconds for the whole job (run 51318750872), of
+the ten minutes `wait-for-artifact.sh` waits.
+
+**Is a library still the same?** Two builds of one commit differ in what no server loads: debug information on Linux, the build's ID and time on Windows. In four builds of `bfd5940f`, two of them from nothing, everything a server loads
+was the same byte for byte on Linux x64, and on Windows all but those.
+
+**The last whole round** is run 51356695852 of 23 December, on `62ab9b55`, for 0.3.0. It took nine minutes. 103 of 104 sessions, drag and drop, restarts, the update from 0.2.0 and online login passed, and 42 of 52 visits were whole. Red were:
+
+- one call over Calcite's time limit while the packs were made, in five visits (1.9.4, 1.9.1, 1.11, 1.17 and 26.4, 10.1 to 11.7 ms) and in one session (1.21.1 on Windows, where the machine stood still for 54 ms)
+- the llama's window on 1.9.1, 1.9.2, 1.9.4 and 1.10.2 ([not understood](ROADMAP.md#seen-in-tests-and-not-understood))
+- 1.17.1 on a machine so slow that it was evening in the game by the last picture
+- 1.21.3, whose own download thread stumbled over a list the game changed meanwhile, so it had no newer sounds
+- 1.8.9, which didn't start: two games on one machine unpacked the same Java at once.
+
+1.8.9, 1.9.2, 1.10.2 and 1.21.3 were whole with a machine to themselves (run 51358083296). Beside it, on the same file: the bots' survival on all 32 protocols without packs (2,856 passed, none failed, run 51357205954) and with them (2,915, run 51357212065), `by-hand` on 1.21.6 ten times (run 51357218218),
+servers with a pack of their own (runs 51357194607, 51357199997, 51357224024 and 51359871321, at most three calls over the limit in a minute), five scenes (runs 51357230232, 51357236067, 51357242162, 51357247804 and 51357253106) and Bedrock on Linux (run 51357265781) and Windows.
 
 **Two visits share a machine**, an old version and a new one, so all 52 start at once on 26 machines. Three rounds of all 52 like that had no call of Refract over Calcite's limit (runs 51064638100, 51067464342 and
 51071217092). By the clock the slowest call of a visit is longer, 25 ms in the middle of the 52 and 73 at most, against 12 and 44 with a machine each (run 51067470540), but Calcite counts processor time. Before #348 made the packs in small steps, three
@@ -143,11 +173,11 @@ its own branch or `main` has stored**, never another branch's. So `main` stores,
 
 | Cache | Size | Stored by |
 |---|---|---|
-| `calcite-linux-x64-<commit>-<calx>`: the server built at the commit in `plugin/get-sdk.sh` | 35 MB | The job `calcite` of `ci` on `main`, once for each commit. A branch that moves the commit builds its own until it is merged. `<calx>` is the compiler that server is built with, which `.github/scripts/get-calcite.sh` names: Calcite moves to a newer one more often than Refract does |
-| `calcite-<system>-x64-<release>-<sum>`: a public release | 45 MB | The first run that asks for it. The sum is that of the release's `SHA256SUMS`, so a release made again under its old name is fetched again |
+| `calcite-<system>-<arch>-<commit>-<calx>`: the server built at the commit in `plugin/get-sdk.sh` | 35 MB | The job `calcite` of `ci` on `main`, once for each commit. A branch that moves the commit builds its own until it is merged. `<arch>` is `x64` or `arm64`, and `<calx>` is the compiler that server is built with, which `.github/scripts/get-calcite.sh` names: Calcite moves to a newer one more often than Refract does |
+| `calcite-<system>-<arch>-<release>-<sum>`: a public release | 45 MB | The first run that asks for it. The sum is that of the release's `SHA256SUMS`, so a release made again under its old name is fetched again |
 | `display-<machine>-<version>-<script>`: Ubuntu's packages for the hidden display Mojang's client runs on | 60 MB | The same job, or the first run on a new version of GitHub's machine. Without it each client fetches them, which mostly takes 10 seconds and has taken 12 minutes |
-| `calx-<system>-<calx>`: the compiler | 90 to 140 MB | The first run after `CALX_RELEASE` in `ci.yml` has changed |
-| `calx-build-<system>-<plugin, xlate or a part of the tests>-<calx>-<sources>`: what Calx compiled | up to 500 MB | `ci` on `main`, for each push that changes Calx code. Pull requests and `release-file.yml` start from the newest one |
+| `calx-<system>-<arch>-<calx>`: the compiler | 90 to 140 MB | The first run after `CALX_RELEASE` in `ci.yml` has changed |
+| `calx-build-<system>-<arch>-<plugin, xlate or a part of the tests>-<calx>-<sources>`: what Calx compiled | up to 500 MB | `ci` on `main`, for each push that changes Calx code. Pull requests and `release-file.yml` start from the newest one |
 | `built-plugin-<machine>-<sum>`: a finished `refract.calcite`, for Linux | 4 MB | The job `calcite` of `ci` on `main`, and `real-client.yml` for a branch with other sources |
 | `built-xlate-<machine>-<sum>`: the finished translator, `tools/xlate` | 5 MB | The first job that needs it, on every branch |
 

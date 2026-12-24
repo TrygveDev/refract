@@ -30,6 +30,12 @@ pub fn ids(at: usize) -> Place { return (5, u8.wrap(at)) }
 /// Three whole numbers of 16 bits, the way something moves.
 pub fn shorts(at: usize) -> Place { return (6, u8.wrap(at)) }
 
+/// Four floats: a turn as a quaternion.
+pub fn turn(at: usize) -> Place { return (7, u8.wrap(at)) }
+
+/// Two bytes, such as the angles of an entity. That is little to know a mark by, so only for a packet with next to nothing else in it.
+pub fn pair(at: usize) -> Place { return (8, u8.wrap(at)) }
+
 /// No place.
 pub const NONE: Place = (0, 0)
 
@@ -39,8 +45,8 @@ const MOST: usize = 3
 /// The bytes that say where they are, in front of the body.
 pub const HEAD: usize = 2 * MOST
 
-/// How many kinds are known at most. A town has some dozens, and a pack a thousand.
-const KINDS: usize = 256
+/// How many kinds are known at most. A town has some dozens, a newer mob three for each of its parts, and a pack a thousand.
+const KINDS: usize = 512
 
 /// What the queue has: where the places are, and the body.
 pub fn put(body: Writer, places: [Place; 3], bytes: mut List<u8>) {
@@ -65,6 +71,8 @@ fn mark(kind: u8) -> List<u8> {
         3 => { for v in WHERE { w.f64(v) } },
         4 => { for v in [0.71828175f32, 0.3183099f32, -0.5772157f32] { w.f32(v) } },
         6 => { for v in [23611, -7785, 11671] { w.i16(i16.wrap(v)) } },
+        7 => { for v in [0.41421357f32, -0.26794919f32, 0.65270364f32, 0.57515336f32] { w.f32(v) } },
+        8 => { for v in [0xB5u8, 0x6A] { w.u8(v) } },
         _ => {
             w.varint(1)
             w.varint(-1428096367)
@@ -86,6 +94,8 @@ fn length(kind: u8, at: usize, bytes: List<u8>) -> usize? {
         3 => at + 24,
         4 => at + 12,
         6 => at + 6,
+        7 => at + 16,
+        8 => at + 2,
         _ => bytes.len(),
     }
     return if end > bytes.len() or end < at { none } else { some(end - at) }

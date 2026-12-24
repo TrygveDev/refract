@@ -7,6 +7,7 @@ import steps.s767_768.book.{Book}
 import steps.s767_768.bundles.{Bundles}
 import steps.s767_768.choices.{Choices}
 import steps.s767_768.cutting.{Cutter}
+import steps.s767_768.lectern.{Lectern}
 import steps.s767_768.names.{ATTRIBUTES_767, ATTRIBUTES_768, BLOCK_ENTITIES_767, BLOCK_ENTITIES_768, ITEMS_767}
 import types.ids.{Ids, by_name}
 import types.item.{Items}
@@ -42,7 +43,7 @@ const BOATS: [i32; 20] = [0, 1, 8, 9, 12, 13, 22, 23, 32, 33, 72, 73, 79, 80, 85
 const BOAT_TYPES: [i32; 20] = [4, 4, 8, 8, 2, 2, 5, 5, 6, 6, 3, 3, 7, 7, 0, 0, 6, 6, 1, 1]
 
 /// The `block_crumble` particle of 1.21.3 (110) and `block` of both (1) (registry reports).
-const BLOCK_CRUMBLE: usize = 110
+const BLOCK_CRUMBLE: i32 = 110
 const BLOCK: i32 = 1
 
 /// 1.21.3's synchronized `instrument` registry names its entries; 1.21.1's built-in one has them
@@ -107,9 +108,8 @@ pub struct Store {
     pub choices: Choices
     /// Where a client that has bundles sees one.
     pub bundles: Bundles
-    /// The window of a lectern such a client is about to read, -1 for none, and the hotbar slot it
-    /// holds.
-    pub lectern: i32
+    /// The lectern of such a client, and the hotbar slot it holds.
+    pub lectern: Lectern
     pub held: i16
     /// The window of a smithing table, -1 for none.
     pub smithing: i32
@@ -148,10 +148,10 @@ pub fn new_store() -> Store {
     var down_ids = ids(768, 767)!
     // `block_crumble` carries a block state, as `block` does; the mapping data's `item` would
     // need a stack.
-    down_ids.maps.value.particles.map[BLOCK_CRUMBLE] = BLOCK
+    down_ids.maps.value.particles.set(BLOCK_CRUMBLE, BLOCK)
     let down = Items.new(down_ids)!
     let up = Items.new(ids(767, 768)!)!
-    return Store { down: down, up: up, entities: Map<i32, Mob>(), sizes: Map<i32, Size>(), issued: [], next_teleport: -1, input: 0, sneaking: false, sprinting: false, unsure: false, inventory_state: 0, item_names: ITEMS_767.split(" "), cutter: Cutter.new(), book: Book.new(), choices: Choices.new(), bundles: Bundles.new(), lectern: -1, held: 0, smithing: -1, lines: Map<(i64, i64), Line>() }
+    return Store { down: down, up: up, entities: Map<i32, Mob>(), sizes: Map<i32, Size>(), issued: [], next_teleport: -1, input: 0, sneaking: false, sprinting: false, unsure: false, inventory_state: 0, item_names: ITEMS_767.split(" "), cutter: Cutter.new(), book: Book.new(), choices: Choices.new(), bundles: Bundles.new(), lectern: Lectern.new(), held: 0, smithing: -1, lines: Map<(i64, i64), Line>() }
 }
 
 /// Tells the stonecutter which client counts its rows, the recipe book which one reads it, and the windows
@@ -181,8 +181,8 @@ impl Store {
             }
         }
         let n = names.len()
-        self.down.ids.maps.value.instruments = some(IdMap { map: down, dst_len: 8usize })
-        self.up.ids.maps.value.instruments = some(IdMap { map: up.to_list(), dst_len: n })
+        self.down.ids.maps.value.instruments = some(IdMap.of(down, 8usize))
+        self.up.ids.maps.value.instruments = some(IdMap.of(up.to_list(), n))
         self.down.ids.maps.value.own_instruments = values
     }
 

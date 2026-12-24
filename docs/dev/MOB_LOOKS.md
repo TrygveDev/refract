@@ -1,0 +1,171 @@
+# Newer mobs as themselves
+
+A game that lacks a mob gets another one in its place, its *stand-in*: a copper golem is a bat, a vex or an iron golem, depending on the version. With Refract's pack a player on 1.19.4 or
+newer sees the real mob instead: its shape, its picture, the way it turns and walks. This page says how, and how to add one.
+
+- [What is where](#what-is-where)
+- [What a mob looks like](#what-a-mob-looks-like): made on the server, the same for everything that shows it
+- [How it is shown](#how-it-is-shown): with item displays, from 1.19.4
+- [Showing it with something else](#showing-it-with-something-else)
+- [Adding a mob](#adding-a-mob)
+- [What differs from the real mob](#what-differs-from-the-real-mob)
+- [What it costs](#what-it-costs)
+
+## What is where
+
+What a mob looks like and how that is shown are kept apart. The first half knows nothing of entities and packets, and the second nothing of boxes and pictures.
+
+| | File | What it does |
+|---|---|---|
+| Looks | `tools/textures/mobs.js` | Names the mobs: which class has the boxes, which parts move, which pictures there are |
+| | `engine/textures/classes.calx`, `shapes.calx` | Read the boxes and the animations out of Minecraft's own client, on the server |
+| | `engine/textures/bones.calx` | Makes an item model of each part that moves, and the *sheet*: where the parts are joined and how each moves |
+| | `engine/textures/walks.calx` | An animation of a mob, and its walk as the sheet has it |
+| | `engine/textures/looks.calx` | `Pack.mobs`: which mobs a client's pack has, and the numbers of their models |
+| Showing | `engine/likeness.calx` | Follows the mobs a client is told of, hides the stand-ins and shows displays |
+| | `plugin/wakes.calx` | Has the engine go on when no packet comes |
+| | `plugin/sheets.calx` | Reads the sheets from the server's disk when the first player needs them |
+| | `engine/alike.calx` | Has only the first of many packets that are alike go through all steps |
+
+## What a mob looks like
+
+Mojang's jar has no file with a mob's shape. Each is a class whose method puts the boxes together, with numbers in the code and calls such as `addBox`. `shapes.calx` follows that method in the client the
+server downloads for the pack. So nothing of it is in the repository, and there are no numbers to copy by hand: only the names of the class, the method and the parts.
+
+**Bones.** A *bone* is a part with an item model of its own. Bone 0 is the mob itself: all boxes that hang on no named part are in its model, and it may have none. The others are the parts named in `mobs.js`, in that
+order. A bone comes after the one it hangs on.
+
+**A model** has its bone's joint in the middle of the block (8, 8, 8), and the mob stands upright with its face to the north. A model may reach 24 sixteenths from there, so one that would reach further is made half as large, or a
+quarter, and its sheet says how much larger it has to be shown. Its texture is `#0`. For another picture on the same shape there is a model with `parent` and that picture, so the boxes are in the pack once.
+
+**The sheet** of a shape is read with `bones.read_sheet`. Numbers with more than one byte have the highest first:
+
+```text
+1 byte how many bones, and for each:
+  1 byte   the bone it hangs on (0 for the first, which hangs on nothing)
+  1 byte   its role: 0 still, 1 looks, 2 leg, 3 the other leg, 4 arm, 5 the other arm
+  3 f32    where its joint is from that of the bone it hangs on, in blocks: to the mob's left, up, ahead
+  3 f32    how it is turned there at rest, in radians: around x, then y, then z
+  1 f32    how much larger its model is to be shown
+  2 f32    how far its boxes reach down and up from the joint, in blocks. Both 0: it has no boxes and no model that shows anything
+1 f32 how long a round of its own walk is, or 0 and nothing more. With one:
+  1 f32    how strong it walks for its speed
+  for each bone:
+    1 byte   how many points of the round follow, or 0 for one that doesn't move
+    6 i16    for each: how much further it is turned around x, y and z, and how much further it is to the left, up and ahead. In 4096ths of a radian or a block
+```
+
+Bone 0's joint is the mob's feet. The three angles are kept apart, because a game that moves a part changes them one by one. A part goes where its own turn, then that of all it hangs on, takes it:
+
+```text
+turn(bone)  = turn(on) * z(angle 3) * y(angle 2) * x(angle 1)
+place(bone) = place(on) + turn(on) * joint
+```
+
+**Roles** say how a part of a mob without a walk of its own moves, by the name Mojang gave it (`role_of`):
+
+| Role | What it does |
+|---|---|
+| looks | x is the head's pitch and y how far the head is turned from the body |
+| leg, the other leg | x is `cos(steps * 0.6662) * speed * 1.4`, and the same with a minus |
+| arm, the other arm | the same without the 1.4 |
+
+`steps` and `speed` are what every game counts for a mob that walks (`WalkAnimationState`): each tick `speed` goes 0.4 of the way to four times the blocks walked in the tick, 1 at most, and `steps` grows by it.
+
+**A walk of its own** is an animation in Mojang's code: a class with the angles and places of each part at some points in time, which the model lays over the way the mob stands. `shapes.animation` follows that code as it follows
+the boxes, and `bones.walk_of` reads the animation at 16 points of a round, so a server has nothing to work out but a place between two of them:
+
+```text
+part of the round = steps / round, without what is before the point
+strength          = speed * strong, 1 at most
+turn and joint    = as at rest + strength * what the points on both sides say
+```
+
+A head's pitch and way are set first, and the walk is laid over them. `walks.pace` finds how fast the time goes and how strong the walk is in the model's `setupAnim`, in front of its first `applyWalk`. Every part that the walk
+moves has to be a bone.
+
+**Looks.** A mob with several pictures has a *look* for each: the four stages of a copper golem's weathering. `Pack.mobs` has them all as `Mob`: the type, which look, how wide its shadow is, how high the mob is, and its layers.
+A **layer** is a picture on a shape, with the number of its first model. Bone `n` of that layer is model `number + n`. The numbers start at 14,200,000 (`MOB_BASE`) and are the same in every pack. A layer that `shines` is as
+bright at night as by day. Glowing eyes are a layer: the mob's shape with all but the head left out (`without`), and the picture with only the eyes. It has the same
+size as the layer below it: where two faces are in one place, a game shows the one it draws last.
+
+**In the pack** the models are `refract:item/mob/<shape>/<bone>`. What names one is a stack of leather horse armor, the only item without a use into which every game mixes a color, which a hurt mob needs:
+
+| Games | The stack says |
+|---|---|
+| 1.21.4 and newer | `item_model` `refract:mob` and the number in `custom_model_data` |
+| 1.21.2 and 1.21.3 | the same, and the model `refract:item/mob` has the list |
+| 1.19.4 to 1.21.1 | the number in `custom_model_data`; the list is in the game's own `leather_horse_armor` |
+
+## How it is shown
+
+`likeness.calx` stands in front of all steps, so it reads and writes the newest server's format and knows a mob by its real type. The steps go on making the stand-in of it.
+
+1. **A mob with a look comes.** Its stand-in comes as always. Its place, its angles and its name are remembered.
+2. **Its data has come** (which look it has, whether it is invisible, its name). The stand-in is told to be invisible, and the parts come: a *carrier* where the mob stands, and a display on it for each bone of each layer.
+3. **It moves.** The carrier gets the mob's own steps, one packet more, however many parts there are. From 1.20.2 the carrier is the first of the displays, which moves over three ticks as a mob does. On 1.19.4 to 1.20.1 a display jumps, so there the
+   carrier is an armor stand without size that nobody sees.
+4. **It turns, looks and walks.** Once in three ticks at most, the bones that move are told where they are three ticks later, and the game goes there by itself. How the body follows the head is worked out as the game does it (`BodyRotationControl`).
+5. **It goes on by itself**: its legs come to rest, its body follows its head half a second later, the red goes away. No packet tells of that, a game up to 1.21.1 says nothing for up to a second while its player stands still, and Calcite has the plugin work only when
+   something comes or goes. So for these games the engine asks for a turn three ticks later (`Output.wakes`, `plugin/wakes.calx`), for as long as a mob is at such a thing.
+6. **It is hurt or dies.** The parts are red for half a second. A dead mob falls over in 12 ticks, and is gone when the server says so.
+7. **It goes away**, or the player does. The parts go too.
+
+Everything else stays with the stand-in, which is there but not seen: hits, clicks, leashes, riding, sounds and particles.
+
+The **name** of a mob would hang on the stand-in at its height, and an invisible mob shows none. So it is a text display over the real mob's head. One that only shows to who aims at the mob is seen from four blocks here.
+
+**The stand-in is seen instead**
+- while the mob rides something or is ridden into place by it, because a carrier can't sit there too,
+- when there are more mobs near the player than `newer_mobs` in the settings (32 if not changed). The nearest get their looks, looked for twice in a second,
+- for a player who hasn't taken the pack, and until the pack is loaded,
+- on a server whose own pack changes leather horse armor, for 1.20.3 to 1.21.1.
+
+The entity IDs are from -1,342,177,280 up, which no server gives out. A mob has `2 + bones` of them: the carrier, the name, and a number for each bone of each layer, also for one without boxes. So a bone's ID says which it is.
+
+## Showing it with something else
+
+Games before 1.19.4 have no displays. An armor stand can hold an item on its head and turn it, so the same looks can be shown there. What such a second way of showing can take as it is:
+
+- `Pack.mobs`, once `dressMobs` in `mobs.js` makes the mobs for these packs too (`DISPLAYS` is the first protocol that gets them). On 1.9 to 1.13.2 an item's look goes by how worn it is and not by a number, as for the
+  displays over blocks (`tools/textures/worn.js`).
+- The sheets (`read_sheet`), and what `Likenesses.poses` makes of them: place and turn of each bone for how the mob stands now.
+- How a mob walks, turns and falls: `stride`, `face_ahead`, `legs` and `said` in `likeness.calx` know nothing of displays.
+- Which mob is shown and when: `choose` and `settle`.
+
+What is different there: `show`, `pose`, `face` and `carry`. An armor stand's head turns around three angles (`Rotations`, in degrees, in the same order x, then y, then z), its place is that of its feet, and the item sits above its neck, larger than in a
+display by the model's `head` transform. It can't ride with others on one carrier without being put where the seats are, so each part gets steps of its own, which costs a packet for each bone and step. Fewer bones pay off there: name only those that have to
+move. `engine/steps/s761_762` does all of this for block displays already.
+
+## Adding a mob
+
+1. Find its model class in Mojang's jar (`net/minecraft/client/model/`), the method that has its boxes, and the names of its parts. The renderer's class says which pictures it has and how large its shadow is.
+2. Add the shape to `SHAPES` in `mobs.js`: the class, the method, and in `bones` only the parts that move. Each is a display for every player who sees the mob. If its
+   `setupAnim` calls `applyWalk`, name the class and the field of that animation in `walk`.
+3. Add its looks to `LOOKS` there: the type, the first protocol that has it, its shadow and its layers. A mob with more than one look needs a line in `LOOKS` in `likeness.calx` too: the place in its data that says which it is.
+4. `node tools/textures/build.js`. If `shapes.calx` doesn't know a call the class makes, it says which.
+5. Look at it beside the real one in Mojang's own game: `tests/harness/scenes/mobs-as-themselves.json` ([REAL_CLIENTS](REAL_CLIENTS.md)).
+
+A mob Mojang changes in a later version comes out right by itself, as long as its class and parts keep their names.
+
+## What differs from the real mob
+
+- **It doesn't do what only its own model does**: a mob that sniffs, digs or rolls up, or a golem that presses a button. It looks around and walks, and walks without its own way of carrying something.
+- **Boats and rafts stay what they are now.** A boat that is told to be invisible is drawn all the same.
+- **Who is a spectator sees the stand-in** as a ghost inside the real mob, as invisible mobs look to spectators.
+- **A name stays when the player hides the screen's displays** with F1. A server isn't told of that key.
+
+## What it costs
+
+`node bin/mobs-load.js` puts players around a pen in which golems walk about, and shows them the golems as themselves and as their stand-ins in turn. On GitHub's machines, with 32 golems and 10 players
+(2026-12-24):
+
+| Game | Refract's work in a tick for each player | Of that for the looks | Packets a second for each player |
+|---|---|---|---|
+| 1.19.4 | 0.13 ms | 0.083 ms | 1160 instead of 220 |
+| 1.20.1 | 0.12 ms | 0.081 ms | 1110 instead of 180 |
+| 1.21.1 | 0.12 ms | 0.087 ms | 1290 instead of 190 |
+| 1.21.4 | 0.08 ms | 0.046 ms | 1320 instead of 210 |
+| 1.21.8 | 0.07 ms | 0.038 ms | 1160 instead of 210 |
+
+The aim is less than 0.1 ms for the looks. That is why 32 is the most anyone sees unless the owner sets [`newer_mobs`](../../plugin/README.md#settings) higher, and the nearest come first.

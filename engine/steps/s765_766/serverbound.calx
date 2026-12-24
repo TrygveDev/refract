@@ -3,6 +3,7 @@
 module steps.s765_766.serverbound
 
 import step.{Ctx, Handler}
+import steps.s765_766.bundles.{unsure}
 import steps.s765_766.store.{Store}
 import steps.s765_766.up.{slot_up}
 
@@ -22,16 +23,27 @@ impl Handler<Store> for ChatCommand {
     }
 }
 
-/// `window_click` (vanilla `container_click`): the stacks up (`up`).
+/// `window_click` (vanilla `container_click`): the stacks up (`up`). Where the server may have something else in a bundle
+/// after it (`bundles`), it goes with a state no server has, so that the server sends the whole window (`broadcastFullState`,
+/// 1.20.6 and 26.4.1 jars).
 pub struct ContainerClick {}
+
+/// A server's state IDs are 15 bits (`AbstractContainerMenu.incrementStateId`), so this is none.
+const NO_STATE: i32 = -1
 
 impl Handler<Store> for ContainerClick {
     fn run(ctx: mut Ctx<Store>) ! Error {
         try ctx.r.copy_to(mut ctx.w, 1usize)
-        ctx.w.varint(try ctx.r.varint())
-        // Slot, button.
-        try ctx.r.copy_to(mut ctx.w, 3usize)
-        ctx.w.varint(try ctx.r.varint())
+        let state = try ctx.r.varint()
+        let slot = try ctx.r.i16()
+        let button = try ctx.r.u8()
+        let mode = try ctx.r.varint()
+        let start = ctx.r.mark()
+        ctx.w.varint(if try unsure(ctx.store, mut ctx.r, i32(slot), i32(button), mode) { NO_STATE } else { state })
+        ctx.r.seek(start)
+        ctx.w.i16(slot)
+        ctx.w.u8(button)
+        ctx.w.varint(mode)
         let n = try ctx.r.count(MAX_LIST)
         ctx.w.varint(i32.wrap(n))
         for _ in 0usize..n {

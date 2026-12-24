@@ -7,7 +7,9 @@ import path from 'node:path'
 import { chatPoint } from './chat.js'
 import { GUI_SCALE, sleep } from './client.js'
 import { timeOfDay } from './logs.js'
-import { pixels, readPng } from './picture.js'
+import { pixels, readPng, sheetOf, writePng } from './picture.js'
+import { fillsWith } from '../survival/bundles.js'
+import { protocolOfGameVersion } from '../versions.js'
 
 const EYES = 1.62
 
@@ -171,6 +173,18 @@ export function makePlayer ({ client, server, display, shotsDir, report, log, qu
     },
 
     /**
+     * Every picture the game draws while `during` runs, on one sheet, from the left and from the top: a part of the screen, `w` by `h` pixels around
+     * its middle. For what is wrong for a moment only. Returns how many ms after the start each came.
+     */
+    async film (label, [w, h], during) {
+      const pictures = await display.film({ x: (display.width - w) >> 1, y: (display.height - h) >> 1, w, h }, during)
+      const file = nextShot(label)
+      fs.writeFileSync(path.join(shotsDir, file), writePng(sheetOf(pictures, Math.max(1, Math.floor(1920 / w)))))
+      t.toSee.push(file)
+      return pictures.map(p => p.ms)
+    },
+
+    /**
      * A picture with `places` in it that always look the same, which are compared with what was recorded (looks.js). Then
      * nobody has to look at it, unless something `moves` in it. One that doesn't fit is taken again for some seconds,
      * because a game on a busy machine draws late. A look that is wrong doesn't come right by that. Without a record nothing
@@ -287,16 +301,18 @@ export function makePlayer ({ client, server, display, shotsDir, report, log, qu
     },
     /**
      * Clicks one slot after another, `gap` ms from one to the next, as somebody who sorts a chest does. With a
-     * `label`, a picture is taken late in each gap: what the player sees before the next click.
+     * `label`, a picture is taken late in each gap: what the player sees before the next click. A slot with `button` is
+     * clicked with that one, and one with `fills` with the button that puts something into a bundle.
      */
     async quick (screen, slots, gap, label, options) {
       const pictures = []
       let due = Date.now()
       for (const [n, slot] of slots.entries()) {
         display.pointer(...slotPoint(display, screen, slot, options))
-        display.buttonDown(1)
+        const button = slot.fills ? 1 + 2 * fillsWith(protocolOfGameVersion(client.version)) : slot.button ?? 1
+        display.buttonDown(button)
         await pause(30)
-        display.buttonUp(1)
+        display.buttonUp(button)
         if (label) {
           await pause(due + gap * 0.7 - Date.now())
           const file = nextShot(`${label} ${n + 1}`)

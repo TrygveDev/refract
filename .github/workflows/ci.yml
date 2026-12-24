@@ -32,7 +32,7 @@ permissions:
 env:
   # The Calx release every job builds with. Change it here, in one place, and nowhere else. It is
   # the one docs/dev/AGENT_GUIDE.md names, and a release stays installable by its tag.
-  CALX_RELEASE: v0.1.0-nightly.202612201104
+  CALX_RELEASE: v0.1.0-nightly.202612240214
   # No daily "newer release" request from a CI run.
   CALX_NO_UPDATE_CHECK: "1"
 
@@ -349,7 +349,7 @@ jobs:
         run: |
           read -ra files <<< "$FILES"
           # Without that, a file whose test fails before it has closed its server never ends.
-          node --test --test-force-exit "${files[@]}"
+          node --import ./tests/harness/lib/ends.js --test "${files[@]}"
 
       - name: Check the compatibility chart and publish the protocol table
         if: ${{ !cancelled() && needs.reach.outputs.docs == 'true' }}

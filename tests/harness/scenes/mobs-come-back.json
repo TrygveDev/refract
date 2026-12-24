@@ -1,0 +1,33 @@
+{
+  "commands": [
+    "gamerule spawn_mobs false",
+    "gamerule advance_time false",
+    "time set noon",
+    "kill @e[type=!player]",
+    "forceload add -16 288 15 320"
+  ],
+  "steps": [
+    { "key": "F1" },
+    { "stand": [0.5, 0, 0.5], "look": [0.5, 1, 8] },
+    { "command": "summon cow -4.5 -60 7.5 {Tags:[\"away\"],NoAI:1b,Silent:1b,Rotation:[180f,0f]}" },
+    { "command": "summon sheep -2.5 -60 7.5 {Tags:[\"away\"],NoAI:1b,Silent:1b,Rotation:[180f,0f]}" },
+    { "command": "summon pig -0.5 -60 7.5 {Tags:[\"away\"],NoAI:1b,Silent:1b,Rotation:[180f,0f],Passengers:[{id:\"chicken\",NoAI:1b,Silent:1b,Rotation:[180f,0f]}]}" },
+    { "command": "summon oak_boat 2.5 -60 7.5 {Tags:[\"away\"],Rotation:[180f,0f],Passengers:[{id:\"cow\",NoAI:1b,Silent:1b,Rotation:[180f,0f]}]}" },
+    { "command": "summon armor_stand 4.5 -60 7.5 {Tags:[\"away\"],Rotation:[180f,0f]}" },
+    { "wait": 2500 },
+    { "shot": "all of them before" },
+    { "command": "execute as @e[tag=away] at @s run tp @s ~ ~ ~300" },
+    { "wait": 3000 },
+    { "shot": "all of them away" },
+    { "command": "execute as @e[tag=away] at @s run tp @s ~ ~ ~-300" },
+    { "wait": 3000 },
+    { "shot": "all of them back" },
+    { "command": "summon pig -1.5 -60 5.5 {NoAI:1b,Silent:1b,Rotation:[180f,0f]}" },
+    { "command": "summon chicken 1.5 -60 5.5 {NoAI:1b,Silent:1b,Rotation:[180f,0f]}" },
+    { "wait": 2000 },
+    { "shot": "a pig and a chicken that came later in front" },
+    { "command": "tp @e[tag=away,type=cow] -4.5 -60 5.5" },
+    { "wait": 1500 },
+    { "shot": "the cow a step nearer" }
+  ]
+}

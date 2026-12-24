@@ -1,7 +1,8 @@
-/// Where a mob is after the server has moved it, read from the server's own packets (docs/steps/notes/s777_778.md has their form).
+/// Where a mob is after the server has moved it, read from the server's own packets (docs/steps/notes/s777_778.md has their form), and
+/// where some of the mobs near a player are at any time (`Followed`).
 module whereabouts
 
-import wire.{Reader, WireError}
+import wire.{Reader, WireError, degrees_to_angle}
 
 /// The most places in one packet.
 const MAX_LIST: usize = 65536
@@ -10,21 +11,23 @@ const MAX_LIST: usize = 65536
 pub struct Moves {
     step: i32
     step_and_look: i32
+    look: i32
     pub path: i32
     cart: i32
     teleport: i32
 }
 
 /// The place of `name` in `names`, or -1.
-pub fn place(names: List<String>, name: str) -> i32 {
+pub fn place(names: List<str>, name: str) -> i32 {
     return if let at = names.position(|n| n == name) { i32.wrap(at) } else { -1 }
 }
 
 /// Those of a server of the newest protocol, whose clientbound play packets are `packets`.
-pub fn moves(packets: List<String>) -> Moves {
+pub fn moves(packets: List<str>) -> Moves {
     return Moves {
         step: place(packets, "rel_entity_move"),
         step_and_look: place(packets, "entity_move_look"),
+        look: place(packets, "entity_look"),
         path: place(packets, "sync_entity_position"),
         cart: place(packets, "move_minecart"),
         teleport: place(packets, "entity_teleport"),
@@ -79,5 +82,141 @@ impl Moves {
             )
         }
         return to
+    }
+
+    /// The yaw and the pitch, as angles of a byte, that packet `id` gives a mob, or none if it says neither. They are at the end of each packet.
+    pub fn turned(self, id: i32, body: List<u8>) -> (u8, u8)? ! WireError {
+        // How far they are from the end. A minecart's weight is behind them.
+        let angles = if id == self.step_and_look or id == self.look { 2usize } else if id == self.cart { 6usize } else { 0usize }
+        if angles > 0usize { return if body.len() > angles { some((body[body.len() - angles], body[body.len() - angles + 1usize])) } else { none } }
+        // Two floats. Behind them are the head's or which parts are added to what was, and whether it is on the ground.
+        if (id != self.path and id != self.teleport) or body.len() < 13usize { return none }
+        var r = Reader.new(body[body.len() - 13usize..])
+        let (yaw, pitch) = (try r.f32(), try r.f32())
+        if id == self.teleport and (try r.i32()) & 24 != 0 { return none }
+        return some((degrees_to_angle(yaw), degrees_to_angle(pitch)))
+    }
+}
+
+/// More mobs than are ever near one player. The list starts over past it, and those from before are nowhere.
+const MAX_KNOWN: usize = 4096
+
+/// Which kinds of mobs a (client, server) pair has to follow, and the packets that takes. Made once and shared by its connections. Nothing is
+/// read of any other mob's moves.
+pub struct Follow {
+    /// By the server's entity type.
+    wanted: List<bool>
+    /// Whether the player's own place is asked for too.
+    pub player_too: bool
+    moves: Moves
+    spawn: i32
+    removed: i32
+    login: i32
+    respawn: i32
+    // The client's moves, as the server gets them.
+    arrived: i32
+    position: i32
+    position_look: i32
+}
+
+/// A mob that is followed: its entity type, and where it is.
+pub struct Whereabouts {
+    pub kind: i32
+    pub at: (f64, f64, f64)
+}
+
+/// The mobs that are followed near one player, and the player.
+pub struct Followed {
+    mobs: Map<i32, Whereabouts>
+    player: i32 = -1
+    stands: (f64, f64, f64)? = none
+}
+
+/// The client's packets that `moved` has to see.
+pub const OWN_MOVES: [str; 3] = ["position", "position_look", "teleport_confirm"]
+
+/// What it takes to follow the entity types that are `wanted` on a server of the newest protocol, whose play packets are `clientbound` and
+/// `serverbound`, and the player as well if `player_too`.
+pub fn follow(wanted: own List<bool>, player_too: bool, clientbound: List<str>, serverbound: List<str>) -> Follow {
+    return Follow {
+        wanted: wanted,
+        player_too: player_too,
+        moves: moves(clientbound),
+        spawn: place(clientbound, "spawn_entity"),
+        removed: place(clientbound, "entity_destroy"),
+        login: place(clientbound, "login"),
+        respawn: place(clientbound, "respawn"),
+        arrived: place(serverbound, "teleport_confirm"),
+        position: place(serverbound, "position"),
+        position_look: place(serverbound, "position_look"),
+    }
+}
+
+impl Followed {
+    pub fn new() -> Followed { return Followed { mobs: Map<i32, Whereabouts>() } }
+
+    pub fn clear(mut self) {
+        self.mobs.clear()
+        self.stands = none
+    }
+
+    /// The mob with this number, if it is followed.
+    pub fn mob(self, number: i32) -> Whereabouts? {
+        return self.mobs.get(number)
+    }
+
+    /// Where the mob or the player with this number is, if that is known.
+    pub fn at(self, number: i32) -> (f64, f64, f64)? {
+        if number == self.player { return self.stands }
+        return if let mob = self.mobs.find(number) { some(mob.at) } else { none }
+    }
+}
+
+impl Follow {
+    /// The server's packets that `see` always has to see.
+    pub fn watched(self) -> List<i32> { return [self.spawn, self.removed, self.login, self.respawn] }
+
+    /// Those it has to see while it follows a mob.
+    pub fn moving(self) -> List<i32> { return self.moves.all() }
+
+    /// Whether `see` has to see packet `id` now.
+    pub fn watches(self, f: Followed, id: i32) -> bool {
+        if id == self.spawn or id == self.login or id == self.respawn { return true }
+        return not f.mobs.is_empty() and (id == self.removed or self.moves.has(id))
+    }
+
+    /// Looks at the server's packet `id`, which `r` is at the start of.
+    pub fn see(self, f: mut Followed, id: i32, r: mut Reader) ! WireError {
+        if id == self.spawn {
+            let mob = try r.varint()
+            try r.skip(16usize)
+            let kind = try r.varint()
+            _ = f.mobs.remove(mob)
+            if kind < 0 or usize.wrap(kind) >= self.wanted.len() or not self.wanted[usize.wrap(kind)] { return }
+            if f.mobs.len() >= MAX_KNOWN { f.mobs.clear() }
+            f.mobs.insert(mob, Whereabouts { kind: kind, at: try spot(mut r) })
+        } else if id == self.login {
+            f.clear()
+            f.player = try r.i32()
+        } else if id == self.respawn {
+            f.clear()
+        } else if id == self.removed {
+            for _ in 0usize..(try r.count(MAX_LIST)) { _ = f.mobs.remove(try r.varint()) }
+        } else if self.moves.has(id) {
+            let number = try r.varint()
+            let mob = mut f.mobs.find(number) else return
+            mob.at = try self.moves.after(id, mut r, mob.at)
+        }
+    }
+
+    /// Whether packet `id` on its way to the server says where the player is.
+    pub fn moves_player(self, id: i32) -> bool {
+        return self.player_too and (id == self.position or id == self.position_look or id == self.arrived)
+    }
+
+    /// Looks at one, which `r` is at the start of.
+    pub fn moved(self, f: mut Followed, id: i32, r: mut Reader) ! WireError {
+        if id == self.arrived { _ = try r.varint() }
+        f.stands = some(try spot(mut r))
     }
 }

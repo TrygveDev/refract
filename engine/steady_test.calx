@@ -69,7 +69,7 @@ impl Player {
         let names = packet_names(self.client, State.Play, Bound.Clientbound)
         var all = List<String>()
         for p in out.to_client {
-            let name = names[usize.wrap(p.id)].copy()
+            let name = String(names[usize.wrap(p.id)])
             if name != "transaction" {
                 all.push(name.copy())
                 continue
@@ -550,5 +550,41 @@ fn a_ping_of_the_servers_still_gets_its_answer() ! Error {
         _ = p.t.serverbound(id_of(client, Bound.Serverbound, "transaction"), answer.into_bytes(), mut out)
         assert(out.to_server.len() == 1usize and out.to_server[0].id == id_of(SERVER, Bound.Serverbound, "pong"), "{client}")
         assert(p.reply().is_empty(), "{client}")
+    }
+}
+
+const CROSSBOW: i32 = 1517
+const ARROW: i32 = 1032
+const TIPPED_ARROW: i32 = 1469
+
+@test
+fn an_arrow_no_crossbow_shot_comes_back() ! Error {
+    // What is in the hand, what else there is, and the slot whose stack the client gets again, or -1.
+    for (held, others, slot) in [
+        (CROSSBOW, [(38, ARROW), (40, ARROW), (9, ARROW)], 38),
+        (CROSSBOW, [(30, STONE), (31, TIPPED_ARROW), (32, ARROW)], 31),
+        (CROSSBOW, [(30, STONE), (31, STONE), (32, STONE)], -1),
+        // Of a stack that is no crossbow the server says what became of it.
+        (SWORD, [(38, ARROW), (40, ARROW), (9, ARROW)], -1),
+    ] {
+        for client in CLIENTS {
+            var has: List<(i32, (i32, i32))> = [(36, (held, 1))]
+            for (at, item) in others { has.push((at, (item, 12))) }
+            var p = try at_home(client, has)
+            var w = Writer.new()
+            w.u8(5)
+            w.i64(0)
+            w.u8(0)
+            var out = Output.new()
+            _ = p.t.serverbound(id_of(client, Bound.Serverbound, "block_dig"), w.into_bytes(), mut out)
+            assert(out.problems.is_empty() and out.to_server.len() < 2usize)
+            // 1.8 has worn out its bow as well.
+            var expected: List<i32> = []
+            if client == 47 and held == CROSSBOW { expected.push(36) }
+            if client < 477 and slot >= 0 { expected.push(slot) }
+            var got: List<i32> = []
+            for s in out.to_client { if s.id == id_of(client, Bound.Clientbound, "set_slot") { got.push(i32(out.body(s)[2])) } }
+            assert(got == expected, "{client}: {got}")
+        }
     }
 }

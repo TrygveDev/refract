@@ -24,6 +24,7 @@ import mappings.lookup.{Registry}
 import nbt.tag.{Form, read, write}
 import settings.{Settings}
 import state.{Bound, Dir, Side, State}
+import textures.looks.{How, Mob}
 import types.column.{Column}
 import wire.{Position, Reader, Writer}
 
@@ -49,6 +50,8 @@ pub enum Effect {
     SetState { side: Side, bound: Bound, state: State }
     /// Keep back what the server sends, but for the packets with these names (`Ctx.hold`).
     Hold(String)
+    /// Keep it back for so many ticks from now on (`Ctx.hold_on`).
+    HoldOn(i64)
     /// Send on what was kept back (`Ctx.release`).
     Release
     /// From here on the client has the blocks of Refract's pack, or no longer (`Ctx.dressed`).
@@ -68,6 +71,11 @@ pub enum Effect {
     AskPack(String)
     /// Have the host say when this client's pack is served (`Ctx.await_pack`).
     AwaitPack
+    /// These mobs have a look in the pack the client has now (`Ctx.likenesses`).
+    Likenesses { looks: List<Mob>, how: How, most: usize }
+    /// Have the host say where the parts of those mobs are joined (`Ctx.ask_sheets`), and what it said (`Ctx.sheets`).
+    AskSheets
+    Sheets(List<u8>)
     /// Have the host send the client its chunks and items once more (`Ctx.resend`).
     Resend
     /// Tell the host that the server wants chat signed and this client can't (`Ctx.chat_refused`).

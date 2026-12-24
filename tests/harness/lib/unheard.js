@@ -44,6 +44,28 @@ const PLAYED = {
   SADDLED: ['sound', 'entity.pig.saddle'], THORNS: ['sound', 'enchant.thorns.hit'], WAXED: ['sound', 'item.honeycomb.wax_on'], BURP: ['sound', 'entity.player.burp'], FLINT_AND_STEEL: ['item', 'flint_and_steel'], SHEARS: ['item', 'shears'],
   SADDLE: ['item', 'saddle'], ELYTRA: ['item', 'elytra'], TURTLE_HELMET: ['item', 'turtle_helmet'], FIRST_PIECE: ['item', 'leather_helmet'], LAST_PIECE: ['item', 'netherite_boots']
 }
+/** What `steady.calx` calls what by its number. */
+const STEADY = { CROSSBOW: ['item', 'crossbow'] }
+/** What `brushing.calx` calls what by its number. */
+const BRUSHING = { BRUSH: ['item', 'brush'], STROKE: ['sound', 'item.brush.brushing.generic'] }
+const ARROWS = ['arrow', 'spectral_arrow', 'tipped_arrow']
+
+/** The numbers in `steady.calx` that the newest game has something else for: a list of texts. */
+export function shot (text = fs.readFileSync(path.join(repoRoot(), 'engine', 'steady.calx'), 'utf8')) {
+  const items = load('item').get(NEWEST).list
+  const named = /ARROWS: \[i32; 3\] = \[([^\]]*)\]/.exec(text)[1].match(/\d+/g).map(n => items[Number(n)])
+  return [...numbers(text, STEADY), ...named.join() === ARROWS.join() ? [] : [`ARROWS are ${named.join(', ')}`]]
+}
+
+/** The numbers in `brushing.calx` that the newest game has something else for: a list of texts. */
+export const brushed = () => numbers(fs.readFileSync(path.join(repoRoot(), 'engine', 'brushing.calx'), 'utf8'), BRUSHING)
+
+/** The number in `riptide.calx` that the newest game has something else for, and the levels whose sounds aren't right behind it: a list of texts. */
+export function thrown (text = fs.readFileSync(path.join(repoRoot(), 'engine', 'riptide.calx'), 'utf8')) {
+  const first = Number(/const RIPTIDE_1: i32 = (\d+)/.exec(text)[1])
+  return [1, 2, 3].flatMap(level => { const is = soundsOf(NEWEST)[first + level - 1]; return is === `item.trident.riptide_${level}` ? [] : [`${first + level - 1} is ${is}, not the sound of Riptide ${level}`] })
+}
+
 const PIECES = ['helmet', 'chestplate', 'leggings', 'boots']
 
 /** The numbers in `played.calx` that the newest game has something else for, and what it has wrong of what can be worn and eaten: a list of texts. */
@@ -78,9 +100,48 @@ export function turned (text = fs.readFileSync(path.join(repoRoot(), 'engine', '
   return out
 }
 
+/** What is wrong with what `own_hands.calx` says of a bucket with a creature in it: a list of texts. */
+export function pouredOut (text = fs.readFileSync(path.join(repoRoot(), 'engine', 'own_hands.calx'), 'utf8')) {
+  const read = file => JSON.parse(fs.readFileSync(path.join(loadVersion(NEWEST).dataDir, file), 'utf8'))
+  const rows = [...text.matchAll(/^ {4}\((\d+), (\d+), "(item\.bucket\.[a-z_]+)"\),/gm)].map(([, item, number, name]) => ({ item: Number(item), number: number - 1, name }))
+  const out = rows.filter(r => soundsOf(NEWEST)[r.number] !== r.name).map(r => `${r.name} is ${soundsOf(NEWEST).indexOf(r.name)}, not ${r.number}`)
+  const water = read('blocks.json').find(b => b.name === 'water').minStateId
+  if (Number(/^const WATER: i32 = (\d+)$/m.exec(text)?.[1]) !== water) out.push(`water is ${water}`)
+  const kinds = { empty_fish: /^(cod|salmon|pufferfish|tropical_fish)_bucket$/, empty_axolotl: /^axolotl_bucket$/, empty_tadpole: /^tadpole_bucket$/ }
+  for (const [sound, kind] of Object.entries(kinds)) {
+    const [want, got] = [read('items.json').filter(i => kind.test(i.name)).map(i => i.id), rows.filter(r => r.name === `item.bucket.${sound}`).map(r => r.item)]
+    if (want.sort().join() !== got.sort().join()) out.push(`item.bucket.${sound} belongs to ${want.join(', ')}, not ${got.join(', ') || 'nothing'}`)
+  }
+  return out
+}
+
+const STAGES = ['', 'exposed_', 'weathered_', 'oxidized_']
+/** What opens or turns under a click by itself, and copper that doesn't rust. */
+const NO_COPPER = /_(door|trapdoor|torch|ore)$|^raw_/
+
+/** What `own_hands.calx` has wrong of copper, axes and honeycomb: a list of texts. Every state of each kind of copper has to be in its table, at the stage it says. */
+export function rubbed (text = fs.readFileSync(path.join(repoRoot(), 'engine', 'own_hands.calx'), 'utf8')) {
+  const out = numbers(text, { SCRAPE: ['sound', 'item.axe.scrape'], WAX_OFF: ['sound', 'item.axe.wax_off'], WAX_ON: ['sound', 'item.honeycomb.wax_on'], HONEYCOMB: ['item', 'honeycomb'] })
+  const axes = /const AXES: [^=]*= \[([^\]]*)\]/.exec(text)[1].match(/\d+/g).map(Number)
+  const real = load('item').get(NEWEST).list.flatMap((name, n) => /_axe$/.test(name) ? [n] : [])
+  if (axes.join() !== real.join()) out.push(`the axes are ${real.join(', ')}`)
+  const rows = [.../const COPPER: [^=]*= \[([^\]]*)\]/.exec(text)[1].matchAll(/\((\d+), (\d+)\)/g)].map(m => m.slice(1).map(Number))
+  const stageOf = state => { for (const [first, size] of rows) if (state >= first && state < first + 8 * size) return Math.floor((state - first) / size); return -1 }
+  const blocks = JSON.parse(fs.readFileSync(path.join(loadVersion(NEWEST).dataDir, 'blocks.json'), 'utf8'))
+  const names = new Set(blocks.map(b => b.name))
+  for (const { name, minStateId, maxStateId } of blocks) {
+    const plain = name.replace(/^waxed_/, ''); const stage = Math.max(...STAGES.map((s, i) => plain.startsWith(s) ? i : 0))
+    // Each kind that can be waxed has a block of that name.
+    const rusts = names.has(`waxed_${plain}`) && !NO_COPPER.test(name)
+    const want = rusts ? stage + (name === plain ? 0 : 4) : -1
+    if (stageOf(minStateId) !== want || stageOf(maxStateId) !== want) out.push(`${name} (${minStateId} to ${maxStateId}) is ${stageOf(minStateId)} in COPPER, not ${want}`)
+  }
+  return out
+}
+
 /** What is wrong for every client: a list of texts. */
 export const unheardFaults = async (xlate, protocols = PROTOCOLS.slice(0, -1)) =>
-  [...numbers(), ...shared(), ...turned(), ...[...(await eachClient(import.meta.url, 'clientUnheard', xlate, protocols)).values()].flat()]
+  [...numbers(), ...shared(), ...shot(), ...thrown(), ...turned(), ...rubbed(), ...pouredOut(), ...brushed(), ...[...(await eachClient(import.meta.url, 'clientUnheard', xlate, protocols)).values()].flat()]
 
 export async function clientUnheard (xlate, protocol) {
   const ids = packetTable(loadVersion(NEWEST), 'play', 'toClient').byName

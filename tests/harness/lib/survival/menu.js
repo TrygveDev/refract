@@ -3,6 +3,7 @@
 // the player's own window that the older stages use are in clicks.js.
 import minecraftData from 'minecraft-data'
 import { clientLibrary } from '../versions.js'
+import { predictBundle } from './bundles.js'
 import { isEmpty, itemRegistry } from './items.js'
 import { predictClick } from './clicks.js'
 import { component, plainText } from './text.js'
@@ -191,9 +192,14 @@ export function predictIn (screen, cursor, slot, button, mode) {
     return { slots: { [slot]: null }, cursor: some(there, there.itemCount + (held?.itemCount ?? 0)) }
   }
   if (mode === 0) {
+    const packed = predictBundle(screen.protocol, held, there, button, same)
+    // A game says only what a click has changed.
+    if (packed) return { slots: packed.there === there ? {} : { [slot]: packed.there }, cursor: packed.held }
     if (!held || !there || same(there, held)) {
       if (held) {
-        const put = Math.min(button === 0 ? held.itemCount : 1, Math.max(0, most(held) - (there?.itemCount ?? 0)))
+        // Up to 1.13.2 an empty slot takes a whole stack, also of what doesn't stack (tried in Mojang's own, docs/dev/LEGACY_TEXTURES.md).
+        const room = !there && screen.protocol <= 404 ? 64 : most(held) - (there?.itemCount ?? 0)
+        const put = Math.min(button === 0 ? held.itemCount : 1, Math.max(0, room))
         return put ? { slots: { [slot]: some(held, (there?.itemCount ?? 0) + put) }, cursor: some(held, held.itemCount - put) } : nothing
       }
       if (!there) return nothing

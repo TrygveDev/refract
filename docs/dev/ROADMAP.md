@@ -20,13 +20,27 @@ Take an entry out in the pull request that fixes it, and add what you find. What
 
 ### Textures
 
-- **Up to 1.13.2 most newer blocks have no look of their own.** With the texture pack, 1.13.2 shows 250 of the 713 blocks it lacks as themselves, and the games before
-  1.13 between 50 and 60 of 900, because they have few states to spare. None is left that anything newer could use
-  ([why](LEGACY_TEXTURES.md#18-to-1122)). *Measured.* Which blocks, and why not the others, is in
-  [BLOCK_LOOKS](../BLOCK_LOOKS.md). From 1.9 on an armor stand could wear them as it does on 1.14, on items told apart by their wear. Nobody has tried it. Start: `tools/textures/coats.js`.
-- **From 1.14 on [displays](LEGACY_TEXTURES.md#displays-over-a-stand-in) show the rest**, up to 1.19.3 armor stands: 488 of 635 on 1.14.4, 435 of 548 on 1.16.5, 338 of 413 on 1.18.2, 220 of 251 on
-  1.21.1. They are there for the nearest blocks up to 32 blocks away, 1,024 at most and 512 stands. Farther off, or in a city of newer stairs, a player sees the stand-ins. *Seen* in Mojang's own game. What still goes
-  as something else is what the game draws by code (signs, copper chests, golem statues), and a few whose stand-in sticks out or that give light.
+- **1.8 shows 105 of the 948 newer blocks as themselves**: 60 on states to spare, and 45 such as banners and heads by the data beside them. None of those states is left that anything newer could use ([why](LEGACY_TEXTURES.md#18-to-1122)), and it can't pick a
+  model by how worn an item is, so nothing can lie over the stand-ins either. *Measured.* Which blocks, and why not the others, is in [BLOCK_LOOKS](../BLOCK_LOOKS.md).
+- **From 1.9 on [displays](LEGACY_TEXTURES.md#displays-over-a-stand-in) show the blocks no state is left for**, up to 1.19.3 armor stands. With them 1.9.4 shows 717 of 933 newer blocks as
+  themselves, 1.12.2 664 of 863, 1.13.2 605 of 713, 1.14.4 530 of 635, 1.16.5 461 of 548, 1.18.2 355 of 413 and 1.21.1 229 of 251. They are there for the nearest blocks up to 32 blocks away,
+  1,024 at most and 512 stands. Farther off, or in a city of newer stairs, a player sees the stand-ins. *Seen* in Mojang's own game. What still goes
+  as something else is what the game draws by code (copper chests, golem statues) and what is smaller than its stand-in: chains, candles, hanging signs on 1.19.2 and older, bells, lecterns.
+- **A side of a newer block that shows only after a change is turned the wrong way for a picture or two**, up to 1.13.2: the edge of a copper door that opens, the side of a bookshelf that is filled. It gets an armor stand of its own, and
+  a new one faces south until its game's next tick. What was there before keeps its stand and changes in one picture. *Seen* in Mojang's own 1.9.4, 1.12.2 and 1.13.2 (run 51567758647). A model that is right for a stand facing south would end it.
+  Start: `onHead` in `tools/textures/coats.js`, `NORTH` in `engine/steps/s777_778/coats.calx`.
+- **Who looks up at a wall of newer blocks sees a strip of stand-ins at the lower edge of the picture**, up to 1.19.3. The game draws an armor stand like ours only while the lower half of its place is in the picture.
+  *Seen* in Mojang's own 1.12.2 and 1.16.5 (run 51566566364). Up to 1.15.2 the stand can be half a block higher. From 1.16 on it can't: it would be as bright as the place above. Start: `FEET` in `engine/steps/s777_778/coats.calx` and `tools/textures/coats.js`.
+- **A spectator up to 1.19.3 sees stand-ins where armor stands show the newer block**, because a spectator sees what is invisible as a ghost. *Seen* in the same run. Start: `plays` in `engine/steps/s777_778/coats.calx`.
+- **Armor stands over newer blocks cost a server more on 1.12.2 than elsewhere**: 0.17 ms of each tick for each player who runs through a town of them, against 0.10 on 1.9.4 and 0.02 on 1.13.2.
+  *Measured* with twenty bots (run 51329764556). The aim is 0.1. With 256 stands and not 512 it was still 0.15, so most of it doesn't come from how many there are. It is *suspected* to be in the chunks,
+  where the newer blocks are looked for. An owner can lower `newer_textures_displays`, or set it to 0.
+  Start: `engine/steps/s777_778/chunk.calx`, and `evening.js --town --perf`.
+- **On 1.14 to 1.16.5 a shelf mushroom is a brown mushroom.** It takes eight states, and fewer are left there of any kind it could go on ([why](LEGACY_TEXTURES.md#which-look-goes-where)). *Measured.*
+- **The middle one of three pieces of string from north to south can be a newer block for one round trip** as the player puts it down, on 1.13 to 1.16.5 and 1.19 to 1.21.3. The game makes that state by itself, it looks like string tied to
+  nothing, and so it is lent: on 1.20.1 to a resin clump. The server's answer puts it right. *Read in the tables.* Keeping it would cost one state (`TripWireBlock` in `tools/textures/carriers.js`).
+- **Two changes within a twentieth of a second can leave a string slack on the player's screen**, up to 1.18.2. What the plugin reads of the blocks around a placed one (`Ctx.ask_around`) goes out a tick later, behind
+  what the server has said since. *Seen* once with a bot on 1.13.2 that put down three pieces within 0.1 s. A held button takes 0.2 s for each. Start: `answer` in `plugin/blocks.calx`, the channel `AROUND`.
 - **In survival a middle click on a newer block takes nothing in hand** on 1.21.3 and older, even if the player has that block. The game looks for the
   stand-in's item by itself, and tells the server only when it finds one. *Read in code.* In creative it says what it took, and there `engine/picks.calx` puts it
   right. Still a stand-in there: a block picked with the control key held, which comes with what is in it, and one picked while swimming or gliding, when
@@ -53,8 +67,8 @@ packets. What is left:
   color. *Read in code.* On older versions `uncolor` in `engine/steps/s765_766/items.calx` takes the color off.
 - **A piglin head on someone's head is a skeleton skull** up to 1.19.2. It is right in a slot and in the hand, but the game draws a worn
   skull with code of its own, which no pack changes. *Measured* in the packets.
-- **The player's own copper armor looks like iron armor when worn** on 1.20 to 1.21.1 if the piece has a trim of its own, and to who hasn't got the pack on 1.20 to 1.21.8. On others it is
-  leather dyed like copper there, as it is on everybody up to 1.19.4 (but for the player's own boots from 1.17 on). It could be on the player too. A horse's looks like iron armor up to 1.13.2.
+- **The player's own copper armor looks like iron armor when worn** on 1.20 to 1.21.1 with the pack if the piece has a trim of its own, and the player's own copper boots do from 1.17
+  to 1.19.4, and to 1.21.8 for who hasn't got the pack. Everything else is copper with the pack, or leather dyed like copper. A horse's looks like iron armor up to 1.13.2.
   Why is in [LEGACY_TEXTURES](LEGACY_TEXTURES.md). *Read in code.*
 - **A hotbar saved in creative mode forgets enchantments in full boxes** if it was saved while many boxes were in sight and is loaded
   on another day. *Read in code.* Why is in [MAPPINGS](MAPPINGS.md), "Creative stacks".
@@ -92,14 +106,16 @@ packets. What is left:
   can't ask for it. *Read in code*, and counted from the games' own light of each block. It takes a call in Calcite that sends one player a chunk's light. Up to 1.13.2 light comes only with the
   blocks.
 - **Stand-ins that are solid where the block is not.** Powder snow can be stood on up to 1.16.5 by who has no pack, on 1.8 by who has not turned it on. *Read in code.* [BLOCKS](../BLOCKS.md) has them all, on every version. Start: the block tables ([MAPPINGS](MAPPINGS.md)).
-- **A refused placing is only tried on samples**: doors, beds, a tall plant and buckets when the
-  server says no (scene `refused-halves.json`, and `protected` and `buckets` in the survival suite). What is allowed has been gone through: every item placed on land and in water, and
+- **A refused placing is only tried on samples**: doors, beds, a tall plant, fences and what else is joined to its neighbours, and buckets when the
+  server says no (scenes `refused-halves.json` and `refused-neighbours.json`, and `protected` and `buckets` in the survival suite). What is allowed has been gone through: every item placed on land and in water, and
   every block clicked with an empty hand and 29 items, does on 1.8.9, 1.9.4, 1.12.2, 1.13.2, 1.14.4, 1.16.5, 1.17.1, 1.19.4, 1.20.4 and 1.21.1 what it does on 26.4.1
   ([how](TESTING.md#placing-and-using-every-block)). *Verified end to end* with bots; on 1.12.2 and 1.16.5 also with 100 ms of
   latency, but for the clicks with something in the hand.
-- **A fence keeps an arm toward a fence the server refused beside it**, on 1.13 to 1.18.2: the game turns the blocks around by itself, and nobody tells it of those again. *Seen in Mojang's own
-  client* on 1.13.2, 1.14.4, 1.16.5 and 1.18.2 (run 51245575815), and not on 1.12.2, which works it out as it draws, nor on 1.19.4. Panes, walls, stairs and chests should do the same. Start:
-  `engine/halves.calx`, which does it for the upper half of a door, and `Ctx.ask_around`. The stack in the hand also looks one smaller then, on 1.21.4 too.
+- **What lies on a shelf turns** up to 1.19.3, because it is shown as something dropped. The hand of an armor stand nobody sees would hold it still, but each kind of
+  item sits differently in it, so it needs a table for each. Start: `tools/blocks/shelved.mjs`, which has one for item displays. The pattern of a banner and the trim of armor are left out on
+  every version (`docs/steps/notes/s777_778.md`, "What lies on a shelf").
+- **The back of a sign** is blank up to 1.19.4, whose signs have one side. A sign that hangs or stands could be shown turned round, with the other text, to a player
+  who is behind it. Nobody has tried it. *Read in code.* Start: `block_entity_nbt` in `engine/steps/s762_763/clientbound.calx`.
 - A hole dug from more than 5.5 blocks away stays open on the client up to 1.18.2, because the plugin tells of no block that far away: it
   could be one Calcite hides from the player. *Read in code.*
 
@@ -110,9 +126,8 @@ packets. What is left:
 
 ### Containers and crafting
 
-- **A click that fills or empties a bundle is answered with the bundle again**, from 1.17 on. On a slow connection the player may have clicked on by then, sees an older picture for a moment, and a click
-  made in it can go missing. *Read in the code.* One that only moves the bundle isn't (`engine/steps/s777_778/bundles.calx`), nor is one on any other stack (`engine/steady.calx`, `engine/checksums.calx`).
-  Idea: make the server's own checksum of `bundle_contents`, which takes that of every component a stack in it can have.
+- **Some clicks with a bundle are answered with the whole window** from 1.17 to 1.20.4: one that finds no room though the bundle has fewer than 64 items, and one on a stand-in that fills a slot with another number of items.
+  The game may think of another number than the server, and then something else fits. On a slow connection the player sees an older picture for a moment. *Read in the code* (`engine/steps/s765_766/bundles.calx`).
 
 ### Entities
 
@@ -121,6 +136,8 @@ out. All *read in the client's files* unless it says otherwise.
 
 - **Stand-ins of another size**, *measured* with the table, where the old game has nothing closer that also moves and answers as the entity does: a turtle is a squid and a phantom a bat up to 1.12.2, a bee a
   parrot or a bat up to 1.14.4, a warden an iron golem up to 1.18.2, a camel a horse up to 1.19.2 so that it can be ridden, a llama a horse up to 1.10.2. Start: `tools/datagen/mappings/fallbacks.txt`.
+- **Newer mobs as they really look**: with the pack, the copper golem on 1.19.4 and newer ([MOB_LOOKS](MOB_LOOKS.md)). It walks as the client's own animation says. Next are the other mobs players meet most. Games before 1.19.4 have
+  no displays and would need armor stands. A mob that is a baby, is scaled or holds something isn't shown so yet, and boats can't be: a boat is drawn although it is told to be invisible. *Seen in Mojang's own game* on 1.20.1, 1.21.4 and 1.21.10.
 - **A mannequin before 1.21.9** is a player with its skin, gear, pose and name. The line below its name is left out: a text display could show it
   from 1.19.4 on. So is a name that only shows when the player aims at the figure, and a skin the server knows by its owner's name alone, which a newer game
   looks up at Mojang. Start: `engine/steps/s772_773/figures.calx`.
@@ -129,16 +146,24 @@ out. All *read in the client's files* unless it says otherwise.
 - **A thrown potion can lose its colour** on 1.9 to 1.9.4. Vanilla has the same fault.
 - **Wind charges burn** on 1.8, where they are small fireballs, and a player can't hit one away. Nothing white flies there without falling.
 
+### Seen in tests, and not understood
+
+- **A click on a llama with a chest while sneaking puts the player in the saddle** on 1.9 to 1.10.2, which show it as a donkey. *Measured* with Mojang's own game: in the visit it was 14 of 25 with 0.3.0
+  and 7 of 15 with 0.2.0, and 0 of 40 on 1.17 to 1.19 (runs 51341526375, 51346662973, 51346673118, 51346683130 and 51356695852, and with 0.2.0 51346668112, 51346677712 and 51346689418). In all of those two games shared a machine. With a machine
+  to itself it was 0 of 14 (runs 51349908840, 51349914209, 51349919821, 51349924927 and 51358083296), so it has to do with how busy the machine is. In scenes that only click donkeys and llamas
+  each of 168 llamas opened on those versions (runs 51345508584, 51345514356 and 51348206736). Whether that is Refract or the visit isn't known.
+  1.8.9 had a llama without a window in a tour too (run 51556568258). That it is the same fault is *suspected*.
+- **A hit that didn't hurt a llama** on 1.21.1, once, in the bots' `husbandry` with packs (run 51341940223). It passed when it was played again at once, and seven times of seven after that.
+
 ### Interface
 
 - **Some sounds have a poor stand-in**: [SOUNDS](../SOUNDS.md) has them all. Since [the pack has newer sounds](LEGACY_TEXTURES.md#the-newer-sounds) this is about
-  players who say no to it, about their first visit, about 1.8, and about a quarter of the sounds on 1.9 to 1.12.2 that the 5 MB have no room for. 1.8's own
-  table is made by hand and misses 17 sounds that 1.8 has.
+  players who say no to it, about their first visit, about 1.8, and about a quarter of the sounds on 1.9 to 1.12.2 that the 5 MB have no room for.
 - **What an older game still doesn't see of the world**: the purple line from where an enderman, a shulker, a dragon egg or a player who ate a chorus fruit was to where they went, up to 26.2: 26.3 draws it for an event of its
   own. The cloud at the place an enderman or a player left is there, because the server still sends the older word for that too; copper that is scraped or waxed up to 1.16.5, dust under a mace up to 1.20.4, and flames of a trial spawner. Their sounds are there.
   *Read in code.* Start: `LEFT` in `tests/harness/lib/world-events.js`, and `engine/world_events.calx`.
-- **What the pack's sounds don't reach yet**: what a player digs and steps on, and from 1.9 on what they place, which a game plays by itself; copper that a player scrapes or waxes up to 1.16.5, which only others hear; what a mob does and the server only says by a number
-  (`entity_status`: an evoker's fangs, a totem up to 1.10.2, an armadillo that peeks), sounds that follow an entity up to 1.19.2, and players on 1.20.2 and older on a server with a pack of its own, whose one pack has no sounds.
+- **What the pack's sounds don't reach yet**: what a player digs and steps on, and from 1.9 on what they place, which a game plays by itself; copper that a player scrapes or waxes up to 1.16.5, which only others hear; what a mob does that the server only says by a number or not at all
+  (`engine/voices.calx` plays it, but the pack only has a copper golem's head and a breeze so far, not an evoker's fangs, a totem up to 1.10.2, an armadillo that peeks, a phantom's wings or a warden's heart), and players on 1.20.2 and older on a server with a pack of its own, whose one pack has no sounds.
   *Read in code.* Start: `engine/types/sound.calx`, and `engine/textures/joining.calx` for the last.
 - **Coordinates completed in a command are 64 too high** on 1.13 to 1.16.5. *Read in code.* It waits for command completion in Calcite.
 
@@ -147,30 +172,28 @@ out. All *read in the client's files* unless it says otherwise.
 - **Real accounts.** Mojang's own client has joined and stayed on all 52 versions, but offline. In online mode only four releases
   were tried by hand ([real-client checks](TESTING.md#real-client-checks)), the rest are bots. 1.21.2 was never started: it shares its
   protocol with 1.21.3.
-- **Join time.** Building the chain is the slowest part. On 1.8.9 it came to 8.5 million loop turns in one call, the first configuration
+- **Join time.** Building the chain was the slowest part. On 1.8.9 it came to 8.5 million loop turns in one call, the first configuration
   frame (`custom_payload`). On one of GitHub's machines Calcite stopped that call at 21.7 ms, and the player was out. Now no call of a login takes
-  more than 1.2 million, or 1.7 on a server without compression. *Counted.* The one that was also timed to its end, 0.9 million on 1.15.2, took
-  5.2 ms there while two servers started at once, so the largest may take 7 to 10 of the 20 ms on such a machine. Then comes the tags packet (2 to 3 ms, *measured*). The aim is 1 ms a frame. `s763_764` lets 64 chunks through a tick, which
+  more than 0.6 million (*counted*), or 1.7 ms there (*timed*, run 51252868890). What takes longest now comes right after it: the tags, up to
+  8 ms on the slowest of GitHub's machines (*timed*, run 51253252148), and the registries, up to 6 (run 51253245004). The aim is 1 ms a frame. `s763_764` lets 64 chunks through a tick, which
   nobody has tuned.
+- **A step's storage is moved for every packet one of its handlers gets**, and back after it. *Read in code.* What that costs was never measured, so time it
+  before building a way around it. Start: `Live.run` in `engine/step.calx`.
 - **Newer clients on an older server** are not supported. Add routes as protocols appear beyond the server. The steps that lead up
   don't make a general implementation.
-- **Many players at once**: joins at the same moment, memory per player and frame times during heavy play are not measured.
-- **A call that took too long on 1.21.1**, *seen once* and ours until shown otherwise: 20.262 ms of 20 in `net`, which cost the player the
-  connection. There were ten bots, the machine was busy to 94 to 99 %, and the player was flying over new land. The packet isn't
-  known, as Calcite's report went with the server's folder. By loop turns nothing stands out: in three recorded visits to the same server, 197,000 packets,
-  the dearest on 1.21.1 is the registries at the join with 548,000 (1.21.8: 320,000), and a chunk in flight takes at most 74,000 (60,000).
-  A million is 0.5 to 1.7 ms ([how](TESTING.md#the-slowest-call)).
-- **Making the texture packs goes over its 10 ms now and then**, *suspected* to be a slow moment of the machine, and not shown. Calcite then drops that step, Refract takes it again, and the packs come a
-  second or two later. In one night (run 51240426147) it was once each in the visits of 1.13.2 (10.2 ms), 1.15.2 (10.3) and 1.21.3 (13.2 on the processor), 3 of 52, three seconds after the start with nobody on. The night before
-  (run 51232380070) had 0 of 52. It was also seen in runs 51212256404 (10.7 ms) and 51232779934 (12.8), before the late packs and the Calcite they need. Against that stand 24,000 steps on GitHub's machines, some with every processor
-  busy, of 1.35 ms at most (run 51243531578). Nobody has caught the step it is.
+- **Many players at once** are *measured* with bots: up to 50 of seven versions for some minutes ([what they cost](TESTING.md#what-older-players-cost)), and 100 who
+  [join in the same second](TESTING.md#everybody-joins-in-the-same-second). Left: 100 who play a whole evening, and an hour or more.
+- **A chunk that takes more than 20 ms now and then**, *seen* 13 times in 86 evenings of bots on GitHub's machines, among 268 million calls. Calcite then
+  ends that player's connection, and they come back. The eight whose report was kept were all chunks, of 27 to 37 KB, to players on 1.16.5, 1.20.1, 1.21.1 and 1.21.8,
+  and took 25 to 53 ms on the processor. The work doesn't explain it: a chunk in flight takes at most 74,000 loop turns, and a million is 0.5 to 1.7 ms
+  ([how](TESTING.md#the-slowest-call)). What holds such a call up isn't known.
 
 ### Tools and tests
 
 - **The Windows library hasn't run on a processor without AVX2.** It is built the same way as the Linux one, which [has](TESTING.md#on-a-processor-without-avx2). qemu's user mode
   runs Linux programs only, so it takes such a computer, or a whole Windows inside qemu.
-- **The log shows a lost packet only once per connection.** One line for each new kind in a server run would tell an owner more. Start:
-  `plugin/refract_plugin.calx` and `plugin/debug.calx`.
+- **The Linux ARM64 library is only played in drag and drop**, on GitHub's machines: every version joins once, and a restart. The 52 whole sessions and Mojang's own client run on x64 alone, and how long
+  a call takes on a small ARM machine isn't measured. Start: `sessions` in `.github/workflows/release-file.yml`.
 - **The audit of meanings** on the branch `audit/semantics` compares what a packet's values mean in each version. It needs its
   coverage map, tests and a CI step. Leads it has not followed: map colours, `craft_progress_bar`, types of command
   arguments, the `MC|*` channels in `s340_393`, `edit_book` in `s753_754` and `s755_756`, spawns of paintings and orbs, fields
@@ -201,8 +224,8 @@ Three rounds of ten simultaneous joins passed. Separate tests added one player
 every 250 ms on a fresh flat world at each size. Groups of 10, 50, 100 and
 200 players passed player list, group chat, keep-alive and disconnect checks
 with zero reported translator faults. These tests rotated ten protocols from
-47 to 775. Heavy gameplay, world generation, sustained memory use and real
-accounts at these player counts are still unmeasured.
+47 to 775. Heavy play is measured with
+up to 50 ([what they cost](TESTING.md#what-older-players-cost)), real accounts at these player counts are not.
 
 ## One-file install
 

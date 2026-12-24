@@ -19,6 +19,8 @@ import { shownText } from './text.js'
 const AIR = new Set(['air', 'cave_air', 'void_air'])
 const GROUND = { onGround: true, hasHorizontalCollision: false }
 const FLYING = { onGround: false, hasHorizontalCollision: false }
+/** After so many ticks in one place the game says again where it is (`LocalPlayer.sendPosition`). The server looks then at whom the player has near. */
+const REMINDER = 20
 const EMPTY = { itemCount: 0 }
 /** Haste's number among the effects, the same in every version this driver plays. */
 const HASTE = 2
@@ -114,6 +116,8 @@ export class ModernDriver {
         this.moved++
         this.send('teleport_confirm', { teleportId: p.teleportId, ...next })
         this.move = null
+        this.still = 0
+        this.flags = GROUND
         this.send('position_look', { ...next, flags: GROUND })
         this.send('tick_end')
         break
@@ -181,7 +185,7 @@ export class ModernDriver {
 
   /** What a client sends each tick: its move, if any, and the end of the tick. */
   tick () {
-    if (this.ended) return
+    if (this.ended || this.soaring) return
     if (this.waiting) {
       if (!this.world.columns.has(chunk(this.at)) || !this.ground()) return
       this.waiting = false
@@ -191,7 +195,12 @@ export class ModernDriver {
       const { air, ...to } = this.move
       this.at = { ...this.at, ...to }
       this.move = null
-      this.send('position_look', { ...this.at, flags: air ? FLYING : GROUND })
+      this.still = 0
+      this.flags = air ? FLYING : GROUND
+      this.send('position_look', { ...this.at, flags: this.flags })
+    } else if (++this.still >= REMINDER) {
+      this.still = 0
+      this.send('position', { x: this.at.x, y: this.at.y, z: this.at.z, flags: this.flags })
     }
     this.send('tick_end')
   }
@@ -396,6 +405,23 @@ export class ModernDriver {
     await sleep(100)
   }
 
+  /** While on, the caller moves the player with `soar`, a whole tick each: the game takes one position a tick. */
+  inAir (on) { this.move = null; this.soaring = on }
+
+  /** One tick's move to `p`, looking as it says in degrees. */
+  soar (p, onGround = false) {
+    this.at = { ...this.at, ...p }
+    this.send('position_look', { ...this.at, flags: { onGround, hasHorizontalCollision: false } })
+    this.send('tick_end')
+  }
+
+  /** Turns the head to the point `p`. */
+  lookAtPoint (p) {
+    const [dx, dy, dz] = [p.x - this.at.x, p.y - this.at.y - 1.62, p.z - this.at.z]
+    this.at = { ...this.at, yaw: Math.atan2(-dx, dz) * 180 / Math.PI, pitch: -Math.atan2(dy, Math.hypot(dx, dz)) * 180 / Math.PI }
+    this.send('position_look', { ...this.at, flags: this.flags })
+  }
+
   /** Jumps, and calls `falling` with the height above the ground on every tick of the way down. */
   jump (falling) { return this.fall(falling, 0.42) }
 
@@ -452,7 +478,7 @@ export function digStatus (protocol) {
 }
 
 // A synced position is a point, or in the newest version a path whose last point counts.
-function endOf (path) {
+export function endOf (path) {
   if (path?.type !== 'stepped') return path?.path
   // 26.3 has the steps alone, and 26.4 a flag before them.
   return (path.path.steps ?? path.path).at(-1)?.position

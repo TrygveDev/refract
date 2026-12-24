@@ -12,7 +12,7 @@ import calcite.{AbiError, AsyncOp, CAP_FILES, CAP_NET_HTTP, CAP_PERSISTENCE, Con
 import kept.{keep_as, kept_as}
 import calcite.kit.{FileOp, PackSource, Request, TaskOn, cancel_task, compound, file, from_bytes, http, input, publish_pack, recall, remember, result, schedule, to_bytes, u64_le}
 import refract.settings.{Settings}
-import refract.steps.s777_778.packs.{ready_message, setting_for}
+import refract.steps.s777_778.packs.{BEING_MADE, MADE_WITHIN, ready_message, setting_for}
 import refract.textures.looks.{Pack, pack_for, packs}
 import refract.textures.making
 import refract.textures.making.{Answer, Ask, FOLDER, Host, path_of}
@@ -21,11 +21,10 @@ import refract.wire.{Reader, Writer}
 import std.nbt.{Tag}
 import theirs
 import theirs.{handle_of, say}
+import turns
 
 /// The message of a connection whose client waits for its pack: `blocks` and `theirs` have the numbers before it.
 pub const WAITS: u64 = 5
-/// How many ticks it waits at most: 10 seconds.
-const PATIENCE: i64 = 200
 /// Where those that wait are remembered: the connection, its pack, and the tick it came. One that was let in without its pack
 /// is told when it is there, and has `LET_IN` for the tick.
 const WAITING: str = "textures waiting"
@@ -74,13 +73,21 @@ impl Host for Server {
     }
 
     fn ask(mut self, what: own Ask, number: u32) ! Error {
-        if let Ask.Fetch(part) = what {
-            try self.fetch(part, number)
-            return
-        }
-        if let err(e) = self.does(what, number) {
-            fail "Calcite answered {e.name()}"
-        }
+        _ = try self.asked(what, number)
+    }
+
+    fn step(mut self, what: own Ask, number: u32) ! Error {
+        let outside = if let Ask.Fetch(_) = what { true } else { false }
+        let op = try self.asked(what, number)
+        if self.remembers { turns.take(self.g, op, number, outside) }
+    }
+
+    fn free_turns(mut self) -> usize {
+        return turns.free(self.g)
+    }
+
+    fn missing(mut self, number: u32) {
+        turns.lost(self.g, number)
     }
 
     fn withdraw(mut self, pack: usize) {
@@ -123,11 +130,24 @@ impl Host for Server {
     fn change(self, from: usize, room: usize, originals: List<u8>) -> Changed ! Error {
         return try recipe().change(from, room, originals)
     }
+
+    fn is_piece(self, piece: usize, bytes: List<u8>) ! Error {
+        try recipe().is_piece(piece, bytes)
+    }
 }
 
 impl Server {
-    fn does(self, what: Ask, number: u32) ! AbiError {
-        _ = match what {
+    fn asked(self, what: Ask, number: u32) -> AsyncOp ! Error {
+        if let Ask.Fetch(part) = what { return try self.fetch(part, number) }
+        match self.does(what, number) {
+            ok(op) => return op,
+            err(e) => fail "Calcite answered {e.name()}",
+        }
+    }
+
+    // Anything but a fetch.
+    fn does(self, what: Ask, number: u32) -> AsyncOp ! AbiError {
+        return match what {
             List => try file(self.g, FileOp.List, String(FOLDER), [], number),
             Read(path) => try file(self.g, FileOp.Read, path, [], number),
             Write(path, bytes) => try file(self.g, FileOp.Write, path, bytes, number),
@@ -135,12 +155,12 @@ impl Server {
             Delete(path) => try file(self.g, FileOp.Delete, path, [], number),
             // Calcite keeps a copy, and takes the file's SHA-1.
             Serve(at) => try publish_pack(self.g, name_of(self.all[at]), PackSource.File(path_of(self.all[at].sha1)), number, file_name: "Refract newer textures.zip"),
-            Fetch(_) => return,
+            Fetch(_) => panic("`fetch` does that"),
         }
     }
 
     // Asks for one part of the client.
-    fn fetch(self, at: usize, number: u32) ! Error {
+    fn fetch(self, at: usize, number: u32) -> AsyncOp ! Error {
         let ok(true) = self.g.has_capability(CAP_NET_HTTP) else {
             fail "Refract isn't granted `net_http`, which it needs once to fetch them from Mojang"
         }
@@ -149,8 +169,9 @@ impl Server {
         let other = settings.text("newer_textures_source")
         var ask = Request.get(if other.is_empty() { r.url.copy() } else { other })
         ask.headers.push((String("Range"), range(r.parts[at])))
-        if let err(e) = http(self.g, ask, number) {
-            fail "the address in newer_textures_source can't be asked ({e.name()})"
+        match http(self.g, ask, number) {
+            ok(op) => return op,
+            err(e) => fail "the address in newer_textures_source can't be asked ({e.name()})",
         }
     }
 }
@@ -159,9 +180,14 @@ fn range(part: Part) -> String {
     return "bytes={part.from}-{part.from + part.len - 1usize}"
 }
 
+// Whether the settings want any pack. If not, `start` makes none, and none is coming.
+fn wanted(settings: Settings) -> bool {
+    return settings.flag("newer_textures") or settings.flag("newer_textures_1_8")
+}
+
 /// Has the packs made and served, if the settings want them and the host can do its part.
 pub fn start(g: GlobalCtx, settings: Settings) ! AbiError {
-    if not settings.flag("newer_textures") and not settings.flag("newer_textures_1_8") {
+    if not wanted(settings) {
         return
     }
     var s = try server(g)
@@ -216,13 +242,15 @@ pub fn asked(g: GlobalCtx) ! AbiError {
     let s = try server(g)
     let at = s.all[..].position(|p| p.protocols.contains(protocol)) else return
     var all = waiting(g)
-    // It asks with each batch of chunks.
+    // It asks again after another `login`.
     if not all.any(|w| w.connection == connection) {
         all.push(Waiting { connection: connection, pack: at, since: try g.server_tick() })
         if not keep_as(g, String(WAITING), written(all)) {
             say(g, connection, ready_message(String()))
             return
         }
+        // Without a word within a second the client is let in.
+        if let Coming = making.stands(s, at) { say(g, connection, ready_message(String(BEING_MADE))) }
     }
     answer(g, s)
 }
@@ -278,7 +306,7 @@ fn answer(g: GlobalCtx, s: Server) {
                 say(g, one.connection, ready_message(url))
             },
             Coming => {
-                if one.since == LET_IN or (now - one.since < PATIENCE and now >= one.since) {
+                if one.since == LET_IN or (now - one.since < MADE_WITHIN and now >= one.since) {
                     left.push(one)
                 } else {
                     say(g, one.connection, ready_message(String()))
@@ -323,7 +351,7 @@ pub fn find(net: NetCtx, connection: Connection, protocol: i32, settings: mut Se
         },
         err(e) => e,
     }
-    settings.pack_coming = e.code == STATUS_NOT_FOUND
+    settings.pack_coming = e.code == STATUS_NOT_FOUND and wanted(settings)
     if e.code == STATUS_DENIED and settings.flag(setting_for(protocol)) {
         if let err(_) = net.log(LOG_LEVEL_WARN, "A player gets no newer textures: Calcite can't tell at which address their game reached it. Behind a proxy, set plugin-resource-pack-url in calcite.properties") { return }
     }
@@ -335,6 +363,13 @@ fn who_waits_is_read_back() {
     let back = read_waiting(written(all))
     assert(back.len() == 2usize and back[0].connection == 1 << 60 and back[0].pack == 29usize and back[0].since == -4 and back[1].since == 1 << 40)
     assert(read_waiting([]).is_empty())
+}
+
+@test
+fn no_pack_is_coming_to_a_server_that_wants_none() {
+    assert(wanted(Settings.defaults()) and wanted(Settings.read(String("newer_textures = false\nnewer_textures_1_8 = true"))))
+    // The message of 1.8 alone is no reason to make one: `start` doesn't, so no player may wait for it.
+    assert(not wanted(Settings.read(String("newer_textures = false\nnewer_textures_1_8_message = true"))))
 }
 
 @test

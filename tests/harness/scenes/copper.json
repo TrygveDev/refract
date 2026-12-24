@@ -1,0 +1,33 @@
+{
+  "commands": [
+    "difficulty peaceful",
+    "gamerule advance_time false",
+    "time set 6000",
+    "gamerule spawn_mobs false",
+    "gamerule random_tick_speed 0",
+    "kill @e[type=!player]",
+    "fill -5 -60 -5 5 -58 5 air",
+    "setblock 0 -60 3 minecraft:weathered_copper",
+    "setblock 0 -60 -3 minecraft:cut_copper",
+    "item replace entity {player} hotbar.0 with minecraft:iron_axe",
+    "item replace entity {player} hotbar.1 with minecraft:honeycomb 16"
+  ],
+  "steps": [
+    {"key": "1"},
+    {"stand": [0.5, 0, 0.5], "look": [0.5, 0.5, 3.0]},
+    {"wait": 1000},
+    {"right": 60},
+    {"wait": 150},
+    {"shot": "the arm behind the axe"},
+    {"hears": "item.axe.scrape", "times": 1},
+    {"expect": "block 0 -60 3 minecraft:exposed_copper"},
+    {"key": "2"},
+    {"stand": [0.5, 0, 0.5], "look": [0.5, 0.5, -2.0]},
+    {"wait": 1000},
+    {"right": 60},
+    {"wait": 150},
+    {"shot": "the arm behind the honeycomb"},
+    {"hears": "item.honeycomb.wax_on", "times": 1},
+    {"expect": "block 0 -60 -3 minecraft:waxed_cut_copper"}
+  ]
+}

@@ -3,13 +3,15 @@
 For the plugin's code see [ARCHITECTURE.md](ARCHITECTURE.md), for its tests [TESTING.md](TESTING.md), and for what GitHub runs [CI.md](CI.md). How a server owner installs and
 sets it is in [the guide](../../plugin/README.md).
 
-The SDK and the test server come from [Calcite at 326e10a2](https://github.com/ellipog/calcite/commit/326e10a2f9eb14104a5392b84776d567d4201525),
-pinned in `plugin/get-sdk.sh`. That SDK has plugin API 1.16, and the plugin asks for it in `plugin.toml` since it uses `connection_resend`, so the first public build that can load it is
-`nightly-2026-12-23`. An older Calcite can't.
+The SDK and the test server come from [Calcite at 0eab04c6](https://github.com/ellipog/calcite/commit/0eab04c6e6b90891d26bc0de7091c9dc359715b5),
+pinned in `plugin/get-sdk.sh`. That SDK has plugin API 1.21, and the plugin asks for it in `plugin.toml` since it says that its players can be kept through a restart (`TRANSLATE_FLAG_RESUME`), so the first public build that has all of it is
+`nightly-2026-12-24`, which is that commit. Calcite loads a plugin that asks for a newer minor version than it has, and says nothing. So Refract says it itself in the log (`say_if_old` in `plugin/refract_plugin.calx`).
+*Tried* on `nightly-2026-12-23`: the plugin loads, the log says that this Calcite is too old and what to do, 26.4.1 joins, and everybody on an older version is refused, since that Calcite doesn't know the flag. Whoever moves the pin changes
+the date in `NEEDS` there and in the three texts for owners (`README.md`, `plugin/README.md`, `plugin/description.md`).
 
 ## Build
 
-Use Calx `0.1.0-nightly.202612201104`, Bash, Git and a Calcite executable: a public build, or one built from that
+Use Calx `0.1.0-nightly.202612240214`, Bash, Git and a Calcite executable: a public build, or one built from that
 commit or a newer one. Calcite itself needs a newer Calx, named in `.github/scripts/get-calcite.sh`. From the Refract repository root:
 
 ```sh
@@ -24,8 +26,8 @@ ordinary builds and on its Legacy build for processors without AVX2. Calx's own 
 The lower level costs 0.1% of the translator's processor time on an EPYC 9V45 and 1.0% on an EPYC 7763, over 11 versions from 1.8.9 to 26.3, and the packs are ready as soon
 (run 51193835073). Calx's own hashes still use AVX2 where the processor has it. Calx takes no such level on ARM. [How to try it](TESTING.md#on-a-processor-without-avx2).
 
-A file for both x64 platforms is built by the workflow of [a release](#a-release). By hand: build the other library with the pinned compiler and
-SDK from the same source revision, name it `linux-x64.so` or `windows-x64.dll`, and give its path to `bash plugin/build.sh`.
+A file for Linux x64, Linux ARM64 and Windows x64 is built by the workflow of [a release](#a-release). By hand: build the other libraries with the pinned compiler and
+SDK from the same source revision, name them `linux-x64.so`, `linux-arm64.so` or `windows-x64.dll`, and give their paths to `bash plugin/build.sh`.
 
 ## Verify
 
@@ -64,13 +66,15 @@ Without that call a translator has the defaults.
 2. **The file, and everything that plays it**, is one run of GitHub's workflow, from one commit of `main` on which `ci` is green:
 
    ```sh
-   gh workflow run release-file.yml -f ref=$(git rev-parse origin/main) -f calcite=nightly-2026-12-23 -f before=v0.2.0
+   gh workflow run release-file.yml -f ref=$(git rev-parse origin/main) -f calcite=nightly-2026-12-24 -f before=v<the last version>
    ```
 
-   It builds both libraries, packs them with the public Calcite named there, and checks that the Linux one runs wherever Calcite's own nightly does and that neither needs AVX2. Then **that very file**
+   It builds all three libraries, packs them with the public Calcite named there, and checks that the Linux ones run wherever Calcite's own nightly does and that neither x64 one needs AVX2. Then **that very file**
    is played on that Calcite: on Linux and Windows dropped into a server nobody has set up, after a restart, after an update from the version before,
    and in a whole session with each of the 52 versions, four at a time on four machines for each system. And Mojang's own client visits it with all 52. Beside that,
    the code of the 51 older games reads every value a server can send, as Refract of that commit passes it on, and every version logs in online.
+   **On Linux ARM64 only drag and drop is played**: the server nobody has set up, the restart, and the update once the version before has a library for it, which 0.2.0 hasn't. The 52 sessions and Mojang's own client
+   run on x64 only.
    The artifact `refract-release` has `refract.calcite`, `SHA256SUMS` and `BUILD.txt`. The run takes all 40 machines GitHub gives the account, so ask first when others work
    ([CI](CI.md#the-round-before-a-release)).
 3. **The pictures** of the 52 visits have to be looked at. [REAL_CLIENTS](REAL_CLIENTS.md#all-52-before-a-release) says what to look for.
@@ -90,11 +94,11 @@ The [store](https://calcitemc.com/plugins/refract) builds a version's page from 
 from a creator the store has verified is public at once**, so it is the last step, after the release on GitHub.
 
 1. Open [Refract's releases in the Studio](https://calcitemc.com/plugins/studio/project?id=refract&tab=releases) and sign in with the GitHub account that owns the project.
-2. **Upload bundle**: choose the release's `refract.calcite`. It is the file whose sum is in `SHA256SUMS`, up to 16 MiB.
+2. **Upload bundle**: choose the release's `refract.calcite`. It is the file whose sum is in `SHA256SUMS`. The Studio takes up to 128 MiB, and the MCP below up to 50 MiB (52,428,800 bytes), as Calcite's source and docs said on 24 December 2026.
 3. **Release notes**: paste `docs/dev/releases/<version>/directory.txt`. **Git tag**: `v<version>`.
 4. **Upload**. The version, the systems and the plugin API come from the file. Look at the store's page afterwards.
 5. Pictures go up on the project's **Media** tab. [The list](../../assets/brand/README.md) says which.
-   With the release after 0.2.0, on the owner's word, picture 3 is replaced by [how much each version gets](../../assets/compatibility.svg), as a 1920 x 1080 PNG drawn from that release's commit.
+   With 0.3.0, on the owner's word, picture 3 is replaced by [how much each version gets](../../assets/compatibility.svg), as a 1920 x 1080 PNG drawn from that release's commit.
 
 An agent can do the same from a small script, as was done for 0.2.0: it calls `upload_release` of the directory's MCP with the project, its `revision` (`get_project` has it), the file as base64, the
 notes and the tag, and afterwards `get_release` with the file's SHA-256 should say `approved`. That needs the owner's word and a creator key they make in the Studio and give for that one upload. The key goes in no file of the repository.

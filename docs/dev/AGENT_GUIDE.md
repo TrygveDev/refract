@@ -36,7 +36,7 @@ Calx is a new language. You have not seen it before, so do not guess its syntax.
   how tests are run and the traps earlier workers hit. Every sample in it is compiled; `sh
   docs/dev/calx-examples/check.sh` runs them. If you learn something that would have saved you time,
   add it there.
-- The toolchain is `calx 0.1.0-nightly.202612201104`. Do not run `calx update`. `check.js` fetches that release for itself when the machine has another.
+- The toolchain is `calx 0.1.0-nightly.202612240214`. Do not run `calx update`. `check.js` fetches that release for itself when the machine has another.
 
 ## Rules
 
@@ -106,7 +106,7 @@ Every task ends in one pull request against `main` on GitHub.
 3. **Authorship.** Commits carry only the configured git user. Do not add `Co-Authored-By`
    lines, "Generated with" lines, session links or any other tool attribution to commits, pull
    request titles or bodies. Do not change `user.name` or `user.email`.
-4. Before opening the pull request: `node tests/harness/bin/merge-main.js`, which merges `main` and
+4. Before opening the pull request: `node tests/harness/bin/merge-main.js --github`, which merges `main` and
    [makes again what programs make](TESTING.md#merging-main), then `node tests/harness/bin/check.js`, which runs what your branch can have broken. When that reaches many
    versions it sweeps one of each kind, and says who does the others.
 5. Open the pull request with a body that says what it adds, how it was verified (in the words
@@ -115,7 +115,7 @@ Every task ends in one pull request against `main` on GitHub.
 6. When your own checks pass, `gh pr merge <number> --auto --squash`. GitHub merges it when `ci`
    is green on Linux and Windows and deletes the branch ([the rule](CI.md#the-rule-for-main)).
    Don't wait for it. A red `ci` run is yours to fix, and so is a conflict, for which `ci` doesn't
-   start: `node tests/harness/bin/merge-main.js` settles most of them. Look at `ci` on `main` after the merge: when that is red, mend it first. Do not
+   start: `node tests/harness/bin/merge-main.js --github` settles most of them. Look at `ci` on `main` after the merge: when that is red, mend it first. Do not
    force-push `main`. Do not merge a pull request that is not yours.
 7. If the merge is blocked and you cannot fix it, leave the pull request open and say why.
 
@@ -139,7 +139,7 @@ the other generated pages, so run it after their generators too ([how](TESTING.m
 ## A new Minecraft version
 
 Besides its step and tables, bring [newer textures](LEGACY_TEXTURES.md) up to date: change the version in
-`tools/textures/jar.js` and the folder in `data.js`, run `node tools/textures/build.js` and commit what it wrote.
+`tools/textures/jar.js` and the folder in `data.js`, run `node tools/textures/build.js`, or have [GitHub run it](TESTING.md#on-github), and commit what it wrote.
 It fetches the new client, notes where its textures lie now and stops if one has a new name. Run it after a change in the mappings as
 well: it only works through the versions they say something new of, and `ci` is red without it.
 [Its README](../../tools/textures/README.md) has the rest. Until this is done, servers go on fetching from the

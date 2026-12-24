@@ -95,15 +95,19 @@ engine/                 Calx package `refract`. The translation engine. No I/O, 
   whole.calx            What an older game can't keep of a stack, given back when a creative player hands it back.
   dig_speed.calx        The server's digging speed for blocks a client only has a stand-in for.
   spyglass.calx         The narrow view through a spyglass, for a client that has none.
+  brushing.calx         The arm and the sound of the player's own brush at work, for a client that has none.
+  riptide.calx          The push of a trident with Riptide, for a client that has no tridents.
   world_events.calx     The sound, the smoke and the sparks of what happens in the world and an older game has no word for, and what a block sounds like that breaks (gen/breaks.calx).
   explosions.calx       The sound, the cloud and the smoke of an explosion, for a game that shows them all alike.
   unheard.calx          The thunder, the gear that breaks and, on 1.8, what is picked up, which today's server leaves to the game and an older game to the server.
   played.calx           What an item in use sounds like where today's server tells everybody and an older game has played it already, or the other way round: flint and steel, armor, a saddle, a burp.
-  own_hands.calx        What 1.8 doesn't hear of the player's own hands: blocks put down (gen/places.calx), buttons, a hoe; and up to 1.12.2 an axe on a log.
+  own_hands.calx        What 1.8 doesn't hear of the player's own hands: blocks put down (gen/places.calx), buttons, a hoe; up to 1.12.2 an axe on a log, and up to 1.16.5 an axe or honeycomb on copper. Up to 26.2 a block the game only knows as an item, and the arm that puts it down.
   mob_clicks.calx       What an older game does by itself to a stand-in and a mob it is used on, put right.
-  early.calx            Keeps a mob back until a client up to 1.13.2 has the chunk it is in.
+  early.calx            Keeps a mob back until a client up to 1.21.1 has the chunk it is in.
   moods.calx            Hearts and smoke over a mob whose stand-in can't have them.
-  whereabouts.calx      Where a mob is after the server has moved it, for the two above.
+  likeness.calx         Newer mobs as they really look, with displays over their stand-ins (docs/dev/MOB_LOOKS.md).
+  voices.calx           What a mob is heard doing that today's game plays by itself and an older one shows as another mob: a warden's heart, an evoker's fangs, a breeze.
+  whereabouts.calx      Where a mob or the player is after the server or they themselves have moved, for the three above and for sounds that go with a mob.
   steady.calx           Keeps back the answer to a click if a client up to 1.16.5 shows just that already.
   guess.calx            What such a client shows after a click, by the rules of its own game.
   checksums.calx        What a client from 1.21.5 on means by the checksum of a stand-in it clicks on.
@@ -280,8 +284,9 @@ ways, as the two ends are once the logins are over.
   shares them. Tests build their own from made-up protocols. It holds the steps' handlers, so it
   is not `Send`: a host with several threads makes one per thread.
 - **`Translator.new`** fails with an error naming the gap: an unknown protocol, a protocol in
-  the chain without packet names, a missing step, a step whose table has mistakes or that does
-  not translate in the direction needed. In **strict** mode it also fails if any step of the
+  the chain without packet names, a missing step, or one that does not translate in the direction needed. Steps that
+  tests make up are looked over for mistakes as they are loaded. Refract's own are looked over by a test (`Atlas.tested`), because
+  every player who joins has the chain built anew. In **strict** mode it also fails if any step of the
   chain leaves a packet unhandled, and lists every such packet. In **lenient** mode an unhandled
   packet is dropped, counted and reported when it arrives.
 - **`Routed.Forward`** is the passthrough: nothing was decoded, copied or allocated, and the
@@ -357,6 +362,10 @@ is tried again and again and nobody behind it gets a turn. The player then sees 
 so early, and a newer one does, since its own client keeps the two apart. So `engine/early.calx` follows which chunks the client has, and keeps a mob back with
 all the server says of it until its chunk is there. That happens in the server's format before the first step, so the steps see a mob that came later.
 
+The server also tells of a mob where it last was, which can be hundreds of blocks away, and of the way to the player right after that. A mob on its feet
+only walks there, and up to 1.21.1 no mob walks where the client has no chunk, queue or not. So who was put near the player from far away was never seen. In `early.calx` such a mob waits
+for the chunk it is in by then, whoever rides goes by the mount, and both come as if they had been there from the start. Paintings don't wait from 1.14 on, since they never move.
+
 A fourth is a click in a window. A client up to 1.16.5 shows the result at once and doesn't say what it shows, so the server answers each
 click with the whole window. That is as old as the way back is long, and undoes on the screen what the player has clicked since.
 `engine/steady.calx` follows what the client shows, works each click out as the client does (`engine/guess.calx`), and drops an answer that says the
@@ -367,8 +376,9 @@ from minecraft-data (`mappings/stack_sizes.calx`).
 From 1.17 on a click says what the client shows, and the server is quiet if that is right. Since 1.21.5 it says so with a checksum of each component. The
 mark that names the item behind a stand-in is one of them, and no step can read it there. So `engine/checksums.calx` notes the marks on their way to the client under
 the checksum the client will make of them, and puts what they say in the place of the checksum in a click. The steps then take the marks off as they do up to 1.21.4.
-What is in a bundle also goes up as a checksum, because the client works out by its own rules what a click puts in. The server mostly can't match it, and sends the bundle again. So the last step
-leaves it out where a click only moves the bundle (`engine/steps/s777_778/bundles.calx`).
+What is in a bundle also goes up as a checksum, which the server mostly can't match. The rules for what a click puts in and takes out are the same in every game from 1.17.1 to 26.4.1, so
+`engine/types/hashed.calx` leaves that checksum out, and the server compares a bundle by item and count. Up to 1.20.4 a client can think of another number of an item to a slot than the server, and then something else
+goes into its bundle. Where such an item is in the click, and where a click with a bundle that isn't surely full changed nothing for the client, `engine/steps/s765_766/bundles.calx` asks for the whole window.
 
 A fifth is a middle click in creative. Up to 1.21.3 the client picks by itself, from the block it is shown, and only says which item is in the hotbar now, so a
 newer block gave its stand-in, or the block that lends it its place in Refract's pack. When one plain item comes to the hotbar, `engine/picks.calx` asks the host for
@@ -385,24 +395,46 @@ asks the host to tell the client the first free slot, where the game puts what i
 
 A seventh is a door or a tall plant the server refuses, under spawn protection or because a plugin does. Up to 1.18.2 the game keeps both halves it placed by itself, and the server
 sends only the block clicked and the one beside it. So `engine/halves.calx` asks the host for the place of the upper half once the number comes (`Output.halves`).
+From 1.13 on such a game also joins the blocks around to what it places, and parts them from what it digs, and leaves them so when the server sends the block. So the host
+looks at each block placed as well (`Output.tried`): where the server's world doesn't have it, the client is told the blocks around. Only then, as a block told a
+moment too early would take back what the player has done since. A block that comes back after a dig brings those beside it along, and in creative, where the first hit breaks
+a block, it comes back as soon as the server is through.
+
+Whatever a player places, their game has taken one off the stack before the server says no, and neither Mojang's server nor Calcite tells the hand's slot again for
+that. The newest game shows one too few as well then. So when the number comes and the server still has the very same stack in that hand, `engine/refused.calx` gives it to the client
+again. Only clicks the game did something with count, by the swing of the arm it tells of right behind them, which ends with 26.2. From 1.9 to 1.15.2 the hand goes down and up for
+every slot that is told, so there a click on a block that does something by itself, such as a door, is left alone (`REACTING` in `engine/gen/picks.calx`).
 
 Up to 1.16.5 a spyglass is a compass that does nothing, though the server knows when the player looks through it. Those games widen and narrow the view by how fast the
 player is: the attribute `movement_speed` over the walking speed in `player_abilities`, which they use for nothing else. So when the server says that the
 player uses the spyglass in their hand, `engine/spyglass.calx` sends a walking speed below zero, and the view gets as narrow as it can, a tenth, which is
 just what a spyglass does in the newer games. When it is let go the client gets the server's own again.
 
+A brush is much the same up to 1.19.3: the server knows that the player brushes and tells the others what they hear, and leaves the player's own strokes to a game that knows
+of none. So `engine/brushing.calx` tells the client of each when the server makes it, five ticks after the beginning and then every ten, by a swing of the arm
+and the sound. Refract has no clock that wakes it. It goes by the first packet either way that comes at that time or later.
+
+Up to 1.13.2 the game goes on using only the very stack it began with, and takes each slot the server sends for another one: it stops without a word, and begins anew while the button
+is down. The server changes a stack in use and goes on: a crossbow is loaded with the button down, a bundle gets emptier. So the two counted from different moments. From 1.9 to 1.13.2
+the client hears behind such a slot that it uses nothing, and then that it does, which its game follows (`steps/s404_477/hands.calx`). 1.8 doesn't, so the slot waits until the button is let
+go (`steps/s047_107/in_use.calx`). A crossbow is a bow there, which takes an arrow for its shot as it is let go. `engine/steady.calx` has what each slot shows, and sends that one again.
+
 The hearts over an animal that is fed are the game's too. The server only sends a number, and the game draws them if that kind of mob can have any. A squid
 has none, and up to 1.21.10 a nautilus is one. So `engine/moods.calx` follows the few mobs whose stand-in has none, and sends an ordinary
 cloud of the same particles behind such a number.
 
+What a mob is heard doing is partly the game's as well. For some the server says a number: fangs that snap, a sniffer that digs. A warden's heart, a phantom's wings and a breeze go by the game's own clock.
+`engine/voices.calx` plays these where the mob is, to a client whose game has no such mob but whose pack has the recordings (`textures.sounds`). A stand-in would be wrong for a sound that comes again and again.
+Up to 1.19.2 a game can follow a mob with a sound only by the sound's number, and what the pack brings has a name. So such a sound is put where the mob is at that moment (`Names.put` in `types/sound.calx`). It doesn't move on with it.
+
 A handler that fails drops its packet and reports it. Nothing a client or a server sends makes
 the engine panic or loop: handlers that keep answering each other are cut off, and a packet from
 the client that holds more than `pipeline.CLIENT_WORK` is dropped like one that fails. The host
-decides whether to disconnect. The plugin logs the first error per connection.
+decides whether to disconnect. The plugin logs [each kind of lost packet once](DEBUG.md#what-is-logged) in a server run.
 
 ### Registry mappings
 
-`engine/mappings/` gives every step flat lookup tables between its two versions, per registry
+`engine/mappings/` gives every step lookup tables between its two versions, which all players share and nobody unpacks, per registry
 (block states, items, entity types, particles, sounds, effects, enchantments, block entity types,
 menus, and the rest), in both directions. Where the destination has no equivalent, the table
 holds a deliberate fallback (a new block shows as the closest old block), and the generator
@@ -477,11 +509,10 @@ can't read, but not a field it needs.
 
 Calcite accepts the TCP connection. Refract intercepts the handshake, leaves the native
 protocol alone, and claims a known older protocol with `TRANSLATE_FLAG_CONNECTION_HEAP`.
-Three bytes pass the announced protocol, and whether Refract does the login, from the handshake to the first frame. That frame
+Two bytes pass the announced protocol from the handshake to the first frame. That frame
 clears the byte buffer. The SDK then retains an ordinary Calx session in the connection heap.
 
-The claim also says that the connection can be taken up again (`TRANSLATE_FLAG_RESUME`, plugin API 1.20;
-an older Calcite refuses the flag, and Refract then claims without it). After a hot restart Calcite shows the
+The claim also says that the connection can be taken up again (`TRANSLATE_FLAG_RESUME`, plugin API 1.21). After a hot restart Calcite shows the
 new process's Refract the same handshake, and the first frame is then one of play: the chain starts there with
 nothing known of the client. Calcite has the client configured again next, which starts its game over, so
 nothing of the old chain is missed.
@@ -502,7 +533,7 @@ server's it stands for (address and SHA-1), and Refract offers it in that one's 
 Status requests use the announced protocol without constructing a chain; the server list's text is
 adapted on its own. A refusal at login gets a chain for that one text. For logins,
 Calcite checks the profile. The plugin adapts the hello, compression, success and
-acknowledgement where needed. Building a chain is the longest thing the plugin does for a player, and each call has 20 ms.
+acknowledgement where needed. Every player has a chain of their own, built while they join, and each call has 20 ms.
 So it is shared out: a third with the compression, a third with the login's success and the rest with the first
 configuration frame, which drops the temporary catalog (`Atlas.prepare_login`). Without compression there are two calls to
 share it. What a chain needs only for one block or one item, such as its digging speed, is looked up when the player comes to it

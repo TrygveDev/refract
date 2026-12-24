@@ -4,10 +4,15 @@ import { hit, listen as hear, summon, swing } from '../entities.js'
 import { clientStack } from '../items.js'
 import { listen, watcher } from '../player.js'
 import { HELD, itemName, use } from '../../item-kinds.js'
+import { load } from '../../../../../tools/registries/lists.mjs'
+import { played } from './sounds.js'
 
 // Where a living thing's hands are in its metadata from 1.9 on. Before that, bit 4 of the first entry
 // says that a player uses something.
 const hands = protocol => protocol < 210 ? 5 : protocol < 477 ? 6 : protocol < 755 ? 7 : 8
+
+// What a player who isn't hungry can eat up to 1.13.2, by the names of that time (`ItemFood.setAlwaysEdible`).
+const ANY_TIME = new Set(['golden_apple', 'enchanted_golden_apple', 'chorus_fruit'])
 
 /**
  * Holds the use button for `ms` the way Mojang's client does. A game that knows its item as one to hold
@@ -16,36 +21,58 @@ const hands = protocol => protocol < 210 ? 5 : protocol < 477 ? 6 : protocol < 7
  * it holds, stops repeating, and tells the server when the button is let go (`LocalPlayer.onSyncedDataUpdated`,
  * read in 1.12.2 to 1.20.1). 1.8 is never told. `press` is what the button does, a use of the item alone unless
  * given. `during` runs just before the button is let go.
+ *
+ * Up to 1.13.2 the game only goes on with the very stack it began with (`EntityLivingBase.updateActiveHand`, 1.8.9 to 1.13.2). Any
+ * stack the server puts in that slot is another one to it, so it stops without a word, and clicks anew while the button is down.
+ * What it shows as a bow takes an arrow when it is let go, three ticks after the click or later (`ItemBow.onPlayerStoppedUsing`).
  */
 export async function hold (ctx, ms, { press = () => ctx.client.useItem(), during } = {}) {
   const { client, protocol } = ctx
   const item = itemName(clientStack(protocol, client.slots()[36])?.name ?? 'air', protocol)
-  let using = HELD.has(use(item, protocol))
-  const undo = protocol < 107 ? () => {} : listen(client, (name, p) => {
-    if (name !== 'entity_metadata' || p.entityId !== client.selfId()) return
+  const kind = use(item, protocol)
+  const byItself = HELD.has(kind) && !(protocol < 477 && kind === 'eat' && client.food() >= 20 && !ANY_TIME.has(item))
+  let using = false
+  const undo = listen(client, (name, p) => {
+    if (protocol < 477 && inHand(client, name, p)) using = false
+    if (protocol < 107 || name !== 'entity_metadata' || p.entityId !== client.selfId()) return
     const told = p.metadata.find(m => m.key === hands(protocol))
     if (told) using = Boolean(told.value & 1)
   })
   // By the bot's own ticks, and not by the clock: a bot that is behind makes several at once, as the game does.
   let ticks = 0
   let failed = null
-  const again = () => {
-    if (using || ++ticks < 4) return
+  const click = async () => {
     ticks = 0
-    Promise.resolve(press()).catch(e => { failed = e })
+    if (byItself) using = true
+    await press()
+  }
+  const again = () => {
+    ticks++
+    if (!using && ticks >= 4) click().catch(e => { failed = e })
   }
   let deaf = () => {}
   try {
-    await press()
+    await click()
     deaf = eachTick(client, again)
     await ctx.idle(ms)
     if (failed) throw failed
     deaf()
     const seen = await during?.()
     // The server may be a moment behind a quick click.
-    if (await ctx.until(() => using, 300)) client.letGo()
+    if (await ctx.until(() => using, 300)) {
+      client.letGo()
+      const arrows = protocol < 477 && item === 'bow' && ms >= 150 && client.bot.inventory.slots.slice(36, 45).find(s => s?.name.endsWith('arrow'))
+      if (arrows) arrows.count--
+    }
     return seen
   } finally { deaf(); undo() }
+}
+
+/** Whether a packet puts a stack in the hand, also the one that is there already. */
+function inHand (client, name, p) {
+  if (name === 'window_items') return p.windowId === 0
+  if (name !== 'set_slot') return false
+  return p.windowId === 0 ? p.slot === 36 + client.held() : p.windowId === -2 && p.slot === client.held()
 }
 
 /** Calls `tell` on every tick of the bot. Gives what ends that. */
@@ -128,9 +155,50 @@ async function spears (ctx, start, seen) {
   }
 }
 
+/** How long a crossbow takes to load: 25 ticks. */
+const LOADING = 1250
+
+/** A crossbow is loaded once after its time, however long the button is held, shoots at the next click, and is empty then. */
+async function crossbow (ctx, start, inTheHand, flying) {
+  const { server, client, protocol } = ctx
+  const state = async () => {
+    const { components } = await inTheHand() ?? { components: {} }
+    return {
+      loaded: Boolean(components['minecraft:charged_projectiles']?.length),
+      shots: components['minecraft:damage'] ?? 0,
+      arrows: (await server.inventory())[37]?.count ?? 0
+    }
+  }
+  const seen = {}
+  // Whether what the server has after `ms` of the button is `loaded`, `shots` and `arrows`.
+  const after = async (label, ms, loaded, shots, arrows) => {
+    await hold(ctx, ms)
+    await ctx.idle(400)
+    const now = seen[label] = await state()
+    if (now.loaded !== loaded || now.shots !== shots || now.arrows !== arrows) {
+      ctx.problem(`crossbow, ${label}: ${now.loaded ? 'loaded' : 'empty'} with ${now.arrows} arrows left after ${now.shots} shots, not ${loaded ? 'loaded' : 'empty'} with ${arrows} after ${shots}`)
+    }
+    const shown = clientStack(protocol, client.slots()[37])?.count
+    if (shown !== now.arrows) ctx.problem(`crossbow, ${label}: the client shows ${shown} arrows, and the server has ${now.arrows}`)
+  }
+  const fresh = async () => {
+    await start('crossbow')
+    await ctx.give(37, 'arrow', 9)
+  }
+  await fresh()
+  await after('held 0.8 s', 800, false, 0, 9)
+  await after('held 1.6 s', LOADING + 350, true, 0, 8)
+  await after('a click', 60, false, 1, 8)
+  if (!await ctx.until(() => flying('arrow'), 1500)) ctx.problem('crossbow: empty after the shot, with no arrow in the air')
+  await after('another click', 60, false, 1, 8)
+  await fresh()
+  await after('a new one held 3 s', 3000, true, 0, 8)
+  return seen
+}
+
 export default {
   name: 'holding',
-  timeoutMs: 120000,
+  timeoutMs: 150000,
   async run (ctx) {
     const { server, client, protocol } = ctx
     const seen = {}
@@ -139,7 +207,7 @@ export default {
     await server.order(`tp ${ctx.username} ${HOME.x + 0.5} ${HOME.y} ${HOME.z + 0.5} 90 0`)
     await ctx.idle(300)
     const usesIt = () => uses(eye, client.selfId(), protocol)
-    const inHand = async () => (await server.inventory())[36]
+    const inTheHand = async () => (await server.inventory())[36]
     const flying = async type => (await server.ask(`execute if entity @e[type=minecraft:${type}]`)).some(l => l.startsWith('Test passed'))
     const start = async (item, count) => {
       await server.order(`clear ${ctx.username}`)
@@ -153,6 +221,13 @@ export default {
     // Up to 1.16.5 a walking speed below zero is what makes the game zoom (`engine/spyglass.calx`).
     let walks = []
     const deaf = listen(client, (name, p) => { if (name === 'abilities') walks.push(p.walkingSpeed) })
+    // The way a game from 1.21.2 to 1.21.10 is told that others hold up what is in the player's main hand.
+    let heldUp = null
+    const blind = listen(eye.client, (name, p) => {
+      if (name !== 'entity_equipment' || p.entityId !== client.selfId()) return
+      const hand = p.equipments?.find(e => e.slot === 0)
+      if (hand) heldUp = hand.item.components?.find(c => c.type === 'consumable')?.data.animation ?? null
+    })
     try {
       // Begins with the button, and is over when it is let go.
       for (const item of ['spyglass', 'goat_horn[instrument="minecraft:ponder_goat_horn"]', 'iron_spear', 'shield']) {
@@ -167,6 +242,9 @@ export default {
         seen[what] = during && !after
         if (!during) ctx.problem(`${what}: held for 0.9 s, and nobody sees it used`)
         if (after) ctx.problem(`${what}: still used ${patience / 1000} s after the button was let go`)
+        // A spear is a sword there, which has no way to be used by itself.
+        const up = what === 'iron_spear' && protocol >= 768 && protocol < 774
+        if ((heldUp === 'block') !== up) ctx.problem(`${what}: others are ${up ? 'not ' : ''}told to hold it up as a shield is`)
         const zooms = walks.map(speed => speed < 0).join()
         const expected = what === 'spyglass' && protocol < 755 ? 'true,false' : ''
         if (zooms !== expected) ctx.problem(`${what}: walking speeds ${walks.join(', ') || 'none'} came for the view`)
@@ -178,25 +256,13 @@ export default {
       if (await hold(ctx, 900, { during: () => flying('trident') })) ctx.problem('trident: thrown before the button was let go')
       seen.trident = Boolean(await ctx.until(() => flying('trident'), 1500))
       if (!seen.trident) ctx.problem('trident: not thrown when the button was let go')
-      if (await inHand()) ctx.problem('trident: still in the hand')
+      if (await inTheHand()) ctx.problem('trident: still in the hand')
 
-      await start('crossbow')
-      await ctx.give(37, 'arrow', 5)
-      await hold(ctx, 1600)
-      const loaded = await ctx.until(async () => (await inHand())?.components['minecraft:charged_projectiles']?.length, 1500)
-      if (!loaded) ctx.problem('crossbow: not loaded after 1.6 s')
-      else {
-        await hold(ctx, 60)
-        if (!await ctx.until(() => flying('arrow'), 1500)) {
-          const left = (await inHand())?.components['minecraft:charged_projectiles']?.length
-          ctx.problem(`crossbow: loaded, and ${left ? 'doesn\'t shoot' : 'empty after the shot, with no arrow in the air'}`)
-        }
-      }
-      seen.crossbow = Boolean(loaded)
+      seen.crossbow = await crossbow(ctx, start, inTheHand, flying)
 
       // One click empties it by one, and holding by all.
       await start(contents)
-      const left = async () => (await inHand())?.components['minecraft:bundle_contents']?.length ?? 0
+      const left = async () => (await inTheHand())?.components['minecraft:bundle_contents']?.length ?? 0
       await hold(ctx, 60)
       await ctx.idle(1000)
       seen.bundle = [await left()]
@@ -206,6 +272,23 @@ export default {
       await ctx.idle(300)
       seen.bundle.push(await left())
       if (seen.bundle[1]) ctx.problem(`bundle: ${seen.bundle[1]} stacks left after holding for 1.8 s`)
+      // The first goes at once and the next after half a second. What is left when the button goes up stays.
+      await start(contents)
+      await hold(ctx, 300)
+      await ctx.idle(1200)
+      seen.bundle.push(await left())
+      if (!seen.bundle[2]) ctx.problem('bundle: went on emptying after the button was let go')
+
+      // Whoever isn't hungry can eat it too, which an old game doesn't know of the mushroom stew it shows.
+      await start('suspicious_stew')
+      seen.stew = [client.food()]
+      for (const [ms, left] of [[60, 'suspicious_stew'], [2100, 'bowl']]) {
+        await hold(ctx, ms)
+        await ctx.idle(ms < 1000 ? 2000 : 300)
+        const now = (await inTheHand())?.name
+        seen.stew.push(now)
+        if (now !== left) ctx.problem(`suspicious stew: ${now} in the hand after ${ms} ms, not ${left}`)
+      }
 
       const sand = at(2, 0, 0)
       ctx.touch(sand, 'suspicious_sand', 'sand')
@@ -215,12 +298,24 @@ export default {
       // The server brushes what the player looks at: the middle of the top, two blocks to the east.
       await server.order(`tp ${ctx.username} ${HOME.x + 0.5} ${HOME.y} ${HOME.z + 0.5} -90 17.2`)
       await ctx.idle(300)
+      // A game up to 1.19.3 is told of each of its strokes, and tells the server of each swing it shows. A newer one knows them itself.
+      const strokes = { heard: 0, seen: 0 }
+      const list = load('sound').get(protocol)?.list ?? []
+      const silent = listen(client, (name, p) => {
+        if (/sand/.test(played(list, name, p, protocol) ?? '')) strokes.heard++
+        if (name === 'animation' && p.entityId === client.selfId() && p.animation === 0) { strokes.seen++; swing(client) }
+      })
       await hold(ctx, 6500, { press: () => client.use(sand, 1) })
+      silent()
+      seen.strokes = `${strokes.seen} seen, ${strokes.heard} heard`
+      // One every half second, or two of them as one where nothing else comes from the server.
+      const told = protocol < 762 ? n => n >= 5 && n <= 14 : n => n === 0
+      if (!told(strokes.seen) || !told(strokes.heard)) ctx.problem(`brush: of the strokes in 6.5 s the player is told of ${seen.strokes}`)
       seen.brush = await server.hasBlock(sand, 'sand')
       if (!seen.brush) ctx.problem('brush: the sand still hides what is in it after 6.5 s')
       await server.order(`clear ${ctx.username}`)
       await server.ask('kill @e[type=!minecraft:player]')
-    } finally { deaf(); await eye.quit() }
+    } finally { deaf(); blind(); await eye.quit() }
     return seen
   }
 }

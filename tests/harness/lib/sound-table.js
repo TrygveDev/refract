@@ -3,7 +3,7 @@
 import { spawn } from 'node:child_process'
 import fs from 'node:fs'
 import path from 'node:path'
-import { filed, sameAs, soundsOf } from '../../../tools/registries/same.mjs'
+import { allAs, filed, OLDEST_SOUNDS, sameAs, soundsOf } from '../../../tools/registries/same.mjs'
 import { read } from '../../../tools/textures/sounds.js'
 import { encodeVarInt, frame, readVarInt, splitFrames } from './framing.js'
 import { repoRoot } from './paths.js'
@@ -65,25 +65,25 @@ export async function clientSounds (xlate, protocol) {
   return sounds.map((sound, n) => {
     const { is: h = null, loud } = heard.get(n) ?? {}
     const { is: pack = null, loud: takenLoud } = (taken ?? heard).get(n) ?? {}
-    return { sound, heard: h, same: h !== null && protocol !== PROTOCOLS[0] && h === sameAs(sound, protocol), taken: pack, loud, takenLoud }
+    return { sound, heard: h, same: allAs(sound, protocol).includes(h), taken: pack, loud, takenLoud }
   })
 }
 
 /** What the engine's table says the volume and the pitch of a sound are to be multiplied by, by client and sound (`tools/textures/loudness.js`). */
-const LOUDNESS = [...fs.readFileSync(path.join(repoRoot(), 'engine', 'gen', 'loudness.calx'), 'utf8').matchAll(/^ {4}\((\d+), "([^"]+)", (\d+), (\d+), ([\d.]+), ([\d.]+)\),/gm)]
-  .map(([, number, sound, from, until, ...by]) => ({ number: Number(number), sound, from: Number(from), until: Number(until), by: by.map(Number) }))
+const LOUDNESS = [...fs.readFileSync(path.join(repoRoot(), 'engine', 'gen', 'loudness.calx'), 'utf8').matchAll(/^ {4}\((\d+), "([^"]+)", (\d+), (\d+), ([\d.]+), ([\d.]+), (true|false)\),/gm)]
+  .map(([, number, sound, from, until, volume, pitch, other]) => ({ number: Number(number), sound, from: Number(from), until: Number(until), by: [Number(volume), Number(pitch)], other: other === 'true' }))
 
 /** Where a client isn't told to play a sound as loud and as high as the newest game does: a list of texts. */
 export function outOfTune (protocol, rows, table = LOUDNESS) {
   const names = soundsOf(NEWEST)
   const out = protocol === PROTOCOLS[0] ? table.filter(r => names[r.number] !== r.sound).map(r => `the table of loudness has ${r.sound} as ${r.number}, which is ${names[r.number]}`) : []
-  const at = new Map(table.filter(r => r.from <= protocol && protocol < r.until).map(r => [r.sound, r.by]))
+  const at = new Map(table.filter(r => r.from <= protocol && protocol < r.until).map(r => [r.sound, r]))
   // A pitch in a byte is rounded.
   const near = (a, b) => a.every((n, i) => Math.abs(n - b[i]) < (protocol < 210 ? 0.02 : 0.001))
   for (const { sound, heard, taken, loud, takenLoud } of rows) {
-    const [volume, pitch] = at.get(sound) ?? [1, 1]
-    // 1.8 hears a sound from as far as the packet is loud, so it is never told more than 1.
-    const want = [protocol < 107 ? Math.min(volume, 1) : volume, pitch]
+    const { by: [volume, pitch], other } = at.get(sound) ?? { by: [1, 1], other: false }
+    // More than 1 would be heard from farther off: on 1.8 always, and for a stand-in, which only has to be as loud.
+    const want = [protocol < 107 || other ? Math.min(volume, 1) : volume, pitch]
     if (heard && !near(loud, want)) out.push(`${protocol} ${sound}: ${loud.join(' and ')} of its loudness and pitch, not ${want.join(' and ')}`)
     // The pack's own list says the rest.
     const pack = taken?.startsWith('refract:') ? [1, 1] : want
@@ -92,12 +92,26 @@ export function outOfTune (protocol, rows, table = LOUDNESS) {
   return out
 }
 
+/** Mobs that say nothing on an older game, or not all of it, because the one they are shown as has no such voice or one that says something else. */
+const MUTE = new Set(['entity.allay.ambient_with_item', 'entity.allay.ambient_without_item', 'entity.armadillo.hurt_reduced', 'entity.ender_eye.death', 'entity.ravager.ambient',
+  'entity.turtle.ambient_land', 'entity.warden.ambient'])
+
+/**
+ * The mobs a client hears nothing of, or only the thump of anybody who is hurt: a list of texts. A new kind of cow has a voice of its own, and
+ * without a rule in tools/datagen/mappings/fallbacks.txt it is mute on every older game.
+ */
+export function voiceless (protocol, rows) {
+  return rows.filter(({ sound, heard }) => /^entity\.(?!generic\.).*\b(?:ambient|hurt|death)(?:_[a-z_]+)?$/.test(sound) && !MUTE.has(sound) && (heard === null || heard.startsWith('entity.generic.')))
+    .map(({ sound, heard }) => `${protocol} ${sound}: ${heard ?? 'nothing'}, though it is a mob's own voice`)
+}
+
 /** What is wrong for a client: a list of texts. */
 export function faults (protocol, rows) {
-  const out = outOfTune(protocol, rows)
-  // 1.8's names are its step's own, and no list says which ones the game has.
-  if (protocol === PROTOCOLS[0]) return [...out, ...rows.filter(r => r.heard === 'gui.button.press' && r.sound !== 'ui.button.click').map(r => `${protocol} ${r.sound}: the click of a button`)]
-  const known = new Set([...soundsOf(protocol), ...filed(protocol).values()])
+  const out = [...outOfTune(protocol, rows), ...voiceless(protocol, rows)]
+  const oldest = protocol === PROTOCOLS[0]
+  const known = oldest ? OLDEST_SOUNDS : new Set([...soundsOf(protocol), ...filed(protocol).values()])
+  // On 1.8 the click of a button is one of the names of a click there.
+  const click = oldest ? 'gui.button.press' : 'ui.button.click'
   const brought = new Set(packOf(protocol)?.sounds)
   for (const { sound, heard, same, taken } of rows) {
     const own = sameAs(sound, protocol)
@@ -105,7 +119,7 @@ export function faults (protocol, rows) {
     if (taken !== want) out.push(`${protocol} ${sound}: with the pack ${taken ?? 'nothing'}, not ${want ?? 'nothing'}`)
     if (own && !same && !silent(own)) out.push(`${protocol} ${sound}: ${heard ?? 'nothing'}, though the client has it as ${own}`)
     else if (heard !== null && !known.has(heard)) out.push(`${protocol} ${sound}: ${heard}, which the client doesn't know`)
-    else if (heard === 'ui.button.click' && own !== heard) out.push(`${protocol} ${sound}: the click of a button`)
+    else if (heard === click && sound !== 'ui.button.click' && own !== heard) out.push(`${protocol} ${sound}: the click of a button`)
   }
   return out
 }

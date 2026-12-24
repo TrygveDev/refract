@@ -1,0 +1,80 @@
+/// The turns that all the jobs share which make packs (`refract.textures.turns`), kept for them from one call to the next.
+///
+/// A call that Calcite cuts off leaves nothing behind, so what is written here is undone with the rest of it. That is how a lost step keeps its turn.
+module turns
+
+import calcite.{AsyncOp, CAP_PERSISTENCE, GlobalCtx, LOG_LEVEL_INFO}
+import calcite.kit.{input, u64_le}
+import kept.{keep_as, kept_as}
+import refract.textures.gathering
+import refract.textures.joining
+import refract.textures.looking
+import refract.textures.making
+import refract.textures.turns.{TURNS, Turns}
+
+const NAME: str = "turns"
+
+fn all_of(g: GlobalCtx, now: i64) -> Turns {
+    if let bytes = kept_as(g, String(NAME)) {
+        if let ok(kept) = Turns.read(bytes) { return kept }
+    }
+    // `begin` wrote it down, so it has been lost since.
+    let all = Turns.unsure(now)
+    _ = keep_as(g, String(NAME), all.write())
+    return all
+}
+
+/// The plugin has been loaded.
+pub fn begin(g: GlobalCtx) {
+    let ok(now) = g.server_now_millis() else return
+    var all = Turns {}
+    if kept_as(g, String(NAME)) != none {
+        all = all_of(g, now)
+        all.begin()
+    }
+    _ = keep_as(g, String(NAME), all.write())
+}
+
+/// How many steps may be asked for now. On a server that lets Refract remember nothing no step is taken again, and none counts.
+pub fn free(g: GlobalCtx) -> usize {
+    let ok(true) = g.has_capability(CAP_PERSISTENCE) else return TURNS
+    let ok(now) = g.server_now_millis() else return 0
+    var all = all_of(g, now)
+    return all.free(now)
+}
+
+/// `op` was asked for, under a job's `number`.
+pub fn take(g: GlobalCtx, op: AsyncOp, number: u32, outside: bool) {
+    let ok(now) = g.server_now_millis() else return
+    var all = all_of(g, now)
+    all.take(op.raw, number, outside, now)
+    _ = keep_as(g, String(NAME), all.write())
+}
+
+// Which step of which job has a number. Calcite's own warning only says that a call took too long, and not which.
+fn named(number: u32) -> String {
+    let job = number & 0xFF000000
+    if job == making.STEP { return "Step {(number >> 18) & 7} of making the resource packs" }
+    let step = (number >> 20) & 15
+    if job == looking.STEP { return "Step {step} of looking into the server's own resource pack" }
+    if job == joining.STEP { return "Step {step} of joining the server's own resource pack with the newer textures" }
+    if job == gathering.STEP { return "Step {step} of making a resource pack with the newer sounds" }
+    return String("A step")
+}
+
+/// The answer with a job's `number` doesn't come.
+pub fn lost(g: GlobalCtx, number: u32) {
+    if let err(_) = g.log(LOG_LEVEL_INFO, "{named(number)} got no answer, as happens on a busy server. Refract takes it again ({number & 0xFFFFFF})") { return }
+    let ok(now) = g.server_now_millis() else return
+    var all = all_of(g, now)
+    all.lost(number, now)
+    _ = keep_as(g, String(NAME), all.write())
+}
+
+/// This call has the answer to something that was asked for.
+pub fn give_back(g: GlobalCtx) {
+    let ok(bytes) = input(g) else return
+    let ok(now) = g.server_now_millis() else return
+    var all = all_of(g, now)
+    if all.give_back(u64_le(bytes)) { _ = keep_as(g, String(NAME), all.write()) }
+}

@@ -29,7 +29,7 @@ export function bash () {
 /** Notes that a file or a folder is in use, so that `tidy` leaves it. */
 const used = (file) => { const now = new Date(); try { fs.utimesSync(file, now, now) } catch { /* only the time */ } }
 
-/** The release of Calx that `ci` builds with, such as v0.1.0-nightly.202612201104. */
+/** The release of Calx that `ci` builds with, such as v0.1.0-nightly.202612240214. */
 export const calxRelease = (root = repoRoot()) => /^ {2}CALX_RELEASE: (\S+)$/m.exec(fs.readFileSync(path.join(root, '.github', 'workflows', 'ci.yml'), 'utf8'))[1]
 
 /** Writes a file so that nobody ever reads half of it: under a name of its own first, and then moved. */
@@ -145,7 +145,8 @@ export const hasPassed = (key, said) => writeWhole(passedFile(key), JSON.stringi
 
 /**
  * The plugin made from this worktree's sources, packed by `calcite`: its path in the shared folder, from where any number of servers
- * can take it. The same sources are built once, whichever worktree has them. `turn` is asked for before a build.
+ * can take it. The same sources are built once, whichever worktree has them. `turn` is asked for before a build. It is linked without
+ * ThinLTO, as the translator is for the sweeps: a tenth slower than the plugin that is released, and built in seconds after an edit.
  */
 export async function builtPlugin (calcite, { log = () => {}, turn = async () => null } = {}) {
   const root = repoRoot()
@@ -153,7 +154,7 @@ export async function builtPlugin (calcite, { log = () => {}, turn = async () =>
   const { exe, env, release } = calx(root)
   const sources = readSources(root)
   const files = new Set([...needs('plugin/refract_plugin.calx', graph(sources)), ...Object.keys(sources).filter(f => /^plugin\/|^(LICENSE|NOTICE)$|^engine\/calx\.\w+$/.test(f))])
-  const key = sumOf(root, files, ['plugin', release, process.platform, process.arch, stamp(calcite)])
+  const key = sumOf(root, files, ['plugin', 'without ThinLTO', release, process.platform, process.arch, stamp(calcite)])
   const kept = path.join(sharedRoot(), 'built', `${key}.calcite`)
   if (fs.existsSync(kept)) { used(kept); return kept }
   const has = await turn()
@@ -161,7 +162,7 @@ export async function builtPlugin (calcite, { log = () => {}, turn = async () =>
   try {
     const began = Date.now()
     const PATH = path.isAbsolute(exe) ? `${path.dirname(exe)}${path.delimiter}${process.env.PATH}` : process.env.PATH
-    await promisify(execFile)(bash(), ['plugin/build.sh'], { cwd: root, env: { ...env, PATH, CALCITE: calcite.replaceAll('\\', '/'), REFRACT_OUT: out.replaceAll('\\', '/') }, maxBuffer: 2 ** 26 })
+    await promisify(execFile)(bash(), ['plugin/build.sh'], { cwd: root, env: { ...env, CALX_LTO: '0', PATH, CALCITE: calcite.replaceAll('\\', '/'), REFRACT_OUT: out.replaceAll('\\', '/') }, maxBuffer: 2 ** 26 })
       .catch(e => { throw new Error(`the plugin doesn't build:\n${`${e.stdout}\n${e.stderr}`.trim().split('\n').slice(-40).join('\n')}`) })
     if (!unchanged(root, files)) throw new Error('a source was edited while the plugin was built, so it is neither the old one nor the new one: start again')
     writeWhole(kept, fs.readFileSync(path.join(out, 'refract.calcite')))

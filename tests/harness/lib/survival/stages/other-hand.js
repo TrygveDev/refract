@@ -1,27 +1,38 @@
 import { at, spot } from '../context.js'
 import { clientStack } from '../items.js'
+import { listen as hear, swing } from '../entities.js'
+import { listen, watcher } from '../player.js'
+import { load } from '../../../../../tools/registries/lists.mjs'
 import { itemName, places, use } from '../../item-kinds.js'
+import { played } from './sounds.js'
+import { isSwing, moves } from './swing.js'
 
 const MAIN = 36
 const OFF = 45
 const HAD = 5
+/** The first version (1.17) that knows copper. */
+const COPPER = 755
+/** The first version (26.3) whose client leaves the swing of a use to the server. */
+const SERVER_SWINGS = 777
 
 // What a game does by itself on a block with an item that isn't one, read in 1.12.2 and 1.13.2.
 const works = (name, on, protocol) =>
   (name === 'bone_meal' && on === 'grass_block') ||
   (name.endsWith('_shovel') && on === 'grass_block') ||
   (name.endsWith('_axe') && on === 'oak_log' && protocol >= 393) ||
-  (name === 'honeycomb' && on === 'copper_block' && protocol >= 755) ||
+  (name === 'honeycomb' && on === 'copper_block' && protocol >= COPPER) ||
+  (name.endsWith('_axe') && on === 'exposed_copper' && protocol >= COPPER) ||
   // Every click on a sign is taken.
   on.startsWith('oak_sign')
 
 /**
  * One right click with something in both hands: the item, what is clicked (`null`: nothing), what is there
- * afterwards, and whether the other hand gets its turn, as 26.4.1 has it.
+ * afterwards, whether something is poured out or a boat put down, and whether the other hand gets its turn, as 26.4.1 has it.
  */
 const CLICKS = [
   { item: 'raw_copper', on: 'grass_block', other: true },
   { item: 'honeycomb', on: 'copper_block', becomes: 'waxed_copper_block' },
+  { item: 'copper_axe', on: 'exposed_copper', becomes: 'copper_block' },
   { item: 'lantern', on: 'grass_block', above: 'lantern' },
   { item: 'candle', on: 'grass_block', above: 'candle' },
   { item: 'stone', on: 'grass_block', above: 'stone' },
@@ -30,6 +41,8 @@ const CLICKS = [
   { item: 'bone_meal', on: 'grass_block', becomes: 'grass_block' },
   { item: 'glow_ink_sac', on: 'oak_sign[rotation=4]{front_text:{messages:["a","","",""]}}', becomes: 'oak_sign{front_text:{has_glowing_text:1b}}' },
   { item: 'red_dye', on: 'oak_sign[rotation=4]{front_text:{messages:["a","","",""]}}', becomes: 'oak_sign{front_text:{color:"red"}}' },
+  { item: 'cherry_boat', on: 'grass_block', boat: true },
+  { item: 'cod_bucket', on: 'grass_block', above: 'water', pours: true },
   { item: 'raw_copper', on: null, other: true },
   { item: 'goat_horn', on: null },
   { item: 'spyglass', on: null }
@@ -42,6 +55,17 @@ export default {
     const { server, client, protocol } = ctx
     if (protocol < 107) return { skipped: '1.8 has one hand' }
     const wrong = []
+    // The sounds of blocks put down that the player is told of, and how often their own arm. The game tells the server of each swing it shows.
+    const list = load('sound').get(protocol)?.list ?? []
+    const id = client.selfId()
+    let [heard, swung] = [[], 0]
+    const stop = listen(client, (name, p) => {
+      const sound = played(list, name, p, protocol)
+      if (sound?.endsWith('.place') || sound?.startsWith('item.bucket.empty')) heard.push(sound)
+      if (name === 'animation' && p.entityId === id && [0, 3].includes(p.animation)) { swung++; swing(client) }
+    })
+    const eye = await watcher(ctx)
+    const theirs = hear(eye.client)
     const clicked = at(2, -1, 0)
     const above = at(2, 0, 0)
 
@@ -57,6 +81,7 @@ export default {
           sent.push(`${name} on the block`)
           if (name && (places(name) || works(name, on, protocol))) {
             if (places(name)) client.takeOne(slot)
+            if (protocol < SERVER_SWINGS) swing(client)
             break
           }
         }
@@ -70,7 +95,7 @@ export default {
       return sent
     }
 
-    for (const { item, on, becomes = on, above: put = 'air', other = false } of CLICKS) {
+    for (const { item, on, becomes = on, above: put = 'air', pours, boat = false, other = false } of CLICKS) {
       const second = on ? 'torch' : 'snowball'
       await server.order(`clear ${ctx.username}`)
       await server.order(`setblock ${spot(above)} minecraft:air`)
@@ -78,7 +103,13 @@ export default {
       await ctx.give(MAIN, item, 1)
       await server.order(`item replace entity ${ctx.username} weapon.offhand with minecraft:${second} ${HAD}`)
       await client.select(0)
+      // What is used in the air goes where the player looks.
+      await client.lookAtPoint({ x: clicked.x + 0.5, y: clicked.y + 1, z: clicked.z + 0.5 })
       await ctx.idle(300)
+      heard = []
+      swung = 0
+      const start = Date.now()
+      const shown = itemName(clientStack(protocol, client.slots()[MAIN])?.name ?? 'air', protocol)
       const sent = click(on ?? '', on && clicked)
       client.letGo()
       await ctx.idle(700)
@@ -90,10 +121,29 @@ export default {
       if (has !== left) wrong.push(`${what}: the server has ${has} of the other hand's ${second}, not ${left} (sent: ${sent.join(', ')})`)
       if (shows !== has) wrong.push(`${what}: the player is shown ${shows} of the other hand's ${second}, and has ${has}`)
       if (!on) continue
+      // A block that the game doesn't know as one is heard and moves the arm when the server has put it down, and any other at once.
+      const late = put !== 'air' && !pours && !places(shown) ? 1 : 0
+      // So is what comes out of a bucket that the game only has a picture of. The arm of an old game doesn't move for that.
+      const sounds = late || (pours && use(shown, protocol) !== 'pour or fill' ? 1 : 0)
+      // An older game does nothing to copper, so its arm moves when the server has. What it hears needs the pack: tests/harness/scenes/copper.json.
+      const arm = on.endsWith('copper') || on === 'copper_block' ? Number(protocol < COPPER) : late
+      // For bone meal the server tells the player of the swing as well (`InteractionResult.SUCCESS_SERVER`).
+      if (heard.length !== sounds || (item !== 'bone_meal' && swung !== arm)) wrong.push(`${what}, shown as ${shown}: the player is told of ${heard.join(', ') || 'no sound'} and of ${swung} swings, not of ${sounds} and ${arm}`)
+      const seen = moves(theirs.since(start, /^(animation|swing_animation)$/).filter(p => isSwing(p, id)).map(p => p.at))
+      if ((put !== 'air' || boat) && seen !== 1) wrong.push(`${what}: another player sees the arm swing ${seen} times`)
       if (!await server.hasBlock(clicked, becomes)) wrong.push(`${what}: it isn't ${becomes} now`)
+      if (boat) {
+        if (await server.count(item) !== 0) wrong.push(`${what}: the server still has it in the hand`)
+        await server.ask(`kill @e[type=minecraft:${item}]`)
+      }
+      // What grew around it would stand in the way of the next look at the ground.
+      if (item === 'bone_meal') await server.order(`fill ${spot(at(-7, 0, -7))} ${spot(at(7, 1, 7))} minecraft:air`)
       const top = other ? 'torch' : put
       if (item !== 'bone_meal' && !await server.hasBlock(above, top)) wrong.push(`${what}: there is no ${top} above it`)
     }
+    stop()
+    theirs.stop()
+    await eye.quit()
     await server.order(`clear ${ctx.username}`)
     await server.ask('kill @e[type=!minecraft:player]')
     if (wrong.length) throw new Error(wrong.join('\n'))

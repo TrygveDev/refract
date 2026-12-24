@@ -11,7 +11,7 @@
 /// (`refract.steps.s777_778.packs`).
 module theirs
 
-import calcite.{AbiError, AsyncOp, CAP_FILES, CAP_NET_HTTP, Connection, GlobalCtx, LOG_LEVEL_INFO, LOG_LEVEL_WARN, MESSAGE_TARGET_GLOBAL, NetCtx, PROTOCOL_STATE_PLAY, REGISTRY_ITEM, RegistryEntry, Task}
+import calcite.{AbiError, AsyncOp, CAP_FILES, CAP_NET_HTTP, Connection, GlobalCtx, LOG_LEVEL_INFO, LOG_LEVEL_WARN, MESSAGE_TARGET_GLOBAL, NetCtx, PROTOCOL_STATE_PLAY, Task}
 import calcite.kit.{FileOp, Request, TaskOn, cancel_task, compound, file, from_bytes, http, input, recall as recall_number, remember as remember_number, result, schedule, u64_le}
 import joined
 import joined.{whole_size}
@@ -20,11 +20,11 @@ import refract.gen.packets.{packet_names}
 import refract.state.{Bound, State}
 import refract.textures.joined.{Own}
 import refract.textures.looking
-import refract.textures.looking.{Answer, Ask, Host, STEP}
-import refract.textures.looks.{Looks}
+import refract.textures.looking.{Answer, Ask, FOLDER, Host, STEP, is_outside}
 import refract.wire.{MAX_STRING, Reader, Writer}
 import std.nbt.{Tag}
 import translate.{NEW}
+import turns
 
 /// The message a connection sends: `blocks` has the numbers before it.
 pub const ASKED: u64 = 4
@@ -56,6 +56,23 @@ impl Host for Server {
         if let err(e) = self.does(what, number) { fail "Calcite answered {e.name()}" }
     }
 
+    fn step(mut self, what: own Ask, number: u32) ! String {
+        let ok(true) = self.g.has_capability(CAP_FILES) else fail String("Refract isn't granted `files`")
+        let ok(true) = self.g.has_capability(CAP_NET_HTTP) else fail String("Refract isn't granted `net_http`")
+        match self.does(what, number) {
+            ok(op) => turns.take(self.g, op, number, is_outside(what)),
+            err(e) => fail "Calcite answered {e.name()}",
+        }
+    }
+
+    fn free_turns(mut self) -> usize {
+        return turns.free(self.g)
+    }
+
+    fn missing(mut self, number: u32) {
+        turns.lost(self.g, number)
+    }
+
     fn tell(mut self, connection: u64, what: List<u8>) {
         say(self.g, connection, what)
     }
@@ -84,37 +101,15 @@ impl Host for Server {
         if let err(_) = remember_number(self.g.token, String(LOOKS), now) { return }
     }
 
-    fn names(self, first: i32, count: i32, step: i32) -> List<String> {
-        let (one, last) = (name_of(self.g, first), name_of(self.g, first + (count - 1) * step))
-        var names: List<String> = [one.copy()]
-        if one != last {
-            for i in 1..count {
-                let name = name_of(self.g, first + i * step)
-                if not names.contains(name) { names.push(name) }
-            }
-        }
-        return names
-    }
-
-    // An entry's number is that of the first and its place.
-    fn bases(self, looks: Looks) -> List<String> {
-        let first = match self.g.id_resolve(REGISTRY_ITEM, String("minecraft:air")) { ok(entry) => entry.raw, err(_) => 0 }
-        var out = List<String>()
-        for base in looks.worn {
-            let name = match self.g.id_name(RegistryEntry { raw: first + u64.wrap(base.id) }) { ok(name) => name, err(_) => String() }
-            out.push(if name.starts_with("minecraft:") { name["minecraft:".len()..].copy() } else { name })
-        }
-        return out
-    }
-
     fn join(mut self, url: String, protocol: i32, theirs: Own) {
         joined.want(self.g, url, protocol, theirs)
     }
 }
 
 impl Server {
-    fn does(self, what: Ask, number: u32) ! AbiError {
-        _ = match what {
+    fn does(self, what: Ask, number: u32) -> AsyncOp ! AbiError {
+        return match what {
+            Turn => try file(self.g, FileOp.List, String(FOLDER), [], number),
             Read(path) => try file(self.g, FileOp.Read, path, [], number),
             Write(path, bytes) => try file(self.g, FileOp.Write, path, bytes, number),
             End(url, len) => try self.fetch(url, "bytes=-{len}", number),
@@ -199,11 +194,4 @@ fn long(fields: LinkedMap<String, Tag>, key: str) -> i64? {
 pub fn say(g: GlobalCtx, connection: u64, what: List<u8>) {
     let payload = packet_names(NEW, State.Play, Bound.Clientbound)[..].position(|n| n == "custom_payload")!
     if let err(_) = g.packet_send(Connection { raw: connection }, PROTOCOL_STATE_PLAY, u32.wrap(payload), what.copy()) { return }
-}
-
-// A block state's block, without its namespace. Nothing if the host doesn't know it, and no file has that name.
-fn name_of(g: GlobalCtx, state: i32) -> String {
-    let ok(text) = g.block_state_name(u32.wrap(state)) else return String()
-    let name = text.split("[")[0].copy()
-    return if name.starts_with("minecraft:") { name["minecraft:".len()..] } else { name }
 }

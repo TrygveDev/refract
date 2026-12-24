@@ -8,6 +8,7 @@ import { limitedLog } from './proc.js'
 import { packetTable } from './protocol.js'
 import { textFaults } from './strict-text.js'
 import { Attributes } from './strict-attributes.js'
+import { Known } from './strict-state.js'
 
 const require = createRequire(import.meta.url)
 const mineflayer = require('mineflayer')
@@ -65,6 +66,10 @@ export function watchParser (parser, tracked, parseProblems) {
       tracked.attributes ??= new Attributes(tracked.versionData.protocol)
       for (const error of tracked.attributes.faults(r.data?.name, r.data?.params)) {
         parseProblems.push({ kind: 'an attribute the game makes up', state: tracked.state, name: r.data?.name ?? null, size: buffer.length, error })
+      }
+      tracked.known ??= new Known(tracked.versionData)
+      for (const error of tracked.known.faults(r.data?.name, r.data?.params)) {
+        parseProblems.push({ kind: 'something the game fails on', state: tracked.state, name: r.data?.name ?? null, size: buffer.length, error })
       }
     }
     return r
@@ -142,6 +147,7 @@ export function entityName (name) {
   switch (name) {
     case 'Cow': return 'cow'
     case 'Sheep': return 'sheep'
+    case 'Zombie': return 'zombie'
     case 'ArmorStand':
     case 'armorstand': return 'armor_stand'
     case 'Item':
@@ -156,9 +162,10 @@ export function entityName (name) {
 // Boxes Mojang's 1.8.9 has and minecraft-data gives as those of 1.9, by metadata (tools/blocks reads them from the game).
 const BOXES_1_8 = {
   ladder: Array.from({ length: 16 }, (_, side) => [side === 3 ? [0, 0, 0, 1, 1, 0.125] : side === 4 ? [0.875, 0, 0, 1, 1, 1] : side === 5 ? [0, 0, 0, 0.125, 1, 1] : [0, 0, 0.875, 1, 1, 1]]),
-  waterlily: Array(16).fill([[0, 0, 0, 1, 0.015625, 1]]),
-  farmland: Array(16).fill([[0, 0, 0, 1, 1, 1]])
+  waterlily: Array(16).fill([[0, 0, 0, 1, 0.015625, 1]])
 }
+// Farmland is a whole block up to 1.9.4, and minecraft-data has it a sixteenth lower from 1.9 on.
+const FARMLAND = Array(16).fill([[0, 0, 0, 1, 1, 1]])
 
 // How hard blocks up to 1.12.2 are in the game where minecraft-data has 0, so that a bot broke them at one click, and the one it is the
 // other way round for (tools/blocks reads that from the games too).
@@ -171,6 +178,7 @@ function boxesByMetadata (registry, protocol) {
     const own = blocks[block.name]
     if (Array.isArray(own)) block.stateShapes = own.map(id => shapes[id])
     if (protocol === 47 && BOXES_1_8[block.name]) block.stateShapes = BOXES_1_8[block.name]
+    if (protocol < 210 && block.name === 'farmland') block.stateShapes = FARMLAND
     block.hardness = HARDNESS.find(([name]) => name.test(block.name))?.[1] ?? block.hardness
   }
 }
@@ -202,12 +210,13 @@ export function correctPackets (client, protocol) {
 }
 
 /**
- * Lets `client` of 1.19.3 or newer sign what it says with `keys` (chat-keys.js), also on the next server of a proxy: the game begins a
- * new session there and forgets what it has seen, and the library does neither.
+ * Gives `client` its `keys` (chat-keys.js). 1.19 to 1.19.2 show theirs as they log in, and have no chat session. 1.19.3 and newer sign what
+ * they say, also on the next server of a proxy: the game begins a new session there and forgets what it has seen, and the library does neither.
  */
-export function signChat (client, id, keys) {
+export function signChat (client, protocol, id, keys) {
   client.profileKeys = keys
   client.session = { selectedProfile: { id: id.replaceAll('-', '') } }
+  if (protocol < 761) return
   let first = true
   client.on('login', () => {
     // The library's own.

@@ -17,10 +17,10 @@ A client opens those as themselves, but for these:
 | Jukebox | before 26.4 | A chest of three rows |
 | Smithing table | before 1.19.4 | A hopper: template, item, material, a gray pane, result |
 | Stonecutter, loom | before 1.14 | A chest of six rows: what goes in at the left of the first row, the result at its right end, and the choices from the second row down. A click on a choice picks it |
-| Lectern | before 1.14 | The book, to read. The player can't turn the page for others or take the book out. Breaking the lectern gives it back |
+| Lectern | before 1.14 | The book, to read. One page more at its end says which page others see, turns the lectern to any other, and takes the book out |
 | Grindstone, cartography table | before 1.14 | An anvil |
 | Blast furnace, smoker | before 1.14 | A furnace |
-| Crafter | before 1.20.3 | A dispenser. A click on an empty slot switches it off and on |
+| Crafter | before 1.20.3 | A crafting table that shows what the crafter would make, which nobody can take out. A click on an empty slot switches it off and on, with a gray pane in one that is off. Up to 1.13.2 the title says Crafting, as the game writes that itself |
 | Shulker box | before 1.11 | A chest |
 | Llama | before 1.11 | A donkey's window, with gray panes where the llama has no slot |
 | Nautilus | before 1.21.11 | A hopper: saddle, armor, three gray panes. The player opens it with the sneak key held, because their client shows a squid |
@@ -65,6 +65,8 @@ The anvil shows the real name of an item the client has a stand-in for, and give
 
 Decorated pots before 1.19.4, chiselled bookshelves before 1.20 and shelves before 1.21.9 are shown as a plain block. Putting items in and taking them out works,
 also in the right one of a bookshelf's six spots. With the texture pack, a chiselled bookshelf shows its books on 1.14 to 1.18.2.
+What lies on a shelf shows on all of them: in its place from 1.19.4 on, and hovering before the shelf on older ones. 1.21.9 to 26.3, which have shelves, are shown the
+things on them that they don't know.
 
 The player's own game doesn't know that the block took the click, and goes on: it uses the held item as well, or the one in the other hand.
 Only the server knows better, so Refract has Calcite leave the rest of such a click out. That goes for every block and mob that takes a click

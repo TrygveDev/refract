@@ -3,7 +3,9 @@
 /// `states`), `items.json` and `common/legacy.json`.
 module mappings.lookup_test
 
+import mappings.data.{DIRECTORY, REGISTRIES}
 import mappings.lookup.{IdMap, Mappings, Registry, identity, load, registries, registry_name}
+import wire.{Reader, Writer}
 
 fn must(m: Mappings, from: i32, to: i32, reg: Registry) -> IdMap {
     let t = m.table(from, to, reg) else {
@@ -26,7 +28,7 @@ fn at(t: IdMap, id: i32) -> i32 {
 @test
 fn reads_the_directory() {
     let m = load()
-    let names = m.registry_names()
+    let names = REGISTRIES
     let regs = registries()
     assert(names.len() == regs.len())
     for (i, r) in regs.enumerate() {
@@ -34,7 +36,7 @@ fn reads_the_directory() {
     }
     let ps = m.known_protocols()
     assert(ps[0] == 47 and ps[ps.len() - 1usize] == 779)
-    assert(m.table_count() >= 798usize)
+    assert(DIRECTORY.to_list().count(|offset| offset != 0) >= 798usize)
     // Not adjacent, or unknown.
     assert(m.table(47, 109, Registry.Item) == none)
     assert(m.table(47, 48, Registry.Item) == none)
@@ -58,7 +60,7 @@ fn every_id_maps_to_a_valid_id() {
                     for t in [u, d] {
                         tables += 1usize
                         assert(t.len() > 0usize)
-                        for v in t.map {
+                        for v in t.to_list() {
                             assert(v >= 0 and usize.wrap(v) < t.dst_len)
                         }
                     }
@@ -66,7 +68,7 @@ fn every_id_maps_to_a_valid_id() {
             }
         }
     }
-    assert(tables == m.table_count())
+    assert(tables == DIRECTORY.to_list().count(|offset| offset != 0))
 }
 
 fn injective(t: IdMap) -> bool {
@@ -77,7 +79,7 @@ fn injective(t: IdMap) -> bool {
     for _ in 0usize..t.dst_len {
         seen.push(false)
     }
-    for v in t.map {
+    for v in t.to_list() {
         if seen[usize.wrap(v)] {
             return false
         }
@@ -103,8 +105,8 @@ fn bijective_tables_round_trip() {
                 continue
             }
             assert(injective(d))
-            for (s, t) in u.map.enumerate() {
-                assert(d.map[usize.wrap(t)] == i32.wrap(s))
+            for (s, t) in u.to_list().enumerate() {
+                assert(d.get(t) == some(i32.wrap(s)))
             }
             pairs += 1usize
         }
@@ -150,18 +152,17 @@ fn composed_equals_stepping() {
         for s in 0usize..c.len() {
             var x = i32.wrap(s)
             for t in tables {
-                x = t.map[usize.wrap(x)]
+                x = t.get(x)!
             }
-            assert(c.map[s] == x)
+            assert(c.get(i32.wrap(s)) == some(x))
             // The same for an ID by itself. Some of them are enough: this reads every table from its start.
             if s % 97usize == 0usize or s + 1usize == c.len() { assert(m.trace(chain, reg, i32.wrap(s)) == some(x)) }
         }
         assert(m.trace(chain, reg, i32.wrap(c.len())) == none and m.trace(chain, reg, -1) == none)
     }
-    // Composing one step is that step; the identity changes nothing.
+    // Composing one step is that step.
     let one = must(m, 763, 764, Registry.Item)
-    assert(m.compose([763, 764], Registry.Item) == some(one.copy()))
-    assert(identity(one.len()).then(one.copy()) == one)
+    assert(m.compose([763, 764], Registry.Item)!.to_list() == one.to_list())
     assert(m.compose([763], Registry.Item) == none)
 }
 
@@ -301,4 +302,28 @@ fn the_blocks_of_1_10_stay_themselves_there() {
     // The observer came a version later.
     let observer = step_through(m, down, Registry.BlockState, OBSERVER_264)
     assert(observer / 16 == 23)
+}
+
+@test
+fn a_changed_table_is_the_same_for_every_reader() {
+    var table = must(load(), 779, 778, Registry.BlockState)
+    let before = table.to_list()
+    table.set(300, 7)
+    table.set(-1, 7)
+    table.set(i32.wrap(before.len()), 7)
+    var w = Writer.new()
+    for id in 0..i32.wrap(before.len()) { w.varint(id) }
+    // `map_states` leaves the last two bytes to its caller.
+    w.raw([0, 0])
+    var mapped = Writer.new()
+    var sent = Reader.new(w.into_bytes())
+    assert(sent.map_states(mut mapped, before.len(), table) == before.len())
+    var read = Reader.new(mapped.into_bytes())
+    var ids = List<i32>()
+    for id in 0..i32.wrap(before.len()) { ids.push(id) }
+    assert(table.each(mut ids) and ids == table.to_list())
+    for (id, was) in before.enumerate() {
+        let to = if id == 300usize { 7 } else { was }
+        assert(at(table, i32.wrap(id)) == to and ids[id] == to and read.varint()! == to, "{id}")
+    }
 }

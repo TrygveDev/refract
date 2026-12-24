@@ -548,7 +548,7 @@ impl Items {
             let hash = try r.i32()
             if click.takes_mark(kind, hash, self.ids.to) { continue }
             let c = try self.canon(kind)
-            if let k = try self.kind(kind) { click.add(k, hash, c == BUNDLE_CONTENTS or c == CUSTOM_DATA) }
+            if let k = try self.kind(kind) { click.add(k, hash, c == CUSTOM_DATA) }
         }
         var gone = Writer.new()
         try self.removed(mut r, mut gone)
@@ -626,10 +626,9 @@ impl Items {
     }
 
     /// A 1.21.4 `Slot` from `container_click` as 1.21.5's optional `HashedSlot` (`types.hashed`). 1.21.5 hashes
-    /// each component's persistent (codec) form, which this engine doesn't build. So a filled bundle says that it has
-    /// something in it with a hash that isn't the server's, and the server sends it again. The server takes a
-    /// hashed stack only as the client's view of the slot (`setRemoteSlotUnsafe`, 1.21.5 jar), so the click
-    /// itself is not affected.
+    /// each component's persistent (codec) form, which this engine doesn't build, so it says the item and the count.
+    /// The server takes a hashed stack only as the client's view of the slot (`setRemoteSlotUnsafe`, 1.21.5 jar), so the
+    /// click itself is not affected.
     pub fn hashed_from_slot(self, r: mut Reader, w: mut Writer) ! Error {
         let count = try r.varint()
         if count <= 0 {
@@ -641,7 +640,6 @@ impl Items {
         var patch = try self.patch(mut r, 0)
         let real = try self.stand_in(item, mut patch, false)
         var click = Hashed.new()
-        if patch.filled { click.add(self.kinds_out[usize.wrap(BUNDLE_CONTENTS)], 0, true) }
         for (hi, id) in try patch.marks_left() { click.mark(hi, id) }
         var gone = Writer.new()
         gone.varint(0)
@@ -729,8 +727,6 @@ impl Items {
             if going_down and has_flag(c) {
                 flagged.push((c, one))
             } else {
-                // How many there are comes first, and is all of an empty one.
-                if c == BUNDLE_CONTENTS and one.len() > 1usize { patch.filled = true }
                 patch.add(c, to, one)
             }
         }
@@ -2858,8 +2854,9 @@ fn sounds_inside_components_are_mapped() ! Error {
 fn hashed_and_untrusted_slots_go_up() ! Error {
     // Hashed: item 230, count 1, dyed_color (42) with hash 7, removed lore (11). Only the item and the count go on.
     assert((try run(up(), "e60101012a00000007010b", 2)) == "e701010000")
-    // The same with bundle_contents (48 → 50) and hash 7 keeps it all.
-    assert((try run(up(), "e60101013000000007010b", 2)) == "e70101013200000007010b", try run(up(), "e60101013000000007010b", 2))
+    // The same with bundle_contents (48), and with custom_data (0), which keeps it all.
+    assert((try run(up(), "e60101013000000007010b", 2)) == "e701010000")
+    assert((try run(up(), "e60101010000000007010b", 2)) == "e70101010000000007010b", try run(up(), "e60101010000000007010b", 2))
     // Untrusted: dyed_color with a 4-byte body.
     assert((try run(up(), "01e60101002a0400ff0000", 3)) == "01e70101002c0400ff0000")
 }
@@ -2894,7 +2891,7 @@ fn sulfur_cube_content_goes_and_later_components_move_down() ! Error {
 fn modifiers_of_attributes_the_client_lacks_are_left_out() ! Error {
     var ids = try Ids.between(776, 775)
     // Attribute 0 goes nowhere, 1 becomes 0.
-    ids.maps.value.attributes = some(IdMap { map: [-1, 0], dst_len: 1usize })
+    ids.maps.value.attributes = some(IdMap.of([-1, 0], 1usize))
     let items = Items.new(ids)!
     // attribute_modifiers (16): [attribute 0, "a:b", 1.0, add value, any slot, default display;
     // attribute 1, the same].
@@ -2905,7 +2902,7 @@ fn modifiers_of_attributes_the_client_lacks_are_left_out() ! Error {
 @test
 fn block_entity_data_of_a_type_the_client_lacks_is_left_out() ! Error {
     var ids = try Ids.between(776, 775)
-    ids.maps.value.block_entities = some(IdMap { map: [0, -1], dst_len: 1usize })
+    ids.maps.value.block_entities = some(IdMap.of([0, -1], 1usize))
     let items = Items.new(ids)!
     // block_entity_data (60): type 1, empty compound.
     assert((try run(items, "010101003c010a00", 0)) == "01010000")
@@ -3049,7 +3046,7 @@ fn across(from: i32, to: i32) -> Items ! Error {
             map.push(if i >= 40 { i + 1 } else { i })
         }
     }
-    ids.maps.value.block_entities = some(IdMap { map: map, dst_len: if from == 773 { 47usize } else { 49usize } })
+    ids.maps.value.block_entities = some(IdMap.of(map, if from == 773 { 47usize } else { 49usize }))
     ids.maps.value.entity_names = some(entities)
     ids.maps.value.block_entity_names = some(blocks)
     return try Items.new(ids)
@@ -3104,12 +3101,12 @@ fn components_of_1_21_11_go_down_to_1_21_10() ! Error {
     for i in 0..23 {
         enchantments.push(if i < 21 { i } else if i == 21 { -1 } else { i - 1 })
     }
-    ids.maps.value.enchantments = some(IdMap { map: enchantments, dst_len: 22usize })
+    ids.maps.value.enchantments = some(IdMap.of(enchantments, 22usize))
     var effects = List<i32>()
     for i in 0..40 {
         effects.push(if i == 39 { 12 } else { i })
     }
-    ids.maps.value.effects = some(IdMap { map: effects, dst_len: 39usize })
+    ids.maps.value.effects = some(IdMap.of(effects, 39usize))
     let items = try Items.new(ids)
     // Stone: enchantments (13 → 10) lunge I and 22 II, use_effects (5) dropped.
     assert((try run(items, "010102000d02150116020501013e4ccccd", 0)) == "010101000a011502")
@@ -3313,7 +3310,7 @@ fn potion_names_and_instruments_cross_1_21_2() ! Error {
     assert((try run(up_767(), inline_767, 0)) == inline_768)
     // By ID through the instrument map a step sets: 1.21.3's admire (0) is 1.21.1's 4.
     var ids = try Ids.between(768, 767)
-    ids.maps.value.instruments = some(IdMap { map: [4, 5, 7, 3, 0, 2, 1, 6], dst_len: 8usize })
+    ids.maps.value.instruments = some(IdMap.of([4, 5, 7, 3, 0, 2, 1, 6], 8usize))
     let items = try Items.new(ids)
     assert((try run(items, "010101003201", 0)) == "010101002805")
 }

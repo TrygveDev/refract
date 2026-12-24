@@ -5,13 +5,13 @@
 /// whether it was theirs. The same goes for a turtle, which was a squid too, an axolotl as a fish, a bee as a bat and an allay as a vex.
 /// Here such a number is followed by an ordinary cloud of the same particles, in the server's format and before the first step.
 ///
-/// The cloud needs a place. So the few mobs this is about are followed from their spawn on, and nothing is read of any other's moves.
+/// The cloud needs a place. So the few mobs this is about are followed from their spawn on (`whereabouts.Followed`).
 /// What each number means is read in `handleEntityEvent` of the 26.4.1 jar, and which older mobs know it in the jars from 1.8.9 on.
 module moods
 
 import dig_speed.{Sent}
 import mappings.mobs.{MOBS, NEWEST}
-import whereabouts.{Moves, moves, place}
+import whereabouts.{Followed, place}
 import wire.{Reader, WireError, Writer}
 import world_events.{cloud_body}
 
@@ -38,42 +38,18 @@ const MOODY: [(str, i32, f64, f64); 8] = [
     ("zombie_nautilus", 774, 0.875, 0.95),
 ]
 
-/// More of these mobs than are ever near one player. The list starts over past it, and those from before show nothing.
-const MAX_KNOWN: usize = 4096
-
 /// What a (client, server) pair needs. Made once and shared by its connections.
 pub struct Moods {
     /// By the server's entity type: its place in `MOODY`, or -1.
     kinds: List<i32>
-    moves: Moves
-    spawn: i32
-    removed: i32
-    event: i32
-    login: i32
-    respawn: i32
+    /// The server's `entity_event`.
+    pub event: i32
     particles: i32
-}
-
-/// One of the mobs: its place in `MOODY`, and where it is.
-struct Mob {
-    kind: usize
-    at: (f64, f64, f64)
-}
-
-/// The mobs of one connection that the client can't show the mood of.
-pub struct Moody {
-    mobs: Map<i32, Mob>
-}
-
-impl Moody {
-    pub fn new() -> Moody { return Moody { mobs: Map<i32, Mob>() } }
-
-    pub fn clear(mut self) { self.mobs.clear() }
 }
 
 /// What a client of protocol `client` needs on a server of protocol `server`, whose clientbound play packets are `packets`. None if its game
 /// shows every mob's mood, or the server is one that this doesn't read.
-pub fn moods(client: i32, server: i32, packets: List<String>) -> Moods? {
+pub fn moods(client: i32, server: i32, packets: List<str>) -> Moods? {
     if server != NEWEST { return none }
     var kinds = List<i32>()
     var any = false
@@ -83,61 +59,26 @@ pub fn moods(client: i32, server: i32, packets: List<String>) -> Moods? {
         kinds.push(if let at = kind { i32.wrap(at) } else { -1 })
     }
     if not any { return none }
-    return some(Moods {
-        kinds: kinds,
-        moves: moves(packets),
-        spawn: place(packets, "spawn_entity"),
-        removed: place(packets, "entity_destroy"),
-        event: place(packets, "entity_status"),
-        login: place(packets, "login"),
-        respawn: place(packets, "respawn"),
-        particles: place(packets, "world_particles"),
-    })
+    return some(Moods { kinds: kinds, event: place(packets, "entity_status"), particles: place(packets, "world_particles") })
 }
 
 impl Moods {
-    /// The packets that `follow` always has to see.
-    pub fn watched(self) -> List<i32> { return [self.spawn, self.removed, self.event, self.login, self.respawn] }
+    /// Whether the place of mobs of the server's entity type `kind` is needed.
+    pub fn follows(self, kind: usize) -> bool { return self.kinds[kind] >= 0 }
 
-    /// The packets it has to see while it follows a mob.
-    pub fn moving(self) -> List<i32> { return self.moves.all() }
-
-    /// Whether `follow` has to see packet `id` now.
-    pub fn watches(self, m: Moody, id: i32) -> bool {
-        if m.mobs.is_empty() { return id == self.spawn }
-        return self.watched().contains(id) or self.moves.has(id)
-    }
-
-    /// Looks at the server's packet `id`, which `r` is at the start of. Gives what the client gets behind it.
-    pub fn follow(self, m: mut Moody, id: i32, r: mut Reader) -> Sent? ! WireError {
-        if id == self.spawn {
-            let mob = try r.varint()
-            try r.skip(16usize)
-            let kind = try r.varint()
-            _ = m.mobs.remove(mob)
-            if kind < 0 or usize.wrap(kind) >= self.kinds.len() or self.kinds[usize.wrap(kind)] < 0 { return none }
-            if m.mobs.len() >= MAX_KNOWN { m.mobs.clear() }
-            m.mobs.insert(mob, Mob { kind: usize.wrap(self.kinds[usize.wrap(kind)]), at: (try r.f64(), try r.f64(), try r.f64()) })
-        } else if id == self.login or id == self.respawn {
-            m.mobs.clear()
-        } else if id == self.removed {
-            for _ in 0usize..(try r.count(65536usize)) { _ = m.mobs.remove(try r.varint()) }
-        } else if id == self.event {
-            let mob = m.mobs.find(try r.i32()) else return none
-            let particle = shown(try r.i8()) else return none
-            let (name, _, wide, high) = MOODY[mob.kind]
-            let count = if name == "allay" { 3 } else { 7 }
-            // The game spreads them over twice the mob's width, and from half a block above its feet to that much above its head.
-            var kind = Writer.new()
-            kind.varint(particle)
-            let middle = (mob.at.0, mob.at.1 + high / 2.0 + 0.5, mob.at.2)
-            return some(Sent { id: self.particles, body: cloud_body(kind.into_bytes(), false, middle, (f32.nearest(wide * 0.5), f32.nearest(high * 0.25), f32.nearest(wide * 0.5)), 0.02, count) })
-        } else if self.moves.has(id) {
-            let number = try r.varint()
-            let mob = mut m.mobs.find(number) else return none
-            mob.at = try self.moves.after(id, mut r, mob.at)
-        }
-        return none
+    /// What the client gets behind the server's `entity_event`, which `r` is at the start of.
+    pub fn shows(self, near: Followed, r: mut Reader) -> Sent? ! WireError {
+        let mob = near.mob(try r.i32()) else return none
+        let kind = self.kinds[usize.wrap(mob.kind)]
+        if kind < 0 { return none }
+        let particle = shown(try r.i8()) else return none
+        let (name, _, wide, high) = MOODY[usize.wrap(kind)]
+        let count = if name == "allay" { 3 } else { 7 }
+        // The game spreads them over twice the mob's width, and from half a block above its feet to that much above its head.
+        var cloud = Writer.new()
+        cloud.varint(particle)
+        let middle = (mob.at.0, mob.at.1 + high / 2.0 + 0.5, mob.at.2)
+        return some(Sent { id: self.particles, body: cloud_body(cloud.into_bytes(), false, middle, (f32.nearest(wide * 0.5), f32.nearest(high * 0.25), f32.nearest(wide * 0.5)), 0.02, count) })
     }
 }
 

@@ -1,7 +1,7 @@
 # Calx field guide for Refract
 
 A reference to scan, not a tutorial. It assumes you know Rust, C or Java and the Minecraft
-protocol. Examples originally tested with `calx 0.1.0-nightly.202612171854`. The plugin and CI now use `calx 0.1.0-nightly.202612201104` (do not `calx update`). Where the
+protocol. Examples originally tested with `calx 0.1.0-nightly.202612171854`. The plugin and CI now use `calx 0.1.0-nightly.202612240214` (do not `calx update`). Where the
 documentation (`$REF/calx-docs/calx-full.md`) and the compiler disagree, this guide follows the
 compiler and says so.
 
@@ -941,11 +941,11 @@ program sums the table so nothing is dropped; times are wall-clock of the whole 
 - **Never** generate code that is a statement per element. Release builds degrade badly: 20 000
   `push` lines took 43 s.
 - `engine/gen/*.calx` are large `const` tables of `i32`/`str` made by `tools/datagen`; they are
-  27 to 30 KB each and cheap. The registry mapping tables are one embedded file:
+  27 to 30 KB each and cheap. The registry mapping tables are one embedded file, read where it is:
 
 ```calx
 // file: engine/mappings/data.calx
-pub const BYTES: [u8; 61153] = embed("mappings.bin")
+pub const WORDS: [u16; 2047409] = embed("mappings.bin")
 ```
 
 ```calx

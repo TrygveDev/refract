@@ -1,0 +1,263 @@
+/// The boxes of a made-up mob, whose class is put together here byte by byte: nothing in the repository is Mojang's.
+module textures.shapes_test
+
+import textures.classes.{Class}
+import textures.shapes.{Shape, animation, shape}
+import textures.walks.{What, pace}
+import wire.{Writer}
+
+const GEOM: str = "net/minecraft/client/model/geom/"
+const PART: str = "Lnet/minecraft/client/model/geom/builders/PartDefinition;"
+const PILE: str = "Lnet/minecraft/client/model/geom/builders/CubeListBuilder;"
+const POSE: str = "Lnet/minecraft/client/model/geom/PartPose;"
+const MOVES: str = "net/minecraft/client/animation/"
+const MESH: str = "Lnet/minecraft/client/model/geom/builders/MeshDefinition;"
+
+/// A class with one method.
+struct Written {
+    constants: Writer
+    count: usize = 0
+    code: Writer
+}
+
+impl Written {
+    fn constant(mut self, tag: u8, bytes: List<u8>) -> usize {
+        self.constants.u8(tag)
+        self.constants.raw(bytes)
+        self.count += 1
+        return self.count
+    }
+
+    fn text(mut self, t: String) -> usize {
+        var w = Writer.new()
+        w.u16(u16.wrap(t.len()))
+        w.raw(t.to_bytes())
+        return self.constant(1, w.into_bytes())
+    }
+
+    fn pair(mut self, tag: u8, a: usize, b: usize) -> usize {
+        var w = Writer.new()
+        w.u16(u16.wrap(a))
+        w.u16(u16.wrap(b))
+        return self.constant(tag, w.into_bytes())
+    }
+
+    fn class(mut self, name: String) -> usize {
+        let at = self.text(name)
+        return self.constant(7, [u8.wrap(at >> 8), u8.wrap(at)])
+    }
+
+    // An instruction with two bytes behind it.
+    fn op(mut self, code: u8, what: usize) {
+        self.code.u8(code)
+        self.code.u16(u16.wrap(what))
+    }
+
+    fn call(mut self, code: u8, owner: String, name: String, descriptor: String) { self.member(code, 10, "{GEOM}{owner}", name, descriptor) }
+
+    // Uses a method (10) or a field (9) of `owner`.
+    fn member(mut self, code: u8, tag: u8, owner: String, name: String, descriptor: String) {
+        let of = self.class(owner)
+        let named = self.text(name)
+        let told = self.text(descriptor)
+        let both = self.pair(12, named, told)
+        let whole = self.pair(tag, of, both)
+        self.op(code, whole)
+    }
+
+    fn number(mut self, n: f32) {
+        var w = Writer.new()
+        w.f32(n)
+        let at = self.constant(4, w.into_bytes())
+        self.op(19, at)
+    }
+
+    fn word(mut self, t: String) {
+        let at = self.text(t)
+        let whole = self.constant(8, [u8.wrap(at >> 8), u8.wrap(at)])
+        self.op(19, whole)
+    }
+
+    // A part with one box, on what the code has put in front of it.
+    fn part(mut self, name: String, u: u8, v: u8, box: [f32; 6], at: [f32; 3]) {
+        self.word(name)
+        self.call(184, "builders/CubeListBuilder", "create", "(){PILE}")
+        for n in [u, v] {
+            self.code.u8(16)
+            self.code.u8(n)
+        }
+        self.call(182, "builders/CubeListBuilder", "texOffs", "(II){PILE}")
+        for n in box { self.number(n) }
+        self.call(182, "builders/CubeListBuilder", "addBox", "(FFFFFF){PILE}")
+        for n in at { self.number(n) }
+        self.call(184, "PartPose", "offset", "(FFF){POSE}")
+        self.call(182, "builders/PartDefinition", "addOrReplaceChild", "(Ljava/lang/String;{PILE}{POSE}){PART}")
+    }
+
+    // A list of what `of` puts there, each by its place.
+    fn new_of(mut self, owner: String) {
+        let at = self.class("{MOVES}{owner}")
+        self.op(187, at)
+        self.code.u8(89)
+    }
+
+    fn list(mut self, len: u8) {
+        let at = self.class("{MOVES}Keyframe")
+        self.code.raw([16, len])
+        self.op(189, at)
+    }
+
+    // How a part is moved: at which times, by what, and whether by a curve.
+    fn track(mut self, part: String, target: String, how: String, frames: List<(f32, [f32; 3], bool)>) {
+        self.word(part)
+        self.new_of("AnimationChannel")
+        self.member(178, 9, "{MOVES}AnimationChannel$Targets", target, "L;")
+        self.list(u8.wrap(frames.len()))
+        for (i, f) in frames.enumerate() {
+            self.code.u8(89)
+            self.code.raw([16, u8.wrap(i)])
+            self.new_of("Keyframe")
+            self.number(f.0)
+            for n in f.1 { self.number(n) }
+            self.member(184, 10, "{MOVES}KeyframeAnimations", how.copy(), "(FFF)L;")
+            self.member(178, 9, "{MOVES}AnimationChannel$Interpolations", if f.2 { "CATMULLROM" } else { "LINEAR" }, "L;")
+            self.member(183, 10, "{MOVES}Keyframe", "<init>", "(FL;L;)V")
+            self.code.u8(83)
+        }
+        self.member(183, 10, "{MOVES}AnimationChannel", "<init>", "(L;[L;)V")
+        self.member(182, 10, "{MOVES}AnimationDefinition$Builder", "addAnimation", "(L;L;)L;")
+    }
+
+    fn into_class(own self) -> List<u8> { return self.into_method("createBodyLayer") }
+
+    fn into_method(own self, called: String) -> List<u8> {
+        var me = self
+        let name = me.class("test/Model")
+        let parent = me.class("java/lang/Object")
+        let (method, descriptor, code) = (me.text(called), me.text("()Ltest;"), me.text("Code"))
+        var w = Writer.new()
+        w.raw([0xCA, 0xFE, 0xBA, 0xBE, 0, 0, 0, 65])
+        w.u16(u16.wrap(me.count + 1))
+        w.raw(me.constants.into_bytes())
+        // Its flags, its name, what it is made from, and no interfaces and fields.
+        for n in [1usize, name, parent, 0, 0, 1, 9, method, descriptor, 1, code] { w.u16(u16.wrap(n)) }
+        let body = me.code.into_bytes()
+        w.i32(i32.wrap(body.len()) + 12)
+        for n in [8u16, 3] { w.u16(n) }
+        w.i32(i32.wrap(body.len()))
+        w.raw(body)
+        // Nothing it catches, and nothing more of the method and the class.
+        for _ in 0..3 { w.u16(0) }
+        return w.into_bytes()
+    }
+}
+
+// A body with a leg on it.
+fn a_mob(also: String) -> List<u8> {
+    var c = Written { constants: Writer.new(), code: Writer.new() }
+    let mesh = c.class("{GEOM}builders/MeshDefinition")
+    c.op(187, mesh)
+    c.code.u8(89)
+    c.call(183, "builders/MeshDefinition", "<init>", "()V")
+    c.code.u8(75)
+    c.code.u8(42)
+    c.call(182, "builders/MeshDefinition", "getRoot", "(){PART}")
+    c.part("body", 4, 8, [-2.0, -3.0, -1.0, 4.0, 6.0, 2.0], [0.0, 12.0, 0.5])
+    c.part("leg", 20, 0, [-1.0, 0.0, -1.0, 2.0, 9.0, 2.0], [1.0, 3.0, 0.0])
+    c.code.u8(87)
+    if also != "" {
+        c.code.u8(42)
+        c.call(182, "builders/MeshDefinition", also, "()V")
+    }
+    c.code.u8(42)
+    c.code.raw([16, 64, 16, 32])
+    c.call(184, "builders/LayerDefinition", "create", "({MESH}II)L;")
+    c.code.u8(176)
+    return c.into_class()
+}
+
+fn read(bytes: own List<u8>, scale: f32) -> Shape ! String {
+    return try shape([try Class.read(bytes)], String("createBodyLayer"), [], (0, 0), scale)
+}
+
+@test
+fn the_boxes_are_as_the_class_says() ! String {
+    let s = try read(a_mob(""), 1.0)
+    assert(s.width == 64 and s.height == 32)
+    assert(s.parts.len() == 3usize and s.parts[1].name == "body" and s.parts[2].name == "leg")
+    assert(s.parts[1].on == 0usize and s.parts[2].on == 1usize)
+    assert(s.parts[1].pose.at == [0.0f32, 12.0, 0.5] and s.parts[2].pose.at == [1.0f32, 3.0, 0.0])
+    let box = s.parts[1].boxes[0]
+    assert(box.from == [-2.0f32, -3.0, -1.0] and box.size == [4.0f32, 6.0, 2.0] and box.u == 4 and box.v == 8 and not box.mirror)
+    assert(s.parts[2].boxes.len() == 1usize and s.parts[2].boxes[0].u == 20)
+}
+
+@test
+fn a_larger_mob_keeps_its_feet_on_the_ground() ! String {
+    let s = try read(a_mob(""), 2.0)
+    assert(s.parts[0].pose.scale == [2.0f32, 2.0, 2.0])
+    // 24 is at its feet.
+    assert((s.parts[0].pose.at[1] + 24.0 * 2.0 - 24.0).abs() < 0.05)
+}
+
+@test
+fn a_call_nobody_knows_is_named() {
+    let err(why) = read(a_mob("somethingNew"), 1.0) else panic("it was taken")
+    assert(why.contains("somethingNew"), why)
+}
+
+// A file that was cut off, or changed on its way, is refused and stops nothing else.
+@test
+fn half_a_class_is_refused() {
+    let whole = a_mob("")
+    for len in 0usize..whole.len() - 6 {
+        if let ok(_) = read(whole[0usize..len].copy(), 1.0) { panic("{len} bytes were enough") }
+    }
+}
+
+// Two walks, of which the second is wanted.
+fn walks() -> List<u8> {
+    var c = Written { constants: Writer.new(), code: Writer.new() }
+    for (field, length) in [("RUN", 0.5f32), ("WALK", 2.0)] {
+        c.number(length)
+        c.member(184, 10, "{MOVES}AnimationDefinition$Builder", "withLength", "(F)L;")
+        c.member(182, 10, "{MOVES}AnimationDefinition$Builder", "looping", "()L;")
+        c.track("leg", "ROTATION", "degreeVec", [(0.0, [0.0, 0.0, 0.0], false), (1.0, [90.0, 0.0, -180.0], false), (2.0, [0.0, 0.0, 0.0], false)])
+        c.track("body", "POSITION", "posVec", [(0.0, [0.0, 0.0, 0.0], true), (0.5, [0.0, 4.0, 0.0], true), (1.0, [0.0, 4.0, 0.0], true), (2.0, [0.0, 0.0, 0.0], true)])
+        c.member(182, 10, "{MOVES}AnimationDefinition$Builder", "build", "()L;")
+        c.member(179, 9, "test/Model", field, "L;")
+    }
+    c.code.u8(177)
+    return c.into_method("<clinit>")
+}
+
+fn are(got: [f32; 3], wanted: [f32; 3]) -> bool {
+    for i in 0usize..3 { if (got[i] - wanted[i]).abs() > 0.0001 { return false } }
+    return true
+}
+
+@test
+fn a_walk_is_as_its_class_says() ! String {
+    let walk = try animation(try Class.read(walks()), "WALK")
+    assert(walk.length == 2.0 and walk.tracks.len() == 2usize)
+    let (leg, body) = (walk.tracks[0].copy(), walk.tracks[1].copy())
+    assert(leg.part == "leg" and leg.what == What.Turn and leg.frames.len() == 3usize and body.part == "body" and body.what == What.Shift)
+    assert(are(leg.value(0.5), [0.7853982, 0.0, -1.5707963]) and are(leg.value(1.5), [0.7853982, 0.0, -1.5707963]), "{leg.value(0.5)}")
+    // Up is down in a model. Halfway in the curve from 0 to 4 with 0 before and 4 behind, and from 4 to 4 with 0 on both sides.
+    assert(are(body.value(0.25), [0.0, -2.0, 0.0]) and are(body.value(0.75), [0.0, -4.5, 0.0]) and are(body.value(2.0), [0.0, 0.0, 0.0]), "{body.value(0.75)}")
+    let err(why) = animation(try Class.read(walks()), "SWIM") else panic("it can't swim")
+    assert(why.contains("SWIM"), why)
+}
+
+@test
+fn a_model_says_how_fast_it_walks() ! String {
+    var c = Written { constants: Writer.new(), code: Writer.new() }
+    c.number(7.0)
+    c.number(9.5)
+    c.code.u8(13)
+    c.number(2.5)
+    c.member(182, 10, "{MOVES}KeyframeAnimation", "applyWalk", "(FFFF)V")
+    c.code.u8(177)
+    assert((try pace([try Class.read(a_mob("")), try Class.read(c.into_method("setupAnim"))])) == (2.0f32, 2.5f32))
+    if let ok(_) = pace([try Class.read(a_mob(""))]) { panic("it has no walk") }
+}

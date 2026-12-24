@@ -14,7 +14,7 @@ import { repoRoot } from './paths.js'
 import { withFiles } from './plugin-pack.js'
 import { portsFor } from './ports.js'
 import { onCleanup } from './proc.js'
-import { COPIED, JOINED, besideOwn, looksIntoOwn, needsCopy, ownFiles, ownPack, packFor, serveOwn } from './real-client/packs.js'
+import { COPIED, JOINED, SOUNDS_MADE, besideOwn, looksIntoOwn, needsCopy, ownFiles, ownPack, packFaults, packFor, serveOwn } from './real-client/packs.js'
 import { faultLines, overBudget } from './survival/diagnostics.js'
 import { MineflayerDriver } from './survival/driver-mineflayer.js'
 import { ModernDriver } from './survival/driver-modern.js'
@@ -25,6 +25,7 @@ import { itemId } from '../../../tools/textures/data.js'
 import { Jar } from '../../../tools/textures/jar.js'
 import { below } from '../../../tools/textures/mappings.js'
 import { shownOn, stateText } from '../../../tools/textures/shown.js'
+import { read as soundPacks } from '../../../tools/textures/sounds.js'
 
 const FACINGS = ['north', 'east', 'south', 'west']
 const LITTER = FACINGS.flatMap(facing => [1, 2, 3, 4].map(amount => `leaf_litter[facing=${facing},segment_amount=${amount}]`))
@@ -90,7 +91,7 @@ const WORN = [
   ['iron_pickaxe[damage=13]', /^iron_pickaxe:16$/, { damage: 13 }],
   ['iron_pickaxe[damage=18]', /^iron_pickaxe:18$/, { damage: 18 }],
   ['music_disc_pigstep', /^stone_sword:\d+ unbreakable$/, {}],
-  ['netherite_helmet[damage=406]', /^diamond_helmet:348$/, { damage: 406 }]
+  ['netherite_helmet[damage=406]', /^leather_helmet:50$/, { damage: 406 }]
 ]
 
 // The usual look of an item, with what tells a client that has the pack which model to draw. Up to 1.12.2 a few of the
@@ -163,8 +164,9 @@ export async function until (check, ms) {
 }
 
 // How long the packs may take. The work stands still when Calcite drops a call on a busy machine, and
-// the plugin takes that step again after 3 seconds, or 10 while something is being fetched, but only twice a minute.
-export const READY_WITHIN = 150000
+// the plugin takes that step again after 3 seconds, or 10 while something is being fetched. After three such calls all of it waits until the
+// first lies more than a minute back, or a minute and a half if it was a fetch (engine/textures/turns.calx).
+export const READY_WITHIN = 240000
 const READY = /Newer textures are ready/
 // Calcite's word when nobody has been on for `pause-when-empty-seconds`, a minute if nobody changed it.
 const PAUSED = /Server empty for \d+ seconds, pausing/
@@ -749,6 +751,20 @@ export async function runRestarts ({ protocols, task, plugin, calcite, logDir, l
   return report
 }
 
+/**
+ * What is wrong with `got`, the pack a player was offered. It is `pack`, one of made.json, or the one the server has made since with the newer
+ * sounds in it, for a version somebody has joined with before. That one is made anew on each server, so what is in it counts and not its name.
+ */
+async function offerFaults ({ got, pack, protocol, port, backend }) {
+  if (got?.status !== 200) return [`the download gave ${JSON.stringify(got)}`]
+  if (got.url !== `http://127.0.0.1:${port}/${got.sha1}.zip`) return [`${got.sha1} is offered at ${got.url}`]
+  if (got.sha1 === pack.sha1) return []
+  if (!backend.proc.lines.some(l => SOUNDS_MADE.test(l))) return [`the pack is offered at ${got.url}, not as ${pack.sha1}`]
+  const bytes = Buffer.from(await (await fetch(got.url)).arrayBuffer())
+  const textures = fs.readFileSync(path.join(packsIn(backend.dir), `${pack.sha1}.zip`))
+  return packFaults(bytes, soundPacks().find(p => p.protocols.includes(protocol)), textures).slice(0, 5)
+}
+
 async function dropIn ({ protocol, port, backend, packs, logDir, log, name = 'Fresh', on18 = false, stays }) {
   const username = `${name}${protocol}`
   // The textures on 1.8 are off until the server's owner turns them on (docs/dev/LEGACY_TEXTURES.md).
@@ -809,8 +825,7 @@ async function dropIn ({ protocol, port, backend, packs, logDir, log, name = 'Fr
     if (pack) await until(() => report.pack, 10000)
     else await sleep(2000)
     if (report.offers !== (pack ? 1 : 0)) report.problems.push(`${report.offers} offers`)
-    if (pack && report.pack?.url !== `http://127.0.0.1:${port}/${pack.sha1}.zip`) report.problems.push(`the pack is offered at ${report.pack?.url}`)
-    if (pack && (report.pack?.status !== 200 || report.pack.sha1 !== pack.sha1)) report.problems.push(`the download gave ${JSON.stringify(report.pack)}`)
+    if (pack) report.problems.push(...await offerFaults({ got: report.pack, pack, protocol, port, backend }))
     if (byWear(protocol)) {
       // Without the pack the stand-in is worn by the same share, 95 of 190 uses.
       const [item, want] = pack ? WORN[1] : [WORN[1][0], /^iron_pickaxe:125$/]
@@ -1070,7 +1085,7 @@ export async function runTextures ({ protocol, task, plugin, packPlugin, calcite
     try {
       const [first, yes, no, failed] = await withServer('joined', options, async (go, backend) => {
         const visits = [await go(null, 1)]
-        if (!await until(() => backend.proc.lines.some(l => JOINED.test(l)), 30000)) visits[0].report.problems.push('no pack of both was made')
+        if (!await until(() => backend.proc.lines.some(l => JOINED.test(l)), READY_WITHIN)) visits[0].report.problems.push('no pack of both was made')
         for (const answer of ['yes', 'no', 'failed']) visits.push(await go(answer))
         const { url } = visits[1].report.pack ?? {}
         if (url) {
@@ -1089,9 +1104,14 @@ export async function runTextures ({ protocol, task, plugin, packPlugin, calcite
       const fetched = () => files.asked() * theirs.length + files.inParts()
       const once = theirs.length - 22
       if (fetched() !== once) problem(`Refract fetched ${fetched()} bytes of the server's own pack, not ${once}`)
-      // It is there for the first player after a restart, without fetching the server's own again.
+      // It is up again soon after a restart, before anybody has joined and without fetching the server's own again.
       await removeDir(path.join(dir, 'world'))
-      const [again] = await withServer('joined-again', { ...options, plugin: undefined }, async go => { await sleep(3000); return [await go('yes')] })
+      const [again] = await withServer('joined-again', { ...options, plugin: undefined }, async (go, backend) => {
+        const up = await until(() => backend.proc.lines.some(l => JOINED.test(l)), READY_WITHIN)
+        const run = await go('yes')
+        if (!up) run.report.problems.push('no pack of both was put up again')
+        return [run]
+      })
       check(again, 0, true)
       if (fetched() !== once) problem(`Refract fetched ${fetched()} bytes with the restart, not ${once}`)
       return 5

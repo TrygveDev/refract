@@ -1,7 +1,7 @@
 // The world border moves on the client by itself: the server sends where it is, where it goes and how
 // long that takes. The client must move it as fast as the server, for a player who is there when it
 // starts and for one who joins on the way. So must the time of its warning be the server's.
-import { listen } from '../player.js'
+import { joins, listen } from '../player.js'
 
 // 1.21.11 counts the times in ticks. Older clients count the movement in milliseconds and the
 // warning in seconds.
@@ -70,7 +70,7 @@ export default {
       guest = new client.constructor({ port: client.port, protocol, username: 'RefractEdge', trace: null, report: { parseErrors: [], handlerErrors: [], announced: null }, log: () => {} })
       listen(guest, (name, data) => theirs.see(name, data))
       const before = await wide()
-      await guest.connect()
+      await joins(ctx, guest)
       if (!await ctx.until(() => theirs.to)) ctx.problem('a player who joins is not told about the border')
       const after = await wide()
       if (theirs.from < before - 1 || theirs.from > after + 1) ctx.problem(`a player who joins has the border ${theirs.from} blocks wide, when it goes from ${before} to ${after}`)

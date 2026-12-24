@@ -1,3 +1,4 @@
+import { fromXwd, sheetOf } from '../lib/real-client/picture.js'
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import fs from 'node:fs'
@@ -13,7 +14,7 @@ import { meeting, shared } from '../lib/real-client/several.js'
 import { PICTURE, galleryOf, pictures, spot } from '../lib/real-client/gallery.js'
 import { startGate } from '../lib/real-client/gate.js'
 import { asksWhatIsHeard, byMark, hears, judgeOf, playedIn } from '../lib/real-client/heard.js'
-import { errors, newTroubles, rawKeys, shape, troubles, withoutUnread, inWords, withoutLateItems, withoutSoundEngine } from '../lib/real-client/logs.js'
+import { errors, inScene, newTroubles, rawKeys, shape, troubles, withoutUnread, inWords, withoutLateItems, withoutSoundEngine } from '../lib/real-client/logs.js'
 import { outcome, table } from '../lib/real-client/table.js'
 import { expected, itemsOf, ownPack } from '../lib/real-client/packs.js'
 import { aim, fromMiddle, makePlayer, slotPoint } from '../lib/real-client/player.js'
@@ -114,6 +115,19 @@ test('an error in the log counts, but not what a client without an account says 
   assert.deepEqual(errors(troubles([...own, ...LOG])).map(t => t.text), ['Could not read packet'])
   // Another fault of the drawing is one.
   assert.equal(errors(troubles([own[own.length - 3], own[own.length - 2], '[12:00:07] [Render thread/ERROR]: 1281: Invalid value'])).length, 3)
+})
+
+test('a scene hears every error of the game but what it says of its sounds and as it loads', () => {
+  const own = [
+    '[12:00:06] [Render thread/ERROR]: Error while loading the narrator',
+    '[12:00:07] [Sound engine/ERROR]: Allocate new source: Invalid name parameter.',
+    "[12:00:07] [Thread-5/ERROR]: Channel null in method 'stop'",
+    "[12:00:08] [Render thread/ERROR]: Couldn't load texture minecraft:textures/font/unicode_page_00.png"
+  ]
+  assert.equal(inScene(own, '1.16.5'), null)
+  const trim = '[12:00:09] [Render thread/ERROR]: Failed to get element ResourceKey[minecraft:trim_pattern / minecraft:bolt]'
+  assert.equal(inScene([...own, trim, trim], '1.20.1'), '2 times Failed to get element ResourceKey[minecraft:trim_pattern / minecraft:bolt]')
+  assert.equal(inScene(['[12:00:09] [Render thread/ERROR]: Item entity 7 has no item?!'], '1.9.4'), null)
 })
 
 test('what the sound engine says by itself at a change of world is let through, on the versions known for it', () => {
@@ -483,4 +497,19 @@ test('a visit says how long each stage and check took, and how much of it was wa
   assert.ok(report.checks[0].ms >= 25 && report.checks[1].ms >= 90)
   const checks = [{ name: 'waits', ms: 31, waitedMs: 30 }, { name: 'waits for something', ms: 104, waitedMs: 0 }]
   assert.equal(timesInWords({ stages, checks }), 'the server 1.5 s, the scenes 0.2 s. the longest checks: waits for something 0.1 s (0.0 s of it fixed waits), waits 0.0 s (0.0 s of it fixed waits). fixed waits in all checks: 0.0 s.')
+})
+
+test('the screen is read out of the file it is kept in, and what the game draws one after another comes on one sheet', () => {
+  const [width, height, colors] = [3, 2, 1]
+  const head = Buffer.alloc(100 + colors * 12)
+  for (const [n, v] of [[0, 100], [1, 7], [4, width], [5, height], [7, 0], [11, 32], [12, width * 4], [19, colors]]) head.writeUInt32BE(v, n * 4)
+  // Blue, green, red and a byte for nothing.
+  const dots = Buffer.from(Array.from({ length: width * height }, (_, i) => [i, 10 + i, 20 + i, 0]).flat())
+  const screen = Buffer.concat([head, dots])
+  assert.deepEqual([...fromXwd(screen, { x: 1, y: 0, w: 2, h: 2 }).at], [21, 11, 1, 22, 12, 2, 24, 14, 4, 25, 15, 5])
+  assert.throws(() => fromXwd(Buffer.alloc(200), { x: 0, y: 0, w: 1, h: 1 }), /bits a pixel/)
+  const one = n => ({ width: 1, height: 1, at: Buffer.from([n, n, n]) })
+  const sheet = sheetOf([one(1), one(2), one(3)], 2)
+  assert.deepEqual([sheet.width, sheet.height], [4, 4])
+  assert.deepEqual([0, 3, 12].map(i => sheet.at[i * 3]), [1, 2, 3])
 })

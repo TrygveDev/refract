@@ -7,7 +7,7 @@ import { repoRoot } from '../paths.js'
 /** What the plugin logs once its packs are made and players are offered them. */
 export const READY = /Newer textures are ready/
 // The plugin starts over at its second look for work that stands still, 35 s apart.
-export const READY_WITHIN = 150000
+export const READY_WITHIN = 240000
 
 /** Turns the packs on for every version that has one. */
 export const PACKS_ON = 'newer_textures = true\nnewer_textures_1_8 = true\n'

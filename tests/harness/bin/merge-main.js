@@ -6,23 +6,21 @@ import os from 'node:os'
 import path from 'node:path'
 import { cli, run } from '../lib/cli.js'
 import { newestFirst, withTableOf } from '../lib/compatibility-page.js'
-import { FROM_ELSEWHERE, MAKERS, makerOf, stale } from '../lib/made.js'
+import { FROM_ELSEWHERE, isHeavy, MAKERS, makerOf, stale } from '../lib/made.js'
+import { makeOnGithub } from '../lib/made-on-github.js'
+import { makeHere, note, stillToMake } from '../lib/making.js'
 import { settle } from '../lib/merging.js'
 import { repoRoot } from '../lib/paths.js'
-import { startProcess } from '../lib/proc.js'
-import { takeTurn } from '../lib/queue.js'
 import { changedFiles, graph, readSources } from '../lib/reach.js'
-import { calx } from '../lib/shared.js'
-import { gameVersionOf, PROTOCOLS } from '../lib/versions.js'
 
 const USAGE = `usage: node tests/harness/bin/merge-main.js [options]
 
 Merges origin/main into this branch. It makes the files again that programs make, where both sides changed what they are made from,
 keeps both of two additions in the same place, and leaves the rest to you. Then mend those, and run it again: it goes on from there.
 
+  --github       has GitHub make them, when one of them takes more than some seconds
   --from <ref>   merges that instead of origin/main`
 
-const FACTS = 'tools/textures/facts/all.mjs'
 const root = repoRoot()
 const git = (...args) => execFileSync('git', args, { cwd: root, encoding: 'utf8', maxBuffer: 1 << 28, stdio: ['ignore', 'pipe', 'pipe'] })
 const lines = (text) => text.split('\n').filter(Boolean)
@@ -50,30 +48,8 @@ function mend (file) {
   return !left
 }
 
-/** Runs a maker, and says whether it could. */
-async function make ({ by, args = [], measured, long, facts }, { exe, env, xlate }) {
-  const began = Date.now()
-  const given = [...measured ? [xlate] : [], ...args]
-  if (facts) {
-    const asked = startProcess(process.execPath, [FACTS, ...facts === 'newest' ? [gameVersionOf(PROTOCOLS.at(-1))] : []], { cwd: root, env: process.env })
-    if ((await asked.exited).code !== 0) return console.log(`FAILED ${FACTS}, for ${by}\n${asked.lines.slice(-20).join('\n')}`), false
-    // It ends with where the answers lie. Those of the older servers know how long a block takes to dig.
-    const folder = asked.lines.filter(Boolean).at(-1)
-    given.push(...facts === 'all' ? [path.join(folder, 'servers')] : [], folder)
-  }
-  const turn = long ? await takeTurn(undefined, { job: 'made', log: console.log }) : null
-  const one = by.endsWith('.calx')
-    ? startProcess(exe, ['run', '--release', '--no-line', by, '--', ...given], { cwd: root, env })
-    : startProcess(process.execPath, [by, ...given], { cwd: root, env: process.env })
-  const { code } = await one.exited
-  turn?.giveBack()
-  console.log(`${code === 0 ? 'made again by' : 'FAILED'} ${by} in ${Math.round((Date.now() - began) / 1000)} s`)
-  if (code !== 0) console.log(one.lines.slice(-20).join('\n'))
-  return code === 0
-}
-
 run(async () => {
-  const { values } = cli(USAGE, { from: { type: 'string', default: 'origin/main' } })
+  const { values } = cli(USAGE, { from: { type: 'string', default: 'origin/main' }, github: { type: 'boolean' } })
   process.chdir(root)
   os.setPriority(os.constants.priority.PRIORITY_BELOW_NORMAL)
   if (!says('MERGE_HEAD')) {
@@ -99,34 +75,14 @@ run(async () => {
   const base = git('merge-base', 'HEAD', 'MERGE_HEAD').trim()
   const [ours, theirs] = ['HEAD', 'MERGE_HEAD'].map(side => changedFiles(root, base, side))
   const anew = stale({ ours, theirs, open: fs.existsSync(kept) ? JSON.parse(fs.readFileSync(kept, 'utf8')) : [], users: graph(readSources(root)) })
-  const { exe, env } = anew.some(m => m.measured || m.by.endsWith('.calx')) ? calx(root) : {}
-  const tools = { exe, env: { ...env, CALX_LTO: '0' }, xlate: path.join(root, 'build', 'check', process.platform === 'win32' ? 'xlate.exe' : 'xlate') }
-  // Those that read nothing another one makes run side by side.
-  const done = new Map()
-  let translator
-  for (const maker of anew) {
-    const first = maker.after.map(m => done.get(m.by))
-    done.set(maker.by, (async () => {
-      const before = await Promise.all(first)
-      if (before.includes(false)) return false
-      if (maker.measured) {
-        translator ??= (async () => {
-          fs.mkdirSync(path.dirname(tools.xlate), { recursive: true })
-          const one = startProcess(exe, ['build', '--no-line', '--release', '--fuel', 'tools/xlate/xlate.calx', '-o', tools.xlate], { cwd: root, env: tools.env })
-          const { code } = await one.exited
-          if (code !== 0) console.log(`FAILED tools/xlate\n${one.lines.slice(-30).join('\n')}`)
-          return code === 0
-        })()
-        if (!await translator) return false
-      }
-      return make(maker, tools)
-    })())
-  }
-  const all = await Promise.all(done.values())
-  // Without this `git merge --abort` refuses to take back what was made.
+  // Without this `git merge --abort` refuses to take back what is made now, and GitHub gets what is in the index.
   git('add', '-u')
-  if (all.includes(false)) {
-    console.log('\nMend that, and run this again (git merge --abort takes all of it back).')
+  const todo = stillToMake(root, anew)
+  const failed = values.github && todo.some(isHeavy) ? await makeOnGithub(root, todo, ['HEAD', 'MERGE_HEAD'].map(says)) : await makeHere(root, todo)
+  git('add', '-u')
+  note(root, anew, failed)
+  if (failed.length) {
+    console.log(`\nNot made: ${failed.join(', ')}. Mend that, and run this again: it only makes what is left (git merge --abort takes all of it back).`)
     return 1
   }
   git('commit', '-q', '--no-edit')

@@ -1,4 +1,5 @@
-/// Protocol 107 registry order, paired with 1.8 sound keys or audible substitutes.
+/// Protocol 107 registry order, paired with 1.8 sound keys or audible substitutes. Where 1.8 has the recordings a newer sound plays, that is its key
+/// (`tools/registries/sounds-1.8.txt`, which `tests/harness/bin/sounds.js` holds this against). An empty one is silence: thorns made no noise on 1.8.
 /// Source identifiers from PrismarineJS minecraft-data pc/1.9.4/sounds.json (MIT),
 /// excluding item.elytra.flying as confirmed against the 1.9 registration order.
 module steps.s047_107.sounds
@@ -6,6 +7,7 @@ module steps.s047_107.sounds
 import state.{Bound, Dir, State}
 import step.{Ctx, Handler, Table}
 import steps.s047_107.store.{Store}
+import wire.{Writer}
 
 const SOUNDS: [(str, str); 443] = [
     ("ambient.cave", "ambient.cave.cave"),
@@ -14,7 +16,7 @@ const SOUNDS: [(str, str); 443] = [
     ("block.anvil.fall", "step.stone"),
     ("block.anvil.hit", "step.stone"),
     ("block.anvil.land", "random.anvil_land"),
-    ("block.anvil.place", "dig.stone"),
+    ("block.anvil.place", "random.anvil_land"),
     ("block.anvil.step", "step.stone"),
     ("block.anvil.use", "random.anvil_use"),
     ("block.brewing_stand.brew", "random.fizz"),
@@ -32,7 +34,7 @@ const SOUNDS: [(str, str); 443] = [
     ("block.dispenser.dispense", "random.click"),
     ("block.dispenser.fail", "random.click"),
     ("block.dispenser.launch", "random.bow"),
-    ("block.end_gateway.spawn", "portal.trigger"),
+    ("block.end_gateway.spawn", "random.explode"),
     ("block.enderchest.close", "random.chestclosed"),
     ("block.enderchest.open", "random.chestopen"),
     ("block.fence_gate.close", "random.door_close"),
@@ -122,26 +124,26 @@ const SOUNDS: [(str, str); 443] = [
     ("block.wood.hit", "step.wood"),
     ("block.wood.place", "dig.wood"),
     ("block.wood.step", "step.wood"),
-    ("block.wood_button.click_off", "random.click"),
-    ("block.wood_button.click_on", "random.click"),
+    ("block.wood_button.click_off", "random.wood_click"),
+    ("block.wood_button.click_on", "random.wood_click"),
     ("block.wood_pressureplate.click_off", "random.click"),
     ("block.wood_pressureplate.click_on", "random.click"),
     ("block.wooden_door.close", "random.door_close"),
     ("block.wooden_door.open", "random.door_open"),
     ("block.wooden_trapdoor.close", "random.door_close"),
     ("block.wooden_trapdoor.open", "random.door_open"),
-    ("enchant.thorns.hit", "damage.thorns"),
+    ("enchant.thorns.hit", ""),
     ("entity.armorstand.break", "dig.wood"),
-    ("entity.armorstand.fall", "step.wood"),
+    ("entity.armorstand.fall", "dig.wood"),
     ("entity.armorstand.hit", "step.wood"),
-    ("entity.armorstand.place", "dig.wood"),
+    ("entity.armorstand.place", "dig.stone"),
     ("entity.arrow.hit", "random.bowhit"),
     ("entity.arrow.hit_player", "random.successful_hit"),
     ("entity.arrow.shoot", "random.bow"),
     ("entity.bat.ambient", "mob.bat.idle"),
     ("entity.bat.death", "mob.bat.death"),
     ("entity.bat.hurt", "mob.bat.hurt"),
-    ("entity.bat.loop", "mob.bat.idle"),
+    ("entity.bat.loop", "mob.bat.loop"),
     ("entity.bat.takeoff", "mob.bat.takeoff"),
     ("entity.blaze.ambient", "mob.blaze.breathe"),
     ("entity.blaze.burn", "fire.fire"),
@@ -171,7 +173,7 @@ const SOUNDS: [(str, str); 443] = [
     ("entity.creeper.primed", "creeper.primed"),
     ("entity.donkey.ambient", "mob.horse.donkey.idle"),
     ("entity.donkey.angry", "mob.horse.donkey.angry"),
-    ("entity.donkey.chest", "random.chestopen"),
+    ("entity.donkey.chest", "mob.chicken.plop"),
     ("entity.donkey.death", "mob.horse.donkey.death"),
     ("entity.donkey.hurt", "mob.horse.donkey.hit"),
     ("entity.egg.throw", "random.bow"),
@@ -209,7 +211,7 @@ const SOUNDS: [(str, str); 443] = [
     ("entity.firework.large_blast", "fireworks.largeBlast"),
     ("entity.firework.large_blast_far", "fireworks.largeBlast_far"),
     ("entity.firework.launch", "fireworks.launch"),
-    ("entity.firework.shoot", "fireworks.launch"),
+    ("entity.firework.shoot", "random.bow"),
     ("entity.firework.twinkle", "fireworks.twinkle"),
     ("entity.firework.twinkle_far", "fireworks.twinkle_far"),
     ("entity.generic.big_fall", "game.neutral.hurt.fall.big"),
@@ -226,7 +228,7 @@ const SOUNDS: [(str, str); 443] = [
     ("entity.ghast.ambient", "mob.ghast.moan"),
     ("entity.ghast.death", "mob.ghast.death"),
     ("entity.ghast.hurt", "mob.ghast.scream"),
-    ("entity.ghast.scream", "mob.ghast.scream"),
+    ("entity.ghast.scream", "mob.ghast.affectionate_scream"),
     ("entity.ghast.shoot", "mob.ghast.fireball"),
     ("entity.ghast.warn", "mob.ghast.charge"),
     ("entity.guardian.ambient", "mob.guardian.idle"),
@@ -267,13 +269,13 @@ const SOUNDS: [(str, str); 443] = [
     ("entity.itemframe.place", "dig.wood"),
     ("entity.itemframe.remove_item", "random.pop"),
     ("entity.itemframe.rotate_item", "random.click"),
-    ("entity.leashknot.break", "random.break"),
-    ("entity.leashknot.place", "dig.wood"),
+    ("entity.leashknot.break", "mob.horse.leather"),
+    ("entity.leashknot.place", "mob.horse.leather"),
     ("entity.lightning.impact", "random.explode"),
     ("entity.lightning.thunder", "ambient.weather.thunder"),
     ("entity.lingeringpotion.throw", "random.bow"),
-    ("entity.magmacube.death", "mob.magmacube.big"),
-    ("entity.magmacube.hurt", "mob.magmacube.big"),
+    ("entity.magmacube.death", "mob.slime.big"),
+    ("entity.magmacube.hurt", "mob.slime.big"),
     ("entity.magmacube.jump", "mob.magmacube.jump"),
     ("entity.magmacube.squish", "mob.magmacube.big"),
     ("entity.minecart.inside", "minecart.inside"),
@@ -341,8 +343,8 @@ const SOUNDS: [(str, str); 443] = [
     ("entity.slime.hurt", "mob.slime.big"),
     ("entity.slime.jump", "mob.slime.big"),
     ("entity.slime.squish", "mob.slime.big"),
-    ("entity.small_magmacube.death", "mob.magmacube.small"),
-    ("entity.small_magmacube.hurt", "mob.magmacube.small"),
+    ("entity.small_magmacube.death", "mob.slime.small"),
+    ("entity.small_magmacube.hurt", "mob.slime.small"),
     ("entity.small_magmacube.squish", "mob.magmacube.small"),
     ("entity.small_slime.death", "mob.slime.small"),
     ("entity.small_slime.hurt", "mob.slime.small"),
@@ -375,7 +377,7 @@ const SOUNDS: [(str, str); 443] = [
     ("entity.witch.hurt", "mob.villager.hit"),
     ("entity.witch.throw", "random.bow"),
     ("entity.wither.ambient", "mob.wither.idle"),
-    ("entity.wither.break_block", "random.explode"),
+    ("entity.wither.break_block", "mob.zombie.woodbreak"),
     ("entity.wither.death", "mob.wither.death"),
     ("entity.wither.hurt", "mob.wither.hurt"),
     ("entity.wither.shoot", "mob.wither.shoot"),
@@ -426,7 +428,7 @@ const SOUNDS: [(str, str); 443] = [
     ("item.firecharge.use", "mob.ghast.fireball"),
     ("item.flintandsteel.use", "fire.ignite"),
     ("item.hoe.till", "dig.gravel"),
-    ("item.shield.block", "random.anvil_land"),
+    ("item.shield.block", "mob.zombie.wood"),
     ("item.shield.break", "random.break"),
     ("item.shovel.flatten", "dig.gravel"),
     ("music.creative", "music.game.creative"),
@@ -462,15 +464,23 @@ fn named(key: String) -> String {
     return key.copy()
 }
 
+/// Tells the client to play `name`, with the rest of what the server said but for the category, which 1.8 has in its own list.
+fn play(ctx: mut Ctx<Store>, name: String) ! Error {
+    if name.is_empty() { return }
+    var out = Writer.new()
+    out.string(name, 256)
+    _ = try ctx.r.varint()
+    try ctx.r.copy_to(mut out, 17usize)
+    ctx.to_client("named_sound_effect", out)
+}
+
 struct Numeric {}
 
 impl Handler<Store> for Numeric {
     fn run(ctx: mut Ctx<Store>) ! Error {
         let id = try ctx.r.varint()
         if id < 0 or usize.wrap(id) >= SOUNDS.len() { fail "unknown 1.9 sound {id}" }
-        ctx.w.string(String(SOUNDS[usize.wrap(id)].1), 256)
-        _ = try ctx.r.varint()
-        try ctx.r.copy_to(mut ctx.w, 17usize)
+        try play(mut ctx, String(SOUNDS[usize.wrap(id)].1))
     }
 }
 
@@ -478,16 +488,15 @@ struct Named {}
 
 impl Handler<Store> for Named {
     fn run(ctx: mut Ctx<Store>) ! Error {
-        ctx.w.string(named(try ctx.r.string(256)), 256)
-        _ = try ctx.r.varint()
-        try ctx.r.copy_to(mut ctx.w, 17usize)
+        let name = named(try ctx.r.string(256))
+        try play(mut ctx, name)
     }
 }
 
 /// Both forms lose the category and use the older named packet.
 pub fn register(t: mut Table<Store>) {
-    t.rewrite_as<Numeric>(Dir.Down, State.Play, Bound.Clientbound, "sound_effect", "named_sound_effect")
-    t.rewrite<Named>(Dir.Down, State.Play, Bound.Clientbound, "named_sound_effect")
+    t.custom<Numeric>(Dir.Down, State.Play, Bound.Clientbound, "sound_effect")
+    t.custom<Named>(Dir.Down, State.Play, Bound.Clientbound, "named_sound_effect")
 }
 
 @test

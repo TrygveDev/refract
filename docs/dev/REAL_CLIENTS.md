@@ -34,7 +34,7 @@ gh run download <run id> -D out        # one folder per version
 | `pack` | What the player does about resource packs. The run waits until Refract has made its packs, but not with `early`: there the client joins while they are made, waits for its pack, and says yes. With `late` that takes half a minute, so the client is let in without, and says yes in the world, at the step `question` of a scene such as `late-pack.json`. `yes` and `no` answer the game's question. `broken` says yes, and the download then fails with a 404. `own` gives the server a pack of its own, with pink diamonds, and says yes to it after 35 seconds, longer than a game stays that hears nothing. `plugin` puts the same files into the test plugin `pack`, which the scene has to ask for with `"beside": ["pack"]`, so that Calcite makes a pack of them and offers it in the world. The check fails when the game asks more or fewer times than it should, or doesn't fetch what it should, so on a version without a pack it checks that nothing is asked, and with `own` from 1.20.3 on that it fetches Refract's too, without a question of its own. There is a picture of each question. `sounds` says yes on a server where a bot of the same version has been before, so the pack with the newer sounds is there too; in all the others `newer_sounds` is off. With the scene `all-sounds.json` the game's own log then says which of the 2,049 sounds it plays right. The pack for 1.8 is turned on for this, unless you give `settings` of your own: those then need `newer_textures_1_8 = true`. `asked` and `by-hand` are for scenes about the message on 1.8, with the settings as they come: with `asked` the folder isn't there until the step `question`, and with `by-hand` the game starts with the pack already among its own. |
 | `control` | Also run the client on Mojang's own server of its version. Turn it off to save two minutes when you only want pictures. |
 | `file_run` | The number of a run of `release-file.yml`: play the very file it made instead of building one. For a release ([BUILDING](BUILDING.md#a-release)). |
-| `calcite` | A public release of Calcite to play on, such as `nightly-2026-12-23`, as a server owner has it. Empty means the commit in `plugin/get-sdk.sh`. |
+| `calcite` | A public release of Calcite to play on, such as `nightly-2026-12-24`, as a server owner has it. Empty means the commit in `plugin/get-sdk.sh`. |
 | `bots` | A program of `tests/harness/bin` to run on Linux on the same server and plugin, with its options, such as `textures.js --restarts 1.16.5`. It needs `--log-dir` and `--out`, which the job gives it, and its report and logs are the artifact `bots-1`. With a semicolon between them, as in `online.js; refract-e2e.js --at-once 4`, each has a machine of its own, `at_once` at the same time, and an artifact with its number. [`bots.js`](TESTING.md#a-round-of-bots) fills this in and reads the answer. For what only Linux shows, and for when your own machine is busy. With `versions=none` nothing else runs. Its folder is uploaded for everybody to see, so only the reports in it are: `.log`, `.txt`, `.md`, `.json` and `.png`. A world, or a recording of what a server sent, never is |
 
 ### Only what a change reaches
@@ -76,6 +76,8 @@ the first is beside it in `refract-first`.
 Up to 1.10.2 a game that draws a frame between the two packets a dropped item comes in says `Item entity <id> has no item?!`, and shows a block of stone for that frame. It does so on Mojang's own server too, for one item in 2,000
 to 30,000 that come into sight (`LATE_ITEM` in the same file has the versions and the runs). So the line is let through on those versions when it is no more than one frame of an item, which is three lines, and no more than two items of a visit. The report counts
 them. An item that waits longer, or never hears what it is, turns the visit red. What this can't see: a fault of ours that keeps one or two items waiting for a single frame.
+A [scene](#scenes) is held to the game's log too, but for all the sound engine says, as a scene can play more sounds than it has room for, and for the
+letters 1.16 can't draw while it loads its packs.
 A visit says what went wrong, not why: with nothing set up there is no trace. Play the same part as a scene with the usual settings for that.
 
 #### What the pictures are compared with
@@ -100,7 +102,7 @@ node tests/harness/bin/looks.js out/client-*/*/refract/report.json
 `release-file.yml` plays them all with the file it builds, on the public Calcite named there ([BUILDING](BUILDING.md#a-release)). To play them again, or without the rest:
 
 ```sh
-gh workflow run real-client.yml -f versions=all -f scenario=tour -f control=false -f at_once=26 -f per_machine=2 -f file_run=<its run id> -f calcite=nightly-2026-12-23
+gh workflow run real-client.yml -f versions=all -f scenario=tour -f control=false -f at_once=26 -f per_machine=2 -f file_run=<its run id> -f calcite=nightly-2026-12-24
 gh workflow run real-client.yml -f versions=all -f scenario=tour -f control=false -f at_once=26 -f per_machine=2 -f ref=$(git rev-parse origin/main)      # built from main
 ```
 
@@ -174,10 +176,10 @@ gh workflow run real-client.yml -f versions=eras -f control=false -f scenario=re
 ```
 
 The player looks at three newer blocks, holds a newer item, walks and says something. Then the server restarts under them, on Linux in place, and they do it all again. Then once more, and 35 seconds of standing about. Nobody gives them the
-item a second time. It needs a Calcite that [hands on players on older versions](CALCITE_LIMITS.md#what-the-host-controls), and [bots](TESTING.md#through-a-restart) do the same on all versions at once.
+item a second time. [Bots](TESTING.md#through-a-restart) do the same on all versions at once.
 
-On 23 December 2026 (run 51236368304) all twelve passed every check, and the pictures show the same blocks and the same item before and after both restarts. Look at them too, since no check sees
-what a block looks like. The world was back 0.8 to 3.6 seconds after the command.
+On 24 December 2026, on Calcite's `nightly-2026-12-24` (run 51556563431), all twelve passed every check, and the pictures show the same blocks and the same item before and after both restarts. Look at them too, since no check sees
+what a block looks like. The world was back 0.7 to 3.9 seconds after the command.
 
 That takes [a game that keeps its pack](ARCHITECTURE.md#the-plugin). In a run a few hours before (51212114022) each was offered it once more after a restart and loaded everything again, for 14 to 33 seconds up to
 1.18.2 on these machines, which draw without a graphics card and run two games at once. 1.18.2 answered after 32 seconds, and as Refract waits for 30 it lost its newer textures. 1.15.2 got only 1.1 blocks far
@@ -218,17 +220,19 @@ where that is `0 -60 0`. The world is flat unless the scene says otherwise, and 
 | `{"left": 3000}`, `{"right": 80}`, `{"middle": 80}` | Holds a mouse button for so many milliseconds. `"held": "shift"` holds a key meanwhile. With `"shot": "name"` there is a picture just before the button is let go. |
 | `{"press": "left"}`, `{"release": "left"}` | Holds the left, middle or right mouse button, or a key, while the next steps run, and lets go of it. |
 | `{"key": "e"}`, `{"hold": "w", "ms": 800}` | Presses or holds a key, by its X name (`Escape`, `F5`, `space`). |
-| `{"click": "chest", "slot": {"chest": 0}}` | Clicks a slot of the open window: `chest` or `inventory`, and `chest`, `main` or `hotbar` with a number from 0. `"rows"` is how many rows the chest has, if not 3; a hopper is one of 1 row whose first slot is number 2. `"held"` holds a key here too, and `"button": 3` is the right one. `"times": 2` is a double click. |
-| `{"quick": "chest", "slots": [{"chest": 0}, {"chest": 9}], "gap": 150, "shot": "sorting"}` | Left clicks one slot after another, `gap` ms apart, without waiting for the server. With `shot` it takes a picture before each next click. |
+| `{"click": "chest", "slot": {"chest": 0}}` | Clicks a slot of the open window: `chest` or `inventory`, and `chest`, `main` or `hotbar` with a number from 0. `"rows"` is how many rows the chest has, if not 3; a hopper is one of 1 row whose first slot is number 2. A `crafting` table has a `grid` from 0 to 8 and a `result` too. `"held"` holds a key here too, and `"button": 3` is the right one. `"times": 2` is a double click. |
+| `{"quick": "chest", "slots": [{"chest": 0}, {"chest": 9}], "gap": 150, "shot": "sorting"}` | Left clicks one slot after another, `gap` ms apart, without waiting for the server. A slot can have `"button": 3` for the right one, or `"fills": true` for the one that puts something into a bundle in that version. With `shot` it takes a picture before each next click. |
 | `{"drag": "inventory", "slots": [{"main": 0}, {"main": 1}]}` | Holds the button while the pointer goes over the slots, which spreads what it carries. |
 | `{"point": [-73, -40]}` | Clicks so many interface pixels right of and below the middle of the screen, for what is not a slot. |
 | `{"say": "hello"}` | Says it in chat. |
 | `{"type": "Dear diary"}` | Types it into the screen that is open, such as a book or a sign. |
 | `{"chat": "[No thanks]"}` | Clicks on that text in the chat, with a picture before and after. The chat has to be open: `{"key": "t"}`. |
 | `{"question": 1}` | Makes the folder 1.8 needs, says yes to the game's question about a pack and waits until the pack is loaded. |
+| `{"other": {"stand": [0.5, 0, 4.5], "look": [0.5, 1.6, 0.5], "item": "iron_spear"}}` | A second player, a bot that plays the newest version, stands there, looks at that point and has that in the main hand. For what one player sees of another. `{"other": "press"}` and `{"other": "release"}` hold and let go of its use button. |
 | `{"rejoin": 12}` | Leaves by the game's menu and joins again from the server list, so many times. |
 | `{"return": 3}` | After the game has thrown the player out: back to the server list and in again, at most so many times. The notes of the check say how each try ended. It fails if the player never gets in, or was not thrown out. For finding out what a fault does to a player. |
 | `{"wait": 1000}`, `{"shot": "name"}` | Waits; takes a picture. |
+| `{"film": "name", "part": [480, 270], "commands": ["setblock ...", 250]}` | Every picture the game draws while these server commands run, on one sheet, in order from the left and from the top. A number is a wait in ms, and `part` how much around the middle of the screen is kept, in pixels. For what is wrong for one or two pictures only, which a `shot` never catches. `ms` in the notes says when each came. 200 at most. |
 | `{"hears": "entity.sniffer.hurt"}` | Fails unless the game's log says within five seconds (`"within"`: milliseconds) that it played what the newest game plays for that sound, since the last step that could make one. With `"times": 1` it listens for a second more and fails if the sound came twice: a game that plays something by itself must not be told as well. A list of sounds is for one that older games have another recording for: any of them will do. `tests/harness/scenes/pack-sounds.json` with `pack=own` plays two sounds out of a server's pack. |
 | `{"expect": "block 2 -60 0 minecraft:air"}` | Asks the server `execute if ...` and fails if it says no. |
 

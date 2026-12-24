@@ -5,6 +5,7 @@
 // name is that of an item definition, which the pack can take from the newest client as it is. From 1.9
 // to 1.13.2 there is only how worn an item is (worn.js).
 import { places, use } from '../../tests/harness/lib/item-kinds.js'
+import { blocks } from './data.js'
 import { bare, edit, resolve, text, tint } from './files.js'
 import { shape } from './shapes.js'
 import { wornModel } from './worn.js'
@@ -163,36 +164,30 @@ function define (files, name, { model }) {
 // there, and tells the server of each. The others dig, till, or are put on.
 const CARRIER = 'stone_sword'
 
-// What a stack goes as. It needs a number for each of some 250 items, and a stone sword lasts 131 uses.
-const STACKS = 'diamond_sword'
+// What stacks go as, a share of them as each. They need a number for each of some 330 items, and a stone sword lasts 131 uses. A game goes through
+// all the looks of an item each time it draws one, so they aren't all on the same.
+const STACKS = ['diamond_sword', 'iron_sword']
 
-// Stand-ins the game puts down in one place only, farmland or a jungle log, and the items that go there too. Any other
-// item loses nothing as a sword.
-const SOWN = { wheat_seeds: ['torchflower_seeds', 'pitcher_pod'], cocoa_beans: [] }
-
-// What the items of `restsFor` go as, a share of them as each. In the hand they are their stand-in, so anything that lasts
-// long will do. A game goes through all the looks of an item each time it draws one, so they aren't all on the same.
+// The same for the items of `restsFor`. In the hand they are their stand-in, so anything that lasts long will do.
 const SHARES = ['diamond_pickaxe', 'diamond_axe', 'diamond_shovel', 'diamond_hoe']
 
 // The grass of an item: `GrassColor.getDefaultColor`, of the temperature 0.5 and the downfall 1 its definitions name.
 const GRASS = 0x7CBD6B
 
+// Whether something can stand on the block of that name.
+const solid = name => blocks.get(name)?.boundingBox === 'block'
+
 // Why an item is its stand-in in the player's own hand from 1.9 to 1.13.2: that one does there what it does, and a sword
 // can't. Everywhere else it is itself. The first are those that stack. `base` is the stand-in, both are named as in 26.4.
-// Refract itself shows the loom to these games, in a chest, and has to know what lies in it
-// (engine/steps/s767_768/choices.calx).
+// A block that goes as a sword is there when the server has answered. Who bridges a gap steps on it before that and falls, so
+// what can be stood on is a block in the hand. A torch, a flower or a sign can wait for the answer.
 const RESTS = {
-  block: (name, base) => places(name) && places(base) && (SOWN[base]?.includes(name) ?? true),
+  block: (name, base) => places(name) && places(base) && solid(name),
   food: name => ['eat', 'drink'].includes(use(name)),
-  rest: name => name === 'wind_charge',
-  loom: name => name.endsWith('_dye')
+  rest: name => name === 'wind_charge'
 }
 const RESTS_ALONE = {
-  box: name => name.endsWith('shulker_box'),
-  boat: name => /_(boat|raft)$/.test(name),
-  bucket: name => name.endsWith('bucket'),
-  stew: name => name.endsWith('_stew'),
-  loom: name => name.endsWith('_banner_pattern')
+  stew: name => name.endsWith('_stew')
 }
 
 /** Which of these an item of 26.4 is where `base` is its stand-in, or undefined if it is itself in the hand too. */
@@ -213,22 +208,24 @@ export const staysFor = ({ base }) => Object.entries(STAYS).find(([, is]) => is(
 /**
  * The same for 1.9 to 1.13.2, for the items `missing` ([{ name, id, base }], `base` an item of 26.4)
  * that `staysFor` has nothing on. `uses` gives how often the client lets an item of 26.4 be used, 0 if it doesn't wear
- * out. Returns { looks: [{ id, name, as, look, uses, carried, rests }], bases: [{ id, name, uses, looks, worn }] }: what each
+ * out. Returns { looks: [{ id, name, as, look, uses, carried, rests }], bases: [{ id, name, uses, looks, worn, models }] }: what each
  * goes as, its number there, how long it lasts itself, whether the two have nothing in common, whether it is its stand-in
- * in the hand, and what the numbers of each base are.
+ * in the hand, and what the numbers of each base are, with the model of each.
  */
 export function dressWorn (files, missing, named, uses, items) {
   const { newest } = files
   const groups = new Map()
   const all = missing.filter(i => !staysFor(i))
   const resting = all.filter(i => restsFor(i, items))
+  const stacks = all.filter(i => !resting.includes(i) && !leatherFor(i.name, files.protocol) && items.get(i.name).stackSize > 1)
+  // The one of `kinds` that `item` goes as, or undefined if it isn't in `list`.
+  const share = (kinds, list, item) => kinds[Math.floor(list.indexOf(item) * kinds.length / list.length)]
   for (const item of all) {
     const { name, id, base } = item
-    const { stackSize, maxDurability = 0 } = items.get(name)
-    const nth = resting.indexOf(item)
-    const as = leatherFor(name, files.protocol) ?? (nth >= 0 ? SHARES[Math.floor(nth * SHARES.length / resting.length)] : stackSize > 1 ? STACKS : maxDurability && uses(base) ? base : CARRIER)
+    const { maxDurability = 0 } = items.get(name)
+    const as = leatherFor(name, files.protocol) ?? share(SHARES, resting, item) ?? share(STACKS, stacks, item) ?? (maxDurability && uses(base) ? base : CARRIER)
     if (!groups.has(as)) groups.set(as, [])
-    groups.get(as).push({ id, name, as, uses: maxDurability, carried: as !== base, rests: nth >= 0 })
+    groups.get(as).push({ id, name, as, uses: maxDurability, carried: as !== base, rests: resting.includes(item) })
   }
   const looks = []
   const bases = []
@@ -244,7 +241,7 @@ export function dressWorn (files, missing, named, uses, items) {
     })
     files.files.set(`assets/minecraft/models/item/${named(as)}.json`, wornModel(files, named(as), uses(as), models, worn))
     looks.push(...group.map((i, n) => ({ ...i, look: n + 1 })))
-    bases.push({ id: items.get(as).id, name: as, uses: uses(as), looks: group.length, worn })
+    bases.push({ id: items.get(as).id, name: as, uses: uses(as), looks: group.length, worn, models })
   }
   return { looks, bases: bases.sort((a, b) => a.id - b.id) }
 }

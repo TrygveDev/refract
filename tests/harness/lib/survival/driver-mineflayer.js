@@ -94,7 +94,7 @@ const WINDOW = /^(?:open_window|open_horse_window|close_window|craft_progress_ba
 const hidden = (name, p) => WINDOW.test(name) || (/^(?:window_items|set_slot)$/.test(name) && p.windowId > 0)
 
 export class MineflayerDriver {
-  /** `account` is `{ id, keys }` for a player who signs what they say. */
+  /** `account` is `{ id, keys }` for a player who has a key for their chat, from 1.19 on. */
   constructor ({ port, protocol, username, trace, report, log, account = null }) {
     Object.assign(this, { port, protocol, username, trace, report, log, account })
     this.lift = consoleLiftFor('calcite', protocol)
@@ -132,7 +132,7 @@ export class MineflayerDriver {
     this.Item = require('prismarine-item')(bot.registry)
     const client = this.wire = bot._client
     correctPackets(client, protocol)
-    if (this.account) signChat(client, this.account.id, this.account.keys)
+    if (this.account) signChat(client, protocol, this.account.id, this.account.keys)
     let versionData = null
     try { versionData = loadVersion(protocol) } catch {}
     const watch = state => watchParser(client.deserializer, { versionData, state }, report.parseErrors)
@@ -156,7 +156,8 @@ export class MineflayerDriver {
       try {
         if (hidden(event, args[0]) || screens.ignores(event, args[0])) return true
         const answer = emit.call(this, event, ...args)
-        if ((event === 'window_items' || event === 'set_slot') && args[0].windowId === 0) recraft()
+        // Of single slots only those of the grid make the game match a recipe, and not the result the server puts beside it.
+        if (args[0]?.windowId === 0 && (event === 'window_items' || (event === 'set_slot' && args[0].slot > 0 && args[0].slot < 5))) recraft()
         if (event === 'block_change' || event === 'multi_block_change') predictions?.settle(event, args[0])
         if (event === 'acknowledge_player_digging') predictions?.acknowledge(args[0].sequenceId)
         return answer
@@ -430,7 +431,7 @@ export class MineflayerDriver {
     const sequence = this.protocol >= 759 ? this.sequence() : 0
     if (!pos) {
       if (this.protocol >= 755 && this.protocol <= 766) this.write('position_look', { ...place })
-      return this.write('use_item', { hand, sequence, rotation: { x: 0, y: 0 } })
+      return this.write('use_item', { hand, sequence, rotation: { x: place?.yaw ?? 0, y: place?.pitch ?? 0 } })
     }
     const [side, top] = this.protocol < 315 ? [8, 16] : [0.5, 1]
     this.write('block_place', {
@@ -535,6 +536,37 @@ export class MineflayerDriver {
       this.bot.setControlState('sprint', false)
     }
     await sleep(100)
+  }
+
+  /** While `on`, the caller moves the player with `soar`, and mineflayer's own physics rests. */
+  inAir (on) {
+    this.bot.entity.velocity.set(0, 0, 0)
+    this.bot.physicsEnabled = !on
+  }
+
+  /** One tick's move to `p`, looking as it says in degrees. */
+  soar (p, onGround = false) {
+    const y = p.y + this.lift
+    this.bot.entity.position.set(p.x, y, p.z)
+    this.wire.write('position_look', { x: p.x, y, z: p.z, yaw: p.yaw, pitch: p.pitch, onGround, flags: { onGround, hasHorizontalCollision: false } })
+  }
+
+  /** Walks over land for `ms`, jumping at what is in the way and turning where that doesn't help. */
+  async roam (yaw, ms, random = Math.random) {
+    const { bot } = this
+    let last = bot.entity.position.clone()
+    try {
+      for (const end = Date.now() + ms; Date.now() < end; await sleep(500)) {
+        this.alive()
+        const p = bot.entity.position
+        if (p.distanceTo(last) < 0.5) yaw += 60 + random() * 120
+        last = p.clone()
+        const a = yaw * Math.PI / 180
+        await bot.lookAt(new Vec3(p.x - Math.sin(a) * 10, p.y + 1.62, p.z + Math.cos(a) * 10), true)
+        bot.setControlState('forward', true)
+        bot.setControlState('jump', true)
+      }
+    } finally { bot.clearControlStates() }
   }
 
   /** Jumps, and calls `falling` with the height above the ground on every tick of the way down. */

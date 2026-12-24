@@ -6,6 +6,7 @@ import { randomUUID } from 'node:crypto'
 import { encodeVarInt, frame, readVarInt } from './framing.js'
 import { limitedLog } from './proc.js'
 import { parsePacket, serializePacket } from './protocol.js'
+import { Known } from './strict-state.js'
 import { textFaults } from './strict-text.js'
 
 const MAX_PACKET = 8388608
@@ -108,6 +109,7 @@ export class ModernClient {
         if (this.buffer.length < end) return
         const payload = decodeFrame(this.buffer.subarray(length.size, end), this.threshold)
         this.buffer = this.buffer.subarray(end)
+        this.keep?.(this.state, payload)
         packet = checkedPacket(this.version, this.state, 'toClient', payload)
       } catch (err) {
         this.report.parseErrors.push({ state: this.state, error: err.message })
@@ -115,6 +117,8 @@ export class ModernClient {
       }
       // This client reads any text; the game doesn't, and would be gone.
       for (const error of textFaults(this.version.protocol, this.state, packet.name, packet.data)) this.report.parseErrors.push({ kind: 'a text the game refuses', state: this.state, name: packet.name, error })
+      this.known ??= new Known(this.version)
+      if (this.state === 'play') for (const error of this.known.faults(packet.name, packet.data)) this.report.parseErrors.push({ kind: 'something the game fails on', state: this.state, name: packet.name, error })
       this.log('S>C', packet.name, packet.data)
       try {
         this.receive(packet.name, packet.data)

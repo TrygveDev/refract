@@ -11,6 +11,7 @@ starts.
 
 ```sh
 node tools/textures/build.js            # after any change here or in the mappings, and for a new Minecraft version
+node tests/harness/bin/made.js --github # the same on GitHub, without the 7 GB it takes here (docs/dev/TESTING.md, "On GitHub")
 node tools/textures/build.js --check    # fails if something they are made from changed since, and says what. Needs no client
 node tools/textures/build.js --fresh    # works through every version again, as `ci` does
 node tools/textures/build.js --only 1.16.5,1.21.1   # while working: just these packs. Never commit what it leaves
@@ -64,8 +65,16 @@ The same lists say how loud and how high a game plays each recording, and Mojang
 node tools/textures/loudness.js build/xlate            # for a new version, or after a change to what stands in for a sound; --check says whether it is up to date
 ```
 
-Only where most of the recordings are the same: another recording is as loud as it is, and no list says how loud that is. The clicks of newer wood are an
-exception, since every older server said how loud those are.
+That goes for a sound most of whose recordings are the same. Where another recording stands in, no list says how loud that is, so `measured.txt` has it for each of the 4,073 recordings
+concerned: the loudest 0.3 seconds, weighted as an ear hears them. A stand-in that is 6 dB off or more is told to be softer or louder, but never less than 0.05 or more than 4 times.
+When `loudness.js` says that some weren't measured yet, as after a new stand-in or a new version, measure them. It takes a minute for all of them, needs `ffmpeg`, and keeps the recordings
+in the shared folder:
+
+```sh
+node tools/textures/measure.js build/xlate
+```
+
+The clicks of newer wood are an exception, since every older server said how loud those are.
 
 A recording is one file at Mojang's, listed by its SHA-1, so none has to be fetched to choose among them. `sounds.txt` says what
 a sound is worth, and how much of that a second and a third recording of it still are: steps come back all the time, and one
@@ -81,6 +90,8 @@ wrote in `engine/gen`. A new kind of item model stops it with the item's name.
 |---|---|
 | `clients.js` | The versions that get a pack, and which protocols share one |
 | `items.js` | How every missing item gets its look, for each way a game can tell items apart |
+| `mobs.js` | Which newer mobs a pack shows as themselves, from which class of the newest client, and which of their parts move ([MOB_LOOKS](../../docs/dev/MOB_LOOKS.md)) |
+| `mob.calx` | Puts the boxes of one mob together from a client's jar, to compare with the game's own |
 | `worn.js` | The models of items that 1.9 to 1.13.2 tell apart by how worn they are |
 | `shapes.js` | Models of our own for the few items a game draws by code, such as chests and heads |
 | `files.js` | Which files of the newest client a model needs, and the edits that make them readable for an older game |
@@ -100,7 +111,9 @@ wrote in `engine/gen`. A new kind of item model stops it with the item's name.
 | `facts/all.mjs` | Asks every game what its blocks are to the player |
 | `facts/java.mjs` | How the programs in Java that ask them are compiled, once for all of them, and run |
 | `recipe.js` | Writes `engine/gen/textures.bin`, the recipe the plugin makes the packs by |
+| `stands.js` | Which files each look stands on, for the recipe: what a server's own pack hides follows from that |
 | `pack.calx` | Makes the packs as the plugin does (`engine/textures`) |
+| `steps.calx` | Counts what each step of that costs a server, and fails if one costs too much ([in small steps](../../docs/dev/LEGACY_TEXTURES.md#in-small-steps)) |
 | `data.js`, `mappings.js` | Read the block states, the items and the engine's mappings |
 | `version.js` | What one version's pack is made of |
 | `lanes.js`, `lane.js` | The threads the versions are worked through in |

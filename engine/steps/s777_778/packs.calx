@@ -50,11 +50,14 @@
 ///
 /// On a server's first start the packs are made while players may already come. Who comes then waits for theirs in the same way: the host is
 /// asked (`Ctx.await_pack`), and says where it is as soon as it is served, or after a few seconds that it takes too long. Then the client is
-/// let in, and offered the pack in the world when it is there.
+/// let in, and offered the pack in the world when it is there. So is one whose host doesn't say within a second that the pack is
+/// being made (`BEING_MADE`): it may have too much to do, and there may be none coming.
 ///
 /// A client that takes a pack in the world has chunks and items with the look from before. The host sends them once more (`Ctx.resend`).
 module steps.s777_778.packs
 
+import hold.{ANSWER_TICKS, HOLD_TICKS}
+import likeness.{sheets_message}
 import nbt.tag.{Form, write}
 import state.{State}
 import std.nbt.{Tag}
@@ -64,7 +67,7 @@ import steps.s777_778.invite
 import steps.s777_778.looks.{ItemLooks, Other, Phase}
 import steps.s777_778.store.{Store}
 import textures.joined.{Joined, mark_of}
-import textures.looks.{looks_for, pack_for}
+import textures.looks.{How, looks_for, pack_for}
 import textures.theirs.{CHANNEL, Hidden, hear}
 import types.text.{NEW_FORM_FROM}
 import types.text_packets.{ResourcePackPush}
@@ -78,6 +81,16 @@ const V1_8: i32 = 47
 
 /// The channel of the host's answer to `Ctx.await_pack`.
 pub const READY: str = "refract:pack"
+/// The channel of the host's answer to `Ctx.ask_sheets`.
+pub const SHEETS: str = "refract:sheets"
+/// The channel of what only gives the engine a turn (`Output.wakes`).
+const WAKE: str = "refract:wake"
+
+/// Its first answer, in place of an address, while the pack is being made.
+pub const BEING_MADE: str = "being made"
+
+/// How many ticks after that the host says at the latest that it takes too long: 10 seconds.
+pub const MADE_WITHIN: i64 = 200
 
 /// Refract's pack, in the packets that name it.
 pub const PACK: Uuid = Uuid { most: 0x5E7A0C1B6F2D4E83, least: -0x5B2C7D1E4F3A6B99 }
@@ -116,6 +129,7 @@ pub fn joined(ctx: mut Ctx<Store>) {
         Phase.Off => {
             if waits(ctx) {
                 ctx.store.look.phase = Phase.Waiting
+                ctx.store.look.asked = false
                 ctx.hold(THROUGH)
                 return
             }
@@ -128,7 +142,10 @@ pub fn joined(ctx: mut Ctx<Store>) {
         },
         Phase.On => return,
         // It went out before the server's.
-        _ => wonder(mut ctx, false),
+        _ => {
+            ctx.store.look.asked = false
+            wonder(mut ctx, false)
+        },
     }
     ctx.hold(THROUGH)
 }
@@ -177,7 +194,7 @@ fn waits(ctx: Ctx<Store>) -> bool {
     return ctx.pack_coming() and not is_there(ctx) and pack_for(ctx.words.client) != none and ctx.store.look.others.is_empty() and (ctx.flag(setting_for(ctx.words.client)) or chats(ctx))
 }
 
-/// What the host says to `Ctx.await_pack`, with an empty `url` if the pack isn't there soon.
+/// What the host says to `Ctx.await_pack`, with an empty `url` if the pack isn't there soon, or `BEING_MADE`.
 pub fn ready_message(url: String) -> List<u8> {
     var w = Writer.new()
     w.string(String(READY), MAX_STRING)
@@ -185,9 +202,29 @@ pub fn ready_message(url: String) -> List<u8> {
     return w.into_bytes()
 }
 
+/// What the host says to `Ctx.ask_sheets`: `sheets` in the order the recipe has them.
+pub fn sheets_answer(sheets: List<List<u8>>) -> List<u8> {
+    var w = Writer.new()
+    w.string(String(SHEETS), MAX_STRING)
+    w.raw(sheets_message(sheets))
+    return w.into_bytes()
+}
+
+/// What the host sends for `Output.wakes`.
+pub fn wake_message() -> List<u8> {
+    var w = Writer.new()
+    w.string(String(WAKE), MAX_STRING)
+    return w.into_bytes()
+}
+
 // The host's answer.
 fn arrived(ctx: mut Ctx<Store>) ! Error {
     let url = try ctx.r.string(MAX_STRING)
+    if url == BEING_MADE {
+        // It looks once a second, and its word may take a second more.
+        if ctx.store.look.phase == Phase.Waiting { ctx.hold_on(MADE_WITHIN + 2 * ANSWER_TICKS) }
+        return
+    }
     let late = ctx.store.look.late
     ctx.store.look.late = false
     if not late and ctx.store.look.phase != Phase.Waiting {
@@ -257,7 +294,9 @@ impl Handler<Store> for Offer {
         } else if ctx.store.look.phase == Phase.Unasked {
             ctx.store.look.phase = Phase.Asked
             ctx.recall()
-        } else if ctx.store.look.phase == Phase.Waiting {
+        } else if ctx.store.look.phase == Phase.Waiting and not ctx.store.look.asked {
+            // Once: the host has enough to do if its answer isn't here with the next chunks.
+            ctx.store.look.asked = true
             ctx.await_pack()
         }
         wonder(mut ctx, true)
@@ -271,6 +310,7 @@ fn remembered(ctx: mut Ctx<Store>) ! Error {
         return
     }
     if said == YES {
+        ctx.hold_on(HOLD_TICKS)
         offer(mut ctx)
         return
     }
@@ -526,6 +566,11 @@ impl Handler<Store> for Told {
             try remembered(mut ctx)
         } else if channel == READY {
             try arrived(mut ctx)
+        } else if channel == SHEETS {
+            let sheets = ctx.r.rest()
+            ctx.sheets(sheets)
+        } else if channel == WAKE {
+            // It has done what it is for.
         } else {
             ctx.pass()
         }
@@ -641,6 +686,7 @@ fn finish(ctx: mut Ctx<Store>, loaded: bool) {
         ctx.store.down.looks = none
         ctx.store.up.looks = none
         coats.undress(mut ctx)
+        ctx.likenesses([], How.Swap, 0usize)
     }
     ctx.dressed(loaded)
     let now = ctx.store.look.hidden.copy()
@@ -661,4 +707,7 @@ fn wear(ctx: mut Ctx<Store>) {
     ctx.store.coats.dress(looks.coats, looks.how, usize.wrap(ctx.number("newer_textures_displays")))
     ctx.store.down.looks = some(ItemLooks.of(looks))
     ctx.store.up.looks = some(ItemLooks.of(looks))
+    let most = usize.wrap(ctx.number("newer_mobs"))
+    ctx.likenesses(looks.mobs, looks.how, most)
+    if most > 0 and not looks.mobs.is_empty() { ctx.ask_sheets() }
 }
