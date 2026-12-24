@@ -1521,7 +1521,7 @@ for the same with the pack on 1.9 to 1.13.2: a dye, a pattern, a flower, a torch
 
 Up to 1.19.2 a sound that goes with a mob is put where the mob is, and what a mob is heard doing by a number of the server's needs the recordings (`engine/voices.calx`). The check gives every client each of the 2,049 sounds with a copper golem
 and fails unless it hears what it does for that sound at a place, with the pack and without. It has fangs snap, a sniffer dig, an armadillo peek and a totem save somebody (`tests/harness/lib/mob-voices.js`). What goes by the clock is
-tested in the engine (`voices`, `voices_test`), since the translator has none, and `tests/harness/scenes/mobs-heard.json` with `pack=sounds` has a copper golem turn its head in Mojang's own game.
+tested in the engine (`voices`, `voices_test`), since the translator has none, and `tests/harness/scenes/mobs-heard.json` with `pack=sounds` has a copper golem turn its head, a warden's heart beat, a phantom flap, a breeze whirl, fangs snap and a totem save the player in Mojang's own game.
 
 A few sounds have changed sides the other way: today's server tells everybody of flint and steel, shears on a hive, armor that is put on and a saddle on a pig, which older games play by themselves, so their player heard each twice. And since
 26.4 the player's own game burps after a meal, which up to 26.3 waits for the server. `engine/played.calx` keeps back the one and adds the other. The check here only compares its numbers with the newest game's lists of sounds, items and food;
