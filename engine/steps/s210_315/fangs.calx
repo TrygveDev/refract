@@ -1,0 +1,109 @@
+/// The fangs an evoker calls out of the ground, for the games that have none, 1.8 to 1.10.2.
+///
+/// They were a snowball there, which falls through the ground in the tick it comes (`EntityThrowable.onUpdate`, 1.8.9 and 1.10.2 jars). So a player was bitten by nothing
+/// they could see. Now a skeleton's skull comes out of the ground in their place, on the head of an armor stand nobody sees. It looks where the row of fangs goes.
+///
+/// The newest game draws nothing either until the server says that they bite (`EvokerFangsRenderer`, 26.4.1 jar), which is 7 ticks before it hurts.
+module steps.s210_315.fangs
+
+import state.{Bound, Dir, State}
+import step.{Ctx, Handler, Table}
+import steps.s316_335.entities.{FANGS, FANGS_FLAGS, ObjectSpawn}
+import steps.s316_335.store.{Store, entity}
+import wire.{Writer}
+
+/// The object ID of an armor stand.
+const ARMOR_STAND: u8 = 78
+/// What the server says of them as they come up.
+const BITES: u8 = 4
+
+/// It burns while they bite, so that the skull is bright although the feet are in the ground (`fish`). 1.8.0 shows the flames, so it doesn't before.
+const BURNS: u8 = 0x01
+/// Where the data of a stand has its own flags, and the one that says it has no size.
+const STAND_FLAGS: u8 = 11
+const NO_SIZE: u8 = 0x10
+
+/// The slot of the head, and a skeleton's skull.
+const HEAD: i32 = 5
+const SKULL: i16 = 397
+
+/// How far below the fangs the stand is before they bite, in blocks, so that all of the skull is in the ground, and how far it comes up then, in parts of a block of which there
+/// are 4096. A skull is 0.59 blocks high and lies 1.51 above the feet (`LayerCustomHead`, 1.8.9 jar).
+const BELOW: f64 = 2.125
+const UP: i16 = 2560
+/// Fangs have the angle of their row counted from east, and a stand from south.
+const QUARTER: i32 = 64
+
+struct Spawn {}
+impl Handler<Store> for Spawn {
+    fn run(ctx: mut Ctx<Store>) ! Error {
+        let start = ctx.r.mark()
+        let id = try ctx.r.varint()
+        let uuid = ctx.r.mark()
+        try ctx.r.skip(16usize)
+        if i32(try ctx.r.u8()) != -FANGS {
+            ctx.r.seek(start)
+            try ObjectSpawn.run(mut ctx)
+            return
+        }
+        let at = [try ctx.r.f64(), (try ctx.r.f64()) - BELOW, try ctx.r.f64()]
+        _ = try ctx.r.u8()
+        let yaw = try ctx.r.u8()
+        // The data and the speed, which they don't have.
+        try ctx.r.skip(10usize)
+        let end = ctx.r.mark()
+        ctx.r.seek(uuid)
+        ctx.w.varint(id)
+        try ctx.r.copy_to(mut ctx.w, 16usize)
+        ctx.r.seek(end)
+        ctx.w.u8(ARMOR_STAND)
+        for v in at { ctx.w.f64(v) }
+        ctx.w.u8(0)
+        ctx.w.u8(u8.wrap(i32(yaw) - QUARTER))
+        ctx.w.raw([0u8; 10])
+        ctx.store.tracked.insert(id, entity(FANGS))
+        var data = Writer.new()
+        data.varint(id)
+        data.raw([0, 0, FANGS_FLAGS, STAND_FLAGS, 0, NO_SIZE, 255])
+        ctx.to_client("entity_metadata", data)
+    }
+}
+
+struct Status {}
+impl Handler<Store> for Status {
+    fn run(ctx: mut Ctx<Store>) ! Error {
+        let id = try ctx.r.i32()
+        let it = ctx.store.tracked.get(id) else {
+            ctx.pass()
+            return
+        }
+        if it.kind != FANGS {
+            ctx.pass()
+            return
+        }
+        if (try ctx.r.u8()) != BITES { return }
+        var data = Writer.new()
+        data.varint(id)
+        data.raw([0, 0, FANGS_FLAGS | BURNS, 255])
+        ctx.to_client("entity_metadata", data)
+        var head = Writer.new()
+        head.varint(id)
+        head.varint(HEAD)
+        head.i16(SKULL)
+        head.u8(1)
+        head.i16(0)
+        head.u8(0)
+        ctx.to_client("entity_equipment", head)
+        var move = Writer.new()
+        move.varint(id)
+        for by in [0i16, UP, 0i16] { move.i16(by) }
+        move.bool(true)
+        ctx.to_client("rel_entity_move", move)
+    }
+}
+
+/// What tells of fangs.
+pub fn register(t: mut Table<Store>) {
+    t.rewrite<Spawn>(Dir.Down, State.Play, Bound.Clientbound, "spawn_entity")
+    t.custom<Status>(Dir.Down, State.Play, Bound.Clientbound, "entity_status")
+}
