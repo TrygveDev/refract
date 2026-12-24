@@ -2,7 +2,9 @@
 
 import fs from 'node:fs'
 import path from 'node:path'
-import { toProtocol } from '../versions.js'
+
+/** Which of two releases is older, by their numbers. The table of versions would need the harness's packages, and the job that makes the sheets has none. */
+const older = (a, b) => a.localeCompare(b, 'en', { numeric: true })
 
 /** Every picture under `root` that belongs to a session with Refract, as [{ version, label, file, nr }]. */
 export function shotsOf (root) {
@@ -36,6 +38,6 @@ export function byLabel (shots) {
     groups.set(shot.label, group)
   }
   const middle = (g) => g.shots.map(s => s.nr).sort((a, b) => a - b)[g.shots.length >> 1]
-  for (const group of groups.values()) group.shots.sort((a, b) => toProtocol(a.version) - toProtocol(b.version) || a.nr - b.nr)
+  for (const group of groups.values()) group.shots.sort((a, b) => older(a.version, b.version) || a.nr - b.nr)
   return [...groups.values()].sort((a, b) => middle(a) - middle(b))
 }

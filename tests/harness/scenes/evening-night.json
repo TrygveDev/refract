@@ -102,7 +102,7 @@
     {"command":"kill @e[type=experience_orb]"}, {"command":"effect clear {player}"}, {"command":"effect give {player} instant_health 1 3 true"},
     {"command":"effect clear {player}"}, {"command":"clear {player}"}, {"command":"summon zombie 0.5 -60 3.6 {Tags:[\"foe\"],PersistenceRequired:1b,CustomName:\"Grim\"}"},
     {"command":"attribute @e[tag=foe,limit=1] minecraft:attack_damage base set 60"}, {"wait":4500}, {"shot":"dead by a zombie"},
-    {"point":[0,-8]}, {"wait":2500}, {"shot":"alive again"},
-    {"expect":"entity {player}[nbt={Health:20.0f}]"}
+    {"command":"kill @e[tag=foe]"}, {"point":[0,-8]}, {"wait":2500}, {"shot":"alive again"},
+    {"expect":"entity @a[name={player},nbt={Health:20.0f}]"}
   ]
 }
