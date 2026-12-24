@@ -1,0 +1,41 @@
+/// What a mob wears that is drawn over it: a harness, a saddle, or the armor of a nautilus. `likeness` shows it, and the pack says what there is (`textures.looks.Gear`).
+module likeness_gear
+
+import steps.s777_778.items.{Items}
+import steps.s777_778.values.{value}
+import textures.looks.{Gear}
+import wire.{Reader, Writer}
+
+/// The slots such things are worn in: the body, and the one for a saddle.
+const SLOTS: [u8; 2] = [6, 7]
+/// The serializer of a stack.
+const STACK: i32 = 7
+
+/// What a mob has in these slots, by the server's IDs of the items. 0 is nothing.
+pub struct Worn {
+    items: [i32; 2] = [0, 0]
+}
+
+impl Worn {
+    /// Takes in what the server says of a mob's equipment. `r` has read the mob's number.
+    pub fn hears(mut self, items: Items, r: mut Reader) ! Error {
+        loop {
+            let which = try r.u8()
+            if let at = SLOTS.to_list().position(|s| s == which & 0x7F) {
+                let from = r.mark()
+                self.items[at] = if (try r.varint()) > 0 { try r.varint() } else { 0 }
+                r.seek(from)
+            }
+            var gone = Writer.new()
+            try value(items, STACK, mut r, mut gone)
+            if which & 0x80 == 0 { return }
+        }
+    }
+
+    /// Which of `gear`, all that a mob can wear, it has on.
+    pub fn of(self, gear: List<Gear>) -> List<usize> {
+        var out = List<usize>()
+        for (i, g) in gear.enumerate() { if SLOTS.to_list().position(|s| i32(s) == g.slot).map(|at| self.items[at]) == some(g.item) { out.push(i) } }
+        return out
+    }
+}
