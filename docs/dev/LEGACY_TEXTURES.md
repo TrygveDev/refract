@@ -190,10 +190,10 @@ would put them on, and so do the two swords whose wear is full.
 
 | | What Refract does about it |
 |---|---|
-| **The stand-in may not stick out.** A display can't hide what is beside it | Only a block that covers its stand-in gets one: stairs on stairs, a wall on a wall, a lantern on a torch. `coats.js` compares them dot for dot, in every state |
+| **The stand-in may not stick out.** A display can't hide what is beside it | Only a block that covers its stand-in gets one: stairs on stairs, a wall on a wall, a lantern on a torch. `coats.js` compares them dot for dot, in every state. On 1.9 to 1.13.2 the rest [get something else under them](#something-else-under-a-coat) |
 | **What has holes** lets the stand-in through | Up to a third of the stand-in's dots may show that way: a little oak in the windows of a cherry door, the leaves of an oak behind those of an azalea. That is nearer to the block than a door of the wrong wood. The same lets a torch's flame show on top of a lantern up to 1.13.2, and an end rod's foot under a lightning rod up to 1.16.5. Fire gets none, as its holes move and are never those of the old fire. A campfire's are, picture by picture |
-| **A stand-in that lies another way** in some states, as a button on the floor does up to 1.12.2 | Those states go without, if they are at most half of them. BLOCK_LOOKS names the blocks, and they don't count as shown |
-| **A stand-in that the game moves.** Flowers and grass are drawn up to a quarter of a block off their place, by where in the world it is (`moved` in the facts), and a coat stands still | No coat over those, or the poppy stands beside the eyeblossom that goes as it |
+| **A stand-in that lies another way** in some states, as a button on the floor does up to 1.12.2 | They get something else under them on 1.9 to 1.13.2. Where nothing fits those states go without, if they are at most half of them. BLOCK_LOOKS names the blocks, and they don't count as shown |
+| **A stand-in that the game moves.** Flowers and grass are drawn up to a quarter of a block off their place, by where in the world it is (`moved` in the facts), and a coat stands still | No coat over those, or the poppy stands beside the eyeblossom that goes as it. On 1.9 to 1.13.2 they get something else under them too |
 | **Two faces in one place flicker** | A coat is a five-thousandth of a block larger on each side, which is too little to hide the frame around the block or the cracks in it. Beyond the player's reach a game can't tell so little apart, and the whole coat moves up to a two-hundredth of a block toward the player: nine distances, the farther off the more. One that is there stays as it is while that is enough and at most two distances too much, so a player who runs past doesn't move it at each of them |
 | **A display is as bright as the place it is in.** The lower side of stairs fills its block's, so it's dark on one side and light on the other | A side that fills the block's is a model of its own, shown from the place beside it, and only while the player can come to see that side |
 | **Each display is an entity**, and a city of them is slow | At most 1,024 are out, for the nearest blocks within 32 blocks. That is a house, not a city. On a machine without a graphics card, where all pictures are made by the processor, 512 took 1 to 3 ms of each picture and 1,024 about 5 (run 51194894196: 1.16.5, 1.21.1 and 26.3). A block takes one to five: a fence or bars one for all their parts, because there are only sixteen ways for them to look, and a wall one for two arms across from each other. They are looked for anew each time the player has gone a block. In a dense town 11 displays come, 11 go and 30 are moved for each tick of a sprint, and 8, 8 and 14 armor stands. That takes a server up to 0.09 ms of each tick for each player who runs there, most on 1.21.11 and 1.19.4, measured with twenty of them on GitHub's machines (runs 51318954972, 51324355416, 51324549928 and 51330820278). A limit of 512 saved 0.03 of it at most, so the default is 1,024 for all. They go past the steps between (`engine/alike.calx`), or it would take a millisecond of each tick for one player on 1.19.4. An armor stand costs a game several times as much, so there are 512 at most: see the runs below. Before 1.14 they cost a server too: with twenty players who did nothing but run through a town, whose chunks came anew two or three times a minute, 512 took 0.167 ms of each tick for each of them on 1.12.2, 0.098 on 1.9.4 and 0.024 on 1.13.2, and 256 took 0.146, 0.086 and 0.013 (run 51329764556, no call over its budget). So most of what 1.12.2 pays, more than the 0.1 ms aimed for, doesn't come from how many there are, and with 256 the walls of a house are stand-ins from inside (below). That is why there are 512 here too. `newer_textures_displays` in the settings allows fewer, half as many stands as displays, and with 0 none: then nothing is remembered of these blocks either |
@@ -209,6 +209,26 @@ would put them on, and so do the two swords whose wear is full.
 | **Walls up to 1.12.2** have a post wherever something lies on them, because those games look for themselves. In 26.4 a straight wall has high sides there and no post | A wall with a high side wears the coat with a post on 1.9 to 1.12.2 |
 | **Signs** are drawn by code up to 26.3 | 26.4 has models for them, in the same shape, so a sign of a newer wood has a coat of those over the sign it goes as. The game still writes the text, which lies in front of it |
 | **What else the game draws by code**: copper chests, golem statues, a straw bed | There is no model to lay over it |
+
+#### Something else under a coat
+
+A bell is smaller than the block of gold it goes as, and a torchflower stands beside its poppy, which the game moves. The gold and the poppy would be seen beside the coat. So on 1.9 to 1.13.2 the client gets another state in the
+stand-in's place as long as the coat is there, and the stand-in again when the coat goes (`Laid.under` in `laid.calx`). The server isn't asked and hears nothing of it.
+
+`tools/textures/under.js` finds that state for each look. It is one of these:
+
+- **One the pack draws nothing for.** One line, or state, of each kind is kept from the looks for that (`EMPTY`): a sapling about to grow, a plate with a signal, a low slab, a high slab, farmland and a chorus flower. The
+  real block goes as its twin. As a carrier such a sapling shows one block, and under coats it does so for more than sixty.
+- **One of the client's own that the coat hides**, if no empty one fits: a block may have it as well as any stand-in.
+- **Water**, where that is the stand-in already: seagrass and kelp stand in it, as in their own game.
+
+It is taken only if it is no worse than the stand-in in what a player bumps into, aims at, clicks, climbs, swims in and sees by. One that breaks at a touch lies under nothing that takes a hand longer than 0.75 s
+(`QUICK`), because the server then digs on by itself, as it does for such a stand-in (`engine/dig_speed.calx`). How fast a block is dug and what a middle click takes go by what lies there.
+
+- **What nobody bumps into is shown up to 16 blocks away** and not 32 (`CLOSE` in `laid.calx`). There can be hundreds of it in a meadow or a sea, which would take the stands from the houses beside.
+- **From 1.14 on there is none of this yet.** Those games are told after each dig what the block is now (`acknowledge_player_digging`), and this would have to know of what lies there.
+- **A block with nothing drawn under it shows no cracks while it is dug**, as the game draws those on the block and not on the stand. The crumbs are of wood, moss or copper.
+- **Signs keep their stand-in**, because the game writes the text on that.
 
 A coat is for the eye only. The sound, the crumbs of a broken block and the map's color are those of the stand-in, as before.
 
