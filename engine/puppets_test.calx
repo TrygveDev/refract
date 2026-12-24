@@ -292,3 +292,23 @@ fn a_mob_at_rest_costs_nothing() ! Error {
     for _ in 0..40 { assert(still.waits(1).is_empty()) }
     assert(id_of("entity_look") >= 0)
 }
+
+@test
+fn a_mob_that_walks_goes_evenly() ! Error {
+    // Its body goes up and down with its steps. The server says every third tick where it is, before Refract's own tick or behind it.
+    let bobs = Walk { round: 4.0, gain: 1.0, bones: [[], [[0.0, 0.0, 0.0, 0.0, 0.05, 0.0], [0.0, 0.0, 0.0, 0.0, -0.05, 0.0]], [], []] }
+    for late in [false, true] {
+        var (c, g) = try a_golem(340, bobs.copy())
+        var speeds = List<f64>()
+        for i in 0..60 {
+            let comes = i % 3 == 0
+            if comes and not late { try g.takes(c.gets("entity_move_look", step([0.0, 0.0, 0.3], 0.0))) }
+            try g.takes(c.waits(1))
+            if comes and late { try g.takes(c.gets("entity_move_look", step([0.0, 0.0, 0.3], 0.0))) }
+            let before = g.stands()[0].at[2]
+            g.ticks()
+            if i > 6 { speeds.push(g.stands()[0].at[2] - before) }
+        }
+        assert(speeds.all(|s| (s - 0.1).abs() < 0.01), "{late} {speeds}")
+    }
+}

@@ -1043,7 +1043,9 @@ impl Likenesses {
         let falls = b.dead and m.now - b.died <= i64(FALLS) + 1
         let yaw = degrees_to_angle(f32.nearest(b.body))
         let s = self.stance(m, b, TICKS)
-        if not b.moved and not falls and (m.now - b.puppet.placed < PACE or (yaw == b.puppet.yaw and s.is_like(b.placed))) { return }
+        // While it walks the server says where it goes next at about the time it gets there. A place told just before that would hold it up.
+        let goes = m.now <= b.until + 1
+        if not b.moved and not falls and (goes or m.now - b.puppet.placed < PACE or (yaw == b.puppet.yaw and s.is_like(b.placed))) { return }
         // The last place it was told while it fell is beyond the one where it lies.
         b.moved = falls
         b.placed = s
