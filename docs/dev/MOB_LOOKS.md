@@ -148,7 +148,7 @@ size as the layer below it: where two faces are in one place, a game shows the o
 Everything else stays with the stand-in, which is there but not seen: hits, clicks, leashes, riding, sounds and particles.
 
 **Packets that are alike** (`told`) go through the steps once. From then on the engine fills in the few places in which they differ, and that is where most of the speed comes from. But the steps never hear of a display that came so, and some
-remember which entity is a display: 1.20.1 has its data under other numbers, and 1.21.11 and older games are only given an item for what they know to have one. So a packet with a kind of 0, which does go through the steps, needs a spawn that
+go by what an entity is: 1.20.1 has a display's data under other numbers, and the step to 1.21.11 leaves out all but the first entries of what it didn't see come. So a packet with a kind of 0, which does go through the steps, needs a spawn that
 did too. The display with the block a sulfur cube has inside is the only one so far. `every_step_takes_what_is_sent` in `likeness_test.calx` sends all of it both ways and compares.
 
 The **name** of a mob would hang on the stand-in at its height, and an invisible mob shows none. So it is a text display over the real mob's head. One that only shows to who aims at the mob is seen from four blocks here.
