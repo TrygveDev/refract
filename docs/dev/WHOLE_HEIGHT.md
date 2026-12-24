@@ -68,15 +68,18 @@ Joining takes 4 ms in one call there, and Calcite ends a connection at 20.
 
 | Scene (`tests/harness/scenes`) | What there is to see | Run |
 |---|---|---|
-| Down a shaft past y 40, slow line (`whole-height-far`) | Nothing. The picture stands still for 0.1 to 0.3 s | 51579975671 |
-| Up past y 208 over the land, slow line | The land is gone for a moment and comes back from the far end | 51579975671 |
-| Down with an elytra from y 300, slow line (`whole-height-glide`) | A cloud goes by, then the land comes back in half a second to one and a half | 51580119821 |
+| Down a shaft past y 40, slow line (`whole-height-far`) | Nothing. The picture stands still for 0.1 to 0.3 s | 51582488176 |
+| Up past y 208 over the land, slow line (`whole-height-far`, from 1.9 on) | The land is gone for a moment and comes back from the far end | 51582488176 |
+| A fall from the sky onto the land, slow line (`whole-height-far`) | On 1.14.4 and 1.16.5 a cloud goes by for a tenth of a second, and the land is back in half a second. On 1.12.2 and 1.13.2 it only looks 64 blocks further away for half a second | 51582488176 |
+| Down with an elytra from y 300, slow line (`whole-height-glide`, from 1.9 on) | A cloud goes by, then the land comes back in half a second to one and a half | 51580119821 |
 | Ladders, a fall from y 315 to -60, a chest open on the way (`whole-height`) | Nothing in the shaft. The chest stays open and what is clicked in it is taken | 51579968192 |
-| Mobs in sight up to 52 blocks away (`whole-height-mobs`) | They are gone for a fifth of a second and are back all together | 51580123798 |
+| Up a step past y 208 and a fall past y 40, mobs in sight up to 52 blocks away, slow line (`whole-height-mobs`) | The mobs are gone for a fifth of a second and are back all together. On the way up they drop into their place | 51583381449 |
 | On a horse, a boat, a minecart and a pig, 150 ms late each way (`whole-height-rides`) | They stay in the saddle. The window waits until it stands | 51579979778 |
 | Digging and placing all the way down, 300 ms late each way (`whole-height-digs`) | See below | 51579972174 |
 
-- **How long everything else waits.** On the slow line, whatever the server said around a move came 0.2 to 0.7 s late at most, and usually 0.13 to 0.19 s. Before Refract waited for the line it was 2.4 s.
+- **Bots.** The [survival suite](TESTING.md#survival-gameplay) with the window on: 829 stages passed on 1.8.9, 1.9.4, 1.10.2, 1.11.2, 1.12.2, 1.13.2, 1.14.4, 1.15.2 and 1.16.5, the worlds of a data pack with 1,024, 128 and 256 blocks, the Nether and the End among
+  them (run 51582504752). One failed the first time, a camel that had sat down by itself, which the stage now keeps on its feet (run 51583960137).
+- **How long everything else waits.** On the slow line, whatever the server said around a move came 0.2 to 0.9 s late at most, and usually 0.13 to 0.2 s. Before Refract waited for the line it was 2.4 s.
 - **Digs and placings under way.** Of up to 45 digs and 77 placings in each of the five versions, every block the game dug is gone from the world, and every one it placed is there, but for two that would have been inside the player.
   None was 64 blocks away.
 - **What stays.** On a slow line, who falls from the sky doesn't see the land for up to about a second as the window moves. After a `/tp` past one of the heights with the old land still in sight, the game shows it at its old height for a few pictures: it draws a chunk
