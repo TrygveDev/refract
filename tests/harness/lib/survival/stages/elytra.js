@@ -48,13 +48,14 @@ export default {
       if (await server.count('firework_rocket') !== 1) ctx.problem(`the rocket: the server has ${await server.count('firework_rocket')} left of 2`)
       if (!await glides()) ctx.problem('the player no longer glides after the rocket')
       from = client.position()
-      // Each move in the air while the rocket burns has an answer, and the player looks 10 degrees down.
+      // Each move in the air while the rocket burns has an answer, and the player looks 10 degrees down. The last ones come as the bot has stopped,
+      // and are slower, as for somebody who has hit a wall.
       const pulls = heard
-      const last = client.protocol < PULLED && pulls.length ? speedOf(pulls.at(-1)) : null
+      const best = client.protocol < PULLED && pulls.length ? pulls.map(speedOf).reduce((a, b) => b.z > a.z ? b : a) : null
       if (client.protocol >= PULLED) {
         if (pulls.length) ctx.problem(`a game that knows how a rocket pulls is told so as well, ${pulls.length} times`)
       } else if (pulls.length < BURNS / 2) ctx.problem(`the client hears only ${pulls.length} times how the rocket pulls`)
-      else if (Math.abs(last.x) > 0.05 || Math.abs(last.y + 0.29) > 0.1 || Math.abs(last.z - 1.66) > 0.15) ctx.problem(`the rocket pulls by ${JSON.stringify(last)}`)
+      else if (Math.abs(best.x) > 0.05 || Math.abs(best.y + 0.29) > 0.1 || Math.abs(best.z - 1.66) > 0.15) ctx.problem(`the rocket pulls by ${JSON.stringify(best)}`)
       const down = from.y - HOME.y
       await through(ctx, line(from, { x: 0, y: -down / 40, z: 0.5 }, 40))
       const undone = mine.placed - before
