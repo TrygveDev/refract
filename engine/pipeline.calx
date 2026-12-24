@@ -1103,6 +1103,13 @@ pub struct Stats {
 }
 
 // A stack on its way to the client that can need a note (`whole`).
+// A packet that waits at the client's end, and what it is about (`Ctx.to_client_aside`).
+struct Aside {
+    of: i64
+    id: i32
+    body: List<u8>
+}
+
 struct Going {
     // Where it is in the packet.
     start: usize
@@ -1152,7 +1159,7 @@ pub struct Translator {
     later: Later
     alike: Alike
     // What a step has set aside for the client (`Ctx.to_client_aside`), as the client gets it.
-    aside: List<(i32, List<u8>)> = []
+    aside: List<Aside> = []
     late_work: i64? = none
     // `Late.weight` of the one in hand.
     late_weight: i64 = 1
@@ -2853,11 +2860,12 @@ impl Translator {
                     }
                 },
                 Effect.ForgetAlike => self.later.add(Late { node: k, state: self.session.state(k, Bound.Clientbound), id: 0, body: [], fresh: true, kind: FORGET }, false),
-                Effect.ToClientAside { name, start, end } => self.set_aside(k, name, bytes[start..end], depth, mut out),
-                Effect.FetchAside => {
-                    self.fetch_aside(k, mut out)
+                Effect.ToClientAside { name, start, end, of } => self.set_aside(k, name, bytes[start..end], of, depth, mut out),
+                Effect.MovesWorld => {
+                    self.moves_world(k, mut out)
                     if left == none { left = some(self.hops_left) }
                 },
+                Effect.FetchAside { of, last_first } => self.fetch_aside(of, last_first, mut out),
                 Effect.DropAside => self.aside.clear(),
                 Effect.Pass => {
                     let far = self.far_id(k, id, hop.dest_id, next, way, state)
@@ -2919,7 +2927,7 @@ impl Translator {
     }
 
     // Takes a packet of step `k` all the way to the client's end and keeps it there.
-    fn set_aside(mut self, k: usize, name: str, body: own List<u8>, depth: i32, out: mut Output) {
+    fn set_aside(mut self, k: usize, name: str, body: own List<u8>, of: i64, depth: i32, out: mut Output) {
         let left = self.late_work
         self.late_work = none
         let size = body.len()
@@ -2927,12 +2935,12 @@ impl Translator {
         self.send_owned(k, Bound.Clientbound, name, body, depth, mut seen)
         self.late_work = left
         _ = self.rests(size * (k + 1))
-        for p in seen.to_client { self.aside.push((p.id, seen.body(p))) }
+        for p in seen.to_client { self.aside.push(Aside { of: of, id: p.id, body: seen.body(p) }) }
         for p in seen.to_server { out.push(Bound.Serverbound, p.id, seen.body(p)) }
         out.problems.extend(seen.problems)
     }
 
-    fn fetch_aside(mut self, k: usize, out: mut Output) {
+    fn moves_world(mut self, k: usize, out: mut Output) {
         // What has passed step `k` and waits further down lies where the client's world was. A chunk comes anew, and an entity has to be there
         // before the step tells where it is now.
         var old: List<(usize, i32)> = []
@@ -2952,9 +2960,24 @@ impl Translator {
             self.deliver(late.node, Bound.Clientbound, late.id, late.body, 0, mut out)
         }
         self.late_work = left
-        for (id, body) in self.aside { out.push(Bound.Clientbound, id, body) }
-        self.aside.clear()
         self.alike.forget()
+    }
+
+    fn fetch_aside(mut self, of: i64?, last_first: bool, out: mut Output) {
+        var all: List<i64> = []
+        if last_first {
+            for one in self.aside { if not all.contains(one.of) { all.push(one.of) } }
+        } else if let only = of {
+            all.push(only)
+        } else {
+            for one in self.aside { out.push(Bound.Clientbound, one.id, one.body) }
+            self.aside.clear()
+            return
+        }
+        while let next = all.pop() {
+            for one in self.aside { if one.of == next { out.push(Bound.Clientbound, one.id, one.body) } }
+            self.aside.retain(|one| one.of != next)
+        }
     }
 
     fn forward_body(mut self, k: usize, node: usize, next: usize, way: Bound, state: State, id: i32, hop: Stop, body: own List<u8>, depth: i32, out: mut Output) {

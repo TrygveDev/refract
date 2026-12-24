@@ -9,7 +9,7 @@ import session.{Codec}
 import step.{Ctx, Handler, LoginHandler}
 import steps.s754_755.store.{FALLING_BLOCK, GOAT, SHULKER, Store, old_custom_stat, old_index, watched}
 import steps.s754_755.shift.{remember}
-import steps.s754_755.window.{Kept, Painting, Thing}
+import steps.s754_755.window.{Kept, Painting, Thing, key}
 import steps.s754_755.world
 import types.map_colors.{copy_colors}
 import types.substitute.{note}
@@ -256,7 +256,7 @@ impl Handler<Store> for BlockChange {
         if let w = changed(ctx.store, ctx.store.first, at, state) { ctx.to_client("block_change", w) }
         let p = Position.unpack_xzy(at)
         let first = ctx.store.window.doubled(p.x, p.z) else return
-        if let w = changed(ctx.store, first, at, state) { ctx.to_client_aside("block_change", w) }
+        if let w = changed(ctx.store, first, at, state) { ctx.to_client_aside("block_change", w, key(p.x >> 4, p.z >> 4)) }
     }
 }
 
@@ -281,9 +281,10 @@ impl Handler<Store> for MultiBlockChange {
         if let w = try many_changed(ctx.store, ctx.store.first, mut ctx.r) { ctx.to_client("multi_block_change", w) }
         ctx.r.seek(start)
         let section = try ctx.r.i64()
-        let first = ctx.store.window.doubled(i32.wrap(section >> 42) * 16, i32.wrap((section << 22) >> 42) * 16) else return
+        let (x, z) = (i32.wrap(section >> 42), i32.wrap((section << 22) >> 42))
+        let first = ctx.store.window.doubled(x * 16, z * 16) else return
         ctx.r.seek(start)
-        if let w = try many_changed(ctx.store, first, mut ctx.r) { ctx.to_client_aside("multi_block_change", w) }
+        if let w = try many_changed(ctx.store, first, mut ctx.r) { ctx.to_client_aside("multi_block_change", w, key(x, z)) }
     }
 }
 
@@ -588,7 +589,7 @@ impl Handler<Store> for BlockEntityData {
         let p = Position.unpack_xzy(try ctx.r.i64())
         let first = ctx.store.window.doubled(p.x, p.z) else return
         ctx.r.seek(start)
-        if let w = try block_entity(ctx.store, first, mut ctx.r) { ctx.to_client_aside("tile_entity_data", w) }
+        if let w = try block_entity(ctx.store, first, mut ctx.r) { ctx.to_client_aside("tile_entity_data", w, key(p.x >> 4, p.z >> 4)) }
     }
 }
 

@@ -55,6 +55,11 @@ fn want(ctx: mut Ctx<Store>, to: i32, x: f64, z: f64) {
 }
 
 /// Shows the client the world through the window it waits for.
+///
+/// On a slow line this takes the client some pictures, and in those, whatever isn't as it will be has to lie lower than it will, never higher: a player
+/// above the land doesn't see it move, but one below it sees the dark. So where the client's heights rise, the player goes first and
+/// the chunk they are in follows at once, and where they fall, the chunks go first, the farthest before the others, and the player last. Up to
+/// 1.13.2 the game draws an entity only if its chunk was there before it (`Chunk.addEntity`), so the entities come behind the chunks both times.
 pub fn go(ctx: mut Ctx<Store>) {
     let to = ctx.store.window.wanted else return
     let by = f64((to - ctx.store.first) * 16)
@@ -63,7 +68,7 @@ pub fn go(ctx: mut Ctx<Store>) {
     ctx.store.window.teleport = none
     ctx.store.window.lacks.clear()
     ctx.store.first = to
-    ctx.fetch_aside()
+    ctx.moves_world()
     // What isn't there yet would hang at the wrong height until it is.
     for k in ctx.store.window.shown() {
         let (x, z) = chunk_of(k)
@@ -72,6 +77,7 @@ pub fn go(ctx: mut Ctx<Store>) {
         w.i32(z)
         ctx.to_client("unload_chunk", w)
     }
+    if by < 0.0 { ctx.fetch_aside(last_first: true) }
     let wheel = ctx.store.window.wheel
     if let t = waits {
         send_player(mut ctx, t)
@@ -80,9 +86,17 @@ pub fn go(ctx: mut Ctx<Store>) {
     } else {
         send_own(mut ctx, by)
     }
-    let steered = if waits == none and wheel != none { ctx.store.mount } else { none }
-    for (name, w) in entities(ctx.store, steered) { ctx.to_client(name, w) }
-    if steered == none and ctx.store.mount != none { ctx.to_client("title", no_hint()) }
+    let mount = ctx.store.mount
+    let steers = waits == none and wheel != none
+    if by > 0.0 {
+        let here = ctx.store.window.here()
+        ctx.fetch_aside(of: some(here))
+        // Who sits is where the mount is.
+        if not steers and mount != none { for (name, w) in entities(ctx.store, mount, false) { ctx.to_client(name, w) } }
+        ctx.fetch_aside()
+    }
+    for (name, w) in entities(ctx.store, if by > 0.0 or steers { mount } else { none }, true) { ctx.to_client(name, w) }
+    if not steers and mount != none { ctx.to_client("title", no_hint()) }
     // The step that lays things over blocks (`steps.s777_778.coats`) has told of most of them past this one.
     var word = Writer.new()
     word.string(MOVED, MAX_STRING)
@@ -131,14 +145,14 @@ fn no_hint() -> Writer {
     return w
 }
 
-// What the client is told of the entities it has: where they are, but for `steered`, which the player goes with.
-fn entities(store: Store, steered: i32?) -> List<(str, Writer)> {
+// What the client is told of where the entities are that it has: of `one` alone, or of all `but` that one.
+fn entities(store: Store, one: i32?, but: bool) -> List<(str, Writer)> {
     let lift = world.lift(store)
     var out: List<(str, Writer)> = []
     var left: List<i32> = []
     var back: List<(str, Writer)> = []
     for (id, thing) in store.window.things {
-        if steered == some(id) { continue }
+        if (one == some(id)) == but { continue }
         if let kept = store.window.kept.find(id) {
             if not kept.living or store.mount == some(id) {
                 left.push(id)
@@ -155,6 +169,7 @@ fn entities(store: Store, steered: i32?) -> List<(str, Writer)> {
         out.push(("entity_teleport", w))
     }
     for (id, painting) in store.window.paintings {
+        if not but { break }
         left.push(id)
         var w = Writer.new()
         w.varint(id)
@@ -164,6 +179,7 @@ fn entities(store: Store, steered: i32?) -> List<(str, Writer)> {
         back.push(("spawn_entity_painting", w))
     }
     for (id, places) in store.window.places {
+        if (one == some(id)) == but { continue }
         var w = Writer.new()
         w.varint(id)
         for (index, serializer, at) in places {
@@ -357,7 +373,7 @@ impl Handler<Store> for Chunk {
             if ctx.store.window.moves { ctx.store.window.chunks.insert(k, false) }
             return
         }
-        ctx.to_client_aside("map_chunk", w)
+        ctx.to_client_aside("map_chunk", w, k)
         ctx.store.window.got(k)
         if ctx.store.window.ready() { go(mut ctx) }
     }
@@ -375,9 +391,11 @@ impl Handler<Store> for Light {
         // The chunk it is of may come behind it, or be set aside already.
         let first = ctx.store.window.wanted else return
         ctx.r.seek(start)
+        let k = key(try ctx.r.varint(), try ctx.r.varint())
+        ctx.r.seek(start)
         w.clear()
         try world.light(first, mut ctx.r, mut w)
-        ctx.to_client_aside("update_light", w)
+        ctx.to_client_aside("update_light", w, k)
     }
 }
 
@@ -394,7 +412,7 @@ impl Handler<Store> for Unload {
         var w = Writer.new()
         w.i32(x)
         w.i32(z)
-        ctx.to_client_aside("unload_chunk", w)
+        ctx.to_client_aside("unload_chunk", w, key(x, z))
     }
 }
 

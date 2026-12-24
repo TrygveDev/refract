@@ -45,8 +45,10 @@ pub enum Effect {
     /// What was learned of such packets no longer holds (`Ctx.forget_alike`).
     ForgetAlike
     /// The same as `ToClient`, but it stays at the client's end until `FetchAside` (`Ctx.to_client_aside`).
-    ToClientAside { name: str, start: usize, end: usize }
-    FetchAside
+    ToClientAside { name: str, start: usize, end: usize, of: i64 }
+    /// The client's world lies elsewhere from here on (`Ctx.moves_world`).
+    MovesWorld
+    FetchAside { of: i64?, last_first: bool }
     DropAside
     /// Send the packet being handled on unchanged.
     Pass

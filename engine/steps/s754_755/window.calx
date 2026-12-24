@@ -239,6 +239,12 @@ impl Window {
         }
     }
 
+    /// The chunk the player is in.
+    pub fn here(self) -> i64 {
+        let (x, z) = chunk_at(self.x, self.z)
+        return key(x, z)
+    }
+
     /// Whether it has waited long enough, or for all it needs.
     pub fn ready(self) -> bool { return self.wanted != none and (self.lacks.is_empty() or self.waited > LONGEST) }
 
