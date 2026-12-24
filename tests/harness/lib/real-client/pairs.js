@@ -175,8 +175,14 @@ export function pairs ({ names, meet }) {
           expect(await t.has([x, 0, 2], 'oak_sign'), 'there is no sign')
           shot('the sign')
         },
-        // From beside whoever wrote it.
-        sees: async () => { await t.stand([x + 1.8, 0, first ? 3.9 : 1.1], [x + 0.5, 0.8, 2.5]); await until(() => t.test(`data block ${middle} {front_text:{messages:["Hello from"]}}`)); await t.sleep(900); shot('the sign') },
+        // From beside whoever wrote it. The server has no yes or no about the text of a block that has none, so the sign comes first.
+        sees: async () => {
+          await t.stand([x + 1.8, 0, first ? 3.9 : 1.1], [x + 0.5, 0.8, 2.5])
+          const written = await until(async () => await t.has([x, 0, 2], 'oak_sign') && await t.test(`data block ${middle} {front_text:{messages:["Hello from"]}}`))
+          await t.sleep(900)
+          shot('the sign')
+          expect(written, 'the server has no such text on the sign')
+        },
         after: () => t.command(`setblock ${middle} minecraft:air`)
       })
       await act(`${who} writes a book`, turn, {
