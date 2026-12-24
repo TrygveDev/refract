@@ -327,6 +327,12 @@ impl<S> Ctx<S> {
         self.effects.push(Effect.Resend)
     }
 
+    /// Has the host send the client the chunk `x`, `z` once more, which it has, by itself and before all others: for a change that the client is better off with
+    /// as a chunk. It comes through every step as it did the first time, with everything that has changed until then.
+    pub fn resend_chunk(mut self, x: i32, z: i32) {
+        self.effects.push(Effect.ResendChunk(x, z))
+    }
+
     /// Tells the host that the server takes only signed chat and that this client can't sign what it writes, so
     /// that whoever runs the server can hear of it.
     pub fn chat_refused(mut self) {

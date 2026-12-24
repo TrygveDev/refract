@@ -79,6 +79,7 @@ impl LoginHandler<Store> for Login {
         ctx.store.world = try ctx.r.string(MAX_STRING)
         ctx.w.string(ctx.store.world, MAX_STRING)
         ctx.drop_aside()
+        ctx.store.anew.enter(ctx.words.client)
         ctx.r.copy_rest_to(mut ctx.w)
         ctx.store.kinds.clear()
         ctx.store.decorations.clear()
@@ -109,6 +110,7 @@ impl Handler<Store> for Respawn {
         }
         ctx.store.world = name
         ctx.drop_aside()
+        ctx.store.anew.enter(ctx.words.client)
         ctx.r.copy_rest_to(mut ctx.w)
         ctx.store.kinds.clear()
         ctx.store.mount = none
@@ -264,8 +266,12 @@ impl Handler<Store> for BlockChange {
     fn run(ctx: mut Ctx<Store>) ! Error {
         let at = try ctx.r.i64()
         let state = try ctx.store.down.state(try ctx.r.varint())
-        if let w = changed(ctx.store, ctx.store.first, at, state) { ctx.to_client("block_change", w) }
         let p = Position.unpack_xzy(at)
+        if let w = changed(ctx.store, ctx.store.first, at, state) {
+            ctx.to_client("block_change", w)
+            let (y, now) = ((p.y + world.lift(ctx.store)) >> 4, ctx.now())
+            _ = ctx.store.anew.changes(key(p.x >> 4, p.z >> 4), y, 1, now)
+        }
         let first = ctx.store.window.doubled(p.x, p.z) else return
         if let w = changed(ctx.store, first, at, state) { ctx.to_client_aside("block_change", w, key(p.x >> 4, p.z >> 4)) }
     }
@@ -283,26 +289,41 @@ fn changed(store: Store, first: i32, server_at: i64, state: i32) -> Writer? {
 
 /// `multi_block_change` (vanilla `section_blocks_update`): after the section (y in its low 20
 /// bits) and the flag that suppresses light updates, each record is a block state shifted left
-/// 12 bits over the position in the section (x, z, y). A section outside 1.16.5's world goes.
+/// 12 bits over the position in the section (x, z, y). A section outside 1.16.5's world goes. For a client up to 1.13.2, too many are the whole chunk (`anew`).
 pub struct MultiBlockChange {}
 
 impl Handler<Store> for MultiBlockChange {
     fn run(ctx: mut Ctx<Store>) ! Error {
         let start = ctx.r.mark()
-        if let w = try many_changed(ctx.store, ctx.store.first, mut ctx.r) { ctx.to_client("multi_block_change", w) }
-        ctx.r.seek(start)
         let section = try ctx.r.i64()
         let (x, z) = (i32.wrap(section >> 42), i32.wrap((section << 22) >> 42))
-        let first = ctx.store.window.doubled(x * 16, z * 16) else return
+        try ctx.r.skip(1usize)
+        let n = i32.wrap(try ctx.r.count(MAX_LIST))
+        ctx.r.seek(start)
+        let next = ctx.store.window.doubled(x * 16, z * 16)
+        // The client's section, now or in the window to come.
+        let y = section_in(ctx.store, ctx.store.first, section) ?? section_in(ctx.store, next ?? ctx.store.first, section) else return
+        let now = ctx.now()
+        if ctx.store.anew.changes(key(x, z), y, n, now) {
+            ctx.resend_chunk(x, z)
+            return
+        }
+        if let w = try many_changed(ctx.store, ctx.store.first, mut ctx.r) { ctx.to_client("multi_block_change", w) }
+        let first = next else return
         ctx.r.seek(start)
         if let w = try many_changed(ctx.store, first, mut ctx.r) { ctx.to_client_aside("multi_block_change", w, key(x, z)) }
     }
 }
 
+// Which of its sections the client has the server's `section` as, if any.
+fn section_in(store: Store, first: i32, section: i64) -> i32? {
+    let y = i32.wrap((section << 44) >> 44) + world.lift_in(store, first) / 16
+    return if y < 0 or y >= world.OLD_SECTIONS { none } else { some(y) }
+}
+
 fn many_changed(store: Store, first: i32, r: mut Reader) -> Writer? ! Error {
     let section = try r.i64()
-    let y = i32.wrap((section << 44) >> 44) + world.lift_in(store, first) / 16
-    if y < 0 or y >= world.OLD_SECTIONS { return none }
+    let y = section_in(store, first, section) else { return none }
     var w = Writer.new()
     w.i64((section & ~0xFFFFFi64) | (i64(y) & 0xFFFFFi64))
     try r.copy_to(mut w, 1usize)

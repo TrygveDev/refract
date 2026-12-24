@@ -248,12 +248,15 @@ fn bit(words: List<i64>, i: i32) -> bool {
     return ((words[word] >> i64(i % 64)) & 1i64) != 0i64
 }
 
-/// `map_chunk` (vanilla `level_chunk`): `groundUp` back in, always true (1.17 sends whole
+/// `map_chunk` (vanilla `level_chunk`): `groundUp` back in (1.17 sends whole
 /// chunks only), the bit set of sections as a VarInt, the biomes always 1,024, the sections'
-/// block states mapped (`types.v116`). `first` is `Store.first`, or what it will be.
-pub fn chunk(store: Store, first: i32, r: mut Reader, w: mut Writer) ! Error {
+/// block states mapped (`types.v116`). `first` is `Store.first`, or what it will be. Gives the client's sections with blocks in them.
+///
+/// With `had` the client has the chunk already, with blocks in those sections, and gets it as a change of that one, so without biomes: up to 1.13.2 it
+/// would make a new one out of a whole one, without the entities that are in it (`Chunk.entityLists`).
+pub fn chunk(store: Store, first: i32, had: i32?, r: mut Reader, w: mut Writer) -> i32 ! Error {
     try r.copy_to(mut w, 8usize)
-    w.bool(true)
+    w.bool(had == none)
     let mask = try r.bitset(MAX_LIST)
     let heightmaps = try read(mut r, Form.Named)
     let cells = try r.count(MAX_LIST)
@@ -262,6 +265,7 @@ pub fn chunk(store: Store, first: i32, r: mut Reader, w: mut Writer) ! Error {
     let after = try r.narrow(size)
     var out = Writer.room(size)
     var kept = 0
+    var emptied = 0
     var gone = Writer.new()
     for k in 0..(store.sections) {
         // The client's section.
@@ -273,6 +277,9 @@ pub fn chunk(store: Store, first: i32, r: mut Reader, w: mut Writer) ! Error {
                 empty_section(mut air)
                 try floor_section(air.into_bytes(), mut out)
                 kept = kept | 1
+            } else if y >= 0 and y < OLD_SECTIONS and (had ?? 0) & (1 << y) != 0 {
+                empty_section(mut out)
+                emptied = emptied | (1 << y)
             }
             continue
         }
@@ -290,13 +297,15 @@ pub fn chunk(store: Store, first: i32, r: mut Reader, w: mut Writer) ! Error {
         }
     }
     r.widen(after)
+    let blocks = kept
+    kept = kept | emptied
     if kept == 0 {
         empty_section(mut out)
         kept = 1
     }
     w.varint(kept)
     write(mut w, Form.Named, if plain(store) { heightmaps } else { old_heightmaps(store, first, heightmaps) })
-    try write_biomes(store, first, biomes, mut w)
+    if had == none { try write_biomes(store, first, biomes, mut w) }
     let bytes = out.into_bytes()
     w.varint(i32.wrap(bytes.len()))
     w.raw(bytes)
@@ -306,7 +315,7 @@ pub fn chunk(store: Store, first: i32, r: mut Reader, w: mut Writer) ! Error {
         for _ in 0usize..entities {
             try copy(mut r, mut w, Form.Named, Form.Named)
         }
-        return
+        return blocks
     }
     let by = lift_in(store, first)
     var shown_entities = Writer.new()
@@ -322,6 +331,7 @@ pub fn chunk(store: Store, first: i32, r: mut Reader, w: mut Writer) ! Error {
     }
     w.varint(count)
     w.raw(shown_entities.into_bytes())
+    return blocks
 }
 
 // A chunk without blocks gets one empty section, as its lowest: 1.16.5 reads a chunk with no

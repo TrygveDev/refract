@@ -2,6 +2,7 @@
 /// mapping data doesn't have.
 module steps.s754_755.store
 
+import steps.s754_755.anew.{Anew}
 import steps.s754_755.window.{Window}
 import types.ids.{Ids}
 
@@ -45,6 +46,7 @@ pub struct Store {
     /// `bottom`, so a section keeps its height (`world.dimension`). It changes while the player plays if the window moves (`window`).
     pub first: i32
     pub window: Window
+    pub anew: Anew
     /// The world's name, which tells a 1.16 client whether to keep its chunks.
     pub world: String
     /// The IDs of the `ping`s sent on as `transaction`s, oldest first, until the client answers.
@@ -99,7 +101,7 @@ pub fn watched(kind: i32) -> bool {
 pub fn new_store() -> Store {
     // The mapping data is generated and checked by its own tests, so a missing table is a
     // build fault.
-    return Store { down: Ids.between(755, 754)!, up: Ids.between(754, 755)!, kinds: Map<i32, i32>(), decorations: Map<i32, List<u8>>(), bottom: 0, sections: 16, first: 0, window: Window {}, world: String(), pings: List<i32>(), player: 0, mount: none, riders: List<i32>() }
+    return Store { down: Ids.between(755, 754)!, up: Ids.between(754, 755)!, kinds: Map<i32, i32>(), decorations: Map<i32, List<u8>>(), bottom: 0, sections: 16, first: 0, window: Window {}, anew: Anew {}, world: String(), pings: List<i32>(), player: 0, mount: none, riders: List<i32>() }
 }
 
 @test

@@ -412,6 +412,10 @@ fn relay(net: NetCtx, t: mut Translator, out: mut Output, dbg: mut Debug, told: 
         try emit(net, protocol, out, direction, true)
     }
     if out.resend { textures.resend(net, CURRENT) }
+    for (x, z) in out.chunks {
+        // It can't fail for a chunk that something just changed in. If it does, that has to be found.
+        if let err(e) = net.connection_resend_chunk(CURRENT, x, z) { say(net, LOG_LEVEL_WARN, "{player}: chunk {x}, {z} wasn't sent again ({e.code}), and lacks what has changed in it") }
+    }
     if out.sheets { sheets.ask(net, CURRENT) }
     if out.wakes { wakes.ask(net, CURRENT) }
     return problems

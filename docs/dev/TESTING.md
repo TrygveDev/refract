@@ -1772,6 +1772,32 @@ gh workflow run real-client.yml --ref <branch> -f versions=1.8.9,1.20.1 -f contr
 - **At the join little is gained**: the first 128 chunks go at once, before anything is known of the line, and the game itself is busy with loading.
 - **Many at once** are in as soon as before: with 20 the last was in after 4.5 s and now 4.6, with 50 after 11.6 and now 11.1 (`evening-pair.js --at-once`, run 51577544273, each build twice).
 
+### Many blocks that change at once
+
+Up to 1.13.2 a game works out the light by itself for every block it is told has changed, and stands still meanwhile. Since [#636](https://github.com/TrygveDev/refract/pull/636) it gets the chunk anew instead, from 64 blocks in a
+tick on ([how](../steps/notes/s754_755.md#many-changed-blocks-at-once-the-chunk-itself-up-to-1132)). Four scenes say in Mojang's own games what that does:
+
+| Scene | What it does |
+|---|---|
+| `large-changes.json` | Floors of several sizes at several heights, and a house, while the server says a line every tenth of a second |
+| `large-changes-more.json` | The same with a pit, a large tree, a village, sand that falls, 256 signs, 256 chests and 100 blocks of TNT |
+| `large-changes-things.json` | What stands in the chunk meanwhile: a sign, an open chest, a head, a banner, a stand, a cow, and the log the player is just digging |
+| `large-changes-light.json` | The light under a roof and on a floor, of stone and of glowstone, by day and by night |
+
+```sh
+gh workflow run real-client.yml --ref <branch> -f versions=1.8.9,1.12.2,1.13.2,1.16.5 -f control=false -f scenario=tests/harness/scenes/large-changes.json -f latency=100/10
+```
+
+*Measured* on 24 December 2026, with 100 ms of latency each way: how long a line of the server waited at most, before (run 51607611964) and with it (run 51612414805).
+
+| What was filled | 1.8.9 | 1.12.2 | 1.13.2 | 1.14.4, which gets the list |
+|---|---|---|---|---|
+| 16 by 16, 64 blocks up | 0.40 s, now 0.16 | 0.48 s, now 0.19 | 0.35 s, now 0.19 | 0.26 and 0.45 s |
+| 16 by 16, 200 blocks up | 1.2 s, now 0.20 | 1.4 s, now 0.20 | 1.1 s, now 0.26 | 0.19 and 0.34 s |
+| 32 by 32, 200 blocks up | 9.2 s, now 0.19 | 10.9 s, now 0.20 | 7.4 s, now 0.20 | 0.34 and 0.58 s |
+
+With the pit, the tree, the village and the rest no line waited longer than 0.29 s on 1.8.9, 1.12.2 and 1.13.2, and 0.75 s on 1.16.5 (run 51613988671). The things in the chunk look as in 1.16.5 (run 51613988653).
+
 ## The meaning of every field
 
 `semantics.js` sends every value of every field of every packet through one step at a time, both ways, and compares what each
