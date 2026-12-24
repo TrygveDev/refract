@@ -15,12 +15,16 @@ They are in `tests/harness/scenes/`, and [REAL_CLIENTS](REAL_CLIENTS.md) says ho
 | `evening-night.json` | Mobs of the night, bow and shield, a witch, effects, a raid's omen, death and what comes after |
 | `evening-nether.json` | The five biomes, a fortress, a bastion, who lives there, gold for a piglin, a portal |
 | `evening-words.json` | Chat, a command, titles, bars, advancements, the list of players, the sidebar, recipes, furnace, anvil and enchanting |
+| `evening-mobs.json` | Mobs that charge, run, leap and dive, animals about, mobs that are hurt and die, and what is left of them after a walk of 400 blocks, a death out of sight and a trip to the Nether |
+| `evening-more.json` | What no other scene has: a tool that may break only some blocks, a clock and compasses, a cloud on the ground, and more |
 | `typing-commands.json` | An operator who types the names of newer things |
 
 Two more need several players at once: `each-other` and [`pairs`](REAL_CLIENTS.md#in-pairs).
 
-Played so far with the pack and without it: 1.8.9, 1.9.4, 1.12.2, 1.13.2, 1.14.4, 1.16.5 and 1.18.2, on 24 December 2026. With the pack, `evening-around` and `evening-words`: 1.10.2,
-1.11.2, 1.15.2 and 1.17.1 too, and nothing was new there.
+Played so far with the pack and without it: 1.8.9, 1.9.4, 1.12.2, 1.13.2, 1.14.4, 1.16.5 and 1.18.2, on 24 December 2026. With the pack, all six
+evenings: 1.10.2, 1.11.2, 1.15.2 and 1.17.1 too, and nothing was new there. With the pack, `evening-around` and `evening-house`: 1.19.2, 1.19.4, 1.20.1 and 1.20.4.
+
+The newer mobs in motion (`evening-mobs`, with the pack): 1.9.4, 1.12.2 and 1.16.5. None stands beside its place, lags behind, stays lying after it died or leaves something behind.
 
 In pairs, each seen from both sides: 1.8.9 with 26.4.1, 1.9.4 with 26.4.1, 1.12.2 with 1.16.5, 1.13.2 with 1.18.2, 1.14.4 with 26.4.1 and 1.8.9 with 1.18.2. They hit each other with a sword and with an axe, behind a shield
 and without, shoot, throw things and pick them up, hand a spear over in a chest, read each other's sign and book, die, come back and row. All of it is the same from both sides but the boat below.
@@ -44,12 +48,14 @@ Nothing, on none of the seven versions, with the pack or without it.
 | "Press E to open your inventory" stayed on the screen for good | 1.8 to 1.11.2, *seen* on 1.8.9 and 1.9.4 | `evening-night` | Mended (#660) |
 | Wind Charged, Weaving, Oozing and Infested were called Weakness, though none of them makes a hit weaker | 1.8 to 1.20.4, *seen* from 1.8.9 to 1.18.2 | `evening-night` | Mended (#660) |
 | Whoever died sat on the death screen, on a server that lets nobody wait there (`immediate_respawn`) | 1.8 to 1.14.4, *seen* on five after the change | `back-at-once` | Mended (#687) |
-| Two in one boat: the one behind stays in the water where they got in, and the rower goes without them | 1.8 to 1.8.9, *seen* on 1.8.9 from both seats | `pairs` | Open, with moving and fighting |
-| A torchflower or pitcher plant looks full-grown from the moment it is sown, without the pack | up to 1.19.4, *seen* on all seven | `evening-farm`, `pack=no` | Open, with the blocks |
-| A hive full of honey looks like an empty one, without the pack | up to 1.14.4, *seen* on five | `evening-farm`, `pack=no` | Open |
+| Two in one boat: the one behind stays in the water where they got in, and the rower goes without them | 1.8 to 1.8.9, *seen* on 1.8.9 from both seats | `pairs` | Open, #708 |
+| A torchflower or pitcher plant looks full-grown from the moment it is sown, without the pack | up to 1.19.4, *seen* on all seven | `evening-farm`, `pack=no` | Mended (#667) |
+| A hive full of honey looks like an empty one, without the pack | up to 1.14.4, *seen* on five | `evening-farm`, `pack=no` | Mended (#667) |
 | The chat said "Set Spawn" after a bed | 1.8 to 1.14.4, *seen* on five | `evening-house` | Mended (#674) |
+| A breeze is hidden in black smoke, with the pack | 1.9 to 1.20.2, *seen* on 1.9.4, 1.12.2 and 1.16.5 | `evening-mobs` | Open, with the mobs: what carries its parts is a blaze, whose game makes the smoke |
+| A cloud on the ground, from a lingering potion, can't be seen. What a dragon breathes is one too (*read in code*) | 1.8 to 1.8.9, *seen* on 1.8.9 | `evening-more` | Open, with 1.8 |
 | `@e[type=happy_ghast]` is red while it is typed. The command works | from 1.13, *seen* on 1.13.2 and 1.16.5 | `typing-commands` | Open: a game reads a selector with its own list of mobs, and no other argument takes everything a selector can have |
-| `/summon`, `/playsound`, `/particle`, `/clear` and `/execute if block` complete no newer names | from 1.13, and 1.8 to 1.12.2 nothing at all. *Read in code* | `typing-commands` | Waits for [calcite#1808](https://github.com/ellipog/calcite/pull/1808): the server is asked, but Calcite answers nothing for these yet |
+| `/summon`, `/playsound`, `/particle`, `/clear` and `/execute if block` complete no newer names | from 1.13, and 1.8 to 1.12.2 nothing at all. *Read in code* | `typing-commands` | Mended in Calcite ([calcite#1808](https://github.com/ellipog/calcite/pull/1808)), so with the next Calcite. Not seen with it yet |
 
 ### Ugly or small
 
@@ -57,6 +63,7 @@ Nothing, on none of the seven versions, with the pack or without it.
 |---|---|---|---|
 | Copper chests are gift boxes from 24 to 26 December, as every chest is there | 1.14.4 to 1.18.2, *seen* | `evening-house` on those days | Open: the stand-in is a chest |
 | A decorated pot is a plain block of terracotta | 1.14 to 1.19.3, *seen* | `evening-house` | Open, with the blocks |
+| A piglin that looks at gold lets its arm hang, and the ingot floats beside its face, with the pack | up to 1.15.2, *seen* on 1.9.4 and 1.12.2 | `evening-nether` | Open, with the mobs |
 | The snow on a mountain begins lower than on 26.4.1, at y 94 instead of 120 | up to 1.17.1, *read in code* | | Open: the game works it out by itself |
 | Who said no to the pack hears nothing of how to get it after all | 1.9 to 26.3, and 1.8 where the owner has turned the pack on | the first minute of any scene, `pack=no` | On purpose so far, [below](#after-a-no) |
 
