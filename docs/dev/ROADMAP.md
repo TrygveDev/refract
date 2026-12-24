@@ -184,10 +184,6 @@ out. All *read in the client's files* unless it says otherwise.
   ends that player's connection, and they come back. The eight whose report was kept were all chunks, of 27 to 37 KB, to players on 1.16.5, 1.20.1, 1.21.1 and 1.21.8,
   and took 25 to 53 ms on the processor. The work doesn't explain it: a chunk in flight takes at most 74,000 loop turns, and a million is 0.5 to 1.7 ms
   ([how](TESTING.md#the-slowest-call)). What holds such a call up isn't known.
-- **Making the texture packs goes over its 10 ms now and then**, *suspected* to be a slow moment of the machine, and not shown. Calcite then drops that step, Refract takes it again, and the packs come a
-  second or two later. In one night (run 51240426147) it was once each in the visits of 1.13.2 (10.2 ms), 1.15.2 (10.3) and 1.21.3 (13.2 on the processor), 3 of 52, three seconds after the start with nobody on. The night before
-  (run 51232380070) had 0 of 52. It was also seen in runs 51212256404 (10.7 ms) and 51232779934 (12.8), before the late packs and the Calcite they need. Against that stand 24,000 steps on GitHub's machines, some with every processor
-  busy, of 1.35 ms at most (run 51243531578). Nobody has caught the step it is.
 
 ### Tools and tests
 
