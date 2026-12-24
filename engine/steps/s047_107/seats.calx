@@ -25,10 +25,14 @@ const SLIME: u8 = 55
 /// 1.8's animals (`EntityAnimal`), which sit a little further ahead.
 const ANIMALS: [i32; 9] = [90, 91, 92, 93, 95, 96, 98, 100, 101]
 
-/// The ID of the seat that boat 0 is on, and of the one of rider 0. No server gives out these, and nothing else in Refract does (`fish`, `names`).
+/// The ID of the seat that boat 0 is on, of the one of rider 0, and of the one of the first stand in a boat with a chest (`s758_759.chests`). No server gives out
+/// these, and nothing else in Refract does (`fish`, `names`).
 const CARRIERS: i32 = -2147483647
 const SEATS: i32 = -2013265920
+const STAND_SEATS: i32 = -1744830464
 const LAST: i32 = 0x07000000
+/// The ID of that stand.
+const FIRST_STAND: i32 = -268435456
 
 /// How far ahead of the middle the first and the second one sit, in blocks (`AbstractBoat` and `Camel.getPassengerAttachmentPoint`, 26.4.1 jar). The first one on a
 /// horse is in its middle.
@@ -43,6 +47,19 @@ const HORSE_HIGH: f64 = 1.2
 const UNSEEN: u8 = 0x20
 const SIZE: u8 = 16
 
+// The seat of `rider`, if there can be one.
+fn seat_of(rider: i32) -> i32? {
+    if rider >= 0 and rider < LAST { return some(SEATS + rider) }
+    if rider >= FIRST_STAND and rider < FIRST_STAND + LAST { return some(STAND_SEATS + (rider - FIRST_STAND)) }
+    return none
+}
+
+// Who sits on seat `id`, or stands on it if it is a boat.
+fn sitter(id: i32) -> i32? {
+    for (first, of) in [(CARRIERS, 0), (SEATS, 0), (STAND_SEATS, FIRST_STAND)] { if id >= first and id < first + LAST { return some(id - first + of) } }
+    return none
+}
+
 fn units(blocks: f64) -> i64 { return i64.saturate((blocks * 4096.0 + 0.5).floor()) }
 
 /// Who gets a seat of their own when `riders` are on `vehicle`, and where.
@@ -51,7 +68,7 @@ pub fn needed(store: Store, vehicle: i32, riders: List<i32>) -> List<Seat> {
     let kind = store.entities.get(vehicle)?.kind ?? 0
     if riders.len() < 2 or (kind != BOAT and kind != HORSE) or vehicle < 0 or vehicle >= LAST { return seats }
     for (n, rider) in riders.enumerate() {
-        if (kind == HORSE and n == 0) or rider < 0 or rider >= LAST { continue }
+        if (kind == HORSE and n == 0) or seat_of(rider) == none { continue }
         let animal = if ANIMALS.contains(store.entities.get(rider)?.kind ?? 0) { ANIMAL } else { 0.0 }
         seats.push(Seat { rider: rider, ahead: animal + if kind == HORSE { ON_A_CAMEL } else { IN_A_BOAT[n.min(1)] } })
     }
@@ -79,10 +96,11 @@ pub fn is_aboard(store: Store, id: i32) -> bool {
     return id == vehicle or aboard(store, vehicle).contains(id)
 }
 
-/// The entity a click on `id` is meant for. A game takes a click a tenth of a block beside something for one on it, so a seat can get one from below.
-pub fn under(id: i32) -> i32 {
-    for first in [CARRIERS, SEATS] { if id >= first and id < first + LAST { return id - first } }
-    return id
+/// The entity a click on `id` is meant for. A game takes a click a tenth of a block beside something for one on it, so a seat can get one from below. A stand in a
+/// boat has a size on 1.8.0, and is a part of the boat.
+pub fn under(store: Store, id: i32) -> i32 {
+    let it = sitter(id) ?? id
+    return if it < 0 { vehicle_of(store, it) ?? it } else { it }
 }
 
 // `seat` on `vehicle`, where it is.
@@ -106,7 +124,7 @@ pub fn places(store: Store, id: i32, vehicle: Entity) -> List<(i32, Entity)> {
         it.kind = i32(SLIME)
         all.push((CARRIERS + id, it))
     }
-    for one in seats { all.push((SEATS + one.rider, place(vehicle, one))) }
+    for one in seats { if let seat = seat_of(one.rider) { all.push((seat, place(vehicle, one))) } }
     return all
 }
 
@@ -139,7 +157,7 @@ pub fn put(ctx: mut Ctx<Store>, vehicle: i32, seats: List<Seat>) -> List<i32> {
             continue
         }
         spawn(mut ctx, id, it)
-        let rider = if id < SEATS { vehicle } else { id - SEATS }
+        let rider = sitter(id) ?? vehicle
         if rider == ctx.store.player {
             var w = Writer.new()
             w.varint(id)
