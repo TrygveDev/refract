@@ -115,6 +115,12 @@ const PACE: i64 = i64(TICKS)
 
 /// How often the nearest are looked for, in ticks.
 const LOOKS_AROUND: i64 = 10
+
+/// The channel on which the engine says how many armor stands there are for mobs.
+pub const LENT: str = "refract:stands"
+
+/// How many blocks nearer another mob has to be to be shown in the place of one that is.
+const STAYS: f64 = 3.0
 /// How many displays there are for each mob an owner allows. One with more of them takes the place of others, so that mobs of many parts cost no more than the rest.
 const DISPLAYS_EACH: usize = 8
 /// More of these mobs than are ever near one player. The list starts over past it, and those from before keep what they have.
@@ -249,6 +255,8 @@ struct Body {
     lost: bool = false
     /// When it came.
     came: i64 = 0
+    /// What there is for it, if the looks have changed since that came.
+    left: List<i32> = []
     /// Whether the player rides it. Their game moves it before the server knows, so parts that come behind would be left behind.
     ridden: bool = false
     /// The first of its IDs, or 0 while its parts aren't shown, and that of its carrier. The second is its name's, and the displays have the others.
@@ -319,6 +327,10 @@ pub struct Likeness {
     anew: bool = false
     /// Whether the client has said that it takes no pack.
     refused: bool = false
+    /// Whether the player sees armor stands nobody else sees, and so none of these.
+    haunted: bool = false
+    /// How many armor stands the steps were last told that there are (`Likenesses.told_stands`).
+    lent: usize = 0
     /// Whether a mob is at something that goes on by itself, and when the host was last asked to come back for that (`Likenesses.wakes`).
     pub restless: bool = false
     woken: i64 = 0
@@ -341,6 +353,7 @@ impl Likeness {
 
     /// The client has a pack with `looks` now, or none. At most `most` mobs are shown.
     pub fn wear(mut self, looks: own List<Mob>, how: How, most: usize) {
+        self.leave()
         self.looks = if most == 0 { List<Mob>() } else { looks }
         self.how = how
         self.most = most
@@ -353,8 +366,22 @@ impl Likeness {
         var r = Reader.new(bytes)
         var sheets = List<Sheet>()
         for _ in 0usize..(try r.count(MAX_LIST)) { sheets.push(try read_sheet(try r.byte_array(MAX_LIST))) }
+        self.leave()
         self.sheets = sheets
         self.anew = true
+    }
+
+    // Notes what is there of each mob, before what says so is another.
+    fn leave(mut self) {
+        var there: List<(i32, List<i32>)> = []
+        for (id, b) in self.mobs { if b.first != 0 and b.left.is_empty() { there.push((id, self.shown_by(b))) } }
+        for (id, parts) in there { if let b = mut self.mobs.find(id) { b.left = parts.copy() } }
+    }
+
+    /// Whether the player is a spectator to whom armor stands that are invisible are ghosts (`steps.s777_778.coats.plays`).
+    pub fn haunt(mut self, on: bool) {
+        if self.haunted != on { self.anew = true }
+        self.haunted = on
     }
 
     /// The server sends everything anew.
@@ -480,7 +507,7 @@ impl Likeness {
         for (id, b) in self.mobs {
             let (x, y, z) = (b.at.x - eye.x, b.at.y - eye.y, b.at.z - eye.z)
             // One that is shown stays so until another is nearer by some blocks, or the two would take turns.
-            all.push((x * x + y * y + z * z - (if b.first != 0 { 16.0 } else { 0.0 }), id, self.takes(b)))
+            all.push(((x * x + y * y + z * z).sqrt() - (if b.first != 0 { STAYS } else { 0.0 }), id, self.takes(b)))
         }
         all.sort_by(|a, b| if a.0 < b.0 { Ordering.Less } else if a.0 > b.0 { Ordering.Greater } else { a.1.cmp(b.1) })
         for (i, one) in all.enumerate() {
@@ -502,6 +529,14 @@ pub fn sheets_message(sheets: List<List<u8>>) -> List<u8> {
         w.varint(i32.wrap(s.len()))
         w.raw(s)
     }
+    return w.into_bytes()
+}
+
+/// What the engine says of the armor stands that show mobs, for those over blocks (`likeness`).
+pub fn stands_message(n: usize) -> List<u8> {
+    var w = Writer.new()
+    w.string(String(LENT), MAX_STRING)
+    w.varint(i32.wrap(n))
     return w.into_bytes()
 }
 
@@ -878,19 +913,23 @@ impl Likenesses {
         m.now = now
         let anew = m.anew
         m.anew = false
-        if anew or now - m.chosen >= LOOKS_AROUND { m.choose() }
-        m.restless = false
-        for id in m.ids() {
-            var b = m.mobs.remove(id) else continue
-            if anew {
-                // The numbers of the models may be others now.
+        if anew {
+            // The numbers of the models may be others now.
+            for id in m.ids() {
+                var b = m.mobs.remove(id) else continue
                 if b.first != 0 {
                     self.hide(m, id, mut b, mut out)
                     // Nobody sees its stand-in between the two.
                     b.came = now
                 }
                 b.look = m.look_of(b.kind, b.variant, b.baby)
+                m.mobs.insert(id, b)
             }
+        }
+        if anew or now - m.chosen >= LOOKS_AROUND { m.choose() }
+        m.restless = false
+        for id in m.ids() {
+            var b = m.mobs.remove(id) else continue
             self.settle(mut m, id, mut b, mut out)
             if let its = self.says[usize.wrap(b.kind)] {
                 for _ in 0..(if b.first != 0 { ticks } else { 0 }) {
@@ -923,20 +962,32 @@ impl Likenesses {
         return true
     }
 
+    /// How many armor stands there are for mobs, to the next sixteen, if the steps were told of another number: they show as many fewer over blocks (`laid`).
+    pub fn told_stands(self, m: mut Likeness) -> usize? {
+        if self.client >= DISPLAYS { return none }
+        var n = 0usize
+        for b in m.mobs.values() { if b.first != 0 { n += b.puppet.stands.len() } }
+        n = (n + 15) / 16 * 16
+        if n == m.lent { return none }
+        m.lent = n
+        return some(n)
+    }
+
     /// Whether it has to come back in each of these ticks, and not only in the last. The heads of armor stands turn every tick, and one that falls is told a place beyond
     /// the one it is to be at (`Strings.place`), so that it goes too far when nothing comes in the next tick.
     pub fn wakes_each(self) -> bool { return self.client < DISPLAYS }
 
     // Shows a mob as it is, or as its stand-in, if it is the other now.
     fn settle(self, m: mut Likeness, id: i32, b: mut Body, out: mut List<Drawn>) {
-        let can = b.look != none and b.known and b.near and b.on == none and not b.lost and not b.ridden and b.flags & INVISIBLE == 0 and not m.sheets.is_empty()
+        let can = b.look != none and not m.haunted and b.known and b.near and b.on == none and not b.lost and not b.ridden and b.flags & INVISIBLE == 0 and not m.sheets.is_empty()
         if can and b.first == 0 and not b.dead { self.show(mut m, id, mut b, mut out) }
         if not can and b.first != 0 { self.hide(m, id, mut b, mut out) }
     }
 
     fn hide(self, m: Likeness, id: i32, b: mut Body, out: mut List<Drawn>) {
         // The steps know of some of the armor stands, and 1.17 has a packet for each that goes.
-        out.push(told(if self.client < DISPLAYS { 0 } else { GOES }, self.removed, listed(m.shown_by(b)), [ids(0usize), NONE, NONE]))
+        out.push(told(if self.client < DISPLAYS { 0 } else { GOES }, self.removed, listed(if b.left.is_empty() { m.shown_by(b) } else { b.left.copy() }), [ids(0usize), NONE, NONE]))
+        b.left.clear()
         if b.unseen { out.push(self.flagged(id, b.flags)) }
         b.unseen = false
         b.first = 0

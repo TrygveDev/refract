@@ -352,7 +352,7 @@ fn stacks_the_client_sends_go_up() {
 }
 
 // A `respawn` into a dimension of `min_y` and `height`, and what 1.16.5 gets.
-fn respawn(min_y: i32, height: i32) -> (String, String) {
+fn respawn(min_y: i32, height: i32, name: str = "minecraft:overworld") -> (String, String) {
     var element = LinkedMap<String, Tag>()
     element.insert(String("min_y"), Tag.Int(min_y))
     element.insert(String("height"), Tag.Int(height))
@@ -364,7 +364,7 @@ fn respawn(min_y: i32, height: i32) -> (String, String) {
     var o = Writer.new()
     write(mut o, Form.Named, some(Tag.Compound(old)))
     // The world, the seed, the game modes, debug, flat, keep the data.
-    let rest = "{s("minecraft:overworld")}000000000000000000ff000000"
+    let rest = "{s(name)}000000000000000000ff000000"
     return ("{to_hex(w.into_bytes())}{rest}", "{to_hex(o.into_bytes())}{rest}")
 }
 
@@ -1025,6 +1025,29 @@ fn a_move_brings_everything_however_much_it_is() {
     assert(goes(mut t, 39.0).1)
     let went = down(mut t, "map_chunk", chunk.copy())
     assert(went.len() == usize.wrap(many) + 2usize, "{went.len()}")
+}
+
+@test
+fn who_dies_below_finds_nothing_of_it_above() {
+    // Dead at y -50, where the client's heights are 64 more, and alive again at `y` in the world `to`.
+    for (y, to, left) in [(70.0, "minecraft:overworld", true), (-20.0, "minecraft:overworld", false), (70.0, "refract:other", false)] {
+        var t = whole_height()
+        let chunk = tall_chunk(24, [1, 1, 1, 1, 1], 70, [])
+        let beside = "0000000100000000{chunk[16..chunk.len()]}"
+        _ = down(mut t, "map_chunk", chunk.copy())
+        _ = down(mut t, "position", "{place(1.5, -50.0, 1.5)}{TURN}000200")
+        _ = down(mut t, "map_chunk", chunk.copy())
+        _ = down(mut t, "map_chunk", beside.copy())
+        assert(up(mut t, "teleport_confirm", "02") == ["{sb("teleport_confirm")}:02"])
+        // In the same world the game keeps its chunks, and the server takes none away from a dead player.
+        let (r, old_r) = respawn(-64, 384, to)
+        assert(down(mut t, "respawn", r) == ["{cb("respawn")}:{old_r}"])
+        let lift = if y < 40.0 { 64.0 } else { 0.0 }
+        let there = "{cb("position")}:{place(1.5, y + lift, 1.5)}{TURN}0003"
+        let want: List<String> = if left { ["{cb("unload_chunk")}:0000000000000000", "{cb("unload_chunk")}:0000000100000000", there] } else { [there] }
+        let got = down(mut t, "position", "{place(1.5, y, 1.5)}{TURN}000300")
+        assert(got == want, "{y} in {to}: {got}")
+    }
 }
 
 @test

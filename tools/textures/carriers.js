@@ -36,8 +36,9 @@ export const FREE = {
   UntintedParticleLeavesBlock: { free: ['distance', 'persistent'] },
   ChorusFlowerBlock: { free: ['age'] },
   HugeMushroomBlock: { free: [] },
-  // What is on a tripwire, and what it is tied to, shows in no way or in one several others share.
-  TripWireBlock: { free: ['powered', 'disarmed', 'attached', 'north', 'east', 'south', 'west'], turns: true },
+  // What is on a tripwire, and what it is tied to, shows in no way or in one several others share. An idle one that runs from north to south looks like one that is
+  // tied to nothing. The game makes it by itself as the player puts down the middle one of three, so it stays what it is.
+  TripWireBlock: { free: ['powered', 'disarmed', 'attached', 'north', 'east', 'south', 'west'], kept: p => ['north', 'east', 'south', 'west', 'attached', 'powered', 'disarmed'].filter(k => p[k] === 'true').join() === 'north,south', turns: true },
   WeightedPressurePlateBlock: { free: ['power'] },
   SugarCaneBlock: { free: ['age'] },
   // What is sown takes a day or two to grow, and looks different only now and then.

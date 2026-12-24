@@ -153,6 +153,7 @@ function madeTable (p) {
     const place = (to, { original, packed, size, method }) => to.varint(original).varint(packed).varint(size).raw([method])
     const body = place(new Bytes().raw([f.kind]), p.raw.get(filesOf(f)[0]))
     if (f.kind === 2 || f.kind === 9) body.raw([f.color >> 16, (f.color >> 8) & 255, f.color & 255])
+    if (f.kind === 3) body.raw([f.alpha])
     if (f.kind === 4) {
       body.varint(f.edits.length)
       let at = 0

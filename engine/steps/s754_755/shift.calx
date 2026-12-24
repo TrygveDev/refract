@@ -71,13 +71,7 @@ pub fn go(ctx: mut Ctx<Store>) {
     ctx.store.first = to
     ctx.moves_world()
     // What isn't there yet would hang at the wrong height until it is.
-    for k in ctx.store.window.shown() {
-        let (x, z) = chunk_of(k)
-        var w = Writer.new()
-        w.i32(x)
-        w.i32(z)
-        ctx.to_client("unload_chunk", w)
-    }
+    for k in ctx.store.window.shown() { unload(mut ctx, k) }
     if by < 0.0 { ctx.fetch_aside(last_first: true) }
     let wheel = ctx.store.window.wheel
     if let t = waits {
@@ -102,6 +96,14 @@ pub fn go(ctx: mut Ctx<Store>) {
     var word = Writer.new()
     word.string(MOVED, MAX_STRING)
     ctx.to_server("custom_payload", word)
+}
+
+fn unload(ctx: mut Ctx<Store>, k: i64) {
+    let (x, z) = chunk_of(k)
+    var w = Writer.new()
+    w.i32(x)
+    w.i32(z)
+    ctx.to_client("unload_chunk", w)
 }
 
 // The step's own teleport: so many blocks higher, and nothing else.
@@ -300,6 +302,7 @@ impl Handler<Store> for PlayerPosition {
         if ctx.store.window.teleport != none or (ctx.store.window.wanted != none and ctx.store.window.wanted != some(to)) { go(mut ctx) }
         ctx.store.window.fresh = false
         ctx.store.window.placed(x, y, z)
+        for k in ctx.store.window.outdated(to != ctx.store.first) { unload(mut ctx, k) }
         if to == ctx.store.first {
             send_player(mut ctx, t)
             return

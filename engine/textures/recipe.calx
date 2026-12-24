@@ -24,6 +24,7 @@
 /// 2 changes:  u32 how many, u32 for each: where it ends behind these, and then each, its numbers as VarInts and the length before a text:
 ///               1 byte kind, where in the originals, packed length, length, 1 byte zip method, and
 ///               2 a tinted texture:  3 bytes RGB
+///               3 a faint texture:   1 byte alpha
 ///               4 an edited text:    edits: bytes since the last, how many to drop, text to put there
 ///               5 a model in pieces: how (`cutout.calx`), pictures: text key, text name, then as the
 ///                                    file itself where in the originals, packed length, length and method,
@@ -35,7 +36,7 @@
 ///                                    picture, ten-thousandths of its size, text picture; what the method is given: how many, and for each 0 and
 ///                                    thousandths, 1 and a yes or no or 2 and a number; and twice how many names and the names: those that move,
 ///                                    and those that aren't there; how many parts are turned another way than the class has them, and for each
-///                                    text its name and three numbers in ten-thousandths of a radian; and 1 if armor stands wear them, or 0. Out
+///                                    text its name and three numbers in ten-thousandths of a radian; and how armor stands wear them, or 0. Out
 ///                                    comes a model for each part, a line each (`bones.calx`)
 ///               8 a mob's sheet:     as 7 up to those, and text the field its walk is in, or nothing. Then the last class is the one that has it. And how many waves
 ///                                    it moves in instead: their round, and if there are any how much faster and how strong they are, how strong at least, and how
@@ -64,10 +65,10 @@ import gen.looks.{RECIPE}
 import std.hash.{sha256}
 import std.zip.{Zip as Reading}
 import std.zlib.{crc32}
-import textures.bones.{Role, bones, sheet_of, walk_of, worn}
+import textures.bones.{Role, bones, from_behind, sheet_of, walk_of, worn}
 import textures.classes.{Class}
 import textures.cutout.{Cloth, cut_out}
-import textures.picture.{Seen, dots_of, squared, tinted}
+import textures.picture.{Seen, dots_of, faint, squared, tinted}
 import textures.shapes.{Given, animation, shape}
 import textures.turned.{turn_models}
 import textures.walks.{Pace, Walk, Wave, looks, pace, waving}
@@ -714,6 +715,9 @@ fn changed(kind: u8, r: mut Reader, plain: List<u8>, originals: List<u8>) -> Lis
     if kind == 9 {
         return try squared(plain, try r.bytes(3))
     }
+    if kind == 3 {
+        return try faint(plain, try r.u8())
+    }
     if kind == 5 {
         let how = u32.wrap(try r.varint())
         var cloths = List<Cloth>()
@@ -771,9 +775,14 @@ fn changed(kind: u8, r: mut Reader, plain: List<u8>, originals: List<u8>) -> Lis
             let at = made_of.parts.position(|p| p.name == name) else fail "there is no {name} to turn"
             for axis in 0usize..3 { made_of.parts[at].pose.turn[axis] = f32.nearest(turn[axis]) }
         }
-        // Whether the head of an armor stand wears it, and that in a game that takes only square pictures for a model, and no model without a box.
-        let worn_as = if kind == 7 { try r.varint() } else { 0 }
-        if worn_as == 2 {
+        // Whether the head of an armor stand wears it (1), that in a game that draws it from behind too (2), and in one that takes only square pictures for a model, and
+        // no model without a box (4).
+        let worn_as = if kind == 7 { u32.wrap(try r.varint()) } else { 0 }
+        if worn_as & 2 != 0 {
+            made_of = from_behind(made_of)
+            dots = none
+        }
+        if worn_as & 4 != 0 {
             let side = made_of.width.max(made_of.height)
             made_of.width = side
             made_of.height = side
@@ -795,7 +804,7 @@ fn changed(kind: u8, r: mut Reader, plain: List<u8>, originals: List<u8>) -> Lis
             if let class = moves { if let its = goes { own_walk = try walk_of(made_of, names[0], names[1], try animation(class, field), its) } }
             return sheet_of(made, own_walk)
         }
-        if worn_as != 0 { made = worn(made, worn_as == 2) }
+        if worn_as != 0 { made = worn(made, worn_as & 4 != 0) }
         var out = List<u8>()
         for (_, model) in made { out.extend(model) }
         return out

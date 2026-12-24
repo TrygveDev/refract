@@ -1,6 +1,9 @@
 import assert from 'node:assert/strict'
 import test from 'node:test'
 import { colourOf, howMuch, lowest, percent, protocolsOf, rowsOf } from '../lib/how-much.js'
+import { blocks } from '../../../tools/textures/data.js'
+import { known, mostMet } from '../../../tools/blocks/met.mjs'
+import { goesAs, outOfReach } from '../lib/block-acts.js'
 import { blocksPage, everyBlock } from '../lib/block-acts-page.js'
 import { bots, familyRows, holds, page, share, shortTable, whatDiffers, withTable, wordsFor } from '../lib/compatibility-page.js'
 import { chart } from '../lib/compatibility-chart.js'
@@ -119,14 +122,31 @@ test('the short table takes only the place between its two marks', () => {
 
 test('how blocks act is told from the shapes of both games', () => {
   const on = (id, name) => acts.get(id).get(name)
-  assert.deepEqual(on(47, 'lantern'), ['touch', 'open', 'outline']) // a torch
+  assert.deepEqual(on(47, 'lantern'), ['open', 'outline']) // a torch, which the engine keeps until the button has been down long enough
+  assert.ok(on(754, 'candle').includes('touch')) // the server is through in three ticks
+  assert.ok(!on(754, 'poppy')?.includes('touch')) // it breaks at one click everywhere
   assert.equal(on(498, 'lantern'), undefined) // 1.14's own
   assert.deepEqual(on(340, 'cobblestone_wall'), ['outline'])
   assert.equal(on(754, 'infested_stone'), undefined) // sent as plain stone, engine/textures/alike.calx
   for (const [id, found] of acts) for (const name of ['stone', 'oak_planks', 'air']) assert.ok(!found.has(name), `${name} on ${id}`)
+  assert.equal(on(754, 'dragon_head'), undefined) // half a pixel off
+  assert.ok(!on(754, 'light')?.includes('touch')) // it goes as air, which nobody can click
   const text = blocksPage(acts)
   assert.match(text, /\| 1\.8 to 1\.13\.2 \| .*`lantern`/)
   assert.doesNotMatch(text, /undefined|NaN/)
+})
+
+test('a block nobody there can aim at is named, and counts as one that acts otherwise', () => {
+  assert.ok(outOfReach(340).includes('seagrass'))
+  assert.ok(!outOfReach(754).includes('seagrass'))
+  for (const [id, found] of acts) for (const name of outOfReach(id)) assert.ok(found.get(name)?.includes('outline'), `${name} on ${id}`)
+})
+
+test('every block has a place in the order players meet them in, and a name for what it goes as', () => {
+  assert.deepEqual([...known().keys()].sort(), [...blocks.keys()].sort()) // else run node tools/blocks/met.mjs
+  assert.deepEqual(mostMet(['candle', 'poppy', 'mud', 'stone']), ['stone', 'mud', 'poppy', 'candle'])
+  assert.equal(goesAs(47, 'lantern'), 'torch')
+  assert.equal(goesAs(754, 'nether_wart'), 'nether_wart')
 })
 
 test('a sentence about a block goes for just the versions the tables say', () => {
