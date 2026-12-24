@@ -5,11 +5,8 @@ import std.nbt.{Tag}
 import steps.s765_766.pages.{whole_words}
 import types.letters.{byte_advance}
 
-/// Pages made up for `no_page_has_a_cut_word`.
+/// Pages made up for `every_page_is_as_on_the_newest_game`, for each of four games.
 const PAGES: i32 = 400
-
-/// Fifteen letters are 90 pixels, and 105 in bold: then there is room for no more than "a" of "abc".
-const BEGIN: str = "abcdeghijabcdeg"
 
 fn compound(pairs: List<(str, Tag)>) -> Tag {
     var m = LinkedMap<String, Tag>()
@@ -136,27 +133,65 @@ fn after(parts: List<str>, client: i32) -> String {
     return shown(texts_of(whole_words(page_with(strings(parts)), client)), client).lines
 }
 
+// What a page says on each line, without where one piece ends and another begins, and without spaces at its end.
+fn read_on(lines: String) -> List<String> {
+    var out = List<String>()
+    for line in lines.replace("|", "").split("/") {
+        var one = line.copy()
+        while one.ends_with(" ") { one = one[..one.len() - 1usize].copy() }
+        out.push(one)
+    }
+    return out
+}
+
+// The lines that 1.16 and newer make of `page`: each ends at the last space that is in it or right behind it (`StringSplitter`).
+fn newest_lines(page: String, wide: i32) -> List<String> {
+    var out = List<String>()
+    for part in page.split("\n") {
+        var left = part.copy()
+        while width(left) > wide {
+            var fits = 0usize
+            while width(left[..fits + 1usize].copy()) <= wide { fits += 1usize }
+            let end = if left[fits..].starts_with(" ") { fits } else { left[..fits].find_last(" ") ?? fits }
+            out.push(left[..end].copy())
+            left = left[end + 1usize..].copy()
+        }
+        out.push(left)
+    }
+    return read_on(out.join("/"))
+}
+
 @test
 fn a_line_ends_before_a_word_that_does_not_fit() {
     // The text of the notice in `tests/harness/scenes/read-dialogs.json`. Up to 1.12.2, eight pixels were left behind "eight. ".
     let parts: List<str> = ["We open the new land on Saturday at eight. ", "Bring a boat", ", because the bridge is not done."]
     let right = "We open the new land/on Saturday at eight. |/Bring a boat|, because/the bridge is not done."
     assert(before(parts, 47) == "We open the new land/on Saturday at eight. |B/ring a boat|, because/the bridge is not done.", before(parts, 47))
-    for client in [47, 404, 477, 578] { assert(after(parts, client) == right, "{client}: {after(parts, client)}") }
+    for client in [47, 404, 477, 578] { assert(read_on(after(parts, client)) == read_on(String(right)), "{client}: {after(parts, client)}") }
     let page = page_with(strings(parts))
     assert(whole_words(page.copy(), 735) == page)
+}
+
+@test
+fn a_word_of_several_pieces_stays_together() {
+    // A line of the form in the same scene.
+    let parts: List<str> = ["Open to kids: ", "[", "Yes", "]", " ", "[", "No", "]", "\nCost"]
+    assert(before(parts, 578) == "Open to kids: |[|Yes|]| |[|No|/]|/Cost", before(parts, 578))
+    assert(after(parts, 578) == "Open to kids: |[|Yes|]|/|[|No|]|/Cost", after(parts, 578))
 }
 
 @test
 fn a_page_that_is_right_stays_as_it_is() {
     // Fifteen letters are 90 pixels.
     let pages: List<List<str>> = [
-        ["abcdefghijabcde", " abc def"],
+        ["abcdeghijabcde", " abc def"],
         // One word goes to the next line whole, and so does a text of which no letter fits.
-        ["abcdeghijabcde", "abcdeghi"],
-        ["abcdeghijabcdeghabc", " abc de"],
+        ["abcdeghijabcd ", "abcdeghi"],
+        ["abcdeghijabcdeghabt ", "abc de"],
         ["abc abcdeghijabcdeghij\n", "abcdeghij abc"],
         ["abcdeghijabcde", "\nabcdeghij abc"],
+        // A word that is longer than a line has to be cut.
+        ["abcdeghijabcdeg", "abcdeghij abc"],
     ]
     for parts in pages {
         let page = page_with(strings(parts))
@@ -168,43 +203,57 @@ fn a_page_that_is_right_stays_as_it_is() {
 
 @test
 fn the_whole_tree_is_laid_out() {
-    let inside = |said: str| compound([("text", text(BEGIN)), ("bold", Tag.Byte(1)), ("extra", Tag.List([compound([("text", text(said)), ("bold", Tag.Byte(0))])]))])
-    let bold = whole_words(inside("abc d"), 47)
-    assert(bold == inside("\nabc d"), "{bold}")
+    let bold = whole_words(bold_with("abc d", "abcdeghijabcdeg "), 47)
+    assert(bold == bold_with("abc d", "abcdeghijabcdeg\n"), "{bold}")
     // The first of a list has the others in it, and an element of a list of different kinds is wrapped. What the game fills in counts for a word.
-    let list = |a: str, b: str| Tag.List([compound([("text", text(BEGIN)), ("bold", Tag.Byte(1))]), compound([("", text(a))]), compound([("keybind", text("key.jump"))]), text(b)])
-    let made = whole_words(list(" abc de", " abcdeghijab cde"), 47)
-    assert(made == list("\nabc de", "\nabcdeghijab cde"), "{made}")
+    let made = whole_words(list_of(" abc de", " abcdeghijab cde"), 47)
+    assert(made == list_of("\nabc de", "\nabcdeghijab cde"), "{made}")
     // A style in the old way takes no room.
-    let old = page_of([text("§1§labcdeghijabcde"), text("abc d")])
+    let old = page_of([text("§1§labcdeghijabcd "), text("abc d")])
     assert(whole_words(old.copy(), 47) == old)
 }
 
 @test
-fn no_page_has_a_cut_word() {
+fn every_page_is_as_on_the_newest_game() {
     let words = ["a", "is", "it.", "the", "boat", "bridge", "Saturday", "because", "ill", "WWW", "neighbours,"]
     var dice: u64 = 7
     for client in [47, 404, 477, 578] {
+        let wide = if client >= 393 { 114 } else { 116 }
         var cuts = 0
+        var others = 0
         for _ in 0..PAGES {
             var parts = List<String>()
             for _ in 0..6 {
-                var said = String()
+                var one = String()
                 dice = (dice * 1103515245 + 12345) & 0x7FFFFFFF
                 for _ in 0u64..(dice >> 16) % 7 + 1 {
                     dice = (dice * 1103515245 + 12345) & 0x7FFFFFFF
                     let roll = usize.wrap(dice >> 16)
-                    if roll % 3usize == 0usize or not (said.is_empty() or said.ends_with(" ") or said.ends_with("\n")) { said.push(' ') }
-                    said.push_str(words[roll / 3usize % words.len()])
-                    if roll % 23usize == 0usize { said.push('\n') }
-                    if roll % 5usize == 0usize { said.push(' ') }
+                    if roll % 3usize == 0usize or not (one.is_empty() or one.ends_with(" ") or one.ends_with("\n")) { one.push(' ') }
+                    one.push_str(words[roll / 3usize % words.len()])
+                    if roll % 23usize == 0usize { one.push('\n') }
+                    if roll % 5usize == 0usize { one.push(' ') }
                 }
-                parts.push(said)
+                parts.push(one)
             }
+            let whole = parts.join("")
+            // A word longer than a line is cut wherever that game does it.
+            if whole.replace("\n", " ").split(" ").any(|one| width(one) > wide) { continue }
+            let old = shown(parts, client)
             let new = shown(texts_of(whole_words(page_with(parts), client)), client)
-            cuts += shown(parts, client).cuts
-            assert(new.cuts == 0, "{client}: {new.lines} of {parts.join("|")} made {texts_of(whole_words(page_with(parts), client)).join("|")}")
+            cuts += old.cuts
+            if read_on(old.lines) != newest_lines(whole, wide) { others += 1 }
+            assert(new.cuts == 0 and read_on(new.lines) == newest_lines(whole, wide), "{client}: {new.lines} and not {newest_lines(whole, wide).join("/")} of {parts.join("|")}")
         }
-        assert(cuts > 250, "{client}: {cuts}")
+        assert(cuts > 250 and others > 200, "{client}: {cuts} cuts, {others} pages")
     }
+}
+
+// Something in bold with `said` in it, which isn't.
+fn bold_with(said: str, begin: str) -> Tag {
+    return compound([("text", text(begin)), ("bold", Tag.Byte(1)), ("extra", Tag.List([compound([("text", text(said)), ("bold", Tag.Byte(0))])]))])
+}
+
+fn list_of(a: str, b: str) -> Tag {
+    return Tag.List([compound([("text", text("abcdeghijabcdeg")), ("bold", Tag.Byte(1))]), compound([("", text(a))]), compound([("keybind", text("key.jump"))]), text(b)])
 }

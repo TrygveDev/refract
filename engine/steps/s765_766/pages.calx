@@ -3,10 +3,11 @@
 /// Those lay a page out one piece of a style after the other (`ComponentRenderUtils.wrapComponents`, 1.14.4 jar, and the same in 1.8.9's). A piece
 /// that doesn't fit on what is left of its line is cut behind its last whole word there. If not even its first word fits, it goes to the next line
 /// only if it has no space at all, and is cut inside that word otherwise: a blue "Bring a boat" in the middle of a text became "B" and "ring a boat".
-/// From 1.16 on the game looks at all pieces together (`StringSplitter`).
+/// And a word of several pieces is taken apart between them: "[No" and "]". From 1.16 on the game looks at all pieces together (`StringSplitter`).
 ///
-/// So where the first word of such a piece doesn't fit, the line ends before it, as it does on the newest game. That takes knowing how much of a
-/// line is taken: letters are as wide as in the game's own font, and what the game fills in itself, such as the name of a key, counts for a word.
+/// So the page is laid out here as the newest game does it, and where the client would end a line elsewhere, there is a newline in place of the
+/// space. That takes knowing how much of a line is taken: letters are as wide as in the game's own font, and what the game fills in itself, such as
+/// the name of a key, counts for a word.
 module steps.s765_766.pages
 
 import std.nbt.{Tag}
@@ -31,110 +32,179 @@ pub fn whole_words(page: own Tag, client: i32) -> Tag {
     if client >= LAID_OUT { return page }
     // One text on its own begins where its line does.
     if let Tag.String(_) = page { return page }
+    var pieces = List<Piece>()
+    _ = collect(page, false, 0, mut pieces)
+    let ends = line_ends(pieces, if client >= NARROWER { NARROW } else { WIDE }, client >= ENDS_BEHIND)
+    if ends.is_empty() { return page }
     var out = page
-    var line = Line { wide: if client >= NARROWER { NARROW } else { WIDE }, ends_behind: client >= ENDS_BEHIND, used: 0 }
-    _ = line.piece(mut out, false, 0)
+    var place = Place { piece: 0usize, next: 0usize }
+    place.end_lines(mut out, ends, 0)
     return out
 }
 
-struct Line {
-    wide: i32
-    ends_behind: bool
-    /// How many pixels of the line are taken.
-    used: i32
+/// A text in one style.
+struct Piece {
+    text: String
+    bold: bool
+    /// The game fills it in, so it isn't known.
+    filled_in: bool
 }
 
-impl Line {
-    // Lays out `tag` and what is in it, in bold letters if `bold` says so and it says nothing else. Gives whether its own letters are.
-    fn piece(mut self, tag: mut Tag, bold: bool, depth: i32) -> bool {
-        if depth > DEEPEST { return bold }
-        if let Tag.String(said) = mut tag {
-            if let from = self.cut(said, bold) { said = "\n{said[from..]}" }
-            return bold
-        }
-        if let Tag.List(items) = mut tag {
+// Adds the texts in `tag` to `out`, in the order the game shows them, in bold letters if `bold` says so and they say nothing else. Gives whether those of
+// `tag` itself are.
+fn collect(tag: Tag, bold: bool, depth: i32, out: mut List<Piece>) -> bool {
+    if depth > DEEPEST { return bold }
+    match tag {
+        Tag.String(said) => out.push(Piece { text: said.copy(), bold: bold, filled_in: false }),
+        Tag.List(items) => {
             // The first has the others in it.
             var whole = bold
-            var first = true
-            for item in mut items {
-                let letters = self.piece(mut item, whole, depth + 1)
-                if first { whole = letters }
-                first = false
+            for (i, item) in items.enumerate() {
+                let letters = collect(item, whole, depth + 1, mut out)
+                if i == 0usize { whole = letters }
             }
             return whole
+        },
+        Tag.Compound(m) => {
+            var letters = bold
+            if let set = m.find("bold") { letters = (set.as_int() ?? 0i64) != 0i64 }
+            if let said = m.find("text") {
+                _ = collect(said, letters, depth + 1, mut out)
+            } else if let only = m.find("") {
+                _ = collect(only, letters, depth + 1, mut out)
+            } else {
+                out.push(Piece { text: String(), bold: letters, filled_in: true })
+            }
+            if let Tag.List(more) = m.find("extra") {
+                for item in more { _ = collect(item, letters, depth + 1, mut out) }
+            }
+            return letters
+        },
+        _ => {},
+    }
+    return bold
+}
+
+/// Where `end_lines` is: the number of the next text in the order of `collect`, and of the next line's end.
+struct Place {
+    piece: usize
+    next: usize
+}
+
+impl Place {
+    // Puts a newline in place of each space that `ends` has.
+    fn end_lines(mut self, tag: mut Tag, ends: List<(usize, usize)>, depth: i32) {
+        if depth > DEEPEST { return }
+        if let Tag.String(said) = mut tag {
+            while self.next < ends.len() and ends[self.next].0 == self.piece {
+                let at = ends[self.next].1
+                said = "{said[..at]}\n{said[at + 1usize..]}"
+                self.next += 1usize
+            }
+            self.piece += 1usize
+            return
         }
-        let Tag.Compound(m) = mut tag else return bold
-        var letters = bold
-        if let set = m.find("bold") { letters = (set.as_int() ?? 0i64) != 0i64 }
+        if let Tag.List(items) = mut tag {
+            for item in mut items { self.end_lines(mut item, ends, depth + 1) }
+            return
+        }
+        let Tag.Compound(m) = mut tag else return
         if let said = mut m.find("text") {
-            _ = self.piece(mut said, letters, depth + 1)
+            self.end_lines(mut said, ends, depth + 1)
         } else if let only = mut m.find("") {
-            _ = self.piece(mut only, letters, depth + 1)
+            self.end_lines(mut only, ends, depth + 1)
         } else {
-            self.used = if self.used + WORD_WIDTH > self.wide { WORD_WIDTH } else { self.used + WORD_WIDTH }
+            self.piece += 1usize
         }
         if let Tag.List(more) = mut m.find("extra") {
-            for item in mut more { _ = self.piece(mut item, letters, depth + 1) }
+            for item in mut more { self.end_lines(mut item, ends, depth + 1) }
         }
-        return letters
     }
+}
 
-    // Lays out `said` as the game does, line by line. Gives where its first word begins if the game would cut that one: the line has to end before it.
-    fn cut(mut self, said: String, bold: bool) -> usize? {
-        let bytes = said.to_bytes()
-        let more = if bold { 1 } else { 0 }
-        var found: usize? = none
-        var at = 0usize
-        while at < bytes.len() {
-            let before = self.used
-            var used = before
-            // The last space with something before it.
-            var space: usize? = none
-            var i = at
-            while i < bytes.len() and bytes[i] != NEWLINE {
-                let b = bytes[i]
-                // A style in the old way, such as `§l`, takes no room.
-                if b == 0xC2 and i + 2usize < bytes.len() and bytes[i + 1usize] == 0xA7 {
-                    i += 3usize
+// The spaces of `pieces` where a line of `wide` pixels ends, but the game would end it elsewhere: the number of the piece, and the place in it.
+fn line_ends(pieces: List<Piece>, wide: i32, ends_behind: bool) -> List<(usize, usize)> {
+    var ends = List<(usize, usize)>()
+    var p = 0usize
+    var i = 0usize
+    // What is taken of the line, and of that by the pieces before this one. `at` is where this one begins on the line.
+    var used = 0
+    var before = 0
+    var at = 0usize
+    // The last space on the line.
+    var space: (usize, usize)? = none
+    while p < pieces.len() {
+        if pieces[p].filled_in {
+            used = if used + WORD_WIDTH > wide { WORD_WIDTH } else { used + WORD_WIDTH }
+            space = none
+        }
+        let bytes = pieces[p].text.to_bytes()
+        let more = if pieces[p].bold { 1 } else { 0 }
+        var back = false
+        while i < bytes.len() {
+            let b = bytes[i]
+            if b == NEWLINE {
+                i += 1usize
+                at = i
+                used = 0
+                before = 0
+                space = none
+                continue
+            }
+            // A style in the old way, such as `§l`, takes no room.
+            if b == 0xC2 and i + 2usize < bytes.len() and bytes[i + 1usize] == 0xA7 {
+                i += 3usize
+                continue
+            }
+            let advance = byte_advance(b)
+            if advance == 0 or used + advance + more <= wide {
+                if b == SPACE and used > 0 { space = some((p, i)) }
+                if advance > 0 { used += advance + more }
+                i += 1usize
+                continue
+            }
+            // The line ends: at this space, or at the last one.
+            var end = (p, i)
+            var same = ends_behind and i > at
+            if b != SPACE {
+                if let last = space {
+                    end = last
+                    // The game ends a line inside a piece only behind something of it, and before a piece if it is one word or nothing of it fits.
+                    same = if last.0 == p { last.1 > at } else { begins_a_word(pieces, last, p) and (i == at or not has_space(bytes, at)) }
+                } else {
+                    // One word that is longer than a line. The game begins a new one with a piece of it, and cuts it where it has to.
+                    if before > 0 and not has_space(bytes, at) { i = at }
+                    at = i
+                    used = 0
+                    before = 0
                     continue
                 }
-                let wide = byte_advance(b)
-                if wide > 0 {
-                    if used + wide + more > self.wide { break }
-                    if b == SPACE and used > before { space = some(i) }
-                    used += wide + more
-                }
-                i += 1usize
             }
-            if i >= bytes.len() {
-                self.used = used
-                return found
-            }
-            self.used = 0
-            if bytes[i] == NEWLINE {
-                at = i + 1usize
-                continue
-            }
-            if self.ends_behind and bytes[i] == SPACE and used > before {
-                at = i + 1usize
-                continue
-            }
-            if let last = space {
-                at = last + 1usize
-                continue
-            }
-            // What is one word goes to the next line whole.
-            if before > 0 and not has_space(bytes, at) { continue }
-            if before > 0 and i > at and bytes[i] != SPACE and bytes[i - 1usize] != SPACE {
-                while bytes[at] == SPACE { at += 1usize }
-                found = some(at)
-                continue
-            }
-            // At least one letter goes on an empty line.
-            at = if before > 0 { i } else { i.max(at + 1usize) }
+            if not same { ends.push(end) }
+            // It goes on behind that space.
+            back = end.0 != p
+            p = end.0
+            i = end.1 + 1usize
+            at = i
+            used = 0
+            before = 0
+            space = none
+            if back { break }
         }
-        return found
+        if back { continue }
+        p += 1usize
+        i = 0usize
+        at = 0usize
+        before = used
     }
+    return ends
+}
+
+// Whether there is nothing between the space at `last` and piece `p`.
+fn begins_a_word(pieces: List<Piece>, last: (usize, usize), p: usize) -> bool {
+    if last.1 + 1usize != pieces[last.0].text.len() { return false }
+    for between in last.0 + 1usize..p { if not pieces[between].text.is_empty() { return false } }
+    return true
 }
 
 // Whether there is a space in the line of `bytes` that begins at `from`.
