@@ -85,8 +85,10 @@ export function byMark (lines) {
 export async function earsFor (version, newer = []) {
   const [here, newest] = await Promise.all([version, gameVersionOf(NEWEST)].map(soundFiles))
   const known = (sound) => sameAs(sound, toProtocol(version))
+  // The test turns music off. From 1.9 on the server says what turns a sound down, and here it never says music. Older games go by their own lists.
+  const off = (sound) => toProtocol(version) < 107 && sound.startsWith('music.')
   // A few sounds are there and silent, such as a cod's, and the steps on roots before 1.18.
-  return { judge: judgeOf(here, newest, known), has: (sound) => newer.includes(sound) || [here.sounds.get(known(sound)), newest.sounds.get(sound)].every(files => files?.length) }
+  return { judge: judgeOf(here, newest, known), has: (sound) => !off(sound) && (newer.includes(sound) || [here.sounds.get(known(sound)), newest.sounds.get(sound)].every(files => files?.length)) }
 }
 
 const KINDS = ['right', 'own', 'another', 'nothing']
