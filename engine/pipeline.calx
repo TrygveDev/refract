@@ -1076,6 +1076,16 @@ impl Output {
         try put_packet(mut out, packet.id, self.bytes, packet.start, packet.end)
     }
 
+    // The first packet, which may be a chest of books: 700 KB that need no other place.
+    fn take(mut self, bound: Bound, id: i32, body: own List<u8>) {
+        self.push(bound, id, [])
+        self.bytes = body
+        match bound {
+            Bound.Clientbound => self.to_client[self.to_client.len() - 1usize].end = self.bytes.len(),
+            Bound.Serverbound => self.to_server[self.to_server.len() - 1usize].end = self.bytes.len(),
+        }
+    }
+
     fn push(mut self, bound: Bound, id: i32, body: List<u8>) {
         let start = self.bytes.len()
         self.bytes.extend(body)
@@ -2107,12 +2117,18 @@ impl Translator {
         r.seek(first)
         let boxes = p.boxes(bytes, inside)
         var trips = TRIP_WORK
-        for one in stacks {
-            if not (try self.loses(entry, p, one, mut trips)) { continue }
+        stacks.reverse()
+        while let one = stacks.pop() {
+            let found = try self.loses(entry, p, one, mut trips)
+            if found == Known.Fine { continue }
             let before = one.start - r.mark()
             try r.copy_to(mut w, before)
-            (try noted(one.stack.shown(boxes), one.key)).write(mut w, false)
+            try one.stack.write_noted(boxes, one.key, mut w)
             r.seek(one.end)
+            // Nothing is known of it: it is kept as it is, for when the player hands it back.
+            if found == Known.New {
+                if let known = mut self.whole { known.keep(one.key, one.stack.parts, one.stack.box) }
+            }
         }
         r.copy_rest_to(mut w)
     }
@@ -2122,27 +2138,26 @@ impl Translator {
         return try whole.read(mut r)
     }
 
-    // Whether the client can't give a stack back as it is. `trips` is what the trips of this call may still
+    // Whether the client can't give a stack back as it is, or `New` if this can't tell. `trips` is what the trips of this call may still
     // cost. A stack without components takes its own whatever is left: it is small, and with a note it
     // wouldn't go on one pile with the same item from the creative menu.
-    fn loses(mut self, entry: usize, p: Packets, one: Going, trips: mut usize) -> bool ! Error {
+    fn loses(mut self, entry: usize, p: Packets, one: Going, trips: mut usize) -> Known ! Error {
         let box = one.stack.box
-        var known = self.whole.take() else return false
+        var known = self.whole.take() else return Known.Fine
         var found = known.known(one.key, one.stack.parts)
+        self.whole = some(known)
         if found == Known.New and (box != none or (p.trip(one.stack.parts) > trips and one.stack.parts.size() > 0usize)) {
             if box == none { trips = 0usize }
-            known.keep(one.key, one.stack.parts.whole(), box)
-            found = Known.Loses
+            return found
         }
-        self.whole = some(known)
         if found == Known.New {
             trips -= p.trip(one.stack.parts).min(trips)
-            let back = (try self.trip(entry, p, try noted(one.stack.parts.whole(), one.key))) else return false
-            var learner = self.whole.take() else return false
+            let back = (try self.trip(entry, p, try noted(one.stack.parts.whole(), one.key))) else return Known.Fine
+            var learner = self.whole.take() else return Known.Fine
             found = learner.learn(one.key, one.stack.parts.whole(), back)
             self.whole = some(learner)
         }
-        return found == Known.Loses
+        return found
     }
 
     // What comes back of `stack` if the client gets it in a window it doesn't have and hands it back. The
@@ -2682,8 +2697,12 @@ impl Translator {
             }
             if hop.trigger != Trigger.None { self.apply(node, way, hop.trigger) }
             if node == exit {
-                out.push(way, id, packet)
-                self.recycle(packet)
+                if out.bytes.is_empty() and packet.len() >= LARGE {
+                    out.take(way, id, packet)
+                } else {
+                    out.push(way, id, packet)
+                    self.recycle(packet)
+                }
                 return
             }
             // With a single step left there is nothing to spare.
