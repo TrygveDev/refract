@@ -1,59 +1,77 @@
 # The whole height of the world up to 1.16.5
 
 Games up to 1.16.5 know 256 blocks of height, y 0 to 255. An overworld on 26.4.1 has 384, y -64 to 319, and a data pack's world up to
-4,064. This page is about the window: which 256 blocks such a player is shown, and how it moves with them. What the step does with a
-fixed window is in [its notes](../steps/notes/s754_755.md).
+4,064. So such a player is shown 256 blocks of it, the window, and it moves with them. The setting is `whole_height`, on unless a server's owner
+turns it off. Then the window stays where it is, which is in [the step's notes](../steps/notes/s754_755.md).
 
-> **State: a plan and a proof.** Nothing here is switched on yet. What was seen in the games is under [What was seen](#what-was-seen).
+> **State: on by default.** Measured in Mojang's own 1.8.9, 1.12.2, 1.13.2, 1.14.4 and 1.16.5 and with bots on every version up to 1.16.5. See [What was seen](#what-was-seen).
 
-## The plan
+The code is in `engine/steps/s754_755`: `window.calx` decides where it is, `shift.calx` moves it, and `world.lift` is the one place that says how much
+higher the client's heights are than the server's. Whoever adds something with a height asks there: `lift` for what goes to the client, `told_lift` for what comes from it.
 
-**Where it stands.** The window begins at a multiple of 16 blocks. Where the player is decides it: at the first position after a join,
-a death or a change of worlds, which comes before the first chunk. If the player is well inside y 0 to 255, it is y 0 to 255, so that the
-heights on F3, in `/tp` and on signs agree, and the clouds and the horizon are where they belong. Otherwise it is around the player, as
-far as the world goes. A dimension of 256 blocks or fewer has one window and never moves.
+## Where it stands
 
-**When it moves.** Below y 0 there are 64 blocks and above 255 another 64, so an overworld has three windows:
+It begins at a multiple of 16 blocks. The player's place decides it: at the first position after a join, a death or a change of worlds,
+which comes before the first chunk, and at each teleport. An overworld has three windows:
 
-| Window | Shows | Goes to another |
-|---|---|---|
-| Low | y -64 to 191 | up again above y 64 |
-| True | y 0 to 255 | down below y 40, up above y 208 |
-| High | y 64 to 319 | down again below y 176 |
+| Window | Shows | The client's heights | Goes to another |
+|---|---|---|---|
+| Low | y -64 to 191 | 64 higher | up again at y 56 |
+| True | y 0 to 255 | the server's | down below y 40, up from y 208 on |
+| High | y 64 to 319 | 64 lower | down again below y 176 |
 
-The 24 and 32 blocks between the way there and the way back keep it from going back and forth. Somebody who falls or flies is counted
-as where they will be in a second. The move waits while a block is being dug, while a sign is being written on, and for the next step on
-the ground, unless the edge is near.
+So between y 56 and 176 the heights on F3, in `/tp` and on signs are always the server's. A taller world of a data pack has more windows, and one of 256 blocks
+or fewer, such as the Nether and the End, has one and never moves.
 
-**How it moves.** Everything the player needs is put together first and then goes out in one piece:
+**Not back and forth.** The blocks between the way there and the way back are for that. Who works right there, on a stair up and down, passes both all the time, so within ten minutes
+of a move it goes back only when the player is within 26 blocks of the lower edge or 32 of the upper one. A stair from y 34 to 60, up and down for five minutes, moves it twice.
+
+**A good moment.** It waits while a block is being dug or a sign written on, while the player is in the air for the length of a jump, and until what they steer stands still. Within 24 blocks of the edge it waits for nothing.
+
+**Falling and flying.** Such a player is counted as where they will be in half a second, but a dive that ends on the land doesn't move it, or it would come right back. These games draw
+their clouds at their own y 128 and a dark sky for who is under their own y 63. On the way down from High to True the one is just above the other, so the move is asked for as many ticks ahead as
+the chunks and the line take, and comes as the player gets through the clouds.
+
+## How it moves
 
 1. Refract asks Calcite for the chunks once more (`connection_resend`). They come nearest first.
-2. Those around the player are translated for the new window and set aside, not sent.
-3. When they are all there they go out together, and right behind them the player's new place, relative, so that speed, a fall and
-   the look stay. Then every entity's new place.
-4. The chunks further away follow as they come.
+2. They are translated for the window to come and set aside (`Ctx.to_client_aside`), and no longer sent.
+3. When the 25 around the player are there, everything goes in one piece: the old chunks away, the new ones, the player, the entities. After five seconds it goes with what it has.
+4. The chunks further away follow as they come, no faster than the player's line takes them (`steps/s763_764/pace.calx`).
 
-The game works off what has come before it draws the next picture, so it never has half of it.
+On a slow line the game draws some pictures in between, and in those nothing may be above where it will be: a player over the land doesn't notice that it comes up, but one under it sees
+the dark. So where the client's heights rise, the player goes first and their chunk right behind, and where they fall, the chunks go first, the farthest of them before the others, and the player last.
+Entities come behind the chunks both times, since up to 1.13.2 the game draws only those whose chunk was there before them.
+
+The player's new place is a `position` that is relative in all, so speed, a fall and the look stay. Whoever steers a horse or a boat goes with a `vehicle_move`. A boat, a minecart and a mount somebody
+else steers would glide to a new place for three ticks, so they are taken away and come back.
 
 **What is on its way.** The game answers a teleport as it carries it out. Whatever it sent before that answer counts from the old window,
 and whatever comes behind it from the new one. That holds with any latency, because both directions keep their order. The server never
-hears of this teleport or its answer.
+hears of this teleport or its answer. 1.8 answers nothing, so its next position says it: one that is where the player was sent.
 
-**Who can turn it off.** The server's owner, with a setting. `true_heights` goes on working as it does.
+## What it costs
 
-## What has to move
-
-| What | How |
-|---|---|
-| Chunks, their light, biomes, height maps and block entities | By the window they are translated for |
-| Block changes, block actions, cracks, events, sounds, particles, explosions, signs | By the window of the moment |
-| The player | A relative teleport, whose answer stays here |
-| Entities | Each gets its place again |
-| What the player rides | `vehicle_move` for what they steer. A minecart takes three ticks to a new place, so it needs something else |
-| Paintings, shulkers | Hang on a block of their own: taken away and put up again |
-| Displays and stands over newer blocks | Entities like others. What `engine/alike.calx` has learned of their height is forgotten |
-| Digs, clicks, moves, signs, command blocks the player sends | By the window the game has answered for |
+A move takes as much as a teleport to another place does: every chunk goes out once more. Refract doesn't keep them, so there is nothing to pay for a player whose window stands.
 
 ## What was seen
 
-Nothing yet.
+*Measured* on 24 December 2026 in Mojang's own games on GitHub's machines, which have no graphics card. The slow line is 100 ms late each way and carries 10 Mbit/s to the game. 10 chunks of land around the player.
+
+| Scene (`tests/harness/scenes`) | What there is to see | Run |
+|---|---|---|
+| Down a shaft past y 40, slow line (`whole-height-far`) | Nothing. The picture stands still for 0.1 to 0.3 s | 51579975671 |
+| Up past y 208 over the land, slow line | The land is gone for a moment and comes back from the far end | 51579975671 |
+| Down with an elytra from y 300, slow line (`whole-height-glide`) | A cloud goes by, then the land comes back in half a second to one and a half | 51580119821 |
+| Ladders, a fall from y 315 to -60, a chest open on the way (`whole-height`) | Nothing in the shaft. The chest stays open and what is clicked in it is taken | 51579968192 |
+| Mobs in sight up to 52 blocks away (`whole-height-mobs`) | They are gone for a fifth of a second and are back all together | 51580123798 |
+| On a horse, a boat, a minecart and a pig, 150 ms late each way (`whole-height-rides`) | They stay in the saddle. The window waits until it stands | 51579979778 |
+| Digging and placing all the way down, 300 ms late each way (`whole-height-digs`) | See below | 51579972174 |
+
+- **How long everything else waits.** On the slow line, whatever the server said around a move came 0.2 to 0.7 s late at most, and usually 0.13 to 0.19 s. Before Refract waited for the line it was 2.4 s.
+- **Digs and placings under way.** Of up to 45 digs and 77 placings in each of the five versions, every block the game dug is gone from the world, and every one it placed is there, but for two that would have been inside the player.
+  None was 64 blocks away.
+- **What stays.** On a slow line, who falls from the sky doesn't see the land for up to about a second as the window moves. After a `/tp` past one of the heights with the old land still in sight, the game shows it at its old height for a few pictures: it draws a chunk
+  anew only when it gets to it.
+- **Numbers in text** aren't changed: a coordinate in the chat, on a sign or in a command is the server's. Below y 40 F3 reads 64 more than that, and above y 208 64 less. The game fills in its own height for Tab after `/tp`, so there
+  it is off by that as well.
