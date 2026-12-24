@@ -5,9 +5,9 @@ sets it is in [the guide](../../plugin/README.md).
 
 The SDK and the test server come from [Calcite at 0eab04c6](https://github.com/ellipog/calcite/commit/0eab04c6e6b90891d26bc0de7091c9dc359715b5),
 pinned in `plugin/get-sdk.sh`. That SDK has plugin API 1.21, and the plugin asks for it in `plugin.toml` since it says that its players can be kept through a restart (`TRANSLATE_FLAG_RESUME`), so the first public build that has all of it is
-`nightly-2026-12-24`, which is that commit. Calcite loads a plugin that asks for a newer minor version than it has, and says nothing. So Refract says it itself in the log (`say_if_old` in `plugin/refract_plugin.calx`):
-on `nightly-2026-12-22` everything loads and only what is new in 1.16 is missing, and an older one refuses the plugin for `missing_capability`. *Tried* on both, and on
-`nightly-2026-12-23`, which gets no such line. Whoever moves the pin changes the date in `NEEDS` there.
+`nightly-2026-12-24`, which is that commit. Calcite loads a plugin that asks for a newer minor version than it has, and says nothing. So Refract says it itself in the log (`say_if_old` in `plugin/refract_plugin.calx`).
+*Tried* on `nightly-2026-12-23`: the plugin loads, the log says that this Calcite is too old and what to do, 26.4.1 joins, and everybody on an older version is refused, since that Calcite doesn't know the flag. Whoever moves the pin changes
+the date in `NEEDS` there and in the three texts for owners (`README.md`, `plugin/README.md`, `plugin/description.md`).
 
 ## Build
 
