@@ -52,14 +52,16 @@ export default {
     const heard = listen(client)
     const known = lists.get(protocol)
     const base = at(-2, 2, 4)
-    // Each at a place of its own, which every game's numbers can say exactly.
-    const place = i => [base.x + (i % 16) / 4, base.y + (i >> 4) / 4, base.z]
+    // Each at a place of its own, which every game's numbers can say exactly. The command takes a whole number for the middle of a block.
+    const place = i => [base.x + (i % 16) / 4 + 0.125, base.y + (i >> 4) / 4 + 0.125, base.z + 0.5]
+    // A game without the depths has the world 64 blocks higher.
+    const isAt = (data, [x, y, z]) => data.x === x && data.z === z && [0, 64].includes(data.y - y)
     try {
       for (const [i, name] of newest.entries()) {
         const answer = await server.ask(`particle minecraft:${name}${WITH[name] ?? ''} ${place(i).join(' ')} 0 0 0 0 1 force`)
-        if (answer.some(l => /<--\[HERE\]|Can't|Unknown|Invalid|Expected|No key|visible for nobody/.test(l))) ctx.problem(`the server shows no ${name}: ${answer.join(' / ')}`)
+        if (answer.some(l => /<--\[HERE\]|Can't|Unknown|Invalid|Expected|No key|visible for anybody/.test(l))) ctx.problem(`the server shows no ${name}: ${answer.join(' / ')}`)
       }
-      const shown = i => heard.since(0, /^world_particles$/).filter(({ data }) => [data.x, data.y, data.z].every((v, k) => v === place(i)[k])).map(({ data }) => data)
+      const shown = i => heard.since(0, /^world_particles$/).filter(({ data }) => isAt(data, place(i))).map(({ data }) => data)
       await ctx.until(() => shown(newest.length - 1).length, 3000)
       for (const [i, name] of newest.entries()) {
         const all = shown(i)
