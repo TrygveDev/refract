@@ -46,9 +46,8 @@ const HATS = {
   pink_wool: 'pink_terracotta'
 }
 
-/** Those that can carry a picture for floors and ceilings. */
+/** Those that can carry a picture for floors and ceilings. A carpet can't: it is so thin that its back would be seen there as often as its front. */
 const LOW_HATS = {
-  ...Object.fromEntries(['white', 'orange', 'magenta', 'light_blue', 'yellow', 'lime', 'pink', 'gray', 'light_gray', 'cyan', 'purple', 'blue', 'brown', 'green', 'red', 'black'].map(color => [`${color}_wool`, `${color}_carpet`])),
   oak_planks: 'oak_stairs spruce_stairs birch_stairs jungle_stairs acacia_stairs dark_oak_stairs oak_slab spruce_slab birch_slab jungle_slab acacia_slab dark_oak_slab',
   stone: 'cobblestone_stairs stone_brick_stairs cobblestone_slab stone_brick_slab',
   bricks: 'brick_stairs brick_slab',
@@ -60,7 +59,7 @@ const FILES = {
   polished_granite: 'granite_smooth', polished_diorite: 'diorite_smooth', polished_andesite: 'andesite_smooth', wet_sponge: 'sponge_wet', note_block: 'noteblock',
   cut_sandstone: 'smooth_sandstone', cut_red_sandstone: 'smooth_red_sandstone', snow_block: 'snow', nether_bricks: 'nether_brick', nether_quartz_ore: 'quartz_ore', quartz_pillar: 'quartz_column',
   stone_bricks: 'stonebrick', mossy_stone_bricks: 'mossy_stonebrick', cracked_stone_bricks: 'cracked_stonebrick', chiseled_stone_bricks: 'chiseled_stonebrick',
-  terracotta: 'hardened_clay', light_gray_terracotta: 'silver_stained_hardened_clay', light_gray_carpet: 'silver_carpet', cobblestone_stairs: 'stone_stairs'
+  terracotta: 'hardened_clay', light_gray_terracotta: 'silver_stained_hardened_clay', cobblestone_stairs: 'stone_stairs'
 }
 export const fileOf = name => FILES[name] ?? (/_terracotta$/.test(name) ? name.replace(/_terracotta$/, '_stained_hardened_clay') : name)
 
@@ -76,11 +75,10 @@ const SHAPES = {
   enchanting_table: { side: 'north', high: 12, behind: [[16, 0, 16]] },
   end_portal_frame: { side: 'north', high: 13, behind: [[16, 0, 16]] },
   stairs: { side: 'down', high: 16, behind: [[8, 0, 16], [16, 8, 16]] },
-  slab: { side: 'down', high: 16, behind: [[8, 0, 16]] },
-  carpet: { side: 'down', high: 16, behind: [[1, 0, 16]] }
+  slab: { side: 'down', high: 16, behind: [[8, 0, 16]] }
 }
 const BACK = { north: 'south', down: 'up' }
-const shapeOf = name => SHAPES[name] ? name : /_(stairs|slab|carpet)$/.exec(name)?.[1] ?? 'cube'
+const shapeOf = name => SHAPES[name] ? name : /_(stairs|slab)$/.exec(name)?.[1] ?? 'cube'
 
 // **Which of them one sees.** Pressed flat, all of the item lies at one depth but for a hair, and what is drawn last is seen where nothing is nearer. But a game works a depth out from the corners of
 // what it draws, so two sides in one place differ by a step or two if their corners do, and 1.8 draws the back of what is worn as well (`RendererLivingEntity` turns culling off, 1.8.9 jar).
@@ -138,9 +136,10 @@ export function worn (point, { yaw = 180, pose = [0, 0, 0], sneaks = false }, { 
 
 /** What a model of `shape` says for a head, so that its picture is where `MIDDLE` has it, or `over`, upside down there. */
 export function headOf (shape, over = false) {
-  const { side, high } = SHAPES[shape]
+  const { side, high, behind } = SHAPES[shape]
   const grown = (1 + 2 * GROW) / (HEAD * SMALL)
-  const flat = Number((THICK / (HEAD * SMALL)).toPrecision(4))
+  // As far from its front as that of a cube is the first side that looks the other way.
+  const flat = Number((THICK * 16 / behind[0][0] / (HEAD * SMALL)).toPrecision(4))
   const down = side === 'down'
   const head = { rotation: down ? [90, 0, 0] : [0, 0, over ? 180 : 0], translation: [0, 0, 0], scale: down ? [round(grown), flat, round(grown)] : [round(grown), round(grown * 16 / high), flat] }
   const middle = down ? [8, INSET, 8] : [8, high / 2, INSET]

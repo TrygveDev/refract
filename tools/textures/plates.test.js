@@ -9,10 +9,10 @@ import { CUBES, LOWS, amiss, cheapest, choose, fileOf, headOf, quadsOf, standFor
 const turns = side => side < 2 ? [0, 1, 2, 3] : [0, 1]
 
 test('a picture lies on its side of the block, a hair outside it', () => {
-  for (const shape of ['cube', 'enchanting_table', 'end_portal_frame', 'stairs', 'slab', 'carpet']) {
+  for (const shape of ['cube', 'enchanting_table', 'end_portal_frame', 'stairs', 'slab']) {
     const [front, ...smaller] = quadsOf(shape).reverse()
     // What lies low in its item is for floors and ceilings.
-    const low = ['stairs', 'slab', 'carpet'].includes(shape)
+    const low = ['stairs', 'slab'].includes(shape)
     for (const side of low ? [0, 1] : [0, 1, 2, 3, 4, 5]) {
       for (const turn of turns(side)) {
         const [along, off] = amiss(front, headOf(shape), side, turn)
@@ -31,7 +31,7 @@ test('all of an item is covered on a head, its back as well', () => {
   const all = 'down up north south west east'
   const items = {
     cube: [box([0, 0, 0], [16, 16, 16], all)], enchanting_table: [box([0, 0, 0], [16, 12, 16], all)], end_portal_frame: [box([0, 0, 0], [16, 13, 16], all)],
-    slab: [box([0, 0, 0], [16, 8, 16], all)], carpet: [box([0, 0, 0], [16, 1, 16], all)], stairs: [box([0, 0, 0], [16, 8, 16], all), box([8, 8, 0], [16, 16, 16], 'up north south west east')]
+    slab: [box([0, 0, 0], [16, 8, 16], all)], stairs: [box([0, 0, 0], [16, 8, 16], all), box([8, 8, 0], [16, 16, 16], 'up north south west east')]
   }
   for (const [shape, own] of Object.entries(items)) assert.deepEqual(uncovered([...own, ...quadsOf(shape)]), [], shape)
   // A lower item under a picture as wide as it is high would reach out on both sides, and nothing hides a back without a picture of its own.
@@ -41,7 +41,7 @@ test('all of an item is covered on a head, its back as well', () => {
 
 // Beyond these it takes the limit instead (`ItemTransformVec3f.Deserializer`, 1.8.9 jar).
 test('the game takes what a model says for a head as it is', () => {
-  for (const shape of ['cube', 'enchanting_table', 'end_portal_frame', 'stairs', 'slab', 'carpet']) {
+  for (const shape of ['cube', 'enchanting_table', 'end_portal_frame', 'stairs', 'slab']) {
     for (const { translation, scale } of [headOf(shape), headOf(shape, true)]) assert.ok(translation.every(n => Math.abs(n) <= 24) && scale.every(n => Math.abs(n) <= 4), `${shape}: ${translation}, ${scale}`)
   }
 })
