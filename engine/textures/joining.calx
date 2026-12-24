@@ -377,6 +377,11 @@ pub fn tell_later<H: Host>(h: mut H, url: String, protocol: i32, connections: Li
     }
     if at == now.jobs.len() { return }
     if now.jobs[at].stage == Stage.Failed or now.jobs[at].stage == Stage.Needless { return }
+    // Every player who joins or is taken over by a restart comes by here. Once the pack is there nothing has to be remembered for them.
+    if now.jobs[at].stage == Stage.Served and now.jobs[at].waiting.is_empty() and connections.len() <= TOLD_AT_ONCE {
+        for connection in connections { h.tell(connection, now.jobs[at].url, now.jobs[at].name(), now.jobs[at].sha1) }
+        return
+    }
     for connection in connections {
         if now.jobs[at].waiting.len() < MOST_WAITING and not now.jobs[at].waiting.contains(connection) { now.jobs[at].waiting.push(connection) }
     }
@@ -1099,8 +1104,9 @@ fn who_has_the_servers_own_alone_hears_of_the_pack_of_both() {
     let sum = hex(sha1(h.served(764, URL)))
     assert(h.told.map(|t| t.0) == [7, 8])
     // Whoever comes later hears it right away, and nobody a second time.
+    let kept = h.kept.copy()
     tell_later(mut h, String(URL), 764, [10])
-    assert(h.told.map(|t| t.0) == [7, 8, 10] and h.told.all(|t| t.1 == "764.{mark_of(URL)}" and t.2 == sum))
+    assert(h.kept == kept and h.told.map(|t| t.0) == [7, 8, 10] and h.told.all(|t| t.1 == "764.{mark_of(URL)}" and t.2 == sum))
     // Many hear of it one part after the other.
     var many = List<u64>()
     for connection in 100u64..400 { many.push(connection) }

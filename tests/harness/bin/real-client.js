@@ -187,7 +187,7 @@ async function session ({ installed, version, kind, options = {}, scenarios, out
       // when a pack comes before the one it had is loaded.
       await within(10000, () => !covered())
       const again = () => client.lines.findIndex((l, i) => i >= loadedAt && /Reloading ResourceManager/.test(l))
-      if (await within(2000, () => again() >= 0)) {
+      if (await within(4000, () => again() >= 0)) {
         await loads(again(), why)
         await within(10000, () => !covered())
       }

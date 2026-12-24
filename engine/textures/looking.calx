@@ -276,7 +276,7 @@ pub fn wanted<H: Host>(h: mut H, url: String, protocol: i32, connection: u64?, t
     let which = mark_of(url)
     // All that share a pack of Refract's have the same looks.
     let first = if let pack = pack_for(protocol) { pack.protocols[0] } else { 0 }
-    let at = now.jobs.position(|j| mark_of(j.url) == which and j.protocol == first) ?? free(now)
+    let at = now.jobs.position(|j| j.protocol == first and mark_of(j.url) == which) ?? free(now)
     if at == JOBS or first == 0 {
         if let c = connection { h.tell(c, left_message(which, none)) }
         return
