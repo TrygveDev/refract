@@ -17,7 +17,6 @@
     "item replace entity {player} hotbar.7 with minecraft:cherry_planks 16",
     "item replace entity {player} weapon.offhand with minecraft:torch 16"
   ],
-  "items": "newer",
   "steps": [
     {"stand": [0.5, 0, 0.5], "look": [0.5, 0, 3.5]},
     {"key": "5"},
@@ -54,6 +53,16 @@
     {"wait": 700},
     {"shot": "the boat is there"},
     {"expect": "entity @e[type=minecraft:cherry_boat]"},
+    {"key": "7"},
+    {"stand": [0.5, 0, 0.5], "look": [2.5, 0, 3.5]},
+    {"wait": 1200},
+    {"shot": "a cherry sign in the hand"},
+    {"right": 60},
+    {"wait": 700},
+    {"shot": "writing on the sign"},
+    {"expect": "block 2 -60 3 minecraft:cherry_sign"},
+    {"key": "Escape"},
+    {"wait": 500},
     {"key": "2"},
     {"stand": [0.5, 0, 0.5], "look": [-2.0, 0, 0.5]},
     {"wait": 1200},
@@ -63,14 +72,6 @@
     {"shot": "the axolotl is out"},
     {"expect": "entity @e[type=minecraft:axolotl]"},
     {"expect": "items entity {player} hotbar.1 minecraft:bucket"},
-    {"expect": "items entity {player} weapon.offhand minecraft:torch[count=16]"},
-    {"key": "7"},
-    {"stand": [0.5, 0, 0.5], "look": [2.5, 0, 3.5]},
-    {"wait": 1200},
-    {"shot": "a cherry sign in the hand"},
-    {"right": 60},
-    {"wait": 700},
-    {"shot": "writing on the sign"},
-    {"expect": "block 2 -60 3 minecraft:cherry_sign"}
+    {"expect": "items entity {player} weapon.offhand minecraft:torch[count=16]"}
   ]
 }
