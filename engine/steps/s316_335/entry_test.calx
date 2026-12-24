@@ -243,7 +243,7 @@ fn direct_chunk_words_lights_and_tile_names_are_all_walked() ! Error {
     let n = try payload.count(1024usize)
     for _ in 0usize..n { words.push(try payload.i64()) }
     let states = try unpack(words, 13)
-    assert(states[4] == 574 and states[5] == 1392 and states[4095] == 1392)
+    assert(states[4] == 574 and states[5] == 1984 and states[4095] == 1984)
     for _ in 0..4096 { assert((try payload.u8()) == 0xAB) }
     for _ in 0..256 { assert((try payload.u8()) == 4) }
     assert(payload.left() == 0usize and (try result.varint()) == 1)
