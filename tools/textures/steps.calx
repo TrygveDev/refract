@@ -11,7 +11,7 @@
 module steps
 
 import refract.textures.gathering
-import refract.textures.joined.{Own, mark_of}
+import refract.textures.joined.{Own}
 import refract.textures.joining
 import refract.textures.listing.{whole_of}
 import refract.textures.looking
