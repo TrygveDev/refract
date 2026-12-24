@@ -63,7 +63,7 @@ Every single version, how each number is counted, and what was played in Mojang'
 
 - **On Windows everyone has to join again after a `restart`**, whatever version they play. Calcite can't restart by itself there: it stops, and
   whatever runs your server has to start it again. On Linux everyone stays on, and older games load the world anew where they stood.
-- **1.16.5 and older see 256 blocks of height**, from the bottom of the world up, or [from y 0](#true-heights). With [`whole_height = true`](#the-whole-height), which is new, which ones goes with the player.
+- **1.16.5 and older see 256 blocks of height at a time**, those around the player. They can go everywhere, but in a deep mine and high up [the height on F3 is 64 off](#the-whole-height).
 - **1.8** shows one rider on a mount, and can't steer with elytra.
 - **On a server in online mode, players on 1.19.2 and older can't chat** until you [change one setting](#chat-on-a-server-in-online-mode).
 - **Many older players take a lot of the server's time.** On one of GitHub's small machines Refract took 10 to 11 ms of each tick for 20 bots on a mix of versions, who built and flew about all the time, and
@@ -126,7 +126,7 @@ Players get the pack from your server, on the address and port they play on.
 - They cost your server time too, most of all for players on 1.9 to 1.12.2: up to 0.1 ms of each tick for each of them, measured with twenty who kept running through a dense town of such
   blocks. That is 2 ms for all twenty, and a tick has 50. On 1.13.2 it was 0.02 ms. If your server is short of time and many play on those versions, set `newer_textures_displays` to 0, and it is nothing.
   It counts for players on every version.
-- On 1.16.5 and older the pack also takes the clouds away. These games draw them [right above the sea](#true-heights), as white boxes on every beach. With `whole_height = true` they wouldn't, but the pack is the same.
+- On 1.16.5 and older the pack also takes the clouds away. With `whole_height = false` these games draw them [right above the sea](#true-heights), as white boxes on every beach, and the pack is the same for both.
 
 To turn the pack off, set `newer_textures = false` in [the settings](#settings). How it works, and what can't be shown and why, is in
 [Newer textures on older clients](../docs/dev/LEGACY_TEXTURES.md).
@@ -307,7 +307,7 @@ startup. New settings are added to your file by themselves.
 | `newer_textures_1_8_message` | `true` | While `newer_textures_1_8` is `false`, tells players on 1.8 about the pack in the chat and lets [each of them turn it on](#newer-textures-on-18). |
 | `newer_textures_joined_mb` | `25` | How large [your own resource pack](#a-resource-pack-of-your-own) may be, in MB, for players on 1.20.2 and older to get it and the newer textures in one file. 0 to 50, and 0 turns it off. |
 | `newer_textures_source` | `""` | Another address for Minecraft's client file, if the server can't reach Mojang's. |
-| `whole_height` | `false` | New: lets players on 1.16.5 and older see and reach [the whole height](#the-whole-height) of a world, 256 blocks of it at a time. |
+| `whole_height` | `true` | Lets players on 1.16.5 and older see and reach [the whole height](#the-whole-height) of a world, 256 blocks of it at a time. With `false` they always see the same 256. |
 | `true_heights` | `false` | Only with `whole_height = false`: which 256 blocks of the overworld those players always see. See [True heights](#true-heights). |
 | `debug` | `false` | [Debug mode](#debug-mode). |
 | `trace` | `false` | Also logs the packets of each connection. Needs `debug = true`. |
@@ -318,7 +318,7 @@ startup. New settings are added to your file by themselves.
 ## The whole height
 
 Minecraft 1.16.5 and older has 256 blocks of height, from y 0 to 255. The overworld on a 26.4.1 server
-has 384, from y -64 to 319. With `whole_height = true` players on those versions see 256 of them at a time, and which ones goes with
+has 384, from y -64 to 319. Players on those versions see 256 of them at a time, and which ones goes with
 the player: from y 0 to 255 near the ground, from y -64 to 191 in a mine, and from y 64 to 319 on a high mountain.
 So they can go, dig and build everywhere.
 
@@ -330,12 +330,12 @@ the player reads.
   moment. Up in the air the land is gone for a moment, on a slow connection for up to a second, and mobs for a fifth of a second.
 - **The Nether, the End** and other worlds of 256 blocks or fewer never move. Players on 1.17 and newer see the whole world and never notice this setting.
 
-It is off until it has been played some more. With `whole_height = false` these players see the same 256 blocks all the time.
+With `whole_height = false` these players see the same 256 blocks all the time, and nothing ever moves. [True heights](#true-heights) says which.
 
 ## True heights
 
-With `whole_height = false`, the default, players on 1.16.5 and older always see the same 256 blocks of the overworld, and `true_heights` picks them.
-With `whole_height = true` it does nothing.
+With `whole_height = false` players on 1.16.5 and older always see the same 256 blocks of the overworld, and `true_heights` picks them.
+With `whole_height = true`, the default, it does nothing.
 
 | Players on 1.16.5 and older | `false`, the default | `true` |
 |---|---|---|

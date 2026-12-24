@@ -3,7 +3,7 @@
 Games up to 1.16.5 know 256 blocks of height, y 0 to 255. An overworld on 26.4.1 has 384, y -64 to 319, and a data pack's world up to
 4,064. So such a player is shown 256 blocks of it, the window, and it moves with them. The setting is `whole_height`. Without it the window stays where it is, which is in [the step's notes](../steps/notes/s754_755.md).
 
-> **State: off by default**, until it has been played some more. Measured in Mojang's own 1.8.9, 1.12.2, 1.13.2, 1.14.4 and 1.16.5 and with bots on every version up to 1.16.5. See [What was seen](#what-was-seen).
+> **State: on by default.** `whole_height = false` turns it off. Measured in Mojang's own 1.8.9, 1.12.2, 1.13.2, 1.14.4 and 1.16.5 and with bots on every version up to 1.16.5. See [What was seen](#what-was-seen).
 
 **F3 is off by 64 deep down and high up.** Below y 40 it reads 64 more than the server's height, and above y 208 64 less. Between y 56 and 176 the two are always the same. A coordinate in the chat, on a sign or in a command is the
 server's everywhere.

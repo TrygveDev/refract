@@ -7,6 +7,7 @@ import gen.versions.{protocols}
 import nbt.tag.{Form, write}
 import pipeline.{Atlas, Mode, Output, Routed, Translator}
 import state.{Bound, State}
+import settings.{Settings}
 import std.nbt.{Tag}
 import std.random.{Random}
 import steps.all.{step_between}
@@ -32,12 +33,13 @@ fn send(t: mut Translator, state: State, name: str, body: own Writer) -> String 
 }
 
 // A client in a world 384 blocks high from -64 on.
-fn joined(atlas: mut Atlas, client: i32, diagnose: bool) -> Translator {
+fn joined(atlas: mut Atlas, client: i32, diagnose: bool, settings: str = "") -> Translator {
     var t = match Translator.new(mut atlas, client, SERVER, Mode.Strict) {
         ok(made) => made,
         err(e) => panic(e.message),
     }
     if diagnose { t.diagnose() }
+    t.configure(Settings.read(String(settings)))
     t.set_state(State.Configuration)
     // Before 1.20.2 there is no configuration: those are in the game already.
     for (node, protocol) in t.chain().enumerate() {
@@ -237,7 +239,8 @@ fn many_blocks_at_once_bring_the_chunk_anew_up_to_1_13_2() ! Error {
     var atlas = Atlas.new(protocols(), packet_names, step_between)
     for client in protocols() {
         if client > 404 { continue }
-        var t = joined(mut atlas, client, false)
+        // The lowest 256 blocks, so a section has the same number on both sides.
+        var t = joined(mut atlas, client, false, "whole_height = false")
         let first = try told(mut t, client, "map_chunk", sections_of([0]))
         assert(first.whole and first.mask == 1, "{client}: {first.mask}")
         t.clock(100)

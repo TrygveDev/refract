@@ -14,7 +14,7 @@ The plugin requests `raw_packets` to translate traffic, `net_http` and `files` t
 
 ## What players see
 
-What an older game doesn't know is shown as the closest thing it has, under its real name. Players on 1.16.5 and older see 256 of the world's 384 blocks of height. [What players on each version see, and what doesn't work yet](https://github.com/TrygveDev/refract/blob/main/plugin/README.md#what-your-players-see). Try your world before you open it to everyone.
+What an older game doesn't know is shown as the closest thing it has, under its real name. Players on 1.16.5 and older see 256 of the world's 384 blocks of height at a time, those around them. [What players on each version see, and what doesn't work yet](https://github.com/TrygveDev/refract/blob/main/plugin/README.md#what-your-players-see). Try your world before you open it to everyone.
 
 ## Newer textures on older clients
 
