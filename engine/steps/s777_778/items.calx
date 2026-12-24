@@ -170,11 +170,11 @@ impl Items {
         return looks.dressed(item) != none and not (looks.trims and patch.says(TRIM_778))
     }
 
-    // Whether nothing but the item can say what `item` looks like when the player wears it: no pack, and not the stack itself.
+    // Whether nothing but the item can say what `item` looks like when the player wears it: no pack, or one that shows it by a trim where the
+    // stack has its own, and not the stack itself.
     fn bare(self, item: i32, patch: Patch) -> bool {
         if patch.says(EQUIPPABLE) { return false }
-        let looks = self.looks else return true
-        return looks.dressed(item) == none
+        return not self.shows_worn(item, patch)
     }
 
     /// Whether item `item` is another one in the player's hand than everywhere else.
@@ -207,11 +207,12 @@ impl Items {
         if self.maps.down() {
             if self.pictures_trims() and patch.says(TRIM_778) { try patch.note(PICTURED, 1, CUSTOM_DATA) }
             if usual { return try patch.settle(self.maps.ids, item, mapped, named, kinds) }
+            let bare = self.bare(item, patch)
             if let looks = self.looks {
                 if let (c, body) = looks.model(item) {
                     _ = patch.give(c, c, body)
                 }
-                if let (c, body) = looks.dressed(item) {
+                if let (c, body) = if bare { none } else { looks.dressed(item) } {
                     var given = Reader.new(body.into_bytes())
                     var sent = Writer.new()
                     try self.component(c, mut given, mut sent, 0)
@@ -219,7 +220,6 @@ impl Items {
                 }
                 if depth == 0 { try looks.wear(item, mut patch) }
             }
-            let bare = self.bare(item, patch)
             if let (_, dye, _) = own_leather(item, self.client, bare) {
                 _ = patch.give(DYED_COLOR_778, try self.dye(), dye)
                 // Not hidden as a whole, and one component that is.

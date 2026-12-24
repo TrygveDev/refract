@@ -213,6 +213,10 @@ test('what a pack lacks is found', () => {
   assert.deepEqual(look({ textures: { layer0: { sprite: 'item/there' } } }, 775), [])
   assert.match(look({ elements: [{ from: [0, 0, 0], to: [1, 1, 1], faces: {}, rotation: { angle: 30, axis: 'x' } }] })[0], /turned by 30/)
   assert.match(look({ textures: { particle: '#side', side: 'item/there' } }, 498)[0], /particle names a picture through another/)
+  const list = (type, own) => faults(zip({ 'atlases/a.json': { sources: [{ type, textures: ['item/there'], palette_key: 'item/there', permutations: { gold: 'item/there' }, ...own }] } }), client, 765)
+  assert.deepEqual(list('paletted_permutations'), [])
+  for (const own of [{ textures: ['item/none'] }, { palette_key: 'item/none' }, { permutations: { gold: 'item/none' } }]) assert.match(list('paletted_permutations', own)[0], /item\/none, which is nowhere/)
+  assert.match(list('directory')[0], /of the kind directory/)
 })
 
 const jar = files => {

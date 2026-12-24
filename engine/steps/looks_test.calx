@@ -1722,7 +1722,8 @@ fn copper_and_netherite_armor_of_the_player_is_dyed_leather_from_1_14() ! Error 
     for client in protocols().filter(|p| p >= 477 and p < 766) { try own_armor(client) }
 }
 
-// From 1.20.5 to 1.21.8 only who doesn't have the pack: it shows the armor. 03 is `damage`, and 3b is `trim`, which has one of the server's.
+// From 1.20.5 to 1.21.8 only who doesn't have the pack: it shows the armor. Up to 1.21.1 it does that by a trim, so a piece with one of its own is
+// leather there too. 03 is `damage`, and 3b is `trim`, which has one of the server's.
 @test
 fn copper_armor_of_the_player_is_dyed_leather_without_the_pack() ! Error {
     for client in protocols().filter(|p| p >= 766 and p < 773) {
@@ -1738,7 +1739,7 @@ fn copper_armor_of_the_player_is_dyed_leather_without_the_pack() ! Error {
                 for (patch, sent) in [("0000", "0000"), ("01000364", "0100030164"), ("01003b0201", "01003b020201")] {
                     let (stack, back) = try there_and_back(mut rig, item, patch, BESIDE)
                     assert(back == untouched(item, sent, BESIDE), "{client}, {settings}: {item} with {patch} came back as {back}")
-                    let dyed = settings == OFF and leather != item
+                    let dyed = leather != item and (settings == OFF or (client < 768 and patch.starts_with("01003b")))
                     let shown = try item_in(stack, client)
                     assert((shown == plain[usize.wrap(leather)]) == (dyed or leather == item), "{client}, {settings}: {item} with {patch} is item {shown}")
                     assert(to_hex(stack).contains("ff875f") == dyed, "{client}, {settings}: {item} is {to_hex(stack)}")
