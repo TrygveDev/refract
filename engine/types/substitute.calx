@@ -29,12 +29,12 @@
 module types.substitute
 
 import mappings.lookup.{Registry}
-import mappings.names.{EGGS, IDS, LIMITS, NAMES, RARITIES, SHOWN, STEPS, WEAR}
+import mappings.names.{EGGS, IDS, LIMITS, NAMES, RARITIES, SHOWN, WEAR}
 import nbt.tag.{Form, copy, read, write}
 import std.json.{Json}
 import std.nbt.{Tag}
 import step.{Ctx}
-import types.ids.{Ids}
+import types.ids.{Ids, newer_items}
 import wire.{Reader, Writer, from_hex, to_hex}
 
 /// What an item is shown as on the older side.
@@ -48,20 +48,17 @@ pub struct StandIn {
 
 /// The stand-in for item `id` of protocol `hi`, or none if the step below `hi` has the item, under
 /// whatever name or ID. Before 1.13 an ID is `id * 16 + damage`: use `numeric_stand_in`.
-pub fn stand_in(hi: i32, id: i32) -> StandIn? {
-    // Every stack of every box asks this at each step, so nothing here goes through a whole list.
-    var low = 0usize
-    var high = STEPS.len()
-    while low < high {
-        let mid = (low + high) / 2usize
-        if STEPS[mid].0 < hi { low = mid + 1usize } else { high = mid }
-    }
-    if low == STEPS.len() or STEPS[low].0 != hi { return none }
-    let (_, from, after) = STEPS[low]
-    let end = usize(after)
-    low = usize(from)
-    high = end
-    if IDS[low] > id or IDS[end - 1usize] < id { return none }
+pub fn stand_in(hi: i32, id: i32) -> StandIn? { return among(newer_items(hi), id) }
+
+/// The same for the step of `ids`, whose newer side is `ids.from`. Every stack of every box asks this at each step.
+pub fn stand_in_of(ids: Ids, id: i32) -> StandIn? { return among(ids.newer, id) }
+
+// The one for item `id` among those of a step, which are in the order of their IDs.
+fn among(items: (usize, usize), id: i32) -> StandIn? {
+    let (first, end) = items
+    if first == end or IDS[first] > id or IDS[end - 1usize] < id { return none }
+    var low = first
+    var high = end
     while low < high {
         let mid = (low + high) / 2usize
         if IDS[mid] < id { low = mid + 1usize } else { high = mid }
@@ -75,13 +72,11 @@ pub fn stand_in(hi: i32, id: i32) -> StandIn? {
 pub fn may_stand_in(hi: i32) -> List<bool> {
     var out = List<bool>()
     let numbered = hi < 393
-    for (from, first, after) in STEPS {
-        if from != hi { continue }
-        for i in usize(first)..usize(after) {
-            let at = usize.wrap(if numbered { IDS[i] >> 4 } else { IDS[i] })
-            while out.len() < at { out.push(false) }
-            if out.len() == at { out.push(true) }
-        }
+    let (first, end) = newer_items(hi)
+    for i in first..end {
+        let at = usize.wrap(if numbered { IDS[i] >> 4 } else { IDS[i] })
+        while out.len() < at { out.push(false) }
+        if out.len() == at { out.push(true) }
     }
     return out
 }
@@ -90,10 +85,9 @@ pub fn may_stand_in(hi: i32) -> List<bool> {
 /// a name of its own, like the colours of concrete, or a single one if the damage is no variant, as
 /// for a shield.
 pub fn numeric_stand_in(hi: i32, id: i32, damage: i32) -> StandIn? {
-    if let exact = stand_in(hi, id * 16 + (damage & 15)) {
-        return some(exact)
-    }
-    return if stand_in(hi, id * 16 + 1) == none { stand_in(hi, id * 16) } else { none }
+    let items = newer_items(hi)
+    if let exact = among(items, id * 16 + (damage & 15)) { return some(exact) }
+    return if among(items, id * 16 + 1) == none { among(items, id * 16) } else { none }
 }
 
 /// Its name, or "" if the item has no stand-in or one that is called the same.
@@ -397,7 +391,7 @@ pub fn copy_stack(ids: Ids, item: i32, shape: Shape, r: mut Reader, w: mut Write
     let mapped = try ids.item(item)
     let count = try r.i8()
     if ids.down() {
-        if let known = stand_in(shape.hi, item) {
+        if let known = stand_in_of(ids, item) {
             var fields = try fields_of(try read(mut r, shape.from))
             let name = if shape.named { json_name(String(known.name), rarity_color(known.rarity, has_enchantments(fields)).0) } else { String() }
             mark(mut fields, shape.hi, item, name)
@@ -474,8 +468,7 @@ fn a_stand_in_is_told_from_a_rename() {
 fn a_stack_gets_its_name_and_mark_and_gives_them_back() ! Error {
     let down = try Ids.between(477, 404)
     let up = try Ids.between(404, 477)
-    let item = IDS[usize(STEPS[7].1)]
-    assert(STEPS[7].0 == 477)
+    let item = IDS[newer_items(477).0]
     let known = stand_in(477, item)!
     let there = Shape { hi: 477 }
     for tag in ["00", "0a000003000644616d6167650000000500", "0a00000a0007646973706c6179030005636f6c6f7200ff00000000"] {
@@ -532,7 +525,7 @@ fn a_stand_in_is_as_worn_as_the_item() ! Error {
 fn a_name_the_stack_has_stays_and_an_item_frame_gets_none() ! Error {
     let down = try Ids.between(477, 404)
     let up = try Ids.between(404, 477)
-    let item = IDS[usize(STEPS[7].1)]
+    let item = IDS[newer_items(477).0]
     // display: {Name: "\"a\""}
     let own_name = "0a00000a0007646973706c61790800044e616d6500032261220000"
     for (tag, named) in [(own_name, true), ("00", false)] {
