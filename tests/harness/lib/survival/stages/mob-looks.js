@@ -59,20 +59,22 @@ export function woodOf (protocol, { type, data }) {
   return woods(protocol)[value] ?? `wood ${value}`
 }
 
-/** Fish by the damage of their item, and the ID of the stand over entity 0 that holds it on 1.8 (engine/steps/s047_107/fish.calx). */
+/** Fish by the damage of their item, and the ID of the stand that holds that of entity 0 up to 1.12.2 (engine/fish.calx). */
 const FISH = ['cod', 'salmon', 'tropical_fish', 'pufferfish']
 const SWIMS = -1879048192
 
-/** No mob of 1.8 is a fish, but it has the items. Each is in the hand of a stand that goes where the fish goes, and nobody sees either's body. */
+/** Up to 1.12.2 no mob is a fish, but the items are there. Each is in the hand of a stand that goes where the fish goes, and nobody sees either's body. */
 async function fish (ctx, heard, at) {
   const { server, client } = ctx
   for (const [damage, type] of FISH.entries()) {
     const { id, selector } = await summon(ctx, heard, type, { ...at, nbt: ',NoGravity:1b' })
     const stand = () => client.bot.entities[SWIMS + id]
+    // In the right hand on 1.8, and in the left one after it.
+    const held = () => stand()?.equipment[ctx.protocol < 107 ? 0 : 1]
     const near = () => stand() && Math.hypot(stand().position.x - client.bot.entities[id].position.x, stand().position.z - client.bot.entities[id].position.z) < 0.4
     const unseen = of => Boolean(client.bot.entities[of]?.metadata?.[0] & 0x20)
-    const right = () => near() && stand().equipment[0]?.name === 'fish' && stand().equipment[0].metadata === damage && unseen(id) && unseen(SWIMS + id)
-    if (!await ctx.until(right, 1500)) ctx.problem(`${type}: the client has ${JSON.stringify({ item: stand()?.equipment[0]?.name, damage: stand()?.equipment[0]?.metadata, near: near(), unseen: [unseen(id), unseen(SWIMS + id)] })}`)
+    const right = () => near() && held()?.name === 'fish' && held().metadata === damage && unseen(id) && unseen(SWIMS + id)
+    if (!await ctx.until(right, 1500)) ctx.problem(`${type}: the client has ${JSON.stringify({ item: held()?.name, damage: held()?.metadata, near: near(), unseen: [unseen(id), unseen(SWIMS + id)] })}`)
     const before = stand()?.position.clone()
     await server.ask(`tp ${selector} ${at.x + 2} -59 ${at.z} 90 0`)
     if (!await ctx.until(() => right() && stand().position.x > before.x + 1, 1500)) ctx.problem(`${type}: its item stays behind when it goes`)
@@ -132,7 +134,7 @@ export default {
         if (!await ctx.until(() => Math.abs(seen() - (size ?? value)) < 1e-6, 1000)) ctx.problem(`${type}${nbt}: the client's ${look(client, id).type} has ${seen()}, and should have ${size ?? value}`)
         await server.ask(`kill ${selector}`)
       }
-      if (ctx.protocol < 107) await fish(ctx, heard, at)
+      if (ctx.protocol < 393) await fish(ctx, heard, at)
       // The next stage would take a dying one for its own.
       await ctx.until(() => !client.bot || !Object.values(client.bot.entities).some(e => e !== client.bot.entity && e.name && e.type !== 'player'), 2000)
     } finally {

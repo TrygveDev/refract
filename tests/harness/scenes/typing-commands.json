@@ -1,0 +1,43 @@
+{
+  "operator": true,
+  "commands": [
+    "difficulty peaceful",
+    "gamerule spawn_mobs false",
+    "gamerule advance_time false",
+    "gamerule advance_weather false",
+    "time set 6000",
+    "weather clear",
+    "kill @e[type=!player]"
+  ],
+  "steps": [
+    {"stand":[0.5,0,0.5],"look":[0.5,2.5,8.5]}, {"wait":1500}, {"key":"t"}, {"wait":400}, {"type":"/give @s minecraft:pale_oak_"}, {"wait":900}, {"shot":"items"},
+    {"key":"Tab"}, {"wait":600}, {"shot":"items, completed"},
+    {"key":"Return"}, {"wait":700}, {"key":"t"}, {"wait":400}, {"type":"/give @s copper_spear 3"}, {"wait":900}, {"shot":"an item and how many"},
+    {"key":"Return"}, {"wait":700}, {"expect":"items entity {player} container.* copper_spear"},
+    {"key":"t"}, {"wait":400}, {"type":"/give @s minecraft:diamond_sw"}, {"wait":900}, {"shot":"items it knows"},
+    {"key":"Tab"}, {"wait":600}, {"shot":"items it knows, completed"},
+    {"key":"Return"}, {"wait":700}, {"expect":"items entity {player} container.* diamond_sword"},
+    {"key":"t"}, {"wait":400}, {"type":"/setblock ~ ~ ~3 minecraft:pale_oak_fence_g"}, {"wait":900}, {"shot":"blocks"},
+    {"key":"Tab"}, {"wait":600}, {"shot":"blocks, completed"},
+    {"key":"Return"}, {"wait":700}, {"expect":"block 0 -60 3 pale_oak_fence_gate"},
+    {"key":"t"}, {"wait":400}, {"type":"/setblock 1 -60 3 pale_oak_fence[east=true]"}, {"wait":900}, {"shot":"a block with a property"},
+    {"key":"Return"}, {"wait":700}, {"expect":"block 1 -60 3 pale_oak_fence[east=true]"},
+    {"key":"t"}, {"wait":400}, {"type":"/execute if block 0 -60 3 pale_oak_fence_gate run say yes"}, {"wait":900}, {"shot":"a block that is asked for"},
+    {"key":"Return"}, {"wait":700}, {"key":"t"}, {"wait":400}, {"type":"/summon minecraft:happy_ghast 0 -56 14"}, {"wait":900}, {"shot":"a mob"},
+    {"key":"Return"}, {"wait":700}, {"expect":"entity @e[type=happy_ghast]"},
+    {"key":"t"}, {"wait":400}, {"type":"/kill @e[type=happy_ghast]"}, {"wait":900}, {"shot":"a mob in a selector"},
+    {"key":"Return"}, {"wait":700}, {"key":"t"}, {"wait":400}, {"type":"/effect give @s minecraft:wind_"}, {"wait":900}, {"shot":"effects"},
+    {"key":"Tab"}, {"wait":600}, {"shot":"effects, completed"},
+    {"key":"Return"}, {"wait":700}, {"key":"t"}, {"wait":400}, {"type":"/enchant @s minecraft:wind_"}, {"wait":900}, {"shot":"enchantments"},
+    {"key":"Tab"}, {"wait":600}, {"shot":"enchantments, completed"},
+    {"key":"Return"}, {"wait":700}, {"key":"t"}, {"wait":400}, {"type":"/particle minecraft:pale_oak_leaves 0 -58 4 1 1 1 0 60"}, {"wait":900}, {"shot":"a particle"},
+    {"key":"Return"}, {"wait":700}, {"key":"t"}, {"wait":400}, {"type":"/playsound minecraft:entity.happy_ghast.ambient master @s"}, {"wait":900}, {"shot":"a sound"},
+    {"key":"Return"}, {"wait":700}, {"key":"t"}, {"wait":400}, {"type":"/item replace entity @s weapon.offhand with copper_nautilus_armor"}, {"wait":900},
+    {"shot":"a place for an item"},
+    {"key":"Return"}, {"wait":700}, {"key":"t"}, {"wait":400}, {"type":"/clear @s copper_spear"}, {"wait":900}, {"shot":"an item to look for"},
+    {"key":"Return"}, {"wait":700}, {"expect":"items entity {player} weapon.offhand copper_nautilus_armor"},
+    {"key":"t"}, {"wait":400}, {"type":"/locate biome minecraft:pale_"}, {"wait":900}, {"shot":"biomes"},
+    {"key":"Tab"}, {"wait":600}, {"shot":"biomes, completed"},
+    {"key":"Return"}, {"wait":700}
+  ]
+}
