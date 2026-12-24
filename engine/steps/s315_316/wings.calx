@@ -30,6 +30,10 @@ const NEAR: f64 = 0.035
 const ODD: i32 = 4
 const ODDEST: i32 = 6
 
+/// Who was put somewhere has so many more: until the land there has come, 1.8 has them sink evenly, by 0.098 with each move
+/// (`EntityLivingBase.moveEntityWithHeading`, 1.8.9 jar).
+const LANDLESS: i32 = 40
+
 /// For how many moves the server's answer is waited for, and how long somebody is taken to ride after the client steered.
 const WAITS: i32 = 10
 const RIDES: i32 = 3
@@ -93,13 +97,16 @@ impl Wings {
 
     pub fn steers(mut self) { self.rides = RIDES }
 
+    /// The server puts the player somewhere.
+    pub fn put(mut self) { self.odd = -LANDLESS }
+
     /// The player has come to the height `to`, or not moved, and stands on the ground or not.
     pub fn moved(mut self, to: f64?, stands: bool, glides: bool) {
         let from = self.height ?? (to ?? 0.0)
         let rise = (to ?? from) - from
         if to != none { self.height = to }
         let falls = stands or self.stands or (rise - (self.rise - WEIGHT) * AIR).abs() < NEAR
-        self.odd = if stands or glides { 0 } else if falls { (self.odd - 1).max(0) } else { (self.odd + 1).min(ODDEST) }
+        self.odd = if stands or glides { 0 } else if falls and self.odd > 0 { self.odd - 1 } else if falls and self.odd == 0 { 0 } else { (self.odd + 1).min(ODDEST) }
         self.rise = rise
         self.stands = stands
         if self.asked > 0 { self.asked -= 1 }
@@ -182,6 +189,25 @@ fn who_swims_or_climbs_may_not() {
         }
         assert(goes(mut w, on)[9], "{by}")
     }
+}
+
+@test
+fn who_is_put_where_the_land_is_not_there_yet_may_open_them() {
+    var w = standing()
+    w.put()
+    var (v, rises) = (0.0, List<f64>())
+    rises.push(60.0)
+    for _ in 0..25 { rises.push(-0.098) }
+    for _ in 0..30 {
+        v = (v - WEIGHT) * AIR
+        rises.push(v)
+    }
+    assert(not goes(mut w, rises).contains(false))
+    // Who comes into water that way swims there before long.
+    w.put()
+    var swims = List<f64>()
+    for _ in 0..60 { swims.push(0.1) }
+    assert(not goes(mut w, swims)[59usize])
 }
 
 @test

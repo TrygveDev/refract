@@ -124,7 +124,10 @@ impl Handler<Store> for Put {
         if not ctx.store.wings.needed { return }
         try ctx.r.skip(32usize)
         let flags = try ctx.r.u8()
-        if flags & ADDED != ADDED { ctx.store.flight.put(try ctx.r.varint()) }
+        if flags & ADDED != ADDED {
+            ctx.store.flight.put(try ctx.r.varint())
+            ctx.store.wings.put()
+        }
     }
 }
 
