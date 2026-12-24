@@ -954,6 +954,7 @@ impl Pretend {
                 for (path, _) in self.files {
                     if path.starts_with(FOLDER) { names.push(path[FOLDER.len() + 1..]) }
                 }
+                names.sort()
                 return Answer { ok: true, data: names.join("\n").to_bytes() }
             },
             Read(path) => {

@@ -37,6 +37,8 @@ const BIRD = { method: 'createBodyLayer', bones: ['head', 'right_leg', 'left_leg
 // One cube in another, with nothing in it that moves by itself but what it has swallowed. `SulfurCubeRenderer.scale` draws both small and moves them down to the ground.
 const SULFUR_CUBE = { scale: 0.999, lower: 14.681, bones: ['cube'] }
 const SMALL_SULFUR_CUBE = { scale: 0.999, lower: 18.837, bones: ['cube'] }
+// What a nautilus wears is on its shell, which nothing moves. The rest of its body has no boxes there.
+const ON_A_SHELL = { bones: [], without: ['body', 'upper_mouth', 'inner_mouth', 'lower_mouth'] }
 const FROSTBITE = { classes: ['monster/zombie/FrostbiteModel', ...ZOMBIE], method: 'createBodyLayerWithCustomLeftArmsAndLegs', bones: LIMBS }
 
 /**
@@ -66,7 +68,10 @@ export const SHAPES = {
   nautilus_baby: { ...NAUTILUS, method: 'createBabyBodyLayer' },
   nautilus_coral: { ...NAUTILUS, classes: ['monster/nautilus/ZombieNautilusCoralModel', ...NAUTILUS.classes], method: 'createBodyLayer' },
   happy_ghast: { ...GHAST, given: [false, { grow: 0 }] },
+  nautilus_armor: { ...ON_A_SHELL, classes: ['animal/nautilus/NautilusArmorModel', ...NAUTILUS.classes], method: 'createBodyLayer' },
+  nautilus_saddle: { ...ON_A_SHELL, classes: ['animal/nautilus/NautilusSaddleModel', ...NAUTILUS.classes], method: 'createSaddleLayer' },
   happy_ghast_baby: { ...GHAST, given: [true, { grow: 0 }] },
+  happy_ghast_harness: { classes: ['animal/ghast/HappyGhastHarnessModel'], method: 'createHarnessLayer', given: [false], bones: ['goggles'] },
   cow_cold: { ...FOUR_LEGS, classes: ['animal/cow/ColdCowModel', ...COW] },
   cow_warm: { ...FOUR_LEGS, classes: ['animal/cow/WarmCowModel', ...COW] },
   cow_baby: { ...FOUR_LEGS, classes: ['animal/cow/BabyCowModel', ...COW] },
@@ -88,7 +93,7 @@ const CLIMATES = ['temperate', 'cold', 'warm']
 /**
  * What the engine has to know of a mob besides its looks: what of its data says which look it has (`says`) and whether it is a baby, both by minecraft-data's names,
  * and what it is `like` if it does more than walk: the arms of a `skeleton` aim, those of a `zombie` are stretched out, and a `cube` is squeezed when it jumps and lands,
- * and has 1 as its look with something inside it. A variant is the number of an entry in one of the
+ * and has 1 as its look with something inside it. A `mount` wears what is in `GEAR`. A variant is the number of an entry in one of the
  * server's registries, which a data pack can change. `among` names that registry and its entries as `LOOKS` counts them. The first is what a mob is if nothing is said, or
  * if it is one of a data pack. With `strides`, how far its legs come for a block it goes and in a tick at most, if its class has an `updateWalkAnimation` of its own.
  */
@@ -100,9 +105,9 @@ export const TYPES = {
   armadillo: { says: 'armadillo_state', baby: true },
   creaking: { says: 'is_active', strides: [25, 3] },
   breeze: {},
-  nautilus: { baby: true },
-  zombie_nautilus: { says: 'variant', among: ['zombie_nautilus_variant', 'temperate', 'warm'] },
-  happy_ghast: { baby: true },
+  nautilus: { baby: true, like: 'mount' },
+  zombie_nautilus: { says: 'variant', like: 'mount', among: ['zombie_nautilus_variant', 'temperate', 'warm'] },
+  happy_ghast: { baby: true, like: 'mount' },
   cow: { says: 'variant', baby: true, among: ['cow_variant', ...CLIMATES] },
   pig: { says: 'variant', baby: true, among: ['pig_variant', ...CLIMATES] },
   chicken: { says: 'variant', baby: true, among: ['chicken_variant', ...CLIMATES] },
@@ -184,11 +189,33 @@ export const LOOKS = [
   })))
 ]
 
+const COLORS = ['white', 'orange', 'magenta', 'light_blue', 'yellow', 'lime', 'pink', 'gray', 'light_gray', 'cyan', 'purple', 'blue', 'brown', 'green', 'red', 'black']
+const NAUTILI = ['nautilus', 'zombie_nautilus']
+
+/** The slots of what a mount wears, as the server numbers them. */
+const BODY = 6
+const SADDLE = 7
+
+/**
+ * What a grown `mount` wears: which types do, in which slot, the item, and its layers over those of the mob. With `fits`, how much smaller the mob is below it, and
+ * from how high up in blocks (`HappyGhastModel.setupAnim`).
+ */
+const GEAR = [
+  ...COLORS.map(color => ({ types: ['happy_ghast'], slot: BODY, item: `${color}_harness`, fits: [0.9375, 2.004], layers: [{ shape: 'happy_ghast_harness', picture: `equipment/happy_ghast_body/${color}_harness` }] })),
+  ...['copper', 'iron', 'gold', 'diamond', 'netherite'].map(of => ({
+    types: NAUTILI,
+    slot: BODY,
+    item: `${of === 'gold' ? 'golden' : of}_nautilus_armor`,
+    layers: [{ shape: 'nautilus_armor', picture: `equipment/nautilus_body/${of}` }]
+  })),
+  { types: NAUTILI, slot: SADDLE, item: 'saddle', layers: [{ shape: 'nautilus_saddle', picture: 'equipment/nautilus_saddle/saddle' }] }
+]
+
 const shapeNames = Object.keys(SHAPES)
 
 // Where the numbers of a layer's models start. They are the same in every pack.
 let next = MOB_NUMBERS
-const numbered = LOOKS.map(look => ({
+const withNumbers = look => ({
   ...look,
   layers: look.layers.map(layer => {
     if (!layer.picture) return layer
@@ -196,7 +223,9 @@ const numbered = LOOKS.map(look => ({
     next += SHAPES[layer.shape].bones.length + 1
     return { ...layer, number }
   })
-}))
+})
+const numbered = LOOKS.map(withNumbers)
+const gear = GEAR.map(withNumbers)
 
 /** What the plugin makes of a shape: the model of bone `part` with the picture `picture`, which is `file` in the jar, or the `sheet` that says where all of them are joined. */
 export function made (name, picture, part, file) {
@@ -219,8 +248,8 @@ export function dressMobs (pack, client) {
   const own = pack.protocols.at(-1)
   // The first model of a shape has its boxes, and the others are that one with another picture.
   const boxes = new Map()
-  for (const { type, kinds, baby = false, since, shadow, high, layers } of numbered) {
-    if (own >= since) continue
+  // Puts the models of some layers into the pack, and gives the layers as the engine has them.
+  const drawn = layers => {
     for (const { shape, picture, number } of layers) {
       if (!picture) continue
       const short = picture.replaceAll('/', '_')
@@ -235,8 +264,18 @@ export function dressMobs (pack, client) {
         entries.push([number + part, model])
       }
     }
-    const shown = layers.map(({ shape, shines, number }) => ({ shape: shapeNames.indexOf(shape), shines, number }))
-    for (const kind of kinds) pack.mobs.push({ type, kind, baby, shadow, high, layers: shown })
+    return layers.map(({ shape, shines, number }) => ({ shape: shapeNames.indexOf(shape), shines, number }))
+  }
+  for (const { type, kinds, baby = false, since, shadow, high, layers } of numbered) {
+    if (own >= since) continue
+    const shown = drawn(layers)
+    for (const kind of kinds) pack.mobs.push({ type, kind, baby, shadow, high, layers: shown, gear: [] })
+  }
+  for (const { types, slot, item, fits, layers } of gear) {
+    const wearers = pack.mobs.filter(m => types.includes(m.type) && !m.baby)
+    if (!wearers.length) continue
+    const worn = { slot, item, fits, layers: drawn(layers) }
+    for (const m of wearers) m.gear.push(worn)
   }
   if (!entries.length) return
   const usual = `minecraft:item/${CARRIER}`
