@@ -27,6 +27,8 @@ What isn't clear from the titles of the pull requests. Take a line away once it 
   came back, and nearly every player of 1.8 takes it there the first time (#662).
 - From 1.13 on, a command that names a newer item, block or mob is no longer red while it is typed, and its name completes. The command always worked, it only looked wrong (#674).
 - On a server where the dead come back at once (`immediate_respawn`), so do players on 1.8 to 1.14.4. They had to click the button on the death screen each time (#687).
+- An item frame, painting, end crystal, dropped item or arrow that a command or a plugin moves by a few blocks is where it belongs for players on 1.8 to 1.21.1. It went twice as far there, so it was
+  seen and clicked in the wrong place (#NUMBER).
 - Newer mobs in sight look like themselves as soon as a pack comes in the world, on 1.9 to 26.3. For who joined while the server made its packs for the first time, those that were there already
   stayed the closest old ones until the player came back (#692).
 - The line over the hotbar has its colors on 1.8 to 1.10.2: health bars, mana and what else plugins write there was all white. Up to 1.15.2 that was so for the lines a plugin sends as a chat
