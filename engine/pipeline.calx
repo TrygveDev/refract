@@ -1421,7 +1421,7 @@ impl Translator {
     }
 
     fn route(mut self, way: Bound, id: i32, body: List<u8>, out: mut Output) -> Routed {
-        if let far = self.begin_packet(way, id, mut out) { return Routed.Forward(far) }
+        if let far = self.begin_packet(way, id, mut out) ?? self.passes(way, id, body) { return Routed.Forward(far) }
         var copy = self.room(body.len())
         copy.extend(body)
         self.translate_body(way, id, copy, mut out)
@@ -1429,9 +1429,23 @@ impl Translator {
     }
 
     /// Start a packet without fetching its payload. A returned ID completes forwarding.
-    /// On none, call translate_body with this same direction, ID and output.
+    /// On none, ask `passes` once the payload is there.
     pub fn begin_packet(mut self, way: Bound, id: i32, out: mut Output) -> i32? {
         out.clear()
+        // It may be about a mob that is shown as it is.
+        if way == Bound.Clientbound and self.likens(id) { return none }
+        return self.untouched(way, id)
+    }
+
+    /// Whether a packet that `begin_packet` gave none for goes on as it is after all, now that its payload tells whom it is about: under the ID
+    /// this gives. On none, call translate_body with this same direction, ID and output.
+    pub fn passes(mut self, way: Bound, id: i32, body: List<u8>) -> i32? {
+        if way != Bound.Clientbound or not self.likens(id) or self.is_like(id, body) { return none }
+        return self.untouched(way, id)
+    }
+
+    // The client's ID for a packet that no step and nobody else has to see now, or none.
+    fn untouched(mut self, way: Bound, id: i32) -> i32? {
         // Any packet can take the large ones that wait a little further.
         if not self.later.is_empty() {
             return none
@@ -1441,10 +1455,8 @@ impl Translator {
         if way == Bound.Clientbound and self.arrivals.waits() {
             return none
         }
-        // Or about one that is shown as it is, or the first of a tick, which takes along what those do in the meantime.
-        if self.likeness.due(self.digger.now) or (way == Bound.Clientbound and self.likens(id)) {
-            return none
-        }
+        // Or be the first of a tick, which takes along what those do in the meantime that are shown as they are.
+        if self.likeness.due(self.digger.now) { return none }
         if let h = self.held {
             // A kept packet waits for `translate_body`, and so does one that can let others go.
             if way == Bound.Clientbound or h.is_open() {
@@ -1908,7 +1920,7 @@ impl Translator {
         if way == Bound.Clientbound and self.session.state(entry, way) == State.Play {
             // Each looks at a few packets only, and most come many times a second. So whoever isn't asked for costs nothing.
             var who = self.looks_at(id)
-            let (moves, likens) = (self.follows(id), self.likens(id))
+            let (moves, likens) = (self.follows(id, body), self.likens(id) and self.is_like(id, body))
             let hears = who & FOR_HEARING != 0 or self.ear.waits() or self.doings.waits()
             if who == NOBODY and not moves and not likens and not hears and not self.arrivals.waits() {
                 self.deliver(entry, way, id, body, 0, mut out)
@@ -1956,7 +1968,7 @@ impl Translator {
             if who & FOR_BRUSH != 0 { known = self.see_brush(now, known) }
             let mood = if who & FOR_MOODS != 0 { self.feel(now, known) } else { none }
             var parts = List<Drawn>()
-            if self.likens(now) {
+            if likens {
                 let (alike, drawn) = self.follow_likeness(now, known, mut out)
                 known = alike
                 parts = drawn
@@ -2404,9 +2416,9 @@ impl Translator {
     }
 
     // Whether `follow_mobs` has to see the server's packet `id`.
-    fn follows(self, id: i32) -> bool {
+    fn follows(self, id: i32, body: List<u8>) -> bool {
         let f = self.routes.value.follow else return false
-        return f.watches(self.followed, id)
+        return f.watches(self.followed, id) and f.concerns(self.followed, id, body)
     }
 
     // Looks at the server's packet `id` for where the mobs are that are followed (`whereabouts`).
@@ -2448,6 +2460,12 @@ impl Translator {
     fn likens(self, id: i32) -> bool {
         let l = self.routes.value.likenesses else return false
         return l.watches(self.likeness, id)
+    }
+
+    // Whether the server's packet `id`, which `likeness` has to see, is about a mob it follows or about none in particular.
+    fn is_like(self, id: i32, body: List<u8>) -> bool {
+        let l = self.routes.value.likenesses else return false
+        return l.concerns(self.likeness, id, body)
     }
 
     // Looks at the server's packet `id` for `likeness`. Gives it back, with what the client gets behind it.

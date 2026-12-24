@@ -374,18 +374,25 @@ fn relay(net: NetCtx, t: mut Translator, out: mut Output, dbg: mut Debug, told: 
     if dbg.trace {
         entry_state = if way == Bound.Clientbound { t.server_state(way) } else { t.client_state(way) }
     }
-    // Leave unchanged frames in Calcite. Only a remapped ID needs the original bytes.
-    if let far = t.begin_packet(way, id, mut out) {
+    // Leave unchanged frames in Calcite. Only a remapped ID needs the original bytes, and what may be about somebody who is followed.
+    var read: List<u8>? = none
+    var goes = t.begin_packet(way, id, mut out)
+    if goes == none {
+        let there = try net.packet_read()
+        goes = t.passes(way, id, there)
+        read = some(there)
+    }
+    if let far = goes {
         // A traced packet's body is read only once the filter and the rate limit let it in.
         var shown: Pair? = none
         if dbg.trace { shown = forward_names(net, t, mut dbg, way, entry_state, id, far) }
         if far == id and shown == none { return 0 }
-        let body = try net.packet_read()
+        let body = if let there = read { there } else { try net.packet_read() }
         if let names = shown { trace_forward(net, player, protocol, way, entry_state, id, far, names, body) }
         if far != id { try net.frame_replace(u32.wrap(far), body) }
         return 0
     }
-    let body = try net.packet_read()
+    let body = read ?? List<u8>()
     var traced: Trace? = none
     if dbg.trace {
         traced = trace_input(net, t, mut dbg, protocol, way, entry_state, id, body)

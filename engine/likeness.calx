@@ -39,7 +39,7 @@ import turning.{PI, after, around, turned, way}
 import types.lpvec
 import types.patch.{CUSTOM_MODEL_DATA, DAMAGE, DYED_COLOR_778, ITEM_MODEL, UNBREAKABLE}
 import whereabouts.{Moves, moves, place}
-import wire.{MAX_STRING, Reader, Uuid, WireError, Writer, angle_to_degrees, degrees_to_angle}
+import wire.{MAX_STRING, Reader, Uuid, WireError, Writer, angle_to_degrees, degrees_to_angle, leading}
 
 /// The first client with armor stands that wear a model of the pack (1.9), the first with displays (1.19.4), and the first that moves and turns one over some
 /// ticks (1.20.2).
@@ -663,6 +663,13 @@ impl Likenesses {
     pub fn watches(self, m: Likeness, id: i32) -> bool {
         if m.mobs.is_empty() { return (id == self.spawn or id == self.login) and not m.refused }
         return id == self.look or id == self.head or self.moves.has(id) or id == self.metadata or id == self.equipment or id == self.spawn or id == self.removed or id == self.riders or id == self.event or id == self.hurt or id == self.login or id == self.respawn
+    }
+
+    /// Whether packet `id`, which it `watches`, is about a mob it follows, or about none in particular. Most are about somebody else.
+    pub fn concerns(self, m: Likeness, id: i32, body: List<u8>) -> bool {
+        if id == self.spawn or id == self.removed or id == self.riders or id == self.event or id == self.login or id == self.respawn { return true }
+        let mob = leading(body) else return true
+        return m.mobs.contains(mob)
     }
 
     /// The packets `follow` may have to see.

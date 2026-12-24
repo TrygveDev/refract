@@ -2,7 +2,7 @@
 /// where some of the mobs near a player are at any time (`Followed`).
 module whereabouts
 
-import wire.{Reader, WireError, degrees_to_angle}
+import wire.{Reader, WireError, degrees_to_angle, leading}
 
 /// The most places in one packet.
 const MAX_LIST: usize = 65536
@@ -192,6 +192,13 @@ impl Follow {
     pub fn watches(self, f: Followed, id: i32) -> bool {
         if id == self.spawn or id == self.login or id == self.respawn { return true }
         return not f.mobs.is_empty() and (id == self.removed or self.moves.has(id))
+    }
+
+    /// Whether packet `id`, which it `watches`, is about a mob it follows, or about none in particular. Most moves are somebody else's.
+    pub fn concerns(self, f: Followed, id: i32, body: List<u8>) -> bool {
+        if not self.moves.has(id) { return true }
+        let mob = leading(body) else return true
+        return f.mobs.contains(mob)
     }
 
     /// Looks at the server's packet `id`, which `r` is at the start of.

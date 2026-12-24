@@ -167,6 +167,20 @@ pub fn degrees_to_angle(degrees: f32) -> u8 {
     return u8.wrap(i32.saturate(((degrees * 256.0) / 360.0).floor()))
 }
 
+/// The VarInt that `body` begins with, or none if it begins with none. In most packets about a mob that is the mob, so whoever wants to know
+/// whom one is about needs no reader.
+pub fn leading(body: List<u8>) -> i32? {
+    if body.is_empty() { return none }
+    if body[0usize] < 128 { return some(i32(body[0usize])) }
+    if body.len() > 1usize and body[1usize] < 128 { return some(i32(body[0usize] & 127) | (i32(body[1usize]) << 7)) }
+    var value: i32 = 0
+    for i in 0usize..body.len().min(5usize) {
+        value = value | ((i32(body[i]) & 0x7F) << i32.wrap(i * 7usize))
+        if body[i] < 128 { return some(value) }
+    }
+    return none
+}
+
 // Whether the bytes from `from` up to `end` are all ASCII, eight at a time.
 fn is_ascii(data: List<u8>, from: usize, end: usize) -> bool {
     var i = from
