@@ -601,7 +601,7 @@ fallback item @default -> stone
 # Entities. Closest in size first, for a player aims at what they see, then in how it moves and behaves.
 fallback entity_type piglin | piglin_brute | zombified_piglin -> zombified_piglin | zombie_pigman | PigZombie
 fallback entity_type zombie_pigman -> PigZombie
-fallback entity_type hoglin | zoglin -> polar_bear -- as wide and as high
+fallback entity_type hoglin | zoglin -> polar_bear | spider | Spider -- as wide, and an enemy
 fallback entity_type strider -> cow | Cow
 fallback entity_type fox -> wolf | Wolf
 fallback entity_type cat -> ocelot | Ozelot -- before 1.14 a tamed ocelot is the cat
@@ -610,7 +610,7 @@ fallback entity_type wolf -> Wolf
 fallback entity_type panda | polar_bear | sniffer -> polar_bear | cow | Cow -- a horse is wider, but takes the right click a sword or a shield needs
 fallback entity_type bee | parrot -> parrot | bat | Bat
 fallback entity_type allay -> vex -- it holds things too
-fallback entity_type copper_golem -> iron_golem -- as small as the real one, and a vex before 1.20.5: engine/steps/s772_773/golems.calx
+fallback entity_type copper_golem -> iron_golem -- as small as the real one, and a villager's child before 1.20.5: engine/steps/s772_773/golems.calx
 fallback entity_type vex -> bat | Bat
 fallback entity_type pillager | vindicator | evoker | illusioner -> vindicator | vindication_illager | witch | Witch
 fallback entity_type wandering_trader -> villager | Villager
@@ -627,8 +627,9 @@ fallback entity_type dolphin | turtle | pufferfish -> squid | Squid
 fallback entity_type cod | salmon | tropical_fish -> silverfish -- it wriggles as a fish does
 fallback entity_type drowned | husk | zombie_villager -> zombie | Zombie
 fallback entity_type stray | wither_skeleton | bogged | parched -> skeleton | Skeleton
-fallback entity_type phantom -> bat | Bat
-fallback entity_type warden | ravager -> iron_golem | villager_golem | VillagerGolem
+fallback entity_type phantom -> vex | bat | Bat -- a vex flies at people too
+fallback entity_type warden -> enderman | Enderman -- as high, dark, and nobody takes it for a friend
+fallback entity_type ravager -> iron_golem | villager_golem | VillagerGolem
 fallback entity_type breeze -> blaze | Blaze
 fallback entity_type happy_ghast -> ghast
 fallback entity_type armadillo -> ocelot
