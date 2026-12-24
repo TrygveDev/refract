@@ -3,7 +3,7 @@
 /// here it is read at a few points of one round, so that nothing but these has to reach a player's connection.
 module textures.walks
 
-import std.java.math.{sin}
+import std.java.math.{cos}
 import textures.classes.{Class}
 import wire.{Reader, WireError, Writer}
 
@@ -205,15 +205,18 @@ pub fn pace(classes: List<Class>) -> Pace ! String {
     fail String("none of the classes moves by an animation")
 }
 
-/// Whether a model has something look where the mob does: its class asks for that angle.
-pub fn looks(classes: List<Class>) -> bool ! String {
+/// Whether a model has something look where the mob does: its class asks for that `angle`, `yRot` for the way it looks and `xRot` for how far up or down.
+pub fn looks(classes: List<Class>, angle: str) -> bool ! String {
     for class in classes {
         for method in 0usize..class.count() {
             if class.method_name(method) != "setupAnim" { continue }
             var at = 0usize
             while at < class.len(method) {
                 let op = i32(class.byte(method, at))
-                if op == 180 and (try class.member(class.short(method, at + 1))).name == "yRot" { return true }
+                if op == 180 {
+                    let field = try class.member(class.short(method, at + 1))
+                    if field.name == angle and field.owner.ends_with("State") { return true }
+                }
                 at += try long(op)
             }
         }
@@ -221,20 +224,35 @@ pub fn looks(classes: List<Class>) -> bool ! String {
     return false
 }
 
-/// How the tentacles among `bones` dangle, or nothing if there are none (`GhastModel.animateTentacles`).
-pub fn dangling(bones: List<String>) -> Walk {
-    var out = Walk { round: ROUND / 0.3, gain: 1.0, rest: 1.0, legs: 0.0, clock: 1.0, bones: [[]] }
-    var some_do = false
-    for name in bones {
+/// How a bone goes to and fro: which one, around x, y or z or along them (3 to 5), how far, in the model's own measures, how often in a round, where in it that begins, in
+/// radians, and what is always there.
+pub struct Wave {
+    pub bone: usize
+    pub axis: usize
+    pub far: f64
+    pub times: f64
+    pub from: f64
+    pub more: f64
+}
+
+/// How `bones` bones move whose model has no animation for it but says it with waves, `round` long. `how` is how fast and how strong they are.
+pub fn waving(bones: usize, round: f64, how: Pace, waves: List<Wave>) -> Walk {
+    var out = Walk { round: round / how.faster, gain: how.gain, rest: how.rest, legs: how.legs, clock: how.clock, bones: [[]] }
+    for bone in 0usize..bones {
         var points = List<[f64; 6]>()
-        if name.starts_with("tentacle") {
-            let number = i32.parse(name["tentacle".len()..]) ?? 0
-            some_do = true
-            for i in 0usize..POINTS { points.push([0.2 * sin(ROUND * f64.nearest(i) / f64.nearest(POINTS) + f64(number)) + 0.4, 0.0, 0.0, 0.0, 0.0, 0.0]) }
+        for i in 0usize..(if waves.any(|w| w.bone == bone) { POINTS } else { 0 }) {
+            var p = [0.0f64; 6]
+            for w in waves {
+                if w.bone != bone { continue }
+                let by = w.more + w.far * cos(ROUND * f64.nearest(i) / f64.nearest(POINTS) * w.times + w.from)
+                // A model has y going down and z to its back.
+                p[w.axis] += (if w.axis % 3 == 0 { by } else { -by }) / (if w.axis < 3 { 1.0 } else { 16.0 })
+            }
+            points.push(p)
         }
         out.bones.push(points)
     }
-    return if some_do { out } else { Walk {} }
+    return out
 }
 
 fn plain(class: Class, constant: usize) -> f32? {
