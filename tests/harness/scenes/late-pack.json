@@ -14,6 +14,7 @@
     { "command": "item replace entity {player} hotbar.1 with minecraft:copper_sword" },
     { "command": "item replace entity {player} hotbar.2 with minecraft:deepslate 5" },
     { "command": "item replace entity {player} hotbar.3 with minecraft:leaf_litter 5" },
+    { "command": "item replace entity {player} hotbar.4 with minecraft:diamond" },
     { "stand": [4.5, 0, -2.5], "look": [4.5, 1, 3.5] },
     { "wait": 1500 },
     { "shot": "before the pack is there" },

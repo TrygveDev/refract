@@ -49,8 +49,9 @@ async function listen (answer, port) {
 /**
  * Hands out Minecraft's client as Mojang does, but late: `delay` is how many milliseconds for each part, or a
  * function that says how long one waits. With null it says that there is none. The first `atOnce` parts are there at once.
+ * Nobody waits longer than `most`: they are told to come again.
  */
-export async function slowMojang (port, delay, { atOnce = 0 } = {}) {
+export async function slowMojang (port, delay, { atOnce = 0, most = null } = {}) {
   const recipe = fs.readFileSync(path.join(repoRoot(), 'engine', 'gen', 'textures.bin')).subarray(0, 200).toString('latin1')
   const [url] = /https:\/\/[\w./-]+client\.jar/.exec(recipe)
   let asked = 0
@@ -59,7 +60,9 @@ export async function slowMojang (port, delay, { atOnce = 0 } = {}) {
     try {
       const part = fetch(url, { headers: { range: req.headers.range } }).then(async r => ({ status: r.status, body: Buffer.from(await r.arrayBuffer()) }))
       const wait = asked++ < atOnce ? null : typeof delay === 'number' ? sleep(delay) : delay()
-      const [answer] = await Promise.all([part, wait])
+      const both = Promise.all([part, wait]).then(([answer]) => answer)
+      const answer = await (most === null ? both : Promise.race([both, sleep(most)]))
+      if (!answer) return res.writeHead(503).end()
       res.writeHead(answer.status)
       res.end(answer.body)
     } catch {

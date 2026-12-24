@@ -157,6 +157,8 @@ pub struct Window {
     pub teleport: Teleport? = none
     /// The chunks the client has, and whether each is set aside for the window to come.
     pub chunks: Map<i64, bool> = Map<i64, bool>()
+    /// The chunks it still has from before the player died in this same world, until they have a place again.
+    pub stale: List<i64> = []
     pub things: Map<i32, Thing> = Map<i32, Thing>()
     pub kept: Map<i32, Kept> = Map<i32, Kept>()
     pub paintings: Map<i32, Painting> = Map<i32, Painting>()
@@ -284,6 +286,31 @@ impl Window {
         self.lacks.clear()
         self.takes = self.clock - self.since
         self.went = some((self.clock, by))
+    }
+
+    /// The player comes into the same world anew, after a death, and the client still has the `chunks` it had, in the window of `first`.
+    pub fn stays(mut self, first: i32, chunks: own List<i64>) {
+        self.told = first
+        self.stale = chunks
+    }
+
+    /// All the chunks the client has.
+    pub fn all(self) -> List<i64> {
+        var all = self.stale.copy()
+        for (k, _) in self.chunks { all.push(k) }
+        return all
+    }
+
+    /// The player has a place, in another window than the one from before their death or not. Gives the chunks from then that lie wrong.
+    pub fn outdated(mut self, another: bool) -> List<i64> {
+        var old: List<i64> = []
+        for k in self.stale {
+            if self.chunks.get(k) != none { continue }
+            // One that lies right is still wrong once the window moves.
+            if another { old.push(k) } else { self.chunks.insert(k, false) }
+        }
+        self.stale.clear()
+        return old
     }
 
     /// The window to come is there. Gives the chunks the client still has as they were, which are no longer among those it has.

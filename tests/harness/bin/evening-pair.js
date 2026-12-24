@@ -8,6 +8,7 @@ import { fileURLToPath } from 'node:url'
 import { cli, need, run, writeJson } from '../lib/cli.js'
 import { buildFrom } from '../lib/evening/builds.js'
 import { averages, joinsOf, orderOf } from '../lib/evening/pair.js'
+import { wrong } from '../lib/evening/summary.js'
 import { cacheRoot, repoRoot } from '../lib/paths.js'
 
 const USAGE = `usage: node bin/evening-pair.js --slot <n> [--before <build>] [--after <build>] [options]
@@ -59,6 +60,7 @@ run(async () => {
     evenings.push({ name, summary, joins })
     const { whole, refract } = summary.ticks
     console.log(`${name.padEnd(6)} Refract ${refract.mean} ms of a tick of ${whole.mean}, ${summary.refract.calls} calls of ${summary.refract.perCall} ms, the longest ${summary.refract.longest}${values['at-once'] ? `; the first is in after ${joins.first} ms, half after ${joins.half}, the last after ${joins.last}` : ''}`)
+    for (const line of wrong(summary)) console.log(line)
   }
   const both = averages(evenings)
   for (const [name, a] of Object.entries(both)) console.log(`${name.padEnd(6)} on average: Refract ${a.refract} ms (${a.each.join(', ')}), ${a.perCall} µs a call, the rest of a tick ${a.rest} ms`)
