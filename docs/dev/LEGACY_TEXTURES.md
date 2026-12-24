@@ -979,7 +979,7 @@ The kinds of step that take longest, each version's dearest timed twice on twelv
 
 | Step | Counted, ms | Middle | Most |
 |---|---|---|---|
-| Making the packs: change files (`CHANGING`) | 1.8 | 1.1 | 1.7 |
+| Making the packs: change files (`CHANGING`), counted again with the wolves and the young of most mobs | 2.2 | 1.1 | 1.7 |
 | Joining: go through the list of the server's own pack (`LIST_FETCHED`) | 1.9 | 0.4 | 1.0 |
 | Looking: the same (`FETCHED`) | 1.6 | 0.6 | 0.8 |
 | Joining: add Refract's files (`OURS`) | 1.3 | 0.2 | 0.7 |
@@ -992,7 +992,7 @@ With steps three times as large, one run of 24 took 6.5 ms for a step that took 
 **For whoever puts more into the packs:**
 
 - More files, more versions and more looks need nothing but `build.js`. They become more batches and pieces, and so more steps and not longer ones. There is room for 2,047 batches, 15 times what there is.
-- A kind of file that has to be changed on the server (`change` in `recipe.calx`) needs a weight there, in turns, and one file may take 100,000 at most. A step takes as many as fit, and at least one. The heaviest now is a model cut out along its picture's holes.
+- A kind of file that has to be changed on the server (`change` in `recipe.calx`) needs a weight there, in turns, and one file may take 150,000 at most. A step takes as many as fit, and at least one. The heaviest now is a part of a mob, with up to 141,000, so none is begun with less than half a step left (`MOB_NEEDS`). Two of them in one step were 3 ms.
 - A table that somebody searches needs its place in the recipe worked out by `recipe.js`. Nothing in `recipe.calx` goes through all entries, all paths or all of a pack.
 - What a call remembers is written and read each time, so it is part of the count, twice.
 - See what it costs: `calx build --release --fuel steps.calx -o steps` in `tools/textures`, then `steps <the client's jar> [protocol]`. `build.js` has put the jar in its shared folder, under `clients`.

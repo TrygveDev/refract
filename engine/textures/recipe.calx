@@ -199,8 +199,11 @@ const FILE: usize = 20
 const EDIT: usize = 200
 const MADE: usize = 1500
 const MADE_BYTE: usize = 2
-/// A part of a mob: its classes are read, and what they say is gone through.
-const MOB: usize = 60000
+/// A part of a mob: its classes are read, and what they say is gone through. How much that is shows in what comes out, with each byte of it. The dearest one
+/// takes more than a step has room for, so none is begun unless there is that much left.
+const MOB: usize = 20000
+const MOB_BYTE: usize = 8
+const MOB_NEEDS: usize = 50000
 
 // The sections, by their place in `starts`.
 const PARTS: usize = 0
@@ -375,25 +378,34 @@ impl Recipe {
         return out
     }
 
-    /// The changed files from number `from` on, for one piece of the source: at least one, and as many as there is `room` for.
+    /// The changed files from number `from` on, for one piece of the source: at least one, and as many as there is `room` for. It says that none is left if the next doesn't fit.
     pub fn change(self, from: usize, room: usize, originals: List<u8>) -> Changed ! Error {
         let counts = self.pieces.map(|p| p.changed)
         let (piece, first) = whose(from, counts)
         let until = counts[..piece + 1].sum()
         var out = Changed { piece: piece, first: first, source: [], next: none, room: room }
         for i in from..until {
-            if out.room == 0 and i > from {
+            if i > from and not self.fits(i, out.room) {
                 out.next = some(i)
+                out.room = 0
                 return out
             }
             let (at, ends) = self.change_at(i)
             let made = try change_number(i, RECIPE[at..ends], originals)
             // Nobody knows before how much it is, but one alone is a small part of what a step has room for.
-            out.room = out.room.saturating_sub(match RECIPE[at] { 4 => EDIT + made.len() / BYTES, 7 | 8 => MOB, _ => MADE + made.len() * MADE_BYTE })
+            out.room = out.room.saturating_sub(match RECIPE[at] { 4 => EDIT + made.len() / BYTES, 7 | 8 => MOB + made.len() * MOB_BYTE, _ => MADE + made.len() * MADE_BYTE })
             out.source.extend(made)
         }
-        out.next = if until < self.changes() { some(until) } else { none }
+        if until < self.changes() {
+            out.next = some(until)
+            if not self.fits(until, out.room) { out.room = 0 }
+        }
         return out
+    }
+
+    // Whether a step that has `room` left can change file `i` as well.
+    fn fits(self, i: usize, room: usize) -> bool {
+        return match RECIPE[self.change_at(i).0] { 7 | 8 => room >= MOB_NEEDS, _ => room > 0 }
     }
 
     /// All changed files, one by one.
