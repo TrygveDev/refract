@@ -1,0 +1,28 @@
+{
+  "operator": true,
+  "commands": [
+    "gamerule spawn_mobs false",
+    "gamerule advance_time false",
+    "time set noon",
+    "kill @e[type=!player]",
+    "item replace entity {player} hotbar.0 with minecraft:mace"
+  ],
+  "steps": [
+    {"stand": [0.5, 0, 0.5], "look": [0.5, 1.6, 8.5]}, {"wait": 1200},
+    {"command": "dialog show {player} {type:\"minecraft:notice\",title:{text:\"Welcome to the isle\",color:\"#ff8800\"},body:[{type:\"minecraft:plain_message\",contents:[{text:\"We open the new land on Saturday at eight. \"},{text:\"Bring a boat\",color:\"#0088ff\"},{text:\", because the bridge is not done.\"}]},{type:\"minecraft:item\",item:{id:\"minecraft:pale_oak_boat\",count:1},description:\"Such as this one\"}]}"}, {"wait": 1500}, {"shot": "a notice"},
+    {"command": "dialog clear {player}"}, {"wait": 700},
+    {"command": "dialog show {player} {type:\"minecraft:multi_action\",title:\"Where to?\",columns:2,actions:[{label:\"Spawn\",action:{type:\"run_command\",command:\"tp @s 0 -60 0\"}},{label:\"The farm\",tooltip:\"Wheat and cows\",action:{type:\"run_command\",command:\"say to the farm\"}},{label:\"The mine\",action:{type:\"run_command\",command:\"say to the mine\"}},{label:\"The shop\",action:{type:\"run_command\",command:\"say to the shop\"}},{label:{text:\"The arena\",color:\"red\"},action:{type:\"run_command\",command:\"say to the arena\"}},{label:\"The end\",action:{type:\"run_command\",command:\"say to the end\"}},{label:\"Our website\",action:{type:\"open_url\",url:\"https://example.com\"}},{label:\"Copy the address\",action:{type:\"copy_to_clipboard\",value:\"play.example.com\"}}],exit_action:{label:\"Never mind\"}}"}, {"wait": 1500}, {"shot": "a menu of eight places"},
+    {"command": "dialog clear {player}"}, {"wait": 700},
+    {"command": "dialog show {player} {type:\"minecraft:multi_action\",title:\"New warp\",inputs:[{type:\"minecraft:text\",key:\"name\",label:\"Name\",initial:\"home\"},{type:\"minecraft:text\",key:\"what\",label:\"What is there\",max_length:200,multiline:{max_lines:4}},{type:\"minecraft:number_range\",key:\"cost\",label:\"Cost\",start:0,end:100,step:5,initial:20},{type:\"minecraft:boolean\",key:\"open\",label:\"Open to all\",initial:true},{type:\"minecraft:single_option\",key:\"icon\",label:\"Icon\",options:[{id:\"a\",display:\"A boat\"},{id:\"b\",display:\"A house\",initial:true},{id:\"c\",display:\"A tree\"}]}],actions:[{label:\"Save\",action:{type:\"dynamic/run_command\",template:\"say $(name) $(what) $(cost) $(open) $(icon)\"}}],exit_action:{label:\"Cancel\"}}"}, {"wait": 1500}, {"shot": "a form with five questions"},
+    {"command": "dialog clear {player}"}, {"wait": 700},
+    {"command": "dialog show {player} {type:\"minecraft:confirmation\",title:\"Reset the plot?\",body:{type:\"minecraft:plain_message\",contents:\"Everything on it is gone after that.\"},yes:{label:\"Reset it\",action:{type:\"run_command\",command:\"say reset\"}},no:{label:\"Keep it\"}}"}, {"wait": 1500}, {"shot": "yes or no"},
+    {"command": "dialog clear {player}"}, {"wait": 700}, {"shot": "the world again with the mace in the hand"},
+    {"command": "dialog show {player} {type:\"minecraft:dialog_list\",title:\"Help\",dialogs:[{type:\"minecraft:notice\",title:\"About claims\",external_title:\"Claims\",body:{type:\"minecraft:plain_message\",contents:\"Dig a corner with a golden shovel.\"}},{type:\"minecraft:notice\",title:\"About money\",external_title:\"Money\",body:{type:\"minecraft:plain_message\",contents:\"Sell what you grow.\"}}]}"}, {"wait": 1500}, {"shot": "a list of two pages of help"},
+    {"key": "Escape"}, {"wait": 800}, {"shot": "after the escape key"},
+    {"command": "gamerule show_death_messages true"},
+    {"command": "setblock 0 -60 3 crafting_table"}, {"stand": [0.5, 0, 0.5], "look": [0.5, 0.6, 3.5]}, {"right": 80}, {"wait": 900},
+    {"command": "dialog show {player} {type:\"minecraft:notice\",title:\"The arena opens\",body:{type:\"minecraft:plain_message\",contents:\"In five minutes.\"}}"}, {"wait": 1500}, {"shot": "a notice while a crafting table is open"},
+    {"key": "Escape"}, {"wait": 600}, {"key": "Escape"}, {"wait": 600}, {"shot": "the world after it or the game's menu"},
+    {"expect": "entity {player}"}
+  ]
+}

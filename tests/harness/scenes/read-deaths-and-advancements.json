@@ -1,0 +1,48 @@
+{
+  "operator": true,
+  "commands": [
+    "gamerule spawn_mobs false",
+    "gamerule advance_time false",
+    "gamerule immediate_respawn true",
+    "gamerule keep_inventory true",
+    "difficulty easy",
+    "time set noon",
+    "kill @e[type=!player]",
+    "spawnpoint {player} 0 -60 0"
+  ],
+  "steps": [
+    {"stand": [0.5, 0, 0.5], "look": [0.5, 1.6, 8.5]}, {"wait": 1000},
+    {"command": "summon breeze -4 -60 8 {NoAI:1b,Silent:1b,Tags:[a]}"}, {"command": "summon warden -7 -60 8 {NoAI:1b,Silent:1b,Tags:[b]}"}, {"command": "summon copper_golem 4 -60 8 {NoAI:1b,Silent:1b,Tags:[c],CustomName:{text:\"Rusty\",color:\"#cc6633\"},equipment:{mainhand:{id:\"minecraft:mace\",count:1,components:{\"minecraft:custom_name\":{text:\"The Hammer\",color:\"#ff8800\"}}}}}"}, {"command": "summon parched 6 -60 8 {NoAI:1b,Silent:1b,Tags:[d]}"},
+    {"command": "damage {player} 1000 mace_smash by @e[tag=c,limit=1]"}, {"wait": 1200},
+    {"command": "damage {player} 1000 spear by @e[tag=d,limit=1]"}, {"wait": 1200},
+    {"command": "damage {player} 1000 wind_charge by @e[tag=a,limit=1]"}, {"wait": 1200},
+    {"command": "damage {player} 1000 sonic_boom by @e[tag=b,limit=1]"}, {"wait": 1200},
+    {"command": "damage {player} 1000 stalagmite"}, {"wait": 1200},
+    {"command": "damage {player} 1000 falling_stalactite"}, {"wait": 1200},
+    {"command": "damage {player} 1000 freeze"}, {"wait": 1200},
+    {"command": "damage {player} 1000 campfire"}, {"wait": 1200},
+    {"command": "damage {player} 1000 sulfur_cube_hot"}, {"wait": 1200},
+    {"command": "damage {player} 1000 ender_pearl"}, {"wait": 1200},
+    {"command": "damage {player} 1000 bad_respawn_point"}, {"wait": 1200},
+    {"command": "damage {player} 1000 outside_border"}, {"wait": 1200},
+    {"command": "damage {player} 1000 sting by @e[tag=d,limit=1]"}, {"wait": 1200},
+    {"key": "t"}, {"wait": 500}, {"shot": "thirteen deaths"}, {"key": "Escape"}, {"wait": 300},
+    {"command": "gamerule immediate_respawn false"}, {"command": "damage {player} 1000 mace_smash by @e[tag=c,limit=1]"}, {"wait": 1800}, {"shot": "dead by the hammer"},
+    {"command": "gamerule immediate_respawn true"}, {"point": [0, -8]}, {"wait": 2500},
+    {"command": "kill @e[type=!player]"}, {"stand": [0.5, 0, 0.5], "look": [0.5, 1.6, 8.5]}, {"wait": 9000},
+
+    {"command": "advancement grant {player} only adventure/overoverkill"}, {"wait": 1000}, {"shot": "a challenge"}, {"wait": 5500},
+    {"command": "advancement grant {player} only adventure/who_needs_rockets"}, {"command": "advancement grant {player} only husbandry/place_dried_ghast_in_water"}, {"command": "advancement grant {player} only nether/charge_respawn_anchor"}, {"command": "advancement grant {player} only adventure/brush_armadillo"}, {"command": "advancement grant {player} only husbandry/wax_on"}, {"command": "advancement grant {player} only adventure/heart_transplanter"}, {"command": "advancement grant {player} only story/mine_stone"},
+    {"wait": 1500}, {"shot": "seven advancements at once"},
+    {"key": "t"}, {"wait": 300}, {"chat": "[Who Needs Rockets?]"}, {"key": "Escape"}, {"wait": 300},
+    {"command": "advancement grant {player} everything"}, {"wait": 9000},
+    {"key": "l"}, {"wait": 1500}, {"shot": "the advancements"}, {"key": "Escape"}, {"wait": 500},
+    {"command": "advancement revoke {player} everything"}, {"wait": 500},
+
+    {"command": "effect give {player} minecraft:wind_charged 60"}, {"command": "effect give {player} minecraft:trial_omen 60"}, {"command": "effect give {player} minecraft:darkness 60"}, {"command": "effect give {player} minecraft:slow_falling 60"}, {"command": "effect give {player} minecraft:breath_of_the_nautilus 60"}, {"command": "effect give {player} minecraft:freezing 60"}, {"command": "effect give {player} minecraft:haste 60 2"}, {"wait": 2500},
+    {"key": "e"}, {"wait": 1000}, {"shot": "seven effects in the inventory"}, {"key": "Escape"}, {"wait": 300}, {"shot": "and beside the world"},
+    {"command": "effect clear {player}"}, {"wait": 500},
+    {"command": "attribute {player} minecraft:max_health base set 40"}, {"command": "effect give {player} minecraft:instant_health 1 5"}, {"command": "effect give {player} minecraft:absorption 60 2"}, {"command": "attribute {player} minecraft:armor base set 13"}, {"command": "experience set {player} 42 levels"}, {"wait": 1500}, {"shot": "forty health, twelve golden, thirteen armor and level 42"},
+    {"expect": "entity {player}"}
+  ]
+}
