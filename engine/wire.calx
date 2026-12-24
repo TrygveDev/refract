@@ -254,6 +254,25 @@ fn is_same_in_java(text: List<u8>) -> bool {
     return true
 }
 
+/// Whether `text` is JSON for a string without a backslash in it, so that what is between its quotes is the string itself. Most names and lines of
+/// lore are.
+pub fn is_bare_json(text: String) -> bool {
+    let bytes = text.to_bytes()
+    let n = bytes.len()
+    if n < 2usize or bytes[0] != 0x22 or bytes[n - 1usize] != 0x22 { return false }
+    let end = n - 1usize
+    var i = 1usize
+    while i + 8usize <= end {
+        if not is_quiet(u64_le(bytes, i)) { return false }
+        i += 8usize
+    }
+    while i < end {
+        if bytes[i] < 0x20 or bytes[i] == 0x22 or bytes[i] == 0x5C { return false }
+        i += 1usize
+    }
+    return true
+}
+
 // Whether the bytes of `text` stand in `data` from `at` on, which has as many there.
 fn is_at(data: List<u8>, at: usize, text: str) -> bool {
     let bytes = text.to_bytes()
@@ -1469,11 +1488,6 @@ impl Reader {
     /// Whether the bytes from `from`, where this reader has been, up to where it is now have these `bytes` among them.
     pub fn had_all(self, from: usize, bytes: str) -> bool {
         return from < self.at and find(self.data[from..self.at], bytes.to_bytes()) != none
-    }
-
-    /// Whether `byte` is among those from `from`, where this reader has been, up to where it is now.
-    pub fn had(self, from: usize, byte: u8) -> bool {
-        return from < self.at and find_byte(self.data[from..self.at], byte) != none
     }
 
     /// Copies to `w` the pages of a written book that come next, as long as they are plain: a text that is nothing but a string, with none

@@ -17,6 +17,7 @@ What isn't clear from the titles of the pull requests. Take a line away once it 
 - A chunk with many signs takes about half the time on every older version, and one with many heads a third less on 1.8.9 (#663).
 - A chest and an inventory of blocks, food and other plain things take a quarter of the time on 1.12.2 and older (#670).
 - A chest of full written books takes about half the time on every older version (#673).
+- A chest and an inventory of enchanted gear take about a fifth less time on 1.15.2 and older (#676).
 - A wall of chests is there in full on 1.8 to 1.12.2. Those games showed only its first chest, so most of a storage room was invisible (#650).
 - Mobs that stand still, item frames, paintings and armor stands stay in sight on 1.8 to 1.12.2 when a player takes the pack in the world. They were gone until they moved or the player
   came back, and nearly every player of 1.8 takes it there the first time (#662).
