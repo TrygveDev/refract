@@ -58,6 +58,7 @@ pub struct Early {
     riders: i32
     leash: i32
     status: i32
+    head: i32
     about: List<i32>
     moments: List<i32>
     latest: List<i32>
@@ -156,6 +157,7 @@ pub fn early(client: i32, server: i32, packets: List<str>) -> Early? {
         riders: place(packets, "set_passengers"),
         leash: place(packets, "attach_entity"),
         status: place(packets, "entity_status"),
+        head: place(packets, "entity_head_rotation"),
         about: places(packets, ABOUT.to_list()),
         moments: places(packets, MOMENTS.to_list()),
         latest: places(packets, LATEST.to_list()),
@@ -350,6 +352,14 @@ impl Early {
             to = match self.after(id, body, waiting.at) {
                 ok(there) => there,
                 err(_) => return,
+            }
+        }
+        if let ok(head) = self.ways.head(id, body) {
+            if let angle = head {
+                var w = Writer.new()
+                w.varint(mob)
+                w.u8(angle)
+                self.add(mut a, mob, Told { about: mob, packet: Kept { id: self.head, body: w.into_bytes() } })
             }
         }
         a.put(mob, to, key(along(to.0), along(to.2)))

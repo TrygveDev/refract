@@ -132,6 +132,26 @@ function modelEdits (s, protocol) {
   return out.sort((a, b) => a[0] - b[0])
 }
 
+// Where the list or the object is that the text of a model has for `key`: [from, length].
+function inside (s, key) {
+  const from = s.search(new RegExp(`(?<="${key}"\\s*:\\s*)[[{]`))
+  let deep = 0
+  for (let at = from; at < s.length; at++) {
+    if ('[{'.includes(s[at])) deep++
+    else if (']}'.includes(s[at]) && --deep === 0) return [from, at + 1 - from]
+  }
+  throw new Error(`a model has no end for its ${key}`)
+}
+
+// The edits that leave out `key`, if the text of a model has it and something behind it.
+function without (s, key) {
+  if (!(key in JSON.parse(s))) return []
+  const start = s.indexOf(`"${key}"`)
+  const [from, length] = inside(s, key)
+  const [behind] = s.slice(from + length).match(/^\s*,\s*/)
+  return [[start, from + length + behind.length - start, '']]
+}
+
 /** The edits that make an item definition of the newest client readable for `protocol`. */
 function definitionEdits (s, protocol) {
   return protocol < SINCE.shelf ? changes(s, /,\s*"on_shelf"/g, () => '') : []
@@ -288,6 +308,18 @@ export class Files {
     ].sort((a, b) => a[0] - b[0])
     this.put(`assets/refract/models/${path}_plain.json`, edit(file, edits))
     return `refract:${path}_plain`
+  }
+
+  /** The shape of the model `name` as the model `as` of Refract's own, with the elements `more` drawn behind its own, and without its pictures and how it is held. */
+  carried (name, as, more) {
+    const file = `models/${bare(name)}.json`
+    const s = source(this.newest, file)
+    const edits = [...modelEdits(s, this.protocol), ...without(s, 'display'), ...without(s, 'textures')]
+    // The last bracket of a model is that of its elements, unless something comes behind them.
+    const [from, length] = inside(s, 'elements')
+    const end = s.slice(0, from + length - 1).trimEnd().length
+    edits.push([end, 0, `,${JSON.stringify(more).slice(1, -1)}`])
+    this.put(`assets/refract/models/${as}.json`, edit(file, edits.sort((a, b) => a[0] - b[0])))
   }
 
   /**

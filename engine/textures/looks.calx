@@ -63,7 +63,7 @@ pub struct Run {
 /// What newer blocks look like that no block state of the client is free for: models that displays draw over the
 /// stand-in (`steps.s777_778.coats`).
 pub struct Coats {
-    /// The items the displays show, by their IDs.
+    /// The items the displays show, by their IDs. On 1.8 those whose models carry pictures, and behind them, as many again, what is worn on a head in the place of each.
     pub items: List<i32>
     /// Block states of 26.4.1 that the client gets in place of some stand-ins while the displays are there, because those would stick out from under them.
     pub unders: List<i32>
@@ -72,7 +72,8 @@ pub struct Coats {
     /// And what lies under them (`codeOf` in tools/textures/coats.js): the place in `unders` from 1 on, times 4, or 0 for the stand-in, and `UNSEEN` and `CLOSE`.
     codes: List<List<i32>>
     blocks: List<Coat>
-    /// What makes the place of a model its number: `COAT_BASE`, or 1 for a client that goes by wear, where they start anew with each item.
+    /// What makes the place of a model its number: `COAT_BASE`, or 1 for a client that goes by wear, where they start anew with each item. 0 for 1.8, where a
+    /// number is the place of its item in `items` times 4, plus how often the picture is turned on its side (`steps.s777_778.plates`).
     base: i32
 }
 
@@ -165,7 +166,7 @@ impl Coats {
     /// What model `number` of item `item` is called where a server's own pack is looked through (`textures.theirs`): it counts from `MODEL_BASE`, and
     /// one number is the same for two items that go by wear.
     pub fn key(self, item: usize, number: i32) -> i32 {
-        return COAT_BASE - MODEL_BASE + (if self.base == COAT_BASE { number - COAT_BASE } else { i32.wrap(item) * MOST_USES + number })
+        return COAT_BASE - MODEL_BASE + (if self.base == COAT_BASE { number - COAT_BASE } else if self.base == 0 { number >> 2 } else { i32.wrap(item) * MOST_USES + number })
     }
 
     /// The number of the first model of each block that goes as item `item`. `without` asks for no other: a pickaxe has up to 1,561.
@@ -178,8 +179,12 @@ impl Coats {
         if hidden.is_empty() or self.is_empty() { return self.copy() }
         var past = Set<i32>()
         for n in hidden { if n >= COAT_BASE - MODEL_BASE { past.insert(n) } }
-        // An item's numbers are all in one file, so those of a block are there or are not.
-        let left = self.blocks.filter(|b| not past.contains(self.key(b.item, self.base + b.model)))
+        // An item's numbers are all in one file, so those of a block are there or are not. On 1.8 each of its pictures is in the file of another item.
+        let left = self.blocks.filter(|b| if self.base == 0 {
+            not self.patterns[b.pattern].any(|models| models.any(|n| past.contains(self.key(b.item, b.model + (n >> 3)))))
+        } else {
+            not past.contains(self.key(b.item, self.base + b.model))
+        })
         return Coats { items: self.items.copy(), unders: self.unders.copy(), patterns: self.patterns.copy(), codes: self.codes.copy(), blocks: left, base: self.base }
     }
 
@@ -212,7 +217,7 @@ pub const MOB_IDS: (i32, i32) = (-1342177280, -1073741825)
 
 /// One model of a coat.
 pub struct Model {
-    /// Its number in `custom_model_data`, or how worn the item is.
+    /// Its number in `custom_model_data`, or how worn the item is, or what `Coats.base` says of 1.8.
     pub number: i32
     /// 0 for one that is as bright as the block's own place. One that fills a side of the block is as bright as the place beside it:
     /// 1 to 6 for the one below, above, and to the north, south, west and east.
@@ -629,6 +634,7 @@ fn body(r: mut Reader, names: usize) -> Looks ! WireError {
     }
     var coats = try coats_in(mut r)
     if how == How.Worn { coats.base = 1 }
+    if how == How.Swap { coats.base = 0 }
     var mobs = List<Mob>()
     for _ in 0usize..(try r.count(MOST)) {
         let (kind, look) = (try r.varint(), try r.varint())

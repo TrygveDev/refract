@@ -15,7 +15,7 @@ import types.column.{Column}
 import types.stats
 import types.substitute.{note}
 import types.v119
-import types.tags.{members, restore}
+import types.tags.{pass_by, pass_tags}
 import wire.{MAX_STRING, Position, Reader, Writer}
 import words.component.{Words}
 
@@ -880,27 +880,10 @@ impl Handler<Store> for UpdateTags {
             let keep = kept_registries.contains(registry)
             var w = Writer.new()
             w.string(registry, MAX_STRING)
-            let tags = try ctx.r.count(MAX_LIST)
-            w.varint(i32.wrap(tags))
-            var entries = Writer.new()
-            for _ in 0usize..tags {
-                try ctx.r.copy_string(mut w, MAX_STRING)
-                if registry != "minecraft:game_event" {
-                    try members(registry, ctx.store.down, ctx.store.up, mut ctx.r, mut w, mut entries)
-                    continue
-                }
-                let ids = try ctx.r.count(MAX_LIST)
-                entries.clear()
-                var count = 0
-                for _ in 0usize..ids {
-                    let to = old_game_event(try ctx.r.varint())
-                    if to >= 0 {
-                        entries.varint(to)
-                        count += 1
-                    }
-                }
-                w.varint(count)
-                w.append(entries)
+            if registry == "minecraft:game_event" {
+                try pass_by(mut ctx.r, mut w, old_game_event)
+            } else {
+                try pass_tags(registry, ctx.store.down, ctx.store.up, mut ctx.r, mut w)
             }
             if keep {
                 out.raw(w.into_bytes())
@@ -909,7 +892,6 @@ impl Handler<Store> for UpdateTags {
         }
         ctx.w.varint(registries)
         ctx.w.raw(out.into_bytes())
-        try restore(ctx.lo, mut ctx.w)
     }
 }
 

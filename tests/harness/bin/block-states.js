@@ -16,10 +16,11 @@ const update = packetTable(server, 'play', 'toClient').byName.get('block_change'
 for (const block of registry) {
   for (let id = block.minStateId; id <= block.maxStateId; id++) {
     source.push({ name: block.name, id, props: properties(block, id) })
-    // Set X to the source ID. Its 26 high bits survive both position layouts,
+    // Set X to twice the source ID. Its 26 high bits survive both position layouts,
     // so a missing, duplicate or reordered update cannot pass as another state.
+    // No two touch, since chests that do are told of more than once up to 1.12.2.
     const position = Buffer.alloc(8)
-    position.writeBigUInt64BE((BigInt(id) << 38n) | 20n)
+    position.writeBigUInt64BE((BigInt(id * 2) << 38n) | 20n)
     input.push(framePacket(update, Buffer.concat([position, encodeVarInt(id)])))
   }
 }
@@ -46,7 +47,7 @@ for (const protocol of protocols) {
     if (p.id !== packet || !state || offset + state.size !== p.payload.length) throw new Error('Malformed update for ' + protocol)
     const { name, id } = source[index]
     const x = Number(p.payload.readBigUInt64BE(p.idSize) >> 38n)
-    if (x !== id) throw new Error(`Protocol ${protocol} sent X=${x} for state ${id}`)
+    if (x !== id * 2) throw new Error(`Protocol ${protocol} sent X=${x} for state ${id}`)
     const target = indexById.states.get(state.value)
     const problem = stateProblem(protocol, source[index], target, indexById.names)
     if (problem || !states.has(state.value) || airStates.has(state.value) !== isAir(protocol, source[index])) {

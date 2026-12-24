@@ -32,8 +32,8 @@ This page is about the newest code, on `main`. When the last release, 0.3.0, is 
 | 1.20 to 1.20.1 | 763 | ✅ | ✅ 1.20.1 | 🟩 97 % | 🟩 100 % | 🟩 93 % | 🟩 98 % | 🟩 96 % | 🟩 97 % | 🟩 95 % ▸ | |
 | 1.19.4 | 762 | ✅ | ✅ 1.19.4 | 🟩 97 % | 🟩 100 % | 🟩 93 % | 🟩 98 % | 🟩 96 % | 🟩 97 % | 🟩 95 % ▸ | A sign shows nothing on its back, whatever is written there; an armor trim newer than the game, such as Bolt, isn't on the armor (1.19.4); copper armor looks like leather armor dyed like copper when worn; the player's own copper boots look like iron boots (1.17 to 1.19.4) |
 | 1.19.3 | 761 | ✅ | ✅ 1.19.3 | 🟩 97 % | 🟩 100 % | 🟨 88 % | 🟩 98 % | 🟩 96 % | 🟩 97 % | 🟩 95 % ▸ | With the pack, a newer mob that looks like the real one has no shadow on the ground, and a happy ghast still looks like an older mob (1.9 to 1.19.3); a shelf looks like an open trapdoor of its wood; what is on a shelf hovers before it and turns, as something dropped does; without the pack the smithing table opens as a hopper; a brush at work goes up and down like a tool and raises no dust, and others only hear it |
-| 1.19.1 to 1.19.2 | 760 | ✅ | ✅ 1.19.2 | 🟩 95 % | 🟩 100 % | 🟨 87 % | 🟩 98 % | 🟩 93 % | 🟩 97 % | 🟩 95 % ▸ | On a server in online mode nobody sees their chat until the owner sets `enforce-secure-profile=false`; a worn piglin head looks like a skeleton skull |
-| 1.19 | 759 | ✅ | ✅ 1.19 | 🟩 95 % | 🟩 100 % | 🟨 87 % | 🟩 98 % | 🟩 93 % | 🟩 97 % | 🟩 95 % ▸ | |
+| 1.19.1 to 1.19.2 | 760 | ✅ | ✅ 1.19.2 | 🟩 95 % | 🟩 100 % | 🟨 86 % | 🟩 98 % | 🟩 93 % | 🟩 97 % | 🟩 95 % ▸ | On a server in online mode nobody sees their chat until the owner sets `enforce-secure-profile=false`; a worn piglin head looks like a skeleton skull |
+| 1.19 | 759 | ✅ | ✅ 1.19 | 🟩 95 % | 🟩 100 % | 🟨 86 % | 🟩 98 % | 🟩 93 % | 🟩 97 % | 🟩 95 % ▸ | |
 | 1.18.2 | 758 | ✅ | ✅ 1.18.2 | 🟩 95 % | 🟩 100 % | 🟨 79 % | 🟩 98 % | 🟩 93 % | 🟩 97 % | 🟩 95 % ▸ | The inventory key in a boat with a chest opens the player's own inventory, not the chest, which a click with the sneak key held opens (1.12 to 1.18.2); the game doesn't show a goat horn being blown |
 | 1.18 to 1.18.1 | 757 | ✅ | ✅ 1.18.1 | 🟩 95 % | 🟩 100 % | 🟨 79 % | 🟩 98 % | 🟩 93 % | 🟩 97 % | 🟩 95 % ▸ | |
 | 1.17.1 | 756 | ✅ | ✅ 1.17.1 | 🟩 95 % | 🟩 100 % | 🟨 79 % | 🟩 97 % | 🟩 93 % | 🟩 97 % | 🟩 95 % ▸ | |
@@ -41,30 +41,30 @@ This page is about the newest code, on `main`. When the last release, 0.3.0, is 
 | 1.16.4 to 1.16.5 | 754 | ✅ | ✅ 1.16.5 | 🟩 93 % | 🟩 100 % | 🟨 76 % | 🟩 97 % | 🟨 89 % | 🟩 94 % | 🟩 95 % ▸ | Players see 256 of the world's 384 blocks of height; one quick click is enough to break a candle, which takes the button for a moment on 26.4.1; with the pack the sky has no clouds, and without it they hang right above the sea; a spyglass zooms without showing its rim; a spyglass doesn't zoom for who has turned off "FOV Effects" in the game's options (1.16.2 to 1.16.5); with the pack, the player sinks into powder snow in leather boots too (1.9 to 1.16.5) |
 | 1.16.3 | 753 | ✅ | ✅ 1.16.3 | 🟩 93 % | 🟩 100 % | 🟨 76 % | 🟩 97 % | 🟨 89 % | 🟩 94 % | 🟩 95 % ▸ | |
 | 1.16.2 | 751 | ✅ | ✅ 1.16.2 | 🟩 93 % | 🟩 100 % | 🟨 76 % | 🟩 97 % | 🟨 89 % | 🟩 94 % | 🟩 95 % ▸ | |
-| 1.16.1 | 736 | ✅ | ✅ 1.16.1 | 🟩 92 % | 🟩 100 % | 🟨 76 % | 🟩 97 % | 🟨 88 % | 🟩 94 % | 🟩 95 % ▸ | A newer biome, or one of the server's data packs, has the music, the background noise and the colors of one the game knows |
-| 1.16 | 735 | ✅ | ✅ 1.16 | 🟩 92 % | 🟩 100 % | 🟨 76 % | 🟩 97 % | 🟨 88 % | 🟩 94 % | 🟩 95 % ▸ | |
+| 1.16.1 | 736 | ✅ | ✅ 1.16.1 | 🟩 92 % | 🟩 100 % | 🟨 75 % | 🟩 97 % | 🟨 88 % | 🟩 94 % | 🟩 95 % ▸ | A newer biome, or one of the server's data packs, has the music, the background noise and the colors of one the game knows |
+| 1.16 | 735 | ✅ | ✅ 1.16 | 🟩 92 % | 🟩 100 % | 🟨 75 % | 🟩 97 % | 🟨 88 % | 🟩 94 % | 🟩 95 % ▸ | |
 | 1.15.2 | 578 | ✅ | ✅ 1.15.2 | 🟩 92 % | 🟩 100 % | 🟧 73 % | 🟩 96 % | 🟨 84 % | 🟩 94 % | 🟩 95 % ▸ | Cave vines can't be climbed; netherite armor looks like dark leather armor when worn |
 | 1.15.1 | 575 | ✅ | ✅ 1.15.1 | 🟩 92 % | 🟩 100 % | 🟧 73 % | 🟩 96 % | 🟨 84 % | 🟩 94 % | 🟩 95 % ▸ | |
 | 1.15 | 573 | ✅ | ✅ 1.15 | 🟩 92 % | 🟩 100 % | 🟧 73 % | 🟩 96 % | 🟨 84 % | 🟩 94 % | 🟩 95 % ▸ | |
-| 1.14.4 | 498 | ✅ | ✅ 1.14.4 | 🟩 92 % | 🟩 100 % | 🟧 73 % | 🟩 96 % | 🟨 84 % | 🟩 94 % | 🟩 95 % ▸ | |
-| 1.14.3 | 490 | ✅ | ✅ 1.14.3 | 🟩 92 % | 🟩 100 % | 🟧 73 % | 🟩 96 % | 🟨 84 % | 🟩 94 % | 🟩 95 % ▸ | |
-| 1.14.2 | 485 | ✅ | ✅ 1.14.2 | 🟩 92 % | 🟩 100 % | 🟧 73 % | 🟩 96 % | 🟨 84 % | 🟩 94 % | 🟩 95 % ▸ | |
-| 1.14.1 | 480 | ✅ | ✅ 1.14.1 | 🟩 92 % | 🟩 100 % | 🟧 73 % | 🟩 96 % | 🟨 84 % | 🟩 94 % | 🟩 95 % ▸ | |
-| 1.14 | 477 | ✅ | ✅ 1.14 | 🟩 92 % | 🟩 100 % | 🟧 73 % | 🟩 96 % | 🟨 84 % | 🟩 94 % | 🟩 95 % ▸ | |
-| 1.13.2 | 404 | ✅ | ✅ 1.13.2 | 🟩 95 % | 🟩 99 % | 🟧 69 % | 🟩 96 % | 🟨 81 % | 🟩 92 % | 🟨 83 % ▸ | A horse's copper armor looks like iron armor, and its netherite armor like diamond armor; a lectern opens as its book, and without the pack looms, stonecutters, grindstones and cartography tables open as other windows; with the pack, newer flowers and other small blocks turn into the closest older ones from 16 blocks away (1.9 to 1.13.2); with the pack, a newer block that is smaller than any older one shows no cracks while it is dug (1.9 to 1.13.2); with the pack, the lid of a copper chest stays shut while somebody looks into it (1.9 to 1.13.2); with the pack, a decorated pot shows plain sides, whatever sherds it is made of (1.9 to 1.13.2); a lectern doesn't show the book that lies on it (1.13 to 1.13.2); with the pack, a stack shows a wrong count for a moment when more is put on it (1.9 to 1.13.2); with the pack, a newer full block or food is an older one while the player holds it (1.9 to 1.13.2); scaffolding is a ladder: the player climbs it by walking against it, and slides down from its top unless they sneak; weeping and twisting vines can only be climbed against a wall |
-| 1.13.1 | 401 | ✅ | ✅ 1.13.1 | 🟩 95 % | 🟩 99 % | 🟧 69 % | 🟩 96 % | 🟨 81 % | 🟩 92 % | 🟨 83 % ▸ | |
-| 1.13 | 393 | ✅ | ✅ 1.13 | 🟩 95 % | 🟩 99 % | 🟧 69 % | 🟩 96 % | 🟨 81 % | 🟩 92 % | 🟨 83 % ▸ | |
-| 1.12.2 | 340 | ✅ | ✅ 1.12.2 | 🟩 93 % | 🟩 98 % | 🟧 63 % | 🟩 95 % | 🟨 75 % | 🟩 91 % | 🟨 83 % ▸ | A column of bubbles doesn't lift the player; the game doesn't show a trident being aimed; copper and netherite armor say "Dyed" below their name |
+| 1.14.4 | 498 | ✅ | ✅ 1.14.4 | 🟩 92 % | 🟩 100 % | 🟧 72 % | 🟩 96 % | 🟨 84 % | 🟩 94 % | 🟩 95 % ▸ | |
+| 1.14.3 | 490 | ✅ | ✅ 1.14.3 | 🟩 92 % | 🟩 100 % | 🟧 72 % | 🟩 96 % | 🟨 84 % | 🟩 94 % | 🟩 95 % ▸ | |
+| 1.14.2 | 485 | ✅ | ✅ 1.14.2 | 🟩 92 % | 🟩 100 % | 🟧 72 % | 🟩 96 % | 🟨 84 % | 🟩 94 % | 🟩 95 % ▸ | |
+| 1.14.1 | 480 | ✅ | ✅ 1.14.1 | 🟩 92 % | 🟩 100 % | 🟧 72 % | 🟩 96 % | 🟨 84 % | 🟩 94 % | 🟩 95 % ▸ | |
+| 1.14 | 477 | ✅ | ✅ 1.14 | 🟩 92 % | 🟩 100 % | 🟧 72 % | 🟩 96 % | 🟨 84 % | 🟩 94 % | 🟩 95 % ▸ | |
+| 1.13.2 | 404 | ✅ | ✅ 1.13.2 | 🟩 95 % | 🟩 99 % | 🟧 68 % | 🟩 96 % | 🟨 81 % | 🟩 92 % | 🟨 83 % ▸ | A horse's copper armor looks like iron armor, and its netherite armor like diamond armor; a lectern opens as its book, and without the pack looms, stonecutters, grindstones and cartography tables open as other windows; with the pack, newer flowers and other small blocks turn into the closest older ones from 16 blocks away (1.9 to 1.13.2); with the pack, a newer block that is smaller than any older one shows no cracks while it is dug (1.9 to 1.13.2); with the pack, the lid of a copper chest stays shut while somebody looks into it (1.9 to 1.13.2); with the pack, a decorated pot shows plain sides, whatever sherds it is made of (1.9 to 1.13.2); a lectern doesn't show the book that lies on it (1.13 to 1.13.2); with the pack, a stack shows a wrong count for a moment when more is put on it (1.9 to 1.13.2); with the pack, a newer full block or food is an older one while the player holds it (1.9 to 1.13.2); scaffolding is a ladder: the player climbs it by walking against it, and slides down from its top unless they sneak; weeping and twisting vines can only be climbed against a wall |
+| 1.13.1 | 401 | ✅ | ✅ 1.13.1 | 🟩 95 % | 🟩 99 % | 🟧 68 % | 🟩 96 % | 🟨 81 % | 🟩 92 % | 🟨 83 % ▸ | |
+| 1.13 | 393 | ✅ | ✅ 1.13 | 🟩 95 % | 🟩 99 % | 🟧 68 % | 🟩 96 % | 🟨 81 % | 🟩 92 % | 🟨 83 % ▸ | |
+| 1.12.2 | 340 | ✅ | ✅ 1.12.2 | 🟩 93 % | 🟩 98 % | 🟧 63 % | 🟩 95 % | 🟨 75 % | 🟩 91 % | 🟨 83 % ▸ | A column of bubbles doesn't lift the player; chests that stand side by side are shown as chests and trapped chests in turn, and the player can't put one down beside a double one that looks the same; the game doesn't show a trident being aimed; copper and netherite armor say "Dyed" below their name |
 | 1.12.1 | 338 | ✅ | ✅ 1.12.1 | 🟩 93 % | 🟩 98 % | 🟧 63 % | 🟩 95 % | 🟨 75 % | 🟩 91 % | 🟨 83 % ▸ | |
 | 1.12 | 335 | ✅ | ✅ 1.12 | 🟩 93 % | 🟩 98 % | 🟧 63 % | 🟩 95 % | 🟨 75 % | 🟩 91 % | 🟨 83 % ▸ | |
-| 1.11.1 to 1.11.2 | 316 | ✅ | ✅ 1.11.2 | 🟩 93 % | 🟩 98 % | 🟧 62 % | 🟩 95 % | 🟨 75 % | 🟩 91 % | 🟨 83 % ▸ | There is no recipe book |
-| 1.11 | 315 | ✅ | ✅ 1.11 | 🟩 93 % | 🟩 98 % | 🟧 62 % | 🟩 95 % | 🟨 75 % | 🟩 91 % | 🟨 83 % ▸ | |
+| 1.11.1 to 1.11.2 | 316 | ✅ | ✅ 1.11.2 | 🟩 93 % | 🟩 98 % | 🟧 61 % | 🟩 95 % | 🟨 75 % | 🟩 91 % | 🟨 83 % ▸ | There is no recipe book |
+| 1.11 | 315 | ✅ | ✅ 1.11 | 🟩 93 % | 🟩 98 % | 🟧 61 % | 🟩 95 % | 🟨 75 % | 🟩 91 % | 🟨 83 % ▸ | |
 | 1.10 to 1.10.2 | 210 | ✅ | ✅ 1.10.2 | 🟩 93 % | 🟩 98 % | 🟧 58 % | 🟩 95 % | 🟧 74 % | 🟩 90 % | 🟨 75 % ▸ | A shulker box opens as a chest |
-| 1.9.3 to 1.9.4 | 110 | ✅ | ✅ 1.9.4 | 🟩 93 % | 🟩 98 % | 🟧 57 % | 🟩 95 % | 🟧 74 % | 🟩 90 % | 🟨 75 % ▸ | |
-| 1.9.2 | 109 | ✅ | ✅ 1.9.2 | 🟩 93 % | 🟩 98 % | 🟧 57 % | 🟩 95 % | 🟧 74 % | 🟩 90 % | 🟨 75 % ▸ | |
-| 1.9.1 | 108 | ✅ | ✅ 1.9.1 | 🟩 93 % | 🟩 98 % | 🟧 57 % | 🟩 95 % | 🟧 74 % | 🟩 90 % | 🟨 75 % ▸ | |
-| 1.9 | 107 | ✅ | ✅ 1.9 | 🟩 93 % | 🟩 98 % | 🟧 57 % | 🟩 95 % | 🟧 74 % | 🟩 90 % | 🟨 75 % ▸ | |
-| 1.8 to 1.8.9 | 47 | ✅ | ✅ 1.8.9 | 🟥 31 % | 🟥 32 % | 🟥 43 % | 🟩 95 % | 🟧 70 % | 🟨 89 % | 🟥 45 % ▸ | The pack is off until the player turns it on; there is no off hand and no attack cooldown to see; the player's own netherite armor looks like diamond armor; powder snow can be stood on; a mount shows one rider, and elytra can't be steered |
+| 1.9.3 to 1.9.4 | 110 | ✅ | ✅ 1.9.4 | 🟩 93 % | 🟩 98 % | 🟧 56 % | 🟩 95 % | 🟧 74 % | 🟩 90 % | 🟨 75 % ▸ | |
+| 1.9.2 | 109 | ✅ | ✅ 1.9.2 | 🟩 93 % | 🟩 98 % | 🟧 56 % | 🟩 95 % | 🟧 74 % | 🟩 90 % | 🟨 75 % ▸ | |
+| 1.9.1 | 108 | ✅ | ✅ 1.9.1 | 🟩 93 % | 🟩 98 % | 🟧 56 % | 🟩 95 % | 🟧 74 % | 🟩 90 % | 🟨 75 % ▸ | |
+| 1.9 | 107 | ✅ | ✅ 1.9 | 🟩 93 % | 🟩 98 % | 🟧 56 % | 🟩 95 % | 🟧 74 % | 🟩 90 % | 🟨 75 % ▸ | |
+| 1.8 to 1.8.9 | 47 | ✅ | ✅ 1.8.9 | 🟥 31 % | 🟥 32 % | 🟥 43 % | 🟩 95 % | 🟧 70 % | 🟨 89 % | 🟥 45 % ▸ | The pack is off until the player turns it on; with the pack, whole newer blocks turn into the closest older one some nine blocks away, and the others always are it; with the pack, who wears one of 100 older blocks on the head sees a flat picture beside themselves from outside; there is no off hand and no attack cooldown to see; the player's own netherite armor looks like diamond armor; powder snow can be stood on; a mount shows one rider, and elytra can't be steered |
 
 Versions in one row speak the same protocol. The last column adds up: a player on 1.12.2 has what stands in that row and in every row above it, but for what names
 other versions. 26.4 and 26.4.1 have all of it.
@@ -144,11 +144,14 @@ has seen every one of them there. What was played is in the two columns behind t
 | Scaffolding is a ladder: the player climbs it by walking against it, and slides down from its top unless they sneak | 1.8 to 1.13.2 | measured |
 | Weeping and twisting vines can only be climbed against a wall | 1.8 to 1.13.2 | measured |
 | A column of bubbles doesn't lift the player | 1.8 to 1.12.2 | measured |
+| Chests that stand side by side are shown as chests and trapped chests in turn, and the player can't put one down beside a double one that looks the same | 1.8 to 1.12.2 | measured |
 | The game doesn't show a trident being aimed | 1.8 to 1.12.2 | read in code |
 | Copper and netherite armor say "Dyed" below their name | 1.8 to 1.12.2 | read in code |
 | There is no recipe book | 1.8 to 1.11.2 | its own game |
 | A shulker box opens as a chest | 1.8 to 1.10.2 | measured |
 | The pack is off until the player turns it on | 1.8 to 1.8.9 | measured |
+| With the pack, whole newer blocks turn into the closest older one some nine blocks away, and the others always are it | 1.8 to 1.8.9 | measured |
+| With the pack, who wears one of 100 older blocks on the head sees a flat picture beside themselves from outside | 1.8 to 1.8.9 | measured |
 | There is no off hand and no attack cooldown to see | 1.8 to 1.8.9 | its own game |
 | The player's own netherite armor looks like diamond armor | 1.8 to 1.8.9 | measured |
 | Powder snow can be stood on | 1.8 to 1.8.9 | measured |

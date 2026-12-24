@@ -66,8 +66,9 @@ export default {
   timeoutMs: 90000,
   async run (ctx) {
     const { server, client, protocol } = ctx
-    const { coats, looks, real, wears } = shownOn(protocol)
-    if (!ctx.options.packs || !coats.length) return 'skipped'
+    const { coats, looks, real, wears, carriers } = shownOn(protocol)
+    // On 1.8 it is whole-blocks.js.
+    if (!ctx.options.packs || !coats.length || carriers.length) return 'skipped'
     const own = below(protocol)
     // Before 1.13 the tables have an item's number and its damage as one.
     const goesAs = wears.map(id => below(protocol, 'item')[id]).map(id => protocol < 393 ? id >> 4 : id)

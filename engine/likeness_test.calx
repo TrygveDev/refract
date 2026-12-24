@@ -483,6 +483,26 @@ fn a_step_moves_the_carrier_alone_and_swings_the_legs() {
     }
 }
 
+@test
+fn one_that_is_put_somewhere_looks_where_that_says() {
+    for angle in [0.0f32, 60.0] {
+        var c = joined(765, 8usize)
+        _ = c.spawns(GOLEM, 0.0)
+        _ = c.is_told(GOLEM, 0, "", 0)
+        _ = c.waits(20)
+        var w = Writer.new()
+        w.varint(GOLEM)
+        w.varint(0)
+        for v in [0.0, 64.0, 0.0] { w.f64(v) }
+        for v in [0.0f32, 0.0, angle] { w.f32(v) }
+        w.bool(true)
+        var all = c.gets("sync_entity_position", w)
+        all.extend(c.waits(6))
+        // The server says no more of its head.
+        assert((count(all, "entity_metadata") > 0usize) == (angle != 0.0), "{angle}")
+    }
+}
+
 // Where a display was told to be, and how what it shows is turned.
 fn posed(body: List<u8>) -> List<f32> {
     var r = Reader.new(body.copy())
