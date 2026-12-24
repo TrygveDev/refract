@@ -19,7 +19,7 @@ import { entityHeight, entityId, itemId, items, rarity } from './data.js'
 import { factsOf } from './facts.js'
 import { FACTS, facts } from './facts/all.mjs'
 import { VERSION, clientFile, fetchJar, locate } from './jar.js'
-import { clear, engine, hashOf, keep, kept, keyOf, sources, tables } from './kept.js'
+import { clear, engine, keep, kept, keyOf, sources, tables } from './kept.js'
 import { Lanes } from './lanes.js'
 import { above, below } from './mappings.js'
 import { FLAT } from './old.js'
@@ -228,7 +228,6 @@ async function main () {
   if (!asked) fs.writeFileSync(PAGE, report(there.filter(p => p.chosen).map(p => ({ versions: spoken(p.protocols, p.version, options['minecraft-data']), chosen: p.chosen }))))
   if (!asked) fs.writeFileSync(AIMS, listed(aims(factsOf(FACTS, VERSION, newest), new Set(there.flatMap(p => p.chosen?.shown ?? []).filter(s => s.aimed).map(s => s.block.name)))))
   if (!asked) fs.writeFileSync(MADE, `{
-  "inputs": ${JSON.stringify(hashOf(JSON.stringify(started)))},
   "version": ${JSON.stringify(VERSION)},
   "fetched": ${JSON.stringify({ parts: parts.length, bytes: parts.reduce((n, p) => n + p.to - p.from, 0), files: files.length, used: files.reduce((n, f) => n + f.packed, 0) })},
   "pieces": ${JSON.stringify(done.pieces)},
