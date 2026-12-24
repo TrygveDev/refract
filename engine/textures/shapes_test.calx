@@ -26,10 +26,10 @@ impl Written {
         return self.count
     }
 
-    fn text(mut self, t: str) -> usize {
+    fn text(mut self, t: String) -> usize {
         var w = Writer.new()
         w.u16(u16.wrap(t.len()))
-        w.raw(String(t).to_bytes())
+        w.raw(t.to_bytes())
         return self.constant(1, w.into_bytes())
     }
 
@@ -40,7 +40,7 @@ impl Written {
         return self.constant(tag, w.into_bytes())
     }
 
-    fn class(mut self, name: str) -> usize {
+    fn class(mut self, name: String) -> usize {
         let at = self.text(name)
         return self.constant(7, [u8.wrap(at >> 8), u8.wrap(at)])
     }
@@ -51,8 +51,8 @@ impl Written {
         self.code.u16(u16.wrap(what))
     }
 
-    fn call(mut self, code: u8, owner: str, name: str, descriptor: str) {
-        let of = self.class("{GEOM}{owner}"[..])
+    fn call(mut self, code: u8, owner: String, name: String, descriptor: String) {
+        let of = self.class("{GEOM}{owner}")
         let named = self.text(name)
         let told = self.text(descriptor)
         let both = self.pair(12, named, told)
@@ -67,26 +67,26 @@ impl Written {
         self.op(19, at)
     }
 
-    fn word(mut self, t: str) {
+    fn word(mut self, t: String) {
         let at = self.text(t)
         let whole = self.constant(8, [u8.wrap(at >> 8), u8.wrap(at)])
         self.op(19, whole)
     }
 
     // A part with one box, on what the code has put in front of it.
-    fn part(mut self, name: str, u: u8, v: u8, box: [f32; 6], at: [f32; 3]) {
+    fn part(mut self, name: String, u: u8, v: u8, box: [f32; 6], at: [f32; 3]) {
         self.word(name)
-        self.call(184, "builders/CubeListBuilder", "create", "(){PILE}"[..])
+        self.call(184, "builders/CubeListBuilder", "create", "(){PILE}")
         for n in [u, v] {
             self.code.u8(16)
             self.code.u8(n)
         }
-        self.call(182, "builders/CubeListBuilder", "texOffs", "(II){PILE}"[..])
+        self.call(182, "builders/CubeListBuilder", "texOffs", "(II){PILE}")
         for n in box { self.number(n) }
-        self.call(182, "builders/CubeListBuilder", "addBox", "(FFFFFF){PILE}"[..])
+        self.call(182, "builders/CubeListBuilder", "addBox", "(FFFFFF){PILE}")
         for n in at { self.number(n) }
-        self.call(184, "PartPose", "offset", "(FFF){POSE}"[..])
-        self.call(182, "builders/PartDefinition", "addOrReplaceChild", "(Ljava/lang/String;{PILE}{POSE}){PART}"[..])
+        self.call(184, "PartPose", "offset", "(FFF){POSE}")
+        self.call(182, "builders/PartDefinition", "addOrReplaceChild", "(Ljava/lang/String;{PILE}{POSE}){PART}")
     }
 
     fn into_class(own self) -> List<u8> {
@@ -112,15 +112,15 @@ impl Written {
 }
 
 // A body with a leg on it.
-fn a_mob(also: str) -> List<u8> {
+fn a_mob(also: String) -> List<u8> {
     var c = Written { constants: Writer.new(), code: Writer.new() }
-    let mesh = c.class("{GEOM}builders/MeshDefinition"[..])
+    let mesh = c.class("{GEOM}builders/MeshDefinition")
     c.op(187, mesh)
     c.code.u8(89)
     c.call(183, "builders/MeshDefinition", "<init>", "()V")
     c.code.u8(75)
     c.code.u8(42)
-    c.call(182, "builders/MeshDefinition", "getRoot", "(){PART}"[..])
+    c.call(182, "builders/MeshDefinition", "getRoot", "(){PART}")
     c.part("body", 4, 8, [-2.0, -3.0, -1.0, 4.0, 6.0, 2.0], [0.0, 12.0, 0.5])
     c.part("leg", 20, 0, [-1.0, 0.0, -1.0, 2.0, 9.0, 2.0], [1.0, 3.0, 0.0])
     c.code.u8(87)
@@ -130,7 +130,7 @@ fn a_mob(also: str) -> List<u8> {
     }
     c.code.u8(42)
     c.code.raw([16, 64, 16, 32])
-    c.call(184, "builders/LayerDefinition", "create", "({MESH}II)L;"[..])
+    c.call(184, "builders/LayerDefinition", "create", "({MESH}II)L;")
     c.code.u8(176)
     return c.into_class()
 }
