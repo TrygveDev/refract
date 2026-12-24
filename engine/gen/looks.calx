@@ -14,7 +14,7 @@ pub const LOOKS: [u8; 555801] = embed("looks.bin")
 /// which is squeezed and has something inside, 4 a mount, which wears a saddle or a harness, 5 a piglin, 6 one that shoots with a crossbow and 7 an allay, which hold something. Behind that how far its legs come for a block, and in a tick at most. And if which look it has is an entry of one of
 /// the server's registries: the registry, and what the looks 0, 1 and so on are called there.
 pub const MOB_DATA: [(str, u8, i32, u8, u8, (u8, u8), str); 51] = [
-    ("copper_golem", 16, 0, 0, 0, (4, 1), ""),
+    ("copper_golem", 16, 0, 0, 8, (4, 1), ""),
     ("bogged", 16, 0, 0, 1, (4, 1), ""),
     ("parched", 0, 0, 0, 1, (4, 1), ""),
     ("frostbite", 0, 0, 16, 2, (4, 1), ""),

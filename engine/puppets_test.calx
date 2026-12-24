@@ -1,12 +1,12 @@
 /// Mobs on armor stands (`puppets`), as a game shows them that moves a stand over three ticks and turns its head at once.
 module puppets_test
 
-import likeness_test.{ARMOR, Client, GOLEM, OLDER, SADDLE, id_of, joined, one_entry_of, ridden_by, walking, wearing}
+import likeness_test.{ARMOR, Client, GOLEM, OLDER, SADDLE, id_of, joined, one_entry_of, posed, ridden_by, walking, wearing}
 import puppets.{BESIDE, SHOULDER}
 import std.java.math.{cos, sin}
-import textures.bones.{SMALL_JOINT}
+import textures.bones.{SMALL_JOINT, Vec}
 import textures.walks.{Walk}
-import turning.{PI, way}
+import turning.{PI, after, around, turned, way}
 import types.lpvec
 import wire.{Reader, Writer, angle_to_degrees}
 
@@ -447,6 +447,58 @@ fn a_baby_holds_a_whole_sword() ! Error {
     }
     let its = g.stands()
     assert(its.len() == 4 and not its[3].small and its[3].holds == [SWORD, 0] and is_at(in_hand(its[3]), [0.0, 65.4 - 0.28125, 0.0625], 0.001), "{in_hand(its[3])}")
+}
+
+// Where a display has what a golem carries, from its feet, and where a stand has it.
+fn carried_by_display(client: i32) -> [f64; 3] ! Error {
+    var c = joined(client, 8usize)
+    _ = c.spawns(GOLEM, 0.0)
+    let shown = c.is_told(GOLEM, 0, "", 3)
+    // Its head, two arms and what it has in its hand.
+    assert(shown.filter(|p| p.0 == "spawn_entity").len() == (if client < 764 { 5 } else { 4 }), "{client} {shown.len()}")
+    let all = c.gets("entity_equipment", in_hands(SWORD, 0))
+    // Its stand-in holds nothing.
+    assert(all[0].1 == in_hands(0, 0).into_bytes(), "{client}")
+    var r = Reader.new(all[1].1.copy())
+    let id = try r.varint()
+    assert(all[1].0 == "entity_metadata" and (try r.u8()) == 23 and (try r.varint()) == 7 and (try r.varint()) == 1 and (try r.varint()) == SWORD, "{client}")
+    for (name, body) in all[2..] {
+        var its = Reader.new(body.copy())
+        if name != "entity_metadata" or (try its.varint()) != id { continue }
+        let p = posed(body)
+        return [f64(p[0]), f64(p[1]), f64(p[2])]
+    }
+    panic("{client}: it goes nowhere")
+}
+
+fn carried_by_stand(client: i32) -> [f64; 3] ! Error {
+    var (c, g) = (joined(client, 8usize), Game.new())
+    try g.takes(c.spawns(GOLEM, 0.0))
+    try g.takes(c.is_told(GOLEM, 0, "", 3))
+    try g.takes(c.gets("entity_equipment", in_hands(SWORD, 0)))
+    // The stand goes there over three ticks.
+    for _ in 0..8 {
+        g.ticks()
+        try g.takes(c.waits(1))
+    }
+    let its = g.stands()
+    assert(its.len() == 4 and its[3].holds == [SWORD, 0] and g.things[GOLEM].holds == [0, 0], "{client}")
+    // Up and to the left are the other way around for a stand's arm.
+    let (turn, from) = (its[3].arms[0].map(|a| a * PI / 180.0), shoulder(its[3], false))
+    let at = turned(after(around(2, -turn[2]), after(around(1, -turn[1]), around(0, turn[0]))), Vec { x: -0.0625, y: -0.625, z: 0.125 })
+    return [from[0] + at.x, from[1] + at.y - 64.0, from[2] + at.z]
+}
+
+@test
+fn a_golem_carries_a_thing_before_it() ! Error {
+    let wanted = try carried_by_display(766)
+    // Its shoulders are over its middle here, 1.4 blocks up, and it holds its arms half up.
+    assert(wanted[0].abs() < 0.15 and wanted[1] > 0.95 and wanted[1] < 1.1 and wanted[2] > 0.45 and wanted[2] < 0.6, "{wanted}")
+    for client in [762, 764, 769, 772] { assert(is_at(try carried_by_display(client), wanted, 0.001), "{client}") }
+    for client in OLDER {
+        let at = try carried_by_stand(client)
+        assert(is_at(at, wanted, 0.01), "{client} {at} for {wanted}")
+    }
 }
 
 @test

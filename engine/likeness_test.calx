@@ -94,6 +94,8 @@ fn looks_of(protocol: i32) -> List<Mob> {
     for (name, shape, number) in [("piglin", 1usize, 80), ("pillager", 1usize, 84), ("allay", 0usize, 88)] {
         looks.push(Mob { kind: kind_of(name), look: 0, shadow: 0.5, high: 1.95, layers: [Layer { shape: shape, shines: false, number: MOB_BASE + number }] })
     }
+    // This golem has arms.
+    looks.push(Mob { kind: kind_of("copper_golem"), look: 3, shadow: 0.5, high: 0.98, layers: [Layer { shape: 1, shines: false, number: MOB_BASE + 92 }] })
     looks.push(Mob { kind: kind_of("piglin"), look: 0, baby: true, shadow: 0.25, high: 0.98, layers: [Layer { shape: 1, shines: false, number: MOB_BASE + 80 }] })
     // One of twelve displays, and a cube with another in it or with what it has inside.
     var twelve = List<Layer>()
@@ -276,7 +278,7 @@ fn a_mob_that_weathers_gets_its_other_look() {
     // Two layers of three parts for the three it had.
     assert(count(all, "entity_destroy") == 1usize and count(all, "spawn_entity") == 6usize)
     // One nobody has a picture of looks like the first.
-    assert(count(c.is_told(GOLEM, 0, "", 3), "spawn_entity") == 3usize)
+    assert(count(c.is_told(GOLEM, 0, "", 4), "spawn_entity") == 3usize)
 }
 
 @test
@@ -540,7 +542,7 @@ fn one_that_is_put_somewhere_looks_where_that_says() {
 }
 
 // Where a display was told to be, and how what it shows is turned.
-fn posed(body: List<u8>) -> List<f32> {
+pub fn posed(body: List<u8>) -> List<f32> {
     var r = Reader.new(body.copy())
     _ = r.varint()!
     // When it starts and how long it takes, each with its place and its kind before it.
