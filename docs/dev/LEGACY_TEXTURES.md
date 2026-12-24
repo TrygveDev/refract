@@ -200,7 +200,7 @@ would put them on, and so do the two swords whose wear is full.
 | | What Refract does about it |
 |---|---|
 | **The stand-in may not stick out.** A display can't hide what is beside it | Only a block that covers its stand-in gets one: stairs on stairs, a wall on a wall, a lantern on a torch. `coats.js` compares them dot for dot, in every state. On 1.9 to 1.21.8 the rest [get something else under them](#something-else-under-a-coat) |
-| **What has holes** lets the stand-in through | Up to a third of the stand-in's dots may show that way: a little oak in the windows of a cherry door, the leaves of an oak behind those of an azalea. That is nearer to the block than a door of the wrong wood. The same lets a torch's flame show on top of a lantern up to 1.13.2, and an end rod's foot under a lightning rod up to 1.16.5. Fire gets none, as its holes move and are never those of the old fire. A campfire's are, picture by picture |
+| **What has holes** lets the stand-in through | Up to a third of the stand-in's dots may show that way: a little oak in the windows of a cherry door, the leaves of an oak behind those of an azalea. Not so where the colors have nothing in common: a pale oak sapling was gray with green in it (*seen* in 1.9.4 and 1.12.2, run 51660945701), and has a sapling that isn't drawn under it now. That is nearer to the block than a door of the wrong wood. The same lets a torch's flame show on top of a lantern up to 1.13.2, and an end rod's foot under a lightning rod up to 1.16.5. Fire gets none, as its holes move and are never those of the old fire. A campfire's are, picture by picture |
 | **A stand-in that lies another way** in some states, as a button on the floor does up to 1.12.2 | They get something else under them on 1.9 to 1.21.8. Where nothing fits those states go without, if they are at most half of them. BLOCK_LOOKS names the blocks, and they don't count as shown |
 | **A stand-in that the game moves.** Flowers and grass are drawn up to a quarter of a block off their place, by where in the world it is (`moved` in the facts), and a coat stands still | No coat over those, or the poppy stands beside the eyeblossom that goes as it. On 1.9 to 1.21.8 they get something else under them too |
 | **Two faces in one place flicker** | A coat is a five-thousandth of a block larger on each side, which is too little to hide the frame around the block or the cracks in it. Beyond the player's reach a game can't tell so little apart, and the whole coat moves up to a two-hundredth of a block toward the player: nine distances, the farther off the more. One that is there stays as it is while that is enough and at most two distances too much, so a player who runs past doesn't move it at each of them |
@@ -289,6 +289,8 @@ Because there are so few, some rules are other than on 1.13 and newer:
 - **Stone that lies on its side stands up.** Basalt, deepslate and their like take one line and not three. They are the same on every side but
   two, and hardly anyone lays them down. A trunk keeps all three or gets none, because its rings would be on the wrong side.
 - **What has a stand-in of its own kind waits**: a jungle button that shows as another button, a flower that shows as a flower. So does what fits badly.
+- **Then two change places where both together do better for it.** Who waits finds the lines that fit best taken. A cherry sapling lay on a row of
+  carrots, aimed at like one, and an eyeblossom on a sapling. Cherry leaves lay on a stone brick, which takes many times as long to dig as leaves.
 
 **What grows in water stays water.** Before 1.13 a block can't be a plant and water at once. Seagrass and kelp on a spare line would be holes of
 air in the sea, so they go as the water they stand in. Corals are too much of a reef to be left out, and go as flowers in such a hole. A coral fan has its own look there.
@@ -410,6 +412,12 @@ sword (`STACKS`), some 120 to 150 as each.
 Up to 1.21.3 a stand-in has one look, whatever state the item is in: a recovery compass points one way, and a
 bundle doesn't show whether there is something in it. From 1.21.4 the pack has the newest game's own item
 definitions, which say what changes the look.
+
+**A spear has two pictures**, a thick one for a slot and a long, thin one for the hand, and those games have one model for both. So ours has both in it, across from each other (`SPEAR` in `shapes.js`), and what a game
+does to a model in each place hides one of them. In a slot, in a frame and on the ground the spear is looked at from its tip and pressed next to flat, and the picture for the slot is made four times as large. In
+the hand that one is pressed together instead, and lies inside the head. The newest game also lifts the arm that holds a spear, by 26 degrees more than with a sword, and older ones don't: there the
+spear is turned by as much, up to 1.21.10. While somebody charges with one, the arm of 1.21.2 to 1.21.10 is that of a raised shield, and from 1.21.4 on the spear has a model for that too, which points along
+the look (`HOLDS` in `files.js`). On 1.21.2 and 1.21.3 it stands upright then.
 
 **A stack of an item that wears out.** Most missing items stack, and 1.9 to 1.13.2 only tell items apart that wear out
 and so don't stack themselves. What these games do with such a stack was tried in Mojang's own 1.12.2 and 1.13.2 on 22 December 2026

@@ -13,6 +13,7 @@ import { dressWorn, restsFor, staysFor } from './items.js'
 import { MAPPINGS, sources } from './kept.js'
 import { below } from './mappings.js'
 import { SPEAR } from './shapes.js'
+import { shownOn } from './shown.js'
 import { clouds, faults } from './verify.js'
 import { lackedWorn, runs } from './version.js'
 import { wornModel } from './worn.js'
@@ -331,10 +332,12 @@ test('a spear is held upright in a game that does not lift the arm for it, and h
     ;[z, x] = turn([z, x], inward * Math.PI / 180)
     near([x / 1000, y / 1000, z / 100], [0, 0, -1], `charging, ${hand}`)
   }
+  // No game takes a model that reaches farther.
+  assert.ok(SPEAR.elements.every(e => [...e.from, ...e.to].every(n => n >= -16 && n <= 32)))
   // In a slot that for the slot fills it, and what else there is of the spear is a line.
   const slot = others.pop()
-  near(placed(SPEAR.display.gui, slot.from), [-8, 8, 0.2], 'slot')
-  near(placed(SPEAR.display.gui, slot.to), [8, -8, 0.2], 'slot')
+  near(placed(SPEAR.display.gui, slot.from).slice(0, 2), [-8, 8], 'slot')
+  near(placed(SPEAR.display.gui, slot.to).slice(0, 2), [8, -8], 'slot')
   assert.ok(others.every(e => e.from[0] === e.to[0]))
   assert.equal(slot.from[1], slot.to[1])
   // In the hand it is thinner than the spear and doesn't show beside the head.
@@ -385,6 +388,21 @@ test('what a player waits for looks another way once it is there, on every versi
     // These two become another block.
     assert.ok(seen('torchflower', () => true).isDisjointFrom(seen('torchflower_crop', () => true)), `torchflower on ${protocol}`)
     assert.ok(seen('lava_cauldron', () => true).isDisjointFrom(seen('cauldron', () => true)), `lava in a cauldron on ${protocol}`)
+  }
+})
+
+test('before 1.13 a sapling is aimed at like a sapling', () => {
+  for (const protocol of [110, 210, 315, 340]) {
+    const [down, on] = [below(protocol), new Map(shownOn(protocol).looks)]
+    for (const [id] of states(blocks.get('cherry_sapling'))) assert.equal(down[on.get(id) ?? id] >> 4, 6, `protocol ${protocol}`)
+  }
+})
+
+test('no green shows between the gray leaves of a pale oak sapling', () => {
+  for (const protocol of [110, 210, 315, 340]) {
+    const { looks, under } = shownOn(protocol)
+    const on = new Map([...looks, ...under])
+    for (const [id] of states(blocks.get('pale_oak_sapling'))) assert.ok(on.has(id), `protocol ${protocol}`)
   }
 })
 

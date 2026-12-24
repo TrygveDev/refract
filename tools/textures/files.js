@@ -105,8 +105,8 @@ export const SPEARS = 774
 const LIFTED = 26
 const SPEAR = 'item/spear_in_hand'
 
-/** The model of a spear in shapes.js, and what turns and shrinks it to the picture for the hand as the newest client has it. */
-export const HELD = { model: 'refract:item/spear', turn: 45, scale: [16 / 40, 16 / 40, 1 / 4.4] }
+/** The model of a spear in shapes.js, and what turns and shrinks it to the picture for the hand as the newest client has it. Its tip and its end are as far out as a model may reach. */
+export const HELD = { model: 'refract:item/spear', turn: 45, scale: [0.48, 0.48, 1 / 4.4] }
 
 /**
  * How somebody else holds a spear they charge with, in the arm of a game that holds up a shield (`charges` in engine/steps/s773_774/clientbound.calx), so that it is where
