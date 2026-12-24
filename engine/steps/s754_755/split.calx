@@ -6,8 +6,8 @@
 module steps.s754_755.split
 
 import step.{Ctx, Handler}
-import steps.s754_755.store.{MAX_PINGS, Store}
-import wire.{Writer}
+import steps.s754_755.store.{MAX_PINGS, Store, TITLE_TIMES}
+import wire.{MAX_STRING, Writer}
 
 // `ClientboundSetTitlesPacket$Type`, 1.16.5 jar.
 const TITLE: i32 = 0
@@ -15,7 +15,6 @@ const SUBTITLE: i32 = 1
 const ACTION_BAR: i32 = 2
 const TIMES: i32 = 3
 const CLEAR: i32 = 4
-const RESET: i32 = 5
 
 // `ClientboundSetBorderPacket$Type`, 1.16.5 jar.
 const SET_SIZE: i32 = 0
@@ -65,26 +64,49 @@ impl Handler<Store> for ActionBar {
     }
 }
 
-/// `set_title_time` (vanilla `set_titles_animation`): fade in, stay, fade out.
+/// `set_title_time` (vanilla `set_titles_animation`): fade in, stay, fade out. One below 0 leaves the one before (`Gui.setTimes`, 1.17 client).
 pub struct TitleTimes {}
 
 impl Handler<Store> for TitleTimes {
     fn run(ctx: mut Ctx<Store>) ! Error {
+        let start = ctx.r.mark()
+        let (comes, stays, goes) = ctx.store.title
+        let over = |said: i32, before: i32| if said < 0 { before } else { said }
+        ctx.store.title = (over(try ctx.r.i32(), comes), over(try ctx.r.i32(), stays), over(try ctx.r.i32(), goes))
+        ctx.r.seek(start)
         with_action(mut ctx, "title", TIMES)
     }
 }
 
-/// `clear_titles`: whether to reset the times too. 1.16.5's `CLEAR` hides the title, `RESET`
-/// also forgets its times (`Gui.setTitles`, 1.16.5 client), what 1.17's flag chooses
+/// Tells the client the times of the titles to come.
+pub fn title_times(ctx: mut Ctx<Store>) {
+    let (comes, stays, goes) = ctx.store.title
+    var w = Writer.new()
+    w.varint(TIMES)
+    for ticks in [comes, stays, goes] { w.i32(ticks) }
+    ctx.to_client("title", w)
+}
+
+/// `clear_titles`: the title and the subtitle go, and with the flag their times are the usual ones again
 /// (`ClientPacketListener.handleTitlesClear`, 1.17 client).
+///
+/// Every older game takes `CLEAR` for times as well, all of them 0, as it reads none from that packet and goes by what stands
+/// there (`ClientPacketListener.handleSetTitles`, 1.8.9 to 1.16.5 jars). No title after it would show until the server sends times again. The subtitle
+/// stays and comes back below the next title. Up to 1.13.2 `RESET` shows it at once, for as long as a title. So the subtitle
+/// goes first, and the times come after it.
 pub struct ClearTitles {}
 
 impl Handler<Store> for ClearTitles {
     fn run(ctx: mut Ctx<Store>) ! Error {
-        let reset = try ctx.r.bool()
+        if try ctx.r.bool() { ctx.store.title = TITLE_TIMES }
+        var empty = Writer.new()
+        empty.varint(SUBTITLE)
+        empty.string("\{\"text\":\"\"\}", MAX_STRING)
+        ctx.to_client("title", empty)
         var w = Writer.new()
-        w.varint(if reset { RESET } else { CLEAR })
+        w.varint(CLEAR)
         ctx.to_client("title", w)
+        title_times(mut ctx)
     }
 }
 

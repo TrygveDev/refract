@@ -20,16 +20,24 @@ Take an entry out in the pull request that fixes it, and add what you find. What
 
 What somebody saw who looked at whole evenings in Mojang's own games, worst first, is in [EVENINGS](EVENINGS.md).
 
+### Before the next release
+
+- **With the pack, a player of 1.8 can't build where the stands of a newer whole block have their feet**, which is the free place in front of each side that can be seen, also when the block they
+  click there is an older one. No release has this yet (0.3.0 is older than those stands), and none is to go out with it: it is mended, or the stands are switched off. *Seen* in Mojang's own 1.8.9 (scene
+  `beside-newer-blocks.json`, run 51670824721: 5 of 6 places refused). Torches, doors and signs go down. The likely reason: the game itself refuses a solid block where a living thing is, also one without a size,
+  and then says only that the item was used in the air. Ways out, none tried:
+  - A stand exactly on the edge of a place shouldn't be in the way. On the higher edge it takes its light from the next place, so the pictures would have to lie otherwise in their items (`tools/textures/plates.js`).
+  - Refract works out which block was meant from where the player looks. For that it has to know the older blocks around them too.
+  - The stands go away only within the player's reach, and only while they hold a block. The newer blocks there are stand-ins for as long.
+
+  To switch the stands off: `if most == 0 or self.unwanted or how == How.Swap { return }` in `Laid.dress` (`engine/steps/s777_778/laid.calx`), which is what `newer_textures_displays = 0` does. The 101 whole blocks are
+  stand-ins on 1.8 again then, and the pages that count them have to say so. Start: `engine/steps/s777_778/plates.calx`.
+
 ### Textures
 
 - **1.8 shows 206 of the 948 newer blocks as themselves**: 60 on states to spare, 45 such as banners and heads by the data beside them, and 101 whole blocks, near the player, by
   [armor stands that hold up a picture for each side](LEGACY_TEXTURES.md#whole-blocks-on-18). None of those states is left that anything newer could use ([why](LEGACY_TEXTURES.md#18-to-1122)), and
   the stands carry whole blocks only: no stairs, slabs, plants or doors. *Measured.* Which blocks, and why not the others, is in [BLOCK_LOOKS](../BLOCK_LOOKS.md).
-- **With the pack, a player of 1.8 can't build where the stands of a newer whole block have their feet**, which is the free place in front of each side that can be seen, also when the block they
-  click there is an older one. *Seen* in Mojang's own 1.8.9 (scene `beside-newer-blocks.json`, run 51670824721: 5 of 6 places refused). Torches, doors and signs go down. The likely reason: the game itself refuses a solid block
-  where a living thing is, also one without a size, and then says only that the item was used in the air. Two ways out, neither tried. A stand exactly on the edge of a place shouldn't be in the way, but on the higher
-  edge it takes its light from the next place, so the pictures would have to lie otherwise in their items (`tools/textures/plates.js`). Or Refract works out which block was meant from where the player looks, for which it has to
-  know the older blocks around them too. Start: `engine/steps/s777_778/plates.calx`.
 - **From 1.9 on [displays](LEGACY_TEXTURES.md#displays-over-a-stand-in) show the blocks no state is left for**, up to 1.19.3 armor stands. With them 1.9.4 shows 856 of 933 newer blocks as
   themselves, 1.12.2 787 of 863, 1.13.2 649 of 713, 1.14.4 573 of 635, 1.16.5 501 of 548, 1.18.2 385 of 413 and 1.21.1 229 of 251. They are there for the nearest blocks up to 32 blocks away,
   1,024 at most and 512 stands. Farther off, or in a city of newer stairs, a player sees the stand-ins. *Seen* in Mojang's own game. What still goes

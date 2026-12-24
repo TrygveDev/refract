@@ -18,7 +18,7 @@ import steps.all.{step_between}
 import steps.s316_335.store.{make}
 import steps.s777_778.armor.{own_leather}
 import steps.s777_778.numbers.{go_past_numbers, numbers_of}
-import steps.s777_778.packs.{BEING_MADE, MADE_WITHIN, PACK, joined_message, ready_message, sheets_answer}
+import steps.s777_778.packs.{BEING_MADE, MADE_WITHIN, PACK, joined_message, ready_message, sheets_answer, wake_message}
 import steps.s777_778.plates.{carrier, standing}
 import std.nbt.{Tag}
 import std.zlib.{crc32}
@@ -706,36 +706,76 @@ fn rig_late(client: i32) -> Rig {
     return rig
 }
 
+// With a golem of copper beside the player since before the pack came, whose sheets are there too.
+fn rig_beside_a_golem(client: i32) -> Rig {
+    let golem = MOBS[..].position(|mob| mob.0 == "copper_golem")!
+    var rig = rig_late(client)
+    var chunk = Writer.new()
+    chunk.i32(0)
+    chunk.i32(0)
+    _ = rig.server("map_chunk", chunk)
+    var w = Writer.new()
+    w.varint(5)
+    w.raw([7; 16])
+    w.varint(i32.wrap(golem))
+    for v in [8.5, 64.0, 8.5] { w.f64(v) }
+    w.raw([0; 5])
+    _ = rig.server("spawn_entity", w)
+    w = Writer.new()
+    w.raw([5, 0, 0, 0, 0xFF])
+    _ = rig.server("entity_metadata", w)
+    _ = rig.ready(URL)
+    _ = rig.answer(LOADED)
+    assert(rig.out.sheets, "{client}")
+    var sheets = List<List<u8>>()
+    for _ in recipe().sheets() { sheets.push(a_sheet(Walk {})) }
+    w = Writer.new()
+    w.raw(sheets_answer(sheets))
+    _ = rig.server("custom_payload", w)
+    return rig
+}
+
 @test
 fn a_mob_from_before_a_late_pack_looks_like_itself_once_it_is_there() {
-    let golem = MOBS[..].position(|mob| mob.0 == "copper_golem")!
     for client in [107, 340, 754, 762, 765, 772] {
-        var rig = rig_late(client)
-        var chunk = Writer.new()
-        chunk.i32(0)
-        chunk.i32(0)
-        _ = rig.server("map_chunk", chunk)
-        var w = Writer.new()
-        w.varint(5)
-        w.raw([7; 16])
-        w.varint(i32.wrap(golem))
-        for v in [8.5, 64.0, 8.5] { w.f64(v) }
-        w.raw([0; 5])
-        _ = rig.server("spawn_entity", w)
-        w = Writer.new()
-        w.raw([5, 0, 0, 0, 0xFF])
-        _ = rig.server("entity_metadata", w)
-        _ = rig.ready(URL)
-        _ = rig.answer(LOADED)
-        assert(rig.out.sheets, "{client}")
-        var sheets = List<List<u8>>()
-        for _ in recipe().sheets() { sheets.push(a_sheet(Walk {})) }
-        w = Writer.new()
-        w.raw(sheets_answer(sheets))
-        var got = rig.server("custom_payload", w)
+        var rig = rig_beside_a_golem(client)
+        var got = rig.names()
         rig.t.clock(20)
         got.extend(rig.server("chunk_batch_start", Writer.new()))
         assert(got.any(|name| name.starts_with("spawn_entity")), "{client}: {got.join(" ")}")
+    }
+}
+
+// A golem of copper that turns its head, whose body follows for a second. A server that is behind comes back late for it, and would have as many questions of every
+// player to answer as ticks have gone by.
+@test
+fn the_host_is_asked_for_one_turn_at_a_time() {
+    for client in [107, 340, 754, 762, 765] {
+        var rig = rig_beside_a_golem(client)
+        // It has come for what there was until now.
+        rig.t.clock(20)
+        var w = Writer.new()
+        w.raw(wake_message(true))
+        _ = rig.server("custom_payload", w)
+        var asks = if rig.out.wakes { 1 } else { 0 }
+        w = Writer.new()
+        w.varint(5)
+        w.u8(64)
+        _ = rig.server("entity_head_rotation", w)
+        if rig.out.wakes { asks += 1 }
+        for tick in 21i64..=32i64 {
+            rig.t.clock(tick)
+            _ = rig.server("chunk_batch_start", Writer.new())
+            if rig.out.wakes { asks += 1 }
+        }
+        assert(asks == 1, "{client}: {asks}")
+        // The last of its turns has come, and none before that does.
+        for (last, again) in [(false, false), (true, true), (true, false)] {
+            w = Writer.new()
+            w.raw(wake_message(last))
+            _ = rig.server("custom_payload", w)
+            assert(rig.out.wakes == again, "{client}: {last}")
+        }
     }
 }
 
