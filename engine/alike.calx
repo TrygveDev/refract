@@ -18,7 +18,7 @@ pub fn number(at: usize) -> Place { return (1, u8.wrap(at)) }
 pub fn half(at: usize) -> Place { return (2, u8.wrap(at)) }
 
 /// Three doubles, where something is. The middle one may come out higher or lower by whole blocks, because up to 1.16.5 the world lies
-/// at another height (`steps.s754_755`).
+/// at another height (`steps.s754_755`). For 1.8 they come out as whole numbers of 1/32 block.
 pub fn doubles(at: usize) -> Place { return (3, u8.wrap(at)) }
 
 /// Three floats.
@@ -108,12 +108,13 @@ struct Shape {
     holes: List<Hole>
 }
 
-/// Where place number `place` begins and ends, and by how much the middle one of its doubles has come out higher.
+/// Where place number `place` begins and ends, and by how much the middle one of its doubles has come out higher. They may have come out `coarse`, as 1.8 has them.
 struct Hole {
     from: usize
     to: usize
     place: usize
-    up: f64
+    up: f64 = 0.0
+    coarse: bool = false
 }
 
 /// What the steps make of the kinds of packets they have seen, for one client.
@@ -153,7 +154,11 @@ impl Alike {
             for hole in s.holes {
                 bytes.extend(s.body[from..hole.from])
                 let (start, end) = values[hole.place]
-                if hole.up == 0.0 {
+                if hole.coarse {
+                    var w = Writer.new()
+                    for (at, up) in [(start, 0.0), (start + 8, hole.up), (start + 16, 0.0)] { w.fixed_i32(double(entry, at) + up) }
+                    w.append_to(mut bytes)
+                } else if hole.up == 0.0 {
                     bytes.extend(entry[start..end])
                 } else {
                     bytes.extend(entry[start..start + 8])
@@ -202,6 +207,17 @@ fn risen(sign: List<u8>, bytes: List<u8>, at: usize) -> f64? {
     return if up.abs() <= 4096.0 and WHERE[1] + up == y { some(up) } else { none }
 }
 
+// The same for three whole numbers of 1/32 block, as 1.8 has places.
+fn risen_coarse(bytes: List<u8>, at: usize) -> f64? {
+    var r = Reader.new(bytes[at..at + 12])
+    var found: [f64; 3] = [0.0, 0.0, 0.0]
+    for i in 0usize..3 { found[i] = if let ok(v) = r.fixed_i32() { v } else { 0.0 } }
+    let steps = |v: f64| (v * 32.0).floor()
+    if steps(found[0]) != steps(WHERE[0]) or steps(found[2]) != steps(WHERE[2]) { return none }
+    let up = found[1] - steps(WHERE[1]) / 32.0
+    return if up.abs() <= 4096.0 and up == up.floor() { some(up) } else { none }
+}
+
 // Where the marks are in `made`. Nothing if one is gone or there twice in a packet.
 fn shapes_of(entry: List<u8>, made: List<(i32, List<u8>)>) -> List<Shape> {
     var out = List<Shape>()
@@ -222,6 +238,13 @@ fn shapes_of(entry: List<u8>, made: List<(i32, List<u8>)>) -> List<Shape> {
                     from += sign.len()
                 } else {
                     from += 1
+                }
+            }
+            if times == 0 and entry[2 * i] == 3 {
+                for at in 0usize..body.len().max(11) - 11 {
+                    let by = risen_coarse(body, at) else continue
+                    holes.push(Hole { from: at, to: at + 12, place: i, up: by, coarse: true })
+                    times += 1
                 }
             }
             if times > 1 { return [] }
@@ -299,6 +322,28 @@ fn a_place_may_come_out_higher() {
         let next = example(-1, -3000.25)
         let made = filled(a, 4, next)
         assert(if known { made == [(20, higher(next[HEAD..], by))] } else { made.is_empty() }, "{by}")
+    }
+}
+
+@test
+fn a_place_may_come_out_in_the_steps_of_1_8() {
+    let coarse = |body: List<u8>, by: f64| {
+        var w = Writer.new()
+        for (at, up) in [(6usize, 0.0), (14usize, by), (22usize, 0.0)] { w.fixed_i32(double(body, at) + up) }
+        var out: List<u8> = body[..6]
+        out.extend(w.into_bytes())
+        out.extend(body[30..])
+        out
+    }
+    let one = example(-805306368, 12.5)
+    for (by, known) in [(0.0, true), (64.0, true), (0.25, false)] {
+        var a = Alike.new()
+        a.learn(4, one, some([(14, coarse(marked(one), by))]))
+        for x in [-3000.25, 0.96875, 12.03] {
+            let next = example(-1, x)
+            let made = filled(a, 4, next)
+            assert(if known { made == [(14, coarse(next[HEAD..], by))] } else { made.is_empty() }, "{by}")
+        }
     }
 }
 
