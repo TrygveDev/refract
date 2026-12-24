@@ -5,10 +5,10 @@ module steps.s764_765.serverbound
 
 import step.{Ctx, Handler}
 import steps.s764_765.clientbound.{holds, show_switch}
-import steps.s764_765.crafter.{RESULT, meant}
+import steps.s764_765.crafter.{RESULT}
 import steps.s764_765.store.{Store}
 import types.v120
-import types.window.{NO_STATE}
+import types.window.{NOWHERE, NO_STATE}
 import wire.{MAX_STRING, Writer}
 
 const MAX_LIST: usize = 128
@@ -24,8 +24,8 @@ impl Handler<Store> for SetCreativeModeSlot {
 }
 
 /// `window_click` (vanilla `container_click`): the changed slots' stacks and the carried one. In a crafter
-/// shown as a crafting table the slots are in other places, and a click may switch one first (`crafter`). What the client thinks a click on a
-/// pane or on the result did is left out, so that the server sends the whole window (`types.window`).
+/// the slots are in other places, and a click may switch one first (`crafter`). What the client thinks a click on a slot that is off, on the result or on
+/// a picture did is left out, so that the server sends the whole window (`types.window`).
 pub struct ContainerClick {}
 
 impl Handler<Store> for ContainerClick {
@@ -36,8 +36,9 @@ impl Handler<Store> for ContainerClick {
         let button = try ctx.r.u8()
         let mode = try ctx.r.varint()
         let crafter = ctx.store.crafter.is(i32(window))
-        let slot = if crafter { i16.wrap(meant(i32(place))) } else { place }
-        let blind = crafter and (i32(slot) == RESULT or ctx.store.crafter.barred(i32(slot)))
+        let slot = if crafter { i16.wrap(ctx.store.crafter.meant(i32(place))) } else { place }
+        let nowhere = crafter and i32(slot) == NOWHERE
+        var blind = crafter and (nowhere or i32(slot) == RESULT or ctx.store.crafter.barred(i32(slot)))
         if crafter {
             if let on = ctx.store.crafter.switched(i32(slot), i32(button), mode) {
                 var out = Writer.new()
@@ -50,27 +51,37 @@ impl Handler<Store> for ContainerClick {
             }
             ctx.store.crafter.carried = none
         }
+        var changes = List<(i16, bool, Writer)>()
+        if not blind {
+            for _ in 0usize..(try ctx.r.count(MAX_LIST)) {
+                var changed = try ctx.r.i16()
+                if crafter { changed = i16.wrap(ctx.store.crafter.meant(i32(changed))) }
+                // The client put something where the crafter has no slot, as a chest would take it.
+                if i32(changed) == NOWHERE and crafter { blind = true }
+                let there = try holds(mut ctx)
+                var stack = Writer.new()
+                try v120.slot(ctx.store.up, mut ctx.r, mut stack)
+                changes.push((changed, there, stack))
+            }
+        }
         var out = Writer.new()
         out.u8(window)
         out.varint(if blind { NO_STATE } else { state })
         out.i16(slot)
-        out.u8(button)
-        out.varint(mode)
+        // One in a slot of the chest that a crafter lacks does nothing.
+        out.u8(if nowhere { 0 } else { button })
+        out.varint(if nowhere { 0 } else { mode })
         if blind {
             out.varint(0)
             out.present(false)
             ctx.to_server("window_click", out)
             return
         }
-        let n = try ctx.r.count(MAX_LIST)
-        out.varint(i32.wrap(n))
-        for _ in 0usize..n {
-            var changed = try ctx.r.i16()
-            if crafter { changed = i16.wrap(meant(i32(changed))) }
+        out.count(changes.len())
+        for (changed, there, stack) in changes {
             out.i16(changed)
-            let there = try holds(mut ctx)
             if crafter { ctx.store.crafter.fill(i32(changed), there) }
-            try v120.slot(ctx.store.up, mut ctx.r, mut out)
+            out.append(stack)
         }
         // A client that says nothing of what a click did gets the whole window, and with it the cursor.
         if crafter and state != NO_STATE { ctx.store.crafter.carried = some(try holds(mut ctx)) }

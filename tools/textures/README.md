@@ -93,6 +93,7 @@ wrote in `engine/gen`. A new kind of item model stops it with the item's name.
 | `mobs.js` | Which newer mobs a pack shows as themselves, from which class of the newest client, and which of their parts move ([MOB_LOOKS](../../docs/dev/MOB_LOOKS.md)) |
 | `mob.calx` | Puts the boxes of one mob together from a client's jar, to compare with the game's own |
 | `worn.js` | The models of items that 1.9 to 1.13.2 tell apart by how worn they are |
+| `windows.js` | The windows a pack shows as they are, each cut from the newest client's own picture of it ([how](../../docs/dev/LEGACY_TEXTURES.md#windows)) |
 | `shapes.js` | Models of our own for the few items a game draws by code, such as chests and heads |
 | `files.js` | Which files of the newest client a model needs, and the edits that make them readable for an older game |
 | `blocks.js` | The blocks of one pack: which states they go on, and the files for their looks |

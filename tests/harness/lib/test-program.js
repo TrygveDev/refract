@@ -115,13 +115,15 @@ export function faultHeard () {
 export const ofSource = (said, into) => said.replaceAll(`${into.replaceAll('\\', '/')}/`, '')
 
 /**
- * Whether the program wasn't there because parts of it were missing. After an edit Calx compiles only what has changed, and leaves out now
- * and then what another part still calls ("undefined symbol: textures_making__went"). Nothing is wrong with the source then, and with
- * `FROM_ALL` in its environment it makes the program from all of it, which takes some ten seconds more.
+ * Whether Calx put the program together wrongly. After an edit it compiles only what has changed, and leaves out now and then what another
+ * part still calls ("undefined symbol: textures_making__went"), or lets two parts disagree about how large something is: then every test
+ * that has to do with it ends in "a block was freed with a size it wasn't allocated with". Nothing is wrong with the source then, and
+ * with `FROM_ALL` in its environment it makes the program from all of it, which takes some ten seconds more.
  */
-export const unlinked = (said) => /undefined symbol: |undefined reference to /.test(said) && !/^(ok {4}|FAIL {2})/m.test(said)
+export const unlinked = (said) => (/undefined symbol: |undefined reference to /.test(said) && !/^(ok {4}|FAIL {2})/m.test(said)) ||
+  /^ {4}calx: a block was freed with a size it wasn't allocated with/m.test(said)
 export const FROM_ALL = { CALX_NO_INCR: '1' }
-export const LEFT_OUT = 'Calx left something out when it compiled only what has changed. Once more, from all of it.'
+export const LEFT_OUT = 'Calx left something out, or mixed old with new, when it compiled only what has changed. Once more, from all of it.'
 
 /**
  * Those of `names` whose file is one of `files`, or all of them when there are none, with the tests that have one of `pieces` in their
