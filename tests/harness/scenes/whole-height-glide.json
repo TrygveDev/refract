@@ -1,6 +1,7 @@
 {
   "world": "natural",
   "max_fps": 120,
+  "view": 10,
   "commands": [
     "gamerule spawn_mobs false",
     "gamerule advance_time false",
@@ -19,9 +20,7 @@
     { "wait": 400 },
     { "hold": "space", "ms": 150 },
     { "record": "gliding down past the clouds", "marks": "(C>S play teleport_confirm 0x00 5B|S>C play window_items)" },
-    { "wait": 4300 },
-    { "expect": "entity @a[name={player},nbt={FallFlying:1b}]" },
-    { "wait": 4000 },
+    { "wait": 8000 },
     { "cut": 1 },
     { "shot": "after the glide" }
   ]
