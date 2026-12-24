@@ -1,10 +1,10 @@
 /// What the player holds, for a client that tells items apart by how worn they are (`textures.worn`, 1.9 to
 /// 1.13.2).
 ///
-/// Such a client gets a newer block as a tool that can't break, whose wear says which block to draw. A tool does
-/// nothing when it is used, where the block's usual stand-in is put down at once, as another item's is eaten or poured
-/// out. So these items (`textures.looks.Item.rests`) are themselves everywhere but in the slot the player holds
-/// and in the other hand, where they are their stand-in. When the player takes another slot, the one before and that one
+/// Such a client gets a newer item as a tool that can't break, whose wear says what to draw. A tool does
+/// nothing when it is used, and the server does what the real item does. For most that is as good. But a block's usual stand-in is there at
+/// once, so that the player can step on it, and food is held to the mouth. So these items (`textures.looks.Item.rests`) are
+/// themselves everywhere but in the slot the player holds and in the other hand, where they are their stand-in. When the player takes another slot, the one before and that one
 /// are sent again, so this keeps the ten stacks as the server sent them.
 ///
 /// Two things the player's own game does by itself, and the server then says nothing of:
@@ -14,7 +14,7 @@
 ///   the inventory, since no click can cross it then (`owed`).
 ///
 /// Refract shows the loom and the stonecutter to these clients in a chest, and the step that does has to know what the
-/// player put in (`steps.s767_768.choices`). So these go as their stand-in there too.
+/// player put in (`steps.s767_768.choices`). So whatever lies there is its stand-in (`chooses`).
 module steps.s777_778.hand
 
 import wire.{Reader, WireError, Writer}
@@ -142,9 +142,13 @@ impl Hand {
         return if at >= 0 and at < end { some(usize.wrap(at)) } else { none }
     }
 
+    /// Whether slot `slot` of window `window` is one that the player puts something in to choose.
+    pub fn chooses(self, window: i32, slot: i32) -> bool {
+        return window != 0 and window == self.window and slot >= 0 and slot < self.inputs
+    }
+
     /// Whether what lies in slot `slot` of window `window` has to be what it goes as in the hand.
     pub fn uses(self, window: i32, slot: i32) -> bool {
-        if window != 0 and window == self.window and slot >= 0 and slot < self.inputs { return true }
         let at = self.place(window, slot) else return false
         return at == self.selected or at == OTHER
     }
@@ -235,13 +239,14 @@ fn what_goes_in_a_loom_and_a_stonecutter_is_what_it_was() {
     h.serve(404)
     h.open(3, LOOM)
     h.fill(3, 40)
-    assert(h.uses(3, 0) and h.uses(3, 1) and h.uses(3, 2) and not h.uses(3, 3) and h.uses(3, 31) and not h.uses(3, 32))
+    assert(h.chooses(3, 0) and h.chooses(3, 1) and h.chooses(3, 2) and not h.chooses(3, 3) and not h.chooses(3, 31) and not h.chooses(0, 0))
+    assert(not h.uses(3, 0) and h.uses(3, 31) and not h.uses(3, 32))
     h.open(4, STONECUTTER)
     h.fill(4, 38)
-    assert(h.uses(4, 0) and not h.uses(4, 1) and not h.uses(3, 0))
+    assert(h.chooses(4, 0) and not h.chooses(4, 1) and not h.chooses(3, 0))
     h.open(5, 2)
     h.fill(5, 63)
-    assert(not h.uses(5, 0))
+    assert(not h.chooses(5, 0))
 }
 
 @test
