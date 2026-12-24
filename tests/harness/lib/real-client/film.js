@@ -128,6 +128,7 @@ function record (file, dir, name) {
     if (!cut) return
     clearInterval(timer)
     const files = []
+    fs.mkdirSync(dir, { recursive: true })
     for (const s of sheetsOf(frames, marks)) {
       const label = `film-${name}-${s.name}`.replace(/[^a-z0-9]+/gi, '-').toLowerCase()
       fs.writeFileSync(path.join(dir, `${label}.png`), sheet(s.frames, s.zero))
