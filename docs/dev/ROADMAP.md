@@ -25,11 +25,12 @@ What somebody saw who looked at whole evenings in Mojang's own games, worst firs
 - **1.8 shows 206 of the 948 newer blocks as themselves**: 60 on states to spare, 45 such as banners and heads by the data beside them, and 101 whole blocks, near the player, by
   [armor stands that hold up a picture for each side](LEGACY_TEXTURES.md#whole-blocks-on-18). None of those states is left that anything newer could use ([why](LEGACY_TEXTURES.md#18-to-1122)), and
   the stands carry whole blocks only: no stairs, slabs, plants or doors. *Measured.* Which blocks, and why not the others, is in [BLOCK_LOOKS](../BLOCK_LOOKS.md).
-- **From 1.9 on [displays](LEGACY_TEXTURES.md#displays-over-a-stand-in) show the blocks no state is left for**, up to 1.19.3 armor stands. With them 1.9.4 shows 853 of 933 newer blocks as
-  themselves, 1.12.2 784 of 863, 1.13.2 648 of 713, 1.14.4 530 of 635, 1.16.5 461 of 548, 1.18.2 355 of 413 and 1.21.1 229 of 251. They are there for the nearest blocks up to 32 blocks away,
+- **From 1.9 on [displays](LEGACY_TEXTURES.md#displays-over-a-stand-in) show the blocks no state is left for**, up to 1.19.3 armor stands. With them 1.9.4 shows 856 of 933 newer blocks as
+  themselves, 1.12.2 787 of 863, 1.13.2 649 of 713, 1.14.4 530 of 635, 1.16.5 461 of 548, 1.18.2 355 of 413 and 1.21.1 229 of 251. They are there for the nearest blocks up to 32 blocks away,
   1,024 at most and 512 stands. Farther off, or in a city of newer stairs, a player sees the stand-ins. *Seen* in Mojang's own game. What still goes
-  as something else is what the game draws by code (from 1.14 on: copper chests, golem statues) and what is smaller than its stand-in: chains and hanging signs on 1.19.2 and older, and from 1.14 on candles, bells and lecterns.
-  On 1.9 to 1.13.2 those last ones [have something else under them](LEGACY_TEXTURES.md#something-else-under-a-coat). *Measured.* Start for 1.14 and newer: `wearing` in `tools/textures/version.js`, and what the game is told after a dig.
+  as something else is what the game draws by code (from 1.14 on: copper chests, golem statues) and what is smaller than its stand-in: chains, hanging signs, lit candles, grindstones and pointed dripstone on 1.19.2 and older, and from 1.14 on candles, bells and lecterns.
+  On 1.9 to 1.13.2 those last ones [have something else under them](LEGACY_TEXTURES.md#something-else-under-a-coat). What keeps the others
+  from it there: a lit candle needs something that gives light and can be aimed at, a chain and a grindstone something as thin and as hard to walk into, and the words on a hanging sign belong to the sign under it. *Measured.* Start for 1.14 and newer: `wearing` in `tools/textures/version.js`, and what the game is told after a dig.
 - **Who looks up at a wall of newer blocks sees a strip of stand-ins at the lower edge of the picture** on 1.16 to 1.19.3, and up to 1.19.3 who looks up at a ceiling of them, at the edges. The game draws an armor stand like ours only while the lower half of its place is in
   the picture, and there it can't be higher, or it would have the light of another place ([why](LEGACY_TEXTURES.md#displays-over-a-stand-in)). *Seen* in Mojang's own games (run 51573282376). Start: `feet` in `engine/steps/s777_778/coats.calx`.
 - **A spectator on 1.17 to 1.19.3 sees stand-ins where armor stands show the newer block**, because a spectator sees what is invisible as a ghost, and a ghost hides the block behind it. Up to 1.16.5 the pack hides the ghosts.
@@ -114,7 +115,8 @@ packets. What is left:
   - Scaffolding is a ladder up to 1.13.2. No block there can be both climbed and stood on, so one slides down from the top and holds on by sneaking.
   - Cave vines go as the lower half of a large fern up to 1.15.2, and with berries as that of a rose bush. Both can be aimed at from all sides, but not climbed. So it is on 1.16 for who has no pack. Weeping and twisting vines are a vine, and up to 1.13.2 a game climbs one only while it walks
     against something solid, which hanging vines have not.
-  - A column of bubbles is still water up to 1.12.2.
+  - A column of bubbles carries the player up to 1.12.2 too, but nobody sees or hears the bubbles, and a boat over one floats as on still water. The first are particles and sounds the newest game makes by itself
+    from the block, and the boat is the player's own game's to move. *Read in code*. Start: `engine/steps/s340_393/bubbles.calx`, which has the columns.
 - **Stand-ins that are solid where the block is not.** Powder snow can be stood on up to 1.16.5 by who has no pack, on 1.8 by who has not turned it on (*measured* with bots). [BLOCKS](../BLOCKS.md) has them all, on every version. Start: the block tables ([MAPPINGS](MAPPINGS.md)).
 - **A refused placing is only tried on samples**: doors, beds, a tall plant, fences and what else is joined to its neighbours, and buckets when the
   server says no (scenes `refused-halves.json` and `refused-neighbours.json`, and `protected` and `buckets` in the survival suite). What is allowed has been gone through: every item placed on land and in water, and
