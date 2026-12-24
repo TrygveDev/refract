@@ -22,11 +22,12 @@ const KINDS = [
 // Up to 1.11.2 a player tells of opening their inventory, whatever they sit on.
 const TELLS_ALWAYS = 316
 const of = (value, protocol) => typeof value === 'function' ? value(protocol) : value
-const worn = (ctx, what, slot) => ctx.server.ask(`data get entity @e[type=minecraft:${what},limit=1] equipment.${slot}.id`).then(a => a.join(' / '))
+const RIDDEN = '@e[tag=ridden,limit=1]'
+const worn = (ctx, slot) => ctx.server.ask(`data get entity ${RIDDEN} equipment.${slot}.id`).then(a => a.join(' / '))
 
 async function armor (ctx, what, screen) {
   await act(ctx, `${what}, put on its armor`, screen, [], () => ctx.client.clickAs(screen.at(36), 0, 1, screen), { exact: false })
-  const has = await worn(ctx, what, 'body')
+  const has = await worn(ctx, 'body')
   if (!/iron_horse_armor/.test(has)) ctx.problem(`the server's ${what} wears no armor: ${has}`)
 }
 
@@ -53,7 +54,7 @@ async function saddle (ctx, what, screen) {
     click(slot)
     click(0)
   }, { exact: false })
-  const has = await worn(ctx, what, 'saddle')
+  const has = await worn(ctx, 'saddle')
   if (!/saddle/.test(has)) ctx.problem(`the server's ${what} wears no saddle: ${has}`)
 }
 
@@ -68,12 +69,12 @@ export default {
     for (const { what, nbt, slots, title, sneak, kind = 'horse', tells = 0, then } of KINDS) {
       if (protocol < tells && protocol > TELLS_ALWAYS) continue
       await server.order(`clear ${ctx.username}`)
-      await server.order(`summon minecraft:${what} ${p.x}.5 ${p.y} ${p.z}.5 {NoAI:1b,Silent:1b,${nbt}}`)
+      await server.order(`summon minecraft:${what} ${p.x}.5 ${p.y} ${p.z}.5 {NoAI:1b,Silent:1b,Tags:["ridden"],${nbt}}`)
       const id = await ctx.until(() => client.entityAt({ x: p.x + 0.5, y: p.y, z: p.z + 0.5 }), 3000)
       if (!id) { ctx.problem(`the ${what} never reached the client`); continue }
       if (what === 'horse') await ctx.give(36, 'iron_horse_armor')
       if (sneak) keys.set({ sneak: true })
-      else await server.order(`ride ${ctx.username} mount @e[type=minecraft:${what},limit=1]`)
+      else await server.order(`ride ${ctx.username} mount ${RIDDEN}`)
       await ctx.idle(500)
       // The inventory key in the saddle.
       const open = () => {
@@ -96,7 +97,9 @@ export default {
       if (sneak) keys.set({ sneak: false })
       else await server.order(`ride ${ctx.username} dismount`)
       // Out of the world: killed here it would leave leather for the player to pick up.
-      await server.ask(`tp @e[type=minecraft:${what}] 8 -400 8`)
+      await server.ask(`tp ${RIDDEN} 8 -400 8`)
+      // It takes a while to go there, and the next may be of its kind.
+      await server.order('tag @e remove ridden')
       await server.order(`tp ${ctx.username} 8.5 -60 8.5 0 0`)
       await ctx.idle(500)
       await ctx.compare(200)
