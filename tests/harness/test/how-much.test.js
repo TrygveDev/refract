@@ -7,7 +7,7 @@ import { blocks } from '../../../tools/textures/data.js'
 import { known, mostMet } from '../../../tools/blocks/met.mjs'
 import { goesAs, outOfReach } from '../lib/block-acts.js'
 import { blocksPage, everyBlock } from '../lib/block-acts-page.js'
-import { bots, familyRows, holds, page, share, shortTable, whatDiffers, withTable, wordsFor } from '../lib/compatibility-page.js'
+import { bots, familyRows, holds, inShort, page, sentencesFor, share, shortTable, whatDiffers, withTable, wordsFor } from '../lib/compatibility-page.js'
 import { chart } from '../lib/compatibility-chart.js'
 import { repoRoot } from '../lib/paths.js'
 import { PROTOCOLS } from '../lib/versions.js'
@@ -60,8 +60,10 @@ test('versions and tables of the other pages are read whole or not at all', () =
 test('what differs is told in the row of the newest version it goes for', () => {
   const facts = whatDiffers([
     { up_to: '26.3', from: '1.21.5', what: 'a is so', how: 'measured' },
-    { up_to: '1.21.1', what: 'b is so', how: 'read in code', readme: true }
+    { up_to: '1.21.1', what: 'b is so', how: 'read in code' },
+    { up_to: '1.21.1', readme: 'That is for the READMEs.' }
   ])
+  assert.equal(facts.length, 2)
   assert.equal(wordsFor(facts, ['26.3']), 'a is so (1.21.5 to 26.3)')
   assert.equal(wordsFor(facts, ['1.21', '1.21.1']), 'b is so')
   assert.equal(wordsFor(facts, ['1.21', '1.21.1', '1.21.2', '1.21.3']), 'b is so (up to 1.21.1)')
@@ -73,6 +75,27 @@ test('what differs is told in the row of the newest version it goes for', () => 
   assert.throws(wrong({ what: 'A sentence.' }), /part of a sentence/)
   assert.throws(wrong({ sure: 'yes' }), /what-differs/)
   assert.throws(() => whatDiffers([...facts].reverse().map(f => ({ up_to: f.last, what: f.what, how: f.how }))), /newest versions go first/)
+})
+
+test('the short table says all that goes for a row, in whole sentences', () => {
+  const short = inShort([
+    { up_to: '26.3', what: 'that is for the page', how: 'measured' },
+    { up_to: '26.3', from: '1.9', readme: 'A is so.' },
+    { up_to: '1.21.10', from: '1.21.2', readme: 'B is so.' },
+    { up_to: '1.8.9', readme: 'C is so.', pack: 'off' },
+    { up_to: '1.8.9', readme: 'D is so.', pack: 'on' }
+  ])
+  assert.equal(sentencesFor(short, ['26.4', '26.4.1']), '')
+  assert.equal(sentencesFor(short, ['1.21.9', '1.21.10', '1.21.11']), 'B is so (1.21.10 and older). A is so.')
+  assert.equal(sentencesFor(short, ['1.21.1', '1.21.2', '1.21.3']), 'B is so (1.21.2 and newer). A is so.')
+  assert.equal(sentencesFor(short, ['1.20', '1.20.1']), 'A is so.')
+  assert.equal(sentencesFor(short, ['1.8', '1.8.9'], 'off'), 'C is so.')
+  assert.equal(sentencesFor(short, ['1.8', '1.8.9'], 'on'), 'D is so.')
+  const wrong = change => () => inShort([{ up_to: '1.21.1', readme: 'B is so.', ...change }])
+  assert.throws(wrong({ readme: 'b is so' }), /as a sentence/)
+  assert.throws(wrong({ from: '26.3' }), /newer than/)
+  assert.throws(wrong({ how: 'measured' }), /what-differs/)
+  assert.throws(wrong({ pack: 'yes' }), /what-differs/)
 })
 
 test('a row says what the bots did, and nothing passes that did not', () => {
@@ -88,12 +111,11 @@ test('a row says what the bots did, and nothing passes that did not', () => {
 
 test('a family has the numbers of its lowest version, and passes only when every version did', () => {
   const passed = Object.fromEntries(PROTOCOLS.map(id => [id, { join: true, play: true, online: true, client: 'yes' }]))
-  const facts = whatDiffers([
-    { up_to: '26.3', what: 'a is so', how: 'measured', readme: true },
-    { up_to: '1.21.1', what: 'b is so', how: 'measured' },
-    { up_to: '1.16.5', what: 'c is so', how: 'measured', readme: true }
+  const short = inShort([
+    { up_to: '26.3', from: '1.9', readme: 'A is so.' },
+    { up_to: '1.16.5', readme: 'C is so.' }
   ])
-  const rows = familyRows(passed, numbers, facts)
+  const rows = familyRows(passed, numbers, short)
   assert.equal(rows.length, 12)
   const row = name => rows.find(r => r.name === name)
   for (const r of rows) {
@@ -107,15 +129,15 @@ test('a family has the numbers of its lowest version, and passes only when every
   assert.equal(row('26.4 to 26.4.1').use.count, row('26.4 to 26.4.1').use.of)
   const line = name => shortTable(rows).split('\n').find(l => l.startsWith(`| ${name} |`))
   assert.match(line('26.4 to 26.4.1'), /\| Nothing \|$/)
-  assert.match(line('26.1 to 26.3'), /\| A is so \|$/)
-  assert.match(line('1.19.4 to 1.21.1'), /\| The same \|$/)
-  assert.match(line('1.14 to 1.16.5'), /\| The same, and c is so \|$/)
-  assert.equal(familyRows({ ...passed, 47: { ...passed[47], client: false } }, numbers, facts).at(-1).plays, false)
-  assert.equal(familyRows({ ...passed, 47: { ...passed[47], play: false } }, numbers, facts).at(-1).plays, false)
+  assert.match(line('26.1 to 26.3'), /\| A is so\. \|$/)
+  assert.match(line('1.14 to 1.16.5'), /\| C is so\. A is so\. \|$/)
+  assert.match(line('1.8 to 1.8.9'), /\| C is so\. \|$/)
+  assert.equal(familyRows({ ...passed, 47: { ...passed[47], client: false } }, numbers, short).at(-1).plays, false)
+  assert.equal(familyRows({ ...passed, 47: { ...passed[47], play: false } }, numbers, short).at(-1).plays, false)
 })
 
 test('the picture has a number and a bar for every field, and says in words what it shows', () => {
-  const rows = familyRows({}, numbers, whatDiffers())
+  const rows = familyRows({}, numbers, inShort())
   const svg = chart(rows, 51, 52)
   assert.match(svg, /51 of 52 protocols join and play/)
   assert.match(chart(rows, 52, 52), /Every version from 1\.8 to 26\.4\.1 joins and plays/)
