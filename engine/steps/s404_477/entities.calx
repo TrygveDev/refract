@@ -5,6 +5,7 @@ module steps.s404_477.entities
 import step.{Ctx, Handler}
 import steps.s498_573.forms.{particle_data}
 import steps.s578_735.codec.{NETHER, OVERWORLD}
+import steps.s404_477.in_use.{hears}
 import steps.s404_477.store.{Store}
 import types.v1161.{MAX_LIST}
 import steps.s404_477.metadata.{PLAYER, entries}
@@ -18,6 +19,7 @@ fn reset(s: mut Store, dimension: i32) {
     s.sleeping.clear()
     s.lights.clear()
     s.dimension = some(dimension)
+    s.hands.stop()
 }
 
 /// Keep the last difficulty for subsequent respawns.
@@ -198,8 +200,10 @@ pub struct EntityStatus {}
 
 impl Handler<Store> for EntityStatus {
     fn run(ctx: mut Ctx<Store>) ! Error {
-        ctx.w.i32(try ctx.r.i32())
+        let id = try ctx.r.i32()
+        ctx.w.i32(id)
         let event = try ctx.r.i8()
+        hears(mut ctx.store, id, event)
         ctx.w.i8(if event == WARY { NOT_TAMED } else if event == TRUSTS { TAMED } else { event })
     }
 }
