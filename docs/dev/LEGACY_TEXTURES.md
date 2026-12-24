@@ -207,6 +207,7 @@ would put them on, and so do the two swords whose wear is full.
 | **Whole blocks** let no light in, so a display in one is black | From 1.14 on they get none, and most of them have a state to go on anyway. On 1.9 to 1.13.2, where states are few, each of the six sides is a model shown from the place beside it, and so is each book in a chiseled bookshelf |
 | **What lies in the ground** can't be seen, and an ore behind stone would take a display from a wall in the sun | A side against a solid block gets none (`engine/gen/solid.calx`), and a block that is buried has none at all. What lies in the next section or chunk isn't known when a chunk arrives, so a side there counts as seen until that block changes |
 | **Walls up to 1.12.2** have a post wherever something lies on them, because those games look for themselves. In 26.4 a straight wall has high sides there and no post | A wall with a high side wears the coat with a post on 1.9 to 1.12.2 |
+| **What the biome colors**, such as leaves, stems and petals, is gray in Mojang's files, and an item on display has no biome | Its picture is painted in one color, as for a look on a carrier the game doesn't color (`picked` in `coats.js`): the grass and the leaves of the plains, the litter of a forest. In a swamp or a jungle it is greener or paler than the grass beside it |
 | **Signs** are drawn by code up to 26.3 | 26.4 has models for them, in the same shape, so a sign of a newer wood has a coat of those over the sign it goes as. The game still writes the text, which lies in front of it |
 | **What else the game draws by code**: copper chests, golem statues, a straw bed, the bell in its frame | There is no model to lay over it |
 
@@ -221,6 +222,7 @@ stand-in's place as long as the coat is there, and the stand-in again when the c
   real block goes as its twin. As a carrier such a sapling shows one block, and under coats it does so for more than sixty.
 - **One of the client's own that the coat hides**, if no empty one fits: a block may have it as well as any stand-in.
 - **Water**, where that is the stand-in already: seagrass and kelp stand in it, as in their own game.
+- **An empty pot**, up to 1.12.2, under a potted plant. What is in a pot isn't in its state there: the game shows an empty one until it is told of a plant, and of one it doesn't have it is told nothing.
 
 It is taken only if it is no worse than the stand-in in what a player bumps into, aims at, clicks, climbs, swims in and sees by. One that breaks at a touch lies under nothing that takes a hand longer than 0.75 s
 (`QUICK`), because the server then digs on by itself, as it does for such a stand-in (`engine/dig_speed.calx`). How fast a block is dug and what a middle click takes go by what lies there.
