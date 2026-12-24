@@ -16,11 +16,11 @@ module steps.s770_771.entry
 
 import state.{Bound, Dir, State}
 import step.{Step, Table}
-import steps.s770_771.clientbound.{Advancements, BlockAction, BlockChange, Chunk, ContainerContent, ContainerSetSlot, EntityMetadata, Explode, LevelEvent, LevelParticles, Login, MerchantOffers, MultiBlockChange, Passengers, PlaceGhostRecipe, RecipeBookAdd, RemoveEntities, SetCursorItem, SetEquipment, SetPlayerInventory, Sound, SoundEntity, SpawnEntity, Statistics, StepBy, StopSound, SyncEntityPosition, UpdateAttributes, UpdateRecipes}
+import steps.s770_771.clientbound.{Advancements, BlockAction, BlockChange, Chunk, ContainerContent, ContainerSetSlot, EntityMetadata, Explode, LevelEvent, LevelParticles, Login, MerchantOffers, MultiBlockChange, Passengers, PlaceGhostRecipe, RecipeBookAdd, RemoveEntities, SetCursorItem, SetEquipment, SetPlayerInventory, Sound, SoundEntity, SpawnEntity, Statistics, StepAndTurn, StepBy, StopSound, SyncEntityPosition, Turn, UpdateAttributes, UpdateRecipes}
 import steps.s770_771.commands.{Commands}
 import steps.s770_771.dialogs.{Answer, ClearDialog, Closed, HeldByClient, HeldByServer, Links, Opened, ShowDialog, StartConfiguration}
 import steps.s770_771.registries.{RegistryData, UpdateTags}
-import steps.s770_771.serverbound.{ContainerClick, PlayerCommand, SetCreativeModeSlot}
+import steps.s770_771.serverbound.{ContainerClick, PlayerCommand, SetCreativeModeSlot, UseEntity}
 import steps.s770_771.store.{Store, new_store}
 
 pub fn step() -> Step {
@@ -57,8 +57,12 @@ pub fn step() -> Step {
     // Clientbound play: entities, whose type this step keeps.
     t.rewrite<SpawnEntity>(down, play, cb, "spawn_entity")
     t.custom<RemoveEntities>(down, play, cb, "entity_destroy")
+    t.custom<StepBy>(down, play, cb, "rel_entity_move")
     t.quick<StepBy>(down, play, cb, "rel_entity_move")
-    t.quick<StepBy>(down, play, cb, "entity_move_look")
+    t.custom<StepAndTurn>(down, play, cb, "entity_move_look")
+    t.quick<StepAndTurn>(down, play, cb, "entity_move_look")
+    t.custom<Turn>(down, play, cb, "entity_look")
+    t.quick<Turn>(down, play, cb, "entity_look")
     t.custom<Login>(down, play, cb, "login")
     t.custom<Passengers>(down, play, cb, "set_passengers")
     t.quick<Passengers>(down, play, cb, "set_passengers")
@@ -99,6 +103,7 @@ pub fn step() -> Step {
     t.custom<Answer>(down, play, sb, "chat_command")
     t.custom<Answer>(down, play, sb, "chat_command_signed")
     t.custom<PlayerCommand>(down, play, sb, "entity_action")
+    t.custom<UseEntity>(down, play, sb, "use_entity")
     t.rewrite<SetCreativeModeSlot>(down, play, sb, "set_creative_slot")
     t.rewrite<ContainerClick>(down, play, sb, "window_click")
     return t.build(new_store)

@@ -1,5 +1,5 @@
-/// A baby happy ghast, which 1.21.6 brought, for the clients before 1.20.5, whose entities have no size of their
-/// own, through the real steps (`steps.s770_771.ghastlings`).
+/// A happy ghast, which 1.21.6 brought, through the real steps: a baby for the clients before 1.20.5, whose entities have no size of their
+/// own (`steps.s770_771.ghastlings`), and the seats of those who ride one for all before 1.21.6 (`steps.s770_771.seats`).
 module ghastlings_test
 
 import gen.packets.{packet_names}
@@ -94,5 +94,78 @@ fn a_baby_happy_ghast_is_small_on_every_older_client() ! Error {
         assert(spawned(try down(mut t, client, "entity_metadata", baby(true))) == none, "{client}")
         let grown = spawned(try down(mut t, client, "entity_metadata", baby(false))) else panic("{client}: it stays small")
         assert((try kind(client, grown)) == (try kind(client, big)), "{client}")
+    }
+}
+
+// The packets a client gets of the server's packet `name`, by their names.
+fn told(t: mut Translator, client: i32, name: str, body: own Writer) -> List<(String, List<u8>)> {
+    var out = Output.new()
+    _ = t.clientbound(id_of(SERVER, name), body.into_bytes(), mut out)
+    for p in out.problems { panic("{client}: {p.step}: {p.message}") }
+    let names = packet_names(client, State.Play, Bound.Clientbound)
+    return out.to_client.map(|p| ("{names[usize.wrap(p.id)]}", out.body(p).copy()))
+}
+
+fn carrying(who: List<i32>) -> Writer {
+    var w = Writer.new()
+    w.varint(GHAST)
+    w.count(who.len())
+    for id in who { w.varint(id) }
+    return w
+}
+
+// Who sits on what after `sent`, as the client is told.
+fn seats(sent: List<(String, List<u8>)>) -> List<(i32, i32)> ! Error {
+    var all = List<(i32, i32)>()
+    for (name, body) in sent {
+        var r = Reader.new(body.copy())
+        if name == "attach_entity" {
+            // 1.8 has them as whole numbers, and tells leashes with it too.
+            let rider = try r.i32()
+            all.push((rider, try r.i32()))
+        } else if name == "set_passengers" {
+            let on = try r.varint()
+            for _ in 0..(try r.varint()) { all.push((try r.varint(), on)) }
+        }
+    }
+    return all
+}
+
+@test
+fn riders_of_a_happy_ghast_sit_apart_on_every_older_client() ! Error {
+    let type_id = MOBS.position(|m| m.0 == "happy_ghast") else panic("no happy ghast")
+    for client in [47, 107, 210, 340, 404, 498, 578, 754, 758, 762, 765, 768, 770] {
+        var atlas = Atlas.new(protocols(), packet_names, step_between)
+        var t = try Translator.new(mut atlas, client, SERVER, Mode.Strict)
+        t.set_state(State.Play)
+        var w = Writer.new()
+        w.varint(GHAST)
+        w.i64(1)
+        w.i64(2)
+        w.varint(i32.wrap(type_id))
+        for at in [8.5, 64.0, -2.5] { w.f64(at) }
+        for _ in 0..5 { w.u8(0) }
+        _ = told(mut t, client, "spawn_entity", w)
+        let on = try seats(told(mut t, client, "set_passengers", carrying([91, 92])))
+        assert(on.len() == 2usize and on[0].0 == 91 and on[1].0 == 92 and on[0].1 != on[1].1 and on.all(|s| s.1 < -1), "{client}: {on}")
+        // Both go along when it flies on.
+        var by = Writer.new()
+        by.varint(GHAST)
+        by.i16(4096)
+        by.i16(0)
+        by.i16(0)
+        by.bool(false)
+        let gone = told(mut t, client, "rel_entity_move", by)
+        assert(gone.len() == 3usize, "{client}: {gone}")
+        // Off again, and nothing of the seats is left.
+        let off = told(mut t, client, "set_passengers", carrying([]))
+        assert(off.filter(|p| p.0 == "entity_destroy" or p.0 == "destroy_entity").len() >= 1usize, "{client}: {off}")
+        var after = Writer.new()
+        after.varint(GHAST)
+        after.i16(4096)
+        after.i16(0)
+        after.i16(0)
+        after.bool(false)
+        assert(told(mut t, client, "rel_entity_move", after).len() == 1usize, "{client}")
     }
 }

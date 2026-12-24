@@ -7,6 +7,7 @@ import nbt.tag.{Form, copy}
 import session.{Seen}
 import step.{Ctx, Handler, Quick, Through}
 import steps.s770_771.ghastlings
+import steps.s770_771.seats
 import steps.s770_771.store.{FALLING_BLOCK, GLOW_ITEM_FRAME, Ghast, HAPPY_GHAST, ITEM_FRAME, PAINTING, SCALE_770, Store, custom_stat}
 import types.changed.{pass_records}
 import types.chunk.{sections}
@@ -18,7 +19,7 @@ import types.recipe.{recipe_display, slot_display}
 import types.sound.{heard}
 import types.stats
 import types.substitute.{note}
-import wire.{MAX_STRING, Reader, Writer}
+import wire.{MAX_STRING, Reader, Writer, degrees_to_angle}
 import words.component.{Words}
 
 const MAX_LIST: usize = 1048576
@@ -72,13 +73,15 @@ pub struct RemoveEntities {}
 impl Handler<Store> for RemoveEntities {
     fn run(ctx: mut Ctx<Store>) ! Error {
         let n = try ctx.r.count(MAX_LIST)
+        var with = List<i32>()
         for _ in 0usize..n {
             let id = try ctx.r.varint()
             _ = ctx.store.entities.remove(id)
-            _ = ctx.store.ghasts.remove(id)
+            if let it = ctx.store.ghasts.remove(id) { for one in it.seats { with.push(one.stand) } }
             if ctx.store.mount == some(id) { ctx.store.mount = none }
         }
         ctx.pass()
+        if not with.is_empty() { seats.destroy(mut ctx, with) }
     }
 }
 
@@ -89,26 +92,28 @@ impl Handler<Store> for Login {
     fn run(ctx: mut Ctx<Store>) ! Error {
         ctx.store.me = try ctx.r.i32()
         ctx.store.mount = none
+        // The client has none of them any more.
+        ctx.store.ghasts.clear()
         ctx.pass()
     }
 }
 
-/// `set_passengers`: whoever sits on a happy ghast doesn't see it (`ghastlings`).
+/// `set_passengers`: who rides a happy ghast gets a seat of their own (`seats`).
 pub struct Passengers {}
 
 impl Handler<Store> for Passengers {
     fn run(ctx: mut Ctx<Store>) ! Error {
         let vehicle = try ctx.r.varint()
-        var mine = false
-        for _ in 0usize..(try ctx.r.count(MAX_LIST)) { if (try ctx.r.varint()) == ctx.store.me { mine = true } }
-        ctx.pass()
+        var riders = List<i32>()
+        for _ in 0usize..(try ctx.r.count(MAX_LIST)) { riders.push(try ctx.r.varint()) }
+        let ghast = ctx.store.ghasts.contains(vehicle)
         // Of another mount than theirs this says nothing about the player.
-        if mine {
-            let on = if ctx.store.ghasts.contains(vehicle) { some(vehicle) } else { none }
-            ghastlings.seated(mut ctx, on)
+        if riders.contains(ctx.store.me) {
+            ctx.store.mount = if ghast { some(vehicle) } else { none }
         } else if ctx.store.mount == some(vehicle) {
-            ghastlings.seated(mut ctx, none)
+            ctx.store.mount = none
         }
+        if ghast { seats.seat(mut ctx, vehicle, riders) } else { ctx.pass() }
     }
 }
 
@@ -116,37 +121,59 @@ impl Quick<Store> for Passengers {
     fn see(store: mut Store, r: mut Reader, w: mut Writer) -> Seen ! Error { return if store.ghasts.is_empty() { Seen.Same } else { Seen.Full } }
 }
 
-/// `rel_entity_move` and `entity_move_look`: only watched, for happy ghasts.
+/// `rel_entity_move`, `entity_move_look` and `entity_look`: only watched, for happy ghasts, whose seats go along.
 pub struct StepBy {}
+pub struct StepAndTurn {}
+pub struct Turn {}
 
-impl Quick<Store> for StepBy {
-    fn see(store: mut Store, r: mut Reader, w: mut Writer) -> Seen ! Error {
-        if not store.ghasts.is_empty() {
-            let id = try r.varint()
-            let by = (try r.i16(), try r.i16(), try r.i16())
-            ghastlings.moves(mut store, id, by)
-        }
-        return Seen.Same
-    }
+impl Handler<Store> for StepBy { fn run(ctx: mut Ctx<Store>) ! Error { try goes(mut ctx, true, false) } }
+impl Handler<Store> for StepAndTurn { fn run(ctx: mut Ctx<Store>) ! Error { try goes(mut ctx, true, true) } }
+impl Handler<Store> for Turn { fn run(ctx: mut Ctx<Store>) ! Error { try goes(mut ctx, false, true) } }
+
+impl Quick<Store> for StepBy { fn see(store: mut Store, r: mut Reader, w: mut Writer) -> Seen ! Error { return try went(mut store, mut r, true, false) } }
+impl Quick<Store> for StepAndTurn { fn see(store: mut Store, r: mut Reader, w: mut Writer) -> Seen ! Error { return try went(mut store, mut r, true, true) } }
+impl Quick<Store> for Turn { fn see(store: mut Store, r: mut Reader, w: mut Writer) -> Seen ! Error { return try went(mut store, mut r, false, true) } }
+
+fn goes(ctx: mut Ctx<Store>, steps: bool, turns: bool) ! Error {
+    let id = try ctx.r.varint()
+    let by = if steps { (try ctx.r.i16(), try ctx.r.i16(), try ctx.r.i16()) } else { (0i16, 0i16, 0i16) }
+    ghastlings.moves(mut ctx.store, id, by, if turns { some(try ctx.r.u8()) } else { none })
+    ctx.pass()
+    seats.go(mut ctx, id)
 }
 
-/// `sync_entity_position`: only watched, for happy ghasts.
+fn went(store: mut Store, r: mut Reader, steps: bool, turns: bool) -> Seen ! Error {
+    if store.ghasts.is_empty() { return Seen.Same }
+    let id = try r.varint()
+    if let it = store.ghasts.find(id) { if not it.seats.is_empty() { return Seen.Full } } else { return Seen.Same }
+    let by = if steps { (try r.i16(), try r.i16(), try r.i16()) } else { (0i16, 0i16, 0i16) }
+    ghastlings.moves(mut store, id, by, if turns { some(try r.u8()) } else { none })
+    return Seen.Same
+}
+
+/// `sync_entity_position`: only watched, for the same.
 pub struct SyncEntityPosition {}
 
 impl Handler<Store> for SyncEntityPosition {
     fn run(ctx: mut Ctx<Store>) ! Error {
-        if not ctx.store.ghasts.is_empty() {
-            let id = try ctx.r.varint()
-            let at = (try ctx.r.f64(), try ctx.r.f64(), try ctx.r.f64())
-            ghastlings.moved(mut ctx.store, id, at)
+        if ctx.store.ghasts.is_empty() {
+            ctx.pass()
+            return
         }
+        let id = try ctx.r.varint()
+        let at = (try ctx.r.f64(), try ctx.r.f64(), try ctx.r.f64())
+        // Its motion.
+        _ = try ctx.r.bytes(24usize)
+        let yaw = degrees_to_angle(try ctx.r.f32())
+        ghastlings.moved(mut ctx.store, id, at, yaw)
         ctx.pass()
+        seats.go(mut ctx, id)
     }
 }
 
 /// `entity_metadata`: the entries of item frames, paintings and happy ghasts placed as 1.21.5
 /// has them (`Store.metadata_index`), and the IDs in the values mapped. The serializers are the
-/// same on both sides. Whether a happy ghast is a baby goes its own way (`ghastlings`).
+/// same on both sides. Whether a happy ghast is a baby goes its own way (`ghastlings`), and its seats have its health.
 pub struct EntityMetadata {}
 
 impl Handler<Store> for EntityMetadata {
@@ -154,6 +181,7 @@ impl Handler<Store> for EntityMetadata {
         let entity = try ctx.r.varint()
         let ghast = ctx.store.ghasts.contains(entity)
         var baby: bool? = none
+        var health: List<u8>? = none
         var out = Writer.new()
         out.varint(entity)
         loop {
@@ -171,13 +199,9 @@ impl Handler<Store> for EntityMetadata {
             }
             let body = one.into_bytes()
             out.u8(u8.wrap(index))
-            // Whoever sits on it doesn't see it.
-            if ctx.store.mount == some(entity) and index == i32(ghastlings.FLAGS) {
-                out.raw(ghastlings.unseen(body))
-            } else {
-                out.raw(body)
-            }
+            out.raw(body)
             if ghast {
+                if index == i32(seats.HEALTH) { health = some(body.copy()) }
                 ghastlings.keep(mut ctx.store, entity, u8.wrap(index), body)
             }
         }
@@ -186,6 +210,7 @@ impl Handler<Store> for EntityMetadata {
             ghastlings.grow(mut ctx, entity, b)
         }
         ctx.to_client("entity_metadata", out)
+        if let now = health { seats.heal(mut ctx, entity, now) }
     }
 }
 

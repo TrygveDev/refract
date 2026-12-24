@@ -1,0 +1,171 @@
+/// The four seats of a happy ghast, for a client before 1.21.6. Its game has a ghast in its place (`ghastlings`), and seats whoever rides one in its middle, all
+/// in the same spot: one looked out from inside the other, others hardly saw them, and the ghast's back hid the ground from all of them.
+///
+/// So each rider gets a stand of their own to sit on, which nobody sees and which has no size, right where 26.4.1 has them: one at each side, the one who steers
+/// in front (`EntityTypes.HAPPY_GHAST`). The old ghast's back is as high as the real one's: its body is drawn from 0.4 blocks below its feet to 4.06 above them
+/// (4.5 times a cube of 16 pixels in the middle of 17.6, `GhastModel`, 1.21.5 jar; `ModelGhast` and `RenderGhast`, 1.8.9 jar).
+///
+/// - **The stands go** wherever the ghast goes, and turn with it. The server moves it for these clients (`mounts`), so the client never has it elsewhere.
+/// - **The hearts** a rider sees are the stand's, so it has the ghast's.
+/// - **A click** of a rider's on their own ghast goes nowhere. The game leaves out what its player sits on, and for this one that is the stand.
+module steps.s770_771.seats
+
+import std.math.{PI, cos, sin}
+import step.{Ctx}
+import steps.s770_771.store.{Ghast, Seat, Store}
+import types.metadata.{END}
+import wire.{Writer}
+
+/// Where the riders sit above the ghast's feet, one after the other, for one that looks along z (`EntityTypes.HAPPY_GHAST`, 26.4.1 jar).
+const SEATS: [(f64, f64, f64); 4] = [(0.0, 4.0, 1.7), (-1.7, 4.0, 0.0), (0.0, 4.0, -1.7), (1.7, 4.0, 0.0)]
+
+/// Since 1.20.2 a player's feet are 0.6 blocks below what they sit on, as today, and before that 0.35 (`Player.getMyRidingOffset`, 1.20.1 jar).
+const LOWER_FROM: i32 = 764
+const HIGHER: f64 = 0.25
+
+/// 1.21.5's entity type of an armor stand (registry report), and its entity data that is used here.
+const ARMOR_STAND: i32 = 5
+const FLAGS: u8 = 0
+const INVISIBLE: u8 = 0x20
+const STAND_FLAGS: u8 = 15
+const NO_SIZE: u8 = 0x10
+const BYTE: i32 = 0
+/// `LivingEntity.DATA_HEALTH_ID`.
+pub const HEALTH: u8 = 9
+
+/// How many parts of a block an entity's step is told in.
+const PARTS: f64 = 4096.0
+
+/// `riders` sit on happy ghast `ghast` from now on, in this order. It is told anew when the client gets to know one of them.
+pub fn seat(ctx: mut Ctx<Store>, ghast: i32, riders: List<i32>) {
+    let old = ctx.store.ghasts.remove(ghast) else return
+    var it = old
+    var left = List<i32>()
+    for one in it.seats { if not riders.contains(one.rider) { left.push(one.stand) } }
+    for stand in left { sits(mut ctx, stand, none) }
+    if not left.is_empty() { destroy(mut ctx, left) }
+    var seats = List<Seat>()
+    for (n, rider) in riders.enumerate() {
+        if let i = it.seats.position(|s| s.rider == rider) {
+            seats.push(it.seats[i])
+        } else {
+            let one = Seat { rider: rider, stand: ctx.store.next, at: place(ctx.words.client, it, n), yaw: it.turn[1] }
+            ctx.store.next += 1
+            put(mut ctx, it, one)
+            seats.push(one)
+        }
+    }
+    it.seats = seats.copy()
+    ctx.store.ghasts.insert(ghast, it)
+    // Who sat behind somebody who got off moves up.
+    go(mut ctx, ghast)
+    for one in seats { sits(mut ctx, one.stand, some(one.rider)) }
+}
+
+/// Takes the seats of happy ghast `ghast` along to where it is now.
+pub fn go(ctx: mut Ctx<Store>, ghast: i32) {
+    let old = ctx.store.ghasts.remove(ghast) else return
+    var it = old
+    for n in 0usize..it.seats.len() {
+        let was = it.seats[n]
+        let one = Seat { rider: was.rider, stand: was.stand, at: place(ctx.words.client, it, n), yaw: it.turn[1] }
+        if one != was {
+            it.seats[n] = one
+            step(mut ctx, was, one)
+        }
+    }
+    ctx.store.ghasts.insert(ghast, it)
+}
+
+/// Happy ghast `ghast` has `health` now, with its serializer.
+pub fn heal(ctx: mut Ctx<Store>, ghast: i32, health: List<u8>) {
+    var stands = List<i32>()
+    if let it = ctx.store.ghasts.find(ghast) { for one in it.seats { stands.push(one.stand) } }
+    for stand in stands {
+        var w = Writer.new()
+        w.varint(stand)
+        w.u8(HEALTH)
+        w.raw(health)
+        w.u8(END)
+        ctx.to_client("entity_metadata", w)
+    }
+}
+
+pub fn destroy(ctx: mut Ctx<Store>, gone: List<i32>) {
+    var w = Writer.new()
+    w.count(gone.len())
+    for id in gone { w.varint(id) }
+    ctx.to_client("entity_destroy", w)
+}
+
+// Where the stand of seat `n` of happy ghast `it` has to be for a client of protocol `client`, in 1/4096 blocks.
+fn place(client: i32, it: Ghast, n: usize) -> (i64, i64, i64) {
+    let (x, y, z) = SEATS[n.min(SEATS.len() - 1)]
+    let turn = f64(it.turn[1]) * PI / 128.0
+    let (s, c) = (sin(turn), cos(turn))
+    let up = y * it.scale - (if client < LOWER_FROM { HIGHER } else { 0.0 })
+    return (parts(it.at.0 + (x * c - z * s) * it.scale), parts(it.at.1 + up), parts(it.at.2 + (z * c + x * s) * it.scale))
+}
+
+fn parts(at: f64) -> i64 { return i64.saturate((at * PARTS + 0.5).floor()) }
+
+fn put(ctx: mut Ctx<Store>, it: Ghast, one: Seat) {
+    var w = Writer.new()
+    w.varint(one.stand)
+    // The ghast's own with the stand's ID in it.
+    var uuid = it.uuid.copy()
+    for i in 0usize..4 { uuid[8 + i] ^= u8.wrap(one.stand >> (i32.wrap(i) * 8)) }
+    w.raw(uuid)
+    w.varint(ARMOR_STAND)
+    for at in [one.at.0, one.at.1, one.at.2] { w.f64(f64.nearest(at) / PARTS) }
+    w.u8(0)
+    w.u8(one.yaw)
+    w.u8(one.yaw)
+    // No data and no motion.
+    w.varint(0)
+    w.raw([0; 6])
+    ctx.to_client("spawn_entity", w)
+    var says = Writer.new()
+    says.varint(one.stand)
+    says.u8(FLAGS)
+    says.varint(BYTE)
+    says.u8(INVISIBLE)
+    if let health = it.kept.find(HEALTH) {
+        says.u8(HEALTH)
+        says.raw(health.copy())
+    }
+    says.u8(STAND_FLAGS)
+    says.varint(BYTE)
+    says.u8(NO_SIZE)
+    says.u8(END)
+    ctx.to_client("entity_metadata", says)
+}
+
+// Moves a seat as the server moves an entity: by a step if it is short enough, or to where it is.
+fn step(ctx: mut Ctx<Store>, was: Seat, one: Seat) {
+    let by = [one.at.0 - was.at.0, one.at.1 - was.at.1, one.at.2 - was.at.2]
+    var w = Writer.new()
+    w.varint(one.stand)
+    if by.all(|d| d >= -32768 and d <= 32767) {
+        for d in by { w.i16(i16.wrap(d)) }
+        w.u8(one.yaw)
+        w.u8(0)
+        w.bool(false)
+        ctx.to_client("entity_move_look", w)
+        return
+    }
+    for at in [one.at.0, one.at.1, one.at.2] { w.f64(f64.nearest(at) / PARTS) }
+    for _ in 0..3 { w.f64(0.0) }
+    w.f32(f32(one.yaw) * 360.0f32 / 256.0f32)
+    w.f32(0.0f32)
+    w.bool(false)
+    ctx.to_client("sync_entity_position", w)
+}
+
+fn sits(ctx: mut Ctx<Store>, stand: i32, rider: i32?) {
+    var w = Writer.new()
+    w.varint(stand)
+    w.present(rider != none)
+    if let id = rider { w.varint(id) }
+    ctx.to_client("set_passengers", w)
+}
