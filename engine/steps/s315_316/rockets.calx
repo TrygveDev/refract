@@ -12,10 +12,11 @@ module steps.s315_316.rockets
 import state.{Bound, Dir, State}
 import step.{Ctx, Handler, Table}
 import steps.s315_316.flight.{Flight, Way}
+import steps.s315_316.gliding.{BEFORE, breathes, guides, says, speeds}
+import steps.s315_316.wings.{Wings}
 import steps.s316_335.entities.{Destroy, Metadata, field}
 import steps.s316_335.store.{Store}
 import steps.s316_335.world.{Join, Respawn}
-import wire.{Writer}
 
 /// A rocket among the objects.
 const ROCKET: i32 = -76
@@ -26,10 +27,8 @@ const INTEGER: u8 = 1
 const FLAGS: u8 = 0
 const BYTE: u8 = 0
 const GLIDES: i32 = 128
-
-/// The fastest a packet can tell of, in blocks per tick, and its unit.
-const FASTEST: f64 = 3.9
-const UNIT: f64 = 8000.0
+/// How much air is left.
+const AIR: u8 = 1
 
 /// `login`: which one is the client's player.
 pub struct Begin {}
@@ -37,6 +36,7 @@ impl Handler<Store> for Begin {
     fn run(ctx: mut Ctx<Store>) ! Error {
         let start = ctx.r.mark()
         ctx.store.flight = Flight { player: try ctx.r.i32() }
+        ctx.store.wings = Wings { needed: ctx.words.client < BEFORE }
         ctx.r.seek(start)
         try Join.run(mut ctx)
     }
@@ -47,6 +47,7 @@ pub struct Elsewhere {}
 impl Handler<Store> for Elsewhere {
     fn run(ctx: mut Ctx<Store>) ! Error {
         ctx.store.flight = Flight { player: ctx.store.flight.player }
+        ctx.store.wings.elsewhere()
         try Respawn.run(mut ctx)
     }
 }
@@ -58,7 +59,12 @@ impl Handler<Store> for Told {
         let start = ctx.r.mark()
         let id = try ctx.r.varint()
         if id == ctx.store.flight.player {
-            if let flags = try field(ctx.store, 0, FLAGS, BYTE, mut ctx.r) { ctx.store.flight.glides = flags & GLIDES != 0 }
+            if let flags = try field(ctx.store, 0, FLAGS, BYTE, mut ctx.r) { says(mut ctx.store, flags & GLIDES != 0) }
+            if ctx.store.wings.needed {
+                ctx.r.seek(start)
+                _ = try ctx.r.varint()
+                if let air = try field(ctx.store, 0, AIR, INTEGER, mut ctx.r) { breathes(mut ctx, air) }
+            }
         } else if let entity = ctx.store.tracked.get(id) {
             if entity.kind == ROCKET {
                 if let on = try field(ctx.store, ROCKET, CARRIES, INTEGER, mut ctx.r) { ctx.store.flight.hangs(id, on) }
@@ -88,6 +94,7 @@ impl Handler<Store> for Placed {
     fn run(ctx: mut Ctx<Store>) ! Error {
         ctx.store.flight.placed()
         ctx.pass()
+        ctx.store.flight.confirmed(try ctx.r.varint())
     }
 }
 
@@ -100,12 +107,11 @@ fn moves(ctx: mut Ctx<Store>, places: bool, turns: bool) ! Error {
     }
     let stands = (try ctx.r.u8()) != 0
     ctx.pass()
-    if let v = ctx.store.flight.moved(to, stands) {
-        var w = Writer.new()
-        w.varint(ctx.store.flight.player)
-        for part in [v.x, v.y, v.z] { w.i16(i16.wrap(i64.round(part.max(-FASTEST).min(FASTEST) * UNIT))) }
-        ctx.to_client("entity_velocity", w)
+    if ctx.store.wings.needed {
+        guides(mut ctx, to, stands)
+        return
     }
+    if let v = ctx.store.flight.moved(to, stands) { speeds(mut ctx, v) }
 }
 
 /// `position`.

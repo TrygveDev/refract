@@ -23,16 +23,18 @@
 /// What a player placed, or dug in creative (`Output.tried`), is looked at once the server is through with it. Where it refused, the client
 /// is told the blocks around, which it has turned by itself. So it is with a block that comes back after a dig (`Ctx.ask_block`).
 import calcite.{BlockPos, Connection, GAME_MODE_ADVENTURE, GAME_MODE_CREATIVE, GAME_MODE_SURVIVAL, Location, MESSAGE_TARGET_PLAYER, NetCtx, PROTOCOL_STATE_PLAY, Player, RegionCtx, World}
+import memory.{custom_payload}
 import refract.dig_speed.{CHANNEL}
 import refract.gen.packets.{packet_names}
 import refract.halves.{BEGAN, PLACED, Tried}
 import refract.picks
 import refract.pours.{Look}
 import refract.state.{Bound, State}
+import refract.steps.s777_778.packs.{HEARD}
 import refract.textures.looks.{turns}
 import refract.types.fires.{beside}
 import refract.water_plants
-import refract.wire.{Position, Reader, Writer}
+import refract.wire.{MAX_STRING, Position, Reader, Writer}
 import std.nbt.{Tag, decode_any}
 import translate.{NEW}
 
@@ -76,20 +78,20 @@ const MAX_STACK: usize = 65536
 
 /// Sends the positions to the player's region: blocks to tell the client of, places to tell it of
 /// what is `around`, blocks the player `digs`, questions what they look at (`sights`) and where upper `halves` can be. A host that refuses leaves the client as it was,
-/// which is no reason to fail the frame.
-pub fn ask(net: NetCtx, current: Connection, protocol: i32, blocks: own List<Position>, around: own List<Position>, digs: own List<Position>, sights: own List<i32>, looks: own List<Look>, halves: own List<Position>) {
+/// and `asking` hears how many messages there are, each of which the region answers with `heard`.
+pub fn ask(net: NetCtx, current: Connection, protocol: i32, blocks: own List<Position>, around: own List<Position>, digs: own List<Position>, sights: own List<i32>, looks: own List<Look>, halves: own List<Position>) -> usize {
     if blocks.is_empty() and around.is_empty() and digs.is_empty() and sights.is_empty() and looks.is_empty() and halves.is_empty() {
-        return
+        return 0
     }
-    let ok(player) = net.connection_player(current) else return
+    let ok(player) = net.connection_player(current) else return 0
+    var sent = 0usize
     if not sights.is_empty() {
         var w = Writer.new()
         w.u64(player.raw)
         w.varint(protocol)
         for question in sights { w.varint(question) }
-        if let err(_) = net.message_send(MESSAGE_TARGET_PLAYER, player.raw, u32.wrap(SIGHT), w.into_bytes(), 0) {
-            return
-        }
+        if let err(_) = net.message_send(MESSAGE_TARGET_PLAYER, player.raw, u32.wrap(SIGHT), w.into_bytes(), 0) { return sent }
+        sent += 1
     }
     if not looks.is_empty() {
         var w = Writer.new()
@@ -100,9 +102,8 @@ pub fn ask(net: NetCtx, current: Connection, protocol: i32, blocks: own List<Pos
             w.f32(look.pitch)
             w.bool(look.blocks)
         }
-        if let err(_) = net.message_send(MESSAGE_TARGET_PLAYER, player.raw, u32.wrap(LOOKS), w.into_bytes(), 0) {
-            return
-        }
+        if let err(_) = net.message_send(MESSAGE_TARGET_PLAYER, player.raw, u32.wrap(LOOKS), w.into_bytes(), 0) { return sent }
+        sent += 1
     }
     for (channel, positions) in [(BLOCKS, blocks), (AROUND, around), (DIGS, digs), (HALVES, halves)] {
         if positions.is_empty() {
@@ -116,16 +117,16 @@ pub fn ask(net: NetCtx, current: Connection, protocol: i32, blocks: own List<Pos
         for p in positions {
             w.i64(p.pack_xzy())
         }
-        if let err(_) = net.message_send(MESSAGE_TARGET_PLAYER, player.raw, u32.wrap(channel), w.into_bytes(), 0) {
-            return
-        }
+        if let err(_) = net.message_send(MESSAGE_TARGET_PLAYER, player.raw, u32.wrap(channel), w.into_bytes(), 0) { return sent }
+        sent += 1
     }
+    return sent
 }
 
-/// Sends what the player placed and began to dig to their region, to tell the client the blocks around where the server refused it.
-pub fn ask_tried(net: NetCtx, current: Connection, tried: List<Tried>) {
-    if tried.is_empty() { return }
-    let ok(player) = net.connection_player(current) else return
+/// Sends what the player placed and began to dig to their region, to tell the client the blocks around where the server refused it. Gives how many messages that took.
+pub fn ask_tried(net: NetCtx, current: Connection, tried: List<Tried>) -> usize {
+    if tried.is_empty() { return 0 }
+    let ok(player) = net.connection_player(current) else return 0
     var w = Writer.new()
     w.u64(player.raw)
     for one in tried {
@@ -135,13 +136,14 @@ pub fn ask_tried(net: NetCtx, current: Connection, tried: List<Tried>) {
         w.i64(one.next.pack_xzy())
     }
     // A host that refuses leaves the client as it was.
-    if let err(_) = net.message_send(MESSAGE_TARGET_PLAYER, player.raw, u32.wrap(TRIED), w.into_bytes(), 0) { return }
+    if let err(_) = net.message_send(MESSAGE_TARGET_PLAYER, player.raw, u32.wrap(TRIED), w.into_bytes(), 0) { return 0 }
+    return 1
 }
 
-/// Sends clicks that may have been meant for a plant under water to the player's region, to find it.
-pub fn ask_plants(net: NetCtx, current: Connection, protocol: i32, clicks: List<water_plants.Click>) {
-    if clicks.is_empty() { return }
-    let ok(player) = net.connection_player(current) else return
+/// Sends clicks that may have been meant for a plant under water to the player's region, to find it. Gives how many messages that took.
+pub fn ask_plants(net: NetCtx, current: Connection, protocol: i32, clicks: List<water_plants.Click>) -> usize {
+    if clicks.is_empty() { return 0 }
+    let ok(player) = net.connection_player(current) else return 0
     var w = Writer.new()
     w.u64(player.raw)
     w.varint(protocol)
@@ -150,11 +152,12 @@ pub fn ask_plants(net: NetCtx, current: Connection, protocol: i32, clicks: List<
         w.i64(if let hit = click.hit { hit.pack_xzy() } else { 0 })
     }
     // A host that refuses leaves the plant where it is.
-    if let err(_) = net.message_send(MESSAGE_TARGET_PLAYER, player.raw, u32.wrap(PLANTS), w.into_bytes(), 0) { return }
+    if let err(_) = net.message_send(MESSAGE_TARGET_PLAYER, player.raw, u32.wrap(PLANTS), w.into_bytes(), 0) { return 0 }
+    return 1
 }
 
 /// A message on `channel` that arrived in a region. The player may have left or moved since, so
-/// what can't be answered is left out: an error here would count as a fault of the plugin.
+/// what can't be answered is left out: an error here would count as a fault of the plugin. The connection is told when it is through (`asking`).
 pub fn answer(region: RegionCtx, channel: u64) {
     if channel != BLOCKS and channel != AROUND and channel != DIGS and channel != SIGHT and channel != LOOKS and channel != HALVES and channel != TRIED and channel != PLANTS {
         return
@@ -168,8 +171,12 @@ pub fn answer(region: RegionCtx, channel: u64) {
         protocol = named
     }
     let player = Player { raw: raw }
-    let ok(place) = region.player_location(player) else return
     let ok(connection) = region.player_connection(player) else return
+    if let ok(place) = region.player_location(player) { tell_what_was_asked(region, channel, player, connection, protocol, place, mut r) }
+    if let err(_) = region.packet_send(connection, PROTOCOL_STATE_PLAY, custom_payload(), heard()) { return }
+}
+
+fn tell_what_was_asked(region: RegionCtx, channel: u64, player: Player, connection: Connection, protocol: i32, place: Location, r: mut Reader) {
     if channel == SIGHT {
         tell_sight(region, player, connection, protocol, place, mut r)
         return
@@ -457,3 +464,13 @@ fn a_block_has_six_beside_it() {
 fn the_server_has_both_packets() {
     assert(packet_id("block_change") != none and packet_id("custom_payload") != none)
 }
+
+/// What the region sends when it is done with a message.
+pub fn heard() -> List<u8> {
+    var w = Writer.new()
+    w.string(String(HEARD), MAX_STRING)
+    return w.into_bytes()
+}
+
+/// Whether `body`, a `custom_payload` of the server's, is that.
+pub fn is_heard(body: List<u8>) -> bool { return body == heard() }
