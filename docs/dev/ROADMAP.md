@@ -54,17 +54,16 @@ packets. What is left:
 
 - **A spear's charge on foot does nothing on 1.8**, because the game walks slowly while it blocks with the sword it is shown. On
   a mount it should work, which was not played. Up to 1.21.10 a shield in the off hand goes up with every use of a spear, and slows the player too. *Read in the jars.*
-- **A brush makes a mooshroom vanish** for the player who clicks it, up to 1.12.2: the game shears it, and takes the mooshroom away
-  before the server has made a cow of it. It is back when the player has been away. *Seen in Mojang's own client.* Everything else a stand-in does
-  to a mob is put right (`engine/mob_clicks.calx`), but for hearts over an animal that wasn't fed. So is what anything does to a mob
-  that is shown as another, but for the hearts 1.8 shows for half a minute over a strider fed wheat.
+- **1.8 shows hearts for half a minute over an animal that wasn't fed**: a cow or a sheep clicked with dry grass, which is wheat there, and a strider, which is a cow, clicked with
+  wheat. Everything else a stand-in does to a mob is put right (`engine/mob_clicks.calx`). From 1.9 on the game leaves the feeding to the server. The game stops the hearts when it
+  hears that the animal's age isn't 0 (byte 12 of its data), so 1 and then 0 again would do. The server's own format has no such number, only whether it is a baby. *Read in the jars.*
 - **Stand-ins stack higher or lower than the real item** up to 1.20.4, where a stack can't say its limit itself.
 - **A rare newer item has a colored name in the list on a closed box** on 1.20.5 to 1.21.11, where the game writes them all in one
   color. *Read in code.* On older versions `uncolor` in `engine/steps/s765_766/items.calx` takes the color off.
 - **A piglin head on someone's head is a skeleton skull** up to 1.19.2. It is right in a slot and in the hand, but the game draws a worn
   skull with code of its own, which no pack changes. *Measured* in the packets.
-- **The player's own copper armor looks like iron armor when worn** on 1.20 to 1.21.1 with the pack if the piece has a trim of its own, and the player's own copper boots do from 1.17
-  to 1.19.4, and to 1.21.8 for who hasn't got the pack. Everything else is copper with the pack, or leather dyed like copper. A horse's looks like iron armor up to 1.13.2.
+- **The player's own copper boots look like iron boots when worn** from 1.17 to 1.19.4, to 1.21.1 with the pack if they have a trim of their own, and to 1.21.8 for who hasn't got the
+  pack. Everything else is copper with the pack, or leather dyed like copper. A horse's looks like iron armor up to 1.13.2.
   Why is in [LEGACY_TEXTURES](LEGACY_TEXTURES.md). *Read in code.*
 - **A hotbar saved in creative mode forgets enchantments in full boxes** if it was saved while many boxes were in sight and is loaded
   on another day. *Read in code.* Why is in [MAPPINGS](MAPPINGS.md), "Creative stacks".

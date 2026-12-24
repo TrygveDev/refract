@@ -35,7 +35,7 @@
     {"wait": 700},
     {"shot": "after the honey"},
     {"expect": "items entity {player} hotbar.0 minecraft:glass_bottle"},
-    {"command": "effect give {player} minecraft:hunger 2 255 true"},
+    {"command": "effect give {player} minecraft:hunger 4 255 true"},
     {"wait": 2500},
     {"command": "item replace entity {player} hotbar.0 with minecraft:bread 2"},
     {"wait": 700},
