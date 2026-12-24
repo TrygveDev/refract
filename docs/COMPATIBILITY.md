@@ -42,7 +42,7 @@ This page is about the newest code, on `main`. When the last release, 0.3.0, is 
 | 1.18 to 1.18.1 | 757 | ✅ | ✅ 1.18.1 | 🟩 95 % | 🟩 100 % | 🟧 73 % | 🟩 98 % | 🟩 93 % | 🟩 97 % | 🟩 95 % ▸ | |
 | 1.17.1 | 756 | ✅ | ✅ 1.17.1 | 🟩 95 % | 🟩 100 % | 🟧 73 % | 🟩 97 % | 🟩 93 % | 🟩 97 % | 🟩 95 % ▸ | |
 | 1.17 | 755 | ✅ | ✅ 1.17 | 🟩 95 % | 🟩 100 % | 🟧 73 % | 🟩 97 % | 🟩 93 % | 🟩 97 % | 🟩 95 % ▸ | |
-| 1.16.4 to 1.16.5 | 754 | ✅ | ✅ 1.16.5 | 🟩 93 % | 🟩 100 % | 🟧 69 % | 🟩 97 % | 🟨 89 % | 🟩 94 % | 🟩 95 % ▸ | Players see 256 of the world's 384 blocks of height; one quick click is enough to break a candle, which takes the button for a moment on 26.4.1; with the pack the sky has no clouds, and without it they hang right above the sea; a spyglass zooms without showing its rim; a spyglass doesn't zoom for who has turned off "FOV Effects" in the game's options (1.16.2 to 1.16.5); with the pack, the player sinks into powder snow in leather boots too (1.9 to 1.16.5) |
+| 1.16.4 to 1.16.5 | 754 | ✅ | ✅ 1.16.5 | 🟩 93 % | 🟩 100 % | 🟧 69 % | 🟩 97 % | 🟨 89 % | 🟩 94 % | 🟩 95 % ▸ | Players see 256 of the world's 384 blocks of height at a time, those around them; in a deep mine and high up in the air, the height on F3 is 64 off; one quick click is enough to break a candle, which takes the button for a moment on 26.4.1; with the pack the sky has no clouds; a spyglass zooms without showing its rim; a spyglass doesn't zoom for who has turned off "FOV Effects" in the game's options (1.16.2 to 1.16.5); with the pack, the player sinks into powder snow in leather boots too (1.9 to 1.16.5) |
 | 1.16.3 | 753 | ✅ | ✅ 1.16.3 | 🟩 93 % | 🟩 100 % | 🟧 69 % | 🟩 97 % | 🟨 89 % | 🟩 94 % | 🟩 95 % ▸ | |
 | 1.16.2 | 751 | ✅ | ✅ 1.16.2 | 🟩 93 % | 🟩 100 % | 🟧 69 % | 🟩 97 % | 🟨 89 % | 🟩 94 % | 🟩 95 % ▸ | |
 | 1.16.1 | 736 | ✅ | ✅ 1.16.1 | 🟩 92 % | 🟩 100 % | 🟧 69 % | 🟩 97 % | 🟨 88 % | 🟩 94 % | 🟩 95 % ▸ | A newer biome, or one of the server's data packs, has the music, the background noise and the colors of one the game knows |
@@ -127,9 +127,10 @@ has seen every one of them there. What was played is in the two columns behind t
 | A worn piglin head looks like a skeleton skull | 1.8 to 1.19.2 | measured |
 | The inventory key in a boat with a chest opens the player's own inventory, not the chest, which a click with the sneak key held opens | 1.12 to 1.18.2 | read in code |
 | The game doesn't show a goat horn being blown | 1.8 to 1.18.2 | read in code |
-| Players see 256 of the world's 384 blocks of height | 1.8 to 1.16.5 | measured |
+| Players see 256 of the world's 384 blocks of height at a time, those around them | 1.8 to 1.16.5 | measured |
+| In a deep mine and high up in the air, the height on F3 is 64 off | 1.8 to 1.16.5 | measured |
 | One quick click is enough to break a candle, which takes the button for a moment on 26.4.1 | 1.8 to 1.16.5 | measured |
-| With the pack the sky has no clouds, and without it they hang right above the sea | 1.8 to 1.16.5 | measured |
+| With the pack the sky has no clouds | 1.8 to 1.16.5 | measured |
 | A spyglass zooms without showing its rim | 1.8 to 1.16.5 | measured |
 | A spyglass doesn't zoom for who has turned off "FOV Effects" in the game's options | 1.16.2 to 1.16.5 | read in code |
 | With the pack, the player sinks into powder snow in leather boots too | 1.9 to 1.16.5 | measured |
