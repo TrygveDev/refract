@@ -97,7 +97,8 @@ const SMALL = 0.7
 const HEAD = 0.625
 const round = n => Math.round(n * 1e6) / 1e6
 
-// The game's own steps to draw what is on the head of a small armor stand, as matrices: `RendererLivingEntity.doRender`, `LayerCustomHead` and `ItemTransformVec3f` (1.8.9 jar).
+// The game's own steps to draw what is on the head of a small armor stand, as matrices: `RendererLivingEntity.doRender`, `LayerCustomHead`, `ItemRenderer.renderItem`, which makes it twice as large,
+// `ItemTransformVec3f`, and `RenderItem.renderItem`, which makes it half as large again (1.8.9 jar). So a model's translation goes twice as far as its size would have it.
 const times = (a, b) => a.map(row => [0, 1, 2, 3].map(j => row[0] * b[0][j] + row[1] * b[1][j] + row[2] * b[2][j] + (j === 3 ? row[3] : 0)))
 const move = (x, y, z) => [[1, 0, 0, x], [0, 1, 0, y], [0, 0, 1, z]]
 const scale = (x, y, z) => [[x, 0, 0, 0], [0, y, 0, 0], [0, 0, z, 0]]
@@ -116,7 +117,7 @@ export function worn (point, { yaw = 180, pose = [0, 0, 0], sneaks = false }, { 
   const all = [
     turn(180 - yaw, 'y'), scale(-1, -1, 1), move(0, -1.5078125, 0), ...sneaks ? [move(0, SNEAKS, 0)] : [], scale(SMALL, SMALL, SMALL), move(0, 1, 0), move(0, 0.0625, 0),
     turn(pose[2], 'z'), turn(pose[1], 'y'), turn(pose[0], 'x'), move(0, -0.25, 0), turn(180, 'y'), scale(HEAD, -HEAD, -HEAD),
-    move(...t.map(n => n / 16)), turn(r[1], 'y'), turn(r[0], 'x'), turn(r[2], 'z'), scale(...s), move(-0.5, -0.5, -0.5)
+    scale(2, 2, 2), move(...t.map(n => n / 16)), turn(r[1], 'y'), turn(r[0], 'x'), turn(r[2], 'z'), scale(...s), scale(0.5, 0.5, 0.5), move(-0.5, -0.5, -0.5)
   ].reduce(times)
   return all.map(([a, b, c, d]) => a * point[0] / 16 + b * point[1] / 16 + c * point[2] / 16 + d)
 }

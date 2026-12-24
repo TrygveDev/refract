@@ -53,14 +53,16 @@ export default {
     let start = Date.now()
     const now = () => stands(heard.since(start, PACKETS))
     const block = (id, pos) => { const one = coats.find(c => id >= c.first && id < c.first + c.states.length); return { id, pos, plates: one.states[id - one.first].map(n => ({ side: (n & 7) - 1, turn: (n >> 3) & 3, item: items[carriers[(one.model + (n >> 3)) >> 2]] })) } }
+    let placed = []
     /** Which stands `block` has for a player whose eye is at `eye`: those that must be there, and those that may. */
     const wanted = ({ pos, plates }, [ex, ey, ez]) => plates.map(({ side, turn, item }) => {
       const { feet, yaw, sneaks, pose } = standFor(side, turn)
       const key = [...[pos.x, pos.y + lift, pos.z].map((n, i) => n * 32 + feet[i]), yaw / 90, sneaks, quarters(pose[0]), quarters(pose[2])].join()
       const { x, y, z } = pos
-      return { key, item, must: [ey < y, ey > y + 1, ez < z, ez > z + 1, ex < x, ex > x + 1][side] }
+      const [nx, ny, nz] = [[x, y - 1, z], [x, y + 1, z], [x, y, z - 1], [x, y, z + 1], [x - 1, y, z], [x + 1, y, z]][side]
+      const covered = placed.some(b => b.pos.x === nx && b.pos.y === ny && b.pos.z === nz)
+      return { key, item, must: !covered && [ey < y, ey > y + 1, ez < z, ez > z + 1, ex < x, ex > x + 1][side] }
     })
-    let placed = []
     const wrong = (block, eye) => {
       const there = new Map([...now().values()].map(s => [s.key, s.item]))
       for (const { key, item, must } of wanted(block, eye)) {

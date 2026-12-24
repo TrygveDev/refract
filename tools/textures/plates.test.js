@@ -24,6 +24,13 @@ test('a picture lies on its side of the block, a hair outside it', () => {
   }
 })
 
+// Beyond these it takes the limit instead (`ItemTransformVec3f.Deserializer`, 1.8.9 jar).
+test('the game takes what a model says for a head as it is', () => {
+  for (const shape of ['cube', 'enchanting_table', 'end_portal_frame', 'stairs', 'slab', 'carpet']) {
+    for (const { translation, scale } of [headOf(shape), headOf(shape, true)]) assert.ok(translation.every(n => Math.abs(n) <= 24) && scale.every(n => Math.abs(n) <= 4), `${shape}: ${translation}, ${scale}`)
+  }
+})
+
 test('the engine has the same stands', () => {
   const source = fs.readFileSync(new URL('../../engine/steps/s777_778/plates.calx', import.meta.url), 'utf8')
   const list = name => JSON.parse(new RegExp(`const ${name}: \\[.*?; 24\\] = (\\[[^\\]]*\\])`, 's').exec(source)[1].replaceAll('(', '[').replaceAll(')', ']').replace(/,\s*\]$/, ']'))

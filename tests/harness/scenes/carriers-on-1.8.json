@@ -6,6 +6,7 @@
     "gamerule random_tick_speed 0",
     "time set 6000",
     "kill @e[type=!player]",
+    "difficulty easy",
     "gamemode creative {player}"
   ],
   "steps": [
