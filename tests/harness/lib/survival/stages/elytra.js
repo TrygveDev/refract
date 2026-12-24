@@ -3,7 +3,7 @@
 // how it pulls (`engine/steps/s315_316/rockets.calx`), as `rockets.json` has Mojang's own games fly. 1.8 has no elytra: it is let fly like a player in creative, says that
 // it does when the jump key goes down twice, and is told how fast it glides (`gliding.calx`). `elytra-on-1.8.json` has that in Mojang's own game.
 import { HOME } from '../context.js'
-import { Mirror, action, flags, line, listen, send, through } from '../player.js'
+import { Mirror, action, asTold, flags, line, listen, send, through } from '../player.js'
 
 /** The first protocol, 1.11.1, whose game works out for itself how a rocket pulls. A rocket lasts for at least 20 ticks. */
 const PULLED = 316
@@ -29,34 +29,12 @@ async function on18 (ctx) {
   const glides = async () => (await flags(server, ['is_fall_flying'])).length > 0
   const has = flag => ((mine.abilities?.flags ?? 0) & flag) !== 0
   const press = () => send(client, 'abilities', { flags: FLIES | MAY, flyingSpeed: 0, walkingSpeed: 0.1 })
-  // A player who flies with what they are told, for so many ticks or down to the ground. A tick without a word slows them. The game takes a speed and tells of the move it made with
-  // it in one go, and mineflayer tells of moves when its own clock says so, so it is kept from that.
-  const fly = async (ticks) => {
-    const { bot, wire } = client
-    const write = wire.write
-    const at = { ...client.position() }
-    let v = { x: 0, y: 0, z: 0 }
-    bot.physicsEnabled = false
-    wire.write = function (name, fields) { return /^(?:position|position_look|look|flying)$/.test(name) ? undefined : write.call(this, name, fields) }
-    try {
-      let next = Date.now()
-      for (let n = 0; n < ticks && at.y > HOME.y; n++) {
-        client.alive()
-        v = speed ?? { x: v.x * 0.91, y: v.y * 0.6, z: v.z * 0.91 }
-        speed = null
-        for (const c of ['x', 'y', 'z']) at[c] += v[c]
-        at.y = Math.max(at.y, HOME.y)
-        bot.entity.position.set(at.x, at.y + client.lift, at.z)
-        write.call(wire, 'position_look', { x: at.x, y: at.y + client.lift, z: at.z, yaw: 0, pitch: 10, onGround: at.y === HOME.y, flags: { onGround: at.y === HOME.y } })
-        next += 50
-        await ctx.idle(Math.max(1, next - Date.now()))
-      }
-    } finally {
-      wire.write = write
-      bot.entity.velocity.set(0, 0, 0)
-      bot.physicsEnabled = true
-    }
-  }
+  // A player who flies with what they are told, for so many ticks or down to the ground. A tick without a word slows them.
+  const fly = ticks => asTold(ctx, ticks, v => {
+    const now = speed ?? { x: v.x * 0.91, y: v.y * 0.6, z: v.z * 0.91 }
+    speed = null
+    return now
+  }, { floor: HOME.y, pitch: 10 })
   const rows = []
   try {
     await ctx.idle(200)

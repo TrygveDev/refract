@@ -106,6 +106,37 @@ export async function through (ctx, points, onGround = false) {
   }
 }
 
+/**
+ * A bot of 1.8 that goes as it is told, for so many ticks or down to the height `floor`. `speed` gives the speed for the next tick from the last one. That game takes a speed and tells
+ * of the move it made with it in one go, and mineflayer tells of moves when its own clock says so, so it is kept from that.
+ */
+export async function asTold (ctx, ticks, speed, { floor, yaw = 0, pitch = 0 }) {
+  const { client } = ctx
+  const { bot, wire } = client
+  const write = wire.write
+  const at = { ...client.position() }
+  let v = { x: 0, y: 0, z: 0 }
+  bot.physicsEnabled = false
+  wire.write = function (name, fields) { return /^(?:position|position_look|look|flying)$/.test(name) ? undefined : write.call(this, name, fields) }
+  try {
+    let next = Date.now()
+    for (let n = 0; n < ticks && at.y > floor; n++) {
+      client.alive()
+      v = speed(v)
+      for (const c of ['x', 'y', 'z']) at[c] += v[c]
+      at.y = Math.max(at.y, floor)
+      bot.entity.position.set(at.x, at.y + client.lift, at.z)
+      write.call(wire, 'position_look', { x: at.x, y: at.y + client.lift, z: at.z, yaw, pitch, onGround: at.y === floor, flags: { onGround: at.y === floor } })
+      next += 50
+      await ctx.idle(Math.max(1, next - Date.now()))
+    }
+  } finally {
+    wire.write = write
+    bot.entity.velocity.set(0, 0, 0)
+    bot.physicsEnabled = true
+  }
+}
+
 /** The points of a straight line from `from`, `step` a tick for `n` ticks. */
 export function line (from, step, n) {
   return Array.from({ length: n }, (_, i) => ({ x: from.x + step.x * (i + 1), y: from.y + step.y * (i + 1), z: from.z + step.z * (i + 1) }))
