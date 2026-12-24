@@ -575,7 +575,8 @@ fn changed(kind: u8, r: mut Reader, plain: List<u8>, originals: List<u8>) -> Lis
         return try turn_models(all, f64(grow) / 1000.0, without)
     }
     if kind == 7 or kind == 8 {
-        var classes = [try Class.read(plain.copy())]
+        var classes = List<Class>()
+        classes.push(try Class.read(plain.copy()))
         for _ in 0usize..(try r.count(MOST)) { classes.push(try Class.read(try original(mut r, originals))) }
         let method = try r.string(MAX_STRING)
         let (width, height, scale, picture) = (try r.varint(), try r.varint(), try r.varint(), try r.string(MAX_STRING))
