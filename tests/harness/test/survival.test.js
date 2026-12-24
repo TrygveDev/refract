@@ -27,6 +27,7 @@ import { bow, woodOf, woods } from '../lib/survival/stages/mob-looks.js'
 import { Sight } from '../lib/survival/stages/other-player.js'
 import { seats } from '../lib/survival/stages/riders.js'
 import { mapOrder, stonecutterRows } from '../lib/survival/recipes.js'
+import { fillsWith, inside, predictBundle } from '../lib/survival/bundles.js'
 import { OwnScreen, Screen, menuNames, menuOf, predictIn } from '../lib/survival/menu.js'
 import { translationFaults } from '../lib/e2e.js'
 
@@ -385,6 +386,32 @@ test('a shift click in the own window of a game that never tells moves the stack
   }
   // The newer ones say what they show, so a short prediction is put right.
   assert.deepEqual(after(755, [[14, 'stone', 21]], 14), {})
+})
+
+test('a bundle takes in what fits and gives back what went in last', () => {
+  for (const protocol of [755, 765, 767, 768, 777]) {
+    const stack = (name, itemCount) => ({ itemId: [...itemRegistry(protocol).items].find(i => i[1] === name)[0], itemCount })
+    const same = (a, b) => a.itemId === b.itemId
+    const has = bundle => inside(protocol, bundle).map(s => [itemRegistry(protocol).items.get(s.itemId), s.itemCount])
+    const into = fillsWith(protocol)
+    // On the cursor into the bundle in the slot.
+    let { there, held } = predictBundle(protocol, stack('stone', 40), stack('bundle', 1), into, same)
+    assert.deepEqual([has(there), held], [[['stone', 40]], null])
+    ;({ there, held } = predictBundle(protocol, stack('ender_pearl', 16), there, into, same))
+    assert.deepEqual([has(there), held.itemCount], [[['ender_pearl', 6], ['stone', 40]], 10])
+    // Nothing more fits. With the bundle on the cursor the last one comes out into an empty slot.
+    assert.equal(predictBundle(protocol, stack('stone', 5), there, into, same).held.itemCount, 5)
+    ;({ there, held } = predictBundle(protocol, there, null, 1, same))
+    assert.deepEqual([there.itemCount, has(held)], [6, [['stone', 40]]])
+    // More of the same goes onto the pile, from the slot under it.
+    ;({ there, held } = predictBundle(protocol, held, stack('stone', 30), into, same))
+    assert.deepEqual([there.itemCount, has(held)], [6, [['stone', 64]]])
+    // The other button changes the two round, as with any stack.
+    assert.equal(predictBundle(protocol, held, stack('stone', 30), 1 - into, same), null)
+    ;({ held, there } = predictBundle(protocol, null, held, 1, same))
+    assert.deepEqual([held.itemCount, has(there)], [64, []])
+  }
+  assert.equal(predictBundle(754, null, { itemId: 1, itemCount: 1 }, 1, () => true), null)
 })
 
 test('digging times follow vanilla\'s formula', () => {

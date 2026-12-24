@@ -548,7 +548,7 @@ impl Items {
             let hash = try r.i32()
             if click.takes_mark(kind, hash, self.ids.to) { continue }
             let c = try self.canon(kind)
-            if let k = try self.kind(kind) { click.add(k, hash, c == BUNDLE_CONTENTS or c == CUSTOM_DATA) }
+            if let k = try self.kind(kind) { click.add(k, hash, c == CUSTOM_DATA) }
         }
         var gone = Writer.new()
         try self.removed(mut r, mut gone)
@@ -626,10 +626,9 @@ impl Items {
     }
 
     /// A 1.21.4 `Slot` from `container_click` as 1.21.5's optional `HashedSlot` (`types.hashed`). 1.21.5 hashes
-    /// each component's persistent (codec) form, which this engine doesn't build. So a filled bundle says that it has
-    /// something in it with a hash that isn't the server's, and the server sends it again. The server takes a
-    /// hashed stack only as the client's view of the slot (`setRemoteSlotUnsafe`, 1.21.5 jar), so the click
-    /// itself is not affected.
+    /// each component's persistent (codec) form, which this engine doesn't build, so it says the item and the count.
+    /// The server takes a hashed stack only as the client's view of the slot (`setRemoteSlotUnsafe`, 1.21.5 jar), so the
+    /// click itself is not affected.
     pub fn hashed_from_slot(self, r: mut Reader, w: mut Writer) ! Error {
         let count = try r.varint()
         if count <= 0 {
@@ -641,7 +640,6 @@ impl Items {
         var patch = try self.patch(mut r, 0)
         let real = try self.stand_in(item, mut patch, false)
         var click = Hashed.new()
-        if patch.filled { click.add(self.kinds_out[usize.wrap(BUNDLE_CONTENTS)], 0, true) }
         for (hi, id) in try patch.marks_left() { click.mark(hi, id) }
         var gone = Writer.new()
         gone.varint(0)
@@ -729,8 +727,6 @@ impl Items {
             if going_down and has_flag(c) {
                 flagged.push((c, one))
             } else {
-                // How many there are comes first, and is all of an empty one.
-                if c == BUNDLE_CONTENTS and one.len() > 1usize { patch.filled = true }
                 patch.add(c, to, one)
             }
         }
@@ -2858,8 +2854,9 @@ fn sounds_inside_components_are_mapped() ! Error {
 fn hashed_and_untrusted_slots_go_up() ! Error {
     // Hashed: item 230, count 1, dyed_color (42) with hash 7, removed lore (11). Only the item and the count go on.
     assert((try run(up(), "e60101012a00000007010b", 2)) == "e701010000")
-    // The same with bundle_contents (48 → 50) and hash 7 keeps it all.
-    assert((try run(up(), "e60101013000000007010b", 2)) == "e70101013200000007010b", try run(up(), "e60101013000000007010b", 2))
+    // The same with bundle_contents (48), and with custom_data (0), which keeps it all.
+    assert((try run(up(), "e60101013000000007010b", 2)) == "e701010000")
+    assert((try run(up(), "e60101010000000007010b", 2)) == "e70101010000000007010b", try run(up(), "e60101010000000007010b", 2))
     // Untrusted: dyed_color with a 4-byte body.
     assert((try run(up(), "01e60101002a0400ff0000", 3)) == "01e70101002c0400ff0000")
 }

@@ -1,0 +1,121 @@
+/// The clicks on a bundle that a game from 1.17 to 1.20.4 may work out otherwise than the server.
+///
+/// What fits into a bundle goes by how many of an item fill a slot (`BundleItem.getWeight`, 1.17.1 jar; `BundleContents`,
+/// 26.4.1). From 1.20.5 on a stack says so itself where the client would think of another number
+/// (`types.substitute.limit`). Before, a straw bed is a bed, one of which is all a bundle holds, and the server puts sixteen in.
+///
+/// The server doesn't compare what is in a bundle (`types.hashed`). So where such a stack and a bundle are in one click,
+/// and where a click with a bundle changed nothing for the client, it is asked for the whole window.
+module steps.s765_766.bundles
+
+import nbt.tag.{Form, read, write}
+import std.nbt.{Tag, parse_snbt}
+import steps.s765_766.store.{Store, index_of, named, new_store, plain}
+import types.substitute.{limit, marks}
+import wire.{Reader, Writer}
+
+const MAX_LIST: usize = 65536
+const MAX_DEPTH: i32 = 16
+
+const BUNDLE: str = "bundle"
+
+/// The items of which another number fills a slot in one of these games than in 26.4.1 (minecraft-data), and
+/// the goat horn, which is shown as a bone before 1.19.
+const OTHERS: [str; 3] = ["goat_horn", "warped_fungus_on_a_stick", "decorated_pot"]
+
+/// The step whose stand-ins can't say how many of them go in a slot, and what `whole` puts on a stack that has lost something.
+const THIS_STEP: i32 = 766
+const NOTE: str = "Refract|whole"
+
+const PICKUP: i32 = 0
+const DRAG: i32 = 5
+
+/// Whether the server may have something else in a bundle after the click on `slot` with `button` and `mode`. Reads
+/// what the click changed and what is on the cursor.
+pub fn unsure(s: Store, r: mut Reader, slot: i32, button: i32, mode: i32) -> bool ! Error {
+    let n = try r.count(MAX_LIST)
+    var bundle = false
+    var odd = false
+    // A drag names its slots only here.
+    var changed = n > 0usize and slot < 0
+    for i in 0usize..n + 1usize {
+        if i < n and i32(try r.i16()) == slot { changed = true }
+        if not (try r.present()) { continue }
+        let name = plain(named(s.items_765, try r.varint()) ?? String())
+        _ = try r.i8()
+        let tag = (try read(mut r, Form.Nameless)) ?? Tag.End
+        bundle = bundle or name == BUNDLE
+        odd = odd or unlike(name, tag, 0)
+    }
+    if not bundle { return false }
+    let acts = (mode == PICKUP and slot >= 0) or (mode == DRAG and (button & 3) == 2)
+    return odd or (acts and not changed)
+}
+
+// Whether the client may think of another number of the item `name` to a slot, or of something in it, if it is a bundle.
+fn unlike(name: String, tag: Tag, depth: i32) -> bool {
+    if OTHERS.any(|n| n == name) or depth > MAX_DEPTH { return true }
+    let Tag.Compound(fields) = tag else return false
+    if fields.contains(NOTE) { return true }
+    for (hi, item) in marks(fields) {
+        if hi == THIS_STEP or limit(hi, item) != none { return true }
+    }
+    if name != BUNDLE { return false }
+    let list = fields.find("Items") else return false
+    let Tag.List(held) = list else return false
+    for one in held {
+        let Tag.Compound(stack) = one else return true
+        let id = stack.find("id") else return true
+        let Tag.String(inside) = id else return true
+        var its = Tag.End
+        if let given = stack.find("tag") { its = given.copy() }
+        if unlike(plain(inside), its, depth + 1) { return true }
+    }
+    return false
+}
+
+// What a click tells of slot 3 and of the cursor: each an item with its tag, or nothing.
+fn told(s: Store, slot: (str, str)?, cursor: (str, str)?) -> Reader {
+    var w = Writer.new()
+    w.varint(if slot == none { 0 } else { 1 })
+    if slot != none { w.i16(3) }
+    for (i, one) in [slot, cursor].enumerate() {
+        let (name, tag) = one else {
+            if i == 1usize { w.present(false) }
+            continue
+        }
+        w.present(true)
+        w.varint(index_of(s.items_765, String(name))!)
+        w.i8(1)
+        write(mut w, Form.Nameless, if tag == "" { none } else { some(parse_snbt(tag)!) })
+    }
+    return Reader.new(w.into_bytes())
+}
+
+@test
+fn a_bundle_is_asked_for_only_where_the_games_differ() ! Error {
+    let s = new_store()
+    let stones = "\{Items:[\{id:\"minecraft:stone\",Count:5b\}]\}"
+    // 26.3's straw bed (1235), shown as a bed, and the ominous bottle of 1.20.5, shown as honey.
+    let beds = "\{Items:[\{id:\"minecraft:stone\",Count:5b\},\{id:\"minecraft:white_bed\",Count:1b,tag:\{\"Refract|777\":2470\}\}]\}"
+    let cases: List<(str, (str, str)?, (str, str)?, i32, i32, i32, bool)> = [
+        ("stone goes in", some(("bundle", stones)), none, 3, 1, PICKUP, false),
+        ("stone comes out", some(("bundle", "")), some(("stone", "")), 3, 1, PICKUP, false),
+        ("laid on a stack", some(("stone", "")), some(("bundle", stones)), 3, 1, PICKUP, false),
+        ("nothing fits", none, some(("bundle", stones)), 3, 1, PICKUP, true),
+        ("thrown out", none, none, -999, 0, PICKUP, false),
+        ("a drag begins", none, some(("bundle", stones)), -999, 0, DRAG, false),
+        ("a drag ends", some(("bundle", stones)), none, -999, 2, DRAG, false),
+        ("a drag changes nothing", none, some(("bundle", stones)), -999, 6, DRAG, true),
+        ("a bed in it", some(("bundle", beds)), none, 3, 0, PICKUP, true),
+        ("a horn beside it", some(("goat_horn", "")), some(("bundle", "")), 3, 1, PICKUP, true),
+        ("a bottle of a newer game", some(("honey_bottle", "\{\"Refract|766\":1\}")), some(("bundle", "")), 3, 1, PICKUP, true),
+        ("no bundle at all", some(("goat_horn", "")), none, 3, 0, PICKUP, false),
+        ("a stack that lost something", some(("bundle", "\{Items:[\{id:\"minecraft:stone\",Count:5b,tag:\{\"Refract|whole\":7\}\}]\}")), none, 3, 1, PICKUP, true),
+    ]
+    for (what, slot, cursor, at, button, mode, want) in cases {
+        var r = told(s, slot, cursor)
+        assert((try unsure(s, mut r, at, button, mode)) == want, what)
+        assert(r.left() == 0usize, what)
+    }
+}
