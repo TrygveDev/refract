@@ -11,8 +11,13 @@
     "tp {player} 0.5 -60 0.5 0 40"
   ],
   "steps": [
+    { "command": "forceload add -24 -24 24 24" },
+    { "command": "tp {player} 2000.5 -60 0.5" },
+    { "wait": 4000 },
     { "command": "fill -24 139 -24 24 139 24 minecraft:oak_planks" },
     { "command": "fill -24 -61 -24 24 -61 24 minecraft:red_wool" },
+    { "command": "tp {player} 0.5 -60 0.5 0 40" },
+    { "command": "forceload remove all" },
     { "command": "effect give {player} minecraft:resistance infinite 4 true" },
     { "command": "spawnpoint {player} 0 140 0" },
     { "wait": 6000 },
