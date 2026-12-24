@@ -5,7 +5,7 @@ module gen.loudness
 
 /// The number of a sound in 26.4.1 and its name, the first protocol this is for and the first it isn't for any more, and what to multiply its
 /// volume and its pitch by. True if another recording stands in for it, which was measured.
-pub const LOUDNESS: [(i32, str, i32, i32, f32, f32, bool); 596] = [
+pub const LOUDNESS: [(i32, str, i32, i32, f32, f32, bool); 597] = [
     (2, "entity.allay.death", 47, 315, 0.33, 1.0, true),
     (3, "entity.allay.hurt", 315, 759, 4.0, 1.0, true),
     (13, "ambient.crimson_forest.mood", 47, 735, 0.43, 1.0, true),
@@ -301,10 +301,10 @@ pub const LOUDNESS: [(i32, str, i32, i32, f32, f32, bool); 596] = [
     (918, "entity.piglin_brute.hurt", 47, 735, 0.48, 1.0, true),
     (919, "entity.piglin_brute.step", 47, 735, 2.9, 1.0, true),
     (920, "entity.piglin_brute.converted_to_zombified", 735, 751, 1.0, 0.9, false),
-    (921, "entity.pillager.ambient", 47, 107, 3.4, 1.0, true),
-    (922, "entity.pillager.celebrate", 47, 107, 3.9, 1.0, true),
-    (924, "entity.pillager.hurt", 47, 107, 2.4, 1.0, true),
-    (924, "entity.pillager.hurt", 107, 315, 2.0, 1.0, true),
+    (921, "entity.pillager.ambient", 47, 315, 2.6, 1.0, true),
+    (922, "entity.pillager.celebrate", 47, 315, 2.9, 1.0, true),
+    (923, "entity.pillager.death", 47, 315, 3.0, 1.0, true),
+    (924, "entity.pillager.hurt", 47, 315, 2.4, 1.0, true),
     (929, "entity.player.attack.nodamage", 47, 107, 0.37, 1.0, true),
     (932, "entity.player.attack.weak", 47, 107, 0.27, 1.0, true),
     (945, "entity.player.splash.high_speed", 47, 393, 4.0, 1.0, true),
@@ -358,8 +358,9 @@ pub const LOUDNESS: [(i32, str, i32, i32, f32, f32, bool); 596] = [
     (1163, "entity.vex.ambient", 47, 315, 0.093, 1.0, true),
     (1165, "entity.vex.death", 47, 315, 0.28, 1.0, true),
     (1166, "entity.vex.hurt", 47, 315, 0.065, 1.0, true),
-    (1187, "entity.vindicator.ambient", 47, 107, 2.8, 1.0, true),
-    (1188, "entity.vindicator.celebrate", 47, 107, 3.1, 1.0, true),
+    (1187, "entity.vindicator.ambient", 47, 315, 2.1, 1.0, true),
+    (1188, "entity.vindicator.celebrate", 47, 315, 2.3, 1.0, true),
+    (1189, "entity.vindicator.death", 47, 315, 2.5, 1.0, true),
     (1191, "entity.wandering_trader.ambient", 47, 477, 2.2, 1.0, true),
     (1192, "entity.wandering_trader.death", 47, 477, 2.0, 1.0, true),
     (1195, "entity.wandering_trader.drink_potion", 47, 477, 0.675, 1.0, false),
