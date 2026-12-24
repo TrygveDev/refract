@@ -7,7 +7,8 @@
 /// from that packet, so the stack needs no mark. A trim or a glint of its own stays on it.
 ///
 /// Only others are in `set_equipment`. What the player has on goes by the stack in their inventory, so there the stack itself is the leather
-/// (`own_leather`), with a mark and the armor's name as any stand-in. That is up to 1.19.4. From 1.20 on a trim can show it.
+/// (`own_leather`), with a mark and the armor's name as any stand-in. That is up to 1.19.4, and from 1.20 on for who doesn't have the pack, which
+/// shows copper armor there.
 module steps.s777_778.armor
 
 import wire.{Writer}
@@ -31,7 +32,7 @@ const TURTLE: i32 = 0x47b656
 /// 1.8, where the armor bar goes by the items themselves: leather in place of netherite would empty most of it.
 const COUNTS_ITEMS: i32 = 47
 
-/// From 1.17 on the game lets who has leather boots on walk on powder snow. The first protocol that shows copper armor by itself is 1.20's.
+/// From 1.17 on the game lets who has leather boots on walk on powder snow. The first protocol whose pack shows copper armor on its player is 1.20's.
 const HAS_POWDER_SNOW_FROM: i32 = 755
 const SHOWS_COPPER_FROM: i32 = 763
 
@@ -80,12 +81,13 @@ pub fn leather_for(item: i32, client: i32) -> (i32, Writer)? {
 }
 
 /// The leather that `item` is in the player's own windows with a client of protocol `client`, with the body of its `dyed_color` and its name,
-/// if it is armor that game would show as another. A turtle shell stays what it is there, whose look goes by its wear.
-pub fn own_leather(item: i32, client: i32) -> (i32, Writer, str)? {
+/// if it is armor that game would show as another. `bare` says that no pack shows it. A turtle shell stays what it is there, whose look goes by
+/// its wear.
+pub fn own_leather(item: i32, client: i32, bare: bool) -> (i32, Writer, str)? {
     let at = NAMES.position(|n| n.0 == item) else return none
     let (leather, dye) = leather_for(item, client) else return none
     let copper = item <= 1098
-    if if copper { client >= SHOWS_COPPER_FROM or (leather == BOOTS and client >= HAS_POWDER_SNOW_FROM) } else { client <= COUNTS_ITEMS } {
+    if if copper { (client >= SHOWS_COPPER_FROM and not bare) or (leather == BOOTS and client >= HAS_POWDER_SNOW_FROM) } else { client <= COUNTS_ITEMS } {
         return none
     }
     return some((leather, dye, NAMES[at].1))
