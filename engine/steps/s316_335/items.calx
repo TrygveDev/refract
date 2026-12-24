@@ -4,7 +4,7 @@
 module steps.s316_335.items
 
 import mappings.lookup.{Registry}
-import nbt.tag.{Form, read, skip, skip_without, write}
+import nbt.tag.{Form, copy_without, read, skip, write}
 import std.nbt.{Tag}
 import step.{Ctx, Handler}
 import steps.s316_335.store.{Store, make}
@@ -193,6 +193,9 @@ pub fn legacy(s: Store, id: i32, damage: i32) -> (i32, i32) ! Error {
 }
 
 const EGG: i32 = 383
+// What a stack's tag has if a step changes something in it.
+const CHANGED: [str; 4] = ["ench", "StoredEnchantments", "EntityTag", "BlockEntityTag"]
+const CHANGED_316: [str; 5] = ["ench", "StoredEnchantments", "EntityTag", "SpawnData", "SpawnPotentials"]
 const RED_BED: i32 = 14
 
 // The English name of the spawn egg with this `EntityTag`, by its 1.11 name.
@@ -304,13 +307,9 @@ pub fn slot(s: Store, r: mut Reader, w: mut Writer, up: bool, named: bool = true
         r.copy_since(start, mut w)
         return none
     }
-    // 1.11 has other enchantments and mobs, and all else as it is.
-    if not up and hi == 316 and id != EGG and not substituted {
-        let from = r.mark()
-        if try skip_without(mut r, Form.Named, ["ench", "StoredEnchantments", "EntityTag", "SpawnData", "SpawnPotentials"]) {
-            r.copy_since(from, mut w)
-            return none
-        }
+    // Below 1.11.2 there are other enchantments and mobs, and below 1.11 the blocks have other names as well. All else is as it is.
+    if not up and id != EGG and not substituted {
+        if try copy_without(mut r, mut w, if hi == 316 { CHANGED_316[..] } else { CHANGED[..] }) { return none }
     }
     if not up { fields = try fields_of(try read(mut r, Form.Named)) }
     if not up and (hi == 316 or hi == 315) {

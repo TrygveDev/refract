@@ -166,7 +166,9 @@ async function session ({ installed, version, kind, options = {}, scenarios, out
       report.starts = (report.starts ?? 0) + 1
       client = startClient(installed, { display, dir: path.join(work, `client-${kind}`), logFile: clientLog, name, server: { host: '127.0.0.1', port: gate.port }, account: account?.client, options: { ...options, ...byHand }, sounds: Boolean(ears), ...more })
     }
-    start()
+    // A game up to 1.19.4 that is told its server at start forgets the yes to a pack, and asks again when another comes in the world.
+    // One that joins by its menu keeps it, as a player's does.
+    start({ byMenu: Boolean(pack?.answer === 'own' && pack.comes && toProtocol(version) < 763) })
     await client.joinByMenu()
     const picture = (name) => { display.shot(path.join(out, 'shots', name)); report.shots.push(name) }
     let questions = 0
@@ -176,6 +178,19 @@ async function session ({ installed, version, kind, options = {}, scenarios, out
     const loads = async (from, why) => {
       await client.waitFor(LOADED, 60000, from).catch(() => { throw new Error(why) })
       loadedAt = client.lines.findIndex((l, i) => i >= from && LOADED.test(l)) + 1
+    }
+    // A game that holds one pack puts the old one away before it fetches the next, and says then too that it has loaded.
+    const loadsFetched = async (packs, why) => {
+      if (!await within(60000, () => gate.packs.length >= packs)) throw new Error('the client did not fetch the pack')
+      await loads(client.lines.length, why)
+      // The screen that hides the world meanwhile goes away slowly, and pictures come next. 1.16.5 loads all of it once more after that
+      // when a pack comes before the one it had is loaded.
+      await within(10000, () => !covered())
+      const again = () => client.lines.findIndex((l, i) => i >= loadedAt && /Reloading ResourceManager/.test(l))
+      if (await within(4000, () => again() >= 0)) {
+        await loads(again(), why)
+        await within(10000, () => !covered())
+      }
     }
     const reply = async (thinksMs = 2000) => {
       // Nobody can answer under the screen the game loads its own things behind, which goes away slowly on a slow machine.
@@ -209,7 +224,7 @@ async function session ({ installed, version, kind, options = {}, scenarios, out
     }
     if (want?.early) {
       await server.waitFor(OWN_SENT, 300000, before)
-      // Who comes while the packs are made thinks as long as ever: Mojang's file waits for them, and the plugin gives a fetch less time than that.
+      // Who comes while the packs are made answers soon: Mojang's file waits for them, and the plugin gives a fetch less time than that.
       await (pack.comes ? reply() : reply(THINKS_MS))
     }
     // Some versions show why they left and log nothing, so the server's word counts too. The
@@ -225,9 +240,14 @@ async function session ({ installed, version, kind, options = {}, scenarios, out
       await sleep(200)
     }
     if (pack) {
-      if (early && !late && (want.late || want.unasked)) await server.waitFor(OFFERED_LATE, 60000).catch(() => { throw new Error('the client was let in without a pack: they took too long to make') })
+      if (early && !late && (want.late || want.unasked)) {
+        await server.waitFor(OFFERED_LATE, 60000).catch(() => { throw new Error('the client was let in without a pack: they took too long to make') })
+      }
       for (let i = 0; i < want.late; i++) await reply()
-      for (let i = 0; i < want.unasked; i++) await loads(loadedAt, 'the client had not loaded the pack beside the server\'s own a minute after it joined')
+      for (let i = want.unasked; i > 0; i--) {
+        const why = 'the client had not loaded the pack beside the server\'s own a minute after it joined'
+        await (pack.comes ? loadsFetched(want.fetched - i + 1, why) : loads(loadedAt, why))
+      }
       if (!questions) {
         await sleep(3000)
         client.focus()
@@ -265,7 +285,7 @@ async function session ({ installed, version, kind, options = {}, scenarios, out
       const before = gate.packs.length
       if (late) await server.waitFor(OFFERED_LATE, 90000).catch(() => { throw new Error('the client was not offered the pack in the world') })
       // Who has the server's own by then has said yes already.
-      if (own) await loads(loadedAt, 'the client had not loaded the pack a minute after it was offered')
+      if (own) await loadsFetched(before + 1, 'the client had not loaded the pack a minute after it was offered')
       else await reply()
       if (gate.packs.length !== before + 1) throw new Error('the client did not fetch the pack')
     }

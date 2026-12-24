@@ -131,7 +131,7 @@ node tests/harness/bin/engine-tests.js                                          
 After an edit it compiles only what the edit changed, so an answer about `looks_test.calx` came after 2 to 4 seconds on 23 December, where `calx test` took 30 to 145 on the same full machine, and all 1,587 tests after 24. Right after a merge of `main` they took 78. It says which test failed, where and why. For the calls that led there, run
 `calx test <file> <name>`. For the files of `tools/` and `plugin/` there is only `calx test`. It needs no turn in the queue.
 
-When it says "Calx left something out", nothing is wrong with what you wrote. After an edit Calx compiles only what has changed, and once in a while the program it makes that way lacks a function another part calls (`undefined symbol`, seen with `making.calx` on 23 December). The command, and `check.js` too, then makes the program once more from all of the source (`CALX_NO_INCR=1`), and only that answer counts.
+When it says "Calx left something out", nothing is wrong with what you wrote. After an edit Calx compiles only what has changed, and once in a while the program it makes that way lacks a function another part calls (`undefined symbol`, seen with `making.calx` on 23 December), or two parts of it disagree about how large something is: then dozens of tests end in `a block was freed with a size it wasn't allocated with` (seen with `dig_speed.calx` on 24 December). The command, and `check.js` too, then makes the program once more from all of the source (`CALX_NO_INCR=1`), and only that answer counts.
 
 ## A round of bots
 
@@ -911,8 +911,8 @@ with the thirteen stages from `storage` on.
 | Stage | Passes when |
 |---|---|
 | `dig` | Every block breaks after the time the client itself needs, is gone on the server within 1.2 s and stays gone on the client for a second. Birch and oak logs and planks by hand and every other wood with an iron axe; leaves of every kind, soil, glass, wool and plants by hand; stone and ores with an iron pickaxe. |
-| `new-blocks` | Nineteen blocks the client may be shown another for, such as a lantern and an amethyst cluster, are dug as long as the client thinks it takes, which can be one click. Each is gone on both sides within four seconds. So are three in a row, and a lantern the player clicks in passing. |
-| `one-click` | The player clicks once on seven small blocks, such as a lantern by hand and with a pickaxe, amethyst, a rod, a candle and bamboo, and stands still. Each is gone on both sides when the server's own time for it is up, no more than 0.6 s later. One the client breaks at that click and the server needs over 1.5 s for is in sight again within 0.6 s. Then three lanterns with a pickaxe, three turtle eggs and three candles, a quarter of a second apart: all go, and none the client has broken is in sight again. Last the button is held at a copper chest, with a golden axe and so much haste that a chest breaks at one click: the client may break it three times at most, and digs at its own speed afterwards. Mojang's own client plays `tests/harness/scenes/one-click.json`, and `button-held.json` for that chest. |
+| `new-blocks` | Nineteen blocks the client may be shown another for, such as a lantern and an amethyst cluster, are dug with the button held. Each is gone on both sides within four seconds. So are three in a row. A lantern the player clicks in passing stays, on both sides. |
+| `one-click` | The player clicks once on eight small blocks, such as a lantern by hand and with a pickaxe, amethyst, a rod and bamboo, and digs the dirt beside it at once. The dirt goes, and the block is in sight again and stays, on both sides. Then the button is held: the block is gone when the server's own time for it is up, no more than 0.6 s later, and the client breaks it by itself once at most. Afterwards dirt takes the client as long as before. A candle, which the server needs three ticks for, goes with the click. Then three lanterns without letting go, and three candles a quarter of a second apart, of which none is in sight again. Last the button is held at a copper chest, with a golden axe and so much haste that a chest breaks at one click: the client may break it three times at most, and digs at its own speed afterwards. Mojang's own client plays `tests/harness/scenes/one-click.json`, and `button-held.json` for that chest. |
 | `block-looks` | Only with `--packs`, and on versions whose pack has blocks. Every state that has its own look, and every real one that lends its own, reaches the client in a chunk as the pack expects. One block for each kind of borrowed state is placed by the player, shows its look, and is gone on both sides within four seconds of the dig the client thinks it takes. Up to 1.18.2 a block the client changed by itself, beside one it placed, is put right. |
 | `block-displays` | Only with `--packs`, on 1.9 and newer. One block of each kind that is shown by displays: as many displays as can be seen from the front, from above and from behind, none once it is dug, none from 100 blocks away, and all again after the way back and after a visit to the Nether. A floor of 2,304 such blocks gets at most 1,024 displays or 512 armor stands, and at least nine tenths of them. |
 | `tripwire` | The player puts up two hooks and three pieces of string, walks into it and out on the other side, cuts it with shears, puts it up again and tears it by hand. The server has it as in the game: the hooks are pulled by the player and by the torn string, not by the shears. The client shows each state as the pack expects, and never one that is a newer block to it. With `--packs`, where a shelf mushroom has its look, the player also places one, clicks it with a block in hand, digs it, and walks through where it hangs at the feet and at the head, without being put back. |
@@ -1194,7 +1194,7 @@ script or service does. Hence the run on Linux, in the [real client workflow](RE
 `--sounds 1.8.9,1.12.2,1.16.5,1.20.4 --fresh none --clients none --fetch none --no-asked` is about [the newer sounds](LEGACY_TEXTURES.md#the-newer-sounds), in about a minute. A player of each version comes to a new server, which fetches the
 recordings from Mojang and makes the pack while they are there, and then they come back: to take it, to say no, to lose it on the way, after the server was stopped and started, and with `newer_sounds` off.
 Each time it looks at which packs they are offered, at the SHA-1 of every recording in them, and at the name by which they are told to play a sound their game lacks. The report says how long the pack took and how many
-calls Calcite dropped. Those up to 1.20.2 come to a second server too, one with a pack of its own: the first gets that alone, the next one pack with the server's own files, the textures and the sounds in it, and one whose game can't
+calls Calcite dropped. Those up to 1.20.2 come to a second server too, one with a pack of its own: the first gets that alone and then, while they play, one pack with the textures in it too, the next one pack with the server's own files, the textures and the sounds in it, and one whose game can't
 fetch it the one without the sounds, and then the server's own. After the restart neither Mojang nor the server's web server is asked for any of it again. In every other test the newer sounds are off, unless the server is one nobody has set up: each version that joins costs Mojang up to 13 MB.
 
 `--update-from <refract.calcite>` starts a server with an older Refract, waits until that one has made its packs, stops it, puts the new file in its place and starts it again. The bots must get
@@ -1592,7 +1592,7 @@ gh workflow run real-client.yml --ref <branch> -f versions=none -f control=false
 ```
 
 It goes by loop turns, which are the same on every machine, so it runs in `ci`. A million of them take 0.5 to 1.7 ms on the
-machine the limits were set on, depending on the work. A server gives a call less: with four servers on one of GitHub's machines a million was up to 7 ms (run 51569348810). The longest call of the `hoard` stage was 8 to 14 ms in three such jobs (run 51575920682), and 12 to 20 before a window of full boxes took less work (run 51568554759). The limit is 3.1 million for a packet, less than a sixth of Calcite's own, and 1.6
+machine the limits were set on, depending on the work. A server gives a call less: with four servers on one of GitHub's machines a million was up to 7 ms (run 51569348810). The longest call of the `hoard` stage was 8 to 14 ms in three such jobs (run 51575920682), and 12 to 20 before a window of full boxes took less work (run 51568554759). The limit is 2.6 million for a packet, less than a seventh of Calcite's own, and 1.6
 million for one that comes many times a minute. A call of the login has 0.7 million: every player needs it, and nobody gets in without. What follows the answer about the
 pack has 0.7, as after a restart many give it at once. What a player sends stays below 0.9 million. Add a case when you find
 something else that grows with a server's age, its players or its plugins.
@@ -1600,6 +1600,10 @@ something else that grows with a server's age, its players or its plugins.
 **Turns and calls are what costs on a server.** Calcite counts each of both inside the plugin, so the same work takes a third longer there than in `xlate`: 5.0 ms instead of 3.7 for a window of
 full boxes on 1.11.2, *measured* side by side (run 51572683843). So one loop is better than a function for each byte, and a list that is asked for every stack is searched by halving. How the counters
 themselves are found on Linux is 7% of it at most, so there is little to win in Calx.
+
+**What no step changes shouldn't be taken apart.** A chest with 27 books of 50 Chinese pages took 12.7 ms on 1.8.9, the longest of all (*timed*, run 51612770307), and nearly all of it went to
+reading each page into a text and writing it again, five times on its way down. Now a step first asks whether the text or the tag has any of the keys it does something about (`nbt.tag.copy_without`,
+`types.text.copy_down`), and copies it whole if not: 2.82 million turns became 0.51.
 
 On some versions it also watches the memory. A player's heap gives nothing back until the player leaves, so a buffer that grows bit by
 bit leaves holes behind that nothing else fits in. The player gets 160 new chunks and a cow with each, and loses what lies 40 chunks behind, inside a heap like the one Calcite gives
@@ -2042,7 +2046,7 @@ didn't:
 | Mobs, sounds | "Itself" in [ENTITIES](../ENTITIES.md), "The same recordings" in [SOUNDS](../SOUNDS.md) |
 | Use: blocks | [BLOCKS](../BLOCKS.md), which the same script writes: the shape and hardness of every version's blocks (`tools/blocks/shapes.bin`), what each block goes as (`mappings.bin` and `engine/textures/alike.calx`) and what the pack shows (`engine/gen/looks.bin`) |
 | Use: items | "Used alike" in ITEMS |
-| Use: windows | The two lists at the top of [WINDOWS](../WINDOWS.md), which are written by hand. ▸ comes from its table of what bots have played |
+| Use: windows | The three lists at the top of [WINDOWS](../WINDOWS.md), which are written by hand. ▸ comes from its table of what bots have played |
 
 The same script writes the short table between its two marks in [README](../../README.md#compatibility) and [plugin/README](../../plugin/README.md#what-your-players-see).
 A row there stands for a family of versions and has the number of the lowest of them. "Joins and plays" is a check mark only when the bots did all of it and Mojang's own

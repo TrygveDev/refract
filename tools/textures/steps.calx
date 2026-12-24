@@ -186,6 +186,7 @@ impl looking.Host for Looking {
     fn warn(mut self, line: String) { panic(line) }
     fn watch(mut self, on: bool) { return }
     fn join(mut self, url: String, protocol: i32, theirs: Own) { self.joined = some(theirs.copy()) }
+    fn tell_later(mut self, url: String, protocol: i32, connections: List<u64>) { return }
 }
 
 const URL: str = "http://a/b.zip"
@@ -256,6 +257,7 @@ impl joining.Host for Joining {
     fn warn(mut self, line: String) { panic(line) }
     fn watch(mut self, on: bool) { return }
     fn joined(mut self, url: String, protocol: i32, theirs: Own) { self.both.push((url.copy(), protocol, theirs.copy())) }
+    fn tell(mut self, connection: u64, url: String, name: String, sum: String) { return }
 }
 
 fn join(h: mut Joining, sounds: bool) {
@@ -327,6 +329,9 @@ fn main() ! Error {
     var disk = m.disk
     print("made in {disk.ticks} steps\n")
     disk.ticks = 0
+    // As many players as may wait for a pack of both.
+    var everybody = List<u64>()
+    for connection in 0u64..1024 { everybody.push(connection) }
     for pack in packs() {
         let protocol = pack.protocols[0]
         if given.len() > 1 and given[1] != "{protocol}" { continue }
@@ -345,6 +350,7 @@ fn main() ! Error {
             if let own_pack = l.joined {
                 var j = Joining { disk: disk, theirs: theirs }
                 joining.want(mut j, String(URL), protocol, own_pack, String(), 100000000)
+                joining.tell_later(mut j, String(URL), protocol, everybody)
                 join(mut j, false)
                 assert(j.served.len() == 1 and j.disk.files[j.served[0]] == (match whole_of(j.theirs, into, copied) { ok(b) => b, err(e) => fail e }), "{j.log}")
                 disk = j.disk

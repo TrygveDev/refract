@@ -13,6 +13,7 @@ import step.{Step, expect_complete}
 import steps.all.{step_between}
 import steps.s761_762.display.{FIRST_ID}
 import steps.s761_762.entry.{step}
+import types.pictures.{Carriers, tagged}
 import wire.{MAX_STRING, Reader, Writer, from_hex, to_hex}
 
 @test
@@ -274,6 +275,41 @@ fn the_template_smithing_table_opens_as_a_hopper() {
     assert(down(mut t, "open_window", "0314{x}") == [cb("open_window", "0314{x}")])
     assert(down(mut t, "open_window", "0316{x}") == [cb("open_window", "0315{x}")])
     assert(down(mut t, "set_slot", "03090004{one}") == [cb("set_slot", "03090004{one}")])
+}
+
+// Picture `n` for a 1.19.3 client.
+fn seen(n: i32) -> String {
+    var w = Writer.new()
+    tagged(mut w, Carriers { book: 1090, helmet: 795 }, Form.Named, 761, n)
+    return hex_of(w)
+}
+
+@test
+fn a_smithing_table_is_a_picture_over_a_chest() {
+    var t = translator()
+    t.picture(true)
+    var title = Writer.new()
+    title.string(String("\"x\""), MAX_STRING)
+    // `smithing` (21) as a `generic_9x3` (2), its title nine spaces farther right.
+    var beside = Writer.new()
+    beside.string(String("\{\"text\":\"         \",\"extra\":[\"x\"]\}"), MAX_STRING)
+    assert(down(mut t, "open_window", "0315{hex_of(title)}") == [cb("open_window", "0302{hex_of(beside)}")])
+    // Netherite ingots enough and no template: the picture (4) in the first place, what a template looks like (6) in the 19th, then the slots.
+    let one = "01010100"
+    let bare = down(mut t, "window_items", "0309 05 00 {one} 01010200 00 01010500 00".replace(" ", ""))
+    assert(bare == [cb("window_items", "0309 1c {seen(4)} {zeros(17)} {seen(6)} {one} 01010200 {zeros(6)} 01010500 00".replace(" ", ""))])
+    // With a template all three are in, and nothing comes of it: a cross (5) on the arrow. Then something does.
+    assert(down(mut t, "set_slot", "030a0000{one}") == [cb("set_slot", "030a0012{one}"), cb("set_slot", "030a0015{seen(5)}")])
+    assert(down(mut t, "set_slot", "030b0003{one}") == [cb("set_slot", "030b0017{one}"), cb("set_slot", "030b001500")])
+    // The template is taken out again.
+    assert(down(mut t, "set_slot", "030c000000") == [cb("set_slot", "030c0012{seen(6)}")])
+    // The player's first slot comes after the chest's 27.
+    assert(down(mut t, "set_slot", "030d0004{one}") == [cb("set_slot", "030d001b{one}")])
+    // A click on the result, on the player's first slot, and on the picture, which does nothing.
+    let click = |slot: str| sb("window_click", "03ffffffff0f {slot} 00 00 00 00".replace(" ", ""))
+    assert(up(mut t, "window_click", "030d00170000000000") == [click("0003")])
+    assert(up(mut t, "window_click", "030d001b0000000000") == [click("0004")])
+    assert(up(mut t, "window_click", "030d00000101000000") == [click("ffff")])
 }
 
 @test

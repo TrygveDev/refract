@@ -158,7 +158,7 @@ What to look for in a stand-in, in this order:
 3. **It is the material its whole block is shown as**, so that a wall and its stairs go together, unless that costs much color.
 
 How it is dug counts for little since `engine/dig_speed.calx` gives the client the server's speed: warped stairs go as dark prismarine ones, which
-have their color, and still go away as fast as wood does. It matters for blocks that break at one click, which no speed slows down.
+have their color, and still go away as fast as wood does. A stand-in that breaks at one click is worse than one with some hardness: the block is gone for a moment at the first click.
 4. **It says what the block says.** A candle that is out goes as a redstone torch that is out, and one that burns as a torch. What nobody
    sees goes as air: a `light` block as a torch filled a builder's hall with torches.
 

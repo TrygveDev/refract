@@ -16,21 +16,25 @@ import wire.{Reader, WireError, Writer}
 const ASSETS: str = "assets/minecraft/"
 const JSON: str = ".json"
 
+/// The picture of an armor stand up to 1.19.3, below `ASSETS`.
+const STAND: str = "textures/entity/armorstand/wood.png"
+
 /// The files that Refract's pack `pack` and a server's both have, as far as they say how something looks.
 pub struct Theirs {
     pub pack: usize
     /// By the number of their path in the recipe.
     paths: Picked = Picked {}
-    /// Whether there are models among them, files of blocks, and the list of the pictures of trims.
+    /// Whether there are models among them, files of blocks, the list of the pictures of trims, and the picture of an armor stand.
     models: bool = false
     blocks: bool = false
     pub trims: bool = false
+    pub stands: bool = false
     /// What was left of the piece of the list before.
     rest: List<u8> = List<u8>()
 }
 
 impl Theirs {
-    pub fn is_empty(self) -> bool { return not self.models and not self.blocks and not self.trims and self.paths.bits.is_empty() }
+    pub fn is_empty(self) -> bool { return not self.models and not self.blocks and not self.trims and not self.stands and self.paths.bits.is_empty() }
 
     /// Goes through the next `piece` of the list of the server's files.
     pub fn go_on(mut self, r: Recipe, piece: List<u8>) ! String {
@@ -55,16 +59,17 @@ impl Theirs {
         self.models = self.models or kind.starts_with("models/")
         self.blocks = self.blocks or kind.starts_with("blockstates/") or kind.starts_with("models/block/")
         self.trims = self.trims or kind == ATLAS
+        self.stands = self.stands or kind == STAND
     }
 
     pub fn write(self, w: mut Writer) {
         w.varint(i32.wrap(self.pack))
-        for on in [self.models, self.blocks, self.trims] { w.bool(on) }
+        for on in [self.models, self.blocks, self.trims, self.stands] { w.bool(on) }
         for bytes in [self.paths.bits.copy(), self.rest.copy()] { put_bytes(mut w, bytes) }
     }
 
     pub fn read(r: mut Reader) -> Theirs ! WireError {
-        var out = Theirs { pack: usize.wrap(try r.varint()), models: try r.bool(), blocks: try r.bool(), trims: try r.bool() }
+        var out = Theirs { pack: usize.wrap(try r.varint()), models: try r.bool(), blocks: try r.bool(), trims: try r.bool(), stands: try r.bool() }
         out.paths = Picked { bits: try take_bytes(mut r) }
         out.rest = try take_bytes(mut r)
         return out
@@ -75,7 +80,7 @@ impl Theirs {
 // may have another set of them in a folder of its own for some versions (`overlays`), which counts as
 // well.
 fn concerns(name: List<u8>) -> usize? {
-    if name.len() < JSON.len() or name[name.len() - JSON.len()..] != JSON.to_bytes()[..] {
+    if not ends(name, JSON) and not ends(name, STAND) {
         return none
     }
     let text = String.from_utf8(name.copy()) else return none
@@ -84,13 +89,15 @@ fn concerns(name: List<u8>) -> usize? {
         return none
     }
     let path = text[at + ASSETS.len()..]
-    for kind in ["models/", "blockstates/", "items/", ATLAS] {
+    for kind in ["models/", "blockstates/", "items/", ATLAS, STAND] {
         if path.starts_with(kind) {
             return some(at)
         }
     }
     return none
 }
+
+fn ends(name: List<u8>, by: str) -> bool { return name.len() >= by.len() and name[name.len() - by.len()..] == by.to_bytes()[..] }
 
 const MOST: usize = 1048576
 

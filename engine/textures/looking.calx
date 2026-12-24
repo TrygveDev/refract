@@ -80,6 +80,8 @@ pub interface Host {
     fn watch(mut self, on: bool)
     /// The pack at `url` was looked into for clients of `protocol`, whose game holds only one or wants a pack to say its format the old way.
     fn join(mut self, url: String, protocol: i32, theirs: Own)
+    /// The players with these connections wait for what `join` makes of the one at `url`.
+    fn tell_later(mut self, url: String, protocol: i32, connections: List<u64>)
 }
 
 pub const FOLDER: str = "textures/theirs"
@@ -274,7 +276,7 @@ pub fn wanted<H: Host>(h: mut H, url: String, protocol: i32, connection: u64?, t
     let which = mark_of(url)
     // All that share a pack of Refract's have the same looks.
     let first = if let pack = pack_for(protocol) { pack.protocols[0] } else { 0 }
-    let at = now.jobs.position(|j| mark_of(j.url) == which and j.protocol == first) ?? free(now)
+    let at = now.jobs.position(|j| j.protocol == first and mark_of(j.url) == which) ?? free(now)
     if at == JOBS or first == 0 {
         if let c = connection { h.tell(c, left_message(which, none)) }
         return
@@ -293,7 +295,10 @@ pub fn wanted<H: Host>(h: mut H, url: String, protocol: i32, connection: u64?, t
     match now.jobs[at].stage {
         Done => {
             let found = h.recall(answer_of(at))
-            if let c = connection { h.tell(c, found) }
+            if let c = connection {
+                h.tell(c, found)
+                if first <= ONE_FORMAT { h.tell_later(url, first, [c]) }
+            }
             return
         },
         Failed => {
@@ -508,12 +513,16 @@ fn done<H: Host>(h: mut H, now: mut Now, at: usize, work: Work) {
     }
     // Where the game holds several packs it reads the lists of all.
     let trims = protocol < SEVERAL_PACKS and work.theirs.trims
-    let found = left_message(mark_of(url), some(Hidden { items: work.search.hidden.items.copy(), runs: work.search.hidden.runs.copy(), trims: trims }))
+    let found = left_message(mark_of(url), some(Hidden { items: work.search.hidden.items.copy(), runs: work.search.hidden.runs.copy(), trims: trims, stands: work.theirs.stands }))
     h.remember(answer_of(at), found)
     h.remember(String(WORK), [])
     now.jobs[at].stage = Stage.Done
+    let waiting = now.jobs[at].waiting.copy()
     tell(mut h, mut now, at, found)
-    if protocol <= ONE_FORMAT { h.join(now.place(), protocol, Own { list: mark(work.sum), size: now.size, start: now.start, len: now.len, count: now.count, parts: now.parts }) }
+    if protocol <= ONE_FORMAT {
+        h.join(now.place(), protocol, Own { list: mark(work.sum), size: now.size, start: now.start, len: now.len, count: now.count, parts: now.parts })
+        if not waiting.is_empty() { h.tell_later(url, protocol, waiting) }
+    }
     next(mut h, mut now)
 }
 
@@ -578,6 +587,7 @@ struct Pretend {
     now: List<(Ask, u32)> = List<(Ask, u32)>()
     told: List<(u64, List<u8>)> = List<(u64, List<u8>)>()
     joined: List<(i32, Own)> = List<(i32, Own)>()
+    later: List<(i32, List<u64>)> = List<(i32, List<u64>)>()
     log: List<String> = List<String>()
     looks: bool = false
     theirs: List<u8> = List<u8>()
@@ -614,6 +624,7 @@ impl Host for Pretend {
     fn warn(mut self, line: String) { self.log.push("warning: {line}") }
     fn watch(mut self, on: bool) { self.looks = on }
     fn join(mut self, url: String, protocol: i32, theirs: Own) { self.joined.push((protocol, theirs.copy())) }
+    fn tell_later(mut self, url: String, protocol: i32, connections: List<u64>) { self.later.push((protocol, connections.copy())) }
 }
 
 const URL: str = "http://a/b.zip"
@@ -655,7 +666,7 @@ impl Pretend {
     }
 
     fn stands(self) -> Pretend {
-        return Pretend { kept: self.kept.copy(), turns: self.turns.copy(), told: self.told.copy(), joined: self.joined.copy(), log: self.log.copy(), looks: self.looks }
+        return Pretend { kept: self.kept.copy(), turns: self.turns.copy(), told: self.told.copy(), joined: self.joined.copy(), later: self.later.copy(), log: self.log.copy(), looks: self.looks }
     }
 
     // The end of a call. One that is dropped leaves nothing behind.
@@ -667,6 +678,7 @@ impl Pretend {
             self.turns = before.turns
             self.told = before.told
             self.joined = before.joined
+            self.later = before.later
             self.log = before.log
             self.looks = before.looks
         } else {
@@ -922,6 +934,10 @@ fn where_a_game_holds_one_pack_the_two_are_joined() {
             assert(protocol == [335, 751][i] and theirs.list == whole.list and theirs.count == whole.count and theirs.parts)
             assert(theirs.size == whole.size and theirs.start == whole.start and theirs.len == whole.len)
         }
+        // Each player waits for the one of their version, and so does who comes when both are known.
+        assert(h.later.map(|l| l.0) == [335, 751] and h.later.all(|l| l.1 == [1]))
+        h.comes(340, 2, 0)
+        assert(h.later.len() == 3usize and h.later[2].0 == 335 and h.later[2].1 == [2])
     }
     // A game that holds several may not be able to read it, up to 1.21.8.
     var several = pretend(20)

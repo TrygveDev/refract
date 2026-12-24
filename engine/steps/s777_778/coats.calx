@@ -35,15 +35,20 @@ const FLAGS: u8 = 0
 const STAND_FLAGS: u8 = 15
 const BYTE: i32 = 0
 const INVISIBLE: u8 = 0x20
-const SMALL_MARKER: u8 = 0x11
+/// Small, without a plate under it, which a spectator would see up to 1.14.4, and a marker.
+const SMALL_MARKER: u8 = 0x19
 const HEAD: u8 = 5
 
-/// How far above the floor of its place a stand is. From 1.16 on it is as bright as the brightest place it reaches into (`ArmorStand.getLightProbePosition`),
-/// and a small one is 0.9875 high: it stays in one block, also when it is moved a little toward the player.
-const FEET: f64 = 0.0048828125
+/// How far above the floor of its place a stand is (`feet`).
+const LOW: f64 = 0.0048828125
+const HALF: f64 = 0.5
 
-/// A quarter of a turn twice, in the 256 steps of an angle: a stand looks to the north then, as a block's model does.
-const NORTH: u8 = 128
+/// The first client (1.16) for which a stand is as bright as the brightest place it reaches into (`ArmorStand.getLightProbePosition`).
+const BRIGHTEST: i32 = 735
+
+/// Where a stand looks, in the 256 steps of an angle. A game draws a new one looking south until its next tick, whatever it is told (`renderYawOffset`, 1.12.2 jar), so it
+/// does look south. Its model is turned to be right like that (`onHead` in tools/textures/coats.js).
+const SOUTH: u8 = 0
 
 /// A block in the steps a client is told of a move in.
 const STEPS: f64 = 4096.0
@@ -56,6 +61,9 @@ const GONE_AT_ONCE: i32 = 477
 const ONE_GONE: i32 = 755
 
 const SPECTATOR: i32 = 3
+
+/// The first client (1.17) for which no picture hides an armor stand from a spectator (`GHOSTS` in tools/textures/files.js).
+pub const GHOSTS: i32 = 755
 
 // The place beside a block that a model is shown from.
 const BESIDE: [(i32, i32, i32); 7] = [(0, 0, 0), (0, -1, 0), (0, 1, 0), (0, 0, -1), (0, 0, 1), (-1, 0, 0), (1, 0, 0)]
@@ -80,8 +88,16 @@ pub fn lay(ctx: mut Ctx<Store>) ! Error {
 }
 
 /// The player is in game mode `mode` now. A spectator sees armor stands that are invisible too, like ghosts (`Entity.isInvisibleTo`, 1.14.4 and
-/// 1.19.3 jars). They get the stand-ins alone.
-pub fn plays(ctx: mut Ctx<Store>, mode: i32) { ctx.store.coats.hide(mode == SPECTATOR and ctx.words.client < DISPLAYS) }
+/// 1.19.3 jars). Up to 1.16.5 the pack has a picture for them that is as good as nothing then (`clearGhosts` in tools/textures/files.js). Where the server's own pack has another, and
+/// from 1.17 on, a spectator gets the stand-ins alone.
+pub fn plays(ctx: mut Ctx<Store>, mode: i32) { ctx.store.coats.spectate(mode == SPECTATOR and ctx.words.client < DISPLAYS) }
+
+/// How far above the floor of its place a stand is whose model is shown from `side`. The model goes by it (`feet` in tools/textures/coats.js).
+///
+/// A game draws a stand like ours only while the picture has some of the block around its feet, from half a block below them to half a block above. So they are in the middle of its place.
+/// Not from 1.16 on: a small stand is 0.9875 high, and would be as bright as the place above. Up to 1.13.2 it is as bright as at that height until its first
+/// tick, and for one that shows the lower side of a block that would be in the block, where it is dark.
+fn feet(client: i32, side: i32) -> f64 { return if client >= BRIGHTEST or (client < GONE_AT_ONCE and side == 1) { LOW } else { HALF } }
 
 /// The client hasn't the pack any longer.
 pub fn undress(ctx: mut Ctx<Store>) {
@@ -126,7 +142,35 @@ fn destroy(ctx: mut Ctx<Store>, said: List<Said>) {
     ctx.to_client_alike(GONE, "entity_destroy", w, [alike.ids(0usize), alike.NONE, alike.NONE])
 }
 
+// The blocks that get another state under their coat, or the usual stand-in again: a packet for each section. At once and in one with the changes the server sends,
+// as nothing of this may come after a later one.
+fn change(ctx: mut Ctx<Store>, said: List<Said>) ! Error {
+    var all = List<(i64, i64)>()
+    for one in said {
+        let (at, state) = match one {
+            Said.Under(at, n) => (at, ctx.store.coats.unders[usize.wrap(n - 1)]),
+            Said.Over(at, state) => (at, try ctx.store.down.maps.state(state)),
+            _ => continue,
+        }
+        let section = ((i64(at.x >> 4) & 0x3FFFFF) << 42) | ((i64(at.z >> 4) & 0x3FFFFF) << 20) | (i64(at.y >> 4) & 0xFFFFF)
+        all.push((section, (i64(state) << 12) | i64(((at.x & 15) << 8) | ((at.z & 15) << 4) | (at.y & 15))))
+    }
+    all.sort_by(|a, b| a.0.cmp(b.0))
+    var from = 0usize
+    while from < all.len() {
+        var end = from
+        while end < all.len() and all[end].0 == all[from].0 { end += 1 }
+        var w = Writer.new()
+        w.i64(all[from].0)
+        w.varint(i32.wrap(end - from))
+        for i in from..end { w.varlong(all[i].1) }
+        ctx.to_client("multi_block_change", w)
+        from = end
+    }
+}
+
 fn tell(ctx: mut Ctx<Store>, said: List<Said>) ! Error {
+    try change(mut ctx, said)
     destroy(mut ctx, said)
     if ctx.words.client < DISPLAYS {
         try tell_of_stands(mut ctx, said)
@@ -150,6 +194,8 @@ fn tell(ctx: mut Ctx<Store>, said: List<Said>) ! Error {
                 try shows(mut ctx, mut w, id, item, model, way)
             },
             Said.Wears(id, item, model, way) => try shows(mut ctx, mut w, id, item, model, way),
+            Said.Under(_, _) => {},
+            Said.Over(_, _) => {},
         }
     }
 }
@@ -217,8 +263,8 @@ fn tell_of_stands(ctx: mut Ctx<Store>, said: List<Said>) ! Error {
                 ctx.to_client_alike(MOVED, "rel_entity_move", w, [alike.number(0usize), alike.shorts(ID + 1), alike.NONE])
             },
             Said.Shows(id, at, item, model, way) => {
-                let (place, by) = (beside(at, model.side), aside(way))
-                arrives(mut ctx, mut w, id, ARMOR_STAND, (place.0 + by.0, place.1 + by.1 + FEET, place.2 + by.2), NORTH)
+                let (place, by, up) = (beside(at, model.side), aside(way), feet(ctx.words.client, model.side))
+                arrives(mut ctx, mut w, id, ARMOR_STAND, (place.0 + by.0, place.1 + by.1 + up, place.2 + by.2), SOUTH)
                 w.clear()
                 w.varint(id)
                 for (index, flags) in [(FLAGS, INVISIBLE), (STAND_FLAGS, SMALL_MARKER)] {
@@ -232,6 +278,8 @@ fn tell_of_stands(ctx: mut Ctx<Store>, said: List<Said>) ! Error {
                 try wears(mut ctx, mut w, id, item, model)
             },
             Said.Wears(id, item, model, _) => try wears(mut ctx, mut w, id, item, model),
+            Said.Under(_, _) => {},
+            Said.Over(_, _) => {},
         }
     }
 }

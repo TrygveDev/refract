@@ -1,0 +1,100 @@
+/// The smithing table with a slot for a template, which every upgrade and trim of a 1.20 server takes and 1.19.3's lacks. It opens as a hopper with
+/// a pane before the last slot. A client that shows windows as pictures (`types.pictures`) has the table's own over a chest, whose last row the
+/// slots are in.
+module steps.s761_762.smithing
+
+import nbt.tag.{Form, write}
+import std.nbt.{Tag}
+import types.pictures.{CHEST, Carriers, GHOST_TEMPLATE, SMITHING, SMITHING_ERROR, tagged}
+import types.window.{Board}
+import wire.{Writer}
+
+/// 1.19.3's `generic_9x3` and `hopper` among the menu types (registry report): plain slots, on every client from 1.8 on.
+const GENERIC_9X3: i32 = 2
+const HOPPER: i32 = 15
+const HOPPER_SLOTS: usize = 5
+
+/// Where the slots are in each: template, base, addition, result (`SmithingMenu`, 1.19.4 jar).
+const IN_HOPPER: [i32; 4] = [0, 1, 2, 4]
+const IN_CHEST: [i32; 4] = [18, 19, 20, 23]
+/// Where the hopper has its pane, and the chest a cross when nothing can be made.
+const PANE_AT: i32 = 3
+const ERROR_AT: i32 = 21
+
+/// A light gray pane with a blank name.
+const PANE: i32 = 457
+const PANE_NAME: str = "\{\"text\":\" \"\}"
+
+/// `knowledge_book` and `chainmail_helmet` in 1.19.3 (registry report).
+const CARRIERS: Carriers = Carriers { book: 1090, helmet: 795 }
+
+/// A smithing table's title begins so far to the right of a chest's, beside the hammer (`SmithingScreen`, 1.19.4 jar), and a space is four dots.
+const TITLE_SPACES: usize = 9
+
+pub struct Smithing {
+    /// The open table.
+    pub board: Board
+    pictured: bool
+}
+
+impl Smithing {
+    /// No table is open.
+    pub fn new() -> Smithing { return Smithing { board: Board.new(), pictured: false } }
+
+    /// Window `window` is a smithing table. The menu type the client gets for it.
+    pub fn open(mut self, window: i32, pictured: bool) -> i32 {
+        self.pictured = pictured
+        self.board.open(window, if pictured { usize.wrap(CHEST) } else { HOPPER_SLOTS }, if pictured { IN_CHEST.to_list() } else { IN_HOPPER.to_list() })
+        return if pictured { GENERIC_9X3 } else { HOPPER }
+    }
+
+    /// The title `title` where the table has it.
+    pub fn title(self, title: own String) -> String {
+        if not self.pictured { return title }
+        return "\{\"text\":\"{" ".repeat(TITLE_SPACES)}\",\"extra\":[{title}]\}"
+    }
+
+    /// Lays out the table for client `client`, and gives the places where something else lies than before.
+    pub fn lay(mut self, client: i32) -> List<i32> {
+        if not self.pictured { return self.board.lay([(PANE_AT, pane())]) }
+        var others: List<(i32, List<u8>)> = [(0, picture(client, SMITHING)), (IN_CHEST[0], picture(client, GHOST_TEMPLATE))]
+        let full = self.board.has(0) and self.board.has(1) and self.board.has(2)
+        if full and not self.board.has(3) { others.push((ERROR_AT, picture(client, SMITHING_ERROR))) }
+        return self.board.lay(others)
+    }
+}
+
+fn picture(client: i32, number: i32) -> List<u8> {
+    var w = Writer.new()
+    tagged(mut w, CARRIERS, Form.Named, client, number)
+    return w.into_bytes()
+}
+
+fn pane() -> List<u8> {
+    var name = LinkedMap<String, Tag>()
+    name.insert(String("Name"), Tag.String(String(PANE_NAME)))
+    var fields = LinkedMap<String, Tag>()
+    fields.insert(String("display"), Tag.Compound(name))
+    var w = Writer.new()
+    w.present(true)
+    w.varint(PANE)
+    w.i8(1)
+    write(mut w, Form.Named, some(Tag.Compound(fields)))
+    return w.into_bytes()
+}
+
+@test
+fn a_picture_says_when_nothing_can_be_made() {
+    var table = Smithing.new()
+    assert(table.open(3, true) == GENERIC_9X3 and table.lay(477) == [0, 18])
+    let stack: List<u8> = [1, 1, 1, 0]
+    // The template covers what its slot shows without one.
+    table.board.put(0, stack)
+    assert(table.lay(477) == [18] and table.board.at(18) == stack)
+    table.board.put(1, stack)
+    table.board.put(2, stack)
+    assert(table.lay(477) == [19, 20, ERROR_AT] and table.board.at(ERROR_AT) == picture(477, SMITHING_ERROR))
+    table.board.put(3, stack)
+    assert(table.lay(477) == [ERROR_AT, 23])
+    assert(table.title(String("\"x\"")) == "\{\"text\":\"         \",\"extra\":[\"x\"]\}")
+}
