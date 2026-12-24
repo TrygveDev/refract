@@ -1,0 +1,21 @@
+{
+  "max_fps": 120,
+  "commands": [
+    "difficulty normal",
+    "gamerule spawn_mobs false",
+    "gamerule mob_drops false",
+    "gamerule advance_time false",
+    "time set noon",
+    "kill @e[type=!player]"
+  ],
+  "steps": [
+    {"command": "clear {player}"},
+    {"stand": [0.5, 0, 0.5], "look": [0.5, 1.2, 4]},
+    {"command": "summon breeze -1.4 -60 3.6 {NoAI:1b,Silent:1b,Rotation:[190f,0f]}"},
+    {"command": "summon warden 2.2 -60 4.4 {NoAI:1b,Silent:1b,Rotation:[170f,0f]}"},
+    {"wait": 3000},
+    {"film": "a breeze and a warden, with nothing around them", "part": [640, 400], "commands": [2500]},
+    {"shot": "the two after some seconds"},
+    {"command": "kill @e[type=!player]"}
+  ]
+}

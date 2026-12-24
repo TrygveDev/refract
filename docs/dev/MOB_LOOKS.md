@@ -242,7 +242,8 @@ A mob Mojang changes in a later version comes out right by itself, as long as it
 ## What differs from the real mob
 
 - **It doesn't do what only its own model does**: a golem that opens a chest, a creaking that strikes, a skeleton that waves. An armadillo is a ball at once, without rolling up. Each looks around and walks.
-- **What the stand-in's own game does with it is still seen.** On 1.19.4 to 1.20.2 a breeze smokes, because its stand-in is a blaze, and where a sulfur cube lands there are a slime's green drops.
+- **What the stand-in's own game does with it is still seen.** Where a sulfur cube lands there are a slime's green drops. Two stand-ins do so all the time, a breeze's blaze that smokes and crackles and a warden's enderman in its purple cloud, so with the pack another mob of about that size is behind the parts
+  (`HIDES` in `likeness.calx`). It is seen where the stand-in would be.
 - **A sulfur cube that is about to blow up** doesn't flash or swell.
 - **What a nautilus or a happy ghast wears has no glint** if it is enchanted, and the ropes of a ghast that holds others on leashes aren't on its harness.
 - **A boat of pale oak or poplar is an oak one**, up to 1.21.1 and 26.2. Displays can't mend that. Nobody must see the stand-in while they are there, but a game draws a boat that is told to be invisible all the same, so there would be two boats in one

@@ -739,6 +739,32 @@ fn a_skeleton_aims_with_its_bow_and_a_zombie_stretches_its_arms() {
     for i in 0usize..2 { assert((shown[i] - 80.0).abs() < 0.5 and (raised[i] - 120.0).abs() < 0.5, "{shown} {raised}") }
 }
 
+// Which mob the client is told of for the server's `name`.
+fn comes_as(c: mut Client, name: str) -> i32 {
+    var r = Reader.new(c.spawns_a(name, GOLEM, 3.0)[0].1.copy())
+    _ = r.varint()!
+    r.skip(16usize)!
+    let kind = r.varint()!
+    // The rest is as it was.
+    assert(r.f64()! == 3.0 and r.f64()! == 64.0 and r.rest().len() == 13usize)
+    return kind
+}
+
+// A blaze would smoke around it.
+@test
+fn a_breeze_is_a_skeleton_behind_its_parts_for_who_lacks_it() {
+    for (client, other) in [(107, "skeleton"), (754, "skeleton"), (764, "skeleton"), (765, "breeze"), (774, "breeze")] {
+        var c = joined(client, 8usize)
+        assert(comes_as(mut c, "breeze") == kind_of(other), "{client}")
+        // It is shown for what it is all the same, and others stay what they are.
+        assert(count(c.gets("entity_metadata", one_entry(0, 0, 0)), "spawn_entity") > 0usize, "{client}")
+        assert(comes_as(mut c, "parched") == kind_of("parched"), "{client}")
+        // Who has no pack gets the stand-in.
+        c.m.wear([], how_of(client), 0usize)
+        assert(comes_as(mut c, "breeze") == kind_of("breeze"), "{client}")
+    }
+}
+
 @test
 fn a_baby_has_a_shape_of_its_own_and_grows_out_of_it() {
     var c = joined(767, 8usize)
