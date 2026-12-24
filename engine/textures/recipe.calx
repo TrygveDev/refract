@@ -584,6 +584,29 @@ impl Recipe {
     }
 }
 
+/// Something as long as each piece of the source, for tests: nothing of Mojang's is at hand there. `is_pretended` knows it again.
+pub fn pretended() -> List<List<u8>> {
+    var out = List<List<u8>>()
+    for (i, p) in recipe().pieces.enumerate() {
+        let some_of_it = [u8.wrap(i); 1024]
+        var bytes = List<u8>()
+        while bytes.len() < p.len { bytes.extend(some_of_it[..(p.len - bytes.len()).min(1024)]) }
+        out.push(bytes)
+    }
+    return out
+}
+
+pub fn is_pretended(piece: usize, bytes: List<u8>) ! String {
+    if bytes.len() != recipe().pieces[piece].len or bytes[0] != u8.wrap(piece) { fail String("it isn't what it was") }
+}
+
+/// All of them, one behind the other, as `Recipe.whole` wants them.
+pub fn all_pretended() -> List<u8> {
+    var out = List<u8>()
+    for bytes in pretended() { out.extend(bytes) }
+    return out
+}
+
 // The number of 2 bytes at `at`, as a zip has it.
 fn short_le(at: usize) -> usize {
     return usize(RECIPE[at]) | usize(RECIPE[at + 1]) << 8

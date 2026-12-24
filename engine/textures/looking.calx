@@ -18,7 +18,7 @@ module textures.looking
 import std.zip.{Writer as Zipping}
 import steps.s777_778.packs.{SEVERAL_PACKS}
 import textures.joined.{Own, PIECE, mark, own_of, sum_on}
-import textures.looks.{looks_for, pack_for, packs, place_of}
+import textures.looks.{looks_for, pack_for, place_of}
 import textures.recipe.{recipe}
 import textures.search.{Search, Theirs, given}
 import textures.theirs.{Hidden, left_message}
@@ -307,8 +307,7 @@ fn next<H: Host>(h: mut H, now: mut Now) {
             now.whole = false
             now.end = TAIL
         }
-        let begun = if now.whole { begin(mut h, mut now, at) } else { go(mut h, mut now, ENDED, at) }
-        match begun {
+        match begin(mut h, mut now, at) {
             ok => {
                 h.watch(true)
                 return
@@ -319,8 +318,12 @@ fn next<H: Host>(h: mut H, now: mut Now) {
     h.watch(false)
 }
 
-// Goes through the list of the pack's files from the start.
 fn begin<H: Host>(h: mut H, now: mut Now, at: usize) ! String {
+    if now.whole { try begin_list(mut h, mut now, at) } else { try go(mut h, mut now, ENDED, at) }
+}
+
+// Goes through the list of the pack's files from the start.
+fn begin_list<H: Host>(h: mut H, now: mut Now, at: usize) ! String {
     let pack = place_of(now.jobs[at].protocol) else fail String("there is none for them")
     h.remember(String(WORK), Work { theirs: Theirs { pack: pack } }.write())
     try list_on(mut h, mut now, at)
@@ -389,7 +392,7 @@ fn go_on<H: Host>(h: mut H, now: mut Now, step: u32, at: usize, answer: own Answ
             } else if not now.parts or now.size < place.back {
                 fail String("its list of files can't be read")
             }
-            try begin(mut h, mut now, at)
+            try begin_list(mut h, mut now, at)
         },
         FILES => {
             let (from, to) = now.next_piece()
@@ -673,9 +676,9 @@ fn pretend(files: usize) -> Pretend {
 const VERSIONS: [i32; 2] = [765, 767]
 
 // What a player on `protocol` ought to hear.
-fn right(protocol: i32, names: List<str> = SHARED[..]) -> List<u8> {
+fn right(protocol: i32, names: List<str> = []) -> List<u8> {
     var search = Search {}
-    assert(search.go_on(recipe(), given(place_of(protocol)!, names.map(|n| String(n))), 1 << 40))
+    assert(search.go_on(recipe(), given(place_of(protocol)!, (if names.is_empty() { SHARED[..].copy() } else { names }).map(|n| String(n))), 1 << 40))
     assert(not search.hidden.items.is_empty() and (names.len() == 1 or not search.hidden.runs.is_empty()))
     return left_message(some(search.hidden.copy()))
 }

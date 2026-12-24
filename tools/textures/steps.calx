@@ -1,9 +1,13 @@
-/// Counts what each step of making the packs costs, for every version, on a pretend server with Minecraft's own client:
+/// Counts what each step of making the packs costs, for every version, on a pretend server with Minecraft's own client, and fails if one is too much for
+/// a call of a plugin. `packs.yml` runs it:
 ///
 /// ```sh
 /// calx build --release --fuel steps.calx -o steps
-/// steps <client.jar>
+/// steps <client.jar> [first protocol]
 /// ```
+///
+/// A clock says something else on every machine, and on a busy one each time. So it counts the turns of loops, and the bytes a step is given, asks to have
+/// written and has remembered. What those take on the slowest of GitHub's machines was measured (docs/dev/LEGACY_TEXTURES.md, "In small steps").
 module steps
 
 import refract.textures.gathering
@@ -28,6 +32,9 @@ extern "C" fn cx_fuel_left() -> i64
 
 const TURNS: i64 = 1000000000000
 
+/// The most a step may take, in microseconds as `Cost.micros` works them out. A call has 10,000, which all of the plugin's calls in a tick share.
+const MOST: usize = 3000
+
 struct Cost {
     part: str
     step: u32
@@ -37,6 +44,11 @@ struct Cost {
     given: usize
     gave: usize
     kept: usize
+}
+
+impl Cost {
+    // Half a millisecond for the call itself, 4.5 for a million turns, and one for a megabyte.
+    fn micros(self) -> usize { return 500 + self.turns * 45 / 10000 + (self.given + self.gave + 2 * self.kept) / 1000 }
 }
 
 struct Disk {
@@ -347,24 +359,24 @@ fn main() ! Error {
             disk.ticks = 0
         }
     }
-    report(disk.costs)
+    try report(disk.costs)
 }
 
-fn report(all: List<Cost>) {
+fn report(all: List<Cost>) ! Error {
     var seen = List<(str, u32)>()
     for c in all { if not seen.contains((c.part, c.step)) { seen.push((c.part, c.step)) } }
-    print("module step: calls; the most turns (thousands), KB in, KB out, KB kept, ms here\n")
+    print("module step: how many; the dearest in us, of what, thousand turns, KB in, KB out, KB kept; and the most us it took here\n")
+    var worst = 0usize
     for (part, step) in seen {
         let these = all.filter(|c| c.part == part and c.step == step)
         var top = these[0].copy()
-        var (given, gave, kept, nanos) = (0usize, 0usize, 0usize, 0u64)
+        var nanos = 0u64
         for c in these {
-            if c.turns > top.turns { top = c.copy() }
-            given = given.max(c.given)
-            gave = gave.max(c.gave)
-            kept = kept.max(c.kept)
+            if c.micros() > top.micros() { top = c.copy() }
             nanos = nanos.max(c.nanos)
         }
-        print("{part} {step}: {these.len()}; {top.turns / 1000} on {top.of}, {given / 1000}, {gave / 1000}, {kept / 1000}, {nanos / 1000}us\n")
+        print("{part} {step}: {these.len()}; {top.micros()} {top.of}, {top.turns / 1000}, {top.given / 1000}, {top.gave / 1000}, {top.kept / 1000}; {nanos / 1000}\n")
+        worst = worst.max(top.micros())
     }
+    if worst > MOST { fail "a step takes {worst} us, and {MOST} is the most (docs/dev/LEGACY_TEXTURES.md, \"In small steps\")" }
 }

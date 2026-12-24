@@ -18,7 +18,7 @@ const JSON: str = ".json"
 
 /// The files that Refract's pack `pack` and a server's both have, as far as they say how something looks.
 pub struct Theirs {
-    pack: usize
+    pub pack: usize
     /// By the number of their path in the recipe.
     paths: Picked = Picked {}
     /// Whether there are models among them, files of blocks, and the list of the pictures of trims.

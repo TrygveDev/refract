@@ -23,13 +23,13 @@ import gen.sounds.{MARK}
 import gen.versions.{game_version}
 import std.bytes.{hex}
 import std.hash.{sha1}
-import std.zip.{Writer as Zipping, Zip as Reading}
+import std.zip.{Zip as Reading}
 import std.zlib.{crc32}
 import textures.joining
 import textures.joining.{Answer, Ask, Host, is_outside}
 import textures.looks.{Pack, pack_for, packs, place_of}
 import textures.making.{piece_file as ours_file}
-import textures.recipe.{Picked, recipe}
+import textures.recipe.{Picked, all_pretended, is_pretended, pretended, recipe}
 import textures.sounds.{LIST as SOUNDS_FILE, Recording, count_for, list_for, newer_for, recordings_for, whole_list}
 import textures.turns.{TURNS, Turns, most_in_a_minute}
 import textures.zip.{File, central, end, local}
@@ -288,8 +288,8 @@ fn next<H: Host>(h: mut H, now: mut Now) {
     now.pauses = 0
     now.why = String()
     h.watch(true)
-    let begun = if old == none { go(mut h, mut now, BASE, at, now.next) } else { go(mut h, mut now, OLD, at) }
-    if let err(why) = begun { now.why = why }
+    let first = now.next
+    if let err(why) = go(mut h, mut now, if old == none { BASE } else { OLD }, at, first) { now.why = why }
 }
 
 // Asks for what the next step needs.
@@ -382,8 +382,7 @@ fn go_on<H: Host>(h: mut H, now: mut Now, step: u32, at: usize, which: usize, an
             } else {
                 let piece = r.piece_of(which)
                 if piece < r.ours() {
-                    let there = if answer.ok { h.is_piece(piece, answer.data) } else { err(answer.error.copy()) }
-                    if let err(why) = there {
+                    if let err(why) = there(h, piece, answer) {
                         // They may be fetched just now. `look` asks again.
                         now.waits = 0
                         now.why = why
@@ -448,8 +447,8 @@ fn go_on<H: Host>(h: mut H, now: mut Now, step: u32, at: usize, which: usize, an
         LAST => {
             let (lines, on) = try list_from(job, mut now, which)
             try h.ask(Ask.Append(job.path(), lines), number_of(WRITTEN, at, 0))
-            if let next = on {
-                try go(mut h, mut now, LAST, at, next)
+            if let part = on {
+                try go(mut h, mut now, LAST, at, part)
                 return
             }
             try h.ask(Ask.Delete(String(HALFWAY)), number_of(GONE, 0, 0))
@@ -528,6 +527,12 @@ fn write_list<H: Host>(h: mut H, now: mut Now, at: usize, piece: usize) ! String
     try h.step(if piece == 0 { Ask.Write(String(HALFWAY), text.to_bytes()) } else { Ask.Append(String(HALFWAY), text.to_bytes()) }, now.waits)
 }
 
+// Says why not if `answer` isn't piece `piece` of what Refract's packs are made of.
+fn there<H: Host>(h: H, piece: usize, answer: Answer) ! String {
+    if not answer.ok { fail answer.error.copy() }
+    try h.is_piece(piece, answer.data)
+}
+
 // The file that says for which game a pack is, in the recipe of the one with the textures. The recipe has it itself.
 fn about(job: Job) -> usize ! String {
     let r = recipe()
@@ -561,7 +566,8 @@ fn list_from(job: Job, now: mut Now, which: usize) -> (List<u8>, usize?) ! Strin
     let (last, len) = (now.placed[recordings], u32.wrap(now.next))
     out.extend(central(File { path: String(SOUNDS_FILE), method: 0, packed: len, size: len, crc: last.crc }, usize(last.at)))
     let begins = if job.alone() { 1usize } else { r.files_in(job.base()) }
-    out.extend(end(begins + recordings + 1, now.list, now.size + out.len() - now.list))
+    let last_of_all = end(begins + recordings + 1, now.list, now.size + out.len() - now.list)
+    out.extend(last_of_all)
     now.size += out.len()
     return (out, none)
 }
@@ -595,7 +601,8 @@ fn again<H: Host>(h: mut H, now: mut Now, at: usize) ! String {
         if now.looks - now.moved < PAUSE { return }
         now.pauses += 1
         if now.pauses > PAUSES { fail "what the newer textures are made of isn't there: {now.why}" }
-        try go(mut h, mut now, BASE, at, now.next)
+        let batch = now.next
+        try go(mut h, mut now, BASE, at, batch)
         return
     }
     if now.waits != 0 {
@@ -611,7 +618,8 @@ fn again<H: Host>(h: mut H, now: mut Now, at: usize) ! String {
             let piece = if now.held { usize(now.waits & 0x3FFF) } else { 0 }
             try write_list(mut h, mut now, at, piece)
         } else {
-            try go(mut h, mut now, step, at, usize(now.waits & 0x3FFF))
+            let which = usize(now.waits & 0x3FFF)
+            try go(mut h, mut now, step, at, which)
         }
         return
     }
@@ -686,7 +694,7 @@ impl Host for Pretend {
     fn free_turns(mut self) -> usize { return self.turns.free(self.clock) }
     fn missing(mut self, number: u32) { self.turns.lost(number, self.clock) }
     fn is_piece(self, piece: usize, bytes: List<u8>) ! String {
-        if bytes.len() != recipe().pieces[piece].len or bytes[0] != u8.wrap(piece) { fail String("it isn't what it was") }
+        try is_pretended(piece, bytes)
     }
     fn withdraw(mut self, name: String) { _ = self.serves.remove(name) }
     fn say(mut self, line: String) { self.log.push(line.copy()) }
@@ -814,11 +822,9 @@ impl Pretend {
         assert(String.from_utf8(zip.read_named(String(ABOUT))!)!.contains("pack_format"))
         if first < ALONE_FROM {
             // It begins with all of the pack with the textures.
-            var source = List<u8>()
-            for i in 0usize..r.ours() { source.extend(self.files[ours_file(i)]) }
-            let ours = r.whole(place_of(first)!, source)
+            let textures = r.whole(place_of(first)!, all_pretended())
             let len = r.before(place_of(first)!, r.batches).bytes
-            assert(self.files[path][..len] == ours[..len] and zip.name(begins - 1) == Reading.open(ours)!.name(begins - 1))
+            assert(self.files[path][..len] == textures[..len] and zip.name(begins - 1) == Reading.open(textures)!.name(begins - 1))
         }
         return true
     }
@@ -832,14 +838,9 @@ fn said(sum: String, size: usize) -> List<u8> {
     return out
 }
 
-// What Refract's packs are made of isn't here. It is something else of the same length.
 fn pretend() -> Pretend {
     var out = Pretend {}
-    for (i, p) in recipe().pieces.enumerate() {
-        var bytes = List<u8>()
-        bytes.resize(p.len, u8.wrap(i))
-        out.files.insert(ours_file(i), bytes)
-    }
+    for (i, bytes) in pretended().enumerate() { out.files.insert(ours_file(i), bytes.copy()) }
     return out
 }
 

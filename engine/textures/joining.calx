@@ -29,7 +29,7 @@ import textures.joined.{Own, PIECE as LINES_PIECE, mark_of, own_of}
 import textures.listing.{Listing, whole_of}
 import textures.looks.{pack_for, packs, place_of}
 import textures.making.{piece_file as ours_file}
-import textures.recipe.{recipe}
+import textures.recipe.{all_pretended, is_pretended, pretended, recipe}
 import textures.turns.{TURNS, Turns, most_in_a_minute}
 import version.{describe}
 import wire.{MAX_STRING, Reader, WireError, Writer}
@@ -196,7 +196,7 @@ struct Now {
     /// The number whose answer comes next, or 0 if nothing is under way.
     waits: u32 = 0
     /// How far the server's list has been gone through, and what has come by of the file that describes the pack.
-    listing: Listing = Listing {}
+    listing: Listing = Listing { pack: 0 }
     about: List<u8> = List<u8>()
     /// How large the new pack ought to be.
     size: usize = 0
@@ -424,8 +424,7 @@ fn go_on<H: Host>(h: mut H, now: mut Now, step: u32, at: usize, piece: usize, an
             let r = recipe()
             let which = r.piece_of(piece)
             if which < r.ours() {
-                let there = if answer.ok { h.is_piece(which, answer.data) } else { err(answer.error.copy()) }
-                if let err(why) = there {
+                if let err(why) = there(h, which, answer) {
                     // They may be fetched just now. `look` asks again.
                     now.why = "what Refract's own is made of isn't there: {why}"
                     now.stands = REFUSED
@@ -442,7 +441,12 @@ fn go_on<H: Host>(h: mut H, now: mut Now, step: u32, at: usize, piece: usize, an
                 fail if answer.ok { String("its list is gone") } else { answer.error.copy() }
             }
             try h.ask(Ask.Append(job.joined_file(), now.listing.kept(answer.data, from)), number_of(WRITTEN, at, 0))
-            if to < job.theirs.len { try go(mut h, mut now, LINES, at, piece + 1) } else { try go(mut h, mut now, LAST, at, recipe().next(now.listing.pack, 0)) }
+            if to < job.theirs.len {
+                try go(mut h, mut now, LINES, at, piece + 1)
+                return
+            }
+            let first = recipe().next(now.listing.pack, 0)
+            try go(mut h, mut now, LAST, at, first)
         },
         LAST => {
             let (lines, on) = now.listing.lines_from(recipe(), piece, job.theirs, now.room())
@@ -465,6 +469,12 @@ fn go_on<H: Host>(h: mut H, now: mut Now, step: u32, at: usize, piece: usize, an
         },
         _ => {},
     }
+}
+
+// Says why not if `answer` isn't piece `piece` of what Refract's packs are made of.
+fn there<H: Host>(h: H, piece: usize, answer: Answer) ! String {
+    if not answer.ok { fail answer.error.copy() }
+    try h.is_piece(piece, answer.data)
 }
 
 // What a web server gave of the server's own pack. Nothing if it may give it later.
@@ -524,7 +534,8 @@ fn add<H: Host>(h: mut H, now: mut Now, at: usize, piece: usize, bytes: List<u8>
     }
     now.listing.hear(recipe(), now.about, job.theirs)
     now.about = []
-    try go(mut h, mut now, OURS, at, recipe().next(now.listing.pack, 0))
+    let first = recipe().next(now.listing.pack, 0)
+    try go(mut h, mut now, OURS, at, first)
 }
 
 fn served<H: Host>(h: mut H, now: mut Now, at: usize, answer: Answer) ! String {
@@ -657,7 +668,7 @@ impl Host for Pretend {
     fn free_turns(mut self) -> usize { return self.turns.free(self.clock) }
     fn missing(mut self, number: u32) { self.turns.lost(number, self.clock) }
     fn is_piece(self, piece: usize, bytes: List<u8>) ! String {
-        if bytes.len() != recipe().pieces[piece].len or bytes[0] != u8.wrap(piece) { fail String("it isn't what it was") }
+        try is_pretended(piece, bytes)
     }
     fn withdraw(mut self, name: String) { _ = self.serves.remove(name) }
     fn say(mut self, line: String) { self.log.push(line.copy()) }
@@ -795,8 +806,12 @@ impl Pretend {
 }
 
 /// An owner's pack of three pieces and its list, with the file that describes it on the border of two, and `more` small files. Refract's packs are there
-/// for the clients of `protocols`.
-pub fn pretend(more: usize, protocols: List<i32> = SMALL[..]) -> Pretend {
+/// for the clients of 1.8 and 1.20.2, which are the smallest that are joined.
+pub fn pretend(more: usize) -> Pretend {
+    return pretend_for([47, 764], more)
+}
+
+fn pretend_for(protocols: List<i32>, more: usize) -> Pretend {
     var noise = 1u32
     var big = List<u8>()
     for _ in 0usize..PIECE {
@@ -813,24 +828,15 @@ pub fn pretend(more: usize, protocols: List<i32> = SMALL[..]) -> Pretend {
     var out = Pretend { theirs: w.finish() }
     let theirs = own_of(out.theirs)!
     let r = recipe()
-    var listing = Listing {}
+    var listing = Listing { pack: 0 }
     listing.go_on(r, out.theirs[theirs.start..theirs.start + theirs.len], theirs)!
     let (from, to) = listing.about_in(theirs)
     assert(from == PIECE * 2 - 50 and to > PIECE * 2)
-    // What Refract's packs are made of isn't here. It is something else of the same length.
-    var source = List<u8>()
-    for (i, p) in r.pieces.enumerate() {
-        var bytes = List<u8>()
-        bytes.resize(p.len, u8.wrap(i))
-        source.extend(bytes)
-        out.files.insert(ours_file(i), bytes)
-    }
+    for (i, bytes) in pretended().enumerate() { out.files.insert(ours_file(i), bytes.copy()) }
+    let source = all_pretended()
     for protocol in protocols { out.ours.insert(protocol, whole_of(out.theirs, r.whole(place_of(protocol)!, source))!) }
     return out
 }
-
-/// The clients of 1.8 and 1.20.2, whose packs are the smallest that are joined.
-const SMALL: [i32; 2] = [47, 764]
 
 @test
 fn a_pack_is_made_in_pieces_and_kept() {
@@ -955,7 +961,7 @@ fn what_is_remembered_reads_back() ! WireError {
 @test
 fn a_pack_of_ours_with_many_files_is_joined_in_pieces() {
     // Refract's pack for 1.12.2 has over 9,000 files and nearly 4 MB. All of them in one call took more than the 10 ms there are.
-    var h = pretend(20, [335])
+    var h = pretend_for([335], 20)
     h.most = 3 * PIECE
     h.comes(340, 10000000)
     _ = h.runs()

@@ -9,7 +9,7 @@ import std.json.{Json, parse}
 import std.zip.{Zip}
 import textures.joined.{Own, PIECE, mark, own_of, sum_on, zipped}
 import textures.looks.{place_of}
-import textures.recipe.{Picked, Recipe, recipe}
+import textures.recipe.{Picked, Recipe, all_pretended, pretended, recipe}
 import textures.zip.{FULL_16, FULL_32, end as end_of, le, line_at, unpack}
 import wire.{Reader, WireError, Writer}
 
@@ -254,20 +254,12 @@ const NEW: str = "\{\"pack\":\{\"min_format\":88,\"max_format\":88,\"description
 /// A file every pack of Refract's has.
 const SHARED: str = "assets/minecraft/blockstates/oak_sapling.json"
 
-// Zeros for all that Refract's packs are made of, and the pack for 1.20.2 out of them. It is the same zip, with other files.
-fn zeros() -> List<u8> {
-    let r = recipe()
-    var out = List<u8>()
-    out.resize(r.pieces.map(|p| p.len).sum(), 0)
-    return out
-}
-
 // A joined pack for 1.20.2, with `size` bytes of the server's list and `room` for each step.
 fn joined_in_steps(theirs: List<u8>, size: usize, room: usize) -> List<u8> ! String {
     let r = recipe()
     let own_pack = try own_of(theirs)
     let list = theirs[own_pack.start..own_pack.start + own_pack.len]
-    let zero = zeros()
+    let pieces = pretended()
     var l = Listing { pack: place_of(764)! }
     for at in 0usize..(list.len() + size - 1) / size { try l.go_on(r, list[at * size..((at + 1) * size).min(list.len())], own_pack) }
     // `size` is not that by which the pack is known.
@@ -283,8 +275,7 @@ fn joined_in_steps(theirs: List<u8>, size: usize, room: usize) -> List<u8> ! Str
         var back = Reader.new(w.into_bytes())
         let ok(again) = Listing.read(mut back) else panic("it doesn't read back")
         l = again
-        let len = if r.piece_of(n) < r.ours() { r.pieces[r.piece_of(n)].len } else { 0 }
-        let (files, next) = l.files_from(r, n, zero[..len], room)
+        let (files, next) = l.files_from(r, n, if r.piece_of(n) < r.ours() { pieces[r.piece_of(n)].copy() } else { [] }, room)
         assert(next > n)
         out.extend(files)
         n = next
@@ -302,7 +293,7 @@ fn joined_in_steps(theirs: List<u8>, size: usize, room: usize) -> List<u8> ! Str
 
 @test
 fn the_servers_files_come_first() ! String {
-    let ours = recipe().whole(place_of(764)!, zeros())
+    let ours = recipe().whole(place_of(764)!, all_pretended())
     for (about, more) in [(OLD, 0usize), (NEW, 1)] {
         let theirs = zipped([("folder/c.png", "cc"), ("pack.mcmeta", about), (SHARED, "theirs"), ("a.json", "a")])
         let both = try whole_of(theirs, ours)
@@ -310,7 +301,7 @@ fn the_servers_files_come_first() ! String {
         // The server's own bytes stay where they were.
         assert(both[..own_pack.start] == theirs[..own_pack.start] and all.count == own_pack.count + (try own_of(ours)).count - 2)
         let read = Zip.open(both.copy())!
-        assert(read.read_named(String(SHARED))! == "theirs".to_bytes() and read.read_named(String("a.json"))! == "a".to_bytes() and read.name(3 - i32.wrap(more)) != SHARED)
+        assert(read.read_named(String(SHARED))! == "theirs".to_bytes() and read.read_named(String("a.json"))! == "a".to_bytes() and read.name(3 - more) != SHARED)
         assert((read.read_named(String("pack.mcmeta"))! == about.to_bytes()) == (more == 0))
         for (size, room) in [(PIECE, 300000usize), (1, 300000), (45, 1), (60, 20000), (1000, 1 << 40)] { assert((try joined_in_steps(theirs, size, room)) == both, "{size} and {room}") }
         // And a pack can be joined again.
