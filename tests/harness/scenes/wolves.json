@@ -1,0 +1,334 @@
+{
+ "max_fps": 120,
+ "commands": [
+  "difficulty normal",
+  "gamerule spawn_mobs false",
+  "gamerule mob_drops false",
+  "gamerule advance_time false",
+  "gamerule mob_griefing false",
+  "time set noon",
+  "kill @e[type=!player]"
+ ],
+ "steps": [
+  {
+   "key": "F1"
+  },
+  {
+   "stand": [
+    0.5,
+    0,
+    0.5
+   ],
+   "look": [
+    0.5,
+    0.4,
+    4
+   ]
+  },
+  {
+   "command": "summon wolf -1.9 -60 3.2 {Tags:[\"walks\"],NoAI:1b,Silent:1b,PersistenceRequired:1b,Rotation:[200f,0f],variant:\"minecraft:ashen\"}"
+  },
+  {
+   "command": "summon wolf -0.2999999999999998 -60 3.2 {Tags:[\"walks\"],NoAI:1b,Silent:1b,PersistenceRequired:1b,Rotation:[185f,0f],variant:\"minecraft:black\"}"
+  },
+  {
+   "command": "summon wolf 1.3000000000000003 -60 3.2 {Tags:[\"walks\"],NoAI:1b,Silent:1b,PersistenceRequired:1b,Rotation:[170f,0f],variant:\"minecraft:chestnut\"}"
+  },
+  {
+   "command": "summon wolf 2.900000000000001 -60 3.2 {Tags:[\"walks\"],NoAI:1b,Silent:1b,PersistenceRequired:1b,Rotation:[155f,0f],variant:\"minecraft:rusty\"}"
+  },
+  {
+   "command": "summon wolf -2.7 -60 5 {Tags:[\"walks\"],NoAI:1b,Silent:1b,PersistenceRequired:1b,Rotation:[205f,0f],variant:\"minecraft:snowy\"}"
+  },
+  {
+   "command": "summon wolf -1.1 -60 5 {Tags:[\"walks\"],NoAI:1b,Silent:1b,PersistenceRequired:1b,Rotation:[192f,0f],variant:\"minecraft:spotted\"}"
+  },
+  {
+   "command": "summon wolf 0.5 -60 5 {Tags:[\"walks\"],NoAI:1b,Silent:1b,PersistenceRequired:1b,Rotation:[179f,0f],variant:\"minecraft:striped\"}"
+  },
+  {
+   "command": "summon wolf 2.1000000000000005 -60 5 {Tags:[\"walks\"],NoAI:1b,Silent:1b,PersistenceRequired:1b,Rotation:[166f,0f],variant:\"minecraft:woods\"}"
+  },
+  {
+   "command": "summon wolf 3.7 -60 5 {Tags:[\"walks\"],NoAI:1b,Silent:1b,PersistenceRequired:1b,Rotation:[153f,0f],variant:\"minecraft:pale\"}"
+  },
+  {
+   "wait": 2500
+  },
+  {
+   "shot": "wolves of all coats"
+  },
+  {
+   "film": "wolves walk away",
+   "part": [
+    640,
+    300
+   ],
+   "commands": [
+    "setblock 0 -63 0 minecraft:repeating_command_block{auto:1b,TrackOutput:0b,Command:\"execute as @e[tag=walks] at @s run tp @s ~ ~ ~0.08 90 0\"}",
+    2500,
+    "setblock 0 -63 0 minecraft:dirt",
+    500
+   ]
+  },
+  {
+   "command": "kill @e[type=!player]"
+  },
+  {
+   "stand": [
+    0.5,
+    0,
+    0.5
+   ],
+   "look": [
+    0.5,
+    0.4,
+    4
+   ]
+  },
+  {
+   "command": "summon wolf -1.9 -60 3.2 {Tags:[\"walks\"],NoAI:1b,Silent:1b,PersistenceRequired:1b,Rotation:[200f,0f],variant:\"minecraft:ashen\",anger_end_time:100000000L}"
+  },
+  {
+   "command": "summon wolf -0.2999999999999998 -60 3.2 {Tags:[\"walks\"],NoAI:1b,Silent:1b,PersistenceRequired:1b,Rotation:[185f,0f],variant:\"minecraft:black\",anger_end_time:100000000L}"
+  },
+  {
+   "command": "summon wolf 1.3000000000000003 -60 3.2 {Tags:[\"walks\"],NoAI:1b,Silent:1b,PersistenceRequired:1b,Rotation:[170f,0f],variant:\"minecraft:snowy\",anger_end_time:100000000L}"
+  },
+  {
+   "command": "summon wolf 2.900000000000001 -60 3.2 {Tags:[\"walks\"],NoAI:1b,Silent:1b,PersistenceRequired:1b,Rotation:[155f,0f],variant:\"minecraft:woods\",anger_end_time:100000000L}"
+  },
+  {
+   "command": "summon wolf -0.4 -60 1.9 {Tags:[\"walks\"],NoAI:1b,Silent:1b,PersistenceRequired:1b,Rotation:[190f,0f],variant:\"minecraft:rusty\",anger_end_time:100000000L,Age:-24000}"
+  },
+  {
+   "command": "summon wolf 1.2000000000000002 -60 1.9 {Tags:[\"walks\"],NoAI:1b,Silent:1b,PersistenceRequired:1b,Rotation:[160f,0f],variant:\"minecraft:striped\",anger_end_time:100000000L,Age:-24000}"
+  },
+  {
+   "wait": 2500
+  },
+  {
+   "shot": "angry wolves"
+  },
+  {
+   "command": "execute as @e[type=wolf] store result entity @s anger_end_time long 1 run time query gametime"
+  },
+  {
+   "wait": 2500
+  },
+  {
+   "shot": "they have calmed down"
+  },
+  {
+   "command": "kill @e[type=!player]"
+  },
+  {
+   "stand": [
+    0.5,
+    0,
+    0.5
+   ],
+   "look": [
+    0.5,
+    0.4,
+    4
+   ]
+  },
+  {
+   "command": "summon wolf -1.9 -60 3.2 {Tags:[\"walks\"],NoAI:1b,Silent:1b,PersistenceRequired:1b,Rotation:[200f,0f],variant:\"minecraft:ashen\",Owner:[I;1,2,3,4],CollarColor:14b}"
+  },
+  {
+   "command": "summon wolf -0.2999999999999998 -60 3.2 {Tags:[\"walks\"],NoAI:1b,Silent:1b,PersistenceRequired:1b,Rotation:[185f,0f],variant:\"minecraft:black\",Owner:[I;1,2,3,4],CollarColor:4b}"
+  },
+  {
+   "command": "summon wolf 1.3000000000000003 -60 3.2 {Tags:[\"walks\"],NoAI:1b,Silent:1b,PersistenceRequired:1b,Rotation:[170f,0f],variant:\"minecraft:rusty\",Owner:[I;1,2,3,4],CollarColor:11b}"
+  },
+  {
+   "command": "summon wolf 2.900000000000001 -60 3.2 {Tags:[\"walks\"],NoAI:1b,Silent:1b,PersistenceRequired:1b,Rotation:[155f,0f],variant:\"minecraft:spotted\",Owner:[I;1,2,3,4],CollarColor:0b}"
+  },
+  {
+   "command": "summon wolf -1.4 -60 5 {Tags:[\"walks\"],NoAI:1b,Silent:1b,PersistenceRequired:1b,Rotation:[200f,0f],variant:\"minecraft:chestnut\",Owner:[I;1,2,3,4],CollarColor:5b,equipment:{body:{id:\"minecraft:wolf_armor\"}}}"
+  },
+  {
+   "command": "summon wolf 0.5 -60 5 {Tags:[\"walks\"],NoAI:1b,Silent:1b,PersistenceRequired:1b,Rotation:[185f,0f],variant:\"minecraft:snowy\",Owner:[I;1,2,3,4],CollarColor:1b,equipment:{body:{id:\"minecraft:wolf_armor\"}}}"
+  },
+  {
+   "command": "summon wolf 2.4 -60 5 {Tags:[\"walks\"],NoAI:1b,Silent:1b,PersistenceRequired:1b,Rotation:[170f,0f],variant:\"minecraft:woods\",Owner:[I;1,2,3,4],CollarColor:10b,equipment:{body:{id:\"minecraft:wolf_armor\"}}}"
+  },
+  {
+   "wait": 2500
+  },
+  {
+   "shot": "tame wolves, those behind in armor"
+  },
+  {
+   "film": "tame wolves walk away",
+   "part": [
+    640,
+    300
+   ],
+   "commands": [
+    "setblock 0 -63 0 minecraft:repeating_command_block{auto:1b,TrackOutput:0b,Command:\"execute as @e[tag=walks] at @s run tp @s ~ ~ ~0.08 90 0\"}",
+    2500,
+    "setblock 0 -63 0 minecraft:dirt",
+    500
+   ]
+  },
+  {
+   "command": "kill @e[type=!player]"
+  },
+  {
+   "stand": [
+    0.5,
+    0,
+    0.5
+   ],
+   "look": [
+    0.5,
+    0.4,
+    4
+   ]
+  },
+  {
+   "command": "summon wolf -1.9 -60 3.2 {Tags:[\"walks\"],NoAI:1b,Silent:1b,PersistenceRequired:1b,Rotation:[230f,0f],variant:\"minecraft:ashen\",Owner:[I;1,2,3,4],Sitting:1b,CollarColor:14b}"
+  },
+  {
+   "command": "summon wolf -0.2999999999999998 -60 3.2 {Tags:[\"walks\"],NoAI:1b,Silent:1b,PersistenceRequired:1b,Rotation:[180f,0f],variant:\"minecraft:black\",Owner:[I;1,2,3,4],Sitting:1b,CollarColor:4b}"
+  },
+  {
+   "command": "summon wolf 1.3000000000000003 -60 3.2 {Tags:[\"walks\"],NoAI:1b,Silent:1b,PersistenceRequired:1b,Rotation:[90f,0f],variant:\"minecraft:rusty\",Owner:[I;1,2,3,4],Sitting:1b,CollarColor:11b}"
+  },
+  {
+   "command": "summon wolf 2.900000000000001 -60 3.2 {Tags:[\"walks\"],NoAI:1b,Silent:1b,PersistenceRequired:1b,Rotation:[150f,0f],variant:\"minecraft:spotted\",Owner:[I;1,2,3,4],Sitting:1b,CollarColor:0b}"
+  },
+  {
+   "command": "summon wolf -1.4 -60 5 {Tags:[\"walks\"],NoAI:1b,Silent:1b,PersistenceRequired:1b,Rotation:[250f,0f],variant:\"minecraft:chestnut\",Owner:[I;1,2,3,4],Sitting:1b,CollarColor:5b,equipment:{body:{id:\"minecraft:wolf_armor\"}}}"
+  },
+  {
+   "command": "summon wolf 0.5 -60 5 {Tags:[\"walks\"],NoAI:1b,Silent:1b,PersistenceRequired:1b,Rotation:[180f,0f],variant:\"minecraft:snowy\",Owner:[I;1,2,3,4],Sitting:1b,CollarColor:1b,equipment:{body:{id:\"minecraft:wolf_armor\"}}}"
+  },
+  {
+   "command": "summon wolf 2.4 -60 5 {Tags:[\"walks\"],NoAI:1b,Silent:1b,PersistenceRequired:1b,Rotation:[110f,0f],variant:\"minecraft:pale\",Owner:[I;1,2,3,4],Sitting:1b,CollarColor:10b}"
+  },
+  {
+   "wait": 2500
+  },
+  {
+   "shot": "they sit"
+  },
+  {
+   "command": "execute as @e[type=wolf] run data modify entity @s Sitting set value 0b"
+  },
+  {
+   "wait": 2500
+  },
+  {
+   "shot": "they have got up"
+  },
+  {
+   "command": "kill @e[type=!player]"
+  },
+  {
+   "stand": [
+    0.5,
+    0,
+    0.5
+   ],
+   "look": [
+    0.5,
+    0.4,
+    4
+   ]
+  },
+  {
+   "command": "summon wolf -1.2 -60 2.2 {Tags:[\"walks\"],NoAI:1b,Silent:1b,PersistenceRequired:1b,Rotation:[200f,0f],variant:\"minecraft:ashen\",Age:-24000}"
+  },
+  {
+   "command": "summon wolf -0.09999999999999987 -60 2.2 {Tags:[\"walks\"],NoAI:1b,Silent:1b,PersistenceRequired:1b,Rotation:[185f,0f],variant:\"minecraft:black\",Age:-24000}"
+  },
+  {
+   "command": "summon wolf 1.0000000000000002 -60 2.2 {Tags:[\"walks\"],NoAI:1b,Silent:1b,PersistenceRequired:1b,Rotation:[170f,0f],variant:\"minecraft:snowy\",Age:-24000}"
+  },
+  {
+   "command": "summon wolf 2.1000000000000005 -60 2.2 {Tags:[\"walks\"],NoAI:1b,Silent:1b,PersistenceRequired:1b,Rotation:[155f,0f],variant:\"minecraft:woods\",Age:-24000}"
+  },
+  {
+   "command": "summon wolf -1.2 -60 3.4 {Tags:[\"walks\"],NoAI:1b,Silent:1b,PersistenceRequired:1b,Rotation:[200f,0f],variant:\"minecraft:chestnut\",Owner:[I;1,2,3,4],CollarColor:5b,Age:-24000}"
+  },
+  {
+   "command": "summon wolf -0.09999999999999987 -60 3.4 {Tags:[\"walks\"],NoAI:1b,Silent:1b,PersistenceRequired:1b,Rotation:[185f,0f],variant:\"minecraft:spotted\",Owner:[I;1,2,3,4],CollarColor:14b,Age:-24000}"
+  },
+  {
+   "command": "summon wolf 1.2 -60 3.4 {Tags:[\"walks\"],NoAI:1b,Silent:1b,PersistenceRequired:1b,Rotation:[230f,0f],variant:\"minecraft:rusty\",Owner:[I;1,2,3,4],Sitting:1b,CollarColor:11b,Age:-24000}"
+  },
+  {
+   "command": "summon wolf 2.3 -60 3.4 {Tags:[\"walks\"],NoAI:1b,Silent:1b,PersistenceRequired:1b,Rotation:[110f,0f],variant:\"minecraft:striped\",Owner:[I;1,2,3,4],Sitting:1b,CollarColor:4b,Age:-24000}"
+  },
+  {
+   "wait": 2500
+  },
+  {
+   "shot": "pups, those behind tame, and two that sit"
+  },
+  {
+   "film": "pups walk away",
+   "part": [
+    640,
+    300
+   ],
+   "commands": [
+    "setblock 0 -63 0 minecraft:repeating_command_block{auto:1b,TrackOutput:0b,Command:\"execute as @e[tag=walks] at @s run tp @s ~ ~ ~0.08 90 0\"}",
+    2500,
+    "setblock 0 -63 0 minecraft:dirt",
+    500
+   ]
+  },
+  {
+   "command": "kill @e[type=!player]"
+  },
+  {
+   "stand": [
+    0.5,
+    0,
+    0.5
+   ],
+   "look": [
+    0.5,
+    1,
+    6
+   ]
+  },
+  {
+   "command": "summon wolf -1.4 -60 3.4 {Tags:[\"hit\"],NoAI:1b,Silent:1b,PersistenceRequired:1b,Rotation:[190f,0f],variant:\"minecraft:black\"}"
+  },
+  {
+   "command": "summon ravager 3.6 -60 7 {Tags:[\"hit\"],NoAI:1b,Silent:1b,PersistenceRequired:1b,Rotation:[150f,0f]}"
+  },
+  {
+   "command": "summon warden -0.2 -60 6 {Tags:[\"hit\"],NoAI:1b,Silent:1b,PersistenceRequired:1b,Rotation:[180f,0f]}"
+  },
+  {
+   "command": "summon strider -3.4 -60 6 {Tags:[\"hit\"],NoAI:1b,Silent:1b,PersistenceRequired:1b,Rotation:[205f,0f],equipment:{saddle:{id:\"minecraft:saddle\"}}}"
+  },
+  {
+   "command": "summon strider -3.8 -60 3.4 {Tags:[\"hit\"],NoAI:1b,Silent:1b,PersistenceRequired:1b,Rotation:[230f,0f],Age:-24000}"
+  },
+  {
+   "wait": 2500
+  },
+  {
+   "shot": "dark mobs and a strider with a saddle"
+  },
+  {
+   "film": "they are hit",
+   "part": [
+    640,
+    300
+   ],
+   "commands": [
+    "execute as @e[tag=hit] run damage @s 1",
+    1500
+   ]
+  }
+ ]
+}

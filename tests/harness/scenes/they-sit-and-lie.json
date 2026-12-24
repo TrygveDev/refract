@@ -1,0 +1,297 @@
+{
+ "max_fps": 120,
+ "commands": [
+  "difficulty normal",
+  "gamerule spawn_mobs false",
+  "gamerule mob_drops false",
+  "gamerule advance_time false",
+  "gamerule mob_griefing false",
+  "time set noon",
+  "kill @e[type=!player]"
+ ],
+ "steps": [
+  {
+   "key": "F1"
+  },
+  {
+   "command": "kill @e[type=!player]"
+  },
+  {
+   "stand": [
+    0.5,
+    0,
+    0.5
+   ],
+   "look": [
+    0.5,
+    0.3,
+    4
+   ]
+  },
+  {
+   "command": "summon fox -1.45 -60 3.0 {Tags:[\"walks\"],Silent:1b,PersistenceRequired:1b,Rotation:[132f,0f],NoAI:1b,Sitting:1b}"
+  },
+  {
+   "command": "summon fox -0.15 -60 3.0 {Tags:[\"walks\"],Silent:1b,PersistenceRequired:1b,Rotation:[147f,0f],NoAI:1b,Sitting:1b,Type:\"snow\"}"
+  },
+  {
+   "command": "summon fox 1.15 -60 3.0 {Tags:[\"walks\"],Silent:1b,PersistenceRequired:1b,Rotation:[163f,0f],NoAI:1b,Sleeping:1b}"
+  },
+  {
+   "command": "summon fox 2.45 -60 3.0 {Tags:[\"walks\"],Silent:1b,PersistenceRequired:1b,Rotation:[178f,0f],NoAI:1b,Sleeping:1b,Type:\"snow\"}"
+  },
+  {
+   "command": "summon fox -1.97 -60 4.8 {Tags:[\"walks\"],Silent:1b,PersistenceRequired:1b,Rotation:[125f,0f],NoAI:1b,Age:-24000,Sitting:1b}"
+  },
+  {
+   "command": "summon fox -0.32 -60 4.8 {Tags:[\"walks\"],Silent:1b,PersistenceRequired:1b,Rotation:[145f,0f],NoAI:1b,Age:-24000,Sleeping:1b}"
+  },
+  {
+   "command": "summon fox 1.32 -60 4.8 {Tags:[\"walks\"],Silent:1b,PersistenceRequired:1b,Rotation:[165f,0f],NoAI:1b,Age:-24000,Sitting:1b,Type:\"snow\"}"
+  },
+  {
+   "command": "summon fox 2.97 -60 4.8 {Tags:[\"walks\"],Silent:1b,PersistenceRequired:1b,Rotation:[185f,0f],NoAI:1b,Age:-24000,Sleeping:1b,Type:\"snow\"}"
+  },
+  {
+   "wait": 2500
+  },
+  {
+   "shot": "foxes that sit and sleep"
+  },
+  {
+   "film": "they are hit",
+   "part": [
+    640,
+    300
+   ],
+   "commands": [
+    "execute as @e[tag=walks] run damage @s 1",
+    1500
+   ]
+  },
+  {
+   "film": "they get up and walk away",
+   "part": [
+    640,
+    300
+   ],
+   "commands": [
+    "execute as @e[tag=walks] run data merge entity @s {Sitting:0b,Sleeping:0b}",
+    800,
+    "setblock 0 -63 0 minecraft:repeating_command_block{auto:1b,TrackOutput:0b,Command:\"execute as @e[tag=walks] at @s run tp @s ~ ~ ~0.08 90 0\"}",
+    2500,
+    "setblock 0 -63 0 minecraft:dirt",
+    500
+   ]
+  },
+  {
+   "command": "kill @e[type=!player]"
+  },
+  {
+   "stand": [
+    0.5,
+    0,
+    0.5
+   ],
+   "look": [
+    0.5,
+    0.3,
+    4
+   ]
+  },
+  {
+   "command": "summon camel -3.4 -60 6.0 {Tags:[\"walks\"],Silent:1b,PersistenceRequired:1b,Rotation:[108f,0f],NoAI:1b,LastPoseTick:-1L}"
+  },
+  {
+   "command": "summon camel_husk -0.8 -60 6.0 {Tags:[\"walks\"],Silent:1b,PersistenceRequired:1b,Rotation:[139f,0f],NoAI:1b,LastPoseTick:-1L}"
+  },
+  {
+   "command": "summon camel 1.8 -60 6.0 {Tags:[\"walks\"],Silent:1b,PersistenceRequired:1b,Rotation:[171f,0f],NoAI:1b,LastPoseTick:-1L,equipment:{saddle:{id:\"minecraft:saddle\"}}}"
+  },
+  {
+   "command": "summon camel_husk 4.4 -60 6.0 {Tags:[\"walks\"],Silent:1b,PersistenceRequired:1b,Rotation:[202f,0f],NoAI:1b,LastPoseTick:-1L,equipment:{saddle:{id:\"minecraft:saddle\"}}}"
+  },
+  {
+   "command": "summon camel 0.5 -60 9.6 {Tags:[\"walks\"],Silent:1b,PersistenceRequired:1b,Rotation:[155f,0f],NoAI:1b,Age:-24000,LastPoseTick:-1L}"
+  },
+  {
+   "wait": 2500
+  },
+  {
+   "shot": "camels and camel husks that sit"
+  },
+  {
+   "command": "kill @e[type=!player]"
+  },
+  {
+   "stand": [
+    0.5,
+    0,
+    0.5
+   ],
+   "look": [
+    0.5,
+    0.3,
+    4
+   ]
+  },
+  {
+   "command": "summon camel -2.1 -60 6.0 {Tags:[\"walks\"],Silent:1b,PersistenceRequired:1b,Rotation:[124f,0f],NoAI:1b,equipment:{saddle:{id:\"minecraft:saddle\"}}}"
+  },
+  {
+   "command": "summon camel_husk 0.5 -60 6.0 {Tags:[\"walks\"],Silent:1b,PersistenceRequired:1b,Rotation:[155f,0f],NoAI:1b}"
+  },
+  {
+   "command": "summon camel_husk 3.1 -60 6.0 {Tags:[\"walks\"],Silent:1b,PersistenceRequired:1b,Rotation:[186f,0f],NoAI:1b,equipment:{saddle:{id:\"minecraft:saddle\"}}}"
+  },
+  {
+   "wait": 2500
+  },
+  {
+   "shot": "camels and camel husks that stand"
+  },
+  {
+   "film": "camels and husks walk away",
+   "part": [
+    640,
+    300
+   ],
+   "commands": [
+    "setblock 0 -63 0 minecraft:repeating_command_block{auto:1b,TrackOutput:0b,Command:\"execute as @e[tag=walks] at @s run tp @s ~ ~ ~0.08 90 0\"}",
+    2500,
+    "setblock 0 -63 0 minecraft:dirt",
+    500
+   ]
+  },
+  {
+   "command": "kill @e[type=!player]"
+  },
+  {
+   "stand": [
+    0.5,
+    0,
+    0.5
+   ],
+   "look": [
+    0.5,
+    0.3,
+    4
+   ]
+  },
+  {
+   "command": "summon panda -2.35 -60 4.5 {Tags:[\"walks\"],Silent:1b,PersistenceRequired:1b,Rotation:[121f,0f],attributes:[{id:\"minecraft:movement_speed\",base:0}],MainGene:\"normal\",HiddenGene:\"normal\",equipment:{mainhand:{id:\"minecraft:bamboo\",count:64}}}"
+  },
+  {
+   "command": "summon panda -0.45 -60 4.5 {Tags:[\"walks\"],Silent:1b,PersistenceRequired:1b,Rotation:[144f,0f],attributes:[{id:\"minecraft:movement_speed\",base:0}],MainGene:\"brown\",HiddenGene:\"brown\",equipment:{mainhand:{id:\"minecraft:bamboo\",count:64}}}"
+  },
+  {
+   "command": "summon panda 1.45 -60 4.5 {Tags:[\"walks\"],Silent:1b,PersistenceRequired:1b,Rotation:[166f,0f],attributes:[{id:\"minecraft:movement_speed\",base:0}],MainGene:\"worried\",HiddenGene:\"worried\",equipment:{mainhand:{id:\"minecraft:bamboo\",count:64}}}"
+  },
+  {
+   "command": "summon panda 3.35 -60 4.5 {Tags:[\"walks\"],Silent:1b,PersistenceRequired:1b,Rotation:[189f,0f],attributes:[{id:\"minecraft:movement_speed\",base:0}],MainGene:\"aggressive\",HiddenGene:\"aggressive\",equipment:{mainhand:{id:\"minecraft:bamboo\",count:64}}}"
+  },
+  {
+   "wait": 6000
+  },
+  {
+   "shot": "pandas that sit and eat"
+  },
+  {
+   "command": "kill @e[type=!player]"
+  },
+  {
+   "stand": [
+    0.5,
+    0,
+    0.5
+   ],
+   "look": [
+    0.5,
+    0.3,
+    4
+   ]
+  },
+  {
+   "command": "summon panda -2.35 -60 4.5 {Tags:[\"walks\"],Silent:1b,PersistenceRequired:1b,Rotation:[121f,0f],attributes:[{id:\"minecraft:movement_speed\",base:0}],MainGene:\"lazy\",HiddenGene:\"lazy\"}"
+  },
+  {
+   "command": "summon panda -0.45 -60 4.5 {Tags:[\"walks\"],Silent:1b,PersistenceRequired:1b,Rotation:[144f,0f],attributes:[{id:\"minecraft:movement_speed\",base:0}],MainGene:\"lazy\",HiddenGene:\"lazy\"}"
+  },
+  {
+   "command": "summon panda 1.45 -60 4.5 {Tags:[\"walks\"],Silent:1b,PersistenceRequired:1b,Rotation:[166f,0f],attributes:[{id:\"minecraft:movement_speed\",base:0}],MainGene:\"lazy\",HiddenGene:\"lazy\"}"
+  },
+  {
+   "command": "summon panda 3.35 -60 4.5 {Tags:[\"walks\"],Silent:1b,PersistenceRequired:1b,Rotation:[189f,0f],attributes:[{id:\"minecraft:movement_speed\",base:0}],MainGene:\"lazy\",HiddenGene:\"lazy\"}"
+  },
+  {
+   "wait": 30000
+  },
+  {
+   "shot": "lazy pandas on their backs"
+  },
+  {
+   "film": "they paddle with their paws",
+   "part": [
+    640,
+    300
+   ],
+   "commands": [
+    2000
+   ]
+  },
+  {
+   "command": "kill @e[type=!player]"
+  },
+  {
+   "command": "fill -5 -60 2 5 -57 6 minecraft:glass hollow"
+  },
+  {
+   "command": "fill -4 -59 3 4 -58 5 minecraft:water"
+  },
+  {
+   "command": "kill @e[type=!player]"
+  },
+  {
+   "stand": [
+    0.5,
+    0,
+    0.5
+   ],
+   "look": [
+    0.5,
+    0.3,
+    4
+   ]
+  },
+  {
+   "command": "summon tropical_fish -1.45 -58.6 3.4 {Tags:[\"walks\"],Silent:1b,PersistenceRequired:1b,Rotation:[132f,0f],NoAI:1b,Variant:117506049}"
+  },
+  {
+   "command": "summon tropical_fish -0.15 -58.6 3.4 {Tags:[\"walks\"],Silent:1b,PersistenceRequired:1b,Rotation:[147f,0f],NoAI:1b,Variant:68026368}"
+  },
+  {
+   "command": "summon tropical_fish 1.15 -58.6 3.4 {Tags:[\"walks\"],Silent:1b,PersistenceRequired:1b,Rotation:[163f,0f],NoAI:1b,Variant:328449}"
+  },
+  {
+   "command": "summon tropical_fish 2.45 -58.6 3.4 {Tags:[\"walks\"],Silent:1b,PersistenceRequired:1b,Rotation:[178f,0f],NoAI:1b,Variant:34211072}"
+  },
+  {
+   "command": "summon tropical_fish -1.97 -58.6 5.2 {Tags:[\"walks\"],Silent:1b,PersistenceRequired:1b,Rotation:[125f,0f],NoAI:1b,Variant:68092161}"
+  },
+  {
+   "command": "summon tropical_fish -0.32 -58.6 5.2 {Tags:[\"walks\"],Silent:1b,PersistenceRequired:1b,Rotation:[145f,0f],NoAI:1b,Variant:235078144}"
+  },
+  {
+   "command": "summon tropical_fish 1.32 -58.6 5.2 {Tags:[\"walks\"],Silent:1b,PersistenceRequired:1b,Rotation:[165f,0f],NoAI:1b,Variant:151389185}"
+  },
+  {
+   "command": "summon tropical_fish 2.97 -58.6 5.2 {Tags:[\"walks\"],Silent:1b,PersistenceRequired:1b,Rotation:[185f,0f],NoAI:1b,Variant:202113280}"
+  },
+  {
+   "wait": 2500
+  },
+  {
+   "shot": "rare tropical fish and a usual one"
+  }
+ ]
+}
