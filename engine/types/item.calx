@@ -73,7 +73,10 @@ const BRICK_776: i32 = 1054
 /// fixer turns that component into (`TooltipDisplayComponentFix.CONVERTED_ADDITIONAL_TOOLTIP_TYPES`,
 /// 1.21.5 jar), less the two 1.21.4 doesn't have (`painting/variant`, `tropical_fish/pattern`),
 /// which are harmless to list going up and never present going down.
-const ADDITIONAL_TOOLTIP: str = "banner_patterns bees block_entity_data block_state bundle_contents charged_projectiles container container_loot firework_explosion fireworks instrument map_id painting/variant pot_decorations potion_contents tropical_fish/pattern written_book_content"
+///
+/// They are the canonical numbers, because a window of full boxes asks for them 160 times. `the_additional_tooltips_have_their_numbers` has
+/// their names.
+const ADDITIONAL: [i32; 17] = [72, 77, 60, 76, 50, 49, 75, 79, 68, 69, 61, 46, 102, 74, 51, 88, 55]
 
 /// The six that 1.21.11 doesn't have. 1.21.11's list is 26.1's without them, in the same order
 /// (1.21.11 registry report).
@@ -306,16 +309,12 @@ fn canonical() -> List<String> {
     return all
 }
 
-// The canonical IDs of the components named in `names`.
-fn canonical_ids(names: str) -> List<i32> {
+@test
+fn the_additional_tooltips_have_their_numbers() {
     let canon = canonical()
-    var out = List<i32>()
-    for name in names.split(" ") {
-        if let i = canon.position(|n| n == name) {
-            out.push(i32.wrap(i))
-        }
-    }
-    return out
+    let names = "banner_patterns bees block_entity_data block_state bundle_contents charged_projectiles container container_loot firework_explosion fireworks instrument map_id painting/variant pot_decorations potion_contents tropical_fish/pattern written_book_content".split(" ")
+    assert(names.len() == ADDITIONAL.len())
+    for (i, id) in ADDITIONAL.enumerate() { assert(canon[usize.wrap(id)] == names[i], names[i]) }
 }
 
 // Whether a stack carries its tooltip settings in 769's form or 770's while crossing 769/770:
@@ -752,13 +751,7 @@ impl Items {
                 patch.add(HIDE_TOOLTIP, self.kinds_out[usize.wrap(HIDE_TOOLTIP)], Writer.new())
             }
             var any = false
-            // Nearly every stack hides nothing, and the list takes long to make.
-            if not tips.hidden.is_empty() {
-                let additional = canonical_ids(ADDITIONAL_TOOLTIP)
-                for h in tips.hidden {
-                    any = any or additional.contains(h)
-                }
-            }
+            for h in tips.hidden { any = any or ADDITIONAL.contains(h) }
             if any {
                 patch.add(HIDE_ADDITIONAL_TOOLTIP, self.kinds_out[usize.wrap(HIDE_ADDITIONAL_TOOLTIP)], Writer.new())
             }
@@ -962,7 +955,7 @@ impl Items {
             return false
         }
         if c == HIDE_ADDITIONAL_TOOLTIP {
-            for a in canonical_ids(ADDITIONAL_TOOLTIP) {
+            for a in ADDITIONAL {
                 if not tips.hidden.contains(a) {
                     tips.hidden.push(a)
                 }
