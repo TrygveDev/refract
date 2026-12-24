@@ -6,6 +6,7 @@ import nbt.tag.{Form, skip}
 import state.{Bound, Dir, State}
 import std.json.{Json}
 import step.{Ctx, Handler, Table}
+import steps.s047_107.clouds
 import steps.s047_107.fish.{clicked}
 import steps.s047_107.inventory
 import steps.s047_107.inventory.{plain, uses}
@@ -23,6 +24,7 @@ fn world(store: mut Store, dimension: i32) {
     store.entities.insert(store.player, Entity { kind: 0 })
     store.riders.clear()
     store.seats.clear()
+    store.clouds.clear()
     store.hats.clear()
     store.names.clear()
     store.faint.clear()
@@ -112,6 +114,7 @@ impl Handler<Store> for Moved {
         ctx.pass()
         let_go(mut ctx)
         inventory.wear_anew(mut ctx)
+        clouds.puff(mut ctx)
     }
 }
 
@@ -128,6 +131,7 @@ fn placed(ctx: mut Ctx<Store>, name: str) ! Error {
     ctx.r.copy_rest_to(mut body)
     ctx.to_server(name, body)
     inventory.wear_anew(mut ctx)
+    clouds.puff(mut ctx)
     walked(mut ctx, (x, y, z))
 }
 
@@ -199,14 +203,15 @@ impl Handler<Store> for Interact {
         var body = Writer.new()
         let aimed = try ctx.r.varint()
         // Only 1.8.0 can click on a stand without a size, since it gives each one a size.
-        if not ctx.store.solid and (of(aimed) != none or ctx.store.entities.get(aimed)?.marker == some(true)) {
+        let cloud = ctx.store.clouds.get(aimed) != none
+        if not ctx.store.solid and (cloud or of(aimed) != none or ctx.store.entities.get(aimed)?.marker == some(true)) {
             clicked(mut ctx)
             var stands = List<i32>()
             for (one, it) in ctx.store.entities { if it.marker { stands.push(one) } }
             for one in stands { light(mut ctx, one) }
         }
         let id = seats.under(ctx.store, aimed)
-        if seats.is_aboard(ctx.store, id) {
+        if cloud or seats.is_aboard(ctx.store, id) {
             swing(mut ctx)
             return
         }
