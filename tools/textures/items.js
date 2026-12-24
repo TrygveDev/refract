@@ -6,7 +6,7 @@
 // to 1.13.2 there is only how worn an item is (worn.js).
 import { places, use } from '../../tests/harness/lib/item-kinds.js'
 import { blocks } from './data.js'
-import { bare, edit, resolve, text, tint } from './files.js'
+import { SPEARS, bare, edit, resolve, text, tint } from './files.js'
 import { shape } from './shapes.js'
 import { wornModel } from './worn.js'
 
@@ -54,6 +54,19 @@ function overDye (files, name) {
   if (elements || Object.keys(others).length) throw new Error(`${name} is drawn another way now`)
   files.texture(layer0)
   files.put(`assets/refract/models/item/${name}.json`, text({ parent: 'item/generated', textures: { layer0, layer1: layer0 } }))
+  return `refract:item/${name}`
+}
+
+// Whether the item definition `model` is that of a spear: it has another model in the hand than in a slot, held as spears are.
+const isSpear = ({ newest }, { type, fallback }) => bare(type) === 'select' && bare(fallback.type) === 'model' && bare(newest.json(`models/${bare(fallback.model)}.json`).parent ?? '') === 'item/spear_in_hand'
+
+// The model of a spear for a game that has one model for an item wherever it is: its picture for a slot, held as a spear. Or null for any other item.
+function spear (files, name, model) {
+  if (!isSpear(files, model)) return null
+  const { layer0, ...others } = resolve(files.newest, mainModel(model).model).textures
+  if (Object.keys(others).length) throw new Error(`${name} is drawn another way now`)
+  files.texture(layer0)
+  files.put(`assets/refract/models/item/${name}.json`, text({ parent: files.spear(true), textures: { layer0 } }))
   return `refract:item/${name}`
 }
 
@@ -131,7 +144,7 @@ export function dressItems (files, missing, named, more = new Map()) {
       continue
     }
     const leather = leatherFor(name, protocol)
-    let model = leather ? overDye(files, name) : shape(files, name, definition.model)
+    let model = leather ? overDye(files, name) : spear(files, name, definition.model) ?? shape(files, name, definition.model)
     if (!model) model = kept(files, name, base, mainModel(definition.model).model, definition)
     files.model(model)
     const flat = !model.startsWith('refract:') && !resolve(newest, model).elements
@@ -164,6 +177,7 @@ function define (files, name, { model }) {
   const own = known(files, model) ? null : shape(files, name, model)
   if (own) files.put(`assets/minecraft/items/${name}.json`, text({ model: { type: 'minecraft:model', model: own } }))
   else files.definition(name)
+  if (files.protocol < SPEARS && isSpear(files, model)) files.spear(false)
 }
 
 // What an item goes as from 1.9 to 1.13.2 that doesn't wear out: a sword does nothing on a right click
@@ -241,7 +255,7 @@ export function dressWorn (files, missing, named, uses, items) {
     const worn = group.filter(i => i.uses).length
     const models = group.map(({ name }) => {
       const definition = newest.json(`items/${name}.json`)
-      const model = leatherFor(name, files.protocol) ? overDye(files, name) : dyed(files, name, definition.model) ?? shape(files, name, definition.model) ?? painted(files, name, mainModel(definition.model))
+      const model = leatherFor(name, files.protocol) ? overDye(files, name) : dyed(files, name, definition.model) ?? spear(files, name, definition.model) ?? shape(files, name, definition.model) ?? painted(files, name, mainModel(definition.model))
       // Up to 1.12.2 `stone_stairs` is cobblestone, and `pumpkin` has a face.
       return model.startsWith('refract:') ? model : bare(files.named(model))
     })

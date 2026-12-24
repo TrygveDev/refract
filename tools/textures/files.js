@@ -95,6 +95,14 @@ export const inFolder = name => /^(\w+:)?(block|item)\//.test(name)
 /** The first protocol (1.17) that goes by the picture alone and draws the ghost of a stand wherever it draws one that can be seen (`rendertype_entity_translucent.fsh`). */
 export const GHOSTS = 755
 
+/**
+ * The first protocol (1.21.11) whose players lift the arm with a spear in it, by how many degrees more than with any other item, and the model that says how
+ * a spear is held (`SpearAnimations.thirdPersonHandUse` and `HumanoidModel.poseRightArm` in its jar: 90 less 0.8 for 18).
+ */
+export const SPEARS = 774
+const LIFTED = 26
+const SPEAR = 'item/spear_in_hand'
+
 const wide = png => png.readUInt32BE(16) > png.readUInt32BE(20)
 
 // Finds what `pattern` matches in the text and gives [from, length, replacement] for each.
@@ -353,6 +361,25 @@ export class Files {
     const files = [name, ...more].map(n => shaped(this.newest, n))
     this.put(`assets/refract/models/${path}.json`, pieces(files[0], how, pictures, files.slice(1)))
     return `refract:${path}`
+  }
+
+  /**
+   * How a spear is held in a game that doesn't lift the arm for it, so that it stands as upright beside a player as it does in the newest. `icon`: it is
+   * drawn by the picture for a slot, for want of one for each, whose tip is on the other side. Returns the model's name.
+   */
+  spear (icon) {
+    const file = `models/${SPEAR}.json`
+    this.model(this.newest.json(file).parent)
+    const s = source(this.newest, file)
+    const turned = changes(s, /(?<="(first|third)person_(?:right|left)hand"\s*:\s*\{\s*"rotation"\s*:\s*)\[[^\]]*\]/g, ([rotation, person]) => {
+      const [x, y, z] = JSON.parse(rotation)
+      const up = person === 'third' ? x + LIFTED : x
+      return JSON.stringify(icon ? [up, y > 0 ? y - 180 : y + 180, -z] : [up, y, z])
+    })
+    if (turned.length !== 4) throw new Error('a spear is held another way now')
+    const space = icon ? 'refract' : 'minecraft'
+    this.files.set(`assets/${space}/${file}`, edit(file, [...modelEdits(s, this.protocol), ...turned].sort((a, b) => a[0] - b[0])))
+    return `${space}:${SPEAR}`
   }
 
   texture (name) {
