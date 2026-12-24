@@ -50,9 +50,9 @@ const SEEN_AT: i32 = 8
 const CARRIERS: Carriers = Carriers { book: 1166, helmet: 860 }
 const GLASS_PANE: i32 = 370
 
-/// A pane with a blank name, which fills the slots of a chest that the window shown in it lacks: 1.21.1's
-/// item (registry report) and component types.
-const PANE: i32 = 495
+/// `gray_stained_glass_pane` with a blank name, which fills the slots of a chest that the window shown in it lacks: 1.21.1's
+/// item (registry report) and component types. The light gray one can't be told from an empty slot.
+const PANE: i32 = 494
 const ITEM_NAME: i32 = 6
 
 /// 1.21.3's items (registry report): 16 dyes and banners from white to black, and the pattern items, whose
