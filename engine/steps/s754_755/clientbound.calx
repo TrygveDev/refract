@@ -7,7 +7,8 @@ module steps.s754_755.clientbound
 import nbt.tag.{Form, read, write}
 import session.{Codec}
 import step.{Ctx, Handler, LoginHandler}
-import steps.s754_755.store.{FALLING_BLOCK, GOAT, SHULKER, Store, old_custom_stat, old_index, watched}
+import steps.s754_755.split.{title_times}
+import steps.s754_755.store.{FALLING_BLOCK, GOAT, SHULKER, Store, TITLE_TIMES, old_custom_stat, old_index, watched}
 import steps.s754_755.shift.{remember}
 import steps.s754_755.window.{Kept, Painting, Thing, key}
 import steps.s754_755.world
@@ -83,6 +84,9 @@ impl LoginHandler<Store> for Login {
         ctx.store.kinds.clear()
         ctx.store.decorations.clear()
         ctx.store.mount = none
+        // The newest game forgets the times of titles when it leaves a server (`Hud.onDisconnected`, 26.4.1 jar), the older ones keep what another server said.
+        ctx.store.title = TITLE_TIMES
+        title_times(mut ctx)
     }
 }
 
