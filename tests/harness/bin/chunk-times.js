@@ -38,10 +38,12 @@ const QUIET = 2500
 const LONGEST = 40000
 const LATE = 2000
 
-/** A player who stands still and says what they get. */
+let visits = 0
+
+/** A player who stands still and says what they get. Nobody has been there before: who comes back would be where they left. */
 function player ({ port, protocol, view, answers }) {
   const lib = clientLibrary(protocol)
-  const options = { host: '127.0.0.1', port, username: `Line${protocol}`, version: lib.version, auth: 'offline', hideErrors: true, checkTimeoutInterval: 60000 }
+  const options = { host: '127.0.0.1', port, username: `Line${++visits}`, version: lib.version, auth: 'offline', hideErrors: true, checkTimeoutInterval: 60000 }
   const client = mc.createClient(options)
   if (lib.derived) options.protocolVersion = lib.announce
   const seen = { began: performance.now(), chunks: new Map(), late: new Map(), asked: 0, answered: 0, ended: null }
@@ -124,7 +126,7 @@ run(async () => {
       const folder = path.join(dir, `${round}-${i + 1}`)
       fs.mkdirSync(folder, { recursive: true })
       const plugin = buildFrom(build, path.join(cacheRoot(), 'builds', build.replace(/\W/g, '')))
-      const backend = await startCalcite({ port, plugin, calcite: values.calcite, gamemode: 'spectator', properties: { ...worldOf('natural'), 'view-distance': view }, copyLogTo: path.join(folder, 'backend.log') })
+      const backend = await startCalcite({ port, plugin, calcite: values.calcite, gamemode: 'spectator', pluginConfig: 'newer_textures = false\nnewer_sounds = false\n', properties: { ...worldOf('natural'), 'view-distance': view }, copyLogTo: path.join(folder, 'backend.log') })
       try {
         const server = new ServerView(backend)
         await server.order('gamerule minecraft:spawn_mobs false')
