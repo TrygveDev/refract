@@ -18,6 +18,7 @@ import steps.s316_335.store.{make}
 import steps.s777_778.armor.{own_leather}
 import steps.s777_778.numbers.{go_past_numbers, numbers_of}
 import steps.s777_778.packs.{BEING_MADE, MADE_WITHIN, PACK, joined_message, ready_message}
+import steps.s777_778.plates.{carrier, standing}
 import std.nbt.{Tag}
 import std.zlib.{crc32}
 import textures.alike.{sent_as}
@@ -2724,14 +2725,12 @@ fn the_lid_of_a_chest_under_a_coat_stays_shut() ! Error {
 }
 
 @test
-fn versions_from_1_9_on_have_displays_over_stand_ins() {
+fn all_versions_have_displays_over_stand_ins() {
     var seen = 0usize
     for pack in packs() {
         for client in pack.protocols {
-            // Displays are there from 1.19.4 on. From 1.9 on an armor stand wears an item with a model of its own.
-            let bare = looks_for(client).coats.is_empty()
-            assert(client >= 107 or bare)
-            if not bare { seen += 1 }
+            // Displays are there from 1.19.4 on. From 1.9 on an armor stand wears an item with a model of its own, and on 1.8 one that carries a picture.
+            if not looks_for(client).coats.is_empty() { seen += 1 }
         }
     }
     assert(seen >= 32usize, "{seen} versions have displays")
@@ -2787,7 +2786,7 @@ fn displays_over_stand_ins(from: usize) ! Error {
     for pack in packs() {
         for client in pack.protocols {
             let looks = looks_for(client)
-            if looks.coats.is_empty() { continue }
+            if looks.coats.is_empty() or client == 47 { continue }
             turn += 1
             if turn % 8 != from { continue }
             let items = below(client, Registry.Item)
@@ -3010,5 +3009,266 @@ fn a_floor_of_newer_blocks_costs_the_steps_little() ! Error {
             let floor_there = i64(there.y - 3) * 4096 + (if client >= 762 { 0i64 } else if client >= 735 { 20i64 } else { 2048i64 })
             assert(heights.contains(floor_there), "{client}: {heights} for {floor_there}")
         }
+    }
+}
+
+// A client of 1.8 that has the pack, whose player stands at `at`.
+fn with_plates(text: str, at: (f64, f64, f64)) -> Rig {
+    var rig = Rig.new(47, text)
+    rig.login()
+    _ = rig.server("chunk_batch_start", Writer.new())
+    _ = rig.answer(LOADED)
+    var w = Writer.new()
+    for v in [at.0, at.1, at.2] { w.f64(v) }
+    w.u8(1)
+    _ = rig.does("position", w)
+    return rig
+}
+
+// What the client gets while `n` of its ticks go by, in which its player stands still.
+fn ticks(rig: mut Rig, n: i32) -> List<(String, List<u8>)> {
+    var got = List<(String, List<u8>)>()
+    for _ in 0..n {
+        var w = Writer.new()
+        w.u8(1)
+        _ = rig.does("flying", w)
+        for (i, name) in rig.names().enumerate() { got.push((name.copy(), rig.out.body(rig.out.to_client[i]))) }
+    }
+    return got.filter(|p| p.0 != "transaction")
+}
+
+// The entity and the item, as `id * 16 + variant`, of what is worn on a head on 1.8.
+fn on_head(body: List<u8>) -> (i32, i32) ! Error {
+    var r = Reader.new(body.copy())
+    let who = try r.varint()
+    assert((try r.i16()) == 4)
+    let id = i32(try r.i16())
+    if id == -1 { return (who, -1) }
+    _ = try r.u8()
+    return (who, id * 16 + i32(try r.i16()))
+}
+
+@test
+fn on_1_8_a_stand_for_each_side_holds_a_picture_of_a_whole_block() ! Error {
+    let coats = looks_for(47).coats
+    let items = below(47, Registry.Item)
+    let plain = below(47, Registry.BlockState)
+    var rig = with_plates(ON, (2.5, 70.0, 1.5))
+    for (first, count) in coats.runs() {
+        for state in [first, first + count - 1] {
+            let got = try laid_with(mut rig, state)
+            var r = Reader.new(got[0].1.copy())
+            let place = try r.position(47)
+            assert(got[0].0 == "block_change" and (try r.varint()) == plain[usize.wrap(state)], "{state} isn't its stand-in")
+            // The player can see its upper side and three others, or come to.
+            let (_, models) = coats.of(state)!
+            let seen = models.filter(|m| m.side != 1 and m.side != 5)
+            let spawned = got.filter(|p| p.0 == "spawn_entity_living")
+            let held = got.filter(|p| p.0 == "entity_metadata")
+            assert(spawned.len() == 4usize and held.len() == 4usize and not got.any(|p| p.0 == "entity_equipment"), "{state}: {got.map(|p| p.0.copy()).join(" ")}")
+            var ids = Map<i32, i32>()
+            for (i, model) in seen.enumerate() {
+                let stand = standing(model, 0)
+                var body = Reader.new(spawned[i].1.copy())
+                let id = try body.varint()
+                assert((try body.u8()) == 30u8)
+                let there = (try body.i32(), try body.i32(), try body.i32())
+                assert(there == (place.x * 32 + stand.feet.0, place.y * 32 + stand.feet.1, place.z * 32 + stand.feet.2), "{state}: {there}")
+                // Its body, up and down, and its head.
+                assert((i32(try body.u8()), try body.u8(), i32(try body.u8())) == (stand.yaw * 64, 0u8, stand.yaw * 64))
+                // Invisible, small and a marker, with the pose of its head.
+                var wants = Writer.new()
+                wants.varint(id)
+                wants.u8(0x0A)
+                wants.u8(0x19)
+                wants.u8(0xEB)
+                for n in [stand.pose.0, stand.pose.1, stand.pose.2] { wants.f32(n) }
+                wants.u8(0)
+                wants.u8(if stand.sneaks { 0x22 } else { 0x20 })
+                wants.u8(0x7F)
+                assert(held[i].1 == wants.into_bytes(), "{to_hex(held[i].1)}")
+                ids.insert(id, items[usize.wrap(coats.items[carrier(model.number)])])
+            }
+            // It gets its picture some ticks later.
+            assert(ticks(mut rig, 2).is_empty())
+            let worn = ticks(mut rig, 1)
+            assert(worn.len() == 4usize)
+            for (name, body) in worn {
+                let (id, item) = try on_head(body)
+                assert(name == "entity_equipment" and ids.get(id) == some(item), "{state}: {id} wears {item}")
+            }
+            assert(ticks(mut rig, 3).is_empty())
+            // Another block with the same turns takes them over, and stone has none.
+            let next = coats.runs()[0].0
+            let (_, its) = coats.of(next)!
+            let same = models.map(|m| (m.side, m.number & 3)) == its.map(|m| (m.side, m.number & 3))
+            let other = try laid_with(mut rig, next)
+            assert(state == next or other.any(|p| p.0 == "spawn_entity_living") != same, "{state}")
+            _ = ticks(mut rig, 3)
+            let gone = (try laid_with(mut rig, 1)).filter(|p| p.0 == "entity_destroy")
+            assert(gone.len() == 4usize)
+        }
+    }
+}
+
+// Broken before the stand has its picture, one is gone for good.
+@test
+fn on_1_8_what_goes_at_once_wears_nothing() ! Error {
+    var rig = with_plates(ON, (2.5, 70.0, 1.5))
+    let state = looks_for(47).coats.runs()[0].0
+    assert((try laid_with(mut rig, state)).any(|p| p.0 == "spawn_entity_living") and ticks(mut rig, 1).is_empty())
+    assert((try laid_with(mut rig, 1)).any(|p| p.0 == "entity_destroy") and ticks(mut rig, 5).is_empty())
+}
+
+@test
+fn on_1_8_0_nothing_is_in_the_players_way() ! Error {
+    var rig = with_plates(ON, (2.5, 70.0, 1.5))
+    let state = looks_for(47).coats.runs()[0].0
+    let got = (try laid_with(mut rig, state)).filter(|p| p.0 == "spawn_entity_living")
+    var r = Reader.new(got[0].1.copy())
+    let id = try r.varint()
+    // Only that game lets the player hit a stand like that.
+    var hit = Writer.new()
+    hit.varint(id)
+    hit.varint(1)
+    _ = rig.does("use_entity", hit)
+    assert(rig.out.to_server.is_empty())
+    var gone = 0usize
+    for _ in 0..3 {
+        gone += rig.names().filter(|n| n == "entity_destroy").len()
+        var alive = Writer.new()
+        alive.i64(5)
+        _ = rig.server("keep_alive", alive)
+    }
+    assert(gone == 4usize)
+    let after = try laid_with(mut rig, state)
+    assert(after.len() == 1usize and after[0].0 == "block_change" and ticks(mut rig, 5).is_empty())
+}
+
+@test
+fn on_1_8_a_wall_of_newer_blocks_costs_the_steps_little() ! Error {
+    let state = looks_for(47).coats.runs()[0].0
+    var rig = with_plates(ON, (8.5, 70.0, 8.5))
+    // One block that comes and goes shows the steps what there is, but for the ring of the farther ones.
+    _ = try laid_with(mut rig, state)
+    _ = ticks(mut rig, 3)
+    _ = try laid_with(mut rig, 1)
+    for block in [state, 0] {
+        let before = rig.t.stats.handlers
+        // A floor, of which only the upper side can be seen.
+        var floor = Writer.new()
+        floor.i64(4)
+        floor.varint(256)
+        for i in 0..256 { floor.varlong((i64(block) << 12) | (i64(i) << 4) | 3) }
+        _ = rig.server("multi_block_change", floor)
+        var (spawned, gone) = (0usize, 0usize)
+        for _ in 0..4 {
+            assert(rig.out.problems.is_empty(), "{rig.out.problems.map(|p| p.message.copy()).join(" ")}")
+            spawned += rig.names().filter(|n| n == "spawn_entity_living").len()
+            gone += rig.names().filter(|n| n == "entity_destroy").len()
+            var alive = Writer.new()
+            alive.i64(5)
+            _ = rig.server("keep_alive", alive)
+        }
+        let worn = ticks(mut rig, 3).filter(|p| p.0 == "entity_equipment").len()
+        assert(if block == state { spawned > 220usize and spawned <= 256usize and worn == spawned } else { spawned == 0usize and gone > 220usize }, "{spawned} {gone} {worn}")
+        assert(rig.t.stats.handlers - before < 1500, "{rig.t.stats.handlers - before} handlers")
+    }
+}
+
+// Those of one ring were all gone before the first of the next came, and then it had neither a pose nor its flags as a marker.
+@test
+fn on_1_8_each_stand_holds_its_picture_as_it_should() ! Error {
+    let state = looks_for(47).coats.runs()[0].0
+    var rig = with_plates(ON, (8.5, 70.0, 8.5))
+    for far in [3, 8, 13] {
+        var got = List<(String, List<u8>)>()
+        for block in [state, 1] {
+            var w = Writer.new()
+            w.position(Position { x: 8, y: 70, z: 8 + far }, SERVER)
+            w.varint(block)
+            _ = rig.server("block_change", w)
+            for _ in 0..3 {
+                for (i, name) in rig.names().enumerate() { got.push((name.copy(), rig.out.body(rig.out.to_client[i]))) }
+                var alive = Writer.new()
+                alive.i64(5)
+                _ = rig.server("keep_alive", alive)
+            }
+        }
+        let told = got.filter(|p| p.0 == "entity_metadata")
+        assert(told.len() == got.filter(|p| p.0 == "spawn_entity_living").len() and not told.is_empty(), "{far}: {told.len()}")
+        for (_, body) in told {
+            var r = Reader.new(body.copy())
+            _ = try r.varint()
+            let what = [try r.u8(), try r.u8(), try r.u8()]
+            assert(what == [10, 25, 0xEB], "{far}: {to_hex(body)}")
+        }
+    }
+}
+
+@test
+fn on_1_8_what_a_piston_moves_leaves_no_picture_behind() ! Error {
+    let state = looks_for(47).coats.runs()[0].0
+    for (piston, does, from, all) in [(149, 0u8, -1, 2usize), (138, 0u8, -1, 2usize), (138, 1u8, -2, 1usize), (149, 1u8, -2, 0usize), (54, 0u8, -1, 0usize)] {
+        var rig = with_plates(ON, (8.5, 70.0, 8.5))
+        var stands = 0usize
+        for z in [11, 12] {
+            var w = Writer.new()
+            w.position(Position { x: 8, y: 70, z: z }, SERVER)
+            w.varint(state)
+            stands += rig.server("block_change", w).filter(|n| n == "spawn_entity_living").len()
+        }
+        // South is 3.
+        var w = Writer.new()
+        w.position(Position { x: 8, y: 70, z: 11 + from }, SERVER)
+        w.u8(does)
+        w.u8(3u8)
+        w.varint(piston)
+        let told = rig.server("block_action", w)
+        let bare = told.filter(|n| n == "entity_equipment").len()
+        assert(told[0] == "block_action" and bare == told.filter(|n| n == "entity_destroy").len(), "{told}")
+        // Both blocks have as many sides that a player sees, but for the one between them.
+        assert(if all == 2usize { bare == stands or bare + 1usize == stands } else if all == 1usize { bare > 0usize and bare < stands } else { bare == 0usize }, "{piston} {does}: {bare} of {stands}")
+    }
+}
+
+// `entity_equipment` of the newest server: `who` wears item `item` on the head.
+fn puts_on(rig: mut Rig, who: i32, item: i32) -> List<(i32, i32)> ! Error {
+    var w = Writer.new()
+    w.varint(who)
+    w.u8(5)
+    for v in [1, item, 0, 0] { w.varint(v) }
+    _ = rig.server("entity_equipment", w)
+    return try heads(rig)
+}
+
+fn heads(rig: Rig) -> List<(i32, i32)> ! Error {
+    var out = List<(i32, i32)>()
+    for (i, name) in rig.names().enumerate() { if name == "entity_equipment" { out.push(try on_head(rig.out.body(rig.out.to_client[i]))) } }
+    return out
+}
+
+@test
+fn on_1_8_nobody_wears_a_picture_that_is_for_a_block() ! Error {
+    let coats = looks_for(47).coats
+    let items = below(47, Registry.Item)
+    let half = coats.items.len() / 2
+    for i in 0usize..half {
+        let (carries, instead) = (items[usize.wrap(coats.items[i])], items[usize.wrap(coats.items[half + i])])
+        // To who has said no it is what it is.
+        var plain = Rig.new(47, ON)
+        plain.login()
+        _ = plain.server("chunk_batch_start", Writer.new())
+        _ = plain.answer(DECLINED)
+        assert((try puts_on(mut plain, 7, coats.items[i])) == [(7, carries)], "{carries}")
+        var rig = with_plates(ON, (2.5, 70.0, 1.5))
+        assert((try puts_on(mut rig, 7, coats.items[i])) == [(7, instead)], "{carries}")
+        // Another pack takes the place of ours.
+        _ = rig.server("add_resource_pack", theirs(Uuid { most: 3, least: 4 }))
+        var w = Writer.new()
+        w.u8(1)
+        _ = rig.does("flying", w)
+        assert((try heads(rig)) == [(7, carries)], "{carries}: {try heads(rig)}")
+        assert((try puts_on(mut rig, 8, coats.items[i])) == [(8, carries)], "{carries}")
     }
 }

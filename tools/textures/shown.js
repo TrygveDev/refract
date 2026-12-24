@@ -3,13 +3,15 @@ import fs from 'node:fs'
 import { items as newest, stateOf } from './data.js'
 
 const TABLE = new URL('../../engine/gen/looks.bin', import.meta.url)
-/** `How.Worn` of the engine: such a table says more of each item, and what the items go as. */
+/** `How.Swap` and `How.Worn` of the engine. A table of the second says more of each item, and what the items go as. */
+const SWAP = 0
 const WORN = 3
 /** More than any item can be used. */
 export const MOST_USES = 2048
 
 let names
-const named = id => (names ??= new Map([...newest].map(([name, i]) => [i.id, name]))).get(id)
+/** What the item `id` of 26.4 is called. */
+export const named = id => (names ??= new Map([...newest].map(([name, i]) => [i.id, name]))).get(id)
 
 /**
  * The block states of the pack for `protocol`, as pairs of 26.4's IDs: `looks` are newer blocks, each with
@@ -18,7 +20,8 @@ const named = id => (names ??= new Map([...newest].map(([name, i]) => [i.id, nam
  * have displays over it (coats.js): for each block which models each of its states has, { first, model, states: [[model * 8 + side]], pattern }, where blocks
  * with the same `pattern` have the same. `under` has for each state the one the client gets in place of its stand-in while the displays are there, as a state of 26.4, or 0, and `near` whether
  * they are only shown to who is near (under.js). From 1.9 to 1.13.2 a model is an item and how worn it is. There `wears` are those items, by 26.4's IDs, and the
- * `model` of a block is `MOST_USES` times the place of its item among them, plus the wear less 1.
+ * `model` of a block is `MOST_USES` times the place of its item among them, plus the wear less 1. On 1.8 a model is a picture that an item carries, times 4, plus how
+ * far it is turned (plates.js). There `carriers` are those items, and behind them, as many again, what is worn on a head in place of each.
  */
 export function shownOn (protocol, table = fs.readFileSync(TABLE)) {
   let at = 9
@@ -32,7 +35,8 @@ export function shownOn (protocol, table = fs.readFileSync(TABLE)) {
     at += 40
     varint()
     for (let turns = varint(); turns > 0; turns--) { varint(); varint() }
-    const worn = table[at] === WORN
+    const how = table[at]
+    const worn = how === WORN
     at += 5
     const skip = (rows, numbers) => { for (let n = rows * numbers; n > 0; n--) varint() }
     const items = new Map()
@@ -69,9 +73,9 @@ export function shownOn (protocol, table = fs.readFileSync(TABLE)) {
       }
     })
     const under = coats.flatMap(c => c.under.map((as, i) => [c.first + i, as])).filter(p => p[1])
-    return { looks: pairs.filter(p => lent.has(p[1])), real: pairs.filter(p => !lent.has(p[1])), items, coats, under, wears: worn ? wears : [] }
+    return { looks: pairs.filter(p => lent.has(p[1])), real: pairs.filter(p => !lent.has(p[1])), items, coats, under, wears: worn ? wears : [], carriers: how === SWAP ? wears : [] }
   }
-  return { looks: [], real: [], items: new Map(), coats: [], under: [], wears: [] }
+  return { looks: [], real: [], items: new Map(), coats: [], under: [], wears: [], carriers: [] }
 }
 
 /** State `id` of 26.4 as a command has it: `oak_log[axis=x]`. */

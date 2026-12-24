@@ -76,9 +76,44 @@ impl Handler<Store> for RemoveEntities {
             let id = try ctx.r.varint()
             _ = ctx.store.entities.remove(id)
             _ = ctx.store.ghasts.remove(id)
+            if ctx.store.mount == some(id) { ctx.store.mount = none }
         }
         ctx.pass()
     }
+}
+
+/// `login`: the player's own entity ID, for `Passengers`.
+pub struct Login {}
+
+impl Handler<Store> for Login {
+    fn run(ctx: mut Ctx<Store>) ! Error {
+        ctx.store.me = try ctx.r.i32()
+        ctx.store.mount = none
+        ctx.pass()
+    }
+}
+
+/// `set_passengers`: whoever sits on a happy ghast doesn't see it (`ghastlings`).
+pub struct Passengers {}
+
+impl Handler<Store> for Passengers {
+    fn run(ctx: mut Ctx<Store>) ! Error {
+        let vehicle = try ctx.r.varint()
+        var mine = false
+        for _ in 0usize..(try ctx.r.count(MAX_LIST)) { if (try ctx.r.varint()) == ctx.store.me { mine = true } }
+        ctx.pass()
+        // Of another mount than theirs this says nothing about the player.
+        if mine {
+            let on = if ctx.store.ghasts.contains(vehicle) { some(vehicle) } else { none }
+            ghastlings.seated(mut ctx, on)
+        } else if ctx.store.mount == some(vehicle) {
+            ghastlings.seated(mut ctx, none)
+        }
+    }
+}
+
+impl Quick<Store> for Passengers {
+    fn see(store: mut Store, r: mut Reader, w: mut Writer) -> Seen ! Error { return if store.ghasts.is_empty() { Seen.Same } else { Seen.Full } }
 }
 
 /// `rel_entity_move` and `entity_move_look`: only watched, for happy ghasts.
@@ -136,7 +171,12 @@ impl Handler<Store> for EntityMetadata {
             }
             let body = one.into_bytes()
             out.u8(u8.wrap(index))
-            out.raw(body)
+            // Whoever sits on it doesn't see it.
+            if ctx.store.mount == some(entity) and index == i32(ghastlings.FLAGS) {
+                out.raw(ghastlings.unseen(body))
+            } else {
+                out.raw(body)
+            }
             if ghast {
                 ghastlings.keep(mut ctx.store, entity, u8.wrap(index), body)
             }
