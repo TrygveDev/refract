@@ -1632,6 +1632,33 @@ made without the room it needs: use `Writer.room` for it.
 The same walk says what a chunk takes: at most 234,000 turns up to 1.15.2 and 49,000 from 1.16 on, with a limit a little above. With many
 players on a server most of the time goes there ([how to write such a loop](STEPS.md#what-comes-many-times)).
 
+## The same bytes as before
+
+A change that only makes something cheaper must change nothing a player gets. `same-bytes.js` sends the same packets through the engine of where your branch left `main` and through yours, for all 51 older versions, and
+compares every byte that comes out and every problem either reports. It builds both itself.
+
+```sh
+node tests/harness/bin/same-bytes.js                                   # what is in this folder against where the branch left main
+node tests/harness/bin/same-bytes.js --before 91aab2b4b --clients 1.8.9,1.16.5
+node tests/harness/bin/same-bytes.js --no-sweeps                       # in a quarter of the time, and it finds less
+node tests/harness/bin/same-bytes.js --seed 2 --each 40                # other made-up packets, and more of them
+node tests/harness/bin/same-bytes.js --record visit.bin                # and an evening that evening.js --record kept
+```
+
+It took 74 seconds on 24 December, on a machine others used too, for 7.3 million packets and 1.4 GiB of answers. When something differs it names the version, the packet before and now, the packet it came of, and the bytes where
+they part, and ends with 1. A painting that was one number off on purpose was found on all 39 versions it reaches, and on no other.
+
+Each version has several conversations, each in the order the packets would come, so that what a step remembers counts too (`lib/same-bytes.js`):
+
+- what a large server sends, a walk of 12 chunks and the crowd of [the slowest call](#the-slowest-call),
+- the large stacks a player clicks and hands back,
+- twelve of every packet there is, from both sides in turn, with random contents about a dozen entities. One in ten or so is refused, and has to be refused for the same reason,
+- a walk through a town of newer blocks with the pack, on the versions that take one,
+- what the sweeps asked for this version when they last passed on this machine, which `check.js` [keeps](#while-you-work). They have the cases somebody thought about: the painting was found by them alone.
+  A machine where no `check.js` ran in two days has none, and so has GitHub.
+
+**What it can't show**: whether the bytes were right before, as only the [sweeps](#block-state-and-inventory-sweeps) and the games know that. Nor what the plugin itself does with them (`plugin/refract_plugin.calx`), as this is only the engine.
+
 ## An evening with many players
 
 `evening.js` answers what many older players cost a server: its memory, its processor time and Refract's part of every tick. It starts a
@@ -2077,7 +2104,9 @@ game was played on every protocol of the family. "Use" is blocks, items and wind
 the same rows (`lib/compatibility-chart.js`). Look at it about 850 and 340 pixels wide after changing how it is drawn: that is GitHub on a computer and on a phone.
 
 **What works differently** is `docs/what-differs.json`, one line for each thing a player notices: `up_to` is the newest version it goes for, `from` the oldest
-if that isn't 1.8, `how` one of `measured`, `read in code` and `its own game`, and `readme` is for the few that the short table has room for. Write `what` as part of a sentence.
+if that isn't 1.8, and `how` one of `measured`, `read in code` and `its own game`. Write `what` as part of a sentence.
+A line with `readme` instead of `what` is for the short table, which has room for a few: whole short sentences that somebody understands who has never heard of Refract. Each row says all
+that goes for it. `pack` is for 1.8, which has two rows: `off` for who has no pack, `on` for who turned it on.
 A sentence about blocks can name one and what it does, such as `"while": "touch candle"` (the words are in
 `tests/harness/lib/block-acts.js`). The script then stops when the tables no longer say so for just those versions.
 Who mends something changes or takes out its line in the same pull request and runs the script again. While the last release still has the fault, the line says so:

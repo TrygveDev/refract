@@ -19,6 +19,8 @@ import { errors, inScene, newTroubles, rawKeys, shape, troubles, withoutUnread, 
 import { outcome, table } from '../lib/real-client/table.js'
 import { expected, itemsOf, kindOf, ownPack } from '../lib/real-client/packs.js'
 import { aim, fromMiddle, makePlayer, slotPoint } from '../lib/real-client/player.js'
+import { byLabel, shotsOf } from '../lib/real-client/side-by-side.js'
+import { sceneFrom } from '../lib/real-client/scenarios.js'
 import { stopwatch, timesInWords } from '../lib/real-client/times.js'
 import { pixels, readPng } from '../lib/real-client/picture.js'
 import { statesOf } from '../../../tools/textures/data.js'
@@ -577,4 +579,34 @@ test('the screen is read out of the file it is kept in, and what the game draws 
   const sheet = sheetOf([one(1), one(2), one(3)], 2)
   assert.deepEqual([sheet.width, sheet.height], [4, 4])
   assert.deepEqual([0, 3, 12].map(i => sheet.at[i * 3]), [1, 2, 3])
+})
+
+test('pictures of the same name stand beside each other, from the oldest version to the newest', () => {
+  const root = fs.mkdtempSync(path.join(os.tmpdir(), 'refract-sheets-'))
+  try {
+    const put = (version, kind, ...files) => {
+      const dir = path.join(root, `client-${version}`, version, kind, 'shots')
+      fs.mkdirSync(dir, { recursive: true })
+      for (const file of files) fs.writeFileSync(path.join(dir, file), '')
+    }
+    // 1.16.5 has a picture more, of something that failed, so its numbers are others from there on.
+    put('26.4.1', 'refract', '01-the-door.png', '02-in-bed.png', '99-at-the-failure.png', 'sheet-1.png')
+    put('1.16.5', 'refract', '01-the-door.png', '02-failed-step-9.png', '03-in-bed.png')
+    put('1.8.9', 'refract', '01-the-door.png', '02-in-bed.png')
+    put('1.8.9', 'control', '01-spawn.png')
+    const groups = byLabel(shotsOf(root)).map(({ label, shots }) => [label, shots.map(s => s.version)])
+    assert.deepEqual(groups, [
+      ['the door', ['1.8.9', '1.16.5', '26.4.1']],
+      ['failed step 9', ['1.16.5']],
+      ['in bed', ['1.8.9', '1.16.5', '26.4.1']]
+    ])
+  } finally { fs.rmSync(root, { recursive: true, force: true }) }
+})
+
+test('every scene in the folder is one a client can play', () => {
+  const dir = new URL('../scenes/', import.meta.url)
+  for (const file of fs.readdirSync(dir)) {
+    const scene = JSON.parse(fs.readFileSync(new URL(file, dir), 'utf8'))
+    assert.doesNotThrow(() => sceneFrom(scene), file)
+  }
 })
