@@ -285,8 +285,9 @@ A game looks into a shulker box from 1.11 on and into a bundle from 1.17 on. An 
 is what 26.4.1 writes on a box. On a bundle it draws pictures instead, which no lore can. The names are the player's own, those of a potion, a book or a head, or the item's, in the player's
 language from 1.14 on and in English before that, when lore had no translations.
 
-It stands in this step because the stacks inside are complete here and already have the names of the stand-ins. What the server hides stays hidden, a box inside a box has no lines, and
-nothing is noted: a stack that a creative player moves is made whole [as below](#creative-stacks).
+It stands in this step because the stacks inside are complete here and already have the names of the stand-ins. What the server hides stays hidden, and a box inside a box has no lines. The
+things themselves stay behind, as such a game has no use for them: the server's box is made whole [as below](#creative-stacks) when a creative player moves it. `Refract|within` in the
+item's own data is the number of lines, by which they come off then.
 
 ### Enchantments a game lacks
 
@@ -350,8 +351,8 @@ hold together decides (`Boxes` in `engine/whole.calx`):
 | up to 16,384 stacks times steps | every stack in its slot, the first five with their names | what the game shows: five names and how many more |
 | more | four stacks with their names, and a stone called "…" with how many more | four names and "… x23" |
 
-Up to 1.10.2 no game shows what is in a closed box, and none needs every stack of it: more than a few full boxes go down as in the third row. What the player reads there are
-[lines on the box](#what-is-in-a-box-or-a-bundle).
+Up to 1.10.2 more than a few full boxes go down as in the third row, since no game shows what is in one. What the player reads there are
+[lines on the box](#what-is-in-a-box-or-a-bundle), and nothing of the box itself goes further than the step that writes them.
 
 What is in a box goes down without the look of the pack on 1.9.4 to 1.13.2, whose games show no picture of it. With the look, a double chest and an inventory
 of full boxes took 3,979 thousand loop turns on 1.11.2, and without it 2,759, nearly what it takes for a player without the pack.

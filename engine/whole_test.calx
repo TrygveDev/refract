@@ -228,6 +228,57 @@ fn a_full_box_comes_back_with_all_that_is_in_it() ! Error {
     }
 }
 
+// A session of a player who has joined, from which the steps know what game it is. One of them misses the server's registries, and reports that.
+fn joined(client: i32) -> Translator ! Error {
+    var atlas = Atlas.new(protocols(), packet_names, step_between)
+    var t = try Translator.new(mut atlas, client, SERVER, Mode.Lenient)
+    t.set_state(State.Play)
+    var w = Writer.new()
+    w.i32(1)
+    w.bool(false)
+    w.varint(1)
+    w.string("minecraft:overworld", 32767)
+    for n in [20, 8, 8] { w.varint(n) }
+    for _ in 0..3 { w.bool(false) }
+    // Where the player is: the dimension's type and name, the seed, the game mode and the one before, no debug world, not flat, no last death, no
+    // portal, the height of the sea.
+    w.varint(0)
+    w.string("minecraft:overworld", 32767)
+    w.i64(0)
+    w.u8(0)
+    w.u8(255)
+    for _ in 0..3 { w.bool(false) }
+    w.varint(0)
+    w.varint(63)
+    // Whether the server is in online mode, and whether it wants signed messages.
+    w.bool(false)
+    w.bool(false)
+    var out = Output.new()
+    _ = t.clientbound(id_of(SERVER, Bound.Clientbound, "login"), w.into_bytes(), mut out)
+    return t
+}
+
+@test
+fn what_a_box_says_of_what_is_in_it_never_reaches_the_server() ! Error {
+    let small = Parts { count: 1, item: 1, added: [(78, from_hex(String("010101090000")))], removed: [] }
+    let bundle = Parts { count: 1, item: 1, added: [(53, from_hex(String("010c010000")))], removed: [] }
+    for (client, box) in [(47, small.copy()), (110, small.copy()), (210, small.copy()), (47, full_box()), (110, full_box()), (210, full_box()), (47, bundle.copy()), (340, bundle.copy()), (754, bundle.copy())] {
+        var w = Writer.new()
+        w.i16(36)
+        box.write(mut w, true)
+        let whole = to_hex(w.into_bytes())
+        for n in [1, 40] {
+            var t = try joined(client)
+            let shown = try many_down(mut t, client, box, n)
+            assert(to_hex(shown).contains(to_hex(String(" x ").to_bytes())), "{client}: no line in {to_hex(shown)}")
+            let back = try up(mut t, client, shown)
+            assert(back == whole, "{client}, {n} of them: {to_hex(shown)} -> {back} and not {whole}")
+            // Out of the slot and back in, which is a second time with the same stack.
+            assert((try up(mut t, client, shown)) == whole)
+        }
+    }
+}
+
 @test
 fn a_player_may_name_a_full_box() ! Error {
     var t = try session(765)

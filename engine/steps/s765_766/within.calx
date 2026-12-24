@@ -4,7 +4,8 @@
 /// nothing of what the player packed. So the first five stacks are lines above the item's own, as the newest game writes them for a box
 /// (`ItemContainerContents.addToTooltip`, 26.4.1 jar), and the last line has how many more there are.
 ///
-/// Nothing is noted: a stack that a creative player hands back is made whole at the end (`whole`).
+/// Such a game has no use for the things themselves, and doesn't get them: a creative player's stack is made whole at the end (`whole`). How many of
+/// the lines are ours is noted on the stack, so that they can be taken off when it comes back.
 module steps.s765_766.within
 
 import std.nbt.{Tag}
@@ -17,6 +18,9 @@ const LOOKS_IN_BOXES: i32 = 315
 const LOOKS_IN_BUNDLES: i32 = 755
 /// 1.14, the first whose lore can have a translation in it. An older one gets what the text says in letters.
 const LORE_IS_TEXT: i32 = 477
+
+/// How many lines there are, in the stack's own data.
+pub const NOTE: str = "Refract|within"
 
 const LISTED: usize = 5
 /// What the fifth stack is called where the server's end left out the others (`Closed` in `steps.s777_778.items`). Its count is how many.
@@ -60,6 +64,19 @@ impl Within {
         }
         return out
     }
+}
+
+/// Takes the lines off the tag of a stack that comes back.
+pub fn untell(tag: mut LinkedMap<String, Tag>) {
+    let n = (tag.remove(String(NOTE)) ?? Tag.End).as_int() ?? 0i64
+    if n <= 0i64 or n > i64.wrap(LISTED) + 1 { return }
+    let Tag.Compound(held) = tag.remove(String("display")) ?? Tag.End else return
+    var display = held
+    if let Tag.List(lore) = display.remove(String("Lore")) ?? Tag.End {
+        let ours = usize.wrap(n)
+        if lore.len() > ours { display.insert(String("Lore"), Tag.List(lore[ours..])) }
+    }
+    if display.len() > 0 { tag.insert(String("display"), Tag.Compound(display)) }
 }
 
 // The name on the stack, as JSON.
