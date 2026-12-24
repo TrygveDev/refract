@@ -221,7 +221,7 @@ export default {
     const deaf = listen(client, (name, p) => { if (name === 'abilities') walks.push(p.walkingSpeed) })
     // The way a game from 1.21.2 to 1.21.10 is told that others hold up what is in the player's main hand.
     let heldUp = null
-    const blind = listen(eye, (name, p) => {
+    const blind = listen(eye.client, (name, p) => {
       if (name !== 'entity_equipment' || p.entityId !== client.selfId()) return
       const hand = p.equipments?.find(e => e.slot === 0)
       if (hand) heldUp = hand.item.components?.find(c => c.type === 'consumable')?.data.animation ?? null
