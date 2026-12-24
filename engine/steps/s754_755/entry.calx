@@ -24,8 +24,9 @@ module steps.s754_755.entry
 
 import state.{Bound, Dir, State}
 import step.{Step, Table}
-import steps.s754_755.clientbound.{Advancements, Attributes, BlockAction, BlockChange, BlockEntityData, BreakAnimation, Chunk, ContainerContent, ContainerSetSlot, Cooldown, DiggingAck, EntityMetadata, EntitySound, Explosion, LevelEvent, LevelParticles, Light, Login, MapData, MerchantOffers, MultiBlockChange, NamedSound, OpenSign, Passengers, PlayerPosition, PositionAfterId, ResourcePack, Respawn, SetEquipment, Sound, SpawnEntity, SpawnLiving, SpawnPainting, SpawnPlayer, SpawnPosition, Statistics, UpdateRecipes, UpdateTags, VehicleMove}
-import steps.s754_755.serverbound.{BlockFirst, BlockSecond, CreativeSlot, EditBook, MovePlayer, Settings, Transaction, WindowClick}
+import steps.s754_755.clientbound.{Advancements, Attributes, BlockAction, BlockChange, BlockEntityData, BreakAnimation, ContainerContent, ContainerSetSlot, Cooldown, DiggingAck, EntityMetadata, EntitySound, Explosion, FacePlayer, LevelEvent, LevelParticles, Login, MapData, MerchantOffers, MultiBlockChange, NamedSound, OpenSign, Passengers, ResourcePack, Respawn, SetEquipment, Sound, SpawnEntity, SpawnLiving, SpawnOrb, SpawnPainting, SpawnPlayer, SpawnPosition, Statistics, UpdateRecipes, UpdateTags, VehicleMove}
+import steps.s754_755.serverbound.{BlockFirst, BlockSecond, CreativeSlot, Dig, EditBook, MoveVehicle, Settings, SignText, Transaction, WindowClick}
+import steps.s754_755.shift.{Chunk, Clock, EntityTeleport, Goes, GoesAndTurns, Light, MovePlayer, MovePlayerLook, PlayerPosition, TeleportConfirm, Turns, Unload}
 import steps.s754_755.split.{ActionBar, BorderCenter, BorderInitialize, BorderLerpSize, BorderSize, BorderWarningDelay, BorderWarningReach, ClearTitles, CombatDeath, CombatEnd, CombatEnter, DestroyEntity, Ping, TitleSubtitle, TitleText, TitleTimes}
 import steps.s754_755.store.{Store, new_store}
 
@@ -59,16 +60,21 @@ pub fn step() -> Step {
     // Clientbound play: the world's shape.
     t.rewrite_login_codec<Login>()
     t.rewrite<Respawn>(down, play, cb, "respawn")
-    t.rewrite<Chunk>(down, play, cb, "map_chunk")
-    t.rewrite<Light>(down, play, cb, "update_light")
+    t.custom<Chunk>(down, play, cb, "map_chunk")
+    t.custom<Light>(down, play, cb, "update_light")
+    t.custom<Unload>(down, play, cb, "unload_chunk")
+    t.custom<Clock>(down, play, cb, "update_time")
     t.custom<BlockChange>(down, play, cb, "block_change")
     t.custom<MultiBlockChange>(down, play, cb, "multi_block_change")
     t.custom<BlockEntityData>(down, play, cb, "tile_entity_data")
 
     // Clientbound play: positions, moved with the world (`world.lift`).
-    t.rewrite<PositionAfterId>(down, play, cb, "spawn_entity_experience_orb")
-    t.rewrite<PositionAfterId>(down, play, cb, "entity_teleport")
-    t.rewrite<PositionAfterId>(down, play, cb, "face_player")
+    t.rewrite<SpawnOrb>(down, play, cb, "spawn_entity_experience_orb")
+    t.rewrite<EntityTeleport>(down, play, cb, "entity_teleport")
+    t.quick<Goes>(down, play, cb, "rel_entity_move")
+    t.quick<GoesAndTurns>(down, play, cb, "entity_move_look")
+    t.quick<Turns>(down, play, cb, "entity_look")
+    t.rewrite<FacePlayer>(down, play, cb, "face_player")
     t.rewrite<SpawnPlayer>(down, play, cb, "named_entity_spawn")
     t.rewrite<SpawnPainting>(down, play, cb, "spawn_entity_painting")
     t.rewrite<VehicleMove>(down, play, cb, "vehicle_move")
@@ -115,13 +121,14 @@ pub fn step() -> Step {
     t.custom<Transaction>(down, play, sb, "transaction")
     t.rewrite<CreativeSlot>(down, play, sb, "set_creative_slot")
     t.rewrite<EditBook>(down, play, sb, "edit_book")
-    t.rewrite<MovePlayer>(down, play, sb, "position")
-    t.rewrite<MovePlayer>(down, play, sb, "position_look")
-    t.rewrite<MovePlayer>(down, play, sb, "vehicle_move")
-    t.rewrite<BlockSecond>(down, play, sb, "block_dig")
+    t.custom<MovePlayer>(down, play, sb, "position")
+    t.custom<MovePlayerLook>(down, play, sb, "position_look")
+    t.custom<TeleportConfirm>(down, play, sb, "teleport_confirm")
+    t.rewrite<MoveVehicle>(down, play, sb, "vehicle_move")
+    t.rewrite<Dig>(down, play, sb, "block_dig")
     t.rewrite<BlockSecond>(down, play, sb, "block_place")
     t.rewrite<BlockSecond>(down, play, sb, "query_block_nbt")
-    t.rewrite<BlockFirst>(down, play, sb, "update_sign")
+    t.rewrite<SignText>(down, play, sb, "update_sign")
     t.rewrite<BlockFirst>(down, play, sb, "update_command_block")
     t.rewrite<BlockFirst>(down, play, sb, "update_structure_block")
     t.rewrite<BlockFirst>(down, play, sb, "update_jigsaw_block")

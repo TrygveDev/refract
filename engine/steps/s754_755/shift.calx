@@ -1,0 +1,333 @@
+/// The move of the window (`window`) that a client of 1.16.5 or older sees the world through, while its player plays: what the client
+/// gets, and in which order.
+///
+/// The client has the chunks around the player sent once more, and those that come are translated for the window to come and set aside
+/// (`Ctx.to_client_aside`). When the nearest are there, everything goes at once: the chunks, the player, the entities. The rest of the
+/// chunks follow. The server never hears of it.
+module steps.s754_755.shift
+
+import session.{Seen}
+import step.{Ctx, Handler, Quick}
+import steps.s754_755.store.{Store}
+import steps.s754_755.window.{Asked, Teleport, Thing, best, chunk_of, key}
+import steps.s754_755.world
+import wire.{Reader, Writer}
+
+/// `position`: every field is added to what the client has, so the player goes on as fast and looks where they looked
+/// (`ClientboundPlayerPositionPacket$RelativeArgument`).
+const ALL_RELATIVE: i8 = 0x1F
+const RELATIVE_X: i8 = 1
+const RELATIVE_Y: i8 = 2
+const RELATIVE_Z: i8 = 4
+
+/// 1.16, the first that gets off with a `position`.
+const GETS_OFF: i32 = 735
+
+/// 1.9, the first that names the teleport it answers, before the place.
+const CONFIRMS: i32 = 107
+
+/// About how many ticks lie between two `update_time`.
+const SECOND: i32 = 20
+
+/// The player is where `Window.moved` was told: moves the window if it is time.
+pub fn follow(ctx: mut Ctx<Store>, ground: bool) {
+    if ctx.store.window.ready() {
+        go(mut ctx)
+        return
+    }
+    let to = ctx.store.window.move_to(ctx.store.bottom, ctx.store.sections, ctx.store.first, ground) else return
+    let (x, z) = (ctx.store.window.x, ctx.store.window.z)
+    want(mut ctx, to, x, z)
+}
+
+fn want(ctx: mut Ctx<Store>, to: i32, x: f64, z: f64) {
+    ctx.store.window.want(to, x, z)
+    if not ctx.store.window.chunks.is_empty() { ctx.resend() }
+    if ctx.store.window.ready() { go(mut ctx) }
+}
+
+/// Shows the client the world through the window it waits for.
+pub fn go(ctx: mut Ctx<Store>) {
+    let to = ctx.store.window.wanted else return
+    let by = f64((to - ctx.store.first) * 16)
+    let waits = ctx.store.window.teleport
+    ctx.store.window.wanted = none
+    ctx.store.window.teleport = none
+    ctx.store.window.lacks.clear()
+    ctx.store.first = to
+    // What isn't there yet would hang at the wrong height until it is.
+    for k in ctx.store.window.shown() {
+        let (x, z) = chunk_of(k)
+        var w = Writer.new()
+        w.i32(x)
+        w.i32(z)
+        ctx.to_client("unload_chunk", w)
+    }
+    ctx.fetch_aside()
+    if let t = waits {
+        send_player(mut ctx, t)
+    } else {
+        let id = ctx.store.window.issue()
+        send_player(mut ctx, Teleport { x: 0.0, y: by, z: 0.0, yaw: 0.0, pitch: 0.0, flags: ALL_RELATIVE, id: id }, true)
+    }
+    let lift = f64(world.lift(ctx.store))
+    var moves: List<Writer> = []
+    for (id, thing) in ctx.store.window.things {
+        var w = Writer.new()
+        w.varint(id)
+        w.f64(thing.x)
+        w.f64(thing.y + lift)
+        w.f64(thing.z)
+        w.u8(thing.yaw)
+        w.u8(thing.pitch)
+        w.bool(thing.ground)
+        moves.push(w)
+    }
+    for w in moves { ctx.to_client("entity_teleport", w) }
+}
+
+// Sends the client a `position`, of the server's or with `ours` the step's own.
+//
+// A 1.16 client gets off whatever it rides with every one of these (`ClientPacketListener.handleMovePlayer`, 1.16.5 jar;
+// 1.15.2 doesn't). The server sends one to a player who stays in the saddle when it turns them or puts their mount
+// somewhere else, so the client is told again who rides it.
+fn send_player(ctx: mut Ctx<Store>, t: Teleport, ours: bool = false) {
+    var w = Writer.new()
+    w.f64(t.x)
+    w.f64(if t.flags & RELATIVE_Y != 0 { t.y } else { t.y + f64(world.lift(ctx.store)) })
+    w.f64(t.z)
+    w.f32(t.yaw)
+    w.f32(t.pitch)
+    w.i8(t.flags)
+    w.varint(t.id)
+    ctx.to_client("position", w)
+    if ctx.store.window.moves { ctx.store.window.ask(Asked { id: t.id, first: ctx.store.first, ours: ours }) }
+    if t.dismounts { ctx.store.mount = none }
+    let mount = ctx.store.mount else return
+    if ctx.words.client < GETS_OFF { return }
+    var again = Writer.new()
+    again.varint(mount)
+    again.count(ctx.store.riders.len())
+    for rider in ctx.store.riders { again.varint(rider) }
+    ctx.to_client("set_passengers", again)
+}
+
+/// `position` (vanilla `player_position`): 1.17's last field, whether to dismount, goes. A y
+/// that isn't relative (flag 2, `ClientboundPlayerPositionPacket$RelativeArgument.Y`) moves up
+/// by the lift. It chooses the window too, and waits for the chunks there if the client has any.
+pub struct PlayerPosition {}
+
+impl Handler<Store> for PlayerPosition {
+    fn run(ctx: mut Ctx<Store>) ! Error {
+        let t = Teleport { x: try ctx.r.f64(), y: try ctx.r.f64(), z: try ctx.r.f64(), yaw: try ctx.r.f32(), pitch: try ctx.r.f32(), flags: try ctx.r.i8(), id: try ctx.r.varint(), dismounts: try ctx.r.bool() }
+        if not ctx.store.window.moves {
+            send_player(mut ctx, t)
+            return
+        }
+        let x = if t.flags & RELATIVE_X != 0 { ctx.store.window.x + t.x } else { t.x }
+        let y = if t.flags & RELATIVE_Y != 0 { ctx.store.window.y + t.y } else { t.y }
+        let z = if t.flags & RELATIVE_Z != 0 { ctx.store.window.z + t.z } else { t.z }
+        let now: i32? = if ctx.store.window.fresh { none } else { some(ctx.store.window.wanted ?? ctx.store.first) }
+        let to = best(ctx.store.bottom, ctx.store.sections, y, now)
+        // One at a time, or their places are mixed up.
+        if ctx.store.window.teleport != none or (ctx.store.window.wanted != none and ctx.store.window.wanted != some(to)) { go(mut ctx) }
+        ctx.store.window.fresh = false
+        ctx.store.window.placed(x, y, z)
+        if to == ctx.store.first {
+            send_player(mut ctx, t)
+            return
+        }
+        ctx.store.window.teleport = some(t)
+        want(mut ctx, to, x, z)
+    }
+}
+
+/// `teleport_confirm`: the client's answer to a `position`, which the server only hears of if that was its own.
+pub struct TeleportConfirm {}
+
+impl Handler<Store> for TeleportConfirm {
+    fn run(ctx: mut Ctx<Store>) ! Error {
+        let id = try ctx.r.varint()
+        if not ctx.store.window.answered(id) { ctx.pass() }
+    }
+}
+
+/// `position` and `position_look`: a position of `f64`s first, whose y moves
+/// down by the world's lift, as the client's world is that much higher.
+pub struct MovePlayer {}
+
+impl Handler<Store> for MovePlayer {
+    fn run(ctx: mut Ctx<Store>) ! Error { try moved(mut ctx, "position") }
+}
+
+pub struct MovePlayerLook {}
+
+impl Handler<Store> for MovePlayerLook {
+    fn run(ctx: mut Ctx<Store>) ! Error { try moved(mut ctx, "position_look") }
+}
+
+fn moved(ctx: mut Ctx<Store>, name: str) ! Error {
+    let x = try ctx.r.f64()
+    let own_y = try ctx.r.f64()
+    let z = try ctx.r.f64()
+    var w = Writer.new()
+    ctx.r.copy_rest_to(mut w)
+    let rest = w.into_bytes()
+    let turns = name == "position_look"
+    // The server knows where the player is, and may take only one place a tick.
+    if turns and (ctx.store.window.answering or (ctx.words.client < CONFIRMS and ctx.store.window.arrived(ctx.store.bottom, own_y))) {
+        ctx.store.window.answering = false
+        return
+    }
+    let y = own_y - f64(world.told_lift(ctx.store))
+    var out = Writer.new()
+    out.f64(x)
+    out.f64(y)
+    out.f64(z)
+    out.raw(rest)
+    ctx.to_server(name, out)
+    if not ctx.store.window.moves or ctx.store.window.fresh { return }
+    // One from before a teleport of the server's says nothing.
+    if ctx.store.window.teleport != none or not ctx.store.window.asked.is_empty() { return }
+    ctx.store.window.moved(x, y, z)
+    follow(mut ctx, not rest.is_empty() and rest[rest.len() - 1] != 0)
+}
+
+/// `map_chunk`: see `world.chunk`. One that comes while the window is about to move is for the window to come.
+pub struct Chunk {}
+
+impl Handler<Store> for Chunk {
+    fn run(ctx: mut Ctx<Store>) ! Error {
+        let start = ctx.r.mark()
+        let k = key(try ctx.r.i32(), try ctx.r.i32())
+        ctx.r.seek(start)
+        var w = Writer.room(ctx.r.left())
+        try world.chunk(ctx.store, ctx.store.window.wanted ?? ctx.store.first, mut ctx.r, mut w)
+        if ctx.store.window.wanted == none {
+            ctx.to_client("map_chunk", w)
+            if ctx.store.window.moves { ctx.store.window.chunks.insert(k, false) }
+            return
+        }
+        ctx.to_client_aside("map_chunk", w)
+        ctx.store.window.got(k)
+        if ctx.store.window.ready() { go(mut ctx) }
+    }
+}
+
+/// `update_light`: see `world.light`.
+pub struct Light {}
+
+impl Handler<Store> for Light {
+    fn run(ctx: mut Ctx<Store>) ! Error {
+        let start = ctx.r.mark()
+        var w = Writer.room(ctx.r.left())
+        try world.light(ctx.store.first, mut ctx.r, mut w)
+        ctx.to_client("update_light", w)
+        // The chunk it is of may come behind it, or be set aside already.
+        let first = ctx.store.window.wanted else return
+        ctx.r.seek(start)
+        w.clear()
+        try world.light(first, mut ctx.r, mut w)
+        ctx.to_client_aside("update_light", w)
+    }
+}
+
+/// `unload_chunk`: the same in both.
+pub struct Unload {}
+
+impl Handler<Store> for Unload {
+    fn run(ctx: mut Ctx<Store>) ! Error {
+        ctx.pass()
+        if not ctx.store.window.moves { return }
+        let (x, z) = (try ctx.r.i32(), try ctx.r.i32())
+        ctx.store.window.lost(key(x, z))
+        if ctx.store.window.wanted == none { return }
+        var w = Writer.new()
+        w.i32(x)
+        w.i32(z)
+        ctx.to_client_aside("unload_chunk", w)
+    }
+}
+
+/// `update_time`: the same in both, and the clock of a player who stands still.
+pub struct Clock {}
+
+impl Handler<Store> for Clock {
+    fn run(ctx: mut Ctx<Store>) ! Error {
+        ctx.pass()
+        if ctx.store.window.wanted == none { return }
+        ctx.store.window.waited += SECOND
+        if ctx.store.window.ready() { go(mut ctx) }
+    }
+}
+
+/// `entity_teleport` (vanilla `teleport_entity`).
+pub struct EntityTeleport {}
+
+impl Handler<Store> for EntityTeleport {
+    fn run(ctx: mut Ctx<Store>) ! Error {
+        let id = try ctx.r.varint()
+        ctx.w.varint(id)
+        let (x, y, z) = (try ctx.r.f64(), try ctx.r.f64(), try ctx.r.f64())
+        ctx.w.f64(x)
+        ctx.w.f64(y + f64(world.lift(ctx.store)))
+        ctx.w.f64(z)
+        let (yaw, pitch, ground) = (try ctx.r.u8(), try ctx.r.u8(), try ctx.r.bool())
+        ctx.w.u8(yaw)
+        ctx.w.u8(pitch)
+        ctx.w.bool(ground)
+        remember(mut ctx.store, id, Thing { x: x, y: y, z: z, yaw: yaw, pitch: pitch, ground: ground })
+    }
+}
+
+/// Notes where an entity is, if it may have to go with the window.
+pub fn remember(store: mut Store, id: i32, thing: Thing) {
+    if store.window.moves { store.window.things.insert(id, thing) }
+}
+
+/// A block's step in `rel_entity_move`.
+const STEP: f64 = 1.0 / 4096.0
+
+/// `rel_entity_move`, `entity_move_look` and `entity_look`: the same in both. The step notes where the entity gets.
+pub struct Goes {}
+
+impl Quick<Store> for Goes {
+    fn see(store: mut Store, r: mut Reader, w: mut Writer) -> Seen ! Error {
+        if not store.window.moves { return Seen.Same }
+        if let thing = mut store.window.things.find(try r.varint()) { try step(mut thing, mut r) }
+        return Seen.Same
+    }
+}
+
+fn step(thing: mut Thing, r: mut Reader) ! Error {
+    thing.x += f64(try r.i16()) * STEP
+    thing.y += f64(try r.i16()) * STEP
+    thing.z += f64(try r.i16()) * STEP
+}
+
+pub struct GoesAndTurns {}
+
+impl Quick<Store> for GoesAndTurns {
+    fn see(store: mut Store, r: mut Reader, w: mut Writer) -> Seen ! Error {
+        if not store.window.moves { return Seen.Same }
+        if let thing = mut store.window.things.find(try r.varint()) {
+            try step(mut thing, mut r)
+            thing.yaw = try r.u8()
+            thing.pitch = try r.u8()
+        }
+        return Seen.Same
+    }
+}
+
+pub struct Turns {}
+
+impl Quick<Store> for Turns {
+    fn see(store: mut Store, r: mut Reader, w: mut Writer) -> Seen ! Error {
+        if not store.window.moves { return Seen.Same }
+        if let thing = mut store.window.things.find(try r.varint()) {
+            thing.yaw = try r.u8()
+            thing.pitch = try r.u8()
+        }
+        return Seen.Same
+    }
+}

@@ -72,6 +72,14 @@ impl Later {
         while let late = self.rested.pop() { self.waiting.push_first(late) }
     }
 
+    /// Throws away the packets that are at one of these nodes with the ID beside it.
+    pub fn forget(mut self, gone: List<(usize, i32)>) {
+        for _ in 0usize..self.waiting.len() {
+            let late = self.waiting.pop_first() else break
+            if not gone.contains((late.node, late.id)) { self.waiting.push_last(late) }
+        }
+    }
+
     pub fn clear(mut self) {
         self.waiting.clear()
         self.rested.clear()

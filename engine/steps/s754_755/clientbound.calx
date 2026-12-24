@@ -8,6 +8,8 @@ import nbt.tag.{Form, read, write}
 import session.{Codec}
 import step.{Ctx, Handler, LoginHandler}
 import steps.s754_755.store.{FALLING_BLOCK, GOAT, SHULKER, Store, old_custom_stat, old_index, watched}
+import steps.s754_755.shift.{remember}
+import steps.s754_755.window.{Thing}
 import steps.s754_755.world
 import types.map_colors.{copy_colors}
 import types.substitute.{note}
@@ -47,6 +49,15 @@ fn lift_xyz(store: Store, r: mut Reader, w: mut Writer) ! Error {
     try r.copy_to(mut w, 8usize)
 }
 
+// The same, and the place as the server has it.
+fn place(store: Store, r: mut Reader, w: mut Writer) -> Thing ! Error {
+    let thing = Thing { x: try r.f64(), y: try r.f64(), z: try r.f64(), yaw: 0, pitch: 0 }
+    w.f64(thing.x)
+    w.f64(thing.y + f64(world.lift(store)))
+    w.f64(thing.z)
+    return thing
+}
+
 /// Copies a packed block position, moved up by the world's lift.
 fn lift_at(store: Store, r: mut Reader, w: mut Writer) ! Error {
     w.i64(world.moved(try r.i64(), world.lift(store)))
@@ -69,8 +80,9 @@ impl LoginHandler<Store> for Login {
         }
         let codec = try registry.read_root(mut ctx.r) else fail "login without a registry codec"
         registry.write_root(mut ctx.w, some(world.old_codec(codec)))
-        let true_heights = ctx.flag("true_heights")
-        try world.dimension(mut ctx.store, true_heights, mut ctx.r, mut ctx.w)
+        let (whole, true_heights) = (ctx.flag("whole_height"), ctx.flag("true_heights"))
+        try world.dimension(mut ctx.store, whole, true_heights, mut ctx.r, mut ctx.w)
+        ctx.drop_aside()
         ctx.r.copy_rest_to(mut ctx.w)
         ctx.store.kinds.clear()
         ctx.store.decorations.clear()
@@ -83,29 +95,12 @@ pub struct Respawn {}
 
 impl Handler<Store> for Respawn {
     fn run(ctx: mut Ctx<Store>) ! Error {
-        let true_heights = ctx.flag("true_heights")
-        try world.dimension(mut ctx.store, true_heights, mut ctx.r, mut ctx.w)
+        let (whole, true_heights) = (ctx.flag("whole_height"), ctx.flag("true_heights"))
+        try world.dimension(mut ctx.store, whole, true_heights, mut ctx.r, mut ctx.w)
+        ctx.drop_aside()
         ctx.r.copy_rest_to(mut ctx.w)
         ctx.store.kinds.clear()
         ctx.store.mount = none
-    }
-}
-
-/// `map_chunk`: see `world.chunk`.
-pub struct Chunk {}
-
-impl Handler<Store> for Chunk {
-    fn run(ctx: mut Ctx<Store>) ! Error {
-        try world.chunk(ctx.store, mut ctx.r, mut ctx.w)
-    }
-}
-
-/// `update_light`: see `world.light`.
-pub struct Light {}
-
-impl Handler<Store> for Light {
-    fn run(ctx: mut Ctx<Store>) ! Error {
-        try world.light(ctx.store, mut ctx.r, mut ctx.w)
     }
 }
 
@@ -123,9 +118,12 @@ impl Handler<Store> for SpawnEntity {
             ctx.store.kinds.insert(id, kind)
         }
         ctx.w.varint(try ctx.store.down.entity(kind))
-        try lift_xyz(ctx.store, mut ctx.r, mut ctx.w)
-        // Pitch, yaw.
-        try ctx.r.copy_to(mut ctx.w, 2usize)
+        var thing = try place(ctx.store, mut ctx.r, mut ctx.w)
+        thing.pitch = try ctx.r.u8()
+        thing.yaw = try ctx.r.u8()
+        remember(mut ctx.store, id, thing)
+        ctx.w.u8(thing.pitch)
+        ctx.w.u8(thing.yaw)
         let data = try ctx.r.i32()
         ctx.w.i32(if kind == FALLING_BLOCK { try ctx.store.down.state(data) } else { data })
         ctx.r.copy_rest_to(mut ctx.w)
@@ -147,18 +145,18 @@ impl Handler<Store> for SpawnLiving {
             ctx.store.kinds.insert(id, kind)
         }
         w.varint(try ctx.store.down.entity(kind))
-        let x = try ctx.r.f64()
-        let y = (try ctx.r.f64()) + f64(world.lift(ctx.store))
-        let z = try ctx.r.f64()
-        w.f64(x)
-        w.f64(y)
-        w.f64(z)
+        var thing = try place(ctx.store, mut ctx.r, mut w)
+        thing.yaw = try ctx.r.u8()
+        thing.pitch = try ctx.r.u8()
+        remember(mut ctx.store, id, thing)
+        w.u8(thing.yaw)
+        w.u8(thing.pitch)
         ctx.r.copy_rest_to(mut w)
         ctx.to_client("spawn_entity_living", w)
         if kind != SHULKER {
             return
         }
-        let at = Position { x: i32.saturate(x.floor()), y: i32.saturate(y.floor()), z: i32.saturate(z.floor()) }
+        let at = Position { x: i32.saturate(thing.x.floor()), y: i32.saturate(thing.y.floor()) + world.lift(ctx.store), z: i32.saturate(thing.z.floor()) }
         var data = Writer.new()
         data.varint(id)
         data.u8(ATTACH_POS)
@@ -211,16 +209,23 @@ pub struct BlockChange {}
 
 impl Handler<Store> for BlockChange {
     fn run(ctx: mut Ctx<Store>) ! Error {
-        let at = world.moved(try ctx.r.i64(), world.lift(ctx.store))
-        let y = Position.unpack_xzy(at).y
-        if not world.shown(y) {
-            return
-        }
-        var w = Writer.new()
-        w.i64(at)
-        w.varint(world.state_at(ctx.store, y, try ctx.store.down.state(try ctx.r.varint())))
-        ctx.to_client("block_change", w)
+        let at = try ctx.r.i64()
+        let state = try ctx.store.down.state(try ctx.r.varint())
+        if let w = changed(ctx.store, ctx.store.first, at, state) { ctx.to_client("block_change", w) }
+        let p = Position.unpack_xzy(at)
+        let first = ctx.store.window.doubled(p.x, p.z) else return
+        if let w = changed(ctx.store, first, at, state) { ctx.to_client_aside("block_change", w) }
     }
+}
+
+fn changed(store: Store, first: i32, server_at: i64, state: i32) -> Writer? {
+    let at = world.moved(server_at, world.lift_in(store, first))
+    let y = Position.unpack_xzy(at).y
+    if not world.shown(y) { return none }
+    var w = Writer.new()
+    w.i64(at)
+    w.varint(world.state_at(store, y, state))
+    return some(w)
 }
 
 /// `multi_block_change` (vanilla `section_blocks_update`): after the section (y in its low 20
@@ -230,24 +235,32 @@ pub struct MultiBlockChange {}
 
 impl Handler<Store> for MultiBlockChange {
     fn run(ctx: mut Ctx<Store>) ! Error {
+        let start = ctx.r.mark()
+        if let w = try many_changed(ctx.store, ctx.store.first, mut ctx.r) { ctx.to_client("multi_block_change", w) }
+        ctx.r.seek(start)
         let section = try ctx.r.i64()
-        let y = i32.wrap((section << 44) >> 44) + world.lift(ctx.store) / 16
-        if y < 0 or y >= world.OLD_SECTIONS {
-            return
-        }
-        var w = Writer.new()
-        w.i64((section & ~0xFFFFFi64) | (i64(y) & 0xFFFFFi64))
-        try ctx.r.copy_to(mut w, 1usize)
-        let n = try ctx.r.count(MAX_LIST)
-        w.varint(i32.wrap(n))
-        for _ in 0usize..n {
-            let record = try ctx.r.varlong()
-            let at = y * 16 + i32.wrap(record & 15)
-            let state = world.state_at(ctx.store, at, try ctx.store.down.state(i32.wrap(record >> 12)))
-            w.varlong((i64(state) << 12) | (record & 0xFFF))
-        }
-        ctx.to_client("multi_block_change", w)
+        let first = ctx.store.window.doubled(i32.wrap(section >> 42) * 16, i32.wrap((section << 22) >> 42) * 16) else return
+        ctx.r.seek(start)
+        if let w = try many_changed(ctx.store, first, mut ctx.r) { ctx.to_client_aside("multi_block_change", w) }
     }
+}
+
+fn many_changed(store: Store, first: i32, r: mut Reader) -> Writer? ! Error {
+    let section = try r.i64()
+    let y = i32.wrap((section << 44) >> 44) + world.lift_in(store, first) / 16
+    if y < 0 or y >= world.OLD_SECTIONS { return none }
+    var w = Writer.new()
+    w.i64((section & ~0xFFFFFi64) | (i64(y) & 0xFFFFFi64))
+    try r.copy_to(mut w, 1usize)
+    let n = try r.count(MAX_LIST)
+    w.varint(i32.wrap(n))
+    for _ in 0usize..n {
+        let record = try r.varlong()
+        let at = y * 16 + i32.wrap(record & 15)
+        let state = world.state_at(store, at, try store.down.state(i32.wrap(record >> 12)))
+        w.varlong((i64(state) << 12) | (record & 0xFFF))
+    }
+    return some(w)
 }
 
 /// `acknowledge_player_digging` (vanilla `block_break_ack`): the block state after the position.
@@ -386,49 +399,6 @@ impl Handler<Store> for Passengers {
     }
 }
 
-/// `position` (vanilla `player_position`): 1.17's last field, whether to dismount, goes. A y
-/// that isn't relative (flag 2, `ClientboundPlayerPositionPacket$RelativeArgument.Y`) moves up
-/// by the lift.
-///
-/// A 1.16 client gets off whatever it rides with every one of these (`ClientPacketListener.handleMovePlayer`, 1.16.5 jar;
-/// 1.15.2 doesn't). The server sends one to a player who stays in the saddle when it turns them or puts their mount
-/// somewhere else, so the client is told again who rides it.
-pub struct PlayerPosition {}
-
-const RELATIVE_Y: i8 = 2
-
-/// 1.16, the first that gets off.
-const GETS_OFF: i32 = 735
-
-impl Handler<Store> for PlayerPosition {
-    fn run(ctx: mut Ctx<Store>) ! Error {
-        var w = Writer.new()
-        let x = try ctx.r.f64()
-        let y = try ctx.r.f64()
-        let z = try ctx.r.f64()
-        let yaw = try ctx.r.f32()
-        let pitch = try ctx.r.f32()
-        let flags = try ctx.r.i8()
-        w.f64(x)
-        w.f64(if (flags & RELATIVE_Y) != 0i8 { y } else { y + f64(world.lift(ctx.store)) })
-        w.f64(z)
-        w.f32(yaw)
-        w.f32(pitch)
-        w.i8(flags)
-        w.varint(try ctx.r.varint())
-        ctx.to_client("position", w)
-        let dismounts = try ctx.r.bool()
-        if dismounts { ctx.store.mount = none }
-        let mount = ctx.store.mount else return
-        if ctx.words.client < GETS_OFF { return }
-        var again = Writer.new()
-        again.varint(mount)
-        again.count(ctx.store.riders.len())
-        for rider in ctx.store.riders { again.varint(rider) }
-        ctx.to_client("set_passengers", again)
-    }
-}
-
 /// `resource_pack_send` (vanilla `resource_pack`): the URL and hash; 1.17's `required` flag and
 /// prompt go. A 1.16.5 client asks its player in any case.
 pub struct ResourcePack {}
@@ -451,13 +421,10 @@ impl Handler<Store> for SpawnPosition {
     }
 }
 
-/// `spawn_entity_experience_orb` (vanilla `add_experience_orb`), `named_entity_spawn` (vanilla
-/// `add_player`), `entity_teleport` (vanilla `teleport_entity`) and `face_player` (vanilla
-/// `player_look_at`): after the first field (and the UUID of a player), a position of `f64`s
-/// whose y moves up by the lift.
-pub struct PositionAfterId {}
+/// `face_player` (vanilla `player_look_at`): after the first field, a position of `f64`s whose y moves up by the lift.
+pub struct FacePlayer {}
 
-impl Handler<Store> for PositionAfterId {
+impl Handler<Store> for FacePlayer {
     fn run(ctx: mut Ctx<Store>) ! Error {
         ctx.w.varint(try ctx.r.varint())
         try lift_xyz(ctx.store, mut ctx.r, mut ctx.w)
@@ -465,14 +432,33 @@ impl Handler<Store> for PositionAfterId {
     }
 }
 
+/// `spawn_entity_experience_orb` (vanilla `add_experience_orb`): the same after the ID.
+pub struct SpawnOrb {}
+
+impl Handler<Store> for SpawnOrb {
+    fn run(ctx: mut Ctx<Store>) ! Error {
+        let id = try ctx.r.varint()
+        ctx.w.varint(id)
+        let thing = try place(ctx.store, mut ctx.r, mut ctx.w)
+        remember(mut ctx.store, id, thing)
+        ctx.r.copy_rest_to(mut ctx.w)
+    }
+}
+
+/// `named_entity_spawn` (vanilla `add_player`): the same after the ID and the UUID.
 pub struct SpawnPlayer {}
 
 impl Handler<Store> for SpawnPlayer {
     fn run(ctx: mut Ctx<Store>) ! Error {
-        ctx.w.varint(try ctx.r.varint())
+        let id = try ctx.r.varint()
+        ctx.w.varint(id)
         try ctx.r.copy_to(mut ctx.w, 16usize)
-        try lift_xyz(ctx.store, mut ctx.r, mut ctx.w)
-        ctx.r.copy_rest_to(mut ctx.w)
+        var thing = try place(ctx.store, mut ctx.r, mut ctx.w)
+        thing.yaw = try ctx.r.u8()
+        thing.pitch = try ctx.r.u8()
+        remember(mut ctx.store, id, thing)
+        ctx.w.u8(thing.yaw)
+        ctx.w.u8(thing.pitch)
     }
 }
 
@@ -516,7 +502,9 @@ pub struct OpenSign {}
 
 impl Handler<Store> for OpenSign {
     fn run(ctx: mut Ctx<Store>) ! Error {
-        try lift_at(ctx.store, mut ctx.r, mut ctx.w)
+        let at = world.moved(try ctx.r.i64(), world.lift(ctx.store))
+        ctx.w.i64(at)
+        ctx.store.window.sign = some((at, ctx.store.first))
     }
 }
 
@@ -526,24 +514,32 @@ pub struct BlockEntityData {}
 
 impl Handler<Store> for BlockEntityData {
     fn run(ctx: mut Ctx<Store>) ! Error {
-        let by = world.lift(ctx.store)
-        let at = world.moved(try ctx.r.i64(), by)
-        let height = Position.unpack_xzy(at).y
-        if not world.shown(height) or world.hidden(ctx.store, height) {
-            return
-        }
-        var w = Writer.new()
-        w.i64(at)
-        try ctx.r.copy_to(mut w, 1usize)
-        if by == 0 {
-            ctx.r.copy_rest_to(mut w)
-        } else {
-            let tag = try read(mut ctx.r, Form.Named)
-            let y = world.block_entity_y(tag) + by
-            write(mut w, Form.Named, world.with_y(tag, y))
-        }
-        ctx.to_client("tile_entity_data", w)
+        let start = ctx.r.mark()
+        if let w = try block_entity(ctx.store, ctx.store.first, mut ctx.r) { ctx.to_client("tile_entity_data", w) }
+        ctx.r.seek(start)
+        let p = Position.unpack_xzy(try ctx.r.i64())
+        let first = ctx.store.window.doubled(p.x, p.z) else return
+        ctx.r.seek(start)
+        if let w = try block_entity(ctx.store, first, mut ctx.r) { ctx.to_client_aside("tile_entity_data", w) }
     }
+}
+
+fn block_entity(store: Store, first: i32, r: mut Reader) -> Writer? ! Error {
+    let by = world.lift_in(store, first)
+    let at = world.moved(try r.i64(), by)
+    let height = Position.unpack_xzy(at).y
+    if not world.shown(height) or world.hidden(store, height) { return none }
+    var w = Writer.new()
+    w.i64(at)
+    try r.copy_to(mut w, 1usize)
+    if by == 0 {
+        r.copy_rest_to(mut w)
+    } else {
+        let tag = try read(mut r, Form.Named)
+        let y = world.block_entity_y(tag) + by
+        write(mut w, Form.Named, world.with_y(tag, y))
+    }
+    return some(w)
 }
 
 /// The first map color 1.16.5 lacks, deepslate (`MapColor`).
