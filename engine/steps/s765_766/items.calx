@@ -21,12 +21,14 @@ import std.json.{Json, parse}
 import std.nbt.{Tag}
 import steps.s340_393.items.{egg_mob}
 import steps.s765_766.store.{Store, named}
+import steps.s765_766.within.{Within, blind}
 import textures.trims.{PICTURED, UNKNOWN_TRIM, copper_tag, is_copper, pictured}
 import types.heads.{give_id}
 import types.inside.{Held}
 import types.json_text.{stored_json, stored_page}
 import types.modifiers.{has_word}
 import types.rules.{FLAT_FROM, Names}
+import types.patch.{WITHIN}
 import types.substitute.{rarity_color, has_enchantments, json_name, mark, stand_in, step_named}
 import wire.{MAX_STRING, Reader, Writer}
 
@@ -130,6 +132,8 @@ struct Parts {
     // `Stack.pages`, and whether the stack may have any.
     pages: Writer? = none
     written: bool = false
+    // What is in it, for a game that shows nothing of that.
+    within: Within = Within {}
 }
 
 fn parts() -> Parts {
@@ -195,6 +199,14 @@ pub fn read_stack(s: Store, r: mut Reader, depth: i32, naming: bool = true, writ
         // item's own (1.20.4 `ItemStack.getAttributeModifiers`).
         if (try r.varint()) == ATTRIBUTE_MODIFIERS and not has(p.tag, "AttributeModifiers") {
             p.tag.insert(String("AttributeModifiers"), Tag.List([]))
+        }
+    }
+    if naming and p.hide & HIDE_ADDITIONAL == 0 {
+        var lines = p.within.told(s.client)
+        if not lines.is_empty() {
+            p.tag.insert(String(WITHIN), Tag.Int(i32.wrap(lines.len())))
+            if let Tag.List(lore) = p.display.remove(String("Lore")) ?? Tag.End { lines.extend(lore) }
+            p.display.insert(String("Lore"), Tag.List(lines))
         }
     }
     let pages = p.pages.take()
@@ -468,8 +480,13 @@ fn component(s: Store, kind: i32, r: mut Reader, p: mut Parts, depth: i32) ! Err
         CHARGED_PROJECTILES | BUNDLE_CONTENTS => {
             let n = try r.count(MAX_LIST)
             var list = List<Tag>()
+            let told = depth == 0 and kind == BUNDLE_CONTENTS and blind(s.client, true)
             for _ in 0usize..n {
                 if let st = try read_stack(s, mut r, depth + 1) {
+                    if told {
+                        p.within.add(s.item_name(st.item), st.count, st.tag, s.client)
+                        continue
+                    }
                     list.push(Tag.Compound(stack_tag(s, st)))
                 }
             }
@@ -478,7 +495,7 @@ fn component(s: Store, kind: i32, r: mut Reader, p: mut Parts, depth: i32) ! Err
                     p.tag.insert(String("Charged"), Tag.Byte(1))
                 }
                 p.tag.insert(String("ChargedProjectiles"), Tag.List(list))
-            } else {
+            } else if not told {
                 p.tag.insert(String("Items"), Tag.List(list))
             }
         },
@@ -666,14 +683,19 @@ fn component(s: Store, kind: i32, r: mut Reader, p: mut Parts, depth: i32) ! Err
         CONTAINER => {
             let n = try r.count(MAX_LIST)
             var list = List<Tag>()
+            let told = depth == 0 and blind(s.client, false)
             for i in 0usize..n {
                 if let st = try read_stack(s, mut r, depth + 1) {
+                    if told {
+                        p.within.add(s.item_name(st.item), st.count, st.tag, s.client)
+                        continue
+                    }
                     var entry = stack_tag(s, st)
                     entry.insert(String("Slot"), Tag.Byte(i8.wrap(i)))
                     list.push(Tag.Compound(entry))
                 }
             }
-            p.block_entity.insert(String("Items"), Tag.List(list))
+            if not told { p.block_entity.insert(String("Items"), Tag.List(list)) }
         },
         BLOCK_STATE => {
             let n = try r.count(MAX_LIST)
