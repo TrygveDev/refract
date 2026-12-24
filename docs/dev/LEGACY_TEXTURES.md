@@ -700,7 +700,7 @@ an empty one, and they are let in with the usual stand-ins. Who was let in for t
 | Who | Gets the pack |
 |---|---|
 | Joins while the packs are made, and theirs is there within ten seconds | At once, before the world |
-| Joins while the packs are made, and it takes longer, or the server is too busy to say so within a second | In the world, as soon as theirs is there. After a yes the blocks around them and the items they have change (below). |
+| Joins while the packs are made, and it takes longer, or the server is too busy to say so within a second | In the world, as soon as theirs is there. After a yes the blocks around them, the items they have and the newer mobs in sight change (below). |
 | Joins on 1.8, where the chat tells of the pack | The message comes when the pack is there, and the offer after a yes |
 | Joins a server with a pack of its own, on 1.20.3 or newer, while the packs are made | As without one. The last to come lies on top, so the server's own goes out once more right behind it. The game has that one already and doesn't fetch it again, the player isn't asked, and the server hears nothing of it |
 | Joins a server with a pack of its own, on 1.20.2 or older | The first player of a version gets the server's pack at once, and in the world the one that the two are [made into](#one-pack-out-of-the-servers-and-ours), without a question. Everyone after them gets that at once |
