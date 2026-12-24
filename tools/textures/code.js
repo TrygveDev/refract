@@ -1,4 +1,4 @@
-// Blocks the newest game draws by code, as models put together of boxes: chests, statues, heads, the decorated pot and what hangs in a bell. Mojang's files have
+// Blocks the newest game draws by code, as models put together of boxes: chests, shulker boxes, statues, heads, the decorated pot and what hangs in a bell. Mojang's files have
 // pictures for those and no model. `withShapes` gives the game's jar with a model of ours for each, so that coats.js lays them over a stand-in as it does any other. It has
 // them for the stand-ins that are drawn by code too, a chest and a skull, to tell whether they are hidden then.
 //
@@ -93,6 +93,7 @@ const SHAPES = {
   pot: () => BUILD.decorated_pot.elements(),
   piglin: () => BUILD.head.elements({ kind: 'piglin' }),
   skull: () => moved([8, 0, 8], [box('all', 64, [0, 0], [-4, -8, -4], [8, 8, 8], { turned: true })]),
+  shulker: () => BUILD.shulker_box.elements(),
   // It hangs in a frame that has a model.
   bell: () => [box('all', 32, [0, 0], [5, 6, 5], [6, 7, 6]), box('all', 32, [0, 13], [4, 4, 4], [8, 2, 8])]
 }
@@ -103,12 +104,15 @@ function half (x, lock, open) {
   return all
 }
 
-// Each block's states, as [what of the state it goes by, shape, pictures, degrees to turn it by, whether it hangs on a wall].
+// Each block's states, as [what of the state it goes by, shape, pictures, degrees to turn it by around y, whether it hangs on a wall, degrees to turn it by around x before].
 const facings = tell => Object.entries(TURN).flatMap(([side, y]) => tell(y).map(([when, ...rest]) => [[`facing=${side}`, ...when].join(), ...rest]))
 const chest = picture => facings(y => ['single', 'left', 'right'].map(type => [[`type=${type}`], `chest_${type}`, { all: `entity/chest/${picture}${type === 'single' ? '' : `_${type}`}` }, y]))
 const skull = (shape, picture) => Array.from({ length: 16 }, (_, n) => [`rotation=${n}`, shape, { all: picture }, (180 + n * 22.5) % 360])
+// The lid is up in the model.
+const shulker = picture => [['up', 0, 0], ['down', 180, 0], ['north', 270, 180], ['south', 270, 0], ['west', 270, 90], ['east', 270, 270]].map(([side, x, y]) => [`facing=${side}`, 'shulker', { all: picture }, y, false, x])
 const onWall = (shape, picture) => facings(y => [[[], shape, { all: picture }, y, true]])
 
+const COLORS = ['white', 'orange', 'magenta', 'light_blue', 'yellow', 'lime', 'pink', 'gray', 'light_gray', 'cyan', 'purple', 'blue', 'brown', 'green', 'red', 'black']
 const AGES = ['', 'exposed_', 'weathered_', 'oxidized_']
 const BLOCKS = new Map([
   ['chest', chest('normal')],
@@ -117,6 +121,8 @@ const BLOCKS = new Map([
   ['piglin_head', skull('piglin', 'entity/piglin/piglin')],
   ['piglin_wall_head', onWall('piglin', 'entity/piglin/piglin')],
   ['decorated_pot', facings(y => [[[], 'pot', { base: 'entity/decorated_pot/decorated_pot_base', side: 'entity/decorated_pot/decorated_pot_side' }, y]])],
+  ['shulker_box', shulker('entity/shulker/shulker')],
+  ...COLORS.map(color => [`${color}_shulker_box`, shulker(`entity/shulker/shulker_${color}`)]),
   ...['', 'waxed_'].flatMap(wax => AGES.flatMap(age => {
     const end = age && `_${age.slice(0, -1)}`
     const poses = facings(y => ['standing', 'sitting', 'running', 'star'].map(pose => [[`copper_golem_pose=${pose}`], `statue_${pose}`, { all: `entity/copper_golem/copper_golem${end}` }, y]))
@@ -127,8 +133,8 @@ const BLOCKS = new Map([
 const BELL = 'refract:code/bell'
 const models = new Map()
 /** The model for one line of BLOCKS, and its name. Up to 1.13.2 a game draws a skull on a wall 0.16 of a dot farther out than the block is, so a head over it is a little farther out still. */
-function modelOf (shape, textures, y, wall) {
-  const name = `refract:code/${shape}${wall ? '_wall' : ''}_${bare(Object.values(textures)[0]).split('/').at(-1)}${y ? `_${y}` : ''}`
+function modelOf (shape, textures, y, wall, x = 0) {
+  const name = `refract:code/${shape}${wall ? '_wall' : ''}_${bare(Object.values(textures)[0]).split('/').at(-1)}${x ? `_x${x}` : ''}${y ? `_${y}` : ''}`
   if (!models.has(name)) {
     const built = SHAPES[shape]()
     const quarter = Math.round(y / 90)
@@ -136,7 +142,7 @@ function modelOf (shape, textures, y, wall) {
     // These games turn an element around one axis only, so the ears of a head that is turned halfway would be straight. An armor stand can turn all of what it wears, by any angle: `spun` says which model
     // it wears for that, and by how much it is turned.
     const straight = angle ? built.map(({ rotation, ...e }) => ({ ...e, rotation: { origin: [8, 8, 8], axis: 'y', angle } })) : built
-    const put = (its, elements, more) => models.set(its, { textures, elements: (wall ? moved([0, 4, shape === 'skull' ? -3.84 : -3.8], elements) : elements).map(e => quarters(e, { y: quarter % 4 * 90 })), ...more })
+    const put = (its, elements, more) => models.set(its, { textures, elements: (wall ? moved([0, 4, shape === 'skull' ? -3.84 : -3.8], elements) : elements).map(e => quarters(e, { x, y: quarter % 4 * 90 })), ...more })
     const leans = angle && built.some(e => e.rotation)
     put(name, straight, leans && { spun: { model: `${name}_still`, by: angle } })
     if (leans) put(`${name}_still`, built)

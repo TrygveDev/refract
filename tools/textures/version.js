@@ -110,7 +110,8 @@ export async function make (entry, world, minecraftData) {
     const own = flat && hasShape(name) ? Object.entries(stateOf(id)[1]).filter(([key]) => key in props) : []
     return partsOf(newest.json(`blockstates/${name}.json`), { ...props, ...Object.fromEntries(own) })
   }
-  const moved = id => chosen.states[below(protocol)[id]].is.moved
+  // It is dark in a whole block, and a model of ours is one piece in the middle of it.
+  const moved = id => { const { is } = chosen.states[below(protocol)[id]]; return is.moved || (is.solid && wearing && hasShape(stateOf(id)[0])) }
   if (flat && chosen) chosen.left = chosen.left.map(one => ({ ...one, block: drawnHere(one.block) }))
   if (wearing && chosen) chosen.left = chosen.left.map(one => ({ ...one, block: reshaped(one.block, newest) }))
   // What is told of a dig from 1.14 on has the state the client has there (`acknowledge_player_digging`), which would have to know of what lies under a coat too.

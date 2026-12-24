@@ -24,6 +24,14 @@ test('one state of each kind is kept to lie under coats, and the rest is lent as
   assert.deepEqual(setAside([low(1, true), low(2, true), low(3, false), low(4, false)]).empty.map(e => e.carrier.id), [3, 1])
 })
 
+test('a vine that hangs on nothing lies under what is climbed, up to 1.12.2', () => {
+  const vine = (id, props, line = `vine#${id}`) => ({ ...carrier(id, 'VineBlock', { north: 'false', east: 'false', south: 'false', west: 'false', up: 'false', ...props }), block: 'vine', line })
+  const all = [undefined, { ...carrier(1, 'Block'), line: 'stone' }, vine(2, { north: 'true' }), vine(3, {}), vine(4, { up: 'true' })]
+  const { spare, empty: [{ carrier: loose }, ...more] } = setAside([], all, id => id + 100)
+  assert.deepEqual([spare, loose.id, loose.as, more], [[], 3, 103, []])
+  assert.deepEqual(setAside([], [vine(3, {}, null)]).empty, [])
+})
+
 /** What a block of a newer game is and what it goes as, and what a client has besides: `own` with [name, what it is], and `empty` ones. */
 function lying (real, standIn, { own = [], empty = [], block = {}, wet = false, spots = [] } = {}) {
   const is = ({ key = 0, collision = [], outline = POST, hard = 0, light = 0, ...rest }) => ({ key, collision, outline, hard, light, dims: 0, solid: false, moved: false, replaced: false, ...rest })

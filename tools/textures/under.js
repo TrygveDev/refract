@@ -18,16 +18,23 @@ const EMPTY = [
   { of: 'SlabBlock', type: 'top', bits: 'block/moss_block' }
 ]
 
+// A vine that hangs on nothing is in no world, as the server takes such a one away. It is all there is to climb that can be empty. Up to 1.12.2 what goes as it hangs under a whole block, and
+// is drawn as another line there. Later games can't aim at it.
+function looseVine (states, newest) {
+  const loose = states.find(s => s?.line && s.block === 'vine' && !['north', 'east', 'south', 'west', 'up'].some(side => s.props[side] === 'true'))
+  return loose ? [{ carrier: { ...loose, as: newest(loose.id), by: 'vine', ids: [loose.id], twins: new Map() }, bits: 'block/weeping_vines_plant' }] : []
+}
+
 /**
- * Takes one carrier of each kind in EMPTY out of `spare`: { spare, empty: [{ carrier, bits }] }. Up to 1.12.2 there are so few that otherwise none would be left. As
+ * Takes one carrier of each kind in EMPTY out of `spare`: { spare, empty: [{ carrier, bits }] }. `states` are all of the client's, and `newest` gives the newest game's state that comes down to one. Up to 1.12.2 there are so few that otherwise none would be left. As
  * a carrier an empty sapling shows one block, and under coats it does so for a hundred. Of what can stand in water it takes a dry one and a wet one.
  */
-export function setAside (spare) {
+export function setAside (spare, states = [], newest = () => undefined) {
   const empty = EMPTY.flatMap(({ of, type, ...how }) => [false, true].flatMap(wet => {
     const carrier = spare.find(c => c.facts.class === of && !!c.wet === wet && !c.is.solid && !c.only && (!type || c.props.type === type))
     return carrier ? [{ carrier, ...how }] : []
   }))
-  return { spare: spare.filter(c => !empty.some(e => e.carrier === c)), empty }
+  return { spare: spare.filter(c => !empty.some(e => e.carrier === c)), empty: [...empty, ...looseVine(states, newest)] }
 }
 
 const climbs = ({ class: name }) => /Ladder|Vine|Scaffolding/.test(name)
@@ -57,7 +64,7 @@ const QUICK = 0.5
 export function beneath ({ client, chosen, protocol, down }) {
   const { states, empty } = chosen
   const reach = new Map(down.map((id, i) => [id, i]).reverse())
-  const lent = new Set(chosen.spare.map(c => c.line ?? c.id))
+  const lent = new Set([...chosen.spare, ...empty.map(e => e.carrier)].map(c => c.line ?? c.id))
   const parts = s => {
     if (protocol < FLAT) return !s.placed ? s.line && partsOfLine(client, s.line) : s.block === 'flower_pot' ? partsOfLine(client, 'flower_pot#contents=empty') : null
     const file = `blockstates/${s.block}.json`
@@ -100,7 +107,7 @@ export function beneath ({ client, chosen, protocol, down }) {
       if (one.carrier && opened(is, look.shape.covers, true).some(side => side !== 'down' || ground(coat.form) > (one.floor ? STRIP : 0))) continue
       if (is.hard === 0 && real.hard > QUICK && nows.every(n => n.is.hard > 0)) continue
       const slower = Math.abs(Math.log2((Math.max(is.hard, 0) + 0.1) / (Math.max(real.hard, 0) + 0.1)))
-      const cost = 8 * (bump[0] * 4 + bump[1]) + 4 * Math.min(1, past + apart(atRest(real), atRest(is))[1]) + (facts.sound === block.facts.sound ? 0 : 0.5) + (one.carrier ? 0 : 1.5) +
+      const cost = 8 * (bump[0] * 4 + bump[1]) + 4 * Math.min(1, past + apart(atRest(real), atRest(is))[1]) + (facts.sound === block.facts.sound ? 0 : 0.5) + (climbs(facts) === climbs(block.facts) ? 0 : 2) + (one.carrier ? 0 : 1.5) +
         (clicks(facts) && !clicks(block.facts) ? 1 : 0) + slower / 4 + (is.hard === 0 && real.hard > 0 ? 1 : 0) + (is.replaced === real.replaced ? 0 : 1) + Math.abs(is.dims - real.dims) / 15
       if (best && cost >= best.cost) continue
       // One that can be seen may not stick out either.

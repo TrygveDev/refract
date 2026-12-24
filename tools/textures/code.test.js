@@ -66,7 +66,7 @@ const idsOf = name => [...states(blocks.get(name))].map(([id]) => id)
 const shaped = [...blocks.keys()].filter(hasShape)
 
 test('each state of a block drawn by code has one model, and that has all it names', () => {
-  assert.equal(shaped.length, 22)
+  assert.equal(shaped.length, 39)
   for (const name of shaped) {
     for (const id of idsOf(name)) {
       const parts = drawn(id)
@@ -86,6 +86,18 @@ test('a head that is turned halfway has its ears held out in the model an armor 
     const its = spun ? newest.json(`models/${spun.model}.json`).elements : elements
     assert.equal(its.filter(e => e.rotation && e.rotation.axis !== 'y').length, 2)
     if (spun) assert.ok([-22.5, 22.5, 45].includes(spun.by) && elements.every(e => e.rotation.axis === 'y' && e.rotation.angle === spun.by))
+  }
+})
+
+test('the lid of a shulker box is on the side it faces, and the box has the size of its block', () => {
+  for (const id of idsOf('red_shulker_box')) {
+    const { facing } = stateOf(id)[1]
+    const [lid, below] = newest.json(`models/${drawn(id)[0].model}.json`).elements
+    const [axis, end] = { up: [1, 16], down: [1, 0], south: [2, 16], north: [2, 0], east: [0, 16], west: [0, 0] }[facing]
+    assert.equal([lid.from, lid.to][end ? 1 : 0][axis], end, facing)
+    assert.ok(Math.abs([below.from, below.to][end ? 0 : 1][axis] - (16 - end)) < 0.02, facing)
+    // The outer side of the lid is the second of the upper row in the picture, wherever it faces.
+    assert.deepEqual(lid.faces[facing].uv, [4, 0, 8, 4], facing)
   }
 })
 
