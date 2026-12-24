@@ -217,8 +217,8 @@ const many = looks => looks.reduce((n, { states }) => n + states.length, 0)
  * Which of the blocks `left` a coat can show, as [{ block, bare, some, unders }], and why the others can't. `under` gives what the client draws for a
  * state of the newest game, as `partsOf` does, or null. `code` gives for one that goes as what an older game draws by code, such as a sign or a chest, what the newest game has for that, or
  * null: it has the same shape. `bare` are the looks that go without one: two slabs on each other, which are a whole block, and up to half of the states
- * where the stand-in lies another way than the block, as a button on the ground does up to 1.12.2 (`some`). With `whole` a whole block gets one too. That is
- * for games that have hardly a state to lend, so that most whole blocks are left. `moved` says whether the client draws a state off its place, by where in the
+ * where the stand-in lies another way than the block, as a button on the ground does up to 1.12.2 (`some`). With `whole` a whole block gets one too: up to 1.12.2 there is
+ * hardly a state to lend, so that most whole blocks are left, and later those that shine, for which there never is one. `moved` says whether the client draws a state off its place, by where in the
  * world it is, as flowers and grass are. A coat stands still, and such a stand-in would stick out beside it.
  *
  * `beneath` (under.js) finds what the client gets in place of a stand-in that would show, and `unders` has what it found for each look. Not for a sign: what is written on
@@ -334,9 +334,9 @@ function dress (files, part) {
   }
   const left = seen(newest, [part]).form.spots.filter(s => !own[SIDES[s.side]] || !onEdge(s))
   if (!left.length) return out
-  // Before 1.14 whole blocks have coats, and it's dark in those. So the books in a chiseled bookshelf are shown from the place beside it, as a whole side is, and so
+  // Before 1.19.4 whole blocks have coats, and it's dark in those. So the books in a chiseled bookshelf are shown from the place beside it, as a whole side is, and so
   // are the two sides of mud bricks that have their picture mirrored.
-  if (files.protocol < NUMBERED && left.every(onEdge)) {
+  if (files.protocol < DISPLAYS && left.every(onEdge)) {
     for (const side of SIDES.keys()) if (left.some(s => s.side === side)) out.push(rest(files, part, 63 & ~(1 << side), side + 1))
   } else out.push(rest(files, part, SIDES.reduce((all, side, i) => all | (own[side] ? 1 << i : 0), 0), 0))
   return out
