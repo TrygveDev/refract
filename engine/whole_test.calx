@@ -286,3 +286,22 @@ fn a_stack_that_loses_nothing_gets_no_note() ! Error {
     let shown = try down(mut t, 765, stack_of("030101000607080004526f636b"))
     assert((try fields_in(shown)).len() == 1usize)
 }
+
+@test
+fn every_item_without_components_comes_back_as_it_was() ! Error {
+    // Before 1.13 `whole` takes only maps on the trip, and on 1.8 the shield (`Packets.plain_loses`). An item it forgets is told of here.
+    for client in [47, 107, 108, 109, 110, 210, 315, 316, 335, 338, 340] {
+        var t = try session(client)
+        var changed = List<i32>()
+        for item in 1..1686 {
+            var w = Writer.new()
+            for v in [1, item, 0, 0] { w.varint(v) }
+            let bytes = w.into_bytes()
+            var r = Reader.new(bytes.copy())
+            let stack = (try Parts.read_lengths(mut r)) else { panic("{item}") }
+            let shown = try down(mut t, client, stack)
+            if (try up(mut t, client, shown)) != "0024{to_hex(bytes)}" { changed.push(item) }
+        }
+        assert(changed.is_empty(), "{client}: {changed}")
+    }
+}

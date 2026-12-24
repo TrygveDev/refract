@@ -59,6 +59,28 @@ export function woodOf (protocol, { type, data }) {
   return woods(protocol)[value] ?? `wood ${value}`
 }
 
+/** Fish by the damage of their item, and the ID of the stand over entity 0 that holds it on 1.8 (engine/steps/s047_107/fish.calx). */
+const FISH = ['cod', 'salmon', 'tropical_fish', 'pufferfish']
+const SWIMS = -1879048192
+
+/** No mob of 1.8 is a fish, but it has the items. Each is in the hand of a stand that goes where the fish goes, and nobody sees either's body. */
+async function fish (ctx, heard, at) {
+  const { server, client } = ctx
+  for (const [damage, type] of FISH.entries()) {
+    const { id, selector } = await summon(ctx, heard, type, { ...at, nbt: ',NoGravity:1b' })
+    const stand = () => client.bot.entities[SWIMS + id]
+    const near = () => stand() && Math.hypot(stand().position.x - client.bot.entities[id].position.x, stand().position.z - client.bot.entities[id].position.z) < 0.4
+    const unseen = of => Boolean(client.bot.entities[of]?.metadata?.[0] & 0x20)
+    const right = () => near() && stand().equipment[0]?.name === 'fish' && stand().equipment[0].metadata === damage && unseen(id) && unseen(SWIMS + id)
+    if (!await ctx.until(right, 1500)) ctx.problem(`${type}: the client has ${JSON.stringify({ item: stand()?.equipment[0]?.name, damage: stand()?.equipment[0]?.metadata, near: near(), unseen: [unseen(id), unseen(SWIMS + id)] })}`)
+    const before = stand()?.position.clone()
+    await server.ask(`tp ${selector} ${at.x + 2} -59 ${at.z} 90 0`)
+    if (!await ctx.until(() => right() && stand().position.x > before.x + 1, 1500)) ctx.problem(`${type}: its item stays behind when it goes`)
+    await server.ask(`kill ${selector}`)
+    if (!await ctx.until(() => !client.bot.entities[id] && !stand(), 3000)) ctx.problem(`${type}: its item stays when it has died`)
+  }
+}
+
 /** Which way every boat of the stage points. */
 const BOW = 40
 
@@ -69,7 +91,7 @@ export function bow (protocol, { yaw }) {
 
 export default {
   name: 'mob-looks',
-  timeoutMs: 60000,
+  timeoutMs: 75000,
   async run (ctx) {
     const { server, client } = ctx
     const heard = listen(client)
@@ -110,6 +132,7 @@ export default {
         if (!await ctx.until(() => Math.abs(seen() - (size ?? value)) < 1e-6, 1000)) ctx.problem(`${type}${nbt}: the client's ${look(client, id).type} has ${seen()}, and should have ${size ?? value}`)
         await server.ask(`kill ${selector}`)
       }
+      if (ctx.protocol < 107) await fish(ctx, heard, at)
       // The next stage would take a dying one for its own.
       await ctx.until(() => !client.bot || !Object.values(client.bot.entities).some(e => e !== client.bot.entity && e.name && e.type !== 'player'), 2000)
     } finally {
