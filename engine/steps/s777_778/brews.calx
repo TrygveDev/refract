@@ -1,0 +1,335 @@
+/// What a potion is called, looks like and does, for a client whose game doesn't know the potion or one of its effects.
+///
+/// Such a game writes "Uncraftable Potion" and "No Effects" and paints the bottle pink, and 1.8 makes a bottle of water of it. A potion
+/// that is nothing but effects of a plugin is pink up to 1.20.4 whatever they are. So the stack gets:
+///
+/// - **a name**, as the newest game makes it (`PotionContents.getName`, 26.4.1 jar);
+/// - **the color** the newest game mixes from the effects (`getColorOptional`). Before 1.11 a stack can't say its color, so there it is
+///   the potion of that game that looks most like it;
+/// - **its lines** (`addPotionTooltip`), above the item's own like those of `unseen`, and what the game would write itself is hidden.
+///   All of them, also of what the game knows: it gets some newer effects as a likeness, freezing as slowness.
+///
+/// The bad omen of an ominous bottle is a line of the same kind, for a game that lacks the bottle.
+///
+/// A note in the item's own data, `Refract|brew`, says which potion it was and what was added. A stack that comes back loses it by that.
+module steps.s777_778.brews
+
+import std.nbt.{Tag}
+import steps.s777_778.shelved.{POTIONS as NAMES}
+import steps.s777_778.unseen.{compound, said}
+import wire.{MAX_STRING, Reader, Writer}
+import words.lookup.{Known, find}
+
+/// 26.4's items with a potion in them (registry report), and how much of its time each gives (`potion_duration_scale` of the item).
+const SPLASH: i32 = 1467
+const ARROW: i32 = 1469
+const LINGERING: i32 = 1470
+const OMINOUS_BOTTLE: i32 = 1685
+
+/// An effect of 26.4 in the order of its numbers: its ID, the first protocol that has it, its color, and whether its line is red
+/// (`MobEffects`, 26.4.1 jar; `data/registries/effect.txt`).
+const EFFECTS: [(str, i32, i32, bool); 41] = [
+    ("speed", 47, 0x33EBFF, false), ("slowness", 47, 0x8BAFE0, true), ("haste", 47, 0xD9C043, false), ("mining_fatigue", 47, 0x4A4217, true),
+    ("strength", 47, 0xFFC700, false), ("instant_health", 47, 0xF82423, false), ("instant_damage", 47, 0xA9656A, true),
+    ("jump_boost", 47, 0xFDFF84, false), ("nausea", 47, 0x551D4A, true), ("regeneration", 47, 0xCD5CAB, false), ("resistance", 47, 0x9146F0, false),
+    ("fire_resistance", 47, 0xFF9900, false), ("water_breathing", 47, 0x98DAC0, false), ("invisibility", 47, 0xF6F6F6, false),
+    ("blindness", 47, 0x1F1F23, true), ("night_vision", 47, 0xC2FF66, false), ("hunger", 47, 0x587653, true), ("weakness", 47, 0x484D48, true),
+    ("poison", 47, 0x87A363, true), ("wither", 47, 0x736156, true), ("health_boost", 47, 0xF87D23, false), ("absorption", 47, 0x2552A5, false),
+    ("saturation", 47, 0xF82423, false), ("glowing", 107, 0x94A061, false), ("levitation", 107, 0xCEFFFF, true), ("luck", 107, 0x59C106, false),
+    ("unluck", 107, 0xC0A44D, true), ("slow_falling", 393, 0xF3CFB9, false), ("conduit_power", 393, 0x1DC2D1, false),
+    ("dolphins_grace", 393, 0x88A3BE, false), ("bad_omen", 477, 0x0B6138, false), ("hero_of_the_village", 477, 0x44FF44, false),
+    ("darkness", 759, 0x292721, true), ("trial_omen", 766, 0x16A6A6, false), ("raid_omen", 766, 0xDE4058, false),
+    ("wind_charged", 766, 0xBDC9FF, true), ("weaving", 766, 0x78695A, true), ("oozing", 766, 0x99FFA3, true), ("infested", 766, 0x8C9B8C, true),
+    ("breath_of_the_nautilus", 774, 0x00FFEE, false), ("freezing", 778, 0x9EEEEE, true),
+]
+const BAD_OMEN: i32 = 30
+const OMEN_LASTS: i32 = 120000
+
+/// What the effects of a potion change about whoever drinks it, a level: the effect, the attribute, how much, and whether that is in percent
+/// (`MobEffects`, 26.4.1 jar). A client only reads of an attribute that it has a word for.
+const CHANGES: [(i32, str, i32, bool); 11] = [
+    (0, "movement_speed", 20, true), (1, "movement_speed", -15, true), (2, "attack_speed", 10, true), (3, "attack_speed", -10, true),
+    (4, "attack_damage", 3, false), (7, "safe_fall_distance", 1, false), (17, "attack_damage", -4, false), (20, "max_health", 4, false),
+    (21, "max_absorption", 4, false), (25, "luck", 1, false), (26, "luck", -1, false),
+]
+
+/// The potions with an effect: the ID, the first protocol that has it, the effect, its level from 0 and its ticks (`Potions`, 26.4.1 jar; the
+/// first protocol from the jars). The turtle master has two.
+const POTIONS: [(str, i32, i32, i32, i32); 47] = [
+    ("night_vision", 47, 15, 0, 3600), ("long_night_vision", 47, 15, 0, 9600), ("invisibility", 47, 13, 0, 3600), ("long_invisibility", 47, 13, 0, 9600),
+    ("leaping", 47, 7, 0, 3600), ("long_leaping", 47, 7, 0, 9600), ("strong_leaping", 47, 7, 1, 1800), ("fire_resistance", 47, 11, 0, 3600),
+    ("long_fire_resistance", 47, 11, 0, 9600), ("swiftness", 47, 0, 0, 3600), ("long_swiftness", 47, 0, 0, 9600), ("strong_swiftness", 47, 0, 1, 1800),
+    ("slowness", 47, 1, 0, 1800), ("long_slowness", 47, 1, 0, 4800), ("strong_slowness", 393, 1, 3, 400), ("turtle_master", 393, 1, 3, 400),
+    ("turtle_master", 393, 10, 2, 400), ("long_turtle_master", 393, 1, 3, 800), ("long_turtle_master", 393, 10, 2, 800),
+    ("strong_turtle_master", 393, 1, 5, 400), ("strong_turtle_master", 393, 10, 3, 400), ("water_breathing", 47, 12, 0, 3600),
+    ("long_water_breathing", 47, 12, 0, 9600), ("healing", 47, 5, 0, 1), ("strong_healing", 47, 5, 1, 1), ("harming", 47, 6, 0, 1),
+    ("strong_harming", 47, 6, 1, 1), ("poison", 47, 18, 0, 900), ("long_poison", 47, 18, 0, 1800), ("strong_poison", 47, 18, 1, 432),
+    ("regeneration", 47, 9, 0, 900), ("long_regeneration", 47, 9, 0, 1800), ("strong_regeneration", 47, 9, 1, 450), ("strength", 47, 4, 0, 3600),
+    ("long_strength", 47, 4, 0, 9600), ("strong_strength", 47, 4, 1, 1800), ("weakness", 47, 17, 0, 1800), ("long_weakness", 47, 17, 0, 4800),
+    ("luck", 107, 25, 0, 6000), ("slow_falling", 393, 27, 0, 1800), ("long_slow_falling", 393, 27, 0, 4800), ("wind_charged", 766, 35, 0, 3600),
+    ("weaving", 766, 36, 0, 3600), ("oozing", 766, 37, 0, 3600), ("infested", 766, 38, 0, 3600), ("freezing", 778, 40, 0, 900),
+    ("long_freezing", 778, 40, 0, 1800),
+]
+
+/// The potions every game has, by the color of the bottle up to 1.10.2 (`Potion`, 1.9.4 jar).
+const BOTTLES: [(str, i32); 13] = [
+    ("night_vision", 0x1F1FA1), ("invisibility", 0x7F8392), ("leaping", 0x22FF4C), ("fire_resistance", 0xE49A3A), ("swiftness", 0x7CAFC6),
+    ("slowness", 0x5A6C81), ("water_breathing", 0x2E5299), ("healing", 0xF82423), ("harming", 0x430A09), ("poison", 0x4E9331),
+    ("regeneration", 0xCD5CAB), ("strength", 0x932423), ("weakness", 0x484D48),
+]
+/// A bottle without an effect (`PotionContents.BASE_POTION_COLOR`).
+const WATER: i32 = 0x385DC6
+
+/// The first protocol where nothing but a potion's effects makes its color, as in the newest.
+const MIXES: i32 = 766
+/// 1.10.2, the last one whose stacks can't say their color.
+const COLORLESS: i32 = 210
+/// The first one that has two digits for the minutes (`StringUtil`, 1.19.4 jar).
+const TWO_DIGITS: i32 = 762
+/// The first one where a potion's own name goes before the `item_name` of the stack (`PotionItem.getName`, 1.21.3 jar).
+const OWN_NAME_FIRST: i32 = 768
+
+const MAX_EFFECTS: usize = 256
+const MAX_DEPTH: i32 = 64
+const FOREVER: i32 = -1
+
+struct Effect {
+    id: i32
+    level: i32
+    ticks: i32
+    seen: bool
+}
+
+struct Contents {
+    potion: i32?
+    color: i32?
+    extra: List<Effect>
+    called: String?
+}
+
+/// What the stack gets.
+pub struct Brew {
+    /// The component, in 26.4's form.
+    pub body: Writer
+    pub name: Tag?
+    /// Whether the name goes where a player's own would.
+    pub over: bool
+    /// Its lines. None if the client writes the right ones itself.
+    pub lines: List<Tag>?
+    /// The potion it was, from 1, or 0 for none.
+    pub was: i32
+    pub colored: bool
+}
+
+fn details(r: mut Reader) -> (i32, i32, bool) ! Error {
+    let level = try r.varint()
+    let ticks = try r.varint()
+    try r.skip(1usize)
+    let seen = try r.bool()
+    try r.skip(1usize)
+    // The weaker one below it, which nobody is told of.
+    for _ in 0..MAX_DEPTH {
+        if not (try r.present()) { return (level, ticks, seen) }
+        try r.skip_varints(2usize)
+        try r.skip(3usize)
+    }
+    fail "hidden mob effects nested more than {MAX_DEPTH} deep"
+}
+
+fn read(body: own List<u8>) -> Contents ! Error {
+    var r = Reader.new(body)
+    var out = Contents { potion: none, color: none, extra: [], called: none }
+    if try r.present() { out.potion = some(try r.varint()) }
+    if try r.present() { out.color = some(try r.i32()) }
+    for _ in 0usize..(try r.count(MAX_EFFECTS)) {
+        let id = try r.varint()
+        let (level, ticks, seen) = try details(mut r)
+        out.extra.push(Effect { id: id, level: level, ticks: ticks, seen: seen })
+    }
+    if try r.present() { out.called = some(try r.string(MAX_STRING)) }
+    return out
+}
+
+// The potion of 26.4 with number `id`, without its namespace.
+fn potion_name(id: i32) -> String? {
+    let names = NAMES.split(" ")
+    return if id < 0 or usize.wrap(id) >= names.len() { none } else { some(names[usize.wrap(id)].copy()) }
+}
+
+fn number_of(name: str) -> i32 {
+    return i32.wrap(NAMES.split(" ").position(|n| n == name) ?? 0usize)
+}
+
+/// Whether the game of a client of protocol `client` has potion `id`.
+fn has_potion(id: i32, client: i32) -> bool {
+    let name = potion_name(id) else return true
+    let at = POTIONS.position(|p| p.0 == name) else return true
+    return client >= POTIONS[at].1
+}
+
+fn has_effect(id: i32, client: i32) -> bool {
+    return id < 0 or usize.wrap(id) >= EFFECTS.len() or client >= EFFECTS[usize.wrap(id)].1
+}
+
+/// Whether a client of protocol `client` can be shown a potion that its game lacks something of. The newest knows them all.
+pub fn may_lack(client: i32) -> bool { return client < 778 }
+
+/// What a stack of `item` with the `potion_contents` in `body`, in 26.4's form, gets for a client of protocol `client`, or none if its game
+/// knows all of it. `scale` is the stack's own `potion_duration_scale`.
+pub fn brew(body: own List<u8>, item: i32, scale: f32?, client: i32) -> Brew? ! Error {
+    let c = try read(body.copy())
+    let known = if let id = c.potion { has_potion(id, client) } else { client > COLORLESS or c.extra.is_empty() }
+    let lacks = c.extra.any(|e| not has_effect(e.id, client))
+    // Without a potion the bottle is pink there, whatever is in it.
+    let pale = c.potion == none and c.color == none and client < MIXES
+    if known and not lacks and not pale { return none }
+
+    var all: List<Effect> = []
+    if let id = c.potion {
+        let name = potion_name(id) ?? String()
+        for (its, _, effect, level, ticks) in POTIONS {
+            if its == name { all.push(Effect { id: effect, level: level, ticks: ticks, seen: true }) }
+        }
+    }
+    for e in c.extra { all.push(Effect { id: e.id, level: e.level, ticks: e.ticks, seen: e.seen }) }
+    let color = c.color ?? mixed(all)
+    let base = if known { c.potion } else { some(number_of(nearest(color))) }
+
+    var out = Writer.new()
+    out.present(base != none)
+    if let id = base { out.varint(id) }
+    out.present(true)
+    out.i32(color)
+    out.varint(i32.wrap(c.extra.len()))
+    var rest = Reader.new(body)
+    if try rest.present() { _ = try rest.varint() }
+    if try rest.present() { _ = try rest.i32() }
+    _ = try rest.varint()
+    rest.copy_rest_to(mut out)
+
+    let kind = match item {
+        SPLASH => "splash_potion",
+        LINGERING => "lingering_potion",
+        ARROW => "tipped_arrow",
+        _ => "potion",
+    }
+    var name: Tag? = none
+    if not known {
+        let which = c.called ?? (if let id = c.potion { plain(potion_name(id) ?? String()) } else { String("empty") })
+        name = some(compound([("translate", Tag.String("item.minecraft.{kind}.effect.{which}")), ("italic", Tag.Byte(0))]))
+    }
+    let usual: f32 = match item {
+        ARROW => 0.125,
+        LINGERING => 0.25,
+        _ => 1.0,
+    }
+    let lines: List<Tag>? = if known and not lacks { none } else { some(lines_of(all, f64(scale ?? usual), client)) }
+    return some(Brew { body: out, name: name, over: client >= OWN_NAME_FIRST, lines: lines, was: (c.potion ?? -1) + 1, colored: c.color == none })
+}
+
+/// The line of an ominous bottle whose omen is of `level`, for a client that lacks the bottle.
+pub fn omen(item: i32, level: i32, client: i32) -> Tag? {
+    if item != OMINOUS_BOTTLE or find("item.minecraft.ominous_bottle", client) == Known.Same { return none }
+    return some(line_of(Effect { id: BAD_OMEN, level: level, ticks: OMEN_LASTS, seen: true }, 1.0, client))
+}
+
+/// The potion a stack that comes back was: `body` with that and without the color it got.
+pub fn unbrewed(body: own List<u8>, was: i32, colored: bool) -> Writer ! Error {
+    var r = Reader.new(body)
+    var out = Writer.new()
+    if try r.present() { _ = try r.varint() }
+    let color = if try r.present() { some(try r.i32()) } else { none }
+    out.present(was > 0)
+    if was > 0 { out.varint(was - 1) }
+    out.present(color != none and not colored)
+    if let c = color {
+        if not colored { out.i32(c) }
+    }
+    r.copy_rest_to(mut out)
+    return out
+}
+
+// A long and a strong potion are called like the plain one.
+fn plain(name: String) -> String { return name.trim_prefix("long_").trim_prefix("strong_") }
+
+// The color of a bottle with `effects`, as the newest game mixes it: a stronger one counts for more.
+fn mixed(effects: List<Effect>) -> i32 {
+    var sum = (0, 0, 0)
+    var parts = 0
+    for e in effects {
+        if not e.seen or e.id < 0 or usize.wrap(e.id) >= EFFECTS.len() { continue }
+        let color = EFFECTS[usize.wrap(e.id)].2
+        let n = (e.level + 1).max(1).min(256)
+        sum = (sum.0 + n * (color >> 16), sum.1 + n * ((color >> 8) & 255), sum.2 + n * (color & 255))
+        parts += n
+    }
+    return if parts == 0 { WATER } else { (sum.0 / parts) << 16 | (sum.1 / parts) << 8 | sum.2 / parts }
+}
+
+// The potion of every game whose bottle looks most like `color`.
+fn nearest(color: i32) -> str {
+    var best = ("water", i32.MAX)
+    for (name, its) in BOTTLES {
+        let (r, g, b) = ((its >> 16) - ((color >> 16) & 255), ((its >> 8) & 255) - ((color >> 8) & 255), (its & 255) - (color & 255))
+        let far = r * r + g * g + b * b
+        if far < best.1 { best = (name, far) }
+    }
+    return best.0
+}
+
+fn word(key: own String) -> Tag { return compound([("translate", Tag.String(key))]) }
+
+fn sentence(key: own String, with: own List<Tag>) -> Tag { return compound([("translate", Tag.String(key)), ("with", Tag.List(with))]) }
+
+fn text(words: own String) -> Tag { return compound([("text", Tag.String(words))]) }
+
+// A line in `color`, and not slanted like other lore.
+fn line(color: str, what: Tag) -> Tag {
+    return compound([("text", said("")), ("color", said(color)), ("italic", Tag.Byte(0)), ("extra", Tag.List([what.copy()]))])
+}
+
+// How long `ticks` are, as the client's own game writes it.
+fn clock(ticks: i32, client: i32) -> String {
+    let all = ticks / 20
+    let seconds = two(all % 60)
+    if all >= 3600 and client >= TWO_DIGITS { return "{two(all / 3600)}:{two(all / 60 % 60)}:{seconds}" }
+    return if client >= TWO_DIGITS { "{two(all / 60)}:{seconds}" } else { "{all / 60}:{seconds}" }
+}
+
+fn two(n: i32) -> String { return if n < 10 { "0{n}" } else { "{n}" } }
+
+fn line_of(e: Effect, scale: f64, client: i32) -> Tag {
+    let (id, _, _, red) = EFFECTS[usize.wrap(e.id)]
+    var what = word("effect.minecraft.{id}")
+    if e.level > 0 {
+        // The game has words for six levels, and shows the key of a word for more.
+        let level = if e.level < 6 { word("potion.potency.{e.level}") } else { text("{e.level + 1}") }
+        what = sentence(String("potion.withAmplifier"), [what, level])
+    }
+    if e.ticks == FOREVER { what = sentence(String("potion.withDuration"), [what, word(String("effect.duration.infinite"))]) }
+    if e.ticks > 20 { what = sentence(String("potion.withDuration"), [what, text(clock(i32.saturate((f64(e.ticks) * scale).floor()), client))]) }
+    return line(if red { "red" } else { "blue" }, what)
+}
+
+fn lines_of(effects: List<Effect>, scale: f64, client: i32) -> List<Tag> {
+    var out = List<Tag>()
+    var changes = List<Tag>()
+    for e in effects {
+        if e.id < 0 or usize.wrap(e.id) >= EFFECTS.len() { continue }
+        out.push(line_of(e, scale, client))
+        for (effect, attribute, much, percent) in CHANGES {
+            if effect != e.id or find("attribute.name.{attribute}", client) == Known.Lost { continue }
+            let sum = much * (e.level + 1)
+            let sign = if sum < 0 { "take" } else { "plus" }
+            let key = "attribute.modifier.{sign}.{if percent { 2 } else { 0 }}"
+            changes.push(line(if sum < 0 { "red" } else { "blue" }, sentence(key, [text("{sum.abs()}"), word("attribute.name.{attribute}")])))
+        }
+    }
+    if out.is_empty() { return [line("gray", word(String("effect.none")))] }
+    if not changes.is_empty() {
+        out.push(text(String()))
+        out.push(line("dark_purple", word(String("potion.whenDrank"))))
+        for change in changes { out.push(change.copy()) }
+    }
+    return out
+}
