@@ -54,6 +54,14 @@ hears of this teleport or its answer. 1.8 answers nothing, so its next position 
 
 A move takes as much as a teleport to another place does: every chunk goes out once more. Refract doesn't keep them, so there is nothing to pay for a player whose window stands.
 
+The dearest call of a move, with 10 chunks of hills around the player and 400 cows, boats and minecarts in sight, on GitHub's machines (`slowest.js --ms`, run 51582850588, twice):
+
+| 1.8.9 | 1.12.2 | 1.13.2 | 1.14.4 | 1.16.5 |
+|---|---|---|---|---|
+| 3.0 and 3.2 ms | 1.5 and 1.6 ms | 1.4 ms | 0.8 and 0.9 ms | 0.5 ms |
+
+Joining takes 4 ms in one call there, and Calcite ends a connection at 20.
+
 ## What was seen
 
 *Measured* on 24 December 2026 in Mojang's own games on GitHub's machines, which have no graphics card. The slow line is 100 ms late each way and carries 10 Mbit/s to the game. 10 chunks of land around the player.

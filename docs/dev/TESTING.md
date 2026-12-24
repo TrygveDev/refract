@@ -1572,7 +1572,7 @@ node tests/harness/bin/slowest.js build/xlate --all 1.8.9   # every case of one 
 node tests/harness/bin/slowest.js build/xlate --ms 1.8.9    # in milliseconds, on a machine with nothing else to do
 ```
 
-Milliseconds worth writing down come from GitHub's machines:
+Milliseconds worth writing down come from GitHub's machines. They are slower than the one the limits were set on, so `TOO SLOW` only fails the tool when it counts turns:
 
 ```sh
 gh workflow run real-client.yml --ref <branch> -f versions=none -f control=false -f bots='slowest.js --ms --all 1.8.9 1.12.2 1.16.5'

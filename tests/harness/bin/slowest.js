@@ -209,4 +209,5 @@ for (const [protocol, each] of visits) {
   over++
   console.error(`  TOO SLOW ${gameVersionOf(protocol)}: a tick of a sprint through a town of newer blocks takes ${show(each)}, and the limit is ${SPRINT}k turns`)
 }
-if (over) process.exitCode = 1
+// Turns are the same everywhere, but how long they take is up to the machine.
+if (over && !ms) process.exitCode = 1
