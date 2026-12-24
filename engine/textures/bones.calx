@@ -12,6 +12,7 @@ module textures.bones
 import std.java.math.{acos, asin, atan2, cos, sin}
 import textures.cutout.{SIDES, list}
 import textures.shapes.{Cube, Part, Pose, Shape}
+import textures.walks.{Animation, POINTS, Walk}
 import wire.{Reader, WireError, Writer}
 
 pub struct Vec {
@@ -193,9 +194,65 @@ pub fn bones(shape: Shape, names: List<String>, without: List<String>, picture: 
     return out
 }
 
-/// The sheet of a mob: where its parts are joined, for whoever shows them. 1 byte how many bones, and for each: 1 byte the bone it hangs on, 1 byte how it
-/// moves, and nine f32: where its joint is, how it is turned, how much larger it is shown, and how far it reaches down and up.
-pub fn sheet_of(made: List<(Bone, List<u8>)>) -> List<u8> {
+// What `part` hangs on, as far as the bone that is in: how it is turned there, and how much larger it is in all.
+fn hung(shape: Shape, part: usize, names: List<String>) -> (Turn, f64) {
+    var (turn, scale, within) = (Turn { rows: NO_TURN }, 1.0f64, true)
+    var at = part
+    while at != 0 {
+        at = shape.parts[at].on
+        let here = placed(shape.parts[at])
+        scale *= here.scale
+        if names.contains(shape.parts[at].name) { within = false }
+        if within { turn = times(here.turn, turn) }
+    }
+    return (turn, scale)
+}
+
+/// How the bones `names` move while the mob walks, by its animation. `pace` is what its model says of it (`walks.pace`). Every part that moves has to be a bone, or one
+/// of those in `without`.
+pub fn walk_of(shape: Shape, names: List<String>, without: List<String>, walk: Animation, pace: (f32, f32)) -> Walk ! String {
+    for t in walk.tracks { if not names.contains(t.part) and not without.contains(t.part) { fail "{t.part} moves while the mob walks, and is no bone" } }
+    var out = Walk { round: f64(walk.length) * 20.0 / f64(pace.0), gain: f64(pace.1), bones: [[]] }
+    for name in names {
+        var points = List<[f64; 6]>()
+        let tracks = walk.tracks.filter(|t| t.part == name)
+        let (turn, scale) = hung(shape, shape.parts.position(|p| p.name == name) ?? 0, names)
+        for i in 0usize..(if tracks.is_empty() { 0 } else { POINTS }) {
+            var p = [0.0f64; 6]
+            for t in tracks {
+                let v = t.value(walk.length * f32.nearest(i) / f32.nearest(POINTS))
+                match t.what {
+                    Turn => {
+                        p[0] += f64(v[0])
+                        p[1] -= f64(v[1])
+                        p[2] -= f64(v[2])
+                    },
+                    Shift => {
+                        let by = turned(turn, Vec { x: f64(v[0]), y: f64(v[1]), z: f64(v[2]) })
+                        p[3] += by.x * scale / 16.0
+                        p[4] -= by.y * scale / 16.0
+                        p[5] -= by.z * scale / 16.0
+                    },
+                    Scale => fail "{name} grows while the mob walks",
+                }
+            }
+            points.push(p)
+        }
+        out.bones.push(points)
+    }
+    return out
+}
+
+/// What is known of a shape besides its models.
+pub struct Sheet {
+    pub bones: List<Bone>
+    pub walk: Walk = Walk {}
+}
+
+/// The sheet of a mob: where its parts are joined, for whoever shows them, and how it walks. 1 byte how many bones, and for each: 1 byte the bone it hangs on, 1 byte how it
+/// moves, and nine f32: where its joint is, how it is turned, how much larger it is shown, and how far it reaches down and up. Behind them the walk: f32 how long a round
+/// is, or 0 and nothing more, f32 how strong, and for each bone 1 byte how many points, and six i16 for each.
+pub fn sheet_of(made: List<(Bone, List<u8>)>, walk: Walk) -> List<u8> {
     var w = Writer.new()
     w.u8(u8.wrap(made.len()))
     for (b, _) in made {
@@ -203,11 +260,12 @@ pub fn sheet_of(made: List<(Bone, List<u8>)>) -> List<u8> {
         w.u8(u8.wrap(roles().position(|r| r == b.role)!))
         for n in [b.at.x, b.at.y, b.at.z, b.turn[0], b.turn[1], b.turn[2], b.scale, b.low, b.high] { w.f32(f32.nearest(n)) }
     }
+    walk.write(mut w)
     return w.into_bytes()
 }
 
-/// The bones of a sheet.
-pub fn read_sheet(bytes: own List<u8>) -> List<Bone> ! WireError {
+/// Reads what `sheet_of` wrote.
+pub fn read_sheet(bytes: own List<u8>) -> Sheet ! WireError {
     var r = Reader.new(bytes)
     var out = List<Bone>()
     for _ in 0usize..usize(try r.u8()) {
@@ -219,7 +277,8 @@ pub fn read_sheet(bytes: own List<u8>) -> List<Bone> ! WireError {
         for i in 0usize..9 { n[i] = f64(try r.f32()) }
         out.push(Bone { on: on, role: roles()[role], at: Vec { x: n[0], y: n[1], z: n[2] }, turn: [n[3], n[4], n[5]], scale: n[6], low: n[7], high: n[8] })
     }
-    return out
+    let walk = try Walk.read(mut r, out.len())
+    return Sheet { bones: out, walk: walk }
 }
 
 fn corner_of(b: Cube, corner: usize) -> Vec {

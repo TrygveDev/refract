@@ -202,6 +202,10 @@ impl Class {
         return self.methods.position(|m| m.name == name and (descriptor == "" or m.descriptor == descriptor))
     }
 
+    /// How many methods it has, and what one is called.
+    pub fn count(self) -> usize { return self.methods.len() }
+    pub fn method_name(self, method: usize) -> String { return self.methods[method].name.copy() }
+
     pub fn descriptor(self, method: usize) -> String {
         return self.methods[method].descriptor.copy()
     }
