@@ -7,6 +7,7 @@ import { glide, lookVector } from '../lib/evening/glide.js'
 import { fly, open, roam } from '../lib/evening/land.js'
 import { EveningPlayer, homeOf, numbers } from '../lib/evening/player.js'
 import { callerMoves } from '../lib/survival/driver-mineflayer.js'
+import { callersIn } from '../lib/evening/measure.js'
 import { averages, joinsOf, orderOf } from '../lib/evening/pair.js'
 import { growing, readMspt, readProfile, readThreads, readTicks, summarize, told, wrong } from '../lib/evening/summary.js'
 import { byName, recordIn } from '../lib/evening/weigh.js'
@@ -262,4 +263,21 @@ test('the time of an evening by the kind of packet, the dearest first', () => {
     { name: 'chunk', count: 2, whole: 0, micros: 5, turns: 150 },
     { name: 'move', count: 1, whole: 1, micros: 1, turns: 0 }
   ])
+})
+
+test('who had libc copy, and how long a function and all it called took', () => {
+  const text = `    7f01 __memmove (/usr/lib/x86_64-linux-gnu/libc.so.6)
+    5501 bytes_of+0x10 (/calcite)
+    5502 send+0x20 (/calcite)
+    5503 tick+0x1 (/calcite)
+    5504 main+0x1 (/calcite)
+
+    5505 step+0x1 (/refract/linux-x64.so)
+    5502 send+0x24 (/calcite)
+`
+  const said = callersIn(text)
+  assert.match(said, /^2 looks/)
+  assert.match(said, /100\.00 % {2}send\n/)
+  assert.match(said, / 50\.00 % {2}tick\n/)
+  assert.match(said, /In libc for:\n 50\.00 % {2}bytes_of < send < tick\n$/)
 })
