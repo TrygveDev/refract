@@ -1,0 +1,146 @@
+/// Says each kind of lost packet once in the server's log, whoever lost it first.
+///
+/// A connection knows its own faults and nothing of the others', so it tells the global part of each new kind
+/// it meets, as `unsigned` does, and that one logs those no other connection has met. What it logged is kept
+/// until the server stops. How many packets a player lost is said as they leave (`debug.quiet_summary`), and
+/// debug mode says every fault of every player by itself.
+module lost
+
+import calcite.{GlobalCtx, LOG_LEVEL_WARN, MESSAGE_TARGET_GLOBAL, NetCtx}
+import debug.{client_label}
+import kept.{keep_as, kept_as}
+import refract.diag.{clip, loss_name}
+import refract.pipeline.{Problem, ProblemKind, loss_of}
+import refract.state.{Bound, State, bound_name, state_name}
+import refract.wire.{Reader, Writer}
+
+/// The message of a connection that lost a packet in a way it hadn't yet.
+pub const LOST: u64 = 13
+
+const NAME: str = "lost packets"
+
+/// So many kinds a connection tells of, and so many the log gets in all. One mistake can have a kind for each version
+/// that is on. Past them the players' own lines go on.
+const EACH: usize = 16
+const MOST: usize = 64
+
+/// What a connection told of already.
+pub struct Told {
+    kinds: List<String> = []
+}
+
+impl Told {
+    /// The kinds among `problems` that this connection hasn't met, each with its line for the log.
+    fn new_among(mut self, problems: List<Problem>, player: String, client: i32) -> List<(String, String)> {
+        var out = List<(String, String)>()
+        for p in problems {
+            if self.kinds.len() >= EACH { return out }
+            let kind = kind_of(p)
+            if self.kinds.contains(kind) { continue }
+            self.kinds.push(kind.copy())
+            out.push((kind, line_of(p, player, client)))
+        }
+        return out
+    }
+}
+
+// What two lost packets have in common that go back to one cause. The message isn't in it: it may have a number of its
+// own for each block or entity.
+fn kind_of(p: Problem) -> String {
+    return "{loss_name(loss_of(p.kind))} {p.step} {state_name(p.state)} {bound_name(p.bound)} {p.name} {p.protocol} {p.id}"
+}
+
+fn line_of(p: Problem, player: String, client: i32) -> String {
+    let name = if p.name.is_empty() { "packet {p.id}" } else { p.name.copy() }
+    let at = if p.step.is_empty() { String() } else { " in {p.step}" }
+    return "Translation error{at} for {name} on {p.protocol}: {clip(p.message)} (first for {player}, {client_label(client)})"
+}
+
+/// Tells the global part of what is new among `problems`. Where it can't be told, the line is logged at once.
+pub fn tell(net: NetCtx, told: mut Told, problems: List<Problem>, player: String, client: i32) {
+    for (kind, line) in told.new_among(problems, player, client) {
+        var w = Writer.new()
+        w.string(kind, 1000)
+        w.string(line, 1000)
+        if w.problem() == none and sent(net, w.into_bytes()) { continue }
+        if let err(_) = net.log(LOG_LEVEL_WARN, line) { return }
+    }
+}
+
+fn sent(net: NetCtx, body: List<u8>) -> bool {
+    if let err(_) = net.message_send(MESSAGE_TARGET_GLOBAL, 0, u32.wrap(LOST), body, 0) { return false }
+    return true
+}
+
+/// A connection's message arrived.
+pub fn heard(g: GlobalCtx) {
+    let ok(body) = g.invocation_input() else return
+    var r = Reader.new(body)
+    let ok(kind) = r.string(1000) else return
+    let ok(line) = r.string(1000) else return
+    var all = String.from_utf8(kept_as(g, String(NAME)) ?? []) ?? String()
+    let say = added(mut all, kind) else return
+    // Where Refract may remember nothing, each connection's own are logged.
+    _ = keep_as(g, String(NAME), all.to_bytes())
+    if let err(_) = g.log(LOG_LEVEL_WARN, line) { return }
+    if say == Added.Last {
+        if let err(_) = g.log(LOG_LEVEL_WARN, "Packets were lost in {MOST} ways since the server started. More aren't said here. Set debug = true in plugins/refract/config.toml to see all of a player's") { return }
+    }
+}
+
+enum Added {
+    New
+    /// There is no room for another.
+    Last
+}
+
+// Puts `kind` among `all`, one on each line. None when it is there already or there is no room for it.
+fn added(all: mut String, kind: String) -> Added? {
+    var count = 0usize
+    for line in all.split("\n") {
+        if line == kind { return none }
+        if not line.is_empty() { count += 1 }
+    }
+    if count >= MOST { return none }
+    if count > 0 { all.push('\n') }
+    all.push_str(kind)
+    return some(if count + 1 == MOST { Added.Last } else { Added.New })
+}
+
+@test
+fn a_connection_tells_of_each_kind_once() {
+    let bad = Problem { kind: ProblemKind.HandlerFailed, step: String("s047_107"), protocol: 107, state: State.Play, bound: Bound.Clientbound, id: 0x16, name: String("set_slot"), message: String("bad slot 7") }
+    var told = Told {}
+    let first = told.new_among([bad.copy(), bad.copy()], String("Alex"), 47)
+    assert(first.len() == 1)
+    assert(first[0].1 == "Translation error in s047_107 for set_slot on 107: bad slot 7 (first for Alex, 1.8.9 (protocol 47))", first[0].1)
+    // Another number in the message is the same fault, and another packet isn't.
+    var again = bad.copy()
+    again.message = "bad slot 8"
+    assert(told.new_among([again], String("Alex"), 47).is_empty())
+    var other = bad.copy()
+    other.kind = ProblemKind.UnknownPacket
+    other.step = String()
+    other.name = String()
+    other.id = 0x70
+    let second = told.new_among([other], String("Alex"), 47)
+    assert(second.len() == 1 and second[0].1.starts_with("Translation error for packet 112 on 107: "), second[0].1)
+    // One that fails in ever new ways stops telling, and holds no more.
+    for id in 0..100 {
+        var one = bad.copy()
+        one.id = 200 + id
+        _ = told.new_among([one], String("Alex"), 47)
+    }
+    assert(told.kinds.len() == EACH)
+}
+
+@test
+fn the_log_gets_each_kind_once_whoever_lost_it() {
+    var all = String()
+    assert(added(mut all, String("a b")) == some(Added.New) and added(mut all, String("a")) == some(Added.New))
+    assert(added(mut all, String("a b")) == none and added(mut all, String("a")) == none)
+    for n in 2..i32.wrap(MOST) - 1 { assert(added(mut all, "kind {n}") == some(Added.New)) }
+    assert(added(mut all, String("the last")) == some(Added.Last))
+    assert(added(mut all, String("one more")) == none and added(mut all, String("the last")) == none)
+    assert(all.split("\n").len() == MOST)
+}
