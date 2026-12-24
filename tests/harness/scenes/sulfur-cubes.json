@@ -17,7 +17,7 @@
     { "command": "summon sulfur_cube 1.8 -60 3.2 {NoAI:1b,Silent:1b,Size:0,Age:-24000,Rotation:[150f,0f],equipment:{body:{id:\"minecraft:tnt\"}}}" },
     { "wait": 2500 },
     { "shot": "three sulfur cubes, two of them with a block inside, and two small ones" },
-    { "command": "item replace entity @e[tag=first,limit=1] armor.body with minecraft:melon" },
+    { "command": "data merge entity @e[tag=first,limit=1] {equipment:{body:{id:\"minecraft:melon\"}}}" },
     { "command": "data merge entity @e[tag=third,limit=1] {CustomName:\"Goo\",CustomNameVisible:1b}" },
     { "wait": 1200 },
     { "shot": "the first has swallowed a melon, and the third has a name" },
