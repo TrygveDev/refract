@@ -91,6 +91,8 @@ pub enum Effect {
     Resend
     /// Have it send the client one chunk once more (`Ctx.resend_chunk`).
     ResendChunk(i32, i32)
+    /// Have the host send the client the light of some sections of a chunk once more (`Ctx.resend_light`).
+    ResendLight { x: i32, z: i32, low: i32, high: i32 }
     /// Tell the host that the server wants chat signed and this client can't (`Ctx.chat_refused`).
     ChatRefused
     /// A registry entry was shown as another (`Ctx.substituted`). Only asked for while the

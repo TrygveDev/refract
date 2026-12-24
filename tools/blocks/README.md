@@ -12,6 +12,7 @@ node tools/blocks/table.mjs build/xlate <folder> --only 'lower for the client' -
 node tools/blocks/digging.mjs build/xlate <folder>/servers <folder>  # engine/gen/digging.*, or with --check whether they are up to date
 node tools/blocks/shapes.mjs <folder>             # shapes.bin, from which docs/BLOCKS.md is counted
 node tools/blocks/obstacles.mjs                   # engine/gen/obstacles.calx, from shapes.bin
+node tools/blocks/lights.mjs                      # engine/gen/lights.calx, from lights.bin: what older games take to give another light
 node tools/blocks/picks.mjs                       # engine/gen/picks.calx, from shapes.bin and the names of 26.4
 node tools/blocks/numbers.mjs                     # engine/gen/numbers.calx, from data/supplement: what newer weapons and armor say of themselves
 node tools/blocks/solid.mjs                       # engine/gen/solid.calx, from the same: what nobody can see past
@@ -41,6 +42,8 @@ The folder has to lie outside the repository. The first two need Java 25 and fet
 Mojang's. With it [BLOCKS](../../docs/BLOCKS.md) and the [table of all versions](../../docs/COMPATIBILITY.md) are counted anywhere in a second, by
 `node tests/harness/bin/compatibility.js`. Its count was compared with the one through the real chain for 30 versions on 22 December 2026: the same blocks
 on each, but for the six infested stones, which the engine sends as plain stone to the versions that need it. Make it again for a new version of the game, or a new fact.
+
+`lights.bin` is the same for how much light each state gives, from 1.14.4 on. `node tools/blocks/lights.mjs <folder>` makes it again for a new version of the game, and the table with it.
 
 ## The colors
 

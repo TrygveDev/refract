@@ -416,6 +416,9 @@ fn relay(net: NetCtx, t: mut Translator, out: mut Output, dbg: mut Debug, told: 
         // It can't fail for a chunk that something just changed in. If it does, that has to be found.
         if let err(e) = net.connection_resend_chunk(CURRENT, x, z) { say(net, LOG_LEVEL_WARN, "{player}: chunk {x}, {z} wasn't sent again ({e.code}), and lacks what has changed in it") }
     }
+    for (x, z, low, high) in out.lights {
+        if let err(e) = net.connection_resend_light(CURRENT, x, z, low, high) { say(net, LOG_LEVEL_WARN, "{player}: the light of chunk {x}, {z} wasn't sent again ({e.code})") }
+    }
     if out.sheets { sheets.ask(net, CURRENT) }
     if out.wakes { wakes.ask(net, CURRENT) }
     return problems

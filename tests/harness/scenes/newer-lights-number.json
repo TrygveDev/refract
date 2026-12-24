@@ -1,0 +1,34 @@
+{
+  "view": 6,
+  "commands": [
+    "gamerule spawn_mobs false",
+    "gamerule advance_time false",
+    "time set 18000",
+    "weather clear"
+  ],
+  "steps": [
+    { "stand": [22.5, 0, 23.5], "look": [22.5, 0, 20.5] },
+    { "key": "F3" },
+    { "wait": 4000 },
+    { "command": "setblock 22 -60 22 minecraft:candle[lit=true]" },
+    { "wait": 300 },
+    { "shot": "one candle at once" },
+    { "wait": 3000 },
+    { "shot": "one candle, light 2" },
+    { "command": "setblock 22 -60 22 minecraft:candle[lit=true,candles=2]" },
+    { "wait": 4000 },
+    { "shot": "two candles, light 5" },
+    { "stand": [102.5, 0, 23.5], "look": [22.5, 0, 22.5] },
+    { "wait": 4000 },
+    { "stand": [22.5, 0, 23.5], "look": [22.5, 0, 20.5] },
+    { "wait": 5000 },
+    { "shot": "two candles again, light 5" },
+    { "command": "setblock 22 -60 22 minecraft:campfire[lit=true]" },
+    { "wait": 6000 },
+    { "shot": "a campfire, light 14" },
+    { "command": "setblock 22 -60 22 minecraft:sea_pickle[waterlogged=false]" },
+    { "command": "setblock 22 -60 22 minecraft:glow_lichen[down=true]" },
+    { "wait": 7000 },
+    { "shot": "glow lichen, light 6" }
+  ]
+}

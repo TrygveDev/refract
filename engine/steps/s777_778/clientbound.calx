@@ -15,6 +15,7 @@ import steps.s777_778.items.{SetOf}
 import steps.s777_778.looks.{send_alike}
 import steps.s777_778.maps.{FALLING_BLOCK, MENU_JUKEBOX, Maps, PLAYER_778, SILENT_777, is_fire, poi}
 import steps.s777_778.laid.{Coated}
+import steps.s777_778.lights.{Glow}
 import steps.s777_778.obstacles.{Found, set_in}
 import steps.s777_778.packs.{joined}
 import steps.s777_778.shelved.{SHELF}
@@ -368,14 +369,34 @@ impl Handler<Store> for BlockChange {
         ctx.store.obstacles.set(at, state)
         ctx.store.coats.set(at, state)
         ctx.store.shelves.set(at, state)
+        var glow = Glow {}
+        ctx.store.lights.set(mut glow, at, state)
         if ctx.store.changed(at, is_fire(state)) {
             fire_out(mut ctx, at)
         }
         // What the client gets may lie under a coat, which shows by now.
         try lay(mut ctx)
+        shine(mut ctx, glow)
         ctx.w.position(at, ctx.to)
         ctx.w.varint(ctx.store.coats.under(at, state) ?? (try ctx.store.down.maps.state(state)))
         try lay_out(mut ctx)
+    }
+}
+
+// Gives the client the server's light around the blocks in `glow`.
+fn shine(ctx: mut Ctx<Store>, glow: Glow) {
+    let (parts, chunks) = ctx.store.lights.shine(glow, ctx.now())
+    for p in parts { ctx.resend_light(p.x, p.z, p.low, p.high) }
+    for (x, z) in chunks { ctx.resend_chunk(x, z) }
+}
+
+/// `update_time`, only watched, as it comes every second: chunks that wait to be sent for their light (`lights`).
+pub struct Second {}
+
+impl Handler<Store> for Second {
+    fn run(ctx: mut Ctx<Store>) ! Error {
+        for (x, z) in ctx.store.lights.rest(ctx.now()) { ctx.resend_chunk(x, z) }
+        ctx.r.copy_rest_to(mut ctx.w)
     }
 }
 
@@ -429,6 +450,7 @@ impl Handler<Store> for MultiBlockChange {
         var obstacles = ctx.store.obstacles.take(x, z)
         var changes = List<(Position, i64)>()
         changes.reserve(n)
+        var glow = Glow {}
         for _ in 0usize..n {
             let record = try ctx.r.varlong()
             let state = i32.wrap(record >> 12)
@@ -438,6 +460,7 @@ impl Handler<Store> for MultiBlockChange {
             if shape >= 0 or not obstacles.is_empty() { set_in(mut obstacles, y, within, shape) }
             ctx.store.coats.set(at, state)
             ctx.store.shelves.set(at, state)
+            ctx.store.lights.set(mut glow, at, state)
             if ctx.store.changed(at, is_fire(state)) {
                 fire_out(mut ctx, at)
             }
@@ -445,6 +468,7 @@ impl Handler<Store> for MultiBlockChange {
         }
         ctx.store.obstacles.load(x, z, obstacles)
         try lay(mut ctx)
+        shine(mut ctx, glow)
         for (at, record) in changes {
             let state = i32.wrap(record >> 12)
             ctx.w.varlong((i64(ctx.store.coats.under(at, state) ?? (try ctx.store.down.maps.state(state))) << 12) | (record & 0xFFF))
@@ -475,11 +499,21 @@ impl Handler<Store> for Chunk {
         }
         let size = try ctx.r.count(MAX_LIST * 8usize)
         let after = try ctx.r.narrow(size)
+        var again = List<(i32, i32, i32)>()
+        if ctx.store.coats.lies_in(x, z) {
+            // What it brings under coats goes by all that is in it.
+            let start = ctx.r.mark()
+            var nothing = Writer.new()
+            let (_, _, found) = try sections(ctx.store.down.maps.ids, ctx.words.client, ctx.store.coats.coats, mut ctx.r, mut nothing)
+            ctx.r.seek(start)
+            again = load_again(mut ctx.store, x, z, found)
+        }
         let part = ctx.w.measure(size)
-        let (fires, obstacles, coated) = try sections(ctx.store.down.maps.ids, ctx.words.client, ctx.store.coats.coats, mut ctx.r, mut ctx.w)
+        let (fires, obstacles, coated) = try sections(ctx.store.down.maps.ids, ctx.words.client, ctx.store.coats.coats, mut ctx.r, mut ctx.w, again)
         ctx.w.measured(part)
         ctx.r.widen(after)
-        remember(mut ctx.store, x, z, fires, obstacles, coated)
+        remember(mut ctx.store, x, z, fires, obstacles)
+        if again.is_empty() { _ = load_again(mut ctx.store, x, z, coated) }
         let entities = try ctx.r.count(MAX_LIST)
         ctx.w.varint(i32.wrap(entities))
         let shelves = try copy_entities(entities, x, z, ctx.store.shelves.wants(), mut ctx.r, mut ctx.w, mut ctx.words)
@@ -489,11 +523,10 @@ impl Handler<Store> for Chunk {
 }
 
 // Remembers what is in the chunk at `x` and `z`, whose sections are numbered from the bottom one, which is 0.
-fn remember(store: mut Store, x: i32, z: i32, fires: own List<Burning>, obstacles: own List<Found>, coated: own List<Coated>) {
+fn remember(store: mut Store, x: i32, z: i32, fires: own List<Burning>, obstacles: own List<Found>) {
     let bottom = store.min_y() else {
         store.fires.unload(x, z)
         store.obstacles.unload(x, z)
-        store.coats.unload(x, z)
         return
     }
     for i in 0usize..fires.len() {
@@ -504,10 +537,16 @@ fn remember(store: mut Store, x: i32, z: i32, fires: own List<Burning>, obstacle
         obstacles[i].section += bottom >> 4
     }
     store.obstacles.load(x, z, obstacles)
-    for i in 0usize..coated.len() {
-        coated[i].section += bottom >> 4
+}
+
+// The same for the blocks with a coat. Gives in which sections a block state has to go as something else, and as what (`Laid.load_again`).
+fn load_again(store: mut Store, x: i32, z: i32, coated: own List<Coated>) -> List<(i32, i32, i32)> {
+    let bottom = store.min_y() else {
+        store.coats.unload(x, z)
+        return []
     }
-    store.coats.load(x, z, coated)
+    for i in 0usize..coated.len() { coated[i].section += bottom >> 4 }
+    return store.coats.load_again(x, z, coated).map(|a| (a.0 - (bottom >> 4), a.1, a.2))
 }
 
 // The `n` block entities of the chunk at `x` and `z`: packed x and z, y, type and data. Gives its shelves with what is on them, if `wanted`.
@@ -556,7 +595,14 @@ impl Through<Store> for Chunk {
     fn pass(store: mut Store, column: mut Column, words: mut Words) -> bool ! Error {
         let packet = column.r.mark()
         let (fires, obstacles, coated) = (try open(words.client, store.coats.coats, mut column)) else return false
+        // The palettes still have 26.4's states.
+        var under = List<(usize, i32)>()
+        for (section, state, other) in load_again(mut store, column.x, column.z, coated) {
+            let s = column.sections[usize.wrap(section)]
+            for i in s.from..s.to { if column.states[i] == state { under.push((i, other)) } }
+        }
         if not column.map_states(store.down.maps.ids.maps.value.states) { return false }
+        for (i, state) in under { column.states[i] = state }
         let entities = try column.r.count(MAX_LIST)
         var shelves = List<(Position, Tag)>()
         if entities > 0 {
@@ -566,7 +612,7 @@ impl Through<Store> for Chunk {
             column.entities = Reader.new(w.into_bytes())
         }
         column.light = column.r.mark()
-        remember(mut store, column.x, column.z, fires, obstacles, coated)
+        remember(mut store, column.x, column.z, fires, obstacles)
         try stock(mut store, column.x, column.z, shelves, packet, mut column.r)
         return true
     }

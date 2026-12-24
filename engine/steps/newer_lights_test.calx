@@ -1,0 +1,106 @@
+/// A block the client takes to give another light than it does brings the server's light around it with it (`s777_778.lights`).
+module steps.newer_lights_test
+
+import gen.packets.{packet_names}
+import gen.versions.{protocols}
+import pipeline.{Atlas, Mode, Output, Translator}
+import state.{Bound, State}
+import steps.all.{step_between}
+import wire.{Position, Writer}
+
+const SERVER: i32 = 779
+
+// In 26.4: a candle that burns, alone and dry, an exposed copper bulb that shines, cave vines with berries, and a lightning rod.
+const CANDLE: i32 = 27283
+const BULB: i32 = 34975
+const BERRIES: i32 = 35723
+const ROD: i32 = 35450
+const STONE: i32 = 1
+
+/// What the host is asked for after a packet.
+struct Asked {
+    lights: List<(i32, i32, i32, i32)>
+    chunks: List<(i32, i32)>
+}
+
+fn translator(client: i32) -> Translator {
+    var atlas = Atlas.new(protocols(), packet_names, step_between)
+    var t = Translator.new(mut atlas, client, SERVER, Mode.Strict)!
+    t.set_state(State.Play)
+    return t
+}
+
+fn told(t: mut Translator, client: i32, packet: str, body: own Writer) -> Asked {
+    let id = packet_names(SERVER, State.Play, Bound.Clientbound).position(|p| p == packet)!
+    var out = Output.new()
+    _ = t.clientbound(i32.wrap(id), body.into_bytes(), mut out)
+    for p in out.problems { panic("{client}: {packet}: {p.message}") }
+    return Asked { lights: out.lights.copy(), chunks: out.chunks.copy() }
+}
+
+fn put(t: mut Translator, client: i32, x: i32, z: i32, state: i32) -> Asked {
+    var w = Writer.new()
+    w.position(Position { x: x, y: 70, z: z }, SERVER)
+    w.varint(state)
+    return told(mut t, client, "block_change", w)
+}
+
+fn second(t: mut Translator, client: i32) -> Asked {
+    var w = Writer.new()
+    w.i64(20)
+    w.raw([1, 0, 20])
+    w.f32(0.0)
+    w.f32(1.0)
+    return told(mut t, client, "update_time", w)
+}
+
+@test
+fn a_candle_brings_its_light_from_1_14_to_1_16_5() {
+    for client in protocols() {
+        if client < 477 or client >= 778 { continue }
+        var t = translator(client)
+        let old = client <= 754
+        let one = put(mut t, client, 8, 8, CANDLE)
+        // In the middle of a chunk, 13 blocks around: it comes to the four beside that, and up and down.
+        assert(one.chunks.is_empty() and one.lights.len() == (if old { 5usize } else { 0usize }), "{client}: {one.lights.len()}")
+        if old { assert(one.lights.contains((0, 0, 3, 5)) and one.lights.contains((1, 0, 4, 4)), "{client}: {one.lights}") }
+        let bulb = put(mut t, client, 8, 8, BULB)
+        assert(bulb.lights.is_empty() == (client > 764), "{client}: {bulb.lights.len()}")
+        assert(put(mut t, client, 8, 8, STONE).lights.is_empty(), "{client}")
+        assert(second(mut t, client).lights.is_empty())
+    }
+}
+
+@test
+fn many_in_a_section_bring_it_once() {
+    for client in [477, 754] {
+        var t = translator(client)
+        var w = Writer.new()
+        // The section 0, 4, 0, and in it a floor of candles.
+        w.i64(4)
+        w.varint(256)
+        for i in 0..256 { w.varlong((i64(CANDLE) << 12) | i64(i << 4)) }
+        let all = told(mut t, client, "multi_block_change", w)
+        assert(all.chunks.is_empty() and all.lights.len() == 9usize and all.lights.contains((0, 0, 3, 4)), "{client}: {all.lights}")
+    }
+}
+
+@test
+fn up_to_1_13_2_the_chunks_come_anew_once_a_second() {
+    for client in [47, 110, 340, 404] {
+        var t = translator(client)
+        t.clock(100)
+        let first = put(mut t, client, 8, 8, BERRIES)
+        assert(first.lights.is_empty() and first.chunks.len() == 5usize and first.chunks.contains((0, 0)), "{client}: {first.chunks.len()}")
+        for i in 0..8 { assert(put(mut t, client, i, 0, BERRIES).chunks.is_empty(), "{client}") }
+        assert(second(mut t, client).chunks.is_empty(), "{client}")
+        t.clock(121)
+        let late = second(mut t, client)
+        assert(late.chunks.contains((0, 0)) and late.chunks.contains((0, -1)) and late.lights.is_empty(), "{client}: {late.chunks.len()}")
+        t.clock(161)
+        assert(second(mut t, client).chunks.is_empty(), "{client}")
+        // A rod shines for them whatever they are told.
+        t.clock(500)
+        assert(put(mut t, client, 8, 8, ROD).chunks.is_empty(), "{client}")
+    }
+}

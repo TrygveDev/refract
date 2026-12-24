@@ -130,7 +130,7 @@ impl Coated {
         if not there { return (false, false) }
         let was = self.shut[at]
         self.shut[at] = if solid { was | (1 << side) } else { was & ~(1 << side) }
-        return (is_solid((self.blocks[at] >> 3) & 0xFFFF), self.shut[at] != was)
+        return (is_solid(state_of(self.blocks[at])), self.shut[at] != was)
     }
 
     pub fn is_empty(self) -> bool { return self.blocks.is_empty() }
@@ -209,6 +209,9 @@ fn kept(old: Shown, before: List<Model>, now: List<Model>, there: i32, plates: b
 
 // Where a block is in the order of its section.
 fn index_of(at: Position) -> i32 { return (((at.y & 15) << 8) | ((at.z & 15) << 4)) | (at.x & 15) }
+
+// The state of a block of `Coated.blocks`.
+fn state_of(block: i32) -> i32 { return (block >> 3) & 0xFFFF }
 
 fn packed(index: i32, state: i32, count: i32) -> i32 {
     return (index << 19) | (state << 3) | count.min(7)
@@ -347,7 +350,7 @@ fn nearest(chunks: Map<i64, List<Coated>>, coats: Coats, most: usize, plates: bo
             let (bx, by, bz) = (index & 15, index >> 8, (index >> 4) & 15)
             let away = i32.saturate(far_x[bx] + far_y[by] + far_z[bz])
             if away > FAR * FAR { continue }
-            let state = (block >> 3) & 0xFFFF
+            let state = state_of(block)
             if state != last {
                 last = state
                 if let at = known.get(state) {
@@ -491,6 +494,9 @@ impl Laid {
         return if old.under > 0 and old.state == state { some(self.unders[usize.wrap(old.under - 1)]) } else { none }
     }
 
+    /// The state the client is shown a coat for at `at`, as 26.4 calls it, or -1.
+    pub fn worn(self, at: Position) -> i32 { return if let old = self.shown.find(key_of(at)) { old.state } else { -1 } }
+
     /// Whether the client is shown a coat over the block at `at`. Ask after `look`.
     pub fn covers(self, at: Position) -> bool { return self.shown.contains(key_of(at)) }
 
@@ -499,7 +505,7 @@ impl Laid {
         let found = self.chunks.find(chunk_key(at.x >> 4, at.z >> 4)) else return -1
         let i = found.position(|s| s.section == at.y >> 4) else return -1
         let (n, there) = found[i].find(index_of(at))
-        return if there { (found[i].blocks[n] >> 3) & 0xFFFF } else { -1 }
+        return if there { state_of(found[i].blocks[n]) } else { -1 }
     }
 
     /// How many models block state `state` has: 0 for nearly every one.
@@ -511,6 +517,52 @@ impl Laid {
         if found.is_empty() { return }
         self.chunks.insert(chunk_key(x, z), found)
         if self.near(x, z) { self.looked = none }
+    }
+
+    /// Whether each block `state` of the section `at` is in has a coat for the client, with something else under it, so that its chunk can bring that (`load_again`).
+    pub fn lie_all(self, at: Position, state: i32) -> bool {
+        let found = self.chunks.find(chunk_key(at.x >> 4, at.z >> 4)) else return false
+        let i = found.position(|s| s.section == at.y >> 4) else return false
+        for block in found[i].blocks {
+            if state_of(block) != state { continue }
+            let index = block >> 19
+            let there = Position { x: (at.x & ~15) + (index & 15), y: (at.y & ~15) + (index >> 8), z: (at.z & ~15) + ((index >> 4) & 15) }
+            if self.under(there, state) == none { return false }
+        }
+        return true
+    }
+
+    /// Whether the client has something else under a coat in that chunk.
+    pub fn lies_in(self, x: i32, z: i32) -> bool {
+        if self.unders.is_empty() { return false }
+        for (key, old) in self.shown { if old.under > 0 and i32.wrap(key >> 42) == x and i32.wrap((key << 26) >> 42) == z { return true } }
+        return false
+    }
+
+    /// `load` for a chunk that may bring what the client has under coats already, so it isn't told of that after it. Gives what it has to bring, the same all over a section:
+    /// the section, the block state, and what comes in its place, as 26.3 calls it. A block gets its light with the chunk, and a game up to 1.13.2 works it out itself once the block is changed.
+    pub fn load_again(mut self, x: i32, z: i32, found: own List<Coated>) -> List<(i32, i32, i32)> {
+        // Those the client has something under now, that are still the same: the section, the state, what is under it and how many.
+        var all = List<(i32, i32, i32, i32)>()
+        var those = List<(i64, i32)>()
+        if not self.unders.is_empty() and not found.is_empty() {
+            for (key, old) in self.shown {
+                if old.under == 0 or i32.wrap(key >> 42) != x or i32.wrap((key << 26) >> 42) != z { continue }
+                let at = place_of(key)
+                let s = found.position(|s| s.section == at.y >> 4) else continue
+                let (n, there) = found[s].find(index_of(at))
+                if not there or state_of(found[s].blocks[n]) != old.state { continue }
+                those.push((key, old.under))
+                if let i = all.position(|a| a.0 == at.y >> 4 and a.1 == old.state) { all[i].3 += 1 } else { all.push((at.y >> 4, old.state, old.under, 1)) }
+            }
+        }
+        all = all.filter(|a| found.any(|s| s.section == a.0 and i32.wrap(s.blocks.filter(|b| state_of(b) == a.1).len()) == a.3))
+        self.load(x, z, found)
+        for (key, under) in those {
+            let section = place_of(key).y >> 4
+            if let old = mut self.shown.find(key) { if all.any(|a| a.0 == section and a.1 == old.state) { old.under = under } }
+        }
+        return all.map(|a| (a.0, a.1, self.unders[usize.wrap(a.2 - 1)]))
     }
 
     /// The client forgot a chunk.
