@@ -1,0 +1,335 @@
+{
+ "commands": [
+  "difficulty peaceful",
+  "time set noon",
+  "gamerule minecraft:advance_time false",
+  "gamerule minecraft:spawn_mobs false",
+  "weather clear",
+  "fill -9 -60 8 -8 -59 8 barrel[facing=north]",
+  "fill -6 -60 8 -5 -59 8 crafting_table",
+  "fill -3 -60 8 -2 -59 8 dropper[facing=north]",
+  "fill 0 -60 8 1 -59 8 dispenser[facing=north]",
+  "fill 3 -60 8 4 -59 8 note_block",
+  "fill 6 -60 8 7 -59 8 brown_shulker_box[facing=north]",
+  "fill 9 -60 8 10 -59 8 jungle_log[axis=x]",
+  "fill 28 -60 8 52 -56 9 stone",
+  "setblock 29 -59 8 copper_ore",
+  "setblock 30 -59 8 copper_ore",
+  "setblock 30 -58 8 copper_ore",
+  "setblock 29 -57 8 copper_ore",
+  "setblock 32 -59 8 iron_ore",
+  "setblock 33 -59 8 iron_ore",
+  "setblock 33 -58 8 iron_ore",
+  "setblock 32 -57 8 iron_ore",
+  "setblock 35 -59 8 gold_ore",
+  "setblock 36 -59 8 gold_ore",
+  "setblock 36 -58 8 gold_ore",
+  "setblock 35 -57 8 gold_ore",
+  "setblock 38 -59 8 emerald_ore",
+  "setblock 39 -59 8 emerald_ore",
+  "setblock 39 -58 8 emerald_ore",
+  "setblock 38 -57 8 emerald_ore",
+  "setblock 41 -59 8 redstone_ore",
+  "setblock 42 -59 8 redstone_ore",
+  "setblock 42 -58 8 redstone_ore",
+  "setblock 41 -57 8 redstone_ore",
+  "setblock 44 -59 8 lapis_ore",
+  "setblock 45 -59 8 lapis_ore",
+  "setblock 45 -58 8 lapis_ore",
+  "setblock 44 -57 8 lapis_ore",
+  "setblock 47 -59 8 coal_ore",
+  "setblock 48 -59 8 coal_ore",
+  "setblock 48 -58 8 coal_ore",
+  "setblock 47 -57 8 coal_ore",
+  "setblock 50 -59 8 granite",
+  "setblock 51 -59 8 granite",
+  "setblock 51 -58 8 granite",
+  "setblock 50 -57 8 granite",
+  "fill -60 -60 40 -60 -56 40 oak_log",
+  "fill -62 -57 38 -58 -56 42 red_poplar_leaves[persistent=true] keep",
+  "fill -61 -55 39 -59 -54 41 red_poplar_leaves[persistent=true] keep",
+  "fill -53 -60 40 -53 -56 40 oak_log",
+  "fill -55 -57 38 -51 -56 42 red_wool keep",
+  "fill -54 -55 39 -52 -54 41 red_wool keep",
+  "fill -46 -60 40 -46 -56 40 oak_log",
+  "fill -48 -57 38 -44 -56 42 red_terracotta keep",
+  "fill -47 -55 39 -45 -54 41 red_terracotta keep",
+  "fill -39 -60 40 -39 -56 40 oak_log",
+  "fill -41 -57 38 -37 -56 42 red_sandstone keep",
+  "fill -40 -55 39 -38 -54 41 red_sandstone keep",
+  "fill -32 -60 40 -32 -56 40 oak_log",
+  "fill -34 -57 38 -30 -56 42 oak_leaves[persistent=true] keep",
+  "fill -33 -55 39 -31 -54 41 oak_leaves[persistent=true] keep",
+  "fill -20 -60 40 -20 -56 40 oak_log",
+  "fill -22 -57 38 -18 -56 42 orange_poplar_leaves[persistent=true] keep",
+  "fill -21 -55 39 -19 -54 41 orange_poplar_leaves[persistent=true] keep",
+  "fill -13 -60 40 -13 -56 40 oak_log",
+  "fill -15 -57 38 -11 -56 42 red_sandstone keep",
+  "fill -14 -55 39 -12 -54 41 red_sandstone keep",
+  "fill -6 -60 40 -6 -56 40 oak_log",
+  "fill -8 -57 38 -4 -56 42 orange_wool keep",
+  "fill -7 -55 39 -5 -54 41 orange_wool keep",
+  "fill 1 -60 40 1 -56 40 oak_log",
+  "fill -1 -57 38 3 -56 42 orange_terracotta keep",
+  "fill 0 -55 39 2 -54 41 orange_terracotta keep",
+  "fill 8 -60 40 8 -56 40 oak_log",
+  "fill 6 -57 38 10 -56 42 oak_leaves[persistent=true] keep",
+  "fill 7 -55 39 9 -54 41 oak_leaves[persistent=true] keep",
+  "fill 20 -60 40 20 -56 40 oak_log",
+  "fill 18 -57 38 22 -56 42 yellow_poplar_leaves[persistent=true] keep",
+  "fill 19 -55 39 21 -54 41 yellow_poplar_leaves[persistent=true] keep",
+  "fill 27 -60 40 27 -56 40 oak_log",
+  "fill 25 -57 38 29 -56 42 orange_wool keep",
+  "fill 26 -55 39 28 -54 41 orange_wool keep",
+  "fill 34 -60 40 34 -56 40 oak_log",
+  "fill 32 -57 38 36 -56 42 yellow_wool keep",
+  "fill 33 -55 39 35 -54 41 yellow_wool keep",
+  "fill 41 -60 40 41 -56 40 oak_log",
+  "fill 39 -57 38 43 -56 42 yellow_terracotta keep",
+  "fill 40 -55 39 42 -54 41 yellow_terracotta keep",
+  "fill 48 -60 40 48 -56 40 oak_log",
+  "fill 46 -57 38 50 -56 42 hay_block keep",
+  "fill 47 -55 39 49 -54 41 hay_block keep",
+  "fill 60 -60 40 60 -56 40 oak_log",
+  "fill 58 -57 38 62 -56 42 cherry_leaves[persistent=true] keep",
+  "fill 59 -55 39 61 -54 41 cherry_leaves[persistent=true] keep",
+  "fill 67 -60 40 67 -56 40 oak_log",
+  "fill 65 -57 38 69 -56 42 pink_wool keep",
+  "fill 66 -55 39 68 -54 41 pink_wool keep",
+  "fill 74 -60 40 74 -56 40 oak_log",
+  "fill 72 -57 38 76 -56 42 birch_leaves[persistent=true] keep",
+  "fill 73 -55 39 75 -54 41 birch_leaves[persistent=true] keep",
+  "fill 81 -60 40 81 -56 40 oak_log",
+  "fill 79 -57 38 83 -56 42 pink_terracotta keep",
+  "fill 80 -55 39 82 -54 41 pink_terracotta keep",
+  "fill 88 -60 40 88 -56 40 oak_log",
+  "fill 86 -57 38 90 -56 42 magenta_wool keep",
+  "fill 87 -55 39 89 -54 41 magenta_wool keep",
+  "fill 70 -61 2 82 -61 12 sand",
+  "fill 86 -61 2 98 -61 12 gravel",
+  "fill 70 -62 2 98 -62 12 stone",
+  "setblock 72 -61 6 suspicious_sand",
+  "setblock 74 -61 6 end_stone",
+  "setblock 76 -61 6 sandstone",
+  "setblock 78 -61 6 smooth_sandstone",
+  "setblock 80 -61 6 birch_planks",
+  "setblock 88 -61 6 suspicious_gravel",
+  "setblock 90 -61 6 andesite",
+  "setblock 92 -61 6 cobblestone",
+  "setblock 94 -61 6 stone",
+  "setblock 96 -61 6 mossy_cobblestone",
+  "setblock 110 -60 6 icicle[vertical_direction=up,thickness=tip]",
+  "setblock 112 -60 6 cobblestone_wall",
+  "setblock 114 -60 6 diorite_wall",
+  "setblock 116 -60 6 sulfur_spike[vertical_direction=up,thickness=tip]",
+  "setblock 118 -60 6 sandstone_wall",
+  "setblock 120 -60 6 end_stone_brick_wall",
+  "setblock 122 -60 6 mossy_cobblestone_wall",
+  "fill 130 -60 4 132 -60 8 leaf_litter[segment_amount=4]",
+  "fill 134 -60 4 136 -60 8 leaf_litter[segment_amount=2]",
+  "fill 138 -60 4 140 -60 8 dead_bush",
+  "fill 142 -60 4 144 -60 8 brown_carpet",
+  "fill 146 -60 4 148 -60 8 brown_mushroom",
+  "fill 150 -60 4 152 -60 8 rail"
+ ],
+ "steps": [
+  {
+   "stand": [
+    0.5,
+    0,
+    -0.5
+   ],
+   "look": [
+    0.5,
+    1,
+    8.5
+   ]
+  },
+  {
+   "wait": 900
+  },
+  {
+   "shot": "barrels, table, dropper, dispenser, note block, shulker box, jungle log"
+  },
+  {
+   "stand": [
+    40.5,
+    0,
+    -0.5
+   ],
+   "look": [
+    40.5,
+    2,
+    8.5
+   ]
+  },
+  {
+   "wait": 900
+  },
+  {
+   "shot": "ores: copper, iron, gold, emerald, redstone, lapis, coal, granite"
+  },
+  {
+   "stand": [
+    34.5,
+    0,
+    4.5
+   ],
+   "look": [
+    34.5,
+    2,
+    8.5
+   ]
+  },
+  {
+   "wait": 900
+  },
+  {
+   "shot": "copper, iron, gold, emerald near"
+  },
+  {
+   "stand": [
+    -45.5,
+    1,
+    18.5
+   ],
+   "look": [
+    -45.5,
+    4,
+    40.5
+   ]
+  },
+  {
+   "wait": 2500
+  },
+  {
+   "shot": "red trees: red poplar leaves, red wool, red terracotta, red sand, oak leaves"
+  },
+  {
+   "stand": [
+    -5.5,
+    1,
+    18.5
+   ],
+   "look": [
+    -5.5,
+    4,
+    40.5
+   ]
+  },
+  {
+   "wait": 2500
+  },
+  {
+   "shot": "orange trees: orange poplar leaves, red sand, orange wool, orange terracotta, oak leaves"
+  },
+  {
+   "stand": [
+    34.5,
+    1,
+    18.5
+   ],
+   "look": [
+    34.5,
+    4,
+    40.5
+   ]
+  },
+  {
+   "wait": 2500
+  },
+  {
+   "shot": "yellow trees: yellow poplar leaves, orange wool, yellow wool, yellow terracotta, hay block"
+  },
+  {
+   "stand": [
+    74.5,
+    1,
+    18.5
+   ],
+   "look": [
+    74.5,
+    4,
+    40.5
+   ]
+  },
+  {
+   "wait": 2500
+  },
+  {
+   "shot": "cherry trees: cherry leaves, pink wool, birch leaves, pink terracotta, magenta wool"
+  },
+  {
+   "stand": [
+    76.5,
+    0,
+    2.5
+   ],
+   "look": [
+    76.5,
+    -0.6,
+    6.5
+   ]
+  },
+  {
+   "wait": 900
+  },
+  {
+   "shot": "in sand: suspicious, end stone, sandstone, smooth sandstone, birch"
+  },
+  {
+   "stand": [
+    92.5,
+    0,
+    2.5
+   ],
+   "look": [
+    92.5,
+    -0.6,
+    6.5
+   ]
+  },
+  {
+   "wait": 900
+  },
+  {
+   "shot": "in gravel: suspicious, andesite, cobblestone, stone, mossy"
+  },
+  {
+   "stand": [
+    116.5,
+    0,
+    0.5
+   ],
+   "look": [
+    116.5,
+    0.5,
+    6.5
+   ]
+  },
+  {
+   "wait": 900
+  },
+  {
+   "shot": "icicle, cobblestone, diorite, sulfur spike, sandstone, end stone brick, mossy"
+  },
+  {
+   "stand": [
+    142.5,
+    1,
+    -1.5
+   ],
+   "look": [
+    142.5,
+    0,
+    6.5
+   ]
+  },
+  {
+   "wait": 900
+  },
+  {
+   "shot": "leaf litter, dead bush, brown carpet, brown mushroom, rail"
+  }
+ ]
+}
