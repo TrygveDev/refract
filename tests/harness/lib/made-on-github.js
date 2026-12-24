@@ -34,7 +34,10 @@ export function pack (root, bundle, failed = []) {
   git('bundle', 'create', '-q', bundle, 'HEAD', '^HEAD~1')
 }
 
-/** Puts what `bundle` has on top of `asked` into the index and on disk, and gives the `files` and the names of the programs that `failed`. */
+/**
+ * Puts what `bundle` has on top of `asked` into the index and on disk, and gives those `files` and the names of the programs that `failed`. What
+ * somebody has changed here since `asked` stays as it is: `changed`.
+ */
 export function putInPlace (root, bundle, asked) {
   const git = gitIn(root)
   // Git takes a bundle only on top of what one of its names leads to. This one is this worktree's alone.
@@ -42,12 +45,17 @@ export function putInPlace (root, bundle, asked) {
   git('update-ref', name, asked)
   try {
     git('fetch', '-q', '--no-tags', '--no-write-fetch-head', bundle, `+HEAD:${name}`)
-    const files = git('-c', 'core.quotepath=off', 'diff', '--name-only', '--no-renames', asked, name).split('\n').filter(Boolean)
+    const list = (...args) => git('-c', 'core.quotepath=off', ...args).split('\n').filter(Boolean)
+    const files = list('diff', '--name-only', '--no-renames', asked, name)
     const other = files.filter(file => !isMade(file))
     if (other.length) throw new Error(`GitHub changed ${other.join(', ')}, which no program makes`)
-    // As when one goes from a branch to another: git leaves alone what has changed here meanwhile, and says so when that is one of these.
-    git('read-tree', '-m', '-u', asked, name)
-    return { files, failed: git('log', '-1', '--format=%b', name).split('\n').filter(Boolean) }
+    const failed = list('log', '-1', '--format=%b', name)
+    if (!files.length) return { files, failed, changed: [] }
+    const touched = new Set([...list('diff', '--name-only', '--no-renames', asked, '--', ...files), ...list('ls-files', '--others', '--', ...files)])
+    const changed = list('diff', '--name-only', '--no-renames', name, '--', ...files).filter(file => touched.has(file))
+    const ours = files.filter(file => !changed.includes(file))
+    if (ours.length) git('restore', '-q', '--source', name, '--staged', '--worktree', '--', ...ours)
+    return { files: ours, failed, changed }
   } finally {
     git('update-ref', '-d', name)
   }
@@ -87,8 +95,12 @@ export async function makeOnGithub (root, makers, parents) {
   if (!artifacts.some(a => !a.expired)) return makers.map(m => m.by)
   const folder = fs.mkdtempSync(path.join(os.tmpdir(), 'refract-made-'))
   await gh('run', 'download', String(run.id), '-n', 'made', '-D', folder)
-  const { files, failed } = putInPlace(root, path.join(folder, 'made.bundle'), asked)
+  const { files, failed, changed } = putInPlace(root, path.join(folder, 'made.bundle'), asked)
   fs.rmSync(folder, { recursive: true })
-  if (failed.length < makers.length) console.log(files.length ? `made again on GitHub in ${minutes(Date.parse(state.updated_at) - Date.parse(state.run_started_at))}: ${files.join(', ')}` : 'GitHub made the same files as are here')
+  if (changed.length) {
+    console.log(`Changed here since GitHub was asked, and left as you have it: ${changed.join(', ')}. Commit that or take it back.`)
+    failed.push(...makers.filter(m => !failed.includes(m.by) && changed.some(file => makes(m, file))).map(m => m.by))
+  }
+  if (files.length || failed.length < makers.length) console.log(files.length ? `made again on GitHub in ${minutes(Date.parse(state.updated_at) - Date.parse(state.run_started_at))}: ${files.join(', ')}` : 'GitHub made the same files as are here')
   return failed
 }
