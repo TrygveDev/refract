@@ -11,6 +11,7 @@ starts.
 
 ```sh
 node tools/textures/build.js            # after any change here or in the mappings, and for a new Minecraft version
+node tests/harness/bin/made.js --github # the same on GitHub, without the 7 GB it takes here (docs/dev/TESTING.md, "On GitHub")
 node tools/textures/build.js --check    # fails if something they are made from changed since, and says what. Needs no client
 node tools/textures/build.js --fresh    # works through every version again, as `ci` does
 node tools/textures/build.js --only 1.16.5,1.21.1   # while working: just these packs. Never commit what it leaves
@@ -64,12 +65,20 @@ The same lists say how loud and how high a game plays each recording, and Mojang
 node tools/textures/loudness.js build/xlate            # for a new version, or after a change to what stands in for a sound; --check says whether it is up to date
 ```
 
-Only where most of the recordings are the same: another recording is as loud as it is, and no list says how loud that is. The clicks of newer wood are an
-exception, since every older server said how loud those are.
+That goes for a sound most of whose recordings are the same. Where another recording stands in, no list says how loud that is, so `measured.txt` has it for each of the 4,073 recordings
+concerned: the loudest 0.3 seconds, weighted as an ear hears them. A stand-in that is 6 dB off or more is told to be softer or louder, but never less than 0.05 or more than 4 times.
+When `loudness.js` says that some weren't measured yet, as after a new stand-in or a new version, measure them. It takes a minute for all of them, needs `ffmpeg`, and keeps the recordings
+in the shared folder:
+
+```sh
+node tools/textures/measure.js build/xlate
+```
+
+The clicks of newer wood are an exception, since every older server said how loud those are.
 
 A recording is one file at Mojang's, listed by its SHA-1, so none has to be fetched to choose among them. `sounds.txt` says what
 a sound is worth, and how much of that a second and a third recording of it still are: steps come back all the time, and one
-recording over and over sounds wrong. The best for its size comes first, up to 5 MB for a player. What an older game has under another name
+recording over and over sounds wrong. The best for its size comes first, up to 5 MB, and then one recording of up to 100 KB for each sound that has none yet. What an older game has under another name
 isn't fetched, and a sound only the game itself plays, such as those of its own digging, is worth nothing here. `engine/gen/sounds.bin` has names, sizes and SHA-1s, no
 recording.
 

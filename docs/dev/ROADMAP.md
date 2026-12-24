@@ -32,17 +32,13 @@ Take an entry out in the pull request that fixes it, and add what you find. What
 - **Who looks up at a wall of newer blocks sees a strip of stand-ins at the lower edge of the picture**, up to 1.19.3. The game draws an armor stand like ours only while the lower half of its place is in the picture.
   *Seen* in Mojang's own 1.12.2 and 1.16.5 (run 51566566364). Up to 1.15.2 the stand can be half a block higher. From 1.16 on it can't: it would be as bright as the place above. Start: `FEET` in `engine/steps/s777_778/coats.calx` and `tools/textures/coats.js`.
 - **A spectator up to 1.19.3 sees stand-ins where armor stands show the newer block**, because a spectator sees what is invisible as a ghost. *Seen* in the same run. Start: `plays` in `engine/steps/s777_778/coats.calx`.
-- **Armor stands over newer blocks cost a server more on 1.12.2 than elsewhere**: 0.17 ms of each tick for each player who runs through a town of them, against 0.10 on 1.9.4 and 0.02 on 1.13.2.
-  *Measured* with twenty bots (run 51329764556). The aim is 0.1. With 256 stands and not 512 it was still 0.15, so most of it doesn't come from how many there are. It is *suspected* to be in the chunks,
-  where the newer blocks are looked for. An owner can lower `newer_textures_displays`, or set it to 0.
-  Start: `engine/steps/s777_778/chunk.calx`, and `evening.js --town --perf`.
 - **On 1.14 to 1.16.5 a shelf mushroom is a brown mushroom.** It takes eight states, and fewer are left there of any kind it could go on ([why](LEGACY_TEXTURES.md#which-look-goes-where)). *Measured.*
 - **The middle one of three pieces of string from north to south can be a newer block for one round trip** as the player puts it down, on 1.13 to 1.16.5 and 1.19 to 1.21.3. The game makes that state by itself, it looks like string tied to
   nothing, and so it is lent: on 1.20.1 to a resin clump. The server's answer puts it right. *Read in the tables.* Keeping it would cost one state (`TripWireBlock` in `tools/textures/carriers.js`).
 - **Two changes within a twentieth of a second can leave a string slack on the player's screen**, up to 1.18.2. What the plugin reads of the blocks around a placed one (`Ctx.ask_around`) goes out a tick later, behind
   what the server has said since. *Seen* once with a bot on 1.13.2 that put down three pieces within 0.1 s. A held button takes 0.2 s for each. Start: `answer` in `plugin/blocks.calx`, the channel `AROUND`.
 - **In survival a middle click on a newer block takes nothing in hand** on 1.21.3 and older, even if the player has that block. The game looks for the
-  stand-in's item by itself, and tells the server only when it finds one. *Read in code.* In creative it says what it took, and there `engine/picks.calx` puts it
+  stand-in's item by itself, and tells the server only when it finds one (`Minecraft.pickBlock`, 1.21.3 jar). *Read in code.* So nobody hears of the click, and there is nothing to put right. In creative it says what it took, and there `engine/picks.calx` puts it
   right. Still a stand-in there: a block picked with the control key held, which comes with what is in it, and one picked while swimming or gliding, when
   the eyes are lower than the plugin takes them to be.
 - **After a plugin's resource pack** players on 1.20.3 to 26.3 see stand-ins, because nobody knows which files that pack has. Calcite knows the files of the pack it makes from its plugins' assets, and
@@ -118,8 +114,6 @@ packets. What is left:
   every version (`docs/steps/notes/s777_778.md`, "What lies on a shelf").
 - **The back of a sign** is blank up to 1.19.4, whose signs have one side. A sign that hangs or stands could be shown turned round, with the other text, to a player
   who is behind it. Nobody has tried it. *Read in code.* Start: `block_entity_nbt` in `engine/steps/s762_763/clientbound.calx`.
-- **The stack in the hand looks one smaller after a placing the server refused**, until the slot is told again. *Seen in Mojang's own client* on 1.13.2 to 1.21.4 (run 51245575815). Not looked at
-  on Mojang's own server. Start: `engine/pours.calx`, which gives back what a bucket took.
 - A hole dug from more than 5.5 blocks away stays open on the client up to 1.18.2, because the plugin tells of no block that far away: it
   could be one Calcite hides from the player. *Read in code.*
 
@@ -140,7 +134,7 @@ out. All *read in the client's files* unless it says otherwise.
 
 - **Stand-ins of another size**, *measured* with the table, where the old game has nothing closer that also moves and answers as the entity does: a turtle is a squid and a phantom a bat up to 1.12.2, a bee a
   parrot or a bat up to 1.14.4, a warden an iron golem up to 1.18.2, a camel a horse up to 1.19.2 so that it can be ridden, a llama a horse up to 1.10.2. Start: `tools/datagen/mappings/fallbacks.txt`.
-- **Newer mobs as they really look**: with the pack, the copper golem on 1.19.4 and newer ([MOB_LOOKS](MOB_LOOKS.md)). Next are the other mobs players meet most, and walks of their own out of the client's animations. Games before 1.19.4 have
+- **Newer mobs as they really look**: with the pack, the copper golem on 1.19.4 and newer ([MOB_LOOKS](MOB_LOOKS.md)). It walks as the client's own animation says. Next are the other mobs players meet most. Games before 1.19.4 have
   no displays and would need armor stands. A mob that is a baby, is scaled or holds something isn't shown so yet, and boats can't be: a boat is drawn although it is told to be invisible. *Seen in Mojang's own game* on 1.20.1, 1.21.4 and 1.21.10.
 - **A mannequin before 1.21.9** is a player with its skin, gear, pose and name. The line below its name is left out: a text display could show it
   from 1.19.4 on. So is a name that only shows when the player aims at the figure, and a skin the server knows by its owner's name alone, which a newer game
@@ -162,13 +156,14 @@ out. All *read in the client's files* unless it says otherwise.
 ### Interface
 
 - **Some sounds have a poor stand-in**: [SOUNDS](../SOUNDS.md) has them all. Since [the pack has newer sounds](LEGACY_TEXTURES.md#the-newer-sounds) this is about
-  players who say no to it, about their first visit, about those on 1.8 who put the pack in themselves, and about a quarter of the sounds on 1.8 to 1.12.2 that the 5 MB have no room for.
+  players who say no to it, about their first visit, about those on 1.8 who put the pack in themselves, and about music discs, which would be up to 19 MB more.
 - **What an older game still doesn't see of the world**: the purple line from where an enderman, a shulker, a dragon egg or a player who ate a chorus fruit was to where they went, up to 26.2: 26.3 draws it for an event of its
   own. The cloud at the place an enderman or a player left is there, because the server still sends the older word for that too; copper that is scraped or waxed up to 1.16.5, dust under a mace up to 1.20.4, and flames of a trial spawner. Their sounds are there.
   *Read in code.* Start: `LEFT` in `tests/harness/lib/world-events.js`, and `engine/world_events.calx`.
-- **What the pack's sounds don't reach yet**: what a player digs and steps on, and from 1.9 on what they place, which a game plays by itself; copper that a player scrapes or waxes up to 1.16.5, which only others hear; what a mob does that the server only says by a number or not at all
-  (`engine/voices.calx` plays it, but the pack only has a copper golem's head and a breeze so far, not an evoker's fangs, a totem up to 1.10.2, an armadillo that peeks, a phantom's wings or a warden's heart), and players on 1.20.2 and older on a server with a pack of its own, whose one pack has no sounds.
-  *Read in code.* Start: `engine/types/sound.calx`, and `engine/textures/joining.calx` for the last.
+- **What the pack's sounds don't reach yet**: what a player digs and steps on, and from 1.9 on what they place, which a game plays by itself.
+  *Read in code.* Start: `engine/types/sound.calx`.
+- **Wax that comes off copper sounds like scraping** up to 1.16.5, unless the copper is oxidized: the server doesn't say which it was. Doors and trapdoors of copper stay silent under an axe and honeycomb. *Read in code.* Start: `rubs` in `engine/own_hands.calx`.
+- **A few mobs are still silent where today's game makes the sound itself**: a bee's hum up to 1.14.4, the wind on the back of a happy ghast, an illusioner's mirror images. *Read in code.* Start: `engine/voices.calx`.
 - **Coordinates completed in a command are 64 too high** on 1.13 to 1.16.5. *Read in code.* It waits for command completion in Calcite.
 
 ### Joining and tags
@@ -187,10 +182,11 @@ out. All *read in the client's files* unless it says otherwise.
   don't make a general implementation.
 - **Many players at once** are *measured* with bots: up to 50 of seven versions for some minutes ([what they cost](TESTING.md#what-older-players-cost)), and 100 who
   [join in the same second](TESTING.md#everybody-joins-in-the-same-second). Left: 100 who play a whole evening, and an hour or more.
-- **A chunk that takes more than 20 ms now and then**, *seen* 13 times in 86 evenings of bots on GitHub's machines, among 268 million calls. Calcite then
-  ends that player's connection, and they come back. The eight whose report was kept were all chunks, of 27 to 37 KB, to players on 1.16.5, 1.20.1, 1.21.1 and 1.21.8,
-  and took 25 to 53 ms on the processor. The work doesn't explain it: a chunk in flight takes at most 74,000 loop turns, and a million is 0.5 to 1.7 ms
-  ([how](TESTING.md#the-slowest-call)). What holds such a call up isn't known.
+- **A chunk that took more than 20 ms now and then** is probably gone, which more evenings have to show. It was *seen* 13 times in 86 evenings of bots on GitHub's
+  machines, among 268 million calls: chunks of 27 to 37 KB to players on 1.16.5, 1.20.1, 1.21.1 and 1.21.8 that took 25 to 53 ms, though a
+  chunk in flight is at most 74,000 loop turns, far below a millisecond ([how](TESTING.md#the-slowest-call)). Until 24 December 2026 Calcite also counted the time in which the machine let something else run on that processor.
+  It no longer does (Calcite #1738). That this was the cause is *suspected*, not shown. Since then: 3 evenings with 12.7 million calls, none over
+  20 ms, the longest 8.4 (run 51574071827). It came once in 6.6 evenings before, so about 20 without one would settle it.
 
 ### Tools and tests
 

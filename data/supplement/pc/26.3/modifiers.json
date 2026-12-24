@@ -1,0 +1,1848 @@
+[
+  {
+    "id": 431,
+    "name": "carved_pumpkin",
+    "modifiers": [
+      {
+        "attribute": "waypoint_transmit_range",
+        "name": "minecraft:waypoint_transmit_range_hide",
+        "amount": -1,
+        "operation": "add_multiplied_total",
+        "slot": "head"
+      }
+    ]
+  },
+  {
+    "id": 1001,
+    "name": "turtle_helmet",
+    "modifiers": [
+      {
+        "attribute": "armor",
+        "name": "minecraft:armor.helmet",
+        "amount": 2,
+        "operation": "add_value",
+        "slot": "head"
+      },
+      {
+        "attribute": "armor_toughness",
+        "name": "minecraft:armor.helmet",
+        "amount": 0,
+        "operation": "add_value",
+        "slot": "head"
+      }
+    ]
+  },
+  {
+    "id": 1004,
+    "name": "wolf_armor",
+    "modifiers": [
+      {
+        "attribute": "armor",
+        "name": "minecraft:armor.body",
+        "amount": 11,
+        "operation": "add_value",
+        "slot": "body"
+      },
+      {
+        "attribute": "armor_toughness",
+        "name": "minecraft:armor.body",
+        "amount": 0,
+        "operation": "add_value",
+        "slot": "body"
+      }
+    ]
+  },
+  {
+    "id": 1025,
+    "name": "wooden_sword",
+    "modifiers": [
+      {
+        "attribute": "attack_damage",
+        "name": "minecraft:base_attack_damage",
+        "amount": 3,
+        "operation": "add_value",
+        "slot": "mainhand"
+      },
+      {
+        "attribute": "attack_speed",
+        "name": "minecraft:base_attack_speed",
+        "amount": -2.4000000953674316,
+        "operation": "add_value",
+        "slot": "mainhand"
+      }
+    ]
+  },
+  {
+    "id": 1026,
+    "name": "wooden_shovel",
+    "modifiers": [
+      {
+        "attribute": "attack_damage",
+        "name": "minecraft:base_attack_damage",
+        "amount": 1.5,
+        "operation": "add_value",
+        "slot": "mainhand"
+      },
+      {
+        "attribute": "attack_speed",
+        "name": "minecraft:base_attack_speed",
+        "amount": -3,
+        "operation": "add_value",
+        "slot": "mainhand"
+      }
+    ]
+  },
+  {
+    "id": 1027,
+    "name": "wooden_pickaxe",
+    "modifiers": [
+      {
+        "attribute": "attack_damage",
+        "name": "minecraft:base_attack_damage",
+        "amount": 1,
+        "operation": "add_value",
+        "slot": "mainhand"
+      },
+      {
+        "attribute": "attack_speed",
+        "name": "minecraft:base_attack_speed",
+        "amount": -2.799999952316284,
+        "operation": "add_value",
+        "slot": "mainhand"
+      }
+    ]
+  },
+  {
+    "id": 1028,
+    "name": "wooden_axe",
+    "modifiers": [
+      {
+        "attribute": "attack_damage",
+        "name": "minecraft:base_attack_damage",
+        "amount": 6,
+        "operation": "add_value",
+        "slot": "mainhand"
+      },
+      {
+        "attribute": "attack_speed",
+        "name": "minecraft:base_attack_speed",
+        "amount": -3.200000047683716,
+        "operation": "add_value",
+        "slot": "mainhand"
+      }
+    ]
+  },
+  {
+    "id": 1029,
+    "name": "wooden_hoe",
+    "modifiers": [
+      {
+        "attribute": "attack_damage",
+        "name": "minecraft:base_attack_damage",
+        "amount": 0,
+        "operation": "add_value",
+        "slot": "mainhand"
+      },
+      {
+        "attribute": "attack_speed",
+        "name": "minecraft:base_attack_speed",
+        "amount": -3,
+        "operation": "add_value",
+        "slot": "mainhand"
+      }
+    ]
+  },
+  {
+    "id": 1030,
+    "name": "copper_sword",
+    "modifiers": [
+      {
+        "attribute": "attack_damage",
+        "name": "minecraft:base_attack_damage",
+        "amount": 4,
+        "operation": "add_value",
+        "slot": "mainhand"
+      },
+      {
+        "attribute": "attack_speed",
+        "name": "minecraft:base_attack_speed",
+        "amount": -2.4000000953674316,
+        "operation": "add_value",
+        "slot": "mainhand"
+      }
+    ]
+  },
+  {
+    "id": 1031,
+    "name": "copper_shovel",
+    "modifiers": [
+      {
+        "attribute": "attack_damage",
+        "name": "minecraft:base_attack_damage",
+        "amount": 2.5,
+        "operation": "add_value",
+        "slot": "mainhand"
+      },
+      {
+        "attribute": "attack_speed",
+        "name": "minecraft:base_attack_speed",
+        "amount": -3,
+        "operation": "add_value",
+        "slot": "mainhand"
+      }
+    ]
+  },
+  {
+    "id": 1032,
+    "name": "copper_pickaxe",
+    "modifiers": [
+      {
+        "attribute": "attack_damage",
+        "name": "minecraft:base_attack_damage",
+        "amount": 2,
+        "operation": "add_value",
+        "slot": "mainhand"
+      },
+      {
+        "attribute": "attack_speed",
+        "name": "minecraft:base_attack_speed",
+        "amount": -2.799999952316284,
+        "operation": "add_value",
+        "slot": "mainhand"
+      }
+    ]
+  },
+  {
+    "id": 1033,
+    "name": "copper_axe",
+    "modifiers": [
+      {
+        "attribute": "attack_damage",
+        "name": "minecraft:base_attack_damage",
+        "amount": 8,
+        "operation": "add_value",
+        "slot": "mainhand"
+      },
+      {
+        "attribute": "attack_speed",
+        "name": "minecraft:base_attack_speed",
+        "amount": -3.200000047683716,
+        "operation": "add_value",
+        "slot": "mainhand"
+      }
+    ]
+  },
+  {
+    "id": 1034,
+    "name": "copper_hoe",
+    "modifiers": [
+      {
+        "attribute": "attack_damage",
+        "name": "minecraft:base_attack_damage",
+        "amount": 0,
+        "operation": "add_value",
+        "slot": "mainhand"
+      },
+      {
+        "attribute": "attack_speed",
+        "name": "minecraft:base_attack_speed",
+        "amount": -2,
+        "operation": "add_value",
+        "slot": "mainhand"
+      }
+    ]
+  },
+  {
+    "id": 1035,
+    "name": "stone_sword",
+    "modifiers": [
+      {
+        "attribute": "attack_damage",
+        "name": "minecraft:base_attack_damage",
+        "amount": 4,
+        "operation": "add_value",
+        "slot": "mainhand"
+      },
+      {
+        "attribute": "attack_speed",
+        "name": "minecraft:base_attack_speed",
+        "amount": -2.4000000953674316,
+        "operation": "add_value",
+        "slot": "mainhand"
+      }
+    ]
+  },
+  {
+    "id": 1036,
+    "name": "stone_shovel",
+    "modifiers": [
+      {
+        "attribute": "attack_damage",
+        "name": "minecraft:base_attack_damage",
+        "amount": 2.5,
+        "operation": "add_value",
+        "slot": "mainhand"
+      },
+      {
+        "attribute": "attack_speed",
+        "name": "minecraft:base_attack_speed",
+        "amount": -3,
+        "operation": "add_value",
+        "slot": "mainhand"
+      }
+    ]
+  },
+  {
+    "id": 1037,
+    "name": "stone_pickaxe",
+    "modifiers": [
+      {
+        "attribute": "attack_damage",
+        "name": "minecraft:base_attack_damage",
+        "amount": 2,
+        "operation": "add_value",
+        "slot": "mainhand"
+      },
+      {
+        "attribute": "attack_speed",
+        "name": "minecraft:base_attack_speed",
+        "amount": -2.799999952316284,
+        "operation": "add_value",
+        "slot": "mainhand"
+      }
+    ]
+  },
+  {
+    "id": 1038,
+    "name": "stone_axe",
+    "modifiers": [
+      {
+        "attribute": "attack_damage",
+        "name": "minecraft:base_attack_damage",
+        "amount": 8,
+        "operation": "add_value",
+        "slot": "mainhand"
+      },
+      {
+        "attribute": "attack_speed",
+        "name": "minecraft:base_attack_speed",
+        "amount": -3.200000047683716,
+        "operation": "add_value",
+        "slot": "mainhand"
+      }
+    ]
+  },
+  {
+    "id": 1039,
+    "name": "stone_hoe",
+    "modifiers": [
+      {
+        "attribute": "attack_damage",
+        "name": "minecraft:base_attack_damage",
+        "amount": 0,
+        "operation": "add_value",
+        "slot": "mainhand"
+      },
+      {
+        "attribute": "attack_speed",
+        "name": "minecraft:base_attack_speed",
+        "amount": -2,
+        "operation": "add_value",
+        "slot": "mainhand"
+      }
+    ]
+  },
+  {
+    "id": 1040,
+    "name": "golden_sword",
+    "modifiers": [
+      {
+        "attribute": "attack_damage",
+        "name": "minecraft:base_attack_damage",
+        "amount": 3,
+        "operation": "add_value",
+        "slot": "mainhand"
+      },
+      {
+        "attribute": "attack_speed",
+        "name": "minecraft:base_attack_speed",
+        "amount": -2.4000000953674316,
+        "operation": "add_value",
+        "slot": "mainhand"
+      }
+    ]
+  },
+  {
+    "id": 1041,
+    "name": "golden_shovel",
+    "modifiers": [
+      {
+        "attribute": "attack_damage",
+        "name": "minecraft:base_attack_damage",
+        "amount": 1.5,
+        "operation": "add_value",
+        "slot": "mainhand"
+      },
+      {
+        "attribute": "attack_speed",
+        "name": "minecraft:base_attack_speed",
+        "amount": -3,
+        "operation": "add_value",
+        "slot": "mainhand"
+      }
+    ]
+  },
+  {
+    "id": 1042,
+    "name": "golden_pickaxe",
+    "modifiers": [
+      {
+        "attribute": "attack_damage",
+        "name": "minecraft:base_attack_damage",
+        "amount": 1,
+        "operation": "add_value",
+        "slot": "mainhand"
+      },
+      {
+        "attribute": "attack_speed",
+        "name": "minecraft:base_attack_speed",
+        "amount": -2.799999952316284,
+        "operation": "add_value",
+        "slot": "mainhand"
+      }
+    ]
+  },
+  {
+    "id": 1043,
+    "name": "golden_axe",
+    "modifiers": [
+      {
+        "attribute": "attack_damage",
+        "name": "minecraft:base_attack_damage",
+        "amount": 6,
+        "operation": "add_value",
+        "slot": "mainhand"
+      },
+      {
+        "attribute": "attack_speed",
+        "name": "minecraft:base_attack_speed",
+        "amount": -3,
+        "operation": "add_value",
+        "slot": "mainhand"
+      }
+    ]
+  },
+  {
+    "id": 1044,
+    "name": "golden_hoe",
+    "modifiers": [
+      {
+        "attribute": "attack_damage",
+        "name": "minecraft:base_attack_damage",
+        "amount": 0,
+        "operation": "add_value",
+        "slot": "mainhand"
+      },
+      {
+        "attribute": "attack_speed",
+        "name": "minecraft:base_attack_speed",
+        "amount": -3,
+        "operation": "add_value",
+        "slot": "mainhand"
+      }
+    ]
+  },
+  {
+    "id": 1045,
+    "name": "iron_sword",
+    "modifiers": [
+      {
+        "attribute": "attack_damage",
+        "name": "minecraft:base_attack_damage",
+        "amount": 5,
+        "operation": "add_value",
+        "slot": "mainhand"
+      },
+      {
+        "attribute": "attack_speed",
+        "name": "minecraft:base_attack_speed",
+        "amount": -2.4000000953674316,
+        "operation": "add_value",
+        "slot": "mainhand"
+      }
+    ]
+  },
+  {
+    "id": 1046,
+    "name": "iron_shovel",
+    "modifiers": [
+      {
+        "attribute": "attack_damage",
+        "name": "minecraft:base_attack_damage",
+        "amount": 3.5,
+        "operation": "add_value",
+        "slot": "mainhand"
+      },
+      {
+        "attribute": "attack_speed",
+        "name": "minecraft:base_attack_speed",
+        "amount": -3,
+        "operation": "add_value",
+        "slot": "mainhand"
+      }
+    ]
+  },
+  {
+    "id": 1047,
+    "name": "iron_pickaxe",
+    "modifiers": [
+      {
+        "attribute": "attack_damage",
+        "name": "minecraft:base_attack_damage",
+        "amount": 3,
+        "operation": "add_value",
+        "slot": "mainhand"
+      },
+      {
+        "attribute": "attack_speed",
+        "name": "minecraft:base_attack_speed",
+        "amount": -2.799999952316284,
+        "operation": "add_value",
+        "slot": "mainhand"
+      }
+    ]
+  },
+  {
+    "id": 1048,
+    "name": "iron_axe",
+    "modifiers": [
+      {
+        "attribute": "attack_damage",
+        "name": "minecraft:base_attack_damage",
+        "amount": 8,
+        "operation": "add_value",
+        "slot": "mainhand"
+      },
+      {
+        "attribute": "attack_speed",
+        "name": "minecraft:base_attack_speed",
+        "amount": -3.0999999046325684,
+        "operation": "add_value",
+        "slot": "mainhand"
+      }
+    ]
+  },
+  {
+    "id": 1049,
+    "name": "iron_hoe",
+    "modifiers": [
+      {
+        "attribute": "attack_damage",
+        "name": "minecraft:base_attack_damage",
+        "amount": 0,
+        "operation": "add_value",
+        "slot": "mainhand"
+      },
+      {
+        "attribute": "attack_speed",
+        "name": "minecraft:base_attack_speed",
+        "amount": -1,
+        "operation": "add_value",
+        "slot": "mainhand"
+      }
+    ]
+  },
+  {
+    "id": 1050,
+    "name": "diamond_sword",
+    "modifiers": [
+      {
+        "attribute": "attack_damage",
+        "name": "minecraft:base_attack_damage",
+        "amount": 6,
+        "operation": "add_value",
+        "slot": "mainhand"
+      },
+      {
+        "attribute": "attack_speed",
+        "name": "minecraft:base_attack_speed",
+        "amount": -2.4000000953674316,
+        "operation": "add_value",
+        "slot": "mainhand"
+      }
+    ]
+  },
+  {
+    "id": 1051,
+    "name": "diamond_shovel",
+    "modifiers": [
+      {
+        "attribute": "attack_damage",
+        "name": "minecraft:base_attack_damage",
+        "amount": 4.5,
+        "operation": "add_value",
+        "slot": "mainhand"
+      },
+      {
+        "attribute": "attack_speed",
+        "name": "minecraft:base_attack_speed",
+        "amount": -3,
+        "operation": "add_value",
+        "slot": "mainhand"
+      }
+    ]
+  },
+  {
+    "id": 1052,
+    "name": "diamond_pickaxe",
+    "modifiers": [
+      {
+        "attribute": "attack_damage",
+        "name": "minecraft:base_attack_damage",
+        "amount": 4,
+        "operation": "add_value",
+        "slot": "mainhand"
+      },
+      {
+        "attribute": "attack_speed",
+        "name": "minecraft:base_attack_speed",
+        "amount": -2.799999952316284,
+        "operation": "add_value",
+        "slot": "mainhand"
+      }
+    ]
+  },
+  {
+    "id": 1053,
+    "name": "diamond_axe",
+    "modifiers": [
+      {
+        "attribute": "attack_damage",
+        "name": "minecraft:base_attack_damage",
+        "amount": 8,
+        "operation": "add_value",
+        "slot": "mainhand"
+      },
+      {
+        "attribute": "attack_speed",
+        "name": "minecraft:base_attack_speed",
+        "amount": -3,
+        "operation": "add_value",
+        "slot": "mainhand"
+      }
+    ]
+  },
+  {
+    "id": 1054,
+    "name": "diamond_hoe",
+    "modifiers": [
+      {
+        "attribute": "attack_damage",
+        "name": "minecraft:base_attack_damage",
+        "amount": 0,
+        "operation": "add_value",
+        "slot": "mainhand"
+      },
+      {
+        "attribute": "attack_speed",
+        "name": "minecraft:base_attack_speed",
+        "amount": 0,
+        "operation": "add_value",
+        "slot": "mainhand"
+      }
+    ]
+  },
+  {
+    "id": 1055,
+    "name": "netherite_sword",
+    "modifiers": [
+      {
+        "attribute": "attack_damage",
+        "name": "minecraft:base_attack_damage",
+        "amount": 7,
+        "operation": "add_value",
+        "slot": "mainhand"
+      },
+      {
+        "attribute": "attack_speed",
+        "name": "minecraft:base_attack_speed",
+        "amount": -2.4000000953674316,
+        "operation": "add_value",
+        "slot": "mainhand"
+      }
+    ]
+  },
+  {
+    "id": 1056,
+    "name": "netherite_shovel",
+    "modifiers": [
+      {
+        "attribute": "attack_damage",
+        "name": "minecraft:base_attack_damage",
+        "amount": 5.5,
+        "operation": "add_value",
+        "slot": "mainhand"
+      },
+      {
+        "attribute": "attack_speed",
+        "name": "minecraft:base_attack_speed",
+        "amount": -3,
+        "operation": "add_value",
+        "slot": "mainhand"
+      }
+    ]
+  },
+  {
+    "id": 1057,
+    "name": "netherite_pickaxe",
+    "modifiers": [
+      {
+        "attribute": "attack_damage",
+        "name": "minecraft:base_attack_damage",
+        "amount": 5,
+        "operation": "add_value",
+        "slot": "mainhand"
+      },
+      {
+        "attribute": "attack_speed",
+        "name": "minecraft:base_attack_speed",
+        "amount": -2.799999952316284,
+        "operation": "add_value",
+        "slot": "mainhand"
+      }
+    ]
+  },
+  {
+    "id": 1058,
+    "name": "netherite_axe",
+    "modifiers": [
+      {
+        "attribute": "attack_damage",
+        "name": "minecraft:base_attack_damage",
+        "amount": 9,
+        "operation": "add_value",
+        "slot": "mainhand"
+      },
+      {
+        "attribute": "attack_speed",
+        "name": "minecraft:base_attack_speed",
+        "amount": -3,
+        "operation": "add_value",
+        "slot": "mainhand"
+      }
+    ]
+  },
+  {
+    "id": 1059,
+    "name": "netherite_hoe",
+    "modifiers": [
+      {
+        "attribute": "attack_damage",
+        "name": "minecraft:base_attack_damage",
+        "amount": 0,
+        "operation": "add_value",
+        "slot": "mainhand"
+      },
+      {
+        "attribute": "attack_speed",
+        "name": "minecraft:base_attack_speed",
+        "amount": 0,
+        "operation": "add_value",
+        "slot": "mainhand"
+      }
+    ]
+  },
+  {
+    "id": 1068,
+    "name": "leather_helmet",
+    "modifiers": [
+      {
+        "attribute": "armor",
+        "name": "minecraft:armor.helmet",
+        "amount": 1,
+        "operation": "add_value",
+        "slot": "head"
+      },
+      {
+        "attribute": "armor_toughness",
+        "name": "minecraft:armor.helmet",
+        "amount": 0,
+        "operation": "add_value",
+        "slot": "head"
+      }
+    ]
+  },
+  {
+    "id": 1069,
+    "name": "leather_chestplate",
+    "modifiers": [
+      {
+        "attribute": "armor",
+        "name": "minecraft:armor.chestplate",
+        "amount": 3,
+        "operation": "add_value",
+        "slot": "chest"
+      },
+      {
+        "attribute": "armor_toughness",
+        "name": "minecraft:armor.chestplate",
+        "amount": 0,
+        "operation": "add_value",
+        "slot": "chest"
+      }
+    ]
+  },
+  {
+    "id": 1070,
+    "name": "leather_leggings",
+    "modifiers": [
+      {
+        "attribute": "armor",
+        "name": "minecraft:armor.leggings",
+        "amount": 2,
+        "operation": "add_value",
+        "slot": "legs"
+      },
+      {
+        "attribute": "armor_toughness",
+        "name": "minecraft:armor.leggings",
+        "amount": 0,
+        "operation": "add_value",
+        "slot": "legs"
+      }
+    ]
+  },
+  {
+    "id": 1071,
+    "name": "leather_boots",
+    "modifiers": [
+      {
+        "attribute": "armor",
+        "name": "minecraft:armor.boots",
+        "amount": 1,
+        "operation": "add_value",
+        "slot": "feet"
+      },
+      {
+        "attribute": "armor_toughness",
+        "name": "minecraft:armor.boots",
+        "amount": 0,
+        "operation": "add_value",
+        "slot": "feet"
+      }
+    ]
+  },
+  {
+    "id": 1072,
+    "name": "copper_helmet",
+    "modifiers": [
+      {
+        "attribute": "armor",
+        "name": "minecraft:armor.helmet",
+        "amount": 2,
+        "operation": "add_value",
+        "slot": "head"
+      },
+      {
+        "attribute": "armor_toughness",
+        "name": "minecraft:armor.helmet",
+        "amount": 0,
+        "operation": "add_value",
+        "slot": "head"
+      }
+    ]
+  },
+  {
+    "id": 1073,
+    "name": "copper_chestplate",
+    "modifiers": [
+      {
+        "attribute": "armor",
+        "name": "minecraft:armor.chestplate",
+        "amount": 4,
+        "operation": "add_value",
+        "slot": "chest"
+      },
+      {
+        "attribute": "armor_toughness",
+        "name": "minecraft:armor.chestplate",
+        "amount": 0,
+        "operation": "add_value",
+        "slot": "chest"
+      }
+    ]
+  },
+  {
+    "id": 1074,
+    "name": "copper_leggings",
+    "modifiers": [
+      {
+        "attribute": "armor",
+        "name": "minecraft:armor.leggings",
+        "amount": 3,
+        "operation": "add_value",
+        "slot": "legs"
+      },
+      {
+        "attribute": "armor_toughness",
+        "name": "minecraft:armor.leggings",
+        "amount": 0,
+        "operation": "add_value",
+        "slot": "legs"
+      }
+    ]
+  },
+  {
+    "id": 1075,
+    "name": "copper_boots",
+    "modifiers": [
+      {
+        "attribute": "armor",
+        "name": "minecraft:armor.boots",
+        "amount": 1,
+        "operation": "add_value",
+        "slot": "feet"
+      },
+      {
+        "attribute": "armor_toughness",
+        "name": "minecraft:armor.boots",
+        "amount": 0,
+        "operation": "add_value",
+        "slot": "feet"
+      }
+    ]
+  },
+  {
+    "id": 1076,
+    "name": "chainmail_helmet",
+    "modifiers": [
+      {
+        "attribute": "armor",
+        "name": "minecraft:armor.helmet",
+        "amount": 2,
+        "operation": "add_value",
+        "slot": "head"
+      },
+      {
+        "attribute": "armor_toughness",
+        "name": "minecraft:armor.helmet",
+        "amount": 0,
+        "operation": "add_value",
+        "slot": "head"
+      }
+    ]
+  },
+  {
+    "id": 1077,
+    "name": "chainmail_chestplate",
+    "modifiers": [
+      {
+        "attribute": "armor",
+        "name": "minecraft:armor.chestplate",
+        "amount": 5,
+        "operation": "add_value",
+        "slot": "chest"
+      },
+      {
+        "attribute": "armor_toughness",
+        "name": "minecraft:armor.chestplate",
+        "amount": 0,
+        "operation": "add_value",
+        "slot": "chest"
+      }
+    ]
+  },
+  {
+    "id": 1078,
+    "name": "chainmail_leggings",
+    "modifiers": [
+      {
+        "attribute": "armor",
+        "name": "minecraft:armor.leggings",
+        "amount": 4,
+        "operation": "add_value",
+        "slot": "legs"
+      },
+      {
+        "attribute": "armor_toughness",
+        "name": "minecraft:armor.leggings",
+        "amount": 0,
+        "operation": "add_value",
+        "slot": "legs"
+      }
+    ]
+  },
+  {
+    "id": 1079,
+    "name": "chainmail_boots",
+    "modifiers": [
+      {
+        "attribute": "armor",
+        "name": "minecraft:armor.boots",
+        "amount": 1,
+        "operation": "add_value",
+        "slot": "feet"
+      },
+      {
+        "attribute": "armor_toughness",
+        "name": "minecraft:armor.boots",
+        "amount": 0,
+        "operation": "add_value",
+        "slot": "feet"
+      }
+    ]
+  },
+  {
+    "id": 1080,
+    "name": "iron_helmet",
+    "modifiers": [
+      {
+        "attribute": "armor",
+        "name": "minecraft:armor.helmet",
+        "amount": 2,
+        "operation": "add_value",
+        "slot": "head"
+      },
+      {
+        "attribute": "armor_toughness",
+        "name": "minecraft:armor.helmet",
+        "amount": 0,
+        "operation": "add_value",
+        "slot": "head"
+      }
+    ]
+  },
+  {
+    "id": 1081,
+    "name": "iron_chestplate",
+    "modifiers": [
+      {
+        "attribute": "armor",
+        "name": "minecraft:armor.chestplate",
+        "amount": 6,
+        "operation": "add_value",
+        "slot": "chest"
+      },
+      {
+        "attribute": "armor_toughness",
+        "name": "minecraft:armor.chestplate",
+        "amount": 0,
+        "operation": "add_value",
+        "slot": "chest"
+      }
+    ]
+  },
+  {
+    "id": 1082,
+    "name": "iron_leggings",
+    "modifiers": [
+      {
+        "attribute": "armor",
+        "name": "minecraft:armor.leggings",
+        "amount": 5,
+        "operation": "add_value",
+        "slot": "legs"
+      },
+      {
+        "attribute": "armor_toughness",
+        "name": "minecraft:armor.leggings",
+        "amount": 0,
+        "operation": "add_value",
+        "slot": "legs"
+      }
+    ]
+  },
+  {
+    "id": 1083,
+    "name": "iron_boots",
+    "modifiers": [
+      {
+        "attribute": "armor",
+        "name": "minecraft:armor.boots",
+        "amount": 2,
+        "operation": "add_value",
+        "slot": "feet"
+      },
+      {
+        "attribute": "armor_toughness",
+        "name": "minecraft:armor.boots",
+        "amount": 0,
+        "operation": "add_value",
+        "slot": "feet"
+      }
+    ]
+  },
+  {
+    "id": 1084,
+    "name": "diamond_helmet",
+    "modifiers": [
+      {
+        "attribute": "armor",
+        "name": "minecraft:armor.helmet",
+        "amount": 3,
+        "operation": "add_value",
+        "slot": "head"
+      },
+      {
+        "attribute": "armor_toughness",
+        "name": "minecraft:armor.helmet",
+        "amount": 2,
+        "operation": "add_value",
+        "slot": "head"
+      }
+    ]
+  },
+  {
+    "id": 1085,
+    "name": "diamond_chestplate",
+    "modifiers": [
+      {
+        "attribute": "armor",
+        "name": "minecraft:armor.chestplate",
+        "amount": 8,
+        "operation": "add_value",
+        "slot": "chest"
+      },
+      {
+        "attribute": "armor_toughness",
+        "name": "minecraft:armor.chestplate",
+        "amount": 2,
+        "operation": "add_value",
+        "slot": "chest"
+      }
+    ]
+  },
+  {
+    "id": 1086,
+    "name": "diamond_leggings",
+    "modifiers": [
+      {
+        "attribute": "armor",
+        "name": "minecraft:armor.leggings",
+        "amount": 6,
+        "operation": "add_value",
+        "slot": "legs"
+      },
+      {
+        "attribute": "armor_toughness",
+        "name": "minecraft:armor.leggings",
+        "amount": 2,
+        "operation": "add_value",
+        "slot": "legs"
+      }
+    ]
+  },
+  {
+    "id": 1087,
+    "name": "diamond_boots",
+    "modifiers": [
+      {
+        "attribute": "armor",
+        "name": "minecraft:armor.boots",
+        "amount": 3,
+        "operation": "add_value",
+        "slot": "feet"
+      },
+      {
+        "attribute": "armor_toughness",
+        "name": "minecraft:armor.boots",
+        "amount": 2,
+        "operation": "add_value",
+        "slot": "feet"
+      }
+    ]
+  },
+  {
+    "id": 1088,
+    "name": "golden_helmet",
+    "modifiers": [
+      {
+        "attribute": "armor",
+        "name": "minecraft:armor.helmet",
+        "amount": 2,
+        "operation": "add_value",
+        "slot": "head"
+      },
+      {
+        "attribute": "armor_toughness",
+        "name": "minecraft:armor.helmet",
+        "amount": 0,
+        "operation": "add_value",
+        "slot": "head"
+      }
+    ]
+  },
+  {
+    "id": 1089,
+    "name": "golden_chestplate",
+    "modifiers": [
+      {
+        "attribute": "armor",
+        "name": "minecraft:armor.chestplate",
+        "amount": 5,
+        "operation": "add_value",
+        "slot": "chest"
+      },
+      {
+        "attribute": "armor_toughness",
+        "name": "minecraft:armor.chestplate",
+        "amount": 0,
+        "operation": "add_value",
+        "slot": "chest"
+      }
+    ]
+  },
+  {
+    "id": 1090,
+    "name": "golden_leggings",
+    "modifiers": [
+      {
+        "attribute": "armor",
+        "name": "minecraft:armor.leggings",
+        "amount": 3,
+        "operation": "add_value",
+        "slot": "legs"
+      },
+      {
+        "attribute": "armor_toughness",
+        "name": "minecraft:armor.leggings",
+        "amount": 0,
+        "operation": "add_value",
+        "slot": "legs"
+      }
+    ]
+  },
+  {
+    "id": 1091,
+    "name": "golden_boots",
+    "modifiers": [
+      {
+        "attribute": "armor",
+        "name": "minecraft:armor.boots",
+        "amount": 1,
+        "operation": "add_value",
+        "slot": "feet"
+      },
+      {
+        "attribute": "armor_toughness",
+        "name": "minecraft:armor.boots",
+        "amount": 0,
+        "operation": "add_value",
+        "slot": "feet"
+      }
+    ]
+  },
+  {
+    "id": 1092,
+    "name": "netherite_helmet",
+    "modifiers": [
+      {
+        "attribute": "armor",
+        "name": "minecraft:armor.helmet",
+        "amount": 3,
+        "operation": "add_value",
+        "slot": "head"
+      },
+      {
+        "attribute": "armor_toughness",
+        "name": "minecraft:armor.helmet",
+        "amount": 3,
+        "operation": "add_value",
+        "slot": "head"
+      },
+      {
+        "attribute": "knockback_resistance",
+        "name": "minecraft:armor.helmet",
+        "amount": 0.10000000149011612,
+        "operation": "add_value",
+        "slot": "head"
+      }
+    ]
+  },
+  {
+    "id": 1093,
+    "name": "netherite_chestplate",
+    "modifiers": [
+      {
+        "attribute": "armor",
+        "name": "minecraft:armor.chestplate",
+        "amount": 8,
+        "operation": "add_value",
+        "slot": "chest"
+      },
+      {
+        "attribute": "armor_toughness",
+        "name": "minecraft:armor.chestplate",
+        "amount": 3,
+        "operation": "add_value",
+        "slot": "chest"
+      },
+      {
+        "attribute": "knockback_resistance",
+        "name": "minecraft:armor.chestplate",
+        "amount": 0.10000000149011612,
+        "operation": "add_value",
+        "slot": "chest"
+      }
+    ]
+  },
+  {
+    "id": 1094,
+    "name": "netherite_leggings",
+    "modifiers": [
+      {
+        "attribute": "armor",
+        "name": "minecraft:armor.leggings",
+        "amount": 6,
+        "operation": "add_value",
+        "slot": "legs"
+      },
+      {
+        "attribute": "armor_toughness",
+        "name": "minecraft:armor.leggings",
+        "amount": 3,
+        "operation": "add_value",
+        "slot": "legs"
+      },
+      {
+        "attribute": "knockback_resistance",
+        "name": "minecraft:armor.leggings",
+        "amount": 0.10000000149011612,
+        "operation": "add_value",
+        "slot": "legs"
+      }
+    ]
+  },
+  {
+    "id": 1095,
+    "name": "netherite_boots",
+    "modifiers": [
+      {
+        "attribute": "armor",
+        "name": "minecraft:armor.boots",
+        "amount": 3,
+        "operation": "add_value",
+        "slot": "feet"
+      },
+      {
+        "attribute": "armor_toughness",
+        "name": "minecraft:armor.boots",
+        "amount": 3,
+        "operation": "add_value",
+        "slot": "feet"
+      },
+      {
+        "attribute": "knockback_resistance",
+        "name": "minecraft:armor.boots",
+        "amount": 0.10000000149011612,
+        "operation": "add_value",
+        "slot": "feet"
+      }
+    ]
+  },
+  {
+    "id": 1374,
+    "name": "mace",
+    "modifiers": [
+      {
+        "attribute": "attack_damage",
+        "name": "minecraft:base_attack_damage",
+        "amount": 5,
+        "operation": "add_value",
+        "slot": "mainhand"
+      },
+      {
+        "attribute": "attack_speed",
+        "name": "minecraft:base_attack_speed",
+        "amount": -3.4000000953674316,
+        "operation": "add_value",
+        "slot": "mainhand"
+      }
+    ]
+  },
+  {
+    "id": 1384,
+    "name": "skeleton_skull",
+    "modifiers": [
+      {
+        "attribute": "waypoint_transmit_range",
+        "name": "minecraft:waypoint_transmit_range_hide",
+        "amount": -1,
+        "operation": "add_multiplied_total",
+        "slot": "head"
+      }
+    ]
+  },
+  {
+    "id": 1385,
+    "name": "wither_skeleton_skull",
+    "modifiers": [
+      {
+        "attribute": "waypoint_transmit_range",
+        "name": "minecraft:waypoint_transmit_range_hide",
+        "amount": -1,
+        "operation": "add_multiplied_total",
+        "slot": "head"
+      }
+    ]
+  },
+  {
+    "id": 1386,
+    "name": "player_head",
+    "modifiers": [
+      {
+        "attribute": "waypoint_transmit_range",
+        "name": "minecraft:waypoint_transmit_range_hide",
+        "amount": -1,
+        "operation": "add_multiplied_total",
+        "slot": "head"
+      }
+    ]
+  },
+  {
+    "id": 1387,
+    "name": "zombie_head",
+    "modifiers": [
+      {
+        "attribute": "waypoint_transmit_range",
+        "name": "minecraft:waypoint_transmit_range_hide",
+        "amount": -1,
+        "operation": "add_multiplied_total",
+        "slot": "head"
+      }
+    ]
+  },
+  {
+    "id": 1388,
+    "name": "creeper_head",
+    "modifiers": [
+      {
+        "attribute": "waypoint_transmit_range",
+        "name": "minecraft:waypoint_transmit_range_hide",
+        "amount": -1,
+        "operation": "add_multiplied_total",
+        "slot": "head"
+      }
+    ]
+  },
+  {
+    "id": 1389,
+    "name": "dragon_head",
+    "modifiers": [
+      {
+        "attribute": "waypoint_transmit_range",
+        "name": "minecraft:waypoint_transmit_range_hide",
+        "amount": -1,
+        "operation": "add_multiplied_total",
+        "slot": "head"
+      }
+    ]
+  },
+  {
+    "id": 1390,
+    "name": "piglin_head",
+    "modifiers": [
+      {
+        "attribute": "waypoint_transmit_range",
+        "name": "minecraft:waypoint_transmit_range_hide",
+        "amount": -1,
+        "operation": "add_multiplied_total",
+        "slot": "head"
+      }
+    ]
+  },
+  {
+    "id": 1406,
+    "name": "copper_horse_armor",
+    "modifiers": [
+      {
+        "attribute": "armor",
+        "name": "minecraft:armor.body",
+        "amount": 4,
+        "operation": "add_value",
+        "slot": "body"
+      },
+      {
+        "attribute": "armor_toughness",
+        "name": "minecraft:armor.body",
+        "amount": 0,
+        "operation": "add_value",
+        "slot": "body"
+      }
+    ]
+  },
+  {
+    "id": 1407,
+    "name": "iron_horse_armor",
+    "modifiers": [
+      {
+        "attribute": "armor",
+        "name": "minecraft:armor.body",
+        "amount": 5,
+        "operation": "add_value",
+        "slot": "body"
+      },
+      {
+        "attribute": "armor_toughness",
+        "name": "minecraft:armor.body",
+        "amount": 0,
+        "operation": "add_value",
+        "slot": "body"
+      }
+    ]
+  },
+  {
+    "id": 1408,
+    "name": "golden_horse_armor",
+    "modifiers": [
+      {
+        "attribute": "armor",
+        "name": "minecraft:armor.body",
+        "amount": 7,
+        "operation": "add_value",
+        "slot": "body"
+      },
+      {
+        "attribute": "armor_toughness",
+        "name": "minecraft:armor.body",
+        "amount": 0,
+        "operation": "add_value",
+        "slot": "body"
+      }
+    ]
+  },
+  {
+    "id": 1409,
+    "name": "diamond_horse_armor",
+    "modifiers": [
+      {
+        "attribute": "armor",
+        "name": "minecraft:armor.body",
+        "amount": 11,
+        "operation": "add_value",
+        "slot": "body"
+      },
+      {
+        "attribute": "armor_toughness",
+        "name": "minecraft:armor.body",
+        "amount": 2,
+        "operation": "add_value",
+        "slot": "body"
+      }
+    ]
+  },
+  {
+    "id": 1410,
+    "name": "netherite_horse_armor",
+    "modifiers": [
+      {
+        "attribute": "armor",
+        "name": "minecraft:armor.body",
+        "amount": 19,
+        "operation": "add_value",
+        "slot": "body"
+      },
+      {
+        "attribute": "armor_toughness",
+        "name": "minecraft:armor.body",
+        "amount": 3,
+        "operation": "add_value",
+        "slot": "body"
+      },
+      {
+        "attribute": "knockback_resistance",
+        "name": "minecraft:armor.body",
+        "amount": 0.10000000149011612,
+        "operation": "add_value",
+        "slot": "body"
+      }
+    ]
+  },
+  {
+    "id": 1411,
+    "name": "leather_horse_armor",
+    "modifiers": [
+      {
+        "attribute": "armor",
+        "name": "minecraft:armor.body",
+        "amount": 3,
+        "operation": "add_value",
+        "slot": "body"
+      },
+      {
+        "attribute": "armor_toughness",
+        "name": "minecraft:armor.body",
+        "amount": 0,
+        "operation": "add_value",
+        "slot": "body"
+      }
+    ]
+  },
+  {
+    "id": 1447,
+    "name": "wooden_spear",
+    "modifiers": [
+      {
+        "attribute": "attack_damage",
+        "name": "minecraft:base_attack_damage",
+        "amount": 0,
+        "operation": "add_value",
+        "slot": "mainhand"
+      },
+      {
+        "attribute": "attack_speed",
+        "name": "minecraft:base_attack_speed",
+        "amount": -2.4615384340286255,
+        "operation": "add_value",
+        "slot": "mainhand"
+      }
+    ]
+  },
+  {
+    "id": 1448,
+    "name": "stone_spear",
+    "modifiers": [
+      {
+        "attribute": "attack_damage",
+        "name": "minecraft:base_attack_damage",
+        "amount": 1,
+        "operation": "add_value",
+        "slot": "mainhand"
+      },
+      {
+        "attribute": "attack_speed",
+        "name": "minecraft:base_attack_speed",
+        "amount": -2.666666626930237,
+        "operation": "add_value",
+        "slot": "mainhand"
+      }
+    ]
+  },
+  {
+    "id": 1449,
+    "name": "copper_spear",
+    "modifiers": [
+      {
+        "attribute": "attack_damage",
+        "name": "minecraft:base_attack_damage",
+        "amount": 1,
+        "operation": "add_value",
+        "slot": "mainhand"
+      },
+      {
+        "attribute": "attack_speed",
+        "name": "minecraft:base_attack_speed",
+        "amount": -2.8235294818878174,
+        "operation": "add_value",
+        "slot": "mainhand"
+      }
+    ]
+  },
+  {
+    "id": 1450,
+    "name": "iron_spear",
+    "modifiers": [
+      {
+        "attribute": "attack_damage",
+        "name": "minecraft:base_attack_damage",
+        "amount": 2,
+        "operation": "add_value",
+        "slot": "mainhand"
+      },
+      {
+        "attribute": "attack_speed",
+        "name": "minecraft:base_attack_speed",
+        "amount": -2.9473683834075928,
+        "operation": "add_value",
+        "slot": "mainhand"
+      }
+    ]
+  },
+  {
+    "id": 1451,
+    "name": "golden_spear",
+    "modifiers": [
+      {
+        "attribute": "attack_damage",
+        "name": "minecraft:base_attack_damage",
+        "amount": 0,
+        "operation": "add_value",
+        "slot": "mainhand"
+      },
+      {
+        "attribute": "attack_speed",
+        "name": "minecraft:base_attack_speed",
+        "amount": -2.9473683834075928,
+        "operation": "add_value",
+        "slot": "mainhand"
+      }
+    ]
+  },
+  {
+    "id": 1452,
+    "name": "diamond_spear",
+    "modifiers": [
+      {
+        "attribute": "attack_damage",
+        "name": "minecraft:base_attack_damage",
+        "amount": 3,
+        "operation": "add_value",
+        "slot": "mainhand"
+      },
+      {
+        "attribute": "attack_speed",
+        "name": "minecraft:base_attack_speed",
+        "amount": -3.0476189851760864,
+        "operation": "add_value",
+        "slot": "mainhand"
+      }
+    ]
+  },
+  {
+    "id": 1453,
+    "name": "netherite_spear",
+    "modifiers": [
+      {
+        "attribute": "attack_damage",
+        "name": "minecraft:base_attack_damage",
+        "amount": 4,
+        "operation": "add_value",
+        "slot": "mainhand"
+      },
+      {
+        "attribute": "attack_speed",
+        "name": "minecraft:base_attack_speed",
+        "amount": -3.13043475151062,
+        "operation": "add_value",
+        "slot": "mainhand"
+      }
+    ]
+  },
+  {
+    "id": 1483,
+    "name": "trident",
+    "modifiers": [
+      {
+        "attribute": "attack_damage",
+        "name": "minecraft:base_attack_damage",
+        "amount": 8,
+        "operation": "add_value",
+        "slot": "mainhand"
+      },
+      {
+        "attribute": "attack_speed",
+        "name": "minecraft:base_attack_speed",
+        "amount": -2.9000000953674316,
+        "operation": "add_value",
+        "slot": "mainhand"
+      }
+    ]
+  },
+  {
+    "id": 1485,
+    "name": "iron_nautilus_armor",
+    "modifiers": [
+      {
+        "attribute": "armor",
+        "name": "minecraft:armor.body",
+        "amount": 5,
+        "operation": "add_value",
+        "slot": "body"
+      },
+      {
+        "attribute": "armor_toughness",
+        "name": "minecraft:armor.body",
+        "amount": 0,
+        "operation": "add_value",
+        "slot": "body"
+      }
+    ]
+  },
+  {
+    "id": 1486,
+    "name": "golden_nautilus_armor",
+    "modifiers": [
+      {
+        "attribute": "armor",
+        "name": "minecraft:armor.body",
+        "amount": 7,
+        "operation": "add_value",
+        "slot": "body"
+      },
+      {
+        "attribute": "armor_toughness",
+        "name": "minecraft:armor.body",
+        "amount": 0,
+        "operation": "add_value",
+        "slot": "body"
+      }
+    ]
+  },
+  {
+    "id": 1487,
+    "name": "diamond_nautilus_armor",
+    "modifiers": [
+      {
+        "attribute": "armor",
+        "name": "minecraft:armor.body",
+        "amount": 11,
+        "operation": "add_value",
+        "slot": "body"
+      },
+      {
+        "attribute": "armor_toughness",
+        "name": "minecraft:armor.body",
+        "amount": 2,
+        "operation": "add_value",
+        "slot": "body"
+      }
+    ]
+  },
+  {
+    "id": 1488,
+    "name": "netherite_nautilus_armor",
+    "modifiers": [
+      {
+        "attribute": "armor",
+        "name": "minecraft:armor.body",
+        "amount": 19,
+        "operation": "add_value",
+        "slot": "body"
+      },
+      {
+        "attribute": "armor_toughness",
+        "name": "minecraft:armor.body",
+        "amount": 3,
+        "operation": "add_value",
+        "slot": "body"
+      },
+      {
+        "attribute": "knockback_resistance",
+        "name": "minecraft:armor.body",
+        "amount": 0.10000000149011612,
+        "operation": "add_value",
+        "slot": "body"
+      }
+    ]
+  },
+  {
+    "id": 1489,
+    "name": "copper_nautilus_armor",
+    "modifiers": [
+      {
+        "attribute": "armor",
+        "name": "minecraft:armor.body",
+        "amount": 4,
+        "operation": "add_value",
+        "slot": "body"
+      },
+      {
+        "attribute": "armor_toughness",
+        "name": "minecraft:armor.body",
+        "amount": 0,
+        "operation": "add_value",
+        "slot": "body"
+      }
+    ]
+  }
+]

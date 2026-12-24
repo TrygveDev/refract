@@ -10,13 +10,12 @@ import wire.{MAX_STRING, Writer}
 
 const MAX_LIST: usize = 1048576
 
-/// The entries 1.21.7 added to two synchronized registries (both 1.21.8 captures: the server's
-/// `registry_data` has `dennis` at 14 of 51 painting variants and `lava_chicken` at 9 of 21
-/// jukebox songs, and the 1.21.6 capture has neither, the rest in the same order). Entries after
-/// them have IDs one higher than a 1.21.6 client gives them, so the step maps every ID into
-/// these registries.
+/// The entry 1.21.7 added to a synchronized registry (both 1.21.8 captures: the server's
+/// `registry_data` has `dennis` at 14 of 51 painting variants, and the 1.21.6 capture doesn't, the
+/// rest in the same order). Entries after it have IDs one higher than a 1.21.6 client gives them, so
+/// the step maps every ID into this registry. The jukebox song 1.21.7 added, `lava_chicken`, stays: a
+/// client takes any song, and `types.entries` has given it a sound the client knows.
 const NEW_PAINTINGS: [str; 1] = ["minecraft:dennis"]
-const NEW_SONGS: [str; 1] = ["minecraft:lava_chicken"]
 
 fn listed(names: [str; 1], name: String) -> bool {
     for n in names {
@@ -34,16 +33,13 @@ struct Entry {
     data: Tag?
 }
 
-/// `registry_data`: the new painting variant and jukebox song are left out, and the step keeps
-/// how the others' IDs move.
+/// `registry_data`: the new painting variant is left out, and the step keeps how the others' IDs move.
 pub struct RegistryData {}
 
 impl Handler<Store> for RegistryData {
     fn run(ctx: mut Ctx<Store>) ! Error {
         let registry = try ctx.r.string(MAX_STRING)
-        let paintings = registry == "minecraft:painting_variant"
-        let songs = registry == "minecraft:jukebox_song"
-        if not paintings and not songs {
+        if registry != "minecraft:painting_variant" {
             ctx.pass()
             return
         }
@@ -55,7 +51,6 @@ impl Handler<Store> for RegistryData {
             let data = if has { try read(mut ctx.r, Form.Nameless) } else { none }
             entries.push(Entry { name: name, has: has, data: data })
         }
-        let new = if paintings { NEW_PAINTINGS } else { NEW_SONGS }
         var names = List<String>()
         var kept = List<String>()
         var out = Writer.new()
@@ -64,7 +59,7 @@ impl Handler<Store> for RegistryData {
         var body = Writer.new()
         for e in entries {
             names.push(e.name.copy())
-            if listed(new, e.name.copy()) {
+            if listed(NEW_PAINTINGS, e.name.copy()) {
                 continue
             }
             kept.push(e.name.copy())
@@ -77,15 +72,11 @@ impl Handler<Store> for RegistryData {
         }
         out.varint(count)
         out.raw(body.into_bytes())
-        if paintings {
-            var fallbacks = List<i32>()
-            for e in entries {
-                fallbacks.push(if listed(new, e.name.copy()) { same_size(entries, e) } else { -1 })
-            }
-            ctx.store.set_paintings(names, kept, fallbacks)
-        } else {
-            ctx.store.set_songs(names, kept)
+        var fallbacks = List<i32>()
+        for e in entries {
+            fallbacks.push(if listed(NEW_PAINTINGS, e.name.copy()) { same_size(entries, e) } else { -1 })
         }
+        ctx.store.set_paintings(names, kept, fallbacks)
         ctx.to_client("registry_data", out)
     }
 }
@@ -128,7 +119,7 @@ fn same_size(entries: List<Entry>, of: Entry) -> i32 {
 }
 
 /// `tags` (configuration and play, vanilla `update_tags`): item IDs mapped, and painting variant
-/// and jukebox song IDs mapped, the new entries left out of their tags. Blocks, entity types
+/// IDs mapped, the new one left out of its tags. Blocks, entity types
 /// and the other registries are the same on both sides.
 pub struct UpdateTags {}
 
@@ -139,14 +130,13 @@ impl Handler<Store> for UpdateTags {
         for _ in 0usize..n {
             let registry = try ctx.r.string(MAX_STRING)
             let painting = registry == "minecraft:painting_variant"
-            let song = registry == "minecraft:jukebox_song"
             ctx.w.string(registry, MAX_STRING)
             let tags = try ctx.r.count(MAX_LIST)
             ctx.w.varint(i32.wrap(tags))
             var kept = Writer.new()
             for _ in 0usize..tags {
                 try ctx.r.copy_string(mut ctx.w, MAX_STRING)
-                if not painting and not song {
+                if not painting {
                     try every_member(registry, ctx.store.down.ids, mut ctx.r, mut ctx.w)
                     continue
                 }
@@ -155,8 +145,7 @@ impl Handler<Store> for UpdateTags {
                 var count = 0
                 for _ in 0usize..ids {
                     let id = try ctx.r.varint()
-                    let to = if painting { try painting_in_tag(ctx.store, id) } else { try ctx.store.down.ids.song(id) }
-                    if let v = to {
+                    if let v = try painting_in_tag(ctx.store, id) {
                         kept.varint(v)
                         count += 1
                     }

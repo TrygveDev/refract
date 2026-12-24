@@ -71,7 +71,8 @@ client would. This is **schema-checked**. [TESTING.md](dev/TESTING.md#every-soun
 **The same recordings** also counts a sound that an older game has under another name, and one the client has among its files
 without a number for it, which is then played by its name. **From the pack** are those a player hears as they are who said yes to
 [the resource pack](../plugin/README.md#newer-sounds) and comes for the second time: the server fetches the recordings from Mojang, and the pack has them. The last
-column is what they weigh, which a player downloads once. A **stand-in** is another sound, as near as there is one. The rest is
+column is what they weigh, which a player downloads once. A **stand-in** is another sound, as near as there is one, and played
+about as loud as the real one, which was measured in Mojang's recordings. The rest is
 silence: no sound is better than a wrong one. Without the pack those it has are stand-ins or silence too.
 
 ${lines(['Client', 'The same recordings', 'From the pack', 'Stand-in', 'Nothing', 'The pack\'s sounds'], [...how].map(([key, protocols]) => [clients(protocols), ...key.split(' | ')]))}

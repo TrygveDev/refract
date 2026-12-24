@@ -14,7 +14,7 @@ import steps.s767_768.clientbound.{Advancements, BlockAction, BlockChange, Block
 import steps.s767_768.lines.{PlayerInfo, PlayerRemove}
 import steps.s767_768.recipes.{ChangeSettings, PlaceGhostRecipe, PlaceRecipe, RecipeBookAdd, RecipeBookRemove, RecipeBookSettings, SeenRecipe}
 import steps.s767_768.registries.{FeatureFlags, RegistryData, UpdateTags}
-import steps.s767_768.serverbound.{ClientInformation, ContainerButtonClick, ContainerClick, ContainerClose as ContainerCloseUp, HeldByClient, Moved, PlayerCommand, SetCreativeModeSlot, SteerVehicle, TeleportConfirm, UseItem, UseItemOn}
+import steps.s767_768.serverbound.{ClientInformation, Command, ContainerButtonClick, ContainerClick, ContainerClose as ContainerCloseUp, HeldByClient, Moved, PlayerCommand, SetCreativeModeSlot, SteerVehicle, TeleportConfirm, UseItem, UseItemOn}
 import steps.s767_768.store.{Store, new_store, serve}
 
 pub fn step() -> Step { return table().build_serving(new_store, serve) }
@@ -103,6 +103,8 @@ pub fn table() -> Table<Store> {
     }
     t.rewrite<UseItemOn>(down, play, sb, "block_place")
     t.custom<UseItem>(down, play, sb, "use_item")
+    t.custom<Command>(down, play, sb, "chat_command")
+    t.custom<Command>(down, play, sb, "chat_command_signed")
     t.rewrite<ContainerCloseUp>(down, play, sb, "close_window")
     t.custom<ContainerClick>(down, play, sb, "window_click")
     t.custom<HeldByClient>(down, play, sb, "held_item_slot")

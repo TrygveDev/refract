@@ -4,7 +4,7 @@
 /// (`textures/sounds.calx`).
 module gen.sounds
 
-pub const SOUNDS: [u8; 273425] = embed("sounds.bin")
+pub const SOUNDS: [u8; 316046] = embed("sounds.bin")
 
 /// The SHA-1 of these bytes, which tells this table from another one.
-pub const MARK: str = "03c2981f8ce5a81dab4b51787481c4ce8aea6873"
+pub const MARK: str = "f3fd6137e20bf8fb16b9e17d826d2c50eb3f06c2"
