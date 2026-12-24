@@ -46,7 +46,7 @@ async function soon (check, ms) {
  * resource pack Refract offers, and the stages start once it is loaded. `beside` are other plugins
  * on the server. A stage can name `dataPacks` of ours (lib/data-pack.js) it needs there.
  */
-export async function runSurvival ({ client: version, stages, plugin, calcite, task, logDir, log = () => {}, trace = false, latency = 0, clicks, packs = false, beside = [], budget }) {
+export async function runSurvival ({ client: version, stages, plugin, calcite, task, logDir, log = () => {}, trace = false, latency = 0, clicks, packs = false, settings = '', beside = [], budget }) {
   const protocol = toProtocol(version)
   fs.mkdirSync(logDir, { recursive: true })
   const report = {
@@ -62,7 +62,7 @@ export async function runSurvival ({ client: version, stages, plugin, calcite, t
       // Without an op the area protects nothing. Stage `protected` makes one for a while.
       properties: { difficulty: 'easy', 'spawn-protection': 16 }, copyLogTo: logFile,
       ...budget && { capabilities: `${fs.readFileSync(path.join(repoRoot(), 'plugin', 'capabilities.toml'), 'utf8')}frame-budget-ms = ${budget}\n` },
-      pluginConfig: pluginConfig({ trace, username: USERNAME }) + (packs ? PACKS_ON : PACKS_OFF)
+      pluginConfig: pluginConfig({ trace, username: USERNAME }) + (packs ? PACKS_ON : PACKS_OFF) + `${settings}\n`
     })
     if (!backend.proc.lines.some(l => /Loaded plugin refract /.test(l))) throw new Error('Refract failed to load')
     if (packs && !await soon(() => backend.proc.lines.some(l => READY.test(l)), READY_WITHIN)) throw new Error('the plugin made no packs')

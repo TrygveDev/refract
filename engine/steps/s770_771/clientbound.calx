@@ -29,12 +29,9 @@ const SOURCE_UI: i32 = 10
 const SOURCE_MASTER: i32 = 0
 
 /// `level_event` types whose data is a block state: 2001 (block broken) and 3008 (brushing
-/// finished), as in 1.21.11 (s774_775; inferred unchanged since 1.20, when brushing came). 1010
-/// (a jukebox starting a song) carries the song's `jukebox_song` registry ID (1.21.8 server jar,
-/// `JukeboxSongPlayer.play`; the same in 1.21.6, inferred).
+/// finished), as in 1.21.11 (s774_775; inferred unchanged since 1.20, when brushing came).
 const EVENT_BREAK: i32 = 2001
 const EVENT_BRUSHED: i32 = 3008
-const EVENT_JUKEBOX: i32 = 1010
 
 /// `stat_type` registry IDs (1.21.5 and 1.21.6 registry reports, the same): mined (0) counts
 /// blocks, crafted (1) to dropped (5) items, killed (6) and killed_by (7) entity types, custom (8)
@@ -252,8 +249,7 @@ impl Through<Store> for Chunk {
     }
 }
 
-/// `world_event` (vanilla `level_event`): the block state of the events that carry one, and a
-/// jukebox's song; a song the client doesn't have is dropped with its event.
+/// `world_event` (vanilla `level_event`): the block state of the events that carry one.
 pub struct LevelEvent {}
 
 impl Handler<Store> for LevelEvent {
@@ -265,9 +261,6 @@ impl Handler<Store> for LevelEvent {
         let data = try ctx.r.i32()
         if event == EVENT_BREAK or event == EVENT_BRUSHED {
             out.i32(try ctx.store.down.ids.state(data))
-        } else if event == EVENT_JUKEBOX {
-            let song = try ctx.store.down.ids.song(data) else return
-            out.i32(song)
         } else {
             out.i32(data)
         }

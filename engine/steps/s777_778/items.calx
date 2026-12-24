@@ -36,14 +36,16 @@
 /// is.
 module steps.s777_778.items
 
-import nbt.tag.{Form, copy}
+import nbt.tag.{Form, copy, skip}
 import steps.s777_778.armor.{HIDES_DYE_FROM, leather_for, own_leather, stays_usual}
 import steps.s777_778.looks.{ItemLooks}
 import steps.s777_778.maps.{DISPENSE_BEHAVIOR, Maps, SILENT_777}
+import steps.s777_778.numbers.{numbers_of}
 import steps.s777_778.unseen.{ENCHANTMENTS, STORED_ENCHANTMENTS, Unseen, unshow}
+import textures.trims.{LACKS_PATTERNS, PICTURED}
 import types.hashed.{Hashed}
 import types.parts.{Parts}
-import types.patch.{CUSTOM_DATA, DYED_COLOR_778, ITEM_NAME, Patch, TRIM_778}
+import types.patch.{ATTRIBUTE_MODIFIERS, CUSTOM_DATA, DYED_COLOR_778, ITEM_NAME, Patch, TRIM_778, UNBREAKABLE}
 import types.substitute.{checked}
 import wire.{MAX_STRING, Reader, Writer, from_hex, to_hex}
 
@@ -118,6 +120,18 @@ pub struct Items {
     pub client: i32 = i32.MAX
 }
 
+// Has the tooltip leave component `kind` out: beside the wear that shows the client what the item is (`looks`), or alone.
+fn hide(patch: mut Patch, kind: i32) ! Error {
+    // Not hidden as a whole, and one component that is.
+    let worn: List<u8> = [0, 1, u8.wrap(UNBREAKABLE)]
+    if patch.body_of(TOOLTIP_DISPLAY) == some(worn.copy()) {
+        try patch.take_out(TOOLTIP_DISPLAY, TOOLTIP_DISPLAY)
+        _ = patch.give(TOOLTIP_DISPLAY, TOOLTIP_DISPLAY, Writer.on([0, 2, u8.wrap(UNBREAKABLE), u8.wrap(kind)]))
+        return
+    }
+    _ = patch.give(TOOLTIP_DISPLAY, TOOLTIP_DISPLAY, Writer.on([0, 1, u8.wrap(kind)]))
+}
+
 impl Items {
     pub fn new(maps: own Maps) -> Items {
         return Items { maps: maps }
@@ -152,6 +166,12 @@ impl Items {
         patch.write(mut w)
     }
 
+    // Whether the client's pack has pictures of trims that its game lacks (`textures.trims`).
+    fn pictures_trims(self) -> bool {
+        let looks = self.looks else return false
+        return looks.trims and self.client <= LACKS_PATTERNS
+    }
+
     // What `dyed_color` is in the destination.
     fn dye(self) -> i32 ! Error {
         return (try self.maps.component(DYED_COLOR_778)) ?? DYED_COLOR_778
@@ -163,11 +183,11 @@ impl Items {
         return looks.dressed(item) != none and not (looks.trims and patch.says(TRIM_778))
     }
 
-    // Whether nothing but the item can say what `item` looks like when the player wears it: no pack, and not the stack itself.
+    // Whether nothing but the item can say what `item` looks like when the player wears it: no pack, or one that shows it by a trim where the
+    // stack has its own, and not the stack itself.
     fn bare(self, item: i32, patch: Patch) -> bool {
         if patch.says(EQUIPPABLE) { return false }
-        let looks = self.looks else return true
-        return looks.dressed(item) == none
+        return not self.shows_worn(item, patch)
     }
 
     /// Whether item `item` is another one in the player's hand than everywhere else.
@@ -198,24 +218,30 @@ impl Items {
         let mapped = try self.maps.item(item)
         let kinds = (CUSTOM_DATA, ITEM_NAME)
         if self.maps.down() {
+            if self.pictures_trims() and patch.says(TRIM_778) { try patch.note(PICTURED, 1, CUSTOM_DATA) }
+            // Only a tooltip shows them, and there is none of a stack inside another.
+            if depth == 0 {
+                if let numbers = numbers_of(item, self.client) { _ = patch.give(ATTRIBUTE_MODIFIERS, ATTRIBUTE_MODIFIERS, numbers) }
+            }
             if usual { return try patch.settle(self.maps.ids, item, mapped, named, kinds) }
+            let bare = self.bare(item, patch)
             if let looks = self.looks {
                 if let (c, body) = looks.model(item) {
                     _ = patch.give(c, c, body)
                 }
-                if let (c, body) = looks.dressed(item) {
-                    var given = Reader.new(body.into_bytes())
-                    var sent = Writer.new()
-                    try self.component(c, mut given, mut sent, 0)
-                    _ = patch.give(c, c, sent)
+                if not bare {
+                    if let (c, body) = looks.dressed(item) {
+                        var given = Reader.new(body.into_bytes())
+                        var sent = Writer.new()
+                        try self.component(c, mut given, mut sent, 0)
+                        _ = patch.give(c, c, sent)
+                    }
                 }
                 if depth == 0 { try looks.wear(item, mut patch) }
             }
-            let bare = self.bare(item, patch)
             if let (_, dye, _) = own_leather(item, self.client, bare) {
                 _ = patch.give(DYED_COLOR_778, try self.dye(), dye)
-                // Not hidden as a whole, and one component that is.
-                if self.client >= HIDES_DYE_FROM { _ = patch.give(TOOLTIP_DISPLAY, TOOLTIP_DISPLAY, Writer.on([0, 1, u8.wrap(try self.dye())])) }
+                if self.client >= HIDES_DYE_FROM { try hide(mut patch, try self.dye()) }
             }
             if let (shown, name, rarity) = self.goes_as(item, bare) {
                 try patch.stand_for(self.maps.ids, item, name, rarity, named, kinds)
@@ -224,6 +250,7 @@ impl Items {
             return try patch.settle(self.maps.ids, item, mapped, named, kinds)
         }
         if let looks = self.looks { try looks.unwear(mut patch) }
+        _ = try patch.noted(PICTURED, CUSTOM_DATA)
         // Going up `mapped` is the item the client's stack is of, and the mark may name another. The stack may be from before the client had the
         // pack, or from after.
         var real: i32? = none
@@ -236,6 +263,7 @@ impl Items {
             }
         }
         let back = real ?? (try patch.settle(self.maps.ids, item, mapped, named, kinds))
+        if let numbers = numbers_of(back, self.client) { patch.take_back(ATTRIBUTE_MODIFIERS, numbers) }
         if let (_, dye, _) = own_leather(back, self.client, true) {
             patch.take_back(DYED_COLOR_778, dye)
             // 26.4 has `split_lines` before that.
@@ -330,8 +358,7 @@ impl Items {
             if c == CONTAINER {
                 closed = some(try self.contents(mut r))
             } else {
-                unused.clear()
-                try self.component(c, mut r, mut unused, 0)
+                try self.pass(c, mut r, mut unused)
             }
             var body = Writer.new()
             r.copy_since(start, mut body)
@@ -339,6 +366,31 @@ impl Items {
         }
         for _ in 0usize..removed { stack.removed.push(try r.varint()) }
         return some((stack, closed))
+    }
+
+    // Passes over component `c`. A window of full boxes has ten thousand of them, so what nearly every stack has isn't written anew only to be
+    // forgotten. `unused` takes what `component` makes of the others.
+    fn pass(self, c: i32, r: mut Reader, unused: mut Writer) ! Error {
+        match c {
+            // Numbers: max_stack_size, max_damage, damage, repair_cost
+            1 | 2 | 3 | 19 => _ = try r.varint(),
+            // custom_data, custom_name, item_name
+            0 | 6 | 9 => try skip(mut r, Form.Nameless),
+            // lore
+            11 => {
+                for _ in 0usize..(try r.count(MAX_LIST)) { try skip(mut r, Form.Nameless) }
+            },
+            ENCHANTMENTS | STORED_ENCHANTMENTS => {
+                for _ in 0usize..(try r.count(MAX_LIST)) {
+                    _ = try r.varint()
+                    _ = try r.varint()
+                }
+            },
+            _ => {
+                unused.clear()
+                try self.component(c, mut r, mut unused, 0)
+            },
+        }
     }
 
     // Passes over a `container` component and gives what a game shows of it.
@@ -391,8 +443,7 @@ impl Items {
             let kind = try r.varint()
             let c = try self.maps.canon(kind)
             let start = r.mark()
-            unused.clear()
-            try self.component(c, mut r, mut unused, 0)
+            try self.pass(c, mut r, mut unused)
             if not shown or not NAMING.contains(c) { continue }
             kept.varint(kind)
             n += 1

@@ -443,6 +443,18 @@ function buildRarities (ctx) {
     .filter(i => i.rarity !== 'common')
 }
 
+/** What an item adds to the attributes of whoever has it, such as its damage and its armor, for the items that add something. */
+function buildModifiers (ctx) {
+  return registryEntries(ctx.registries, 'minecraft:item')
+    .map(({ id, name }) => ({
+      id,
+      name,
+      modifiers: (ctx.components(name)['minecraft:attribute_modifiers'] ?? [])
+        .map(({ type, id, amount, operation, slot }) => ({ attribute: stripNs(type), name: id, amount, operation, slot }))
+    }))
+    .filter(i => i.modifiers.length)
+}
+
 /** materials.json keys tool items by ID: carried from the previous version with IDs remapped by name. */
 function buildMaterials (ctx, prevVersion) {
   const prevDir = versionDataDir(prevVersion)
@@ -474,6 +486,7 @@ export const BUILDERS = {
   enchantments: buildEnchantments,
   foods: buildFoods,
   rarities: buildRarities,
+  modifiers: buildModifiers,
   materials: buildMaterials
 }
 

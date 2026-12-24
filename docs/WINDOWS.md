@@ -17,7 +17,7 @@ A client opens those as themselves, but for these:
 | Jukebox | before 26.4 | A chest of three rows |
 | Smithing table | before 1.19.4 | A hopper: template, item, material, a gray pane, result |
 | Stonecutter, loom | before 1.14 | A chest of six rows: what goes in at the left of the first row, the result at its right end, and the choices from the second row down. A click on a choice picks it |
-| Lectern | before 1.14 | The book, to read. The player can't turn the page for others or take the book out. Breaking the lectern gives it back |
+| Lectern | before 1.14 | The book, to read. One page more at its end says which page others see, turns the lectern to any other, and takes the book out |
 | Grindstone, cartography table | before 1.14 | An anvil |
 | Blast furnace, smoker | before 1.14 | A furnace |
 | Crafter | before 1.20.3 | A crafting table that shows what the crafter would make, which nobody can take out. A click on an empty slot switches it off and on, with a gray pane in one that is off. Up to 1.13.2 the title says Crafting, as the game writes that itself |
@@ -33,13 +33,16 @@ the two lists above, so a new kind of window goes in both ([how](dev/TESTING.md#
 | Client | Recipes it can show, when the player knows all of them |
 |---|---:|
 | 1.8 to 1.11.2 | none: the game had no recipe book |
-| 1.12 to 1.12.2 | 434 of the 443 it was made with |
-| 1.13.2 | 1342 |
-| 1.14.4 to 1.21.1 | 1385 |
+| 1.12 to 1.12.2 | all 432 its book was made to show |
+| 1.13 to 1.13.2 | 1343 |
+| 1.14 to 1.21.1 | 1386 |
 
-The server has 1639 recipes for its book. 254 of them are the stonecutter's, which these clients never showed there.
-1.13.2 also lacks the 43 for blast furnaces, smokers and campfires. 1.12.0 moves the items into the grid itself, and Refract
-makes the same moves on the server with clicks. From 1.21.2 on the client gets the server's own packets.
+That is every recipe these books have a place for. The server knows 1798. 382 of them are the stonecutter's and 30 the smithing table's, which had
+no book. 1.13 also lacks the 43 for blast furnaces, smokers and campfires, blocks that came with 1.14. 1.12 has its recipes built in, so
+a newer one can't be added: it is made by hand. Of the 443 it was made with, 11 are never in its book, such as dyeing armor and copying a map.
+
+1.12.0 moves the items into the grid itself, and Refract makes the same moves on the server with clicks. From 1.21.2 on the client gets the
+server's own packets.
 
 ## What has been tried
 

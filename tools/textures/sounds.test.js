@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict'
 import fs from 'node:fs'
 import test from 'node:test'
-import { choose, entriesOf, read, rulesFrom, table } from './sounds.js'
+import { choose, entriesOf, groupOf, read, rulesFrom, table } from './sounds.js'
 
 const recording = (hash, kb) => ({ hash: hash.repeat(20), size: kb * 1024 })
 const newest = {
@@ -29,10 +29,15 @@ test('a sound that plays another has its recordings, as loud and as high as both
 test('a recording comes along for what it is worth, a second one for less, and none the game has', () => {
   const lacked = ['block.tuff.step', 'music.new', 'item.horn']
   const worthOf = rulesFrom('10 0.5 block.*\n1000000 0 music.*\n1 0 item.*')
-  // The song doesn't fit, and the horn isn't worth its 40 KB.
-  assert.deepEqual([...choose(newest, new Map(), lacked, worthOf)], ['tuff1', 'tuff2'])
+  // The song doesn't fit, and the horn isn't worth its 40 KB, but it is the only one of its sound.
+  assert.deepEqual([...choose(newest, new Map(), lacked, worthOf)], ['tuff1', 'tuff2', 'horn'])
   assert.deepEqual([...choose(newest, new Map(), lacked, rulesFrom('10 0.2 block.*'))], ['tuff1'])
-  assert.deepEqual([...choose(newest, new Map([[newest.files.get('tuff1').hash, 'old/tuff']]), lacked, worthOf)], ['tuff2'])
+  assert.deepEqual([...choose(newest, new Map([[newest.files.get('tuff1').hash, 'old/tuff']]), lacked, worthOf)], ['tuff2', 'horn'])
+})
+
+test('1.8 has a newer sound with those of its own kind', () => {
+  const groups = { 'block.tuff.step': 'neutral', 'block.tuff.break': 'block', 'block.note_block.flute': 'record', 'music_disc.pigstep': 'record', 'entity.warden.roar': 'hostile', 'entity.strider.hurt': 'neutral', 'entity.player.attack.crit': 'player', 'item.shield.block': 'player', 'ui.stonecutter.take_result': 'block', 'ui.toast.in': 'master' }
+  for (const [sound, group] of Object.entries(groups)) assert.equal(groupOf(sound), group, sound)
 })
 
 test('the table reads back', () => {
@@ -45,6 +50,6 @@ test('the table reads back', () => {
 test('no client has more to download than was said, and nobody takes the recordings along', () => {
   const packs = read()
   assert.ok(packs.length > 25)
-  for (const { protocols, bytes, sounds } of packs) assert.ok(bytes < 5.1e6 && sounds.length > 20, `${protocols}: ${bytes}`)
+  for (const { protocols, bytes, sounds } of packs) assert.ok(bytes < 13.5e6 && sounds.length > 20, `${protocols}: ${bytes}`)
   assert.equal(fs.readFileSync(new URL('../../engine/gen/sounds.bin', import.meta.url)).indexOf('OggS'), -1)
 })

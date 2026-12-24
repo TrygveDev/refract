@@ -13,6 +13,7 @@ node tools/blocks/digging.mjs build/xlate <folder>/servers <folder>  # engine/ge
 node tools/blocks/shapes.mjs <folder>             # shapes.bin, from which docs/BLOCKS.md is counted
 node tools/blocks/obstacles.mjs                   # engine/gen/obstacles.calx, from shapes.bin
 node tools/blocks/picks.mjs                       # engine/gen/picks.calx, from shapes.bin and the names of 26.4
+node tools/blocks/numbers.mjs                     # engine/gen/numbers.calx, from data/supplement: what newer weapons and armor say of themselves
 node tools/blocks/solid.mjs                       # engine/gen/solid.calx, from the same: what nobody can see past
 node tools/blocks/breaks.mjs <folder>             # engine/gen/breaks.calx, or with --check whether it is up to date
 node tools/blocks/shelved.mjs                     # engine/gen/shelved.calx, or with --check whether it is up to date
@@ -66,5 +67,5 @@ itself, without the help.
 for sounds it gets with Refract's pack. The sets of sounds are plain data in 26.4's client. Make it again after a change of `tools/textures/sounds.txt`.
 It also writes what each block sounds like when it is put down, for `engine/own_hands.calx`: 1.8 doesn't play that for the player who does it.
 
-`picks.mjs` writes which item each block of 26.4 gives when it is picked, and whether it fills its place for who aims at it, for `engine/picks.calx`, and which items aim for themselves, for `engine/pours.calx`. Nearly every block gives the
+`picks.mjs` writes which item each block of 26.4 gives when it is picked, and whether it fills its place for who aims at it, for `engine/picks.calx`, which items aim for themselves, for `engine/pours.calx`, and which blocks do something by themselves when they are clicked, for `engine/refused.calx`. Nearly every block gives the
 item of its own name. The others were read in the game's code (`getCloneItemStack` in 26.4.1), and the file names them. Look there for blocks of a new version whose item has another name.

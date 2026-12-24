@@ -46,8 +46,6 @@ pub struct Tables {
     /// synchronized registry differs. It comes from the server's `registry_data`, so a step sets
     /// it per connection; -1 means the destination has no such variant, none means unchanged.
     pub paintings: IdMap?
-    /// Jukebox song IDs (the `jukebox_playable` component), the same way.
-    pub songs: IdMap?
     /// Instrument IDs (the `instrument` component), the same way: from 1.21.2 the registry is
     /// synchronized, before it is built into the client (1.21.1 and 1.21.3 registry reports).
     pub instruments: IdMap?
@@ -72,6 +70,8 @@ pub struct Tables {
     /// other (1.21.5 and 1.21.4). A step sets it per connection from `registry_data`; -1 means no
     /// template is known, none that the step crosses no such change.
     pub trim_templates: IdMap?
+    /// The server's item tags that have nothing the destination has, with their items. A step sets them from `tags`.
+    pub gone: Map<String, List<i32>> = Map<String, List<i32>>()
 }
 
 impl Ids {
@@ -103,7 +103,7 @@ impl Ids {
             if protocol == to { silent = none_of_it }
             if protocol == from { click = clicked }
         }
-        return Ids { from: from, to: to, maps: Box(Tables { states: states, blocks: blocks, items: items, particles: particles, sounds: sounds, silent: silent, click: click, entities: entities, attributes: none, block_entities: none, paintings: none, songs: none, instruments: none, effects: none, enchantments: none, entity_names: none, block_entity_names: none, trim_templates: none }) }
+        return Ids { from: from, to: to, maps: Box(Tables { states: states, blocks: blocks, items: items, particles: particles, sounds: sounds, silent: silent, click: click, entities: entities, attributes: none, block_entities: none, paintings: none, instruments: none, effects: none, enchantments: none, entity_names: none, block_entity_names: none, trim_templates: none }) }
     }
 
     /// Whether the maps go from the newer protocol to the older one.
@@ -177,11 +177,6 @@ impl Ids {
     /// Painting variant `id` in the destination, or none if the destination doesn't have it.
     pub fn painting(self, id: i32) -> i32? ! Error {
         return try optional_map(self.maps.value.paintings, id, "painting variant", self.from)
-    }
-
-    /// Jukebox song `id` in the destination, or none if the destination doesn't have it.
-    pub fn song(self, id: i32) -> i32? ! Error {
-        return try optional_map(self.maps.value.songs, id, "jukebox song", self.from)
     }
 
     /// Instrument `id` in the destination, or none if the destination doesn't have it.

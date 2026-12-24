@@ -478,7 +478,7 @@ fallback item glow_ink_sac -> ink_sac
 fallback item goat_horn -> bone
 fallback item echo_shard | disc_fragment_5 -> flint
 fallback item recovery_compass -> compass
-fallback item brush -> shears -- wears out, one to a slot, and does nothing to sand
+fallback item brush -> carrot_on_a_stick -- wears out, one to a slot, and does nothing by itself; up to 1.12.2 shears take a mooshroom away
 fallback item mace -> iron_sword
 fallback item breeze_rod -> blaze_rod
 fallback item wind_charge -> experience_bottle -- thrown, and 64 to a slot; a fire charge sets the ground on fire

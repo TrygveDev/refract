@@ -1,6 +1,7 @@
 // What a real client is made to do. Each scenario gets the player from player.js.
 
 import { showEntities } from './entities.js'
+import { startFilm } from './film.js'
 import { clickAll } from './clicks.js'
 import { showGallery } from './gallery.js'
 import { hears, playSounds } from './heard.js'
@@ -245,7 +246,7 @@ async function showItems (t, items, names) {
  * each part optional and played in that order. See docs/dev/REAL_CLIENTS.md.
  */
 export function sceneFrom (scene) {
-  const known = ['world', 'protected', 'beside', 'operator', 'subtitles', 'max_fps', 'own', 'commands', 'gallery', 'pages', 'clicks', 'entities', 'blocks', 'on', 'items', 'names', 'sounds', 'steps', 'shots']
+  const known = ['world', 'protected', 'beside', 'operator', 'subtitles', 'max_fps', 'view', 'own', 'commands', 'gallery', 'pages', 'clicks', 'entities', 'blocks', 'on', 'items', 'names', 'sounds', 'steps', 'shots']
   const odd = Object.keys(scene).filter(k => !known.includes(k))
   if (odd.length) throw new Error(`a scene has no ${odd.join(', ')}; it has ${known.join(', ')}`)
   const before = (scene.commands ?? []).map(command => ({ command }))
@@ -265,11 +266,30 @@ export function sceneFrom (scene) {
 
 const BUTTONS = { left: 1, middle: 2, right: 3 }
 
+/**
+ * Sends the player a line of chat every `every` milliseconds, and `end` gives how many milliseconds later each was in the game's log: how long what the
+ * server says takes to arrive just then. -1 is one that never came.
+ */
+function howLate ({ client, server, name }, every) {
+  const [sent, came] = [[], []]
+  let seen = client.lines.length
+  const look = () => {
+    for (; seen < client.lines.length; seen++) {
+      const n = /CHAT\] late (\d+)/.exec(client.lines[seen])?.[1]
+      if (n) came[n] ??= Math.round(performance.now() - sent[n])
+    }
+  }
+  const watch = setInterval(look, 5)
+  const says = setInterval(() => { sent.push(performance.now()); server.command(`tellraw ${name} "late ${sent.length - 1}"`) }, every)
+  return { end () { look(); clearInterval(watch); clearInterval(says); return sent.map((_, n) => came[n] ?? -1) } }
+}
+
 /** Plays steps one after another. The first key of a step says what it does. */
 async function play (t, steps) {
   const { display, client, server } = t
   // Where in the client's log the last thing was done that can make a sound.
   let from = 0
+  let film = null
   for (const [i, step] of steps.entries()) {
     const [kind] = Object.keys(step)
     if (!['wait', 'shot', 'hears'].includes(kind)) from = client.lines.length
@@ -311,11 +331,28 @@ async function play (t, steps) {
           for (let n = 1; n <= step.return && t.isOut(); n++) notes[`try ${n}`] = await t.returnAndSee()
           expect(!t.isOut(), 'the player never got in again')
           break
+        case 'record': {
+          const running = startFilm(display, t.shotsDir, step.record)
+          let seen = server.lines.length
+          const marks = step.marks && new RegExp(step.marks)
+          const watch = marks && setInterval(() => { for (; seen < server.lines.length; seen++) if (marks.test(server.lines[seen])) running.mark() }, 5)
+          const late = step.late && howLate(t, step.late)
+          film = { cut: async () => { clearInterval(watch); const cut = await running.cut(); return late ? { ...cut, late: late.end() } : cut } }
+          break
+        }
+        case 'cut': {
+          expect(film, 'no film to cut')
+          Object.assign(notes, await film.cut())
+          film = null
+          for (const file of notes.files) t.filmed(file)
+          break
+        }
         case 'expect': expect(await t.test(step.expect.replaceAll('{player}', t.name)), 'the server says no'); break
         default: throw new Error(`unknown step ${kind}`)
       }
     }, { out: kind === 'return' })
   }
+  await film?.cut()
 }
 
 export const SCENARIOS = { join, survival, tour, restart }

@@ -10,7 +10,8 @@
 /// "RFSN", 1 byte format, 4 u32: where each of these sections starts
 /// 1 numbers:    u16 how many sounds the newest game has, and a u16 for each: its place among those below plus 1, or 0
 /// 2 sounds:     u16 how many, u32 for each: where it is behind these, then each, in the order of the bytes of their names:
-///                 text name, text subtitle without `subtitles.`, how many times a recording is named, and for each:
+///                 text name, text subtitle without `subtitles.`, 1 byte: its place in `GROUPS`, how many times a recording is
+///                 named, and for each:
 ///                 recording, 1 byte: 1 volume, 2 pitch, 4 weight and 8 long; then those of the first three it has, volume
 ///                 and pitch in thousandths
 /// 3 packs:      bytes each: protocols, a bit for each sound it has, a bit for each recording that is in it, a bit for
@@ -26,13 +27,18 @@ import textures.subtitles.{subtitle}
 import wire.{MAX_STRING, Reader, WireError}
 import words.lookup.{Known, find}
 
-const FORMAT: u8 = 2
+const FORMAT: u8 = 3
 const HEAD: usize = 5
 const MOST: usize = 65536
 const VOLUME: u8 = 1
 const PITCH: u8 = 2
 const WEIGHT: u8 = 4
 const LONG: u8 = 8
+
+/// 1.8's own names for what its player can turn down. It is told only which sound to play and has in its lists which of these that is;
+/// from 1.9 on the server says it each time.
+const GROUPS: [str; 9] = ["master", "music", "record", "weather", "block", "hostile", "neutral", "player", "ambient"]
+const GROUPS_UNTIL: i32 = 107
 
 /// Whose the sounds are, before the colon of their names.
 pub const OURS: str = "refract"
@@ -287,7 +293,11 @@ fn write_sound(out: mut String, given: own Reader, protocol: i32, names: Names) 
     var r = given
     out.push_str("\"{try r.string(MAX_STRING)}\":\{")
     let key = try r.string(MAX_STRING)
-    if not key.is_empty() {
+    let group = GROUPS[usize(try r.u8())]
+    if protocol < GROUPS_UNTIL {
+        // It has no subtitles either.
+        out.push_str("\"category\":\"{group}\",")
+    } else if not key.is_empty() {
         out.push_str("\"subtitle\":\"{quoted(shown(key, protocol))}\",")
     }
     out.push_str("\"sounds\":[")
@@ -348,8 +358,9 @@ fn a_client_with_the_pack_hears_a_newer_sound_by_a_name_of_ours() {
     assert(old.by_number(-1) == none and old.by_number(1 << 20) == none)
     // 1.17 has deepslate.
     assert(newer_for(755)!.by_number(id) == none)
-    // 1.8 has no list to compare with, and the newest lacks nothing.
-    assert(newer_for(47) == none and newer_for(779) == none)
+    assert(newer_for(47)!.by_number(id) == some(String("refract:block.deepslate.step")))
+    // The newest lacks nothing.
+    assert(newer_for(779) == none)
 }
 
 /// The whole of the file.
@@ -365,11 +376,11 @@ pub fn whole_list(protocol: i32) -> String {
 
 @test
 fn every_pack_has_what_its_list_names() {
-    for protocol in [107, 340, 404, 498, 754, 758, 763, 765, 769, 774, 777] {
+    for protocol in [47, 107, 340, 404, 498, 754, 758, 763, 765, 769, 774, 777] {
         let recordings = recordings_for(protocol)
         var weight = 0usize
         for one in recordings { weight += one.size }
-        assert(recordings.len() > 20usize and recordings.len() == count_for(protocol) and weight < 5100000usize)
+        assert(recordings.len() > 20usize and recordings.len() == count_for(protocol) and weight < 13500000usize)
         let some_of_them = recordings_for(protocol, from: 7, most: 3)
         assert(some_of_them.len() == 3usize and some_of_them[0].sha1 == recordings[7].sha1 and some_of_them[2].path == recordings[9].path)
         assert(recordings_for(protocol, from: recordings.len() - 1, most: 3).len() == 1usize)
@@ -399,6 +410,25 @@ fn every_pack_has_what_its_list_names() {
         // Nothing is fetched for nothing.
         for (path, used) in files { assert(used, "{protocol}: {path}") }
     }
+}
+
+@test
+fn oldest_client_is_told_in_the_list_what_turns_a_sound_down() {
+    let wanted = [("block.deepslate.step", "neutral"), ("block.deepslate.place", "block"), ("entity.drowned.shoot", "hostile"), ("entity.allay.hurt", "neutral"), ("item.trident.throw", "player")]
+    let Json.Object(all) = parse(whole_list(47))! else panic("1.8 has no list")
+    var right = 0usize
+    for (name, sound) in all {
+        assert(sound.get(String("subtitle")) == none, "{name}")
+        let category = sound.get(String("category")) ?? panic("{name} has none")
+        let group = category.as_str()!
+        assert(GROUPS.position(|g| g == group) != none, "{name}")
+        for (one, its) in wanted {
+            if name == one and group == its { right += 1 }
+        }
+    }
+    assert(right == wanted.len(), "{right}")
+    // The others are told with each sound.
+    assert(not whole_list(107).contains("\"category\""))
 }
 
 @test

@@ -14,14 +14,18 @@ export const MOB_NUMBERS = 14200000
 export const CARRIER = 'leather_horse_armor'
 
 const MODELS = 'net/minecraft/client/model/'
+const WALKS = 'net/minecraft/client/animation/definitions/'
+
+const GOLEM_WALK = ['CopperGolemAnimation', 'COPPER_GOLEM_WALK']
 
 /**
  * Shapes by name: the model class and what it needs besides, the method, what that is given, how large its picture is where the method doesn't
- * say, how much larger the game draws the mob, the parts that move and those whose boxes aren't shown. A part comes after what it hangs on.
+ * say, how much larger the game draws the mob, the parts that move and those whose boxes aren't shown. A part comes after what it hangs on. With `walk`, the class and
+ * the field of its own walk. Without, its legs swing as those of most mobs do.
  */
 export const SHAPES = {
-  copper_golem: { classes: ['animal/golem/CopperGolemModel'], method: 'createBodyLayer', bones: ['body', 'head', 'left_arm', 'right_arm', 'left_leg', 'right_leg'] },
-  copper_golem_eyes: { classes: ['animal/golem/CopperGolemModel'], method: 'createBodyLayer', bones: ['body', 'head'], without: ['body', 'left_arm', 'right_arm', 'left_leg', 'right_leg'] }
+  copper_golem: { classes: ['animal/golem/CopperGolemModel'], method: 'createBodyLayer', bones: ['body', 'head', 'left_arm', 'right_arm', 'left_leg', 'right_leg'], walk: GOLEM_WALK },
+  copper_golem_eyes: { classes: ['animal/golem/CopperGolemModel'], method: 'createBodyLayer', bones: ['body', 'head'], without: ['body', 'left_arm', 'right_arm', 'left_leg', 'right_leg'], walk: GOLEM_WALK }
 }
 
 /**
@@ -56,8 +60,11 @@ const numbered = LOOKS.map(look => ({
 
 /** What the plugin makes of a shape: the model of bone `part`, or with none the sheet that says where all of them are joined. */
 export function made (name, picture, part) {
-  const { classes, method, given = [], size = [0, 0], scale = 1, bones, without = [] } = SHAPES[name]
-  return mobPart(classes.map(c => `/${MODELS}${c}.class`), { method, given, size, scale, bones, without, picture }, part)
+  const { classes, method, given = [], size = [0, 0], scale = 1, bones, without = [], walk } = SHAPES[name]
+  const files = classes.map(c => `/${MODELS}${c}.class`)
+  const how = { method, given, size, scale, bones, without, picture }
+  if (part !== 'sheet') return mobPart(files, how, part)
+  return mobPart(walk ? [...files, `/${WALKS}${walk[0]}.class`] : files, { ...how, walk: walk?.[1] ?? '' }, part)
 }
 
 /** The sheets, in the order the engine has the shapes in. */

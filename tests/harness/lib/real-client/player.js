@@ -164,6 +164,10 @@ export function makePlayer ({ client, server, display, shotsDir, report, log, qu
     /** The ones a person has to look at. */
     toSee: [],
 
+    shotsDir,
+    /** A sheet of a film (film.js), for a person to look at. */
+    filmed (file) { report.shots.push(file); t.toSee.push(file) },
+
     /** A picture of the client's screen, for a person to look at, or, without `look`, only for one who wonders what went wrong. */
     shot (label, { look = true } = {}) {
       const file = nextShot(label)
@@ -238,6 +242,18 @@ export function makePlayer ({ client, server, display, shotsDir, report, log, qu
         await sleep(100)
       }
       return Date.now() - began
+    },
+    /**
+     * Presses the sneak key, and waits until the server knows of it. When a game is slow, the key and a click 200 ms later fall into
+     * one of its steps, and 1.10.2 then tells of the click first: a click on a llama with a chest puts the player in its saddle.
+     */
+    async holdSneak () {
+      const from = server.lines.length
+      display.keyDown('shift')
+      await t.until('the server knowing that the player sneaks', () => {
+        server.command(`execute as ${name} if predicate {type:"minecraft:entity_properties",entity:"this",predicate:{"minecraft:flags":{is_sneaking:true}}}`)
+        return server.lines.slice(from).some(l => /Test passed/.test(l))
+      }, 5000)
     },
     /** Points at `label` in the chat, which has to be open, and clicks. Pictures of before and after. */
     async clickInChat (label) {

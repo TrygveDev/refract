@@ -2,7 +2,7 @@
 /// components in 1.13.2 and should stay as they are.
 module steps.s404_477.stacks
 
-import nbt.tag.{Form, read, write}
+import nbt.tag.{Form, read, skip_without, write}
 import std.json.{Json}
 import std.nbt.{Tag}
 import steps.s340_393.legacy
@@ -38,6 +38,10 @@ pub fn slot(ids: Ids, r: mut Reader, w: mut Writer, named: bool = true) ! Error 
     w.varint(try stack.varint())
     w.i8(try stack.i8())
     let start = stack.mark()
+    if try skip_without(mut stack, Form.Named, ["Lore"]) {
+        stack.copy_since(start, mut w)
+        return
+    }
     if let original = try read(mut stack, Form.Named) {
         var tag = original
         if lore(mut tag, ids.down()) {

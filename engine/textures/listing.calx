@@ -26,8 +26,9 @@ const ODD: str = "it isn't a plain zip file"
 
 /// How far the list of a server's own pack has been gone through, a piece at a time, and then what goes behind its files.
 pub struct Listing {
-    /// Which of Refract's packs it is joined with.
+    /// Which of Refract's packs it is joined with, or whose description it gets if that is all.
     pub pack: usize
+    pub only_about: bool = false
     /// What was left of the piece before, and where in the list that is.
     rest: List<u8> = List<u8>()
     at: usize = 0
@@ -49,7 +50,7 @@ pub struct Listing {
 impl Listing {
     pub fn write(self, w: mut Writer) {
         for n in [self.pack, self.at, self.count, self.line, self.added, self.files, self.lines, self.from] { w.u64(u64(n)) }
-        w.bool(self.without)
+        for on in [self.only_about, self.without] { w.bool(on) }
         for bytes in [self.sum.copy(), self.about.copy(), self.rest.copy(), self.had.bits.copy()] {
             w.varint(i32.wrap(bytes.len()))
             w.raw(bytes)
@@ -62,6 +63,7 @@ impl Listing {
         out.files = usize.wrap(try r.u64())
         out.lines = usize.wrap(try r.u64())
         out.from = usize.wrap(try r.u64())
+        out.only_about = try r.bool()
         out.without = try r.bool()
         out.sum = try some_bytes(mut r)
         out.about = try some_bytes(mut r)
@@ -115,6 +117,7 @@ impl Listing {
             fail "it has no {ABOUT}"
         }
         // Both have the file that describes them, and one of those goes.
+        if self.only_about { return }
         let ours = r.before(self.pack, r.batches)
         if self.count + ours.files - self.had.count() >= FULL_16 or theirs.start + theirs.len + ours.bytes + ours.lines >= FULL_32 {
             fail String("a zip can't have more than 65,534 files or 4 GB, and with those it is over that")
@@ -127,40 +130,79 @@ impl Listing {
         return (from, theirs.start.min(from + ABOUT_MOST.min(LOCAL_LEN + self.about.len() + le(self.about, 20, 4) + EXTRA)))
     }
 
+    /// Whether a game up to 1.21.8 can read the description `about`, which is what `about_in` said is there.
+    pub fn is_readable(self, about: List<u8>) -> bool {
+        return readable(self.about, about)
+    }
+
     /// Hears what `about_in` said is there. A pack for newer games alone may describe itself in a way that older ones can't read. Then Refract's
     /// description goes in instead.
     pub fn hear(mut self, r: Recipe, about: List<u8>, theirs: Own) {
         self.without = not readable(self.about, about)
+        // Nothing of Refract's but that goes in then.
+        if self.only_about { self.had = r.all() }
         if self.without {
             if let e = self.ours(r, ABOUT.to_bytes()) { self.had.remove(e) }
         }
         self.from = theirs.start
     }
 
+    /// The batch to begin with.
+    pub fn first(self, r: Recipe) -> usize {
+        if self.only_about {
+            if let e = self.ours(r, ABOUT.to_bytes()) { return r.batch_of(e) }
+        }
+        return r.next(self.pack, 0)
+    }
+
+    // Which batch a step ends before that begins with `first`, and the one to go on with then.
+    fn until(self, r: Recipe, first: usize, room: usize, lines: bool) -> (usize, usize) {
+        if self.only_about {
+            return (first + 1, r.batches)
+        }
+        let last = r.until(self.pack, first, room, lines)
+        return (last, r.next(self.pack, last))
+    }
+
     /// What goes behind the server's own files next: those files of Refract's that it doesn't have, from batch `first` on, as many of those in the same
     /// `piece` as there is `room` for. Then the batch to go on with.
     pub fn files_from(mut self, r: Recipe, first: usize, piece: List<u8>, room: usize) -> (List<u8>, usize) {
         var out = List<u8>()
-        let last = r.until(self.pack, first, room, false)
+        let (last, next) = self.until(r, first, room, false)
         for n in first..last { self.added += r.files(self.pack, n, self.had, piece, mut out) }
         self.files += out.len()
-        return (out, r.next(self.pack, last))
+        return (out, next)
     }
 
-    /// What goes behind the server's list: the lines of those files, as many as there is `room` for, and with the last of them the end.
-    pub fn lines_from(mut self, r: Recipe, first: usize, theirs: Own, room: usize) -> (List<u8>, usize) {
+    /// What goes behind the server's list: the lines of those files, as many as there is `room` for. Then the batch to go on with.
+    pub fn some_lines(mut self, r: Recipe, first: usize, room: usize) -> (List<u8>, usize) {
         var out = List<u8>()
-        let last = r.until(self.pack, first, room, true)
+        let (last, next) = self.until(r, first, room, true)
         for n in first..last { self.from = r.lines(self.pack, n, self.had, self.from, mut out) }
         self.lines += out.len()
-        let next = r.next(self.pack, last)
+        return (out, next)
+    }
+
+    /// The same, and with the last of them the end.
+    pub fn lines_from(mut self, r: Recipe, first: usize, theirs: Own, room: usize) -> (List<u8>, usize) {
+        let (lines, next) = self.some_lines(r, first, room)
+        var out = lines.copy()
         if next == r.batches {
-            let count = theirs.count + self.added - if self.without { 1usize } else { 0 }
-            let ends = end_of(count, theirs.start + self.files, self.len(theirs) + self.lines)
+            let ends = end_of(self.files_with(theirs.count), theirs.start + self.files, self.len(theirs) + self.lines)
             self.lines += ends.len()
             out.extend(ends)
         }
         return (out, next)
+    }
+
+    /// How many files the new pack has: those of the server's own, which are `others`, and those that went behind them.
+    pub fn files_with(self, others: usize) -> usize {
+        return others + self.added - if self.without { 1usize } else { 0 }
+    }
+
+    /// What is known of the server's own list once all has been gone through, with nothing behind its files yet: another pack is made of the same two then.
+    pub fn anew(self, theirs: Own) -> Listing {
+        return Listing { pack: self.pack, had: self.had.copy(), about: self.about.copy(), line: self.line, without: self.without, from: theirs.start }
     }
 
     /// How large the new pack is, once `lines_from` has come to its end.
@@ -210,8 +252,9 @@ fn has_format(about: List<u8>) -> bool {
     return (json.pointer(String("/pack/pack_format")) ?? Json.Null).as_i64() != none
 }
 
-/// All of a joined pack at once, as `textures.joining` ought to put it together, from the two packs themselves.
-pub fn whole_of(theirs: List<u8>, ours: List<u8>) -> List<u8> ! String {
+/// All of a joined pack at once, as `textures.joining` ought to put it together, from the two packs themselves. With `only_about` it is the copy that
+/// has nothing of Refract's but the description.
+pub fn whole_of(theirs: List<u8>, ours: List<u8>, only_about: bool = false) -> List<u8> ! String {
     let (first, second) = (try own_of(theirs), try own_of(ours))
     let ok(read) = Zip.open(theirs.copy()) else fail String(ODD)
     let ok(about) = read.read_named(String(ABOUT)) else fail String(ODD)
@@ -233,7 +276,8 @@ pub fn whole_of(theirs: List<u8>, ours: List<u8>) -> List<u8> ! String {
     at = second.start
     while at < second.start + second.len {
         let (name, end, next) = (try line_at(ours, at)) else fail String(ODD)
-        if not there.contains(String.from_utf8(ours[name..end].copy())!) {
+        let path = String.from_utf8(ours[name..end].copy())!
+        if not there.contains(path) and (not only_about or path == ABOUT) {
             let from = le(ours, at + 42, 4)
             var line = ours[at..next].copy()
             for i in 0usize..4 { line[42 + i] = u8.wrap(out.len() >> (8 * i)) }
@@ -254,20 +298,20 @@ const NEW: str = "\{\"pack\":\{\"min_format\":88,\"max_format\":88,\"description
 /// A file every pack of Refract's has.
 const SHARED: str = "assets/minecraft/blockstates/oak_sapling.json"
 
-// A joined pack for 1.20.2, with `size` bytes of the server's list and `room` for each step.
-fn joined_in_steps(theirs: List<u8>, size: usize, room: usize) -> List<u8> ! String {
+// A joined pack for 1.20.2, or a copy for 1.20.4, with `size` bytes of the server's list and `room` for each step.
+fn joined_in_steps(theirs: List<u8>, size: usize, room: usize, only_about: bool = false) -> List<u8> ! String {
     let r = recipe()
     let own_pack = try own_of(theirs)
     let list = theirs[own_pack.start..own_pack.start + own_pack.len]
     let pieces = pretended()
-    var l = Listing { pack: place_of(764)! }
+    var l = Listing { pack: place_of(if only_about { 765 } else { 764 })!, only_about: only_about }
     for at in 0usize..(list.len() + size - 1) / size { try l.go_on(r, list[at * size..((at + 1) * size).min(list.len())], own_pack) }
     // `size` is not that by which the pack is known.
     if size == PIECE { try l.finish(r, own_pack) }
     let (from, to) = l.about_in(own_pack)
     l.hear(r, theirs[from..to], own_pack)
     var out = theirs[..own_pack.start].copy()
-    var n = r.next(l.pack, 0)
+    var n = l.first(r)
     while n < r.batches {
         // What is known goes through bytes between them, as it does in a plugin.
         var w = Writer.new()
@@ -281,7 +325,7 @@ fn joined_in_steps(theirs: List<u8>, size: usize, room: usize) -> List<u8> ! Str
         n = next
     }
     for at in 0usize..(list.len() + size - 1) / size { out.extend(l.kept(list[at * size..((at + 1) * size).min(list.len())], at * size)) }
-    n = r.next(l.pack, 0)
+    n = l.first(r)
     while n < r.batches {
         let (lines, next) = l.lines_from(r, n, own_pack, room)
         out.extend(lines)
@@ -304,6 +348,12 @@ fn the_servers_files_come_first() ! String {
         assert(read.read_named(String(SHARED))! == "theirs".to_bytes() and read.read_named(String("a.json"))! == "a".to_bytes() and read.name(3 - more) != SHARED)
         assert((read.read_named(String("pack.mcmeta"))! == about.to_bytes()) == (more == 0))
         for (size, room) in [(PIECE, ROOM), (1, ROOM), (45, 1), (60, 20000), (1000, 1 << 40)] { assert((try joined_in_steps(theirs, size, room)) == both, "{size} and {room}") }
+        // The copy has the description alone.
+        if more == 1 {
+            let copy = try whole_of(theirs, recipe().whole(place_of(765)!, all_pretended()), true)
+            assert((try own_of(copy)).count == own_pack.count and Zip.open(copy.copy())!.read_named(String("pack.mcmeta"))! != about.to_bytes())
+            for (size, room) in [(PIECE, ROOM), (1, 1)] { assert((try joined_in_steps(theirs, size, room, true)) == copy) }
+        }
         // And a pack can be joined again.
         assert((try joined_in_steps(both, PIECE, ROOM)) == (try whole_of(both, ours)))
     }

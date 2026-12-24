@@ -181,7 +181,7 @@ fn block_states_and_blocks_after_the_dried_ghast_move_down() {
 }
 
 @test
-fn jukebox_songs_follow_the_registry_and_tears_goes_quiet() {
+fn every_jukebox_song_stays_as_the_server_has_it() {
     var t = translator(State.Configuration)
     var w = Writer.new()
     w.string("minecraft:jukebox_song", 32767)
@@ -191,13 +191,14 @@ fn jukebox_songs_follow_the_registry_and_tears_goes_quiet() {
         w.present(false)
     }
     let sent = down(mut t, State.Configuration, "registry_data", to_hex(w.into_bytes()))
-    // "tears" in hex is not in what the client gets.
-    assert(sent.len() == 1usize and not sent[0].contains("7465617273"), "{sent}")
+    // "tears" in hex, new in 1.21.6.
+    assert(sent.len() == 1usize and sent[0].contains("7465617273"), "{sent}")
     t.set_state(State.Play)
-    // world_event 1010 (0x3f2): mall (2) is the client's 1; tears is dropped.
-    let mall = down(mut t, State.Play, "world_event", String("000003f200000000000000000000000200"))
-    assert(mall == ["{cb("world_event")}:000003f200000000000000000000000100"], "{mall}")
-    assert(down(mut t, State.Play, "world_event", String("000003f200000000000000000000000100")).len() == 0usize)
+    // world_event 1010 (0x3f2) for each.
+    for song in 0..3 {
+        let event = "000003f200000000000000000000000{song}00"
+        assert(down(mut t, State.Play, "world_event", event.copy()) == ["{cb("world_event")}:{event}"], "{song}")
+    }
 }
 
 @test

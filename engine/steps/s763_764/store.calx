@@ -1,6 +1,7 @@
 /// What step s763_764 remembers for one connection.
 module steps.s763_764.store
 
+import steps.s763_764.pace.{Pace}
 import types.ids.{Ids}
 
 /// Entity type IDs, the same in 1.20.1 and 1.20.2 (registry reports): the three display
@@ -45,6 +46,7 @@ pub struct Store {
     pub again: bool
     /// Entity ID → entity type, for the display entities (from `spawn_entity`).
     pub entities: Map<i32, i32>
+    pub pace: Pace = Pace {}
 }
 
 pub fn new_store() -> Store {

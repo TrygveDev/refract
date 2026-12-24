@@ -16,6 +16,7 @@ export const MAKERS = [
     makes: /^engine\/gen\/(versions|packets|carriers)\.calx$|^engine\/mappings\/(mappings\.bin|(data|names|mobs|stack_sizes|sounds)\.calx)$|^docs\/steps\/(diff|mappings)\//
   },
   { by: 'tools/blocks/picks.mjs', makes: /^engine\/gen\/picks\.calx$/ },
+  { by: 'tools/blocks/numbers.mjs', makes: /^engine\/gen\/numbers\.calx$/ },
   { by: 'tools/textures/sounds.js', args: ['--write'], makes: /^engine\/gen\/sounds\.(bin|calx)$/ },
   { by: 'tools/blocks/breaks.mjs', facts: 'newest', makes: /^engine\/gen\/(breaks|places)\.calx$/ },
   { by: 'tools/textures/build.js', also: ['tools/textures/pack.calx'], long: true, makes: /^engine\/gen\/(looks\.(bin|calx)|textures\.bin)$|^docs\/BLOCK_LOOKS\.md$|^tools\/textures\/(made|aims)\.json$/ },
@@ -36,12 +37,15 @@ export const FROM_ELSEWHERE = /^data\/(registries|supplement|semantics)\/|^engin
 export const makerOf = (file) => MAKERS.find(m => m.makes.test(file)) ?? null
 
 /** Whether a program makes `file`, or a part of it. */
-export const isMade = (file) => makerOf(file) !== null || MAKERS.some(m => m.partly?.includes(file))
+export const isMade = (file) => MAKERS.some(m => makes(m, file))
+
+/** Whether `maker` makes `file`, or a part of it. */
+export const makes = (maker, file) => maker.makes.test(file) || Boolean(maker.partly?.includes(file))
 
 /** Whether it takes more than a few seconds, or gigabytes. */
 export const isHeavy = (maker) => Boolean(maker.long || maker.measured || maker.facts)
 
-/** Those of the makers that `picks` says yes to, in their order, each with those it waits for as `after`. `picks` gets the maker, what it reads, and its `after`. */
+/** Those of the makers that `picks` says yes to, in their order, each with what it reads as `reads` and those it waits for as `after`. `picks` gets the maker and both. */
 function inOrder (users, picks) {
   const anew = []
   for (const [i, maker] of MAKERS.entries()) {
@@ -49,7 +53,7 @@ function inOrder (users, picks) {
     const reads = new Set([maker.by, ...maker.also ?? []].flatMap(program => [...needs(program, users, { translator: false })]).filter(file => !later.some(m => m.makes.test(file))))
     // The translator holds the whole engine.
     const after = anew.filter(m => maker.measured ? !m.measured : [...reads].some(file => m.makes.test(file)))
-    if (picks(maker, reads, after)) anew.push({ ...maker, after })
+    if (picks(maker, reads, after)) anew.push({ ...maker, reads, after })
   }
   return anew
 }
@@ -67,7 +71,7 @@ export function stale ({ ours, theirs, open, users }) {
 
 /** The makers of `names`, each a program or a file one makes, as `inOrder` gives them. */
 export function named (names, users) {
-  const of = (maker, name) => maker.by === name || maker.makes.test(name) || maker.partly?.includes(name)
+  const of = (maker, name) => maker.by === name || makes(maker, name)
   const none = names.filter(name => !MAKERS.some(m => of(m, name)))
   if (none.length) throw new Error(`no program makes ${none.join(', ')}, as far as lib/made.js knows`)
   return inOrder(users, maker => names.some(name => of(maker, name)))

@@ -2,6 +2,7 @@
 import { setTimeout as sleep } from 'node:timers/promises'
 import { clientStack, describe, serverText, stackProblems } from './items.js'
 import { compareState } from './compare.js'
+import { inventoryIndexToWindow } from './driver-mineflayer.js'
 
 /** The bot stands at the middle of block 8 -60 8, on the grass of the flat test world. */
 export const HOME = { x: 8, y: -60, z: 8 }
@@ -92,6 +93,22 @@ export class StageContext {
   /** Problems between a server stack and a client wire stack, recorded under `what`. */
   check (what, server, raw) {
     for (const p of stackProblems(this.protocol, server, raw)) this.problem(`${what}: ${p}`)
+  }
+
+  /** How many items the client was told lie in its slot `slot`, each time it was told of that slot since `since`. */
+  counts (slot, since) {
+    const told = []
+    for (const { at, way, name, data } of this.client.packets) {
+      if (at < since || way !== 'S>C') continue
+      let raw
+      if (name === 'set_slot' && data.windowId === 0 && data.slot === slot) raw = data.item
+      else if (name === 'set_slot' && data.windowId === -2 && inventoryIndexToWindow(data.slot) === slot) raw = data.item
+      else if (name === 'set_player_inventory' && inventoryIndexToWindow(data.slotId) === slot) raw = data.contents
+      else if (name === 'window_items' && data.windowId === 0) raw = data.items[slot]
+      else continue
+      told.push(clientStack(this.protocol, raw)?.count ?? 0)
+    }
+    return told
   }
 
   /** The last packets whose name matches, short enough to print. */

@@ -1,23 +1,24 @@
-/// Has a server look into its own resource pack for what that leaves of Refract's (`textures.theirs`), for each version
+/// Has a server look into its own resource pack, and those of other plugins, for what each leaves of Refract's (`textures.theirs`), for each version
 /// whose players get both, in steps small enough for a call of a plugin. `textures.making` does the same for Refract's own packs, and says what
 /// a server does with a call that takes too long: nothing it did has happened. So here too what is remembered says which
 /// answer comes next, and `look` asks for that again if it stays away.
 ///
 /// One version is looked at after the other:
 ///
-/// 1. The end of the server's pack is fetched, which says where the list of its files is.
+/// 1. The end of the other pack is fetched, which says where the list of its files is. A pack that Calcite publishes comes from this very
+///    machine, whatever host its address has (`textures.joined.at_home`), and only if that fails from there.
 /// 2. The list is gone through a piece at a time, for the files that Refract's pack has too. A piece that wasn't in the end is fetched. All of
 ///    them stay in the folder for the next version. An owner's pack can have tens of thousands of files.
 /// 3. The recipe says what of Refract's stands on those (`textures.search`), as much of it in a step as there is room for. Refract's pack itself isn't
 ///    needed.
 ///
-/// What was found goes to every connection that asked, and is kept while the server runs. For a game that holds only one pack
-/// `textures.joining` goes on from there.
+/// What was found goes to every connection that asked, and is kept while the server runs. For a game that holds only one pack, or may not
+/// be able to read this one, `textures.joining` goes on from there.
 module textures.looking
 
 import std.zip.{Writer as Zipping}
 import steps.s777_778.packs.{SEVERAL_PACKS}
-import textures.joined.{Own, PIECE, mark, own_of, sum_on}
+import textures.joined.{ONE_FORMAT, Own, PIECE, at_home, mark, mark_of, own_of, sum_on, whose}
 import textures.looks.{looks_for, pack_for, place_of}
 import textures.recipe.{ROOM, recipe}
 import textures.search.{Search, Theirs, given}
@@ -77,7 +78,7 @@ pub interface Host {
     fn warn(mut self, line: String)
     /// Has `look` called about once a second, or no more.
     fn watch(mut self, on: bool)
-    /// The server's own pack at `url` was looked into for clients of `protocol`, whose game holds only one.
+    /// The pack at `url` was looked into for clients of `protocol`, whose game holds only one or wants a pack to say its format the old way.
     fn join(mut self, url: String, protocol: i32, theirs: Own)
 }
 
@@ -102,6 +103,8 @@ const WRITTEN: u32 = 5
 const JOBS: usize = 64
 /// After so many ticks a look that failed is taken again for the next player: 60 seconds.
 const AGAIN: i64 = 1200
+/// In the place of the tick, where the next player needn't wait.
+const AT_ONCE: i64 = -AGAIN * 2
 
 /// How many looks in a row may find everything where it was before the answer is asked for again. Fetching goes through
 /// other hands and can take longer.
@@ -137,6 +140,8 @@ struct Now {
     /// Where the pack is that was looked into last, how large it is, where its list is, whether its web server hands out parts, and
     /// whether all pieces of the list are in the folder.
     url: String = String()
+    /// Whether it is asked for at this machine first, wherever its address says it is.
+    home: bool = false
     size: usize = 0
     start: usize = 0
     len: usize = 0
@@ -173,7 +178,7 @@ impl Now {
             for c in job.waiting { w.u64(c) }
         }
         w.string(self.url, MAX_STRING)
-        for on in [self.parts, self.whole, self.held] { w.bool(on) }
+        for on in [self.home, self.parts, self.whole, self.held] { w.bool(on) }
         for n in [self.size, self.start, self.len, self.count, self.end, self.piece] { w.u64(u64(n)) }
         for n in [u64(self.waits), u64(self.turn), self.looks, self.moved, self.row, self.slow] { w.u64(n) }
         return w.into_bytes()
@@ -190,6 +195,7 @@ impl Now {
             now.jobs.push(job)
         }
         now.url = try r.string(MAX_STRING)
+        now.home = try r.bool()
         now.parts = try r.bool()
         now.whole = try r.bool()
         now.held = try r.bool()
@@ -206,6 +212,14 @@ impl Now {
         now.row = try r.u64()
         now.slow = try r.u64()
         return now
+    }
+
+    // Where the pack is fetched from.
+    fn place(self) -> String {
+        if self.home {
+            if let near = at_home(self.url) { return near }
+        }
+        return self.url.copy()
     }
 
     // From where to where in the list the next piece is.
@@ -254,18 +268,23 @@ fn answer_of(job: usize) -> String {
     return "{NOW} {job}"
 }
 
-/// Somebody wants to know what the server's pack at `url` leaves for clients of `protocol`: the connection that is told so, if there is one. `tick` is the server's.
+/// Somebody wants to know what the pack at `url` leaves for clients of `protocol`: the connection that is told so, if there is one. `tick` is the server's.
 pub fn wanted<H: Host>(h: mut H, url: String, protocol: i32, connection: u64?, tick: i64) {
     var now = recalled(h)
+    let which = mark_of(url)
     // All that share a pack of Refract's have the same looks.
     let first = if let pack = pack_for(protocol) { pack.protocols[0] } else { 0 }
-    let at = now.jobs.position(|j| j.url == url and j.protocol == first) ?? now.jobs.len()
+    let at = now.jobs.position(|j| mark_of(j.url) == which and j.protocol == first) ?? free(now)
     if at == JOBS or first == 0 {
-        // A server that gives each player an address of their own.
-        if let c = connection { h.tell(c, left_message(none)) }
+        if let c = connection { h.tell(c, left_message(which, none)) }
         return
     }
-    if at == now.jobs.len() { now.jobs.push(Job { url: url.copy(), protocol: first, since: tick }) }
+    let new = Job { url: url.copy(), protocol: first, since: tick }
+    if at == now.jobs.len() {
+        now.jobs.push(new)
+    } else if mark_of(now.jobs[at].url) != which or now.jobs[at].protocol != first {
+        now.jobs[at] = new
+    }
     let long_ago = tick - now.jobs[at].since > AGAIN or tick < now.jobs[at].since
     if now.jobs[at].stage == Stage.Failed and long_ago {
         now.jobs[at].stage = Stage.Waiting
@@ -278,7 +297,7 @@ pub fn wanted<H: Host>(h: mut H, url: String, protocol: i32, connection: u64?, t
             return
         },
         Failed => {
-            if let c = connection { h.tell(c, left_message(none)) }
+            if let c = connection { h.tell(c, left_message(which, none)) }
             return
         },
         _ => {},
@@ -290,6 +309,20 @@ pub fn wanted<H: Host>(h: mut H, url: String, protocol: i32, connection: u64?, t
     h.remember(String(NOW), now.write())
 }
 
+// The place for a new job. When there is none left, that is the one of the oldest that is over: plugins that were changed while the
+// server runs have had other packs before. `JOBS` if all of them are under way.
+fn free(now: Now) -> usize {
+    if now.jobs.len() < JOBS {
+        return now.jobs.len()
+    }
+    var best = JOBS
+    for (i, job) in now.jobs.enumerate() {
+        let over = job.stage == Stage.Done or job.stage == Stage.Failed
+        if over and (best == JOBS or job.since < now.jobs[best].since) { best = i }
+    }
+    return best
+}
+
 // Begins with the first job that waits.
 fn next<H: Host>(h: mut H, now: mut Now) {
     now.waits = 0
@@ -299,8 +332,9 @@ fn next<H: Host>(h: mut H, now: mut Now) {
         now.row = 0
         now.slow = 0
         now.piece = 0
-        if now.url != now.jobs[at].url or not now.whole {
+        if mark_of(now.url) != mark_of(now.jobs[at].url) or not now.whole {
             now.url = now.jobs[at].url.copy()
+            now.home = at_home(now.url) != none
             now.whole = false
             now.end = TAIL
         }
@@ -335,9 +369,9 @@ fn go<H: Host>(h: mut H, now: mut Now, step: u32, at: usize) ! String {
     now.held = h.free_turns() == 0
     if now.held { return }
     try h.step(match step {
-        ENDED => Ask.End(now.url.copy(), now.end),
+        ENDED => Ask.End(now.place(), now.end),
         FILES => Ask.Read(piece_file(now.piece)),
-        FETCHED => Ask.Fetch(now.url.copy(), now.start + from, now.start + to),
+        FETCHED => Ask.Fetch(now.place(), now.start + from, now.start + to),
         _ => Ask.Turn,
     }, number)
 }
@@ -359,11 +393,22 @@ pub fn took<H: Host>(h: mut H, number: u32, answer: own Answer) -> bool {
     now.moved = now.looks
     now.row = 0
     if let err(why) = go_on(mut h, mut now, step, at, answer) {
-        failed(mut h, mut now, at, why)
-        next(mut h, mut now)
+        if let err(_) = elsewhere(mut h, mut now, step, at) {
+            failed(mut h, mut now, at, why)
+            next(mut h, mut now)
+        }
     }
     h.remember(String(NOW), now.write())
     return true
+}
+
+// A pack that isn't on this machine after all is asked for where its address says.
+fn elsewhere<H: Host>(h: mut H, now: mut Now, step: u32, at: usize) ! String {
+    if step != ENDED or not now.home {
+        fail String("it was there")
+    }
+    now.home = false
+    try go(mut h, mut now, ENDED, at)
 }
 
 fn go_on<H: Host>(h: mut H, now: mut Now, step: u32, at: usize, answer: own Answer) ! String {
@@ -459,24 +504,30 @@ fn done<H: Host>(h: mut H, now: mut Now, at: usize, work: Work) {
     let (url, protocol) = (now.jobs[at].url.copy(), now.jobs[at].protocol)
     if protocol >= SEVERAL_PACKS {
         let looks = looks_for(protocol)
-        h.say("Beside the server's own resource pack, players on {describe(protocol)} see {work.search.hidden.from(looks.copy()).items.len()} of {looks.items.len()} newer items as they are")
+        h.say("Beside {whose(url)}, players on {describe(protocol)} see {work.search.hidden.from(looks.copy()).items.len()} of {looks.items.len()} newer items as they are")
     }
     // Where the game holds several packs it reads the lists of all.
     let trims = protocol < SEVERAL_PACKS and work.theirs.trims
-    let found = left_message(some(Hidden { items: work.search.hidden.items.copy(), runs: work.search.hidden.runs.copy(), trims: trims, stands: work.theirs.stands }))
+    let found = left_message(mark_of(url), some(Hidden { items: work.search.hidden.items.copy(), runs: work.search.hidden.runs.copy(), trims: trims, stands: work.theirs.stands }))
     h.remember(answer_of(at), found)
     h.remember(String(WORK), [])
     now.jobs[at].stage = Stage.Done
     tell(mut h, mut now, at, found)
-    if protocol < SEVERAL_PACKS { h.join(url, protocol, Own { list: mark(work.sum), size: now.size, start: now.start, len: now.len, count: now.count, parts: now.parts }) }
+    if protocol <= ONE_FORMAT { h.join(now.place(), protocol, Own { list: mark(work.sum), size: now.size, start: now.start, len: now.len, count: now.count, parts: now.parts }) }
     next(mut h, mut now)
 }
 
 fn failed<H: Host>(h: mut H, now: mut Now, at: usize, why: String) {
-    h.warn("Players on {describe(now.jobs[at].protocol)} see stand-ins for newer items: Refract can't tell which files the server's own resource pack has ({why})")
+    let url = now.jobs[at].url.copy()
     now.jobs[at].stage = Stage.Failed
     h.remember(String(WORK), [])
-    tell(mut h, mut now, at, left_message(none))
+    if now.jobs[at].waiting.is_empty() {
+        // From the last start (`joining`), and gone since: a plugin has another one by now. The first player who gets it has it looked for again.
+        now.jobs[at].since = AT_ONCE
+        return
+    }
+    h.warn("Players on {describe(now.jobs[at].protocol)} see stand-ins for newer items: Refract can't tell which files {whose(url)} has ({why})")
+    tell(mut h, mut now, at, left_message(mark_of(url), none))
 }
 
 // Sends the connections that wait what is known. That reaches those in the world. Who isn't there yet
@@ -533,6 +584,10 @@ struct Pretend {
     /// What the web server answers, whether it hands out parts, and what was fetched.
     status: i32 = 206
     fetches: usize = 0
+    /// Where the pack is, and what else answers at this machine: 0 for nothing.
+    at: String = URL
+    here: i32 = 0
+    from: List<String> = List<String>()
     /// The calls that are dropped, by their number, or all that get an answer.
     drops: List<usize> = List<usize>()
     busy: bool = false
@@ -576,12 +631,15 @@ impl Pretend {
                 return Answer { ok: true }
             },
             End(url, len) => {
-                assert(url == URL)
+                self.from.push(url.copy())
+                if url != self.at {
+                    return if self.here == 0 { Answer { error: "refused" } } else { Answer { ok: true, status: self.here, data: "<html>".repeat(100).to_bytes() } }
+                }
                 let all = self.theirs.len()
                 return self.gives(all - all.min(len), all)
             },
             Fetch(url, from, to) => {
-                assert(url == URL and from < to and to - from <= PIECE)
+                assert(url == self.at and from < to and to - from <= PIECE)
                 return self.gives(from, to)
             },
         }
@@ -616,7 +674,7 @@ impl Pretend {
         }
         self.now = []
         // Every player's question reads this and writes it, several of them in one tick.
-        if let small = self.kept.find(String(NOW)) { assert(small.len() < 1000, "{small.len()} bytes") }
+        if let small = self.kept.find(String(NOW)) { assert(small.len() < 4000, "{small.len()} bytes") }
     }
 
     // Runs the server until there's nothing left to do. Gives the ticks it took.
@@ -646,7 +704,12 @@ impl Pretend {
 
     // A player on `protocol` wants to know.
     fn comes(mut self, protocol: i32, connection: u64, tick: i64) {
-        wanted(mut self, String(URL), protocol, some(connection), tick)
+        self.asks(protocol, some(connection), tick, String(URL))
+    }
+
+    // The same for a pack somewhere else, or for the next start.
+    fn asks(mut self, protocol: i32, connection: u64?, tick: i64, url: String) {
+        wanted(mut self, url, protocol, connection, tick)
         for (what, number) in self.now { self.asked.push((what.copy(), number)) }
         self.now = []
     }
@@ -674,10 +737,14 @@ const VERSIONS: [i32; 2] = [765, 767]
 
 // What a player on `protocol` ought to hear.
 fn right(protocol: i32, names: List<str> = []) -> List<u8> {
+    return right_of(protocol, String(URL), names)
+}
+
+fn right_of(protocol: i32, url: String, names: List<str> = []) -> List<u8> {
     var search = Search {}
     assert(search.go_on(recipe(), given(place_of(protocol)!, (if names.is_empty() { SHARED[..].copy() } else { names.copy() }).map(|n| String(n))), 1 << 40))
     assert(not search.hidden.items.is_empty() and (names.len() == 1 or not search.hidden.runs.is_empty()))
-    return left_message(some(search.hidden.copy()))
+    return left_message(mark_of(url), some(search.hidden.copy()))
 }
 
 @test
@@ -705,7 +772,7 @@ fn a_pack_that_changes_nothing_of_refracts_hides_nothing() {
         h.theirs = zip_of([(String("pack.mcmeta"), String("own")), (String(more), String("own"))])
         h.comes(765, 1, 0)
         _ = h.runs()
-        assert(h.told == [(1, if hidden { right(765, [SHARED[0]]) } else { left_message(some(Hidden {})) })] and h.calls == calls, "{h.calls}: {h.log}")
+        assert(h.told == [(1, if hidden { right(765, [SHARED[0]]) } else { left_message(mark_of(URL), some(Hidden {})) })] and h.calls == calls, "{h.calls}: {h.log}")
         // What only the steps need doesn't stay.
         assert(h.recall(String(WORK)).is_empty())
     }
@@ -737,7 +804,7 @@ fn a_server_that_drops_everything_is_left_in_peace() {
     h.busy = true
     h.comes(765, 1, 0)
     _ = h.runs()
-    assert(h.told == [(1, left_message(none))] and h.log.len() == 1usize and h.log[0].contains("too busy"), "{h.log}")
+    assert(h.told == [(1, left_message(mark_of(URL), none))] and h.log.len() == 1usize and h.log[0].contains("too busy"), "{h.log}")
     assert(h.lost.len() == 5usize and most_in_a_minute(h.lost) == TURNS, "lost at {h.lost}")
 }
 
@@ -748,7 +815,7 @@ fn a_pack_that_cant_be_read_is_tried_again_for_a_later_player() {
         h.status = status
         h.comes(765, 1, 100)
         _ = h.runs()
-        assert(h.told == [(1, left_message(none))] and h.log.len() == 1usize and h.log[0].contains(why), "{h.log}")
+        assert(h.told == [(1, left_message(mark_of(URL), none))] and h.log.len() == 1usize and h.log[0].contains(why), "{h.log}")
         h.status = 206
         h.comes(765, 2, 100 + AGAIN)
         assert(h.told.len() == 2usize and h.asked.is_empty())
@@ -761,12 +828,66 @@ fn a_pack_that_cant_be_read_is_tried_again_for_a_later_player() {
     h.theirs = "<html>".repeat(100).to_bytes()
     h.comes(765, 1, 0)
     _ = h.runs()
-    assert(h.told == [(1, left_message(none))] and h.log[0].contains("it is no zip file"))
+    assert(h.told == [(1, left_message(mark_of(URL), none))] and h.log[0].contains("it is no zip file"))
     h = pretend(6000)
     h.status = 200
     for protocol in VERSIONS { h.comes(protocol, 1, 0) }
     _ = h.runs()
     assert(h.told == [(1, right(765)), (1, right(767))] and h.fetches == 1usize)
+}
+
+// Each player has a name of their own for the server.
+@test
+fn a_published_pack_is_fetched_from_this_machine_first() {
+    let sum = "0123456789abcdef0123456789abcdef01234567"
+    let (here, there) = ("http://127.0.0.1:25565/{sum}.zip", "http://play.example.org:25565/{sum}.zip")
+    var h = pretend(6000)
+    h.at = here.copy()
+    h.asks(765, some(1), 0, there.copy())
+    h.asks(765, some(2), 0, "http://192.168.0.7:25565/{sum}.zip")
+    h.asks(767, some(3), 0, "http://localhost:25565/{sum}.zip")
+    h.asks(340, some(4), 0, there.copy())
+    _ = h.runs()
+    assert(h.told[..3] == [(1u64, right_of(765, there)), (2, right_of(765, here)), (3, right_of(767, here))][..] and h.from == [here.copy()], "{h.from}")
+    // The pack of both is made from here too, and the next start looks here.
+    assert(h.joined.len() == 3usize and h.log.len() == 2usize and h.log[0].starts_with("Beside the resource pack of a plugin, players on"), "{h.log}")
+
+    // Something else answers on this machine, or nothing does: a proxy's port, or one that is another outside.
+    for other in [0, 404, 200] {
+        h = pretend(6000)
+        h.at = there.copy()
+        h.here = other
+        h.asks(765, some(1), 0, there.copy())
+        _ = h.runs()
+        assert(h.told == [(1, right_of(765, there))] and h.from == [here.copy(), there.copy()], "{other}: {h.from}, {h.log}")
+    }
+
+    // One from the last start that is gone since isn't worth a word, and whoever comes with it all the same doesn't wait for a minute.
+    h = pretend(20)
+    h.asks(340, none, 5, there.copy())
+    _ = h.runs()
+    assert(h.log.is_empty() and h.told.is_empty() and h.from.len() == 2usize)
+    h.at = here.copy()
+    h.asks(340, some(1), 9, there.copy())
+    _ = h.runs()
+    assert(h.told.len() == 1usize and h.told[0] != (1, left_message(mark_of(there), none)) and h.joined.len() == 1usize)
+}
+
+@test
+fn there_is_room_for_another_pack_after_many() {
+    var h = pretend(20)
+    for i in 0usize..JOBS + 5 {
+        let url = "http://a/{i}.zip"
+        h.at = url.copy()
+        h.asks(765, some(u64(i)), i64.wrap(i), url)
+        _ = h.runs()
+        assert(h.told.len() == i + 1 and h.told[i] == (u64(i), right_of(765, h.at)))
+    }
+    // The newest are still known.
+    let fetches = h.fetches
+    let url = h.at.copy()
+    h.asks(765, some(99), 100, url)
+    assert(h.fetches == fetches and h.asked.is_empty() and h.told.len() == JOBS + 6)
 }
 
 @test
@@ -782,7 +903,7 @@ fn a_pack_that_changes_meanwhile_is_read_from_the_start() {
     h.now = []
     h.theirs = pretend(7000).theirs
     _ = h.runs()
-    assert(h.told == [(1, left_message(none))] and h.log[0].contains("it has changed since"), "{h.log}")
+    assert(h.told == [(1, left_message(mark_of(URL), none))] and h.log[0].contains("it has changed since"), "{h.log}")
     h.comes(767, 2, 0)
     _ = h.runs()
     assert(h.told[1] == (2, right(767)))
@@ -802,6 +923,11 @@ fn where_a_game_holds_one_pack_the_two_are_joined() {
             assert(theirs.size == whole.size and theirs.start == whole.start and theirs.len == whole.len)
         }
     }
+    // A game that holds several may not be able to read it, up to 1.21.8.
+    var several = pretend(20)
+    for protocol in [765, ONE_FORMAT, ONE_FORMAT + 1] { several.comes(protocol, 1, 0) }
+    _ = several.runs()
+    assert(several.told.len() == 3usize and several.joined.map(|j| j.0) == [765, ONE_FORMAT], "{several.log}")
     var h = pretend(20)
     // One that has something before it isn't a plain zip.
     h.theirs = "junk".to_bytes()

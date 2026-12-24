@@ -8,6 +8,7 @@
 import crypto from 'node:crypto'
 import fs from 'node:fs'
 import path from 'node:path'
+import { pathToFileURL } from 'node:url'
 import { VERSIONS } from '../registries/collect.mjs'
 import { sameAs, soundsOf } from '../registries/same.mjs'
 import { CLIENTS } from './clients.js'
@@ -18,9 +19,11 @@ import { Bytes } from './recipe.js'
 export const RECORDINGS = 'https://resources.download.minecraft.net'
 export const addressOf = hash => `${RECORDINGS}/${hash.slice(0, 2)}/${hash}`
 
-/** What a recording has to be worth for each KB, and how many bytes of them a player downloads at most. */
+/** What a recording has to be worth for each KB, and how many bytes of those a player downloads at most. */
 const LEAST = 0.6
 const MOST = 5e6
+/** The largest that comes for one sound alone, which else would have none: 100 KB. A music disc is one to three megabytes. */
+const ONE = 1e5
 
 const plain = name => name.replace(/^minecraft:/, '')
 const NEWEST = Math.max(...Object.keys(VERSIONS).map(Number))
@@ -61,9 +64,30 @@ export function rulesFrom (text) {
   return sound => rules.find(r => r.fits.test(sound)) ?? { worth: 0, again: 0 }
 }
 
+/** What 1.8 can turn down by itself, in the order of its settings. Its pack has to say which of them a sound belongs to. */
+const GROUPS = ['master', 'music', 'record', 'weather', 'block', 'hostile', 'neutral', 'player', 'ambient']
+/** Whose sounds the newest game has among its hostile ones (`getSoundSource`), by the first part of their names behind `entity.`. */
+const entities = JSON.parse(fs.readFileSync(path.join(ROOT, 'data/supplement/pc/26.4/entities.json'), 'utf8'))
+const HOSTILE = new Set(['hostile', ...entities.filter(e => e.category === 'Hostile mobs').map(e => e.name)])
+// It keeps these beside the monsters, and their sounds elsewhere.
+for (const name of ['end_crystal', 'strider', 'sulfur_cube']) HOSTILE.delete(name)
+const GROUP_OF = [
+  [/^music_disc\.|^block\.note_block\./, 'record'], [/^music\./, 'music'], [/^ambient\.|^entity\.firework_rocket\./, 'ambient'], [/^weather\.|^entity\.lightning_bolt\./, 'weather'],
+  // 1.8 has all steps among the friendly mobs, a player's too.
+  [/^block\.[^.]+\.(step|fall|hit)$/, 'neutral'], [/^(block|event\.raid|particle)\.|^ui\.(?!button|toast|hud)/, 'block'],
+  [/^(item|enchant|event\.mob_effect|entity\.player)\./, 'player'], [/^entity\./, 'neutral']
+]
+
+/** Which of `GROUPS` 1.8 has a sound of the newest game in, or would. */
+export function groupOf (sound) {
+  if (HOSTILE.has(/^entity\.([^.]+)\./.exec(sound)?.[1])) return 'hostile'
+  return GROUP_OF.find(([fits]) => fits.test(sound))?.[1] ?? 'master'
+}
+
 /**
  * The recordings a game gets that has `own`, their names there by SHA-1, and lacks the sounds `lacked`: a set of files of
- * the newest game. The best for its size comes first, and what it is worth depends on what is there already.
+ * the newest game. The best for its size comes first, and what it is worth depends on what is there already. Then each sound that is worth
+ * anything and has none yet gets its smallest one.
  */
 export function choose (newest, own, lacked, worthOf) {
   const sizeOf = file => newest.files.get(file).size / 1024
@@ -75,6 +99,7 @@ export function choose (newest, own, lacked, worthOf) {
     s.has = s.files.filter(file => own.has(newest.files.get(file).hash)).length
   }
   const left = new Set([...users.keys()].filter(file => !own.has(newest.files.get(file).hash)))
+  const take = file => { there.add(file); left.delete(file); for (const s of users.get(file)) s.has++ }
   for (let room = MOST; ;) {
     let best = null; let most = LEAST
     for (const file of left) {
@@ -82,12 +107,16 @@ export function choose (newest, own, lacked, worthOf) {
       const worth = users.get(file).reduce((sum, s) => sum + s.worth * s.again ** s.has, 0) / sizeOf(file)
       if (worth > most || (worth === most && best && file < best)) { best = file; most = worth }
     }
-    if (!best) return there
-    there.add(best)
-    left.delete(best)
+    if (!best) break
     room -= newest.files.get(best).size
-    for (const s of users.get(best)) s.has++
+    take(best)
   }
+  for (const s of sounds) {
+    if (!s.worth || s.has) continue
+    const [file] = s.files.filter(f => newest.files.get(f).size <= ONE).sort((a, b) => sizeOf(a) - sizeOf(b) || (a < b ? -1 : 1))
+    if (file) take(file)
+  }
+  return there
 }
 
 /** What every group of clients gets, by `CLIENTS`: `{ version, protocols, lacked, own, there, sounds }`. */
@@ -99,8 +128,7 @@ export async function soundPacks (clients = CLIENTS) {
     const games = await Promise.all(protocols.map(p => gameOf(VERSIONS[p])))
     // Only what every game of the group has under the same name.
     const own = new Map([...games.at(-1).files].filter(([file, { hash }]) => games.every(g => g.files.get(file)?.hash === hash)).map(([file, { hash }]) => [hash, file]))
-    // 1.8 has names of its own for its sounds, and no list says which are the same.
-    const lacked = protocols[0] === 47 ? [] : all.filter(sound => entriesOf(newest, sound).length && protocols.some((p, i) => {
+    const lacked = all.filter(sound => entriesOf(newest, sound).length && protocols.some((p, i) => {
       // 1.16 and 1.17 have the steps on roots in their list, and no recording for them.
       const known = sameAs(sound, p)
       return known === null || !entriesOf(games[i], known).length
@@ -114,7 +142,7 @@ export async function soundPacks (clients = CLIENTS) {
 
 /** How a recording is played, in the bits that go with it: what isn't there is 1, or no. */
 const VOLUME = 1; const PITCH = 2; const WEIGHT = 4; const STREAM = 8
-const FORMAT = 2
+const FORMAT = 3
 const PREFIX = 'subtitles.'
 
 const bits = (list, chosen) => {
@@ -148,7 +176,7 @@ export function table ({ newest, packs }) {
     const { subtitle = '' } = newest.sounds[name]
     if (subtitle && !subtitle.startsWith(PREFIX)) throw new Error(`${name}: the subtitle ${subtitle}`)
     const entries = entriesOf(newest, name).filter(e => at.has(e.file))
-    const out = new Bytes().text(name).text(subtitle.slice(PREFIX.length)).varint(entries.length)
+    const out = new Bytes().text(name).text(subtitle.slice(PREFIX.length)).raw([GROUPS.indexOf(groupOf(name))]).varint(entries.length)
     for (const { file, volume, pitch, weight, stream } of entries) {
       out.varint(at.get(file)).raw([(volume !== 1 ? VOLUME : 0) | (pitch !== 1 ? PITCH : 0) | (weight !== 1 ? WEIGHT : 0) | (stream ? STREAM : 0)])
       if (volume !== 1) out.varint(Math.round(volume * 1000))
@@ -235,7 +263,6 @@ async function main (only) {
   }
   for (const { version, protocols, lacked, there, sounds, own } of packs) {
     if (only && version !== only) continue
-    if (!lacked.length) { console.log(`${version.padEnd(8)} none: no list says which of its sounds are the same`); continue }
     const mb = [...there].reduce((sum, file) => sum + newest.files.get(file).size, 0) / 1e6
     const right = soundsOf(NEWEST).filter(s => protocols.every(p => sameAs(s, p) !== null)).length
     console.log(`${version.padEnd(8)} ${String(there.size).padStart(4)} recordings, ${mb.toFixed(1)} MB: ${Math.round(right / all * 100)} % of the sounds are right without them and ${Math.round((right + sounds.length) / all * 100)} % with them`)
@@ -248,4 +275,4 @@ async function main (only) {
   }
 }
 
-if (process.argv[1] && import.meta.url === new URL(`file:///${path.resolve(process.argv[1]).replaceAll('\\', '/')}`).href) await main(process.argv[2])
+if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) await main(process.argv[2])
