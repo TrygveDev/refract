@@ -8,7 +8,6 @@ import std.json.{Json, parse}
 import std.nbt.{Tag}
 import step.{Ctx, Handler, Table}
 import steps.s047_107.items.{down, up}
-import steps.s047_107.metadata.{light}
 import steps.s047_107.off_hand.{OFF_HAND, instead}
 import steps.s047_107.store.{Store, create}
 import types.json_text.{parsing_work}
@@ -237,17 +236,14 @@ impl Handler<Store> for Equipment {
         var body = Writer.new()
         body.varint(entity)
         body.i16(i16.wrap(if slot == 0 { 0 } else { slot - 1 }))
-        var stack = Writer.new()
-        try send(mut ctx, mut stack)
-        let item = stack.into_bytes()
-        // Nothing is item -1 and no more.
-        let bare = item.len() == 2
-        body.raw(if slot == HEAD { ctx.store.hats.wears(entity, item, ctx.has_pack()) } else { item })
-        ctx.forward("entity_equipment", body)
-        if not bare {
-            if let it = mut ctx.store.entities.find(entity) { it.wears = true }
-            light(mut ctx, entity)
+        if slot == HEAD {
+            var stack = Writer.new()
+            try send(mut ctx, mut stack)
+            body.raw(ctx.store.hats.wears(entity, stack.into_bytes(), ctx.has_pack()))
+        } else {
+            try send(mut ctx, mut body)
         }
+        ctx.forward("entity_equipment", body)
     }
 }
 

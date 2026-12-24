@@ -894,10 +894,10 @@ fn the_second_one_on_a_camel_sits_behind_the_first() ! Error {
 }
 
 @test
-fn a_stand_burns_only_if_it_needs_the_light() ! Error {
+fn a_stand_burns_where_its_flames_are_light() ! Error {
     var t = try translator(107)
     var out = Output.new()
-    let (data, wears, sits) = (0x39, 0x3C, 0x40)
+    let (data, sits) = (0x39, 0x40)
     var stand = Writer.new()
     stand.varint(30)
     stand.raw([0; 16])
@@ -908,12 +908,15 @@ fn a_stand_burns_only_if_it_needs_the_light() ! Error {
     _ = t.clientbound(3, mob(5), mut out)
     // One without a size that burns and that nobody sees, as every such stand comes from 1.16.1 on.
     _ = t.clientbound(data, from_hex("1e 0a0010 000021 ff"), mut out)
-    assert(all(out).ends_with("28 1e0a1000207f"), all(out))
-    // With stone on its head it needs the light, but not on top of a mob.
-    _ = t.clientbound(wears, from_hex("1e 05 0001 01 0000 00"), mut out)
-    assert(all(out) == "4 1e0004000101000000, 28 1e00217f", all(out))
+    assert(all(out) == "28 1e0a1000217f", all(out))
+    // On top of a mob it has light enough.
     _ = t.clientbound(sits, from_hex("05 01 1e"), mut out)
     assert(all(out) == "27 0000001e0000000500, 28 1e00207f", all(out))
     _ = t.clientbound(sits, from_hex("05 00"), mut out)
     assert(all(out) == "27 0000001effffffff00, 28 1e00217f", all(out))
+    // A click on it tells that this is 1.8.0, which shows the flames.
+    _ = t.serverbound(2, from_hex("1e01"), mut out)
+    assert(all(out) == "28 1e00207f", all(out))
+    _ = t.clientbound(data, from_hex("1e 000021 ff"), mut out)
+    assert(all(out) == "28 1e00207f", all(out))
 }
