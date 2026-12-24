@@ -28,6 +28,10 @@ const SOON: f64 = 3.0
 /// So many moves without going up or down, and somebody in the air flies there rather than being on their way.
 const HOVERS: i32 = 20
 
+/// Slower than this, in blocks a tick, and what the player steers stands. The packet that moves it says where it is, not how much further, so it
+/// goes back by as much as it has done while that packet and the client's last one were on their way.
+const STANDS: f64 = 0.03
+
 /// Stands in `Asked.id` for a `vehicle_move`, which has none.
 pub const STEERED: i32 = OWN_TELEPORTS
 
@@ -152,6 +156,8 @@ pub struct Window {
     pub y: f64 = 0.0
     pub z: f64 = 0.0
     pub rise: f64 = 0.0
+    /// How far to the side since the tick before.
+    side: f64 = 0.0
     /// How many moves the player has been at this height for.
     level: i32 = 0
     pub dug: Dug? = none
@@ -214,7 +220,8 @@ impl Window {
         let digs = if let dug = self.dug { dug.moves < LONG_DIG } else { false }
         let falls = not ground and to > first
         if falls and self.y + self.rise * SOON >= f64((bottom - to) * 16) + UNDER_CLOUDS { return none }
-        let waits = digs or self.sign != none or (not ground and self.level < HOVERS)
+        let rides = self.wheel != none and self.side.max(self.rise.abs()) > STANDS
+        let waits = digs or rides or self.sign != none or (not ground and self.level < HOVERS)
         return if waits and self.rise.abs() <= FAST { none } else { some(to) }
     }
 
@@ -301,6 +308,9 @@ impl Window {
         return one.ours
     }
 
+    /// Whether what the player steers is on its way to where the step has put it.
+    pub fn steering(self) -> bool { return self.asked.any(|a| a.id == STEERED) }
+
     /// The client says that what the player steers is at `y`, its own height. Whether that is its answer to the step's own `vehicle_move`.
     pub fn steered(mut self, bottom: i32, y: f64) -> bool {
         if self.asked.is_empty() or self.asked[0].id != STEERED { return false }
@@ -334,12 +344,14 @@ impl Window {
         self.y = y
         self.z = z
         self.rise = 0.0
+        self.side = 0.0
         self.level = 0
     }
 
     /// The player is at `x`, `y` and `z`.
     pub fn moved(mut self, x: f64, y: f64, z: f64) {
         self.rise = y - self.y
+        self.side = (x - self.x).abs().max((z - self.z).abs())
         self.level = if self.rise == 0.0 { self.level + 1 } else { 0 }
         self.x = x
         self.y = y
@@ -402,6 +414,23 @@ fn it_waits_for_a_better_moment_but_not_at_the_edge() {
     assert(f.move_to(-4, 24, -4, false) == some(0))
     f.asked.push(Asked { id: 1, first: 0, ours: false, seen: false })
     assert(f.move_to(-4, 24, -4, false) == none)
+}
+
+@test
+fn what_is_steered_stands_first() {
+    var w = Window { moves: true, fresh: false, wheel: some(Wheel { x: 0.0, y: 39.0, z: 0.0, yaw: 0.0, pitch: 0.0 }) }
+    w.moved(0.0, 39.0, 0.0)
+    w.moved(0.3, 39.0, 0.0)
+    assert(w.move_to(-4, 24, -4, true) == none)
+    w.moved(0.3, 39.0, 0.0)
+    assert(w.move_to(-4, 24, -4, true) == some(0))
+    // At the edge there is no time for that, nor in a fall.
+    w.moved(0.6, 24.0, 0.0)
+    w.moved(0.9, 24.0, 0.0)
+    assert(w.move_to(-4, 24, -4, true) == some(0))
+    w.moved(0.9, 38.0, 0.0)
+    w.moved(0.9, 37.0, 0.0)
+    assert(w.move_to(-4, 24, -4, true) == some(0))
 }
 
 @test

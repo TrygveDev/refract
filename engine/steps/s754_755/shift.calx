@@ -510,6 +510,8 @@ impl Handler<Store> for Steers {
         let (x, own_y, z) = (try ctx.r.f64(), try ctx.r.f64(), try ctx.r.f64())
         let (yaw, pitch) = (try ctx.r.f32(), try ctx.r.f32())
         if ctx.store.window.steered(ctx.store.bottom, own_y) { return }
+        // It goes back from there, and the server would take it for a leap.
+        if ctx.store.window.steering() { return }
         let y = own_y - f64(world.told_lift(ctx.store))
         var w = Writer.new()
         w.f64(x)

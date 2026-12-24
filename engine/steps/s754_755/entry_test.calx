@@ -1059,12 +1059,16 @@ fn who_steers_goes_with_what_they_steer() {
     assert(up(mut t, "vehicle_move", "{place(1.5, 40.5, 1.5)}{turned}") == ["{sb("vehicle_move")}:{place(1.5, 40.5, 1.5)}{turned}"])
     _ = up(mut t, "vehicle_move", "{place(1.5, 40.0, 1.5)}{turned}")
     _ = up(mut t, "vehicle_move", "{place(1.5, 39.5, 1.5)}{turned}")
+    // It waits for the horse to stand, and then for the chunk.
+    let early = down(mut t, "map_chunk", chunk.copy())
+    assert(early.len() == 1, "{early}")
+    _ = up(mut t, "vehicle_move", "{place(1.5, 39.5, 1.5)}{turned}")
     let went = down(mut t, "map_chunk", chunk.copy())
     // The number of the transaction, -31754.
     let want: List<String> = ["{cb("vehicle_move")}:{place(1.5, 103.5, 1.5)}{turned}", "{cb("transaction")}:0083f600"]
     assert(went[1..went.len()] == want, "{went[1..went.len()]}")
-    // One that was on its way, the answer, and the next.
-    assert(up(mut t, "vehicle_move", "{place(1.5, 39.4, 1.5)}{turned}") == ["{sb("vehicle_move")}:{place(1.5, 39.4, 1.5)}{turned}"])
+    // One that was on its way, from which the horse goes back, the answer, and the next.
+    assert(up(mut t, "vehicle_move", "{place(1.5, 39.4, 1.5)}{turned}") == [])
     assert(up(mut t, "vehicle_move", "{place(1.5, 103.5, 1.5)}{turned}") == [])
     assert(up(mut t, "vehicle_move", "{place(1.5, 103.0, 1.5)}{turned}") == ["{sb("vehicle_move")}:{place(1.5, 39.0, 1.5)}{turned}"])
     assert(up(mut t, "transaction", "0083f600") == [])
