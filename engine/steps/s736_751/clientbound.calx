@@ -13,6 +13,7 @@ import step.{Ctx, Handler, Quick}
 import steps.s736_751.store.{ARMOR_STAND, BRUTE_EGG, FALLING_BLOCK, Kind, PIGLIN, PIGLIN_BRUTE, Store}
 import textures.looks.{COAT_IDS}
 import types.sound.{numbered}
+import types.stats
 import types.substitute.{note}
 import types.tags.{restore}
 import types.v1161.{MAX_LIST, S_BYTE, entry_value, next, particle_data, recipes, sections, skip_value, slot}
@@ -22,13 +23,6 @@ import wire.{MAX_STRING, Reader, Writer}
 /// (a jukebox starts a record) the record's item (`LevelRenderer.levelEvent`, both jars).
 const EVENT_BREAK: i32 = 2001
 const EVENT_RECORD: i32 = 1010
-
-/// The `stat_type` registry, the same in both (registry reports): 0 mined (blocks), 1 to 5
-/// items, 6 killed and 7 killed by (entity types), 8 custom.
-const STAT_MINED: i32 = 0
-const STAT_DROPPED: i32 = 5
-const STAT_KILLED: i32 = 6
-const STAT_KILLED_BY: i32 = 7
 
 /// The piglin's entries 1.16.2 swapped (`AbstractPiglin`, `Piglin`, both jars): immunity to
 /// zombification and baby.
@@ -190,34 +184,7 @@ pub struct Statistics {}
 
 impl Handler<Store> for Statistics {
     fn run(ctx: mut Ctx<Store>) ! Error {
-        let n = try ctx.r.count(MAX_LIST)
-        var out = Writer.new()
-        var kept = 0
-        for _ in 0usize..n {
-            let category = try ctx.r.varint()
-            let stat = try ctx.r.varint()
-            let amount = try ctx.r.varint()
-            var to = stat
-            if category == STAT_MINED {
-                to = try ctx.store.down.block(stat)
-            } else if category <= STAT_DROPPED {
-                if stat == BRUTE_EGG {
-                    continue
-                }
-                to = try ctx.store.down.item(stat)
-            } else if category == STAT_KILLED or category == STAT_KILLED_BY {
-                if stat == PIGLIN_BRUTE {
-                    continue
-                }
-                to = try ctx.store.down.entity(stat)
-            }
-            out.varint(category)
-            out.varint(to)
-            out.varint(amount)
-            kept += 1
-        }
-        ctx.w.varint(kept)
-        ctx.w.raw(out.into_bytes())
+        try stats.rewrite(mut ctx.r, mut ctx.w, ctx.store.down, ctx.store.up, stats.same)
     }
 }
 

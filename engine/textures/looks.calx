@@ -15,7 +15,8 @@
 ///   coats:  items: the ones they go as; patterns: count of states, and for each of those its count of models and their
 ///           numbers among the block's times 8, plus which side of the block it is shown from (`Model`); blocks: first state since, pattern, first model, which of the items
 ///   mobs:   type, which of the type's looks times 2, plus 1 if it is a baby's, how wide its shadow is and how high it stands in hundredths of a block, and its layers: which shape
-///           times 2, plus 1 if it shines, and the number of its first model behind `MOB_BASE` and one more, or 0 for what the mob has inside
+///           times 2, plus 1 if it shines, and the number of its first model behind `MOB_BASE` and one more, or 0 for what the mob has inside. Then what it can
+///           wear: slot, item, how large the mob is below it in ten thousandths, from how high up in thousandths of a block, and its layers
 /// names: item since, text name in the game's registry or nothing, text English name or nothing, how rare it is,
 ///   slot it is worn in or 0, and with a slot: text what it looks like there
 /// ```
@@ -298,6 +299,22 @@ pub struct Mob {
     pub shadow: f64
     pub high: f64
     pub layers: List<Layer>
+    pub gear: List<Gear> = []
+}
+
+/// Something a mob can wear that is drawn over it.
+pub struct Gear {
+    /// The slot, as `equippable` numbers them, and the item.
+    pub slot: i32
+    pub item: i32
+    pub fit: Fit = Fit {}
+    pub layers: List<Layer>
+}
+
+/// How large a mob is below what it wears, and how high up the point is that stays where it is.
+pub struct Fit {
+    pub by: f64 = 1.0
+    pub from: f64 = 0.0
 }
 
 /// One picture on one shape. A mob has one or more of them, one over the other: its own, and such as its eyes.
@@ -329,7 +346,7 @@ pub struct Looks {
     pub bases: u32
 }
 
-const FORMAT: u8 = 9
+const FORMAT: u8 = 11
 const MOST: usize = 65536
 // How a table says `How.Worn`.
 const WORN: u8 = 3
@@ -609,14 +626,24 @@ fn body(r: mut Reader, names: usize) -> Looks ! WireError {
     var mobs = List<Mob>()
     for _ in 0usize..(try r.count(MOST)) {
         let (kind, look) = (try r.varint(), try r.varint())
-        var mob = Mob { kind: kind, look: look / 2, baby: look % 2 == 1, shadow: f64(try r.varint()) / 100.0, high: f64(try r.varint()) / 100.0, layers: [] }
+        var mob = Mob { kind: kind, look: look / 2, baby: look % 2 == 1, shadow: f64(try r.varint()) / 100.0, high: f64(try r.varint()) / 100.0, layers: try layers_in(mut r) }
         for _ in 0usize..(try r.count(MOST)) {
-            let (shape, model) = (try r.varint(), try r.varint())
-            mob.layers.push(Layer { shape: usize.wrap(shape / 2), shines: shape % 2 == 1, number: if model == 0 { INSIDE } else { MOB_BASE + model - 1 } })
+            let (slot, item) = (try r.varint(), try r.varint())
+            let fit = Fit { by: f64(try r.varint()) / 10000.0, from: f64(try r.varint()) / 1000.0 }
+            mob.gear.push(Gear { slot: slot, item: item, fit: fit, layers: try layers_in(mut r) })
         }
         mobs.push(mob)
     }
     return Looks { how: how, items: items, states: states, coats: coats, mobs: mobs, worn: worn, turns: turning > 0usize, trims: false, bases: bases }
+}
+
+fn layers_in(r: mut Reader) -> List<Layer> ! WireError {
+    var out = List<Layer>()
+    for _ in 0usize..(try r.count(MOST)) {
+        let (shape, model) = (try r.varint(), try r.varint())
+        out.push(Layer { shape: usize.wrap(shape / 2), shines: shape % 2 == 1, number: if model == 0 { INSIDE } else { MOB_BASE + model - 1 } })
+    }
+    return out
 }
 
 fn coats_in(r: mut Reader) -> Coats ! WireError {

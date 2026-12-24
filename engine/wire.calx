@@ -695,6 +695,106 @@ impl Reader {
         return taken
     }
 
+    /// Copies up to `n` changed blocks to `w`, each two bytes that say where it is and its state, as `map` maps it. Gives how many it took: it
+    /// stops before one it can't take, as `map_states`.
+    pub fn map_placed(mut self, w: mut Writer, n: usize, map: IdMap) -> usize {
+        w.data.reserve(n * 5usize)
+        let known = map.len()
+        let size = self.end
+        var at = self.at
+        var taken = 0usize
+        while taken < n and at + 5usize <= size {
+            var id = usize(self.data[at + 2usize])
+            var next = at + 3usize
+            if id >= 128 {
+                let second = usize(self.data[next])
+                next += 1usize
+                id = (id & 127) | ((second & 127) << 7)
+                if second >= 128 {
+                    let third = usize(self.data[next])
+                    if third >= 128 { break }
+                    next += 1usize
+                    id = id | (third << 14)
+                }
+            }
+            if id >= known { break }
+            let to = if map.numbers == 0usize { map.list[id] } else { ((i32.wrap(id) & map.adds) + i32(WORDS[map.numbers + id])) & 0xFFFF }
+            if to < 0 or to >= 2097152 { break }
+            w.data.push(self.data[at])
+            w.data.push(self.data[at + 1usize])
+            if to < 128 {
+                w.data.push(u8.wrap(to))
+            } else {
+                w.data.push(u8.wrap(to) | 128)
+                if to < 16384 {
+                    w.data.push(u8.wrap(to >> 7))
+                } else {
+                    w.data.push(u8.wrap(to >> 7) | 128)
+                    w.data.push(u8.wrap(to >> 14))
+                }
+            }
+            at = next
+            taken += 1usize
+        }
+        self.at = at
+        return taken
+    }
+
+    /// The same for changed blocks from 1.16.2 on: each is one number, the state and in its low 12 bits where the block is. It stops before one
+    /// over four bytes, and before the packet's last three.
+    pub fn map_records(mut self, w: mut Writer, n: usize, map: IdMap) -> usize {
+        w.data.reserve(n * 4usize)
+        let known = map.len()
+        let size = self.end
+        var at = self.at
+        var taken = 0usize
+        while taken < n and at + 4usize <= size {
+            var record = u32(self.data[at])
+            var next = at + 1usize
+            if record >= 128 {
+                let second = u32(self.data[next])
+                next += 1usize
+                record = (record & 127) | ((second & 127) << 7)
+                if second >= 128 {
+                    let third = u32(self.data[next])
+                    next += 1usize
+                    record = record | ((third & 127) << 14)
+                    if third >= 128 {
+                        let fourth = u32(self.data[next])
+                        if fourth >= 128 { break }
+                        next += 1usize
+                        record = record | (fourth << 21)
+                    }
+                }
+            }
+            let id = usize(record >> 12)
+            if id >= known { break }
+            let to = if map.numbers == 0usize { map.list[id] } else { ((i32.wrap(id) & map.adds) + i32(WORDS[map.numbers + id])) & 0xFFFF }
+            if to < 0 or to >= 65536 { break }
+            let out = (u32.wrap(to) << 12) | (record & 0xFFF)
+            if out < 128 {
+                w.data.push(u8.wrap(out))
+            } else {
+                w.data.push(u8.wrap(out) | 128)
+                if out < 16384 {
+                    w.data.push(u8.wrap(out >> 7))
+                } else {
+                    w.data.push(u8.wrap(out >> 7) | 128)
+                    if out < 2097152 {
+                        w.data.push(u8.wrap(out >> 14))
+                    } else {
+                        w.data.push(u8.wrap(out >> 14) | 128)
+                        w.data.push(u8.wrap(out >> 21))
+                    }
+                }
+            }
+            at = next
+            taken += 1usize
+        }
+        self.at = at
+        return taken
+    }
+
     /// Copies up to `n` IDs to `w` as `down` maps them, without those `up` doesn't map back: they
     /// stand for a fallback. Gives how many it took and how many of them it wrote. It stops before
     /// an ID it can't take (one that a map lacks, one over two bytes, one cut off, or the packet's
@@ -733,6 +833,64 @@ impl Reader {
                 kept += 1
             }
             at = next
+            taken += 1usize
+        }
+        self.at = at
+        return (taken, kept)
+    }
+
+    /// Copies up to `n` statistics of blocks and items to `w`: each is a kind, what is counted and how many. Kind 0 is of blocks and 1 to 5 of
+    /// items, and either has its map down and the one up. One that the map up doesn't bring back is left out, as in `map_ids`. Gives how many
+    /// it took and how many of them it wrote. It stops before one it can't take: of another kind, or that a map lacks, one with an ID over two
+    /// bytes, or one of the packet's last eight bytes.
+    pub fn map_stats(mut self, w: mut Writer, n: usize, blocks: IdMap, blocks_up: IdMap, items: IdMap, items_up: IdMap) -> (usize, i32) {
+        let known = (blocks.len(), blocks_up.len(), items.len(), items_up.len())
+        let size = self.end
+        var at = self.at
+        var taken = 0usize
+        var kept = 0
+        while taken < n and at + 8usize <= size {
+            let kind = self.data[at]
+            if kind > 5 { break }
+            var id = usize(self.data[at + 1usize])
+            var next = at + 2usize
+            if id >= 128 {
+                let high = usize(self.data[next])
+                if high >= 128 { break }
+                id = (id & 127) | (high << 7)
+                next += 1usize
+            }
+            // How many: a VarInt that goes on as it is.
+            var last = next
+            if self.data[last] >= 128 { last += 1usize }
+            if last == next + 1usize and self.data[last] >= 128 { last += 1usize }
+            if last == next + 2usize and self.data[last] >= 128 { last += 1usize }
+            if last == next + 3usize and self.data[last] >= 128 { last += 1usize }
+            if self.data[last] >= 128 { break }
+            var old = -1
+            var back = -1
+            if kind == 0 {
+                if id < known.0 { old = if blocks.numbers == 0usize { blocks.list[id] } else { ((i32.wrap(id) & blocks.adds) + i32(WORDS[blocks.numbers + id])) & 0xFFFF } }
+                let there = usize.wrap(old)
+                if old >= 0 and there < known.1 { back = if blocks_up.numbers == 0usize { blocks_up.list[there] } else { ((old & blocks_up.adds) + i32(WORDS[blocks_up.numbers + there])) & 0xFFFF } }
+            } else {
+                if id < known.2 { old = if items.numbers == 0usize { items.list[id] } else { ((i32.wrap(id) & items.adds) + i32(WORDS[items.numbers + id])) & 0xFFFF } }
+                let there = usize.wrap(old)
+                if old >= 0 and there < known.3 { back = if items_up.numbers == 0usize { items_up.list[there] } else { ((old & items_up.adds) + i32(WORDS[items_up.numbers + there])) & 0xFFFF } }
+            }
+            if back < 0 or old >= 16384 { break }
+            if back == i32.wrap(id) {
+                w.data.push(kind)
+                if old >= 128 {
+                    w.data.push(u8.wrap(old) | 128)
+                    w.data.push(u8.wrap(old >> 7))
+                } else {
+                    w.data.push(u8.wrap(old))
+                }
+                w.data.extend(self.data[next..last + 1usize])
+                kept += 1
+            }
+            at = last + 1usize
             taken += 1usize
         }
         self.at = at
