@@ -73,10 +73,10 @@ export const ITEMS = [
   ['warden_spawn_egg', 1372]
 ]
 
-// From 1.9 to 1.13.2 how worn an item is tells its look (tools/textures/worn.js). What stacks goes as a diamond sword, or
-// as a tool if it is its usual stand-in in the hand.
+// From 1.9 to 1.13.2 how worn an item is tells its look (tools/textures/worn.js). What stacks goes as a diamond or iron sword, or
+// as a diamond tool if it is its usual stand-in in the hand.
 export const byWear = protocol => protocol > 47 && protocol < 477
-export const STACK = /^diamond_sword:[1-9]\d* unbreakable$/
+export const STACK = /^(diamond|iron)_sword:[1-9]\d* unbreakable$/
 export const RESTING = /^diamond_(pickaxe|axe|shovel|hoe):[1-9]\d* unbreakable$/
 
 // [item, what it goes as with how much wear, what the server must still have]. The disc's number depends on what
@@ -96,7 +96,7 @@ const WORN = [
 // stones with a silverfish in them lend theirs, and what goes as another item is read from the table, as with the blocks.
 export function dressedItem ([item, id], protocol, usual) {
   const as = shownOn(protocol).items.get(item)
-  if (byWear(protocol) && as?.startsWith('diamond_')) return as === 'diamond_sword' ? STACK : RESTING
+  if (byWear(protocol) && /^(diamond_\w+|iron_sword)$/.test(as)) return new RegExp(`^${as}:[1-9]\\d* unbreakable$`)
   if (protocol < 393) {
     if (!as) return usual
     const number = below(protocol, 'item')[itemId(as)]
