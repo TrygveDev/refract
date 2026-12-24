@@ -1,0 +1,29 @@
+{
+  "view": 6,
+  "commands": [
+    "gamerule spawn_mobs false",
+    "gamerule advance_time false",
+    "time set 18000",
+    "weather clear"
+  ],
+  "steps": [
+    { "stand": [24.5, 0, 36.5], "look": [24.5, 0, 24.5] },
+    { "wait": 4000 },
+    { "command": "setblock 24 -60 24 minecraft:campfire[lit=true]" },
+    { "wait": 2500 },
+    { "shot": "a campfire" },
+    { "wait": 25000 },
+    { "shot": "a campfire after 28 seconds" },
+    { "wait": 50000 },
+    { "shot": "a campfire after 78 seconds" },
+    { "command": "setblock 24 -60 24 minecraft:air" },
+    { "wait": 2500 },
+    { "command": "setblock 24 -60 24 minecraft:candle[lit=true]" },
+    { "wait": 2500 },
+    { "shot": "a candle" },
+    { "wait": 25000 },
+    { "shot": "a candle after 28 seconds" },
+    { "wait": 50000 },
+    { "shot": "a candle after 78 seconds" }
+  ]
+}
