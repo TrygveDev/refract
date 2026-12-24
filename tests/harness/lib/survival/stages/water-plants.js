@@ -35,15 +35,17 @@ export default {
       const gone = await ctx.until(() => server.hasBlock(PLANT, 'water'), sees ? slack : QUIET)
       return { gone: Boolean(gone), ms: Date.now() - start, start }
     }
-    // The bot tells of its look with its next step, and a swing goes at once.
-    const swing = async (at, dy) => { await client.lookAt(at, dy); await sleep(200); client.wave() }
+    // The bot tells of its look with its next step, and a click goes at once. A game has told of it a tick before.
+    const look = async (at, dy) => { await client.lookAt(at, dy); await sleep(200) }
+    const swing = async (at, dy) => { await look(at, dy); client.wave() }
+    const punch = async (at, dy) => { await look(at, dy); await client.punch(at, dy) }
     try {
       await server.order(`fill ${spot(EDGE)} ${spot(PLANT)} minecraft:water`)
       await server.setBlock(GROUND, 'sand')
       await client.select(8)
       for (const [plant, item] of PLANTS) {
         const name = plant.replace(/\[.*/, '')
-        for (const [how, click] of [['a click on the ground behind it', () => client.punch(GROUND, 1)], ['a swing at nothing', () => swing(GROUND, 1)]]) {
+        for (const [how, click] of [['a click on the ground behind it', () => punch(GROUND, 1)], ['a swing at nothing', () => swing(GROUND, 1)]]) {
           await grow(plant)
           const { gone, ms, start } = await picked(click)
           if (gone !== sees) ctx.problem(`${plant}: ${how}, and the plant is ${gone ? 'gone, which the player doesn\'t see' : 'still there'}`, evidence(start))
