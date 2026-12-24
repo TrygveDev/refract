@@ -31,6 +31,7 @@ const OLDER = {
   dripping_lava: 'dripLava',
   dripping_water: 'dripWater',
   dust: 'reddust',
+  enchant: 'enchantmenttable',
   end_rod: 'endRod',
   explosion: 'largeexplode',
   firework: 'fireworksSpark',
@@ -67,7 +68,8 @@ export default {
         const all = shown(i)
         if (!all.length) { ctx.problem(`${name}: nothing is shown`); continue }
         const type = all[0].particleId ?? all[0].particle?.particleId ?? all[0].particle?.type
-        const got = named(protocol, type)
+        // 1.8 has a `_` behind the names of those that need a number, such as `blockcrack_`.
+        const got = named(protocol, type)?.replace(/_$/, '')
         if (!got) { ctx.problem(`${name}: the client's game has no particle ${type}`); continue }
         const right = known.includes(name) ? [name] : inPlace(protocol, name)
         if (right && ![...right, ...right.map(n => OLDER[n])].includes(got)) ctx.problem(`${name}: the client is shown ${got}, not ${right[0]}`)
