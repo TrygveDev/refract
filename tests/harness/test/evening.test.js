@@ -58,6 +58,17 @@ test('a flier the server puts back goes on from there', async () => {
   assert.ok(next.z < 1 && next.y > 59, JSON.stringify(next))
 })
 
+test('a flier falls before they open the elytra, for on the ground the server refuses it', async () => {
+  const sky = clientOn((x, y, z) => y < 0, { x: 0.5, y: 200, z: 0.5 })
+  let falls = false
+  let opened = null
+  sky.write = (name, params) => { if (params.actionId === 'start_fall_flying') opened = falls }
+  const { soar } = sky
+  sky.soar = function (p, onGround) { falls ||= !onGround && p.y < 200; soar.call(this, p, onGround) }
+  await fly(sky, 0, 500, clock())
+  assert.equal(opened, true)
+})
+
 test('a flier over land that is not there yet sends nothing, as the game does', async () => {
   const edge = clientOn((x, y, z) => y < 0, { x: 0.5, y: 200, z: 0.5 })
   const { block } = edge
