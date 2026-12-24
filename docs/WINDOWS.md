@@ -23,7 +23,7 @@ A client opens those as themselves, but for these:
 | Crafter | before 1.20.3 | A crafting table that shows what the crafter would make, which nobody can take out. A click on an empty slot switches it off and on, with a gray pane in one that is off. Up to 1.13.2 the title says Crafting, as the game writes that itself |
 | Shulker box | before 1.11 | A chest |
 | Llama | before 1.11 | A donkey's window, with gray panes where the llama has no slot |
-| Nautilus | before 1.21.11 | A hopper: saddle, armor, three gray panes. The player opens it with the sneak key held, because their client shows a squid |
+| Nautilus | before 1.21.11 | A hopper: saddle, armor, three gray panes. The player opens it with the sneak key held, because their client shows a squid. From the saddle the inventory key opens it up to 1.11.2 |
 
 Barrels and copper chests are chests to every client, and a dropper is a dispenser. The [table of all versions](COMPATIBILITY.md) counts from
 the two lists above, so a new kind of window goes in both ([how](dev/TESTING.md#the-numbers-on-that-page)).

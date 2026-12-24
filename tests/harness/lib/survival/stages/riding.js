@@ -3,7 +3,7 @@ import { act, openScreen } from '../containers.js'
 import { Keys } from '../player.js'
 
 // The windows of mounts, opened from the saddle, and a nautilus's with the sneak key held, as a client
-// that knows no nautilus has to. Before 1.14 the title comes with the window, and it is the mount's name:
+// that knows no nautilus has to. From 1.12 on such a client says nothing when the player opens the inventory in the saddle. Before 1.14 the title comes with the window, and it is the mount's name:
 // the donkey has a name tag. What an older client has no window for opens as another.
 const SADDLE = 'equipment:{saddle:{id:"minecraft:saddle",count:1}}'
 const TAME = `Tame:1b,${SADDLE}`
@@ -15,8 +15,12 @@ const KINDS = [
   // Three columns, with the stone in the second row. Up to 1.10 it is a donkey, which has five.
   { what: 'llama', nbt: `${chested(3)},Strength:3`, slots: p => p < 315 ? 17 : 11, title: 'Llama', then: chest(p => p < 315 ? 7 : 5) },
   { what: 'camel', nbt: SADDLE, slots: 2, title: 'Camel' },
-  { what: 'nautilus', nbt: `Owner:[I;1,2,3,4],${SADDLE}`, sneak: true, kind: p => p < 774 ? 'hopper' : 'horse', slots: p => p < 774 ? 5 : 2, title: 'Nautilus', then: saddle }
+  { what: 'nautilus', nbt: `Owner:[I;1,2,3,4],${SADDLE}`, sneak: true, kind: p => p < 774 ? 'hopper' : 'horse', slots: p => p < 774 ? 5 : 2, title: 'Nautilus', then: saddle },
+  { what: 'nautilus', nbt: `Owner:[I;1,2,3,4],${SADDLE}`, tells: 774, kind: p => p < 774 ? 'hopper' : 'horse', slots: p => p < 774 ? 5 : 2, title: 'Nautilus' },
+  { what: 'oak_chest_boat', nbt: 'Items:[{Slot:0b,id:"minecraft:saddle",count:1}]', tells: 759, kind: 'generic_9x3', slots: 27, title: 'Oak Boat with Chest' }
 ]
+// Up to 1.11.2 a player tells of opening their inventory, whatever they sit on.
+const TELLS_ALWAYS = 316
 const of = (value, protocol) => typeof value === 'function' ? value(protocol) : value
 const worn = (ctx, what, slot) => ctx.server.ask(`data get entity @e[type=minecraft:${what},limit=1] equipment.${slot}.id`).then(a => a.join(' / '))
 
@@ -61,7 +65,8 @@ export default {
     const p = at(0, 0, 2)
     const keys = new Keys(client)
     const seen = {}
-    for (const { what, nbt, slots, title, sneak, kind = 'horse', then } of KINDS) {
+    for (const { what, nbt, slots, title, sneak, kind = 'horse', tells = 0, then } of KINDS) {
+      if (protocol < tells && protocol > TELLS_ALWAYS) continue
       await server.order(`clear ${ctx.username}`)
       await server.order(`summon minecraft:${what} ${p.x}.5 ${p.y} ${p.z}.5 {NoAI:1b,Silent:1b,${nbt}}`)
       const id = await ctx.until(() => client.entityAt({ x: p.x + 0.5, y: p.y, z: p.z + 0.5 }), 3000)
@@ -71,10 +76,14 @@ export default {
       else await server.order(`ride ${ctx.username} mount @e[type=minecraft:${what},limit=1]`)
       await ctx.idle(500)
       // The inventory key in the saddle.
-      const open = sneak ? () => client.useEntity(id, true) : () => client.write('entity_action', { entityId: client.selfId(), actionId: 'open_inventory', jumpBoost: 0 })
+      const open = () => {
+        if (sneak) return client.useEntity(id, true)
+        if (protocol < tells) return client.write('client_command', { payload: 'open_inventory_achievement', actionId: 'open_inventory_achievement' })
+        client.write('entity_action', { entityId: client.selfId(), actionId: 'open_inventory', jumpBoost: 0 })
+      }
       const screen = await openScreen(ctx, what, open, { kind: of(kind, protocol), title })
       if (screen) {
-        seen[what] = { size: screen.size, title: screen.text() }
+        seen[sneak ? `${what}, on foot` : what] = { size: screen.size, title: screen.text() }
         const size = of(slots, protocol)
         if (screen.size !== size) ctx.problem(`${what}: the window has ${screen.size} slots of its own, not ${size}`)
         else {
