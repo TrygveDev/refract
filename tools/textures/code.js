@@ -126,16 +126,20 @@ const BLOCKS = new Map([
 
 const BELL = 'refract:code/bell'
 const models = new Map()
-/** The model for one line of BLOCKS, and its name. */
+/** The model for one line of BLOCKS, and its name. Up to 1.13.2 a game draws a skull on a wall 0.16 of a dot farther out than the block is, so a head over it is a little farther out still. */
 function modelOf (shape, textures, y, wall) {
   const name = `refract:code/${shape}${wall ? '_wall' : ''}_${bare(Object.values(textures)[0]).split('/').at(-1)}${y ? `_${y}` : ''}`
   if (!models.has(name)) {
     const built = SHAPES[shape]()
     const quarter = Math.round(y / 90)
     const angle = quarter * 90 - y
-    // These games turn an element around one axis only, so a head that is turned halfway has its ears straight.
+    // These games turn an element around one axis only, so the ears of a head that is turned halfway would be straight. An armor stand can turn all of what it wears, by any angle: `spun` says which model
+    // it wears for that, and by how much it is turned.
     const straight = angle ? built.map(({ rotation, ...e }) => ({ ...e, rotation: { origin: [8, 8, 8], axis: 'y', angle } })) : built
-    models.set(name, { textures, elements: (wall ? moved([0, 4, -4], straight) : straight).map(e => quarters(e, { y: quarter % 4 * 90 })) })
+    const put = (its, elements, more) => models.set(its, { textures, elements: (wall ? moved([0, 4, shape === 'skull' ? -3.84 : -3.8], elements) : elements).map(e => quarters(e, { y: quarter % 4 * 90 })), ...more })
+    const leans = angle && built.some(e => e.rotation)
+    put(name, straight, leans && { spun: { model: `${name}_still`, by: angle } })
+    if (leans) put(`${name}_still`, built)
   }
   return name
 }

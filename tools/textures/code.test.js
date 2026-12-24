@@ -79,6 +79,16 @@ test('each state of a block drawn by code has one model, and that has all it nam
   }
 })
 
+test('a head that is turned halfway has its ears held out in the model an armor stand turns by the rest', () => {
+  const heads = idsOf('piglin_head').map(id => newest.json(`models/${drawn(id)[0].model}.json`))
+  assert.equal(heads.filter(h => h.spun).length, heads.length * 12 / 16)
+  for (const { elements, spun } of heads) {
+    const its = spun ? newest.json(`models/${spun.model}.json`).elements : elements
+    assert.equal(its.filter(e => e.rotation && e.rotation.axis !== 'y').length, 2)
+    if (spun) assert.ok([-22.5, 22.5, 45].includes(spun.by) && elements.every(e => e.rotation.axis === 'y' && e.rotation.angle === spun.by))
+  }
+})
+
 test('a chest reaches the edge of its block on the side of its other half alone', () => {
   const next = { north: 'east', east: 'south', south: 'west', west: 'north' }
   const other = { north: 'south', south: 'north', west: 'east', east: 'west' }
