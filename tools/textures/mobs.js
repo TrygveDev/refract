@@ -317,7 +317,7 @@ export const TYPES = {
   tadpole: {},
   camel: { baby: true, strides: [6, 1] },
   sniffer: { baby: true },
-  tropical_fish: { says: 'variant' }
+  tropical_fish: { says: 'type_variant' }
 }
 
 // What the game colors the gray pictures of tropical fish with (`CommonColors.TEXTURE_TINT_COLORS`), and their patterns (`TropicalFish.Pattern`).
