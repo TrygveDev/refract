@@ -14,7 +14,7 @@
 ///
 /// On 1.8 some enemies are shown as something that leaves a player alone, and the other way round (`MISTAKEN`). Who aims at a mob within
 /// reach has been hit by it already, so there the name always shows, as a sneaking player's does: up to 32 blocks away, and not through a
-/// wall. So such a mob sneaks too, which shows on nothing else of it.
+/// wall. So such a mob sneaks too, which shows on nothing else of it. What draws the name there is `steps.s047_107.names`.
 ///
 /// A name of the mob's own comes with the server's metadata, which is later and so replaces ours. Only
 /// when the server takes such a name away does the client get ours again.

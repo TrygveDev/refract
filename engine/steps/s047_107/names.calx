@@ -1,0 +1,96 @@
+/// The names that always show over mobs. 1.8 shows a mob's name only to who aims at it, whatever the server says of it (`EntityLivingBase` always says no,
+/// 1.8.9 jar). Of a player and of an armor stand it does as it is told. So over a mob whose name always shows stands an armor stand nobody sees, with the same
+/// name. It has no size, and goes where the mob goes.
+///
+/// A mob that rides something is told no places, so its name shows as 1.8 does it by itself for as long. So does that of a mob the player rides.
+module steps.s047_107.names
+
+import step.{Ctx}
+import steps.s047_107.store.{Entity, Store}
+import wire.{Writer}
+
+/// The ID of the stand over entity 0. No server gives out these, and nothing else in Refract does (`likeness`, `textures.looks`). The next one is over entity 1.
+pub const STANDS: i32 = -1610612736
+const MOST: i32 = 0x10000000
+
+const ARMOR_STAND: u8 = 30
+/// Bits of an entity's flags: it sneaks, and nobody sees it. The name of one that sneaks is faint, isn't seen through walls, and only up to 32 blocks away.
+const SNEAKS: u8 = 0x02
+const UNSEEN: u8 = 0x20
+/// Bits of an armor stand's own: it is small, doesn't fall, and has no size. 1.8.0 doesn't know the last one, which came with 1.8.1.
+const STAND: u8 = 0x01 | 0x02 | 0x10
+
+/// How tall 1.8's mobs are, in blocks (`setSize`, 1.8.9 jar). Slimes and magma cubes as tall as those of size 1, and a shulker as its magma cube.
+const TALL: [(i32, f64); 34] = [
+    (50, 1.8), (51, 1.95), (52, 0.9), (53, 10.8), (54, 1.8), (55, 0.51), (56, 4.0), (57, 1.8), (58, 2.9), (59, 0.5), (60, 0.3), (61, 1.8), (62, 0.51),
+    (63, 8.0), (64, 3.5), (65, 0.9), (66, 1.8), (67, 0.3), (68, 0.85), (69, 1.02), (90, 0.9), (91, 1.3), (92, 1.3), (93, 0.7), (94, 0.95), (95, 0.8),
+    (96, 1.3), (97, 1.9), (98, 0.8), (99, 2.9), (100, 1.6), (101, 0.7), (120, 1.8), (0, 1.8),
+]
+
+/// How far the stand is above the feet of the mob, in 1/4096 of a block.
+fn above(mob: Entity) -> i64 {
+    var tall = 1.8
+    for (kind, blocks) in TALL { if kind == mob.kind { tall = blocks } }
+    if mob.kind == 55 or mob.kind == 62 { tall *= f64(mob.size) }
+    if mob.child { tall /= 2.0 }
+    return i64.saturate(tall * 4096.0)
+}
+
+/// The stand over `mob`, where it is.
+pub fn over(mob: Entity) -> Entity {
+    var stand = mob
+    stand.kind = i32(ARMOR_STAND)
+    stand.y += above(mob)
+    stand.yaw = 0
+    stand.pitch = 0
+    return stand
+}
+
+/// The mob that is under a stand, if `id` is one of these. A click on it is one on the mob: in 1.8.0 a stand has a size.
+pub fn under(id: i32) -> i32 { return if id >= STANDS and id < STANDS + MOST { id - STANDS } else { id } }
+
+/// Whether a kind of entity is a mob, which has no name that always shows in 1.8.
+pub fn is_mob(kind: i32) -> bool { return kind >= 48 }
+
+/// Puts a stand over entity `id` or takes it away, as its data, what it rides and who rides it say now. `named` and `flagged` are whether its name and its flags are new.
+pub fn update(ctx: mut Ctx<Store>, id: i32, named: bool = false, flagged: bool = false) {
+    let mob = ctx.store.entities.get(id) else return
+    if (not mob.shows and not mob.titled) or not is_mob(mob.kind) or id < 0 or id >= MOST { return }
+    let name = ctx.store.names.find(id)?.copy() ?? String("")
+    var rides = ctx.store.riders.get(id) == some(ctx.store.player)
+    if mob.shows { for (_, rider) in ctx.store.riders { if rider == id { rides = true } } }
+    let shows = mob.shows and not name.is_empty() and mob.flags & UNSEEN == 0 and not rides
+    if shows == mob.titled and not (shows and (named or flagged)) { return }
+    var body = Writer.new()
+    if not shows {
+        body.varint(1)
+        body.varint(STANDS + id)
+        ctx.to_client("entity_destroy", body)
+    } else {
+        body.varint(STANDS + id)
+        if not mob.titled {
+            let stand = over(mob)
+            body.u8(ARMOR_STAND)
+            for at in [stand.x, stand.y, stand.z] { body.i32(i32.wrap(at >> 7)) }
+            // Where it looks, and how fast it goes.
+            for _ in 0..3 { body.u8(0) }
+            for _ in 0..3 { body.i16(0) }
+        }
+        body.u8(0)
+        body.u8(UNSEEN | (mob.flags & SNEAKS))
+        if named or not mob.titled { data(mut body, name) }
+        body.u8(127)
+        ctx.to_client(if mob.titled { "entity_metadata" } else { "spawn_entity_living" }, body)
+    }
+    if let there = mut ctx.store.entities.find(id) { there.titled = shows }
+}
+
+// The entity data of the stand behind its flags: each entry is its type over 5 bits of its place.
+fn data(w: mut Writer, name: String) {
+    w.u8(0x82)
+    w.string(name, 32767)
+    w.u8(3)
+    w.u8(1)
+    w.u8(10)
+    w.u8(STAND)
+}

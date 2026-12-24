@@ -42,6 +42,23 @@
     {"command": "data merge entity @e[type=axolotl,limit=1] {CustomName:\"Bob\"}"},
     {"wait": 800},
     {"shot": "one with a name tag"},
+    {"command": "kill @e[type=!player]"},
+    {"wait": 500},
+    {"command": "summon villager 2.5 -60 6.5 {NoAI:1b,Silent:1b,PersistenceRequired:1b,Rotation:[180f,0f],CustomName:{text:\"Shop\",color:\"gold\"},CustomNameVisible:1b}"},
+    {"command": "summon sheep -2.5 -60 6.5 {NoAI:1b,Silent:1b,PersistenceRequired:1b,Rotation:[180f,0f],CustomName:\"Dolly\",CustomNameVisible:1b,Age:-24000}"},
+    {"wait": 1200},
+    {"shot": "names the server always shows"},
+    {"command": "tp @e[type=villager,limit=1] 4.5 -60 8.5"},
+    {"command": "tp @e[type=sheep,limit=1] -1.5 -59 6.5"},
+    {"wait": 800},
+    {"shot": "after a step"},
+    {"command": "summon oak_boat 0.5 -60 7.5"},
+    {"command": "ride @e[type=villager,limit=1] mount @e[type=oak_boat,limit=1]"},
+    {"wait": 800},
+    {"shot": "in a boat its name is gone"},
+    {"command": "ride @e[type=villager,limit=1] dismount"},
+    {"wait": 800},
+    {"shot": "and out of it"},
     {"command": "kill @e[type=!player]"}
   ]
 }

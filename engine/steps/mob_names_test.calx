@@ -58,11 +58,15 @@ fn down(t: mut Translator, client: i32, packet: str, body: String) -> List<(Stri
     assert(out.problems.len() == 0usize, "{client}: {packet}: {out.problems.len()} problems")
     var got = List<(String, String)>()
     for p in out.to_client {
+        if is_stand(out.body(p)) { continue }
         let name = String(packet_names(client, State.Play, Bound.Clientbound)[usize.wrap(p.id)])
         got.push((name, readable(out.body(p))))
     }
     return got
 }
+
+// Whether a packet is about the stand that shows a mob's name on 1.8, and not about the mob (`steps.s047_107.names`): its ID is a varint of five bytes.
+fn is_stand(body: List<u8>) -> bool { return to_hex(body).contains("8080800a") }
 
 // The printable characters of a body, and a dot for each other byte.
 fn readable(body: List<u8>) -> String {
@@ -145,7 +149,7 @@ fn raw(t: mut Translator, client: i32, packet: str, body: String) -> List<List<u
     var out = Output.new()
     _ = t.clientbound(i32.wrap(id), from_hex(body), mut out)
     assert(out.problems.len() == 0usize, "{client}: {packet}: {out.problems.len()} problems")
-    return out.to_client.map(|p| out.body(p))
+    return out.to_client.map(|p| out.body(p)).filter(|sent| not is_stand(sent))
 }
 
 // The most health a client is told of when a mob appears, as the hex of its double, or "".

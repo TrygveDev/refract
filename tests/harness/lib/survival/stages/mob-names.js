@@ -15,6 +15,9 @@ const MOBS = [
 /** Those whose name always shows on 1.8. */
 const MISTAKEN = ['hoglin', 'axolotl', 'warden', 'happy_ghast']
 
+/** The ID of the stand over entity 0 that shows its name there. */
+const STANDS = -1610612736
+
 const PLAYER_NAME = 'Bob'
 
 /** The custom name the client has for entity `id` as text with the keys in it, null if none, and whether it always shows. */
@@ -41,6 +44,9 @@ export default {
         const mob = await summon(ctx, heard, type, at)
         const lacks = ctx.protocol < since
         const right = () => { const { name, always } = nameOf(client, mob.id); return always === (ctx.protocol < 107 && MISTAKEN.includes(type)) && (lacks ? says(name, english, type, ctx.protocol) : name === null) }
+        // 1.8 shows no name over a mob by itself, so a stand does (engine/steps/s047_107/names.calx).
+        const over = () => nameOf(client, STANDS + mob.id)
+        if (ctx.protocol < 107 && !await ctx.until(() => MISTAKEN.includes(type) ? over().always && over().name === nameOf(client, mob.id).name : !client.bot.entities[STANDS + mob.id], 1000)) ctx.problem(`${type}: over it is ${JSON.stringify(over())}`)
         if (!await ctx.until(right, 1000)) ctx.problem(`${type}: the client ${lacks ? 'does not have it and' : 'has it, but'} is told ${JSON.stringify(nameOf(client, mob.id))}`)
         if (lacks) shown[type] = nameOf(client, mob.id).name
         if (type === 'frostbite' || type === 'cow') {

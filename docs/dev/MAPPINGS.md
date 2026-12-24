@@ -339,6 +339,10 @@ the boats 1.21.2 did the same with. `engine/stand_ins.calx` adds the name:
   (`EntityRenderer.shouldShowName`), and the others in between are taken to do the same.
 - On 1.8 the name of ten of them always shows (`MISTAKEN`), up to 32 blocks away and not through a wall: enemies that go as something that leaves a player alone, such as a
   hoglin as a cow and a ravager as an iron golem, and a happy ghast and an axolotl, which go as an enemy.
+- 1.8 draws no name over a mob that isn't aimed at, also when the server says that it always shows (`EntityLivingBase.getAlwaysRenderNameTagForRender` is
+  always false, 1.8.9 jar). Over players and armor stands it does. So over each mob whose name always shows is an armor stand nobody sees, which has the name and
+  goes where the mob goes (`engine/steps/s047_107/names.calx`). This holds for names the server gives too, such as a shopkeeper's. While the mob rides something, or
+  the player rides it, there is none.
 - It is sent once, in an `entity_metadata` right after the spawn, before the first step. The server's
   own metadata comes later, so a name tag wins. Only when the server takes that name away is ours
   sent again.

@@ -18,6 +18,12 @@ pub struct Entity {
     pub pitch: u8 = 0
     pub flags: u8 = 0
     pub using_item: bool = false
+    /// The server says that its name always shows, and there is a stand that shows it (`names`).
+    pub shows: bool = false
+    pub titled: bool = false
+    /// It isn't grown up, or how large it is if it is a slime.
+    pub child: bool = false
+    pub size: u8 = 1
 }
 
 /// A boss bar has no native 1.8 representation: it is a line above the hotbar.
@@ -45,6 +51,8 @@ pub struct Store {
     pub player: i32 = -1
     pub entities: Map<i32, Entity>
     pub riders: Map<i32, i32>
+    /// The names of mobs that have one.
+    pub names: Map<i32, String>
     pub brewing: i32 = -1
     /// The open enchanting table, and the enchantment and level it hints at for each offer, -1 for none.
     pub enchanting: i32 = -1
@@ -78,6 +86,7 @@ pub fn create() -> Store {
         particles: maps.table(107, 47, Registry.Particle) ?? panic("missing particles"),
         entities: Map<i32, Entity>(),
         riders: Map<i32, i32>(),
+        names: Map<i32, String>(),
         pockets: Pockets {},
         in_use: InUse {},
         bosses: LinkedMap<String, Boss>(),

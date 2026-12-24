@@ -393,6 +393,49 @@ fn a_rider_sits_down_once_the_client_has_it_and_its_mount() ! Error {
     client(out, 27, "000000020000000100")
 }
 
+// Every packet for the client, as `only` writes one.
+fn all(out: Output) -> String {
+    assert(out.problems.is_empty())
+    return out.to_client.map(|one| "{one.id} {to_hex(out.body(one))}").join(", ")
+}
+
+@test
+fn a_name_that_always_shows_is_on_a_stand_over_the_mob() ! Error {
+    var t = try translator(107)
+    var out = Output.new()
+    let (data, goes, stands, seats) = (0x39, 0x25, 0x4A, 0x40)
+    _ = t.clientbound(3, mob(6), mut out)
+    _ = t.clientbound(3, mob(5), mut out)
+    // A name alone shows to who aims at the mob, and the game does that by itself.
+    _ = t.clientbound(data, from_hex("05 0203 03426f62 ff"), mut out)
+    assert(all(out) == "28 058203426f627f", all(out))
+    // Once it always shows there is a stand 1.8 blocks up, 57 of 32. Nobody sees it, it has the name, which shows, and it is small, floats and has no size.
+    let stand = "15 858080800a1e 00000000 00000039 00000000 000000 000000000000 0020 8203426f62 0301 0a13 7f".replace(" ", "").replace("15858", "15 858")
+    _ = t.clientbound(data, from_hex("05 030601 ff"), mut out)
+    assert(all(out) == "28 0503017f, {stand}", all(out))
+    // It goes where the mob goes.
+    _ = t.clientbound(goes, from_hex("05 1000 0000 0000 01"), mut out)
+    assert(all(out) == "23 858080800a200000000000, 21 0520000001", all(out))
+    _ = t.clientbound(stands, from_hex("05 4030000000000000 0000000000000000 0000000000000000 0000 01"), mut out)
+    assert(all(out) == "24 05000002000000000000000000000001, 24 858080800a000002000000003900000000000000", all(out))
+    // Of one that sneaks the name is faint, and another name is another.
+    _ = t.clientbound(data, from_hex("05 000002 0203 03426f73 ff"), mut out)
+    assert(all(out) == "28 058203426f7300027f, 28 858080800a00228203426f7303010a137f", all(out))
+    // A click on the stand, which has a size in 1.8.0, is one on the mob.
+    _ = t.serverbound(2, from_hex("858080800a 01"), mut out)
+    server(out, 10, "0501")
+    // The server says nothing of where one is that rides. Nobody sees the name of one nobody sees, and one with no name has none.
+    for (packet, off, on) in [(seats, "060105", "0600"), (data, "05000020ff", "05000000ff"), (data, "05020300ff", "05020303426f62ff"), (data, "05030600ff", "05030601ff")] {
+        _ = t.clientbound(packet, from_hex(off), mut out)
+        assert(all(out).ends_with(", 19 01858080800a"), all(out))
+        _ = t.clientbound(packet, from_hex(on), mut out)
+        assert(all(out).contains(", 15 858080800a1e00000200000000390000"), all(out))
+    }
+    // It is gone with the mob, and so is all of it in another world.
+    _ = t.clientbound(0x30, from_hex("0105"), mut out)
+    assert(all(out) == "19 0105, 19 01858080800a", all(out))
+}
+
 @test
 fn signs_sounds_effects_and_unloads_reach_legacy_packet_ids() ! Error {
     var t = try translator(110)
