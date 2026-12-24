@@ -2,9 +2,11 @@
 /// rewritten for a 1.21.6 (771) server. Names are minecraft-data's.
 module steps.s770_771.serverbound
 
-import step.{Ctx, Handler}
+import session.{Seen}
+import step.{Ctx, Handler, Quick}
+import steps.s770_771.backs
 import steps.s770_771.store.{Store}
-import wire.{Writer}
+import wire.{Reader, Writer}
 
 const MAX_LIST: usize = 65536
 
@@ -32,13 +34,38 @@ impl Handler<Store> for PlayerCommand {
     }
 }
 
-/// `use_entity`: a click on the happy ghast the player sits on goes nowhere (`seats`). 26.4.1's game never aims at it, and one blow would hurt it.
+/// `use_entity`: a click on the happy ghast the player sits on goes nowhere (`seats`). 26.4.1's game never aims at it, and one blow would hurt it. One on what makes
+/// a ghast's back solid is one on the ghast (`backs`).
 pub struct UseEntity {}
 
 impl Handler<Store> for UseEntity {
     fn run(ctx: mut Ctx<Store>) ! Error {
         let at = try ctx.r.varint()
-        if ctx.store.mount != some(at) { ctx.pass() }
+        if let ghast = backs.owner(ctx.store, at) {
+            var out = Writer.new()
+            out.varint(ghast)
+            ctx.r.copy_rest_to(mut out)
+            ctx.to_server("use_entity", out)
+        } else if ctx.store.mount != some(at) { ctx.pass() }
+    }
+}
+
+/// `position` and `position_look`: only watched, for the back of a happy ghast the player comes down on (`backs`).
+pub struct Moved {}
+
+impl Handler<Store> for Moved {
+    fn run(ctx: mut Ctx<Store>) ! Error {
+        ctx.pass()
+        let at = (try ctx.r.f64(), try ctx.r.f64(), try ctx.r.f64())
+        backs.stands(mut ctx, at)
+    }
+}
+
+impl Quick<Store> for Moved {
+    fn see(store: mut Store, r: mut Reader, w: mut Writer) -> Seen ! Error {
+        if not store.ghasts.is_empty() { return Seen.Full }
+        store.feet = (try r.f64(), try r.f64(), try r.f64())
+        return Seen.Same
     }
 }
 

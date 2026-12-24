@@ -1,0 +1,202 @@
+/// The back of a happy ghast, which a player stands on since 1.21.6. The older games have a ghast in its place, and fall through it.
+///
+/// To the newest game a grown one is solid for a player whose feet are not below its top, and so it is to the server as soon as a player is right above
+/// (`HappyGhast.canBeCollidedWith`, `scanPlayerAboveGhast`, 26.4.1 jar). Everybody who gets off one is put on its back (`getDismountLocationForPassenger`). An older client's
+/// player sank in there, and the server put them back up three or four times a second.
+///
+/// So the client gets something solid there, for as long as its player is above the ghast and sits on none:
+///
+/// - **From 1.9 on** nine shulkers nobody sees, a block wide and half a block from each other, so that nobody falls between them. A shulker by itself is always in the middle of a
+///   block, but not one that rides something: each sits on a stand that has no size.
+/// - **1.8** has no shulkers. It gets four boats, 1.5 blocks wide and 0.6 high, which are inside the ghast's body. It takes them for the boats they are, so nothing hides
+///   them, but the body does (`seats` has its size).
+///
+/// A click on any of them is one on the ghast.
+module steps.s770_771.backs
+
+import step.{Ctx}
+import steps.s770_771.store.{Ghast, Store}
+import types.metadata.{END}
+import wire.{Reader, WireError, Writer}
+
+/// 1.9, the first game with shulkers.
+const SHULKERS: i32 = 107
+
+/// 1.21.5's entity types (registry report).
+const ARMOR_STAND: i32 = 5
+const OAK_BOAT: i32 = 84
+const SHULKER: i32 = 106
+
+/// Entity data of a shulker and of a stand that is used here, with its serializer.
+const FLAGS: u8 = 0
+const INVISIBLE: u8 = 0x20
+const STAND_FLAGS: u8 = 15
+const NO_SIZE: u8 = 0x10
+const BYTE: i32 = 0
+
+/// How wide and high a grown happy ghast is, and what is solid for each client: how high it is, and where it is along x and z.
+const HIGH: f64 = 4.0
+const SHULKER_HIGH: f64 = 1.0
+const BOAT_HIGH: f64 = 0.6
+const NINE: [f64; 3] = [-1.5, 0.0, 1.5]
+const FOUR: [f64; 2] = [-1.0, 1.0]
+
+/// So many IDs a back takes: nine shulkers and their stands.
+const IDS: i32 = 18
+
+/// How far from the ghast's middle and above its top a player is when it gets its back, and how far below they may be until it goes.
+const NEAR: f64 = 6.0
+const ABOVE: f64 = 32.0
+const BELOW: f64 = 0.3
+/// What a client's place can be off by.
+const OFF: f64 = 0.04
+
+/// How many parts of a block 1.8 knows of a place.
+const PARTS: f64 = 32.0
+
+/// The player is at `at` from now on.
+pub fn stands(ctx: mut Ctx<Store>, at: (f64, f64, f64)) {
+    ctx.store.feet = at
+    if ctx.store.ghasts.is_empty() { return }
+    var all = List<i32>()
+    for (id, _) in ctx.store.ghasts { all.push(id) }
+    for id in all { look(mut ctx, id) }
+}
+
+/// The player has got off happy ghast `ghast`, and is put on its back.
+pub fn off(ctx: mut Ctx<Store>, ghast: i32) {
+    var feet = ctx.store.feet
+    if let it = ctx.store.ghasts.find(ghast) { feet = (it.at.0, it.at.1 + HIGH, it.at.2) }
+    ctx.store.feet = feet
+}
+
+/// Gives happy ghast `ghast` its back, takes it along, or takes it away, by where it and the player are now.
+pub fn look(ctx: mut Ctx<Store>, ghast: i32) {
+    var had: (f64, f64, f64)? = none
+    var (first, want, at) = (0, false, (0.0, 0.0, 0.0))
+    if let it = ctx.store.ghasts.find(ghast) {
+        first = it.back
+        had = it.back_at
+        want = wanted(ctx.store, it)
+        at = (it.at.0, up(ctx.words.client, it.at.1), it.at.2)
+    }
+    if (not want and had == none) or (want and had == some(at)) { return }
+    if first == 0 {
+        first = ctx.store.next
+        ctx.store.next += IDS
+    }
+    if not want { destroy(mut ctx, first) } else if had == none { put(mut ctx, first, at) } else { move(mut ctx, first, at) }
+    let old = ctx.store.ghasts.remove(ghast) else return
+    var now = old
+    now.back = first
+    now.back_at = if want { some(at) } else { none }
+    ctx.store.ghasts.insert(ghast, now)
+}
+
+/// Happy ghast `ghast` has `health` now, with its serializer. One that has died is solid no longer.
+pub fn heal(store: mut Store, ghast: i32, health: List<u8>) ! WireError {
+    let old = store.ghasts.remove(ghast) else return
+    var it = old
+    var r = Reader.new(health.copy())
+    _ = try r.varint()
+    it.dead = try r.f32() <= 0.0f32
+    store.ghasts.insert(ghast, it)
+}
+
+/// The happy ghast whose back `id` is part of.
+pub fn owner(store: Store, id: i32) -> i32? {
+    for (ghast, it) in store.ghasts { if it.back != 0 and id >= it.back and id < it.back + IDS { return some(ghast) } }
+    return none
+}
+
+/// The IDs of what the client has of the back of `it`, which is gone.
+pub fn left(it: Ghast, client: i32) -> List<i32> { return if it.back_at == none { [] } else { ids(it.back, client) } }
+
+fn wanted(store: Store, it: Ghast) -> bool {
+    if it.baby or it.scale != 1.0 or it.dead or store.mount != none { return false }
+    let above = store.feet.1 - it.at.1 - HIGH
+    if (store.feet.0 - it.at.0).abs() > NEAR or (store.feet.2 - it.at.2).abs() > NEAR or above > ABOVE { return false }
+    return above >= if it.back_at == none { -OFF } else { -BELOW }
+}
+
+// A height as the client has it. 1.8's must not be lower than the server's, which would find the player in the ghast.
+fn up(client: i32, y: f64) -> f64 { return if client < SHULKERS { ((y + HIGH - BOAT_HIGH) * PARTS).ceil() / PARTS } else { y + HIGH - SHULKER_HIGH } }
+
+fn ids(first: i32, client: i32) -> List<i32> {
+    var out = List<i32>()
+    let n = if client < SHULKERS { 4 } else { IDS }
+    for i in 0..n { out.push(first + i) }
+    return out
+}
+
+// What the client has at `at`: a number from the first, and its place. From 1.9 on these are the stands, and each has its shulker nine numbers on.
+fn parts(client: i32, at: (f64, f64, f64)) -> List<(i32, f64, f64, f64)> {
+    var out = List<(i32, f64, f64, f64)>()
+    let along: List<f64> = if client < SHULKERS { FOUR.to_list() } else { NINE.to_list() }
+    for x in along { for z in along { out.push((i32.wrap(out.len()), at.0 + x, at.1, at.2 + z)) } }
+    return out
+}
+
+fn put(ctx: mut Ctx<Store>, first: i32, at: (f64, f64, f64)) {
+    let old = ctx.words.client < SHULKERS
+    for (n, x, y, z) in parts(ctx.words.client, at) {
+        spawn(mut ctx, first + n, if old { OAK_BOAT } else { ARMOR_STAND }, (x, y, z))
+        if old { continue }
+        says(mut ctx, first + n, [(FLAGS, INVISIBLE), (STAND_FLAGS, NO_SIZE)])
+        let shulker = first + n + IDS / 2
+        spawn(mut ctx, shulker, SHULKER, (x, y, z))
+        says(mut ctx, shulker, [(FLAGS, INVISIBLE)])
+        var w = Writer.new()
+        w.varint(first + n)
+        w.varint(1)
+        w.varint(shulker)
+        ctx.to_client("set_passengers", w)
+    }
+}
+
+fn move(ctx: mut Ctx<Store>, first: i32, at: (f64, f64, f64)) {
+    for (n, x, y, z) in parts(ctx.words.client, at) {
+        var w = Writer.new()
+        w.varint(first + n)
+        for v in [x, y, z, 0.0, 0.0, 0.0] { w.f64(v) }
+        w.f32(0.0f32)
+        w.f32(0.0f32)
+        w.bool(false)
+        ctx.to_client("sync_entity_position", w)
+    }
+}
+
+fn destroy(ctx: mut Ctx<Store>, first: i32) {
+    let gone = ids(first, ctx.words.client)
+    var w = Writer.new()
+    w.count(gone.len())
+    for id in gone { w.varint(id) }
+    ctx.to_client("entity_destroy", w)
+}
+
+fn spawn(ctx: mut Ctx<Store>, id: i32, kind: i32, at: (f64, f64, f64)) {
+    var w = Writer.new()
+    w.varint(id)
+    // Nobody else has a UUID like this one.
+    w.raw([0; 12])
+    w.i32(id)
+    w.varint(kind)
+    for v in [at.0, at.1, at.2] { w.f64(v) }
+    // No angles, no data and no motion.
+    w.raw([0; 3])
+    w.varint(0)
+    w.raw([0; 6])
+    ctx.to_client("spawn_entity", w)
+}
+
+fn says(ctx: mut Ctx<Store>, id: i32, bytes: List<(u8, u8)>) {
+    var w = Writer.new()
+    w.varint(id)
+    for (index, value) in bytes {
+        w.u8(index)
+        w.varint(BYTE)
+        w.u8(value)
+    }
+    w.u8(END)
+    ctx.to_client("entity_metadata", w)
+}

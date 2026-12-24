@@ -6,6 +6,7 @@ module steps.s770_771.clientbound
 import nbt.tag.{Form, copy}
 import session.{Seen}
 import step.{Ctx, Handler, Quick, Through}
+import steps.s770_771.backs
 import steps.s770_771.ghastlings
 import steps.s770_771.seats
 import steps.s770_771.store.{FALLING_BLOCK, GLOW_ITEM_FRAME, Ghast, HAPPY_GHAST, ITEM_FRAME, PAINTING, SCALE_770, Store, custom_stat}
@@ -80,6 +81,7 @@ impl Handler<Store> for RemoveEntities {
             if let it = ctx.store.ghasts.remove(id) {
                 for one in it.seats { with.push(one.stand) }
                 if it.holder != 0 { with.push(it.holder) }
+                with.extend(backs.left(it, ctx.words.client))
             }
             if ctx.store.mount == some(id) { ctx.store.mount = none }
         }
@@ -115,8 +117,10 @@ impl Handler<Store> for Passengers {
             ctx.store.mount = if ghast { some(vehicle) } else { none }
         } else if ctx.store.mount == some(vehicle) {
             ctx.store.mount = none
+            backs.off(mut ctx, vehicle)
         }
         if ghast { seats.seat(mut ctx, vehicle, riders) } else { ctx.pass() }
+        backs.look(mut ctx, vehicle)
     }
 }
 
@@ -143,12 +147,13 @@ fn goes(ctx: mut Ctx<Store>, steps: bool, turns: bool) ! Error {
     ghastlings.moves(mut ctx.store, id, by, if turns { some(try ctx.r.u8()) } else { none })
     ctx.pass()
     seats.go(mut ctx, id)
+    backs.look(mut ctx, id)
 }
 
 fn went(store: mut Store, r: mut Reader, steps: bool, turns: bool) -> Seen ! Error {
     if store.ghasts.is_empty() { return Seen.Same }
     let id = try r.varint()
-    if let it = store.ghasts.find(id) { if not it.seats.is_empty() { return Seen.Full } } else { return Seen.Same }
+    if let it = store.ghasts.find(id) { if not it.seats.is_empty() or it.back_at != none { return Seen.Full } } else { return Seen.Same }
     let by = if steps { (try r.i16(), try r.i16(), try r.i16()) } else { (0i16, 0i16, 0i16) }
     ghastlings.moves(mut store, id, by, if turns { some(try r.u8()) } else { none })
     return Seen.Same
@@ -191,6 +196,22 @@ impl Handler<Store> for SyncEntityPosition {
         ghastlings.moved(mut ctx.store, id, at, yaw)
         ctx.pass()
         seats.go(mut ctx, id)
+        backs.look(mut ctx, id)
+    }
+}
+
+/// `position`: the server puts the player somewhere, which can be the back of a happy ghast (`backs`).
+pub struct Put {}
+
+impl Handler<Store> for Put {
+    fn run(ctx: mut Ctx<Store>) ! Error {
+        ctx.pass()
+        _ = try ctx.r.varint()
+        let at = (try ctx.r.f64(), try ctx.r.f64(), try ctx.r.f64())
+        // Its motion and its angles.
+        _ = try ctx.r.bytes(32usize)
+        // Which of the three are added to where they were.
+        if (try ctx.r.i32()) & 7 == 0 { backs.stands(mut ctx, at) }
     }
 }
 
@@ -233,7 +254,11 @@ impl Handler<Store> for EntityMetadata {
             ghastlings.grow(mut ctx, entity, b)
         }
         ctx.to_client("entity_metadata", out)
-        if let now = health { seats.heal(mut ctx, entity, now) }
+        if let now = health {
+            try backs.heal(mut ctx.store, entity, now)
+            seats.heal(mut ctx, entity, now)
+        }
+        if ghast { backs.look(mut ctx, entity) }
     }
 }
 

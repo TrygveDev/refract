@@ -255,9 +255,9 @@ fn every_rider_of_a_happy_ghast_has_a_seat() ! Error {
     assert(hurt.len() == 5usize and hurt.all(|p| p.ends_with("090341200000ff")), "{hurt}")
     // Nobody hits what they sit on, and anybody else can be hit.
     assert(up(mut t, "use_entity", String("050100")).is_empty() and up(mut t, "use_entity", String("080100")).len() == 1usize)
-    // Who steers gets off: the others move up, and the empty seat goes.
+    // Who steers gets off: the others move up, and the empty seat goes. They stand on its back now, which is nine shulkers on stands (`backs`).
     try seen.takes(down(mut t, State.Play, "set_passengers", carrying(5, [8, 7, 6])))
-    assert(seen.seat(9) == none and seen.seat(8) == some((50000i64, 8400i64, 2170i64)) and seen.at.len() == 5usize, "{seen.at}")
+    assert(seen.seat(9) == none and seen.seat(8) == some((50000i64, 8400i64, 2170i64)) and seen.at.len() == 5usize + 18, "{seen.at}")
     assert(up(mut t, "use_entity", String("050100")).len() == 1usize)
     // Nothing is left of it, and then its steps are only passed on.
     try seen.takes(down(mut t, State.Play, "entity_destroy", String("0105")))

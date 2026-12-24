@@ -1,5 +1,6 @@
 /// A happy ghast, which 1.21.6 brought, through the real steps: a baby for the clients before 1.20.5, whose entities have no size of their
-/// own (`steps.s770_771.ghastlings`), and the seats of those who ride one for all before 1.21.6 (`steps.s770_771.seats`).
+/// own (`steps.s770_771.ghastlings`), and for all before 1.21.6 the seats of those who ride one (`steps.s770_771.seats`) and the back one stands on
+/// (`steps.s770_771.backs`).
 module ghastlings_test
 
 import gen.packets.{packet_names}
@@ -176,5 +177,72 @@ fn riders_of_a_happy_ghast_sit_apart_on_every_older_client() ! Error {
         assert(off.filter(|p| p.0 == "entity_destroy" or p.0 == "destroy_entity").len() >= 1usize, "{client}: {off}")
         // 1.8 has a stand for its name besides, while nobody rides it.
         assert(told(mut t, client, "sync_entity_position", height(30.0)).len() == (if client == 47 { 2usize } else { 1usize }), "{client}")
+    }
+}
+
+// The client's player says where it is. Gives what comes back to the client, by name, and the ID each starts with.
+fn walks(t: mut Translator, client: i32, x: f64, y: f64) -> List<(String, i32)> ! Error {
+    var w = Writer.new()
+    for n in [x, y, -2.5] { w.f64(n) }
+    // Whether it stands, which is a byte with another flag since 1.21.2.
+    w.u8(0)
+    var out = Output.new()
+    let at = packet_names(client, State.Play, Bound.Serverbound).position(|n| n == "position") else panic("{client}: no position")
+    _ = t.serverbound(i32.wrap(at), w.into_bytes(), mut out)
+    for p in out.problems { panic("{client}: {p.step}: {p.message}") }
+    let names = packet_names(client, State.Play, Bound.Clientbound)
+    var all = List<(String, i32)>()
+    for p in out.to_client {
+        let name = "{names[usize.wrap(p.id)]}"
+        var r = Reader.new(out.body(p).copy())
+        let id = if name == "attach_entity" { try r.i32() } else { try r.varint() }
+        all.push((name, id))
+    }
+    return all
+}
+
+@test
+fn a_happy_ghast_has_a_back_to_stand_on_on_every_older_client() ! Error {
+    for client in [47, 107, 210, 340, 404, 498, 578, 754, 758, 762, 765, 768, 770] {
+        var atlas = Atlas.new(protocols(), packet_names, step_between)
+        var t = try Translator.new(mut atlas, client, FIRST, Mode.Strict)
+        t.set_state(State.Play)
+        // Beside where it comes, on the ground.
+        assert((try walks(mut t, client, 14.0, 60.0)).is_empty())
+        var w = Writer.new()
+        w.varint(GHAST)
+        w.i64(1)
+        w.i64(2)
+        w.varint(FIRST_GHAST)
+        for n in [8.5, 64.1, -2.5] { w.f64(n) }
+        for _ in 0..10 { w.u8(0) }
+        _ = told(mut t, client, "spawn_entity", w)
+        assert((try walks(mut t, client, 9.0, 60.0)).is_empty() and (try walks(mut t, client, 9.0, 67.9)).is_empty(), "{client}")
+        // Above it: nine shulkers on their stands, or four boats.
+        let solid = try walks(mut t, client, 9.0, 68.1)
+        let came = solid.filter(|p| p.0 == "spawn_entity" or p.0 == "spawn_entity_living")
+        assert(came.len() == (if client == 47 { 4usize } else { 18usize }) and came.all(|p| p.1 < -1), "{client}: {solid}")
+        // Only once.
+        assert((try walks(mut t, client, 9.5, 68.1)).is_empty(), "{client}")
+        // A blow at one of them is one at the ghast.
+        var blow = Writer.new()
+        blow.varint(came[came.len() - 1usize].1)
+        blow.varint(1)
+        if client >= 735 { blow.bool(false) }
+        var out = Output.new()
+        let use = packet_names(client, State.Play, Bound.Serverbound).position(|n| n == "use_entity") else panic("{client}: no use_entity")
+        _ = t.serverbound(i32.wrap(use), blow.into_bytes(), mut out)
+        let theirs = packet_names(FIRST, State.Play, Bound.Serverbound)
+        var hits = List<i32>()
+        for p in out.to_server {
+            if theirs[usize.wrap(p.id)] != "use_entity" { continue }
+            var r = Reader.new(out.body(p).copy())
+            hits.push(try r.varint())
+        }
+        assert(out.problems.is_empty() and hits == [GHAST], "{client}: {hits}, {out.to_server.map(|p| "{theirs[usize.wrap(p.id)]} {out.body(p)}")}, of {came}, {out.problems.map(|p| "{p.message}")}")
+        // It goes along, and it goes when the player is below.
+        assert(told(mut t, client, "sync_entity_position", height(63.9)).len() >= came.len() / (if client == 47 { 1usize } else { 2usize }) + 1usize, "{client}")
+        let gone = try walks(mut t, client, 9.5, 67.0)
+        assert(gone.len() >= 1usize and gone.all(|p| p.0 == "entity_destroy" or p.0 == "destroy_entity"), "{client}: {gone}")
     }
 }
