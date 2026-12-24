@@ -12,8 +12,8 @@ const family = id => [id, ...fs.readFileSync(`/proc/${id}/task/${id}/children`, 
 
 /**
  * Looks a thousand times a second at what a process is doing, for `seconds`, with Linux's `perf`. Leaves `perf.txt` in `dir`: the
- * share of each function, thread by thread. Then it looks for a quarter of that at who called whom on the server's thread, for
- * `perf-callers.txt`. Gives the lines of the largest shares.
+ * share of each function, thread by thread. Then it looks for half of that at who called whom on the server's thread, for
+ * `perf-callers.txt`: less often, as each look copies 32 KB of the stack. With 8 KB many ended before they got to Calcite's own functions. Gives the lines of the largest shares.
  */
 export async function sampleProcess (pid, seconds, dir) {
   const data = path.join(dir, 'perf.data')
@@ -26,7 +26,7 @@ export async function sampleProcess (pid, seconds, dir) {
   const named = (id, task) => { try { return fs.readFileSync(`/proc/${id}/task/${task}/comm`, 'utf8').trim() } catch { return '' } }
   const server = family(pid).flatMap(id => fs.readdirSync(`/proc/${id}/task`).filter(task => named(id, task) === 'Server thread'))[0]
   if (server) {
-    execFileSync('sudo', ['perf', 'record', '-q', '-e', 'cpu-clock', '-F', '499', '--call-graph', 'dwarf,8192', '-t', server, '-o', data, '--', 'sleep', String(Math.ceil(seconds / 4))], { stdio: ['ignore', 'ignore', 'inherit'] })
+    execFileSync('sudo', ['perf', 'record', '-q', '-e', 'cpu-clock', '-F', '199', '--call-graph', 'dwarf,32768', '-t', server, '-o', data, '--', 'sleep', String(Math.ceil(seconds / 2))], { stdio: ['ignore', 'ignore', 'inherit'] })
     const script = path.join(dir, 'perf.script')
     execFileSync('sudo', ['sh', '-c', 'perf script -i "$1" --no-inline -F ip,sym,dso 2>/dev/null | head -c 900000000 > "$2"', 'sh', data, script])
     fs.writeFileSync(path.join(dir, 'perf-callers.txt'), callersIn(fs.readFileSync(script, 'latin1')))
