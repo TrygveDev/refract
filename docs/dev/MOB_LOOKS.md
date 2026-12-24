@@ -163,7 +163,7 @@ what a mob wears (`entity_equipment`). When that changes, the mob is shown anew 
 looked at for it. Below a harness the ghast itself is a sixteenth smaller, or the two would lie in one place (`fits`, by `HappyGhastModel.setupAnim`): its models are the same, and the engine shows them smaller and closer together (`Fit`).
 Things the stand-in has a layer of its own for need nothing here: a game draws the saddle of a pig, and the armor of a skeleton, although nobody sees the pig or the skeleton.
 
-**In the pack** the models are `refract:item/mob/<shape>/<bone>`. What names one is a stack of leather horse armor, the only item without a use into which every game mixes a color, which a hurt mob needs:
+**In the pack** the models are `refract:item/mob/<shape>/<bone>`, and `<shape>/<n>_<bone>` with the shape's `n`th other picture. What names one is a stack of leather horse armor, the only item without a use into which every game mixes a color, which a hurt mob needs:
 
 | Games | The stack says |
 |---|---|

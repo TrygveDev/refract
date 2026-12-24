@@ -838,7 +838,7 @@ const shapeNames = Object.keys(SHAPES)
 const LARGE = ['happy_ghast']
 
 // What a layer's picture is called in a pack.
-const calledAs = ({ picture, color }) => picture.replaceAll('/', '_') + (color === undefined ? '' : `_${color.toString(16)}`)
+const calledAs = ({ picture, color }) => picture.replace(/^(\w+)\/(?=\1)/, '').replaceAll('/', '_') + (color === undefined ? '' : `_${color.toString(16)}`)
 
 /**
  * What the layers of a look are made of. Layers of one picture whose shapes are one in several poses (`posed`) are a family, and share the models that are the same: all but those of the
@@ -921,22 +921,25 @@ export function dressMobs (pack, client, newest) {
     const made = wears && !isSquare(newest.read(file)) ? square(file, color ?? 0xFFFFFF, redder) : color === undefined ? copy(file) : repaint(file, color, redder)
     pack.files.set(`assets/refract/textures/${name.slice(8)}.png`, made)
   }
-  // The first model of a shape has its boxes, and the others are that one with another picture.
+  // The first model of a shape has its boxes, and the others are that one with another picture. A pack holds all names as they are, each four times, and there are
+  // thousands of these. So the others go by a number, and say nothing that the first says for them.
   const boxes = new Map()
   const known = new Map()
   // Puts the models of a family into the pack, with its pictures times `color`, and in `red` if it is hurt.
   const modelsOf = ({ models, layer: { shines } }, color, red) => models.map(({ shape, part, picture }) => {
     const short = calledAs({ picture, color })
     const file = `textures/entity/${picture}.png`
-    if (!boxes.has(shape)) boxes.set(shape, short)
     const called = red ? `${short}_red` : short
+    if (!boxes.has(shape)) boxes.set(shape, [])
+    const pictures = boxes.get(shape)
+    if (!pictures.includes(called)) pictures.push(called)
     const name = `refract:item/mob/${called}`
     if (red) painted(name, file, color === undefined ? HURT[0] : times(HURT[0], color), HURT[1])
     else painted(name, file, protocol < SINCE.plainPictures && misread(newest.read(file)) ? color ?? 0xFFFFFF : color)
     const first = `refract:item/mob/${shape}/${part}`
-    const is = called === boxes.get(shape)
-    const model = is ? first : `refract:item/mob/${shape}/${called}_${part}`
-    pack.files.set(`assets/refract/models/${model.slice(8)}.json`, is ? made(shape, name, part, file, stands && shines ? how + 16 : how) : text({ parent: first, textures: { 0: name, particle: name } }))
+    const n = pictures.indexOf(called)
+    const model = n ? `refract:item/mob/${shape}/${n}_${part}` : first
+    pack.files.set(`assets/refract/models/${model.slice(8)}.json`, n ? text({ parent: first, textures: { 0: name } }) : made(shape, name, part, file, stands && shines ? how + 16 : how))
     return model
   })
   // Puts those of some layers into it, and gives the layers as the engine has them. What a mob wears isn't red with it, and what shines stays as it is.
