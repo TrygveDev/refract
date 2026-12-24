@@ -17,7 +17,7 @@ import { lineOf, startGate } from '../lib/real-client/gate.js'
 import { asksWhatIsHeard, byMark, hears, judgeOf, playedIn } from '../lib/real-client/heard.js'
 import { errors, inScene, newTroubles, rawKeys, shape, troubles, withoutUnread, inWords, withoutLateItems, withoutSoundEngine } from '../lib/real-client/logs.js'
 import { outcome, table } from '../lib/real-client/table.js'
-import { expected, itemsOf, ownPack } from '../lib/real-client/packs.js'
+import { expected, itemsOf, kindOf, ownPack } from '../lib/real-client/packs.js'
 import { aim, fromMiddle, makePlayer, slotPoint } from '../lib/real-client/player.js'
 import { stopwatch, timesInWords } from '../lib/real-client/times.js'
 import { pixels, readPng } from '../lib/real-client/picture.js'
@@ -221,6 +221,17 @@ test('only a server whose settings say so offers 1.8 a pack', () => {
 test('a server with a pack of its own hands out one of both where the game holds only one', () => {
   for (const version of ['1.8.9', '1.12.2', '1.16.5', '1.20.2']) assert.deepEqual(expected(version, 'own'), { early: 1, late: 0, unasked: 0, fetched: 1, own: 0 }, version)
   for (const version of ['1.20.4', '1.21.4']) assert.deepEqual(expected(version, 'own'), { early: 1, late: 0, unasked: 0, fetched: 1, own: 1 }, version)
+})
+
+test("who comes before Refract's pack is made gets it beneath the server's own without a second question", () => {
+  assert.deepEqual(kindOf('own-early'), { answer: 'own', sounds: false, comes: 'early' })
+  assert.deepEqual(kindOf('own-sounds'), { answer: 'own', sounds: true, comes: null })
+  assert.deepEqual(['yes', 'sounds', 'late', 'by-hand'].map(answer => kindOf(answer).comes), [null, null, 'late', null])
+  assert.deepEqual(expected('1.20.4', 'own', { comes: 'early' }), { early: 1, late: 0, unasked: 1, fetched: 1, own: 1 })
+  // `late`: in the middle of the scene, which waits for it.
+  assert.deepEqual(expected('1.21.8', 'own', { comes: 'late' }), { early: 1, late: 0, unasked: 0, fetched: 0, own: 1 })
+  // A game that holds one keeps the server's.
+  assert.deepEqual(expected('1.16.5', 'own', { comes: 'early' }), { early: 1, late: 0, unasked: 0, fetched: 0, own: 1 })
 })
 
 test('the newer sounds come in the one pack a game holds, or beside it with the same question', () => {

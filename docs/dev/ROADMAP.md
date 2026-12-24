@@ -43,7 +43,6 @@ Take an entry out in the pull request that fixes it, and add what you find. What
   the eyes are lower than the plugin takes them to be.
 - **A pack of the server's own over 25 MB**, or over what the owner has set, 50 at most, goes to players on 1.20.2 and older without the newer textures. Why, and how smaller ones are joined, is in
   [LEGACY_TEXTURES](LEGACY_TEXTURES.md#one-pack-out-of-the-servers-and-ours).
-- **Who joins a server with a pack of its own while the packs are made** gets Refract's at the next join on 1.20.3 and newer. *Read in code.* Start: `arrived` in `engine/steps/s777_778/packs.calx`.
 - **Three items are lit a little differently in a slot** up to 1.16.5: `calibrated_sculk_sensor`, `shelf_mushroom` and `decorated_pot`.
   *Seen in Mojang's own client.* Those games can't light them from the front, see [LEGACY_TEXTURES](LEGACY_TEXTURES.md).
 

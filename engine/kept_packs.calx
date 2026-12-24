@@ -389,6 +389,28 @@ fn a_client_with_several_packs_keeps_each() {
     assert(empty.sent(packets, true, 0, [0]) == none and empty.sent(packets, true, 1, test_offer(a, "ab")) == none)
 }
 
+// The server's own goes out once more when Refract's comes after it (`arrived` in `steps.s777_778.packs`).
+@test
+fn a_pack_that_comes_once_more_lies_on_top_after_a_restart_too() {
+    let packets = PackPackets { client: 765, game: Places { offer: 1, removal: 0, answer: 2 }, configuration: Places { offer: 7, removal: 6, answer: 5 }, server: (3, 4) }
+    let (ours, its) = (some(Uuid { most: 1, least: 2 }), some(Uuid { most: 3, least: 4 }))
+    // The client may have loaded the first one by then, or be at it.
+    for loaded in [true, false] {
+        var p = Packs {}
+        assert(p.sent(packets, false, 7, test_offer(its, "cd")) == none)
+        if loaded { p.answered(packets, test_answer(765, its, LOADED)) }
+        assert(p.sent(packets, true, 1, test_offer(ours, "ab")) == none and p.sent(packets, true, 1, test_offer(its, "cd")) == none)
+        p.answered(packets, test_answer(765, its, DISCARDED))
+        for id in [ours, its] {
+            for action in [ACCEPTED, DOWNLOADED, LOADED] { p.answered(packets, test_answer(765, id, action)) }
+        }
+        var here = Packs {}
+        here.go_on(p.news()!)
+        assert(here.has.map(|one| one.sha1.copy()) == [String("ab"), String("cd")], "{loaded}: {here.has.len()}")
+        assert(here.sent(packets, false, 7, test_offer(ours, "ab")) != none and here.sent(packets, false, 7, test_offer(its, "cd")) != none)
+    }
+}
+
 @test
 fn a_pack_made_of_the_servers_own_says_so_after_a_restart() {
     let packets = PackPackets { client: 340, game: Places { offer: 1, removal: -1, answer: 2 }, configuration: Places { offer: -1, removal: -1, answer: -1 }, server: (3, 4) }

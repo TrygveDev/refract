@@ -52,7 +52,8 @@
 /// On a server's first start the packs are made while players may already come. Who comes then waits for theirs in the same way: the host is
 /// asked (`Ctx.await_pack`), and says where it is as soon as it is served, or after a few seconds that it takes too long. Then the client is
 /// let in, and offered the pack in the world when it is there. So is one whose host doesn't say within a second that the pack is
-/// being made (`BEING_MADE`): it may have too much to do, and there may be none coming.
+/// being made (`BEING_MADE`): it may have too much to do, and there may be none coming. A client that holds several has the other packs by then,
+/// so those go out once more behind Refract's, to lie on top of it (`arrived`). The client fetches none of them again.
 ///
 /// A client that takes a pack in the world has chunks and items with the look from before. The host sends them once more (`Ctx.resend`).
 module steps.s777_778.packs
