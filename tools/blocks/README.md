@@ -12,6 +12,7 @@ node tools/blocks/table.mjs build/xlate <folder> --only 'lower for the client' -
 node tools/blocks/digging.mjs build/xlate <folder>/servers <folder>  # engine/gen/digging.*, or with --check whether they are up to date
 node tools/blocks/shapes.mjs <folder>             # shapes.bin, from which docs/BLOCKS.md is counted
 node tools/blocks/obstacles.mjs                   # engine/gen/obstacles.calx, from shapes.bin
+node tools/blocks/names.mjs                       # engine/gen/blocks.calx, from data/registries and the mappings: what 26.4 calls each block, and older games did
 node tools/blocks/picks.mjs                       # engine/gen/picks.calx, from shapes.bin and the names of 26.4
 node tools/blocks/numbers.mjs                     # engine/gen/numbers.calx, from data/supplement: what newer weapons and armor say of themselves
 node tools/blocks/solid.mjs                       # engine/gen/solid.calx, from the same: what nobody can see past

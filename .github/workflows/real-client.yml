@@ -392,6 +392,23 @@ jobs:
           key: ${{ needs.build.outputs.calcite }}
           fail-on-cache-miss: true
 
+      # For evening-pair.js with a changed Calcite: --calcite-after <owner>/calcite@<commit>. It is built once and then in the cache.
+      - name: Read which changed Calcite there is
+        id: changed
+        env:
+          BOTS: ${{ matrix.run }}
+        run: |
+          [[ " $BOTS " =~ \ --calcite-after\ ([A-Za-z0-9-]+/[A-Za-z0-9._-]+)@([0-9a-f]{40})\  ]] || exit 0
+          { echo "from=${BASH_REMATCH[1]}"; echo "commit=${BASH_REMATCH[2]}"; } >> "$GITHUB_OUTPUT"
+          mv calcite-bin calcite-own
+      - if: steps.changed.outputs.commit != ''
+        uses: ./.github/actions/calcite
+        with:
+          from: ${{ steps.changed.outputs.from }}
+          commit: ${{ steps.changed.outputs.commit }}
+      - if: steps.changed.outputs.commit != ''
+        run: mv calcite-bin calcite-after && mv calcite-own calcite-bin
+
       - uses: actions/setup-node@v4
         with:
           node-version: 24
@@ -424,6 +441,7 @@ jobs:
           BOTS: ${{ matrix.run }}
           REFRACT_XLATE: ${{ runner.temp }}/xlate
           REFRACT_CALCITE: ${{ github.workspace }}/calcite-bin/calcite
+          REFRACT_CALCITE_AFTER: ${{ github.workspace }}/calcite-after/calcite
           REFRACT_HARNESS_CACHE: ${{ runner.temp }}/harness-cache
           # For evening-pair.js, which plays with the build of another run too.
           GH_TOKEN: ${{ github.token }}

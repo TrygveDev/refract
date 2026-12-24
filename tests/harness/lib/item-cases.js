@@ -9,6 +9,7 @@ const nbt = createRequire(import.meta.url)('prismarine-nbt')
 const text = s => nbt.string(s)
 const styled = (text, more = {}) => nbt.comp({ text: nbt.string(text), ...more })
 const ids = Object.fromEntries(JSON.parse(fs.readFileSync(path.join(repoRoot(), 'data/supplement/pc/26.4.1/items.json'))).map(r => [r.name, r.id]))
+const blocks = Object.fromEntries(JSON.parse(fs.readFileSync(path.join(repoRoot(), 'data/supplement/pc/26.4.1/blocks.json'))).map(r => [r.name, r.id]))
 const ATTRIBUTES = JSON.parse(fs.readFileSync(path.join(repoRoot(), 'data/supplement/pc/26.4.1/attributes.json'))).map(r => r.name)
 const one = (type, data) => [{ type, data }]
 const inside = (name, count = 1, components = []) => ({
@@ -44,8 +45,9 @@ export const CASES = {
   'stack size': { components: () => one('max_stack_size', 7) },
   hidden: { components: () => [...one('tooltip_display', { splitLines: true, hideTooltip: false, hiddenComponents: [13, 4] }), ...one('enchantments', enchantments([[SHARPNESS, 1]])), ...one('unbreakable')] },
   'repair cost': { components: () => one('repair_cost', 3) },
+  // Two blocks every game has, two that only newer ones have, and a tag.
   'can break': {
-    components: () => one('can_break', { predicates: [{ blockSet: { blockIds: [1, 9] }, properties: undefined, nbt: undefined, components: { exactMatchers: [], partialMatchers: [] } }] })
+    components: () => one('can_break', { predicates: [{ blockIds: ['stone', 'furnace', 'deepslate_diamond_ore', 'poplar_slab'].map(name => blocks[name]) }, { name: 'minecraft:logs' }].map(blockSet => ({ blockSet, properties: undefined, nbt: undefined, components: { exactMatchers: [], partialMatchers: [] } })) })
   },
   everything: {
     components: () => [

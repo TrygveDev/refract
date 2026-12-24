@@ -10,6 +10,9 @@ inputs:
   commit:
     description: The commit to build when no release is named. Linux only
     default: ""
+  from:
+    description: The repository the commit is in, such as TrygveDev/calcite (empty for ellipog/calcite)
+    default: ""
 outputs:
   key:
     description: The cache's key, for jobs that only take it from there
@@ -33,6 +36,7 @@ runs:
       env:
         RELEASE: ${{ inputs.release }}
         COMMIT: ${{ inputs.commit }}
+        FROM: ${{ inputs.from }}
       run: bash "$GITHUB_ACTION_PATH/../../scripts/get-calcite.sh" get calcite-bin
     # At once and not at the end of the job, so that what is kept is what was fetched or built.
     - if: steps.cache.outputs.cache-hit != 'true'

@@ -3,7 +3,7 @@
 module steps.s765_766.store
 
 import mappings.lookup.{Registry, load}
-import wire.{Writer}
+import wire.{MAX_STRING, Reader, WireError, Writer}
 import steps.s765_766.names.{ATTRIBUTES_765, ATTRIBUTES_766, BANNER_CODES_765, BANNER_PATTERNS_765, EFFECTS_766, ENCHANTMENTS_766, INSTRUMENTS, ITEMS_765, POTIONS_766}
 import types.ids.{Ids, by_name}
 import types.inside.{Held, Inside, called}
@@ -32,6 +32,9 @@ pub struct Synced {
     pub unmade_762: List<String>
 }
 
+/// More tags, or blocks in one, than this is no list.
+const MAX_TAGS: usize = 1048576
+
 pub struct Store {
     /// Registry IDs from 1.20.6 to 1.20.4.
     pub down: Ids
@@ -55,6 +58,8 @@ pub struct Store {
     pub secure_chat: bool
     /// Entity ID → its 1.20.6 entity type, for the types whose metadata changed.
     pub entities: Map<i32, i32>
+    /// The server's tags of blocks with 1.20.4's numbers, as `tags` has them, for a client from before 1.13, which has no tags (`tagged`).
+    pub block_tags: List<u8>
     /// The version at the end of the chain, and what it shows 1.20.4's items as inside another stack. Known from `login` on.
     pub client: i32
     pub inside: Inside
@@ -91,6 +96,7 @@ pub fn new_store() -> Store {
         codec_sent: false,
         secure_chat: false,
         entities: Map<i32, i32>(),
+        block_tags: [],
         client: 765,
         inside: Inside.same(765),
     }
@@ -112,6 +118,24 @@ impl Store {
             return none
         }
         return some(reg.names[usize.wrap(id)].copy())
+    }
+
+    /// The blocks of 1.20.4 that are in `tag`, for a client from before 1.13. Nothing if the server has no such tag.
+    pub fn tagged(self, tag: String) -> List<i32> ! WireError {
+        var out: List<i32> = []
+        if self.block_tags.is_empty() { return out }
+        var r = Reader.new(self.block_tags.copy())
+        for _ in 0usize..(try r.count(MAX_TAGS)) {
+            let found = (try r.string(MAX_STRING)) == tag
+            let members = try r.count(MAX_TAGS)
+            if not found {
+                try r.skip_varints(members)
+                continue
+            }
+            for _ in 0usize..members { out.push(try r.varint()) }
+            return out
+        }
+        return out
     }
 
     /// Whether the client is told of the trim pattern `pattern`. 1.19.4 and 1.20.1 log an error for one they don't know, for each piece

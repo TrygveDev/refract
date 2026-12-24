@@ -273,6 +273,12 @@ each item as, and writes that at once: the stand-in with its real name and this 
 renamed, and before 1.13 the number and the variant. The answer is the one the steps come to for a stack in the hand. It
 is worked out once per connection, at the login, for clients of 1.11 to 1.20.2; it takes up to 0.2 ms.
 
+**The blocks a tool may break** and those a block may go on, in adventure mode, are a list the game asks itself: it looks up the
+block it *sees* there. A newer block is another one on an older game, and with the pack a borrowed one. So the newest step, where the
+server's own numbers still stand, adds to such a list every block the client shows for the ones in it (`engine/types/rules.calx`).
+Where the client's own list would then name the wrong blocks, the step hides it and writes the real names below the item.
+The step that writes NBT, `s765_766`, writes the names of the client at the end of the chain (`engine/gen/blocks.calx`), and numbers before 1.13.
+
 Each step marks for itself, so a stack may carry several. Only the first adds a name. Where no name or
 mark is added: what a trade costs from 1.20.5 and slot displays that hold only an item, since neither
 has room for components. From 1.21.5 a click carries hashes of the client's stacks and is not
@@ -301,6 +307,19 @@ bottles that are a potion, and the vault, which is a spawner. For a client that 
 A disc is called "Music Disc" like every other, so the line is replaced: by one above the lore, as for enchantments, and from 1.21 on by
 `jukebox_playable` on the stack, which makes the game write it. `Refract|line` in the item's own data says which it was, and `unshow` takes it off.
 A stack that has its own `tooltip_display` or `jukebox_playable` keeps it.
+
+### What a tooltip leaves out
+
+From 1.21.5 on `tooltip_display` lists the components that a tooltip says nothing of, or says that there is no tooltip. Menus of plugins live on it. Older games have less than that, so
+
+- up to 1.21.4 a component says itself whether it is shown. What an item does without the stack saying so, such as the damage of a sword, is hidden by an empty list of
+  modifiers that isn't shown (`types/item.calx`), which is only `HideFlags` 2 up to 1.20.4. The list is there to be read: what the item does is the server's to say;
+- up to 1.21.4 hidden lore is taken off the stack, as nothing else hides it;
+- what is on a disc is hidden like the lines of a stand-in up to 1.20.6, and from 1.21 to 1.21.4 the stack says what it plays, to be able to say that it isn't shown;
+- up to 1.20.4 a stack without a tooltip has an empty name and no lore. Those games always draw the name, so a small box without a word is left. The name is also missing over the
+  hotbar while the player holds such a stack, where 26.4.1 writes it.
+
+This is `steps/s777_778/quiet.calx`. It notes nothing: a stack that a creative player moves is made whole as below. "Dyed" stands on hidden leather up to 1.12.2, because those games have no way to hide it.
 
 ### Potions a game lacks
 
