@@ -147,7 +147,7 @@ fn destroy(ctx: mut Ctx<Store>, said: List<Said>) {
             var one = Writer.new()
             one.varint(1)
             one.varint(id)
-            ctx.to_client_alike(GONE, "entity_destroy", one, [alike.number(1usize), alike.NONE, alike.NONE])
+            ctx.to_client_alike(GONE, "entity_destroy", one, [alike.leaver(1usize), alike.NONE, alike.NONE])
         }
         return
     }

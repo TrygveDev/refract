@@ -20,8 +20,9 @@ Take an entry out in the pull request that fixes it, and add what you find. What
 
 ### Textures
 
-- **1.8 shows 105 of the 948 newer blocks as themselves**: 60 on states to spare, and 45 such as banners and heads by the data beside them. None of those states is left that anything newer could use ([why](LEGACY_TEXTURES.md#18-to-1122)), and it can't pick a
-  model by how worn an item is, so nothing can lie over the stand-ins either. *Measured.* Which blocks, and why not the others, is in [BLOCK_LOOKS](../BLOCK_LOOKS.md).
+- **1.8 shows 206 of the 948 newer blocks as themselves**: 60 on states to spare, 45 such as banners and heads by the data beside them, and 101 whole blocks, near the player, by
+  [armor stands that hold up a picture for each side](LEGACY_TEXTURES.md#whole-blocks-on-18). None of those states is left that anything newer could use ([why](LEGACY_TEXTURES.md#18-to-1122)), and
+  the stands carry whole blocks only: no stairs, slabs, plants or doors. *Measured.* Which blocks, and why not the others, is in [BLOCK_LOOKS](../BLOCK_LOOKS.md).
 - **From 1.9 on [displays](LEGACY_TEXTURES.md#displays-over-a-stand-in) show the blocks no state is left for**, up to 1.19.3 armor stands. With them 1.9.4 shows 717 of 933 newer blocks as
   themselves, 1.12.2 664 of 863, 1.13.2 605 of 713, 1.14.4 530 of 635, 1.16.5 461 of 548, 1.18.2 355 of 413 and 1.21.1 229 of 251. They are there for the nearest blocks up to 32 blocks away,
   1,024 at most and 512 stands. Farther off, or in a city of newer stairs, a player sees the stand-ins. *Seen* in Mojang's own game. What still goes

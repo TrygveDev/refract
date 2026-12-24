@@ -52,7 +52,7 @@ How much of 26.4.1 they see or hear as itself, once they said yes to the pack:
 <!-- End of the table of versions. -->
 
 **Red means that much looks different, not that it doesn't work.** From 1.9 to 1.13.2 the pack shows [nearly every newer item](../docs/ITEMS.md#with-the-pack-on-19-to-1132), but
-a block or food is an older one while the player holds it. Most newer blocks show as themselves from 1.9 on, many of them only [up to 32 blocks away](#newer-textures); on 1.8 it is about sixty. Players who say no to it get the closest old one everywhere, and the same mobs.
+a block or food is an older one while the player holds it. Most newer blocks show as themselves from 1.9 on, many of them only [up to 32 blocks away](#newer-textures); on 1.8 it is about 160 of 950. Players who say no to it get the closest old one everywhere, and the same mobs.
 
 What becomes what: [items](../docs/ITEMS.md), [blocks](../docs/BLOCK_LOOKS.md), [mobs](../docs/ENTITIES.md), [sounds](../docs/SOUNDS.md), [windows](../docs/WINDOWS.md), and [how each block acts](../docs/BLOCKS.md).
 Every single version, how each number is counted, and what was played in Mojang's own game: [compatibility](../docs/COMPATIBILITY.md). It is about the newest code, which can be a little ahead of the last release.
@@ -119,6 +119,8 @@ Players get the pack from your server, on the address and port they play on.
   1.19.3 armor stands nobody sees. Only the nearest get one, up to 32 blocks away, and the others look like the closest old block. On 1.12.2 one that faces a way, such as a copper door that opens,
   flickers for a moment when it changes. If players with weak computers find a town of such blocks slow, lower
   `newer_textures_displays` in [the settings](#settings), or set it to 0.
+- On 1.8 armor stands do the same for whole blocks, such as planks, concrete, bricks and logs, with one for each side, 256 at most. So a wall of them looks right up to some nine blocks
+  away, and beyond that like the closest old block. Measured on a computer without a graphics card, all 256 in sight took a picture from 25 to 43 ms. With one they cost much less.
 - They cost your server time too, most of all for players on 1.12.2: 0.17 ms of each tick for each of them, measured with twenty who kept running through a dense town of such
   blocks. That is a little over 3 ms for all twenty, and a tick has 50. It was 0.1 ms for a player on 1.9.4 and 0.02 on 1.13.2. If your server is short of time and many play on 1.12.2, lower
   `newer_textures_displays`: with 512, which is 256 armor stands, it was 0.15 ms, and with 0 it is nothing. It counts for players on every version.
@@ -180,8 +182,9 @@ The server can't tell who has the folder. So when a player on 1.8 joins, the cha
 
 Who has answered doesn't get the message again, and who said yes is offered the pack at each join. If a game closes before it has the pack, its player gets
 the message the next time and not the pack. `/refract textures` brings the message back. After a yes, items and blocks change at once.
-What they get for it is [56 newer blocks](../docs/BLOCK_LOOKS.md#18-to-189), such as leaf litter, moss, deepslate and
-copper ore, and six of them as items too.
+What they get for it is [161 newer blocks](../docs/BLOCK_LOOKS.md#18-to-189), such as leaf litter, moss, deepslate and
+copper ore, and six of them as items too. 101 of them are drawn with [armor stands](#newer-textures), only near the player, such as cherry planks, concrete and
+blackstone bricks. An item these stands use, such as spruce planks, looks like a flat plate from outside (F5) when the player wears it on the head. Others are seen with a similar block there.
 
 `newer_textures_1_8_message = false` turns the message off, and then nobody on 1.8 gets the pack. `newer_textures_1_8 = true` offers it to all of
 them as they join, without the message: only for a server where everyone on 1.8 has the folder.
@@ -281,7 +284,7 @@ startup. New settings are added to your file by themselves.
 |---|---|---|
 | `newer_textures` | `true` | Offers players on older versions a resource pack that shows [newer blocks and items](#newer-textures) as themselves. |
 | `newer_sounds` | `true` | Gives them [the newer sounds](#newer-sounds) with that pack, up to 13 MB more for each player, once. Needs `newer_textures`. |
-| `newer_textures_displays` | `1024` | How many displays at most each player on 1.19.4 to 26.3 gets over newer blocks near them, 0 to 1024. Players on 1.9 to 1.19.3 get half as many armor stands, which are slower to draw. With 0 these blocks look like the closest old ones, and a server with many players on 1.12.2 saves [up to 0.17 ms of each tick for each](#newer-textures). |
+| `newer_textures_displays` | `1024` | How many displays at most each player on 1.19.4 to 26.3 gets over newer blocks near them, 0 to 1024. Players on 1.9 to 1.19.3 get half as many armor stands, which are slower to draw, and those on 1.8 a quarter. With 0 these blocks look like the closest old ones, and a server with many players on 1.12.2 saves [up to 0.17 ms of each tick for each](#newer-textures). |
 | `newer_mobs` | `32` | How many newer mobs near each player on 1.19.4 to 26.3 are shown [as they really look](#newer-mobs), 0 to 256. The others, and with 0 all of them, are the closest old mob. |
 | `newer_textures_1_8` | `false` | Offers the pack to everyone on 1.8 as they join. **Read [the notice](#newer-textures-on-18) first:** without a certain folder, a player's game crashes when they say yes. |
 | `newer_textures_1_8_message` | `true` | While `newer_textures_1_8` is `false`, tells players on 1.8 about the pack in the chat and lets [each of them turn it on](#newer-textures-on-18). |

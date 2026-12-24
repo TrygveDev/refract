@@ -2567,6 +2567,36 @@ fn on_1_8_a_wall_of_newer_blocks_costs_the_steps_little() ! Error {
     }
 }
 
+// Those of one ring were all gone before the first of the next came, and then it had neither a pose nor its flags as a marker.
+@test
+fn on_1_8_each_stand_holds_its_picture_as_it_should() ! Error {
+    let state = looks_for(47).coats.runs()[0].0
+    var rig = with_plates(ON, (8.5, 70.0, 8.5))
+    for far in [3, 8, 13] {
+        var got = List<(String, List<u8>)>()
+        for block in [state, 1] {
+            var w = Writer.new()
+            w.position(Position { x: 8, y: 70, z: 8 + far }, SERVER)
+            w.varint(block)
+            _ = rig.server("block_change", w)
+            for _ in 0..3 {
+                for (i, name) in rig.names().enumerate() { got.push((name.copy(), rig.out.body(rig.out.to_client[i]))) }
+                var alive = Writer.new()
+                alive.i64(5)
+                _ = rig.server("keep_alive", alive)
+            }
+        }
+        let told = got.filter(|p| p.0 == "entity_metadata")
+        assert(told.len() == got.filter(|p| p.0 == "spawn_entity_living").len() and not told.is_empty(), "{far}: {told.len()}")
+        for (_, body) in told {
+            var r = Reader.new(body.copy())
+            _ = try r.varint()
+            let what = [try r.u8(), try r.u8(), try r.u8()]
+            assert(what == [10, 25, 0xEB], "{far}: {to_hex(body)}")
+        }
+    }
+}
+
 // `entity_equipment` of the newest server: `who` wears item `item` on the head.
 fn puts_on(rig: mut Rig, who: i32, item: i32) -> List<(i32, i32)> ! Error {
     var w = Writer.new()

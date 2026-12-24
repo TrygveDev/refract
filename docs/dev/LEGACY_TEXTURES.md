@@ -22,7 +22,7 @@ repository, the plugin file, a release, a CI cache or an artifact, screenshots w
 - **Blocks are harder.** A game has only so many states to spare. 1.13.2 shows 253 of the 713 blocks it lacks that way, 1.14.4 248 of 635, 1.16.5
   213 of 548, 1.18.2 165 of 413, 1.20.1 116 of 308, 1.21.1 73 of 251, 1.21.11 45 of 145 and 26.3 16 of 25: full cubes, leaves, plants, flat things, doors, trapdoors and fence gates.
 - **On 1.8 to 1.12.2 there is room for few.** 1.8.9 shows 60 of the 948 blocks it lacks that way and 1.12.2 52 of 863, those that
-  players meet most in the wild: deepslate and its ores, blackstone, basalt, mud, sculk, nylium.
+  players meet most in the wild: deepslate and its ores, blackstone, basalt, mud, sculk, nylium. 101 more have it on 1.8 by [stands with a picture on the head](#whole-blocks-on-18), near the player: planks, concrete, bricks, logs.
 - **From 1.9 on many of the others are drawn over their stand-ins** ([how](#displays-over-a-stand-in)): stairs, slabs, walls, fences and more, and before 1.14 whole blocks too. With
   them 1.9.4 shows 717 of 933, 1.12.2 664 of 863 and 1.13.2 605 of 713. That is for what is near the player. Of what a game draws in code
   only signs have their look. [BLOCK_LOOKS](../BLOCK_LOOKS.md) lists every block with the reason.
@@ -427,7 +427,7 @@ install something, which is what Refract is there to avoid.
 
 | | |
 |---|---|
-| A pack | 3.8 to 4.1 MB with 9,100 to 10,000 files on 1.9 to 1.12.2, 2.9 MB on 1.13.2, 2.7 on 1.14.4, 2.3 on 1.16.5, 1.8 on 1.18.2, 1.3 on 1.20.1, 1.1 on 1.21.1, 0.7 on 1.21.11 and 0.1 on 26.3. 1.8.9 has 0.5. The models of displays are most of it: without them 1.9.4 has 1.3 MB and 1.14.4 1.0. A game fetches it once and keeps it |
+| A pack | 3.8 to 4.1 MB with 9,100 to 10,000 files on 1.9 to 1.12.2, 2.9 MB on 1.13.2, 2.7 on 1.14.4, 2.3 on 1.16.5, 1.8 on 1.18.2, 1.3 on 1.20.1, 1.1 on 1.21.1, 0.7 on 1.21.11 and 0.1 on 26.3. 1.8.9 has 0.6. The models of displays are most of it: without them 1.9.4 has 1.3 MB and 1.14.4 1.0. A game fetches it once and keeps it |
 | Fetched on the first start | 2.1 MB in eleven parts, out of a client of 42.6 MB |
 | On the server's disk | 54 MB, every version's pack, and 1.9 MB in the pieces they are made of |
 | In the plugin | 4.4 MB before the file is packed: the recipe for the packs and the table of what to send as what |
