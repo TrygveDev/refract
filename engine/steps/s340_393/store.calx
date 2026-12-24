@@ -3,6 +3,7 @@
 module steps.s340_393.store
 
 import mappings.lookup.{IdMap, Registry, load}
+import steps.s340_393.chests.{Chests}
 import steps.s340_393.counted.{Counted}
 import steps.s340_393.recipes.{Recipes}
 import steps.s340_393.sidebar.{Board}
@@ -27,6 +28,8 @@ pub struct Store {
     /// it, which takes the place of what is there, doesn't say.
     pub tiles: Map<i64, Map<i32, i32>> = Map<i64, Map<i32, i32>>()
     pub counted: Counted
+    /// The chests the client has, and which of them it is shown as trapped ones or the other way round.
+    pub chests: Chests = Chests {}
 }
 
 /// Resolve embedded tables once per connection.
