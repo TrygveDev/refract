@@ -25,12 +25,15 @@ const GOLEM = { classes: ['animal/golem/CopperGolemModel'], method: 'createBodyL
 const ARMADILLO = { classes: ['animal/armadillo/AdultArmadilloModel', 'animal/armadillo/ArmadilloModel'], method: 'createBodyLayer' }
 const BABY_ARMADILLO = { ...ARMADILLO, classes: ['animal/armadillo/BabyArmadilloModel', 'animal/armadillo/ArmadilloModel'] }
 const ALL_BUT_ITS_SHELL = ['body', 'tail', 'head', 'head_cube', 'right_ear', 'right_ear_cube', 'left_ear', 'left_ear_cube', ...PAWS]
+const BREEZE = { classes: ['monster/breeze/BreezeModel'], walk: ['BreezeAnimation', 'IDLE'] }
+const NAUTILUS = { classes: ['animal/nautilus/NautilusModel'], bones: ['upper_mouth', 'lower_mouth'], walk: ['NautilusAnimation', 'SWIMMING'] }
+const GHAST = { classes: ['animal/ghast/HappyGhastModel'], method: 'createBodyLayer', bones: Array.from({ length: 9 }, (_, i) => `tentacle${i}`) }
 const FROSTBITE = { classes: ['monster/zombie/FrostbiteModel', ...ZOMBIE], method: 'createBodyLayerWithCustomLeftArmsAndLegs', bones: LIMBS }
 
 /**
  * Shapes by name: the model class and what it needs besides, the method, what that is given, how large its picture is where the method doesn't
  * say, how much larger the game draws the mob, the parts that move and those whose boxes aren't shown. A part comes after what it hangs on. With `walk`, the class and
- * the field of its own walk. Without, its legs swing as those of most mobs do.
+ * the field of its own walk, or of how it hovers. Without, its legs swing as those of most mobs do, and tentacles dangle.
  */
 export const SHAPES = {
   copper_golem: { ...GOLEM, bones: ['body', ...LIMBS] },
@@ -47,6 +50,14 @@ export const SHAPES = {
   armadillo_baby: { ...BABY_ARMADILLO, bones: ['body', 'tail', 'head', ...PAWS], without: ['cube'], walk: ['BabyArmadilloAnimation', 'ARMADILLO_BABY_WALK'] },
   armadillo_baby_shell: { ...BABY_ARMADILLO, bones: [], without: ALL_BUT_ITS_SHELL },
   creaking: { classes: ['monster/creaking/CreakingModel'], method: 'createBodyLayer', bones: ['upper_body', ...LIMBS], walk: ['CreakingAnimation', 'CREAKING_WALK'] },
+  breeze: { ...BREEZE, method: 'createBodyLayer', bones: ['rods', 'head'], without: ['wind_mid', 'wind_top'] },
+  breeze_wind: { ...BREEZE, method: 'createWindLayer', bones: ['wind_mid', 'wind_top'], without: ['rods', 'head'] },
+  breeze_eyes: { ...BREEZE, method: 'createEyesLayer', bones: ['head'], without: ['rods', 'wind_mid', 'wind_top'] },
+  nautilus: { ...NAUTILUS, method: 'createBodyLayer' },
+  nautilus_baby: { ...NAUTILUS, method: 'createBabyBodyLayer' },
+  nautilus_coral: { ...NAUTILUS, classes: ['monster/nautilus/ZombieNautilusCoralModel', ...NAUTILUS.classes], method: 'createBodyLayer' },
+  happy_ghast: { ...GHAST, given: [false, { grow: 0 }] },
+  happy_ghast_baby: { ...GHAST, given: [true, { grow: 0 }] },
   creaking_eyes: { classes: ['monster/creaking/CreakingModel'], method: 'createEyesLayer', bones: ['upper_body', 'head'], without: LIMBS.slice(1), walk: ['CreakingAnimation', 'CREAKING_WALK'] }
 }
 
@@ -60,7 +71,11 @@ export const TYPES = {
   parched: { arms: 'skeleton' },
   frostbite: { baby: true, arms: 'zombie' },
   armadillo: { says: 'armadillo_state', baby: true },
-  creaking: { says: 'is_active' }
+  creaking: { says: 'is_active' },
+  breeze: {},
+  nautilus: { baby: true },
+  zombie_nautilus: { says: 'variant' },
+  happy_ghast: { baby: true }
 }
 
 /**
@@ -103,7 +118,15 @@ export const LOOKS = [
     since: 768,
     shadow: 0.6,
     layers: [{ shape: 'creaking', picture: 'creaking/creaking' }, ...kind ? [{ shape: 'creaking_eyes', picture: 'creaking/creaking_eyes', shines: true }] : []]
-  }))
+  })),
+  { type: 'breeze', kinds: [0], since: 765, shadow: 0.5, layers: [{ shape: 'breeze', picture: 'breeze/breeze' }, { shape: 'breeze_wind', picture: 'breeze/breeze_wind' }, { shape: 'breeze_eyes', picture: 'breeze/breeze_eyes', shines: true }] },
+  { type: 'nautilus', kinds: [0], since: 774, shadow: 0.7, layers: [{ shape: 'nautilus', picture: 'nautilus/nautilus' }] },
+  { type: 'nautilus', kinds: [0], baby: true, since: 774, shadow: 0.35, layers: [{ shape: 'nautilus_baby', picture: 'nautilus/nautilus_baby' }] },
+  // Its variants are in the order of their names, as the server's own data pack has them: the usual one, and the one of warm water with corals on it.
+  { type: 'zombie_nautilus', kinds: [0], since: 774, shadow: 0.7, layers: [{ shape: 'nautilus', picture: 'nautilus/zombie_nautilus' }] },
+  { type: 'zombie_nautilus', kinds: [1], since: 774, shadow: 0.7, layers: [{ shape: 'nautilus_coral', picture: 'nautilus/zombie_nautilus_coral' }] },
+  { type: 'happy_ghast', kinds: [0], since: 771, shadow: 2, layers: [{ shape: 'happy_ghast', picture: 'ghast/happy_ghast' }] },
+  { type: 'happy_ghast', kinds: [0], baby: true, since: 771, shadow: 0.475, layers: [{ shape: 'happy_ghast_baby', picture: 'ghast/happy_ghast_baby' }] }
 ]
 
 const shapeNames = Object.keys(SHAPES)

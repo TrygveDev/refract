@@ -229,6 +229,26 @@ fn one_that_rides_is_its_stand_in_until_it_is_off() {
     assert(count(c.gets("sync_entity_position", place(3.0)), "spawn_entity") == 3usize)
 }
 
+@test
+fn one_the_player_rides_is_its_stand_in_for_them() {
+    var c = joined(765, 8usize)
+    var login = Writer.new()
+    login.i32(9)
+    login.bool(false)
+    _ = c.gets("login", login)
+    _ = c.spawns(GOLEM, 0.0)
+    _ = c.is_told(GOLEM, 0, "", 0)
+    // Another one on it changes nothing.
+    for (rider, gone, there) in [(8, 0usize, 0usize), (9, 1, 0), (0, 0, 3)] {
+        var w = Writer.new()
+        w.varint(GOLEM)
+        w.varint(if rider == 0 { 0 } else { 1 })
+        if rider != 0 { w.varint(rider) }
+        let all = c.gets("set_passengers", w)
+        assert(count(all, "entity_destroy") == gone and count(all, "spawn_entity") == there, "{rider}")
+    }
+}
+
 fn place(x: f64) -> Writer {
     var w = Writer.new()
     w.varint(GOLEM)
@@ -325,6 +345,32 @@ fn a_mob_with_a_walk_of_its_own_moves_as_that_says() {
     let last = told.len() - 3
     assert((told[last][1] - 0.5).abs() < 0.001 and told[last + 2][3].abs() < 0.001, "{told[last]}")
 }
+
+// One that swims as it does while it stands: a round of its leg takes twelve ticks, whatever the mob does.
+@test
+fn a_mob_may_move_by_the_clock() {
+    let points: List<[f64; 6]> = [0.0f64, 1.5, 3.0, -1.5].to_list().map(|a| [a, 0.0, 0.0, 0.0, 0.0, 0.0])
+    var c = walking(763, 8usize, Walk { round: 12.0, gain: 1.0, rest: 1.0, legs: 0.0, clock: 1.0, bones: [[], [], [], points] })
+    _ = c.spawns(GOLEM, 0.0)
+    _ = c.is_told(GOLEM, 0, "", 0)
+    var turns = List<f32>()
+    for _ in 0..8 {
+        var told = 0
+        for _ in 0..3 {
+            for p in c.waits(1).filter(|p| p.0 == "entity_metadata") {
+                turns.push(posed(p.1)[3])
+                told += 1
+            }
+        }
+        // Only what moves is told of.
+        assert(told == 1, "{told}")
+    }
+    assert(is_near(turns[0], turns[4]) and is_near(turns[3], turns[7]) and not is_near(turns[0], turns[1]) and not is_near(turns[1], turns[2]), "{turns}")
+    // It is never at rest, so the host comes back for it.
+    assert(woken(mut c, 30) == 10)
+}
+
+fn is_near(a: f32, b: f32) -> bool { return (a - b).abs() < 0.001 }
 
 // How many ticks the host is asked to come back for, of so many.
 fn woken(c: mut Client, ticks: i32) -> i32 {

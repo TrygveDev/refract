@@ -15,7 +15,7 @@
 /// | 1.20.2 | The first of the displays: they move over some ticks like a mob | Each display is told, and the game turns it over three ticks |
 /// | 1.19.4 | An armor stand nobody sees, because a display jumps to where it is told to be | A game turns a display at once, but takes its time over how what it shows is turned. So the whole mob is turned in there |
 ///
-/// The stand-in is seen again while the real mob can't be shown: it rides something, there are nearer ones than the owner allows (`newer_mobs`), or its
+/// The stand-in is seen again while the real mob can't be shown: it rides something, the player rides it, there are nearer ones than the owner allows (`newer_mobs`), or its
 /// data hasn't come yet.
 module likeness
 
@@ -212,6 +212,8 @@ struct Body {
     near: bool
     on: i32? = none
     lost: bool = false
+    /// Whether the player rides it. Their game moves it before the server knows, so parts that come behind would be left behind.
+    ridden: bool = false
     /// The first of its IDs, or 0 while its parts aren't shown, and that of its carrier. The second is its name's, and the displays have the others.
     first: i32 = 0
     carrier: i32 = 0
@@ -239,6 +241,8 @@ pub struct Likeness {
     how: How = How.Swap
     sheets: List<Sheet> = []
     mobs: SortedMap<i32, Body>
+    /// The player's own ID.
+    me: i32 = 0
     /// How many are shown at most, where the player is, and when the nearest were looked for.
     most: usize = 0
     eye: Vec? = none
@@ -417,7 +421,7 @@ pub fn likenesses(client: i32, server: i32, packets: List<str>, back: List<str>)
 impl Likenesses {
     /// Whether `follow` has to see packet `id` now.
     pub fn watches(self, m: Likeness, id: i32) -> bool {
-        if m.mobs.is_empty() { return id == self.spawn and not m.refused }
+        if m.mobs.is_empty() { return (id == self.spawn or id == self.login) and not m.refused }
         return id == self.look or id == self.head or self.moves.has(id) or id == self.metadata or id == self.equipment or id == self.spawn or id == self.removed or id == self.riders or id == self.event or id == self.hurt or id == self.login or id == self.respawn
     }
 
@@ -445,6 +449,7 @@ impl Likenesses {
             return none
         }
         if id == self.login or id == self.respawn {
+            if id == self.login { m.me = try r.i32() }
             m.clear()
             return none
         }
@@ -566,6 +571,12 @@ impl Likenesses {
         let mount = try r.varint()
         var riders = List<i32>()
         for _ in 0usize..(try r.count(MAX_LIST)) { riders.push(try r.varint()) }
+        if let its_own = m.mobs.remove(mount) {
+            var its = its_own
+            its.ridden = riders.contains(m.me)
+            self.settle(mut m, mount, mut its, mut behind)
+            m.mobs.insert(mount, its)
+        }
         for id in m.ids() {
             let sits = riders.contains(id)
             if let known = m.mobs.find(id) { if sits == (known.on == some(mount)) { continue } }
@@ -669,7 +680,7 @@ impl Likenesses {
 
     // Shows a mob as it is, or as its stand-in, if it is the other now.
     fn settle(self, m: mut Likeness, id: i32, b: mut Body, out: mut List<Drawn>) {
-        let can = b.look != none and b.known and b.near and b.on == none and not b.lost and b.flags & INVISIBLE == 0 and not m.sheets.is_empty()
+        let can = b.look != none and b.known and b.near and b.on == none and not b.lost and not b.ridden and b.flags & INVISIBLE == 0 and not m.sheets.is_empty()
         if can and b.first == 0 and not b.dead { self.show(mut m, id, mut b, mut out) }
         if not can and b.first != 0 { self.hide(m, id, mut b, mut out) }
     }

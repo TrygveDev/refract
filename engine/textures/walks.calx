@@ -63,7 +63,8 @@ impl Walk {
         let from = usize.wrap(i32.saturate(far.floor())).min(points - 1)
         let (a, b, along) = (self.bones[bone][from], self.bones[bone][(from + 1) % points], far - f64.nearest(from))
         var out = [0.0f64; 6]
-        for i in 0usize..6 { out[i] = a[i] + (b[i] - a[i]) * along }
+        // What turns all the way round goes on where it began.
+        for i in 0usize..6 { out[i] = a[i] + (if i < 3 { less_rounds(b[i] - a[i]) } else { b[i] - a[i] }) * along }
         return some(out)
     }
 
@@ -94,6 +95,11 @@ impl Walk {
         return out
     }
 }
+
+const ROUND: f64 = 6.283185307179586
+
+/// An angle without the whole rounds in it, so that two bytes are enough.
+pub fn less_rounds(angle: f64) -> f64 { return angle - (angle / ROUND + 0.5).floor() * ROUND }
 
 impl Track {
     /// What it says at `time`, as `KeyframeAnimation.Entry.apply` has it.
@@ -217,14 +223,14 @@ pub fn looks(classes: List<Class>) -> bool ! String {
 
 /// How the tentacles among `bones` dangle, or nothing if there are none (`GhastModel.animateTentacles`).
 pub fn dangling(bones: List<String>) -> Walk {
-    var out = Walk { round: 6.283185307179586 / 0.3, gain: 1.0, rest: 1.0, legs: 0.0, clock: 1.0, bones: [[]] }
+    var out = Walk { round: ROUND / 0.3, gain: 1.0, rest: 1.0, legs: 0.0, clock: 1.0, bones: [[]] }
     var some_do = false
     for name in bones {
         var points = List<[f64; 6]>()
         if name.starts_with("tentacle") {
             let number = i32.parse(name["tentacle".len()..]) ?? 0
             some_do = true
-            for i in 0usize..POINTS { points.push([0.2 * sin(6.283185307179586 * f64.nearest(i) / f64.nearest(POINTS) + f64(number)) + 0.4, 0.0, 0.0, 0.0, 0.0, 0.0]) }
+            for i in 0usize..POINTS { points.push([0.2 * sin(ROUND * f64.nearest(i) / f64.nearest(POINTS) + f64(number)) + 0.4, 0.0, 0.0, 0.0, 0.0, 0.0]) }
         }
         out.bones.push(points)
     }

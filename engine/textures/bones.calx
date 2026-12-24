@@ -12,7 +12,7 @@ module textures.bones
 import std.java.math.{acos, asin, atan2, cos, sin}
 import textures.cutout.{SIDES, list}
 import textures.shapes.{Cube, Part, Pose, Shape}
-import textures.walks.{Animation, Frame, POINTS, Pace, Track, Walk, What}
+import textures.walks.{Animation, Frame, POINTS, Pace, Track, Walk, What, less_rounds}
 import wire.{Reader, WireError, Writer}
 
 pub struct Vec {
@@ -238,6 +238,7 @@ pub fn walk_of(shape: Shape, names: List<String>, without: List<String>, walk: A
                     Scale => {},
                 }
             }
+            for axis in 0usize..3 { p[axis] = less_rounds(p[axis]) }
             points.push(p)
         }
         out.bones.push(points)
@@ -513,6 +514,13 @@ fn the_bones_move_as_the_walk_has_the_parts() ! String {
     // What can't be shown is said, and what isn't shown doesn't matter.
     if let ok(_) = walk_of(a_mob(), names, [], a_walk("tail", What.Turn), pace) { panic("it has no tail") }
     _ = try walk_of(a_mob(), names, ["tail"], a_walk("tail", What.Turn), pace)
+    // One that turns round and round goes on where it began.
+    let still = [0.0f32, 0.0, 0.0]
+    let rounds = Animation { length: 2.0, tracks: [Track { part: "head", what: What.Turn, frames: [Frame { at: 0.0, value: still, curved: false }, Frame { at: 2.0, value: [0.0, 12.566371, 0.0], curved: false }] }] }
+    let whirls = try walk_of(a_mob(), names, [], rounds, pace)
+    for (part, turn) in [(0.25f64, -PI), (0.40625, 3.0 * PI / 8.0), (0.5, 0.0), (0.96875, PI / 8.0)] {
+        assert(less_rounds(whirls.at(2, part)![1] - turn).abs() < 0.001, "{part} {whirls.at(2, part)!}")
+    }
     // Neither does what only grows.
     assert((try walk_of(a_mob(), names, [], a_walk("tail", What.Scale), pace)).bones.map(|b| b.len()) == [0usize, POINTS, 0, 0])
 }
