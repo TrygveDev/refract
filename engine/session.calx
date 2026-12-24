@@ -24,6 +24,7 @@ import mappings.lookup.{Registry}
 import nbt.tag.{Form, read, write}
 import settings.{Settings}
 import state.{Bound, Dir, Side, State}
+import textures.joined.{Joined}
 import textures.looks.{How, Mob}
 import types.column.{Column}
 import wire.{Position, Reader, Writer}
@@ -60,8 +61,8 @@ pub enum Effect {
     HoldOn(i64)
     /// Send on what was kept back (`Ctx.release`).
     Release
-    /// From here on the client has the blocks of Refract's pack, or no longer (`Ctx.dressed`).
-    Dressed(bool)
+    /// From here on the client has the blocks of Refract's pack, or no longer, and displays over some (`Ctx.dressed`).
+    Dressed(bool, bool)
     /// It shows the windows it lacks as Refract's pack has them, or no longer (`Ctx.pictured`).
     Pictured(bool)
     Sounding(bool)
@@ -77,6 +78,8 @@ pub enum Effect {
     AskAround(Position)
     /// Have the host look into the server's own resource pack at an address (`textures.theirs`).
     AskPack(String)
+    /// The host has a pack for this client by now that is made of the server's own and Refract's (`Ctx.joined_since`).
+    Joined(Joined)
     /// Have the host say when this client's pack is served (`Ctx.await_pack`).
     AwaitPack
     /// These mobs have a look in the pack the client has now (`Ctx.likenesses`).

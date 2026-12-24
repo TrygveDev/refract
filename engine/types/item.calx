@@ -1498,7 +1498,7 @@ impl Items {
                 try string(mut r, mut w)
                 _ = try varint(mut r, mut w)
                 let n = try list(mut r, mut w)
-                for _ in 0usize..n {
+                for _ in r.copy_plain_pages(mut w, n)..n {
                     try self.text(mut r, mut w)
                     if try present(mut r, mut w) {
                         try self.text(mut r, mut w)

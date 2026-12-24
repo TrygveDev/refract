@@ -182,8 +182,9 @@ const placeLent = (pair, i) => place(32 + 2 * pair + i)
 const LATER = { x: 2, y: -60, z: -3 }
 
 // One bot from join to leave. `answer` is a key of ANSWERS, or null where no offer may come. `hides` is an item whose
-// look the server's own pack changes. `theirs` says of an address whether a pack that isn't Refract's is there.
-async function visit ({ server, port, protocol, answer, hides, theirs = isOwn, username, trace, log }) {
+// look the server's own pack changes. `theirs` says of an address whether a pack that isn't Refract's is there. `later`: the offer comes when the
+// player has been there for a while.
+async function visit ({ server, port, protocol, answer, hides, theirs = isOwn, later = false, username, trace, log }) {
   const report = { answer: answer ?? 'none expected', problems: [], parseErrors: [], handlerErrors: [], offers: 0 }
   const client = new MineflayerDriver({ port, protocol, username, trace, report, log })
   const started = Date.now()
@@ -214,6 +215,7 @@ async function visit ({ server, port, protocol, answer, hides, theirs = isOwn, u
         report.pack = { url: offer.url, status: response.status, bytes: bytes.length, sha1 }
         if (response.status !== 200 || sha1 !== offer.hash) report.problems.push(`the pack at ${offer.url} is not the one offered`)
       })
+      report.answered = true
     } catch (e) {
       report.problems.push(`answering the offer: ${e.message}`)
     }
@@ -222,6 +224,11 @@ async function visit ({ server, port, protocol, answer, hides, theirs = isOwn, u
     await joined
     times.spawn = Date.now() - started
     report.times = times
+    if (later) {
+      if (!await until(() => report.answered, READY_WITHIN)) report.problems.push('no pack came while they played')
+      // What they have is sent once more.
+      await sleep(1500)
+    }
     if (report.offers !== (answer ? 1 : 0)) report.problems.push(`${report.offers} offers of Refract's, expected ${answer ? 'one' : 'none'}`)
     await sleep(500)
     report.blocks = Object.fromEntries(SCENE.map(([block], i) => [block, shown(client, place(i))]))
@@ -929,8 +936,8 @@ export async function runTextures ({ protocol, task, plugin, packPlugin, calcite
         await shared.setBlock(p, block)
       }
       for (const [pair, ids] of lentOn(protocol).entries()) for (const [i, id] of ids.entries()) await shared.setBlock(placeLent(pair, i), stateText(id))
-      const visits = await run((answer, n, theirs) => visit({
-        server: viewOf(`Refract${answer ?? name}${n ?? ''}`), port: ports.backend, protocol, answer, hides: options.hides, theirs,
+      const visits = await run((answer, n, theirs, later) => visit({
+        server: viewOf(`Refract${answer ?? name}${n ?? ''}`), port: ports.backend, protocol, answer, hides: options.hides, theirs, later,
         username: `Refract${answer ?? name}${n ?? ''}`, trace: path.join(logDir, `${name}-${answer ?? 'none'}.txt`), log
       }), backend)
       await shared.setBlock(LATER, SCENE[10][0])
@@ -1004,7 +1011,7 @@ export async function runTextures ({ protocol, task, plugin, packPlugin, calcite
 
   // A plugin's files, which Calcite makes a pack of. A game that holds several packs gets it on top of Refract's, up to 1.21.8 as a copy it can
   // read, which the second player is the first to get. One that holds only one gets it
-  // alone at first, and one of both from the second player on. Returns how many players that takes.
+  // alone at first, one of both in its place as soon as that is made, and from the second player on that at once. Returns how many players that takes.
   async function withPlugin () {
     const { items, blocks, plain } = inCommon()
     const bundle = withFiles(packPlugin, ownFiles(gameVersionOf(protocol), { items, blocks }), path.join(logDir, 'pack.calcite'))
@@ -1051,14 +1058,14 @@ export async function runTextures ({ protocol, task, plugin, packPlugin, calcite
         return visits.length + 1
       }
       const visits = await withServer('plugin', options, async (go, backend) => {
-        const first = await go(null, 1, () => true)
-        at = first.report.at
+        // The address of the plugin's is the first there is.
+        const first = await go('yes', 1, url => { at ||= url; return url === at }, true)
         if (!await until(() => backend.proc.lines.some(l => JOINED.test(l)), 30000)) first.report.problems.push('no pack of both was made')
         const all = [first]
         for (const answer of ['yes', 'no', 'failed']) all.push(await go(answer, '', url => url === at))
         return all
       })
-      for (const [i, [own, dressed]] of [[1, false], [0, true], [0, false], [1, false]].entries()) check(visits[i], own, dressed)
+      for (const [i, [own, dressed]] of [[1, true], [0, true], [0, false], [1, false]].entries()) check(visits[i], own, dressed)
       // It is there for the first player after a restart.
       await removeDir(path.join(dir, 'world'))
       const [again] = await withServer('plugin-again', { ...options, plugin: undefined, beside: undefined }, async go => { await sleep(3000); return [await go('yes', '', url => url === at)] })
@@ -1069,8 +1076,8 @@ export async function runTextures ({ protocol, task, plugin, packPlugin, calcite
     }
   }
 
-  // These games hold only one pack. The first player gets the server's own as it is, and Refract makes one of both
-  // for the next. Returns how many players that takes.
+  // These games hold only one pack. The first player gets the server's own as it is, and the one Refract makes of both while they play. The next has
+  // that at once. Returns how many players that takes.
   async function withJoined () {
     const { items, blocks, plain } = inCommon()
     const theirs = ownPack(gameVersionOf(protocol), { items, blocks })
@@ -1084,7 +1091,7 @@ export async function runTextures ({ protocol, task, plugin, packPlugin, calcite
     }
     try {
       const [first, yes, no, failed] = await withServer('joined', options, async (go, backend) => {
-        const visits = [await go(null, 1)]
+        const visits = [await go('yes', 1, undefined, true)]
         if (!await until(() => backend.proc.lines.some(l => JOINED.test(l)), READY_WITHIN)) visits[0].report.problems.push('no pack of both was made')
         for (const answer of ['yes', 'no', 'failed']) visits.push(await go(answer))
         const { url } = visits[1].report.pack ?? {}
@@ -1095,7 +1102,7 @@ export async function runTextures ({ protocol, task, plugin, packPlugin, calcite
         }
         return visits
       })
-      check(first, 1, false)
+      check(first, 1, true)
       check(yes, 0, true)
       check(no, 0, false)
       // A game that couldn't fetch it is given the server's own after all.

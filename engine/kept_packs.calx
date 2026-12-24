@@ -144,11 +144,11 @@ pub struct Packs {
     has: List<Pack> = []
     // Offered, and not answered to the end yet.
     asked: List<Pack> = []
-    // The server's own that it offered last, until the client is offered that or what it became. Behind a Velocity that is
-    // some packets later.
+    // The server's own that it offered last. The client is offered that or what it became, behind a Velocity some packets later, and may
+    // get what it became in the place of it.
     theirs: Own? = none
-    // The SHA-1s of the host's packs of both that have the newer sounds in them.
-    with_sounds: List<String> = []
+    // The host's packs of both.
+    both: List<Joined> = []
     // Two were offered at once to a client whose answers don't say which they are about.
     unsure: bool = false
     changed: bool = false
@@ -166,7 +166,7 @@ impl Packs {
 
     /// Hears which packs of both there are for the client.
     pub fn there_are(mut self, all: List<Joined>) {
-        self.with_sounds = all.filter(|j| j.sounds).map(|j| j.sha1.copy())
+        self.both = all.copy()
     }
 
     /// The packs of both that the client has from before the restart and that would be made the same way today.
@@ -189,10 +189,13 @@ impl Packs {
         }
         let ok(read) = offered(packets.several(), body) else return none
         var pack = read
-        if let own_pack = self.theirs.take() {
-            var from = own_pack
-            from.sounds = self.with_sounds.contains(pack.sha1)
-            if from.sha1 != pack.sha1 { pack.of = some(from) }
+        if let own_pack = self.theirs {
+            let made = self.both.filter(|j| j.sha1 == pack.sha1 and j.mark == own_pack.mark)
+            if not made.is_empty() {
+                var from = own_pack.copy()
+                from.sounds = made.any(|j| j.sounds)
+                pack.of = some(from)
+            }
         }
         if let at = self.has.position(|p| p.before and p.id == pack.id and p.sha1 == pack.sha1) {
             self.has[at].before = false
@@ -418,6 +421,7 @@ fn a_pack_made_of_the_servers_own_says_so_after_a_restart() {
     // Which of the server's packets, and whether the client gets the one with both.
     for (id, sha1, made) in [(4, "ab", true), (4, "cd", false), (3, "ab", false)] {
         var p = Packs {}
+        p.there_are([Joined { mark: mark_of("http://a/"), url: "http://a/", sha1: "ab" }])
         p.comes(packets, true, false, id, theirs)
         // Other packets may come before the client is asked.
         p.comes(packets, true, false, 9, [])
