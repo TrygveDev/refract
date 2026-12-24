@@ -16,8 +16,7 @@ test('every protocol is counted, and the two that nothing is translated to have 
     for (const n of [...Object.values(looks), ...Object.values(use)]) assert.equal(n.count, n.of)
   }
   for (const [id, n] of numbers) {
-    if (id < 778) for (const what of ['blocks', 'mobs']) assert.ok(n[what].count < n[what].of, `${what} on ${id}`)
-    assert.equal(n.sounds === null, id === 47, `sounds on ${id}`)
+    if (id < 778) for (const what of ['blocks', 'mobs', 'sounds']) assert.ok(n[what].count < n[what].of, `${what} on ${id}`)
   }
 })
 
@@ -81,9 +80,8 @@ test('a family has the numbers of its lowest version, and passes only when every
   const row = name => rows.find(r => r.name === name)
   for (const r of rows) {
     assert.ok(r.plays)
-    for (const what of ['blocks', 'items', 'mobs']) for (const id of r.ids) assert.ok(percent(r[what]) <= percent(numbers.get(id)[what]), `${what} on ${id}`)
+    for (const what of ['blocks', 'items', 'mobs', 'sounds']) for (const id of r.ids) assert.ok(percent(r[what]) <= percent(numbers.get(id)[what]), `${what} on ${id}`)
   }
-  assert.equal(row('1.8 to 1.8.9').sounds, null)
   assert.equal(row('26.4 to 26.4.1').use.count, row('26.4 to 26.4.1').use.of)
   const line = name => shortTable(rows).split('\n').find(l => l.startsWith(`| ${name} |`))
   assert.match(line('26.4 to 26.4.1'), /\| Nothing \|$/)
@@ -99,11 +97,12 @@ test('the picture has a number and a bar for every field, and says in words what
   const svg = chart(rows, 51, 52)
   assert.match(svg, /51 of 52 protocols join and play/)
   assert.match(chart(rows, 52, 52), /Every version from 1\.8 to 26\.4\.1 joins and plays/)
-  assert.equal(svg.match(/<title>\d+ %<\/title>/g).length, rows.length * 5 - 1)
-  assert.equal(svg.match(/<title>\?<\/title>/g).length, 1) // the sounds of 1.8
+  assert.equal(svg.match(/<title>\d+ %<\/title>/g).length, rows.length * 5)
   const said = svg.match(/<desc id="description">([^<]+)</)[1]
   for (const { name } of rows) assert.ok(said.includes(`${name}: blocks `), name)
-  assert.match(said, /1\.8 to 1\.8\.9: .*sounds not counted, use \d+ %/)
+  const uncounted = chart(rows.map((r, i) => i ? r : { ...r, sounds: null }), 51, 52)
+  assert.equal(uncounted.match(/<title>\?<\/title>/g).length, 1)
+  assert.match(uncounted, /sounds not counted, use \d+ %/)
   // Nothing is drawn past the right edge.
   for (const [, x, w] of svg.matchAll(/d="M([\d.]+) [\d.]+h([\d.]+)v/g)) assert.ok(Number(x) + Number(w) <= 880)
 })
