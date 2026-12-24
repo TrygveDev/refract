@@ -9,6 +9,7 @@
 /// of quarters. What is left is turned as nearly as the game can.
 module textures.bones
 
+import std.image.png.{Decoded}
 import std.java.math.{acos, asin, atan2, cos, sin}
 import textures.cutout.{SIDES, list}
 import textures.picture.{Seen}
@@ -510,14 +511,14 @@ fn a_part_can_be_left_out_and_a_name_that_is_none_is_refused() ! String {
 fn a_box_with_holes_is_seen_from_inside_too() ! String {
     let plain = String.from_utf8((try bones(a_mob(), ["right_leg"], [], "it", none))[1].1.copy())!
     // Only the back of the leg has something in its picture, so whoever looks from ahead sees that from inside.
-    var dots = List<bool>()
-    for n in 0usize..64 * 64 { dots.push(n % 64 >= 6 and n % 64 < 8) }
-    let holed = String.from_utf8((try bones(a_mob(), ["right_leg"], [], "it", some(Seen { width: 64, height: 64, dots: dots })))[1].1.copy())!
+    var dots = List<u8>()
+    for n in 0usize..64 * 64 { dots.extend([0, if n % 64 >= 6 and n % 64 < 8 { 255 } else { 0 }]) }
+    let holed = String.from_utf8((try bones(a_mob(), ["right_leg"], [], "it", some(Seen { picture: Decoded { width: 64, height: 64, channels: 2, pixels: dots } })))[1].1.copy())!
     assert(plain.contains("\"from\":[7,-1,7],\"to\":[9,8,9]") and plain.contains("\"south\":\{\"uv\":[1.5,0.5,2,2.75]"), plain)
     assert(holed.starts_with(plain[..plain.len() - 3]) and holed.split("\"from\"").len() == 3, holed)
     assert(holed.contains("\"from\":[7,-1,9],\"to\":[9,8,9],\"faces\":\{\"north\":\{\"uv\":[2,0.5,1.5,2.75]"), holed)
     // One without holes is as it was.
-    let full = Seen { width: 1, height: 1, dots: [true] }
+    let full = Seen { picture: Decoded { width: 1, height: 1, channels: 1, pixels: [0] } }
     assert(String.from_utf8((try bones(a_mob(), ["right_leg"], [], "it", some(full)))[1].1.copy())! == plain)
 }
 

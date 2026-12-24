@@ -12,30 +12,25 @@ const MOST_OF_A_MOB: u64 = 65536
 // What a game doesn't draw at all: a tenth of what can be seen.
 const UNSEEN: u8 = 25
 
-/// Where a picture can be seen.
+/// Says where a picture can be seen. Only the dots someone asks for are looked at.
 pub struct Seen {
-    pub width: usize
-    pub height: usize
-    /// Row after row, whether a dot is seen.
-    pub dots: List<bool>
+    pub picture: Decoded
 }
 
 pub fn dots_of(png: List<u8>) -> Seen ! String {
-    let p = try decode(png, MOST_OF_A_MOB)
-    var dots = List<bool>()
-    for y in 0usize..p.height { for x in 0usize..p.width { dots.push(pixel(p, x, y).3 > UNSEEN) } }
-    return Seen { width: p.width, height: p.height, dots: dots }
+    return Seen { picture: try decode(png, MOST_OF_A_MOB) }
 }
 
 impl Seen {
     /// Of the dots from (u, v) to (to_u, to_v), which are parts of the picture: whether some can be seen, and whether all can.
     pub fn within(self, u: f64, v: f64, to_u: f64, to_v: f64) -> (bool, bool) {
         var (some_are, all_are) = (false, true)
-        let (left, right) = reach(u, to_u, self.width)
-        let (top, bottom) = reach(v, to_v, self.height)
+        let (left, right) = reach(u, to_u, self.picture.width)
+        let (top, bottom) = reach(v, to_v, self.picture.height)
         for y in top..bottom {
             for x in left..right {
-                if self.dots[y * self.width + x] { some_are = true } else { all_are = false }
+                if pixel(self.picture, x, y).3 > UNSEEN { some_are = true } else { all_are = false }
+                if some_are and not all_are { return (true, false) }
             }
         }
         return (some_are, all_are)
