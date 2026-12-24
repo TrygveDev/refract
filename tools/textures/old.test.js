@@ -42,8 +42,9 @@ test('a line lends itself when all its states have a twin that looks and acts th
   const wood = { facts: facts({ class: 'SlabBlock', sound: 'wood' }) }
   assert.deepEqual(slabs(wood), [])
   assert.equal(slabs({ ...wood, block: 'petrified_oak_slab' }).length, 1)
-  // Not one that takes twice as long to dig, and none whose looks depend on the blocks beside it.
-  assert.deepEqual(slabs({ is: is({ hard: 2 }) }), [])
+  // Two slabs may take twice as long to dig, which the engine makes up for (engine/dig_speed.calx). Nothing else may, and none whose looks depend on the blocks beside it.
+  assert.equal(slabs({ is: is({ hard: 2 }) }).length, 1)
+  assert.deepEqual(slabs({ is: is({ hard: 2 }), props: { type: 'top' } }), [])
   assert.deepEqual(slabs({ placed: true }), [])
 })
 
