@@ -56,10 +56,12 @@ test('every item a game from 1.14 on lacks has a look', () => {
 
 test('from 1.9 to 1.13.2 an item is its stand-in in the hand if that one does more there than a sword', () => {
   const rests = (name, base) => restsFor({ name, base }, items)
-  // Not a block, or shown as something that isn't one.
-  for (const [name, base] of [['copper_ingot', 'iron_ingot'], ['lantern', 'glowstone_dust'], ['white_cushion', 'white_carpet'], ['blue_egg', 'egg'], ['bee_spawn_egg', 'pig_spawn_egg'], ['music_disc_pigstep', 'music_disc_cat']]) assert.equal(rests(name, base), undefined, name)
-  // Put down at once, eaten, drunk, a rest between two, what goes in a loom, and a boat.
-  for (const [name, base] of [['deepslate', 'stone'], ['lantern', 'torch'], ['sweet_berries', 'apple'], ['honey_bottle', 'potion'], ['wind_charge', 'experience_bottle'], ['blue_dye', 'lapis_lazuli'], ['creeper_banner_pattern', 'paper'], ['cherry_boat', 'oak_boat']]) assert.ok(rests(name, base), name)
+  // Not a block, or shown as something that isn't one, or one that nobody can stand on.
+  for (const [name, base] of [['copper_ingot', 'iron_ingot'], ['lantern', 'glowstone_dust'], ['white_cushion', 'white_carpet'], ['blue_egg', 'egg'], ['bee_spawn_egg', 'pig_spawn_egg'], ['music_disc_pigstep', 'music_disc_cat'], ['soul_torch', 'torch'], ['cornflower', 'blue_orchid'], ['warped_hanging_sign', 'oak_sign'], ['pitcher_pod', 'wheat_seeds']]) assert.equal(rests(name, base), undefined, name)
+  // The server does what these do, and the game shows it when it hears of it.
+  for (const [name, base] of [['blue_dye', 'lapis_lazuli'], ['creeper_banner_pattern', 'paper'], ['cherry_boat', 'oak_boat'], ['salmon_bucket', 'water_bucket'], ['shulker_box', 'trapped_chest']]) assert.equal(rests(name, base), undefined, name)
+  // There at once, eaten, drunk, and a rest between two.
+  for (const [name, base] of [['deepslate', 'stone'], ['lantern', 'torch'], ['cherry_door', 'birch_door'], ['sweet_berries', 'apple'], ['suspicious_stew', 'mushroom_stew'], ['honey_bottle', 'potion'], ['wind_charge', 'experience_bottle']]) assert.ok(rests(name, base), name)
   // The game shows more of these than a picture. A box is just a block before there were any.
   assert.deepEqual([['jungle_pyramid_map', 'filled_map'], ['shulker_box', 'purple_shulker_box'], ['shulker_box', 'trapped_chest'], ['deepslate', 'stone']].map(([name, base]) => staysFor({ name, base })), ['map', 'box', undefined, undefined])
 })

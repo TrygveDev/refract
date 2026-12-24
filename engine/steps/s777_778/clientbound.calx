@@ -793,7 +793,7 @@ fn stack_in(ctx: mut Ctx<Store>, window: i32, slot: i32) ! Error {
         return
     }
     let start = ctx.r.mark()
-    try ctx.store.down.slot(mut ctx.r, mut ctx.w, true, ctx.store.hand.uses(window, slot))
+    try ctx.store.down.slot(mut ctx.r, mut ctx.w, true, ctx.store.hand.uses(window, slot), ctx.store.hand.chooses(window, slot))
     if ctx.store.hand.follows(window, slot) {
         var stack = Writer.new()
         ctx.r.copy_since(start, mut stack)

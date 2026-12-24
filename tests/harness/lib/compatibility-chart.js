@@ -68,6 +68,6 @@ export function chart (rows, passed, all) {
     x += 30 + textWidth(label, 1.5) + 18
   })
   svg.push(text('Red means it looks or sounds different, not broken.', EDGE, bottom + 76, 1.5, white))
-  svg.push(text('With the texture pack on. ? means not counted.', EDGE, bottom + 108, 1.25, ice))
+  svg.push(text('With the texture pack on.', EDGE, bottom + 108, 1.25, ice))
   return svg.join('\n') + '\n</svg>\n'
 }

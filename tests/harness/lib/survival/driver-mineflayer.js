@@ -431,7 +431,7 @@ export class MineflayerDriver {
     const sequence = this.protocol >= 759 ? this.sequence() : 0
     if (!pos) {
       if (this.protocol >= 755 && this.protocol <= 766) this.write('position_look', { ...place })
-      return this.write('use_item', { hand, sequence, rotation: { x: 0, y: 0 } })
+      return this.write('use_item', { hand, sequence, rotation: { x: place?.yaw ?? 0, y: place?.pitch ?? 0 } })
     }
     const [side, top] = this.protocol < 315 ? [8, 16] : [0.5, 1]
     this.write('block_place', {

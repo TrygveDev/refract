@@ -211,8 +211,8 @@ and those of cherry wood. No number stands for such a sound, but the client play
 
 `/playsound`, a plugin's sound and every `stopsound` go by name. The pipeline gives those the client's own name too, from
 `engine/mappings/sounds.calx`; a name from a resource pack stays as it is. 1.8 calls its sounds something else altogether, and
-its step has them by hand (`engine/steps/s047_107/sounds.calx`). Where 1.8 has the recordings a sound of 26.4.1 plays, that table names them:
-compared on 23 December 2026 by the names of the files in both games' `sounds.json`, because the files were saved again in between.
+its step has them by hand (`engine/steps/s047_107/sounds.calx`). Which of its 246 sounds play the recordings of which newer one is in
+`tools/registries/sounds-1.8.txt`, which `recordings.mjs` writes too, and `sounds.js` fails when the step says another name for one of those.
 
 [SOUNDS](../SOUNDS.md) has every sound on every version.
 
