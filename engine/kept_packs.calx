@@ -35,6 +35,7 @@ const SAYS_WHICH: i32 = 110
 const LOADED: i32 = 0
 const ACCEPTED: i32 = 3
 const DOWNLOADED: i32 = 4
+const DISCARDED: i32 = 7
 
 /// The first byte of what goes over a restart. Another one is from a Refract with another format.
 const FORMAT: u8 = 81
@@ -214,6 +215,8 @@ impl Packs {
     pub fn answered(mut self, packets: PackPackets, body: List<u8>) {
         let ok((id, action)) = answer_in(packets, body) else return
         if action == ACCEPTED or action == DOWNLOADED { return }
+        // One that made room for another with the same name, which is the last of those that were asked about.
+        if action == DISCARDED and self.asked.filter(|p| p.id == id).len() < 2usize { return }
         let at = self.asked.position(|p| p.id == id) else return
         let pack = self.asked.remove(at)
         if action != LOADED or self.unsure or pack.sha1.is_empty() or self.has.len() >= MOST { return }
