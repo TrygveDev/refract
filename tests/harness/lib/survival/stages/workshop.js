@@ -1,5 +1,5 @@
 import { at } from '../context.js'
-import { act, holdings, openBlock, shownMenu } from '../containers.js'
+import { Choices, act, holdings, openBlock, shownMenu } from '../containers.js'
 import { describe } from '../items.js'
 
 // Blocks whose window many clients lack. `slots` go in, `result` comes out of slot `out`, after
@@ -7,7 +7,7 @@ import { describe } from '../items.js'
 // own window can do it; older ones may get a stand-in or none, and lose nothing.
 const KINDS = [
   { what: 'grindstone', menu: 'grindstone', block: 'grindstone[face=floor]', slots: [['iron_sword[enchantments={sharpness:2}]', 1]], out: 2, result: 'iron_sword', min: 47 },
-  { what: 'loom', menu: 'loom', block: 'loom', slots: [['white_banner', 1], ['red_dye', 1]], button: 1, out: 3, result: 'white_banner', min: 47 },
+  { what: 'loom', menu: 'loom', block: 'loom', slots: [['white_banner', 1], ['red_dye', 1]], button: 20, out: 3, result: 'white_banner', min: 47 },
   { what: 'loom with a pattern', menu: 'loom', block: 'loom', slots: [['yellow_banner', 1], ['blue_dye', 1], ['creeper_banner_pattern', 1]], button: 0, out: 3, result: 'yellow_banner', min: 47 },
   { what: 'cartography table', menu: 'cartography_table', block: 'cartography_table', slots: ['filled_map', 'paper'], out: 2, result: 'filled_map', min: 47 }
 ]
@@ -38,14 +38,13 @@ export default {
       if (screen) {
         const click = (slot, b = 0, mode = 0) => client.clickAs(slot, b, mode, screen)
         const step = (does, fn) => act(ctx, `${what}, ${does}`, screen, [], fn, { exact: false })
-        await step('put the items in', () => slots.forEach((_s, n) => { click(screen.at(36 + n)); click(n) }))
+        await step('put the items in', () => slots.forEach((_s, n) => { click(screen.at(36 + n)); click(screen.layout.of(n)) }))
+        const result = screen.layout.of(out)
         // Before 1.14 the loom's patterns are banners in a chest, and a click on one chooses it.
-        const chest = screen.kind === 'generic_9x6'
-        const result = chest ? 8 : out
-        if (chest) {
-          const choice = await ctx.until(() => screen.read(9 + button), 1500)
+        if (screen.layout.choices) {
+          let choice
+          await step('choose a pattern', async () => { choice = await new Choices(ctx, screen).press(button) })
           if (!choice) ctx.problem(`${what}: no pattern to choose shows`)
-          await step('choose a pattern', () => click(9 + button))
           if (client.cursor()) ctx.problem(`${what}: the pattern stays on the cursor`)
           const looks = raw => JSON.stringify(raw?.nbtData ?? null)
           if (!await ctx.until(() => looks(screen.read(result)) === looks(choice), 1500)) ctx.problem(`${what}: chose ${looks(choice)}, and the result is ${looks(screen.read(result))}`)
@@ -80,15 +79,15 @@ export default {
     let screen = await openBlock(ctx, pos, 'crafter', 'crafter_3x3')
     ctx.touched.clear()
     if (screen) {
-      // An older game has a crafting table's window, where what is made comes first.
-      const [from, made] = screen.kind === 'crafter_3x3' ? [0, 45] : [1, 0]
-      const all = [{ pos, slots: 9, from }]
+      const { of } = screen.layout
+      const made = of(9)
+      const all = [{ pos, slots: 9, of }]
       const preview = async (want, when) => {
         if (!await ctx.until(() => want.test(ctx.shownRaw(screen.read(made))), 1500)) ctx.problem(`crafter, ${when}: the preview shows ${ctx.shownRaw(screen.read(made))}, not ${want.source}`)
       }
       await act(ctx, 'crafter, put in planks', screen, all, () => {
         client.clickAs(screen.at(36), 0, 0, screen)
-        for (const n of [1, 4]) client.clickAs(from + n, 1, 0, screen)
+        for (const n of [1, 4]) client.clickAs(of(n), 1, 0, screen)
         client.clickAs(screen.at(36), 0, 0, screen)
       }, { exact: false })
       await preview(/4 stick/, 'two planks')
@@ -105,16 +104,16 @@ export default {
         client.write('set_slot_state', { slot_id: 8, window_id: screen.id, state: false })
         if (!await ctx.until(() => screen.props.get(8) === 1, 1500)) ctx.problem(`crafter: slot 8 switched off shows as ${screen.props.get(8)}`)
       } else {
-        // A stand-in has the same clicks: an empty slot goes off, shown by a pane, and on again.
-        const parts = [{ pos, slots: 8, from }]
-        const last = from + 8
+        // A stand-in has the same clicks: an empty slot goes off, shown by a pane or its picture, and on again.
+        const parts = [{ pos, slots: 8, of }]
+        const last = of(8)
         const click = (slot, b = 0, mode = 0) => client.clickAs(slot, b, mode, screen)
         const off = async (want, when) => {
           const got = (await ctx.until(async () => {
             const list = (await server.blockData(pos, 'disabled_slots') ?? []).map(Number).join()
             return list === want && { list }
           }, 1500))?.list ?? (await server.blockData(pos, 'disabled_slots') ?? []).map(Number).join()
-          const pane = /glass_pane/.test(ctx.shownRaw(screen.read(last)))
+          const pane = /glass_pane|knowledge_book|chainmail_helmet/.test(ctx.shownRaw(screen.read(last)))
           if (got !== want) ctx.problem(`crafter, ${when}: the server has the slots "${got}" off, not "${want}"`)
           if (pane !== (want === '8')) ctx.problem(`crafter, ${when}: slot 8 shows ${ctx.shownRaw(screen.read(last))}`)
           await preview(/4 stick/, when)
@@ -136,7 +135,7 @@ export default {
       // Up to 1.13.2 a game takes a shift click in a crafting table's window for one within the player's own slots.
       const had = JSON.stringify(await holdings(ctx, [pos]))
       await act(ctx, 'crafter, shift click the planks in', screen, all, () => client.clickAs(screen.at(36), 0, 1, screen), { exact: false })
-      await act(ctx, 'crafter, shift click some back out', screen, all, () => client.clickAs(from + 1, 0, 1, screen), { exact: false })
+      await act(ctx, 'crafter, shift click some back out', screen, all, () => client.clickAs(of(1), 0, 1, screen), { exact: false })
       const has = JSON.stringify(await holdings(ctx, [pos]))
       if (has !== had) ctx.problem(`crafter, shift clicks: had ${had}, has ${has}`)
       client.closeWindow()
