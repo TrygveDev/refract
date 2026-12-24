@@ -1019,7 +1019,7 @@ fn pretend_for(protocols: List<i32>, more: usize, about: str = OLD_ABOUT) -> Pre
     let text = String.from_utf8(big)!
     // A file has 30 bytes and its name before it, so the second one ends 50 bytes before the border.
     var w = Zipping.new()
-    for (path, file) in [("a.txt", text[..PIECE - 35]), ("b.txt", text[..PIECE - 85]), ("pack.mcmeta", String(about)), ("assets/minecraft/blockstates/oak_sapling.json", String("own")), ("c.txt", text[..9000])] {
+    for (path, file) in [("a.txt", text[..PIECE - 35]), ("b.txt", text[..PIECE - 85]), ("pack.mcmeta", String(about)), ("assets/minecraft/blockstates/birch_sapling.json", String("own")), ("c.txt", text[..9000])] {
         w.add(String(path), file.to_bytes(), level: 0)
     }
     for i in 0usize..more { w.add("assets/shop/models/item/weapon_{i}.json", "own".to_bytes(), level: 0) }

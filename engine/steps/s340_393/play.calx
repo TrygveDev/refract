@@ -4,7 +4,7 @@ module steps.s340_393.play
 import step.{Ctx, Handler}
 import steps.s340_393.chunk.{effect_state, state}
 import steps.s340_393.counted.{Counted}
-import steps.s340_393.falls.{Falls}
+import steps.s340_393.falls.{Carried, Falls}
 import steps.s340_393.sidebar.{Board}
 import steps.s340_393.store.{Fish, Store}
 import types.sound.{numbered}
@@ -25,6 +25,7 @@ impl Handler<Store> for Join {
         ctx.store.lift.clear()
         // The server tells a new player of the effects it has.
         ctx.store.falls = Falls {}
+        ctx.store.lift.carried = Carried {}
         ctx.store.has.clear()
         ctx.store.board = Board.new()
         ctx.store.counted = Counted.new()
@@ -44,6 +45,7 @@ impl Handler<Store> for Respawn {
         ctx.store.lift.clear()
         // The server tells a new player of the effects it has.
         ctx.store.falls = Falls {}
+        ctx.store.lift.carried = Carried {}
         ctx.store.has.clear()
         ctx.pass()
     }
