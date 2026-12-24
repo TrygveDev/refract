@@ -1,12 +1,11 @@
 // Slow Falling. A game that knows the effect works out by itself how it falls with it, and one from 1.9 to 1.12.2 is given a Levitation below zero
 // that does the same (`engine/steps/s340_393/falls.calx`). A bot's game does neither, so this looks at what it is told. `falls.json` has Mojang's own games fall.
 import { HOME } from '../context.js'
-import { line, listen, through } from '../player.js'
+import { line, listen, registry, through } from '../player.js'
 
-/** The first protocols with Levitation and with Slow Falling, and the numbers they have. */
+/** The first protocols with Levitation and with Slow Falling. */
 const LEVITATION = 107
 const SLOW_FALLING = 393
-const NUMBERS = { levitation: 25, slow: 28 }
 const HIGH = 12
 
 export default {
@@ -14,6 +13,8 @@ export default {
   timeoutMs: 45000,
   async run (ctx) {
     const { server, client, protocol, username: me } = ctx
+    const number = name => registry(client, 'effects').find(e => e.name === name)?.id
+    const [levitation, slowFalling] = ['Levitation', 'SlowFalling'].map(number)
     // Its effects by number, with the levels as they came. A level is a signed byte, and counts from 0.
     const levels = new Map()
     const quiet = listen(client, (name, p) => {
@@ -22,12 +23,12 @@ export default {
       if (name === 'remove_entity_effect') levels.set(p.effectId, [...levels.get(p.effectId) ?? [], 0])
     })
     const older = protocol >= LEVITATION && protocol < SLOW_FALLING
-    const told = () => levels.get(NUMBERS.levitation) ?? []
+    const told = () => levels.get(levitation) ?? []
     // Up into the air, and six blocks down. Gives what was said of Levitation on the way.
     const fall = async () => {
       await server.order(`tp ${me} ${HOME.x + 0.5} ${HOME.y + HIGH} ${HOME.z + 0.5} 0 0`)
       await ctx.idle(200)
-      levels.delete(NUMBERS.levitation)
+      levels.delete(levitation)
       await through(ctx, line(client.position(), { x: 0, y: -0.2, z: 0 }, 30))
       return told()
     }
@@ -37,7 +38,7 @@ export default {
       if (seen.without.length) ctx.problem(`a player without the effect gets Levitation ${seen.without}`)
       await server.order(`effect give ${me} minecraft:slow_falling 30 0`)
       await ctx.idle(300)
-      if (protocol >= SLOW_FALLING && !levels.get(NUMBERS.slow)?.length) ctx.problem('the client never hears of its Slow Falling')
+      if (protocol >= SLOW_FALLING && !levels.get(slowFalling)?.length) ctx.problem('the client never hears of its Slow Falling')
       seen.slow = await fall()
       if (!older && seen.slow.length) ctx.problem(`a game that needs none gets Levitation ${seen.slow}`)
       if (older) {
@@ -51,7 +52,7 @@ export default {
       }
       // The server's own goes before it.
       if (protocol >= LEVITATION) {
-        levels.delete(NUMBERS.levitation)
+        levels.delete(levitation)
         await server.order(`effect give ${me} minecraft:levitation 30 2`)
         await ctx.until(() => told().length, 1000)
         await through(ctx, line(client.position(), { x: 0, y: 0.1, z: 0 }, 20))
