@@ -56,10 +56,12 @@ jobs:
         run: |
           mapfile -t programs < <(git log -1 --format=%b | sed '/^$/d')
           node tests/harness/bin/made.js "${programs[@]}" --bundle "$RUNNER_TEMP/made.bundle"
+      # Also when a program failed: what the others made is worth minutes.
       - uses: actions/upload-artifact@v4
+        if: ${{ !cancelled() }}
         with:
           name: made
           path: ${{ runner.temp }}/made.bundle
           compression-level: 0
           retention-days: 1
-          if-no-files-found: error
+          if-no-files-found: warn

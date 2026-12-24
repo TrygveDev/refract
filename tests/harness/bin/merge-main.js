@@ -8,7 +8,7 @@ import { cli, run } from '../lib/cli.js'
 import { newestFirst, withTableOf } from '../lib/compatibility-page.js'
 import { FROM_ELSEWHERE, isHeavy, MAKERS, makerOf, stale } from '../lib/made.js'
 import { makeOnGithub } from '../lib/made-on-github.js'
-import { makeHere } from '../lib/making.js'
+import { makeHere, note, stillToMake } from '../lib/making.js'
 import { settle } from '../lib/merging.js'
 import { repoRoot } from '../lib/paths.js'
 import { changedFiles, graph, readSources } from '../lib/reach.js'
@@ -77,11 +77,12 @@ run(async () => {
   const anew = stale({ ours, theirs, open: fs.existsSync(kept) ? JSON.parse(fs.readFileSync(kept, 'utf8')) : [], users: graph(readSources(root)) })
   // Without this `git merge --abort` refuses to take back what is made now, and GitHub gets what is in the index.
   git('add', '-u')
-  const away = values.github && anew.some(isHeavy)
-  const well = away ? await makeOnGithub(root, anew, ['HEAD', 'MERGE_HEAD'].map(says)) : await makeHere(root, anew)
+  const todo = stillToMake(root, anew)
+  const failed = values.github && todo.some(isHeavy) ? await makeOnGithub(root, todo, ['HEAD', 'MERGE_HEAD'].map(says)) : await makeHere(root, todo)
   git('add', '-u')
-  if (!well) {
-    console.log('\nMend that, and run this again (git merge --abort takes all of it back).')
+  note(root, anew, failed)
+  if (failed.length) {
+    console.log(`\nNot made: ${failed.join(', ')}. Mend that, and run this again: it only makes what is left (git merge --abort takes all of it back).`)
     return 1
   }
   git('commit', '-q', '--no-edit')
