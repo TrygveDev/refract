@@ -174,6 +174,8 @@ const LIKE_A_SHOOTER: u8 = 6
 const LIKE_AN_ALLAY: u8 = 7
 /// This one carries things, which its stand-in doesn't show: a copper golem.
 const LIKE_A_CARRIER: u8 = 8
+/// This one has a thing in its mouth.
+const LIKE_A_FOX: u8 = 9
 /// And how they are held now (`Said.arms`). Only these swing.
 const SWINGING: u8 = 0
 /// With a bow, to where the mob looks (`HumanoidModel.ArmPose.BOW_AND_ARROW`).
@@ -190,6 +192,8 @@ const STRIKING: u8 = 6
 const ADMIRING: u8 = 7
 /// Both hold what is carried (`CopperGolemModel.poseHeldItemArmsIfStill`).
 const CARRYING: u8 = 8
+/// It is no arm that holds something, but the head.
+const BITING: u8 = 9
 /// How far up an allay holds what it has (`AllayModel.setupAnim`, while it is in one place), and where: from its feet to the left, up and ahead, for an item seven tenths as
 /// large as in a hand (`AllayModel.translateToHand`). It is a pixel higher here, or the stand that holds it would be too deep in the ground for any light when the allay is on that.
 const OFFERED: f64 = -PI / 3.0
@@ -200,6 +204,9 @@ const IN_HAND: Vec = Vec { x: 0.0625, y: -0.625, z: 0.125 }
 const IN_A_BABYS: Vec = Vec { x: 0.0, y: -0.28125, z: 0.0625 }
 /// How far back a golem has it (`CopperGolemModel.translateToHand`), with its hand turned by a quarter to the inside.
 const CARRIED: f64 = -0.125
+/// Where a fox has it in its mouth, from where its head is joined, with the hand turned to the fox (`FoxHeldItemLayer`). A game shows it there as it does on the ground, which is a
+/// tenth smaller and a little lower than in a hand (`item/generated`), so its middle is where the two are the same.
+const BITTEN: Vec = Vec { x: -0.06, y: -0.3325, z: -0.5625 }
 /// How much higher the goggles of a harness are while nobody rides, in blocks, and how far they are turned back (`HappyGhastHarnessModel.setupAnim`).
 const GOGGLES_UP: f64 = 1.25
 const GOGGLES_BACK: f64 = -PI / 4.0
@@ -880,7 +887,7 @@ impl Likenesses {
     // Whether armor stands hold what the mob does, or a display shows it. Everywhere else its stand-in does, which has it nearly where the mob would.
     fn holds(self, b: Body) -> bool {
         if self.is_like(b, LIKE_A_CARRIER) { return true }
-        return self.client < DISPLAYS and (self.is_like(b, LIKE_A_PIGLIN) or self.is_like(b, LIKE_A_SHOOTER) or self.is_like(b, LIKE_AN_ALLAY))
+        return self.client < DISPLAYS and (self.is_like(b, LIKE_A_PIGLIN) or self.is_like(b, LIKE_A_SHOOTER) or self.is_like(b, LIKE_AN_ALLAY) or (self.is_like(b, LIKE_A_FOX) and not b.baby))
     }
 
     // The hands there are stands for. One comes with the mob, as the server says what is in its hand only after that, and one that came later would have the mob shown anew.
@@ -1523,6 +1530,7 @@ impl Likenesses {
             LIKE_A_SHOOTER => if item_of(b.held_in[0]) == CROSSBOW { SHOOTING } else { SWINGING },
             LIKE_A_PIGLIN => if not b.held_in[1].is_empty() { ADMIRING } else if not b.attacks or b.held_in[0].is_empty() { SWINGING } else if item_of(b.held_in[0]) == CROSSBOW { SHOOTING } else { STRIKING },
             LIKE_A_CARRIER => if b.held_in[0].is_empty() { SWINGING } else { CARRYING },
+            LIKE_A_FOX => BITING,
             _ => SWINGING,
         }
     }
@@ -1674,21 +1682,25 @@ fn item_of(it: List<u8>) -> i32 {
 fn in_hand(arm: ([f64; 4], Vec)?, whole: [f64; 4], arms: u8, baby: bool, k: usize) -> ([f64; 4], Vec, Vec) {
     let out = if k == 0 { -1.0 } else { 1.0 }
     let (as_held, from) = arm else return (after(whole, around(0, OFFERED)), turned(whole, OFFERED_AT), Vec { x: out * IN_HAND.x * OFFERED_BY, y: IN_HAND.y * OFFERED_BY, z: IN_HAND.z * OFFERED_BY })
+    if arms == BITING { return (after(as_held, around(1, PI)), from, BITTEN) }
     if arms == CARRYING { return (after(as_held, around(1, -out * PI / 2.0)), from, Vec { x: out * IN_HAND.x, y: IN_HAND.y, z: IN_HAND.z + CARRIED }) }
     let there = if baby { IN_A_BABYS } else { IN_HAND }
     return (as_held, from, Vec { x: out * there.x, y: there.y, z: there.z })
 }
 
+// Whether that part has what is in the right hand of a mob that has its arms that way. A fox has it in its mouth.
+fn is_right_hand(role: Role, arms: u8) -> bool { return role == (if arms == BITING { Role.Looks } else { Role.OtherArm }) }
+
 // How the parts of a mob at `at` that holds itself as `s` are turned, and where they are. The whole mob is turned by `whole`. What it holds comes behind them, and the last is its name, if it has one.
 fn stood(m: Likeness, b: Body, at: Vec, whole: [f64; 4], s: Stance) -> (List<[f64; 4]>, List<Vec>) {
     var (turns, places) = (List<[f64; 4]>(), List<Vec>())
     let look = b.look else return (turns, places)
-    // The right arm and the left one.
+    // What holds the thing in its right hand, and the left arm.
     var arms: [([f64; 4], Vec)?; 2] = [none, none]
     for (l, fit) in m.layers(b) {
         let poses = held(m.sheets[l.shape], whole, s, fit ?? Fit {})
         for (i, bone) in m.sheets[l.shape].bones.enumerate() {
-            if bone.role == Role.OtherArm { arms[0] = some(poses[i]) }
+            if is_right_hand(bone.role, s.arms) { arms[0] = some(poses[i]) }
             if bone.role == Role.Arm { arms[1] = some(poses[i]) }
             if bone.is_empty() { continue }
             turns.push(poses[i].0)

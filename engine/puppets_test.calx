@@ -483,10 +483,29 @@ fn carried_by_stand(client: i32) -> [f64; 3] ! Error {
     }
     let its = g.stands()
     assert(its.len() == 4 and its[3].holds == [SWORD, 0] and g.things[GOLEM].holds == [0, 0], "{client}")
-    // Up and to the left are the other way around for a stand's arm.
-    let (turn, from) = (its[3].arms[0].map(|a| a * PI / 180.0), shoulder(its[3], false))
-    let at = turned(after(around(2, -turn[2]), after(around(1, -turn[1]), around(0, turn[0]))), Vec { x: -0.0625, y: -0.625, z: 0.125 })
-    return [from[0] + at.x, from[1] + at.y - 64.0, from[2] + at.z]
+    let at = from_shoulder(its[3], Vec { x: -0.0625, y: -0.625, z: 0.125 })
+    return [at[0], at[1] - 64.0, at[2]]
+}
+
+// Where `there` from its right shoulder is, turned as that arm is. Up and to the left are the other way around for a stand's arm.
+fn from_shoulder(s: Thing, there: Vec) -> [f64; 3] {
+    let (turn, from) = (s.arms[0].map(|a| a * PI / 180.0), shoulder(s, false))
+    let at = turned(after(around(2, -turn[2]), after(around(1, -turn[1]), around(0, turn[0]))), there)
+    return [from[0] + at.x, from[1] + at.y, from[2] + at.z]
+}
+
+@test
+fn a_fox_has_a_thing_in_its_mouth() ! Error {
+    for client in [107, 340, 404] {
+        let (_, g) = try an_armed(client, "fox", GOLD, 0)
+        let its = g.stands()
+        assert(its.len() == 4 and not its[3].small and its[3].holds == [GOLD, 0], "{client}")
+        // A game has the middle of an item three pixels up in a hand and one ahead. In a mouth it is a quarter below where the head is joined, and lies flat.
+        let middle = from_shoulder(its[3], Vec { x: -0.0625, y: -0.5625, z: 0.3125 })
+        assert(is_at(middle, [0.06, 65.5 - 0.27, 0.375], 0.001), "{client} {middle}")
+        let up = from_shoulder(its[3], Vec { x: -0.0625, y: 0.4375, z: 0.3125 })
+        assert(is_at(up, [middle[0], middle[1] + 1.0, middle[2]], 0.001), "{client} {up}")
+    }
 }
 
 @test
