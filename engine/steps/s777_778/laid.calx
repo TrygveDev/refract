@@ -474,6 +474,13 @@ impl Laid {
         if self.near(x, z) { self.looked = none }
     }
 
+    /// Whether the client has something else under a coat in that chunk.
+    pub fn lies_in(self, x: i32, z: i32) -> bool {
+        if self.unders.is_empty() { return false }
+        for (key, old) in self.shown { if old.under > 0 and i32.wrap(key >> 42) == x and i32.wrap((key << 26) >> 42) == z { return true } }
+        return false
+    }
+
     /// `load` for a chunk that may bring what the client has under coats already, so it isn't told of that after it. Gives what it has to bring, the same all over a section:
     /// the section, the block state, and what comes in its place, as 26.3 calls it. A block gets its light with the chunk, and a game up to 1.13.2 works it out itself once the block is changed.
     pub fn load_again(mut self, x: i32, z: i32, found: own List<Coated>) -> List<(i32, i32, i32)> {

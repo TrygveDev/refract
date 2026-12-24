@@ -46,8 +46,8 @@ const BIOME_INDIRECT_MAX_778: u8 = 8
 /// Copies the sections in `r` (the chunk data, from its first byte to its last) from 26.4 to
 /// 26.3, mapping block states. Gives the sections that have fire, numbered from the bottom one,
 /// which is 0, those with obstacles to a client of protocol `client` (`obstacles`), and those with blocks that have one of
-/// `coats` (`laid`).
-pub fn sections(ids: Ids, client: i32, coats: Coats, r: mut Reader, w: mut Writer) -> (List<Burning>, List<Found>, List<Coated>) ! Error {
+/// `coats` (`laid`). What `again` names by section and block state goes as what is behind that, already as 26.3 calls it (`Laid.load_again`).
+pub fn sections(ids: Ids, client: i32, coats: Coats, r: mut Reader, w: mut Writer, again: List<(i32, i32, i32)> = []) -> (List<Burning>, List<Found>, List<Coated>) ! Error {
     if ids.from != 778 or ids.to != 777 {
         fail "chunk sections from protocol {ids.from} to {ids.to} are not handled by step s777_778"
     }
@@ -60,7 +60,8 @@ pub fn sections(ids: Ids, client: i32, coats: Coats, r: mut Reader, w: mut Write
         try r.copy_to(mut w, 4usize)
         var found = Found.new(section)
         var coated = Coated.new(section)
-        if let burning = try states(ids, client, coats, mut r, mut w, section, mut found, mut coated) {
+        let others = again.filter(|a| a.0 == section).map(|a| (a.1, a.2))
+        if let burning = try states(ids, client, coats, mut r, mut w, section, others, mut found, mut coated) {
             fires.push(burning)
         }
         if not found.is_empty() {
@@ -81,13 +82,13 @@ fn longs(entries: usize, bits: u8) -> usize {
 }
 
 // One container of block states, and the fire in it, if there is any. It is section `section`. Its obstacles go in `obstacles`, and
-// its blocks with one of `coats` in `coated`.
-fn states(ids: Ids, client: i32, coats: Coats, r: mut Reader, w: mut Writer, section: i32, obstacles: mut Found, coated: mut Coated) -> Burning? ! Error {
+// its blocks with one of `coats` in `coated`. The first of each of `others` goes as the second.
+fn states(ids: Ids, client: i32, coats: Coats, r: mut Reader, w: mut Writer, section: i32, others: List<(i32, i32)>, obstacles: mut Found, coated: mut Coated) -> Burning? ! Error {
     let bits = try r.u8()
     w.u8(bits)
     if bits == 0 {
         let id = try r.varint()
-        w.varint(try ids.state(id))
+        w.varint(try goes_as(ids, others, id))
         return all_of(id, client, coats, section, mut obstacles, mut coated)
     }
     if bits <= BLOCK_INDIRECT_MAX {
@@ -96,9 +97,8 @@ fn states(ids: Ids, client: i32, coats: Coats, r: mut Reader, w: mut Writer, sec
         let palette = r.mark()
         let blocks = try r.varints(n)
         r.seek(palette)
-        for _ in r.map_states(mut w, n, ids.maps.value.states)..n {
-            w.varint(try ids.state(try r.varint()))
-        }
+        let done = if others.is_empty() { r.map_states(mut w, n, ids.maps.value.states) } else { 0usize }
+        for _ in done..n { w.varint(try goes_as(ids, others, try r.varint())) }
         let start = r.mark()
         try r.copy_to(mut w, longs(BLOCKS, bits) * 8usize)
         if not remembers(blocks, 0usize, n, client, coats) {
@@ -134,7 +134,7 @@ fn states(ids: Ids, client: i32, coats: Coats, r: mut Reader, w: mut Writer, sec
             left -= 1usize
             let shift = i64.wrap(j * usize(bits))
             let id = i32.wrap((packed >> shift) & mask)
-            out = out | (i64(try ids.state(id)) << shift)
+            out = out | (i64(try goes_as(ids, others, id)) << shift)
             if id != before {
                 before = id
                 shape = shape_of(client, id)
@@ -161,6 +161,11 @@ fn states(ids: Ids, client: i32, coats: Coats, r: mut Reader, w: mut Writer, sec
     }
     if not coated.is_empty() { coated.lies_in(solid) }
     return burning
+}
+
+fn goes_as(ids: Ids, others: List<(i32, i32)>, id: i32) -> i32 ! Error {
+    for (state, other) in others { if state == id { return other } }
+    return try ids.state(id)
 }
 
 // Whether one of `blocks[from..to]` is a fire, an obstacle or a block with a coat.

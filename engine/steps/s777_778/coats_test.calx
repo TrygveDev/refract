@@ -1,12 +1,13 @@
 /// A chunk that comes again, with what lies under the coats of its blocks.
 module steps.s777_778.coats_test
 
+import steps.s777_778.chunk.{sections}
 import steps.s777_778.clientbound.{Chunk}
 import steps.s777_778.laid.{Said}
 import steps.s777_778.store.{Store, new_store, serve}
-import textures.looks.{looks_for}
+import textures.looks.{Coats, looks_for}
 import types.column.{Column}
-import wire.{Position, Writer}
+import wire.{Position, Reader, Writer}
 import words.component.{Words}
 
 /// A lit candle and stone, in 26.4 (minecraft-data).
@@ -87,4 +88,41 @@ fn a_chunk_that_comes_again_has_what_lies_under_its_coats() ! Error {
     _ = store.coats.look()
     let (new, all) = try comes(mut store, [0x111, 0x333])
     assert(new == [air, stone, usual] and all == [0x111, 0x333], "{new} {all}")
+}
+
+/// What the section of a chunk that is read step by step has, all candles but for the first block, which is stone: one number a block with `direct`, or else those of its palette.
+fn read_slowly(direct: bool, again: List<(i32, i32, i32)>) -> List<i32> ! Error {
+    let store = new_store()
+    var data = Writer.new()
+    data.i16(4096)
+    data.i16(0)
+    data.u8(if direct { 16 } else { 4 })
+    if not direct { for n in [2, STONE, CANDLE] { data.varint(n) } }
+    let (all, first) = if direct { (0x6A936A936A936A93i64, 0x6A936A936A930001i64) } else { (0x1111111111111111i64, 0x1111111111111110i64) }
+    for i in 0..(if direct { 1024 } else { 256 }) { data.i64(if i == 0 { first } else { all }) }
+    data.u8(0)
+    data.varint(0)
+    var r = Reader.new(data.into_bytes())
+    var w = Writer.new()
+    _ = try sections(store.down.maps.ids, 340, Coats.none_at_all(), mut r, mut w, again)
+    var sent = Reader.new(w.into_bytes())
+    try sent.skip(5usize)
+    if direct {
+        let long = try sent.i64()
+        return [i32.wrap(long & 0xFFFF), i32.wrap((long >> 16) & 0xFFFF), i32.wrap((try sent.i64()) & 0xFFFF)]
+    }
+    _ = try sent.varint()
+    return [try sent.varint(), try sent.varint()]
+}
+
+@test
+fn a_chunk_that_is_read_step_by_step_has_it_too() ! Error {
+    assert(CANDLE == 0x6A93)
+    for direct in [false, true] {
+        let usual = try read_slowly(direct, [])
+        // Another section's, and another block's, are nothing to this one.
+        assert((try read_slowly(direct, [(1, CANDLE, 77), (0, 5, 78)])) == usual, "{usual}")
+        let other = try read_slowly(direct, [(0, CANDLE, 77)])
+        assert(other[0] == usual[0] and other[1..].all(|n| n == 77) and usual[1] != 77, "{other}")
+    }
 }
