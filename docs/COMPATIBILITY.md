@@ -41,7 +41,7 @@ This page is about the newest code, on `main`. When the last release, 0.3.0, is 
 | 1.16.4 to 1.16.5 | 754 | ✅ | ✅ 1.16.5 | 🟩 93 % | 🟩 100 % | 🟧 69 % | 🟩 97 % | 🟨 88 % | 🟩 94 % | 🟨 83 % ▸ | Players see 256 of the world's 384 blocks of height; one click is enough to break candles, amethyst and other small blocks, which are gone when the server is through; with the pack the sky has no clouds, and without it they hang right above the sea; a spyglass zooms without showing its rim; a spyglass doesn't zoom for who has turned off "FOV Effects" in the game's options (1.16.2 to 1.16.5) |
 | 1.16.3 | 753 | ✅ | ✅ 1.16.3 | 🟩 93 % | 🟩 100 % | 🟧 69 % | 🟩 97 % | 🟨 88 % | 🟩 94 % | 🟨 83 % ▸ | |
 | 1.16.2 | 751 | ✅ | ✅ 1.16.2 | 🟩 93 % | 🟩 100 % | 🟧 69 % | 🟩 97 % | 🟨 88 % | 🟩 94 % | 🟨 83 % ▸ | |
-| 1.16.1 | 736 | ✅ | ✅ 1.16.1 | 🟩 92 % | 🟩 100 % | 🟧 69 % | 🟩 97 % | 🟨 87 % | 🟩 94 % | 🟨 83 % ▸ | |
+| 1.16.1 | 736 | ✅ | ✅ 1.16.1 | 🟩 92 % | 🟩 100 % | 🟧 69 % | 🟩 97 % | 🟨 87 % | 🟩 94 % | 🟨 83 % ▸ | A newer biome, or one of the server's data packs, has the music, the background noise and the colors of one the game knows |
 | 1.16 | 735 | ✅ | ✅ 1.16 | 🟩 92 % | 🟩 100 % | 🟧 69 % | 🟩 97 % | 🟨 87 % | 🟩 94 % | 🟨 83 % ▸ | |
 | 1.15.2 | 578 | ✅ | ✅ 1.15.2 | 🟩 92 % | 🟩 100 % | 🟧 66 % | 🟩 96 % | 🟨 83 % | 🟩 94 % | 🟨 83 % ▸ | Netherite armor looks like dark leather armor when worn |
 | 1.15.1 | 575 | ✅ | ✅ 1.15.1 | 🟩 92 % | 🟩 100 % | 🟧 66 % | 🟩 96 % | 🟨 83 % | 🟩 94 % | 🟨 83 % ▸ | |
@@ -125,6 +125,7 @@ has seen every one of them there. What was played is in the two columns behind t
 | With the pack the sky has no clouds, and without it they hang right above the sea | 1.8 to 1.16.5 | measured |
 | A spyglass zooms without showing its rim | 1.8 to 1.16.5 | measured |
 | A spyglass doesn't zoom for who has turned off "FOV Effects" in the game's options | 1.16.2 to 1.16.5 | read in code |
+| A newer biome, or one of the server's data packs, has the music, the background noise and the colors of one the game knows | 1.8 to 1.16.1 | read in code |
 | Netherite armor looks like dark leather armor when worn | 1.8 to 1.15.2 | measured |
 | A horse's copper armor looks like iron armor, and its netherite armor like diamond armor | 1.8 to 1.13.2 | measured |
 | Lanterns are among those small blocks | 1.8 to 1.13.2 | measured |
