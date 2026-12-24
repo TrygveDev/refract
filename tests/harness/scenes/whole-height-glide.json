@@ -17,7 +17,7 @@
     { "command": "effect give {player} minecraft:resistance infinite 4 true" },
     { "command": "tp {player} 100.5 300 99.5 0 38" },
     { "wait": 400 },
-    { "key": "space" },
+    { "hold": "space", "ms": 150 },
     { "film": "gliding down past 176", "marks": "C>S play (teleport_confirm 0x00 5B|vehicle_move .*=> nothing|transaction .*=> nothing)" },
     { "wait": 7000 },
     { "expect": "entity @a[name={player},nbt={FallFlying:1b}]" },
