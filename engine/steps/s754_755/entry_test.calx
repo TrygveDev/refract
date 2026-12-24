@@ -584,8 +584,9 @@ fn every_block_the_client_names_moves_back_down() {
             c.f64(from)
             want.f64(to)
         }
-        c.raw([1, 2, 3])
-        want.raw([1, 2, 3])
+        // Where it looks.
+        c.raw([1, 2, 3, 4, 5, 6, 7, 8])
+        want.raw([1, 2, 3, 4, 5, 6, 7, 8])
         assert(up(mut t, name, to_hex(c.into_bytes())) == ["{sb(name)}:{to_hex(want.into_bytes())}"], name)
     }
 }
@@ -1002,4 +1003,56 @@ fn a_teleport_of_the_servers_waits_for_the_chunks_there() {
     // To 250 far away, where the client has nothing: at once, and what it has goes.
     let far = down(mut t, "position", "{place(9000.0, 250.0, 1.5)}{TURN}000300")
     assert(far == ["{cb("unload_chunk")}:0000000000000000", "{cb("position")}:{place(9000.0, 186.0, 1.5)}{TURN}0003"], "{far}")
+}
+
+// An object of 1.17's type `kind` at `x`, `y`, 1.5, and 1.16.5's form of it with `old_kind`, `up` higher.
+fn object(id: i32, kind: i32, x: f64, y: f64) -> String { return "{v(id)}{"00".repeat(16)}{v(kind)}{place(x, y, 1.5)}0000{"00".repeat(10)}" }
+
+@test
+fn what_would_glide_comes_back_anew() {
+    var t = whole_height()
+    let chunk = tall_chunk(24, [1], 70, [])
+    _ = down(mut t, "map_chunk", chunk.copy())
+    // A boat (7, 6 in 1.16.5) of birch (12 in 1.17, 11 in 1.16.5) that has gone half a block along x, with a pig in it, and a painting.
+    _ = down(mut t, "spawn_entity", object(20, 7, 3.0, 40.0))
+    _ = down(mut t, "entity_metadata", "140c0102ff")
+    _ = down(mut t, "rel_entity_move", "1408000000000000")
+    _ = down(mut t, "set_passengers", "140115")
+    _ = down(mut t, "spawn_entity_painting", "16{"00".repeat(16)}03{block_at(1, 40, 1)}02")
+    // A beam that points at a block (8 in 1.17, 7 in 1.16.5).
+    _ = down(mut t, "entity_metadata", "17080a01{block_at(5, 41, 6)}ff")
+    _ = goes(mut t, 39.5)
+    let went = down(mut t, "map_chunk", chunk)
+    let want: List<String> = [
+        "{cb("entity_destroy")}:021416",
+        "{cb("spawn_entity")}:{object(20, 6, 3.5, 104.0)}",
+        "{cb("entity_metadata")}:140b0102ff",
+        "{cb("spawn_entity_painting")}:16{"00".repeat(16)}03{block_at(1, 104, 1)}02",
+        "{cb("entity_metadata")}:17070a01{block_at(5, 105, 6)}ff",
+        "{cb("set_passengers")}:140115",
+    ]
+    assert(went[2..went.len()] == want, "{went[2..went.len()]}")
+}
+
+@test
+fn who_steers_goes_with_what_they_steer() {
+    var t = whole_height()
+    let chunk = tall_chunk(24, [1], 70, [])
+    _ = down(mut t, "map_chunk", chunk.copy())
+    // The player is entity 0 here and sits on a horse (37, 33 in 1.16.5).
+    _ = down(mut t, "spawn_entity_living", "1e{"00".repeat(16)}{v(37)}{place(1.5, 41.0, 1.5)}000000000000000000")
+    _ = down(mut t, "set_passengers", "1e0100")
+    let turned = "4120000040a00000"
+    assert(up(mut t, "vehicle_move", "{place(1.5, 40.5, 1.5)}{turned}") == ["{sb("vehicle_move")}:{place(1.5, 40.5, 1.5)}{turned}"])
+    _ = up(mut t, "vehicle_move", "{place(1.5, 40.0, 1.5)}{turned}")
+    _ = up(mut t, "vehicle_move", "{place(1.5, 39.5, 1.5)}{turned}")
+    let went = down(mut t, "map_chunk", chunk.copy())
+    // The number of the transaction, -31754.
+    let want: List<String> = ["{cb("vehicle_move")}:{place(1.5, 103.5, 1.5)}{turned}", "{cb("transaction")}:0083f600"]
+    assert(went[1..went.len()] == want, "{went[1..went.len()]}")
+    // One that was on its way, the answer, and the next.
+    assert(up(mut t, "vehicle_move", "{place(1.5, 39.4, 1.5)}{turned}") == ["{sb("vehicle_move")}:{place(1.5, 39.4, 1.5)}{turned}"])
+    assert(up(mut t, "vehicle_move", "{place(1.5, 103.5, 1.5)}{turned}") == [])
+    assert(up(mut t, "vehicle_move", "{place(1.5, 103.0, 1.5)}{turned}") == ["{sb("vehicle_move")}:{place(1.5, 39.0, 1.5)}{turned}"])
+    assert(up(mut t, "transaction", "0083f600") == [])
 }

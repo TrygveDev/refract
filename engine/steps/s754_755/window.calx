@@ -20,6 +20,9 @@ const EDGE: f64 = 24.0
 const AHEAD: f64 = 10.0
 const FAST: f64 = 0.6
 
+/// Stands in `Asked.id` for a `vehicle_move`, which has none.
+pub const STEERED: i32 = OWN_TELEPORTS
+
 /// How many chunks around the player's have to be there before it goes.
 const AROUND: i32 = 2
 
@@ -46,6 +49,35 @@ pub struct Thing {
     pub yaw: u8
     pub pitch: u8
     pub ground: bool = true
+}
+
+/// An entity that glides for some ticks to where a packet puts it, so that it comes into the world anew instead: a boat, a minecart, or
+/// the mount under the player. What the client got of it, in its own form.
+pub struct Kept {
+    /// Whether `spawn_entity_living` brought it, and what that packet has between the ID and the place, and behind the angles.
+    pub living: bool
+    pub head: List<u8>
+    pub tail: List<u8>
+    /// Its entity data by index, its attributes by name, and what it wears by slot.
+    pub entries: Map<u8, List<u8>> = Map<u8, List<u8>>()
+    pub attributes: LinkedMap<String, List<u8>> = LinkedMap<String, List<u8>>()
+    pub worn: Map<u8, List<u8>> = Map<u8, List<u8>>()
+}
+
+/// A painting: what the packet has between the ID and the block, the block as the server has it, and what comes behind.
+pub struct Painting {
+    pub head: List<u8>
+    pub at: i64
+    pub tail: List<u8>
+}
+
+/// What the player steers: where the client has said that it is, at the server's height.
+pub struct Wheel {
+    pub x: f64
+    pub y: f64
+    pub z: f64
+    pub yaw: f32
+    pub pitch: f32
 }
 
 /// A `position` of the server's, at the server's height.
@@ -97,8 +129,16 @@ pub struct Window {
     /// The chunks the client has, and whether each is set aside for the window to come.
     pub chunks: Map<i64, bool> = Map<i64, bool>()
     pub things: Map<i32, Thing> = Map<i32, Thing>()
-    /// The packets that hung up the paintings.
-    pub paintings: Map<i32, List<u8>> = Map<i32, List<u8>>()
+    pub kept: Map<i32, Kept> = Map<i32, Kept>()
+    pub paintings: Map<i32, Painting> = Map<i32, Painting>()
+    /// The blocks that stand in the data of an entity: the index, the serializer and the block as the server has it.
+    pub places: Map<i32, List<(u8, i32, i64)>> = Map<i32, List<(u8, i32, i64)>>()
+    /// Who rides what.
+    pub riders: Map<i32, List<i32>> = Map<i32, List<i32>>()
+    /// What the player steers, if they do.
+    pub wheel: Wheel? = none
+    /// The height the step's own `vehicle_move` put it at.
+    pub put_at: f64 = 0.0
     /// Where the player is, and how much higher than a tick before.
     pub x: f64 = 0.0
     pub y: f64 = 0.0
@@ -244,6 +284,33 @@ impl Window {
         self.asked[0].seen = true
         self.told = one.first
         return one.ours
+    }
+
+    /// The client says that what the player steers is at `y`, its own height. Whether that is its answer to the step's own `vehicle_move`.
+    pub fn steered(mut self, bottom: i32, y: f64) -> bool {
+        if self.asked.is_empty() or self.asked[0].id != STEERED { return false }
+        let first = self.asked[0].first
+        if (y - f64((first - bottom) * 16) - self.put_at).abs() > NEAR { return false }
+        self.told = first
+        _ = self.asked.remove(0)
+        return true
+    }
+
+    /// An entity's data has the block `at` at `index` now, or none.
+    pub fn points(mut self, id: i32, index: u8, serializer: i32, at: i64?) {
+        var all = self.places.remove(id) ?? List<(u8, i32, i64)>()
+        if let i = all.position(|p| p.0 == index) { _ = all.remove(i) }
+        if let v = at { all.push((index, serializer, v)) }
+        if not all.is_empty() { self.places.insert(id, all) }
+    }
+
+    /// An entity is gone.
+    pub fn gone(mut self, id: i32) {
+        _ = self.things.remove(id)
+        _ = self.kept.remove(id)
+        _ = self.paintings.remove(id)
+        _ = self.places.remove(id)
+        _ = self.riders.remove(id)
     }
 
     /// The server puts the player at `x`, `y` and `z`.

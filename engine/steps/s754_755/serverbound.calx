@@ -3,23 +3,12 @@
 module steps.s754_755.serverbound
 
 import step.{Ctx, Handler}
+import steps.s754_755.shift.{FENCE, steers_no_more}
 import steps.s754_755.store.{Store}
 import steps.s754_755.window.{Dug}
 import steps.s754_755.world
 import types.v117.{copy_slot, slot, unknown_result}
 import wire.{Writer}
-
-/// `vehicle_move`: a position of `f64`s first, whose y moves
-/// down by the world's lift (`world.told_lift`), as the client's world is that much higher.
-pub struct MoveVehicle {}
-
-impl Handler<Store> for MoveVehicle {
-    fn run(ctx: mut Ctx<Store>) ! Error {
-        try ctx.r.copy_to(mut ctx.w, 8usize)
-        ctx.w.f64(try ctx.r.f64() - f64(world.told_lift(ctx.store)))
-        ctx.r.copy_rest_to(mut ctx.w)
-    }
-}
 
 /// `update_sign`: the sign's block first, where it was when the player began to write.
 pub struct SignText {}
@@ -142,6 +131,10 @@ impl Handler<Store> for Transaction {
         let window = try ctx.r.i8()
         let number = try ctx.r.i16()
         if window != 0 {
+            return
+        }
+        if number == FENCE and ctx.store.window.moves {
+            steers_no_more(mut ctx)
             return
         }
         var found: usize? = none

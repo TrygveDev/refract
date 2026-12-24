@@ -9,7 +9,7 @@ import session.{Codec}
 import step.{Ctx, Handler, LoginHandler}
 import steps.s754_755.store.{FALLING_BLOCK, GOAT, SHULKER, Store, old_custom_stat, old_index, watched}
 import steps.s754_755.shift.{remember}
-import steps.s754_755.window.{Thing}
+import steps.s754_755.window.{Kept, Painting, Thing}
 import steps.s754_755.world
 import types.map_colors.{copy_colors}
 import types.substitute.{note}
@@ -117,16 +117,19 @@ impl Handler<Store> for SpawnEntity {
         if watched(kind) {
             ctx.store.kinds.insert(id, kind)
         }
-        ctx.w.varint(try ctx.store.down.entity(kind))
+        let shown = try ctx.store.down.entity(kind)
+        ctx.w.varint(shown)
         var thing = try place(ctx.store, mut ctx.r, mut ctx.w)
         thing.pitch = try ctx.r.u8()
         thing.yaw = try ctx.r.u8()
         remember(mut ctx.store, id, thing)
         ctx.w.u8(thing.pitch)
         ctx.w.u8(thing.yaw)
+        let tail = ctx.w.len()
         let data = try ctx.r.i32()
         ctx.w.i32(if kind == FALLING_BLOCK { try ctx.store.down.state(data) } else { data })
         ctx.r.copy_rest_to(mut ctx.w)
+        if ctx.store.window.moves and glides(shown) { keep(mut ctx.store, id, ctx.w, tail, false) }
     }
 }
 
@@ -144,14 +147,17 @@ impl Handler<Store> for SpawnLiving {
         if watched(kind) {
             ctx.store.kinds.insert(id, kind)
         }
-        w.varint(try ctx.store.down.entity(kind))
+        let shown = try ctx.store.down.entity(kind)
+        w.varint(shown)
         var thing = try place(ctx.store, mut ctx.r, mut w)
         thing.yaw = try ctx.r.u8()
         thing.pitch = try ctx.r.u8()
         remember(mut ctx.store, id, thing)
         w.u8(thing.yaw)
         w.u8(thing.pitch)
+        let tail = w.len()
         ctx.r.copy_rest_to(mut w)
+        if ctx.store.window.moves and carries(shown) { keep(mut ctx.store, id, w, tail, true) }
         ctx.to_client("spawn_entity_living", w)
         if kind != SHULKER {
             return
@@ -165,8 +171,36 @@ impl Handler<Store> for SpawnLiving {
         data.i64(at.pack_xzy())
         data.u8(v116.END)
         ctx.to_client("entity_metadata", data)
+        if ctx.store.window.moves {
+            let there = world.moved(at.pack_xzy(), -world.lift(ctx.store))
+            ctx.store.window.points(id, ATTACH_POS, S_OPTIONAL_BLOCK_POS, some(there))
+        }
     }
 }
+
+/// 1.16.5's types (registry report) of what glides for five ticks and more to where a packet puts it: the boat, and the minecarts
+/// (`Boat.lerpTo`, `AbstractMinecart.lerpTo`, 1.16.5 jar).
+const BOAT: i32 = 6
+const MINECARTS: (i32, i32) = (45, 51)
+
+fn glides(kind: i32) -> bool { return kind == BOAT or (kind >= MINECARTS.0 and kind <= MINECARTS.1) }
+
+/// 1.16.5's types of the mobs a player can ride: donkey, horse, llama, mule, pig, skeleton horse, strider, trader llama and zombie horse.
+const MOUNTS: [i32; 9] = [14, 33, 42, 52, 59, 74, 83, 89, 103]
+
+fn carries(kind: i32) -> bool { return MOUNTS.contains(kind) }
+
+// Keeps what a spawn packet says of an entity besides its place: `spawn` as the client gets it, with what comes behind the angles from
+// `tail` on.
+fn keep(store: mut Store, id: i32, spawn: Writer, tail: usize, living: bool) {
+    let all = spawn.copy().into_bytes()
+    var w = Writer.new()
+    w.varint(id)
+    store.window.kept.insert(id, Kept { living: living, head: all[w.len()..tail - PLACE], tail: all[tail..all.len()] })
+}
+
+/// The bytes of a place and two angles.
+const PLACE: usize = 26
 
 /// `entity_metadata` (vanilla `set_entity_data`): indices through `old_index`, values with
 /// their IDs mapped (`types.v116`).
@@ -185,22 +219,30 @@ impl Handler<Store> for EntityMetadata {
                 try v116.skip_value(ctx.store.down, entry.serializer, mut ctx.r)
                 continue
             }
+            let start = ctx.w.len()
             ctx.w.u8(index)
             ctx.w.varint(entry.serializer)
-            if entry.serializer == v116.S_BLOCK_POS {
-                try lift_at(ctx.store, mut ctx.r, mut ctx.w)
-            } else if entry.serializer == v116.S_OPTIONAL_BLOCK_POS {
-                let present = try ctx.r.bool()
-                ctx.w.bool(present)
-                if present {
-                    try lift_at(ctx.store, mut ctx.r, mut ctx.w)
-                }
-            } else {
-                try v116.entry_value(ctx.store.down, entry, mut ctx.r, mut ctx.w)
+            if entry.serializer == v116.S_BLOCK_POS or entry.serializer == v116.S_OPTIONAL_BLOCK_POS {
+                let optional = entry.serializer == v116.S_OPTIONAL_BLOCK_POS
+                var at: i64? = none
+                if not optional or try ctx.r.present() { at = some(try ctx.r.i64()) }
+                if optional { ctx.w.present(at != none) }
+                if let v = at { ctx.w.i64(world.moved(v, world.lift(ctx.store))) }
+                if ctx.store.window.moves { ctx.store.window.points(entity, index, entry.serializer, at) }
+                continue
             }
+            try v116.entry_value(ctx.store.down, entry, mut ctx.r, mut ctx.w)
+            if let kept = mut ctx.store.window.kept.find(entity) { kept.entries.insert(index, part(ctx.w, start)) }
         }
         ctx.w.u8(v116.END)
     }
+}
+
+// What was written from `start` on.
+fn part(w: Writer, start: usize) -> List<u8> {
+    var out = Writer.new()
+    out.part_of(w, start, w.len())
+    return out.into_bytes()
 }
 
 /// `block_change` (vanilla `block_update`): the position and the block state. One outside
@@ -373,10 +415,25 @@ pub struct Attributes {}
 
 impl Handler<Store> for Attributes {
     fn run(ctx: mut Ctx<Store>) ! Error {
-        ctx.w.varint(try ctx.r.varint())
+        let id = try ctx.r.varint()
+        ctx.w.varint(id)
         let n = try ctx.r.count(MAX_LIST)
         ctx.w.i32(i32.wrap(n))
-        ctx.r.copy_rest_to(mut ctx.w)
+        let kept = mut ctx.store.window.kept.find(id) else {
+            ctx.r.copy_rest_to(mut ctx.w)
+            return
+        }
+        for _ in 0usize..n {
+            let start = ctx.w.len()
+            let name = try ctx.r.string(MAX_STRING)
+            ctx.w.string(name, MAX_STRING)
+            try ctx.r.copy_to(mut ctx.w, 8usize)
+            let modifiers = try ctx.r.count(MAX_LIST)
+            ctx.w.count(modifiers)
+            // A UUID, how much and which way.
+            try ctx.r.copy_to(mut ctx.w, modifiers * 25usize)
+            kept.attributes.insert(name, part(ctx.w, start))
+        }
     }
 }
 
@@ -390,6 +447,11 @@ impl Handler<Store> for Passengers {
         let n = try ctx.r.count(MAX_LIST)
         var riders = List<i32>()
         for _ in 0usize..n { riders.push(try ctx.r.varint()) }
+        if ctx.store.window.moves {
+            if riders.is_empty() { _ = ctx.store.window.riders.remove(vehicle) } else { ctx.store.window.riders.insert(vehicle, riders.copy()) }
+            // The client says it if they steer this one too.
+            if riders.contains(ctx.store.player) != (ctx.store.mount == some(vehicle)) { ctx.store.window.wheel = none }
+        }
         if riders.contains(ctx.store.player) {
             ctx.store.mount = some(vehicle)
             ctx.store.riders = riders
@@ -478,11 +540,17 @@ pub struct SpawnPainting {}
 
 impl Handler<Store> for SpawnPainting {
     fn run(ctx: mut Ctx<Store>) ! Error {
-        ctx.w.varint(try ctx.r.varint())
-        try ctx.r.copy_to(mut ctx.w, 16usize)
-        ctx.w.varint(try ctx.r.varint())
-        try lift_at(ctx.store, mut ctx.r, mut ctx.w)
-        ctx.r.copy_rest_to(mut ctx.w)
+        let id = try ctx.r.varint()
+        var head = Writer.new()
+        try ctx.r.copy_to(mut head, 16usize)
+        head.varint(try ctx.r.varint())
+        let at = try ctx.r.i64()
+        let painting = Painting { head: head.into_bytes(), at: at, tail: ctx.r.rest() }
+        ctx.w.varint(id)
+        ctx.w.raw(painting.head)
+        ctx.w.i64(world.moved(at, world.lift(ctx.store)))
+        ctx.w.raw(painting.tail)
+        if ctx.store.window.moves { ctx.store.window.paintings.insert(id, painting) }
     }
 }
 
@@ -622,12 +690,15 @@ pub struct SetEquipment {}
 
 impl Handler<Store> for SetEquipment {
     fn run(ctx: mut Ctx<Store>) ! Error {
-        ctx.w.varint(try ctx.r.varint())
+        let id = try ctx.r.varint()
+        ctx.w.varint(id)
         loop {
             let s = try ctx.r.u8()
             ctx.w.u8(s)
+            let start = ctx.w.len()
             note(mut ctx)
             try slot(ctx.store.down, mut ctx.r, mut ctx.w)
+            if let kept = mut ctx.store.window.kept.find(id) { kept.worn.insert(s & 0x7F, part(ctx.w, start)) }
             if (s & 0x80) == 0 {
                 break
             }
