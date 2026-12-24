@@ -30,6 +30,15 @@ export default {
     const lines = () => client.texts.slice(from).map(t => component(t.raw))
     const pages = () => bookPages(client.read.at(-1), client.stack?.(client.read.at(-1) ?? null))
     const linked = parts => new Map(parts.flatMap(part => [...clicks(part)]))
+    // A word in the book is of several parts, one after the other with the same command.
+    const inBook = () => {
+      const found = new Map()
+      for (const part of pages().flatMap(page => page.extra ?? [])) {
+        const command = [...clicks(part).values()][0]
+        if (command) found.set(command, (found.get(command) ?? '') + plainText(part))
+      }
+      return new Map([...found].map(([command, word]) => [word.trim(), command]))
+    }
     const arrives = async text => {
       if (await ctx.until(() => lines().some(line => plainText(line).includes(text)), 3000)) return true
       ctx.problem(`"${text}" isn't in the chat, but ${lines().map(plainText).join(' | ') || 'nothing'}`)
@@ -49,9 +58,9 @@ export default {
       if (client.bot) client.bot.chat(command)
       else client.send('chat_command', { command: command.slice(1) })
     }
-    const click = (word, parts) => {
-      const command = linked(parts).get(word)
-      if (!command) return ctx.problem(`nothing to click for ${word}, only ${[...linked(parts).keys()].join(' ')}`)
+    const click = word => {
+      const command = inBook().get(word)
+      if (!command) return ctx.problem(`nothing to click for ${word}, only ${[...inBook().keys()].join(' ')}`)
       run(command)
     }
 
@@ -60,23 +69,23 @@ export default {
     const asked = pages().map(plainText)
     await arrives('The shop [open again]')
     const again = linked(lines()).get('[open again]')
-    click('[write]', pages())
+    click('[write]')
     await arrives('Open the chat and click [write]')
     const write = linked(lines()).get('[write]')
     if (write !== '/refract answer amount ') ctx.problem(`[write] puts ${write} in the chat's line`)
-    run(`${write}12`)
+    run(`${write ?? ''}12`)
     await opens('How many: 12 [change]')
-    const buy = linked(pages()).get('[Buy]')
+    const buy = inBook().get('[Buy]')
     // From a line further up: each has the words of the same question.
     run('/refract answer 0.0')
     await arrives('That question is closed')
-    click('[pears]', pages())
+    click('[pears]')
     await opens('How many: 12 [change]')
     run(again)
     await opens('How many: 12 [change]')
-    click('[Buy]', pages())
+    click('[Buy]')
     await arrives('I buy 12 pears')
-    run(buy)
+    run(buy ?? '/refract answer 0.0')
     await arrives('That question is closed')
     if (client.read.length > opened) ctx.problem('a book opened after the answer')
     // It takes the place of a window, and the server takes clicks in the inventory afterwards.
