@@ -26,7 +26,7 @@ What isn't clear from the titles of the pull requests. Take a line away once it 
   came back, and nearly every player of 1.8 takes it there the first time (#662).
 - From 1.13 on, a command that names a newer item, block or mob is no longer red while it is typed, and its name completes. The command always worked, it only looked wrong (#674).
 - Newer mobs in sight look like themselves as soon as a pack comes in the world, on 1.9 to 26.3. For who joined while the server made its packs for the first time, those that were there already
-  stayed the closest old ones until the player came back (#LATE).
+  stayed the closest old ones until the player came back (#692).
 - More blocks are said to act as on 26.4.1 than before, by 0.1 to 0.8 points, and by 2 to 3.3 on 1.9 to 1.12.2 (1.12.2: 952, now 995). That is only **counted more exactly**, and nothing new in play:
   less than a pixel is no other shape, and a click on what a game shows nothing for is no click (#627). What is new in play is 0.6 to 0.7 points from 1.9 to 1.16.5, the blocks that no longer break
   at one click.
