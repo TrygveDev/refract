@@ -3029,6 +3029,7 @@ impl Translator {
         }
         self.late_work = left
         self.alike.forget()
+        self.likeness.again()
     }
 
     fn fetch_aside(mut self, of: i64?, last_first: bool, out: mut Output) {

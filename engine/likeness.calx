@@ -360,6 +360,9 @@ impl Likeness {
     /// The server sends everything anew.
     pub fn clear(mut self) { self.mobs.clear() }
 
+    /// The client's world lies elsewhere now (`Ctx.moves_world`), and nobody moves the parts of a mob with it: all are shown anew.
+    pub fn again(mut self) { self.anew = true }
+
     /// Whether the client has no such pack, so that the time doesn't matter.
     pub fn is_idle(self) -> bool { return self.looks.is_empty() }
 
@@ -881,7 +884,11 @@ impl Likenesses {
             var b = m.mobs.remove(id) else continue
             if anew {
                 // The numbers of the models may be others now.
-                if b.first != 0 { self.hide(m, id, mut b, mut out) }
+                if b.first != 0 {
+                    self.hide(m, id, mut b, mut out)
+                    // Nobody sees its stand-in between the two.
+                    b.came = now
+                }
                 b.look = m.look_of(b.kind, b.variant, b.baby)
             }
             self.settle(mut m, id, mut b, mut out)

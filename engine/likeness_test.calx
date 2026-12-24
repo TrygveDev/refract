@@ -181,6 +181,12 @@ fn numbers(body: List<u8>) -> List<i32> {
     return out
 }
 
+// The entity a packet is about that begins with its ID.
+fn first(body: List<u8>) -> i32 {
+    var r = Reader.new(body.copy())
+    return r.varint()!
+}
+
 // The flags in a packet of entity data that starts with them.
 fn flags_of(body: List<u8>) -> u8 {
     var r = Reader.new(body.copy())
@@ -238,6 +244,23 @@ fn a_name_is_drawn_by_a_text_of_its_own() {
     _ = c.spawns(GOLEM, 0.0)
     assert(count(c.is_told(GOLEM, 0, "Rusty", 0), "spawn_entity") == 4usize)
     assert(count(c.is_told(GOLEM, 0, "", 0), "spawn_entity") == 3usize)
+}
+
+@test
+fn all_come_anew_when_the_client_has_its_world_elsewhere() {
+    for client in [340, 754] {
+        var c = joined(client, 8usize)
+        _ = c.spawns(GOLEM, 0.0)
+        _ = c.is_told(GOLEM, 0, "", 0)
+        _ = c.waits(4)
+        c.m.again()
+        let all = c.waits(1)
+        assert(count(all, "entity_destroy") == 1 and count(all, "spawn_entity") == 3, "{client}")
+        // Nobody sees the stand-in meanwhile.
+        let of_golem = all.filter(|p| p.0 == "entity_metadata" and first(p.1) == GOLEM)
+        assert(flags_of(of_golem[of_golem.len() - 1].1) & 0x20 != 0, "{client}")
+        assert(count(c.waits(1), "spawn_entity") == 0, "{client}")
+    }
 }
 
 @test
