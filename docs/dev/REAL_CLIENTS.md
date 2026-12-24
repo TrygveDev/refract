@@ -208,6 +208,8 @@ in the time the others walk 5.
 
 ## Scenes
 
+The `evening-` scenes play what a player does on a first evening, and [EVENINGS](EVENINGS.md) has what was wrong in them.
+
 A scene is a JSON object. Every part is optional, and they are played in this order:
 
 | Key | What it does |
