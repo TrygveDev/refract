@@ -2538,12 +2538,14 @@ fn a_click_through_the_water_picks_the_plant_in_the_way() ! Error {
     let behind = Position { x: 3, y: 60, z: -4 }
     let kelp = Position { x: 3, y: 61, z: -5 }
     for client in [47, 107, 110, 210, 316, 340, 404] {
+        // Without the pack nobody sees the plant.
+        var plain = Rig.new(client, OFF)
+        plain.login()
+        act(mut plain, "block_dig", 0, behind, [1])
+        assert(plain.out.plants.is_empty() and reaches_server(plain).contains(String("block_dig")), "{client}: {reaches_server(plain)}")
         var rig = Rig.new(client, ON)
         rig.login()
         _ = rig.server("chunk_batch_start", Writer.new())
-        // Without the pack nobody sees the plant.
-        act(mut rig, "block_dig", 0, behind, [1])
-        assert(rig.out.plants.is_empty(), "{client}")
         if client > 47 { assert(rig.answer(LOADED).is_empty()) }
         act(mut rig, "block_dig", 0, behind, [1])
         let asks = client > 47 and client < 393
