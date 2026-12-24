@@ -53,7 +53,7 @@ pub struct Loads {
     swung: bool = false
     placed: bool = false
     digs: bool = false
-    // How many ticks an answer takes, and how long the client has owed one.
+    // How many ticks an answer takes, and how long the client has owed one. The server asks every 15 seconds. Until the first answer it is 0, and the line late by that much.
     way: i32 = 0
     owed: i32 = -1
     // How many parts of the line are white, or 0 without a line. Whether the client has the line's times, for how long its title still stays, and whether that was started again in the middle of a fight.
