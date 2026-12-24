@@ -245,6 +245,7 @@ stands until another is three blocks nearer (`STAYS`), so that nothing changes b
 5. `node tools/textures/build.js`. If `shapes.calx` doesn't know a call the class makes, it says which.
 6. Look at it beside the real one in Mojang's own game: `tests/harness/scenes/mobs-as-themselves.json`, `newer-mobs.json`, `mobs-that-hover.json`, `cold-and-warm-animals.json`, `sulfur-cubes.json` and `what-mobs-wear.json`, and on armor stands
    with `mobs-on-armor-stands.json` and `mobs-on-armor-stands-touched.json` ([REAL_CLIENTS](REAL_CLIENTS.md)).
+   Then play several of a kind together: `older-mobs-by-the-dozen.json`, `older-mobs-in-play.json`, `fish-and-a-warden.json` and, for what they hold, `hands-of-newer-mobs.json`.
 
 A mob Mojang changes in a later version comes out right by itself, as long as its class and parts keep their names.
 
@@ -292,6 +293,8 @@ On armor stands, where a player gets half as many as the setting says, with the 
 | 1.12.2 | 0.16 ms | 0.086 ms | 0.130 ms | 1200 instead of 230 |
 | 1.16.5 | 0.15 ms | 0.081 ms | 0.132 ms | 1060 instead of 210 |
 | 1.19.3 | 0.15 ms | 0.091 ms | 0.133 ms | 1100 instead of 190 |
+
+With 32 pillagers around, of which each player sees 16 with their crossbows (run 51663285854), the looks take 0.035 ms on 1.9.4 and 0.066 ms on 1.12.2.
 
 So 16 is below the aim, and 32 isn't. The frames say the same. Mojang's own games on GitHub's machines, which have no graphics card, with golems that turn in sight of the player (`tests/harness/scenes/mobs-on-armor-stands-cost.json`), in frames a second. In
 brackets those with the stand-ins:
