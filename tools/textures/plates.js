@@ -9,8 +9,9 @@
 // **Light.** 1.8 lights what is worn by which way its faces look, and evens that out only along the way it was pressed. A cube has a face for each way. What is
 // not as high as a block can carry a picture on its lower side alone, and that is lit like a floor or a ceiling wherever it is.
 import { itemId } from './data.js'
-import { UV, PLACES, alphaOf, colorOf } from './states.js'
-import { bare, lastOf, resolve, text } from './files.js'
+import { UV, PLACES, alphaOf } from './states.js'
+import { meanOf } from './far.js'
+import { lastOf, resolve, text } from './files.js'
 import { BLOCK, lids, onEdge, quarter, seen } from './coats.js'
 
 const SIDES = ['down', 'up', 'north', 'south', 'west', 'east']
@@ -322,13 +323,13 @@ function alike ({ newest, client }, carries) {
     const { elements, textures } = resolve(client, `item/${fileOf(name)}`)
     const { side } = SHAPES[shapeOf(name)]
     const faces = elements.flatMap(e => [side, BACK[side]].map(s => e.faces[s]).filter(Boolean))
-    return [...new Set(faces.map(f => textures[lastOf(textures, f.texture.slice(1))]))].map(picture => colorOf(client, picture))
+    return [...new Set(faces.map(f => textures[lastOf(textures, f.texture.slice(1))]))].map(picture => meanOf(client, picture))
   }
   const far = (a, b) => a.reduce((sum, n, i) => sum + (n - b[i]) ** 2, 0)
   return [[false, CUBES], [true, LOWS]].flatMap(([low, hats]) => {
     const own = carries.filter(c => c.low === low)
     const items = hats.map(ofItem)
-    const costs = own.map(({ picture }) => { const wants = colorOf(newest, picture.split(' over')[0]); return items.map(colors => Math.max(...colors.map(color => far(color, wants)))) })
+    const costs = own.map(({ picture }) => { const wants = meanOf(newest, picture.split(' over')[0]); return items.map(colors => Math.max(...colors.map(color => far(color, wants)))) })
     return own.length ? cheapest(costs).map((to, i) => ({ ...own[i], ...hats[to] })) : []
   })
 }
@@ -389,13 +390,14 @@ export function dressPlates (files, left) {
       return (numbers.get(name) * 4 + turnAt(side, p[1])) * 8 + side + 1
     }))
     const first = Math.min(...models.flat().map(n => n >> 5))
-    const key = JSON.stringify(models.map(list => list.map(n => n - (first << 5))))
+    const key = JSON.stringify(models.map(list => [0, ...list.map(n => n - (first << 5))]))
     if (!patterns.has(key)) patterns.set(key, patterns.size)
     blocks.push([ids[0], patterns.get(key), first * 4, 0])
   }
   return {
     all: chosen.map(({ block }) => ({ block, bare: [], some: false })),
     items: [...carries.map(c => c.name), ...carries.map(c => c.hat)].map(itemId),
+    unders: [],
     patterns: [...patterns.keys()].map(k => JSON.parse(k)),
     blocks: blocks.sort((a, b) => a[0] - b[0]),
     models: carries.map(c => c.name),
@@ -449,8 +451,9 @@ export function loose (files, client, newest, { all, items, patterns, blocks, ca
     const { block } = all.find(c => c.block.looks.some(l => l.states.includes(from)))
     for (const [id, own] of wants.get(block)) {
       const wrong = own.find(([picture, turn], side) => {
-        const n = first + (patterns[pattern][id - from][side] >> 3)
-        return (patterns[pattern][id - from][side] & 7) !== side + 1 || models[n >> 2].textures.new !== picture || !lies(n >> 2, side, turn, n & 3) && !(EITHER_WAY.test(block.name) && side > 1 && lies(n >> 2, side, (turn + 2) % 4, n & 3))
+        const its = patterns[pattern][id - from][side + 1]
+        const n = first + (its >> 3)
+        return (its & 7) !== side + 1 || models[n >> 2].textures.new !== picture || !lies(n >> 2, side, turn, n & 3) && !(EITHER_WAY.test(block.name) && side > 1 && lies(n >> 2, side, (turn + 2) % 4, n & 3))
       })
       if (wrong) { out.push(`${block.name} has a side in state ${id} that isn't shown as ${wrong}`); break }
     }

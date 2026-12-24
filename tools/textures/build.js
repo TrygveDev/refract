@@ -47,13 +47,15 @@ function spoken (protocols, newest, folder) {
 
 // What is laid over stand-ins (coats.js), as the engine reads it.
 function laid (one, coats) {
-  const { items, patterns, blocks } = coats ?? { items: [], patterns: [], blocks: [] }
+  const { items, unders, patterns, blocks } = coats ?? { items: [], unders: [], patterns: [], blocks: [] }
   one.varint(items.length)
   for (const id of items) one.varint(id)
+  one.varint(unders.length)
+  for (const id of unders) one.varint(id)
   one.varint(patterns.length)
   for (const pattern of patterns) {
     one.varint(pattern.length)
-    for (const models of pattern) { one.varint(models.length); for (const n of models) one.varint(n) }
+    for (const [under, ...models] of pattern) { one.varint(under).varint(models.length); for (const n of models) one.varint(n) }
   }
   one.varint(blocks.length)
   let last = 0
@@ -126,7 +128,7 @@ export function table (packs, sizes) {
     }
     out.varint(one.length).raw(one.done())
   }
-  const head = new Bytes().raw('RFLK').raw([8])
+  const head = new Bytes().raw('RFLK').raw([9])
   return head.u32(head.length + 4 + out.length).raw(out.done()).raw(names.done()).done()
 }
 

@@ -169,7 +169,35 @@ fn destroy(ctx: mut Ctx<Store>, said: List<Said>) {
     ctx.to_client_alike(GONE, "entity_destroy", w, [alike.ids(0usize), alike.NONE, alike.NONE])
 }
 
+// The blocks that get another state under their coat, or the usual stand-in again: a packet for each section. At once and in one with the changes the server sends,
+// as nothing of this may come after a later one.
+fn change(ctx: mut Ctx<Store>, said: List<Said>) ! Error {
+    var all = List<(i64, i64)>()
+    for one in said {
+        let (at, state) = match one {
+            Said.Under(at, n) => (at, ctx.store.coats.unders[usize.wrap(n - 1)]),
+            Said.Over(at, state) => (at, try ctx.store.down.maps.state(state)),
+            _ => continue,
+        }
+        let section = ((i64(at.x >> 4) & 0x3FFFFF) << 42) | ((i64(at.z >> 4) & 0x3FFFFF) << 20) | (i64(at.y >> 4) & 0xFFFFF)
+        all.push((section, (i64(state) << 12) | i64(((at.x & 15) << 8) | ((at.z & 15) << 4) | (at.y & 15))))
+    }
+    all.sort_by(|a, b| a.0.cmp(b.0))
+    var from = 0usize
+    while from < all.len() {
+        var end = from
+        while end < all.len() and all[end].0 == all[from].0 { end += 1 }
+        var w = Writer.new()
+        w.i64(all[from].0)
+        w.varint(i32.wrap(end - from))
+        for i in from..end { w.varlong(all[i].1) }
+        ctx.to_client("multi_block_change", w)
+        from = end
+    }
+}
+
 fn tell(ctx: mut Ctx<Store>, said: List<Said>) ! Error {
+    try change(mut ctx, said)
     destroy(mut ctx, said)
     if ctx.words.client < DISPLAYS {
         if ctx.store.coats.plates { try tell_of_plates(mut ctx, said) } else { try tell_of_stands(mut ctx, said) }
@@ -193,6 +221,8 @@ fn tell(ctx: mut Ctx<Store>, said: List<Said>) ! Error {
                 try shows(mut ctx, mut w, id, item, model, way)
             },
             Said.Wears(id, item, model, way) => try shows(mut ctx, mut w, id, item, model, way),
+            Said.Under(_, _) => {},
+            Said.Over(_, _) => {},
         }
     }
 }
@@ -276,6 +306,8 @@ fn tell_of_stands(ctx: mut Ctx<Store>, said: List<Said>) ! Error {
                 try wears(mut ctx, mut w, id, item, model)
             },
             Said.Wears(id, item, model, _) => try wears(mut ctx, mut w, id, item, model),
+            Said.Under(_, _) => {},
+            Said.Over(_, _) => {},
         }
     }
 }
@@ -287,6 +319,8 @@ fn tell_of_plates(ctx: mut Ctx<Store>, said: List<Said>) ! Error {
         match one {
             Said.Goes(_) => {},
             Said.Drops(_) => {},
+            Said.Under(_, _) => {},
+            Said.Over(_, _) => {},
             Said.Moves(id, model, way, _) => holds(mut ctx, mut w, id, model, way.3),
             Said.Shows(id, at, _, model, way) => {
                 let stand = standing(model, way.3)

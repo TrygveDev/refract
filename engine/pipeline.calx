@@ -66,7 +66,7 @@ import alike.{Alike, HEAD, marked}
 import brushing.{Brush, Brushing, brushing}
 import checksums.{Checksums, Sent as Summed, checksums}
 import diag.{Diagnostics, Loss}
-import dig_speed.{DigSpeeds, Digger, Sent, Watched, dig_speeds}
+import dig_speed.{DigSpeeds, Digger, Dressed, Sent, Watched, dig_speeds}
 import early.{Arrivals, Early, MAX_PACKETS, early}
 import explosions.{Explosions, explosions}
 import frame.{put_packet}
@@ -2851,7 +2851,7 @@ impl Translator {
         let lo_node = if lo_first { k } else { k + 1usize }
         let hi_node = if lo_first { k + 1usize } else { k }
         let (lo_up, lo_down, hi_up, hi_down) = self.session.around(lo_node, hi_node)
-        let call = Call { handler: usize.wrap(hop.handler), lo: self.routes.value.steps[k].value.lo, hi: self.routes.value.steps[k].value.hi, dir: dir, bound: way, state: state, lo_serverbound: lo_up, lo_clientbound: lo_down, hi_serverbound: hi_up, hi_clientbound: hi_down, diagnose: self.diagnosing, tick: self.digger.now, dressed: self.digger.dressed }
+        let call = Call { handler: usize.wrap(hop.handler), lo: self.routes.value.steps[k].value.lo, hi: self.routes.value.steps[k].value.hi, dir: dir, bound: way, state: state, lo_serverbound: lo_up, lo_clientbound: lo_down, hi_serverbound: hi_up, hi_clientbound: hi_down, diagnose: self.diagnosing, tick: self.digger.now, dressed: self.digger.dressed.on }
         let out_buffer = if hop.action == Action.Custom { self.buffer() } else { self.room(body.len()) }
         let io = self.session.run(k, Io { call: call, r: Reader.within(body, work), w: Writer.on(out_buffer), effects: [], bytes: self.buffer(), fault: none })
         self.stats.handlers += 1
@@ -2979,7 +2979,7 @@ impl Translator {
                         h.open()
                     }
                 },
-                Effect.Dressed(on) => self.digger.dressed = on,
+                Effect.Dressed(on, coats) => self.digger.dressed = Dressed { on: on, coats: coats },
                 Effect.Pictured(on) => self.picture(on),
                 Effect.Sounding(on) => self.sounding(on),
                 Effect.Close(reason) => {
