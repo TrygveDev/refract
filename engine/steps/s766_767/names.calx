@@ -22,10 +22,6 @@ pub const PAINTING_HEIGHTS_766: [i32; 30] = [1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1,
 pub const DISCS_766: str = "13 cat blocks chirp far mall mellohi stal strad ward 11 wait otherside relic 5 pigstep"
 pub const FIRST_DISC_766: i32 = 1168
 
-/// The songs of the discs 1.21 added. Their discs are `music_disc_13` on a 1.20.6 client (mapping
-/// report `docs/steps/mappings/s766_767.md`), so they play as 13.
-pub const NEW_SONGS_767: str = "creator creator_music_box precipice"
-
 /// The registries a 1.20.6 client has: its built-in ones and the eight synchronized ones. Its
 /// `update_tags` handler fails on a registry it doesn't have.
 pub const REGISTRIES_766: str = "activity armor_material attribute banner_pattern block block_entity_type block_predicate_type block_type cat_variant chat_type chunk_status command_argument_type creative_mode_tab custom_stat damage_type data_component_type decorated_pot_patterns dimension_type enchantment entity_sub_predicate_type entity_type float_provider_type fluid frog_variant game_event height_provider_type instrument int_provider_type item item_sub_predicate_type loot_condition_type loot_function_type loot_nbt_provider_type loot_number_provider_type loot_pool_entry_type loot_score_provider_type map_decoration_type memory_module_type menu mob_effect number_format_type painting_variant particle_type point_of_interest_type pos_rule_test position_source_type potion recipe_serializer recipe_type rule_block_entity_modifier rule_test schedule sensor_type sound_event stat_type trigger_type trim_material trim_pattern villager_profession villager_type wolf_variant worldgen/biome worldgen/biome_source worldgen/block_state_provider_type worldgen/carver worldgen/chunk_generator worldgen/density_function_type worldgen/feature worldgen/feature_size_type worldgen/foliage_placer_type worldgen/material_condition worldgen/material_rule worldgen/placement_modifier_type worldgen/pool_alias_binding worldgen/root_placer_type worldgen/structure_piece worldgen/structure_placement worldgen/structure_pool_element worldgen/structure_processor worldgen/structure_type worldgen/tree_decorator_type worldgen/trunk_placer_type"

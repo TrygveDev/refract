@@ -1,9 +1,9 @@
 # What a newer sound is worth to a player on an older game, for tools/textures/sounds.js, which puts the recordings
-# with the most worth for their size in the packs.
+# with the most worth for their size in the packs, and then one recording of every other sound that is worth anything.
 #
 #   <worth> <again> <sounds>
 #
-# worth  about how much of it a player hears. The recordings with the most worth for each KB are taken first, until there are 5 MB
+# worth  about how much of it a player hears. The recordings with the most worth for each KB are taken first, until there are 5 MB. With 0 none is
 # again  what a second recording of the same sound is worth beside the first, and a third beside the second. A step
 #        that is the same recording each time sounds like a machine, a door doesn't.
 # sounds separated by spaces; `*` is any text. The first line that fits counts.
@@ -11,11 +11,12 @@
 # The game plays these by itself and no server sends them (read in 26.4.1's own classes). An older game never does.
 0 0 *.idle *.crackle *.fire_crackle *.smoke block.*.ambient block.*.ambient_water block.*.ambient_ominous block.*.ambient.short
 0 0 block.bubble_column.* block.pointed_dripstone.drip_lava block.pointed_dripstone.drip_water block.beehive.drip block.potent_sulfur.noxious_gas
-0 0 entity.bee.loop entity.bee.loop_aggressive entity.breeze.whirl entity.happy_ghast.riding entity.nautilus.riding entity.zombie_nautilus.riding
-0 0 entity.minecart.inside.underwater entity.phantom.flap entity.sniffer.searching entity.sniffer.digging entity.warden.heartbeat
+0 0 entity.bee.loop entity.bee.loop_aggressive entity.happy_ghast.riding entity.nautilus.riding entity.zombie_nautilus.riding entity.minecart.inside.underwater
 0 0 ui.* music* ambient.* weather.*
-# It plays these when the server says that a mob did something, and Refract doesn't turn those words into sounds.
-0 0 entity.evoker_fangs.attack entity.illusioner.mirror_move entity.armadillo.peek item.totem.use
+0 0 entity.illusioner.mirror_move
+# These too, but Refract plays them where the mob is (engine/voices.calx): over and over the first ones, and the others when a mob does something.
+14 0.2 entity.breeze.whirl entity.phantom.flap entity.sniffer.searching entity.warden.heartbeat
+9 0.2 entity.sniffer.digging entity.evoker_fangs.attack entity.armadillo.peek item.totem.use
 # One's own blows on a block are played by the game too. Mostly they are the recordings of its steps.
 0 0 block.*.hit
 

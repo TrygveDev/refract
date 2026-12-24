@@ -1,0 +1,131 @@
+/// The numbers in the tooltip of a weapon or a piece of armor that the client's game lacks.
+///
+/// A game that lacks a mace shows an iron sword under its name, and the tooltip has the sword's damage and speed: they are the item's own, and
+/// the server doesn't say them. So the stack gets those of the real item as `attribute_modifiers`, which every game shows instead of the item's.
+/// They change nothing but that: the server works out what a hit does and tells the client its attributes. A game takes them from a stack only
+/// where it is the server (`LivingEntity.tick`, 1.20.4 to 1.21.10 jars).
+///
+/// From 1.21 on a game knows the damage and the speed of the item itself by their name, and shows what they come to: " 6 Attack Damage". Up to
+/// 1.20.6 it compares with the very object its own items have (`ItemStack.getTooltipLines`, `if_acmpne` in the jars of 1.8.9 to 1.20.6), which nothing
+/// from a server can be, and shows what is added: "+5 Attack Damage" and "-3.4 Attack Speed". There they are what they come to, under other names, so that
+/// it says "+6 Attack Damage" and "+0.6 Attack Speed".
+module steps.s777_778.numbers
+
+import gen.numbers.{ITEMS, MODIFIERS}
+import wire.{MAX_STRING, Reader, Writer}
+
+// The last protocol that shows the damage and the speed as what is added.
+const SHOWS_ADDED: i32 = 766
+// The last one whose armor for a horse has no numbers in its tooltip, and that has no group of slots for it.
+const HORSES_SAY_NOTHING: i32 = 765
+// 1.8, which has numbers for damage alone. What it says is what a hit does, with the 1 of the bare hand.
+const ONLY_DAMAGE: i32 = 47
+
+// 1.9, which has no word for toughness (`types.modifiers`).
+const KNOWS_NO_TOUGHNESS: i32 = 107
+
+// Attributes and the group of slots of an animal's body, as 26.4 numbers them.
+const TOUGHNESS: i32 = 2
+const ATTACK_DAMAGE: i32 = 3
+const ATTACK_SPEED: i32 = 5
+const BODY: i32 = 9
+
+/// The body of `attribute_modifiers` for `item` of 26.4 in a client of protocol `client`, or none if it has the item with
+/// the same ones, or shows no numbers either way.
+pub fn numbers_of(item: i32, client: i32) -> Writer? {
+    let at = ITEMS.position(|i| i.0 == item) else return none
+    let (_, lacks, first, after) = ITEMS[at]
+    if client > lacks { return none }
+    var shown = 0
+    var all = Writer.new()
+    for i in first..after {
+        let (attribute, name, amount, slot) = MODIFIERS[usize.wrap(i)]
+        if (client <= ONLY_DAMAGE and attribute != ATTACK_DAMAGE) or (client <= KNOWS_NO_TOUGHNESS and attribute == TOUGHNESS) { continue }
+        if client <= HORSES_SAY_NOTHING and slot == BODY { continue }
+        // What the bare hand has.
+        let hand = match attribute {
+            ATTACK_DAMAGE => 1.0,
+            ATTACK_SPEED => 4.0,
+            _ => 0.0,
+        }
+        let sum = client <= SHOWS_ADDED and hand != 0.0
+        shown += 1
+        all.varint(attribute)
+        all.string(if sum { name.replace("minecraft:", "refract:") } else { String(name) }, MAX_STRING)
+        all.f64(if sum { amount + hand } else { amount })
+        // Added, in these slots, and shown as usual.
+        all.varint(0)
+        all.varint(slot)
+        all.varint(0)
+    }
+    // An item that says nothing gets an empty list, for its stand-in does.
+    if shown == 0 and first != after { return none }
+    var w = Writer.new()
+    w.varint(shown)
+    w.append(all)
+    return some(w)
+}
+
+/// Reads the body of `attribute_modifiers` as a client of protocol `client`, from 1.21 to 1.21.10, gets it, for tests.
+pub fn go_past_numbers(r: mut Reader, client: i32) ! Error {
+    for _ in 0..try r.varint() {
+        _ = try r.varint()
+        _ = try r.string(MAX_STRING)
+        _ = try r.f64()
+        // How it is added, the slots, and from 1.21.6 on whether it is shown.
+        for _ in 0..(if client > 770 { 3 } else { 2 }) { _ = try r.varint() }
+    }
+}
+
+// Item IDs of 26.4 (registry report).
+const COPPER_AXE: i32 = 1056
+const NETHERITE_CHESTPLATE: i32 = 1116
+const MACE: i32 = 1399
+const SHIELD: i32 = 1471
+
+// Each modifier in `item`'s numbers for `client`: its attribute, name, amount and slots.
+fn read_back(item: i32, client: i32) -> List<(i32, String, f64, i32)> ! Error {
+    var r = Reader.new(numbers_of(item, client)!.into_bytes())
+    var out: List<(i32, String, f64, i32)> = []
+    for _ in 0..try r.varint() {
+        let (attribute, name, amount) = (try r.varint(), try r.string(MAX_STRING), try r.f64())
+        assert((try r.varint()) == 0)
+        out.push((attribute, name, amount, try r.varint()))
+        assert((try r.varint()) == 0)
+    }
+    assert(r.left() == 0usize)
+    return out
+}
+
+@test
+fn a_weapon_says_what_a_hit_does() ! Error {
+    // From 1.21 on as the server has them.
+    for client in [767, 772] {
+        assert((try read_back(COPPER_AXE, client)) == [(3, String("minecraft:base_attack_damage"), 8.0, 1), (5, String("minecraft:base_attack_speed"), -3.200000047683716, 1)])
+    }
+    // Before, what they come to.
+    for client in [107, 340, 578, 765, 766] {
+        let told = try read_back(COPPER_AXE, client)
+        assert(told[0] == (3, String("refract:base_attack_damage"), 9.0, 1) and told[1].1 == "refract:base_attack_speed" and told[1].2 > 0.79 and told[1].2 < 0.81, "{client}")
+    }
+    // 1.8 has no speed.
+    assert((try read_back(MACE, 47)) == [(3, String("refract:base_attack_damage"), 6.0, 1)])
+}
+
+@test
+fn armor_says_what_it_protects_from() ! Error {
+    let slots = 6
+    let (armor, toughness, knockback) = ((1, String("minecraft:armor.chestplate"), 8.0, slots), (2, String("minecraft:armor.chestplate"), 3.0, slots), (20, String("minecraft:armor.chestplate"), 0.10000000149011612, slots))
+    assert((try read_back(NETHERITE_CHESTPLATE, 578)) == [armor.copy(), toughness, knockback.copy()])
+    assert((try read_back(NETHERITE_CHESTPLATE, 107)) == [armor, knockback])
+}
+
+@test
+fn only_what_a_game_lacks_gets_numbers() ! Error {
+    // 1.8 has no numbers for armor, 1.16 has the piece, 1.21 the mace of today, and a stone (1) is a stone.
+    for (item, client) in [(NETHERITE_CHESTPLATE, 47), (NETHERITE_CHESTPLATE, 735), (MACE, 767), (COPPER_AXE, 773), (1, 47)] {
+        assert(numbers_of(item, client) == none, "{client}: {item}")
+    }
+    // A shield is a sword on 1.8, and says nothing itself.
+    assert((try read_back(SHIELD, 47)).is_empty() and numbers_of(SHIELD, 107) == none)
+}
