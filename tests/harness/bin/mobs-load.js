@@ -21,6 +21,7 @@ Players stand around a pen in which mobs walk about. Prints how long Refract wor
   --clients <a,b>   which versions, each measured by itself. Default 1.19.4,1.20.1,1.21.1,1.21.4,1.21.8
   --players <n>     how many of a version stand there, default 10
   --mob <type>      which, default copper_golem
+  --wears <item>    what each has on its body, such as red_harness
   --mobs <n>        how many of them walk there, default 32
   --shown <a,b>     what newer_mobs is set to, in turn. Default 0,32,32,0
   --seconds <n>     how long each is measured, default 30
@@ -55,7 +56,7 @@ async function join (n, protocol, port) {
 run(async () => {
   const { values } = cli(USAGE, {
     task: { type: 'string' }, slot: { type: 'string' }, clients: { type: 'string', default: '1.19.4,1.20.1,1.21.1,1.21.4,1.21.8' }, players: { type: 'string', default: '10' },
-    mob: { type: 'string', default: 'copper_golem' }, mobs: { type: 'string', default: '32' }, shown: { type: 'string', default: '0,32,32,0' }, seconds: { type: 'string', default: '30' },
+    mob: { type: 'string', default: 'copper_golem' }, wears: { type: 'string' }, mobs: { type: 'string', default: '32' }, shown: { type: 'string', default: '0,32,32,0' }, seconds: { type: 'string', default: '30' },
     plugin: { type: 'string' }, calcite: { type: 'string' }, out: { type: 'string' }, 'log-dir': { type: 'string' }
   })
   const [players, mobs, seconds] = [values.players, values.mobs, values.seconds].map(Number)
@@ -78,7 +79,8 @@ run(async () => {
       await server.order(`fill ${-WIDE - 1} -60 ${-WIDE - 1} ${WIDE + 1} -58 ${WIDE + 1} minecraft:barrier outline`)
       await server.order(`fill ${-WIDE} -60 ${-WIDE} ${WIDE} -58 ${WIDE} minecraft:air`)
       await server.order('kill @e[type=!player]')
-      for (let i = 0; i < mobs; i++) await server.order(`summon minecraft:${values.mob} ${(i * 5) % (2 * WIDE - 1) - WIDE + 1} -60 ${(i * 7) % (2 * WIDE - 1) - WIDE + 1} {PersistenceRequired:1b}`)
+      const worn = values.wears ? `,equipment:{body:{id:"minecraft:${values.wears}"}}` : ''
+      for (let i = 0; i < mobs; i++) await server.order(`summon minecraft:${values.mob} ${(i * 5) % (2 * WIDE - 1) - WIDE + 1} -60 ${(i * 7) % (2 * WIDE - 1) - WIDE + 1} {PersistenceRequired:1b${worn}}`)
       for (const version of values.clients.split(',')) {
         const all = []
         try {
