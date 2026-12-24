@@ -30,6 +30,23 @@ override s210_315 block down brown_shulker_box -> 159:12 -- a whole block of its
 override s210_315 block down green_shulker_box -> 159:13 -- a whole block of its colour
 override s210_315 block down red_shulker_box -> 159:14 -- a whole block of its colour
 override s210_315 block down black_shulker_box -> 159:15 -- a whole block of its colour
+# And so their items, which players sort by colour.
+override s210_315 item down white_shulker_box -> 159:0 -- the block it goes down as
+override s210_315 item down orange_shulker_box -> 159:1 -- the block it goes down as
+override s210_315 item down magenta_shulker_box -> 159:2 -- the block it goes down as
+override s210_315 item down light_blue_shulker_box -> 159:3 -- the block it goes down as
+override s210_315 item down yellow_shulker_box -> 159:4 -- the block it goes down as
+override s210_315 item down lime_shulker_box -> 159:5 -- the block it goes down as
+override s210_315 item down pink_shulker_box -> 159:6 -- the block it goes down as
+override s210_315 item down gray_shulker_box -> 159:7 -- the block it goes down as
+override s210_315 item down light_gray_shulker_box -> 159:8 -- the block it goes down as
+override s210_315 item down cyan_shulker_box -> 159:9 -- the block it goes down as
+override s210_315 item down purple_shulker_box -> 159:10 -- the block it goes down as
+override s210_315 item down blue_shulker_box -> 159:11 -- the block it goes down as
+override s210_315 item down brown_shulker_box -> 159:12 -- the block it goes down as
+override s210_315 item down green_shulker_box -> 159:13 -- the block it goes down as
+override s210_315 item down red_shulker_box -> 159:14 -- the block it goes down as
+override s210_315 item down black_shulker_box -> 159:15 -- the block it goes down as
 
 override s754_755 block down big_dripleaf[tilt=full] -> fern -- the leaf hangs down and the player falls through it
 override s340_393 block down sea_pickle[waterlogged=false] -> 140:0 -- on land it is small and solid, not water
