@@ -254,6 +254,7 @@ fallback block azalea_leaves | flowering_azalea_leaves -> oak_leaves
 fallback block rooted_dirt -> dirt | coarse_dirt
 fallback block dirt_path -> grass_path
 fallback block grass_path -> farmland
+fallback item grass_path -> dirt -- 1.8 has no picture for farmland as an item: a black and purple block
 fallback block glow_lichen | sculk_vein | resin_clump -> vine | air
 # A vine without any attached faces has no model on some clients.
 fallback block hanging_roots -> dead_bush
