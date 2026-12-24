@@ -15,7 +15,7 @@
 /// | 1.20.2 | The first of the displays: they move over some ticks like a mob | Each display is told, and the game turns it over three ticks |
 /// | 1.19.4 | An armor stand nobody sees, because a display jumps to where it is told to be | A game turns a display at once, but takes its time over how what it shows is turned. So the whole mob is turned in there |
 ///
-/// The stand-in is seen again while the real mob can't be shown: it rides something, the player rides it, there are nearer ones than the owner allows (`newer_mobs`), or its
+/// The stand-in is seen again while the real mob can't be shown: it rides something, the player steers it, there are nearer ones than the owner allows (`newer_mobs`), or its
 /// data hasn't come yet.
 module likeness
 
@@ -248,7 +248,7 @@ struct Body {
     near: bool
     on: i32? = none
     lost: bool = false
-    /// Whether the player rides it. Their game moves it before the server knows, so parts that come behind would be left behind.
+    /// Whether the player steers it. Their game moves it before the server knows, so parts that come behind would be left behind.
     ridden: bool = false
     /// The first of its IDs, or 0 while its parts aren't shown, and that of its carrier. The second is its name's, and the displays have the others.
     first: i32 = 0
@@ -746,7 +746,8 @@ impl Likenesses {
         for _ in 0usize..(try r.count(MAX_LIST)) { riders.push(try r.varint()) }
         if let its_own = m.mobs.remove(mount) {
             var its = its_own
-            its.ridden = riders.contains(m.me)
+            // The first of them steers, and the others go where the server says.
+            its.ridden = not riders.is_empty() and riders[0] == m.me
             let (before, first) = (its.mounted, its.first)
             its.mounted = not riders.is_empty()
             self.settle(mut m, mount, mut its, mut behind)
