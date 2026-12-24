@@ -86,7 +86,7 @@ A visit says what went wrong, not why: with nothing set up there is no trace. Pl
 
 Blocks and items look the same in every visit of a version, to the pixel. So 22 places in nine of the pictures are compared with what somebody has seen there before and found right: the blocks that are
 broken and placed, and the items in the hotbar, the chest and the crafting table. `tests/harness/looks.json` has them, nine colors a place, each the mean of a ninth of it. That is far too coarse to
-see a texture in. The check fails when one of the nine is more than 7 of 255 away from what it was. Two visits of the same version were 5 apart at most in three runs of all 52, a copper axe and a copper pickaxe are 26 apart, and a block that wasn't placed more than 50.
+see a texture in. The ground there is two blocks thick, as on a thin floor [some blocks are dark at the foot](LEGACY_TEXTURES.md#how-it-works) up to 1.13.2 (scene `lit-to-the-foot.json`). The check fails when one of the nine is more than 7 of 255 away from what it was. Two visits of the same version were 5 apart at most in three runs of all 52, a copper axe and a copper pickaxe are 26 apart, and a block that wasn't placed more than 50.
 A picture that doesn't fit is taken again for eight seconds, because a game on a busy machine draws late. Where nothing is recorded yet, it is taken until two in a row are alike. `lateMs` in the notes says how long the last one took.
 
 **The rest a person has to look at**, because it moves or is never the same twice: mobs, the world, the Nether, the sky, chat, menus, and what the player holds. `summary.md` names those pictures, and `sheet-1.png` and `sheet-2.png`
