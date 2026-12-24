@@ -214,8 +214,10 @@ impl Lift {
         }
         let at = self.at else return none
         let from = before ?? at
-        let gone = Way { x: at.x - from.x, y: at.y - from.y, z: at.z - from.z }
-        if not self.near(at) or gone.x.abs() > FAR or gone.y.abs() > FAR or gone.z.abs() > FAR {
+        var gone = Way { x: at.x - from.x, y: at.y - from.y, z: at.z - from.z }
+        // Who has been put there stands still.
+        if gone.x.abs() > FAR or gone.y.abs() > FAR or gone.z.abs() > FAR { gone = Way {} }
+        if not self.near(at) {
             self.gone = Way {}
             return none
         }

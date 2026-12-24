@@ -114,7 +114,8 @@ packets. What is left:
   - Scaffolding is a ladder up to 1.13.2. No block there can be both climbed and stood on, so one slides down from the top and holds on by sneaking.
   - Cave vines go as a fern up to 1.15.2, which can be aimed at from all sides for the berries, but not climbed. Weeping and twisting vines are a vine, and up to 1.13.2 a game climbs one only while it walks
     against something solid, which hanging vines have not.
-  - A column of bubbles is still water up to 1.12.2.
+  - A column of bubbles carries the player up to 1.12.2 too, but nobody sees or hears the bubbles, and a boat over one floats as on still water. The first are particles and sounds the newest game makes by itself
+    from the block, and the boat is the player's own game's to move. *Read in code*. Start: `engine/steps/s340_393/bubbles.calx`, which has the columns.
 - **Stand-ins that are solid where the block is not.** Powder snow can be stood on up to 1.16.5 by who has no pack, on 1.8 by who has not turned it on (*measured* with bots). [BLOCKS](../BLOCKS.md) has them all, on every version. Start: the block tables ([MAPPINGS](MAPPINGS.md)).
 - **A refused placing is only tried on samples**: doors, beds, a tall plant, fences and what else is joined to its neighbours, and buckets when the
   server says no (scenes `refused-halves.json` and `refused-neighbours.json`, and `protected` and `buckets` in the survival suite). What is allowed has been gone through: every item placed on land and in water, and

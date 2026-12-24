@@ -6,7 +6,8 @@ import { line, listen, through } from '../player.js'
 
 /** The first protocol with the block. */
 const COLUMNS = 393
-const HIGH = 6
+/** Higher than the player gets in the time an answer needs, so that none is about the surface. */
+const HIGH = 10
 const UNIT = 8000
 
 export default {
@@ -31,13 +32,14 @@ export default {
         ctx.touch(at(0, 0, 0), ground)
         // The bubbles go up by themselves, tick after tick.
         await ctx.idle(1000)
-        await server.order(`tp ${me} ${HOME.x + 0.5} ${HOME.y + 3} ${HOME.z + 0.5} 0 0`)
+        await server.order(`tp ${me} ${HOME.x + 0.5} ${HOME.y + (sign > 0 ? 2 : 6)} ${HOME.z + 0.5} 0 0`)
         await ctx.idle(300)
         const from = client.position()
         heard = []
         await through(ctx, line(from, { x: 0, y: 0.05 * sign, z: 0 }, 20))
-        await ctx.idle(200 + 2 * (ctx.options.latency ?? 0))
+        // What comes from now on is about the bot's own way back to the ground.
         const pushes = heard
+        heard = []
         seen[ground] = pushes
         if (protocol >= COLUMNS) {
           if (pushes.length) ctx.problem(`${ground}: a game with bubbles is told ${pushes.length} times how they carry it`)
