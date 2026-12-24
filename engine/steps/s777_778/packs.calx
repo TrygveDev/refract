@@ -24,7 +24,8 @@
 /// - Up to 1.20.2 the plugin makes one pack out of the server's own and Refract's (`textures.joined`), and that
 ///   goes out in the server's offer: the same question, and one answer, which is the server's. The first
 ///   player of a version gets the server's alone, as that is when the plugin hears of it. So does one whose game
-///   couldn't fetch the joined one. The server never hears of that.
+///   couldn't fetch the joined one. The server never hears of that. Once there is one with the newer sounds in it too, that goes out, and
+///   the one without them to a client that couldn't fetch it.
 /// - From 1.20.3 on Refract's goes out right before the server's and lies beneath it. It holds block states of the
 ///   game's own blocks, and up to 1.21.1 models of its own items, which the server's may have changed. So
 ///   the plugin looks which files the server's has (`textures.theirs`): what stands on one of those keeps its
@@ -429,10 +430,11 @@ fn tell_server(ctx: mut Ctx<Store>, id: Uuid, action: i32) {
 
 // Offers the pack made of the server's own at `url` and Refract's in the place of the server's own. False if there is
 // none, and then has the plugin make one for the next player.
-fn joined_offer(ctx: mut Ctx<Store>, id: Uuid, url: String) -> bool ! Error {
+// It may have the newer `sounds` in it too.
+fn joined_offer(ctx: mut Ctx<Store>, id: Uuid, url: String, sounds: bool = true) -> bool ! Error {
     let here = ctx.r.mark()
     let sha1 = try ctx.r.string(40)
-    let made = ctx.joined_pack(url, sha1) else {
+    let made = ctx.joined_pack(url, sha1, sounds: sounds) else {
         ctx.ask_pack(url.copy())
         ctx.r.seek(here)
         return false
@@ -451,6 +453,7 @@ fn joined_offer(ctx: mut Ctx<Store>, id: Uuid, url: String) -> bool ! Error {
     w.raw(rest)
     ctx.to_client("add_resource_pack", w)
     ctx.store.look.alone = some(alone.into_bytes())
+    ctx.store.look.sounds = made.sounds
     ctx.store.look.phase = Phase.Offered
     ctx.store.look.beneath = true
     ctx.store.look.url = url.copy()
