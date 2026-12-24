@@ -996,7 +996,7 @@ with the thirteen stages from `storage` on.
 | `closing` | A window closed by the player, a chest or a full crafting table that breaks, a player taken far away, a second window straight after the first and a death: the stack on the cursor is never lost or doubled. 105 windows in a row open. |
 | `holding` | Items used by holding the button and letting go, with a second client watching: a spyglass, goat horn, spear and shield are in use for as long as the button is down, the second client is told to hold a spear up from 1.21.2 to 1.21.10 (`tests/harness/scenes/charging-spear.json` shows it in Mojang's own game), and up to 1.16.5 the spyglass zooms for just as long, a trident flies when it is let go, a crossbow takes its 25 ticks to load, also if the button stays down, shoots with a click and is empty then, with as many arrows left for the client as for the server, a bundle empties by one or by all, and no more once the button is up (`tests/harness/scenes/bundles-used.json` has Mojang's own 1.8.9, 1.12.2, 1.16.5 and 1.20.4 do it, run 51201075242), a player who isn't hungry eats a suspicious stew by holding and not by one click (`tests/harness/scenes/eating-on-1.8.json` has Mojang's own 1.8.9 do it, and eat and drink other things), a brush uncovers a diamond, and up to 1.19.3 the player is told of each stroke once (`tests/harness/scenes/brush.json` has Mojang's own game do it). A stab with a spear does 3 damage, a charge at a run hurts, and the client is neither slowed for it nor told that it is hurt itself (1.9 to 1.21.10). The bot repeats a use as Mojang's client does for an item it doesn't know as held, every fourth of its ticks, and up to 1.13.2 it begins anew when the stack in its hand changes, as that game does. `crossbows.json` is the crossbow and the bundle in Mojang's own game. |
 | `bubbles` | A player swims up in a shaft over soul sand and down in one over magma. Up to 1.12.2 each move is answered with the speed the newest game would go on with, up to 0.7 blocks per tick up and 0.3 down, and from 1.13 on nothing is said. Still water carries nobody. `tests/harness/scenes/elevators.json` has Mojang's own games ride. |
-| `falls` | A player comes down six blocks, without and with Slow Falling. From 1.9 to 1.12.2 they get a Levitation below zero, a step lower each time, that is gone on the ground, and no other version gets one. The server's own Levitation goes before it. `tests/harness/scenes/falls.json` has Mojang's own games fall, jump and climb with it. |
+| `falls` | A player comes down six blocks, without and with Slow Falling, and has Levitation. From 1.9 to 1.12.2 a slow fall is a Levitation below zero, a step lower each time, that is gone on the ground, and the server's own goes before it. 1.8 is told the speed of each tick for both, and newer versions nothing but their own effects. `tests/harness/scenes/falls.json` has Mojang's own games fall, jump, climb and rise with them. |
 | `riptide` | A trident with each level of Riptide, let go in water with the player turned three ways. Up to 1.12.2 the client is pushed once, as far as the newest game goes by itself, and from 1.13 on not at all. Without water nothing happens. `tests/harness/scenes/riptide.json` has Mojang's own games fly, and says in the server's log where they land. |
 | `operator` | A second player joins, is made an operator, loses it, and joins again as an operator. Each time the client can read the whole tree of commands: every argument is one its version has, and 1.19.3 to 26.3 know every registry the tree makes them look up. An advancement is completed and `/time` works. 1.8 to 1.12.2 have no tree and complete `/tim`. |
 | `border` | The world border grows at 20 blocks a second for the client too, from where the server has it, and so it does for a second player who joins on the way. Both warn as many seconds ahead as the server is set to. |
@@ -1636,6 +1636,24 @@ bit leaves holes behind that nothing else fits in. The player gets 160 new chunk
 made without the room it needs: use `Writer.room` for it.
 The same walk says what a chunk takes: at most 234,000 turns up to 1.15.2 and 49,000 from 1.16 on, with a limit a little above. With many
 players on a server most of the time goes there ([how to write such a loop](STEPS.md#what-comes-many-times)).
+
+## What a small packet costs
+
+Two of three packets of an evening say that a mob or a player moved, turned or was pushed. No feature has much to do with them, but each can make all of them dearer by asking about each. `small-packets.js` sends a
+made-up evening (`lib/made-evening.js`: 40 seconds with 57 players and mobs, in the shares of a recorded one) to 1.8.9, 1.16.5 and 1.21.8, and counts the loop turns of these packets. More than 2 % over what
+`tests/harness/small-packets.json` says is red in a pull request, and a warning on `main`. It takes a second, and `check.js` runs it too.
+
+```sh
+calx build --release --fuel tools/xlate/xlate.calx -o build/xlate
+node tests/harness/bin/small-packets.js build/xlate           # what a packet takes now, beside what is written down
+node tests/harness/bin/small-packets.js build/xlate --write   # write that down
+```
+
+- **When it is red**, see [Something that looks at packets](STEPS.md#something-that-looks-at-packets). When every packet does have to pay for something, `--write` it and say in the pull request why it is worth that.
+- **When it says "cheaper"**, `--write` it too, or the next one can use up what you saved.
+- **What moves it**: of 17 states of `main` on 24 December the five that asked something new of every packet added 4 to 11 turns each on 1.8.9, to 172 in the morning. The others moved it by 2 at most.
+- **What it doesn't see**: memory that is taken and copied counts no turn. The same day cost 23 % more turns for these packets on 1.8.9, and 16 % more time for a whole evening. For that, weigh the two builds
+  ([An evening with many players](#an-evening-with-many-players)).
 
 ## The same bytes as before
 
