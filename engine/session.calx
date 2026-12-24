@@ -54,8 +54,8 @@ pub enum Effect {
     HoldOn(i64)
     /// Send on what was kept back (`Ctx.release`).
     Release
-    /// From here on the client has the blocks of Refract's pack, or no longer (`Ctx.dressed`).
-    Dressed(bool)
+    /// From here on the client has the blocks of Refract's pack, or no longer, and displays over some (`Ctx.dressed`).
+    Dressed(bool, bool)
     Sounding(bool)
     /// Close the connection, with a reason.
     Close(String)

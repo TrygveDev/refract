@@ -14,10 +14,13 @@
 /// **In front of the stand-in.** A coat is hardly larger than what is under it, so that the frame around the block the player points at still
 /// shows. The farther off, the less a game can tell two things apart that are so near each other, and it would draw bits of both. So
 /// beyond the player's reach the whole coat is moved a little toward them (`RINGS`): on each side they can see it is in front then.
+///
+/// **Under it.** What sticks out from under its coat would be seen: a torch where a candle is. So while the coat is there the client has another state in its place, one the
+/// pack draws nothing for or one the coat hides (`Coats.under`, tools/textures/under.js). It gets the usual stand-in back when the coat goes.
 module steps.s777_778.laid
 
 import gen.solid.{SOLID}
-import textures.looks.{COAT_IDS, Coats, How, Model, looks_for}
+import textures.looks.{COAT_IDS, Coats, How, Model, Under, looks_for}
 import wire.{Position}
 
 /// Where the middle of the player's feet is.
@@ -28,6 +31,9 @@ pub const DISPLAYS: i32 = 762
 
 /// How far from the player's eyes the middle of a block may be that has some.
 const FAR: i32 = 32
+
+/// The same for what is small, and of which there can be hundreds: a meadow of petals, seagrass (`Under.close`).
+const CLOSE: i32 = 16
 
 // How many kinds of blocks with a coat a look has room for without growing.
 const KINDS: usize = 32
@@ -200,6 +206,8 @@ struct Shown {
     there: i32
     sides: i32
     moved: (i32, i32, i32, i32)
+    /// What the client has under them (`Under.place`).
+    under: i32 = 0
 }
 
 /// What the client is to be told.
@@ -213,6 +221,10 @@ pub enum Said {
     Goes(i32)
     /// The same, of a block that others show now.
     Drops(i32)
+    /// The client is to have number so much of `Laid.unders`, from 1 on, at this place.
+    Under(Position, i32)
+    /// It is to have this state there again, as it goes without a coat.
+    Over(Position, i32)
 }
 
 pub struct Laid {
@@ -220,6 +232,8 @@ pub struct Laid {
     pub coats: Coats
     /// How the client tells the models apart.
     pub how: How
+    /// `Coats.unders`, as 26.3 calls them.
+    pub unders: List<i32> = []
     chunks: Map<i64, List<Coated>>
     shown: Map<i64, Shown>
     /// Where the player is, and where they were when the nearest were looked for. None if what is near changed since.
@@ -309,10 +323,11 @@ fn nearest(chunks: Map<i64, List<Coated>>, coats: Coats, most: usize, eye: Place
                 } else {
                     kind = kinds.len()
                     let (item, models) = coats.of(state) ?? (0usize, List<Model>())
-                    kinds.push(Kind { state: state, sides: coats.sides(state), item: item, models: models })
+                    kinds.push(Kind { state: state, sides: coats.sides(state), item: item, models: models, under: coats.under(state) })
                     known.insert(state, kind)
                 }
             }
+            if away > CLOSE * CLOSE and kinds[kind].under.close { continue }
             let sides = (side_x[bx] | side_y[by] | side_z[bz]) & ~found[i].shut[n]
             let count = takes(kinds[kind].sides, sides)
             // One in the ground, or that shows nothing from here.
@@ -334,6 +349,8 @@ fn chunk_key(x: i32, z: i32) -> i64 { return (i64(x) << 32) | (i64(z) & 0xFFFFFF
 
 // A block's key.
 fn key_of(at: Position) -> i64 { return (i64(at.x) << 38) | ((i64(at.z) & 0x3FFFFFF) << 12) | (i64(at.y) & 0xFFF) }
+
+fn place_of(key: i64) -> Position { return Position { x: i32.wrap(key >> 38), y: i32.wrap((key << 52) >> 52), z: i32.wrap((key << 26) >> 38) } }
 
 // How a coat at `at` is moved whose middle is `away` from `eye`, squared: which way along each axis, and by which of `RINGS`.
 fn moved(at: Position, away: i32, eye: Place) -> (i32, i32, i32, i32) {
@@ -385,6 +402,7 @@ struct Kind {
     sides: i32
     item: usize
     models: List<Model>
+    under: Under
 }
 
 // A block with one, `away` from the player's eyes, squared and in whole numbers. `kind` is its place among those there are, and `sides`
@@ -409,14 +427,31 @@ impl Laid {
 
     /// The client has the pack, in which these blocks have a coat. It gets at most `most` displays (`newer_textures_displays`), or half as
     /// many armor stands, each of which costs a game several times as much to draw (docs/dev/LEGACY_TEXTURES.md, "Displays over a
-    /// stand-in"). With 0 no block counts as one that has a coat, so nothing is remembered either. `ghosts` says whether a spectator would see the stands.
-    pub fn dress(mut self, coats: Coats, how: How, most: usize, ghosts: bool = false) {
+    /// stand-in"). With 0 no block counts as one that has a coat, so nothing is remembered either. `ghosts` says whether a spectator would see the stands, and
+    /// `unders` what the client has in place of `Coats.unders`.
+    pub fn dress(mut self, coats: Coats, how: How, most: usize, ghosts: bool = false, unders: own List<i32> = []) {
         if most == 0 { return }
         self.ghosts = ghosts
         self.looked = none
         self.most = if self.stands { most / 2 } else { most }
         self.coats = coats.copy()
         self.how = how
+        self.unders = unders
+    }
+
+    /// What the client has for block state `state` at `at` if that isn't the usual stand-in, as 26.3 calls it. Ask after `look`.
+    pub fn under(self, at: Position, state: i32) -> i32? {
+        if self.unders.is_empty() { return none }
+        let old = self.shown.find(key_of(at)) else return none
+        return if old.under > 0 and old.state == state { some(self.unders[usize.wrap(old.under - 1)]) } else { none }
+    }
+
+    // The state with a coat at `at`, or -1.
+    fn state_at(self, at: Position) -> i32 {
+        let found = self.chunks.find(chunk_key(at.x >> 4, at.z >> 4)) else return -1
+        let i = found.position(|s| s.section == at.y >> 4) else return -1
+        let (n, there) = found[i].find(index_of(at))
+        return if there { (found[i].blocks[n] >> 3) & 0xFFFF } else { -1 }
     }
 
     /// How many models block state `state` has: 0 for nearly every one.
@@ -432,6 +467,12 @@ impl Laid {
 
     /// The client forgot a chunk.
     pub fn unload(mut self, x: i32, z: i32) {
+        // If it comes again it has the usual stand-ins.
+        if not self.unders.is_empty() {
+            var here = List<i64>()
+            for (key, old) in self.shown { if old.under > 0 and i32.wrap(key >> 42) == x and i32.wrap((key << 26) >> 42) == z { here.push(key) } }
+            for key in here { if let old = mut self.shown.find(key) { old.under = 0 } }
+        }
         if self.chunks.remove(chunk_key(x, z)) != none and self.near(x, z) { self.looked = none }
     }
 
@@ -520,18 +561,20 @@ impl Laid {
             if near.away > limit or kinds[near.kind].models.is_empty() { continue }
             let key = key_of(near.at)
             let state = kinds[near.kind].state
-            var way = moved(near.at, near.away, eye)
-            var (first, ids, was, moved_before) = (0, IN_ORDER, 0, way)
+            let under = kinds[near.kind].under.place
+            var way = if kinds[near.kind].under.unseen { (0, 0, 0, 0) } else { moved(near.at, near.away, eye) }
+            var (first, ids, was, moved_before, had) = (0, IN_ORDER, 0, way, 0)
             var there = 0
             for (i, m) in kinds[near.kind].models.enumerate() { if m.side == 0 or (near.sides >> (m.side - 1)) & 1 == 1 { there = there | (1 << i32.wrap(i)) } }
             // What its displays showed until now, if it was another block or state, and as which item.
             var (changed, as_item, showed) = (false, 0usize, [0; 16])
             if let old = mut self.shown.find(key) {
+                had = old.under
                 if old.state == state {
                     old.turn = self.turn
                     way = stays(old.moved, way)
                     // Most are as they were.
-                    if old.sides == near.sides and old.moved == way { continue }
+                    if old.sides == near.sides and old.moved == way and had == under { continue }
                     first = old.first
                     ids = old.ids
                     was = old.there
@@ -554,6 +597,7 @@ impl Laid {
                 }
             }
             if first == 0 { first = self.numbers() }
+            if had != under { out.push(if under > 0 { Said.Under(near.at, under) } else { Said.Over(near.at, state) }) }
             for (i, m) in kinds[near.kind].models.enumerate() {
                 let (id, bit) = (first + id_of(ids, i), 1 << i32.wrap(i))
                 if there & bit != 0 and was & bit == 0 {
@@ -565,11 +609,16 @@ impl Laid {
                     if changed and (as_item != kinds[near.kind].item or showed[i] != m.number) { out.push(Said.Wears(id, kinds[near.kind].item, m, way)) }
                 }
             }
-            self.shown.insert(key, Shown { state: state, turn: self.turn, first: first, ids: ids, there: there, sides: near.sides, moved: way })
+            self.shown.insert(key, Shown { state: state, turn: self.turn, first: first, ids: ids, there: there, sides: near.sides, moved: way, under: under })
         }
         var left = List<i64>()
         for (key, old) in self.shown { if old.turn != self.turn { left.push(key) } }
-        for key in left { if let old = self.shown.remove(key) { gone(old, mut out) } }
+        for key in left {
+            let old = self.shown.remove(key) else continue
+            gone(old, mut out)
+            // Of a block that is another now the client is told by the packet that says so.
+            if old.under > 0 and self.state_at(place_of(key)) == old.state { out.push(Said.Over(place_of(key), old.state)) }
+        }
         return out
     }
 
@@ -597,6 +646,7 @@ impl Laid {
         for old in self.left { gone(old, mut out) }
         self.left.clear()
         self.coats = Coats.none_at_all()
+        self.unders.clear()
         return out
     }
 }
@@ -646,6 +696,8 @@ fn told(said: List<Said>) -> (usize, usize, usize) {
             Said.Goes(_) => goes += 1,
             Said.Drops(_) => goes += 1,
             Said.Wears(_, _, _, _) => {},
+            Said.Under(_, _) => {},
+            Said.Over(_, _) => {},
         }
     }
     return (shows, moves, goes)
@@ -707,6 +759,69 @@ fn a_block_that_changes_keeps_its_displays() {
     assert(said.len() == 2 and told(said) == (0usize, 1usize, 0usize))
     laid.set(at, 1)
     assert(told(laid.look()) == (0usize, 0usize, 1usize))
+}
+
+// Has the client show the nearest, and gives the state it is told of at `at` with that, or 0.
+fn told_of(laid: mut Laid, at: Position) -> i32 {
+    var out = 0
+    for word in laid.look() {
+        let (place, state) = match word {
+            Said.Under(place, n) => (place, laid.unders[usize.wrap(n - 1)]),
+            Said.Over(place, state) => (place, state),
+            _ => continue,
+        }
+        assert(place == at and out == 0)
+        out = state
+    }
+    return out
+}
+
+@test
+fn what_lies_under_a_coat_is_told_when_it_comes_and_goes() {
+    let looks = looks_for(340)
+    // One that has another state under it, one with yet another, and one that covers its stand-in.
+    var (one, other, usual) = (-1, -1, -1)
+    for (first, count) in looks.coats.runs() {
+        for state in first..first + count {
+            let under = looks.coats.under(state)
+            if under.close or looks.coats.count(state) == 0 { continue }
+            if under.place == 0 { usual = state } else if one == -1 { one = state } else if under.place != looks.coats.under(one).place { other = state }
+        }
+    }
+    assert(one != -1 and other != -1 and usual != -1)
+    var laid = Laid.new()
+    laid.serve(340)
+    laid.dress(looks.coats, looks.how, MOST, unders: looks.coats.unders.map(|state| state + 1))
+    laid.went((0.5, 64.0, 0.5))
+    let at = Position { x: 3, y: 64, z: -20 }
+    let (lies, others) = (looks.coats.lies(one)! + 1, looks.coats.lies(other)! + 1)
+    laid.set(at, one)
+    assert(told_of(mut laid, at) == lies and laid.under(at, one) == some(lies) and laid.under(at, other) == none)
+    laid.went((1.5, 64.0, 0.5))
+    assert(told_of(mut laid, at) == 0)
+    laid.set(at, other)
+    assert(told_of(mut laid, at) == others and laid.under(at, other) == some(others))
+    laid.set(at, usual)
+    assert(told_of(mut laid, at) == usual and laid.under(at, usual) == none)
+    laid.set(at, one)
+    _ = laid.look()
+    // A block without a coat is told of by its own packet.
+    laid.set(at, 1)
+    assert(told_of(mut laid, at) == 0 and laid.under(at, 1) == none)
+    // One that is too far away has its stand-in again, and one whose chunk is gone has nothing.
+    laid.set(at, one)
+    _ = laid.look()
+    laid.went((60.5, 64.0, 0.5))
+    assert(told_of(mut laid, at) == one and laid.under(at, one) == none)
+    laid.went((0.5, 64.0, 0.5))
+    assert(told_of(mut laid, at) == lies)
+    // The chunk comes again, with the stand-in.
+    var section = Coated.new(4)
+    section.add(usize.wrap(index_of(at)), one, looks.coats.count(one))
+    laid.load(0, -2, [section].to_list())
+    assert(laid.under(at, one) == none and told_of(mut laid, at) == lies and laid.under(at, one) == some(lies))
+    laid.unload(0, -2)
+    assert(told_of(mut laid, at) == 0 and laid.shown.is_empty())
 }
 
 @test

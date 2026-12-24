@@ -1,0 +1,102 @@
+// What lies *under* a coat (coats.js) that is smaller than the usual stand-in, which would stick out beside it: a block state the pack draws nothing for, or
+// another of the client's own that the coat hides. The client gets it in place of the stand-in for as long as the coat is there (engine/steps/s777_778/laid.calx),
+// so that farther off it has the stand-in as before. The player bumps into it, aims at it and digs it, so it is no worse at any of these than the stand-in is.
+import { covers, seen } from './coats.js'
+import { apart, atRest, missed } from './facts.js'
+import { FLAT, partsOfLine } from './old.js'
+import { partsOf } from './states.js'
+
+// The kinds of carrier to draw as nothing, by class, and the picture of what flies about when one breaks: of what most often lies on it.
+const EMPTY = [
+  { of: 'SaplingBlock', bits: 'block/moss_block' },
+  { of: 'WeightedPressurePlateBlock', bits: 'block/oak_planks' },
+  { of: 'FarmBlock', bits: 'block/copper_block' },
+  { of: 'ChorusFlowerBlock', bits: 'block/oak_planks' },
+  { of: 'SlabBlock', type: 'bottom', bits: 'block/oak_log' },
+  { of: 'SlabBlock', type: 'top', bits: 'block/moss_block' }
+]
+
+/**
+ * Takes one carrier of each kind in EMPTY out of `spare`: { spare, empty: [{ carrier, bits }] }. Up to 1.12.2 there are so few that otherwise none would be left. As
+ * a carrier an empty sapling shows one block, and under coats it does so for a hundred.
+ */
+export function setAside (spare) {
+  const empty = EMPTY.flatMap(({ of, type, bits }) => {
+    const carrier = spare.find(c => c.facts.class === of && !c.is.solid && !c.only && (!type || c.props.type === type))
+    return carrier ? [{ carrier, bits }] : []
+  })
+  return { spare: spare.filter(c => !empty.some(e => e.carrier === c)), empty }
+}
+
+const climbs = ({ class: name }) => /Ladder|Vine|Scaffolding/.test(name)
+
+/** Up to this hard, a block may lie under its coat as one that breaks at a touch. The server digs on at such a one by itself (engine/dig_speed.calx), which takes a hand 0.75 s for this. */
+const QUICK = 0.5
+
+/**
+ * Finds what lies under the coat of a look: a function of the block, its look and what the coat shows (`seen` in coats.js) that gives { as }, the state of the newest game
+ * that comes down to it, with { carrier, bits } if it is drawn as nothing. Null if there is nothing fit, and {} where the stand-in is water, which hides nothing.
+ * `chosen` is what blocks.js chose and `down` the mapping to the version.
+ */
+export function beneath ({ client, chosen, protocol, down }) {
+  const { states, empty } = chosen
+  const reach = new Map(down.map((id, i) => [id, i]).reverse())
+  const lent = new Set(chosen.spare.map(c => c.line ?? c.id))
+  const parts = s => {
+    if (protocol < FLAT) return s.line && !s.placed ? partsOfLine(client, s.line) : null
+    const file = `blockstates/${s.block}.json`
+    return client.has(file) ? partsOf(client.json(file), s.props) : null
+  }
+  // One of each kind is enough, as the others are the same to a player.
+  const kinds = new Map()
+  const add = (s, rest) => {
+    const key = [rest.carrier ? '' : s.line ?? JSON.stringify([s.block, s.props]), s.is.key, s.wet, s.facts.class].join('|')
+    if (!kinds.has(key)) kinds.set(key, { s, one: rest })
+  }
+  for (const { carrier, bits } of empty) add(carrier, { as: carrier.as ?? reach.get(carrier.id), carrier, bits })
+  if (protocol >= FLAT) for (const c of chosen.free) if (!c.only && !c.is.solid) add(c, { as: reach.get(c.id), carrier: c, bits: 'block/oak_planks' })
+  for (const s of states) if (s && !s.is.solid && !s.is.moved && !lent.has(s.line ?? s.id) && reach.has(s.id)) add(s, { as: reach.get(s.id) })
+  const all = [...kinds.values()]
+  const drawn = new Map()
+  const formOf = s => {
+    if (!drawn.has(s)) { const its = parts(s); drawn.set(s, its?.length ? seen(client, its)?.form : null) }
+    return drawn.get(s)
+  }
+  return (block, look, coat) => {
+    const real = look.is
+    const nows = [...new Set(look.states.map(id => states[down[id]]))]
+    if (nows.every(s => s.block === 'water')) return look.wet ? {} : null
+    const before = nows.map(s => ({ s, bump: apart(real.collision, s.is.collision), past: missed(atRest(real), atRest(s.is)) }))
+    const than = pick => Math.min(...before.map(pick))
+    const worse = (one, other) => one > other + 1e-6
+    let best = null
+    for (const { s, one } of all) {
+      const { is, facts } = s
+      const bump = apart(real.collision, is.collision)
+      if (worse(bump[0], than(b => b.bump[0])) || worse(bump[1], Math.max(than(b => b.bump[1]), 0.05))) continue
+      const past = missed(atRest(real), atRest(is))
+      if (past > Math.max(0.5, than(b => b.past))) continue
+      if (s.wet !== look.wet && nows.some(n => s.wet !== n.wet)) continue
+      if (worse(Math.abs(is.light - real.light), than(b => Math.abs(b.s.is.light - real.light)))) continue
+      if (climbs(facts) !== climbs(block.facts) && nows.some(n => climbs(facts) !== climbs(n.facts))) continue
+      if (is.hard === 0 && real.hard > QUICK && nows.every(n => n.is.hard > 0)) continue
+      const slower = Math.abs(Math.log2((Math.max(is.hard, 0) + 0.1) / (Math.max(real.hard, 0) + 0.1)))
+      const cost = 8 * (bump[0] * 4 + bump[1]) + 4 * Math.min(1, past + apart(atRest(real), atRest(is))[1]) + (facts.sound === block.facts.sound ? 0 : 0.5) + (one.carrier ? 0 : 1.5) +
+        slower / 4 + (is.hard === 0 && real.hard > 0 ? 1 : 0) + (is.replaced === real.replaced ? 0 : 1) + Math.abs(is.dims - real.dims) / 15
+      if (best && cost >= best.cost) continue
+      // One that can be seen may not stick out either.
+      if (!one.carrier && !(formOf(s)?.spots.length && covers(coat.form, formOf(s)))) continue
+      best = { cost, one }
+    }
+    return best?.one ?? null
+  }
+}
+
+/** The empty states that lie under `coats`, as blocks.js has what it shows: each with a look that has no parts. */
+export function emptied (coats) {
+  const used = new Map(coats.flatMap(c => [...c.unders.values()]).filter(u => u.carrier).map(u => [u.carrier, u]))
+  return [...used.values()].map(({ carrier, bits }) => ({
+    block: { name: 'air', facts: carrier.facts },
+    looks: [{ look: { parts: [], states: [], shape: {}, props: {}, bits }, carrier, how: 'whole' }]
+  }))
+}

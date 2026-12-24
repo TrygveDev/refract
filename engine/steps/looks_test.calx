@@ -2265,14 +2265,17 @@ fn displays_over_stand_ins(from: usize) ! Error {
                 for state in first..first + count { if found == -1 and looks.coats.count(state) > 0 { found = state } }
                 assert(found != -1, "{client}: {first} has no coat")
                 let got = try laid_with(mut rig, found)
-                assert(got[0].0 == "block_change" and got[0].1.len() > 8usize)
-                var r = Reader.new(got[0].1.copy())
+                let told = got.filter(|p| p.0 == "block_change")
+                assert(told.len() == 1 and told[0].1.len() > 8usize)
+                var r = Reader.new(told[0].1.copy())
                 _ = try r.position(client)
-                // The stand-in may be a state that lends itself to another block. Then it is the one that is shown instead of that.
+                // The stand-in may be a state that lends itself to another block. Then it is the one that is shown instead of that. One that would stick out from
+                // under the display isn't there at all, but what is right for it.
                 var under = found
                 for run in looks.states {
                     if found >= run.first and found < run.first + run.count { under = run.target + (found - run.first) * run.step }
                 }
+                if let lies = looks.coats.lies(found) { under = lies }
                 // Up to 1.12.2 the data beside a pot says what is in it, and not its number.
                 let (sent, meant) = (try r.varint(), plain[usize.wrap(under)])
                 assert(sent == meant or (client < 393 and sent == POT and meant >> 4 == POT >> 4), "{client}: {found} isn't its stand-in")
@@ -2320,6 +2323,72 @@ fn displays_over_stand_ins(from: usize) ! Error {
                 assert(gone.any(|name| name == "entity_destroy" or name == "destroy_entity") and not gone.any(|name| name.starts_with("spawn_entity")), "{client}: {gone.join(" ")}")
             }
             assert(turns > 5, "{client}: {turns} blocks turned")
+        }
+    }
+}
+
+// The client's state for the block at 1, 70, 1 by the last packet of `got` that says one, or -1. The versions up to 1.16.1.
+fn last_there(got: List<(String, List<u8>)>, client: i32) -> i32 ! Error {
+    var last = -1
+    for (name, body) in got {
+        var r = Reader.new(body.copy())
+        if name == "block_change" {
+            assert(try r.position(client) == Position { x: 1, y: 70, z: 1 })
+            last = try r.varint()
+        } else if name == "multi_block_change" {
+            assert(try r.i32() == 0 and try r.i32() == 0 and try r.varint() == 1 and try r.u8() == 0x11 and try r.u8() == 70)
+            last = try r.varint()
+        }
+    }
+    return last
+}
+
+@test
+fn a_stand_in_that_would_stick_out_from_under_a_display_goes_while_that_is_there() ! Error {
+    for client in [110, 340, 404] {
+        let coats = looks_for(client).coats
+        let plain = below(client, Registry.BlockState)
+        // One that is only shown to who is near, and one that is shown as far as all others.
+        var (close, far) = (-1, -1)
+        for (first, count) in coats.runs() {
+            for state in first..first + count {
+                if coats.lies(state) == none { continue }
+                if coats.under(state).close { close = state } else { far = state }
+            }
+        }
+        assert(close != -1 and far != -1)
+        for state in [close, far] {
+            let (stand_in, under) = (plain[usize.wrap(state)], plain[usize.wrap(coats.lies(state)!)])
+            var rig = Rig.new(client, ON)
+            rig.login()
+            _ = rig.server("chunk_batch_start", Writer.new())
+            _ = rig.answer(LOADED)
+            // Where the player goes, and what is there then: beside it, 20 blocks away, 40, and back.
+            var before = -1
+            for (x, wanted) in [(2.5, under), (21.5, if state == close { stand_in } else { under }), (41.5, stand_in), (2.5, under)] {
+                var at = Writer.new()
+                for v in [x, 70.0, 1.5] { at.f64(v) }
+                at.u8(1)
+                var got = List<(String, List<u8>)>()
+                let went = rig.does("position", at)
+                for (i, name) in rig.names().enumerate() { got.push((name.copy(), rig.out.body(rig.out.to_client[i]))) }
+                if before == -1 { got = try laid_with(mut rig, state) }
+                let there = try last_there(got, client)
+                assert(there == (if wanted == before { -1 } else { wanted }), "{client}, {state} from {x}: {there}, not {wanted}, {went.len()}")
+                before = wanted
+            }
+            // The server says so again, by itself and with others.
+            assert(try last_there(try laid_with(mut rig, state), client) == under, "{client}")
+            var many = Writer.new()
+            many.i64(4)
+            many.varint(1)
+            many.varlong((i64(state) << 12) | 0x116)
+            _ = rig.server("multi_block_change", many)
+            var got = List<(String, List<u8>)>()
+            for (i, name) in rig.names().enumerate() { got.push((name.copy(), rig.out.body(rig.out.to_client[i]))) }
+            assert(try last_there(got, client) == under, "{client}")
+            // Another block there is itself.
+            assert(try last_there(try laid_with(mut rig, 1), client) == plain[1], "{client}")
         }
     }
 }

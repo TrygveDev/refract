@@ -7,6 +7,7 @@ import { OWN, match, prepare } from './match.js'
 import { FLAT, joined, oldCarriers, partsOfLine, toldOf, upright } from './old.js'
 import { applies, drawer, drawings, holed, locks } from './states.js'
 import { COLORS, tintOf } from './tint.js'
+import { setAside } from './under.js'
 import { inOrder, wanted } from './wanted.js'
 
 /** The protocols that first read a form of model or blockstate that older games fail on. */
@@ -21,9 +22,9 @@ const SINCE = {
  * What `version` shows of the blocks it lacks. `newest` and `client` are { jar, facts }, `list` the
  * version's blocks as minecraft-data has them, `down` and `up` its mappings, and `often` what `met` gives. Before
  * 1.13 `old` are its states, as old.js gives them, in place of `list` and the client's facts.
- * Returns match.js's answer, and the block states a client with the pack gets as others (`pairs`).
+ * Returns match.js's answer, the carriers that are kept to lie under coats (`empty`), if there can be `coats`, and the block states a client with the pack gets as others (`pairs`).
  */
-export function chooseBlocks ({ newest, client, list, old, protocol, down, up, often }) {
+export function chooseBlocks ({ newest, client, list, old, protocol, down, up, often, coats = false }) {
   const { spare, states } = old ? { spare: oldCarriers(client.jar, old, down), states: old } : carriers(client.jar, client.facts, list)
   // A state the mappings never give, or give as another, is no use.
   const usable = old ? spare : spare.filter(s => down[up[s.id]] === s.id && down[up[s.to]] === s.to)
@@ -35,9 +36,13 @@ export function chooseBlocks ({ newest, client, list, old, protocol, down, up, o
     if (toldOf(b.name, protocol) || b.looks.every(l => right(b, l))) b.why = 'same'
     else if (!b.why && b.looks.some(l => !reads(newest.jar, l, protocol))) b.why = 'unread'
   }
-  const found = match(missing, usable, now, protocol)
-  return { ...found, spare: usable, states, missing, pairs: pairsOf([...found.shown, { looks: found.doubles }], down, up) }
+  const { spare: lend, empty } = coats ? setAside(usable) : { spare: usable, empty: [] }
+  const found = match(missing, lend, now, protocol)
+  return { ...found, spare: usable, empty, states, missing, pairs: pairs(found, down, up) }
 }
+
+/** The block states a client gets as others, by what match.js found and what is drawn as nothing (`emptied` in under.js). */
+export const pairs = ({ shown, doubles }, down, up, empty = []) => pairsOf([...shown, ...empty, { looks: doubles }], down, up)
 
 // Whether a look is what the client draws of the stand-in anyway: a cauldron of water where water has no
 // cauldron of its own yet, or copper with wax where it is known without.
@@ -88,11 +93,11 @@ export function dressBlocks (files, shown) {
   const own = new Map()
   for (const { block, looks } of shown) {
     for (const { look, carrier, how } of looks) {
-      const parts = look.parts.length ? look.parts : [{ model: nothing(files) }]
+      const parts = look.parts.length ? look.parts : [{ model: nothing(files, look.bits) }]
       const color = look.shape.tinted && tintOf(block.name, block.facts)
       const colored = color && !carrier.facts.tinted && color
       const bleached = look.shape.tinted && !color && carrier.facts.tinted
-      const dress = model => colored ? painted(files, model, colored) : bleached ? files.untinted(model) : files.named(model)
+      const dress = model => !look.parts.length ? model : colored ? painted(files, model, colored) : bleached ? files.untinted(model) : files.named(model)
       const one = carrier.line && parts.length > 1
       const drawn = one ? [together(files, parts, colored, bleached)] : parts.map(p => {
         const all = [p].flat().map(({ model, ...turned }) => {
@@ -211,7 +216,10 @@ function inPieces (files, name, kind, plain, locked, more = []) {
   return files.pieces(name, t => holed(files.newest, t), { plain, lock: locked && locks(locked), more, ...as })
 }
 
-function nothing (files) {
-  files.put('assets/refract/models/block/nothing.json', text({ elements: [] }))
-  return 'refract:block/nothing'
+// A model without anything, and `bits` for the picture of what flies about when it breaks.
+function nothing (files, bits) {
+  const name = bits ? `block/nothing_${bare(bits).replace(/^block\//, '')}` : 'block/nothing'
+  if (bits) files.texture(bits)
+  files.put(`assets/refract/models/${name}.json`, text({ ...bits && { textures: { particle: bits } }, elements: [] }))
+  return `refract:${name}`
 }

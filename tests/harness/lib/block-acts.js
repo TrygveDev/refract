@@ -51,8 +51,9 @@ function differs (ours, theirs) {
  */
 export function actsOtherwise (protocol, pack = protocol > 47) {
   const [server, theirs, down] = [shapesOf(779), shapesOf(protocol), below(protocol)]
-  const shown = pack && hasBlocks(protocol) ? shownOn(protocol) : { looks: [], real: [] }
-  const as = new Map([...sentAs(protocol), ...shown.looks, ...shown.real])
+  const shown = pack && hasBlocks(protocol) ? shownOn(protocol) : { looks: [], real: [], under: [] }
+  // Nobody bumps into a block or digs one that is too far for a coat, so what lies under that is what counts.
+  const as = new Map([...sentAs(protocol), ...shown.looks, ...shown.real, ...shown.under])
   const out = new Map()
   for (const block of blocks.values()) {
     const found = new Set()

@@ -176,9 +176,10 @@ function reachesOut (elements = []) {
   })
 }
 
-// An element without what only its author reads, and with the shade written the old way.
+// An element without what only its author reads, and with the shade written the old way. The model of a heavy core names its picture without the hash.
 function plain ({ name, __comment, comment, shade_direction_override: up, ...e }) {
-  return up ? { ...e, shade: false } : e
+  const faces = Object.fromEntries(Object.entries(e.faces).map(([side, f]) => [side, f.texture.startsWith('#') ? f : { ...f, texture: `#${f.texture}` }]))
+  return { ...e, faces, ...up && { shade: false } }
 }
 
 /** The file a model has its elements from: its own or one of its parents'. */

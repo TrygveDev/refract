@@ -66,7 +66,7 @@ import alike.{Alike, HEAD, marked}
 import brushing.{Brush, Brushing, brushing}
 import checksums.{Checksums, Sent as Summed, checksums}
 import diag.{Diagnostics, Loss}
-import dig_speed.{DigSpeeds, Digger, Sent, Watched, dig_speeds}
+import dig_speed.{DigSpeeds, Digger, Dressed, Sent, Watched, dig_speeds}
 import early.{Arrivals, Early, MAX_PACKETS, early}
 import explosions.{Explosions, explosions}
 import frame.{put_packet}
@@ -2862,7 +2862,7 @@ impl Translator {
                         h.open()
                     }
                 },
-                Effect.Dressed(on) => self.digger.dressed = on,
+                Effect.Dressed(on, coats) => self.digger.dressed = Dressed { on: on, coats: coats },
                 Effect.Sounding(on) => self.sounding(on),
                 Effect.Close(reason) => {
                     if out.close == none {

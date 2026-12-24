@@ -38,8 +38,9 @@ impl Hidden {
         for (i, run) in left.states.enumerate() {
             if not self.runs.contains(i32.wrap(i)) { states.push(run) }
         }
-        left.states = states
         left.coats = left.coats.without(self.items)
+        if states.len() < left.states.len() { left.coats = left.coats.over(states) }
+        left.states = states
         left.trims = left.trims and not self.trims
         return left
     }

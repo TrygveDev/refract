@@ -71,6 +71,22 @@ test('no stand-in that the game draws off its place has a block over it', () => 
   assert.deepEqual(over({ a: POST, b: SLAB }, { old: POST, other: SLAB }, { moved: id => id === 0 }), [0])
 })
 
+test('a stand-in that would show may have another state in its place, but not under a sign', () => {
+  const lies = { as: 7, carrier: {} }
+  const asked = []
+  const beneath = given => (block, look, coat) => { asked.push([block.name, look.states, coat.form.spots.length > 0]); return given }
+  assert.deepEqual(over({ low: LOW }, { old: SLAB }, { beneath: beneath(lies) }), [])
+  assert.deepEqual(asked, [['new_block', [0], true]])
+  assert.equal(over({ low: LOW }, { old: SLAB }, { beneath: beneath(null) }), 'shows')
+  assert.deepEqual(over({ flower: POST }, { old: POST }, { moved: () => true, beneath: beneath(lies) }), [])
+  // What the client draws by code is no better.
+  assert.deepEqual(over({ slab: SLAB }, {}, { beneath: beneath(lies) }), [])
+  asked.length = 0
+  assert.deepEqual(over({ slab: SLAB }, { old: SLAB }, { beneath: beneath(lies) }), [])
+  assert.equal(over({ low: LOW }, { old: SLAB }, { name: 'new_wall_sign', beneath: beneath(lies) }), 'shows')
+  assert.deepEqual(asked, [])
+})
+
 test('an armor stand that faces south has the block on its head in the place it is for', () => {
   // The place beside the block that each side is shown from, as `BESIDE` in engine/steps/s777_778/coats.calx has them.
   const beside = [[0, 0, 0], [0, -1, 0], [0, 1, 0], [0, 0, -1], [0, 0, 1], [-1, 0, 0], [1, 0, 0]]

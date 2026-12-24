@@ -345,7 +345,8 @@ impl Handler<Store> for Click {
             ctx.remember(what)
             if phase != Phase.On {
                 wear(mut ctx)
-                ctx.dressed(true)
+                let covers = not ctx.store.coats.coats.is_empty()
+                ctx.dressed(true, covers)
                 ctx.resend()
             }
             tell(mut ctx, invite.done())
@@ -614,7 +615,8 @@ fn finish(ctx: mut Ctx<Store>, loaded: bool) {
         coats.undress(mut ctx)
         ctx.likenesses([], How.Swap, 0usize)
     }
-    ctx.dressed(loaded)
+    let covers = not ctx.store.coats.coats.is_empty()
+    ctx.dressed(loaded, covers)
     if loaded != had { ctx.resend() }
     ctx.release()
 }
@@ -629,7 +631,7 @@ fn wear(ctx: mut Ctx<Store>) {
     }
     ctx.store.look.dress(mut ctx.store.down.maps.ids.maps.value.states, looks.states)
     ctx.store.look.turns = looks.turns
-    ctx.store.coats.dress(looks.coats, looks.how, usize.wrap(ctx.number("newer_textures_displays")), ghosts)
+    ctx.store.coats.dress(looks.coats, looks.how, usize.wrap(ctx.number("newer_textures_displays")), ghosts, ctx.store.look.plainly(ctx.store.down.maps.ids.maps.value.states, looks.coats.unders))
     ctx.store.down.looks = some(ItemLooks.of(looks))
     ctx.store.up.looks = some(ItemLooks.of(looks))
     let most = usize.wrap(ctx.number("newer_mobs"))

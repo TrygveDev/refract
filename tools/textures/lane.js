@@ -18,12 +18,12 @@ const all = new Map()
 function told (p) {
   if (!p) return null
   const name = ({ block, ...more }) => ({ ...more, block: { name: block.name } })
-  const { client, chosen: c, coats, list, files, ...rest } = p
+  const { client, chosen: c, coats, list, files, empty, not, ...rest } = p
   const laid = new Map(coats?.all.map(({ block, some }) => [block, some ? 'some' : 'all']))
   return {
     ...rest,
     files: [...files],
-    coats: coats && { items: coats.items, patterns: coats.patterns, blocks: coats.blocks, models: coats.models },
+    coats: coats && { items: coats.items, unders: coats.unders, patterns: coats.patterns, blocks: coats.blocks, models: coats.models },
     chosen: c && {
       missing: c.missing.map(b => b.name),
       shown: c.shown.map(s => ({ ...name({ block: s.block }), fewer: s.fewer, aimed: s.looks.some(l => !l.carrier.only) })),
@@ -45,7 +45,7 @@ async function check (entry, bytes) {
   const p = await made(entry)
   all.delete(entry.version)
   const zip = new Jar(p.version, '', Buffer.from(bytes))
-  const seen = !p.chosen ? [] : p.list ? strangers(zip, p.client, newest, p.chosen.shown, p.list) : oldStrangers(zip, p.client, newest, p.chosen.shown)
+  const seen = !p.chosen ? [] : p.list ? strangers(zip, p.client, newest, [...p.chosen.shown, ...p.empty], p.list) : oldStrangers(zip, p.client, newest, [...p.chosen.shown, ...p.empty])
   // From 1.21.2 an item names a model of its own, so looks for items alone change nothing the game has.
   const hides = p.protocols[0] >= NAMED && !p.states.length ? [...zip.files.keys()].filter(f => f.startsWith('assets/') && p.client.files.has(f)) : []
   if (p.coats) seen.push(...torn(new Layers(zip, p.client), newest, p.coats.all, p.coats, p.protocols[0]))
