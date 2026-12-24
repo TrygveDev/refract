@@ -55,6 +55,7 @@ import stonecutter from './stonecutter.js'
 import newBlocks from './new-blocks.js'
 import blockLooks from './block-looks.js'
 import blockDisplays from './block-displays.js'
+import cages from './cages.js'
 import wholeBlocks from './whole-blocks.js'
 import tripwire from './tripwire.js'
 import stand from './stand.js'
@@ -111,7 +112,7 @@ import hoard from './hoard.js'
 export const STAGES = [
   dig,
   newBlocks,
-  blockLooks, blockDisplays, wholeBlocks, tripwire,
+  blockLooks, blockDisplays, cages, wholeBlocks, tripwire,
   stand,
   walkThrough, softGround, steerThrough,
   oneClick, waterPlants,
