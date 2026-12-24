@@ -49,6 +49,13 @@ const AROUND: i32 = 2
 /// The step's own teleports count down from here. The server's count up from 0, and those of `s767_768` down from -1.
 const OWN_TELEPORTS: i32 = -1000000000
 
+/// How much is set aside at most, in bytes. The move sends all of it from one call, and the host takes 8 MiB from one (`EFFECT_BYTES`,
+/// Calcite). Somebody who has just joined and is teleported at once has the whole land still to come, before the chunks around them come once more.
+const MOST_ASIDE: usize = 5 * 1048576
+
+/// What a chunk takes besides what 1.16.5 gets of it: the light of 18 sections.
+const LIGHT: usize = 18 * 4096
+
 /// Moves after which a dig no longer keeps the window where it is: ten seconds.
 const LONG_DIG: i32 = 200
 
@@ -157,6 +164,9 @@ pub struct Window {
     pub teleport: Teleport? = none
     /// The chunks the client has, and whether each is set aside for the window to come.
     pub chunks: Map<i64, bool> = Map<i64, bool>()
+    /// How much is set aside, in bytes at the most, and the chunks that were too many for that: they are asked for behind the move.
+    aside: usize = 0
+    pub later: List<i64> = []
     /// The chunks it still has from before the player died in this same world, until they have a place again.
     pub stale: List<i64> = []
     pub things: Map<i32, Thing> = Map<i32, Thing>()
@@ -273,6 +283,17 @@ impl Window {
     /// Whether it has waited long enough, or for all it needs.
     pub fn ready(self) -> bool { return self.wanted != none and (self.lacks.is_empty() or self.waited > LONGEST) }
 
+    /// Whether the chunk `k` of `bytes` bytes is set aside for the window to come. One around the player always is, and so is one that is already.
+    pub fn takes_aside(mut self, k: i64, bytes: usize) -> bool {
+        let one = bytes + LIGHT
+        if self.aside + one > MOST_ASIDE and not self.lacks.contains(k) and self.chunks.get(k) != some(true) {
+            if not self.later.contains(k) { self.later.push(k) }
+            return false
+        }
+        self.aside += one
+        return true
+    }
+
     /// The chunk `k` is there for the window to come.
     pub fn got(mut self, k: i64) {
         self.chunks.insert(k, true)
@@ -284,6 +305,7 @@ impl Window {
         self.wanted = none
         self.teleport = none
         self.lacks.clear()
+        self.aside = 0
         self.takes = self.clock - self.since
         self.went = some((self.clock, by))
     }
@@ -325,6 +347,7 @@ impl Window {
     /// The client no longer has the chunk `k`.
     pub fn lost(mut self, k: i64) {
         _ = self.chunks.remove(k)
+        self.later.retain(|l| l != k)
         self.lacks_not(k)
     }
 
@@ -609,4 +632,21 @@ fn it_waits_for_the_chunks_around_that_are_there() {
     assert(w.lacks.len() == 13 and chunk_of(key(-3, 5)) == (-3, 5))
     for k in w.lacks.copy() { w.got(k) }
     assert(w.ready())
+}
+
+@test
+fn a_whole_land_is_not_set_aside_at_once() {
+    var w = Window { moves: true, fresh: false }
+    w.chunks.insert(key(0, 0), false)
+    w.want(0, 8.0, 8.0)
+    var taken = 0usize
+    for x in 1..22 { for z in 0..21 { if w.takes_aside(key(x, z), 50000usize) { taken += 1; w.got(key(x, z)) } } }
+    assert(taken * (50000usize + LIGHT) <= MOST_ASIDE and taken > 40usize and w.later.len() == 441usize - taken, "{taken} of 441, {w.later.len()} later")
+    // The one it waits for is taken all the same, and so is what comes of one that is there.
+    assert(w.takes_aside(key(0, 0), 50000usize) and w.takes_aside(key(1, 0), 50000usize) and not w.later.contains(key(0, 0)))
+    let last = w.later[w.later.len() - 1]
+    w.lost(last)
+    assert(not w.later.contains(last))
+    w.goes(4)
+    assert(w.takes_aside(key(30, 30), 50000usize))
 }

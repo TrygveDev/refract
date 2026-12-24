@@ -1028,6 +1028,28 @@ fn a_move_brings_everything_however_much_it_is() {
 }
 
 @test
+fn a_move_sends_no_more_than_the_host_takes_and_asks_for_the_rest() {
+    // Somebody joins, and before the land is there a teleport takes them down.
+    var t = whole_height()
+    let chunk = tall_chunk(24, [1, 1, 1, 1, 1], 70, [])
+    _ = down(mut t, "map_chunk", chunk.copy())
+    assert(goes(mut t, 39.0).1)
+    for i in 0..300 {
+        var at = Writer.new()
+        at.i32(i % 20 - 10)
+        at.i32(5 + i / 20)
+        assert(down(mut t, "map_chunk", "{to_hex(at.into_bytes())}{chunk[16..chunk.len()]}") == [])
+    }
+    var out = Output.new()
+    match t.clientbound(id_of(755, Bound.Clientbound, "map_chunk"), from_hex(chunk), mut out) {
+        Routed.Forward(_) => panic("forwarded"),
+        Routed.Translated => {},
+    }
+    let chunks = sent(out, true).filter(|p| p.starts_with("{cb("map_chunk")}:")).len()
+    assert(chunks > 40 and chunks < 80 and out.chunks.len() == 301usize - chunks, "{chunks} went, {out.chunks.len()} are asked for")
+}
+
+@test
 fn who_dies_below_finds_nothing_of_it_above() {
     // Dead at y -50, where the client's heights are 64 more, and alive again at `y` in the world `to`.
     for (y, to, left) in [(70.0, "minecraft:overworld", true), (-20.0, "minecraft:overworld", false), (70.0, "refract:other", false)] {

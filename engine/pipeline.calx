@@ -2962,7 +2962,7 @@ impl Translator {
                     if left == none { left = some(self.hops_left) }
                 },
                 Effect.FetchAside { of, last_first } => self.fetch_aside(of, last_first, mut out),
-                Effect.DropAside => self.aside.clear(),
+                Effect.DropAside(of) => if let only = of { self.aside.retain(|one| one.of != only) } else { self.aside.clear() },
                 Effect.Pass => {
                     let far = self.far_id(k, id, hop.dest_id, next, way, state)
                     if far < 0 {

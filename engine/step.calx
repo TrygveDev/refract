@@ -172,9 +172,9 @@ impl<S> Ctx<S> {
         self.effects.push(Effect.FetchAside { of: of, last_first: last_first })
     }
 
-    /// Throws away what was set aside.
-    pub fn drop_aside(mut self) {
-        self.effects.push(Effect.DropAside)
+    /// Throws away what was set aside, or with `of` only what is about that.
+    pub fn drop_aside(mut self, of: i64? = none) {
+        self.effects.push(Effect.DropAside(of))
     }
 
     /// Sends a packet toward the server. `name` is the packet's name in the protocol of this
