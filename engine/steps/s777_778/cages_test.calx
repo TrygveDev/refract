@@ -1,0 +1,69 @@
+module steps.s777_778.cages_test
+
+import mappings.mobs.{MOBS}
+import std.nbt.{Tag, parse_snbt}
+import steps.s777_778.cages.{SPAWNER, TRIAL_SPAWNER, VAULT, caged, called}
+
+fn data(text: str) -> Tag { return parse_snbt(String(text))! }
+
+fn shown(client: i32, kind: i32, text: str) -> (i32, String) {
+    let (now, tag) = caged(client, kind, data(text))
+    return (now, tag.to_snbt())
+}
+
+const EMPTY: str = "\{MaxNearbyEntities:6s,RequiredPlayerRange:0s,SpawnData:\{entity:\{id:\"minecraft:area_effect_cloud\"\}\}\}"
+
+@test
+fn a_mob_has_the_name_the_client_knows() {
+    let is = |client: i32, mob: str| called(client, String(mob)) ?? String("the same")
+    assert(is(765, "minecraft:zombie") == "the same" and is(47, "minecraft:zombie") == "the same")
+    assert(is(735, "minecraft:zombified_piglin") == "the same" and is(578, "minecraft:zombified_piglin") == "minecraft:zombie_pigman")
+    assert(is(393, "minecraft:iron_golem") == "the same" and is(340, "iron_golem") == "minecraft:villager_golem" and is(47, "iron_golem") == "minecraft:villager_golem")
+    // Stand-ins, which may have an older name too.
+    assert(is(766, "minecraft:bogged") == "the same" and is(765, "minecraft:bogged") == "minecraft:skeleton")
+    assert(is(764, "minecraft:breeze") == "minecraft:blaze" and is(765, "minecraft:breeze") == "the same")
+    assert(is(578, "minecraft:piglin") == "minecraft:zombie_pigman", is(578, "minecraft:piglin"))
+    // Up to 1.10.2 another step says which skeleton it is.
+    assert(is(47, "minecraft:stray") == "the same")
+    assert(is(47, "a:plugin") == "the same" and is(47, "") == "the same")
+}
+
+@test
+fn every_mob_has_a_name_on_every_client() {
+    for (name, _, since) in MOBS {
+        for client in [315, 340, 404, 498, 578, 754, 758, 763, 765, 769, 773] {
+            if client < since { assert(called(client, String(name)) != none, "{client}: {name}") }
+        }
+    }
+}
+
+@test
+fn a_spawner_keeps_all_but_the_name() {
+    let golem = "\{Delay:20s,SpawnData:\{custom_spawn_rules:\{\},entity:\{Health:5.0f,id:\"minecraft:iron_golem\"\}\}\}"
+    assert(shown(393, SPAWNER, golem) == (SPAWNER, String(golem)))
+    assert(shown(340, SPAWNER, golem).1 == golem.replace("iron_golem", "villager_golem"), shown(340, SPAWNER, golem).1)
+    assert(shown(340, SPAWNER, "\{\}").1 == "\{\}")
+}
+
+@test
+fn a_trial_spawner_has_its_mob_while_it_is_active() {
+    let active = "\{next_mob_spawns_at:7L,spawn_data:\{entity:\{id:\"minecraft:breeze\"\}\}\}"
+    assert(shown(765, TRIAL_SPAWNER, active) == (TRIAL_SPAWNER, String(active)))
+    let (kind, cage) = shown(764, TRIAL_SPAWNER, active)
+    assert(kind == SPAWNER and cage == "\{MaxNearbyEntities:6s,RequiredPlayerRange:16s,SpawnData:\{entity:\{id:\"minecraft:blaze\"\}\}\}", cage)
+    assert(shown(764, TRIAL_SPAWNER, "\{spawn_data:\{entity:\{id:\"minecraft:breeze\"\}\}\}") == (SPAWNER, String(EMPTY)))
+    assert(shown(47, TRIAL_SPAWNER, "\{\}") == (SPAWNER, String(EMPTY)))
+    // The game has the cage, and not the mob.
+    let bogged = "\{next_mob_spawns_at:7L,spawn_data:\{entity:\{id:\"minecraft:bogged\"\}\}\}"
+    assert(shown(765, TRIAL_SPAWNER, bogged) == (TRIAL_SPAWNER, bogged.replace("bogged", "skeleton")))
+}
+
+@test
+fn a_vault_has_what_it_shows() {
+    let open = "\{shared_data:\{connected_particles_range:4.5d,display_item:\{count:2,id:\"minecraft:emerald\"\}\}\}"
+    assert(shown(766, VAULT, open) == (VAULT, String(open)))
+    let (kind, cage) = shown(765, VAULT, open)
+    assert(kind == SPAWNER and cage == "\{MaxNearbyEntities:6s,RequiredPlayerRange:16s,SpawnData:\{entity:\{Item:\{count:2,id:\"minecraft:emerald\"\},id:\"minecraft:item\"\}\}\}", cage)
+    assert(shown(765, VAULT, "\{shared_data:\{connected_particles_range:4.5d\}\}") == (SPAWNER, String(EMPTY)))
+    assert(shown(47, VAULT, "\{\}") == (SPAWNER, String(EMPTY)))
+}

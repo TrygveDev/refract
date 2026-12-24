@@ -13,6 +13,8 @@
 /// - **Item stacks** in campfires (`Items`), brushable blocks (`item`) and decorated pots
 ///   (`item`): `{id, count, components}` (`ItemStack.CODEC`) was `{id, Count, tag}` with a byte
 ///   count (`ItemStack.save`).
+/// - **A thing in a spawner's cage** (`SpawnData`, `entity`, `Item`), such as what a vault shows (`steps.s777_778.cages`), was written
+///   the same way. The game takes it as it stands there, so it is what the client at the end of the chain has for the item.
 ///
 /// Every other key keeps its meaning (signs, beacons, spawners, end gateways and the rest), and
 /// 1.20.4 reads past the keys it doesn't know, so they pass.
@@ -23,9 +25,10 @@ import steps.s765_766.items.{banner_code}
 import steps.s765_766.names.{DYES, NEW_ITEMS_766, NEW_ITEM_NAMES_766}
 import steps.s765_766.store.{Store, named, plain}
 import types.heads.{give_id}
+import types.inside.{FLAT}
 
 /// The fields of a block entity that `entity_down` changes.
-pub const CHANGED: [str; 4] = ["patterns", "profile", "Items", "item"]
+pub const CHANGED: [str; 5] = ["patterns", "profile", "Items", "item", "SpawnData"]
 
 /// A block entity's NBT in 1.20.4's form.
 pub fn entity_down(s: Store, tag: own Tag) -> Tag ! Error {
@@ -38,6 +41,8 @@ pub fn entity_down(s: Store, tag: own Tag) -> Tag ! Error {
             out.insert(String("SkullOwner"), profile(value))
         } else if key == "Items" {
             out.insert(key.copy(), try stacks(s, value))
+        } else if key == "SpawnData" {
+            out.insert(key.copy(), in_cage(s, value))
         } else if key == "item" {
             if let Tag.Compound(st) = value {
                 out.insert(key.copy(), try stack(s, st))
@@ -142,6 +147,26 @@ fn stacks(s: Store, value: Tag) -> Tag ! Error {
         }
     }
     return Tag.List(out)
+}
+
+// What turns in a spawner, if that is an item: the one the client has, without its components.
+fn in_cage(s: Store, value: Tag) -> Tag {
+    var entity = value.get(String("entity")) ?? Tag.End
+    let Tag.Compound(held) = entity.get(String("Item")) ?? Tag.End else return value.copy()
+    var item = LinkedMap<String, Tag>()
+    item.insert(String("Count"), Tag.Byte(1))
+    let name = text_in(held, "id") ?? String()
+    if let id = s.item_id(name) {
+        let (there, damage) = s.alone(id)
+        item.insert(String("id"), Tag.String(there))
+        if s.client < FLAT { item.insert(String("Damage"), Tag.Short(damage)) }
+    } else {
+        item.insert(String("id"), Tag.String(name))
+    }
+    var out = value.copy()
+    _ = entity.insert(String("Item"), Tag.Compound(item))
+    _ = out.insert(String("entity"), entity)
+    return out
 }
 
 // One stack, with its other keys (a campfire's `Slot`) kept. The components go: the three block

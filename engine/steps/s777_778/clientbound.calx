@@ -4,10 +4,11 @@
 module steps.s777_778.clientbound
 
 import mappings.mobs.{MOBS}
-import nbt.tag.{Form, read}
+import nbt.tag.{Form, read, write}
 import session.{Seen}
 import std.nbt.{Tag}
 import step.{Ctx, Handler, Quick, Through}
+import steps.s777_778.cages.{caged, has_cage}
 import steps.s777_778.chunk.{biome_sections, open, sections}
 import steps.s777_778.coats.{lay, plays, pull, push}
 import steps.s777_778.hand.{in_own, item_of}
@@ -30,7 +31,7 @@ import types.lpvec
 import types.sound.{sound_held}
 import types.stats.{Passing}
 import types.substitute.{note}
-import types.text.{NEW_FORM_FROM, copy_down, copy_newest, copy_optional_down}
+import types.text.{NEW_FORM_FROM, copy_down, copy_newest, copy_optional_down, newest}
 import types.text_packets.{chat_type}
 import types.window.{LOOK}
 import wire.{MAX_STRING, Position, Reader, Writer, degrees_to_angle}
@@ -521,6 +522,10 @@ fn copy_entities(n: usize, x: i32, z: i32, wanted: bool, r: mut Reader, w: mut W
         w.u8(u8.wrap(within))
         w.i16(y)
         let kind = try r.varint()
+        if has_cage(kind) {
+            try cage_down(kind, mut r, mut w, mut words)
+            continue
+        }
         w.varint(kind)
         if kind == SHELF and wanted {
             let start = r.mark()
@@ -530,6 +535,13 @@ fn copy_entities(n: usize, x: i32, z: i32, wanted: bool, r: mut Reader, w: mut W
         try copy_newest(mut r, mut w, mut words)
     }
     return shelves
+}
+
+// The kind and the data of a block with something in a cage.
+fn cage_down(kind: i32, r: mut Reader, w: mut Writer, words: mut Words) ! Error {
+    let (now, data) = caged(words.client, kind, (try read(mut r, Form.Nameless)) ?? Tag.Compound(LinkedMap<String, Tag>()))
+    w.varint(now)
+    write(mut w, Form.Nameless, some(newest(data, mut words)))
 }
 
 // Remembers the shelves of the chunk at `x` and `z`. Which way they face is in its blocks, which `r` reads again: `packet` is where it begins.
@@ -574,7 +586,7 @@ impl Through<Store> for Chunk {
     }
 }
 
-/// `tile_entity_data` (vanilla `block_entity_data`): the texts in its data. The types are the same.
+/// `tile_entity_data` (vanilla `block_entity_data`): the texts in its data. The types are the same, but for a cage the client lacks (`cages`).
 pub struct BlockEntityData {}
 
 impl Handler<Store> for BlockEntityData {
@@ -582,6 +594,10 @@ impl Handler<Store> for BlockEntityData {
         let at = try ctx.r.position(ctx.from)
         ctx.w.position(at, ctx.to)
         let kind = try ctx.r.varint()
+        if has_cage(kind) {
+            try cage_down(kind, mut ctx.r, mut ctx.w, mut ctx.words)
+            return
+        }
         ctx.w.varint(kind)
         if kind == SHELF and ctx.store.shelves.wants() {
             let start = ctx.r.mark()

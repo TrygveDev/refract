@@ -54,3 +54,32 @@ fn other_block_entities_pass() {
     let sign = "\{back_text:\{has_glowing_text:0b,messages:['\"\"','\"\"','\"\"','\"\"']\},front_text:\{color:\"black\",has_glowing_text:0b,messages:['\"a\"','\"b\"','\"\"','\"\"']\},is_waxed:0b\}"
     assert(down(sign) == sign, "{down(sign)}")
 }
+
+fn cage(item: String) -> String { return "\{SpawnData:\{entity:\{Item:\{{item}\},id:\"minecraft:item\"\}\}\}" }
+
+fn shows(client: i32, id: str) -> String {
+    var s = new_store()
+    s.shows_to(client)
+    return entity_down(s, parse_snbt(cage("components:\{\},count:3,id:\"{id}\""))!)!.to_snbt()
+}
+
+@test
+fn a_thing_in_a_cage_is_what_the_client_has() {
+    assert(shows(765, "minecraft:emerald") == cage(String("Count:1b,id:\"minecraft:emerald\"")), shows(765, "minecraft:emerald"))
+    assert(shows(404, "minecraft:red_dye") == cage(String("Count:1b,id:\"minecraft:rose_red\"")), shows(404, "minecraft:red_dye"))
+    // Before 1.13 by number: dye 4 is lapis lazuli.
+    assert(shows(47, "minecraft:lapis_lazuli") == cage(String("Count:1b,Damage:4s,id:\"351\"")), shows(47, "minecraft:lapis_lazuli"))
+    // And what the client lacks is its stand-in.
+    assert(not shows(340, "minecraft:trident").contains("trident") and not shows(340, "minecraft:trident").contains("id:\"0\""), shows(340, "minecraft:trident"))
+    assert(shows(404, "minecraft:crossbow") == cage(String("Count:1b,id:\"minecraft:bow\"")), shows(404, "minecraft:crossbow"))
+    // One that 1.20.4 has no name for stays, and the game leaves it out.
+    assert(shows(764, "a:plugin") == cage(String("Count:1b,id:\"a:plugin\"")), shows(764, "a:plugin"))
+}
+
+@test
+fn a_mob_in_a_cage_stays_as_it_is() {
+    let mob = "\{Delay:20s,SpawnData:\{entity:\{id:\"minecraft:cave_spider\"\}\}\}"
+    var s = new_store()
+    s.shows_to(47)
+    assert(entity_down(s, parse_snbt(String(mob))!)!.to_snbt() == mob)
+}

@@ -1,0 +1,125 @@
+/// What turns in a cage, for a game that doesn't know it by the name the server gives it, or has no such cage.
+///
+/// **A spawner** has its mob in its data by name. No step looks there, so a game that lacks the mob, or calls it otherwise, showed an empty cage and
+/// said so in its log for every frame: the zombified piglin up to 1.15.2, the iron golem and the snow golem up to 1.12.2, and every newer mob. Here the
+/// mob gets the name the client has for it, or that of its stand-in.
+///
+/// **A trial spawner** up to 1.20.2 and **a vault** up to 1.20.4 are spawners there. Their data went, and a spawner without any has a pig in flames in it.
+/// Now the trial spawner has its own mob in flames while it is active, and the vault the thing it shows while a player who can open it is near.
+/// At any other time the cage is empty and has no flames.
+///
+/// An empty cage has a cloud of an effect in it, which no game draws: one with nothing in it is a pig up to 1.17.1. And there are flames only
+/// where a player is within `RequiredPlayerRange`, which every game reads from the data (`BaseSpawner.load`, `isNearPlayer`, from the 1.8.9 to the 1.20.4 jar).
+///
+/// What the vault shows is an item as the server has it. `steps.s765_766.blocks` writes it as the client knows it.
+module steps.s777_778.cages
+
+import mappings.lookup.{Registry, load}
+import mappings.mobs.{MOBS, NEWEST}
+import std.nbt.{Tag}
+
+/// 26.4's `block_entity_type` (registry report). A spawner has had its number since 1.19.3.
+pub const SPAWNER: i32 = 9
+pub const TRIAL_SPAWNER: i32 = 43
+pub const VAULT: i32 = 44
+
+/// The first protocols that have a trial spawner and a vault.
+const TRIALS_FROM: i32 = 765
+const VAULTS_FROM: i32 = 766
+
+/// The mobs whose name changed: the first protocol with the newer one, that and the older one. Before 1.11 `steps.s316_335.items` knows the names.
+const RENAMED: [(i32, str, str); 6] = [
+    (735, "zombified_piglin", "zombie_pigman"),
+    (393, "iron_golem", "villager_golem"),
+    (393, "snow_golem", "snowman"),
+    (393, "evoker", "evocation_illager"),
+    (393, "vindicator", "vindication_illager"),
+    (393, "illusioner", "illusion_illager"),
+]
+/// The oldest names a mob gets here, 1.11's.
+const NAMED_FROM: i32 = 315
+
+/// How near a player has to be for the flames, in blocks: what a spawner has by itself, and never.
+const NEAR: i16 = 16
+const NEVER: i16 = 0
+
+const NOTHING: str = "minecraft:area_effect_cloud"
+
+/// Whether a block of kind `kind` has something in a cage.
+pub fn has_cage(kind: i32) -> bool { return kind == SPAWNER or kind == TRIAL_SPAWNER or kind == VAULT }
+
+/// The kind and the data of the cage that a client of protocol `client` gets for one of kind `kind` with `data`.
+pub fn caged(client: i32, kind: i32, data: Tag) -> (i32, Tag) {
+    if kind == VAULT {
+        if client >= VAULTS_FROM { return (kind, data.copy()) }
+        let shown = at(at(data, "shared_data"), "display_item")
+        let id = text(at(shown, "id"))
+        if id == "" or id == "minecraft:air" { return (SPAWNER, cage(being(NOTHING), NEVER)) }
+        var thing = LinkedMap<String, Tag>()
+        thing.insert(String("id"), Tag.String(String("minecraft:item")))
+        thing.insert(String("Item"), shown)
+        return (SPAWNER, cage(Tag.Compound(thing), NEAR))
+    }
+    if kind == TRIAL_SPAWNER {
+        if client >= TRIALS_FROM { return (kind, within(client, data, "spawn_data")) }
+        let mob = at(at(within(client, data, "spawn_data"), "spawn_data"), "entity")
+        // Only an active one says when the next mob comes (`TrialSpawnerStateData.getUpdateTag`).
+        if at(data, "next_mob_spawns_at") == Tag.End or text(at(mob, "id")) == "" { return (SPAWNER, cage(being(NOTHING), NEVER)) }
+        return (SPAWNER, cage(mob, NEAR))
+    }
+    return (kind, within(client, data, "SpawnData"))
+}
+
+/// What a client of protocol `client` calls the mob `name` of the newest game, or what it has for it. None if that is no other name.
+pub fn called(client: i32, name: String) -> String? {
+    let bare = name.trim_prefix("minecraft:")
+    let id = MOBS.position(|m| m.0 == bare) else return none
+    let to = client.max(NAMED_FROM)
+    var kind = MOBS[id].0
+    if to < MOBS[id].2 {
+        let maps = load()
+        let down = maps.chain(NEWEST, to) else return none
+        let up = maps.chain(to, NEWEST) else return none
+        let there = maps.trace(down, Registry.EntityType, i32.wrap(id)) else return none
+        let back = maps.trace(up, Registry.EntityType, there) else return none
+        kind = MOBS[usize.wrap(back)].0
+    }
+    for (since, newer, older) in RENAMED {
+        if to < since and kind == newer { kind = older }
+    }
+    return if kind == bare { none } else { some("minecraft:{kind}") }
+}
+
+fn at(tag: Tag, key: str) -> Tag { return tag.get(String(key)) ?? Tag.End }
+
+fn text(tag: Tag) -> String { return tag.as_str() ?? String() }
+
+fn being(id: str) -> Tag {
+    var m = LinkedMap<String, Tag>()
+    m.insert(String("id"), Tag.String(String(id)))
+    return Tag.Compound(m)
+}
+
+// `data` with the mob in its field `key` by the name the client has for it.
+fn within(client: i32, data: Tag, key: str) -> Tag {
+    let name = called(client, text(at(at(at(data, key), "entity"), "id"))) else return data.copy()
+    var out = data.copy()
+    var spawn = out.remove(String(key)) ?? Tag.End
+    var mob = spawn.remove(String("entity")) ?? Tag.End
+    _ = mob.insert(String("id"), Tag.String(name))
+    _ = spawn.insert(String("entity"), mob)
+    _ = out.insert(String(key), spawn)
+    return out
+}
+
+// A spawner with `inside` turning in it.
+fn cage(inside: own Tag, range: i16) -> Tag {
+    var spawn = LinkedMap<String, Tag>()
+    spawn.insert(String("entity"), inside)
+    var m = LinkedMap<String, Tag>()
+    m.insert(String("SpawnData"), Tag.Compound(spawn))
+    // A game reads the range only behind this one.
+    m.insert(String("MaxNearbyEntities"), Tag.Short(6))
+    m.insert(String("RequiredPlayerRange"), Tag.Short(range))
+    return Tag.Compound(m)
+}

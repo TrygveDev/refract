@@ -6,7 +6,7 @@ import mappings.lookup.{Registry, load}
 import wire.{Writer}
 import steps.s765_766.names.{ATTRIBUTES_765, ATTRIBUTES_766, BANNER_CODES_765, BANNER_PATTERNS_765, EFFECTS_766, ENCHANTMENTS_766, INSTRUMENTS, ITEMS_765, POTIONS_766}
 import types.ids.{Ids, by_name}
-import types.inside.{Held, Inside, called}
+import types.inside.{FLAT, Held, Inside, called}
 
 /// Entity types of 1.20.6 whose metadata indices moved (registry report): `area_effect_cloud`
 /// lost its colour, `llama` and `trader_llama` their carpet.
@@ -149,6 +149,17 @@ impl Store {
         let held = self.inside.find(item) else return none
         let id = if held.here < 0 { "{held.there >> 4}" } else { called(self.item_name(held.here), self.client) }
         return if id == self.item_name(item) { none } else { some((id, held)) }
+    }
+
+    /// What the client has for 1.20.4 item `item`, for one now and then: its name there, or its number before 1.13 and with it the variant.
+    pub fn alone(self, item: i32) -> (String, i16) {
+        let maps = load()
+        if self.client >= 765 { return (self.item_name(item), 0) }
+        let down = maps.chain(765, self.client) else return (self.item_name(item), 0)
+        let there = maps.trace(down, Registry.Item, item) ?? 0
+        if self.client < FLAT { return ("{there >> 4}", i16.wrap(there & 15)) }
+        let up = maps.chain(self.client, 765) else return (self.item_name(item), 0)
+        return (called(self.item_name(maps.trace(up, Registry.Item, there) ?? item), self.client), 0)
     }
 
     /// The 1.20.4 item ID of `name` (with or without its namespace), or none.
