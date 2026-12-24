@@ -184,7 +184,7 @@ impl Lift {
     // How fast the newest game goes on up or down, or none if nothing carries the player then.
     fn newest(self, p: Way, m: Way) -> f64? {
         var blocks = self.inside(p.plus(m))
-        if blocks.is_empty() { return self.carried.next(m.y, p.y + m.y, self.late) }
+        if blocks.is_empty() { return self.carried.next(m.y, self.late) }
         var v = if self.wet(p, 0.0) { m.y * 0.8 - 0.005 } else { (m.y - 0.08) * 0.98 }
         // It asks the blocks in the order the player meets them.
         if m.y < 0.0 { blocks.reverse() }
@@ -243,8 +243,9 @@ impl Lift {
         let from = before ?? at
         var gone = Way { x: at.x - from.x, y: at.y - from.y, z: at.z - from.z }
         // Who has been put there stands still.
-        if gone.x.abs() > FAR or gone.y.abs() > FAR or gone.z.abs() > FAR { gone = Way {} }
-        self.carried.moved(at.y, gone.y, stands or self.flies)
+        let put = before == none or gone.x.abs() > FAR or gone.y.abs() > FAR or gone.z.abs() > FAR
+        if put { gone = Way {} }
+        self.carried.moved(at.y, gone.y, stands or self.flies or put)
         if self.flies or not self.near(at) {
             self.gone = Way {}
             return none
@@ -382,4 +383,88 @@ fn a_client_that_answers_nothing_is_told_nothing_more() {
     // It answers the last one after all, and with it the ones before.
     assert(not l.answered(0) and l.answered(i16.wrap(i32(FIRST) + i32.wrap(WAITING) - 1)) and l.waits.is_empty())
     assert(l.moved(some(Way { x: 0.5, y: 64.0, z: 0.5 }), true) != none)
+}
+
+// A player at the height `from` over ground at 60 who walks on for `ticks`, and jumps at once if asked, with Levitation of a level or with Slow Falling for the first `lasts` of
+// them. In the newest game, or in 1.8, whose moves are answered `late` ticks after them. A hit comes from the server in the tick `hit`. Gives where they are after each tick.
+fn floats(level: i32?, from: f64, late: usize?, ticks: i32, lasts: i32 = 1000, jumps: bool = false, hit: i32 = -1) -> List<Way> {
+    var l = Lift {}
+    var (at, v, stood, out) = (Way { x: 0.0, y: from, z: 0.0 }, Way { x: 0.0, y: if jumps { 0.42 } else { 0.0 }, z: 0.0 }, from <= 60.0, List<Way>())
+    var sent = List<List<Push>>()
+    for _ in 0usize..late ?? 0usize { sent.push([]) }
+    _ = l.moved(some(at), stood)
+    for tick in 0..ticks {
+        let on = tick < lasts
+        l.carried.floats = if on { level } else { none }
+        l.carried.slow = on and level == none
+        v.x += if stood { 0.1 } else { 0.02 }
+        let slid = stood
+        at = at.plus(v)
+        stood = at.y <= 60.0
+        if stood {
+            at.y = 60.0
+            v.y = 0.0
+        }
+        out.push(at)
+        let m = v
+        v = l.older(at, m, slid)
+        let knock = Way { x: -0.4, y: 0.36, z: 0.0 }
+        if late == none {
+            if let n = level { if on { v.y = (m.y + (0.05 * f64(n) - m.y) * 0.2) * 0.98 } } else if on and m.y <= 0.0 { v.y = (m.y - 0.01) * 0.98 }
+            if tick == hit { v = knock }
+            continue
+        }
+        var answer: List<Push> = []
+        if let push = l.moved(some(at), stood) { answer.push(push) }
+        if tick == hit {
+            // It has no number, and comes after the answer.
+            l.strikes(knock)
+            answer.push(Push { number: 0, speed: knock, on: 0 })
+        }
+        sent.push(answer)
+        for push in sent.remove(0usize) {
+            assert(l.answered(push.number) or push.number == 0)
+            v = push.speed
+        }
+    }
+    return out
+}
+
+@test
+fn levitation_lifts_as_high_and_lets_go_as_in_the_newest_game() {
+    for level in [1, 3, 10] {
+        let goal = floats(some(level), 60.0, none, 200, lasts: 100)
+        for late in [0usize, 1, 2, 4, 8] {
+            let way = floats(some(level), 60.0, some(late), 200, lasts: 100)
+            for tick in [50usize, 99] {
+                let off = goal[tick].y - way[tick].y
+                assert(off > -0.05 and off < 0.05 * f64(level) * (f64(i32.wrap(late)) + 1.0), "level {level}, {late} late, tick {tick}: {way[tick].y} instead of {goal[tick].y}")
+                assert((goal[tick].x - way[tick].x).abs() < 0.6, "level {level}, {late} late, tick {tick}: walked {way[tick].x} instead of {goal[tick].x}")
+            }
+        }
+    }
+}
+
+@test
+fn a_slow_fall_of_1_8_is_as_long_but_for_its_beginning() {
+    let lands = |way: List<Way>| way.position(|a| a.y <= 60.0) ?? 999usize
+    let goal = floats(none, 85.0, none, 200)
+    for late in [0usize, 1, 2, 4, 8] {
+        let way = floats(none, 85.0, some(late), 200)
+        assert(lands(way) + 26usize > lands(goal) and lands(way) <= lands(goal), "{late}: {lands(way)} instead of {lands(goal)}")
+        // A jump, on flat ground or down a block, is the game's own.
+        for from in [60.0, 61.0] {
+            let (jump, plain) = (floats(none, from, some(late), 30, jumps: true), floats(none, from, some(late), 30, lasts: 0, jumps: true))
+            for i in 0usize..30 { assert((jump[i].y - plain[i].y).abs() < 0.001 and (jump[i].x - plain[i].x).abs() < 0.001, "from {from}, {late} late, tick {i}: {jump[i].y} and not {plain[i].y}") }
+        }
+    }
+}
+
+@test
+fn a_hit_goes_on_from_what_carries_the_player() {
+    let (goal, calm) = (floats(some(1), 60.0, none, 100, hit: 50), floats(some(1), 60.0, none, 100))
+    for late in [0usize, 2, 4] {
+        let way = floats(some(1), 60.0, some(late), 100, hit: 50)
+        assert((goal[90].y - way[90].y).abs() < 0.5 and (goal[90].x - way[90].x).abs() < 0.8, "{late}: {way[90].x}, {way[90].y} instead of {goal[90].x}, {goal[90].y} ({calm[90].x}, {calm[90].y} without)")
+    }
 }

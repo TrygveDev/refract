@@ -216,11 +216,25 @@ impl Handler<Store> for ObjectSpawn {
     }
 }
 
+// How much air the client's own player has, if that is among the first two entries: the flags and the air.
+fn breath(ctx: mut Ctx<Store>) ! Error {
+    var r = ctx.r.copy()
+    var index = try r.u8()
+    if index == 0 {
+        try r.skip(2usize)
+        index = try r.u8()
+    }
+    if index != 1 { return }
+    try r.skip(1usize)
+    ctx.store.lift.carried.breathes(try r.varint())
+}
+
 /// Subsequent updates use the kind recorded at spawn.
 pub struct Metadata {}
 impl Handler<Store> for Metadata {
     fn run(ctx: mut Ctx<Store>) ! Error {
         let id = try ctx.r.varint()
+        if id == ctx.store.player and ctx.words.client < FLOATS_FROM { try breath(mut ctx) }
         var body = Writer.new()
         body.varint(id)
         let said = try metadata(ctx.store, ctx.store.kinds.get(id) ?? 0, mut ctx.r, mut body, hides: ctx.store.fish.shows(id))

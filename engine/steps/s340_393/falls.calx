@@ -95,9 +95,9 @@ impl Falls {
     }
 }
 
-/// A player of 1.8 falls as ever until they are so far below where they last went up or stood: a little more than a jump. What is told to a client comes late, and could
-/// take the next jump from who has just landed.
-const DROP: f64 = 1.3
+/// A player of 1.8 falls as ever until they are so far below where they last went up or stood: a little more than a jump down one block. What is told to a client comes
+/// late, and could take the next jump from who has just landed.
+const DROP: f64 = 2.3
 
 /// So many moves nothing is told to who swims with the jump key.
 const SWIMS: i32 = 10
@@ -112,8 +112,9 @@ pub struct Carried {
     under: bool = false
     // For how many moves more they are taken to swim.
     swims: i32 = 0
-    // Where they last went up or stood, and how fast the newest game would have them fall by now.
+    // Where they last went up or stood, whether they are far enough below it, and how fast the newest game would have them fall by now.
     top: f64 = 0.0
+    falls: bool = false
     speed: f64 = 0.0
 }
 
@@ -131,17 +132,18 @@ impl Carried {
     /// The player has come to the height `y` by `rise`, and stands on the ground or not.
     pub fn moved(mut self, y: f64, rise: f64, stands: bool) {
         if self.swims > 0 { self.swims -= 1 }
+        self.falls = not stands and rise <= 0.0 and y < self.top - DROP
         if stands or rise > 0.0 {
             self.top = y
             self.speed = 0.0
         } else if self.slow { self.speed = (self.speed - LIGHT) * AIR } else { self.speed = rise }
     }
 
-    /// The speed up or down the newest game goes on with, after a move by `m` to the height `y`, `late` moves from now, or none if that is what the older one does by itself.
-    pub fn next(self, m: f64, y: f64, late: i64) -> f64? {
+    /// The speed up or down the newest game goes on with, after a move by `m` that comes `late` moves from now, or none if that is what the older one does by itself.
+    pub fn next(self, m: f64, late: i64) -> f64? {
         if self.under or self.swims > 0 { return none }
         if let level = self.floats { return some((m + (0.05 * f64(level) - m) * 0.2) * AIR) }
-        if not self.slow or m > 0.0 or y > self.top - DROP { return none }
+        if not self.slow or not self.falls { return none }
         var v = self.speed
         for _ in 0i64..late + 1 { v = (v - LIGHT) * AIR }
         return some(v)
