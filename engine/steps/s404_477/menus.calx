@@ -12,14 +12,15 @@ fn menu(kind: i32) -> (str, u8)? ! Error {
     match kind {
         0..=5 => return some(("minecraft:chest", u8.wrap((kind + 1) * 9))),
         6 => return some(("minecraft:dispenser", 9u8)),
-        7 | 14 | 21 => return some(("minecraft:anvil", 0u8)),
+        7 => return some(("minecraft:anvil", 0u8)),
         8 => return some(("minecraft:beacon", 1u8)),
         9 | 13 | 20 => return some(("minecraft:furnace", 3u8)),
         10 => return some(("minecraft:brewing_stand", 5u8)),
         11 => return some(("minecraft:crafting_table", 0u8)),
         12 => return some(("minecraft:enchanting_table", 0u8)),
         15 => return some(("minecraft:hopper", 5u8)),
-        16 | 17 | 22 => return none,
+        // A grindstone, lectern, loom, cartography table and stonecutter opened as something else before they came here (`steps.s767_768.choices`).
+        14 | 16 | 17 | 21 | 22 => return none,
         18 => return some(("minecraft:villager", 0u8)),
         19 => return some(("minecraft:shulker_box", 27u8)),
         _ => fail "unknown 1.14 menu {kind}",

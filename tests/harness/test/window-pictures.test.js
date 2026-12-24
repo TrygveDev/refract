@@ -6,7 +6,7 @@ const ctx = (protocol, packs) => ({ protocol, options: { packs } })
 
 test('a window with its own picture is a chest of three rows, for who has the pack and lacks the window', () => {
   const kinds = (protocol, packs) => ['smithing', 'loom', 'grindstone', 'crafter_3x3', 'nautilus'].map(m => layout(ctx(protocol, packs), m).kind)
-  assert.deepEqual(kinds(404, false), ['hopper', 'generic_9x6', 'anvil', 'crafting', 'hopper'])
+  assert.deepEqual(kinds(404, false), ['hopper', 'generic_9x6', 'hopper', 'crafting', 'hopper'])
   assert.deepEqual(kinds(404, true), Array(5).fill('generic_9x3'))
   // 1.8 gets no pack until the player turns it on, and has no picture of a window then either.
   assert.deepEqual(kinds(47, true), kinds(47, false))

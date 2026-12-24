@@ -273,10 +273,14 @@ impl Mappings {
     pub fn known_protocols(self) -> List<i32> { return self.protocols.to_list() }
 
     fn index_of(self, protocol: i32) -> usize? {
-        for i in 0usize..self.protocols.len() {
-            if self.protocols[i] == protocol { return some(i) }
+        // Every stack asks this a few times at each step.
+        var low = 0usize
+        var high = self.protocols.len()
+        while low < high {
+            let mid = (low + high) / 2usize
+            if self.protocols[mid] < protocol { low = mid + 1usize } else { high = mid }
         }
-        return none
+        return if low < self.protocols.len() and self.protocols[low] == protocol { some(low) } else { none }
     }
 
     /// The table from protocol `from` to protocol `to`, which must be next to each other, in

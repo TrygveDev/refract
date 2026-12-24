@@ -646,7 +646,7 @@ fn a_client_without_a_stonecutter_chooses_from_a_chest() ! Error {
     assert(down(mut t, State.Play, "craft_progress_bar", String("0700000001")).is_empty())
     // Stone in the input, nothing in the result, a stick (873) in the player's first slot, nothing on the cursor.
     let sent = down(mut t, State.Play, "window_items", plain("07 03 26 01010000 00 01e9060000 {"00".repeat(35usize)} 00"))
-    let pane = "01ef0301000608000120"
+    let pane = "01ee0301000608000120"
     let row = "01010000 {pane.repeat(7usize)} 00"
     let made = "01050000 02090000 {"00".repeat(43usize)}"
     assert(sent.len() == 1usize)

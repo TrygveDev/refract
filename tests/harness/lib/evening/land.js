@@ -29,21 +29,30 @@ const moved = (client, at) => {
 
 /**
  * Flies from where the player is, in the air, toward `yaw`, until something is in the way, the land isn't there yet for
- * two seconds, or `ms` are over and nobody says `longer`. The first `dive` ticks go down. Returns how far it went.
+ * two seconds, or `ms` are over, but not while somebody says `longer`. The first `dive` ticks go down. Returns how far it went.
  */
 export async function fly (client, yaw, ms, clock = CLOCK, dive = 25, longer = () => false) {
   const from = client.position()
   let at = from
   let motion = { x: 0, y: -0.1, z: 0 }
   let waited = 0
-  client.write('entity_action', { entityId: client.selfId(), actionId: 'start_fall_flying', jumpBoost: 0 })
+  let opened = false
   client.inAir(true)
   try {
     const start = clock.now()
-    for (let n = 1; (clock.now() - start < ms || longer()) && waited < 40; n++) {
+    for (let n = 1; longer() || (clock.now() - start < ms && waited < 40); n++) {
       client.alive()
       const put = moved(client, at)
       if (put) { at = put; motion = { x: 0, y: -0.1, z: 0 } }
+      // A game answers a `/tp` before it says anything else. Until then the server takes no move, and has the player where they stood.
+      if (client.unanswered) { await clock.sleep(TICK); continue }
+      // It opens the elytra when it is falling. On the ground the server refuses, and throws out whoever then glides at one height for four seconds.
+      if (!opened) {
+        opened = true
+        at = { ...at, y: at.y - 0.1 }
+        client.soar({ ...at, yaw, pitch: 35 })
+        client.write('entity_action', { entityId: client.selfId(), actionId: 'start_fall_flying', jumpBoost: 0 })
+      }
       // Down for speed at first, then level.
       const pitch = n < dive ? 35 : 4
       const next = glide(motion, yaw, pitch)
