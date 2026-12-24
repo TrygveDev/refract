@@ -166,8 +166,8 @@ function formOf (list) {
 // How much of a stand-in may show in the holes of its coat, of all its dots: a door's windows have some of the old one's wood in them, and leaves have leaves.
 const THROUGH = 1 / 3
 // Scaffolding goes as a ladder, and that lies wholly within its frame. All of it may show there: it is what one climbs in both. What creeps over a wall goes as a vine, whose green isn't theirs. Nor is
-// the green of another sapling that of a pale oak's.
-const mayShow = ({ name }) => ({ scaffolding: 1, pale_oak_sapling: 0.05, sculk_vein: 0.05, resin_clump: 0.05, glow_lichen: 0.05 })[name] ?? THROUGH
+// the green of another sapling that of a pale oak's. The top of a furnace would show where one looks down on the lava in a cauldron.
+const mayShow = ({ name }) => ({ scaffolding: 1, lava_cauldron: 0.05, pale_oak_sapling: 0.05, sculk_vein: 0.05, resin_clump: 0.05, glow_lichen: 0.05 })[name] ?? THROUGH
 
 /** Whether `coat` hides `under`, which lies in the same place, but for `most` of its dots in the holes. Both are forms. */
 const covered = new Map()

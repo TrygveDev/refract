@@ -46,7 +46,8 @@
   {"up_to": "1.16.5", "what": "one quick click is enough to break a candle, which takes the button for a moment on 26.4.1", "how": "measured", "while": "touch candle"},
   {"up_to": "1.16.5", "what": "with the pack the sky has no clouds, and without it they hang right above the sea", "how": "measured"},
   {"up_to": "1.16.5", "what": "a spyglass zooms without showing its rim", "how": "measured"},
-  {"up_to": "1.16.5", "what": "without the pack a cauldron full of lava looks like one full of water", "how": "read in code"},
+  {"up_to": "1.16.5", "what": "without the pack a cauldron full of lava is a burning furnace that nobody can get into", "how": "measured"},
+  {"up_to": "1.16.5", "from": "1.9", "what": "without the pack powder snow is white glass that can be stood on, and who stands on it freezes all the same", "how": "measured"},
   {"up_to": "1.16.5", "from": "1.16", "what": "without the pack cave vines can't be climbed", "how": "read in code"},
   {"up_to": "1.16.5", "from": "1.16.2", "what": "a spyglass doesn't zoom for who has turned off \"FOV Effects\" in the game's options", "how": "read in code"},
   {"up_to": "1.16.5", "from": "1.9", "what": "with the pack, the player sinks into powder snow in leather boots too", "how": "measured"},
@@ -84,6 +85,6 @@
   {"up_to": "1.8.9", "what": "there is no off hand and no attack cooldown to see", "how": "its own game"},
   {"up_to": "1.8.9", "what": "the player's own netherite armor looks like diamond armor", "how": "measured"},
   {"up_to": "1.8.9", "what": "a boat with a chest looks like one without", "how": "its own game"},
-  {"up_to": "1.8.9", "what": "powder snow can be stood on", "how": "measured", "while": "closed powder_snow"},
+  {"up_to": "1.8.9", "what": "powder snow is white glass that can be stood on, and who stands on it freezes all the same", "how": "measured", "while": "closed powder_snow"},
   {"up_to": "1.8.9", "what": "a mount shows one rider, and elytra can't be steered", "how": "its own game"}
 ]
