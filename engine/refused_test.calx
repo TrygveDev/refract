@@ -75,7 +75,7 @@ impl Player {
         if self.client >= 107 { arm.varint(hand) }
         let out = self.send("arm_animation", arm)
         let names = packet_names(self.client, State.Play, Bound.Clientbound)
-        return out.to_client.iter().any(|p| names[usize.wrap(p.id)] == "set_slot" or names[usize.wrap(p.id)] == "set_player_inventory")
+        return out.to_client.any(|p| names[usize.wrap(p.id)] == "set_slot" or names[usize.wrap(p.id)] == "set_player_inventory")
     }
 
     // The player clicks the top of the block at 1, 2, 3 with hand `hand`, and the game swings the arm if it `did` something. Returns the number the
