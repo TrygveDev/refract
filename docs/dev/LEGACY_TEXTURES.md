@@ -208,11 +208,11 @@ would put them on, and so do the two swords whose wear is full.
 | **What lies in the ground** can't be seen, and an ore behind stone would take a display from a wall in the sun | A side against a solid block gets none (`engine/gen/solid.calx`), and a block that is buried has none at all. What lies in the next section or chunk isn't known when a chunk arrives, so a side there counts as seen until that block changes |
 | **Walls up to 1.12.2** have a post wherever something lies on them, because those games look for themselves. In 26.4 a straight wall has high sides there and no post | A wall with a high side wears the coat with a post on 1.9 to 1.12.2 |
 | **Signs** are drawn by code up to 26.3 | 26.4 has models for them, in the same shape, so a sign of a newer wood has a coat of those over the sign it goes as. The game still writes the text, which lies in front of it |
-| **What else the game draws by code**: copper chests, golem statues, a straw bed | There is no model to lay over it |
+| **What else the game draws by code**: copper chests, golem statues, a straw bed, the bell in its frame | There is no model to lay over it |
 
 #### Something else under a coat
 
-A bell is smaller than the block of gold it goes as, and a torchflower stands beside its poppy, which the game moves. The gold and the poppy would be seen beside the coat. So on 1.9 to 1.13.2 the client gets another state in the
+A lectern is smaller than the bookshelf it goes as, and a torchflower stands beside its poppy, which the game moves. The books and the poppy would be seen beside the coat. So on 1.9 to 1.13.2 the client gets another state in the
 stand-in's place as long as the coat is there, and the stand-in again when the coat goes (`Laid.under` in `laid.calx`). The server isn't asked and hears nothing of it.
 
 `tools/textures/under.js` finds that state for each look. It is one of these:
