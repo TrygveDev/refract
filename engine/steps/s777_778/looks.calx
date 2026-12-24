@@ -293,10 +293,7 @@ impl ItemLooks {
                 shown = look.look
                 if patch.give(UNBREAKABLE, UNBREAKABLE, Writer.new()) {
                     changed |= NOW_UNBREAKABLE
-                    // Not hidden as a whole, and one component that is.
-                    if patch.give(TOOLTIP_DISPLAY, TOOLTIP_DISPLAY, Writer.on([0, 1, u8.wrap(UNBREAKABLE)])) {
-                        changed |= NOW_HIDDEN
-                    }
+                    if try patch.leave_out(UNBREAKABLE) { changed |= NOW_HIDDEN }
                 }
             }
             if look.carried and patch.give(ATTRIBUTE_MODIFIERS, ATTRIBUTE_MODIFIERS, Writer.on([0])) {

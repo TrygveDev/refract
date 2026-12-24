@@ -7,10 +7,15 @@
 /// - **The seat** has the cushion's own ID, so that whatever the server says of the cushion finds it. From 1.19.4
 ///   on that is an `interaction` of the cushion's size, which a click finds. Before that it is an invisible marker
 ///   stand, which has no size: its rider sits as low as on a cushion.
-/// - **What is seen** has an ID of ours. From 1.19.4 on it is a block display of a carpet in the cushion's
-///   color, four times as high as a carpet, which is exactly the cushion's box. Before that it is a falling block,
-///   a carpet that stays where it is: it is as wide as the cushion and a quarter as high, and it can be
-///   aimed at. A click on it is one on the cushion (`whose`). For a click it is a whole block high.
+/// - **What is seen** has IDs of ours. From 1.19.4 on it is a block display of a carpet in the cushion's
+///   color, four times as high as a carpet, which is exactly the cushion's box. Before that it is falling blocks,
+///   carpets that stay where they are: four of them, each on top of the one before, are as high as the cushion.
+///   They can be aimed at, and a click on one is one on the cushion (`whose`). For a click it is a whole block high.
+///
+/// In its first tick a falling block takes away a block of its kind where it is (`EntityFallingBlock.onUpdate`), and up to
+/// 1.12.2 all carpets are of one kind. Up to 1.9.4 it always falls too. So from 1.9 to 1.12.2 each carpet comes far below the
+/// world, where there is no block, and rides a marker stand, which has it where it belongs a tick later. 1.8 gets the
+/// lowest one alone.
 module steps.s776_777.cushions
 
 import step.{Ctx}
@@ -19,8 +24,14 @@ import types.lpvec
 import types.metadata.{END}
 import wire.{Uuid, Writer}
 
-/// The first game with interactions and block displays, 1.19.4.
+/// The first game with interactions and block displays, 1.19.4, the first where each color of carpet is a block, 1.13, and 1.9.
 const DISPLAYS: i32 = 762
+const KINDS: i32 = 393
+const PILES: i32 = 107
+/// The games that seat a rider by the height an interaction had when it came: 1.20.2 to 1.21.1. A new height only changes its box there
+/// (`Interaction.onSyncedDataUpdated`), but a pose has the game take the whole size anew (`Entity.onSyncedDataUpdated`).
+const STALE_FROM: i32 = 764
+const STALE_TO: i32 = 767
 
 /// 26.2's entity types and the state of its white carpet. The other carpets follow in the order of `DyeColor`
 /// (registry and block reports).
@@ -34,6 +45,7 @@ const COLORS: i32 = 16
 /// 26.2's entity data that is used here, by its place, and the serializers of it.
 const FLAGS: u8 = 0
 const NO_GRAVITY: u8 = 5
+const POSE: u8 = 6
 const INTERACTION_HEIGHT: u8 = 9
 const DISPLAY_TRANSLATION: u8 = 11
 const DISPLAY_SCALE: u8 = 12
@@ -43,13 +55,17 @@ const BYTE: i32 = 0
 const FLOAT: i32 = 3
 const BOOLEAN: i32 = 8
 const BLOCK_STATE: i32 = 14
+const POSES: i32 = 20
 const VECTOR: i32 = 39
 const INVISIBLE: u8 = 0x20
 const MARKER: u8 = 0x10
 
 const HEIGHT: f32 = 0.25f32
 /// A carpet is one pixel high, and a cushion four.
-const CARPETS: f32 = 4.0f32
+const CARPETS: i32 = 4
+const PIXEL: f64 = 0.0625
+/// Where no world has a block.
+const BELOW: f64 = -1024.0
 
 /// `Cushion.DATA_COLOR` in 26.3, and its serializer.
 pub const COLOR: u8 = 8
@@ -65,21 +81,22 @@ pub fn spawn(ctx: mut Ctx<Store>, entity: i32, uuid: Uuid, at: Place) {
         w.u8(INTERACTION_HEIGHT)
         w.varint(FLOAT)
         w.f32(HEIGHT)
+        if ctx.words.client >= STALE_FROM and ctx.words.client <= STALE_TO {
+            // It stands, as it does anyway.
+            w.u8(POSE)
+            w.varint(POSES)
+            w.varint(0)
+        }
     } else {
-        w.u8(FLAGS)
-        w.varint(BYTE)
-        w.u8(INVISIBLE)
-        w.u8(STAND_FLAGS)
-        w.varint(BYTE)
-        w.u8(MARKER)
+        marker(mut w)
     }
     w.u8(END)
     ctx.to_client("entity_metadata", w)
-    let seen = ctx.store.next
-    ctx.store.next += 1
-    let it = Cushion { uuid: uuid, at: at, color: 0, seen: seen }
+    let it = Cushion { uuid: uuid, at: at, color: 0, seen: ctx.store.next }
+    let ids = parts(ctx.words.client, it)
+    ctx.store.next += i32.wrap(ids.len())
     draw(mut ctx, it)
-    ctx.store.seen.insert(seen, entity)
+    for id in ids { ctx.store.seen.insert(id, entity) }
     ctx.store.cushions.insert(entity, it)
 }
 
@@ -97,7 +114,8 @@ pub fn dye(ctx: mut Ctx<Store>, entity: i32, color: i32) {
             ctx.to_client("entity_metadata", w)
         } else {
             // A falling block's state is only told when it appears.
-            destroy(mut ctx, [it.seen])
+            let ids = parts(ctx.words.client, it)
+            destroy(mut ctx, ids)
             draw(mut ctx, it)
         }
     }
@@ -109,16 +127,21 @@ pub fn moved(ctx: mut Ctx<Store>, entity: i32, at: Place) {
     let old = ctx.store.cushions.remove(entity) else return
     var it = old
     it.at = at
-    var w = Writer.new()
-    w.varint(it.seen)
-    w.f64(at.0)
-    w.f64(at.1)
-    w.f64(at.2)
-    // No motion, no turn, not on the ground.
-    for _ in 0..3 { w.f64(0.0) }
-    for _ in 0..2 { w.f32(0.0f32) }
-    w.bool(false)
-    ctx.to_client("sync_entity_position", w)
+    for layer in 0..layers(ctx.words.client) {
+        // What rides a stand goes with it.
+        let id = if rides(ctx.words.client) { stand(it, layer) } else { it.seen + layer }
+        let there = raised(at, layer)
+        var w = Writer.new()
+        w.varint(id)
+        w.f64(there.0)
+        w.f64(there.1)
+        w.f64(there.2)
+        // No motion, no turn, not on the ground.
+        for _ in 0..3 { w.f64(0.0) }
+        for _ in 0..2 { w.f32(0.0f32) }
+        w.bool(false)
+        ctx.to_client("sync_entity_position", w)
+    }
     ctx.store.cushions.insert(entity, it)
 }
 
@@ -129,11 +152,12 @@ pub fn destroy(ctx: mut Ctx<Store>, gone: List<i32>) {
     ctx.to_client("entity_destroy", w)
 }
 
-/// Forgets cushion `entity`, and returns the ID of what is seen of it, which goes with it.
-pub fn remove(ctx: mut Ctx<Store>, entity: i32) -> i32? {
-    let it = ctx.store.cushions.remove(entity) else return none
-    _ = ctx.store.seen.remove(it.seen)
-    return some(it.seen)
+/// Forgets cushion `entity`, and returns the IDs of what is seen of it, which goes with it.
+pub fn remove(ctx: mut Ctx<Store>, entity: i32) -> List<i32> {
+    let it = ctx.store.cushions.remove(entity) else return []
+    let ids = parts(ctx.words.client, it)
+    for id in ids { _ = ctx.store.seen.remove(id) }
+    return ids
 }
 
 /// The cushion the client means by entity `id`, or `id` itself.
@@ -141,24 +165,83 @@ pub fn whose(store: Store, id: i32) -> i32 {
     return store.seen.get(id) ?? id
 }
 
+/// How many things `client` sees a cushion as, one on top of the other.
+fn layers(client: i32) -> i32 { return if client >= DISPLAYS or client < PILES { 1 } else { CARPETS } }
+
+/// Whether each carpet rides a stand in this game.
+fn rides(client: i32) -> bool { return client >= PILES and client < KINDS }
+
+/// The IDs of all there is of `it` beside its seat: the carpets from the lowest up, and the stands that hold them.
+fn parts(client: i32, it: Cushion) -> List<i32> {
+    var all = List<i32>()
+    for layer in 0..layers(client) { all.push(it.seen + layer) }
+    if rides(client) { for layer in 0..layers(client) { all.push(stand(it, layer)) } }
+    return all
+}
+
+/// The stand that holds carpet `layer`.
+fn stand(it: Cushion, layer: i32) -> i32 { return it.seen + CARPETS + layer }
+
+fn raised(at: Place, layer: i32) -> Place { return (at.0, at.1 + PIXEL * f64(layer), at.2) }
+
+/// The UUID of the thing with ID `id` that is there for `it`.
+fn named(it: Cushion, id: i32) -> Uuid {
+    return Uuid { most: it.uuid.most ^ i64(id - it.seen + 1), least: ~it.uuid.least }
+}
+
 fn draw(ctx: mut Ctx<Store>, it: Cushion) {
-    let uuid = Uuid { most: it.uuid.most ^ 1, least: ~it.uuid.least }
-    var w = Writer.new()
-    w.varint(it.seen)
     if ctx.words.client >= DISPLAYS {
-        put(mut ctx, it.seen, uuid, BLOCK_DISPLAY, it.at, 0)
+        put(mut ctx, it.seen, named(it, it.seen), BLOCK_DISPLAY, it.at, 0)
+        var w = Writer.new()
+        w.varint(it.seen)
         // A display has the corner of its block where it is.
         vector(mut w, DISPLAY_TRANSLATION, (-0.5f32, 0.0f32, -0.5f32))
-        vector(mut w, DISPLAY_SCALE, (1.0f32, CARPETS, 1.0f32))
+        vector(mut w, DISPLAY_SCALE, (1.0f32, f32.nearest(CARPETS), 1.0f32))
         carpet(mut w, it.color)
-    } else {
-        put(mut ctx, it.seen, uuid, FALLING_BLOCK, it.at, WHITE_CARPET + it.color)
+        w.u8(END)
+        ctx.to_client("entity_metadata", w)
+        return
+    }
+    for layer in 0..layers(ctx.words.client) {
+        let id = it.seen + layer
+        let at = raised(it.at, layer)
+        let held = rides(ctx.words.client)
+        put(mut ctx, id, named(it, id), FALLING_BLOCK, if held { (at.0, BELOW, at.2) } else { at }, WHITE_CARPET + it.color)
+        var w = Writer.new()
+        w.varint(id)
         w.u8(NO_GRAVITY)
         w.varint(BOOLEAN)
         w.bool(true)
+        w.u8(END)
+        ctx.to_client("entity_metadata", w)
+        if held { hold(mut ctx, it, layer, at) }
     }
+}
+
+/// Puts a stand that isn't seen where carpet `layer` belongs, and the carpet on it.
+fn hold(ctx: mut Ctx<Store>, it: Cushion, layer: i32, at: Place) {
+    let id = stand(it, layer)
+    put(mut ctx, id, named(it, id), ARMOR_STAND, at, 0)
+    var w = Writer.new()
+    w.varint(id)
+    marker(mut w)
     w.u8(END)
     ctx.to_client("entity_metadata", w)
+    var on = Writer.new()
+    on.varint(id)
+    on.count(1usize)
+    on.varint(it.seen + layer)
+    ctx.to_client("set_passengers", on)
+}
+
+/// The data of a stand without a size that isn't seen.
+fn marker(w: mut Writer) {
+    w.u8(FLAGS)
+    w.varint(BYTE)
+    w.u8(INVISIBLE)
+    w.u8(STAND_FLAGS)
+    w.varint(BYTE)
+    w.u8(MARKER)
 }
 
 fn carpet(w: mut Writer, color: i32) {

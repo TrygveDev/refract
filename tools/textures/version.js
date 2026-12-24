@@ -2,7 +2,7 @@
 import { chooseBlocks, dressBlocks, pairs as pairsOf } from './blocks.js'
 import { meta } from './clients.js'
 import { hasShape, reshaped, withShapes } from './code.js'
-import { COATS, NUMBERED, coated, dressCoats } from './coats.js'
+import { COATS, DISPLAYS, NUMBERED, coated, dressCoats } from './coats.js'
 import { dataFile, itemId, items, stateOf } from './data.js'
 import { FACTS } from './facts/all.mjs'
 import { factsOf } from './facts.js'
@@ -78,7 +78,9 @@ export async function make (entry, world, minecraftData) {
   const { version, protocols, format } = entry
   const protocol = protocols.at(-1)
   const wearing = protocol < NUMBERED
-  const newest = wearing ? withShapes(world.jar) : world.jar
+  // Where an armor stand wears a look, which is turned as code.js needs it.
+  const stands = protocol < DISPLAYS
+  const newest = stands ? withShapes(world.jar) : world.jar
   const client = await fetchJar(version)
   const files = new Files(newest, client, protocol)
   files.put('pack.mcmeta', text(meta(format)))
@@ -94,7 +96,7 @@ export async function make (entry, world, minecraftData) {
     protocol,
     down: below(protocol),
     up,
-    coats: protocol >= COATS && protocol < NUMBERED
+    coats: protocol >= COATS && stands
   })
   // What the client draws for a state of the newest game that goes as its stand-in.
   const drawn = id => {
@@ -107,17 +109,16 @@ export async function make (entry, world, minecraftData) {
   // apart from its state say the rest of how it looks, which the block's own state does here.
   const code = id => {
     const [name, props] = stateOf(up[below(protocol)[id]])
-    if (!/_sign$/.test(name) && !(wearing && hasShape(name))) return null
+    if (!/_sign$/.test(name) && !(stands && hasShape(name))) return null
     const own = flat && hasShape(name) ? Object.entries(stateOf(id)[1]).filter(([key]) => key in props) : []
     return partsOf(newest.json(`blockstates/${name}.json`), { ...props, ...Object.fromEntries(own) })
   }
   // It is dark in a whole block, and a model of ours is one piece in the middle of it.
-  const moved = id => { const { is } = chosen.states[below(protocol)[id]]; return is.moved || (is.solid && wearing && hasShape(stateOf(id)[0])) }
+  const moved = id => { const { is } = chosen.states[below(protocol)[id]]; return is.moved || (is.solid && stands && hasShape(stateOf(id)[0])) }
   if (flat && chosen) chosen.left = chosen.left.map(one => ({ ...one, block: drawnHere(one.block) }))
-  if (wearing && chosen) chosen.left = chosen.left.map(one => ({ ...one, block: reshaped(one.block, newest) }))
-  // What is told of a dig from 1.14 on has the state the client has there (`acknowledge_player_digging`), which would have to know of what lies under a coat too.
-  const lies = wearing && chosen ? beneath({ client, chosen, protocol, down: below(protocol) }) : undefined
-  const { coats, not } = protocol >= COATS && chosen ? coated({ newest, client, left: chosen.left.filter(one => one.why !== 'same'), under: drawn, code, moved, whole: wearing, beneath: lies }) : { coats: [], not: [] }
+  if (stands && chosen) chosen.left = chosen.left.map(one => ({ ...one, block: reshaped(one.block, newest) }))
+  const lies = stands && chosen ? beneath({ client, chosen, protocol, down: below(protocol) }) : undefined
+  const { coats, not } = protocol >= COATS && chosen ? coated({ newest, client, left: chosen.left.filter(one => one.why !== 'same'), under: drawn, code, moved, whole: stands, beneath: lies }) : { coats: [], not: [] }
   const empty = emptied(coats)
   if (empty.length) {
     chosen.pairs = pairsOf(chosen, below(protocol), up, empty)
