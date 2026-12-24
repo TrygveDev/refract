@@ -9,7 +9,7 @@ import std.json.{Json, parse}
 import std.zip.{Zip}
 import textures.joined.{Own, PIECE, mark, own_of, sum_on, zipped}
 import textures.looks.{place_of}
-import textures.recipe.{Picked, Recipe, all_pretended, pretended, recipe}
+import textures.recipe.{Picked, ROOM, Recipe, all_pretended, pretended, recipe}
 import textures.zip.{FULL_16, FULL_32, end as end_of, le, line_at, unpack}
 import wire.{Reader, WireError, Writer}
 
@@ -303,16 +303,16 @@ fn the_servers_files_come_first() ! String {
         let read = Zip.open(both.copy())!
         assert(read.read_named(String(SHARED))! == "theirs".to_bytes() and read.read_named(String("a.json"))! == "a".to_bytes() and read.name(3 - more) != SHARED)
         assert((read.read_named(String("pack.mcmeta"))! == about.to_bytes()) == (more == 0))
-        for (size, room) in [(PIECE, 300000usize), (1, 300000), (45, 1), (60, 20000), (1000, 1 << 40)] { assert((try joined_in_steps(theirs, size, room)) == both, "{size} and {room}") }
+        for (size, room) in [(PIECE, ROOM), (1, ROOM), (45, 1), (60, 20000), (1000, 1 << 40)] { assert((try joined_in_steps(theirs, size, room)) == both, "{size} and {room}") }
         // And a pack can be joined again.
-        assert((try joined_in_steps(both, PIECE, 300000)) == (try whole_of(both, ours)))
+        assert((try joined_in_steps(both, PIECE, ROOM)) == (try whole_of(both, ours)))
     }
 }
 
 @test
 fn only_a_plain_zip_is_joined() ! String {
     let good = zipped([("pack.mcmeta", OLD), ("a.json", "a")])
-    _ = try joined_in_steps(good, PIECE, 300000)
+    _ = try joined_in_steps(good, PIECE, ROOM)
     let at = (try own_of(good)).start
     var encrypted = good.copy()
     encrypted[at + 8] = encrypted[at + 8] | 1
@@ -327,6 +327,6 @@ fn only_a_plain_zip_is_joined() ! String {
         ("no pack.mcmeta", zipped([("folder/pack.mcmeta", OLD)])),
         ("two descriptions", zipped([("pack.mcmeta", OLD), ("a.json", "a"), ("pack.mcmeta", OLD)])),
     ] {
-        if let ok(_) = joined_in_steps(bad, PIECE, 300000) { panic("joined: {what}") }
+        if let ok(_) = joined_in_steps(bad, PIECE, ROOM) { panic("joined: {what}") }
     }
 }

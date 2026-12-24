@@ -47,8 +47,8 @@ struct Cost {
 }
 
 impl Cost {
-    // Half a millisecond for the call itself, 4.5 for a million turns, and one for a megabyte.
-    fn micros(self) -> usize { return 500 + self.turns * 45 / 10000 + (self.given + self.gave + 2 * self.kept) / 1000 }
+    // 0.3 milliseconds for the call itself, one for 100,000 turns, and one for a megabyte.
+    fn micros(self) -> usize { return 300 + self.turns / 100 + (self.given + self.gave + 2 * self.kept) / 1000 }
 }
 
 struct Disk {

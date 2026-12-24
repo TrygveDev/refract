@@ -156,15 +156,17 @@ impl Picked {
 const FORMAT: u8 = 6
 const MOST: usize = 1048576
 
-/// What work is counted in, for the room a step has: one turn of a loop. On the slowest of GitHub's machines a million of them take 4.5 ms, and a
-/// megabyte that is read or written about one. tools/textures/steps.calx holds that against what a step really takes.
-pub const BYTES: usize = 4
+/// How much a step does of what this recipe is for, in turns of a loop. On the slowest of GitHub's machines that is up to 1 ms. After a step that was lost the
+/// next ones do a quarter of it, and so on. tools/textures/steps.calx holds it against what a step really takes.
+pub const ROOM: usize = 100000
+/// So many bytes that are only copied are as much as one turn.
+pub const BYTES: usize = 12
 /// A file in a pack, or its line in the list.
-const FILE: usize = 40
+const FILE: usize = 20
 /// A text to edit, and a file that is made anew: what comes with each, and in that one with each byte of it.
 const EDIT: usize = 200
 const MADE: usize = 1500
-const MADE_BYTE: usize = 3
+const MADE_BYTE: usize = 2
 
 // The sections, by their place in `starts`.
 const PARTS: usize = 0

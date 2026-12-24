@@ -105,8 +105,8 @@ fn take_bytes(r: mut Reader) -> List<u8> ! WireError {
 }
 
 /// What it takes to go on to the next thing, and to look at a file, as `textures.recipe` counts it.
-const THING: usize = 60
-const LOOK: usize = 250
+const THING: usize = 20
+const LOOK: usize = 80
 
 /// How far the search has come.
 pub struct Search {

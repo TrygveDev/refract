@@ -201,16 +201,14 @@ pub fn list_for(protocol: i32, piece: usize) -> String? {
 }
 
 /// So many that a piece is written well within a call of the plugin.
-const SOUNDS_A_PIECE: usize = 200
+const SOUNDS_A_PIECE: usize = 120
 
 /// How many recordings the pack for `protocol` has.
 pub fn count_for(protocol: i32) -> usize {
     let at = pack_at(protocol) else return 0
     let there = at + bytes_for(count_of_sounds())
     var count = 0usize
-    for i in 0usize..count_of_recordings() {
-        if has(there, i) { count += 1 }
-    }
+    for b in 0usize..bytes_for(count_of_recordings()) { count += usize.wrap(SOUNDS[there + b].count_ones()) }
     return count
 }
 
@@ -219,15 +217,26 @@ pub fn recordings_for(protocol: i32, from: usize = 0, most: usize = MOST) -> Lis
     var out = List<Recording>()
     let bits = pack_at(protocol) else return out
     let there = bits + bytes_for(count_of_sounds())
-    var before = 0usize
-    for i in 0usize..count_of_recordings() {
-        if out.len() == most { break }
-        if not has(there, i) { continue }
-        before += 1
-        if before > from {
-            let at = indexed(section(4), i)
-            out.push(Recording { sha1: hex(SOUNDS[at..at + 20]), size: varint_at(at + 20).0, path: "assets/{OURS}/sounds/{recording_name(i)}.ogg" })
+    var (before, i) = (0usize, 0usize)
+    let count = count_of_recordings()
+    while i < count and out.len() < most {
+        if i % 8 == 0 {
+            // Eight at once as long as none of them is wanted.
+            let some_of_them = usize.wrap(SOUNDS[there + i / 8].count_ones())
+            if before + some_of_them <= from {
+                before += some_of_them
+                i += 8
+                continue
+            }
         }
+        if has(there, i) {
+            before += 1
+            if before > from {
+                let at = indexed(section(4), i)
+                out.push(Recording { sha1: hex(SOUNDS[at..at + 20]), size: varint_at(at + 20).0, path: "assets/{OURS}/sounds/{recording_name(i)}.ogg" })
+            }
+        }
+        i += 1
     }
     return out
 }

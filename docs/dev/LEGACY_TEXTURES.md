@@ -810,20 +810,18 @@ from the pieces, and no step of any of them opens a finished pack.
 
 **What the looks stand on** is worked out beforehand too (`tools/textures/stands.js`): which file each newer item, block and display has its look from, and which others that one leads to. The search for what a server's own pack hides only follows these.
 
-**What each step costs** is counted, not timed, because a clock says something else on each machine and each time (`tools/textures/steps.calx`). It plays every step for every version, with a pack of the server's own of 20 files and one of 40,000, and counts turns of loops and
-bytes. On the slowest of GitHub's machines a million turns take 4.5 ms and a megabyte about one, and the call itself half a millisecond. `packs.yml` fails when a step comes to more than 3 ms by that:
+**What each step costs** is counted, not timed, because a clock says something else on each machine and each time (`tools/textures/steps.calx`). It plays every step for every version, with a pack of the server's own of 20 files and one of 40,000, and counts
+turns of loops and bytes. 100,000 turns count as a millisecond, and so does a megabyte, with 0.3 for the call itself. That is what they take at most on the older of GitHub's processors (an EPYC 7763). `packs.yml` fails when a step comes to more than 3 ms by that.
+The kinds of step that take longest, timed on twelve of GitHub's machines:
 
-| The dearest step of | Now, ms | The same count of 0.3.0 |
-|---|---|---|
-| making the packs, a file that is changed / a piece put into packs | 1.8 / 1.7 | 4.3 |
-| looking into a server's own pack, its list / the search | 1.2 / 0.7 | 1.2 / 9.2 |
-| joining that with ours | 1.4 | 6.7 |
-| making one with sounds | 2.1 | over 9 |
+TIMED
+
+One run of 24 took three times as long for a step as all the others, on a machine with nothing else to do. Mojang's own game beside the server does the same. That is why a step has room for 1 ms (`ROOM` in `recipe.calx`) and not for five.
 
 **For whoever puts more into the packs:**
 
 - More files, more versions and more looks need nothing but `build.js`. They become more batches and pieces, and so more steps and not longer ones. There is room for 2,047 batches, 15 times what there is.
-- A kind of file that has to be changed on the server (`change` in `recipe.calx`) needs a weight there, in turns, and one file may take 300,000 at most. A step takes as many as fit, and at least one. The heaviest now is a model cut out along its picture's holes.
+- A kind of file that has to be changed on the server (`change` in `recipe.calx`) needs a weight there, in turns, and one file may take 100,000 at most. A step takes as many as fit, and at least one. The heaviest now is a model cut out along its picture's holes.
 - A table that somebody searches needs its place in the recipe worked out by `recipe.js`. Nothing in `recipe.calx` goes through all entries, all paths or all of a pack.
 - What a call remembers is written and read each time, so it is part of the count, twice.
 - See what it costs: `calx build --release --fuel steps.calx -o steps` in `tools/textures`, then `steps <the client's jar> [protocol]`. `build.js` has put the jar in its shared folder, under `clients`.

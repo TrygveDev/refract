@@ -29,7 +29,7 @@ import textures.joining
 import textures.joining.{Answer, Ask, Host, is_outside}
 import textures.looks.{Pack, pack_for, packs, place_of}
 import textures.making.{piece_file as ours_file}
-import textures.recipe.{Picked, all_pretended, is_pretended, pretended, recipe}
+import textures.recipe.{Picked, ROOM, all_pretended, is_pretended, pretended, recipe}
 import textures.sounds.{LIST as SOUNDS_FILE, Recording, count_for, list_for, newer_for, recordings_for, whole_list}
 import textures.turns.{TURNS, Turns, most_in_a_minute}
 import textures.zip.{File, central, end, local}
@@ -43,8 +43,6 @@ pub const FOLDER: str = "textures/sounds"
 pub const KNOWN: str = "textures/sounds/known.txt"
 /// The file of the sounds while it is written.
 const HALFWAY: str = "textures/sounds/list.bin"
-/// How much of the pack with the textures a step takes over, as `textures.recipe` counts it. After a step that was lost it is a quarter of that, and so on.
-const ROOM: usize = 300000
 /// How many recordings a step puts in the list at the end.
 const LINES: usize = 500
 
@@ -389,9 +387,10 @@ fn go_on<H: Host>(h: mut H, now: mut Now, step: u32, at: usize, which: usize, an
                         return
                     }
                 }
-                let last = r.until(job.base(), which, ROOM >> u32.wrap((2 * now.tries).min(16)), false)
-                for n in which..last { _ = r.files(job.base(), n, Picked {}, answer.data, mut files) }
-                on = r.next(job.base(), last)
+                let base = job.base()
+                let last = r.until(base, which, ROOM >> u32.wrap((2 * now.tries).min(16)), false)
+                for n in which..last { _ = r.files(base, n, Picked {}, answer.data, mut files) }
+                on = r.next(base, last)
             }
             let first = now.size == 0
             now.size += files.len()
@@ -546,10 +545,11 @@ fn list_from(job: Job, now: mut Now, which: usize) -> (List<u8>, usize?) ! Strin
     let r = recipe()
     var out = List<u8>()
     if which < BATCHES {
-        let last = r.until(job.base(), which, ROOM >> u32.wrap((2 * now.tries).min(16)), true)
-        for n in which..last { now.from = r.lines(job.base(), n, Picked {}, now.from, mut out) }
+        let base = job.base()
+        let last = r.until(base, which, ROOM >> u32.wrap((2 * now.tries).min(16)), true)
+        for n in which..last { now.from = r.lines(base, n, Picked {}, now.from, mut out) }
         now.size += out.len()
-        let on = r.next(job.base(), last)
+        let on = r.next(base, last)
         return (out, some(if on < r.batches { on } else { BATCHES }))
     }
     let first = (which - BATCHES) * LINES

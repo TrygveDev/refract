@@ -22,7 +22,7 @@ module textures.making
 
 import std.bytes.{hex}
 import std.hash.{sha1}
-import textures.recipe.{Changed, Picked, Taken, recipe, whose}
+import textures.recipe.{Changed, Picked, ROOM, Taken, recipe, whose}
 import textures.turns.{TURNS, Turns, most_in_a_minute}
 
 /// Something the server does meanwhile. Files are done in the order they were asked for, but a pack is served whenever there is time for it.
@@ -127,10 +127,6 @@ impl Spot {
         return Spot { lines: place / PACKS >= BATCHES, batch: place / PACKS % BATCHES, pack: place % PACKS }
     }
 }
-
-/// How much a step does, as `recipe` counts it: up to two milliseconds on a slow machine. Each time a step is lost the next ones do a quarter of
-/// that.
-const ROOM: usize = 300000
 
 /// How many looks in a row may find everything where it was before the answer is asked for again. A fetch and the serving go through
 /// other hands and can take longer. If the first answer comes after all, it is as good.

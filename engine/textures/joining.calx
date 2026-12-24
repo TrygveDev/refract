@@ -29,7 +29,7 @@ import textures.joined.{Own, PIECE as LINES_PIECE, mark_of, own_of}
 import textures.listing.{Listing, whole_of}
 import textures.looks.{pack_for, packs, place_of}
 import textures.making.{piece_file as ours_file}
-import textures.recipe.{all_pretended, is_pretended, pretended, recipe}
+import textures.recipe.{ROOM, all_pretended, is_pretended, pretended, recipe}
 import textures.turns.{TURNS, Turns, most_in_a_minute}
 import version.{describe}
 import wire.{MAX_STRING, Reader, WireError, Writer}
@@ -99,8 +99,6 @@ pub const KNOWN: str = "textures/joined/known.txt"
 
 /// How much of the server's own a step has.
 const PIECE: usize = 262144
-/// How much of Refract's a step adds, as `textures.recipe` counts it. After a step that was lost it is a quarter of that, and so on.
-const ROOM: usize = 300000
 /// The largest pack that is taken from a web server which only hands out all of it at once.
 const AT_ONCE: usize = 1000000
 

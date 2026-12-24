@@ -19,7 +19,7 @@ import std.zip.{Writer as Zipping}
 import steps.s777_778.packs.{SEVERAL_PACKS}
 import textures.joined.{Own, PIECE, mark, own_of, sum_on}
 import textures.looks.{looks_for, pack_for, place_of}
-import textures.recipe.{recipe}
+import textures.recipe.{ROOM, recipe}
 import textures.search.{Search, Theirs, given}
 import textures.theirs.{Hidden, left_message}
 import textures.turns.{TURNS, Turns, most_in_a_minute}
@@ -88,9 +88,6 @@ const TAIL: usize = 65557
 const NOW: str = "theirs"
 /// What only the steps need is apart: a question comes with every player, and reading all of that takes a hundred times as long as the rest.
 const WORK: str = "theirs work"
-
-/// How much of the search a step does, as `textures.recipe` counts it. After a step that was lost it is a quarter of that, and so on.
-const ROOM: usize = 300000
 
 /// The numbers that go with what is asked for: this, 4 bits for the step the answer is for, 6 for the job and 14 for the turn.
 pub const STEP: u32 = 0x56000000
