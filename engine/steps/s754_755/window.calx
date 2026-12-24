@@ -49,8 +49,8 @@ const AROUND: i32 = 2
 /// The step's own teleports count down from here. The server's count up from 0, and those of `s767_768` down from -1.
 const OWN_TELEPORTS: i32 = -1000000000
 
-/// How much is set aside at most, in bytes. The move sends all of it from one call, and the host takes 8 MiB from one (`EFFECT_BYTES`,
-/// Calcite). Somebody who has just joined and is teleported at once has the whole land still to come, before the chunks around them come once more.
+/// How much is set aside at most, in bytes. All of it lies in the player's own memory until the move, and goes out a portion a tick (`portions`).
+/// Somebody who has just joined and is teleported at once has the whole land still to come, before the chunks around them come once more.
 const MOST_ASIDE: usize = 5 * 1048576
 
 /// What a chunk takes besides what 1.16.5 gets of it: the light of 18 sections.

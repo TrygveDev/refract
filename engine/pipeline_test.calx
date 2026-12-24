@@ -1298,3 +1298,67 @@ fn plain_metadata_goes_by_the_steps_that_leave_it_alone() {
     _ = t.clientbound(1, from_hex("05010700ff"), mut out)
     assert(out.to_client.map(|p| body_hex(out, p)) == [String("05010700ffeeeeee")] and out.problems.is_empty())
 }
+
+// A server of 750 whose chunks are set aside, and a step below that changes something in the chunk to the west of each, as chests do that touch.
+fn land_names(protocol: i32, state: State, bound: Bound) -> List<str> {
+    if state == State.Login and bound == Bound.Serverbound { return ["login_start"] }
+    if state != State.Play or bound != Bound.Clientbound or protocol < 748 or protocol > 750 { return [] }
+    return if protocol == 750 { ["map_chunk", "multi_block_change", "go"] } else { ["map_chunk", "multi_block_change"] }
+}
+
+struct Beside {}
+
+impl Handler<Nothing> for Beside {
+    fn run(ctx: mut Ctx<Nothing>) ! Error {
+        ctx.pass()
+        let (x, z) = (try ctx.r.i32(), try ctx.r.i32())
+        var w = Writer.new()
+        w.i32(x - 1)
+        w.i32(z)
+        ctx.to_client("multi_block_change", w)
+    }
+}
+
+struct SetsAside {}
+
+impl Handler<Nothing> for SetsAside {
+    fn run(ctx: mut Ctx<Nothing>) ! Error {
+        let at = try ctx.r.i64()
+        var w = Writer.new()
+        w.i64(at)
+        ctx.to_client_aside("map_chunk", w, at)
+    }
+}
+
+struct Goes {}
+
+impl Handler<Nothing> for Goes {
+    fn run(ctx: mut Ctx<Nothing>) ! Error { ctx.fetch_aside(last_first: true) }
+}
+
+fn land_steps(lo: i32, hi: i32) -> Step? {
+    var t = Table<Nothing>.new(lo, hi)
+    if lo == 748 { t.custom<Beside>(Dir.Down, State.Play, Bound.Clientbound, "map_chunk") }
+    if lo == 749 {
+        t.custom<SetsAside>(Dir.Down, State.Play, Bound.Clientbound, "map_chunk")
+        t.custom<Goes>(Dir.Down, State.Play, Bound.Clientbound, "go")
+    }
+    return some(t.build(nothing))
+}
+
+@test
+fn what_changes_in_a_chunk_beside_stays_behind_that_chunk() {
+    var atlas = Atlas.new([748, 749, 750], land_names, land_steps)
+    let ok(ready) = Translator.new(mut atlas, 748, 750, Mode.Lenient) else panic("no chain")
+    var t = ready
+    t.set_state(State.Play)
+    var out = Output.new()
+    for x in ["00000001", "00000002", "00000003"] {
+        _ = t.clientbound(0, from_hex("{x}00000005"), mut out)
+        assert(out.to_client.is_empty())
+    }
+    _ = t.clientbound(2, from_hex(""), mut out)
+    // The last chunk first, each with what the ones beside it changed there.
+    let went = out.to_client.map(|p| "{p.id} {body_hex(out, p)[7usize..8]}")
+    assert(went == ["0 3", "0 2", "1 2", "1 0", "0 1", "1 1"], "{went}")
+}

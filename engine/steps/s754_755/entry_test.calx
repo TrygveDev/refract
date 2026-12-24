@@ -7,6 +7,7 @@ module steps.s754_755.entry_test
 import gen.packets.{packet_names}
 import nbt.tag.{Form, write}
 import pipeline.{Atlas, MAX_HOPS, Mode, Output, Routed, Translator}
+import portions.{PORTION}
 import settings.{Settings}
 import state.{Bound, State}
 import std.nbt.{Tag}
@@ -1047,6 +1048,78 @@ fn a_move_sends_no_more_than_the_host_takes_and_asks_for_the_rest() {
     }
     let chunks = sent(out, true).filter(|p| p.starts_with("{cb("map_chunk")}:")).len()
     assert(chunks > 40 and chunks < 80 and out.chunks.len() == 301usize - chunks, "{chunks} went, {out.chunks.len()} are asked for")
+}
+
+// What the client gets of a packet of the server's, and whether the engine asks for a turn.
+fn gets(t: mut Translator, name: str, hex: String) -> (List<String>, bool) {
+    var out = Output.new()
+    match t.clientbound(id_of(755, Bound.Clientbound, name), from_hex(hex), mut out) {
+        Routed.Forward(_) => panic("forwarded"),
+        Routed.Translated => {},
+    }
+    assert(out.bytes.len() <= PORTION + 65536, "{out.bytes.len()} bytes in one call")
+    return (sent(out, true), out.wakes)
+}
+
+// On the way up through y 208 with as many chunks as are set aside, all but the last, which is given back.
+fn before_a_large_move(t: mut Translator) -> String {
+    let states: List<i32> = [1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1]
+    let chunk = tall_chunk(24, states, 70, [])
+    _ = down(mut t, "map_chunk", chunk.copy())
+    var y = 41.0
+    while not goes(mut t, y).1 { y += 0.25 }
+    for i in 0..60 {
+        var at = Writer.new()
+        at.i32(5 + i % 10)
+        at.i32(5 + i / 10)
+        t.clock(100)
+        assert(down(mut t, "map_chunk", "{to_hex(at.into_bytes())}{chunk[16..chunk.len()]}") == [])
+    }
+    return chunk
+}
+
+@test
+fn a_large_move_goes_a_portion_a_tick() {
+    var t = whole_height()
+    let chunk = before_a_large_move(mut t)
+    let (now, wakes) = gets(mut t, "map_chunk", chunk)
+    let first = now.len()
+    var all = now
+    assert(first > 5 and first < 40 and wakes and all.all(|p| p.starts_with("{cb("map_chunk")}:")), "{first}")
+    // What comes meanwhile waits behind it, in the same tick and the next, and the player's own moves don't.
+    let change = "{block_at(1, 100, 2)}{v(1)}"
+    assert(gets(mut t, "block_change", change.copy()) == ([], false))
+    var out = Output.new()
+    match t.serverbound(id_of(754, Bound.Serverbound, "position"), from_hex("{place(1.5, 209.0, 1.5)}01"), mut out) {
+        Routed.Forward(_) => panic("forwarded"),
+        Routed.Translated => {},
+    }
+    assert(sent(out, true) == [] and sent(out, false) == ["{sb("position")}:{place(1.5, 209.0, 1.5)}01"])
+    var ticks = 0
+    for tick in 101i64..120i64 {
+        t.clock(tick)
+        let (more, _) = gets(mut t, "block_change", change.copy())
+        if more == ["{cb("block_change")}:{block_at(1, 36, 2)}{v(1)}"] { break }
+        all.extend(more)
+        ticks += 1
+    }
+    let chunks = all.filter(|p| p.starts_with("{cb("map_chunk")}:")).len()
+    assert(ticks >= 1 and ticks < 8 and chunks > 40, "{ticks} ticks, {chunks} chunks")
+    // The chunk the server sent first comes last of them, then the player, and then what was said meanwhile.
+    let last = all[chunks - 1].copy()
+    assert(last.starts_with("{cb("map_chunk")}:0000000500000005"), last[0usize..40])
+    assert(all[chunks] == "{cb("position")}:{place(0.0, -64.0, 0.0)}{TURN}1f{OWN}" and all.len() == chunks + 1 + 1 + usize.wrap(ticks), "{all.len()} of {chunks} and {ticks}")
+}
+
+@test
+fn a_kick_waits_for_no_land() {
+    var t = whole_height()
+    let chunk = before_a_large_move(mut t)
+    assert(gets(mut t, "map_chunk", chunk).1)
+    let reason = s("\{\"text\":\"Bye\"\}")
+    assert(gets(mut t, "kick_disconnect", reason.copy()) == (["{cb("kick_disconnect")}:{reason}"], false))
+    t.clock(101)
+    assert(goes(mut t, 210.0).0.len() == 1)
 }
 
 @test

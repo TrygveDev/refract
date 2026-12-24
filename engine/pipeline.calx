@@ -84,6 +84,7 @@ import mounts.{Mounts, Ride, mounts}
 import own_hands.{Doings, HANDED, OwnHands, own_hands}
 import picks.{PICKED, Picker, Picks, Told, picks}
 import played.{Horns, Lately, PLAYED, Played, played}
+import portions.{Aside, Portions}
 import pours.{Look, Poured, Pours, pours}
 import session.{Call, Effect, Instance, Io, Seen, Session}
 import settings.{Settings}
@@ -1090,6 +1091,9 @@ impl Output {
 // What `alike` calls a kind of packet: a number of the step's own, and which step that is.
 fn kind_of(late: Late) -> i64 { return (i64.wrap(late.node) << 32) | i64(late.kind) }
 
+// 1.16.2, the first whose changes of many blocks are about a section and not a chunk.
+const SECTIONS: i32 = 751
+
 // What a packet of a known kind counts for among those of a call, besides its bytes (`later.WORK`): 600 of them are a call's share.
 const FILLED: usize = 128
 
@@ -1119,13 +1123,6 @@ pub struct Stats {
 }
 
 // A stack on its way to the client that can need a note (`whole`).
-// A packet that waits at the client's end, and what it is about (`Ctx.to_client_aside`).
-struct Aside {
-    of: i64
-    id: i32
-    body: List<u8>
-}
-
 struct Going {
     // Where it is in the packet.
     start: usize
@@ -1176,6 +1173,9 @@ pub struct Translator {
     alike: Alike
     // What a step has set aside for the client (`Ctx.to_client_aside`), as the client gets it.
     aside: List<Aside> = []
+    // What of it a step has fetched in this call, and in front of which of the packets for the client it goes.
+    fetched: List<(usize, List<Aside>)> = []
+    portions: Portions = Portions {}
     late_work: i64? = none
     // `Late.weight` of the one in hand.
     late_weight: i64 = 1
@@ -1376,6 +1376,8 @@ impl Translator {
             return none
         }
         if self.brush.waits(self.digger.now) or self.digger.waits() { return none }
+        // And the land that goes a portion a tick, which everything for the client is behind.
+        if not self.portions.is_empty() { return none }
         // So can it be about a mob that waits, or take one that is ready along.
         if way == Bound.Clientbound and self.arrivals.waits() {
             return none
@@ -1450,6 +1452,35 @@ impl Translator {
         self.go_on_brushing(mut out)
         self.go_on_digging(mut out)
         self.note_checksums(out)
+        self.portion(mut out)
+    }
+
+    // Sends the client a tick's portion of what a step has fetched, once it has, and keeps whatever else there is for it behind that (`portions`).
+    fn portion(mut self, out: mut Output) {
+        if self.fetched.is_empty() and self.portions.is_empty() { return }
+        let packets = out.to_client.copy()
+        out.to_client.clear()
+        let bye = id_of(self.routes.value, 0usize, table_index(State.Play, Bound.Clientbound), "kick_disconnect")
+        if let last = packets.find(|p| p.id == bye) {
+            // The server closes the connection behind it.
+            out.to_client.push(last)
+            self.fetched.clear()
+            self.portions.clear()
+            return
+        }
+        var at = 0usize
+        self.fetched.reverse()
+        while let (before, all) = self.fetched.pop() {
+            for i in at..before { self.portions.add(Aside { of: 0, id: packets[i].id, body: out.body(packets[i]) }) }
+            at = before
+            var rest = all
+            rest.reverse()
+            while let one = rest.pop() { self.portions.add(one) }
+        }
+        for i in at..packets.len() { self.portions.add(Aside { of: 0, id: packets[i].id, body: out.body(packets[i]) }) }
+        if out.to_server.is_empty() { out.bytes.clear() }
+        while let one = self.portions.next(self.digger.now) { out.push(Bound.Clientbound, one.id, one.body) }
+        if self.portions.asks(self.digger.now) { out.wakes = true }
     }
 
     /// The resource packs the client has, as bytes for `keep_packs` in the process after a restart. None if they are what this
@@ -2415,10 +2446,10 @@ impl Translator {
     }
 
     /// Whether the engine needs the host's clock: it keeps packets back, it may have to give the
-    /// player an effect again with the time it has left, a mob is near that is heard by the clock, or some
-    /// mobs are shown as they are.
+    /// player an effect again with the time it has left, a mob is near that is heard by the clock, some
+    /// mobs are shown as they are, or the client gets something a portion a tick.
     pub fn times(self) -> bool {
-        return self.held != none or self.routes.value.dig_speeds != none or self.voiced.ticks() or not self.likeness.is_idle()
+        return self.held != none or self.routes.value.dig_speeds != none or self.voiced.ticks() or not self.likeness.is_idle() or not self.portions.is_empty()
     }
 
     /// The host's clock, in server ticks. Call it before a packet while `times`.
@@ -2961,7 +2992,7 @@ impl Translator {
                     self.moves_world(k, mut out)
                     if left == none { left = some(self.hops_left) }
                 },
-                Effect.FetchAside { of, last_first } => self.fetch_aside(of, last_first, mut out),
+                Effect.FetchAside { of, last_first } => self.fetch_aside(of, last_first, out),
                 Effect.DropAside(of) => if let only = of { self.aside.retain(|one| one.of != only) } else { self.aside.clear() },
                 Effect.Pass => {
                     let far = self.far_id(k, id, hop.dest_id, next, way, state)
@@ -3038,7 +3069,18 @@ impl Translator {
         self.send_owned(k, Bound.Clientbound, name, body, depth, mut seen)
         self.late_work = left
         _ = self.rests(size * (k + 1))
-        for p in seen.to_client { self.aside.push(Aside { of: of, id: p.id, body: seen.body(p) }) }
+        // A step on the way may have changed something in another chunk because of this one, such as a chest at its edge (`s340_393.chests`).
+        // Such a packet has the numbers of its chunk in front up to 1.16.1, and stays behind that chunk.
+        let changes = id_of(self.routes.value, 0usize, table_index(State.Play, Bound.Clientbound), "multi_block_change")
+        let names_chunk = self.routes.value.nodes[0].value.protocol < SECTIONS
+        for p in seen.to_client {
+            var about = of
+            if names_chunk and p.id == changes {
+                var r = Reader.new(seen.body(p))
+                if let ok(chunk) = r.i64() { about = chunk }
+            }
+            self.aside.push(Aside { of: about, id: p.id, body: seen.body(p) })
+        }
         for p in seen.to_server { out.push(Bound.Serverbound, p.id, seen.body(p)) }
         out.problems.extend(seen.problems)
     }
@@ -3066,21 +3108,30 @@ impl Translator {
         self.alike.forget()
     }
 
-    fn fetch_aside(mut self, of: i64?, last_first: bool, out: mut Output) {
-        var all: List<i64> = []
-        if last_first {
-            for one in self.aside { if not all.contains(one.of) { all.push(one.of) } }
-        } else if let only = of {
-            all.push(only)
-        } else {
-            for one in self.aside { out.push(Bound.Clientbound, one.id, one.body) }
-            self.aside.clear()
-            return
+    // Takes out what a step has set aside, for `portion` to send in front of whatever comes from now on in this call.
+    fn fetch_aside(mut self, of: i64?, last_first: bool, out: Output) {
+        var all: List<Aside> = []
+        // By what they are about, in the order each came up in first.
+        var abouts: List<i64> = []
+        var groups = Map<i64, List<Aside>>()
+        var stay: List<Aside> = []
+        self.aside.reverse()
+        while let one = self.aside.pop() {
+            if of != none and of != some(one.of) {
+                stay.push(one)
+            } else if last_first {
+                if not groups.contains(one.of) {
+                    abouts.push(one.of)
+                    groups.insert(one.of, List<Aside>())
+                }
+                groups[one.of].push(one)
+            } else {
+                all.push(one)
+            }
         }
-        while let next = all.pop() {
-            for one in self.aside { if one.of == next { out.push(Bound.Clientbound, one.id, one.body) } }
-            self.aside.retain(|one| one.of != next)
-        }
+        self.aside = stay
+        while let about = abouts.pop() { if let group = groups.remove(about) { all.extend(group) } }
+        if not all.is_empty() { self.fetched.push((out.to_client.len(), all)) }
     }
 
     fn forward_body(mut self, k: usize, node: usize, next: usize, way: Bound, state: State, id: i32, hop: Stop, body: own List<u8>, depth: i32, out: mut Output) {

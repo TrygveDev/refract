@@ -1,0 +1,99 @@
+/// What is too much for the client to get from one call (`step.Ctx.fetch_aside`): all the land around a player, in new heights. It goes a portion a
+/// tick, and whatever else the client gets waits behind it, so that it gets everything in the same order as if it came at once.
+///
+/// Calcite takes 8 MiB from one call, and ends one that takes too long. Every player is served by the same thread, too, and nobody
+/// should wait for the land of somebody else.
+module portions
+
+/// The bytes of a tick. One packet that is larger goes by itself.
+pub const PORTION: usize = 1048576
+
+/// How many ticks the host takes to give the engine a turn it has asked for (`Output.wakes`).
+const TURN: i64 = 3
+
+/// A packet as the client gets it, and what it is about (`Ctx.to_client_aside`).
+pub struct Aside {
+    pub of: i64
+    pub id: i32
+    pub body: List<u8>
+}
+
+pub struct Portions {
+    waiting: Deque<Aside> = Deque<Aside>()
+    // The tick the last one went in, and the bytes of that tick.
+    tick: i64 = -1
+    sent: usize = 0
+    asked: i64? = none
+}
+
+impl Portions {
+    pub fn is_empty(self) -> bool { return self.waiting.is_empty() }
+
+    pub fn add(mut self, one: own Aside) { self.waiting.push_last(one) }
+
+    /// The next one, if tick `now` still has room for it.
+    pub fn next(mut self, now: i64) -> Aside? {
+        if self.waiting.is_empty() { return none }
+        if now != self.tick {
+            self.tick = now
+            self.sent = 0
+        }
+        let size = self.waiting[0usize].body.len()
+        if self.sent > 0 and self.sent + size > PORTION { return none }
+        self.sent += size
+        return self.waiting.pop_first()
+    }
+
+    /// Whether to ask the host for a turn, as nothing may come or go by itself while the player stands still.
+    pub fn asks(mut self, now: i64) -> bool {
+        if self.waiting.is_empty() {
+            self.asked = none
+            return false
+        }
+        if let at = self.asked { if now >= at and now < at + TURN { return false } }
+        self.asked = some(now)
+        return true
+    }
+
+    /// The connection ends with what comes next, so nothing else is of any use.
+    pub fn clear(mut self) {
+        self.waiting.clear()
+        self.asked = none
+    }
+}
+
+fn some_bytes(id: i32, size: usize) -> Aside {
+    var body: List<u8> = []
+    for _ in 0..size { body.push(0) }
+    return Aside { of: 0, id: id, body: body }
+}
+
+@test
+fn a_tick_has_its_portion_and_the_order_stays() {
+    var all = Portions {}
+    assert(all.next(5) == none and not all.asks(5))
+    for id in 0..5 { all.add(some_bytes(id, PORTION / 2)) }
+    all.add(some_bytes(5, PORTION * 2))
+    all.add(some_bytes(6, 10usize))
+    var got: List<List<i32>> = []
+    for now in 7i64..20i64 {
+        var tick: List<i32> = []
+        // Two calls in the same tick share its portion.
+        for _ in 0..2 { while let one = all.next(now) { tick.push(one.id) } }
+        if tick.is_empty() { break }
+        got.push(tick)
+    }
+    assert(got == [[0, 1], [2, 3], [4], [5], [6]], "{got}")
+    assert(all.is_empty())
+}
+
+@test
+fn a_turn_is_asked_for_once_until_it_comes() {
+    var all = Portions {}
+    all.add(some_bytes(1, 10usize))
+    assert(all.asks(10) and not all.asks(10) and not all.asks(12) and all.asks(13) and not all.asks(14))
+    _ = all.next(14)
+    assert(not all.asks(20))
+    all.add(some_bytes(2, 10usize))
+    assert(all.asks(21))
+}
