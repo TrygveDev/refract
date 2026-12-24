@@ -6,10 +6,11 @@ import path from 'node:path'
 import test from 'node:test'
 import { MAKERS } from '../lib/made.js'
 import { asking, pack, putInPlace } from '../lib/made-on-github.js'
-import { note, stillToMake } from '../lib/making.js'
+import { makeHere, note, stillToMake } from '../lib/making.js'
+import { repoRoot } from '../lib/paths.js'
 
 /** Runs `what` with a repository that has `files`, all committed, and a folder beside it. */
-function withRepository (files, what) {
+async function withRepository (files, what) {
   const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'refract-made-test-'))
   try {
     const here = path.join(dir, 'here')
@@ -20,7 +21,7 @@ function withRepository (files, what) {
     write(here, files)
     git('add', '-A')
     git('commit', '-q', '-m', 'begin')
-    what({ dir, here, git })
+    await what({ dir, here, git })
   } finally {
     fs.rmSync(dir, { recursive: true, force: true })
   }
@@ -139,3 +140,20 @@ test('makes only what is left after a try in which one failed', () => withReposi
   note(here, all, [])
   assert.deepEqual(left(), all.map(m => m.by))
 }))
+
+test('a program that says all is well and has made nothing has failed', async () => {
+  const programs = { 'same.mjs': "import fs from 'node:fs'\nfs.writeFileSync('docs/ITEMS.md', 'before\\n')\n", 'new.mjs': "import fs from 'node:fs'\nfs.writeFileSync('docs/SOUNDS.md', 'new\\n')\n", 'silent.mjs': '' }
+  await withRepository({ ...files, ...programs }, async ({ here }) => {
+    const all = [['same.mjs', /^docs\/ITEMS\.md$/], ['new.mjs', /^docs\/SOUNDS\.md$/], ['silent.mjs', /^engine\/gen\/looks\.bin$/]].map(([by, makes]) => ({ by, makes, after: [], reads: new Set() }))
+    assert.deepEqual(await makeHere(here, all), ['silent.mjs'])
+  })
+})
+
+// A path begins with a slash on Linux and with a letter on Windows. Compared by hand, a program does nothing on one of them, and says nothing of it.
+test('every program knows on each system that it was started', () => {
+  const root = repoRoot()
+  const programs = execFileSync('git', ['ls-files', 'tools', 'tests/harness/bin'], { cwd: root, encoding: 'utf8' }).split('\n').filter(file => /\.m?js$/.test(file))
+  const starts = programs.flatMap(file => fs.readFileSync(path.join(root, file), 'utf8').split('\n').filter(line => /process\.argv\[1\]/.test(line)).map(line => ({ file, line })))
+  assert(starts.length > 5)
+  for (const { file, line } of starts) assert.doesNotMatch(line, /file:\/\/\//, file)
+})
