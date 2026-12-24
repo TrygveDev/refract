@@ -1134,6 +1134,34 @@ impl Reader {
         }
     }
 
+    /// Where the payload of the field `name` is in the compound that comes next, as the payload of a tag, and of which kind it is. Reads nothing.
+    /// None if the compound itself has no such field, or if something is wrong with it.
+    pub fn field_at(mut self, name: str) -> (u8, usize)? {
+        let start = self.at
+        let end = self.end
+        var found: (u8, usize)? = none
+        while self.at + 3usize <= end {
+            let kind = self.data[self.at]
+            let long = (usize(self.data[self.at + 1usize]) << 8) | usize(self.data[self.at + 2usize])
+            let at = self.at + 3usize + long
+            if kind == 0 or kind > 12 or at > end { break }
+            if long == name.len() and is_at(self.data, self.at + 3usize, name) {
+                found = some((kind, at))
+                break
+            }
+            self.at = at
+            if kind <= 6 {
+                self.at += TAG_BYTES[usize(kind)]
+            } else if kind == 8 and at + 2usize <= end {
+                self.at += 2usize + ((usize(self.data[at]) << 8) | usize(self.data[at + 1usize]))
+            } else if self.pass_tag(kind, []) != Passed.All {
+                break
+            }
+        }
+        self.at = start
+        return found
+    }
+
     /// Copies the NBT tag that comes next to `w` as it is, with the name of its root if it is `named`. False if something is wrong with the tag,
     /// and then nothing is read. Nearly every component of a stack is one, so this is one call and `pass_tag`.
     pub fn copy_tag(mut self, w: mut Writer, named: bool) -> bool {

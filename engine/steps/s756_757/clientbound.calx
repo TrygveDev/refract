@@ -7,7 +7,7 @@
 /// mapped, and the packets that carry nothing else pass as they are.
 module steps.s756_757.clientbound
 
-import nbt.tag.{Form, copy, read, write}
+import nbt.tag.{Form, copy, skip}
 import step.{Ctx, Handler}
 import steps.s756_757.store.{Store}
 import types.sound.{numbered}
@@ -86,11 +86,12 @@ impl Handler<Store> for Chunk {
             let xz = try ctx.r.u8()
             let y = try ctx.r.i16()
             let kind = try ctx.r.varint()
-            let fields = try read(mut ctx.r, Form.Named)
             // The 34 types are the same in both; a type outside them can't be named.
-            let name = v117.block_entity_name(kind) else continue
-            let tag = v117.block_entity_tag(name, x * 16 + (i32(xz) >> 4), i32(y), z * 16 + (i32(xz) & 15), fields)
-            write(mut entities, Form.Named, some(tag))
+            let name = v117.block_entity_name(kind) else {
+                try skip(mut ctx.r, Form.Named)
+                continue
+            }
+            try v117.block_entity(name, x * 16 + (i32(xz) >> 4), i32(y), z * 16 + (i32(xz) & 15), mut ctx.r, mut entities)
             kept += 1
         }
         var light = Writer.room(ctx.r.left())
@@ -129,11 +130,10 @@ impl Handler<Store> for BlockEntityData {
         let at = try ctx.r.position(ctx.from)
         let name = v117.block_entity_name(try ctx.r.varint()) else return
         let action = old_action(name) else return
-        let fields = try read(mut ctx.r, Form.Named)
         var w = Writer.new()
         w.position(at, ctx.to)
         w.u8(u8.wrap(action))
-        write(mut w, Form.Named, some(v117.block_entity_tag(name, at.x, at.y, at.z, fields)))
+        try v117.block_entity(name, at.x, at.y, at.z, mut ctx.r, mut w)
         ctx.to_client("tile_entity_data", w)
     }
 }

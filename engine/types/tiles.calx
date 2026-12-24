@@ -1,0 +1,106 @@
+/// The data of the blocks in a chunk up to 1.17.1: for each a tag with a name, a compound with `id`, `x`, `y` and `z` among its fields.
+///
+/// A hall of signs has hundreds in one chunk, and most steps change nothing in one, or its name or its height. So a step passes over the tag
+/// (`nbt.tag.skip`), looks at the field it needs where it is, and copies the bytes. Only what a step does change is made a tree.
+module types.tiles
+
+import nbt.tag.{Form, skip}
+import wire.{Reader, Writer, from_hex, to_hex}
+
+// The kind of the tag and its name, which is empty.
+const HEAD: usize = 3
+const INT: u8 = 3
+const STRING: u8 = 8
+
+/// What the block that begins at `start` is called in its `id`, without `minecraft:`, or nothing. The reader stays where it is.
+pub fn name_at(r: mut Reader, start: usize) -> String ! Error {
+    let here = r.mark()
+    r.seek(start + HEAD)
+    var name = String()
+    if let (kind, at) = r.field_at("id") {
+        if kind == STRING {
+            r.seek(at)
+            name = try r.java_string()
+        }
+    }
+    r.seek(here)
+    return if name.starts_with("minecraft:") { name[10usize..name.len()].copy() } else { name }
+}
+
+/// The number in the field `name` of the block that begins at `start`, such as its `y`. The reader stays where it is.
+pub fn number_at(r: mut Reader, start: usize, name: str) -> i32? ! Error {
+    let here = r.mark()
+    r.seek(start + HEAD)
+    var number: i32? = none
+    if let (kind, at) = r.field_at(name) {
+        if kind == INT {
+            r.seek(at)
+            number = some(try r.i32())
+        }
+    }
+    r.seek(here)
+    return number
+}
+
+/// Copies the block from `start` up to where the reader is, with `id` for its name.
+pub fn copy_named(r: mut Reader, start: usize, id: String, w: mut Writer) ! Error {
+    let end = r.mark()
+    r.seek(start + HEAD)
+    if let (kind, at) = r.field_at("id") {
+        if kind == STRING {
+            r.seek(at)
+            r.copy_since(start, mut w)
+            _ = try r.java_string()
+            w.java_string(id)
+            let rest = r.mark()
+            r.seek(end)
+            r.copy_since(rest, mut w)
+            return
+        }
+    }
+    r.seek(end)
+    r.copy_since(start, mut w)
+}
+
+/// Copies the block from `start` up to where the reader is, `by` blocks higher.
+pub fn copy_lifted(r: mut Reader, start: usize, by: i32, w: mut Writer) ! Error {
+    let end = r.mark()
+    r.seek(start + HEAD)
+    if let (kind, at) = r.field_at("y") {
+        if kind == INT {
+            r.seek(at)
+            r.copy_since(start, mut w)
+            w.i32((try r.i32()) + by)
+            let rest = r.mark()
+            r.seek(end)
+            r.copy_since(rest, mut w)
+            return
+        }
+    }
+    r.seek(end)
+    r.copy_since(start, mut w)
+}
+
+@test
+fn a_block_gets_another_name_and_height_where_they_are() ! Error {
+    // `{x: 1, Items: [{id: "a"}], id: "minecraft:sign", y: 5}` and a byte behind it.
+    let items = "09 0005 4974656d73 0a 00000001 08 0002 6964 0001 61 00"
+    let sign = "0a0000 03 0001 78 00000001 {items} 08 0002 6964 000e 6d696e6563726166743a7369676e 03 0001 79 00000005 00".replace(" ", "")
+    var r = Reader.new(from_hex("{sign}07"))
+    try skip(mut r, Form.Named)
+    assert((try name_at(mut r, 0usize)) == "sign" and (try number_at(mut r, 0usize, "y")) == some(5) and r.left() == 1usize)
+    assert((try number_at(mut r, 0usize, "z")) == none and (try number_at(mut r, 0usize, "id")) == none)
+    var named = Writer.new()
+    try copy_named(mut r, 0usize, String("Sign"), mut named)
+    assert(to_hex(named.into_bytes()) == sign.replace("000e6d696e6563726166743a7369676e", "00045369676e") and r.left() == 1usize)
+    var lifted = Writer.new()
+    try copy_lifted(mut r, 0usize, 64, mut lifted)
+    assert(to_hex(lifted.into_bytes()) == sign.replace("00000005", "00000045") and r.left() == 1usize)
+    // One without either goes as it is.
+    var bare = Reader.new(from_hex("0a0000010001780100"))
+    try skip(mut bare, Form.Named)
+    var same = Writer.new()
+    try copy_named(mut bare, 0usize, String("Sign"), mut same)
+    try copy_lifted(mut bare, 0usize, 64, mut same)
+    assert(to_hex(same.into_bytes()) == "0a00000100017801000a0000010001780100")
+}
