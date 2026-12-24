@@ -97,10 +97,12 @@ packets. What is left:
     diamond and emerald ore, where it gets nothing, the client is through four times too soon, and the ore comes back until
     the server is. From 1.20.5 on the stack could say so itself, in `tool`. *Read in code.*
   - Conduit power doesn't hurry a client before 1.13, which has no such effect. *Read in code.*
+- **The colors of `/fillbiome` come late** up to 1.19.3, with the next time the player gets the chunk: those games know no packet for it, so it is dropped. Up to 1.12.2 a chunk that is only sent once more, such as
+  when the pack is taken in the world, doesn't bring them either ([why](../steps/notes/s340_393.md#a-chunk-the-client-has-already)). *Read in code*.
 - **The light of a stand-in, once a block is put down.** A chunk comes with the server's light, so what stands there when a player comes is lit right. After
   a change the game works the light out by itself, from the block it is shown, until the chunk is sent again: a lightning rod shines up to 1.16.5, since an
   end rod does, and glow berries, lava in a cauldron and a charged respawn anchor give none. Up to 1.12.2 the light of a light block goes too, since that is air there: within a minute around
-  the player, and within half a minute everywhere once the chunks have come a second time, such as when the pack is taken in the world. From 1.17 to 1.20.2 it is only weathered and oxidized copper bulbs, trial
+  the player, and within 4 to 20 minutes everywhere once the chunks have come a second time, such as when the pack is taken in the world. From 1.17 to 1.20.2 it is only weathered and oxidized copper bulbs, trial
   spawners and vaults, which stay dark. The server sends light only to who has the chunk at the edge of their view, as Mojang's does, and a plugin
   can't ask for it. *Read in code*, and counted from the games' own light of each block. It takes a call in Calcite that sends one player a chunk's light. Up to 1.13.2 light comes only with the
   blocks.
@@ -139,10 +141,14 @@ packets. What is left:
   - The lectern, up to 1.13.2, is the book itself with a page of buttons. That says more than a picture would.
   - The shulker box, up to 1.10.2, is a chest with its own title. In 26.4.1 it is the picture of a chest too, with the player's own slots one pixel higher.
   - The llama, up to 1.10.2, is a donkey with gray panes. The game draws the donkey into the window by itself, so a picture could only cover what is around it.
-  - On 1.8 none of them has a picture yet, which leaves 11 of 24 there. That game picks a model by item and damage only, and draws one at most 120 dots wide, where a window needs 162. Five models are free:
-    the slab of old wood (`stone_slab` with damage 2), and those of a drawn bow (damage 1 to 3) and a cast rod (damage 1), which a stack that can't break gets in a window and the game itself shows only in the hand.
-    Put together from small parts, such as a gray cover for each slot a window lacks, an arrow and a hammer, they could make about three windows: the smithing table, the crafter and the grindstone. All seven would take about ten. *Read in the
-    1.8.9 code*, not tried.
+  - On 1.8 none of them has a picture, which leaves 11 of 24 there. That game picks a model by item and damage only, so a picture needs an item that nobody ever sees as itself. There is one: the slab of old wood
+    (`stone_slab` with damage 2), enough for one window. The command block and its minecart might do as well, as only operators get those, but a command block is an icon in the menus of plugins too. *Read in the 1.8.9 code*, not tried. Not free are:
+    - the stones with a silverfish in them: they carry the looks of six newer items ([LEGACY_TEXTURES](LEGACY_TEXTURES.md)), and they are in the creative menu, where a picture as large as a window would cover the page;
+    - the drawn bow and the cast rod, which are models of their own (`bow` with damage 1 to 3, `fishing_rod` with 1): the game shows the same models in the hand of who shoots or fishes, and a model can't have a part that only a window shows;
+    - the barrier and the monster spawner: servers use them as buttons and icons in menus and sell them in shops.
+
+    What there is would go far. All seven windows fit in five models: a gray cover for a slot that the window lacks, the choices with their bar (stonecutter and loom), the rack of the loom with the grindstone, the inside of the nautilus with the
+    sheet for a map, and the arrows with the hammer. What isn't wanted of a model lies behind covers. An item is drawn at most 120 dots wide, but a face turned by 45 degrees with `rescale` fills the diagonal of its model, which is 170.
 - **What the pictures of windows lack**: the bar of the stonecutter and the loom can't be dragged and takes no wheel up to 1.13.2, since a game tells nobody of either in a chest. The armor stand of the smithing table, the nautilus and
   the map on the cartography table's sheet are drawn by the newer game, not by a picture.
 - **The inventory key on a nautilus** opens the player's own inventory from 1.12 to 1.21.10, and in a boat with a chest up to 1.18.2. The game says nothing to the server then, unless the player sits on a horse. An invisible horse under
@@ -161,6 +167,9 @@ out. All *read in the client's files* unless it says otherwise.
   parrot or a bat up to 1.14.4, a warden an iron golem up to 1.18.2, a camel a horse up to 1.19.2 so that it can be ridden, a llama a horse up to 1.10.2. Start: `tools/datagen/mappings/fallbacks.txt`.
 - **Newer mobs as they really look**: with the pack, the copper golem, bogged, armadillo, creaking, parched, frostbite, happy ghast, breeze, sulfur cube and both nautiluses on 1.19.4 and newer, and the cows, pigs and chickens of cold and warm places ([MOB_LOOKS](MOB_LOOKS.md)). They walk and swim as the client's own animations say, and wear their harnesses, saddles and armor. Next are the camel husk and the wolves of other places. The newer shapes of old babies, such as a calf, are missing too. Games before 1.19.4 have
   no displays and would need armor stands. One that is scaled (`minecraft:scale`) has its usual size, and boats of pale oak and poplar stay oak ones: a boat is drawn although it is told to be invisible, and the player has to be able to row what is there. *Seen in Mojang's own game* on 1.20.1, 1.21.4 and 1.21.10.
+- **A boat's chest from 1.9 to 1.18.2** is the game's own chest on the head of an unseen armor stand in the back seat, three fifths as wide as the real one. With the pack it could have
+  the right size: the stand's chest needs a look of its own for that. When another player steers, the chest leads the boat a little in a fast turn, because these games ease a boat's turn longer than
+  a stand's. 1.8 has one seat in a boat and shows no chest. Start: `engine/steps/s758_759/chests.calx`.
 - **A mannequin before 1.21.9** is a player with its skin, gear, pose and name. The line below its name is left out: a text display could show it
   from 1.19.4 on. So is a name that only shows when the player aims at the figure, and a skin the server knows by its owner's name alone, which a newer game
   looks up at Mojang. Start: `engine/steps/s772_773/figures.calx`.

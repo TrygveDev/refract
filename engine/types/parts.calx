@@ -52,6 +52,28 @@ impl Parts {
         for kind in self.removed { w.varint(kind) }
     }
 
+    /// Writes the stack as a `Slot`, as if `put` had put `value` under `key` first. A chest of books is 700 KB, which `whole` would copy for that.
+    pub fn write_with(self, key: str, value: i64, w: mut Writer) ! Error {
+        var fields = try self.data()
+        fields.insert(String(key), Tag.Long(value))
+        var data = Writer.new()
+        write(mut data, Form.Nameless, some(Tag.Compound(fields)))
+        let has = self.added.any(|c| c.0 == CUSTOM_DATA)
+        w.varint(self.count)
+        w.varint(self.item)
+        w.varint(i32.wrap(self.added.len()) + (if has { 0 } else { 1 }))
+        w.varint(i32.wrap(self.removed.len()))
+        for (kind, body) in self.added {
+            w.varint(kind)
+            if kind == CUSTOM_DATA { w.append(data) } else { w.raw(body) }
+        }
+        if not has {
+            w.varint(CUSTOM_DATA)
+            w.append(data)
+        }
+        for kind in self.removed { w.varint(kind) }
+    }
+
     /// A copy of it.
     pub fn whole(self) -> Parts {
         return Parts { count: self.count, item: self.item, added: self.added.copy(), removed: self.removed.copy() }

@@ -567,6 +567,11 @@ fn a_fish_nobody_sees_or_that_rides_has_no_stand() ! Error {
         _ = t.clientbound(packet, from_hex(on), mut out)
         assert(all(out).contains("15 85808080091e") and all(out).ends_with("28 0500207f"), all(out))
     }
+    // Nobody can aim at the mob, so the name of a name tag always shows, three tenths of a block up.
+    _ = t.clientbound(data, from_hex("05 0203 03426f62 ff"), mut out)
+    assert(all(out).contains(", 15 858080800a1e000001100000080900000110") and all(out).contains("8203426f620301"), all(out))
+    _ = t.clientbound(data, from_hex("05 0203 00 ff"), mut out)
+    assert(all(out).ends_with(", 19 01858080800a"), all(out))
     // It is gone with the fish, and a silverfish is one.
     _ = t.clientbound(0x30, from_hex("0105"), mut out)
     assert(all(out) == "19 0105, 19 018580808009", all(out))
