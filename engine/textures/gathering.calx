@@ -954,7 +954,6 @@ impl Pretend {
                 for (path, _) in self.files {
                     if path.starts_with(FOLDER) { names.push(path[FOLDER.len() + 1..]) }
                 }
-                // The map's own order changes with whatever else is in it.
                 names.sort()
                 return Answer { ok: true, data: names.join("\n").to_bytes() }
             },

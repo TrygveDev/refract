@@ -15,12 +15,13 @@
 /// | 1.20.2 | The first of the displays: they move over some ticks like a mob | Each display is told, and the game turns it over three ticks |
 /// | 1.19.4 | An armor stand nobody sees, because a display jumps to where it is told to be | A game turns a display at once, but takes its time over how what it shows is turned. So the whole mob is turned in there |
 ///
-/// The stand-in is seen again while the real mob can't be shown: it rides something, the player rides it, there are nearer ones than the owner allows (`newer_mobs`), or its
+/// The stand-in is seen again while the real mob can't be shown: it rides something, the player steers it, there are nearer ones than the owner allows (`newer_mobs`), or its
 /// data hasn't come yet.
 module likeness
 
 import alike.{HEAD, NONE, Place, doubles, floats, half, ids, number, pair, put, shorts, turn}
 import gen.looks.{MOB_DATA}
+import likeness_gear.{Worn}
 import mappings.mobs.{MOBS, NEWEST}
 import nbt.tag.{Form, skip}
 import std.java.math.{cos, sin}
@@ -28,7 +29,7 @@ import steps.s777_778.items.{Items}
 import steps.s777_778.maps.{Maps}
 import steps.s777_778.values.{next, value}
 import textures.bones.{Role, Sheet, Vec, read_sheet}
-import textures.looks.{How, INSIDE, MOB_BASE, Mob}
+import textures.looks.{Fit, How, INSIDE, Layer, MOB_BASE, Mob}
 import textures.walks.{Walk}
 import types.lpvec
 import types.patch.{CUSTOM_MODEL_DATA, DYED_COLOR_778, ITEM_MODEL}
@@ -135,6 +136,8 @@ const ATTACKS: u8 = 4
 const LIKE_A_SKELETON: u8 = 1
 const LIKE_A_ZOMBIE: u8 = 2
 const LIKE_A_CUBE: u8 = 3
+/// This one wears what players put on it to ride it.
+const LIKE_A_MOUNT: u8 = 4
 /// And how they are held now (`Said.arms`). Only these swing.
 const SWINGING: u8 = 0
 /// With a bow, to where the mob looks (`HumanoidModel.ArmPose.BOW_AND_ARROW`).
@@ -144,6 +147,9 @@ const AIMING: u8 = 1
 const AHEAD: u8 = 2
 const STRETCHED: u8 = 3
 const RAISED: u8 = 4
+/// How much higher the goggles of a harness are while nobody rides, in blocks, and how far they are turned back (`HappyGhastHarnessModel.setupAnim`).
+const GOGGLES_UP: f64 = 1.25
+const GOGGLES_BACK: f64 = -PI / 4.0
 /// A bow by its ID in 26.4, and the slot of what is in the main hand.
 const BOW: i32 = 1031
 const HAND: u8 = 0
@@ -231,6 +237,10 @@ struct Body {
     grounded: bool = true
     squeezed: f64 = 0.0
     springs_to: f64 = 0.0
+    /// What a mount wears, which of its look's gear that is as it is shown, and whether anyone rides it.
+    wears: Worn = Worn {}
+    gear: List<usize> = []
+    mounted: bool = false
     name: List<u8> = []
     named: bool = false
     /// Whether its data has come, whether it is one of the nearest, and what it rides. The server says where it is anew once it has got off.
@@ -238,7 +248,7 @@ struct Body {
     near: bool
     on: i32? = none
     lost: bool = false
-    /// Whether the player rides it. Their game moves it before the server knows, so parts that come behind would be left behind.
+    /// Whether the player steers it. Their game moves it before the server knows, so parts that come behind would be left behind.
     ridden: bool = false
     /// The first of its IDs, or 0 while its parts aren't shown, and that of its carrier. The second is its name's, and the displays have the others.
     first: i32 = 0
@@ -288,13 +298,16 @@ pub struct Likeness {
     woken: i64 = 0
 }
 
-/// A display of a mob: its ID, its shape and which of that one's bones it is, its model, and whether it shines.
+/// A display of a mob: its ID, its shape and which of that one's bones it is, its model, how much larger the mob is than its shape, whether it shines, and whether it
+/// is of something the mob wears.
 struct Shown {
     id: i32
     shape: usize
     bone: usize
     number: i32
+    by: f64
     shines: bool
+    worn: bool
 }
 
 impl Likeness {
@@ -364,14 +377,23 @@ impl Likeness {
         return b.first != 0 and self.sheets[self.looks[look].layers[0].shape].walk.clock > 0.0
     }
 
+    // The layers of a mob as it is shown: its own with how they fit what it wears, and those of that.
+    fn layers(self, b: Body) -> List<(Layer, Fit?)> {
+        let look = b.look else return []
+        var fit = Fit {}
+        for g in b.gear { if self.looks[look].gear[g].fit.by != 1.0 { fit = self.looks[look].gear[g].fit } }
+        var out = self.looks[look].layers.map(|l| (l, some(fit)))
+        for g in b.gear { for l in self.looks[look].gear[g].layers { out.push((l, none)) } }
+        return out
+    }
+
     // The displays of a mob.
     fn parts(self, b: Body) -> List<Shown> {
         var out = List<Shown>()
-        let look = b.look else return out
         var id = b.first + 2
-        for l in self.looks[look].layers {
+        for (l, fit) in self.layers(b) {
             for (i, bone) in self.sheets[l.shape].bones.enumerate() {
-                if not bone.is_empty() { out.push(Shown { id: id, shape: l.shape, bone: i, number: if l.number == INSIDE { INSIDE } else { l.number + i32.wrap(i) }, shines: l.shines }) }
+                if not bone.is_empty() { out.push(Shown { id: id, shape: l.shape, bone: i, number: if l.number == INSIDE { INSIDE } else { l.number + i32.wrap(i) }, by: (fit ?? Fit {}).by, shines: l.shines, worn: fit == none }) }
                 id += 1
             }
         }
@@ -386,10 +408,10 @@ impl Likeness {
         return out
     }
 
-    // How many IDs a look takes: its carrier, its name and a display for each bone.
-    fn count(self, look: usize) -> i32 {
+    // How many IDs a mob takes: its carrier, its name and a display for each bone.
+    fn count(self, b: Body) -> i32 {
         var n = 2
-        for l in self.looks[look].layers { n += i32.wrap(self.sheets[l.shape].bones.len()) }
+        for (l, _) in self.layers(b) { n += i32.wrap(self.sheets[l.shape].bones.len()) }
         return n
     }
 
@@ -398,9 +420,12 @@ impl Likeness {
         let look = b.look else return 0
         if self.sheets.is_empty() { return 0 }
         var n = 0usize
-        for l in self.looks[look].layers { n += self.sheets[l.shape].bones.count(|bone| not bone.is_empty()) }
+        for l in self.looks[look].layers { n += self.shown_of(l) }
+        for g in b.wears.of(self.looks[look].gear) { for l in self.looks[look].gear[g].layers { n += self.shown_of(l) } }
         return if self.sheets[self.looks[look].layers[0].shape].walk.clock > 0.0 { 2 * n } else { n }
     }
+
+    fn shown_of(self, l: Layer) -> usize { return self.sheets[l.shape].bones.count(|bone| not bone.is_empty()) }
 
     // Finds out which mobs are the nearest.
     fn choose(mut self) {
@@ -570,6 +595,16 @@ impl Likenesses {
                 self.swallows(mut m, mob, mut b, mut r, mut behind)
                 return none
             }
+            if self.is_like(b, LIKE_A_MOUNT) {
+                let before = b.wears
+                // What can't be read is reported by the step that reads it.
+                if let err(_) = b.wears.hears(self.items, mut r) {}
+                if b.wears != before and b.first != 0 {
+                    self.hide(m, mob, mut b, mut behind)
+                    self.settle(mut m, mob, mut b, mut behind)
+                }
+                return none
+            }
             // What is in the main hand comes first, if it is told of: the slot, how many there are, and what.
             if (try r.u8()) & 0x7F == HAND {
                 b.bow = (try r.varint()) > 0 and (try r.varint()) == BOW
@@ -615,10 +650,12 @@ impl Likenesses {
                 }
             }
             r.seek(0usize)
-            if let (yaw, pitch) = try self.moves.turned(id, r.rest()) {
+            let body = r.rest()
+            if let (yaw, pitch) = try self.moves.turned(id, body) {
                 b.yaw = f64(angle_to_degrees(yaw))
                 b.pitch = f64(angle_to_degrees(pitch))
             }
+            if let head = try self.moves.head(id, body) { b.head = f64(angle_to_degrees(head)) }
             r.seek(0usize)
         }
         if b.first != 0 { self.turn(m, mut b, mut behind) }
@@ -711,8 +748,12 @@ impl Likenesses {
         for _ in 0usize..(try r.count(MAX_LIST)) { riders.push(try r.varint()) }
         if let its_own = m.mobs.remove(mount) {
             var its = its_own
-            its.ridden = riders.contains(m.me)
+            // The first of them steers, and the others go where the server says.
+            its.ridden = not riders.is_empty() and riders[0] == m.me
+            let (before, first) = (its.mounted, its.first)
+            its.mounted = not riders.is_empty()
             self.settle(mut m, mount, mut its, mut behind)
+            if its.mounted != before and first != 0 and its.first == first and not its.gear.is_empty() { self.pose(m, its, TICKS, true, false, false, false, mut behind) }
             m.mobs.insert(mount, its)
         }
         for id in m.ids() {
@@ -839,9 +880,10 @@ impl Likenesses {
     // Puts the mob's parts where its stand-in is, which nobody sees from then on.
     fn show(self, m: mut Likeness, id: i32, b: mut Body, out: mut List<Drawn>) {
         let look = b.look else return
-        if m.next > LAST_ID - m.count(look) { m.next = FIRST_ID }
+        b.gear = b.wears.of(m.looks[look].gear)
+        if m.next > LAST_ID - m.count(b) { m.next = FIRST_ID }
         b.first = m.next
-        m.next += m.count(look)
+        m.next += m.count(b)
         let parts = m.parts(b)
         if parts.is_empty() {
             b.first = 0
@@ -867,7 +909,7 @@ impl Likenesses {
             let lands = self.arrival(p.id, self.display, b.at)
             // What is inside is a stack of the server's, so its packet goes through the steps, and they have to know of the display.
             out.push(if p.number == INSIDE { Drawn { id: lands.id, body: lands.body[HEAD..] } } else { lands })
-            let scale = scale_of(m, b, p.shape, p.bone, p.number)
+            let scale = scale_of(m, b, p)
             var w = Writer.new()
             w.varint(p.id)
             for index in [TAKES, TURN_TAKES] {
@@ -877,6 +919,7 @@ impl Likenesses {
             }
             w.u8(SCALE)
             w.varint(VECTOR)
+            let from = w.len()
             for _ in 0..3 { w.f32(f32.nearest(scale)) }
             if p.shines {
                 w.u8(BRIGHTNESS)
@@ -896,7 +939,7 @@ impl Likenesses {
                 item(mut w, m.how, p.number, WHITE)
             }
             w.u8(END)
-            out.push(told(if p.number == INSIDE { 0 } else { MODELS + 3 * (p.number - MOB_BASE) }, self.metadata, w, [number(0usize), NONE, NONE]))
+            out.push(told(if p.number == INSIDE { 0 } else { MODELS + 3 * (p.number - MOB_BASE) }, self.metadata, w, [number(0usize), floats(from), NONE]))
         }
         self.pose(m, b, TICKS, true, false, false, false, mut out)
         if not b.name.is_empty() { self.name(m.looks[look].high, b, mut out) }
@@ -962,7 +1005,8 @@ impl Likenesses {
 
     fn color(self, m: Likeness, b: Body, red: bool, out: mut List<Drawn>) {
         for p in m.parts(b) {
-            if p.number == INSIDE { continue }
+            // What a mob wears isn't red with it.
+            if p.number == INSIDE or p.worn { continue }
             var w = Writer.new()
             w.varint(p.id)
             item(mut w, m.how, p.number, if red { RED } else { WHITE })
@@ -1012,7 +1056,7 @@ impl Likenesses {
     fn stretch(self, m: Likeness, b: Body, out: mut List<Drawn>) {
         let tall = tall_of(b)
         for p in m.parts(b) {
-            let scale = scale_of(m, b, p.shape, p.bone, p.number)
+            let scale = scale_of(m, b, p)
             var w = Writer.new()
             w.varint(p.id)
             takes_from_now(mut w, TICKS)
@@ -1037,16 +1081,15 @@ impl Likenesses {
 
     // Tells the client where the bones are now: all of them, or the one that looks, those that swing and the arms, and what hangs on them.
     fn pose(self, m: Likeness, b: Body, takes: i32, all: bool, looks: bool, swings: bool, arms: bool, out: mut List<Drawn>) {
-        let look = b.look else return
         let tall = tall_of(b)
         var id = b.first + 2
-        for layer in m.looks[look].layers {
-            let poses = self.poses(b, m.sheets[layer.shape])
+        for (layer, fit) in m.layers(b) {
+            let poses = self.poses(b, m.sheets[layer.shape], fit ?? Fit {})
             var those = List<bool>()
             let walks = m.sheets[layer.shape].walk.round > 0.0
             for (i, bone) in m.sheets[layer.shape].bones.enumerate() {
                 let is_arm = bone.role == Role.Arm or bone.role == Role.OtherArm
-                let steps = if walks { not m.sheets[layer.shape].walk.bones[i].is_empty() } else if is_arm { b.said.arms == SWINGING } else { bone.role != Role.Still and bone.role != Role.Looks }
+                let steps = if walks { not m.sheets[layer.shape].walk.bones[i].is_empty() } else if is_arm { b.said.arms == SWINGING } else { bone.role == Role.Leg or bone.role == Role.OtherLeg }
                 let itself = (looks and bone.role == Role.Looks) or (swings and steps) or (arms and is_arm)
                 let along = all or itself or (i > 0 and those[bone.on])
                 those.push(along)
@@ -1072,8 +1115,8 @@ impl Likenesses {
         }
     }
 
-    // Where each bone is from the mob's feet, and how it is turned.
-    fn poses(self, b: Body, sheet: Sheet) -> List<([f64; 4], Vec)> {
+    // Where each bone is from the mob's feet, and how it is turned. The mob is as large as `fit` says.
+    fn poses(self, b: Body, sheet: Sheet, fit: Fit) -> List<([f64; 4], Vec)> {
         var out = List<([f64; 4], Vec)>()
         let radians = PI / 180.0
         let head = -f64(angle_to_degrees(b.said.head)) * radians
@@ -1110,6 +1153,10 @@ impl Likenesses {
                         },
                     }
                 },
+                Role.Goggles => if not b.mounted {
+                    angles[0] = GOGGLES_BACK
+                    joined = Vec { x: joined.x, y: joined.y + GOGGLES_UP, z: joined.z }
+                },
                 Role.Still => {},
             }
             if walks {
@@ -1121,6 +1168,10 @@ impl Likenesses {
             let joint = turned(on, joined)
             let by = after(around(2, angles[2]), after(around(1, angles[1]), around(0, angles[0])))
             out.push((after(on, by), Vec { x: from.x + joint.x, y: from.y + joint.y, z: from.z + joint.z }))
+        }
+        if fit.by != 1.0 {
+            let stays = turned(whole, Vec { x: 0.0, y: fit.from, z: 0.0 })
+            for one in mut out { one.1 = Vec { x: stays.x + (one.1.x - stays.x) * fit.by, y: stays.y + (one.1.y - stays.y) * fit.by, z: stays.z + (one.1.z - stays.z) * fit.by } }
         }
         return out
     }
@@ -1269,8 +1320,8 @@ fn takes_from_now(w: mut Writer, ticks: i32) {
 }
 
 // How large a display is. A block inside a small cube is half as large as it is in the world (`SulfurCubeInnerLayer`).
-fn scale_of(m: Likeness, b: Body, shape: usize, bone: usize, model: i32) -> f64 {
-    return if model != INSIDE { m.sheets[shape].bones[bone].scale } else if b.baby { 0.5 } else { 1.0 }
+fn scale_of(m: Likeness, b: Body, p: Shown) -> f64 {
+    return if p.number != INSIDE { m.sheets[p.shape].bones[p.bone].scale * p.by } else if b.baby { 0.5 } else { 1.0 }
 }
 
 // How far the legs are when a move's ticks have passed, in hundredths, or with a walk of its own how strong that is and how far in the round.

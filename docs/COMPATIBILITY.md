@@ -19,7 +19,7 @@ This page is about the newest code, on `main`. When the last release, 0.3.0, is 
 | 26.2 | 776 | ✅ | ✅ 26.2 | 🟩 99 % | 🟩 100 % | 🟩 97 % | 🟩 99 % | 🟩 99 % | 🟩 98 % | 🟩 95 % ▸ | |
 | 26.1 to 26.1.2 | 775 | ✅ | ✅ 26.1.2 | 🟩 99 % | 🟩 100 % | 🟩 97 % | 🟩 99 % | 🟩 99 % | 🟩 98 % | 🟩 95 % ▸ | |
 | 1.21.11 | 774 | ✅ | ✅ 1.21.11 | 🟩 99 % | 🟩 100 % | 🟩 97 % | 🟩 99 % | 🟩 99 % | 🟩 98 % | 🟩 95 % ▸ | |
-| 1.21.9 to 1.21.10 | 773 | ✅ | ✅ 1.21.10 | 🟩 99 % | 🟩 100 % | 🟩 96 % | 🟩 99 % | 🟩 99 % | 🟩 98 % | 🟩 95 % ▸ | The player doesn't see their own spear being charged, only that of others (1.21.2 to 1.21.10); a nautilus opens its window only with the sneak key held, and the inventory key in its saddle opens the player's own (1.12 to 1.21.10); an enchanting table gives no hint of an enchantment the game lacks; with the pack, a nautilus shows no saddle and no armor, and a happy ghast no harness (1.19.4 to 1.21.10) |
+| 1.21.9 to 1.21.10 | 773 | ✅ | ✅ 1.21.10 | 🟩 99 % | 🟩 100 % | 🟩 96 % | 🟩 99 % | 🟩 99 % | 🟩 98 % | 🟩 95 % ▸ | The player doesn't see their own spear being charged, only that of others (1.21.2 to 1.21.10); a nautilus opens its window only with the sneak key held, and the inventory key in its saddle opens the player's own (1.12 to 1.21.10); an enchanting table gives no hint of an enchantment the game lacks |
 | 1.21.7 to 1.21.8 | 772 | ✅ | ✅ 1.21.8 | 🟩 98 % | 🟩 100 % | 🟩 96 % | 🟩 99 % | 🟩 97 % | 🟩 98 % | 🟩 95 % ▸ | With the pack, a newer mob walks and looks around like the real one, but a golem opens a chest and an armadillo rolls up without a movement (1.19.4 to 1.21.8); a shelf flaps for a moment when clicked; the pattern of a banner and the trim of armor don't show on a shelf; the line below a mannequin's name doesn't show |
 | 1.21.6 | 771 | ✅ | ✅ 1.21.6 | 🟩 98 % | 🟩 100 % | 🟩 96 % | 🟩 99 % | 🟩 97 % | 🟩 98 % | 🟩 95 % ▸ | |
 | 1.21.5 | 770 | ✅ | ✅ 1.21.5 | 🟩 98 % | 🟩 100 % | 🟩 96 % | 🟩 99 % | 🟩 97 % | 🟩 98 % | 🟩 95 % ▸ | A dialog the server opens is a book with words to click, and what has to be typed is written in the chat |
@@ -38,12 +38,12 @@ This page is about the newest code, on `main`. When the last release, 0.3.0, is 
 | 1.18 to 1.18.1 | 757 | ✅ | ✅ 1.18.1 | 🟩 95 % | 🟩 100 % | 🟧 73 % | 🟩 98 % | 🟩 93 % | 🟩 97 % | 🟩 95 % ▸ | |
 | 1.17.1 | 756 | ✅ | ✅ 1.17.1 | 🟩 95 % | 🟩 100 % | 🟧 73 % | 🟩 97 % | 🟩 93 % | 🟩 97 % | 🟩 95 % ▸ | |
 | 1.17 | 755 | ✅ | ✅ 1.17 | 🟩 95 % | 🟩 100 % | 🟧 73 % | 🟩 97 % | 🟩 93 % | 🟩 97 % | 🟩 95 % ▸ | |
-| 1.16.4 to 1.16.5 | 754 | ✅ | ✅ 1.16.5 | 🟩 93 % | 🟩 100 % | 🟧 69 % | 🟩 97 % | 🟨 89 % | 🟩 94 % | 🟩 95 % ▸ | Players see 256 of the world's 384 blocks of height; one quick click is enough to break a candle, which takes the button for a moment on 26.4.1; with the pack the sky has no clouds, and without it they hang right above the sea; a spyglass zooms without showing its rim; a spyglass doesn't zoom for who has turned off "FOV Effects" in the game's options (1.16.2 to 1.16.5) |
+| 1.16.4 to 1.16.5 | 754 | ✅ | ✅ 1.16.5 | 🟩 93 % | 🟩 100 % | 🟧 69 % | 🟩 97 % | 🟨 89 % | 🟩 94 % | 🟩 95 % ▸ | Players see 256 of the world's 384 blocks of height; one quick click is enough to break a candle, which takes the button for a moment on 26.4.1; with the pack the sky has no clouds, and without it they hang right above the sea; a spyglass zooms without showing its rim; a spyglass doesn't zoom for who has turned off "FOV Effects" in the game's options (1.16.2 to 1.16.5); with the pack, the player sinks into powder snow in leather boots too (1.9 to 1.16.5) |
 | 1.16.3 | 753 | ✅ | ✅ 1.16.3 | 🟩 93 % | 🟩 100 % | 🟧 69 % | 🟩 97 % | 🟨 89 % | 🟩 94 % | 🟩 95 % ▸ | |
 | 1.16.2 | 751 | ✅ | ✅ 1.16.2 | 🟩 93 % | 🟩 100 % | 🟧 69 % | 🟩 97 % | 🟨 89 % | 🟩 94 % | 🟩 95 % ▸ | |
 | 1.16.1 | 736 | ✅ | ✅ 1.16.1 | 🟩 92 % | 🟩 100 % | 🟧 69 % | 🟩 97 % | 🟨 88 % | 🟩 94 % | 🟩 95 % ▸ | A newer biome, or one of the server's data packs, has the music, the background noise and the colors of one the game knows |
 | 1.16 | 735 | ✅ | ✅ 1.16 | 🟩 92 % | 🟩 100 % | 🟧 69 % | 🟩 97 % | 🟨 88 % | 🟩 94 % | 🟩 95 % ▸ | |
-| 1.15.2 | 578 | ✅ | ✅ 1.15.2 | 🟩 92 % | 🟩 100 % | 🟧 66 % | 🟩 96 % | 🟨 84 % | 🟩 94 % | 🟩 95 % ▸ | Netherite armor looks like dark leather armor when worn |
+| 1.15.2 | 578 | ✅ | ✅ 1.15.2 | 🟩 92 % | 🟩 100 % | 🟧 66 % | 🟩 96 % | 🟨 84 % | 🟩 94 % | 🟩 95 % ▸ | Cave vines can't be climbed; netherite armor looks like dark leather armor when worn |
 | 1.15.1 | 575 | ✅ | ✅ 1.15.1 | 🟩 92 % | 🟩 100 % | 🟧 66 % | 🟩 96 % | 🟨 84 % | 🟩 94 % | 🟩 95 % ▸ | |
 | 1.15 | 573 | ✅ | ✅ 1.15 | 🟩 92 % | 🟩 100 % | 🟧 66 % | 🟩 96 % | 🟨 84 % | 🟩 94 % | 🟩 95 % ▸ | |
 | 1.14.4 | 498 | ✅ | ✅ 1.14.4 | 🟩 92 % | 🟩 100 % | 🟧 66 % | 🟩 96 % | 🟨 84 % | 🟩 94 % | 🟩 95 % ▸ | |
@@ -51,10 +51,10 @@ This page is about the newest code, on `main`. When the last release, 0.3.0, is 
 | 1.14.2 | 485 | ✅ | ✅ 1.14.2 | 🟩 92 % | 🟩 100 % | 🟧 66 % | 🟩 96 % | 🟨 84 % | 🟩 94 % | 🟩 95 % ▸ | |
 | 1.14.1 | 480 | ✅ | ✅ 1.14.1 | 🟩 92 % | 🟩 100 % | 🟧 66 % | 🟩 96 % | 🟨 84 % | 🟩 94 % | 🟩 95 % ▸ | |
 | 1.14 | 477 | ✅ | ✅ 1.14 | 🟩 92 % | 🟩 100 % | 🟧 66 % | 🟩 96 % | 🟨 84 % | 🟩 94 % | 🟩 95 % ▸ | |
-| 1.13.2 | 404 | ✅ | ✅ 1.13.2 | 🟩 95 % | 🟩 99 % | 🟧 62 % | 🟩 96 % | 🟨 81 % | 🟩 92 % | 🟨 83 % ▸ | A horse's copper armor looks like iron armor, and its netherite armor like diamond armor; a lectern opens as its book, and without the pack looms, stonecutters, grindstones and cartography tables open as other windows; with the pack, newer flowers and other small blocks turn into the closest older ones from 16 blocks away (1.9 to 1.13.2); with the pack, a newer block that is smaller than any older one shows no cracks while it is dug (1.9 to 1.13.2); with the pack, the lid of a copper chest stays shut while somebody looks into it (1.9 to 1.13.2); with the pack, a decorated pot shows plain sides, whatever sherds it is made of (1.9 to 1.13.2); a lectern doesn't show the book that lies on it (1.13 to 1.13.2); with the pack, a stack shows a wrong count for a moment when more is put on it (1.9 to 1.13.2); with the pack, a newer full block or food is an older one while the player holds it (1.9 to 1.13.2) |
+| 1.13.2 | 404 | ✅ | ✅ 1.13.2 | 🟩 95 % | 🟩 99 % | 🟧 62 % | 🟩 96 % | 🟨 81 % | 🟩 92 % | 🟨 83 % ▸ | A horse's copper armor looks like iron armor, and its netherite armor like diamond armor; a lectern opens as its book, and without the pack looms, stonecutters, grindstones and cartography tables open as other windows; with the pack, newer flowers and other small blocks turn into the closest older ones from 16 blocks away (1.9 to 1.13.2); with the pack, a newer block that is smaller than any older one shows no cracks while it is dug (1.9 to 1.13.2); with the pack, the lid of a copper chest stays shut while somebody looks into it (1.9 to 1.13.2); with the pack, a decorated pot shows plain sides, whatever sherds it is made of (1.9 to 1.13.2); a lectern doesn't show the book that lies on it (1.13 to 1.13.2); with the pack, a stack shows a wrong count for a moment when more is put on it (1.9 to 1.13.2); with the pack, a newer full block or food is an older one while the player holds it (1.9 to 1.13.2); scaffolding is a ladder: the player climbs it by walking against it, and slides down from its top unless they sneak; weeping and twisting vines can only be climbed against a wall |
 | 1.13.1 | 401 | ✅ | ✅ 1.13.1 | 🟩 95 % | 🟩 99 % | 🟧 62 % | 🟩 96 % | 🟨 81 % | 🟩 92 % | 🟨 83 % ▸ | |
 | 1.13 | 393 | ✅ | ✅ 1.13 | 🟩 95 % | 🟩 99 % | 🟧 62 % | 🟩 96 % | 🟨 81 % | 🟩 92 % | 🟨 83 % ▸ | |
-| 1.12.2 | 340 | ✅ | ✅ 1.12.2 | 🟩 93 % | 🟩 98 % | 🟧 57 % | 🟩 95 % | 🟨 75 % | 🟩 91 % | 🟨 83 % ▸ | The game doesn't show a trident being aimed; copper and netherite armor say "Dyed" below their name |
+| 1.12.2 | 340 | ✅ | ✅ 1.12.2 | 🟩 93 % | 🟩 98 % | 🟧 57 % | 🟩 95 % | 🟨 75 % | 🟩 91 % | 🟨 83 % ▸ | A column of bubbles doesn't lift the player; chests that stand side by side are shown as chests and trapped chests in turn, and the player can't put one down beside a double one that looks the same; the game doesn't show a trident being aimed; copper and netherite armor say "Dyed" below their name |
 | 1.12.1 | 338 | ✅ | ✅ 1.12.1 | 🟩 93 % | 🟩 98 % | 🟧 57 % | 🟩 95 % | 🟨 75 % | 🟩 91 % | 🟨 83 % ▸ | |
 | 1.12 | 335 | ✅ | ✅ 1.12 | 🟩 93 % | 🟩 98 % | 🟧 57 % | 🟩 95 % | 🟨 75 % | 🟩 91 % | 🟨 83 % ▸ | |
 | 1.11.1 to 1.11.2 | 316 | ✅ | ✅ 1.11.2 | 🟩 93 % | 🟩 98 % | 🟧 55 % | 🟩 95 % | 🟨 75 % | 🟩 91 % | 🟨 83 % ▸ | There is no recipe book |
@@ -97,7 +97,6 @@ has seen every one of them there. What was played is in the two columns behind t
 | The player doesn't see their own spear being charged, only that of others | 1.21.2 to 1.21.10 | measured |
 | A nautilus opens its window only with the sneak key held, and the inventory key in its saddle opens the player's own | 1.12 to 1.21.10 | measured |
 | An enchanting table gives no hint of an enchantment the game lacks | 1.8 to 1.21.10 | read in code |
-| With the pack, a nautilus shows no saddle and no armor, and a happy ghast no harness | 1.19.4 to 1.21.10 | read in code |
 | With the pack, a newer mob walks and looks around like the real one, but a golem opens a chest and an armadillo rolls up without a movement | 1.19.4 to 1.21.8 | read in code |
 | A shelf flaps for a moment when clicked | 1.8 to 1.21.8 | read in code |
 | The pattern of a banner and the trim of armor don't show on a shelf | 1.8 to 1.21.8 | read in code |
@@ -128,7 +127,9 @@ has seen every one of them there. What was played is in the two columns behind t
 | With the pack the sky has no clouds, and without it they hang right above the sea | 1.8 to 1.16.5 | measured |
 | A spyglass zooms without showing its rim | 1.8 to 1.16.5 | measured |
 | A spyglass doesn't zoom for who has turned off "FOV Effects" in the game's options | 1.16.2 to 1.16.5 | read in code |
+| With the pack, the player sinks into powder snow in leather boots too | 1.9 to 1.16.5 | measured |
 | A newer biome, or one of the server's data packs, has the music, the background noise and the colors of one the game knows | 1.8 to 1.16.1 | read in code |
+| Cave vines can't be climbed | 1.8 to 1.15.2 | measured |
 | Netherite armor looks like dark leather armor when worn | 1.8 to 1.15.2 | measured |
 | A horse's copper armor looks like iron armor, and its netherite armor like diamond armor | 1.8 to 1.13.2 | measured |
 | A lectern opens as its book, and without the pack looms, stonecutters, grindstones and cartography tables open as other windows | 1.8 to 1.13.2 | measured |
@@ -139,6 +140,10 @@ has seen every one of them there. What was played is in the two columns behind t
 | A lectern doesn't show the book that lies on it | 1.13 to 1.13.2 | read in code |
 | With the pack, a stack shows a wrong count for a moment when more is put on it | 1.9 to 1.13.2 | measured |
 | With the pack, a newer full block or food is an older one while the player holds it | 1.9 to 1.13.2 | measured |
+| Scaffolding is a ladder: the player climbs it by walking against it, and slides down from its top unless they sneak | 1.8 to 1.13.2 | measured |
+| Weeping and twisting vines can only be climbed against a wall | 1.8 to 1.13.2 | measured |
+| A column of bubbles doesn't lift the player | 1.8 to 1.12.2 | measured |
+| Chests that stand side by side are shown as chests and trapped chests in turn, and the player can't put one down beside a double one that looks the same | 1.8 to 1.12.2 | measured |
 | The game doesn't show a trident being aimed | 1.8 to 1.12.2 | read in code |
 | Copper and netherite armor say "Dyed" below their name | 1.8 to 1.12.2 | read in code |
 | There is no recipe book | 1.8 to 1.11.2 | its own game |
@@ -148,7 +153,7 @@ has seen every one of them there. What was played is in the two columns behind t
 | With the pack, who wears one of 100 older blocks on the head sees a flat picture beside themselves from outside | 1.8 to 1.8.9 | measured |
 | There is no off hand and no attack cooldown to see | 1.8 to 1.8.9 | its own game |
 | The player's own netherite armor looks like diamond armor | 1.8 to 1.8.9 | measured |
-| Powder snow can be stood on | 1.8 to 1.8.9 | read in code |
+| Powder snow can be stood on | 1.8 to 1.8.9 | measured |
 | A mount shows one rider, and elytra can't be steered | 1.8 to 1.8.9 | its own game |
 
 - **Measured**: seen in Mojang's own game or with a bot, or counted in what is sent

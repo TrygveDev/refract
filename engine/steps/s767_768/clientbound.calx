@@ -13,6 +13,7 @@ import steps.s767_768.lectern.{LECTERN, place_in, readable}
 import steps.s767_768.recipes.{declare, sets_as_recipes}
 import steps.s767_768.sizes
 import steps.s767_768.store.{ARROW, CREAKING, CREAKING_TRANSIENT, DOLPHIN, FALLING_BLOCK, GLOW_SQUID, MINECART_BLOCK, Mob, SALMON, SPECTRAL_ARROW, SQUID, Store, TRIDENT, boat_type, minecart}
+import types.changed.{pass_records}
 import types.chunk.{map_kinds, sections}
 import types.column.{Column}
 import types.cutting.{item_set}
@@ -599,12 +600,15 @@ impl Handler<Store> for MultiBlockChange {
     fn run(ctx: mut Ctx<Store>) ! Error {
         let section = try ctx.r.i64()
         ctx.w.i64(section)
+        if not ctx.store.lectern.watches() {
+            try pass_records(ctx.store.down.ids, mut ctx.r, mut ctx.w)
+            return
+        }
         let n = try ctx.r.count(MAX_LIST)
         ctx.w.varint(i32.wrap(n))
-        let watched = ctx.store.lectern.watches()
         for _ in 0usize..n {
             let record = try ctx.r.varlong()
-            if watched { ctx.store.lectern.changed(place_in(section, record & 0xFFF), i32.wrap(record >> 12)) }
+            ctx.store.lectern.changed(place_in(section, record & 0xFFF), i32.wrap(record >> 12))
             let state = try ctx.store.down.ids.state(i32.wrap(record >> 12))
             ctx.w.varlong((i64(state) << 12) | (record & 0xFFF))
         }

@@ -25,18 +25,21 @@ export function aim (from, to) {
 }
 
 /**
- * Where the middle of a slot is on the screen, for an open player inventory, chest or crafting table. The table
+ * Where the middle of a slot is on the screen, for an open player inventory, chest, hopper or crafting table. The table
  * has a `grid` of nine and a `result`.
  */
 export function slotPoint (display, screen, slot, { rows = 3 } = {}) {
   const width = 176
-  const height = screen === 'chest' ? 114 + rows * 18 : 166
+  const height = { chest: 114 + rows * 18, hopper: 133 }[screen] ?? 166
   const left = Math.floor((Math.floor(display.width / GUI_SCALE) - width) / 2)
   const top = Math.floor((Math.floor(display.height / GUI_SCALE) - height) / 2)
   let x, y
   if (screen === 'chest' && slot.chest !== undefined) {
     x = 8 + (slot.chest % 9) * 18
     y = 18 + Math.floor(slot.chest / 9) * 18
+  } else if (slot.hopper !== undefined) {
+    x = 44 + slot.hopper * 18
+    y = 20
   } else if (slot.grid !== undefined) {
     x = 30 + (slot.grid % 3) * 18
     y = 17 + Math.floor(slot.grid / 3) * 18
