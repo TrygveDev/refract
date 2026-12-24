@@ -145,6 +145,9 @@ export default {
     const top = (await where()).y + 4
     const off = solid().map(e => round(mounts.position(e.id).y + high - top)).filter(d => Math.abs(d) > 0.1)
     if (off.length) ctx.problem(`happy_ghast: its back is ${off.join(', ')} blocks from where the server has it`)
+    // The player is told a place just above it, so that they aren't in it when their game takes it up.
+    const above = round(ctx.client.position().y - top)
+    if (many && (above < 0.05 || above > 0.2)) ctx.problem(`happy_ghast: the player is put ${above} blocks above its back`)
     // Under it the ghast is nobody's floor.
     await ctx.server.order(`tp ${ctx.username} 8.5 -60 8.5 0 0`)
     if (!await ctx.until(() => !solid().length, 1500)) ctx.problem('happy_ghast: its back is left when the player is on the ground')

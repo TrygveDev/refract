@@ -57,7 +57,11 @@ impl Handler<Store> for Moved {
     fn run(ctx: mut Ctx<Store>) ! Error {
         ctx.pass()
         let at = (try ctx.r.f64(), try ctx.r.f64(), try ctx.r.f64())
-        backs.stands(mut ctx, at)
+        // The last byte says whether they stand, after the angles of `position_look`.
+        let angles = ctx.r.left() - 1usize
+        try ctx.r.skip(angles)
+        let stands = (try ctx.r.u8()) & 1 != 0
+        backs.goes(mut ctx, at, stands)
     }
 }
 

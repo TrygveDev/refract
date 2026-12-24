@@ -7,9 +7,12 @@
 /// So the client gets something solid there, for as long as its player is above the ghast and sits on none:
 ///
 /// - **From 1.9 on** nine shulkers nobody sees, a block wide and half a block from each other, so that nobody falls between them. A shulker by itself is always in the middle of a
-///   block, but not one that rides something: each sits on a stand that has no size.
+///   block, but not one that rides something: each sits on a stand that has no size. That takes it to its place with the next tick, so for one tick it is up to half a block off.
 /// - **1.8** has no shulkers. It gets four boats, 1.5 blocks wide and 0.6 high, which are inside the ghast's body. It takes them for the boats they are, so nothing hides
 ///   them, but the body does (`seats` has its size).
+///
+/// Who is put on the back exactly would fall in that tick, and be in it from then on. So the client's player is put a bit above it (`put_at`), and it stays until the player
+/// stands below it or is below the whole ghast, so that who fell in all the same and is put back finds it standing.
 ///
 /// A click on any of them is one on the ghast.
 module steps.s770_771.backs
@@ -44,23 +47,40 @@ const FOUR: [f64; 2] = [-1.0, 1.0]
 /// So many IDs a back takes: nine shulkers and their stands.
 const IDS: i32 = 18
 
-/// How far from the ghast's middle and above its top a player is when it gets its back, and how far below they may be until it goes.
+/// How far from the ghast's middle and above its top a player is when it gets its back, and how far below they stand when it goes.
 const NEAR: f64 = 6.0
 const ABOVE: f64 = 32.0
 const BELOW: f64 = 0.3
+/// How far above its back the client's player is put. They take three ticks to fall that far.
+const LIFTED: f64 = 0.1
 /// What a client's place can be off by.
 const OFF: f64 = 0.04
 
 /// How many parts of a block 1.8 knows of a place.
 const PARTS: f64 = 32.0
 
-/// The player is at `at` from now on.
-pub fn stands(ctx: mut Ctx<Store>, at: (f64, f64, f64)) {
+/// The player is at `at` from now on, in the air or not.
+pub fn goes(ctx: mut Ctx<Store>, at: (f64, f64, f64), ground: bool) {
     ctx.store.feet = at
+    ctx.store.ground = ground
     if ctx.store.ghasts.is_empty() { return }
     var all = List<i32>()
     for (id, _) in ctx.store.ghasts { all.push(id) }
     for id in all { look(mut ctx, id) }
+}
+
+/// Where the client's player is put when the server puts them at `at`. The back is there before that.
+pub fn put_at(ctx: mut Ctx<Store>, at: (f64, f64, f64)) -> (f64, f64, f64) {
+    goes(mut ctx, at, false)
+    var y = at.1
+    for (_, it) in ctx.store.ghasts {
+        let back = it.back_at else continue
+        let top = back.1 + if ctx.words.client < SHULKERS { BOAT_HIGH } else { SHULKER_HIGH }
+        // Who is put into the ghast or well above it stays where they are.
+        if at.1 >= it.at.1 + HIGH - OFF and at.1 < top + LIFTED { y = top + LIFTED }
+    }
+    ctx.store.feet = (at.0, y, at.2)
+    return ctx.store.feet
 }
 
 /// The player has got off happy ghast `ghast`, and is put on its back.
@@ -116,7 +136,7 @@ fn wanted(store: Store, it: Ghast) -> bool {
     if it.baby or it.scale != 1.0 or it.dead or store.mount != none { return false }
     let above = store.feet.1 - it.at.1 - HIGH
     if (store.feet.0 - it.at.0).abs() > NEAR or (store.feet.2 - it.at.2).abs() > NEAR or above > ABOVE { return false }
-    return above >= if it.back_at == none { -OFF } else { -BELOW }
+    return above >= if it.back_at == none { -OFF } else if store.ground { -BELOW } else { -HIGH }
 }
 
 // A height as the client has it. 1.8's must not be lower than the server's, which would find the player in the ghast.

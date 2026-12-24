@@ -180,12 +180,14 @@ fn riders_of_a_happy_ghast_sit_apart_on_every_older_client() ! Error {
     }
 }
 
-// The client's player says where it is. Gives what comes back to the client, by name, and the ID each starts with.
-fn walks(t: mut Translator, client: i32, x: f64, y: f64) -> List<(String, i32)> ! Error {
+// The client's player says where it is, in the air. Gives what comes back to the client, by name, and the ID each starts with.
+fn walks(t: mut Translator, client: i32, x: f64, y: f64) -> List<(String, i32)> ! Error { return try moves(mut t, client, x, y, false) }
+
+fn moves(t: mut Translator, client: i32, x: f64, y: f64, stands: bool) -> List<(String, i32)> ! Error {
     var w = Writer.new()
     for n in [x, y, -2.5] { w.f64(n) }
     // Whether it stands, which is a byte with another flag since 1.21.2.
-    w.u8(0)
+    w.bool(stands)
     var out = Output.new()
     let at = packet_names(client, State.Play, Bound.Serverbound).position(|n| n == "position") else panic("{client}: no position")
     _ = t.serverbound(i32.wrap(at), w.into_bytes(), mut out)
@@ -199,6 +201,32 @@ fn walks(t: mut Translator, client: i32, x: f64, y: f64) -> List<(String, i32)> 
         all.push((name, id))
     }
     return all
+}
+
+// The server puts the player at the height `y`. Gives the names of what the client gets, and the height it is told.
+fn put(t: mut Translator, client: i32, y: f64) -> (List<String>, f64) ! Error {
+    var w = Writer.new()
+    w.varint(7)
+    for n in [8.5, y, -2.5, 0.0, 0.0, 0.0] { w.f64(n) }
+    for _ in 0..2 { w.f32(0.0f32) }
+    w.i32(0)
+    let at = packet_names(FIRST, State.Play, Bound.Clientbound).position(|n| n == "position") else panic("no position")
+    var out = Output.new()
+    _ = t.clientbound(i32.wrap(at), w.into_bytes(), mut out)
+    for p in out.problems { panic("{client}: {p.step}: {p.message}") }
+    let names = packet_names(client, State.Play, Bound.Clientbound)
+    var all = List<String>()
+    var up = 0.0
+    for p in out.to_client {
+        all.push("{names[usize.wrap(p.id)]}")
+        if names[usize.wrap(p.id)] != "position" { continue }
+        var r = Reader.new(out.body(p).copy())
+        // Since 1.21.2 the number of the teleport is first.
+        if client >= 768 { _ = try r.varint() }
+        _ = try r.f64()
+        up = try r.f64()
+    }
+    return (all, up)
 }
 
 @test
@@ -240,9 +268,24 @@ fn a_happy_ghast_has_a_back_to_stand_on_on_every_older_client() ! Error {
             hits.push(try r.varint())
         }
         assert(out.problems.is_empty() and hits == [GHAST], "{client}: {hits}, {out.to_server.map(|p| "{theirs[usize.wrap(p.id)]} {out.body(p)}")}, of {came}, {out.problems.map(|p| "{p.message}")}")
-        // It goes along, and it goes when the player is below.
+        // It goes along, and it goes when the player is below the ghast, or stands on something lower than its back.
         assert(told(mut t, client, "sync_entity_position", height(63.9)).len() >= came.len() / (if client == 47 { 1usize } else { 2usize }) + 1usize, "{client}")
-        let gone = try walks(mut t, client, 9.5, 67.0)
+        assert((try walks(mut t, client, 9.5, 64.0)).is_empty(), "{client}")
+        let gone = try walks(mut t, client, 9.5, 63.8)
         assert(gone.len() >= 1usize and gone.all(|p| p.0 == "entity_destroy" or p.0 == "destroy_entity"), "{client}: {gone}")
+        // The server puts the player on it, as when they get off. It is there before they are, and they come a bit above it, where 1.8's boats begin in steps of 1/32.
+        let (first, top) = try put(mut t, client, 67.9)
+        let from = first.position(|n| n == "position") ?? 0usize
+        assert(first.filter(|n| n.starts_with("spawn_entity")).len() == came.len() and from >= came.len(), "{client}: {first}")
+        for i in from..first.len() { assert(not first[i].starts_with("spawn_entity"), "{client}: {first}") }
+        assert((top - if client == 47 { 68.0125 } else { 68.0 }).abs() < 0.0001, "{client}: {top}")
+        assert((try moves(mut t, client, 9.5, 67.9, true)).is_empty(), "{client}")
+        let landed = try moves(mut t, client, 9.5, 67.0, true)
+        assert(landed.len() >= 1usize and landed.all(|p| p.0 == "entity_destroy" or p.0 == "destroy_entity"), "{client}: {landed}")
+        // Anywhere else they come where the server says. The back is there again above it, stays while they are in the ghast, and goes below it.
+        for (goal, more) in [(68.5, true), (67.0, false), (60.0, true)] {
+            let (names, y) = try put(mut t, client, goal)
+            assert(y == goal and names.any(|n| n.starts_with("spawn_entity") or n == "entity_destroy" or n == "destroy_entity") == more, "{client}, {goal}: {y}, {names}")
+        }
     }
 }

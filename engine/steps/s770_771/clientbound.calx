@@ -205,13 +205,19 @@ pub struct Put {}
 
 impl Handler<Store> for Put {
     fn run(ctx: mut Ctx<Store>) ! Error {
-        ctx.pass()
-        _ = try ctx.r.varint()
-        let at = (try ctx.r.f64(), try ctx.r.f64(), try ctx.r.f64())
+        let number = try ctx.r.varint()
+        var at = (try ctx.r.f64(), try ctx.r.f64(), try ctx.r.f64())
         // Its motion and its angles.
-        _ = try ctx.r.bytes(32usize)
+        let rest = try ctx.r.bytes(32usize)
+        let flags = try ctx.r.i32()
         // Which of the three are added to where they were.
-        if (try ctx.r.i32()) & 7 == 0 { backs.stands(mut ctx, at) }
+        if flags & 7 == 0 { at = backs.put_at(mut ctx, at) }
+        var w = Writer.new()
+        w.varint(number)
+        for v in [at.0, at.1, at.2] { w.f64(v) }
+        w.raw(rest)
+        w.i32(flags)
+        ctx.to_client("position", w)
     }
 }
 
