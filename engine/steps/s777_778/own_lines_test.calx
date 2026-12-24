@@ -74,8 +74,8 @@ fn a_disc_an_older_game_lacks_says_what_is_on_it() ! Error {
     let (plain, _, _) = try shown(578, stack(PIGSTEP, false))
     assert(plain == ["jukebox_song.minecraft.pigstep"], "{plain}")
     // 1.16 has the disc.
-    let (own, hidden, song) = try shown(735, stack(PIGSTEP, true))
-    assert(own == ["Mine"] and hidden.is_empty() and song.is_empty(), "{own}")
+    let (newer, hidden, song) = try shown(735, stack(PIGSTEP, true))
+    assert(newer == ["Mine"] and hidden.is_empty() and song.is_empty(), "{newer}")
 }
 
 @test
@@ -85,14 +85,14 @@ fn from_1_21_on_the_stack_says_itself_what_it_plays() ! Error {
         let (lines, hidden, song) = try shown(client, stack(BOUNCE, true))
         assert(lines == ["Mine"] and hidden.is_empty() and song == [3], "{client}: {lines} {hidden} {song}")
     }
-    let (_, _, own) = try shown(776, stack(BOUNCE, false))
-    assert(own.is_empty(), "{own}")
+    let (_, _, given) = try shown(776, stack(BOUNCE, false))
+    assert(given.is_empty(), "{given}")
 }
 
 @test
 fn a_banner_pattern_an_older_game_lacks_does_not_say_globe() ! Error {
     let (lines, hidden, _) = try shown(765, stack(FLOW, true))
     assert(lines == ["Mine"] and hidden == [0, 1, 53], "{lines} {hidden}")
-    let (_, own, _) = try shown(766, stack(FLOW, true))
-    assert(own.is_empty(), "{own}")
+    let (_, kept, _) = try shown(766, stack(FLOW, true))
+    assert(kept.is_empty(), "{kept}")
 }

@@ -81,7 +81,10 @@ fn say(patch: mut Patch, song: str, songs: List<String>, maps: Maps) ! Error {
 /// gave for it.
 pub fn show(patch: mut Patch, item: i32, song: str?, songs: List<String>, maps: Maps, client: i32) ! Error {
     if client >= SAYS_ITSELF {
-        if let its = song { return try say(mut patch, its, songs, maps) }
+        if let its = song {
+            try say(mut patch, its, songs, maps)
+            return
+        }
     }
     if song == none and not misleads(item, client) { return }
     let hidden = (try maps.component(HIDDEN_WITH)) else return
