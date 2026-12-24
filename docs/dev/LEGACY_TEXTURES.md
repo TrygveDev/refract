@@ -24,7 +24,7 @@ repository, the plugin file, a release, a CI cache or an artifact, screenshots w
 - **On 1.8 to 1.12.2 there is room for few.** 1.8.9 shows 60 of the 948 blocks it lacks that way and 1.12.2 52 of 863, those that
   players meet most in the wild: deepslate and its ores, blackstone, basalt, mud, sculk, nylium.
 - **From 1.9 on many of the others are drawn over their stand-ins** ([how](#displays-over-a-stand-in)): stairs, slabs, walls, fences and more, and before 1.14 whole blocks too. With
-  them 1.9.4 shows 783 of 933, 1.12.2 730 of 863 and 1.13.2 624 of 713. That is for what is near the player. Of what a game draws in code
+  them 1.9.4 shows 853 of 933, 1.12.2 784 of 863 and 1.13.2 648 of 713. That is for what is near the player. Of what a game draws in code
   only signs have their look. [BLOCK_LOOKS](../BLOCK_LOOKS.md) lists every block with the reason.
 - **1.8 has a setting of its own, off.** 1.8.7 to 1.8.9 crash when a player says yes to a server's pack and
   their game folder has no `server-resource-packs`. That is a fault in Mojang's code. So each player on 1.8 chooses, in the chat.
@@ -218,9 +218,9 @@ would put them on, and so do the two swords whose wear is full.
 | **Walls up to 1.12.2** have a post wherever something lies on them, because those games look for themselves. In 26.4 a straight wall has high sides there and no post | A wall with a high side wears the coat with a post on 1.9 to 1.12.2 |
 | **What the biome colors**, such as leaves, stems and petals, is gray in Mojang's files, and an item on display has no biome | Its picture is painted in one color, as for a look on a carrier the game doesn't color (`picked` in `coats.js`): the grass and the leaves of the plains, the litter of a forest. In a swamp or a jungle it is greener or paler than the grass beside it |
 | **Signs** are drawn by code up to 26.3 | 26.4 has models for them, in the same shape, so a sign of a newer wood has a coat of those over the sign it goes as. The game still writes the text, which lies in front of it |
-| **What else the game draws by code**: copper chests, golem statues, a piglin's head, a decorated pot, the bell in its frame | Mojang's files have the pictures for those and no model. `tools/textures/code.js` puts one together of boxes for each, as large and in the place the game's own classes have them (26.4.1 jar), with a chest's two halves and a statue's four poses. `withShapes` gives the newest game's jar with these in it, so that everything else treats them as any other model, and with a chest and a skull of the old kind, to tell whether the coat hides those. On 1.9 to 1.13.2 for now |
+| **What else the game draws by code**: copper chests, golem statues, a piglin's head, a decorated pot, the bell in its frame, the book on a lectern, and shulker boxes where the game has none | Mojang's files have the pictures for those and no model. `tools/textures/code.js` puts one together of boxes for each, as large and in the place the game's own classes have them (26.4.1 jar), with a chest's two halves and a statue's four poses. `withShapes` gives the newest game's jar with these in it, so that everything else treats them as any other model, and with a chest and a skull of the old kind, to tell whether the coat hides those. On 1.9 to 1.13.2 for now. A lectern has its book up to 1.12.2. On 1.13 it goes on states, and one with a book would take four more, which are those of copper grates |
 | **A chest opens its lid** when somebody looks into it, and the old one under the coat would open its lid through the coat | A chest under a coat is told that nobody looks into it (`BlockAction` in `clientbound.calx`), so its lid stays shut |
-| **These games turn a box around one axis only, by steps of 22.5 degrees** | A statue's arms and legs are up to 9 degrees off, and a piglin's head on the ground that isn't turned by a whole quarter has its ears straight. A pot shows plain sides, whatever sherds it is made of: the state doesn't say |
+| **These games turn a box around one axis only, by steps of 22.5 degrees** | A statue's arms and legs are up to 9 degrees off. A piglin's head on the ground that isn't turned by a whole quarter has ears that lean two ways, so there the armor stand turns the whole head (`spun` in `code.js`). A pot shows plain sides, whatever sherds it is made of: the state doesn't say |
 
 #### Something else under a coat
 
@@ -236,6 +236,8 @@ stand-in's place as long as the coat is there, and the stand-in again when the c
   dark as coal for the strip a campfire leaves open (*seen* as sky in 1.13.2 before it had, run 51583287864).
 - **One of the client's own that the coat hides**, if no empty one fits: a block may have it as well as any stand-in.
 - **Water**, where that is the stand-in already: seagrass and kelp stand in it, as in their own game.
+- **A vine that hangs on nothing**, up to 1.12.2, for weeping, twisting and cave vines: it draws nothing in the open, and can be climbed. Under a ceiling the game adds a tuft of green at the top. 1.13 can't aim at one, so
+  there only cave vines show as themselves.
 - **An empty pot**, up to 1.12.2, under a potted plant. What is in a pot isn't in its state there: the game shows an empty one until it is told of a plant, and of one it doesn't have it is told nothing.
 
 The other way round, a spore blossom gets a line of its own up to 1.12.2 before any other block (`FIRST` in `wanted.js`). The light on a stand comes from above, and one sees its petals from below.
@@ -254,16 +256,17 @@ A coat is for the eye only. The sound, the crumbs of a broken block and the map'
 
 These games have no spare states, only spare *lines*. The client's code says which line of a blockstates file draws a state, and leaves out what it
 finds doesn't show. So a pack can't give one state a look of its own, and all states of a line have to lend themselves together. `facts/OldLooks.java`
-asks each client for its lines and `old.js` finds the spare ones by the same measure as above: 106 on 1.8.9, 102 on 1.12.2. Only 25 or 26 of them are
+asks each client for its lines and `old.js` finds the spare ones by the same measure as above: 106 on 1.8.9, 114 on 1.9 to 1.12.2. Fewer than 30 of them are
 full cubes:
 
 | Lines | The real block then goes as |
 |---|---|
 | Two slabs on each other: wood, cobblestone, brick, stone brick, nether brick, and purpur from 1.9 | The whole block, which looks the same |
+| Two of sandstone, red sandstone or quartz (1.9 and newer) | The whole block. It is softer than the slabs, and the engine makes up for that |
 | Stone with a silverfish in it | The stone |
 | The oak slab from before 1.3, which only a command gives | The oak slab. It sounds like stone, and shows as one that sounds like wood |
 | Mushroom blocks with pores or stem on all sides, and the numbers that mean nothing | A mushroom block that looks the same |
-| Plates with a signal, farmland that is a little wet, saplings about to grow, crops between two pictures (1.8), the age of a chorus flower (1.9 and newer) | The same without |
+| Plates with a signal, farmland that is a little wet, saplings about to grow, crops between two pictures, the age of a chorus flower (1.9 and newer) | The same without |
 | Daylight detectors with a signal | One without. Only the straw bed lies as low |
 
 They are full. What is free on 1.8 to 1.12.2 is 22 lines of a daylight detector, one of a plate or three of farmland, and nothing newer that
@@ -272,9 +275,13 @@ isn't a whole block: stairs, slabs, walls, fences, candles, chains, pots, what g
 would bump into air. So on 1.9 to 1.13.2 the rest [lie over their stand-in](#displays-over-a-stand-in). 1.8 can't pick a model by an item's wear, and
 its armor stands wear only what the game itself has.
 
-Because there are so few, three rules are other than on 1.13 and newer:
+Because there are so few, some rules are other than on 1.13 and newer:
 
-- **The wild goes first.** What only a village or a trial chamber has waits for what the world itself is made of (`wanted.js`).
+- **On 1.8 the wild goes first.** What only a village or a trial chamber has waits for what the world itself is made of (`wanted.js`).
+- **On 1.9 to 1.12.2 what looks most unlike its stand-in goes first.** An armor stand shows any block near the player. Only a spare line does from afar, where one sees no more of a block than its color: a red poplar was a green tree
+  from across a field, and turned red as one walked up to it. So after what the ground is made of comes what is farthest from its stand-in in color (`far.js`). What grows counts twice as much as what houses are built of,
+  and that more than twice as much as the rest. What lies in stone comes last, as nobody sees it from afar (`fromAfar`).
+- **Leaves may go as a whole block there.** Next to no line is left for one that can be seen through. The holes at the edge of such a tree are black and not sky, as in those games' own leaves with the graphics set to fast.
 - **Stone that lies on its side stands up.** Basalt, deepslate and their like take one line and not three. They are the same on every side but
   two, and hardly anyone lays them down. A trunk keeps all three or gets none, because its rings would be on the wrong side.
 - **What has a stand-in of its own kind waits**: a jungle button that shows as another button, a flower that shows as a flower. So does what fits badly.
@@ -716,6 +723,9 @@ What was looked at:
 | **Newer blocks while they change**, every picture the game drew, in Mojang's own 1.9.4, 1.12.2 and 1.13.2 (scene `stands-in-motion.json`, run 51567758647, and the same on `main` before it, run 51567763469, all read) | Four crafters, four chiseled bookshelves and four copper doors, changed three times each. Before, nearly every change had one or two pictures with the old look and the new one beside each other, the new one turned the wrong way. Now each changes in one picture, but for a side that shows only after the change: the edge of one door and the side of one bookshelf, for one picture |
 | **The stands from all sides, under a roof and for a spectator**, every picture the game drew, in Mojang's own 1.9.4, 1.12.2, 1.13.2, 1.15.2, 1.16.5 and 1.19.3 beside 26.4.1 (scene `stands-in-motion.json`, run 51573282376), and 1.14.4, 1.15.2, 1.16.5 and 1.19.3 again after the spectator's holes were mended (run 51574275616, all read) | Sides that show only after a change are right from the first picture. The strip of stand-ins at the lower edge is gone from a wall. A ceiling still has one at its edges. A spectator sees the newer blocks up to 1.16.5, with nothing of the stands, but for a trace of 1.6 % on 1.9.4 to 1.13.2, and the stand-ins on 1.19.3. In the first run 1.15.2 and 1.16.5 had holes in the shape of armor stands there. Up to 1.12.2 a block under a roof one block above it is brighter for one picture when it appears |
 | **What is smaller than its stand-in**, in Mojang's own 1.9.4, 1.11.2, 1.12.2 and 1.13.2 beside 26.4.1 (scene `smaller-than-the-stand-in.json`, runs 51583287864 and 51604575980, all pictures of each read) | Newer flowers and saplings, lecterns, candles, campfires, amethyst, eggs, dripleaves, crops, buttons, corals, a spore blossom, sculk veins and glow lichen are themselves, with nothing of a stand-in beside them. A lectern shows no book, and a bell was a block of gold. In the first run the veins had a flat lid up to 1.12.2, and on 1.13.2 the sky showed at the edges of a campfire. Neither did in the second, but for a thin dark strip at a campfire's lower edge on 1.13.2. A flower more than 16 blocks away is its stand-in |
+| **What the newest game draws by code**, in Mojang's own 1.9.4, 1.12.2 and 1.13.2 beside 26.4.1 (scene `drawn-by-code.json`, runs 51605528598 and 51609905620, all pictures of each read) | Golem statues in their four poses, copper chests alone, in twos and from above, piglin heads in their sixteen turns and on walls, pots and bells are themselves near by, also when one is aimed at, opened or dug and for a spectator. A chest's lid stays shut. At 28 blocks statues and heads are their stand-ins. In the first run a chorus plant showed under two of the sitting statues on 1.13.2, the gray of a skull through the heads on walls, and heads turned halfway had flat ears. None of it did in the second |
+| **Newer blocks from afar**, in the same games beside 26.4.1 (scene `seen-from-afar.json`, run 51609901277, all fourteen pictures of each read) | Trees of red, orange, yellow, cherry, pale oak, azalea and mangrove leaves have their colors at 40 and at 55 blocks and for a spectator, and look right from below them. On 1.12.2 cherry and pale oak have black holes where there should be sky. Walls of sixteen newer blocks are right at 16 blocks. At 40 six or seven of them are stand-ins of nearly the same color up to 1.12.2, and all are themselves on 1.13.2. Weeping, twisting and cave vines are themselves near by up to 1.12.2, with a tuft of green at the ceiling, and green vines at 25 blocks. Shulker boxes are themselves on all three from every side, and open |
+| **What that costs a server** (six bots in a town, 1.9.4, 1.12.2 and 1.13.2, two rounds of three minutes with and without what lies under coats, run 51607403493) | No difference: 1.96 ms of a tick for all of Refract with it and 2.02 without, 13.0 and 13.8 µs a call, the longest 1.9 and 1.4 ms |
 | **What armor stands cost 1.9 to 1.13.2** (scene `coats-cost.json`, the same floor, drawn by the processor; run 51243303886) | With 509 stands 1.9.4 went from 26 to 13 to 16 pictures a second, 1.12.2 from 41 to 24 and 1.13.2 from 36 to 19, so 16 to 38 ms of each picture, and back when they were gone. So the limit of 512 is theirs too |
 | **How long a call of the plugin takes** that hands them out (bots on 1.14.4 to 1.20.4, `/profile plugins`) | Up to 20.3 ms on GitHub's machines while each went through all the steps, 170 packets in one call (run 51237152831), and Calcite ends a connection at 20. Since then the steps see one of each kind (`engine/alike.calx`) |
 | **The same on 0.2.0's packs**, to see that the test finds a miss (run 51071200542) | It names three of four places of leaf litter and both ages of a torchflower crop on 1.19.2, and the spore blossom on 1.16.5. The same places in 26.4.1 all land, so the test points right |

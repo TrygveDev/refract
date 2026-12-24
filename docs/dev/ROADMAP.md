@@ -22,8 +22,8 @@ Take an entry out in the pull request that fixes it, and add what you find. What
 
 - **1.8 shows 105 of the 948 newer blocks as themselves**: 60 on states to spare, and 45 such as banners and heads by the data beside them. None of those states is left that anything newer could use ([why](LEGACY_TEXTURES.md#18-to-1122)), and it can't pick a
   model by how worn an item is, so nothing can lie over the stand-ins either. *Measured.* Which blocks, and why not the others, is in [BLOCK_LOOKS](../BLOCK_LOOKS.md).
-- **From 1.9 on [displays](LEGACY_TEXTURES.md#displays-over-a-stand-in) show the blocks no state is left for**, up to 1.19.3 armor stands. With them 1.9.4 shows 783 of 933 newer blocks as
-  themselves, 1.12.2 730 of 863, 1.13.2 624 of 713, 1.14.4 530 of 635, 1.16.5 461 of 548, 1.18.2 355 of 413 and 1.21.1 229 of 251. They are there for the nearest blocks up to 32 blocks away,
+- **From 1.9 on [displays](LEGACY_TEXTURES.md#displays-over-a-stand-in) show the blocks no state is left for**, up to 1.19.3 armor stands. With them 1.9.4 shows 853 of 933 newer blocks as
+  themselves, 1.12.2 784 of 863, 1.13.2 648 of 713, 1.14.4 530 of 635, 1.16.5 461 of 548, 1.18.2 355 of 413 and 1.21.1 229 of 251. They are there for the nearest blocks up to 32 blocks away,
   1,024 at most and 512 stands. Farther off, or in a city of newer stairs, a player sees the stand-ins. *Seen* in Mojang's own game. What still goes
   as something else is what the game draws by code (from 1.14 on: copper chests, golem statues) and what is smaller than its stand-in: chains and hanging signs on 1.19.2 and older, and from 1.14 on candles, bells and lecterns.
   On 1.9 to 1.13.2 those last ones [have something else under them](LEGACY_TEXTURES.md#something-else-under-a-coat). *Measured.* Start for 1.14 and newer: `wearing` in `tools/textures/version.js`, and what the game is told after a dig.
@@ -73,13 +73,16 @@ packets. What is left:
 
 - **Digs of a stand-in take as long as the real block's**, since the client gets the server's speed for them
   (`engine/dig_speed.calx`). What is left of blocks that go too early or too slowly:
-  - A block the client breaks with one click and the server doesn't: a lantern, a candle or an amethyst cluster as a plant or a
-    torch. One click is enough, where 26.4.1 wants the button held, and the server is through on its own time. *Measured* with bots (`one-click`).
-    Until then a block that takes it more than 1.5 seconds is in sight again, and a player who holds the button digs it as on 26.4.1 (*seen* in Mojang's own
-    1.8.9, 1.12.2, 1.16.5, 1.19.2, 1.20.4 and 1.21.1, scene `button-held.json`). What
-    goes as something without any hardness, such as a lantern as a torch, flickers. To want the button held, the engine would have to
-    tell one click from a held button, which clicks again every six ticks once the block is back.
-    No speed helps against a hardness of 0, only another stand-in, which is why infested stone is plain stone from 1.13 to 1.16.5.
+  - A block that goes as something without any hardness, such as amethyst as a flower, stays until the button has been down as long as on 26.4.1. The client has no digging
+    speed at all meanwhile, and Refract draws the cracks (*seen* in Mojang's own 1.8.9, 1.12.2, 1.13.2, 1.14.4 and 1.16.5, scene `one-click.json`, also with 300 ms there and back;
+    *measured* with bots, `one-click`). What is left of it:
+    - The first click still takes it away for as long as a word to the server and back needs. The game does that before anybody hears of the click.
+    - What the server needs ten ticks or less for goes with the click: a candle, dripleaf, and amethyst with an iron pickaxe. To show it again would take about as long.
+    - In the air or under water a player digs five times slower, which only the server knows. The cracks are through too soon there, and stand still until the block goes.
+    - The arm swings once in 11 ticks instead of 6 during such a dig, up to 1.20.4. The game works both out of the same number.
+    - Any speed above 0 is too much for a hardness of 0, so another stand-in is the only other way. That is why infested stone is plain stone from 1.13 to 1.16.5.
+  - A stand-in that is only softer than the block is in sight again after 1.5 seconds, and a player who holds the button digs it as on 26.4.1 (*seen* in Mojang's own
+    1.8.9, 1.12.2, 1.16.5, 1.19.2, 1.20.4 and 1.21.1, scene `button-held.json`).
   - A block that takes the client four ticks or less by itself can be gone before the help is there. It comes back once. With the texture
     pack that is, on 1.19 to 1.19.4, what goes as a chorus flower or as cherry leaves: cherry and pale oak planks, pale oak wood, copper grates and
     trial spawners. `cost` in `tools/textures/match.js` could prefer a carrier that is slower than the block over one that is faster.

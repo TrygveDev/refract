@@ -689,7 +689,7 @@ impl Atlas {
                 if let at = nodes[0].value.names[back].position(|n| n == name) { fast[back][at] = -1 }
             }
         }
-        let digs = dig_speeds(client, server, nodes[top].value.names[play], nodes[top].value.names[back])
+        let digs = dig_speeds(client, server, nodes[top].value.names[play], nodes[top].value.names[back], nodes[0].value.names[back])
         if let d = digs {
             for id in d.watched() {
                 if id >= 0 { fast[play][usize.wrap(id)] = -1 }
@@ -1368,7 +1368,7 @@ impl Translator {
         if not self.later.is_empty() {
             return none
         }
-        if self.brush.waits(self.digger.now) { return none }
+        if self.brush.waits(self.digger.now) or self.digger.waits() { return none }
         // So can it be about a mob that waits, or take one that is ready along.
         if way == Bound.Clientbound and self.arrivals.waits() {
             return none
@@ -1417,7 +1417,7 @@ impl Translator {
             let told = if way == Bound.Serverbound { self.read_checksums(id, body) } else { body }
             self.enter(way, id, told, mut out)
             if way == Bound.Serverbound {
-                self.follow_digs(mut out)
+                self.follow_digs(id, mut out)
                 self.follow_picks(mut out)
                 self.follow_pours(out)
                 self.follow_halves(out)
@@ -1441,6 +1441,7 @@ impl Translator {
         _ = self.spare_packs(looked, mut out)
         self.keep_steady(way, heard, mut out)
         self.go_on_brushing(mut out)
+        self.go_on_digging(mut out)
         self.note_checksums(out)
     }
 
@@ -1569,23 +1570,51 @@ impl Translator {
 
     // Looks for digs among the packets that go to the server, and sends the client the speed they need
     // or its own again.
-    fn follow_digs(mut self, out: mut Output) {
+    // They come of the client's packet `id`.
+    fn follow_digs(mut self, id: i32, out: mut Output) {
         let routes = self.routes.copy()
         let digs = routes.value.dig_speeds else return
         if out.to_server.is_empty() or self.server_state(Bound.Serverbound) != State.Play {
             return
         }
+        // The client says one thing of its digs at a time. What comes before that, or of another packet, a step has said for it.
+        var last: usize? = none
+        if id == digs.sent {
+            for i in 0usize..out.to_server.len() { if out.to_server[i].id == digs.dig { last = some(i) } }
+        }
+        var taken = List<usize>()
         for i in 0usize..out.to_server.len() {
             let packet = out.to_server[i]
+            if packet.id == digs.punch {
+                let told = digs.swung(mut self.digger)
+                self.tell_digger(digs, told, mut out)
+            }
             if packet.id != digs.dig {
                 continue
             }
             var r = Reader.new(out.body(packet))
             // The server is the one to complain of a dig that can't be read.
-            let ok(told) = digs.follow(mut self.digger, mut r) else continue
-            self.send_all(told.after, mut out)
+            let ok(told) = digs.follow(mut self.digger, mut r, itself: some(i) == last) else continue
+            if told.taken { taken.push(i) }
+            self.tell_digger(digs, told.after, mut out)
             if let at = told.ask { out.digs.push(at) }
         }
+        while let i = taken.pop() { _ = out.to_server.remove(i) }
+        self.dig_on(digs, mut out)
+    }
+
+    // Sends the client what it is told of its digs. The end of a block goes the way of the server's, which can have another sound for it.
+    fn tell_digger(mut self, digs: DigSpeeds, packets: List<Sent>, out: mut Output) {
+        for p in packets {
+            if p.id == digs.event { self.enter(Bound.Clientbound, p.id, p.body.copy(), mut out) } else { self.send_all([p.copy()], mut out) }
+        }
+    }
+
+    // Goes on with a dig by the clock.
+    fn go_on_digging(mut self, out: mut Output) {
+        if not self.digger.waits() or self.server_state(Bound.Serverbound) != State.Play or self.server_state(Bound.Clientbound) != State.Play { return }
+        let routes = self.routes.copy()
+        let digs = routes.value.dig_speeds else return
         self.dig_on(digs, mut out)
     }
 
@@ -1595,7 +1624,7 @@ impl Translator {
         self.send_all(done, mut out)
         let next = digs.turn(mut self.digger)
         for body in next.digs { out.push(Bound.Serverbound, digs.dig, body) }
-        self.send_all(next.shown, mut out)
+        self.tell_digger(digs, next.shown, mut out)
     }
 
     // Looks for blocks the client has picked by itself among the packets that go to the server (`picks`).
@@ -2218,7 +2247,7 @@ impl Translator {
         if not told.taken {
             self.deliver_named(entry, id, r.into_bytes(), mut out)
         }
-        self.send_all(told.after, mut out)
+        self.tell_digger(digs, told.after, mut out)
         if let at = told.ask { out.digs.push(at) }
         if self.server_state(Bound.Serverbound) == State.Play { self.dig_on(digs, mut out) }
     }
