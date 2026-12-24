@@ -1,5 +1,5 @@
-/// A boat with a chest on a 26.4.1 server, for every client. One before 1.19 has only the boat, so its chest comes on a stand (`s758_759.chests`), but on 1.8,
-/// whose boats have one seat.
+/// A boat with a chest on a 26.4.1 server, for every client. One before 1.19 has only the boat, so its chest comes on a stand (`s758_759.chests`). On 1.8, whose
+/// boats have one seat, the stands get seats of their own (`s047_107.seats`).
 module steps.chest_boat_test
 
 import gen.packets.{packet_names}
@@ -10,8 +10,9 @@ import steps.all.{step_between}
 import wire.{Reader, Writer}
 
 const SERVER: i32 = 779
-/// `oak_chest_boat` in 26.4.1 (registry report).
+/// `oak_chest_boat` and `pig` in 26.4.1 (registry report).
 const BOAT: i32 = 93
+const PIG: i32 = 103
 
 fn id_of(protocol: i32, packet: str) -> i32 {
     let at = packet_names(protocol, State.Play, Bound.Clientbound).position(|n| n == packet) else panic("protocol {protocol} has no {packet}")
@@ -58,8 +59,11 @@ fn everybody_sees_the_chest_of_a_boat() ! Error {
         let spawned = shown.filter(|p| p.0.starts_with("spawn_entity")).len()
         let has_stands = client >= 107 and client < 759
         // The newest get the server's own packet, which isn't among these.
-        assert(if has_stands { spawned == 3 } else { spawned < 2 }, "{client}: {spawned}")
-        if not has_stands { continue }
+        assert(if client == 47 { spawned == 6 } else if has_stands { spawned == 3 } else { spawned < 2 }, "{client}: {spawned}")
+        if not has_stands {
+            if client == 47 { try on_seats(mut t, shown) }
+            continue
+        }
         assert(shown.any(|p| p.0 == "entity_equipment"), "{client}")
         // Two that the server knows nothing of, and behind a rider the one with the chest first.
         let alone = try riders(shown)
@@ -72,4 +76,40 @@ fn everybody_sees_the_chest_of_a_boat() ! Error {
         for (name, _) in try told(mut t, client, "entity_destroy", numbers([1, 7])) { if name.contains("destroy") { gone += 1 } }
         assert(gone > 0, "{client}")
     }
+}
+
+// Who sits on what after these packets, and which are there.
+fn follow(all: List<(String, List<u8>)>, on: mut Map<i32, i32>, there: mut Set<i32>) ! Error {
+    for (name, body) in all {
+        var r = Reader.new(body.copy())
+        if name.starts_with("spawn_entity") { there.insert(try r.varint()) }
+        if name == "entity_destroy" { for _ in 0usize..(try r.count(9usize)) { there.remove(try r.varint()) } }
+        if name == "attach_entity" {
+            let rider = try r.i32()
+            on.insert(rider, try r.i32())
+        }
+    }
+}
+
+// Each of a 1.8 game's boat, of the stand with the chest and of who rides has a seat, and no two the same.
+fn on_seats(t: mut Translator, shown: List<(String, List<u8>)>) ! Error {
+    let at = shown.position(|p| p.0 == "entity_equipment") else panic("no chest")
+    var worn = Reader.new(shown[at].1.copy())
+    let chest = try worn.varint()
+    var (on, there) = (Map<i32, i32>(), Set<i32>())
+    try follow(shown, mut on, mut there)
+    let (boat, seat) = (on.get(7)!, on.get(chest)!)
+    assert(chest < 0 and boat != seat and there.contains(boat) and there.contains(seat), "{boat} {seat}")
+    // A pig.
+    var spawn = Writer.new()
+    spawn.varint(9)
+    spawn.raw([2u8; 16])
+    spawn.varint(PIG)
+    spawn.raw([0u8; 29])
+    try follow(try told(mut t, 47, "spawn_entity", spawn), mut on, mut there)
+    try follow(try told(mut t, 47, "set_passengers", numbers([7, 1, 9])), mut on, mut there)
+    assert(there.contains(on.get(9)!) and on.get(9)! != seat and on.get(chest) == some(seat))
+    // Only the pig is left when the boat goes.
+    try follow(try told(mut t, 47, "entity_destroy", numbers([1, 7])), mut on, mut there)
+    assert(there.len() == 1 and there.contains(9), "{there.len()}")
 }

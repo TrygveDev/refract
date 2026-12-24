@@ -196,7 +196,7 @@ struct Interact {}
 impl Handler<Store> for Interact {
     fn run(ctx: mut Ctx<Store>) ! Error {
         var body = Writer.new()
-        let id = seats.under(try ctx.r.varint())
+        let id = seats.under(ctx.store, try ctx.r.varint())
         if seats.is_aboard(ctx.store, id) {
             swing(mut ctx)
             return

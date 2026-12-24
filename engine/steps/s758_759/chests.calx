@@ -10,16 +10,13 @@
 /// - **It turns** with the boat only if the client's player steers. For anyone else it is told each time the boat is.
 /// - **It is small**, so that the chest is no higher than the rim of the boat. It is three fifths as wide as the real one.
 ///
-/// 1.8 has one seat in a boat, and gets none.
+/// 1.8 has one seat in a boat. `s047_107.seats` gives each of them one.
 module steps.s758_759.chests
 
 import step.{Ctx}
 import steps.s758_759.store.{Chest, Store}
 import types.v119
 import wire.{Writer}
-
-/// The first game with two seats in a boat, 1.9.
-const TWO_SEATS: i32 = 107
 
 /// 1.18.2's entity type of an armor stand and its chest (registry report), its entity data that is used here, and the place of what is on a head.
 const ARMOR_STAND: i32 = 1
@@ -33,7 +30,6 @@ const HEAD: u8 = 5
 
 /// Puts a chest in the boat `boat`, which came into the world at `at` just now.
 pub fn load(ctx: mut Ctx<Store>, boat: i32, uuid: List<u8>, at: (f64, f64, f64), yaw: u8) {
-    if ctx.words.client < TWO_SEATS { return }
     let it = Chest { front: ctx.store.next, back: ctx.store.next + 1, yaw: yaw }
     ctx.store.next += 2
     for (n, id) in [it.front, it.back].enumerate() {
