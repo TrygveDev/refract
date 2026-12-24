@@ -499,7 +499,8 @@ the first. What stays as it was:
 - copper boots from 1.17 on, up to 1.19.4 with the pack and up to 1.21.8 without it, are iron boots, because the game lets who wears leather ones walk on powder snow, and the server doesn't
 - netherite armor on 1.8 is diamond armor, because that game counts the armor bar from the items, and leather would empty most of it. Later ones are told
 - a turtle shell up to 1.12.2 is its stand-in
-- up to 1.16.1 the game says "Dyed" below the name
+- up to 1.12.2 the game says "Dyed" below the name. 1.16.2 knows a bit that hides it. The games between say it only for a color that is an int and take any number for the dye, so a
+  hidden color goes to them as a long (`DYED_COLOR` in `engine/steps/s765_766/items.calx`)
 
 **Blocks.** A tool finds which block goes on which carrier (section 3).
 

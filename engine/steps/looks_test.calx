@@ -1682,6 +1682,9 @@ fn own_armor(client: i32) ! Error {
                 assert(client == 47 or client >= 763 or told == some(leather), "{client}: {item} has a look on {told ?? 0}")
                 assert(hex.contains(to_hex(dye.into_bytes())) and hex.contains(hex_text(name)), "{client}, {settings}: {item} is {hex}")
                 assert(client < 751 or hex.contains("{hex_text("HideFlags")}00000040"), "{client}: {item} says that it is dyed: {hex}")
+                // Up to 1.16.1 the game says so for a color that is an int (03). Up to 1.12.2 it dyes the leather with nothing else.
+                let number = if client < 393 { "03" } else { "04" }
+                assert(client >= 766 or hex.contains("{number}0005{hex_text("color")}"), "{client}: {item} is dyed with another number: {hex}")
                 let shown = try item_in(stack, client)
                 let kind = plain[usize.wrap(leather)]
                 assert(if client < 393 { shown / 16 == kind / 16 or shown - kind < 80 } else { shown == kind }, "{client}, {settings}: {item} is item {shown}")

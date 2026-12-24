@@ -137,6 +137,11 @@ fn convert(tag: mut Tag, to_old: bool) {
             let text = if to_old { item_name(name) } else { new_name(name) }
             _ = d.insert(String("Name"), Tag.String(text))
         }
+        // This one dyes leather only with an int (`ItemArmor.getColor`, 1.12.2 jar), and a color that isn't to be told of comes as a long
+        // (`steps.s765_766.items`).
+        if let color = (d.get(String("color")) ?? Tag.End).as_int() {
+            _ = d.insert(String("color"), Tag.Int(i32.wrap(color)))
+        }
         _ = tag.insert(String("display"), d)
     }
     if let block = tag.remove(String("BlockEntityTag")) {
