@@ -25,12 +25,12 @@ This page is about the newest code, on `main`. When the last release, 0.3.0, is 
 | 1.21.5 | 770 | ✅ | ✅ 1.21.5 | 🟩 98 % | 🟩 100 % | 🟩 92 % | 🟩 99 % | 🟩 97 % | 🟩 98 % | 🟩 95 % ▸ | A dialog the server opens is a question in the chat, with words to click |
 | 1.21.4 | 769 | ✅ | ✅ 1.21.4 | 🟩 98 % | 🟩 100 % | 🟩 92 % | 🟩 99 % | 🟩 96 % | 🟩 98 % | 🟩 95 % ▸ | |
 | 1.21.2 to 1.21.3 | 768 | ✅ | ✅ 1.21.3 | 🟩 98 % | 🟩 100 % | 🟩 92 % | 🟩 98 % | 🟩 96 % | 🟩 98 % | 🟩 95 % ▸ | In survival, a middle click on a newer block doesn't take it in hand |
-| 1.21 to 1.21.1 | 767 | ✅ | ✅ 1.21.1 | 🟩 98 % | 🟩 100 % | 🟩 90 % | 🟩 98 % | 🟩 96 % | 🟩 98 % | 🟩 95 % ▸ | The game doesn't show a spear being charged (1.9 to 1.21.1); a horse's copper or netherite armor looks like leather armor in the color of it (1.14 to 1.21.1); copper armor with a trim looks like leather armor dyed like copper with it, and like iron armor on the player themself (1.20 to 1.21.1) |
+| 1.21 to 1.21.1 | 767 | ✅ | ✅ 1.21.1 | 🟩 98 % | 🟩 100 % | 🟩 90 % | 🟩 98 % | 🟩 96 % | 🟩 98 % | 🟩 95 % ▸ | The game doesn't show a spear being charged (1.9 to 1.21.1); a horse's copper or netherite armor looks like leather armor in the color of it (1.14 to 1.21.1); copper armor with a trim looks like leather armor dyed like copper with it, and the player's own boots like iron ones (1.20 to 1.21.1) |
 | 1.20.5 to 1.20.6 | 766 | ✅ | ✅ 1.20.6 | 🟩 98 % | 🟩 100 % | 🟩 90 % | 🟩 98 % | 🟩 96 % | 🟩 98 % | 🟩 95 % ▸ | |
-| 1.20.3 to 1.20.4 | 765 | ✅ | ✅ 1.20.4 | 🟩 98 % | 🟩 100 % | 🟨 88 % | 🟩 98 % | 🟩 96 % | 🟩 97 % | 🟩 95 % ▸ | A restart that sends everyone on to another address (`restart-transfer-address`) tells them to join again instead; an item from a saved hotbar with an enchantment above level 255 has it at 255 (1.12 to 1.20.4); a few newer items stack higher or lower than they should; an armor trim newer than the game, such as Bolt, isn't on the armor (1.19.4 to 1.20.4) |
+| 1.20.3 to 1.20.4 | 765 | ✅ | ✅ 1.20.4 | 🟩 98 % | 🟩 100 % | 🟨 88 % | 🟩 98 % | 🟩 96 % | 🟩 97 % | 🟩 95 % ▸ | A restart that sends everyone on to another address (`restart-transfer-address`) tells them to join again instead; an item from a saved hotbar with an enchantment above level 255 has it at 255 (1.12 to 1.20.4); a few newer items stack higher or lower than they should |
 | 1.20.2 | 764 | ✅ | ✅ 1.20.2 | 🟩 97 % | 🟩 100 % | 🟨 87 % | 🟩 98 % | 🟩 96 % | 🟩 97 % | 🟩 95 % ▸ | Without the pack a crafter opens as a crafting table |
 | 1.20 to 1.20.1 | 763 | ✅ | ✅ 1.20.1 | 🟩 97 % | 🟩 100 % | 🟨 87 % | 🟩 98 % | 🟩 96 % | 🟩 97 % | 🟩 95 % ▸ | |
-| 1.19.4 | 762 | ✅ | ✅ 1.19.4 | 🟩 97 % | 🟩 100 % | 🟨 87 % | 🟩 98 % | 🟩 96 % | 🟩 97 % | 🟩 95 % ▸ | A sign shows nothing on its back, whatever is written there; copper armor looks like leather armor dyed like copper when worn; the player's own copper boots look like iron boots (1.17 to 1.19.4) |
+| 1.19.4 | 762 | ✅ | ✅ 1.19.4 | 🟩 97 % | 🟩 100 % | 🟨 87 % | 🟩 98 % | 🟩 96 % | 🟩 97 % | 🟩 95 % ▸ | A sign shows nothing on its back, whatever is written there; an armor trim newer than the game, such as Bolt, isn't on the armor (1.19.4); copper armor looks like leather armor dyed like copper when worn; the player's own copper boots look like iron boots (1.17 to 1.19.4) |
 | 1.19.3 | 761 | ✅ | ✅ 1.19.3 | 🟩 97 % | 🟩 100 % | 🟨 82 % | 🟩 98 % | 🟩 95 % | 🟩 97 % | 🟩 95 % ▸ | A shelf looks like an open trapdoor of its wood; what is on a shelf hovers before it and turns, as something dropped does; without the pack the smithing table opens as a hopper; a brush at work goes up and down like a tool and raises no dust, and others only hear it |
 | 1.19.1 to 1.19.2 | 760 | ✅ | ✅ 1.19.2 | 🟩 95 % | 🟩 100 % | 🟨 80 % | 🟩 98 % | 🟩 93 % | 🟩 97 % | 🟩 95 % ▸ | On a server in online mode nobody sees their chat until the owner sets `enforce-secure-profile=false`; a worn piglin head looks like a skeleton skull |
 | 1.19 | 759 | ✅ | ✅ 1.19 | 🟩 95 % | 🟩 100 % | 🟨 80 % | 🟩 98 % | 🟩 93 % | 🟩 97 % | 🟩 95 % ▸ | |
@@ -41,7 +41,7 @@ This page is about the newest code, on `main`. When the last release, 0.3.0, is 
 | 1.16.4 to 1.16.5 | 754 | ✅ | ✅ 1.16.5 | 🟩 93 % | 🟩 100 % | 🟧 69 % | 🟩 97 % | 🟨 88 % | 🟩 94 % | 🟩 95 % ▸ | Players see 256 of the world's 384 blocks of height; one click is enough to break candles, amethyst and other small blocks, which are gone when the server is through; with the pack the sky has no clouds, and without it they hang right above the sea; a spyglass zooms without showing its rim; a spyglass doesn't zoom for who has turned off "FOV Effects" in the game's options (1.16.2 to 1.16.5) |
 | 1.16.3 | 753 | ✅ | ✅ 1.16.3 | 🟩 93 % | 🟩 100 % | 🟧 69 % | 🟩 97 % | 🟨 88 % | 🟩 94 % | 🟩 95 % ▸ | |
 | 1.16.2 | 751 | ✅ | ✅ 1.16.2 | 🟩 93 % | 🟩 100 % | 🟧 69 % | 🟩 97 % | 🟨 88 % | 🟩 94 % | 🟩 95 % ▸ | |
-| 1.16.1 | 736 | ✅ | ✅ 1.16.1 | 🟩 92 % | 🟩 100 % | 🟧 69 % | 🟩 97 % | 🟨 87 % | 🟩 94 % | 🟩 95 % ▸ | |
+| 1.16.1 | 736 | ✅ | ✅ 1.16.1 | 🟩 92 % | 🟩 100 % | 🟧 69 % | 🟩 97 % | 🟨 87 % | 🟩 94 % | 🟩 95 % ▸ | A newer biome, or one of the server's data packs, has the music, the background noise and the colors of one the game knows |
 | 1.16 | 735 | ✅ | ✅ 1.16 | 🟩 92 % | 🟩 100 % | 🟧 69 % | 🟩 97 % | 🟨 87 % | 🟩 94 % | 🟩 95 % ▸ | |
 | 1.15.2 | 578 | ✅ | ✅ 1.15.2 | 🟩 92 % | 🟩 100 % | 🟧 66 % | 🟩 96 % | 🟨 83 % | 🟩 94 % | 🟩 95 % ▸ | Netherite armor looks like dark leather armor when worn |
 | 1.15.1 | 575 | ✅ | ✅ 1.15.1 | 🟩 92 % | 🟩 100 % | 🟧 66 % | 🟩 96 % | 🟨 83 % | 🟩 94 % | 🟩 95 % ▸ | |
@@ -54,7 +54,7 @@ This page is about the newest code, on `main`. When the last release, 0.3.0, is 
 | 1.13.2 | 404 | ✅ | ✅ 1.13.2 | 🟩 91 % | 🟩 99 % | 🟧 62 % | 🟩 96 % | 🟨 80 % | 🟩 92 % | 🟨 83 % ▸ | A horse's copper armor looks like iron armor, and its netherite armor like diamond armor; lanterns are among those small blocks; a lectern opens as its book, and without the pack looms, stonecutters, grindstones and cartography tables open as other windows; with the pack, a stack shows a wrong count for a moment when more is put on it (1.9 to 1.13.2); with the pack, a newer full block or food is an older one while the player holds it (1.9 to 1.13.2) |
 | 1.13.1 | 401 | ✅ | ✅ 1.13.1 | 🟩 91 % | 🟩 99 % | 🟧 62 % | 🟩 96 % | 🟨 80 % | 🟩 92 % | 🟨 83 % ▸ | |
 | 1.13 | 393 | ✅ | ✅ 1.13 | 🟩 91 % | 🟩 99 % | 🟧 62 % | 🟩 96 % | 🟨 79 % | 🟩 92 % | 🟨 83 % ▸ | |
-| 1.12.2 | 340 | ✅ | ✅ 1.12.2 | 🟨 84 % | 🟩 98 % | 🟧 57 % | 🟩 95 % | 🟧 72 % | 🟩 91 % | 🟨 83 % ▸ | A mooshroom is gone for the player who brushed it until they have been away; the game doesn't show a trident being aimed; copper and netherite armor say "Dyed" below their name |
+| 1.12.2 | 340 | ✅ | ✅ 1.12.2 | 🟨 84 % | 🟩 98 % | 🟧 57 % | 🟩 95 % | 🟧 72 % | 🟩 91 % | 🟨 83 % ▸ | The game doesn't show a trident being aimed; copper and netherite armor say "Dyed" below their name |
 | 1.12.1 | 338 | ✅ | ✅ 1.12.1 | 🟨 84 % | 🟩 98 % | 🟧 57 % | 🟩 95 % | 🟧 72 % | 🟩 91 % | 🟨 83 % ▸ | |
 | 1.12 | 335 | ✅ | ✅ 1.12 | 🟨 84 % | 🟩 98 % | 🟧 57 % | 🟩 95 % | 🟧 72 % | 🟩 91 % | 🟨 83 % ▸ | |
 | 1.11.1 to 1.11.2 | 316 | ✅ | ✅ 1.11.2 | 🟨 84 % | 🟩 98 % | 🟧 55 % | 🟩 95 % | 🟧 72 % | 🟩 91 % | 🟨 83 % ▸ | There is no recipe book |
@@ -104,13 +104,13 @@ has seen every one of them there. What was played is in the two columns behind t
 | In survival, a middle click on a newer block doesn't take it in hand | 1.8 to 1.21.3 | read in code |
 | The game doesn't show a spear being charged | 1.9 to 1.21.1 | read in code |
 | A horse's copper or netherite armor looks like leather armor in the color of it | 1.14 to 1.21.1 | measured |
-| Copper armor with a trim looks like leather armor dyed like copper with it, and like iron armor on the player themself | 1.20 to 1.21.1 | measured |
+| Copper armor with a trim looks like leather armor dyed like copper with it, and the player's own boots like iron ones | 1.20 to 1.21.1 | measured |
 | A restart that sends everyone on to another address (`restart-transfer-address`) tells them to join again instead | 1.8 to 1.20.4 | measured |
 | An item from a saved hotbar with an enchantment above level 255 has it at 255 | 1.12 to 1.20.4 | measured |
 | A few newer items stack higher or lower than they should | 1.8 to 1.20.4 | measured |
-| An armor trim newer than the game, such as Bolt, isn't on the armor | 1.19.4 to 1.20.4 | measured |
 | Without the pack a crafter opens as a crafting table | 1.8 to 1.20.2 | measured |
 | A sign shows nothing on its back, whatever is written there | 1.8 to 1.19.4 | its own game |
+| An armor trim newer than the game, such as Bolt, isn't on the armor | 1.19.4 | measured |
 | Copper armor looks like leather armor dyed like copper when worn | 1.8 to 1.19.4 | measured |
 | The player's own copper boots look like iron boots | 1.17 to 1.19.4 | measured |
 | A shelf looks like an open trapdoor of its wood | 1.8 to 1.19.3 | measured |
@@ -125,13 +125,13 @@ has seen every one of them there. What was played is in the two columns behind t
 | With the pack the sky has no clouds, and without it they hang right above the sea | 1.8 to 1.16.5 | measured |
 | A spyglass zooms without showing its rim | 1.8 to 1.16.5 | measured |
 | A spyglass doesn't zoom for who has turned off "FOV Effects" in the game's options | 1.16.2 to 1.16.5 | read in code |
+| A newer biome, or one of the server's data packs, has the music, the background noise and the colors of one the game knows | 1.8 to 1.16.1 | read in code |
 | Netherite armor looks like dark leather armor when worn | 1.8 to 1.15.2 | measured |
 | A horse's copper armor looks like iron armor, and its netherite armor like diamond armor | 1.8 to 1.13.2 | measured |
 | Lanterns are among those small blocks | 1.8 to 1.13.2 | measured |
 | A lectern opens as its book, and without the pack looms, stonecutters, grindstones and cartography tables open as other windows | 1.8 to 1.13.2 | measured |
 | With the pack, a stack shows a wrong count for a moment when more is put on it | 1.9 to 1.13.2 | measured |
 | With the pack, a newer full block or food is an older one while the player holds it | 1.9 to 1.13.2 | measured |
-| A mooshroom is gone for the player who brushed it until they have been away | 1.8 to 1.12.2 | measured |
 | The game doesn't show a trident being aimed | 1.8 to 1.12.2 | read in code |
 | Copper and netherite armor say "Dyed" below their name | 1.8 to 1.12.2 | read in code |
 | There is no recipe book | 1.8 to 1.11.2 | its own game |

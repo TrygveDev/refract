@@ -493,8 +493,19 @@ color as see-through black there. The pack has those anew, with the same pixels 
 The game colors some items by itself, such as leaves and spawn eggs, and draws others by code, such as
 shields. Where the stand-in is one of those, the item goes as another one, under its own name.
 
-What armor looks like on a player or a horse is another matter: the game goes by the item, so copper armor is iron armor as
-soon as the player puts it on. From 1.21.2 a stack can say it itself, in `equippable`, by the name of a file that lists a
+What armor looks like on a player or a horse is another matter. This is what each game goes by:
+
+| Game | On a player, a mob or an armor stand | On a horse |
+|---|---|---|
+| 1.8 to 1.13.2 | The item. The stack gives only leather a color | A number: iron, gold or diamond |
+| 1.14 to 1.19.4 | The item, as before | The item, and leather has a color |
+| 1.20 to 1.21.1 | The item, and over it the trim in the stack. A pack can add pictures of trims | The item, without trims |
+| 1.21.2 to 1.21.3 | The stack: `equippable` names a file in `models/equipment` | The same |
+| 1.21.4 and later | The stack: `equippable` names a file in `equipment` | The same |
+
+1.19.4 has trims too, but only with an experiment turned on. No game before 1.20.5 draws armor on a wolf.
+
+So up to 1.21.1 copper armor is iron armor as soon as the player puts it on. From 1.21.2 a stack can say it itself, in `equippable`, by the name of a file that lists a
 picture for each layer. The pack has the newest game's files for copper (up to 1.21.8) and for the horse's layer of
 netherite (up to 1.21.10), with only the layers the game knows, because it drops a file with one it doesn't. The stand-in
 says `minecraft:copper`, and that comes off again too. Whatever else a server gives that look by name gets it as well. The
@@ -503,12 +514,18 @@ game has a `minecraft:netherite` of its own, for armor, and that stays: the hors
 Up to 1.21.1 the look goes with the item and nothing in the stack changes it, except an armor trim, from 1.20 on. So there copper
 armor is iron armor with a trim, `refract:worn`, whose picture is the whole of the copper armor and hides the iron
 ([`trims.calx`](../../engine/textures/trims.calx)). The pattern isn't in the game's registry: 1.20.5 to 1.21.1 get it written out in
-the stack, and 1.20 to 1.20.4 in its NBT. It comes off again when a creative player sends the stack back. Three things stay iron:
+the stack, and 1.20 to 1.20.4 in its NBT. It comes off again when a creative player sends the stack back. A piece with a trim of its own has no room for another, so
+it goes as leather armor dyed like copper with that trim, as all copper armor does up to 1.19.4, and the pack has its picture on the leather too. Three things stay iron:
 
-- a piece with a trim of its own, because a stack has room for one. It keeps that one.
+- boots with a trim of their own on the player's feet, as leather ones walk on powder snow
 - a horse's armor, which has no trims
 - on 1.20 to 1.20.2, with a pack of the server's own that has trims too. The game has one list of their pictures
   (`atlases/armor_trims.json`), two packs in one have one, and that is the server's.
+
+**Bolt and Flow** came with 1.20.5. 1.20 to 1.20.4 aren't told of them, because they log an error for a pattern they don't know, in every frame. The pack has their pictures, and
+adds them to that list of the game's with the game's own colors for each material. The pattern is then written out in the stack too, as `refract:bolt` and `refract:flow`, so that
+nobody without the pack is sent to a picture that isn't there. Only the first step knows whether there is a pack, and only the last one which pattern it is, so the first leaves a
+note on every stack with a trim (`Refract|trim`). Without the pack the armor has no trim, as before.
 
 Others are easier, because `set_equipment` is for their picture alone. Wherever the pack doesn't show copper armor on them, or there is no pack, they wear leather armor dyed
 like copper ([`armor.calx`](../../engine/steps/s777_778/armor.calx)): it has the same shape, and only its straps stay brown. That is so on every version up to 1.19.4, for the
@@ -954,7 +971,13 @@ publishes up to 250 MiB. All recordings would be over the limit of 1.9 to 1.12.2
 **Making one** (`engine/textures/gathering.calx`, and `plugin/sounds.calx` for what it needs of Calcite). The first player who could use a pack has it made. Up to 1.20.2 it begins with the textures, out of [the pieces](#in-small-steps). Then come 40 to 1,050
 recordings, each a file of its own at `resources.download.minecraft.net`, two at a time at most, so one of the three turns is left for a pack somebody waits for. Each is checked against its SHA-1 and goes behind the ones before in the
 file, then the list of sounds, then the zip's own list. Calcite gives all calls of a plugin in one tick 10 ms together, and what a call over that did has not happened, so what is remembered
-says which answers are still to come, and one that stays away is asked for again. On our machine a pack is there 10 to 16 seconds after the player. With 8 at a time it was three, but then a slow server could lose more than three calls in a minute. It stays in `textures/sounds`, and the next start only checks and serves it.
+says which answers are still to come, and one that stays away is asked for again. On GitHub's machines a pack is there 4 (26.1.2) to 30 seconds (1.9.4) after the player (run 51581309596). With 8 at a time it was three, but then a slow server could lose more than three calls in a minute. It stays in `textures/sounds`, and the next start only checks and serves it.
+
+**After an update** of Refract with other sounds or textures, the server makes the packs anew as it starts, one after the other, for each version that had one. So players hear newer sounds at their first visit
+after it too. The old file's name says which version it was for, and it stays until the new one is served, so a server that is stopped in between goes on with it at the next start. A version somebody joins with in the meantime goes first.
+
+**Only the very first players of a version go without them**, for that one visit. A pack could be sent to them as soon as it is there, but a game loads all its resources again for that, behind its loading screen: three seconds and more
+in which the player can't see or move, in the middle of play, and with up to 13 MB to fetch before. The textures do that to those who come right after a server got Refract, since everything they see depends on it. For the sounds it isn't worth it.
 
 **On a server with a pack of its own**, a game up to 1.20.2 gets the sounds behind that and the textures. `joining.calx` says when the pack of those two is up (`Host.joined`), and `gathering.want_with` makes one more with the sounds
 in it: the server's files out of the pieces that are in the folder already, so the server's web server isn't asked again, then the textures, the recordings, and the lists of all three. Its name has a mark of the
@@ -967,6 +990,16 @@ and from 45 MB on none. The log says which don't. On the disk they take as much 
 
 **What a player is told.** Once the game says it has the pack, a sound the pack has goes out as `refract:block.deepslate.step` instead of its stand-in (`textures.sounds`, `types/sound.calx`), at
 once after the answer and never before. A no, a failed download or another plugin's pack in its place leaves everything as it was.
+
+**What it doesn't reach.** Steps, digging, and from 1.9 on placing are played by the player's own game, by the sound group of the block it shows them. So the player's own steps on deepslate sound like its stand-in, with the pack too, while
+everybody else's sound right. Three ways around it were looked at on 24 December 2026, *read in the code* of 1.14.4, 1.16.5, 1.20.1 and 26.3, and none works:
+
+- **The pack changes the group's sounds.** A group belongs to a block and not to a state, and real blocks have the same one. What makes the stand-in sound like deepslate does so with every stone.
+- **The server plays the right one too.** Then both are heard, as the game's own can't be taken away: a player's steps don't ask whether that player is silent (`LocalPlayer.playSound`).
+- **The server breaks the block, and not the game.** That sound would be right, but late by the way to the server and back, and the block would stay as long.
+
+What is left is the choice of the stand-in, and `tools/textures/match.js` takes one that sounds alike where it can. A look often needs a state that no real block uses, and there are few: up to 1.16.5 many newer blocks are note blocks to the game, and
+sound like wood, such as deepslate ores on 1.14.4.
 
 **Subtitles** (`engine/textures/subtitles.calx`). A sound's subtitle is the game's own if it has those words, or else a short English one of ours, since a game shows a key it doesn't know as it is.
 

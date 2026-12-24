@@ -8,6 +8,7 @@
 import crypto from 'node:crypto'
 import fs from 'node:fs'
 import path from 'node:path'
+import { pathToFileURL } from 'node:url'
 import { VERSIONS } from '../registries/collect.mjs'
 import { sameAs, soundsOf } from '../registries/same.mjs'
 import { CLIENTS } from './clients.js'
@@ -256,4 +257,4 @@ async function main (only) {
   }
 }
 
-if (process.argv[1] && import.meta.url === new URL(`file:///${path.resolve(process.argv[1]).replaceAll('\\', '/')}`).href) await main(process.argv[2])
+if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) await main(process.argv[2])

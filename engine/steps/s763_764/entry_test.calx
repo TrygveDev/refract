@@ -4,10 +4,12 @@
 module steps.s763_764.entry_test
 
 import gen.packets.{packet_names}
+import gen.versions.{protocols}
 import pipeline.{Atlas, Mode, Output, Routed, Translator}
 import settings.{Settings}
 import state.{Bound, State}
 import step.{Step, expect_complete}
+import steps.all.{step_between}
 import steps.s763_764.entry.{step}
 import wire.{from_hex, to_hex}
 
@@ -255,9 +257,9 @@ fn reconfiguring_and_chunk_batches_are_answered_for_the_client() {
     assert(start == ["s {sb(State.Play, "configuration_acknowledged")}:"], "{start}")
     var p = translator(State.Play)
     assert(down(mut p, State.Play, "chunk_batch_start", String("")).len() == 0usize)
-    // Captured: a batch of 9 chunks. The answer asks for 64 chunks a tick (64.0f).
+    // Captured: a batch of 9 chunks. The step's own ping goes behind it (`pace`), and the answer asks for 64 chunks a tick (64.0f).
     let done = down(mut p, State.Play, "chunk_batch_finished", String("09"))
-    assert(done == ["s {sb(State.Play, "chunk_batch_received")}:42800000"], "{done}")
+    assert(done == ["c {cb("ping")}:52470001", "s {sb(State.Play, "chunk_batch_received")}:42800000"], "{done}")
     assert(down(mut p, State.Play, "ping_response", String("0000000000000001")).len() == 0usize)
 }
 
@@ -369,4 +371,65 @@ fn what_the_client_sends_takes_the_1_20_2_form() {
     var l = translator(State.Login)
     let start = up(mut l, State.Login, "login_start", String("0550726f626500"))
     assert(start == ["s {sb(State.Login, "login_start")}:0550726f62653f0ca0c89f163b8792fbb626b9a1bb99"], "{start}")
+}
+
+// A client of protocol `client` on a 1.20.2 server.
+fn older(client: i32) -> Translator {
+    var atlas = Atlas.new(protocols().filter(|p| p >= client and p <= 764), packet_names, step_between)
+    var t = match Translator.new(mut atlas, client, 764, Mode.Strict) {
+        ok(made) => made,
+        err(e) => panic(e.message),
+    }
+    t.set_state(State.Play)
+    return t
+}
+
+// What a client of protocol `client` and the server get, by name and with the body.
+fn heard(t: mut Translator, client: i32, bound: Bound, name: str, body: List<u8>) -> List<String> {
+    var out = Output.new()
+    let from = if bound == Bound.Clientbound { 764 } else { client }
+    let id = id_of(from, State.Play, bound, name)
+    let routed = if bound == Bound.Clientbound { t.clientbound(id, body, mut out) } else { t.serverbound(id, body, mut out) }
+    if let Routed.Forward(_) = routed { return [String(name)] }
+    for p in out.problems { panic("{name}: {p.message}") }
+    var all: List<String> = []
+    for p in out.to_client { all.push("{packet_names(client, State.Play, Bound.Clientbound)[usize.wrap(p.id)]} {to_hex(out.body(p))}") }
+    for p in out.to_server { all.push("{packet_names(764, State.Play, Bound.Serverbound)[usize.wrap(p.id)]} {to_hex(out.body(p))}") }
+    return all
+}
+
+const RECEIVED: str = "chunk_batch_received 42800000"
+
+// The step's `n`th ping as the client gets it. Up to 1.16.5 that is a `transaction` (`s754_755`).
+fn asked(client: i32, n: i32) -> String { return if client >= 755 { "ping 5247000{n}" } else { "transaction 00000{n}00" } }
+
+@test
+fn the_server_hears_of_a_batch_once_there_is_room() {
+    for client in [47, 340, 754, 755, 763] {
+        var t = older(client)
+        t.clock(100)
+        // 128 chunks may be on their way: the first 100 are taken at once.
+        let first = heard(mut t, client, Bound.Clientbound, "chunk_batch_finished", [100u8])
+        assert(first == [asked(client, 1), String(RECEIVED)], "{client}: {first}")
+        let second = heard(mut t, client, Bound.Clientbound, "chunk_batch_finished", [100u8])
+        assert(second == [asked(client, 2)], "{client}: {second}")
+        t.clock(102)
+        // They are there, so there is room for 100 more than before.
+        let answer = if client >= 755 { heard(mut t, client, Bound.Serverbound, "pong", from_hex("52470001")) } else { heard(mut t, client, Bound.Serverbound, "transaction", from_hex("00000101")) }
+        assert(answer == [RECEIVED], "{client}: {answer}")
+        for _ in 0..2 { _ = heard(mut t, client, Bound.Clientbound, "chunk_batch_finished", [100u8]) }
+        // Nobody answers, and three seconds later the chunks go on by themselves.
+        t.clock(161)
+        assert(heard(mut t, client, Bound.Clientbound, "update_time", [0u8; 16]).len() == 1usize)
+        t.clock(162)
+        let time = heard(mut t, client, Bound.Clientbound, "update_time", [0u8; 16])
+        assert(time.len() == 2usize and time[1] == RECEIVED, "{client}: {time}")
+    }
+}
+
+@test
+fn an_answer_to_somebody_elses_ping_goes_on() {
+    var t = older(763)
+    let went = heard(mut t, 763, Bound.Serverbound, "pong", from_hex("00000001"))
+    assert(went == ["pong 00000001"], "{went}")
 }

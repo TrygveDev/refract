@@ -191,7 +191,7 @@ node tests/harness/bin/made.js --github               # what hangs on something 
 node tests/harness/bin/made.js --github docs/ITEMS.md engine/gen/loudness.calx    # those files, by whatever makes them
 ```
 
-It waits for the run and puts the files in place, staged, as if they had been made here. `merge-main.js` then commits the merge, and `made.js` leaves the commit to you. Commit your change before `made.js`, since GitHub makes them from that. Stop it whenever you like: the same command goes on with the run there is, for a day. When a program fails it says why, and puts in place what the others made. Mend it and run the same again: it only makes what is left, and what hangs on something you have changed since. You can go on working while it waits. A made file you have changed meanwhile stays as you have it, and it names that one.
+It waits for the run and puts the files in place, staged, as if they had been made here. `merge-main.js` then commits the merge, and `made.js` leaves the commit to you. Commit your change before `made.js`, since GitHub makes them from that. Stop it whenever you like: the same command goes on with the run there is, for a day. When a program fails, or ends well without having written any of its files, it says so, and puts in place what the others made. Mend it and run the same again: it only makes what is left, and what hangs on something you have changed since. You can go on working while it waits. A made file you have changed meanwhile stays as you have it, and it names that one.
 Without `--github` both do it here. `made.js` names no page that is measured by itself, as nearly every change could reach those: `check.js` says when one is out of date.
 
 What goes there is a commit with what is in the index, on a branch `made/…` that is gone again as soon as the run has begun. [`made.yml`](../../.github/workflows/made.yml) runs the programs on a machine that fetches the games from Mojang and is gone afterwards. What comes back are only the files that `lib/made.js` knows, which are in the repository anyway: another one fails the run there, and isn't taken here. GitHub keeps them for a day.
@@ -1621,6 +1621,8 @@ gh workflow run real-client.yml --ref <branch> -f versions=none -f bots="evening
 gh workflow run real-client.yml --ref <branch> -f versions=none -f bots="evening-pair.js --town --settings-before newer_textures_displays=0"    # what an option costs
 ```
 
+It takes `--at-once` and `--only` as `evening.js` does, and then says when the first player, half of them and the last were in.
+
 | Option | What it is for |
 |---|---|
 | `--perf 60` | Looks for so many seconds at what the server spends its time on, with Linux's `perf`: `perf.txt` in the run's file has the share of every function. |
@@ -1694,6 +1696,32 @@ Refract's. With 100 this machine is too small for the server and its players tog
 
 With 100, 19 bots on 1.21.1 and 1.21.8 left by themselves and came back, 22 times in all: mineflayer gives up when a chunk near it takes over ten seconds. From 1.20.2 on a game says how many chunks it can take in a tick, by how
 long the last ones took it, and mineflayer does the same. That their own machine was too busy to take them faster is what this suggests, and not measured.
+
+### Chunks on a slow line
+
+Up to 1.20.1 a game doesn't say how fast it can take chunks, so Refract finds out ([how](../steps/notes/s763_764.md)). `chunk-times.js` says what that does: a player joins and is then put 5,000 blocks away, with 10 chunks
+of land around them, and the server says a line every tenth of a second. It tells when the 25th chunk, half of them and the last arrive, and how long a line of the server waited at most. The builds take turns on the same
+server program, and a line of `100/10` is 100 ms late each way and carries 10 Mbit/s to the game.
+
+```sh
+gh workflow run real-client.yml --ref <branch> -f versions=none -f control=false -f bots="chunk-times.js --builds <run>,build/plugin/refract.calcite;chunk-times.js --builds build/plugin/refract.calcite --answers never"
+gh workflow run real-client.yml --ref <branch> -f versions=1.8.9,1.20.1 -f control=false -f scenario=tests/harness/scenes/chunks-line.json -f latency=100/10     # the same in Mojang's own game
+```
+
+`--answers` is for a game that answers two seconds late, only at first or never: all chunks have to come then too.
+
+*Measured* on 24 December 2026, with builds from before and after [#609](https://github.com/TrygveDev/refract/pull/609). The first two columns are how long a line of the server waited at most, in Mojang's own games (runs 51577018358 and
+51577548578). The last is when the last of 473 chunks was there after the player was put far away, for a bot that answers (run 51577894146, two rounds, the mean).
+
+| Game | Waited after a far teleport, there and back, on `100/10` | Waited at the join | All chunks on `100/10` | All chunks without latency |
+|---|---|---|---|---|
+| 1.8.9 | 1.7 and 2.0 s, now 0.46 and 0.31 | 2.5 s, now 1.6 | 3.3 s, now 3.6 | 0.51 s, now 0.51 |
+| 1.12.2 | 1.7 and 1.6 s, now 0.61 and 0.38 | 2.2 s, now 1.9 | 3.0 s, now 3.2 | 0.48 s, now 0.46 |
+| 1.16.5 | 2.0 and 1.8 s, now 0.61 and 0.44 | 1.9 s, now 1.9 | 3.1 s, now 3.3 | 0.47 s, now 0.46 |
+| 1.20.1 | 1.9 and 1.8 s, now 0.71 and 0.49 | 2.1 s, now 1.8 | 3.1 s, now 3.2 | 0.45 s, now 0.47 |
+
+- **At the join little is gained**: the first 128 chunks go at once, before anything is known of the line, and the game itself is busy with loading.
+- **Many at once** are in as soon as before: with 20 the last was in after 4.5 s and now 4.6, with 50 after 11.6 and now 11.1 (`evening-pair.js --at-once`, run 51577544273, each build twice).
 
 ## The meaning of every field
 

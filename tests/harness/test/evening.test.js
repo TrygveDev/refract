@@ -6,7 +6,7 @@ import test from 'node:test'
 import { glide, lookVector } from '../lib/evening/glide.js'
 import { fly, open, roam } from '../lib/evening/land.js'
 import { homeOf, numbers } from '../lib/evening/player.js'
-import { averages, orderOf } from '../lib/evening/pair.js'
+import { averages, joinsOf, orderOf } from '../lib/evening/pair.js'
 import { growing, readMspt, readProfile, readThreads, readTicks, summarize, told } from '../lib/evening/summary.js'
 import { recordIn } from '../lib/evening/weigh.js'
 
@@ -121,6 +121,11 @@ test('two builds play in turn, so that a machine that slows down does so for bot
   const evening = (name, whole, refract, perCall) => ({ name, summary: { ticks: { whole: { mean: whole }, refract: { mean: refract } }, refract: { perCall } } })
   const both = averages([evening('before', 80, 20, 0.018), evening('after', 70, 10, 0.009), evening('after', 72, 12, 0.011), evening('before', 82, 22, 0.02)])
   assert.deepEqual(both, { before: { refract: 21, each: [20, 22], perCall: 19, rest: 60 }, after: { refract: 11, each: [10, 12], perCall: 10, rest: 60 } })
+})
+
+test('of those who join at once, the first, half of them and the last say how it went', () => {
+  const people = [900, 300, 2100, 700].map(ms => ({ joinMs: [ms, 50] }))
+  assert.deepEqual(joinsOf([...people, { joinMs: [] }]), { first: 300, half: 700, last: 2100 })
 })
 
 test('what a server sent is never recorded where GitHub uploads from', () => {

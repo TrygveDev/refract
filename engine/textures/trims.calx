@@ -5,6 +5,9 @@
 /// nothing is left of the iron. The stack says all of the trim itself: no registry has it, and it is in no tooltip.
 ///
 /// A piece with a trim of its own can show only one of the two, and that is its own.
+///
+/// Bolt and Flow came with 1.20.5, and a game is only told of patterns it has (`steps.s765_766.registries`). The pack for 1.20 to 1.20.4 has the
+/// pictures of these two. A client that has the pack gets the pattern written out in the stack, as copper's is, and any other client sees no trim.
 module textures.trims
 
 import nbt.tag.{Form, write}
@@ -21,6 +24,13 @@ pub const COPPER: str = "minecraft:copper"
 /// still has it as it comes back.
 pub const UNKNOWN_TRIM: str = "refract:trim"
 
+/// The last protocol without the patterns Bolt and Flow: 1.20.4.
+pub const LACKS_PATTERNS: i32 = 765
+
+/// The note on a stack with a trim, up to that version, that the client has Refract's pictures of them. The first step knows of the pack and the last one
+/// which pattern it is.
+pub const PICTURED: str = "Refract|trim"
+
 /// The file that lists the pictures of trims, below `assets/minecraft`. A game merges those of all its packs.
 pub const ATLAS: str = "atlases/armor_trims.json"
 
@@ -32,6 +42,13 @@ const MATERIAL: str = "copper"
 const TITLE: str = "Copper"
 const ITEM: i32 = 1
 const ITEM_NAME: str = "minecraft:stone"
+
+// The patterns the pack has pictures of, `refract:trims/models/armor/bolt` and so on, and what the player reads (tools/textures/files.js). They have names
+// of ours, so that nobody without the pack is shown a picture that isn't there.
+const PATTERNS: [(str, str, str); 2] = [
+    ("minecraft:bolt", "refract:bolt", "Bolt Armor Trim"),
+    ("minecraft:flow", "refract:flow", "Flow Armor Trim"),
+]
 
 /// The body of the component `trim` for 1.21.1 (`ArmorTrim`, 1.21.1 jar).
 pub fn copper_trim() -> Writer {
@@ -67,13 +84,36 @@ pub fn copper_tag() -> Tag {
     material.insert(String("ingredient"), Tag.String(String(ITEM_NAME)))
     material.insert(String("item_model_index"), Tag.Float(0.0))
     material.insert(String("description"), Tag.String(String(TITLE)))
+    return trim_tag(Tag.Compound(material), PATTERN, TITLE)
+}
+
+fn trim_tag(material: own Tag, asset: str, title: str) -> Tag {
     var pattern = LinkedMap<String, Tag>()
-    pattern.insert(String("asset_id"), Tag.String(String(PATTERN)))
+    pattern.insert(String("asset_id"), Tag.String(String(asset)))
     pattern.insert(String("template_item"), Tag.String(String(ITEM_NAME)))
-    pattern.insert(String("description"), Tag.String(String(TITLE)))
+    pattern.insert(String("description"), Tag.String(String(title)))
     pattern.insert(String("decal"), Tag.Byte(0))
     var trim = LinkedMap<String, Tag>()
-    trim.insert(String("material"), Tag.Compound(material))
+    trim.insert(String("material"), material)
     trim.insert(String("pattern"), Tag.Compound(pattern))
     return Tag.Compound(trim)
+}
+
+/// `trim`, as 1.20.4 has one by the names of its material and pattern, with a pattern written out that only the pack has pictures of. None for another.
+pub fn pictured(trim: Tag) -> Tag? {
+    let material = trim.get(String("material")) else return none
+    let named = trim.get(String("pattern")) else return none
+    for (name, asset, title) in PATTERNS {
+        if named.as_str() == some(String(name)) { return some(trim_tag(material.copy(), asset, title)) }
+    }
+    return none
+}
+
+/// The name of the pattern that `pictured` wrote out as `pattern`, or none for any other.
+pub fn named_again(pattern: Tag) -> String? {
+    let asset = pattern.get(String("asset_id")) else return none
+    for (name, own_asset, _) in PATTERNS {
+        if asset.as_str() == some(String(own_asset)) { return some(String(name)) }
+    }
+    return none
 }

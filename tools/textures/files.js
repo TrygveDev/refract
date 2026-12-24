@@ -338,13 +338,27 @@ export class Files {
 
   /**
    * The armor `name` as a trim that covers all of the armor beneath, for games that draw trims and go by the item for the rest: a picture for the
-   * leggings and one for the other pieces, and their place in the list the game has of such pictures.
+   * leggings and one for the other pieces, and their place in the list the game has of such pictures. The patterns of trims the game
+   * lacks come along (engine/textures/trims.calx): it gives those the colors of each material itself, as it does its own.
    */
   trims (name) {
     if (name !== 'copper') throw new Error(`engine/textures/trims.calx has no trim for ${name} armor`)
     const pictures = { [`worn_${name}`]: 'humanoid', [`worn_leggings_${name}`]: 'humanoid_leggings' }
     for (const [own, layer] of Object.entries(pictures)) this.put(`assets/refract/textures/trims/models/armor/${own}.png`, copy(`textures/entity/equipment/${layer}/${name}.png`))
-    this.put('assets/minecraft/atlases/armor_trims.json', text({ sources: Object.keys(pictures).map(own => ({ type: 'single', resource: `refract:trims/models/armor/${own}` })) }))
+    const sources = Object.keys(pictures).map(own => ({ type: 'single', resource: `refract:trims/models/armor/${own}` }))
+    const newer = this.newest.list('textures/trims/entity/humanoid/').filter(file => file.endsWith('.png')).map(file => file.slice(file.lastIndexOf('/') + 1, -4))
+      .filter(pattern => !this.client.has(`textures/trims/models/armor/${pattern}.png`))
+    if (newer.length) {
+      const strange = newer.find(pattern => !['bolt', 'flow'].includes(pattern))
+      if (strange) throw new Error(`engine/textures/trims.calx has no pattern ${strange}`)
+      const textures = newer.flatMap(pattern => [[pattern, 'humanoid'], [`${pattern}_leggings`, 'humanoid_leggings']].map(([own, layer]) => {
+        this.put(`assets/refract/textures/trims/models/armor/${own}.png`, copy(`textures/trims/entity/${layer}/${pattern}.png`))
+        return `refract:trims/models/armor/${own}`
+      }))
+      const own = this.client.json('atlases/armor_trims.json').sources.find(source => /(^|:)paletted_permutations$/.test(source.type))
+      sources.push({ ...own, textures })
+    }
+    this.put('assets/minecraft/atlases/armor_trims.json', text({ sources }))
   }
 
   /** The picture in `file`, written anew in full color where the client would misread it. */
