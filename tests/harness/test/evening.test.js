@@ -5,7 +5,7 @@ import path from 'node:path'
 import test from 'node:test'
 import { glide, lookVector } from '../lib/evening/glide.js'
 import { fly, open, roam } from '../lib/evening/land.js'
-import { homeOf, numbers } from '../lib/evening/player.js'
+import { EveningPlayer, homeOf, numbers } from '../lib/evening/player.js'
 import { averages, joinsOf, orderOf } from '../lib/evening/pair.js'
 import { growing, readMspt, readProfile, readThreads, readTicks, summarize, told } from '../lib/evening/summary.js'
 import { recordIn } from '../lib/evening/weigh.js'
@@ -83,6 +83,32 @@ test('every player has a house of their own, and the same evening each time', ()
   assert.equal(new Set(Array.from({ length: 110 }, (_, n) => JSON.stringify(homeOf(n)))).size, 110)
   const [a, b] = [numbers(7), numbers(7)]
   for (let n = 0; n < 20; n++) { const x = a(); assert.equal(x, b()); assert.ok(x >= 0 && x < 1) }
+})
+
+/** A player whose game is at `raw`, by its own heights, and `lift` higher than the server's by the bot's account. */
+function playerAt (raw, lift, ask) {
+  const player = new EveningPlayer({ n: 0, protocol: 754, port: 0, ask, log () {} })
+  player.client = { raw, lift, placed: 0, putAt: null, alive () {}, position () { return { x: 0.5, y: this.raw - this.lift, z: 0.5 } } }
+  return player
+}
+
+test('a teleport that waits for its chunks is waited for, and says itself how high the game has the world', async () => {
+  // From y 141 to y 300, where the game has everything 64 blocks lower. The server knows of it at once, and the game later.
+  const player = playerAt(141, 0, async command => {
+    setTimeout(() => Object.assign(player.client, { raw: 236, putAt: 236, placed: 1 }), 150)
+    return [`${command.startsWith('data') ? 'Eve0 has the following entity data: 300.0d' : 'Teleported Eve0'}`]
+  })
+  await player.put(0.5, 300, 0.5)
+  assert.deepEqual([player.client.lift, player.client.position().y], [-64, 300])
+  assert.ok(player.report.putMs[0] >= 100, `${player.report.putMs}`)
+})
+
+test('a player who falls while the server is asked is in no other window for it', async () => {
+  const falls = playerAt(140, -64, async () => { falls.client.raw -= 30; return ['Eve0 has the following entity data: 190.5d'] })
+  assert.equal(await falls.level(), 0)
+  // And one whose game is 64 blocks off is found out.
+  const off = playerAt(76, 0, async () => ['Eve0 has the following entity data: 12.0d'])
+  assert.deepEqual([await off.level(), off.client.lift], [64, 64])
 })
 
 test('what `/profile plugins` and `/mspt` say is read', () => {
