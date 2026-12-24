@@ -18,7 +18,7 @@ import { asDrawn, compareLooks, looksOf, recordedLooks } from '../lib/real-clien
 import { asksWhatIsHeard, earsFor, recordingsOf, soundLines } from '../lib/real-client/heard.js'
 import { connects, errors, inScene, inWords, newTroubles, rawKeys, troubles, withoutLateItems, withoutSoundEngine, withoutUnread } from '../lib/real-client/logs.js'
 import { install } from '../lib/real-client/mojang.js'
-import { ANSWERS, BY_CHAT, JOINED, OFFERED_LATE, OWN_SENT, READY, SAYS_IT_FAILED, SOUNDS_MADE, THINKS_MS, answerPack, expected, itemsOf, newerSounds, ownPack, putInByHand, serveOwn } from '../lib/real-client/packs.js'
+import { ANSWERS, BY_CHAT, JOINED, OFFERED_LATE, OWN_SENT, READY, SAYS_IT_FAILED, SOUNDS_MADE, SOUNDS_WITH_OWN, THINKS_MS, answerPack, expected, itemsOf, newerSounds, ownPack, putInByHand, serveOwn } from '../lib/real-client/packs.js'
 import { another } from '../lib/real-client/other.js'
 import { onlineChat, startAccount, takesAccount, takesChatKey } from '../lib/real-client/account.js'
 import { fromMiddle, loading, makePlayer, meanOf } from '../lib/real-client/player.js'
@@ -92,7 +92,7 @@ async function session ({ installed, version, kind, options = {}, scenarios, out
   const recorded = recordedLooks()[version]
   // Where in the client's log its player went out of the game.
   const leaves = []
-  const want = pack ? expected(version, pack.answer, { untouched }) : null
+  const want = pack ? expected(version, pack.answer, { untouched, sounds: pack.sounds }) : null
   try {
     stage('the server and its packs')
     const dir = path.join(work, `server-${kind}`)
@@ -109,15 +109,12 @@ async function session ({ installed, version, kind, options = {}, scenarios, out
     server = await startServer({ port, dir, logFile: serverLog, properties: own?.properties, source: mojang?.source })
     if (early) server.waitFor(joined, 600000).then(comes, () => {})
     else if (pack) await server.waitFor(READY, 60000)
-    if (want?.own === 0) {
-      // The pack of both is made for the first player with such a game, who doesn't have it yet.
+    const heard = pack?.sounds && newerSounds(version).length
+    if (want?.own === 0 || heard) {
+      // The pack of both and the one with the newer sounds are made for the first player with such a game, who doesn't have them yet.
       const { bot } = await visit({ port, protocol: toProtocol(version), name: 'First' })
-      await server.waitFor(JOINED, 60000).catch(() => { throw new Error('no pack of both was made') })
-      await bot.quit()
-    }
-    if (pack?.answer === 'sounds' && newerSounds(version).length) {
-      const { bot } = await visit({ port, protocol: toProtocol(version), name: 'First' })
-      await server.waitFor(SOUNDS_MADE, 120000).catch(() => { throw new Error('no pack with the newer sounds was made') })
+      if (want.own === 0) await server.waitFor(JOINED, 60000).catch(() => { throw new Error('no pack of both was made') })
+      if (heard) await server.waitFor(want.own === 0 ? SOUNDS_WITH_OWN : SOUNDS_MADE, 120000).catch(() => { throw new Error('no pack with the newer sounds was made') })
       await bot.quit()
     }
     stage('the display')
@@ -532,7 +529,7 @@ run(async () => {
   if (!behindVelocity && values.scenario.split(',').some(s => s.trim() === 'velocity')) throw new Error('velocity goes alone: it is about two servers behind a proxy')
   if (behindVelocity && toProtocol(version) < 393) throw new Error('Velocity itself turns away players before 1.13')
   if (behindVelocity) values.pack ??= 'yes'
-  const pack = untouched ? { answer: 'yes' } : values.pack ? { answer: values.pack } : null
+  const pack = untouched ? { answer: 'yes' } : values.pack ? { answer: values.pack === 'own-sounds' ? 'own' : values.pack, sounds: /sounds$/.test(values.pack) } : null
   const control = !values['no-control']
   // What the server is told of its world, by a scene that isn't played on the flat one.
   const world = {}
@@ -564,7 +561,7 @@ run(async () => {
   })
   // 1.8 is offered the pack only if its player asks for it, or the server's owner turns it on.
   // Without --pack nobody answers the game's question, and whether it comes would hang on how soon the packs are made.
-  const packs = !values.pack ? 'newer_textures = false\n' : `${BY_CHAT.includes(values.pack) ? '' : 'newer_textures_1_8 = true\n'}newer_sounds = ${values.pack === 'sounds'}\n`
+  const packs = !values.pack ? 'newer_textures = false\n' : `${BY_CHAT.includes(values.pack) ? '' : 'newer_textures_1_8 = true\n'}newer_sounds = ${pack.sounds}\n`
   const settings = values.settings ? fs.readFileSync(values.settings, 'utf8') : `debug = true\ntrace = true\ntrace_lines_per_tick = 200\n${packs}`
   if (values.pack && !/^trace = true\s*$/m.test(settings)) throw new Error('--pack reads the trace, so the settings need `trace = true`')
 
@@ -606,7 +603,7 @@ run(async () => {
     baseline = r.troubles.map(t => t.shape)
   }
   if (pack?.changes?.sounds) pack.changes.sounds = await recordingsOf(pack.changes.sounds)
-  const ears = listens ? await earsFor(version, pack?.answer === 'sounds' ? newerSounds(version) : []) : null
+  const ears = listens ? await earsFor(version, pack?.sounds ? newerSounds(version) : []) : null
   const visit = (o) => session({ ...common, kind: 'calcite', options, ears, out: path.join(out, 'refract'), scenarios, baseline, pack, untouched, scene, account, ...(behindVelocity ? { to: velocityPort(port) } : {}), ...o })
   let main = await visit({ startServer: (o) => ahead ?? (behindVelocity ? startBoth : startServer)(o) })
   // Red for nothing but a line of the game's sound engine that other versions say by themselves: once more, and that one counts.

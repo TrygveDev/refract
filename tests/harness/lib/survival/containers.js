@@ -151,12 +151,13 @@ function checkTitle (ctx, what, screen, title) {
   if (title && shown !== title) ctx.problem(`${what}: the title is "${shown}", not "${title}"`)
 }
 
-/** Puts a block entity down and opens it. */
-export async function openBlock (ctx, pos, block, menu, { title } = {}) {
+/** Puts a block entity down and opens it, with `both` as a game does that goes on with the other hand before the server has answered. */
+export async function openBlock (ctx, pos, block, menu, { title, both = false } = {}) {
   await ctx.put(pos, block)
   const what = block.replace(/[[{].*$/, '')
   const shown = layout(ctx, menu)
-  const screen = await openScreen(ctx, what, () => ctx.client.use(pos), { kind: shown.kind, title })
+  const open = async () => { await ctx.client.use(pos); if (both) ctx.client.press(1, pos) }
+  const screen = await openScreen(ctx, what, open, { kind: shown.kind, title })
   if (screen) screen.layout = shown
   return screen
 }

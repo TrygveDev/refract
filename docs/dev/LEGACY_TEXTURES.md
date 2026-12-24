@@ -196,7 +196,7 @@ would put them on, and so do the two swords whose wear is full.
 | **A stand-in that the game moves.** Flowers and grass are drawn up to a quarter of a block off their place, by where in the world it is (`moved` in the facts), and a coat stands still | No coat over those, or the poppy stands beside the eyeblossom that goes as it |
 | **Two faces in one place flicker** | A coat is a five-thousandth of a block larger on each side, which is too little to hide the frame around the block or the cracks in it. Beyond the player's reach a game can't tell so little apart, and the whole coat moves up to a two-hundredth of a block toward the player: nine distances, the farther off the more. One that is there stays as it is while that is enough and at most two distances too much, so a player who runs past doesn't move it at each of them |
 | **A display is as bright as the place it is in.** The lower side of stairs fills its block's, so it's dark on one side and light on the other | A side that fills the block's is a model of its own, shown from the place beside it, and only while the player can come to see that side |
-| **Each display is an entity**, and a city of them is slow | At most 1,024 are out, for the nearest blocks within 32 blocks. That is a house, not a city. On a machine without a graphics card, where all pictures are made by the processor, 512 took 1 to 3 ms of each picture and 1,024 about 5 (run 51194894196: 1.16.5, 1.21.1 and 26.3). A block takes one to five: a fence or bars one for all their parts, because there are only sixteen ways for them to look, and a wall one for two arms across from each other. They are looked for anew each time the player has gone a block. In a dense town 11 displays come, 11 go and 30 are moved for each tick of a sprint, and 8, 8 and 14 armor stands. That takes a server up to 0.09 ms of each tick for each player who runs there, most on 1.21.11 and 1.19.4, measured with twenty of them on GitHub's machines (runs 51318954972, 51324355416, 51324549928 and 51330820278). A limit of 512 saved 0.03 of it at most, so the default is 1,024 for all. They go past the steps between (`engine/alike.calx`), or it would take a millisecond of each tick for one player on 1.19.4. An armor stand costs a game several times as much, so there are 512 at most: see the runs below. Before 1.14 they cost a server too: with twenty players who did nothing but run through a town, whose chunks came anew two or three times a minute, 512 took 0.167 ms of each tick for each of them on 1.12.2, 0.098 on 1.9.4 and 0.024 on 1.13.2, and 256 took 0.146, 0.086 and 0.013 (run 51329764556, no call over its budget). So most of what 1.12.2 pays, more than the 0.1 ms aimed for, doesn't come from how many there are, and with 256 the walls of a house are stand-ins from inside (below). That is why there are 512 here too. `newer_textures_displays` in the settings allows fewer, half as many stands as displays, and with 0 none: then nothing is remembered of these blocks either |
+| **Each display is an entity**, and a city of them is slow | At most 1,024 are out, for the nearest blocks within 32 blocks. That is a house, not a city. On a machine without a graphics card, where all pictures are made by the processor, 512 took 1 to 3 ms of each picture and 1,024 about 5 (run 51194894196: 1.16.5, 1.21.1 and 26.3). A block takes one to five: a fence or bars one for all their parts, because there are only sixteen ways for them to look, and a wall one for two arms across from each other. They are looked for anew each time the player has gone a block. In a dense town 11 displays come, 11 go and 30 are moved for each tick of a sprint, and 8, 8 and 14 armor stands. That takes a server up to 0.09 ms of each tick for each player who runs there, most on 1.21.11 and 1.19.4, measured with twenty of them on GitHub's machines (runs 51318954972, 51324355416, 51324549928 and 51330820278). A limit of 512 saved 0.03 of it at most, so the default is 1,024 for all. They go past the steps between (`engine/alike.calx`), or it would take a millisecond of each tick for one player on 1.19.4. An armor stand costs a game several times as much, so there are 512 at most: see the runs below. Before 1.14 they cost a server too: with twenty players who did nothing but run through a town, whose chunks came anew two or three times a minute, 512 took 0.067 to 0.083 ms of each tick for each of them on 1.12.2, 0.097 on 1.9.4 and 0.019 on 1.13.2 (24 December 2026, with and without them in turn on the same machine, run 51576231238, no call over its budget). The day before 1.12.2 paid 0.167. 256 saved an eighth of it on 1.12.2 and 1.9.4 (run 51329764556), and with those the walls of a house are stand-ins from inside (below). That is why there are 512 here too. `newer_textures_displays` in the settings allows fewer, half as many stands as displays, and with 0 none: then nothing is remembered of these blocks either |
 | **An armor stand** is a block and a half under what it wears, and draws it at 0.4375 of its size. From 1.16 on it is as bright as the brightest place it reaches into, and a stand is two blocks high | The model says for a head how large it is and where, so the stand is in the display's own place. It is a small one, which is just under a block high |
 | **An armor stand on 1.14.4** stays where it is when a teleport moves it by less than a thirty-second of a block (`ClientPacketListener`, jar), so coats some way off flickered | It is moved by steps of 1/4096 block, which every version takes. The distances a coat is moved by are whole ones of those |
 | **A display that goes and one that comes aren't exchanged in one picture.** Up to 1.13.2 a game draws what was removed until its next tick, and a new armor stand is turned to the south until its first. So a crafter that began to craft showed both, the new look the wrong way around, for one to three pictures | A block that changes keeps its displays: each shows another model, and only what nothing is shown from any more goes. They are matched by the place they are shown from (`kept` in `laid.calx`), because a door that opens has a side less. Up to 1.13.2 a stand takes its hat off before it goes. A block has sixteen IDs of its own for that |
@@ -462,7 +462,7 @@ goes as another that does wear out, its *base*, with a number of its own
 - **It has no wear:** the stack can't break, so the game shows no bar, and its wear is the item's number. "Unbreakable" is
   kept out of the tooltip. The base is a stone sword, which does nothing by itself when it is used, or for an item that
   stacks a diamond sword: there are 182 to 234 of those, and a stone one lasts 131 uses. For one that is [its stand-in in the hand](#in-the-hand) it is
-  a diamond tool. An empty list of attributes takes a sword's strength and speed away.
+  a diamond tool. An empty list of attributes takes a sword's strength and speed away, and a weapon has [its own](MAPPINGS.md) there.
 - **It is worn:** the base is the stand-in it has without the pack, such as an iron pickaxe for a copper one. The base's
   uses are cut in up to 24 stretches, more than the bar has pixels. Which stretch says how worn the item is, and where
   in the stretch says which item it is. Each has three uses there, because the game itself takes up to two off before the server
@@ -477,9 +477,9 @@ What else a sword is, for the items that aren't one (read in the 1.12.2 jar, and
 
 | | In that game | What is done |
 |---|---|---|
-| Hitting | 5 or 7 damage, slower than a hand | An empty list of attributes: a hand's |
+| Hitting | 5 or 7 damage, slower than a hand | An empty list of attributes: a hand's. A weapon's own for a weapon |
 | Wear bar, breaking | Wears by one or two at each hit or dig | Can't break, so neither |
-| Tooltip | "Unbreakable", its damage and speed | Hidden, and none |
+| Tooltip | "Unbreakable", its damage and speed | Hidden, and none or the item's own |
 | Digging | Cobwebs 15 times faster, leaves and plants 1.5 times | Nothing. The server decides, and the block comes back: a cobweb after one to two seconds |
 | Creative | A sword breaks no block | Nothing. The click reaches the server, which breaks it, so it goes one round trip later |
 | Two in a crafting grid | Up to 1.11.2 the game shows a repaired sword by itself | Nothing. The server says at once what the grid gives |
@@ -526,7 +526,8 @@ the first. What stays as it was:
 - copper boots from 1.17 on, up to 1.19.4 with the pack and up to 1.21.8 without it, are iron boots, because the game lets who wears leather ones walk on powder snow, and the server doesn't
 - netherite armor on 1.8 is diamond armor, because that game counts the armor bar from the items, and leather would empty most of it. Later ones are told
 - a turtle shell up to 1.12.2 is its stand-in
-- up to 1.16.1 the game says "Dyed" below the name
+- up to 1.12.2 the game says "Dyed" below the name. 1.16.2 knows a bit that hides it. The games between say it only for a color that is an int and take any number for the dye, so a
+  hidden color goes to them as a long (`DYED_COLOR` in `engine/steps/s765_766/items.calx`)
 
 **Blocks.** A tool finds which block goes on which carrier (section 3).
 
@@ -907,8 +908,8 @@ A web server that can't hand out part of a file gives all of it to each piece, s
 
 - **The server's own port hands out the whole pack**, which is why there is a limit, `newer_textures_joined_mb`: 25 as it comes, 50 at most. A game keeps the file, so each player costs that once. A server in a data center doesn't
   notice, but at home with 20 Mbit/s up 25 MB takes ten seconds, in which everyone else's game may lag. 1.8.9 takes no pack over 50 MB (52,428,800 bytes). Calcite publishes up to 250 MiB.
-- **Disk.** There are 16 packs of Refract's up to 1.20.2, and Calcite keeps a copy of each that is up. So with every version seen a pack of 10 MB takes 320 MB, one of 25 MB 800, and once more its own size for its pieces. Each is made only when its first
-  player comes. A plugin may have 1 GiB up at a time, which 16 packs of 50 MB and Refract's own 16 stay below.
+- **Disk.** There are 18 packs of Refract's up to 1.20.2, and Calcite keeps a copy of each that is up. So with every version seen a pack of 10 MB takes 360 MB, one of 25 MB 900, and once more its own size for its pieces. Each is made only when its first
+  player comes. A plugin may have 1 GiB up at a time, which 18 packs of 50 MB and Refract's own stay below. Those with [the newer sounds](#the-newer-sounds) in them come on top, as far as that goes.
 - **A plugin's pack**, sent in play, comes after the server's and takes its place up to 1.20.2. Those players see stand-ins.
 - **1.8** follows `newer_textures_1_8`: the question that crashes a game without the folder is the server's own there, and Refract's changes nothing in it.
 - The file is the owner's work. It stays in the server's folder and goes to its players only.
@@ -928,19 +929,41 @@ From 1.9 on a server can have a game play a sound by its name, and a pack can br
 beside the looks: `engine/gen/sounds.bin`, written by `tools/textures/sounds.js` from Mojang's own lists. It says for each group of versions which of 26.4.1's sounds
 they lack, which recordings those need, and under which SHA-1 Mojang hands each one out. Names, sizes and sums are all that is in Refract.
 
-**Which ones.** A player downloads 5 MB at most. What a recording is worth is how often its sound is heard (`tools/textures/sounds.txt`: steps, digging and a mob's own
-noise first, a disc last), and a second recording of the same sound is worth less than the first. What a game has itself is named in the list and not brought. Nothing else of
+**Which ones.** First the 5 MB that are worth most. What a recording is worth is how often its sound is heard (`tools/textures/sounds.txt`: steps, digging and a mob's own
+noise first), and a second recording of the same sound is worth less than the first. Then one recording for every other sound that a server or Refract can play, unless it is larger than 100 KB, as only discs are. What a game has itself is named in the list and not brought. Nothing else of
 `sounds.json` is changed: the pack has a namespace of its own, `refract`, so it stands in the way of no game's sound and no other pack's.
+
+How much that should be was weighed on 24 December 2026. The time is that of the sounds alone on a line of 10 Mbit/s, which a player waits for once:
+
+| What comes along | 1.9.4 | 1.16.5 | 1.20.4 | 26.3 | What is still wrong |
+|---|---:|---:|---:|---:|---|
+| 5 MB at most, as until then | 5.0 MB, 4 s | 5.0 MB, 4 s | 3.6 MB, 3 s | 0.4 MB | 452 sounds have a stand-in or nothing on 1.9.4, 212 on 1.16.5 and 76 on 1.20.4: most of what is heard now and then, as a warden's roar and a goat's horn |
+| **And one recording of each other sound** | 12.8 MB, 10 s | 9.4 MB, 8 s | 5.4 MB, 4 s | 0.6 MB | Discs, and some sounds are the same each time |
+| And the discs | 31 MB, 25 s | 27 MB, 21 s | 17 MB, 14 s | 2.2 MB | Some sounds are the same each time |
+| All recordings, without the discs | 47 MB, 38 s | 32 MB, 26 s | 17 MB, 14 s | 2.2 MB | Discs |
+
+The first visit isn't longer for it: who comes when the pack isn't there yet gets the textures alone. The games would take more. *Read in their code:* 50 MB (52,428,800 bytes) in 1.8 to 1.14.4, 100 MB in 1.15.2 to 1.17.1, 250 MB from 1.18.2 on, and Calcite
+publishes up to 250 MiB. All recordings would be over the limit of 1.9 to 1.12.2 together with the textures.
 
 | From | A player gets | How |
 |---|---|---|
 | 1.20.3 | two packs, asked about in one question | The sounds are a pack of their own with a UUID of their own. Two packs offered in the same tick are one question, one download and one reload (*read in 26.4.1's own classes*, and played on 1.20.4, 1.21.4 and 26.2) |
 | 1.9 to 1.20.2 | one pack | Such a game holds one. Refract's, with the sounds behind the textures. If its download fails, the one without the sounds is offered |
+| 1.9 to 1.20.2, on a server with a pack of its own | one pack | The server's, the textures and the sounds. If its download fails, the one of [the server's and the textures](#one-pack-out-of-the-servers-and-ours), and then the server's own |
 
-**Making one** (`engine/textures/gathering.calx`, and `plugin/sounds.calx` for what it needs of Calcite). The first player who could use a pack has it made. Up to 1.20.2 it begins with the textures, out of [the pieces](#in-small-steps). Then come 40 to 640
+**Making one** (`engine/textures/gathering.calx`, and `plugin/sounds.calx` for what it needs of Calcite). The first player who could use a pack has it made. Up to 1.20.2 it begins with the textures, out of [the pieces](#in-small-steps). Then come 40 to 1,050
 recordings, each a file of its own at `resources.download.minecraft.net`, two at a time at most, so one of the three turns is left for a pack somebody waits for. Each is checked against its SHA-1 and goes behind the ones before in the
 file, then the list of sounds, then the zip's own list. Calcite gives all calls of a plugin in one tick 10 ms together, and what a call over that did has not happened, so what is remembered
 says which answers are still to come, and one that stays away is asked for again. On our machine a pack is there 10 to 16 seconds after the player. With 8 at a time it was three, but then a slow server could lose more than three calls in a minute. It stays in `textures/sounds`, and the next start only checks and serves it.
+
+**On a server with a pack of its own**, a game up to 1.20.2 gets the sounds behind that and the textures. `joining.calx` says when the pack of those two is up (`Host.joined`), and `gathering.want_with` makes one more with the sounds
+in it: the server's files out of the pieces that are in the folder already, so the server's web server isn't asked again, then the textures, the recordings, and the lists of all three. Its name has a mark of the
+server's address in it, and its file the SHA-1 of the server's list, so the one with an older pack of the server's goes when that changes.
+A player who comes before it is there gets what there is by then, so the first ones on a new server download the server's files up to three times: alone, with the textures, and with the sounds.
+
+It isn't made where it would be larger than the game takes: 50 MB (52,428,800 bytes) up to 1.14.4, 100 MB up to 1.17.1 and 250 MB from 1.18.2 on (*read in code*). Nor is it where it would take the room of a pack that matters more. Calcite hands out 1 GiB
+for one plugin, and Refract's own packs and one with the textures for each version come first (`has_room`). With a pack of 10 MB every version gets its sounds, with one of 25 MB more than half of them do, those that come first,
+and from 45 MB on none. The log says which don't. On the disk they take as much again as the joined ones without the sounds, and the sounds.
 
 **What a player is told.** Once the game says it has the pack, a sound the pack has goes out as `refract:block.deepslate.step` instead of its stand-in (`textures.sounds`, `types/sound.calx`), at
 once after the answer and never before. A no, a failed download or another plugin's pack in its place leaves everything as it was.

@@ -8,7 +8,9 @@ import mappings.mobs.{MOBS}
 import pipeline.{Mode, Output, Translator}
 import refract.{atlas}
 import state.{Bound, State}
+import std.java.math.{sin}
 import textures.looks.{How, Layer, MOB_BASE, Mob}
+import textures.walks.{Walk}
 import wire.{Reader, Writer}
 
 const SERVER: i32 = 779
@@ -20,8 +22,8 @@ fn kind_of(name: str) -> i32 { return i32.wrap(MOBS.to_list().position(|m| m.0 =
 
 fn id_of(name: str) -> i32 { return i32.wrap(packet_names(SERVER, State.Play, Bound.Clientbound).position(|n| n == name)!) }
 
-// A sheet with a body, a head on it and a leg, and without anything for the mob itself.
-fn a_sheet() -> List<u8> {
+// A sheet with a body, a head on it and a leg, and without anything for the mob itself. `walk` is the walk of its own.
+fn a_sheet(walk: Walk) -> List<u8> {
     var w = Writer.new()
     w.u8(4)
     for (on, role, up, low, high) in [(0u8, 0u8, 0.0f32, 0.0f32, 0.0f32), (0, 0, 0.5, 0.0, 0.4), (1, 1, 0.4, 0.0, 0.2), (0, 2, 0.5, -0.5, 0.0)] {
@@ -29,6 +31,7 @@ fn a_sheet() -> List<u8> {
         w.u8(role)
         for n in [0.0f32, up, 0.0, 0.0, 0.0, 0.0, 1.0, low, high] { w.f32(n) }
     }
+    walk.write(mut w)
     return w.into_bytes()
 }
 
@@ -39,7 +42,9 @@ struct Client {
     now: i64 = 1
 }
 
-fn joined(protocol: i32, most: usize) -> Client {
+fn joined(protocol: i32, most: usize) -> Client { return walking(protocol, most, Walk {}) }
+
+fn walking(protocol: i32, most: usize, walk: Walk) -> Client {
     let back = packet_names(SERVER, State.Play, Bound.Serverbound)
     let l = likenesses(protocol, SERVER, packet_names(SERVER, State.Play, Bound.Clientbound), back) else panic("{protocol} has every mob")
     var m = Likeness.new()
@@ -48,7 +53,7 @@ fn joined(protocol: i32, most: usize) -> Client {
         Mob { kind: kind_of("copper_golem"), look: 2, shadow: 0.5, high: 0.98, layers: [Layer { shape: 0, shines: false, number: MOB_BASE + 4 }, Layer { shape: 0, shines: true, number: MOB_BASE + 8 }] },
     ]
     m.wear(looks, if protocol >= 769 { How.Model } else { How.Number }, most)
-    m.hear(sheets_message([a_sheet()]))!
+    m.hear(sheets_message([a_sheet(walk)]))!
     // Its first tick finds nothing to show yet.
     assert(l.beat(mut m, 1).is_empty())
     return Client { protocol: protocol, l: l, m: m }
@@ -251,6 +256,100 @@ fn a_step_moves_the_carrier_alone_and_swings_the_legs() {
         assert(count(turned, "entity_look") == (if all_turn { 0usize } else { 3 }), "{client}")
         assert(count(turned, "entity_metadata") >= (if all_turn { 3usize } else { 1 }), "{client}")
     }
+}
+
+// Where a display was told to be, and how what it shows is turned.
+fn posed(body: List<u8>) -> List<f32> {
+    var r = Reader.new(body.copy())
+    _ = r.varint()!
+    // When it starts and how long it takes, each with its place and its kind before it.
+    for _ in 0..6 { _ = r.varint()! }
+    var out = List<f32>()
+    for n in [3, 4] {
+        for _ in 0..2 { _ = r.varint()! }
+        for _ in 0..n { out.push(r.f32()!) }
+    }
+    return out
+}
+
+@test
+fn a_mob_with_a_walk_of_its_own_moves_as_that_says() {
+    // The leg goes ahead and back and the body up and down, with the head on it.
+    var (up, bent) = (List<[f64; 6]>(), List<[f64; 6]>())
+    for i in 0..4 {
+        let far = [0.0f64, 0.25, 0.5, 0.25][usize.wrap(i)]
+        up.push([0.0, 0.0, 0.0, 0.0, far, 0.0])
+        bent.push([far * 2.0, 0.0, 0.0, 0.0, 0.0, 0.0])
+    }
+    var c = walking(765, 8usize, Walk { round: 8.0, gain: 2.5, bones: [[], up, [], bent] })
+    _ = c.spawns(GOLEM, 0.0)
+    _ = c.is_told(GOLEM, 0, "", 0)
+    var told = List<List<f32>>()
+    for i in 0..12 {
+        if i < 6 {
+            var w = Writer.new()
+            w.varint(GOLEM)
+            w.varint(0)
+            for by in [0, 0, 1200] { w.i16(i16.wrap(by)) }
+            _ = c.gets("rel_entity_move", w)
+        }
+        for _ in 0..3 {
+            let all = c.waits(1).filter(|p| p.0 == "entity_metadata").map(|p| posed(p.1))
+            assert(all.is_empty() or all.len() == 3usize, "{all.len()}")
+            told.extend(all)
+        }
+    }
+    assert(told.len() >= 18usize, "{told.len()}")
+    var (highest, farthest) = (0.0f32, 0.0f32)
+    for i in 0usize..told.len() / 3 {
+        let (body, head, leg) = (told[i * 3].copy(), told[i * 3 + 1].copy(), told[i * 3 + 2].copy())
+        // The head goes along with the body, and the leg is bent by twice as much as the body is up.
+        assert((head[1] - body[1] - 0.4).abs() < 0.001, "{body} {head}")
+        assert((leg[3] - f32.nearest(sin(f64(body[1]) - 0.5))).abs() < 0.001, "{body} {leg}")
+        highest = highest.max(body[1] - 0.5)
+        farthest = farthest.max(leg[3])
+    }
+    assert(highest > 0.3 and farthest > 0.3, "{highest} {farthest}")
+    // It ends as it stood.
+    let last = told.len() - 3
+    assert((told[last][1] - 0.5).abs() < 0.001 and told[last + 2][3].abs() < 0.001, "{told[last]}")
+}
+
+// How many ticks the host is asked to come back for, of so many.
+fn woken(c: mut Client, ticks: i32) -> i32 {
+    var asks = 0
+    for _ in 0..ticks {
+        _ = c.waits(1)
+        if c.l.wakes(mut c.m) { asks += 1 }
+    }
+    return asks
+}
+
+// A game that is silent while its player stands still has nothing that would let the mob go on.
+@test
+fn the_host_comes_back_until_a_mob_is_at_rest() {
+    var c = joined(763, 8usize)
+    _ = c.spawns(GOLEM, 0.0)
+    _ = c.is_told(GOLEM, 0, "", 0)
+    _ = woken(mut c, 1)
+    assert(woken(mut c, 40) == 0)
+    var w = Writer.new()
+    w.varint(GOLEM)
+    w.u8(64)
+    _ = c.gets("entity_head_rotation", w)
+    // Its body waits ten ticks and takes ten more to follow the head.
+    let asks = woken(mut c, 60)
+    assert(asks >= 6 and asks <= 8, "{asks}")
+    assert(woken(mut c, 40) == 0)
+    // A newer game says something every tick.
+    var newer = joined(768, 8usize)
+    _ = newer.spawns(GOLEM, 0.0)
+    _ = newer.is_told(GOLEM, 0, "", 0)
+    var turns = Writer.new()
+    turns.varint(GOLEM)
+    turns.u8(64)
+    _ = newer.gets("entity_head_rotation", turns)
+    assert(woken(mut newer, 60) == 0)
 }
 
 // Every packet for a client goes through its steps, and none of them has anything to say.

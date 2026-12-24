@@ -1,0 +1,13 @@
+{
+  "own": {"items": ["poppy"]},
+  "items": ["diamond", "poppy", "copper_sword", "ice_crystal", "copper_nugget", "music_disc_flurry"],
+  "steps": [
+    {"stand": [0.5, 0, 0.5], "look": [0.5, 1, 9]},
+    {"wait": 1500},
+    {"shot": "a pink diamond and poppy of the server's, and newer items of Refract's"},
+    {"command": "playsound minecraft:entity.happy_ghast.ambient neutral {player} 0 -60 0"}, {"hears": "entity.happy_ghast.ambient"},
+    {"command": "playsound minecraft:entity.creaking.ambient hostile {player} 0 -60 0"}, {"hears": "entity.creaking.ambient"},
+    {"command": "playsound minecraft:entity.copper_golem.spin neutral {player} 0 -60 0"}, {"hears": "entity.copper_golem.spin"},
+    {"command": "playsound minecraft:entity.cow.hurt neutral {player} 0 -60 0"}, {"hears": "entity.cow.hurt"}
+  ]
+}

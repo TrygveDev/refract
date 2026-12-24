@@ -72,6 +72,7 @@ import explosions.{Explosions, explosions}
 import frame.{put_packet}
 import gen.packets.{packet_names}
 import halves.{Halves, Placing, Tried, halves}
+import refused.{Clicked, Refusals, refusals}
 import hold.{ANSWER_TICKS, Held, Kept}
 import kept_packs.{ANSWER, OFFERS, PackPackets, Packs, pack_packets}
 import later.{FORGET, Late, Later, WORK}
@@ -82,7 +83,7 @@ import moods.{Moods, moods}
 import mounts.{Mounts, Ride, mounts}
 import own_hands.{Doings, HANDED, OwnHands, own_hands}
 import picks.{PICKED, Picker, Picks, Told, picks}
-import played.{Lately, PLAYED, Played, played}
+import played.{Horns, Lately, PLAYED, Played, played}
 import pours.{Look, Poured, Pours, pours}
 import session.{Call, Effect, Instance, Io, Seen, Session}
 import settings.{Settings}
@@ -242,6 +243,8 @@ struct Routes {
     pours: Pours?
     // What the client places two blocks high, or none if it takes that back.
     halves: Halves?
+    // What the player clicked with a stack in the hand, for a server that does nothing with it.
+    refusals: Refusals?
     // What a client without a spyglass needs to look through one.
     spyglass: Spyglass?
     // What a client without a trident needs to be carried by one.
@@ -677,7 +680,7 @@ impl Atlas {
                 if let at = nodes[0].value.names[back].position(|n| n == name) { fast[back][at] = -1 }
             }
         }
-        let shared = played(client, server, nodes[top].value.names[play], nodes[top].value.names[back])
+        let shared = played(client, server, nodes[top].value.names[play], nodes[top].value.names[back], nodes[top].value.names[table_index(State.Configuration, Bound.Clientbound)])
         if let p = shared {
             for id in p.watched {
                 if id >= 0 { fast[play][usize.wrap(id)] = -1 }
@@ -725,6 +728,13 @@ impl Atlas {
         if let h = halved {
             fast[play][usize.wrap(h.done)] = -1
             for watched in ["block_place", "block_dig"] {
+                if let at = nodes[0].value.names[back].position(|n| n == watched) { fast[back][at] = -1 }
+            }
+        }
+        let denied = refusals(client, server, nodes[top].value.names[play], nodes[top].value.names[back], nodes[0].value.names[back])
+        if let d = denied {
+            for id in d.watched() { fast[play][usize.wrap(id)] = -1 }
+            for watched in ["block_place", "arm_animation"] {
                 if let at = nodes[0].value.names[back].position(|n| n == watched) { fast[back][at] = -1 }
             }
         }
@@ -816,6 +826,7 @@ impl Atlas {
             if let p = picked { looks = looks or p.watches(id) }
             if let p = poured { looks = looks or p.watches(id) }
             if let h = halved { looks = looks or h.watches(id) }
+            if let d = denied { looks = looks or d.watched().contains(id) }
             if let s = looked { looks = looks or s.watches(id) }
             if let c = carried { looks = looks or c.watched().contains(id) }
             if let b = brushed { looks = looks or b.watched().contains(id) }
@@ -840,6 +851,7 @@ impl Atlas {
             picks: picked,
             pours: poured,
             halves: halved,
+            refusals: denied,
             spyglass: looked,
             riptide: carried,
             steady: steadied,
@@ -1002,6 +1014,9 @@ pub struct Output {
     /// Whether a handler asked for the sheets of the mobs in the packs (`Ctx.ask_sheets`): send the client what `likeness.sheets_message` makes of
     /// them, on the channel `steps.s777_778.packs.SHEETS` as a packet of the server's. A host that has none leaves it.
     pub sheets: bool
+    /// Whether a mob that is shown as it is goes on by itself (`likeness`), and the client may be silent meanwhile: send the client, two ticks from now, what
+    /// `steps.s777_778.packs.wake_message` makes, as a packet of the server's. It only gives the engine a turn. A host that can't leaves it.
+    pub wakes: bool
     /// Whether a handler wants the client to get what it has once more, now that it is shown it otherwise (`Ctx.resend`): send it the
     /// chunks in its view and the items in its windows as packets of the server's.
     pub resend: bool
@@ -1017,7 +1032,7 @@ impl Output {
     pub fn new() -> Output {
         return Output {
             bytes: [], to_client: [], to_server: [], close: none, asks: [], recall: false, remember: none, around: [],
-            digs: [], picks: [], looks: [], halves: [], tried: [], packs: [], awaits: false, sheets: false, resend: false, chat_refused: false, steers: none,
+            digs: [], picks: [], looks: [], halves: [], tried: [], packs: [], awaits: false, sheets: false, wakes: false, resend: false, chat_refused: false, steers: none,
             problems: [],
         }
     }
@@ -1040,6 +1055,7 @@ impl Output {
         self.packs.clear()
         self.awaits = false
         self.sheets = false
+        self.wakes = false
         self.resend = false
         self.chat_refused = false
         self.steers = none
@@ -1166,6 +1182,8 @@ pub struct Translator {
     picker: Picker = Picker {}
     // The buckets the player has used, for `pours`.
     poured: Poured = Poured {}
+    // What the player has clicked, for `refused`.
+    clicked: Clicked = Clicked {}
     // What the player has placed and dug, for `halves`.
     placing: Placing = Placing {}
     // What the player looks through, for `spyglass`.
@@ -1182,6 +1200,8 @@ pub struct Translator {
     // What the player brushes, for `brushing`.
     brush: Brush = Brush {}
     lately: Lately = Lately {}
+    // The goat horns the server has, for `played`.
+    horns: Horns = Horns {}
     // What the client shows, for `steady`.
     shown: Shown
     // What the client can only name by its checksum.
@@ -1235,6 +1255,7 @@ impl Translator {
     /// Gives the connection its settings, which handlers read with `ctx.flag` and the like.
     /// A translator nobody configures has the catalog's defaults.
     pub fn configure(mut self, settings: own Settings) {
+        self.packs.there_are(settings.joined)
         self.session.configure(settings)
     }
 
@@ -1394,6 +1415,7 @@ impl Translator {
                 self.follow_picks(mut out)
                 self.follow_pours(out)
                 self.follow_halves(out)
+                self.follow_refused(mut out)
                 self.follow_flight(out)
                 self.follow_look(out)
                 self.follow_player(out)
@@ -1433,7 +1455,7 @@ impl Translator {
         // Behind the host's own, which it has looked at since.
         var settings = self.session.settings.value.copy()
         settings.joined.extend(joined)
-        self.session.configure(settings)
+        self.configure(settings)
     }
 
     fn hear_packs(mut self, way: Bound, id: i32, body: List<u8>) {
@@ -1472,6 +1494,9 @@ impl Translator {
         let routes = self.routes.copy()
         if let hands = routes.value.own_hands {
             if self.client_state(Bound.Serverbound) == State.Play and hands.stops(mut self.doings, id) { return Heard.Ours }
+        }
+        if let watch = routes.value.refusals {
+            if self.client_state(Bound.Serverbound) == State.Play { watch.hears(mut self.clicked, id, body, self.digger.now) }
         }
         let follower = routes.value.steady else return Heard.Other
         if self.client_state(Bound.Serverbound) != State.Play { return Heard.Other }
@@ -1611,6 +1636,21 @@ impl Translator {
             var r = Reader.new(out.body(packet))
             // One that can't be read is the server's to refuse.
             if let err(_) = watch.follow(mut self.placing, self.hands, packet.id, mut r) { continue }
+        }
+    }
+
+    // Looks for clicks on blocks among the packets that go to the server (`refused`).
+    fn follow_refused(mut self, out: mut Output) {
+        let routes = self.routes.copy()
+        let watch = routes.value.refusals else return
+        if self.server_state(Bound.Serverbound) != State.Play or self.server_state(Bound.Clientbound) != State.Play { return }
+        // A swing goes no further than the client's end, and can come when the server has answered already.
+        let again = watch.behind(mut self.clicked, self.hands)
+        self.send_all(again, mut out)
+        for packet in out.to_server {
+            var r = Reader.new(out.body(packet))
+            // One that can't be read is the server's to refuse.
+            if let err(_) = watch.follow(mut self.clicked, self.hands, packet.id, mut r) { continue }
         }
     }
 
@@ -1773,6 +1813,7 @@ impl Translator {
             if let v = mood { self.send_all([v], mut out) }
         } else {
             let first = out.to_server.len()
+            if way == Bound.Clientbound { self.learn_horns(id, body) }
             self.deliver(entry, way, id, body, 0, mut out)
             if way == Bound.Serverbound {
                 self.mend_stacks(id, first, mut out)
@@ -1912,7 +1953,15 @@ impl Translator {
         let routes = self.routes.copy()
         let shared = routes.value.played else return (true, [])
         if not shared.watched.contains(id) { return (true, []) }
-        return shared.hears(mut self.lately, self.hands, id, body, mut self.chance)
+        return shared.hears(mut self.lately, self.hands, self.horns, id, body, mut self.chance)
+    }
+
+    // Looks for the goat horns in what the server says before the game is in the world (`played`).
+    fn learn_horns(mut self, id: i32, body: List<u8>) {
+        let routes = self.routes.copy()
+        let shared = routes.value.played else return
+        if id < 0 or id != shared.registry or self.server_state(Bound.Clientbound) != State.Configuration { return }
+        shared.learns(mut self.horns, body)
     }
 
     // Looks for items used among the packets that go to the server (`played`).
@@ -2130,6 +2179,12 @@ impl Translator {
                 out.looks.extend(answer.looks)
             }
         }
+        if let watch = routes.value.refusals {
+            if watch.watched().contains(id) {
+                let again = watch.watch(mut self.clicked, self.hands, id, body, self.digger.now)
+                self.send_all(again, mut out)
+            }
+        }
         if let watch = routes.value.halves {
             if watch.watches(id) {
                 let answer = self.placing.answered(body)
@@ -2237,6 +2292,7 @@ impl Translator {
         let l = routes.value.likenesses else return
         let packets = l.beat(mut self.likeness, self.digger.now)
         self.send_drawn(packets, mut out)
+        if l.wakes(mut self.likeness) { out.wakes = true }
     }
 
     // Sends the client what `likeness` has for it.

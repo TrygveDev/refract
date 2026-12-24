@@ -35,7 +35,8 @@
 ///                                    picture, ten-thousandths of its size, text picture; what the method is given: how many, and for each 0 and
 ///                                    thousandths, 1 and a yes or no or 2 and a number; and twice how many names and the names: those that move,
 ///                                    and those that aren't there. Out comes a model for each part, a line each (`bones.calx`)
-///               8 a mob's sheet:     as 7. Out comes where its parts are joined
+///               8 a mob's sheet:     as 7, and text the field its walk is in, or nothing. Then the last class is the one that has it. Out comes where its
+///                                    parts are joined and how they move (`bones.calx`)
 ///               9 pictures on one:   how wide and high that is, how many pieces of the first go there, and for each: where it is from the left and from the
 ///                                    top, how wide and high, and where it goes. Then how many more pictures there are, each as where in the
 ///                                    originals and so on, and its pieces
@@ -62,12 +63,13 @@ import gen.looks.{RECIPE}
 import std.hash.{sha256}
 import std.zip.{Zip as Reading}
 import std.zlib.{crc32}
-import textures.bones.{bones, sheet_of}
+import textures.bones.{bones, sheet_of, walk_of}
 import textures.classes.{Class}
 import textures.cutout.{Cloth, cut_out}
 import textures.picture.{Piece, sheet, tinted}
-import textures.shapes.{Given, shape}
+import textures.shapes.{Given, animation, shape}
 import textures.turned.{turn_models}
+import textures.walks.{Walk, pace}
 import textures.zip.{end, list_in, short, unpack}
 import wire.{MAX_STRING, Reader}
 
@@ -745,8 +747,16 @@ fn changed(kind: u8, r: mut Reader, plain: List<u8>, originals: List<u8>) -> Lis
         for i in 0usize..2 {
             for _ in 0usize..(try r.count(MOST)) { names[i].push(try r.string(MAX_STRING)) }
         }
-        let made = try bones(try shape(classes, method, given, (width, height), f32.nearest(f64(scale) / 10000.0)), names[0], names[1], picture)
-        if kind == 8 { return sheet_of(made) }
+        let field = if kind == 8 { try r.string(MAX_STRING) } else { String() }
+        // A mob with a walk of its own has the class of that last.
+        let moves: Class? = if field == "" { none } else { classes.pop() }
+        let goes: (f32, f32) = if field == "" { (0.0, 0.0) } else { try pace(classes) }
+        let looks = try shape(classes, method, given, (width, height), f32.nearest(f64(scale) / 10000.0))
+        let made = try bones(looks, names[0], names[1], picture)
+        if kind == 8 {
+            let own_walk = if let class = moves { try walk_of(looks, names[0], names[1], try animation(class, field), goes) } else { Walk {} }
+            return sheet_of(made, own_walk)
+        }
         var out = List<u8>()
         for (_, model) in made { out.extend(model) }
         return out

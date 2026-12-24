@@ -1,0 +1,15 @@
+{
+  "names": true,
+  "items": [
+    "netherite_chestplate",
+    "copper_leggings",
+    "netherite_sword",
+    "copper_axe",
+    "mace",
+    "trident",
+    "iron_spear",
+    "shield",
+    "diamond_sword",
+    "mace[attribute_modifiers=[{type:\"attack_damage\",id:\"refract:strong\",amount:12,operation:\"add_value\",slot:\"mainhand\"}]]"
+  ]
+}

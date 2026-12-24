@@ -677,24 +677,71 @@ fn a_smithing_table_has_no_number_before_1_21_2() {
     assert(down(mut t, State.Play, "craft_progress_bar", String("0800000005")) == ["{cb("craft_progress_bar")}:0800000005"])
 }
 
+fn hex_of(said: String) -> String { return to_hex(said.to_bytes()) }
+
 @test
 fn a_client_without_a_lectern_reads_the_book_in_its_hand() {
     var t = translator(State.Play, true)
     assert(exchange(mut t, Bound.Clientbound, "held_item_slot", String("04")) == ["<{cb("held_item_slot")}:04"])
     assert(exchange(mut t, Bound.Serverbound, "held_item_slot", String("0002")) == [">{sb("held_item_slot")}:0002"])
     assert(down(mut t, State.Play, "open_window", String("0711080000")).is_empty())
+    // A written book without pages. It is shown when the server has said the page.
+    assert(exchange(mut t, Bound.Clientbound, "window_items", String("07 01 01 01ed080000 00")) == [">{sb("close_window")}:07"])
+    let sent = exchange(mut t, Bound.Clientbound, "craft_progress_bar", String("0700000000"))
+    assert(sent.len() == 3usize and sent[0].starts_with("<{cb("set_slot")}:fe00000201c4080100"), "{sent}")
+    assert(sent[0].contains(hex_of("/refract lectern take")) and not sent[0].contains(hex_of("/refract lectern 1")), sent[0])
+    assert(sent[1] == "<{cb("open_book")}:00" and sent[2] == ">{sb("window_click")}:00ffffffff0fffff00000000", "{sent}")
     assert(down(mut t, State.Play, "craft_progress_bar", String("0700000000")).is_empty())
-    // A written book without pages.
-    let sent = exchange(mut t, Bound.Clientbound, "window_items", String("07 01 01 01ed080000 00"))
-    assert(sent == [
-        "<{cb("set_slot")}:fe00000201c4080000",
-        "<{cb("open_book")}:00",
-        ">{sb("close_window")}:07",
-        ">{sb("window_click")}:00ffffffff0fffff00000000",
-    ], "{sent}")
     // Window 7 again, a chest this time.
     assert(down(mut t, State.Play, "open_window", String("0702080000")).len() == 1usize)
     assert(down(mut t, State.Play, "window_items", String("0701000000")).len() == 1usize)
+}
+
+// What a link on the last page runs, as `chat_command` has it.
+fn link_to(word: str) -> String {
+    let line = "refract lectern {word}"
+    return "{to_hex([u8.wrap(line.len())])}{hex_of(line)}"
+}
+
+@test
+fn a_client_without_a_lectern_turns_its_page_by_a_command() {
+    let place = "0000014000005040"
+    let click = "00 {place} 01 3f000000 3f000000 3f000000 00"
+    let clicked = ">{sb("block_place")}:{plain("{click} 00 07")}"
+    // A book with two pages, "A" and "B".
+    let book = "01 ed08 01 00 2c 00 00 00 00 02 08000141 00 08000142 00 01"
+    var t = translator(State.Play, true)
+    assert(exchange(mut t, Bound.Serverbound, "block_place", plain("{click} 07")) == [clicked.copy()])
+    // The game goes on with the other hand before it knows of a window. Nothing opens for that one.
+    _ = exchange(mut t, Bound.Serverbound, "block_place", plain("01 {place} 01 3f000000 3f000000 3f000000 00 08"))
+    _ = down(mut t, State.Play, "open_window", String("0711080000"))
+    _ = exchange(mut t, Bound.Clientbound, "window_items", plain("07 01 01 {book} 00"))
+    let shown = exchange(mut t, Bound.Clientbound, "craft_progress_bar", String("0700000001"))
+    assert(shown.len() == 3usize and shown[0].contains(hex_of("/refract lectern 2")) and shown[0].contains(hex_of("page 2")), "{shown}")
+    // The same click again, and in the window that opens the button for the first page.
+    assert(exchange(mut t, Bound.Serverbound, "chat_command", link_to("1")) == [clicked.copy()])
+    assert(exchange(mut t, Bound.Clientbound, "open_window", String("0811080000")) == [">{sb("enchant_item")}:0864", ">{sb("close_window")}:08"])
+    assert(exchange(mut t, Bound.Clientbound, "window_items", plain("08 01 01 {book} 00")).is_empty())
+    assert(exchange(mut t, Bound.Clientbound, "craft_progress_bar", String("0800000001")).is_empty())
+    let said = exchange(mut t, Bound.Clientbound, "craft_progress_bar", String("0800000000"))
+    assert(said.len() == 1usize and said[0].starts_with("<{cb("system_chat")}:") and said[0].contains(hex_of("shows page 1 now")) and said[0].ends_with("01"), "{said}")
+    // Taking the book.
+    assert(exchange(mut t, Bound.Serverbound, "chat_command", link_to("take")) == [clicked.copy()])
+    assert(exchange(mut t, Bound.Clientbound, "open_window", String("0911080000")) == [">{sb("enchant_item")}:0903", ">{sb("close_window")}:09"])
+    // A click of the player's own, and the lectern opens to be read again.
+    assert(exchange(mut t, Bound.Serverbound, "chat_command", link_to("take")) == [clicked.copy()])
+    _ = exchange(mut t, Bound.Serverbound, "block_place", plain("{click} 07"))
+    assert(exchange(mut t, Bound.Clientbound, "open_window", String("0a11080000")).is_empty())
+    // The lectern gives a signal and still has its book. Then it has none, and what the player holds stays in the hand.
+    for (state, there) in [("e79301", true), ("ea9301", false)] {
+        _ = down(mut t, State.Play, "block_change", "{place}{state}")
+        let answer = exchange(mut t, Bound.Serverbound, "chat_command", link_to("2"))
+        assert(answer.len() == 1usize and answer[0].starts_with(if there { clicked.copy() } else { "<{cb("system_chat")}:" }), "{answer}")
+    }
+    // Any other word is no command of this, nor is it one for a client that has the window.
+    assert(up(mut t, State.Play, "chat_command", String("0473617920")).len() == 1usize)
+    var newer = translator(State.Play)
+    assert(exchange(mut newer, Bound.Serverbound, "chat_command", link_to("1"))[0].starts_with(">"))
 }
 
 @test

@@ -3,12 +3,13 @@
 /// and their sources.
 module steps.s767_768.clientbound
 
-import nbt.tag.{Form, copy}
+import nbt.tag.{Form, copy, write}
+import std.nbt.{Tag}
 import session.{Seen}
 import step.{Ctx, Handler, Quick, Through}
 import steps.s767_768.bundles.{newer}
 import steps.s767_768.cutting.{MENU, recipe_name}
-import steps.s767_768.lectern.{LECTERN, readable}
+import steps.s767_768.lectern.{LECTERN, place_in, readable}
 import steps.s767_768.recipes.{declare, sets_as_recipes}
 import steps.s767_768.sizes
 import steps.s767_768.store.{ARROW, CREAKING, CREAKING_TRANSIENT, DOLPHIN, FALLING_BLOCK, GLOW_SQUID, MINECART_BLOCK, Mob, SALMON, SPECTRAL_ARROW, SQUID, Store, TRIDENT, boat_type, minecart}
@@ -130,6 +131,7 @@ impl Handler<Store> for Respawn {
     fn run(ctx: mut Ctx<Store>) ! Error {
         ctx.store.entities.clear()
         ctx.store.sizes.clear()
+        ctx.store.lectern.forget()
         try spawn_info(mut ctx.r, mut ctx.w)
         let kept = try ctx.r.u8()
         ctx.w.u8(kept)
@@ -581,8 +583,11 @@ pub struct BlockChange {}
 
 impl Handler<Store> for BlockChange {
     fn run(ctx: mut Ctx<Store>) ! Error {
-        try ctx.r.copy_to(mut ctx.w, 8usize)
-        ctx.w.varint(try ctx.store.down.ids.state(try ctx.r.varint()))
+        let place = try ctx.r.i64()
+        let state = try ctx.r.varint()
+        ctx.store.lectern.changed(place, state)
+        ctx.w.i64(place)
+        ctx.w.varint(try ctx.store.down.ids.state(state))
     }
 }
 
@@ -592,11 +597,14 @@ pub struct MultiBlockChange {}
 
 impl Handler<Store> for MultiBlockChange {
     fn run(ctx: mut Ctx<Store>) ! Error {
-        try ctx.r.copy_to(mut ctx.w, 8usize)
+        let section = try ctx.r.i64()
+        ctx.w.i64(section)
         let n = try ctx.r.count(MAX_LIST)
         ctx.w.varint(i32.wrap(n))
+        let watched = ctx.store.lectern.watches()
         for _ in 0usize..n {
             let record = try ctx.r.varlong()
+            if watched { ctx.store.lectern.changed(place_in(section, record & 0xFFF), i32.wrap(record >> 12)) }
             let state = try ctx.store.down.ids.state(i32.wrap(record >> 12))
             ctx.w.varlong((i64(state) << 12) | (record & 0xFFF))
         }
@@ -754,8 +762,8 @@ impl Handler<Store> for OpenScreen {
     fn run(ctx: mut Ctx<Store>) ! Error {
         let window = try ctx.r.varint()
         let menu = try ctx.r.varint()
+        let lectern = ctx.store.choices.wanted and menu == LECTERN
         ctx.store.cutter.open(window, menu == MENU)
-        ctx.store.lectern = -1
         ctx.store.smithing = if menu == SMITHING { window } else { -1 }
         if let chest = ctx.store.choices.open(window, menu, ctx.pictures) {
             var out = Writer.new()
@@ -763,10 +771,15 @@ impl Handler<Store> for OpenScreen {
             out.varint(chest)
             ctx.r.copy_rest_to(mut out)
             ctx.to_client("open_window", out)
-        } else if ctx.store.choices.wanted and menu == LECTERN {
-            ctx.store.lectern = window
-        } else {
+        } else if not lectern {
             ctx.pass()
+        }
+        if let button = ctx.store.lectern.open(window, lectern) {
+            var press = Writer.new()
+            press.varint(window)
+            press.varint(button)
+            ctx.to_server("enchant_item", press)
+            leave(mut ctx, window)
         }
     }
 }
@@ -780,7 +793,14 @@ impl Handler<Store> for ContainerSetData {
     fn run(ctx: mut Ctx<Store>) ! Error {
         var out = Writer.new()
         let window = try container_id(mut ctx.r, mut out)
-        if window == ctx.store.lectern or window == ctx.store.smithing { return }
+        if window == ctx.store.lectern.window {
+            // Its page, from 0, and it has nothing else.
+            _ = try ctx.r.i16()
+            let page = i32(try ctx.r.i16())
+            try show_page(mut ctx, page)
+            return
+        }
+        if window == ctx.store.smithing { return }
         if ctx.store.choices.board.is(window) {
             _ = try ctx.r.i16()
             if not ctx.store.choices.choose(i32(try ctx.r.i16())) { return }
@@ -838,13 +858,18 @@ fn show(ctx: mut Ctx<Store>, window: i32, places: List<i32>) {
     }
 }
 
-// `window_items` of a lectern: the client holds the book for as long as it takes to open it. The answer
-// to the click, which does nothing, is all the player's own stacks.
-fn read_out(ctx: mut Ctx<Store>, window: i32) ! Error {
-    ctx.store.lectern = -1
+// Closes the server's window of a lectern.
+fn leave(ctx: mut Ctx<Store>, window: i32) {
     var done = Writer.new()
     done.varint(window)
     ctx.to_server("close_window", done)
+}
+
+// `window_items` of a lectern: the book, to be read as soon as the server has said the page.
+fn read_out(ctx: mut Ctx<Store>, window: i32) ! Error {
+    // Closed already, with a button pressed.
+    if ctx.store.lectern.presses() { return }
+    leave(mut ctx, window)
     if (try ctx.r.count(MAX_LIST)) < 1usize { return }
     let start = ctx.r.mark()
     var gone = Writer.new()
@@ -853,6 +878,21 @@ fn read_out(ctx: mut Ctx<Store>, window: i32) ! Error {
     ctx.r.copy_since(start, mut one)
     var left = Reader.new(one.into_bytes())
     let book = try readable(mut left) else return
+    var r = Reader.new(book)
+    if let parts = try ctx.store.down.split(mut r) { ctx.store.lectern.holds(parts) }
+}
+
+// The lectern shows page `at`. The client holds the book for as long as it takes to open it. The answer to the click, which does
+// nothing, is all the player's own stacks.
+fn show_page(ctx: mut Ctx<Store>, at: i32) ! Error {
+    if ctx.store.lectern.as_asked(at) {
+        var said = Writer.new()
+        write(mut said, Form.Nameless, some(Tag.String("The lectern shows page {at + 1} now")))
+        // Over the hotbar.
+        said.bool(true)
+        ctx.to_client("system_chat", said)
+    }
+    let book = try ctx.store.lectern.turned(at) else return
     var shown = Writer.new()
     shown.i8(-2)
     shown.varint(0)
@@ -883,7 +923,7 @@ impl Handler<Store> for ContainerContent {
         var out = Writer.new()
         let window = try container_id(mut ctx.r, mut out)
         let state = try ctx.r.varint()
-        if window == ctx.store.lectern {
+        if window == ctx.store.lectern.window {
             try read_out(mut ctx, window)
             return
         }

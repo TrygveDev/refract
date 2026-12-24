@@ -24,7 +24,8 @@
 /// - Up to 1.20.2 the plugin makes one pack out of the server's own and Refract's (`textures.joined`), and that
 ///   goes out in the server's offer: the same question, and one answer, which is the server's. The first
 ///   player of a version gets the server's alone, as that is when the plugin hears of it. So does one whose game
-///   couldn't fetch the joined one. The server never hears of that.
+///   couldn't fetch the joined one. The server never hears of that. Once there is one with the newer sounds in it too, that goes out, and
+///   the one without them to a client that couldn't fetch it.
 /// - From 1.20.3 on Refract's goes out right before the server's and lies beneath it. It holds block states of the
 ///   game's own blocks, and up to 1.21.1 models of its own items, which the server's may have changed. So
 ///   the plugin looks which files the server's has (`textures.theirs`): what stands on one of those keeps its
@@ -65,12 +66,13 @@ import steps.s777_778.coats
 import steps.s777_778.invite
 import steps.s777_778.looks.{ItemLooks, Phase}
 import steps.s777_778.store.{Store}
+import textures.joined.{Joined}
 import textures.looks.{How, MODEL_BASE, looks_for, pack_for}
 import textures.theirs.{CHANNEL, hear}
 import types.pictures
 import types.text.{NEW_FORM_FROM}
 import types.text_packets.{ResourcePackPush}
-import wire.{MAX_STRING, Uuid, Writer}
+import wire.{MAX_STRING, Reader, Uuid, Writer}
 
 /// The first protocol whose client holds several server packs, each under its UUID: 1.20.3.
 pub const SEVERAL_PACKS: i32 = 765
@@ -82,6 +84,8 @@ const V1_8: i32 = 47
 pub const READY: str = "refract:pack"
 /// The channel of the host's answer to `Ctx.ask_sheets`.
 pub const SHEETS: str = "refract:sheets"
+/// The channel of what only gives the engine a turn (`Output.wakes`).
+const WAKE: str = "refract:wake"
 
 /// Its first answer, in place of an address, while the pack is being made.
 pub const BEING_MADE: str = "being made"
@@ -197,6 +201,13 @@ pub fn sheets_answer(sheets: List<List<u8>>) -> List<u8> {
     var w = Writer.new()
     w.string(String(SHEETS), MAX_STRING)
     w.raw(sheets_message(sheets))
+    return w.into_bytes()
+}
+
+/// What the host sends for `Output.wakes`.
+pub fn wake_message() -> List<u8> {
+    var w = Writer.new()
+    w.string(String(WAKE), MAX_STRING)
     return w.into_bytes()
 }
 
@@ -440,6 +451,18 @@ fn joined_offer(ctx: mut Ctx<Store>, id: Uuid, url: String) -> bool ! Error {
         ctx.r.seek(here)
         return false
     }
+    // Whether it is required, and why.
+    let rest = ctx.r.rest()
+    offer_in_place(mut ctx, made, id, url, sha1, rest)
+    ctx.store.look.phase = Phase.Offered
+    ctx.store.look.beneath = true
+    ctx.store.look.url = url.copy()
+    wonder(mut ctx)
+    return true
+}
+
+// Offers `made` as the server offered its own, `id`, which is kept in case the client can't fetch the other.
+fn offer_in_place(ctx: mut Ctx<Store>, made: Joined, id: Uuid, url: String, sha1: String, rest: List<u8>) {
     var alone = Writer.new()
     alone.uuid(id)
     alone.string(url, MAX_STRING)
@@ -448,24 +471,33 @@ fn joined_offer(ctx: mut Ctx<Store>, id: Uuid, url: String) -> bool ! Error {
     w.uuid(id)
     w.string(made.url, MAX_STRING)
     w.string(made.sha1, 40)
-    // Whether it is required, and why.
-    let rest = ctx.r.rest()
     alone.raw(rest)
     w.raw(rest)
     ctx.to_client("add_resource_pack", w)
     ctx.store.look.alone = some(alone.into_bytes())
-    ctx.store.look.phase = Phase.Offered
-    ctx.store.look.beneath = true
-    ctx.store.look.url = url.copy()
-    wonder(mut ctx)
+    ctx.store.look.sounds = made.sounds
+}
+
+// After the client couldn't fetch the pack that has the newer sounds in it too: offers the one without them in the place of `alone`, the server's own. False
+// if there is none.
+fn smaller_offer(ctx: mut Ctx<Store>, alone: List<u8>) -> bool ! Error {
+    var r = Reader.new(alone.copy())
+    let (id, url, sha1) = (try r.uuid(), try r.string(MAX_STRING), try r.string(40))
+    let made = ctx.joined_pack(url, sha1, sounds: false) else return false
+    let rest = r.rest()
+    offer_in_place(mut ctx, made, id, url, sha1, rest)
     return true
 }
 
 // The client's answer about a joined pack, which is the server's to know. Only that it couldn't be fetched stays
 // here, and the client is offered the server's own as it is.
-fn joined_answer(ctx: mut Ctx<Store>, id: Uuid, action: i32) {
+fn joined_answer(ctx: mut Ctx<Store>, id: Uuid, action: i32) ! Error {
     if action == FAILED {
         let alone = ctx.store.look.alone.take() ?? List<u8>()
+        let sounds = ctx.store.look.sounds
+        ctx.store.look.sounds = false
+        // It is many times as large as the one without them.
+        if sounds and (try smaller_offer(mut ctx, alone)) { return }
         var w = Writer.new()
         w.raw(alone)
         ctx.to_client("add_resource_pack", w)
@@ -477,6 +509,10 @@ fn joined_answer(ctx: mut Ctx<Store>, id: Uuid, action: i32) {
         return
     }
     ctx.store.look.alone = none
+    if ctx.store.look.sounds {
+        ctx.store.look.sounds = false
+        ctx.sounding(action == LOADED)
+    }
     if ctx.store.look.phase == Phase.Off {
         return
     }
@@ -525,6 +561,8 @@ impl Handler<Store> for Told {
         } else if channel == SHEETS {
             let sheets = ctx.r.rest()
             ctx.sheets(sheets)
+        } else if channel == WAKE {
+            // It has done what it is for.
         } else {
             ctx.pass()
         }
@@ -555,7 +593,7 @@ impl Handler<Store> for Answer {
         if id != PACK {
             let action = try ctx.r.varint()
             if ctx.store.look.alone != none {
-                joined_answer(mut ctx, id, action)
+                try joined_answer(mut ctx, id, action)
             } else {
                 tell_server(mut ctx, id, action)
             }

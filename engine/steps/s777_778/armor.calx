@@ -36,8 +36,8 @@ const COUNTS_ITEMS: i32 = 47
 const HAS_POWDER_SNOW_FROM: i32 = 755
 const SHOWS_COPPER_FROM: i32 = 763
 
-/// From 1.16.2 on a stack can hide that it is dyed.
-pub const HIDES_DYE_FROM: i32 = 751
+/// From 1.16.2 on a stack can hide that it is dyed, and from 1.13 on it does by the kind of number its color is (`steps.s765_766.items`).
+pub const HIDES_DYE_FROM: i32 = 393
 
 /// What a stack is called that is leather in the player's own window. All of them are common.
 const NAMES: [(i32, str); 8] = [

@@ -13,7 +13,8 @@
 ///
 /// The same recording isn't as loud and as high in every game: each has its own list of sounds, which says so for every recording, and Mojang
 /// has moved what the server used to say into it. A button was played at 0.3 of its loudness up to 1.19.2 and is played "as it is" since,
-/// so an older game would click more than three times as loud. `gen.loudness` has what the lists differ by.
+/// so an older game would click more than three times as loud. `gen.loudness` has what the lists differ by, and how much louder or softer
+/// a recording is than the one it stands in for.
 module types.sound
 
 import gen.loudness.{LOUDNESS}
@@ -138,12 +139,14 @@ struct Loud {
     name: str
     volume: f32
     pitch: f32
+    // Another recording stands in for it.
+    other: bool
 }
 
 fn louder(client: i32) -> List<Loud> {
     var out: List<Loud> = []
-    for (id, name, from, until, volume, pitch) in LOUDNESS {
-        if from <= client and client < until { out.push(Loud { id, name, volume, pitch }) }
+    for (id, name, from, until, volume, pitch, other) in LOUDNESS {
+        if from <= client and client < until { out.push(Loud { id, name, volume, pitch, other }) }
     }
     return out
 }
@@ -254,8 +257,9 @@ impl Names {
         if placed { try r.copy_to(mut w, 12usize) } else { w.varint(try r.varint()) }
         let volume = try r.f32()
         let wanted = volume * by.volume
-        // 1.8 hears a sound from as far as the packet is loud, whatever its own list says.
-        w.f32(if self.client < 107 { wanted.min(volume.max(1.0)) } else { wanted })
+        // Over 1 it only says from how far off a sound is heard, and that is as far for what stands in for it. 1.8 goes by the packet for
+        // that, whatever its own list says.
+        w.f32(if by.other and volume > 1.0 { volume } else if by.other or self.client < 107 { wanted.min(volume.max(1.0)) } else { wanted })
         w.f32((try r.f32()) * by.pitch)
     }
 
@@ -325,6 +329,21 @@ fn a_click_is_as_loud_as_the_newest_game_s() ! Error {
     assert(named.0 > 0.29 and named.0 < 0.31, "{named.0}")
     assert((try sound_at(names, 0, "minecraft:entity.cow.ambient", 0.4, 1.5)) == (0.4, 1.5))
     assert((try sound_at(names, 0, "shop:bell", 0.4, 1.5)) == (0.4, 1.5))
+}
+
+@test
+fn a_stand_in_is_as_loud_as_the_real_one() ! Error {
+    let old = sound_names(340, NEWEST, ["sound_effect", "entity_sound_effect", "stop_sound"]) else { panic("no names") }
+    // An armadillo, which a cat stands in for, is hardly heard.
+    let soft = try sound_at(old, 0, "minecraft:entity.armadillo.ambient", 1.0, 1.0)
+    assert(soft.0 < 0.2 and soft.1 == 1.0, "{soft.0} {soft.1}")
+    // From as far off as the server says.
+    assert((try sound_at(old, 0, "minecraft:entity.armadillo.ambient", 4.0, 1.0)).0 == 4.0)
+    // A frog is louder than the rabbit that stands in for it, but nothing is heard from farther off than it was.
+    let faint = try sound_at(old, 0, "minecraft:entity.frog.ambient", 0.2, 1.0)
+    assert(faint.0 > 0.4 and faint.0 <= 0.81, "{faint.0}")
+    assert((try sound_at(old, 0, "minecraft:entity.frog.ambient", 1.0, 1.0)).0 == 1.0)
+    assert((try sound_at(old, 0, "minecraft:entity.frog.ambient", 2.0, 1.0)).0 == 2.0)
 }
 
 // How loud and how high the client is told to play it.
