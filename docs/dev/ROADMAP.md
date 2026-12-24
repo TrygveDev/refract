@@ -210,6 +210,8 @@ out. All *read in the client's files* unless it says otherwise.
   more than 0.6 million (*counted*), or 1.7 ms there (*timed*, run 51252868890). What takes longest now comes right after it, the biomes: 1.4 to
   4.5 ms on GitHub's machines with 120 of a data pack (*timed*, run 51629282152). Three steps still take each
   biome apart (`s777_778`, `s773_774`, `s768_769`). The aim is 1 ms a frame.
+- **A full box of enchanted gear put down in creative mode** is the one packet of a player's that takes a little longer than it should: 2.2 to 2.7 ms on 1.8.9 to 1.12.2 (*timed*, run 51629282152), where `slowest.js` allows 2 and Calcite 20.
+  Which step takes most of it wasn't looked at. Start: `slowest.js --all 1.8.9`.
 - **A step's storage is moved for every packet one of its handlers gets**, and back after it. *Read in code.* What that costs was never measured, so time it
   before building a way around it. Start: `Live.run` in `engine/step.calx`.
 - **Newer clients on an older server** are not supported. Add routes as protocols appear beyond the server. The steps that lead up

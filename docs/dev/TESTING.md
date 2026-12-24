@@ -1186,6 +1186,10 @@ one. It shows that the packs reach the players, not how they look: that takes th
 Two more players, on 1.16.5 and 1.20.1, never answer the offer. Refract holds the world back for 30 seconds and must then let them in without a
 pack. All others answer as a game does, here and in the tests of a restart and an update.
 
+**How the server gets the textures** is a part of its own, without players (`--fetch`, played unless you say `none`): a first start that fetches them from Mojang, a second that has to find them on the disk, one
+without the plugin's memory, damaged and swapped files, and a web server in Mojang's place that does one thing wrong at a time. Each time it compares what lies in the folder, what the server hands out and what the
+log says. It takes a minute and a half, and the nightly plays it.
+
 ```sh
 gh workflow run real-client.yml -f versions=none -f bots='textures.js --restarts 1.8.9,1.16.5,1.21.4 --fresh none --clients none --fetch none'
 ```
@@ -1605,7 +1609,7 @@ gh workflow run real-client.yml --ref <branch> -f versions=none -f control=false
 ```
 
 It goes by loop turns, which are the same on every machine, so it runs in `ci`. A million of them take 0.5 to 1.7 ms on the
-machine the limits were set on, depending on the work. A server gives a call less: with four servers on one of GitHub's machines a million was up to 7 ms (run 51569348810). The longest call of the `hoard` stage was 8 to 14 ms in three such jobs (run 51575920682), and 12 to 20 before a window of full boxes took less work (run 51568554759). No packet of a large server took more than 0.95 million on 24 December, or 4.6 ms on GitHub's machines (*timed* on 14 versions, run 51629282152), and the limit is 1.2 million, a
+machine the limits were set on, depending on the work. A server gives a call less: with four servers on one of GitHub's machines a million was up to 7 ms (run 51569348810). The longest call of the `hoard` stage was 7 and 9 ms in two such jobs on 1.11.2 to 1.14.4, and 4 in one on 1.8.9, 1.9.4, 1.10.2 and 1.16.5 (run 51631426790). That morning it was 8 to 14 on the first four (run 51575920682), and 12 to 20 before a window of full boxes took less work (run 51568554759). No packet of a large server took more than 0.95 million on 24 December, or 4.6 ms on GitHub's machines (*timed* on 14 versions, run 51629282152), and the limit is 1.2 million, a
 sixteenth of Calcite's own. One that comes many times a minute has 0.8 million. A call of the login has 0.65: every player needs it, and nobody gets in without. What follows the answer about the
 pack has 0.45, as after a restart many give it at once. What a player sends stays below 0.4 million. Add a case when you find
 something else that grows with a server's age, its players or its plugins.

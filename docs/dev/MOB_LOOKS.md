@@ -159,11 +159,15 @@ Everything else stays with the stand-in, which is there but not seen: hits, clic
 go by what an entity is: 1.20.1 has a display's data under other numbers, and the step to 1.21.11 leaves out all but the first entries of what it didn't see come. So a packet with a kind of 0, which does go through the steps, needs a spawn that
 did too. The display with the block a sulfur cube has inside is the only one so far. And whatever can differ between two mobs of one look has to be one of those places: a ghast in a harness is smaller than one without. `every_step_takes_what_is_sent` in `likeness_test.calx` sends all of it both ways and compares.
 
+**From 1.21.5 to 1.21.8** `entity_look` tells a display to stay where it is at that moment, also on its way to where it was told to be (`ClientPacketListener.handleMoveEntity`). A mob that turned while it walked fell behind its stand-in, seen as a
+happy ghast up to two blocks away from who rode it. So the carrier is told where it looks with a step of nothing, `entity_move_look`, which leaves it on its way.
+
 The **name** of a mob would hang on the stand-in at its height, and an invisible mob shows none. So it is a text display over the real mob's head. One that only shows to who aims at the mob is seen from four blocks here.
 
 **The stand-in is seen instead**
 - while the mob rides something or is ridden into place by it, because a carrier can't sit there too,
-- by who steers it, the first of its riders: their game moves the mob before the server knows, and its parts would come behind,
+- by who steers it, the first of its riders: their game moves the mob before the server knows, and its parts would come behind. A nautilus and a happy ghast are seen by them too, because the server moves these for a client that has
+  another mob in their place (`mounts.STEERED`),
 - when there are more mobs near the player than `newer_mobs` in the settings (32 if not changed). The nearest get their looks, looked for twice in a second. Together they have eight displays for each at most, so of 32 bogged, which have
   twelve, 21 are shown (`Likeness.takes`). A display of a mob that moves by the clock counts as two, because it is told anew all the time: of happy ghasts it is 12,
 - for a player who hasn't taken the pack, and until the pack is loaded,
