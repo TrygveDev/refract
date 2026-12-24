@@ -66,6 +66,8 @@ const BURP: i32 = 935
 /// The first of the eight horns, `item.goat_horn.sound.0`.
 const HORN_SOUND: i32 = 589
 const OF_A_HORN: str = "minecraft:item.goat_horn.sound."
+/// The melody of a horn that says nothing of it (`Items.GOAT_HORN`).
+const USUAL: str = "minecraft:ponder_goat_horn"
 
 /// The items, by their numbers in 26.4.1. Of the armor there is a helmet, a chestplate, leggings and boots of each kind in turn.
 const FLINT_AND_STEEL: i32 = 1028
@@ -153,9 +155,10 @@ pub struct Lately {
     blows: bool = false
 }
 
-/// The server's horns, in its order.
+/// The server's horns, in its order, and which of them is `USUAL`, or -1.
 pub struct Horns {
     all: List<Horn> = []
+    usual: i32 = -1
 }
 
 /// What a client of protocol `client` needs on a server of protocol `server`, whose play packets are `clientbound` and `serverbound`, and whose
@@ -180,16 +183,17 @@ impl Played {
     /// Looks at the server's packet `registry`, for the horns. One that can't be read is reported by the step that reads it.
     pub fn learns(self, horns: mut Horns, body: List<u8>) {
         if let ok(all) = self.horns_in(body) {
-            if let some_of_them = all { horns.all = some_of_them }
+            if let some_of_them = all { horns = some_of_them }
         }
     }
 
-    fn horns_in(self, body: List<u8>) -> List<Horn>? ! Error {
+    fn horns_in(self, body: List<u8>) -> Horns? ! Error {
         var r = Reader.new(body.copy())
         if (try r.string(MAX_STRING)) != "minecraft:instrument" { return none }
-        var all = List<Horn>()
-        for _ in 0usize..(try r.count(MAX_LIST)) {
+        var out = Horns {}
+        for i in 0usize..(try r.count(MAX_LIST)) {
             let name = try r.string(MAX_STRING)
+            if name == USUAL { out.usual = i32.wrap(i) }
             let what = if try r.present() { (try read(mut r, Form.Nameless)) ?? Tag.End } else { Tag.End }
             let known = self.client >= HORNS_FROM and INSTRUMENTS.split(" ").contains(name.trim_prefix("minecraft:"))
             let far = match what.get(String("range")) ?? Tag.End {
@@ -197,9 +201,9 @@ impl Played {
                 Tag.Double(blocks) => f32.nearest(blocks),
                 _ => 256.0,
             }
-            all.push(Horn { known, sound: self.sound_in(what.get(String("sound_event")) ?? Tag.End), volume: far / 16.0 })
+            out.all.push(Horn { known, sound: self.sound_in(what.get(String("sound_event")) ?? Tag.End), volume: far / 16.0 })
         }
-        return some(all)
+        return some(out)
     }
 
     // An entry's sound as a packet has it: the game's horns by their number, others by the client's name for them. Empty for none.
@@ -346,8 +350,7 @@ impl Use {
 fn blown(l: Lately, hands: Hands, horns: Horns) -> Horn? ! Error {
     let held = hands.stack(l.slot) else return none
     if held.item != GOAT_HORN { return none }
-    // One without its own is the first (`Items.GOAT_HORN`).
-    var which = 0
+    var which = horns.usual
     for (kind, body) in held.added {
         if kind != INSTRUMENT { continue }
         var r = Reader.new(body.copy())
@@ -537,8 +540,10 @@ fn who_blows_a_horn_hears_it() ! Error {
     bell.insert(String("range"), Tag.Float(40.0))
     var registry = Writer.new()
     registry.string("minecraft:instrument", MAX_STRING)
-    registry.varint(3)
+    registry.varint(4)
+    // The server has them by their names, so the usual one isn't the first.
     for (name, its) in [
+        ("minecraft:admire_goat_horn", entry(Tag.String(String("minecraft:item.goat_horn.sound.4")), Tag.Float(256.0))),
         ("minecraft:ponder_goat_horn", entry(Tag.String(String("minecraft:item.goat_horn.sound.0")), Tag.Float(256.0))), ("my:bell", entry(Tag.Compound(bell), Tag.Float(32.0))),
         ("minecraft:sing_goat_horn", entry(Tag.String(String("minecraft:item.goat_horn.sound.1")), Tag.Float(256.0))),
     ] {
@@ -570,8 +575,8 @@ fn who_blows_a_horn_hears_it() ! Error {
     var chance = Chance {}
     // The client, the horn, what is heard, and how loud.
     let cases: List<(i32, List<u8>?, List<u8>, f32)> = [
-        (47, none, numbered_sound(HORN_SOUND), 16.0), (758, some([3u8]), numbered_sound(HORN_SOUND + 1), 16.0), (758, some([2u8]), named("my:bell", 40.0), 2.0),
-        (759, some([1u8]), [], 0.0), (759, none, [], 0.0), (765, some([2u8]), named("my:bell", 40.0), 2.0), (765, some(whole), named("my:horn", 8.0), 4.0), (758, some([9u8]), [], 0.0),
+        (47, none, numbered_sound(HORN_SOUND), 16.0), (758, some([4u8]), numbered_sound(HORN_SOUND + 1), 16.0), (758, some([3u8]), named("my:bell", 40.0), 2.0),
+        (759, some([1u8]), [], 0.0), (759, none, [], 0.0), (765, some([3u8]), named("my:bell", 40.0), 2.0), (765, some(whole), named("my:horn", 8.0), 4.0), (758, some([9u8]), [], 0.0),
     ]
     for (client, instrument, sound, volume) in cases {
         let shared = played(client, NEWEST, from_server(), from_client(), ["registry_data"])!

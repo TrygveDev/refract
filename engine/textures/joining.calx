@@ -15,6 +15,9 @@
 ///    (`textures.making`), then the server's list, the lines of those files, and the end. Then the new pack is put up. Where the pieces aren't
 ///    all there yet, as on a server's first start, it waits for them.
 ///
+/// Once it is up, `textures.gathering` makes another one of the same with the newer sounds in it (`Host.joined`), out of the pieces that stay here and of what
+/// is known of the server's list by then (`listing_file`).
+///
 /// An owner's pack can have 250 MB and tens of thousands of files, and Refract's several megabytes. No step has more of either than one piece. Those of
 /// the server's own stay in the folder, so that the next version's pack is made without fetching them again.
 ///
@@ -91,6 +94,8 @@ pub interface Host {
     fn warn(mut self, line: String)
     /// Has `look` called about once a second, or no more.
     fn watch(mut self, on: bool)
+    /// The pack made of the server's own at `url` is served now, for the clients whose first protocol is `protocol`.
+    fn joined(mut self, url: String, protocol: i32, theirs: Own)
 }
 
 pub const FOLDER: str = "textures/joined"
@@ -98,7 +103,25 @@ pub const FOLDER: str = "textures/joined"
 pub const KNOWN: str = "textures/joined/known.txt"
 
 /// How much of the server's own a step has.
-const PIECE: usize = 262144
+pub const PIECE: usize = 262144
+/// What stands behind the SHA-1 of a pack in `KNOWN` whose `listing_file` is there too. One without is from before there were any, and is made again.
+const LISTED_TOO: str = " listed"
+
+/// Where a piece of the files of the server's own pack with this list stays.
+pub fn own_piece(list: String, piece: usize) -> String {
+    return "{FOLDER}/{list}-{piece}.bin"
+}
+
+/// And one of its list.
+pub fn own_list(list: String, piece: usize) -> String {
+    return "{FOLDER}/{list}-list{piece}.bin"
+}
+
+/// What is known of that list beside the pack of Refract's with the SHA-1 `ours` (`Listing.anew`).
+pub fn listing_file(list: String, ours: String) -> String {
+    return "{FOLDER}/{list}-{ours}.listing"
+}
+
 /// The largest pack that is taken from a web server which only hands out all of it at once.
 const AT_ONCE: usize = 1000000
 
@@ -160,12 +183,12 @@ impl Job {
     }
 
     fn piece_file(self, piece: usize) -> String {
-        return "{FOLDER}/{self.theirs.list}-{piece}.bin"
+        return own_piece(self.theirs.list, piece)
     }
 
     // And one of its list.
     fn list_file(self, piece: usize) -> String {
-        return "{FOLDER}/{self.theirs.list}-list{piece}.bin"
+        return own_list(self.theirs.list, piece)
     }
 
     // The name Calcite knows the pack by.
@@ -454,6 +477,9 @@ fn go_on<H: Host>(h: mut H, now: mut Now, step: u32, at: usize, piece: usize, an
                 return
             }
             now.size = now.listing.size(job.theirs)
+            var known = Writer.new()
+            now.listing.anew(job.theirs).write(mut known)
+            try h.ask(Ask.Write(listing_file(job.theirs.list, job.ours()), known.into_bytes()), number_of(WRITTEN, at, 0))
             try go(mut h, mut now, DOWN, at, 0)
         },
         DOWN => try go(mut h, mut now, SERVED, at, 0),
@@ -542,8 +568,10 @@ fn served<H: Host>(h: mut H, now: mut Now, at: usize, answer: Answer) ! String {
     let url = now.jobs[at].url.copy()
     h.say("Players on {describe(now.jobs[at].protocol)} get the server's own resource pack and the newer textures in one, {answer.size / 1000} KB")
     // The server offers one pack of its own, so an address from before is no use.
-    let lines = now.jobs.filter(|j| j.url == url and j.stage != Stage.Failed and not j.sha1.is_empty()).map(|j| "{j.protocol} {j.theirs.list} {j.sha1}\n")
+    let lines = now.jobs.filter(|j| j.url == url and j.stage != Stage.Failed and not j.sha1.is_empty()).map(|j| "{j.protocol} {j.theirs.list} {j.sha1}{LISTED_TOO}\n")
     try h.ask(Ask.Write(String(KNOWN), "{url}\n{lines.join("")}".to_bytes()), number_of(GONE, at, 0))
+    let its = now.jobs[at].copy()
+    h.joined(its.url, its.protocol, its.theirs)
     next(mut h, mut now)
 }
 
@@ -599,7 +627,7 @@ fn again<H: Host>(h: mut H, now: mut Now, step: u32, at: usize, piece: usize) ! 
 pub fn sha1_of(known: String, protocol: i32, list: String) -> String {
     let start = "{protocol} {list} "
     for line in known.split("\n") {
-        if line.starts_with(start) { return line[start.len()..].copy() }
+        if line.starts_with(start) and line.ends_with(LISTED_TOO) { return line[start.len()..line.len() - LISTED_TOO.len()].copy() }
     }
     return String()
 }
@@ -612,11 +640,12 @@ fn tidy<H: Host>(h: mut H, now: Now, there: String) {
 }
 
 fn stale(there: List<String>, lists: List<String>) -> List<String> {
-    let ours = packs().map(|p| "{p.sha1}.zip")
+    var ours = List<String>()
+    for pack in packs() { for ending in ["zip", "listing"] { ours.push("{pack.sha1}.{ending}") } }
     var out = List<String>()
     for name in there {
         let parts = name.split("-")
-        if parts.len() == 2usize and (not lists.contains(parts[0]) or (parts[1].ends_with(".zip") and not ours.contains(parts[1]))) { out.push(name.copy()) }
+        if parts.len() == 2usize and (not lists.contains(parts[0]) or ((parts[1].ends_with(".zip") or parts[1].ends_with(".listing")) and not ours.contains(parts[1]))) { out.push(name.copy()) }
     }
     return out
 }
@@ -631,6 +660,8 @@ pub struct Pretend {
     log: List<String> = List<String>()
     serves: Map<String, String> = Map<String, String>()
     looks: bool = false
+    /// The packs it said are served.
+    pub done: List<(i32, Own)> = List<(i32, Own)>()
     theirs: List<u8> = List<u8>()
     /// What the web server says to the first so many fetches instead: 0 for no answer at all.
     refuses: usize = 0
@@ -672,9 +703,13 @@ impl Host for Pretend {
     fn say(mut self, line: String) { self.log.push(line.copy()) }
     fn warn(mut self, line: String) { self.log.push("warning: {line}") }
     fn watch(mut self, on: bool) { self.looks = on }
+    fn joined(mut self, url: String, protocol: i32, theirs: Own) {
+        assert(url == URL)
+        self.done.push((protocol, theirs.copy()))
+    }
 }
 
-const URL: str = "http://a/b.zip"
+pub const URL: str = "http://a/b.zip"
 
 impl Pretend {
     fn does(mut self, what: Ask) -> Answer {
@@ -734,6 +769,7 @@ impl Pretend {
             self.log = before.log
             self.serves = before.serves
             self.looks = before.looks
+            self.done = before.done
             self.now = []
             return
         }
@@ -742,7 +778,7 @@ impl Pretend {
     }
 
     fn stands(self) -> Pretend {
-        return Pretend { kept: self.kept.copy(), turns: self.turns.copy(), log: self.log.copy(), serves: self.serves.copy(), looks: self.looks }
+        return Pretend { kept: self.kept.copy(), turns: self.turns.copy(), log: self.log.copy(), serves: self.serves.copy(), looks: self.looks, done: self.done.copy() }
     }
 
     // One tick of the server. False if there's nothing left to do.
@@ -793,6 +829,10 @@ impl Pretend {
         for (what, number) in self.now { self.asked.push((what.copy(), number)) }
         self.now = []
     }
+
+    /// The pack that players on `protocol` get, the first of those that share it, and all files it has now.
+    pub fn served(self, protocol: i32) -> List<u8> { return self.files[self.serves["{protocol}.{mark_of(URL)}"]].copy() }
+    pub fn folder(self) -> Map<String, List<u8>> { return self.files.copy() }
 
     // Whether players on `protocol` get the pack of both, and it is what it ought to be.
     pub fn has(self, protocol: i32) -> bool {
