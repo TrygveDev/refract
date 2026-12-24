@@ -5,7 +5,6 @@
 /// hidden, and the right one is written like lore (`unseen`).
 module steps.s777_778.discs
 
-import nbt.tag.{Form, write}
 import std.nbt.{Tag}
 import steps.s777_778.maps.{Maps}
 import types.patch.{CUSTOM_DATA, JUKEBOX_PLAYABLE_778, Patch, TOOLTIP_DISPLAY}

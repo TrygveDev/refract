@@ -108,7 +108,7 @@ impl Unseen {
 
     /// Gives the stack its lines, unless it is one nobody reads them of (`lines` is false), and the glint. `song` is the line of a
     /// music disc the client lacks (`discs`).
-    pub fn show(self, patch: mut Patch, maps: Maps, lines: bool, song: Tag? = none) ! Error {
+    pub fn show(self, patch: mut Patch, maps: Maps, lines: bool, song: Tag?) ! Error {
         if patch.unseen.is_empty() and song == none { return }
         var note = 0
         if not patch.shines and not patch.says(GLINT) and patch.unseen.any(|e| e.0 == ENCHANTMENTS) {
@@ -132,7 +132,7 @@ impl Unseen {
         if not hidden.contains(LORE) {
             if let line = song {
                 if not hidden.contains(JUKEBOX_PLAYABLE_778) and before < MAX_LINES {
-                    try put(mut body, line, maps)
+                    try put(mut body, line.copy(), maps)
                     n += 1usize
                 }
             }
@@ -160,7 +160,7 @@ impl Unseen {
 }
 
 // Adds `line` in the client's form to those in `body`.
-fn put(body: mut Writer, line: Tag, maps: Maps) ! Error {
+fn put(body: mut Writer, line: own Tag, maps: Maps) ! Error {
     var one = Writer.new()
     write(mut one, Form.Nameless, some(line))
     var r = Reader.new(one.into_bytes())
