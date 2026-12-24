@@ -95,7 +95,7 @@ bold. **Name** says whether the player reads the real name when they aim at it, 
 | Camel Husk | 1.7 × 2.38 | 1.21.11 | Horse, **1.4 × 1.6** (1.8 to 1.19.2); Camel (1.19.3 to 1.21.10) | yes |
 | Cherry Boat | 1.38 × 0.56 | 1.19.4 | Oak Boat (1.8 to 1.19.3) | yes |
 | Cherry Boat with Chest | 1.38 × 0.56 | 1.19.4 | Oak Boat (1.8 to 1.18.2); Oak Boat with Chest (1.19 to 1.19.3) | yes |
-| Cod | 0.5 × 0.3 | 1.13 | Silverfish (1.8 to 1.12.2) | yes |
+| Cod | 0.5 × 0.3 | 1.13 | its item in the hand of an invisible Armor Stand (1.8 to 1.8.9); Silverfish (1.9 to 1.12.2) | yes |
 | Copper Golem | 0.49 × 0.98 | 1.21.9 | Bat (1.8 to 1.10.2); Vex (1.11 to 1.20.4); Iron Golem (1.20.5 to 1.21.8) | yes |
 | Creaking | 0.9 × 2.7 | 1.21.2 | Skeleton (1.8 to 1.10.2); Wither Skeleton (1.11 to 1.21.1) | yes |
 | Cushion | 1 × 0.25 | 26.3 | a Falling Block of a carpet in its color, a quarter as high and clicked a whole block high, with an invisible seat (1.8 to 1.19.3); a Block Display of a carpet in its color, four times as high as a carpet (1.19.4 to 26.2) |  |
@@ -143,9 +143,9 @@ bold. **Name** says whether the player reads the real name when they aim at it, 
 | Polar Bear | 1.4 × 1.4 | 1.10 | Cow, **0.9 × 1.3** (1.8 to 1.8.9); Cow, **0.9 × 1.4** (1.9 to 1.9.4) | yes |
 | Poplar Boat | 1.38 × 0.56 | 26.3 | Oak Boat (1.8 to 26.2) | yes |
 | Poplar Boat with Chest | 1.38 × 0.56 | 26.3 | Oak Boat (1.8 to 1.18.2); Oak Boat with Chest (1.19 to 26.2) | yes |
-| Pufferfish | 0.7 × 0.7 | 1.13 | Squid, **0.95 × 0.95** (1.8 to 1.8.9); Squid (1.9 to 1.12.2) | yes |
+| Pufferfish | 0.7 × 0.7 | 1.13 | its item in the hand of an invisible Armor Stand, **0.95 × 0.95** (1.8 to 1.8.9); Squid (1.9 to 1.12.2) | yes |
 | Ravager | 1.95 × 2.2 | 1.14 | Iron Golem, **1.4 × 2.9** (1.8 to 1.8.9); Iron Golem, **1.4 × 2.7** (1.9 to 1.13.2) | yes |
-| Salmon | 0.7 × 0.4 | 1.13 | Silverfish, **0.4 × 0.3** (1.8 to 1.12.2) | yes |
+| Salmon | 0.7 × 0.4 | 1.13 | its item in the hand of an invisible Armor Stand, **0.4 × 0.3** (1.8 to 1.8.9); Silverfish, **0.4 × 0.3** (1.9 to 1.12.2) | yes |
 | Shulker | 1 × 1 | 1.9 | Magma Cube (1.8 to 1.8.9) | yes |
 | Shulker Bullet | 0.31 × 0.31 | 1.9 | Snowball (1.8 to 1.8.9) |  |
 | Sniffer | 1.9 × 1.75 | 1.19.4 | Cow, **0.9 × 1.3** (1.8 to 1.8.9); Cow, **0.9 × 1.4** (1.9 to 1.9.4); Polar Bear, **1.3 × 1.4** (1.10 to 1.13.2); Polar Bear, **1.4 × 1.4** (1.14 to 1.19.3) | yes |
@@ -159,7 +159,7 @@ bold. **Name** says whether the player reads the real name when they aim at it, 
 | Text Display | 0 × 0 | 1.19.4 | Name of an invisible Armor Stand for each line (1.8 to 1.19.3) |  |
 | Trader Llama | 0.9 × 1.87 | 1.14 | Horse, **1.4 × 1.6** (1.8 to 1.10.2); Llama (1.11 to 1.13.2) | yes |
 | Trident | 0.5 × 0.5 | 1.13 | Arrow (1.8 to 1.12.2) |  |
-| Tropical Fish | 0.5 × 0.4 | 1.13 | Silverfish (1.8 to 1.12.2) | yes |
+| Tropical Fish | 0.5 × 0.4 | 1.13 | its item in the hand of an invisible Armor Stand (1.8 to 1.8.9); Silverfish (1.9 to 1.12.2) | yes |
 | Turtle | 1.2 × 0.4 | 1.13 | Squid, **0.95 × 0.95** (1.8 to 1.8.9); Squid, **0.8 × 0.8** (1.9 to 1.12.2) | yes |
 | Vex | 0.4 × 0.8 | 1.11 | Bat (1.8 to 1.10.2) | yes |
 | Vindicator | 0.6 × 1.95 | 1.11 | Witch (1.8 to 1.10.2) | yes |
@@ -244,6 +244,7 @@ These are themselves, but their game is older than the look or the behaviour, so
 | Camel Husk | dash, sitting (1.8 to 1.19.2) |
 | Cherry Boat | shaking over bubbles (1.8 to 1.12.2) |
 | Cherry Boat with Chest | shaking over bubbles (1.8 to 1.12.2) |
+| Cod | wriggling, turning red when it is hit, being dark at night (1.8 to 1.8.9) |
 | Copper Golem | weathering, handling items (1.8 to 1.21.8); what it holds (1.8 to 1.10.2, 1.20.5 to 1.21.8) |
 | Creaking | glowing eyes, falling apart (1.8 to 1.21.1) |
 | Cushion | three quarters of its height (1.8 to 1.19.3) |
@@ -283,9 +284,9 @@ These are themselves, but their game is older than the look or the behaviour, so
 | Polar Bear | standing up (1.8 to 1.9.4) |
 | Poplar Boat | shaking over bubbles (1.8 to 1.12.2) |
 | Poplar Boat with Chest | shaking over bubbles (1.8 to 1.12.2) |
-| Pufferfish | puffing up (1.8 to 1.12.2) |
+| Pufferfish | puffing up (1.8 to 1.12.2); wriggling, turning red when it is hit, being dark at night (1.8 to 1.8.9) |
 | Ravager | celebrating (1.8 to 1.13.2) |
-| Salmon | size (1.8 to 1.12.2) |
+| Salmon | size (1.8 to 1.12.2); wriggling, turning red when it is hit, being dark at night (1.8 to 1.8.9) |
 | Shulker | side it hangs on, opening, colour (1.8 to 1.8.9) |
 | Sniffer | sniffing and digging (1.8 to 1.19.3) |
 | Spruce Boat | shaking over bubbles (1.8 to 1.8.9) |
@@ -295,7 +296,7 @@ These are themselves, but their game is older than the look or the behaviour, so
 | Text Display | size, turning, alignment, background, shadow and see-through letters (1.8 to 1.19.3) |
 | Trader Llama | colour (1.8 to 1.10.2) |
 | Trident | glint (1.8 to 1.12.2) |
-| Tropical Fish | pattern (1.8 to 1.12.2) |
+| Tropical Fish | pattern (1.8 to 1.12.2); wriggling, turning red when it is hit, being dark at night (1.8 to 1.8.9) |
 | Turtle | baby (1.8 to 1.12.2) |
 | Vex | charging (1.8 to 1.10.2) |
 | Vindicator | celebrating (1.8 to 1.10.2) |
