@@ -117,9 +117,11 @@ fallback block pale_oak_slab -> smooth_quartz_slab
 fallback block ~pale_oak -> birch -- its leaves and sapling are dark oak's
 fallback block cherry_log -> dark_oak_log -- the bark is nearly black
 fallback block cherry_wood -> dark_oak_wood
-fallback block cherry_planks -> white_terracotta -- pale pink, as no wood is
+fallback block cherry_planks | stripped_cherry_log | stripped_cherry_wood -> white_terracotta -- pale pink, as no wood is
 fallback block ~cherry -> birch -- pink wood, light like birch
-fallback block mangrove_planks -> red_terracotta
+fallback block mangrove_planks | stripped_mangrove_log | stripped_mangrove_wood -> red_terracotta
+fallback block mangrove_stairs -> brick_stairs -- red, as no other stairs are before 1.16
+fallback block mangrove_slab -> brick_slab
 fallback block ~mangrove -> jungle -- reddish wood
 fallback block crimson_planks -> purple_terracotta
 fallback block ~bamboo -> oak -- bamboo planks are yellow
