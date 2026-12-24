@@ -329,7 +329,7 @@ impl Form {
             parts.push(literal(": "))
         }
         parts.push(one.written(if let Control.Range(from, to, _) = one.control { "Write a number from {digits(from)} to {digits(to)} behind the command, and press Enter." } else { String("Write your answer behind the command, and press Enter.") }))
-        return [joined(parts), quiet("Open the chat and click [{one.verb()}].")]
+        return [joined(parts), quiet("Open the chat to click on that word.")]
     }
 
     // The number of `word`.

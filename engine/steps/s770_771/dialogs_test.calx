@@ -211,7 +211,7 @@ fn a_plugins_question_is_a_book_to_answer_in() {
 fn what_is_written_in_the_chat_is_in_the_next_book() {
     var t = translator()
     _ = asks(mut t, SHOP)
-    assert(says(mut t, "refract answer 1.0") == ["How many: [write]</refract answer amount >", "Open the chat and click [write]."])
+    assert(says(mut t, "refract answer 1.0") == ["How many: [write]</refract answer amount >", "Open the chat to click on that word."])
     let page = says(mut t, "refract answer amount 12 or so")
     assert(page.len() == 1usize and page[0].contains("How many: 12 or so [change]</refract answer 1.0>"), "{page}")
     assert(says(mut t, "refract answer 1.open") == page)
@@ -279,7 +279,7 @@ fn every_input_goes_into_a_command() {
     _ = says(mut t, "refract answer 1.0")
     _ = says(mut t, "refract answer 1.2")
     for wrong in ["refract answer speed 11", "refract answer speed fast"] {
-        assert(says(mut t, wrong) == ["That has to be a number from 1 to 10.", "Speed: 2 [change]</refract answer speed 2>", "Open the chat and click [change]."])
+        assert(says(mut t, wrong) == ["That has to be a number from 1 to 10.", "Speed: 2 [change]</refract answer speed 2>", "Open the chat to click on that word."])
     }
     assert(says(mut t, "refract answer speed 3,6")[0].contains("Speed: 3.5 [change]"))
     assert(says(mut t, "refract answer why it's fun")[0].contains("it's [change]"))

@@ -70,7 +70,7 @@ export default {
     await arrives('The shop [open again]')
     const again = linked(lines()).get('[open again]')
     click('[write]')
-    await arrives('Open the chat and click [write]')
+    await arrives('Open the chat to click on that word')
     const write = linked(lines()).get('[write]')
     if (write !== '/refract answer amount ') ctx.problem(`[write] puts ${write} in the chat's line`)
     run(`${write ?? ''}12`)
