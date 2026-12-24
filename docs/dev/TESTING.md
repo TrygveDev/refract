@@ -656,7 +656,8 @@ loop turns instead of 1.7 ([the slowest call](#the-slowest-call)).
 
 With `--own-pack` somebody of each version comes first, so that Refract makes one pack out of the server's own and its own for those after them. Nobody who has that
 may be offered the server's alone. *Verified end to end* on 23 December 2026 (run 51242438734): all 52 stayed through both restarts, and so did all 41 from 1.13 on
-behind a Velocity. Only 1.20.2 was offered a pack again. The packs of both have grown since then, and take a minute or more to make instead of ten seconds. The check waits three for them.
+behind a Velocity. Only 1.20.2 was offered a pack again. The packs of both have grown since then and take longer to make, about a minute instead of ten seconds, so the check waits up to three minutes for them.
+On 24 December all 52 and all 41 were right again (run 51558900773), but both rounds are red for two steps of making those packs that took 10.0 to 11.2 ms, where Calcite allows 10.
 
 ## Proving the harness
 
