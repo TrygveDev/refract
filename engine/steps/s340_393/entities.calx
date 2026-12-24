@@ -6,6 +6,7 @@ import nbt.tag.{Form, copy}
 import fish.{KINDS, UNSEEN}
 import step.{Ctx, Handler}
 import steps.s340_393.chunk.{effect_state, state}
+import steps.s340_393.falls.{LEVITATION}
 import steps.s340_393.fish.{SHOWS, Told, comes, leave, told}
 import steps.s340_393.items.{down}
 import steps.s340_393.legacy.{legacy}
@@ -258,7 +259,7 @@ impl Handler<Store> for Painting {
 }
 
 /// 1.13's Slow Falling. The mapping data shows it as Jump Boost, which is right for a potion's look, but
-/// the client works out its own jumps, so the effect itself would make it jump higher.
+/// the client works out its own jumps, so the effect itself would make it jump higher. What it does to the client's own player is up to `falls`.
 const SLOW_FALLING: i32 = 28
 
 /// An effect the player gets.
@@ -277,13 +278,16 @@ impl Handler<Store> for EffectEnd {
     }
 }
 
-// Both packets start with the entity and the effect. The client doesn't hear of Slow Falling.
+// Both packets start with the entity and the effect. The client doesn't hear of Slow Falling itself.
 fn effect(ctx: mut Ctx<Store>, name: str) ! Error {
     let entity = try ctx.r.varint()
     let id = i32(try ctx.r.u8())
+    let (mine, begins) = (entity == ctx.store.player, name == "entity_effect")
     if id == SLOW_FALLING {
+        if mine { ctx.store.falls.slow = begins }
         return
     }
+    if id == LEVITATION and mine { ctx.store.falls.floated(begins) }
     let mapped = ctx.store.effects.get(id) else { fail "unknown effect {id}" }
     var out = Writer.new()
     out.varint(entity)
