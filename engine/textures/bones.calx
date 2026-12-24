@@ -12,7 +12,7 @@ module textures.bones
 import std.java.math.{acos, asin, atan2, cos, sin}
 import textures.cutout.{SIDES, list}
 import textures.shapes.{Cube, Part, Pose, Shape}
-import textures.walks.{Animation, Frame, POINTS, Track, Walk, What}
+import textures.walks.{Animation, Frame, POINTS, Pace, Track, Walk, What}
 import wire.{Reader, WireError, Writer}
 
 pub struct Vec {
@@ -209,13 +209,14 @@ fn hung(shape: Shape, part: usize, names: List<String>) -> (Turn, f64) {
 }
 
 /// How the bones `names` move while the mob walks, by its animation. `pace` is what its model says of it (`walks.pace`). Every part that moves has to be a bone, or one
-/// of those in `without`.
-pub fn walk_of(shape: Shape, names: List<String>, without: List<String>, walk: Animation, pace: (f32, f32)) -> Walk ! String {
-    for t in walk.tracks { if not names.contains(t.part) and not without.contains(t.part) { fail "{t.part} moves while the mob walks, and is no bone" } }
-    var out = Walk { round: f64(walk.length) * 20.0 / f64(pace.0), gain: f64(pace.1), bones: [[]] }
+/// of those in `without`. One that grows, as a nautilus's mouth does, stays as large as it is.
+pub fn walk_of(shape: Shape, names: List<String>, without: List<String>, walk: Animation, pace: Pace) -> Walk ! String {
+    let all = walk.tracks.filter(|t| t.what != What.Scale)
+    for t in all { if not names.contains(t.part) and not without.contains(t.part) { fail "{t.part} moves while the mob walks, and is no bone" } }
+    var out = Walk { round: f64(walk.length) * 20.0 / pace.faster, gain: pace.gain, rest: pace.rest, legs: pace.legs, clock: pace.clock, bones: [[]] }
     for name in names {
         var points = List<[f64; 6]>()
-        let tracks = walk.tracks.filter(|t| t.part == name)
+        let tracks = all.filter(|t| t.part == name)
         let (turn, scale) = hung(shape, shape.parts.position(|p| p.name == name) ?? 0, names)
         for i in 0usize..(if tracks.is_empty() { 0 } else { POINTS }) {
             var p = [0.0f64; 6]
@@ -234,7 +235,7 @@ pub fn walk_of(shape: Shape, names: List<String>, without: List<String>, walk: A
                         p[4] -= by.y * scale / 16.0
                         p[5] -= by.z * scale / 16.0
                     },
-                    Scale => fail "{name} grows while the mob walks",
+                    Scale => {},
                 }
             }
             points.push(p)
@@ -252,7 +253,7 @@ pub struct Sheet {
 
 /// The sheet of a mob: where its parts are joined, for whoever shows them, and how it walks. 1 byte how many bones, and for each: 1 byte the bone it hangs on, 1 byte how it
 /// moves, and nine f32: where its joint is, how it is turned, how much larger it is shown, and how far it reaches down and up. Behind them the walk: f32 how long a round
-/// is, or 0 and nothing more, f32 how strong, and for each bone 1 byte how many points, and six i16 for each.
+/// is, or 0 and nothing more, four f32 of how strong and how fast it is, and for each bone 1 byte how many points, and six i16 for each.
 pub fn sheet_of(made: List<(Bone, List<u8>)>, walk: Walk) -> List<u8> {
     var w = Writer.new()
     w.u8(u8.wrap(made.len()))
@@ -498,7 +499,8 @@ fn a_walk(part: String, what: What) -> Animation {
 @test
 fn the_bones_move_as_the_walk_has_the_parts() ! String {
     let names: List<String> = ["body", "head", "right_leg"]
-    let walk = try walk_of(a_mob(), names, [], a_walk("right_leg", What.Turn), (2.0, 2.5))
+    let pace = Pace { faster: 2.0, gain: 2.5, rest: 0.0, legs: 1.0, clock: 0.0 }
+    let walk = try walk_of(a_mob(), names, [], a_walk("right_leg", What.Turn), pace)
     // Ten of the legs' count, which goes twice as fast as the time and has 20 in a second.
     assert(walk.round == 10.0 and walk.gain == 2.5 and walk.bones.map(|b| b.len()) == [0usize, POINTS, 0, POINTS])
     let (up, bent) = (walk.at(1, 0.5)!, walk.at(3, 0.5)!)
@@ -507,11 +509,12 @@ fn the_bones_move_as_the_walk_has_the_parts() ! String {
     // One that is shown twice as large goes up twice as far.
     var large = a_mob()
     large.parts[0].pose.scale = [2.0, 2.0, 2.0]
-    assert(is_near((try walk_of(large, names, [], a_walk("right_leg", What.Turn), (2.0, 2.5))).at(1, 0.5)![4], 0.5))
+    assert(is_near((try walk_of(large, names, [], a_walk("right_leg", What.Turn), pace)).at(1, 0.5)![4], 0.5))
     // What can't be shown is said, and what isn't shown doesn't matter.
-    if let ok(_) = walk_of(a_mob(), names, [], a_walk("tail", What.Turn), (2.0, 2.5)) { panic("it has no tail") }
-    if let ok(_) = walk_of(a_mob(), names, [], a_walk("head", What.Scale), (2.0, 2.5)) { panic("no bone grows") }
-    _ = try walk_of(a_mob(), names, ["tail"], a_walk("tail", What.Turn), (2.0, 2.5))
+    if let ok(_) = walk_of(a_mob(), names, [], a_walk("tail", What.Turn), pace) { panic("it has no tail") }
+    _ = try walk_of(a_mob(), names, ["tail"], a_walk("tail", What.Turn), pace)
+    // Neither does what only grows.
+    assert((try walk_of(a_mob(), names, [], a_walk("tail", What.Scale), pace)).bones.map(|b| b.len()) == [0usize, POINTS, 0, 0])
 }
 
 @test

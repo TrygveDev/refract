@@ -311,7 +311,13 @@ impl Likeness {
     // How the legs of a mob that is shown will be when the client is done with a move (`legs`). All its layers walk alike.
     fn steps_of(self, b: Body) -> (i32, u8) {
         let look = b.look else return (0, 0)
-        return legs(b, self.sheets[self.looks[look].layers[0].shape].walk)
+        return legs(b, self.sheets[self.looks[look].layers[0].shape].walk, self.now)
+    }
+
+    // Whether a mob that is shown moves by the clock, so that it never is at rest.
+    fn hovers(self, b: Body) -> bool {
+        let look = b.look else return false
+        return b.first != 0 and self.sheets[self.looks[look].layers[0].shape].walk.clock > 0.0
     }
 
     // The displays of a mob.
@@ -647,7 +653,7 @@ impl Likenesses {
                 }
                 for _ in 0..ticks { stride(mut b, now) }
                 self.turn(m, mut b, mut out)
-                if goes_on(b) { m.restless = true }
+                if goes_on(b) or m.hovers(b) { m.restless = true }
             }
             m.mobs.insert(id, b)
         }
@@ -1041,13 +1047,14 @@ fn stride(b: mut Body, now: i64) {
 }
 
 // How far the legs are when a move's ticks have passed, in hundredths, or with a walk of its own how strong that is and how far in the round.
-fn legs(b: Body, walk: Walk) -> (i32, u8) {
-    if b.speed == 0.0 { return (0, 0) }
+fn legs(b: Body, walk: Walk, now: i64) -> (i32, u8) {
+    if b.speed == 0.0 and walk.rest == 0.0 { return (0, 0) }
     // A baby makes three steps for one of the grown ones (`LivingEntity.updateWalkAnimation`).
     let far = (b.swing + b.speed * f64(TICKS)) * (if b.baby { 3.0 } else { 1.0 })
     if walk.round > 0.0 {
-        let round = far / walk.round
-        return (i32.saturate((b.speed * walk.gain).min(1.0) * 100.0), u8.wrap(i32.saturate((round - round.floor()) * 256.0)))
+        // Those that go by the clock aren't all at the same: the number of a mob's displays is as good as any other.
+        let round = (far * walk.legs + f64.nearest(now + PACE + i64(b.first)) * walk.clock) / walk.round
+        return (i32.saturate(((b.speed + walk.rest) * walk.gain).min(1.0) * 100.0), u8.wrap(i32.saturate((round - round.floor()) * 256.0)))
     }
     return (i32.saturate((cos(far * 0.6662) * b.speed * 100.0).floor()), 0)
 }
