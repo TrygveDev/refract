@@ -1,0 +1,40 @@
+// A game works out by itself what light a block gives that changes, from the block it is shown: a candle shines like a torch, and glow berries stay dark. So it gets
+// the server's light around such a block. The bot works out none, so all it has there came from the server.
+import { at, spot } from '../context.js'
+
+/** The last protocol of 1.16.5, and of 1.20.2. */
+const [CANDLES, BULBS] = [754, 764]
+
+export default {
+  name: 'newer-lights',
+  timeoutMs: 60000,
+  async run (ctx) {
+    const { server, client } = ctx
+    if (ctx.protocol > BULBS) return { skipped: 'a game from 1.20.3 on has every light a player meets' }
+    const rows = []
+    const lamp = at(3, 2, 3)
+    /** Puts `block` there and waits for its light: `own` at the block, and one less with each block away from it. */
+    const shines = async (block, own) => {
+      await server.order(`setblock ${spot(lamp)} minecraft:${block}`)
+      const start = Date.now()
+      const light = () => [0, 1, 2].map(n => client.bot.world.getBlockLight(client.toClient({ ...lamp, x: lamp.x + n })))
+      const want = [0, 1, 2].map(n => Math.max(0, own - n))
+      const came = await ctx.until(() => String(light()) === String(want), 4000)
+      rows.push({ block, light: light(), ms: Date.now() - start })
+      if (!came) ctx.problem(`${block} gives the client ${light().join(', ')} and not ${want.join(', ')}`, ctx.packets(/light|map_chunk|block_change/, start))
+    }
+    try {
+      if (ctx.protocol > CANDLES) await shines('waxed_oxidized_copper_bulb[lit=true]', 4)
+      else {
+        await shines('candle[lit=true,candles=1]', 3)
+        await shines('candle[lit=true,candles=4]', 12)
+        await server.order(`setblock ${spot(at(3, 3, 3))} minecraft:stone`)
+        await shines('cave_vines[berries=true]', 14)
+        await shines('cave_vines[berries=false]', 0)
+      }
+    } finally {
+      await server.order(`fill ${spot(lamp)} ${spot(at(3, 3, 3))} minecraft:air`)
+    }
+    return { rows }
+  }
+}
