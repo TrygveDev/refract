@@ -5,7 +5,7 @@
 /// shows. When one of them is put anywhere the client gets the light around it once more, as the server has it.
 ///
 /// From 1.14 on that is a packet for some sections. The older games have light only with a chunk, so they get the chunks around it anew (`Ctx.resend_chunk`), at once
-/// for the first and then once a second, however many blocks there were.
+/// for the first and then once a second, however many blocks there were. While it goes on, as with a lamp on a clock, the time between grows to five seconds.
 ///
 /// The client still takes such a block for what it is shown as. If a lamp next to it goes out, it works out the light of both again, and is off until the next change.
 module steps.s777_778.lights
@@ -16,8 +16,9 @@ import wire.{Position}
 /// 1.13.2, the last that gets light only with a chunk.
 const WITH_CHUNKS: i32 = 404
 
-/// So many ticks lie between two times that such a game gets chunks for their light.
+/// So many ticks lie between two times that such a game gets chunks for their light, and at most so many after some times in a row.
 const PAUSE: i64 = 20
+const LONGEST: i64 = 100
 
 /// What is around some blocks whose light the client doesn't know, all of them in one box.
 pub struct Glow {
@@ -38,8 +39,9 @@ pub struct Part {
 pub struct Lights {
     /// The client's protocol.
     client: i32 = 0
-    /// When a client up to 1.13.2 last got chunks for their light, and those it gets next.
+    /// When a client up to 1.13.2 last got chunks for their light, how long it is until it may again, and those it gets next.
     since: i64 = 0
+    pause: i64 = PAUSE
     waits: List<(i32, i32)> = []
 }
 
@@ -109,7 +111,10 @@ impl Lights {
 
     /// The chunks a client up to 1.13.2 gets now, at the tick `now`, of those that wait for it.
     pub fn rest(mut self, now: i64) -> List<(i32, i32)> {
-        if self.waits.is_empty() or now - self.since < PAUSE { return [] }
+        let gone = now - self.since
+        if self.waits.is_empty() or gone < self.pause { return [] }
+        // What waited until now, or came right after, is one of a row.
+        self.pause = if gone < self.pause + PAUSE * 2 { (self.pause * 2).min(LONGEST) } else { PAUSE }
         self.since = now
         let all = self.waits.copy()
         self.waits.clear()
@@ -185,6 +190,31 @@ fn games_with_light_in_their_chunks_get_those_once_a_second() {
     let all = l.rest(120)
     assert(all.len() == 8usize, "{all.len()}")
     assert(l.rest(200).is_empty())
+}
+
+@test
+fn a_lamp_on_a_clock_brings_chunks_less_and_less_often() {
+    var l = Lights { client: 340 }
+    var glow = Glow {}
+    l.set(mut glow, spot(8, 70, 8), CANDLE)
+    var times = List<i64>()
+    for now in 100i64..700 {
+        let (_, chunks) = l.shine(glow, now)
+        if not chunks.is_empty() { times.push(now) }
+    }
+    assert(times == [100, 120, 160, 240, 340, 440, 540, 640], "{times}")
+    // After a while without, the first comes at once again and the next after a second.
+    for now in [900i64, 920] {
+        let (_, chunks) = l.shine(glow, now)
+        assert(not chunks.is_empty(), "{now}")
+    }
+}
+
+@test
+fn chunks_that_wait_are_nothing_to_another_world() {
+    var l = Lights { client: WITH_CHUNKS }
+    var glow = Glow {}
+    l.set(mut glow, spot(8, 70, 8), CANDLE)
     // Those of another world are nothing to it.
     let (_, again) = l.shine(glow, 200)
     let (_, late) = l.shine(glow, 201)
