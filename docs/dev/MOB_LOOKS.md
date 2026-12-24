@@ -156,7 +156,7 @@ Everything else stays with the stand-in, which is there but not seen: hits, clic
 
 **Packets that are alike** (`told`) go through the steps once. From then on the engine fills in the few places in which they differ, and that is where most of the speed comes from. But the steps never hear of a display that came so, and some
 go by what an entity is: 1.20.1 has a display's data under other numbers, and the step to 1.21.11 leaves out all but the first entries of what it didn't see come. So a packet with a kind of 0, which does go through the steps, needs a spawn that
-did too. The display with the block a sulfur cube has inside is the only one so far. `every_step_takes_what_is_sent` in `likeness_test.calx` sends all of it both ways and compares.
+did too. The display with the block a sulfur cube has inside is the only one so far. And whatever can differ between two mobs of one look has to be one of those places: a ghast in a harness is smaller than one without. `every_step_takes_what_is_sent` in `likeness_test.calx` sends all of it both ways and compares.
 
 The **name** of a mob would hang on the stand-in at its height, and an invisible mob shows none. So it is a text display over the real mob's head. One that only shows to who aims at the mob is seen from four blocks here.
 
@@ -226,5 +226,7 @@ Mobs of more parts, or that never hold still, for the looks alone:
 |---|---|---|---|---|
 | 32 bogged | 21 | 0.069 ms | 0.065 ms | not measured |
 | 16 happy ghasts | 12 | 0.092 ms | not measured | 0.081 ms |
+| 16 happy ghasts in harnesses (`--wears red_harness`) | 10 | 0.059 ms | not measured | 0.060 ms |
+| 32 zombie nautiluses in iron armor | 32 | 0.041 ms | not measured | not measured, 0.005 ms on 1.21.4 |
 
 The aim is less than 0.1 ms for the looks. That is why 32 is the most anyone sees unless the owner sets [`newer_mobs`](../../plugin/README.md#settings) higher, and the nearest come first.
