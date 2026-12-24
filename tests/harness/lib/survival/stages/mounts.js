@@ -1,7 +1,7 @@
 import { at } from '../context.js'
 import { entityData } from '../entities.js'
 import { Mounts, SPEEDS, STICKS, distance, leap } from '../mount.js'
-import { ride } from '../player.js'
+import { listen, ride } from '../player.js'
 
 // Everything a survival player rides and steers, got on with a right click, ridden ahead and got off
 // with the sneak key.
@@ -99,6 +99,7 @@ export default {
         if (!on()) ctx.problem(`${what}: the player is no longer on it`)
         else if (!await ride(ctx, { shift: true }, () => mounts.riding === null, 2000)) ctx.problem(`${what}: the sneak key doesn't get the player off`)
         else if (apartFrom && !await ctx.until(() => !mounts.position(seat), 1000)) ctx.problem(`${what}: the seat of its rider is left when they are off`)
+        if (what === 'happy_ghast') await this.back(ctx, mounts, where)
         await ride(ctx, {}, () => true, 100)
         await this.away(ctx, selector)
         if (water) await server.order(`fill ${p.x - 1} ${floor} ${p.z - 1} ${p.x + 1} -61 ${p.z + 24} minecraft:grass_block`)
@@ -131,6 +132,33 @@ export default {
       return off?.every(n => Math.abs(n) < 0.15)
     }
     if (!await ctx.until(near, 1500)) ctx.problem(`${what}: its rider sits ${off?.join(', ')} blocks from where the server has them`)
+  },
+
+  /**
+   * Who gets off a happy ghast is put on its back, which is solid for the server. A client before 1.21.6 has a ghast there, which isn't, and gets something solid
+   * (`engine/steps/s770_771/backs.calx`): nine shulkers, or four boats on 1.8, as high as the server's.
+   */
+  async back (ctx, mounts, where) {
+    const [type, high, many] = ctx.protocol < 107 ? [/boat/i, 0.6, 4] : [/shulker$/i, 1, ctx.protocol < 771 ? 9 : 0]
+    const solid = () => [...mounts.known.values()].filter(e => e.id < 0 && type.test(e.type) && mounts.position(e.id))
+    if (!await ctx.until(() => solid().length === many, 1500)) ctx.problem(`happy_ghast: its back is ${solid().length} things and not ${many}`)
+    const top = (await where()).y + 4
+    const off = solid().map(e => round(mounts.position(e.id).y + high - top)).filter(d => Math.abs(d) > 0.1)
+    if (off.length) ctx.problem(`happy_ghast: its back is ${off.join(', ')} blocks from where the server has it`)
+    // The player is told a place just above it, so that they aren't in it when their game takes it up.
+    if (many) {
+      const told = []
+      const quiet = listen(ctx.client, (name, p) => { if (name === 'position') told.push(p.y) })
+      const { x, z } = await where()
+      await ctx.server.order(`tp ${ctx.username} ${x} ${top} ${z} 0 0`)
+      await ctx.until(() => told.length, 1500)
+      quiet()
+      const above = round(told[0] - ctx.client.toClient({ x, y: top, z }).y)
+      if (!(above > 0.05 && above < 0.2)) ctx.problem(`happy_ghast: the player is put ${above} blocks above its back`)
+    }
+    // Under it the ghast is nobody's floor.
+    await ctx.server.order(`tp ${ctx.username} 8.5 -60 8.5 0 0`)
+    if (!await ctx.until(() => !solid().length, 1500)) ctx.problem('happy_ghast: its back is left when the player is on the ground')
   },
 
   async ask (ctx, mounts, { id, what, row, where }) {

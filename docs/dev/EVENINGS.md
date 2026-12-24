@@ -20,12 +20,16 @@ They are in `tests/harness/scenes/`, and [REAL_CLIENTS](REAL_CLIENTS.md) says ho
 | `evening-works.json` | Work: a tool on wood, copper, grass and a pumpkin, a cake with a candle, levers that move a lamp, a piston, a bulb, a dropper and a door, a repeater, a hopper, what falls, vines to climb and a pearl |
 | `changed-body.json` | A player and mobs whose size a plugin changed, and a player with little weight, strong legs, high steps, long arms and quick hands |
 | `typing-commands.json` | An operator who types the names of newer things |
+| `beside-newer-blocks.json` | A stone put beside, on and under a newer block, and on a floor of them |
 
 Two more need several players at once: `each-other` and [`pairs`](REAL_CLIENTS.md#in-pairs).
 
 Played so far with the pack and without it: 1.8.9, 1.9.4, 1.12.2, 1.13.2, 1.14.4, 1.16.5 and 1.18.2, on 24 December 2026. With the pack, all six
-evenings: 1.10.2, 1.11.2, 1.15.2, 1.17.1, 1.19.2, 1.19.4, 1.20.1 and 1.20.4 too, and nothing was new there.
+evenings: 1.10.2, 1.11.2, 1.15.2, 1.17.1, 1.19.2, 1.19.4, 1.20.1 and 1.20.4 too, and nothing was new there. The first three (`around`, `house`, `farm`) with the pack: 1.20.6, 1.21.1 and 1.21.4, and nothing was new,
+and once more on 1.8.9, 1.9.4, 1.12.2 and 1.16.5 after a day of changes, which showed what 1.8 refuses beside a newer block.
 `evening-more` with the pack: 1.8.9, 1.12.2, 1.16.5, 1.18.2, 1.20.4, 1.21.4 and 1.21.11. `evening-works`: 1.8.9, 1.12.2 and 1.16.5.
+
+**Not played yet:** `evening-night`, `evening-nether` and `evening-words` on 1.20.6, 1.21.1 and 1.21.4, and any evening on 1.21.3, 1.21.5 to 1.21.10, 26.1.2, 26.2 and 26.3. Of 1.21.11 only `evening-more`.
 
 The newer mobs in motion (`evening-mobs`, with the pack): 1.9.4, 1.12.2 and 1.16.5. None stands beside its place, lags behind, stays lying after it died or leaves something behind.
 
@@ -44,6 +48,8 @@ Nothing, on none of the seven versions, with the pack or without it.
 
 | What a player notices | Versions | How to see it | Where it stands |
 |---|---|---|---|
+| Nobody can build on from a newer whole block, with the pack: a solid block can't be put beside it, on it or on a floor of them. The game refuses by itself, as the stands that carry the pictures are in that place. Torches, doors and signs go down | 1.8 to 1.8.9 since #642, *seen* on 1.8.9, and not on 1.12.2 and 1.13.2 | `beside-newer-blocks`, `evening-house` | Open, with 1.8. The pack is off there until a player turns it on |
+| In adventure mode nobody could break or place anything with a tool that says which blocks it is for (`can_break`, `can_place_on`), and its tooltip said nothing of them | 1.8 to 1.20.4, *seen* on 1.8.9, 1.12.2 and 1.16.5. With the pack, newer blocks on every version | `evening-more` | Mended (#721) |
 | It snowed in a meadow, and the grass was the color of a cold place | 1.8 to 1.16.1, *seen* on five | `evening-around` | Mended (#655) |
 | Everything below the horizon was white on the back of a happy ghast | 1.8 to 1.21.5, *seen* from 1.8.9 to 1.18.2 | `evening-farm` | Mended (#664) |
 | A command that names a newer item, block, mob or effect was red while it was typed, and completed nothing | from 1.13, *seen* from 1.13.2 to 1.18.2 | `typing-commands` | Mended (#674) |
@@ -59,7 +65,7 @@ Nothing, on none of the seven versions, with the pack or without it.
 | What a plugin changes about a body does nothing: size, weight, the strength of a jump, the height of a step, how far one reaches. A mob made small is hit where the small one is, and looks as large as ever | 1.8 to 1.20.4, *seen* on 1.8.9, 1.16.5 and 1.20.4 | `changed-body` | Open, and in the table now: those games have no such thing. A stronger jump and less weight could be shown by effects |
 | The chat said "Set Spawn" after a bed | 1.8 to 1.14.4, *seen* on five | `evening-house` | Mended (#674) |
 | A breeze is hidden in black smoke, with the pack | 1.9 to 1.20.2, *seen* on 1.9.4, 1.12.2 and 1.16.5 | `evening-mobs` | Open, with the mobs: what carries its parts is a blaze, whose game makes the smoke |
-| A cloud on the ground, from a lingering potion, can't be seen. What a dragon breathes is one too (*read in code*) | 1.8 to 1.8.9, *seen* on 1.8.9 | `evening-more` | Open, with 1.8 |
+| A cloud on the ground, from a lingering potion, can't be seen. What a dragon breathes is one too (*read in code*) | 1.8 to 1.8.9, *seen* on 1.8.9 | `evening-more` | Being mended (#725) |
 | `@e[type=happy_ghast]` is red while it is typed. The command works | from 1.13, *seen* on 1.13.2 and 1.16.5 | `typing-commands` | Open: a game reads a selector with its own list of mobs, and no other argument takes everything a selector can have |
 | `/summon`, `/playsound`, `/particle`, `/clear` and `/execute if block` complete no newer names | from 1.13, and 1.8 to 1.12.2 nothing at all. *Read in code* | `typing-commands` | Mended in Calcite ([calcite#1808](https://github.com/ellipog/calcite/pull/1808)), so with the next Calcite. Not seen with it yet |
 
@@ -68,7 +74,7 @@ Nothing, on none of the seven versions, with the pack or without it.
 | What a player notices | Versions | How to see it | Where it stands |
 |---|---|---|---|
 | Levers on a floor or under a ceiling lay crosswise | 1.8 to 1.12.2, *seen* on 1.8.9 and 1.12.2 | `levers` | Mended (#736) |
-| A spear in the hand is a small flat picture, and from 1.21.4 on it lies across the player instead of standing upright, with the pack | 1.9 to 1.21.10, *seen* on seven | `charging-spear` | Being mended |
+| A spear in the hand is a small flat picture, and from 1.21.4 on it lies across the player instead of standing upright, with the pack | 1.9 to 1.21.10, *seen* on seven | `charging-spear` | Being mended (branch `items/a-spear-in-the-hand`) |
 | Copper chests are gift boxes from 24 to 26 December, as every chest is there | 1.14.4 to 1.18.2, *seen* | `evening-house` on those days | Mended with the pack (#671). Without it, and on 1.8, the stand-in is a chest |
 | A decorated pot is a plain block of terracotta | 1.14 to 1.19.3, *seen* | `evening-house` | Mended with the pack (#671) |
 | A piglin that looks at gold lets its arm hang, and the ingot floats beside its face, with the pack | up to 1.15.2, *seen* on 1.9.4 and 1.12.2 | `evening-nether` | Open, with the mobs |

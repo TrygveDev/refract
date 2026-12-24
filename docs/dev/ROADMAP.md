@@ -58,9 +58,6 @@ packets. What is left:
 
 - **A spear's charge on foot does nothing on 1.8**, because the game walks slowly while it blocks with the sword it is shown. On
   a mount it should work, which was not played. Up to 1.21.10 a shield in the off hand goes up with every use of a spear, and slows the player too. *Read in the jars.*
-- **1.8 shows hearts for half a minute over an animal that wasn't fed**: a cow or a sheep clicked with dry grass, which is wheat there, and a strider, which is a cow, clicked with
-  wheat. Everything else a stand-in does to a mob is put right (`engine/mob_clicks.calx`). From 1.9 on the game leaves the feeding to the server. The game stops the hearts when it
-  hears that the animal's age isn't 0 (byte 12 of its data), so 1 and then 0 again would do. The server's own format has no such number, only whether it is a baby. *Read in the jars.*
 - **Stand-ins stack higher or lower than the real item** up to 1.20.4, where a stack can't say its limit itself.
 - **A rare newer item has a colored name in the list on a closed box** on 1.20.5 to 1.21.11, where the game writes them all in one
   color. *Read in code.* On older versions `uncolor` in `engine/steps/s765_766/items.calx` takes the color off.
@@ -122,6 +119,8 @@ packets. What is left:
   second sooner than on 26.4.1, and from 25 blocks as late (*its own game*, scene `falls.json`). 1.8 begins only 2.3 blocks down, since what is told then could take the next jump from who has just landed. To begin
   sooner Refract would have to know the ground before the player.
 - **Stand-ins that are solid where the block is not.** Powder snow can be stood on up to 1.16.5 by who has no pack, on 1.8 by who has not turned it on (*measured* with bots). [BLOCKS](../BLOCKS.md) has them all, on every version. Start: the block tables ([MAPPINGS](MAPPINGS.md)).
+- **On 1.8 a solid block can't be put beside, on or under a newer whole block**, with the pack. That game refuses a place where a living thing stands, and the stands that carry the
+  pictures are there. *Measured* (`beside-newer-blocks.json`). A mark without size on the lowest edge of the place may not count, or the click in the air could be taken for one on the block.
 - **A refused placing is only tried on samples**: doors, beds, a tall plant, fences and what else is joined to its neighbours, and buckets when the
   server says no (scenes `refused-halves.json` and `refused-neighbours.json`, and `protected` and `buckets` in the survival suite). What is allowed has been gone through: every item placed on land and in water, and
   every block clicked with an empty hand and 29 items, does on 1.8.9, 1.9.4, 1.12.2, 1.13.2, 1.14.4, 1.16.5, 1.17.1, 1.19.4, 1.20.4 and 1.21.1 what it does on 26.4.1
@@ -139,6 +138,8 @@ packets. What is left:
 
 - **Small blocks an older game has less of, in another pose.** Players who crouch, swim or glide are taken to stand
   (`engine/steps/s777_778/obstacles.calx`), so one who crawls under a hanging lantern is led around it. *Read in code.*
+- **A changed body does nothing up to 1.20.4**: size, weight, jump strength, step height and reach (`changed-body.json`). Effects could show a stronger jump and less weight there,
+  and a mob a plugin made small could go as its young.
 
 ### Containers and crafting
 
@@ -240,8 +241,9 @@ out. All *read in the client's files* unless it says otherwise.
   runs Linux programs only, so it takes such a computer, or a whole Windows inside qemu.
 - **The Linux ARM64 library is only played in drag and drop**, on GitHub's machines: every version joins once, and a restart. The 52 whole sessions and Mojang's own client run on x64 alone, and how long
   a call takes on a small ARM machine isn't measured. Start: `sessions` in `.github/workflows/release-file.yml`.
+- **The evenings aren't played on every version yet.** [EVENINGS](EVENINGS.md#the-scenes) says which are left: most of 1.21.3 to 26.3.
 - **The audit of meanings** on the branch `audit/semantics` compares what a packet's values mean in each version. It needs its
-  coverage map, tests and a CI step. Leads it has not followed: map colours, `craft_progress_bar`, types of command
+  coverage map, tests and a CI step. Every numbered block state and item of 1.12.2 is held against the game's own list since. Leads it has not followed: map colours, `craft_progress_bar`, types of command
   arguments, the `MC|*` channels in `s340_393`, `edit_book` in `s753_754` and `s755_756`, spawns of paintings and orbs, fields
   of the configuration and login, and biomes with a particle the client lacks.
 - **A real account behind a Velocity** is not tried. Bots on every version from 1.13 are, and Mojang's own client on 20 of them, with a login service of ours

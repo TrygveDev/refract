@@ -1,0 +1,194 @@
+/// Which blocks a tool may break or be placed on, as an older game has them.
+///
+/// In adventure mode a player breaks only what the stack in the hand names in `can_break`, and builds only on what `can_place_on` names. The
+/// game goes by that itself and sends nothing about any other block, so a rule it can't read is a tool that does nothing. Two things
+/// stand between the rule and an older game:
+///
+/// - A newer block is another one there, and not always the one its number falls back to: two of a newer slab on each other are a
+///   whole block, and with Refract's pack a newer block takes the place of a state nobody uses, of a block that has nothing to do with it.
+///   So the step from 26.4 writes in its place all blocks that the client gets for any of its states (`Shown`).
+/// - Up to 1.20.4 a rule is a list of names, which the step from 1.20.5 makes of the numbers (`Names`). Before 1.13 a game takes the number
+///   of a block too (`Block.getBlockFromName`, 1.8.9 to 1.12.2 jars), and has two blocks for some that are one now.
+module types.rules
+
+import gen.blocks.{FIRSTS, NAMES, RENAMED}
+import mappings.lookup.{IdMap, Registry, load}
+import mappings.mobs.{NEWEST}
+
+/// The first protocol (1.13) where every block has a name of its own.
+pub const FLAT_FROM: i32 = 393
+
+/// The protocol below the newest blocks, which the step from 26.4 writes.
+const BELOW: i32 = 777
+
+/// The blocks from before 1.13 that are one now: still and flowing, single and double, off and lit, and by day and by night.
+const PAIRS: [(i32, i32); 14] = [(8, 9), (10, 11), (43, 44), (61, 62), (73, 74), (75, 76), (93, 94), (99, 100), (123, 124), (125, 126), (149, 150), (151, 178), (181, 182), (204, 205)]
+
+/// The tables from one protocol to another.
+struct Way {
+    tables: List<IdMap> = []
+}
+
+impl Way {
+    fn between(from: i32, to: i32, of: Registry) -> Way {
+        let maps = load()
+        var tables: List<IdMap> = []
+        let chain = maps.chain(from, to) else return Way {}
+        for i in 1usize..chain.len() {
+            // The data is whole, which its own tests see to.
+            if let table = maps.table(chain[i - 1usize], chain[i], of) { tables.push(table) }
+        }
+        return Way { tables: tables }
+    }
+
+    fn end(self, id: i32) -> i32? {
+        var at = id
+        for table in self.tables {
+            let next = table.get(at) else return none
+            at = next
+        }
+        return some(at)
+    }
+}
+
+/// The block of 26.4 that has the state `state`.
+fn block_of(state: i32) -> i32 {
+    var (low, high) = (0usize, NAMES.len() - 1usize)
+    while low < high {
+        let middle = (low + high + 1usize) / 2usize
+        if i32(FIRSTS[middle]) <= state { low = middle } else { high = middle - 1usize }
+    }
+    return i32.wrap(low)
+}
+
+/// Looks up what a client has for the blocks of 26.4.
+pub struct Shown {
+    client: i32
+    down: Way
+    up: Way
+    states: Way
+    back: Way
+}
+
+impl Shown {
+    pub fn on(client: i32) -> Shown {
+        return Shown {
+            client: client,
+            down: Way.between(NEWEST, client, Registry.Block),
+            up: Way.between(client, NEWEST, Registry.Block),
+            states: Way.between(BELOW, client, Registry.BlockState),
+            back: Way.between(client, NEWEST, Registry.BlockState),
+        }
+    }
+
+    /// Whether the client has block `block` itself, and says its name right.
+    pub fn knows(self, block: i32) -> bool {
+        if self.client < FLAT_FROM { return false }
+        let there = self.down.end(block) else return true
+        return self.up.end(there) == some(block)
+    }
+
+    /// The blocks the client has in its world where the server has `block`, one it doesn't know, by their numbers in 26.4. `states` is the table of
+    /// block states down from 26.4, with what the client's pack has in it. `beneath` has what lies under the models that displays draw
+    /// over a block: one of its states, and the state there.
+    pub fn of(self, block: i32, states: IdMap, beneath: List<(i32, i32)>) -> List<i32> {
+        if block < 0 or usize.wrap(block) >= NAMES.len() { return [] }
+        var out: List<i32> = []
+        var last = -1
+        let (first, next) = (i32(FIRSTS[usize.wrap(block)]), i32(FIRSTS[usize.wrap(block) + 1usize]))
+        for state in first..next {
+            let sent = states.get(state) ?? 0
+            // Whole rows of states are often one there.
+            if sent == last { continue }
+            last = sent
+            self.add(sent, mut out)
+        }
+        for (over, state) in beneath {
+            if over >= first and over < next { self.add(states.get(state) ?? 0, mut out) }
+        }
+        return out
+    }
+
+    // Adds the block that the client has for the state `sent` of 26.3, but for air, which nobody can hit.
+    fn add(self, sent: i32, out: mut List<i32>) {
+        let there = self.states.end(sent) else return
+        let state = self.back.end(there) else return
+        let block = block_of(state)
+        if state != 0 and not out.contains(block) { out.push(block) }
+    }
+}
+
+/// Says the blocks of a rule as a game up to 1.20.4 does.
+pub struct Names {
+    client: i32
+    down: Way
+    up: Way
+}
+
+impl Names {
+    /// For blocks of protocol `from`.
+    pub fn on(client: i32, from: i32) -> Names {
+        return Names { client: client, down: Way.between(from, client, Registry.Block), up: Way.between(client, NEWEST, Registry.Block) }
+    }
+
+    /// What block `block` is called: a name, or a number before 1.13, and there two if the game has two blocks for it. Nothing if it is air there.
+    pub fn of(self, block: i32) -> List<String> {
+        let there = self.down.end(block) else return []
+        if there == 0 { return [] }
+        if self.client < FLAT_FROM {
+            for (one, other) in PAIRS {
+                if there == one or there == other { return ["{one}", "{other}"] }
+            }
+            return ["{there}"]
+        }
+        let now = self.up.end(there) else return []
+        for (last, renamed, older) in RENAMED {
+            if now == renamed and self.client <= last { return ["minecraft:{older}"] }
+        }
+        return ["minecraft:{NAMES[usize.wrap(now)]}"]
+    }
+}
+
+/// The key of the name of block `block` of 26.4.
+pub fn key_of(block: i32) -> String? {
+    if block < 0 or usize.wrap(block) >= NAMES.len() { return none }
+    return some("block.minecraft.{NAMES[usize.wrap(block)]}")
+}
+
+fn numbered(name: str) -> i32 { return i32.wrap(NAMES.to_list().position(|n| n == name)!) }
+
+@test
+fn a_block_is_called_what_the_game_calls_it() {
+    for (client, name) in [(47, "31"), (340, "31"), (393, "minecraft:grass"), (764, "minecraft:grass"), (765, "minecraft:short_grass")] {
+        assert(Names.on(client, NEWEST).of(numbered("short_grass")) == [String(name)], "{client}")
+    }
+    assert(Names.on(340, NEWEST).of(numbered("furnace")) == [String("61"), String("62")])
+    for client in [47, 765] { assert(Names.on(client, NEWEST).of(0).is_empty(), "{client}") }
+}
+
+// What a client has for each block, through the tables themselves, against what the names make of the numbers.
+@test
+fn every_state_of_a_block_is_one_the_rule_says() {
+    let maps = load()
+    for client in [47, 340, 393, 754, 765] {
+        let states = maps.compose(maps.chain(NEWEST, client)!, Registry.BlockState)!
+        let shown = Shown.on(client)
+        let names = Names.on(client, NEWEST)
+        let below = maps.table(778, BELOW, Registry.BlockState)!
+        let back: IdMap? = if client < FLAT_FROM { none } else { maps.compose(maps.chain(client, NEWEST)!, Registry.BlockState) }
+        for block in 0..i32.wrap(NAMES.len()) {
+            let named: List<i32> = if shown.knows(block) { [block] } else { shown.of(block, below, []) }
+            var says: List<String> = []
+            for one in named { says.extend(names.of(one)) }
+            var last = 0
+            for state in i32(FIRSTS[usize.wrap(block)])..i32(FIRSTS[usize.wrap(block) + 1usize]) {
+                let there = states.get(state)!
+                let one = if let up = back { block_of(up.get(there)!) } else { there >> 4 }
+                if there == 0 or one == last { continue }
+                last = one
+                let ones: List<String> = if back != none { names.of(one) } else { ["{one}"] }
+                for name in ones { assert(says.contains(name), "{client}: {NAMES[usize.wrap(block)]} is {name} in state {state}, and the rule doesn't say so") }
+            }
+        }
+    }
+}
