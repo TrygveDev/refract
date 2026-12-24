@@ -50,7 +50,21 @@ its size below goes on deciding what a click or a blow hits. [MOB_LOOKS](dev/MOB
 
 | Entity | Shown as itself on |
 |---|---|
+| Armadillo | 1.19.4 to 1.20.4 |
+| Bogged | 1.19.4 to 1.20.4 |
+| Breeze | 1.19.4 to 1.20.2 |
 | Copper Golem | 1.19.4 to 1.21.8 |
+| Creaking | 1.19.4 to 1.21.1 |
+| Frostbite | 1.19.4 to 26.3 |
+| Happy Ghast | 1.19.4 to 1.21.5 |
+| Nautilus | 1.19.4 to 1.21.10 |
+| Parched | 1.19.4 to 1.21.10 |
+| Sulfur Cube | 1.19.4 to 26.1.2 |
+| Zombie Nautilus | 1.19.4 to 1.21.10 |
+
+A cow of a cold or a warm place looks so too, on 1.19.4 to 1.21.4.
+A pig of a cold or a warm place looks so too, on 1.19.4 to 1.21.4.
+A chicken of a cold or a warm place looks so too, on 1.19.4 to 1.21.4.
 
 ## What each one is shown as
 

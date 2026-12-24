@@ -146,6 +146,35 @@ impl<S> Ctx<S> {
         self.effects.push(Effect.ForgetAlike)
     }
 
+    /// Has the steps between translate a packet for the client now, and keeps what becomes of it at the client's end until
+    /// `fetch_aside`: for a change that takes many packets and that the client has to see all at once. `of` says what they are about,
+    /// such as a chunk: those that are about the same stay in their order.
+    pub fn to_client_aside(mut self, name: str, body: Writer, of: i64) {
+        if self.refused(body) {
+            return
+        }
+        let start = self.bytes.len()
+        body.append_to(mut self.bytes)
+        self.effects.push(Effect.ToClientAside { name: name, start: start, end: self.bytes.len(), of: of })
+    }
+
+    /// The client's world lies elsewhere from here on: a chunk that waits between this step and the client goes, an entity that waits
+    /// is sent, and `forget_alike` is done at once. Of what the handler sends behind it, each packet has a limit of its own on the steps
+    /// it may visit (`pipeline.MAX_HOPS`), as it can be about every chunk and every entity.
+    pub fn moves_world(mut self) {
+        self.effects.push(Effect.MovesWorld)
+    }
+
+    /// Sends the client what was set aside, in its order, or with `last_first` what is about the last thing first. With `of` only what is about that.
+    pub fn fetch_aside(mut self, of: i64? = none, last_first: bool = false) {
+        self.effects.push(Effect.FetchAside { of: of, last_first: last_first })
+    }
+
+    /// Throws away what was set aside.
+    pub fn drop_aside(mut self) {
+        self.effects.push(Effect.DropAside)
+    }
+
     /// Sends a packet toward the server. `name` is the packet's name in the protocol of this
     /// step's server side (`hi` going down, `lo` going up), in the state that side is in for
     /// serverbound packets when the packet is sent. The packet still passes through the steps

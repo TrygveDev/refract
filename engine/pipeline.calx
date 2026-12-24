@@ -117,7 +117,7 @@ pub enum Mode {
 }
 
 /// The most step visits one call to `clientbound` or `serverbound` may cause, the packets its
-/// handlers send included.
+/// handlers send included. What a handler sends behind `Ctx.fetch_aside` has as many for each packet.
 pub const MAX_HOPS: i32 = 4096
 
 /// The limit on the size of what a client can send: the work (`wire.Reader.work`) one packet may
@@ -836,7 +836,7 @@ impl Atlas {
             if let f = followed { looks = looks or f.watched().contains(id) }
             looked_at.push(looks)
         }
-        let alike_mobs = likenesses(client, server, nodes[top].value.names[play], nodes[top].value.names[table_index(State.Play, Bound.Serverbound)])
+        let alike_mobs = likenesses(client, server, nodes[top].value.names[play], nodes[top].value.names[table_index(State.Play, Bound.Serverbound)], nodes[top].value.names[table_index(State.Configuration, Bound.Clientbound)])
         // One to a line, so that two branches that each add one don't get in each other's way.
         let routes = Shared(Routes {
             dir: dir,
@@ -1115,6 +1115,13 @@ pub struct Stats {
 }
 
 // A stack on its way to the client that can need a note (`whole`).
+// A packet that waits at the client's end, and what it is about (`Ctx.to_client_aside`).
+struct Aside {
+    of: i64
+    id: i32
+    body: List<u8>
+}
+
 struct Going {
     // Where it is in the packet.
     start: usize
@@ -1163,6 +1170,8 @@ pub struct Translator {
     // Large packets on their way to the client, and the work left for them while one is in hand.
     later: Later
     alike: Alike
+    // What a step has set aside for the client (`Ctx.to_client_aside`), as the client gets it.
+    aside: List<Aside> = []
     late_work: i64? = none
     // `Late.weight` of the one in hand.
     late_weight: i64 = 1
@@ -1811,12 +1820,14 @@ impl Translator {
         } else {
             let first = out.to_server.len()
             if way == Bound.Clientbound { self.learn_horns(id, body) }
-            self.deliver(entry, way, id, body, 0, mut out)
+            let told = if way == Bound.Clientbound { self.follow_registry(entry, id, body) } else { body }
+            self.deliver(entry, way, id, told, 0, mut out)
             if way == Bound.Serverbound {
                 self.mend_stacks(id, first, mut out)
             } else {
                 // A server that leaves Play sends everything anew when it is back.
                 self.whole = none
+                self.aside.clear()
                 self.arrivals.clear()
                 self.followed.clear()
                 self.voiced.clear()
@@ -2280,6 +2291,14 @@ impl Translator {
         let l = routes.value.likenesses else return (body, [])
         if not l.watches(self.likeness, id) { return (body, []) }
         return l.follow(mut self.likeness, id, body)
+    }
+
+    // Looks at a packet from before the player joins for `likeness`, which has to know what the numbers of a mob's variants stand for. Gives it back.
+    fn follow_registry(mut self, entry: usize, id: i32, body: own List<u8>) -> List<u8> {
+        let routes = self.routes.copy()
+        let l = routes.value.likenesses else return body
+        if id != l.registry or self.session.state(entry, Bound.Clientbound) != State.Configuration { return body }
+        return l.lists(mut self.likeness, body)
     }
 
     // Has the mobs that are shown as they are go on with what they do, once a tick.
@@ -2874,7 +2893,10 @@ impl Translator {
         } else {
             self.recycle(written)
         }
+        // The visits that are left, once each packet has a limit of its own.
+        var left: i32? = none
         for effect in effects {
+            if left != none { self.hops_left = MAX_HOPS }
             match effect {
                 Effect.ToClient { name, start, end } => self.send(k, Bound.Clientbound, name, bytes, start, end, depth, mut out),
                 Effect.ToServer { name, start, end } => self.send(k + 1usize, Bound.Serverbound, name, bytes, start, end, depth, mut out),
@@ -2898,6 +2920,13 @@ impl Translator {
                     }
                 },
                 Effect.ForgetAlike => self.later.add(Late { node: k, state: self.session.state(k, Bound.Clientbound), id: 0, body: [], fresh: true, kind: FORGET }, false),
+                Effect.ToClientAside { name, start, end, of } => self.set_aside(k, name, bytes[start..end], of, depth, mut out),
+                Effect.MovesWorld => {
+                    self.moves_world(k, mut out)
+                    if left == none { left = some(self.hops_left) }
+                },
+                Effect.FetchAside { of, last_first } => self.fetch_aside(of, last_first, mut out),
+                Effect.DropAside => self.aside.clear(),
                 Effect.Pass => {
                     let far = self.far_id(k, id, hop.dest_id, next, way, state)
                     if far < 0 {
@@ -2952,8 +2981,63 @@ impl Translator {
                 Effect.Untranslated(_) => {},
             }
         }
+        if let l = left { self.hops_left = l }
         self.recycle(original)
         self.recycle(bytes)
+    }
+
+    // Takes a packet of step `k` all the way to the client's end and keeps it there.
+    fn set_aside(mut self, k: usize, name: str, body: own List<u8>, of: i64, depth: i32, out: mut Output) {
+        let left = self.late_work
+        self.late_work = none
+        let size = body.len()
+        var seen = Output.new()
+        self.send_owned(k, Bound.Clientbound, name, body, depth, mut seen)
+        self.late_work = left
+        _ = self.rests(size * (k + 1))
+        for p in seen.to_client { self.aside.push(Aside { of: of, id: p.id, body: seen.body(p) }) }
+        for p in seen.to_server { out.push(Bound.Serverbound, p.id, seen.body(p)) }
+        out.problems.extend(seen.problems)
+    }
+
+    fn moves_world(mut self, k: usize, out: mut Output) {
+        // What has passed step `k` and waits further down lies where the client's world was. A chunk comes anew, and an entity has to be there
+        // before the step tells where it is now.
+        var old: List<(usize, i32)> = []
+        var here: List<(usize, i32)> = []
+        let t = table_index(State.Play, Bound.Clientbound)
+        for node in 0..k + 1 {
+            for name in ["map_chunk", "update_light", "tile_entity_data"] { old.push((node, id_of(self.routes.value, node, t, name))) }
+            for name in ["spawn_entity", "spawn_entity_living", "entity_teleport"] { here.push((node, id_of(self.routes.value, node, t, name))) }
+        }
+        _ = self.later.take(old)
+        let left = self.late_work
+        self.late_work = none
+        var waiting = self.later.take(here)
+        waiting.reverse()
+        while let late = waiting.pop() {
+            self.hops_left = MAX_HOPS
+            self.deliver(late.node, Bound.Clientbound, late.id, late.body, 0, mut out)
+        }
+        self.late_work = left
+        self.alike.forget()
+    }
+
+    fn fetch_aside(mut self, of: i64?, last_first: bool, out: mut Output) {
+        var all: List<i64> = []
+        if last_first {
+            for one in self.aside { if not all.contains(one.of) { all.push(one.of) } }
+        } else if let only = of {
+            all.push(only)
+        } else {
+            for one in self.aside { out.push(Bound.Clientbound, one.id, one.body) }
+            self.aside.clear()
+            return
+        }
+        while let next = all.pop() {
+            for one in self.aside { if one.of == next { out.push(Bound.Clientbound, one.id, one.body) } }
+            self.aside.retain(|one| one.of != next)
+        }
     }
 
     fn forward_body(mut self, k: usize, node: usize, next: usize, way: Bound, state: State, id: i32, hop: Stop, body: own List<u8>, depth: i32, out: mut Output) {
@@ -2999,6 +3083,7 @@ fn sends(effects: List<Effect>) -> bool {
             Effect.ToServer { .. } => return true,
             Effect.ToClientLater { .. } => return true,
             Effect.ToClientAlike { .. } => return true,
+            Effect.ToClientAside { .. } => return true,
             Effect.Pass => return true,
             _ => {},
         }

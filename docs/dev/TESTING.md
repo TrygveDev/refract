@@ -1059,6 +1059,8 @@ other ones to the game, so digging, placing and moving them is worth a second ru
 a packet that is slow here fails the run, before it throws out a player on a slower machine. A server built from a Calcite with
 [#1465](https://github.com/ellipog/calcite/pull/1465) says which packet it was, for whom and how large, and the harness adds the name of an older client's.
 
+`--settings` adds lines to Refract's `config.toml`. The nightly plays the suite on 1.8.9, 1.12.2 and 1.16.5 with `--settings whole_height=true`, as long as that isn't the default ([WHOLE_HEIGHT](WHOLE_HEIGHT.md)).
+
 `--latency <ms>` puts a relay with that round trip between the client and the server. It is for
 `fast-clicks`, where a late answer can overtake the next click, and `teleport`, where moves are still on
 their way:
@@ -1189,7 +1191,7 @@ and the one on 26.4.1 must stay on. Calcite doesn't
 restart in place on Windows. It tells the players to join again and ends, and the test starts it again, as a host's start
 script or service does. Hence the run on Linux, in the [real client workflow](REAL_CLIENTS.md).
 
-`--sounds 1.12.2,1.16.5,1.20.4 --fresh none --clients none --fetch none --no-asked` is about [the newer sounds](LEGACY_TEXTURES.md#the-newer-sounds), in about a minute. A player of each version comes to a new server, which fetches the
+`--sounds 1.8.9,1.12.2,1.16.5,1.20.4 --fresh none --clients none --fetch none --no-asked` is about [the newer sounds](LEGACY_TEXTURES.md#the-newer-sounds), in about a minute. A player of each version comes to a new server, which fetches the
 recordings from Mojang and makes the pack while they are there, and then they come back: to take it, to say no, to lose it on the way, after the server was stopped and started, and with `newer_sounds` off.
 Each time it looks at which packs they are offered, at the SHA-1 of every recording in them, and at the name by which they are told to play a sound their game lacks. The report says how long the pack took and how many
 calls Calcite dropped. Those up to 1.20.2 come to a second server too, one with a pack of its own: the first gets that alone, the next one pack with the server's own files, the textures and the sounds in it, and one whose game can't
@@ -1203,6 +1205,17 @@ From 0.2.0 to `main` of 22 December, where #348 had changed every pack, 30 were 
 `--slow-answer 1.8.9,1.12.2,1.16.5,1.20.1` gives the server a resource pack of its own, and the bots take 35 seconds to say yes to
 it. The server waits for that before it lets them in, and a game leaves that hears nothing for 30 seconds, so the longest
 silence each bot met is measured.
+
+```sh
+bash tests/harness/plugins/build.sh pack
+node tests/harness/bin/textures.js --task <name> --clients 1.16.5,1.21.4 --fresh none --fetch none --no-asked --pack-plugin build/plugin/pack.calcite
+```
+
+On GitHub a program of the bots gets each test plugin it names as `build/plugin/<id>.calcite`: `-f versions=none -f bots="textures.js --clients 1.16.5,1.21.4 --fresh none --fetch none --no-asked --pack-plugin build/plugin/pack.calcite"`.
+
+`--pack-plugin` puts a second plugin on one more server, which does nothing but bring files for the game. The test puts the files into it, so that each version finds changed what it needs: the model of an item that
+lends its look, and the block states of a block that lends one. Calcite makes a pack of them and offers it to everyone. From 1.20.3 on the bots must get Refract's beneath it, and up to 1.21.8 a copy of it with a `pack_format`, which
+Calcite's lacks. The older ones must get it alone the first time, one pack out of the two after that, and the same one at once after a restart. What the plugin changed must stay a stand-in, and the rest must have its look.
 
 ```sh
 gh workflow run real-client.yml -f versions=none -f bots='own-pack.js --clients 1.20.4,1.21.1 --files 100,40000'
@@ -1561,7 +1574,8 @@ skins, 1,000 commands of plugins, a double chest and an inventory of full shulke
 on (`lib/large-server.js`). Then the player clicks a full box and a full book, hands them back in creative mode and closes a book
 with 100 pages, each in that version's own format (`lib/large-client.js`). First come the calls of the login itself, which
 build the player's translator, on a server with compression and on one without. A player whose game takes the pack with the newer textures gets
-the whole join after their answer. Last, a player with the pack from 1.19.4 on sprints
+the whole join after their answer. A player up to 1.16.5 goes down a shaft, past the height at which the [window onto the world](WHOLE_HEIGHT.md)
+moves and the land around them is sent once more. Last, a player with the pack from 1.19.4 on sprints
 through a town in which one block in eight is a newer one with displays over it (`lib/town.js`). A tick of that has a limit too, 20,000 turns. It prints the slowest packet of each version and fails when one is over its limit.
 
 ```sh
@@ -1569,6 +1583,12 @@ calx build --release --fuel tools/xlate/xlate.calx -o build/xlate
 node tests/harness/bin/slowest.js build/xlate               # every version, ten seconds
 node tests/harness/bin/slowest.js build/xlate --all 1.8.9   # every case of one version
 node tests/harness/bin/slowest.js build/xlate --ms 1.8.9    # in milliseconds, on a machine with nothing else to do
+```
+
+Milliseconds worth writing down come from GitHub's machines. They are slower than the one the limits were set on, so `TOO SLOW` only fails the tool when it counts turns:
+
+```sh
+gh workflow run real-client.yml --ref <branch> -f versions=none -f control=false -f bots='slowest.js --ms --all 1.8.9 1.12.2 1.16.5'
 ```
 
 It goes by loop turns, which are the same on every machine, so it runs in `ci`. A million of them take 0.5 to 1.7 ms on the
@@ -1637,7 +1657,7 @@ It takes `--at-once` and `--only` as `evening.js` does, and then says when the f
 ### The two evenings of every night
 
 The nightly plays two evenings of four minutes with `--steady 8`, each on a machine of its own for five and a half minutes: 20 players of the seven versions as usual, and four on
-1.16.5, 1.19.3, 1.19.4 and 1.20.1 with `--town`. The line that begins with `KEEPS GROWING` says what was passed. To see the same on this computer:
+1.16.5, 1.19.3, 1.19.4 and 1.20.1 with `--town`. A third is [at every height](#players-at-every-height), five players with `whole_height = true` and without `--steady`. The line that begins with `KEEPS GROWING` says what was passed. To see the same on this computer:
 
 ```sh
 node tests/harness/bin/evening.js --task <name> --players 4 --clients 1.16.5,1.19.3,1.19.4,1.20.1 --town --minutes 4 --rest 10 --steady 8
@@ -1671,6 +1691,16 @@ over new land all the time, which is more than on most evenings. A tick has 50 m
   in turn on one machine (run 51559254461). A player's heap took 6 MiB instead of 5 on 1.16.5 and 4 instead of 3 on 1.21.8, and the same on the other four (runs 51556737306 and 51556741243).
 - **More than 20 ms in one call** costs a player the connection. It happened 13 times in 86 evenings with 268 million calls
   ([what is known](ROADMAP.md#remaining-work)).
+
+### Players at every height
+
+`shaft` and `sky` are played only when `--only` names them. In `shaft` a player up to 1.16.5 goes down a shaft of their own from Y 140 to 12 and is teleported back up, in `sky` they glide from Y 300 to the land, so the [window onto the
+world](WHOLE_HEIGHT.md) moves for many of them at different moments. That is with `whole_height = true`, and `--settings whole_height=false` plays the same evening without it.
+
+```sh
+evening="evening.js --players 20 --minutes 3 --rest 15 --only shaft,sky --clients 1.8.9,1.12.2,1.13.2,1.14.4,1.16.5"
+gh workflow run real-client.yml --ref <branch> -f versions=none -f control=false -f bots="$evening --settings whole_height=true;$evening --settings whole_height=false"
+```
 
 ### Everybody joins in the same second
 

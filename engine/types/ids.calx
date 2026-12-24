@@ -70,6 +70,8 @@ pub struct Tables {
     /// other (1.21.5 and 1.21.4). A step sets it per connection from `registry_data`; -1 means no
     /// template is known, none that the step crosses no such change.
     pub trim_templates: IdMap?
+    /// The server's item tags that have nothing the destination has, with their items. A step sets them from `tags`.
+    pub gone: Map<String, List<i32>> = Map<String, List<i32>>()
 }
 
 impl Ids {

@@ -1,10 +1,12 @@
 [
+  {"up_to": "26.3", "what": "with Refract 0.3.0 newer items and blocks are older ones where another plugin has a resource pack", "how": "read in code"},
   {"up_to": "26.3", "from": "1.9", "what": "with the pack, some newer blocks turn into the closest older one from 32 blocks away, and nearer where there are very many of them", "how": "measured", "readme": true},
   {"up_to": "26.3", "from": "1.16.2", "what": "particles newer than the game are missing from the biomes of the server's data packs, and the closest old sounds play there", "how": "measured"},
   {"up_to": "1.21.10", "from": "1.21.2", "what": "the player doesn't see their own spear being charged, only that of others", "how": "measured", "readme": true},
   {"up_to": "1.21.10", "what": "a nautilus opens its window only with the sneak key held", "how": "measured"},
   {"up_to": "1.21.10", "what": "an enchanting table gives no hint of an enchantment the game lacks", "how": "read in code"},
-  {"up_to": "1.21.8", "from": "1.19.4", "what": "with the pack, a copper golem has no movements of its own for carrying, opening chests and standing about", "how": "read in code"},
+  {"up_to": "1.21.10", "from": "1.19.4", "what": "with the pack, a nautilus shows no saddle and no armor, and a happy ghast no harness", "how": "read in code"},
+  {"up_to": "1.21.8", "from": "1.19.4", "what": "with the pack, a newer mob walks and looks around like the real one, but a golem opens a chest and an armadillo rolls up without a movement", "how": "read in code"},
   {"up_to": "1.21.8", "what": "a shelf flaps for a moment when clicked", "how": "read in code"},
   {"up_to": "1.21.8", "what": "the pattern of a banner and the trim of armor don't show on a shelf", "how": "read in code"},
   {"up_to": "1.21.8", "what": "the line below a mannequin's name doesn't show", "how": "read in code"},

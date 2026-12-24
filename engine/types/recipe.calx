@@ -34,7 +34,8 @@ module types.recipe
 import mappings.lookup.{IdMap}
 import nbt.tag.{Form, copy}
 import types.ids.{Ids}
-import types.item.{Items}
+import types.item.{Items, SetOf}
+import types.substitute.{stand_in}
 import wire.{MAX_STRING, Reader, Writer, from_hex, to_hex}
 
 const MAX_DEPTH: i32 = 64
@@ -117,14 +118,16 @@ fn display_at(items: Items, r: mut Reader, w: mut Writer, depth: i32) ! Error {
         }
         return
     }
+    if name == "item" {
+        try shown(items, try r.varint(), mut w, to)
+        return
+    }
     w.varint(at)
     if name == "with_any_potion" {
         try display_at(items, mut r, mut w, depth + 1)
     } else if name == "dyed" {
         try display_at(items, mut r, mut w, depth + 1)
         try display_at(items, mut r, mut w, depth + 1)
-    } else if name == "item" {
-        w.varint(try items.ids.item(try r.varint()))
     } else if name == "item_stack" {
         if not (try items.stack(mut r, mut w)) {
             fail "an empty item stack display has no form in protocol {items.ids.to}"
@@ -187,13 +190,22 @@ fn tag(items: Items, r: mut Reader, w: mut Writer, at: i32, to: bool) ! Error {
         w.string(try r.string(MAX_STRING), MAX_STRING)
         return
     }
+    let composite = type_id(to, "composite") ?? 0
     let n = try r.varint()
     if n == 0 {
+        let name = try r.string(MAX_STRING)
+        // A tag of newer items only is empty for the client, so it gets each of them.
+        if let members = items.ids.maps.value.gone.find(name) {
+            w.varint(composite)
+            w.varint(i32.wrap(members.len()))
+            for item in members { try shown(items, item, mut w, to) }
+            return
+        }
         w.varint(at)
         if to_set {
             w.varint(0)
         }
-        w.string(try r.string(MAX_STRING), MAX_STRING)
+        w.string(name, MAX_STRING)
         return
     }
     if n < 0 or n - 1 > i32.wrap(MAX_LIST) {
@@ -207,14 +219,30 @@ fn tag(items: Items, r: mut Reader, w: mut Writer, at: i32, to: bool) ! Error {
         }
         return
     }
-    let composite = type_id(to, "composite") ?? 0
-    let item = type_id(to, "item") ?? 0
     w.varint(composite)
     w.varint(n - 1)
-    for _ in 0..(n - 1) {
-        w.varint(item)
-        w.varint(try items.ids.item(try r.varint()))
+    for _ in 0..(n - 1) { try shown(items, try r.varint(), mut w, to) }
+}
+
+// The display of `item`: one the client lacks as a stack, which has its name and its look.
+fn shown(items: Items, item: i32, w: mut Writer, to: bool) ! Error {
+    if not items.ids.down() or stand_in(items.ids.from, item) == none {
+        w.varint(type_id(to, "item") ?? 0)
+        w.varint(try items.ids.item(item))
+        return
     }
+    var one = Writer.new()
+    if Items.templates(items.ids.from) {
+        one.varint(item)
+        one.varint(1)
+    } else {
+        one.varint(1)
+        one.varint(item)
+    }
+    one.raw([0, 0])
+    w.varint(type_id(to, "item_stack") ?? 0)
+    var r = Reader.new(one.into_bytes())
+    _ = try items.stack(mut r, mut w)
 }
 
 /// Copies a recipe display from protocol `items.ids.from` to `items.ids.to`.
@@ -314,6 +342,32 @@ fn a_tag_display_of_26_3_becomes_a_tag_or_a_composite_in_26_2() ! Error {
     assert((try run(down, "06030101")) == "0a0204010401")
     // composite[tag(#a:b)] keeps the composite.
     assert((try run(down, "0a01060003613a62")) == "0a010603613a62")
+}
+
+@test
+fn a_newer_item_is_shown_with_its_name() ! Error {
+    // 1.21.4's closed eyeblossom, which 1.21.3 lacks, is a stack with the mark and the name of its stand-in.
+    let down = Items.new(try Ids.between(769, 768))!
+    let one = try run(down, "02e301")
+    assert(one.starts_with("0301") and one.contains("436c6f73656420457965626c6f73736f6d"), one)
+}
+
+@test
+fn a_tag_that_is_empty_for_the_client_is_what_is_in_it() ! Error {
+    // 26.3's poplar log (172) and poplar wood (212), which 26.2 lacks.
+    var items = Items.new(try Ids.between(777, 776))!
+    items.ids.maps.value.gone.insert(String("minecraft:poplar_logs"), [172, 212])
+    let log = try run(items, "04ac01")
+    assert(log.starts_with("05") and log.contains("506f706c6172204c6f67"), log)
+    let name = "156d696e6563726166743a706f706c61725f6c6f6773"
+    let both = try run(items, "0600156d696e6563726166743a706f706c61725f6c6f6773")
+    assert(both.starts_with("0a02{log}05"), both)
+    // What the player needs for it is those items too.
+    var r = Reader.new(from_hex("00{name}"))
+    var w = Writer.new()
+    try items.id_set(mut r, mut w, SetOf.Items)
+    r = Reader.new(w.into_bytes())
+    assert((try r.varint()) == 3 and (try r.varint()) == (try items.ids.item(172)) and (try r.varint()) == (try items.ids.item(212)) and r.left() == 0usize)
 }
 
 @test
