@@ -315,3 +315,13 @@ test('what a player waits for looks another way once it is there, on every versi
     assert.ok(seen('lava_cauldron', () => true).isDisjointFrom(seen('cauldron', () => true)), `lava in a cauldron on ${protocol}`)
   }
 })
+
+// A coat of a composter lies over the stand-in, and the game draws the water of that by itself.
+test('the water in a cauldron stands no higher than the compost of the block it stands in for', () => {
+  const down = below(340)
+  for (const [id, { level }] of states(blocks.get('composter'))) {
+    const [block, water] = [down[id] >> 4, down[id] & 15]
+    assert.equal(block, 118)
+    if (water) assert.ok(6 + 3 * water <= 1 + 2 * Math.min(level, 7), `composter ${level}`)
+  }
+})

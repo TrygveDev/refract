@@ -169,12 +169,12 @@ override s404_477 block down sweet_berry_bush[age=1] -> large_fern[half=lower] -
 override s404_477 block down sweet_berry_bush[age=2] -> rose_bush[half=lower] -- the same with something red in it to pick
 override s404_477 block down sweet_berry_bush[age=3] -> rose_bush[half=lower] -- as above
 override s404_477 block down composter[level=0] -> cauldron[level=0] -- empty
-override s404_477 block down composter[level=1] -> cauldron[level=1] -- something is in it
-override s404_477 block down composter[level=2] -> cauldron[level=1] -- as above
-override s404_477 block down composter[level=3] -> cauldron[level=1] -- as above
-override s404_477 block down composter[level=4] -> cauldron[level=2] -- half full
-override s404_477 block down composter[level=5] -> cauldron[level=2] -- as above
-override s404_477 block down composter[level=6] -> cauldron[level=2] -- as above
+override s404_477 block down composter[level=1] -> cauldron[level=0] -- little is in it. The water may not stand higher than the compost, or the pack's composter has water in it
+override s404_477 block down composter[level=2] -> cauldron[level=0] -- as above
+override s404_477 block down composter[level=3] -> cauldron[level=0] -- as above
+override s404_477 block down composter[level=4] -> cauldron[level=1] -- half full
+override s404_477 block down composter[level=5] -> cauldron[level=1] -- as above
+override s404_477 block down composter[level=6] -> cauldron[level=2] -- nearly full
 override s404_477 block down composter[level=7] -> cauldron[level=3] -- full
 override s404_477 block down composter[level=8] -> cauldron[level=3] -- full, and there is bone meal to take
 override s498_573 block down beehive[honey_level=5] -> hay_block[axis=y] -- there is honey to take, and hives were made of straw
