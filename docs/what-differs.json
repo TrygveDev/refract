@@ -4,6 +4,7 @@
   {"up_to": "1.21.10", "from": "1.21.2", "what": "the player doesn't see their own spear being charged, only that of others", "how": "measured", "readme": true},
   {"up_to": "1.21.10", "what": "a nautilus opens its window only with the sneak key held", "how": "measured"},
   {"up_to": "1.21.10", "what": "an enchanting table gives no hint of an enchantment the game lacks", "how": "read in code"},
+  {"up_to": "1.21.8", "from": "1.19.4", "what": "with the pack, a copper golem walks as most mobs do, without its own waddle", "how": "measured"},
   {"up_to": "1.21.8", "what": "a shelf flaps for a moment when clicked", "how": "read in code"},
   {"up_to": "1.21.8", "what": "the pattern of a banner and the trim of armor don't show on a shelf", "how": "read in code"},
   {"up_to": "1.21.8", "what": "the line below a mannequin's name doesn't show", "how": "read in code"},
