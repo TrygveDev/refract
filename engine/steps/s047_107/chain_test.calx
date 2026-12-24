@@ -51,6 +51,70 @@ fn a_shulker_is_a_magma_cube_a_block_wide() ! Error {
     client(out, 15, "073e00000020000000400000006000000000000000000010027f")
 }
 
+// Of what the client got, each block it was told of.
+fn blocks(out: Output) -> List<String> ! Error {
+    assert(out.problems.is_empty())
+    var told = List<String>()
+    for one in out.to_client {
+        if packet_names(47, State.Play, Bound.Clientbound)[usize.wrap(one.id)] != "block_change" { continue }
+        var r = Reader.new(out.body(one).copy())
+        let at = try r.position(47)
+        told.push("{at.x} {at.y} {at.z} {try r.varint()}")
+    }
+    return told
+}
+
+@test
+fn a_shulkers_cell_is_solid_for_as_long_as_it_sits_there() ! Error {
+    var t = try translator(110)
+    var out = Output.new()
+    let come = |id: i32, kind: u8, x: f64, y: f64, z: f64| {
+        var w = Writer.new()
+        w.varint(id)
+        w.raw([0; 16])
+        w.u8(kind)
+        for n in [x, y, z] { w.f64(n) }
+        w.raw([0; 9])
+        w.u8(255)
+        w.into_bytes()
+    }
+    let goes = |id: i32, x: f64, y: f64, z: f64| {
+        var w = Writer.new()
+        w.varint(id)
+        for n in [x, y, z] { w.f64(n) }
+        w.raw([0; 3])
+        w.into_bytes()
+    }
+    // 2656 is a barrier, and 0 is air.
+    _ = t.clientbound(3, come(7, 69, -1.5, 64.0, 2.5), mut out)
+    assert(try blocks(out) == ["-2 64 2 2656"], "{try blocks(out)}")
+    // Up a block and two along, as a step. Where it was is air again.
+    _ = t.clientbound(0x25, from_hex("07 2000 1000 0000 01"), mut out)
+    assert(try blocks(out) == ["-2 64 2 0", "0 65 2 2656"], "{try blocks(out)}")
+    // A turn of its head, or a place it is at already, says nothing.
+    _ = t.clientbound(0x49, goes(7, 0.5, 65.0, 2.5), mut out)
+    assert((try blocks(out)).is_empty())
+    _ = t.clientbound(0x49, goes(7, 8.5, 70.0, 2.5), mut out)
+    assert(try blocks(out) == ["0 65 2 0", "8 70 2 2656"], "{try blocks(out)}")
+    // On a cow it is somewhere between the blocks, and a cow has no shell.
+    _ = t.clientbound(3, come(9, 92, 3.5, 64.0, 2.5), mut out)
+    assert((try blocks(out)).is_empty())
+    _ = t.clientbound(0x40, from_hex("090107"), mut out)
+    assert(try blocks(out) == ["8 70 2 0"], "{try blocks(out)}")
+    _ = t.clientbound(0x49, goes(7, 3.5, 65.3, 2.5), mut out)
+    assert((try blocks(out)).is_empty())
+    _ = t.clientbound(0x40, from_hex("0900"), mut out)
+    assert((try blocks(out)).is_empty())
+    _ = t.clientbound(0x49, goes(7, 3.5, 65.0, 2.5), mut out)
+    assert(try blocks(out) == ["3 65 2 2656"], "{try blocks(out)}")
+    // It dies, and another one goes out of sight.
+    _ = t.clientbound(0x1b, from_hex("0000000703"), mut out)
+    assert(try blocks(out) == ["3 65 2 0"], "{try blocks(out)}")
+    _ = t.clientbound(3, come(8, 69, 0.5, 64.0, 0.5), mut out)
+    _ = t.clientbound(0x30, from_hex("020708"), mut out)
+    assert(try blocks(out) == ["0 64 0 0"], "{try blocks(out)}")
+}
+
 @test
 fn a_teleport_is_confirmed_once_the_client_has_carried_it_out() ! Error {
     var t = try translator(110)
@@ -116,15 +180,11 @@ fn a_hit_goes_before_the_swing_that_came_with_it() ! Error {
 fn keepalive_remains_a_varint() ! Error {
     var t = try translator(110)
     var out = Output.new()
-    let token = from_hex("ffffffff0f")
-    match t.clientbound(0x1f, token, mut out) {
-        Routed.Forward(id) => assert(id == 0),
-        Routed.Translated => panic("rewrote keepalive"),
-    }
-    match t.serverbound(0, token, mut out) {
-        Routed.Forward(id) => assert(id == 11),
-        Routed.Translated => panic("rewrote keepalive reply"),
-    }
+    // Only looked at, for how long an answer takes (`loading`).
+    _ = t.clientbound(0x1f, from_hex("ffffffff0f"), mut out)
+    client(out, 0, "ffffffff0f")
+    _ = t.serverbound(0, from_hex("ffffffff0f"), mut out)
+    server(out, 11, "ffffffff0f")
 }
 
 @test
@@ -891,6 +951,70 @@ fn the_second_one_on_a_camel_sits_behind_the_first() ! Error {
     assert(all(out) == "27 00000006ffffffff00, 19 01868080c008, 27 000000060000000200", all(out))
     _ = t.clientbound(sits, from_hex("010105"), mut out)
     assert(all(out) == "", all(out))
+}
+
+fn numbered(protocol: i32, name: str) -> i32 {
+    return i32.wrap(packet_names(protocol, State.Play, Bound.Clientbound).position(|n| n == name) ?? panic("{protocol} has no {name}"))
+}
+
+// 1.8's `title` with this text.
+fn worded(action: str, text: str) -> String {
+    var w = Writer.new()
+    w.string("\{\"text\":\"{text}\"\}", 256)
+    return "69 {action}{to_hex(w.into_bytes())}"
+}
+
+@test
+fn a_weapon_that_loads_shows_a_line_below_the_crosshair() ! Error {
+    var t = try translator(110)
+    var out = Output.new()
+    // Player 7 joins, with a sword in the hand: four blows a second, and 2.4 less for it. 1.8 hears nothing of that.
+    _ = t.clientbound(numbered(110, "login"), from_hex("00000007000000000002140764656661756c7400"), mut out)
+    var w = Writer.new()
+    w.varint(7)
+    w.i32(2)
+    w.string("generic.attackSpeed", 64)
+    w.f64(4.0)
+    w.varint(1)
+    w.raw(from_hex("fa233e1c41804865b01bbcce9785aca3"))
+    w.f64(-2.4)
+    w.u8(0)
+    var health = Writer.new()
+    health.string("generic.maxHealth", 64)
+    health.f64(20.0)
+    health.varint(0)
+    let last = health.into_bytes()
+    w.raw(last)
+    _ = t.clientbound(numbered(110, "entity_update_attributes"), w.into_bytes(), mut out)
+    assert(all(out) == "32 0700000001{to_hex(last)}", all(out))
+    // They strike something: the game swings, tells of the hit and makes its move of that tick.
+    _ = t.serverbound(10, [], mut out)
+    _ = t.serverbound(2, from_hex("0901"), mut out)
+    assert(out.to_client.is_empty())
+    _ = t.serverbound(3, [1], mut out)
+    assert(all(out) == "69 02000000000000006400000000, {worded("00", "")}, {worded("01", "§m §8§m   ")}", all(out))
+    // A third of 12.5 ticks later there is one part more. What the server says below its next title comes as it is, before the line and after it, and its title takes the line away.
+    for tick in 1..5 {
+        _ = t.serverbound(3, [1], mut out)
+        assert(all(out) == if tick == 4 { worded("01", "§m  §8§m  ") } else { String("") }, "{tick}: {all(out)}")
+    }
+    let usual = "69 020000000a0000004600000014"
+    var below = Writer.new()
+    below.varint(1)
+    below.string("\{\"text\":\"Below\"\}", 256)
+    _ = t.clientbound(numbered(110, "title"), below.into_bytes(), mut out)
+    assert(all(out) == "69 03, {usual}, {worded("01", "")}, {worded("01", "Below")}", all(out))
+    _ = t.serverbound(3, [1], mut out)
+    assert(all(out) == "69 02000000000000006400000000, {worded("00", "")}, {worded("01", "§m  §8§m  ")}", all(out))
+    var won = Writer.new()
+    won.varint(0)
+    won.string("\{\"text\":\"Won\"\}", 256)
+    _ = t.clientbound(numbered(110, "title"), won.into_bytes(), mut out)
+    assert(all(out) == "69 03, {usual}, {worded("01", "Below")}, {worded("00", "Won")}", all(out))
+    for _ in 6..60 {
+        _ = t.serverbound(3, [1], mut out)
+        assert(all(out) == "", all(out))
+    }
 }
 
 @test

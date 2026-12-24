@@ -50,17 +50,23 @@ fn down(t: mut Translator, client: i32, stack: Parts) -> List<u8> ! Error {
 }
 
 // What the server gets if the client puts `stack`, in its own form, in slot 36.
-fn up(t: mut Translator, client: i32, stack: List<u8>) -> String ! Error {
+fn up(t: mut Translator, client: i32, stack: List<u8>) -> String ! Error { return (try moved(mut t, client, stack)).0 }
+
+// That, and the stack the client is told lies there, or nothing if it isn't told.
+fn moved(t: mut Translator, client: i32, stack: List<u8>) -> (String, String) ! Error {
     var w = Writer.new()
     w.i16(36)
     w.raw(stack)
     var out = Output.new()
     let body = w.into_bytes()
     return match t.serverbound(id_of(client, Bound.Serverbound, "set_creative_slot"), body, mut out) {
-        Routed.Forward(_) => to_hex(body),
+        Routed.Forward(_) => (to_hex(body), String()),
         Routed.Translated => {
             for p in out.problems { panic("{p.step}: {p.message}") }
-            to_hex(out.body(out.to_server[0]))
+            // The window comes first, from 1.17.1 on a state, and the slot.
+            let head = if client >= 756 { 4usize } else { 3usize }
+            let told = if out.to_client.is_empty() { String() } else { to_hex(out.body(out.to_client[0])[head..]) }
+            (to_hex(out.body(out.to_server[0])), told)
         },
     }
 }
@@ -225,6 +231,62 @@ fn a_full_box_comes_back_with_all_that_is_in_it() ! Error {
             assert(back == whole, "{client}, {n} boxes: {to_hex(shown)} -> {back}")
         }
         assert(last * 3usize < first * 2usize, "{client}: {last} of {first}")
+    }
+}
+
+// A session of a player who has joined, from which the steps know what game it is. One of them misses the server's registries, and reports that.
+fn joined(client: i32) -> Translator ! Error {
+    var atlas = Atlas.new(protocols(), packet_names, step_between)
+    var t = try Translator.new(mut atlas, client, SERVER, Mode.Lenient)
+    t.set_state(State.Play)
+    var w = Writer.new()
+    w.i32(1)
+    w.bool(false)
+    w.varint(1)
+    w.string("minecraft:overworld", 32767)
+    for n in [20, 8, 8] { w.varint(n) }
+    for _ in 0..3 { w.bool(false) }
+    // Where the player is: the dimension's type and name, the seed, the game mode and the one before, no debug world, not flat, no last death, no
+    // portal, the height of the sea.
+    w.varint(0)
+    w.string("minecraft:overworld", 32767)
+    w.i64(0)
+    w.u8(0)
+    w.u8(255)
+    for _ in 0..3 { w.bool(false) }
+    w.varint(0)
+    w.varint(63)
+    // Whether the server is in online mode, and whether it wants signed messages.
+    w.bool(false)
+    w.bool(false)
+    var out = Output.new()
+    _ = t.clientbound(id_of(SERVER, Bound.Clientbound, "login"), w.into_bytes(), mut out)
+    return t
+}
+
+@test
+fn what_a_box_says_of_what_is_in_it_never_reaches_the_server() ! Error {
+    let small = Parts { count: 1, item: 1, added: [(78, from_hex(String("010101090000")))], removed: [] }
+    let bundle = Parts { count: 1, item: 1, added: [(53, from_hex(String("010c010000")))], removed: [] }
+    for (client, box) in [(47, small.copy()), (110, small.copy()), (210, small.copy()), (47, full_box()), (110, full_box()), (210, full_box()), (47, bundle.copy()), (340, bundle.copy()), (754, bundle.copy())] {
+        var w = Writer.new()
+        w.i16(36)
+        box.write(mut w, true)
+        let whole = to_hex(w.into_bytes())
+        for n in [1, 40] {
+            var t = try joined(client)
+            let shown = try many_down(mut t, client, box, n)
+            assert(to_hex(shown).contains(to_hex(String(" x ").to_bytes())), "{client}: no line in {to_hex(shown)}")
+            let (back, told) = try moved(mut t, client, shown)
+            assert(back == whole, "{client}, {n} of them: {to_hex(shown)} -> {back} and not {whole}")
+            // The player is told what they just put there, as a 1.21.1 server does, and that still says what is in it.
+            assert(told == to_hex(shown), "{client}, {n} of them: {to_hex(shown)} is {told} now")
+            // Out of the slot and back in, which is a second time with the same stack.
+            assert((try up(mut t, client, shown)) == whole)
+            // The server answers with the slot, which has to look as it did.
+            let again = try many_down(mut t, client, box, n)
+            assert(again == shown, "{client}, {n} of them, told again: {to_hex(again)} and not {to_hex(shown)}")
+        }
     }
 }
 

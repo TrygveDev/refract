@@ -7,6 +7,8 @@ claim from the release notes or [COMPATIBILITY.md](../COMPATIBILITY.md).
 
 What isn't clear from the titles of the pull requests. Take a line away once it has been said.
 
+- Players on 1.8 see how long their weapon still loads after a blow: a thin line under the crosshair. The server always held them to it, but their game didn't say so, and quick clicking did a
+  fifth of the harm. `attack_cooldown_1_8 = false` turns it off.
 - Titles keep showing on 1.8 to 1.16.5 after a server has cleared one. Those games then showed none any more until the server sent times again, and the old subtitle came back below the
   next title.
 - With the pack, players on 1.9 to 1.19.3 now see copper golems, bogged, armadillos, creakings, breezes, sulfur cubes, nautiluses and the cows, pigs and chickens of cold and warm places as they really
@@ -20,6 +22,7 @@ What isn't clear from the titles of the pull requests. Take a line away once it 
   cracks (#627).
 - From 1.9 to 1.12.2 with the pack, a click on kelp, seagrass or a sea pickle picks it. It went through them to the ground behind (#668).
 - A rocket carries who glides on 1.9 to 1.11 too. It did nothing for them, as only 1.11.1 and newer work that out by themselves (#693).
+- A shulker is solid on 1.8 too. The player walked into it and couldn't stand on one, and the server put them back three or four times a second (#726).
 - An elevator of bubbles carries the player on 1.8 to 1.12.2, up over soul sand and down over magma, as fast and as high as on 26.4.1. For those games it was still water (#698).
 - Who gets off a happy ghast stands on its back on 1.8 to 1.21.5, and can walk and jump there. They sank into it, and the server pulled them back up three or four times a second (#719).
 - Slow Falling works on 1.8 to 1.12.2, and Levitation on 1.8: the player floats down as slowly and as far as on 26.4.1, and a shulker lifts them. Those games lack the effects, and they did nothing for them (#706, #712).
@@ -30,6 +33,7 @@ What isn't clear from the titles of the pull requests. Take a line away once it 
 - In adventure mode a tool breaks what it may, and a block goes where it may, on every version. Up to 1.20.4 a player could break or place nothing at all with a `can_break` or `can_place_on`
   that names blocks, and with the pack no newer block on any version. The tooltip names the right blocks (#721).
 - A chest and an inventory full of full shulker boxes take about a third less time on every older version, and on 1.10.2 and older a chest of anything does too (#654).
+- Signs have their colors on older games: a line in a color of its own was black up to 1.15.2, and every dyed sign up to 1.13.2. They get the nearest color those games have, and of a dye the dark one, since bright text can hardly be read on their signs (#747).
 - A chunk with many signs takes about half the time on every older version, and one with many heads a third less on 1.8.9 (#663).
 - With `whole_height = true` or `true_heights = true`, players on 1.16.5 and older with the pack have their clouds again. The server makes those packs once more at its first start, and players download them
   again (#672).
@@ -53,13 +57,23 @@ What isn't clear from the titles of the pull requests. Take a line away once it 
   stayed the closest old ones until the player came back (#692).
 - The line over the hotbar has its colors on 1.8 to 1.10.2: health bars, mana and what else plugins write there was all white. Up to 1.15.2 that was so for the lines a plugin sends as a chat
   message (#688).
+- Books and dialogs have all their colors on 1.8 to 1.15.2. What a server writes in a color of its own (`#ff8800`) was black there, and now has the nearest of the sixteen those games know. And a link in
+  a book says again what it does when it is pointed at (#747).
+- A page of a book ends its lines between words on 1.8 to 1.15.2, also where a word in another color begins. Those games cut it in two there, in books of plugins and in the questions a server asks
+  ("B" and "ring a boat") (#747).
+- Particles a game lacks look like what they are. Lava, honey and the tears of crying obsidian dripped as water, souls were letters from an enchanting table, sculk was the sweep of a sword and cherry
+  leaves were gray, and some, such as the dust of a pot, didn't come at all. And a cloud of colored dust, which many plugins use, is a cloud on 1.8 to 1.12.2 and no longer a single speck (#747).
 - Newer potions say what they are. Up to 1.20.4 wind charging, weaving, oozing and infestation were an "Uncraftable Potion" with "No Effects" in a pink bottle, on 1.8 a bottle of water. Now they have
   their name, their color, what they do and for how long. So do the turtle master and slow falling up to 1.12.2, freezing up to 26.3, and an ominous bottle says its omen. A potion that a plugin puts
   together itself has the color of what is in it, where it was pink up to 1.20.4 (#703).
+- A shulker box says what is in it on 1.8 to 1.10.2, and a bundle on 1.8 to 1.16.5: the first five stacks and how many more. They were clay and a saddle with a name before, and the
+  player had to put a box down to see which one it is (#747).
 - Without the pack, a warden is now an enderman up to 1.18.2 and no longer an iron golem, a phantom is a vex on 1.11 to 1.12.2 and no longer a bat, and a copper golem is a villager's child up to 1.20.4 and no
   longer a vex. So an enemy looks like one, and a friend too. With the pack, a breeze no longer smokes black up to 1.20.2 (#661).
 - Menus of plugins are clean up to 1.21.4. A sword that is a button said how much damage it does although the plugin hides that, a disc what is on it, and up to 1.20.4 a pane that only
   fills a place said "Gray Stained Glass Pane" (#709).
+- No more pig in flames where a vault or a trial spawner is, on 1.8 to 1.20.4. A trial spawner shows its own mob while it waits for players and while it fights them, a vault what it can give while the player is near, and both are
+  empty otherwise. And a spawner has its mob in it where the cage was empty: zombified piglins up to 1.15.2, iron golems and snow golems up to 1.12.2, and every newer mob as what it is shown as (#747).
 - More blocks are said to act as on 26.4.1 than before, by 0.1 to 0.8 points, and by 2 to 3.3 on 1.9 to 1.12.2 (1.12.2: 952, now 995). That is only **counted more exactly**, and nothing new in play:
   less than a pixel is no other shape, and a click on what a game shows nothing for is no click (#627). What is new in play is 0.6 to 0.7 points from 1.9 to 1.16.5, the blocks that no longer break
   at one click.

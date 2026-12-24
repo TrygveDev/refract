@@ -12,7 +12,7 @@ module steps.s777_778.unseen
 import nbt.tag.{Form, copy, write}
 import std.nbt.{Tag}
 import steps.s777_778.maps.{Maps}
-import types.patch.{CUSTOM_DATA, GLINT, JUKEBOX_PLAYABLE_778, LORE, OMEN_LEVEL_778, POTION_CONTENTS_778, Patch, TOOLTIP_DISPLAY}
+import types.patch.{CUSTOM_DATA, GLINT, JUKEBOX_PLAYABLE_778, LORE, OMEN_LEVEL_778, POTION_CONTENTS_778, Patch, TOOLTIP_DISPLAY, WITHIN}
 import wire.{Reader, Writer}
 import words.lookup.{Known, find}
 
@@ -186,15 +186,20 @@ fn hides(patch: Patch, maps: Maps) -> List<i32> ! Error {
     return out
 }
 
-/// Takes the lines and the glint off a stack that comes back, if it has the note.
+/// Takes the lines and the glint off a stack that comes back, if it has the note. Those about what is in it stand above.
 pub fn unshow(patch: mut Patch) ! Error {
+    if let lines = try patch.noted(WITHIN, CUSTOM_DATA) { try take_lines(mut patch, lines) }
     let note = (try patch.noted(NOTE, CUSTOM_DATA)) else return
     if note >= SHINES {
         var one = Writer.new()
         one.bool(true)
         patch.take_back(GLINT, one)
     }
-    let lines = note % SHINES
+    try take_lines(mut patch, note % SHINES)
+}
+
+// Takes the first `lines` lines off the lore.
+fn take_lines(patch: mut Patch, lines: i32) ! Error {
     let body = patch.body_of(LORE) else return
     var r = Reader.new(body)
     let all = i32.wrap(try r.count(MAX_LINES))

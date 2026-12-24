@@ -1,0 +1,49 @@
+/// The shell of a shulker, which a player stands on and can't walk through (`Shulker.canBeCollidedWith`, 26.4.1 jar). In a 1.8 game no mob is solid, so its player went into
+/// the magma cube that a shulker is there, and the server put them back up three or four times a second.
+///
+/// A closed shulker is a block wide and high and sits in the middle of one, where nothing else is. So its cell gets a barrier, which 1.8 has too and draws nothing for. The
+/// magma cube is 1.02 blocks wide and sticks out of it, and so is what the player aims at.
+///
+/// Not covered: a shulker that rides something, which can be anywhere, and what an open one is longer by.
+module steps.s047_107.shells
+
+import step.{Ctx}
+import steps.s047_107.seats
+import steps.s047_107.store.{Entity, SHULKER, Store}
+import wire.{Position, Writer}
+
+/// 1.8's barrier, block 166, and air.
+const BARRIER: i32 = 166 << 4
+const AIR: i32 = 0
+
+/// The cell a shulker at `it` fills, or none if it is between two, as on something it rides.
+fn cell(it: Entity) -> Position? {
+    let (half, whole) = (2048i64, 4096i64)
+    if (it.x & (whole - 1)) != half or (it.y & (whole - 1)) != 0 or (it.z & (whole - 1)) != half { return none }
+    return some(Position { x: i32.wrap(it.x >> 12), y: i32.wrap(it.y >> 12), z: i32.wrap(it.z >> 12) })
+}
+
+fn block(ctx: mut Ctx<Store>, at: Position, what: i32) {
+    var w = Writer.new()
+    w.position(at, 47)
+    w.varint(what)
+    ctx.to_client("block_change", w)
+}
+
+/// Puts the shell of entity `id` where it is now, if it is a shulker. To be called when it has come, moved, or got on or off something.
+pub fn update(ctx: mut Ctx<Store>, id: i32) {
+    let it = ctx.store.entities.get(id) else return
+    if it.kind != i32(SHULKER) { return }
+    let now = if seats.vehicle_of(ctx.store, id) == none { cell(it) } else { none }
+    if now == ctx.store.shells.get(id) { return }
+    gone(mut ctx, id)
+    let at = now else return
+    ctx.store.shells.insert(id, at)
+    block(mut ctx, at, BARRIER)
+}
+
+/// Takes the shell of entity `id` away, if it has one.
+pub fn gone(ctx: mut Ctx<Store>, id: i32) {
+    let at = ctx.store.shells.remove(id) else return
+    block(mut ctx, at, AIR)
+}

@@ -132,6 +132,9 @@ packets. What is left:
 - **Slow Falling begins late** up to 1.12.2. The player is told of it once they fall, which is there two moves later on a line of 100 ms: from a ledge five blocks high they come down about two thirds of a
   second sooner than on 26.4.1, and from 25 blocks as late (*its own game*, scene `falls.json`). 1.8 begins only 2.3 blocks down, since what is told then could take the next jump from who has just landed. To begin
   sooner Refract would have to know the ground before the player.
+- **The shapes an older game has of its own blocks** stay as they are: 69 on 1.8, 30 from 1.9 to 1.12.2, 26 on 1.13, 21 on 1.14 and 1.15 and 5 on 1.16 ([counted](../BLOCKS.md#why-the-rest-acts-otherwise)). More than half
+  differ by their outline alone, such as flowers, crops, stems, fire and a cactus. What a player aims at and bumps into is part of the game, which goes by the block it is shown, so only another block in its place would have
+  another shape, and it would look like that other block.
 - **Stand-ins that are solid where the block is not.** Powder snow can be stood on up to 1.16.5 by who has no pack, on 1.8 by who has not turned it on (*measured* with bots), and who stands on it freezes all the same. So it is white glass there and not
   snow, which nobody would step off. A cauldron of lava is a burning furnace there, and who stands on it burns as in the lava (*measured*, scene `what-hides-a-danger.json`). [BLOCKS](../BLOCKS.md) has them all, on every version. Start: the block tables ([MAPPINGS](MAPPINGS.md)).
 - **Stand-ins that still mislead who has no pack** (candidates *seen* beside each other in Mojang's own 1.12.2, 1.16.5 and 26.4.1, run 51669812897):
@@ -160,8 +163,22 @@ packets. What is left:
 
 - **Small blocks an older game has less of, in another pose.** Players who crouch, swim or glide are taken to stand
   (`engine/steps/s777_778/obstacles.calx`), so one who crawls under a hanging lantern is led around it. *Read in code.*
-- **A changed body does nothing up to 1.20.4**: size, weight, jump strength, step height and reach (`changed-body.json`). Effects could show a stronger jump and less weight there,
-  and a mob a plugin made small could go as its young.
+- **Who is made larger is put back at a door too low for them** up to 1.20.4, seven to eight times while they walk against it (*measured* in Mojang's games). The attribute `scale` came with 1.20.5, and an older
+  game takes its own player to be 1.8 blocks high, so it walks in where the server doesn't let them. Only a command or a plugin makes a player larger. A step could stop them at the door as it does before small blocks
+  (`obstacles`), if it knew every block around them.
+- **A 1.8 player can wear elytra, but not glide.** The game shows a leather tunic and falls. The branch `play/elytra-on-1.8` (#732) has them carry a player, opened with two presses of the jump key; what it still has to show stands there.
+- **What a plugin or a command changes about a player's body does nothing for the player** up to 1.20.4: gravity, jump strength, faster digging (`block_break_speed`, `mining_efficiency`), step height, reach and size
+  (`changed-body.json`, seen on 1.8.9, 1.16.5 and 1.20.4; 1.20.6 has all of it). Kits and small games use the first three, and those games can follow. None of this is begun.
+  - *Faster digging*: `engine/dig_speed.calx` reads both numbers already, but uses them only for a block the game shows as something else. Haste and mining fatigue could stand for them all the time, and not only from the
+    server's answer to a dig on, or a quick dig would still take one way there and back longer.
+  - *Jump strength*: the effect Jump Boost adds 0.1 a level to a jump of 0.42, and a level below 0 takes away, so the closest level is at most 0.05 off.
+  - *Gravity*: no effect of those games is a smaller weight on the way up, so it takes a speed with each move, as Levitation has it on 1.8 (`engine/steps/s340_393/falls.calx`).
+  - *Step height, reach and size*: the older games have fixed numbers for these and no packet that changes them. The server would let the player do more than their game tries. A mob a plugin made small could go as its young.
+- **1.8 has no off hand.** What is there can't be seen or used, but for a shield, which goes up when the player blocks with a sword (`steps/s047_107/off_hand.calx`). Its inventory has no slot for it, and the game holds one
+  thing at a time.
+- **Geysers don't throw a player up** up to 26.3, which have no such block. By the newest game's code each tick in one adds 0.2 blocks a tick to the speed, up to 0.3 and a tenth more for each block of water below. It could go
+  the way of the bubbles, for the versions up to 1.12.2 first. *Read in code.*
+- **An arrow starts 0.27 blocks lower than a sneaking player's eyes** on 1.13.2 and older, whose player sneaks less deep. The server takes the newer height. *Read in code.*
 
 ### Containers and crafting
 
@@ -239,6 +256,16 @@ out. All *read in the client's files* unless it says otherwise.
   *Read in code*, with [the ways around it that don't work](LEGACY_TEXTURES.md#the-newer-sounds). What could help is a stand-in that sounds alike for more blocks. Start: `tools/textures/match.js`.
 - **Wax that comes off copper sounds like scraping** up to 1.16.5, unless the copper is oxidized: the server doesn't say which it was. Doors and trapdoors of copper stay silent under an axe and honeycomb. *Read in code.* Start: `rubs` in `engine/own_hands.calx`.
 - **A few mobs are still silent where today's game makes the sound itself**: a bee's hum up to 1.14.4, the wind on the back of a happy ghast, an illusioner's mirror images. *Read in code.* Start: `engine/voices.calx`.
+- **What a player reads and sees, played but not mended.** *Seen in Mojang's own games* on 24 December 2026, with the `read-*` and `see-*` scenes in `tests/harness/scenes`:
+  - A newer weapon says "+5 Attack Damage" in blue up to 1.20.4, as if on top of the usual. Start: `engine/steps/s777_778/numbers.calx`.
+  - Honey and ominous bottles are a blue or a pink bottle in the hand up to 1.13.2.
+  - A campfire has no smoke up to 1.13.2, and a hot spring no gas up to 1.20.4.
+  - The effect of an ominous bottle, the name of a painting, the honey of a hive and the use of a template are missing in tooltips.
+  - A long team name is cut in the player list up to 1.12.2.
+  - Darkness makes the screen all black up to 1.16.5.
+  - Up to 1.20.4 a stack without a tooltip leaves a small empty box. *Those games always draw the name.*
+  - The scene of deaths and advancements was red on 1.8.9 to 1.20.4 (run 51632480429), by a fault of its own that is mended. Effects and hearts after a death are not judged before it has run again.
+- **What else shows on the way.** *Read in code*: pointing at a newer potion in the chat still says the old name. A swing after bone meal or feeding shows twice when the connection is slower than about 150 ms.
 - **Coordinates completed in a command are 64 too high** on 1.13 to 1.16.5. *Read in code.* It waits for command completion in Calcite.
 
 ### Joining and tags

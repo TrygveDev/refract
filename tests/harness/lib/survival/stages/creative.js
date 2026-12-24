@@ -15,7 +15,10 @@ const STACKS = [
   // Up to 1.20.4 the enchantment is a line on the book, and up to 1.15.2 one on the boots. Neither may stay.
   ['enchanted_book[stored_enchantments={density:3,unbreaking:1}]', 1],
   ['golden_boots[enchantments={soul_speed:2},lore=["Mine"]]', 1],
-  ['copper_chestplate[damage=40,can_break={blocks:"stone"}]', 1]
+  ['copper_chestplate[damage=40,can_break={blocks:"stone"}]', 1],
+  // A game that looks into neither has lines about what is in them.
+  ['white_shulker_box[container=[{slot:3,item:{id:"minecraft:dirt",count:9}}]]', 1],
+  ['bundle[bundle_contents=[{id:"minecraft:copper_ingot",count:12},{id:"minecraft:mace"}],lore=["Mine"]]', 1]
 ]
 
 /** Puts a client stack in a slot of a creative player's inventory, as the game does by itself. */

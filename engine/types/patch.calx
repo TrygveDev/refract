@@ -21,6 +21,8 @@ pub const CUSTOM_NAME: i32 = 6
 pub const ITEM_NAME: i32 = 9
 const RARITY: i32 = 12
 const ENCHANTMENTS: i32 = 13
+/// How many lines about what is in a stack are ours, in its own data (`steps.s765_766.within`).
+pub const WITHIN: str = "Refract|within"
 /// How worn a stack is, and what else a resource pack picks a model by, or that hides how it does.
 pub const MAX_DAMAGE: i32 = 2
 pub const DAMAGE: i32 = 3

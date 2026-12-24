@@ -24,7 +24,7 @@ const TILES: [(str, str); 23] = [
     ("skull", "Skull"), ("structure_block", "Structure"), ("dispenser", "Trap"),
 ]
 
-const MOBS: [(str, str); 36] = [
+const MOBS: [(str, str); 38] = [
     ("bat", "Bat"), ("blaze", "Blaze"), ("cave_spider", "CaveSpider"), ("chicken", "Chicken"), ("cow", "Cow"),
     ("creeper", "Creeper"), ("enderman", "Enderman"), ("endermite", "Endermite"), ("ghast", "Ghast"), ("guardian", "Guardian"),
     ("horse", "EntityHorse"), ("magma_cube", "LavaSlime"), ("mooshroom", "MushroomCow"), ("ocelot", "Ozelot"),
@@ -33,6 +33,8 @@ const MOBS: [(str, str); 36] = [
     ("spider", "Spider"), ("squid", "Squid"), ("villager", "Villager"), ("villager_golem", "VillagerGolem"), ("witch", "Witch"),
     ("wither", "WitherBoss"), ("wolf", "Wolf"), ("zombie", "Zombie"), ("armor_stand", "ArmorStand"), ("giant", "Giant"),
     ("ender_dragon", "EnderDragon"), ("ender_crystal", "EnderCrystal"),
+    // What turns in a cage without a mob (`steps.s777_778.cages`).
+    ("item", "Item"), ("area_effect_cloud", "AreaEffectCloud"),
 ]
 
 fn tag_key(tag: Tag) -> String {

@@ -55,6 +55,7 @@ import stonecutter from './stonecutter.js'
 import newBlocks from './new-blocks.js'
 import blockLooks from './block-looks.js'
 import blockDisplays from './block-displays.js'
+import cages from './cages.js'
 import wholeBlocks from './whole-blocks.js'
 import tripwire from './tripwire.js'
 import stand from './stand.js'
@@ -93,6 +94,7 @@ import hidden from './hidden.js'
 import lines from './lines.js'
 import holding from './holding.js'
 import bubbles from './bubbles.js'
+import particles from './particles.js'
 import falls from './falls.js'
 import riptide from './riptide.js'
 import signs from './signs.js'
@@ -111,7 +113,7 @@ import hoard from './hoard.js'
 export const STAGES = [
   dig,
   newBlocks,
-  blockLooks, blockDisplays, wholeBlocks, tripwire,
+  blockLooks, blockDisplays, cages, wholeBlocks, tripwire,
   stand,
   walkThrough, softGround, steerThrough,
   oneClick, waterPlants,
@@ -184,6 +186,7 @@ export const STAGES = [
   stacks,
   holding,
   bubbles,
+  particles,
   falls,
   riptide,
   creative, pickBlock,
