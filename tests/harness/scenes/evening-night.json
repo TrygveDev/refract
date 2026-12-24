@@ -1,5 +1,6 @@
 {
   "commands": [
+    "forceload add 0 0",
     "difficulty normal",
     "gamerule spawn_mobs false",
     "gamerule advance_time false",
