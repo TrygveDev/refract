@@ -5,7 +5,7 @@ import os from 'node:os'
 import { cli, run } from '../lib/cli.js'
 import { isHeavy, named, stale } from '../lib/made.js'
 import { makeOnGithub, pack } from '../lib/made-on-github.js'
-import { makeHere } from '../lib/making.js'
+import { makeHere, note, stillToMake } from '../lib/making.js'
 import { repoRoot } from '../lib/paths.js'
 import { changedFiles, graph, mergeBase, readSources } from '../lib/reach.js'
 
@@ -33,12 +33,20 @@ run(async () => {
     makers = stale({ ours: changed, theirs: changed, open: [], users })
   }
   if (!makers.length) return console.log('no file that a program makes hangs on what this branch has changed')
-  if (values.github && makers.some(isHeavy)) {
+  const todo = values.bundle ? makers : stillToMake(root, makers)
+  const away = values.github && todo.some(isHeavy)
+  if (away) {
     if (git('status', '--porcelain', '--untracked-files=no')) throw new Error('Commit what you have first: GitHub makes them from that.')
     const unseen = git('ls-files', '--others', '--exclude-standard')
     if (unseen) console.log(`GitHub doesn't see these, as they aren't committed:\n${unseen}`)
-    return await makeOnGithub(root, makers, [git('rev-parse', 'HEAD')]) ? 0 : 1
   }
-  if (!await makeHere(root, makers)) return 1
-  if (values.bundle) pack(root, values.bundle)
+  const failed = away ? await makeOnGithub(root, todo, [git('rev-parse', 'HEAD')]) : await makeHere(root, todo)
+  if (values.bundle) {
+    pack(root, values.bundle, failed)
+    return failed.length ? 1 : 0
+  }
+  note(root, makers, failed)
+  if (!failed.length) return
+  console.log(`\nNot made: ${failed.join(', ')}. Mend that, commit it with what was made, and run the same again: it only makes what is left.`)
+  return 1
 })

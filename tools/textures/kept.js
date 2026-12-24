@@ -17,7 +17,7 @@ const HERE = fileURLToPath(new URL('./', import.meta.url))
 // The mappings count by what they say of a version (`tables`), or a new one for 1.21.5 would have all of them made again.
 export const MAPPINGS = ['engine/mappings/mappings.bin', 'engine/mappings/data.calx']
 // What of the engine puts a pack together, as pack.calx does.
-const ENGINE = ['tools/textures/pack.calx', 'engine/textures/recipe.calx', 'engine/textures/cutout.calx', 'engine/textures/picture.calx', 'engine/textures/zip.calx']
+const ENGINE = ['tools/textures/pack.calx', 'engine/textures/recipe.calx', 'engine/textures/bones.calx', 'engine/textures/classes.calx', 'engine/textures/cutout.calx', 'engine/textures/picture.calx', 'engine/textures/shapes.calx', 'engine/textures/turned.calx', 'engine/textures/walks.calx', 'engine/textures/zip.calx']
 
 /** The first 16 digits of the SHA-256 of `parts`, texts or bytes. */
 export function hashOf (...parts) {

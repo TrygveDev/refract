@@ -1,0 +1,1031 @@
+/// Newer mobs as they really look, in a game that has another mob in their place. `docs/dev/MOB_LOOKS.md` has the whole of it.
+///
+/// The stand-in stays, so hits, clicks, riding, leashes and sounds go on as they were, but nobody sees it. In its place are item displays, one for each
+/// part of the real mob that moves by itself: the models are in Refract's pack (`textures.bones`), and where the parts are joined is in the mob's *sheet*.
+///
+/// The displays ride one entity of their own, the *carrier*, which stands where the mob does and gets the mob's own steps. So a mob that walks costs one
+/// packet more, however many parts it has. Besides that is sent where it turns to, where it looks, how its legs swing, and that it is hurt or dies.
+///
+/// It is all added in one place, in the server's format and before the first step. Which mobs have a look is known once the client has the pack
+/// (`step.Ctx.likenesses`), and the sheets come from the host a little later (`Ctx.ask_sheets`). Nearly every packet is one of many alike (`alike`), so
+/// only the first of a kind goes through the steps.
+///
+/// | From | What carries the parts | How a mob turns |
+/// |---|---|---|
+/// | 1.20.2 | The first of the displays: they move over some ticks like a mob | Each display is told, and the game turns it over three ticks |
+/// | 1.19.4 | An armor stand nobody sees, because a display jumps to where it is told to be | A game turns a display at once, but takes its time over how what it shows is turned. So the whole mob is turned in there |
+///
+/// The stand-in is seen again while the real mob can't be shown: it rides something, there are nearer ones than the owner allows (`newer_mobs`), or its
+/// data hasn't come yet.
+module likeness
+
+import alike.{NONE, Place, doubles, floats, half, ids, number, pair, put, shorts, turn}
+import mappings.mobs.{MOBS, NEWEST}
+import std.java.math.{cos, sin}
+import steps.s777_778.items.{Items}
+import steps.s777_778.maps.{Maps}
+import steps.s777_778.values.{next, value}
+import textures.bones.{Role, Sheet, Vec, read_sheet}
+import textures.looks.{How, MOB_BASE, Mob}
+import textures.walks.{Walk}
+import types.lpvec
+import types.patch.{CUSTOM_MODEL_DATA, DYED_COLOR_778, ITEM_MODEL}
+import whereabouts.{Moves, moves, place}
+import wire.{MAX_STRING, Reader, Uuid, WireError, Writer, angle_to_degrees, degrees_to_angle}
+
+/// The first client with displays (1.19.4), and the first that moves and turns one over some ticks (1.20.2).
+pub const DISPLAYS: i32 = 762
+const TURNS: i32 = 764
+/// The first that says something every tick (1.21.2). An older one is silent for up to a second while its player stands still.
+const TICKS_ALOUD: i32 = 768
+
+/// The IDs of the displays, which no server gives out. `steps.s776_777` has the next ones.
+const FIRST_ID: i32 = -1342177280
+const LAST_ID: i32 = -1073741825
+/// The most significant half of their UUIDs. The other is the ID.
+const UUIDS: i64 = 0x5E7A0C1B6F2D4E85
+
+/// What shows a mob's parts, by its ID in 26.4: the only item without a use for which every game mixes a color into a model.
+const CARRIER: i32 = 1436
+const WHITE: i32 = 0xFFFFFF
+/// A game mixes three tenths of red into a mob that is hurt. A color can only take away.
+const RED: i32 = 0xFF8C8C
+/// How many ticks a mob stays red, and how many it takes to fall over.
+const HURTS: i64 = 10
+const FALLS: i32 = 12
+
+/// The entity data that is used here, by its place, and the serializers of it (`Entity`, `ArmorStand` and `Display` in the 26.4.1 jar).
+const FLAGS: u8 = 0
+const NAME: u8 = 2
+const NAMED: u8 = 3
+const STAND_FLAGS: u8 = 15
+const STARTS: u8 = 8
+const TAKES: u8 = 9
+const TURN_TAKES: u8 = 10
+const TRANSLATION: u8 = 11
+const SCALE: u8 = 12
+const TURNED: u8 = 13
+const FACES: u8 = 15
+const BRIGHTNESS: u8 = 16
+const REACHES: u8 = 17
+const SHADOW: u8 = 18
+const ITEM: u8 = 23
+const TEXT: u8 = 23
+const TEXT_LOOKS: u8 = 27
+const END: u8 = 0xFF
+const BYTE: i32 = 0
+const INT: i32 = 1
+const FLOAT: i32 = 3
+const COMPONENT: i32 = 5
+const NO_OR_COMPONENT: i32 = 6
+const STACK: i32 = 7
+const YES: i32 = 8
+const VECTOR: i32 = 39
+const QUATERNION: i32 = 40
+
+/// Bits of `FLAGS`, and the one of `STAND_FLAGS` for an armor stand without a size.
+const INVISIBLE: u8 = 0x20
+const GLOWS: u8 = 0x40
+const NO_SIZE: u8 = 0x10
+/// As bright as can be, from the sky and from blocks (`Brightness.pack`).
+const BRIGHT: i32 = 15 << 4 | 15 << 20
+/// A text that turns around itself to face the player, on the ground every name has. One that leans to the player too would be behind the mob for who looks down
+/// at it, because how high it is above the mob leans with it.
+const TO_THE_PLAYER: u8 = 1
+const AS_A_NAME: u8 = 4
+/// How far a name is seen that isn't always shown, in parts of 64 blocks: a game shows it to who aims at the mob, and a display can't tell.
+const NEAR: f32 = 0.0625
+/// How high above a mob its name begins.
+const ABOVE: f64 = 0.28
+
+/// `LivingEntity.handleEntityEvent`: it dies.
+const DIES: i8 = 3
+
+/// How many ticks a game takes for a move the server sends. It sends one of a mob every third tick.
+const TICKS: i32 = 3
+const PACE: i64 = i64(TICKS)
+
+/// How often the nearest are looked for, in ticks.
+const LOOKS_AROUND: i64 = 10
+/// More of these mobs than are ever near one player. The list starts over past it, and those from before keep what they have.
+const MAX_KNOWN: usize = 4096
+const MAX_LIST: usize = 65536
+const PI: f64 = 3.141592653589793
+
+/// The kinds of packets that are alike (`alike.calx`). Those that show a model have three for each number, from `MODELS` on.
+const SPAWNS: i32 = 1
+const SEATS: i32 = 2
+const GOES: i32 = 3
+const STEPS: i32 = 4
+const POSES: i32 = 5
+const FALLING: i32 = 6
+const FACING: i32 = 7
+const MODELS: i32 = 1000
+
+/// Where a mob says which of its looks it has: the place in its data (`docs/dev/MOB_LOOKS.md`).
+const LOOKS: [(str, u8); 1] = [
+    ("copper_golem", 16),
+]
+
+/// A packet for the client in the server's format, and its kind if it is one of many alike: then the places are in front of its body (`alike.put`).
+pub struct Drawn {
+    pub id: i32
+    pub body: List<u8>
+    pub kind: i32 = 0
+}
+
+/// What a (client, server) pair needs. Made once and shared by its connections.
+pub struct Likenesses {
+    client: i32
+    items: Items
+    /// By the entity type: where its data says which look it has, or 0.
+    says: List<u8>
+    moves: Moves
+    display: i32
+    stand: i32
+    text: i32
+    look: i32
+    head: i32
+    spawn: i32
+    removed: i32
+    metadata: i32
+    riders: i32
+    event: i32
+    hurt: i32
+    login: i32
+    respawn: i32
+    step: i32
+    step_and_look: i32
+    /// The server's IDs of the player's own moves.
+    pub stands: i32
+    pub stands_and_looks: i32
+}
+
+/// One of the mobs.
+struct Body {
+    kind: i32
+    /// Which of the kind's looks it has, and which of the pack's that is.
+    variant: i32 = 0
+    look: usize? = none
+    at: Vec
+    /// Where it walks to and looks to, as the server says it, and how its body stands, in degrees.
+    yaw: f64
+    head: f64
+    pitch: f64
+    body: f64
+    /// The head's way while it holds still, and since when it does.
+    held: f64
+    since: i64
+    /// How far it goes each tick, and until when.
+    pace: f64 = 0.0
+    until: i64 = 0
+    /// `WalkAnimationState`: how fast its legs swing, and how far they have come.
+    speed: f64 = 0.0
+    swing: f64 = 0.0
+    /// The server's own flags of it, its name as the server has it or nothing, and whether that is always shown.
+    flags: u8 = 0
+    name: List<u8> = []
+    named: bool = false
+    /// Whether its data has come, whether it is one of the nearest, and what it rides. The server says where it is anew once it has got off.
+    known: bool = false
+    near: bool
+    on: i32? = none
+    lost: bool = false
+    /// The first of its IDs, or 0 while its parts aren't shown, and that of its carrier. The second is its name's, and the displays have the others.
+    first: i32 = 0
+    carrier: i32 = 0
+    red: i64 = 0
+    dead: bool = false
+    said: Said = Said {}
+    /// When its legs were last told of.
+    stepped: i64 = 0
+}
+
+/// How the client has it: in the 256 steps of an angle, and the way of its legs in hundredths. With a walk of its own that is how strong it walks, and `phase` how
+/// far in the round it is, in 256 steps.
+struct Said {
+    body: u8 = 0
+    head: u8 = 0
+    pitch: u8 = 0
+    swing: i32 = 0
+    phase: u8 = 0
+}
+
+/// The mobs of one connection.
+pub struct Likeness {
+    looks: List<Mob> = []
+    how: How = How.Swap
+    sheets: List<Sheet> = []
+    mobs: SortedMap<i32, Body>
+    /// How many are shown at most, where the player is, and when the nearest were looked for.
+    most: usize = 0
+    eye: Vec? = none
+    chosen: i64 = 0
+    next: i32 = FIRST_ID
+    now: i64 = 0
+    /// Whether the mobs that are there have to be shown, or shown as before.
+    anew: bool = false
+    /// Whether the client has said that it takes no pack.
+    refused: bool = false
+    /// Whether a mob is at something that goes on by itself, and when the host was last asked to come back for that (`Likenesses.wakes`).
+    pub restless: bool = false
+    woken: i64 = 0
+}
+
+/// A display of a mob: its ID, its shape and which of that one's bones it is, its model, and whether it shines.
+struct Shown {
+    id: i32
+    shape: usize
+    bone: usize
+    number: i32
+    shines: bool
+}
+
+impl Likeness {
+    pub fn new() -> Likeness { return Likeness { mobs: SortedMap<i32, Body>() } }
+
+    /// The client has a pack with `looks` now, or none. At most `most` mobs are shown.
+    pub fn wear(mut self, looks: own List<Mob>, how: How, most: usize) {
+        self.looks = if most == 0 { List<Mob>() } else { looks }
+        self.how = how
+        self.most = most
+        self.refused = self.looks.is_empty()
+        self.anew = true
+    }
+
+    /// What the host has read of the sheets (`sheets_message`).
+    pub fn hear(mut self, bytes: own List<u8>) ! WireError {
+        var r = Reader.new(bytes)
+        var sheets = List<Sheet>()
+        for _ in 0usize..(try r.count(MAX_LIST)) { sheets.push(try read_sheet(try r.byte_array(MAX_LIST))) }
+        self.sheets = sheets
+        self.anew = true
+    }
+
+    /// The server sends everything anew.
+    pub fn clear(mut self) { self.mobs.clear() }
+
+    /// Whether the client has no such pack, so that the time doesn't matter.
+    pub fn is_idle(self) -> bool { return self.looks.is_empty() }
+
+    /// Whether `beat` has something to do at `now`.
+    pub fn due(self, now: i64) -> bool { return self.anew or (now != self.now and not self.mobs.is_empty() and not self.looks.is_empty()) }
+
+    /// The player is at the place `r` is at.
+    pub fn stands(mut self, r: mut Reader) ! WireError { self.eye = some(Vec { x: try r.f64(), y: try r.f64(), z: try r.f64() }) }
+
+    fn ids(self) -> List<i32> {
+        var out = List<i32>()
+        for (id, _) in self.mobs { out.push(id) }
+        return out
+    }
+
+    // Which of the pack's looks a mob has.
+    fn look_of(self, kind: i32, variant: i32) -> usize? {
+        if let at = self.looks.position(|l| l.kind == kind and l.look == variant) { return some(at) }
+        return self.looks.position(|l| l.kind == kind)
+    }
+
+    // How the legs of a mob that is shown will be when the client is done with a move (`legs`). All its layers walk alike.
+    fn steps_of(self, b: Body) -> (i32, u8) {
+        let look = b.look else return (0, 0)
+        return legs(b, self.sheets[self.looks[look].layers[0].shape].walk)
+    }
+
+    // The displays of a mob.
+    fn parts(self, b: Body) -> List<Shown> {
+        var out = List<Shown>()
+        let look = b.look else return out
+        var id = b.first + 2
+        for l in self.looks[look].layers {
+            for (i, bone) in self.sheets[l.shape].bones.enumerate() {
+                if not bone.is_empty() { out.push(Shown { id: id, shape: l.shape, bone: i, number: l.number + i32.wrap(i), shines: l.shines }) }
+                id += 1
+            }
+        }
+        return out
+    }
+
+    // All that is there for a mob: its displays, what carries them, and its name.
+    fn shown_by(self, b: Body) -> List<i32> {
+        var out = self.parts(b).map(|p| p.id)
+        if b.carrier == b.first { out.push(b.first) }
+        if not b.name.is_empty() { out.push(b.first + 1) }
+        return out
+    }
+
+    // How many IDs a look takes: its carrier, its name and a display for each bone.
+    fn count(self, look: usize) -> i32 {
+        var n = 2
+        for l in self.looks[look].layers { n += i32.wrap(self.sheets[l.shape].bones.len()) }
+        return n
+    }
+
+    // Finds out which mobs are the nearest.
+    fn choose(mut self) {
+        self.chosen = self.now
+        if self.mobs.len() <= self.most {
+            for b in mut self.mobs.values() { b.near = true }
+            return
+        }
+        let eye = self.eye else return
+        var all = List<(f64, i32)>()
+        for (id, b) in self.mobs {
+            let (x, y, z) = (b.at.x - eye.x, b.at.y - eye.y, b.at.z - eye.z)
+            // One that is shown stays so until another is nearer by some blocks, or the two would take turns.
+            all.push((x * x + y * y + z * z - (if b.first != 0 { 16.0 } else { 0.0 }), id))
+        }
+        all.sort_by(|a, b| if a.0 < b.0 { Ordering.Less } else if a.0 > b.0 { Ordering.Greater } else { a.1.cmp(b.1) })
+        for (i, one) in all.enumerate() {
+            if let b = mut self.mobs.find(one.1) { b.near = i < self.most }
+        }
+    }
+}
+
+/// The sheets as the host sends them: how many, and each with its length before it.
+pub fn sheets_message(sheets: List<List<u8>>) -> List<u8> {
+    var w = Writer.new()
+    w.varint(i32.wrap(sheets.len()))
+    for s in sheets {
+        w.varint(i32.wrap(s.len()))
+        w.raw(s)
+    }
+    return w.into_bytes()
+}
+
+/// What a client of protocol `client` needs on a server of protocol `server`, whose play packets are `packets` to the client and `back` from it. None if
+/// it can't show displays, if its game has every mob, or if the server is one that this doesn't read.
+pub fn likenesses(client: i32, server: i32, packets: List<str>, back: List<str>) -> Likenesses? {
+    if server != NEWEST or client < DISPLAYS or not MOBS.to_list().any(|m| client < m.2) { return none }
+    let ok(names) = Maps.between(778, 777) else return none
+    let kind = |name: str| MOBS.to_list().position(|m| m.0 == name)
+    let (some(display), some(armor_stand), some(text)) = (kind("item_display"), kind("armor_stand"), kind("text_display")) else return none
+    return some(Likenesses {
+        client: client,
+        items: Items.new(names),
+        says: MOBS.to_list().map(|m| if let at = LOOKS.to_list().position(|l| l.0 == m.0) { LOOKS[at].1 } else { 0u8 }),
+        moves: moves(packets),
+        display: i32.wrap(display),
+        stand: i32.wrap(armor_stand),
+        text: i32.wrap(text),
+        look: place(packets, "entity_look"),
+        head: place(packets, "entity_head_rotation"),
+        spawn: place(packets, "spawn_entity"),
+        removed: place(packets, "entity_destroy"),
+        metadata: place(packets, "entity_metadata"),
+        riders: place(packets, "set_passengers"),
+        event: place(packets, "entity_status"),
+        hurt: place(packets, "damage_event"),
+        login: place(packets, "login"),
+        respawn: place(packets, "respawn"),
+        step: place(packets, "rel_entity_move"),
+        step_and_look: place(packets, "entity_move_look"),
+        stands: place(back, "position"),
+        stands_and_looks: place(back, "position_look"),
+    })
+}
+
+impl Likenesses {
+    /// Whether `follow` has to see packet `id` now.
+    pub fn watches(self, m: Likeness, id: i32) -> bool {
+        if m.mobs.is_empty() { return id == self.spawn and not m.refused }
+        return id == self.look or id == self.head or self.moves.has(id) or id == self.metadata or id == self.spawn or id == self.removed or id == self.riders or id == self.event or id == self.hurt or id == self.login or id == self.respawn
+    }
+
+    /// The packets `follow` may have to see.
+    pub fn watched(self) -> List<i32> {
+        var out = self.moves.all()
+        out.extend([self.look, self.head, self.metadata, self.spawn, self.removed, self.riders, self.event, self.hurt, self.login, self.respawn])
+        return out
+    }
+
+    /// Looks at the server's packet `id`. Gives what the client gets in its place and what behind it. One that can't be read goes on as it is, and is
+    /// reported by the step that reads it.
+    pub fn follow(self, m: mut Likeness, id: i32, body: own List<u8>) -> (List<u8>, List<Drawn>) {
+        var behind = List<Drawn>()
+        var r = Reader.new(body)
+        match self.read(mut m, id, mut r, mut behind) {
+            ok(instead) => return (if let other = instead { other } else { r.into_bytes() }, behind),
+            err(_) => return (r.into_bytes(), []),
+        }
+    }
+
+    fn read(self, m: mut Likeness, id: i32, r: mut Reader, behind: mut List<Drawn>) -> List<u8>? ! WireError {
+        if id == self.spawn {
+            try self.arrives(mut m, mut r)
+            return none
+        }
+        if id == self.login or id == self.respawn {
+            m.clear()
+            return none
+        }
+        if id == self.removed { return try leave(mut m, mut r) }
+        if id == self.riders {
+            try self.mounts(mut m, mut r, mut behind)
+            return none
+        }
+        let mob = if id == self.event { try r.i32() } else { try r.varint() }
+        var b = m.mobs.remove(mob) else return none
+        match self.change(mut m, mob, mut b, id, mut r, mut behind) {
+            ok(instead) => {
+                m.mobs.insert(mob, b)
+                return instead
+            },
+            err(e) => {
+                m.mobs.insert(mob, b)
+                fail e
+            },
+        }
+    }
+
+    // What packet `id`, which `r` has read the mob's number of, does to mob `b`.
+    fn change(self, m: mut Likeness, mob: i32, b: mut Body, id: i32, r: mut Reader, behind: mut List<Drawn>) -> List<u8>? ! WireError {
+        let now = m.now
+        if b.first != 0 { m.restless = true }
+        if id == self.metadata { return self.learns(mut m, mob, mut b, mut r, mut behind) }
+        if id == self.hurt {
+            b.red = now + HURTS
+            if b.first != 0 and not b.dead { self.color(m, b, true, mut behind) }
+            return none
+        }
+        if id == self.event {
+            if (try r.i8()) != DIES or b.dead { return none }
+            b.dead = true
+            if b.first != 0 {
+                self.color(m, b, true, mut behind)
+                self.pose(m, b, FALLS, true, false, false, mut behind)
+            }
+            return none
+        }
+        if id == self.head {
+            b.head = f64(angle_to_degrees(try r.u8()))
+        } else {
+            let (was, from) = (b.at, r.mark())
+            let to = try self.moves.after(id, mut r, (was.x, was.y, was.z))
+            b.at = Vec { x: to.0, y: to.1, z: to.2 }
+            let (x, z) = (to.0 - was.x, to.2 - was.z)
+            let far = (x * x + z * z).sqrt()
+            // A longer way is a teleport, and nobody walks that.
+            b.pace = if far > 8.0 { 0.0 } else { far / f64(TICKS) }
+            if b.pace > 0.0005 { b.until = now + PACE }
+            if self.moves.has(id) {
+                r.seek(from)
+                if b.first != 0 { try self.carry(b, id == self.step or id == self.step_and_look, mut r, mut behind) }
+                if b.lost and id != self.step and id != self.step_and_look {
+                    b.lost = false
+                    self.settle(mut m, mob, mut b, mut behind)
+                }
+            }
+            r.seek(0usize)
+            if let (yaw, pitch) = try self.moves.turned(id, r.rest()) {
+                b.yaw = f64(angle_to_degrees(yaw))
+                b.pitch = f64(angle_to_degrees(pitch))
+            }
+            r.seek(0usize)
+        }
+        if b.first != 0 { self.turn(m, mut b, mut behind) }
+        return none
+    }
+
+    // Has the carrier go where the mob goes. `r` is behind the mob's number in a packet that moves it.
+    fn carry(self, b: Body, by_step: bool, r: mut Reader, behind: mut List<Drawn>) ! WireError {
+        var w = Writer.new()
+        w.varint(b.carrier)
+        // Anything but one plain step is told as the place it ends at.
+        if by_step and (try r.varint()) >> 1 == 0 {
+            let by = [try r.i16(), try r.i16(), try r.i16()]
+            if by == [0i16, 0, 0] { return }
+            w.varint(0)
+            for n in by { w.i16(n) }
+            behind.push(told(STEPS, self.step, w, [number(0usize), shorts(ID + 1), NONE]))
+            return
+        }
+        w.varint(0)
+        for v in [b.at.x, b.at.y, b.at.z] { w.f64(v) }
+        let yaw = if self.client >= TURNS { angle_to_degrees(b.said.body) } else { 0.0 }
+        for angle in [yaw, 0.0, yaw] { w.f32(angle) }
+        w.bool(false)
+        behind.push(Drawn { id: self.moves.path, body: w.into_bytes() })
+    }
+
+    // `spawn_entity`. A mob is shown as soon as its data has come, which says which of its looks it has.
+    fn arrives(self, m: mut Likeness, r: mut Reader) ! WireError {
+        let mob = try r.varint()
+        try r.skip(16usize)
+        let kind = try r.varint()
+        _ = m.mobs.remove(mob)
+        if kind < 0 or usize.wrap(kind) >= self.says.len() or self.says[usize.wrap(kind)] == 0 { return }
+        if m.mobs.len() >= MAX_KNOWN { m.mobs.clear() }
+        let at = Vec { x: try r.f64(), y: try r.f64(), z: try r.f64() }
+        if let err(_) = lpvec.read(mut r) { fail WireError { message: "a speed can't be read" } }
+        let pitch = f64(angle_to_degrees(try r.u8()))
+        let yaw = f64(angle_to_degrees(try r.u8()))
+        let head = f64(angle_to_degrees(try r.u8()))
+        m.mobs.insert(mob, Body { kind: kind, look: m.look_of(kind, 0), at: at, yaw: yaw, head: head, pitch: pitch, body: yaw, held: head, since: m.now, near: m.mobs.len() < m.most })
+    }
+
+    // `set_passengers`. What rides something goes where that goes, and the server says nothing of it until it has got off.
+    fn mounts(self, m: mut Likeness, r: mut Reader, behind: mut List<Drawn>) ! WireError {
+        let mount = try r.varint()
+        var riders = List<i32>()
+        for _ in 0usize..(try r.count(MAX_LIST)) { riders.push(try r.varint()) }
+        for id in m.ids() {
+            let sits = riders.contains(id)
+            if let known = m.mobs.find(id) { if sits == (known.on == some(mount)) { continue } }
+            var b = m.mobs.remove(id) else continue
+            b.on = if sits { some(mount) } else { none }
+            b.lost = not sits
+            self.settle(mut m, id, mut b, mut behind)
+            m.mobs.insert(id, b)
+        }
+    }
+
+    // `entity_metadata`, which `r` has read the mob's number of. While the mob's parts are shown, nobody sees the stand-in.
+    fn learns(self, m: mut Likeness, mob: i32, b: mut Body, r: mut Reader, behind: mut List<Drawn>) -> List<u8>? {
+        let (flags, variant, name, named) = (b.flags, b.variant, b.name.copy(), b.named)
+        // What can't be read is reported by the step that reads it.
+        let at = match self.data(mut b, mut r) { ok(found) => found, err(_) => none }
+        b.known = true
+        let shown = b.first != 0
+        if variant != b.variant { b.look = m.look_of(b.kind, b.variant) }
+        // Another look, and a name, are rare enough for all of it to be shown anew.
+        if shown and (variant != b.variant or named != b.named or name != b.name) { self.hide(m, mob, mut b, mut behind) }
+        self.settle(mut m, mob, mut b, mut behind)
+        if not shown or b.first == 0 { return none }
+        if (flags ^ b.flags) & GLOWS != 0 { self.glow(m, b, mut behind) }
+        let its_flags = at else return none
+        r.seek(0usize)
+        var bytes = r.rest()
+        bytes[its_flags] = unseen(b.flags)
+        return some(bytes)
+    }
+
+    // Reads what there is to know in a mob's data. Gives the place of its flags.
+    fn data(self, b: mut Body, r: mut Reader) -> usize? ! Error {
+        var at: usize? = none
+        let says = self.says[usize.wrap(b.kind)]
+        while let entry = try next(mut r) {
+            if entry.index == FLAGS and entry.serializer == BYTE {
+                at = some(r.mark())
+                b.flags = try r.u8()
+            } else if entry.index == NAMED and entry.serializer == YES {
+                b.named = try r.bool()
+            } else if entry.index == says {
+                b.variant = try r.varint()
+            } else {
+                var gone = Writer.new()
+                try value(self.items, entry.serializer, mut r, mut gone)
+                if entry.index == NAME and entry.serializer == NO_OR_COMPONENT {
+                    let bytes = gone.into_bytes()
+                    // Whether there is one, and then it.
+                    b.name = if bytes.len() > 1 { bytes[1..] } else { [] }
+                }
+            }
+        }
+        return at
+    }
+
+    /// The first packet of tick `now` has come: what the client gets for the time that has passed.
+    pub fn beat(self, m: mut Likeness, now: i64) -> List<Drawn> {
+        var out = List<Drawn>()
+        // A clock that stood still, or a server that did, is made up for a second at most.
+        let ticks = (now - m.now).max(0).min(20)
+        m.now = now
+        let anew = m.anew
+        m.anew = false
+        if anew or now - m.chosen >= LOOKS_AROUND { m.choose() }
+        m.restless = false
+        for id in m.ids() {
+            var b = m.mobs.remove(id) else continue
+            if anew {
+                // The numbers of the models may be others now.
+                if b.first != 0 { self.hide(m, id, mut b, mut out) }
+                b.look = m.look_of(b.kind, b.variant)
+            }
+            self.settle(mut m, id, mut b, mut out)
+            if b.first != 0 and not b.dead {
+                if b.red != 0 and now >= b.red {
+                    b.red = 0
+                    self.color(m, b, false, mut out)
+                }
+                for _ in 0..ticks { stride(mut b, now) }
+                self.turn(m, mut b, mut out)
+                if goes_on(b) { m.restless = true }
+            }
+            m.mobs.insert(id, b)
+        }
+        return out
+    }
+
+    /// Whether the host has to come back in some ticks, because a mob goes on by itself and the client may say nothing until then.
+    pub fn wakes(self, m: mut Likeness) -> bool {
+        if self.client >= TICKS_ALOUD or not m.restless or m.now - m.woken < PACE { return false }
+        m.woken = m.now
+        return true
+    }
+
+    // Shows a mob as it is, or as its stand-in, if it is the other now.
+    fn settle(self, m: mut Likeness, id: i32, b: mut Body, out: mut List<Drawn>) {
+        let can = b.look != none and b.known and b.near and b.on == none and not b.lost and b.flags & INVISIBLE == 0 and not m.sheets.is_empty()
+        if can and b.first == 0 and not b.dead { self.show(mut m, id, mut b, mut out) }
+        if not can and b.first != 0 { self.hide(m, id, mut b, mut out) }
+    }
+
+    fn hide(self, m: Likeness, id: i32, b: mut Body, out: mut List<Drawn>) {
+        out.push(told(GOES, self.removed, listed(m.shown_by(b)), [ids(0usize), NONE, NONE]))
+        out.push(self.flagged(id, b.flags))
+        b.first = 0
+        b.red = 0
+    }
+
+    // Puts the mob's parts where its stand-in is, which nobody sees from then on.
+    fn show(self, m: mut Likeness, id: i32, b: mut Body, out: mut List<Drawn>) {
+        let look = b.look else return
+        if m.next > LAST_ID - m.count(look) { m.next = FIRST_ID }
+        b.first = m.next
+        m.next += m.count(look)
+        let parts = m.parts(b)
+        if parts.is_empty() {
+            b.first = 0
+            return
+        }
+        b.carrier = if self.client >= TURNS { parts[0].id } else { b.first }
+        b.body = near(b.body, b.head, MOST_TURNED)
+        b.said = said(b, 0, 0)
+        out.push(self.flagged(id, unseen(b.flags)))
+        if self.client < TURNS {
+            out.push(self.arrival(b.first, self.stand, b.at))
+            var w = Writer.new()
+            w.varint(b.first)
+            for (index, bits) in [(FLAGS, INVISIBLE), (STAND_FLAGS, NO_SIZE)] {
+                w.u8(index)
+                w.varint(BYTE)
+                w.u8(bits)
+            }
+            w.u8(END)
+            out.push(Drawn { id: self.metadata, body: w.into_bytes() })
+        }
+        for (i, p) in parts.enumerate() {
+            out.push(self.arrival(p.id, self.display, b.at))
+            let scale = m.sheets[p.shape].bones[p.bone].scale
+            var w = Writer.new()
+            w.varint(p.id)
+            for index in [TAKES, TURN_TAKES] {
+                w.u8(index)
+                w.varint(INT)
+                w.varint(TICKS)
+            }
+            w.u8(SCALE)
+            w.varint(VECTOR)
+            for _ in 0..3 { w.f32(f32.nearest(scale)) }
+            if p.shines {
+                w.u8(BRIGHTNESS)
+                w.varint(INT)
+                w.varint(BRIGHT)
+            }
+            if i == 0 {
+                w.u8(SHADOW)
+                w.varint(FLOAT)
+                w.f32(f32.nearest(m.looks[look].shadow))
+            }
+            item(mut w, m.how, p.number, WHITE)
+            w.u8(END)
+            out.push(told(MODELS + 3 * (p.number - MOB_BASE), self.metadata, w, [number(0usize), NONE, NONE]))
+        }
+        self.pose(m, b, TICKS, true, false, false, mut out)
+        if not b.name.is_empty() { self.name(m.looks[look].high, b, mut out) }
+        var w = Writer.new()
+        w.varint(b.carrier)
+        w.raw(listed(m.shown_by(b).filter(|one| one != b.carrier)).into_bytes())
+        out.push(told(SEATS, self.riders, w, [number(0usize), ids(ID), NONE]))
+        if self.client >= TURNS { self.face(parts, b.said.body, mut out) }
+        if b.flags & GLOWS != 0 { self.glow(m, b, mut out) }
+    }
+
+    // The spawn of one of its parts.
+    fn arrival(self, id: i32, kind: i32, at: Vec) -> Drawn {
+        var w = Writer.new()
+        w.varint(id)
+        w.uuid(Uuid { most: UUIDS, least: i64(id) })
+        w.varint(kind)
+        let from = w.len()
+        for v in [at.x, at.y, at.z] { w.f64(v) }
+        lpvec.write(mut w, 0.0, 0.0, 0.0)
+        for _ in 0..3 { w.u8(0) }
+        w.varint(0)
+        return told(if kind == self.display { SPAWNS } else { 0 }, self.spawn, w, [number(0usize), half(ID + 8), doubles(from)])
+    }
+
+    // The mob's name over its head. A game draws none for what nobody sees.
+    fn name(self, high: f64, b: Body, out: mut List<Drawn>) {
+        let id = b.first + 1
+        out.push(self.arrival(id, self.text, b.at))
+        var w = Writer.new()
+        w.varint(id)
+        w.u8(TRANSLATION)
+        w.varint(VECTOR)
+        for n in [0.0, high + ABOVE, 0.0] { w.f32(f32.nearest(n)) }
+        w.u8(FACES)
+        w.varint(BYTE)
+        w.u8(TO_THE_PLAYER)
+        w.u8(REACHES)
+        w.varint(FLOAT)
+        w.f32(if b.named { 1.0 } else { NEAR })
+        w.u8(TEXT)
+        w.varint(COMPONENT)
+        w.raw(b.name)
+        w.u8(TEXT_LOOKS)
+        w.varint(BYTE)
+        w.u8(AS_A_NAME)
+        w.u8(END)
+        out.push(Drawn { id: self.metadata, body: w.into_bytes() })
+    }
+
+    // The flags of the stand-in or of one of the displays.
+    fn flagged(self, id: i32, flags: u8) -> Drawn {
+        var w = Writer.new()
+        w.varint(id)
+        w.u8(FLAGS)
+        w.varint(BYTE)
+        w.u8(flags)
+        w.u8(END)
+        return Drawn { id: self.metadata, body: w.into_bytes() }
+    }
+
+    fn glow(self, m: Likeness, b: Body, out: mut List<Drawn>) { for p in m.parts(b) { out.push(self.flagged(p.id, b.flags & GLOWS)) } }
+
+    fn color(self, m: Likeness, b: Body, red: bool, out: mut List<Drawn>) {
+        for p in m.parts(b) {
+            var w = Writer.new()
+            w.varint(p.id)
+            item(mut w, m.how, p.number, if red { RED } else { WHITE })
+            w.u8(END)
+            out.push(told(MODELS + 3 * (p.number - MOB_BASE) + (if red { 1 } else { 2 }), self.metadata, w, [number(0usize), NONE, NONE]))
+        }
+    }
+
+    // `entity_look` for each display.
+    fn face(self, parts: List<Shown>, yaw: u8, out: mut List<Drawn>) {
+        for p in parts {
+            var w = Writer.new()
+            w.varint(p.id)
+            w.bool(false)
+            w.u8(yaw)
+            w.u8(0)
+            out.push(told(FACING, self.look, w, [number(0usize), pair(ID + 1), NONE]))
+        }
+    }
+
+    // Tells the client how the mob stands and looks now, if that is another way than before.
+    fn turn(self, m: Likeness, b: mut Body, out: mut List<Drawn>) {
+        face_ahead(mut b, m.now)
+        // The legs are told where they will be when the client is done with this.
+        let steps = m.now - b.stepped >= PACE
+        let (swing, phase) = if steps { m.steps_of(b) } else { (b.said.swing, b.said.phase) }
+        let after_this = said(b, swing, phase)
+        let before = b.said
+        let swings = after_this.swing != before.swing or after_this.phase != before.phase
+        if after_this.body == before.body and after_this.head == before.head and after_this.pitch == before.pitch and not swings { return }
+        b.said = after_this
+        if swings { b.stepped = m.now }
+        let turns = after_this.body != before.body
+        if turns and self.client >= TURNS { self.face(m.parts(b), after_this.body, mut out) }
+        let all = turns and self.client < TURNS
+        let looks = after_this.head != before.head or after_this.pitch != before.pitch
+        if all or looks or swings { self.pose(m, b, TICKS, all, looks, swings, mut out) }
+    }
+
+    // Tells the client where the bones are now: all of them, or the one that looks and those that swing, and what hangs on them.
+    fn pose(self, m: Likeness, b: Body, takes: i32, all: bool, looks: bool, swings: bool, out: mut List<Drawn>) {
+        let look = b.look else return
+        var id = b.first + 2
+        for layer in m.looks[look].layers {
+            let poses = self.poses(b, m.sheets[layer.shape])
+            var those = List<bool>()
+            let walks = m.sheets[layer.shape].walk.round > 0.0
+            for (i, bone) in m.sheets[layer.shape].bones.enumerate() {
+                let steps = if walks { not m.sheets[layer.shape].walk.bones[i].is_empty() } else { bone.role != Role.Still and bone.role != Role.Looks }
+                let itself = (looks and bone.role == Role.Looks) or (swings and steps)
+                let along = all or itself or (i > 0 and those[bone.on])
+                those.push(along)
+                if along and not bone.is_empty() {
+                    var w = Writer.new()
+                    w.varint(id)
+                    for (index, n) in [(STARTS, 0), (TAKES, takes)] {
+                        w.u8(index)
+                        w.varint(INT)
+                        w.varint(n)
+                    }
+                    w.u8(TRANSLATION)
+                    w.varint(VECTOR)
+                    let from = w.len()
+                    let (as_now, at) = poses[i]
+                    for n in [at.x, at.y, at.z] { w.f32(f32.nearest(n)) }
+                    w.u8(TURNED)
+                    w.varint(QUATERNION)
+                    let turns_from = w.len()
+                    for n in as_now { w.f32(f32.nearest(n)) }
+                    w.u8(END)
+                    out.push(told(if takes == TICKS { POSES } else { FALLING }, self.metadata, w, [number(0usize), floats(from), turn(turns_from)]))
+                }
+                id += 1
+            }
+        }
+    }
+
+    // Where each bone is from the mob's feet, and how it is turned.
+    fn poses(self, b: Body, sheet: Sheet) -> List<([f64; 4], Vec)> {
+        var out = List<([f64; 4], Vec)>()
+        let radians = PI / 180.0
+        let head = -f64(angle_to_degrees(b.said.head)) * radians
+        let pitch = f64(angle_to_degrees(b.said.pitch)) * radians
+        let strength = f64(b.said.swing) / 100.0
+        let walks = sheet.walk.round > 0.0
+        let swing = if walks { 0.0 } else { strength }
+        // What the whole mob is turned by: its way where the display isn't, and over if it is dead.
+        var whole: [f64; 4] = [0.0, 0.0, 0.0, 1.0]
+        if self.client < TURNS { whole = around(1, -f64(angle_to_degrees(b.said.body)) * radians) }
+        if b.dead { whole = after(whole, around(2, -PI / 2.0)) }
+        for (i, bone) in sheet.bones.enumerate() {
+            let (on, from) = if i == 0 { (whole, Vec()) } else { out[bone.on] }
+            var (angles, joined) = (bone.turn, bone.at)
+            match bone.role {
+                Role.Looks => {
+                    angles[0] = pitch
+                    angles[1] = head
+                },
+                Role.Leg => angles[0] = swing * 1.4,
+                Role.OtherLeg => angles[0] = -swing * 1.4,
+                Role.Arm => angles[0] = swing,
+                Role.OtherArm => angles[0] = -swing,
+                Role.Still => {},
+            }
+            if walks {
+                if let by = sheet.walk.at(i, f64(b.said.phase) / 256.0) {
+                    for axis in 0usize..3 { angles[axis] += by[axis] * strength }
+                    joined = Vec { x: joined.x + by[3] * strength, y: joined.y + by[4] * strength, z: joined.z + by[5] * strength }
+                }
+            }
+            let joint = turned(on, joined)
+            let by = after(around(2, angles[2]), after(around(1, angles[1]), around(0, angles[0])))
+            out.push((after(on, by), Vec { x: from.x + joint.x, y: from.y + joint.y, z: from.z + joint.z }))
+        }
+        return out
+    }
+}
+
+// The bytes of an ID of ours.
+const ID: usize = 5
+
+fn told(kind: i32, id: i32, w: own Writer, places: [Place; 3]) -> Drawn {
+    if kind == 0 { return Drawn { id: id, body: w.into_bytes() } }
+    var body = List<u8>()
+    put(w, places, mut body)
+    return Drawn { id: id, body: body, kind: kind }
+}
+
+// The flags of a stand-in nobody sees. What glows is the mob in its place.
+fn unseen(flags: u8) -> u8 { return (flags | INVISIBLE) & ~GLOWS }
+
+// `entity_destroy`: a mob's parts go with it.
+fn leave(m: mut Likeness, r: mut Reader) -> List<u8>? ! WireError {
+    var gone = List<i32>()
+    for _ in 0usize..(try r.count(MAX_LIST)) { gone.push(try r.varint()) }
+    let before = gone.len()
+    for i in 0usize..before {
+        let b = m.mobs.remove(gone[i]) else continue
+        if b.first != 0 { gone.extend(m.shown_by(b)) }
+    }
+    for b in mut m.mobs.values() {
+        if let mount = b.on {
+            if gone.contains(mount) {
+                b.on = none
+                b.lost = true
+            }
+        }
+    }
+    return if gone.len() == before { none } else { some(listed(gone).into_bytes()) }
+}
+
+// The entry with the item that looks like model `number`.
+fn item(w: mut Writer, how: How, model: i32, color: i32) {
+    w.u8(ITEM)
+    w.varint(STACK)
+    w.varint(1)
+    w.varint(CARRIER)
+    w.varint(if how == How.Model { 3 } else { 2 })
+    w.varint(0)
+    w.varint(CUSTOM_MODEL_DATA)
+    w.varint(1)
+    w.f32(f32.nearest(model))
+    for _ in 0..3 { w.varint(0) }
+    w.varint(DYED_COLOR_778)
+    w.i32(color)
+    if how == How.Model {
+        w.varint(ITEM_MODEL)
+        w.string(String("refract:mob"), MAX_STRING)
+    }
+}
+
+fn listed(all: List<i32>) -> Writer {
+    var w = Writer.new()
+    w.varint(i32.wrap(all.len()))
+    for id in all { w.varint(id) }
+    return w
+}
+
+// How a mob's body stands while it looks around: `BodyRotationControl` in the jar, once a tick.
+fn face_ahead(b: mut Body, now: i64) {
+    if now < b.until {
+        b.body = b.yaw
+        b.held = b.head
+        b.since = now
+        return
+    }
+    if way(b.head - b.held).abs() > 15.0 {
+        b.held = b.head
+        b.since = now
+        b.body = near(b.body, b.head, MOST_TURNED)
+    } else if now - b.since > 10 {
+        let left = 1.0 - (f64.nearest(now - b.since - 10) / 10.0).min(1.0)
+        b.body = near(b.body, b.head, MOST_TURNED * left)
+    }
+}
+
+/// How far a mob's head is turned from its body at most (`Mob.getMaxHeadYRot`).
+const MOST_TURNED: f64 = 75.0
+
+// The shortest way of a turn, in degrees.
+fn way(by: f64) -> f64 {
+    let left = by - (by / 360.0).floor() * 360.0
+    return if left >= 180.0 { left - 360.0 } else { left }
+}
+
+// `body`, or as near to it as it may be with the head at `head`.
+fn near(body: f64, head: f64, most: f64) -> f64 { return head - way(head - body).max(-most).min(most) }
+
+// Whether it is still at something no packet tells of: its legs come to rest, its body follows its head, or it is red.
+fn goes_on(b: Body) -> bool {
+    return b.speed > 0.0 or b.said.swing != 0 or b.red != 0 or way(b.head - b.body).abs() > 1.0
+}
+
+// One tick of `WalkAnimationState`.
+fn stride(b: mut Body, now: i64) {
+    let aim = if now <= b.until { (b.pace * 4.0).min(1.0) } else { 0.0 }
+    b.speed += (aim - b.speed) * 0.4
+    if b.speed < 0.01 { b.speed = 0.0 }
+    b.swing += b.speed
+}
+
+// How far the legs are when a move's ticks have passed, in hundredths, or with a walk of its own how strong that is and how far in the round.
+fn legs(b: Body, walk: Walk) -> (i32, u8) {
+    if b.speed == 0.0 { return (0, 0) }
+    if walk.round > 0.0 {
+        let round = (b.swing + b.speed * f64(TICKS)) / walk.round
+        return (i32.saturate((b.speed * walk.gain).min(1.0) * 100.0), u8.wrap(i32.saturate((round - round.floor()) * 256.0)))
+    }
+    return (i32.saturate((cos((b.swing + b.speed * f64(TICKS)) * 0.6662) * b.speed * 100.0).floor()), 0)
+}
+
+fn said(b: Body, swing: i32, phase: u8) -> Said {
+    return Said { body: degrees_to_angle(f32.nearest(b.body)), head: degrees_to_angle(f32.nearest(way(b.head - b.body))), pitch: degrees_to_angle(f32.nearest(b.pitch)), swing: swing, phase: phase }
+}
+
+fn around(axis: usize, angle: f64) -> [f64; 4] {
+    var q: [f64; 4] = [0.0, 0.0, 0.0, cos(angle / 2.0)]
+    q[axis] = sin(angle / 2.0)
+    return q
+}
+
+// Turned by `b` and then by `a`.
+fn after(a: [f64; 4], b: [f64; 4]) -> [f64; 4] {
+    return [
+        a[3] * b[0] + a[0] * b[3] + a[1] * b[2] - a[2] * b[1],
+        a[3] * b[1] - a[0] * b[2] + a[1] * b[3] + a[2] * b[0],
+        a[3] * b[2] + a[0] * b[1] - a[1] * b[0] + a[2] * b[3],
+        a[3] * b[3] - a[0] * b[0] - a[1] * b[1] - a[2] * b[2],
+    ]
+}
+
+fn turned(q: [f64; 4], v: Vec) -> Vec {
+    let p = after(after(q, [v.x, v.y, v.z, 0.0]), [-q[0], -q[1], -q[2], q[3]])
+    return Vec { x: p[0], y: p[1], z: p[2] }
+}
+
+@test
+fn a_turn_goes_the_way_the_game_has_it() {
+    // Down and up are around x, and a quarter around y takes what is ahead to the left.
+    let ahead = Vec { x: 0.0, y: 0.0, z: 1.0 }
+    let down = turned(around(0, PI / 2.0), ahead)
+    assert((down.y + 1.0).abs() < 0.0001)
+    let left = turned(around(1, PI / 2.0), ahead)
+    assert((left.x - 1.0).abs() < 0.0001)
+}
+
+@test
+fn a_body_follows_a_head_that_turns_too_far() {
+    assert(way(350.0) == -10.0 and way(-190.0) == 170.0)
+    assert(near(0.0, 90.0, 75.0) == 15.0)
+    assert(near(0.0, 40.0, 75.0) == 0.0)
+    assert(near(350.0, 10.0, 0.0) == 10.0)
+}

@@ -26,6 +26,12 @@ Take an entry out in the pull request that fixes it, and add what you find. What
   themselves, 1.12.2 664 of 863, 1.13.2 605 of 713, 1.14.4 530 of 635, 1.16.5 461 of 548, 1.18.2 355 of 413 and 1.21.1 229 of 251. They are there for the nearest blocks up to 32 blocks away,
   1,024 at most and 512 stands. Farther off, or in a city of newer stairs, a player sees the stand-ins. *Seen* in Mojang's own game. What still goes
   as something else is what the game draws by code (copper chests, golem statues) and what is smaller than its stand-in: chains, candles, hanging signs on 1.19.2 and older, bells, lecterns.
+- **A side of a newer block that shows only after a change is turned the wrong way for a picture or two**, up to 1.13.2: the edge of a copper door that opens, the side of a bookshelf that is filled. It gets an armor stand of its own, and
+  a new one faces south until its game's next tick. What was there before keeps its stand and changes in one picture. *Seen* in Mojang's own 1.9.4, 1.12.2 and 1.13.2 (run 51567758647). A model that is right for a stand facing south would end it.
+  Start: `onHead` in `tools/textures/coats.js`, `NORTH` in `engine/steps/s777_778/coats.calx`.
+- **Who looks up at a wall of newer blocks sees a strip of stand-ins at the lower edge of the picture**, up to 1.19.3. The game draws an armor stand like ours only while the lower half of its place is in the picture.
+  *Seen* in Mojang's own 1.12.2 and 1.16.5 (run 51566566364). Up to 1.15.2 the stand can be half a block higher. From 1.16 on it can't: it would be as bright as the place above. Start: `FEET` in `engine/steps/s777_778/coats.calx` and `tools/textures/coats.js`.
+- **A spectator up to 1.19.3 sees stand-ins where armor stands show the newer block**, because a spectator sees what is invisible as a ghost. *Seen* in the same run. Start: `plays` in `engine/steps/s777_778/coats.calx`.
 - **Armor stands over newer blocks cost a server more on 1.12.2 than elsewhere**: 0.17 ms of each tick for each player who runs through a town of them, against 0.10 on 1.9.4 and 0.02 on 1.13.2.
   *Measured* with twenty bots (run 51329764556). The aim is 0.1. With 256 stands and not 512 it was still 0.15, so most of it doesn't come from how many there are. It is *suspected* to be in the chunks,
   where the newer blocks are looked for. An owner can lower `newer_textures_displays`, or set it to 0.
@@ -63,8 +69,8 @@ packets. What is left:
   color. *Read in code.* On older versions `uncolor` in `engine/steps/s765_766/items.calx` takes the color off.
 - **A piglin head on someone's head is a skeleton skull** up to 1.19.2. It is right in a slot and in the hand, but the game draws a worn
   skull with code of its own, which no pack changes. *Measured* in the packets.
-- **The player's own copper armor looks like iron armor when worn** on 1.20 to 1.21.1 if the piece has a trim of its own, and to who hasn't got the pack on 1.20 to 1.21.8. On others it is
-  leather dyed like copper there, as it is on everybody up to 1.19.4 (but for the player's own boots from 1.17 on). It could be on the player too. A horse's looks like iron armor up to 1.13.2.
+- **The player's own copper armor looks like iron armor when worn** on 1.20 to 1.21.1 with the pack if the piece has a trim of its own, and the player's own copper boots do from 1.17
+  to 1.19.4, and to 1.21.8 for who hasn't got the pack. Everything else is copper with the pack, or leather dyed like copper. A horse's looks like iron armor up to 1.13.2.
   Why is in [LEGACY_TEXTURES](LEGACY_TEXTURES.md). *Read in code.*
 - **A hotbar saved in creative mode forgets enchantments in full boxes** if it was saved while many boxes were in sight and is loaded
   on another day. *Read in code.* Why is in [MAPPINGS](MAPPINGS.md), "Creative stacks".
@@ -112,8 +118,6 @@ packets. What is left:
   every version (`docs/steps/notes/s777_778.md`, "What lies on a shelf").
 - **The back of a sign** is blank up to 1.19.4, whose signs have one side. A sign that hangs or stands could be shown turned round, with the other text, to a player
   who is behind it. Nobody has tried it. *Read in code.* Start: `block_entity_nbt` in `engine/steps/s762_763/clientbound.calx`.
-- **The stack in the hand looks one smaller after a placing the server refused**, until the slot is told again. *Seen in Mojang's own client* on 1.13.2 to 1.21.4 (run 51245575815). Not looked at
-  on Mojang's own server. Start: `engine/pours.calx`, which gives back what a bucket took.
 - A hole dug from more than 5.5 blocks away stays open on the client up to 1.18.2, because the plugin tells of no block that far away: it
   could be one Calcite hides from the player. *Read in code.*
 
@@ -124,9 +128,8 @@ packets. What is left:
 
 ### Containers and crafting
 
-- **A click that fills or empties a bundle is answered with the bundle again**, from 1.17 on. On a slow connection the player may have clicked on by then, sees an older picture for a moment, and a click
-  made in it can go missing. *Read in the code.* One that only moves the bundle isn't (`engine/steps/s777_778/bundles.calx`), nor is one on any other stack (`engine/steady.calx`, `engine/checksums.calx`).
-  Idea: make the server's own checksum of `bundle_contents`, which takes that of every component a stack in it can have.
+- **Some clicks with a bundle are answered with the whole window** from 1.17 to 1.20.4: one that finds no room though the bundle has fewer than 64 items, and one on a stand-in that fills a slot with another number of items.
+  The game may think of another number than the server, and then something else fits. On a slow connection the player sees an older picture for a moment. *Read in the code* (`engine/steps/s765_766/bundles.calx`).
 
 ### Entities
 
@@ -135,6 +138,8 @@ out. All *read in the client's files* unless it says otherwise.
 
 - **Stand-ins of another size**, *measured* with the table, where the old game has nothing closer that also moves and answers as the entity does: a turtle is a squid and a phantom a bat up to 1.12.2, a bee a
   parrot or a bat up to 1.14.4, a warden an iron golem up to 1.18.2, a camel a horse up to 1.19.2 so that it can be ridden, a llama a horse up to 1.10.2. Start: `tools/datagen/mappings/fallbacks.txt`.
+- **Newer mobs as they really look**: with the pack, the copper golem on 1.19.4 and newer ([MOB_LOOKS](MOB_LOOKS.md)). It walks as the client's own animation says. Next are the other mobs players meet most. Games before 1.19.4 have
+  no displays and would need armor stands. A mob that is a baby, is scaled or holds something isn't shown so yet, and boats can't be: a boat is drawn although it is told to be invisible. *Seen in Mojang's own game* on 1.20.1, 1.21.4 and 1.21.10.
 - **A mannequin before 1.21.9** is a player with its skin, gear, pose and name. The line below its name is left out: a text display could show it
   from 1.19.4 on. So is a name that only shows when the player aims at the figure, and a skin the server knows by its owner's name alone, which a newer game
   looks up at Mojang. Start: `engine/steps/s772_773/figures.calx`.

@@ -1,0 +1,752 @@
+/// The boxes a mob is made of, out of Minecraft's own client. No file has them: each model is a class with a method that puts its boxes
+/// together, with numbers in the code and a few dozen calls that are the same for all mobs. `shape` follows such a method. It isn't a Java
+/// machine: it knows those calls, and says which one it doesn't know.
+///
+/// So Refract has the names of classes and methods and nothing of what they say, and a mob Mojang changes comes out right without a change here.
+///
+/// Everything is as Mojang has it: in sixteenths of a block, y going down, 24 at the mob's feet, and its face to the north. Angles are radians.
+module textures.shapes
+
+import textures.classes.{Class, Member, arguments}
+import textures.walks.{Animation, Frame, Track, What}
+
+/// Where a part sits in the one it hangs on, how it is turned there (around z, then y, then x) and how much larger it is.
+pub struct Pose {
+    pub at: [f32; 3] = [0.0, 0.0, 0.0]
+    pub turn: [f32; 3] = [0.0, 0.0, 0.0]
+    pub scale: [f32; 3] = [1.0, 1.0, 1.0]
+}
+
+/// A box with its picture: `size` is what its picture goes by, and `grow` how much further it reaches on every side.
+pub struct Cube {
+    pub from: [f32; 3]
+    pub size: [f32; 3]
+    pub grow: [f32; 3]
+    pub u: i32
+    pub v: i32
+    pub mirror: bool
+    /// How much larger the picture is than it says, which one or two things have.
+    pub stretch: (f32, f32)
+    /// A bit for each side it has: below, above, north, south, west and east.
+    pub sides: u32
+}
+
+pub struct Part {
+    pub name: String
+    /// The part it hangs on. The first hangs on itself.
+    pub on: usize
+    pub pose: Pose
+    pub boxes: List<Cube>
+}
+
+pub struct Shape {
+    pub parts: List<Part>
+    /// How large its picture is.
+    pub width: i32
+    pub height: i32
+}
+
+/// Something the method was given.
+pub enum Given {
+    /// A box is so much larger on every side.
+    Grow(f32)
+    Int(i32)
+    Yes(bool)
+}
+
+const ALL_SIDES: u32 = 63
+// Far more than any mob takes.
+const MOST_STEPS: usize = 100000
+const MOST_DEEP: usize = 12
+
+const GEOM: str = "net/minecraft/client/model/geom/"
+const MOVES: str = "net/minecraft/client/animation/"
+const SIDE_NAMES: [str; 6] = ["DOWN", "UP", "NORTH", "SOUTH", "WEST", "EAST"]
+
+// What a part's pose is changed by, as `MeshTransformer` has them.
+enum Move {
+    Scale(f32)
+    Shift(f32, f32, f32)
+}
+
+enum Value {
+    /// Null, or something none of this needs.
+    Nothing
+    Int(i32)
+    Float(f32)
+    Double(f64)
+    Text(String)
+    Names(List<String>)
+    Side(u32)
+    /// Made, but not told yet what with.
+    Fresh(usize)
+    Grow([f32; 3])
+    Pose(Pose)
+    /// These have places of their own, because a method goes on changing them.
+    Boxes(usize)
+    Part(usize)
+    Mesh(usize)
+    Layer(usize, i32, i32)
+    Moves(List<Move>)
+    /// A method to call later, and what it gets before what it is called with.
+    Later(Member, List<Value>)
+    /// What an animation is put together from: a list, a place or angles, one of its frames, those of a part, and all of it.
+    Row(usize)
+    Vector([f32; 3])
+    Still(Frame)
+    Told(What, usize)
+    Whole(usize)
+}
+
+struct Pile {
+    boxes: List<Cube>
+    u: i32
+    v: i32
+    mirror: bool
+}
+
+struct Node {
+    name: String
+    pose: Pose
+    boxes: List<Cube>
+    children: List<usize>
+}
+
+struct Work {
+    classes: List<Class>
+    // The classes whose fields have been filled.
+    ready: List<bool>
+    fields: List<(String, Value)>
+    nodes: List<Node>
+    piles: List<Pile>
+    rows: List<List<Value>>
+    animations: List<Animation>
+    // The field that is all of its class that is wanted.
+    wanted: String
+    steps: usize
+    fresh: usize
+}
+
+/// The shape method `name` of the first of `classes` puts together. The others are those it calls. A method that leaves the size of the picture to
+/// its caller needs `size`. `scale` is what that one makes it larger by, with its feet where they are.
+pub fn shape(classes: own List<Class>, name: String, given: List<Given>, size: (i32, i32), scale: f32) -> Shape ! String {
+    let ready = classes.map(|_| false)
+    var w = Work { classes: classes, ready: ready, fields: [], nodes: [], piles: [], rows: [], animations: [], wanted: String(), steps: 0, fresh: 0 }
+    if w.classes.is_empty() { fail String("a shape needs a class") }
+    let first = w.classes[0].name.copy()
+    let (class, method) = try w.find(first, name, String())
+    let args = given.map(|g| match g {
+        Grow(by) => Value.Grow([by, by, by]),
+        Int(n) => Value.Int(n),
+        Yes(is) => Value.Int(if is { 1 } else { 0 }),
+    })
+    let made = try w.run(class, method, args, 0)
+    let (root, width, height) = match made {
+        Layer(root, width, height) => (root, width, height),
+        Mesh(root) => (root, size.0, size.1),
+        _ => fail "{w.classes[0].name}.{name} makes no shape",
+    }
+    if width <= 0 or height <= 0 { fail "nobody says how large the picture of {w.classes[0].name} is" }
+    let grown = if scale == 1.0 { root } else { w.moved(root, scaling(scale)) }
+    var out = Shape { parts: [], width: width, height: height }
+    w.gather(grown, 0, mut out.parts)
+    return out
+}
+
+/// The animation that `class` keeps in `field`.
+pub fn animation(class: own Class, field: String) -> Animation ! String {
+    var w = Work { classes: [class], ready: [true], fields: [], nodes: [], piles: [], rows: [], animations: [], wanted: field.copy(), steps: 0, fresh: 0 }
+    let method = w.classes[0].method(String("<clinit>"), String()) else fail "{w.classes[0].name} has nothing"
+    _ = try w.run(0, method, [], 0)
+    let last = w.fields.len()
+    if last > 0 { if let Whole(which) = w.fields[last - 1].1 { if w.fields[last - 1].0 == "{w.classes[0].name}.{field}" { return w.animations[which].copy() } } }
+    fail "{w.classes[0].name} has no animation {field}"
+}
+
+// What `MeshTransformer.scaling` does: larger, and down again to where the feet were.
+fn scaling(by: f32) -> List<Move> {
+    return [Move.Scale(by), Move.Shift(0.0, 24.016 * (1.0 - by), 0.0)]
+}
+
+// `PartPose.scaled`, which counts for where it sits as well.
+fn enlarge(pose: mut Pose, by: f32) {
+    for i in 0usize..3 {
+        pose.at[i] *= by
+        pose.scale[i] *= by
+    }
+}
+
+impl Work {
+    fn gather(self, node: usize, on: usize, out: mut List<Part>) {
+        let here = out.len()
+        out.push(Part { name: self.nodes[node].name.copy(), on: on, pose: self.nodes[node].pose, boxes: self.nodes[node].boxes.copy() })
+        for child in self.nodes[node].children { self.gather(child, here, mut out) }
+    }
+
+    fn node(mut self, name: String, pose: Pose, boxes: own List<Cube>, children: own List<usize>) -> usize {
+        self.nodes.push(Node { name: name.copy(), pose: pose, boxes: boxes, children: children })
+        return self.nodes.len() - 1
+    }
+
+    fn child(self, node: usize, name: String) -> usize? {
+        return self.nodes[node].children.position(|c| self.nodes[c].name == name)
+    }
+
+    // Hangs `new` on `node`. One of that name that was there is gone, but what hung on it now hangs on the new one.
+    fn hang(mut self, node: usize, name: String, new: usize) {
+        self.nodes[new].name = name.copy()
+        if let at = self.child(node, name) {
+            let old = self.nodes[node].children[at]
+            let left = self.nodes[old].children.copy()
+            for c in left {
+                let its = self.nodes[c].name.copy()
+                if let there = self.child(new, its) { self.nodes[new].children[there] = c } else { self.nodes[new].children.push(c) }
+            }
+            self.nodes[node].children[at] = new
+        } else {
+            self.nodes[node].children.push(new)
+        }
+    }
+
+    // `node` without boxes, and with what hangs on it.
+    fn bare(mut self, node: usize, at: usize) -> usize {
+        let old = self.nodes[node].children[at]
+        let (name, pose) = (self.nodes[old].name.copy(), self.nodes[old].pose)
+        let new = self.node(name, pose, [], [])
+        self.hang(node, name, new)
+        return new
+    }
+
+    fn bare_all(mut self, node: usize) {
+        for at in 0usize..self.nodes[node].children.len() {
+            let new = self.bare(node, at)
+            self.bare_all(new)
+        }
+    }
+
+    fn retain(mut self, node: usize, names: List<String>, exact: bool) {
+        for at in 0usize..self.nodes[node].children.len() {
+            let child = self.nodes[node].children[at]
+            if names.contains(self.nodes[child].name) {
+                if exact { self.bare_all(child) }
+                continue
+            }
+            let new = self.bare(node, at)
+            self.retain(new, names, exact)
+        }
+    }
+
+    // A copy of the root with its pose changed. What hangs on it is the same.
+    fn moved(mut self, node: usize, moves: List<Move>) -> usize {
+        var pose = self.nodes[node].pose
+        for m in moves {
+            match m {
+                Scale(by) => enlarge(mut pose, by),
+                Shift(x, y, z) => { for (i, by) in [x, y, z].enumerate() { pose.at[i] += by } },
+            }
+        }
+        let (name, boxes, children) = (self.nodes[node].name.copy(), self.nodes[node].boxes.copy(), self.nodes[node].children.copy())
+        return self.node(name, pose, boxes, children)
+    }
+
+    fn change(mut self, mesh: usize, by: Value, deep: usize) -> Value ! String {
+        if let Moves(moves) = by { return Value.Mesh(self.moved(mesh, moves)) }
+        if let Later(what, before) = by {
+            var args = before.copy()
+            args.push(Value.Mesh(mesh))
+            return try self.call(what, args, deep)
+        }
+        fail String("a shape is changed by something that isn't known")
+    }
+
+    // Calls a method of one of the classes at hand.
+    fn call(mut self, what: Member, args: own List<Value>, deep: usize) -> Value ! String {
+        let (class, method) = try self.find(what.owner, what.name, what.descriptor)
+        return try self.run(class, method, args, deep + 1)
+    }
+
+    // The class that has the method, which may be one that `owner` is made from.
+    fn find(self, owner: String, name: String, descriptor: String) -> (usize, usize) ! String {
+        var at = owner.copy()
+        for _ in 0..MOST_DEEP {
+            let class = self.classes.position(|c| c.name == at) else fail "{at} is needed for {name}, and isn't here"
+            if let method = self.classes[class].method(name, descriptor) { return (class, method) }
+            at = self.classes[class].parent.copy()
+        }
+        fail "nothing has {name}"
+    }
+
+    fn field(mut self, what: Member, deep: usize) -> Value ! String {
+        if what.owner == "{GEOM}builders/CubeDeformation" and what.name == "NONE" { return Value.Grow([0.0, 0.0, 0.0]) }
+        if what.owner == "{GEOM}PartPose" and what.name == "ZERO" { return Value.Pose(Pose()) }
+        if what.owner == "{GEOM}builders/MeshTransformer" and what.name == "IDENTITY" { return Value.Moves([]) }
+        if what.owner == "{MOVES}AnimationChannel$Targets" {
+            return Value.Int(match what.name { "POSITION" => 0, "ROTATION" => 1, "SCALE" => 2, _ => fail "nothing is known of {what.name}" })
+        }
+        if what.owner == "{MOVES}AnimationChannel$Interpolations" { return Value.Int(if what.name == "LINEAR" { 0 } else { 1 }) }
+        if what.owner == "net/minecraft/core/Direction" {
+            if let side = SIDE_NAMES.position(|s| s == what.name) { return Value.Side(1 << u32.wrap(side)) }
+        }
+        let class = self.classes.position(|c| c.name == what.owner) else return Value.Nothing
+        if not self.ready[class] {
+            self.ready[class] = true
+            // Most of what is there is for other things than shapes, so it may stop at one of those.
+            if let method = self.classes[class].method(String("<clinit>"), String()) {
+                if let err(_) = self.run(class, method, [], deep + 1) {}
+            }
+        }
+        let name = "{what.owner}.{what.name}"
+        let at = self.fields.position(|f| f.0 == name) else return Value.Nothing
+        return self.fields[at].1.copy()
+    }
+
+    fn run(mut self, class: usize, method: usize, args: own List<Value>, deep: usize) -> Value ! String {
+        if deep > MOST_DEEP { fail "{self.classes[class].name} calls too deep" }
+        let (takes, _) = try arguments(self.classes[class].descriptor(method))
+        var locals = List<Value>()
+        for (i, a) in args.enumerate() {
+            locals.push(a.copy())
+            if i < takes.len() and (takes[i] == "D" or takes[i] == "J") { locals.push(Value.Nothing) }
+        }
+        var stack = List<Value>()
+        var at = 0usize
+        while at < self.classes[class].len(method) {
+            self.steps += 1
+            if self.steps > MOST_STEPS { fail "{self.classes[class].name} takes too many steps" }
+            let op = i32(self.classes[class].byte(method, at))
+            let next = self.classes[class].byte(method, at + 1)
+            let short = self.classes[class].short(method, at + 1)
+            let jump = usize.wrap(i32.wrap(at) + ((i32.wrap(short) ^ 0x8000) - 0x8000))
+            var len = 1usize
+            match op {
+                0 => {},
+                1 => stack.push(Value.Nothing),
+                2..=8 => stack.push(Value.Int(op - 3)),
+                11..=13 => stack.push(Value.Float(f32.nearest(op - 11))),
+                14 | 15 => stack.push(Value.Double(f64(op - 14))),
+                16 => {
+                    stack.push(Value.Int((i32(next) ^ 0x80) - 0x80))
+                    len = 2
+                },
+                17 => {
+                    stack.push(Value.Int((i32.wrap(short) ^ 0x8000) - 0x8000))
+                    len = 3
+                },
+                18..=20 => {
+                    let n = if op == 18 { usize(next) } else { short }
+                    stack.push(match try self.classes[class].constant(n) {
+                        Int(v) => Value.Int(v),
+                        Float(v) => Value.Float(v),
+                        Double(v) => Value.Double(v),
+                        Text(v) => Value.Text(v),
+                        Other => Value.Nothing,
+                    })
+                    len = if op == 18 { 2 } else { 3 }
+                },
+                21..=25 => {
+                    stack.push(try local(locals, usize(next)))
+                    len = 2
+                },
+                26..=45 => stack.push(try local(locals, usize.wrap((op - 26) % 4))),
+                54..=58 => {
+                    let v = try pop(mut stack)
+                    keep(mut locals, usize(next), v)
+                    len = 2
+                },
+                59..=78 => {
+                    let v = try pop(mut stack)
+                    keep(mut locals, usize.wrap((op - 59) % 4), v)
+                },
+                83 => {
+                    let v = try pop(mut stack)
+                    let i = usize.wrap(try whole(try pop(mut stack)))
+                    let Row(row) = try pop(mut stack) else fail String("only a list has places")
+                    if i >= self.rows[row].len() { fail String("a list is shorter than that") }
+                    self.rows[row][i] = v
+                },
+                87 => _ = try pop(mut stack),
+                89 => {
+                    let v = try pop(mut stack)
+                    stack.push(v.copy())
+                    stack.push(v)
+                },
+                96..=115 => {
+                    let b = try pop(mut stack)
+                    let a = try pop(mut stack)
+                    stack.push(try reckon((op - 96) / 4, a, b))
+                },
+                116..=119 => {
+                    stack.push(match try pop(mut stack) {
+                        Int(v) => Value.Int(-v),
+                        Float(v) => Value.Float(-v),
+                        Double(v) => Value.Double(-v),
+                        _ => fail String("only a number has an opposite"),
+                    })
+                },
+                132 => {
+                    let Int(v) = try local(locals, usize(next)) else fail String("only a whole number is counted up")
+                    let by = i32(self.classes[class].byte(method, at + 2))
+                    keep(mut locals, usize(next), Value.Int(v + (by ^ 0x80) - 0x80))
+                    len = 3
+                },
+                134 | 137 | 144 => {
+                    let v = try pop(mut stack)
+                    stack.push(Value.Float(try single(v)))
+                },
+                135 | 141 => {
+                    let v = try pop(mut stack)
+                    stack.push(Value.Double(try double(v)))
+                },
+                139 | 142 => {
+                    let v = try pop(mut stack)
+                    stack.push(Value.Int(i32.saturate(try double(v))))
+                },
+                153..=164 => {
+                    let b = if op >= 159 { try whole(try pop(mut stack)) } else { 0 }
+                    let a = try whole(try pop(mut stack))
+                    let goes = match if op >= 159 { op - 159 } else { op - 153 } {
+                        0 => a == b,
+                        1 => a != b,
+                        2 => a < b,
+                        3 => a >= b,
+                        4 => a > b,
+                        _ => a <= b,
+                    }
+                    if goes {
+                        at = jump
+                        continue
+                    }
+                    len = 3
+                },
+                167 => {
+                    at = jump
+                    continue
+                },
+                172..=176 => return try pop(mut stack),
+                177 => return Value.Nothing,
+                178 => {
+                    let what = try self.classes[class].member(short)
+                    stack.push(try self.field(what, deep))
+                    len = 3
+                },
+                179 => {
+                    let what = try self.classes[class].member(short)
+                    let v = try pop(mut stack)
+                    self.fields.push(("{what.owner}.{what.name}", v))
+                    if deep == 0 and what.name == self.wanted { return Value.Nothing }
+                    len = 3
+                },
+                182..=185 => {
+                    let what = try self.classes[class].member(short)
+                    let (its, gives) = try arguments(what.descriptor)
+                    let count = its.len() + (if op == 184 { 0 } else { 1 })
+                    if stack.len() < count { fail "{what.name} is called with too little" }
+                    var given = List<Value>()
+                    for _ in 0usize..count { given.insert(0, try pop(mut stack)) }
+                    let made = try self.does(what, its, given, deep)
+                    if what.name == "<init>" {
+                        // Whoever holds the thing holds it as it is now.
+                        if let Fresh(n) = given[0] {
+                            for v in mut stack { if let Fresh(m) = v { if m == n { v = made.copy() } } }
+                            for v in mut locals { if let Fresh(m) = v { if m == n { v = made.copy() } } }
+                        }
+                    } else if gives != "V" {
+                        stack.push(made)
+                    }
+                    len = if op == 185 { 5 } else { 3 }
+                },
+                186 => {
+                    let (descriptor, what) = try self.classes[class].lambda(short)
+                    let (its, _) = try arguments(descriptor)
+                    var given = List<Value>()
+                    for _ in its { given.insert(0, try pop(mut stack)) }
+                    stack.push(if what.name == "" { Value.Nothing } else { Value.Later(what, given) })
+                    len = 5
+                },
+                187 => {
+                    self.fresh += 1
+                    stack.push(Value.Fresh(self.fresh))
+                    len = 3
+                },
+                189 => {
+                    let n = try whole(try pop(mut stack))
+                    if n < 0 or n > 1000 { fail "a list of {n}" }
+                    self.steps += usize.wrap(n)
+                    var row = List<Value>()
+                    for _ in 0..n { row.push(Value.Nothing) }
+                    self.rows.push(row)
+                    stack.push(Value.Row(self.rows.len() - 1))
+                    len = 3
+                },
+                192 => len = 3,
+                _ => fail "{self.classes[class].name} does {op}, which isn't known",
+            }
+            at += len
+        }
+        fail "{self.classes[class].name} has a method without an end"
+    }
+
+    // What the call does. `given` has the thing it is called on first, unless it is called on none.
+    fn does(mut self, what: Member, takes: List<String>, given: List<Value>, deep: usize) -> Value ! String {
+        if what.owner.starts_with(MOVES) { return try self.moves(what, takes, given) }
+        if not what.owner.starts_with(GEOM) {
+            if self.classes.any(|c| c.name == what.owner) { return try self.call(what, given.copy(), deep) }
+            if what.owner == "java/util/Set" and what.name == "of" {
+                var names = List<String>()
+                for v in given { if let Text(name) = v { names.push(name.copy()) } }
+                return Value.Names(names)
+            }
+            return Value.Nothing
+        }
+        let owner = what.owner[GEOM.len()..]
+        match owner {
+            "PartPose" => {
+                match what.name {
+                    "offset" => return Value.Pose(Pose { at: [try nth(given, 0), try nth(given, 1), try nth(given, 2)] }),
+                    "rotation" => return Value.Pose(Pose { turn: [try nth(given, 0), try nth(given, 1), try nth(given, 2)] }),
+                    "offsetAndRotation" => return Value.Pose(Pose { at: [try nth(given, 0), try nth(given, 1), try nth(given, 2)], turn: [try nth(given, 3), try nth(given, 4), try nth(given, 5)] }),
+                    _ => {},
+                }
+                let Pose(old) = given[0] else fail "{what.name} is called on what is no pose"
+                var pose = old
+                match what.name {
+                    "x" => return Value.Float(pose.at[0]),
+                    "y" => return Value.Float(pose.at[1]),
+                    "z" => return Value.Float(pose.at[2]),
+                    "withScale" => pose.scale = [try nth(given, 1), try nth(given, 1), try nth(given, 1)],
+                    "scaled" => enlarge(mut pose, try nth(given, 1)),
+                    "translated" => { for i in 0usize..3 { pose.at[i] += try nth(given, 1 + i) } },
+                    _ => fail "PartPose.{what.name} isn't known",
+                }
+                return Value.Pose(pose)
+            },
+            // Parts of which there are many have a number in their name.
+            "PartNames" if takes == ["I"] => return Value.Text("{what.name}{try whole(given[0].copy())}"),
+            "builders/CubeDeformation" => {
+                let first = if let Grow(by) = given[0] { by } else { [0.0f32, 0.0, 0.0] }
+                if what.name != "<init>" and what.name != "extend" { fail "CubeDeformation.{what.name} isn't known" }
+                return Value.Grow(if takes.len() == 3 {
+                    [first[0] + (try nth(given, 1)), first[1] + (try nth(given, 2)), first[2] + (try nth(given, 3))]
+                } else {
+                    [first[0] + (try nth(given, 1)), first[1] + (try nth(given, 1)), first[2] + (try nth(given, 1))]
+                })
+            },
+            "builders/CubeListBuilder" => return try self.pile(what, takes, given),
+            "builders/MeshDefinition" => {
+                if what.name == "<init>" { return Value.Mesh(self.node(String("root"), Pose(), [], [])) }
+                let Mesh(root) = given[0] else fail "{what.name} is called on what is no shape"
+                if what.name == "getRoot" { return Value.Part(root) }
+                if what.name == "apply" { return try self.change(root, given[1], deep) }
+            },
+            "builders/MeshTransformer" => {
+                match what.name {
+                    "scaling" => return Value.Moves(scaling(try nth(given, 0))),
+                    "scaled" => return Value.Moves([Move.Scale(try nth(given, 0))]),
+                    "translating" => return Value.Moves([Move.Shift(try nth(given, 0), try nth(given, 1), try nth(given, 2))]),
+                    "apply" => { if let Mesh(root) = given[1] { return try self.change(root, given[0], deep) } },
+                    _ => {},
+                }
+            },
+            "builders/LayerDefinition" => {
+                if what.name == "create" {
+                    if let Mesh(root) = given[0] { return Value.Layer(root, try whole(given[1].copy()), try whole(given[2].copy())) }
+                }
+                if let Layer(root, width, height) = given[0] {
+                    if what.name == "apply" {
+                        if let Mesh(new) = try self.change(root, given[1], deep) { return Value.Layer(new, width, height) }
+                    }
+                }
+            },
+            "builders/PartDefinition" => {
+                let Part(node) = given[0] else fail "{what.name} is called on a part that isn't there"
+                match what.name {
+                    "clearRecursively" => {
+                        self.bare_all(node)
+                        return Value.Part(node)
+                    },
+                    "retainPartsAndChildren" | "retainExactParts" => {
+                        let Names(names) = given[1] else fail "{what.name} needs names"
+                        self.retain(node, names, what.name == "retainExactParts")
+                        return Value.Nothing
+                    },
+                    _ => {},
+                }
+                let Text(name) = given[1] else fail "{what.name} needs a name"
+                match what.name {
+                    "getChild" => {
+                        let at = self.child(node, name) else return Value.Nothing
+                        return Value.Part(self.nodes[node].children[at])
+                    },
+                    "clearChild" => {
+                        let at = self.child(node, name) else fail "there is no part {name} to empty"
+                        return Value.Part(self.bare(node, at))
+                    },
+                    "addOrReplaceChild" => {
+                        if let Part(new) = given[2] {
+                            self.hang(node, name, new)
+                            return Value.Part(new)
+                        }
+                        let (Boxes(pile), Pose(pose)) = (given[2].copy(), given[3].copy()) else fail "part {name} has no boxes or no place"
+                        let boxes = self.piles[pile].boxes.copy()
+                        let new = self.node(name, pose, boxes, [])
+                        self.hang(node, name, new)
+                        return Value.Part(new)
+                    },
+                    _ => {},
+                }
+            },
+            _ => {},
+        }
+        fail "{owner}.{what.name}{what.descriptor} isn't known"
+    }
+
+    // The calls an animation is put together with.
+    fn moves(mut self, what: Member, takes: List<String>, given: List<Value>) -> Value ! String {
+        match what.owner[MOVES.len()..] {
+            "KeyframeAnimations" => {
+                let v = [try nth(given, 0), try nth(given, 1), try nth(given, 2)]
+                match what.name {
+                    "posVec" => return Value.Vector([v[0], -v[1], v[2]]),
+                    "degreeVec" => return Value.Vector([v[0] * 0.017453292, v[1] * 0.017453292, v[2] * 0.017453292]),
+                    "scaleVec" => return Value.Vector([v[0] - 1.0, v[1] - 1.0, v[2] - 1.0]),
+                    _ => {},
+                }
+            },
+            "Keyframe" if what.name == "<init>" and takes.len() == 3 => {
+                if let Vector(value) = given[2] { return Value.Still(Frame { at: try nth(given, 1), value: value, curved: (try whole(given[3].copy())) == 1 }) }
+            },
+            "AnimationChannel" if what.name == "<init>" => {
+                if let Row(row) = given[2] {
+                    return Value.Told(match try whole(given[1].copy()) { 0 => What.Shift, 1 => What.Turn, _ => What.Scale }, row)
+                }
+            },
+            "AnimationDefinition$Builder" => {
+                if what.name == "withLength" {
+                    self.animations.push(Animation { length: try nth(given, 0), tracks: [] })
+                    return Value.Whole(self.animations.len() - 1)
+                }
+                let Whole(which) = given[0] else fail "{what.name} is called on no animation"
+                match what.name {
+                    "looping" | "build" => return Value.Whole(which),
+                    "addAnimation" => {
+                        if let Text(part) = given[1] {
+                            if let Told(does, row) = given[2] {
+                                var frames = List<Frame>()
+                                for v in self.rows[row] { if let Still(f) = v { frames.push(f) } }
+                                self.animations[which].tracks.push(Track { part: part.copy(), what: does, frames: frames })
+                                return Value.Whole(which)
+                            }
+                        }
+                    },
+                    _ => {},
+                }
+            },
+            _ => {},
+        }
+        fail "{what.owner}.{what.name}{what.descriptor} isn't known"
+    }
+
+    // The calls that put boxes on a pile.
+    fn pile(mut self, what: Member, takes: List<String>, given: List<Value>) -> Value ! String {
+        if what.name == "create" or what.name == "<init>" {
+            self.piles.push(Pile { boxes: [], u: 0, v: 0, mirror: false })
+            return Value.Boxes(self.piles.len() - 1)
+        }
+        let Boxes(pile) = given[0] else fail "{what.name} is called on no boxes"
+        if what.name == "texOffs" {
+            self.piles[pile].u = try whole(given[1].copy())
+            self.piles[pile].v = try whole(given[2].copy())
+        } else if what.name == "mirror" {
+            self.piles[pile].mirror = takes.is_empty() or (try whole(given[1].copy())) != 0
+        } else if what.name == "addBox" {
+            // Some have a name first, which only the game's own logs show. What comes after the six numbers is told apart by its kind.
+            var at = if takes[0] == "F" { 1usize } else { 2usize }
+            var numbers = List<f32>()
+            for _ in 0..6 {
+                if at >= given.len() { fail "a box of {given.len()} things" }
+                numbers.push(try single(given[at].copy()))
+                at += 1
+            }
+            var box = Cube { from: [numbers[0], numbers[1], numbers[2]], size: [numbers[3], numbers[4], numbers[5]], grow: [0.0, 0.0, 0.0], u: 0, v: 0, mirror: self.piles[pile].mirror, stretch: (1.0, 1.0), sides: ALL_SIDES }
+            while at < given.len() {
+                match given[at] {
+                    Grow(by) => box.grow = by,
+                    Float(u) => {
+                        box.stretch = (u, try single(given[at + 1].copy()))
+                        at += 1
+                    },
+                    Int(is) if takes[at - 1] == "Z" => box.mirror = is != 0,
+                    Int(u) => {
+                        self.piles[pile].u = u
+                        self.piles[pile].v = try whole(given[at + 1].copy())
+                        at += 1
+                    },
+                    _ => fail "a box is told {what.descriptor}, which isn't known",
+                }
+                at += 1
+            }
+            box.u = self.piles[pile].u
+            box.v = self.piles[pile].v
+            self.piles[pile].boxes.push(box)
+        } else {
+            fail "CubeListBuilder.{what.name} isn't known"
+        }
+        return Value.Boxes(pile)
+    }
+}
+
+fn pop(stack: mut List<Value>) -> Value ! String {
+    let v = stack.pop() else fail String("a method takes more than there is")
+    return v
+}
+
+fn local(locals: List<Value>, at: usize) -> Value ! String {
+    if at >= locals.len() { fail "a method has no variable {at}" }
+    return locals[at].copy()
+}
+
+fn keep(locals: mut List<Value>, at: usize, v: own Value) {
+    while locals.len() <= at { locals.push(Value.Nothing) }
+    locals[at] = v
+}
+
+fn whole(v: own Value) -> i32 ! String {
+    if let Int(n) = v { return n }
+    fail String("a whole number is missing")
+}
+
+fn single(v: own Value) -> f32 ! String {
+    return match v {
+        Int(n) => f32.nearest(n),
+        Float(n) => n,
+        Double(n) => f32.nearest(n),
+        _ => fail String("a number is missing"),
+    }
+}
+
+fn nth(given: List<Value>, at: usize) -> f32 ! String {
+    if at >= given.len() { fail String("a call is given too little") }
+    return try single(given[at].copy())
+}
+
+fn double(v: own Value) -> f64 ! String {
+    return match v {
+        Int(n) => f64(n),
+        Float(n) => f64(n),
+        Double(n) => n,
+        _ => fail String("a number is missing"),
+    }
+}
+
+// Adding, taking away, times, divided by and what is left over, each on its own kind of number.
+fn reckon(how: i32, a: own Value, b: own Value) -> Value ! String {
+    if let (Int(x), Int(y)) = (a.copy(), b.copy()) {
+        if how >= 3 and y == 0 { fail String("a method divides by nothing") }
+        return Value.Int(match how { 0 => x + y, 1 => x - y, 2 => x * y, 3 => x / y, _ => x % y })
+    }
+    if let (Float(x), Float(y)) = (a.copy(), b.copy()) {
+        return Value.Float(match how { 0 => x + y, 1 => x - y, 2 => x * y, 3 => x / y, _ => x % y })
+    }
+    let (x, y) = (try double(a), try double(b))
+    return Value.Double(match how { 0 => x + y, 1 => x - y, 2 => x * y, 3 => x / y, _ => x % y })
+}

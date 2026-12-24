@@ -1,0 +1,123 @@
+#!/usr/bin/env node
+// What the newer mobs shown as themselves cost a server: the same golems among the same players, with their looks and with their stand-ins only, in turn on
+// the same machine.
+import fs from 'node:fs'
+import path from 'node:path'
+import { setTimeout as sleep } from 'node:timers/promises'
+import { startCalcite } from '../lib/backend.js'
+import { cli, run, writeJson } from '../lib/cli.js'
+import { profiled } from '../lib/evening/measure.js'
+import { readProfile, readTicks } from '../lib/evening/summary.js'
+import { cacheRoot, repoRoot } from '../lib/paths.js'
+import { portsFor, taskFrom } from '../lib/ports.js'
+import { PACKS_ON, READY, READY_WITHIN, takePacks } from '../lib/survival/packs.js'
+import { driverFor } from '../lib/survival/run.js'
+import { ServerView } from '../lib/survival/server.js'
+import { toProtocol } from '../lib/versions.js'
+
+const USAGE = `usage: node bin/mobs-load.js --task <name> [options]
+Players stand around a pen in which copper golems walk about. Prints how long Refract worked in a tick, and for how much of it their looks are to blame.
+
+  --clients <a,b>   which versions, each measured by itself. Default 1.19.4,1.20.1,1.21.1,1.21.4,1.21.8
+  --players <n>     how many of a version stand there, default 10
+  --mobs <n>        how many golems walk there, default 32
+  --shown <a,b>     what newer_mobs is set to, in turn. Default 0,32,32,0
+  --seconds <n>     how long each is measured, default 30
+  --plugin <path>   default build/plugin/refract.calcite
+  --calcite <exe>   default as in the survival suite
+  --log-dir <dir>   the servers' logs
+  --out <file>      the numbers`
+
+const WIDE = 10
+const mean = list => list.reduce((a, b) => a + b, 0) / list.length
+
+/** Joins, takes the pack, and counts what it is told of. */
+async function join (n, protocol, port) {
+  const seen = { spawned: 0, packets: 0 }
+  const report = { parseErrors: [], handlerErrors: [] }
+  const client = new (driverFor(protocol))({ port, protocol, username: `Sees${n}`, trace: null, report, log: () => {} })
+  const { observe } = client
+  client.observe = (packet, data) => {
+    seen.packets++
+    if (packet === 'spawn_entity') seen.spawned++
+    for (const list of [client.packets, client.texts, client.collects, client.read]) if (list.length > 200) list.splice(0, 150)
+    return observe.call(client, packet, data)
+  }
+  const connecting = client.connect(60000)
+  const offers = takePacks(client)
+  await connecting
+  for (const by = Date.now() + 15000; !offers[0]?.done; await sleep(50)) if (Date.now() > by) throw new Error('was offered no pack')
+  if (offers[0].error) throw new Error(`the pack: ${offers[0].error}`)
+  return { client, seen, report }
+}
+
+run(async () => {
+  const { values } = cli(USAGE, {
+    task: { type: 'string' }, slot: { type: 'string' }, clients: { type: 'string', default: '1.19.4,1.20.1,1.21.1,1.21.4,1.21.8' }, players: { type: 'string', default: '10' },
+    mobs: { type: 'string', default: '32' }, shown: { type: 'string', default: '0,32,32,0' }, seconds: { type: 'string', default: '30' },
+    plugin: { type: 'string' }, calcite: { type: 'string' }, out: { type: 'string' }, 'log-dir': { type: 'string' }
+  })
+  const [players, mobs, seconds] = [values.players, values.mobs, values.seconds].map(Number)
+  const port = portsFor(taskFrom(values)).backend
+  const folder = values['log-dir'] ? path.resolve(values['log-dir']) : path.join(cacheRoot(), 'mobs-load', String(Date.now()))
+  fs.mkdirSync(folder, { recursive: true })
+  const rows = []
+  for (const [round, shown] of values.shown.split(',').map(Number).entries()) {
+    const backend = await startCalcite({
+      port, calcite: values.calcite, plugin: path.resolve(values.plugin || path.join(repoRoot(), 'build/plugin/refract.calcite')), copyLogTo: path.join(folder, `${round}.log`),
+      pluginConfig: `${PACKS_ON}newer_mobs = ${shown}\n`, properties: { 'max-players': players + 1, 'spawn-protection': 0 }
+    })
+    try {
+      const server = new ServerView(backend, 'Nobody')
+      for (const by = Date.now() + READY_WITHIN; !backend.proc.lines.some(l => READY.test(l)); await sleep(500)) if (Date.now() > by) throw new Error('the plugin made no packs')
+      for (const rule of ['spawn_mobs false', 'mob_griefing false', 'advance_time false']) await server.order(`gamerule minecraft:${rule}`)
+      await server.order('forceload add -32 -32 32 32')
+      await server.order(`fill ${-WIDE - 1} -60 ${-WIDE - 1} ${WIDE + 1} -58 ${WIDE + 1} minecraft:barrier outline`)
+      await server.order(`fill ${-WIDE} -60 ${-WIDE} ${WIDE} -58 ${WIDE} minecraft:air`)
+      await server.order('kill @e[type=!player]')
+      for (let i = 0; i < mobs; i++) await server.order(`summon minecraft:copper_golem ${(i * 5) % (2 * WIDE - 1) - WIDE + 1} -60 ${(i * 7) % (2 * WIDE - 1) - WIDE + 1} {PersistenceRequired:1b}`)
+      for (const version of values.clients.split(',')) {
+        const all = []
+        try {
+          for (let n = 0; n < players; n++) {
+            all.push(await join(n, toProtocol(version), backend.port))
+            await server.order(`tp Sees${n} ${n * 2 - players + 0.5} -60 ${WIDE + 2.5} 180 0`)
+          }
+          // What a join takes isn't what is asked here.
+          await sleep(5000)
+          for (const { seen } of all) seen.packets = 0
+          // Only this one's report is to be there.
+          fs.rmSync(path.join(backend.dir, 'debug', 'profiling'), { recursive: true, force: true })
+          await server.ask('profile start --local')
+          await sleep(seconds * 1000)
+          await server.ask('profile stop --local')
+          const ticks = readTicks(await profiled(backend.dir))
+          if (!ticks) throw new Error('the server gave no profile')
+          const wrong = all.flatMap(p => [...p.report.parseErrors, ...p.report.handlerErrors])
+          if (wrong.length) throw new Error(`a player couldn't read what came: ${JSON.stringify(wrong[0]).slice(0, 300)}`)
+          const row = {
+            version, shown, micros: Math.round(ticks.refract.mean * 1000 / players * 10) / 10, p99: ticks.refract.p99, whole: ticks.whole.mean,
+            spawned: Math.round(mean(all.map(p => p.seen.spawned))), packets: Math.round(mean(all.map(p => p.seen.packets)) / seconds), longest: readProfile(await server.ask('profile plugins'))?.longest
+          }
+          rows.push(row)
+          console.log(`${version}, ${shown} shown at most: ${row.micros} µs of a tick for each player (${row.p99} ms for all in the slowest of a hundred, a whole tick ${row.whole} ms), ${row.spawned} entities and ${row.packets} packets a second each`)
+        } finally {
+          for (const { client } of all) await client.quit().catch(() => {})
+          await sleep(1500)
+        }
+      }
+    } finally {
+      await backend.stop()
+    }
+  }
+  const totals = {}
+  for (const version of values.clients.split(',')) {
+    const of = pick => rows.filter(r => r.version === version && pick(r.shown)).map(r => r.micros)
+    const [without, having] = [of(n => n === 0), of(n => n > 0)]
+    if (!without.length || !having.length) continue
+    totals[version] = Math.round((mean(having) - mean(without)) * 10) / 10
+    console.log(`${version}: the looks of ${mobs} golems take ${totals[version]} µs of a tick for each player`)
+  }
+  if (values.out) writeJson(values.out, { players, mobs, seconds, rows, totals })
+  return 0
+})

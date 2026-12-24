@@ -18,7 +18,7 @@
 ///
 /// ```text
 /// "RFTX", 1 byte format, text version, text address of the jar
-/// 11 u32: where each of these sections starts, from the start of the recipe
+/// 12 u32: where each of these sections starts, from the start of the recipe
 /// 1 parts:    u32 how many, and for each: u32 first byte, u32 length, u32 its first file, u32 how many files, 32 bytes SHA-256
 ///   files:    u32 first byte, u32 packed length times 4, plus 1 if it goes in the source and 2 if in the originals (in the jar's order)
 /// 2 changes:  u32 how many, u32 for each: where it ends behind these, and then each, its numbers as VarInts and the length before a text:
@@ -31,6 +31,12 @@
 ///                                    go into it, each as where in the originals and so on
 ///               6 a turned model:    how, turn, thousandths of a sixteenth to grow, and the sides that go (`turned.calx`); and how many
 ///                                    models more go into it, each as where in the originals and so on, how and turn
+///               7 a mob's parts:     how many classes more, each as where in the originals and so on; text method, the width and height of its
+///                                    picture, ten-thousandths of its size, text picture; what the method is given: how many, and for each 0 and
+///                                    thousandths, 1 and a yes or no or 2 and a number; and twice how many names and the names: those that move,
+///                                    and those that aren't there. Out comes a model for each part, a line each (`bones.calx`)
+///               8 a mob's sheet:     as 7, and text the field its walk is in, or nothing. Then the last class is the one that has it. Out comes where its
+///                                    parts are joined and how they move (`bones.calx`)
 /// 3 entries:  1 byte zip method, plus 1 if the bytes are in section 6 and not in the source, 3 bytes path, u32 where the bytes are, u32 the next
 ///             entry with the same path plus 1, u32 where in section 10 the files are that it leads to, or 0, and as a zip has it from the
 ///             CRC-32 to the length of the extra field: 16 bytes
@@ -46,6 +52,7 @@
 ///             plus 1, or 0, how many things, and for each: its key (`Hidden.items` in `theirs.calx`) less that of the one before, and what it
 ///             stands on. Then how many runs of states, and for each: how many things it stands on, or 0 for those of the run before, and these.
 ///             What something stands on is a path plus 3 or one of `ON_NOTHING`, `ON_THE_SAME` and `ON_THE_STAND_IN`
+/// 12 sheets:  u32 how many, and for each of the mobs' shapes: u32 piece, u32 first byte in it, u32 length
 /// ```
 module textures.recipe
 
@@ -53,9 +60,13 @@ import gen.looks.{RECIPE}
 import std.hash.{sha256}
 import std.zip.{Zip as Reading}
 import std.zlib.{crc32}
+import textures.bones.{bones, sheet_of, walk_of}
+import textures.classes.{Class}
 import textures.cutout.{Cloth, cut_out}
 import textures.picture.{tinted}
+import textures.shapes.{Given, animation, shape}
 import textures.turned.{turn_models}
+import textures.walks.{Walk, pace}
 import textures.zip.{end, list_in, short, unpack}
 import wire.{MAX_STRING, Reader}
 
@@ -153,7 +164,7 @@ impl Picked {
     }
 }
 
-const FORMAT: u8 = 6
+const FORMAT: u8 = 7
 const MOST: usize = 1048576
 
 /// How much a step does of what this recipe is for, in turns of a loop. On the slowest of GitHub's machines that is up to 1 ms. After a step that was lost the
@@ -167,6 +178,8 @@ const FILE: usize = 20
 const EDIT: usize = 200
 const MADE: usize = 1500
 const MADE_BYTE: usize = 2
+/// A part of a mob: its classes are read, and what they say is gone through.
+const MOB: usize = 60000
 
 // The sections, by their place in `starts`.
 const PARTS: usize = 0
@@ -180,7 +193,8 @@ const PACKS: usize = 7
 const PIECES: usize = 8
 const LEADS: usize = 9
 const STANDS: usize = 10
-const SECTIONS: usize = 11
+const SHEETS: usize = 11
+const SECTIONS: usize = 12
 
 // How long a row is in the tables.
 const PART: usize = 48
@@ -345,7 +359,7 @@ impl Recipe {
             let (at, ends) = self.change_at(i)
             let made = try change_number(i, RECIPE[at..ends], originals)
             // Nobody knows before how much it is, but one alone is a small part of what a step has room for.
-            out.room = out.room.saturating_sub(match RECIPE[at] { 4 => EDIT + made.len() / BYTES, _ => MADE + made.len() * MADE_BYTE })
+            out.room = out.room.saturating_sub(match RECIPE[at] { 4 => EDIT + made.len() / BYTES, 7 | 8 => MOB, _ => MADE + made.len() * MADE_BYTE })
             out.source.extend(made)
         }
         out.next = if until < self.changes() { some(until) } else { none }
@@ -358,6 +372,16 @@ impl Recipe {
         for i in 0usize..self.changes() {
             let (at, ends) = self.change_at(i)
             out.push(try change_number(i, RECIPE[at..ends], originals))
+        }
+        return out
+    }
+
+    /// Where the sheet of each of the mobs' shapes is (`read_sheet`): the piece, its first byte in that, and how long it is.
+    pub fn sheets(self) -> List<(usize, usize, usize)> {
+        var out = List<(usize, usize, usize)>()
+        for i in 0usize..long(self.starts[SHEETS]) {
+            let at = self.starts[SHEETS] + 4 + i * 12
+            out.push((long(at), long(at + 4), long(at + 8)))
         }
         return out
     }
@@ -687,6 +711,35 @@ fn changed(kind: u8, r: mut Reader, plain: List<u8>, originals: List<u8>) -> Lis
             all.push((more, u32.wrap(try r.varint()), try number(mut r)))
         }
         return try turn_models(all, f64(grow) / 1000.0, without)
+    }
+    if kind == 7 or kind == 8 {
+        var classes = List<Class>()
+        classes.push(try Class.read(plain.copy()))
+        for _ in 0usize..(try r.count(MOST)) { classes.push(try Class.read(try original(mut r, originals))) }
+        let method = try r.string(MAX_STRING)
+        let (width, height, scale, picture) = (try r.varint(), try r.varint(), try r.varint(), try r.string(MAX_STRING))
+        var given = List<Given>()
+        for _ in 0usize..(try r.count(MOST)) {
+            let (what, n) = (try r.varint(), try r.varint())
+            given.push(match what { 0 => Given.Grow(f32.nearest(f64(n) / 1000.0)), 1 => Given.Yes(n != 0), _ => Given.Int(n) })
+        }
+        var names: List<List<String>> = [[], []]
+        for i in 0usize..2 {
+            for _ in 0usize..(try r.count(MOST)) { names[i].push(try r.string(MAX_STRING)) }
+        }
+        let field = if kind == 8 { try r.string(MAX_STRING) } else { String() }
+        // A mob with a walk of its own has the class of that last.
+        let moves: Class? = if field == "" { none } else { classes.pop() }
+        let goes: (f32, f32) = if field == "" { (0.0, 0.0) } else { try pace(classes) }
+        let looks = try shape(classes, method, given, (width, height), f32.nearest(f64(scale) / 10000.0))
+        let made = try bones(looks, names[0], names[1], picture)
+        if kind == 8 {
+            let own_walk = if let class = moves { try walk_of(looks, names[0], names[1], try animation(class, field), goes) } else { Walk {} }
+            return sheet_of(made, own_walk)
+        }
+        var out = List<u8>()
+        for (_, model) in made { out.extend(model) }
+        return out
     }
     if kind != 4 {
         fail "nothing is done by {kind}"

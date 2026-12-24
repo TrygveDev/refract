@@ -1,0 +1,525 @@
+/// Item models out of a mob's shape (`textures.shapes`), one for each part that moves by itself, and where those parts are joined. An item display
+/// draws each, so a game that lacks the mob shows it as it is.
+///
+/// A *bone* is a part with a model of its own. The first is the whole mob: what hangs on no other bone is in its model. A model has its bone's joint in
+/// the middle of the block, and the mob upright with its face to the north. A model may reach a block and a half from there, so one that would
+/// reach further is made smaller, and says how much larger it has to be shown.
+///
+/// Up to 1.21.10 a game turns a box around one axis only, by 22.5 or 45 degrees. A bone may be turned as one likes, and so may a box by any number
+/// of quarters. What is left is turned as nearly as the game can.
+module textures.bones
+
+import std.java.math.{acos, asin, atan2, cos, sin}
+import textures.cutout.{SIDES, list}
+import textures.shapes.{Cube, Part, Pose, Shape}
+import textures.walks.{Animation, Frame, POINTS, Track, Walk, What}
+import wire.{Reader, WireError, Writer}
+
+pub struct Vec {
+    pub x: f64 = 0.0
+    pub y: f64 = 0.0
+    pub z: f64 = 0.0
+}
+
+/// A turn as its three rows.
+struct Turn {
+    rows: [f64; 9]
+}
+
+/// Larger, turned and moved, in this order.
+struct Placed {
+    turn: Turn
+    scale: f64
+    at: Vec
+}
+
+/// How a bone moves by itself, by the name its part has: the head looks, and the legs and arms of all of the game's mobs swing alike
+/// (`QuadrupedModel` and `HumanoidModel` in the jar), those of one kind while those of the other come back.
+pub enum Role {
+    Still
+    Looks
+    Leg
+    OtherLeg
+    Arm
+    OtherArm
+}
+
+fn roles() -> [Role; 6] { return [Role.Still, Role.Looks, Role.Leg, Role.OtherLeg, Role.Arm, Role.OtherArm] }
+
+fn role_of(name: String) -> Role {
+    return match name[..] {
+        "head" => Role.Looks,
+        "right_leg" | "right_hind_leg" | "left_front_leg" => Role.Leg,
+        "left_leg" | "left_hind_leg" | "right_front_leg" => Role.OtherLeg,
+        "left_arm" => Role.Arm,
+        "right_arm" => Role.OtherArm,
+        _ => Role.Still,
+    }
+}
+
+/// A bone as its mob's sheet has it.
+pub struct Bone {
+    /// The bone it hangs on, by its number. The first hangs on nothing, and says 0.
+    pub on: usize
+    pub role: Role
+    /// Where its joint is, from that of the bone it hangs on, in blocks and as a display has them: x to the mob's left, y up, z ahead.
+    pub at: Vec
+    /// How it is turned there, in radians: around x, then around y, then around z. A game changes these three by themselves when the part moves.
+    pub turn: [f64; 3]
+    /// How much larger its model is to be shown. What hangs on it isn't larger for that.
+    pub scale: f64
+    /// How far its boxes reach down and up from the joint, in blocks and as it is turned at rest. Both 0 without boxes.
+    pub low: f64
+    pub high: f64
+}
+
+impl Bone {
+    /// Whether there is nothing to see of it.
+    pub fn is_empty(self) -> bool { return self.low == self.high }
+}
+
+const NO_TURN: [f64; 9] = [1.0, 0.0, 0.0, 0.0, 1.0, 0.0, 0.0, 0.0, 1.0]
+const PI: f64 = 3.141592653589793
+// How far a model reaches from the middle, in sixteenths of a block.
+const REACH: f64 = 24.0
+// 24 is at the mob's feet, and a game draws it 0.001 blocks above the ground.
+const FEET: f64 = 24.016
+
+fn times(a: Turn, b: Turn) -> Turn {
+    var out = NO_TURN
+    for i in 0usize..3 {
+        for j in 0usize..3 { out[i * 3 + j] = a.rows[i * 3] * b.rows[j] + a.rows[i * 3 + 1] * b.rows[3 + j] + a.rows[i * 3 + 2] * b.rows[6 + j] }
+    }
+    return Turn { rows: out }
+}
+
+fn turned(t: Turn, v: Vec) -> Vec {
+    return Vec { x: t.rows[0] * v.x + t.rows[1] * v.y + t.rows[2] * v.z, y: t.rows[3] * v.x + t.rows[4] * v.y + t.rows[5] * v.z, z: t.rows[6] * v.x + t.rows[7] * v.y + t.rows[8] * v.z }
+}
+
+// Around one of the axes, by an angle in radians. A quarter comes out exactly, which it doesn't in a computer's numbers.
+fn around(axis: usize, angle: f64) -> Turn {
+    let (s, c) = (even(sin(angle)), even(cos(angle)))
+    return Turn { rows: match axis {
+        0 => [1.0, 0.0, 0.0, 0.0, c, -s, 0.0, s, c],
+        1 => [c, 0.0, s, 0.0, 1.0, 0.0, -s, 0.0, c],
+        _ => [c, -s, 0.0, s, c, 0.0, 0.0, 0.0, 1.0],
+    } }
+}
+
+fn even(n: f64) -> f64 {
+    let whole = (n + 0.5).floor()
+    return if (n - whole).abs() < 0.00001 { whole } else { n }
+}
+
+// Where a part is in the one it hangs on.
+fn placed(p: Part) -> Placed {
+    let turn = times(times(around(2, f64(p.pose.turn[2])), around(1, f64(p.pose.turn[1]))), around(0, f64(p.pose.turn[0])))
+    return Placed { turn: turn, scale: f64(p.pose.scale[0]), at: Vec { x: f64(p.pose.at[0]), y: f64(p.pose.at[1]), z: f64(p.pose.at[2]) } }
+}
+
+fn point(p: Placed, v: Vec) -> Vec {
+    let t = turned(p.turn, v)
+    return Vec { x: t.x * p.scale + p.at.x, y: t.y * p.scale + p.at.y, z: t.z * p.scale + p.at.z }
+}
+
+fn joined(outer: Placed, inner: Placed) -> Placed {
+    return Placed { turn: times(outer.turn, inner.turn), scale: outer.scale * inner.scale, at: point(outer, inner.at) }
+}
+
+// The three angles of a turn, as a part's pose has them.
+fn angles(t: Turn) -> [f64; 3] {
+    let up = (-t.rows[6]).max(-1.0).min(1.0)
+    // Turned by a quarter around y, one of the other two is as good as both.
+    if up.abs() > 0.99999 { return [atan2(-t.rows[5], t.rows[4]), asin(up), 0.0] }
+    return [atan2(t.rows[7], t.rows[8]), asin(up), atan2(t.rows[3], t.rows[0])]
+}
+
+/// The bones of `shape` by the names of their parts: each with its model, which has the picture `picture`. The first is the whole mob, and `names` has the
+/// others. A part comes after what it hangs on, so do the names. The parts in `without` are there without their boxes.
+pub fn bones(shape: Shape, names: List<String>, without: List<String>, picture: String) -> List<(Bone, List<u8>)> ! String {
+    // For each part the bone it belongs to, and where it is there.
+    var where = List<(usize, Placed)>()
+    var of_parts: List<usize> = [0]
+    var rests = List<(usize, Placed)>()
+    var boxes: List<List<(Cube, Placed)>> = [[]]
+    for (i, p) in shape.parts.enumerate() {
+        let here = placed(p)
+        if i == 0 {
+            // The mob stands on its feet and not on its middle.
+            where.push((0, Placed { turn: here.turn, scale: here.scale, at: Vec { x: here.at.x, y: here.at.y - FEET, z: here.at.z } }))
+        } else {
+            let (bone, there) = where[p.on]
+            let now = joined(there, here)
+            if names.contains(p.name) {
+                if of_parts.any(|n| n > 0 and shape.parts[n].name == p.name) { fail "there are two parts {p.name}" }
+                where.push((of_parts.len(), Placed { turn: Turn { rows: NO_TURN }, scale: now.scale, at: Vec() }))
+                of_parts.push(i)
+                rests.push((bone, now))
+                boxes.push([])
+            } else {
+                where.push((bone, now))
+            }
+        }
+        if without.contains(p.name) { continue }
+        let (bone, there) = where[i]
+        for b in p.boxes { boxes[bone].push((b, there)) }
+    }
+    if of_parts.len() != names.len() + 1 { fail "not all of {names} are parts" }
+    // The names have an order of their own, which the numbers of the models go by.
+    var order: List<usize> = [0]
+    for name in names { order.push(of_parts.position(|n| n > 0 and shape.parts[n].name == name)!) }
+    var out = List<(Bone, List<u8>)>()
+    for at in order {
+        var (reach, low, high) = (0.0f64, f64.INFINITY, f64.NEG_INFINITY)
+        let rest = if at == 0 { Placed { turn: Turn { rows: NO_TURN }, scale: 1.0, at: Vec() } } else { rests[at - 1].1 }
+        for (b, there) in boxes[at] {
+            for corner in 0usize..8 {
+                let v = point(there, corner_of(b, corner))
+                reach = reach.max(v.x.abs()).max(v.y.abs()).max(v.z.abs())
+                let up = -turned(rest.turn, v).y
+                low = low.min(up)
+                high = high.max(up)
+            }
+        }
+        var smaller = 1.0f64
+        while reach / smaller > REACH { smaller *= 2.0 }
+        let on = if at == 0 { 0usize } else { order.position(|o| o == rests[at - 1].0)! }
+        let q = angles(rest.turn)
+        // A display has the mob's front ahead of it: what is up in it is down in a shape, and what is ahead behind.
+        let bone = Bone { on: on, role: if at == 0 { Role.Still } else { role_of(names[out.len() - 1]) }, at: Vec { x: rest.at.x / 16.0, y: -rest.at.y / 16.0, z: -rest.at.z / 16.0 }, turn: [q[0], -q[1], -q[2]], scale: smaller, low: if boxes[at].is_empty() { 0.0 } else { low / 16.0 }, high: if boxes[at].is_empty() { 0.0 } else { high / 16.0 } }
+        if on > out.len() or (on == out.len() and at > 0) { fail "{names[out.len() - 1]} is named before what it hangs on" }
+        out.push((bone, try model(shape, boxes[at], smaller, picture)))
+    }
+    return out
+}
+
+// What `part` hangs on, as far as the bone that is in: how it is turned there, and how much larger it is in all.
+fn hung(shape: Shape, part: usize, names: List<String>) -> (Turn, f64) {
+    var (turn, scale, within) = (Turn { rows: NO_TURN }, 1.0f64, true)
+    var at = part
+    while at != 0 {
+        at = shape.parts[at].on
+        let here = placed(shape.parts[at])
+        scale *= here.scale
+        if names.contains(shape.parts[at].name) { within = false }
+        if within { turn = times(here.turn, turn) }
+    }
+    return (turn, scale)
+}
+
+/// How the bones `names` move while the mob walks, by its animation. `pace` is what its model says of it (`walks.pace`). Every part that moves has to be a bone, or one
+/// of those in `without`.
+pub fn walk_of(shape: Shape, names: List<String>, without: List<String>, walk: Animation, pace: (f32, f32)) -> Walk ! String {
+    for t in walk.tracks { if not names.contains(t.part) and not without.contains(t.part) { fail "{t.part} moves while the mob walks, and is no bone" } }
+    var out = Walk { round: f64(walk.length) * 20.0 / f64(pace.0), gain: f64(pace.1), bones: [[]] }
+    for name in names {
+        var points = List<[f64; 6]>()
+        let tracks = walk.tracks.filter(|t| t.part == name)
+        let (turn, scale) = hung(shape, shape.parts.position(|p| p.name == name) ?? 0, names)
+        for i in 0usize..(if tracks.is_empty() { 0 } else { POINTS }) {
+            var p = [0.0f64; 6]
+            for t in tracks {
+                let v = t.value(walk.length * f32.nearest(i) / f32.nearest(POINTS))
+                match t.what {
+                    Turn => {
+                        if turn.rows != NO_TURN { fail "what {name} hangs on is turned, and it turns while the mob walks" }
+                        p[0] += f64(v[0])
+                        p[1] -= f64(v[1])
+                        p[2] -= f64(v[2])
+                    },
+                    Shift => {
+                        let by = turned(turn, Vec { x: f64(v[0]), y: f64(v[1]), z: f64(v[2]) })
+                        p[3] += by.x * scale / 16.0
+                        p[4] -= by.y * scale / 16.0
+                        p[5] -= by.z * scale / 16.0
+                    },
+                    Scale => fail "{name} grows while the mob walks",
+                }
+            }
+            points.push(p)
+        }
+        out.bones.push(points)
+    }
+    return out
+}
+
+/// What is known of a shape besides its models.
+pub struct Sheet {
+    pub bones: List<Bone>
+    pub walk: Walk = Walk {}
+}
+
+/// The sheet of a mob: where its parts are joined, for whoever shows them, and how it walks. 1 byte how many bones, and for each: 1 byte the bone it hangs on, 1 byte how it
+/// moves, and nine f32: where its joint is, how it is turned, how much larger it is shown, and how far it reaches down and up. Behind them the walk: f32 how long a round
+/// is, or 0 and nothing more, f32 how strong, and for each bone 1 byte how many points, and six i16 for each.
+pub fn sheet_of(made: List<(Bone, List<u8>)>, walk: Walk) -> List<u8> {
+    var w = Writer.new()
+    w.u8(u8.wrap(made.len()))
+    for (b, _) in made {
+        w.u8(u8.wrap(b.on))
+        w.u8(u8.wrap(roles().position(|r| r == b.role)!))
+        for n in [b.at.x, b.at.y, b.at.z, b.turn[0], b.turn[1], b.turn[2], b.scale, b.low, b.high] { w.f32(f32.nearest(n)) }
+    }
+    walk.write(mut w)
+    return w.into_bytes()
+}
+
+/// Reads what `sheet_of` wrote.
+pub fn read_sheet(bytes: own List<u8>) -> Sheet ! WireError {
+    var r = Reader.new(bytes)
+    var out = List<Bone>()
+    for _ in 0usize..usize(try r.u8()) {
+        let on = usize(try r.u8())
+        if on > out.len() { fail WireError { message: "a bone hangs on one behind it" } }
+        let role = usize(try r.u8())
+        if role >= roles().len() { fail WireError { message: "a bone moves in way {role}" } }
+        var n: [f64; 9] = [0.0; 9]
+        for i in 0usize..9 { n[i] = f64(try r.f32()) }
+        out.push(Bone { on: on, role: roles()[role], at: Vec { x: n[0], y: n[1], z: n[2] }, turn: [n[3], n[4], n[5]], scale: n[6], low: n[7], high: n[8] })
+    }
+    let walk = try Walk.read(mut r, out.len())
+    return Sheet { bones: out, walk: walk }
+}
+
+fn corner_of(b: Cube, corner: usize) -> Vec {
+    var out: [f64; 3] = [0.0, 0.0, 0.0]
+    for i in 0usize..3 { out[i] = f64(b.from[i]) + (if corner >> u32.wrap(i) & 1 == 1 { f64(b.size[i]) + f64(b.grow[i]) } else { -f64(b.grow[i]) }) }
+    return Vec { x: out[0], y: out[1], z: out[2] }
+}
+
+fn model(shape: Shape, boxes: List<(Cube, Placed)>, smaller: f64, picture: String) -> List<u8> ! String {
+    var out = String("")
+    for (b, there) in boxes {
+        let (turn, lean, angle) = nearest(flipped(there.turn))
+        let middle = shown(there.at, smaller)
+        // The corners as they are once the box is turned by quarters. What it leans besides, the game does.
+        var corners = List<Vec>()
+        for n in 0usize..8 {
+            let c = corner_of(b, n)
+            let v = turned(turn, Vec { x: -c.x, y: -c.y, z: c.z })
+            corners.push(Vec { x: middle.x + v.x * there.scale / smaller, y: middle.y + v.y * there.scale / smaller, z: middle.z + v.z * there.scale / smaller })
+        }
+        let (a, z) = (corners[0], corners[7])
+        let (low, high) = (Vec { x: a.x.min(z.x), y: a.y.min(z.y), z: a.z.min(z.z) }, Vec { x: a.x.max(z.x), y: a.y.max(z.y), z: a.z.max(z.z) })
+        let faces = faces_of(b, corners, low, high, turn, (f64(shape.width) * f64(b.stretch.0), f64(shape.height) * f64(b.stretch.1)))
+        if faces.is_empty() { continue }
+        if not out.is_empty() { out.push(',') }
+        out.push_str("\{\"from\":{written(low)},\"to\":{written(high)}")
+        if angle != 0.0 { out.push_str(",\"rotation\":\{\"origin\":{written(middle)},\"axis\":\"{["x", "y", "z"][lean]}\",\"angle\":{angle}\}") }
+        out.push_str(",\"faces\":\{{faces}\}\}")
+    }
+    return "\{\"textures\":\{\"0\":\"{picture}\",\"particle\":\"{picture}\"\},\"elements\":[{out}]\}\n".to_bytes()
+}
+
+fn shown(v: Vec, smaller: f64) -> Vec { return Vec { x: 8.0 - v.x / smaller, y: 8.0 - v.y / smaller, z: 8.0 + v.z / smaller } }
+
+fn written(v: Vec) -> String { return list([v.x, v.y, v.z]) }
+
+// A turn as it is in a model, which has up and down and left and right the other way around.
+fn flipped(t: Turn) -> Turn {
+    var out = t.rows
+    for i in [2usize, 5, 6, 7] { out[i] = -out[i] }
+    return Turn { rows: out }
+}
+
+// What a turn comes to in a model: first by quarters, and then around one axis by 22.5 or 45 degrees or not at all, as close as there is.
+fn nearest(t: Turn) -> (Turn, usize, f64) {
+    var best = (Turn { rows: NO_TURN }, 0usize, 0.0f64)
+    var most = -4.0f64
+    for (lean, angle) in [(0usize, 0.0f64), (0, 22.5), (0, -22.5), (0, 45.0), (0, -45.0), (1, 22.5), (1, -22.5), (1, 45.0), (1, -45.0), (2, 22.5), (2, -22.5), (2, 45.0), (2, -45.0)] {
+        let left = times(around(lean, -angle * PI / 180.0), t)
+        // Which of the quarters is closest: each way there is to pick one number of every row and column.
+        for (a, b, c, sign) in [(0usize, 1usize, 2usize, 1.0f64), (1, 2, 0, 1.0), (2, 0, 1, 1.0), (0, 2, 1, -1.0), (2, 1, 0, -1.0), (1, 0, 2, -1.0)] {
+            for signs in 0..4 {
+                let (x, y) = (if signs & 1 == 0 { 1.0f64 } else { -1.0 }, if signs & 2 == 0 { 1.0f64 } else { -1.0 })
+                let z = x * y * sign
+                let alike = left.rows[a] * x + left.rows[3 + b] * y + left.rows[6 + c] * z
+                // One that takes no lean is better than one that is as good with.
+                if alike > most + 0.000001 {
+                    var rows: [f64; 9] = [0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0]
+                    rows[a] = x
+                    rows[3 + b] = y
+                    rows[6 + c] = z
+                    most = alike
+                    best = (Turn { rows: rows }, lean, angle)
+                }
+            }
+        }
+    }
+    return best
+}
+
+/// How far a box is from where it should be turned to, in degrees.
+pub fn off(shape: Shape) -> List<(String, f64)> {
+    var where = List<Placed>()
+    var out = List<(String, f64)>()
+    for p in shape.parts {
+        let here = if where.is_empty() { placed(p) } else { joined(where[p.on], placed(p)) }
+        where.push(here)
+        let t = flipped(here.turn)
+        let (turn, lean, angle) = nearest(t)
+        let got = times(around(lean, angle * PI / 180.0), turn)
+        var trace = 0.0f64
+        for i in 0usize..9 { trace += got.rows[i] * t.rows[i] }
+        let by = acos(((trace - 1.0) / 2.0).min(1.0)) * 180.0 / PI
+        if by > 0.5 and not p.boxes.is_empty() { out.push((p.name.copy(), by)) }
+    }
+    return out
+}
+
+// Its sides, each with the corners it has in a shape and where its picture is: from the first u and v to the second, for the corners in the order the game has them.
+const CORNERS: [(usize, usize, usize, usize); 6] = [(5, 4, 0, 1), (3, 2, 6, 7), (1, 0, 2, 3), (4, 5, 7, 6), (0, 4, 6, 2), (5, 1, 3, 7)]
+
+fn faces_of(b: Cube, corners: List<Vec>, low: Vec, high: Vec, turn: Turn, size: (f64, f64)) -> String {
+    let (w, h, d) = (f64(b.size[0]), f64(b.size[1]), f64(b.size[2]))
+    let (u, v) = (f64(b.u), f64(b.v))
+    // Below, above, north, south, west and east.
+    let pictures = [(u + d, v, u + d + w, v + d), (u + d + w, v + d, u + d + w + w, v), (u + d, v + d, u + d + w, v + d + h), (u + d + w + d, v + d, u + d + w + d + w, v + d + h), (u, v + d, u + d, v + d + h), (u + d + w, v + d, u + d + w + d, v + d + h)]
+    let out_of = [Vec { y: 1.0 }, Vec { y: -1.0 }, Vec { z: -1.0 }, Vec { z: 1.0 }, Vec { x: 1.0 }, Vec { x: -1.0 }]
+    var out = String("")
+    for side in 0usize..6 {
+        if (b.sides >> u32.wrap(side)) & 1 == 0 { continue }
+        let flat = match side { 0 | 1 => w * d, 2 | 3 => w * h, _ => d * h }
+        if flat == 0.0 { continue }
+        // A mirrored box has its left and its right in each other's place.
+        let away = turned(turn, Vec { x: if b.mirror { -out_of[side].x } else { out_of[side].x }, y: out_of[side].y, z: out_of[side].z })
+        let now = if away.y < -0.5 { 0usize } else if away.y > 0.5 { 1 } else if away.z < -0.5 { 2 } else if away.z > 0.5 { 3 } else if away.x < 0.0 { 4 } else { 5 }
+        let (c0, c1, c2, c3) = CORNERS[side]
+        let (u1, v1, u2, v2) = pictures[side]
+        // Where in the picture each corner of the side is, as a model counts them: left above, left below, right below, right above.
+        var at: [(f64, f64); 4] = [(0.0, 0.0), (0.0, 0.0), (0.0, 0.0), (0.0, 0.0)]
+        for (corner, pu, pv) in [(c0, u2, v1), (c1, u1, v1), (c2, u1, v2), (c3, u2, v2)] {
+            let c = corners[if b.mirror { corner ^ 1 } else { corner }]
+            let (east, up, south) = (is_far(c.x, low.x, high.x), is_far(c.y, low.y, high.y), is_far(c.z, low.z, high.z))
+            let (right, below) = match now {
+                0 => (east, not south),
+                1 => (east, south),
+                2 => (not east, not up),
+                3 => (east, not up),
+                4 => (south, not up),
+                _ => (not south, not up),
+            }
+            at[match (right, below) { (false, false) => 0usize, (false, true) => 1, (true, true) => 2, _ => 3 }] = (pu * 16.0 / size.0, pv * 16.0 / size.1)
+        }
+        let straight = at[0].0 == at[1].0
+        let uv = if straight { [at[0].0, at[0].1, at[2].0, at[2].1] } else { [at[3].0, at[3].1, at[1].0, at[1].1] }
+        if not out.is_empty() { out.push(',') }
+        let more = if straight { "" } else { ",\"rotation\":90" }
+        out.push_str("\"{SIDES[now]}\":\{\"uv\":{list([uv[0], uv[1], uv[2], uv[3]])},\"texture\":\"#0\"{more},\"tintindex\":0\}")
+    }
+    return out
+}
+
+fn is_far(n: f64, low: f64, high: f64) -> bool { return (n - low).abs() > (n - high).abs() }
+
+fn a_box(from: [f32; 3], size: [f32; 3]) -> Cube {
+    return Cube { from: from, size: size, grow: [0.0, 0.0, 0.0], u: 0, v: 0, mirror: false, stretch: (1.0, 1.0), sides: 63 }
+}
+
+// A body of 8 by 6 by 4 on legs of 9, with a head on it.
+fn a_mob() -> Shape {
+    return Shape {
+        parts: [
+            Part { name: "root", on: 0, pose: Pose {}, boxes: [] },
+            Part { name: "body", on: 0, pose: Pose { at: [0.0, 15.0, 0.0] }, boxes: [a_box([-4.0, -6.0, -2.0], [8.0, 6.0, 4.0])] },
+            Part { name: "head", on: 1, pose: Pose { at: [0.0, -6.0, 0.0] }, boxes: [a_box([-3.0, -5.0, -3.0], [6.0, 5.0, 6.0])] },
+            Part { name: "right_leg", on: 0, pose: Pose { at: [-2.0, 15.0, 0.0] }, boxes: [a_box([-1.0, 0.0, -1.0], [2.0, 9.0, 2.0])] },
+        ],
+        width: 64,
+        height: 64,
+    }
+}
+
+fn is_near(a: f64, b: f64) -> bool { return (a - b).abs() < 0.0011 }
+
+@test
+fn a_mob_stands_on_the_ground_with_each_part_on_its_joint() ! String {
+    let made = try bones(a_mob(), ["body", "head", "right_leg"], [], "refract:item/mob/it")
+    let all = made.map(|m| m.0)
+    assert(all.map(|b| b.on) == [0usize, 0, 1, 0])
+    assert(all.map(|b| b.role) == [Role.Still, Role.Still, Role.Looks, Role.Leg])
+    // Nothing is left for the mob itself, once all its parts move.
+    assert(all.map(|b| b.is_empty()) == [true, false, false, false])
+    assert(is_near(all[1].at.y, 9.0 / 16.0) and is_near(all[2].at.y, 6.0 / 16.0))
+    // A shape has the mob's right at smaller x, and so has a display.
+    assert(is_near(all[3].at.x, -2.0 / 16.0) and is_near(all[3].at.y + all[3].low, 0.0))
+    // Its head reaches from the joint up, and hangs in the middle of its model with the face to the north.
+    let head = String.from_utf8(made[2].1.copy())!
+    assert(head.starts_with("\{\"textures\":\{\"0\":\"refract:item/mob/it\"") and head.contains("\"from\":[5,8,5],\"to\":[11,13,11]"), head)
+}
+
+@test
+fn a_part_can_be_left_out_and_a_name_that_is_none_is_refused() ! String {
+    let made = try bones(a_mob(), ["body"], ["head"], "it")
+    assert(made.len() == 2 and is_near(made[1].0.high, 6.0 / 16.0))
+    if let ok(_) = bones(a_mob(), ["tail"], [], "it") { panic("it has no tail") }
+}
+
+@test
+fn a_large_model_is_made_smaller_and_shown_larger() ! String {
+    var shape = a_mob()
+    shape.parts[1].boxes = [a_box([-30.0, -6.0, -2.0], [60.0, 6.0, 4.0])]
+    let made = try bones(shape, ["body"], ["head"], "it")
+    assert(made[1].0.scale == 2.0 and String.from_utf8(made[1].1.copy())!.contains("\"from\":[-7,8,7],\"to\":[23,11,9]"))
+}
+
+@test
+fn a_sheet_says_what_the_bones_are() ! Error {
+    let made = match bones(a_mob(), ["body", "head", "right_leg"], [], "it") { ok(all) => all, err(e) => fail "{e}" }
+    var bends = List<[f64; 6]>()
+    for i in 0..4 { bends.push([f64(i) * 0.25, 0.0, -1.5, 0.0, f64(i) * 0.5, 0.0]) }
+    let walk = Walk { round: 8.5, gain: 2.5, bones: [[], [], bends, []] }
+    let sheet = match read_sheet(sheet_of(made, walk)) { ok(all) => all, err(e) => fail "{e}" }
+    let read = sheet.bones
+    assert(read.len() == 4 and sheet.walk.round == 8.5 and sheet.walk.gain == 2.5 and sheet.walk.at(1, 0.5) == none)
+    // Between two of its points it is between them, and behind the last comes the first.
+    let (half, last) = (sheet.walk.at(2, 0.375)!, sheet.walk.at(2, 0.875)!)
+    assert(is_near(half[0], 0.375) and is_near(half[2], -1.5) and is_near(half[4], 0.75) and is_near(last[0], 0.375), "{half} {last}")
+    for (i, b) in read.enumerate() {
+        let from = made[i].0
+        assert(b.on == from.on and b.role == from.role and is_near(b.at.y, from.at.y) and is_near(b.turn[1], from.turn[1]) and b.scale == from.scale and is_near(b.low, from.low))
+    }
+    if let ok(_) = read_sheet([1, 3, 0]) { panic("a bone hangs on one that isn't there") }
+}
+
+// A second of a body that goes up by four sixteenths and down again, and a leg that turns all the time.
+fn a_walk(part: String, what: What) -> Animation {
+    let still = [0.0f32, 0.0, 0.0]
+    return Animation {
+        length: 1.0,
+        tracks: [
+            Track { part: "body", what: What.Shift, frames: [Frame { at: 0.0, value: still, curved: false }, Frame { at: 0.5, value: [0.0, -4.0, 1.0], curved: false }, Frame { at: 1.0, value: still, curved: false }] },
+            Track { part: part.copy(), what: what, frames: [Frame { at: 0.0, value: still, curved: false }, Frame { at: 1.0, value: [1.0, 0.5, 0.0], curved: false }] },
+        ],
+    }
+}
+
+@test
+fn the_bones_move_as_the_walk_has_the_parts() ! String {
+    let names: List<String> = ["body", "head", "right_leg"]
+    let walk = try walk_of(a_mob(), names, [], a_walk("right_leg", What.Turn), (2.0, 2.5))
+    // Ten of the legs' count, which goes twice as fast as the time and has 20 in a second.
+    assert(walk.round == 10.0 and walk.gain == 2.5 and walk.bones.map(|b| b.len()) == [0usize, POINTS, 0, POINTS])
+    let (up, bent) = (walk.at(1, 0.5)!, walk.at(3, 0.5)!)
+    assert(is_near(up[4], 0.25) and is_near(up[5], -1.0 / 16.0) and is_near(up[0], 0.0), "{up}")
+    assert(is_near(bent[0], 0.5) and is_near(bent[1], -0.25) and is_near(bent[4], 0.0), "{bent}")
+    // One that is shown twice as large goes up twice as far.
+    var large = a_mob()
+    large.parts[0].pose.scale = [2.0, 2.0, 2.0]
+    assert(is_near((try walk_of(large, names, [], a_walk("right_leg", What.Turn), (2.0, 2.5))).at(1, 0.5)![4], 0.5))
+    // What can't be shown is said, and what isn't shown doesn't matter.
+    if let ok(_) = walk_of(a_mob(), names, [], a_walk("tail", What.Turn), (2.0, 2.5)) { panic("it has no tail") }
+    if let ok(_) = walk_of(a_mob(), names, [], a_walk("head", What.Scale), (2.0, 2.5)) { panic("no bone grows") }
+    _ = try walk_of(a_mob(), names, ["tail"], a_walk("tail", What.Turn), (2.0, 2.5))
+}
+
+@test
+fn the_angles_of_a_turn_make_the_same_turn() {
+    for (x, y, z) in [(0.3f64, -0.4f64, 0.5f64), (0.0, 0.0, 0.0), (-2.0, 1.2, 0.1), (0.7, PI / 2.0, 0.0), (0.2, -PI / 2.0, 0.0)] {
+        let t = times(times(around(2, z), around(1, y)), around(0, x))
+        let a = angles(t)
+        let again = times(times(around(2, a[2]), around(1, a[1])), around(0, a[0]))
+        for i in 0usize..9 { assert(is_near(t.rows[i], again.rows[i]), "{x} {y} {z}: {t.rows} and {again.rows}") }
+    }
+}
