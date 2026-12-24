@@ -48,6 +48,10 @@ Entities come behind the chunks both times, since up to 1.13.2 the game draws on
 The player's new place is a `position` that is relative in all, so speed, a fall and the look stay. Whoever steers a horse or a boat goes with a `vehicle_move`. A boat, a minecart and a mount somebody
 else steers would glide to a new place for three ticks, so they are taken away and come back.
 
+**A death.** Who dies in a mine and wakes up over it comes into another window. From 1.14 on the game keeps its chunks then (`ClientPacketListener.handleRespawn`), and the server takes none away from
+a dead player but sends them all again. So the ones from before are taken away with the player's first place, or they would stand inside of what lay around them down there. The game holds still until
+the chunk under it is there. Up to 1.13.2 it gets a new world anyway ([why](../steps/notes/s404_477.md#a-respawn-in-the-same-dimension)). If the window is the same one, nothing is taken away.
+
 **What is on its way.** The game answers a teleport as it carries it out. Whatever it sent before that answer counts from the old window,
 and whatever comes behind it from the new one. That holds with any latency, because both directions keep their order. The server never
 hears of this teleport or its answer. 1.8 answers nothing, so its next position says it: one that is where the player was sent.
@@ -64,6 +68,15 @@ The dearest call of a move, with 10 chunks of hills around the player and 400 co
 
 Joining takes 4 ms in one call there, and Calcite ends a connection at 20.
 
+**An evening.** 20 players of 1.8.9, 1.12.2, 1.13.2, 1.14.4 and 1.16.5 who build, dig, fight and fly over new land for three minutes, twice with the window and twice without, in turn on one
+machine (`evening-pair.js`, run 51584293454): the window makes no difference that can be measured.
+
+| Players | Refract's part of a tick, without and with it | The whole tick | The longest call |
+|---|---|---|---|
+| 20 on these five versions | 8.84 and 8.14 ms | 45.2 and 42.7 ms | 8.0 and 8.4 ms |
+| 10 on these five versions | 2.75 and 2.56 ms | 15.7 and 15.1 ms | 10.7 and 9.7 ms |
+| 20 on versions from 1.8.9 to 26.4.1 | 11.34 and 11.29 ms | 62.0 and 63.5 ms | 24.1 and 17.6 ms |
+
 ## What was seen
 
 *Measured* on 24 December 2026 with `whole_height = true` in Mojang's own games on GitHub's machines, which have no graphics card. The slow line is 100 ms late each way and carries 10 Mbit/s to the game. 10 chunks of land around the player.
@@ -78,6 +91,7 @@ Joining takes 4 ms in one call there, and Calcite ends a connection at 20.
 | Up a step past y 208 and a fall past y 40, mobs in sight up to 52 blocks away, slow line (`whole-height-mobs`) | The mobs are gone for a fifth of a second and are back all together. On the way up they drop into their place | 51583381449 |
 | On a horse, a boat, a minecart and a pig, 150 ms late each way (`whole-height-rides`) | They stay in the saddle. The window waits until it stands | 51579979778 |
 | Digging and placing all the way down, 300 ms late each way (`whole-height-digs`) | See below | 51579972174 |
+| A death at y -60 and waking up on a floor at y 140, slow line (`whole-height-floors`) | On 1.14.4 and 1.16.5 a cloud goes by for a tenth of a second, then the floor is there. On 1.8.9, 1.12.2 and 1.13.2 the game's loading screen comes in between. Before the chunks from before the death were taken away (run 51605601547), the same floor hung 64 blocks up in the sky on 1.14.4 and 1.16.5 for that moment | 51606421806 |
 
 - **Bots.** The [survival suite](TESTING.md#survival-gameplay) with the window on: 829 stages passed on 1.8.9, 1.9.4, 1.10.2, 1.11.2, 1.12.2, 1.13.2, 1.14.4, 1.15.2 and 1.16.5, the worlds of a data pack with 1,024, 128 and 256 blocks, the Nether and the End among
   them (run 51582504752). One failed the first time, a camel that had sat down by itself, which the stage now keeps on its feet (run 51583960137).
