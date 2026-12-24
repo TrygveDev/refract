@@ -15,9 +15,9 @@ import steps.s404_477.menus.{Horse, Open, Property}
 import steps.s404_477.sound.{EntitySound, Move, PlayerMove, Teleport}
 import types.sound.{numbered}
 import types.stats
-import types.tags.{TAG_LISTS, members}
+import types.tags.{TAG_LISTS, pass_tags}
 import types.v1161.{MAX_LIST}
-import wire.{MAX_STRING, Writer}
+import wire.{MAX_STRING}
 
 /// Register the changed packets in both packet directions.
 pub fn step() -> Step {
@@ -110,16 +110,7 @@ struct Tags {}
 
 impl Handler<Store> for Tags {
     fn run(ctx: mut Ctx<Store>) ! Error {
-        var entries = Writer.new()
-        for name in TAG_LISTS[..3] {
-            let registry = String(name)
-            let n = try ctx.r.count(MAX_LIST)
-            ctx.w.count(n)
-            for _ in 0usize..n {
-                try ctx.r.copy_string(mut ctx.w, MAX_STRING)
-                try members(registry, ctx.store.down, ctx.store.up, mut ctx.r, mut ctx.w, mut entries)
-            }
-        }
+        for name in TAG_LISTS[..3] { try pass_tags(String(name), ctx.store.down, ctx.store.up, mut ctx.r, mut ctx.w) }
         // Entity type tags were added in 1.14.
         let groups = try ctx.r.count(MAX_LIST)
         for _ in 0usize..groups {
