@@ -297,8 +297,8 @@ its usual stand-in, and everywhere else itself: in the rest of the hotbar, the i
 - **Food and drink**, which the player's own game holds to the mouth, and suspicious stew.
 - **Wind charges**, which rest after each throw. The game shows that on every item of a kind, so on every stack that goes as that tool.
 
-What lies in a loom or a stonecutter is its stand-in too, though not in the hand. These games have neither, so Refract shows them in a chest with the
-patterns to choose from (`steps/s767_768/choices.calx`), and that step has to know what lies in it. A tool comes from the step above and would hide it.
+What lies in a loom or a stonecutter goes twice, first as its stand-in and then as itself (`LOOK` in [`window.calx`](../../engine/types/window.calx)). These games have neither, so Refract shows them in a chest with
+all that can be made (`steps/s767_768/choices.calx`), and that step has to know what lies in it. A tool comes from the step above and hides it.
 
 [`hand.calx`](../../engine/steps/s777_778/hand.calx) keeps what the server has said is in the player's 46 slots, and which one is chosen. When the player or the server chooses another, both slots
 are sent once more, each in the form it has now, and so is a slot after a throw and the two of a loom. It keeps nothing for a game without a pack, or with one from 1.14 on.
@@ -353,7 +353,7 @@ they always are, and one item in it has a model that is the whole window ([`wind
 - **Clicks on it do nothing.** The step that shows the window (`Board` in [`window.calx`](../../engine/types/window.calx)) knows which place stands for which of the server's slots. A click on
   another is answered with the whole window, as any click is in a window shown as another.
 - **It is told apart as every item is** ([below](#how-it-works)): by a number in `custom_model_data` on a knowledge book, which survival players can't get, from 1.21.2 on by a model of its own, and
-  up to 1.13.2 by the wear of a chainmail helmet that can't break. A real chainmail helmet with that wear and "Unbreakable" would show as a picture. It takes a command to make one.
+  up to 1.13.2 by the wear of a chainmail helmet that can't break. A real helmet that can't break, which takes a command, goes without its wear and stays a helmet.
 
 What each game does otherwise, found in Mojang's own:
 
@@ -365,8 +365,6 @@ What each game does otherwise, found in Mojang's own:
 | All | A small empty box shows where the mouse is on the picture up to 1.20.4, as on any item without a name. Later ones can hide it |
 
 **A player without the pack** has the windows they had before, and so has one whose server has a pack that changes the same item's model. The game says when it has loaded the pack, and until then no picture is sent.
-
-What lies in a loom or a stonecutter shows as [its stand-in](#in-the-hand) up to 1.13.2 also in these: a banner pattern is paper there.
 
 ### No clouds up to 1.16.5
 
@@ -637,6 +635,8 @@ What was looked at:
 | Every item of every pack, there and back through the engine | Unit-tested |
 | **In the hand** in Mojang's own 1.9.4, 1.11.2, 1.12.2 and 1.13.2 (run 51193965111, scene `item-looks.json`, each picture read) | Right on all four. In the chosen slot and the other hand moss, a pale oak log, berries and a conduit are their stand-ins, and themselves in the rest of the hotbar, after a move in the inventory, on the ground, in a frame and in an armor stand's hand. Moss and the log are put down at once, a berry is eaten, the loom gives its patterns for a blue dye and the stonecutter its cuts of deepslate |
 | **The same since only blocks one can stand on, food and wind charges have a stand-in there**, in Mojang's own 1.9.4, 1.12.2 and 1.13.2 (runs 51565013540 and 51565017457, scenes `looks-in-the-hand.json` and `item-looks.json`, each picture read) | Right on all three. A blue dye, a banner pattern, a torchflower, a copper torch, a cherry boat, a cherry sign and an axolotl bucket are themselves in the hand, with a torch in the other. The flower, the torch, the sign and the boat are put down and the axolotl let out, each once, and the sixteen torches stay. The loom and the stonecutter give the same patterns and cuts as before |
+| **The windows as pictures** in Mojang's own game with 100 ms of delay each way, each picture read (runs 51577893408, 51580336593, 51580340414, 51581210087 and 51581214389, scenes `*-picture.json` and `*-pictures.json`) | Right on all: the crafter on 1.9.4, 1.12.2 to 1.16.5, 1.18.2 and 1.20.1, the smithing table on 1.9.4, 1.12.2 to 1.14.4, 1.16.5 and 1.18.2, the four windows of 1.14 on 1.9.4, 1.12.2 and 1.13.2, and the nautilus on 1.9.4, 1.12.2, 1.13.2, 1.16.5, 1.19.3, 1.21.4, 1.21.8 and 1.21.10 |
+| The same with bots who have the pack, on 1.8.9, 1.9.4, 1.11.2, 1.12.2, 1.13.2, 1.14.4, 1.16.5, 1.18.2, 1.19.3, 1.20.1, 1.21.1 and 1.21.10 (stages `stonecutter`, `workshop`, `smithing` and `riding`, run 51580934573) | What goes in and comes out, every choice of the stonecutter behind the bar too, and clicks on the picture: all 48 stages passed |
 | Every pack read back as its game would, for names that lead nowhere and forms it doesn't know | Checked by `tools/textures/build.js`, which GitHub runs from nothing on `main`, every night and for each change that reaches the packs (`packs.yml`) |
 | Fetching from Mojang, a second start, a damaged pack, nine ways to fail or be denied, and strict mode (`tests/harness/bin/textures.js`) | Run against Calcite `a72680fb` on Windows, with a look at what Calcite hands out each time |
 | Calcite serving the packs to Mojang's own client (run 50929079972, each picture read) | 1.16.5 and 1.21.4: the pack loaded, and each missing item shows its own look in a chest |

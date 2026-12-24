@@ -20,7 +20,7 @@ import types.particle.{particle}
 import types.sound.{sound_held}
 import types.stats
 import types.substitute.{note}
-import types.window.{NOWHERE, NO_STATE}
+import types.window.{LOOK, NOWHERE, NO_STATE}
 import wire.{MAX_STRING, Reader, Writer}
 import words.component.{Words}
 
@@ -941,6 +941,13 @@ impl Handler<Store> for ContainerSetSlot {
             ctx.store.inventory_state = state
         }
         let slot = try ctx.r.i16()
+        if ctx.store.choices.board.is(window) and state == LOOK {
+            let stack = try shown_stack(mut ctx)
+            ctx.store.choices.board.put(i32(slot), stack)
+            let changed = try lay(mut ctx)
+            show(mut ctx, window, changed)
+            return
+        }
         if ctx.store.choices.board.is(window) {
             ctx.store.choices.state = state
             let place = ctx.store.choices.board.shown.down(i32(slot)) ?? NOWHERE

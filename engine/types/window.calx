@@ -14,6 +14,10 @@ import wire.{Writer}
 /// No server's state ID: they are 15 bits (`AbstractContainerMenu.incrementStateId`).
 pub const NO_STATE: i32 = -1
 
+/// The state of a `set_slot` that says how the stack the slot has already looks. The step that shows a loom or a stonecutter as another window has to know what lies in it
+/// (`steps.s767_768.choices`), and the look an item has from the pack hides that. So it gets both.
+pub const LOOK: i32 = -2
+
 /// Outside every slot, where a click throws what the cursor holds.
 pub const OUTSIDE: i32 = -999
 
