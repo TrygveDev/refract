@@ -91,10 +91,10 @@ impl Handler<Store> for RegistryData {
             if checked {
                 if let data = tag.take() { tag = some(known(registry, data, client)) }
             }
-            write(mut out, Form.Nameless, match tag {
-                some(entry) => some(newest(entry, mut ctx.words)),
-                none => none,
-            })
+            if client >= NEW_FORM_FROM {
+                if let entry = tag.take() { tag = some(newest(entry, mut ctx.words)) }
+            }
+            write(mut out, Form.Nameless, tag)
         }
         ctx.to_client("registry_data", out)
     }

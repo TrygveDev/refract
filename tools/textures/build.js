@@ -124,7 +124,10 @@ export function table (packs, sizes) {
     one.varint(mobs.length)
     const drawn = layers => {
       one.varint(layers.length)
-      for (const { shape, shines, number } of layers) one.varint(shape * 2 + (shines ? 1 : 0)).varint(number ? number - MOB_NUMBERS + 1 : 0)
+      for (const { shape, shines, number, item } of layers) {
+        one.varint(shape * 2 + (shines ? 1 : 0)).varint(!number || item ? number ?? 0 : number - MOB_NUMBERS + 1)
+        if (how(protocols[0]) === 3 && number) one.varint(item)
+      }
     }
     for (const { type, kind, baby, shadow, high = entityHeight(type) / (baby ? 2 : 1), layers, gear } of mobs) {
       one.varint(entityId(type)).varint(kind * 2 + (baby ? 1 : 0)).varint(Math.round(shadow * 100)).varint(Math.round(high * 100))
@@ -137,15 +140,17 @@ export function table (packs, sizes) {
     }
     out.varint(one.length).raw(one.done())
   }
-  const head = new Bytes().raw('RFLK').raw([11])
+  const head = new Bytes().raw('RFLK').raw([12])
   return head.u32(head.length + 4 + out.length).raw(out.done()).raw(names.done()).done()
 }
 
-// Which mobs a pack shows: those its game lacks, and those it has only the usual kind of, which have no look for that (`LOOKS` in mobs.js).
+// Which mobs a pack shows: those its game lacks, those of which it has only the young, and those it has only the usual kind of, which have no look for that (`LOOKS` in mobs.js).
 function shownBy (mobs) {
-  const lacked = new Set(mobs.filter(m => m.kind === 0).map(m => m.type))
-  const kinds = new Set(mobs.map(m => m.type).filter(type => !lacked.has(type)))
-  return { ...(lacked.size && { mobs: [...lacked] }), ...(kinds.size && { kinds: [...kinds] }) }
+  const types = of => new Set(mobs.filter(of).map(m => m.type))
+  const lacked = types(m => m.kind === 0 && !m.baby)
+  const young = types(m => m.kind === 0 && !lacked.has(m.type))
+  const kinds = types(m => !lacked.has(m.type) && !young.has(m.type))
+  return { ...(lacked.size && { mobs: [...lacked] }), ...(young.size && { young: [...young] }), ...(kinds.size && { kinds: [...kinds] }) }
 }
 
 const LIKE = [undefined, 'skeleton', 'zombie', 'cube', 'mount']
@@ -227,7 +232,7 @@ async function main () {
   const there = packs.filter(Boolean)
   for (const p of there) {
     const client = await fetchJar(p.version)
-    dressMobs(p, client)
+    dressMobs(p, client, newest)
     dressWindows(p, client, newest)
   }
   const needed = [...there.flatMap(p => [...p.files.values()]), ...SHEETS.map(s => s.file)]

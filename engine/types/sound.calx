@@ -94,8 +94,17 @@ pub fn listed_as(client: i32, name: String) -> (String, bool) {
 
 // The client's name for the newest version's sound `wanted`, or `name`, if only its name plays it.
 fn among_files(client: i32, wanted: i32, name: String) -> str? {
-    for (protocol, id, newest, filed) in BY_NAME {
-        if protocol == client and (id == wanted or name == newest) { return some(filed) }
+    // They are in the order of their protocols, and the biomes of a data pack ask for hundreds.
+    var at = 0usize
+    var end = BY_NAME.len()
+    while at < end {
+        let mid = (at + end) / 2usize
+        if BY_NAME[mid].0 < client { at = mid + 1usize } else { end = mid }
+    }
+    while at < BY_NAME.len() and BY_NAME[at].0 == client {
+        let (_, id, newest, filed) = BY_NAME[at]
+        if id == wanted or name == newest { return some(filed) }
+        at += 1usize
     }
     return none
 }

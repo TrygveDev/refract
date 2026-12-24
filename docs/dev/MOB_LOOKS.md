@@ -1,12 +1,12 @@
 # Newer mobs as themselves
 
-A game that lacks a mob gets another one in its place, its *stand-in*: a copper golem is a bat, a vex or an iron golem, depending on the version. With Refract's pack a player on 1.19.4 or
+A game that lacks a mob gets another one in its place, its *stand-in*: a copper golem is a bat, a vex or an iron golem, depending on the version. With Refract's pack a player on 1.9 or
 newer sees the real mob instead: its shape, its picture, the way it turns and walks. This page says how, and how to add one.
 
 - [What is where](#what-is-where)
 - [What a mob looks like](#what-a-mob-looks-like): made on the server, the same for everything that shows it
 - [How it is shown](#how-it-is-shown): with item displays, from 1.19.4
-- [Showing it with something else](#showing-it-with-something-else)
+- [On armor stands](#on-armor-stands): from 1.9 to 1.19.3
 - [Adding a mob](#adding-a-mob)
 - [What differs from the real mob](#what-differs-from-the-real-mob)
 - [What it costs](#what-it-costs)
@@ -24,6 +24,7 @@ What a mob looks like and how that is shown are kept apart. The first half knows
 | | `engine/textures/looks.calx` | `Pack.mobs`: which mobs a client's pack has, and the numbers of their models |
 | Showing | `engine/likeness.calx` | Follows the mobs a client is told of, hides the stand-ins and shows displays |
 | | `engine/likeness_gear.calx` | What a mob wears that is drawn over it: which of it the pack has |
+| | `engine/puppets.calx` | Shows the parts on the heads of armor stands, for the games without displays |
 | | `plugin/wakes.calx` | Has the engine go on when no packet comes |
 | | `plugin/sheets.calx` | Reads the sheets from the server's disk when the first player needs them |
 | | `engine/alike.calx` | Has only the first of many packets that are alike go through all steps |
@@ -158,11 +159,15 @@ Everything else stays with the stand-in, which is there but not seen: hits, clic
 go by what an entity is: 1.20.1 has a display's data under other numbers, and the step to 1.21.11 leaves out all but the first entries of what it didn't see come. So a packet with a kind of 0, which does go through the steps, needs a spawn that
 did too. The display with the block a sulfur cube has inside is the only one so far. And whatever can differ between two mobs of one look has to be one of those places: a ghast in a harness is smaller than one without. `every_step_takes_what_is_sent` in `likeness_test.calx` sends all of it both ways and compares.
 
+**From 1.21.5 to 1.21.8** `entity_look` tells a display to stay where it is at that moment, also on its way to where it was told to be (`ClientPacketListener.handleMoveEntity`). A mob that turned while it walked fell behind its stand-in, seen as a
+happy ghast up to two blocks away from who rode it. So the carrier is told where it looks with a step of nothing, `entity_move_look`, which leaves it on its way.
+
 The **name** of a mob would hang on the stand-in at its height, and an invisible mob shows none. So it is a text display over the real mob's head. One that only shows to who aims at the mob is seen from four blocks here.
 
 **The stand-in is seen instead**
 - while the mob rides something or is ridden into place by it, because a carrier can't sit there too,
-- by who steers it, the first of its riders: their game moves the mob before the server knows, and its parts would come behind,
+- by who steers it, the first of its riders: their game moves the mob before the server knows, and its parts would come behind. A nautilus and a happy ghast are seen by them too, because the server moves these for a client that has
+  another mob in their place (`mounts.STEERED`),
 - when there are more mobs near the player than `newer_mobs` in the settings (32 if not changed). The nearest get their looks, looked for twice in a second. Together they have eight displays for each at most, so of 32 bogged, which have
   twelve, 21 are shown (`Likeness.takes`). A display of a mob that moves by the clock counts as two, because it is told anew all the time: of happy ghasts it is 12,
 - for a player who hasn't taken the pack, and until the pack is loaded,
@@ -170,19 +175,43 @@ The **name** of a mob would hang on the stand-in at its height, and an invisible
 
 The entity IDs are from -1,342,177,280 up, which no server gives out. A mob has `2 + bones` of them: the carrier, the name, and a number for each bone of each layer, also for one without boxes. So a bone's ID says which it is.
 
-## Showing it with something else
+## On armor stands
 
-Games before 1.19.4 have no displays. An armor stand can hold an item on its head and turn it, so the same looks can be shown there. What such a second way of showing can take as it is:
+Games before 1.19.4 have no displays. There each part is an item on the head of an armor stand that nobody sees. `likeness.calx` follows the mobs as it does for displays, with the same sheets, walks and choice of the nearest, and
+`puppets.calx` tells the stands.
 
-- `Pack.mobs`, once `dressMobs` in `mobs.js` makes the mobs for these packs too (`DISPLAYS` is the first protocol that gets them). On 1.9 to 1.13.2 an item's look goes by how worn it is and not by a number, as for the
-  displays over blocks (`tools/textures/worn.js`).
-- The sheets (`read_sheet`), and what `Likenesses.poses` makes of them: place and turn of each bone for how the mob stands now.
-- How a mob walks, turns and falls: `stride`, `face_ahead`, `legs` and `said` in `likeness.calx` know nothing of displays.
-- Which mob is shown and when: `choose` and `settle`.
+**The model** (`bones.worn`) has its joint where a stand's head turns, 1.4385 blocks above its feet, or 0.72575 on a small one. A game makes what a head wears smaller, so the model's `head` transform makes it as much larger. It can be four
+times as large at most, so a mob with a part that would have to be larger can't be shown (`LARGE` in `mobs.js`: the happy ghast).
 
-What is different there: `show`, `pose`, `face` and `carry`. An armor stand's head turns around three angles (`Rotations`, in degrees, in the same order x, then y, then z), its place is that of its feet, and the item sits above its neck, larger than in a
-display by the model's `head` transform. It can't ride with others on one carrier without being put where the seats are, so each part gets steps of its own, which costs a packet for each bone and step. Fewer bones pay off there: name only those that have to
-move. `engine/steps/s761_762` does all of this for block displays already.
+| Games | What is different in their packs |
+|---|---|
+| 1.9 to 1.13.2 | An item's look goes by how worn it is (`tools/textures/worn.js`), and each part has a second model in red, as nothing there takes a color. Pictures have to be square, so they are filled up with nothing |
+| 1.9 to 1.14.4 | What a stand wears is drawn from behind too. So a flat box has one side only (`from_behind`), or the two show in stripes |
+| 1.9 to 1.16.1 | What a stand wears is as bright as the place it looks from, which is its feet if it has no size |
+| 1.16.2 to 1.19.3 | It is as bright as the brightest place the stand would reach if it had a size |
+
+**A way and a turn aren't told alike.** The game takes three ticks for a stand's new place and way, and turns its head at once. So all parts of a mob get their places together, for three ticks later, and each part's turn goes out when it is
+due, for how the client has the mob in that moment (`Easing`). A stand always gets its way with its place: a move without one stops a turn that isn't done.
+
+**Time.** While a mob moves, its stands are told something in every tick, and a packet doesn't come in every tick. So the engine asks for a turn a tick later (`Output.wakes_each`), and stops as soon as all of a player's mobs are at rest.
+
+**Hitting and clicking.** The mob's own box is that of its stand-in, which is there and not seen. A stand without a size lets the crosshair and arrows through, so a part is on one of those wherever it can be (`is_thin`):
+
+- A game draws a stand only while it sees the half block around its feet. So a model that begins far above its stand's feet is on one with a size.
+- Up to 1.16.1 a stand without a size is as bright as its feet are. Those have to be above the ground, or the part is black. So arms and legs on the mob's left, and low heads, keep a size there.
+- A click on a stand with a size goes to the mob (`Likeness.clicked`). But the game takes it for done, and doesn't draw a bow or eat. For who holds the button it clicks again after four ticks, and by that the engine knows: the stand has no size for two seconds
+  (`Puppet.gives_way`), and the bow is drawn after about half a second. Up to 1.16.1 that one part, mostly a leg, is black meanwhile, since its stand's feet are in the ground.
+
+**Falling over.** A dead mob lies on its left side, and half of its stands would be below the ground, where it is dark. From 1.16.2 on they have no size then, and before they get one (`Strings.size`). The mob lies a little higher if that isn't enough (`Puppet.sunk`).
+
+**What shines** is on a stand that burns, which is full light. Without a size it has no flames. It is one part in a hundred larger than what it lies on: 1.16.5 draws what is farther away first, and would show either of two in one place.
+
+**A mob that glows**: the outline is the stand-in's. From 1.15 on a game draws none around a stand without a size, and around one with a size it draws the stand's own sticks and plate.
+
+**How many.** A player sees half as many mobs as `newer_mobs` says, so 16 if it isn't changed, on 128 stands at most. The stands of newer blocks (up to 1.13.2) count with them: 512 of both for a player. The nearest come first. One that is shown keeps its
+stands until another is three blocks nearer (`STAYS`), so that nothing changes back and forth at the edge.
+
+**When the pack goes**, because another plugin sends one of its own, each mob is its stand-in again, and itself once the player has both packs in one.
 
 ## Adding a mob
 
@@ -192,7 +221,8 @@ move. `engine/steps/s761_762` does all of this for block displays already.
 3. Add the type to `TYPES` there: what of its data says which look it has, by its name in minecraft-data, whether it can be a baby, and what it is `like` if it does more than walk.
 4. What it wears goes into `GEAR`, if its stand-in doesn't draw that by itself. Add its looks to `LOOKS` there: the type, for which values of that, the first protocol that has it, its shadow and its layers. If its renderer has a `scale` of its own, the shape needs `scale` and `lower`.
 5. `node tools/textures/build.js`. If `shapes.calx` doesn't know a call the class makes, it says which.
-6. Look at it beside the real one in Mojang's own game: `tests/harness/scenes/mobs-as-themselves.json`, `newer-mobs.json`, `mobs-that-hover.json`, `cold-and-warm-animals.json`, `sulfur-cubes.json` and `what-mobs-wear.json` ([REAL_CLIENTS](REAL_CLIENTS.md)).
+6. Look at it beside the real one in Mojang's own game: `tests/harness/scenes/mobs-as-themselves.json`, `newer-mobs.json`, `mobs-that-hover.json`, `cold-and-warm-animals.json`, `sulfur-cubes.json` and `what-mobs-wear.json`, and on armor stands
+   with `mobs-on-armor-stands.json` and `mobs-on-armor-stands-touched.json` ([REAL_CLIENTS](REAL_CLIENTS.md)).
 
 A mob Mojang changes in a later version comes out right by itself, as long as its class and parts keep their names.
 
@@ -206,6 +236,7 @@ A mob Mojang changes in a later version comes out right by itself, as long as it
   place. And it can't be another entity that does hide, because the player couldn't row that. Another picture for the oak boat in the pack would change every oak boat.
 - **Who is a spectator sees the stand-in** as a ghost inside the real mob, as invisible mobs look to spectators.
 - **A name stays when the player hides the screen's displays** with F1. A server isn't told of that key.
+- **On armor stands** (1.9 to 1.19.3) a mob has no shadow on the ground, and a cube gets no higher or wider.
 
 ## What it costs
 
@@ -230,3 +261,23 @@ Mobs of more parts, or that never hold still, for the looks alone:
 | 32 zombie nautiluses in iron armor | 32 | 0.041 ms | not measured | not measured, 0.005 ms on 1.21.4 |
 
 The aim is less than 0.1 ms for the looks. That is why 32 is the most anyone sees unless the owner sets [`newer_mobs`](../../plugin/README.md#settings) higher, and the nearest come first.
+
+On armor stands, where a player gets half as many as the setting says, with the same 32 golems around and 10 players (run 51617804446, two rounds of 20 seconds each):
+
+| Game | Refract's work in a tick for each player | Of that for the looks of 16 golems | Of 32 (`newer_mobs = 64`) | Packets a second for each player, with 16 |
+|---|---|---|---|---|
+| 1.12.2 | 0.16 ms | 0.086 ms | 0.130 ms | 1200 instead of 230 |
+| 1.16.5 | 0.15 ms | 0.081 ms | 0.132 ms | 1060 instead of 210 |
+| 1.19.3 | 0.15 ms | 0.091 ms | 0.133 ms | 1100 instead of 190 |
+
+So 16 is below the aim, and 32 isn't. The frames say the same. Mojang's own games on GitHub's machines, which have no graphics card, with golems that turn in sight of the player (`tests/harness/scenes/mobs-on-armor-stands-cost.json`), in frames a second. In
+brackets those with the stand-ins:
+
+| Game | 0 | 8 | 16 | 32 |
+|---|---|---|---|---|
+| 1.9.4 | 36 (41) | 31 (42) | 27 (41) | 23 (39) |
+| 1.12.2 | 56 (67) | 48 (63) | 42 (63) | 35 (57) |
+| 1.16.5 | not measured | 41 (44) | 39 (43) | 33 (42) |
+| 1.19.3 | 16 (16) | 15 (17) | 13 (16) | 13 (16) |
+
+So 16 is what a player gets unless the owner says otherwise.
