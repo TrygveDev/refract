@@ -12,9 +12,17 @@ import { gameVersionOf, PROTOCOLS } from './versions.js'
 
 const FACTS = 'tools/textures/facts/all.mjs'
 
+/** When each file was written that `maker` makes. */
+function written (root, maker) {
+  const files = execFileSync('git', ['-c', 'core.quotepath=off', 'ls-files', '--cached', '--others', '--exclude-standard'], { cwd: root, encoding: 'utf8', maxBuffer: 1 << 28 }).split('\n')
+  return new Map(files.filter(file => file && makes(maker, file) && fs.existsSync(path.join(root, file))).map(file => [file, fs.statSync(path.join(root, file)).mtimeMs]))
+}
+
 /** Runs a maker, and says whether it could. */
-async function make ({ by, args = [], measured, long, facts }, { root, exe, env, xlate }) {
+async function make (maker, { root, exe, env, xlate }) {
+  const { by, args = [], measured, long, facts } = maker
   const began = Date.now()
+  const before = written(root, maker)
   const given = [...measured ? [xlate] : [], ...args]
   if (facts) {
     const asked = startProcess(process.execPath, [FACTS, ...facts === 'newest' ? [gameVersionOf(PROTOCOLS.at(-1))] : []], { cwd: root, env: process.env })
@@ -31,7 +39,11 @@ async function make ({ by, args = [], measured, long, facts }, { root, exe, env,
   turn?.giveBack()
   console.log(`${code === 0 ? 'made again by' : 'FAILED'} ${by} in ${Math.round((Date.now() - began) / 1000)} s`)
   if (code !== 0) console.log(one.lines.slice(-20).join('\n'))
-  return code === 0
+  if (code !== 0) return false
+  // Each writes its files even when they come out as they were. One that has written none did something else, or nothing, and doesn't say so.
+  const wrote = [...written(root, maker)].some(([file, when]) => before.get(file) !== when)
+  if (!wrote) console.log(`FAILED ${by}: it ended as if all were well, and wrote none of the files it makes`)
+  return wrote
 }
 
 /** Runs `makers`, as `stale` or `named` of lib/made.js give them, and gives the names of those that couldn't, or that wait for one that couldn't. Those that read nothing another one makes run side by side. */
