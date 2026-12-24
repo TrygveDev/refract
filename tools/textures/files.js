@@ -8,6 +8,8 @@
 export const text = json => ({ kind: 0, json })
 export const copy = file => ({ kind: 1, file })
 export const tint = (file, color) => ({ kind: 2, file, color })
+/** The picture `file`, whose dots that show let all but `alpha` of 255 through. */
+export const faint = (file, alpha) => ({ kind: 3, file, alpha })
 /** `file` with each [from, length, replacement] of `edits` done to its text, in order. */
 export const edit = (file, edits) => edits.length ? { kind: 4, file, edits } : copy(file)
 
@@ -29,6 +31,12 @@ export const turnedBy = (file, how, x, y, grow, without, more = []) => ({ kind: 
  * `part`. Or `sheet` for where all bones are joined, without a picture. One change makes all models of a shape, a line each.
  */
 export const mobPart = (files, how, part) => ({ kind: part === 'sheet' ? 8 : 7, files, how, part })
+
+/**
+ * A square picture `side` dots wide with pieces of others on it, and nothing in between. `parts` are [[file, pieces]], and a piece is where it is in
+ * the picture, how large, and where it goes: [x, y, width, height, x, y].
+ */
+export const sheet = (side, parts) => ({ kind: 9, file: parts[0][0], more: parts.slice(1).map(p => p[0]), side, pieces: parts.map(p => p[1]) })
 
 // In the order the engine has them.
 const SIDES = ['down', 'up', 'north', 'south', 'west', 'east']
@@ -64,6 +72,14 @@ export const SINCE = {
   // leaves its pictures to Java, which makes gray ones too bright and such a color black.
   plainPictures: 393
 }
+
+// The picture of an armor stand up to 26.4, and how much of 255 its dots have in the pack: the least that is more than a tenth, and some. From 1.15 on a
+// game draws all that has more than one of 255, of a stand that can be seen too (`RenderType.entityCutoutNoCull`, 1.15.2 and 1.16.5 jars).
+const GHOST = 'assets/minecraft/textures/entity/armorstand/wood.png'
+const ghostly = protocol => protocol >= 573 ? 5 : 28
+
+/** The first protocol (1.17) that goes by the picture alone and draws the ghost of a stand wherever it draws one that can be seen (`rendertype_entity_translucent.fsh`). */
+export const GHOSTS = 755
 
 const misread = png => png[25] === 0 || png[25] === 4 || (png[25] === 2 && png.includes('tRNS'))
 
@@ -363,6 +379,14 @@ export class Files {
   /** No clouds: a picture of Minecraft's own with nothing in it in the place of theirs. */
   clearSky () {
     this.files.set('assets/minecraft/textures/environment/clouds.png', this.readable('textures/block/redstone_dust_overlay.png'))
+  }
+
+  /**
+   * An armor stand that nobody can see is no ghost to a spectator. What a game draws of one has 0.15 of its picture's strength then. From 1.15 on it leaves out what has
+   * less than one of 255, and anything more hides the coat behind it, as if it were solid. Up to 1.14.4 it draws next to nothing, and hides nothing. A stand that can be seen is drawn without letting anything through. The picture is the newest one: Mojang painted it anew in 1.14.
+   */
+  clearGhosts () {
+    this.files.set(GHOST, faint('textures/entity/armorstand/armorstand.png', ghostly(this.protocol)))
   }
 
   /** A picture that code draws with, such as a chest's. */

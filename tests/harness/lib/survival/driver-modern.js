@@ -10,6 +10,7 @@ import { loadVersion } from '../versions.js'
 import { predictClick } from './clicks.js'
 import { hashed } from './checksum.js'
 import { inventoryIndexToWindow } from './driver-mineflayer.js'
+import { hold } from './held-button.js'
 import { isEmpty, tellable } from './items.js'
 import { OwnScreen, Screens, dragClicks, predictDrag, predictIn } from './menu.js'
 import { BlockPredictions } from './predictions.js'
@@ -276,6 +277,14 @@ export class ModernDriver {
     }
     this.predictions.predict(pos, 0, this.serial)
   }
+
+  /** The left button held at a block (held-button.js). */
+  async hold (pos, options) { return hold(this, pos, options) }
+
+  hit (pos, face) { this.action(digStatus(this.protocol).start, pos, face, ++this.serial); return this.serial }
+  finish (pos, face) { this.action(digStatus(this.protocol).stop, pos, face, ++this.serial); return this.serial }
+  giveUp (pos, face) { this.action(digStatus(this.protocol).abort, pos, face) }
+  remove (pos, sequence) { this.predictions.predict(pos, 0, sequence) }
 
   async punch (pos, face) {
     const status = digStatus(this.protocol)

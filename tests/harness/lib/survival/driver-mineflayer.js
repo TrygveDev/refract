@@ -12,6 +12,7 @@ import { predictClick } from './clicks.js'
 import { blockNames } from './compare.js'
 import { OwnScreen, Screens, craftsItself, dragClicks, localResult, predictDrag, predictIn } from './menu.js'
 import { hashed } from './checksum.js'
+import { hold } from './held-button.js'
 import { isEmpty, tellable } from './items.js'
 import { total } from './player.js'
 import { BlockPredictions } from './predictions.js'
@@ -53,6 +54,21 @@ function remembersMove (client) {
   const write = client.write
   client.write = function (name, params) {
     if (/^(?:position|position_look|look)$/.test(name)) client.lastMove = { ...client.lastMove, ...params }
+    return write.call(this, name, params)
+  }
+}
+
+/**
+ * While the caller moves the player (`inAir`), mineflayer says nothing of its own about where they are but the answer to a teleport.
+ * With its physics off it still says each new place once more, and a game says where it is once a tick.
+ */
+export function callerMoves (client) {
+  const write = client.write
+  let answers = false
+  client.moveAsCaller = params => write.call(client, 'position_look', params)
+  client.write = function (name, params) {
+    if (client.callerMoves && !answers && /^(?:position|position_look|look|flying)$/.test(name)) return
+    answers = name === 'teleport_confirm'
     return write.call(this, name, params)
   }
 }
@@ -112,6 +128,8 @@ export class MineflayerDriver {
     // How often it was not the window onto the world that did, and the client's height the last time.
     this.placed = 0
     this.putAt = null
+    /** Whether the server has put the player somewhere and mineflayer, which waits for its next tick with that, hasn't answered yet. */
+    this.unanswered = false
     this.ended = null
   }
 
@@ -146,6 +164,7 @@ export class MineflayerDriver {
     if (protocol >= 768) onePerTick(client)
     remembersMove(client)
     if (protocol === 768) confirmsLast(client)
+    callerMoves(client)
     if (protocol <= 754) quietTransactions(client)
     const emit = client.emit
     if (protocol >= 759) {
@@ -173,6 +192,7 @@ export class MineflayerDriver {
     client.on('error', e => this.log(`client error: ${e.message}`))
     bot.on('error', e => { if (!/ECONN|EPIPE/.test(e.message)) report.handlerErrors.push({ event: 'bot error', error: e.message }) })
     bot.on('kicked', reason => { this.ended = `kicked: ${typeof reason === 'string' ? reason : JSON.stringify(reason)}` })
+    bot.on('forcedMove', () => { this.unanswered = false })
     bot.on('end', reason => { this.ended ??= `connection ended: ${reason}` })
     client.on('packet', (data, meta) => this.observe(meta.name, data))
     let timer
@@ -192,6 +212,7 @@ export class MineflayerDriver {
     this.book.observe(name, data)
     if (name === 'open_book' || (name === 'custom_payload' && /^(?:MC\|BOpen|minecraft:book_open)$/.test(data.channel))) this.read.push(this.slots()[36 + this.held()])
     if (name === 'position') {
+      this.unanswered = true
       this.moved++
       const by = windowMoves(this.protocol, data)
       this.lift += by
@@ -256,11 +277,12 @@ export class MineflayerDriver {
     await sleep(100)
   }
 
-  /** How long the game would dig at the block from now on, in milliseconds: 0 if it breaks at one click. */
+  /** How long the game would dig at the block from now on, in milliseconds: 0 if it breaks at one click, and forever without any speed. */
   digMs (pos) {
     const { bot } = this
     const block = bot.blockAt(this.toClient(pos))
     const [ms, speed] = [bot.digTime(block), this.breakSpeed()]
+    if (speed === 0 || !this.hasted()) return Infinity
     if (ms > 0 || speed >= 1 || !block.hardness) return ms / speed
     return pastOneClick(speed, () => {
       const { effects } = bot.entity
@@ -274,6 +296,13 @@ export class MineflayerDriver {
   breakSpeed () {
     const own = Object.entries(this.bot.entity.attributes ?? {}).find(([name]) => name.endsWith('block_break_speed'))
     return own ? total(own[1]) : 1
+  }
+
+  /** Whether haste and conduit power leave the player any speed. mineflayer leaves levels below 0 out. */
+  hasted () {
+    const { effects } = this.bot.entity
+    const level = name => (effects[this.bot.registry.effectsByName[name]?.id]?.amplifier ?? -1) + 1
+    return 1 + 0.2 * Math.max(level('Haste'), this.protocol >= 393 ? level('ConduitPower') : -Infinity) > 0
   }
 
   sequence () { return this.bot._nextSequence() }
@@ -294,11 +323,9 @@ export class MineflayerDriver {
    * progress tick by tick, so an effect that comes during the dig counts from then on.
    */
   async dig (pos, { face = 1, ms }) {
-    const at = this.toClient(pos)
     await this.lookAt(pos)
-    let sequence = this.sequence()
-    this.action(0, at, face, sequence)
-    this.bot.swingArm()
+    let sequence = this.hit(pos, face)
+    this.wave()
     if (ms > 0) {
       const first = this.digMs(pos)
       let last = Date.now()
@@ -311,9 +338,31 @@ export class MineflayerDriver {
         this.alive()
         this.bot.swingArm()
       }
-      sequence = this.sequence()
-      this.action(2, at, face, sequence)
+      sequence = this.finish(pos, face)
     }
+    this.remove(pos, sequence)
+  }
+
+  /** The left button held at a block (held-button.js). */
+  async hold (pos, options) {
+    await this.lookAt(pos)
+    return hold(this, pos, options)
+  }
+
+  hit (pos, face) { return this.told(0, pos, face) }
+  finish (pos, face) { return this.told(2, pos, face) }
+  giveUp (pos, face) { this.action(1, this.toClient(pos), face) }
+  wave () { this.bot.swingArm() }
+
+  told (status, pos, face) {
+    const sequence = this.sequence()
+    this.action(status, this.toClient(pos), face, sequence)
+    return sequence
+  }
+
+  /** The game takes a block away by itself. */
+  remove (pos, sequence) {
+    const at = this.toClient(pos)
     if (this.predictions) this.predictions.predict(at, 0, sequence)
     else this.bot._updateBlockState(at, 0)
   }
@@ -551,13 +600,14 @@ export class MineflayerDriver {
   inAir (on) {
     this.bot.entity.velocity.set(0, 0, 0)
     this.bot.physicsEnabled = !on
+    this.wire.callerMoves = on
   }
 
   /** One tick's move to `p`, looking as it says in degrees. */
   soar (p, onGround = false) {
     const y = p.y + this.lift
     this.bot.entity.position.set(p.x, y, p.z)
-    this.wire.write('position_look', { x: p.x, y, z: p.z, yaw: p.yaw, pitch: p.pitch, onGround, flags: { onGround, hasHorizontalCollision: false } })
+    this.wire.moveAsCaller({ x: p.x, y, z: p.z, yaw: p.yaw, pitch: p.pitch, onGround, flags: { onGround, hasHorizontalCollision: false } })
   }
 
   /** Walks over land for `ms`, jumping at what is in the way and turning where that doesn't help. */

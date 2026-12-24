@@ -62,6 +62,8 @@ pub enum Effect {
     Release
     /// From here on the client has the blocks of Refract's pack, or no longer (`Ctx.dressed`).
     Dressed(bool)
+    /// It shows the windows it lacks as Refract's pack has them, or no longer (`Ctx.pictured`).
+    Pictured(bool)
     Sounding(bool)
     /// Close the connection, with a reason.
     Close(String)
@@ -191,6 +193,9 @@ pub interface Instance {
     /// translates to its own older side, but a text is written once, for the client that reads
     /// it (`words.component`).
     fn serve(mut self, client: i32)
+
+    /// Tells the step whether the client shows the windows it lacks as pictures of Refract's pack (`types.pictures`).
+    fn picture(mut self, on: bool)
 }
 
 /// Makes a step's `Instance` for a new connection.
@@ -247,6 +252,11 @@ impl Session {
         for i in 0usize..self.instances.len() {
             self.instances[i].serve(client)
         }
+    }
+
+    /// Tells every step whether the client shows windows as pictures. Until this is called it doesn't.
+    pub fn picture(mut self, on: bool) {
+        for i in 0usize..self.instances.len() { self.instances[i].picture(on) }
     }
 
     /// How many nodes the chain has.
@@ -347,6 +357,8 @@ impl Instance for Echo {
     }
 
     fn serve(mut self, client: i32) {}
+
+    fn picture(mut self, on: bool) {}
 }
 
 fn test_call() -> Call {

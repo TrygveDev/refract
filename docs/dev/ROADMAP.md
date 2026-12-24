@@ -26,15 +26,11 @@ Take an entry out in the pull request that fixes it, and add what you find. What
   themselves, 1.12.2 664 of 863, 1.13.2 605 of 713, 1.14.4 530 of 635, 1.16.5 461 of 548, 1.18.2 355 of 413 and 1.21.1 229 of 251. They are there for the nearest blocks up to 32 blocks away,
   1,024 at most and 512 stands. Farther off, or in a city of newer stairs, a player sees the stand-ins. *Seen* in Mojang's own game. What still goes
   as something else is what the game draws by code (copper chests, golem statues) and what is smaller than its stand-in: chains, candles, hanging signs on 1.19.2 and older, bells, lecterns.
-- **A side of a newer block that shows only after a change is turned the wrong way for a picture or two**, up to 1.13.2: the edge of a copper door that opens, the side of a bookshelf that is filled. It gets an armor stand of its own, and
-  a new one faces south until its game's next tick. What was there before keeps its stand and changes in one picture. *Seen* in Mojang's own 1.9.4, 1.12.2 and 1.13.2 (run 51567758647). A model that is right for a stand facing south would end it.
-  Start: `onHead` in `tools/textures/coats.js`, `NORTH` in `engine/steps/s777_778/coats.calx`.
-- **Who looks up at a wall of newer blocks sees a strip of stand-ins at the lower edge of the picture**, up to 1.19.3. The game draws an armor stand like ours only while the lower half of its place is in the picture.
-  *Seen* in Mojang's own 1.12.2 and 1.16.5 (run 51566566364). Up to 1.15.2 the stand can be half a block higher. From 1.16 on it can't: it would be as bright as the place above. Start: `FEET` in `engine/steps/s777_778/coats.calx` and `tools/textures/coats.js`.
-- **A spectator up to 1.19.3 sees stand-ins where armor stands show the newer block**, because a spectator sees what is invisible as a ghost. *Seen* in the same run. Start: `plays` in `engine/steps/s777_778/coats.calx`.
+- **Who looks up at a wall of newer blocks sees a strip of stand-ins at the lower edge of the picture** on 1.16 to 1.19.3, and up to 1.19.3 who looks up at a ceiling of them, at the edges. The game draws an armor stand like ours only while the lower half of its place is in
+  the picture, and there it can't be higher, or it would have the light of another place ([why](LEGACY_TEXTURES.md#displays-over-a-stand-in)). *Seen* in Mojang's own games (run 51573282376). Start: `feet` in `engine/steps/s777_778/coats.calx`.
+- **A spectator on 1.17 to 1.19.3 sees stand-ins where armor stands show the newer block**, because a spectator sees what is invisible as a ghost, and a ghost hides the block behind it. Up to 1.16.5 the pack hides the ghosts.
+  *Seen* in the same run. An item frame nobody can see has no ghost. Start: `GHOSTS` in `engine/steps/s777_778/coats.calx`.
 - **On 1.14 to 1.16.5 a shelf mushroom is a brown mushroom.** It takes eight states, and fewer are left there of any kind it could go on ([why](LEGACY_TEXTURES.md#which-look-goes-where)). *Measured.*
-- **The middle one of three pieces of string from north to south can be a newer block for one round trip** as the player puts it down, on 1.13 to 1.16.5 and 1.19 to 1.21.3. The game makes that state by itself, it looks like string tied to
-  nothing, and so it is lent: on 1.20.1 to a resin clump. The server's answer puts it right. *Read in the tables.* Keeping it would cost one state (`TripWireBlock` in `tools/textures/carriers.js`).
 - **Two changes within a twentieth of a second can leave a string slack on the player's screen**, up to 1.18.2. What the plugin reads of the blocks around a placed one (`Ctx.ask_around`) goes out a tick later, behind
   what the server has said since. *Seen* once with a bot on 1.13.2 that put down three pieces within 0.1 s. A held button takes 0.2 s for each. Start: `answer` in `plugin/blocks.calx`, the channel `AROUND`.
 - **In survival a middle click on a newer block takes nothing in hand** on 1.21.3 and older, even if the player has that block. The game looks for the
@@ -76,13 +72,16 @@ packets. What is left:
 
 - **Digs of a stand-in take as long as the real block's**, since the client gets the server's speed for them
   (`engine/dig_speed.calx`). What is left of blocks that go too early or too slowly:
-  - A block the client breaks with one click and the server doesn't: a lantern, a candle or an amethyst cluster as a plant or a
-    torch. One click is enough, where 26.4.1 wants the button held, and the server is through on its own time. *Measured* with bots (`one-click`).
-    Until then a block that takes it more than 1.5 seconds is in sight again, and a player who holds the button digs it as on 26.4.1 (*seen* in Mojang's own
-    1.8.9, 1.12.2, 1.16.5, 1.19.2, 1.20.4 and 1.21.1, scene `button-held.json`). What
-    goes as something without any hardness, such as a lantern as a torch, flickers. To want the button held, the engine would have to
-    tell one click from a held button, which clicks again every six ticks once the block is back.
-    No speed helps against a hardness of 0, only another stand-in, which is why infested stone is plain stone from 1.13 to 1.16.5.
+  - A block that goes as something without any hardness, such as amethyst as a flower, stays until the button has been down as long as on 26.4.1. The client has no digging
+    speed at all meanwhile, and Refract draws the cracks (*seen* in Mojang's own 1.8.9, 1.12.2, 1.13.2, 1.14.4 and 1.16.5, scene `one-click.json`, also with 300 ms there and back;
+    *measured* with bots, `one-click`). What is left of it:
+    - The first click still takes it away for as long as a word to the server and back needs. The game does that before anybody hears of the click.
+    - What the server needs ten ticks or less for goes with the click: a candle, dripleaf, and amethyst with an iron pickaxe. To show it again would take about as long.
+    - In the air or under water a player digs five times slower, which only the server knows. The cracks are through too soon there, and stand still until the block goes.
+    - The arm swings once in 11 ticks instead of 6 during such a dig, up to 1.20.4. The game works both out of the same number.
+    - Any speed above 0 is too much for a hardness of 0, so another stand-in is the only other way. That is why infested stone is plain stone from 1.13 to 1.16.5.
+  - A stand-in that is only softer than the block is in sight again after 1.5 seconds, and a player who holds the button digs it as on 26.4.1 (*seen* in Mojang's own
+    1.8.9, 1.12.2, 1.16.5, 1.19.2, 1.20.4 and 1.21.1, scene `button-held.json`).
   - A block that takes the client four ticks or less by itself can be gone before the help is there. It comes back once. With the texture
     pack that is, on 1.19 to 1.19.4, what goes as a chorus flower or as cherry leaves: cherry and pale oak planks, pale oak wood, copper grates and
     trial spawners. `cost` in `tools/textures/match.js` could prefer a carrier that is slower than the block over one that is faster.
@@ -120,6 +119,20 @@ packets. What is left:
 
 ### Containers and crafting
 
+- **Windows that still open as another one with the pack**, of the 24 kinds in [WINDOWS](../WINDOWS.md). The picture of a window is an item that lies in a slot the window has no use for
+  ([how](LEGACY_TEXTURES.md#windows)), so one that uses all of its slots can't have a picture. *Read in the games' own code and files*, and the pictures *seen in Mojang's own game*.
+  - The jukebox, up to 26.3, is a chest, and looks like one in 26.4 too. Only the line "Playing Next" below a disc is missing. It would take a line more on a stack that the player may move.
+  - The blast furnace and the smoker, up to 1.13.2, are a furnace with their own title. There is nothing left to see: 26.4.1 draws all three with the same pixels, flames and arrow too. They only count as another window.
+  - The lectern, up to 1.13.2, is the book itself with a page of buttons. That says more than a picture would.
+  - The shulker box, up to 1.10.2, is a chest with its own title. In 26.4.1 it is the picture of a chest too, with the player's own slots one pixel higher.
+  - The llama, up to 1.10.2, is a donkey with gray panes. The game draws the donkey into the window by itself, so a picture could only cover what is around it.
+  - On 1.8 none of them can have a picture: its item models can't go by a number. That leaves 11 of 24 there.
+- **What the pictures of windows lack**: the bar of the stonecutter and the loom can't be dragged and takes no wheel up to 1.13.2, since a game tells nobody of either in a chest. The armor stand of the smithing table, the nautilus and
+  the map on the cartography table's sheet are drawn by the newer game, not by a picture.
+- **The inventory key on a nautilus** opens the player's own inventory from 1.12 to 1.21.10, and in a boat with a chest up to 1.18.2. The game says nothing to the server then, unless the player sits on a horse. An invisible horse under
+  the player would do it, but it is higher than a nautilus and brings the hearts of a horse and a bar for jumping. *Read in code.*
+- **A dialog's text is typed in the chat** up to 1.21.5, because the book it is shown as has no line to type in. The window of an anvil has one, for a name of 30 to 50 letters. Nobody has tried it. A dialog while the
+  player joins, before they are in the world, isn't shown: a game that old can show nothing there but a question about a pack. Start: `engine/steps/s770_771/dialogs.calx`.
 - **Some clicks with a bundle are answered with the whole window** from 1.17 to 1.20.4: one that finds no room though the bundle has fewer than 64 items, and one on a stand-in that fills a slot with another number of items.
   The game may think of another number than the server, and then something else fits. On a slow connection the player sees an older picture for a moment. *Read in the code* (`engine/steps/s765_766/bundles.calx`).
 

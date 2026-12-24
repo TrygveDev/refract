@@ -19,14 +19,30 @@ A client opens those as themselves, but for these:
 | Stonecutter, loom | before 1.14 | A chest of six rows: what goes in at the left of the first row, the result at its right end, and the choices from the second row down. A click on a choice picks it |
 | Lectern | before 1.14 | The book, to read. One page more at its end says which page others see, turns the lectern to any other, and takes the book out |
 | Grindstone, cartography table | before 1.14 | An anvil |
-| Blast furnace, smoker | before 1.14 | A furnace |
+| Blast furnace, smoker | before 1.14 | A furnace with their own title, which is how 26.4.1 draws them too |
 | Crafter | before 1.20.3 | A crafting table that shows what the crafter would make, which nobody can take out. A click on an empty slot switches it off and on, with a gray pane in one that is off. Up to 1.13.2 the title says Crafting, as the game writes that itself |
-| Shulker box | before 1.11 | A chest |
+| Shulker box | before 1.11 | A chest with its own title, which is how 26.4.1 draws it too |
 | Llama | before 1.11 | A donkey's window, with gray panes where the llama has no slot |
 | Nautilus | before 1.21.11 | A hopper: saddle, armor, three gray panes. The player opens it with the sneak key held, because their client shows a squid. From the saddle the inventory key opens it up to 1.11.2 |
 
+A player who said yes to [the resource pack](../plugin/README.md#newer-textures) has seven of them as they are:
+
+| Window | Versions with the pack | What is still another than on 26.4.1 |
+|---|---|---|
+| Crafter | 1.9 to 1.20.2 | Nothing |
+| Smithing table | 1.9 to 1.19.3 | No armor stand wears what is made |
+| Stonecutter | 1.9 to 1.13.2 | A click on the upper or the lower end of the bar shows other choices. It can't be dragged, and the wheel does nothing |
+| Loom | 1.9 to 1.13.2 | The same, and it shows three rows of patterns at a time and not four. The banner beside them is as large as an item |
+| Grindstone | 1.9 to 1.13.2 | Nothing |
+| Cartography table | 1.9 to 1.13.2 | The sheet stays empty. What is on the map shows on the map in the slot |
+| Nautilus | 1.9 to 1.21.10 | The nautilus doesn't swim in it, and it still takes the sneak key |
+
+Such a window is a chest of three rows, and an item in one of its slots has a model that is the whole window, cut out of the newest game's
+own picture. The slots are where the chest has them, so most lie some pixels from where 26.4.1 has them. A player without the pack, one on 1.8, and one whose server
+has a pack of its own that uses the same item get what the first list says ([how it works](dev/LEGACY_TEXTURES.md#windows)).
+
 Barrels and copper chests are chests to every client, and a dropper is a dispenser. The [table of all versions](COMPATIBILITY.md) counts from
-the two lists above, so a new kind of window goes in both ([how](dev/TESTING.md#the-numbers-on-that-page)).
+the three lists above, so a new kind of window goes in them ([how](dev/TESTING.md#the-numbers-on-that-page)).
 
 ## Dialogs
 
