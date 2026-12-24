@@ -3,6 +3,7 @@
 /// their sources; where a layout comes from somewhere else, the handler says so.
 module steps.s777_778.clientbound
 
+import mappings.mobs.{MOBS}
 import nbt.tag.{Form, read}
 import session.{Seen}
 import std.nbt.{Tag}
@@ -31,7 +32,7 @@ import types.substitute.{note}
 import types.text.{NEW_FORM_FROM, copy_down, copy_newest, copy_optional_down}
 import types.text_packets.{chat_type}
 import types.window.{LOOK}
-import wire.{MAX_STRING, Position, Reader, Writer}
+import wire.{MAX_STRING, Position, Reader, Writer, degrees_to_angle}
 import words.component.{Words}
 
 const MAX_LIST: usize = 1048576
@@ -300,13 +301,14 @@ impl Quick<Store> for StepBy {
 
 /// `sync_entity_position` (vanilla `entity_position_sync`): a stepped path loses
 /// `start_immediately`, and the head yaw after the pitch goes. A 26.3 client turns the head with
-/// `entity_head_rotation`, which the server sends as well (the capture has one after each
-/// sync it sends for a mob).
+/// `entity_head_rotation`. The server leaves that out once it has said it here (`ServerEntity.sendChanges`,
+/// 26.4.1 jar), so a mob with a head gets one of its own.
 pub struct SyncEntityPosition {}
 
 impl Handler<Store> for SyncEntityPosition {
     fn run(ctx: mut Ctx<Store>) ! Error {
-        ctx.w.varint(try ctx.r.varint())
+        let mob = try ctx.r.varint()
+        ctx.w.varint(mob)
         let kind = try ctx.r.varint()
         ctx.w.varint(kind)
         match kind {
@@ -324,10 +326,29 @@ impl Handler<Store> for SyncEntityPosition {
         }
         // Yaw, pitch; head yaw dropped; on ground.
         try ctx.r.copy_to(mut ctx.w, 8usize)
-        _ = try ctx.r.f32()
+        let head = try ctx.r.f32()
         try ctx.r.copy_to(mut ctx.w, 1usize)
+        if has_head(ctx.store.entities.get(mob) ?? -1) {
+            var w = Writer.new()
+            w.varint(mob)
+            w.u8(degrees_to_angle(head))
+            ctx.to_client("entity_head_rotation", w)
+        }
     }
 }
+
+// Whether the entity type is one of the living (`LivingEntity`, 26.4.1 jar). Only those have a head that turns.
+fn has_head(kind: i32) -> bool {
+    if kind < 0 or usize.wrap(kind) >= MOBS.len() { return false }
+    let name = MOBS[usize.wrap(kind)].0
+    return not THINGS.contains(name) and not THING_ENDS.any(|end| name.ends_with(end))
+}
+
+const THINGS: [str; 25] = [
+    "area_effect_cloud", "cushion", "egg", "end_crystal", "ender_pearl", "evoker_fangs", "eye_of_ender", "experience_bottle", "experience_orb", "falling_block", "firework_rocket", "fishing_bobber", "ice_ball", "interaction",
+    "item", "leash_knot", "lightning_bolt", "llama_spit", "marker", "painting", "shulker_bullet", "snowball", "tnt", "trident", "wither_skull",
+]
+const THING_ENDS: [str; 10] = ["_boat", "_raft", "minecart", "_display", "_frame", "_potion", "arrow", "fireball", "wind_charge", "_spawner"]
 
 /// `block_change`: the block state.
 ///

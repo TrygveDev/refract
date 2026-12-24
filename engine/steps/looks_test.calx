@@ -416,7 +416,8 @@ fn a_mob_that_was_kept_back_still_gets_its_name() {
         chunk.i32(0)
         chunk.i32(0)
         got = rig.server("map_chunk", chunk)
-        assert(got.len() >= 2usize and got[got.len() - 2usize..] == ["spawn_entity_living", "entity_metadata"], "{client}: {got.join(" ")}")
+        // On 1.8 the name is on a stand over it as well (`steps.s047_107.names`).
+        assert(got.join(" ").ends_with(if client < 107 { "spawn_entity_living entity_metadata spawn_entity_living" } else { "spawn_entity_living entity_metadata" }), "{client}: {got.join(" ")}")
     }
 }
 

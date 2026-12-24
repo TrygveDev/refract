@@ -1,0 +1,340 @@
+/// Chests side by side, up to 1.12.2.
+///
+/// Those games join any chests of one kind that stand side by side, whichever way they look, and draw one only if none of its kind is north or west of it
+/// (`bwz` in the 1.12.2 client jar). Their own servers let nobody put a third beside two. Since 1.13 a chest says itself which half it is, and as many as one likes
+/// stand in a row: of a storage room's wall an older game would show only the first. Chests and trapped chests don't join. So those that touch and don't belong
+/// together are shown as the two in turn, and where none touches another each is what it is.
+module steps.s340_393.chests
+
+import types.ids.{Ids}
+import wire.{Position}
+
+// The states of 1.13: four ways to look (north, south, west, east), each single, a left half and a right one, each in water and not.
+const CHEST: i32 = 1728
+const TRAPPED: i32 = 5579
+const STATES: i32 = 24
+
+// North, east, south and west, so that the next one is clockwise.
+const SIDES: [(i32, i32); 4] = [(0, -1), (1, 0), (0, 1), (-1, 0)]
+const LOOKS: [i32; 4] = [0, 2, 3, 1]
+
+/// So many are looked at for one packet. Whoever has more in one place sees the rest as they are.
+pub const MOST: usize = 4096
+
+// A chest is kept as its state, with this if it is shown as the other kind.
+const OTHER: i32 = 1 << 16
+const STATE: i32 = OTHER - 1
+
+pub fn chest(id: i32) -> bool { return (id >= CHEST and id < CHEST + STATES) or (id >= TRAPPED and id < TRAPPED + STATES) }
+
+fn trapped(id: i32) -> bool { return id >= TRAPPED }
+
+fn shown(kept: i32) -> i32 {
+    let id = kept & STATE
+    if kept & OTHER == 0 { return id }
+    return if trapped(id) { id - TRAPPED + CHEST } else { id - CHEST + TRAPPED }
+}
+
+// The side of a chest its other half is on.
+fn half(id: i32) -> i32? {
+    let n = if trapped(id) { id - TRAPPED } else { id - CHEST }
+    let part = n % 6 / 2
+    if part == 0 { return none }
+    return some((LOOKS[usize.wrap(n / 6)] + (if part == 1 { 1 } else { 3 })) % 4)
+}
+
+// Whether `a` and what is on `side` of it are the halves of one chest.
+fn together(a: i32, b: i32, side: i32) -> bool {
+    return trapped(a) == trapped(b) and half(a) == some(side) and half(b) == some((side + 2) % 4)
+}
+
+fn beside(pos: Position, side: i32) -> Position {
+    let (x, z) = SIDES[usize.wrap(side)]
+    return Position { x: pos.x + x, y: pos.y, z: pos.z + z }
+}
+
+/// The number of the chunk that has block `x`, `z`.
+pub fn chunk_key(x: i32, z: i32) -> i64 {
+    return (i64(x >> 4) << 32) | (i64(z >> 4) & 0xffff_ffffi64)
+}
+
+pub fn place_key(x: i32, y: i32, z: i32) -> i32 {
+    return (y << 8) | ((z & 15) << 4) | (x & 15)
+}
+
+fn position(chunk: i64, place: i32) -> Position {
+    return Position { x: (i32.wrap(chunk >> 32) << 4) | (place & 15), y: place >> 8, z: (i32.wrap(chunk) << 4) | ((place >> 4) & 15) }
+}
+
+/// A chest and the state it is shown as.
+pub struct Shown {
+    pub pos: Position
+    pub id: i32
+}
+
+// One of those that touch each other. Two that touch and aren't one chest differ in `odd`.
+struct Of {
+    pos: Position
+    kept: i32
+    odd: bool
+}
+
+/// The chests the client has, by `chunk_key` and `place_key`.
+pub struct Chests { all: Map<i64, Map<i32, i32>> = Map<i64, Map<i32, i32>>() }
+
+impl Chests {
+    pub fn clear(mut self) { self.all.clear() }
+
+    fn at(self, pos: Position) -> i32? {
+        let there = self.all.find(chunk_key(pos.x, pos.z)) else return none
+        return there.get(place_key(pos.x, pos.y, pos.z))
+    }
+
+    fn put(mut self, pos: Position, kept: i32) {
+        let k = chunk_key(pos.x, pos.z)
+        if not self.all.contains(k) { self.all.insert(k, Map<i32, i32>()) }
+        self.all[k].insert(place_key(pos.x, pos.y, pos.z), kept)
+    }
+
+    /// The state the client is shown for `id` at `pos`.
+    pub fn look(self, pos: Position, id: i32) -> i32 {
+        if not chest(id) { return id }
+        return if let kept = self.at(pos) { shown(kept) } else { id }
+    }
+
+    /// `id` is at `pos` from now on, and the client is told of it as `look` has it after `turn`. Whether that is another chest than before, or none any longer.
+    pub fn set(mut self, pos: Position, id: i32) -> bool {
+        if self.all.is_empty() and not chest(id) { return false }
+        let had = self.at(pos)
+        if not chest(id) {
+            if had == none { return false }
+            let k = chunk_key(pos.x, pos.z)
+            _ = self.all[k].remove(place_key(pos.x, pos.y, pos.z))
+            if self.all[k].is_empty() { _ = self.all.remove(k) }
+            return true
+        }
+        if let kept = had {
+            if kept & STATE == id { return false }
+            // It stays of the kind it is shown as until `turn` says otherwise.
+            self.put(pos, if trapped(shown(kept)) == trapped(id) { id } else { id | OTHER })
+            return true
+        }
+        self.put(pos, id)
+        return true
+    }
+
+    /// The client has got the sections `mask` of a chunk anew, with the chests `now` as they are. Gives those it has to be shown otherwise.
+    pub fn comes(mut self, chunk: i64, mask: i32, now: Map<i32, i32>) -> List<Shown> {
+        var touched = List<Position>()
+        var kept = Map<i32, i32>()
+        for (place, id) in self.all.remove(chunk) ?? Map<i32, i32>() {
+            if mask & (1 << (place >> 12)) == 0 { kept.insert(place, id) } else if not now.contains(place) { touched.push(position(chunk, place)) }
+        }
+        for (place, id) in now {
+            touched.push(position(chunk, place))
+            kept.insert(place, id)
+        }
+        if not kept.is_empty() { self.all.insert(chunk, kept) }
+        return self.turn(touched)
+    }
+
+    pub fn goes(mut self, chunk: i64) { _ = self.all.remove(chunk) }
+
+    // Puts the chest at `pos` in `those`, and its other half with it.
+    fn join(self, pos: Position, kept: i32, odd: bool, those: mut List<Of>, seen: mut Map<i64, Map<i32, bool>>) {
+        see(pos, kept, odd, mut those, mut seen)
+        let side = half(kept & STATE) else return
+        let there = beside(pos, side)
+        if met(seen, there) { return }
+        let other = self.at(there) else return
+        if together(kept & STATE, other & STATE, side) { see(there, other, odd, mut those, mut seen) }
+    }
+
+    /// Sees to those that touch where one is or was, and gives those that are shown otherwise from now on. Of the two ways to take turns it is the one that
+    /// leaves more of them what they are, and then the one that changes less for the client. Three chests that all touch one another can't take turns.
+    pub fn turn(mut self, around: List<Position>) -> List<Shown> {
+        var out = List<Shown>()
+        var seen = Map<i64, Map<i32, bool>>()
+        var starts = List<Position>()
+        for pos in around {
+            if self.at(pos) != none { starts.push(pos) } else { for side in 0..4 { starts.push(beside(pos, side)) } }
+        }
+        var looked = 0usize
+        for start in starts {
+            if looked >= MOST { break }
+            let first = self.at(start) else continue
+            if met(seen, start) { continue }
+            var those = List<Of>()
+            self.join(start, first, false, mut those, mut seen)
+            var n = 0usize
+            while n < those.len() and looked + those.len() < MOST {
+                let (pos, odd) = (those[n].pos, those[n].odd)
+                n += 1
+                for side in 0..4 {
+                    let there = beside(pos, side)
+                    if met(seen, there) { continue }
+                    let kept = self.at(there) else continue
+                    self.join(there, kept, not odd, mut those, mut seen)
+                }
+            }
+            looked += those.len()
+            // With the odd ones trapped.
+            var (wrong, moved) = (0usize, 0usize)
+            for of in those {
+                if trapped(of.kept & STATE) != of.odd { wrong += 1 }
+                if trapped(shown(of.kept)) != of.odd { moved += 1 }
+            }
+            let round = wrong * 2 > those.len() or (wrong * 2 == those.len() and moved * 2 > those.len())
+            for of in those {
+                if trapped(shown(of.kept)) == (of.odd != round) { continue }
+                let kept = of.kept ^ OTHER
+                self.put(of.pos, kept)
+                out.push(Shown { pos: of.pos, id: shown(kept) })
+            }
+        }
+        return out
+    }
+
+    /// The chests on the four sides of `pos`, as they are shown. A game that puts one down beside another turns that round by itself.
+    pub fn around(self, pos: Position) -> List<Shown> {
+        var out = List<Shown>()
+        for side in 0..4 {
+            let there = beside(pos, side)
+            if let kept = self.at(there) { out.push(Shown { pos: there, id: shown(kept) }) }
+        }
+        return out
+    }
+}
+
+fn met(seen: Map<i64, Map<i32, bool>>, pos: Position) -> bool {
+    let there = seen.find(chunk_key(pos.x, pos.z)) else return false
+    return there.contains(place_key(pos.x, pos.y, pos.z))
+}
+
+fn see(pos: Position, kept: i32, odd: bool, those: mut List<Of>, seen: mut Map<i64, Map<i32, bool>>) {
+    let k = chunk_key(pos.x, pos.z)
+    if not seen.contains(k) { seen.insert(k, Map<i32, bool>()) }
+    seen[k].insert(place_key(pos.x, pos.y, pos.z), true)
+    those.push(Of { pos: pos, kept: kept, odd: odd })
+}
+
+// A chest that looks north, south, west or east (0 to 3), and is single, a left half or a right one (0 to 2).
+fn made(kind: i32, look: i32, part: i32) -> i32 { return kind + look * 6 + part * 2 + 1 }
+
+fn at(x: i32, z: i32) -> Position { return Position { x: x, y: 64, z: z } }
+
+// Puts them down one after another, each time as a packet of its own.
+fn placed(all: List<(i32, i32, i32)>) -> Chests {
+    var c = Chests {}
+    for (x, z, id) in all {
+        _ = c.set(at(x, z), id)
+        _ = c.turn([at(x, z)])
+    }
+    return c
+}
+
+// What a row along x is shown as: `c` for a chest, `t` for a trapped one, a dot for none.
+fn row(c: Chests, from: i32, to: i32, z: i32) -> String {
+    var out = String()
+    for x in from..to { out.push_str(if let kept = c.at(at(x, z)) { if trapped(shown(kept)) { "t" } else { "c" } } else { "." }) }
+    return out
+}
+
+@test
+fn the_states_are_those_of_1_13() ! Error {
+    let down = try Ids.between(393, 340)
+    for (base, block) in [(CHEST, 54), (TRAPPED, 146)] {
+        for n in 0..STATES {
+            // Up to 1.12.2 north is 2, south 3, west 4 and east 5.
+            assert((try down.state(base + n)) == (block << 4 | (n / 6 + 2)), "{base + n}")
+            assert(chest(base + n) and trapped(base + n) == (block == 146))
+        }
+        assert((try down.state(base - 1)) >> 4 != block and (try down.state(base + STATES)) >> 4 != block)
+    }
+    assert(half(made(CHEST, 0, 1)) == some(1) and half(made(CHEST, 1, 1)) == some(3) and half(made(TRAPPED, 2, 1)) == some(0) and half(made(TRAPPED, 3, 2)) == some(0) and half(made(CHEST, 3, 0)) == none)
+}
+
+@test
+fn a_wall_of_double_chests_takes_turns_and_each_stays_one() {
+    // They look south, so the right half is west of the left one. The first starts at an uneven place, and two chunks have them.
+    var all = List<(i32, i32, i32)>()
+    for n in 0..8 {
+        all.push((n * 2 + 9, 0, made(CHEST, 1, 2)))
+        all.push((n * 2 + 10, 0, made(CHEST, 1, 1)))
+    }
+    let c = placed(all)
+    let got = row(c, 9, 25, 0)
+    assert(got == "ccttccttccttcctt" or got == "ttccttccttccttcc", got)
+}
+
+@test
+fn singles_take_turns_and_a_lone_one_is_what_it_is() {
+    assert(row(placed([(0, 0, made(CHEST, 0, 0)), (2, 0, made(TRAPPED, 0, 0)), (4, 0, made(CHEST, 0, 0))]), 0, 5, 0) == "c.t.c")
+    // Three of a kind: the one in the middle is the other.
+    assert(row(placed([(0, 0, made(CHEST, 0, 0)), (1, 0, made(CHEST, 0, 0)), (2, 0, made(CHEST, 0, 0))]), 0, 3, 0) == "ctc")
+    assert(row(placed([(0, 0, made(TRAPPED, 0, 0)), (1, 0, made(TRAPPED, 0, 0)), (2, 0, made(TRAPPED, 0, 0))]), 0, 3, 0) == "tct")
+    // Those that took turns already, as one had to up to 1.12.2, stay so.
+    let old = [(0, 0, made(TRAPPED, 1, 2)), (1, 0, made(TRAPPED, 1, 1)), (2, 0, made(CHEST, 1, 2)), (3, 0, made(CHEST, 1, 1)), (4, 0, made(TRAPPED, 1, 0))]
+    assert(row(placed(old.to_list()), 0, 5, 0) == "ttcct")
+}
+
+@test
+fn a_single_one_beside_a_double_one_stays_single_around_a_corner_too() {
+    // A double one that looks south at 0 and 1, one that looks east at 2 on 0 and 1 of z, and a single one behind that.
+    let c = placed([(0, 0, made(CHEST, 1, 2)), (1, 0, made(CHEST, 1, 1)), (2, 0, made(CHEST, 3, 1)), (2, 1, made(CHEST, 3, 2)), (2, 2, made(CHEST, 0, 0))])
+    let (north, middle, south) = (row(c, 0, 3, 0), row(c, 0, 3, 1), row(c, 0, 3, 2))
+    assert(north == "cct" and middle == "..t" and south == "..c", "{north} {middle} {south}")
+}
+
+@test
+fn a_chest_that_comes_or_goes_leaves_its_neighbours_right() {
+    var c = placed([(0, 0, made(CHEST, 1, 0)), (1, 0, made(CHEST, 1, 0)), (2, 0, made(CHEST, 1, 0)), (3, 0, made(CHEST, 1, 0))])
+    let first = row(c, 0, 4, 0)
+    assert(first == "ctct" or first == "tctc", first)
+    // The second goes: the first is by itself, and the last two still differ.
+    assert(c.set(at(1, 0), 0))
+    _ = c.turn([at(1, 0)])
+    let (one, two) = (row(c, 0, 1, 0), row(c, 2, 4, 0))
+    assert(one == "c" and (two == "ct" or two == "tc"), "{one} {two}")
+    // It says nothing twice, and the server's word on one that is there already changes nothing.
+    assert(not c.set(at(1, 0), 0) and not c.set(at(2, 0), made(CHEST, 1, 0)) and c.turn([at(2, 0)]).is_empty())
+    // Two single ones become a double one.
+    assert(c.set(at(2, 0), made(CHEST, 1, 2)) and c.set(at(3, 0), made(CHEST, 1, 1)))
+    _ = c.turn([at(2, 0), at(3, 0)])
+    assert(row(c, 0, 4, 0) == "c.cc", row(c, 0, 4, 0))
+    assert(c.look(at(3, 0), made(CHEST, 1, 1)) == made(CHEST, 1, 1) and c.look(at(9, 9), 5) == 5)
+}
+
+@test
+fn a_chunk_that_comes_later_finds_its_neighbour() {
+    var c = Chests {}
+    // The halves of one lie in two chunks, and there is one more on either side.
+    var west = Map<i32, i32>()
+    west.insert(place_key(14, 64, 0), made(CHEST, 1, 0))
+    west.insert(place_key(15, 64, 0), made(CHEST, 1, 2))
+    let first = c.comes(chunk_key(0, 0), 0xFFFF, west)
+    assert(first.len() == 1usize and row(c, 14, 16, 0) != "cc")
+    var east = Map<i32, i32>()
+    east.insert(place_key(0, 64, 0), made(CHEST, 1, 1))
+    east.insert(place_key(1, 64, 0), made(CHEST, 1, 0))
+    _ = c.comes(chunk_key(16, 0), 0xFFFF, east)
+    let got = row(c, 14, 18, 0)
+    assert(got == "cttc" or got == "tcct", got)
+    // The section comes anew without them, and another one leaves them alone.
+    assert(c.comes(chunk_key(16, 0), 1 << 3, Map<i32, i32>()).is_empty() and row(c, 16, 18, 0) != "..")
+    _ = c.comes(chunk_key(16, 0), 1 << 4, Map<i32, i32>())
+    assert(row(c, 14, 18, 0) == "tc.." or row(c, 14, 18, 0) == "ct..", row(c, 14, 18, 0))
+    c.goes(chunk_key(0, 0))
+    assert(c.all.is_empty())
+}
+
+@test
+fn a_floor_of_chests_is_a_chessboard_and_stops_somewhere() {
+    var all = Map<i32, i32>()
+    for i in 0..256 { all.insert(place_key(i & 15, 64, i >> 4), made(CHEST, 2, 0)) }
+    var c = Chests {}
+    assert(c.comes(0, 0xFFFF, all.copy()).len() == 128usize)
+    for z in 0..16 { assert(row(c, 0, 16, z) == (if z % 2 == 0 { row(c, 0, 16, 0) } else { row(c, 0, 16, 1) }) and row(c, 0, 2, z) != "cc" and row(c, 0, 2, z) != "tt") }
+    assert(row(c, 0, 1, 0) != row(c, 0, 1, 1))
+    for k in 1..40 { _ = c.comes(chunk_key(k * 16, 0), 0xFFFF, all.copy()) }
+}

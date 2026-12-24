@@ -12,8 +12,8 @@ import step.{Ctx, Handler}
 import steps.s764_765.store.{Store}
 import types.features.{copy_features}
 import types.json_text.{copy_optional_as_json}
-import types.tags.{every_member}
-import wire.{MAX_STRING, Writer}
+import types.tags.{every_member, pass_every}
+import wire.{MAX_STRING, Marks, Writer}
 
 const MAX_LIST: usize = 1048576
 
@@ -78,18 +78,28 @@ impl Handler<Store> for UpdateTags {
         for _ in 0usize..n {
             let registry = try ctx.r.string(MAX_STRING)
             ctx.w.string(registry, MAX_STRING)
-            let tags = try ctx.r.count(MAX_LIST)
-            ctx.w.varint(i32.wrap(tags))
-            for _ in 0usize..tags {
-                let tag = try ctx.r.string(MAX_STRING)
-                ctx.w.string(tag, MAX_STRING)
-                if registry == "minecraft:block" and (tag == "minecraft:mineable/pickaxe" or tag == "minecraft:needs_stone_tool") {
-                    try without_bulbs(mut ctx)
-                } else {
-                    try every_member(registry, ctx.store.down, mut ctx.r, mut ctx.w)
-                }
-            }
+            if registry == "minecraft:block" { try of_blocks(mut ctx) } else { try pass_every(registry, ctx.store.down, mut ctx.r, mut ctx.w) }
         }
+    }
+}
+
+fn of_blocks(ctx: mut Ctx<Store>) ! Error {
+    let dug: List<String> = [String("minecraft:mineable/pickaxe"), String("minecraft:needs_stone_tool")]
+    let marks = Marks.of(dug)
+    let tags = try ctx.r.count(MAX_LIST)
+    ctx.w.count(tags)
+    var passed = 0usize
+    loop {
+        passed += ctx.r.map_tags(mut ctx.w, tags - passed, ctx.store.down.maps.value.blocks, ctx.store.up.maps.value.blocks, true, marks)
+        if passed == tags { return }
+        let tag = try ctx.r.string(MAX_STRING)
+        ctx.w.string(tag, MAX_STRING)
+        if dug.contains(tag) {
+            try without_bulbs(mut ctx)
+        } else {
+            try every_member(ctx.store.down.maps.value.blocks, "block", 765, mut ctx.r, mut ctx.w)
+        }
+        passed += 1usize
     }
 }
 

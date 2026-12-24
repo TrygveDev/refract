@@ -155,6 +155,12 @@ export function largeServer () {
   add('a chunk with 256 signs', false, ['map_chunk', { ...chunk, x: 5, z: 4, blockEntities: inChunk(7, 256, i => ({ front_text: line(`Shop ${i}`, 'Buy 64 for 10', 'Stone bricks', 'Refract'), back_text: line('', '', '', ''), is_waxed: { type: 'byte', value: 0 } })) }])
   add('a chunk with 150 heads', false, ['map_chunk', { ...chunk, x: 6, z: 4, blockEntities: inChunk(16, 150, i => ({ profile: compound({ name: s(`Head${i}`), id: { type: 'intArray', value: [1, 2, 3, i] }, properties: { type: 'list', value: compoundList([{ name: s('textures'), value: s(letters(400)) }]) } }) })) }])
   add('4,096 changed blocks', true, ['multi_block_change', { chunkCoordinates: { x: 4, z: 4, y: 4 }, records: many(4096, i => (blocks.get(i % 2 ? 'oak_planks' : 'deepslate_bricks').defaultState << 12) | i) }])
+  // Up to 1.12.2 chests that touch are shown as two kinds in turn.
+  const chests = blocks.get('chest').defaultState
+  const floorOf = (x, y) => ['multi_block_change', { chunkCoordinates: { x, z: 5, y: 4 }, records: many(256, i => ((chests << 12) | ((i & 15) << 8) | ((i >> 4) << 4) | y)) }]
+  add('a hall with 16 floors of 256 chests', false, ['multi_block_change', { chunkCoordinates: { x: 9, z: 5, y: 4 }, records: many(4096, i => (chests << 12) | i) }])
+  add('a floor of 1,024 chests', false, ...many(4, i => floorOf(4 + i, 0)))
+  add('one of 1,024 chests goes and comes', true, ...[0, chests].map(type => ['block_change', { location: { x: 100, y: 64, z: 88 }, type }]))
 
   // Vanilla has 130 with a picture and 1,790 for recipes.
   const recipes = many(1790, i => ({ key: `minecraft:recipes/building_blocks/recipe_${i}`, value: { parentId: 'minecraft:recipes/root', requirements: [['has_the_recipe', 'has_material']], sendsTelemtryData: false }, xCord: 0, yCord: 0 }))

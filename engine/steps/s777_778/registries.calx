@@ -8,7 +8,7 @@ import steps.s777_778.clientbound.{round_trips}
 import steps.s777_778.maps.{poi}
 import steps.s777_778.store.{Store, UNKNOWN_Y, new_store}
 import types.entries.{known, names_things}
-import types.tags.{members, restore}
+import types.tags.{pass_tags}
 import types.text.{NEW_FORM_FROM, newest}
 import wire.{MAX_STRING, Reader, Writer}
 
@@ -133,28 +133,16 @@ fn without_new_attribute(tag: own Tag) -> Tag {
 
 // How the IDs of one registry's tags go down.
 enum Kind {
-    Blocks
-    Items
-    Entities
     Fluids
     Potions
     Effects
     Pois
-    /// A registry whose IDs reach the client as they are: the data-driven ones, which the server
-    /// sends, and the built-in ones that didn't change.
-    Same
+    /// Blocks, items and entity types, which `types.tags` knows, and the registries whose IDs reach the client as they are: the data-driven
+    /// ones, which the server sends, and the built-in ones that didn't change.
+    Other
 }
 
 fn kind_of(registry: String) -> Kind {
-    if registry == "minecraft:block" {
-        return Kind.Blocks
-    }
-    if registry == "minecraft:item" {
-        return Kind.Items
-    }
-    if registry == "minecraft:entity_type" {
-        return Kind.Entities
-    }
     if registry == "minecraft:fluid" {
         return Kind.Fluids
     }
@@ -167,28 +155,14 @@ fn kind_of(registry: String) -> Kind {
     if registry == "minecraft:point_of_interest_type" {
         return Kind.Pois
     }
-    return Kind.Same
+    return Kind.Other
 }
 
-// The 26.3 IDs one 26.4 ID of a tag stands for. None for an ID that only reaches 26.3 as a
-// fallback: a tag must not claim that the block standing in for a new one (stone for
-// `snow_bricks`) is, say, mineable with an axe or slippery.
+// The 26.3 IDs one 26.4 ID of a tag stands for. None for an ID that only reaches 26.3 as a fallback.
 fn write_ids(s: Store, kind: Kind, id: i32, w: mut Writer) -> i32 ! Error {
     var to = id
     var back = id
     match kind {
-        Kind.Blocks => {
-            to = try s.down.maps.block(id)
-            back = try s.up.maps.block(to)
-        },
-        Kind.Items => {
-            to = try s.down.maps.item(id)
-            back = try s.up.maps.item(to)
-        },
-        Kind.Entities => {
-            to = try s.down.maps.entity(id)
-            back = try s.up.maps.entity(to)
-        },
         Kind.Potions => {
             to = try s.down.maps.potion(id)
             back = try s.up.maps.potion(to)
@@ -207,7 +181,7 @@ fn write_ids(s: Store, kind: Kind, id: i32, w: mut Writer) -> i32 ! Error {
             w.varint(poi(id))
             return 1
         },
-        Kind.Same => {
+        Kind.Other => {
             w.varint(id)
             return 1
         },
@@ -232,18 +206,15 @@ impl Handler<Store> for UpdateTags {
             let registry = try ctx.r.string(MAX_STRING)
             let kind = kind_of(registry.copy())
             let drop = is_new(registry.copy())
-            let plain = kind == Kind.Blocks or kind == Kind.Items or kind == Kind.Same
             var one = Writer.new()
             one.string(registry, MAX_STRING)
-            let tags = try ctx.r.count(MAX_LIST)
-            one.varint(i32.wrap(tags))
+            let other = kind == Kind.Other
+            if other { try pass_tags(registry, ctx.store.down.maps.ids, ctx.store.up.maps.ids, mut ctx.r, mut one) }
+            let tags = if other { 0usize } else { try ctx.r.count(MAX_LIST) }
+            if not other { one.count(tags) }
             var entries = Writer.new()
             for _ in 0usize..tags {
                 try ctx.r.copy_string(mut one, MAX_STRING)
-                if plain {
-                    try members(registry, ctx.store.down.maps.ids, ctx.store.up.maps.ids, mut ctx.r, mut one, mut entries)
-                    continue
-                }
                 let ids = try ctx.r.count(MAX_LIST)
                 entries.clear()
                 var count = 0
@@ -264,7 +235,6 @@ impl Handler<Store> for UpdateTags {
         }
         ctx.w.varint(kept)
         ctx.w.raw(body.into_bytes())
-        try restore(ctx.lo, mut ctx.w)
     }
 }
 
@@ -275,13 +245,13 @@ fn tag_counts_cover_expanded_omitted_and_unchanged_members() ! Error {
     assert((try write_ids(s, Kind.Fluids, 1, mut w)) == 2)
     // Effect 40 falls back to slowness and must leave no bytes in the tag.
     assert((try write_ids(s, Kind.Effects, 40, mut w)) == 0)
-    assert((try write_ids(s, Kind.Same, -1, mut w)) == 1)
+    assert((try write_ids(s, Kind.Other, -1, mut w)) == 1)
     var r = Reader.new(w.into_bytes())
     assert((try r.varint()) == 1 and (try r.varint()) == 2 and (try r.varint()) == -1)
     assert(r.left() == 0usize)
     var invalid = Writer.new()
     if let ok(_) = write_ids(s, Kind.Fluids, 3, mut invalid) { panic("unknown fluid accepted") }
-    if let ok(_) = write_ids(s, Kind.Blocks, -1, mut invalid) { panic("negative block accepted") }
+    if let ok(_) = write_ids(s, Kind.Effects, -1, mut invalid) { panic("negative effect accepted") }
     assert(invalid.len() == 0usize)
 }
 
