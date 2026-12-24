@@ -39,6 +39,8 @@ keeps, and with 1.8 bots that are asked in the chat. One server runs at a time.
                      each version and server (default "none")
   --fetch <a,b>      only these fetches, or "none" (default all)
   --no-asked         leave out the message on 1.8
+  --pack-plugin <path>  the --clients also join a server with this test plugin, which brings files of its own for the
+                     game (bash tests/harness/plugins/build.sh pack)
   --plugin <path>    default build/plugin/refract.calcite
   --calcite <exe>    default $REF/calcite-server/calcite/calcite[.exe]
   --log-dir <dir>    default tests/harness/.cache/textures/<time>
@@ -60,6 +62,7 @@ run(async () => {
     sounds: { type: 'string', default: 'none' },
     fetch: { type: 'string' },
     'no-asked': { type: 'boolean' },
+    'pack-plugin': { type: 'string' },
     plugin: { type: 'string' },
     calcite: { type: 'string' },
     'log-dir': { type: 'string' },
@@ -129,7 +132,7 @@ run(async () => {
   for (const client of values.clients.split(',').filter(c => c !== 'none')) {
     const protocol = toProtocol(client.trim())
     try {
-      clients.push(await runTextures({ protocol, task: slot, plugin, calcite: values.calcite, logDir: path.join(logDir, String(protocol)), log }))
+      clients.push(await runTextures({ protocol, task: slot, plugin, packPlugin: values['pack-plugin'], calcite: values.calcite, logDir: path.join(logDir, String(protocol)), log }))
     } catch (e) {
       clients.push({ protocol, ok: false, error: e.stack, runs: [] })
     }

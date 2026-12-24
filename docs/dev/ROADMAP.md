@@ -41,9 +41,7 @@ Take an entry out in the pull request that fixes it, and add what you find. What
   stand-in's item by itself, and tells the server only when it finds one (`Minecraft.pickBlock`, 1.21.3 jar). *Read in code.* So nobody hears of the click, and there is nothing to put right. In creative it says what it took, and there `engine/picks.calx` puts it
   right. Still a stand-in there: a block picked with the control key held, which comes with what is in it, and one picked while swimming or gliding, when
   the eyes are lower than the plugin takes them to be.
-- **After a plugin's resource pack** players on 1.20.3 to 26.3 see stand-ins, because nobody knows which files that pack has. Calcite knows the files of the pack it makes from its plugins' assets, and
-  could tell. *Read in code.* Start: `OtherPack` in `engine/steps/s777_778/packs.calx`.
-- **A pack of the server's own over 25 MB**, or over what the owner has set, 50 at most, goes to players on 1.20.2 and older without the newer textures, and so does a pack from another plugin. Why, and how smaller ones are joined, is in
+- **A pack of the server's own over 25 MB**, or over what the owner has set, 50 at most, goes to players on 1.20.2 and older without the newer textures. Why, and how smaller ones are joined, is in
   [LEGACY_TEXTURES](LEGACY_TEXTURES.md#one-pack-out-of-the-servers-and-ours).
 - **Who joins a server with a pack of its own while the packs are made** gets Refract's at the next join on 1.20.3 and newer. *Read in code.* Start: `arrived` in `engine/steps/s777_778/packs.calx`.
 - **Three items are lit a little differently in a slot** up to 1.16.5: `calibrated_sculk_sensor`, `shelf_mushroom` and `decorated_pot`.
@@ -145,17 +143,12 @@ out. All *read in the client's files* unless it says otherwise.
 
 ### Seen in tests, and not understood
 
-- **A click on a llama with a chest while sneaking puts the player in the saddle** on 1.9 to 1.10.2, which show it as a donkey. *Measured* with Mojang's own game: in the visit it was 14 of 25 with 0.3.0
-  and 7 of 15 with 0.2.0, and 0 of 40 on 1.17 to 1.19 (runs 51341526375, 51346662973, 51346673118, 51346683130 and 51356695852, and with 0.2.0 51346668112, 51346677712 and 51346689418). In all of those two games shared a machine. With a machine
-  to itself it was 0 of 14 (runs 51349908840, 51349914209, 51349919821, 51349924927 and 51358083296), so it has to do with how busy the machine is. In scenes that only click donkeys and llamas
-  each of 168 llamas opened on those versions (runs 51345508584, 51345514356 and 51348206736). Whether that is Refract or the visit isn't known.
-  1.8.9 had a llama without a window in a tour too (run 51556568258). That it is the same fault is *suspected*.
 - **A hit that didn't hurt a llama** on 1.21.1, once, in the bots' `husbandry` with packs (run 51341940223). It passed when it was played again at once, and seven times of seven after that.
 
 ### Interface
 
 - **Some sounds have a poor stand-in**: [SOUNDS](../SOUNDS.md) has them all. Since [the pack has newer sounds](LEGACY_TEXTURES.md#the-newer-sounds) this is about
-  players who say no to it, about their first visit, about 1.8, and about music discs, which would be up to 19 MB more.
+  players who say no to it, about their first visit, about those on 1.8 who put the pack in themselves, and about music discs, which would be up to 19 MB more.
 - **What an older game still doesn't see of the world**: the purple line from where an enderman, a shulker, a dragon egg or a player who ate a chorus fruit was to where they went, up to 26.2: 26.3 draws it for an event of its
   own. The cloud at the place an enderman or a player left is there, because the server still sends the older word for that too; copper that is scraped or waxed up to 1.16.5, dust under a mace up to 1.20.4, and flames of a trial spawner. Their sounds are there.
   *Read in code.* Start: `LEFT` in `tests/harness/lib/world-events.js`, and `engine/world_events.calx`.

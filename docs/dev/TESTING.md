@@ -1191,7 +1191,7 @@ and the one on 26.4.1 must stay on. Calcite doesn't
 restart in place on Windows. It tells the players to join again and ends, and the test starts it again, as a host's start
 script or service does. Hence the run on Linux, in the [real client workflow](REAL_CLIENTS.md).
 
-`--sounds 1.12.2,1.16.5,1.20.4 --fresh none --clients none --fetch none --no-asked` is about [the newer sounds](LEGACY_TEXTURES.md#the-newer-sounds), in about a minute. A player of each version comes to a new server, which fetches the
+`--sounds 1.8.9,1.12.2,1.16.5,1.20.4 --fresh none --clients none --fetch none --no-asked` is about [the newer sounds](LEGACY_TEXTURES.md#the-newer-sounds), in about a minute. A player of each version comes to a new server, which fetches the
 recordings from Mojang and makes the pack while they are there, and then they come back: to take it, to say no, to lose it on the way, after the server was stopped and started, and with `newer_sounds` off.
 Each time it looks at which packs they are offered, at the SHA-1 of every recording in them, and at the name by which they are told to play a sound their game lacks. The report says how long the pack took and how many
 calls Calcite dropped. Those up to 1.20.2 come to a second server too, one with a pack of its own: the first gets that alone, the next one pack with the server's own files, the textures and the sounds in it, and one whose game can't
@@ -1205,6 +1205,17 @@ From 0.2.0 to `main` of 22 December, where #348 had changed every pack, 30 were 
 `--slow-answer 1.8.9,1.12.2,1.16.5,1.20.1` gives the server a resource pack of its own, and the bots take 35 seconds to say yes to
 it. The server waits for that before it lets them in, and a game leaves that hears nothing for 30 seconds, so the longest
 silence each bot met is measured.
+
+```sh
+bash tests/harness/plugins/build.sh pack
+node tests/harness/bin/textures.js --task <name> --clients 1.16.5,1.21.4 --fresh none --fetch none --no-asked --pack-plugin build/plugin/pack.calcite
+```
+
+On GitHub a program of the bots gets each test plugin it names as `build/plugin/<id>.calcite`: `-f versions=none -f bots="textures.js --clients 1.16.5,1.21.4 --fresh none --fetch none --no-asked --pack-plugin build/plugin/pack.calcite"`.
+
+`--pack-plugin` puts a second plugin on one more server, which does nothing but bring files for the game. The test puts the files into it, so that each version finds changed what it needs: the model of an item that
+lends its look, and the block states of a block that lends one. Calcite makes a pack of them and offers it to everyone. From 1.20.3 on the bots must get Refract's beneath it, and up to 1.21.8 a copy of it with a `pack_format`, which
+Calcite's lacks. The older ones must get it alone the first time, one pack out of the two after that, and the same one at once after a restart. What the plugin changed must stay a stand-in, and the rest must have its look.
 
 ```sh
 gh workflow run real-client.yml -f versions=none -f bots='own-pack.js --clients 1.20.4,1.21.1 --files 100,40000'

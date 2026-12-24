@@ -15,7 +15,7 @@ This page is about the newest code, on `main`. When the last release, 0.3.0, is 
 |---|---:|:---:|---|---:|---:|---:|---:|---:|---:|---:|---|
 | 26.4.1 | 779 | ✅ | ✅ 26.4.1 | 🟩 100 % | 🟩 100 % | 🟩 100 % | 🟩 100 % | 🟩 100 % | 🟩 100 % | 🟩 100 % ▸ | |
 | 26.4 | 778 | ✅ | ✅ 26.4 | 🟩 100 % | 🟩 100 % | 🟩 100 % | 🟩 100 % | 🟩 100 % | 🟩 100 % | 🟩 100 % ▸ | |
-| 26.3 | 777 | ✅ | ✅ 26.3 | 🟩 99 % | 🟩 100 % | 🟩 98 % | 🟩 99 % | 🟩 99 % | 🟩 100 % | 🟩 95 % ▸ | With the pack, some newer blocks turn into the closest older one from 32 blocks away, and nearer where there are very many of them (1.9 to 26.3); particles newer than the game are missing from the biomes of the server's data packs, and the closest old sounds play there (1.16.2 to 26.3) |
+| 26.3 | 777 | ✅ | ✅ 26.3 | 🟩 99 % | 🟩 100 % | 🟩 98 % | 🟩 99 % | 🟩 99 % | 🟩 100 % | 🟩 95 % ▸ | With Refract 0.3.0 newer items and blocks are older ones where another plugin has a resource pack; with the pack, some newer blocks turn into the closest older one from 32 blocks away, and nearer where there are very many of them (1.9 to 26.3); particles newer than the game are missing from the biomes of the server's data packs, and the closest old sounds play there (1.16.2 to 26.3) |
 | 26.2 | 776 | ✅ | ✅ 26.2 | 🟩 99 % | 🟩 100 % | 🟩 96 % | 🟩 99 % | 🟩 99 % | 🟩 98 % | 🟩 95 % ▸ | |
 | 26.1 to 26.1.2 | 775 | ✅ | ✅ 26.1.2 | 🟩 99 % | 🟩 100 % | 🟩 96 % | 🟩 99 % | 🟩 99 % | 🟩 98 % | 🟩 95 % ▸ | |
 | 1.21.11 | 774 | ✅ | ✅ 1.21.11 | 🟩 99 % | 🟩 100 % | 🟩 96 % | 🟩 99 % | 🟩 99 % | 🟩 98 % | 🟩 95 % ▸ | |
@@ -64,7 +64,7 @@ This page is about the newest code, on `main`. When the last release, 0.3.0, is 
 | 1.9.2 | 109 | ✅ | ✅ 1.9.2 | 🟨 83 % | 🟩 98 % | 🟧 50 % | 🟩 95 % | 🟧 74 % | 🟩 90 % | 🟥 45 % ▸ | |
 | 1.9.1 | 108 | ✅ | ✅ 1.9.1 | 🟨 83 % | 🟩 98 % | 🟧 50 % | 🟩 95 % | 🟧 74 % | 🟩 90 % | 🟥 45 % ▸ | |
 | 1.9 | 107 | ✅ | ✅ 1.9 | 🟨 83 % | 🟩 98 % | 🟧 50 % | 🟩 95 % | 🟧 74 % | 🟩 90 % | 🟥 45 % ▸ | |
-| 1.8 to 1.8.9 | 47 | ✅ | ✅ 1.8.9 | 🟥 31 % | 🟥 32 % | 🟥 43 % | 🟥 22 % | 🟧 70 % | 🟨 89 % | 🟥 45 % ▸ | The pack is off until the player turns it on; there is no off hand and no attack cooldown to see; the player's own netherite armor looks like diamond armor; powder snow can be stood on; a mount shows one rider, and elytra can't be steered |
+| 1.8 to 1.8.9 | 47 | ✅ | ✅ 1.8.9 | 🟥 31 % | 🟥 32 % | 🟥 43 % | 🟩 95 % | 🟧 70 % | 🟨 89 % | 🟥 45 % ▸ | The pack is off until the player turns it on; there is no off hand and no attack cooldown to see; the player's own netherite armor looks like diamond armor; powder snow can be stood on; a mount shows one rider, and elytra can't be steered |
 
 Versions in one row speak the same protocol. The last column adds up: a player on 1.12.2 has what stands in that row and in every row above it, but for what names
 other versions. 26.4 and 26.4.1 have all of it.
@@ -91,6 +91,7 @@ has seen every one of them there. What was played is in the two columns behind t
 
 | What | Versions | How sure |
 |---|---|---|
+| With Refract 0.3.0 newer items and blocks are older ones where another plugin has a resource pack | 1.8 to 26.3 | read in code |
 | With the pack, some newer blocks turn into the closest older one from 32 blocks away, and nearer where there are very many of them | 1.9 to 26.3 | measured |
 | Particles newer than the game are missing from the biomes of the server's data packs, and the closest old sounds play there | 1.16.2 to 26.3 | measured |
 | The player doesn't see their own spear being charged, only that of others | 1.21.2 to 1.21.10 | measured |
