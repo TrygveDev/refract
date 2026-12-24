@@ -63,6 +63,7 @@ pub fn go(ctx: mut Ctx<Store>) {
     ctx.store.window.teleport = none
     ctx.store.window.lacks.clear()
     ctx.store.first = to
+    ctx.fetch_aside()
     // What isn't there yet would hang at the wrong height until it is.
     for k in ctx.store.window.shown() {
         let (x, z) = chunk_of(k)
@@ -71,7 +72,6 @@ pub fn go(ctx: mut Ctx<Store>) {
         w.i32(z)
         ctx.to_client("unload_chunk", w)
     }
-    ctx.fetch_aside()
     let wheel = ctx.store.window.wheel
     if let t = waits {
         send_player(mut ctx, t)

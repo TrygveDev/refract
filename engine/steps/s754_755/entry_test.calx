@@ -6,7 +6,7 @@ module steps.s754_755.entry_test
 
 import gen.packets.{packet_names}
 import nbt.tag.{Form, write}
-import pipeline.{Atlas, Mode, Output, Routed, Translator}
+import pipeline.{Atlas, MAX_HOPS, Mode, Output, Routed, Translator}
 import settings.{Settings}
 import state.{Bound, State}
 import std.nbt.{Tag}
@@ -955,8 +955,8 @@ fn the_window_goes_down_with_the_player() {
     var data = String()
     for _ in 0..5 { data.push_str(one_state_section(1)) }
     let want: List<String> = [
-        "{cb("unload_chunk")}:0000004000000000",
         "{cb("map_chunk")}:{old_chunk(31, old_heights(70i64, 0i64), rows(0, 95), data, [4, 69])}",
+        "{cb("unload_chunk")}:0000004000000000",
         "{cb("position")}:{place(0.0, 64.0, 0.0)}{TURN}1f{OWN}",
         "{cb("entity_teleport")}:07{place(4.0, 123.0, 4.0)}000001",
     ]
@@ -986,6 +986,19 @@ fn a_block_that_changes_while_the_window_waits_is_in_both() {
     assert(down(mut t, "block_change", "{block_at(17, 7, 2)}{v(1)}") == ["{cb("block_change")}:{block_at(17, 7, 2)}{v(1)}"])
     let went = down(mut t, "map_chunk", "0000000100000000{chunk[16..chunk.len()]}")
     assert(went.len() == 4 and went[1] == "{cb("block_change")}:{block_at(1, 71, 2)}{v(1)}", "{went.len()}")
+}
+
+@test
+fn a_move_brings_everything_however_much_it_is() {
+    var t = whole_height()
+    let chunk = tall_chunk(24, [1, 1, 1, 1, 1], 70, [])
+    _ = down(mut t, "map_chunk", chunk.copy())
+    // More than one packet may visit steps (`pipeline.MAX_HOPS`).
+    let many = MAX_HOPS + 100
+    for id in 0..many { _ = down(mut t, "spawn_entity_living", "{v(id + 1000)}{"00".repeat(16)}{v(11)}{place(4.0, 60.0, 4.0)}000000000000000000") }
+    assert(goes(mut t, 39.0).1)
+    let went = down(mut t, "map_chunk", chunk.copy())
+    assert(went.len() == usize.wrap(many) + 2usize, "{went.len()}")
 }
 
 @test

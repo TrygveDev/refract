@@ -157,7 +157,8 @@ impl<S> Ctx<S> {
     }
 
     /// Sends the client what was set aside, in its order. The client's world lies elsewhere from here on, so a chunk that waits
-    /// between this step and the client goes, and `forget_alike` is done at once.
+    /// between this step and the client goes, and `forget_alike` is done at once. Of what the handler sends behind it, each packet has
+    /// a limit of its own on the steps it may visit (`pipeline.MAX_HOPS`), as it can be about every chunk and every entity.
     pub fn fetch_aside(mut self) {
         self.effects.push(Effect.FetchAside)
     }

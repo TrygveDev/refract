@@ -111,7 +111,7 @@ pub enum Mode {
 }
 
 /// The most step visits one call to `clientbound` or `serverbound` may cause, the packets its
-/// handlers send included.
+/// handlers send included. What a handler sends behind `Ctx.fetch_aside` has as many for each packet.
 pub const MAX_HOPS: i32 = 4096
 
 /// The limit on the size of what a client can send: the work (`wire.Reader.work`) one packet may
@@ -2615,7 +2615,10 @@ impl Translator {
         } else {
             self.recycle(written)
         }
+        // The visits that are left, once each packet has a limit of its own.
+        var left: i32? = none
         for effect in effects {
+            if left != none { self.hops_left = MAX_HOPS }
             match effect {
                 Effect.ToClient { name, start, end } => self.send(k, Bound.Clientbound, name, bytes, start, end, depth, mut out),
                 Effect.ToServer { name, start, end } => self.send(k + 1usize, Bound.Serverbound, name, bytes, start, end, depth, mut out),
@@ -2640,7 +2643,10 @@ impl Translator {
                 },
                 Effect.ForgetAlike => self.later.add(Late { node: k, state: self.session.state(k, Bound.Clientbound), id: 0, body: [], fresh: true, kind: FORGET }, false),
                 Effect.ToClientAside { name, start, end } => self.set_aside(k, name, bytes[start..end], depth, mut out),
-                Effect.FetchAside => self.fetch_aside(k, mut out),
+                Effect.FetchAside => {
+                    self.fetch_aside(k, mut out)
+                    if left == none { left = some(self.hops_left) }
+                },
                 Effect.DropAside => self.aside.clear(),
                 Effect.Pass => {
                     let far = self.far_id(k, id, hop.dest_id, next, way, state)
@@ -2692,6 +2698,7 @@ impl Translator {
                 Effect.Untranslated(_) => {},
             }
         }
+        if let l = left { self.hops_left = l }
         self.recycle(original)
         self.recycle(bytes)
     }
