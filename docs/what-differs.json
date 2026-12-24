@@ -24,7 +24,7 @@
   {"up_to": "1.19.4", "from": "1.19.4", "what": "an armor trim newer than the game, such as Bolt, isn't on the armor", "how": "measured"},
   {"up_to": "1.19.4", "what": "copper armor looks like leather armor dyed like copper when worn", "how": "measured"},
   {"up_to": "1.19.4", "from": "1.17", "what": "the player's own copper boots look like iron boots", "how": "measured"},
-  {"up_to": "1.19.3", "what": "a shelf looks like an open trapdoor of its wood", "how": "measured"},
+  {"up_to": "1.19.3", "what": "without the pack a shelf looks like an open trapdoor of its wood", "how": "measured"},
   {"up_to": "1.19.3", "what": "what is on a shelf hovers before it and turns, as something dropped does", "how": "measured"},
   {"up_to": "1.19.3", "what": "without the pack the smithing table opens as a hopper", "how": "measured", "readme": true},
   {"up_to": "1.19.3", "what": "a brush at work goes up and down like a tool and raises no dust, and others only hear it", "how": "measured"},
