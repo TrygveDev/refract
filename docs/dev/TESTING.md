@@ -1700,7 +1700,7 @@ It takes `--at-once` and `--only` as `evening.js` does, and then says when the f
 
 | Option | What it is for |
 |---|---|
-| `--perf 60` | Looks for so many seconds at what the server spends its time on, with Linux's `perf`: `perf.txt` in the run's file has the share of every function. Then for half as long at who called whom on the server's thread: `perf-callers.txt` has how long each function ran together with what it called, and for whom libc copied and cleared. |
+| `--perf 60` | Looks for so many seconds at what the server spends its time on, with Linux's `perf`: `perf.txt` in the run's file has the share of every function, and `perf-lines.txt` where in the plugin's six dearest functions the time goes, instruction by instruction. Then for half as long at who called whom on the server's thread: `perf-callers.txt` has how long each function ran together with what it called, and for whom libc copied and cleared. |
 | `--steady 8` | Fails with `KEEPS GROWING`, the limit and by how much it was passed, if the server has over 8 MiB more for each player in the last quarter than in the second. [Every night does it](#the-two-evenings-of-every-night). |
 | `--town` | Not the usual evening: everybody takes the pack with the newer textures and runs through a town of newer blocks. From 1.9 on the nearest of them have displays or armor stands over their stand-ins. |
 | `--at-once` | Everybody joins in the same second, as after a restart. |

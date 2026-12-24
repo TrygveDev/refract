@@ -7,7 +7,7 @@ import { glide, lookVector } from '../lib/evening/glide.js'
 import { fly, open, roam } from '../lib/evening/land.js'
 import { EveningPlayer, homeOf, numbers } from '../lib/evening/player.js'
 import { callerMoves } from '../lib/survival/driver-mineflayer.js'
-import { callersIn } from '../lib/evening/measure.js'
+import { callersIn, pluginsOwn } from '../lib/evening/measure.js'
 import { averages, joinsOf, orderOf } from '../lib/evening/pair.js'
 import { growing, readMspt, readProfile, readThreads, readTicks, summarize, told, wrong } from '../lib/evening/summary.js'
 import { byName, recordIn } from '../lib/evening/weigh.js'
@@ -280,4 +280,13 @@ test('who had libc copy, and how long a function and all it called took', () => 
   assert.match(said, /100\.00 % {2}send\n/)
   assert.match(said, / 50\.00 % {2}tick\n/)
   assert.match(said, /In libc for:\n 50\.00 % {2}bytes_of < send < tick\n$/)
+})
+
+test('the functions of the plugin on the server\'s thread, for a closer look', () => {
+  const text = `     3.10%  Server thread    calcite               [.] send_bytes      -      -
+     1.18%  Server thread    linux-x64.so          [.] refract_pipeline__Translator__deliver   -      -
+     0.40%  Chunk worker 1   linux-x64.so          [.] refract_other   -      -
+     0.20%  Server thread    linux-x64.so          [.] cx_free
+`
+  assert.deepEqual(pluginsOwn(text), ['refract_pipeline__Translator__deliver', 'cx_free'])
 })

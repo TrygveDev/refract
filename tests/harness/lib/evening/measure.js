@@ -13,7 +13,8 @@ const family = id => [id, ...fs.readFileSync(`/proc/${id}/task/${id}/children`, 
 /**
  * Looks a thousand times a second at what a process is doing, for `seconds`, with Linux's `perf`. Leaves `perf.txt` in `dir`: the
  * share of each function, thread by thread. Then it looks for half of that at who called whom on the server's thread, for
- * `perf-callers.txt`: less often, as each look copies 32 KB of the stack. With 8 KB many ended before they got to Calcite's own functions. Gives the lines of the largest shares.
+ * `perf-callers.txt`: less often, as each look copies 32 KB of the stack. With 8 KB many ended before they got to Calcite's own functions.
+ * `perf-lines.txt` has the dearest functions of the plugin's library, one instruction a line, with where in them the time went. Gives the lines of the largest shares.
  */
 export async function sampleProcess (pid, seconds, dir) {
   const data = path.join(dir, 'perf.data')
@@ -22,6 +23,10 @@ export async function sampleProcess (pid, seconds, dir) {
   const report = by => execFileSync('sudo', ['perf', 'report', '-i', data, '--stdio', '--no-children', '-s', by, '--percent-limit', '0.03'], { encoding: 'utf8', maxBuffer: 64 * MB, stdio: ['ignore', 'pipe', 'ignore'] })
   const [parts, functions] = [report('comm,dso'), report('comm,dso,symbol')]
   fs.writeFileSync(path.join(dir, 'perf.txt'), `${parts}\n${functions}`)
+  const dearest = pluginsOwn(functions).slice(0, 6).map(name => {
+    try { return execFileSync('sudo', ['perf', 'annotate', '-i', data, '--stdio', '--stdio-color', 'never', '--no-source', '-s', name], { encoding: 'utf8', maxBuffer: 256 * MB, stdio: ['ignore', 'pipe', 'ignore'] }) } catch (e) { return `${name}: ${e.message}` }
+  })
+  fs.writeFileSync(path.join(dir, 'perf-lines.txt'), dearest.join('\n\n'))
   execFileSync('sudo', ['rm', '-f', data])
   const named = (id, task) => { try { return fs.readFileSync(`/proc/${id}/task/${task}/comm`, 'utf8').trim() } catch { return '' } }
   const server = family(pid).flatMap(id => fs.readdirSync(`/proc/${id}/task`).filter(task => named(id, task) === 'Server thread'))[0]
@@ -35,6 +40,9 @@ export async function sampleProcess (pid, seconds, dir) {
   const rows = (text, n) => text.split('\n').filter(l => /^\s+[\d.]+%/.test(l)).slice(0, n).map(l => l.trimEnd())
   return [...rows(parts, 12), '', ...rows(functions, 70)]
 }
+
+/** The functions of the plugin's library on the server's thread, dearest first, from what `perf report -s comm,dso,symbol` writes. */
+export const pluginsOwn = text => [...text.matchAll(/^\s+[\d.]+%\s+Server thread\s+linux-x64\.so\s+\[\.\] (\S+)/gm)].map(([, name]) => name)
 
 /**
  * From what `perf script -F ip,sym,dso` writes, a stack for each time it looked: the share of the time in which each function was running or
