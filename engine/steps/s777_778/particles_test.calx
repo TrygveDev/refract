@@ -1,0 +1,50 @@
+module steps.s777_778.particles_test
+
+import steps.s777_778.items.{Items}
+import steps.s777_778.maps.{Maps}
+import steps.s777_778.particles.{particle_for}
+import wire.{Reader, Writer, from_hex, to_hex}
+
+// What a client of protocol `client` gets for the particle `text`, in 26.3's numbers: from 32 to 64 they are one lower than 26.4's.
+fn shown(client: i32, text: str) -> String ! Error {
+    var r = Reader.new(from_hex(String(text).replace(" ", "")))
+    var w = Writer.new()
+    try particle_for(client, Items.new(Maps.between(778, 777)!), mut r, mut w)
+    assert(r.left() == 0usize, "{r.left()} bytes left")
+    return to_hex(w.into_bytes())
+}
+
+@test
+fn what_drips_has_its_own_color() ! Error {
+    // Falling lava is a drip of lava up to 1.13.2, and that from dripstone falls from 1.14 on.
+    assert((try shown(404, "11")) == "10" and (try shown(477, "11")) == "11")
+    assert((try shown(404, "6a")) == "10" and (try shown(754, "6a")) == "11" and (try shown(755, "6a")) == "6a")
+    // Honey and a tear are dust (21) of their color, and a size.
+    assert((try shown(498, "59")) == "15009f82153f333333" and (try shown(573, "59")) == "59")
+    assert((try shown(578, "62")) == "15008208e33f333333")
+}
+
+@test
+fn souls_and_sculk_are_no_letters_and_no_sweep() ! Error {
+    // A sculk soul is a soul from 1.16 on, and one below that is dust.
+    assert((try shown(758, "30")) == "33" and (try shown(578, "30")) == (try shown(578, "34")))
+    assert((try shown(47, "34")) == "15007fe3ea3fc00000")
+    // A charge has a roll behind it, a shriek a delay and a vibration where it goes.
+    assert((try shown(758, "31 3f000000")) == "15000a64643f800000" and (try shown(758, "73 05")) == "150039d6e03fc00000")
+    assert((try shown(754, "3b 00 0000000000000001 14")) == "150039d6e03f800000")
+    assert((try shown(758, "24")) == "1e" and (try shown(759, "24")) == "23")
+}
+
+@test
+fn what_came_not_at_all_comes() ! Error {
+    // The dust of a pot, the flames of a trial spawner, and a pillar of the block it stands on.
+    assert((try shown(764, "75")) == "1500bab1c23f800000" and (try shown(764, "76")) == "27")
+    assert((try shown(765, "79 01")) == "0101" and (try shown(765, "77")) == "32" and (try shown(578, "77")) == "27")
+}
+
+@test
+fn leaves_have_the_color_of_their_tree() ! Error {
+    // Red poplar is a leaf with a color from 1.21.5 on, and dust below that. A tinted one says its color itself.
+    assert((try shown(776, "2c")) == "2effb03228" and (try shown(769, "2c")) == "1500b032283f333333")
+    assert((try shown(769, "2f 7f11aa22")) == "150011aa223f333333" and (try shown(770, "2f 7f11aa22")) == "2e7f11aa22")
+}

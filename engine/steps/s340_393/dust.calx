@@ -1,0 +1,61 @@
+/// A cloud of colored dust, for a game that has only single specks of it.
+///
+/// Up to 1.12.2 the packet has no place for the color of dust but the three numbers that say how far apart the specks lie, and those are a color only
+/// in a packet for no particles at all, which is one speck right where it says (`handleParticles` and the `EntityReddustFX` factory of the 1.8.9 and
+/// the 1.12.2 jar). So a cloud of twenty specks was one. Here it is a packet for each speck, up to `MOST` of them, and each lies where the newer game
+/// might have put it.
+module steps.s340_393.dust
+
+import wire.{Reader, Writer}
+
+/// `reddust`.
+const DUST: i32 = 30
+/// How many specks a cloud has at most. A plugin can send clouds all the time, and each speck is a packet.
+const MOST: i32 = 12
+
+/// What the places of the specks are drawn from.
+pub struct Dice {
+    state: u32 = 0x5EED
+}
+
+impl Dice {
+    // About as `nextGaussian`: how many standard deviations from the middle, four at most.
+    fn off(mut self) -> f32 {
+        var sum = -2.0f32
+        for _ in 0..4 {
+            self.state = u32.wrap(u64(self.state) * 1664525 + 1013904223)
+            // The low bits of such a row come round soon.
+            sum += f32.nearest(self.state >> 8) / 16777216.0
+        }
+        return sum * 1.732
+    }
+}
+
+/// The bodies of the `world_particles` for a cloud of 1.13's dust. `r` is behind the kind of particle.
+pub fn specks(dice: mut Dice, r: mut Reader) -> List<List<u8>> ! Error {
+    let far = try r.bool()
+    let at = [try r.f32(), try r.f32(), try r.f32()]
+    let apart = [try r.f32(), try r.f32(), try r.f32()]
+    // How fast they are, which dust hardly shows.
+    _ = try r.f32()
+    let count = try r.i32()
+    let red = try r.f32()
+    let (green, blue) = (try r.f32(), try r.f32())
+    // How large they are: these games draw it by chance.
+    _ = try r.f32()
+    var out = List<List<u8>>()
+    for _ in 0..count.max(1).min(MOST) {
+        var w = Writer.new()
+        w.i32(DUST)
+        w.bool(far)
+        for i in 0usize..3 { w.f32(if count == 0 { at[i] } else { at[i] + apart[i] * dice.off() }) }
+        // Without any red it is all red.
+        w.f32(if red == 0.0 { 0.0001 } else { red })
+        w.f32(green)
+        w.f32(blue)
+        w.f32(1.0)
+        w.i32(0)
+        out.push(w.into_bytes())
+    }
+    return out
+}

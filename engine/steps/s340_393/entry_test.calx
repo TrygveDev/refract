@@ -724,3 +724,37 @@ fn who_falls_slowly_has_a_levitation_below_zero() ! Error {
     _ = t.clientbound(id_of(393, "remove_entity_effect"), from_hex("4d1c"), mut out)
     assert(swims(mut t, 340, 79.7) == ["remove_entity_effect:4d19"] and out.problems.is_empty())
 }
+
+// 1.13's packet for `count` specks of blue dust.
+fn cloud_of_dust(count: i32) -> List<u8> {
+    var w = Writer.new()
+    w.i32(11)
+    w.bool(true)
+    for part in [8.0f32, 64.0, -3.0, 0.5, 0.0, 0.5, 0.1] { w.f32(part) }
+    w.i32(count)
+    for part in [0.0f32, 0.5, 1.0, 1.0] { w.f32(part) }
+    return w.into_bytes()
+}
+
+@test
+fn a_cloud_of_dust_is_a_cloud() ! Error {
+    var t = session(340)
+    let id = packet_names(393, State.Play, Bound.Clientbound).position(|n| n == "world_particles")!
+    for (count, specks) in [(0, 1usize), (1, 1), (5, 5), (400, 12)] {
+        var out = Output.new()
+        _ = t.clientbound(i32.wrap(id), cloud_of_dust(count), mut out)
+        assert(out.problems.is_empty() and out.to_client.len() == specks, "{count}: {out.to_client.len()}")
+        var places = List<f32>()
+        for p in out.to_client {
+            var r = Reader.new(out.body(p))
+            // Dust that is seen from far, and near the middle.
+            assert((try r.i32()) == 30 and (try r.bool()))
+            let x = try r.f32()
+            assert((x - 8.0).abs() <= 2.0 and (count > 0 or x == 8.0) and (try r.f32()) == 64.0 and ((try r.f32()) + 3.0).abs() <= 2.0, "{x}")
+            assert(not places.contains(x))
+            places.push(x)
+            // The color, which is no red at all here, as one speck of no count.
+            assert((try r.f32()) == 0.0001 and (try r.f32()) == 0.5 and (try r.f32()) == 1.0 and (try r.f32()) == 1.0 and (try r.i32()) == 0 and r.left() == 0usize)
+        }
+    }
+}

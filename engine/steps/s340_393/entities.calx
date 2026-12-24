@@ -6,6 +6,7 @@ import nbt.tag.{Form, copy}
 import fish.{KINDS, UNSEEN}
 import step.{Ctx, Handler}
 import steps.s340_393.chunk.{effect_state, state}
+import steps.s340_393.dust.{specks}
 import steps.s340_393.falls.{LEVITATION}
 import steps.s340_393.fish.{SHOWS, Told, comes, leave, told}
 import steps.s340_393.items.{down}
@@ -27,30 +28,29 @@ fn particle(s: Store, r: mut Reader, id: i32) -> (i32, i32, i32) ! Error {
     return (old, 0, 0)
 }
 
-/// Dust uses the offsets as RGB in a single-particle packet before 1.13.
+/// `world_particles`. A cloud of dust is a packet for each speck (`dust`).
 pub struct Particles {}
 impl Handler<Store> for Particles {
     fn run(ctx: mut Ctx<Store>) ! Error {
         let id = try ctx.r.i32()
-        let head = try ctx.r.bytes(13usize)
-        let tail = try ctx.r.bytes(20usize)
         if id == 11 {
-            ctx.w.i32(30)
-            ctx.w.raw(head)
-            let red = try ctx.r.f32()
-            ctx.w.f32(if red == 0.0 { 0.0001 } else { red })
-            try ctx.r.copy_to(mut ctx.w, 8usize)
-            _ = try ctx.r.f32()
-            ctx.w.f32(1.0)
-            ctx.w.i32(0)
+            for speck in try specks(mut ctx.store.dice, mut ctx.r) {
+                var w = Writer.new()
+                w.raw(speck)
+                ctx.to_client("world_particles", w)
+            }
             return
         }
+        let head = try ctx.r.bytes(13usize)
+        let tail = try ctx.r.bytes(20usize)
         let (old, a, b) = try particle(ctx.store, mut ctx.r, id)
-        ctx.w.i32(old)
-        ctx.w.raw(head)
-        ctx.w.raw(tail)
-        if id == 3 or id == 20 or id == 27 { ctx.w.varint(a) }
-        if id == 27 { ctx.w.varint(b) }
+        var out = Writer.new()
+        out.i32(old)
+        out.raw(head)
+        out.raw(tail)
+        if id == 3 or id == 20 or id == 27 { out.varint(a) }
+        if id == 27 { out.varint(b) }
+        ctx.to_client("world_particles", out)
     }
 }
 
