@@ -91,6 +91,7 @@ const LEAVES_OUT = 755
 export function way (look, carrier, protocol) {
   const { is, only } = carrier
   const { shape, veil, still, covers } = look.shape
+  if (is.solid && look.filled) return 'whole'
   if (is.solid && !look.opaque) return shape === 'cube' ? 'clear' : 'shape'
   const can = draws(carrier)
   const cut = veil === 1 && (can === 0 || (can === 2 && protocol < LEAVES_OUT))
@@ -196,6 +197,7 @@ export function cost (block, look, carrier, now, protocol, slowly = false) {
   if (way(look, carrier, protocol) === 'pieces') sum += 0.3
   // Leaves and the like are few, and the only ones for what light gets through.
   if (!is.solid && look.opaque) sum += 2.5
+  if (is.solid && look.filled) sum += 1
   return sum > MOST ? 'shape' : sum
 }
 

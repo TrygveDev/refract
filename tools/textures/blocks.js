@@ -1,6 +1,7 @@
 // The blocks of one version's pack: which states they go on, and the files that give those their looks.
 import { carriers, idle } from './carriers.js'
 import { stateOf } from './data.js'
+import { apartBy, colorOf } from './far.js'
 import { fewer, least } from './fewer.js'
 import { bare, lastOf, resolve, text, tint } from './files.js'
 import { OWN, match, prepare } from './match.js'
@@ -8,7 +9,7 @@ import { FLAT, joined, oldCarriers, partsOfLine, toldOf, upright } from './old.j
 import { applies, drawer, drawings, holed, locks } from './states.js'
 import { COLORS, tintOf } from './tint.js'
 import { setAside } from './under.js'
-import { inOrder, wanted } from './wanted.js'
+import { fromAfar, inOrder, wanted } from './wanted.js'
 
 /** The protocols that first read a form of model or blockstate that older games fail on. */
 const SINCE = {
@@ -30,9 +31,16 @@ export function chooseBlocks ({ newest, client, list, old, protocol, down, up, o
   const usable = old ? spare : spare.filter(s => down[up[s.id]] === s.id && down[up[s.to]] === s.to)
   const now = look => states[down[look.states[0]]]
   const lacks = wanted(newest.jar, newest.facts, down, up, idle).map(prepare)
-  const missing = old ? inOrder(lacks.map(upright), often, true) : inOrder(lacks, often, false, protocol >= OWN ? needs : undefined)
+  const unlike = block => {
+    const look = block.looks.find(l => l.usual) ?? block.looks[0]
+    const state = now(look)
+    const [mine, its] = [colorOf(newest.jar, look.parts, block.name, block.facts), state.line && colorOf(client.jar, partsOfLine(client.jar, state.line), state.block, state.facts)]
+    return mine && its ? apartBy(mine, its) : null
+  }
+  const missing = old ? coats ? fromAfar(lacks.map(upright), often, unlike) : inOrder(lacks.map(upright), often, true) : inOrder(lacks, often, false, protocol >= OWN ? needs : undefined)
   const right = alreadyRight(newest.jar, client.jar, now, up)
   for (const b of missing) {
+    if (old && coats) fill(b)
     if (toldOf(b.name, protocol) || b.looks.every(l => right(b, l))) b.why = 'same'
     else if (!b.why && b.looks.some(l => !reads(newest.jar, l, protocol))) b.why = 'unread'
   }
@@ -43,6 +51,12 @@ export function chooseBlocks ({ newest, client, list, old, protocol, down, up, o
 
 /** The block states a client gets as others, by what match.js found and what is drawn as nothing (`emptied` in under.js). */
 export const pairs = ({ shown, doubles }, down, up, empty = []) => pairsOf([...shown, ...empty, { looks: doubles }], down, up)
+
+// Leaves have holes, and up to 1.12.2 next to no line is left for a whole block one sees through. So there they may go as one that isn't: the game draws its holes in
+// the color Mojang's picture has under them, which is black, as it does with its own leaves if the graphics are set to fast.
+function fill ({ facts, looks }) {
+  if (/Leaves/.test(facts.class)) for (const look of looks) look.filled = look.shape.shape === 'clear cube'
+}
 
 // Whether a look is what the client draws of the stand-in anyway: a cauldron of water where water has no
 // cauldron of its own yet, or copper with wax where it is known without.

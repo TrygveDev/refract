@@ -5,6 +5,7 @@
 // themselves, and each needs another that looks and acts the same. facts/OldLooks.java asked the client for the lines.
 import fs from 'node:fs'
 import path from 'node:path'
+import { FREE } from './carriers.js'
 import { items, stateOf, states, statesOf } from './data.js'
 import { bare, resolve, text } from './files.js'
 import { drawer, partsOf } from './states.js'
@@ -209,8 +210,9 @@ export function oldCarriers (jar, all, down) {
 // A silverfish makes a stone quick to dig. Few of those are met, and one that is sent as plain stone is dug as the
 // server says: the game shows it dug a little early or late. The slab only a command gives sounds like stone.
 function same (a, b) {
-  return felt(a) === felt(b) && (a.facts.sound === b.facts.sound || a.block === PETRIFIED) && a.facts.layer === b.facts.layer && !a.facts.tinted === !b.facts.tinted &&
-    (alike(a.is.hard, b.is.hard) || a.facts.class === 'InfestedBlock')
+  const grows = a.facts.class === b.facts.class && FREE[a.facts.class]?.grows
+  return (grows ? felt({ is: { ...a.is, outline: null } }) === felt({ is: { ...b.is, outline: null } }) : felt(a) === felt(b)) && (a.facts.sound === b.facts.sound || a.block === PETRIFIED) && a.facts.layer === b.facts.layer && !a.facts.tinted === !b.facts.tinted &&
+    (alike(a.is.hard, b.is.hard) || a.facts.class === 'InfestedBlock' || a.props.type === 'double')
 }
 
 // The names of report.js.

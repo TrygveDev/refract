@@ -100,4 +100,24 @@ export function inOrder (list, often, scarce = false, needs = b => b.looks.lengt
   })
 }
 
+// What lies in stone. A player meets it from near, where a coat does as well as a state.
+const BURIED = /(_ore|^ancient_debris|^raw_\w+_block|^infested_\w+|^(budding_)?amethyst_block|^smooth_basalt|^dripstone_block|^sculk\w*|^potent_sulfur)$/
+// What houses are built of: there are stairs or slabs of it.
+const built = name => { const base = name.replace(/_planks$|_block$|s$/, ''); return blocks.has(`${base}_stairs`) || blocks.has(`${base}_slab`) }
+
+/**
+ * The order for a game with room for few that lays coats over the rest (coats.js), which are there for the nearest blocks only: what the ground is made of as `inOrder`
+ * has it, then what looks most unlike its stand-in from afar, for each state it takes. `unlike` gives that for a block (`apartBy` in far.js), or null. What grows counts twice as much as what
+ * houses are built of, and that more than twice as much as anything else, of which there is one here and there. What lies in stone comes last.
+ */
+export function fromAfar (list, often, unlike) {
+  const rank = new Map(inOrder(list, often, true).map((b, i) => {
+    const { place, wild } = often.get(b.name)
+    const group = b.name === FIRST ? 0 : BURIED.test(b.name) || b.name === LAST ? 3 : place === 0 ? 1 : 2
+    const much = place === 1 && wild ? 1 : built(b.name) ? 0.5 : 0.2
+    return [b, [group, group === 2 ? -(unlike(b) ?? 0) * much / b.looks.length : 0, i]]
+  }))
+  return [...list].sort((a, b) => { const [x, y] = [rank.get(a), rank.get(b)]; return x[0] - y[0] || x[1] - y[1] || x[2] - y[2] })
+}
+
 export const placeName = place => PLACES[place]?.[0] ?? 'nowhere'
