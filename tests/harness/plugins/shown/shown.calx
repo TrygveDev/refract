@@ -1,13 +1,17 @@
 /// Another plugin on the server, for scenes and `every-value.js`: `/see <what>` shows the player who writes it something the
 /// server itself doesn't have, as plugins for lobbies, shops and quests do through Calcite's virtual objects. `/see less`
-/// changes what is shown, and `/see nothing` takes it all away. `/see alone` leaves everybody who is there out of the player's list. `/see below` puts the first of the two lines of `/see players` under the other. What a player answers to `/see question` everybody reads in the chat. "What the games themselves read" in docs/dev/TESTING.md.
-import calcite.{AbiError, CALL_KIND_COMMAND, CALL_KIND_DIALOG, GlobalCtx, Player, RegionCtx, STATUS_OK, VirtualObject}
+/// changes what is shown, and `/see nothing` takes it all away. `/see alone` leaves everybody who is there out of the player's list. `/see below` puts the first of the two lines of `/see players` under the other. What a player answers to `/see question` everybody reads in the chat. `/see pack` sends the player a resource pack with nothing in it, as a plugin does that changes packs from one place to the next: up to 1.20.2 it takes the place of the one the player has. "What the games themselves read" in docs/dev/TESTING.md.
+import calcite.{AbiError, CALL_KIND_COMMAND, CALL_KIND_DIALOG, GlobalCtx, PROTOCOL_STATE_PLAY, Player, RegionCtx, STATUS_OK, VirtualObject}
 import calcite.{VIRTUAL_KIND_BOSS_BAR, VIRTUAL_KIND_CAMERA, VIRTUAL_KIND_DIALOG, VIRTUAL_KIND_FAKE_BLOCK, VIRTUAL_KIND_FAKE_ENTITY, VIRTUAL_KIND_HOLOGRAM, VIRTUAL_KIND_SCOREBOARD, VIRTUAL_KIND_TAB_LIST, VIRTUAL_KIND_WORLD_BORDER}
-import calcite.kit.{CommandInput, Dialog, DialogAnswer, arg_spec, arg_text, command_spec, dialog_answer, input_of, to_bytes}
+import calcite.kit.{CommandInput, Dialog, DialogAnswer, PackSource, arg_spec, arg_text, command_spec, dialog_answer, input_of, publish_pack, to_bytes}
 import std.nbt.{Tag}
 
 /// More objects than are made here before `/see nothing`.
 const MOST: u64 = 100
+
+/// The pack of `/see pack`, and 26.4.1's `clientbound/minecraft:resource_pack_push`.
+const PACK: str = "empty"
+const RESOURCE_PACK_PUSH: u32 = 83
 
 fn text(s: String) -> Tag {
     return Tag.String(s.copy())
@@ -152,6 +156,17 @@ fn see(c: RegionCtx, player: Player, what: String) ! AbiError {
         }
         return
     }
+    if what == "pack" {
+        let connection = try c.player_connection(player)
+        let url = try c.resource_pack_url(connection, String(PACK))
+        // Its UUID, its address, no SHA-1, not required and no text of its own.
+        var push: List<u8> = [1u8; 16]
+        push.push(u8.wrap(url.len()))
+        push.extend(url.to_bytes())
+        push.extend([0u8, 0u8, 0u8])
+        try c.packet_send(connection, PROTOCOL_STATE_PLAY, RESOURCE_PACK_PUSH, push)
+        return
+    }
     if what == "question" {
         var d = Dialog { title: "The shop", message: "What do you want?", buttons: ["Buy", "Sell", "Leave"] }
         d.fields.insert("amount", "How many")
@@ -171,6 +186,8 @@ fn see(c: RegionCtx, player: Player, what: String) ! AbiError {
 
 @export_c("calcite_v1_on_load")
 fn load(ctx: u64) -> i32 {
+    let empty = PackSource.Files([(String("pack.mcmeta"), String("\{\"pack\":\{\"pack_format\":3,\"description\":\"Nothing\"\}\}").to_bytes())])
+    if let err(e) = publish_pack(GlobalCtx { token: ctx }, String(PACK), empty, 1) { return e.code }
     let what = arg_spec("what", String("word"), LinkedMap<String, Tag>(), false)
     let spec = command_spec([String("see")], [what], 1, String(), "region")
     match (GlobalCtx { token: ctx }).command_register(spec) {

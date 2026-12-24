@@ -3,9 +3,9 @@
 /// and their sources.
 module steps.s765_766.clientbound
 
-import nbt.tag.{Form, copy, read, write}
+import nbt.tag.{Form, copy, read, skip_without, write}
 import std.nbt.{Tag}
-import steps.s765_766.blocks.{entity_down}
+import steps.s765_766.blocks.{CHANGED, entity_down}
 import session.{Seen}
 import step.{Ctx, Handler, Quick, Through}
 import steps.s765_766.items.{Stack, read_cost, read_stack, slot_down, write_slot}
@@ -645,14 +645,23 @@ fn entities(store: Store, n: usize, r: mut Reader, w: mut Writer) -> i32 ! Error
     var kept = 0
     for _ in 0usize..n {
         // Packed x and z, y.
-        let head = try r.bytes(3usize)
+        let head = r.mark()
+        try r.skip(3usize)
         let kind = try r.varint()
-        let tag = try read(mut r, Form.Nameless)
-        if kind == VAULT_766 {
+        let start = r.mark()
+        if try skip_without(mut r, Form.Nameless, CHANGED[..]) {
+            if kind != VAULT_766 {
+                r.copy_since(head, mut w)
+                kept += 1
+            }
             continue
         }
-        w.raw(head)
-        w.varint(kind)
+        let tag = try read(mut r, Form.Nameless)
+        if kind == VAULT_766 { continue }
+        let end = r.mark()
+        r.seek(start)
+        r.copy_since(head, mut w)
+        r.seek(end)
         try entity_tag(store, mut w, tag)
         kept += 1
     }

@@ -146,6 +146,16 @@ pub fn old_game_event(id: i32) -> i32 {
 /// enchantment IDs (`EnchantmentMenu`).
 pub const ENCHANTMENT_MENU: i32 = 12
 
+/// What shows a boat's chest (`chests`): the stand in its front seat, the one with the chest, and the way the client was told that the boat stands.
+pub struct Chest {
+    pub front: i32
+    pub back: i32
+    pub yaw: u8
+}
+
+/// The first of our own IDs. Those of `s761_762` count up from twice of it, and a server's from 1.
+const FIRST_ID: i32 = -268435456
+
 pub struct Store {
     /// Registry IDs from 1.19 to 1.18.2, with the mob effects and enchantments.
     pub down: Ids
@@ -159,6 +169,9 @@ pub struct Store {
     pub chat: Map<i32, ChatKind>
     /// Entities whose metadata the step changes, by entity ID.
     pub kinds: Map<i32, Kind>
+    /// What shows the chest of each boat that has one, by the boat's ID, and the next ID for more of it.
+    pub chests: Map<i32, Chest>
+    pub next: i32
     /// The window ID of the open enchanting table, or -1.
     pub enchanting: i32
     /// The player's entity ID, and their effects without an end: 1.18.2's ID to amplifier and flags.
@@ -220,7 +233,7 @@ pub fn new_store() -> Store {
     down.maps.value.enchantments = maps.table(759, 758, Registry.Enchantment)
     var up = Ids.between(758, 759)!
     up.maps.value.effects = maps.table(758, 759, Registry.Effect)
-    return Store { down: down, up: up, dimensions: Map<String, Tag>(), sections: -1, chat: Map<i32, ChatKind>(), kinds: Map<i32, Kind>(), enchanting: -1, player: -1, endless: Map<i32, (u8, u8)>(), beats: 0, sequence: 0, digs: Digs.new(), clock: 0i64 }
+    return Store { down: down, up: up, dimensions: Map<String, Tag>(), sections: -1, chat: Map<i32, ChatKind>(), kinds: Map<i32, Kind>(), chests: Map<i32, Chest>(), next: FIRST_ID, enchanting: -1, player: -1, endless: Map<i32, (u8, u8)>(), beats: 0, sequence: 0, digs: Digs.new(), clock: 0i64 }
 }
 
 @test

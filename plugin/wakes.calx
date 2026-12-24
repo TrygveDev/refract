@@ -17,31 +17,39 @@ pub const WAKE: u32 = 0x5E000000
 /// How many ticks the region waits. The way there and back takes one more.
 const WAITS: u32 = 2
 
-/// Asks for a turn, if the server knows who plays.
-pub fn ask(net: NetCtx, current: Connection) {
+/// Asks for a turn, if the server knows who plays. With `each` it is one in every tick until then.
+pub fn ask(net: NetCtx, current: Connection, each: bool) {
     let ok(player) = net.connection_player(current) else return
     var w = Writer.new()
     w.u64(player.raw)
+    w.bool(each)
     if let err(_) = net.message_send(MESSAGE_TARGET_PLAYER, player.raw, u32.wrap(WAKES), w.into_bytes(), 0) { return }
 }
 
 /// The message has come to the region. The player may have left since, and an error here would count as a fault of the plugin.
 pub fn asked(region: RegionCtx) {
     let ok(input) = region.invocation_input() else return
-    let player = whom(input) else return
-    if let err(_) = schedule(region, TaskOn.Player(player), WAITS, 0, WAKE, input) { return }
+    let (player, each) = whom(input) else return
+    if each { send(region, player) }
+    for wait in (if each { 1u32 } else { WAITS })..=WAITS { if let err(_) = schedule(region, TaskOn.Player(player), wait, 0, WAKE, input) { return } }
 }
 
 /// The ticks have passed.
 pub fn wake(region: RegionCtx) {
     let ok(input) = region.invocation_input() else return
-    let player = whom(input) else return
+    let (player, _) = whom(input) else return
+    send(region, player)
+}
+
+fn send(region: RegionCtx, player: Player) {
     let ok(connection) = region.player_connection(player) else return
     if let err(_) = region.packet_send(connection, PROTOCOL_STATE_PLAY, custom_payload(), wake_message()) { return }
 }
 
-fn whom(input: List<u8>) -> Player? {
+// Who asked, and whether for each tick.
+fn whom(input: List<u8>) -> (Player, bool)? {
     var r = Reader.new(input.copy())
     let ok(raw) = r.u64() else return none
-    return some(Player { raw: raw })
+    let ok(each) = r.bool() else return none
+    return some((Player { raw: raw }, each))
 }

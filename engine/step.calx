@@ -117,6 +117,16 @@ impl<S> Ctx<S> {
         self.effects.push(Effect.ToClient { name: name, start: start, end: self.bytes.len() })
     }
 
+    /// The same for a window, which goes on without a copy: a chest of books is 700 KB.
+    pub fn window_to_client(mut self, body: own Writer) {
+        if not self.bytes.is_empty() or self.refused(body) {
+            self.to_client("window_items", body)
+            return
+        }
+        self.bytes = body.into_bytes()
+        self.effects.push(Effect.ToClient { name: "window_items", start: 0, end: self.bytes.len() })
+    }
+
     /// Sends a packet toward the client that is large and can wait: the steps between take turns with
     /// the packets that come after it (`later.calx`). Everything sent this way arrives in the order it
     /// was sent in. With `replaces`, it takes the place of the last such packet of the same name if
@@ -240,6 +250,9 @@ impl<S> Ctx<S> {
         self.effects.push(Effect.Dressed(on, coats))
     }
 
+    /// Whether some step has said so of this client by `dressed` before this packet.
+    pub fn has_pack(self) -> bool { return self.call.dressed }
+
     /// Tells the engine whether the client shows the windows it lacks as the pictures its pack from Refract has of them (`types.pictures`).
     /// Every step then finds it in `pictures`.
     pub fn pictured(mut self, on: bool) {
@@ -316,6 +329,9 @@ impl<S> Ctx<S> {
     pub fn sheets(mut self, bytes: List<u8>) {
         self.effects.push(Effect.Sheets(bytes.copy()))
     }
+
+    /// Tells the engine whether the player is a spectator who would see the armor stands that show mobs before 1.19.4 (`likeness`).
+    pub fn haunts(mut self, on: bool) { self.effects.push(Effect.Haunts(on)) }
 
     /// Has the host send the client the chunks and the items it has once more, for one that is shown them otherwise
     /// from now on. They come through every step as they did the first time. Nothing happens while `hold` still keeps all of
