@@ -71,7 +71,7 @@ run(async () => {
   const report = { ok: false, logDir, problems: [], took: [], runs: [] }
   // Whose files it changes doesn't matter to a bot, so all get the same.
   const theirs = values['own-pack'] && ownPack('1.16.5', { items: ['copper_nugget'] })
-  const files = theirs && await serveOwn(portsFor(taskFrom(values)).spare[0], theirs)
+  const files = theirs ? await serveOwn(portsFor(taskFrom(values)).spare[0], theirs) : null
   const server = await startCalcite({
     port: ports[0],
     forwardingSecret: secret,
@@ -203,7 +203,8 @@ run(async () => {
       pack()
       try { await joining } catch (e) { report.problems.push(`the first visitor on ${gameVersionOf(bot.protocol)}: ${e.message}`) }
     })
-    if (!await until(() => count(JOINED) >= first.length, 30000)) report.problems.push(`the server's own pack and Refract's were made one for only ${count(JOINED)} of ${first.length} games`)
+    // One is made after the other, and each has a few MB.
+    if (!await until(() => count(JOINED) >= first.length, 180000)) report.problems.push(`the server's own pack and Refract's were made one for only ${count(JOINED)} of ${first.length} games`)
     for (const bot of first) await bot.quit()
     await each(players, async p => { try { await p.joins() } catch (e) { p.r.problems.push(`joining: ${e.message}`) } })
     const everyone = (when, round) => Promise.all(players.map(p => p.plays(when, round)))
