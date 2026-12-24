@@ -3,13 +3,14 @@
 module steps.s340_393.chunk
 
 import mappings.lookup.{IdMap}
-import nbt.tag.{Form, read, write}
+import nbt.tag.{Form, read, skip_without, write}
 import std.nbt.{Tag}
 import step.{Ctx, Handler}
 import steps.s340_393.chests.{MOST, Shown, chest, chunk_key, place_key}
 import steps.s340_393.items.{patterns, plain}
 import steps.s340_393.store.{Store, new_store}
 import types.ids.{Ids}
+import types.tiles.{number_at}
 import types.v1161.{pack_spanning}
 import wire.{Position, Reader, Writer}
 
@@ -174,6 +175,9 @@ fn create(pos: Position) -> Tag {
     return t
 }
 
+// The fields `convert` changes.
+const CONVERTED: [str; 2] = ["CustomName", "Patterns"]
+
 fn convert(data: mut Tag) {
     if let name = (data.get(String("CustomName")) ?? Tag.End).as_str() {
         _ = data.insert(String("CustomName"), Tag.String(plain(name, 32767)))
@@ -242,6 +246,15 @@ pub fn chunk(ids: Ids, biomes: IdMap, sky: bool, r: mut Reader, w: mut Writer) -
     let n = try r.count(65536usize)
     var entities = Writer.new()
     for _ in 0usize..n {
+        let start = r.mark()
+        if try skip_without(mut r, Form.Named, CONVERTED[..]) {
+            let mine = not tiles.is_empty() and tiles.contains(place_key((try number_at(mut r, start, "x")) ?? -1, (try number_at(mut r, start, "y")) ?? -1, (try number_at(mut r, start, "z")) ?? -1))
+            if not mine {
+                r.copy_since(start, mut entities)
+                continue
+            }
+            r.seek(start)
+        }
         var data = (try read(mut r, Form.Named)) ?? Tag.End
         let Tag.Compound(_) = data else { fail "invalid block entity" }
         convert(mut data)

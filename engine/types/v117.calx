@@ -24,12 +24,12 @@
 ///   (`ClientboundLevelChunkPacket`, `ChunkBiomeContainer`). See `sections_down`.
 module types.v117
 
-import nbt.tag.{Form, copy}
+import nbt.tag.{Form, copy, read, skip_without, write}
 import std.nbt.{Tag}
 import types.chunk.{bits_for}
 import types.ids.{Ids}
 import types.substitute.{Shape, copy_stack}
-import wire.{MAX_STRING, Reader, Writer, from_hex, to_hex}
+import wire.{MAX_STRING, Reader, WireError, Writer, from_hex, to_hex}
 
 /// The end of an entity's metadata.
 pub const END: u8 = 0xFF
@@ -183,6 +183,28 @@ pub fn block_entity_tag(name: own String, x: i32, y: i32, z: i32, data: own Tag?
         }
     }
     return Tag.Compound(out)
+}
+
+// The fields a 1.17 block entity begins with, and the one that has another form there.
+const PLACE: [str; 5] = ["id", "x", "y", "z", "SpawnData"]
+
+/// Reads the data of a block entity, a named tag, and writes it as `block_entity_tag` makes it. One with none of the fields that change is copied.
+pub fn block_entity(name: own String, x: i32, y: i32, z: i32, r: mut Reader, w: mut Writer) ! WireError {
+    let start = r.mark()
+    if r.next_is("\u{a}\0\0") and (try skip_without(mut r, Form.Named, PLACE[..])) {
+        w.raw([10, 0, 0])
+        w.field(8, "id")
+        w.java_string(name)
+        for (key, at) in [("x", x), ("y", y), ("z", z)] {
+            w.field(3, key)
+            w.i32(at)
+        }
+        r.copy_since(start + 3usize, mut w)
+        return
+    }
+    r.seek(start)
+    let data = try read(mut r, Form.Named)
+    write(mut w, Form.Named, some(block_entity_tag(name, x, y, z, data)))
 }
 
 // The ID particle data kind `kind` has in `protocol`, or -1.

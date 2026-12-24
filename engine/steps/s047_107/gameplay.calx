@@ -5,6 +5,7 @@ import nbt.tag.{Form, skip}
 import state.{Bound, Dir, State}
 import std.json.{Json}
 import step.{Ctx, Handler, Table}
+import steps.s047_107.fish
 import steps.s047_107.inventory
 import steps.s047_107.inventory.{plain, uses}
 import steps.s047_107.names.{teamed, under, update_all, walked}
@@ -22,6 +23,7 @@ fn world(store: mut Store, dimension: i32) {
     store.names.clear()
     store.faint.clear()
     store.titled = 0
+    store.swimming = 0
     store.brewing = -1
     store.enchanting = -1
     store.thin.clear()
@@ -191,7 +193,10 @@ struct Interact {}
 impl Handler<Store> for Interact {
     fn run(ctx: mut Ctx<Store>) ! Error {
         var body = Writer.new()
-        body.varint(under(try ctx.r.varint()))
+        let id = try ctx.r.varint()
+        let swimmer = fish.of(id)
+        if swimmer != none { fish.clicked(mut ctx) }
+        body.varint(swimmer ?? under(id))
         let action = try ctx.r.varint()
         body.varint(action)
         if action == 1 {
