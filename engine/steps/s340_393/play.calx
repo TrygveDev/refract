@@ -14,12 +14,14 @@ import wire.{MAX_STRING, Writer}
 pub struct Join {}
 impl Handler<Store> for Join {
     fn run(ctx: mut Ctx<Store>) ! Error {
-        try ctx.r.skip(5usize)
+        ctx.store.player = try ctx.r.i32()
+        _ = try ctx.r.u8()
         ctx.store.skylight = (try ctx.r.i32()) == 0
         ctx.store.kinds.clear()
         ctx.store.fish = Fish.new()
         ctx.store.tiles.clear()
         ctx.store.chests.clear()
+        ctx.store.lift.clear()
         ctx.store.has.clear()
         ctx.store.board = Board.new()
         ctx.store.counted = Counted.new()
@@ -36,6 +38,7 @@ impl Handler<Store> for Respawn {
         ctx.store.fish = Fish.new()
         ctx.store.tiles.clear()
         ctx.store.chests.clear()
+        ctx.store.lift.clear()
         ctx.store.has.clear()
         ctx.pass()
     }

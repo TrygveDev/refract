@@ -34,8 +34,8 @@
 ///
 /// `--memory` runs the engine in a heap of its own, as Calcite runs a player's. Standard output then has a line for
 /// the start and for each input packet instead of the translated packets: the bytes in use, the bytes the heap
-/// has taken from the system and, for a packet, the processor time in microseconds, the loop turns and the most it has held at once. Such a heap gives
-/// nothing back until the player leaves, so the second number is what the player costs.
+/// has taken from the system and, for a packet, the processor time in microseconds, the loop turns, the most it has held at once and
+/// whether it went on as it was (1) or was taken apart (0). Such a heap gives nothing back until the player leaves, so the second number is what the player costs.
 /// `--beside 47,340,340` has players of these versions get each packet too, after the one that is measured. Then little of
 /// what that one needs is still in the processor's cache when its next packet comes, as on a server with many players.
 /// The first three numbers but the time are then about all of them together.
@@ -343,7 +343,7 @@ fn weigh(heap: Heap, args: Args, state: State, join: bool, only: Bound?) -> i64?
     }
     var times = Times { wanted: true, spent: [] }
     var out = Output.new()
-    println("{heap.used()} {memory().0} 0 0 {heap.peak()}")
+    println("{heap.used()} {memory().0} 0 0 {heap.peak()} 0")
     // In a block of one size all along, so that reading the input leaves nothing behind in what is measured.
     var input = List<u8>()
     input.reserve(INPUT)
@@ -368,7 +368,8 @@ fn weigh(heap: Heap, args: Args, state: State, join: bool, only: Bound?) -> i64?
                     if problem.kind == ProblemKind.HandlerFailed { failed += 1 }
                 }
             }
-            println("{heap.used()} {memory().0} {nanos / 1000} {turns} {heap.peak()}")
+            let whole = if let Routed.Forward(_) = routed { 1 } else { 0 }
+            println("{heap.used()} {memory().0} {nanos / 1000} {turns} {heap.peak()} {whole}")
             for i in 0usize..others.len() {
                 _ = if bound == Bound.Clientbound { others[i].clientbound(head.0, body, mut out) } else { others[i].serverbound(head.0, body, mut out) }
             }
