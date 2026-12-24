@@ -1,6 +1,10 @@
 // Independent client-side interpretation of block states and inventory slots.
 // The engine's mapping tables are deliberately not used as expected results.
+import fs from 'node:fs'
 import minecraftData from 'minecraft-data'
+
+// The numeric states minecraft-data names wrongly, as the game has them. The rules say where that is read.
+const RIGHT = Object.fromEntries([...fs.readFileSync(new URL('../../../tools/datagen/mappings/borrow.txt', import.meta.url), 'utf8').matchAll(/^numeric (\d+:\d+) (\S+) --/gm)].map(([, key, state]) => [key, state]))
 
 // A flattened ID is a mixed-radix index. The last property changes fastest.
 export function properties (block, id) {
@@ -21,7 +25,7 @@ export function blockIndex (protocol, blocks) {
   if (protocol < 393) {
     const available = new Set(blocks.map(b => b.id))
     if (protocol === 210) for (let id = 213; id <= 217; id++) available.add(id)
-    for (const [key, spec] of Object.entries(minecraftData.legacy.pc.blocks)) {
+    for (const [key, spec] of Object.entries({ ...minecraftData.legacy.pc.blocks, ...RIGHT })) {
       const [id, meta] = key.split(':').map(Number)
       if (!available.has(id)) continue
       const [name, fields] = spec.replace(/^minecraft:/, '').replace(/\]$/, '').split('[')
@@ -80,6 +84,7 @@ export function stateProblem (protocol, source, target, names) {
   else if (props.axis && target.props.axis) fields = ['axis']
   else if (target.name === 'pointed_dripstone') fields = ['vertical_direction', 'thickness']
   else if (name === 'command_block' && protocol < 107) fields = [] // it got a direction in 1.9
+  else if (name === 'comparator') fields = ['facing', 'mode', 'powered']
   else if (name === target.name && props.facing && target.props.facing) fields = ['facing']
   for (const key of fields) {
     if (props[key] !== target.props[key]) return key + ': ' + props[key] + ' -> ' + target.props[key]

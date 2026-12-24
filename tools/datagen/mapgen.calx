@@ -370,7 +370,7 @@ fn origins(sp: List<Space?>) -> String {
 }
 
 fn flattening_text() -> String {
-    return "This is the flattening. Before it, block states and items are `id * 16 + meta`; after it, they are named. Each numeric ID is named with minecraft-data's `common/legacy.json`, and the step maps by those names:\n\n- Down, every 1.13 state goes to the numeric state with the same name and the most properties in common. Properties a meta can't hold (a stair's shape, a fence's or a pane's connections, a door's other half, waterlogging, note block instruments and notes, a redstone wire's sides) are dropped: the client works most of them out from the neighbours.\n- Up, every numeric state goes to the 1.13 state that maps back to it and is nearest its block's default state.\n- A numeric ID legacy.json doesn't list (an unused meta) takes its block's or item's name, and maps through it.\n- Item damage values are not durability here: a damaged tool is `id * 16 + meta` only for meta 0 to 15. The item steps must move the damage into the item's NBT or component, which this table doesn't do.\n- Not covered: block entity data (signs' text, banners' patterns, skulls' owners, flower pots' contents and the rest), which pre-1.13 versions keep outside the block state, and whatever the tag and recipe registries need.\n\n"
+    return "This is the flattening. Before it, block states and items are `id * 16 + meta`; after it, they are named. Each numeric ID is named with minecraft-data's `common/legacy.json`, but for those `borrow.txt` names (`numeric`), and the step maps by those names:\n\n- Down, every 1.13 state goes to the numeric state with the same name and the most properties in common. Properties a meta can't hold (a stair's shape, a fence's or a pane's connections, a door's other half, waterlogging, note block instruments and notes, a redstone wire's sides) are dropped: the client works most of them out from the neighbours.\n- Up, every numeric state goes to the 1.13 state that maps back to it and is nearest its block's default state.\n- A numeric ID legacy.json doesn't list (an unused meta) takes its block's or item's name, and maps through it.\n- Item damage values are not durability here: a damaged tool is `id * 16 + meta` only for meta 0 to 15. The item steps must move the damage into the item's NBT or component, which this table doesn't do.\n- Not covered: block entity data (signs' text, banners' patterns, skulls' owners, flower pots' contents and the rest), which pre-1.13 versions keep outside the block state, and whatever the tag and recipe registries need.\n\n"
 }
 
 fn step_report(lo: i32, hi: i32, lo_sp: List<Space?>, hi_sp: List<Space?>, done: List<Done>, missing: List<String>) -> String {
@@ -398,13 +398,36 @@ fn step_report(lo: i32, hi: i32, lo_sp: List<Space?>, hi_sp: List<Space?>, done:
     return s
 }
 
+/// Gives the numeric block states of `rules` the names the game has for them. One that legacy.json has right by now is an error, so that no rule outlives its need.
+fn set_right(legacy: mut Legacy, rules: List<(i32, String)>) ! Error {
+    for (k, state) in rules {
+        if not legacy.blocks.contains(k) { fail "`numeric {k / 16}:{k % 16}` in borrow.txt: legacy.json has no such state" }
+        if parse_state(legacy.blocks[k]) == parse_state(state) { fail "`numeric {k / 16}:{k % 16}` in borrow.txt isn't needed any more" }
+        legacy.blocks.insert(k, state.copy())
+    }
+}
+
+@test
+fn a_wrong_name_of_legacy_json_is_set_right_as_long_as_it_is_wrong() ! Error {
+    var legacy = Legacy { blocks: SortedMap<i32, String>(), items: SortedMap<i32, String>() }
+    legacy.blocks.insert(1109, String("minecraft:lever[powered=false,facing=east,face=floor]"))
+    let rule: List<(i32, String)> = [(1109, "lever[face=floor,facing=north,powered=false]")]
+    try set_right(mut legacy, rule)
+    let (name, props) = parse_state(legacy.blocks[1109])
+    assert(name == "lever" and props[1].1 == "north", "{props}")
+    assert(match set_right(mut legacy, rule) { ok => false, err(_) => true })
+    let gone: List<(i32, String)> = [(1, "granite")]
+    assert(match set_right(mut legacy, gone) { ok => false, err(_) => true })
+}
+
 /// Everything the mappings make. `notes` gets what the run should print.
 pub fn generate_mappings(root: String, mcdata: String, supplement: String) -> MapOut ! Error {
     let rules = try read_rules(root)
     let versions = try game_versions(mcdata, supplement)
     let paths_file = "{mcdata}/data/dataPaths.json"
     let paths = try parse(try read_text(paths_file).context("reading {paths_file}") ?? String()).context("parsing {paths_file}")
-    let legacy = try read_legacy(mcdata)
+    var legacy = try read_legacy(mcdata)
+    try set_right(mut legacy, rules.numeric)
     let lists = try read_lists(root)
     // What the games themselves say otherwise, and the `known` rules that were needed.
     var wrong: List<String> = []

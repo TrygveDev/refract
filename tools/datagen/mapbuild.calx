@@ -326,7 +326,7 @@ pub fn nearest(props: List<(String, String)>, target: String, dst: Space, rules:
                     if dst.numeric and (k == "half" or k == "face") { form += 1 }
                     score += 4
                 } else if dst.numeric and target == "lever" and k == "facing" and
-                    ((sv == "west" and v == "east") or (sv == "south" and v == "north")) {
+                    ((sv == "east" and v == "west") or (sv == "south" and v == "north")) {
                     // A vertical mount only has an axis in the four metadata bits.
                     score += 2
                 } else if rules.values.contains((sv.copy(), v.copy())) {

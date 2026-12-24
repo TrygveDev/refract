@@ -35,11 +35,22 @@ test('mounts retain their attachment and trapdoors can open without power', () =
   assert.match(check('stone_button', button, 77, 5), /powered/)
   assert.match(check('stone_button', button, 77, 9), /face/)
   const lever = { face: 'ceiling', facing: 'west', powered: 'false' }
-  assert.equal(check('lever', lever, 69, 7), undefined)
-  assert.match(check('lever', lever, 69, 0), /axis/)
+  assert.equal(check('lever', lever, 69, 0), undefined)
+  assert.match(check('lever', lever, 69, 7), /axis/)
+  // `up_z`, 5, is the model as it is, which is what a lever on the floor that faces north has today.
+  assert.equal(check('lever', { ...lever, face: 'floor', facing: 'north' }, 69, 5), undefined)
+  assert.match(check('lever', { ...lever, face: 'floor', facing: 'north' }, 69, 6), /axis/)
   const hatch = { half: 'top', facing: 'north', open: 'true', powered: 'false' }
   assert.equal(check('oak_trapdoor', hatch, 96, 12), undefined)
   assert.match(check('oak_trapdoor', hatch, 96, 8), /open/)
+})
+
+test('a comparator that is on is not the block that was never placed', () => {
+  const comparator = { facing: 'south', mode: 'compare', powered: 'true' }
+  assert.equal(check('comparator', comparator, 149, 8), undefined)
+  assert.match(check('comparator', comparator, 149, 0), /powered/)
+  assert.match(check('comparator', comparator, 150, 0), /powered/)
+  assert.match(check('comparator', { ...comparator, mode: 'subtract' }, 149, 8), /mode/)
 })
 
 test('state decoding respects the property order and validates substitute geometry', () => {

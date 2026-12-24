@@ -99,6 +99,8 @@ pub struct Rules {
     /// `(first protocol, last protocol, id * 16 + meta)`: numeric block states the data has and the
     /// game doesn't.
     pub absent: List<(i32, i32, i32)>
+    /// `(id * 16 + meta, state)`: numeric block states that legacy.json gives a wrong name.
+    pub numeric: List<(i32, String)>
     /// Where the data differs from the game's own list, and why that is all right.
     pub known: List<Known>
     /// Registries whose fallbacks also try another registry's rules: item tries block.
@@ -107,7 +109,7 @@ pub struct Rules {
 
 impl Rules {
     pub fn new() -> Rules {
-        return Rules { renames: [], recordings: [], named: [], fallbacks: [], values: [], prefer: [], overrides: [], borrows: [], distrust: [], absent: [], known: [], inherit: [] }
+        return Rules { renames: [], recordings: [], named: [], fallbacks: [], values: [], prefer: [], overrides: [], borrows: [], distrust: [], absent: [], numeric: [], known: [], inherit: [] }
     }
 }
 
@@ -290,6 +292,14 @@ pub fn parse_rules(rules: mut Rules, file: String, text: String) ! String {
                     rules.absent.push((from, to, id * 16 + meta))
                 }
             }
+        } else if kind == "numeric" {
+            let usage = "{where_}: write `numeric <id>:<meta> <state> -- <source>`"
+            if w.len() != 3 or why.is_empty() { fail usage }
+            let (a, b) = w[1].split_once(":") else { fail usage }
+            let id = i32.parse(a) else { fail usage }
+            let meta = i32.parse(b) else { fail usage }
+            if id < 0 or meta < 0 or meta > 15 { fail usage }
+            rules.numeric.push((id * 16 + meta, w[2].copy()))
         } else if kind == "known" {
             let usage = "{where_}: write `known <protocol>-<protocol> <registry> <ID>[-<ID>],... or * -- <why>`"
             if w.len() != 4 or why.is_empty() { fail usage }
@@ -309,7 +319,7 @@ pub fn parse_rules(rules: mut Rules, file: String, text: String) ! String {
             let b = try regs_of(w[2], where_)
             rules.inherit.push((a[0], b[0]))
         } else {
-            fail "{where_}: unknown rule `{kind}`; one of rename, recording, named, fallback, shape, value, prefer, override, borrow, distrust, absent, known, inherit"
+            fail "{where_}: unknown rule `{kind}`; one of rename, recording, named, fallback, shape, value, prefer, override, borrow, distrust, absent, numeric, known, inherit"
         }
     }
 }

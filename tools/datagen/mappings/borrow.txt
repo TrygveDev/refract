@@ -6,6 +6,7 @@
 #   borrow <protocol> <registries> <from protocol> -- <why>
 #   distrust <protocol>,... <registries> -- <why>
 #   absent <protocol>[-<protocol>] <id>:<meta>[-<meta>] ... -- <why>
+#   numeric <id>:<meta> <state> -- <source>
 
 borrow 108 block,item,entity_type,object_type,particle,effect,enchantment,biome 109 -- minecraft-data has no 1.9.1 folder; 1.9.2 (109) was a bugfix release with the same registries
 borrow 485 block,item,entity_type,particle,effect,biome 490 -- minecraft-data has no 1.14.2 folder; 1.14.1 (480) and 1.14.3 (490) have identical lists in every one of these registries, so the bugfix release between them is taken to have them too
@@ -41,3 +42,33 @@ known 47-210 entity_type 1-26,30,40-47,200 -- no mobs: the game keeps all entiti
 known 210-210 entity_type 102 -- 1.10's polar bear, which steps/s316_335/store.calx puts back
 known 315-315 enchantment 22 -- sweeping edge came with 1.11.1; a client that doesn't know an enchantment leaves its line out
 known 393-404 entity_type 25,41 -- the firework rocket and the command block minecart are spelled otherwise in the data
+
+# Two blocks legacy.json has wrong. The rest of its 1682 states are as in the game's own list of what became what (1.14.4 jar, `BlockStateData`), but for
+# names that changed again before 1.13 came out and what no meta holds.
+#
+# The old lever on a floor or under a ceiling lies along one of two axes: `up_z` and `down_z` are north, `up_x` and `down_x` west.
+numeric 69:0 lever[face=ceiling,facing=west,powered=false] -- 1.14.4 jar, `BlockStateData`
+numeric 69:8 lever[face=ceiling,facing=west,powered=true] -- 1.14.4 jar, `BlockStateData`
+numeric 69:5 lever[face=floor,facing=north,powered=false] -- 1.14.4 jar, `BlockStateData`
+numeric 69:13 lever[face=floor,facing=north,powered=true] -- 1.14.4 jar, `BlockStateData`
+numeric 69:6 lever[face=floor,facing=west,powered=false] -- 1.14.4 jar, `BlockStateData`
+numeric 69:14 lever[face=floor,facing=west,powered=true] -- 1.14.4 jar, `BlockStateData`
+numeric 69:7 lever[face=ceiling,facing=north,powered=false] -- 1.14.4 jar, `BlockStateData`
+numeric 69:15 lever[face=ceiling,facing=north,powered=true] -- 1.14.4 jar, `BlockStateData`
+# A comparator that is on has the bit 8, whichever of its two blocks it is. The second, 150, is never placed, and the games draw it the other way round.
+numeric 149:8 comparator[facing=south,mode=compare,powered=true] -- 1.14.4 jar, `BlockStateData`
+numeric 149:9 comparator[facing=west,mode=compare,powered=true] -- 1.14.4 jar, `BlockStateData`
+numeric 149:10 comparator[facing=north,mode=compare,powered=true] -- 1.14.4 jar, `BlockStateData`
+numeric 149:11 comparator[facing=east,mode=compare,powered=true] -- 1.14.4 jar, `BlockStateData`
+numeric 149:12 comparator[facing=south,mode=subtract,powered=true] -- 1.14.4 jar, `BlockStateData`
+numeric 149:13 comparator[facing=west,mode=subtract,powered=true] -- 1.14.4 jar, `BlockStateData`
+numeric 149:14 comparator[facing=north,mode=subtract,powered=true] -- 1.14.4 jar, `BlockStateData`
+numeric 149:15 comparator[facing=east,mode=subtract,powered=true] -- 1.14.4 jar, `BlockStateData`
+numeric 150:0 comparator[facing=south,mode=compare,powered=false] -- 1.14.4 jar, `BlockStateData`
+numeric 150:1 comparator[facing=west,mode=compare,powered=false] -- 1.14.4 jar, `BlockStateData`
+numeric 150:2 comparator[facing=north,mode=compare,powered=false] -- 1.14.4 jar, `BlockStateData`
+numeric 150:3 comparator[facing=east,mode=compare,powered=false] -- 1.14.4 jar, `BlockStateData`
+numeric 150:4 comparator[facing=south,mode=subtract,powered=false] -- 1.14.4 jar, `BlockStateData`
+numeric 150:5 comparator[facing=west,mode=subtract,powered=false] -- 1.14.4 jar, `BlockStateData`
+numeric 150:6 comparator[facing=north,mode=subtract,powered=false] -- 1.14.4 jar, `BlockStateData`
+numeric 150:7 comparator[facing=east,mode=subtract,powered=false] -- 1.14.4 jar, `BlockStateData`

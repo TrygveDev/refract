@@ -128,6 +128,7 @@ and the step maps by those names:
 - Up, every numeric state goes to the 1.13 state that maps back to it and is nearest its block's
   default. legacy.json writes the last value of what a meta doesn't encode (`53:0` is an
   `outer_right` stair); the table takes the default (`straight`) instead.
+- Two blocks legacy.json has wrong are set right by `numeric` in `borrow.txt`: levers on a floor or under a ceiling, and comparators that are on.
 - A meta legacy.json doesn't list takes its block's or item's lowest listed meta's name. It passes
   through unchanged between numeric versions but is never chosen as a destination.
 - Flowing and still water and lava flatten to the same names; down goes to the still ones
@@ -530,6 +531,7 @@ override <step> <registry> <up|down> <source> -> <destination> -- <why>
 borrow <protocol> <registries> <from protocol> -- <why>
 distrust <protocol>,... <registries> -- <why>
 absent <protocol>[-<protocol>] <id>:<meta>[-<meta>] ... -- <why>
+numeric <id>:<meta> <state> -- <source>
 ```
 
 - **rename** (`renames.txt`): the game renamed an entry in this step. Applies both ways, before
@@ -558,6 +560,8 @@ absent <protocol>[-<protocol>] <id>:<meta>[-<meta>] ... -- <why>
 - **known** (`borrow.txt`): entries of a registry that differ from the game's own list, in which protocols, and why that is all right.
 - **absent** (`borrow.txt`): numeric block states the data lists and the game of these protocols doesn't have. A client draws such a
   state as air, so nothing is mapped to it. With all sixteen states of a number absent the block is gone from the block list too. `tools/blocks` reads from the game which ones it has.
+- **numeric** (`borrow.txt`): the name of a numeric block state that `legacy.json` has wrong. The generator fails once it isn't needed any more. All of `legacy.json` was held
+  against the list the game itself changes old worlds by (`BlockStateData` in the 1.14.4 jar), and only levers and comparators were others.
 
 ### Overriding a fallback by hand
 
