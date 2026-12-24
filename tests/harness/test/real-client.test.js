@@ -230,8 +230,9 @@ test("who comes before Refract's pack is made gets it beneath the server's own w
   assert.deepEqual(expected('1.20.4', 'own', { comes: 'early' }), { early: 1, late: 0, unasked: 1, fetched: 1, own: 1 })
   // `late`: in the middle of the scene, which waits for it.
   assert.deepEqual(expected('1.21.8', 'own', { comes: 'late' }), { early: 1, late: 0, unasked: 0, fetched: 0, own: 1 })
-  // A game that holds one keeps the server's.
-  assert.deepEqual(expected('1.16.5', 'own', { comes: 'early' }), { early: 1, late: 0, unasked: 0, fetched: 0, own: 1 })
+  // A game that holds one gets one of both in the place of the server's, and so does the first with such a game at any other time.
+  for (const comes of ['early', 'first']) assert.deepEqual(expected('1.16.5', 'own', { comes }), { early: 1, late: 0, unasked: 1, fetched: 1, own: 1 }, comes)
+  assert.deepEqual(expected('1.20.4', 'own', { comes: 'first' }), expected('1.20.4', 'own'))
 })
 
 test('the newer sounds come in the one pack a game holds, or beside it with the same question', () => {

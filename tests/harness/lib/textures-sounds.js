@@ -203,7 +203,7 @@ export async function runSounds ({ protocols, task, plugin, calcite, logDir, log
 
 /**
  * The same on a server that has a resource pack of its own, for those of `protocols` whose game holds only one. The first player of a version has the
- * server's own. Whoever comes later has one pack with that, the newer textures and the newer sounds in it. A game that can't fetch it gets the
+ * server's own, and then one with the newer textures in it too. Whoever comes later has one pack with that, the newer textures and the newer sounds in it. A game that can't fetch it gets the
  * one without the sounds, and one that can't fetch that either gets the server's own.
  */
 export async function runSoundsWithOwn ({ protocols, task, plugin, calcite, logDir, log }) {
@@ -264,7 +264,7 @@ export async function runSoundsWithOwn ({ protocols, task, plugin, calcite, logD
   }
   try {
     await start('own-first', { plugin })
-    await each('the first visit', 'own', {
+    await each('the first visit', 'own both', {
       stays: async (run) => {
         const [began, before] = [Date.now(), report.runs.length]
         if (!await until(() => (count(JOINED) > before && count(SOUNDS_WITH_OWN) > before) || count(NOT_MADE), MADE_WITHIN)) run.problems.push('no pack with everything was made')
