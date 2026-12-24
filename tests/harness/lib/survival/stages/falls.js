@@ -41,8 +41,10 @@ export default {
       seen.slow = await fall()
       if (!older && seen.slow.length) ctx.problem(`a game that needs none gets Levitation ${seen.slow}`)
       if (older) {
-        // Each is a step below the one before.
-        if (seen.slow.length < 3 || seen.slow.some((n, i) => n >= (seen.slow[i - 1] ?? 0))) ctx.problem(`the levels of a slow fall are ${seen.slow}`)
+        // Each is a step below the one before. The game takes none that is lower than what it has, so that one goes first.
+        const steps = seen.slow.filter(n => n !== 0)
+        if (steps.length < 3 || steps.some((n, i) => n >= (steps[i - 1] ?? 0))) ctx.problem(`the levels of a slow fall are ${steps}`)
+        if (seen.slow.some((n, i) => n !== 0 && seen.slow[i - 1])) ctx.problem(`a level comes while the one before is still there, and the game doesn't take it: ${seen.slow}`)
         // On the ground none is left, so a jump is as high as ever.
         await server.order(`tp ${me} ${HOME.x + 0.5} ${HOME.y} ${HOME.z + 0.5} 0 0`)
         if (!await ctx.until(() => told().at(-1) === 0, 2000)) ctx.problem(`a player on the ground still has Levitation ${told().at(-1)}`)

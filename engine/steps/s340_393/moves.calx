@@ -41,22 +41,23 @@ fn moves(ctx: mut Ctx<Store>, places: bool, turns: bool) ! Error {
     ctx.to_client("transaction", asks)
 }
 
-// Gives the client's player a level of Levitation, without particles, or takes it.
+// Takes the client's player their level of Levitation, and gives them another, without particles. A client that has one doesn't take a lower one in its place
+// (`PotionEffect.combine`, 1.12.2 jar), and in a fall each is lower than the one before.
 fn sink(ctx: mut Ctx<Store>, level: Level) {
+    var ends = Writer.new()
+    ends.varint(ctx.store.player)
+    ends.u8(u8.wrap(LEVITATION))
+    ctx.to_client("remove_entity_effect", ends)
+    let Level.Is(n) = level else return
     var w = Writer.new()
     w.varint(ctx.store.player)
     w.u8(u8.wrap(LEVITATION))
-    match level {
-        Level.Is(n) => {
-            // The effect counts its levels from 0.
-            w.i8(i8.wrap(n - 1))
-            // It lasts until it is taken away.
-            w.varint(LASTS)
-            w.u8(0)
-            ctx.to_client("entity_effect", w)
-        },
-        Level.Ends => ctx.to_client("remove_entity_effect", w),
-    }
+    // The effect counts its levels from 0.
+    w.i8(i8.wrap(n - 1))
+    // It lasts until it is taken away.
+    w.varint(LASTS)
+    w.u8(0)
+    ctx.to_client("entity_effect", w)
 }
 
 struct Goes {}
