@@ -2,6 +2,7 @@
 /// mapping data doesn't have.
 module steps.s754_755.store
 
+import steps.s754_755.window.{Window}
 import types.ids.{Ids}
 
 /// 1.17 entity types (registry report) whose metadata doesn't follow the base class's shift
@@ -41,8 +42,9 @@ pub struct Store {
     pub bottom: i32
     pub sections: i32
     /// The client's section the dimension's lowest one is: 0, or with the setting `true_heights`
-    /// `bottom`, so a section keeps its height (`world.dimension`).
+    /// `bottom`, so a section keeps its height (`world.dimension`). It changes while the player plays if the window moves (`window`).
     pub first: i32
+    pub window: Window
     /// The IDs of the `ping`s sent on as `transaction`s, oldest first, until the client answers.
     pub pings: List<i32>
     /// The player's own ID, what they ride, and everybody who rides that (`clientbound.PlayerPosition`).
@@ -95,7 +97,7 @@ pub fn watched(kind: i32) -> bool {
 pub fn new_store() -> Store {
     // The mapping data is generated and checked by its own tests, so a missing table is a
     // build fault.
-    return Store { down: Ids.between(755, 754)!, up: Ids.between(754, 755)!, kinds: Map<i32, i32>(), decorations: Map<i32, List<u8>>(), bottom: 0, sections: 16, first: 0, pings: List<i32>(), player: 0, mount: none, riders: List<i32>() }
+    return Store { down: Ids.between(755, 754)!, up: Ids.between(754, 755)!, kinds: Map<i32, i32>(), decorations: Map<i32, List<u8>>(), bottom: 0, sections: 16, first: 0, window: Window {}, pings: List<i32>(), player: 0, mount: none, riders: List<i32>() }
 }
 
 @test

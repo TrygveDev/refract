@@ -368,13 +368,12 @@ What each game does otherwise, found in Mojang's own:
 
 ### No clouds up to 1.16.5
 
-These games see the world 64 blocks too high and draw their clouds at a height of their own, which comes to one block above the sea
+With `whole_height = false` these games see the world 64 blocks too high and draw their clouds at a height of their own, which comes to one block above the sea
 ([the step's notes](../steps/notes/s754_755.md#clouds-horizon-and-void-fog)). On a beach, in a swamp and on a boat a player stood among white boxes. No packet moves the clouds, but what
 they look like is a picture, `textures/environment/clouds.png`, and the game leaves out whatever is see-through in it. So the packs have a picture there with nothing in it, one of Minecraft's own
 (`redstone_dust_overlay.png`; `clearSky` in `tools/textures/files.js`). The sky is then as with the game's own setting *Clouds: Off*.
 
-With [`true_heights`](../../plugin/README.md#true-heights) the clouds would hang where they should, and are gone all the same: a pack is known by its SHA-1, so one with clouds would be another pack for each of these versions, for a
-setting few servers have.
+With [the window that moves](WHOLE_HEIGHT.md), and with [`true_heights`](../../plugin/README.md#true-heights), the clouds would hang where they should, and are gone all the same: a pack is known by its SHA-1, so one with clouds is another pack for each of these versions.
 
 ## 4. Shape and behaviour
 
@@ -942,7 +941,7 @@ What was looked at, all on Calcite's nightly of 2026-12-22:
 
 ## The newer sounds
 
-From 1.9 on a server can have a game play a sound by its name, and a pack can bring recordings under names of its own. So Refract has a second table
+A server can have a game play a sound by its name, and a pack can bring recordings under names of its own. So Refract has a second table
 beside the looks: `engine/gen/sounds.bin`, written by `tools/textures/sounds.js` from Mojang's own lists. It says for each group of versions which of 26.4.1's sounds
 they lack, which recordings those need, and under which SHA-1 Mojang hands each one out. Names, sizes and sums are all that is in Refract.
 
@@ -965,8 +964,8 @@ publishes up to 250 MiB. All recordings would be over the limit of 1.9 to 1.12.2
 | From | A player gets | How |
 |---|---|---|
 | 1.20.3 | two packs, asked about in one question | The sounds are a pack of their own with a UUID of their own. Two packs offered in the same tick are one question, one download and one reload (*read in 26.4.1's own classes*, and played on 1.20.4, 1.21.4 and 26.2) |
-| 1.9 to 1.20.2 | one pack | Such a game holds one. Refract's, with the sounds behind the textures. If its download fails, the one without the sounds is offered |
-| 1.9 to 1.20.2, on a server with a pack of its own | one pack | The server's, the textures and the sounds. If its download fails, the one of [the server's and the textures](#one-pack-out-of-the-servers-and-ours), and then the server's own |
+| 1.8 to 1.20.2 | one pack | Such a game holds one. Refract's, with the sounds behind the textures. If its download fails, the one without the sounds is offered |
+| 1.8 to 1.20.2, on a server with a pack of its own | one pack | The server's, the textures and the sounds. If its download fails, the one of [the server's and the textures](#one-pack-out-of-the-servers-and-ours), and then the server's own |
 
 **Making one** (`engine/textures/gathering.calx`, and `plugin/sounds.calx` for what it needs of Calcite). The first player who could use a pack has it made. Up to 1.20.2 it begins with the textures, out of [the pieces](#in-small-steps). Then come 40 to 1,050
 recordings, each a file of its own at `resources.download.minecraft.net`, two at a time at most, so one of the three turns is left for a pack somebody waits for. Each is checked against its SHA-1 and goes behind the ones before in the
@@ -1003,6 +1002,10 @@ sound like wood, such as deepslate ores on 1.14.4.
 
 **Subtitles** (`engine/textures/subtitles.calx`). A sound's subtitle is the game's own if it has those words, or else a short English one of ours, since a game shows a key it doesn't know as it is.
 
+**What turns a sound down.** From 1.9 on the server says with each sound whether it is a block's, a monster's or a player's. 1.8 has that in its lists of sounds, so its pack says it for each (`groupOf` in `tools/textures/sounds.js`):
+as 1.8 has its own, with all steps beside the friendly mobs, and monsters by the newest game's own word for whose sound it is (*read in the 26.4.1 jar*). It shows no subtitles, so its list has none.
+
 **How sure.** Every sound for every version by the client's own schema, with and without the pack (`sounds.js`). Bots on eleven versions compare each recording they get with Mojang's SHA-1, and say no, lose
 the pack and come back after a restart (`textures.js --sounds`). Mojang's own games with the pack say in their logs which recording they play for each of the 2,049 sounds ([REAL_CLIENTS](REAL_CLIENTS.md#scenes), `pack=sounds`).
+Mojang's own 1.8.9 plays all 1,951 right that the table calls right, 1,499 of them from the pack (run 51582501912). On a server with a pack of its own it has that one's pictures and the sounds (run 51582520707).
 Nobody has listened to them.

@@ -49,13 +49,16 @@ the three lists above, so a new kind of window goes in them ([how](dev/TESTING.m
 | Client | Recipes it can show, when the player knows all of them |
 |---|---:|
 | 1.8 to 1.11.2 | none: the game had no recipe book |
-| 1.12 to 1.12.2 | 434 of the 443 it was made with |
-| 1.13.2 | 1342 |
-| 1.14.4 to 1.21.1 | 1385 |
+| 1.12 to 1.12.2 | all 432 its book was made to show |
+| 1.13 to 1.13.2 | 1343 |
+| 1.14 to 1.21.1 | 1386 |
 
-The server has 1639 recipes for its book. 254 of them are the stonecutter's, which these clients never showed there.
-1.13.2 also lacks the 43 for blast furnaces, smokers and campfires. 1.12.0 moves the items into the grid itself, and Refract
-makes the same moves on the server with clicks. From 1.21.2 on the client gets the server's own packets.
+That is every recipe these books have a place for. The server knows 1798. 382 of them are the stonecutter's and 30 the smithing table's, which had
+no book. 1.13 also lacks the 43 for blast furnaces, smokers and campfires, blocks that came with 1.14. 1.12 has its recipes built in, so
+a newer one can't be added: it is made by hand. Of the 443 it was made with, 11 are never in its book, such as dyeing armor and copying a map.
+
+1.12.0 moves the items into the grid itself, and Refract makes the same moves on the server with clicks. From 1.21.2 on the client gets the
+server's own packets.
 
 ## What has been tried
 

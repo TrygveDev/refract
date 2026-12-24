@@ -15,6 +15,7 @@ const TABLE = [
   { recipe: 'furnace', have: { cobblestone: 5 }, ghost: true },
   // Newer than the oldest clients with a book.
   { recipe: 'pale_oak_planks', have: { pale_oak_log: 3 }, all: true, grid: 3, makes: ['pale_oak_planks', 12] },
+  { recipe: 'poplar_planks', have: { poplar_log: 3 }, all: true, grid: 3, makes: ['poplar_planks', 12] },
   { recipe: 'copper_block', have: { copper_ingot: 18 }, grid: 9, makes: ['copper_block', 1] },
   { recipe: 'barrel', have: { oak_planks: 6, oak_slab: 2 }, grid: 8, makes: ['barrel', 1] }
 ]
