@@ -6,14 +6,14 @@
 /// (`textures/looks.calx`).
 module gen.looks
 
-pub const RECIPE: [u8; 4913390] = embed("textures.bin")
-pub const LOOKS: [u8; 492080] = embed("looks.bin")
+pub const RECIPE: [u8; 4979716] = embed("textures.bin")
+pub const LOOKS: [u8; 494684] = embed("looks.bin")
 
 /// The mobs some packs show as themselves: where in its data one says which look it has and whether it is a baby, or 0, and what it is like if it does more
 /// than walk: 1 a skeleton, which aims, 2 a zombie, which stretches out its arms, 3 a cube, which is squeezed and has something inside. Behind that how far its legs
 /// come for a block, and in a tick at most. And if which look it has is an entry of one of the server's registries: the registry, and what the looks 0, 1 and so on
 /// are called there.
-pub const MOB_DATA: [(str, u8, u8, u8, (u8, u8), str); 50] = [
+pub const MOB_DATA: [(str, u8, u8, u8, (u8, u8), str); 51] = [
     ("copper_golem", 16, 0, 0, (4, 1), ""),
     ("bogged", 16, 0, 1, (4, 1), ""),
     ("parched", 0, 0, 1, (4, 1), ""),
@@ -64,4 +64,5 @@ pub const MOB_DATA: [(str, u8, u8, u8, (u8, u8), str); 50] = [
     ("tadpole", 0, 0, 0, (4, 1), ""),
     ("camel", 0, 16, 0, (6, 1), ""),
     ("sniffer", 0, 16, 0, (4, 1), ""),
+    ("tropical_fish", 17, 0, 0, (4, 1), ""),
 ]

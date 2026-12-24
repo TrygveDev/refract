@@ -51,14 +51,14 @@ This page is about the newest code, on `main`. When the last release, 0.3.0, is 
 | 1.14.2 | 485 | ✅ | ✅ 1.14.2 | 🟩 91 % | 🟩 100 % | 🟨 81 % | 🟩 96 % | 🟨 84 % | 🟩 94 % | 🟨 83 % ▸ | |
 | 1.14.1 | 480 | ✅ | ✅ 1.14.1 | 🟩 91 % | 🟩 100 % | 🟨 81 % | 🟩 96 % | 🟨 84 % | 🟩 94 % | 🟨 83 % ▸ | |
 | 1.14 | 477 | ✅ | ✅ 1.14 | 🟩 91 % | 🟩 100 % | 🟨 81 % | 🟩 96 % | 🟨 84 % | 🟩 94 % | 🟨 83 % ▸ | |
-| 1.13.2 | 404 | ✅ | ✅ 1.13.2 | 🟩 91 % | 🟩 99 % | 🟨 80 % | 🟩 96 % | 🟨 81 % | 🟩 92 % | 🟧 54 % ▸ | A horse's copper armor looks like iron armor, and its netherite armor like diamond armor; lecterns, looms, stonecutters, grindstones and cartography tables open as other windows; with the pack, a stack shows a wrong count for a moment when more is put on it (1.9 to 1.13.2); with the pack, a newer full block or food is an older one while the player holds it (1.9 to 1.13.2) |
-| 1.13.1 | 401 | ✅ | ✅ 1.13.1 | 🟩 91 % | 🟩 99 % | 🟨 80 % | 🟩 96 % | 🟨 81 % | 🟩 92 % | 🟧 54 % ▸ | |
-| 1.13 | 393 | ✅ | ✅ 1.13 | 🟩 91 % | 🟩 99 % | 🟨 80 % | 🟩 96 % | 🟨 81 % | 🟩 92 % | 🟧 54 % ▸ | |
-| 1.12.2 | 340 | ✅ | ✅ 1.12.2 | 🟨 84 % | 🟩 98 % | 🟨 79 % | 🟩 95 % | 🟨 76 % | 🟩 91 % | 🟧 54 % ▸ | The game doesn't show a trident being aimed; copper and netherite armor say "Dyed" below their name |
-| 1.12.1 | 338 | ✅ | ✅ 1.12.1 | 🟨 84 % | 🟩 98 % | 🟨 79 % | 🟩 95 % | 🟨 76 % | 🟩 91 % | 🟧 54 % ▸ | |
-| 1.12 | 335 | ✅ | ✅ 1.12 | 🟨 84 % | 🟩 98 % | 🟨 79 % | 🟩 95 % | 🟨 76 % | 🟩 91 % | 🟧 54 % ▸ | |
-| 1.11.1 to 1.11.2 | 316 | ✅ | ✅ 1.11.2 | 🟨 84 % | 🟩 98 % | 🟨 79 % | 🟩 95 % | 🟨 76 % | 🟩 91 % | 🟧 54 % ▸ | There is no recipe book |
-| 1.11 | 315 | ✅ | ✅ 1.11 | 🟨 84 % | 🟩 98 % | 🟨 79 % | 🟩 95 % | 🟨 76 % | 🟩 91 % | 🟧 54 % ▸ | |
+| 1.13.2 | 404 | ✅ | ✅ 1.13.2 | 🟩 91 % | 🟩 99 % | 🟨 81 % | 🟩 96 % | 🟨 81 % | 🟩 92 % | 🟧 54 % ▸ | A horse's copper armor looks like iron armor, and its netherite armor like diamond armor; lecterns, looms, stonecutters, grindstones and cartography tables open as other windows; with the pack, a stack shows a wrong count for a moment when more is put on it (1.9 to 1.13.2); with the pack, a newer full block or food is an older one while the player holds it (1.9 to 1.13.2) |
+| 1.13.1 | 401 | ✅ | ✅ 1.13.1 | 🟩 91 % | 🟩 99 % | 🟨 81 % | 🟩 96 % | 🟨 81 % | 🟩 92 % | 🟧 54 % ▸ | |
+| 1.13 | 393 | ✅ | ✅ 1.13 | 🟩 91 % | 🟩 99 % | 🟨 81 % | 🟩 96 % | 🟨 81 % | 🟩 92 % | 🟧 54 % ▸ | |
+| 1.12.2 | 340 | ✅ | ✅ 1.12.2 | 🟨 84 % | 🟩 98 % | 🟨 80 % | 🟩 95 % | 🟨 76 % | 🟩 91 % | 🟧 54 % ▸ | The game doesn't show a trident being aimed; copper and netherite armor say "Dyed" below their name |
+| 1.12.1 | 338 | ✅ | ✅ 1.12.1 | 🟨 84 % | 🟩 98 % | 🟨 80 % | 🟩 95 % | 🟨 76 % | 🟩 91 % | 🟧 54 % ▸ | |
+| 1.12 | 335 | ✅ | ✅ 1.12 | 🟨 84 % | 🟩 98 % | 🟨 80 % | 🟩 95 % | 🟨 76 % | 🟩 91 % | 🟧 54 % ▸ | |
+| 1.11.1 to 1.11.2 | 316 | ✅ | ✅ 1.11.2 | 🟨 84 % | 🟩 98 % | 🟨 80 % | 🟩 95 % | 🟨 76 % | 🟩 91 % | 🟧 54 % ▸ | There is no recipe book |
+| 1.11 | 315 | ✅ | ✅ 1.11 | 🟨 84 % | 🟩 98 % | 🟨 80 % | 🟩 95 % | 🟨 76 % | 🟩 91 % | 🟧 54 % ▸ | |
 | 1.10 to 1.10.2 | 210 | ✅ | ✅ 1.10.2 | 🟨 83 % | 🟩 98 % | 🟨 79 % | 🟩 95 % | 🟨 75 % | 🟩 90 % | 🟥 45 % ▸ | A shulker box opens as a chest |
 | 1.9.3 to 1.9.4 | 110 | ✅ | ✅ 1.9.4 | 🟨 83 % | 🟩 98 % | 🟨 79 % | 🟩 95 % | 🟧 74 % | 🟩 90 % | 🟥 45 % ▸ | |
 | 1.9.2 | 109 | ✅ | ✅ 1.9.2 | 🟨 83 % | 🟩 98 % | 🟨 79 % | 🟩 95 % | 🟧 74 % | 🟩 90 % | 🟥 45 % ▸ | |

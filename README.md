@@ -44,7 +44,7 @@ Every version from 1.8 to 26.4.1 joins and plays. How much of 26.4.1 a player on
 | 1.19 to 1.19.3 | ✅ | 🟩 95 % | 🟩 100 % | 🟨 88 % | 🟩 98 % | 🟩 96 % | The same, and the smithing table opens as a hopper; on a server in online mode nobody sees their chat until the owner sets `enforce-secure-profile=false` (up to 1.19.2) |
 | 1.17 to 1.18.2 | ✅ | 🟩 95 % | 🟩 100 % | 🟨 83 % | 🟩 97 % | 🟩 95 % | The same |
 | 1.14 to 1.16.5 | ✅ | 🟩 91 % | 🟩 100 % | 🟨 81 % | 🟩 96 % | 🟩 90 % | The same, and players see 256 of the world's 384 blocks of height |
-| 1.13 to 1.13.2 | ✅ | 🟩 91 % | 🟩 99 % | 🟨 80 % | 🟩 96 % | 🟨 87 % | The same, and lecterns, looms, stonecutters, grindstones and cartography tables open as other windows |
+| 1.13 to 1.13.2 | ✅ | 🟩 91 % | 🟩 99 % | 🟨 81 % | 🟩 96 % | 🟨 87 % | The same, and lecterns, looms, stonecutters, grindstones and cartography tables open as other windows |
 | 1.9 to 1.12.2 | ✅ | 🟨 83 % | 🟩 98 % | 🟨 79 % | 🟩 95 % | 🟨 83 % | The same |
 | 1.8 to 1.8.9 | ✅ | 🟥 31 % | 🟥 32 % | 🟥 43 % | 🟩 95 % | 🟨 81 % | The same, and the pack is off until the player turns it on; there is no off hand and no attack cooldown to see; a mount shows one rider, and elytra can't be steered |
 
