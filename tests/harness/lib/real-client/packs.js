@@ -229,6 +229,7 @@ export function ownPack (version, changes = {}) {
   const json = (value) => Buffer.from(JSON.stringify(value))
   return zip([
     ['pack.mcmeta', Buffer.from(JSON.stringify({ pack: { ...meta(client.format).pack, description: 'The pack of the server itself' } }))],
+    ...Object.entries(changes.raw ?? {}).map(([name, value]) => [name, json(value)]),
     ['assets/minecraft/textures/item/diamond.png', pink],
     ['assets/minecraft/textures/items/diamond.png', pink],
     ...(changes.items ?? []).map(item => [`assets/minecraft/models/item/${item}.json`, json({ parent: flat, textures: { layer0: `minecraft:${items}/diamond` } })]),
