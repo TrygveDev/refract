@@ -100,6 +100,7 @@ import types.plain
 import textures.sounds.{Newer, newer_for}
 import types.sound.{Names as SoundNames, sound_names}
 import whole.{Known, Packets, TRIP_WORK, Stack, Whole, arrived, leaving, mend, noted, number, stack_packets}
+import water_plants.{Click, Reaching, WaterPlants, water_plants}
 import wire.{LARGE, NO_LIMIT, Position, Reader, WireError, Writer, roomy}
 import unheard.{Ear, Unheard, unheard}
 import voices.{Heard as Voiced, Voices, voices}
@@ -243,6 +244,8 @@ struct Routes {
     pours: Pours?
     // What the client places two blocks high, or none if it takes that back.
     halves: Halves?
+    // The plants under water a client sees and can't aim at, or none.
+    water_plants: WaterPlants?
     // What the player clicked with a stack in the hand, for a server that does nothing with it.
     refusals: Refusals?
     // What a client without a spyglass needs to look through one.
@@ -731,6 +734,12 @@ impl Atlas {
                 if let at = nodes[0].value.names[back].position(|n| n == watched) { fast[back][at] = -1 }
             }
         }
+        let sunk = water_plants(client, server, nodes[top].value.names[play], nodes[top].value.names[back])
+        if sunk != none {
+            for watched in ["block_dig", "arm_animation", "use_entity"] {
+                if let at = nodes[0].value.names[back].position(|n| n == watched) { fast[back][at] = -1 }
+            }
+        }
         let denied = refusals(client, server, nodes[top].value.names[play], nodes[top].value.names[back], nodes[0].value.names[back])
         if let d = denied {
             for id in d.watched() { fast[play][usize.wrap(id)] = -1 }
@@ -851,6 +860,7 @@ impl Atlas {
             picks: picked,
             pours: poured,
             halves: halved,
+            water_plants: sunk,
             refusals: denied,
             spyglass: looked,
             riptide: carried,
@@ -999,6 +1009,10 @@ pub struct Output {
     /// Where the upper half of a door or a tall plant can be that the server is through with (`halves`): send the client the blocks
     /// there, as for `asks`, but not one without air beside it, where the client can't have put anything.
     pub halves: List<Position>
+    /// Clicks that may have been meant for a plant under water (`water_plants`): send the client a `custom_payload` on `water_plants.CHANNEL`, as a packet of the
+    /// server's, with the place (as in `block_change`) of the first plant in the player's line of sight, if `water_plants.meets` one before the block they hit.
+    /// A host without a world leaves them.
+    pub plants: List<Click>
     /// What the player placed and began to dig that the server is through with (`halves`): where it refused, send the client the blocks around,
     /// as for `halves`. It has refused what was placed if the block on the side clicked doesn't give that item. A dig counts in creative
     /// alone, where the first hit breaks the block: it is refused if the block is still there, and then the client is sent that one as well.
@@ -1032,7 +1046,7 @@ impl Output {
     pub fn new() -> Output {
         return Output {
             bytes: [], to_client: [], to_server: [], close: none, asks: [], recall: false, remember: none, around: [],
-            digs: [], picks: [], looks: [], halves: [], tried: [], packs: [], awaits: false, sheets: false, wakes: false, resend: false, chat_refused: false, steers: none,
+            digs: [], picks: [], looks: [], halves: [], plants: [], tried: [], packs: [], awaits: false, sheets: false, wakes: false, resend: false, chat_refused: false, steers: none,
             problems: [],
         }
     }
@@ -1051,6 +1065,7 @@ impl Output {
         self.picks.clear()
         self.looks.clear()
         self.halves.clear()
+        self.plants.clear()
         self.tried.clear()
         self.packs.clear()
         self.awaits = false
@@ -1195,6 +1210,8 @@ pub struct Translator {
     clicked: Clicked = Clicked {}
     // What the player has placed and dug, for `halves`.
     placing: Placing = Placing {}
+    // What they do with the left button, for `water_plants`.
+    reaching: Reaching = Reaching {}
     // What the player looks through, for `spyglass`.
     eye: Eye = Eye {}
     // Where the player looks, for `riptide`.
@@ -1420,6 +1437,7 @@ impl Translator {
             let told = if way == Bound.Serverbound { self.read_checksums(id, body) } else { body }
             self.enter(way, id, told, mut out)
             if way == Bound.Serverbound {
+                self.follow_plants(mut out)
                 self.follow_digs(id, mut out)
                 self.follow_picks(mut out)
                 self.follow_pours(out)
@@ -1674,6 +1692,21 @@ impl Translator {
             var r = Reader.new(out.body(packet))
             // One that can't be read is the server's to refuse.
             if let err(_) = watch.follow(mut self.placing, self.hands, packet.id, mut r) { continue }
+        }
+    }
+
+    // Looks for clicks that may have been meant for a plant under water among the packets that go to the server (`water_plants`).
+    fn follow_plants(mut self, out: mut Output) {
+        let routes = self.routes.copy()
+        let watch = routes.value.water_plants else return
+        if out.to_server.is_empty() or self.server_state(Bound.Serverbound) != State.Play or self.server_state(Bound.Clientbound) != State.Play {
+            return
+        }
+        for packet in out.to_server {
+            var r = Reader.new(out.body(packet))
+            // One that can't be read is the server's to refuse.
+            let ok(told) = watch.follow(mut self.reaching, self.digger.dressed, packet.id, self.digger.now, mut r) else continue
+            if let click = told { out.plants.push(click) }
         }
     }
 
@@ -2209,6 +2242,12 @@ impl Translator {
                 for p in told.server { out.push(Bound.Serverbound, p.id, p.body) }
                 self.send_all(told.client, mut out)
                 self.follow_clicks(mut out)
+                return
+            }
+        }
+        if let watch = routes.value.water_plants {
+            if let dig = watch.answered(id, body) {
+                out.push(Bound.Serverbound, dig.id, dig.body)
                 return
             }
         }

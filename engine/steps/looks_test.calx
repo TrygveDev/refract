@@ -27,6 +27,7 @@ import textures.theirs.{Hidden, left_message}
 import types.patch.{MAX_STACK_SIZE}
 import types.substitute.{rarity_color}
 import textures.sounds.{newer_for}
+import water_plants
 import wire.{MAX_STRING, Position, Reader, Uuid, Writer, from_hex, to_hex}
 
 const SERVER: i32 = 779
@@ -2524,6 +2525,47 @@ fn a_spear_still_stabs_with_its_look() ! Error {
             for p in rig.out.to_server { sent.push(String(packet_names(SERVER, State.Play, Bound.Serverbound)[usize.wrap(p.id)])) }
             assert(sent.contains(String("block_dig")) == stabs, "{client}: {item} sends {sent}")
         }
+    }
+}
+
+// The names of what the server gets.
+fn reaches_server(rig: Rig) -> List<String> {
+    return rig.out.to_server.map(|p| String(packet_names(SERVER, State.Play, Bound.Serverbound)[usize.wrap(p.id)]))
+}
+
+@test
+fn a_click_through_the_water_picks_the_plant_in_the_way() ! Error {
+    let behind = Position { x: 3, y: 60, z: -4 }
+    let kelp = Position { x: 3, y: 61, z: -5 }
+    for client in [47, 107, 110, 210, 316, 340, 404] {
+        var rig = Rig.new(client, ON)
+        rig.login()
+        _ = rig.server("chunk_batch_start", Writer.new())
+        // Without the pack nobody sees the plant.
+        act(mut rig, "block_dig", 0, behind, [1])
+        assert(rig.out.plants.is_empty(), "{client}")
+        if client > 47 { assert(rig.answer(LOADED).is_empty()) }
+        act(mut rig, "block_dig", 0, behind, [1])
+        let asks = client > 47 and client < 393
+        assert(rig.out.plants.len() == (if asks { 1usize } else { 0usize }), "{client}: {rig.out.plants.len()}")
+        if not asks { continue }
+        // The dig itself goes on.
+        assert(reaches_server(rig).contains(String("block_dig")), "{client}: {reaches_server(rig)}")
+        assert(rig.out.plants[0].hit == some(Position { x: 3, y: 60, z: -4 }), "{client}")
+        // The host has found kelp before that block.
+        var found = Writer.new()
+        found.string(String(water_plants.CHANNEL), 32767)
+        found.i64(kelp.pack_xzy())
+        _ = rig.server("custom_payload", found)
+        assert(rig.out.to_client.is_empty() and reaches_server(rig) == [String("block_dig")], "{client}: {reaches_server(rig)}")
+        var r = Reader.new(rig.out.body(rig.out.to_server[0]))
+        assert((try r.varint()) == 0 and Position.unpack_xzy(try r.i64()) == kelp and (try r.varint()) == 1 and (try r.varint()) == 0 and r.left() == 0usize, "{client}")
+        // Another plugin's word goes on to the client.
+        var other = Writer.new()
+        other.string(String("other:plant"), 32767)
+        other.i64(kelp.pack_xzy())
+        _ = rig.server("custom_payload", other)
+        assert(rig.out.to_server.is_empty(), "{client}")
     }
 }
 
