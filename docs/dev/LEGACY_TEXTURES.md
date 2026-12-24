@@ -879,8 +879,8 @@ A web server that can't hand out part of a file gives all of it to each piece, s
 
 - **The server's own port hands out the whole pack**, which is why there is a limit, `newer_textures_joined_mb`: 25 as it comes, 50 at most. A game keeps the file, so each player costs that once. A server in a data center doesn't
   notice, but at home with 20 Mbit/s up 25 MB takes ten seconds, in which everyone else's game may lag. 1.8.9 takes no pack over 50 MB (52,428,800 bytes). Calcite publishes up to 250 MiB.
-- **Disk.** There are 16 packs of Refract's up to 1.20.2, and Calcite keeps a copy of each that is up. So with every version seen a pack of 10 MB takes 320 MB, one of 25 MB 800, and once more its own size for its pieces. Each is made only when its first
-  player comes. A plugin may have 1 GiB up at a time, which 16 packs of 50 MB and Refract's own 16 stay below.
+- **Disk.** There are 18 packs of Refract's up to 1.20.2, and Calcite keeps a copy of each that is up. So with every version seen a pack of 10 MB takes 360 MB, one of 25 MB 900, and once more its own size for its pieces. Each is made only when its first
+  player comes. A plugin may have 1 GiB up at a time, which 18 packs of 50 MB and Refract's own stay below. Those with [the newer sounds](#the-newer-sounds) in them come on top, as far as that goes.
 - **A plugin's pack**, sent in play, comes after the server's and takes its place up to 1.20.2. Those players see stand-ins.
 - **1.8** follows `newer_textures_1_8`: the question that crashes a game without the folder is the server's own there, and Refract's changes nothing in it.
 - The file is the owner's work. It stays in the server's folder and goes to its players only.
@@ -920,11 +920,21 @@ publishes up to 250 MiB. All recordings would be over the limit of 1.9 to 1.12.2
 |---|---|---|
 | 1.20.3 | two packs, asked about in one question | The sounds are a pack of their own with a UUID of their own. Two packs offered in the same tick are one question, one download and one reload (*read in 26.4.1's own classes*, and played on 1.20.4, 1.21.4 and 26.2) |
 | 1.9 to 1.20.2 | one pack | Such a game holds one. Refract's, with the sounds behind the textures. If its download fails, the one without the sounds is offered |
+| 1.9 to 1.20.2, on a server with a pack of its own | one pack | The server's, the textures and the sounds. If its download fails, the one of [the server's and the textures](#one-pack-out-of-the-servers-and-ours), and then the server's own |
 
 **Making one** (`engine/textures/gathering.calx`, and `plugin/sounds.calx` for what it needs of Calcite). The first player who could use a pack has it made. Up to 1.20.2 it begins with the textures, out of [the pieces](#in-small-steps). Then come 40 to 1,050
 recordings, each a file of its own at `resources.download.minecraft.net`, two at a time at most, so one of the three turns is left for a pack somebody waits for. Each is checked against its SHA-1 and goes behind the ones before in the
 file, then the list of sounds, then the zip's own list. Calcite gives all calls of a plugin in one tick 10 ms together, and what a call over that did has not happened, so what is remembered
 says which answers are still to come, and one that stays away is asked for again. On our machine a pack is there 10 to 16 seconds after the player. With 8 at a time it was three, but then a slow server could lose more than three calls in a minute. It stays in `textures/sounds`, and the next start only checks and serves it.
+
+**On a server with a pack of its own**, a game up to 1.20.2 gets the sounds behind that and the textures. `joining.calx` says when the pack of those two is up (`Host.joined`), and `gathering.want_with` makes one more with the sounds
+in it: the server's files out of the pieces that are in the folder already, so the server's web server isn't asked again, then the textures, the recordings, and the lists of all three. Its name has a mark of the
+server's address in it, and its file the SHA-1 of the server's list, so the one with an older pack of the server's goes when that changes.
+A player who comes before it is there gets what there is by then, so the first ones on a new server download the server's files up to three times: alone, with the textures, and with the sounds.
+
+It isn't made where it would be larger than the game takes: 50 MB (52,428,800 bytes) up to 1.14.4, 100 MB up to 1.17.1 and 250 MB from 1.18.2 on (*read in code*). Nor is it where it would take the room of a pack that matters more. Calcite hands out 1 GiB
+for one plugin, and Refract's own packs and one with the textures for each version come first (`has_room`). With a pack of 10 MB every version gets its sounds, with one of 25 MB more than half of them do, those that come first,
+and from 45 MB on none. The log says which don't. On the disk they take as much again as the joined ones without the sounds, and the sounds.
 
 **What a player is told.** Once the game says it has the pack, a sound the pack has goes out as `refract:block.deepslate.step` instead of its stand-in (`textures.sounds`, `types/sound.calx`), at
 once after the answer and never before. A no, a failed download or another plugin's pack in its place leaves everything as it was.

@@ -164,8 +164,8 @@ out. All *read in the client's files* unless it says otherwise.
 - **What an older game still doesn't see of the world**: the purple line from where an enderman, a shulker, a dragon egg or a player who ate a chorus fruit was to where they went, up to 26.2: 26.3 draws it for an event of its
   own. The cloud at the place an enderman or a player left is there, because the server still sends the older word for that too; copper that is scraped or waxed up to 1.16.5, dust under a mace up to 1.20.4, and flames of a trial spawner. Their sounds are there.
   *Read in code.* Start: `LEFT` in `tests/harness/lib/world-events.js`, and `engine/world_events.calx`.
-- **What the pack's sounds don't reach yet**: what a player digs and steps on, and from 1.9 on what they place, which a game plays by itself, and players on 1.20.2 and older on a server with a pack of its own, whose one pack has no sounds.
-  *Read in code.* Start: `engine/types/sound.calx`, and `engine/textures/joining.calx` for the last.
+- **What the pack's sounds don't reach yet**: what a player digs and steps on, and from 1.9 on what they place, which a game plays by itself.
+  *Read in code.* Start: `engine/types/sound.calx`.
 - **Wax that comes off copper sounds like scraping** up to 1.16.5, unless the copper is oxidized: the server doesn't say which it was. Doors and trapdoors of copper stay silent under an axe and honeycomb. *Read in code.* Start: `rubs` in `engine/own_hands.calx`.
 - **A few mobs are still silent where today's game makes the sound itself**: a bee's hum up to 1.14.4, the wind on the back of a happy ghast, an illusioner's mirror images. *Read in code.* Start: `engine/voices.calx`.
 - **Coordinates completed in a command are 64 too high** on 1.13 to 1.16.5. *Read in code.* It waits for command completion in Calcite.

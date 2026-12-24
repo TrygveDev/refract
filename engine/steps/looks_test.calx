@@ -25,6 +25,7 @@ import textures.looks.{How, Item, MODEL_BASE, looks_for, pack_for, packs}
 import textures.theirs.{Hidden, left_message}
 import types.patch.{MAX_STACK_SIZE}
 import types.substitute.{rarity_color}
+import textures.sounds.{newer_for}
 import wire.{MAX_STRING, Position, Reader, Uuid, Writer, from_hex, to_hex}
 
 const SERVER: i32 = 779
@@ -976,11 +977,12 @@ const JOINED_SHA1: str = "00112233445566778899aabbccddeeff00112233"
 
 // A client that holds one pack and is offered the server's own before it is in the world, with a joined one there
 // or not, and with a Velocity in front or not.
-fn offered(client: i32, text: str, joined: bool, kept: List<u8> = [], sha1: str = "", proxied: bool = false) -> Rig {
+fn offered(client: i32, text: str, joined: bool, kept: List<u8> = [], sha1: str = "", proxied: bool = false, sounds: bool = false) -> Rig {
     var rig = Rig.new(client, text)
     var settings = Settings.read(String(text))
     settings.pack_url = String(URL)
     if joined { settings.joined = [Joined { mark: mark_of("http://theirs/a.zip"), url: String(JOINED), sha1: String(JOINED_SHA1) }] }
+    if sounds { settings.joined.push(Joined { mark: mark_of("http://theirs/a.zip"), url: String(SOUNDING), sha1: String(JOINED_SHA1), sounds: true }) }
     settings.proxied = proxied
     rig.t.configure(settings)
     rig.t.keep_packs(kept)
@@ -1072,6 +1074,70 @@ fn a_client_keeps_the_joined_pack_through_a_restart() ! Error {
         let changed = offered(client, EITHER, false, kept: kept, sha1: other)
         assert(try asked_for(changed) == (String("http://theirs/a.zip"), false), "{client}")
         assert(changed.out.to_server.is_empty())
+    }
+}
+
+const SOUNDING: str = "http://joined/with-sounds.zip"
+
+// Whether a client in the world is told to play a newer sound out of its pack.
+fn plays_newer(rig: mut Rig) -> bool {
+    let newer = newer_for(rig.client)!
+    var id = 0
+    while newer.by_number(id) == none { id += 1 }
+    var w = Writer.new()
+    w.varint(id + 1)
+    w.varint(5)
+    for _ in 0..3 { w.i32(80) }
+    w.f32(1.0)
+    w.f32(1.0)
+    w.i64(9)
+    _ = rig.server("sound_effect", w)
+    return rig.out.to_client.any(|p| to_hex(rig.out.body(p)).contains(to_hex("refract:".to_bytes())))
+}
+
+@test
+fn the_newer_sounds_come_in_the_pack_that_has_the_servers_own_too() ! Error {
+    let today = "0123456789012345678901234567890123456789"
+    for client in [109, 340, 404, 758, 763, 764] {
+        // It goes before the one without them, unless nobody wants it.
+        for (text, address) in [(EITHER, SOUNDING), ("newer_sounds = false", JOINED)] {
+            var rig = offered(client, text, true, sounds: true)
+            assert(try asked_for(rig) == (String(address), true), "{client}")
+            assert(says_of_it(mut rig, ACCEPTED) == 1usize and says_of_it(mut rig, LOADED) == 1usize)
+            rig.t.set_state(State.Play)
+            rig.login()
+            _ = rig.server("custom_payload", left_of(some(Hidden { items: [], runs: [] })))
+            assert(plays_newer(mut rig) == (address == SOUNDING), "{client}: {text}")
+            // Another pack takes its place.
+            _ = rig.server("add_resource_pack", theirs(Uuid { most: 3, least: 4 }))
+            assert(not plays_newer(mut rig), "{client}")
+        }
+        // A client that can't fetch it gets the one without them, then the server's own. A no is one.
+        var rig = offered(client, EITHER, true, sounds: true)
+        assert(says_of_it(mut rig, FAILED) == 0usize and try asked_for(rig) == (String(JOINED), true), "{client}")
+        assert(says_of_it(mut rig, FAILED) == 0usize and try asked_for(rig) == (String("http://theirs/a.zip"), false), "{client}")
+        assert(says_of_it(mut rig, LOADED) == 1usize)
+        rig.t.set_state(State.Play)
+        rig.login()
+        assert(not plays_newer(mut rig), "{client}")
+        var no = offered(client, EITHER, true, sounds: true)
+        assert(says_of_it(mut no, DECLINED) == 1usize and no.out.to_client.is_empty())
+        no.t.set_state(State.Play)
+        no.login()
+        assert(not plays_newer(mut no), "{client}")
+        // A restart leaves it as it is, whether the host has it again by then or not. 1.20.2 lets go of its packs.
+        if client == 764 { continue }
+        var before = offered(client, EITHER, true, sha1: today, sounds: true)
+        assert(says_of_it(mut before, LOADED) == 1usize)
+        let kept = before.t.packs_kept()!
+        for (joined, sounds) in [(false, false), (true, false), (true, true)] {
+            var after = offered(client, EITHER, joined, kept: kept, sha1: today, sounds: sounds)
+            assert(after.out.to_client.is_empty(), "{client}: {after.names()}")
+            after.t.set_state(State.Play)
+            after.login()
+            _ = after.server("custom_payload", left_of(some(Hidden { items: [], runs: [] })))
+            assert(plays_newer(mut after), "{client}: silent after a restart")
+        }
     }
 }
 
