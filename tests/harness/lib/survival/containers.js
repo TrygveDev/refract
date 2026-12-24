@@ -12,8 +12,9 @@ export function shownMenu (protocol, menu) {
     case 'shulker_box': return before(315, 'generic_9x3')
     case 'blast_furnace':
     case 'smoker': return before(477, 'furnace')
+    // Two inputs, two panes and the result. An anvil has the slots too, but writes its own name over them and asks for levels.
     case 'grindstone':
-    case 'cartography_table': return before(477, 'anvil')
+    case 'cartography_table': return before(477, 'hopper')
     // Older clients read the book in their hand, without a window.
     case 'lectern': return before(477, null)
     // A chest whose lower rows are what can be made.
@@ -42,6 +43,8 @@ const PICTURED = {
 const PLACES = {
   crafter_3x3: { crafting: [1, 2, 3, 4, 5, 6, 7, 8, 9, 0], crafter_3x3: [0, 1, 2, 3, 4, 5, 6, 7, 8, 45] },
   smithing: { hopper: [0, 1, 2, 4] },
+  grindstone: { hopper: [0, 1, 4] },
+  cartography_table: { hopper: [0, 1, 4] },
   stonecutter: { generic_9x6: [0, 8] },
   loom: { generic_9x6: [0, 1, 2, 8] }
 }

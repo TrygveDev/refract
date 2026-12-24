@@ -293,6 +293,9 @@ pub struct Items {
     kinds_in: List<i32>
     // Canonical component type ID → its ID in `to`, or -1.
     kinds_out: List<i32>
+    // Whether it crosses between 769 and 770, where tooltips changed form, or is a step below that.
+    tooltips: bool
+    older: bool
 }
 
 // Every component name any protocol here has, in canonical order.
@@ -401,7 +404,9 @@ impl Items {
                 none => -1,
             })
         }
-        return Items { ids: ids, kinds_in: kinds_in, kinds_out: kinds_out }
+        let tooltips = old_tooltips(ids.from, ids.to)
+        let older = not tooltips and (before_1_21_5(ids.from) or before_1_21_5(ids.to))
+        return Items { ids: ids, kinds_in: kinds_in, kinds_out: kinds_out, tooltips: tooltips, older: older }
     }
 
     /// Whether `protocol` sends templates and plain registry IDs (26.1) rather than slots and
@@ -658,7 +663,7 @@ impl Items {
         // Between 769 and 770 the components whose form changed with `tooltip_display` go
         // through `tooltip_component`. A matcher has no tooltip of its own to carry, so the
         // tooltip components and flags are left out (a cost that names them matches less).
-        let tooltips = old_tooltips(self.ids.from, self.ids.to)
+        let tooltips = self.tooltips
         var tips = Tooltips { hide: false, hidden: List<i32>() }
         for _ in 0usize..n {
             if not tooltips {
@@ -677,7 +682,7 @@ impl Items {
     }
 
     fn patch(self, r: mut Reader, depth: i32) -> Patch ! Error {
-        if old_tooltips(self.ids.from, self.ids.to) {
+        if self.tooltips {
             return try self.patch_across_tooltips(mut r, depth, false)
         }
         if before_1_21_2(self.ids.from) != before_1_21_2(self.ids.to) {
@@ -1165,8 +1170,7 @@ impl Items {
     fn component(self, c: i32, r: mut Reader, w: mut Writer, depth: i32) -> bool ! Error {
         // Between 769 and 770 `tooltip_component` has taken the bodies that differ; the rest
         // have 1.21.5's form on both sides.
-        let crossing = old_tooltips(self.ids.from, self.ids.to)
-        if not crossing and (before_1_21_5(self.ids.from) or before_1_21_5(self.ids.to)) {
+        if self.older {
             if before_1_21_5(self.ids.from) != before_1_21_5(self.ids.to) {
                 fail "item components between protocol {self.ids.from} and {self.ids.to} are not handled yet"
             }
@@ -1498,7 +1502,7 @@ impl Items {
                 try string(mut r, mut w)
                 _ = try varint(mut r, mut w)
                 let n = try list(mut r, mut w)
-                for _ in 0usize..n {
+                for _ in r.copy_plain_pages(mut w, n)..n {
                     try self.text(mut r, mut w)
                     if try present(mut r, mut w) {
                         try self.text(mut r, mut w)

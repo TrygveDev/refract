@@ -104,6 +104,8 @@ impl Host for Server {
     fn joined(mut self, url: String, protocol: i32, theirs: Own) {
         want_with(self.g, url, protocol, theirs)
     }
+
+    fn tell(mut self, connection: u64, url: String, name: String, sum: String) { return }
 }
 
 fn want_with(g: GlobalCtx, url: String, protocol: i32, theirs: Own) {

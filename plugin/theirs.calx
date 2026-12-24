@@ -11,19 +11,17 @@
 /// (`refract.steps.s777_778.packs`).
 module theirs
 
-import calcite.{AbiError, AsyncOp, CAP_FILES, CAP_NET_HTTP, Connection, GlobalCtx, LOG_LEVEL_INFO, LOG_LEVEL_WARN, MESSAGE_TARGET_GLOBAL, NetCtx, PROTOCOL_STATE_PLAY, Task}
+import back.{say}
+import calcite.{AbiError, AsyncOp, CAP_FILES, CAP_NET_HTTP, Connection, GlobalCtx, LOG_LEVEL_INFO, LOG_LEVEL_WARN, MESSAGE_TARGET_GLOBAL, NetCtx, Task}
 import calcite.kit.{FileOp, Request, TaskOn, cancel_task, compound, file, from_bytes, http, input, recall as recall_number, remember as remember_number, result, schedule, u64_le}
 import joined
 import joined.{whole_size}
 import kept.{keep_as, kept_as}
-import refract.gen.packets.{packet_names}
-import refract.state.{Bound, State}
 import refract.textures.joined.{Own}
 import refract.textures.looking
 import refract.textures.looking.{Answer, Ask, FOLDER, Host, STEP, is_outside}
 import refract.wire.{MAX_STRING, Reader, Writer}
 import std.nbt.{Tag}
-import translate.{NEW}
 import turns
 
 /// The message a connection sends: `blocks` has the numbers before it.
@@ -105,6 +103,10 @@ impl Host for Server {
 
     fn join(mut self, url: String, protocol: i32, theirs: Own) {
         joined.want(self.g, url, protocol, theirs)
+    }
+
+    fn tell_later(mut self, url: String, protocol: i32, connections: List<u64>) {
+        joined.tell_later(self.g, url, protocol, connections)
     }
 }
 
@@ -196,10 +198,4 @@ pub fn watch(g: GlobalCtx) {
 fn long(fields: LinkedMap<String, Tag>, key: str) -> i64? {
     if let Tag.Long(n) = fields.find(String(key)) { return some(n) }
     return none
-}
-
-// Sends a connection a `custom_payload` for its translator.
-pub fn say(g: GlobalCtx, connection: u64, what: List<u8>) {
-    let payload = packet_names(NEW, State.Play, Bound.Clientbound)[..].position(|n| n == "custom_payload")!
-    if let err(_) = g.packet_send(Connection { raw: connection }, PROTOCOL_STATE_PLAY, u32.wrap(payload), what.copy()) { return }
 }
