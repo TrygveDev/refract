@@ -85,6 +85,7 @@
   {"up_to": "1.8.9", "readme": "Some newer windows, such as the loom's, open as older ones."},
   {"up_to": "1.8.9", "what": "the pack is off until the player turns it on", "how": "measured"},
   {"up_to": "1.8.9", "what": "with the pack, some newer blocks look as they really do, most of those only up to some nine blocks away, and the others look like a similar 1.8 block", "how": "measured"},
+  {"up_to": "1.8.9", "what": "with the pack, no solid block can be placed right beside, on or under some newer whole blocks", "how": "measured"},
   {"up_to": "1.8.9", "what": "with the pack, who wears one of 100 older blocks on the head sees a flat picture beside themselves from outside", "how": "measured"},
   {"up_to": "1.8.9", "what": "there is no off hand", "how": "its own game"},
   {"up_to": "1.8.9", "what": "how far a weapon has loaded after a blow is a thin line under the crosshair in four steps, not a small sword, and there is none while a title of the server's shows", "how": "measured"},
