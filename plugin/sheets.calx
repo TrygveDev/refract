@@ -65,7 +65,7 @@ pub fn done(g: GlobalCtx, target: u64) -> bool ! AbiError {
         if let err(_) = g.log(LOG_LEVEL_WARN, "Newer mobs keep their stand-ins: a file of the newer textures can't be read ({r.error})") { return true }
         return true
     }
-    var made = kept_as(g, String(SO_FAR)) ?? []
+    var made = if let before = kept_as(g, String(SO_FAR)) { before } else { List<u8>() }
     var next = first
     while next < all.len() and all[next].0 == all[first].0 {
         let (_, at, len) = all[next]

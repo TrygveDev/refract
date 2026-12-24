@@ -66,7 +66,8 @@ const INVISIBLE: u8 = 0x20
 const DIES: i8 = 3
 
 /// How many ticks a game takes for a move the server sends. It sends one of a mob every third tick.
-const PACE: i64 = 3
+const TICKS: i32 = 3
+const PACE: i64 = i64(TICKS)
 
 /// More of these mobs than are ever near one player. The list starts over past it, and those from before keep what they have.
 const MAX_KNOWN: usize = 4096
@@ -245,7 +246,7 @@ impl Likenesses {
             m.clear()
             return none
         }
-        if id == self.removed { return self.leave(mut m, mut r) }
+        if id == self.removed { return try leave(mut m, mut r) }
         let mob = if id == self.event { try r.i32() } else { try r.varint() }
         var b = m.mobs.remove(mob) else return none
         match self.change(m, mob, mut b, id, mut r, mut behind) {
@@ -294,7 +295,7 @@ impl Likenesses {
             let (x, z) = (to.0 - was.x, to.2 - was.z)
             let far = (x * x + z * z).sqrt()
             // A longer way is a teleport, and nobody walks that.
-            b.pace = if far > 8.0 { 0.0 } else { far / f64(PACE) }
+            b.pace = if far > 8.0 { 0.0 } else { far / f64(TICKS) }
             if b.pace > 0.0005 { b.until = now + PACE }
             r.seek(0usize)
             if let (yaw, pitch) = try self.moves.turned(id, r.rest()) {
@@ -316,25 +317,13 @@ impl Likenesses {
         let look = m.looks[..].position(|l| l.kind == kind and l.look == 0) else return
         if m.mobs.len() >= MAX_KNOWN { m.mobs.clear() }
         let at = Vec { x: try r.f64(), y: try r.f64(), z: try r.f64() }
-        _ = try lpvec.read(mut r)
+        if let err(_) = lpvec.read(mut r) { fail WireError { message: "a speed can't be read" } }
         let pitch = f64(angle_to_degrees(try r.u8()))
         let yaw = f64(angle_to_degrees(try r.u8()))
         let head = f64(angle_to_degrees(try r.u8()))
         var b = Body { look: look, at: at, yaw: yaw, head: head, pitch: pitch, body: yaw, held: head, since: m.now }
         if not m.sheets.is_empty() { self.show(mut m, mob, mut b, mut behind) }
         m.mobs.insert(mob, b)
-    }
-
-    // `entity_destroy`: what rides a mob goes with it.
-    fn leave(self, m: mut Likeness, r: mut Reader) -> List<u8>? ! WireError {
-        var gone = List<i32>()
-        for _ in 0usize..(try r.count(MAX_LIST)) { gone.push(try r.varint()) }
-        let before = gone.len()
-        for i in 0usize..before {
-            let b = m.mobs.remove(gone[i]) else continue
-            if b.first != 0 { gone.extend(displays(b, m.bones(b))) }
-        }
-        return if gone.len() == before { none } else { some(listed(gone)) }
     }
 
     /// The first packet of tick `now` has come: what the client gets for the time that has passed.
@@ -415,7 +404,7 @@ impl Likenesses {
             w.u8(SCALE)
             w.varint(VECTOR)
             for _ in 0..3 { w.f32(f32.nearest(bone.scale)) }
-            self.item(mut w, m, b, i, WHITE)
+            item(mut w, m, b, i, WHITE)
             w.u8(END)
             out.push(Sent { id: self.metadata, body: w.into_bytes() })
         }
@@ -435,32 +424,12 @@ impl Likenesses {
     // How high above the mob's feet its stand-in has what rides it.
     fn seat(self) -> f64 { return if self.client >= SCALES { 0.98 } else { 0.6 } }
 
-    // The entry with the item that looks like bone `i`.
-    fn item(self, w: mut Writer, m: Likeness, b: Body, i: usize, color: i32) {
-        w.u8(ITEM)
-        w.varint(STACK)
-        w.varint(1)
-        w.varint(CARRIER)
-        w.varint(if m.how == How.Model { 3 } else { 2 })
-        w.varint(0)
-        w.varint(CUSTOM_MODEL_DATA)
-        w.varint(1)
-        w.f32(f32.nearest(m.looks[b.look].number + i32.wrap(i)))
-        for _ in 0..3 { w.varint(0) }
-        w.varint(DYED_COLOR_778)
-        w.i32(color)
-        if m.how == How.Model {
-            w.varint(ITEM_MODEL)
-            w.string(String("refract:mob"), MAX_STRING)
-        }
-    }
-
     fn color(self, m: Likeness, b: Body, color: i32, out: mut List<Sent>) {
         for (i, bone) in m.sheets[m.looks[b.look].shape].enumerate() {
             if bone.is_empty() { continue }
             var w = Writer.new()
             w.varint(b.first + i32.wrap(i))
-            self.item(mut w, m, b, i, color)
+            item(mut w, m, b, i, color)
             w.u8(END)
             out.push(Sent { id: self.metadata, body: w.into_bytes() })
         }
@@ -477,8 +446,8 @@ impl Likenesses {
         if next.body == before.body and next.head == before.head and next.pitch == before.pitch and next.swing == before.swing { return }
         b.said = next
         if next.swing != before.swing { b.stepped = m.now }
-        let turned = next.body != before.body
-        if turned and self.client >= TURNS {
+        let turns = next.body != before.body
+        if turns and self.client >= TURNS {
             for (i, bone) in m.sheets[m.looks[b.look].shape].enumerate() {
                 if bone.is_empty() { continue }
                 var w = Writer.new()
@@ -489,7 +458,7 @@ impl Likenesses {
                 out.push(Sent { id: self.look, body: w.into_bytes() })
             }
         }
-        let all = turned and self.client < TURNS
+        let all = turns and self.client < TURNS
         let looks = next.head != before.head or next.pitch != before.pitch
         let swings = next.swing != before.swing
         if not (all or looks or swings) { return }
@@ -500,11 +469,11 @@ impl Likenesses {
     fn pose(self, m: Likeness, b: Body, takes: i32, all: bool, looks: bool, swings: bool, out: mut List<Sent>) {
         let bones = m.bones(b)
         let poses = self.poses(b, bones)
-        var moves = List<bool>()
+        var those = List<bool>()
         for (i, bone) in bones.enumerate() {
-            let own = if bone.role == Role.Looks { looks } else { swings and bone.role != Role.Still }
-            let along = all or own or (i > 0 and moves[bone.on])
-            moves.push(along)
+            let itself = if bone.role == Role.Looks { looks } else { swings and bone.role != Role.Still }
+            let along = all or itself or (i > 0 and those[bone.on])
+            those.push(along)
             if not along or bone.is_empty() { continue }
             var w = Writer.new()
             w.varint(b.first + i32.wrap(i))
@@ -540,11 +509,43 @@ impl Likenesses {
                 Role.OtherArm => after(bone.turn, around(0, -swing)),
                 Role.Still => bone.turn,
             }
-            let way = turned(on, bone.at)
-            out.push((after(on, by), Vec { x: from.x + way.x, y: from.y + way.y, z: from.z + way.z }))
+            let joint = turned(on, bone.at)
+            out.push((after(on, by), Vec { x: from.x + joint.x, y: from.y + joint.y, z: from.z + joint.z }))
         }
         let seat = self.seat()
         return out.map(|p| (p.0, Vec { x: p.1.x, y: p.1.y - seat, z: p.1.z }))
+    }
+}
+
+// `entity_destroy`: what rides a mob goes with it.
+fn leave(m: mut Likeness, r: mut Reader) -> List<u8>? ! WireError {
+    var gone = List<i32>()
+    for _ in 0usize..(try r.count(MAX_LIST)) { gone.push(try r.varint()) }
+    let before = gone.len()
+    for i in 0usize..before {
+        let b = m.mobs.remove(gone[i]) else continue
+        if b.first != 0 { gone.extend(displays(b, m.bones(b))) }
+    }
+    return if gone.len() == before { none } else { some(listed(gone)) }
+}
+
+// The entry with the item that looks like bone `i`.
+fn item(w: mut Writer, m: Likeness, b: Body, i: usize, color: i32) {
+    w.u8(ITEM)
+    w.varint(STACK)
+    w.varint(1)
+    w.varint(CARRIER)
+    w.varint(if m.how == How.Model { 3 } else { 2 })
+    w.varint(0)
+    w.varint(CUSTOM_MODEL_DATA)
+    w.varint(1)
+    w.f32(f32.nearest(m.looks[b.look].number + i32.wrap(i)))
+    for _ in 0..3 { w.varint(0) }
+    w.varint(DYED_COLOR_778)
+    w.i32(color)
+    if m.how == How.Model {
+        w.varint(ITEM_MODEL)
+        w.string(String("refract:mob"), MAX_STRING)
     }
 }
 
@@ -606,7 +607,7 @@ fn stand(b: mut Body, now: i64) {
         b.since = now
         b.body = near(b.body, b.head, MOST_TURNED)
     } else if now - b.since > 10 {
-        let left = 1.0 - (f64(now - b.since - 10) / 10.0).min(1.0)
+        let left = 1.0 - (f64.nearest(now - b.since - 10) / 10.0).min(1.0)
         b.body = near(b.body, b.head, MOST_TURNED * left)
     }
 }
@@ -634,7 +635,7 @@ fn walk(b: mut Body, now: i64) {
 // How far the legs are when a move's ticks have passed, in hundredths.
 fn swinging(b: Body) -> i32 {
     if b.speed == 0.0 { return 0 }
-    return i32.saturate((cos((b.swing + b.speed * f64(PACE)) * 0.6662) * b.speed * 100.0).floor())
+    return i32.saturate((cos((b.swing + b.speed * f64(TICKS)) * 0.6662) * b.speed * 100.0).floor())
 }
 
 fn said(b: Body, swing: i32) -> Said {

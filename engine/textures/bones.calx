@@ -43,7 +43,7 @@ pub enum Role {
     OtherArm
 }
 
-const ROLES: [Role; 6] = [Role.Still, Role.Looks, Role.Leg, Role.OtherLeg, Role.Arm, Role.OtherArm]
+fn roles() -> [Role; 6] { return [Role.Still, Role.Looks, Role.Leg, Role.OtherLeg, Role.Arm, Role.OtherArm] }
 
 fn role_of(name: String) -> Role {
     return match name[..] {
@@ -208,7 +208,7 @@ pub fn sheet_of(made: List<(Bone, List<u8>)>) -> List<u8> {
     w.u8(u8.wrap(made.len()))
     for (b, _) in made {
         w.u8(u8.wrap(b.on))
-        w.u8(u8.wrap(ROLES.position(|r| r == b.role)!))
+        w.u8(u8.wrap(roles().position(|r| r == b.role)!))
         for n in [b.at.x, b.at.y, b.at.z, b.turn[0], b.turn[1], b.turn[2], b.turn[3], b.scale, b.low, b.high] { w.f32(f32.nearest(n)) }
     }
     return w.into_bytes()
@@ -222,10 +222,10 @@ pub fn read_sheet(bytes: own List<u8>) -> List<Bone> ! WireError {
         let on = usize(try r.u8())
         if on > out.len() { fail WireError { message: "a bone hangs on one behind it" } }
         let role = usize(try r.u8())
-        if role >= ROLES.len() { fail WireError { message: "a bone moves in way {role}" } }
+        if role >= roles().len() { fail WireError { message: "a bone moves in way {role}" } }
         var n: [f64; 10] = [0.0; 10]
         for i in 0usize..10 { n[i] = f64(try r.f32()) }
-        out.push(Bone { on: on, role: ROLES[role], at: Vec { x: n[0], y: n[1], z: n[2] }, turn: [n[3], n[4], n[5], n[6]], scale: n[7], low: n[8], high: n[9] })
+        out.push(Bone { on: on, role: roles()[role], at: Vec { x: n[0], y: n[1], z: n[2] }, turn: [n[3], n[4], n[5], n[6]], scale: n[7], low: n[8], high: n[9] })
     }
     return out
 }

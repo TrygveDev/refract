@@ -777,6 +777,7 @@ impl Atlas {
             if let m = moody { looks = looks or m.watched().contains(id) }
             looked_at.push(looks)
         }
+        let alike_mobs = likenesses(client, server, nodes[top].value.names[play])
         // One to a line, so that two branches that each add one don't get in each other's way.
         let routes = Shared(Routes {
             dir: dir,
@@ -803,7 +804,7 @@ impl Atlas {
             played: shared,
             mounts: ridden,
             moods: moody,
-            likenesses: likenesses(client, server, nodes[top].value.names[play]),
+            likenesses: alike_mobs,
             early: first_chunks,
             in_stages: in_stages,
             dear: dear,

@@ -520,7 +520,8 @@ impl Handler<Store> for Told {
         } else if channel == READY {
             try arrived(mut ctx)
         } else if channel == SHEETS {
-            ctx.sheets(ctx.r.rest())
+            let sheets = ctx.r.rest()
+            ctx.sheets(sheets)
         } else {
             ctx.pass()
         }

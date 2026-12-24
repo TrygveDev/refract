@@ -1,8 +1,8 @@
 {
-  "inputs": "a99daabfd4f9d795",
+  "inputs": "82f0fb1841d71725",
   "version": "26.4.1",
   "fetched": {"parts":12,"bytes":2092299,"files":3288,"used":549054},
-  "pieces": [31139,106339,115541,28248,81406,53914,86001,83922,81802,50718,71920,81782,50708,82520,85995,85832,85090,83310,85127,82667,79027,69955,79392,80402,85908,7544],
+  "pieces": [31139,106339,115541,28248,81406,53914,86001,83922,81802,50718,71920,81782,50708,82520,85995,85832,85090,83310,85127,82667,79027,69955,79392,80402,85908,7551],
   "changed": 843,
   "packs": [
     {"version":"1.8.9","protocols":[47],"missingItems":0,"items":6,"states":487,"files":198,"size":520883,"sha1":"9fb6cb1ea82c7feb5f36efb3260d1e6ca50cfdf8","blocks":{"missing":948,"shown":60,"coats":0,"left":{"same":45,"code":104,"nothing":4,"unread":60,"shape":220,"clear":14,"light":42,"room":399},"spare":106,"used":84}},
@@ -59,7 +59,7 @@
     "tools/textures/files.js": "7e75052fad7f3321",
     "tools/textures/items.js": "4b7aaedeb95a5502",
     "tools/textures/jar.js": "cf80a78e4a58525f",
-    "tools/textures/kept.js": "1c1b50eae2442e7b",
+    "tools/textures/kept.js": "438951f0c0bd4eff",
     "tools/textures/lane.js": "31cb5ee8b1f82449",
     "tools/textures/lanes.js": "2543efbed92f67ee",
     "tools/textures/mappings.js": "f2745a7c1aa0f588",
@@ -78,7 +78,7 @@
     "tools/textures/worn.js": "cf0dce031d71d0fd",
     "tools/textures/pack.calx": "32e7c01a0f48dee9",
     "engine/textures/recipe.calx": "c10a7173a21dd025",
-    "engine/textures/bones.calx": "a928b8eb33a913ab",
+    "engine/textures/bones.calx": "28ff0fd442dfa4f8",
     "engine/textures/classes.calx": "e7385e0fe79a25e3",
     "engine/textures/cutout.calx": "40f87c491c9018c1",
     "engine/textures/picture.calx": "76062c084c01c677",
