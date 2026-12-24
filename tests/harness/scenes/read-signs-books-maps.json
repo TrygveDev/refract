@@ -1,0 +1,44 @@
+{
+  "commands": [
+    "gamerule spawn_mobs false",
+    "gamerule advance_time false",
+    "gamerule random_tick_speed 0",
+    "time set noon",
+    "kill @e[type=!player]",
+    "fill -5 -60 5 5 -56 5 stripped_oak_wood"
+  ],
+  "steps": [
+    {"command": "setblock -2 -59 4 oak_wall_sign[facing=north]{front_text:{messages:[\"Fifteen letters\",\"and one that is\",{text:\"dyed\",color:\"#ff8800\"},{text:\"bold red\",color:\"red\",bold:true}]}}"},
+    {"command": "setblock 0 -59 4 dark_oak_wall_sign[facing=north]{front_text:{color:\"yellow\",has_glowing_text:1b,messages:[\"This one\",\"glows in\",\"yellow\",\"at noon\"]}}"},
+    {"command": "setblock 2 -59 4 pale_oak_wall_sign[facing=north]{front_text:{color:\"light_blue\",messages:[\"iiiiiiiiiiiiiiiiiiiiii\",\"[Buy]\",\"64 pale logs\",\"$ 12.50\"]}}"},
+    {"command": "setblock -2 -57 4 cherry_wall_hanging_sign[facing=north]{front_text:{messages:[\"Shop\",\"open\",\"all day\",\"\"]}}"},
+    {"command": "setblock 0 -57 4 mangrove_wall_hanging_sign[facing=north]{front_text:{color:\"white\",has_glowing_text:1b,messages:[\"Baker\",\"fresh\",\"bread\",\"daily\"]}}"},
+    {"command": "setblock 2 -57 4 crimson_wall_sign[facing=north]{front_text:{color:\"lime\",messages:[{translate:\"block.minecraft.pale_oak_log\"},{translate:\"item.minecraft.mace\"},{text:\"日本 æøå\"},{text:\"★ ❤ ⛏\"}]}}"},
+    {"stand": [0.5, 0, 1.2], "look": [0.5, 1.9, 5.5]}, {"wait": 1500}, {"shot": "six signs"},
+    {"command": "fill -5 -60 4 5 -56 5 air"},
+
+    {"command": "item replace entity {player} hotbar.0 with written_book[written_book_content={title:\"The long one\",author:\"Owner\",pages:[[{text:\"Rules of the isle\\n\\n\",color:\"#aa0000\",bold:true},{text:\"1. \",color:\"#ff8800\"},{text:\"Be kind\\n\"},{text:\"2. \",color:\"#ff8800\"},{text:\"Ask first\\n\"},{text:\"3. \",color:\"#ff8800\"},{text:\"Have fun\\n\\n\"},{text:\"[to page 3]\",color:\"dark_aqua\",underlined:true,click_event:{action:\"change_page\",page:3},hover_event:{action:\"show_text\",value:{text:\"The last one\",color:\"#66ccff\"}}}],[{text:\"This page is as full as a page can be. This page is as full as a page can be. This page is as full as a page can be. This page is as full as a page can be. This page is as full as a page can be. This page is as full as a page can be. The end of it.\"}],[{text:\"Page three has \"},{object:\"atlas\",atlas:\"minecraft:items\",sprite:\"item/diamond_sword\"},{text:\" and \"},{translate:\"item.minecraft.copper_spear\"},{text:\", \"},{keybind:\"key.inventory\"},{text:\" and \\uE001\",font:\"my:icons\"}]]}]"},
+    {"key": "1"}, {"wait": 500}, {"right": 80}, {"wait": 900}, {"shot": "the first page of the rules"},
+    {"point": [-50, -36]}, {"wait": 500}, {"shot": "page three or still the first"}, {"key": "Escape"}, {"wait": 300},
+    {"right": 80}, {"wait": 700}, {"point": [33, -16]}, {"wait": 500}, {"shot": "a full page"}, {"point": [33, -16]}, {"wait": 500}, {"shot": "the third page"}, {"key": "Escape"}, {"wait": 300},
+
+    {"command": "fill -12 -61 -12 12 -61 12 oak_planks"}, {"command": "fill 4 -61 4 12 -61 12 water"}, {"command": "fill -12 -61 -12 -4 -61 -4 resin_block"},
+    {"command": "item replace entity {player} hotbar.0 with map"}, {"wait": 300}, {"stand": [0.5, 0, 0.5], "look": [0.5, 0, -0.1]}, {"right": 100}, {"wait": 3500}, {"shot": "a map in both hands"},
+    {"command": "setblock 6 -60 -6 red_banner{CustomName:{text:\"Home\",color:\"#ff8800\"}}"}, {"command": "setblock -6 -60 6 lime_banner{CustomName:\"The farm\"}"},
+    {"command": "item replace entity {player} hotbar.0 with filled_map[map_id=0,map_decorations={a:{type:\"minecraft:red_x\",x:-40.0d,z:-40.0d,rotation:180.0f},b:{type:\"minecraft:trial_chambers\",x:-20.0d,z:-40.0d,rotation:180.0f},c:{type:\"minecraft:village_plains\",x:0.0d,z:-40.0d,rotation:180.0f},d:{type:\"minecraft:jungle_temple\",x:20.0d,z:-40.0d,rotation:180.0f},e:{type:\"minecraft:mansion\",x:40.0d,z:-40.0d,rotation:180.0f},f:{type:\"minecraft:monument\",x:-40.0d,z:-20.0d,rotation:180.0f},g:{type:\"minecraft:swamp_hut\",x:-20.0d,z:-20.0d,rotation:180.0f},h:{type:\"minecraft:village_desert\",x:0.0d,z:-20.0d,rotation:180.0f},i:{type:\"minecraft:target_x\",x:20.0d,z:-20.0d,rotation:180.0f},j:{type:\"minecraft:banner_pink\",x:40.0d,z:-20.0d,rotation:180.0f},k:{type:\"minecraft:blue_marker\",x:-40.0d,z:20.0d,rotation:180.0f},l:{type:\"minecraft:red_marker\",x:-20.0d,z:20.0d,rotation:180.0f}}]"},
+    {"wait": 2500}, {"shot": "twelve marks on a map"},
+    {"stand": [6.5, 0, -4.5], "look": [6.5, 0.5, -5.5]}, {"wait": 500}, {"right": 100}, {"wait": 800}, {"stand": [-5.5, 0, 4.5], "look": [-5.5, 0.5, 6.5]}, {"wait": 500}, {"right": 100}, {"wait": 800},
+    {"stand": [0.5, 0, 0.5], "look": [0.5, 0, -0.1]}, {"wait": 2500}, {"shot": "two banners with names on the map"},
+    {"command": "setblock 0 -59 5 stone"}, {"command": "summon item_frame 0 -59 4 {Facing:2b,Item:{id:\"minecraft:filled_map\",count:1,components:{\"minecraft:map_id\":0}}}"}, {"command": "clear {player}"}, {"stand": [0.5, 0, 1.8], "look": [0.5, 1.5, 4.5]}, {"wait": 2500}, {"shot": "the map in a frame"},
+    {"command": "setblock 0 -59 5 air"}, {"command": "kill @e[type=item_frame]"},
+
+    {"command": "setblock 0 -60 3 lectern[facing=north]{Book:{id:\"minecraft:written_book\",count:1,components:{\"minecraft:written_book_content\":{title:\"Notes\",author:\"Owner\",pages:[\"Page one\",\"Page two\"]}}},Page:1}"},
+    {"stand": [0.5, 0, 0.8], "look": [0.5, 0.6, 3.5]}, {"wait": 800}, {"right": 80}, {"wait": 1000}, {"shot": "a lectern at page two"}, {"key": "Escape"}, {"wait": 300},
+    {"command": "setblock 0 -60 3 air"},
+    {"command": "summon text_display 0.5 -58.5 3.5 {billboard:\"center\",line_width:120,background:1711276032,text:[{text:\"Shop of the isle\\n\",color:\"#ffaa00\",bold:true},{text:\"Right click to buy\",color:\"#66ccff\"}]}"},
+    {"command": "summon armor_stand -2 -60 3.5 {Marker:1b,Invisible:1b,CustomNameVisible:1b,CustomName:[{text:\"Old hologram \",color:\"#ffaa00\"},{object:\"atlas\",atlas:\"minecraft:items\",sprite:\"item/diamond_sword\"}]}"},
+    {"command": "summon villager 2.5 -60 4.5 {NoAI:1b,Silent:1b,Rotation:[180f,0f],CustomNameVisible:1b,CustomName:[{text:\"[Trader] \",color:\"#55ff55\"},{text:\"Somebody with a long name\",color:\"white\"}]}"},
+    {"stand": [0.5, 0, 0.5], "look": [0.5, 1.6, 4.5]}, {"wait": 1500}, {"shot": "a text in the air and two names"},
+    {"expect": "entity {player}"}
+  ]
+}
