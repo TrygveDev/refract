@@ -134,7 +134,8 @@ test('the page about blocks has the counts of the packs', () => {
 test('nothing of Mojang\'s is here, and it is fetched from them', () => {
   const recipe = fs.readFileSync(engine('textures.bin')).toString('latin1')
   assert.match(recipe.slice(0, 200), /https:\/\/piston-data\.mojang\.com\/v1\/objects\/[0-9a-f]{40}\/client\.jar/)
-  assert.equal(recipe.indexOf('PNG'), -1)
+  // How every picture begins. The three letters alone are in 4 MB of packed bytes by chance now and then.
+  assert.equal(recipe.indexOf('\x89PNG\r\n\x1a\n'), -1)
   const here = fs.readdirSync(HERE, { recursive: true }).filter(f => /\.(png|jar|zip|class)$/.test(f))
   assert.deepEqual(here, [])
 })
