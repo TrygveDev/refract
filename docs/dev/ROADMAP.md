@@ -118,8 +118,6 @@ packets. What is left:
   every version (`docs/steps/notes/s777_778.md`, "What lies on a shelf").
 - **The back of a sign** is blank up to 1.19.4, whose signs have one side. A sign that hangs or stands could be shown turned round, with the other text, to a player
   who is behind it. Nobody has tried it. *Read in code.* Start: `block_entity_nbt` in `engine/steps/s762_763/clientbound.calx`.
-- **The stack in the hand looks one smaller after a placing the server refused**, until the slot is told again. *Seen in Mojang's own client* on 1.13.2 to 1.21.4 (run 51245575815). Not looked at
-  on Mojang's own server. Start: `engine/pours.calx`, which gives back what a bucket took.
 - A hole dug from more than 5.5 blocks away stays open on the client up to 1.18.2, because the plugin tells of no block that far away: it
   could be one Calcite hides from the player. *Read in code.*
 
@@ -140,7 +138,7 @@ out. All *read in the client's files* unless it says otherwise.
 
 - **Stand-ins of another size**, *measured* with the table, where the old game has nothing closer that also moves and answers as the entity does: a turtle is a squid and a phantom a bat up to 1.12.2, a bee a
   parrot or a bat up to 1.14.4, a warden an iron golem up to 1.18.2, a camel a horse up to 1.19.2 so that it can be ridden, a llama a horse up to 1.10.2. Start: `tools/datagen/mappings/fallbacks.txt`.
-- **Newer mobs as they really look**: with the pack, the copper golem on 1.19.4 and newer ([MOB_LOOKS](MOB_LOOKS.md)). Next are the other mobs players meet most, and walks of their own out of the client's animations. Games before 1.19.4 have
+- **Newer mobs as they really look**: with the pack, the copper golem on 1.19.4 and newer ([MOB_LOOKS](MOB_LOOKS.md)). It walks as the client's own animation says. Next are the other mobs players meet most. Games before 1.19.4 have
   no displays and would need armor stands. A mob that is a baby, is scaled or holds something isn't shown so yet, and boats can't be: a boat is drawn although it is told to be invisible. *Seen in Mojang's own game* on 1.20.1, 1.21.4 and 1.21.10.
 - **A mannequin before 1.21.9** is a player with its skin, gear, pose and name. The line below its name is left out: a text display could show it
   from 1.19.4 on. So is a name that only shows when the player aims at the figure, and a skin the server knows by its owner's name alone, which a newer game
