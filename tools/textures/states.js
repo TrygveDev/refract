@@ -87,43 +87,76 @@ export function alphaOf (jar, name) {
  * makes: up to 8 bits a channel, not interlaced.
  */
 export function alpha (png) {
+  const { width, height, kind, trns, lines, dot } = unpacked(png)
+  const out = Buffer.alloc(width * height, 255)
+  if (kind < 4 && !trns) return { width, height, at: out }
+  // One color or gray that counts as nothing.
+  const none = kind < 3 && Array.from({ length: CHANNELS[kind] }, (_, i) => trns.readUInt16BE(i * 2))
+  for (const [y, line] of lines().entries()) {
+    for (let x = 0; x < width; x++) {
+      const its = dot(line, x)
+      if (kind >= 4) out[y * width + x] = its.at(-1)
+      else if (kind === 3) out[y * width + x] = trns[its[0]] ?? 255
+      else if (none.every((n, i) => n === its[i])) out[y * width + x] = 0
+    }
+  }
+  return { width, height, at: out }
+}
+
+/** The mean color of the dots of a picture that show, as [red, green, blue] of 255, or null if none does. */
+export function mean (png) {
+  const { width, height, depth, kind, colors, lines, dot } = unpacked(png)
+  const { at } = alpha(png)
+  const most = (1 << depth) - 1
+  const [sum, all] = [[0, 0, 0], lines()]
+  let shown = 0
+  for (let i = 0; i < width * height; i++) {
+    if (at[i] < 128) continue
+    const its = dot(all[Math.floor(i / width)], i % width)
+    const rgb = kind === 3 ? [0, 1, 2].map(c => colors[its[0] * 3 + c]) : [0, 1, 2].map(c => (kind === 2 || kind === 6 ? its[c] : its[0]) * 255 / most)
+    rgb.forEach((n, c) => { sum[c] += n })
+    shown++
+  }
+  return shown ? sum.map(n => n / shown) : null
+}
+
+const CHANNELS = [1, 0, 3, 1, 2, 0, 4]
+// What is in a PNG: its size, how it says a dot, its palette, and what counts as nothing in it. `lines` are its rows without their filters, and `dot` gives the numbers of one dot.
+function unpacked (png) {
   const [width, height, depth, kind] = [png.readUInt32BE(16), png.readUInt32BE(20), png[24], png[25]]
-  let trns = null
+  let [trns, colors] = [null, null]
   const data = []
   for (let at = 8; at < png.length;) {
     const [length, type] = [png.readUInt32BE(at), png.toString('latin1', at + 4, at + 8)]
     const body = png.subarray(at + 8, at + 8 + length)
     if (type === 'tRNS') trns = body
+    if (type === 'PLTE') colors = body
     if (type === 'IDAT') data.push(body)
     at += length + 12
   }
-  const out = Buffer.alloc(width * height, 255)
-  if (kind < 4 && !trns) return { width, height, at: out }
-  const channels = [1, 0, 3, 1, 2, 0, 4][kind]
-  const row = Math.ceil(width * channels * depth / 8)
-  const step = Math.max(1, channels * depth >> 3)
-  const bytes = inflateSync(Buffer.concat(data))
-  const small = (line, x) => line[x * depth >> 3] >> (8 - depth - (x * depth & 7)) & ((1 << depth) - 1)
-  // One color or gray that counts as nothing.
-  const none = kind < 3 && Array.from({ length: channels }, (_, i) => trns.readUInt16BE(i * 2))
-  let last = Buffer.alloc(row)
-  for (let y = 0; y < height; y++) {
-    const from = y * (row + 1)
-    const line = Buffer.from(bytes.subarray(from + 1, from + 1 + row))
-    for (let i = 0; i < row; i++) {
-      const [a, b, c] = [i >= step ? line[i - step] : 0, last[i], i >= step ? last[i - step] : 0]
-      const p = a + b - c
-      const [pa, pb, pc] = [Math.abs(p - a), Math.abs(p - b), Math.abs(p - c)]
-      line[i] += [0, a, b, (a + b) >> 1, pa <= pb && pa <= pc ? a : pb <= pc ? b : c][bytes[from]]
+  const channels = CHANNELS[kind]
+  const lines = () => {
+    const row = Math.ceil(width * channels * depth / 8)
+    const step = Math.max(1, channels * depth >> 3)
+    const bytes = inflateSync(Buffer.concat(data))
+    const out = []
+    let last = Buffer.alloc(row)
+    for (let y = 0; y < height; y++) {
+      const from = y * (row + 1)
+      const line = Buffer.from(bytes.subarray(from + 1, from + 1 + row))
+      for (let i = 0; i < row; i++) {
+        const [a, b, c] = [i >= step ? line[i - step] : 0, last[i], i >= step ? last[i - step] : 0]
+        const p = a + b - c
+        const [pa, pb, pc] = [Math.abs(p - a), Math.abs(p - b), Math.abs(p - c)]
+        line[i] += [0, a, b, (a + b) >> 1, pa <= pb && pa <= pc ? a : pb <= pc ? b : c][bytes[from]]
+      }
+      out.push(line)
+      last = line
     }
-    for (let x = 0; x < width; x++) {
-      if (kind >= 4) out[y * width + x] = line[x * channels + channels - 1]
-      else if (kind === 3) out[y * width + x] = trns[small(line, x)] ?? 255
-      else if (none.every((n, i) => n === (channels === 3 ? line[x * 3 + i] : small(line, x)))) out[y * width + x] = 0
-    }
-    last = line
+    return out
   }
-  return { width, height, at: out }
+  const dot = (line, x) => depth === 8 ? line.subarray(x * channels, (x + 1) * channels) : [line[x * depth >> 3] >> (8 - depth - (x * depth & 7)) & ((1 << depth) - 1)]
+  return { width, height, depth, kind, trns, colors, lines, dot }
 }
 
 export const UV = { down: e => [e.from[0], 16 - e.to[2], e.to[0], 16 - e.from[2]], up: e => [e.from[0], e.from[2], e.to[0], e.to[2]], north: e => [16 - e.to[0], 16 - e.to[1], 16 - e.from[0], 16 - e.from[1]], south: e => [e.from[0], 16 - e.to[1], e.to[0], 16 - e.from[1]], west: e => [e.from[2], 16 - e.to[1], e.to[2], 16 - e.from[1]], east: e => [16 - e.to[2], 16 - e.to[1], 16 - e.from[2], 16 - e.from[1]] }

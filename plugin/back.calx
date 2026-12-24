@@ -1,0 +1,13 @@
+/// The way back from the plugin's global part to a connection's translator, for an answer that takes longer than the call that asked.
+module back
+
+import calcite.{Connection, GlobalCtx, PROTOCOL_STATE_PLAY}
+import refract.gen.packets.{packet_names}
+import refract.state.{Bound, State}
+import translate.{NEW}
+
+/// Sends a connection a `custom_payload` for its translator. It reaches those in the world.
+pub fn say(g: GlobalCtx, connection: u64, what: List<u8>) {
+    let payload = packet_names(NEW, State.Play, Bound.Clientbound)[..].position(|n| n == "custom_payload")!
+    if let err(_) = g.packet_send(Connection { raw: connection }, PROTOCOL_STATE_PLAY, u32.wrap(payload), what.copy()) { return }
+}

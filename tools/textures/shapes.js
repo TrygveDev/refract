@@ -10,7 +10,7 @@ const SIDES = ['down', 'up', 'north', 'south', 'west', 'east']
  * on a texture of `sheet` pixels. `turned`: it is drawn with y down, and gets turned the right way up
  * around the x axis, so that its front, to the north, comes to the south.
  */
-function box (texture, sheet, [u, v], at, size, { turned = false, grow = 0, sides = SIDES, turn } = {}) {
+export function box (texture, sheet, [u, v], at, size, { turned = false, grow = 0, sides = SIDES, turn } = {}) {
   const [w, h, d] = size
   // The net: where each side lies on the texture, as left, top, right, bottom.
   const net = {
@@ -50,7 +50,7 @@ function box (texture, sheet, [u, v], at, size, { turned = false, grow = 0, side
 }
 
 const round = n => Math.round(n * 1000) / 1000
-const moved = (by, elements) => elements.map(e => ({
+export const moved = (by, elements) => elements.map(e => ({
   ...e,
   from: e.from.map((n, i) => round(n + by[i])),
   to: e.to.map((n, i) => round(n + by[i])),
@@ -67,7 +67,7 @@ const display = (gui, size, up = 0, y = up * gui) => ({
   firstperson_righthand: { rotation: [0, 315, 0], translation: [0, up / 2, 0], scale: [0.4, 0.4, 0.4] }
 })
 
-const BUILD = {
+export const BUILD = {
   chest: {
     textures: model => ({ all: `entity/chest/${bare(model.texture)}` }),
     elements: () => [
