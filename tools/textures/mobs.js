@@ -44,6 +44,9 @@ const BIRD = { method: 'createBodyLayer', bones: ['head', 'right_leg', 'left_leg
 // One cube in another, with nothing in it that moves by itself but what it has swallowed. `SulfurCubeRenderer.scale` draws both small and moves them down to the ground.
 const SULFUR_CUBE = { scale: 0.999, lower: 14.681, bones: ['cube'] }
 const SMALL_SULFUR_CUBE = { scale: 0.999, lower: 18.837, bones: ['cube'] }
+const DROWNED = { classes: ['monster/zombie/DrownedModel', ...ZOMBIE], method: 'createBodyLayerWithCustomLeftArmsAndLegs', bones: LIMBS }
+const SMALL_DROWNED = { classes: ['monster/zombie/BabyDrownedModel', 'monster/zombie/BabyZombieModel', ...ZOMBIE], method: 'createBodyLayer', bones: LIMBS }
+const PIGLIN = ['monster/piglin/PiglinModel', 'monster/piglin/AbstractPiglinModel', 'player/PlayerModel', 'HumanoidModel']
 const FROSTBITE = { classes: ['monster/zombie/FrostbiteModel', ...ZOMBIE], method: 'createBodyLayerWithCustomLeftArmsAndLegs', bones: LIMBS }
 
 /**
@@ -87,7 +90,16 @@ export const SHAPES = {
   sulfur_cube: { ...SULFUR_CUBE, classes: ['monster/slime/SulfurCubeModel'], method: 'createOuterBodyLayer' },
   sulfur_cube_inner: { ...SULFUR_CUBE, classes: ['monster/slime/SulfurCubeModel'], method: 'createInnerBodyLayer' },
   sulfur_cube_small: { ...SMALL_SULFUR_CUBE, classes: ['monster/slime/SmallSulfurCubeModel'], method: 'createOuterBodyLayer' },
-  sulfur_cube_small_inner: { ...SMALL_SULFUR_CUBE, classes: ['monster/slime/SmallSulfurCubeModel'], method: 'createInnerBodyLayer' }
+  sulfur_cube_small_inner: { ...SMALL_SULFUR_CUBE, classes: ['monster/slime/SmallSulfurCubeModel'], method: 'createInnerBodyLayer' },
+  // What only games without displays lack, for armor stands. Each part is one of those, so what hardly moves by itself, such as a piglin's ears, belongs to the part it is on.
+  drowned: { ...DROWNED, given: [{ grow: 0 }] },
+  drowned_clothes: { ...DROWNED, given: [{ grow: 0.25 }] },
+  drowned_baby: { ...SMALL_DROWNED, given: [{ grow: 0 }] },
+  drowned_baby_clothes: { ...SMALL_DROWNED, given: [{ grow: 0.25 }] },
+  piglin: { classes: ['monster/piglin/AdultPiglinModel', ...PIGLIN], method: 'createBodyLayer', bones: LIMBS },
+  piglin_baby: { classes: ['monster/piglin/BabyPiglinModel', ...PIGLIN], method: 'createBodyLayer', bones: LIMBS },
+  fox: { ...FOUR_LEGS, classes: ['animal/fox/AdultFoxModel', 'animal/fox/FoxModel'] },
+  fox_baby: { ...FOUR_LEGS, classes: ['animal/fox/BabyFoxModel', 'animal/fox/FoxModel'] }
 }
 
 const CLIMATES = ['temperate', 'cold', 'warm']
@@ -113,7 +125,11 @@ export const TYPES = {
   cow: { says: 'variant', baby: true, among: ['cow_variant', ...CLIMATES] },
   pig: { says: 'variant', baby: true, among: ['pig_variant', ...CLIMATES] },
   chicken: { says: 'variant', baby: true, among: ['chicken_variant', ...CLIMATES] },
-  sulfur_cube: { baby: true, like: 'cube' }
+  sulfur_cube: { baby: true, like: 'cube' },
+  drowned: { baby: true, like: 'zombie' },
+  piglin: { baby: true },
+  piglin_brute: {},
+  fox: { says: 'type', baby: true }
 }
 
 /**
@@ -188,7 +204,19 @@ export const LOOKS = [
       { shape: `sulfur_cube${baby ? '_small' : ''}`, picture: `sulfur_cube/sulfur_cube_outer${baby ? '_small' : ''}` },
       { shape: `sulfur_cube${baby ? '_small' : ''}_inner`, ...kind === 0 && { picture: `sulfur_cube/sulfur_cube_inner${baby ? '_small' : ''}` } }
     ]
-  })))
+  }))),
+  ...['', '_baby'].map(age => ({
+    type: 'drowned',
+    kinds: [0],
+    baby: !!age,
+    since: 393,
+    shadow: age ? 0.25 : 0.5,
+    layers: [{ shape: `drowned${age}`, picture: `zombie/drowned${age}` }, { shape: `drowned${age}_clothes`, picture: `zombie/drowned_outer_layer${age}` }]
+  })),
+  { type: 'piglin', kinds: [0], since: 735, shadow: 0.5, layers: [{ shape: 'piglin', picture: 'piglin/piglin' }] },
+  { type: 'piglin', kinds: [0], baby: true, since: 735, shadow: 0.25, layers: [{ shape: 'piglin_baby', picture: 'piglin/piglin_baby' }] },
+  { type: 'piglin_brute', kinds: [0], since: 751, shadow: 0.5, layers: [{ shape: 'piglin', picture: 'piglin/piglin_brute' }] },
+  ...['fox', 'fox_snow'].flatMap((picture, kind) => ['', '_baby'].map(age => ({ type: 'fox', kinds: [kind], baby: !!age, since: 477, shadow: age ? 0.2 : 0.4, layers: [{ shape: `fox${age}`, picture: `fox/${picture}${age}` }] })))
 ]
 
 const shapeNames = Object.keys(SHAPES)

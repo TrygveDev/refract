@@ -1,0 +1,33 @@
+{
+  "max_fps": 120,
+  "commands": [
+    "difficulty normal",
+    "gamerule spawn_mobs false",
+    "gamerule mob_drops false",
+    "gamerule advance_time false",
+    "gamerule mob_griefing false",
+    "time set noon",
+    "kill @e[type=!player]"
+  ],
+  "steps": [
+    { "key": "F1" },
+    { "stand": [0.5, 0, 0.5], "look": [0.5, 0.8, 4.5] },
+    { "command": "summon drowned -2.6 -60 4 {Tags:[\"walks\"],NoAI:1b,Silent:1b,Invulnerable:1b,Rotation:[200f,0f],equipment:{head:{id:\"minecraft:stone_button\"}}}" },
+    { "command": "summon drowned -1.2 -60 3.6 {Tags:[\"walks\"],NoAI:1b,Silent:1b,Invulnerable:1b,IsBaby:1b,Rotation:[180f,0f],equipment:{head:{id:\"minecraft:stone_button\"}}}" },
+    { "command": "summon piglin 0.4 -60 4.2 {Tags:[\"walks\"],NoAI:1b,Silent:1b,IsImmuneToZombification:1b,Rotation:[180f,0f]}" },
+    { "command": "summon piglin 1.5 -60 3.6 {Tags:[\"walks\"],NoAI:1b,Silent:1b,IsBaby:1b,IsImmuneToZombification:1b,Rotation:[170f,0f]}" },
+    { "command": "summon piglin_brute 2.8 -60 4 {Tags:[\"walks\"],NoAI:1b,Silent:1b,IsImmuneToZombification:1b,Rotation:[150f,0f]}" },
+    { "wait": 2500 },
+    { "shot": "a drowned and a small one, a piglin and a small one, and a brute" },
+    { "film": "they walk away", "part": [640, 300], "commands": ["setblock 0 -63 0 minecraft:repeating_command_block{auto:1b,TrackOutput:0b,Command:\"execute as @e[tag=walks] at @s run tp @s ~ ~ ~0.08 90 0\"}", 2500, "setblock 0 -63 0 minecraft:dirt", 500] },
+    { "command": "kill @e[type=!player]" },
+    { "command": "summon fox -2 -60 3.6 {Tags:[\"walks\"],NoAI:1b,Silent:1b,Rotation:[215f,0f]}" },
+    { "command": "summon fox -0.6 -60 3.2 {Tags:[\"walks\"],NoAI:1b,Silent:1b,Age:-24000,Rotation:[160f,0f]}" },
+    { "command": "summon fox 1.6 -60 3.6 {Tags:[\"walks\"],NoAI:1b,Silent:1b,Type:\"snow\",Rotation:[120f,0f]}" },
+    { "command": "summon fox 2.8 -60 3.2 {Tags:[\"walks\"],NoAI:1b,Silent:1b,Type:\"snow\",Age:-24000,Rotation:[180f,0f]}" },
+    { "wait": 2500 },
+    { "shot": "a fox and a small one, and the same of snow" },
+    { "film": "the foxes walk away", "part": [640, 300], "commands": ["setblock 0 -63 0 minecraft:repeating_command_block{auto:1b,TrackOutput:0b,Command:\"execute as @e[tag=walks] at @s run tp @s ~ ~ ~0.08 90 0\"}", 2500, "setblock 0 -63 0 minecraft:dirt", 500] },
+    { "command": "kill @e[type=!player]" }
+  ]
+}
