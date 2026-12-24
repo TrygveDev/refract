@@ -26,8 +26,9 @@ export function inside (protocol, bundle) {
 // The bundle with other stacks in it. An empty one says nothing of what is in it.
 function filled (protocol, bundle, contents) {
   if (protocol >= 766) {
-    const others = (bundle.components ?? []).filter(c => c.type !== 'bundle_contents')
-    return { ...bundle, components: contents.length ? [...others, { type: 'bundle_contents', data: { contents } }] : others }
+    const components = (bundle.components ?? []).filter(c => c.type !== 'bundle_contents')
+    if (contents.length) components.push({ type: 'bundle_contents', data: { contents } })
+    return { ...bundle, components, addedComponentCount: components.length }
   }
   const { Items, ...tag } = bundle.nbtData?.value ?? {}
   if (contents.length) {

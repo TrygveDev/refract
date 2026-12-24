@@ -397,6 +397,8 @@ test('a bundle takes in what fits and gives back what went in last', () => {
     // On the cursor into the bundle in the slot.
     let { there, held } = predictBundle(protocol, stack('stone', 40), stack('bundle', 1), into, same)
     assert.deepEqual([has(there), held], [[['stone', 40]], null])
+    // On the wire a stack says first how many components it has.
+    if (protocol >= 766) assert.equal(there.addedComponentCount, 1)
     ;({ there, held } = predictBundle(protocol, stack('ender_pearl', 16), there, into, same))
     assert.deepEqual([has(there), held.itemCount], [[['ender_pearl', 6], ['stone', 40]], 10])
     // Nothing more fits. With the bundle on the cursor the last one comes out into an empty slot.
