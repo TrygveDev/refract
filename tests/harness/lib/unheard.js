@@ -41,7 +41,7 @@ export function numbers (text = fs.readFileSync(path.join(repoRoot(), 'engine', 
 /** What `played.calx` calls what by its number. */
 const PLAYED = {
   LIGHT: ['sound', 'item.flintandsteel.use'], TNT: ['sound', 'entity.tnt.primed'], SHEAR: ['sound', 'block.beehive.shear'], FIRST_ARMOR: ['sound', 'item.armor.equip_chain'], LAST_ARMOR: ['sound', 'item.armor.equip_turtle'],
-  SADDLED: ['sound', 'entity.pig.saddle'], THORNS: ['sound', 'enchant.thorns.hit'], WAXED: ['sound', 'item.honeycomb.wax_on'], BURP: ['sound', 'entity.player.burp'], FLINT_AND_STEEL: ['item', 'flint_and_steel'], SHEARS: ['item', 'shears'],
+  SADDLED: ['sound', 'entity.pig.saddle'], THORNS: ['sound', 'enchant.thorns.hit'], WAXED: ['sound', 'item.honeycomb.wax_on'], BURP: ['sound', 'entity.player.burp'], HORN_SOUND: ['sound', 'item.goat_horn.sound.0'], GOAT_HORN: ['item', 'goat_horn'], FLINT_AND_STEEL: ['item', 'flint_and_steel'], SHEARS: ['item', 'shears'],
   SADDLE: ['item', 'saddle'], ELYTRA: ['item', 'elytra'], TURTLE_HELMET: ['item', 'turtle_helmet'], FIRST_PIECE: ['item', 'leather_helmet'], LAST_PIECE: ['item', 'netherite_boots']
 }
 /** What `steady.calx` calls what by its number. */
