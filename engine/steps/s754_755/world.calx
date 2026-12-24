@@ -17,6 +17,7 @@ module steps.s754_755.world
 import nbt.tag.{Form, copy, read, write}
 import std.nbt.{Tag}
 import steps.s754_755.store.{Store}
+import steps.s754_755.window.{best}
 import types.chunk.{bits_for}
 import types.v116
 import wire.{Position, Reader, Writer}
@@ -166,8 +167,8 @@ fn old_registry_fields(m: mut LinkedMap<String, Tag>, dimensions: bool) {
 }
 
 /// Reads the dimension type of `login` and `respawn`, remembers its shape and which part of it
-/// the client sees (`true_heights` is the setting) and writes it as 1.16.5 reads it.
-pub fn dimension(store: mut Store, true_heights: bool, r: mut Reader, w: mut Writer) ! Error {
+/// the client sees (`whole` is the setting `whole_height`) and writes it as 1.16.5 reads it.
+pub fn dimension(store: mut Store, whole: bool, true_heights: bool, r: mut Reader, w: mut Writer) ! Error {
     let tag = try read(mut r, Form.Named) else fail "no dimension type"
     let Tag.Compound(element) = tag else fail "a dimension type that isn't a compound"
     let shape = shape_of(element)
@@ -176,7 +177,9 @@ pub fn dimension(store: mut Store, true_heights: bool, r: mut Reader, w: mut Wri
     }
     store.bottom = shape.bottom
     store.sections = shape.sections
-    store.first = if true_heights { shape.bottom } else { 0 }
+    let moves = whole and shape.sections > OLD_SECTIONS
+    store.first = if moves { best(shape.bottom, shape.sections, SEA, none) } else if true_heights { shape.bottom } else { 0 }
+    store.window.enter(moves, store.first)
     write(mut w, Form.Named, some(Tag.Compound(old_dimension(element))))
 }
 
@@ -185,19 +188,26 @@ pub fn plain(store: Store) -> bool {
     return store.bottom == 0 and store.sections == OLD_SECTIONS
 }
 
+/// Where a player is taken to be until the server says it.
+const SEA: f64 = 63.0
+
 /// How many blocks up the step moves the world for a 1.16.5 client: the dimension's lowest
 /// block becomes y 0, or with `true_heights` nothing moves. Add it to a Y the server sends, take
 /// it from one the client sends.
-pub fn lift(store: Store) -> i32 {
-    return (store.first - store.bottom) * 16
-}
+pub fn lift(store: Store) -> i32 { return lift_in(store, store.first) }
+
+/// The same with the client's section `first` as the dimension's lowest.
+pub fn lift_in(store: Store, first: i32) -> i32 { return (first - store.bottom) * 16 }
+
+/// The same for what the client sends, which is a window behind until it has answered (`window`).
+pub fn told_lift(store: Store) -> i32 { return lift_in(store, store.window.told) }
 
 /// Whether the dimension goes on below the client's y 0, so that layer is shown as bedrock. A
 /// client has no blocks below y 0: a player whose feet get there falls, the server, which has the
 /// hidden blocks, puts them back, and they can neither walk nor jump again. Bedrock, which these
 /// versions' own worlds end with, keeps them above it and can't be dug away.
 pub fn floored(store: Store) -> bool {
-    return store.first < 0
+    return store.first < 0 and not store.window.moves
 }
 
 /// Whether the client's block y `y` is the floor or below it, so what the server has there isn't
@@ -239,8 +249,8 @@ fn bit(words: List<i64>, i: i32) -> bool {
 
 /// `map_chunk` (vanilla `level_chunk`): `groundUp` back in, always true (1.17 sends whole
 /// chunks only), the bit set of sections as a VarInt, the biomes always 1,024, the sections'
-/// block states mapped (`types.v116`).
-pub fn chunk(store: Store, r: mut Reader, w: mut Writer) ! Error {
+/// block states mapped (`types.v116`). `first` is `Store.first`, or what it will be.
+pub fn chunk(store: Store, first: i32, r: mut Reader, w: mut Writer) ! Error {
     try r.copy_to(mut w, 8usize)
     w.bool(true)
     let mask = try r.bitset(MAX_LIST)
@@ -254,7 +264,7 @@ pub fn chunk(store: Store, r: mut Reader, w: mut Writer) ! Error {
     var gone = Writer.new()
     for k in 0..(store.sections) {
         // The client's section.
-        let y = k + store.first
+        let y = k + first
         let floor = y == 0 and floored(store)
         if not bit(mask, k) {
             if floor {
@@ -284,8 +294,8 @@ pub fn chunk(store: Store, r: mut Reader, w: mut Writer) ! Error {
         kept = 1
     }
     w.varint(kept)
-    write(mut w, Form.Named, if plain(store) { heightmaps } else { old_heightmaps(store, heightmaps) })
-    try write_biomes(store, biomes, mut w)
+    write(mut w, Form.Named, if plain(store) { heightmaps } else { old_heightmaps(store, first, heightmaps) })
+    try write_biomes(store, first, biomes, mut w)
     let bytes = out.into_bytes()
     w.varint(i32.wrap(bytes.len()))
     w.raw(bytes)
@@ -297,7 +307,7 @@ pub fn chunk(store: Store, r: mut Reader, w: mut Writer) ! Error {
         }
         return
     }
-    let by = lift(store)
+    let by = lift_in(store, first)
     var shown_entities = Writer.new()
     var count = 0
     for _ in 0usize..entities {
@@ -441,7 +451,7 @@ pub fn with_y(tag: own Tag?, y: i32) -> Tag? {
 
 // 1,024 biomes, 4 by 4 by 4 blocks each, x fastest, then z, then y, from the client's y 0; rows
 // of 16 a 1.17 world doesn't have repeat its nearest.
-fn write_biomes(store: Store, biomes: List<i32>, w: mut Writer) ! Error {
+fn write_biomes(store: Store, first_section: i32, biomes: List<i32>, w: mut Writer) ! Error {
     let rows = biomes.len() / 16usize
     if rows == 0usize or biomes.len() % 16usize != 0usize {
         fail "{biomes.len()} biomes"
@@ -452,7 +462,7 @@ fn write_biomes(store: Store, biomes: List<i32>, w: mut Writer) ! Error {
         return
     }
     for row in 0..64 {
-        var from = row - store.first * 4
+        var from = row - first_section * 4
         if from < 0 {
             from = 0
         } else if usize.wrap(from) >= rows {
@@ -467,11 +477,11 @@ fn write_biomes(store: Store, biomes: List<i32>, w: mut Writer) ! Error {
 /// `BitStorage(9, 256)`), from 1.17's of `ceil(log2(height + 1))` bits (`Heightmap`, 1.17 jar).
 /// 1.17 counts from the dimension's lowest block and 1.16.5 from y 0, so a height carries over
 /// unless `true_heights` hides what is below, and stays from 0 (or 1, the floor) to 256. Both put `64 / bits` entries in a long, none across two.
-pub fn old_heightmaps(store: Store, heightmaps: own Tag?) -> Tag? {
+pub fn old_heightmaps(store: Store, first: i32, heightmaps: own Tag?) -> Tag? {
     let tag = heightmaps else return none
     let Tag.Compound(maps) = tag else return some(tag)
     let bits = usize(bits_for(usize.wrap(store.sections * 16 + 1)))
-    let by = store.first * 16
+    let by = first * 16
     let low = if floored(store) { 1 } else { 0 }
     var out = LinkedMap<String, Tag>()
     for (name, value) in maps {
@@ -519,14 +529,13 @@ fn old_heightmap(longs: List<i64>, bits: usize, by: i32, low: i32) -> List<i64> 
 /// `update_light` (vanilla `light_update`): the four bit sets become VarInts and the arrays lose
 /// their two counts (1.16.5 reads one array per set bit). Bit `j` is the section `j - 1` from
 /// the dimension's lowest in 1.17 and from the client's in 1.16.5, which has 18.
-pub fn light(store: Store, r: mut Reader, w: mut Writer) ! Error {
+pub fn light(first: i32, r: mut Reader, w: mut Writer) ! Error {
     // Chunk X and Z, trust edges.
     w.varint(try r.varint())
     w.varint(try r.varint())
     try r.copy_to(mut w, 1usize)
     let sky = try r.bitset(MAX_LIST)
     let block = try r.bitset(MAX_LIST)
-    let first = store.first
     w.varint(old_mask(sky, first))
     w.varint(old_mask(block, first))
     w.varint(old_mask(try r.bitset(MAX_LIST), first))

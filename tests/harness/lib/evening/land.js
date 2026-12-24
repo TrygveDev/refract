@@ -29,9 +29,9 @@ const moved = (client, at) => {
 
 /**
  * Flies from where the player is, in the air, toward `yaw`, until something is in the way, the land isn't there yet for
- * two seconds, or `ms` are over. Returns how far it went.
+ * two seconds, or `ms` are over. The first `dive` ticks go down. Returns how far it went.
  */
-export async function fly (client, yaw, ms, clock = CLOCK) {
+export async function fly (client, yaw, ms, clock = CLOCK, dive = 25) {
   const from = client.position()
   let at = from
   let motion = { x: 0, y: -0.1, z: 0 }
@@ -45,7 +45,7 @@ export async function fly (client, yaw, ms, clock = CLOCK) {
       const put = moved(client, at)
       if (put) { at = put; motion = { x: 0, y: -0.1, z: 0 } }
       // Down for speed at first, then level.
-      const pitch = n < 25 ? 35 : 4
+      const pitch = n < dive ? 35 : 4
       const next = glide(motion, yaw, pitch)
       const to = { x: at.x + next.x, y: at.y + next.y, z: at.z + next.z }
       const clear = fits(client, to, 0.6)

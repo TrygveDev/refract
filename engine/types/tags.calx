@@ -9,6 +9,7 @@ module types.tags
 
 import mappings.lookup.{IdMap}
 import types.ids.{Ids}
+import types.substitute.{stand_in}
 import wire.{Reader, Writer, from_hex, to_hex}
 
 const MAX_LIST: usize = 1048576
@@ -97,6 +98,17 @@ pub fn members(registry: String, down: Ids, up: Ids, r: mut Reader, w: mut Write
         w.varint(i32.wrap(n))
         try r.copy_varints(mut w, n)
     }
+}
+
+/// The members of an item tag if the older side has none of them, or an empty list. It stops at the first the older side has.
+pub fn only_newer(down: Ids, r: mut Reader) -> List<i32> ! Error {
+    var all = List<i32>()
+    for _ in 0usize..try r.count(MAX_LIST) {
+        let id = try r.varint()
+        if stand_in(down.from, id) == none { return [] }
+        all.push(id)
+    }
+    return all
 }
 
 /// The members of a tag, all of them mapped: for a step whose older side has everything, or where
@@ -427,4 +439,16 @@ fn malformed_members_keep_the_original_error_and_cursor() ! Error {
         let err(e) = members(String(key), down, up, mut r, mut w, mut scratch) else panic("accepted {hex}")
         assert("{e}" == message and r.left() == 0usize, "{e}")
     }
+}
+
+@test
+fn a_tag_of_newer_items_only_is_told() ! Error {
+    let down = try Ids.between(777, 776)
+    // 26.3's poplar log and wood, which 26.2 lacks, alone and with stone.
+    var r = Reader.new([2, 172, 1, 212, 1])
+    assert((try only_newer(down, mut r)) == [172, 212])
+    r = Reader.new([3, 172, 1, 1, 212, 1])
+    assert((try only_newer(down, mut r)).is_empty())
+    r = Reader.new([0])
+    assert((try only_newer(down, mut r)).is_empty())
 }

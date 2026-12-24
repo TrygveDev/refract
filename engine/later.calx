@@ -72,6 +72,16 @@ impl Later {
         while let late = self.rested.pop() { self.waiting.push_first(late) }
     }
 
+    /// Takes out the packets that are at one of these nodes with the ID beside it, in their order.
+    pub fn take(mut self, these: List<(usize, i32)>) -> List<Late> {
+        var out: List<Late> = []
+        for _ in 0usize..self.waiting.len() {
+            let late = self.waiting.pop_first() else break
+            if these.contains((late.node, late.id)) { out.push(late) } else { self.waiting.push_last(late) }
+        }
+        return out
+    }
+
     pub fn clear(mut self) {
         self.waiting.clear()
         self.rested.clear()
@@ -99,4 +109,14 @@ fn a_newer_packet_takes_the_place_of_one_that_waits() {
     q.rest(sample(1, 10, false))
     q.settle()
     assert(q.next()!.body == [10u8] and q.next()!.body == [11u8] and q.is_empty())
+}
+
+@test
+fn some_that_wait_are_taken_out() {
+    var q = Later.new()
+    q.add(sample(1, 10, false), false)
+    q.add(sample(2, 20, false), false)
+    q.add(sample(1, 11, false), false)
+    assert(q.take([(3usize, 1)]).map(|l| l.body[0]) == [10u8, 11u8])
+    assert(q.next()!.body == [20u8] and q.is_empty())
 }
