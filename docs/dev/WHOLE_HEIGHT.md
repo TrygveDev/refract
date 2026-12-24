@@ -64,13 +64,15 @@ hears of this teleport or its answer. 1.8 answers nothing, so its next position 
 
 A move takes as much as a teleport to another place does: every chunk goes out once more. Refract doesn't keep them, so there is nothing to pay for a player whose window stands.
 
-The dearest call of a move, with 10 chunks of hills around the player and 400 cows, boats and minecarts in sight, on GitHub's machines (`slowest.js --ms`, run 51582850588, twice):
+The dearest call of a move, with 10 chunks of hills around the player and 400 cows, boats and minecarts in sight, on GitHub's machines (`slowest.js --ms --all`, twice each), as the land left in one call and as it leaves now, 1 MiB a tick:
 
-| 1.8.9 | 1.12.2 | 1.13.2 | 1.14.4 | 1.16.5 |
-|---|---|---|---|---|
-| 3.0 and 3.2 ms | 1.5 and 1.6 ms | 1.4 ms | 0.8 and 0.9 ms | 0.5 ms |
+| | 1.8.9 | 1.12.2 | 1.13.2 | 1.14.4 | 1.16.5 |
+|---|---|---|---|---|---|
+| All at once (run 51625606896) | 3.7 and 4.0 ms | 2.2 and 2.1 ms | 1.7 and 1.9 ms | 0.9 and 1.1 ms | 0.6 ms |
+| In portions (run 51625622563) | 2.2 ms | 1.5 ms | 1.1 ms | 1.0 ms | 0.5 ms |
 
-Joining takes 4 ms in one call there, and Calcite ends a connection at 20.
+A window of full boxes or books takes more, up to 9.7 ms there, and Calcite ends a connection at 20. And however much land there is, a call gives Calcite no more than its portion, where it takes 8 MiB at most. More than that
+threw the player out.
 
 **An evening.** 20 players of 1.8.9, 1.12.2, 1.13.2, 1.14.4 and 1.16.5 who build, dig, fight and fly over new land for three minutes, twice with the window and twice without, in turn on one
 machine (`evening-pair.js`, run 51584293454): the window makes no difference that can be measured.
@@ -80,6 +82,18 @@ machine (`evening-pair.js`, run 51584293454): the window makes no difference tha
 | 20 on these five versions | 8.84 and 8.14 ms | 45.2 and 42.7 ms | 8.0 and 8.4 ms |
 | 10 on these five versions | 2.75 and 2.56 ms | 15.7 and 15.1 ms | 10.7 and 9.7 ms |
 | 20 on versions from 1.8.9 to 26.4.1 | 11.34 and 11.29 ms | 62.0 and 63.5 ms | 24.1 and 17.6 ms |
+
+**An evening of nothing but moves.** 20 players on these five versions who do nothing else than go down a shaft and fall out of the sky, for five minutes (`evening.js --only shaft,sky`, run 51621070969): 592 times down,
+nobody thrown out, none of the 16.7 million calls over the limit, and the longest took 10.1 ms. All at once it was 11 to 18 ms in such evenings. The same again for three minutes, twice each way in turn on one machine (`evening-pair.js`,
+the same run):
+
+| Players | Refract's part of a tick, all at once and in portions | The whole tick | The longest call |
+|---|---|---|---|
+| 5 | 6.1 and 6.3 ms | 16.5 and 16.9 ms | 9.0 and 7.9, then 3.8 and 8.1 ms |
+| 20 | 51.1 and 52.4 ms | 118.9 and 122.9 ms | 9.7 and 23.5, then 14.3 and 13.1 ms |
+
+The portions cost nothing that can be measured. 20 such players were more than that machine could do, with a tick of 120 ms where a server has 50. There the longest call says how long the machine was busy with something else,
+as Calcite's limit goes by the processor's time and stopped none of them.
 
 ## What was seen
 
@@ -99,6 +113,8 @@ machine (`evening-pair.js`, run 51584293454): the window makes no difference tha
 
 - **Bots.** The [survival suite](TESTING.md#survival-gameplay) with the window on: 829 stages passed on 1.8.9, 1.9.4, 1.10.2, 1.11.2, 1.12.2, 1.13.2, 1.14.4, 1.15.2 and 1.16.5, the worlds of a data pack with 1,024, 128 and 256 blocks, the Nether and the End among
   them (run 51582504752). One failed the first time, a camel that had sat down by itself, which the stage now keeps on its feet (run 51583960137).
+- **In portions.** `whole-height-far` in the five games before (run 51621138271) and after (run 51621133979) the land of a move went out 1 MiB a tick, and after it on the slow line (run 51621129598): the pictures are the same, with no gap in the land. A line in
+  the chat waited 0.10 to 0.62 s behind a move before, and 0.10 to 0.51 s after.
 - **How long everything else waits.** On the slow line, whatever the server said around a move came 0.2 to 1 s late at most, and usually 0.13 to 0.2 s. Before Refract waited for the line it was 2.4 s.
 - **Digs and placings under way.** Of up to 45 digs and 77 placings in each of the five versions, every block the game dug is gone from the world, and every one it placed is there, but for two that would have been inside the player.
   None was 64 blocks away.
