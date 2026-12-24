@@ -336,7 +336,8 @@ up to 1.15.2 and the iron golem and the snow golem up to 1.12.2. `steps/s777_778
 
 A trial spawner is a spawner up to 1.20.2 and a vault one up to 1.20.4. Their data went, and a spawner without any has a pig in flames in it, on every version. Now
 
-- a trial spawner has its own mob in flames while it is active, which is when its data says when the next one comes;
+- a trial spawner has its own mob in flames while it waits for players and while it fights them, as in 26.4. Its data has the mob at all times, and only the state of its block says which
+  time it is: the server sends the block right before the data (`ChunkHolder.broadcastChanges`), and in a chunk it is looked up;
 - a vault has the item it shows, in flames, while a player who can open it is near;
 - at any other time the cage is empty and without flames. It has the cloud of an effect in it, which no game draws, as one with nothing in it is a pig again up to 1.17.1, and a
   `RequiredPlayerRange` of 0, behind which a game draws no flames.

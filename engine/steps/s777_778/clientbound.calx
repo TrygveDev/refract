@@ -8,7 +8,7 @@ import nbt.tag.{Form, read, write}
 import session.{Seen}
 import std.nbt.{Tag}
 import step.{Ctx, Handler, Quick, Through}
-import steps.s777_778.cages.{caged, has_cage}
+import steps.s777_778.cages.{TRIAL_SPAWNER, caged, has_cage, is_trial}
 import steps.s777_778.chunk.{biome_sections, open, sections}
 import steps.s777_778.coats.{lay, plays, pull, push}
 import steps.s777_778.hand.{in_own, item_of}
@@ -18,7 +18,7 @@ import steps.s777_778.maps.{FALLING_BLOCK, MENU_JUKEBOX, Maps, PLAYER_778, SILEN
 import steps.s777_778.laid.{Coated}
 import steps.s777_778.obstacles.{Found, set_in}
 import steps.s777_778.packs.{joined}
-import steps.s777_778.shelved.{SHELF}
+import steps.s777_778.shelved.{SHELF, states_at}
 import steps.s777_778.shelves.{lay_out}
 import steps.s777_778.store.{Store}
 import steps.s777_778.values.{END, next, particle, recipe_display, slot_display, value}
@@ -371,6 +371,7 @@ impl Handler<Store> for BlockChange {
         ctx.store.obstacles.set(at, state)
         ctx.store.coats.set(at, state)
         ctx.store.shelves.set(at, state)
+        if is_trial(state) { ctx.store.trials = [(at, state)] }
         if ctx.store.changed(at, is_fire(state)) {
             fire_out(mut ctx, at)
         }
@@ -431,6 +432,7 @@ impl Handler<Store> for MultiBlockChange {
         ctx.w.varint(i32.wrap(n))
         var obstacles = ctx.store.obstacles.take(x, z)
         var changes = List<(Position, i64)>()
+        var trials = List<(Position, i32)>()
         changes.reserve(n)
         for _ in 0usize..n {
             let record = try ctx.r.varlong()
@@ -441,12 +443,14 @@ impl Handler<Store> for MultiBlockChange {
             if shape >= 0 or not obstacles.is_empty() { set_in(mut obstacles, y, within, shape) }
             ctx.store.coats.set(at, state)
             ctx.store.shelves.set(at, state)
+            if is_trial(state) { trials.push((at, state)) }
             if ctx.store.changed(at, is_fire(state)) {
                 fire_out(mut ctx, at)
             }
             changes.push((at, record))
         }
         ctx.store.obstacles.load(x, z, obstacles)
+        if not trials.is_empty() { ctx.store.trials = trials }
         try lay(mut ctx)
         for (at, record) in changes {
             let state = i32.wrap(record >> 12)
@@ -485,7 +489,7 @@ impl Handler<Store> for Chunk {
         remember(mut ctx.store, x, z, fires, obstacles, coated)
         let entities = try ctx.r.count(MAX_LIST)
         ctx.w.varint(i32.wrap(entities))
-        let shelves = try copy_entities(entities, x, z, ctx.store.shelves.wants(), mut ctx.r, mut ctx.w, mut ctx.words)
+        let shelves = try copy_entities(ctx.store, entities, x, z, packet, mut ctx.r, mut ctx.w, mut ctx.words)
         try stock(mut ctx.store, x, z, shelves, packet, mut ctx.r)
         ctx.r.copy_rest_to(mut ctx.w)
     }
@@ -513,8 +517,9 @@ fn remember(store: mut Store, x: i32, z: i32, fires: own List<Burning>, obstacle
     store.coats.load(x, z, coated)
 }
 
-// The `n` block entities of the chunk at `x` and `z`: packed x and z, y, type and data. Gives its shelves with what is on them, if `wanted`.
-fn copy_entities(n: usize, x: i32, z: i32, wanted: bool, r: mut Reader, w: mut Writer, words: mut Words) -> List<(Position, Tag)> ! Error {
+// The `n` block entities of the chunk at `x` and `z`: packed x and z, y, type and data. Gives its shelves with what is on them, if the client needs them
+// shown. The packet begins at `packet`.
+fn copy_entities(store: Store, n: usize, x: i32, z: i32, packet: usize, r: mut Reader, w: mut Writer, words: mut Words) -> List<(Position, Tag)> ! Error {
     var shelves = List<(Position, Tag)>()
     for _ in 0usize..n {
         let within = i32(try r.u8())
@@ -523,11 +528,12 @@ fn copy_entities(n: usize, x: i32, z: i32, wanted: bool, r: mut Reader, w: mut W
         w.i16(y)
         let kind = try r.varint()
         if has_cage(kind) {
-            try cage_down(kind, mut r, mut w, mut words)
+            let state = if kind == TRIAL_SPAWNER { try state_in(store, within, i32(y), packet, mut r) } else { none }
+            try cage_down(kind, state, mut r, mut w, mut words)
             continue
         }
         w.varint(kind)
-        if kind == SHELF and wanted {
+        if kind == SHELF and store.shelves.wants() {
             let start = r.mark()
             if let data = try read(mut r, Form.Nameless) { shelves.push((Position { x: x * 16 + (within >> 4), y: i32(y), z: z * 16 + (within & 15) }, data)) }
             r.seek(start)
@@ -537,9 +543,9 @@ fn copy_entities(n: usize, x: i32, z: i32, wanted: bool, r: mut Reader, w: mut W
     return shelves
 }
 
-// The kind and the data of a block with something in a cage.
-fn cage_down(kind: i32, r: mut Reader, w: mut Writer, words: mut Words) ! Error {
-    let (now, data) = caged(words.client, kind, (try read(mut r, Form.Nameless)) ?? Tag.Compound(LinkedMap<String, Tag>()))
+// The kind and the data of a block with something in a cage, `state` as in `caged`.
+fn cage_down(kind: i32, state: i32?, r: mut Reader, w: mut Writer, words: mut Words) ! Error {
+    let (now, data) = caged(words.client, kind, state, (try read(mut r, Form.Nameless)) ?? Tag.Compound(LinkedMap<String, Tag>()))
     w.varint(now)
     write(mut w, Form.Nameless, some(newest(data, mut words)))
 }
@@ -552,6 +558,26 @@ fn stock(store: mut Store, x: i32, z: i32, shelves: List<(Position, Tag)>, packe
         return
     }
     let after = r.mark()
+    let end = try to_sections(packet, mut r)
+    try store.shelves.load(x, z, bottom, mut r, shelves)
+    r.widen(end)
+    r.seek(after)
+}
+
+// The state of the block with this y, whose x and z are packed in `within`, in the chunk packet that begins at `packet`. None if the world's bottom isn't
+// known.
+fn state_in(store: Store, within: i32, y: i32, packet: usize, r: mut Reader) -> i32? ! Error {
+    let bottom = store.min_y() else return none
+    let after = r.mark()
+    let end = try to_sections(packet, mut r)
+    let states = try states_at(mut r, [((y - bottom) >> 4, ((y - bottom) & 15) << 8 | (within & 15) << 4 | (within >> 4))])
+    r.widen(end)
+    r.seek(after)
+    return some(states[0])
+}
+
+// Goes back to the sections of the chunk packet that begins at `packet`, and leaves `r` with them alone. Gives what to widen it to again.
+fn to_sections(packet: usize, r: mut Reader) -> usize ! Error {
     r.seek(packet)
     try r.skip(8usize)
     for _ in 0usize..(try r.count(MAX_LIST)) {
@@ -560,10 +586,7 @@ fn stock(store: mut Store, x: i32, z: i32, shelves: List<(Position, Tag)>, packe
         try r.skip(longs * 8usize)
     }
     let size = try r.count(MAX_LIST * 8usize)
-    let end = try r.narrow(size)
-    try store.shelves.load(x, z, bottom, mut r, shelves)
-    r.widen(end)
-    r.seek(after)
+    return try r.narrow(size)
 }
 
 impl Through<Store> for Chunk {
@@ -575,7 +598,7 @@ impl Through<Store> for Chunk {
         var shelves = List<(Position, Tag)>()
         if entities > 0 {
             var w = Writer.new()
-            shelves = try copy_entities(entities, column.x, column.z, store.shelves.wants(), mut column.r, mut w, mut words)
+            shelves = try copy_entities(store, entities, column.x, column.z, packet, mut column.r, mut w, mut words)
             column.count = i32.wrap(entities)
             column.entities = Reader.new(w.into_bytes())
         }
@@ -595,7 +618,11 @@ impl Handler<Store> for BlockEntityData {
         ctx.w.position(at, ctx.to)
         let kind = try ctx.r.varint()
         if has_cage(kind) {
-            try cage_down(kind, mut ctx.r, mut ctx.w, mut ctx.words)
+            var state: i32? = none
+            if kind == TRIAL_SPAWNER {
+                for (place, known) in ctx.store.trials { if place == at { state = some(known) } }
+            }
+            try cage_down(kind, state, mut ctx.r, mut ctx.w, mut ctx.words)
             return
         }
         ctx.w.varint(kind)

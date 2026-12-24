@@ -5,8 +5,11 @@
 /// mob gets the name the client has for it, or that of its stand-in.
 ///
 /// **A trial spawner** up to 1.20.2 and **a vault** up to 1.20.4 are spawners there. Their data went, and a spawner without any has a pig in flames in it.
-/// Now the trial spawner has its own mob in flames while it is active, and the vault the thing it shows while a player who can open it is near.
-/// At any other time the cage is empty and has no flames.
+/// Now the trial spawner has its own mob in flames while it waits for players and while it fights them, and the vault the thing it shows while a player
+/// who can open it is near. At any other time the cage is empty and has no flames.
+///
+/// A trial spawner's data has its mob at all times. Only the state of its block says whether the mob is shown (`TrialSpawnerState.hasSpinningMob`,
+/// 26.4.1 jar), so `clientbound` gives it here.
 ///
 /// An empty cage has a cloud of an effect in it, which no game draws: one with nothing in it is a pig up to 1.17.1. And there are flames only
 /// where a player is within `RequiredPlayerRange`, which every game reads from the data (`BaseSpawner.load`, `isNearPlayer`, from the 1.8.9 to the 1.20.4 jar).
@@ -26,6 +29,14 @@ pub const VAULT: i32 = 44
 /// The first protocols that have a trial spawner and a vault.
 const TRIALS_FROM: i32 = 765
 const VAULTS_FROM: i32 = 766
+
+/// 26.4's states of a trial spawner (registry report): plain and ominous, each `inactive`, `waiting_for_players`, `active`,
+/// `waiting_for_reward_ejection`, `ejecting_reward` and `cooldown`.
+const TRIAL_FIRST: i32 = 37624
+const TRIAL_LAST: i32 = 37635
+const TRIAL_STATES: i32 = 6
+const WAITING: i32 = 1
+const ACTIVE: i32 = 2
 
 /// The mobs whose name changed: the first protocol with the newer one, that and the older one. Before 1.11 `steps.s316_335.items` knows the names.
 const RENAMED: [(i32, str, str); 6] = [
@@ -48,8 +59,12 @@ const NOTHING: str = "minecraft:area_effect_cloud"
 /// Whether a block of kind `kind` has something in a cage.
 pub fn has_cage(kind: i32) -> bool { return kind == SPAWNER or kind == TRIAL_SPAWNER or kind == VAULT }
 
-/// The kind and the data of the cage that a client of protocol `client` gets for one of kind `kind` with `data`.
-pub fn caged(client: i32, kind: i32, data: Tag) -> (i32, Tag) {
+/// Whether `state` is one of a trial spawner.
+pub fn is_trial(state: i32) -> bool { return state >= TRIAL_FIRST and state <= TRIAL_LAST }
+
+/// The kind and the data of the cage that a client of protocol `client` gets for one of kind `kind` with `data`. `state` is a trial spawner's, none if
+/// it isn't known.
+pub fn caged(client: i32, kind: i32, state: i32?, data: Tag) -> (i32, Tag) {
     if kind == VAULT {
         if client >= VAULTS_FROM { return (kind, data.copy()) }
         let shown = at(at(data, "shared_data"), "display_item")
@@ -63,8 +78,9 @@ pub fn caged(client: i32, kind: i32, data: Tag) -> (i32, Tag) {
     if kind == TRIAL_SPAWNER {
         if client >= TRIALS_FROM { return (kind, within(client, data, "spawn_data")) }
         let mob = at(at(within(client, data, "spawn_data"), "spawn_data"), "entity")
-        // Only an active one says when the next mob comes (`TrialSpawnerStateData.getUpdateTag`).
-        if at(data, "next_mob_spawns_at") == Tag.End or text(at(mob, "id")) == "" { return (SPAWNER, cage(being(NOTHING), NEVER)) }
+        // Of the data alone, only an active one's says when the next mob comes (`TrialSpawnerStateData.getUpdateTag`).
+        let turns = if let s = state { shows_mob(s) } else { at(data, "next_mob_spawns_at") != Tag.End }
+        if not turns or text(at(mob, "id")) == "" { return (SPAWNER, cage(being(NOTHING), NEVER)) }
         return (SPAWNER, cage(mob, NEAR))
     }
     return (kind, within(client, data, "SpawnData"))
@@ -88,6 +104,12 @@ pub fn called(client: i32, name: String) -> String? {
         if to < since and kind == newer { kind = older }
     }
     return if kind == bare { none } else { some("minecraft:{kind}") }
+}
+
+// Whether a trial spawner in state `state` has its mob in the cage.
+fn shows_mob(state: i32) -> bool {
+    let now = (state - TRIAL_FIRST) % TRIAL_STATES
+    return is_trial(state) and (now == WAITING or now == ACTIVE)
 }
 
 fn at(tag: Tag, key: str) -> Tag { return tag.get(String(key)) ?? Tag.End }

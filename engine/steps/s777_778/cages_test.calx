@@ -1,13 +1,19 @@
 module steps.s777_778.cages_test
 
 import mappings.mobs.{MOBS}
+import nbt.tag.{Form, read, write}
 import std.nbt.{Tag, parse_snbt}
-import steps.s777_778.cages.{SPAWNER, TRIAL_SPAWNER, VAULT, caged, called}
+import steps.s777_778.cages.{SPAWNER, TRIAL_SPAWNER, VAULT, caged, called, is_trial}
+import steps.s777_778.clientbound.{Chunk}
+import steps.s777_778.store.{new_store, serve}
+import types.column.{Column}
+import wire.{Writer}
+import words.component.{Words}
 
 fn data(text: str) -> Tag { return parse_snbt(String(text))! }
 
 fn shown(client: i32, kind: i32, text: str) -> (i32, String) {
-    let (now, tag) = caged(client, kind, data(text))
+    let (now, tag) = caged(client, kind, none, data(text))
     return (now, tag.to_snbt())
 }
 
@@ -46,7 +52,22 @@ fn a_spawner_keeps_all_but_the_name() {
 }
 
 @test
-fn a_trial_spawner_has_its_mob_while_it_is_active() {
+fn a_trial_spawner_has_its_mob_while_it_waits_and_while_it_fights() {
+    let zombie = data("\{spawn_data:\{entity:\{id:\"minecraft:zombie\"\}\}\}")
+    let full = "\{MaxNearbyEntities:6s,RequiredPlayerRange:16s,SpawnData:\{entity:\{id:\"minecraft:zombie\"\}\}\}"
+    // The plain states and the ominous ones: inactive, waiting, active, and three with nothing to see.
+    for (state, turns) in [(37624, false), (37625, true), (37626, true), (37627, false), (37628, false), (37629, false), (37630, false), (37631, true), (37632, true), (37635, false)] {
+        let (kind, cage) = caged(764, TRIAL_SPAWNER, some(state), zombie)
+        assert(kind == SPAWNER and cage.to_snbt() == (if turns { full } else { EMPTY }), "{state}: {cage.to_snbt()}")
+        assert(is_trial(state))
+    }
+    assert(not is_trial(37623) and not is_trial(37636) and not is_trial(-1))
+    // It has no mob to show.
+    assert(caged(764, TRIAL_SPAWNER, some(37625), data("\{\}")).1.to_snbt() == EMPTY)
+}
+
+@test
+fn of_the_data_alone_only_an_active_trial_spawner_has_its_mob() {
     let active = "\{next_mob_spawns_at:7L,spawn_data:\{entity:\{id:\"minecraft:breeze\"\}\}\}"
     assert(shown(765, TRIAL_SPAWNER, active) == (TRIAL_SPAWNER, String(active)))
     let (kind, cage) = shown(764, TRIAL_SPAWNER, active)
@@ -66,4 +87,46 @@ fn a_vault_has_what_it_shows() {
     assert(kind == SPAWNER and cage == "\{MaxNearbyEntities:6s,RequiredPlayerRange:16s,SpawnData:\{entity:\{Item:\{count:2,id:\"minecraft:emerald\"\},id:\"minecraft:item\"\}\}\}", cage)
     assert(shown(765, VAULT, "\{shared_data:\{connected_particles_range:4.5d\}\}") == (SPAWNER, String(EMPTY)))
     assert(shown(47, VAULT, "\{\}") == (SPAWNER, String(EMPTY)))
+}
+
+// A chunk of two sections, the lower one air, with a trial spawner in state `state` at 1, -46, 3.
+fn chunk_with(state: i32) -> List<u8> {
+    var sections = Writer.new()
+    sections.raw([0; 12])
+    // Air and the trial spawner, 4 bits each and 16 a long: the place is 2 * 256 + 3 * 16 + 1.
+    sections.raw([4, 2, 0])
+    sections.varint(state)
+    for i in 0..256 { sections.i64(if i == 35 { 1i64 << 4 } else { 0i64 }) }
+    sections.raw([0, 0])
+    let bytes = sections.into_bytes()
+    var chunk = Writer.new()
+    chunk.i32(2)
+    chunk.i32(-3)
+    chunk.varint(0)
+    chunk.varint(i32.wrap(bytes.len()))
+    chunk.raw(bytes)
+    chunk.varint(1)
+    chunk.raw([0x13, 0xff, 0xd2])
+    chunk.varint(TRIAL_SPAWNER)
+    write(mut chunk, Form.Nameless, some(data("\{spawn_data:\{entity:\{id:\"minecraft:zombie\"\}\}\}")))
+    return chunk.into_bytes()
+}
+
+@test
+fn a_chunk_says_whether_its_trial_spawner_shows_a_mob() ! Error {
+    for (state, range) in [(37624, "0s"), (37625, "16s"), (37629, "0s"), (37632, "16s")] {
+        var store = new_store()
+        serve(mut store, 763)
+        store.min_ys.push(-64)
+        store.dimension = 0
+        var column = Column.new(chunk_with(state))
+        var words = Words.new(763)
+        assert(try Chunk.pass(mut store, mut column, mut words))
+        assert(column.r.left() == 0usize)
+        var told = column.entities
+        try told.skip(3usize)
+        assert((try told.varint()) == SPAWNER)
+        let cage = ((try read(mut told, Form.Nameless)) ?? Tag.End).to_snbt()
+        assert(cage.contains("RequiredPlayerRange:{range}") and cage.contains("zombie") == (range == "16s"), "{state}: {cage}")
+    }
 }

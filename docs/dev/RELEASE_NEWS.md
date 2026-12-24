@@ -41,7 +41,7 @@ What isn't clear from the titles of the pull requests. Take a line away once it 
   together itself has the color of what is in it, where it was pink up to 1.20.4 (#703).
 - Menus of plugins are clean up to 1.21.4. A sword that is a button said how much damage it does although the plugin hides that, a disc what is on it, and up to 1.20.4 a pane that only
   fills a place said "Gray Stained Glass Pane" (#709).
-- No more pig in flames where a vault or a trial spawner is, on 1.8 to 1.20.4. A trial spawner shows its own mob while it is active, a vault what it can give while the player is near, and both are
+- No more pig in flames where a vault or a trial spawner is, on 1.8 to 1.20.4. A trial spawner shows its own mob while it waits for players and while it fights them, a vault what it can give while the player is near, and both are
   empty otherwise. And a spawner has its mob in it where the cage was empty: zombified piglins up to 1.15.2, iron golems and snow golems up to 1.12.2, and every newer mob as what it is shown as (#724).
 - More blocks are said to act as on 26.4.1 than before, by 0.1 to 0.8 points, and by 2 to 3.3 on 1.9 to 1.12.2 (1.12.2: 952, now 995). That is only **counted more exactly**, and nothing new in play:
   less than a pixel is no other shape, and a click on what a game shows nothing for is no click (#627). What is new in play is 0.6 to 0.7 points from 1.9 to 1.16.5, the blocks that no longer break

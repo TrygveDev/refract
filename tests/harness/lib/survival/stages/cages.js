@@ -66,12 +66,26 @@ export default {
 
       const trial = at(-2, 0, 2)
       places.push(trial)
-      await ctx.put(trial, 'trial_spawner{spawn_data:{entity:{id:"minecraft:zombie"}},required_player_range:1}')
-      if (protocol < TRIALS) await wait('a trial spawner at rest', trial, ({ id, near }) => NOTHING.includes(id) && near === 0)
+      const empty = ({ id, near }) => NOTHING.includes(id) && near === 0
+      const zombie = ({ id, near }) => plain(id) === 'zombie' && near === 16
+      /** Waits for the server's trial spawner to be in `state`, and looks what the client has in its cage then. */
+      const turn = async (state, right) => {
+        if (!await ctx.until(() => server.hasBlock(trial, `trial_spawner[trial_spawner_state=${state}]`), 10000)) return ctx.problem(`the trial spawner never was ${state}`)
+        if (protocol < TRIALS) await wait(`a trial spawner that is ${state}`, trial, right)
+        else if (!await ctx.until(() => tile(trial)?.kind === 'trial_spawner', 4000)) ctx.problem(`a trial spawner that is ${state}: the client has ${JSON.stringify(tile(trial))}`)
+      }
+      await ctx.put(trial, 'trial_spawner')
+      await turn('inactive', empty)
       await server.ask(`setblock ${spot(trial)} minecraft:air`)
-      await ctx.put(trial, 'trial_spawner{normal_config:{spawn_potentials:[{weight:1,data:{entity:{id:"minecraft:zombie",NoAI:1b,Silent:1b}}}],simultaneous_mobs:1.0f,total_mobs:1.0f,ticks_between_spawn:20}}')
-      if (protocol < TRIALS) await wait('a trial spawner that has seen the player', trial, ({ id, near }) => plain(id) === 'zombie' && near === 16, 6000)
-      else if (!await ctx.until(() => tile(trial)?.kind === 'trial_spawner' && tile(trial).data.spawn_data, 6000)) ctx.problem(`a trial spawner: the client has ${JSON.stringify(tile(trial))}`)
+      // Where no mobs come it waits, whoever is near.
+      await ctx.put(trial, 'trial_spawner{normal_config:{spawn_potentials:[{weight:1,data:{entity:{id:"minecraft:zombie",NoAI:1b,Silent:1b}}}],loot_tables_to_eject:[],simultaneous_mobs:1.0f,total_mobs:1.0f,ticks_between_spawn:20}}')
+      await turn('waiting_for_players', zombie)
+      await server.order('gamerule minecraft:spawn_mobs true')
+      await turn('active', zombie)
+      if (!await ctx.until(async () => (await server.ask('execute if entity @e[type=minecraft:zombie]')).some(l => l.startsWith('Test passed')), 6000)) ctx.problem('the trial spawner sent no zombie')
+      await server.ask('kill @e[type=minecraft:zombie]')
+      await turn('cooldown', empty)
+      await server.order('gamerule minecraft:spawn_mobs false')
 
       const vault = at(2, 0, 2)
       places.push(vault)
@@ -86,10 +100,11 @@ export default {
       else if (!await ctx.until(() => tile(vault)?.kind === 'vault' && tile(vault).data.shared_data?.display_item, 4000)) ctx.problem(`a vault: the client has ${JSON.stringify(tile(vault))}`)
       if (protocol < VAULTS) {
         await server.order(`tp ${username} 8.5 -60 3.5 0 0`)
-        await wait('a vault with nobody near', vault, ({ id, near }) => NOTHING.includes(id) && near === 0)
+        await wait('a vault with nobody near', vault, empty)
       }
     } finally {
       heard.stop()
+      await server.ask('gamerule minecraft:spawn_mobs false')
       for (const p of places) await server.ask(`setblock ${spot(p)} minecraft:air`)
       await server.ask('kill @e[type=!minecraft:player]')
     }
