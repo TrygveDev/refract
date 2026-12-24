@@ -180,6 +180,35 @@ fn a_head_and_a_banner_keep_their_kind_when_the_server_sends_their_data() ! Erro
 }
 
 @test
+fn a_part_of_a_chunk_takes_what_was_there_with_it() ! Error {
+    let banner = Position { x: -31, y: 35, z: 50 }
+    // A section of air (0) that comes in the place of the one with the banner, and in that of another.
+    let nothing: i64? = none
+    for (mask, base) in [(4, nothing), (8, some(1i64))] {
+        var t = session(340)
+        var out = Output.new()
+        _ = t.clientbound(id_of(393, "map_chunk"), full_chunk(true), mut out)
+        var section = Writer.new()
+        section.u8(4)
+        section.varint(1)
+        section.varint(0)
+        section.varint(256)
+        for _ in 0..256 { section.i64(0) }
+        for _ in 0..4096 { section.u8(0xFF) }
+        var w = Writer.new()
+        w.i32(-2)
+        w.i32(3)
+        w.bool(false)
+        w.varint(mask)
+        w.byte_array(section.into_bytes())
+        w.varint(0)
+        _ = t.clientbound(id_of(393, "map_chunk"), w.into_bytes(), mut out)
+        assert(out.problems.is_empty() and out.to_client.len() == 1usize)
+        assert(number(try data_at(mut t, banner, 6), "Base") == base, "{mask}")
+    }
+}
+
+@test
 fn bad_chunks_and_slots_report_problems_without_emitting_partial_packets() {
     var t = session(340)
     var out = Output.new()

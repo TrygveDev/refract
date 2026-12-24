@@ -273,8 +273,13 @@ impl Handler<Store> for Chunk {
         let start = ctx.r.mark()
         let key = chunk_key((try ctx.r.i32()) << 4, (try ctx.r.i32()) << 4)
         let full = try ctx.r.bool()
+        let mask = try ctx.r.varint()
         ctx.r.seek(start)
-        var tiles = if full { Map<i32, i32>() } else { ctx.store.tiles.remove(key) ?? Map<i32, i32>() }
+        var tiles = Map<i32, i32>()
+        if not full {
+            // What was in a section that comes anew is gone, unless it comes with it.
+            for (place, id) in ctx.store.tiles.remove(key) ?? Map<i32, i32>() { if mask & (1 << (place >> 12)) == 0 { tiles.insert(place, id) } }
+        }
         for (place, id) in try chunk(ctx.store.down, ctx.store.biomes, ctx.store.skylight, mut ctx.r, mut ctx.w) {
             if kept(id) { tiles.insert(place, id) }
         }
