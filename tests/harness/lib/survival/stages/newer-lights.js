@@ -14,7 +14,7 @@ export default {
     const { server, client } = ctx
     if (ctx.protocol > BULBS) return { skipped: 'a game from 1.20.3 on has every light a player meets' }
     const rows = []
-    const lamp = at(3, 2, 3)
+    const lamp = at(3, 0, 3)
     /** Puts `block` there and waits for its light: `own` at the block, and one less with each block away from it. */
     const shines = async (block, own) => {
       await server.order(`setblock ${spot(lamp)} minecraft:${block}`)
@@ -22,7 +22,10 @@ export default {
       const light = () => [0, 1, 2].map(n => client.bot.world.getBlockLight(client.toClient({ ...lamp, x: column(ctx.protocol, lamp.x + n) })))
       const want = [0, 1, 2].map(n => Math.max(0, own - n))
       const came = await ctx.until(() => String(light()) === String(want), ctx.protocol > WITH_CHUNKS ? 4000 : 8000)
-      rows.push({ block, light: light(), ms: Date.now() - start })
+      const ms = Date.now() - start
+      await new Promise(resolve => setTimeout(resolve, 2500))
+      const under = () => client.bot.world.getBlockLight(client.toClient({ ...lamp, x: column(ctx.protocol, lamp.x), z: lamp.z + 1 }))
+      rows.push({ block, light: light(), ms, beside: under(), shown: client.block(lamp)?.stateId, all: ctx.packets(/light|map_chunk|block_change|multi/, start) })
       if (!came) ctx.problem(`${block} gives the client ${light().join(', ')} and not ${want.join(', ')}`, ctx.packets(/light|map_chunk|block_change/, start))
     }
     try {
@@ -32,12 +35,12 @@ export default {
         const plain = ctx.options.packs && ctx.protocol > 47
         if (ctx.protocol > WITH_CHUNKS) for (const [n, own] of [[1, 3], [4, 12]]) await shines(`candle[lit=true,candles=${n}]`, own)
         else for (const [block, own] of [...plain ? [['candle[lit=true,candles=1]', 3], ['candle[lit=true,candles=2]', 6]] : [], ['campfire[lit=true]', 15]]) await shines(block, own)
-        await server.order(`setblock ${spot(at(3, 3, 3))} minecraft:stone`)
+        await server.order(`setblock ${spot(at(3, 1, 3))} minecraft:stone`)
         await shines('cave_vines[berries=true]', 14)
         await shines('cave_vines[berries=false]', 0)
       }
     } finally {
-      await server.order(`fill ${spot(lamp)} ${spot(at(3, 3, 3))} minecraft:air`)
+      await server.order(`fill ${spot(lamp)} ${spot(at(3, 1, 3))} minecraft:air`)
     }
     return { rows }
   }
