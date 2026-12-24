@@ -112,7 +112,7 @@ packets. What is left:
   - In leather boots a player with the pack sinks into powder snow up to 1.16.5, where it is a plant. To show it as solid to who wears them, every chunk in sight would have to come anew each time the boots
     go on or off.
   - Scaffolding is a ladder up to 1.13.2. No block there can be both climbed and stood on, so one slides down from the top and holds on by sneaking.
-  - Cave vines go as a fern up to 1.15.2, which can be aimed at from all sides for the berries, but not climbed. Weeping and twisting vines are a vine, and up to 1.13.2 a game climbs one only while it walks
+  - Cave vines go as the lower half of a large fern up to 1.15.2, and with berries as that of a rose bush. Both can be aimed at from all sides, but not climbed. So it is on 1.16 for who has no pack. Weeping and twisting vines are a vine, and up to 1.13.2 a game climbs one only while it walks
     against something solid, which hanging vines have not.
   - A column of bubbles carries the player up to 1.12.2 too, but nobody sees or hears the bubbles, and a boat over one floats as on still water. The first are particles and sounds the newest game makes by itself
     from the block, and the boat is the player's own game's to move. *Read in code*. Start: `engine/steps/s340_393/bubbles.calx`, which has the columns.
