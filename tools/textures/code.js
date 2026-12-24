@@ -1,4 +1,4 @@
-// Blocks the newest game draws by code, as models put together of boxes: chests, statues, heads, the decorated pot and what hangs in a bell. Mojang's files have
+// Blocks the newest game draws by code, as models put together of boxes: chests, statues, heads, the decorated pot, what hangs in a bell and the book on a lectern. Mojang's files have
 // pictures for those and no model. `withShapes` gives the game's jar with a model of ours for each, so that coats.js lays them over a stand-in as it does any other. It has
 // them for the stand-ins that are drawn by code too, a chest and a skull, to tell whether they are hidden then.
 //
@@ -58,6 +58,13 @@ const head = (joint, [x, y, z]) => [
   [[37, 0], joint, [x + 2, y - 8, z + 3], [4, 4, 4]]
 ]
 
+// A lid, the back or the pages of a book: a box at a joint, turned around y there, with the front to the east then. What is as thin as paper gets a tenth of a dot behind it: an armor stand's things are
+// drawn from both sides, and the outside of a lid would flicker through its inside.
+const leaf = (uv, joint, at, size, degrees) => {
+  const e = moved(joint, [swung(box('all', 64, uv, at, size), 'y', degrees, [0, 0, 0])])[0]
+  return size[2] < 1 ? { ...e, from: [-0.1, ...e.from.slice(1)] } : e
+}
+
 const SHAPES = {
   chest_single: () => BUILD.chest.elements(),
   // Two halves, each open to the other.
@@ -93,6 +100,15 @@ const SHAPES = {
   pot: () => BUILD.decorated_pot.elements(),
   piglin: () => BUILD.head.elements({ kind: 'piglin' }),
   skull: () => moved([8, 0, 8], [box('all', 64, [0, 0], [-4, -8, -4], [8, 8, 8], { turned: true })]),
+  // As it lies open on a lectern, which has a model: its lids 86 degrees from shut, for which 90 stand here, and then all of it leans back. The two pages it is about to turn stand up a little in the game.
+  // They would have to be turned around two axes, so they are left out, and one sees the same pages under them.
+  book: () => moved([8, 17, 8], [
+    leaf([0, 0], [0, 0, -1], [-6, -5, -0.005], [6, 10, 0.005], 270),
+    leaf([16, 0], [0, 0, 1], [0, -5, -0.005], [6, 10, 0.005], -90),
+    leaf([12, 0], [0, 0, 0], [-1, -5, 0], [2, 10, 0.005], 90),
+    leaf([0, 10], [1, 0, 0], [0, -4, -0.99], [5, 8, 1], 90),
+    leaf([12, 10], [1, 0, 0], [0, -4, -0.01], [5, 8, 1], -90)
+  ].map(e => swung(moved([0, -2, 0], [e])[0], 'z', 67.5, [0, 0, 0]))),
   // It hangs in a frame that has a model.
   bell: () => [box('all', 32, [0, 0], [5, 6, 5], [6, 7, 6]), box('all', 32, [0, 13], [4, 4, 4], [8, 2, 8])]
 }
@@ -144,6 +160,9 @@ function modelOf (shape, textures, y, wall) {
   return name
 }
 models.set(BELL, { textures: { all: 'entity/bell/bell_body' }, elements: SHAPES.bell() })
+const BOOKS = ['east', 'south', 'west', 'north'].map((facing, i) => ({ when: { facing, has_book: 'true' }, apply: { model: modelOf('book', { all: 'entity/enchantment/enchanting_table_book' }, i * 90) } }))
+/** What the game draws beside the model of a block: a bell in its frame, and the book on a lectern. */
+const BESIDE = new Map([['bell', [{ apply: { model: BELL } }]], ['lectern', BOOKS]])
 
 /** Whether the newest game draws block `name` by code alone and there are shapes for it here. */
 export const hasShape = name => BLOCKS.has(name)
@@ -154,18 +173,18 @@ export function withShapes (jar) {
   if (!known.has(jar)) {
     const files = new Map([...BLOCKS].map(([name, states]) => [`blockstates/${name}.json`, { variants: Object.fromEntries(states.map(([when, ...how]) => [when, { model: modelOf(...how) }])) }]))
     for (const [name, model] of models) files.set(`models/${name}.json`, model)
-    files.set('blockstates/bell.json', hung(jar.json('blockstates/bell.json')))
+    for (const [name, parts] of BESIDE) files.set(`blockstates/${name}.json`, beside(jar.json(`blockstates/${name}.json`), parts))
     known.set(jar, { has: file => files.has(file) || jar.has(file), json: file => files.get(file) ?? jar.json(file), read: file => jar.read(file) })
   }
   return known.get(jar)
 }
 
-// What the file for a bell says, with the bell in its frame.
-const hung = ({ variants }) => ({ multipart: [...Object.entries(variants).map(([when, apply]) => ({ when: Object.fromEntries(when.split(',').map(p => p.split('='))), apply })), { apply: { model: BELL } }] })
+// What the file of a block says, with `parts` beside it.
+const beside = ({ variants }, parts) => ({ multipart: [...Object.entries(variants).map(([when, apply]) => ({ when: Object.fromEntries(when.split(',').map(p => p.split('='))), apply })), ...parts] })
 
 /** `block` of blocks.js with a look for each way `jar`, which is one of `withShapes`, draws it. */
 export function reshaped (block, jar) {
-  if (!hasShape(block.name) && block.name !== 'bell') return block
+  if (!hasShape(block.name) && !BESIDE.has(block.name)) return block
   const definition = jar.json(`blockstates/${block.name}.json`)
   const looks = block.looks.flatMap(look => [...Map.groupBy(look.states, id => JSON.stringify(partsOf(definition, stateOf(id)[1])))].map(([drawn, states]) => ({
     ...look, drawn, parts: JSON.parse(drawn), states, props: stateOf(states[0])[1], shape: { ...look.shape, shape: 'model' }

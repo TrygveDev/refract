@@ -64,7 +64,9 @@ export const SINCE = {
   both: 107,
   // A PNG without a palette that is gray, or has one color for what is see-through. Before 1.13 the game
   // leaves its pictures to Java, which makes gray ones too bright and such a color black.
-  plainPictures: 393
+  plainPictures: 393,
+  // A picture that is wider than it is high. Before 1.14 the game throws "broken aspect ratio and not an animation" over it.
+  widePictures: 477
 }
 
 // The picture of an armor stand up to 26.4, and how much of 255 its dots have in the pack: the least that is more than a tenth, and some. From 1.15 on a
@@ -75,6 +77,7 @@ const ghostly = protocol => protocol >= 573 ? 5 : 28
 /** The first protocol (1.17) that goes by the picture alone and draws the ghost of a stand wherever it draws one that can be seen (`rendertype_entity_translucent.fsh`). */
 export const GHOSTS = 755
 
+const wide = png => png.readUInt32BE(16) > png.readUInt32BE(20)
 const misread = png => png[25] === 0 || png[25] === 4 || (png[25] === 2 && png.includes('tRNS'))
 
 // Finds what `pattern` matches in the text and gives [from, length, replacement] for each.
@@ -352,9 +355,10 @@ export class Files {
     this.put('assets/minecraft/atlases/armor_trims.json', text({ sources: Object.keys(pictures).map(own => ({ type: 'single', resource: `refract:trims/models/armor/${own}` })) }))
   }
 
-  /** The picture in `file`, written anew in full color where the client would misread it. */
+  /** The picture in `file`, written anew in full color where the client would misread it, and square where it has to be. */
   readable (file) {
-    return this.protocol < SINCE.plainPictures && misread(this.newest.read(file)) ? tint(file, 0xFFFFFF) : copy(file)
+    const { protocol } = this
+    return (protocol < SINCE.plainPictures && misread(this.newest.read(file))) || (protocol < SINCE.widePictures && wide(this.newest.read(file))) ? tint(file, 0xFFFFFF) : copy(file)
   }
 
   /** No clouds: a picture of Minecraft's own with nothing in it in the place of theirs. */

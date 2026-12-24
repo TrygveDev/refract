@@ -112,6 +112,10 @@ test('a picture a game before 1.13 misreads is written anew for it', () => {
   }
   assert.deepEqual(kinds(340), [2, 2, 2, 2, 1, 1, 1])
   assert.deepEqual(kinds(393), [1, 1, 1, 1, 1, 1, 1])
+  // One that is wider than it is high has to be square up to 1.13.2.
+  for (const picture of Object.values(pictures)) picture.writeUInt32BE(2, 16)
+  assert.deepEqual([...new Set(kinds(404))], [2])
+  assert.deepEqual([...new Set(kinds(477))], [1])
 })
 
 test('the page about blocks has the counts of the packs', () => {
