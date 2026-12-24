@@ -40,6 +40,7 @@
   {"up_to": "1.18.2", "from": "1.12", "what": "the inventory key in a boat with a chest opens the player's own inventory, not the chest, which a click with the sneak key held opens", "how": "read in code"},
   {"up_to": "1.18.2", "from": "1.9", "what": "the chest in a boat is three fifths as wide as the real one", "how": "measured"},
   {"up_to": "1.18.2", "what": "the game doesn't show a goat horn being blown", "how": "read in code"},
+  {"up_to": "1.18.2", "from": "1.14", "what": "a loom offers the curly border and the bricks without their banner pattern too, and a click on one of them does nothing", "how": "measured"},
   {"up_to": "1.16.5", "readme": "Players see 256 of the world's 384 blocks of height."},
   {"up_to": "1.16.5", "what": "players see 256 of the world's 384 blocks of height", "how": "measured"},
   {"up_to": "1.16.5", "what": "one quick click is enough to break a candle, which takes the button for a moment on 26.4.1", "how": "measured", "while": "touch candle"},
