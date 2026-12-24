@@ -11,7 +11,7 @@
 ///
 /// The plugin has 10 ms for a call, and packs grow. So nothing in here takes longer because there is more of it: whatever a zip needs to know about a
 /// file is in the recipe already, each table says where a thing is, and nobody goes through one to find something. All that packs have in common is
-/// their *entries*, some 15,000 files with a path each, in *batches* of at most 128. For each batch the recipe says how much a pack has before
+/// their *entries*, some 15,000 files with a path each, in *batches* of at most 128 and 110 KB. For each batch the recipe says how much a pack has before
 /// it, so whoever makes a pack can go on at any of them, and stops before the one there is no room for (`textures.making`).
 ///
 /// `gen/textures.bin` is written by tools/textures/recipe.js:
