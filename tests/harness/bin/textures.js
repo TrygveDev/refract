@@ -35,7 +35,7 @@ keeps, and with 1.8 bots that are asked in the chat. One server runs at a time.
                      (default "none")
   --early <a,b>      also join one while it makes its packs, all at once (default "none")
   --sounds <a,b>     also join one that makes the packs with the newer sounds, before and after they are there, and with those up
-                     to 1.20.2 one that has a resource pack of its own. It fetches the recordings from Mojang, up to 5 MB for
+                     to 1.20.2 one that has a resource pack of its own. It fetches the recordings from Mojang, up to 13 MB for
                      each version and server (default "none")
   --fetch <a,b>      only these fetches, or "none" (default all)
   --no-asked         leave out the message on 1.8

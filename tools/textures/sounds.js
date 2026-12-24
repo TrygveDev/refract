@@ -18,9 +18,11 @@ import { Bytes } from './recipe.js'
 export const RECORDINGS = 'https://resources.download.minecraft.net'
 export const addressOf = hash => `${RECORDINGS}/${hash.slice(0, 2)}/${hash}`
 
-/** What a recording has to be worth for each KB, and how many bytes of them a player downloads at most. */
+/** What a recording has to be worth for each KB, and how many bytes of those a player downloads at most. */
 const LEAST = 0.6
 const MOST = 5e6
+/** The largest that comes for one sound alone, which else would have none: 100 KB. A music disc is one to three megabytes. */
+const ONE = 1e5
 
 const plain = name => name.replace(/^minecraft:/, '')
 const NEWEST = Math.max(...Object.keys(VERSIONS).map(Number))
@@ -63,7 +65,8 @@ export function rulesFrom (text) {
 
 /**
  * The recordings a game gets that has `own`, their names there by SHA-1, and lacks the sounds `lacked`: a set of files of
- * the newest game. The best for its size comes first, and what it is worth depends on what is there already.
+ * the newest game. The best for its size comes first, and what it is worth depends on what is there already. Then each sound that is worth
+ * anything and has none yet gets its smallest one.
  */
 export function choose (newest, own, lacked, worthOf) {
   const sizeOf = file => newest.files.get(file).size / 1024
@@ -75,6 +78,7 @@ export function choose (newest, own, lacked, worthOf) {
     s.has = s.files.filter(file => own.has(newest.files.get(file).hash)).length
   }
   const left = new Set([...users.keys()].filter(file => !own.has(newest.files.get(file).hash)))
+  const take = file => { there.add(file); left.delete(file); for (const s of users.get(file)) s.has++ }
   for (let room = MOST; ;) {
     let best = null; let most = LEAST
     for (const file of left) {
@@ -82,12 +86,16 @@ export function choose (newest, own, lacked, worthOf) {
       const worth = users.get(file).reduce((sum, s) => sum + s.worth * s.again ** s.has, 0) / sizeOf(file)
       if (worth > most || (worth === most && best && file < best)) { best = file; most = worth }
     }
-    if (!best) return there
-    there.add(best)
-    left.delete(best)
+    if (!best) break
     room -= newest.files.get(best).size
-    for (const s of users.get(best)) s.has++
+    take(best)
   }
+  for (const s of sounds) {
+    if (!s.worth || s.has) continue
+    const [file] = s.files.filter(f => newest.files.get(f).size <= ONE).sort((a, b) => sizeOf(a) - sizeOf(b) || (a < b ? -1 : 1))
+    if (file) take(file)
+  }
+  return there
 }
 
 /** What every group of clients gets, by `CLIENTS`: `{ version, protocols, lacked, own, there, sounds }`. */

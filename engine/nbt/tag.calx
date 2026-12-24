@@ -27,7 +27,7 @@ module nbt.tag
 
 import std.nbt.{Tag}
 import std.zlib
-import wire.{Reader, WireError, Writer, from_hex, to_hex}
+import wire.{ARRAY_BYTE_WORK, NAMED_WORK, Reader, SKIP_WORK, WireError, Writer, from_hex, to_hex}
 
 /// How the root tag is laid out.
 pub enum Form {
@@ -77,10 +77,6 @@ const TAG_COST: i64 = 8
 // one that is passed over. A step that passes over an item's data has often read it as well, to
 // look for a mark, so its texts and arrays count here. Measured in a server.
 const READ_WORK: i64 = 75
-const SKIP_WORK: i64 = 55
-// More for a tag with a name, which goes into a map.
-const NAMED_WORK: i64 = 50
-const ARRAY_BYTE_WORK: i64 = 2
 
 struct Meter {
     left: i64
@@ -250,7 +246,7 @@ pub fn skip(r: mut Reader, form: Form) ! WireError {
         let name = usize(try r.u16())
         try r.skip(name)
     }
-    try skip_payload(mut r, kind, 0)
+    try skip_payload(mut r, kind)
 }
 
 /// Copies one tag from `r` to `w` as bytes, without building it, and changes the root from
@@ -276,8 +272,38 @@ pub fn copy(r: mut Reader, w: mut Writer, from: Form, to: Form) ! WireError {
         w.u16(0)
     }
     let start = r.mark()
-    try skip_payload(mut r, kind, 0)
+    try skip_payload(mut r, kind)
     r.copy_since(start, mut w)
+}
+
+/// Passes over the tag that comes next if no compound in it has a field with one of these `names`. False leaves the reader in front of the tag,
+/// and so does a root with a name, which is written without it. Builds nothing, so a step can ask it before it takes a stack's tag apart: a
+/// full box is a tree of a hundred tags, and most steps have nothing to change in it.
+pub fn skip_without(r: mut Reader, form: Form, names: List<str>) -> bool ! WireError {
+    let start = r.mark()
+    let kind = try r.u8()
+    if kind == END { return true }
+    try check_kind(kind)
+    if (form != Form.Named or (try r.u16()) == 0) and (try pass(mut r, kind, names)) { return true }
+    r.seek(start)
+    return false
+}
+
+fn skip_payload(r: mut Reader, kind: u8) ! WireError {
+    _ = try pass(mut r, kind, [])
+}
+
+// Passes over a payload. False, and somewhere in it, if a compound in it has a field with one of the `names`.
+fn pass(r: mut Reader, kind: u8, names: List<str>) -> bool ! WireError {
+    let start = r.mark()
+    match r.pass_tag(kind, names) {
+        All => return true,
+        Named => return false,
+        Odd => {},
+    }
+    // Something is wrong with it, or it is nested unusually deep. This walk says what.
+    r.seek(start)
+    return try pass_slowly(mut r, kind, 0, names)
 }
 
 fn skip_array(r: mut Reader, unit: usize) ! WireError {
@@ -286,7 +312,7 @@ fn skip_array(r: mut Reader, unit: usize) ! WireError {
     try r.skip(len * unit)
 }
 
-fn skip_payload(r: mut Reader, kind: u8, depth: i32) ! WireError {
+fn pass_slowly(r: mut Reader, kind: u8, depth: i32, names: List<str>) -> bool ! WireError {
     try r.work(SKIP_WORK)
     match kind {
         BYTE => try r.skip(1usize),
@@ -302,7 +328,7 @@ fn skip_payload(r: mut Reader, kind: u8, depth: i32) ! WireError {
             let elem = try r.u8()
             let n = try r.i32()
             if n <= 0 {
-                return
+                return true
             }
             if elem == END {
                 fail bad("Missing type on ListTag")
@@ -313,7 +339,7 @@ fn skip_payload(r: mut Reader, kind: u8, depth: i32) ! WireError {
                 fail bad("NBT list of {n} tags, but only {r.left()} bytes left")
             }
             for _ in 0usize..count {
-                try skip_payload(mut r, elem, depth + 1)
+                if not (try pass_slowly(mut r, elem, depth + 1, names)) { return false }
             }
         },
         COMPOUND => {
@@ -324,16 +350,18 @@ fn skip_payload(r: mut Reader, kind: u8, depth: i32) ! WireError {
                     break
                 }
                 try check_kind(k)
-                let name = usize(try r.u16())
-                try r.skip(name)
-                try r.work(NAMED_WORK + i64.wrap(name))
-                try skip_payload(mut r, k, depth + 1)
+                let len = usize(try r.u16())
+                if names.any(|name| name.len() == len and r.next_is(name)) { return false }
+                try r.skip(len)
+                try r.work(NAMED_WORK + i64.wrap(len))
+                if not (try pass_slowly(mut r, k, depth + 1, names)) { return false }
             }
         },
         INT_ARRAY => try skip_array(mut r, 4usize),
         LONG_ARRAY => try skip_array(mut r, 8usize),
         _ => fail bad("unknown NBT tag type {kind}"),
     }
+    return true
 }
 
 /// Writes `tag` in `form`, with an empty root name where the form has one. `none`, and an end
@@ -648,6 +676,57 @@ fn tags_count_as_work_of_the_packet() ! Error {
     var short = Reader.within(bytes, READ_WORK * 2)
     let err(e) = read(mut short, Form.Nameless) else panic("a tag over the limit was read")
     assert(short.left() > 0usize, "{e}")
+}
+
+// Both walks over the payload of `kind` in `hex`: where each ends, what work it leaves, and whether it got past.
+fn both_ways(hex: String, kind: u8, work: i64, names: List<str>) -> (usize, i64, bool) ! Error {
+    var slow = Reader.within(from_hex(hex), work)
+    let past = try pass_slowly(mut slow, kind, 0, names)
+    var quick = Reader.within(from_hex(hex), work)
+    match quick.pass_tag(kind, names) {
+        All => assert(past and quick.mark() == slow.mark() and quick.work_left() == slow.work_left(), "{hex}: {quick.mark()} and {slow.mark()}"),
+        Named => assert(not past and quick.mark() == 0usize and quick.work_left() == work, hex),
+        Odd => panic("the quick walk gave up on {hex}"),
+    }
+    return (slow.mark(), slow.work_left(), past)
+}
+
+@test
+fn the_quick_walk_does_as_the_slow_one() ! Error {
+    // {a: 1b, b: [[], [2s, 3s]], c: {d: "hi", e: [L; 1L]}, f: [{}, {g: 0.0d}]} and a byte behind it.
+    let tree = "01000161 01 0900016209 00000002 0100000000 0200000002 0002 0003 0a000163 08000164 0002 6869 0c000165 00000001 0000000000000001 00 0900016 60a 00000002 00 06000167 0000000000000000 00 00 7e"
+    let (end, _, past) = try both_ways(String(tree), COMPOUND, 100000, [])
+    assert(past and end == from_hex(tree).len() - 1usize)
+    assert((try both_ways(String(tree), COMPOUND, 100000, ["x", "hi", "gg"])).2)
+    for name in ["a", "c", "e", "g"] { assert(not (try both_ways(String(tree), COMPOUND, 100000, ["x", name])).2, name) }
+    for (kind, hex) in [(BYTE, "01"), (SHORT, "0102"), (INT, "01020304"), (FLOAT, "01020304"), (LONG, "0102030405060708"), (DOUBLE, "0102030405060708"), (STRING, "0000"), (BYTE_ARRAY, "0000000201 02"), (INT_ARRAY, "00000000"), (LIST, "00ffffffff"), (COMPOUND, "00")] {
+        let (all, _, _) = try both_ways("{hex}7e", kind, 1000, [])
+        assert(all == from_hex(hex).len(), hex)
+    }
+    // Forty lists in each other are too deep for the quick walk, and `skip` still gets past them.
+    var deep = String("09")
+    for _ in 0..40 { deep.push_str("0900000001") }
+    deep.push_str("0000000000 7e")
+    var r = Reader.new(from_hex(deep))
+    try skip(mut r, Form.Nameless)
+    assert((try r.u8()) == 0x7E)
+    // The same work is too much for both.
+    var poor = Reader.within(from_hex("0a{tree}"), 400)
+    let err(e) = skip(mut poor, Form.Nameless) else panic("it was skipped")
+    assert(e.message == "the packet holds more than can be translated", e.message)
+}
+
+@test
+fn a_tag_without_some_names_is_passed_over() ! Error {
+    let named = "0a0000 08000164 0002 6869 00 7e"
+    var r = Reader.new(from_hex(named))
+    assert(not (try skip_without(mut r, Form.Named, ["d"])) and r.mark() == 0usize)
+    assert((try skip_without(mut r, Form.Named, ["hi", "e"])) and (try r.u8()) == 0x7E)
+    // No tag has none of them. A root with a name isn't passed over, as it is written without that.
+    var none_there = Reader.new(from_hex("00"))
+    assert((try skip_without(mut none_there, Form.Named, ["d"])) and none_there.left() == 0usize)
+    var root = Reader.new(from_hex("0a000161 00"))
+    assert(not (try skip_without(mut root, Form.Named, ["d"])) and root.mark() == 0usize)
 }
 
 @test

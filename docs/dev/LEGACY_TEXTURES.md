@@ -499,7 +499,8 @@ the first. What stays as it was:
 - copper boots from 1.17 on, up to 1.19.4 with the pack and up to 1.21.8 without it, are iron boots, because the game lets who wears leather ones walk on powder snow, and the server doesn't
 - netherite armor on 1.8 is diamond armor, because that game counts the armor bar from the items, and leather would empty most of it. Later ones are told
 - a turtle shell up to 1.12.2 is its stand-in
-- up to 1.16.1 the game says "Dyed" below the name
+- up to 1.12.2 the game says "Dyed" below the name. 1.16.2 knows a bit that hides it. The games between say it only for a color that is an int and take any number for the dye, so a
+  hidden color goes to them as a long (`DYED_COLOR` in `engine/steps/s765_766/items.calx`)
 
 **Blocks.** A tool finds which block goes on which carrier (section 3).
 
@@ -899,9 +900,21 @@ From 1.9 on a server can have a game play a sound by its name, and a pack can br
 beside the looks: `engine/gen/sounds.bin`, written by `tools/textures/sounds.js` from Mojang's own lists. It says for each group of versions which of 26.4.1's sounds
 they lack, which recordings those need, and under which SHA-1 Mojang hands each one out. Names, sizes and sums are all that is in Refract.
 
-**Which ones.** A player downloads 5 MB at most. What a recording is worth is how often its sound is heard (`tools/textures/sounds.txt`: steps, digging and a mob's own
-noise first, a disc last), and a second recording of the same sound is worth less than the first. What a game has itself is named in the list and not brought. Nothing else of
+**Which ones.** First the 5 MB that are worth most. What a recording is worth is how often its sound is heard (`tools/textures/sounds.txt`: steps, digging and a mob's own
+noise first), and a second recording of the same sound is worth less than the first. Then one recording for every other sound that a server or Refract can play, unless it is larger than 100 KB, as only discs are. What a game has itself is named in the list and not brought. Nothing else of
 `sounds.json` is changed: the pack has a namespace of its own, `refract`, so it stands in the way of no game's sound and no other pack's.
+
+How much that should be was weighed on 24 December 2026. The time is that of the sounds alone on a line of 10 Mbit/s, which a player waits for once:
+
+| What comes along | 1.9.4 | 1.16.5 | 1.20.4 | 26.3 | What is still wrong |
+|---|---:|---:|---:|---:|---|
+| 5 MB at most, as until then | 5.0 MB, 4 s | 5.0 MB, 4 s | 3.6 MB, 3 s | 0.4 MB | 452 sounds have a stand-in or nothing on 1.9.4, 212 on 1.16.5 and 76 on 1.20.4: most of what is heard now and then, as a warden's roar and a goat's horn |
+| **And one recording of each other sound** | 12.8 MB, 10 s | 9.4 MB, 8 s | 5.4 MB, 4 s | 0.6 MB | Discs, and some sounds are the same each time |
+| And the discs | 31 MB, 25 s | 27 MB, 21 s | 17 MB, 14 s | 2.2 MB | Some sounds are the same each time |
+| All recordings, without the discs | 47 MB, 38 s | 32 MB, 26 s | 17 MB, 14 s | 2.2 MB | Discs |
+
+The first visit isn't longer for it: who comes when the pack isn't there yet gets the textures alone. The games would take more. *Read in their code:* 50 MB (52,428,800 bytes) in 1.8 to 1.14.4, 100 MB in 1.15.2 to 1.17.1, 250 MB from 1.18.2 on, and Calcite
+publishes up to 250 MiB. All recordings would be over the limit of 1.9 to 1.12.2 together with the textures.
 
 | From | A player gets | How |
 |---|---|---|
@@ -909,7 +922,7 @@ noise first, a disc last), and a second recording of the same sound is worth les
 | 1.9 to 1.20.2 | one pack | Such a game holds one. Refract's, with the sounds behind the textures. If its download fails, the one without the sounds is offered |
 | 1.9 to 1.20.2, on a server with a pack of its own | one pack | The server's, the textures and the sounds. If its download fails, the one of [the server's and the textures](#one-pack-out-of-the-servers-and-ours), and then the server's own |
 
-**Making one** (`engine/textures/gathering.calx`, and `plugin/sounds.calx` for what it needs of Calcite). The first player who could use a pack has it made. Up to 1.20.2 it begins with the textures, out of [the pieces](#in-small-steps). Then come 40 to 640
+**Making one** (`engine/textures/gathering.calx`, and `plugin/sounds.calx` for what it needs of Calcite). The first player who could use a pack has it made. Up to 1.20.2 it begins with the textures, out of [the pieces](#in-small-steps). Then come 40 to 1,050
 recordings, each a file of its own at `resources.download.minecraft.net`, two at a time at most, so one of the three turns is left for a pack somebody waits for. Each is checked against its SHA-1 and goes behind the ones before in the
 file, then the list of sounds, then the zip's own list. Calcite gives all calls of a plugin in one tick 10 ms together, and what a call over that did has not happened, so what is remembered
 says which answers are still to come, and one that stays away is asked for again. On our machine a pack is there 10 to 16 seconds after the player. With 8 at a time it was three, but then a slow server could lose more than three calls in a minute. It stays in `textures/sounds`, and the next start only checks and serves it.

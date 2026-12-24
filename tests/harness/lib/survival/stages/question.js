@@ -1,6 +1,6 @@
 // A dialog, on a game that has none: the question is in the chat, and what the player clicks and writes there gets to the
 // server as an answer.
-import { component, plainText } from '../text.js'
+import { clicks, component, plainText } from '../text.js'
 
 const DIALOGS_FROM = 771
 const QUESTION = {
@@ -15,14 +15,6 @@ const QUESTION = {
     { label: 'Buy', action: { type: 'minecraft:dynamic/run_command', template: 'say I buy $(amount) $(kind)' } },
     { label: 'Leave' }
   ]
-}
-
-/** What each clickable word of a text does, by the word. */
-function clicks (part, found = new Map()) {
-  const event = part?.click_event ?? part?.clickEvent
-  if (event) found.set(plainText(part).trim(), event.command ?? event.value)
-  for (const inside of Array.isArray(part) ? part : [part?.extra, part?.with].flat()) if (inside && typeof inside === 'object') clicks(inside, found)
-  return found
 }
 
 export default {

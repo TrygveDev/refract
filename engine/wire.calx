@@ -207,6 +207,15 @@ fn is_same_in_java(text: List<u8>) -> bool {
     return true
 }
 
+// Whether the bytes of `text` stand in `data` from `at` on, which has as many there.
+fn is_at(data: List<u8>, at: usize, text: str) -> bool {
+    let bytes = text.to_bytes()
+    for i in 0usize..bytes.len() {
+        if data[at + i] != bytes[i] { return false }
+    }
+    return true
+}
+
 /// Takes values out of a packet's bytes, front to back. It owns the bytes, so that a buffer can
 /// be handed in with `new` and taken back with `into_bytes` without a copy.
 ///
@@ -223,6 +232,28 @@ pub struct Reader {
 
 // The work for an entry of a list, apart from its NBT. Measured.
 const ENTRY_WORK: i64 = 100
+
+/// The work for an NBT tag that is passed over. A step that passes over an item's data has often read it as well, to look for a mark, so its
+/// texts and arrays count here. Measured in a server.
+pub const SKIP_WORK: i64 = 55
+/// More for a tag with a name.
+pub const NAMED_WORK: i64 = 50
+pub const ARRAY_BYTE_WORK: i64 = 2
+
+// The bytes of an NBT payload by its kind: a number has so many, and an array so many for each entry.
+const TAG_BYTES: [usize; 13] = [0, 1, 2, 4, 8, 4, 8, 1, 0, 0, 0, 4, 8]
+// How deep the quick walk through a tag goes. A full box in a full box is ten deep.
+const QUICK_DEPTH: usize = 32
+
+/// What became of a walk through a tag.
+pub enum Passed {
+    /// The reader is behind it.
+    All
+    /// It has a field with a name that was looked for.
+    Named
+    /// It isn't as it should be, holds more than can be translated or goes too deep for the quick walk.
+    Odd
+}
 
 /// The work of a reader nobody has given a limit.
 pub const NO_LIMIT: i64 = i64.MAX
@@ -812,6 +843,112 @@ impl Reader {
         let out = self.data[self.at..self.at + n]
         self.at += n
         return out
+    }
+
+    /// Whether the next bytes are `text`. Reads nothing.
+    pub fn next_is(self, text: str) -> bool {
+        return text.len() <= self.end - self.at and is_at(self.data, self.at, text)
+    }
+
+    /// Passes over the payload of an NBT tag of this `kind`, unless a compound in it has a field with one of these `names`. Only after `Passed.All`
+    /// has the reader moved. A stack's tag goes through every step's hands, so this is one loop and calls nothing.
+    pub fn pass_tag(mut self, kind: u8, names: List<str>) -> Passed {
+        if kind == 0 or kind > 12 { return Passed.Odd }
+        let end = self.end
+        var at = self.at
+        var work: i64 = 0
+        // The lists and compounds that are open: what kind of entries are left, and how many. A compound has kind 0.
+        var kinds: [u8; QUICK_DEPTH] = [0; QUICK_DEPTH]
+        var counts: [usize; QUICK_DEPTH] = [0; QUICK_DEPTH]
+        var depth = 0usize
+        var next = kind
+        loop {
+            work += SKIP_WORK
+            if next == 10 {
+                if depth == QUICK_DEPTH { return Passed.Odd }
+                kinds[depth] = 0
+                depth += 1usize
+            } else if next == 8 {
+                if at + 2usize > end { return Passed.Odd }
+                let n = (usize(self.data[at]) << 8) | usize(self.data[at + 1usize])
+                at += 2usize + n
+                work += i64.wrap(n) * 3 / 4
+            } else if next == 9 {
+                if at + 5usize > end { return Passed.Odd }
+                let n = i32.wrap(u32_be(self.data, at + 1usize))
+                let entry = self.data[at]
+                at += 5usize
+                if n > 0 {
+                    if entry == 0 or entry > 12 or usize.wrap(n) > end - at or depth == QUICK_DEPTH { return Passed.Odd }
+                    kinds[depth] = entry
+                    counts[depth] = usize.wrap(n)
+                    depth += 1usize
+                }
+            } else if next == 7 or next == 11 or next == 12 {
+                if at + 4usize > end { return Passed.Odd }
+                let n = i32.wrap(u32_be(self.data, at))
+                if n < 0 { return Passed.Odd }
+                let bytes = usize.wrap(n) * TAG_BYTES[usize(next)]
+                at += 4usize + bytes
+                work += i64.wrap(bytes) * ARRAY_BYTE_WORK
+            } else {
+                at += TAG_BYTES[usize(next)]
+            }
+            // What comes after it: the next entry of the list or compound that is open, or of the one around that.
+            loop {
+                if at > end { return Passed.Odd }
+                if depth == 0usize {
+                    if work > self.spare { return Passed.Odd }
+                    self.spare -= work
+                    self.at = at
+                    return Passed.All
+                }
+                let top = depth - 1usize
+                if kinds[top] != 0 {
+                    if counts[top] == 0usize {
+                        depth = top
+                        continue
+                    }
+                    counts[top] -= 1usize
+                    next = kinds[top]
+                    break
+                }
+                if at == end { return Passed.Odd }
+                next = self.data[at]
+                at += 1usize
+                if next == 0 {
+                    depth = top
+                    continue
+                }
+                if next > 12 or at + 2usize > end { return Passed.Odd }
+                let len = (usize(self.data[at]) << 8) | usize(self.data[at + 1usize])
+                at += 2usize
+                if len > end - at { return Passed.Odd }
+                for name in names {
+                    if name.len() == len and is_at(self.data, at, name) { return Passed.Named }
+                }
+                at += len
+                work += NAMED_WORK + i64.wrap(len)
+                break
+            }
+        }
+    }
+
+    /// Whether `byte` is among those from `from`, where this reader has been, up to where it is now.
+    pub fn had(self, from: usize, byte: u8) -> bool {
+        let every = u64(byte) * 0x0101010101010101
+        var at = from
+        while at + 8usize <= self.at {
+            // Eight at a time: the ones that are `byte` become zero, and only below a zero does taking 1 away reach the highest bit.
+            let x = u64_le(self.data, at) ^ every
+            if x.wrapping_sub(0x0101010101010101) & ~x & 0x8080808080808080 != 0 { return true }
+            at += 8usize
+        }
+        while at < self.at {
+            if self.data[at] == byte { return true }
+            at += 1usize
+        }
+        return false
     }
 
     /// Passes over the next `n` bytes.

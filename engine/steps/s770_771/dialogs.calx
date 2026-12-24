@@ -9,6 +9,7 @@ import std.nbt.{Tag}
 import step.{Ctx, Handler}
 import steps.s770_771.form.{COMMAND, Link, Named, Outcome, closed, form, found, is_address, known_link}
 import steps.s770_771.store.{Store}
+import types.commands.{messages_seen}
 import types.text.{newest}
 import wire.{MAX_STRING, Writer}
 
@@ -133,17 +134,8 @@ impl Handler<Store> for Answer {
     }
 }
 
-// An older client's command comes with how many messages it has seen since the last time (`LastSeenMessages.Update`).
-// The server counts them, and ends the connection of a player who saw one it never sent.
 fn seen(ctx: mut Ctx<Store>) ! Error {
-    if ctx.r.left() == 0usize { return }
-    // When, and the salt.
-    try ctx.r.skip(16usize)
-    for _ in 0usize..(try ctx.r.count(MAX_LIST)) {
-        _ = try ctx.r.string(MAX_STRING)
-        try ctx.r.skip(256usize)
-    }
-    let messages = try ctx.r.varint()
+    let messages = try messages_seen(mut ctx.r)
     if messages <= 0 { return }
     var w = Writer.new()
     w.varint(messages)
