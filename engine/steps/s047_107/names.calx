@@ -2,16 +2,19 @@
 /// 1.8.9 jar). Of a player and of an armor stand it does as it is told. So over a mob whose name always shows stands an armor stand nobody sees, with the same
 /// name. It has no size, and goes where the mob goes.
 ///
-/// A mob that rides something is told no places, so its name shows as 1.8 does it by itself for as long. So does that of a mob the player rides.
+/// A mob that rides something is told no places, so its name shows as 1.8 does it by itself for as long. So does that of a mob that somebody rides, whose name
+/// newer games hide, and those of a team that hides them (`LivingEntityRenderer.shouldShowName`, 26.4.1 jar).
 module steps.s047_107.names
 
 import step.{Ctx}
 import steps.s047_107.store.{Entity, Store}
-import wire.{Writer}
+import wire.{Reader, Uuid, Writer}
 
 /// The ID of the stand over entity 0. No server gives out these, and nothing else in Refract does (`likeness`, `textures.looks`). The next one is over entity 1.
 pub const STANDS: i32 = -1610612736
-const MOST: i32 = 0x10000000
+const LAST: i32 = 0x10000000
+/// How many there are at once: each is one more thing that the game draws.
+const MOST: i32 = 256
 
 const ARMOR_STAND: u8 = 30
 /// Bits of an entity's flags: it sneaks, and nobody sees it. The name of one that sneaks is faint, isn't seen through walls, and only up to 32 blocks away.
@@ -51,7 +54,7 @@ pub fn over(mob: Entity) -> Entity {
 }
 
 /// The mob that is under a stand, if `id` is one of these. A click on it is one on the mob: in 1.8.0 a stand has a size.
-pub fn under(id: i32) -> i32 { return if id >= STANDS and id < STANDS + MOST { id - STANDS } else { id } }
+pub fn under(id: i32) -> i32 { return if id >= STANDS and id < STANDS + LAST { id - STANDS } else { id } }
 
 // The flags of the stand over `mob`, whose name is `clear` or not.
 fn flags(mob: Entity, clear: bool) -> u8 { return if clear { UNSEEN } else { UNSEEN | (mob.flags & SNEAKS) } }
@@ -89,14 +92,69 @@ pub fn walked(ctx: mut Ctx<Store>, at: (f64, f64, f64)) {
 /// Whether a kind of entity is a mob, which has no name that always shows in 1.8.
 pub fn is_mob(kind: i32) -> bool { return kind >= 48 }
 
+/// Whether there are as many stands as there may be.
+pub fn is_full(store: Store) -> bool { return store.titled >= MOST }
+
+// Whether a team hides the name of `mob` from this player.
+fn is_hidden(store: Store, mob: Entity) -> bool {
+    if store.members.is_empty() { return false }
+    let team = store.members.find(mob.uuid.hyphenated()) else return false
+    let sees = store.teams.find(team) else return false
+    if sees == "never" { return true }
+    // Who is in no team sees the names of all others.
+    let ours = store.members.find(store.username) else return false
+    return (sees == "hideForOtherTeams" and ours != team) or (sees == "hideForOwnTeam" and ours == team)
+}
+
+/// Remembers what a packet says of a team, as far as names over mobs go by it. Whether it says anything new of that.
+pub fn teamed(store: mut Store, r: mut Reader) -> bool ! Error {
+    let team = try r.string(16)
+    let mode = try r.u8()
+    if mode == 1 {
+        var gone = List<String>()
+        for (who, its) in store.members { if its == team { gone.push(who.copy()) } }
+        for who in gone { _ = store.members.remove(who) }
+        _ = store.teams.remove(team)
+        return not gone.is_empty()
+    }
+    var news = false
+    if mode == 0 or mode == 2 {
+        for longest in [32, 16, 16] { _ = try r.string(longest) }
+        _ = try r.u8()
+        let sees = try r.string(32)
+        news = true
+        if let before = store.teams.find(team) { news = before != sees }
+        store.teams.insert(team.copy(), sees)
+        _ = try r.string(32)
+        _ = try r.u8()
+    }
+    if mode == 2 { return news }
+    for _ in 0usize..try r.count(65536usize) {
+        let who = try r.string(40)
+        // Of the players only this one matters.
+        if who != store.username and Uuid.parse(who) == none { continue }
+        if mode == 4 { _ = store.members.remove(who) } else { store.members.insert(who, team.copy()) }
+        news = true
+    }
+    return news
+}
+
+/// Looks again at every name.
+pub fn update_all(ctx: mut Ctx<Store>) {
+    var ids = List<i32>()
+    for (id, _) in ctx.store.names { ids.push(id) }
+    for id in ids { update(mut ctx, id) }
+}
+
 /// Puts a stand over entity `id` or takes it away, as its data, what it rides and who rides it say now. `named` and `flagged` are whether its name and its flags are new.
 pub fn update(ctx: mut Ctx<Store>, id: i32, named: bool = false, flagged: bool = false) {
     let mob = ctx.store.entities.get(id) else return
-    if (not mob.shows and not mob.titled) or not is_mob(mob.kind) or id < 0 or id >= MOST { return }
+    if (not mob.shows and not mob.titled) or not is_mob(mob.kind) or id < 0 or id >= LAST { return }
     let name = ctx.store.names.find(id)?.copy() ?? String("")
-    var rides = ctx.store.riders.get(id) == some(ctx.store.player)
+    var rides = ctx.store.riders.get(id) != none
     if mob.shows { for (_, rider) in ctx.store.riders { if rider == id { rides = true } } }
-    let shows = mob.shows and not name.is_empty() and mob.flags & UNSEEN == 0 and not rides
+    let full = is_full(ctx.store)
+    let shows = mob.shows and not name.is_empty() and mob.flags & UNSEEN == 0 and not rides and (mob.titled or not full) and not is_hidden(ctx.store, mob)
     if shows == mob.titled and not (shows and (named or flagged)) { return }
     let clear = is_clear(ctx.store, mob)
     if shows and mob.flags & SNEAKS != 0 { ctx.store.faint.insert(id) } else { ctx.store.faint.remove(id) }
@@ -125,6 +183,8 @@ pub fn update(ctx: mut Ctx<Store>, id: i32, named: bool = false, flagged: bool =
         there.titled = shows
         there.clear = clear
     }
+    if shows != mob.titled { ctx.store.titled += if shows { 1 } else { -1 } }
+    if full and not is_full(ctx.store) { update_all(mut ctx) }
 }
 
 // The entity data of the stand behind its flags: each entry is its type over 5 bits of its place.

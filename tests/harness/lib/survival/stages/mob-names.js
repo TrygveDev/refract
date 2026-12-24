@@ -31,6 +31,31 @@ export function nameOf (client, id) {
 export const says = (name, english, type, protocol) =>
   Boolean(name) && (name.includes(english) || (protocol >= 393 && new RegExp(`entity\\.(minecraft\\.)?${type}\\b`).test(name)))
 
+/** When the name over a mob on 1.8 is gone, as it is in the newest game, and that it comes back. */
+async function hiddenNames (ctx, heard, at) {
+  const { server, client } = ctx
+  const mob = await summon(ctx, heard, 'cow', { ...at, nbt: `,CustomName:"${PLAYER_NAME}",CustomNameVisible:1b` })
+  const rider = await summon(ctx, heard, 'chicken', at)
+  const isOver = () => Boolean(client.bot.entities[STANDS + mob.id])
+  if (!await ctx.until(isOver, 1500)) ctx.problem('a cow whose name always shows has none over it')
+  await server.order('team add unseen')
+  await server.order('team modify unseen nametagVisibility never')
+  for (const [what, off, on] of [
+    ['is ridden', `ride ${rider.selector} mount ${mob.selector}`, `ride ${rider.selector} dismount`],
+    ['is invisible', `effect give ${mob.selector} invisibility 60`, `effect clear ${mob.selector}`],
+    ['is in a team that hides it', `team join unseen ${mob.selector}`, `team leave ${mob.selector}`]
+  ]) {
+    await server.order(off)
+    if (!await ctx.until(() => !isOver(), 1500)) ctx.problem(`the name over a cow stays while it ${what}`)
+    await server.order(on)
+    if (!await ctx.until(isOver, 1500)) ctx.problem(`the name over a cow doesn't come back after it ${what}`)
+  }
+  await server.order('team remove unseen')
+  await server.ask(`kill ${mob.selector}`)
+  if (!await ctx.until(() => !client.bot.entities[mob.id] && !isOver(), 3000)) ctx.problem('the name over a cow stays when it has died')
+  await server.ask(`kill ${rider.selector}`)
+}
+
 export default {
   name: 'mob-names',
   timeoutMs: 90000,
@@ -68,6 +93,7 @@ export default {
       const word = () => { const { name } = nameOf(client, after.id); return ctx.protocol <= 340 ? name === 'Zombie' : says(name, 'Zombie', 'zombie', ctx.protocol) }
       if (!await ctx.until(word, 1500)) ctx.problem(`a cow named after a zombie reached the client as ${nameOf(client, after.id).name}`)
       await server.ask(`kill ${after.selector}`)
+      if (ctx.protocol < 107) await hiddenNames(ctx, heard, at)
     } finally {
       heard.stop()
       await server.ask('kill @e[type=!minecraft:player]')

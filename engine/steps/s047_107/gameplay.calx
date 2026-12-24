@@ -7,7 +7,7 @@ import std.json.{Json}
 import step.{Ctx, Handler, Table}
 import steps.s047_107.inventory
 import steps.s047_107.inventory.{plain, uses}
-import steps.s047_107.names.{under, walked}
+import steps.s047_107.names.{teamed, under, update_all, walked}
 import steps.s047_107.off_hand.{SHIELD}
 import steps.s047_107.store.{Boss, Entity, FULL, Mouth, Store}
 import steps.s340_393.legacy.{legacy}
@@ -20,6 +20,7 @@ fn world(store: mut Store, dimension: i32) {
     store.riders.clear()
     store.names.clear()
     store.faint.clear()
+    store.titled = 0
     store.brewing = -1
     store.enchanting = -1
     store.thin.clear()
@@ -36,6 +37,8 @@ impl Handler<Store> for Join {
         ctx.store.player = id
         // The boss bars stay when the player dies or goes to another world (`BossHealthOverlay`, 1.16.5 jar), but not here.
         ctx.store.bosses.clear()
+        ctx.store.teams.clear()
+        ctx.store.members.clear()
         world(mut ctx.store, i32(dimension))
         ctx.pass()
     }
@@ -388,10 +391,24 @@ fn team(r: mut Reader, w: mut Writer) ! Error {
     r.copy_rest_to(mut w)
 }
 
+struct Named {}
+
+impl Handler<Store> for Named {
+    fn run(ctx: mut Ctx<Store>) ! Error {
+        _ = try ctx.r.string(36)
+        ctx.store.username = try ctx.r.string(16)
+        ctx.pass()
+    }
+}
+
 struct Teams {}
 
 impl Handler<Store> for Teams {
-    fn run(ctx: mut Ctx<Store>) ! Error { try team(mut ctx.r, mut ctx.w) }
+    fn run(ctx: mut Ctx<Store>) ! Error {
+        if try teamed(mut ctx.store, mut ctx.r) { update_all(mut ctx) }
+        ctx.r.seek(0usize)
+        try team(mut ctx.r, mut ctx.w)
+    }
 }
 
 /// How many seconds a line above the hotbar stays in 1.8 (`GuiIngame.setRecordPlaying`: 60 ticks).
@@ -489,6 +506,7 @@ pub fn register(t: mut Table<Store>) {
     }
     t.custom<MovedTo>(Dir.Down, State.Play, Bound.Serverbound, "position")
     t.custom<MovedAndTurned>(Dir.Down, State.Play, Bound.Serverbound, "position_look")
+    t.custom<Named>(Dir.Down, State.Login, Bound.Clientbound, "success")
     t.rewrite_as<Teams>(Dir.Down, State.Play, Bound.Clientbound, "teams", "scoreboard_team")
     t.rename(State.Play, Bound.Clientbound, "update_attributes", "entity_update_attributes")
     t.custom<Bar>(Dir.Down, State.Play, Bound.Clientbound, "boss_bar")

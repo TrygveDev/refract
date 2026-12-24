@@ -6,7 +6,7 @@ import session.{Seen}
 import step.{Ctx, Handler, Quick, Table}
 import steps.s047_107.inventory.{let_go, uses}
 import steps.s047_107.metadata.{convert}
-import steps.s047_107.names.{STANDS, is_mob, nearer, over, update}
+import steps.s047_107.names.{STANDS, is_full, is_mob, nearer, over, update, update_all}
 import steps.s047_107.store.{Entity, Store, packed}
 import wire.{Reader, Writer, degrees_to_angle, from_hex, to_hex}
 
@@ -74,9 +74,9 @@ struct Mob {}
 impl Handler<Store> for Mob {
     fn run(ctx: mut Ctx<Store>) ! Error {
         let id = try ctx.r.varint()
-        try ctx.r.skip(16usize)
+        let uuid = try ctx.r.uuid()
         let kind = try ctx.r.u8()
-        var entity = Entity { kind: i32(kind) }
+        var entity = Entity { kind: i32(kind), uuid: uuid }
         ctx.w.varint(id)
         ctx.w.u8(if kind == SHULKER { MAGMA_CUBE } else { kind })
         try position(mut entity, mut ctx.r)
@@ -220,8 +220,12 @@ impl Handler<Store> for Destroy {
         for _ in 0usize..count { removed.insert(try ctx.r.varint()) }
         // The stands of those that go, and who sat on them.
         var (stands, off) = (List<i32>(), List<i32>())
+        let full = is_full(ctx.store)
         for id in removed {
-            if ctx.store.entities.get(id)?.titled == some(true) { stands.push(STANDS + id) }
+            if ctx.store.entities.get(id)?.titled == some(true) {
+                stands.push(STANDS + id)
+                ctx.store.titled -= 1
+            }
             _ = ctx.store.entities.remove(id)
             _ = ctx.store.names.remove(id)
             ctx.store.faint.remove(id)
@@ -231,7 +235,10 @@ impl Handler<Store> for Destroy {
         for (vehicle, rider) in ctx.store.riders {
             if removed.contains(rider) { detached.push(vehicle) }
         }
-        for vehicle in detached { _ = ctx.store.riders.remove(vehicle) }
+        for vehicle in detached {
+            _ = ctx.store.riders.remove(vehicle)
+            off.push(vehicle)
+        }
         ctx.pass()
         if not stands.is_empty() {
             var body = Writer.new()
@@ -240,6 +247,7 @@ impl Handler<Store> for Destroy {
             ctx.to_client("entity_destroy", body)
         }
         for id in off { update(mut ctx, id) }
+        if full and not is_full(ctx.store) { update_all(mut ctx) }
     }
 }
 

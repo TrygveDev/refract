@@ -428,8 +428,8 @@ fn a_name_that_always_shows_is_on_a_stand_over_the_mob() ! Error {
     // A click on the stand, which has a size in 1.8.0, is one on the mob.
     _ = t.serverbound(2, from_hex("858080800a 01"), mut out)
     server(out, 10, "0501")
-    // The server says nothing of where one is that rides. Nobody sees the name of one nobody sees, and one with no name has none.
-    for (packet, off, on) in [(seats, "060105", "0600"), (data, "05000020ff", "05000000ff"), (data, "05020300ff", "05020303426f62ff"), (data, "05030600ff", "05030601ff")] {
+    // The server says nothing of where one is that rides. Newer games show no name of one that somebody rides, or that nobody sees, and one with no name has none.
+    for (packet, off, on) in [(seats, "060105", "0600"), (seats, "050106", "0500"), (data, "05000020ff", "05000000ff"), (data, "05020300ff", "05020303426f62ff"), (data, "05030600ff", "05030601ff")] {
         _ = t.clientbound(packet, from_hex(off), mut out)
         assert(all(out).ends_with(", 19 01858080800a"), all(out))
         _ = t.clientbound(packet, from_hex(on), mut out)
@@ -438,6 +438,72 @@ fn a_name_that_always_shows_is_on_a_stand_over_the_mob() ! Error {
     // It is gone with the mob, and so is all of it in another world.
     _ = t.clientbound(0x30, from_hex("0105"), mut out)
     assert(all(out) == "19 0105, 19 01858080800a", all(out))
+}
+
+@test
+fn a_team_hides_the_names_of_its_mobs() ! Error {
+    var t = try translator(107)
+    var out = Output.new()
+    let (data, team) = (0x39, 0x41)
+    let zombie = "24{to_hex(String("00000000-0000-0000-0000-000000000000").to_bytes())}"
+    t.set_state(State.Login)
+    _ = t.clientbound(2, from_hex("{zombie}03416e6e"), mut out)
+    assert(all(out).starts_with("2 24"), all(out))
+    t.set_state(State.Play)
+    _ = t.clientbound(3, mob(5), mut out)
+    // Its name, team `t`, and who may see the names of that one. The game does the same for the player's own name by itself.
+    let sees = |mode: str, who: str| "0174{mode}000000 00 {who} 00 00"
+    let (never, others, ours, always) = ("056e65766572", "1168696465466f724f746865725465616d73", "0e68696465466f724f776e5465616d", "06616c77617973")
+    _ = t.clientbound(data, from_hex("05 0203 03426f62 030601 ff"), mut out)
+    assert(all(out).contains(", 15 8580"), all(out))
+    for (packet, shown, change) in [
+        ("{sees("00", never)}01{zombie}", false, true),
+        // It is out of the team and in again, and the team is gone and here again.
+        ("01740401{zombie}", true, true),
+        ("01740301{zombie}", false, true),
+        ("017401", true, true),
+        ("{sees("00", never)}01{zombie}", false, true),
+        // Who is in no team sees what others don't. Then this player, Ann, is in another team, and in this one.
+        ("{sees("02", others)}", true, true),
+        ("0175 00 000000 00 {always} 00 00 01 03416e6e", false, true),
+        ("01740301 03416e6e", true, true),
+        ("{sees("02", ours)}", false, true),
+        ("01740401 03416e6e", true, true),
+        ("{sees("02", always)}", true, false),
+        // Other players in it change nothing.
+        ("01740301 03426f62", true, false),
+    ] {
+        _ = t.clientbound(team, from_hex(packet), mut out)
+        let told = all(out)
+        assert(told.contains("15 858080800a1e") == (shown and change), "{packet}: {told}")
+        assert(told.contains("19 01858080800a") == (change and not shown), "{packet}: {told}")
+    }
+}
+
+@test
+fn so_many_names_show_over_mobs_at_once() ! Error {
+    var t = try translator(107)
+    var out = Output.new()
+    let name = "0203 03426f62 030601 ff"
+    var stands = 0
+    for id in 200..500 {
+        _ = t.clientbound(3, mob(id), mut out)
+        var data = Writer.new()
+        data.varint(id)
+        data.raw(from_hex(String(name)))
+        _ = t.clientbound(0x39, data.into_bytes(), mut out)
+        if all(out).contains(", 15 ") { stands += 1 }
+    }
+    assert(stands == 256)
+    // When three of them go, one that has none, three others get theirs. All of them are gone in another world.
+    var gone = Writer.new()
+    for id in [4, 210, 211, 212, 499] { gone.varint(id) }
+    _ = t.clientbound(0x30, gone.into_bytes(), mut out)
+    assert(all(out).split(", 15 ").len() == 4usize, all(out))
+    _ = t.clientbound(0x33, from_hex("00000001 00 00 0764656661756c74"), mut out)
+    _ = t.clientbound(3, mob(5), mut out)
+    _ = t.clientbound(0x39, from_hex("05{name}"), mut out)
+    assert(all(out).contains(", 15 "), all(out))
 }
 
 @test
