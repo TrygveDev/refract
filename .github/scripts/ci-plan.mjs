@@ -22,6 +22,7 @@ const XLATE = '"$RUNNER_TEMP/xlate"'
  *     for one it has, or one it doesn't know. "Every sound"
  *   slowest: fails when one packet of a large server takes so much work that a player would lose the connection. It
  *     counts loop turns, which xlate has when it is built with --fuel and which are the same on a busy machine. "The slowest call"
+ *   small-packets: fails in a pull request when what comes with every mob that moves takes more loop turns than before. "What a small packet costs"
  *   refract_datagen: fails when a table or report of tools/datagen is out of date, and when the data they are made from
  *     is not what the game itself has (data/registries). "Data that isn't a version's own" in docs/dev/MAPPINGS.md
  */
@@ -35,10 +36,11 @@ export const SWEEPS = {
   slowest: [19, `node tests/harness/bin/slowest.js ${XLATE}`],
   items: [19, `node tests/harness/bin/items.js ${XLATE}`],
   commands: [8, `node tests/harness/bin/commands.js ${XLATE}`],
-  tags: [7, `node tests/harness/bin/tags.js ${XLATE}`]
+  tags: [7, `node tests/harness/bin/tags.js ${XLATE}`],
+  'small-packets': [2, `node tests/harness/bin/small-packets.js ${XLATE} --check`]
 }
 // These hold a whole page or table to what they find, so they look at every version always.
-const WHOLE = ['entities', 'refract_datagen', 'sounds']
+const WHOLE = ['entities', 'refract_datagen', 'sounds', 'small-packets']
 // A machine has four processors, and each program uses one.
 const AT_ONCE = 4
 
