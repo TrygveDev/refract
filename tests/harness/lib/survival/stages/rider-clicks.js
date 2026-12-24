@@ -49,7 +49,7 @@ export default {
           let last = 0
           const clicks = (tick, now) => {
             if (tick % EVERY !== EVERY - 1 || done > 4) return
-            client.bot.setQuickBarSlot(done++)
+            client.select(done++)
             const place = { x: now.x, y: now.y + seat(protocol < 764), z: now.z, yaw: 0, pitch: 0, onGround: false, flags: { onGround: false, hasHorizontalCollision: false } }
             const shelf = { x: p.x + 2, y: -60, z: Math.floor(now.z) + (moving ? 0 : done - 2) }
             last = now.velocity
