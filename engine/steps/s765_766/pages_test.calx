@@ -1,0 +1,210 @@
+/// `pages` against the way the games themselves lay a page out.
+module steps.s765_766.pages_test
+
+import std.nbt.{Tag}
+import steps.s765_766.pages.{whole_words}
+import types.letters.{byte_advance}
+
+/// Pages made up for `no_page_has_a_cut_word`.
+const PAGES: i32 = 400
+
+/// Fifteen letters are 90 pixels, and 105 in bold: then there is room for no more than "a" of "abc".
+const BEGIN: str = "abcdeghijabcdeg"
+
+fn compound(pairs: List<(str, Tag)>) -> Tag {
+    var m = LinkedMap<String, Tag>()
+    for (key, value) in pairs { m.insert(String(key), value.copy()) }
+    return Tag.Compound(m)
+}
+
+fn text(said: str) -> Tag {
+    return Tag.String(String(said))
+}
+
+fn page_of(parts: List<Tag>) -> Tag {
+    return compound([("text", text("")), ("extra", Tag.List(parts.copy()))])
+}
+
+fn width(said: String) -> i32 {
+    var wide = 0
+    for b in said.to_bytes() { wide += byte_advance(b) }
+    return wide
+}
+
+struct Shown {
+    /// `/` between two lines, and `|` between what is of two parts.
+    lines: String
+    /// How many lines end inside a word.
+    cuts: i32
+}
+
+// The page a game makes of `parts`, `|` between what is of two parts, as `ComponentRenderUtils.wrapComponents` makes them (1.14.4 jar; 1.8.9's and
+// 1.12.2's the same, but for `ends_behind`). Written from what it does, one step after the other.
+fn lines_of(parts: List<String>, wide: i32, ends_behind: bool) -> Shown {
+    var lines = List<String>()
+    var cuts = 0
+    var line = List<String>()
+    var used = 0
+    var left = parts.copy()
+    var at = 0usize
+    while at < left.len() {
+        var said = left[at].copy()
+        var ended = false
+        if let n = said.find("\n") {
+            left.insert(at + 1usize, said[n + 1usize..].copy())
+            said = said[..n].copy()
+            ended = true
+        }
+        if used + width(said) > wide {
+            var fits = 0usize
+            while used + width(said[..fits + 1usize].copy()) <= wide { fits += 1usize }
+            var here = said[..fits].copy()
+            var rest = said[fits..].copy()
+            let space = if ends_behind and rest.starts_with(" ") { some(fits) } else { here.find_last(" ") }
+            var split = false
+            if let l = space {
+                if width(said[..l].copy()) > 0 {
+                    here = said[..l].copy()
+                    rest = said[l + 1usize..].copy()
+                    split = true
+                }
+            }
+            if not split and used > 0 and not said.contains(" ") {
+                here = String()
+                rest = said.copy()
+            } else if not split and not here.is_empty() and not here.ends_with(" ") and not rest.starts_with(" ") {
+                cuts += 1
+            }
+            if ended {
+                // The newline is still behind the rest.
+                rest.push_str("\n")
+                rest.push_str(left[at + 1usize])
+                left[at + 1usize] = rest
+            } else {
+                left.insert(at + 1usize, rest)
+            }
+            line.push(here)
+            ended = true
+        } else {
+            used += width(said)
+            line.push(said)
+        }
+        if ended {
+            lines.push(line.join("|"))
+            line = []
+            used = 0
+        }
+        at += 1usize
+    }
+    lines.push(line.join("|"))
+    return Shown { lines: lines.join("/"), cuts: cuts }
+}
+
+// The texts in a page of `page_of`.
+fn texts_of(page: Tag) -> List<String> {
+    var out = List<String>()
+    let Tag.Compound(m) = page else return out
+    let Tag.List(parts) = m.find("extra") else return out
+    for part in parts {
+        if let Tag.String(said) = part { out.push(said.copy()) }
+    }
+    return out
+}
+
+fn strings(parts: List<str>) -> List<String> {
+    var out = List<String>()
+    for part in parts { out.push(String(part)) }
+    return out
+}
+
+fn page_with(parts: List<String>) -> Tag {
+    var out = List<Tag>()
+    for part in parts { out.push(Tag.String(part.copy())) }
+    return page_of(out)
+}
+
+fn shown(parts: List<String>, client: i32) -> Shown {
+    return lines_of(parts, if client >= 393 { 114 } else { 116 }, client >= 477)
+}
+
+// What a game of protocol `client` shows of a page of `parts`: as it comes, and as it is made.
+fn before(parts: List<str>, client: i32) -> String {
+    return shown(strings(parts), client).lines
+}
+
+fn after(parts: List<str>, client: i32) -> String {
+    return shown(texts_of(whole_words(page_with(strings(parts)), client)), client).lines
+}
+
+@test
+fn a_line_ends_before_a_word_that_does_not_fit() {
+    // The text of the notice in `tests/harness/scenes/read-dialogs.json`. Up to 1.12.2, eight pixels were left behind "eight. ".
+    let parts: List<str> = ["We open the new land on Saturday at eight. ", "Bring a boat", ", because the bridge is not done."]
+    let right = "We open the new land/on Saturday at eight. |/Bring a boat|, because/the bridge is not done."
+    assert(before(parts, 47) == "We open the new land/on Saturday at eight. |B/ring a boat|, because/the bridge is not done.", before(parts, 47))
+    for client in [47, 404, 477, 578] { assert(after(parts, client) == right, "{client}: {after(parts, client)}") }
+    let page = page_with(strings(parts))
+    assert(whole_words(page.copy(), 735) == page)
+}
+
+@test
+fn a_page_that_is_right_stays_as_it_is() {
+    // Fifteen letters are 90 pixels.
+    let pages: List<List<str>> = [
+        ["abcdefghijabcde", " abc def"],
+        // One word goes to the next line whole, and so does a text of which no letter fits.
+        ["abcdeghijabcde", "abcdeghi"],
+        ["abcdeghijabcdeghabc", " abc de"],
+        ["abc abcdeghijabcdeghij\n", "abcdeghij abc"],
+        ["abcdeghijabcde", "\nabcdeghij abc"],
+    ]
+    for parts in pages {
+        let page = page_with(strings(parts))
+        for client in [47, 578] { assert(whole_words(page.copy(), client) == page, "{client}: {whole_words(page.copy(), client)}") }
+    }
+    let alone = text("abcdeghij abcdeghij abcdeghij")
+    assert(whole_words(alone.copy(), 47) == alone)
+}
+
+@test
+fn the_whole_tree_is_laid_out() {
+    let inside = |said: str| compound([("text", text(BEGIN)), ("bold", Tag.Byte(1)), ("extra", Tag.List([compound([("text", text(said)), ("bold", Tag.Byte(0))])]))])
+    let bold = whole_words(inside("abc d"), 47)
+    assert(bold == inside("\nabc d"), "{bold}")
+    // The first of a list has the others in it, and an element of a list of different kinds is wrapped. What the game fills in counts for a word.
+    let list = |a: str, b: str| Tag.List([compound([("text", text(BEGIN)), ("bold", Tag.Byte(1))]), compound([("", text(a))]), compound([("keybind", text("key.jump"))]), text(b)])
+    let made = whole_words(list(" abc de", " abcdeghijab cde"), 47)
+    assert(made == list("\nabc de", "\nabcdeghijab cde"), "{made}")
+    // A style in the old way takes no room.
+    let old = page_of([text("§1§labcdeghijabcde"), text("abc d")])
+    assert(whole_words(old.copy(), 47) == old)
+}
+
+@test
+fn no_page_has_a_cut_word() {
+    let words = ["a", "is", "it.", "the", "boat", "bridge", "Saturday", "because", "ill", "WWW", "neighbours,"]
+    var dice: u64 = 7
+    for client in [47, 404, 477, 578] {
+        var cuts = 0
+        for _ in 0..PAGES {
+            var parts = List<String>()
+            for _ in 0..6 {
+                var said = String()
+                dice = (dice * 1103515245 + 12345) & 0x7FFFFFFF
+                for _ in 0u64..(dice >> 16) % 7 + 1 {
+                    dice = (dice * 1103515245 + 12345) & 0x7FFFFFFF
+                    let roll = usize.wrap(dice >> 16)
+                    if roll % 3usize == 0usize or not (said.is_empty() or said.ends_with(" ") or said.ends_with("\n")) { said.push(' ') }
+                    said.push_str(words[roll / 3usize % words.len()])
+                    if roll % 23usize == 0usize { said.push('\n') }
+                    if roll % 5usize == 0usize { said.push(' ') }
+                }
+                parts.push(said)
+            }
+            let new = shown(texts_of(whole_words(page_with(parts), client)), client)
+            cuts += shown(parts, client).cuts
+            assert(new.cuts == 0, "{client}: {new.lines} of {parts.join("|")} made {texts_of(whole_words(page_with(parts), client)).join("|")}")
+        }
+        assert(cuts > 250, "{client}: {cuts}")
+    }
+}

@@ -479,6 +479,9 @@ clients on 1.21.5 to 26.3. The other step leaves the text alone.
   servers did from 1.9 to 1.20.2. 1.9 to 1.11.2 read a text with a Gson (2.2.4) that takes no string by itself: they closed the connection over
   a chest with a name, a title, a line in the chat, a boss bar or the words over the player list, left a sign blank and put a book's words in quotes. 0.2.0 has that fault.
   JSON from a sign goes through `not_alone`, and a book's pages through `stored_page`. The names and lore of items keep 1.20.4's form (`stored_json`), so that a stack comes back as it was.
+- Up to 1.15.2 a game lays a page of a book out one piece of a style after the other, and cuts the first word of a piece in two if that is what doesn't fit on the line.
+  `steps/s765_766/pages.calx` counts along how much of a line is taken and ends it before such a word. Its test lays 1,600 pages out as those games do. The chat of those
+  games cuts the same way. It is left as it is: a line there is nearly three times as wide, so it is rare, and the player may have set another width.
 - The packets that only carry texts are declared once, in `engine/types/text_packets.calx`, and both steps use it. A new packet with a
   text in it goes there, and in `tests/harness/lib/text-places.js`, whose test fails until it does.
 - A step that makes a text itself, such as the chat frames of `s758_759`, runs it through
