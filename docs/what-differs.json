@@ -91,14 +91,6 @@
   {"up_to": "1.8.9", "what": "there is no off hand", "how": "its own game"},
   {"up_to": "1.8.9", "what": "how far a weapon has loaded after a blow is a thin line under the crosshair in four steps, not a small sword, and there is none while a title of the server's shows", "how": "measured"},
   {"up_to": "1.8.9", "what": "the player's own netherite armor looks like diamond armor", "how": "measured"},
-<<<<<<< ours
   {"up_to": "1.8.9", "what": "powder snow is white glass that can be stood on, and who stands on it freezes all the same", "how": "measured", "while": "closed powder_snow"},
-  {"up_to": "1.8.9", "what": "elytra can't be steered", "how": "its own game"},
-||||||| base
-  {"up_to": "1.8.9", "what": "powder snow can be stood on", "how": "measured", "while": "closed powder_snow"},
-  {"up_to": "1.8.9", "what": "elytra can't be steered", "how": "its own game"},
-=======
-  {"up_to": "1.8.9", "what": "powder snow can be stood on", "how": "measured", "while": "closed powder_snow"},
-  {"up_to": "1.8.9", "what": "elytra open by pressing jump twice in the air, turns come a little late, and a wall hurts more on a slow line", "how": "measured"},
->>>>>>> theirs
+  {"up_to": "1.8.9", "what": "elytra open by pressing jump twice in the air, turns come a little late, and a wall hurts more on a slow line", "how": "measured"}
 ]
