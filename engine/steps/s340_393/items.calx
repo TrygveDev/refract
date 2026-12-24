@@ -3,11 +3,12 @@
 /// `types.substitute` describes the name and the mark a substitute gets.
 module steps.s340_393.items
 
-import nbt.tag.{Form, copy_without, read, write}
+import nbt.tag.{Form, read, write}
 import std.json.{Json, parse}
 import std.nbt.{Tag, parse_snbt}
 import steps.s340_393.legacy.{item_name}
 import steps.s340_393.store.{Store, new_store}
+import steps.s340_393.tags.{copy_down, enchantment_at, enchantment_name, enchantment_number}
 import types.substitute.{rarity_color, egg_name, has_enchantments, fields_of, json_name, legacy_name, mark, mark_key, stand_in, step_named, still_shining, unmark, wear_back, wear_down}
 import wire.{Reader, Writer, from_hex, to_hex}
 
@@ -51,13 +52,10 @@ pub fn durable(id: i32) -> bool {
     }
 }
 
-const ENCHANTS: [str; 30] = ["protection", "fire_protection", "feather_falling", "blast_protection", "projectile_protection", "respiration", "aqua_affinity", "thorns", "depth_strider", "frost_walker", "binding_curse", "sharpness", "smite", "bane_of_arthropods", "knockback", "fire_aspect", "looting", "sweeping", "efficiency", "silk_touch", "unbreaking", "fortune", "power", "punch", "flame", "infinity", "luck_of_the_sea", "lure", "mending", "vanishing_curse"]
-const NUMBERS: [i16; 30] = [0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 16, 17, 18, 19, 20, 21, 22, 32, 33, 34, 35, 48, 49, 50, 51, 61, 62, 70, 71]
-
 /// The enchantment table's numeric offers. Trident enchantments have no counterpart.
 pub fn offer(id: i32) -> i32 {
     if id < 0 or id > 33 or (id >= 28 and id <= 31) { return -1 }
-    return i32(NUMBERS[usize.wrap(if id > 31 { id - 4 } else { id })])
+    return i32(enchantment_at(usize.wrap(if id > 31 { id - 4 } else { id })))
 }
 
 fn enchantments(tag: mut Tag, src: str, dst: str, to_old: bool) {
@@ -71,18 +69,14 @@ fn enchantments(tag: mut Tag, src: str, dst: str, to_old: bool) {
             out.push(Tag.Compound(LinkedMap<String, Tag>()))
             continue
         }
-        for (i, name) in ENCHANTS.enumerate() {
-            if to_old {
-                let key = old.as_str() ?? String("")
-                if key != name and key != "minecraft:{name}" { continue }
-                _ = value.insert(String("id"), Tag.Short(NUMBERS[i]))
-            } else {
-                if (old.as_int() ?? -1i64) != i64(NUMBERS[i]) { continue }
-                _ = value.insert(String("id"), Tag.String("minecraft:{name}"))
-            }
-            out.push(value)
-            break
+        if to_old {
+            let number = enchantment_number(old.as_str() ?? String("")) else continue
+            _ = value.insert(String("id"), Tag.Short(number))
+        } else {
+            let name = enchantment_name(old.as_int() ?? -1i64) else continue
+            _ = value.insert(String("id"), Tag.String("minecraft:{name}"))
         }
+        out.push(value)
     }
     _ = tag.insert(String(dst), Tag.List(if dst == "ench" { still_shining(list, out) } else { out }))
 }
@@ -206,22 +200,38 @@ pub fn down(s: Store, r: mut Reader, w: mut Writer, named: bool = true) -> (i32,
     let id = key >> 4
     let count = try r.i8()
     var damage = key & 15
-    // What has no wear, no number and no mob in its tag, and stands in for nothing, only has these changed. A book has none of them.
-    if not durable(id) and id != 358 and (flat < 634 or flat > 684) and stand_in(393, flat) == none {
-        var tag = Writer.new()
-        if try copy_without(mut r, mut tag, ["display", "BlockEntityTag", "Enchantments", "StoredEnchantments"]) {
-            w.i16(i16.wrap(id))
-            w.i8(count)
-            w.i16(i16.wrap(damage))
-            w.append(tag)
+    // How worn a tool is and the number of a map are beside the tag in 1.12.2.
+    let field = if id == 358 { "map" } else if durable(id) { "Damage" } else { "" }
+    // What has a mob in its tag or stands in for something needs all of it.
+    if (flat < 634 or flat > 684) and stand_in(393, flat) == none {
+        let start = w.len()
+        w.i16(i16.wrap(id))
+        w.i8(count)
+        w.i16(i16.wrap(damage))
+        if let held = try copy_down(mut r, mut w, field) {
+            if field != "" {
+                damage = held
+                w.put(start + 3usize, u8.wrap(held >> 8))
+                w.put(start + 4usize, u8.wrap(held))
+            }
             return (id, damage)
         }
+        w.cut(start)
     }
-    var data = (try read(mut r, Form.Named)) ?? empty()
-    if durable(id) or id == 358 {
-        let field = if id == 358 { "map" } else { "Damage" }
-        damage = i32.wrap((data.remove(String(field)) ?? Tag.End).as_int() ?? 0i64)
-    }
+    let (tag, held) = try rebuilt(flat, id, (try read(mut r, Form.Named)) ?? empty(), field, named)
+    if field != "" { damage = held }
+    w.i16(i16.wrap(id))
+    w.i8(count)
+    w.i16(i16.wrap(damage))
+    finish(mut w, tag)
+    return (id, damage)
+}
+
+// The tag `held` of 1.13's item `flat` as 1.12.2 reads it, and the number that was in its `field`. `tags.copy_down` does the same for most, and
+// makes no tree.
+fn rebuilt(flat: i32, id: i32, held: own Tag, field: str, named: bool) -> (Tag, i32) ! Error {
+    var data = held
+    var damage = if field == "" { 0 } else { i32.wrap((data.remove(String(field)) ?? Tag.End).as_int() ?? 0i64) }
     if flat >= 634 and flat <= 684 {
         var entity = data.remove(String("EntityTag")) ?? empty()
         _ = entity.insert(String("id"), Tag.String("minecraft:{EGGS[usize.wrap(flat - 634)]}"))
@@ -235,12 +245,7 @@ pub fn down(s: Store, r: mut Reader, w: mut Writer, named: bool = true) -> (i32,
         mark(mut fields, 393, flat, name)
         if durable(id) { damage = wear_down(mut fields, 393, flat, damage) }
     }
-    data = Tag.Compound(fields)
-    w.i16(i16.wrap(id))
-    w.i8(count)
-    w.i16(i16.wrap(damage))
-    finish(mut w, data)
-    return (id, damage)
+    return (Tag.Compound(fields), damage)
 }
 
 /// A creative, clicked or book stack, headed toward the 1.13 server.
@@ -299,6 +304,52 @@ fn variants_and_high_damage_use_different_fields() ! Error {
         try up(s, mut back, mut result)
         assert(to_hex(result.into_bytes()) == hi)
     }
+}
+
+@test
+fn a_tag_that_is_copied_is_the_one_that_would_be_built() ! Error {
+    let s = new_store()
+    let kept = "display:\{Name:'\{\"text\":\"Old\",\"color\":\"red\"\}',Lore:[\"a\"],color:5\},RepairCost:7"
+    let sharp = "\{id:\"minecraft:sharpness\",lvl:3s\}"
+    let cases = [
+        "\{\}", "\{Damage:300\}", "\{Damage:3,KEPT\}", "\{KEPT,Damage:3\}", "\{KEPT,Enchantments:[SHARP,\{id:\"unbreaking\",lvl:1s\}]\}",
+        "\{Enchantments:[\{id:\"minecraft:impaling\",lvl:1s\},SHARP],StoredEnchantments:[SHARP]\}", "\{Enchantments:[\{id:\"minecraft:impaling\",lvl:1s\}]\}",
+        "\{Enchantments:[\{\}]\}", "\{Enchantments:[]\}", "\{StoredEnchantments:[\{id:\"minecraft:riptide\",lvl:1s\}]\}",
+        "\{display:\{color:5L\}\}", "\{display:\{color:5s,Name:7\}\}", "\{map:12,\"Refract|766\":9\}", "\{\"Refract|766\":8,\"Refract|766|Damage\":3,KEPT,Enchantments:[SHARP]\}",
+        "\{\"Refract|766\":9,Enchantments:[SHARP],display:\{Name:'\{\"text\":\"Mace\",\"italic\":false\}'\}\}", "\{BlockEntityTag:\{Base:14\},KEPT\}",
+    ]
+    var copied = 0
+    // A stone, a pickaxe and a map.
+    for flat in [1, 490, 608] {
+        let id = (try s.down.item(flat)) >> 4
+        let field = if id == 358 { "map" } else if durable(id) { "Damage" } else { "" }
+        for short in cases {
+            let text = short.replace("KEPT", kept).replace("SHARP", sharp)
+            let tag = try parse_snbt(text)
+            var there = Writer.new()
+            write(mut there, Form.Named, some(tag.copy()))
+            var stack = Writer.new()
+            stack.i16(i16.wrap(flat))
+            stack.i8(1)
+            stack.append(there)
+            var apart = Reader.new(there.into_bytes())
+            var alone = Writer.new()
+            if (try copy_down(mut apart, mut alone, field)) != none { copied += 1 }
+            var r = Reader.new(stack.into_bytes())
+            var w = Writer.new()
+            let (_, damage) = try down(s, mut r, mut w)
+            assert(r.left() == 0usize, text)
+            let (whole, held) = try rebuilt(flat, id, tag, field, true)
+            var out = Reader.new(w.into_bytes())
+            assert((try out.i16()) == i16.wrap(id) and (try out.i8()) == 1 and (try out.i16()) == i16.wrap(damage), text)
+            if field != "" { assert(damage == held, text) }
+            let got = (try read(mut out, Form.Named)) ?? empty()
+            assert(got.len() == whole.len(), "{text}: {got}")
+            let Tag.Compound(fields) = got else panic("no fields")
+            for (key, value) in fields { assert(whole.get(key) == some(value.copy()), "{text}: {key} is {value}") }
+        }
+    }
+    assert(copied == 24, "{copied} were copied")
 }
 
 @test

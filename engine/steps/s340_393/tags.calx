@@ -1,0 +1,160 @@
+/// A stack's tag on the way from 1.13 to 1.12.2, field by field where it is.
+///
+/// A chest of tools has a name, some lore, enchantments and modifiers on each, and of those only the name and the enchantments change. So the
+/// tag isn't made a tree for them. `items.down` does that for the few that need more.
+module steps.s340_393.tags
+
+import nbt.tag.{skip_payload}
+import steps.s340_393.legacy.{item_name}
+import wire.{Reader, Writer}
+
+const SHORT: u8 = 2
+const INT: u8 = 3
+const LONG: u8 = 4
+const STRING: u8 = 8
+const LIST: u8 = 9
+const COMPOUND: u8 = 10
+
+const ENCHANTS: [str; 30] = ["protection", "fire_protection", "feather_falling", "blast_protection", "projectile_protection", "respiration", "aqua_affinity", "thorns", "depth_strider", "frost_walker", "binding_curse", "sharpness", "smite", "bane_of_arthropods", "knockback", "fire_aspect", "looting", "sweeping", "efficiency", "silk_touch", "unbreaking", "fortune", "power", "punch", "flame", "infinity", "luck_of_the_sea", "lure", "mending", "vanishing_curse"]
+const NUMBERS: [i16; 30] = [0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 16, 17, 18, 19, 20, 21, 22, 32, 33, 34, 35, 48, 49, 50, 51, 61, 62, 70, 71]
+
+/// The number 1.12.2 has for the enchantment `name`, or none for one that came later.
+pub fn enchantment_number(name: String) -> i16? {
+    let bare = name.trim_prefix("minecraft:")
+    for i in 0usize..30 {
+        if ENCHANTS[i] == bare { return some(NUMBERS[i]) }
+    }
+    return none
+}
+
+/// The other way.
+pub fn enchantment_name(number: i64) -> str? {
+    for i in 0usize..30 {
+        if i64(NUMBERS[i]) == number { return some(ENCHANTS[i]) }
+    }
+    return none
+}
+
+/// The number of 1.13's enchantment `index` among those of 1.12.2.
+pub fn enchantment_at(index: usize) -> i16 { return NUMBERS[index] }
+
+/// Copies the tag that comes next as 1.12.2 reads it. Gives the number in its field `number`, which 1.12.2 has beside the tag: how worn a tool
+/// is, or which map it is. None, with nothing read or written, for a tag that takes more: with the data of a block, with a name a step above gave,
+/// or without an enchantment that 1.12.2 knows among those it has.
+pub fn copy_down(r: mut Reader, w: mut Writer, number: str) -> i32? ! Error {
+    let start = r.mark()
+    let before = w.len()
+    if let held = try fields_down(mut r, mut w, number) { return some(held) }
+    r.seek(start)
+    w.cut(before)
+    return none
+}
+
+fn fields_down(r: mut Reader, w: mut Writer, number: str) -> i32? ! Error {
+    if r.next_is("\0") {
+        w.u8(try r.u8())
+        return some(0)
+    }
+    if not r.next_is("\u{a}\0\0") { return none }
+    let head = w.len()
+    var held = 0
+    let first = r.mark()
+    try r.skip(3usize)
+    r.copy_since(first, mut w)
+    loop {
+        let from = r.mark()
+        let kind = try r.u8()
+        if kind == 0 { break }
+        let name = try r.java_string()
+        if kind == INT and number != "" and name == number {
+            held = try r.i32()
+            continue
+        }
+        if name == "Enchantments" or name == "StoredEnchantments" {
+            if kind != LIST { return none }
+            if not (try enchantments_down(mut r, mut w, if name == "Enchantments" { "ench" } else { "StoredEnchantments" })) { return none }
+            continue
+        }
+        if name == "display" and kind == COMPOUND {
+            r.copy_since(from, mut w)
+            if not (try display_down(mut r, mut w)) { return none }
+            continue
+        }
+        if name == number or name == "BlockEntityTag" { return none }
+        if kind == INT and name.starts_with("Refract|") and i32.parse(name.trim_prefix("Refract|")) != none {
+            // The mark of a stand-in is odd if the step named it (`types.substitute`).
+            if ((try r.i32()) & 1) == 1 { return none }
+        } else {
+            try skip_payload(mut r, kind)
+        }
+        r.copy_since(from, mut w)
+    }
+    if w.len() == head + 3usize { w.cut(head) }
+    w.u8(0)
+    return some(held)
+}
+
+// Its name becomes letters. 1.12.2 dyes leather only with an int, and a colour that isn't to be told of comes as a long.
+fn display_down(r: mut Reader, w: mut Writer) -> bool ! Error {
+    loop {
+        let from = r.mark()
+        let kind = try r.u8()
+        if kind == 0 { break }
+        let name = try r.java_string()
+        if name == "Name" and kind == STRING {
+            r.copy_since(from, mut w)
+            w.java_string(item_name(try r.java_string()))
+            continue
+        }
+        if name == "color" and kind != INT {
+            if kind != LONG { return false }
+            w.field(INT, name)
+            w.i32(i32.wrap(try r.i64()))
+            continue
+        }
+        try skip_payload(mut r, kind)
+        r.copy_since(from, mut w)
+    }
+    w.u8(0)
+    return true
+}
+
+// Those 1.12.2 has, by their numbers. False if there is none among them: a tag that had some keeps its glint in another way.
+fn enchantments_down(r: mut Reader, w: mut Writer, key: str) -> bool ! Error {
+    if (try r.u8()) != COMPOUND { return false }
+    let n = try r.i32()
+    w.field(LIST, String(key))
+    w.u8(COMPOUND)
+    let count = w.len()
+    w.i32(0)
+    var kept = 0
+    for _ in 0..n {
+        let start = w.len()
+        var known = false
+        loop {
+            let from = r.mark()
+            let kind = try r.u8()
+            if kind == 0 { break }
+            let name = try r.java_string()
+            if name == "id" {
+                if kind != STRING { return false }
+                if let id = enchantment_number(try r.java_string()) {
+                    known = true
+                    w.field(SHORT, name)
+                    w.i16(id)
+                }
+                continue
+            }
+            try skip_payload(mut r, kind)
+            r.copy_since(from, mut w)
+        }
+        if known {
+            w.u8(0)
+            kept += 1
+        } else {
+            w.cut(start)
+        }
+    }
+    for i in 0usize..4 { w.put(count + i, u8.wrap(kept >> (24 - 8 * i32.wrap(i)))) }
+    return kept > 0
+}
