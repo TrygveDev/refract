@@ -133,6 +133,18 @@ fn remember(s: mut Store, id: i32, kind: i32) ! Error {
     s.kinds.insert(id, kind)
 }
 
+/// Fish, and the damage of each one's item up to 1.12.2.
+const FISH: [(i32, i32); 4] = [(8, 0), (57, 1), (72, 2), (52, 3)]
+/// 1.8 shows them as those items (`steps.s047_107.fish`), and is told here which it is, in a place no game has anything in.
+const SHOWS_FISH: i32 = 107
+const WHICH_FISH: u8 = 200
+
+fn integer(w: mut Writer, key: u8, value: i32) {
+    w.u8(key)
+    w.u8(1)
+    w.varint(value)
+}
+
 /// A mob's initial metadata is inline, after the position, angles and velocity.
 pub struct Mob {}
 impl Handler<Store> for Mob {
@@ -143,6 +155,11 @@ impl Handler<Store> for Mob {
         let kind = try ctx.r.varint()
         ctx.w.varint(try ctx.store.down.entity(kind))
         try ctx.r.copy_to(mut ctx.w, 33usize)
+        if ctx.words.client < SHOWS_FISH {
+            for (fish, item) in FISH {
+                if fish == kind { integer(mut ctx.w, WHICH_FISH, item + 1) }
+            }
+        }
         try metadata(ctx.store, kind, mut ctx.r, mut ctx.w)
         try remember(mut ctx.store, id, kind)
     }
