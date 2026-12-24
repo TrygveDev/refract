@@ -189,6 +189,9 @@ const GROWS: [u8; 6] = [0, 0xF0, 0xF1, 0xF2, 0xF3, 0xF4]
 // From this many bytes on it is quicker to search a text for each of them.
 const SEARCHED: usize = 64
 
+// The longest text `Reader.copy_quoted` takes. The step looks at a longer one itself: a text may be too long for NBT once it is JSON.
+const SHORT_LINE: usize = 2048
+
 const TOP: u64 = 0x8080808080808080
 const LOW: u64 = 0x7F7F7F7F7F7F7F7F
 
@@ -1162,6 +1165,43 @@ impl Reader {
         return found
     }
 
+    /// Copies `n` strings of an NBT list to `w`, each as the JSON text of a string. Gives how many it did: it stops before one that JSON writes with a
+    /// backslash. The empty lines of a sign are strings too, and a chunk can have thousands, so this is one loop and calls nothing.
+    pub fn copy_quoted(mut self, w: mut Writer, n: usize) -> usize {
+        for done in 0usize..n {
+            let from = self.at + 2usize
+            if from > self.end { return done }
+            let long = (usize(self.data[self.at]) << 8) | usize(self.data[self.at + 1usize])
+            let to = from + long
+            if to > self.end or long > SHORT_LINE { return done }
+            var i = from
+            while i < to {
+                if long < 8usize {
+                    let b = self.data[i]
+                    if b < 0x20 or b == 0x22 or b == 0x5C or b == 0xC0 { return done }
+                    i += 1usize
+                    continue
+                }
+                // The last eight are looked at whether or not some of them were before.
+                if i + 8usize > to { i = to - 8usize }
+                let x = u64_le(self.data, i)
+                let quote = x ^ 0x2222222222222222
+                let backslash = x ^ 0x5C5C5C5C5C5C5C5C
+                let zero = x ^ 0xC0C0C0C0C0C0C0C0
+                // No byte below 0x20, and none that is zero in the other three: see `is_same_in_java`. A zero is 0xC0 0x80 in Modified UTF-8.
+                if ((x & 0x6060606060606060) + LOW | x) & ((quote & LOW) + LOW | quote) & ((backslash & LOW) + LOW | backslash) & ((zero & LOW) + LOW | zero) & TOP != TOP { return done }
+                i += 8usize
+            }
+            w.data.push(u8.wrap((long + 2usize) >> 8))
+            w.data.push(u8.wrap(long + 2usize))
+            w.data.push(0x22)
+            w.data.extend(self.data[from..to])
+            w.data.push(0x22)
+            self.at = to
+        }
+        return n
+    }
+
     /// Copies the NBT tag that comes next to `w` as it is, with the name of its root if it is `named`. False if something is wrong with the tag,
     /// and then nothing is read. Nearly every component of a stack is one, so this is one call and `pass_tag`.
     pub fn copy_tag(mut self, w: mut Writer, named: bool) -> bool {
@@ -1997,6 +2037,29 @@ fn ids_are_mapped_until_one_that_needs_a_closer_look() {
     var r = Reader.new(from_hex("0001020103"))
     var w = Writer.new()
     assert(r.map_every_id(mut w, 5usize, down) == 4 and r.left() == 1usize and written(w) == "0000ac0200")
+}
+
+@test
+fn lines_are_quoted_up_to_one_with_something_to_escape() {
+    // Nothing, `a`, `12345678`, `Stone bricks`, three letters of two and three bytes, and one byte that isn't theirs.
+    let lines = "0000 0001 61 0008 3132333435363738 000c 53746f6e6520627269636b73 0008 c3a9e4b8ade69687".replace(" ", "")
+    var r = Reader.new(from_hex("{lines}07"))
+    var w = Writer.new()
+    assert(r.copy_quoted(mut w, 5usize) == 5 and r.left() == 1usize)
+    assert(written(w) == "0002 2222 0003 226122 000a 22313233343536373822 000e 2253746f6e6520627269636b7322 000a 22c3a9e4b8ade6968722".replace(" ", ""))
+    // A quote, a backslash, a new line and a zero, in a short text, at the start of a long one and at its end, and texts that are cut off.
+    for hex in ["22", "5c", "0a", "c080"] {
+        for text in ["{hex}", "{hex}6161616161616161616161", "6161616161616161616161{hex}"] {
+            var other = Reader.new(from_hex("000161000{text.len() / 2usize:x}{text}"))
+            w = Writer.new()
+            assert(other.copy_quoted(mut w, 2usize) == 1 and other.left() == 2usize + text.len() / 2usize and written(w) == "0003226122", text)
+        }
+    }
+    for hex in ["", "00", "000261"] {
+        var short = Reader.new(from_hex(hex))
+        w = Writer.new()
+        assert(short.copy_quoted(mut w, 1usize) == 0 and short.left() == hex.len() / 2usize)
+    }
 }
 
 @test
