@@ -73,6 +73,7 @@ place(bone) = place(on) + turn(on) * joint
 | Role | What it does |
 |---|---|
 | looks | x is the head's pitch and y how far the head is turned from the body |
+| turns | y the same, and x stays as it is: a hoglin's head is always low (`setupAnim` asks for `yRot` and not for `xRot`) |
 | leg, the other leg | x is `cos(steps * 0.6662) * speed * 1.4`, and the same with a minus |
 | arm, the other arm | the same without the 1.4, unless the mob does something else with them |
 
@@ -106,8 +107,16 @@ How fast the legs go is for every mob what `LivingEntity.updateWalkAnimation` sa
 A head's pitch and way are set first, and the walk is laid over them. `walks.pace` finds these numbers in the model's `setupAnim`, in what is given to its first `applyWalk`. Every part that the walk moves has to be a bone. One that
 only grows, as a nautilus does a little when it swims, stays as large as it is.
 
-Some move **by the clock**, also while they stand: a nautilus swims, the rods of a breeze go round (its `setupAnim` calls `apply` and not `applyWalk`), and the tentacles of a happy ghast dangle, for which there is no animation but a line of
-code (`walks.dangling`). What moves of them is told anew every three ticks.
+Some move **by the clock**, also while they stand: a nautilus swims, the rods of a breeze go round (its `setupAnim` calls `apply` and not `applyWalk`), and the tentacles of a happy ghast dangle. What moves of them is told anew every three ticks.
+
+**In waves.** Many mobs have no animation, but code that turns a part by a sine: the wings of a bee and a phantom, the legs of a strider, the tail of a fish. `waves` in `SHAPES` says that in numbers: how long a round is, how strong the
+mob's speed makes it (`gain`) and how strong it is at least (`rest`), whether steps (`legs`) or ticks (`clock`) bring it on, and for each part around which axis, how far, how often in a round, from where in it, and what is always there.
+`walks.waving` makes the same 16 points of it as of an animation. The numbers are those of the model's `setupAnim`, with y going down and z to the back.
+
+**Held another way.** Code may also hold a part another way than the class makes it: a bee in the air has its legs drawn up. `turned` says how, for a part that is no bone of its own.
+
+**Mobs only games before 1.19.4 lack**, such as a fox on 1.13.2 or a piglin on 1.15.2, are in the same lists, and `since` says from which version on a game has them. No pack for displays has them. Each part is an armor stand there, so a mob
+has as few as it can: a piglin's ears and a fox's tail hardly move, and are on the head and the body.
 
 **Looks.** A mob with several pictures or shapes has a *look* for each: the four stages of a copper golem's weathering, a bogged with and without mushrooms, an armadillo that is a ball. A baby has looks of its own, because Mojang
 gives it a shape of its own. What tells them apart is in the mob's data. `TYPES` in `mobs.js` names it (`says`), and `MOB_DATA` in `engine/gen/looks.calx` has its place there.
