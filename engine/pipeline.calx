@@ -2954,6 +2954,11 @@ impl Translator {
                 Effect.Remember(what) => out.remember = some(what.copy()),
                 Effect.AskAround(place) => out.around.push(place),
                 Effect.AskPack(url) => out.packs.push(url.copy()),
+                Effect.Joined(made) => {
+                    var settings = self.session.settings.value.copy()
+                    settings.joined.push(made.copy())
+                    self.configure(settings)
+                },
                 Effect.AwaitPack => {
                     out.awaits = true
                     if let h = mut self.held { h.wait(ANSWER_TICKS) }

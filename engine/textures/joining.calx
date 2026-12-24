@@ -100,6 +100,8 @@ pub interface Host {
     fn watch(mut self, on: bool)
     /// The pack made of the one at `url` and Refract's is served now, for the clients whose first protocol is `protocol`.
     fn joined(mut self, url: String, protocol: i32, theirs: Own)
+    /// Has the player of `connection` hear that the pack made of the one at `url` is served now, under `name` and with the SHA-1 `sum`.
+    fn tell(mut self, connection: u64, url: String, name: String, sum: String)
 }
 
 pub const FOLDER: str = "textures/joined"
@@ -149,6 +151,7 @@ const LISTED: u32 = 11
 const WRITTEN: u32 = 12
 const GONE: u32 = 13
 const JOBS: usize = 64
+const MOST_WAITING: usize = 1024
 
 /// How many looks in a row may find everything where it was before the answer is asked for again. Fetching and serving go
 /// through other hands and can take longer.
@@ -183,6 +186,8 @@ struct Job {
     over: String = String()
     /// Whether it is known that players need this copy.
     needed: bool = false
+    /// The connections of players who have the server's own alone and get this one once it is there.
+    waiting: List<u64> = List<u64>()
 }
 
 impl Job {
@@ -267,6 +272,8 @@ impl Now {
             w.u8(match job.stage { Stage.Waiting => 0, Stage.Making => 1, Stage.Served => 2, Stage.Failed => 3, Stage.Needless => 4 })
             w.string(job.over, MAX_STRING)
             w.bool(job.needed)
+            w.varint(i32.wrap(job.waiting.len()))
+            for connection in job.waiting { w.u64(connection) }
         }
         for n in [u64(self.waits), u64(self.size), self.looks, self.moved, self.row, self.lost, self.stands] { w.u64(n) }
         w.string(self.why, MAX_STRING)
@@ -287,6 +294,7 @@ impl Now {
             job.stage = match try r.u8() { 0 => Stage.Waiting, 1 => Stage.Making, 2 => Stage.Served, 3 => Stage.Failed, _ => Stage.Needless }
             job.over = try r.string(MAX_STRING)
             job.needed = try r.bool()
+            for _ in 0usize..(try r.count(MOST_WAITING)) { job.waiting.push(try r.u64()) }
             now.jobs.push(job)
         }
         now.waits = u32.wrap(try r.u64())
@@ -352,6 +360,33 @@ pub fn want<H: Host>(h: mut H, url: String, protocol: i32, theirs: Own, last_tim
     now.jobs.push(job)
     if now.waits == 0 { next(mut h, mut now) }
     h.remember(now.write())
+}
+
+/// The players on `protocol` with these connections have the one at `url` alone. They hear of the pack made of it as soon as that is served.
+pub fn tell_later<H: Host>(h: mut H, url: String, protocol: i32, connections: List<u64>) {
+    let pack = pack_for(protocol) else return
+    let first = pack.protocols[0].min(SEVERAL_PACKS)
+    let mark = mark_of(url)
+    var now = recalled(h)
+    // The last one, if there was another pack at that address before.
+    var at = now.jobs.len()
+    for (i, job) in now.jobs.enumerate() {
+        if job.protocol == first and mark_of(job.url) == mark { at = i }
+    }
+    if at == now.jobs.len() { return }
+    match now.jobs[at].stage {
+        Served => {
+            let job = now.jobs[at].copy()
+            for connection in connections { h.tell(connection, job.url, job.name(), job.sha1) }
+        },
+        Waiting | Making => {
+            for connection in connections {
+                if now.jobs[at].waiting.len() < MOST_WAITING and not now.jobs[at].waiting.contains(connection) { now.jobs[at].waiting.push(connection) }
+            }
+            h.remember(now.write())
+        },
+        _ => {},
+    }
 }
 
 // Begins with the first job that waits.
@@ -468,6 +503,7 @@ fn go_on<H: Host>(h: mut H, now: mut Now, step: u32, at: usize, piece: usize, an
             let about = (try part(mut now, job, answer, from, to)) else return
             if now.listing.is_readable(about) {
                 now.jobs[at].stage = Stage.Needless
+                now.jobs[at].waiting = []
                 next(mut h, mut now)
                 return
             }
@@ -616,6 +652,8 @@ fn served<H: Host>(h: mut H, now: mut Now, at: usize, answer: Answer) ! String {
     now.jobs[at].stage = Stage.Served
     now.jobs[at].sha1 = answer.sha1.copy()
     let its = now.jobs[at].copy()
+    now.jobs[at].waiting = []
+    for connection in its.waiting { h.tell(connection, its.url, its.name(), its.sha1) }
     let (what, size) = (whose(its.url), "{answer.size / 1000} KB")
     if its.is_copy() {
         h.say("Players on 1.20.3 to 1.21.8 get a copy of {what}, {size}, because their games can't read what it says of its format")
@@ -662,6 +700,7 @@ pub fn known_before(text: String) -> List<(String, List<i32>)> {
 fn failed<H: Host>(h: mut H, now: mut Now, at: usize, why: String) {
     now.jobs[at].stage = Stage.Failed
     now.jobs[at].sha1 = String()
+    now.jobs[at].waiting = []
     let what = whose(now.jobs[at].url)
     if now.jobs[at].needed {
         h.warn("Players on 1.20.3 to 1.21.8 see neither {what} nor the newer textures. Their games can't read what it says of its format, and there is no copy they can read: {why}")
@@ -753,6 +792,8 @@ pub struct Pretend {
     looks: bool = false
     /// The packs it said are served.
     pub done: List<(String, i32, Own)> = List<(String, i32, Own)>()
+    /// Who was told, and the name and the SHA-1 of what.
+    told: List<(u64, String, String)> = List<(u64, String, String)>()
     theirs: List<u8> = List<u8>()
     /// What the web server says to the first so many fetches instead: 0 for no answer at all.
     refuses: usize = 0
@@ -796,6 +837,10 @@ impl Host for Pretend {
     fn watch(mut self, on: bool) { self.looks = on }
     fn joined(mut self, url: String, protocol: i32, theirs: Own) {
         self.done.push((url.copy(), protocol, theirs.copy()))
+    }
+    fn tell(mut self, connection: u64, url: String, name: String, sum: String) {
+        assert(url == URL)
+        self.told.push((connection, name.copy(), sum.copy()))
     }
 }
 
@@ -860,6 +905,7 @@ impl Pretend {
             self.serves = before.serves
             self.looks = before.looks
             self.done = before.done
+            self.told = before.told
             self.now = []
             return
         }
@@ -868,7 +914,7 @@ impl Pretend {
     }
 
     fn stands(self) -> Pretend {
-        return Pretend { kept: self.kept.copy(), turns: self.turns.copy(), log: self.log.copy(), serves: self.serves.copy(), looks: self.looks, done: self.done.copy() }
+        return Pretend { kept: self.kept.copy(), turns: self.turns.copy(), log: self.log.copy(), serves: self.serves.copy(), looks: self.looks, done: self.done.copy(), told: self.told.copy() }
     }
 
     // One tick of the server. False if there's nothing left to do.
@@ -1028,6 +1074,39 @@ fn two_packs_are_kept_for_the_next_start() {
     assert(h.has(47, plugins) and h.fetches == fetches and not h.files.contains(String("textures/joined/0011-0.bin")))
     h.ours = first.ours.copy()
     assert(h.has(764))
+}
+
+@test
+fn who_has_the_servers_own_alone_hears_of_the_pack_of_both() {
+    var h = pretend(0)
+    h.comes(764, 10000000)
+    // One who comes as it is begun, one who asks twice, and one on a version nobody asked for.
+    let asked: List<(i32, List<u64>)> = [(764, [7]), (764, [7, 8]), (47, [9])]
+    for (protocol, connections) in asked { tell_later(mut h, String(URL), protocol, connections) }
+    assert(h.told.is_empty())
+    _ = h.runs()
+    assert(h.has(764) and h.log.len() == 1usize, "{h.log}")
+    let sum = hex(sha1(h.served(764, URL)))
+    assert(h.told.map(|t| t.0) == [7, 8])
+    // Whoever comes later hears it right away, and nobody a second time.
+    tell_later(mut h, String(URL), 764, [10])
+    assert(h.told.map(|t| t.0) == [7, 8, 10] and h.told.all(|t| t.1 == "764.{mark_of(URL)}" and t.2 == sum))
+    // One that can't be made is no news.
+    var no = pretend(0)
+    no.refuses = 1000
+    no.comes(764, 10000000)
+    tell_later(mut no, String(URL), 764, [7])
+    _ = no.runs()
+    tell_later(mut no, String(URL), 764, [8])
+    assert(no.told.is_empty() and no.log.len() == 1usize, "{no.log}")
+    // Nor is a copy nobody needs, while one that is needed is.
+    for (about, told) in [(OLD_ABOUT, 0usize), (NEW_ABOUT, 1)] {
+        var several = pretend_for([765], 0, about: about)
+        several.comes(772, 10000000)
+        tell_later(mut several, String(URL), 772, [7])
+        _ = several.runs()
+        assert(several.told.len() == told and (told == 0 or several.told[0].1.starts_with("765.")), "{several.log}")
+    }
 }
 
 @test

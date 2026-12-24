@@ -425,6 +425,11 @@ impl<S> Ctx<S> {
         return if s.value.flag("newer_sounds") { s.value.sounds.copy() } else { none }
     }
 
+    /// The host has `made` for this client by now: `joined_pack` finds it from the next packet on.
+    pub fn joined_since(mut self, made: Joined) {
+        self.effects.push(Effect.Joined(made.copy()))
+    }
+
     /// The pack made of the server's own at `url` with the SHA-1 `sha1` and Refract's for this client, if the host has it, or
     /// the client from before a restart (`kept_packs`). One that has the newer `sounds` too goes before one without, unless none of those is wanted.
     pub fn joined_pack(self, url: String, sha1: String, sounds: bool = true) -> Joined? {
