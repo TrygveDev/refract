@@ -33,8 +33,8 @@ const USAGE = `usage: node bin/chunk-times.js --slot <n> --builds <a,b,..> [opti
 /** Two places far from each other, whose land is there before anybody comes. */
 const PLACES = [{ x: 0, z: 0 }, { x: 5000, z: 5000 }]
 const EVERY = 100
-/** So long after the last chunk nothing more comes. */
-const QUIET = 2500
+/** So long after the last chunk nothing more comes. Refract waits three seconds for a game that says nothing (`PATIENCE` in `pace.calx`). */
+const QUIET = { 'at-once': 2500, late: 6000, first: 6000, never: 6000 }
 const LONGEST = 40000
 const LATE = 2000
 
@@ -75,7 +75,7 @@ function player ({ port, protocol, view, answers }) {
 }
 
 /** Waits until no more chunks come, and gives how many came since `from` and when the 25th, half of them and the last did. */
-async function land (seen, from, quiet = QUIET) {
+async function land (seen, from, quiet) {
   for (;;) {
     await sleep(50)
     if (seen.ended) throw new Error(`the player is gone: ${seen.ended}`)
@@ -86,7 +86,7 @@ async function land (seen, from, quiet = QUIET) {
   }
 }
 
-async function visit ({ server, port, line, protocol, view, answers, quiet }) {
+async function visit ({ server, port, line, protocol, view, answers, quiet = QUIET[answers] }) {
   const gate = await startGate({ port: port + 1, to: port, ...lineOf(line) })
   const { client, seen } = player({ port: gate.port, protocol, view, answers })
   const sent = []
@@ -116,7 +116,7 @@ run(async () => {
     view: { type: 'string', default: '10' }, rounds: { type: 'string', default: '2' }, answers: { type: 'string', default: 'at-once' }, calcite: { type: 'string' }, 'log-dir': { type: 'string' }, out: { type: 'string' }
   })
   need(values, ['builds'], USAGE)
-  if (!['at-once', 'late', 'first', 'never'].includes(values.answers)) throw new Error(`--answers is at-once, late, first or never, and not ${values.answers}`)
+  if (!(values.answers in QUIET)) throw new Error(`--answers is at-once, late, first or never, and not ${values.answers}`)
   const port = portsFor(taskFrom(values)).backend
   const dir = path.resolve(values['log-dir'] || path.join(cacheRoot(), 'chunk-times', String(Date.now())))
   const view = Number(values.view)
