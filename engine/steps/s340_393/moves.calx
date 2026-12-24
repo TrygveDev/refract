@@ -1,12 +1,13 @@
 /// What the client's player does by themselves, for what the newest game would have it do to them (`bubbles`, `falls`).
 module steps.s340_393.moves
 
+import session.{Seen}
 import state.{Bound, Dir, State}
-import step.{Ctx, Handler, Table}
+import step.{Ctx, Handler, Quick, Table}
 import steps.s340_393.bubbles.{Way}
 import steps.s340_393.falls.{FLOATS_FROM, LEVITATION, Level}
 import steps.s340_393.store.{Store}
-import wire.{Writer}
+import wire.{Reader, Writer}
 
 /// The fastest an `entity_velocity` can tell of, in blocks per tick, and its unit.
 const FASTEST: f64 = 3.9
@@ -99,13 +100,14 @@ impl Handler<Store> for Flies {
     }
 }
 
-/// `entity_velocity`: a speed the server gives the client's player goes on from what carries them.
+/// `entity_velocity`: a speed the server gives the client's player goes on from what carries them. Mobs get far more of them.
 struct Struck {}
-impl Handler<Store> for Struck {
-    fn run(ctx: mut Ctx<Store>) ! Error {
-        ctx.pass()
-        if try ctx.r.varint() != ctx.store.player { return }
-        ctx.store.lift.strikes(Way { x: f64(try ctx.r.i16()) / UNIT, y: f64(try ctx.r.i16()) / UNIT, z: f64(try ctx.r.i16()) / UNIT })
+impl Quick<Store> for Struck {
+    fn see(store: mut Store, r: mut Reader, w: mut Writer) -> Seen ! Error {
+        if try r.varint() == store.player {
+            store.lift.strikes(Way { x: f64(try r.i16()) / UNIT, y: f64(try r.i16()) / UNIT, z: f64(try r.i16()) / UNIT })
+        }
+        return Seen.Same
     }
 }
 
@@ -119,5 +121,5 @@ pub fn watch(t: mut Table<Store>) {
     t.custom<Answers>(down, play, sb, "transaction")
     t.custom<Flies>(down, play, sb, "abilities")
     t.custom<Flies>(down, play, Bound.Clientbound, "abilities")
-    t.custom<Struck>(down, play, Bound.Clientbound, "entity_velocity")
+    t.quick<Struck>(down, play, Bound.Clientbound, "entity_velocity")
 }
