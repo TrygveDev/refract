@@ -102,12 +102,13 @@ async function session ({ installed, version, kind, options = {}, scenarios, out
     const joined = new RegExp(`${name}.* joined the game`)
     // The last parts of the file the packs are made from are there two seconds after the player, who waits for the
     // pack until then. All of it at that point is too much for a machine that draws the game with its processor.
-    // `late`: each of them takes nine seconds, so the player is let in and looks around before the pack is there.
+    // `late`: each of them takes eight seconds, so the player is let in and looks around before the pack is there.
+    // Who asks sooner is told to come again: the plugin takes a fetch for lost after ten seconds, and its next ones are smaller.
     const late = pack?.comes === 'late'
     const early = late || pack?.comes === 'early'
     let comes
     const came = new Promise(resolve => { comes = resolve })
-    if (early) mojang = await slowMojang(port + 3, () => came.then(() => sleep(late ? 9000 : 2000)), { atOnce: 8 })
+    if (early) mojang = await slowMojang(port + 3, () => came.then(() => sleep(late ? 8000 : 2000)), { atOnce: 8, most: 8800 })
     server = await startServer({ port, dir, logFile: serverLog, properties: own?.properties, source: mojang?.source })
     if (early) server.waitFor(joined, 600000).then(comes, () => {})
     else if (pack) await server.waitFor(READY, 60000)
