@@ -167,7 +167,7 @@ The server hands them out itself, and fetches as much from Mojang once for each 
 
 - **Your own steps, and the blocks you dig, break and place yourself,** still sound like the block an older game shows. A game plays these by itself. When somebody else walks, builds or breaks a block, you hear the real sound.
 - **On [1.8](#newer-textures-on-18)** they come with the pack a player turns on there. The file for those who put it in themselves has none.
-- **On a server with [a pack of its own](#a-resource-pack-of-your-own)** players on 1.20.2 and older get them in one file with your pack. There is room for that in most versions if yours has up to 25 MB, and in none if it has 45 or more.
+- **On a server with [a pack of its own](#a-resource-pack-of-your-own)** or of another plugin players on 1.20.2 and older get them in one file with that pack. There is room for that in most versions if yours has up to 25 MB, and in none if it has 45 or more.
 - `newer_sounds = false` in [the settings](#settings) turns them off, for a server that pays for what it sends. The textures stay.
 
 Which sounds each version has, from its own game and from the pack: [every sound](../docs/SOUNDS.md).
@@ -197,6 +197,9 @@ Keep it as it is, with `resource-pack` in `calcite.properties`. It always wins.
 
 - **1.20.3 to 26.3** get yours and Refract's, and are asked once. A newer item or block keeps its stand-in where your pack changes a file it needs. To
   know that, Refract reads the list of files in your pack from its address, once while the server runs.
+  - If your pack says only `min_format` and `max_format`, as one made for 1.21.9 and newer does, 1.20.3 to 1.21.8 can't read it, and without Refract they show nothing of
+    it. Your server gives them a copy that says its format in the old way too, with the same limits as below. The first of these players still gets yours as it is, and sees the old
+    items and blocks.
 - **1.20.2 and older** hold one server pack, so your server makes one file out of yours and Refract's and offers that. Your players are asked once, about your pack, and
   your files are in it as they are. A newer item or block keeps its stand-in where your pack changes a file it needs. The first player of each version still gets yours alone,
   because that is when the file is made: it takes a few seconds, stays in `plugins/refract/files/textures/joined`, and is there from the start after a restart.
@@ -206,7 +209,7 @@ Keep it as it is, with `resource-pack` in `calcite.properties`. It always wins.
     A server you made with an older Refract keeps the 10 it has in `plugins/refract/config.toml` until you change it.
   - Only up to 1 MB if the web server your pack is on can't hand out parts of a file. Most can. The log says so if yours can't.
   - If anything goes wrong, those players get your pack alone, from its own address, and the log says why. The same goes for a larger pack.
-- **A pack from another plugin** is treated like yours, but 1.20.3 to 26.3 get stand-ins for everything then.
+- **A pack from another plugin** is treated like yours. If it can't be read, those players get stand-ins for everything.
 
 ## A Velocity proxy
 

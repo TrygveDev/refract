@@ -416,6 +416,23 @@ impl Recipe {
         return long(self.starts[BATCHES] + n * 8 + 4)
     }
 
+    /// All entries.
+    pub fn all(self) -> Picked {
+        var out = Picked {}
+        for _ in 0usize..(self.entries + 7) / 8 { out.bits.push(255) }
+        return out
+    }
+
+    /// The batch entry `e` is in.
+    pub fn batch_of(self, e: usize) -> usize {
+        var (low, high) = (0usize, self.batches)
+        while high - low > 1 {
+            let middle = (low + high) / 2
+            if self.first(middle) <= e { low = middle } else { high = middle }
+        }
+        return low
+    }
+
     // The first entry of batch `n`.
     fn first(self, n: usize) -> usize {
         return long(self.starts[BATCHES] + n * 8)
