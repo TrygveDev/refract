@@ -36,7 +36,7 @@ struct Placed {
 }
 
 /// How a bone moves by itself, by the name its part has: the head looks, and the legs and arms of all of the game's mobs swing alike
-/// (`QuadrupedModel` and `HumanoidModel` in the jar), those of one kind while those of the other come back.
+/// (`QuadrupedModel` and `HumanoidModel` in the jar), those of one kind while those of the other come back. A harness has goggles, which are up unless somebody rides.
 pub enum Role {
     Still
     Looks
@@ -44,9 +44,10 @@ pub enum Role {
     OtherLeg
     Arm
     OtherArm
+    Goggles
 }
 
-fn roles() -> [Role; 6] { return [Role.Still, Role.Looks, Role.Leg, Role.OtherLeg, Role.Arm, Role.OtherArm] }
+fn roles() -> [Role; 7] { return [Role.Still, Role.Looks, Role.Leg, Role.OtherLeg, Role.Arm, Role.OtherArm, Role.Goggles] }
 
 fn role_of(name: String) -> Role {
     return match name[..] {
@@ -55,6 +56,7 @@ fn role_of(name: String) -> Role {
         "left_leg" | "left_hind_leg" | "right_front_leg" => Role.OtherLeg,
         "left_arm" => Role.Arm,
         "right_arm" => Role.OtherArm,
+        "goggles" => Role.Goggles,
         _ => Role.Still,
     }
 }

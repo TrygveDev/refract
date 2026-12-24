@@ -1,7 +1,7 @@
 /// Mobs on armor stands (`puppets`), as a game shows them that moves a stand over three ticks and turns its head at once.
 module puppets_test
 
-import likeness_test.{Client, GOLEM, OLDER, id_of, joined, walking}
+import likeness_test.{ARMOR, Client, GOLEM, OLDER, SADDLE, id_of, joined, ridden_by, walking, wearing}
 import std.java.math.{cos, sin}
 import textures.bones.{SMALL_JOINT}
 import textures.walks.{Walk}
@@ -86,7 +86,10 @@ impl Game {
                     }
                 },
                 "entity_equipment" => {
-                    let thing = mut self.things.find(try r.varint()) else continue
+                    // What the mob itself wears is for its stand-in.
+                    let id = try r.varint()
+                    if id == GOLEM { continue }
+                    let thing = mut self.things.find(id) else continue
                     assert((try r.u8()) == 5)
                     thing.wears = r.rest()
                 },
@@ -310,6 +313,33 @@ fn one_that_is_hurt_is_red_for_half_a_second() ! Error {
         for i in 0usize..3 { assert(red[i] != plain[i]) }
         for _ in 0..10 { try g.takes(c.waits(1)) }
         assert(g.stands().map(|s| s.wears.copy()) == plain, "{client}")
+    }
+}
+
+@test
+fn a_mount_keeps_what_it_wears_when_it_is_hurt_and_ridden() ! Error {
+    for client in [107, 340, 404, 754, 761] {
+        var (c, g) = (joined(client, 8usize), Game.new())
+        try g.takes(c.spawns_a("nautilus", GOLEM, 0.0))
+        try g.takes(c.is_told(GOLEM, 0, "", 0))
+        try g.takes(c.gets("entity_equipment", wearing(GOLEM, ARMOR, SADDLE)))
+        for _ in 0..4 {
+            g.ticks()
+            try g.takes(c.waits(1))
+        }
+        // Three parts of its own, its armor and its saddle.
+        let plain = g.stands().map(|s| s.wears.copy())
+        assert(plain.len() == 5 and plain.all(|w| not w.is_empty()), "{client}")
+        var hurt = Writer.new()
+        for n in [GOLEM, 1, 0, 0] { hurt.varint(n) }
+        hurt.bool(false)
+        try g.takes(c.gets("damage_event", hurt))
+        let red = g.stands().map(|s| s.wears.copy())
+        for i in 0usize..5 { assert((red[i] != plain[i]) == (i < 3), "{client} {i}") }
+        // Somebody else gets on: nothing that only a display understands goes to a stand.
+        assert(c.gets("set_passengers", ridden_by(GOLEM, [9])).all(|p| p.0 != "entity_metadata"), "{client}")
+        try g.takes(c.gets("entity_equipment", wearing(GOLEM, 0, SADDLE)))
+        assert(g.stands().len() == 4, "{client}")
     }
 }
 
