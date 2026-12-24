@@ -1783,7 +1783,7 @@ impl Translator {
             if trident.watched().contains(id) { out.extend(trident.throws(mut self.thrower, id, body)) }
         }
         if let v = routes.value.voices {
-            if v.watched().contains(id) { out.extend(v.hears(mut self.voiced, self.followed, id, body, mut self.chance)) }
+            if v.watched().contains(id) { out.extend(v.hears(mut self.voiced, self.followed, id, body, mut self.chance, newer: self.newer)) }
         }
         return out
     }
@@ -1793,7 +1793,7 @@ impl Translator {
         if not self.voiced.ticks() or self.held != none or self.server_state(Bound.Clientbound) != State.Play { return }
         let routes = self.routes.copy()
         let v = routes.value.voices else return
-        for p in v.sounds(mut self.voiced, self.followed, self.digger.now, mut self.chance) {
+        for p in v.sounds(mut self.voiced, self.followed, self.digger.now, mut self.chance, newer: self.newer) {
             self.hops_left = MAX_HOPS
             self.enter(Bound.Clientbound, p.id, p.body.copy(), mut out)
         }

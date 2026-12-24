@@ -3,7 +3,8 @@
 /// For some the server says a number (`entity_event`): the fangs an evoker calls snap, a totem saves somebody, a sniffer digs, an armadillo
 /// peeks out. For others the game goes by its own clock: a warden's heart beats, the faster the angrier it is, a phantom flaps, a breeze whirls
 /// and mutters, a sniffer searches the ground, a copper golem turns its head. A game that is older than the mob shows another one in its
-/// place, which does none of that. So here the client gets the sound of it where the mob is, as loud and as high as the game has it.
+/// place, which does none of that. So here the client gets the sound of it where the mob is, as loud and as high as the game has it. Only a client
+/// that has the recordings, from Refract's pack or among its files: a stand-in would be heard over and over.
 ///
 /// The mobs this is about are followed from their spawn on (`whereabouts.Followed`). So are those a server's own sounds go with
 /// (`GOES_WITH`): up to 1.19.2 a game can follow a mob with a sound only by the sound's number, and what only a name plays, as in
@@ -21,6 +22,8 @@ import mappings.mobs.{MOBS, NEWEST}
 import steps.s777_778.items.{Items}
 import steps.s777_778.maps.{Maps}
 import steps.s777_778.values.{next, value}
+import textures.sounds.{Newer}
+import types.sound.{has_recordings}
 import whereabouts.{Followed, place}
 import wire.{Reader, Writer}
 import world_events.{Chance, sound_body, sound_from}
@@ -94,6 +97,9 @@ const DOES: u8 = 17
 /// The state of a sniffer that searches, and how angry a warden is that attacks.
 const SEARCHES: i32 = 4
 const ANGRY: i32 = 80
+
+/// A sound of the newest game's by its number, whose it is, and how loud and how high.
+type Sound = (i32, i32, f32, f32)
 
 /// What a (client, server) pair needs. Made once and shared by its connections.
 pub struct Voices {
@@ -175,16 +181,19 @@ impl Voices {
     pub fn own_place(self) -> bool { return self.client < NAMES_FROM }
 
     /// Looks at the server's packet `id`, one of `watched`. Returns what the client hears with it. A packet that can't be read is reported by
-    /// the step that reads it.
-    pub fn hears(self, h: mut Heard, near: Followed, id: i32, body: List<u8>, chance: mut Chance) -> List<Sent> {
+    /// the step that reads it. `newer` are the sounds the client has from Refract's pack.
+    pub fn hears(self, h: mut Heard, near: Followed, id: i32, body: List<u8>, chance: mut Chance, newer: Newer? = none) -> List<Sent> {
         var r = Reader.new(body.copy())
-        return match self.look(mut h, near, id, mut r, mut chance) {
-            ok(sound) => if let it = sound { [it] } else { [] },
-            err(_) => [],
+        let made = match self.look(mut h, id, mut r, mut chance) {
+            ok(sound) => sound,
+            err(_) => none,
         }
+        let (mob, sound) = made else return []
+        return self.played(near, mob, sound, mut chance, newer)
     }
 
-    fn look(self, h: mut Heard, near: Followed, id: i32, r: mut Reader, chance: mut Chance) -> Sent? ! Error {
+    // The mob that is heard with a packet, and its sound.
+    fn look(self, h: mut Heard, id: i32, r: mut Reader, chance: mut Chance) -> (i32, Sound)? ! Error {
         if id == self.login or id == self.respawn {
             h.clear()
         } else if id == self.spawn {
@@ -208,16 +217,13 @@ impl Voices {
         } else {
             let mob = try r.i32()
             let event = try r.u8()
-            if event == SAVED and self.client < SAVED_FROM { return some(self.played(near, mob, TOTEM_USE, PLAYERS, 1.0, 1.0, mut chance)) }
+            if event == SAVED and self.client < SAVED_FROM { return some((mob, (TOTEM_USE, PLAYERS, 1.0f32, 1.0f32))) }
             let at = h.voices.position(|v| v.mob == mob) else return none
             if h.voices[at].silent { return none }
             let kind = SPEAKS[h.voices[at].kind].0
-            if kind == FANGS and event == SNAPS {
-                let pitch = chance.around(0.85, 0.2, false)
-                return some(self.played(near, mob, FANGS_ATTACK, NEUTRAL, 1.0, pitch, mut chance))
-            }
-            if kind == ARMADILLO and event == PEEKS { return some(self.played(near, mob, PEEK, NEUTRAL, 1.0, 1.0, mut chance)) }
-            if kind == SNIFFER and event == DIGS { return some(self.played(near, mob, DIGGING, NEUTRAL, 1.0, 1.0, mut chance)) }
+            if kind == FANGS and event == SNAPS { return some((mob, (FANGS_ATTACK, NEUTRAL, 1.0, chance.around(0.85, 0.2, false)))) }
+            if kind == ARMADILLO and event == PEEKS { return some((mob, (PEEK, NEUTRAL, 1.0, 1.0))) }
+            if kind == SNIFFER and event == DIGS { return some((mob, (DIGGING, NEUTRAL, 1.0, 1.0))) }
         }
         return none
     }
@@ -247,28 +253,25 @@ impl Voices {
     }
 
     /// What the client hears by the clock, which is at `now`.
-    pub fn sounds(self, h: mut Heard, near: Followed, now: i64, chance: mut Chance) -> List<Sent> {
+    pub fn sounds(self, h: mut Heard, near: Followed, now: i64, chance: mut Chance, newer: Newer? = none) -> List<Sent> {
         var out = List<Sent>()
         if now == h.looked { return out }
         h.looked = now
         for i in 0usize..h.voices.len() {
             let mob = h.voices[i].mob
-            // One the player has far behind them: the server says when it is gone.
-            if near.at(mob) == none { continue }
-            for sound in due(mut h.voices[i], near, now, mut chance) {
-                let (number, source, volume, pitch) = sound
-                out.push(self.played(near, mob, number, source, volume, pitch, mut chance))
-            }
+            for sound in due(mut h.voices[i], near, now, mut chance) { out.extend(self.played(near, mob, sound, mut chance, newer)) }
         }
         return out
     }
 
-    // A sound where `mob` is, or one that goes with it if nobody knows where.
-    fn played(self, near: Followed, mob: i32, sound: i32, source: i32, volume: f32, pitch: f32, chance: mut Chance) -> Sent {
-        let at = near.at(mob) else return Sent { id: self.sound_of, body: sound_from(mob, sound, source, volume, pitch, chance.next()) }
+    // A sound where `mob` is, or one that goes with it if nobody knows where. Nothing if the client hasn't got it.
+    fn played(self, near: Followed, mob: i32, sound: Sound, chance: mut Chance, newer: Newer?) -> List<Sent> {
+        let (number, source, volume, pitch) = sound
+        if not has_recordings(self.client, number, newer: newer) { return [] }
+        let at = near.at(mob) else return [Sent { id: self.sound_of, body: sound_from(mob, number, source, volume, pitch, chance.next()) }]
         var name = Writer.new()
-        name.varint(sound + 1)
-        return Sent { id: self.sound, body: sound_body(name.into_bytes(), source, at, volume, pitch, chance.next()) }
+        name.varint(number + 1)
+        return [Sent { id: self.sound, body: sound_body(name.into_bytes(), source, at, volume, pitch, chance.next()) }]
     }
 }
 
@@ -277,8 +280,8 @@ fn between(least: i64, most: i64, chance: mut Chance) -> i64 {
     return least + i64(chance.next()) % (most - least + 1)
 }
 
-// The sounds of a voice whose time has come, with their source, loudness and height, and the time of its next ones.
-fn due(v: mut Voice, near: Followed, now: i64, chance: mut Chance) -> List<(i32, i32, f32, f32)> {
+// The sounds of a voice whose time has come, which also gets the time of its next ones.
+fn due(v: mut Voice, near: Followed, now: i64, chance: mut Chance) -> List<Sound> {
     let kind = SPEAKS[v.kind].0
     // How long until the next one, or 0 if it says nothing.
     let pause = if kind == WARDEN {
@@ -298,7 +301,7 @@ fn due(v: mut Voice, near: Followed, now: i64, chance: mut Chance) -> List<(i32,
     if pause == 0 { return [] }
     let first = v.next == 0
     if first or (kind == WARDEN and v.next > now + pause) { v.next = now + pause }
-    var out = List<(i32, i32, f32, f32)>()
+    var out = List<Sound>()
     if kind == BREEZE {
         // It mutters every 80 ticks at the soonest, and each one after that is likelier.
         if v.other == 0 { v.other = now + between(80, 160, mut chance) }
@@ -324,4 +327,35 @@ fn due(v: mut Voice, near: Followed, now: i64, chance: mut Chance) -> List<(i32,
         out.push((WHIRL, HOSTILE, chance.around(0.8, 0.2, false), chance.around(0.7, 0.4, false)))
     }
     return out
+}
+
+// The ticks at which a mob in such a state is heard, and what, in so many from tick 100 on.
+fn heard(kind: str, state: i32, weather: i32, ticks: i64) -> List<(i64, i32)> {
+    var chance = Chance {}
+    var v = Voice { mob: 1, kind: SPEAKS.to_list().position(|s| s.0 == kind)!, state: state, weather: weather }
+    var out: List<(i64, i32)> = []
+    for now in 100i64..100 + ticks {
+        for s in due(mut v, Followed.new(), now, mut chance) { out.push((now, s.0)) }
+    }
+    return out
+}
+
+@test
+fn each_is_heard_by_its_own_clock() {
+    for (anger, pause) in [(0, 40i64), (40, 25), (80, 10), (150, 10)] {
+        let beats = heard(WARDEN, anger, 0, 201)
+        assert(beats.len() == usize.wrap(200 / pause), "{anger}: {beats.len()}")
+        for i in 0usize..beats.len() { assert(beats[i].0 == 100 + pause * i64.wrap(i + 1) and beats[i].1 == HEARTBEAT, "{anger}: {beats[i].0}") }
+    }
+    let flaps = heard(PHANTOM, 0, 0, 4833).len()
+    assert(flaps >= 98usize and flaps <= 101usize, "{flaps}")
+    assert(heard(SNIFFER, SEARCHES, 0, 101).len() == 5usize and heard(SNIFFER, 0, 0, 101).is_empty())
+    assert(heard(GOLEM, 1, 0, 500).is_empty() and heard(FANGS, 0, 0, 500).is_empty())
+    for (weather, sound) in [(0, SPIN), (1, SPIN), (2, SPIN_WEATHERED), (3, SPIN_OXIDIZED)] {
+        let turns = heard(GOLEM, 0, weather, 2300)
+        assert(turns.len() >= 9usize and turns.len() <= 10usize and turns.all(|t| t.1 == sound), "{weather}: {turns.len()}")
+    }
+    let all = heard(BREEZE, 0, 0, 4000)
+    let (whirls, mutters) = (all.filter(|s| s.1 == WHIRL).len(), all.filter(|s| s.1 == IDLE_AIR).len())
+    assert(whirls > 70usize and whirls < 130usize and mutters >= 24usize and mutters <= 50usize, "{whirls} and {mutters} of {all.len()}")
 }

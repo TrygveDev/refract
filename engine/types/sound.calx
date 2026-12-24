@@ -99,6 +99,15 @@ fn among_files(client: i32, wanted: i32, name: String) -> str? {
     return none
 }
 
+/// Whether a client has the recordings of the newest server's sound number `id` although nothing in its list stands for them: with Refract's pack, whose
+/// sounds are `newer`, or among its files.
+pub fn has_recordings(client: i32, id: i32, newer: Newer? = none) -> bool {
+    if let has = newer {
+        if has.by_number(id) != none { return true }
+    }
+    return among_files(client, id, String()) != none
+}
+
 fn in_step(name: String, first: usize, last: usize) -> str? {
     var low = first
     var high = last
@@ -163,8 +172,7 @@ impl Names {
         let v = try r.varint()
         if v > 0 {
             if self.server != NEWEST { return none }
-            let brought = if let has = newer { has.by_number(v - 1) != none } else { false }
-            if not brought and among_files(self.client, v - 1, String()) == none { return none }
+            if not has_recordings(self.client, v - 1, newer: newer) { return none }
         }
         var w = Writer.new()
         w.varint(v)
