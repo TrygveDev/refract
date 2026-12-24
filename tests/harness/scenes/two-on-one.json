@@ -34,7 +34,7 @@
     { "shot": "alone in the boat" },
     { "command": "ride @e[tag=guest,limit=1] mount @e[tag=ours,limit=1]" },
     { "wait": 1200 },
-    { "expect": "entity {player} on passengers" },
+    { "expect": "entity {player} as @e[tag=guest] on vehicle if entity @s[tag=ours]" },
     { "shot": "with a villager behind" },
     { "key": "F5" },
     { "wait": 300 },
