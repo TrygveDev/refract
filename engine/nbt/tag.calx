@@ -27,7 +27,7 @@ module nbt.tag
 
 import std.nbt.{Tag}
 import std.zlib
-import wire.{ARRAY_BYTE_WORK, NAMED_WORK, Reader, SKIP_WORK, WireError, Writer, from_hex, to_hex}
+import wire.{ARRAY_BYTE_WORK, NAMED_WORK, READ_WORK, Reader, SKIP_WORK, WireError, Writer, from_hex, to_hex}
 
 /// How the root tag is laid out.
 pub enum Form {
@@ -72,11 +72,6 @@ const LONG_ARRAY: u8 = 12
 
 // What one tag costs before its payload.
 const TAG_COST: i64 = 8
-
-// The packet's work (`Reader.work`) for a tag that is built, written again and dropped, and for
-// one that is passed over. A step that passes over an item's data has often read it as well, to
-// look for a mark, so its texts and arrays count here. Measured in a server.
-const READ_WORK: i64 = 75
 
 struct Meter {
     left: i64
@@ -126,6 +121,8 @@ pub fn read_within(r: mut Reader, form: Form, budget: i64) -> Tag? ! WireError {
         try r.skip(name)
     }
     var meter = Meter { left: budget }
+    try meter.charge(TAG_COST)
+    try r.work(READ_WORK)
     return some(try read_payload(mut r, kind, 0, mut meter))
 }
 
@@ -143,9 +140,8 @@ fn read_length(r: mut Reader, unit: usize) -> usize ! WireError {
     return len
 }
 
+// Who calls it has counted the tag itself, in the meter and as work of the packet.
 fn read_payload(r: mut Reader, kind: u8, depth: i32, meter: mut Meter) -> Tag ! WireError {
-    try meter.charge(TAG_COST)
-    try r.work(READ_WORK)
     match kind {
         BYTE => return Tag.Byte(try r.i8()),
         SHORT => return Tag.Short(try r.i16()),
@@ -187,6 +183,8 @@ fn read_payload(r: mut Reader, kind: u8, depth: i32, meter: mut Meter) -> Tag ! 
             if count > r.left() {
                 fail bad("NBT list of {n} tags, but only {r.left()} bytes left")
             }
+            try meter.charge(TAG_COST * i64.wrap(count))
+            try r.work(READ_WORK * i64.wrap(count))
             for _ in 0usize..count {
                 items.push(try read_payload(mut r, elem, depth + 1, mut meter))
             }
@@ -196,14 +194,12 @@ fn read_payload(r: mut Reader, kind: u8, depth: i32, meter: mut Meter) -> Tag ! 
             try check_depth(depth)
             var m = LinkedMap<String, Tag>()
             loop {
-                let k = try r.u8()
+                let (k, name) = try r.field()
                 if k == END {
                     break
                 }
-                try check_kind(k)
-                let name = try r.java_string()
-                try r.work(NAMED_WORK + i64.wrap(name.len()))
-                try meter.charge(i64.wrap(name.len()))
+                meter.left -= TAG_COST + i64.wrap(name.len())
+                if meter.left < 0 { try meter.charge(0) }
                 m.insert(name, try read_payload(mut r, k, depth + 1, mut meter))
             }
             return Tag.Compound(m)
@@ -253,6 +249,8 @@ pub fn skip(r: mut Reader, form: Form) ! WireError {
 /// form `from` to form `to` on the way. A root name is kept when both forms have one, dropped
 /// when only `from` has one and written empty when only `to` has one. "No tag" stays "no tag".
 pub fn copy(r: mut Reader, w: mut Writer, from: Form, to: Form) ! WireError {
+    if from == to and r.copy_tag(mut w, from == Form.Named) { return }
+    // The form changes, or something is wrong with the tag: this says what.
     let kind = try r.u8()
     if kind == END {
         w.u8(END)
@@ -396,8 +394,7 @@ pub fn write(w: mut Writer, form: Form, tag: Tag?) {
 
 /// Write one named field of a compound, without the surrounding compound.
 pub fn write_field(w: mut Writer, key: String, value: Tag) {
-    w.u8(value.id())
-    w.java_string(key)
+    w.field(value.id(), key)
     write_payload(mut w, value)
 }
 
@@ -436,7 +433,8 @@ fn write_payload(w: mut Writer, tag: Tag) {
         },
         Tag.Compound(m) => {
             for (k, v) in m {
-                write_field(mut w, k, v)
+                w.field(v.id(), k)
+                write_payload(mut w, v)
             }
             w.u8(END)
         },
