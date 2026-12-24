@@ -53,7 +53,7 @@
     {"command": "effect clear {player} night_vision"},
     {"command": "gamemode creative {player}"},
     {"wait": 600},
-    {"command": "summon warden -4 -60 11 {Silent:1b,PersistenceRequired:1b,Rotation:[270f,0f]}"},
+    {"command": "summon warden -4 -60 11 {Brain:{memories:{\"minecraft:dig_cooldown\":{value:{},ttl:1200L}}},Silent:1b,PersistenceRequired:1b,Rotation:[270f,0f]}"},
     {"command": "summon iron_golem 4 -60 11 {Silent:1b,PersistenceRequired:1b,Rotation:[90f,0f]}"},
     {"wait": 400},
     {"shot": "a warden and a golem"},
