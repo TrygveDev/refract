@@ -73,39 +73,41 @@ function newDrawer (jar, loose) {
   }
 }
 
-const pictures = new WeakMap()
-/** What `alpha` gives for the picture `name`, or null if `jar` has none of that name. */
-export function alphaOf (jar, name) {
-  if (!pictures.has(jar)) pictures.set(jar, new Map())
-  const seen = pictures.get(jar)
-  if (!seen.has(name)) seen.set(name, jar.has(`textures/${name}.png`) ? alpha(jar.read(`textures/${name}.png`)) : null)
-  return seen.get(name)
+const kept = read => {
+  const pictures = new WeakMap()
+  return (jar, name) => {
+    if (!pictures.has(jar)) pictures.set(jar, new Map())
+    const seen = pictures.get(jar)
+    if (!seen.has(name)) seen.set(name, jar.has(`textures/${name}.png`) ? read(jar.read(`textures/${name}.png`)) : null)
+    return seen.get(name)
+  }
 }
+/** What `alpha` gives for the picture `name`, or null if `jar` has none of that name. */
+export const alphaOf = kept(alpha)
+/** What `color` gives for the picture `name`, or null if `jar` has none of that name. */
+export const colorOf = kept(color)
 
-/**
- * How much of a picture shows, dot by dot, 0 to 255: { width, height, at }. It reads the pictures Mojang
- * makes: up to 8 bits a channel, not interlaced.
- */
-export function alpha (png) {
+// A picture as Mojang makes them: up to 8 bits a channel, not interlaced. `dots` calls `each(x, y, values)` for every dot, with what the file has for each of its channels.
+function opened (png) {
   const [width, height, depth, kind] = [png.readUInt32BE(16), png.readUInt32BE(20), png[24], png[25]]
-  let trns = null
+  let [trns, palette] = [null, null]
   const data = []
   for (let at = 8; at < png.length;) {
     const [length, type] = [png.readUInt32BE(at), png.toString('latin1', at + 4, at + 8)]
     const body = png.subarray(at + 8, at + 8 + length)
     if (type === 'tRNS') trns = body
+    if (type === 'PLTE') palette = body
     if (type === 'IDAT') data.push(body)
     at += length + 12
   }
-  const out = Buffer.alloc(width * height, 255)
-  if (kind < 4 && !trns) return { width, height, at: out }
   const channels = [1, 0, 3, 1, 2, 0, 4][kind]
+  return { width, height, depth, kind, trns, palette, channels, dots: each => unpacked(each, { width, height, depth, channels, bytes: inflateSync(Buffer.concat(data)) }) }
+}
+
+function unpacked (each, { width, height, depth, channels, bytes }) {
   const row = Math.ceil(width * channels * depth / 8)
   const step = Math.max(1, channels * depth >> 3)
-  const bytes = inflateSync(Buffer.concat(data))
   const small = (line, x) => line[x * depth >> 3] >> (8 - depth - (x * depth & 7)) & ((1 << depth) - 1)
-  // One color or gray that counts as nothing.
-  const none = kind < 3 && Array.from({ length: channels }, (_, i) => trns.readUInt16BE(i * 2))
   let last = Buffer.alloc(row)
   for (let y = 0; y < height; y++) {
     const from = y * (row + 1)
@@ -116,14 +118,37 @@ export function alpha (png) {
       const [pa, pb, pc] = [Math.abs(p - a), Math.abs(p - b), Math.abs(p - c)]
       line[i] += [0, a, b, (a + b) >> 1, pa <= pb && pa <= pc ? a : pb <= pc ? b : c][bytes[from]]
     }
-    for (let x = 0; x < width; x++) {
-      if (kind >= 4) out[y * width + x] = line[x * channels + channels - 1]
-      else if (kind === 3) out[y * width + x] = trns[small(line, x)] ?? 255
-      else if (none.every((n, i) => n === (channels === 3 ? line[x * 3 + i] : small(line, x)))) out[y * width + x] = 0
-    }
+    for (let x = 0; x < width; x++) each(x, y, channels > 1 ? line.subarray(x * channels, (x + 1) * channels) : [small(line, x)])
     last = line
   }
+}
+
+/** How much of a picture shows, dot by dot, 0 to 255: { width, height, at }. */
+export function alpha (png) {
+  const { width, height, kind, trns, channels, dots } = opened(png)
+  const out = Buffer.alloc(width * height, 255)
+  if (kind < 4 && !trns) return { width, height, at: out }
+  // One color or gray that counts as nothing.
+  const none = kind < 3 && Array.from({ length: channels }, (_, i) => trns.readUInt16BE(i * 2))
+  dots((x, y, own) => {
+    if (kind >= 4) out[y * width + x] = own[channels - 1]
+    else if (kind === 3) out[y * width + x] = trns[own[0]] ?? 255
+    else if (none.every((n, i) => n === own[i])) out[y * width + x] = 0
+  })
   return { width, height, at: out }
+}
+
+/** The color of a picture on the whole, or of the first one of those that move: [red, green, blue], 0 to 255. */
+export function color (png) {
+  const { width, depth, kind, palette, dots } = opened(png)
+  const sum = [0, 0, 0]
+  let many = 0
+  dots((x, y, own) => {
+    if (y >= width) return
+    many++
+    for (const i of [0, 1, 2]) sum[i] += kind === 3 ? palette[own[0] * 3 + i] : kind & 2 ? own[i] : own[0] * 255 / ((1 << depth) - 1)
+  })
+  return sum.map(n => n / many)
 }
 
 export const UV = { down: e => [e.from[0], 16 - e.to[2], e.to[0], 16 - e.from[2]], up: e => [e.from[0], e.from[2], e.to[0], e.to[2]], north: e => [16 - e.to[0], 16 - e.to[1], 16 - e.from[0], 16 - e.from[1]], south: e => [e.from[0], 16 - e.to[1], e.to[0], 16 - e.from[1]], west: e => [e.from[2], 16 - e.to[1], e.to[2], 16 - e.from[1]], east: e => [16 - e.to[2], 16 - e.to[1], 16 - e.from[2], 16 - e.from[1]] }

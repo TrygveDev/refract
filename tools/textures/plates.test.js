@@ -2,7 +2,9 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import fs from 'node:fs'
-import { CUBES, LOWS, amiss, choose, fileOf, headOf, quadsOf, standFor, uncovered } from './plates.js'
+import { deflateSync } from 'node:zlib'
+import { alpha, color } from './states.js'
+import { CUBES, LOWS, amiss, cheapest, choose, fileOf, headOf, quadsOf, standFor, uncovered } from './plates.js'
 
 const turns = side => side < 2 ? [0, 1, 2, 3] : [0, 1]
 
@@ -82,4 +84,28 @@ test('a picture that is only on the ground is carried by an item that is low, an
   assert.deepEqual(carries.map(c => [c.picture, c.low]), [['end', false], ['side', false]])
   assert.deepEqual(choose([block('pillar', 'side', 'end')], carriers(2), carriers(1)).carries.map(c => [c.picture, c.low]), [['side', false], ['end', true]])
   assert.equal(choose([block('pillar', 'side', 'end')], carriers(2), carriers(0)).blocks.length, 0)
+})
+
+test('each picture goes to an item so that all of them together look most like theirs', () => {
+  assert.deepEqual(cheapest([[4, 1, 3], [2, 0, 5], [3, 2, 2]]), [1, 0, 2])
+  // The one that is best for both goes to the one that would lose more without it, and what is over gets nothing.
+  assert.deepEqual(cheapest([[1, 2, 9], [1, 5, 9]]), [1, 0])
+  assert.deepEqual(cheapest([]), [])
+})
+
+test('a picture\'s color is that of its first one, however the file keeps it', () => {
+  const png = (kind, depth, height, rows, more = []) => {
+    const chunk = (type, body) => { const size = Buffer.alloc(4); size.writeUInt32BE(body.length); return Buffer.concat([size, Buffer.from(type), body, Buffer.alloc(4)]) }
+    const head = Buffer.alloc(13)
+    head.writeUInt32BE(2, 0); head.writeUInt32BE(height, 4); head.set([depth, kind], 8)
+    return Buffer.concat([Buffer.alloc(8), chunk('IHDR', head), ...more.map(([type, body]) => chunk(type, Buffer.from(body))), chunk('IDAT', deflateSync(Buffer.from(rows.flatMap(r => [0, ...r]))))])
+  }
+  assert.deepEqual(color(png(2, 8, 2, [[10, 20, 30, 30, 20, 10], [10, 20, 30, 30, 20, 10]])), [20, 20, 20])
+  // The two below are the next picture of one that moves.
+  assert.deepEqual(color(png(6, 8, 4, [[8, 0, 0, 255, 0, 8, 0, 255], [0, 0, 0, 255, 0, 0, 4, 255], [200, 0, 0, 255, 200, 0, 0, 255], [200, 0, 0, 255, 200, 0, 0, 255]])), [2, 2, 1])
+  assert.deepEqual(color(png(3, 1, 2, [[0b01000000], [0b11000000]], [['PLTE', [0, 0, 0, 100, 200, 40]]])), [75, 150, 30])
+  assert.deepEqual(color(png(0, 1, 2, [[0b01000000], [0b11000000]])), [191.25, 191.25, 191.25])
+  // What shows of the one with colors by number and of the gray one, where one of them counts as nothing.
+  assert.deepEqual([...alpha(png(3, 1, 2, [[0b01000000], [0b11000000]], [['PLTE', [0, 0, 0, 100, 200, 40]], ['tRNS', [7]]])).at], [7, 255, 255, 255])
+  assert.deepEqual([...alpha(png(0, 1, 2, [[0b01000000], [0b11000000]], [['tRNS', [0, 1]]])).at], [255, 0, 0, 0])
 })

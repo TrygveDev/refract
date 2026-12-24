@@ -9,14 +9,14 @@
 // **Light.** 1.8 lights what is worn by which way its faces look, and evens that out only along the way it was pressed. A cube has a face for each way. What is
 // not as high as a block can carry a picture on its lower side alone, and that is lit like a floor or a ceiling wherever it is.
 import { itemId } from './data.js'
-import { UV, PLACES, alphaOf } from './states.js'
+import { UV, PLACES, alphaOf, colorOf } from './states.js'
 import { bare, lastOf, resolve, text } from './files.js'
 import { BLOCK, lids, onEdge, quarter, seen } from './coats.js'
 
 const SIDES = ['down', 'up', 'north', 'south', 'west', 'east']
 
 /**
- * The items that carry a picture, by their names in 26.4, in the order they are given one, each under the one that is worn in its place. Those above them carry none, as they are what
+ * The items that carry a picture, by their names in 26.4, each under the one that is worn in its place (which one carries what: `alike`). Those above them carry none, as they are what
  * is worn most: a team's wool, a pumpkin, which snow golems have on too, and what shops and minigames put on show.
  */
 const HATS = {
@@ -79,6 +79,7 @@ const SHAPES = {
   slab: { side: 'down', high: 16, behind: [[8, 0, 16]] },
   carpet: { side: 'down', high: 16, behind: [[1, 0, 16]] }
 }
+const BACK = { north: 'south', down: 'up' }
 const shapeOf = name => SHAPES[name] ? name : /_(stairs|slab|carpet)$/.exec(name)?.[1] ?? 'cube'
 
 // **Which of them one sees.** Pressed flat, all of the item lies at one depth but for a hair, and what is drawn last is seen where nothing is nearer. But a game works a depth out from the corners of
@@ -86,16 +87,16 @@ const shapeOf = name => SHAPES[name] ? name : /_(stairs|slab|carpet)$/.exec(name
 // So each side of the item that looks to the front or the back has a picture with its very corners, which is never farther than that side. The picture for a back is lit as one, which
 // is the same for a wall, but not for a floor. So that it is seldom seen there, the front has the picture `COPIES` times more, each a little smaller than the one before, by so much of a sixteenth of a
 // block on each side in turn: one of so many is nearly always nearest. How often something else than the picture was seen, worked out for floors and walls 2 to 16 blocks away: 1 to 2 % of it with
-// the smaller ones alone, as it was in Mojang's 1.8.9 too, and less than 0.1 % like this (docs/dev/LEGACY_TEXTURES.md).
+// the smaller ones alone, as it was in Mojang's 1.8.9 too, and mostly less than 0.05 % like this (docs/dev/LEGACY_TEXTURES.md).
 const COPIES = 16
 const LESS = 0.05
 const SHRINKS = [[1, 0.3, 0.6, 0.1], [0.1, 1, 0.3, 0.6], [0.6, 0.1, 1, 0.3], [0.3, 0.6, 0.1, 1]]
-// How far inside the item's own faces, in sixteenths of a block, so that they are what one sees of it in a hand, in a frame or on the ground, up to some twenty blocks away: that of the pictures with the
-// corners of a side, and that of the smaller ones, which one would sooner see through it. And how thick a block's depth is on a head, in blocks. Thinner, a floor shows more of the picture for the back, and
-// thicker, more of the item's own front.
-const INSET = 0.05
+// How far inside the item's own faces, in sixteenths of a block, so that they are what one sees of it in a hand, in a frame or on the ground, up to some twelve blocks away: that of the pictures with the
+// corners of a side, and that of the smaller ones, which one would sooner see through it. And how thick a block's depth is on a head, in blocks. Thinner, a floor shows more of the picture for the back. A
+// side has the very numbers of its picture as long as the two are less apart than a number of 32 bits can tell, some 0.0000002 blocks: farther apart or thicker, more of the item's own front is seen.
+const INSET = 0.02
 const DEEPER = 0.06
-const THICK = 7e-6
+const THICK = 1e-5
 // How much larger the picture is than the side of its block, on each edge, in blocks: 1.8 has a stand only at every 32nd of a block.
 const GROW = 0.0012
 
@@ -162,9 +163,8 @@ export function quadsOf (shape) {
     const uv = side === 'north' ? [c, d, 16 - a, 16 - b] : side === 'south' ? [16 - a, d, c, 16 - b] : side === 'down' ? [16 - a, 16 - d, c, b] : [16 - a, b, c, 16 - d]
     return { from: lies ? [x0, at, y0] : [x0, y0, at], to: lies ? [x1, at, y1] : [x1, y1, at], faces: { [side]: { uv: uv.map(round), texture: '#new' } } }
   }
-  const back = { north: 'south', down: 'up' }[side]
   return [
-    ...behind.map(([deep, left, right]) => one(back, [left, 0, 16 - right, 0], round(deep - INSET))),
+    ...behind.map(([deep, left, right]) => one(BACK[side], [left, 0, 16 - right, 0], round(deep - INSET))),
     ...Array.from({ length: COPIES }, (_, n) => one(side, SHRINKS[n % 4].map(m => m * (n + 1) * LESS), DEEPER)),
     one(side, [0, 0, 0, 0], INSET)
   ]
@@ -285,6 +285,55 @@ export function choose (all, cubes = CUBES, lows = LOWS) {
   return { blocks, carries: [...[...has.cube].map((picture, i) => ({ ...cubes[i], low: false, picture })), ...low.map((picture, i) => ({ ...lows[i], low: true, picture }))] }
 }
 
+/**
+ * What goes to what for the least in all, by the least costly ways one after another (Kuhn and Munkres): for each line of `costs` the place of what it gets. No line is longer than another, or shorter than there are lines.
+ */
+export function cheapest (costs) {
+  const [n, m] = [costs.length, costs[0]?.length ?? 0]
+  // Counted from 1, with 0 for none. `has` says which line each column is for.
+  const [u, v, has, way] = [Array(n + 1).fill(0), Array(m + 1).fill(0), Array(m + 1).fill(0), Array(m + 1).fill(0)]
+  for (let i = 1; i <= n; i++) {
+    has[0] = i
+    const [least, used] = [Array(m + 1).fill(Infinity), Array(m + 1).fill(false)]
+    let at = 0
+    do {
+      used[at] = true
+      let [by, next] = [Infinity, 0]
+      for (let j = 1; j <= m; j++) {
+        if (used[j]) continue
+        const cost = costs[has[at] - 1][j - 1] - u[has[at]] - v[j]
+        if (cost < least[j]) { least[j] = cost; way[j] = at }
+        if (least[j] < by) { by = least[j]; next = j }
+      }
+      for (let j = 0; j <= m; j++) {
+        if (used[j]) { u[has[j]] += by; v[j] -= by } else least[j] -= by
+      }
+      at = next
+    } while (has[at])
+    for (; at; at = way[at]) has[at] = has[way[at]]
+  }
+  const out = Array(n)
+  for (let j = 1; j <= m; j++) if (has[j]) out[has[j] - 1] = j - 1
+  return out
+}
+
+// The same with each picture on the item that looks most like it, so that what is seen of the item for once (`COPIES`) is hardly seen as such.
+function alike ({ newest, client }, carries) {
+  const ofItem = ({ name }) => {
+    const { elements, textures } = resolve(client, `item/${fileOf(name)}`)
+    const { side } = SHAPES[shapeOf(name)]
+    const faces = elements.flatMap(e => [side, BACK[side]].map(s => e.faces[s]).filter(Boolean))
+    return [...new Set(faces.map(f => textures[lastOf(textures, f.texture.slice(1))]))].map(picture => colorOf(client, picture))
+  }
+  const far = (a, b) => a.reduce((sum, n, i) => sum + (n - b[i]) ** 2, 0)
+  return [[false, CUBES], [true, LOWS]].flatMap(([low, hats]) => {
+    const own = carries.filter(c => c.low === low)
+    const items = hats.map(ofItem)
+    const costs = own.map(({ picture }) => { const wants = colorOf(newest, picture.split(' over')[0]); return items.map(colors => Math.max(...colors.map(color => far(color, wants)))) })
+    return own.length ? cheapest(costs).map((to, i) => ({ ...own[i], ...hats[to] })) : []
+  })
+}
+
 // The names of an item's pictures as the newest game's model of its shape has them. The two have the same faces, but that the newer one leaves out some that lie against others.
 function named (name, { elements, textures }, newer) {
   const out = {}
@@ -311,8 +360,9 @@ function named (name, { elements, textures }, newer) {
  */
 export function dressPlates (files, left) {
   const { newest, client } = files
-  const { blocks: chosen, carries } = choose(whole(newest, left))
+  const { blocks: chosen, carries: some } = choose(whole(newest, left))
   if (!chosen.length) return null
+  const carries = alike(files, some)
   const numbers = new Map()
   for (const [i, { name, picture, low }] of carries.entries()) {
     const shape = shapeOf(name)
