@@ -5,7 +5,7 @@
 import fs from 'node:fs'
 import path from 'node:path'
 import { blocks, states } from '../../../tools/textures/data.js'
-import { below } from '../../../tools/textures/mappings.js'
+import { above, below } from '../../../tools/textures/mappings.js'
 import { shownOn } from '../../../tools/textures/shown.js'
 import { DERIVED, outside } from '../../../tools/blocks/table.mjs'
 import { shapesOf } from '../../../tools/blocks/shapes.mjs'
@@ -27,7 +27,15 @@ const packs = JSON.parse(fs.readFileSync(path.join(repoRoot(), 'tools/textures/m
 /** Whether the pack for `protocol` shows blocks, and not items alone. */
 const hasBlocks = protocol => packs.some(p => p.blocks && p.protocols.includes(protocol))
 
-const same = (a, b) => a === b || JSON.stringify(a) === JSON.stringify(b) || (!outside(a, b).length && !outside(b, a).length)
+/** Whether a whole pixel of the boxes `a` lies in none of `b`: half a one is nothing a player hits or stands on. */
+function sticksOut (a, b) {
+  const parts = outside(a, b)
+  if (parts.some(p => p[3] - p[0] >= 1 && p[4] - p[1] >= 1 && p[5] - p[2] >= 1)) return true
+  // `outside` cuts along every edge, so a pixel can lie across several parts. The first that fits begins at a corner of theirs.
+  const [X, Y, Z] = [0, 1, 2].map(k => [...new Set(parts.map(p => p[k]))])
+  return X.some(x => Y.some(y => Z.some(z => !outside([[x, y, z, x + 1, y + 1, z + 1]], parts).length)))
+}
+const same = (a, b) => a === b || JSON.stringify(a) === JSON.stringify(b) || (!sticksOut(a, b) && !sticksOut(b, a))
 const known = new Map()
 /** What differs between the server's kind of state and the client's. Few pairs of kinds make up all states. */
 function differs (ours, theirs) {
@@ -36,7 +44,8 @@ function differs (ours, theirs) {
   const mine = known.get(ours)
   if (!mine.has(theirs)) {
     mine.set(theirs, [
-      theirs.touch && !ours.touch && 'touch',
+      // Nobody can click what there is nothing of to aim at, such as air.
+      theirs.touch && !ours.touch && theirs.aim.length && 'touch',
       !same(ours.hit, theirs.hit) && (!theirs.hit.length ? 'open' : !ours.hit.length ? 'closed' : 'form'),
       !same(ours.aim, theirs.aim) && 'outline'
     ].filter(Boolean))
@@ -44,15 +53,20 @@ function differs (ours, theirs) {
   return mine.get(theirs)
 }
 
+/** The states of 26.4.1 a client of `protocol` is shown as another one: with the pack, if the version gets one without asking for it. */
+function shownInstead (protocol, pack) {
+  const shown = pack && hasBlocks(protocol) ? shownOn(protocol) : { looks: [], real: [] }
+  return new Map([...sentAs(protocol), ...shown.looks, ...shown.real])
+}
+
 /**
  * The blocks that act otherwise on `protocol`, by name, each with what differs in any of its states: `touch` (breaks at one click),
  * `open` (solid, and the client walks in), `closed` (the other way round), `form` (another shape to bump into) and `outline`
- * (another shape to aim at). With the pack, if the version gets one without asking for it.
+ * (another shape to aim at).
  */
 export function actsOtherwise (protocol, pack = protocol > 47) {
   const [server, theirs, down] = [shapesOf(779), shapesOf(protocol), below(protocol)]
-  const shown = pack && hasBlocks(protocol) ? shownOn(protocol) : { looks: [], real: [] }
-  const as = new Map([...sentAs(protocol), ...shown.looks, ...shown.real])
+  const as = shownInstead(protocol, pack)
   const out = new Map()
   for (const block of blocks.values()) {
     const found = new Set()
@@ -69,4 +83,20 @@ export function actsOtherwise (protocol, pack = protocol > 47) {
     if (found.size) out.set(block.name, ACTS.filter(a => found.has(a)))
   }
   return out
+}
+
+const inOrder = [...blocks.values()].sort((a, b) => a.minStateId - b.minStateId)
+/** The name of the block that has the state `id` of 26.4.1. */
+const nameOf = id => inOrder.find(b => id <= b.maxStateId).name
+
+/** As which block a client of `protocol` has `name` in most of its states, and just `name` if its game knows the block. */
+export function goesAs (protocol, name, pack = protocol > 47) {
+  const [down, up, as] = [below(protocol), above(protocol), shownInstead(protocol, pack)]
+  const count = new Map()
+  for (const [id] of states(blocks.get(name))) {
+    if (up[down[id]] === id) return name
+    const is = nameOf(up[down[as.get(id) ?? id]])
+    count.set(is, (count.get(is) ?? 0) + 1)
+  }
+  return [...count].sort((a, b) => b[1] - a[1])[0][0]
 }

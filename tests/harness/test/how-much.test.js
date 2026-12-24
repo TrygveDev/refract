@@ -1,6 +1,9 @@
 import assert from 'node:assert/strict'
 import test from 'node:test'
 import { colourOf, howMuch, lowest, percent, protocolsOf, rowsOf } from '../lib/how-much.js'
+import { blocks } from '../../../tools/textures/data.js'
+import { known, mostMet } from '../../../tools/blocks/met.mjs'
+import { goesAs } from '../lib/block-acts.js'
 import { blocksPage, everyBlock } from '../lib/block-acts-page.js'
 import { bots, familyRows, holds, page, share, shortTable, whatDiffers, withTable, wordsFor } from '../lib/compatibility-page.js'
 import { chart } from '../lib/compatibility-chart.js'
@@ -124,9 +127,18 @@ test('how blocks act is told from the shapes of both games', () => {
   assert.deepEqual(on(340, 'cobblestone_wall'), ['outline'])
   assert.equal(on(754, 'infested_stone'), undefined) // sent as plain stone, engine/textures/alike.calx
   for (const [id, found] of acts) for (const name of ['stone', 'oak_planks', 'air']) assert.ok(!found.has(name), `${name} on ${id}`)
+  assert.equal(on(754, 'dragon_head'), undefined) // half a pixel off
+  assert.ok(!on(754, 'light')?.includes('touch')) // it goes as air, which nobody can click
   const text = blocksPage(acts)
   assert.match(text, /\| 1\.8 to 1\.13\.2 \| .*`lantern`/)
   assert.doesNotMatch(text, /undefined|NaN/)
+})
+
+test('every block has a place in the order players meet them in, and a name for what it goes as', () => {
+  assert.deepEqual([...known().keys()].sort(), [...blocks.keys()].sort()) // else run node tools/blocks/met.mjs
+  assert.deepEqual(mostMet(['candle', 'poppy', 'mud', 'stone']), ['stone', 'mud', 'poppy', 'candle'])
+  assert.equal(goesAs(47, 'lantern'), 'torch')
+  assert.equal(goesAs(754, 'nether_wart'), 'nether_wart')
 })
 
 test('a sentence about a block goes for just the versions the tables say', () => {

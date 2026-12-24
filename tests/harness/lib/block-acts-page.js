@@ -1,6 +1,7 @@
 // docs/BLOCKS.md: which blocks act otherwise on an older version, and in what way.
 import { blocks } from '../../../tools/textures/data.js'
-import { ACTS, actsOtherwise } from './block-acts.js'
+import { mostMet } from '../../../tools/blocks/met.mjs'
+import { ACTS, actsOtherwise, goesAs } from './block-acts.js'
 import { grouped as byColor, versions } from './item-report.js'
 import { PROTOCOLS } from './versions.js'
 
@@ -23,6 +24,36 @@ function grouped (names) {
   }
   for (const [kind, own] of kinds) if (own.length < 4) { rest.push(...own); kinds.delete(kind) }
   return [...[...kinds].map(([kind, own]) => `\`${kind}\` (${own.length})`), ...rest.length ? [byColor(rest)] : []].join(', ')
+}
+
+/** The versions the list of what players meet most has a column for: the newest with those numbers, and what the column covers. */
+const COLUMNS = [[754, '1.16.2 to 1.16.5'], [578, '1.14 to 1.15.2'], [404, '1.13 to 1.13.2'], [340, '1.9 to 1.12.2'], [47, '1.8 to 1.8.9']]
+/** How many blocks that list has. */
+const MOST = 70
+const SHORT = { touch: 'one click', open: 'not solid', closed: 'solid', form: 'form', outline: 'outline' }
+
+/** What makes up the rest: how many are a game's own, and the blocks players meet most, each with what it goes as and what differs. */
+function rest (all, line) {
+  const of = COLUMNS.map(([id]) => {
+    const found = all.get(id)
+    return { found, as: new Map([...found.keys()].map(name => [name, goesAs(id, name)])) }
+  })
+  const own = ({ found, as }) => [...found].filter(([name]) => as.get(name) === name)
+  const newer = ({ found, as }) => [...found].filter(([name]) => as.get(name) !== name)
+  const only = list => list.filter(([, what]) => what.join() === 'outline').length
+  // A sign on a wall and a shelf are many blocks with one answer, so they'd fill the list.
+  const names = mostMet(new Set(of.flatMap(({ found }) => [...found.keys()]))).slice(0, MOST)
+  return [
+    '## Why the rest acts otherwise', '',
+    'A game has some of these blocks itself, with the shape they had in its day. That shape is part of the game, and only another block in its place would have another. The others are newer than the',
+    'game and go as a block it has.', '',
+    line(['Versions', 'Its own', 'of them only the outline', 'Newer', 'of them only the outline']), '|---|---:|---:|---:|---:|',
+    ...COLUMNS.map(([, name], i) => line([name, own(of[i]).length, only(own(of[i])), newer(of[i]).length, only(newer(of[i]))])), '',
+    `These are the ${MOST} a player meets most, the first one most: what the ground is made of, then what grows, lies or stands on it, counted by the files the newest game makes its worlds with`,
+    '(`tools/blocks/met.json`). A dash is a block that acts the same. *Itself* is the game\'s own block.', '',
+    line(['Block', ...COLUMNS.map(([, name]) => name)]), `|---|${'---|'.repeat(COLUMNS.length)}`,
+    ...names.map(name => line([`\`${name}\``, ...of.map(({ found, as }) => !found.has(name) ? '–' : `${as.get(name) === name ? '*itself*' : `\`${as.get(name)}\``}: ${found.get(name).map(a => SHORT[a]).join(', ')}`)])), ''
+  ]
 }
 
 /** The blocks that act otherwise, for each protocol something is translated for. */
@@ -58,11 +89,12 @@ export function blocksPage (all) {
     'yes to the texture pack. On 1.8 it is without the pack, which is off there until the player turns it on.', '',
     'This is **counted from tables**: the shapes come from Mojang\'s own games, the rest is what Refract sends by. How it feels in play was tried on',
     '[some of them](dev/ROADMAP.md#blocks). [What each block looks like](BLOCK_LOOKS.md) is another page.', '',
-    '**Act the same** is a block with none of the marks to its right in any of its states. One pixel off is enough for a mark. Before 1.13 the game itself works out how fences join, stairs',
+    '**Act the same** is a block with none of the marks to its right in any of its states. One pixel off is enough for a mark, and less than one is not. Before 1.13 the game itself works out how fences join, stairs',
     'turn and doors open, so those states are left out. How long a block takes to dig isn\'t here, since the player\'s game gets the server\'s speed for that.', '',
     line(['Version', 'Act the same', ...ACTS.map(a => WORDS[a][0])]), `|---|${'---:|'.repeat(ACTS.length + 1)}`,
     ...rows.map(({ ids, cells }) => line([versions(ids), ...cells])), '',
     '26.4 and 26.4.1 have all of them right. A block can have more than one mark.', '',
+    ...rest(all, line),
     '## Which ones', '',
     'A name with a `*` stands for every color, wood or stone of it, and the number behind a name says how many there are, such as the stages of copper.', '',
     ...which

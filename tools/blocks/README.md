@@ -17,6 +17,7 @@ node tools/blocks/numbers.mjs                     # engine/gen/numbers.calx, fro
 node tools/blocks/solid.mjs                       # engine/gen/solid.calx, from the same: what nobody can see past
 node tools/blocks/breaks.mjs <folder>             # engine/gen/breaks.calx, or with --check whether it is up to date
 node tools/blocks/shelved.mjs                     # engine/gen/shelved.calx, or with --check whether it is up to date
+node tools/blocks/met.mjs                         # met.json, how often players meet each block, or with --check whether it is up to date
 node tools/blocks/colors.mjs                      # how far the color of each stand-in is off, and which would be closer
 ```
 
