@@ -52,7 +52,7 @@ fn joined(protocol: i32, most: usize) -> Client { return walking(protocol, most,
 
 fn walking(protocol: i32, most: usize, walk: Walk) -> Client {
     let back = packet_names(SERVER, State.Play, Bound.Serverbound)
-    let l = likenesses(protocol, SERVER, packet_names(SERVER, State.Play, Bound.Clientbound), back) else panic("{protocol} has every mob")
+    let l = likenesses(protocol, SERVER, packet_names(SERVER, State.Play, Bound.Clientbound), back, packet_names(SERVER, State.Configuration, Bound.Clientbound)) else panic("{protocol} has every mob")
     var m = Likeness.new()
     let looks: List<Mob> = [
         Mob { kind: kind_of("copper_golem"), look: 0, shadow: 0.5, high: 0.98, layers: [Layer { shape: 0, shines: false, number: MOB_BASE }] },
@@ -60,6 +60,10 @@ fn walking(protocol: i32, most: usize, walk: Walk) -> Client {
         Mob { kind: kind_of("parched"), look: 0, shadow: 0.5, high: 1.99, layers: [Layer { shape: 1, shines: false, number: MOB_BASE + 12 }] },
         Mob { kind: kind_of("frostbite"), look: 0, shadow: 0.5, high: 1.95, layers: [Layer { shape: 1, shines: false, number: MOB_BASE + 16 }] },
         Mob { kind: kind_of("frostbite"), look: 0, baby: true, shadow: 0.25, high: 0.98, layers: [Layer { shape: 0, shines: false, number: MOB_BASE + 20 }] },
+        Mob { kind: kind_of("creaking"), look: 0, shadow: 0.6, high: 2.7, layers: [Layer { shape: 0, shines: false, number: MOB_BASE + 36 }] },
+        Mob { kind: kind_of("cow"), look: 1, shadow: 0.7, high: 1.4, layers: [Layer { shape: 0, shines: false, number: MOB_BASE + 24 }] },
+        Mob { kind: kind_of("cow"), look: 2, shadow: 0.7, high: 1.4, layers: [Layer { shape: 1, shines: false, number: MOB_BASE + 28 }] },
+        Mob { kind: kind_of("cow"), look: 2, baby: true, shadow: 0.35, high: 0.7, layers: [Layer { shape: 0, shines: false, number: MOB_BASE + 32 }] },
     ]
     m.wear(looks, if protocol >= 769 { How.Model } else { How.Number }, most)
     m.hear(sheets_message([a_sheet(walk), an_armed_sheet()]))!
@@ -347,6 +351,32 @@ fn a_mob_with_a_walk_of_its_own_moves_as_that_says() {
 }
 
 // One that swims as it does while it stands: a round of its leg takes twelve ticks, whatever the mob does.
+// How high the body of a mob goes that walks slowly, with a walk that has it go half a block up at the most.
+fn how_high(name: str) -> f32 {
+    var c = walking(765, 8usize, Walk { round: 8.0, gain: 1.0, bones: [[], [[0.0, 0.0, 0.0, 0.0, 0.5, 0.0], [0.0, 0.0, 0.0, 0.0, 0.0, 0.0]], [], []] })
+    _ = c.spawns_a(name, GOLEM, 0.0)
+    _ = c.gets("entity_metadata", one_entry(0, 0, 0))
+    var out = 0.0f32
+    for _ in 0..12 {
+        var w = Writer.new()
+        w.varint(GOLEM)
+        w.varint(0)
+        for by in [0, 0, 600] { w.i16(i16.wrap(by)) }
+        _ = c.gets("rel_entity_move", w)
+        // The body is the first of what moves.
+        let moved = c.waits(3).filter(|p| p.0 == "entity_metadata")
+        if not moved.is_empty() { out = out.max(posed(moved[0].1)[1] - 0.5) }
+    }
+    return out
+}
+
+@test
+fn a_creaking_makes_more_steps_than_others_for_a_block() {
+    let (golem, creaking) = (how_high("copper_golem"), how_high("creaking"))
+    // A game has a golem walk with a fifth of its strength then, and a creaking with all of it.
+    assert(golem > 0.03 and golem < 0.11 and creaking > 0.3, "{golem} {creaking}")
+}
+
 @test
 fn a_mob_may_move_by_the_clock() {
     let points: List<[f64; 6]> = [0.0f64, 1.5, 3.0, -1.5].to_list().map(|a| [a, 0.0, 0.0, 0.0, 0.0, 0.0])
@@ -410,9 +440,11 @@ fn the_host_comes_back_until_a_mob_is_at_rest() {
 }
 
 // Data with one entry: its place, its kind and a byte.
-fn one_entry(index: u8, kind: u8, value: u8) -> Writer {
+fn one_entry(index: u8, kind: u8, value: u8) -> Writer { return one_entry_of(GOLEM, index, kind, value) }
+
+fn one_entry_of(id: i32, index: u8, kind: u8, value: u8) -> Writer {
     var w = Writer.new()
-    w.varint(GOLEM)
+    w.varint(id)
     w.raw([index, kind, value, 0xFF])
     return w
 }
@@ -469,6 +501,42 @@ fn a_baby_has_a_shape_of_its_own_and_grows_out_of_it() {
     assert(count(small, "spawn_entity") == 3usize and arms(small).is_empty())
     let grown = c.gets("entity_metadata", one_entry(16, 8, 0))
     assert(count(grown, "entity_destroy") == 1usize and count(grown, "spawn_entity") == 3usize and arms(grown).len() == 2usize)
+}
+
+// The server says what its registry `name` has. The second entry comes with its data, as one of a data pack does.
+fn a_registry(name: str, entries: List<str>) -> List<u8> {
+    var w = Writer.new()
+    w.string(name, 256)
+    w.varint(i32.wrap(entries.len()))
+    for (i, entry) in entries.enumerate() {
+        w.string(entry, 256)
+        w.present(i == 1)
+        // A compound with nothing in it.
+        if i == 1 { w.raw([10, 0]) }
+    }
+    return w.into_bytes()
+}
+
+// How many displays a cow gets, by one entry of its data.
+fn cow(c: mut Client, id: i32, index: u8, kind: u8, value: u8) -> usize {
+    _ = c.spawns_a("cow", id, 0.0)
+    return count(c.gets("entity_metadata", one_entry_of(id, index, kind, value)), "spawn_entity")
+}
+
+@test
+fn a_cow_of_a_cold_place_is_shown_and_the_usual_one_left_to_the_game() {
+    var c = joined(767, 8usize)
+    let told = a_registry("minecraft:cow_variant", ["mine:spotted", "minecraft:warm", "minecraft:temperate", "minecraft:cold"])
+    assert(c.l.lists(mut c.m, told.copy()) == told)
+    // Those of a pig are numbers of another registry, and one that breaks off says nothing.
+    let pigs = a_registry("minecraft:pig_variant", ["minecraft:cold", "minecraft:temperate", "minecraft:warm"])
+    assert(c.l.lists(mut c.m, pigs.copy()) == pigs and c.l.lists(mut c.m, told[..40]) == told[..40])
+    assert(cow(mut c, 1, 18, 23, 3) == 3usize and cow(mut c, 2, 18, 23, 1) == 3usize)
+    // The usual one, one of a data pack, one nobody has told of, and one that says nothing of it.
+    for (id, n) in [(3, 2u8), (4, 0), (5, 9)] { assert(cow(mut c, id, 18, 23, n) == 0usize) }
+    assert(cow(mut c, 6, 16, 8, 0) == 0usize)
+    // The game does those by itself from then on.
+    for id in 3..7 { assert(c.gets("entity_metadata", one_entry_of(id, 18, 23, 3)).len() == 1usize) }
 }
 
 // Every packet for a client goes through its steps, and none of them has anything to say.

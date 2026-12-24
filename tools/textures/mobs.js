@@ -28,6 +28,12 @@ const ALL_BUT_ITS_SHELL = ['body', 'tail', 'head', 'head_cube', 'right_ear', 'ri
 const BREEZE = { classes: ['monster/breeze/BreezeModel'], walk: ['BreezeAnimation', 'IDLE'] }
 const NAUTILUS = { classes: ['animal/nautilus/NautilusModel'], bones: ['upper_mouth', 'lower_mouth'], walk: ['NautilusAnimation', 'SWIMMING'] }
 const GHAST = { classes: ['animal/ghast/HappyGhastModel'], method: 'createBodyLayer', bones: Array.from({ length: 9 }, (_, i) => `tentacle${i}`) }
+// Farm animals of cold and warm places. Older games have the usual ones.
+const COW = ['animal/cow/CowModel', 'QuadrupedModel']
+const PIG = ['animal/pig/PigModel', 'QuadrupedModel']
+const CHICKEN = ['animal/chicken/ChickenModel']
+const FOUR_LEGS = { method: 'createBodyLayer', bones: ['head', ...PAWS] }
+const BIRD = { method: 'createBodyLayer', bones: ['head', 'right_leg', 'left_leg'] }
 const FROSTBITE = { classes: ['monster/zombie/FrostbiteModel', ...ZOMBIE], method: 'createBodyLayerWithCustomLeftArmsAndLegs', bones: LIMBS }
 
 /**
@@ -58,12 +64,25 @@ export const SHAPES = {
   nautilus_coral: { ...NAUTILUS, classes: ['monster/nautilus/ZombieNautilusCoralModel', ...NAUTILUS.classes], method: 'createBodyLayer' },
   happy_ghast: { ...GHAST, given: [false, { grow: 0 }] },
   happy_ghast_baby: { ...GHAST, given: [true, { grow: 0 }] },
+  cow_cold: { ...FOUR_LEGS, classes: ['animal/cow/ColdCowModel', ...COW] },
+  cow_warm: { ...FOUR_LEGS, classes: ['animal/cow/WarmCowModel', ...COW] },
+  cow_baby: { ...FOUR_LEGS, classes: ['animal/cow/BabyCowModel', ...COW] },
+  pig_cold: { ...FOUR_LEGS, classes: ['animal/pig/ColdPigModel', ...PIG], given: [{ grow: 0 }] },
+  pig: { ...FOUR_LEGS, classes: PIG, given: [{ grow: 0 }] },
+  pig_baby: { ...FOUR_LEGS, classes: ['animal/pig/BabyPigModel', ...PIG], given: [{ grow: 0 }] },
+  chicken_cold: { ...BIRD, classes: ['animal/chicken/ColdChickenModel', 'animal/chicken/AdultChickenModel', ...CHICKEN] },
+  chicken: { ...BIRD, classes: ['animal/chicken/AdultChickenModel', ...CHICKEN] },
+  chicken_baby: { ...BIRD, classes: ['animal/chicken/BabyChickenModel', ...CHICKEN], bones: ['right_leg', 'left_leg'] },
   creaking_eyes: { classes: ['monster/creaking/CreakingModel'], method: 'createEyesLayer', bones: ['upper_body', 'head'], without: LIMBS.slice(1), walk: ['CreakingAnimation', 'CREAKING_WALK'] }
 }
 
+const CLIMATES = ['temperate', 'cold', 'warm']
+
 /**
  * What the engine has to know of a mob besides its looks: what of its data says which look it has (`says`) and whether it is a baby, both by minecraft-data's names,
- * and what its arms do if they don't only swing: those of a `skeleton` aim, and those of a `zombie` are stretched out.
+ * and what its arms do if they don't only swing: those of a `skeleton` aim, and those of a `zombie` are stretched out. A variant is the number of an entry in one of the
+ * server's registries, which a data pack can change. `among` names that registry and its entries as `LOOKS` counts them. The first is what a mob is if nothing is said, or
+ * if it is one of a data pack. With `strides`, how far its legs come for a block it goes and in a tick at most, if its class has an `updateWalkAnimation` of its own.
  */
 export const TYPES = {
   copper_golem: { says: 'weather_state' },
@@ -71,16 +90,20 @@ export const TYPES = {
   parched: { arms: 'skeleton' },
   frostbite: { baby: true, arms: 'zombie' },
   armadillo: { says: 'armadillo_state', baby: true },
-  creaking: { says: 'is_active' },
+  creaking: { says: 'is_active', strides: [25, 3] },
   breeze: {},
   nautilus: { baby: true },
-  zombie_nautilus: { says: 'variant' },
-  happy_ghast: { baby: true }
+  zombie_nautilus: { says: 'variant', among: ['zombie_nautilus_variant', 'temperate', 'warm'] },
+  happy_ghast: { baby: true },
+  cow: { says: 'variant', baby: true, among: ['cow_variant', ...CLIMATES] },
+  pig: { says: 'variant', baby: true, among: ['pig_variant', ...CLIMATES] },
+  chicken: { says: 'variant', baby: true, among: ['chicken_variant', ...CLIMATES] }
 }
 
 /**
  * What a mob looks like: its type, for which of what it `says` (0 if nothing, and a yes is 1), whether as a baby, the first protocol that has it, how far its shadow
- * reaches (what its renderer tells `MobRenderer`), and its layers, one over the other: each a picture on a shape, and whether it shines in the dark.
+ * reaches (what its renderer tells `MobRenderer`), and its layers, one over the other: each a picture on a shape, and whether it shines in the dark. A mob that older games
+ * have too has no look for 0, and is drawn by them.
  */
 export const LOOKS = [
   ...['', '_exposed', '_weathered', '_oxidized'].map((worn, kind) => ({
@@ -122,11 +145,20 @@ export const LOOKS = [
   { type: 'breeze', kinds: [0], since: 765, shadow: 0.5, layers: [{ shape: 'breeze', picture: 'breeze/breeze' }, { shape: 'breeze_wind', picture: 'breeze/breeze_wind' }, { shape: 'breeze_eyes', picture: 'breeze/breeze_eyes', shines: true }] },
   { type: 'nautilus', kinds: [0], since: 774, shadow: 0.7, layers: [{ shape: 'nautilus', picture: 'nautilus/nautilus' }] },
   { type: 'nautilus', kinds: [0], baby: true, since: 774, shadow: 0.35, layers: [{ shape: 'nautilus_baby', picture: 'nautilus/nautilus_baby' }] },
-  // Its variants are in the order of their names, as the server's own data pack has them: the usual one, and the one of warm water with corals on it.
+  // The usual one, and the one of warm water with corals on it.
   { type: 'zombie_nautilus', kinds: [0], since: 774, shadow: 0.7, layers: [{ shape: 'nautilus', picture: 'nautilus/zombie_nautilus' }] },
   { type: 'zombie_nautilus', kinds: [1], since: 774, shadow: 0.7, layers: [{ shape: 'nautilus_coral', picture: 'nautilus/zombie_nautilus_coral' }] },
   { type: 'happy_ghast', kinds: [0], since: 771, shadow: 2, layers: [{ shape: 'happy_ghast', picture: 'ghast/happy_ghast' }] },
-  { type: 'happy_ghast', kinds: [0], baby: true, since: 771, shadow: 0.475, layers: [{ shape: 'happy_ghast_baby', picture: 'ghast/happy_ghast_baby' }] }
+  { type: 'happy_ghast', kinds: [0], baby: true, since: 771, shadow: 0.475, layers: [{ shape: 'happy_ghast_baby', picture: 'ghast/happy_ghast_baby' }] },
+  ...[['cow', 'cow_cold', 'cow_warm', 0.7], ['pig', 'pig_cold', 'pig', 0.7], ['chicken', 'chicken_cold', 'chicken', 0.3]].flatMap(([type, cold, warm, shadow]) =>
+    [cold, warm].flatMap((shape, i) => [false, true].map(baby => ({
+      type,
+      kinds: [i + 1],
+      baby,
+      since: 770,
+      shadow: baby ? shadow / 2 : shadow,
+      layers: [{ shape: baby ? `${type}_baby` : shape, picture: `${type}/${type}_${CLIMATES[i + 1]}${baby ? '_baby' : ''}` }]
+    }))))
 ]
 
 const shapeNames = Object.keys(SHAPES)

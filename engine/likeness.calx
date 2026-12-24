@@ -22,6 +22,7 @@ module likeness
 import alike.{NONE, Place, doubles, floats, half, ids, number, pair, put, shorts, turn}
 import gen.looks.{MOB_DATA}
 import mappings.mobs.{MOBS, NEWEST}
+import nbt.tag.{Form, skip}
 import std.java.math.{cos, sin}
 import steps.s777_778.items.{Items}
 import steps.s777_778.maps.{Maps}
@@ -150,12 +151,24 @@ pub struct Drawn {
     pub kind: i32 = 0
 }
 
+/// How a mob with a look of its own says how it is: where its data has which look that is and whether it is a baby, or 0, and what its arms do. And how far its legs
+/// come for a block it goes, and in a tick at most (`LivingEntity.updateWalkAnimation`).
+struct Says {
+    look: u8
+    baby: u8
+    arms: u8
+    strides: (f64, f64)
+    /// If its look is an entry of one of the server's registries: that one, and what the looks 0, 1 and so on are called there.
+    registry: String
+    names: List<String>
+}
+
 /// What a (client, server) pair needs. Made once and shared by its connections.
 pub struct Likenesses {
     client: i32
     items: Items
-    /// By the entity type, for those with a look of their own: where its data says which it has and whether it is a baby, or 0, and what its arms do.
-    says: List<(u8, u8, u8)?>
+    /// By the entity type, for those with a look of their own.
+    says: List<Says?>
     moves: Moves
     display: i32
     stand: i32
@@ -176,6 +189,8 @@ pub struct Likenesses {
     /// The server's IDs of the player's own moves.
     pub stands: i32
     pub stands_and_looks: i32
+    /// The server's ID of what one of its registries has.
+    pub registry: i32
 }
 
 /// One of the mobs.
@@ -241,6 +256,8 @@ pub struct Likeness {
     how: How = How.Swap
     sheets: List<Sheet> = []
     mobs: SortedMap<i32, Body>
+    /// By the entity type: which look each entry of the server's registry stands for (`Likenesses.lists`).
+    entries: SortedMap<i32, List<i32>>
     /// The player's own ID.
     me: i32 = 0
     /// How many are shown at most, where the player is, and when the nearest were looked for.
@@ -268,7 +285,7 @@ struct Shown {
 }
 
 impl Likeness {
-    pub fn new() -> Likeness { return Likeness { mobs: SortedMap<i32, Body>() } }
+    pub fn new() -> Likeness { return Likeness { mobs: SortedMap<i32, Body>(), entries: SortedMap<i32, List<i32>>() } }
 
     /// The client has a pack with `looks` now, or none. At most `most` mobs are shown.
     pub fn wear(mut self, looks: own List<Mob>, how: How, most: usize) {
@@ -306,11 +323,21 @@ impl Likeness {
         return out
     }
 
-    // Which of the pack's looks a mob has.
+    // Which of the pack's looks a mob has. One the pack doesn't have is the usual one, and a mob whose usual look the client has itself has none for that.
     fn look_of(self, kind: i32, variant: i32, baby: bool) -> usize? {
-        if let at = self.looks.position(|l| l.kind == kind and l.look == variant and l.baby == baby) { return some(at) }
-        return self.looks.position(|l| l.kind == kind and l.baby == baby) ?? self.looks.position(|l| l.kind == kind)
+        return self.find(kind, variant, baby) ?? self.find(kind, 0, baby) ?? self.find(kind, 0, false)
     }
+
+    fn find(self, kind: i32, variant: i32, baby: bool) -> usize? { return self.looks.position(|l| l.kind == kind and l.look == variant and l.baby == baby) }
+
+    // Which look entry `n` of the registry of a type stands for: the usual one if the server hasn't said.
+    fn look_among(self, kind: i32, n: i32) -> i32 {
+        let looks = self.entries.find(kind) else return 0
+        return if n >= 0 and usize.wrap(n) < looks.len() { looks[usize.wrap(n)] } else { 0 }
+    }
+
+    // Whether a mob has to be followed any longer. One the client shows by itself doesn't: a cow stays a cow of the place it is from.
+    fn follows(self, b: Body) -> bool { return b.look != none or not b.known or self.looks.is_empty() }
 
     // How the legs of a mob that is shown will be when the client is done with a move (`legs`). All its layers walk alike.
     fn steps_of(self, b: Body) -> (i32, u8) {
@@ -385,9 +412,9 @@ pub fn sheets_message(sheets: List<List<u8>>) -> List<u8> {
     return w.into_bytes()
 }
 
-/// What a client of protocol `client` needs on a server of protocol `server`, whose play packets are `packets` to the client and `back` from it. None if
-/// it can't show displays, if its game has every mob, or if the server is one that this doesn't read.
-pub fn likenesses(client: i32, server: i32, packets: List<str>, back: List<str>) -> Likenesses? {
+/// What a client of protocol `client` needs on a server of protocol `server`, whose play packets are `packets` to the client and `back` from it, and whose packets to
+/// one that hasn't joined yet are `before`. None if it can't show displays, if its game has every mob, or if the server is one that this doesn't read.
+pub fn likenesses(client: i32, server: i32, packets: List<str>, back: List<str>, before: List<str>) -> Likenesses? {
     if server != NEWEST or client < DISPLAYS or not MOBS.to_list().any(|m| client < m.2) { return none }
     let ok(names) = Maps.between(778, 777) else return none
     let kind = |name: str| MOBS.to_list().position(|m| m.0 == name)
@@ -395,7 +422,7 @@ pub fn likenesses(client: i32, server: i32, packets: List<str>, back: List<str>)
     return some(Likenesses {
         client: client,
         items: Items.new(names),
-        says: MOBS.to_list().map(|m| if let at = MOB_DATA.to_list().position(|l| l.0 == m.0) { some((MOB_DATA[at].1, MOB_DATA[at].2, MOB_DATA[at].3)) } else { none }),
+        says: MOBS.to_list().map(|m| says(m.0)),
         moves: moves(packets),
         display: i32.wrap(display),
         stand: i32.wrap(armor_stand),
@@ -415,10 +442,44 @@ pub fn likenesses(client: i32, server: i32, packets: List<str>, back: List<str>)
         step_and_look: place(packets, "entity_move_look"),
         stands: place(back, "position"),
         stands_and_looks: place(back, "position_look"),
+        registry: place(before, "registry_data"),
     })
 }
 
+// What there is to know of the type `name`.
+fn says(name: str) -> Says? {
+    let at = MOB_DATA.to_list().position(|l| l.0 == name) else return none
+    let (_, look, baby, arms, strides, words) = MOB_DATA[at]
+    let among = words.split(" ")
+    return some(Says { look: look, baby: baby, arms: arms, strides: (f64(strides.0), f64(strides.1)), registry: "minecraft:{among[0]}", names: among[1..].map(|n| "minecraft:{n}") })
+}
+
 impl Likenesses {
+    /// The server says what one of its registries has (`registry_data`), before the player joins. A mob's data has only the number of an entry.
+    pub fn lists(self, m: mut Likeness, body: own List<u8>) -> List<u8> {
+        var r = Reader.new(body)
+        // What can't be read is reported by the step that reads it.
+        if let err(_) = self.numbers(mut m, mut r) {}
+        return r.into_bytes()
+    }
+
+    fn numbers(self, m: mut Likeness, r: mut Reader) ! Error {
+        let registry = try r.string(MAX_STRING)
+        for (kind, one) in self.says.enumerate() {
+            let its = one else continue
+            if its.registry != registry { continue }
+            var looks = List<i32>()
+            for _ in 0usize..(try r.count(MAX_LIST)) {
+                let name = try r.string(MAX_STRING)
+                // One of a data pack is the usual one.
+                looks.push(i32.wrap(its.names.position(|n| n == name) ?? 0usize))
+                if try r.present() { try skip(mut r, Form.Nameless) }
+            }
+            m.entries.insert(i32.wrap(kind), looks)
+            return
+        }
+    }
+
     /// Whether `follow` has to see packet `id` now.
     pub fn watches(self, m: Likeness, id: i32) -> bool {
         if m.mobs.is_empty() { return (id == self.spawn or id == self.login) and not m.refused }
@@ -462,7 +523,7 @@ impl Likenesses {
         var b = m.mobs.remove(mob) else return none
         match self.change(mut m, mob, mut b, id, mut r, mut behind) {
             ok(instead) => {
-                m.mobs.insert(mob, b)
+                if m.follows(b) { m.mobs.insert(mob, b) }
                 return instead
             },
             err(e) => {
@@ -557,6 +618,7 @@ impl Likenesses {
         let kind = try r.varint()
         _ = m.mobs.remove(mob)
         if kind < 0 or usize.wrap(kind) >= self.says.len() or self.says[usize.wrap(kind)] == none { return }
+        if not m.looks.is_empty() and not m.looks.any(|l| l.kind == kind) { return }
         if m.mobs.len() >= MAX_KNOWN { m.mobs.clear() }
         let at = Vec { x: try r.f64(), y: try r.f64(), z: try r.f64() }
         if let err(_) = lpvec.read(mut r) { fail WireError { message: "a speed can't be read" } }
@@ -592,7 +654,7 @@ impl Likenesses {
     fn learns(self, m: mut Likeness, mob: i32, b: mut Body, r: mut Reader, behind: mut List<Drawn>) -> List<u8>? {
         let (flags, variant, baby, name, named) = (b.flags, b.variant, b.baby, b.name.copy(), b.named)
         // What can't be read is reported by the step that reads it.
-        let at = match self.data(mut b, mut r) { ok(found) => found, err(_) => none }
+        let at = match self.data(m, mut b, mut r) { ok(found) => found, err(_) => none }
         b.known = true
         let shown = b.first != 0
         let before = b.look
@@ -611,9 +673,9 @@ impl Likenesses {
     }
 
     // Reads what there is to know in a mob's data. Gives the place of its flags.
-    fn data(self, b: mut Body, r: mut Reader) -> usize? ! Error {
+    fn data(self, m: Likeness, b: mut Body, r: mut Reader) -> usize? ! Error {
         var at: usize? = none
-        let (says, grows, _) = self.says[usize.wrap(b.kind)] else return none
+        let its = self.says[usize.wrap(b.kind)] else return none
         while let entry = try next(mut r) {
             if entry.index == FLAGS and entry.serializer == BYTE {
                 at = some(r.mark())
@@ -622,10 +684,11 @@ impl Likenesses {
                 b.named = try r.bool()
             } else if entry.index == MANNER and entry.serializer == BYTE {
                 b.attacks = (try r.u8()) & ATTACKS != 0
-            } else if entry.index != 0 and entry.index == grows {
+            } else if entry.index != 0 and entry.index == its.baby {
                 b.baby = try r.bool()
-            } else if entry.index != 0 and entry.index == says {
+            } else if entry.index != 0 and entry.index == its.look {
                 b.variant = if entry.serializer == YES { i32((try r.u8())) } else { try r.varint() }
+                if not its.names.is_empty() { b.variant = m.look_among(b.kind, b.variant) }
             } else {
                 var gone = Writer.new()
                 try value(self.items, entry.serializer, mut r, mut gone)
@@ -662,11 +725,11 @@ impl Likenesses {
                     b.red = 0
                     self.color(m, b, false, mut out)
                 }
-                for _ in 0..ticks { stride(mut b, now) }
+                if let its = self.says[usize.wrap(b.kind)] { for _ in 0..ticks { stride(mut b, its.strides, now) } }
                 self.turn(m, mut b, mut out)
                 if goes_on(b) or m.hovers(b) { m.restless = true }
             }
-            m.mobs.insert(id, b)
+            if m.follows(b) { m.mobs.insert(id, b) }
         }
         return out
     }
@@ -853,8 +916,8 @@ impl Likenesses {
 
     // How a mob holds its arms now.
     fn arms_of(self, b: Body) -> u8 {
-        let (_, _, arms) = self.says[usize.wrap(b.kind)] else return SWINGING
-        return match arms {
+        let its = self.says[usize.wrap(b.kind)] else return SWINGING
+        return match its.arms {
             LIKE_A_SKELETON => if not b.attacks { SWINGING } else if b.bow { AIMING } else { AHEAD },
             LIKE_A_ZOMBIE => if b.attacks { RAISED } else { STRETCHED },
             _ => SWINGING,
@@ -1050,8 +1113,8 @@ fn goes_on(b: Body) -> bool {
 }
 
 // One tick of `WalkAnimationState`.
-fn stride(b: mut Body, now: i64) {
-    let aim = if now <= b.until { (b.pace * 4.0).min(1.0) } else { 0.0 }
+fn stride(b: mut Body, strides: (f64, f64), now: i64) {
+    let aim = if now <= b.until { (b.pace * strides.0).min(strides.1) } else { 0.0 }
     b.speed += (aim - b.speed) * 0.4
     if b.speed < 0.01 { b.speed = 0.0 }
     b.swing += b.speed
@@ -1062,12 +1125,14 @@ fn legs(b: Body, walk: Walk, now: i64) -> (i32, u8) {
     if b.speed == 0.0 and walk.rest == 0.0 { return (0, 0) }
     // A baby makes three steps for one of the grown ones (`LivingEntity.updateWalkAnimation`).
     let far = (b.swing + b.speed * f64(TICKS)) * (if b.baby { 3.0 } else { 1.0 })
+    // However fast they are, they swing no wider than this.
+    let speed = b.speed.min(1.0)
     if walk.round > 0.0 {
         // Those that go by the clock aren't all at the same: the number of a mob's displays is as good as any other.
         let round = (far * walk.legs + f64.nearest(now + PACE + i64(b.first)) * walk.clock) / walk.round
-        return (i32.saturate(((b.speed + walk.rest) * walk.gain).min(1.0) * 100.0), u8.wrap(i32.saturate((round - round.floor()) * 256.0)))
+        return (i32.saturate(((speed + walk.rest) * walk.gain).min(1.0) * 100.0), u8.wrap(i32.saturate((round - round.floor()) * 256.0)))
     }
-    return (i32.saturate((cos(far * 0.6662) * b.speed * 100.0).floor()), 0)
+    return (i32.saturate((cos(far * 0.6662) * speed * 100.0).floor()), 0)
 }
 
 fn said(b: Body, swing: i32, phase: u8, arms: u8) -> Said {
