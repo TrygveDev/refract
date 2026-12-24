@@ -136,7 +136,7 @@ has seen every one of them there. What was played is in the two columns behind t
 | With the pack, newer flowers and other small blocks turn into the closest older ones from 16 blocks away | 1.9 to 1.13.2 | measured |
 | With the pack, a newer block that is smaller than any older one shows no cracks while it is dug | 1.9 to 1.13.2 | read in code |
 | With the pack, the lid of a copper chest stays shut while somebody looks into it | 1.9 to 1.13.2 | read in code |
-| With the pack, scaffolding has a ladder in it | 1.9 to 1.13.2 | read in code |
+| With the pack, scaffolding has a ladder in it | 1.9 to 1.13.2 | measured |
 | With the pack, a decorated pot shows plain sides, whatever sherds it is made of | 1.9 to 1.13.2 | read in code |
 | A lectern doesn't show the book that lies on it | 1.13 to 1.13.2 | read in code |
 | With the pack, a stack shows a wrong count for a moment when more is put on it | 1.9 to 1.13.2 | measured |

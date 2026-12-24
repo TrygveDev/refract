@@ -44,7 +44,7 @@
   {"up_to": "1.13.2", "from": "1.9", "what": "with the pack, newer flowers and other small blocks turn into the closest older ones from 16 blocks away", "how": "measured"},
   {"up_to": "1.13.2", "from": "1.9", "what": "with the pack, a newer block that is smaller than any older one shows no cracks while it is dug", "how": "read in code"},
   {"up_to": "1.13.2", "from": "1.9", "what": "with the pack, the lid of a copper chest stays shut while somebody looks into it", "how": "read in code"},
-  {"up_to": "1.13.2", "from": "1.9", "what": "with the pack, scaffolding has a ladder in it", "how": "read in code"},
+  {"up_to": "1.13.2", "from": "1.9", "what": "with the pack, scaffolding has a ladder in it", "how": "measured"},
   {"up_to": "1.13.2", "from": "1.9", "what": "with the pack, a decorated pot shows plain sides, whatever sherds it is made of", "how": "read in code"},
   {"up_to": "1.13.2", "from": "1.13", "what": "a lectern doesn't show the book that lies on it", "how": "read in code"},
   {"up_to": "1.13.2", "from": "1.9", "what": "with the pack, a stack shows a wrong count for a moment when more is put on it", "how": "measured"},
