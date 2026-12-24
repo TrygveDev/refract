@@ -33,6 +33,7 @@ const USAGE = `usage: node bin/evening.js --task <name> [options]
                       village down to y 12, and sky, with an elytra down from y 300
   --town              not the usual evening: everybody takes the pack with the newer textures, and runs through a town of
                       newer blocks, teleports out and comes back
+  --packs             everybody takes the pack with the newer textures, which an owner has on from the start. Without this it is off
   --among <n>         so many peaceful newer mobs walk about the village, and everybody takes the pack, which shows them as they look.
                       Setting newer_mobs=0 leaves their looks out
   --settings <toml>   lines for Refract's config.toml, with \\n between them, such as newer_textures_displays=0
@@ -102,10 +103,10 @@ run(async () => {
   const { values } = cli(USAGE, {
     task: { type: 'string' }, slot: { type: 'string' }, players: { type: 'string', default: '10' }, first: { type: 'string', default: '0' }, clients: { type: 'string', default: '1.8.9,1.12.2,1.16.5,1.20.1,1.21.1,1.21.8,26.4.1' },
     minutes: { type: 'string', default: '8' }, stay: { type: 'string', default: '240' }, only: { type: 'string' }, view: { type: 'string', default: '8' }, 'per-process': { type: 'string', default: '6' },
-    rest: { type: 'string', default: '45' }, steady: { type: 'string' }, town: { type: 'boolean', default: false }, among: { type: 'string', default: '0' }, settings: { type: 'string', default: '' }, record: { type: 'boolean', default: false }, weigh: { type: 'boolean', default: false }, count: { type: 'string' }, against: { type: 'string' }, crowd: { type: 'string', default: '0' }, perf: { type: 'string' }, xlate: { type: 'string' }, 'at-once': { type: 'boolean', default: false }, 'no-plugin': { type: 'boolean', default: false }, out: { type: 'string' }, plugin: { type: 'string' }, calcite: { type: 'string' }, 'log-dir': { type: 'string' }
+    rest: { type: 'string', default: '45' }, steady: { type: 'string' }, town: { type: 'boolean', default: false }, packs: { type: 'boolean', default: false }, among: { type: 'string', default: '0' }, settings: { type: 'string', default: '' }, record: { type: 'boolean', default: false }, weigh: { type: 'boolean', default: false }, count: { type: 'string' }, against: { type: 'string' }, crowd: { type: 'string', default: '0' }, perf: { type: 'string' }, xlate: { type: 'string' }, 'at-once': { type: 'boolean', default: false }, 'no-plugin': { type: 'boolean', default: false }, out: { type: 'string' }, plugin: { type: 'string' }, calcite: { type: 'string' }, 'log-dir': { type: 'string' }
   })
   const dir = values['log-dir'] || path.join(cacheRoot(), 'evening', String(Date.now()))
-  const packs = values.town || Number(values.among) > 0
+  const packs = values.packs || values.town || Number(values.among) > 0
   fs.mkdirSync(dir, { recursive: true })
   const players = Number(values.players)
   if (!(players >= 1 && players <= MOST)) throw new Error(`Use 1 to ${MOST} players`)

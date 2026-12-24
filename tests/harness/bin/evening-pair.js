@@ -20,6 +20,7 @@ const USAGE = `usage: node bin/evening-pair.js --slot <n> [--before <build>] [--
   --minutes <n>       default 3
   --clients <a,b,..>  their versions, as evening.js has them
   --town              through a town of newer blocks, as evening.js has it
+  --packs <which>     everybody takes the pack, as evening.js has it: in both, or only before or after, which says what the pack costs
   --among <n>         among so many newer mobs, as evening.js has it
   --at-once           they all join in the same second, and how long that took them is said too, as evening.js has it
   --only <a,b,..>     what they do, as evening.js has it
@@ -37,10 +38,11 @@ const OWN = path.join(repoRoot(), 'build/plugin/refract.calcite')
 run(async () => {
   const { values } = cli(USAGE, {
     slot: { type: 'string' }, before: { type: 'string', default: OWN }, after: { type: 'string', default: OWN }, rounds: { type: 'string', default: '2' }, players: { type: 'string', default: '20' },
-    minutes: { type: 'string', default: '3' }, clients: { type: 'string' }, town: { type: 'boolean', default: false }, among: { type: 'string' }, 'at-once': { type: 'boolean', default: false }, only: { type: 'string' }, 'calcite-before': { type: 'string' }, 'calcite-after': { type: 'string' }, 'settings-before': { type: 'string' }, 'settings-after': { type: 'string' }, perf: { type: 'string' },
+    minutes: { type: 'string', default: '3' }, clients: { type: 'string' }, town: { type: 'boolean', default: false }, packs: { type: 'string', default: '' }, among: { type: 'string' }, 'at-once': { type: 'boolean', default: false }, only: { type: 'string' }, 'calcite-before': { type: 'string' }, 'calcite-after': { type: 'string' }, 'settings-before': { type: 'string' }, 'settings-after': { type: 'string' }, perf: { type: 'string' },
     'log-dir': { type: 'string' }, out: { type: 'string' }
   })
   need(values, ['slot'], USAGE)
+  if (!['', 'both', 'before', 'after'].includes(values.packs)) throw new Error('--packs is both, before or after')
   const dir = path.resolve(values['log-dir'] || path.join(cacheRoot(), 'evening', `pair-${Date.now()}`))
   const builds = {}
   for (const name of ['before', 'after']) builds[name] = buildFrom(values[name], path.join(cacheRoot(), 'builds', `${name}-${values[name].replace(/\W/g, '')}`))
@@ -55,6 +57,7 @@ run(async () => {
     const args = ['--slot', values.slot, '--plugin', builds[name], '--players', values.players, '--minutes', values.minutes, '--rest', '10', '--log-dir', folder, '--out', path.join(folder, 'report.json')]
     if (values.clients) args.push('--clients', values.clients)
     if (values.town) args.push('--town')
+    if (['both', name].includes(values.packs)) args.push('--packs')
     if (values.among) args.push('--among', values.among)
     if (values['at-once']) args.push('--at-once')
     if (values.only) args.push('--only', values.only)
