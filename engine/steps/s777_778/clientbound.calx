@@ -3,12 +3,13 @@
 /// their sources; where a layout comes from somewhere else, the handler says so.
 module steps.s777_778.clientbound
 
+import mappings.mobs.{MOBS}
 import nbt.tag.{Form, read}
 import session.{Seen}
 import std.nbt.{Tag}
 import step.{Ctx, Handler, Quick, Through}
 import steps.s777_778.chunk.{biome_sections, open, sections}
-import steps.s777_778.coats.{lay, plays}
+import steps.s777_778.coats.{lay, plays, pull, push}
 import steps.s777_778.hand.{in_own, item_of}
 import steps.s777_778.items.{SetOf}
 import steps.s777_778.looks.{send_alike}
@@ -26,11 +27,12 @@ import types.cutting.{Cuts, item_set}
 import types.fires.{Burning}
 import types.lpvec
 import types.sound.{sound_held}
+import types.stats.{Passing}
 import types.substitute.{note}
 import types.text.{NEW_FORM_FROM, copy_down, copy_newest, copy_optional_down}
 import types.text_packets.{chat_type}
 import types.window.{LOOK}
-import wire.{MAX_STRING, Position, Reader, Writer}
+import wire.{MAX_STRING, Position, Reader, Writer, degrees_to_angle}
 import words.component.{Words}
 
 const MAX_LIST: usize = 1048576
@@ -299,13 +301,14 @@ impl Quick<Store> for StepBy {
 
 /// `sync_entity_position` (vanilla `entity_position_sync`): a stepped path loses
 /// `start_immediately`, and the head yaw after the pitch goes. A 26.3 client turns the head with
-/// `entity_head_rotation`, which the server sends as well (the capture has one after each
-/// sync it sends for a mob).
+/// `entity_head_rotation`. The server leaves that out once it has said it here (`ServerEntity.sendChanges`,
+/// 26.4.1 jar), so a mob with a head gets one of its own.
 pub struct SyncEntityPosition {}
 
 impl Handler<Store> for SyncEntityPosition {
     fn run(ctx: mut Ctx<Store>) ! Error {
-        ctx.w.varint(try ctx.r.varint())
+        let mob = try ctx.r.varint()
+        ctx.w.varint(mob)
         let kind = try ctx.r.varint()
         ctx.w.varint(kind)
         match kind {
@@ -323,10 +326,29 @@ impl Handler<Store> for SyncEntityPosition {
         }
         // Yaw, pitch; head yaw dropped; on ground.
         try ctx.r.copy_to(mut ctx.w, 8usize)
-        _ = try ctx.r.f32()
+        let head = try ctx.r.f32()
         try ctx.r.copy_to(mut ctx.w, 1usize)
+        if has_head(ctx.store.entities.get(mob) ?? -1) {
+            var w = Writer.new()
+            w.varint(mob)
+            w.u8(degrees_to_angle(head))
+            ctx.to_client("entity_head_rotation", w)
+        }
     }
 }
+
+// Whether the entity type is one of the living (`LivingEntity`, 26.4.1 jar). Only those have a head that turns.
+fn has_head(kind: i32) -> bool {
+    if kind < 0 or usize.wrap(kind) >= MOBS.len() { return false }
+    let name = MOBS[usize.wrap(kind)].0
+    return not THINGS.contains(name) and not THING_ENDS.any(|end| name.ends_with(end))
+}
+
+const THINGS: [str; 25] = [
+    "area_effect_cloud", "cushion", "egg", "end_crystal", "ender_pearl", "evoker_fangs", "eye_of_ender", "experience_bottle", "experience_orb", "falling_block", "firework_rocket", "fishing_bobber", "ice_ball", "interaction",
+    "item", "leash_knot", "lightning_bolt", "llama_spit", "marker", "painting", "shulker_bullet", "snowball", "tnt", "trident", "wither_skull",
+]
+const THING_ENDS: [str; 10] = ["_boat", "_raft", "minecart", "_display", "_frame", "_potion", "arrow", "fireball", "wind_charge", "_spawner"]
 
 /// `block_change`: the block state.
 ///
@@ -349,9 +371,10 @@ impl Handler<Store> for BlockChange {
         if ctx.store.changed(at, is_fire(state)) {
             fire_out(mut ctx, at)
         }
-        ctx.w.position(at, ctx.to)
-        ctx.w.varint(try ctx.store.down.maps.state(state))
+        // What the client gets may lie under a coat, which shows by now.
         try lay(mut ctx)
+        ctx.w.position(at, ctx.to)
+        ctx.w.varint(ctx.store.coats.under(at, state) ?? (try ctx.store.down.maps.state(state)))
         try lay_out(mut ctx)
     }
 }
@@ -404,6 +427,8 @@ impl Handler<Store> for MultiBlockChange {
         let n = try ctx.r.count(MAX_LIST)
         ctx.w.varint(i32.wrap(n))
         var obstacles = ctx.store.obstacles.take(x, z)
+        var changes = List<(Position, i64)>()
+        changes.reserve(n)
         for _ in 0usize..n {
             let record = try ctx.r.varlong()
             let state = i32.wrap(record >> 12)
@@ -416,10 +441,14 @@ impl Handler<Store> for MultiBlockChange {
             if ctx.store.changed(at, is_fire(state)) {
                 fire_out(mut ctx, at)
             }
-            ctx.w.varlong((i64(try ctx.store.down.maps.state(state)) << 12) | (record & 0xFFF))
+            changes.push((at, record))
         }
         ctx.store.obstacles.load(x, z, obstacles)
         try lay(mut ctx)
+        for (at, record) in changes {
+            let state = i32.wrap(record >> 12)
+            ctx.w.varlong((i64(ctx.store.coats.under(at, state) ?? (try ctx.store.down.maps.state(state))) << 12) | (record & 0xFFF))
+        }
         try lay_out(mut ctx)
     }
 }
@@ -712,13 +741,28 @@ impl Handler<Store> for LevelEvent {
     }
 }
 
-/// `block_action` (vanilla `block_event`): the block ID.
+/// `block_action` (vanilla `block_event`): the block ID. A chest under the coat of a copper one hears that nobody looks into it, or its lid
+/// would open through the coat, whose lid stays shut. A piston that moves takes what is shown over the blocks
+/// it moves away before them.
 pub struct BlockAction {}
+
+/// 26.4's numbers of the two pistons, and what they do (`PistonBaseBlock`, 26.4 jar): out, in, and in without what it held.
+const STICKY_PISTON: i32 = 138
+const PISTON: i32 = 149
+const GOES_OUT: u8 = 0
 
 impl Handler<Store> for BlockAction {
     fn run(ctx: mut Ctx<Store>) ! Error {
-        try ctx.r.copy_to(mut ctx.w, 10usize)
-        ctx.w.varint(try ctx.store.down.maps.block(try ctx.r.varint()))
+        let at = try ctx.r.position(ctx.from)
+        let (does, way) = (try ctx.r.u8(), try ctx.r.u8())
+        let block = try ctx.r.varint()
+        ctx.w.position(at, ctx.to)
+        ctx.w.u8(does)
+        ctx.w.u8(if ctx.store.coats.covers(at) { 0u8 } else { way })
+        ctx.w.varint(try ctx.store.down.maps.block(block))
+        if block == PISTON or block == STICKY_PISTON {
+            if does == GOES_OUT { push(mut ctx, at, usize(way)) } else if block == STICKY_PISTON { pull(mut ctx, at, usize(way)) }
+        }
     }
 }
 
@@ -1100,37 +1144,23 @@ pub struct AwardStats {}
 
 impl Handler<Store> for AwardStats {
     fn run(ctx: mut Ctx<Store>) ! Error {
-        let n = try ctx.r.count(MAX_LIST)
-        var body = Writer.new()
-        var kept = 0
-        for _ in 0usize..n {
-            let category = try ctx.r.varint()
-            let stat = try ctx.r.varint()
-            let amount = try ctx.r.varint()
-            var to = stat
-            var keep = true
-            if category == 0 {
-                to = try ctx.store.down.maps.block(stat)
-                keep = round_trips(stat, to, try ctx.store.up.maps.block(to))
-            } else if category >= 1 and category <= 5 {
-                to = try ctx.store.down.maps.item(stat)
-                keep = round_trips(stat, to, try ctx.store.up.maps.item(to))
-            } else if category == 6 or category == 7 {
-                to = try ctx.store.down.maps.entity(stat)
-                keep = round_trips(stat, to, try ctx.store.up.maps.entity(to))
-            } else if category != 8 {
-                fail "unknown statistic category {category}"
-            }
-            if keep {
-                body.varint(category)
-                body.varint(to)
-                body.varint(amount)
-                kept += 1
-            }
+        var all = try Passing.of(mut ctx.r)
+        loop {
+            let (kind, id) = (try all.next(mut ctx.r, ctx.store.down.maps.ids, ctx.store.up.maps.ids)) else break
+            try all.put(mut ctx.r, kind, try stat(ctx.store, kind, id))
         }
-        ctx.w.varint(kept)
-        ctx.w.raw(body.into_bytes())
+        all.end(mut ctx.w)
     }
+}
+
+// Statistic `id` of `kind` in 26.3, or none if 26.3 lacks the mob it counts. For all that is no block and no item.
+fn stat(s: Store, kind: i32, id: i32) -> i32? ! Error {
+    if kind == 6 or kind == 7 {
+        let to = try s.down.maps.entity(id)
+        return if round_trips(id, to, try s.up.maps.entity(to)) { some(to) } else { none }
+    }
+    if kind != 8 { fail "unknown statistic category {kind}" }
+    return some(id)
 }
 
 /// `entity_effect` (vanilla `update_mob_effect`): the effect.

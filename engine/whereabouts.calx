@@ -96,6 +96,15 @@ impl Moves {
         if id == self.teleport and (try r.i32()) & 24 != 0 { return none }
         return some((degrees_to_angle(yaw), degrees_to_angle(pitch)))
     }
+
+    /// The way a mob's head looks, as an angle of a byte, if packet `id` says that too. The server then sends no `entity_head_rotation` for it
+    /// (`ServerEntity.sendChanges`, 26.4.1 jar).
+    pub fn head(self, id: i32, body: List<u8>) -> u8? ! WireError {
+        // A float, and whether it is on the ground.
+        if id != self.path or body.len() < 5usize { return none }
+        var r = Reader.new(body[body.len() - 5usize..])
+        return some(degrees_to_angle(try r.f32()))
+    }
 }
 
 /// More mobs than are ever near one player. The list starts over past it, and those from before are nowhere.

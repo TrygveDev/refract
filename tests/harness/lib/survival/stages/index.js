@@ -52,10 +52,12 @@ import stonecutter from './stonecutter.js'
 import newBlocks from './new-blocks.js'
 import blockLooks from './block-looks.js'
 import blockDisplays from './block-displays.js'
+import wholeBlocks from './whole-blocks.js'
 import tripwire from './tripwire.js'
 import stand from './stand.js'
 import steerThrough from './steer-through.js'
 import walkThrough from './walk-through.js'
+import softGround from './soft-ground.js'
 import oneClick from './one-click.js'
 import storage from './storage.js'
 import crafting from './crafting.js'
@@ -103,9 +105,9 @@ import hoard from './hoard.js'
 export const STAGES = [
   dig,
   newBlocks,
-  blockLooks, blockDisplays, tripwire,
+  blockLooks, blockDisplays, wholeBlocks, tripwire,
   stand,
-  walkThrough, steerThrough,
+  walkThrough, softGround, steerThrough,
   oneClick,
   refused,
   pickup,

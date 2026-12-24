@@ -1,0 +1,128 @@
+// What lies *under* a coat (coats.js) that is smaller than the usual stand-in, which would stick out beside it: a block state the pack draws nothing for, or
+// another of the client's own that the coat hides. The client gets it in place of the stand-in for as long as the coat is there (engine/steps/s777_778/laid.calx),
+// so that farther off it has the stand-in as before. The player bumps into it, aims at it and digs it, so it is no worse at any of these than the stand-in is.
+import { covers, seen } from './coats.js'
+import { apart, atRest, missed } from './facts.js'
+import { opened } from './match.js'
+import { FLAT, partsOfLine } from './old.js'
+import { partsOf } from './states.js'
+
+// The kinds of carrier to draw as nothing, by class, and the picture of what flies about when one breaks: of what most often lies on it. From 1.13 on a game doesn't draw the ground
+// under a low slab, and a campfire leaves a narrow strip of that open. There the slab has a `floor`, as dark as the coal.
+const EMPTY = [
+  { of: 'SaplingBlock', bits: 'block/moss_block' },
+  { of: 'WeightedPressurePlateBlock', bits: 'block/oak_planks' },
+  { of: 'FarmBlock', bits: 'block/copper_block' },
+  { of: 'ChorusFlowerBlock', bits: 'block/oak_planks' },
+  { of: 'SlabBlock', type: 'bottom', bits: 'block/oak_log', floor: 'block/coal_block' },
+  { of: 'SlabBlock', type: 'top', bits: 'block/moss_block' }
+]
+
+// A vine that hangs on nothing is in no world, as the server takes such a one away. It is all there is to climb that can be empty. Up to 1.12.2 what goes as it hangs under a whole block, and
+// is drawn as another line there. Later games can't aim at it.
+function looseVine (states, newest) {
+  const loose = states.find(s => s?.line && s.block === 'vine' && !['north', 'east', 'south', 'west', 'up'].some(side => s.props[side] === 'true'))
+  return loose ? [{ carrier: { ...loose, as: newest(loose.id), by: 'vine', ids: [loose.id], twins: new Map() }, bits: 'block/weeping_vines_plant' }] : []
+}
+
+/**
+ * Takes one carrier of each kind in EMPTY out of `spare`: { spare, empty: [{ carrier, bits }] }. `states` are all of the client's, and `newest` gives the newest game's state that comes down to one. Up to 1.12.2 there are so few that otherwise none would be left. As
+ * a carrier an empty sapling shows one block, and under coats it does so for a hundred. Of what can stand in water it takes a dry one and a wet one.
+ */
+export function setAside (spare, states = [], newest = () => undefined) {
+  const empty = EMPTY.flatMap(({ of, type, ...how }) => [false, true].flatMap(wet => {
+    const carrier = spare.find(c => c.facts.class === of && !!c.wet === wet && !c.is.solid && !c.only && (!type || c.props.type === type))
+    return carrier ? [{ carrier, ...how }] : []
+  }))
+  return { spare: spare.filter(c => !empty.some(e => e.carrier === c)), empty: [...empty, ...looseVine(states, newest)] }
+}
+
+const climbs = ({ class: name }) => /Ladder|Vine|Scaffolding/.test(name)
+
+// What the client takes a click on for its own, by class. On anything else it puts down the block it holds, which is gone again when the server has opened the gate.
+const CLICKED = new RegExp(['Button', 'Door', 'Gate', 'Lever', 'Chest', 'CraftingTable', 'Furnace', 'Anvil', '^BedBlock', 'Repeater', 'Comparator', 'Daylight', 'NoteBlock',
+  'Jukebox', 'Cake', 'Hopper', 'Dispenser', 'Dropper', 'Beacon', 'EnchantmentTable', 'BrewingStand', 'Cauldron', 'DragonEgg', 'FlowerPot', 'ShulkerBox', 'Grindstone',
+  'Stonecutter', 'Loom', 'Lectern', 'Barrel', 'BellBlock', 'Smithing', 'Cartography', 'Crafter', 'Shelf', 'Composter', 'RespawnAnchor'].join('|'))
+const clicks = ({ class: name }) => CLICKED.test(name)
+
+// How much of what lies under a coat, of all its dots, may show in the holes of that. The stand-in may more (`covers`), as it is what the block was before.
+const SHOWS = 0.02
+
+/** How much of the ground may show beside a coat, of 256 dots, over a state that has a floor drawn. */
+const STRIP = 48
+// The same for a coat, from straight above: where it has nothing that looks up.
+const ground = ({ spots }) => 256 - new Set(spots.filter(({ at, side, lean }) => side === 1 && !lean && at.every(n => n >= 0 && n <= 16)).map(({ at: [x, , z] }) => Math.floor(x) * 16 + Math.floor(z))).size
+
+/** Up to this hard, a block may lie under its coat as one that breaks at a touch. The server digs on at such a one by itself (engine/dig_speed.calx), which takes a hand 0.75 s for this. */
+const QUICK = 0.5
+
+/**
+ * Finds what lies under the coat of a look: a function of the block, its look and what the coat shows (`seen` in coats.js) that gives { as }, the state of the newest game
+ * that comes down to it, with { carrier, bits, floor } if it is drawn as nothing. Null if there is nothing fit, and {} where the stand-in is water, which hides nothing.
+ * `chosen` is what blocks.js chose and `down` the mapping to the version.
+ */
+export function beneath ({ client, chosen, protocol, down }) {
+  const { states, empty } = chosen
+  const reach = new Map(down.map((id, i) => [id, i]).reverse())
+  const lent = new Set([...chosen.spare, ...empty.map(e => e.carrier)].map(c => c.line ?? c.id))
+  const parts = s => {
+    if (protocol < FLAT) return !s.placed ? s.line && partsOfLine(client, s.line) : s.block === 'flower_pot' ? partsOfLine(client, 'flower_pot#contents=empty') : null
+    const file = `blockstates/${s.block}.json`
+    return client.has(file) ? partsOf(client.json(file), s.props) : null
+  }
+  // One of each kind is enough, as the others are the same to a player. Up to 1.12.2 a pot is told what is in it apart from its state, and an empty one that nothing is.
+  const kinds = new Map()
+  const add = (s, rest) => {
+    const key = [rest.carrier ? '' : s.line ?? JSON.stringify([s.block, s.props]), s.is.key, s.wet, s.facts.class].join('|')
+    if (!kinds.has(key)) kinds.set(key, { s, one: rest })
+  }
+  for (const { carrier, ...how } of empty) add(carrier, { as: carrier.as ?? reach.get(carrier.id), carrier, ...how, ...!(carrier.is.hides) && { floor: undefined } })
+  if (protocol >= FLAT) for (const c of chosen.free) if (!c.only && !c.is.solid) add(c, { as: reach.get(c.id), carrier: c, bits: 'block/oak_planks' })
+  for (const s of states) if (s && !s.is.solid && !s.is.moved && !lent.has(s.line ?? s.id) && reach.has(s.id)) add(s, { as: reach.get(s.id) })
+  const all = [...kinds.values()]
+  const drawn = new Map()
+  const formOf = s => {
+    if (!drawn.has(s)) { const its = parts(s); drawn.set(s, its?.length ? seen(client, its)?.form : null) }
+    return drawn.get(s)
+  }
+  return (block, look, coat) => {
+    const real = look.is
+    const nows = [...new Set(look.states.map(id => states[down[id]]))]
+    if (nows.every(s => s.block === 'water')) return look.wet ? {} : null
+    const before = nows.map(s => ({ s, bump: apart(real.collision, s.is.collision), past: missed(atRest(real), atRest(s.is)) }))
+    const than = pick => Math.min(...before.map(pick))
+    const worse = (one, other) => one > other + 1e-6
+    let best = null
+    for (const { s, one } of all) {
+      const { is, facts } = s
+      const bump = apart(real.collision, is.collision)
+      if (worse(bump[0], than(b => b.bump[0])) || worse(bump[1], Math.max(than(b => b.bump[1]), 0.05))) continue
+      const past = missed(atRest(real), atRest(is))
+      if (past > Math.max(0.5, than(b => b.past))) continue
+      if (s.wet !== look.wet && nows.some(n => s.wet !== n.wet)) continue
+      if (worse(Math.abs(is.light - real.light), than(b => Math.abs(b.s.is.light - real.light)))) continue
+      if (climbs(facts) !== climbs(block.facts) && nows.some(n => climbs(facts) !== climbs(n.facts))) continue
+      if (clicks(block.facts) && nows.every(n => clicks(n.facts)) && !clicks(facts)) continue
+      // Drawn as nothing, it still keeps the game from drawing what is next to it.
+      if (one.carrier && opened(is, look.shape.covers, true).some(side => side !== 'down' || ground(coat.form) > (one.floor ? STRIP : 0))) continue
+      if (is.hard === 0 && real.hard > QUICK && nows.every(n => n.is.hard > 0)) continue
+      const slower = Math.abs(Math.log2((Math.max(is.hard, 0) + 0.1) / (Math.max(real.hard, 0) + 0.1)))
+      const cost = 8 * (bump[0] * 4 + bump[1]) + 4 * Math.min(1, past + apart(atRest(real), atRest(is))[1]) + (facts.sound === block.facts.sound ? 0 : 0.5) + (climbs(facts) === climbs(block.facts) ? 0 : 2) + (one.carrier ? 0 : 1.5) +
+        (clicks(facts) && !clicks(block.facts) ? 1 : 0) + slower / 4 + (is.hard === 0 && real.hard > 0 ? 1 : 0) + (is.replaced === real.replaced ? 0 : 1) + Math.abs(is.dims - real.dims) / 15
+      if (best && cost >= best.cost) continue
+      // One that can be seen may not stick out either.
+      if (!one.carrier && !(formOf(s)?.spots.length && covers(coat.form, formOf(s), SHOWS))) continue
+      best = { cost, one }
+    }
+    return best?.one ?? null
+  }
+}
+
+/** The empty states that lie under `coats`, as blocks.js has what it shows: each with a look that has no parts. */
+export function emptied (coats) {
+  const used = new Map(coats.flatMap(c => [...c.unders.values()]).filter(u => u.carrier).map(u => [u.carrier, u]))
+  return [...used.values()].map(({ carrier, bits, floor }) => ({
+    block: { name: 'air', facts: carrier.facts },
+    looks: [{ look: { parts: [], states: [], shape: {}, props: {}, bits, floor }, carrier, how: 'whole' }]
+  }))
+}

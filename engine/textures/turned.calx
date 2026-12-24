@@ -34,10 +34,12 @@ fn add_turned(source: List<u8>, how: u32, by: usize, grow: f64, without: u32, ou
         var shown = String("")
         let Json.Object(faces) = e.get("faces") ?? Json.Null else fail String("an element has no faces")
         for (side, face) in faces {
-            let name = (face.get("texture") ?? Json.Null).as_str() ?? ""
+            let said = (face.get("texture") ?? Json.Null).as_str() ?? ""
+            // A heavy core's model leaves out the hash.
+            let name = if said.starts_with("#") { said.copy() } else { "#{said}" }
             if particle.is_empty() { particle = name.copy() }
             let place = SIDES.position(|s| s == side) else fail "a block has no side {side}"
-            let given = if let said = face.get("uv") { try numbers(said, 4) } else { usual(side, from, to) }
+            let given = if let uv = face.get("uv") { try numbers(uv, 4) } else { usual(side, from, to) }
             let (uv, before) = locked(given, usize.wrap((face.get("rotation") ?? Json.Int(0)).as_i64() ?? 0) / 90 % 4, how >> u32.wrap(place * 2) & 3)
             let (now, more) = goes_to(side, turn)
             let there = SIDES.position(|s| s == now)!

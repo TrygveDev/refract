@@ -1,0 +1,156 @@
+/// Whole blocks on 1.8 (`textures.looks.How.Swap`): over each side of a stand-in an armor stand nobody sees wears a *plate*, an item with one picture
+/// of the newer block (tools/textures/plates.js, which makes them). This says where such a stand is, and which of them don't wear theirs yet.
+///
+/// **Turned.** A picture has one place in its item, so the stand is turned: its body to the side of the block, and its head for the picture. One that lies on the ground
+/// or under a ceiling is turned by the body alone. A stand that sneaks is a little lower, and so there is one for each side whose feet are where the game has a place for them, at a
+/// 32nd of a block, and in the place beside the block. That is where the light is taken from. Only for the lower side it is one place farther down (`TWO_BELOW` in `laid`).
+///
+/// **In front of the stand-in.** `laid.RINGS` moves a coat by less than a 32nd of a block. A stand of 1.8 can't be moved by that, so its head leans instead: the plate is far from the
+/// neck, and all of it but one corner comes out of the block by it. A game takes a new pose at once.
+///
+/// **What a stand wears comes last.** 1.8 draws a new entity as if it looked straight ahead until its next tick, whatever it is told (`RendererLivingEntity`, 1.8.9 jar), and a
+/// plate would be across the block for that moment.
+module steps.s777_778.plates
+
+import textures.looks.{Model}
+
+/// How an armor stand is that holds a plate.
+pub struct Standing {
+    /// Where its feet are from the lowest corner of the block, in 32nds of a block.
+    pub feet: (i32, i32, i32)
+    /// How many quarters its body is turned from the south to the west.
+    pub yaw: i32
+    /// How its head is turned around x, y and z, in degrees.
+    pub pose: (f32, f32, f32)
+    pub sneaks: bool
+}
+
+/// For each side in the order of `Model.side`, and for each quarter that the picture is turned there. A side that stands has two of them. `standFor` in
+/// tools/textures/plates.js works them out, and its test reads this.
+const FEET: [(i32, i32, i32); 24] = [
+    (1, -45, 31), (31, -45, 31), (31, -45, 1), (1, -45, 1),
+    (1, 34, 1), (31, 34, 1), (31, 34, 31), (1, 34, 31),
+    (31, 13, -20), (1, 13, -20), (31, 13, -20), (1, 13, -20),
+    (1, 13, 52), (31, 13, 52), (1, 13, 52), (31, 13, 52),
+    (-20, 13, 1), (-20, 13, 31), (-20, 13, 1), (-20, 13, 31),
+    (52, 13, 31), (52, 13, 1), (52, 13, 31), (52, 13, 1),
+]
+const YAW: [i32; 24] = [0, 3, 2, 1, 0, 1, 2, 3, 2, 2, 2, 2, 0, 0, 0, 0, 1, 1, 1, 1, 3, 3, 3, 3]
+
+/// How far a head leans at each of `laid.RINGS`, in degrees around two axes. At the middle of the plate that is as far as a coat of a newer game is moved there. What lies under a
+/// ceiling is farther from its block than any of them.
+const LEANS: [f32; 9] = [0.0f32, 0.02f32, 0.03f32, 0.04f32, 0.06f32, 0.08f32, 0.12f32, 0.16f32, 0.24f32]
+
+/// Which side of its block `model` lies on, from 0 on, and by how many quarters its picture is turned there.
+fn place_of(model: Model) -> (i32, i32) { return (model.side - 1, model.number & 3) }
+
+/// Which of the items that carry pictures has it.
+pub fn carrier(number: i32) -> usize { return usize.wrap(number >> 2) }
+
+/// The stand for `model`, for a block that is in ring `ring`.
+pub fn standing(model: Model, ring: i32) -> Standing {
+    let (side, turn) = place_of(model)
+    let at = usize.wrap(side * 4 + turn)
+    let lean = LEANS[usize.wrap(ring)]
+    let pose = match side {
+        0 => (90.0f32, 0.0f32, 0.0f32),
+        1 => (-90.0f32 - lean, 0.0f32, -lean),
+        _ => (-lean, lean, if turn & 1 == 1 { 90.0f32 } else { 0.0f32 }),
+    }
+    return Standing { feet: FEET[at], yaw: YAW[at], pose: pose, sneaks: side != 0 }
+}
+
+/// How many ticks of its client a new stand is there before it gets its plate. One would do if packets came as evenly as they are sent.
+const BARE_FOR: i32 = 3
+
+/// The stands that don't wear their plates yet.
+pub struct Waiting {
+    /// For each its model's number, and the tick it gets it in.
+    who: Map<i32, (i32, i32)>
+    /// The same ticks, in their order.
+    order: List<(i32, i32)>
+    now: i32
+}
+
+impl Waiting {
+    pub fn new() -> Waiting { return Waiting { who: Map<i32, (i32, i32)>(), order: [], now: 0 } }
+
+    /// Stand `id` is new, and is to wear plate `number`.
+    pub fn comes(mut self, id: i32, number: i32) {
+        let then = self.now + BARE_FOR
+        self.who.insert(id, (number, then))
+        self.order.push((id, then))
+    }
+
+    /// Stand `id` is to wear plate `number` now. Whether it is one that waits, and will get that one.
+    pub fn wears(mut self, id: i32, number: i32) -> bool {
+        let one = self.who.get(id) else return false
+        self.who.insert(id, (number, one.1))
+        return true
+    }
+
+    pub fn goes(mut self, id: i32) { if not self.order.is_empty() { _ = self.who.remove(id) } }
+
+    pub fn clear(mut self) {
+        self.who.clear()
+        self.order.clear()
+    }
+
+    /// A tick of the client is over. Gives the stands that get their plates now, with the plates' numbers.
+    pub fn tick(mut self) -> List<(i32, i32)> {
+        var out = List<(i32, i32)>()
+        if self.order.is_empty() {
+            self.now = 0
+            return out
+        }
+        self.now += 1
+        var done = 0usize
+        while done < self.order.len() and self.order[done].1 <= self.now {
+            let (id, then) = self.order[done]
+            done += 1
+            // One that has gone and come again has a later tick.
+            let one = self.who.get(id) else continue
+            if one.1 != then { continue }
+            _ = self.who.remove(id)
+            out.push((id, one.0))
+        }
+        if done > 0usize { self.order = self.order[done..] }
+        return out
+    }
+}
+
+fn plate(side: i32, number: i32) -> Model { return Model { number: number, side: side } }
+
+@test
+fn a_stand_is_in_the_place_beside_its_block() {
+    for side in 1..7 {
+        for turn in 0..4 {
+            let s = standing(plate(side, 8 + turn), 0)
+            let (x, y, z) = s.feet
+            // Two places below for a lower side, and else the next one.
+            let beside = [(0, -2, 0), (0, 1, 0), (0, 0, -1), (0, 0, 1), (-1, 0, 0), (1, 0, 0)][usize.wrap(side - 1)]
+            assert((x >> 5, y >> 5, z >> 5) == beside, "{side}")
+            assert(s.sneaks == (side != 1))
+        }
+    }
+    assert(standing(plate(3, 5), 0).pose == (0.0f32, 0.0f32, 90.0f32) and standing(plate(2, 5), 0).pose == (-90.0f32, 0.0f32, 0.0f32))
+    assert(standing(plate(1, 5), 8).pose == standing(plate(1, 5), 0).pose and carrier(11) == 2usize)
+}
+
+@test
+fn a_new_stand_wears_nothing_for_a_moment() {
+    var w = Waiting.new()
+    assert(w.tick().is_empty())
+    w.comes(-5, 8)
+    w.comes(-6, 9)
+    assert(w.tick().is_empty())
+    // One has another plate by then, and one is gone, and is there again.
+    assert(w.wears(-5, 12) and not w.wears(-7, 12))
+    w.goes(-6)
+    w.comes(-6, 10)
+    assert(w.tick().is_empty() and w.tick() == [(-5, 12)] and w.tick() == [(-6, 10)])
+    assert(w.tick().is_empty() and not w.wears(-5, 3))
+    w.comes(-8, 1)
+    w.clear()
+    for _ in 0..4 { assert(w.tick().is_empty()) }
+}

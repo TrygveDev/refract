@@ -91,13 +91,12 @@ const LEAVES_OUT = 755
 export function way (look, carrier, protocol) {
   const { is, only } = carrier
   const { shape, veil, still, covers } = look.shape
+  if (is.solid && look.filled) return 'whole'
   if (is.solid && !look.opaque) return shape === 'cube' ? 'clear' : 'shape'
   const can = draws(carrier)
   const cut = veil === 1 && (can === 0 || (can === 2 && protocol < LEAVES_OUT))
   if (cut ? !still : veil > can) return 'clear'
-  // A block next to it isn't drawn on the side the carrier covers. If the look leaves that open, one sees
-  // through the world there.
-  if (is.hides && !is.solid && !only && SIDES.some(side => hidden(is.outline, side) & ~covers[side])) return 'shape'
+  if (!is.solid && !only && opened(is, covers).length) return 'shape'
   return cut ? 'pieces' : 'whole'
 }
 
@@ -105,6 +104,7 @@ const SIDES = ['down', 'up', 'north', 'south', 'west', 'east']
 const LINE = Array.from({ length: 16 }, (_, i) => 1n << BigInt(i))
 const ACROSS = LINE.reduce((a, b) => a | b)
 const DOWN = LINE.reduce((a, _, i) => a | 1n << BigInt(i * 16), 0n)
+const WHOLE = (1n << 256n) - 1n
 const EDGES = [ACROSS, ACROSS << 240n, DOWN, DOWN << 15n]
 
 // What of a neighbor's side a carrier hides, as `reach` counts it. The game leaves a side out if all of it is
@@ -120,6 +120,18 @@ function hidden (outline, side) {
     })))
   }
   return sides.get(outline)[side]
+}
+
+/**
+ * The sides at which one sees through the world if a look that covers so much of each goes as a state that `is` such: a block next to that isn't drawn on the side the
+ * state covers. With `blocks` only those where whole blocks go missing, not just slabs.
+ */
+export function opened (is, covers, blocks = false) {
+  if (!is.hides) return []
+  return SIDES.filter(side => {
+    const all = hidden(is.outline, side)
+    return all & ~covers[side] && (!blocks || all === WHOLE)
+  })
 }
 
 /** How often a click on a look may go past its carrier. */
@@ -185,6 +197,7 @@ export function cost (block, look, carrier, now, protocol, slowly = false) {
   if (way(look, carrier, protocol) === 'pieces') sum += 0.3
   // Leaves and the like are few, and the only ones for what light gets through.
   if (!is.solid && look.opaque) sum += 2.5
+  if (is.solid && look.filled) sum += 1
   return sum > MOST ? 'shape' : sum
 }
 

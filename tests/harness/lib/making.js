@@ -40,8 +40,8 @@ async function make (maker, { root, exe, env, xlate }) {
   console.log(`${code === 0 ? 'made again by' : 'FAILED'} ${by} in ${Math.round((Date.now() - began) / 1000)} s`)
   if (code !== 0) console.log(one.lines.slice(-20).join('\n'))
   if (code !== 0) return false
-  // Each writes its files even when they come out as they were. One that has written none did something else, or nothing, and doesn't say so.
-  const wrote = [...written(root, maker)].some(([file, when]) => before.get(file) !== when)
+  // Each writes its files even when they come out as they were, or says that none had to be written, as refract_datagen.calx does. One that does neither did something else, or nothing.
+  const wrote = [...written(root, maker)].some(([file, when]) => before.get(file) !== when) || one.lines.some(line => /^wrote 0 of [1-9]\d* files/.test(line))
   if (!wrote) console.log(`FAILED ${by}: it ended as if all were well, and wrote none of the files it makes`)
   return wrote
 }

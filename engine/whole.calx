@@ -57,8 +57,8 @@ const MAX_FINE: usize = 4096
 /// A stack larger than this goes down as it is.
 const MAX_STACK: usize = 1048576
 
-/// What the trips of one call may cost, in bytes times steps. This much takes about a millisecond.
-pub const TRIP_WORK: usize = 65536
+/// What the trips of one call may cost, in bytes times steps. This much takes about a third of a millisecond.
+pub const TRIP_WORK: usize = 16384
 /// What a trip costs however small the stack is, in bytes.
 const TRIP_BASE: usize = 56
 /// A box with more bytes in it than this never takes a trip.
@@ -425,17 +425,32 @@ pub fn mend(whole: Whole?, body: own List<u8>) -> List<u8>? ! Error {
 pub fn number(stack: Parts) -> i64? {
     if stack.size() > MAX_STACK { return none }
     var w = Writer.new()
-    var alone = stack.whole()
-    alone.count = 1
-    alone.write(mut w, true)
-    return some(i64.wrap(hash(w.into_bytes())))
+    w.varint(stack.item)
+    w.varint(i32.wrap(stack.added.len()))
+    for (kind, _) in stack.added { w.varint(kind) }
+    for kind in stack.removed { w.varint(kind) }
+    var h = hash(w.into_bytes(), 0)
+    for (_, body) in stack.added { h = hash(body, h) }
+    return some(i64.wrap(h))
 }
 
-// A stack can be a book of a hundred pages, so it goes eight bytes at a time. Each eight are mixed so that a
+// The number of `bytes` that come after what has the number `before`. A stack can be a book of a hundred pages, so it goes eight bytes at
+// a time, and as long as there are that many, 32. Each eight are mixed so that a
 // difference in any of them reaches all the bits, and what doesn't fill eight goes last, with zeros before it.
-fn hash(bytes: List<u8>) -> u64 {
-    var h = 14695981039346656037u64 ^ u64(bytes.len())
+fn hash(bytes: List<u8>, before: u64) -> u64 {
+    var h = 14695981039346656037u64 ^ u64(bytes.len()) ^ before
     var at = 0usize
+    while at + 32usize <= bytes.len() {
+        h = (h ^ u64_le(bytes, at)).wrapping_mul(MIX)
+        h ^= h >> 32
+        h = (h ^ u64_le(bytes, at + 8usize)).wrapping_mul(MIX)
+        h ^= h >> 32
+        h = (h ^ u64_le(bytes, at + 16usize)).wrapping_mul(MIX)
+        h ^= h >> 32
+        h = (h ^ u64_le(bytes, at + 24usize)).wrapping_mul(MIX)
+        h ^= h >> 32
+        at += 32usize
+    }
     while at + 8usize <= bytes.len() {
         h = (h ^ u64_le(bytes, at)).wrapping_mul(MIX)
         h ^= h >> 32
@@ -450,8 +465,8 @@ fn hash(bytes: List<u8>) -> u64 {
 const MIX: u64 = 0x9E3779B97F4A7C15
 
 /// `stack` with its note.
-pub fn noted(stack: Parts, key: i64) -> Parts ! Error {
-    var out = stack.whole()
+pub fn noted(stack: own Parts, key: i64) -> Parts ! Error {
+    var out = stack
     try out.put(NOTE, key)
     return out
 }
@@ -546,6 +561,8 @@ fn a_box_has_what_the_server_put_in_it() {
 
 @test
 fn equal_stacks_have_the_same_number() {
+    // The same bytes, divided among two components in another way.
+    assert(number(stack_of("0105020003010904020201")) != number(stack_of("0105020003020902040101")))
     assert(number(stack_of("01050100030109")) == number(stack_of("40050100030109")))
     assert(number(stack_of("01050100030109")) != number(stack_of("01050100030108")))
 }
@@ -553,18 +570,18 @@ fn equal_stacks_have_the_same_number() {
 @test
 fn every_byte_of_a_stack_counts_for_its_number() {
     var bytes = List<u8>()
-    for k in 0..21 { bytes.push(u8.wrap(k)) }
+    for k in 0..53 { bytes.push(u8.wrap(k)) }
     var seen = Set<u64>()
-    seen.insert(hash(bytes))
+    seen.insert(hash(bytes, 0))
     for i in 0usize..bytes.len() {
         for bit in 0..8 {
             var other = bytes.copy()
             other[i] = other[i] ^ u8.wrap(1u32 << bit)
-            assert(not seen.contains(hash(other)), "byte {i}, bit {bit}")
-            seen.insert(hash(other))
+            assert(not seen.contains(hash(other, 0)), "byte {i}, bit {bit}")
+            seen.insert(hash(other, 0))
         }
         // A stack that ends sooner is another one, even if only zeros are missing.
-        assert(not seen.contains(hash(bytes[..i])), "{i} bytes")
-        seen.insert(hash(bytes[..i]))
+        assert(not seen.contains(hash(bytes[..i], 0)), "{i} bytes")
+        seen.insert(hash(bytes[..i], 0))
     }
 }

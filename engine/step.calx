@@ -235,10 +235,13 @@ impl<S> Ctx<S> {
     }
 
     /// Tells the engine whether the client is shown newer blocks as its pack from Refract has them
-    /// (`textures.looks`), which decides how fast it digs them (`dig_speed`).
-    pub fn dressed(mut self, on: bool) {
-        self.effects.push(Effect.Dressed(on))
+    /// (`textures.looks`), and with `coats` displays over more of them, which decides how fast it digs them (`dig_speed`).
+    pub fn dressed(mut self, on: bool, coats: bool) {
+        self.effects.push(Effect.Dressed(on, coats))
     }
+
+    /// Whether some step has said so of this client by `dressed` before this packet.
+    pub fn has_pack(self) -> bool { return self.call.dressed }
 
     /// Tells the engine whether the client shows the windows it lacks as the pictures its pack from Refract has of them (`types.pictures`).
     /// Every step then finds it in `pictures`.
@@ -431,6 +434,11 @@ impl<S> Ctx<S> {
     pub fn sound_pack(self) -> Served? {
         let s = self.settings else return none
         return if s.value.flag("newer_sounds") { s.value.sounds.copy() } else { none }
+    }
+
+    /// The host has `made` for this client by now: `joined_pack` finds it from the next packet on.
+    pub fn joined_since(mut self, made: Joined) {
+        self.effects.push(Effect.Joined(made.copy()))
     }
 
     /// The pack made of the server's own at `url` with the SHA-1 `sha1` and Refract's for this client, if the host has it, or

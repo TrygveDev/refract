@@ -28,9 +28,12 @@ const CATEGORY_736: str = "ocean=0 plains=1 desert=2 extreme_hills=3 forest=4 ta
 /// Plains, for a biome with no category 1.16.1 knows (`none`, or none given).
 pub const PLAINS: i32 = 1
 
-// Dynamic registries can carry later vanilla names to this first fixed registry.
-// Match vegetation and climate before falling back to a generic category.
-const NEW_BIOMES: str = "dappled_forest=4 cherry_grove=132 pale_garden=29 ice_caves=12 lush_caves=21"
+/// The same for each biome of a newer game. A category says nothing of the climate: by `mountain` a meadow was the
+/// old mountains, where it snows from Y 94 on, and a grove was a forest, where it never does. So the one that has
+/// snow where the newer one has it, and of those the one whose grass is nearest in color.
+///
+/// From `snowy_plains` on they are the ones 1.18 only gave another name.
+const NEW_BIOMES: str = "meadow=27 cherry_grove=132 dappled_forest=4 pale_garden=29 grove=30 snowy_slopes=13 frozen_peaks=13 jagged_peaks=13 stony_peaks=1 mangrove_swamp=6 ice_caves=12 lush_caves=21 dripstone_caves=1 deep_dark=1 sulfur_caves=1 snowy_plains=12 old_growth_birch_forest=155 old_growth_pine_taiga=32 old_growth_spruce_taiga=160 windswept_hills=3 windswept_gravelly_hills=131 windswept_forest=34 windswept_savanna=163 sparse_jungle=23 stony_shore=25 wooded_badlands=38"
 
 /// The 1.16.1 ID of biome `name` (with or without the `minecraft` namespace), or none.
 pub fn biome_736(name: String) -> i32? {
@@ -134,5 +137,8 @@ fn biomes_by_name_and_by_category() {
     assert(biome_736(String("minecraft:cherry_grove")) == some(132))
     assert(biome_736(String("ice_caves")) == some(12))
     assert(biome_736(String("custom:ice_caves")) == none)
+    // It rains in a meadow and on stony peaks, however high, and snows in a grove.
+    assert(biome_736(String("minecraft:meadow")) == some(27) and biome_736(String("minecraft:stony_peaks")) == some(1))
+    assert(biome_736(String("minecraft:grove")) == some(30) and biome_736(String("minecraft:snowy_plains")) == some(12))
     assert(category_736(String("nether")) == 8 and category_736(String("none")) == PLAINS)
 }

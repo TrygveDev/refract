@@ -10,8 +10,8 @@ import std.nbt.{Tag}
 import step.{Ctx, Handler}
 import types.text.{down}
 import steps.s769_770.store.{Store, vanilla_sections, variant_map}
-import types.tags.{members, restore}
-import wire.{MAX_STRING, Reader, Writer}
+import types.tags.{pass_tags}
+import wire.{MAX_STRING, Writer}
 import words.component.{Words}
 
 const MAX_LIST: usize = 1048576
@@ -192,20 +192,8 @@ impl Handler<Store> for UpdateTags {
         for _ in 0usize..n {
             let registry = try ctx.r.string(MAX_STRING)
             ctx.w.string(registry, MAX_STRING)
-            try tags_of(ctx.store, registry, mut ctx.r, mut ctx.w)
+            try pass_tags(registry, ctx.store.down.ids, ctx.store.up.ids, mut ctx.r, mut ctx.w)
         }
-        try restore(ctx.lo, mut ctx.w)
-    }
-}
-
-fn tags_of(s: Store, registry: String, r: mut Reader, w: mut Writer) ! Error {
-    let tags = try r.count(MAX_LIST)
-    w.varint(i32.wrap(tags))
-    var kept = Writer.new()
-    for _ in 0usize..tags {
-        // Tags 1.21.4 doesn't know stay, as in step s770_771.
-        try r.copy_string(mut w, MAX_STRING)
-        try members(registry, s.down.ids, s.up.ids, mut r, mut w, mut kept)
     }
 }
 

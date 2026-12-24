@@ -943,6 +943,7 @@ impl Host for Pretend {
     fn warn(mut self, line: String) { self.log.push("warning: {line}") }
     fn watch(mut self, on: bool) { self.looks = on }
     fn joined(mut self, url: String, protocol: i32, theirs: Own) { panic("{url} for {protocol}: {theirs.list}") }
+    fn tell(mut self, connection: u64, url: String, name: String, sum: String) { panic("{connection}: {url}, {name}, {sum}") }
 }
 
 impl Pretend {
@@ -953,6 +954,7 @@ impl Pretend {
                 for (path, _) in self.files {
                     if path.starts_with(FOLDER) { names.push(path[FOLDER.len() + 1..]) }
                 }
+                names.sort()
                 return Answer { ok: true, data: names.join("\n").to_bytes() }
             },
             Read(path) => {
