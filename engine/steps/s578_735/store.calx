@@ -81,15 +81,15 @@ pub struct Temper {
 }
 
 /// The 1.16 custom statistics (`custom_stat`) as 1.15.2's: 1.16 inserted `strider_one_cm` at
-/// 19 and added `target_hit` (72) and `interact_with_smithing_table` (73); -1 for those.
-pub fn custom_stat(id: i32) -> i32 {
+/// 19 and added `target_hit` (72) and `interact_with_smithing_table` (73); none for those.
+pub fn custom_stat(id: i32) -> i32? {
     if id < 19 {
-        return id
+        return some(id)
     }
     if id == 19 or id > 71 {
-        return -1
+        return none
     }
-    return id - 1
+    return some(id - 1)
 }
 
 /// The 1.16 enchantments as 1.15.2's: 1.16 inserted `soul_speed` at 11; -1 for it.
@@ -226,7 +226,7 @@ fn the_mapping_data_has_this_steps_tables() ! Error {
 
 @test
 fn registries_the_data_lacks() {
-    assert(custom_stat(18) == 18 and custom_stat(19) == -1 and custom_stat(20) == 19 and custom_stat(71) == 70 and custom_stat(72) == -1)
+    assert(custom_stat(18) == some(18) and custom_stat(19) == none and custom_stat(20) == some(19) and custom_stat(71) == some(70) and custom_stat(72) == none)
     assert(enchantment(10) == 10 and enchantment(11) == -1 and enchantment(12) == 11 and enchantment(37) == 36)
     assert(menu(19) == 19 and menu(20) == 7 and menu(21) == 20 and menu(23) == 22)
     assert(biome(169) == 169 and biome(170) == NETHER and biome(173) == NETHER and biome(127) == 127)

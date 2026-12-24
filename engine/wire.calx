@@ -17,7 +17,7 @@ module wire
 
 import mappings.data.{WORDS}
 import mappings.lookup.{IdMap}
-import std.bytes.{find_byte, i64_be, put_i64_be, put_u32_be, put_u64_be, u32_be, u64_be, u64_le}
+import std.bytes.{find, find_byte, i64_be, put_i64_be, put_u32_be, put_u64_be, u32_be, u64_be, u64_le}
 import std.text.mutf8
 import std.text.utf8.{decode_lossy}
 
@@ -199,24 +199,36 @@ const LOW: u64 = 0x7F7F7F7F7F7F7F7F
 // of a byte sets its top bit unless they are zero, and never carries into the next byte. So `(x & LOW) + LOW | x` has all
 // eight top bits when no byte of `x` is zero, and the same with the top four bits of `~x` when no byte starts with 0xF.
 //
+// The last eight are looked at whether or not some of them were before, and a text of fewer is made one word of eight: most
+// texts are the names of an NBT tag's fields, and there are 50,000 in a chest of enchanted gear.
+//
 // A long text, such as a page of a book, is looked through once for each of the bytes it may not have. That is six searches
 // by the processor, 32 bytes at a time, where the loop takes two turns for every eight.
 fn is_same_in_java(text: List<u8>) -> bool {
-    if text.len() >= SEARCHED {
+    let n = text.len()
+    if n >= SEARCHED {
         for b in GROWS {
             if find_byte(text, b) != none { return false }
         }
         return true
     }
+    if n < 8usize {
+        if n == 0usize { return true }
+        let x = if n >= 4usize {
+            (u64(u32_be(text, 0usize)) << 32) | u64(u32_be(text, n - 4usize))
+        } else {
+            // One to three bytes: the first, the middle and the last.
+            0x2020202020000000 | (u64(text[0]) << 16) | (u64(text[n / 2usize]) << 8) | u64(text[n - 1usize])
+        }
+        return ((x & LOW) + LOW | x) & ((~x & 0x7070707070707070) + LOW | ~x) & TOP == TOP
+    }
+    let last = u64_le(text, n - 8usize)
+    if ((last & LOW) + LOW | last) & ((~last & 0x7070707070707070) + LOW | ~last) & TOP != TOP { return false }
     var i = 0usize
-    while i + 8usize <= text.len() {
+    while i + 8usize < n {
         let x = u64_le(text, i)
         if ((x & LOW) + LOW | x) & ((~x & 0x7070707070707070) + LOW | ~x) & TOP != TOP { return false }
         i += 8usize
-    }
-    while i < text.len() {
-        if text[i] == 0 or text[i] >= 0xF0 { return false }
-        i += 1usize
     }
     return true
 }
@@ -250,6 +262,8 @@ const ENTRY_WORK: i64 = 100
 /// The work for an NBT tag that is passed over. A step that passes over an item's data has often read it as well, to look for a mark, so its
 /// texts and arrays count here. Measured in a server.
 pub const SKIP_WORK: i64 = 55
+/// The work for a tag that is built, written again and dropped.
+pub const READ_WORK: i64 = 75
 /// More for a tag with a name.
 pub const NAMED_WORK: i64 = 50
 pub const ARRAY_BYTE_WORK: i64 = 2
@@ -345,12 +359,6 @@ impl Reader {
         return self.data
     }
 
-    fn need(self, n: usize) ! WireError {
-        if n > self.end - self.at {
-            fail self.short(n)
-        }
-    }
-
     fn short(self, n: usize) -> WireError {
         return bad("not enough bytes: {n} wanted, {self.end - self.at} left")
     }
@@ -379,7 +387,7 @@ impl Reader {
     }
 
     pub fn u16(mut self) -> u16 ! WireError {
-        try self.need(2usize)
+        if self.end - self.at < 2usize { fail self.short(2usize) }
         let p = self.at
         self.at += 2usize
         return u16.wrap((u32(self.data[p]) << 8) | u32(self.data[p + 1usize]))
@@ -687,6 +695,106 @@ impl Reader {
         return taken
     }
 
+    /// Copies up to `n` changed blocks to `w`, each two bytes that say where it is and its state, as `map` maps it. Gives how many it took: it
+    /// stops before one it can't take, as `map_states`.
+    pub fn map_placed(mut self, w: mut Writer, n: usize, map: IdMap) -> usize {
+        w.data.reserve(n * 5usize)
+        let known = map.len()
+        let size = self.end
+        var at = self.at
+        var taken = 0usize
+        while taken < n and at + 5usize <= size {
+            var id = usize(self.data[at + 2usize])
+            var next = at + 3usize
+            if id >= 128 {
+                let second = usize(self.data[next])
+                next += 1usize
+                id = (id & 127) | ((second & 127) << 7)
+                if second >= 128 {
+                    let third = usize(self.data[next])
+                    if third >= 128 { break }
+                    next += 1usize
+                    id = id | (third << 14)
+                }
+            }
+            if id >= known { break }
+            let to = if map.numbers == 0usize { map.list[id] } else { ((i32.wrap(id) & map.adds) + i32(WORDS[map.numbers + id])) & 0xFFFF }
+            if to < 0 or to >= 2097152 { break }
+            w.data.push(self.data[at])
+            w.data.push(self.data[at + 1usize])
+            if to < 128 {
+                w.data.push(u8.wrap(to))
+            } else {
+                w.data.push(u8.wrap(to) | 128)
+                if to < 16384 {
+                    w.data.push(u8.wrap(to >> 7))
+                } else {
+                    w.data.push(u8.wrap(to >> 7) | 128)
+                    w.data.push(u8.wrap(to >> 14))
+                }
+            }
+            at = next
+            taken += 1usize
+        }
+        self.at = at
+        return taken
+    }
+
+    /// The same for changed blocks from 1.16.2 on: each is one number, the state and in its low 12 bits where the block is. It stops before one
+    /// over four bytes, and before the packet's last three.
+    pub fn map_records(mut self, w: mut Writer, n: usize, map: IdMap) -> usize {
+        w.data.reserve(n * 4usize)
+        let known = map.len()
+        let size = self.end
+        var at = self.at
+        var taken = 0usize
+        while taken < n and at + 4usize <= size {
+            var record = u32(self.data[at])
+            var next = at + 1usize
+            if record >= 128 {
+                let second = u32(self.data[next])
+                next += 1usize
+                record = (record & 127) | ((second & 127) << 7)
+                if second >= 128 {
+                    let third = u32(self.data[next])
+                    next += 1usize
+                    record = record | ((third & 127) << 14)
+                    if third >= 128 {
+                        let fourth = u32(self.data[next])
+                        if fourth >= 128 { break }
+                        next += 1usize
+                        record = record | (fourth << 21)
+                    }
+                }
+            }
+            let id = usize(record >> 12)
+            if id >= known { break }
+            let to = if map.numbers == 0usize { map.list[id] } else { ((i32.wrap(id) & map.adds) + i32(WORDS[map.numbers + id])) & 0xFFFF }
+            if to < 0 or to >= 65536 { break }
+            let out = (u32.wrap(to) << 12) | (record & 0xFFF)
+            if out < 128 {
+                w.data.push(u8.wrap(out))
+            } else {
+                w.data.push(u8.wrap(out) | 128)
+                if out < 16384 {
+                    w.data.push(u8.wrap(out >> 7))
+                } else {
+                    w.data.push(u8.wrap(out >> 7) | 128)
+                    if out < 2097152 {
+                        w.data.push(u8.wrap(out >> 14))
+                    } else {
+                        w.data.push(u8.wrap(out >> 14) | 128)
+                        w.data.push(u8.wrap(out >> 21))
+                    }
+                }
+            }
+            at = next
+            taken += 1usize
+        }
+        self.at = at
+        return taken
+    }
+
     /// Copies up to `n` IDs to `w` as `down` maps them, without those `up` doesn't map back: they
     /// stand for a fallback. Gives how many it took and how many of them it wrote. It stops before
     /// an ID it can't take (one that a map lacks, one over two bytes, one cut off, or the packet's
@@ -731,22 +839,85 @@ impl Reader {
         return (taken, kept)
     }
 
+    /// Copies up to `n` statistics of blocks and items to `w`: each is a kind, what is counted and how many. Kind 0 is of blocks and 1 to 5 of
+    /// items, and either has its map down and the one up. One that the map up doesn't bring back is left out, as in `map_ids`. Gives how many
+    /// it took and how many of them it wrote. It stops before one it can't take: of another kind, or that a map lacks, one with an ID over two
+    /// bytes, or one of the packet's last eight bytes.
+    pub fn map_stats(mut self, w: mut Writer, n: usize, blocks: IdMap, blocks_up: IdMap, items: IdMap, items_up: IdMap) -> (usize, i32) {
+        let known = (blocks.len(), blocks_up.len(), items.len(), items_up.len())
+        let size = self.end
+        var at = self.at
+        var taken = 0usize
+        var kept = 0
+        while taken < n and at + 8usize <= size {
+            let kind = self.data[at]
+            if kind > 5 { break }
+            var id = usize(self.data[at + 1usize])
+            var next = at + 2usize
+            if id >= 128 {
+                let high = usize(self.data[next])
+                if high >= 128 { break }
+                id = (id & 127) | (high << 7)
+                next += 1usize
+            }
+            // How many: a VarInt that goes on as it is.
+            var last = next
+            if self.data[last] >= 128 { last += 1usize }
+            if last == next + 1usize and self.data[last] >= 128 { last += 1usize }
+            if last == next + 2usize and self.data[last] >= 128 { last += 1usize }
+            if last == next + 3usize and self.data[last] >= 128 { last += 1usize }
+            if self.data[last] >= 128 { break }
+            var old = -1
+            var back = -1
+            if kind == 0 {
+                if id < known.0 { old = if blocks.numbers == 0usize { blocks.list[id] } else { ((i32.wrap(id) & blocks.adds) + i32(WORDS[blocks.numbers + id])) & 0xFFFF } }
+                let there = usize.wrap(old)
+                if old >= 0 and there < known.1 { back = if blocks_up.numbers == 0usize { blocks_up.list[there] } else { ((old & blocks_up.adds) + i32(WORDS[blocks_up.numbers + there])) & 0xFFFF } }
+            } else {
+                if id < known.2 { old = if items.numbers == 0usize { items.list[id] } else { ((i32.wrap(id) & items.adds) + i32(WORDS[items.numbers + id])) & 0xFFFF } }
+                let there = usize.wrap(old)
+                if old >= 0 and there < known.3 { back = if items_up.numbers == 0usize { items_up.list[there] } else { ((old & items_up.adds) + i32(WORDS[items_up.numbers + there])) & 0xFFFF } }
+            }
+            if back < 0 or old >= 16384 { break }
+            if back == i32.wrap(id) {
+                w.data.push(kind)
+                if old >= 128 {
+                    w.data.push(u8.wrap(old) | 128)
+                    w.data.push(u8.wrap(old >> 7))
+                } else {
+                    w.data.push(u8.wrap(old))
+                }
+                w.data.extend(self.data[next..last + 1usize])
+                kept += 1
+            }
+            at = last + 1usize
+            taken += 1usize
+        }
+        self.at = at
+        return (taken, kept)
+    }
+
     /// A string as Java's `readUTF` reads it and NBT writes it: its length in bytes as an
     /// unsigned 16-bit number, then Modified UTF-8.
     pub fn java_string(mut self) -> String ! WireError {
-        let n = usize(try self.u16())
-        if n > self.left() {
+        if self.end - self.at < 2usize { fail self.short(2usize) }
+        let n = (usize(self.data[self.at]) << 8) | usize(self.data[self.at + 1usize])
+        self.at += 2usize
+        let from = self.at
+        if n > self.end - from {
             fail bad("Not enough bytes in buffer, expected {n}, but got {self.left()}")
         }
-        let from = self.at
         if is_same_in_java(self.data[from..from + n]) {
-            if let text = String.from_utf8(try self.bytes(n)) {
-                try self.work(i64.wrap(n) / 4)
+            let bytes = if n < LARGE { self.data[from..from + n] } else { try self.bytes(n) }
+            if let text = String.from_utf8(bytes) {
+                self.at = from + n
+                let work = i64.wrap(n) / 4
+                if work > self.spare { try self.work(work) }
+                self.spare -= work
                 return text
             }
-            self.at = from
         }
-        self.at += n
+        self.at = from + n
         match mutf8.decode(self.data, from, from + n) {
             ok(s) => {
                 // It is decoded and encoded a character at a time.
@@ -755,6 +926,21 @@ impl Reader {
             },
             err(_) => fail bad("malformed Modified UTF-8 string"),
         }
+    }
+
+    /// What comes next in a compound: the kind of a field and its name, or kind 0 without one at the end of the compound. A stack's tag has
+    /// dozens of fields, so what building one costs is counted here too.
+    pub fn field(mut self) -> (u8, String) ! WireError {
+        if self.at >= self.end { fail self.short(1usize) }
+        let kind = self.data[self.at]
+        self.at += 1usize
+        if kind == 0 { return (kind, String()) }
+        if kind > 12 { fail bad("unknown NBT tag type {kind}") }
+        let name = try self.java_string()
+        let work = READ_WORK + NAMED_WORK + i64.wrap(name.len())
+        if work > self.spare { try self.work(work) }
+        self.spare -= work
+        return (kind, name)
     }
 
     /// Passes over a Java string.
@@ -946,6 +1132,36 @@ impl Reader {
                 break
             }
         }
+    }
+
+    /// Copies the NBT tag that comes next to `w` as it is, with the name of its root if it is `named`. False if something is wrong with the tag,
+    /// and then nothing is read. Nearly every component of a stack is one, so this is one call and `pass_tag`.
+    pub fn copy_tag(mut self, w: mut Writer, named: bool) -> bool {
+        let start = self.at
+        if start >= self.end { return false }
+        let kind = self.data[start]
+        self.at += 1usize
+        if kind != 0 {
+            if named {
+                if self.end - self.at < 2usize {
+                    self.at = start
+                    return false
+                }
+                self.at += 2usize + ((usize(self.data[self.at]) << 8) | usize(self.data[self.at + 1usize]))
+            }
+            let passed = if self.at <= self.end { self.pass_tag(kind, []) } else { Passed.Odd }
+            if passed != Passed.All {
+                self.at = start
+                return false
+            }
+        }
+        w.data.extend(self.data[start..self.at])
+        return true
+    }
+
+    /// Whether the bytes from `from`, where this reader has been, up to where it is now have these `bytes` among them.
+    pub fn had_all(self, from: usize, bytes: str) -> bool {
+        return from < self.at and find(self.data[from..self.at], bytes.to_bytes()) != none
     }
 
     /// Whether `byte` is among those from `from`, where this reader has been, up to where it is now.
@@ -1212,11 +1428,11 @@ impl Writer {
 
     /// Append a completed fragment, including any failure that prevented encoding.
     pub fn append(mut self, fragment: Writer) {
-        if let problem = fragment.problem() {
+        if fragment.first_problem == none {
+            self.data.extend(fragment.data)
+        } else if let problem = fragment.problem() {
             self.refuse(problem)
-            return
         }
-        self.data.extend(fragment.data)
     }
 
     /// Adds the bytes written so far to the end of `out`.
@@ -1352,17 +1568,25 @@ impl Writer {
         let bytes = s.to_bytes()
         // Modified UTF-8 only grows for NUL and supplementary code points.
         // With no growth, the original bytes are already the wire form.
-        let n = if is_same_in_java(bytes) { bytes.len() } else { mutf8.encoded_len(s) }
+        let same = is_same_in_java(bytes)
+        let n = if same { bytes.len() } else { mutf8.encoded_len(s) }
         if n > 65535usize {
             self.refuse("encoded string too long: {n} bytes")
             return
         }
-        self.u16(u16.wrap(n))
-        if n == bytes.len() {
+        self.data.push(u8.wrap(n >> 8))
+        self.data.push(u8.wrap(n))
+        if same {
             self.data.extend(bytes)
         } else {
             mutf8.encode(s, mut self.data)
         }
+    }
+
+    /// The kind and the name in front of a field of a compound, as `Reader.field` reads them.
+    pub fn field(mut self, kind: u8, name: String) {
+        self.data.push(kind)
+        self.java_string(name)
     }
 
     pub fn uuid(mut self, v: Uuid) {
@@ -1453,6 +1677,17 @@ impl Writer {
             return
         }
         self.data.extend(bytes[from..end])
+    }
+
+    /// A component of a stack's patch: its type, the length of its body if the patch is `prefixed`, and the body. Gives where it starts, where
+    /// the body does and where that ends.
+    pub fn component(mut self, kind: i32, body: Writer, prefixed: bool) -> (usize, usize, usize) {
+        let start = self.data.len()
+        self.varint(kind)
+        if prefixed { self.varint(i32.wrap(body.data.len())) }
+        let inside = self.data.len()
+        self.append(body)
+        return (start, inside, self.data.len())
     }
 
     /// Records that a value couldn't be written. Only the first problem is kept.
