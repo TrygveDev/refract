@@ -8,7 +8,7 @@
     "kill @e[type=!player]",
     "fill -5 -60 -5 5 -58 5 air",
     "item replace entity {player} hotbar.0 with minecraft:lantern 16",
-    "item replace entity {player} hotbar.1 with minecraft:white_candle 16",
+    "item replace entity {player} hotbar.1 with minecraft:red_candle 16",
     "item replace entity {player} hotbar.2 with minecraft:oak_planks 16"
   ],
   "steps": [
@@ -17,7 +17,7 @@
     {"wait": 1000},
     {"shot": "a lantern in the hand"},
     {"right": 60},
-    {"wait": 100},
+    {"wait": 200},
     {"shot": "the arm behind the lantern"},
     {"hears": "block.stone.place", "times": 1},
     {"wait": 500},
@@ -27,15 +27,15 @@
     {"stand": [0.5, 0, 0.5], "look": [0.5, 0, -2.5]},
     {"wait": 1000},
     {"right": 60},
-    {"wait": 100},
+    {"wait": 200},
     {"shot": "the arm behind the candle"},
     {"hears": "block.stone.place", "times": 1},
-    {"expect": "block 0 -60 -3 minecraft:white_candle"},
+    {"expect": "block 0 -60 -3 minecraft:red_candle"},
     {"key": "3"},
     {"stand": [0.5, 0, 0.5], "look": [3.0, 0, 0.5]},
     {"wait": 1000},
     {"right": 60},
-    {"wait": 100},
+    {"wait": 200},
     {"shot": "the arm behind the planks"},
     {"hears": "block.wood.place", "times": 1}
   ]
