@@ -5,11 +5,12 @@ import nbt.tag.{Form, write}
 import steps.s777_778.items.{Items}
 import steps.s777_778.maps.{Maps}
 import steps.s777_778.unseen.{compound, said}
-import types.patch.{CUSTOM_NAME, JUKEBOX_PLAYABLE_778, LORE, TOOLTIP_DISPLAY}
+import types.patch.{CUSTOM_NAME, DYED_COLOR_778, JUKEBOX_PLAYABLE_778, LORE, TOOLTIP_DISPLAY}
 import wire.{Reader, Writer}
 
 // 26.4's numbers.
-const MACE: i32 = 1261
+const MACE: i32 = 1399
+const COPPER_CHESTPLATE: i32 = 1096
 const CAT: i32 = 1486
 const PIGSTEP: i32 = 1505
 const ATTRIBUTE_MODIFIERS: u8 = 16
@@ -94,4 +95,11 @@ fn what_is_on_a_disc_can_be_hidden() ! Error {
     // One the game lacks, with something else hidden on it: not what is on the disc it is shown as.
     let new = try sent(578, PIGSTEP, [0, 1, ATTRIBUTE_MODIFIERS])
     assert(part(new, TOOLTIP_DISPLAY) == some([0, 2, ATTRIBUTE_MODIFIERS, 53]), "{new}")
+}
+
+@test
+fn what_the_server_hides_stands_beside_what_a_stand_in_has_to() ! Error {
+    // Copper armor is dyed leather there.
+    let got = try sent(754, COPPER_CHESTPLATE, [0, 1, ATTRIBUTE_MODIFIERS])
+    assert(part(got, TOOLTIP_DISPLAY) == some([0, 2, ATTRIBUTE_MODIFIERS, u8.wrap(DYED_COLOR_778) - 1]), "{got}")
 }

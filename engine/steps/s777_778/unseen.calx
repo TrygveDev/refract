@@ -168,21 +168,7 @@ pub fn put(body: mut Writer, line: own Tag, maps: Maps) ! Error {
 
 /// Has the tooltip leave out component `kind` of 26.4 as well.
 pub fn leave_out(patch: mut Patch, kind: i32, maps: Maps) ! Error {
-    let one = (try maps.component(kind)) else return
-    var hidden: List<i32> = []
-    if let body = patch.body_of(TOOLTIP_DISPLAY) {
-        var r = Reader.new(body)
-        if try r.bool() { return }
-        for _ in 0usize..(try r.count(MAX_LINES)) { hidden.push(try r.varint()) }
-        if hidden.contains(one) { return }
-    }
-    hidden.push(one)
-    var all = Writer.new()
-    all.bool(false)
-    all.varint(i32.wrap(hidden.len()))
-    for c in hidden { all.varint(c) }
-    try patch.take_out(TOOLTIP_DISPLAY, TOOLTIP_DISPLAY)
-    patch.add(TOOLTIP_DISPLAY, TOOLTIP_DISPLAY, all)
+    if let one = try maps.component(kind) { _ = try patch.leave_out(one) }
 }
 
 // The components of the stack that the game says nothing of, in 26.4's numbering.

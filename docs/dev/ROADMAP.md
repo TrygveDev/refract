@@ -112,9 +112,10 @@ packets. What is left:
   - In leather boots a player with the pack sinks into powder snow up to 1.16.5, where it is a plant. To show it as solid to who wears them, every chunk in sight would have to come anew each time the boots
     go on or off.
   - Scaffolding is a ladder up to 1.13.2. No block there can be both climbed and stood on, so one slides down from the top and holds on by sneaking.
-  - Cave vines go as a fern up to 1.15.2, which can be aimed at from all sides for the berries, but not climbed. Weeping and twisting vines are a vine, and up to 1.13.2 a game climbs one only while it walks
+  - Cave vines go as the lower half of a large fern up to 1.15.2, and with berries as that of a rose bush. Both can be aimed at from all sides, but not climbed. So it is on 1.16 for who has no pack. Weeping and twisting vines are a vine, and up to 1.13.2 a game climbs one only while it walks
     against something solid, which hanging vines have not.
-  - A column of bubbles is still water up to 1.12.2.
+  - A column of bubbles carries the player up to 1.12.2 too, but nobody sees or hears the bubbles, and a boat over one floats as on still water. The first are particles and sounds the newest game makes by itself
+    from the block, and the boat is the player's own game's to move. *Read in code*. Start: `engine/steps/s340_393/bubbles.calx`, which has the columns.
 - **Stand-ins that are solid where the block is not.** Powder snow can be stood on up to 1.16.5 by who has no pack, on 1.8 by who has not turned it on (*measured* with bots). [BLOCKS](../BLOCKS.md) has them all, on every version. Start: the block tables ([MAPPINGS](MAPPINGS.md)).
 - **A refused placing is only tried on samples**: doors, beds, a tall plant, fences and what else is joined to its neighbours, and buckets when the
   server says no (scenes `refused-halves.json` and `refused-neighbours.json`, and `protected` and `buckets` in the survival suite). What is allowed has been gone through: every item placed on land and in water, and
@@ -168,8 +169,9 @@ out. All *read in the client's files* unless it says otherwise.
 - **Stand-ins of another size**, *measured* with the table, where the old game has nothing closer that also moves and answers as the entity does: a turtle is a squid and a phantom a bat up to 1.12.2, a bee a
   parrot or a bat up to 1.14.4, a warden an iron golem up to 1.18.2, a camel a horse up to 1.19.2 so that it can be ridden, a llama a horse up to 1.10.2. Start: `tools/datagen/mappings/fallbacks.txt`.
 - **Newer mobs as they really look**: with the pack, the copper golem, bogged, armadillo, creaking, parched, frostbite, happy ghast, breeze, sulfur cube and both nautiluses on 1.9 and newer, and the cows, pigs and chickens of cold and warm places ([MOB_LOOKS](MOB_LOOKS.md)). They walk and swim as the client's own animations say, and wear their harnesses, saddles and armor. Next are the camel husk and the wolves of other places. The newer shapes of old babies, such as a calf, are missing too. One that is scaled (`minecraft:scale`) has its usual size, and boats of pale oak and poplar stay oak ones: a boat is drawn although it is told to be invisible, and the player has to be able to row what is there. *Seen in Mojang's own game* on 1.20.1, 1.21.4 and 1.21.10.
-- **Up to 1.19.3 those mobs are [on armor stands](MOB_LOOKS.md#on-armor-stands)**, 16 for a player. What is missing there:
-  - *Mobs that are older than 26 but newer than the game*, such as a drowned on 1.12.2, a piglin on 1.15.2 or a warden on 1.18.2. Only those of `mobs.js` are there.
+- **Up to 1.19.3 those mobs are [on armor stands](MOB_LOOKS.md#on-armor-stands)**, 16 for a player, and 37 more that only these games lack, such as a drowned on 1.12.2 or a warden on 1.18.2. What is missing there:
+  - *The rarer tropical fish on 1.9 to 1.12.2*, which are white.
+  - *Sitting, sleeping and lying down*, of a fox, a panda or a camel.
   - *The shadow on the ground.* A falling `barrier` draws nothing and casts one of half a block (*read in the 1.12.2 and 1.16.5 jars*). It would be one more entity for each mob, and its box can catch the crosshair. Not tried.
   - *A happy ghast*: a head can wear nothing larger than four times its size, and its body would have to be larger.
   - *A bow or food at a mob's left leg, left arm or low head* waits for half a second up to 1.16.1, as those parts are on stands with a size.

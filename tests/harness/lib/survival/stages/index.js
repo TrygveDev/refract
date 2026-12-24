@@ -92,6 +92,8 @@ import stacks from './stacks.js'
 import hidden from './hidden.js'
 import lines from './lines.js'
 import holding from './holding.js'
+import bubbles from './bubbles.js'
+import falls from './falls.js'
 import riptide from './riptide.js'
 import signs from './signs.js'
 import creative from './creative.js'
@@ -181,6 +183,8 @@ export const STAGES = [
   usedOnce,
   stacks,
   holding,
+  bubbles,
+  falls,
   riptide,
   creative, pickBlock,
   otherHand, riderClicks,
