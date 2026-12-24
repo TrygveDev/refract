@@ -1605,9 +1605,9 @@ gh workflow run real-client.yml --ref <branch> -f versions=none -f control=false
 ```
 
 It goes by loop turns, which are the same on every machine, so it runs in `ci`. A million of them take 0.5 to 1.7 ms on the
-machine the limits were set on, depending on the work. A server gives a call less: with four servers on one of GitHub's machines a million was up to 7 ms (run 51569348810). The longest call of the `hoard` stage was 8 to 14 ms in three such jobs (run 51575920682), and 12 to 20 before a window of full boxes took less work (run 51568554759). The limit is 2.6 million for a packet, less than a seventh of Calcite's own, and 1.6
-million for one that comes many times a minute. A call of the login has 0.7 million: every player needs it, and nobody gets in without. What follows the answer about the
-pack has 0.7, as after a restart many give it at once. What a player sends stays below 0.9 million. Add a case when you find
+machine the limits were set on, depending on the work. A server gives a call less: with four servers on one of GitHub's machines a million was up to 7 ms (run 51569348810). The longest call of the `hoard` stage was 8 to 14 ms in three such jobs (run 51575920682), and 12 to 20 before a window of full boxes took less work (run 51568554759). No packet of a large server took more than 0.95 million on 24 December, or 4.6 ms on GitHub's machines (*timed* on 14 versions, run 51629282152), and the limit is 1.2 million, a
+sixteenth of Calcite's own. One that comes many times a minute has 0.8 million. A call of the login has 0.65: every player needs it, and nobody gets in without. What follows the answer about the
+pack has 0.45, as after a restart many give it at once. What a player sends stays below 0.4 million. Add a case when you find
 something else that grows with a server's age, its players or its plugins.
 
 **Turns and calls are what costs on a server.** Calcite counts each of both inside the plugin, so the same work takes a third longer there than in `xlate`: 5.0 ms instead of 3.7 for a window of
@@ -1700,6 +1700,9 @@ over new land all the time, which is more than on most evenings. A tick has 50 m
 | 20 on 26.4.1 without Refract | 0.9 GB | 45 ms | | 51319223476 |
 | 50 of seven versions | 1.1 GB, level | 192 ms | 53 ms | 51321493328 |
 | 50 on 26.4.1 without Refract | 1.1 GB, level | 96 ms | | 51252768981, on a faster machine |
+| 50 of seven versions, 24 December | 1.2 GB, level | 136 ms | 31 ms | 51579746916, 11 minutes |
+| 100 of seven versions | 1.4 GB, level | 263 ms | 73 ms | the same run, on another machine |
+| 50 and 100 on 26.4.1 without Refract | 1.0 and 1.1 GB, level | 54 and 139 ms | | the same run, on two others |
 | 20 on 1.16.5 to 1.20.1 in a town of displays and armor stands | 0.54 GB, level | 18 ms | 5.7 ms | 51252742885, before #560 |
 
 - **Memory**: a player's heap takes 6 MiB on 1.8.9, 1.12.2 and 1.16.5, 5 on 1.20.1, 4 on 1.21.1 and 3 on 1.21.8 (`--weigh`, run 51321493328). It was 14 to 6 before
@@ -1710,7 +1713,7 @@ over new land all the time, which is more than on most evenings. A tick has 50 m
 - **Room made ahead for what is as large as a chunk** (`roomy` in `engine/wire.calx`) was there for memory, and since 24 December 2026 it is for speed. Without it a call took 7.8 µs instead of 7.0, in four evenings
   in turn on one machine (run 51559254461). A player's heap took 6 MiB instead of 5 on 1.16.5 and 4 instead of 3 on 1.21.8, and the same on the other four (runs 51556737306 and 51556741243).
 - **More than 20 ms in one call** costs a player the connection. It happened 13 times in 86 evenings with 268 million calls
-  ([what is known](ROADMAP.md#remaining-work)).
+  ([what is known](ROADMAP.md#remaining-work)), and in none of the 37 million calls of the evenings with 50 and 100.
 
 ### Players at every height
 
