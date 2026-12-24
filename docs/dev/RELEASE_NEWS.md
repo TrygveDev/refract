@@ -7,6 +7,8 @@ claim from the release notes or [COMPATIBILITY.md](../COMPATIBILITY.md).
 
 What isn't clear from the titles of the pull requests. Take a line away once it has been said.
 
+- Titles keep showing on 1.8 to 1.16.5 after a server has cleared one. Those games then showed none any more until the server sent times again, and the old subtitle came back below the
+  next title.
 - With the pack, players on 1.9 to 1.19.3 now see copper golems, bogged, armadillos, creakings, breezes, sulfur cubes, nautiluses and the cows, pigs and chickens of cold and warm places as they really
   look, as players from 1.19.4 on do. Up to 16 at a time; `newer_mobs` changes it (#624).
 - On 1.16.5 and older, amethyst, lanterns up to 1.13.2, lightning rods and other small blocks no longer break at one click. The player holds the button for as long as on 26.4.1, and sees the
@@ -20,6 +22,8 @@ What isn't clear from the titles of the pull requests. Take a line away once it 
 - A loom makes the pattern that was clicked on 1.14 to 1.18.2. It made the next one in the list (#718).
 - A chest and an inventory full of enchanted gear take less than half the time on every older version (#644).
 - The statistics screen of somebody who has played for a long time takes a seventh of the time on 1.8.9, and many blocks that change at once less than half (#646).
+- In adventure mode a tool breaks what it may, and a block goes where it may, on every version. Up to 1.20.4 a player could break or place nothing at all with a `can_break` or `can_place_on`
+  that names blocks, and with the pack no newer block on any version. The tooltip names the right blocks (#721).
 - A chest and an inventory full of full shulker boxes take about a third less time on every older version, and on 1.10.2 and older a chest of anything does too (#654).
 - A chunk with many signs takes about half the time on every older version, and one with many heads a third less on 1.8.9 (#663).
 - A chest and an inventory of blocks, food and other plain things take a quarter of the time on 1.12.2 and older (#670).

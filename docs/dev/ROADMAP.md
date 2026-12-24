@@ -58,9 +58,6 @@ packets. What is left:
 
 - **A spear's charge on foot does nothing on 1.8**, because the game walks slowly while it blocks with the sword it is shown. On
   a mount it should work, which was not played. Up to 1.21.10 a shield in the off hand goes up with every use of a spear, and slows the player too. *Read in the jars.*
-- **1.8 shows hearts for half a minute over an animal that wasn't fed**: a cow or a sheep clicked with dry grass, which is wheat there, and a strider, which is a cow, clicked with
-  wheat. Everything else a stand-in does to a mob is put right (`engine/mob_clicks.calx`). From 1.9 on the game leaves the feeding to the server. The game stops the hearts when it
-  hears that the animal's age isn't 0 (byte 12 of its data), so 1 and then 0 again would do. The server's own format has no such number, only whether it is a baby. *Read in the jars.*
 - **Stand-ins stack higher or lower than the real item** up to 1.20.4, where a stack can't say its limit itself.
 - **A rare newer item has a colored name in the list on a closed box** on 1.20.5 to 1.21.11, where the game writes them all in one
   color. *Read in code.* On older versions `uncolor` in `engine/steps/s765_766/items.calx` takes the color off.
