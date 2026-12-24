@@ -41,6 +41,9 @@ Take an entry out in the pull request that fixes it, and add what you find. What
   the eyes are lower than the plugin takes them to be.
 - **A pack of the server's own over 25 MB**, or over what the owner has set, 50 at most, goes to players on 1.20.2 and older without the newer textures. Why, and how smaller ones are joined, is in
   [LEGACY_TEXTURES](LEGACY_TEXTURES.md#one-pack-out-of-the-servers-and-ours).
+- **The first player on 1.20.3 to 1.21.8 beside a server's own pack of an old format** plays that visit without the newer textures. Those games hold both packs, but
+  need a copy of the server's with a format they can read, and it is made when the first of them comes. Up to 1.20.2 they get it while they play. Begun on the
+  branch `textures/copy-while-playing`.
 - **Three items are lit a little differently in a slot** up to 1.16.5: `calibrated_sculk_sensor`, `shelf_mushroom` and `decorated_pot`.
   *Seen in Mojang's own client.* Those games can't light them from the front, see [LEGACY_TEXTURES](LEGACY_TEXTURES.md).
 
@@ -190,8 +193,8 @@ out. All *read in the client's files* unless it says otherwise.
 - **A chunk that took more than 20 ms now and then** is probably gone, which more evenings have to show. It was *seen* 13 times in 86 evenings of bots on GitHub's
   machines, among 268 million calls: chunks of 27 to 37 KB to players on 1.16.5, 1.20.1, 1.21.1 and 1.21.8 that took 25 to 53 ms, though a
   chunk in flight is at most 74,000 loop turns, far below a millisecond ([how](TESTING.md#the-slowest-call)). Until 24 December 2026 Calcite also counted the time in which the machine let something else run on that processor.
-  It no longer does (Calcite #1738). That this was the cause is *suspected*, not shown. Since then: 3 evenings with 12.7 million calls, none over
-  20 ms, the longest 8.4 (run 51574071827). It came once in 6.6 evenings before, so about 20 without one would settle it.
+  It no longer does (Calcite #1738). That this was the cause is *suspected*, not shown. Since then: some 92 million calls, as many as in 29 of those
+  evenings, and none over 20 ms, also with 50 and 100 older players at once (run 51579746916). It came once in 6.6 evenings before.
 
 ### Tools and tests
 

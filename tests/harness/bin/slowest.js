@@ -25,9 +25,9 @@ const xlate = /^[^\d]|[\\/]/.test(args[0] ?? '') ? args.shift() : process.env.RE
 const clients = args
 if (!xlate) throw new Error(USAGE)
 
-// Calcite also ends a call after 20 million loop turns, which are the same on every machine. Less than a sixth of that
+// Calcite also ends a call after 20 million loop turns, which are the same on every machine. Less than a seventh of that
 // is the limit here: on a server's machine a million is up to 5 ms, and a call has 20. What comes many times a minute has less.
-const LIMIT = { turns: 3100, ms: 5 }
+const LIMIT = { turns: 2600, ms: 5 }
 const OFTEN = { turns: 1600, ms: 2 }
 // Every player has a login of their own, and nobody gets in without it: a call of it that runs over throws out all who come.
 const LOGIN = { turns: 700, ms: 2 }
