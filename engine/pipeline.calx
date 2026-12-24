@@ -255,6 +255,8 @@ struct Routes {
     dir: Dir
     // Node 0 is the client's protocol, the last node the server's.
     nodes: List<Shared<Node>>
+    // By node: its protocol. Each handler is told two of them, and here they are side by side.
+    protocols: List<i32>
     // Step k joins node k and node k + 1.
     steps: List<Shared<StepHops>>
     // For each table, by the ID a packet enters with: the ID it leaves with, or -1 if it can't
@@ -372,19 +374,21 @@ fn build_fast(nodes: List<Shared<Node>>, steps: List<Shared<StepHops>>) -> List<
     return fast
 }
 
-// For one table, where a packet with an ID at a node is the next time something happens to it: a step that changes it or drops
-// it, a trigger, or the chain's end. A chain has up to fifty steps, and most of them leave most packets alone. Going past those
-// one by one reads each step's own table, and with many players on a server none of that is still in the processor's cache.
+// For one table, what happens to a packet with an ID at a node. A chain has up to fifty steps, and most of them leave most packets
+// alone. With many players on a server hardly anything of these tables is still in the processor's cache when the next packet
+// comes, so what counts is from how many places in memory a packet needs something.
 struct Legs {
-    // By node: where its packets begin in `to` and `stops`, and at the end how long those are.
+    // By node: where its packets begin in `stops` and `ahead`, and at the end how long those are.
     rows: List<i32>
-    // The node times 65536 and the ID there.
-    to: List<i32>
+    // What happens to it right there.
     stops: List<Stop>
+    // What happens to it the next time anything does, while all of the chain is in one state: a step that changes it or drops it, a
+    // trigger, or the chain's end. The whole stop and not only where it is, which would be a second place to read.
+    ahead: List<Stop>
 }
 
 impl Legs {
-    // Where packet `id` at `node` is in `to` and `stops`, or none for an ID the node doesn't have.
+    // Where packet `id` at `node` is in `stops` and `ahead`, or none for an ID the node doesn't have.
     fn place(self, node: usize, id: i32) -> usize? {
         let row = self.rows[node]
         if id < 0 or id >= self.rows[node + 1usize] - row { return none }
@@ -394,6 +398,8 @@ impl Legs {
 
 // What happens to a packet at a node: all that `deliver` asks there, side by side.
 struct Stop {
+    // Where it is: the node times 65536 and the ID there.
+    place: i32
     trigger: Trigger
     // What the step after the node does with it. At the node where packets leave there is none, and it is `Same`.
     action: Action
@@ -423,28 +429,28 @@ fn build_legs(nodes: List<Shared<Node>>, steps: List<Shared<StepHops>>) -> List<
                 size += i32.wrap(node.value.names[t].len())
             }
             rows.push(size)
-            var to: List<i32> = [0; usize.wrap(size)]
-            var stops: List<Stop> = [Stop { trigger: Trigger.None, action: Action.Same, login_codec: false, dest_id: -1, handler: 0, quick: -1, first: 0, through: -1, opens: false }; usize.wrap(size)]
+            var stops: List<Stop> = [Stop { place: 0, trigger: Trigger.None, action: Action.Same, login_codec: false, dest_id: -1, handler: 0, quick: -1, first: 0, through: -1, opens: false }; usize.wrap(size)]
+            var ahead = stops.copy()
             // From the end the packets leave at, so that where the next node leads is known.
             for i in 0usize..nodes.len() {
                 let node = if clientbound { i } else { nodes.len() - 1usize - i }
                 let next = if i == 0usize { node } else if clientbound { node - 1usize } else { node + 1usize }
                 let row = usize.wrap(rows[node])
                 for id in 0usize..nodes[node].value.names[t].len() {
-                    to[row + id] = i32.wrap((node << 16) | id)
+                    let place = i32.wrap((node << 16) | id)
                     let trigger = nodes[node].value.triggers[t][id]
+                    stops[row + id].place = place
                     stops[row + id].trigger = trigger
+                    ahead[row + id] = stops[row + id]
                     if i == 0usize { continue }
                     let k = if clientbound { next } else { node }
                     let far = steps[k].value.tables[t][id].dest_id
-                    stops[row + id] = Stop { trigger: trigger, action: steps[k].value.tables[t][id].action, login_codec: steps[k].value.tables[t][id].login_codec, dest_id: far, handler: i32.wrap(steps[k].value.tables[t][id].handler), quick: steps[k].value.tables[t][id].quick, first: steps[k].value.tables[t][id].first, through: steps[k].value.tables[t][id].through, opens: steps[k].value.tables[t][id].opens }
-                    if trigger != Trigger.None { continue }
-                    if far >= 0 and is_forward(steps[k].value.tables[t][id].action) {
-                        to[row + id] = to[usize.wrap(rows[next] + far)]
-                    }
+                    stops[row + id] = Stop { place: place, trigger: trigger, action: steps[k].value.tables[t][id].action, login_codec: steps[k].value.tables[t][id].login_codec, dest_id: far, handler: i32.wrap(steps[k].value.tables[t][id].handler), quick: steps[k].value.tables[t][id].quick, first: steps[k].value.tables[t][id].first, through: steps[k].value.tables[t][id].through, opens: steps[k].value.tables[t][id].opens }
+                    let passes = trigger == Trigger.None and far >= 0 and is_forward(steps[k].value.tables[t][id].action)
+                    ahead[row + id] = if passes { ahead[usize.wrap(rows[next] + far)] } else { stops[row + id] }
                 }
             }
-            all.push(Legs { rows: rows, to: to, stops: stops })
+            all.push(Legs { rows: rows, stops: stops, ahead: ahead })
         }
     }
     return all
@@ -883,6 +889,7 @@ impl Atlas {
         let routes = Shared(Routes {
             dir: dir,
             nodes: nodes,
+            protocols: chain,
             steps: steps,
             fast: fast,
             legs: legs,
@@ -1309,11 +1316,7 @@ impl Translator {
 
     /// The protocols of the chain, the client's first and the server's last.
     pub fn chain(self) -> List<i32> {
-        var out = List<i32>()
-        for node in self.routes.value.nodes {
-            out.push(node.value.protocol)
-        }
-        return out
+        return self.routes.value.protocols.copy()
     }
 
     /// Starts keeping `diagnostics`: every problem, every packet a step drops or consumes on
@@ -2770,22 +2773,24 @@ impl Translator {
         loop {
             let state = self.session.state(node, way)
             let t = table_index(state, way)
-            var at = self.routes.value.legs[t].place(node, id) else {
+            let at = self.routes.value.legs[t].place(node, id) else {
                 let protocol = self.routes.value.nodes[node].value.protocol
                 self.problem(mut out, ProblemKind.UnknownPacket, String(""), node, way, state, id, "protocol {protocol} has no {bound_name(way)} packet with ID {id} in state {state_name(state)}")
                 self.recycle(packet)
                 return
             }
             // While all of the chain is in one state, the nodes where nothing happens can be passed over. Each still counts.
-            if self.session.aligned(way) {
-                let leg = self.routes.value.legs[t].to[at]
-                let there = usize.wrap(leg >> 16)
+            let aligned = self.session.aligned(way)
+            var hop = if aligned { self.routes.value.legs[t].ahead[at] } else { self.routes.value.legs[t].stops[at] }
+            if aligned {
+                let there = usize.wrap(hop.place >> 16)
                 let past = i32.wrap(if clientbound { node - there } else { there - node })
                 if past < self.hops_left {
                     self.hops_left -= past
                     node = there
-                    id = leg & 0xFFFF
-                    at = usize.wrap(self.routes.value.legs[t].rows[node] + id)
+                    id = hop.place & 0xFFFF
+                } else {
+                    hop = self.routes.value.legs[t].stops[at]
                 }
             }
             self.hops_left -= 1
@@ -2794,7 +2799,6 @@ impl Translator {
                 self.recycle(packet)
                 return
             }
-            var hop = self.routes.value.legs[t].stops[at]
             if hop.first > 0 and top < 0 { top = plain.highest(packet, self.routes.value.nodes[node].value.protocol) }
             if top >= 0 and hop.first > top and hop.quick < 0 and self.session.aligned(way) {
                 // The steps in a row that leave it alone.
@@ -3016,7 +3020,7 @@ impl Translator {
         let lo_node = if lo_first { k } else { k + 1usize }
         let hi_node = if lo_first { k + 1usize } else { k }
         let (lo_up, lo_down, hi_up, hi_down) = self.session.around(lo_node, hi_node)
-        let call = Call { handler: usize.wrap(hop.handler), lo: self.routes.value.steps[k].value.lo, hi: self.routes.value.steps[k].value.hi, dir: dir, bound: way, state: state, lo_serverbound: lo_up, lo_clientbound: lo_down, hi_serverbound: hi_up, hi_clientbound: hi_down, diagnose: self.diagnosing, tick: self.digger.now, dressed: self.digger.dressed.on }
+        let call = Call { handler: usize.wrap(hop.handler), lo: self.routes.value.protocols[lo_node], hi: self.routes.value.protocols[hi_node], dir: dir, bound: way, state: state, lo_serverbound: lo_up, lo_clientbound: lo_down, hi_serverbound: hi_up, hi_clientbound: hi_down, diagnose: self.diagnosing, tick: self.digger.now, dressed: self.digger.dressed.on }
         let out_buffer = if hop.action == Action.Custom { self.buffer() } else { self.room(body.len()) }
         let io = self.session.run(k, Io { call: call, r: Reader.within(body, work), w: Writer.on(out_buffer), effects: [], bytes: self.buffer(), fault: none })
         self.stats.handlers += 1
