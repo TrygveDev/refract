@@ -73,7 +73,11 @@ fn call(ctx: u64, kind: u32, target: u64, len: u32) -> i32 {
         let g = GlobalCtx { token: ctx }
         turns.give_back(g)
         if let ok(true) = theirs.done(g, target) { return STATUS_OK }
-        if let ok(true) = joined.done(g, target) { return STATUS_OK }
+        var made = List<joined.Made>()
+        if let ok(true) = joined.done(g, target, mut made) {
+            if let err(_) = sounds.behind(g, made) { return STATUS_OK }
+            return STATUS_OK
+        }
         if let ok(true) = sheets.done(g, target) { return STATUS_OK }
         if u32.wrap(target) & 0xFF000000 == gathering.STEP {
             // One that fails here is asked for again.
@@ -229,8 +233,8 @@ impl Session {
             if not t.stubs().is_empty() { fail invalid() }
             var settings = self.settings.take() ?? Settings.defaults()
             textures.find(net, CURRENT, self.protocol, mut settings)
-            sounds.find(net, CURRENT, self.protocol, mut settings)
             settings.joined = joined.for_client(net, CURRENT, self.protocol, settings)
+            sounds.find(net, CURRENT, self.protocol, mut settings)
             if state == PROTOCOL_STATE_PLAY {
                 // One who was here before a restart said no name to this process, and no login told who they are.
                 self.debug = Debug.of(settings, self.player)

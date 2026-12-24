@@ -26,6 +26,8 @@ export const DROPPED = /Invalid pack metadata in .*ignoring all/
 
 /** What it logs when it has made a pack with the newer sounds, for the first player who could use one. */
 export const SOUNDS_MADE = /who join from now on hear newer sounds as they are: (\d+) recordings/
+/** The same, if the server's own pack is in it too. */
+export const SOUNDS_WITH_OWN = /hear newer sounds as they are: .* with the (?:server's own resource pack|resource pack of a plugin)/
 
 /** The server's own pack on its way to the game, in Refract's trace. */
 export const OWN_SENT = /S>C \w+ add_resource_pack/
@@ -37,9 +39,10 @@ export const OFFERED_LATE = /S>C play custom_payload .*=> .*(?:resource_pack_sen
  * not there. `own`: yes, on a server that has a pack of its own. `plugin`: yes, on one where another plugin has files for the game. `early`: yes, and the player comes while the packs are
  * made. `late`: the same, and that takes so long that the question comes in the middle of the scene. `asked`, on 1.8: nothing at join, and yes
  * once the scene has clicked its way there in the chat. `by-hand`, on 1.8: the player has put the pack in themselves.
- * `sounds`: yes, on a server where somebody with such a game has been before, so the newer sounds are there too. In the others they are off.
+ * `sounds`: yes, on a server where somebody with such a game has been before, so the newer sounds are there too. `own-sounds`: the same on a server that
+ * has a pack of its own. In the others they are off.
  */
-export const ANSWERS = ['yes', 'no', 'broken', 'own', 'plugin', 'early', 'late', 'asked', 'by-hand', 'sounds']
+export const ANSWERS = ['yes', 'no', 'broken', 'own', 'plugin', 'early', 'late', 'asked', 'by-hand', 'sounds', 'own-sounds']
 /** Those that begin with the message in 1.8's chat, on a server with the settings it comes with. */
 export const BY_CHAT = ['asked', 'by-hand']
 
@@ -67,8 +70,11 @@ export function packFor (version) {
 /** The newer sounds the game `version` gets with its pack, by their names, or none. */
 export const newerSounds = (version) => soundPacks().find(p => p.protocols.includes(toProtocol(version)))?.sounds ?? []
 
-/** What is wrong with the pack a client got, which has the recordings of `want` and, if it is the only one, all of the textures' pack too. */
-export function packFaults (bytes, want, textures) {
+/**
+ * What is wrong with the pack a client got, which has the recordings of `want` and, if it is the only one, all of the textures' pack too, and all
+ * of the server's `own` if that has one.
+ */
+export function packFaults (bytes, want, textures, own) {
   const pack = new Jar('sounds', '', bytes)
   const out = []
   for (const { file, sha1 } of want.files) {
@@ -83,8 +89,11 @@ export function packFaults (bytes, want, textures) {
   }
   const other = new Jar('textures', '', textures)
   const theirs = want.protocols[0] < SEVERAL_PACKS ? [...other.files.keys()] : ['pack.mcmeta']
-  for (const name of theirs) if (!pack.files.has(name) || !pack.readPath(name).equals(other.readPath(name))) out.push(`${name} of the textures isn't in it as it was`)
-  const more = pack.files.size - want.files.length - theirs.length - 1
+  const servers = own ? new Jar('own', '', own).files : new Map()
+  // The server's own files count where both have one, and they begin the pack as they are.
+  if (own && !bytes.subarray(0, own.readUInt32LE(own.length - 6)).equals(own.subarray(0, own.readUInt32LE(own.length - 6)))) out.push("the server's own files are not in it as they were")
+  for (const name of theirs.filter(n => !servers.has(n))) if (!pack.files.has(name) || !pack.readPath(name).equals(other.readPath(name))) out.push(`${name} of the textures isn't in it as it was`)
+  const more = pack.files.size - want.files.length - new Set([...theirs, ...servers.keys()]).size - 1
   if (more) out.push(`it has ${more} files too many`)
   return out
 }
@@ -116,19 +125,19 @@ export const looksIntoOwn = (pack) => besideOwn(pack) && (pack.protocols[0] < 76
  * the packs on the game's port it fetches, with `own` how often it asks for the server's, and with `copy` whether that is a copy. 1.8 is offered none unless the settings say so: `untouched` for a server whose
  * settings are as they came.
  */
-export function expected (version, answer, { untouched = false } = {}) {
+export function expected (version, answer, { untouched = false, sounds = false } = {}) {
   const pack = untouched && toProtocol(version) === 47 ? undefined : packFor(version)
   const one = pack ? 1 : 0
   if (answer === 'late' || BY_CHAT.includes(answer)) return { early: 0, late: 0, unasked: 0, fetched: 0 }
   // Calcite sends a plugin's in the world, and Refract's goes right before it. A game that holds only one gets one of both.
   if (answer === 'plugin') return { early: 0, late: 1, unasked: 0, fetched: pack && besideOwn(pack) ? 2 : 1, own: pack && oneOfBoth(pack) ? 0 : 1, copy: Boolean(pack && needsCopy(pack)) }
   // A game that holds several has the sounds in a pack beside it, and asks once about both.
-  if (answer === 'sounds') return { early: 0, late: one, unasked: 0, fetched: one && newerSounds(version).length && toProtocol(version) >= SEVERAL_PACKS ? 2 : one }
-  if (answer !== 'own') return { early: 0, late: one, unasked: 0, fetched: answer === 'no' ? 0 : one }
+  const all = one && sounds && newerSounds(version).length && toProtocol(version) >= SEVERAL_PACKS ? 2 : one
+  if (answer !== 'own') return { early: 0, late: one, unasked: 0, fetched: answer === 'no' ? 0 : all }
   // Every version is asked about the server's own before it is in the world. That yes counts for the server,
   // so where Refract offers its pack as well the game asks no more. Where Refract's lies beneath, both come
   // with that question and are loaded at once. A game that holds only one gets one of both.
-  return { early: 1, late: 0, unasked: pack && besideOwn(pack) && !looksIntoOwn(pack) ? 1 : 0, fetched: one, own: pack && oneOfBoth(pack) ? 0 : 1 }
+  return { early: 1, late: 0, unasked: pack && besideOwn(pack) && !looksIntoOwn(pack) ? 1 : 0, fetched: all, own: pack && oneOfBoth(pack) ? 0 : 1 }
 }
 
 /**

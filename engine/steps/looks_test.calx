@@ -16,6 +16,7 @@ import step.{MEMORY, NO_MEMORY}
 import steps.all.{step_between}
 import steps.s316_335.store.{make}
 import steps.s777_778.armor.{own_leather}
+import steps.s777_778.numbers.{go_past_numbers, numbers_of}
 import steps.s777_778.packs.{BEING_MADE, MADE_WITHIN, PACK, ready_message}
 import std.nbt.{Tag}
 import std.zlib.{crc32}
@@ -25,6 +26,7 @@ import textures.looks.{How, Item, MODEL_BASE, looks_for, pack_for, packs}
 import textures.theirs.{Hidden, left_message}
 import types.patch.{MAX_STACK_SIZE}
 import types.substitute.{rarity_color}
+import textures.sounds.{newer_for}
 import wire.{MAX_STRING, Position, Reader, Uuid, Writer, from_hex, to_hex}
 
 const SERVER: i32 = 779
@@ -32,6 +34,7 @@ const SERVER: i32 = 779
 const EQUIPPABLE_770: i32 = 28
 // `tooltip_display`, `dyed_color` and `trim` there.
 const TOOLTIP_770: i32 = 15
+const NUMBERS_770: i32 = 13
 const DYE_770: i32 = 35
 const TRIM_770: i32 = 47
 
@@ -977,11 +980,12 @@ const JOINED_SHA1: str = "00112233445566778899aabbccddeeff00112233"
 
 // A client that holds one pack and is offered the server's own before it is in the world, with a joined one there
 // or not, and with a Velocity in front or not.
-fn offered(client: i32, text: str, joined: bool, kept: List<u8> = [], sha1: str = "", proxied: bool = false) -> Rig {
+fn offered(client: i32, text: str, joined: bool, kept: List<u8> = [], sha1: str = "", proxied: bool = false, sounds: bool = false) -> Rig {
     var rig = Rig.new(client, text)
     var settings = Settings.read(String(text))
     settings.pack_url = String(URL)
     if joined { settings.joined = [Joined { mark: mark_of("http://theirs/a.zip"), url: String(JOINED), sha1: String(JOINED_SHA1) }] }
+    if sounds { settings.joined.push(Joined { mark: mark_of("http://theirs/a.zip"), url: String(SOUNDING), sha1: String(JOINED_SHA1), sounds: true }) }
     settings.proxied = proxied
     rig.t.configure(settings)
     rig.t.keep_packs(kept)
@@ -1074,6 +1078,70 @@ fn a_client_keeps_the_joined_pack_through_a_restart() ! Error {
         let changed = offered(client, EITHER, false, kept: kept, sha1: other)
         assert(try asked_for(changed) == (String("http://theirs/a.zip"), false), "{client}")
         assert(changed.out.to_server.is_empty())
+    }
+}
+
+const SOUNDING: str = "http://joined/with-sounds.zip"
+
+// Whether a client in the world is told to play a newer sound out of its pack.
+fn plays_newer(rig: mut Rig) -> bool {
+    let newer = newer_for(rig.client)!
+    var id = 0
+    while newer.by_number(id) == none { id += 1 }
+    var w = Writer.new()
+    w.varint(id + 1)
+    w.varint(5)
+    for _ in 0..3 { w.i32(80) }
+    w.f32(1.0)
+    w.f32(1.0)
+    w.i64(9)
+    _ = rig.server("sound_effect", w)
+    return rig.out.to_client.any(|p| to_hex(rig.out.body(p)).contains(to_hex("refract:".to_bytes())))
+}
+
+@test
+fn the_newer_sounds_come_in_the_pack_that_has_the_servers_own_too() ! Error {
+    let today = "0123456789012345678901234567890123456789"
+    for client in [109, 340, 404, 758, 763, 764] {
+        // It goes before the one without them, unless nobody wants it.
+        for (text, address) in [(EITHER, SOUNDING), ("newer_sounds = false", JOINED)] {
+            var rig = offered(client, text, true, sounds: true)
+            assert(try asked_for(rig) == (String(address), true), "{client}")
+            assert(says_of_it(mut rig, ACCEPTED) == 1usize and says_of_it(mut rig, LOADED) == 1usize)
+            rig.t.set_state(State.Play)
+            rig.login()
+            _ = rig.server("custom_payload", left_of(some(Hidden { items: [], runs: [] })))
+            assert(plays_newer(mut rig) == (address == SOUNDING), "{client}: {text}")
+            // Another pack takes its place.
+            _ = rig.server("add_resource_pack", theirs(Uuid { most: 3, least: 4 }))
+            assert(not plays_newer(mut rig), "{client}")
+        }
+        // A client that can't fetch it gets the one without them, then the server's own. A no is one.
+        var rig = offered(client, EITHER, true, sounds: true)
+        assert(says_of_it(mut rig, FAILED) == 0usize and try asked_for(rig) == (String(JOINED), true), "{client}")
+        assert(says_of_it(mut rig, FAILED) == 0usize and try asked_for(rig) == (String("http://theirs/a.zip"), false), "{client}")
+        assert(says_of_it(mut rig, LOADED) == 1usize)
+        rig.t.set_state(State.Play)
+        rig.login()
+        assert(not plays_newer(mut rig), "{client}")
+        var no = offered(client, EITHER, true, sounds: true)
+        assert(says_of_it(mut no, DECLINED) == 1usize and no.out.to_client.is_empty())
+        no.t.set_state(State.Play)
+        no.login()
+        assert(not plays_newer(mut no), "{client}")
+        // A restart leaves it as it is, whether the host has it again by then or not. 1.20.2 lets go of its packs.
+        if client == 764 { continue }
+        var before = offered(client, EITHER, true, sha1: today, sounds: true)
+        assert(says_of_it(mut before, LOADED) == 1usize)
+        let kept = before.t.packs_kept()!
+        for (joined, sounds) in [(false, false), (true, false), (true, true)] {
+            var after = offered(client, EITHER, joined, kept: kept, sha1: today, sounds: sounds)
+            assert(after.out.to_client.is_empty(), "{client}: {after.names()}")
+            after.t.set_state(State.Play)
+            after.login()
+            _ = after.server("custom_payload", left_of(some(Hidden { items: [], runs: [] })))
+            assert(plays_newer(mut after), "{client}: silent after a restart")
+        }
     }
 }
 
@@ -1318,6 +1386,37 @@ fn a_plugins_pack_is_joined_with_refracts_too() ! Error {
             assert(says_in_world(mut rig, DECLINED) == 1usize and rig.out.resend)
             _ = rig.block(LITTER)
             assert((try rig.shown()) == plain, "{client}")
+        }
+    }
+}
+
+@test
+fn a_plugins_pack_brings_the_newer_sounds_too() ! Error {
+    let mark = mark_of(PLUGINS)
+    for client in [109, 340, 404, 758, 763, 764] {
+        for fails in [false, true] {
+            var rig = Rig.new(client, EITHER)
+            var settings = Settings.read(String(EITHER))
+            settings.pack_url = String(URL)
+            for (url, sounds) in [(JOINED, false), (SOUNDING, true)] {
+                settings.joined.push(Joined { mark: mark.copy(), url: String(url), sha1: String(JOINED_SHA1), sounds: sounds })
+            }
+            rig.t.configure(settings)
+            rig.login()
+            assert(rig.server("add_resource_pack", theirs(Uuid { most: 3, least: 4 }, PLUGINS)) == ["resource_pack_send"])
+            var r = Reader.new(rig.out.body(rig.out.to_client[0]))
+            assert((try r.string(MAX_STRING)) == SOUNDING, "{client}")
+            if fails {
+                // The one without them is many times smaller.
+                assert(says_in_world(mut rig, FAILED) == 0usize)
+                r = Reader.new(rig.out.body(rig.out.to_client[0]))
+                assert((try r.string(MAX_STRING)) == JOINED, "{client}")
+            }
+            assert(says_in_world(mut rig, LOADED) == 1usize)
+            _ = rig.server("custom_payload", left_of(some(Hidden {}), PLUGINS))
+            _ = rig.block(LITTER)
+            assert((try rig.shown()) != below(client, Registry.BlockState)[usize.wrap(LITTER)], "{client}")
+            assert(plays_newer(mut rig) != fails, "{client}")
         }
     }
 }
@@ -1617,7 +1716,7 @@ fn there_and_back(rig: mut Rig, item: i32, patch: str = "0000", slot: i32 = HELD
 }
 
 // A stack as a creative client sends it from 1.21.5 on: each component with its length in front.
-// Refract gives a stack only NBT, how many go in a slot, what it looks like when worn, a dye that isn't told of, and a model's name,
+// Refract gives a stack only NBT, how many go in a slot, what a newer weapon does, what it looks like when worn, a dye that isn't told of, and a model's name,
 // which is longer than NBT has kinds of tags. A test gives it wear and a trim.
 fn with_lengths(stack: List<u8>, client: i32) -> List<u8> ! Error {
     var r = Reader.new(stack.copy())
@@ -1639,6 +1738,9 @@ fn with_lengths(stack: List<u8>, client: i32) -> List<u8> ! Error {
         } else if c == TOOLTIP_770 {
             // Not all of it, and one component.
             for _ in 0..3 { one.varint(try r.varint()) }
+        } else if c == NUMBERS_770 {
+            try go_past_numbers(mut r, client)
+            r.copy_since(at, mut one)
         } else if c == DYE_770 {
             one.i32(try r.i32())
         } else if c == TRIM_770 {
@@ -1736,12 +1838,12 @@ fn every_item_there_and_back(client: i32) ! Error {
         match looks.how {
             How.Swap => {},
             How.Worn => if look.look > 0 {
-                // Unbreakable: 1b, HideFlags: 4 (that it is) and from 1.13 on 64 (that leather is dyed), and none of the sword's attributes.
+                // Unbreakable: 1b, HideFlags: 4 (that it is) and from 1.13 on 64 (that leather is dyed), and its own attributes or none, not the sword's.
                 let dyed = client >= 393 and own_leather(item, client, false) != none
                 let hidden = if dyed { "00000044" } else { "00000004" }
                 for (name, tag, is) in [("Unbreakable", "01000b", "01"), ("HideFlags", "030009", hidden), ("AttributeModifiers", "090012", "")] {
                     let there = sent.contains("{tag}{hex_text(name)}{is}")
-                    assert(there == (name != "AttributeModifiers" or look.carried), "{client}: {name} of {item} in {sent}")
+                    assert(there == (name != "AttributeModifiers" or look.carried or numbers_of(item, client) != none), "{client}: {name} of {item} in {sent}")
                 }
                 assert(client < 393 or sent.contains("{hex_text("Damage")}{to_hex([0, 0, 0, u8.wrap(look.look)])}"), "{client}: {item} is sent as {sent}")
             },

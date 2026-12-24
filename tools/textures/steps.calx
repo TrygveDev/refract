@@ -11,7 +11,7 @@
 module steps
 
 import refract.textures.gathering
-import refract.textures.joined.{Own}
+import refract.textures.joined.{Own, mark_of}
 import refract.textures.joining
 import refract.textures.listing.{whole_of}
 import refract.textures.looking
@@ -233,6 +233,8 @@ struct Joining {
     asked: List<(joining.Ask, u32)> = List<(joining.Ask, u32)>()
     served: List<String> = List<String>()
     log: List<String> = List<String>()
+    // The address, the version and the server's own pack of each that was joined.
+    both: List<(String, i32, Own)> = List<(String, i32, Own)>()
 }
 
 impl joining.Host for Joining {
@@ -252,6 +254,7 @@ impl joining.Host for Joining {
     fn say(mut self, line: String) { self.log.push(line.copy()) }
     fn warn(mut self, line: String) { panic(line) }
     fn watch(mut self, on: bool) { return }
+    fn joined(mut self, url: String, protocol: i32, theirs: Own) { self.both.push((url.copy(), protocol, theirs.copy())) }
 }
 
 fn join(h: mut Joining, sounds: bool) {
@@ -340,12 +343,21 @@ fn main() ! Error {
                 join(mut j, false)
                 assert(j.served.len() == 1 and j.disk.files[j.served[0]] == (match whole_of(j.theirs, zip) { ok(b) => b, err(e) => fail e }), "{j.log}")
                 disk = j.disk
+                let both = disk.ticks - looked
+                if newer_for(protocol) != none {
+                    var s = Joining { disk: disk, theirs: [] }
+                    for (url, one, own_too) in j.both { gathering.want_with(mut s, one, url, own_too) }
+                    join(mut s, true)
+                    assert(s.served.len() == 1, "{s.log}")
+                    disk = s.disk
+                }
+                print("{disk.of}: joined in {both} ticks, and with sounds in {disk.ticks - looked - both}\n")
             }
-            print("{disk.of}: looked in {looked} ticks, joined in {disk.ticks - looked}, {l.log}\n")
+            print("{disk.of}: looked in {looked} ticks, {l.log}\n")
             disk.ticks = 0
             // Another pack of the same name follows.
             var old = List<String>()
-            for (path, _) in disk.files { if path.starts_with("textures/theirs/") or path.starts_with("textures/joined/") { old.push(path.copy()) } }
+            for (path, _) in disk.files { if path.starts_with("textures/theirs/") or path.starts_with("textures/joined/") or path.starts_with("textures/sounds/") { old.push(path.copy()) } }
             for path in old { _ = disk.files.remove(path) }
         }
         if newer_for(protocol) != none {

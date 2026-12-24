@@ -36,6 +36,8 @@ const LAST_TIME: u32 = 0x5A000000
 const LOOK_EVERY: u32 = 20
 /// Where the task that looks is remembered.
 const LOOKS: str = "theirs_task"
+/// Where it is remembered that this server has a pack of its own.
+const THERE: str = "theirs_there"
 
 struct Server {
     g: GlobalCtx
@@ -151,8 +153,14 @@ pub fn asked(g: GlobalCtx) ! AbiError {
     let ok(connection) = r.u64() else return
     let ok(protocol) = r.varint() else return
     let ok(url) = r.string(MAX_STRING) else return
+    if let err(_) = remember_number(g.token, String(THERE), 1) { return }
     var s = Server { g: g }
     looking.wanted(mut s, url, protocol, some(connection), try g.server_tick())
+}
+
+/// Whether somebody has been offered a pack of the server's own or of a plugin's since this process started.
+pub fn is_there(g: GlobalCtx) -> bool {
+    return recall_number(g.token, String(THERE)) != none
 }
 
 /// Once Refract's packs are there: looks into the packs its players got last time, for the versions they came

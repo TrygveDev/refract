@@ -34,6 +34,8 @@ pub struct Joined {
     pub sha1: String
     /// The SHA-1 the server's own has to have for it, or empty if the host has looked at that one.
     pub of: String = ""
+    /// Whether it has the newer sounds too (`textures.sounds`).
+    pub sounds: bool = false
 }
 
 /// Short for the pack at an address, in letters and digits: its FNV-1a in 64 bits. A pack on a port of the game's has as many

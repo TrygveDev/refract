@@ -136,7 +136,7 @@ fn dennis_leaves_the_painting_registry_and_falls_back_to_bouquet() {
 }
 
 @test
-fn lava_chicken_leaves_the_songs_and_its_jukebox_goes_quiet() {
+fn every_jukebox_song_stays_as_the_server_has_it() {
     var t = translator(State.Configuration)
     var w = Writer.new()
     w.string("minecraft:jukebox_song", 32767)
@@ -146,15 +146,14 @@ fn lava_chicken_leaves_the_songs_and_its_jukebox_goes_quiet() {
         w.present(false)
     }
     let sent = down(mut t, State.Configuration, "registry_data", to_hex(w.into_bytes()))
-    assert(sent.len() == 1usize and not sent[0].contains("6c6176615f636869636b656e"), "{sent}")
+    // "lava_chicken" in hex, new in 1.21.7.
+    assert(sent.len() == 1usize and sent[0].contains("6c6176615f636869636b656e"), "{sent}")
     t.set_state(State.Play)
-    // world_event 1010 (0x3f2) at the origin: mall (2) is the client's 1; lava_chicken is dropped.
-    let mall = down(mut t, State.Play, "world_event", String("000003f200000000000000000000000200"))
-    assert(mall == ["{cb("world_event")}:000003f200000000000000000000000100"], "{mall}")
-    assert(down(mut t, State.Play, "world_event", String("000003f200000000000000000000000100")).len() == 0usize)
-    // Other events pass as they are.
-    let other = down(mut t, State.Play, "world_event", String("000003e900000000000000000000000100"))
-    assert(other.len() == 1usize and other[0].ends_with("000003e900000000000000000000000100"), "{other}")
+    // world_event 1010 (0x3f2) for each.
+    for song in 0..3 {
+        let event = "000003f200000000000000000000000{song}00"
+        assert(down(mut t, State.Play, "world_event", event.copy()) == ["{cb("world_event")}:{event}"], "{song}")
+    }
 }
 
 @test

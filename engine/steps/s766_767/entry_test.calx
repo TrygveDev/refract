@@ -305,17 +305,14 @@ fn chat_types_are_registry_ids_and_inline_ones_system_chat() {
 @test
 fn jukebox_songs_become_discs() {
     var t = translator(State.Configuration)
-    let songs = registry("minecraft:jukebox_song", ["minecraft:cat", "minecraft:precipice", "plugin:song"])
+    let songs = registry("minecraft:jukebox_song", ["minecraft:cat", "plugin:song"])
     assert(down(mut t, State.Configuration, "registry_data", songs).len() == 0usize)
     t.set_state(State.Play)
     let at = "0000000000000000"
-    // cat is music_disc_cat (1169); precipice plays as music_disc_13 (1168); the plugin's song
-    // has no disc.
+    // cat is music_disc_cat (1169); the plugin's song has no disc, and the registry says nothing of it.
     let cat = down(mut t, State.Play, "world_event", "000003f2{at}0000000000")
     assert(cat == ["{cb("world_event")}:000003f2{at}0000049100"], "{cat}")
-    let precipice = down(mut t, State.Play, "world_event", "000003f2{at}0000000100")
-    assert(precipice == ["{cb("world_event")}:000003f2{at}0000049000"], "{precipice}")
-    assert(down(mut t, State.Play, "world_event", "000003f2{at}0000000200").len() == 0usize)
+    assert(down(mut t, State.Play, "world_event", "000003f2{at}0000000100").len() == 0usize)
     // Other events pass.
     let other = "000003e9{at}0000000000"
     assert(down(mut t, State.Play, "world_event", other.copy()) == ["{cb("world_event")}:{other}"])
@@ -371,11 +368,11 @@ fn played(name: str, range: f32?, x: i32) -> String {
 }
 
 @test
-fn a_song_of_a_data_pack_is_played_by_its_name() {
+fn a_song_without_a_disc_is_played_by_the_name_of_its_sound() {
     var t = translator(State.Configuration)
     var songs = Writer.new()
     songs.string("minecraft:jukebox_song", 32767)
-    let entries = [("my:harvest", song("my:harvest", some(40.0))), ("minecraft:cat", song("minecraft:music_disc.cat")), ("my:thunder", song("minecraft:entity.lightning_bolt.thunder")), ("my:nothing", song("minecraft:intentionally_empty"))]
+    let entries = [("my:harvest", song("my:harvest", some(40.0))), ("minecraft:cat", song("minecraft:music_disc.cat")), ("my:thunder", song("minecraft:entity.lightning_bolt.thunder")), ("my:nothing", song("minecraft:intentionally_empty")), ("minecraft:tears", song("minecraft:music_disc.13"))]
     songs.varint(i32.wrap(entries.len()))
     for (name, entry) in entries {
         songs.string(name, 32767)
@@ -391,6 +388,9 @@ fn a_song_of_a_data_pack_is_played_by_its_name() {
     assert(first[1].starts_with("{cb("action_bar")}:") and first[1].contains("7265636f72642e6e6f77506c6179696e67") and first[1].contains("48617276657374"), first[1])
     let other = down(mut t, State.Play, "world_event", event(1010, 4, 2))
     assert(other[0] == played("minecraft:entity.lightning_bolt.thunder", none, 4), "{other}")
+    // A song of the game's that is newer than 1.20.6 has the sound of disc 13 by then, and keeps its own title.
+    let tears = down(mut t, State.Play, "world_event", event(1010, 5, 4))
+    assert(tears.len() == 2usize and tears[0] == played("minecraft:music_disc.13", none, 5), "{tears}")
     // A disc in the first one ends its song, and only that. The event that a jukebox stops goes on to the client, whose game may play a disc there.
     let cat = down(mut t, State.Play, "world_event", event(1010, 3, 1))
     assert(cat == [stopped("my:harvest"), "{cb("world_event")}:{event(1010, 3, 1169)}"], "{cat}")
