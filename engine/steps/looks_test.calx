@@ -1567,8 +1567,10 @@ fn every_item_there_and_back(client: i32) ! Error {
         match looks.how {
             How.Swap => {},
             How.Worn => if look.look > 0 {
-                // Unbreakable: 1b, HideFlags: 4 (that it is), and none of the sword's attributes.
-                for (name, tag, is) in [("Unbreakable", "01000b", "01"), ("HideFlags", "030009", "00000004"), ("AttributeModifiers", "090012", "")] {
+                // Unbreakable: 1b, HideFlags: 4 (that it is) and from 1.13 on 64 (that leather is dyed), and none of the sword's attributes.
+                let dyed = client >= 393 and own_leather(item, client, false) != none
+                let hidden = if dyed { "00000044" } else { "00000004" }
+                for (name, tag, is) in [("Unbreakable", "01000b", "01"), ("HideFlags", "030009", hidden), ("AttributeModifiers", "090012", "")] {
                     let there = sent.contains("{tag}{hex_text(name)}{is}")
                     assert(there == (name != "AttributeModifiers" or look.carried), "{client}: {name} of {item} in {sent}")
                 }
