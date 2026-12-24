@@ -8,6 +8,7 @@ import session.{Seen}
 import step.{Ctx, Handler, Quick, Through}
 import steps.s776_777.cushions
 import steps.s776_777.store.{CUSHION, FALLING_BLOCK, MAP_DECORATIONS_776, PLAYER, SLEEP_IN_STRAW_BED, Store, Teleport}
+import types.changed.{pass_records}
 import types.chunk.{sections}
 import types.column.{Column}
 import types.item.{SetOf}
@@ -623,13 +624,7 @@ pub struct MultiBlockChange {}
 impl Handler<Store> for MultiBlockChange {
     fn run(ctx: mut Ctx<Store>) ! Error {
         try ctx.r.copy_to(mut ctx.w, 8usize)
-        let n = try ctx.r.count(MAX_LIST)
-        ctx.w.varint(i32.wrap(n))
-        for _ in 0usize..n {
-            let record = try ctx.r.varlong()
-            let state = try ctx.store.down.ids.state(i32.wrap(record >> 12))
-            ctx.w.varlong((i64(state) << 12) | (record & 0xFFF))
-        }
+        try pass_records(ctx.store.down.ids, mut ctx.r, mut ctx.w)
     }
 }
 

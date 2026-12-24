@@ -695,6 +695,106 @@ impl Reader {
         return taken
     }
 
+    /// Copies up to `n` changed blocks to `w`, each two bytes that say where it is and its state, as `map` maps it. Gives how many it took: it
+    /// stops before one it can't take, as `map_states`.
+    pub fn map_placed(mut self, w: mut Writer, n: usize, map: IdMap) -> usize {
+        w.data.reserve(n * 5usize)
+        let known = map.len()
+        let size = self.end
+        var at = self.at
+        var taken = 0usize
+        while taken < n and at + 5usize <= size {
+            var id = usize(self.data[at + 2usize])
+            var next = at + 3usize
+            if id >= 128 {
+                let second = usize(self.data[next])
+                next += 1usize
+                id = (id & 127) | ((second & 127) << 7)
+                if second >= 128 {
+                    let third = usize(self.data[next])
+                    if third >= 128 { break }
+                    next += 1usize
+                    id = id | (third << 14)
+                }
+            }
+            if id >= known { break }
+            let to = if map.numbers == 0usize { map.list[id] } else { ((i32.wrap(id) & map.adds) + i32(WORDS[map.numbers + id])) & 0xFFFF }
+            if to < 0 or to >= 2097152 { break }
+            w.data.push(self.data[at])
+            w.data.push(self.data[at + 1usize])
+            if to < 128 {
+                w.data.push(u8.wrap(to))
+            } else {
+                w.data.push(u8.wrap(to) | 128)
+                if to < 16384 {
+                    w.data.push(u8.wrap(to >> 7))
+                } else {
+                    w.data.push(u8.wrap(to >> 7) | 128)
+                    w.data.push(u8.wrap(to >> 14))
+                }
+            }
+            at = next
+            taken += 1usize
+        }
+        self.at = at
+        return taken
+    }
+
+    /// The same for changed blocks from 1.16.2 on: each is one number, the state and in its low 12 bits where the block is. It stops before one
+    /// over four bytes, and before the packet's last three.
+    pub fn map_records(mut self, w: mut Writer, n: usize, map: IdMap) -> usize {
+        w.data.reserve(n * 4usize)
+        let known = map.len()
+        let size = self.end
+        var at = self.at
+        var taken = 0usize
+        while taken < n and at + 4usize <= size {
+            var record = u32(self.data[at])
+            var next = at + 1usize
+            if record >= 128 {
+                let second = u32(self.data[next])
+                next += 1usize
+                record = (record & 127) | ((second & 127) << 7)
+                if second >= 128 {
+                    let third = u32(self.data[next])
+                    next += 1usize
+                    record = record | ((third & 127) << 14)
+                    if third >= 128 {
+                        let fourth = u32(self.data[next])
+                        if fourth >= 128 { break }
+                        next += 1usize
+                        record = record | (fourth << 21)
+                    }
+                }
+            }
+            let id = usize(record >> 12)
+            if id >= known { break }
+            let to = if map.numbers == 0usize { map.list[id] } else { ((i32.wrap(id) & map.adds) + i32(WORDS[map.numbers + id])) & 0xFFFF }
+            if to < 0 or to >= 65536 { break }
+            let out = (u32.wrap(to) << 12) | (record & 0xFFF)
+            if out < 128 {
+                w.data.push(u8.wrap(out))
+            } else {
+                w.data.push(u8.wrap(out) | 128)
+                if out < 16384 {
+                    w.data.push(u8.wrap(out >> 7))
+                } else {
+                    w.data.push(u8.wrap(out >> 7) | 128)
+                    if out < 2097152 {
+                        w.data.push(u8.wrap(out >> 14))
+                    } else {
+                        w.data.push(u8.wrap(out >> 14) | 128)
+                        w.data.push(u8.wrap(out >> 21))
+                    }
+                }
+            }
+            at = next
+            taken += 1usize
+        }
+        self.at = at
+        return taken
+    }
+
     /// Copies up to `n` IDs to `w` as `down` maps them, without those `up` doesn't map back: they
     /// stand for a fallback. Gives how many it took and how many of them it wrote. It stops before
     /// an ID it can't take (one that a map lacks, one over two bytes, one cut off, or the packet's
