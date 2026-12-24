@@ -68,9 +68,19 @@ place(bone) = place(on) + turn(on) * joint
 |---|---|
 | looks | x is the head's pitch and y how far the head is turned from the body |
 | leg, the other leg | x is `cos(steps * 0.6662) * speed * 1.4`, and the same with a minus |
-| arm, the other arm | the same without the 1.4 |
+| arm, the other arm | the same without the 1.4, unless the mob does something else with them |
 
-`steps` and `speed` are what every game counts for a mob that walks (`WalkAnimationState`): each tick `speed` goes 0.4 of the way to four times the blocks walked in the tick, 1 at most, and `steps` grows by it.
+`steps` and `speed` are what every game counts for a mob that walks (`WalkAnimationState`): each tick `speed` goes 0.4 of the way to four times the blocks walked in the tick, 1 at most, and `steps` grows by it. A baby's `steps` count three times.
+
+**Arms** that do more than swing (`TYPES` in `mobs.js`, `Likenesses.arms_of`), with the angles the game gives them:
+
+| Mob | When | What they do |
+|---|---|---|
+| `skeleton` | It attacks with a bow in its hand | Both hold the bow where the head looks |
+| | It attacks without one | Both go straight ahead |
+| `zombie` | Always | Both are stretched out ahead, and higher when it attacks |
+
+What it holds, and its armor, is drawn by the stand-in, which is a skeleton or a zombie too and holds its arms the same way.
 
 **A walk of its own** is an animation in Mojang's code: a class with the angles and places of each part at some points in time, which the model lays over the way the mob stands. `shapes.animation` follows that code as it follows
 the boxes, and `bones.walk_of` reads the animation at 16 points of a round, so a server has nothing to work out but a place between two of them:
@@ -84,7 +94,10 @@ turn and joint    = as at rest + strength * what the points on both sides say
 A head's pitch and way are set first, and the walk is laid over them. `walks.pace` finds how fast the time goes and how strong the walk is in the model's `setupAnim`, in front of its first `applyWalk`. Every part that the walk
 moves has to be a bone.
 
-**Looks.** A mob with several pictures has a *look* for each: the four stages of a copper golem's weathering. `Pack.mobs` has them all as `Mob`: the type, which look, how wide its shadow is, how high the mob is, and its layers.
+**Looks.** A mob with several pictures or shapes has a *look* for each: the four stages of a copper golem's weathering, a bogged with and without mushrooms, an armadillo that is a ball. A baby has looks of its own, because Mojang
+gives it a shape of its own. What tells them apart is in the mob's data. `TYPES` in `mobs.js` names it (`says`), and `MOB_DATA` in `engine/gen/looks.calx` has its place there.
+
+`Pack.mobs` has them all as `Mob`: the type, which look, whether it is a baby's, how wide its shadow is, how high the mob is, and its layers.
 A **layer** is a picture on a shape, with the number of its first model. Bone `n` of that layer is model `number + n`. The numbers start at 14,200,000 (`MOB_BASE`) and are the same in every pack. A layer that `shines` is as
 bright at night as by day. Glowing eyes are a layer: the mob's shape with all but the head left out (`without`), and the picture with only the eyes. It has the same
 size as the layer below it: where two faces are in one place, a game shows the one it draws last.
@@ -142,15 +155,16 @@ move. `engine/steps/s761_762` does all of this for block displays already.
 1. Find its model class in Mojang's jar (`net/minecraft/client/model/`), the method that has its boxes, and the names of its parts. The renderer's class says which pictures it has and how large its shadow is.
 2. Add the shape to `SHAPES` in `mobs.js`: the class, the method, and in `bones` only the parts that move. Each is a display for every player who sees the mob. If its
    `setupAnim` calls `applyWalk`, name the class and the field of that animation in `walk`.
-3. Add its looks to `LOOKS` there: the type, the first protocol that has it, its shadow and its layers. A mob with more than one look needs a line in `LOOKS` in `likeness.calx` too: the place in its data that says which it is.
-4. `node tools/textures/build.js`. If `shapes.calx` doesn't know a call the class makes, it says which.
-5. Look at it beside the real one in Mojang's own game: `tests/harness/scenes/mobs-as-themselves.json` ([REAL_CLIENTS](REAL_CLIENTS.md)).
+3. Add the type to `TYPES` there: what of its data says which look it has, by its name in minecraft-data, whether it can be a baby, and what its arms do.
+4. Add its looks to `LOOKS` there: the type, for which values of that, the first protocol that has it, its shadow and its layers.
+5. `node tools/textures/build.js`. If `shapes.calx` doesn't know a call the class makes, it says which.
+6. Look at it beside the real one in Mojang's own game: `tests/harness/scenes/mobs-as-themselves.json` and `newer-mobs.json` ([REAL_CLIENTS](REAL_CLIENTS.md)).
 
 A mob Mojang changes in a later version comes out right by itself, as long as its class and parts keep their names.
 
 ## What differs from the real mob
 
-- **It doesn't do what only its own model does**: a mob that sniffs, digs or rolls up, or a golem that presses a button. It looks around and walks, and walks without its own way of carrying something.
+- **It doesn't do what only its own model does**: a golem that opens a chest, a creaking that strikes, a skeleton that waves. An armadillo is a ball at once, without rolling up. Each looks around and walks.
 - **Boats and rafts stay what they are now.** A boat that is told to be invisible is drawn all the same.
 - **Who is a spectator sees the stand-in** as a ghost inside the real mob, as invisible mobs look to spectators.
 - **A name stays when the player hides the screen's displays** with F1. A server isn't told of that key.

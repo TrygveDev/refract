@@ -129,12 +129,13 @@ To turn the pack off, set `newer_textures = false` in [the settings](#settings).
 
 ### Newer mobs
 
-With the pack, players on 1.19.4 and newer see some mobs their game lacks as they really look: so far the copper golem, in each stage of its weathering, up to 1.21.8. Without it, and on older versions, it is
-[the closest old mob](../docs/ENTITIES.md).
+With the pack, players on 1.19.4 and newer see mobs their game lacks as they really look: the copper golem in each stage of its weathering, the bogged, the armadillo, the creaking, the parched and the
+frostbite, and their babies. [ENTITIES](../docs/ENTITIES.md) has the versions. Without the pack, and on older versions, each is the closest old mob.
 
-- It turns, looks around, walks, turns red when it is hurt and falls when it dies. It walks with its own waddle. What else only its own model does is missing: how it carries something, opens a chest and stands about.
+- They turn, look around, turn red when they are hurt and fall when they die. Each walks in its own way, and those with a bow aim. What else only their own models do is missing: a golem that opens a chest, or an armadillo
+  rolling up. That one is a ball at once.
 - A hit or a click goes by the size of the old mob, which is still there although nobody sees it.
-- While it rides something it is the old mob, and so are those beyond the nearest 32. Change that number with `newer_mobs` in [the settings](#settings). 32 of them take 0.03 to 0.06 ms of
+- One that rides something is the old mob, and so are those beyond the nearest 32. Change that number with `newer_mobs` in [the settings](#settings). 32 golems take 0.04 to 0.09 ms of
   a tick for each player who sees them.
 
 ### Newer sounds
