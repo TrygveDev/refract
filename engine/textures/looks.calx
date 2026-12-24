@@ -331,6 +331,8 @@ pub struct Looks {
 
 const FORMAT: u8 = 9
 const MOST: usize = 65536
+// How a table says `How.Worn`.
+const WORN: u8 = 3
 
 // The data is generated, and a test reads it all, so a fault in it is a build fault and panics.
 
@@ -344,17 +346,12 @@ pub fn packs() -> List<Pack> {
 
 /// The pack for clients of `protocol`, if there is one.
 pub fn pack_for(protocol: i32) -> Pack? {
-    for p in packs() {
-        if p.protocols.contains(protocol) {
-            return some(p.copy())
-        }
-    }
-    return none
+    return if let part = part_for(protocol) { some(part.pack.copy()) } else { none }
 }
 
 /// Its number among them, and so in the recipe.
 pub fn place_of(protocol: i32) -> usize? {
-    return packs().position(|p| p.protocols.contains(protocol))
+    return if let part = part_for(protocol) { some(part.place) } else { none }
 }
 
 /// What the pack for clients of `protocol` changes: nothing if there is none.
@@ -378,32 +375,148 @@ pub fn turns(protocol: i32, state: i32) -> bool {
 }
 
 fn turns_of(protocol: i32, state: i32) -> bool ! WireError {
-    var r = Reader.new(LOOKS[..])
-    _ = try open(mut r)
+    let part = try part_of(protocol) else return false
+    var r = part.reader()
+    var end = 0
     for _ in 0usize..(try r.count(MOST)) {
-        let next = usize.wrap(try r.varint()) + r.mark()
-        if (try head(mut r)).protocols.contains(protocol) {
-            var end = 0
-            for _ in 0usize..(try r.count(MOST)) {
-                let first = end + (try r.varint())
-                end = first + (try r.varint())
-                if state >= first and state < end {
-                    return true
-                }
-            }
-            return false
+        let first = end + (try r.varint())
+        end = first + (try r.varint())
+        if state >= first and state < end {
+            return true
         }
-        r.seek(next)
     }
     return false
 }
 
-// Reads up to the packs, and gives where the names start.
-fn open(r: mut Reader) -> usize ! WireError {
+/// The state that a client of `protocol` with its pack gets for `state`, which is one the client has. `state` itself where the pack changes nothing. This
+/// is `Looks.states` for one block, and with `coats` first `Coats.lies`, without the rest of `looks_for`.
+pub fn in_pack(protocol: i32, state: i32, coats: bool = false) -> i32 {
+    match in_pack_as(protocol, state, coats) {
+        ok(target) => return target,
+        err(e) => panic("gen/looks.bin: {e.message}. Run node tools/textures/build.js"),
+    }
+}
+
+fn in_pack_as(protocol: i32, state: i32, coats: bool) -> i32 ! WireError {
+    let part = try part_of(protocol) else return state
+    var r = part.reader()
+    let turning = try r.count(MOST)
+    try r.skip_varints(turning * 2)
+    let worn = (try r.u8()) == WORN
+    _ = try r.u32()
+    let items = try r.count(MOST)
+    try r.skip_varints(items * (if worn { 4 } else { 2 }))
+    if worn {
+        let bases = try r.count(MOST)
+        try r.skip_varints(bases * 4)
+    }
+    var (first, to) = (0, state)
+    for _ in 0usize..(try r.count(MOST)) {
+        first += try r.varint()
+        let (count, target, step) = (try r.varint(), try r.varint(), try r.varint())
+        if state >= first and state < first + count { to = target + (state - first) * step }
+        // They are in order, so there is no other for it.
+        if state < first + count and not coats { return to }
+    }
+    return if coats { (try lies_in(mut r, state)) ?? to } else { to }
+}
+
+// `Coats.lies` for one block, from where the coats start (`coats_in`).
+fn lies_in(r: mut Reader, state: i32) -> i32? ! WireError {
+    try skip_list(mut r)
+    let unders = r.mark()
+    try skip_list(mut r)
+    let patterns = r.mark()
+    for _ in 0usize..(try r.count(MOST)) { try skip_pattern(mut r) }
+    // The last block that starts at the state or before it.
+    var (first, from, pattern) = (0, -1, 0)
+    for _ in 0usize..(try r.count(MOST)) {
+        first += try r.varint()
+        if first > state { break }
+        from = first
+        pattern = try r.varint()
+        try r.skip_varints(2)
+    }
+    if from == -1 { return none }
+    r.seek(patterns)
+    _ = try r.count(MOST)
+    for _ in 0..pattern { try skip_pattern(mut r) }
+    if usize.wrap(state - from) >= (try r.count(MOST)) { return none }
+    for _ in from..state { try skip_state(mut r) }
+    let place = (try r.varint()) >> 2
+    if place == 0 { return none }
+    r.seek(unders)
+    _ = try r.count(MOST)
+    try r.skip_varints(usize.wrap(place - 1))
+    return some(try r.varint())
+}
+
+fn skip_list(r: mut Reader) ! WireError {
+    let len = try r.count(MOST)
+    try r.skip_varints(len)
+}
+
+fn skip_pattern(r: mut Reader) ! WireError {
+    for _ in 0usize..(try r.count(MOST)) { try skip_state(mut r) }
+}
+
+// The code of a state, and its models.
+fn skip_state(r: mut Reader) ! WireError {
+    try r.skip_varints(1)
+    try skip_list(mut r)
+}
+
+// One pack's part of the table: the bytes from behind its head up to the next one's.
+struct Part {
+    pack: Pack
+    place: usize
+    from: usize
+    to: usize
+}
+
+impl Part {
+    fn reader(self) -> Reader { return Reader.new(LOOKS[self.from..self.to]) }
+}
+
+// More than the head of a part has: its versions, a SHA-1 and a size. The table has half a megabyte, and a `Reader` has a copy of what it reads. So the
+// heads are read one by one, as a block that is dug and a player who joins ask for a version's pack.
+const HEAD: usize = 256
+
+fn part_for(protocol: i32) -> Part? {
+    match part_of(protocol) {
+        ok(part) => return part,
+        err(e) => panic("gen/looks.bin: {e.message}. Run node tools/textures/build.js"),
+    }
+}
+
+fn part_of(protocol: i32) -> Part? ! WireError {
+    let (_, count, first) = try open()
+    var at = first
+    for place in 0usize..count {
+        let part = try part_at(place, at)
+        if part.pack.protocols.contains(protocol) { return some(part) }
+        at = part.to
+    }
+    return none
+}
+
+fn part_at(place: usize, at: usize) -> Part ! WireError {
+    var r = Reader.new(LOOKS[at..LOOKS.len().min(at + HEAD)])
+    let len = usize.wrap(try r.varint())
+    let to = at + r.mark() + len
+    let pack = try head(mut r)
+    return Part { pack: pack, place: place, from: at + r.mark(), to: to }
+}
+
+// Where the names start, how many packs there are, and where the first one's part is.
+fn open() -> (usize, usize, usize) ! WireError {
+    var r = Reader.new(LOOKS[..LOOKS.len().min(HEAD)])
     if (try r.bytes(5)) != [82, 70, 76, 75, FORMAT] {
         fail WireError { message: "not a table of format {FORMAT}" }
     }
-    return usize(try r.u32())
+    let names = usize(try r.u32())
+    let count = try r.count(MOST)
+    return (names, count, r.mark())
 }
 
 fn head(r: mut Reader) -> Pack ! WireError {
@@ -416,28 +529,24 @@ fn head(r: mut Reader) -> Pack ! WireError {
 }
 
 fn all_packs() -> List<Pack> ! WireError {
-    var r = Reader.new(LOOKS[..])
-    _ = try open(mut r)
+    let (_, count, first) = try open()
     var out = List<Pack>()
-    for _ in 0usize..(try r.count(MOST)) {
-        let next = usize.wrap(try r.varint()) + r.mark()
-        out.push(try head(mut r))
-        r.seek(next)
+    var at = first
+    for place in 0usize..count {
+        let part = try part_at(place, at)
+        out.push(part.pack.copy())
+        at = part.to
     }
     return out
 }
 
 fn looks_of(protocol: i32) -> Looks ! WireError {
-    var r = Reader.new(LOOKS[..])
-    let names = try open(mut r)
-    for _ in 0usize..(try r.count(MOST)) {
-        let next = usize.wrap(try r.varint()) + r.mark()
-        if (try head(mut r)).protocols.contains(protocol) {
-            var made = try body(mut r, names)
-            made.trims = made.how == How.Number and protocol >= TRIMS_FROM
-            return made
-        }
-        r.seek(next)
+    if let part = try part_of(protocol) {
+        let (names, _, _) = try open()
+        var r = part.reader()
+        var made = try body(mut r, names)
+        made.trims = made.how == How.Number and protocol >= TRIMS_FROM
+        return made
     }
     return Looks { how: How.Swap, items: [], states: [], coats: Coats.none_at_all(), mobs: [], worn: [], turns: false, trims: false, bases: 0 }
 }
@@ -451,7 +560,7 @@ fn body(r: mut Reader, names: usize) -> Looks ! WireError {
         0 => How.Swap,
         1 => How.Number,
         2 => How.Model,
-        3 => How.Worn,
+        WORN => How.Worn,
         n => fail WireError { message: "items are told apart by {n}" },
     }
     let bases = try r.u32()
@@ -539,8 +648,17 @@ fn the_table_reads_to_its_end() {
     for p in packs() {
         assert(p.sha1.len() == 40usize and p.size > 0usize and not p.protocols.is_empty())
         for protocol in p.protocols {
-            assert(pack_for(protocol)!.sha1 == p.sha1)
+            assert(pack_for(protocol)!.sha1 == p.sha1 and packs()[place_of(protocol)!].sha1 == p.sha1)
             let looks = looks_for(protocol)
+            var free = 0
+            for run in looks.states {
+                if run.first > free { assert(in_pack(protocol, free) == free and in_pack(protocol, run.first - 1) == run.first - 1) }
+                for state in [run.first, run.first + run.count - 1] {
+                    assert(in_pack(protocol, state) == run.target + (state - run.first) * run.step, "{protocol}: {state}")
+                }
+                free = run.first + run.count
+            }
+            assert(in_pack(protocol, free) == free)
             assert(not looks.items.is_empty() or not looks.states.is_empty())
             for (i, item) in looks.items.enumerate() {
                 assert(i == 0usize or item.id > looks.items[i - 1].id)
@@ -553,6 +671,16 @@ fn the_table_reads_to_its_end() {
                 }
                 last = last.max(item.names)
             }
+            // What lies under a coat, read for one block, is what the whole table says. Some of the blocks are enough, as each takes the same way through it.
+            if protocol != p.protocols[0] or looks.coats.unders.is_empty() { continue }
+            var turn = 0
+            for (first, count) in looks.coats.runs() {
+                turn += 1
+                if turn % 16 != 0 { continue }
+                for state in [first, first + count - 1, first + count] {
+                    assert(in_pack(protocol, state, coats: true) == (looks.coats.lies(state) ?? in_pack(protocol, state)), "{protocol}: {state}")
+                }
+            }
         }
     }
     // The last name is at the end.
@@ -562,7 +690,7 @@ fn the_table_reads_to_its_end() {
     _ = r.varint()!
     if r.varint()! != 0 { _ = r.string(MAX_STRING)! }
     assert(r.left() == 0usize)
-    assert(pack_for(779) == none and looks_for(779).items.is_empty())
+    assert(pack_for(779) == none and place_of(779) == none and looks_for(779).items.is_empty() and in_pack(779, 1) == 1)
 }
 
 @test

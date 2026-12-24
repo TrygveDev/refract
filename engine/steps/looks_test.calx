@@ -2243,7 +2243,7 @@ fn a_block_is_itself_everywhere_but_in_the_hand() ! Error {
 }
 
 @test
-fn a_dye_is_itself_in_the_hand_and_its_stand_in_in_a_loom() ! Error {
+fn a_dye_is_itself_in_the_hand_and_in_a_loom() ! Error {
     for client in [110, 340, 404] {
         let plain = below(client, Registry.Item)
         let looks = looks_for(client)
@@ -2270,7 +2270,9 @@ fn a_dye_is_itself_in_the_hand_and_its_stand_in_in_a_loom() ! Error {
         open.raw([8, 0, 4])
         open.raw("Loom".to_bytes())
         _ = rig.server("open_window", open)
-        for (slot, shown) in [(1, usual), (10, itself)] {
+        // The loom's step has to hear what it is before how it looks, and the client has the look in the end. The slots of the chest's three rows are the player's 24 later.
+        let places: List<(i32, i32, List<i32>)> = [(1, 10, [usual, itself]), (10, 33, [itself])]
+        for (slot, place, shown) in places {
             var one = Writer.new()
             for n in [3, 0] { one.varint(n) }
             one.i16(i16.wrap(slot))
@@ -2279,10 +2281,10 @@ fn a_dye_is_itself_in_the_hand_and_its_stand_in_in_a_loom() ! Error {
             var got = List<i32>()
             for (i, name) in rig.names().enumerate() {
                 if name != "set_slot" { continue }
-                let stack = rig.out.body(rig.out.to_client[i])[3usize..].copy()
-                if stack[0] != (if client < 404 { 0xFF } else { 0 }) { got.push(try item_in(stack, client)) }
+                let body = rig.out.body(rig.out.to_client[i])
+                if (i32(body[1]) << 8 | i32(body[2])) == place { got.push(try item_in(body[3usize..].copy(), client)) }
             }
-            assert(got == [shown], "{client}: {slot} of the loom has {got}, not {shown}")
+            assert(got == shown, "{client}: {slot} of the loom has {got}, not {shown}")
         }
     }
 }

@@ -1273,6 +1273,9 @@ impl Translator {
         self.newer = if on { newer_for(self.routes.value.nodes[0].value.protocol) } else { none }
     }
 
+    /// Whether the client shows the windows it lacks as pictures of its pack.
+    pub fn picture(mut self, on: bool) { self.session.picture(on) }
+
     /// The connection's settings.
     pub fn settings(self) -> Shared<Settings> {
         return self.session.settings.copy()
@@ -2977,6 +2980,7 @@ impl Translator {
                     }
                 },
                 Effect.Dressed(on, coats) => self.digger.dressed = Dressed { on: on, coats: coats },
+                Effect.Pictured(on) => self.picture(on),
                 Effect.Sounding(on) => self.sounding(on),
                 Effect.Close(reason) => {
                     if out.close == none {

@@ -40,7 +40,7 @@ import gen.digging.{DIGGING}
 import mappings.lookup.{Mappings, Registry, load}
 import mappings.mobs.{NEWEST}
 import textures.alike.{sent_as}
-import textures.looks.{looks_for}
+import textures.looks.{in_pack, looks_for}
 import wire.{Position, Reader, WireError, Writer}
 
 /// The first protocol (26.4) that digs every block of 26.4.1 as the server does. A test looks at every block.
@@ -363,16 +363,7 @@ pub struct Dressed {
 
 /// The state of the server's that a client of protocol `client` gets in place of its state `state`, with what it has of the pack.
 pub fn sent_for(client: i32, dressed: Dressed, state: i32) -> i32 {
-    var to = state
-    if dressed.on {
-        let looks = looks_for(client)
-        if dressed.coats { if let under = looks.coats.lies(state) { return under } }
-        for run in looks.states {
-            if state >= run.first and state < run.first + run.count {
-                to = run.target + (state - run.first) * run.step
-            }
-        }
-    }
+    let to = if dressed.on { in_pack(client, state, coats: dressed.coats) } else { state }
     for (from, alike) in sent_as(client) {
         if from == to { return alike }
     }

@@ -40,10 +40,10 @@ How much of 26.4.1 they see or hear as itself, once they said yes to the pack:
 | 1.21.9 to 1.21.11 | ✅ | 🟩 99 % | 🟩 100 % | 🟩 96 % | 🟩 99 % | 🟩 98 % | The same, and the player doesn't see their own spear being charged, only that of others (1.21.2 to 1.21.10) |
 | 1.21.2 to 1.21.8 | ✅ | 🟩 98 % | 🟩 100 % | 🟩 96 % | 🟩 98 % | 🟩 97 % | The same |
 | 1.19.4 to 1.21.1 | ✅ | 🟩 97 % | 🟩 100 % | 🟩 93 % | 🟩 98 % | 🟩 97 % | The same, and the game doesn't show a spear being charged (1.9 to 1.21.1) |
-| 1.19 to 1.19.3 | ✅ | 🟩 95 % | 🟩 100 % | 🟨 80 % | 🟩 98 % | 🟩 96 % | The same, and the smithing table opens as a hopper; on a server in online mode nobody sees their chat until the owner sets `enforce-secure-profile=false` (up to 1.19.2) |
+| 1.19 to 1.19.3 | ✅ | 🟩 95 % | 🟩 100 % | 🟨 80 % | 🟩 98 % | 🟩 96 % | The same, and without the pack the smithing table opens as a hopper; on a server in online mode nobody sees their chat until the owner sets `enforce-secure-profile=false` (up to 1.19.2) |
 | 1.17 to 1.18.2 | ✅ | 🟩 95 % | 🟩 100 % | 🟧 73 % | 🟩 97 % | 🟩 95 % | The same |
 | 1.14 to 1.16.5 | ✅ | 🟩 92 % | 🟩 100 % | 🟧 66 % | 🟩 96 % | 🟩 90 % | The same, and players see 256 of the world's 384 blocks of height |
-| 1.13 to 1.13.2 | ✅ | 🟩 95 % | 🟩 99 % | 🟧 62 % | 🟩 96 % | 🟨 87 % | The same, and lecterns, looms, stonecutters, grindstones and cartography tables open as other windows |
+| 1.13 to 1.13.2 | ✅ | 🟩 95 % | 🟩 99 % | 🟧 62 % | 🟩 96 % | 🟨 87 % | The same, and a lectern opens as its book, and without the pack looms, stonecutters, grindstones and cartography tables open as other windows |
 | 1.9 to 1.12.2 | ✅ | 🟩 93 % | 🟩 98 % | 🟧 50 % | 🟩 95 % | 🟨 83 % | The same |
 | 1.8 to 1.8.9 | ✅ | 🟥 31 % | 🟥 32 % | 🟥 43 % | 🟩 95 % | 🟨 81 % | The same, and the pack is off until the player turns it on; there is no off hand and no attack cooldown to see; a mount shows one rider, and elytra can't be steered |
 
@@ -139,6 +139,11 @@ and chickens of cold and warm places, which 1.21.4 and older don't have. [ENTITI
 - A hit or a click goes by the size of the old mob, which is still there although nobody sees it.
 - One that rides something is the old mob, and so are those beyond the nearest 32, or fewer where the mobs have many parts or never hold still: of bogged it is 21, and of happy ghasts 12. Change that number with `newer_mobs` in [the settings](#settings). 32 golems take 0.04 to 0.09 ms of
   a tick for each player who sees them.
+
+### Newer windows
+
+With the pack, the window of a crafter, a smithing table, a stonecutter, a loom, a grindstone, a cartography table or a nautilus looks like itself on every version from 1.9 on that has none of its own.
+Without it, it opens as [the nearest one that version has](../docs/WINDOWS.md), and works the same.
 
 ### Newer sounds
 
