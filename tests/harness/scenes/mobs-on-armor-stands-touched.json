@@ -138,6 +138,13 @@
     { "command": "kill @e[type=chicken]" },
     { "wait": 2500 },
     { "shot": "the golem has got off, and the chicken is gone" },
+    { "command": "kill @e[type=!player]" },
+    { "command": "time set midnight" },
+    { "command": "summon copper_golem -0.8 -60 3.2 {NoAI:1b,Silent:1b,Rotation:[190f,0f]}" },
+    { "command": "summon cow 1.8 -60 3.6 {NoAI:1b,Silent:1b,variant:\"minecraft:warm\",Rotation:[165f,0f]}" },
+    { "wait": 2500 },
+    { "shot": "a golem and a cow at night" },
+    { "command": "time set noon" },
     { "command": "kill @e[type=!player]" }
   ]
 }

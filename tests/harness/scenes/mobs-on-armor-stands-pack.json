@@ -1,6 +1,8 @@
 {
   "beside": ["shown"],
+  "menu": true,
   "commands": [
+    "difficulty easy",
     "gamerule spawn_mobs false",
     "gamerule mob_drops false",
     "gamerule advance_time false",

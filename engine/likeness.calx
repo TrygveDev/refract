@@ -268,6 +268,8 @@ struct Body {
     nearer: usize = 0
     on: i32? = none
     lost: bool = false
+    /// Whether the server has said where it is while it still rode for the client: it goes through its entities in no order, so that can come before what rides what.
+    told: bool = false
     /// When it came.
     came: i64 = 0
     /// What there is for it, if the looks have changed since that came.
@@ -773,9 +775,12 @@ impl Likenesses {
                     b.puppet.goes(b.at)
                 }
                 if b.first != 0 and self.client >= DISPLAYS { try self.carry(b, id == self.step or id == self.step_and_look, mut r, mut behind) }
-                if b.lost and id != self.step and id != self.step_and_look {
-                    b.lost = false
-                    self.settle(mut m, mob, mut b, mut behind)
+                if id != self.step and id != self.step_and_look {
+                    b.told = b.on != none
+                    if b.lost {
+                        b.lost = false
+                        self.settle(mut m, mob, mut b, mut behind)
+                    }
                 }
             }
             r.seek(0usize)
@@ -892,7 +897,8 @@ impl Likenesses {
             if let known = m.mobs.find(id) { if sits == (known.on == some(mount)) { continue } }
             var b = m.mobs.remove(id) else continue
             b.on = if sits { some(mount) } else { none }
-            b.lost = not sits
+            b.lost = not sits and not b.told
+            b.told = false
             self.settle(mut m, id, mut b, mut behind)
             m.mobs.insert(id, b)
         }
@@ -1521,7 +1527,8 @@ fn leave(m: mut Likeness, r: mut Reader) -> List<u8>? ! WireError {
         if let mount = b.on {
             if gone.contains(mount) {
                 b.on = none
-                b.lost = true
+                b.lost = not b.told
+                b.told = false
             }
         }
     }

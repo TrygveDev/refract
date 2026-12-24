@@ -410,6 +410,20 @@ fn one_that_rides_is_its_stand_in_until_it_is_off() {
 }
 
 @test
+fn one_that_got_off_is_back_also_if_its_place_comes_first() {
+    var c = joined(765, 8usize)
+    _ = c.spawns(GOLEM, 0.0)
+    _ = c.is_told(GOLEM, 0, "", 0)
+    assert(count(c.gets("set_passengers", ridden_by(500, [GOLEM])), "entity_destroy") == 1usize)
+    // The server goes through its entities in no order: the golem's place, and then the minecart's riders.
+    assert(count(c.gets("sync_entity_position", place(3.0)), "spawn_entity") == 0usize)
+    assert(count(c.gets("set_passengers", ridden_by(500, [])), "spawn_entity") == 3usize)
+    // What it was told for the first doesn't count for the next.
+    assert(count(c.gets("set_passengers", ridden_by(501, [GOLEM])), "entity_destroy") == 1usize)
+    assert(count(c.gets("set_passengers", ridden_by(501, [])), "spawn_entity") == 0usize)
+}
+
+@test
 fn one_the_player_rides_is_its_stand_in_for_them() {
     var c = joined(765, 8usize)
     var login = Writer.new()

@@ -196,7 +196,7 @@ due, for how the client has the mob in that moment (`Easing`). A stand always ge
 - A game draws a stand only while it sees the half block around its feet. So a model that begins far above its stand's feet is on one with a size.
 - Up to 1.16.1 a stand without a size is as bright as its feet are. Those have to be above the ground, or the part is black. So arms and legs on the mob's left, and low heads, keep a size there.
 - A click on a stand with a size goes to the mob (`Likeness.clicked`). But the game takes it for done, and doesn't draw a bow or eat. For who holds the button it clicks again after four ticks, and by that the engine knows: the stand has no size for two seconds
-  (`Puppet.gives_way`), and the bow is drawn after about half a second.
+  (`Puppet.gives_way`), and the bow is drawn after about half a second. Up to 1.16.1 that one part, mostly a leg, is black meanwhile, since its stand's feet are in the ground.
 
 **Falling over.** A dead mob lies on its left side, and half of its stands would be below the ground, where it is dark. From 1.16.2 on they have no size then, and before they get one (`Strings.size`). The mob lies a little higher if that isn't enough (`Puppet.sunk`).
 
@@ -258,14 +258,15 @@ Mobs of more parts, or that never hold still, for the looks alone:
 
 The aim is less than 0.1 ms for the looks. That is why 32 is the most anyone sees unless the owner sets [`newer_mobs`](../../plugin/README.md#settings) higher, and the nearest come first.
 
-On armor stands, with the same 32 golems (`--shown 64`, as these games get half as many as the setting says) and 10 players:
+On armor stands, where a player gets half as many as the setting says, with the same 32 golems around and 10 players (run 51617804446, two rounds of 20 seconds each):
 
-| Game | Of Refract's work in a tick for each player, for the looks |
-|---|---|
-| 1.12.2 | 0.084 ms |
-| 1.16.5 | 0.084 ms |
+| Game | Refract's work in a tick for each player | Of that for the looks of 16 golems | Of 32 (`newer_mobs = 64`) | Packets a second for each player, with 16 |
+|---|---|---|---|---|
+| 1.12.2 | 0.16 ms | 0.086 ms | 0.130 ms | 1200 instead of 230 |
+| 1.16.5 | 0.15 ms | 0.081 ms | 0.132 ms | 1060 instead of 210 |
+| 1.19.3 | 0.15 ms | 0.091 ms | 0.133 ms | 1100 instead of 190 |
 
-The frames are what sets the number there. Mojang's own games on GitHub's machines, which have no graphics card, with golems that turn in sight of the player (`tests/harness/scenes/mobs-on-armor-stands-cost.json`), in frames a second. In
+So 16 is below the aim, and 32 isn't. The frames say the same. Mojang's own games on GitHub's machines, which have no graphics card, with golems that turn in sight of the player (`tests/harness/scenes/mobs-on-armor-stands-cost.json`), in frames a second. In
 brackets those with the stand-ins:
 
 | Game | 0 | 8 | 16 | 32 |
