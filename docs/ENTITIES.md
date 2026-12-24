@@ -137,7 +137,7 @@ bold. **Name** says whether the player reads the real name when they aim at it, 
 | Phantom | 0.9 × 0.5 | 1.13 | Bat, **0.5 × 0.9** (1.8 to 1.12.2) | yes |
 | Piglin | 0.6 × 1.95 | 1.16 | Zombie Pigman (1.8 to 1.15.2) | yes |
 | Piglin Brute | 0.6 × 1.95 | 1.16.2 | Zombie Pigman (1.8 to 1.15.2); Zombified Piglin (1.16 to 1.16.1) | yes |
-| Pillager | 0.6 × 1.95 | 1.14 | Witch (1.8 to 1.10.2); Vindicator (1.11 to 1.13.2) | yes |
+| Pillager | 0.6 × 1.95 | 1.14 | Zombie (1.8 to 1.10.2); Vindicator (1.11 to 1.13.2) | yes |
 | Polar Bear | 1.4 × 1.4 | 1.10 | Cow, **0.9 × 1.3** (1.8 to 1.8.9); Cow, **0.9 × 1.4** (1.9 to 1.9.4) | yes |
 | Poplar Boat | 1.38 × 0.56 | 26.3 | Oak Boat (1.8 to 26.2) | yes |
 | Poplar Boat with Chest | 1.38 × 0.56 | 26.3 | Oak Boat (1.8 to 1.8.9); Oak Boat with a smaller chest (1.9 to 1.18.2); Oak Boat with Chest (1.19 to 26.2) | yes |
@@ -160,7 +160,7 @@ bold. **Name** says whether the player reads the real name when they aim at it, 
 | Tropical Fish | 0.5 × 0.4 | 1.13 | its item in the hand of an invisible Armor Stand (1.8 to 1.12.2) |  |
 | Turtle | 1.2 × 0.4 | 1.13 | Squid, **0.95 × 0.95** (1.8 to 1.8.9); Squid, **0.8 × 0.8** (1.9 to 1.12.2) | yes |
 | Vex | 0.4 × 0.8 | 1.11 | Bat (1.8 to 1.10.2) | yes |
-| Vindicator | 0.6 × 1.95 | 1.11 | Witch (1.8 to 1.10.2) | yes |
+| Vindicator | 0.6 × 1.95 | 1.11 | Zombie (1.8 to 1.10.2) | yes |
 | Wandering Trader | 0.6 × 1.95 | 1.14 | Villager (1.8 to 1.13.2) | yes |
 | Warden | 0.9 × 2.9 | 1.19 | Iron Golem, **1.4 × 2.9** (1.8 to 1.8.9); Iron Golem, **1.4 × 2.7** (1.9 to 1.18.2) | yes |
 | Wind Charge | 0.31 × 0.31 | 1.20.3 | Small Fireball (1.8 to 1.8.9); Shulker Bullet (1.9 to 1.20.2) |  |
