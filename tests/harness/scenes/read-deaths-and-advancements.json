@@ -34,7 +34,6 @@
     {"command": "advancement grant {player} only adventure/overoverkill"}, {"wait": 1000}, {"shot": "a challenge"}, {"wait": 5500},
     {"command": "advancement grant {player} only adventure/who_needs_rockets"}, {"command": "advancement grant {player} only husbandry/place_dried_ghast_in_water"}, {"command": "advancement grant {player} only nether/charge_respawn_anchor"}, {"command": "advancement grant {player} only adventure/brush_armadillo"}, {"command": "advancement grant {player} only husbandry/wax_on"}, {"command": "advancement grant {player} only adventure/heart_transplanter"}, {"command": "advancement grant {player} only story/mine_stone"},
     {"wait": 1500}, {"shot": "seven advancements at once"},
-    {"key": "t"}, {"wait": 300}, {"chat": "[Who Needs Rockets?]"}, {"key": "Escape"}, {"wait": 300},
     {"command": "advancement grant {player} everything"}, {"wait": 9000},
     {"key": "l"}, {"wait": 1500}, {"shot": "the advancements"}, {"key": "Escape"}, {"wait": 500},
     {"command": "advancement revoke {player} everything"}, {"wait": 500},

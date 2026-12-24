@@ -2015,6 +2015,7 @@ reads either has them wrong, and until 22 December 2026 the bots had most of the
 
 | Versions | Field | minecraft-data | The game |
 |---|---|---|---|
+| 1.10 to 1.12.2 | Falling dust in `world_particles` | Nothing behind it | The number of its block |
 | 1.17 to 1.18.2 | `sculk_vibration_signal.destination` | For the names `block` and `entityId` | For `minecraft:block` and `minecraft:entity` |
 | 1.19 to 1.20.2 | The vibration particle on its way to an entity | Three varints: the entity, its eye height, the destination | A varint and a float: the entity and the height |
 | 1.19 | The variants of cats, frogs and paintings in entity metadata | Missing, so nothing after them can be read | A varint |
