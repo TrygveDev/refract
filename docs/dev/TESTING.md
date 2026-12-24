@@ -1692,6 +1692,9 @@ over new land all the time, which is more than on most evenings. A tick has 50 m
 | 20 on 26.4.1 without Refract | 0.9 GB | 45 ms | | 51319223476 |
 | 50 of seven versions | 1.1 GB, level | 192 ms | 53 ms | 51321493328 |
 | 50 on 26.4.1 without Refract | 1.1 GB, level | 96 ms | | 51252768981, on a faster machine |
+| 50 of seven versions, 24 December | 1.2 GB, level | 136 ms | 31 ms | 51579746916, 11 minutes |
+| 100 of seven versions | 1.4 GB, level | 263 ms | 73 ms | the same run, on another machine |
+| 50 and 100 on 26.4.1 without Refract | 1.0 and 1.1 GB, level | 54 and 139 ms | | the same run, on two others |
 | 20 on 1.16.5 to 1.20.1 in a town of displays and armor stands | 0.54 GB, level | 18 ms | 5.7 ms | 51252742885, before #560 |
 
 - **Memory**: a player's heap takes 6 MiB on 1.8.9, 1.12.2 and 1.16.5, 5 on 1.20.1, 4 on 1.21.1 and 3 on 1.21.8 (`--weigh`, run 51321493328). It was 14 to 6 before
@@ -1702,7 +1705,7 @@ over new land all the time, which is more than on most evenings. A tick has 50 m
 - **Room made ahead for what is as large as a chunk** (`roomy` in `engine/wire.calx`) was there for memory, and since 24 December 2026 it is for speed. Without it a call took 7.8 µs instead of 7.0, in four evenings
   in turn on one machine (run 51559254461). A player's heap took 6 MiB instead of 5 on 1.16.5 and 4 instead of 3 on 1.21.8, and the same on the other four (runs 51556737306 and 51556741243).
 - **More than 20 ms in one call** costs a player the connection. It happened 13 times in 86 evenings with 268 million calls
-  ([what is known](ROADMAP.md#remaining-work)).
+  ([what is known](ROADMAP.md#remaining-work)), and in none of the 37 million calls of the evenings with 50 and 100.
 
 ### Players at every height
 
