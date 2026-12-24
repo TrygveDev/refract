@@ -17,7 +17,7 @@ import steps.all.{step_between}
 import steps.s316_335.store.{make}
 import steps.s777_778.armor.{own_leather}
 import steps.s777_778.numbers.{go_past_numbers, numbers_of}
-import steps.s777_778.packs.{BEING_MADE, MADE_WITHIN, PACK, ready_message}
+import steps.s777_778.packs.{BEING_MADE, MADE_WITHIN, PACK, joined_message, ready_message}
 import std.nbt.{Tag}
 import std.zlib.{crc32}
 import textures.alike.{sent_as}
@@ -1015,6 +1015,15 @@ fn asked_for(rig: Rig) -> (String, bool) ! Error {
     return found[0].copy()
 }
 
+// What a client in the world says about the last pack, and how many answers reach the server.
+fn says_there(rig: mut Rig, action: i32) -> usize {
+    var w = Writer.new()
+    if rig.client < 210 { w.string(String(JOINED_SHA1), 40) }
+    w.varint(action)
+    _ = rig.t.serverbound(id_of(rig.client, Bound.Serverbound, "resource_pack_receive"), w.into_bytes(), mut rig.out)
+    return rig.out.to_server.len()
+}
+
 // What the client says about it, and how many answers reach the server.
 fn says_of_it(rig: mut Rig, action: i32) -> usize {
     let state = if rig.client < 764 { State.Play } else { State.Configuration }
@@ -1144,6 +1153,118 @@ fn the_newer_sounds_come_in_the_pack_that_has_the_servers_own_too() ! Error {
             _ = after.server("custom_payload", left_of(some(Hidden { items: [], runs: [] })))
             assert(plays_newer(mut after), "{client}: silent after a restart")
         }
+    }
+}
+
+// The host's word that there is one of both by now.
+fn made_of(at: str = "http://theirs/a.zip") -> Writer {
+    var w = Writer.new()
+    w.raw(joined_message(Joined { mark: mark_of(at), url: String(JOINED), sha1: String(JOINED_SHA1) }))
+    return w
+}
+
+// The address in the offers of the last output, to a client in the world.
+fn offered_there(rig: Rig) -> List<String> ! Error {
+    var found = List<String>()
+    for (i, name) in rig.names().enumerate() {
+        if name != "resource_pack_send" { continue }
+        var r = Reader.new(rig.out.body(rig.out.to_client[i]))
+        found.push(try r.string(MAX_STRING))
+    }
+    return found
+}
+
+@test
+fn who_got_the_servers_alone_gets_the_joined_pack_once_it_is_made() ! Error {
+    let (today, plain) = ("0123456789012345678901234567890123456789", "http://theirs/a.zip")
+    for client in [47, 109, 340, 404, 754, 763, 764] {
+        // It can be there before the client has the server's own.
+        for sooner in [false, true] {
+            var rig = offered(client, EITHER, false, sha1: today)
+            assert(try asked_for(rig) == (String(plain), false) and rig.out.packs == [String(plain)], "{client}")
+            if not sooner { assert(says_of_it(mut rig, ACCEPTED) == 1usize and says_of_it(mut rig, LOADED) == 1usize) }
+            rig.t.set_state(State.Play)
+            rig.login()
+            assert(not rig.t.holding())
+            // Who isn't in the world can't be told, so the plugin is asked once more there.
+            _ = rig.server("chunk_batch_start", Writer.new())
+            assert(rig.out.packs == [String(plain)] and not rig.out.awaits, "{client}: {rig.out.packs}")
+            _ = rig.server("chunk_batch_start", Writer.new())
+            assert(rig.out.packs.is_empty())
+            _ = rig.server("custom_payload", left_of(some(Hidden { items: [], runs: [] })))
+            _ = rig.server("custom_payload", made_of())
+            if sooner {
+                assert((try offered_there(rig)).is_empty(), "{client}")
+                assert(says_there(mut rig, LOADED) == 1usize, "{client}")
+            }
+            assert(try offered_there(rig) == [String(JOINED)], "{client}: {rig.names()}")
+            // The server knows that they have its pack, and hears nothing more. What they have is sent anew.
+            assert(rig.answer(ACCEPTED).is_empty() and not rig.t.holding() and not rig.out.resend)
+            assert(rig.answer(LOADED).is_empty() and rig.out.resend, "{client}")
+            _ = rig.server("custom_payload", made_of())
+            assert((try offered_there(rig)).is_empty())
+            // It is theirs over a restart too, whether the host has it by then or not.
+            if client == 764 { continue }
+            let kept = rig.t.packs_kept()!
+            for ready in [true, false] {
+                let after = offered(client, EITHER, ready, kept: kept, sha1: today)
+                assert(after.out.to_client.is_empty() and after.out.to_server.len() == 2usize, "{client}: {after.names()}")
+            }
+        }
+        // Who said no isn't asked again, and nobody whose game couldn't fetch the first.
+        for action in [DECLINED, FAILED] {
+            var no = offered(client, EITHER, false)
+            assert(says_of_it(mut no, action) == 1usize)
+            no.t.set_state(State.Play)
+            no.login()
+            _ = no.server("custom_payload", made_of())
+            assert((try offered_there(no)).is_empty(), "{client}")
+        }
+        // One who can't fetch the joined one gets the server's own back.
+        var lost = offered(client, EITHER, false)
+        assert(says_of_it(mut lost, LOADED) == 1usize)
+        lost.t.set_state(State.Play)
+        lost.login()
+        _ = lost.server("custom_payload", made_of())
+        _ = lost.answer(FAILED)
+        assert(try offered_there(lost) == [String(plain)], "{client}")
+        assert(lost.answer(LOADED).is_empty() and not lost.out.resend)
+        _ = lost.server("custom_payload", made_of())
+        assert((try offered_there(lost)).is_empty())
+        // Another one came in its place meanwhile.
+        var other = offered(client, EITHER, false)
+        assert(says_of_it(mut other, LOADED) == 1usize)
+        other.t.set_state(State.Play)
+        other.login()
+        _ = other.server("add_resource_pack", theirs(Uuid { most: 3, least: 4 }, PLUGINS))
+        _ = other.server("custom_payload", made_of())
+        assert((try offered_there(other)).is_empty(), "{client}")
+    }
+}
+
+// On a server's first start Refract's comes before the one made of both.
+@test
+fn the_joined_pack_is_asked_for_once_refracts_is_made() ! Error {
+    for client in [47, 340, 754, 763] {
+        var rig = Rig.new(client, EITHER, url: COMING)
+        rig.login()
+        assert(rig.t.holding())
+        assert(rig.server("add_resource_pack", theirs(Uuid { most: 1, least: 2 })) .contains("resource_pack_send"), "{client}")
+        assert(not rig.t.holding() and rig.out.packs.is_empty(), "{client}")
+        assert(says_there(mut rig, LOADED) == 1usize)
+        _ = rig.server("chunk_batch_start", Writer.new())
+        assert(rig.out.awaits and rig.out.packs.is_empty(), "{client}")
+        // It takes too long first.
+        assert(rig.ready("").is_empty() and rig.out.packs.is_empty())
+        assert(rig.ready(URL).is_empty() and rig.out.packs == [String(THEIRS)], "{client}: {rig.out.packs}")
+        _ = rig.server("chunk_batch_start", Writer.new())
+        assert(not rig.out.awaits and rig.out.packs.is_empty())
+        _ = rig.server("custom_payload", made_of(THEIRS))
+        assert(try offered_there(rig) == [String(JOINED)], "{client}")
+        _ = rig.answer(LOADED)
+        assert(not rig.out.resend and rig.out.packs.is_empty())
+        _ = rig.server("custom_payload", left_of(some(Hidden { items: [], runs: [] })))
+        assert(rig.out.resend, "{client}")
     }
 }
 
@@ -2243,7 +2364,7 @@ fn a_block_is_itself_everywhere_but_in_the_hand() ! Error {
 }
 
 @test
-fn a_dye_is_itself_in_the_hand_and_its_stand_in_in_a_loom() ! Error {
+fn a_dye_is_itself_in_the_hand_and_in_a_loom() ! Error {
     for client in [110, 340, 404] {
         let plain = below(client, Registry.Item)
         let looks = looks_for(client)
@@ -2270,7 +2391,9 @@ fn a_dye_is_itself_in_the_hand_and_its_stand_in_in_a_loom() ! Error {
         open.raw([8, 0, 4])
         open.raw("Loom".to_bytes())
         _ = rig.server("open_window", open)
-        for (slot, shown) in [(1, usual), (10, itself)] {
+        // The loom's step has to hear what it is before how it looks, and the client has the look in the end. The slots of the chest's three rows are the player's 24 later.
+        let places: List<(i32, i32, List<i32>)> = [(1, 10, [usual, itself]), (10, 33, [itself])]
+        for (slot, place, shown) in places {
             var one = Writer.new()
             for n in [3, 0] { one.varint(n) }
             one.i16(i16.wrap(slot))
@@ -2279,10 +2402,10 @@ fn a_dye_is_itself_in_the_hand_and_its_stand_in_in_a_loom() ! Error {
             var got = List<i32>()
             for (i, name) in rig.names().enumerate() {
                 if name != "set_slot" { continue }
-                let stack = rig.out.body(rig.out.to_client[i])[3usize..].copy()
-                if stack[0] != (if client < 404 { 0xFF } else { 0 }) { got.push(try item_in(stack, client)) }
+                let body = rig.out.body(rig.out.to_client[i])
+                if (i32(body[1]) << 8 | i32(body[2])) == place { got.push(try item_in(body[3usize..].copy(), client)) }
             }
-            assert(got == [shown], "{client}: {slot} of the loom has {got}, not {shown}")
+            assert(got == shown, "{client}: {slot} of the loom has {got}, not {shown}")
         }
     }
 }
@@ -2509,6 +2632,80 @@ fn laid_with(rig: mut Rig, state: i32) -> List<(String, List<u8>)> ! Error {
 }
 
 @test
+fn a_spectator_has_the_same_stands_where_the_pack_hides_their_ghosts() ! Error {
+    for client in [110, 340, 404, 498, 754, 761] {
+        // One with a model that is shown from below, and one from its own place or from above.
+        let coats = looks_for(client).coats
+        var state = -1
+        for (first, count) in coats.runs() {
+            for s in first..first + count { if state == -1 and coats.count(s) > 1 and coats.sides(s) & 8 != 0 { state = s } }
+        }
+        for stands in [false, true] {
+            var rig = offered(client, EITHER, true)
+            _ = says_of_it(mut rig, LOADED)
+            rig.t.set_state(State.Play)
+            rig.login()
+            _ = rig.server("custom_payload", left_of(some(Hidden { stands: stands })))
+            _ = rig.server("chunk_batch_start", Writer.new())
+            var at = Writer.new()
+            for v in [2.5, 68.0, 1.5] { at.f64(v) }
+            at.u8(1)
+            _ = rig.does("position", at)
+            var mode = Writer.new()
+            mode.u8(3)
+            mode.f32(3.0)
+            _ = rig.server("game_state_change", mode)
+            var heights = Set<i64>()
+            for (name, body) in try laid_with(mut rig, state) {
+                if not name.starts_with("spawn_entity") { continue }
+                var r = Reader.new(body.copy())
+                _ = try r.varint()
+                _ = try r.uuid()
+                _ = if client < 477 { i32(try r.u8()) } else { try r.varint() }
+                _ = try r.f64()
+                let y = try r.f64()
+                heights.insert(i64.saturate(((y - y.floor()) * 4096.0).floor()))
+            }
+            // Where their feet are: in the middle of their place, where the game's light allows it. From 1.17 on no picture hides a ghost.
+            let wanted: List<i64> = if stands or client >= 755 { [] } else if client < 477 { [20, 2048] } else if client < 735 { [2048] } else { [20] }
+            assert(heights.len() == wanted.len() and wanted.all(|h| heights.contains(h)), "{client}, {stands}: {heights}")
+        }
+    }
+}
+
+// The first state of a copper chest, whose number as a block is 1222.
+const COPPER_CHEST: i32 = 35002
+
+@test
+fn the_lid_of_a_chest_under_a_coat_stays_shut() ! Error {
+    for client in [110, 340, 404] {
+        assert(looks_for(client).coats.count(COPPER_CHEST) > 0, "{client}")
+        var rig = offered(client, EITHER, true)
+        _ = says_of_it(mut rig, LOADED)
+        rig.t.set_state(State.Play)
+        rig.login()
+        _ = rig.server("custom_payload", left_of(some(Hidden {})))
+        _ = rig.server("chunk_batch_start", Writer.new())
+        var there = Writer.new()
+        for v in [2.5, 70.0, 1.5] { there.f64(v) }
+        there.u8(1)
+        _ = rig.does("position", there)
+        // Somebody looks into the block at 1, 70, 1: with a coat, with none, and with one again.
+        for (block, lookers) in [(COPPER_CHEST, 0u8), (0, 1u8), (COPPER_CHEST, 0u8)] {
+            _ = try laid_with(mut rig, block)
+            var w = Writer.new()
+            w.position(Position { x: 1, y: 70, z: 1 }, SERVER)
+            w.u8(1)
+            w.u8(1)
+            w.varint(1222)
+            assert(rig.server("block_action", w) == ["block_action"], "{client}, {block}")
+            let body = rig.out.body(rig.out.to_client[0])
+            assert(body[8] == 1u8 and body[9] == lookers, "{client}, {block}: {to_hex(body)}")
+        }
+    }
+}
+
+@test
 fn versions_from_1_9_on_have_displays_over_stand_ins() {
     var seen = 0usize
     for pack in packs() {
@@ -2562,8 +2759,9 @@ fn a_newer_block_no_state_is_left_for_gets_a_display_over_its_stand_in_8() ! Err
     try displays_over_stand_ins(7)
 }
 
-// A flower pot up to 1.12.2.
+// Up to 1.12.2 a flower pot, and a head on the floor.
 const POT: i32 = 140 << 4
+const HEAD: i32 = (144 << 4) | 1
 
 // Every eighth version, so that they are checked side by side.
 fn displays_over_stand_ins(from: usize) ! Error {
@@ -2591,17 +2789,21 @@ fn displays_over_stand_ins(from: usize) ! Error {
                 for state in first..first + count { if found == -1 and looks.coats.count(state) > 0 { found = state } }
                 assert(found != -1, "{client}: {first} has no coat")
                 let got = try laid_with(mut rig, found)
-                assert(got[0].0 == "block_change" and got[0].1.len() > 8usize)
-                var r = Reader.new(got[0].1.copy())
+                let told = got.filter(|p| p.0 == "block_change")
+                assert(told.len() == 1 and told[0].1.len() > 8usize)
+                var r = Reader.new(told[0].1.copy())
                 _ = try r.position(client)
-                // The stand-in may be a state that lends itself to another block. Then it is the one that is shown instead of that.
+                // The stand-in may be a state that lends itself to another block. Then it is the one that is shown instead of that. One that would stick out from
+                // under the display isn't there at all, but what is right for it.
                 var under = found
                 for run in looks.states {
                     if found >= run.first and found < run.first + run.count { under = run.target + (found - run.first) * run.step }
                 }
-                // Up to 1.12.2 the data beside a pot says what is in it, and not its number.
+                if let lies = looks.coats.lies(found) { under = lies }
+                // Up to 1.12.2 the data beside a pot or a head says what is in it and how it is turned, and not its number.
                 let (sent, meant) = (try r.varint(), plain[usize.wrap(under)])
-                assert(sent == meant or (client < 393 and sent == POT and meant >> 4 == POT >> 4), "{client}: {found} isn't its stand-in")
+                let beside = client < 393 and (sent == POT or sent == HEAD) and meant >> 4 == sent >> 4
+                assert(sent == meant or beside, "{client}: {found} isn't its stand-in: {sent}, not {meant}")
                 let spawned = got.filter(|p| p.0.starts_with("spawn_entity")).len()
                 assert(spawned > 0usize and spawned <= usize.wrap(looks.coats.count(found)), "{client}: {found} has {spawned} displays")
                 let (item, models) = looks.coats.of(found)!
@@ -2631,7 +2833,7 @@ fn displays_over_stand_ins(from: usize) ! Error {
                     if got.any(|p| p.0 == says and to_hex(p.1).contains(hex)) { marks += 1 }
                 }
                 assert(marks == spawned, "{client}: {marks} of {spawned} displays of {found} name their model")
-                // The same displays show it when it turns or opens: a new armor stand would be drawn turned wrong at first.
+                // The same displays show it when it turns or opens: an armor stand that is gone would be drawn for a while beside a new one.
                 let sides = models.map(|m| m.side)
                 for state in found + 1..first + count {
                     let (as_item, now) = looks.coats.of(state) else continue
@@ -2646,6 +2848,74 @@ fn displays_over_stand_ins(from: usize) ! Error {
                 assert(gone.any(|name| name == "entity_destroy" or name == "destroy_entity") and not gone.any(|name| name.starts_with("spawn_entity")), "{client}: {gone.join(" ")}")
             }
             assert(turns > 5, "{client}: {turns} blocks turned")
+        }
+    }
+}
+
+// The client's state for the block at 1, 70, 1 by the last packet of `got` that says one, or -1. The versions up to 1.16.1.
+fn last_there(got: List<(String, List<u8>)>, client: i32) -> i32 ! Error {
+    var last = -1
+    for (name, body) in got {
+        var r = Reader.new(body.copy())
+        if name == "block_change" {
+            assert(try r.position(client) == Position { x: 1, y: 70, z: 1 })
+            last = try r.varint()
+        } else if name == "multi_block_change" {
+            assert(try r.i32() == 0 and try r.i32() == 0 and try r.varint() == 1 and try r.u8() == 0x11 and try r.u8() == 70)
+            last = try r.varint()
+        }
+    }
+    return last
+}
+
+@test
+fn a_stand_in_that_would_stick_out_from_under_a_display_goes_while_that_is_there() ! Error {
+    for client in [110, 340, 404] {
+        let coats = looks_for(client).coats
+        let plain = below(client, Registry.BlockState)
+        // One that is only shown to who is near, and one that is shown as far as all others.
+        var (close, far) = (-1, -1)
+        for (first, count) in coats.runs() {
+            for state in first..first + count {
+                if coats.lies(state) == none { continue }
+                // Up to 1.12.2 a pot's number says nothing of what is in it (`displays_over_stand_ins`).
+                if client < 393 and plain[usize.wrap(state)] >> 4 == POT >> 4 { continue }
+                if coats.under(state).close { close = state } else { far = state }
+            }
+        }
+        assert(close != -1 and far != -1)
+        for state in [close, far] {
+            let (stand_in, under) = (plain[usize.wrap(state)], plain[usize.wrap(coats.lies(state)!)])
+            var rig = Rig.new(client, ON)
+            rig.login()
+            _ = rig.server("chunk_batch_start", Writer.new())
+            _ = rig.answer(LOADED)
+            // Where the player goes, and what is there then: beside it, 20 blocks away, 40, and back.
+            var before = -1
+            for (x, wanted) in [(2.5, under), (21.5, if state == close { stand_in } else { under }), (41.5, stand_in), (2.5, under)] {
+                var at = Writer.new()
+                for v in [x, 70.0, 1.5] { at.f64(v) }
+                at.u8(1)
+                var got = List<(String, List<u8>)>()
+                let went = rig.does("position", at)
+                for (i, name) in rig.names().enumerate() { got.push((name.copy(), rig.out.body(rig.out.to_client[i]))) }
+                if before == -1 { got = try laid_with(mut rig, state) }
+                let there = try last_there(got, client)
+                assert(there == (if wanted == before { -1 } else { wanted }), "{client}, {state} from {x}: {there}, not {wanted}, {went.len()}")
+                before = wanted
+            }
+            // The server says so again, by itself and with others.
+            assert(try last_there(try laid_with(mut rig, state), client) == under, "{client}")
+            var many = Writer.new()
+            many.i64(4)
+            many.varint(1)
+            many.varlong((i64(state) << 12) | 0x116)
+            _ = rig.server("multi_block_change", many)
+            var got = List<(String, List<u8>)>()
+            for (i, name) in rig.names().enumerate() { got.push((name.copy(), rig.out.body(rig.out.to_client[i]))) }
+            assert(try last_there(got, client) == under, "{client}")
+            // Another block there is itself.
+            assert(try last_there(try laid_with(mut rig, 1), client) == plain[1], "{client}")
         }
     }
 }
@@ -2718,8 +2988,8 @@ fn a_floor_of_newer_blocks_costs_the_steps_little() ! Error {
                 continue
             }
             for x in 0..16 { for z in 0..16 { assert(places.contains((x, z)), "{client}: nothing at {x}, {z} among {places.len()}") } }
-            // The floor is at 67, and an armor stand a little above the floor of its place.
-            let floor_there = i64(there.y - 3) * 4096 + (if client < 762 { 20i64 } else { 0i64 })
+            // The floor is at 67, and an armor stand above the floor of its place: by half a block, or from 1.16 on hardly.
+            let floor_there = i64(there.y - 3) * 4096 + (if client >= 762 { 0i64 } else if client >= 735 { 20i64 } else { 2048i64 })
             assert(heights.contains(floor_there), "{client}: {heights} for {floor_there}")
         }
     }

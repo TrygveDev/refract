@@ -18,7 +18,7 @@
 /// All this is at the server's end of the chain and in the server's format.
 module picks
 
-import dig_speed.{Sent, sent_for}
+import dig_speed.{Dressed, Sent, sent_for}
 import gen.picks.{PICKS}
 import mappings.lookup.{Registry, load}
 import mappings.mobs.{NEWEST}
@@ -217,7 +217,7 @@ impl Picks {
     pub fn watches(self, id: i32) -> bool { return id == self.payload }
 
     /// Whether the server's packet `id` with `body` is the host's answer. It goes no further then, and `told` has what to do.
-    pub fn hears(self, p: mut Picker, hands: Hands, dressed: bool, id: i32, body: List<u8>, told: mut Told) -> bool {
+    pub fn hears(self, p: mut Picker, hands: Hands, dressed: Dressed, id: i32, body: List<u8>, told: mut Told) -> bool {
         if id != self.payload { return false }
         var r = Reader.new(body.copy())
         let ok(channel) = r.string(MAX_STRING) else return false
@@ -227,7 +227,7 @@ impl Picks {
     }
 
     // The host's answer: the number of the question, and the blocks the player looks at, the nearest first.
-    fn answer(self, p: mut Picker, hands: Hands, dressed: bool, r: mut Reader) -> Told ! Error {
+    fn answer(self, p: mut Picker, hands: Hands, dressed: Dressed, r: mut Reader) -> Told ! Error {
         var told = Told {}
         let number = try r.varint()
         var states: List<i32> = []
@@ -251,7 +251,7 @@ impl Picks {
     }
 
     // The item of the block the player has picked, of `states` in their line of sight, if the client took `item` for it.
-    fn real(self, dressed: bool, item: i32, states: List<i32>) -> i32? {
+    fn real(self, dressed: Dressed, item: i32, states: List<i32>) -> i32? {
         for state in states {
             let mine = given(state)
             if mine == item { return none }
@@ -261,7 +261,7 @@ impl Picks {
     }
 
     // Whether the client gets `item` for what it has in place of the server's block `state`.
-    fn stands(self, dressed: bool, item: i32, state: i32) -> bool {
+    fn stands(self, dressed: Dressed, item: i32, state: i32) -> bool {
         let sent = sent_for(self.client, dressed, state)
         if sent != state and given(sent) == item { return true }
         let maps = load()

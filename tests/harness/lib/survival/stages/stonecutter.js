@@ -1,5 +1,5 @@
 import { at } from '../context.js'
-import { act, holdings, openBlock } from '../containers.js'
+import { Choices, act, holdings, openBlock } from '../containers.js'
 import { clientStack, describe, isNative } from '../items.js'
 import { stonecutterRows } from '../recipes.js'
 
@@ -38,13 +38,12 @@ export default {
         return 'refused'
       }
       const click = (slot, button = 0, mode = 0) => client.clickAs(slot, button, mode, screen)
-      await act(ctx, `put in ${item}`, screen, [], () => { click(screen.at(36)); click(0) }, { exact: false })
+      await act(ctx, `put in ${item}`, screen, [], () => { click(screen.at(36)); click(screen.layout.of(0)) }, { exact: false })
       // Before 1.14 the rows are stacks in a chest, and a click on one presses it.
-      const chest = screen.kind === 'generic_9x6'
-      const result = chest ? 8 : 1
-      if (chest) await ctx.until(() => screen.read(9), 1500)
+      const chest = screen.layout.choices && new Choices(ctx, screen)
+      const result = screen.layout.of(1)
       const rows = chest
-        ? Array.from({ length: 45 }, (_v, n) => clientStack(protocol, screen.read(9 + n))).filter(Boolean)
+        ? (await chest.all()).map(raw => clientStack(protocol, raw))
         : stonecutterRows(protocol, client.recipes, screen.read(0))
       seen[item] = rows.map(r => r.name)
       if (!rows.length) { ctx.problem(`${item}: the stonecutter offers nothing`); continue }
@@ -53,7 +52,7 @@ export default {
       const wrong = []
       let makes = 0
       for (const [n, row] of rows.entries()) {
-        if (chest) click(9 + n)
+        if (chest) await chest.press(n)
         else client.write('enchant_item', { windowId: screen.id, enchantment: n })
         const made = () => clientStack(protocol, screen.read(result))
         const right = await ctx.until(() => made()?.name === row.name && made().count === row.count && made().variant === row.variant && (chest ? !client.cursor() : screen.props.get(0) === n), 700)

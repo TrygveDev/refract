@@ -1,7 +1,8 @@
 // Digging blocks the client doesn't have. It digs the block it is shown instead, so it may be done
-// long before the server is, or break at one click what takes the server seconds. However
-// it went about it, the block has to end up gone on both sides.
+// long before the server is, or break at one click what takes the server seconds. The player holds the button until the block is gone.
+// However the client went about it, that has to be so on both sides.
 import { at, spot } from '../context.js'
+import { held } from './one-click.js'
 
 const PICK = 'iron_pickaxe'
 const AXE = 'iron_axe'
@@ -21,6 +22,7 @@ const DIGS = [
 const ROW = [at(2, 0, -1), HERE, at(2, 0, 1)]
 // The wait of a held button between two digs, five ticks, and the tick of the next.
 const NEXT_DIG = 300
+/** How much longer than the client thinks. mineflayer doesn't know every version's tools, and takes a pickaxe for a bare hand then. */
 const PATIENCE = 4000
 
 export default {
@@ -36,19 +38,17 @@ export default {
       await client.select(wanted ? 0 : 8)
       tool = wanted
     }
-    const dig = async (what, blocks, wanted, after = async () => {}) => {
+    const dig = async (what, blocks, wanted) => {
       await hold(wanted)
       const seen = []
       for (const [pos, block] of blocks) seen.push(await ctx.put(pos, block))
       const start = Date.now()
       const digs = []
       for (const [n, [pos]] of blocks.entries()) {
-        const ms = seen[n] ? client.digMs(pos) : 0
-        digs.push(ms)
+        digs.push(seen[n] ? client.digMs(pos) : 0)
         if (n > 0) await ctx.idle(NEXT_DIG)
-        await client.dig(pos, { ms })
+        await held(ctx, pos, digs[n] + PATIENCE)
       }
-      await after()
       for (const [n, [pos, block]] of blocks.entries()) {
         const gone = await ctx.until(() => server.hasBlock(pos, 'air'), PATIENCE)
         const ms = gone ? Date.now() - start : null
@@ -66,19 +66,31 @@ export default {
     for (const [block, wanted] of DIGS) await dig(block, [[HERE, block]], wanted)
     await dig('three deepslate', ROW.map(pos => [pos, 'deepslate']), PICK)
     await dig('three amethyst clusters', ROW.map(pos => [pos, 'amethyst_cluster']), PICK)
-    // A player who thinks the lantern is broken walks on, and the server takes no dig from afar.
-    // The teleport makes sure that they are far enough away.
-    await dig('a lantern in passing', [[HERE, 'lantern']], PICK, async () => {
-      let stop = false
-      const walk = client.walkTo(8.5, 20.5, () => stop)
-      await ctx.idle(400 + (ctx.options.latency ?? 0))
-      await server.order(`tp ${ctx.username} 8.5 -60 16.5 0 0`)
-      stop = true
-      await walk
-    })
+    await passing(ctx)
     await server.order(`tp ${ctx.username} 8.5 -60 8.5 0 0`)
     await ctx.idle(300)
     await ctx.compare()
     return { rows, summary: rows.map(r => `${r.what} ${r.shown} ${r.clientMs}/${r.ms}`).join(', ') }
   }
+}
+
+/** A player clicks a lantern and walks on. It takes longer than a click, so it stays where it is, for both. */
+async function passing (ctx) {
+  const { server, client } = ctx
+  await ctx.put(HERE, 'lantern')
+  const start = Date.now()
+  // To some games it is a block that breaks at one click. The others let go in time.
+  if (client.digMs(HERE) === 0) await client.dig(HERE, { ms: 0 })
+  else await client.punch(HERE, 1)
+  let stop = false
+  const walk = client.walkTo(8.5, 20.5, () => stop)
+  await ctx.idle(400 + (ctx.options.latency ?? 0))
+  await server.order(`tp ${ctx.username} 8.5 -60 16.5 0 0`)
+  stop = true
+  await walk
+  await ctx.idle(1000)
+  const evidence = ctx.packets(/block_dig|block_change|acknowledge/, start, 14)
+  if (!await server.hasBlock(HERE, 'lantern')) ctx.problem('a lantern in passing: one click, and the server has broken it', evidence)
+  else if (client.block(HERE)?.air) ctx.problem('a lantern in passing: one click, and the client shows it no more', evidence)
+  await server.setBlock(HERE, 'air')
 }

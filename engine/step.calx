@@ -92,6 +92,8 @@ pub struct Ctx<S> {
     /// be far older than `lo`. A text is written once, for the client that reads it; everything
     /// else is the business of the steps between.
     pub words: Words
+    /// Whether the client shows the windows it lacks as pictures of Refract's pack (`types.pictures`).
+    pub pictures: bool
     call: Call
     effects: List<Effect>
     bytes: List<u8>
@@ -233,9 +235,15 @@ impl<S> Ctx<S> {
     }
 
     /// Tells the engine whether the client is shown newer blocks as its pack from Refract has them
-    /// (`textures.looks`), which decides how fast it digs them (`dig_speed`).
-    pub fn dressed(mut self, on: bool) {
-        self.effects.push(Effect.Dressed(on))
+    /// (`textures.looks`), and with `coats` displays over more of them, which decides how fast it digs them (`dig_speed`).
+    pub fn dressed(mut self, on: bool, coats: bool) {
+        self.effects.push(Effect.Dressed(on, coats))
+    }
+
+    /// Tells the engine whether the client shows the windows it lacks as the pictures its pack from Refract has of them (`types.pictures`).
+    /// Every step then finds it in `pictures`.
+    pub fn pictured(mut self, on: bool) {
+        self.effects.push(Effect.Pictured(on))
     }
 
     /// Tells the engine whether the client has the recordings of the newer sounds (`textures.sounds`), so that it is told
@@ -423,6 +431,11 @@ impl<S> Ctx<S> {
     pub fn sound_pack(self) -> Served? {
         let s = self.settings else return none
         return if s.value.flag("newer_sounds") { s.value.sounds.copy() } else { none }
+    }
+
+    /// The host has `made` for this client by now: `joined_pack` finds it from the next packet on.
+    pub fn joined_since(mut self, made: Joined) {
+        self.effects.push(Effect.Joined(made.copy()))
     }
 
     /// The pack made of the server's own at `url` with the SHA-1 `sha1` and Refract's for this client, if the host has it, or
@@ -737,7 +750,7 @@ struct Maker<S> {
 impl<S> Factory for Maker<S> {
     fn instance(self) -> dyn Instance {
         let make = self.make
-        return Live<S> { handlers: self.handlers.copy(), store: some(make()), settings: none, client: i32.MAX, hook: self.serve }
+        return Live<S> { handlers: self.handlers.copy(), store: some(make()), settings: none, client: i32.MAX, pictures: false, hook: self.serve }
     }
 }
 
@@ -750,6 +763,8 @@ struct Live<S> {
     settings: Shared<Settings>?
     // The client's protocol: newer than everything until the session tells.
     client: i32
+    // Whether it shows windows as pictures.
+    pictures: bool
     hook: (fn(mut S, i32))?
 }
 
@@ -803,7 +818,7 @@ impl<S> Instance for Live<S> {
             from = call.lo
             to = call.hi
         }
-        var ctx = Ctx<S> { r: back.r, w: back.w, store: store, lo: call.lo, hi: call.hi, from: from, to: to, dir: call.dir, bound: call.bound, state: call.state, words: Words.new(self.client), call: call, effects: back.effects, bytes: back.bytes, fault: none, settings: self.settings.take() }
+        var ctx = Ctx<S> { r: back.r, w: back.w, store: store, lo: call.lo, hi: call.hi, from: from, to: to, dir: call.dir, bound: call.bound, state: call.state, words: Words.new(self.client), pictures: self.pictures, call: call, effects: back.effects, bytes: back.bytes, fault: none, settings: self.settings.take() }
         var fault: String? = none
         match run.invoke(mut ctx, mut codec) {
             ok => {},
@@ -828,6 +843,8 @@ impl<S> Instance for Live<S> {
     fn configure(mut self, settings: Shared<Settings>) {
         self.settings = some(settings.copy())
     }
+
+    fn picture(mut self, on: bool) { self.pictures = on }
 
     fn serve(mut self, client: i32) {
         self.client = client

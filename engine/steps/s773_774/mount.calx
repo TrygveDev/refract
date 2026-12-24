@@ -1,0 +1,72 @@
+/// The window of a nautilus, with its saddle and its armor. A client opens the one of a mount for a horse or a camel it has, and a nautilus is neither.
+/// So it opens as a hopper with three panes. A client that shows windows as pictures (`types.pictures`) has the nautilus' own over a chest, in whose first
+/// column the two are. The nautilus itself doesn't swim in it.
+module steps.s773_774.mount
+
+import nbt.tag.{Form, write}
+import std.nbt.{Tag}
+import types.pictures.{CHEST, Carriers, GHOST_ARMOR, GHOST_SADDLE, NAUTILUS, marked}
+import types.window.{Board}
+import wire.{Writer}
+
+/// 1.21.10's `generic_9x3` and `hopper` among the menu types (registry report).
+const GENERIC_9X3: i32 = 2
+const HOPPER: i32 = 16
+const HOPPER_SLOTS: i32 = 5
+
+/// Where the saddle and the armor are in each (`AbstractMountInventoryMenu`, 1.21.11 jar), and the picture in the chest.
+const IN_HOPPER: [i32; 2] = [0, 1]
+const IN_CHEST: [i32; 2] = [0, 9]
+const PICTURE_AT: i32 = 1
+
+/// `knowledge_book` and `chainmail_helmet` in 1.21.10 (registry report).
+const CARRIERS: Carriers = Carriers { book: 1295, helmet: 962 }
+
+/// `gray_stained_glass_pane` and the `item_name` component in 1.21.10 (registry report).
+const PANE: i32 = 553
+const ITEM_NAME: i32 = 6
+
+pub struct Mount {
+    /// The open window.
+    pub board: Board
+    pictured: bool
+}
+
+impl Mount {
+    /// No such window is open.
+    pub fn new() -> Mount { return Mount { board: Board.new(), pictured: false } }
+
+    /// Window `window` is a nautilus'. The menu type the client gets for it.
+    pub fn open(mut self, window: i32, pictured: bool) -> i32 {
+        self.pictured = pictured
+        self.board.open(window, usize.wrap(if pictured { CHEST } else { HOPPER_SLOTS }), if pictured { IN_CHEST.to_list() } else { IN_HOPPER.to_list() })
+        return if pictured { GENERIC_9X3 } else { HOPPER }
+    }
+
+    /// Lays out the window for client `client`. Only the place of a slot that changed has something else then.
+    pub fn lay(mut self, client: i32) {
+        var others = List<(i32, List<u8>)>()
+        if self.pictured {
+            for (place, number) in [(PICTURE_AT, NAUTILUS), (IN_CHEST[0], GHOST_SADDLE), (IN_CHEST[1], GHOST_ARMOR)] {
+                var w = Writer.new()
+                marked(mut w, CARRIERS, true, client, number)
+                others.push((place, w.into_bytes()))
+            }
+        } else {
+            for place in i32.wrap(IN_HOPPER.len())..HOPPER_SLOTS { others.push((place, pane())) }
+        }
+        _ = self.board.lay(others)
+    }
+}
+
+// A gray pane with a blank name, which fills the hopper's slots the mount doesn't have.
+fn pane() -> List<u8> {
+    var w = Writer.new()
+    w.varint(1)
+    w.varint(PANE)
+    w.varint(1)
+    w.varint(0)
+    w.varint(ITEM_NAME)
+    write(mut w, Form.Nameless, some(Tag.String(String(" "))))
+    return w.into_bytes()
+}

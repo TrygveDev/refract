@@ -9,6 +9,7 @@ import state.{Bound, State}
 import step.{Step, expect_complete}
 import steps.s773_774.entry.{step}
 import steps.s773_774.store.{new_store, serve}
+import types.pictures.{WINDOW_BASE}
 import wire.{MAX_STRING, Writer, from_hex, to_hex}
 
 @test
@@ -565,6 +566,43 @@ fn a_nautilus_opens_as_a_hopper() {
     // The next window is an ordinary one.
     _ = down(mut t, State.Play, "open_window", bytes("030208000161"))
     assert(down(mut t, State.Play, "set_slot", bytes("0308000205010000")) == ["{slot}:0308000205010000"])
+}
+
+// Picture `n` for a 1.21.10 client: a knowledge book (1295) with four components.
+fn seen(n: i32) -> String {
+    var number = Writer.new()
+    number.f32(f32.nearest(WINDOW_BASE + n))
+    return "018f0a0400060800012007{said("refract:window")}0e01{to_hex(number.into_bytes())}0000000f0100"
+}
+
+fn said(value: str) -> String {
+    var w = Writer.new()
+    w.string(String(value), 100)
+    return to_hex(w.into_bytes())
+}
+
+@test
+fn a_nautilus_is_a_picture_over_a_chest() {
+    var t = translator(State.Play)
+    t.picture(true)
+    let content = id_of(773, State.Play, Bound.Clientbound, "window_items")
+    let slot = id_of(773, State.Play, Bound.Clientbound, "set_slot")
+    let click = id_of(774, State.Play, Bound.Serverbound, "window_click")
+    _ = down(mut t, State.Play, "spawn_entity", spawn(300, 88))
+    // Window 3: a chest of three rows (2), with the nautilus' name.
+    let opened = down(mut t, State.Play, "open_horse_window", bytes("03000000012c"))
+    assert(opened[0].starts_with("{id_of(773, State.Play, Bound.Clientbound, "open_window")}:0302"))
+    // Neither a saddle nor armor, and 5 stone in the player's first slot: the picture (75), and what the two slots show without a stack.
+    let empty = "00".repeat(17usize)
+    assert(down(mut t, State.Play, "window_items", bytes("03070300000501000000")) == ["{content}:03071c{seen(76)}{seen(75)}{"00".repeat(7usize)}{seen(77)}{empty}0501000000"])
+    // It is given armor, and that is taken away.
+    assert(down(mut t, State.Play, "set_slot", bytes("0308000101010000")) == ["{slot}:0308000901010000"])
+    assert(down(mut t, State.Play, "set_slot", bytes("0309000100")) == ["{slot}:03090009{seen(77)}"])
+    assert(down(mut t, State.Play, "set_slot", bytes("0309000205010000")) == ["{slot}:0309001b05010000"])
+    // A click on the armor, on the picture, and on the player's first slot.
+    assert(up(mut t, "window_click", bytes("030900090000000000")) == ["{click}:03ffffffff0f000100000000"])
+    assert(up(mut t, "window_click", bytes("030900010000000000")) == ["{click}:03ffffffff0fffff00000000"])
+    assert(up(mut t, "window_click", bytes("0309001b0000000000")) == ["{click}:03ffffffff0f000200000000"])
 }
 
 @test
