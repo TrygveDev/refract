@@ -411,7 +411,8 @@ jobs:
         with:
           builds: xlate
           xlate: ${{ runner.temp }}/xlate
-          only-xlate: true
+          # With --against it builds another one itself.
+          only-xlate: ${{ !contains(matrix.run, '--against') }}
 
       - if: contains(matrix.run, '--count')
         run: sudo apt-get update -qq && sudo apt-get install -qq -y valgrind > /dev/null
