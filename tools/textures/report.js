@@ -137,6 +137,9 @@ At most 1,024 displays or 512 stands are out at a time, for the nearest such blo
 bumps into on 1.9 to 1.13.2. Farther off a player sees the stand-in. So up to 1.12.2 the spare states go to what looks most unlike its stand-in from afar, such as red leaves.
 A server can allow fewer, or none (\`newer_textures_displays\` in [the settings](../plugin/README.md#settings)).
 
+On 1.8 armor stands do the same for [whole blocks of one picture on each side](dev/LEGACY_TEXTURES.md#whole-blocks-on-18), for as many as that game has items to carry
+the pictures. Each side a player can come to see takes a stand, and there are at most 256, so a wall has them up to some 9 blocks away.
+
 This page says what Refract sends. What was seen in Mojang's own game is in
 [LEGACY_TEXTURES.md](dev/LEGACY_TEXTURES.md#how-it-works).
 
