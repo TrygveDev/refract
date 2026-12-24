@@ -77,7 +77,10 @@ impl Handler<Store> for RemoveEntities {
         for _ in 0usize..n {
             let id = try ctx.r.varint()
             _ = ctx.store.entities.remove(id)
-            if let it = ctx.store.ghasts.remove(id) { for one in it.seats { with.push(one.stand) } }
+            if let it = ctx.store.ghasts.remove(id) {
+                for one in it.seats { with.push(one.stand) }
+                if it.holder != 0 { with.push(it.holder) }
+            }
             if ctx.store.mount == some(id) { ctx.store.mount = none }
         }
         ctx.pass()
@@ -149,6 +152,26 @@ fn went(store: mut Store, r: mut Reader, steps: bool, turns: bool) -> Seen ! Err
     let by = if steps { (try r.i16(), try r.i16(), try r.i16()) } else { (0i16, 0i16, 0i16) }
     ghastlings.moves(mut store, id, by, if turns { some(try r.u8()) } else { none })
     return Seen.Same
+}
+
+/// `entity_velocity`: not for a happy ghast somebody rides (`seats`).
+pub struct Velocity {}
+
+impl Handler<Store> for Velocity {
+    fn run(ctx: mut Ctx<Store>) ! Error {
+        if not is_ridden(ctx.store, try ctx.r.varint()) { ctx.pass() }
+    }
+}
+
+impl Quick<Store> for Velocity {
+    fn see(store: mut Store, r: mut Reader, w: mut Writer) -> Seen ! Error {
+        return if not store.ghasts.is_empty() and is_ridden(store, try r.varint()) { Seen.Full } else { Seen.Same }
+    }
+}
+
+fn is_ridden(store: Store, id: i32) -> bool {
+    if let it = store.ghasts.find(id) { return not it.seats.is_empty() }
+    return false
 }
 
 /// `sync_entity_position`: only watched, for the same.

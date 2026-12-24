@@ -116,9 +116,17 @@ export default {
   async seat (ctx, mounts, what) {
     // A player's feet are that far below what they sit on (`Player.getMyRidingOffset` in 1.20.1, and `EntityTypes.PLAYER` since 1.20.2).
     const below = ctx.protocol < 764 ? 0.35 : 0.6
-    const [x, y, z] = await entityData(ctx.server, ctx.username, 'Pos')
+    // Of who rides, `Pos` says where their mount is (`Entity.saveWithoutId`). A marker is put where they are themselves.
+    const marker = '@e[type=marker,tag=seat,limit=1]'
     let off = null
-    const near = () => { const p = mounts.position(mounts.riding); off = p && [p.x - x, p.y - below - y, p.z - z].map(round); return off?.every(n => Math.abs(n) < 0.15) }
+    const near = async () => {
+      await ctx.server.order(`execute at ${ctx.username} run summon marker ~ ~ ~ {Tags:["seat"]}`)
+      const [x, y, z] = await entityData(ctx.server, marker, 'Pos')
+      await ctx.server.order(`kill ${marker}`)
+      const p = mounts.position(mounts.riding)
+      off = p && [p.x - x, p.y - below - y, p.z - z].map(round)
+      return off?.every(n => Math.abs(n) < 0.15)
+    }
     if (!await ctx.until(near, 1500)) ctx.problem(`${what}: its rider sits ${off?.join(', ')} blocks from where the server has them`)
   },
 

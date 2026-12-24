@@ -45,7 +45,9 @@ pub struct Ghast {
     pub scale: f64
     /// What its metadata says to the client, each with its serializer, by its place.
     pub kept: LinkedMap<u8, List<u8>>
+    /// Where its riders sit, and the stand that sits on it itself for as long, or 0.
     pub seats: List<Seat> = []
+    pub holder: i32 = 0
 }
 
 pub struct Store {

@@ -164,15 +164,17 @@ fn riders_of_a_happy_ghast_sit_apart_on_every_older_client() ! Error {
             _ = told(mut t, client, "spawn_entity", w)
         }
         let on = try seats(told(mut t, client, "set_passengers", carrying([91, 92])))
-        assert(on.len() == 2usize and on[0].0 == 91 and on[1].0 == 92 and on[0].1 != on[1].1 and on.all(|s| s.1 < -1), "{client}: {on}")
+        let itself = on.filter(|s| s.1 == GHAST)
+        assert(itself.len() == 1usize and itself[0].0 < -1, "{client}: {on}")
+        let their = on.filter(|s| s.1 != GHAST)
+        assert(their.len() == 2usize and their[0].0 == 91 and their[1].0 == 92 and their[0].1 != their[1].1 and their.all(|s| s.1 < -1), "{client}: {on}")
         // Both go along when it flies on.
         let flown = told(mut t, client, "sync_entity_position", height(20.0))
-        // 1.8 has a stand for its name besides.
-        let alone = if client == 47 { 2usize } else { 1usize }
-        assert(flown.len() == alone + 2usize, "{client}: {flown}")
+        assert(flown.len() == 3usize, "{client}: {flown}")
         // Off again, and nothing of the seats is left.
         let off = told(mut t, client, "set_passengers", carrying([]))
         assert(off.filter(|p| p.0 == "entity_destroy" or p.0 == "destroy_entity").len() >= 1usize, "{client}: {off}")
-        assert(told(mut t, client, "sync_entity_position", height(30.0)).len() == alone, "{client}")
+        // 1.8 has a stand for its name besides, while nobody rides it.
+        assert(told(mut t, client, "sync_entity_position", height(30.0)).len() == (if client == 47 { 2usize } else { 1usize }), "{client}")
     }
 }

@@ -6,6 +6,9 @@
 /// (4.5 times a cube of 16 pixels in the middle of 17.6, `GhastModel`, 1.21.5 jar; `ModelGhast` and `RenderGhast`, 1.8.9 jar).
 ///
 /// - **The stands go** wherever the ghast goes, and turn with it. The server moves it for these clients (`mounts`), so the client never has it elsewhere.
+/// - **One more stand** sits on the ghast itself. From 1.9 to 1.20.1 a client pushes a mob away from its player when they touch, and a ghast then moves by itself
+///   (`Entity.push`, `FlyingMob.travel`, 1.18.2 jar), so its rider sat in front of it. A mob somebody sits on is left alone. No game shows its name either, as
+///   26.4.1 doesn't. For the same reason the ghast isn't told how fast it is.
 /// - **The hearts** a rider sees are the stand's, so it has the ghast's.
 /// - **A click** of a rider's on their own ghast goes nowhere. The game leaves out what its player sits on, and for this one that is the stand.
 module steps.s770_771.seats
@@ -43,6 +46,16 @@ pub fn seat(ctx: mut Ctx<Store>, ghast: i32, riders: List<i32>) {
     var left = List<i32>()
     for one in it.seats { if not riders.contains(one.rider) { left.push(one.stand) } }
     for stand in left { sits(mut ctx, stand, none) }
+    if riders.is_empty() and it.holder != 0 {
+        sits(mut ctx, ghast, none)
+        left.push(it.holder)
+        it.holder = 0
+    } else if not riders.is_empty() and it.holder == 0 {
+        it.holder = ctx.store.next
+        ctx.store.next += 1
+        put(mut ctx, it, Seat { rider: -1, stand: it.holder, at: (parts(it.at.0), parts(it.at.1), parts(it.at.2)), yaw: it.turn[1] })
+        sits(mut ctx, ghast, some(it.holder))
+    }
     if not left.is_empty() { destroy(mut ctx, left) }
     var seats = List<Seat>()
     for (n, rider) in riders.enumerate() {

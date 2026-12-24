@@ -16,7 +16,7 @@ module steps.s770_771.entry
 
 import state.{Bound, Dir, State}
 import step.{Step, Table}
-import steps.s770_771.clientbound.{Advancements, BlockAction, BlockChange, Chunk, ContainerContent, ContainerSetSlot, EntityMetadata, Explode, LevelEvent, LevelParticles, Login, MerchantOffers, MultiBlockChange, Passengers, PlaceGhostRecipe, RecipeBookAdd, RemoveEntities, SetCursorItem, SetEquipment, SetPlayerInventory, Sound, SoundEntity, SpawnEntity, Statistics, StepAndTurn, StepBy, StopSound, SyncEntityPosition, Turn, UpdateAttributes, UpdateRecipes}
+import steps.s770_771.clientbound.{Advancements, BlockAction, BlockChange, Chunk, ContainerContent, ContainerSetSlot, EntityMetadata, Explode, LevelEvent, LevelParticles, Login, MerchantOffers, MultiBlockChange, Passengers, PlaceGhostRecipe, RecipeBookAdd, RemoveEntities, SetCursorItem, SetEquipment, SetPlayerInventory, Sound, SoundEntity, SpawnEntity, Statistics, StepAndTurn, StepBy, StopSound, SyncEntityPosition, Turn, UpdateAttributes, UpdateRecipes, Velocity}
 import steps.s770_771.commands.{Commands}
 import steps.s770_771.dialogs.{Answer, ClearDialog, Closed, HeldByClient, HeldByServer, Links, Opened, ShowDialog, StartConfiguration}
 import steps.s770_771.registries.{RegistryData, UpdateTags}
@@ -63,6 +63,8 @@ pub fn step() -> Step {
     t.quick<StepAndTurn>(down, play, cb, "entity_move_look")
     t.custom<Turn>(down, play, cb, "entity_look")
     t.quick<Turn>(down, play, cb, "entity_look")
+    t.custom<Velocity>(down, play, cb, "entity_velocity")
+    t.quick<Velocity>(down, play, cb, "entity_velocity")
     t.custom<Login>(down, play, cb, "login")
     t.custom<Passengers>(down, play, cb, "set_passengers")
     t.quick<Passengers>(down, play, cb, "set_passengers")
