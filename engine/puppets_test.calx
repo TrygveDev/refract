@@ -1,7 +1,8 @@
 /// Mobs on armor stands (`puppets`), as a game shows them that moves a stand over three ticks and turns its head at once.
 module puppets_test
 
-import likeness_test.{ARMOR, Client, GOLEM, OLDER, SADDLE, id_of, joined, ridden_by, walking, wearing}
+import likeness_test.{ARMOR, Client, GOLEM, OLDER, SADDLE, id_of, joined, one_entry_of, ridden_by, walking, wearing}
+import puppets.{BESIDE, REACH, SHOULDER}
 import std.java.math.{cos, sin}
 import textures.bones.{SMALL_JOINT}
 import textures.walks.{Walk}
@@ -9,7 +10,8 @@ import turning.{PI, way}
 import types.lpvec
 import wire.{Reader, Writer, angle_to_degrees}
 
-// Something the client moves: where it is, where it goes to and how long still, its way likewise, and what a stand has on and how its head stands.
+// Something the client moves: where it is, where it goes to and how long still, its way likewise, what a stand has on and how its head stands,
+// and what is in its right hand and its left one and how those arms are turned.
 struct Thing {
     at: [f64; 3]
     to: [f64; 3]
@@ -18,6 +20,8 @@ struct Thing {
     left: i32 = 0
     head: List<f64> = []
     wears: List<u8> = []
+    holds: [i32; 2] = [0, 0]
+    arms: [List<f64>; 2] = [[], []]
     unseen: bool = false
     glows: bool = false
     small: bool = false
@@ -79,19 +83,37 @@ impl Game {
                                 }
                             },
                             8 => _ = try r.bool(),
-                            9 => thing.head = [f64(try r.f32()), f64(try r.f32()), f64(try r.f32())],
+                            9 => {
+                                let turn: List<f64> = [f64(try r.f32()), f64(try r.f32()), f64(try r.f32())]
+                                match index {
+                                    16 => thing.head = turn,
+                                    18 => thing.arms[1] = turn,
+                                    19 => thing.arms[0] = turn,
+                                    _ => panic("{index} is no part of a stand"),
+                                }
+                            },
                             // Nothing of what the other kinds say is looked at here.
                             _ => break,
                         }
                     }
                 },
                 "entity_equipment" => {
-                    // What the mob itself wears is for its stand-in.
                     let id = try r.varint()
-                    if id == GOLEM { continue }
                     let thing = mut self.things.find(id) else continue
-                    assert((try r.u8()) == 5)
-                    thing.wears = r.rest()
+                    loop {
+                        let which = try r.u8()
+                        let slot = usize(which & 0x7F)
+                        if slot > 1 {
+                            // What the mob itself wears is for its stand-in.
+                            if id == GOLEM { break }
+                            assert(which == 5)
+                            thing.wears = r.rest()
+                            break
+                        }
+                        thing.holds[slot] = if (try r.varint()) == 0 { 0 } else { try r.varint() }
+                        if thing.holds[slot] != 0 { for _ in 0..2 { _ = try r.varint() } }
+                        if which & 0x80 == 0 { break }
+                    }
                 },
                 "entity_destroy" => { for _ in 0..try r.varint() { _ = self.things.remove(try r.varint()) } },
                 _ => {},
@@ -340,6 +362,102 @@ fn a_mount_keeps_what_it_wears_when_it_is_hurt_and_ridden() ! Error {
         assert(c.gets("set_passengers", ridden_by(GOLEM, [9])).all(|p| p.0 != "entity_metadata"), "{client}")
         try g.takes(c.gets("entity_equipment", wearing(GOLEM, 0, SADDLE)))
         assert(g.stands().len() == 4, "{client}")
+    }
+}
+
+// What is in the mob's hands, or 0.
+fn in_hands(main: i32, other: i32) -> Writer {
+    var w = Writer.new()
+    w.varint(GOLEM)
+    for (slot, item) in [(0x80u8, main), (1u8, other)] {
+        w.u8(slot)
+        w.varint(if item == 0 { 0 } else { 1 })
+        if item != 0 { for n in [item, 0, 0] { w.varint(n) } }
+    }
+    return w
+}
+
+const SWORD: i32 = 5
+const CROSSBOW: i32 = 1517
+const GOLD: i32 = 1045
+
+// Mob `name` with what it holds, and the game that has it, once its stands have something on.
+fn an_armed(client: i32, name: str, main: i32, other: i32) -> (Client, Game) ! Error {
+    var (c, g) = (joined(client, 8usize), Game.new())
+    try g.takes(c.spawns_a(name, GOLEM, 0.0))
+    try g.takes(c.gets("entity_metadata", one_entry_of(GOLEM, 0, 0, 0)))
+    try g.takes(c.gets("entity_equipment", in_hands(main, other)))
+    for _ in 0..4 {
+        g.ticks()
+        try g.takes(c.waits(1))
+    }
+    return (c, g)
+}
+
+// Where the right shoulder of stand `s` is, or the left one, as the game draws it.
+fn shoulder(s: Thing, left: bool) -> [f64; 3] {
+    let (yaw, size) = (s.yaw * PI / 180.0, if s.small { 0.5 } else { 1.0 })
+    let beside = BESIDE * size * (if left { 1.0 } else { -1.0 })
+    return [s.at[0] + beside * cos(yaw), s.at[1] + SHOULDER * size, s.at[2] + beside * sin(yaw)]
+}
+
+fn is_at(a: [f64; 3], b: [f64; 3], by: f64) -> bool { return (a[0] - b[0]).abs() < by and (a[1] - b[1]).abs() < by and (a[2] - b[2]).abs() < by }
+
+@test
+fn stands_hold_what_a_piglin_has_in_its_hands() ! Error {
+    for client in OLDER {
+        var (c, g) = try an_armed(client, "piglin", SWORD, 0)
+        // Its head and its arms, and one for each hand, whose shoulders are where the mob's arms are joined. Its stand-in holds nothing.
+        let calm = g.stands()
+        assert(calm.len() == 5 and g.things[GOLEM].holds == [0, 0] and calm[3].holds == [SWORD, 0] and calm[4].holds == [0, 0], "{client}")
+        assert(calm[3].unseen and calm[3].has_size and is_at(shoulder(calm[3], false), [0.0, 65.4, 0.0], 0.001) and is_at(shoulder(calm[4], true), [0.0, 65.4, 0.0], 0.001), "{client}")
+        // It is given gold, and looks at that in its other hand.
+        try g.takes(c.gets("entity_equipment", in_hands(SWORD, GOLD)))
+        try g.takes(c.waits(1))
+        let its = g.stands()
+        assert(its[4].holds == [0, GOLD] and (its[4].arms[1][0] + 0.9 * 180.0 / PI).abs() < 0.5 and (its[4].arms[1][1] - 0.5 * 180.0 / PI).abs() < 0.5, "{client} {its[4].holds} {its[3].holds} {its[4].arms[1]}")
+        // Without it, it goes for somebody with the sword over its head.
+        try g.takes(c.gets("entity_equipment", in_hands(SWORD, 0)))
+        try g.takes(c.gets("entity_metadata", one_entry_of(GOLEM, 15, 0, 4)))
+        try g.takes(c.waits(1))
+        assert(g.stands()[4].holds == [0, 0] and (g.stands()[3].arms[0][0] + 1.8 * 180.0 / PI).abs() < 0.5, "{client} {g.stands()[3].arms[0]}")
+        // One that can't be seen has it in the hands of its stand-in again.
+        try g.takes(c.gets("entity_metadata", one_entry_of(GOLEM, 0, 0, 0x20)))
+        assert(g.stands().is_empty() and g.things[GOLEM].holds == [SWORD, 0], "{client}")
+    }
+}
+
+@test
+fn what_a_mob_holds_goes_with_its_arm() ! Error {
+    // A pillager has its crossbow up all the time.
+    var (c, g) = try an_armed(340, "pillager", CROSSBOW, 0)
+    assert(g.stands().len() == 4 and g.stands()[3].holds == [CROSSBOW, 0] and (g.stands()[3].arms[0][0] + (PI / 2.0 - 0.1) * 180.0 / PI).abs() < 0.5, "{g.stands()[3].arms[0]}")
+    var (yaw, most) = (0.0f64, 0.0f64)
+    for i in 0..60 {
+        if i % 3 == 0 {
+            yaw += 20.0
+            try g.takes(c.gets("entity_move_look", step([-0.2 * sin(yaw * PI / 180.0), 0.0, 0.2 * cos(yaw * PI / 180.0)], yaw)))
+        }
+        g.ticks()
+        // Its arms are joined over the middle of its head here.
+        let its = g.stands()
+        let at = shoulder(its[3], false)
+        for axis in [0usize, 2] { most = most.max((at[axis] - its[0].at[axis]).abs()) }
+        try g.takes(c.waits(1))
+    }
+    assert(most < 0.02, "{most}")
+}
+
+@test
+fn an_allay_holds_what_it_has_out_before_it() ! Error {
+    for client in [107, 404, 736, 761] {
+        let (_, g) = try an_armed(client, "allay", GOLD, 0)
+        let its = g.stands()
+        assert(its.len() == 4 and its[3].small and its[3].holds == [GOLD, 0] and (its[3].arms[0][0] + 60.0).abs() < 0.5, "{client} {its[3].arms[0]}")
+        // The middle of what it holds is before it and not beside it.
+        let (at, up) = (shoulder(its[3], false), PI / 3.0)
+        let hand = [at[0], at[1] - REACH / 2.0 * cos(up), at[2] + REACH / 2.0 * sin(up)]
+        assert(hand[0].abs() < 0.05 and hand[1] > 64.0 and hand[1] < 64.3 and hand[2] > 0.1 and hand[2] < 0.5, "{client} {hand}")
     }
 }
 

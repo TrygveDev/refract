@@ -13,6 +13,9 @@
 /// of a player who holds the button gives way for a while (`Strings.size`).
 ///
 /// What shines is on a stand that is on fire, which is full light. It has no size, so there are no flames.
+///
+/// What a mob holds is in the hand of a stand of its own (`Hand`), whose arm has its shoulder where the mob's is and is turned as the mob's is. All games hold an item in
+/// that hand the way they do in a mob's (`ItemInHandLayer`), so it needs no model of ours. Such a stand is in the middle of the mob.
 module puppets
 
 import alike.{NONE, doubles, floats, half, number, pair, shorts}
@@ -35,7 +38,11 @@ const NAMED: u8 = 3
 const WEIGHTLESS: u8 = 5
 const STAND_FLAGS: u8 = 15
 const HEAD_TURN: u8 = 16
+const LEFT_TURN: u8 = 18
+const RIGHT_TURN: u8 = 19
 const END: u8 = 0xFF
+/// There is another slot behind this one (`ClientboundSetEquipmentPacket`).
+const MORE: u8 = 0x80
 const BYTE: i32 = 0
 const NO_OR_COMPONENT: i32 = 6
 const YES: i32 = 8
@@ -46,8 +53,10 @@ const BURNS: u8 = 0x01
 const INVISIBLE: u8 = 0x20
 const SMALL: u8 = 0x01
 const NO_SIZE: u8 = 0x10
-/// Where a stand wears a block.
+/// Where a stand wears a block, and where it holds something.
 const HEAD: u8 = 5
+const MAIN: u8 = 0
+const OTHER: u8 = 1
 
 /// A move is told in parts of a block, and one that is longer than eight blocks as the place it ends at.
 const PARTS: f64 = 4096.0
@@ -72,6 +81,8 @@ const MOVES: i32 = 21
 const TURNS: i32 = 22
 const BEGINS: i32 = 30
 const SIZES: i32 = 40
+/// Arms, the right ones and then the left ones.
+const REACHES: i32 = 23
 pub const WEARS: i32 = 300
 
 /// The server's IDs of the packets that tell of stands, and of their entity type.
@@ -113,6 +124,18 @@ impl Easing {
     pub fn rests(self) -> bool { return self.left == 0 and self.was == self.seen }
 }
 
+/// A hand something is in. `armor stand` in the 1.9.4 to 1.19.3 jars: its shoulders are 22 sixteenths above its feet and 5 beside the middle, and a small one is half
+/// as large.
+pub enum Hand {
+    Right
+    Left
+}
+
+/// How high above its feet the shoulders of a stand are, how far beside the middle, and how far down its arm the item is.
+pub const SHOULDER: f64 = 1.376
+pub const BESIDE: f64 = 0.3125
+pub const REACH: f64 = 0.625
+
 /// One stand.
 pub struct Stand {
     pub id: i32
@@ -127,6 +150,8 @@ pub struct Stand {
     known: bool = false
     /// How high above its feet what it shows is.
     high: f64
+    /// The hand it holds something in, or nothing if it is there for its head.
+    hand: Hand? = none
     /// Where the client was told that it is, in parts of a block, and where the client has it on its way there.
     at: [i64; 3] = [0, 0, 0]
     seen: [f64; 3] = [0.0, 0.0, 0.0]
@@ -141,6 +166,11 @@ impl Stand {
 
     /// One whose place is what it shows, as the name over it.
     pub fn bare(id: i32) -> Stand { return Stand { id: id, small: true, lit: true, thin: true, told_thin: true, known: true, high: 0.0 } }
+
+    /// One that holds something in `hand`. It has a size, which is in the mob's own box, or it would be black up to 1.16.1 and gone as soon as its feet are out of sight.
+    pub fn holding(id: i32, small: bool, hand: Hand) -> Stand {
+        return Stand { id: id, small: small, lit: false, thin: false, told_thin: false, known: true, high: if small { SHOULDER / 2.0 } else { SHOULDER }, hand: some(hand) }
+    }
 
     /// One that wears a block. Its middle is so far above the joint, as a game holds it.
     pub fn of_block(id: i32, small: bool) -> Stand {
@@ -273,6 +303,22 @@ impl Strings {
         out.push(told(kind, self.equipment, w, [number(0usize), NONE, NONE]))
     }
 
+    /// Has stand `id` hold `stack`, which is empty for nothing, in `hand`.
+    pub fn hold(self, id: i32, hand: Hand, stack: List<u8>, out: mut List<Drawn>) {
+        out.push(self.gives(id, [(match hand { Hand.Right => MAIN, Hand.Left => OTHER }, stack.copy())]))
+    }
+
+    /// Puts what is in `slots` there on `id`: the slot, and the stack or nothing.
+    pub fn gives(self, id: i32, slots: List<(u8, List<u8>)>) -> Drawn {
+        var w = Writer.new()
+        w.varint(id)
+        for (i, (slot, stack)) in slots.enumerate() {
+            w.u8(slot | (if i + 1 < slots.len() { MORE } else { 0 }))
+            if stack.is_empty() { w.varint(0) } else { w.raw(stack) }
+        }
+        return Drawn { id: self.equipment, body: w.into_bytes() }
+    }
+
     /// Has the client show the text `name` over a bare stand, or not. Without one it has the text already.
     pub fn name(self, id: i32, name: List<u8>, shows: bool, out: mut List<Drawn>) {
         var w = Writer.new()
@@ -367,7 +413,8 @@ impl Strings {
             w.varint(s.id)
             let at = turn_of(mut w, s)
             w.u8(END)
-            out.push(told(TURNS, self.metadata, w, [number(0usize), floats(at), NONE]))
+            let kind = match s.hand { none => TURNS, some(Hand.Right) => REACHES, some(Hand.Left) => REACHES + 1 }
+            out.push(told(kind, self.metadata, w, [number(0usize), floats(at), NONE]))
         }
     }
 }
@@ -375,9 +422,9 @@ impl Strings {
 // What a stand is told of its size.
 fn looks(s: Stand) -> u8 { return (if s.small { SMALL } else { 0 }) | (if s.told_thin { NO_SIZE } else { 0 }) }
 
-// The entry with how a stand's head is turned. Gives where in `w` the angles are.
+// The entry with how a stand's head is turned, or the arm it holds something with. Gives where in `w` the angles are.
 fn turn_of(w: mut Writer, s: Stand) -> usize {
-    w.u8(HEAD_TURN)
+    w.u8(match s.hand { none => HEAD_TURN, some(Hand.Right) => RIGHT_TURN, some(Hand.Left) => LEFT_TURN })
     w.varint(ANGLES)
     let at = w.len()
     for n in s.turn { w.f32(f32.nearest(n)) }
