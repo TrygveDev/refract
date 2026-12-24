@@ -46,6 +46,8 @@ const FETCHED = 2
 const PIECE = 84 * 1024
 /** How many files of the packs the plugin goes through before it asks itself whether there is time for more. */
 const BATCH = 128
+/** And how many bytes they take in a zip at most, all of them together, so that a slow server gets through each (`a_slow_server_gets_there_in_smaller_steps`). */
+const BATCH_BYTES = 110_000
 /** How many batches the plugin has numbers for (`making.calx`). */
 const MOST_BATCHES = 2047
 
@@ -283,15 +285,20 @@ function pathTable (entries) {
   return [rows.raw(texts.done()), new Bytes().raw(table)]
 }
 
-// The entries in batches of at most `BATCH`, none of which is in two pieces: the first entry of each, and its piece. Then one more behind the last.
+// The entries in batches of at most `BATCH` and `BATCH_BYTES`, none of which is in two pieces: the first entry of each, and its piece. Then one more behind the last.
 function batchesOf (p, entries) {
   const pieceOf = e => e.in === HERE ? p.pieces.length : p.pieces.findIndex(piece => e.at >= piece.from && e.at + e.packed <= piece.to)
   const out = []
+  let bytes = 0
   for (const [i, e] of entries.entries()) {
     const piece = pieceOf(e)
     if (piece < 0) throw new Error(`${e.path} is in no piece of the source`)
     const last = out.at(-1)
-    if (!last || last.piece !== piece || i - last.first === BATCH) out.push({ first: i, piece })
+    const own = 30 + Buffer.byteLength(e.path) + e.packed
+    bytes += own
+    if (last && last.piece === piece && i - last.first < BATCH && bytes <= BATCH_BYTES) continue
+    out.push({ first: i, piece })
+    bytes = own
   }
   if (out.length > MOST_BATCHES) throw new Error(`the packs have files in ${out.length} batches, and the plugin has numbers for ${MOST_BATCHES}`)
   return [...out, { first: entries.length, piece: p.pieces.length + 1 }]

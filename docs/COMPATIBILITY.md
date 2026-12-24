@@ -2,24 +2,24 @@
 
 # How much works on each version
 
-Players on every version from 1.8 to 26.4.1 join the same Calcite 26.4.1 server and play in the same world. An older game doesn't know everything
-in it. What it lacks is shown as the nearest thing it has, and most of that works like the real one.
+With Refract, players on every version from 1.8 to 26.4.1 play together on one Minecraft server that runs Calcite 26.4.1. An older game doesn't have everything
+that is new in 26.4.1. It shows the most similar thing it has instead, and most of that works like the real thing.
 
-**A red field means "looks or sounds different", not "doesn't work".** The percentage is how much of 26.4.1 a player sees or hears as itself, once they said
-yes to [the resource pack](../plugin/README.md#newer-textures) the server offers: 🟩 90 % or more · 🟨 75 % or more · 🟧 50 % or more · 🟥 less. It is rounded down.
-In the three columns called "Use" it is how much works just like on 26.4.1.
+**Red means "looks or sounds different", not "doesn't work".** The columns from Blocks to Sounds say how much of 26.4.1 a player sees or hears as it really is.
+The three columns called "Use" say how much works just like on 26.4.1. The numbers are for players who said yes to
+[the resource pack](../plugin/README.md#newer-textures) that the server offers them. They are rounded down: 🟩 90 % or more · 🟨 75 % or more · 🟧 50 % or more · 🟥 less.
 
-**On 1.8 the pack is off until the player turns it on, so 1.8 has a row for everybody who joins and one for who did.**
-1.8.7 to 1.8.9 crash on a server's pack until the player has made a folder for it, so Refract asks nobody on 1.8 about it as they join. All numbers of the first row are
-without the pack, those of sounds too, and all of the second are with it.
+**On 1.8 the resource pack is off until the player turns it on, so 1.8 has two rows: one without it and one with it.**
+1.8.7 to 1.8.9 crash on a server's resource pack until the player has made a folder for it. So Refract doesn't offer it to anybody on 1.8, and
+[players turn it on themselves](../plugin/README.md#newer-textures-on-18).
 
-This page is about the newest code, on `main`. When the last release, 0.3.0, is behind it, the lines that name it say where a player notices.
+This page is about the newest code. The last release, 0.3.0, is a little behind it. Where a player notices that, the line says so.
 
 | Version | Protocol | Bots | Mojang's own game | Blocks | Items | Mobs | Sounds | Use: blocks | Use: items | Use: windows | What works differently, from here down |
 |---|---:|:---:|---|---:|---:|---:|---:|---:|---:|---:|---|
 | 26.4.1 | 779 | ✅ | ✅ 26.4.1 | 🟩 100 % | 🟩 100 % | 🟩 100 % | 🟩 100 % | 🟩 100 % | 🟩 100 % | 🟩 100 % ▸ | |
 | 26.4 | 778 | ✅ | ✅ 26.4 | 🟩 100 % | 🟩 100 % | 🟩 100 % | 🟩 100 % | 🟩 100 % | 🟩 100 % | 🟩 100 % ▸ | |
-| 26.3 | 777 | ✅ | ✅ 26.3 | 🟩 99 % | 🟩 100 % | 🟩 99 % | 🟩 99 % | 🟩 99 % | 🟩 100 % | 🟩 95 % ▸ | With Refract 0.3.0 newer items and blocks are older ones where another plugin has a resource pack; with the pack, some newer blocks turn into the closest older one from 32 blocks away, and nearer where there are very many of them (1.9 to 26.3); particles newer than the game are missing from the biomes of the server's data packs, and the closest old sounds play there (1.16.2 to 26.3) |
+| 26.3 | 777 | ✅ | ✅ 26.3 | 🟩 99 % | 🟩 100 % | 🟩 99 % | 🟩 99 % | 🟩 99 % | 🟩 100 % | 🟩 95 % ▸ | With Refract 0.3.0 newer items and blocks are older ones where another plugin has a resource pack; with the pack, some newer blocks look like a similar older one from 32 blocks away, and from nearer where there are very many of them (1.9 to 26.3); particles newer than the game are missing from the biomes of the server's data packs, and the closest old sounds play there (1.16.2 to 26.3) |
 | 26.2 | 776 | ✅ | ✅ 26.2 | 🟩 99 % | 🟩 100 % | 🟩 97 % | 🟩 99 % | 🟩 99 % | 🟩 98 % | 🟩 95 % ▸ | |
 | 26.1 to 26.1.2 | 775 | ✅ | ✅ 26.1.2 | 🟩 99 % | 🟩 100 % | 🟩 97 % | 🟩 99 % | 🟩 99 % | 🟩 98 % | 🟩 95 % ▸ | |
 | 1.21.11 | 774 | ✅ | ✅ 1.21.11 | 🟩 99 % | 🟩 100 % | 🟩 97 % | 🟩 99 % | 🟩 99 % | 🟩 98 % | 🟩 95 % ▸ | |
@@ -55,7 +55,7 @@ This page is about the newest code, on `main`. When the last release, 0.3.0, is 
 | 1.14.2 | 485 | ✅ | ✅ 1.14.2 | 🟩 92 % | 🟩 100 % | 🟨 80 % | 🟩 96 % | 🟨 84 % | 🟩 94 % | 🟩 95 % ▸ | |
 | 1.14.1 | 480 | ✅ | ✅ 1.14.1 | 🟩 92 % | 🟩 100 % | 🟨 80 % | 🟩 96 % | 🟨 84 % | 🟩 94 % | 🟩 95 % ▸ | |
 | 1.14 | 477 | ✅ | ✅ 1.14 | 🟩 92 % | 🟩 100 % | 🟨 80 % | 🟩 96 % | 🟨 84 % | 🟩 94 % | 🟩 95 % ▸ | |
-| 1.13.2 | 404 | ✅ | ✅ 1.13.2 | 🟩 95 % | 🟩 99 % | 🟨 80 % | 🟩 96 % | 🟨 81 % | 🟩 92 % | 🟨 83 % ▸ | A horse's copper armor looks like iron armor, and its netherite armor like diamond armor; a lectern opens as its book, and without the pack looms, stonecutters, grindstones and cartography tables open as other windows; with the pack, newer flowers and other small blocks turn into the closest older ones from 16 blocks away (1.9 to 1.13.2); with the pack, a newer block that is smaller than any older one shows no cracks while it is dug (1.9 to 1.13.2); with the pack, the lid of a copper chest stays shut while somebody looks into it (1.9 to 1.13.2); with the pack, a decorated pot shows plain sides, whatever sherds it is made of (1.9 to 1.13.2); a lectern doesn't show the book that lies on it (1.13 to 1.13.2); with the pack, a stack shows a wrong count for a moment when more is put on it (1.9 to 1.13.2); with the pack, a newer full block or food is an older one while the player holds it (1.9 to 1.13.2); scaffolding is a ladder: the player climbs it by walking against it, and slides down from its top unless they sneak; weeping and twisting vines can only be climbed against a wall |
+| 1.13.2 | 404 | ✅ | ✅ 1.13.2 | 🟩 95 % | 🟩 99 % | 🟨 80 % | 🟩 96 % | 🟨 81 % | 🟩 92 % | 🟨 83 % ▸ | A horse's copper armor looks like iron armor, and its netherite armor like diamond armor; a lectern opens as its book, and without the pack looms, stonecutters, grindstones and cartography tables open as other windows; with the pack, newer flowers and other small blocks look like similar older ones from 16 blocks away (1.9 to 1.13.2); with the pack, a newer block that is smaller than any older one shows no cracks while it is dug (1.9 to 1.13.2); with the pack, the lid of a copper chest stays shut while somebody looks into it (1.9 to 1.13.2); with the pack, a decorated pot shows plain sides, whatever sherds it is made of (1.9 to 1.13.2); a lectern doesn't show the book that lies on it (1.13 to 1.13.2); with the pack, a stack shows a wrong count for a moment when more is put on it (1.9 to 1.13.2); with the pack, a newer full block or food looks like an older one while the player holds it (1.9 to 1.13.2); scaffolding is a ladder: the player climbs it by walking against it, and slides down from its top unless they sneak; weeping and twisting vines can only be climbed against a wall |
 | 1.13.1 | 401 | ✅ | ✅ 1.13.1 | 🟩 95 % | 🟩 99 % | 🟨 80 % | 🟩 96 % | 🟨 81 % | 🟩 92 % | 🟨 83 % ▸ | |
 | 1.13 | 393 | ✅ | ✅ 1.13 | 🟩 95 % | 🟩 99 % | 🟨 80 % | 🟩 96 % | 🟨 81 % | 🟩 92 % | 🟨 83 % ▸ | |
 | 1.12.2 | 340 | ✅ | ✅ 1.12.2 | 🟩 93 % | 🟩 98 % | 🟨 80 % | 🟩 95 % | 🟨 75 % | 🟩 91 % | 🟨 83 % ▸ | With the pack, kelp, seagrass and sea pickles have no outline when the player looks at them, but a click picks them (1.9 to 1.12.2); a column of bubbles doesn't lift the player; chests that stand side by side are shown as chests and trapped chests in turn, and the player can't put one down beside a double one that looks the same; the game doesn't show a trident being aimed; copper and netherite armor say "Dyed" below their name; a fish is the picture of its item: it swims without wriggling, and is as bright at night as by day; a fish doesn't show the name of a name tag (1.9 to 1.12.2) |
@@ -68,11 +68,11 @@ This page is about the newest code, on `main`. When the last release, 0.3.0, is 
 | 1.9.2 | 109 | ✅ | ✅ 1.9.2 | 🟩 93 % | 🟩 98 % | 🟨 79 % | 🟩 95 % | 🟧 74 % | 🟩 90 % | 🟨 75 % ▸ | |
 | 1.9.1 | 108 | ✅ | ✅ 1.9.1 | 🟩 93 % | 🟩 98 % | 🟨 79 % | 🟩 95 % | 🟧 74 % | 🟩 90 % | 🟨 75 % ▸ | |
 | 1.9 | 107 | ✅ | ✅ 1.9 | 🟩 93 % | 🟩 98 % | 🟨 79 % | 🟩 95 % | 🟧 74 % | 🟩 90 % | 🟨 75 % ▸ | |
-| 1.8 to 1.8.9 | 47 | ✅ | ✅ 1.8.9 | 🟥 31 % | 🟥 32 % | 🟥 43 % | 🟥 22 % | 🟧 70 % | 🟨 89 % | 🟥 45 % ▸ | The pack is off until the player turns it on; with the pack, whole newer blocks turn into the closest older one some nine blocks away, and the others always are it; with the pack, who wears one of 100 older blocks on the head sees a flat picture beside themselves from outside; there is no off hand and no attack cooldown to see; the player's own netherite armor looks like diamond armor; a boat with a chest looks like one without; powder snow can be stood on; a mount shows one rider, and elytra can't be steered |
+| 1.8 to 1.8.9 | 47 | ✅ | ✅ 1.8.9 | 🟥 31 % | 🟥 32 % | 🟥 43 % | 🟥 22 % | 🟧 70 % | 🟨 89 % | 🟥 45 % ▸ | The pack is off until the player turns it on; with the pack, some newer blocks look as they really do, most of those only up to some nine blocks away, and the others look like a similar 1.8 block; with the pack, who wears one of 100 older blocks on the head sees a flat picture beside themselves from outside; there is no off hand and no attack cooldown to see; the player's own netherite armor looks like diamond armor; a boat with a chest looks like one without; powder snow can be stood on; a mount shows one rider, and elytra can't be steered |
 | 1.8 to 1.8.9 with the pack turned on | 47 | ✅ | ✅ 1.8.9 | 🟥 43 % | 🟥 32 % | 🟥 43 % | 🟩 95 % | 🟧 70 % | 🟨 89 % | 🟥 45 % ▸ | |
 
-Versions in one row speak the same protocol. The last column adds up: a player on 1.12.2 has what stands in that row and in every row above it, but for what names
-other versions. 26.4 and 26.4.1 have all of it.
+Versions in one row speak to a server in the same way, by the same protocol number. The last column says each thing once, in the row of the newest version it is true for.
+It is true for all older versions below as well, unless it names the versions.
 
 ## What the columns say
 
@@ -97,7 +97,7 @@ has seen every one of them there. What was played is in the two columns behind t
 | What | Versions | How sure |
 |---|---|---|
 | With Refract 0.3.0 newer items and blocks are older ones where another plugin has a resource pack | 1.8 to 26.3 | read in code |
-| With the pack, some newer blocks turn into the closest older one from 32 blocks away, and nearer where there are very many of them | 1.9 to 26.3 | measured |
+| With the pack, some newer blocks look like a similar older one from 32 blocks away, and from nearer where there are very many of them | 1.9 to 26.3 | measured |
 | Particles newer than the game are missing from the biomes of the server's data packs, and the closest old sounds play there | 1.16.2 to 26.3 | measured |
 | The player doesn't see their own spear being charged, only that of others | 1.21.2 to 1.21.10 | measured |
 | A nautilus opens its window only with the sneak key held, and the inventory key in its saddle opens the player's own | 1.12 to 1.21.10 | measured |
@@ -140,13 +140,13 @@ has seen every one of them there. What was played is in the two columns behind t
 | Netherite armor looks like dark leather armor when worn | 1.8 to 1.15.2 | measured |
 | A horse's copper armor looks like iron armor, and its netherite armor like diamond armor | 1.8 to 1.13.2 | measured |
 | A lectern opens as its book, and without the pack looms, stonecutters, grindstones and cartography tables open as other windows | 1.8 to 1.13.2 | measured |
-| With the pack, newer flowers and other small blocks turn into the closest older ones from 16 blocks away | 1.9 to 1.13.2 | measured |
+| With the pack, newer flowers and other small blocks look like similar older ones from 16 blocks away | 1.9 to 1.13.2 | measured |
 | With the pack, a newer block that is smaller than any older one shows no cracks while it is dug | 1.9 to 1.13.2 | read in code |
 | With the pack, the lid of a copper chest stays shut while somebody looks into it | 1.9 to 1.13.2 | read in code |
 | With the pack, a decorated pot shows plain sides, whatever sherds it is made of | 1.9 to 1.13.2 | read in code |
 | A lectern doesn't show the book that lies on it | 1.13 to 1.13.2 | read in code |
 | With the pack, a stack shows a wrong count for a moment when more is put on it | 1.9 to 1.13.2 | measured |
-| With the pack, a newer full block or food is an older one while the player holds it | 1.9 to 1.13.2 | measured |
+| With the pack, a newer full block or food looks like an older one while the player holds it | 1.9 to 1.13.2 | measured |
 | Scaffolding is a ladder: the player climbs it by walking against it, and slides down from its top unless they sneak | 1.8 to 1.13.2 | measured |
 | Weeping and twisting vines can only be climbed against a wall | 1.8 to 1.13.2 | measured |
 | With the pack, kelp, seagrass and sea pickles have no outline when the player looks at them, but a click picks them | 1.9 to 1.12.2 | its own game |
@@ -159,7 +159,7 @@ has seen every one of them there. What was played is in the two columns behind t
 | There is no recipe book | 1.8 to 1.11.2 | its own game |
 | A shulker box opens as a chest | 1.8 to 1.10.2 | measured |
 | The pack is off until the player turns it on | 1.8 to 1.8.9 | measured |
-| With the pack, whole newer blocks turn into the closest older one some nine blocks away, and the others always are it | 1.8 to 1.8.9 | measured |
+| With the pack, some newer blocks look as they really do, most of those only up to some nine blocks away, and the others look like a similar 1.8 block | 1.8 to 1.8.9 | measured |
 | With the pack, who wears one of 100 older blocks on the head sees a flat picture beside themselves from outside | 1.8 to 1.8.9 | measured |
 | There is no off hand and no attack cooldown to see | 1.8 to 1.8.9 | its own game |
 | The player's own netherite armor looks like diamond armor | 1.8 to 1.8.9 | measured |
