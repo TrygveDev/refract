@@ -16,12 +16,11 @@ const KINDS = [
   { what: 'oak_boat', nbt: '', water: true },
   { what: 'bamboo_raft', nbt: '', water: true },
   { what: 'minecart', nbt: '', rails: true },
-  // Its rider's eyes are inside a ghast, which an older client has in its place.
-  { what: 'happy_ghast', nbt: 'equipment:{body:{id:"minecraft:white_harness",count:1}}', ahead: 2, hides: 'ghast' },
+  // Its riders have seats of their own at its sides (`engine/steps/s770_771/seats.calx`), and the client knows only one in the middle of a ghast.
+  { what: 'happy_ghast', nbt: 'equipment:{body:{id:"minecraft:white_harness",count:1}}', ahead: 2, seated: 'ghast' },
   { what: 'nautilus', nbt: SADDLE, tamed: true, water: true, deep: true }
 ]
 const [TICKS, REST] = [30, 25]
-const INVISIBLE = 0x20
 const round = n => Math.round(n * 100) / 100
 
 export default {
@@ -34,7 +33,7 @@ export default {
     const p = at(0, 0, 2)
     try {
       const uuid = (await entityData(server, ctx.username, 'UUID')).join(',')
-      for (const { what, nbt, water, rails, deep, tamed, plain, hides, ahead = 0 } of KINDS) {
+      for (const { what, nbt, water, rails, deep, tamed, plain, seated, ahead = 0 } of KINDS) {
         const own = [nbt, tamed && `Owner:[I;${uuid}]`].filter(Boolean).join(',')
         const [floor, y] = [deep ? -62 : -61, deep ? -61.9 : water ? -60.4 : -60]
         const tag = `mount_${what}`
@@ -60,10 +59,11 @@ export default {
         await ctx.idle(water ? 1000 : 300)
         row.as = mounts.known.get(id)?.type
         await client.useEntity(id)
-        if (!await ctx.until(() => mounts.riding === id, 2000)) { ctx.problem(`${what}, shown as ${row.as}: a right click doesn't get the player on it`); await this.away(ctx, selector); continue }
+        const apartFrom = seated === row.as
+        const on = () => apartFrom ? /armor_?stand/i.test(mounts.known.get(mounts.riding)?.type) : mounts.riding === id
+        if (!await ctx.until(on, 2000)) { ctx.problem(`${what}, shown as ${row.as}: a right click doesn't get the player on it`); await this.away(ctx, selector); continue }
         await ctx.idle(200)
-        const isHidden = () => Boolean((mounts.known.get(id).data.get(0) ?? 0) & INVISIBLE)
-        if (hides === row.as && !isHidden()) ctx.problem(`${what}: its rider sees nothing but the ${row.as} they sit in`)
+        if (apartFrom) await this.seat(ctx, mounts, what)
         const { yes, why } = mounts.steers(id, stick)
         row.steers = yes ? 'its own game' : why
         const from = await where()
@@ -91,9 +91,11 @@ export default {
         if (row.corrections) ctx.problem(`${what}: the server put it back ${row.corrections} times`)
         // 1.8 only asks: for a turn, a jump and a dash. A newer game does these itself.
         if (ctx.protocol < 107 && ['horse', 'camel'].includes(what)) await this.ask(ctx, mounts, { id, what, row, where })
-        if (mounts.riding !== id) ctx.problem(`${what}: the player is no longer on it`)
+        if (apartFrom) await this.seat(ctx, mounts, what)
+        const seat = mounts.riding
+        if (!on()) ctx.problem(`${what}: the player is no longer on it`)
         else if (!await ride(ctx, { shift: true }, () => mounts.riding === null, 2000)) ctx.problem(`${what}: the sneak key doesn't get the player off`)
-        else if (!await ctx.until(() => !isHidden(), 1000)) ctx.problem(`${what}: nobody sees it once its rider is off`)
+        else if (apartFrom && !await ctx.until(() => !mounts.position(seat), 1000)) ctx.problem(`${what}: the seat of its rider is left when they are off`)
         await ride(ctx, {}, () => true, 100)
         await this.away(ctx, selector)
         if (water) await server.order(`fill ${p.x - 1} ${floor} ${p.z - 1} ${p.x + 1} -61 ${p.z + 24} minecraft:grass_block`)
@@ -108,6 +110,16 @@ export default {
     await ctx.idle(500)
     const more = v => ['turned', 'jumped', 'dashed', 'answered'].filter(k => v[k] !== undefined).map(k => `, ${k} ${[v[k]].flat().join('/')}`).join('')
     return { seen, summary: Object.entries(seen).map(([k, v]) => `${k} as ${v.as}: ${v.went}/${v.should ?? '-'} blocks${more(v)}, ${v.apart} apart, ${v.steers}`).join('; ') }
+  },
+
+  /** Whether the client's player sits where the server has them. */
+  async seat (ctx, mounts, what) {
+    // A player's feet are that far below what they sit on (`Player.getMyRidingOffset` in 1.20.1, and `EntityTypes.PLAYER` since 1.20.2).
+    const below = ctx.protocol < 764 ? 0.35 : 0.6
+    const [x, y, z] = await entityData(ctx.server, ctx.username, 'Pos')
+    let off = null
+    const near = () => { const p = mounts.position(mounts.riding); off = p && [p.x - x, p.y - below - y, p.z - z].map(round); return off?.every(n => Math.abs(n) < 0.15) }
+    if (!await ctx.until(near, 1500)) ctx.problem(`${what}: its rider sits ${off?.join(', ')} blocks from where the server has them`)
   },
 
   async ask (ctx, mounts, { id, what, row, where }) {

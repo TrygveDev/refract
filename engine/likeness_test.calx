@@ -723,12 +723,11 @@ fn a_harness_fits_and_its_goggles_come_down_for_a_rider() {
     // The mob is half as large, seen from two blocks up, and the harness as large as it is.
     for i in 0usize..3 { assert(is_near(worn[i][1], 2.0 + (bare[i][1] - 2.0) / 2.0), "{bare[i]} {worn[i]}") }
     assert(is_near(worn[3][1], 0.0) and is_near(worn[4][1], 3.75) and is_near(worn[4][3], -0.38268343), "{worn}")
-    // They are over its eyes while somebody rides, and back up after that. Who sits behind the one who steers sees it too.
-    for (rides, up, turn) in [(true, 2.5f32, 0.0f32), (false, 3.75, -0.38268343)] {
-        let now = where(c.gets("set_passengers", ridden_by(5, if rides { [8, 9] } else { [] })))
-        assert(now.len() == 5usize and is_near(now[4][1], up) and is_near(now[4][3], turn), "{rides} {now}")
+    // They are over its eyes while somebody rides, and back up after that. The player (9) sees it too, also while they steer it.
+    for (first, up, turn) in [(8, 2.5f32, 0.0f32), (0, 3.75, -0.38268343), (9, 2.5, 0.0)] {
+        let now = where(c.gets("set_passengers", ridden_by(5, if first == 0 { [] } else { [first, 17 - first] })))
+        assert(now.len() == 5usize and is_near(now[4][1], up) and is_near(now[4][3], turn), "{first} {now}")
     }
-    assert(count(c.gets("set_passengers", ridden_by(5, [9, 8])), "entity_destroy") == 1usize)
 }
 
 // How high the displays of a cube are told to be: its packets have that behind the ID and two numbers.
