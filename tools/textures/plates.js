@@ -3,7 +3,7 @@
 //
 // **What is worn on the head** is all that 1.8 lets a pack change of an armor stand: a model says for itself how large it is there and where (`display.head`).
 // The game has no spare item with a look of its own, so an item it has carries a picture on the side: its model has the picture as well, a hair inside its
-// own faces, where nobody sees it, and on a head all of it is pressed as flat as paper. Whatever is drawn last is on top then: the picture. So the item looks as ever in
+// own faces, where nobody sees it, and on a head all of it is pressed as flat as paper. Whatever is drawn last is on top then: the picture (`COPIES`). So the item looks as ever in
 // the hand, in a window, on the ground and in a frame, but on no head. `HATS` has what is worn in its place there.
 //
 // **Light.** 1.8 lights what is worn by which way its faces look, and evens that out only along the way it was pressed. A cube has a face for each way. What is
@@ -69,20 +69,33 @@ const listed = hats => Object.entries(hats).flatMap(([hat, names]) => names.spli
 export const CUBES = listed(HATS)
 export const LOWS = listed(LOW_HATS)
 
-// The shape of each item in 1.8, by the model of 26.4 that has it: where the picture lies in it, `[side, left, low, how wide, how deep]`.
-const SHAPES = { cube: ['north', 0, 0, 16, 16], enchanting_table: ['north', 2, 0, 12, 16], end_portal_frame: ['north', 2, 0, 12, 16], stairs: ['down', 0, 0, 16, 8], slab: ['down', 0, 0, 16, 8], carpet: ['down', 0, 0, 16, 1] }
+// The shape of each item in 1.8, by the model of 26.4 that has it: on which side the picture is and how high it is there, as all of the item has to be covered by it on a head, or else one sees the
+// rest beside it. `behind` has the sides that look the other way, each as [how far from the picture, left, right]: on a head they are as near as it.
+const SHAPES = {
+  cube: { side: 'north', high: 16, behind: [[16, 0, 16]] },
+  enchanting_table: { side: 'north', high: 12, behind: [[16, 0, 16]] },
+  end_portal_frame: { side: 'north', high: 13, behind: [[16, 0, 16]] },
+  stairs: { side: 'down', high: 16, behind: [[8, 0, 16], [16, 8, 16]] },
+  slab: { side: 'down', high: 16, behind: [[8, 0, 16]] },
+  carpet: { side: 'down', high: 16, behind: [[1, 0, 16]] }
+}
 const shapeOf = name => SHAPES[name] ? name : /_(stairs|slab|carpet)$/.exec(name)?.[1] ?? 'cube'
 
-// How often the picture lies in the model on its front, each a little smaller than the one before, by so much of a sixteenth of a block on each side in turn. Pressed flat, all of the item lies at
-// one depth but for a hair, which the game rounds otherwise for faces of other corners. The last that is drawn wins where they are the same, and of so many one always does
-// (seen in Mojang's 1.8.9, docs/dev/LEGACY_TEXTURES.md).
-const COPIES = 8
+// **Which of them one sees.** Pressed flat, all of the item lies at one depth but for a hair, and what is drawn last is seen where nothing is nearer. But a game works a depth out from the corners of
+// what it draws, so two sides in one place differ by a step or two if their corners do, and 1.8 draws the back of what is worn as well (`RendererLivingEntity` turns culling off, 1.8.9 jar).
+// So each side of the item that looks to the front or the back has a picture with its very corners, which is never farther than that side. The picture for a back is lit as one, which
+// is the same for a wall, but not for a floor. So that it is seldom seen there, the front has the picture `COPIES` times more, each a little smaller than the one before, by so much of a sixteenth of a
+// block on each side in turn: one of so many is nearly always nearest. How often something else than the picture was seen, worked out for floors and walls 2 to 16 blocks away: 1 to 2 % of it with
+// the smaller ones alone, as it was in Mojang's 1.8.9 too, and less than 0.1 % like this (docs/dev/LEGACY_TEXTURES.md).
+const COPIES = 16
 const LESS = 0.05
 const SHRINKS = [[1, 0.3, 0.6, 0.1], [0.1, 1, 0.3, 0.6], [0.6, 0.1, 1, 0.3], [0.3, 0.6, 0.1, 1]]
-// How far inside the item's own faces, in sixteenths of a block, so that they are what one sees of it in a frame or on the ground, and how thick a block's depth is on a head,
-// in blocks: together they are how far apart the picture and the item's own face lie there.
-const INSET = 0.06
-const THICK = 5e-6
+// How far inside the item's own faces, in sixteenths of a block, so that they are what one sees of it in a hand, in a frame or on the ground, up to some twenty blocks away: that of the pictures with the
+// corners of a side, and that of the smaller ones, which one would sooner see through it. And how thick a block's depth is on a head, in blocks. Thinner, a floor shows more of the picture for the back, and
+// thicker, more of the item's own front.
+const INSET = 0.05
+const DEEPER = 0.06
+const THICK = 7e-6
 // How much larger the picture is than the side of its block, on each edge, in blocks: 1.8 has a stand only at every 32nd of a block.
 const GROW = 0.0012
 
@@ -124,12 +137,12 @@ export function worn (point, { yaw = 180, pose = [0, 0, 0], sneaks = false }, { 
 
 /** What a model of `shape` says for a head, so that its picture is where `MIDDLE` has it, or `over`, upside down there. */
 export function headOf (shape, over = false) {
-  const [side, left, low, wide] = SHAPES[shape]
-  const grown = (1 + 2 * GROW) / (HEAD * SMALL) * 16 / wide
+  const { side, high } = SHAPES[shape]
+  const grown = (1 + 2 * GROW) / (HEAD * SMALL)
   const flat = Number((THICK / (HEAD * SMALL)).toPrecision(4))
   const down = side === 'down'
-  const head = { rotation: down ? [90, 0, 0] : [0, 0, over ? 180 : 0], translation: [0, 0, 0], scale: (down ? [grown, flat, grown] : [grown, grown, flat]).map(n => n === flat ? n : round(n)) }
-  const middle = down ? [left + wide / 2, INSET, low + wide / 2] : [left + wide / 2, low + wide / 2, INSET]
+  const head = { rotation: down ? [90, 0, 0] : [0, 0, over ? 180 : 0], translation: [0, 0, 0], scale: down ? [round(grown), flat, round(grown)] : [round(grown), round(grown * 16 / high), flat] }
+  const middle = down ? [8, INSET, 8] : [8, high / 2, INSET]
   const at = worn(middle, {}, head)
   // The translation is taken before what the stand does to it, which is a mirror and a size.
   const by = [0, 1, 2].map(i => { const t = [0, 0, 0]; t[i] = 1; const to = worn(middle, {}, { ...head, translation: t }); return to.map((n, j) => n - at[j]) })
@@ -138,19 +151,23 @@ export function headOf (shape, over = false) {
   return head
 }
 
-/** The picture in a model of `shape`: once on its back, for who looks at the plate from behind, and on its front as often as `COPIES` says. */
+/** The picture in a model of `shape`: for each side that looks the other way, then smaller and smaller on its front, and last as large as that. */
 export function quadsOf (shape) {
-  const [side, left, low, wide, deep] = SHAPES[shape]
-  const k = wide / 16
+  const { side, high, behind } = SHAPES[shape]
+  // How much of the picture is left out to the left, below, to the right and above, in sixteenths of it.
   const one = (side, [a, b, c, d], at) => {
-    const [x0, y0, x1, y1] = [left + a * k, low + b * k, left + (16 - c) * k, low + (16 - d) * k].map(round)
+    const [x0, y0, x1, y1] = [a, b * high / 16, 16 - c, (16 - d) * high / 16].map(round)
     const lies = side === 'down' || side === 'up'
     // What of the picture is there. Lying it is seen from below by who looks north, with its upper edge ahead.
     const uv = side === 'north' ? [c, d, 16 - a, 16 - b] : side === 'south' ? [16 - a, d, c, 16 - b] : side === 'down' ? [16 - a, 16 - d, c, b] : [16 - a, b, c, 16 - d]
     return { from: lies ? [x0, at, y0] : [x0, y0, at], to: lies ? [x1, at, y1] : [x1, y1, at], faces: { [side]: { uv: uv.map(round), texture: '#new' } } }
   }
   const back = { north: 'south', down: 'up' }[side]
-  return [one(back, [0, 0, 0, 0], round(deep - INSET)), ...Array.from({ length: COPIES }, (_, n) => one(side, SHRINKS[n % 4].map(m => m * n * LESS), INSET))]
+  return [
+    ...behind.map(([deep, left, right]) => one(back, [left, 0, 16 - right, 0], round(deep - INSET))),
+    ...Array.from({ length: COPIES }, (_, n) => one(side, SHRINKS[n % 4].map(m => m * (n + 1) * LESS), DEEPER)),
+    one(side, [0, 0, 0, 0], INSET)
+  ]
 }
 
 const axisOf = side => [1, 2, 0][side >> 1]
@@ -311,7 +328,7 @@ export function dressPlates (files, left) {
       display: { ...own.display, head: headOf(shape, picture !== real) }
     }))
     numbers.set(picture, i)
-    if (low !== (SHAPES[shape][0] === 'down')) throw new Error(`${name} can't carry a picture there`)
+    if (low !== (SHAPES[shape].side === 'down')) throw new Error(`${name} can't carry a picture there`)
   }
   const patterns = new Map()
   const blocks = []
@@ -337,6 +354,19 @@ export function dressPlates (files, left) {
   }
 }
 
+/** The sides of the item itself in `elements` that would be seen on a head: those along the plate that have no picture with their corners, and any that reach out beside it. */
+export function uncovered (elements) {
+  const pictures = elements.filter(e => Object.values(e.faces).some(f => f.texture === '#new'))
+  const [front] = Object.keys(pictures.at(-1).faces)
+  const flat = front === 'north' ? [0, 1] : [0, 2]
+  const corners = e => flat.map(i => [e.from[i], e.to[i]].join()).join()
+  const all = flat.map(i => [pictures.at(-1).from[i], pictures.at(-1).to[i]])
+  return elements.filter(e => !pictures.includes(e)).flatMap(e => [
+    ...Object.keys(e.faces).filter(side => axisOf(SIDES.indexOf(side)) === axisOf(SIDES.indexOf(front)) && !pictures.some(p => p.faces[side] && corners(p) === corners(e))),
+    ...flat.filter((i, n) => e.from[i] < all[n][0] || e.to[i] > all[n][1]).map(i => 'xyz'[i])
+  ])
+}
+
 /**
  * What is wrong with the plates of a finished pack: each must be where its side of the block is, with the picture the newest game has there, and each item that carries one must look as it does without, but on a
  * head. `files` has the pack's and the client's.
@@ -358,10 +388,10 @@ export function loose (files, client, newest, { all, items, patterns, blocks, ca
     const key = [i, side, turn, as].join()
     if (!known.has(key)) {
       const quads = shapes[i].filter(e => Object.values(e.faces).some(f => f.texture === '#new'))
-      known.set(key, quads.length === COPIES + 1 && quads.every(quad => {
+      known.set(key, quads.length === quadsOf(shapeOf(carries[i].name)).length && quads.every(quad => {
         const [along, off] = amiss(quad, models[i].display.head, side, turn, as)
         return along < 0.0025 && off > 0.0001 && off < 0.02
-      }))
+      }) && uncovered(shapes[i]).length === 0)
     }
     return known.get(key)
   }

@@ -2,13 +2,13 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import fs from 'node:fs'
-import { CUBES, LOWS, amiss, choose, fileOf, headOf, quadsOf, standFor } from './plates.js'
+import { CUBES, LOWS, amiss, choose, fileOf, headOf, quadsOf, standFor, uncovered } from './plates.js'
 
 const turns = side => side < 2 ? [0, 1, 2, 3] : [0, 1]
 
 test('a picture lies on its side of the block, a hair outside it', () => {
   for (const shape of ['cube', 'enchanting_table', 'end_portal_frame', 'stairs', 'slab', 'carpet']) {
-    const [, front, ...smaller] = quadsOf(shape)
+    const [front, ...smaller] = quadsOf(shape).reverse()
     // What lies low in its item is for floors and ceilings.
     const low = ['stairs', 'slab', 'carpet'].includes(shape)
     for (const side of low ? [0, 1] : [0, 1, 2, 3, 4, 5]) {
@@ -22,6 +22,19 @@ test('a picture lies on its side of the block, a hair outside it', () => {
       }
     }
   }
+})
+
+test('all of an item is covered on a head, its back as well', () => {
+  const box = (from, to, sides) => ({ from, to, faces: Object.fromEntries(sides.split(' ').map(side => [side, { texture: '#own' }])) })
+  const all = 'down up north south west east'
+  const items = {
+    cube: [box([0, 0, 0], [16, 16, 16], all)], enchanting_table: [box([0, 0, 0], [16, 12, 16], all)], end_portal_frame: [box([0, 0, 0], [16, 13, 16], all)],
+    slab: [box([0, 0, 0], [16, 8, 16], all)], carpet: [box([0, 0, 0], [16, 1, 16], all)], stairs: [box([0, 0, 0], [16, 8, 16], all), box([8, 8, 0], [16, 16, 16], 'up north south west east')]
+  }
+  for (const [shape, own] of Object.entries(items)) assert.deepEqual(uncovered([...own, ...quadsOf(shape)]), [], shape)
+  // A lower item under a picture as wide as it is high would reach out on both sides, and nothing hides a back without a picture of its own.
+  assert.deepEqual(uncovered([box([-1, 0, 0], [16, 16, 16], all), ...quadsOf('cube')]), ['north', 'south', 'x'])
+  assert.deepEqual(uncovered([...items.cube, ...quadsOf('cube').slice(1)]), ['south'])
 })
 
 // Beyond these it takes the limit instead (`ItemTransformVec3f.Deserializer`, 1.8.9 jar).
