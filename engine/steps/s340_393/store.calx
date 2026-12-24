@@ -3,6 +3,7 @@
 module steps.s340_393.store
 
 import mappings.lookup.{IdMap, Registry, load}
+import steps.s340_393.bubbles.{Lift}
 import steps.s340_393.chests.{Chests}
 import steps.s340_393.counted.{Counted}
 import steps.s340_393.recipes.{Recipes}
@@ -32,6 +33,9 @@ pub struct Store {
     pub counted: Counted
     /// The chests the client has, and which of them it is shown as trapped ones or the other way round.
     pub chests: Chests = Chests {}
+    /// The client's own player, the columns of bubbles it has, and how they carry the player.
+    pub player: i32 = -1
+    pub lift: Lift = Lift {}
     /// The fish it has, from 1.9 on.
     pub fish: Fish
 }
