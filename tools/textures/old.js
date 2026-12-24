@@ -103,7 +103,7 @@ function posted (id) {
   if (!posts.has(id)) {
     const [name, props] = stateOf(id)
     const sides = ['north', 'east', 'south', 'west'].map(side => props[side])
-    const bare = props.up === 'false' && (sides.includes('tall') || !sides.includes('none'))
+    const bare = /_wall$/.test(name) && props.up === 'false' && (sides.includes('tall') || !sides.includes('none'))
     posts.set(id, bare ? statesOf(name, { ...props, up: 'true' })[0][0] : id)
   }
   return posts.get(id)

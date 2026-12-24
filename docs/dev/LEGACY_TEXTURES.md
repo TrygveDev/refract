@@ -219,9 +219,13 @@ stand-in's place as long as the coat is there, and the stand-in again when the c
 
 - **One the pack draws nothing for.** One line, or state, of each kind is kept from the looks for that (`EMPTY`): a sapling about to grow, a plate with a signal, a low slab, a high slab, farmland and a chorus flower. The
   real block goes as its twin. As a carrier such a sapling shows one block, and under coats it does so for more than sixty. Up to 1.12.2 their model has a box without size:
-  a game that finds no box in a model shows a cube of pink and black for it (`ModelBakery`, *seen* in 1.9.4 and 1.12.2, run 51580637133).
+  a game that finds no box in a model shows a cube of pink and black for it (`ModelBakery`, *seen* in 1.9.4 and 1.12.2, run 51580637133). And 1.13 to 1.13.2 don't draw what a low slab or
+  farmland covers of the block beside it, whatever the pack makes of them, so one would look through the world there. They lie only under what covers that by itself. The low slab has a floor as
+  dark as coal for the strip a campfire leaves open (*seen* as sky in 1.13.2 before it had, run 51583287864).
 - **One of the client's own that the coat hides**, if no empty one fits: a block may have it as well as any stand-in.
 - **Water**, where that is the stand-in already: seagrass and kelp stand in it, as in their own game.
+
+The other way round, a spore blossom gets a line of its own up to 1.12.2 before any other block (`FIRST` in `wanted.js`). The light on a stand comes from above, and one sees its petals from below.
 
 It is taken only if it is no worse than the stand-in in what a player bumps into, aims at, clicks, climbs, swims in and sees by. One that breaks at a touch lies under nothing that takes a hand longer than 0.75 s
 (`QUICK`), because the server then digs on by itself, as it does for such a stand-in (`engine/dig_speed.calx`). How fast a block is dug and what a middle click takes go by what lies there.
