@@ -5,8 +5,9 @@ import gen.packets.{packet_names}
 import state.{Bound, Dir, State}
 import step.{Ctx, Handler, Step, Table, expect_complete}
 import steps.s404_477.entities.{Difficulty, Effect, EntityMetadata, EntityStatus, LevelParticles, Login, RemoveEntities, Respawn, SpawnEntity, SpawnLiving, SpawnPlayer}
+import steps.s404_477.in_use.{Chosen, Dig, Told}
 import steps.s404_477.items.{BookData, OpenBook, Unlock, Advancements, Cooldown, CreativeSlot, DeclareRecipes, EditBook, Equipment, SetSlot, TradeList, WindowClick, WindowItems}
-import steps.s404_477.store.{Store, new_store}
+import steps.s404_477.store.{Store, new_store, serve}
 import steps.s404_477.world.{AfterId, AtPosition, BlockAction, BlockChange, LevelEvent, MapData, MultiBlockChange, Painting, Place, TileEntity}
 import steps.s404_477.chunk.{Chunk, Unload, UpdateLight}
 import steps.s404_477.commands.{Commands}
@@ -74,7 +75,9 @@ pub fn step() -> Step {
     t.rewrite<AfterId>(down, play, cb, "block_break_animation")
     t.rewrite<AtPosition>(down, play, cb, "open_sign_entity")
     t.rewrite<AtPosition>(down, play, cb, "spawn_position")
-    t.rewrite<AfterId>(down, play, sb, "block_dig")
+    t.rewrite<Dig>(down, play, sb, "block_dig")
+    t.custom<Told>(down, play, cb, "held_item_slot")
+    t.custom<Chosen>(down, play, sb, "held_item_slot")
     t.rewrite<AfterId>(down, play, sb, "query_block_nbt")
     t.rewrite<AtPosition>(down, play, sb, "update_command_block")
     t.rewrite<AtPosition>(down, play, sb, "update_structure_block")
@@ -89,7 +92,7 @@ pub fn step() -> Step {
     t.rewrite<WindowClick>(down, play, sb, "window_click")
     t.rewrite<CreativeSlot>(down, play, sb, "set_creative_slot")
     t.rewrite<EditBook>(down, play, sb, "edit_book")
-    return t.build(new_store)
+    return t.build_serving(new_store, serve)
 }
 
 /// Positional sound events.

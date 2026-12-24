@@ -3,6 +3,7 @@
 module steps.s047_107.store
 
 import mappings.lookup.{IdMap, Registry, load}
+import steps.s047_107.in_use.{InUse}
 import steps.s047_107.off_hand.{Pockets}
 import steps.s047_107.teleports.{Teleports}
 import steps.s047_107.thin.{ThinBlocks}
@@ -25,6 +26,16 @@ pub struct Boss {
     pub health: f32
 }
 
+/// A food bar with nothing missing.
+pub const FULL: i32 = 20
+
+/// What decides whether the client's game lets the player eat (`EntityPlayer.canEat`, 1.8.9 jar). Not with a full food bar, but for a golden
+/// apple, and nothing at all for a player that nothing hurts, as in creative mode.
+pub struct Mouth {
+    pub food: i32 = FULL
+    pub unharmed: bool = false
+}
+
 /// The registry tables and state needed across packets.
 pub struct Store {
     pub blocks: IdMap
@@ -44,6 +55,9 @@ pub struct Store {
     pub swing: bool = false
     /// Client ticks since it used an item its game doesn't hold, or -1 (see `gameplay.let_go`).
     pub loose: i32 = -1
+    pub mouth: Mouth = Mouth {}
+    /// What it uses that its game does hold.
+    pub in_use: InUse
     pub bosses: LinkedMap<String, Boss>
     /// The boss bar that is shown, the one that changed last.
     pub boss: String
@@ -65,6 +79,7 @@ pub fn create() -> Store {
         entities: Map<i32, Entity>(),
         riders: Map<i32, i32>(),
         pockets: Pockets {},
+        in_use: InUse {},
         bosses: LinkedMap<String, Boss>(),
         boss: String(""),
         teleports: Teleports.new(),

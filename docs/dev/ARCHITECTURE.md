@@ -95,6 +95,7 @@ engine/                 Calx package `refract`. The translation engine. No I/O, 
   whole.calx            What an older game can't keep of a stack, given back when a creative player hands it back.
   dig_speed.calx        The server's digging speed for blocks a client only has a stand-in for.
   spyglass.calx         The narrow view through a spyglass, for a client that has none.
+  riptide.calx          The push of a trident with Riptide, for a client that has no tridents.
   world_events.calx     The sound, the smoke and the sparks of what happens in the world and an older game has no word for, and what a block sounds like that breaks (gen/breaks.calx).
   explosions.calx       The sound, the cloud and the smoke of an explosion, for a game that shows them all alike.
   unheard.calx          The thunder, the gear that breaks and, on 1.8, what is picked up, which today's server leaves to the game and an older game to the server.
@@ -400,6 +401,11 @@ player is: the attribute `movement_speed` over the walking speed in `player_abil
 player uses the spyglass in their hand, `engine/spyglass.calx` sends a walking speed below zero, and the view gets as narrow as it can, a tenth, which is
 just what a spyglass does in the newer games. When it is let go the client gets the server's own again.
 
+Up to 1.13.2 the game goes on using only the very stack it began with, and takes each slot the server sends for another one: it stops without a word, and begins anew while the button
+is down. The server changes a stack in use and goes on: a crossbow is loaded with the button down, a bundle gets emptier. So the two counted from different moments. From 1.9 to 1.13.2
+the client hears behind such a slot that it uses nothing, and then that it does, which its game follows (`steps/s404_477/hands.calx`). 1.8 doesn't, so the slot waits until the button is let
+go (`steps/s047_107/in_use.calx`). A crossbow is a bow there, which takes an arrow for its shot as it is let go. `engine/steady.calx` has what each slot shows, and sends that one again.
+
 The hearts over an animal that is fed are the game's too. The server only sends a number, and the game draws them if that kind of mob can have any. A squid
 has none, and up to 1.21.10 a nautilus is one. So `engine/moods.calx` follows the few mobs whose stand-in has none, and sends an ordinary
 cloud of the same particles behind such a number.
@@ -407,7 +413,7 @@ cloud of the same particles behind such a number.
 A handler that fails drops its packet and reports it. Nothing a client or a server sends makes
 the engine panic or loop: handlers that keep answering each other are cut off, and a packet from
 the client that holds more than `pipeline.CLIENT_WORK` is dropped like one that fails. The host
-decides whether to disconnect. The plugin logs the first error per connection.
+decides whether to disconnect. The plugin logs [each kind of lost packet once](DEBUG.md#what-is-logged) in a server run.
 
 ### Registry mappings
 
@@ -486,11 +492,10 @@ can't read, but not a field it needs.
 
 Calcite accepts the TCP connection. Refract intercepts the handshake, leaves the native
 protocol alone, and claims a known older protocol with `TRANSLATE_FLAG_CONNECTION_HEAP`.
-Three bytes pass the announced protocol, and whether Refract does the login, from the handshake to the first frame. That frame
+Two bytes pass the announced protocol from the handshake to the first frame. That frame
 clears the byte buffer. The SDK then retains an ordinary Calx session in the connection heap.
 
-The claim also says that the connection can be taken up again (`TRANSLATE_FLAG_RESUME`, plugin API 1.20;
-an older Calcite refuses the flag, and Refract then claims without it). After a hot restart Calcite shows the
+The claim also says that the connection can be taken up again (`TRANSLATE_FLAG_RESUME`, plugin API 1.21). After a hot restart Calcite shows the
 new process's Refract the same handshake, and the first frame is then one of play: the chain starts there with
 nothing known of the client. Calcite has the client configured again next, which starts its game over, so
 nothing of the old chain is missed.

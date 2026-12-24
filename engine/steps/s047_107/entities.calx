@@ -4,6 +4,7 @@ module steps.s047_107.entities
 import state.{Bound, Dir, State}
 import session.{Seen}
 import step.{Ctx, Handler, Quick, Table}
+import steps.s047_107.inventory.{let_go, uses}
 import steps.s047_107.metadata.{convert}
 import steps.s047_107.store.{Entity, Store, packed}
 import wire.{Reader, Writer, degrees_to_angle, from_hex, to_hex}
@@ -170,11 +171,29 @@ impl Handler<Store> for Metadata {
     fn run(ctx: mut Ctx<Store>) ! Error {
         let id = try ctx.r.varint()
         var entity = ctx.store.entities.get(id) ?? Entity { kind: -100 }
-        ctx.w.varint(id)
-        try convert(ctx.store, mut entity, mut ctx.r, mut ctx.w)
+        var body = Writer.new()
+        body.varint(id)
+        try convert(ctx.store, mut entity, mut ctx.r, mut body)
+        let used = id == ctx.store.player and uses(ctx.store)
         if ctx.store.entities.get(id) != none {
             ctx.store.entities.insert(id, entity)
         }
+        ctx.forward("entity_metadata", body)
+        if used and not uses(ctx.store) { let_go(mut ctx) }
+    }
+}
+
+/// `entity_status`: the player is through with what they ate or drank. The game takes one off the stack by itself and stops.
+const FINISHED: i8 = 9
+
+struct Status {}
+
+impl Handler<Store> for Status {
+    fn run(ctx: mut Ctx<Store>) ! Error {
+        let id = try ctx.r.i32()
+        let event = try ctx.r.i8()
+        ctx.pass()
+        if id == ctx.store.player and event == FINISHED { let_go(mut ctx) }
     }
 }
 
@@ -449,7 +468,8 @@ pub fn register(t: mut Table<Store>) {
     t.rewrite<Painting>(Dir.Down, State.Play, Bound.Clientbound, "spawn_entity_painting")
     t.rewrite<Orb>(Dir.Down, State.Play, Bound.Clientbound, "spawn_entity_experience_orb")
     t.rewrite<Weather>(Dir.Down, State.Play, Bound.Clientbound, "spawn_entity_weather")
-    t.rewrite<Metadata>(Dir.Down, State.Play, Bound.Clientbound, "entity_metadata")
+    t.custom<Metadata>(Dir.Down, State.Play, Bound.Clientbound, "entity_metadata")
+    t.custom<Status>(Dir.Down, State.Play, Bound.Clientbound, "entity_status")
     t.custom<Destroy>(Dir.Down, State.Play, Bound.Clientbound, "entity_destroy")
     t.custom<Teleport>(Dir.Down, State.Play, Bound.Clientbound, "entity_teleport")
     t.custom<Move>(Dir.Down, State.Play, Bound.Clientbound, "rel_entity_move")

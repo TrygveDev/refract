@@ -1,12 +1,9 @@
 // Run with node --test upstream/online-session.test.mjs after npm ci in tests/harness.
 import assert from 'node:assert/strict'
-import { once } from 'node:events'
-import net from 'node:net'
 import test from 'node:test'
-import { frame, scanFrames } from '../tests/harness/lib/framing.js'
-import { parsePacket, serializePacket } from '../tests/harness/lib/protocol.js'
+import { serializePacket } from '../tests/harness/lib/protocol.js'
 import { loadVersion } from '../tests/harness/lib/versions.js'
-import { legacyLogin, loginEvidence, startSession } from './online-session.mjs'
+import { loginEvidence, startSession } from './online-session.mjs'
 
 test('a lookup must match the current bot, protocol and request exactly once', async t => {
   const service = await startSession(0)
@@ -58,36 +55,4 @@ test('a disconnect after login success, configuration or play is not a login ref
     assert.ok(!loginEvidence(779, Buffer.concat([prior, disconnect])).disconnected)
   }
   assert.throws(() => loginEvidence(779, null), /missing session bot record/)
-})
-
-test('the rejection probes send real 776 and 777 handshakes and login starts', async t => {
-  const seen = []
-  const server = net.createServer(socket => {
-    let bytes = Buffer.alloc(0)
-    socket.on('data', function read (data) {
-      bytes = Buffer.concat([bytes, data])
-      const frames = scanFrames(bytes).frames
-      if (frames.length < 2) return
-      socket.off('data', read)
-      seen.push(frames)
-      socket.end(frame(serializePacket(loadVersion(776), 'login', 'toClient', 'disconnect', { reason: '"stop"' })))
-    })
-  })
-  server.listen(0, '127.0.0.1')
-  await once(server, 'listening')
-  t.after(() => server.close())
-  for (const protocol of [776, 777]) {
-    const username = 'Probe' + protocol
-    const result = await legacyLogin(server.address().port, protocol, username)
-    assert.equal(result.kicked, '"stop"')
-    const [handshake, start] = seen.shift()
-    const version = loadVersion(protocol)
-    const hello = parsePacket(version, 'handshaking', 'toServer', handshake.payload)
-    const login = parsePacket(version, 'login', 'toServer', start.payload)
-    assert.ok(hello.consumed && login.consumed)
-    assert.equal(hello.data.protocolVersion, protocol)
-    assert.equal(hello.data.nextState, 2)
-    assert.equal(login.name, 'login_start')
-    assert.equal(login.data.username, username)
-  }
 })

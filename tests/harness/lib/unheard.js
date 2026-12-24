@@ -44,6 +44,23 @@ const PLAYED = {
   SADDLED: ['sound', 'entity.pig.saddle'], THORNS: ['sound', 'enchant.thorns.hit'], WAXED: ['sound', 'item.honeycomb.wax_on'], BURP: ['sound', 'entity.player.burp'], FLINT_AND_STEEL: ['item', 'flint_and_steel'], SHEARS: ['item', 'shears'],
   SADDLE: ['item', 'saddle'], ELYTRA: ['item', 'elytra'], TURTLE_HELMET: ['item', 'turtle_helmet'], FIRST_PIECE: ['item', 'leather_helmet'], LAST_PIECE: ['item', 'netherite_boots']
 }
+/** What `steady.calx` calls what by its number. */
+const STEADY = { CROSSBOW: ['item', 'crossbow'] }
+const ARROWS = ['arrow', 'spectral_arrow', 'tipped_arrow']
+
+/** The numbers in `steady.calx` that the newest game has something else for: a list of texts. */
+export function shot (text = fs.readFileSync(path.join(repoRoot(), 'engine', 'steady.calx'), 'utf8')) {
+  const items = load('item').get(NEWEST).list
+  const named = /ARROWS: \[i32; 3\] = \[([^\]]*)\]/.exec(text)[1].match(/\d+/g).map(n => items[Number(n)])
+  return [...numbers(text, STEADY), ...named.join() === ARROWS.join() ? [] : [`ARROWS are ${named.join(', ')}`]]
+}
+
+/** The number in `riptide.calx` that the newest game has something else for, and the levels whose sounds aren't right behind it: a list of texts. */
+export function thrown (text = fs.readFileSync(path.join(repoRoot(), 'engine', 'riptide.calx'), 'utf8')) {
+  const first = Number(/const RIPTIDE_1: i32 = (\d+)/.exec(text)[1])
+  return [1, 2, 3].flatMap(level => { const is = soundsOf(NEWEST)[first + level - 1]; return is === `item.trident.riptide_${level}` ? [] : [`${first + level - 1} is ${is}, not the sound of Riptide ${level}`] })
+}
+
 const PIECES = ['helmet', 'chestplate', 'leggings', 'boots']
 
 /** The numbers in `played.calx` that the newest game has something else for, and what it has wrong of what can be worn and eaten: a list of texts. */
@@ -80,7 +97,7 @@ export function turned (text = fs.readFileSync(path.join(repoRoot(), 'engine', '
 
 /** What is wrong for every client: a list of texts. */
 export const unheardFaults = async (xlate, protocols = PROTOCOLS.slice(0, -1)) =>
-  [...numbers(), ...shared(), ...turned(), ...[...(await eachClient(import.meta.url, 'clientUnheard', xlate, protocols)).values()].flat()]
+  [...numbers(), ...shared(), ...shot(), ...thrown(), ...turned(), ...[...(await eachClient(import.meta.url, 'clientUnheard', xlate, protocols)).values()].flat()]
 
 export async function clientUnheard (xlate, protocol) {
   const ids = packetTable(loadVersion(NEWEST), 'play', 'toClient').byName
