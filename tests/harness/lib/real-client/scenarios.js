@@ -1,6 +1,7 @@
 // What a real client is made to do. Each scenario gets the player from player.js.
 
 import { showEntities } from './entities.js'
+import { startFilm } from './film.js'
 import { clickAll } from './clicks.js'
 import { showGallery } from './gallery.js'
 import { hears, playSounds } from './heard.js'
@@ -270,6 +271,7 @@ async function play (t, steps) {
   const { display, client, server } = t
   // Where in the client's log the last thing was done that can make a sound.
   let from = 0
+  let film = null
   for (const [i, step] of steps.entries()) {
     const [kind] = Object.keys(step)
     if (!['wait', 'shot', 'hears'].includes(kind)) from = client.lines.length
@@ -305,11 +307,27 @@ async function play (t, steps) {
           for (let n = 1; n <= step.return && t.isOut(); n++) notes[`try ${n}`] = await t.returnAndSee()
           expect(!t.isOut(), 'the player never got in again')
           break
+        case 'film': {
+          const running = startFilm(display, t.shotsDir, step.film)
+          let seen = server.lines.length
+          const marks = step.marks && new RegExp(step.marks)
+          const watch = marks && setInterval(() => { for (; seen < server.lines.length; seen++) if (marks.test(server.lines[seen])) running.mark() }, 5)
+          film = { cut: async () => { clearInterval(watch); return running.cut() } }
+          break
+        }
+        case 'cut': {
+          expect(film, 'no film to cut')
+          Object.assign(notes, await film.cut())
+          film = null
+          for (const file of notes.files) t.filmed(file)
+          break
+        }
         case 'expect': expect(await t.test(step.expect.replaceAll('{player}', t.name)), 'the server says no'); break
         default: throw new Error(`unknown step ${kind}`)
       }
     }, { out: kind === 'return' })
   }
+  await film?.cut()
 }
 
 export const SCENARIOS = { join, survival, tour, restart }

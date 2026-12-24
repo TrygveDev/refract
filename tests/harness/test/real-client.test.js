@@ -11,6 +11,7 @@ import { SPOT, off, place, targets } from '../lib/real-client/clicks.js'
 import { toolsReady } from '../lib/real-client/display.js'
 import { meeting, shared } from '../lib/real-client/several.js'
 import { PICTURE, galleryOf, pictures, spot } from '../lib/real-client/gallery.js'
+import { startFilm } from '../lib/real-client/film.js'
 import { startGate } from '../lib/real-client/gate.js'
 import { asksWhatIsHeard, byMark, hears, judgeOf, playedIn } from '../lib/real-client/heard.js'
 import { errors, inScene, newTroubles, rawKeys, shape, troubles, withoutUnread, inWords, withoutLateItems, withoutSoundEngine } from '../lib/real-client/logs.js'
@@ -18,6 +19,7 @@ import { outcome, table } from '../lib/real-client/table.js'
 import { expected, itemsOf, ownPack } from '../lib/real-client/packs.js'
 import { aim, fromMiddle, makePlayer, slotPoint } from '../lib/real-client/player.js'
 import { stopwatch, timesInWords } from '../lib/real-client/times.js'
+import { pixels, readPng } from '../lib/real-client/picture.js'
 import { statesOf } from '../../../tools/textures/data.js'
 
 test('library rules are read as the launcher reads them', () => {
@@ -496,4 +498,30 @@ test('a visit says how long each stage and check took, and how much of it was wa
   assert.ok(report.checks[0].ms >= 25 && report.checks[1].ms >= 90)
   const checks = [{ name: 'waits', ms: 31, waitedMs: 30 }, { name: 'waits for something', ms: 104, waitedMs: 0 }]
   assert.equal(timesInWords({ stages, checks }), 'the server 1.5 s, the scenes 0.2 s. the longest checks: waits for something 0.1 s (0.0 s of it fixed waits), waits 0.0 s (0.0 s of it fixed waits). fixed waits in all checks: 0.0 s.')
+})
+
+test('a film has every picture once, and a sheet for the time around each mark', async () => {
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'film-'))
+  try {
+    // Xvfb's file for a screen of 256 by 128: 25 numbers, one colour in its table, blue first.
+    const [width, height] = [256, 128]
+    const head = Buffer.alloc(112)
+    for (const [n, v] of [[0, 100], [1, 7], [4, width], [5, height], [11, 32], [12, width * 4], [19, 1]]) head.writeUInt32BE(v, n * 4)
+    const draw = (blue, green, red) => fs.writeFileSync(path.join(dir, 'screen'), Buffer.concat([head, Buffer.from(Array(width * height).fill([blue, green, red, 0]).flat())]))
+    draw(1, 2, 3)
+    const film = startFilm({ framebuffer: path.join(dir, 'screen') }, dir, 'a test')
+    const drawn = async (...colour) => { draw(...colour); await new Promise(resolve => setTimeout(resolve, 400)) }
+    await drawn(1, 2, 3)
+    film.mark()
+    await drawn(200, 100, 50)
+    const { files, pictures, marks } = await film.cut()
+    assert.deepEqual(files, ['film-a-test-all.png', 'film-a-test-mark-1.png'])
+    // A file that is being written may be seen half done.
+    assert.ok(pictures >= 2 && pictures <= 6 && marks.length === 1, `${pictures} pictures`)
+    const last = readPng(fs.readFileSync(path.join(dir, files[0])))
+    assert.deepEqual([last.width, last.height], [6 * 68, 36])
+    // Red first, in the corner that has no number on it.
+    const colour = n => [...pixels(last, n * 68 + 63, 31, 1, 1)].map(c => c.charCodeAt(0))
+    assert.deepEqual([colour(0), colour(pictures - 1)], [[3, 2, 1], [50, 100, 200]])
+  } finally { fs.rmSync(dir, { recursive: true, force: true }) }
 })

@@ -162,6 +162,10 @@ export function makePlayer ({ client, server, display, shotsDir, report, log, qu
     /** The ones a person has to look at. */
     toSee: [],
 
+    shotsDir,
+    /** A sheet of a film (film.js), for a person to look at. */
+    filmed (file) { report.shots.push(file); t.toSee.push(file) },
+
     /** A picture of the client's screen, for a person to look at, or, without `look`, only for one who wonders what went wrong. */
     shot (label, { look = true } = {}) {
       const file = nextShot(label)
