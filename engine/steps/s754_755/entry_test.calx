@@ -36,6 +36,13 @@ fn translator() -> Translator {
     return t
 }
 
+// One whose operator set `whole_height = false`: a tall world is always its lowest 256 blocks.
+fn lowest() -> Translator {
+    var t = translator()
+    t.configure(Settings.read(String("whole_height = false")))
+    return t
+}
+
 fn id_of(protocol: i32, bound: Bound, name: str) -> i32 {
     for (i, n) in packet_names(protocol, State.Play, bound).enumerate() {
         if n == name {
@@ -440,7 +447,7 @@ fn a_chunk_without_blocks_gets_one_empty_section() {
 
 @test
 fn a_taller_world_shows_its_lowest_256_blocks_from_y_0() {
-    var t = translator()
+    var t = lowest()
     // A world from y -64, 384 high: 24 sections; 1.16.5's dimension has neither key and is 256
     // high.
     let (r, old_r) = respawn(-64, 384)
@@ -480,7 +487,7 @@ fn a_taller_world_shows_its_lowest_256_blocks_from_y_0() {
 
 @test
 fn every_y_moves_with_a_taller_world() {
-    var t = translator()
+    var t = lowest()
     let (r, _) = respawn(-64, 384)
     _ = down(mut t, "respawn", r)
     let at = Position { x: 1, y: -60, z: -2 }.pack_xzy()
@@ -556,7 +563,7 @@ fn every_y_moves_with_a_taller_world() {
 
 @test
 fn every_block_the_client_names_moves_back_down() {
-    var t = translator()
+    var t = lowest()
     let (r, _) = respawn(-64, 384)
     _ = down(mut t, "respawn", r)
     let at = Position { x: 1, y: -60, z: -2 }.pack_xzy()
@@ -594,7 +601,7 @@ fn every_block_the_client_names_moves_back_down() {
 // A translator whose operator set `true_heights`, after a respawn into a dimension of this shape.
 fn true_heights(min_y: i32, height: i32) -> Translator {
     var t = translator()
-    t.configure(Settings.read(String("true_heights = true")))
+    t.configure(Settings.read(String("whole_height = false\ntrue_heights = true")))
     let (r, old_r) = respawn(min_y, height)
     assert(down(mut t, "respawn", r) == ["{cb("respawn")}:{old_r}"])
     return t
@@ -843,7 +850,7 @@ fn light_array(b: u8) -> String {
 
 @test
 fn light_of_a_taller_world_keeps_its_lowest_18_sections() {
-    var t = translator()
+    var t = lowest()
     let (r, _) = respawn(-64, 384)
     _ = down(mut t, "respawn", r)
     // Bit j is the section j - 1 from the world's lowest in both: sky light for bits 0, 1, 17
@@ -896,10 +903,9 @@ fn a_rider_stays_in_the_saddle_when_the_server_turns_them() {
     assert(down(mut t, "position", "{turn}00") == [turned.copy()])
 }
 
-// A translator whose operator set `whole_height`, whose player is in the overworld at 1.5, 41, 1.5 and has answered.
+// A translator with the settings as they come, whose player is in the overworld at 1.5, 41, 1.5 and has answered.
 fn whole_height() -> Translator {
     var t = translator()
-    t.configure(Settings.read(String("whole_height = true")))
     let (r, old_r) = respawn(-64, 384)
     assert(down(mut t, "respawn", r) == ["{cb("respawn")}:{old_r}"])
     assert(down(mut t, "position", "{place(1.5, 41.0, 1.5)}{TURN}000100") == ["{cb("position")}:{place(1.5, 41.0, 1.5)}{TURN}0001"])

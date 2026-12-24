@@ -25,7 +25,7 @@
     { "command": "effect give {player} minecraft:levitation infinite 14 true" },
     { "record": "up past 208 with the land in sight", "marks": "(C>S play teleport_confirm 0x00 5B|S>C play window_items)", "late": 200 },
     { "wait": 3000 },
-    { "command": "effect give {player} minecraft:levitation infinite 255 true" },
+    { "command": "effect give {player} minecraft:levitation infinite 2 true" },
     { "wait": 5000 },
     { "cut": 1 },
     { "shot": "up in the air" },

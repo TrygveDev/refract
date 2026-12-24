@@ -28,10 +28,12 @@ const USAGE = `usage: node bin/evening.js --task <name> [options]
   --clients <a,b,..>  their versions, in turn. Default 1.8.9,1.12.2,1.16.5,1.20.1,1.21.1,1.21.8,26.4.1
   --minutes <n>       how long they play, default 8
   --stay <seconds>    how long a player stays before leaving for some seconds, default 240
-  --only <a,b,..>     only some of build, chest, fight, stroll, fly, land, nether
+  --only <a,b,..>     only some of build, chest, fight, stroll, fly, land, nether, and two that nobody does otherwise: shaft, from the
+                      village down to y 12, and sky, with an elytra down from y 300
   --town              not the usual evening: everybody takes the pack with the newer textures, and runs through a town of
                       newer blocks, teleports out and comes back
   --view <chunks>     the server's view distance, default 8
+  --settings <a,b,..> lines for Refract's configuration, such as whole_height=true
   --per-process <n>   players in one process, default 6
   --steady <MiB>      fail if the server has so much more for each player in the last quarter than in the second
   --rest <seconds>    how long the empty server is watched before and after, default 45
@@ -87,7 +89,7 @@ async function buildTown (server) {
 run(async () => {
   const { values } = cli(USAGE, {
     task: { type: 'string' }, slot: { type: 'string' }, players: { type: 'string', default: '10' }, first: { type: 'string', default: '0' }, clients: { type: 'string', default: '1.8.9,1.12.2,1.16.5,1.20.1,1.21.1,1.21.8,26.4.1' },
-    minutes: { type: 'string', default: '8' }, stay: { type: 'string', default: '240' }, only: { type: 'string' }, view: { type: 'string', default: '8' }, 'per-process': { type: 'string', default: '6' },
+    minutes: { type: 'string', default: '8' }, stay: { type: 'string', default: '240' }, only: { type: 'string' }, settings: { type: 'string', default: '' }, view: { type: 'string', default: '8' }, 'per-process': { type: 'string', default: '6' },
     rest: { type: 'string', default: '45' }, steady: { type: 'string' }, town: { type: 'boolean', default: false }, record: { type: 'boolean', default: false }, weigh: { type: 'boolean', default: false }, count: { type: 'string' }, crowd: { type: 'string', default: '0' }, perf: { type: 'string' }, xlate: { type: 'string' }, 'at-once': { type: 'boolean', default: false }, 'no-plugin': { type: 'boolean', default: false }, out: { type: 'string' }, plugin: { type: 'string' }, calcite: { type: 'string' }, 'log-dir': { type: 'string' }
   })
   const dir = values['log-dir'] || path.join(cacheRoot(), 'evening', String(Date.now()))
@@ -104,7 +106,7 @@ run(async () => {
   const lines = []
   const backend = await startCalcite({
     port: portsFor(taskFrom(values)).backend, calcite: values.calcite, plugin: values['no-plugin'] ? undefined : values.plugin || path.join(repoRoot(), 'build/plugin/refract.calcite'), copyLogTo: path.join(dir, 'backend.log'),
-    viewDistance: Number(values.view), pluginConfig: values['no-plugin'] ? undefined : values.town ? PACKS_ON : PACKS_OFF,
+    viewDistance: Number(values.view), pluginConfig: values['no-plugin'] ? undefined : (values.town ? PACKS_ON : PACKS_OFF) + values.settings.split(',').join('\n') + '\n',
     properties: { 'level-type': 'minecraft:normal', 'generator-settings': '{}', difficulty: 'normal', 'max-players': players + 1, 'allow-flight': false }
   })
   const report = { machine: `${os.cpus().length} x ${os.cpus()[0]?.model.trim()}`, players, protocols, minutes: Number(values.minutes), samples: [], profiles: [], marks: {}, people: [], stray: [], late: [] }
