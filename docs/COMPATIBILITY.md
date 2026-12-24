@@ -28,7 +28,7 @@ This page is about the newest code, on `main`. When the last release, 0.3.0, is 
 | 1.21 to 1.21.1 | 767 | ✅ | ✅ 1.21.1 | 🟩 98 % | 🟩 100 % | 🟩 90 % | 🟩 94 % | 🟩 96 % | 🟩 98 % | 🟩 91 % ▸ | The game doesn't show a spear being charged (1.9 to 1.21.1); a horse's copper or netherite armor looks like leather armor in the color of it (1.14 to 1.21.1); copper armor with a trim looks like leather armor dyed like copper with it, and like iron armor on the player themself (1.20 to 1.21.1) |
 | 1.20.5 to 1.20.6 | 766 | ✅ | ✅ 1.20.6 | 🟩 98 % | 🟩 100 % | 🟩 90 % | 🟩 94 % | 🟩 96 % | 🟩 98 % | 🟩 91 % ▸ | |
 | 1.20.3 to 1.20.4 | 765 | ✅ | ✅ 1.20.4 | 🟩 98 % | 🟩 100 % | 🟨 88 % | 🟩 94 % | 🟩 96 % | 🟩 97 % | 🟩 91 % ▸ | A restart that sends everyone on to another address (`restart-transfer-address`) tells them to join again instead; an item from a saved hotbar with an enchantment above level 255 has it at 255 (1.12 to 1.20.4); a few newer items stack higher or lower than they should; an armor trim newer than the game, such as Bolt, isn't on the armor (1.19.4 to 1.20.4); who blows a goat horn with a melody of the server's data pack hears one of the game's own (1.19 to 1.20.4) |
-| 1.20.2 | 764 | ✅ | ✅ 1.20.2 | 🟩 97 % | 🟩 100 % | 🟨 87 % | 🟩 93 % | 🟩 96 % | 🟩 97 % | 🟨 87 % ▸ | A crafter opens as a dispenser that doesn't show what it would make |
+| 1.20.2 | 764 | ✅ | ✅ 1.20.2 | 🟩 97 % | 🟩 100 % | 🟨 87 % | 🟩 93 % | 🟩 96 % | 🟩 97 % | 🟨 87 % ▸ | A crafter opens as a crafting table |
 | 1.20 to 1.20.1 | 763 | ✅ | ✅ 1.20.1 | 🟩 97 % | 🟩 100 % | 🟨 87 % | 🟩 93 % | 🟩 96 % | 🟩 97 % | 🟨 87 % ▸ | |
 | 1.19.4 | 762 | ✅ | ✅ 1.19.4 | 🟩 97 % | 🟩 100 % | 🟨 87 % | 🟩 93 % | 🟩 96 % | 🟩 97 % | 🟨 87 % ▸ | A sign shows nothing on its back, whatever is written there; copper armor looks like leather armor dyed like copper when worn; the player's own copper boots look like iron boots (1.17 to 1.19.4) |
 | 1.19.3 | 761 | ✅ | ✅ 1.19.3 | 🟩 97 % | 🟩 100 % | 🟨 82 % | 🟩 93 % | 🟩 95 % | 🟩 97 % | 🟨 83 % ▸ | A shelf looks like an open trapdoor of its wood; what is on a shelf hovers before it and turns, as something dropped does; the smithing table opens as a hopper; a brush at work goes up and down like a tool and raises no dust, and others only hear it |
@@ -110,7 +110,7 @@ has seen every one of them there. What was played is in the two columns behind t
 | A few newer items stack higher or lower than they should | 1.8 to 1.20.4 | measured |
 | An armor trim newer than the game, such as Bolt, isn't on the armor | 1.19.4 to 1.20.4 | measured |
 | Who blows a goat horn with a melody of the server's data pack hears one of the game's own | 1.19 to 1.20.4 | read in code |
-| A crafter opens as a dispenser that doesn't show what it would make | 1.8 to 1.20.2 | measured |
+| A crafter opens as a crafting table | 1.8 to 1.20.2 | measured |
 | A sign shows nothing on its back, whatever is written there | 1.8 to 1.19.4 | its own game |
 | Copper armor looks like leather armor dyed like copper when worn | 1.8 to 1.19.4 | measured |
 | The player's own copper boots look like iron boots | 1.17 to 1.19.4 | measured |
