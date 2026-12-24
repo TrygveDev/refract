@@ -1,0 +1,27 @@
+{
+  "world": "natural",
+  "max_fps": 120,
+  "view": 10,
+  "commands": [
+    "gamerule spawn_mobs false",
+    "gamerule advance_time false",
+    "gamerule advance_weather false",
+    "time set 6000",
+    "weather clear",
+    "gamemode creative {player}",
+    "tp {player} 100.5 300 99.5 0 10"
+  ],
+  "steps": [
+    { "wait": 6000 },
+    { "command": "item replace entity {player} armor.chest with minecraft:elytra" },
+    { "command": "gamemode survival {player}" },
+    { "command": "effect give {player} minecraft:resistance infinite 4 true" },
+    { "command": "tp {player} 100.5 226 99.5 0 60" },
+    { "wait": 400 },
+    { "hold": "space", "ms": 150 },
+    { "record": "gliding down past the clouds", "marks": "(C>S play teleport_confirm 0x00 5B|S>C play window_items)" },
+    { "wait": 8000 },
+    { "cut": 1 },
+    { "shot": "after the glide" }
+  ]
+}

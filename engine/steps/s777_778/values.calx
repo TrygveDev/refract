@@ -17,6 +17,7 @@ module steps.s777_778.values
 
 import steps.s777_778.items.{Items, SetOf, profile}
 import steps.s777_778.maps.{Maps}
+import types.substitute.{stand_in}
 import wire.{MAX_STRING, Reader, Writer, from_hex, to_hex}
 
 const MAX_DEPTH: i32 = 64
@@ -170,6 +171,26 @@ pub fn value(items: Items, id: i32, r: mut Reader, w: mut Writer) ! Error {
     }
 }
 
+// Types of slot displays (`slot_display` registry, 26.3's and 26.4.1's reports).
+const ITEM: i32 = 4
+const STACK: i32 = 5
+
+// The display of `item`: one the client lacks as a stack, which has its name and its look.
+fn shown(items: Items, item: i32, w: mut Writer) ! Error {
+    if not items.maps.ids.down() or stand_in(items.maps.ids.from, item) == none {
+        w.varint(ITEM)
+        w.varint(try items.maps.item(item))
+        return
+    }
+    var one = Writer.new()
+    one.varint(item)
+    one.varint(1)
+    one.raw([0, 0])
+    w.varint(STACK)
+    var r = Reader.new(one.into_bytes())
+    try items.template(mut r, mut w)
+}
+
 /// Copies a slot display.
 pub fn slot_display(items: Items, r: mut Reader, w: mut Writer) ! Error {
     try display_at(items, mut r, mut w, 0)
@@ -194,14 +215,17 @@ fn display_at(items: Items, r: mut Reader, w: mut Writer, depth: i32) ! Error {
         w.varint(k)
         return
     }
+    if kind == ITEM {
+        try shown(items, try r.varint(), mut w)
+        return
+    }
     w.varint(kind)
     match kind {
         // empty, any_fuel
         0 | 1 => {},
         // with_any_potion
         2 => try display_at(items, mut r, mut w, depth + 1),
-        4 => w.varint(try items.maps.item(try r.varint())),
-        5 => try items.template(mut r, mut w),
+        STACK => try items.template(mut r, mut w),
         6 => try items.id_set(mut r, mut w, SetOf.Items),
         // dyed_slot_demo, with_remainder
         7 | 9 => {

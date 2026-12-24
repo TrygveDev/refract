@@ -350,13 +350,12 @@ and so don't stack themselves. What these games do with such a stack was tried i
 
 ### No clouds up to 1.16.5
 
-These games see the world 64 blocks too high and draw their clouds at a height of their own, which comes to one block above the sea
+With `whole_height = false` these games see the world 64 blocks too high and draw their clouds at a height of their own, which comes to one block above the sea
 ([the step's notes](../steps/notes/s754_755.md#clouds-horizon-and-void-fog)). On a beach, in a swamp and on a boat a player stood among white boxes. No packet moves the clouds, but what
 they look like is a picture, `textures/environment/clouds.png`, and the game leaves out whatever is see-through in it. So the packs have a picture there with nothing in it, one of Minecraft's own
 (`redstone_dust_overlay.png`; `clearSky` in `tools/textures/files.js`). The sky is then as with the game's own setting *Clouds: Off*.
 
-With [`true_heights`](../../plugin/README.md#true-heights) the clouds would hang where they should, and are gone all the same: a pack is known by its SHA-1, so one with clouds would be another pack for each of these versions, for a
-setting few servers have.
+With [the window that moves](WHOLE_HEIGHT.md), and with [`true_heights`](../../plugin/README.md#true-heights), the clouds would hang where they should, and are gone all the same: a pack is known by its SHA-1, so one with clouds is another pack for each of these versions.
 
 ## 4. Shape and behaviour
 
