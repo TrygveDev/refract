@@ -28,6 +28,10 @@ import wire.{Uuid, Writer}
 const DISPLAYS: i32 = 762
 const KINDS: i32 = 393
 const PILES: i32 = 107
+/// The games that seat a rider by the height an interaction had when it came: 1.20.2 to 1.21.1. A new height only changes its box there
+/// (`Interaction.onSyncedDataUpdated`), but a pose has the game take the whole size anew (`Entity.onSyncedDataUpdated`).
+const STALE_FROM: i32 = 764
+const STALE_TO: i32 = 767
 
 /// 26.2's entity types and the state of its white carpet. The other carpets follow in the order of `DyeColor`
 /// (registry and block reports).
@@ -41,6 +45,7 @@ const COLORS: i32 = 16
 /// 26.2's entity data that is used here, by its place, and the serializers of it.
 const FLAGS: u8 = 0
 const NO_GRAVITY: u8 = 5
+const POSE: u8 = 6
 const INTERACTION_HEIGHT: u8 = 9
 const DISPLAY_TRANSLATION: u8 = 11
 const DISPLAY_SCALE: u8 = 12
@@ -50,6 +55,7 @@ const BYTE: i32 = 0
 const FLOAT: i32 = 3
 const BOOLEAN: i32 = 8
 const BLOCK_STATE: i32 = 14
+const POSES: i32 = 20
 const VECTOR: i32 = 39
 const INVISIBLE: u8 = 0x20
 const MARKER: u8 = 0x10
@@ -75,6 +81,12 @@ pub fn spawn(ctx: mut Ctx<Store>, entity: i32, uuid: Uuid, at: Place) {
         w.u8(INTERACTION_HEIGHT)
         w.varint(FLOAT)
         w.f32(HEIGHT)
+        if ctx.words.client >= STALE_FROM and ctx.words.client <= STALE_TO {
+            // It stands, as it does anyway.
+            w.u8(POSE)
+            w.varint(POSES)
+            w.varint(0)
+        }
     } else {
         marker(mut w)
     }

@@ -163,3 +163,34 @@ fn carpets_lie_a_pixel_apart_where_no_display_is() ! Error {
     }
     assert((try heights(762)) == [0.0])
 }
+
+@test
+fn who_sits_down_does_so_on_top() ! Error {
+    // From 1.20.2 to 1.21.1 only a pose behind the height has the game seat a rider by it.
+    for client in [762, 763, 764, 765, 766, 767, 768, 774] {
+        var atlas = Atlas.new(protocols(), packet_names, step_between)
+        var t = try Translator.new(mut atlas, client, SERVER, Mode.Strict)
+        t.set_state(State.Play)
+        var w = Writer.new()
+        w.varint(CUSHION)
+        w.i64(1)
+        w.i64(2)
+        w.varint(kind_of("cushion"))
+        for at in [8.5, 64.0, -2.5] { w.f64(at) }
+        for _ in 0..5 { w.u8(0) }
+        var out = Output.new()
+        _ = t.clientbound(id_of(SERVER, Bound.Clientbound, "spawn_entity"), w.into_bytes(), mut out)
+        var told = List<u8>()
+        for p in out.to_client {
+            if packet_names(client, State.Play, Bound.Clientbound)[usize.wrap(p.id)] != "entity_metadata" { continue }
+            var r = Reader.new(out.body(p).copy())
+            if (try r.varint()) == CUSHION { told = r.rest() }
+        }
+        // The height is entry 9, a float of a quarter of a block, and the pose entry 6.
+        var all: List<u8> = [9, 3, 0x3E, 0x80, 0, 0]
+        // Poses are number 21 from 1.20.5 to 1.21.1.
+        if client >= 764 and client <= 767 { all.extend([6, if client >= 766 { 21 } else { 20 }, 0]) }
+        all.push(0xFF)
+        assert(told == all, "{client}: {told}")
+    }
+}
