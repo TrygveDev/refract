@@ -117,7 +117,7 @@ export function howMuch (acts) {
     const row = {
       blocks: { count: blocks.size - lacks + right, of: blocks.size },
       items: { count: kinds - lacked + (pack?.items ?? 0), of: kinds },
-      mobs: counted(itself, sums.mobs),
+      mobs: { count: (own ? sums.mobs : itself.get(id)) + (pack?.mobs?.length ?? 0), of: sums.mobs },
       sounds: counted(recordings, sums.sounds),
       use: {
         blocks: { count: blocks.size - (own ? 0 : acts.get(id).size), of: blocks.size },

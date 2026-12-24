@@ -10,7 +10,7 @@ import { fileURLToPath } from 'node:url'
 import { startCalcite } from '../lib/backend.js'
 import { cli, run, writeJson } from '../lib/cli.js'
 import { FLOOR, PORTAL, homeOf } from '../lib/evening/player.js'
-import { machineLoad, sampleProcess, watchProcess } from '../lib/evening/measure.js'
+import { machineLoad, profiled, sampleProcess, watchProcess } from '../lib/evening/measure.js'
 import { growing, summarize, told } from '../lib/evening/summary.js'
 import { countInstructions, recordIn, sampleCrowd, weighAll } from '../lib/evening/weigh.js'
 import { cacheRoot, repoRoot } from '../lib/paths.js'
@@ -52,20 +52,6 @@ const HALF = 47
 const OLDER = ['1.8.9', '1.12.2', '1.16.5', '1.20.1', '1.21.1', '1.21.8']
 /** As many houses as the village has room for, but for the last street, where the portal is. */
 const MOST = 110
-
-/** The ticks of `/profile start` to `stop`, from the report Calcite leaves in the server's folder. */
-async function profiled (dir) {
-  const folder = path.join(dir, 'debug', 'profiling')
-  for (const by = Date.now() + 20000; Date.now() < by; await sleep(250)) {
-    const file = fs.existsSync(folder) && fs.readdirSync(folder).find(f => f.endsWith('.calcite-profile.json'))
-    if (!file) continue
-    try {
-      const { summary, ticks } = JSON.parse(fs.readFileSync(path.join(folder, file), 'utf8'))
-      return { summary, ticks: ticks.map(t => [t.ns, t.plugin_ns]) }
-    } catch {}
-  }
-  return null
-}
 
 /** A village in the sky: a floor with a house's place and a chest for each player, and a way to the Nether. */
 async function buildVillage (server, players) {
