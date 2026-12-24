@@ -26,6 +26,7 @@ import types.heads.{give_id}
 import types.inside.{Held}
 import types.json_text.{stored_json, stored_page}
 import types.modifiers.{has_word}
+import types.rules.{FLAT_FROM, Names}
 import types.substitute.{rarity_color, has_enchantments, json_name, mark, stand_in, step_named}
 import wire.{MAX_STRING, Reader, Writer}
 
@@ -390,7 +391,7 @@ fn component(s: Store, kind: i32, r: mut Reader, p: mut Parts, depth: i32) ! Err
             }
         },
         CAN_PLACE_ON | CAN_BREAK => {
-            let list = try predicates(mut r)
+            let list = try predicates(s, mut r)
             let shown = try r.bool()
             let key = if kind == CAN_PLACE_ON { "CanPlaceOn" } else { "CanDestroy" }
             if list.len() > 0 {
@@ -797,21 +798,26 @@ fn modifiers(s: Store, r: mut Reader) -> List<Tag> ! Error {
 
 // Block predicates of `can_place_on` and `can_break` (1.20.6 `BlockPredicate`: optional block
 // set, optional properties, optional NBT). 1.20.4 writes each as a block or tag string with
-// optional states (`BlockPredicateArgument`); only a tag can be named here, as the step has no
-// block names, so a predicate by block IDs is left out.
-fn predicates(r: mut Reader) -> List<Tag> ! Error {
+// optional states (`BlockPredicateArgument`). The blocks are written as the client at the end of the
+// chain calls them, since no step below looks in here (`types.rules`). No game has tags before 1.13, so
+// there the blocks of a tag are written one by one.
+fn predicates(s: Store, r: mut Reader) -> List<Tag> ! Error {
     let n = try r.count(MAX_LIST)
-    var list = List<Tag>()
+    let names = Names.on(s.client, 766)
+    var all: List<String> = []
     for _ in 0usize..n {
-        var tag: String? = none
         if try r.present() {
             let v = try r.varint()
             if v == 0 {
-                tag = some("#{try r.string(MAX_STRING)}")
-            } else {
-                for _ in 0..(v - 1) {
-                    _ = try r.varint()
+                let tag = try r.string(MAX_STRING)
+                if s.client >= FLAT_FROM {
+                    all.push("#{tag}")
+                } else {
+                    let old = Names.on(s.client, 765)
+                    for block in try s.tagged(tag) { add(old.of(block), mut all) }
                 }
+            } else {
+                for _ in 0..(v - 1) { add(names.of(try r.varint()), mut all) }
             }
         }
         if try r.present() {
@@ -833,11 +839,14 @@ fn predicates(r: mut Reader) -> List<Tag> ! Error {
         if try r.present() {
             _ = try nbt_of(mut r)
         }
-        if let t = tag {
-            list.push(Tag.String(t))
-        }
     }
-    return list
+    return all.map(|name| Tag.String(name.copy()))
+}
+
+fn add(names: own List<String>, all: mut List<String>) {
+    for name in names {
+        if not all.contains(name) { all.push(name.copy()) }
+    }
 }
 
 // A `HolderSet` (1.20.6 `ByteBufCodecs.holderSet`): 0 and a tag name, or the count plus one

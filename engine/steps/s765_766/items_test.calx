@@ -1,6 +1,9 @@
 /// Item stacks of step s765_766: 1.20.6 components to 1.20.4 NBT (`items`) and back (`up`).
 module steps.s765_766.items_test
 
+import gen.blocks.{NAMES}
+import mappings.lookup.{Registry, load}
+import mappings.mobs.{NEWEST}
 import nbt.tag.{Form, read, write}
 import std.nbt.{Tag, parse_snbt}
 import steps.s765_766.items.{slot_down}
@@ -378,5 +381,35 @@ fn every_item_comes_back_out_of_a_box_as_itself() {
             let again = up(s, down(s, box.copy()))
             assert(again == box, "{client}: {item} is {to_hex(again)} and not {to_hex(box)}")
         }
+    }
+}
+
+// The number of a block of 26.4.
+fn numbered(name: str) -> i32 { return i32.wrap(NAMES.to_list().position(|n| n == name)!) }
+
+// `can_break` with stone, dirt path and a tag, and `can_place_on` with air alone, which no game can hit.
+@test
+fn a_rule_says_its_blocks_as_the_client_calls_them() {
+    let path = load().trace(load().chain(NEWEST, 766)!, Registry.Block, numbered("dirt_path"))!
+    var rule = Writer.new()
+    for n in [2, 1, 3, 1, path, 0, 0, 1, 0] { rule.varint(n) }
+    rule.string(String("minecraft:logs"), 100)
+    for n in [0, 0, 1] { rule.varint(n) }
+    var air = Writer.new()
+    for n in [1, 1, 2, 0, 0, 0, 1] { air.varint(n) }
+    for (client, blocks) in [(765, "\"minecraft:stone\",\"minecraft:dirt_path\",\"#minecraft:logs\""), (754, "\"minecraft:stone\",\"minecraft:grass_path\",\"#minecraft:logs\""), (340, "\"1\",\"208\",\"17\",\"162\"")] {
+        var s = new_store()
+        s.shows_to(client)
+        // Two tags: one that nothing asks for, and the one of the rule with oak and dark oak logs.
+        var tags = Writer.new()
+        tags.varint(2)
+        tags.string(String("minecraft:dirt"), 100)
+        for n in [1, 8] { tags.varint(n) }
+        tags.string(String("minecraft:logs"), 100)
+        tags.varint(2)
+        for name in ["oak_log", "dark_oak_log"] { tags.varint(load().trace(load().chain(NEWEST, 765)!, Registry.Block, numbered(name))!) }
+        s.block_tags = tags.into_bytes()
+        let got = tag_of(down(s, stack(1, [(10, air.copy()), (11, rule.copy())])))
+        assert(got == "\{CanDestroy:[{blocks}]\}", "{client}: {got}")
     }
 }
