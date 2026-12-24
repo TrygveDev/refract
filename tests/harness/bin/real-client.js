@@ -166,7 +166,9 @@ async function session ({ installed, version, kind, options = {}, scenarios, out
       report.starts = (report.starts ?? 0) + 1
       client = startClient(installed, { display, dir: path.join(work, `client-${kind}`), logFile: clientLog, name, server: { host: '127.0.0.1', port: gate.port }, account: account?.client, options: { ...options, ...byHand }, sounds: Boolean(ears), ...more })
     }
-    start()
+    // A game up to 1.19.4 that is told its server at start forgets the yes to a pack, and asks again when another comes in the world.
+    // One that joins by its menu keeps it, as a player's does.
+    start({ byMenu: Boolean(pack?.answer === 'own' && pack.comes && toProtocol(version) < 763) })
     await client.joinByMenu()
     const picture = (name) => { display.shot(path.join(out, 'shots', name)); report.shots.push(name) }
     let questions = 0

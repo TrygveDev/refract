@@ -329,6 +329,9 @@ fn main() ! Error {
     var disk = m.disk
     print("made in {disk.ticks} steps\n")
     disk.ticks = 0
+    // As many players as may wait for a pack of both.
+    var everybody = List<u64>()
+    for connection in 0u64..1024 { everybody.push(connection) }
     for pack in packs() {
         let protocol = pack.protocols[0]
         if given.len() > 1 and given[1] != "{protocol}" { continue }
@@ -347,6 +350,7 @@ fn main() ! Error {
             if let own_pack = l.joined {
                 var j = Joining { disk: disk, theirs: theirs }
                 joining.want(mut j, String(URL), protocol, own_pack, String(), 100000000)
+                joining.tell_later(mut j, String(URL), protocol, everybody)
                 join(mut j, false)
                 assert(j.served.len() == 1 and j.disk.files[j.served[0]] == (match whole_of(j.theirs, into, copied) { ok(b) => b, err(e) => fail e }), "{j.log}")
                 disk = j.disk

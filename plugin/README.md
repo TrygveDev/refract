@@ -196,8 +196,8 @@ Keep it as it is, with `resource-pack` in `calcite.properties`. It always wins.
     it. Your server gives them a copy that says its format in the old way too, with the same limits as below. The first of these players still gets yours as it is, and sees the old
     items and blocks.
 - **1.20.2 and older** hold one server pack, so your server makes one file out of yours and Refract's and offers that. Your players are asked once, about your pack, and
-  your files are in it as they are. A newer item or block keeps its stand-in where your pack changes a file it needs. The first player of each version still gets yours alone,
-  because that is when the file is made: it takes a few seconds, stays in `plugins/refract/files/textures/joined`, and is there from the start after a restart.
+  your files are in it as they are. A newer item or block keeps its stand-in where your pack changes a file it needs. The first player of each version gets yours first,
+  because that is when the file is made. It takes a few seconds, and then their game loads it while they play. The file stays in `plugins/refract/files/textures/joined`, and is there from the start after a restart.
   - [Newer sounds](#newer-sounds) go into a second file behind that, half a minute later. A player who got the first one downloads the second at the next join, with your pack in it once more.
     A game that can't download it is offered the first one again, and after that your pack alone.
   - Only for a pack of up to 25 MB. Your server hands the file out itself, on the port you play on, once to each player. `newer_textures_joined_mb` changes the limit, up to 50, and 0 turns this off.

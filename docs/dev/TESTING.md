@@ -1194,7 +1194,7 @@ script or service does. Hence the run on Linux, in the [real client workflow](RE
 `--sounds 1.8.9,1.12.2,1.16.5,1.20.4 --fresh none --clients none --fetch none --no-asked` is about [the newer sounds](LEGACY_TEXTURES.md#the-newer-sounds), in about a minute. A player of each version comes to a new server, which fetches the
 recordings from Mojang and makes the pack while they are there, and then they come back: to take it, to say no, to lose it on the way, after the server was stopped and started, and with `newer_sounds` off.
 Each time it looks at which packs they are offered, at the SHA-1 of every recording in them, and at the name by which they are told to play a sound their game lacks. The report says how long the pack took and how many
-calls Calcite dropped. Those up to 1.20.2 come to a second server too, one with a pack of its own: the first gets that alone, the next one pack with the server's own files, the textures and the sounds in it, and one whose game can't
+calls Calcite dropped. Those up to 1.20.2 come to a second server too, one with a pack of its own: the first gets that alone and then, while they play, one pack with the textures in it too, the next one pack with the server's own files, the textures and the sounds in it, and one whose game can't
 fetch it the one without the sounds, and then the server's own. After the restart neither Mojang nor the server's web server is asked for any of it again. In every other test the newer sounds are off, unless the server is one nobody has set up: each version that joins costs Mojang up to 13 MB.
 
 `--update-from <refract.calcite>` starts a server with an older Refract, waits until that one has made its packs, stops it, puts the new file in its place and starts it again. The bots must get
