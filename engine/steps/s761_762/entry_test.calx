@@ -258,7 +258,7 @@ fn the_template_smithing_table_opens_as_a_hopper() {
     assert(down(mut t, "open_window", "0315{x}") == [cb("open_window", "030f{x}")])
     // Four slots and one of the player's, stone (1) by the dozen; state 9, nothing carried.
     let one = "01010100"
-    let pane = "01c903010a00000a0007646973706c61790800044e616d65000c7b2274657874223a2220227d0000"
+    let pane = "01c803010a00000a0007646973706c61790800044e616d65000c7b2274657874223a2220227d0000"
     assert(down(mut t, "window_items", "0309 05 {one} 00 01010200 01010300 01010500 00".replace(" ", "")) == [cb("window_items", "0309 06 {one} 00 01010200 {pane} 01010300 01010500 00".replace(" ", ""))])
     // The result (3) is the hopper's last slot, and the player's first one (4) comes after it.
     assert(down(mut t, "set_slot", "03090003{one}") == [cb("set_slot", "03090004{one}")])

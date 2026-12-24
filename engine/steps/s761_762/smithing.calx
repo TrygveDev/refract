@@ -21,8 +21,8 @@ const IN_CHEST: [i32; 4] = [18, 19, 20, 23]
 const PANE_AT: i32 = 3
 const ERROR_AT: i32 = 21
 
-/// A light gray pane with a blank name.
-const PANE: i32 = 457
+/// `gray_stained_glass_pane` in 1.19.3 (registry report), with a blank name. The light gray one can't be told from an empty slot.
+const PANE: i32 = 456
 const PANE_NAME: str = "\{\"text\":\" \"\}"
 
 /// `knowledge_book` and `chainmail_helmet` in 1.19.3 (registry report).
