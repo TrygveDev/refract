@@ -1613,6 +1613,7 @@ machine. `evening-pair.js` plays with two builds in turn, before, after, after, 
 
 ```sh
 gh workflow run real-client.yml --ref <branch> -f versions=none -f bots="evening-pair.js --before <run> --after <run>"
+gh workflow run real-client.yml --ref <branch> -f versions=none -f bots="evening-pair.js --town --settings-before newer_textures_displays=0"    # what an option costs
 ```
 
 | Option | What it is for |
