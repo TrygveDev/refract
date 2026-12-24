@@ -29,6 +29,7 @@
   {"up_to": "1.19.2", "what": "on a server in online mode nobody sees their chat until the owner sets `enforce-secure-profile=false`", "how": "measured", "readme": true},
   {"up_to": "1.19.2", "what": "a worn piglin head looks like a skeleton skull", "how": "measured"},
   {"up_to": "1.18.2", "from": "1.12", "what": "the inventory key in a boat with a chest opens the player's own inventory, not the chest, which a click with the sneak key held opens", "how": "read in code"},
+  {"up_to": "1.18.2", "from": "1.9", "what": "the chest in a boat is three fifths as wide as the real one", "how": "measured"},
   {"up_to": "1.18.2", "what": "the game doesn't show a goat horn being blown", "how": "read in code"},
   {"up_to": "1.16.5", "what": "players see 256 of the world's 384 blocks of height", "how": "measured", "readme": true},
   {"up_to": "1.16.5", "what": "one quick click is enough to break a candle, which takes the button for a moment on 26.4.1", "how": "measured", "while": "touch candle"},
@@ -59,6 +60,7 @@
   {"up_to": "1.8.9", "what": "the pack is off until the player turns it on", "how": "measured", "readme": true},
   {"up_to": "1.8.9", "what": "there is no off hand and no attack cooldown to see", "how": "its own game", "readme": true},
   {"up_to": "1.8.9", "what": "the player's own netherite armor looks like diamond armor", "how": "measured"},
+  {"up_to": "1.8.9", "what": "a boat with a chest looks like one without", "how": "its own game"},
   {"up_to": "1.8.9", "what": "powder snow can be stood on", "how": "measured", "while": "closed powder_snow"},
   {"up_to": "1.8.9", "what": "a mount shows one rider, and elytra can't be steered", "how": "its own game", "readme": true}
 ]
