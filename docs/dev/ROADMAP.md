@@ -163,6 +163,9 @@ out. All *read in the client's files* unless it says otherwise.
   parrot or a bat up to 1.14.4, a warden an iron golem up to 1.18.2, a camel a horse up to 1.19.2 so that it can be ridden, a llama a horse up to 1.10.2. Start: `tools/datagen/mappings/fallbacks.txt`.
 - **Newer mobs as they really look**: with the pack, the copper golem, bogged, armadillo, creaking, parched, frostbite, happy ghast, breeze, sulfur cube and both nautiluses on 1.19.4 and newer, and the cows, pigs and chickens of cold and warm places ([MOB_LOOKS](MOB_LOOKS.md)). They walk and swim as the client's own animations say, and wear their harnesses, saddles and armor. Next are the camel husk and the wolves of other places. The newer shapes of old babies, such as a calf, are missing too. Games before 1.19.4 have
   no displays and would need armor stands. One that is scaled (`minecraft:scale`) has its usual size, and boats of pale oak and poplar stay oak ones: a boat is drawn although it is told to be invisible, and the player has to be able to row what is there. *Seen in Mojang's own game* on 1.20.1, 1.21.4 and 1.21.10.
+- **A boat's chest from 1.9 to 1.18.2** is the game's own chest on the head of an unseen armor stand in the back seat, three fifths as wide as the real one. With the pack it could have
+  the right size: the stand's chest needs a look of its own for that. When another player steers, the chest leads the boat a little in a fast turn, because these games ease a boat's turn longer than
+  a stand's. 1.8 has one seat in a boat and shows no chest. Start: `engine/steps/s758_759/chests.calx`.
 - **A mannequin before 1.21.9** is a player with its skin, gear, pose and name. The line below its name is left out: a text display could show it
   from 1.19.4 on. So is a name that only shows when the player aims at the figure, and a skin the server knows by its owner's name alone, which a newer game
   looks up at Mojang. Start: `engine/steps/s772_773/figures.calx`.
