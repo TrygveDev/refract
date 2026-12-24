@@ -197,6 +197,53 @@ pub fn bones(shape: Shape, names: List<String>, without: List<String>, picture: 
     return out
 }
 
+/// How high the joint of an armor stand's head is over its feet, and that of a small one: up to 1.19.3 a mob's parts are what stands nobody sees wear (`puppets`).
+pub const JOINT: f64 = 1.4385
+pub const SMALL_JOINT: f64 = 0.72575
+// How large an item is on a head, and on that of a small one. Its middle is so high above the joint, in sixteenths of its own size.
+const WORN: f64 = 0.625
+const SMALL_WORN: f64 = 0.4375
+const RAISED: f64 = 6.4
+// No model makes an item larger than this.
+const LARGEST: f64 = 4.0
+// A part is as bright as the place its stand looks from. With a joint that is lower than this a small one looks from the ground.
+const LOWEST: f64 = 0.25
+
+/// Where the joint of each bone is while the mob stands still, from its feet.
+pub fn joints(bones: List<Bone>) -> List<Vec> {
+    var out = List<Vec>()
+    var turns = List<Turn>()
+    for (i, b) in bones.enumerate() {
+        let its = times(times(around(2, b.turn[2]), around(1, b.turn[1])), around(0, b.turn[0]))
+        if i == 0 {
+            out.push(b.at)
+            turns.push(its)
+            continue
+        }
+        let (from, by) = (out[b.on], turned(turns[b.on], b.at))
+        out.push(Vec { x: from.x + by.x, y: from.y + by.y, z: from.z + by.z })
+        turns.push(times(turns[b.on], its))
+    }
+    return out
+}
+
+/// Whether a small armor stand wears a bone whose joint is at `high`, and not one of the usual size.
+pub fn is_small(b: Bone, high: f64) -> bool { return high >= LOWEST and b.scale <= LARGEST * SMALL_WORN }
+
+/// `made` as an armor stand wears it on its head: as large as it is, and with its joint in that of the head.
+pub fn worn(made: List<(Bone, List<u8>)>) -> List<(Bone, List<u8>)> {
+    let high = joints(made.map(|m| m.0))
+    var out = List<(Bone, List<u8>)>()
+    for (i, one) in made.enumerate() {
+        let size = (one.0.scale / (if is_small(one.0, high[i].y) { SMALL_WORN } else { WORN })).min(LARGEST)
+        // Before the last bracket and the end of the line.
+        var text = one.1[..one.1.len() - 2]
+        text.extend(",\"display\":\{\"head\":\{\"translation\":{list([0.0, -RAISED, 0.0])},\"scale\":{list([size, size, size])}\}\}\}\n".to_bytes())
+        out.push((one.0, text))
+    }
+    return out
+}
+
 // What `part` hangs on, as far as the bone that is in: how it is turned there, and how much larger it is in all.
 fn hung(shape: Shape, part: usize, names: List<String>) -> (Turn, f64) {
     var (turn, scale, within) = (Turn { rows: NO_TURN }, 1.0f64, true)
@@ -498,6 +545,22 @@ fn a_mob_stands_on_the_ground_with_each_part_on_its_joint() ! String {
     // Its head reaches from the joint up, and hangs in the middle of its model with the face to the north.
     let head = String.from_utf8(made[2].1.copy())!
     assert(head.starts_with("\{\"textures\":\{\"0\":\"refract:item/mob/it\"") and head.contains("\"from\":[5,8,5],\"to\":[11,13,11]"), head)
+}
+
+@test
+fn a_stand_wears_a_part_as_large_as_it_is() ! String {
+    let made = worn(try bones(a_mob(), ["body", "head", "right_leg"], [], "it", none))
+    let high = joints(made.map(|m| m.0))
+    // The head sits on the body, and the leg hangs from as high as that begins.
+    assert(is_near(high[2].y, 15.0 / 16.0) and is_near(high[3].y, 9.0 / 16.0) and is_near(high[3].x, -2.0 / 16.0))
+    let head = String.from_utf8(made[2].1.copy())!
+    assert(head.ends_with("],\"display\":\{\"head\":\{\"translation\":[0,-6.4,0],\"scale\":[2.2857,2.2857,2.2857]\}\}\}\n"), head)
+    // The mob itself has its joint at its feet.
+    assert(String.from_utf8(made[0].1.copy())!.contains("\"scale\":[1.6,1.6,1.6]"))
+    // What hangs on something that is turned is turned with it.
+    let leans = [Bone { on: 0, role: Role.Still, at: Vec(), turn: [0.0; 3], scale: 1.0, low: 0.0, high: 0.0 }, Bone { on: 0, role: Role.Still, at: Vec { x: 0.0, y: 1.0, z: 0.0 }, turn: [PI / 2.0, 0.0, 0.0], scale: 1.0, low: 0.0, high: 1.0 }, Bone { on: 1, role: Role.Still, at: Vec { x: 0.0, y: 0.5, z: 0.0 }, turn: [0.0; 3], scale: 2.0, low: 0.0, high: 1.0 }]
+    let last = joints(leans)[2]
+    assert(is_near(last.y, 1.0) and is_near(last.z, 0.5) and not is_small(leans[2], last.y) and is_small(leans[1], 1.0) and not is_small(leans[1], 0.1))
 }
 
 @test

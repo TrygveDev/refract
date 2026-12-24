@@ -34,8 +34,9 @@
 ///               7 a mob's parts:     how many classes more, each as where in the originals and so on; text method, the width and height of its
 ///                                    picture, ten-thousandths of its size, text picture; what the method is given: how many, and for each 0 and
 ///                                    thousandths, 1 and a yes or no or 2 and a number; and twice how many names and the names: those that move,
-///                                    and those that aren't there. Out comes a model for each part, a line each (`bones.calx`)
-///               8 a mob's sheet:     as 7, and text the field its walk is in, or nothing. Then the last class is the one that has it. Out comes where its
+///                                    and those that aren't there; and 1 if armor stands wear them, or 0. Out comes a model for each part, a line
+///                                    each (`bones.calx`)
+///               8 a mob's sheet:     as 7 up to the names, and text the field its walk is in, or nothing. Then the last class is the one that has it. Out comes where its
 ///                                    parts are joined and how they move (`bones.calx`)
 /// 3 entries:  1 byte zip method, plus 1 if the bytes are in section 6 and not in the source, 3 bytes path, u32 where the bytes are, u32 the next
 ///             entry with the same path plus 1, u32 where in section 10 the files are that it leads to, or 0, and as a zip has it from the
@@ -60,7 +61,7 @@ import gen.looks.{RECIPE}
 import std.hash.{sha256}
 import std.zip.{Zip as Reading}
 import std.zlib.{crc32}
-import textures.bones.{Role, bones, sheet_of, walk_of}
+import textures.bones.{Role, bones, sheet_of, walk_of, worn}
 import textures.classes.{Class}
 import textures.cutout.{Cloth, cut_out}
 import textures.picture.{Seen, dots_of, tinted}
@@ -164,7 +165,7 @@ impl Picked {
     }
 }
 
-const FORMAT: u8 = 7
+const FORMAT: u8 = 8
 const MOST: usize = 1048576
 
 /// How much a step does of what this recipe is for, in turns of a loop. On the slowest of GitHub's machines that is up to 1 ms. After a step that was lost the
@@ -748,6 +749,7 @@ fn changed(kind: u8, r: mut Reader, plain: List<u8>, originals: List<u8>) -> Lis
             if let class = moves { if let its = goes { own_walk = try walk_of(made_of, names[0], names[1], try animation(class, field), its) } }
             return sheet_of(made, own_walk)
         }
+        if (try r.varint()) == 1 { made = worn(made) }
         var out = List<u8>()
         for (_, model) in made { out.extend(model) }
         return out
