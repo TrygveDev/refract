@@ -58,10 +58,34 @@ fn down(t: mut Translator, client: i32, packet: str, body: String) -> List<(Stri
     assert(out.problems.len() == 0usize, "{client}: {packet}: {out.problems.len()} problems")
     var got = List<(String, String)>()
     for p in out.to_client {
+        if is_stand(out.body(p)) { continue }
         let name = String(packet_names(client, State.Play, Bound.Clientbound)[usize.wrap(p.id)])
         got.push((name, readable(out.body(p))))
     }
     return got
+}
+
+// Whether a packet is about a stand that shows a mob's name or a fish on 1.8, and not about the mob (`steps.s047_107`): its ID is a varint of five bytes.
+fn is_stand(body: List<u8>) -> bool { return to_hex(body).contains("8080800a") or to_hex(body).contains("80808009") }
+
+@test
+fn a_fish_is_its_item_on_1_8_alone() {
+    // What a stand holds: raw fish, 349, by its damage.
+    for (name, held) in [("cod", "015d01000000"), ("salmon", "015d01000100"), ("tropical_fish", "015d01000200"), ("pufferfish", "015d01000300"), ("squid", ""), ("silverfish", "")] {
+        for client in [47, 107, 340, 393] {
+            var t = translator(client)
+            let id = packet_names(SERVER, State.Play, Bound.Clientbound).position(|p| p == "spawn_entity")!
+            var out = Output.new()
+            _ = t.clientbound(i32.wrap(id), from_hex(spawn(kind_of(name))), mut out)
+            assert(out.problems.len() == 0usize, "{client}: {name}")
+            let shown = out.to_client.map(|p| to_hex(out.body(p))).filter(|body| body.contains("015d01"))
+            if client == 47 and held != "" {
+                assert(shown.len() == 1usize and shown[0].ends_with(held), "{name}: {shown.join(" ")}")
+            } else {
+                assert(shown.is_empty(), "{client}: {name}: {shown.join(" ")}")
+            }
+        }
+    }
 }
 
 // The printable characters of a body, and a dot for each other byte.
@@ -106,6 +130,46 @@ fn a_name_tag_wins_and_ours_only_comes_back_when_it_is_taken_away() {
         assert(down(mut t, client, "entity_metadata", String("05020600ff")).len() <= 1usize, "{client}")
         assert(down(mut t, client, "spawn_entity", spawn(kind_of("cow"))).len() == 1usize, "{client}")
     }
+}
+
+@test
+fn what_1_8_takes_for_something_else_always_shows_its_name() {
+    // A hoglin is a cow there, and in 1.9 too. A husk is a zombie, an enemy as it is.
+    for (client, mob, name, always) in [(47, "hoglin", "Hoglin", true), (47, "happy_ghast", "Happy Ghast", true), (47, "husk", "Husk", false), (107, "hoglin", "Hoglin", false)] {
+        var t = translator(client)
+        let sent = down(mut t, client, "spawn_entity", spawn(kind_of(mob)))
+        assert(sent[sent.len() - 1usize].1.contains(name), "{client} {mob}")
+        assert(shows(mut t, client, spawn_as(ENTITY + 1, kind_of(mob))) == always, "{client} {mob}")
+    }
+    // 1.8 has the flags at 0, a byte: what the server says of them, and that it sneaks.
+    var t = translator(47)
+    _ = down(mut t, 47, "spawn_entity", spawn(kind_of("hoglin")))
+    assert(last(mut t, "0500000101012cff") == "0500037f")
+    // One that isn't mistaken for another keeps its own.
+    _ = down(mut t, 47, "spawn_entity", spawn(kind_of("husk")))
+    assert(last(mut t, "05000001ff") == "0500017f")
+}
+
+// Whether 1.8 or 1.9 is told, behind the spawn `body`, that the name always shows: a byte of 1 at 3 there, or `true`.
+fn shows(t: mut Translator, client: i32, body: String) -> bool {
+    let sent = raw(mut t, client, "spawn_entity", body)
+    let data = to_hex(sent[sent.len() - 1usize])
+    return if client < 107 { data.contains("0301") } else { data.contains("030601") }
+}
+
+// The last thing 1.8 is told for the metadata `body`.
+fn last(t: mut Translator, body: str) -> String {
+    let sent = raw(mut t, 47, "entity_metadata", String(body))
+    return to_hex(sent[sent.len() - 1usize])
+}
+
+// What reaches the client for a packet of the server.
+fn raw(t: mut Translator, client: i32, packet: str, body: String) -> List<List<u8>> {
+    let id = packet_names(SERVER, State.Play, Bound.Clientbound).position(|p| p == packet)!
+    var out = Output.new()
+    _ = t.clientbound(i32.wrap(id), from_hex(body), mut out)
+    assert(out.problems.len() == 0usize, "{client}: {packet}: {out.problems.len()} problems")
+    return out.to_client.map(|p| out.body(p)).filter(|sent| not is_stand(sent))
 }
 
 // The most health a client is told of when a mob appears, as the hex of its double, or "".

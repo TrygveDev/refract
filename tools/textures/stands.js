@@ -6,8 +6,10 @@ import { COAT_NUMBERS } from './coats.js'
 import { items, stateOf } from './data.js'
 import { MOB_NUMBERS } from './mobs.js'
 import { NAMED, NUMBERS } from './items.js'
+import { fileOf } from './plates.js'
 import { MOST_USES } from './shown.js'
 import { WORN } from './version.js'
+import { HELMET, WINDOW_NUMBERS } from './windows.js'
 
 /** How a client with the pack tells its items apart. The numbers are those of `How` in looks.calx. */
 export const how = protocol => protocol < WORN ? 0 : protocol < 477 ? 3 : protocol < NAMED ? 1 : 2
@@ -74,7 +76,7 @@ export function nameBefore (block) {
  * where `what` is a path, or NOWHERE (the pack has no such file), ALWAYS (it shows as its stand-in in any case) or BEFORE (it stands on the stand-in alone). `has` says whether the pack
  * has a path, and `json` gives a file of it. `names` has the items that `items/` is asked for by their name.
  */
-export function itemsOn ({ protocols, items: list, bases = [], coats }, { has, json, paths }, names) {
+export function itemsOn ({ protocols, items: list, bases = [], coats, windows = [] }, { has, json, paths }, names) {
   const by = how(protocols[0])
   const there = path => has(path) ? path : NOWHERE
   if (by === 3) {
@@ -87,13 +89,17 @@ export function itemsOn ({ protocols, items: list, bases = [], coats }, { has, j
       for (const [, , model, item] of coats?.blocks ?? []) if (item === n) looks.push([COAT_NUMBERS - NUMBERS + n * MOST_USES + 1 + model, 1 + model])
       // The mobs that have their models here, all as one.
       if (mobs) looks.push([MOB_NUMBERS - NUMBERS + id, mobs])
+      if (base === HELMET.name) looks.push(...windows.map(n => [WINDOW_NUMBERS - NUMBERS + n, n]))
       const shown = path => !path || path === on ? ALWAYS : there(path)
       return { on: has(on) ? on : null, things: looks.map(([key, look]) => [key, shown(shownAt(lines, look / uses))]) }
     })
   }
+  // Each item that carries a picture has a file of its own, and `items` has what is worn for them behind them.
+  const carriers = by === 0 ? coats?.items.slice(0, coats.items.length / 2) ?? [] : []
   if (by !== 1) {
     // 1.21.2 and 1.21.3 take the name for a model's.
-    return [{ on: null, things: list.map(({ id, name }) => [id, [`items/${names.has(id) ? name : ''}.json`, `models/item/${names.has(id) ? name : ''}.json`].map(f => ASSETS + f).find(has) ?? NOWHERE]) }]
+    return [{ on: null, things: list.map(({ id, name }) => [id, [`items/${names.has(id) ? name : ''}.json`, `models/item/${names.has(id) ? name : ''}.json`].map(f => ASSETS + f).find(has) ?? NOWHERE]) },
+      ...carriers.length ? [{ on: null, things: carriers.map((id, i) => [COAT_NUMBERS - NUMBERS + i, there(`${ASSETS}models/item/${fileOf([...items.values()][id].name)}.json`)]) }] : []]
   }
   // A number that leads back to its stand-in is an item that looks like it, or the number after its last, which can be an item with another stand-in.
   const found = paths.filter(p => p.startsWith(`${ASSETS}models/item/`)).map(on => ({ on, things: numbers(json(on)).map(([n, path]) => [n - NUMBERS, path === on ? BEFORE : there(path)]) }))

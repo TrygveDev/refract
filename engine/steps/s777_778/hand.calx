@@ -14,7 +14,7 @@
 ///   the inventory, since no click can cross it then (`owed`).
 ///
 /// Refract shows the loom and the stonecutter to these clients in a chest, and the step that does has to know what the
-/// player put in (`steps.s767_768.choices`). So whatever lies there is its stand-in (`chooses`).
+/// player put in (`steps.s767_768.choices`). So whatever lies there is its stand-in (`chooses`), and then once more what it looks like (`types.window.LOOK`).
 module steps.s777_778.hand
 
 import wire.{Reader, WireError, Writer}

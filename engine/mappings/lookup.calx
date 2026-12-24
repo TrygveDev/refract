@@ -100,8 +100,6 @@ fn word(at: usize) -> usize { return usize(WORDS[at]) }
 // Where the run at `run` goes: twice what it adds to an ID, or twice the one ID that all of it goes to, plus 1.
 fn goes_at(run: usize) -> i32 { return i32.wrap(u32(WORDS[run + 1usize]) | u32(WORDS[run + 2usize]) << 16) }
 
-fn goes_to(goes: i32, id: i32) -> i32 { return if goes & 1 == 0 { id + (goes >> 1) } else { goes >> 1 } }
-
 // IDs from `begins` on, up to the next run's, that all go the same way: `goes` as in the data.
 struct Run {
     begins: i32
@@ -119,7 +117,9 @@ fn unfold(runs: List<Run>, len: usize) -> List<i32> {
     out.reserve(len)
     for (i, run) in runs.enumerate() {
         let end = if i + 1usize < runs.len() { runs[i + 1usize].begins } else { i32.wrap(len) }
-        for id in run.begins..end { out.push(goes_to(run.goes, id)) }
+        // Before 1.21.5 a table of states has 27,000 IDs, so this calls nothing.
+        let (by, one) = (run.goes >> 1, run.goes & 1 == 1)
+        for id in run.begins..end { out.push(if one { by } else { id + by }) }
     }
     return out
 }
@@ -273,10 +273,14 @@ impl Mappings {
     pub fn known_protocols(self) -> List<i32> { return self.protocols.to_list() }
 
     fn index_of(self, protocol: i32) -> usize? {
-        for i in 0usize..self.protocols.len() {
-            if self.protocols[i] == protocol { return some(i) }
+        // Every stack asks this a few times at each step.
+        var low = 0usize
+        var high = self.protocols.len()
+        while low < high {
+            let mid = (low + high) / 2usize
+            if self.protocols[mid] < protocol { low = mid + 1usize } else { high = mid }
         }
-        return none
+        return if low < self.protocols.len() and self.protocols[low] == protocol { some(low) } else { none }
     }
 
     /// The table from protocol `from` to protocol `to`, which must be next to each other, in

@@ -2,7 +2,9 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import { deflateSync } from 'node:zlib'
-import { MIDDLE, WORN, coated, feet, onHead } from './coats.js'
+import { MIDDLE, WORN, coated, dressCoats, feet, onHead, seen } from './coats.js'
+import { Files } from './files.js'
+import { beneath } from './under.js'
 
 const SIDES = ['down', 'up', 'north', 'south', 'west', 'east']
 
@@ -64,11 +66,56 @@ test('fire has none, whatever its first picture hides, and a campfire has', () =
   assert.deepEqual(over({ flame: POST }, { old: POST }, { name: 'soul_campfire' }), [])
 })
 
+
 test('no stand-in that the game draws off its place has a block over it', () => {
   assert.deepEqual(over({ flower: POST }, { old: POST }), [])
   assert.equal(over({ flower: POST }, { old: POST }, { moved: () => true }), 'shows')
   // Up to half of a block's states may go without: the others are shown.
   assert.deepEqual(over({ a: POST, b: SLAB }, { old: POST, other: SLAB }, { moved: id => id === 0 }), [0])
+})
+
+test('a stand-in that would show may have another state in its place, but not under a sign', () => {
+  const lies = { as: 7, carrier: {} }
+  const asked = []
+  const beneath = given => (block, look, coat) => { asked.push([block.name, look.states, coat.form.spots.length > 0]); return given }
+  assert.deepEqual(over({ low: LOW }, { old: SLAB }, { beneath: beneath(lies) }), [])
+  assert.deepEqual(asked, [['new_block', [0], true]])
+  assert.equal(over({ low: LOW }, { old: SLAB }, { beneath: beneath(null) }), 'shows')
+  assert.deepEqual(over({ flower: POST }, { old: POST }, { moved: () => true, beneath: beneath(lies) }), [])
+  // What the client draws by code is no better.
+  assert.deepEqual(over({ slab: SLAB }, {}, { beneath: beneath(lies) }), [])
+  asked.length = 0
+  assert.deepEqual(over({ slab: SLAB }, { old: SLAB }, { beneath: beneath(lies) }), [])
+  assert.equal(over({ low: LOW }, { old: SLAB }, { name: 'new_wall_sign', beneath: beneath(lies) }), 'shows')
+  assert.deepEqual(asked, [])
+})
+
+test('what the game colors by the biome has its picture painted, and nothing else has', () => {
+  const newest = jarOf({ petals: POST, stem: POST })
+  newest.files.get('models/block/petals.json').elements[0].faces.up.tintindex = 0
+  const both = jarOf({ bush: POST })
+  Object.assign(both.files.get('models/block/bush.json'), { textures: { gray: 'block/petals', plain: 'block/stem' } })
+  both.files.get('models/block/bush.json').elements[0].faces = { up: { texture: '#gray', tintindex: 0 }, down: { texture: '#plain' } }
+  for (const [name, file] of both.files) newest.files.set(name, file)
+  const files = new Files(newest, jarOf({}), 736)
+  const coat = (name, model, tinted) => ({ block: { name, facts: { tinted }, looks: [{ parts: parts(model), states: [model === 'bush' ? 1 : 2], is: { collision: [] } }] }, bare: [] })
+  dressCoats(files, [coat('wildflowers', 'bush', true), coat('torchflower', 'petals', false)])
+  const shown = [...files.files].filter(([, file]) => file.json?.textures).map(([, file]) => file.json.textures)
+  assert.deepEqual(shown, [{ gray: 'refract:block/petals_grass', plain: 'block/stem' }, { all: 'block/petals' }])
+  assert.deepEqual(files.files.get('assets/refract/textures/block/petals_grass.png'), { kind: 2, file: 'textures/block/petals.png', color: 0x91BD59 })
+  assert.ok(!files.files.has('assets/refract/textures/block/stem_grass.png'))
+})
+
+test('up to 1.12.2 a potted plant lies over the empty pot, which a pot is until the game is told what is in it', () => {
+  const client = jarOf({ flower_pot: POST })
+  client.files.set('blockstates/flower_pot.json', { variants: { 'contents=empty': { model: 'flower_pot' }, 'contents=rose': { model: 'flower_pot_rose' } } })
+  const is = { key: 1, collision: [], outline: [], hard: 0, light: 0, dims: 0, solid: false, moved: false, replaced: false }
+  const facts = { class: 'FlowerPotBlock', sound: 'any' }
+  const pot = { id: 0, block: 'flower_pot', props: {}, placed: true, is, facts }
+  const find = beneath({ client, chosen: { states: [pot], empty: [], spare: [], free: [] }, protocol: 340, down: [0] })
+  const over = box => find({ facts }, { is, states: [0] }, seen(jarOf({ plant: box }), parts('plant')))
+  assert.deepEqual(over(POST), { as: 0 })
+  assert.equal(over([POST[0], [10, 5, 10]]), null)
 })
 
 test('an armor stand that faces south has the block on its head in the place it is for', () => {

@@ -14,8 +14,8 @@ const read = name => fs.readFileSync(path.join(repoRoot(), name), 'utf8')
 const releases = [...RELEASES.values()].flat()
 /** The protocols whose own numbers nothing is translated to: those players see what the server has. */
 const OWN = id => id >= 778
-/** On 1.8 each player turns the pack on by themselves, so what it shows isn't counted there. */
-const PACK = id => id > 47 && !OWN(id)
+/** Where the pack is off until the player turns it on, so that whoever joins has none. Every other game asks about it. These versions are counted twice. */
+const OFF = id => id === 47
 
 /** The protocols of `1.9 to 1.9.4`, `1.9–1.9.4` or `1.11`. */
 export function protocolsOf (range) {
@@ -61,18 +61,26 @@ function blocksMissing (protocol) {
   return [...blocks.values()].filter(b => ![...states(b)].some(([id]) => up[down[id]] === id))
 }
 
-/** How many of the windows WINDOWS.md names the client opens as another one, and of how many. */
+/** How many of the windows WINDOWS.md names the client opens as another one, also with the pack, and of how many. */
 function windows () {
   const page = read('docs/WINDOWS.md')
   const all = page.match(/^Every kind of window: (.+)\.$/m)?.[1].split(', ')
   if (!all) throw new Error('docs/WINDOWS.md no longer names every kind of window')
-  const other = new Map(PROTOCOLS.map(id => [id, 0]))
+  const other = new Map(PROTOCOLS.map(id => [id, new Set()]))
+  const named = names => names.toLowerCase().split(', ').map(name => {
+    if (!all.includes(name)) throw new Error(`docs/WINDOWS.md doesn't name the ${name} among the windows`)
+    return name
+  })
   for (const { Window: names, Clients: clients } of rowsOf(page, ['Window', 'Clients', 'Opens as'])) {
     const before = clients.match(/^before ([\d.]+)$/)?.[1]
     if (!releases.includes(before)) throw new Error(`docs/WINDOWS.md: before which version is "${clients}"?`)
-    for (const name of names.toLowerCase().split(', ')) {
-      if (!all.includes(name)) throw new Error(`docs/WINDOWS.md doesn't name the ${name} among the windows`)
-      for (const id of PROTOCOLS) if (releases.indexOf(RELEASES.get(id).at(-1)) < releases.indexOf(before)) other.set(id, other.get(id) + 1)
+    for (const name of named(names)) {
+      for (const id of PROTOCOLS) if (releases.indexOf(RELEASES.get(id).at(-1)) < releases.indexOf(before)) other.get(id).add(name)
+    }
+  }
+  for (const { Window: names, 'Versions with the pack': versions } of rowsOf(page, ['Window', 'Versions with the pack', 'What is still another than on 26.4.1'])) {
+    for (const name of named(names)) {
+      for (const id of protocolsOf(versions)) if (!other.get(id).delete(name)) throw new Error(`docs/WINDOWS.md: the pack shows the ${name} on ${versions}, but it is itself on ${RELEASES.get(id)[0]}`)
     }
   }
   return { of: all.length, other }
@@ -88,6 +96,7 @@ function windowsPlayed () {
 /**
  * For each protocol what of the newest version it has: `blocks`, `items`, `mobs` and `sounds` as themselves for a player who said yes to
  * the pack, and in `use` what works the same way. `acts` has the blocks that act otherwise (`everyBlock`). Each is `{ count, of }`, or null where nothing counts it.
+ * Where the pack is off all of it is without the pack, sounds too, and `withPack` has the same for who turned it on.
  */
 export function howMuch (acts) {
   const packs = JSON.parse(read('tools/textures/made.json')).packs
@@ -95,17 +104,15 @@ export function howMuch (acts) {
   const usedAlike = byVersion('docs/ITEMS.md', 'Version', 'Used alike')
   const itself = byVersion('docs/ENTITIES.md', 'Client', 'Itself')
   const [recordings, brought] = ['The same recordings', 'From the pack'].map(head => byVersion('docs/SOUNDS.md', 'Client', head))
-  for (const [id, n] of brought) recordings.set(id, recordings.get(id) + n)
   const sums = { mobs: total('docs/ENTITIES.md', /each of the ([\d,]+) entity types/), sounds: total('docs/SOUNDS.md', /Each of the ([\d,]+) sounds/), items: total('docs/ITEMS.md', /Each of the ([\d,]+) items/) }
   const kinds = items.size - 1 // but for air
   if (sums.items !== kinds) throw new Error(`docs/ITEMS.md counts ${sums.items} items, and there are ${kinds}`)
   const { of, other } = windows()
   const played = windowsPlayed()
-  const out = new Map()
-  for (const id of PROTOCOLS) {
+  const rowOf = (id, on) => {
     const own = OWN(id)
-    const pack = PACK(id) ? packs.find(p => p.protocols.includes(id)) : undefined
-    if (PACK(id) && !pack) throw new Error(`No pack for protocol ${id}`)
+    const pack = on && !own ? packs.find(p => p.protocols.includes(id)) : undefined
+    if (on && !own && !pack) throw new Error(`No pack for protocol ${id}`)
     const counted = (table, all) => own ? { count: all, of: all } : table.has(id) ? { count: table.get(id), of: all } : null
     const lent = pack?.blocks
     const missing = own ? [] : blocksMissing(id)
@@ -118,19 +125,19 @@ export function howMuch (acts) {
       blocks: { count: blocks.size - lacks + right, of: blocks.size },
       items: { count: kinds - lacked + (pack?.items ?? 0), of: kinds },
       mobs: { count: (own ? sums.mobs : itself.get(id)) + (pack?.mobs?.length ?? 0), of: sums.mobs },
-      sounds: counted(recordings, sums.sounds),
+      sounds: own ? { count: sums.sounds, of: sums.sounds } : { count: recordings.get(id) + (pack ? brought.get(id) : 0), of: sums.sounds },
       use: {
         blocks: { count: blocks.size - (own ? 0 : acts.get(id).size), of: blocks.size },
         items: counted(usedAlike, kinds),
-        windows: { count: of - (own ? 0 : other.get(id)), of, played: RELEASES.get(id).find(v => played.has(v)) }
+        windows: { count: of - (own ? 0 : other.get(id).size), of, played: RELEASES.get(id).find(v => played.has(v)) }
       }
     }
     for (const n of [row.blocks, row.items, row.mobs, row.sounds, ...Object.values(row.use)]) {
       if (n && !(n.count >= 0 && n.count <= n.of)) throw new Error(`Protocol ${id} has ${n.count} of ${n.of}`)
     }
-    out.set(id, row)
+    return row
   }
-  return out
+  return new Map(PROTOCOLS.map(id => [id, OFF(id) ? { ...rowOf(id, false), withPack: rowOf(id, true) } : rowOf(id, true)]))
 }
 
 /** A share in whole percent, rounded down: 100 only when all are there. */

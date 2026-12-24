@@ -40,7 +40,7 @@ import gen.digging.{DIGGING}
 import mappings.lookup.{Mappings, Registry, load}
 import mappings.mobs.{NEWEST}
 import textures.alike.{sent_as}
-import textures.looks.{looks_for}
+import textures.looks.{in_pack, looks_for}
 import wire.{Position, Reader, WireError, Writer}
 
 /// The first protocol (26.4) that digs every block of 26.4.1 as the server does. A test looks at every block.
@@ -268,7 +268,7 @@ pub struct Digger {
     /// The host's clock, in ticks.
     pub now: i64 = 0
     /// Whether the client has the blocks of Refract's pack.
-    pub dressed: bool = false
+    pub dressed: Dressed = Dressed {}
     /// The player's entity ID.
     me: i32 = -1
     /// The player's `block_break_speed` without ours: its base value, how many modifiers it has, their
@@ -353,17 +353,17 @@ pub fn dig_speeds(client: i32, server: i32, clientbound: List<str>, serverbound:
     return some(DigSpeeds { client: client, server: server, chain: chain, attribute: client >= ATTRIBUTE_FROM, login: place(clientbound, "login"), respawn: place(clientbound, "respawn"), attributes: place(clientbound, "entity_update_attributes"), effect: place(clientbound, "entity_effect"), effect_end: place(clientbound, "remove_entity_effect"), payload: place(clientbound, "custom_payload"), block: place(clientbound, "block_change"), section: place(clientbound, "multi_block_change"), dig: place(serverbound, "block_dig"), punch: place(serverbound, "punch"), event: place(clientbound, "world_event"), cracks: place(clientbound, "block_break_animation"), sent: place(sent, "block_dig") })
 }
 
-/// The state of the server's that a client of protocol `client` gets in place of its state `state`. `dressed` says whether it has
-/// Refract's pack.
-pub fn sent_for(client: i32, dressed: bool, state: i32) -> i32 {
-    var to = state
-    if dressed {
-        for run in looks_for(client).states {
-            if state >= run.first and state < run.first + run.count {
-                to = run.target + (state - run.first) * run.step
-            }
-        }
-    }
+/// What a client has of Refract's pack.
+pub struct Dressed {
+    /// The pack itself, and with it other states for newer blocks.
+    pub on: bool = false
+    /// Displays over stand-ins, some of which have another state under them (`textures.looks.Coats.lies`). A player who digs a block is near enough for them.
+    pub coats: bool = false
+}
+
+/// The state of the server's that a client of protocol `client` gets in place of its state `state`, with what it has of the pack.
+pub fn sent_for(client: i32, dressed: Dressed, state: i32) -> i32 {
+    let to = if dressed.on { in_pack(client, state, coats: dressed.coats) } else { state }
     for (from, alike) in sent_as(client) {
         if from == to { return alike }
     }
@@ -892,7 +892,7 @@ impl DigSpeeds {
     // The server's block `state` and what this client has for it, if they are not dug alike.
     fn pair(self, d: mut Digger, state: i32) -> Pair? {
         if state < 0 { return none }
-        let key = state * 2 + (if d.dressed { 1 } else { 0 })
+        let key = state * 4 + (if d.dressed.on { 1 } else { 0 }) + (if d.dressed.coats { 2 } else { 0 })
         if let known = d.known.get(key) { return known }
         let found = self.look_up(load(), d.dressed, state)
         if d.known.len() >= MOST_KNOWN { d.known.clear() }
@@ -901,7 +901,7 @@ impl DigSpeeds {
     }
 
     // Looks this one block up. All of them at once took 3 million loop turns on 1.8, in the middle of the login.
-    fn look_up(self, maps: Mappings, dressed: bool, state: i32) -> Pair? {
+    fn look_up(self, maps: Mappings, dressed: Dressed, state: i32) -> Pair? {
         let shown = maps.trace(self.chain, Registry.BlockState, sent_for(self.client, dressed, state)) ?? 0
         let (ours, theirs) = numbers(self.server, self.client, state, shown) else return none
         return if ours == theirs { none } else { some(Pair { server: profile(ours), client: profile(theirs) }) }
@@ -1329,7 +1329,7 @@ fn numbers_of(protocol: i32) -> List<u8> {
 }
 
 // By the server's state, the number of the profile the client has for it, worked out for all of them at once.
-fn all_of_them(client: i32, dressed: bool) -> List<u8> {
+fn all_of_them(client: i32, dressed: Dressed) -> List<u8> {
     let maps = load()
     let shown = maps.compose(maps.chain(NEWEST, client) ?? [], Registry.BlockState) ?? panic("{client} has no blocks")
     let theirs = numbers_of(client)
@@ -1338,10 +1338,14 @@ fn all_of_them(client: i32, dressed: bool) -> List<u8> {
         out.push(theirs[usize.wrap(shown.get(state) ?? 0)])
     }
     for (from, to) in sent_as(client) { out[usize.wrap(from)] = out[usize.wrap(to)] }
-    if not dressed { return out }
+    if not dressed.on { return out }
     let plain = out.copy()
     for run in looks_for(client).states {
         for i in 0..run.count { out[usize.wrap(run.first + i)] = plain[usize.wrap(run.target + i * run.step)] }
+    }
+    if dressed.coats {
+        let coats = looks_for(client).coats
+        for (first, count) in coats.runs() { for state in first..first + count { if let under = coats.lies(state) { out[usize.wrap(state)] = plain[usize.wrap(under)] } } }
     }
     return out
 }
@@ -1386,7 +1390,9 @@ fn looks_up_what_the_table_says(client: i32) {
     for run in looks_for(client).states { states.extend([run.first, run.first + run.count - 1]) }
     for (from, _) in sent_as(client) { states.push(from) }
     for k in 0..400 { states.push(k * 91) }
-    for dressed in [false, true] {
+    let coats = looks_for(client).coats
+    for (first, _) in coats.runs() { if coats.lies(first) != none { states.push(first) } }
+    for dressed in [Dressed {}, Dressed { on: true }, Dressed { on: true, coats: true }] {
         let all = all_of_them(client, dressed)
         for state in states {
             if usize.wrap(state) >= all.len() { continue }
@@ -1408,7 +1414,7 @@ fn looks_up_what_the_table_says(client: i32) {
 @test
 fn the_clients_that_dig_every_block_alike_are_known() {
     for (client, alike) in [(ALIKE_FROM, true), (ALIKE_FROM - 1, false)] {
-        assert((all_of_them(client, true) == numbers_of(NEWEST)) == alike, "{client}")
+        assert((all_of_them(client, Dressed { on: true }) == numbers_of(NEWEST)) == alike, "{client}")
     }
 }
 

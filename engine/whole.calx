@@ -28,6 +28,7 @@
 module whole
 
 import std.bytes.{u64_le}
+import mappings.mobs.{NEWEST}
 import mob_clicks.{PLAYER}
 import steps.s777_778.items.{Closed, Items as NewItems}
 import steps.s777_778.maps.{Maps}
@@ -42,6 +43,11 @@ const LENGTHS_FROM: i32 = 770
 /// The first client protocol that gives every stack without components back as it was. Before 1.13 every
 /// map has a number, and one without comes back as map 0.
 const PLAIN_FROM: i32 = 393
+/// 26.4's filled map and the explorers' maps behind it, by their numbers (registry report), and the shield, which 1.8 shows as something else.
+/// No other item without components comes back changed from a game before 1.13: `whole_test` asks every one of them.
+const FIRST_MAP: i32 = 1262
+const LAST_MAP: i32 = 1278
+const SHIELD: i32 = 1471
 
 const NOTE: str = "Refract|whole"
 
@@ -57,8 +63,8 @@ const MAX_FINE: usize = 4096
 /// A stack larger than this goes down as it is.
 const MAX_STACK: usize = 1048576
 
-/// What the trips of one call may cost, in bytes times steps. This much takes about a millisecond.
-pub const TRIP_WORK: usize = 65536
+/// What the trips of one call may cost, in bytes times steps. This much takes about a third of a millisecond.
+pub const TRIP_WORK: usize = 16384
 /// What a trip costs however small the stack is, in bytes.
 const TRIP_BASE: usize = 56
 /// A box with more bytes in it than this never takes a trip.
@@ -157,14 +163,19 @@ impl Packets {
         return if stacks * self.steps <= LISTED_WORK { Boxes.Listed } else { Boxes.Brief }
     }
 
+    // Whether a client before 1.13 may give an item without components back as another one. A chest is full of them, and a trip takes 7,600 turns.
+    fn plain_loses(self, item: i32) -> bool {
+        return self.server != NEWEST or (item >= FIRST_MAP and item <= LAST_MAP) or (item == SHIELD and self.client == 47)
+    }
+
     /// Whether the stack that comes next can need a note. Reads nothing.
     pub fn may_lose(self, r: mut Reader) -> bool ! Error {
         let start = r.mark()
         var may = false
         if (try r.varint()) > 0 {
-            _ = try r.varint()
+            let item = try r.varint()
             let changes = (try r.varint()) + (try r.varint())
-            may = changes > 0 or self.client < PLAIN_FROM
+            may = changes > 0 or (self.client < PLAIN_FROM and self.plain_loses(item))
         }
         r.seek(start)
         return may
@@ -259,9 +270,12 @@ pub struct Stack {
 }
 
 impl Stack {
-    /// The stack as it goes down in a packet whose boxes go down as `boxes`.
-    pub fn shown(self, boxes: Boxes) -> Parts {
-        if self.box == none { return self.parts.whole() }
+    /// Writes the stack with its note, as it goes down in a packet whose boxes go down as `boxes`.
+    pub fn write_noted(self, boxes: Boxes, key: i64, w: mut Writer) ! Error {
+        if self.box == none { try self.parts.write_with(NOTE, key, mut w) } else { try self.shown(boxes).write_with(NOTE, key, mut w) }
+    }
+
+    fn shown(self, boxes: Boxes) -> Parts {
         let look = self.closed else return self.parts.whole()
         return match boxes {
             Boxes.Full => self.parts.whole(),
@@ -425,17 +439,40 @@ pub fn mend(whole: Whole?, body: own List<u8>) -> List<u8>? ! Error {
 pub fn number(stack: Parts) -> i64? {
     if stack.size() > MAX_STACK { return none }
     var w = Writer.new()
-    var alone = stack.whole()
-    alone.count = 1
-    alone.write(mut w, true)
-    return some(i64.wrap(hash(w.into_bytes())))
+    w.varint(stack.item)
+    w.varint(i32.wrap(stack.added.len()))
+    for (kind, _) in stack.added { w.varint(kind) }
+    for kind in stack.removed { w.varint(kind) }
+    var h = hash(w.into_bytes(), 0)
+    for (_, body) in stack.added { h = hash(body, h) }
+    return some(i64.wrap(h))
 }
 
-// A stack can be a book of a hundred pages, so it goes eight bytes at a time. Each eight are mixed so that a
+// The number of `bytes` that come after what has the number `before`. A stack can be a book of a hundred pages, so it goes eight bytes at
+// a time, and as long as there are that many, 32. Each eight are mixed so that a
 // difference in any of them reaches all the bits, and what doesn't fill eight goes last, with zeros before it.
-fn hash(bytes: List<u8>) -> u64 {
-    var h = 14695981039346656037u64 ^ u64(bytes.len())
+fn hash(bytes: List<u8>, before: u64) -> u64 {
+    var h = 14695981039346656037u64 ^ u64(bytes.len()) ^ before
     var at = 0usize
+    if bytes.len() >= 32usize {
+        // Four at once, each with a number of its own, which the processor does side by side.
+        var (a, b, c, d) = (h, h ^ 1, h ^ 2, h ^ 3)
+        while at + 32usize <= bytes.len() {
+            a = (a ^ u64_le(bytes, at)).wrapping_mul(MIX)
+            a ^= a >> 32
+            b = (b ^ u64_le(bytes, at + 8usize)).wrapping_mul(MIX)
+            b ^= b >> 32
+            c = (c ^ u64_le(bytes, at + 16usize)).wrapping_mul(MIX)
+            c ^= c >> 32
+            d = (d ^ u64_le(bytes, at + 24usize)).wrapping_mul(MIX)
+            d ^= d >> 32
+            at += 32usize
+        }
+        for lane in [a, b, c, d] {
+            h = (h ^ lane).wrapping_mul(MIX)
+            h ^= h >> 32
+        }
+    }
     while at + 8usize <= bytes.len() {
         h = (h ^ u64_le(bytes, at)).wrapping_mul(MIX)
         h ^= h >> 32
@@ -450,8 +487,8 @@ fn hash(bytes: List<u8>) -> u64 {
 const MIX: u64 = 0x9E3779B97F4A7C15
 
 /// `stack` with its note.
-pub fn noted(stack: Parts, key: i64) -> Parts ! Error {
-    var out = stack.whole()
+pub fn noted(stack: own Parts, key: i64) -> Parts ! Error {
+    var out = stack
     try out.put(NOTE, key)
     return out
 }
@@ -546,6 +583,8 @@ fn a_box_has_what_the_server_put_in_it() {
 
 @test
 fn equal_stacks_have_the_same_number() {
+    // The same bytes, divided among two components in another way.
+    assert(number(stack_of("0105020003010904020201")) != number(stack_of("0105020003020902040101")))
     assert(number(stack_of("01050100030109")) == number(stack_of("40050100030109")))
     assert(number(stack_of("01050100030109")) != number(stack_of("01050100030108")))
 }
@@ -553,18 +592,18 @@ fn equal_stacks_have_the_same_number() {
 @test
 fn every_byte_of_a_stack_counts_for_its_number() {
     var bytes = List<u8>()
-    for k in 0..21 { bytes.push(u8.wrap(k)) }
+    for k in 0..53 { bytes.push(u8.wrap(k)) }
     var seen = Set<u64>()
-    seen.insert(hash(bytes))
+    seen.insert(hash(bytes, 0))
     for i in 0usize..bytes.len() {
         for bit in 0..8 {
             var other = bytes.copy()
             other[i] = other[i] ^ u8.wrap(1u32 << bit)
-            assert(not seen.contains(hash(other)), "byte {i}, bit {bit}")
-            seen.insert(hash(other))
+            assert(not seen.contains(hash(other, 0)), "byte {i}, bit {bit}")
+            seen.insert(hash(other, 0))
         }
         // A stack that ends sooner is another one, even if only zeros are missing.
-        assert(not seen.contains(hash(bytes[..i])), "{i} bytes")
-        seen.insert(hash(bytes[..i]))
+        assert(not seen.contains(hash(bytes[..i], 0)), "{i} bytes")
+        seen.insert(hash(bytes[..i], 0))
     }
 }

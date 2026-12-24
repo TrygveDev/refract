@@ -3,6 +3,7 @@ module steps.s763_764.registries
 
 import step.{Ctx, Handler}
 import steps.s763_764.store.{Store, old_game_event}
+import types.tags.{pass_by, pass_same}
 import wire.{MAX_STRING, Reader, Writer}
 
 const MAX_LIST: usize = 1048576
@@ -15,29 +16,11 @@ pub fn tags(r: mut Reader, w: mut Writer) ! Error {
     w.varint(i32.wrap(n))
     for _ in 0usize..n {
         let registry = try r.string(MAX_STRING)
-        let events = registry == "minecraft:game_event"
         w.string(registry, MAX_STRING)
-        let count = try r.count(MAX_LIST)
-        w.varint(i32.wrap(count))
-        var kept = List<i32>()
-        for _ in 0usize..count {
-            try r.copy_string(mut w, MAX_STRING)
-            let ids = try r.count(MAX_LIST)
-            if not events {
-                w.varint(i32.wrap(ids))
-                try r.copy_varints(mut w, ids)
-                continue
-            }
-            kept.clear()
-            for _ in 0usize..ids {
-                if let old = old_game_event(try r.varint()) {
-                    kept.push(old)
-                }
-            }
-            w.varint(i32.wrap(kept.len()))
-            for id in kept {
-                w.varint(id)
-            }
+        if registry == "minecraft:game_event" {
+            try pass_by(mut r, mut w, |id| old_game_event(id) ?? -1)
+        } else {
+            try pass_same(mut r, mut w)
         }
     }
 }

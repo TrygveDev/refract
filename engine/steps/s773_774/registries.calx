@@ -13,7 +13,7 @@ import nbt.tag.{Form, copy, read, write}
 import std.nbt.{Tag}
 import step.{Ctx, Handler}
 import steps.s773_774.store.{Store, sent_down}
-import types.tags.{members, restore}
+import types.tags.{pass_tags}
 import wire.{MAX_STRING, Reader, Writer}
 
 const MAX_LIST: usize = 1048576
@@ -399,6 +399,16 @@ impl Handler<Store> for UpdateTags {
         for _ in 0usize..n {
             let registry = try ctx.r.string(MAX_STRING)
             let biomes = registry == "minecraft:worldgen/biome"
+            if not biomes and registry != "minecraft:enchantment" {
+                var one = Writer.new()
+                try pass_tags(registry, ctx.store.down.ids, ctx.store.up.ids, mut ctx.r, mut one)
+                if not is_new(registry.copy()) {
+                    body.string(registry, MAX_STRING)
+                    body.append(one)
+                    kept += 1
+                }
+                continue
+            }
             let tags = try ctx.r.count(MAX_LIST)
             var list = Writer.new()
             var written = 0
@@ -411,11 +421,12 @@ impl Handler<Store> for UpdateTags {
                 fog = fog or name == CLOSER_WATER_FOG
                 list.string(name, MAX_STRING)
                 written += 1
-                if registry != "minecraft:enchantment" {
-                    try members(registry, ctx.store.down.ids, ctx.store.up.ids, mut ctx.r, mut list, mut entries)
+                let count = try ctx.r.count(MAX_LIST)
+                if biomes {
+                    list.count(count)
+                    try ctx.r.copy_varints(mut list, count)
                     continue
                 }
-                let count = try ctx.r.count(MAX_LIST)
                 entries.clear()
                 var left = 0
                 for _ in 0usize..count {
@@ -444,7 +455,6 @@ impl Handler<Store> for UpdateTags {
         }
         ctx.w.varint(kept)
         ctx.w.raw(body.into_bytes())
-        try restore(ctx.lo, mut ctx.w)
     }
 }
 

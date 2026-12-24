@@ -144,17 +144,31 @@ fn child(parent: mut Tag, field: str, hi: i32, up: bool) {
     }
 }
 
+/// The fields of a tile's data that hold a mob.
+pub const SPAWNS: [str; 2] = ["SpawnData", "SpawnPotentials"]
+
+/// What a tile called `id` is called on the older side of the step from `hi`, nothing if it keeps its name, or none if there is no such tile.
+pub fn tile_name(id: String, hi: i32) -> String? {
+    if hi == 335 and id == "bed" { return none }
+    if hi != 315 { return some(String()) }
+    if id == "shulker_box" { return some(String("Chest")) }
+    for (modern, old) in TILES {
+        if id == modern { return some(String(old)) }
+    }
+    return some(String())
+}
+
 /// Rename a tile's ID and the spawn data held by a mob spawner. A bed's
 /// tile did not exist before 1.12. The caller must also omit it from the count.
 pub fn tile(data: mut Tag, hi: i32, up: bool) -> bool {
     let id = tag_key(data)
-    if hi == 335 and id == "bed" { return false }
-    if hi == 315 {
-        if id == "shulker_box" { rename(mut data, "Chest") }
+    if up and hi == 315 {
         for (modern, old) in TILES {
-            if up and id == old { _ = data.insert(String("id"), Tag.String("minecraft:{modern}")) }
-            if not up and id == modern { rename(mut data, old) }
+            if id == old { _ = data.insert(String("id"), Tag.String("minecraft:{modern}")) }
         }
+    } else {
+        let name = tile_name(id, hi) else return false
+        if name != "" { _ = data.insert(String("id"), Tag.String(name)) }
     }
     child(mut data, "SpawnData", hi, up)
     if let Tag.List(potentials) = data.remove(String("SpawnPotentials")) ?? Tag.End {
@@ -193,6 +207,14 @@ pub fn legacy(s: Store, id: i32, damage: i32) -> (i32, i32) ! Error {
 }
 
 const EGG: i32 = 383
+// What a stack's tag has if a step changes something in it, apart from its enchantments.
+const CHANGED: [str; 2] = ["EntityTag", "BlockEntityTag"]
+const CHANGED_316: [str; 3] = ["EntityTag", "SpawnData", "SpawnPotentials"]
+// The enchantments a step takes away, each as a field `id` with a short.
+const GONE: [str; 2] = ["\u{2}\0\u{2}id\0\u{a}", "\u{2}\0\u{2}id\0G"]
+const GONE_316: [str; 1] = ["\u{2}\0\u{2}id\0\u{16}"]
+// A field `id` with another kind of number, as a plugin may write it. These are read one by one.
+const OTHER_IDS: [str; 3] = ["\u{1}\0\u{2}id", "\u{3}\0\u{2}id", "\u{4}\0\u{2}id"]
 const RED_BED: i32 = 14
 
 // The English name of the spawn egg with this `EntityTag`, by its 1.11 name.
@@ -304,13 +326,15 @@ pub fn slot(s: Store, r: mut Reader, w: mut Writer, up: bool, named: bool = true
         r.copy_since(start, mut w)
         return none
     }
-    // 1.11 has other enchantments and mobs, and all else as it is.
-    if not up and hi == 316 and id != EGG and not substituted {
-        let from = r.mark()
-        if try skip_without(mut r, Form.Named, ["ench", "StoredEnchantments", "EntityTag", "SpawnData", "SpawnPotentials"]) {
-            r.copy_since(from, mut w)
+    // Below 1.11.2 there are other enchantments and mobs, and below 1.11 the blocks have other names as well. All else is as it is.
+    if not up and id != EGG and not substituted {
+        let tag = r.mark()
+        if (try skip_without(mut r, Form.Named, if hi == 316 { CHANGED_316[..] } else { CHANGED[..] })) and not has_gone(r, tag, hi) {
+            // A compound with nothing in it, of four bytes, becomes no tag.
+            if r.mark() - tag == 4usize { w.u8(0) } else { r.copy_since(tag, mut w) }
             return none
         }
+        r.seek(tag)
     }
     if not up { fields = try fields_of(try read(mut r, Form.Named)) }
     if not up and (hi == 316 or hi == 315) {
@@ -338,6 +362,12 @@ pub fn slot(s: Store, r: mut Reader, w: mut Writer, up: bool, named: bool = true
     }
     write(mut w, Form.Named, tag_of(fields))
     return if substituted { some((key_of(id, damage), key_of(dst, variant))) } else { none }
+}
+
+// Whether the tag from `from` up to where `r` is may have an enchantment that the step below `hi` takes away.
+fn has_gone(r: Reader, from: usize, hi: i32) -> bool {
+    let gone = if hi == 316 { GONE_316[..] } else { GONE[..] }
+    return gone.any(|id| r.had_all(from, id)) or OTHER_IDS.any(|id| r.had_all(from, id))
 }
 
 // Converts the stack that comes next for the client, and tells debug mode if
@@ -489,6 +519,32 @@ fn older_slots_keep_damage_and_replace_new_content_only_at_its_boundary() ! Erro
         _ = try slot(make(hi, lo), mut r, mut w, false)
         let result = to_hex(w.into_bytes())
         assert(result.starts_with(dst[..10]), "{src} became {result}")
+    }
+}
+
+// What a sword enchanted with `ench`, the entries of a list in hex, goes down as between `hi` and `lo`.
+fn enchanted(hi: i32, lo: i32, ench: String) -> String ! Error {
+    var r = Reader.new(from_hex("0114010000{SWORD}{ench}00"))
+    var w = Writer.new()
+    _ = try slot(make(hi, lo), mut r, mut w, false)
+    assert(r.left() == 0usize)
+    return to_hex(w.into_bytes())
+}
+
+// A compound with a list `ench` of one entry, up to that entry.
+const SWORD: str = "0a0000090004656e63680a00000001"
+
+@test
+fn enchantments_the_step_below_has_pass_as_they_are_and_others_go() ! Error {
+    let sharpness = "020002696400100200036c766c000500"
+    for (hi, lo) in [(316, 315), (315, 210)] {
+        assert((try enchanted(hi, lo, String(sharpness))) == "0114010000{SWORD}{sharpness}00")
+    }
+    let shines = "0200026964ffff0200036c766c000100"
+    for (hi, lo, id) in [(316, 315, "0016"), (315, 210, "000a"), (315, 210, "0047")] {
+        assert((try enchanted(hi, lo, "0200026964{id}0200036c766c000100")) == "0114010000{SWORD}{shines}00", "{id} at {hi}")
+        // The same as an int, as a plugin may write it.
+        assert((try enchanted(hi, lo, "03000269640000{id}0200036c766c000100")) == "0114010000{SWORD}{shines}00", "{id} as an int at {hi}")
     }
 }
 

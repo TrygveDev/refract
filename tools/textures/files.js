@@ -9,7 +9,7 @@ export const text = json => ({ kind: 0, json })
 export const copy = file => ({ kind: 1, file })
 export const tint = (file, color) => ({ kind: 2, file, color })
 /** The same, filled up to a square with nothing. */
-export const square = (file, color) => ({ kind: 9, file, color })
+export const square = (file, color) => ({ kind: 10, file, color })
 export const isSquare = png => png.readUInt32BE(16) === png.readUInt32BE(20)
 /** The picture `file`, whose dots that show let all but `alpha` of 255 through. */
 export const faint = (file, alpha) => ({ kind: 3, file, alpha })
@@ -34,6 +34,12 @@ export const turnedBy = (file, how, x, y, grow, without, more = []) => ({ kind: 
  * `part`. Or `sheet` for where all bones are joined, without a picture. One change makes all models of a shape, a line each.
  */
 export const mobPart = (files, how, part) => ({ kind: part === 'sheet' ? 8 : 7, files, how, part })
+
+/**
+ * A square picture `side` dots wide with pieces of others on it, and nothing in between. `parts` are [[file, pieces]], and a piece is where it is in
+ * the picture, how large, and where it goes: [x, y, width, height, x, y].
+ */
+export const sheet = (side, parts) => ({ kind: 9, file: parts[0][0], more: parts.slice(1).map(p => p[0]), side, pieces: parts.map(p => p[1]) })
 
 // In the order the engine has them.
 const SIDES = ['down', 'up', 'north', 'south', 'west', 'east']
@@ -67,7 +73,9 @@ export const SINCE = {
   both: 107,
   // A PNG without a palette that is gray, or has one color for what is see-through. Before 1.13 the game
   // leaves its pictures to Java, which makes gray ones too bright and such a color black.
-  plainPictures: 393
+  plainPictures: 393,
+  // A picture that is wider than it is high. Before 1.14 the game throws "broken aspect ratio and not an animation" over it.
+  widePictures: 477
 }
 
 /** Whether a game before 1.13 shows a picture wrongly, by its bytes. */
@@ -80,6 +88,8 @@ const ghostly = protocol => protocol >= 573 ? 5 : 28
 
 /** The first protocol (1.17) that goes by the picture alone and draws the ghost of a stand wherever it draws one that can be seen (`rendertype_entity_translucent.fsh`). */
 export const GHOSTS = 755
+
+const wide = png => png.readUInt32BE(16) > png.readUInt32BE(20)
 
 // Finds what `pattern` matches in the text and gives [from, length, replacement] for each.
 const changes = (s, pattern, by) => [...s.matchAll(pattern)].map(m => [m.index, m[0].length, by(m)])
@@ -120,6 +130,26 @@ function modelEdits (s, protocol) {
   }
   if (ambientocclusion === undefined && reachesOut(elements)) out.push([s.indexOf('{') + 1, 0, '"ambientocclusion": false,'])
   return out.sort((a, b) => a[0] - b[0])
+}
+
+// Where the list or the object is that the text of a model has for `key`: [from, length].
+function inside (s, key) {
+  const from = s.search(new RegExp(`(?<="${key}"\\s*:\\s*)[[{]`))
+  let deep = 0
+  for (let at = from; at < s.length; at++) {
+    if ('[{'.includes(s[at])) deep++
+    else if (']}'.includes(s[at]) && --deep === 0) return [from, at + 1 - from]
+  }
+  throw new Error(`a model has no end for its ${key}`)
+}
+
+// The edits that leave out `key`, if the text of a model has it and something behind it.
+function without (s, key) {
+  if (!(key in JSON.parse(s))) return []
+  const start = s.indexOf(`"${key}"`)
+  const [from, length] = inside(s, key)
+  const [behind] = s.slice(from + length).match(/^\s*,\s*/)
+  return [[start, from + length + behind.length - start, '']]
 }
 
 /** The edits that make an item definition of the newest client readable for `protocol`. */
@@ -180,9 +210,10 @@ function reachesOut (elements = []) {
   })
 }
 
-// An element without what only its author reads, and with the shade written the old way.
+// An element without what only its author reads, and with the shade written the old way. The model of a heavy core names its picture without the hash.
 function plain ({ name, __comment, comment, shade_direction_override: up, ...e }) {
-  return up ? { ...e, shade: false } : e
+  const faces = Object.fromEntries(Object.entries(e.faces).map(([side, f]) => [side, f.texture.startsWith('#') ? f : { ...f, texture: `#${f.texture}` }]))
+  return { ...e, faces, ...up && { shade: false } }
 }
 
 /** The file a model has its elements from: its own or one of its parents'. */
@@ -279,6 +310,18 @@ export class Files {
     return `refract:${path}_plain`
   }
 
+  /** The shape of the model `name` as the model `as` of Refract's own, with the elements `more` drawn behind its own, and without its pictures and how it is held. */
+  carried (name, as, more) {
+    const file = `models/${bare(name)}.json`
+    const s = source(this.newest, file)
+    const edits = [...modelEdits(s, this.protocol), ...without(s, 'display'), ...without(s, 'textures')]
+    // The last bracket of a model is that of its elements, unless something comes behind them.
+    const [from, length] = inside(s, 'elements')
+    const end = s.slice(0, from + length - 1).trimEnd().length
+    edits.push([end, 0, `,${JSON.stringify(more).slice(1, -1)}`])
+    this.put(`assets/refract/models/${as}.json`, edit(file, edits.sort((a, b) => a[0] - b[0])))
+  }
+
   /**
    * The model `name` cut along the holes in its pictures, for blocks the client draws without. `holed` says
    * of a picture whether it has any, `as` gives the name of another picture in place of one, for `mark`, and `plain`
@@ -369,9 +412,10 @@ export class Files {
     this.put('assets/minecraft/atlases/armor_trims.json', text({ sources }))
   }
 
-  /** The picture in `file`, written anew in full color where the client would misread it. */
+  /** The picture in `file`, written anew in full color where the client would misread it, and square where it has to be. */
   readable (file) {
-    return this.protocol < SINCE.plainPictures && misread(this.newest.read(file)) ? tint(file, 0xFFFFFF) : copy(file)
+    const { protocol } = this
+    return (protocol < SINCE.plainPictures && misread(this.newest.read(file))) || (protocol < SINCE.widePictures && wide(this.newest.read(file))) ? tint(file, 0xFFFFFF) : copy(file)
   }
 
   /** No clouds: a picture of Minecraft's own with nothing in it in the place of theirs. */

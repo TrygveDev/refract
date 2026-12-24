@@ -3,6 +3,7 @@
 module steps.s777_778.entry_test
 
 import gen.packets.{packet_names}
+import mappings.mobs.{MOBS}
 import nbt.tag.{Form, write}
 import pipeline.{Atlas, Mode, Output, Routed, Translator}
 import state.{Bound, State}
@@ -103,6 +104,28 @@ fn a_stepped_move_loses_start_immediately() {
     // Without steps there is no start_immediately.
     let still = down(mut t, State.Play, "entity_move_look", String("0501aabb"))
     assert(still == ["{cb("entity_move_look")}:0501aabb"], "{still}")
+}
+
+@test
+fn a_mob_that_is_put_somewhere_turns_its_head() {
+    var t = translator(State.Play)
+    let kind = |name: str| i32.wrap(MOBS.position(|m| m.0 == name)!)
+    for (mob, name, turns) in [(5, "goat", true), (6, "oak_boat", false), (7, "ice_ball", false), (8, "player", true)] {
+        var w = Writer.new()
+        w.varint(mob)
+        w.u64(0)
+        w.u64(0)
+        w.varint(kind(name))
+        for _ in 0usize..3 { w.f64(0.0) }
+        // The speed, three angles and the data.
+        for _ in 0usize..5 { w.u8(0) }
+        _ = down(mut t, State.Play, "spawn_entity", hex_of(w))
+        // To 1.5 each way, 45 and 10 degrees, the head at -90 and on the ground.
+        let same = "0{mob}00{"3ff8000000000000".repeat(3)}4234000041200000"
+        let sent = down(mut t, State.Play, "sync_entity_position", "{same}c2b4000001")
+        let moved = "{cb("sync_entity_position")}:{same}01"
+        assert(sent == (if turns { [moved, "{cb("entity_head_rotation")}:0{mob}c0"] } else { [moved] }), "{name}: {sent}")
+    }
 }
 
 @test

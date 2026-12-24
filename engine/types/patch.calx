@@ -9,7 +9,7 @@ module types.patch
 import nbt.tag.{Form, read, write}
 import std.nbt.{Tag}
 import types.ids.{Ids}
-import types.substitute.{checked, rarity_color, fields_of, limit, marks, put_mark, stand_in, take_mark, wear_back, wear_down}
+import types.substitute.{checked, rarity_color, fields_of, limit, marks, put_mark, stand_in, stand_in_of, take_mark, wear_back, wear_down}
 import wire.{Reader, Writer, from_hex, to_hex}
 import words.lookup.{Known, find}
 
@@ -81,28 +81,22 @@ impl Patch {
 
     /// Adds component `c`, type `to` in the destination, with the body `one`.
     pub fn add(mut self, c: i32, to: i32, one: Writer) {
-        let start = self.body.len()
-        self.body.varint(to)
-        if self.prefixed {
-            self.body.varint(i32.wrap(one.len()))
-        }
-        let inside = self.body.len()
-        self.body.append(one)
+        let (start, inside, end) = self.body.component(to, one, self.prefixed)
         self.kept += 1
         if c == CUSTOM_DATA {
-            self.data = some((start, inside, self.body.len()))
+            self.data = some((start, inside, end))
         } else if LOOKED_AT.contains(c) {
             if c == DAMAGE { self.damage_kind = to }
-            self.models.push((c, start, inside, self.body.len()))
+            self.models.push((c, start, inside, end))
         } else if c == MAX_STACK_SIZE {
-            self.limit = some((start, inside, self.body.len()))
+            self.limit = some((start, inside, end))
         } else if c == RARITY {
             self.own_rarity = true
         } else if c == ENCHANTMENTS {
             // How many there are comes first.
-            self.enchanted = self.range(inside, self.body.len())[0] != 0
+            self.enchanted = self.body.at(inside) != 0
         } else if c == CUSTOM_NAME or c == ITEM_NAME {
-            self.names.push((start, self.body.len()))
+            self.names.push((start, end))
             self.has_name = true
         }
     }
@@ -129,9 +123,9 @@ impl Patch {
     }
 
     fn range(self, start: usize, end: usize) -> List<u8> {
-        var bytes = List<u8>()
-        self.body.append_to(mut bytes)
-        return bytes[start..end]
+        var bytes = Writer.new()
+        bytes.part_of(self.body, start, end)
+        return bytes.into_bytes()
     }
 
     fn custom_data(self) -> LinkedMap<String, Tag> ! Error {
@@ -211,7 +205,7 @@ impl Patch {
     /// types of `custom_data` and `item_name` in the destination.
     pub fn settle(mut self, ids: Ids, item: i32, mapped: i32, named: bool, kinds: (i32, i32)) -> i32 ! Error {
         if ids.down() {
-            let known = stand_in(ids.from, item) else return mapped
+            let known = stand_in_of(ids, item) else return mapped
             try self.stand_for(ids, item, String(known.name), known.rarity, named, kinds)
             return mapped
         }

@@ -8,7 +8,7 @@
 /// stands on one of them keeps its usual stand-in (`textures.search`).
 module textures.theirs
 
-import textures.looks.{Looks, MOB_BASE, MODEL_BASE, Run, looks_for}
+import textures.looks.{Layer, Looks, MOB_BASE, MODEL_BASE, Run, looks_for}
 import wire.{MAX_STRING, Reader, WireError, Writer}
 
 /// The channel the plugin says on, as a `custom_payload` of the server's, what the server's pack leaves.
@@ -43,14 +43,18 @@ impl Hidden {
         for (i, run) in left.states.enumerate() {
             if not self.runs.contains(i32.wrap(i)) { states.push(run) }
         }
-        left.states = states
         left.coats = left.coats.without(self.items)
         // A mob's models are looks of an item too: each by its number, and those on an item that wears out all by one.
-        left.mobs.retain(|m| not m.layers.any(|l| gone.contains((if l.item == 0 { l.number } else { MOB_BASE + l.item }) - MODEL_BASE)))
+        left.mobs.retain(|m| not is_gone(gone, m.layers))
+        for m in mut left.mobs { m.gear.retain(|g| not is_gone(gone, g.layers)) }
+        if states.len() < left.states.len() { left.coats = left.coats.over(states) }
+        left.states = states
         left.trims = left.trims and not self.trims
         return left
     }
 }
+
+fn is_gone(gone: Set<i32>, layers: List<Layer>) -> bool { return layers.any(|l| gone.contains((if l.item == 0 { l.number } else { MOB_BASE + l.item }) - MODEL_BASE)) }
 
 fn merged(some_ids: List<i32>, more: List<i32>) -> List<i32> {
     var out = some_ids.copy()

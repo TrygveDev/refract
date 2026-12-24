@@ -6,7 +6,7 @@ import nbt.tag.{Form, read, write}
 import std.nbt.{Tag}
 import step.{Ctx, Handler}
 import steps.s775_776.store.{Store, UNKNOWN_Y}
-import types.tags.{members, restore}
+import types.tags.{pass_by, pass_tags}
 import wire.{MAX_STRING, Writer}
 
 const MAX_LIST: usize = 1048576
@@ -83,26 +83,10 @@ impl Handler<Store> for UpdateTags {
             let drop = registry == NEW_REGISTRY
             var one = Writer.new()
             one.string(registry, MAX_STRING)
-            let tags = try ctx.r.count(MAX_LIST)
-            one.varint(i32.wrap(tags))
-            var entries = Writer.new()
-            for _ in 0usize..tags {
-                try ctx.r.copy_string(mut one, MAX_STRING)
-                if registry == "minecraft:game_event" {
-                    let ids = try ctx.r.count(MAX_LIST)
-                    entries.clear()
-                    var count = 0
-                    for _ in 0usize..ids {
-                        let id = try ctx.r.varint()
-                        if id == BOUNCE { continue }
-                        entries.varint(if id > BOUNCE { id - 1 } else { id })
-                        count += 1
-                    }
-                    one.varint(count)
-                    one.append(entries)
-                    continue
-                }
-                try members(registry, ctx.store.down.ids, ctx.store.up.ids, mut ctx.r, mut one, mut entries)
+            if registry == "minecraft:game_event" {
+                try pass_by(mut ctx.r, mut one, |id| if id == BOUNCE { -1 } else if id > BOUNCE { id - 1 } else { id })
+            } else {
+                try pass_tags(registry, ctx.store.down.ids, ctx.store.up.ids, mut ctx.r, mut one)
             }
             if not drop {
                 body.raw(one.into_bytes())
@@ -111,7 +95,6 @@ impl Handler<Store> for UpdateTags {
         }
         ctx.w.varint(kept)
         ctx.w.raw(body.into_bytes())
-        try restore(ctx.lo, mut ctx.w)
     }
 }
 

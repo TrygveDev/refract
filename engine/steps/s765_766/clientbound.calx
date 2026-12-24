@@ -3,15 +3,16 @@
 /// and their sources.
 module steps.s765_766.clientbound
 
-import nbt.tag.{Form, copy, read, write}
+import nbt.tag.{Form, copy, read, skip_without, write}
 import std.nbt.{Tag}
-import steps.s765_766.blocks.{entity_down}
+import steps.s765_766.blocks.{CHANGED, entity_down}
 import session.{Seen}
 import step.{Ctx, Handler, Quick, Through}
 import steps.s765_766.items.{Stack, read_cost, read_stack, slot_down, write_slot}
 import steps.s765_766.particles.{ENTITY_EFFECT_765, EXPLOSION_765, Particle, read_particle, rgb, write_particle}
 import steps.s765_766.store.{AREA_EFFECT_CLOUD_766, BOGGED_766, FALLING_BLOCK_766, HORSE_766, LLAMA_766, OMINOUS_ITEM_SPAWNER_766, Store, TRADER_LLAMA_766, named, plain}
 import steps.s765_766.names.{DYES, RECIPE_SERIALIZERS}
+import types.changed.{pass_records}
 import types.chunk.{sections}
 import types.column.{Column}
 import types.map_marks.{older_mark}
@@ -611,13 +612,7 @@ pub struct MultiBlockChange {}
 impl Handler<Store> for MultiBlockChange {
     fn run(ctx: mut Ctx<Store>) ! Error {
         try ctx.r.copy_to(mut ctx.w, 8usize)
-        let n = try ctx.r.count(MAX_LIST)
-        ctx.w.varint(i32.wrap(n))
-        for _ in 0usize..n {
-            let record = try ctx.r.varlong()
-            let state = try ctx.store.down.state(i32.wrap(record >> 12))
-            ctx.w.varlong((i64(state) << 12) | (record & 0xFFF))
-        }
+        try pass_records(ctx.store.down, mut ctx.r, mut ctx.w)
     }
 }
 
@@ -650,14 +645,23 @@ fn entities(store: Store, n: usize, r: mut Reader, w: mut Writer) -> i32 ! Error
     var kept = 0
     for _ in 0usize..n {
         // Packed x and z, y.
-        let head = try r.bytes(3usize)
+        let head = r.mark()
+        try r.skip(3usize)
         let kind = try r.varint()
-        let tag = try read(mut r, Form.Nameless)
-        if kind == VAULT_766 {
+        let start = r.mark()
+        if try skip_without(mut r, Form.Nameless, CHANGED[..]) {
+            if kind != VAULT_766 {
+                r.copy_since(head, mut w)
+                kept += 1
+            }
             continue
         }
-        w.raw(head)
-        w.varint(kind)
+        let tag = try read(mut r, Form.Nameless)
+        if kind == VAULT_766 { continue }
+        let end = r.mark()
+        r.seek(start)
+        r.copy_since(head, mut w)
+        r.seek(end)
         try entity_tag(store, mut w, tag)
         kept += 1
     }

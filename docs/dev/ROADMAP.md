@@ -20,12 +20,14 @@ Take an entry out in the pull request that fixes it, and add what you find. What
 
 ### Textures
 
-- **1.8 shows 105 of the 948 newer blocks as themselves**: 60 on states to spare, and 45 such as banners and heads by the data beside them. None of those states is left that anything newer could use ([why](LEGACY_TEXTURES.md#18-to-1122)), and it can't pick a
-  model by how worn an item is, so nothing can lie over the stand-ins either. *Measured.* Which blocks, and why not the others, is in [BLOCK_LOOKS](../BLOCK_LOOKS.md).
-- **From 1.9 on [displays](LEGACY_TEXTURES.md#displays-over-a-stand-in) show the blocks no state is left for**, up to 1.19.3 armor stands. With them 1.9.4 shows 717 of 933 newer blocks as
-  themselves, 1.12.2 664 of 863, 1.13.2 605 of 713, 1.14.4 530 of 635, 1.16.5 461 of 548, 1.18.2 355 of 413 and 1.21.1 229 of 251. They are there for the nearest blocks up to 32 blocks away,
+- **1.8 shows 206 of the 948 newer blocks as themselves**: 60 on states to spare, 45 such as banners and heads by the data beside them, and 101 whole blocks, near the player, by
+  [armor stands that hold up a picture for each side](LEGACY_TEXTURES.md#whole-blocks-on-18). None of those states is left that anything newer could use ([why](LEGACY_TEXTURES.md#18-to-1122)), and
+  the stands carry whole blocks only: no stairs, slabs, plants or doors. *Measured.* Which blocks, and why not the others, is in [BLOCK_LOOKS](../BLOCK_LOOKS.md).
+- **From 1.9 on [displays](LEGACY_TEXTURES.md#displays-over-a-stand-in) show the blocks no state is left for**, up to 1.19.3 armor stands. With them 1.9.4 shows 853 of 933 newer blocks as
+  themselves, 1.12.2 784 of 863, 1.13.2 648 of 713, 1.14.4 530 of 635, 1.16.5 461 of 548, 1.18.2 355 of 413 and 1.21.1 229 of 251. They are there for the nearest blocks up to 32 blocks away,
   1,024 at most and 512 stands. Farther off, or in a city of newer stairs, a player sees the stand-ins. *Seen* in Mojang's own game. What still goes
-  as something else is what the game draws by code (copper chests, golem statues) and what is smaller than its stand-in: chains, candles, hanging signs on 1.19.2 and older, bells, lecterns.
+  as something else is what the game draws by code (from 1.14 on: copper chests, golem statues) and what is smaller than its stand-in: chains and hanging signs on 1.19.2 and older, and from 1.14 on candles, bells and lecterns.
+  On 1.9 to 1.13.2 those last ones [have something else under them](LEGACY_TEXTURES.md#something-else-under-a-coat). *Measured.* Start for 1.14 and newer: `wearing` in `tools/textures/version.js`, and what the game is told after a dig.
 - **Who looks up at a wall of newer blocks sees a strip of stand-ins at the lower edge of the picture** on 1.16 to 1.19.3, and up to 1.19.3 who looks up at a ceiling of them, at the edges. The game draws an armor stand like ours only while the lower half of its place is in
   the picture, and there it can't be higher, or it would have the light of another place ([why](LEGACY_TEXTURES.md#displays-over-a-stand-in)). *Seen* in Mojang's own games (run 51573282376). Start: `feet` in `engine/steps/s777_778/coats.calx`.
 - **A spectator on 1.17 to 1.19.3 sees stand-ins where armor stands show the newer block**, because a spectator sees what is invisible as a ghost, and a ghost hides the block behind it. Up to 1.16.5 the pack hides the ghosts.
@@ -39,6 +41,9 @@ Take an entry out in the pull request that fixes it, and add what you find. What
   the eyes are lower than the plugin takes them to be.
 - **A pack of the server's own over 25 MB**, or over what the owner has set, 50 at most, goes to players on 1.20.2 and older without the newer textures. Why, and how smaller ones are joined, is in
   [LEGACY_TEXTURES](LEGACY_TEXTURES.md#one-pack-out-of-the-servers-and-ours).
+- **The first player on 1.20.3 to 1.21.8 beside a server's own pack of an old format** plays that visit without the newer textures. Those games hold both packs, but
+  need a copy of the server's with a format they can read, and it is made when the first of them comes. Up to 1.20.2 they get it while they play. Begun on the
+  branch `textures/copy-while-playing`.
 - **Three items are lit a little differently in a slot** up to 1.16.5: `calibrated_sculk_sensor`, `shelf_mushroom` and `decorated_pot`.
   *Seen in Mojang's own client.* Those games can't light them from the front, see [LEGACY_TEXTURES](LEGACY_TEXTURES.md).
 
@@ -92,13 +97,23 @@ packets. What is left:
     diamond and emerald ore, where it gets nothing, the client is through four times too soon, and the ore comes back until
     the server is. From 1.20.5 on the stack could say so itself, in `tool`. *Read in code.*
   - Conduit power doesn't hurry a client before 1.13, which has no such effect. *Read in code.*
+- **The colors of `/fillbiome` come late** up to 1.19.3, with the next time the player gets the chunk: those games know no packet for it, so it is dropped. Up to 1.12.2 a chunk that is only sent once more, such as
+  when the pack is taken in the world, doesn't bring them either ([why](../steps/notes/s340_393.md#a-chunk-the-client-has-already)). *Read in code*.
 - **The light of a stand-in, once a block is put down.** A chunk comes with the server's light, so what stands there when a player comes is lit right. After
   a change the game works the light out by itself, from the block it is shown, until the chunk is sent again: a lightning rod shines up to 1.16.5, since an
-  end rod does, and glow berries, lava in a cauldron and a charged respawn anchor give none. From 1.17 to 1.20.2 it is only weathered and oxidized copper bulbs, trial
+  end rod does, and glow berries, lava in a cauldron and a charged respawn anchor give none. Up to 1.12.2 the light of a light block goes too, since that is air there: within a minute around
+  the player, and within 4 to 20 minutes everywhere once the chunks have come a second time, such as when the pack is taken in the world. From 1.17 to 1.20.2 it is only weathered and oxidized copper bulbs, trial
   spawners and vaults, which stay dark. The server sends light only to who has the chunk at the edge of their view, as Mojang's does, and a plugin
   can't ask for it. *Read in code*, and counted from the games' own light of each block. It takes a call in Calcite that sends one player a chunk's light. Up to 1.13.2 light comes only with the
   blocks.
-- **Stand-ins that are solid where the block is not.** Powder snow can be stood on up to 1.16.5 by who has no pack, on 1.8 by who has not turned it on. *Read in code.* [BLOCKS](../BLOCKS.md) has them all, on every version. Start: the block tables ([MAPPINGS](MAPPINGS.md)).
+- **Blocks that go by who stands on them.** The server puts nobody back for any of it (*measured* with bots on every version up to 26.1, and with the pack from 1.9 to 1.16.5, all with 100 ms on the line, stage `soft-ground`), but some of it feels otherwise:
+  - In leather boots a player with the pack sinks into powder snow up to 1.16.5, where it is a plant. To show it as solid to who wears them, every chunk in sight would have to come anew each time the boots
+    go on or off.
+  - Scaffolding is a ladder up to 1.13.2. No block there can be both climbed and stood on, so one slides down from the top and holds on by sneaking.
+  - Cave vines go as a fern up to 1.15.2, which can be aimed at from all sides for the berries, but not climbed. Weeping and twisting vines are a vine, and up to 1.13.2 a game climbs one only while it walks
+    against something solid, which hanging vines have not.
+  - A column of bubbles is still water up to 1.12.2.
+- **Stand-ins that are solid where the block is not.** Powder snow can be stood on up to 1.16.5 by who has no pack, on 1.8 by who has not turned it on (*measured* with bots). [BLOCKS](../BLOCKS.md) has them all, on every version. Start: the block tables ([MAPPINGS](MAPPINGS.md)).
 - **A refused placing is only tried on samples**: doors, beds, a tall plant, fences and what else is joined to its neighbours, and buckets when the
   server says no (scenes `refused-halves.json` and `refused-neighbours.json`, and `protected` and `buckets` in the survival suite). What is allowed has been gone through: every item placed on land and in water, and
   every block clicked with an empty hand and 29 items, does on 1.8.9, 1.9.4, 1.12.2, 1.13.2, 1.14.4, 1.16.5, 1.17.1, 1.19.4, 1.20.4 and 1.21.1 what it does on 26.4.1
@@ -119,6 +134,23 @@ packets. What is left:
 
 ### Containers and crafting
 
+- **Windows that still open as another one with the pack**, of the 24 kinds in [WINDOWS](../WINDOWS.md). The picture of a window is an item that lies in a slot the window has no use for
+  ([how](LEGACY_TEXTURES.md#windows)), so one that uses all of its slots can't have a picture. *Read in the games' own code and files*, and the pictures *seen in Mojang's own game*.
+  - The jukebox, up to 26.3, is a chest, and looks like one in 26.4 too. Only the line "Playing Next" below a disc is missing. It would take a line more on a stack that the player may move.
+  - The blast furnace and the smoker, up to 1.13.2, are a furnace with their own title. There is nothing left to see: 26.4.1 draws all three with the same pixels, flames and arrow too. They only count as another window.
+  - The lectern, up to 1.13.2, is the book itself with a page of buttons. That says more than a picture would.
+  - The shulker box, up to 1.10.2, is a chest with its own title. In 26.4.1 it is the picture of a chest too, with the player's own slots one pixel higher.
+  - The llama, up to 1.10.2, is a donkey with gray panes. The game draws the donkey into the window by itself, so a picture could only cover what is around it.
+  - On 1.8 none of them has a picture yet, which leaves 11 of 24 there. That game picks a model by item and damage only, and draws one at most 120 dots wide, where a window needs 162. Five models are free:
+    the slab of old wood (`stone_slab` with damage 2), and those of a drawn bow (damage 1 to 3) and a cast rod (damage 1), which a stack that can't break gets in a window and the game itself shows only in the hand.
+    Put together from small parts, such as a gray cover for each slot a window lacks, an arrow and a hammer, they could make about three windows: the smithing table, the crafter and the grindstone. All seven would take about ten. *Read in the
+    1.8.9 code*, not tried.
+- **What the pictures of windows lack**: the bar of the stonecutter and the loom can't be dragged and takes no wheel up to 1.13.2, since a game tells nobody of either in a chest. The armor stand of the smithing table, the nautilus and
+  the map on the cartography table's sheet are drawn by the newer game, not by a picture.
+- **The inventory key on a nautilus** opens the player's own inventory from 1.12 to 1.21.10, and in a boat with a chest up to 1.18.2. The game says nothing to the server then, unless the player sits on a horse. An invisible horse under
+  the player would do it, but it is higher than a nautilus and brings the hearts of a horse and a bar for jumping. *Read in code.*
+- **A dialog's text is typed in the chat** up to 1.21.5, because the book it is shown as has no line to type in. The window of an anvil has one, for a name of 30 to 50 letters. Nobody has tried it. A dialog while the
+  player joins, before they are in the world, isn't shown: a game that old can show nothing there but a question about a pack. Start: `engine/steps/s770_771/dialogs.calx`.
 - **Some clicks with a bundle are answered with the whole window** from 1.17 to 1.20.4: one that finds no room though the bundle has fewer than 64 items, and one on a stand-in that fills a slot with another number of items.
   The game may think of another number than the server, and then something else fits. On a slow connection the player sees an older picture for a moment. *Read in the code* (`engine/steps/s765_766/bundles.calx`).
 
@@ -129,9 +161,17 @@ out. All *read in the client's files* unless it says otherwise.
 
 - **Stand-ins of another size**, *measured* with the table, where the old game has nothing closer that also moves and answers as the entity does: a turtle is a squid and a phantom a bat up to 1.12.2, a bee a
   parrot or a bat up to 1.14.4, a warden an iron golem up to 1.18.2, a camel a horse up to 1.19.2 so that it can be ridden, a llama a horse up to 1.10.2. Start: `tools/datagen/mappings/fallbacks.txt`.
-- **Mobs that only games before 1.19.4 lack** are shown there too, 37 of them, with armor stands ([MOB_LOOKS](MOB_LOOKS.md)). Missing: the rarer tropical fish on 1.9 to 1.12.2, which are white, and sitting, sleeping and lying down.
-- **Newer mobs as they really look**: with the pack, the copper golem, bogged, armadillo, creaking, parched, frostbite, happy ghast, breeze, sulfur cube and both nautiluses on 1.19.4 and newer, and the cows, pigs and chickens of cold and warm places ([MOB_LOOKS](MOB_LOOKS.md)). They walk and swim as the client's own animations say. Next are the camel husk and the wolves of other places. The newer shapes of old babies, such as a calf, are missing too. Games before 1.19.4 have
-  no displays and would need armor stands. One that is scaled (`minecraft:scale`) has its usual size, and boats can't be shown so: a boat is drawn although it is told to be invisible. *Seen in Mojang's own game* on 1.20.1, 1.21.4 and 1.21.10.
+- **Newer mobs as they really look**: with the pack, the copper golem, bogged, armadillo, creaking, parched, frostbite, happy ghast, breeze, sulfur cube and both nautiluses on 1.9 and newer, and the cows, pigs and chickens of cold and warm places ([MOB_LOOKS](MOB_LOOKS.md)). They walk and swim as the client's own animations say, and wear their harnesses, saddles and armor. Next are the camel husk and the wolves of other places. The newer shapes of old babies, such as a calf, are missing too. One that is scaled (`minecraft:scale`) has its usual size, and boats of pale oak and poplar stay oak ones: a boat is drawn although it is told to be invisible, and the player has to be able to row what is there. *Seen in Mojang's own game* on 1.20.1, 1.21.4 and 1.21.10.
+- **Up to 1.19.3 those mobs are [on armor stands](MOB_LOOKS.md#on-armor-stands)**, 16 for a player, and 37 more that only these games lack, such as a drowned on 1.12.2 or a warden on 1.18.2. What is missing there:
+  - *The rarer tropical fish on 1.9 to 1.12.2*, which are white.
+  - *Sitting, sleeping and lying down*, of a fox, a panda or a camel.
+  - *The shadow on the ground.* A falling `barrier` draws nothing and casts one of half a block (*read in the 1.12.2 and 1.16.5 jars*). It would be one more entity for each mob, and its box can catch the crosshair. Not tried.
+  - *A happy ghast*: a head can wear nothing larger than four times its size, and its body would have to be larger.
+  - *A bow or food at a mob's left leg, left arm or low head* waits for half a second up to 1.16.1, as those parts are on stands with a size.
+  Start: `engine/puppets.calx`.
+- **A boat's chest from 1.9 to 1.18.2** is the game's own chest on the head of an unseen armor stand in the back seat, three fifths as wide as the real one. With the pack it could have
+  the right size: the stand's chest needs a look of its own for that. When another player steers, the chest leads the boat a little in a fast turn, because these games ease a boat's turn longer than
+  a stand's. 1.8 has one seat in a boat and shows no chest. Start: `engine/steps/s758_759/chests.calx`.
 - **A mannequin before 1.21.9** is a player with its skin, gear, pose and name. The line below its name is left out: a text display could show it
   from 1.19.4 on. So is a name that only shows when the player aims at the figure, and a skin the server knows by its owner's name alone, which a newer game
   looks up at Mojang. Start: `engine/steps/s772_773/figures.calx`.
@@ -175,8 +215,8 @@ out. All *read in the client's files* unless it says otherwise.
 - **A chunk that took more than 20 ms now and then** is probably gone, which more evenings have to show. It was *seen* 13 times in 86 evenings of bots on GitHub's
   machines, among 268 million calls: chunks of 27 to 37 KB to players on 1.16.5, 1.20.1, 1.21.1 and 1.21.8 that took 25 to 53 ms, though a
   chunk in flight is at most 74,000 loop turns, far below a millisecond ([how](TESTING.md#the-slowest-call)). Until 24 December 2026 Calcite also counted the time in which the machine let something else run on that processor.
-  It no longer does (Calcite #1738). That this was the cause is *suspected*, not shown. Since then: 3 evenings with 12.7 million calls, none over
-  20 ms, the longest 8.4 (run 51574071827). It came once in 6.6 evenings before, so about 20 without one would settle it.
+  It no longer does (Calcite #1738). That this was the cause is *suspected*, not shown. Since then: some 92 million calls, as many as in 29 of those
+  evenings, and none over 20 ms, also with 50 and 100 older players at once (run 51579746916). It came once in 6.6 evenings before.
 
 ### Tools and tests
 

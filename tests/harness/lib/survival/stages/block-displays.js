@@ -12,6 +12,8 @@ const FIRST = 14100000
 const DISPLAYS = 762
 /** How many there are at most: half as many armor stands as displays (`Laid.dress` in laid.calx). */
 const MOST = 1024
+/** How far from the eyes the middle of a small one may be, which is shown to nobody farther off (`CLOSE` in laid.calx). */
+const CLOSE = 16
 const FEET = 20 / 4096
 /** The place beside a block that a model is shown from. */
 const BESIDE = [[0, 0, 0], [0, -1, 0], [0, 1, 0], [0, 0, -1], [0, 0, 1], [-1, 0, 0], [1, 0, 0]]
@@ -64,13 +66,14 @@ export default {
   timeoutMs: 90000,
   async run (ctx) {
     const { server, client, protocol } = ctx
-    const { coats, looks, real, wears } = shownOn(protocol)
-    if (!ctx.options.packs || !coats.length) return 'skipped'
+    const { coats, looks, real, wears, carriers } = shownOn(protocol)
+    // On 1.8 it is whole-blocks.js.
+    if (!ctx.options.packs || !coats.length || carriers.length) return 'skipped'
     const own = below(protocol)
     // Before 1.13 the tables have an item's number and its damage as one.
     const goesAs = wears.map(id => below(protocol, 'item')[id]).map(id => protocol < 393 ? id >> 4 : id)
     // A stand-in that lends itself to another block is shown as a state just like it.
-    const under = new Map([...looks, ...real])
+    const usual = new Map([...looks, ...real])
     const sides = new Map(coats.flatMap(c => c.states.flat().map(m => [c.model + (m >> 3), m & 7])))
     const heard = listen(client)
     const start = Date.now()
@@ -78,9 +81,9 @@ export default {
     const now = () => shown(heard.since(start, PACKETS), protocol, sides, lift, goesAs)
     // One of each kind, in the state with the most models: all stairs of a kind have the same.
     const kinds = [...Map.groupBy(coats, c => c.pattern).values()].map(([one]) => {
-      const dry = one.states.map((models, i) => ({ id: one.first + i, models })).filter(s => !/waterlogged=true/.test(stateText(s.id)))
+      const dry = one.states.map((models, i) => ({ id: one.first + i, models, lies: one.under[i], small: one.near[i] })).filter(s => !/waterlogged=true/.test(stateText(s.id)))
       return dry.reduce((a, b) => b.models.length > a.models.length ? b : a)
-    })
+    }).sort((a, b) => b.small - a.small)
     const placed = kinds.map((kind, i) => ({ ...kind, pos: at(2 * (i % WIDE) - Math.min(WIDE, kinds.length) + 1, 1 + 2 * Math.floor(i / WIDE), 5) }))
     // `eye` as [x, y, z]: what is shown from a side has to be there for who can see that side, and may be for who nearly can.
     const wanted = ({ models, pos: { x, y, z } }, [ex, ey, ez]) => models.map(m => ({
@@ -93,6 +96,13 @@ export default {
     /** What is wrong with the displays over `block` for a player whose eye is at `eye`, or null. */
     const wrong = (block, eye) => {
       const there = over(block.pos).map(d => d.number - FIRST)
+      const away = Math.hypot(...[block.pos.x, block.pos.y, block.pos.z].map((n, i) => n + 0.5 - eye[i])) - CLOSE
+      if (block.small && Math.abs(away) < 1) return null
+      const none = block.small && away > 0
+      // What the client has under them, which is the stand-in as long as there are none.
+      const state = own[(!none && block.lies) || (usual.get(block.id) ?? block.id)]
+      if (client.block(block.pos)?.state !== state) return `${client.block(block.pos)?.name} (${client.block(block.pos)?.state}) in its place, not ${state}`
+      if (none) return there.length ? `${there.length} displays, and is too far off for any` : null
       const asked = wanted(block, eye)
       const least = asked.filter(w => w.must).length
       if (there.length < least || there.length > asked.length) return `${there.length} displays, not ${least}${least === asked.length ? '' : ` to ${asked.length}`}`
@@ -112,7 +122,6 @@ export default {
       for (const { id, pos } of placed) {
         await server.order(`setblock ${spot(pos)} minecraft:${stateText(id)} strict`)
       }
-      for (const b of placed) if (!await ctx.until(() => client.block(b.pos)?.state === own[under.get(b.id) ?? b.id], 1500)) ctx.problem(`${stateText(b.id)} isn't its stand-in to the client but ${client.block(b.pos)?.name}`)
       await check('placed', eye)
       const extra = stray()
       if (extra.length) ctx.problem(`${extra.length} displays are over nothing, the first at ${extra[0].at.map(n => n.toFixed(2)).join(' ')}`)
@@ -150,7 +159,8 @@ export default {
       // Who watches as a spectator sees stands that are invisible, so there are none.
       if (protocol < DISPLAYS) {
         await server.order(`gamemode spectator ${ctx.username}`)
-        if (!await ctx.until(() => !now().length, 3000)) ctx.problem(`a spectator has ${now().length} stands`)
+        const bare = b => client.block(b.pos)?.state === own[usual.get(b.id) ?? b.id]
+        if (!await ctx.until(() => !now().length && placed.every(bare), 3000)) ctx.problem(`a spectator has ${now().length} stands, and ${placed.filter(b => !bare(b)).map(b => name(b.id)).join(', ') || 'nothing'} without its stand-in`)
         await server.order(`gamemode survival ${ctx.username}`)
         await check('in survival again', await stand(0, 0))
       }

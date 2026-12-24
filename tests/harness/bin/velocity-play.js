@@ -135,7 +135,7 @@ run(async () => {
         return itemCount ? client.itemNames.get(itemId) + (model ? ` ${model}` : '') : null
       }
       const right = seen => {
-        // The first of a version to come gets the server's pack alone.
+        // The first of a version to come has the server's pack alone until the one of both is made.
         if (theirs && seen && !seen.includes(' ')) return true
         if (!pack) return seen && !seen.includes(' ')
         if (byWear(protocol)) return STACK.test(seen)

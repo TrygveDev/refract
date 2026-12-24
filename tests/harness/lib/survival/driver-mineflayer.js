@@ -58,6 +58,21 @@ function remembersMove (client) {
   }
 }
 
+/**
+ * While the caller moves the player (`inAir`), mineflayer says nothing of its own about where they are but the answer to a teleport.
+ * With its physics off it still says each new place once more, and a game says where it is once a tick.
+ */
+export function callerMoves (client) {
+  const write = client.write
+  let answers = false
+  client.moveAsCaller = params => write.call(client, 'position_look', params)
+  client.write = function (name, params) {
+    if (client.callerMoves && !answers && /^(?:position|position_look|look|flying)$/.test(name)) return
+    answers = name === 'teleport_confirm'
+    return write.call(this, name, params)
+  }
+}
+
 // 1.21.2 and 1.21.3 answer a teleport with the move first and the confirmation behind it. mineflayer
 // sends every version's in the order the others have.
 export function confirmsLast (client) {
@@ -113,6 +128,8 @@ export class MineflayerDriver {
     // How often it was not the window onto the world that did, and the client's height the last time.
     this.placed = 0
     this.putAt = null
+    /** Whether the server has put the player somewhere and mineflayer, which waits for its next tick with that, hasn't answered yet. */
+    this.unanswered = false
     this.ended = null
   }
 
@@ -147,6 +164,7 @@ export class MineflayerDriver {
     if (protocol >= 768) onePerTick(client)
     remembersMove(client)
     if (protocol === 768) confirmsLast(client)
+    callerMoves(client)
     if (protocol <= 754) quietTransactions(client)
     const emit = client.emit
     if (protocol >= 759) {
@@ -174,6 +192,7 @@ export class MineflayerDriver {
     client.on('error', e => this.log(`client error: ${e.message}`))
     bot.on('error', e => { if (!/ECONN|EPIPE/.test(e.message)) report.handlerErrors.push({ event: 'bot error', error: e.message }) })
     bot.on('kicked', reason => { this.ended = `kicked: ${typeof reason === 'string' ? reason : JSON.stringify(reason)}` })
+    bot.on('forcedMove', () => { this.unanswered = false })
     bot.on('end', reason => { this.ended ??= `connection ended: ${reason}` })
     client.on('packet', (data, meta) => this.observe(meta.name, data))
     let timer
@@ -193,6 +212,7 @@ export class MineflayerDriver {
     this.book.observe(name, data)
     if (name === 'open_book' || (name === 'custom_payload' && /^(?:MC\|BOpen|minecraft:book_open)$/.test(data.channel))) this.read.push(this.slots()[36 + this.held()])
     if (name === 'position') {
+      this.unanswered = true
       this.moved++
       const by = windowMoves(this.protocol, data)
       this.lift += by
@@ -493,10 +513,10 @@ export class MineflayerDriver {
     await this.bot.activateBlock(this.bot.blockAt(this.toClient(pos)), normal, point ? new Vec3(point.x, point.y, point.z) : undefined)
   }
 
-  /** The ID of the entity nearest to `pos`, items and the player left out. `only` is a type it has to be. */
+  /** The ID of the entity nearest to `pos`, items and the player left out. `only` is a type it has to be: before 1.11 a boat was a `Boat`. */
   entityAt (pos, within = 1.5, only = null) {
     const at = this.toClient(pos)
-    const near = Object.values(this.bot.entities).filter(e => e !== this.bot.entity && (only ? entityName(e.name) === only : entityName(e.name) !== 'item'))
+    const near = Object.values(this.bot.entities).filter(e => e !== this.bot.entity && (only ? entityName(e.name)?.toLowerCase() === only : entityName(e.name) !== 'item'))
       .map(e => ({ id: e.id, d: e.position.distanceTo(at) })).filter(e => e.d < within).sort((a, b) => a.d - b.d)
     return near[0]?.id ?? null
   }
@@ -580,13 +600,14 @@ export class MineflayerDriver {
   inAir (on) {
     this.bot.entity.velocity.set(0, 0, 0)
     this.bot.physicsEnabled = !on
+    this.wire.callerMoves = on
   }
 
   /** One tick's move to `p`, looking as it says in degrees. */
   soar (p, onGround = false) {
     const y = p.y + this.lift
     this.bot.entity.position.set(p.x, y, p.z)
-    this.wire.write('position_look', { x: p.x, y, z: p.z, yaw: p.yaw, pitch: p.pitch, onGround, flags: { onGround, hasHorizontalCollision: false } })
+    this.wire.moveAsCaller({ x: p.x, y, z: p.z, yaw: p.yaw, pitch: p.pitch, onGround, flags: { onGround, hasHorizontalCollision: false } })
   }
 
   /** Walks over land for `ms`, jumping at what is in the way and turning where that doesn't help. */

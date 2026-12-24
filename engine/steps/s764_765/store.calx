@@ -23,6 +23,7 @@ pub const TNT_BLOCK_STATE: u8 = 9
 /// 23. `crafting` (11 there, the crafting table's) is the 1.20.2 menu with the crafter's nine slots
 /// and a place for what they make (registry reports of both).
 pub const CRAFTER_3X3: i32 = 7
+pub const GENERIC_9X3: i32 = 2
 pub const CRAFTING: i32 = 11
 
 pub struct Store {

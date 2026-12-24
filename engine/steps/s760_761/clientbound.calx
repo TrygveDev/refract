@@ -9,11 +9,12 @@ import session.{Codec}
 import step.{Ctx, Handler, LoginHandler, Through}
 import steps.s760_761.players
 import steps.s760_761.store.{BAMBOO_WOOD, BOAT, BOAT_WOOD, CAMEL, CAMEL_COAT, CAMEL_FIRST, CHEST_BOAT, CLOUD_RADIUS, EFFECT_CLOUD, FALLING_BLOCK, OAK_WOOD, Store, new_store, old_block_entity}
+import types.changed.{pass_records}
 import types.chunk.{sections_counted}
 import types.column.{Column}
 import types.stats
 import types.substitute.{note}
-import types.tags.{members, restore}
+import types.tags.{pass_tags}
 import types.v119
 import wire.{MAX_STRING, Reader, Writer, from_hex, to_hex}
 import words.component.{Words}
@@ -324,13 +325,7 @@ pub struct MultiBlockChange {}
 impl Handler<Store> for MultiBlockChange {
     fn run(ctx: mut Ctx<Store>) ! Error {
         try ctx.r.copy_to(mut ctx.w, 9usize)
-        let n = try ctx.r.count(MAX_LIST)
-        ctx.w.varint(i32.wrap(n))
-        for _ in 0usize..n {
-            let record = try ctx.r.varlong()
-            let state = try ctx.store.down.state(i32.wrap(record >> 12))
-            ctx.w.varlong((i64(state) << 12) | (record & 0xFFF))
-        }
+        try pass_records(ctx.store.down, mut ctx.r, mut ctx.w)
     }
 }
 
@@ -650,15 +645,8 @@ impl Handler<Store> for UpdateTags {
         for _ in 0usize..n {
             let registry = try ctx.r.string(MAX_STRING)
             ctx.w.string(registry, MAX_STRING)
-            let tags = try ctx.r.count(MAX_LIST)
-            ctx.w.varint(i32.wrap(tags))
-            var entries = Writer.new()
-            for _ in 0usize..tags {
-                try ctx.r.copy_string(mut ctx.w, MAX_STRING)
-                try members(registry, ctx.store.down, ctx.store.up, mut ctx.r, mut ctx.w, mut entries)
-            }
+            try pass_tags(registry, ctx.store.down, ctx.store.up, mut ctx.r, mut ctx.w)
         }
-        try restore(ctx.lo, mut ctx.w)
     }
 }
 

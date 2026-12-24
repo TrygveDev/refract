@@ -5,6 +5,7 @@ import { FACTS } from './facts/all.mjs'
 import { factsOf } from './facts.js'
 import { NAMED } from './items.js'
 import { Jar, VERSION, fetchJar } from './jar.js'
+import { loose } from './plates.js'
 import { counts } from './report.js'
 import { Layers, clouds, faults, oldStrangers, strangers } from './verify.js'
 import { make } from './version.js'
@@ -18,16 +19,17 @@ const all = new Map()
 function told (p) {
   if (!p) return null
   const name = ({ block, ...more }) => ({ ...more, block: { name: block.name } })
-  const { client, chosen: c, coats, list, files, ...rest } = p
+  const { client, chosen: c, coats, list, files, empty, not, newest: _, ...rest } = p
+  const why = new Map(not?.map(n => [n.block, n.why]))
   const laid = new Map(coats?.all.map(({ block, some }) => [block, some ? 'some' : 'all']))
   return {
     ...rest,
     files: [...files],
-    coats: coats && { items: coats.items, patterns: coats.patterns, blocks: coats.blocks, models: coats.models },
+    coats: coats && { items: coats.items, unders: coats.unders, patterns: coats.patterns, blocks: coats.blocks, models: coats.models },
     chosen: c && {
       missing: c.missing.map(b => b.name),
       shown: c.shown.map(s => ({ ...name({ block: s.block }), fewer: s.fewer, aimed: s.looks.some(l => !l.carrier.only) })),
-      left: c.left.map(l => ({ ...name(l), coat: laid.get(l.block) === 'all', some: laid.get(l.block) === 'some' })),
+      left: c.left.map(l => ({ ...name(l), coat: laid.get(l.block) === 'all', some: laid.get(l.block) === 'some', bare: why.get(l.block) })),
       spare: c.spare.map(s => ({ by: s.by })),
       free: c.free.map(s => ({ by: s.by }))
     },
@@ -45,10 +47,11 @@ async function check (entry, bytes) {
   const p = await made(entry)
   all.delete(entry.version)
   const zip = new Jar(p.version, '', Buffer.from(bytes))
-  const seen = !p.chosen ? [] : p.list ? strangers(zip, p.client, newest, p.chosen.shown, p.list) : oldStrangers(zip, p.client, newest, p.chosen.shown)
+  const seen = !p.chosen ? [] : p.list ? strangers(zip, p.client, newest, [...p.chosen.shown, ...p.empty], p.list) : oldStrangers(zip, p.client, newest, [...p.chosen.shown, ...p.empty])
   // From 1.21.2 an item names a model of its own, so looks for items alone change nothing the game has.
   const hides = p.protocols[0] >= NAMED && !p.states.length ? [...zip.files.keys()].filter(f => f.startsWith('assets/') && p.client.files.has(f)) : []
-  if (p.coats) seen.push(...torn(new Layers(zip, p.client), newest, p.coats.all, p.coats, p.protocols[0]))
+  if (p.coats?.carries) seen.push(...loose(new Layers(zip, p.client), p.client, newest, p.coats))
+  else if (p.coats) seen.push(...torn(new Layers(zip, p.client), p.newest, p.coats.all, p.coats, p.protocols[0]))
   return [...faults(zip, p.client, p.protocols[0]), ...clouds(zip, p.protocols.at(-1)), ...seen, ...hides.map(f => `${f} is the game's own`)].map(f => `${p.version}: ${f}`)
 }
 

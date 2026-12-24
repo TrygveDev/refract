@@ -36,7 +36,7 @@
 /// is.
 module steps.s777_778.items
 
-import nbt.tag.{Form, copy, skip}
+import nbt.tag.{Form, copy}
 import steps.s777_778.armor.{HIDES_DYE_FROM, leather_for, own_leather, stays_usual}
 import steps.s777_778.looks.{ItemLooks}
 import steps.s777_778.maps.{DISPENSE_BEHAVIOR, Maps, SILENT_777}
@@ -118,6 +118,8 @@ pub struct Items {
     pub unseen: Unseen = Unseen {}
     /// The protocol of the client. Newer armor is shown to an older one as another kind (`armor`).
     pub client: i32 = i32.MAX
+    // The components nearly every stack has, for `Reader.pass_components`.
+    forms: List<u8>
 }
 
 // Has the tooltip leave component `kind` out: beside the wear that shows the client what the item is (`looks`), or alone.
@@ -134,7 +136,20 @@ fn hide(patch: mut Patch, kind: i32) ! Error {
 
 impl Items {
     pub fn new(maps: own Maps) -> Items {
-        return Items { maps: maps }
+        var forms: List<u8> = []
+        for kind in 0i32..STORED_ENCHANTMENTS + 1 {
+            forms.push(match kind {
+                // Numbers: max_stack_size, max_damage, damage, repair_cost
+                1 | 2 | 3 | 19 => 1u8,
+                // custom_data, custom_name, item_name
+                0 | 6 | 9 => 2u8,
+                // lore
+                11 => 3u8,
+                ENCHANTMENTS | STORED_ENCHANTMENTS => 4u8,
+                _ => 0u8,
+            })
+        }
+        return Items { maps: maps, forms: forms }
     }
 
     /// A `Slot`: an item stack that may be empty. An item 26.3 has only a stand-in for is marked and
@@ -352,13 +367,14 @@ impl Items {
         let added = try r.count(MAX_LIST)
         let removed = try r.count(MAX_LIST)
         for _ in 0usize..added {
+            let at = r.mark()
             let kind = try r.varint()
-            let c = try self.maps.canon(kind)
             let start = r.mark()
-            if c == CONTAINER {
+            if (try self.maps.canon(kind)) == CONTAINER {
                 closed = some(try self.contents(mut r))
             } else {
-                try self.pass(c, mut r, mut unused)
+                r.seek(at)
+                try self.pass(1usize, mut r, mut unused)
             }
             var body = Writer.new()
             r.copy_since(start, mut body)
@@ -368,28 +384,17 @@ impl Items {
         return some((stack, closed))
     }
 
-    // Passes over component `c`. A window of full boxes has ten thousand of them, so what nearly every stack has isn't written anew only to be
+    // Passes over `n` components. A window of full boxes has ten thousand of them, so what nearly every stack has isn't written anew only to be
     // forgotten. `unused` takes what `component` makes of the others.
-    fn pass(self, c: i32, r: mut Reader, unused: mut Writer) ! Error {
-        match c {
-            // Numbers: max_stack_size, max_damage, damage, repair_cost
-            1 | 2 | 3 | 19 => _ = try r.varint(),
-            // custom_data, custom_name, item_name
-            0 | 6 | 9 => try skip(mut r, Form.Nameless),
-            // lore
-            11 => {
-                for _ in 0usize..(try r.count(MAX_LIST)) { try skip(mut r, Form.Nameless) }
-            },
-            ENCHANTMENTS | STORED_ENCHANTMENTS => {
-                for _ in 0usize..(try r.count(MAX_LIST)) {
-                    _ = try r.varint()
-                    _ = try r.varint()
-                }
-            },
-            _ => {
-                unused.clear()
-                try self.component(c, mut r, mut unused, 0)
-            },
+    fn pass(self, n: usize, r: mut Reader, unused: mut Writer) ! Error {
+        var passed = 0usize
+        loop {
+            passed += r.pass_components(n - passed, self.forms)
+            if passed == n { return }
+            unused.clear()
+            let c = try self.maps.canon(try r.varint())
+            try self.component(c, mut r, mut unused, 0)
+            passed += 1usize
         }
     }
 
@@ -437,14 +442,23 @@ impl Items {
         _ = try varint(mut r, mut w)
         let added = try r.count(MAX_LIST)
         let removed = try r.count(MAX_LIST)
+        if not shown {
+            try self.pass(added, mut r, mut unused)
+            try r.skip_varints(removed)
+            w.varint(0)
+            w.varint(0)
+            return
+        }
         var kept = Writer.new()
         var n = 0
         for _ in 0usize..added {
+            let at = r.mark()
             let kind = try r.varint()
             let c = try self.maps.canon(kind)
             let start = r.mark()
-            try self.pass(c, mut r, mut unused)
-            if not shown or not NAMING.contains(c) { continue }
+            r.seek(at)
+            try self.pass(1usize, mut r, mut unused)
+            if not NAMING.contains(c) { continue }
             kept.varint(kind)
             n += 1
             if c == WRITTEN_BOOK or c == PROFILE {
@@ -456,7 +470,7 @@ impl Items {
                 r.copy_since(start, mut kept)
             }
         }
-        for _ in 0usize..removed { _ = try r.varint() }
+        try r.skip_varints(removed)
         w.varint(n)
         w.varint(0)
         w.append(kept)
@@ -826,7 +840,7 @@ impl Items {
             WRITTEN_BOOK => {
                 try titled(mut r, mut w)
                 let n = try list(mut r, mut w)
-                for _ in 0usize..n {
+                for _ in r.copy_plain_pages(mut w, n)..n {
                     try self.text(mut r, mut w)
                     if try present(mut r, mut w) {
                         try self.text(mut r, mut w)

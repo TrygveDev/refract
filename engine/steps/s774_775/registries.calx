@@ -5,7 +5,7 @@ import nbt.tag.{Form, read, write}
 import std.nbt.{Tag}
 import step.{Ctx, Handler}
 import steps.s774_775.store.{Store}
-import types.tags.{every_member, restore}
+import types.tags.{pass_every}
 import wire.{MAX_STRING, Reader, Writer}
 
 const MAX_LIST: usize = 1048576
@@ -239,12 +239,7 @@ impl Handler<Store> for UpdateTags {
             let drop = is_new(registry.copy())
             var one = Writer.new()
             one.string(registry, MAX_STRING)
-            let tags = try ctx.r.count(MAX_LIST)
-            one.varint(i32.wrap(tags))
-            for _ in 0usize..tags {
-                try ctx.r.copy_string(mut one, MAX_STRING)
-                try every_member(registry, ctx.store.down.ids, mut ctx.r, mut one)
-            }
+            try pass_every(registry, ctx.store.down.ids, mut ctx.r, mut one)
             if not drop {
                 body.raw(one.into_bytes())
                 kept += 1
@@ -252,7 +247,6 @@ impl Handler<Store> for UpdateTags {
         }
         ctx.w.varint(kept)
         ctx.w.raw(body.into_bytes())
-        try restore(ctx.lo, mut ctx.w)
     }
 }
 

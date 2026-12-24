@@ -7,9 +7,12 @@
 /// - **Turns** go out when they are due, each part by itself, for how the client has the mob in that moment. The model is held so that its joint is in that of the
 ///   stand's head (`textures.bones.worn`), so a part turns where it is joined.
 ///
-/// The stands are no markers: a game up to 1.12.2 draws what it sees the box of, and one up to 1.16.1 lights what an entity wears by where that looks from, which is its
-/// feet for a marker. They are small, and lie in the mob's own box. Only what shines is on a marker. That one is on fire, which is full light, and it has no
-/// size, so there are no flames.
+/// Most stands have no size, so that the crosshair and arrows go through them to the mob, whose own box is there. But a game draws a stand only while it sees where that
+/// is, and one up to 1.16.1 lights what an entity wears by where that looks from, which is its feet if it has no size. So the parts that stick to the ground there, and
+/// those far above their stand's feet, are on stands with a size (`textures.bones.is_thin`). They are small, and lie mostly in the mob's own box. One that is in the way
+/// of a player who holds the button gives way for a while (`Strings.size`).
+///
+/// What shines is on a stand that is on fire, which is full light. It has no size, so there are no flames.
 module puppets
 
 import alike.{NONE, doubles, floats, half, number, pair, shorts}
@@ -41,7 +44,6 @@ const ANGLES: i32 = 9
 /// Bits of `FLAGS` and of `STAND_FLAGS`.
 const BURNS: u8 = 0x01
 const INVISIBLE: u8 = 0x20
-const GLOWS: u8 = 0x40
 const SMALL: u8 = 0x01
 const NO_SIZE: u8 = 0x10
 /// Where a stand wears a block.
@@ -56,14 +58,20 @@ const SEEN: f64 = 0.25
 /// How high above its feet a stand looks from, and a small one (`getEyeHeight`).
 const EYES: f64 = 1.7775
 const SMALL_EYES: f64 = 0.49375
+/// How high they are.
+const HIGH: f64 = 1.975
+const SMALL_HIGH: f64 = 0.9875
+/// How far above the ground a stand that has fallen over is lit. Its game goes a little too far down when the next tick of the server's comes late.
+const CLEAR: f64 = 0.0625
+/// For how many ticks a stand gives way. A bow is drawn after 20 of them, and food is eaten after 32.
+const GIVES_WAY: i64 = 40
 
 /// The kinds of packets that are alike (`alike.calx`), behind those of `likeness`. Behind them come those of what is worn.
 const SPAWNS: i32 = 20
-const BEGINS: i32 = 21
-const MOVES: i32 = 25
-const TURNS: i32 = 26
-const SINKS: i32 = 27
-const FLAGGED: i32 = 32
+const MOVES: i32 = 21
+const TURNS: i32 = 22
+const BEGINS: i32 = 30
+const SIZES: i32 = 40
 pub const WEARS: i32 = 300
 
 /// The server's IDs of the packets that tell of stands, and of their entity type.
@@ -111,6 +119,10 @@ pub struct Stand {
     /// Whether it is a small one, and whether it shines or is only there for a name.
     small: bool
     lit: bool
+    /// Whether it has no size, as it is and as the client was told, and until when it has none because it was in the way.
+    thin: bool
+    told_thin: bool
+    aside: i64 = 0
     /// Whether it is told of something that isn't alike: a name, or what a cube has inside.
     known: bool = false
     /// How high above its feet what it shows is.
@@ -123,13 +135,17 @@ pub struct Stand {
 }
 
 impl Stand {
-    pub fn new(id: i32, small: bool, lit: bool) -> Stand { return Stand { id: id, small: small, lit: lit, high: if small { SMALL_JOINT } else { JOINT } } }
+    pub fn new(id: i32, small: bool, thin: bool, lit: bool) -> Stand {
+        return Stand { id: id, small: small, lit: lit, thin: thin or lit, told_thin: thin or lit, high: if small { SMALL_JOINT } else { JOINT } }
+    }
 
     /// One whose place is what it shows, as the name over it.
-    pub fn bare(id: i32) -> Stand { return Stand { id: id, small: true, lit: true, known: true, high: 0.0 } }
+    pub fn bare(id: i32) -> Stand { return Stand { id: id, small: true, lit: true, thin: true, told_thin: true, known: true, high: 0.0 } }
 
     /// One that wears a block. Its middle is so far above the joint, as a game holds it.
-    pub fn of_block(id: i32, small: bool) -> Stand { return Stand { id: id, small: small, lit: false, known: true, high: if small { SMALL_JOINT + 0.175 } else { JOINT + 0.25 } } }
+    pub fn of_block(id: i32, small: bool) -> Stand {
+        return Stand { id: id, small: small, lit: false, thin: false, told_thin: false, known: true, high: if small { SMALL_JOINT + 0.175 } else { JOINT + 0.25 } }
+    }
 }
 
 /// The stands of one mob.
@@ -185,17 +201,22 @@ impl Puppet {
         self.left -= 1
     }
 
-    /// How much higher a mob that has fallen over has to lie than it does, so that no stand looks from below the ground, which is at `ground`: what it wears would be black.
-    pub fn sunk(self, places: List<Vec>, ground: f64) -> f64 {
+    /// How much higher a mob that has fallen over has to lie than it does, so that no stand is lit from below the ground, which is at `ground`: what it wears would be black.
+    /// A game that lights them `by_box` looks as high up as a stand would reach, and another one where it looks from.
+    pub fn sunk(self, places: List<Vec>, ground: f64, by_box: bool) -> f64 {
         var out = 0.0f64
         for (i, s) in self.stands.enumerate() {
-            if not s.lit { out = out.max(ground + 0.01 - (places[i].y - s.high + (if s.small { SMALL_EYES } else { EYES }))) }
+            let lit_at = if by_box { if s.small { SMALL_HIGH } else { HIGH } } else { if s.small { SMALL_EYES } else { EYES } }
+            if not s.lit { out = out.max(ground + CLEAR - (places[i].y - s.high + lit_at)) }
         }
         return out
     }
 
+    /// The player's click went to stand `id`, and it gives way from now on.
+    pub fn gives_way(mut self, id: i32, now: i64) { for s in mut self.stands { if s.id == id { s.aside = now + GIVES_WAY } } }
+
     /// Whether the client is done with all it was told.
-    pub fn rests(self) -> bool { return self.left == 0 and self.faces.rests() and self.head.rests() and self.pitch.rests() }
+    pub fn rests(self) -> bool { return not self.stands.any(|s| s.aside != 0) and self.left == 0 and self.faces.rests() and self.head.rests() and self.pitch.rests() }
 }
 
 impl Strings {
@@ -227,7 +248,7 @@ impl Strings {
             out.push(told(if s.known { 0 } else { SPAWNS }, self.spawn, w, [number(0usize), half(ID + 8), doubles(from)]))
             w = Writer.new()
             w.varint(s.id)
-            for (index, bits) in [(FLAGS, unseen(s, false)), (STAND_FLAGS, (if s.small { SMALL } else { 0 }) | (if s.lit { NO_SIZE } else { 0 }))] {
+            for (index, bits) in [(FLAGS, INVISIBLE | (if s.lit { BURNS } else { 0 })), (STAND_FLAGS, looks(s))] {
                 w.u8(index)
                 w.varint(BYTE)
                 w.u8(bits)
@@ -237,7 +258,7 @@ impl Strings {
             w.bool(true)
             let at = turn_of(mut w, s)
             w.u8(END)
-            out.push(told(if s.known { 0 } else { BEGINS + (if s.small { 1 } else { 0 }) + (if s.lit { 2 } else { 0 }) }, self.metadata, w, [number(0usize), floats(at), NONE]))
+            out.push(told(if s.known { 0 } else { BEGINS + (if s.small { 1 } else { 0 }) + (if s.lit { 2 } else { 0 }) + (if s.told_thin { 4 } else { 0 }) }, self.metadata, w, [number(0usize), floats(at), NONE]))
         }
         self.place(mut p, places, yaw, false, now, mut out)
         p.placed = now
@@ -269,32 +290,22 @@ impl Strings {
         out.push(Drawn { id: self.metadata, body: w.into_bytes() })
     }
 
-    /// Takes the size from all stands. From 1.16.2 on they are as bright then as the brightest place they would reach, and not as the one they look from.
-    pub fn shrink(self, p: Puppet, out: mut List<Drawn>) {
-        for s in p.stands {
-            if s.lit { continue }
-            let size = if s.small { SMALL } else { 0 }
+    /// Tells of the stands that have a size now and had none, or the other way round. The ones that are in the way have none for a while. Once a mob has fallen over (`lies`)
+    /// all are lit from above the ground: by their size if the game looks as high as they reach (`by_box`), and else by where they look from.
+    pub fn size(self, p: mut Puppet, lies: bool, by_box: bool, now: i64, out: mut List<Drawn>) {
+        for s in mut p.stands {
+            if s.aside != 0 and now >= s.aside { s.aside = 0 }
+            let thin = s.lit or (if lies { by_box } else { s.thin or s.aside != 0 })
+            if thin == s.told_thin { continue }
+            s.told_thin = thin
+            let bits = looks(s)
             var w = Writer.new()
             w.varint(s.id)
             w.u8(STAND_FLAGS)
             w.varint(BYTE)
-            w.u8(size | NO_SIZE)
+            w.u8(bits)
             w.u8(END)
-            out.push(told(if s.known { 0 } else { SINKS + i32(size) }, self.metadata, w, [number(0usize), NONE, NONE]))
-        }
-    }
-
-    pub fn glow(self, p: Puppet, glows: bool, out: mut List<Drawn>) {
-        for s in p.stands {
-            if s.high == 0.0 { continue }
-            let flags = unseen(s, glows)
-            var w = Writer.new()
-            w.varint(s.id)
-            w.u8(FLAGS)
-            w.varint(BYTE)
-            w.u8(flags)
-            w.u8(END)
-            out.push(told(FLAGGED + i32(flags), self.metadata, w, [number(0usize), NONE, NONE]))
+            out.push(told(if s.known { 0 } else { SIZES + i32(bits) }, self.metadata, w, [number(0usize), NONE, NONE]))
         }
     }
 
@@ -361,8 +372,8 @@ impl Strings {
     }
 }
 
-// The flags of a stand.
-fn unseen(s: Stand, glows: bool) -> u8 { return INVISIBLE | (if s.lit { BURNS } else { 0 }) | (if glows { GLOWS } else { 0 }) }
+// What a stand is told of its size.
+fn looks(s: Stand) -> u8 { return (if s.small { SMALL } else { 0 }) | (if s.told_thin { NO_SIZE } else { 0 }) }
 
 // The entry with how a stand's head is turned. Gives where in `w` the angles are.
 fn turn_of(w: mut Writer, s: Stand) -> usize {

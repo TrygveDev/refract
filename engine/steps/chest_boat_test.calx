@@ -1,0 +1,75 @@
+/// A boat with a chest on a 26.4.1 server, for every client. One before 1.19 has only the boat, so its chest comes on a stand (`s758_759.chests`), but on 1.8,
+/// whose boats have one seat.
+module steps.chest_boat_test
+
+import gen.packets.{packet_names}
+import gen.versions.{protocols}
+import pipeline.{Atlas, Mode, Output, Translator}
+import state.{Bound, State}
+import steps.all.{step_between}
+import wire.{Reader, Writer}
+
+const SERVER: i32 = 779
+/// `oak_chest_boat` in 26.4.1 (registry report).
+const BOAT: i32 = 93
+
+fn id_of(protocol: i32, packet: str) -> i32 {
+    let at = packet_names(protocol, State.Play, Bound.Clientbound).position(|n| n == packet) else panic("protocol {protocol} has no {packet}")
+    return i32.wrap(at)
+}
+
+// What the client is told after the server's packet `name`: each packet's name and body.
+fn told(t: mut Translator, client: i32, name: str, body: own Writer) -> List<(String, List<u8>)> ! Error {
+    var out = Output.new()
+    _ = t.clientbound(id_of(SERVER, name), body.into_bytes(), mut out)
+    for p in out.problems { panic("{client}: {name}: {p.message}") }
+    let names = packet_names(client, State.Play, Bound.Clientbound)
+    return out.to_client.map(|p| (String(names[usize.wrap(p.id)]), out.body(p)))
+}
+
+fn riders(all: List<(String, List<u8>)>) -> List<i32> ! Error {
+    let at = all.position(|p| p.0 == "set_passengers") else panic("nobody is told who rides")
+    var r = Reader.new(all[at].1.copy())
+    var out = List<i32>()
+    assert((try r.varint()) == 7)
+    for _ in 0usize..(try r.count(9usize)) { out.push(try r.varint()) }
+    return out
+}
+
+fn numbers(all: List<i32>) -> Writer {
+    var w = Writer.new()
+    for n in all { w.varint(n) }
+    return w
+}
+
+@test
+fn everybody_sees_the_chest_of_a_boat() ! Error {
+    var atlas = Atlas.new(protocols(), packet_names, step_between)
+    for client in protocols() {
+        var t = try Translator.new(mut atlas, client, SERVER, Mode.Strict)
+        t.set_state(State.Play)
+        var spawn = Writer.new()
+        spawn.varint(7)
+        spawn.raw([1u8; 16])
+        spawn.varint(BOAT)
+        // The position, no velocity, three angles and no data.
+        spawn.raw([0u8; 29])
+        let shown = try told(mut t, client, "spawn_entity", spawn)
+        let spawned = shown.filter(|p| p.0.starts_with("spawn_entity")).len()
+        let has_stands = client >= 107 and client < 759
+        // The newest get the server's own packet, which isn't among these.
+        assert(if has_stands { spawned == 3 } else { spawned < 2 }, "{client}: {spawned}")
+        if not has_stands { continue }
+        assert(shown.any(|p| p.0 == "entity_equipment"), "{client}")
+        // Two that the server knows nothing of, and behind a rider the one with the chest first.
+        let alone = try riders(shown)
+        assert(alone.len() == 2 and alone[0] < 0 and alone[1] < 0 and alone[0] != alone[1], "{client}: {alone}")
+        let ridden = try riders(try told(mut t, client, "set_passengers", numbers([7, 1, 9])))
+        assert(ridden == [9, alone[1], alone[0]], "{client}: {ridden}")
+        assert((try riders(try told(mut t, client, "set_passengers", numbers([7, 0])))) == alone, "{client}")
+        // Nothing is left of it, which 1.17 needs a packet for each.
+        var gone = 0usize
+        for (name, _) in try told(mut t, client, "entity_destroy", numbers([1, 7])) { if name.contains("destroy") { gone += 1 } }
+        assert(gone > 0, "{client}")
+    }
+}
