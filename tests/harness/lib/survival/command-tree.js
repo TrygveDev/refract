@@ -61,3 +61,13 @@ export function unreadable (protocol, packet, sent = []) {
     return []
   })
 }
+
+/**
+ * The places where more than one argument asks the server for suggestions. A game forgets its question when it
+ * asks the next one, and then it shows none of them: one line for each place.
+ */
+export function silenced ({ nodes, rootIndex }) {
+  const asks = i => nodes[i].extraNodeData?.suggestionType === 'minecraft:ask_server'
+  const places = [['/', nodes[rootIndex]], ...paths({ nodes, rootIndex })]
+  return places.filter(([, node]) => node.children.filter(asks).length > 1).map(([words, node]) => `after ${words}: ${node.children.filter(asks).map(i => nodes[i].extraNodeData.name).join(', ')}`)
+}

@@ -13,7 +13,7 @@ import { confirmsLast, inventoryIndexToWindow, pastOneClick, predictsDrop, reads
 import { ModernDriver, breakMs, digStatus } from '../lib/survival/driver-modern.js'
 import { predictClick } from '../lib/survival/clicks.js'
 import { hold } from '../lib/survival/held-button.js'
-import { parsersOf, paths, registriesIn, unreadable } from '../lib/survival/command-tree.js'
+import { parsersOf, paths, registriesIn, silenced, unreadable } from '../lib/survival/command-tree.js'
 import { slowRelay } from '../lib/survival/latency.js'
 import { BlockPredictions } from '../lib/survival/predictions.js'
 import { overview } from '../lib/survival/overview.js'
@@ -611,6 +611,9 @@ test('a tree of commands is read as strictly as Mojang\'s client reads it', () =
   assert.deepEqual(unreadable(777, tree, registriesIn('registry_data', { id: 'minecraft:damage_type' })), ['/recipe <recipe> looks up the registry minecraft:recipe'])
   assert.deepEqual(registriesIn('login', { dimensionCodec: { value: { 'minecraft:damage_type': {} } } }), ['minecraft:damage_type'])
   assert.deepEqual([393, 477, 758, 759].map(p => parsersOf(p)?.has('minecraft:nbt') ?? null), [true, false, false, null])
+  assert.deepEqual(silenced(tree), [])
+  const asks = name => ({ flags: { command_node_type: 2 }, children: [], extraNodeData: { name, suggestionType: 'minecraft:ask_server' } })
+  assert.deepEqual(silenced({ nodes: [{ flags: { command_node_type: 0 }, children: [1, 2] }, asks('item'), asks('block')], rootIndex: 0 }), ['after /: item, block'])
 })
 
 test('a block that breaks at one click takes as long as the attribute makes it', () => {

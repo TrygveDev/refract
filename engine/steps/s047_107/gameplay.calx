@@ -1,11 +1,12 @@
 /// Player interaction, presentation and replies that a 1.8 client cannot originate.
 module steps.s047_107.gameplay
 
+import fish.{of}
 import nbt.tag.{Form, skip}
 import state.{Bound, Dir, State}
 import std.json.{Json}
 import step.{Ctx, Handler, Table}
-import steps.s047_107.fish
+import steps.s047_107.fish.{clicked}
 import steps.s047_107.inventory
 import steps.s047_107.inventory.{plain, uses}
 import steps.s047_107.names.{teamed, under, update_all, walked}
@@ -194,8 +195,8 @@ impl Handler<Store> for Interact {
     fn run(ctx: mut Ctx<Store>) ! Error {
         var body = Writer.new()
         let id = try ctx.r.varint()
-        let swimmer = fish.of(id)
-        if swimmer != none { fish.clicked(mut ctx) }
+        let swimmer = of(id)
+        if swimmer != none { clicked(mut ctx) }
         body.varint(swimmer ?? under(id))
         let action = try ctx.r.varint()
         body.varint(action)

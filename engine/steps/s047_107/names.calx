@@ -4,6 +4,8 @@
 ///
 /// A mob that rides something is told no places, so its name shows as 1.8 does it by itself for as long. So does that of a mob that somebody rides, whose name
 /// newer games hide, and those of a team that hides them (`LivingEntityRenderer.shouldShowName`, 26.4.1 jar).
+///
+/// A fish always shows its name: nobody sees the mob one would aim at for it (`fish`).
 module steps.s047_107.names
 
 import step.{Ctx}
@@ -156,10 +158,11 @@ pub fn update_all(ctx: mut Ctx<Store>) {
 /// Puts a stand over entity `id` or takes it away, as its data, what it rides and who rides it say now. `named` and `flagged` are whether its name and its flags are new.
 pub fn update(ctx: mut Ctx<Store>, id: i32, named: bool = false, flagged: bool = false) {
     let mob = ctx.store.entities.get(id) else return
-    if (not mob.shows and not mob.titled) or not is_mob(mob.kind) or id < 0 or id >= LAST { return }
+    let wanted = mob.shows or mob.fish != 0
+    if (not wanted and not mob.titled) or not is_mob(mob.kind) or id < 0 or id >= LAST { return }
     let name = ctx.store.names.find(id)?.copy() ?? String("")
     let full = is_full(ctx.store)
-    let shows = mob.shows and not name.is_empty() and mob.flags & UNSEEN == 0 and not is_seated(ctx.store, id) and (mob.titled or not full) and not is_hidden(ctx.store, mob)
+    let shows = wanted and not name.is_empty() and mob.flags & UNSEEN == 0 and not is_seated(ctx.store, id) and (mob.titled or not full) and not is_hidden(ctx.store, mob)
     if shows == mob.titled and not (shows and (named or flagged)) { return }
     let clear = is_clear(ctx.store, mob)
     if shows and mob.flags & SNEAKS != 0 { ctx.store.faint.insert(id) } else { ctx.store.faint.remove(id) }
