@@ -130,6 +130,8 @@ export default {
         if (await server.count(item) !== 0) wrong.push(`${what}: the server still has it in the hand`)
         await server.ask(`kill @e[type=minecraft:${item}]`)
       }
+      // What grew around it would stand in the way of the next look at the ground.
+      if (item === 'bone_meal') await server.order(`fill ${spot(at(-7, 0, -7))} ${spot(at(7, 1, 7))} minecraft:air`)
       const top = other ? 'torch' : put
       if (item !== 'bone_meal' && !await server.hasBlock(above, top)) wrong.push(`${what}: there is no ${top} above it`)
     }
