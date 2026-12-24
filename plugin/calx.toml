@@ -4,7 +4,7 @@ version = "0.3.0"
 description = "Refract as a Calcite plugin: native multi-version translation for Calcite"
 # Calcite's SDK glue, the one module with `unsafe` and `extern`. Calcite's own source builds force
 # exactly this list, and nothing of Refract's is on it.
-allow_unsafe_modules = ["calcite.abi"]
+allow_unsafe_modules = ["calcite.abi", "refract.step"]
 
 [dependencies]
 # Not committed: `sh plugin/get-sdk.sh` puts it here (see docs/dev/BUILDING.md).

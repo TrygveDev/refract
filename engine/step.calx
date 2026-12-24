@@ -767,21 +767,16 @@ struct Maker<S> {
 impl<S> Factory for Maker<S> {
     fn instance(self) -> dyn Instance {
         let make = self.make
-        return Live<S> { handlers: self.handlers.copy(), store: some(make()), settings: none, client: i32.MAX, pictures: false, hook: self.serve }
+        let call = Call { handler: 0, lo: 0, hi: 0, dir: Dir.Down, bound: Bound.Clientbound, state: State.Handshake, lo_serverbound: State.Handshake, lo_clientbound: State.Handshake, hi_serverbound: State.Handshake, hi_clientbound: State.Handshake }
+        return Live<S> { handlers: self.handlers.copy(), ctx: Ctx<S> { r: Reader.new([]), w: Writer.new(), store: make(), lo: 0, hi: 0, from: 0, to: 0, dir: Dir.Down, bound: Bound.Clientbound, state: State.Handshake, words: Words.new(i32.MAX), pictures: false, call: call, effects: [], bytes: [], fault: none, settings: none }, hook: self.serve }
     }
 }
 
 // A step's handlers and its storage for one connection.
 struct Live<S> {
     handlers: Shared<List<Callback<S>>>
-    // Only empty while a handler has it.
-    store: S?
-    // Empty while a handler has it, and until the session configures the step.
-    settings: Shared<Settings>?
-    // The client's protocol: newer than everything until the session tells.
-    client: i32
-    // Whether it shows windows as pictures.
-    pictures: bool
+    // What a handler gets. The storage and the settings stay in it from one packet to the next.
+    ctx: Ctx<S>
     hook: (fn(mut S, i32))?
 }
 
@@ -789,11 +784,9 @@ impl<S> Instance for Live<S> {
     fn see(mut self, handler: usize, r: mut Reader, w: mut Writer) -> Seen {
         match self.handlers.value[handler] {
             Callback.Quick(f) => {
-                if let store = mut self.store {
-                    match f(mut store, mut r, mut w) {
-                        ok(seen) => return if w.problem() == none { seen } else { Seen.Full },
-                        err(_) => {},
-                    }
+                match f(mut self.ctx.store, mut r, mut w) {
+                    ok(seen) => return if w.problem() == none { seen } else { Seen.Full },
+                    err(_) => {},
                 }
             },
             _ => {},
@@ -804,12 +797,10 @@ impl<S> Instance for Live<S> {
     fn pass(mut self, handler: usize, column: mut Column) -> bool {
         match self.handlers.value[handler] {
             Callback.Through(f) => {
-                if let store = mut self.store {
-                    var words = Words.new(self.client)
-                    match f(mut store, mut column, mut words) {
-                        ok(done) => return done,
-                        err(_) => {},
-                    }
+                var words = Words.new(self.ctx.words.client)
+                match f(mut self.ctx.store, mut column, mut words) {
+                    ok(done) => return done,
+                    err(_) => {},
                 }
             },
             _ => {},
@@ -817,59 +808,66 @@ impl<S> Instance for Live<S> {
         return false
     }
 
-    fn run(mut self, io: own Io, codec: mut Codec) -> Io {
-        var back = io
-        if back.call.handler >= self.handlers.value.len() {
-            back.fault = some("the step has no handler number {back.call.handler}")
-            return back
+    fn run(mut self, io: mut Io, codec: mut Codec) {
+        if io.call.handler >= self.handlers.value.len() {
+            io.fault = some("the step has no handler number {io.call.handler}")
+            return
         }
-        let store = self.store.take() else {
-            back.fault = some(String("the step's storage is already in use"))
-            return back
-        }
-        let run = self.handlers.value[back.call.handler]
-        let call = back.call
-        var from = call.hi
-        var to = call.lo
-        if source_side(call.dir, call.bound) == Side.Lo {
-            from = call.lo
-            to = call.hi
-        }
-        var ctx = Ctx<S> { r: back.r, w: back.w, store: store, lo: call.lo, hi: call.hi, from: from, to: to, dir: call.dir, bound: call.bound, state: call.state, words: Words.new(self.client), pictures: self.pictures, call: call, effects: back.effects, bytes: back.bytes, fault: none, settings: self.settings.take() }
-        var fault: String? = none
-        match run.invoke(mut ctx, mut codec) {
+        let run = self.handlers.value[io.call.handler]
+        trade(mut self.ctx.r, mut io.r, 48)
+        trade(mut self.ctx.w, mut io.w, 56)
+        trade(mut self.ctx.effects, mut io.effects, 24)
+        trade(mut self.ctx.bytes, mut io.bytes, 24)
+        let low = source_side(io.call.dir, io.call.bound) == Side.Lo
+        self.ctx.lo = io.call.lo
+        self.ctx.hi = io.call.hi
+        self.ctx.from = if low { io.call.lo } else { io.call.hi }
+        self.ctx.to = if low { io.call.hi } else { io.call.lo }
+        self.ctx.dir = io.call.dir
+        self.ctx.bound = io.call.bound
+        self.ctx.state = io.call.state
+        self.ctx.call = io.call
+        self.ctx.words.again()
+        match run.invoke(mut self.ctx, mut codec) {
             ok => {},
-            err(e) => fault = some("{e}"),
+            err(e) => io.fault = some("{e}"),
         }
-        if fault == none {
-            fault = ctx.fault.take()
-        }
-        if fault == none {
-            fault = ctx.w.problem()
-        }
-        if call.diagnose and fault == none {
-            for key in ctx.words.missing {
-                ctx.effects.push(Effect.Untranslated(key.copy()))
+        let said = self.ctx.fault.take()
+        if io.fault == none { io.fault = said }
+        if io.fault == none { io.fault = self.ctx.w.problem() }
+        if io.call.diagnose and io.fault == none {
+            for key in self.ctx.words.missing {
+                self.ctx.effects.push(Effect.Untranslated(key.copy()))
             }
         }
-        self.store = some(ctx.store)
-        self.settings = ctx.settings
-        return Io { call: ctx.call, r: ctx.r, w: ctx.w, effects: ctx.effects, bytes: ctx.bytes, fault: fault }
+        trade(mut self.ctx.r, mut io.r, 48)
+        trade(mut self.ctx.w, mut io.w, 56)
+        trade(mut self.ctx.effects, mut io.effects, 24)
+        trade(mut self.ctx.bytes, mut io.bytes, 24)
     }
 
     fn configure(mut self, settings: Shared<Settings>) {
-        self.settings = some(settings.copy())
+        self.ctx.settings = some(settings.copy())
     }
 
-    fn picture(mut self, on: bool) { self.pictures = on }
+    fn picture(mut self, on: bool) { self.ctx.pictures = on }
 
     fn serve(mut self, client: i32) {
-        self.client = client
-        if let hook = self.hook {
-            if let store = mut self.store {
-                hook(mut store, client)
-            }
-        }
+        self.ctx.words.client = client
+        if let hook = self.hook { hook(mut self.ctx.store, client) }
+    }
+}
+
+// Swaps two values of `bytes` bytes where they are.
+fn trade<T>(a: mut T, b: mut T, bytes: usize) {
+    var t = [0u8; 64]
+    unsafe {
+        let x = addr_of(mut a).cast<u8>()
+        let y = addr_of(mut b).cast<u8>()
+        let z = t.as_mut_ptr()
+        z.copy_overlapping(x, bytes)
+        x.copy_overlapping(y, bytes)
+        y.copy_overlapping(z, bytes)
     }
 }
 
@@ -1219,7 +1217,9 @@ fn toy_call(handler: usize) -> Call {
 
 fn run_toy(instance: mut dyn Instance, handler: usize, body: own List<u8>) -> Io {
     var codec = Codec {}
-    return instance.run(Io { call: toy_call(handler), r: Reader.new(body), w: Writer.new(), effects: [], bytes: [], fault: none }, mut codec)
+    var io = Io { call: toy_call(handler), r: Reader.new(body), w: Writer.new(), effects: [], bytes: [], fault: none }
+    instance.run(mut io, mut codec)
+    return io
 }
 
 fn toy_table(step: Step, dir: Dir, bound: Bound) -> List<Hop> {

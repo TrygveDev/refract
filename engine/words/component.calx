@@ -61,6 +61,13 @@ impl Words {
         return Words { client: client, missing: [], left: REPEATS }
     }
 
+    /// As new, for the next packet.
+    pub fn again(mut self) {
+        if not self.missing.is_empty() { self.missing.clear() }
+        self.letters = false
+        self.left = REPEATS
+    }
+
     /// What is adapted from here on names an entity, an objective or a team, which a client up to 1.12.2 has as letters.
     pub fn naming(mut self) {
         self.letters = self.client < 393

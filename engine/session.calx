@@ -187,8 +187,8 @@ pub interface Instance {
     /// Has the handler `handler` change a chunk that goes through several steps in one piece (`step.Through`). False if it can't.
     fn pass(mut self, handler: usize, column: mut Column) -> bool
 
-    /// Runs the handler `io.call.handler` and gives `io` back with what the handler did.
-    fn run(mut self, io: own Io, codec: mut Codec) -> Io
+    /// Runs the handler `io.call.handler`, which leaves what it did in `io`.
+    fn run(mut self, io: mut Io, codec: mut Codec)
 
     /// Gives the step the connection's settings. They stay here rather than travel in `Io`,
     /// which every handler run moves twice.
@@ -326,8 +326,8 @@ impl Session {
     }
 
     /// Runs a handler of step number `step`, with that step's storage.
-    pub fn run(mut self, step: usize, io: own Io) -> Io {
-        return self.instances[step].run(io, mut self.codec)
+    pub fn run(mut self, step: usize, io: mut Io) {
+        self.instances[step].run(mut io, mut self.codec)
     }
 }
 
@@ -350,11 +350,9 @@ impl Instance for Echo {
 
     fn pass(mut self, handler: usize, column: mut Column) -> bool { return false }
 
-    fn run(mut self, io: own Io, codec: mut Codec) -> Io {
+    fn run(mut self, io: mut Io, codec: mut Codec) {
         self.runs += 1
-        var out = io
-        out.w.i32(self.runs)
-        return out
+        io.w.i32(self.runs)
     }
 
     fn configure(mut self, settings: Shared<Settings>) {
@@ -399,7 +397,8 @@ fn each_step_keeps_its_own_storage() {
     var last = 0
     for step in [0usize, 1usize, 1usize, 0usize] {
         let io = Io { call: test_call(), r: Reader.new([]), w: Writer.new(), effects: [], bytes: [], fault: none }
-        let back = s.run(step, io)
+        var back = io
+        s.run(step, mut back)
         var r = Reader.new(back.w.into_bytes())
         match r.i32() {
             ok(v) => last = v,

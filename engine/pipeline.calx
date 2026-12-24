@@ -3022,7 +3022,8 @@ impl Translator {
         let (lo_up, lo_down, hi_up, hi_down) = self.session.around(lo_node, hi_node)
         let call = Call { handler: usize.wrap(hop.handler), lo: self.routes.value.protocols[lo_node], hi: self.routes.value.protocols[hi_node], dir: dir, bound: way, state: state, lo_serverbound: lo_up, lo_clientbound: lo_down, hi_serverbound: hi_up, hi_clientbound: hi_down, diagnose: self.diagnosing, tick: self.digger.now, dressed: self.digger.dressed.on }
         let out_buffer = if hop.action == Action.Custom { self.buffer() } else { self.room(body.len()) }
-        let io = self.session.run(k, Io { call: call, r: Reader.within(body, work), w: Writer.on(out_buffer), effects: [], bytes: self.buffer(), fault: none })
+        var io = Io { call: call, r: Reader.within(body, work), w: Writer.on(out_buffer), effects: [], bytes: self.buffer(), fault: none }
+        self.session.run(k, mut io)
         self.stats.handlers += 1
         if way == Bound.Serverbound {
             self.work_left = io.r.work_left()
