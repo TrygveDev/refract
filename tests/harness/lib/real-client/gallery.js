@@ -28,7 +28,8 @@ export function coated (coats) {
   return [...Map.groupBy(coats, c => c.pattern).values()].flatMap(blocks => {
     const forms = new Map()
     for (const [i, models] of blocks[0].states.entries()) {
-      const key = models.join()
+      // The same picture may lie on something else, which sticks out if that is wrong.
+      const key = models.length && `${models} on ${blocks[0].under[i]}`
       if (key && (!forms.has(key) || !dry(blocks[0].first + forms.get(key)))) forms.set(key, i)
     }
     const all = [...forms.values()]

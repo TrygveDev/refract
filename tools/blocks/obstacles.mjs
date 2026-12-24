@@ -46,7 +46,7 @@ function less (ours, theirs) {
 const until = new Map()
 for (const protocol of PROTOCOLS.filter(p => p < ALIKE)) {
   const [theirs, down, packed] = [shapesOf(protocol), below(protocol), shownOn(protocol)]
-  const dressed = new Map([...packed.looks, ...packed.real])
+  const dressed = new Map([...packed.looks, ...packed.real, ...packed.under])
   for (const [name, block] of blocks) {
     if (FROM_ABOVE.has(name)) continue
     for (const [id, props] of states(block)) {

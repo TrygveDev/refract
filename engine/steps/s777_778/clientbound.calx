@@ -349,9 +349,10 @@ impl Handler<Store> for BlockChange {
         if ctx.store.changed(at, is_fire(state)) {
             fire_out(mut ctx, at)
         }
-        ctx.w.position(at, ctx.to)
-        ctx.w.varint(try ctx.store.down.maps.state(state))
+        // What the client gets may lie under a coat, which shows by now.
         try lay(mut ctx)
+        ctx.w.position(at, ctx.to)
+        ctx.w.varint(ctx.store.coats.under(at, state) ?? (try ctx.store.down.maps.state(state)))
         try lay_out(mut ctx)
     }
 }
@@ -404,6 +405,8 @@ impl Handler<Store> for MultiBlockChange {
         let n = try ctx.r.count(MAX_LIST)
         ctx.w.varint(i32.wrap(n))
         var obstacles = ctx.store.obstacles.take(x, z)
+        var changes = List<(Position, i64)>()
+        changes.reserve(n)
         for _ in 0usize..n {
             let record = try ctx.r.varlong()
             let state = i32.wrap(record >> 12)
@@ -416,10 +419,14 @@ impl Handler<Store> for MultiBlockChange {
             if ctx.store.changed(at, is_fire(state)) {
                 fire_out(mut ctx, at)
             }
-            ctx.w.varlong((i64(try ctx.store.down.maps.state(state)) << 12) | (record & 0xFFF))
+            changes.push((at, record))
         }
         ctx.store.obstacles.load(x, z, obstacles)
         try lay(mut ctx)
+        for (at, record) in changes {
+            let state = i32.wrap(record >> 12)
+            ctx.w.varlong((i64(ctx.store.coats.under(at, state) ?? (try ctx.store.down.maps.state(state))) << 12) | (record & 0xFFF))
+        }
         try lay_out(mut ctx)
     }
 }
@@ -712,12 +719,17 @@ impl Handler<Store> for LevelEvent {
     }
 }
 
-/// `block_action` (vanilla `block_event`): the block ID.
+/// `block_action` (vanilla `block_event`): the block ID. A chest under the coat of a copper one hears that nobody looks into it, or its lid
+/// would open through the coat, whose lid stays shut.
 pub struct BlockAction {}
 
 impl Handler<Store> for BlockAction {
     fn run(ctx: mut Ctx<Store>) ! Error {
-        try ctx.r.copy_to(mut ctx.w, 10usize)
+        let at = try ctx.r.i64()
+        ctx.w.i64(at)
+        try ctx.r.copy_to(mut ctx.w, 1usize)
+        let what = try ctx.r.u8()
+        ctx.w.u8(if ctx.store.coats.covers(Position.unpack_xzy(at)) { 0u8 } else { what })
         ctx.w.varint(try ctx.store.down.maps.block(try ctx.r.varint()))
     }
 }
