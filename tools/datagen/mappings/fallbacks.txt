@@ -443,11 +443,14 @@ fallback item green_candle -> green_dye
 fallback item red_candle -> red_dye
 fallback item black_candle -> black_dye
 fallback item ~netherite -> diamond
-fallback item netherite_ingot | netherite_scrap -> diamond
+fallback item netherite_ingot -> nether_brick -- as dark and of the same shape, and nobody takes it for a diamond
+fallback item netherite_scrap -> flint
+fallback item copper_ingot -> brick -- as red and of the same shape, and nobody takes it for iron
+fallback item copper_nugget -> gold_nugget -- closer to copper than iron is
 fallback item ~copper -> iron
 fallback item ~raw -> -
 fallback item raw_iron -> clay_ball -- a lump that can be smelted, and not a block like the ore
-fallback item raw_copper -> brick
+fallback item raw_copper -> magma_cream -- an orange lump, and the ingot is a brick
 fallback item raw_gold -> glowstone_dust
 fallback item amethyst_shard -> quartz
 fallback item spyglass -> compass
@@ -473,7 +476,7 @@ fallback item brown_dye -> cocoa_beans
 fallback item black_dye -> ink_sac
 shape item *_dye -> white_dye | bone_meal
 fallback item honey_bottle -> potion
-fallback item honeycomb -> slime_ball
+fallback item honeycomb -> blaze_powder -- as yellow, and a sheep takes no color from it
 fallback item glow_ink_sac -> ink_sac
 fallback item goat_horn -> bone
 fallback item echo_shard | disc_fragment_5 -> flint
@@ -510,6 +513,7 @@ shape item *_helmet -> iron_helmet
 shape item *_chestplate -> iron_chestplate
 shape item *_leggings -> iron_leggings
 shape item *_boots -> iron_boots
+fallback item iron_nugget -> ghast_tear -- as pale, and nobody takes it for gold
 shape item *_nugget -> gold_nugget
 shape item *_ingot -> iron_ingot
 
