@@ -289,6 +289,8 @@ Because there are so few, some rules are other than on 1.13 and newer:
 - **Stone that lies on its side stands up.** Basalt, deepslate and their like take one line and not three. They are the same on every side but
   two, and hardly anyone lays them down. A trunk keeps all three or gets none, because its rings would be on the wrong side.
 - **What has a stand-in of its own kind waits**: a jungle button that shows as another button, a flower that shows as a flower. So does what fits badly.
+- **Then two change places where both together do better for it.** Who waits finds the lines that fit best taken. A cherry sapling lay on a row of
+  carrots, aimed at like one, and an eyeblossom on a sapling. Cherry leaves lay on a stone brick, which takes many times as long to dig as leaves.
 
 **What grows in water stays water.** Before 1.13 a block can't be a plant and water at once. Seagrass and kelp on a spare line would be holes of
 air in the sea, so they go as the water they stand in. Corals are too much of a reef to be left out, and go as flowers in such a hole. A coral fan has its own look there.

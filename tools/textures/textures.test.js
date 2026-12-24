@@ -12,6 +12,7 @@ import { Files } from './files.js'
 import { dressWorn, restsFor, staysFor } from './items.js'
 import { MAPPINGS, sources } from './kept.js'
 import { below } from './mappings.js'
+import { shownOn } from './shown.js'
 import { clouds, faults } from './verify.js'
 import { lackedWorn, runs } from './version.js'
 import { wornModel } from './worn.js'
@@ -321,6 +322,13 @@ test('what a player waits for looks another way once it is there, on every versi
     // These two become another block.
     assert.ok(seen('torchflower', () => true).isDisjointFrom(seen('torchflower_crop', () => true)), `torchflower on ${protocol}`)
     assert.ok(seen('lava_cauldron', () => true).isDisjointFrom(seen('cauldron', () => true)), `lava in a cauldron on ${protocol}`)
+  }
+})
+
+test('before 1.13 a sapling is aimed at like a sapling', () => {
+  for (const protocol of [110, 210, 315, 340]) {
+    const [down, on] = [below(protocol), new Map(shownOn(protocol).looks)]
+    for (const [id] of states(blocks.get('cherry_sapling'))) assert.equal(down[on.get(id) ?? id] >> 4, 6, `protocol ${protocol}`)
   }
 })
 
