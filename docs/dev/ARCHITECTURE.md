@@ -308,6 +308,11 @@ ways, as the two ends are once the logins are over.
   answer is a `custom_payload` on `dig_speed.CHANNEL` with the block and the tool, which goes no
   further than the engine.
 
+  The plugin asks the region in portions (`plugin/asking.calx`): up to eight questions of a player at a time, and
+  the next when the region says that it is done with those. Meanwhile the same question again is one. Calcite lets a
+  plugin's messages wait while a server is behind, and hands out all of them once it has time, so without this a slow
+  server would have a minute's questions of every player to answer in one tick.
+
   `remember` and `recall` are what a step wants remembered about the player, and that it wants to know it
   (`ctx.remember(what)`, `ctx.recall()`). The host answers a `recall` with a `custom_payload` on the engine's own
   channel, which the step takes. The plugin keeps the text with the world, under the player's UUID (`plugin/memory.calx`).

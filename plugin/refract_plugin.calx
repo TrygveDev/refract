@@ -2,7 +2,8 @@
 /// Refract claims only known non-native protocols, with one engine per connection.
 import calcite.{ABI_MAJOR, ABI_MINOR, AbiError, CALL_KIND_ASYNC, CALL_KIND_FRAME, CALL_KIND_MESSAGE, CALL_KIND_PACKET, CALL_KIND_TASK, Connection, DIRECTION_CLIENTBOUND, DIRECTION_SERVERBOUND, FRAME_DIRECTION_CLOSED, GlobalCtx, LOG_LEVEL_INFO, LOG_LEVEL_WARN, NetCtx, PRIORITY_EARLY, PROTOCOL_STATE_HANDSHAKE, PROTOCOL_STATE_LOGIN, PROTOCOL_STATE_PLAY, PROTOCOL_STATE_STATUS, RegionCtx, STATUS_BAD_ARGUMENT, STATUS_OK, TRANSLATE_FLAG_CONNECTION_HEAP, TRANSLATE_FLAG_LEGACY_LOGIN, TRANSLATE_FLAG_RESUME}
 import calcite.abi.{ConnectionFrames, connection_frame}
-import blocks.{AROUND, BLOCKS, DIGS, HALVES, LOOKS, PLANTS, SIGHT, TRIED, answer, ask, ask_plants, ask_tried}
+import asking.{Asking}
+import blocks.{AROUND, BLOCKS, DIGS, HALVES, LOOKS, PLANTS, SIGHT, TRIED, answer}
 import calcite.kit.{to_bytes}
 import memory
 import debug.{Debug, Sent, client_fields, quiet_summary, server_fields, summary, trace_line}
@@ -168,6 +169,8 @@ struct Session {
     told: bool = false
     // The packs the client had before a restart (`Translator.keep_packs`).
     kept: List<u8> = []
+    // What the region is asked about blocks.
+    asking: Asking = Asking {}
 }
 
 fn create() -> dyn ConnectionFrames { return Session { output: Output.new() } }
@@ -265,7 +268,7 @@ impl Session {
             tell_of_clicks(net)
         }
         if let t = mut self.translator {
-            self.problems += try relay(net, mut t, mut self.output, mut self.debug, mut self.lost, self.player, self.protocol, direction, packet)
+            self.problems += try relay(net, mut t, mut self.output, mut self.debug, mut self.lost, mut self.asking, self.player, self.protocol, direction, packet)
             // Calcite hands this to the process after a restart (`claim`).
             if let packs = t.packs_kept() { try net.connection_state_write(CURRENT, packs) }
         }
@@ -318,7 +321,7 @@ impl Session {
             t.set_state(State.Login)
             var out = Output.new()
             var quiet = Debug {}
-            _ = try relay(net, mut t, mut out, mut quiet, mut self.lost, self.player, self.protocol, direction, packet)
+            _ = try relay(net, mut t, mut out, mut quiet, mut self.lost, mut self.asking, self.player, self.protocol, direction, packet)
         } else if packet == 3 {
             var r = Reader.new(try net.packet_read())
             let ok(threshold) = r.varint() else fail invalid()
@@ -365,10 +368,15 @@ fn tell_of_clicks(net: NetCtx) {
 
 // Translates one frame and sends what came of it. Returns how many problems the translator
 // reported. `told` has the kinds the log was told of for this connection.
-fn relay(net: NetCtx, t: mut Translator, out: mut Output, dbg: mut Debug, told: mut lost.Told, player: String, protocol: i32, direction: u32, packet: u32) -> u64 ! AbiError {
+fn relay(net: NetCtx, t: mut Translator, out: mut Output, dbg: mut Debug, told: mut lost.Told, asking: mut Asking, player: String, protocol: i32, direction: u32, packet: u32) -> u64 ! AbiError {
     let way = if direction == DIRECTION_CLIENTBOUND { Bound.Clientbound } else { Bound.Serverbound }
     let id = i32.wrap(packet)
     if t.times() { t.clock(tick(net)) }
+    if way == Bound.Clientbound and asking.listens(packet) and asking.takes(try net.packet_read()) {
+        if asking.waits() { asking.send(net, CURRENT, protocol, tick(net)) }
+        try net.packet_cancel()
+        return 0
+    }
     // The states a trace names packets in, before this packet can change them.
     var entry_state = State.Play
     if dbg.trace {
@@ -400,16 +408,16 @@ fn relay(net: NetCtx, t: mut Translator, out: mut Output, dbg: mut Debug, told: 
     } else if problems > 0 {
         lost.tell(net, mut told, out.problems, player, protocol)
     }
-    try emit(net, protocol, out, direction, false)
+    try emit(net, protocol, out, mut asking, direction, false)
     if out.recall and not memory.recall(net, CURRENT) {
         // Nobody to ask, and the step waits for an answer.
         _ = t.clientbound(i32.wrap(memory.custom_payload()), memory.told(String(NO_MEMORY)), mut out)
-        try emit(net, protocol, out, direction, true)
+        try emit(net, protocol, out, mut asking, direction, true)
     }
     if out.chat_refused { unsigned.tell(net) }
     if out.awaits and not textures.await_pack(net, CURRENT, protocol) {
         _ = t.clientbound(i32.wrap(memory.custom_payload()), ready_message(String()), mut out)
-        try emit(net, protocol, out, direction, true)
+        try emit(net, protocol, out, mut asking, direction, true)
     }
     if out.resend { textures.resend(net, CURRENT) }
     if out.sheets { sheets.ask(net, CURRENT) }
@@ -556,7 +564,7 @@ fn trace_output(net: NetCtx, t: Translator, player: String, protocol: i32, way: 
 }
 
 // `more`: the packet that arrived has been dealt with, and these come on top of it.
-fn emit(net: NetCtx, protocol: i32, out: Output, direction: u32, more: bool) ! AbiError {
+fn emit(net: NetCtx, protocol: i32, out: Output, asking: mut Asking, direction: u32, more: bool) ! AbiError {
     var replaced = more
     for packet in out.to_client {
         if not replaced and direction == DIRECTION_CLIENTBOUND {
@@ -575,9 +583,8 @@ fn emit(net: NetCtx, protocol: i32, out: Output, direction: u32, more: bool) ! A
         }
     }
     if not replaced { try net.packet_cancel() }
-    ask(net, CURRENT, protocol, out.asks.copy(), out.around.copy(), out.digs.copy(), out.picks.copy(), out.looks.copy(), out.halves.copy())
-    ask_tried(net, CURRENT, out.tried)
-    ask_plants(net, CURRENT, protocol, out.plants)
+    asking.hear(out)
+    if asking.waits() { asking.send(net, CURRENT, protocol, tick(net)) }
     if let what = out.remember { memory.remember(net, CURRENT, what) }
     theirs.ask_packs(net, CURRENT, protocol, out.packs)
     if let on = out.steers {
