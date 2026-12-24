@@ -7,6 +7,8 @@ claim from the release notes or [COMPATIBILITY.md](../COMPATIBILITY.md).
 
 What isn't clear from the titles of the pull requests. Take a line away once it has been said.
 
+- Players on 1.8 see how long their weapon still loads after a blow: a thin line under the crosshair. The server always held them to it, but their game didn't say so, and quick clicking did a
+  fifth of the harm. `attack_cooldown_1_8 = false` turns it off.
 - Titles keep showing on 1.8 to 1.16.5 after a server has cleared one. Those games then showed none any more until the server sent times again, and the old subtitle came back below the
   next title.
 - With the pack, players on 1.9 to 1.19.3 now see copper golems, bogged, armadillos, creakings, breezes, sulfur cubes, nautiluses and the cows, pigs and chickens of cold and warm places as they really
@@ -16,6 +18,7 @@ What isn't clear from the titles of the pull requests. Take a line away once it 
   cracks (#627).
 - From 1.9 to 1.12.2 with the pack, a click on kelp, seagrass or a sea pickle picks it. It went through them to the ground behind (#668).
 - A rocket carries who glides on 1.9 to 1.11 too. It did nothing for them, as only 1.11.1 and newer work that out by themselves (#693).
+- A shulker is solid on 1.8 too. The player walked into it and couldn't stand on one, and the server put them back three or four times a second (#726).
 - An elevator of bubbles carries the player on 1.8 to 1.12.2, up over soul sand and down over magma, as fast and as high as on 26.4.1. For those games it was still water (#698).
 - Who gets off a happy ghast stands on its back on 1.8 to 1.21.5, and can walk and jump there. They sank into it, and the server pulled them back up three or four times a second (#719).
 - Slow Falling works on 1.8 to 1.12.2, and Levitation on 1.8: the player floats down as slowly and as far as on 26.4.1, and a shulker lifts them. Those games lack the effects, and they did nothing for them (#706, #712).

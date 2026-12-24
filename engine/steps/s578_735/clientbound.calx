@@ -698,7 +698,8 @@ impl Handler<Store> for Attributes {
             one.varint(i32.wrap(k))
             // Each modifier: its UUID, amount and operation.
             try ctx.r.copy_to(mut one, k * 25usize)
-            if not has_attribute(name, kind, client) { continue }
+            // 1.8 has no attack speed. What the player's own weapon does is shown there another way (`s047_107.loads`).
+            if not has_attribute(name, kind, client) and not (name == "generic.attackSpeed" and entity == ctx.store.player) { continue }
             let told = one.into_bytes()
             body.string(name, MAX_STRING)
             body.raw(told)

@@ -5,10 +5,14 @@ module steps.s047_107.store
 import mappings.lookup.{IdMap, Registry, load}
 import steps.s047_107.hats.{Hats}
 import steps.s047_107.in_use.{InUse}
+import steps.s047_107.loads.{Loads}
 import steps.s047_107.off_hand.{Pockets}
 import steps.s047_107.teleports.{Teleports}
 import steps.s047_107.thin.{ThinBlocks}
-import wire.{Uuid}
+import wire.{Position, Uuid}
+
+/// A shulker's type in 1.9, as `Entity.kind` has it.
+pub const SHULKER: u8 = 69
 
 /// Coordinates are in 1/4096 blocks, as used for relative movement in 1.9.
 pub struct Entity {
@@ -80,6 +84,8 @@ pub struct Store {
     /// Who sits on what by itself, one on each, and who has a seat of their own there, from the thing to them.
     pub riders: Map<i32, i32>
     pub seats: Map<i32, List<Seat>>
+    /// Where the client has a barrier for a shulker, by the shulker (`shells`).
+    pub shells: Map<i32, Position>
     /// The clouds that are in sight, and how many of their particles there were.
     pub clouds: Map<i32, Cloud>
     pub puffs: i32 = 0
@@ -110,6 +116,8 @@ pub struct Store {
     pub mouth: Mouth = Mouth {}
     /// What it uses that its game does hold.
     pub in_use: InUse
+    /// How long the weapon still loads after a blow.
+    pub loads: Loads = Loads {}
     pub bosses: LinkedMap<String, Boss>
     /// The boss bar that is shown, the one that changed last.
     pub boss: String
@@ -133,6 +141,7 @@ pub fn create() -> Store {
         entities: Map<i32, Entity>(),
         riders: Map<i32, i32>(),
         seats: Map<i32, List<Seat>>(),
+        shells: Map<i32, Position>(),
         clouds: Map<i32, Cloud>(),
         names: Map<i32, String>(),
         faint: Set<i32>(),
