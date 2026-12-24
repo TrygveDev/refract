@@ -1,5 +1,5 @@
 // A mob the client does not have is shown as another one. Its real name must come with it, shown only
-// when the player aims at it, and a name tag must still win.
+// when the player aims at it, but for enemies 1.8 shows as something harmless (engine/stand_ins.calx, `MISTAKEN`), and a name tag must still win.
 import { HOME } from '../context.js'
 import { listen, summon } from '../entities.js'
 
@@ -11,6 +11,9 @@ const MOBS = [
   ['creaking', 'Creaking', 768], ['happy_ghast', 'Happy Ghast', 771], ['copper_golem', 'Copper Golem', 773], ['nautilus', 'Nautilus', 774],
   ['sulfur_cube', 'Sulfur Cube', 776], ['frostbite', 'Frostbite', 778]
 ]
+
+/** Those whose name always shows on 1.8. */
+const MISTAKEN = ['hoglin', 'axolotl', 'warden', 'happy_ghast']
 
 const PLAYER_NAME = 'Bob'
 
@@ -37,7 +40,7 @@ export default {
       for (const [type, english, since] of MOBS) {
         const mob = await summon(ctx, heard, type, at)
         const lacks = ctx.protocol < since
-        const right = () => { const { name, always } = nameOf(client, mob.id); return !always && (lacks ? says(name, english, type, ctx.protocol) : name === null) }
+        const right = () => { const { name, always } = nameOf(client, mob.id); return always === (ctx.protocol < 107 && MISTAKEN.includes(type)) && (lacks ? says(name, english, type, ctx.protocol) : name === null) }
         if (!await ctx.until(right, 1000)) ctx.problem(`${type}: the client ${lacks ? 'does not have it and' : 'has it, but'} is told ${JSON.stringify(nameOf(client, mob.id))}`)
         if (lacks) shown[type] = nameOf(client, mob.id).name
         if (type === 'frostbite' || type === 'cow') {

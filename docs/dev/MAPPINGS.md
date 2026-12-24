@@ -337,6 +337,8 @@ the boats 1.21.2 did the same with. `engine/stand_ins.calx` adds the name:
 - It is a custom name that doesn't always show, so the client draws it only on the mob the player
   aims at within reach. A boat gets one too, but 1.15.2 and 1.19 draw such a name only on mobs
   (`EntityRenderer.shouldShowName`), and the others in between are taken to do the same.
+- On 1.8 the name of ten of them always shows (`MISTAKEN`), up to 32 blocks away and not through a wall: enemies that go as something that leaves a player alone, such as a
+  hoglin as a cow and a ravager as an iron golem, and a happy ghast and an axolotl, which go as an enemy.
 - It is sent once, in an `entity_metadata` right after the spawn, before the first step. The server's
   own metadata comes later, so a name tag wins. Only when the server takes that name away is ours
   sent again.
