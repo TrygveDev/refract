@@ -71,7 +71,7 @@ function spear (files, name, model) {
   })
   files.put(`assets/${HELD.model.replace(':', '/models/')}.json`, text(SPEAR))
   // In a slot it has the light of a flat item, as the side that shows there is turned to the front.
-  files.put(`assets/refract/models/item/${name}.json`, text({ parent: files.spear(true), ...files.protocol >= SINCE.lit && { gui_light: 'front' }, textures: { slot, hand, particle: slot } }))
+  files.put(`assets/refract/models/item/${name}.json`, text({ parent: files.spear('both'), ...files.protocol >= SINCE.lit && { gui_light: 'front' }, textures: { slot, hand, particle: slot } }))
   return `refract:item/${name}`
 }
 
@@ -181,8 +181,8 @@ export function dressItems (files, missing, named, more = new Map()) {
 function define (files, name, { model }) {
   const own = known(files, model) ? null : shape(files, name, model)
   if (own) files.put(`assets/minecraft/items/${name}.json`, text({ model: { type: 'minecraft:model', model: own } }))
+  else if (files.protocol < SPEARS && isSpear(files, model)) files.spearDefinition(name, resolve(files.newest, model.fallback.model).textures.layer0)
   else files.definition(name)
-  if (files.protocol < SPEARS && isSpear(files, model)) files.spear(false)
 }
 
 // What an item goes as from 1.9 to 1.13.2 that doesn't wear out: a sword does nothing on a right click

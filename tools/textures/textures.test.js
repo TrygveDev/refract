@@ -294,18 +294,18 @@ test('a spear is held upright in a game that does not lift the arm for it, and h
   const held = (rotation, more = {}) => ({ rotation, translation: [0, 2, 2], scale: [1.7, 1.7, 0.85], ...more })
   const model = { gui_light: 'front', parent: 'item/generated', display: { firstperson_righthand: held([-20, 90, -35]), firstperson_lefthand: held([-20, -90, 35]), thirdperson_righthand: held([5, 270, -40]), thirdperson_lefthand: held([5, -270, 40]) } }
   const newest = jar({ 'item/spear_in_hand': model, 'item/generated': {} })
-  const turned = (protocol, both) => {
+  const turned = (protocol, how) => {
     const files = new Files(newest, jar({ 'item/generated': {} }), protocol)
-    const name = files.spear(both)
+    const name = files.spear(how)
     const { edits } = files.files.get(`assets/${name.replace(':', '/models/')}.json`)
     let s = newest.read('models/item/spear_in_hand.json').toString()
     for (const [at, length, by] of [...edits].reverse()) s = s.slice(0, at) + by + s.slice(at + length)
     return JSON.parse(s)
   }
   // From 1.21.4 on a game has a model for the hand, which gets the arm's 26 degrees.
-  const { gui_light: light, parent, display } = turned(769, false)
+  const { gui_light: light, parent, display } = turned(769, 'held')
   assert.deepEqual([light, parent, ...Object.values(display).map(d => d.rotation.join(' '))], ['front', 'item/generated', '-20 90 -35', '-20 -90 35', '31 270 -40', '31 -270 40'])
-  const older = turned(340, true)
+  const older = turned(340, 'both')
   assert.deepEqual([older.gui_light, older.parent], [undefined, 'refract:item/spear'])
 
   // The corners of the picture for the hand are where the newest game has them. A game turns the left hand the other way around.
@@ -317,6 +317,19 @@ test('a spear is held upright in a game that does not lift the arm for it, and h
     for (const [ours, theirs] of [[[from[0], to[1], to[2]], [0, 16, 8.5]], [[to[0], from[1], from[2]], [16, 0, 7.5]], [[to[0], to[1], to[2]], [16, 16, 8.5]]]) {
       near(placed(as(how), upright(ours)), placed(as(display[hand]), theirs), hand)
     }
+  }
+  // Somebody else who charges points it where they look, in an arm raised by 54 degrees and turned inward by 30, as with a shield.
+  const charged = turned(769, 'charged').display
+  assert.deepEqual(charged.firstperson_righthand, display.firstperson_righthand)
+  const turn = ([a, b], angle) => [a * Math.cos(angle) - b * Math.sin(angle), a * Math.sin(angle) + b * Math.cos(angle)]
+  for (const [hand, as, inward] of [['right', d => d, -30], ['left', inLeft, 30]]) {
+    const { rotation } = as(charged[`thirdperson_${hand}hand`])
+    // From the end to the tip. An item lies in a hand turned around, and by a quarter.
+    let [x, y, z] = placed({ rotation, scale: [1, 1, 1] }, [8 - 100 * Math.SQRT1_2, 8 + 100 * Math.SQRT1_2, 8])
+    ;[x, z] = [-x, -z]
+    ;[y, z] = turn([y, z], -Math.PI / 2 - 54 * Math.PI / 180)
+    ;[z, x] = turn([z, x], inward * Math.PI / 180)
+    near([x / 1000, y / 1000, z / 100], [0, 0, -1], `charging, ${hand}`)
   }
   // In a slot that for the slot fills it, and what else there is of the spear is a line.
   const slot = others.pop()
