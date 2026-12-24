@@ -208,7 +208,8 @@ async function session ({ installed, version, kind, options = {}, scenarios, out
     }
     if (want?.early) {
       await server.waitFor(OWN_SENT, 300000, before)
-      await reply(THINKS_MS)
+      // Who comes while the packs are made thinks as long as ever: Mojang's file waits for them, and the plugin gives a fetch less time than that.
+      await (pack.comes ? reply() : reply(THINKS_MS))
     }
     // Some versions show why they left and log nothing, so the server's word counts too. The
     // reason is then in the picture.
