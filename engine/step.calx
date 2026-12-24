@@ -235,9 +235,9 @@ impl<S> Ctx<S> {
     }
 
     /// Tells the engine whether the client is shown newer blocks as its pack from Refract has them
-    /// (`textures.looks`), which decides how fast it digs them (`dig_speed`).
-    pub fn dressed(mut self, on: bool) {
-        self.effects.push(Effect.Dressed(on))
+    /// (`textures.looks`), and with `coats` displays over more of them, which decides how fast it digs them (`dig_speed`).
+    pub fn dressed(mut self, on: bool, coats: bool) {
+        self.effects.push(Effect.Dressed(on, coats))
     }
 
     /// Tells the engine whether the client shows the windows it lacks as the pictures its pack from Refract has of them (`types.pictures`).

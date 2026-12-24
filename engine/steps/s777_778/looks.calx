@@ -143,6 +143,11 @@ impl Look {
         put(mut map, next)
     }
 
+    /// What 26.3 calls these states, whatever the pack has made of them in `map`.
+    pub fn plainly(self, map: IdMap, states: List<i32>) -> List<i32> {
+        return states.map(|state| if let at = self.plain.position(|p| p.0 == state) { self.plain[at].1 } else { map.get(state) ?? 0 })
+    }
+
     /// Makes `map` what it was.
     pub fn undress(mut self, map: mut IdMap) {
         put(mut map, self.plain)
