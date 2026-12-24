@@ -4,7 +4,7 @@
 module steps.s316_335.items
 
 import mappings.lookup.{Registry}
-import nbt.tag.{Form, read, write}
+import nbt.tag.{Form, copy, has_field, read, skip, write}
 import std.nbt.{Tag}
 import step.{Ctx, Handler}
 import steps.s316_335.store.{Store, make}
@@ -282,10 +282,13 @@ pub fn slot(s: Store, r: mut Reader, w: mut Writer, up: bool, named: bool = true
     let damage = i32(try r.i16())
     let hi = s.ids.from
     let start = r.mark()
-    var fields = try fields_of(try read(mut r, Form.Named))
+    // On the way down only what is written anew is taken apart.
+    var fields = LinkedMap<String, Tag>()
+    if up { fields = try fields_of(try read(mut r, Form.Named)) }
     let marked = up and fields.contains(mark_key(hi))
     let (dst, variant) = if up { try original(s, mut fields, (id, damage)) } else { try legacy(s, id, damage) }
     if dst == 0 {
+        if not up { try skip(mut r, Form.Named) }
         w.i16(-1)
         return none
     }
@@ -297,9 +300,16 @@ pub fn slot(s: Store, r: mut Reader, w: mut Writer, up: bool, named: bool = true
     let substituted = not up and (if bed { damage != RED_BED } else { dst != id or variant != damage })
     if (hi == 335 or hi == 210) and id != EGG and id != 52 and dst == id and not substituted and not marked {
         // Nothing inside this stack changes at this step.
+        if not up { try skip(mut r, Form.Named) }
         r.copy_since(start, mut w)
         return none
     }
+    // 1.11 has other enchantments and mobs, and all else as it is.
+    if not up and hi == 316 and id != EGG and not substituted and not (try has_field(mut r, Form.Named, ["ench", "StoredEnchantments", "EntityTag", "SpawnData", "SpawnPotentials"])) {
+        try copy(mut r, mut w, Form.Named, Form.Named)
+        return none
+    }
+    if not up { fields = try fields_of(try read(mut r, Form.Named)) }
     if not up and (hi == 316 or hi == 315) {
         filter(mut fields, "ench", hi)
         filter(mut fields, "StoredEnchantments", hi)

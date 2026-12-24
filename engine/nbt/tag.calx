@@ -280,6 +280,58 @@ pub fn copy(r: mut Reader, w: mut Writer, from: Form, to: Form) ! WireError {
     r.copy_since(start, mut w)
 }
 
+/// Whether a compound anywhere in the tag that comes next has a field with one of these `names`. Builds nothing and reads nothing, so a step
+/// can ask it before it takes a stack's tag apart: a full box is a tree of a hundred tags, and most steps have nothing to change in it.
+pub fn has_field(r: mut Reader, form: Form, names: List<str>) -> bool ! WireError {
+    let start = r.mark()
+    let kind = try r.u8()
+    var found = false
+    if kind != END {
+        try check_kind(kind)
+        if form == Form.Named {
+            let name = usize(try r.u16())
+            try r.skip(name)
+        }
+        found = try seek_field(mut r, kind, 0, names)
+    }
+    r.seek(start)
+    return found
+}
+
+// Passes over a payload as `skip_payload` does, up to the first field with one of the `names`.
+fn seek_field(r: mut Reader, kind: u8, depth: i32, names: List<str>) -> bool ! WireError {
+    if kind == LIST {
+        let start = r.mark()
+        let elem = try r.u8()
+        if elem == COMPOUND or elem == LIST {
+            try check_depth(depth)
+            let n = try r.i32()
+            for _ in 0..n {
+                if try seek_field(mut r, elem, depth + 1, names) { return true }
+            }
+            return false
+        }
+        r.seek(start)
+    }
+    if kind != COMPOUND {
+        try skip_payload(mut r, kind, depth)
+        return false
+    }
+    try check_depth(depth)
+    loop {
+        let k = try r.u8()
+        if k == END { return false }
+        try check_kind(k)
+        let len = usize(try r.u16())
+        for name in names {
+            if name.len() == len and r.next_is(name) { return true }
+        }
+        try r.skip(len)
+        try r.work(NAMED_WORK + i64.wrap(len))
+        if try seek_field(mut r, k, depth + 1, names) { return true }
+    }
+}
+
 fn skip_array(r: mut Reader, unit: usize) ! WireError {
     let len = try read_length(mut r, unit)
     try r.work(i64.wrap(len * unit) * ARRAY_BYTE_WORK)

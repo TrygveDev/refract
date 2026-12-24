@@ -35,7 +35,7 @@
 module types.v1161
 
 import nbt.tag as nbt
-import nbt.tag.{Form, copy}
+import nbt.tag.{Form, copy, has_field, skip}
 import std.nbt.{Tag}
 import steps.s578_735.text.{on_item}
 import types.chunk.{bits_for}
@@ -119,6 +119,17 @@ pub fn slot(ids: Ids, r: mut Reader, w: mut Writer, named: bool = true) ! Error 
     w.varint(try stack.varint())
     w.i8(try stack.i8())
     let start = stack.mark()
+    // Nearly no stack has any of the three, and one with a colour of its own has a `#` somewhere.
+    var changes = try has_field(mut stack, Form.Named, ["SkullOwner", "Owner", "AttributeModifiers"])
+    if not changes {
+        try skip(mut stack, Form.Named)
+        changes = ids.to == 578 and stack.had(start, 35)
+    }
+    if not changes {
+        stack.copy_since(start, mut w)
+        return
+    }
+    stack.seek(start)
     if let original = try nbt.read(mut stack, Form.Named) {
         var data = original
         let down = ids.to == 578

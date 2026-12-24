@@ -814,6 +814,34 @@ impl Reader {
         return out
     }
 
+    /// Whether the next bytes are `text`. Reads nothing.
+    pub fn next_is(self, text: str) -> bool {
+        let n = text.len()
+        if n > self.end - self.at { return false }
+        let bytes = text.to_bytes()
+        for i in 0usize..n {
+            if self.data[self.at + i] != bytes[i] { return false }
+        }
+        return true
+    }
+
+    /// Whether `byte` is among those from `from`, where this reader has been, up to where it is now.
+    pub fn had(self, from: usize, byte: u8) -> bool {
+        let every = u64(byte) * 0x0101010101010101
+        var at = from
+        while at + 8usize <= self.at {
+            // Eight at a time: the ones that are `byte` become zero, and only below a zero does taking 1 away reach the highest bit.
+            let x = u64_le(self.data, at) ^ every
+            if x.wrapping_sub(0x0101010101010101) & ~x & 0x8080808080808080 != 0 { return true }
+            at += 8usize
+        }
+        while at < self.at {
+            if self.data[at] == byte { return true }
+            at += 1usize
+        }
+        return false
+    }
+
     /// Passes over the next `n` bytes.
     pub fn skip(mut self, n: usize) ! WireError {
         if n > self.end - self.at { fail self.short(n) }

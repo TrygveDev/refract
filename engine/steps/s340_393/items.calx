@@ -143,19 +143,17 @@ fn convert(tag: mut Tag, to_old: bool) {
         var data = block
         patterns(mut data)
         // What is in a box has its numbers already (`steps.s765_766.items`).
-        if let Tag.List(stacks) = data.remove(String("Items")) ?? Tag.End {
-            var kept: List<Tag> = []
-            for stack in stacks {
-                var one = stack.copy()
+        if let Tag.List(inside) = data.remove(String("Items")) ?? Tag.End {
+            var stacks = inside
+            for one in mut stacks {
                 if let inner = one.remove(String("tag")) {
                     var own_tag = inner
                     convert(mut own_tag, to_old)
                     if to_old { unreset(mut own_tag) }
                     _ = one.insert(String("tag"), own_tag)
                 }
-                kept.push(one)
             }
-            _ = data.insert(String("Items"), Tag.List(kept))
+            _ = data.insert(String("Items"), Tag.List(stacks))
         }
         // A shield's own color counts the same way.
         if let color = (data.get(String("Base")) ?? Tag.End).as_int() {
