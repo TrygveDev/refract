@@ -157,9 +157,11 @@ function madeTable (p) {
     if (f.kind === 2 || f.kind === 10) body.raw([f.color >> 16, (f.color >> 8) & 255, f.color & 255, f.redder ?? 0])
     if (f.kind === 3) body.raw([f.alpha])
     if (f.kind === 4) {
-      body.varint(f.edits.length)
+      // What the plugin reads at once is no longer than a text of the protocol may be, so a long one goes in as several.
+      const edits = f.edits.flatMap(([start, length, by]) => (by.match(/[^]{1,8000}/g) ?? ['']).map((piece, i) => i ? [start + length, 0, piece] : [start, length, piece]))
+      body.varint(edits.length)
       let at = 0
-      for (const [start, length, by] of f.edits) { body.varint(start - at).varint(length).text(by); at = start + length }
+      for (const [start, length, by] of edits) { body.varint(start - at).varint(length).text(by); at = start + length }
     }
     if (f.kind === 5) {
       body.varint(f.how).varint(f.pictures.length)
