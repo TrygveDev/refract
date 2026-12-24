@@ -57,7 +57,9 @@ fn other_block_entities_pass() {
 
 fn cage(item: String) -> String { return "\{SpawnData:\{entity:\{Item:\{{item}\},id:\"minecraft:item\"\}\}\}" }
 
-fn shows(client: i32, id: str) -> String {
+fn shows(client: i32, id: str) -> String { return shown_as(client, String(id)) }
+
+fn shown_as(client: i32, id: String) -> String {
     var s = new_store()
     s.shows_to(client)
     return entity_down(s, parse_snbt(cage("components:\{\},count:3,id:\"{id}\""))!)!.to_snbt()
@@ -72,8 +74,20 @@ fn a_thing_in_a_cage_is_what_the_client_has() {
     // And what the client lacks is its stand-in.
     assert(not shows(340, "minecraft:trident").contains("trident") and not shows(340, "minecraft:trident").contains("id:\"0\""), shows(340, "minecraft:trident"))
     assert(shows(404, "minecraft:crossbow") == cage(String("Count:1b,id:\"minecraft:bow\"")), shows(404, "minecraft:crossbow"))
-    // One that 1.20.4 has no name for stays, and the game leaves it out.
-    assert(shows(764, "a:plugin") == cage(String("Count:1b,id:\"a:plugin\"")), shows(764, "a:plugin"))
+    // One that no game has is nothing, and no complaint in the log of an old one.
+    assert(shows(764, "a:plugin") == "\{SpawnData:\{entity:\{id:\"minecraft:area_effect_cloud\"\}\}\}", shows(764, "a:plugin"))
+}
+
+@test
+fn everything_a_vault_gives_is_something_on_every_client() {
+    // The loot tables of both vaults (26.4.1 jar), among them what 1.20.5 and 1.21 brought.
+    let given = "arrow bolt_armor_trim_smithing_template book bow crossbow diamond diamond_axe diamond_block diamond_chestplate emerald emerald_block enchanted_golden_apple flow_armor_trim_smithing_template flow_banner_pattern golden_apple golden_carrot guster_banner_pattern heavy_core honey_bottle iron_axe iron_block iron_chestplate iron_ingot music_disc_creator music_disc_precipice ominous_bottle shield tipped_arrow trident wind_charge"
+    for client in [47, 110, 210, 316, 340, 404, 498, 578, 754, 758, 762, 765] {
+        for name in given.split(" ") {
+            let seen = shown_as(client, "minecraft:{name}")
+            assert(seen.contains("Item:") and not seen.contains("id:\"0\"") and not seen.contains("minecraft:air"), "{name} on {client}: {seen}")
+        }
+    }
 }
 
 @test

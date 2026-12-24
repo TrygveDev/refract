@@ -30,6 +30,9 @@ import types.inside.{FLAT}
 /// The fields of a block entity that `entity_down` changes.
 pub const CHANGED: [str; 5] = ["patterns", "profile", "Items", "item", "SpawnData"]
 
+/// The disc that is shown for one newer than 1.20.6.
+const OLD_DISC: str = "minecraft:music_disc_13"
+
 /// A block entity's NBT in 1.20.4's form.
 pub fn entity_down(s: Store, tag: own Tag) -> Tag ! Error {
     let Tag.Compound(m) = tag else return tag
@@ -42,7 +45,7 @@ pub fn entity_down(s: Store, tag: own Tag) -> Tag ! Error {
         } else if key == "Items" {
             out.insert(key.copy(), try stacks(s, value))
         } else if key == "SpawnData" {
-            out.insert(key.copy(), in_cage(s, value))
+            out.insert(key.copy(), try in_cage(s, value))
         } else if key == "item" {
             if let Tag.Compound(st) = value {
                 out.insert(key.copy(), try stack(s, st))
@@ -149,22 +152,26 @@ fn stacks(s: Store, value: Tag) -> Tag ! Error {
     return Tag.List(out)
 }
 
-// What turns in a spawner, if that is an item: the one the client has, without its components.
-fn in_cage(s: Store, value: Tag) -> Tag {
+// What turns in a spawner, if that is an item: the one the client has, without its components. A game up to 1.10.2 that doesn't know the item
+// says so in its log for every frame, so for one that this step has no name for there is nothing: the cloud of an effect, which no game draws.
+fn in_cage(s: Store, value: Tag) -> Tag ! Error {
     var entity = value.get(String("entity")) ?? Tag.End
     let Tag.Compound(held) = entity.get(String("Item")) ?? Tag.End else return value.copy()
     var item = LinkedMap<String, Tag>()
     item.insert(String("Count"), Tag.Byte(1))
-    let name = text_in(held, "id") ?? String()
+    var name = try item_name(s, text_in(held, "id") ?? String())
+    // 1.21 brought more discs, which aren't this step's to know.
+    if s.item_id(name) == none and name.starts_with("minecraft:music_disc_") { name = String(OLD_DISC) }
+    var out = value.copy()
     if let id = s.item_id(name) {
         let (there, damage) = s.alone(id)
         item.insert(String("id"), Tag.String(there))
         if s.client < FLAT { item.insert(String("Damage"), Tag.Short(damage)) }
+        _ = entity.insert(String("Item"), Tag.Compound(item))
     } else {
-        item.insert(String("id"), Tag.String(name))
+        _ = entity.remove(String("Item"))
+        _ = entity.insert(String("id"), Tag.String(String("minecraft:area_effect_cloud")))
     }
-    var out = value.copy()
-    _ = entity.insert(String("Item"), Tag.Compound(item))
     _ = out.insert(String("entity"), entity)
     return out
 }
