@@ -2129,7 +2129,7 @@ impl Translator {
         self.whole = some(known)
         if found == Known.New {
             trips -= p.trip(one.stack.parts).min(trips)
-            let back = (try self.trip(entry, p, try noted(one.stack.parts, one.key))) else return false
+            let back = (try self.trip(entry, p, try noted(one.stack.parts.whole(), one.key))) else return false
             var learner = self.whole.take() else return false
             found = learner.learn(one.key, one.stack.parts.whole(), back)
             self.whole = some(learner)
@@ -2194,7 +2194,7 @@ impl Translator {
     fn catch_up(mut self, p: Packets, body: List<u8>) ! Error {
         let (key, stack) = (try self.waiting(body)) else return
         let entry = self.entry(Bound.Clientbound)
-        let back = (try self.trip(entry, p, try noted(stack, key))) else return
+        let back = (try self.trip(entry, p, try noted(stack.whole(), key))) else return
         var learner = self.whole.take() else return
         learner.arrived(key, back)
         self.whole = some(learner)
