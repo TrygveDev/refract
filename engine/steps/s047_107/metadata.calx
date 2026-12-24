@@ -9,6 +9,9 @@ import steps.s047_107.names.{UNSEEN}
 import steps.s047_107.store.{Entity, Store, create, packed}
 import wire.{Reader, Writer, from_hex, to_hex}
 
+/// A cloud (`clouds`).
+const CLOUD: i32 = -3
+
 fn living(kind: i32) -> bool {
     return kind >= 0 or kind == -78
 }
@@ -90,7 +93,8 @@ fn number(r: mut Reader, ty: i32) -> i32 ! Error {
     }
 }
 
-fn value(store: Store, r: mut Reader, w: mut Writer, kind: i32, index: i32, ty: i32) ! Error {
+/// Reads one value from `r`, and writes it to `w` if the client has a place for it.
+pub fn value(store: Store, r: mut Reader, w: mut Writer, kind: i32, index: i32, ty: i32) ! Error {
     let target = watcher(kind, index, ty)
     let (key, old) = target ?? (-1, -1)
     if old >= 0 { w.u8(u8.wrap((old << 5) | key)) }
@@ -173,7 +177,7 @@ pub fn convert(store: Store, entity: mut Entity, r: mut Reader, w: mut Writer) -
     }
     if flags_changed {
         w.u8(0)
-        w.u8(entity.flags | (if entity.using_item { 16 } else { 0 }) | (if entity.swims { UNSEEN } else { 0 }))
+        w.u8(entity.flags | (if entity.using_item { 16 } else { 0 }) | (if entity.swims or entity.kind == CLOUD { UNSEEN } else { 0 }))
     }
     w.u8(127)
     return name

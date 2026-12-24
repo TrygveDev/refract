@@ -4,6 +4,7 @@ module steps.s047_107.entities
 import state.{Bound, Dir, State}
 import session.{Seen}
 import step.{Ctx, Handler, Quick, Table}
+import steps.s047_107.clouds
 import steps.s047_107.fish
 import steps.s047_107.inventory.{let_go, uses}
 import steps.s047_107.metadata.{convert}
@@ -109,7 +110,8 @@ impl Handler<Store> for ObjectSpawn {
         let data = try ctx.r.i32()
         let velocity = try ctx.r.bytes(6usize)
         let shown = match kind {
-            3 | 67 => 61u8, // area cloud or shulker bullet
+            3 => clouds.ARMOR_STAND,
+            67 => 61u8, // shulker bullet
             91 | 92 => 60u8,
             93 => 63u8,
             _ => kind,
@@ -132,6 +134,7 @@ impl Handler<Store> for ObjectSpawn {
             ctx.w.raw(velocity)
         }
         ctx.store.entities.insert(id, entity)
+        if entity.kind == clouds.CLOUD { clouds.load(mut ctx, id) }
     }
 }
 
@@ -178,6 +181,11 @@ impl Handler<Store> for Metadata {
         var body = Writer.new()
         body.varint(id)
         let flags = entity.flags
+        if entity.kind == clouds.CLOUD {
+            let from = ctx.r.mark()
+            try clouds.heed(mut ctx.store, id, mut ctx.r)
+            ctx.r.seek(from)
+        }
         let name = try convert(ctx.store, mut entity, mut ctx.r, mut body)
         let used = id == ctx.store.player and uses(ctx.store)
         if ctx.store.entities.get(id) != none {
@@ -238,6 +246,7 @@ impl Handler<Store> for Destroy {
             for rider in seats.aboard(ctx.store, id) { off.push(rider) }
             _ = ctx.store.riders.remove(id)
             _ = ctx.store.seats.remove(id)
+            _ = ctx.store.clouds.remove(id)
             _ = ctx.store.entities.remove(id)
             ctx.store.hats.goes(id)
             _ = ctx.store.names.remove(id)

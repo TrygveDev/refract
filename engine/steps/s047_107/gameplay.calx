@@ -6,6 +6,7 @@ import nbt.tag.{Form, skip}
 import state.{Bound, Dir, State}
 import std.json.{Json}
 import step.{Ctx, Handler, Table}
+import steps.s047_107.clouds
 import steps.s047_107.fish.{clicked}
 import steps.s047_107.inventory
 import steps.s047_107.inventory.{plain, uses}
@@ -22,6 +23,7 @@ fn world(store: mut Store, dimension: i32) {
     store.entities.insert(store.player, Entity { kind: 0 })
     store.riders.clear()
     store.seats.clear()
+    store.clouds.clear()
     store.hats.clear()
     store.names.clear()
     store.faint.clear()
@@ -111,6 +113,7 @@ impl Handler<Store> for Moved {
         ctx.pass()
         let_go(mut ctx)
         inventory.wear_anew(mut ctx)
+        clouds.puff(mut ctx)
     }
 }
 
@@ -127,6 +130,7 @@ fn placed(ctx: mut Ctx<Store>, name: str) ! Error {
     ctx.r.copy_rest_to(mut body)
     ctx.to_server(name, body)
     inventory.wear_anew(mut ctx)
+    clouds.puff(mut ctx)
     walked(mut ctx, (x, y, z))
 }
 
@@ -197,7 +201,8 @@ impl Handler<Store> for Interact {
     fn run(ctx: mut Ctx<Store>) ! Error {
         var body = Writer.new()
         let id = seats.under(try ctx.r.varint())
-        if seats.is_aboard(ctx.store, id) {
+        // The stand of a cloud has a size on 1.8.0, and a newer game never aims at a cloud.
+        if seats.is_aboard(ctx.store, id) or ctx.store.clouds.get(id) != none {
             swing(mut ctx)
             return
         }

@@ -37,6 +37,14 @@ pub struct Entity {
     pub uuid: Uuid = Uuid { most: 0, least: 0 }
 }
 
+/// What a cloud looks like (`clouds`). These are 1.9's, before the server says anything else: its particle is that of a potion.
+pub struct Cloud {
+    pub radius: f32 = 0.5
+    pub color: i32 = 0
+    pub waits: bool = false
+    pub particle: i32 = 15
+}
+
 /// Where somebody has a seat of their own (`seats`): how far ahead of the middle, in blocks.
 pub struct Seat {
     pub rider: i32
@@ -70,6 +78,9 @@ pub struct Store {
     /// Who sits on what by itself, one on each, and who has a seat of their own there, from the thing to them.
     pub riders: Map<i32, i32>
     pub seats: Map<i32, List<Seat>>
+    /// The clouds that are in sight, and how many of their particles there were.
+    pub clouds: Map<i32, Cloud>
+    pub puffs: i32 = 0
     /// The names of mobs that have one.
     pub names: Map<i32, String>
     /// Those of them that sneak and have a stand, and where the player is.
@@ -120,6 +131,7 @@ pub fn create() -> Store {
         entities: Map<i32, Entity>(),
         riders: Map<i32, i32>(),
         seats: Map<i32, List<Seat>>(),
+        clouds: Map<i32, Cloud>(),
         names: Map<i32, String>(),
         faint: Set<i32>(),
         teams: Map<String, String>(),
