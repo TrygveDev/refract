@@ -94,7 +94,7 @@ bold. **Name** says whether the player reads the real name when they aim at it, 
 | Cherry Boat | 1.38 × 0.56 | 1.19.4 | Oak Boat (1.8 to 1.19.3) | yes |
 | Cherry Boat with Chest | 1.38 × 0.56 | 1.19.4 | Oak Boat (1.8 to 1.18.2); Oak Boat with Chest (1.19 to 1.19.3) | yes |
 | Cod | 0.5 × 0.3 | 1.13 | Silverfish (1.8 to 1.12.2) | yes |
-| Copper Golem | 0.49 × 0.98 | 1.21.9 | Villager, **0.6 × 1.8** (1.8 to 1.8.9); Villager, **0.6 × 1.95** (1.9 to 1.20.4); Iron Golem (1.20.5 to 1.21.8) | yes |
+| Copper Golem | 0.49 × 0.98 | 1.21.9 | Villager, **0.3 × 0.9** (1.8 to 1.8.9); Villager, **0.3 × 0.98** (1.9 to 1.20.4); Iron Golem (1.20.5 to 1.21.8) | yes |
 | Creaking | 0.9 × 2.7 | 1.21.2 | Skeleton (1.8 to 1.10.2); Wither Skeleton (1.11 to 1.21.1) | yes |
 | Cushion | 1 × 0.25 | 26.3 | a Falling Block of a carpet in its color, a quarter as high and clicked a whole block high, with an invisible seat (1.8 to 1.19.3); a Block Display of a carpet in its color, four times as high as a carpet (1.19.4 to 26.2) |  |
 | Dark Oak Boat | 1.38 × 0.56 | 1.9 | Oak Boat (1.8 to 1.8.9) |  |
@@ -213,6 +213,7 @@ These are themselves, but their game is older than the look or the behaviour, so
 | Thrown Egg | item (1.8 to 1.13.2) |
 | Thrown Ender Pearl | item (1.8 to 1.13.2) |
 | Trident | glint (1.13 to 1.14.4) |
+| Villager | what it holds (1.8 to 1.13.2) |
 | Vindicator | celebrating (1.11 to 1.13.2) |
 | Witch | celebrating (1.8 to 1.13.2) |
 | Wolf | breed, armour (1.8 to 1.20.4) |
@@ -242,7 +243,7 @@ These are themselves, but their game is older than the look or the behaviour, so
 | Camel Husk | dash, sitting (1.8 to 1.19.2) |
 | Cherry Boat | shaking over bubbles (1.8 to 1.12.2) |
 | Cherry Boat with Chest | shaking over bubbles (1.8 to 1.12.2) |
-| Copper Golem | weathering, handling items (1.8 to 1.21.8); what it holds (1.20.5 to 1.21.8) |
+| Copper Golem | weathering, handling items (1.8 to 1.21.8); what it holds (1.8 to 1.13.2, 1.20.5 to 1.21.8) |
 | Creaking | glowing eyes, falling apart (1.8 to 1.21.1) |
 | Cushion | three quarters of its height (1.8 to 1.19.3) |
 | Dark Oak Boat | shaking over bubbles (1.8 to 1.8.9) |
@@ -297,6 +298,7 @@ These are themselves, but their game is older than the look or the behaviour, so
 | Turtle | baby (1.8 to 1.12.2) |
 | Vex | charging (1.8 to 1.10.2) |
 | Vindicator | celebrating (1.8 to 1.10.2) |
+| Wandering Trader | what it holds (1.8 to 1.13.2) |
 | Warden | heartbeat (1.8 to 1.18.2) |
 | Zombie Nautilus | baby (1.8 to 1.21.1); sitting and tame, climate variant, armour, saddle (1.8 to 1.21.10) |
 
