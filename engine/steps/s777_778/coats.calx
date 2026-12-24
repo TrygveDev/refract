@@ -227,8 +227,9 @@ fn arrives(ctx: mut Ctx<Store>, w: mut Writer, id: i32, kind: i32, at: Place, ya
     lpvec.write(mut w, 0.0, 0.0, 0.0)
     for turned in [0u8, yaw, yaw] { w.u8(turned) }
     w.varint(0)
-    // Behind the ID a UUID and the type, a byte.
-    ctx.to_client_alike(SPAWNED + (i32(yaw) << 8), "spawn_entity", w, [alike.number(0usize), alike.half(ID + 8), alike.doubles(ID + 16 + 1)])
+    // Behind the ID a UUID, which 1.8 isn't told, and the type, a byte.
+    let one = if ctx.words.client < 107 { alike.NONE } else { alike.half(ID + 8) }
+    ctx.to_client_alike(SPAWNED + (i32(yaw) << 8), "spawn_entity", w, [alike.number(0usize), one, alike.doubles(ID + 16 + 1)])
 }
 
 fn tell_of_stands(ctx: mut Ctx<Store>, said: List<Said>) ! Error {

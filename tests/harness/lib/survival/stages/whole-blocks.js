@@ -9,8 +9,8 @@ import { listen } from '../entities.js'
 /** A quarter of what `newer_textures_displays` allows (`Laid.dress` in laid.calx). */
 const MOST = 256
 const EYES = 1.62
-const STAND = 78
-const PACKETS = /^(spawn_entity|entity_destroy|entity_metadata|entity_equipment)$/
+const STAND = 30
+const PACKETS = /^(spawn_entity_living|entity_destroy|entity_metadata|entity_equipment)$/
 const name = id => stateText(id).replace(/\[.*$/, '')
 /** An item as 1.8 has it, by the number the tables have for it. */
 const itemOf = ({ item }) => item?.blockId > 0 ? item.blockId * 16 + (item.itemDamage & 15) : null
@@ -20,7 +20,7 @@ const quarters = degrees => (Math.round(degrees / 90) + 4) % 4
 function stands (packets) {
   const all = new Map()
   for (const { name, data } of packets) {
-    if (name === 'spawn_entity' && data.type === STAND) all.set(data.entityId, { x: data.x, y: data.y, z: data.z, yaw: data.yaw })
+    if (name === 'spawn_entity_living' && data.type === STAND) all.set(data.entityId, { x: data.x, y: data.y, z: data.z, yaw: data.yaw })
     if (name === 'entity_destroy') for (const id of data.entityIds) all.delete(id)
     const one = all.get(data.entityId)
     if (!one) continue
@@ -171,7 +171,7 @@ export default {
       const before = [...now().keys()].sort().join()
       const since = Date.now()
       for (let i = 0; i < 6; i++) { await stand((i + 1) % 2, 6); await ctx.idle(250) }
-      const come = heard.since(since, /^spawn_entity$/).filter(p => p.data.type === STAND).length
+      const come = heard.since(since, /^spawn_entity_living$/).filter(p => p.data.type === STAND).length
       if (come || [...now().keys()].sort().join() !== before) ctx.problem(`${come} stands came while the player took a step to and fro`)
       await server.order(`fill ${wall.map(spot).join(' ')} minecraft:air`)
       if (!await ctx.until(() => !now().size, 15000)) ctx.problem(`the wall is gone, and ${now().size} of its stands are left`)

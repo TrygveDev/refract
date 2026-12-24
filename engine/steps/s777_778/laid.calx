@@ -952,3 +952,86 @@ fn a_section_keeps_its_blocks_in_order() {
     assert(s.blocks.map(|b| (b >> 19, (b >> 3) & 0xFFFF, b & 7)) == [(5, 900, 1), (17, 903, 3), (4000, 901, 2)])
     assert(s.set(5, 1, 0) and s.set(17, 1, 0) and s.set(4000, 1, 0) and s.is_empty())
 }
+
+// What a client of 1.8 with the pack has, whose player is at `at`, and a block with a plate on each side.
+fn on_1_8(at: Place) -> (Laid, i32) {
+    let looks = looks_for(47)
+    var laid = Laid.new()
+    laid.serve(47)
+    laid.dress(looks.coats, looks.how, MOST)
+    laid.went(at)
+    let (first, _) = laid.coats.runs()[0]
+    return (laid, first)
+}
+
+@test
+fn on_1_8_the_stands_at_the_edge_dont_come_and_go() {
+    let (made, state) = on_1_8((0.5, 64.0, 0.5))
+    var laid = made
+    // A wall that is longer than its stands reach.
+    for x in -24..24 { for y in 60..76 { laid.set(Position { x: x, y: y, z: 6 }, state) } }
+    let (shows, _, _) = told(laid.look())
+    assert(shows <= MOST / 4 and shows > MOST / 4 - 30usize, "{shows}")
+    // To and fro. What came with the first steps stays with the next.
+    var changes = List<usize>()
+    for i in 0..8 {
+        laid.went((if i % 2 == 0 { 1.5 } else { 0.5 }, 64.0, 0.5))
+        let (new, _, old) = told(laid.look())
+        changes.push(new + old)
+    }
+    for (i, n) in changes.enumerate() { assert(i < 2usize or n == 0usize, "{changes}") }
+    // Along the wall there are never more than it may have.
+    var x = 0.5
+    while x < 20.0 {
+        x += 1.0
+        laid.went((x, 64.0, 0.5))
+        _ = laid.look()
+        var there = 0usize
+        for (_, one) in laid.shown { for i in 0..16 { if (one.there >> i) & 1 == 1 { there += 1 } } }
+        assert(there <= MOST / 4 and there > MOST / 4 - 40usize, "{x}: {there}")
+    }
+}
+
+@test
+fn on_1_8_the_side_above_a_low_gap_isnt_shown() {
+    let at = Position { x: 3, y: 70, z: 0 }
+    let sides = |said: List<Said>| {
+        var out = 0
+        for one in said { if let Said.Shows(_, _, _, m, _) = one { out = out | (1 << m.side) } }
+        out
+    }
+    // The block two below it is there before or after it, or came with it.
+    for order in 0..3 {
+        let (made, state) = on_1_8((0.5, 64.0, 0.5))
+        var laid = made
+        let below = Position { x: at.x, y: at.y - 2, z: at.z }
+        if order == 2 {
+            var section = Coated.new(4)
+            section.add(6 * 256 + 3, state, laid.count(state))
+            var solid: [u64; 64] = [0; 64]
+            solid[4 * 256 / 64] = 1 << 3
+            section.lies_in(solid)
+            laid.load(0, 0, [section])
+        } else {
+            laid.set(at, state)
+            if order == 0 { assert(sides(laid.look()) & 2 == 2) }
+            laid.set(below, 1)
+        }
+        _ = laid.look()
+        var there = 0
+        for near in laid.nearby { there = near.sides }
+        assert(there != 0 and there & 1 == 0, "{order}: {there}")
+        laid.set(below, 0)
+        assert(laid.due() and sides(laid.look()) == 2, "{order}")
+    }
+}
+
+@test
+fn on_1_8_a_stand_goes_on_where_its_picture_isnt_turned_otherwise() {
+    let plate = |number: i32| [Model { number: number, side: 3 }].to_list()
+    let old = Shown { state: 1, turn: 1, first: 100, ids: IN_ORDER, there: 1, sides: 4, moved: (0, 0, 0, 0) }
+    for (number, same) in [(9, true), (12, false), (13, true)] {
+        let now = kept(old, plate(5), plate(number), 1, true)!
+        assert((now.has == 1) == same and (now.stay == 1) == same, "{number}")
+    }
+}
