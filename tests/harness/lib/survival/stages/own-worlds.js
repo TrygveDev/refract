@@ -57,7 +57,6 @@ export default {
   timeoutMs: 150000,
   async run (ctx) {
     const { server, client, username: me, protocol } = ctx
-    const mine = new Mirror(client)
     const lift = client.lift
     const rows = []
 
@@ -117,6 +116,8 @@ export default {
     await server.order(`clear ${me}`)
     await playJukebox(ctx)
 
+    // Only one can listen at a time, so not before the jukebox is done.
+    const mine = new Mirror(client)
     try {
       for (const [world, { feet }] of Object.entries(WORLDS)) await visit(world, feet)
     } finally {
