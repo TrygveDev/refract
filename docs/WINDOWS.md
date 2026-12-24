@@ -25,8 +25,24 @@ A client opens those as themselves, but for these:
 | Llama | before 1.11 | A donkey's window, with gray panes where the llama has no slot |
 | Nautilus | before 1.21.11 | A hopper: saddle, armor, three gray panes. The player opens it with the sneak key held, because their client shows a squid |
 
+A player who said yes to [the resource pack](../plugin/README.md#newer-textures) has seven of them as they are:
+
+| Window | Versions with the pack | What is still another than on 26.4.1 |
+|---|---|---|
+| Crafter | 1.9 to 1.20.2 | Nothing |
+| Smithing table | 1.9 to 1.19.3 | No armor stand wears what is made |
+| Stonecutter | 1.9 to 1.13.2 | A click on the upper or the lower end of the bar shows other choices. It can't be dragged, and the wheel does nothing |
+| Loom | 1.9 to 1.13.2 | The same, and it shows three rows of patterns at a time and not four. The banner beside them is as large as an item |
+| Grindstone | 1.9 to 1.13.2 | Nothing |
+| Cartography table | 1.9 to 1.13.2 | The sheet stays empty. What is on the map shows on the map in the slot |
+| Nautilus | 1.9 to 1.21.10 | The nautilus doesn't swim in it, and it still takes the sneak key |
+
+Such a window is a chest of three rows, and an item in one of its slots has a model that is the whole window, cut out of the newest game's
+own picture. The slots are where the chest has them, so some lie a few pixels from where 26.4.1 has them. A player without the pack, one on 1.8, and one whose server
+has a pack of its own that uses the same item get what the first list says ([how it works](dev/LEGACY_TEXTURES.md#windows)).
+
 Barrels and copper chests are chests to every client, and a dropper is a dispenser. The [table of all versions](COMPATIBILITY.md) counts from
-the two lists above, so a new kind of window goes in both ([how](dev/TESTING.md#the-numbers-on-that-page)).
+the three lists above, so a new kind of window goes in them ([how](dev/TESTING.md#the-numbers-on-that-page)).
 
 ## The recipe book
 
