@@ -127,6 +127,13 @@ test('a program that lacks what Calx left out is made once more from all of the 
   const bad = await played({ together: [lacks, lacks], files, confirm: false })
   assert.deepEqual([bad.passed, bad.failed, bad.asked.length], [0, files, 2])
   assert.match(bad.said, /undefined symbol: textures_making__went/)
+  // Two parts that disagree about a size: many tests fail with the same words, and none of them is wrong.
+  const torn = [`FAIL  ${wire}: exit status 102;    calx: a block was freed with a size it wasn't allocated with;0 passed, 1 failed`]
+  const mended = await played({ together: [torn, [`ok    ${wire}`]], files, confirm: false })
+  assert.deepEqual([mended.passed, mended.failed, mended.asked], [2, [], ['f1_of_', 'f1_of_ CALX_NO_INCR']])
+  // Made from all of it and still so, it is a fault like any other.
+  const still = await played({ together: [torn, torn], files, confirm: false })
+  assert.deepEqual([still.passed, still.failed, still.asked.length], [0, files, 2])
   // A test may say such words too.
   assert.ok(!unlinked(`FAIL  ${wire}: exit status 101\n    undefined symbol: went`))
 })
