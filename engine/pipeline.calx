@@ -1020,6 +1020,9 @@ pub struct Output {
     /// Whether a handler wants the client to get what it has once more, now that it is shown it otherwise (`Ctx.resend`): send it the
     /// chunks in its view and the items in its windows as packets of the server's.
     pub resend: bool
+    /// The chunks, by x and z, that a handler wants the client to get once more by themselves (`Ctx.resend_chunk`): send each as a packet of the server's, soon. The client
+    /// hasn't been told of everything that changed in it.
+    pub chunks: List<(i32, i32)>
     /// Whether the server takes only signed chat, which this client can't write (`Ctx.chat_refused`).
     pub chat_refused: bool
     /// If set, whether the server has to move what the player rides from now on, because the client
@@ -1032,7 +1035,7 @@ impl Output {
     pub fn new() -> Output {
         return Output {
             bytes: [], to_client: [], to_server: [], close: none, asks: [], recall: false, remember: none, around: [],
-            digs: [], picks: [], looks: [], halves: [], tried: [], packs: [], awaits: false, sheets: false, wakes: false, resend: false, chat_refused: false, steers: none,
+            digs: [], picks: [], looks: [], halves: [], tried: [], packs: [], awaits: false, sheets: false, wakes: false, resend: false, chunks: [], chat_refused: false, steers: none,
             problems: [],
         }
     }
@@ -1057,6 +1060,7 @@ impl Output {
         self.sheets = false
         self.wakes = false
         self.resend = false
+        self.chunks.clear()
         self.chat_refused = false
         self.steers = none
         self.problems.clear()
@@ -2976,6 +2980,7 @@ impl Translator {
                     let kept = if let h = self.held { not h.is_open() } else { false }
                     if not kept { out.resend = true }
                 },
+                Effect.ResendChunk(x, z) => if not out.chunks.contains((x, z)) { out.chunks.push((x, z)) },
                 Effect.ChatRefused => out.chat_refused = true,
                 Effect.Substituted(_) => {},
                 Effect.Untranslated(_) => {},
