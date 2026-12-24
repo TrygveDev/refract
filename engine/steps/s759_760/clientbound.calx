@@ -6,6 +6,7 @@ import std.nbt.{Tag}
 import session.{Codec}
 import step.{LoginHandler, Ctx, Handler}
 import steps.s759_760.store.{Store, chat_types_759, old_game_event}
+import types.tags.{pass_by, pass_same}
 import wire.{MAX_STRING}
 
 const MAX_LIST: usize = 1048576
@@ -70,28 +71,11 @@ impl Handler<Store> for UpdateTags {
         ctx.w.varint(i32.wrap(n))
         for _ in 0usize..n {
             let registry = try ctx.r.string(MAX_STRING)
-            let events = registry == "minecraft:game_event"
             ctx.w.string(registry, MAX_STRING)
-            let tags = try ctx.r.count(MAX_LIST)
-            ctx.w.varint(i32.wrap(tags))
-            for _ in 0usize..tags {
-                try ctx.r.copy_string(mut ctx.w, MAX_STRING)
-                let ids = try ctx.r.count(MAX_LIST)
-                if not events {
-                    ctx.w.varint(i32.wrap(ids))
-                    try ctx.r.copy_varints(mut ctx.w, ids)
-                    continue
-                }
-                var kept = List<i32>()
-                for _ in 0usize..ids {
-                    if let old = old_game_event(try ctx.r.varint()) {
-                        kept.push(old)
-                    }
-                }
-                ctx.w.varint(i32.wrap(kept.len()))
-                for id in kept {
-                    ctx.w.varint(id)
-                }
+            if registry == "minecraft:game_event" {
+                try pass_by(mut ctx.r, mut ctx.w, |id| old_game_event(id) ?? -1)
+            } else {
+                try pass_same(mut ctx.r, mut ctx.w)
             }
         }
     }

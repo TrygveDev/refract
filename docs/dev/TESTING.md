@@ -131,7 +131,7 @@ node tests/harness/bin/engine-tests.js                                          
 After an edit it compiles only what the edit changed, so an answer about `looks_test.calx` came after 2 to 4 seconds on 23 December, where `calx test` took 30 to 145 on the same full machine, and all 1,587 tests after 24. Right after a merge of `main` they took 78. It says which test failed, where and why. For the calls that led there, run
 `calx test <file> <name>`. For the files of `tools/` and `plugin/` there is only `calx test`. It needs no turn in the queue.
 
-When it says "Calx left something out", nothing is wrong with what you wrote. After an edit Calx compiles only what has changed, and once in a while the program it makes that way lacks a function another part calls (`undefined symbol`, seen with `making.calx` on 23 December), or two parts of it disagree about how large something is: then dozens of tests end in `a block was freed with a size it wasn't allocated with` (seen with `dig_speed.calx` on 24 December). The command, and `check.js` too, then makes the program once more from all of the source (`CALX_NO_INCR=1`), and only that answer counts.
+When it says "Calx left something out", nothing is wrong with what you wrote. After an edit Calx compiles only what has changed, and once in a while the program it makes that way lacks a function another part calls (`undefined symbol`, seen with `making.calx` on 23 December), or two parts of it disagree about how large something is: then dozens of tests end in `a block was freed with a size it wasn't allocated with` (seen with `dig_speed.calx` on 24 December) or `a block that wasn't allocated was freed` (the same day, after any edit in `s340_393/items.calx`). The command, and `check.js` too, then makes the program once more from all of the source (`CALX_NO_INCR=1`), and only that answer counts.
 
 ## A round of bots
 
@@ -165,7 +165,8 @@ node tests/harness/bin/wait.js --now 385 391    # how they stand, and why one is
 ```
 
 ends at the first red job (of each, when there are several) and prints the end of the step that failed, without what passed, or one line when all is well. Its exit status is 1 or 0. It says at once when there is nothing to wait for: the branch isn't pushed, or it conflicts with `main`, and then
-GitHub runs no checks and doesn't say so. A green pull request that conflicts by the end stays open whatever it was told, so that is an error too, and one that isn't told to merge is named. Run it in the background and do something else. `--all` goes on to the end. Asking again for what hasn't changed doesn't count against GitHub's hourly limit, which all threads share, so use this and no loop of your own.
+GitHub runs no checks and doesn't say so. For some seconds after a push GitHub still names the commit before, whose checks may be green. So the branch itself is asked which commit it is at, and the answer is always about
+that one. If another one is pushed while you wait, that is an error too: ask again. A green pull request that conflicts by the end stays open whatever it was told, so that is an error too, and one that isn't told to merge is named. Run it in the background and do something else. `--all` goes on to the end. Asking again for what hasn't changed doesn't count against GitHub's hourly limit, which all threads share, so use this and no loop of your own.
 
 ## Merging main
 
@@ -783,6 +784,10 @@ games, before and after:
 
 From 1.21.2 on Refract leaves these mobs alone, and 26.4.1 itself loses the riders the same way with no Refract between it and the server.
 
+`tests/harness/scenes/mobs-stay.json` is about mobs that stand still while the player takes the resource pack in the world, and Refract has the chunks come once more: a cow, a sheep, a villager, an armor stand, a pig in a boat,
+two item frames and a painting. Before (run 51623713713) all of them were gone on 1.8.9, 1.9.4 and 1.12.2, and only a sheep that came later was there. On 1.13.2 they stayed. Now (runs 51623732082 and 51625293380) they stay on all of them. The player's own body, seen from behind with F5, went too
+(run 51619936538, on 1.8.9 and 1.12.2), and stays now (run 51628078686).
+
 The name and the stew stayed even so, because nothing sent afterwards takes them back. Since a trial key is shown as leather and a shelf mushroom
 as rabbit hide, both are gone too, with the packs and without (runs 50981907506 and 50982712896).
 
@@ -913,8 +918,10 @@ with the thirteen stages from `storage` on.
 | `dig` | Every block breaks after the time the client itself needs, is gone on the server within 1.2 s and stays gone on the client for a second. Birch and oak logs and planks by hand and every other wood with an iron axe; leaves of every kind, soil, glass, wool and plants by hand; stone and ores with an iron pickaxe. |
 | `new-blocks` | Nineteen blocks the client may be shown another for, such as a lantern and an amethyst cluster, are dug with the button held. Each is gone on both sides within four seconds. So are three in a row. A lantern the player clicks in passing stays, on both sides. |
 | `one-click` | The player clicks once on eight small blocks, such as a lantern by hand and with a pickaxe, amethyst, a rod and bamboo, and digs the dirt beside it at once. The dirt goes, and the block is in sight again and stays, on both sides. Then the button is held: the block is gone when the server's own time for it is up, no more than 0.6 s later, and the client breaks it by itself once at most. Afterwards dirt takes the client as long as before. A candle, which the server needs three ticks for, goes with the click. Then three lanterns without letting go, and three candles a quarter of a second apart, of which none is in sight again. Last the button is held at a copper chest, with a golden axe and so much haste that a chest breaks at one click: the client may break it three times at most, and digs at its own speed afterwards. Mojang's own client plays `tests/harness/scenes/one-click.json`, and `button-held.json` for that chest. |
+| `water-plants` | From 1.9 to 1.12.2 with `--packs`: kelp, seagrass and one and four sea pickles go at a click on the sand behind them and at a swing that hits nothing, the sand stays, and what falls from them lies there. Not at a click beside them, and on 1.8 and without the pack, where the player doesn't see them, never. A dig at the sand goes on as before. From 1.13 on it is skipped, as the game aims at them itself. Mojang's own client plays `tests/harness/scenes/water-plants.json` |
 | `block-looks` | Only with `--packs`, and on versions whose pack has blocks. Every state that has its own look, and every real one that lends its own, reaches the client in a chunk as the pack expects. One block for each kind of borrowed state is placed by the player, shows its look, and is gone on both sides within four seconds of the dig the client thinks it takes. Up to 1.18.2 a block the client changed by itself, beside one it placed, is put right. |
 | `block-displays` | Only with `--packs`, on 1.9 and newer. One block of each kind that is shown by displays: as many displays as can be seen from the front, from above and from behind, none once it is dug, none from 100 blocks away, and all again after the way back and after a visit to the Nether. A floor of 2,304 such blocks gets at most 1,024 displays or 512 armor stands, and at least nine tenths of them. |
+| `whole-blocks` | Only with `--packs`, on 1.8. One of each way a [whole newer block](LEGACY_TEXTURES.md#whole-blocks-on-18) has its pictures: a stand over each side that can be seen, from the front, from above and from behind, with the right item on its head and turned the right way, and none over anything else. None is left over a block that was dug, pushed by a piston or blown up, nor from 100 blocks away, and all are there again after the way back and after a visit to the Nether. Other armor stands wear something else than an item that carries a picture. A wall of 1,024 such blocks gets 256 stands at most, and the same ones while the player steps to and fro. |
 | `tripwire` | The player puts up two hooks and three pieces of string, walks into it and out on the other side, cuts it with shears, puts it up again and tears it by hand. The server has it as in the game: the hooks are pulled by the player and by the torn string, not by the shears. The client shows each state as the pack expects, and never one that is a newer block to it. With `--packs`, where a shelf mushroom has its look, the player also places one, clicks it with a block in hand, digs it, and walks through where it hangs at the feet and at the head, without being put back. |
 | `stand` | The player walks over fifteen blocks in the floor and into twenty-one in the way, each one a kind the client may have another shape for, with that client's own boxes, and climbs a ladder. The server never puts them back. |
 | `walk-through` | The player walks, runs and jumps through what an older game has nothing small and solid for: a lantern, candles, amethyst, a rod, bamboo and a sign on a wall, alone, hanging, in a row, in a narrow passage and under a low ceiling. The server doesn't put them back, but for once under the ceiling, and has them where the client does afterwards. 1.8.9, 1.9.4, 1.12.2, 1.13.2, 1.14.4, 1.15.2, 1.16.5, 1.18.2, 1.19.4, 1.20.1 and 1.21.11 pass it and `stand` (run 51186063751), and six of them with 100 ms there and back (51186069182). The bot for 26.1 and newer knows no walls and skips both. Mojang's own 1.8.9, 1.12.2, 1.14.4 and 1.16.5 play `tests/harness/scenes/small-blocks.json`. |
@@ -946,7 +953,7 @@ with the thirteen stages from `storage` on.
 | `shield` | A shield in the main hand, and one in the off hand, stops a blow from the front while the button is down and none afterwards. A second player sees it raised. An axe knocks it aside for five seconds, and the client is told. On 1.8 the button of the sword does it. |
 | `missiles` | An arrow from a drawn bow, one picked up again, a snowball, an egg, an ender pearl, a bottle of experience, a wind charge, a splash and a lingering potion fly for the client and a second player, do what they should and leave the hand. A fishing line hangs on the player, takes hold of a cow and pulls it. |
 | `effects` | Every lasting effect, one at a time, shows under its own name with its strength and time and goes when it is cleared. An effect the client lacks doesn't become one that changes how it moves, sees or digs; Darkness as Blindness is meant. An effect without an end doesn't run out. |
-| `mob-looks` | Thirteen boats and rafts have their own wood, and one of a wood the client lacks has the wood its boat item gets. 1.8 has only the oak boat. Each points the way it does on the server. On 1.20.6 and 1.21.1 a young dolphin, squid and glow squid and a small and a large salmon have their size, and the young ones grow up. What stands in for a copper golem (1.20.5 to 1.21.8), a shulker (1.8), a resting fox (up to 1.13.2) and a frog of each kind (up to 1.18.2) has its size, seat or colour. |
+| `mob-looks` | Thirteen boats and rafts have their own wood, and one of a wood the client lacks has the wood its boat item gets. 1.8 has only the oak boat. Each points the way it does on the server. On 1.20.6 and 1.21.1 a young dolphin, squid and glow squid and a small and a large salmon have their size, and the young ones grow up. What stands in for a copper golem (1.20.5 to 1.21.8), a shulker (1.8), a resting fox (up to 1.13.2) and a frog of each kind (up to 1.18.2) has its size, seat or colour. Up to 1.12.2 cod, salmon, tropical fish and pufferfish are their items, which go where the fish go and are gone with them. |
 | `mannequin` | A mannequin with a name, a skin, a sword and a helmet is a player for a client before 1.21.9: with the skin, both things and the name, and a new name when it gets one. It crouches when it is told to. It is hit and loses health. It isn't in the list of players: from 1.19.3 on never, and before that not once the player has looked at it for some seconds. Nothing is left of it when it is gone, and one without a name shows none. What it looks like is in `tests/harness/scenes/mannequins.json`, for [Mojang's own client](REAL_CLIENTS.md). |
 | `hidden` | Only when asked for, as it needs the test plugin `shown` on the server: `bash tests/harness/plugins/build.sh shown`, then `--stages hidden --beside build/plugin/shown.calcite`. The plugin leaves another player out of the player's list. They are gone from it, stay in the world, and are seen again after they were far away. Before 1.19.3 that takes an entry in the list for a moment, and the player's own never goes. |
 | `lines` | Only when asked for, with the same plugin. It adds two lines to the player's list, each with a place, and then moves the first below the second. The client's own rules put them in that order, above all players. |
@@ -955,7 +962,7 @@ with the thirteen stages from `storage` on.
 | `click-areas` | An `interaction` takes both mouse buttons wherever the player aims at it: one block, around a barrier (which would take the click if nothing stood out from it), three by three, as big as a player, and the upper one of two flat buttons. Nothing of it is beside it or above it. An ender pearl in the hand stays there. On a display it goes along, and who sits on it is as high as for the server. Before 1.19.4 the bot aims as that game does, at the entities it has. |
 | `cushion` | A right click on a cushion sits the player down, for the server and the client, the sneak key gets them up, and a hit breaks it. The bot aims at what its version has there: the cushion, an `interaction`, or before 1.19.4 a falling carpet. Sixteen versions from 1.8.9 to 26.3 pass it with 100 ms there and back too (run 51077940422). |
 | `swing` | A second client sees the player's arm move once for a click into the air, a hit, a placed block and a dropped item, and again and again while the player digs. |
-| `mob-names` | 21 mobs, from a cow to a frostbite. One the client lacks comes with its real name, and not as a name that always shows. One it has comes without. A name tag wins, before and after the client meets the mob, and the real name returns when it is taken away. A cow named after a zombie is called that on every version. |
+| `mob-names` | 21 mobs, from a cow to a frostbite. One the client lacks comes with its real name, and not as a name that always shows, but for four that 1.8 shows as something harmless or as an enemy, where a stand over the mob has the name too. That one is gone while the mob is ridden, invisible, or in a team that hides names, comes back, and goes with the mob. One it has comes without. A name tag wins, before and after the client meets the mob, and the real name returns when it is taken away. A cow named after a zombie is called that on every version. |
 | `riders` | A chicken on a pig and a cow in a boat sit where they should as they come into view, and again when they have been away. |
 | `vitals` | Health, max health, extra hearts, food, experience, air, armor points and speed are the same on both sides when the player is hurt, fed, given levels, dressed or put under water. |
 | `worlds` | Through a Nether portal, an End portal, the credits and a death. After each the client has the place, the bars, the attributes, the effects, the game mode and the items the server has, stands on loaded ground, and the server follows it again. |
@@ -1178,6 +1185,10 @@ one. It shows that the packs reach the players, not how they look: that takes th
 
 Two more players, on 1.16.5 and 1.20.1, never answer the offer. Refract holds the world back for 30 seconds and must then let them in without a
 pack. All others answer as a game does, here and in the tests of a restart and an update.
+
+**How the server gets the textures** is a part of its own, without players (`--fetch`, played unless you say `none`): a first start that fetches them from Mojang, a second that has to find them on the disk, one
+without the plugin's memory, damaged and swapped files, and a web server in Mojang's place that does one thing wrong at a time. Each time it compares what lies in the folder, what the server hands out and what the
+log says. It takes a minute and a half, and the nightly plays it.
 
 ```sh
 gh workflow run real-client.yml -f versions=none -f bots='textures.js --restarts 1.8.9,1.16.5,1.21.4 --fresh none --clients none --fetch none'
@@ -1409,6 +1420,11 @@ registry it lacks, gives up on every command and may leave the server. A registr
 knows of is among them: it may cost that argument its help while typing, and nothing else. The sweep prints what each version
 gets another parser for.
 
+An older game colours a command red when it doesn't know a name in it, though the server does, and then it completes nothing either. So
+wherever a name can be newer than the client, the server is asked for it, or a second argument stands beside the first and takes any word
+(`second` in `engine/steps/s777_778/commands.calx`). The sweep counts those second arguments. Only one argument at a place may ask the
+server, because the game drops its first question when it asks another, and then shows no suggestions at all.
+
 ```sh
 node tests/harness/bin/commands.js build/xlate
 node tests/harness/bin/commands.js build/xlate 754 1.21.11
@@ -1593,9 +1609,9 @@ gh workflow run real-client.yml --ref <branch> -f versions=none -f control=false
 ```
 
 It goes by loop turns, which are the same on every machine, so it runs in `ci`. A million of them take 0.5 to 1.7 ms on the
-machine the limits were set on, depending on the work. A server gives a call less: with four servers on one of GitHub's machines a million was up to 7 ms (run 51569348810). The longest call of the `hoard` stage was 8 to 14 ms in three such jobs (run 51575920682), and 12 to 20 before a window of full boxes took less work (run 51568554759). The limit is 2.6 million for a packet, less than a seventh of Calcite's own, and 1.6
-million for one that comes many times a minute. A call of the login has 0.7 million: every player needs it, and nobody gets in without. What follows the answer about the
-pack has 0.7, as after a restart many give it at once. What a player sends stays below 0.9 million. Add a case when you find
+machine the limits were set on, depending on the work. A server gives a call less: with four servers on one of GitHub's machines a million was up to 7 ms (run 51569348810). The longest call of the `hoard` stage was 7 and 9 ms in two such jobs on 1.11.2 to 1.14.4, and 4 in one on 1.8.9, 1.9.4, 1.10.2 and 1.16.5 (run 51631426790). That morning it was 8 to 14 on the first four (run 51575920682), and 12 to 20 before a window of full boxes took less work (run 51568554759). No packet of a large server took more than 0.95 million on 24 December, or 4.6 ms on GitHub's machines (*timed* on 14 versions, run 51629282152), and the limit is 1.2 million, a
+sixteenth of Calcite's own. One that comes many times a minute has 0.8 million. A call of the login has 0.65: every player needs it, and nobody gets in without. What follows the answer about the
+pack has 0.45, as after a restart many give it at once. What a player sends stays below 0.4 million. Add a case when you find
 something else that grows with a server's age, its players or its plugins.
 
 **Turns and calls are what costs on a server.** Calcite counts each of both inside the plugin, so the same work takes a third longer there than in `xlate`: 5.0 ms instead of 3.7 for a window of
@@ -1603,8 +1619,8 @@ full boxes on 1.11.2, *measured* side by side (run 51572683843). So one loop is 
 themselves are found on Linux is 7% of it at most, so there is little to win in Calx.
 
 **What no step changes shouldn't be taken apart.** A chest with 27 books of 50 Chinese pages took 12.7 ms on 1.8.9, the longest of all (*timed*, run 51612770307), and nearly all of it went to
-reading each page into a text and writing it again, five times on its way down. Now a step first asks whether the text or the tag has any of the keys it does something about (`nbt.tag.copy_without`,
-`types.text.copy_down`), and copies it whole if not: 2.82 million turns became 0.51.
+reading each page into a text and writing it again, five times on its way down. Now a step first asks whether the text or the tag has any of the keys it does something about (`nbt.tag.skip_without`,
+`types.text.copy_down`), and copies it whole if not: 2.82 million turns became 0.51. Where something does change, it can change where it stands: `steps/s340_393/tags.calx` goes through a tool's tag once, writes its name and its enchantments anew and copies all between them.
 
 **A slice of a constant is a copy**, unlike one of a list. `find_byte(KEYS[..], …)` copied the 390 KB of translation keys each time, 1,500 times for a chest of enchanted gear, and cost
 20 ms with hardly a turn counted. Take a small piece (`words.lookup.line_of`), and look at milliseconds too (`--ms`) after a change that is meant to save turns.
@@ -1688,6 +1704,9 @@ over new land all the time, which is more than on most evenings. A tick has 50 m
 | 20 on 26.4.1 without Refract | 0.9 GB | 45 ms | | 51319223476 |
 | 50 of seven versions | 1.1 GB, level | 192 ms | 53 ms | 51321493328 |
 | 50 on 26.4.1 without Refract | 1.1 GB, level | 96 ms | | 51252768981, on a faster machine |
+| 50 of seven versions, 24 December | 1.2 GB, level | 136 ms | 31 ms | 51579746916, 11 minutes |
+| 100 of seven versions | 1.4 GB, level | 263 ms | 73 ms | the same run, on another machine |
+| 50 and 100 on 26.4.1 without Refract | 1.0 and 1.1 GB, level | 54 and 139 ms | | the same run, on two others |
 | 20 on 1.16.5 to 1.20.1 in a town of displays and armor stands | 0.54 GB, level | 18 ms | 5.7 ms | 51252742885, before #560 |
 
 - **Memory**: a player's heap takes 6 MiB on 1.8.9, 1.12.2 and 1.16.5, 5 on 1.20.1, 4 on 1.21.1 and 3 on 1.21.8 (`--weigh`, run 51321493328). It was 14 to 6 before
@@ -1698,7 +1717,7 @@ over new land all the time, which is more than on most evenings. A tick has 50 m
 - **Room made ahead for what is as large as a chunk** (`roomy` in `engine/wire.calx`) was there for memory, and since 24 December 2026 it is for speed. Without it a call took 7.8 µs instead of 7.0, in four evenings
   in turn on one machine (run 51559254461). A player's heap took 6 MiB instead of 5 on 1.16.5 and 4 instead of 3 on 1.21.8, and the same on the other four (runs 51556737306 and 51556741243).
 - **More than 20 ms in one call** costs a player the connection. It happened 13 times in 86 evenings with 268 million calls
-  ([what is known](ROADMAP.md#remaining-work)).
+  ([what is known](ROADMAP.md#remaining-work)), and in none of the 37 million calls of the evenings with 50 and 100.
 
 ### Players at every height
 

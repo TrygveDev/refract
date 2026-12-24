@@ -5,18 +5,19 @@ import path from 'node:path'
 import { repoRoot } from './paths.js'
 import { PROTOCOLS, RELEASES } from './versions.js'
 import { FITS, fits, NEWEST } from './entity-table.js'
-import { SEEN } from './entity-looks.js'
+import { BESIDE, SEEN } from './entity-looks.js'
 import { enumNames } from './semantics.js'
 
 export const PAGE = path.join(repoRoot(), 'docs', 'ENTITIES.md')
 const newest = RELEASES.get(NEWEST).at(-1)
-/** Which mobs each version's pack shows as themselves over their stand-ins, and which it shows only some kinds of, as the game has the others (tools/textures/mobs.js). */
+/** Which mobs each version's pack shows as themselves over their stand-ins, which it shows only the young of, and which only some kinds of, as the game has the others (tools/textures/mobs.js). */
 const PACKS = JSON.parse(fs.readFileSync(path.join(repoRoot(), 'tools', 'textures', 'made.json'), 'utf8')).packs
 
 // The English names, from the engine's own table.
 const english = new Map([...fs.readFileSync(path.join(repoRoot(), 'engine', 'mappings', 'mobs.calx'), 'utf8').matchAll(/^ {4}\("(\w+)", "(.*)", \d+\),$/gm)].map(m => [m[1], m[2]]))
 const WORDS = { potion: 'Splash Potion', boat: 'Oak Boat', chest_boat: 'Oak Boat with Chest', zombie_pigman: 'Zombie Pigman', breeze_wind_charge: 'Wind Charge of a breeze' }
 const called = type => WORDS[type] ?? english.get(type) ?? type.replaceAll('_', ' ')
+const beside = (row, protocol) => BESIDE.find(b => b.type.test(row.type) && b.as === row.as && protocol >= b.from && protocol < b.to)?.called
 
 /** `[47, 107, 340]` as `1.8 to 1.9, 1.12.2`: runs of clients that follow each other. */
 export function clients (protocols) {
@@ -92,7 +93,7 @@ export function page (table) {
     const own = [...table.keys()].filter(p => row(type, p).itself)
     const by = gather(older.map(p => {
       const r = row(type, p)
-      return [r.spawned ? `${r.made?.called ?? called(r.as)}${fits(r.box, r.real) ? '' : `, **${size(r.box)}**`}` : '**not shown**', p]
+      return [r.spawned ? `${r.made?.called ?? beside(r, p) ?? called(r.as)}${fits(r.box, r.real) ? '' : `, **${size(r.box)}**`}` : '**not shown**', p]
     }))
     const names = older.filter(p => row(type, p).named)
     return [called(type), size(row(type, PROTOCOLS[0]).real), RELEASES.get(own[0] ?? NEWEST)[0], [...by].map(([as, ps]) => `${as} (${clients(ps)})`).join('; '), names.length ? names.length === older.length ? 'yes' : clients(names) : '']
@@ -129,6 +130,7 @@ A player who has said yes to [the resource pack](../plugin/README.md#newer-textu
 its size below goes on deciding what a click or a blow hits. [MOB_LOOKS](dev/MOB_LOOKS.md) says how it works.
 
 ${lines(['Entity', 'Shown as itself on'], [...gather(PACKS.flatMap(p => (p.mobs ?? []).flatMap(type => p.protocols.map(id => [type, id]))))].map(([type, ps]) => [called(type), clients(ps)]).sort(([a], [b]) => a.localeCompare(b, 'en')))}
+${[...gather(PACKS.flatMap(p => (p.young ?? []).flatMap(type => p.protocols.map(id => [type, id]))))].map(([type, ps]) => `\nOf the ${called(type).toLowerCase()} only the young look so, on ${clients(ps)}.`).join('')}
 ${[...gather(PACKS.flatMap(p => (p.kinds ?? []).flatMap(type => p.protocols.map(id => [type, id]))))].map(([type, ps]) => `\nA ${called(type).toLowerCase()} of a cold or a warm place looks so too, on ${clients(ps)}.`).join('')}
 
 ## What each one is shown as

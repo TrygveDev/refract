@@ -40,7 +40,7 @@ import std.json.{Json, parse}
 import std.nbt.{Tag}
 import nbt.tag.{Form, copy, read, skip_without, write}
 import types.json_text.{fits_nbt, not_alone, start_of}
-import wire.{Reader, Writer, from_hex, to_hex}
+import wire.{Passed, Reader, Writer, from_hex, to_hex}
 import words.component.{Words}
 
 /// The style keys whose value is a boolean (`Style.Serializer`), and `interpret` of `nbt`
@@ -479,8 +479,65 @@ pub fn copy_optional_down(r: mut Reader, w: mut Writer, words: mut Words) ! Erro
     }
 }
 
+// The fields with something in them for `nbt_down` to change: the ones of `nbt_compound`, and what `Words.adapt` changes in a text.
+const HELD: [str; 16] = ["CustomName", "custom_name", "LastOutput", "text", "front_text", "back_text", "components", "translate", "click_event", "hover_event", "object", "sprite", "player", "keybind", "nbt", "body"]
+
+// Copies a sign whose lines have no style, each as a JSON string. False, and nothing of it matters, if there is something else in it to change.
+fn copy_sign_down(r: mut Reader, w: mut Writer, held: List<str>) -> bool ! Error {
+    if (try r.u8()) != 10 { return false }
+    w.u8(10)
+    loop {
+        let (kind, name) = try r.field()
+        if kind == 0 { break }
+        w.field(kind, name)
+        if kind == 10 and (name == "front_text" or name == "back_text") {
+            loop {
+                let (inner, part) = try r.field()
+                if inner == 0 { break }
+                w.field(inner, part)
+                let start = r.mark()
+                if part == "messages" or part == "filtered_messages" {
+                    if inner != 9 or (try r.u8()) != 8 { return false }
+                    let n = try r.i32()
+                    if n < 0 or n > 4 { return false }
+                    w.u8(8)
+                    w.i32(n)
+                    if r.copy_quoted(mut w, usize.wrap(n)) != usize.wrap(n) { return false }
+                } else {
+                    if r.pass_tag(inner, held) != Passed.All { return false }
+                    r.copy_since(start, mut w)
+                }
+            }
+            w.u8(0)
+        } else {
+            let start = r.mark()
+            for changed in held {
+                if name == changed { return false }
+            }
+            if r.pass_tag(kind, held) != Passed.All { return false }
+            r.copy_since(start, mut w)
+        }
+    }
+    w.u8(0)
+    return true
+}
+
 /// Copies NBT that may hold stored text (block entity or entity data, optional), converted.
 pub fn copy_nbt_down(r: mut Reader, w: mut Writer, words: mut Words) ! Error {
+    let start = r.mark()
+    let held = HELD[..]
+    if try skip_without(mut r, Form.Nameless, held) {
+        r.copy_since(start, mut w)
+        return
+    }
+    if words.client < NEW_FORM_FROM {
+        var sign = Writer.new()
+        if try copy_sign_down(mut r, mut sign, held) {
+            w.append(sign)
+            return
+        }
+        r.seek(start)
+    }
     let tag = try read(mut r, Form.Nameless)
     write(mut w, Form.Nameless, match tag {
         some(t) => some(nbt_down(t, mut words)),
@@ -559,6 +616,37 @@ fn a_sign_s_messages_become_json_strings() {
     let line = compound([(String("text"), st("hi")), (String("bold"), Tag.Byte(1)), (String("click_event"), compound([(String("action"), st("run_command")), (String("command"), st("/x"))]))])
     let got = stored(line)
     assert(got == st("\{\"text\":\"hi\",\"bold\":true,\"clickEvent\":\{\"action\":\"run_command\",\"value\":\"/x\"\}\}"))
+}
+
+fn side_with(lines: Tag) -> Tag {
+    return compound([(String("messages"), lines.copy()), (String("color"), st("black")), (String("has_glowing_text"), Tag.Byte(1))])
+}
+
+@test
+fn a_sign_is_copied_as_its_tree_is_written() ! Error {
+    let plain = Tag.List([st("Shop 1"), st("Buy 64 for 10"), st(""), st("\u{4e2d}\u{6587}")])
+    let quoted = Tag.List([st("a \"b\""), st("c\\d"), st(""), st("")])
+    let styled = Tag.List([compound([(String("text"), st("hi")), (String("bold"), Tag.Byte(1))]), compound([(String(""), st("b"))])])
+    let head = compound([(String("profile"), compound([(String("name"), st("Head")), (String("id"), Tag.IntArray([1, 2, 3, 4]))])), (String("rotation"), Tag.Int(3))])
+    let named = compound([(String("front_text"), side_with(plain.copy())), (String("CustomName"), st("Box"))])
+    var tags: List<Tag> = [head, named, compound([]), compound([(String("front_text"), st("x"))])]
+    for lines in [plain.copy(), quoted, styled, Tag.List([]), st("x")] {
+        tags.push(compound([(String("is_waxed"), Tag.Byte(0)), (String("front_text"), side_with(lines)), (String("back_text"), side_with(plain.copy()))]))
+    }
+    for client in [769, 770] {
+        for tag in tags {
+            var hi = Writer.new()
+            write(mut hi, Form.Nameless, some(tag.copy()))
+            hi.u8(7)
+            var r = Reader.new(hi.into_bytes())
+            var words = Words.new(client)
+            var w = Writer.new()
+            try copy_nbt_down(mut r, mut w, mut words)
+            var want = Writer.new()
+            write(mut want, Form.Nameless, some(nbt_down(tag, mut words)))
+            assert(r.left() == 1usize and to_hex(w.into_bytes()) == to_hex(want.into_bytes()), "{client} {tag.to_snbt()}")
+        }
+    }
 }
 
 @test

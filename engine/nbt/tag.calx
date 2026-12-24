@@ -287,17 +287,8 @@ pub fn skip_without(r: mut Reader, form: Form, names: List<str>) -> bool ! WireE
     return false
 }
 
-/// Copies a stack's tag, a named one, from `r` to `w` as it is if no compound in it has a field with one of these `names`. Says whether it did: if
-/// not, the reader is still in front of it. A compound with nothing in it becomes no tag, as in a step that writes the stack anew.
-pub fn copy_without(r: mut Reader, w: mut Writer, names: List<str>) -> bool ! WireError {
-    let start = r.mark()
-    let empty = r.next_is("\u{a}\0\0\0")
-    if not (try skip_without(mut r, Form.Named, names)) { return false }
-    if empty { w.u8(END) } else { r.copy_since(start, mut w) }
-    return true
-}
-
-fn skip_payload(r: mut Reader, kind: u8) ! WireError {
+/// Passes over the payload of a tag of this `kind`.
+pub fn skip_payload(r: mut Reader, kind: u8) ! WireError {
     _ = try pass(mut r, kind, [])
 }
 
@@ -735,18 +726,6 @@ fn a_tag_without_some_names_is_passed_over() ! Error {
     assert((try skip_without(mut none_there, Form.Named, ["d"])) and none_there.left() == 0usize)
     var root = Reader.new(from_hex("0a000161 00"))
     assert(not (try skip_without(mut root, Form.Named, ["d"])) and root.mark() == 0usize)
-}
-
-@test
-fn a_tag_without_some_names_is_copied() ! Error {
-    let cases = [("0a0000 08000164 0002 6869 00", "e", true, "0a000008000164 0002686900"), ("0a0000 08000164 0002 6869 00", "d", false, ""), ("00", "d", true, "00"), ("0a0000 00", "d", true, "00")]
-    for (tag, name, copied, written) in cases {
-        var r = Reader.new(from_hex("{tag} 7e"))
-        var w = Writer.new()
-        assert((try copy_without(mut r, mut w, [name])) == copied, tag)
-        assert(to_hex(w.into_bytes()) == written.replace(" ", ""), tag)
-        assert(if copied { r.left() == 1usize } else { r.mark() == 0usize }, tag)
-    }
 }
 
 @test

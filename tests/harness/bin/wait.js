@@ -2,7 +2,7 @@
 // Waits for GitHub and says what came of it. docs/dev/TESTING.md, "Waiting for GitHub".
 import { execFileSync } from 'node:child_process'
 import { cli, run } from '../lib/cli.js'
-import { api, fault, follow, gh, isRed, minutes } from '../lib/github.js'
+import { api, fault, follow, gh, isRed, minutes, pushed } from '../lib/github.js'
 import { repoRoot } from '../lib/paths.js'
 
 const USAGE = `usage: node tests/harness/bin/wait.js [<pull request> | <run>]... [options]
@@ -21,9 +21,9 @@ async function runsOf (sha, number, now) {
   for (const until = Date.now() + (now ? 0 : 120000); ; await pause(5000)) {
     const { workflow_runs: runs } = await api(`actions/runs?head_sha=${sha}&event=pull_request&per_page=50`)
     if (runs.length) return runs.map(r => r.id)
-    const pull = number && JSON.parse(await gh('pr', 'view', String(number), '--json', 'mergeable,state'))
+    const pull = number && JSON.parse(await gh('pr', 'view', String(number), '--json', 'headRefOid,mergeable,state'))
     // GitHub starts nothing for one it can't merge, and says so nowhere.
-    if (pull?.mergeable === 'CONFLICTING') throw new Error(`#${number} conflicts with main, so GitHub runs no checks. Merge main into it.`)
+    if (pull?.mergeable === 'CONFLICTING' && pull.headRefOid === sha) throw new Error(`#${number} conflicts with main, so GitHub runs no checks. Merge main into it.`)
     if (pull && pull.state !== 'OPEN') throw new Error(`#${number} is ${pull.state.toLowerCase()}`)
     if (now) return []
     if (Date.now() > until) throw new Error(`no checks for ${sha.slice(0, 8)} within two minutes${number ? '' : '. Is it pushed, and is there a pull request?'}`)
@@ -33,7 +33,7 @@ async function runsOf (sha, number, now) {
 /** Waits for one of them, or with `now` only asks, and says whether it is well. */
 async function one (said, { all, now }) {
   const asRun = /^\d{8,}$/.test(said) ? said : /\/actions\/runs\/(\d+)/.exec(said)?.[1]
-  let what, ids, number
+  let what, ids, number, head
   if (asRun) {
     ids = [asRun]
     const { name, head_branch: branch, head_sha: sha } = await api(`actions/runs/${asRun}`)
@@ -41,12 +41,10 @@ async function one (said, { all, now }) {
   } else {
     const asked = /^#?(\d{1,7})$/.exec(said)?.[1] ?? /\/pull\/(\d+)/.exec(said)?.[1] ?? (said ? null : git('rev-parse', '--abbrev-ref', 'HEAD'))
     if (!asked) throw new Error(`${said} is no pull request and no run`)
-    const pull = JSON.parse(await gh('pr', 'view', asked, '--json', 'number,headRefOid,state'))
-    const mine = said ? pull.headRefOid : git('rev-parse', 'HEAD')
-    if (mine !== pull.headRefOid) throw new Error(`#${pull.number} is at ${pull.headRefOid.slice(0, 8)} on GitHub, and you are at ${mine.slice(0, 8)}: push first`)
-    ids = await runsOf(mine, pull.number, now)
-    number = pull.number
-    what = `#${number} (${mine.slice(0, 8)}${pull.state === 'OPEN' ? '' : `, ${pull.state.toLowerCase()}`})`
+    const pull = await pushed(asked, { now, mine: said ? undefined : git('rev-parse', 'HEAD') })
+    ;({ number, head } = pull)
+    ids = await runsOf(head, number, now)
+    what = `#${number} (${head.slice(0, 8)}${pull.state === 'OPEN' ? '' : `, ${pull.state.toLowerCase()}`})`
   }
   const began = Date.now()
   const red = []
@@ -64,7 +62,10 @@ async function one (said, { all, now }) {
     : `ok: ${what}, ${count(jobs.filter(j => j.conclusion === 'success').length, 'job')} in ${minutes(took)}, waited ${minutes(Date.now() - began)}`)
   if (bad || !number) return !bad
   // Green is not in main yet, and one that conflicts stays open whatever it was told.
-  const { mergeable, state, autoMergeRequest: auto } = JSON.parse(await gh('pr', 'view', String(number), '--json', 'mergeable,state,autoMergeRequest'))
+  const { mergeable, state, autoMergeRequest: auto, head: newest, headRefOid: named } = await pushed(String(number), { now: true })
+  if (newest !== head) { console.log(`NEWER: ${newest.slice(0, 8)} was pushed to #${number} meanwhile, and this says nothing about it. Ask again.`); return false }
+  // What GitHub says of the commit before a push doesn't count either.
+  if (named !== head) return true
   if (state === 'OPEN' && mergeable === 'CONFLICTING') { console.log(`CONFLICT: #${number} stays open. Merge main into it: node tests/harness/bin/merge-main.js`); return false }
   if (state === 'OPEN' && !auto) console.log(`#${number} isn't told to merge: gh pr merge ${number} --auto --squash`)
   return true

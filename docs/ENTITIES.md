@@ -50,21 +50,23 @@ its size below goes on deciding what a click or a blow hits. [MOB_LOOKS](dev/MOB
 
 | Entity | Shown as itself on |
 |---|---|
-| Armadillo | 1.19.4 to 1.20.4 |
-| Bogged | 1.19.4 to 1.20.4 |
-| Breeze | 1.19.4 to 1.20.2 |
-| Copper Golem | 1.19.4 to 1.21.8 |
-| Creaking | 1.19.4 to 1.21.1 |
-| Frostbite | 1.19.4 to 26.3 |
+| Armadillo | 1.9 to 1.20.4 |
+| Bogged | 1.9 to 1.20.4 |
+| Breeze | 1.9 to 1.20.2 |
+| Copper Golem | 1.9 to 1.21.8 |
+| Creaking | 1.9 to 1.21.1 |
+| Frostbite | 1.9 to 26.3 |
 | Happy Ghast | 1.19.4 to 1.21.5 |
-| Nautilus | 1.19.4 to 1.21.10 |
-| Parched | 1.19.4 to 1.21.10 |
-| Sulfur Cube | 1.19.4 to 26.1.2 |
-| Zombie Nautilus | 1.19.4 to 1.21.10 |
+| Nautilus | 1.9 to 1.21.10 |
+| Parched | 1.9 to 1.21.10 |
+| Sulfur Cube | 1.9 to 26.1.2 |
+| Zombie Nautilus | 1.9 to 1.21.10 |
 
-A cow of a cold or a warm place looks so too, on 1.19.4 to 1.21.4.
-A pig of a cold or a warm place looks so too, on 1.19.4 to 1.21.4.
-A chicken of a cold or a warm place looks so too, on 1.19.4 to 1.21.4.
+Of the happy ghast only the young look so, on 1.9 to 1.19.3.
+
+A cow of a cold or a warm place looks so too, on 1.9 to 1.21.4.
+A pig of a cold or a warm place looks so too, on 1.9 to 1.21.4.
+A chicken of a cold or a warm place looks so too, on 1.9 to 1.21.4.
 
 ## What each one is shown as
 
@@ -76,29 +78,29 @@ bold. **Name** says whether the player reads the real name when they aim at it, 
 | Entity | Size | Itself from | Before that | Name |
 |---|---|---|---|---|
 | Acacia Boat | 1.38 × 0.56 | 1.9 | Oak Boat (1.8 to 1.8.9) |  |
-| Acacia Boat with Chest | 1.38 × 0.56 | 1.19 | Oak Boat (1.8 to 1.18.2) | yes |
+| Acacia Boat with Chest | 1.38 × 0.56 | 1.19 | Oak Boat (1.8 to 1.8.9); Oak Boat with a smaller chest (1.9 to 1.18.2) | yes |
 | Allay | 0.35 × 0.6 | 1.19 | Bat, **0.5 × 0.9** (1.8 to 1.10.2); Vex (1.11 to 1.18.2) | yes |
 | Area Effect Cloud | 6 × 0.5 | 1.9 | Snowball, **0.25 × 0.25** (1.8 to 1.8.9) |  |
 | Armadillo | 0.7 × 0.65 | 1.20.5 | Ocelot (1.8 to 1.20.4) | yes |
 | Axolotl | 0.75 × 0.42 | 1.17 | Silverfish, **0.4 × 0.3** (1.8 to 1.12.2); Salmon (1.13 to 1.16.5) | yes |
 | Bamboo Raft | 1.38 × 0.56 | 1.19.3 | Oak Boat (1.8 to 1.19.2) | yes |
-| Bamboo Raft with Chest | 1.38 × 0.56 | 1.19.3 | Oak Boat (1.8 to 1.18.2); Oak Boat with Chest (1.19 to 1.19.2) | yes |
+| Bamboo Raft with Chest | 1.38 × 0.56 | 1.19.3 | Oak Boat (1.8 to 1.8.9); Oak Boat with a smaller chest (1.9 to 1.18.2); Oak Boat with Chest (1.19 to 1.19.2) | yes |
 | Bee | 0.55 × 0.5 | 1.15 | Bat, **0.5 × 0.9** (1.8 to 1.11.2); Parrot, **0.5 × 0.9** (1.12 to 1.14.4) | yes |
 | Birch Boat | 1.38 × 0.56 | 1.9 | Oak Boat (1.8 to 1.8.9) |  |
-| Birch Boat with Chest | 1.38 × 0.56 | 1.19 | Oak Boat (1.8 to 1.18.2) | yes |
+| Birch Boat with Chest | 1.38 × 0.56 | 1.19 | Oak Boat (1.8 to 1.8.9); Oak Boat with a smaller chest (1.9 to 1.18.2) | yes |
 | Block Display | 0 × 0 | 1.19.4 | its item on the head of an invisible Armor Stand (1.8 to 1.19.3) |  |
 | Bogged | 0.6 × 1.99 | 1.20.5 | Skeleton (1.8 to 1.20.4) | yes |
 | Breeze | 0.6 × 1.77 | 1.20.3 | Blaze (1.8 to 1.20.2) | yes |
 | Camel | 1.7 × 2.38 | 1.19.3 | Horse, **1.4 × 1.6** (1.8 to 1.19.2) | yes |
 | Camel Husk | 1.7 × 2.38 | 1.21.11 | Horse, **1.4 × 1.6** (1.8 to 1.19.2); Camel (1.19.3 to 1.21.10) | yes |
 | Cherry Boat | 1.38 × 0.56 | 1.19.4 | Oak Boat (1.8 to 1.19.3) | yes |
-| Cherry Boat with Chest | 1.38 × 0.56 | 1.19.4 | Oak Boat (1.8 to 1.18.2); Oak Boat with Chest (1.19 to 1.19.3) | yes |
-| Cod | 0.5 × 0.3 | 1.13 | Silverfish (1.8 to 1.12.2) | yes |
+| Cherry Boat with Chest | 1.38 × 0.56 | 1.19.4 | Oak Boat (1.8 to 1.8.9); Oak Boat with a smaller chest (1.9 to 1.18.2); Oak Boat with Chest (1.19 to 1.19.3) | yes |
+| Cod | 0.5 × 0.3 | 1.13 | its item in the hand of an invisible Armor Stand (1.8 to 1.12.2) |  |
 | Copper Golem | 0.49 × 0.98 | 1.21.9 | Bat (1.8 to 1.10.2); Vex (1.11 to 1.20.4); Iron Golem (1.20.5 to 1.21.8) | yes |
 | Creaking | 0.9 × 2.7 | 1.21.2 | Skeleton (1.8 to 1.10.2); Wither Skeleton (1.11 to 1.21.1) | yes |
 | Cushion | 1 × 0.25 | 26.3 | a Falling Block of a carpet in its color, a quarter as high and clicked a whole block high, with an invisible seat (1.8 to 1.19.3); a Block Display of a carpet in its color, four times as high as a carpet (1.19.4 to 26.2) |  |
 | Dark Oak Boat | 1.38 × 0.56 | 1.9 | Oak Boat (1.8 to 1.8.9) |  |
-| Dark Oak Boat with Chest | 1.38 × 0.56 | 1.19 | Oak Boat (1.8 to 1.18.2) | yes |
+| Dark Oak Boat with Chest | 1.38 × 0.56 | 1.19 | Oak Boat (1.8 to 1.8.9); Oak Boat with a smaller chest (1.9 to 1.18.2) | yes |
 | Dolphin | 0.9 × 0.6 | 1.13 | Squid, **0.95 × 0.95** (1.8 to 1.8.9); Squid (1.9 to 1.12.2) | yes |
 | Dragon Fireball | 1 × 1 | 1.9 | Fireball (1.8 to 1.8.9) |  |
 | Drowned | 0.6 × 1.95 | 1.13 | Zombie (1.8 to 1.12.2) | yes |
@@ -118,19 +120,19 @@ bold. **Name** says whether the player reads the real name when they aim at it, 
 | Interaction | 0 × 0 | 1.19.4 | nothing to see, but invisible entities to click all over its area (1.8 to 1.19.3) |  |
 | Item Display | 0 × 0 | 1.19.4 | a dropped item on an invisible Armor Stand, or worn by it (1.8 to 1.19.3) |  |
 | Jungle Boat | 1.38 × 0.56 | 1.9 | Oak Boat (1.8 to 1.8.9) |  |
-| Jungle Boat with Chest | 1.38 × 0.56 | 1.19 | Oak Boat (1.8 to 1.18.2) | yes |
+| Jungle Boat with Chest | 1.38 × 0.56 | 1.19 | Oak Boat (1.8 to 1.8.9); Oak Boat with a smaller chest (1.9 to 1.18.2) | yes |
 | Lingering Potion | 0.25 × 0.25 | 1.9 | Splash Potion (1.8 to 1.8.9) |  |
 | Llama | 0.9 × 1.87 | 1.11 | Horse, **1.4 × 1.6** (1.8 to 1.10.2) | yes |
 | Llama Spit | 0.25 × 0.25 | 1.11 | Snowball (1.8 to 1.10.2) |  |
 | Mangrove Boat | 1.38 × 0.56 | 1.19 | Oak Boat (1.8 to 1.18.2) | yes |
-| Mangrove Boat with Chest | 1.38 × 0.56 | 1.19 | Oak Boat (1.8 to 1.18.2) | yes |
+| Mangrove Boat with Chest | 1.38 × 0.56 | 1.19 | Oak Boat (1.8 to 1.8.9); Oak Boat with a smaller chest (1.9 to 1.18.2) | yes |
 | Mannequin | 0.6 × 1.8 | 1.21.9 | Player (1.8 to 1.21.8) |  |
 | Marker | 0 × 0 | 1.17 | Armor Stand, **0.5 × 1.98** (1.8 to 1.16.5) |  |
 | Nautilus | 0.88 × 0.95 | 1.21.11 | Squid (1.8 to 1.21.10) | yes |
-| Oak Boat with Chest | 1.38 × 0.56 | 1.19 | Oak Boat (1.8 to 1.18.2) | yes |
+| Oak Boat with Chest | 1.38 × 0.56 | 1.19 | Oak Boat (1.8 to 1.8.9); Oak Boat with a smaller chest (1.9 to 1.18.2) | yes |
 | Ominous Item Spawner | 0.25 × 0.25 | 1.20.5 | a dropped item on an invisible Armor Stand (1.8 to 1.19.3); an Item Display of its item, as large as a dropped one (1.19.4 to 1.20.4) |  |
 | Pale Oak Boat | 1.38 × 0.56 | 1.21.2 | Oak Boat (1.8 to 1.21.1) | yes |
-| Pale Oak Boat with Chest | 1.38 × 0.56 | 1.21.2 | Oak Boat (1.8 to 1.18.2); Oak Boat with Chest (1.19 to 1.21.1) | yes |
+| Pale Oak Boat with Chest | 1.38 × 0.56 | 1.21.2 | Oak Boat (1.8 to 1.8.9); Oak Boat with a smaller chest (1.9 to 1.18.2); Oak Boat with Chest (1.19 to 1.21.1) | yes |
 | Panda | 1.3 × 1.25 | 1.14 | Cow, **0.9 × 1.3** (1.8 to 1.8.9); Cow, **0.9 × 1.4** (1.9 to 1.9.4); Polar Bear (1.10 to 1.13.2) | yes |
 | Parched | 0.6 × 1.99 | 1.21.11 | Skeleton (1.8 to 1.21.10) | yes |
 | Parrot | 0.5 × 0.9 | 1.12 | Bat (1.8 to 1.11.2) | yes |
@@ -140,16 +142,16 @@ bold. **Name** says whether the player reads the real name when they aim at it, 
 | Pillager | 0.6 × 1.95 | 1.14 | Witch (1.8 to 1.10.2); Vindicator (1.11 to 1.13.2) | yes |
 | Polar Bear | 1.4 × 1.4 | 1.10 | Cow, **0.9 × 1.3** (1.8 to 1.8.9); Cow, **0.9 × 1.4** (1.9 to 1.9.4) | yes |
 | Poplar Boat | 1.38 × 0.56 | 26.3 | Oak Boat (1.8 to 26.2) | yes |
-| Poplar Boat with Chest | 1.38 × 0.56 | 26.3 | Oak Boat (1.8 to 1.18.2); Oak Boat with Chest (1.19 to 26.2) | yes |
-| Pufferfish | 0.7 × 0.7 | 1.13 | Squid, **0.95 × 0.95** (1.8 to 1.8.9); Squid (1.9 to 1.12.2) | yes |
+| Poplar Boat with Chest | 1.38 × 0.56 | 26.3 | Oak Boat (1.8 to 1.8.9); Oak Boat with a smaller chest (1.9 to 1.18.2); Oak Boat with Chest (1.19 to 26.2) | yes |
+| Pufferfish | 0.7 × 0.7 | 1.13 | its item in the hand of an invisible Armor Stand, **0.95 × 0.95** (1.8 to 1.8.9); its item in the hand of an invisible Armor Stand (1.9 to 1.12.2) |  |
 | Ravager | 1.95 × 2.2 | 1.14 | Iron Golem, **1.4 × 2.9** (1.8 to 1.8.9); Iron Golem, **1.4 × 2.7** (1.9 to 1.13.2) | yes |
-| Salmon | 0.7 × 0.4 | 1.13 | Silverfish, **0.4 × 0.3** (1.8 to 1.12.2) | yes |
+| Salmon | 0.7 × 0.4 | 1.13 | its item in the hand of an invisible Armor Stand, **0.4 × 0.3** (1.8 to 1.12.2) |  |
 | Shulker | 1 × 1 | 1.9 | Magma Cube (1.8 to 1.8.9) | yes |
 | Shulker Bullet | 0.31 × 0.31 | 1.9 | Snowball (1.8 to 1.8.9) |  |
 | Sniffer | 1.9 × 1.75 | 1.19.4 | Cow, **0.9 × 1.3** (1.8 to 1.8.9); Cow, **0.9 × 1.4** (1.9 to 1.9.4); Polar Bear, **1.3 × 1.4** (1.10 to 1.13.2); Polar Bear, **1.4 × 1.4** (1.14 to 1.19.3) | yes |
 | Spectral Arrow | 0.5 × 0.5 | 1.9 | Arrow (1.8 to 1.8.9) |  |
 | Spruce Boat | 1.38 × 0.56 | 1.9 | Oak Boat (1.8 to 1.8.9) |  |
-| Spruce Boat with Chest | 1.38 × 0.56 | 1.19 | Oak Boat (1.8 to 1.18.2) | yes |
+| Spruce Boat with Chest | 1.38 × 0.56 | 1.19 | Oak Boat (1.8 to 1.8.9); Oak Boat with a smaller chest (1.9 to 1.18.2) | yes |
 | Stray | 0.6 × 1.99 | 1.10 | Skeleton (1.8 to 1.9.4) | yes |
 | Strider | 0.9 × 1.7 | 1.16 | Cow (1.8 to 1.15.2) | yes |
 | Sulfur Cube | 0.49 × 0.49 | 26.2 | Slime (1.8 to 26.1.2) | yes |
@@ -157,7 +159,7 @@ bold. **Name** says whether the player reads the real name when they aim at it, 
 | Text Display | 0 × 0 | 1.19.4 | Name of an invisible Armor Stand for each line (1.8 to 1.19.3) |  |
 | Trader Llama | 0.9 × 1.87 | 1.14 | Horse, **1.4 × 1.6** (1.8 to 1.10.2); Llama (1.11 to 1.13.2) | yes |
 | Trident | 0.5 × 0.5 | 1.13 | Arrow (1.8 to 1.12.2) |  |
-| Tropical Fish | 0.5 × 0.4 | 1.13 | Silverfish (1.8 to 1.12.2) | yes |
+| Tropical Fish | 0.5 × 0.4 | 1.13 | its item in the hand of an invisible Armor Stand (1.8 to 1.12.2) |  |
 | Turtle | 1.2 × 0.4 | 1.13 | Squid, **0.95 × 0.95** (1.8 to 1.8.9); Squid, **0.8 × 0.8** (1.9 to 1.12.2) | yes |
 | Vex | 0.4 × 0.8 | 1.11 | Bat (1.8 to 1.10.2) | yes |
 | Vindicator | 0.6 × 1.95 | 1.11 | Witch (1.8 to 1.10.2) | yes |
@@ -242,6 +244,7 @@ These are themselves, but their game is older than the look or the behaviour, so
 | Camel Husk | dash, sitting (1.8 to 1.19.2) |
 | Cherry Boat | shaking over bubbles (1.8 to 1.12.2) |
 | Cherry Boat with Chest | shaking over bubbles (1.8 to 1.12.2) |
+| Cod | wriggling, turning red when it is hit, being dark at night (1.8 to 1.12.2) |
 | Copper Golem | weathering, handling items (1.8 to 1.21.8); what it holds (1.8 to 1.10.2, 1.20.5 to 1.21.8) |
 | Creaking | glowing eyes, falling apart (1.8 to 1.21.1) |
 | Cushion | three quarters of its height (1.8 to 1.19.3) |
@@ -281,9 +284,9 @@ These are themselves, but their game is older than the look or the behaviour, so
 | Polar Bear | standing up (1.8 to 1.9.4) |
 | Poplar Boat | shaking over bubbles (1.8 to 1.12.2) |
 | Poplar Boat with Chest | shaking over bubbles (1.8 to 1.12.2) |
-| Pufferfish | puffing up (1.8 to 1.12.2) |
+| Pufferfish | puffing up, wriggling, turning red when it is hit, being dark at night (1.8 to 1.12.2) |
 | Ravager | celebrating (1.8 to 1.13.2) |
-| Salmon | size (1.8 to 1.12.2) |
+| Salmon | size, wriggling, turning red when it is hit, being dark at night (1.8 to 1.12.2) |
 | Shulker | side it hangs on, opening, colour (1.8 to 1.8.9) |
 | Sniffer | sniffing and digging (1.8 to 1.19.3) |
 | Spruce Boat | shaking over bubbles (1.8 to 1.8.9) |
@@ -293,7 +296,7 @@ These are themselves, but their game is older than the look or the behaviour, so
 | Text Display | size, turning, alignment, background, shadow and see-through letters (1.8 to 1.19.3) |
 | Trader Llama | colour (1.8 to 1.10.2) |
 | Trident | glint (1.8 to 1.12.2) |
-| Tropical Fish | pattern (1.8 to 1.12.2) |
+| Tropical Fish | pattern, wriggling, turning red when it is hit, being dark at night (1.8 to 1.12.2) |
 | Turtle | baby (1.8 to 1.12.2) |
 | Vex | charging (1.8 to 1.10.2) |
 | Vindicator | celebrating (1.8 to 1.10.2) |

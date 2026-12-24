@@ -1,4 +1,6 @@
 import assert from 'node:assert/strict'
+import fs from 'node:fs'
+import path from 'node:path'
 import test from 'node:test'
 import { colourOf, howMuch, lowest, percent, protocolsOf, rowsOf } from '../lib/how-much.js'
 import { blocks } from '../../../tools/textures/data.js'
@@ -7,6 +9,7 @@ import { goesAs, outOfReach } from '../lib/block-acts.js'
 import { blocksPage, everyBlock } from '../lib/block-acts-page.js'
 import { bots, familyRows, holds, page, share, shortTable, whatDiffers, withTable, wordsFor } from '../lib/compatibility-page.js'
 import { chart } from '../lib/compatibility-chart.js'
+import { repoRoot } from '../lib/paths.js'
 import { PROTOCOLS } from '../lib/versions.js'
 
 const acts = everyBlock()
@@ -21,6 +24,17 @@ test('every protocol is counted, and the two that nothing is translated to have 
   for (const [id, n] of numbers) {
     if (id < 778) for (const what of ['blocks', 'mobs', 'sounds']) assert.ok(n[what].count < n[what].of, `${what} on ${id}`)
   }
+})
+
+test('1.8 is counted without the pack, and once more with it', () => {
+  const twice = [...numbers].filter(([, n]) => n.withPack)
+  assert.deepEqual(twice.map(([id]) => id), [47])
+  const [[, { withPack, ...joins }]] = twice
+  const alone = Number(rowsOf(fs.readFileSync(path.join(repoRoot(), 'docs/SOUNDS.md'), 'utf8'), ['Client', 'The same recordings']).find(r => r.Client === '1.8 to 1.8.9')['The same recordings'])
+  assert.equal(joins.sounds.count, alone)
+  assert.ok(withPack.sounds.count > alone)
+  assert.ok(withPack.blocks.count > joins.blocks.count)
+  assert.deepEqual(Object.keys(withPack), Object.keys(joins))
 })
 
 test('a share is rounded down and never gets a better colour than its number', () => {
@@ -68,6 +82,7 @@ test('a row says what the bots did, and nothing passes that did not', () => {
   const text = page({ 47: { join: true, play: true, online: true, client: false } }, numbers, whatDiffers())
   assert.equal(text.split('\n').filter(l => /^\| [\d.]+( to [\d.]+)? \| \d+ \|/.test(l)).length, PROTOCOLS.length)
   assert.match(text, /\| 1\.8 to 1\.8\.9 \| 47 \| ✅ \| failed \|/)
+  assert.match(text, /\| 1\.8 to 1\.8\.9 with the pack turned on \| 47 \| ✅ \| failed \|/)
   assert.match(text, /\| 1\.12\.2 \| 340 \| join not tried, play not tried, online login not tried \| not played \|/)
 })
 
@@ -79,12 +94,16 @@ test('a family has the numbers of its lowest version, and passes only when every
     { up_to: '1.16.5', what: 'c is so', how: 'measured', readme: true }
   ])
   const rows = familyRows(passed, numbers, facts)
-  assert.equal(rows.length, 11)
+  assert.equal(rows.length, 12)
   const row = name => rows.find(r => r.name === name)
   for (const r of rows) {
     assert.ok(r.plays)
-    for (const what of ['blocks', 'items', 'mobs', 'sounds']) for (const id of r.ids) assert.ok(percent(r[what]) <= percent(numbers.get(id)[what]), `${what} on ${id}`)
+    for (const what of ['blocks', 'items', 'mobs', 'sounds']) for (const id of r.ids) assert.ok(percent(r[what]) <= percent((r.withPack ? numbers.get(id).withPack : numbers.get(id))[what]), `${what} on ${id}`)
   }
+  const [joins, turnedOn] = rows.slice(-2)
+  assert.deepEqual([joins.name, turnedOn.name], ['1.8 to 1.8.9', '1.8 to 1.8.9 with the pack turned on'])
+  assert.equal(joins.sounds, numbers.get(47).sounds)
+  assert.equal(turnedOn.sounds, numbers.get(47).withPack.sounds)
   assert.equal(row('26.4 to 26.4.1').use.count, row('26.4 to 26.4.1').use.of)
   const line = name => shortTable(rows).split('\n').find(l => l.startsWith(`| ${name} |`))
   assert.match(line('26.4 to 26.4.1'), /\| Nothing \|$/)
