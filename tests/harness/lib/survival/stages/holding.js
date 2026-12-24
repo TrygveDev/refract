@@ -9,6 +9,9 @@ import { HELD, itemName, use } from '../../item-kinds.js'
 // says that a player uses something.
 const hands = protocol => protocol < 210 ? 5 : protocol < 477 ? 6 : protocol < 755 ? 7 : 8
 
+// What a player who isn't hungry can eat up to 1.13.2, by the names of that time (`ItemFood.setAlwaysEdible`).
+const ANY_TIME = new Set(['golden_apple', 'enchanted_golden_apple', 'chorus_fruit'])
+
 /**
  * Holds the use button for `ms` the way Mojang's client does. A game that knows its item as one to hold
  * says so once and again when the button is let go. For any other it sends the use every fourth tick,
@@ -24,7 +27,8 @@ const hands = protocol => protocol < 210 ? 5 : protocol < 477 ? 6 : protocol < 7
 export async function hold (ctx, ms, { press = () => ctx.client.useItem(), during } = {}) {
   const { client, protocol } = ctx
   const item = itemName(clientStack(protocol, client.slots()[36])?.name ?? 'air', protocol)
-  const byItself = HELD.has(use(item, protocol))
+  const kind = use(item, protocol)
+  const byItself = HELD.has(kind) && !(protocol < 477 && kind === 'eat' && client.food() >= 20 && !ANY_TIME.has(item))
   let using = false
   const undo = listen(client, (name, p) => {
     if (protocol < 477 && inHand(client, name, p)) using = false
@@ -262,6 +266,17 @@ export default {
       await ctx.idle(1200)
       seen.bundle.push(await left())
       if (!seen.bundle[2]) ctx.problem('bundle: went on emptying after the button was let go')
+
+      // Whoever isn't hungry can eat it too, which an old game doesn't know of the mushroom stew it shows.
+      await start('suspicious_stew')
+      seen.stew = [client.food()]
+      for (const [ms, left] of [[60, 'suspicious_stew'], [2100, 'bowl']]) {
+        await hold(ctx, ms)
+        await ctx.idle(ms < 1000 ? 2000 : 300)
+        const now = (await inTheHand())?.name
+        seen.stew.push(now)
+        if (now !== left) ctx.problem(`suspicious stew: ${now} in the hand after ${ms} ms, not ${left}`)
+      }
 
       const sand = at(2, 0, 0)
       ctx.touch(sand, 'suspicious_sand', 'sand')
