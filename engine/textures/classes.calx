@@ -1,0 +1,262 @@
+/// Reads a compiled Java class: its constants, and the code of its methods. Mojang's client says in code, not in a file, which boxes a mob
+/// is made of, so that code is what the shapes come from (`textures.shapes`). Only the parts that takes are here.
+module textures.classes
+
+import std.bytes.{i32_be, i64_be, u16_be, u32_be}
+
+/// A class. Its bytes stay as they came, and everything else says where in them something is.
+pub struct Class {
+    bytes: List<u8>
+    // Where the content of each constant is, after its tag. The first number is 1, and one after a long or a double is none.
+    constants: List<usize>
+    pub name: String
+    /// The class it is made from. What it doesn't have itself is there.
+    pub parent: String
+    methods: List<Method>
+    // The method each `invokedynamic` ends up in, by its bootstrap number: the constant that names it.
+    lambdas: List<usize>
+}
+
+struct Method {
+    name: String
+    descriptor: String
+    from: usize
+    to: usize
+}
+
+/// What an instruction that calls a method or takes a field names.
+pub struct Member {
+    pub owner: String
+    pub name: String
+    pub descriptor: String
+}
+
+/// A constant `ldc` can load.
+pub enum Constant {
+    Int(i32)
+    Float(f32)
+    Double(f64)
+    Text(String)
+    Other
+}
+
+const UTF8: u8 = 1
+const INT: u8 = 3
+const FLOAT: u8 = 4
+const LONG: u8 = 5
+const DOUBLE: u8 = 6
+const STRING: u8 = 8
+
+const MAGIC: u32 = 0xCAFEBABE
+
+// Reads on through the bytes, and never past them.
+struct Cursor {
+    at: usize
+}
+
+impl Cursor {
+    fn take(mut self, bytes: List<u8>, count: usize) -> usize ! String {
+        let at = self.at
+        if count > bytes.len() or at > bytes.len() - count { fail "the class ends at {bytes.len()}, in the middle of something" }
+        self.at = at + count
+        return at
+    }
+
+    fn u16(mut self, bytes: List<u8>) -> usize ! String {
+        let at = try self.take(bytes, 2)
+        return usize(u16_be(bytes, at))
+    }
+
+    fn u32(mut self, bytes: List<u8>) -> usize ! String {
+        let at = try self.take(bytes, 4)
+        return usize(u32_be(bytes, at))
+    }
+}
+
+impl Class {
+    pub fn read(bytes: own List<u8>) -> Class ! String {
+        var c = Cursor { at: 0 }
+        if (try c.u32(bytes)) != usize(MAGIC) { fail String("this isn't a compiled class") }
+        _ = try c.take(bytes, 4)
+        let count = try c.u16(bytes)
+        var constants: List<usize> = [0]
+        while constants.len() < count {
+            let tag = bytes[try c.take(bytes, 1)]
+            constants.push(c.at)
+            let len = match tag {
+                UTF8 => try c.u16(bytes),
+                INT | FLOAT | 9..=12 | 17 | 18 => 4,
+                LONG | DOUBLE => 8,
+                7 | STRING | 16 | 19 | 20 => 2,
+                15 => 3,
+                _ => fail "a class has no constant of kind {tag}",
+            }
+            _ = try c.take(bytes, len)
+            if tag == LONG or tag == DOUBLE { constants.push(0) }
+        }
+        var out = Class { bytes: bytes, constants: constants, name: String(), parent: String(), methods: [], lambdas: [] }
+        _ = try c.take(out.bytes, 2)
+        out.name = try out.named(try c.u16(out.bytes))
+        out.parent = try out.named(try c.u16(out.bytes))
+        let interfaces = try c.u16(out.bytes)
+        _ = try c.take(out.bytes, interfaces * 2)
+        for methods in [false, true] {
+            for _ in 0usize..(try c.u16(out.bytes)) {
+                _ = try c.take(out.bytes, 2)
+                let (name, descriptor) = (try c.u16(out.bytes), try c.u16(out.bytes))
+                for _ in 0usize..(try c.u16(out.bytes)) {
+                    let (kind, from, _) = try out.attribute(mut c)
+                    if not methods or kind != "Code" { continue }
+                    var code = Cursor { at: from + 4 }
+                    let len = try code.u32(out.bytes)
+                    let at = try code.take(out.bytes, len)
+                    let method = Method { name: try out.text(name), descriptor: try out.text(descriptor), from: at, to: at + len }
+                    out.methods.push(method)
+                }
+            }
+        }
+        for _ in 0usize..(try c.u16(out.bytes)) {
+            let (kind, from, _) = try out.attribute(mut c)
+            if kind != "BootstrapMethods" { continue }
+            var b = Cursor { at: from }
+            for _ in 0usize..(try b.u16(out.bytes)) {
+                _ = try b.take(out.bytes, 2)
+                // Of a lambda's three arguments the second is the method it is.
+                let given = try b.u16(out.bytes)
+                let first = try b.take(out.bytes, given * 2)
+                out.lambdas.push(if given == 3 { usize(u16_be(out.bytes, first + 2)) } else { 0 })
+            }
+        }
+        return out
+    }
+
+    // An attribute's name, and from where to where its content is.
+    fn attribute(self, c: mut Cursor) -> (String, usize, usize) ! String {
+        let name = try self.text(try c.u16(self.bytes))
+        let len = try c.u32(self.bytes)
+        let from = try c.take(self.bytes, len)
+        return (name, from, from + len)
+    }
+
+    // Where constant `n` is, if it is one of those kinds.
+    fn constant_of(self, n: usize, kinds: List<u8>) -> usize ! String {
+        if n == 0 or n >= self.constants.len() or self.constants[n] == 0 { fail "{self.name} has no constant {n}" }
+        let at = self.constants[n]
+        if not kinds.contains(self.bytes[at - 1]) { fail "{self.name}: constant {n} is of kind {self.bytes[at - 1]}" }
+        return at
+    }
+
+    fn text(self, n: usize) -> String ! String {
+        let at = try self.constant_of(n, [UTF8])
+        let len = usize(u16_be(self.bytes, at))
+        return String.from_utf8(self.bytes[at + 2..at + 2 + len]) ?? String()
+    }
+
+    // The name of a class.
+    fn named(self, n: usize) -> String ! String {
+        return try self.text(usize(u16_be(self.bytes, try self.constant_of(n, [7]))))
+    }
+
+    /// What constant `n` holds for `ldc`.
+    pub fn constant(self, n: usize) -> Constant ! String {
+        let at = try self.constant_of(n, [INT, FLOAT, DOUBLE, STRING, LONG, 7, 15, 16, 17])
+        return match self.bytes[at - 1] {
+            INT => Constant.Int(i32_be(self.bytes, at)),
+            FLOAT => Constant.Float(f32.from_bits(u32_be(self.bytes, at))),
+            DOUBLE => Constant.Double(f64.from_bits(u64.wrap(i64_be(self.bytes, at)))),
+            STRING => Constant.Text(try self.text(usize(u16_be(self.bytes, at)))),
+            _ => Constant.Other,
+        }
+    }
+
+    /// The class constant `n` names.
+    pub fn class_at(self, n: usize) -> String ! String {
+        return try self.named(n)
+    }
+
+    /// The field or method constant `n` names.
+    pub fn member(self, n: usize) -> Member ! String {
+        let at = try self.constant_of(n, [9, 10, 11])
+        let owner = try self.named(usize(u16_be(self.bytes, at)))
+        let (name, descriptor) = try self.name_and_type(usize(u16_be(self.bytes, at + 2)))
+        return Member { owner: owner, name: name, descriptor: descriptor }
+    }
+
+    /// What the `invokedynamic` with constant `n` makes: what it takes and gives, and the method that is called later.
+    pub fn lambda(self, n: usize) -> (String, Member) ! String {
+        let at = try self.constant_of(n, [18])
+        let (_, descriptor) = try self.name_and_type(usize(u16_be(self.bytes, at + 2)))
+        let which = usize(u16_be(self.bytes, at))
+        if which >= self.lambdas.len() or self.lambdas[which] == 0 { return (descriptor, Member { owner: String(), name: String(), descriptor: String() }) }
+        let handle = try self.constant_of(self.lambdas[which], [15])
+        return (descriptor, try self.member(usize(u16_be(self.bytes, handle + 1))))
+    }
+
+    fn name_and_type(self, n: usize) -> (String, String) ! String {
+        let at = try self.constant_of(n, [12])
+        return (try self.text(usize(u16_be(self.bytes, at))), try self.text(usize(u16_be(self.bytes, at + 2))))
+    }
+
+    /// The number of the method of that name, and of that descriptor if one is given.
+    pub fn method(self, name: String, descriptor: String) -> usize? {
+        return self.methods.position(|m| m.name == name and (descriptor == "" or m.descriptor == descriptor))
+    }
+
+    pub fn descriptor(self, method: usize) -> String {
+        return self.methods[method].descriptor.copy()
+    }
+
+    /// How long a method's code is.
+    pub fn len(self, method: usize) -> usize {
+        return self.methods[method].to - self.methods[method].from
+    }
+
+    /// Byte `at` of a method's code. 0 past its end, which does nothing.
+    pub fn byte(self, method: usize, at: usize) -> u8 {
+        let m = self.methods[method].from + at
+        return if m < self.methods[method].to { self.bytes[m] } else { 0 }
+    }
+
+    /// Two bytes of it as a number.
+    pub fn short(self, method: usize, at: usize) -> usize {
+        return usize(self.byte(method, at)) << 8 | usize(self.byte(method, at + 1))
+    }
+}
+
+/// What a method takes, one text for each argument, and what it gives, from its descriptor.
+pub fn arguments(descriptor: String) -> (List<String>, String) ! String {
+    let all = descriptor.to_bytes()
+    var out = List<String>()
+    var at = 1usize
+    while at < all.len() and all[at] != b')' {
+        let from = at
+        while at < all.len() and all[at] == b'[' { at += 1 }
+        if at < all.len() and all[at] == b'L' {
+            while at < all.len() and all[at] != b';' { at += 1 }
+        }
+        at += 1
+        if at > all.len() { break }
+        out.push(descriptor[from..at])
+    }
+    if at >= all.len() { fail "{descriptor} isn't what a method takes" }
+    return (out, descriptor[at + 1..])
+}
+
+@test
+fn what_a_method_takes_is_told_apart() ! String {
+    let (takes, gives) = try arguments(String("(Ljava/lang/String;F[ILa/B;Z)La/C;"))
+    assert(takes == ["Ljava/lang/String;", "F", "[I", "La/B;", "Z"] and gives == "La/C;", "{takes} {gives}")
+    let (none_at_all, nothing) = try arguments(String("()V"))
+    assert(none_at_all.is_empty() and nothing == "V")
+    for wrong in ["", "(", "(La/B", "(I"] {
+        if let ok(_) = arguments(String(wrong)) { panic("{wrong} passed") }
+    }
+}
+
+@test
+fn what_is_no_class_is_refused() {
+    let cases: List<List<u8>> = [[], [0xCA, 0xFE, 0xBA, 0xBE], [0x50, 0x4B, 3, 4, 0, 0, 0, 0, 0, 0], [0xCA, 0xFE, 0xBA, 0xBE, 0, 0, 0, 69, 0, 3, 1, 0, 200, 65]]
+    for bytes in cases {
+        if let ok(_) = Class.read(bytes.copy()) { panic("{bytes} passed") }
+    }
+}

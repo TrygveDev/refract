@@ -1,0 +1,51 @@
+/// Prints the boxes the engine reads out of the models of a client, for `mobs.js` to hold against what the game itself says:
+///
+/// ```sh
+/// calx run mob.calx -- <client.jar> <list>
+/// ```
+///
+/// Each line of the list is a shape: a name, the method, the width and height of its picture or two zeros, how much larger it is, the classes that
+/// are needed with a comma between them and that of the method first, and what the method is given.
+import refract.textures.classes.{Class}
+import refract.textures.shapes.{Given, Shape, shape}
+import std.env.{args}
+import std.fs.{read, read_text}
+import std.zip.{Zip}
+
+fn main() ! Error {
+    let given = args()
+    if given.len() != 2 { fail "usage: mob <client.jar> <list>" }
+    let jar = try Zip.open(try read(given[0].copy()))
+    let list = (try read_text(given[1].copy())) ?? String()
+    for line in list.lines() {
+        let words = line.split(" ")
+        if words.len() < 6 { continue }
+        match one(jar, words) {
+            ok(made) => print("{words[0]} {written(made)}\n"),
+            err(e) => print("{words[0]} ! {e}\n"),
+        }
+    }
+}
+
+fn one(jar: Zip, words: List<String>) -> Shape ! Error {
+    var classes = List<Class>()
+    for name in words[5].split(",") { classes.push(try Class.read(try jar.read_named("net/minecraft/client/model/{name}.class"))) }
+    var given = List<Given>()
+    for word in words[6..] {
+        given.push(match word[..1] {
+            "+" => Given.Grow(f32.parse(word[1..]) ?? 0.0),
+            "?" => Given.Yes(word[1..] == "1"),
+            _ => Given.Int(i32.parse(word) ?? 0),
+        })
+    }
+    return try shape(classes, words[1], given, (i32.parse(words[2]) ?? 0, i32.parse(words[3]) ?? 0), f32.parse(words[4]) ?? 1.0)
+}
+
+fn written(s: Shape) -> String {
+    var parts = List<String>()
+    for p in s.parts {
+        let boxes = p.boxes.map(|b| "\{\"from\":{b.from},\"size\":{b.size},\"grow\":{b.grow},\"uv\":[{b.u},{b.v}],\"scale\":[{b.stretch.0},{b.stretch.1}],\"mirror\":{b.mirror},\"sides\":{b.sides}\}")
+        parts.push("\{\"name\":\"{p.name}\",\"on\":{p.on},\"pose\":[{p.pose.at},{p.pose.turn},{p.pose.scale}],\"cubes\":{boxes}\}")
+    }
+    return "\{\"size\":[{s.width},{s.height}],\"parts\":{parts}\}"
+}
