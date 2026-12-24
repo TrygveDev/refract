@@ -694,7 +694,6 @@ fn a_harness_fits_and_its_goggles_come_down_for_a_rider() {
     let where = |all: List<(String, List<u8>)>| all.filter(|p| p.0 == "entity_metadata" and p.1.len() >= 40 and p.1[11..13] == [11, 39]).map(|p| posed(p.1))
     let without = c.gets("entity_metadata", one_entry_of(5, 0, 0, 0))
     let with = c.gets("entity_equipment", wearing(5, HARNESS, 0))
-    // The first model of a kind goes through the steps and others like it copy that, which must not give them its size.
     let (large, small) = (sizes(without), sizes(with))
     assert(large.len() == 3usize and small.len() == 5usize, "{large} {small}")
     for i in 0usize..3 { assert(is_near(small[i], large[i] / 2.0), "{large} {small}") }
@@ -771,7 +770,8 @@ fn every_step_takes_what_is_sent() ! Error {
             _ = c.gets("rel_entity_move", leap)
             for _ in 0..4 { _ = c.waits(3) }
         }
-        for (mob, id, body, saddle) in [("happy_ghast", 7, HARNESS, 0), ("nautilus", 8, ARMOR, SADDLE), ("nautilus", 10, 0, SADDLE)] {
+        // The one without a harness comes first: what is filled in for the other has to make it smaller.
+        for (mob, id, body, saddle) in [("happy_ghast", 11, 0, 0), ("happy_ghast", 7, HARNESS, 0), ("nautilus", 8, ARMOR, SADDLE), ("nautilus", 10, 0, SADDLE)] {
             _ = c.spawns_a(mob, id, 0.0)
             _ = c.gets("entity_equipment", wearing(id, body, saddle))
             _ = c.gets("entity_metadata", one_entry_of(id, 0, 0, 0))

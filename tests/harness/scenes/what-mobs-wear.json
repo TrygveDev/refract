@@ -74,7 +74,7 @@
     { "shot": "a sulfur cube is about to blow up, 4" },
     { "wait": 300 },
     { "shot": "a sulfur cube is about to blow up, 5" },
-    { "wait": 2500 },
+    { "wait": 5000 },
     { "shot": "it has blown up" },
     { "command": "kill @e[type=!player]" }
   ]
