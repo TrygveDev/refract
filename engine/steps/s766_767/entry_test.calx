@@ -9,6 +9,7 @@ import state.{Bound, State}
 import std.nbt.{Tag}
 import step.{Step, expect_complete}
 import steps.s766_767.entry.{step}
+import steps.s766_767.store.{new_store}
 import types.modifier.{uuid_for}
 import wire.{Position, Writer, from_hex, to_hex}
 
@@ -333,6 +334,13 @@ fn song(sound: str, range: f32? = none) -> Tag {
     return Tag.Compound(its)
 }
 
+fn sung(sound: own String) -> Tag {
+    var its = LinkedMap<String, Tag>()
+    its.insert(String("sound_event"), Tag.String(sound))
+    its.insert(String("description"), Tag.String(String("Harvest")))
+    return Tag.Compound(its)
+}
+
 // What a jukebox at `x`, 64, -5 says: that it plays (1010) the song or the disc `data`, or stops (1011).
 fn event(number: i32, x: i32, data: i32) -> String {
     var w = Writer.new()
@@ -388,9 +396,9 @@ fn a_song_without_a_disc_is_played_by_the_name_of_its_sound() {
     assert(first[1].starts_with("{cb("action_bar")}:") and first[1].contains("7265636f72642e6e6f77506c6179696e67") and first[1].contains("48617276657374"), first[1])
     let other = down(mut t, State.Play, "world_event", event(1010, 4, 2))
     assert(other[0] == played("minecraft:entity.lightning_bolt.thunder", none, 4), "{other}")
-    // A song of the game's that is newer than 1.20.6 has the sound of disc 13 by then, and keeps its own title.
+    // A song of the game's that is newer than 1.20.6 has the sound of disc 13 by then. So that disc plays, and the song keeps its own title.
     let tears = down(mut t, State.Play, "world_event", event(1010, 5, 4))
-    assert(tears.len() == 2usize and tears[0] == played("minecraft:music_disc.13", none, 5), "{tears}")
+    assert(tears.len() == 2usize and tears[0] == "{cb("world_event")}:{event(1010, 5, 1168)}" and tears[1].starts_with("{cb("action_bar")}:"), "{tears}")
     // A disc in the first one ends its song, and only that. The event that a jukebox stops goes on to the client, whose game may play a disc there.
     let cat = down(mut t, State.Play, "world_event", event(1010, 3, 1))
     assert(cat == [stopped("my:harvest"), "{cb("world_event")}:{event(1010, 3, 1169)}"], "{cat}")
@@ -398,6 +406,27 @@ fn a_song_without_a_disc_is_played_by_the_name_of_its_sound() {
     assert(down(mut t, State.Play, "world_event", event(1011, 4, 0)) == [stopped("minecraft:entity.lightning_bolt.thunder"), "{cb("world_event")}:{event(1011, 4, 0)}"])
     // One whose sound is silence, or that the registry doesn't have.
     for nothing in [3, 9] { assert(down(mut t, State.Play, "world_event", event(1010, 3, nothing)).is_empty()) }
+}
+
+@test
+fn a_song_whose_disc_the_client_lacks_plays_as_one_it_has() {
+    let names = [String("minecraft:cat"), String("minecraft:pigstep"), String("minecraft:relic"), String("my:harvest")]
+    // Each with what the sound is called in the client's game.
+    for (client, record, has) in [(47, "records", [false, false]), (340, "record", [false, false]), (578, "music_disc", [false, false]), (735, "music_disc", [true, false]), (763, "music_disc", [true, true])] {
+        var entries: List<Tag?> = [some(sung("minecraft:{record}.cat"))]
+        for (which, there) in [("pigstep", has[0]), ("relic", has[1])] {
+            entries.push(some(sung(if there { "minecraft:music_disc.{which}" } else { "minecraft:{record}.13" })))
+        }
+        entries.push(some(song("my:harvest")))
+        var store = new_store()
+        store.jukebox_songs(names.to_list(), entries, client)
+        assert(store.disc(0) == some(1169) and store.song_without_disc(0) == none, "{client}")
+        for (id, there, item) in [(1, has[0], 1183), (2, has[1], 1181)] {
+            assert(store.disc(id) == (if there { some(item) } else { none }), "{client}: {id}")
+            assert(store.song_without_disc(id)?.disc == (if there { none } else { some(1168) }), "{client}: {id}")
+        }
+        assert(store.disc(3) == none and store.song_without_disc(3)?.disc == none)
+    }
 }
 
 @test
