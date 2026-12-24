@@ -143,8 +143,14 @@ export function dressItems (files, missing, named, more = new Map()) {
       if (bare(model) !== `item/${name}`) files.put(`assets/minecraft/${own}`, text({ parent: model }))
       continue
     }
-    if (!numbers.has(shownAs)) numbers.set(shownAs, [])
-    numbers.get(shownAs).push([NUMBERS + id, model])
+    const shows = [[shownAs, model]]
+    // Copper armor is shown by a trim (`trims` in files.js). A piece that has one of its own goes as leather, as before there were trims.
+    const trimmed = protocol >= TRIMS && leatherFor(name, TRIMS - 1)
+    if (trimmed) shows.push([named(trimmed), overDye(files, name)])
+    for (const [as, look] of shows) {
+      if (!numbers.has(as)) numbers.set(as, [])
+      numbers.get(as).push([NUMBERS + id, look])
+    }
   }
   for (const [base, list] of more) numbers.set(base, [...numbers.get(base) ?? [], ...list])
   for (const [base, list] of numbers) {

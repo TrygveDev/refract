@@ -75,8 +75,10 @@ export function faults (pack, client, protocol) {
       }
     } else if (path.includes('/atlases/')) {
       if (!client.files.has(path)) out.push(`${path} is a list this game doesn't have`)
-      for (const { type, resource } of json.sources) {
+      for (const { type, resource, textures, palette_key: key, permutations } of json.sources) {
         if (type === 'single') need(path, resource, 'textures', '.png')
+        // One picture in the colors of others.
+        else if (/^(minecraft:)?paletted_permutations$/.test(type)) for (const picture of [...textures, key, ...Object.values(permutations)]) need(path, picture, 'textures', '.png')
         else out.push(`${path} has a source of the kind ${type}`)
       }
     } else if (path.includes('/items/')) {

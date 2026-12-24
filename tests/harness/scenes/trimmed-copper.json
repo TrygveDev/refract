@@ -1,0 +1,31 @@
+{
+  "commands": ["gamerule random_tick_speed 0", "time set noon", "difficulty peaceful"],
+  "items": ["copper_chestplate", "copper_chestplate[trim={material:\"minecraft:gold\",pattern:\"minecraft:coast\"}]", "copper_boots[trim={material:\"minecraft:gold\",pattern:\"minecraft:coast\"}]"],
+  "names": true,
+  "steps": [
+    {"command": "clear {player}"},
+    {"stand": [0.5, 0, 0.5], "look": [0.5, 1.6, 6.5]},
+    {"key": "F5"},
+    {"key": "F5"},
+    {"command": "item replace entity {player} armor.head with minecraft:copper_helmet"},
+    {"command": "item replace entity {player} armor.chest with minecraft:copper_chestplate"},
+    {"command": "item replace entity {player} armor.legs with minecraft:copper_leggings"},
+    {"command": "item replace entity {player} armor.feet with minecraft:copper_boots"},
+    {"wait": 1000},
+    {"shot": "copper armor on the player"},
+    {"command": "item replace entity {player} armor.head with minecraft:copper_helmet[trim={material:\"minecraft:gold\",pattern:\"minecraft:coast\"}]"},
+    {"command": "item replace entity {player} armor.chest with minecraft:copper_chestplate[trim={material:\"minecraft:gold\",pattern:\"minecraft:coast\"}]"},
+    {"command": "item replace entity {player} armor.legs with minecraft:copper_leggings[trim={material:\"minecraft:gold\",pattern:\"minecraft:coast\"}]"},
+    {"command": "item replace entity {player} armor.feet with minecraft:copper_boots[trim={material:\"minecraft:gold\",pattern:\"minecraft:coast\"}]"},
+    {"wait": 1000},
+    {"shot": "copper armor with a golden trim on the player"},
+    {"key": "e"},
+    {"wait": 700},
+    {"shot": "the same in the window"},
+    {"key": "Escape"},
+    {"command": "item replace entity {player} armor.chest with minecraft:copper_chestplate[trim={material:\"minecraft:diamond\",pattern:\"minecraft:bolt\"}]"},
+    {"wait": 1000},
+    {"shot": "copper armor with a Bolt of diamond on the chest"},
+    {"expect": "items entity {player} armor.chest minecraft:copper_chestplate[trim={material:\"minecraft:diamond\",pattern:\"minecraft:bolt\"}]"}
+  ]
+}

@@ -216,6 +216,25 @@ fn a_trim_the_game_is_not_told_of_is_put_aside_and_comes_back() {
     }
 }
 
+// The note says that the client has pictures of it from the pack.
+@test
+fn a_trim_only_the_pack_has_pictures_of_is_written_out_and_comes_back() {
+    var s = seen_by(765)
+    trims(mut s, "minecraft:trim_pattern", ["coast", "bolt"])
+    trims(mut s, "minecraft:trim_material", ["iron"])
+    var note = LinkedMap<String, Tag>()
+    note.insert(String("Refract|trim"), Tag.Int(1))
+    for (pattern, seen) in [(1, "\"minecraft:coast\""), (2, "\{asset_id:\"refract:bolt\",decal:0b,description:\"Bolt Armor Trim\",template_item:\"minecraft:stone\"\}")] {
+        // An iron chestplate. The trim comes before the item's own data here, and is in the tooltip.
+        let plate = stack(863, [(35, varints([1, pattern, 1])), (0, nbt(Tag.Compound(note.copy())))])
+        let old = down(s, plate.copy())
+        assert(tag_of(old.copy()).contains("Trim:\{material:\"minecraft:iron\",pattern:{seen}\}"), tag_of(old.copy()))
+        assert(not tag_of(old.copy()).contains("refract:trim"), tag_of(old.copy()))
+        // The trim comes back by its name, whatever the order.
+        assert(to_hex(up(s, old)).contains(to_hex(varints([35, 1, pattern, 1]).into_bytes())), "{pattern}")
+    }
+}
+
 @test
 fn custom_data_and_unknown_keys_stay() {
     let s = new_store()
