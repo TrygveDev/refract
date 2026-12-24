@@ -1,5 +1,5 @@
 #!/usr/bin/env node
-// What the newer mobs shown as themselves cost a server: the same golems among the same players, with their looks and with their stand-ins only, in turn on
+// What the newer mobs shown as themselves cost a server: the same mobs among the same players, with their looks and with their stand-ins only, in turn on
 // the same machine.
 import fs from 'node:fs'
 import path from 'node:path'
@@ -16,11 +16,12 @@ import { ServerView } from '../lib/survival/server.js'
 import { toProtocol } from '../lib/versions.js'
 
 const USAGE = `usage: node bin/mobs-load.js --task <name> [options]
-Players stand around a pen in which copper golems walk about. Prints how long Refract worked in a tick, and for how much of it their looks are to blame.
+Players stand around a pen in which mobs walk about. Prints how long Refract worked in a tick, and for how much of it their looks are to blame.
 
   --clients <a,b>   which versions, each measured by itself. Default 1.19.4,1.20.1,1.21.1,1.21.4,1.21.8
   --players <n>     how many of a version stand there, default 10
-  --mobs <n>        how many golems walk there, default 32
+  --mob <type>      which, default copper_golem
+  --mobs <n>        how many of them walk there, default 32
   --shown <a,b>     what newer_mobs is set to, in turn. Default 0,32,32,0
   --seconds <n>     how long each is measured, default 30
   --plugin <path>   default build/plugin/refract.calcite
@@ -54,7 +55,7 @@ async function join (n, protocol, port) {
 run(async () => {
   const { values } = cli(USAGE, {
     task: { type: 'string' }, slot: { type: 'string' }, clients: { type: 'string', default: '1.19.4,1.20.1,1.21.1,1.21.4,1.21.8' }, players: { type: 'string', default: '10' },
-    mobs: { type: 'string', default: '32' }, shown: { type: 'string', default: '0,32,32,0' }, seconds: { type: 'string', default: '30' },
+    mob: { type: 'string', default: 'copper_golem' }, mobs: { type: 'string', default: '32' }, shown: { type: 'string', default: '0,32,32,0' }, seconds: { type: 'string', default: '30' },
     plugin: { type: 'string' }, calcite: { type: 'string' }, out: { type: 'string' }, 'log-dir': { type: 'string' }
   })
   const [players, mobs, seconds] = [values.players, values.mobs, values.seconds].map(Number)
@@ -71,16 +72,20 @@ run(async () => {
       const server = new ServerView(backend, 'Nobody')
       for (const by = Date.now() + READY_WITHIN; !backend.proc.lines.some(l => READY.test(l)); await sleep(500)) if (Date.now() > by) throw new Error('the plugin made no packs')
       for (const rule of ['spawn_mobs false', 'mob_griefing false', 'advance_time false']) await server.order(`gamerule minecraft:${rule}`)
+      // Some burn by day, and in peace there are none of them.
+      for (const order of ['time set midnight', 'difficulty normal']) await server.order(order)
       await server.order('forceload add -32 -32 32 32')
       await server.order(`fill ${-WIDE - 1} -60 ${-WIDE - 1} ${WIDE + 1} -58 ${WIDE + 1} minecraft:barrier outline`)
       await server.order(`fill ${-WIDE} -60 ${-WIDE} ${WIDE} -58 ${WIDE} minecraft:air`)
       await server.order('kill @e[type=!player]')
-      for (let i = 0; i < mobs; i++) await server.order(`summon minecraft:copper_golem ${(i * 5) % (2 * WIDE - 1) - WIDE + 1} -60 ${(i * 7) % (2 * WIDE - 1) - WIDE + 1} {PersistenceRequired:1b}`)
+      for (let i = 0; i < mobs; i++) await server.order(`summon minecraft:${values.mob} ${(i * 5) % (2 * WIDE - 1) - WIDE + 1} -60 ${(i * 7) % (2 * WIDE - 1) - WIDE + 1} {PersistenceRequired:1b}`)
       for (const version of values.clients.split(',')) {
         const all = []
         try {
           for (let n = 0; n < players; n++) {
             all.push(await join(n, toProtocol(version), backend.port))
+            // Nobody is attacked who can't be hurt.
+            await server.order(`gamemode creative Sees${n}`)
             await server.order(`tp Sees${n} ${n * 2 - players + 0.5} -60 ${WIDE + 2.5} 180 0`)
           }
           // What a join takes isn't what is asked here.
@@ -116,8 +121,8 @@ run(async () => {
     const [without, having] = [of(n => n === 0), of(n => n > 0)]
     if (!without.length || !having.length) continue
     totals[version] = Math.round((mean(having) - mean(without)) * 10) / 10
-    console.log(`${version}: the looks of ${mobs} golems take ${totals[version]} µs of a tick for each player`)
+    console.log(`${version}: the looks of ${mobs} of ${values.mob} take ${totals[version]} µs of a tick for each player`)
   }
-  if (values.out) writeJson(values.out, { players, mobs, seconds, rows, totals })
+  if (values.out) writeJson(values.out, { players, mob: values.mob, mobs, seconds, rows, totals })
   return 0
 })
