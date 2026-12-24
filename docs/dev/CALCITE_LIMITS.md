@@ -52,15 +52,6 @@ used here and has merged. See [Building Refract](BUILDING.md) for the builds.
   older players on, translating their packets spends it, tick after tick. With
   twenty players on one of GitHub's machines an answer took over 20 seconds. So nothing a player waits for may hang on one: what Refract remembers about a player
   (`ctx.recall`) and whether their texture pack is coming (`ctx.await_pack`) keep their world back for a second at most, and count also when they come later.
-- **A list that grows anew each time takes more and more of a player's heap.** The runtime lets a block at the end of
-  the heap grow where it lies, and doesn't look for a freed one of the new size. When something small lands behind it, it
-  moves on, and what it leaves is never taken again. The lists of the nearest blocks with a display did this: three players
-  in a town full of them went from 27 to 220 MiB in three minutes. [Calx #225](https://github.com/ellipog/calx/pull/225),
-  open, mends it, and Refract needs a Calcite built with it. Until then keep a list that is filled again and
-  again, or `reserve` what it takes at once. An ordinary evening of seven versions stays at 78 MiB.
-- **On Windows Calcite can't load Refract in a folder whose path has 115 characters or more.** It unpacks the library to `cache/plugins/bundles/`, which makes a path of 260, and the log says
-  `Plugin refract didn't load: its library didn't open: cache/plugins/bundles/…: not found`. A shorter folder helps. The fault is Calx's, which measures a relative path without the folder it counts from
-  ([Calx #228](https://github.com/ellipog/calx/pull/228), open). Paths longer than that work once it is in.
 - The native client is left alone. The plugin claims implemented older release protocols,
   using the announced version for status. Other versions follow Calcite's built-in refusal.
 
