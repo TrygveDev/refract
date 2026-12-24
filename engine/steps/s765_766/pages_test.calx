@@ -121,7 +121,7 @@ fn page_with(parts: List<String>) -> Tag {
 }
 
 fn shown(parts: List<String>, client: i32) -> Shown {
-    return lines_of(parts, if client >= 393 { 114 } else { 116 }, client >= 477)
+    return lines_of(parts, if client >= 477 { 114 } else { 116 }, client >= 477)
 }
 
 // What a game of protocol `client` shows of a page of `parts`: as it comes, and as it is made.
@@ -181,6 +181,15 @@ fn a_word_of_several_pieces_stays_together() {
 }
 
 @test
+fn yes_and_no_have_a_width() {
+    // As the form has them: the game looks the words up itself.
+    let row = |between: str| page_of([text("Open to you: "), text("["), compound([("translate", text("gui.yes"))]), text("]"), text(between), text("["), compound([("translate", text("gui.no"))]), text("]")])
+    assert(whole_words(row(" "), 578) == row("\n"), "{whole_words(row(" "), 578)}")
+    // Two pixels more are enough up to 1.13.2.
+    assert(whole_words(row(" "), 404) == row(" "))
+}
+
+@test
 fn a_page_that_is_right_stays_as_it_is() {
     // Fifteen letters are 90 pixels.
     let pages: List<List<str>> = [
@@ -218,7 +227,7 @@ fn every_page_is_as_on_the_newest_game() {
     let words = ["a", "is", "it.", "the", "boat", "bridge", "Saturday", "because", "ill", "WWW", "neighbours,"]
     var dice: u64 = 7
     for client in [47, 404, 477, 578] {
-        let wide = if client >= 393 { 114 } else { 116 }
+        let wide = if client >= 477 { 114 } else { 116 }
         var cuts = 0
         var others = 0
         for _ in 0..PAGES {

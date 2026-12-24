@@ -1,6 +1,6 @@
 /// The lines of a question (`form`) on the pages of a book, for `dialogs`.
 ///
-/// A book's page is 114 pixels wide and has 14 lines (`BookViewScreen`, 1.21.5 jar; two pixels wider up to 1.12.2,
+/// A book's page is 114 pixels wide and has 14 lines (`BookViewScreen`, 1.21.5 jar; two pixels wider up to 1.13.2,
 /// `GuiScreenBook`). The game breaks the lines itself and leaves out what no longer fits on the page, so here is only
 /// decided what goes on the next one. How long a text is that the game fills in itself isn't known, and a letter is
 /// as wide as in the game's own font, so a line of each page stays free.
