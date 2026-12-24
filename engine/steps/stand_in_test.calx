@@ -140,8 +140,8 @@ fn hashed(stack: List<u8>) -> List<u8> ! Error {
 // What the server hears of the stack on the cursor when a client from 1.17.1 on clicks slot 9 with it.
 fn clicked(t: mut Translator, client: i32, stack: List<u8>) -> String {
     var w = Writer.new()
-    // Window 0, state 1, the slot, button 0, mode 0 and no changed slots.
-    w.raw([0u8, 1u8, 0u8, 9u8, 0u8, 0u8, 0u8])
+    // Window 0, state 1, the slot, button 0, mode 0 and one changed slot: the same, empty now.
+    w.raw([0u8, 1u8, 0u8, 9u8, 0u8, 0u8, 1u8, 0u8, 9u8, 0u8])
     w.raw(stack)
     var out = Output.new()
     _ = t.serverbound(id_of(client, Bound.Serverbound, "window_click"), w.into_bytes(), mut out)
@@ -151,7 +151,7 @@ fn clicked(t: mut Translator, client: i32, stack: List<u8>) -> String {
 // One of `item` as the server compares it: no components and none removed.
 fn checked_by(item: i32) -> String {
     var w = Writer.new()
-    w.raw([0u8, 1u8, 0u8, 9u8, 0u8, 0u8, 0u8, 1u8])
+    w.raw([0u8, 1u8, 0u8, 9u8, 0u8, 0u8, 1u8, 0u8, 9u8, 0u8, 1u8])
     w.varint(item)
     w.raw([1u8, 0u8, 0u8])
     return to_hex(w.into_bytes())

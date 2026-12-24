@@ -154,8 +154,8 @@ pub struct Drawn {
 pub struct Likenesses {
     client: i32
     items: Items
-    /// By the entity type: where its data says which look it has and whether it is a baby, or 0, and what its arms do.
-    says: List<(u8, u8, u8)>
+    /// By the entity type, for those with a look of their own: where its data says which it has and whether it is a baby, or 0, and what its arms do.
+    says: List<(u8, u8, u8)?>
     moves: Moves
     display: i32
     stand: i32
@@ -385,7 +385,7 @@ pub fn likenesses(client: i32, server: i32, packets: List<str>, back: List<str>)
     return some(Likenesses {
         client: client,
         items: Items.new(names),
-        says: MOBS.to_list().map(|m| if let at = MOB_DATA.to_list().position(|l| l.0 == m.0) { (MOB_DATA[at].1, MOB_DATA[at].2, MOB_DATA[at].3) } else { (0u8, 0u8, 0u8) }),
+        says: MOBS.to_list().map(|m| if let at = MOB_DATA.to_list().position(|l| l.0 == m.0) { some((MOB_DATA[at].1, MOB_DATA[at].2, MOB_DATA[at].3)) } else { none }),
         moves: moves(packets),
         display: i32.wrap(display),
         stand: i32.wrap(armor_stand),
@@ -545,7 +545,7 @@ impl Likenesses {
         try r.skip(16usize)
         let kind = try r.varint()
         _ = m.mobs.remove(mob)
-        if kind < 0 or usize.wrap(kind) >= self.says.len() or self.says[usize.wrap(kind)] == 0 { return }
+        if kind < 0 or usize.wrap(kind) >= self.says.len() or self.says[usize.wrap(kind)] == none { return }
         if m.mobs.len() >= MAX_KNOWN { m.mobs.clear() }
         let at = Vec { x: try r.f64(), y: try r.f64(), z: try r.f64() }
         if let err(_) = lpvec.read(mut r) { fail WireError { message: "a speed can't be read" } }
@@ -596,7 +596,7 @@ impl Likenesses {
     // Reads what there is to know in a mob's data. Gives the place of its flags.
     fn data(self, b: mut Body, r: mut Reader) -> usize? ! Error {
         var at: usize? = none
-        let (says, grows, _) = self.says[usize.wrap(b.kind)]
+        let (says, grows, _) = self.says[usize.wrap(b.kind)] else return none
         while let entry = try next(mut r) {
             if entry.index == FLAGS and entry.serializer == BYTE {
                 at = some(r.mark())
@@ -836,7 +836,8 @@ impl Likenesses {
 
     // How a mob holds its arms now.
     fn arms_of(self, b: Body) -> u8 {
-        return match self.says[usize.wrap(b.kind)].2 {
+        let (_, _, arms) = self.says[usize.wrap(b.kind)] else return SWINGING
+        return match arms {
             LIKE_A_SKELETON => if not b.attacks { SWINGING } else if b.bow { AIMING } else { AHEAD },
             LIKE_A_ZOMBIE => if b.attacks { RAISED } else { STRETCHED },
             _ => SWINGING,

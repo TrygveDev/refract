@@ -8,7 +8,7 @@ import mappings.mobs.{MOBS}
 import pipeline.{Mode, Output, Translator}
 import refract.{atlas}
 import state.{Bound, State}
-import std.java.math.{sin}
+import std.java.math.{acos, sin}
 import textures.looks.{How, Layer, MOB_BASE, Mob}
 import textures.walks.{Walk}
 import wire.{Reader, Writer}
@@ -23,10 +23,16 @@ fn kind_of(name: str) -> i32 { return i32.wrap(MOBS.to_list().position(|m| m.0 =
 fn id_of(name: str) -> i32 { return i32.wrap(packet_names(SERVER, State.Play, Bound.Clientbound).position(|n| n == name)!) }
 
 // A sheet with a body, a head on it and a leg, and without anything for the mob itself. `walk` is the walk of its own.
-fn a_sheet(walk: Walk) -> List<u8> {
+fn a_sheet(walk: Walk) -> List<u8> { return a_sheet_of([(0, 0, 0.0, 0.0, 0.0), (0, 0, 0.5, 0.0, 0.4), (1, 1, 0.4, 0.0, 0.2), (0, 2, 0.5, -0.5, 0.0)], walk) }
+
+// One with a head and two arms, the left one first.
+fn an_armed_sheet() -> List<u8> { return a_sheet_of([(0, 0, 0.0, 0.0, 0.0), (0, 1, 1.5, 0.0, 0.5), (0, 4, 1.4, -0.7, 0.0), (0, 5, 1.4, -0.7, 0.0)], Walk {}) }
+
+// By its bones: which it hangs on, what it does, how high up it is joined, and from where to where it goes from there.
+fn a_sheet_of(bones: List<(u8, u8, f32, f32, f32)>, walk: Walk) -> List<u8> {
     var w = Writer.new()
-    w.u8(4)
-    for (on, role, up, low, high) in [(0u8, 0u8, 0.0f32, 0.0f32, 0.0f32), (0, 0, 0.5, 0.0, 0.4), (1, 1, 0.4, 0.0, 0.2), (0, 2, 0.5, -0.5, 0.0)] {
+    w.u8(u8.wrap(bones.len()))
+    for (on, role, up, low, high) in bones {
         w.u8(on)
         w.u8(role)
         for n in [0.0f32, up, 0.0, 0.0, 0.0, 0.0, 1.0, low, high] { w.f32(n) }
@@ -51,9 +57,12 @@ fn walking(protocol: i32, most: usize, walk: Walk) -> Client {
     let looks: List<Mob> = [
         Mob { kind: kind_of("copper_golem"), look: 0, shadow: 0.5, high: 0.98, layers: [Layer { shape: 0, shines: false, number: MOB_BASE }] },
         Mob { kind: kind_of("copper_golem"), look: 2, shadow: 0.5, high: 0.98, layers: [Layer { shape: 0, shines: false, number: MOB_BASE + 4 }, Layer { shape: 0, shines: true, number: MOB_BASE + 8 }] },
+        Mob { kind: kind_of("parched"), look: 0, shadow: 0.5, high: 1.99, layers: [Layer { shape: 1, shines: false, number: MOB_BASE + 12 }] },
+        Mob { kind: kind_of("frostbite"), look: 0, shadow: 0.5, high: 1.95, layers: [Layer { shape: 1, shines: false, number: MOB_BASE + 16 }] },
+        Mob { kind: kind_of("frostbite"), look: 0, baby: true, shadow: 0.25, high: 0.98, layers: [Layer { shape: 0, shines: false, number: MOB_BASE + 20 }] },
     ]
     m.wear(looks, if protocol >= 769 { How.Model } else { How.Number }, most)
-    m.hear(sheets_message([a_sheet(walk)]))!
+    m.hear(sheets_message([a_sheet(walk), an_armed_sheet()]))!
     // Its first tick finds nothing to show yet.
     assert(l.beat(mut m, 1).is_empty())
     return Client { protocol: protocol, l: l, m: m }
@@ -76,12 +85,14 @@ impl Client {
         return named(self.l.beat(mut self.m, self.now))
     }
 
-    fn spawns(mut self, id: i32, x: f64) -> List<(String, List<u8>)> {
+    fn spawns(mut self, id: i32, x: f64) -> List<(String, List<u8>)> { return self.spawns_a("copper_golem", id, x) }
+
+    fn spawns_a(mut self, name: str, id: i32, x: f64) -> List<(String, List<u8>)> {
         var w = Writer.new()
         w.varint(id)
         w.i64(0)
         w.i64(i64(id))
-        w.varint(kind_of("copper_golem"))
+        w.varint(kind_of(name))
         for v in [x, 64.0, 0.0] { w.f64(v) }
         // The speed, the three angles and the data.
         for _ in 0..5 { w.u8(0) }
@@ -350,6 +361,68 @@ fn the_host_comes_back_until_a_mob_is_at_rest() {
     turns.u8(64)
     _ = newer.gets("entity_head_rotation", turns)
     assert(woken(mut newer, 60) == 0)
+}
+
+// Data with one entry: its place, its kind and a byte.
+fn one_entry(index: u8, kind: u8, value: u8) -> Writer {
+    var w = Writer.new()
+    w.varint(GOLEM)
+    w.raw([index, kind, value, 0xFF])
+    return w
+}
+
+// Its main hand holds `item`, or nothing.
+fn holds(item: i32) -> Writer {
+    var w = Writer.new()
+    w.varint(GOLEM)
+    w.u8(0)
+    w.varint(if item == 0 { 0 } else { 1 })
+    if item != 0 { for n in [item, 0, 0] { w.varint(n) } }
+    return w
+}
+
+// How far up each arm is turned: 0 hangs down, 90 is straight ahead.
+fn arms(all: List<(String, List<u8>)>) -> List<f64> {
+    var out = List<f64>()
+    for (name, body) in all {
+        if name != "entity_metadata" or body.len() < 40 { continue }
+        let p = posed(body)
+        // Joined at the shoulder. By what it is turned the way down comes to point somewhere else, and how high up that is says how far it is raised.
+        if (p[1] - 1.4).abs() > 0.001 { continue }
+        let down = 1.0 - 2.0 * (f64(p[3]) * f64(p[3]) + f64(p[5]) * f64(p[5]))
+        out.push(acos(down) * 180.0 / 3.141592653589793)
+    }
+    return out
+}
+
+@test
+fn a_skeleton_aims_with_its_bow_and_a_zombie_stretches_its_arms() {
+    var c = joined(766, 8usize)
+    _ = c.spawns_a("parched", GOLEM, 0.0)
+    _ = c.is_told(GOLEM, 0, "", 0)
+    // Without a bow it has them straight ahead, with one it has them where it looks, and at rest they hang.
+    for (all, up) in [(c.gets("entity_metadata", one_entry(15, 0, 4)), 90.0f64), (c.gets("entity_equipment", holds(1031)), 90.0), (c.gets("entity_metadata", one_entry(15, 0, 0)), 0.0)] {
+        let its = arms(all)
+        assert(its.len() == 2usize, "{its}")
+        for a in its { assert((a - up).abs() < 0.5, "{its} for {up}") }
+    }
+    assert(arms(c.gets("entity_equipment", holds(0))).is_empty())
+    var zombie = joined(766, 8usize)
+    _ = zombie.spawns_a("frostbite", GOLEM, 0.0)
+    let shown = arms(zombie.gets("entity_metadata", one_entry(16, 8, 0)))
+    let raised = arms(zombie.gets("entity_metadata", one_entry(15, 0, 4)))
+    assert(shown.len() == 2usize and raised.len() == 2usize, "{shown} {raised}")
+    for i in 0usize..2 { assert((shown[i] - 80.0).abs() < 0.5 and (raised[i] - 120.0).abs() < 0.5, "{shown} {raised}") }
+}
+
+@test
+fn a_baby_has_a_shape_of_its_own_and_grows_out_of_it() {
+    var c = joined(767, 8usize)
+    _ = c.spawns_a("frostbite", GOLEM, 0.0)
+    let small = c.gets("entity_metadata", one_entry(16, 8, 1))
+    assert(count(small, "spawn_entity") == 3usize and arms(small).is_empty())
+    let grown = c.gets("entity_metadata", one_entry(16, 8, 0))
+    assert(count(grown, "entity_destroy") == 1usize and count(grown, "spawn_entity") == 3usize and arms(grown).len() == 2usize)
 }
 
 // Every packet for a client goes through its steps, and none of them has anything to say.
