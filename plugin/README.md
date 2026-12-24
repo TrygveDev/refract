@@ -64,7 +64,7 @@ Every single version, how each number is counted, and what was played in Mojang'
 - **On Windows everyone has to join again after a `restart`**, whatever version they play. Calcite can't restart by itself there: it stops, and
   whatever runs your server has to start it again. On Linux everyone stays on, and older games load the world anew where they stood.
 - **1.16.5 and older see 256 blocks of height**, from the bottom of the world up, or [from y 0](#true-heights). With [`whole_height = true`](#the-whole-height), which is new, which ones goes with the player.
-- **1.8** shows one rider on a mount. Elytra open there with two quick presses of the jump key in the air.
+- **1.8** opens elytra with two quick presses of the jump key in the air, and a glide turns as late as the connection is slow.
 - **On a server in online mode, players on 1.19.2 and older can't chat** until you [change one setting](#chat-on-a-server-in-online-mode).
 - **Many older players take a lot of the server's time.** On one of GitHub's small machines Refract took 10 to 11 ms of each tick for 20 bots on a mix of versions, who built and flew about all the time, and
   53 ms for 50. A tick has 50 ms in all, so that server ran slowly. Nobody has tried 100. [The numbers](../docs/dev/TESTING.md#what-older-players-cost).
