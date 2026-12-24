@@ -4,10 +4,12 @@
 module steps.s763_764.entry_test
 
 import gen.packets.{packet_names}
+import gen.versions.{protocols}
 import pipeline.{Atlas, Mode, Output, Routed, Translator}
 import settings.{Settings}
 import state.{Bound, State}
 import step.{Step, expect_complete}
+import steps.all.{step_between}
 import steps.s763_764.entry.{step}
 import wire.{from_hex, to_hex}
 
@@ -369,4 +371,58 @@ fn what_the_client_sends_takes_the_1_20_2_form() {
     var l = translator(State.Login)
     let start = up(mut l, State.Login, "login_start", String("0550726f626500"))
     assert(start == ["s {sb(State.Login, "login_start")}:0550726f62653f0ca0c89f163b8792fbb626b9a1bb99"], "{start}")
+}
+
+// A client of protocol `client` on a 1.20.2 server, with the setting `whole_height`.
+fn on_the_move(client: i32, on: bool) -> Translator {
+    var atlas = Atlas.new(protocols().filter(|p| p >= client and p <= 764), packet_names, step_between)
+    var t = match Translator.new(mut atlas, client, 764, Mode.Strict) {
+        ok(made) => made,
+        err(e) => panic(e.message),
+    }
+    t.configure(Settings.read("whole_height = {on}"))
+    t.set_state(State.Play)
+    return t
+}
+
+// What a client of protocol `client` and the server get, by name, with the body of what the server gets.
+fn heard(t: mut Translator, client: i32, bound: Bound, name: str, body: List<u8>) -> List<String> {
+    var out = Output.new()
+    let from = if bound == Bound.Clientbound { 764 } else { client }
+    let id = id_of(from, State.Play, bound, name)
+    let routed = if bound == Bound.Clientbound { t.clientbound(id, body, mut out) } else { t.serverbound(id, body, mut out) }
+    if let Routed.Forward(_) = routed { return [String(name)] }
+    for p in out.problems { panic("{name}: {p.message}") }
+    var all: List<String> = []
+    for p in out.to_client { all.push("{packet_names(client, State.Play, Bound.Clientbound)[usize.wrap(p.id)]} {to_hex(out.body(p))}") }
+    for p in out.to_server { all.push("{packet_names(764, State.Play, Bound.Serverbound)[usize.wrap(p.id)]} {to_hex(out.body(p))}") }
+    return all
+}
+
+@test
+fn the_server_hears_of_a_batch_once_there_is_room() {
+    for client in [47, 340, 754] {
+        var t = on_the_move(client, true)
+        t.clock(100)
+        // 24 chunks may be on their way: the first batch is taken at once, and 12 a tick are asked for.
+        let first = heard(mut t, client, Bound.Clientbound, "chunk_batch_finished", [16u8])
+        assert(first == ["transaction 00000100", "chunk_batch_received 41400000"], "{client}: {first}")
+        let second = heard(mut t, client, Bound.Clientbound, "chunk_batch_finished", [16u8])
+        assert(second == ["transaction 00000200"], "{client}: {second}")
+        t.clock(102)
+        // The first 16 are there, so there is room for 16 more than before.
+        let answer = heard(mut t, client, Bound.Serverbound, "transaction", from_hex("00000101"))
+        assert(answer == ["chunk_batch_received 41a00000"], "{client}: {answer}")
+        // Nobody answers, and five seconds later the chunks go on by themselves.
+        _ = heard(mut t, client, Bound.Clientbound, "chunk_batch_finished", [64u8])
+        t.clock(202)
+        let time = heard(mut t, client, Bound.Clientbound, "update_time", [0u8; 16])
+        assert(time.len() == 2usize and time[1] == "chunk_batch_received 42800000", "{client}: {time}")
+        // Without the setting nothing is asked.
+        var off = on_the_move(client, false)
+        assert(heard(mut off, client, Bound.Clientbound, "chunk_batch_finished", [16u8]) == ["chunk_batch_received 42800000"])
+    }
+    // Nor is a client whose world doesn't move.
+    var newer = on_the_move(763, true)
+    assert(heard(mut newer, 763, Bound.Clientbound, "chunk_batch_finished", [16u8]) == ["chunk_batch_received 42800000"])
 }

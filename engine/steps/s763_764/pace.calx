@@ -1,0 +1,209 @@
+/// How many chunks may be on their way to a client that doesn't say how fast it takes them.
+///
+/// From 1.20.2 on the client measures how long a batch of chunks takes and says how many it wants a tick. An older one says
+/// nothing. If the server just sends, hundreds of chunks lie in the line of a player with a slow one, and everything else
+/// it says waits behind them for seconds. Such a client does answer a `ping`, in order. So the step sends one behind each batch, keeps
+/// count of the chunks that aren't answered for, and tells the server of a batch only while there is room for more. How much
+/// room there is comes from the time the answers take: when they take longer than the best one did, the line is full.
+///
+/// Times are in server ticks, the only clock the host has.
+module steps.s763_764.pace
+
+/// The IDs of the step's own pings: this and 15 bits of a counter. `s755_756` has others, and so has `s754_755` with its `transaction`.
+const PING: i32 = 0x52470000
+
+/// The chunks that may be on their way at first, at least and at most.
+const FIRST: f64 = 24.0
+const LEAST: f64 = 8.0
+const MOST: f64 = 256.0
+
+/// The most chunks a tick a 1.20.2 server sends (`PlayerChunkSender.onChunkBatchReceivedByClient`, 1.20.2 jar).
+pub const A_TICK: f32 = 64.0
+
+/// With an answer this many ticks later than the best one there is still room for more. Two ticks later still, and there were too many. Until
+/// that has happened once it is `EASY`: the line is most likely fast, and a tick or two is nothing.
+const LATER: i64 = 1
+const EASY: i64 = 2
+
+/// The best answer counts for this long. The way to the player may have become longer.
+const BEST_FOR: i64 = 200
+
+/// A client that hasn't answered for this long isn't waited for until it does.
+const PATIENCE: i64 = 100
+
+struct Batch {
+    ping: i32
+    tick: i64
+    chunks: i32
+}
+
+pub struct Pace {
+    // The batches the client hasn't answered for, the oldest first, and their chunks.
+    under_way: Deque<Batch> = Deque<Batch>()
+    chunks: i32 = 0
+    // The batches the server hasn't been told of.
+    owed: i32 = 0
+    room: f64 = FIRST
+    // Whether there have never been too many.
+    fresh: bool = true
+    pings: i32 = 0
+    best: i64 = i64.MAX
+    since: i64 = 0
+    // When there last were too many. A batch from before that says nothing new.
+    full_at: i64 = -1
+    silent: bool = false
+}
+
+impl Pace {
+    /// A batch of `chunks` has gone to the client. The ID of the ping to send behind it.
+    pub fn sent(mut self, chunks: i32, tick: i64) -> i32 {
+        if self.silent { self.forget() }
+        self.pings = (self.pings + 1) & 32767
+        self.under_way.push_last(Batch { ping: PING | self.pings, tick: tick, chunks: chunks })
+        self.chunks += chunks
+        self.owed += 1
+        return PING | self.pings
+    }
+
+    /// The client has answered `ping`. Whether it is one of the step's own.
+    pub fn answered(mut self, ping: i32, tick: i64) -> bool {
+        if (ping & -65536) != PING { return false }
+        for i in 0usize..self.under_way.len() {
+            if self.under_way[i].ping != ping { continue }
+            let sent = self.under_way[i].tick
+            let used = f64(self.chunks) * 2.0 >= self.room
+            var through = 0
+            for _ in 0usize..i + 1usize {
+                if let b = self.under_way.pop_first() { through += b.chunks }
+            }
+            self.chunks -= through
+            self.silent = false
+            self.learn(sent, tick, through, used)
+            break
+        }
+        return true
+    }
+
+    fn learn(mut self, sent: i64, tick: i64, through: i32, used: bool) {
+        let took = tick - sent
+        if took <= self.best {
+            self.best = took
+            self.since = tick
+        } else if tick - self.since >= BEST_FOR {
+            self.best += 1
+            self.since = tick
+        }
+        let over = took - self.best
+        let later = if self.fresh { EASY } else { LATER }
+        if over <= later {
+            if used { self.room = (self.room + f64(through) * (if self.fresh { 1.0 } else { 0.25 })).min(MOST) }
+        } else if over >= later + 2 and sent > self.full_at {
+            // As much as fits when an answer takes a tick and a half longer than the best one.
+            self.room = (self.room * (f64.nearest(self.best) + 1.5) / f64.nearest(took)).max(LEAST)
+            self.full_at = tick
+            self.fresh = false
+        }
+    }
+
+    /// How many batches to tell the server of now.
+    pub fn due(mut self) -> i32 {
+        if not self.silent and f64(self.chunks) > self.room { return 0 }
+        let n = self.owed
+        self.owed = 0
+        return n
+    }
+
+    /// The chunks to ask for a tick.
+    pub fn rate(self) -> f32 {
+        if self.silent { return A_TICK }
+        return f32.nearest((self.room / 2.0).min(f64(A_TICK)))
+    }
+
+    /// Looks at the clock: a client that doesn't answer gets its chunks all the same.
+    pub fn clock(mut self, tick: i64) {
+        if self.under_way.is_empty() or tick - self.under_way[0usize].tick < PATIENCE { return }
+        self.silent = true
+        self.forget()
+    }
+
+    /// The server starts over.
+    pub fn restart(mut self) {
+        self.forget()
+        self.owed = 0
+    }
+
+    fn forget(mut self) {
+        self.under_way.clear()
+        self.chunks = 0
+    }
+}
+
+// A line with room for `a_tick` chunks a tick, and `way` ticks to the client and back. The server sends all it may of `chunks`, in
+// up to 8 batches a tick with 10 at most that it hasn't been told of. How many ticks it takes, and the longest that anything waited in the line.
+fn drive(p: mut Pace, a_tick: f64, way: i64, chunks: i32) -> (i64, f64) {
+    var left = chunks
+    var line = 0.0
+    var longest = 0.0
+    var open = 0
+    var answers = Deque<(i64, i32)>()
+    for tick in 0i64..4000i64 {
+        while not answers.is_empty() and answers[0usize].0 <= tick {
+            if let (_, ping) = answers.pop_first() { assert(p.answered(ping, tick)) }
+        }
+        open -= p.due()
+        if left == 0 and answers.is_empty() { return (tick, longest) }
+        let batch = (i32.saturate(f64(p.rate())) / 8).max(1)
+        for _ in 0..8 {
+            if left == 0 or open >= 10 { break }
+            let n = left.min(batch)
+            left -= n
+            line += f64(n)
+            open += 1
+            answers.push_last((tick + way + i64.saturate((line / a_tick).ceil()), p.sent(n, tick)))
+        }
+        longest = longest.max(line / a_tick)
+        line = (line - a_tick).max(0.0)
+        open -= p.due()
+    }
+    panic("it never ends")
+}
+
+@test
+fn a_slow_line_never_has_much_in_it() {
+    // 441 chunks, a view of 10. 12 chunks a tick are some 10 Mbit/s, and 2 ticks are 100 ms. The line needs 38 ticks for them.
+    var p = Pace {}
+    _ = drive(mut p, 12.0, 2, 441)
+    // The first time, as the player joins, it finds out about the line. From then on what comes after the chunks waits for a quarter of a second at most.
+    let (took, longest) = drive(mut p, 12.0, 2, 441)
+    assert(longest <= 5.0 and took <= 42, "{longest} {took}")
+}
+
+@test
+fn a_fast_line_is_used() {
+    for way in [1i64, 2, 6] {
+        var p = Pace {}
+        let (joins, _) = drive(mut p, 10000.0, way, 441)
+        let (moves, _) = drive(mut p, 10000.0, way, 441)
+        assert(joins <= 14 + way * 3 and moves <= 7 + way * 2, "{way}: {joins} {moves}")
+    }
+}
+
+@test
+fn a_client_that_says_nothing_gets_its_chunks() {
+    var p = Pace {}
+    let first = p.sent(9, 0)
+    assert(p.due() == 1)
+    for _ in 0..9 { _ = p.sent(8, 1) }
+    assert(p.due() == 0)
+    p.clock(PATIENCE - 1)
+    assert(p.due() == 0)
+    p.clock(PATIENCE)
+    assert(p.due() == 9 and p.rate() == A_TICK)
+    _ = p.sent(8, PATIENCE)
+    assert(p.due() == 1)
+    // Once it answers it is waited for again. An answer to a ping that is forgotten goes no further either.
+    let last = p.sent(40, PATIENCE + 1)
+    assert(p.answered(first, PATIENCE + 2) and p.due() == 1)
+    assert(p.answered(last, PATIENCE + 3) and p.rate() < A_TICK)
+    assert(not p.answered(7, PATIENCE + 3))
+}

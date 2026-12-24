@@ -312,6 +312,11 @@ impl<S> Ctx<S> {
         }
     }
 
+    /// The host's clock, in server ticks. It stands still where the engine needs no clock (`Translator.times`).
+    pub fn now(self) -> i64 {
+        return self.call.tick
+    }
+
     /// Says that entry `source` of `registry`, in protocol `from`, is shown on the other side as
     /// `shown` because the other side has no such entry: a fallback, such as a new block shown
     /// as the closest old one. Call it where the step picks a substitute, not for every ID it

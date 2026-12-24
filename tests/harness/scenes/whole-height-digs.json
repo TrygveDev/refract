@@ -20,7 +20,7 @@
     { "command": "effect give {player} minecraft:resistance infinite 4 true" },
     { "command": "gamemode creative {player}" },
     { "command": "tp {player} 121.5 62 121.5 0 0" },
-    { "record": "digs on the way down", "marks": "C>S play (teleport_confirm 0x00 5B|transaction .*=> nothing)" },
+    { "record": "digs on the way down", "marks": "(C>S play teleport_confirm 0x00 5B|S>C play window_items)" },
     { "press": "left" },
     { "wait": 22000 },
     { "release": "left" },

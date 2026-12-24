@@ -102,6 +102,8 @@ pub struct Call {
     pub hi_clientbound: State
     /// Whether the translator keeps diagnostics, so that `Ctx.substituted` records anything.
     pub diagnose: bool = false
+    /// The host's clock in server ticks (`Ctx.now`).
+    pub tick: i64 = 0
 }
 
 /// A registry entry a handler showed as another (`Ctx.substituted`).
