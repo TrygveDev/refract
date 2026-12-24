@@ -54,6 +54,8 @@ const LOADED: i32 = 0
 const DECLINED: i32 = 1
 const FAILED: i32 = 2
 const ACCEPTED: i32 = 3
+const DOWNLOADED: i32 = 4
+const DISCARDED: i32 = 7
 
 struct Rig {
     t: Translator
@@ -1326,6 +1328,77 @@ fn a_client_gets_a_copy_of_a_pack_it_cant_read() ! Error {
             _ = rig.server("custom_payload", left_of(some(Hidden {}), PLUGINS))
             assert(not rig.t.holding() and try has_look(mut rig, looks_for(client).items[0]))
         }
+    }
+}
+
+// The packs in the last output with their addresses, and what else is in the offer of the last one.
+fn offers_in(rig: Rig) -> (List<(Uuid, String)>, List<u8>) ! Error {
+    var (found, rest) = (List<(Uuid, String)>(), List<u8>())
+    for (i, name) in rig.names().enumerate() {
+        if name != "add_resource_pack" { continue }
+        var r = Reader.new(rig.out.body(rig.out.to_client[i]))
+        found.push((try r.uuid(), try r.string(MAX_STRING)))
+        _ = try r.string(40)
+        rest = r.rest()
+    }
+    return (found, rest)
+}
+
+// Who comes while the packs are made has the server's own by then. Refract's has to lie beneath it all the same.
+@test
+fn a_pack_that_is_made_meanwhile_goes_beneath_the_servers_own() ! Error {
+    let its = Uuid { most: 1, least: 2 }
+    for client in holding_several() {
+        let looks = looks_for(client)
+        let (one, two) = (looks.items[0], looks.items[1])
+        for (let_in, answered) in [(false, true), (false, false), (true, true)] {
+            var rig = Rig.new(client, ON, url: COMING)
+            rig.t.set_state(State.Configuration)
+            assert(rig.setup("add_resource_pack", theirs(its)) == ["add_resource_pack"])
+            rig.t.set_state(State.Play)
+            // A server that waits for the answer has it before `login`.
+            if answered { assert(answers_about(mut rig, its, ACCEPTED) == 1usize and answers_about(mut rig, its, LOADED) == 1usize) }
+            rig.login()
+            assert(rig.t.holding())
+            // The plugin begins to look into it right away.
+            _ = rig.server("chunk_batch_start", Writer.new())
+            assert(rig.out.awaits and rig.out.packs == [String(THEIRS)])
+            if let_in {
+                _ = rig.ready("")
+                assert(not rig.t.holding() and not try has_look(mut rig, two))
+            }
+            _ = rig.server("custom_payload", left_of(some(Hidden { items: [one.id], runs: [] })))
+            assert(rig.t.holding() == not let_in and rig.out.packs.is_empty())
+            // Both at once, so the game loads them together. The server's comes with all it said the first time.
+            assert(rig.ready(URL) == ["add_resource_pack", "add_resource_pack"], "{client}: {rig.names()}")
+            let (sent, rest) = try offers_in(rig)
+            assert(sent == [(PACK, String(URL)), (its, String(THEIRS))] and rest == [1, 0], "{client}: {rest}")
+            // The game lets go of the first one. The server knew all along that its pack is there.
+            assert(answers_about(mut rig, its, DISCARDED) == 0usize)
+            let news = if answered { 0usize } else { 1 }
+            for action in [ACCEPTED, DOWNLOADED, LOADED] { assert(answers_about(mut rig, its, action) == news, "{client}") }
+            assert(rig.answer(ACCEPTED).is_empty() and not rig.out.resend and rig.t.holding() == not let_in)
+            _ = rig.answer(LOADED)
+            assert(not rig.t.holding() and rig.out.resend == let_in, "{client}")
+            assert(not try has_look(mut rig, one) and try has_look(mut rig, two), "{client}")
+            // The server has another one in its place, and hears about that.
+            assert(rig.server("add_resource_pack", theirs(its, "http://more/c.zip")) == ["add_resource_pack"])
+            for action in [DISCARDED, ACCEPTED, LOADED] { assert(answers_about(mut rig, its, action) == 1usize, "{client}") }
+            _ = rig.server("custom_payload", left_of(some(Hidden { items: [two.id], runs: [] }), "http://more/c.zip"))
+            assert(rig.out.resend and try has_look(mut rig, one) and not try has_look(mut rig, two), "{client}")
+        }
+        // A game that loses the server's when it comes again shows all of Refract's, and the server hears of it.
+        var rig = Rig.new(client, ON, url: COMING)
+        rig.t.set_state(State.Play)
+        rig.login()
+        // This one is a plugin's, which comes in the world.
+        _ = rig.server("add_resource_pack", theirs(its))
+        assert(rig.t.holding() and answers_about(mut rig, its, LOADED) == 1usize)
+        _ = rig.server("chunk_batch_start", Writer.new())
+        assert(rig.ready(URL).len() == 2usize)
+        _ = rig.server("custom_payload", left_of(some(Hidden { items: [one.id], runs: [] })))
+        assert(rig.answer(LOADED).is_empty() and not rig.t.holding() and not try has_look(mut rig, one))
+        assert(answers_about(mut rig, its, FAILED) == 1usize and rig.out.resend and try has_look(mut rig, one), "{client}")
     }
 }
 
