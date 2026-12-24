@@ -4,6 +4,8 @@ import { hit, listen as hear, summon, swing } from '../entities.js'
 import { clientStack } from '../items.js'
 import { listen, watcher } from '../player.js'
 import { HELD, itemName, use } from '../../item-kinds.js'
+import { load } from '../../../../../tools/registries/lists.mjs'
+import { played } from './sounds.js'
 
 // Where a living thing's hands are in its metadata from 1.9 on. Before that, bit 4 of the first entry
 // says that a player uses something.
@@ -286,7 +288,19 @@ export default {
       // The server brushes what the player looks at: the middle of the top, two blocks to the east.
       await server.order(`tp ${ctx.username} ${HOME.x + 0.5} ${HOME.y} ${HOME.z + 0.5} -90 17.2`)
       await ctx.idle(300)
+      // A game up to 1.19.3 is told of each of its strokes, and tells the server of each swing it shows. A newer one knows them itself.
+      const strokes = { heard: 0, seen: 0 }
+      const list = load('sound').get(protocol)?.list ?? []
+      const silent = listen(client, (name, p) => {
+        if (/sand/.test(played(list, name, p, protocol) ?? '')) strokes.heard++
+        if (name === 'animation' && p.entityId === client.selfId() && p.animation === 0) { strokes.seen++; swing(client) }
+      })
       await hold(ctx, 6500, { press: () => client.use(sand, 1) })
+      silent()
+      seen.strokes = `${strokes.seen} seen, ${strokes.heard} heard`
+      // One every half second, or two of them as one where nothing else comes from the server.
+      const told = protocol < 762 ? n => n >= 5 && n <= 14 : n => n === 0
+      if (!told(strokes.seen) || !told(strokes.heard)) ctx.problem(`brush: of the strokes in 6.5 s the player is told of ${seen.strokes}`)
       seen.brush = await server.hasBlock(sand, 'sand')
       if (!seen.brush) ctx.problem('brush: the sand still hides what is in it after 6.5 s')
       await server.order(`clear ${ctx.username}`)

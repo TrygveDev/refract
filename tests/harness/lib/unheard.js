@@ -46,6 +46,8 @@ const PLAYED = {
 }
 /** What `steady.calx` calls what by its number. */
 const STEADY = { CROSSBOW: ['item', 'crossbow'] }
+/** What `brushing.calx` calls what by its number. */
+const BRUSHING = { BRUSH: ['item', 'brush'], STROKE: ['sound', 'item.brush.brushing.generic'] }
 const ARROWS = ['arrow', 'spectral_arrow', 'tipped_arrow']
 
 /** The numbers in `steady.calx` that the newest game has something else for: a list of texts. */
@@ -54,6 +56,9 @@ export function shot (text = fs.readFileSync(path.join(repoRoot(), 'engine', 'st
   const named = /ARROWS: \[i32; 3\] = \[([^\]]*)\]/.exec(text)[1].match(/\d+/g).map(n => items[Number(n)])
   return [...numbers(text, STEADY), ...named.join() === ARROWS.join() ? [] : [`ARROWS are ${named.join(', ')}`]]
 }
+
+/** The numbers in `brushing.calx` that the newest game has something else for: a list of texts. */
+export const brushed = () => numbers(fs.readFileSync(path.join(repoRoot(), 'engine', 'brushing.calx'), 'utf8'), BRUSHING)
 
 /** The number in `riptide.calx` that the newest game has something else for, and the levels whose sounds aren't right behind it: a list of texts. */
 export function thrown (text = fs.readFileSync(path.join(repoRoot(), 'engine', 'riptide.calx'), 'utf8')) {
@@ -112,7 +117,7 @@ export function pouredOut (text = fs.readFileSync(path.join(repoRoot(), 'engine'
 
 /** What is wrong for every client: a list of texts. */
 export const unheardFaults = async (xlate, protocols = PROTOCOLS.slice(0, -1)) =>
-  [...numbers(), ...shared(), ...shot(), ...thrown(), ...turned(), ...pouredOut(), ...[...(await eachClient(import.meta.url, 'clientUnheard', xlate, protocols)).values()].flat()]
+  [...numbers(), ...shared(), ...shot(), ...thrown(), ...turned(), ...pouredOut(), ...brushed(), ...[...(await eachClient(import.meta.url, 'clientUnheard', xlate, protocols)).values()].flat()]
 
 export async function clientUnheard (xlate, protocol) {
   const ids = packetTable(loadVersion(NEWEST), 'play', 'toClient').byName

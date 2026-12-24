@@ -129,6 +129,9 @@ impl Doings {
     /// Whether the server still has something to say of a use.
     pub fn waits(self) -> bool { return not self.uses.is_empty() }
 
+    /// The client is told that its arm swings, and will tell the server of it.
+    pub fn swings(mut self) { self.echoes += 1 }
+
     pub fn clear(mut self) {
         self.uses.clear()
         self.fresh = false
@@ -266,7 +269,7 @@ impl OwnHands {
                 var swing = Writer.new()
                 for n in [d.player, hand, WHACK, SWING_TICKS] { swing.varint(n) }
                 out.push(Sent { id: self.swing, body: swing.into_bytes() })
-                d.echoes += 1
+                d.swings()
             }
             _ = d.uses.remove(i)
             return

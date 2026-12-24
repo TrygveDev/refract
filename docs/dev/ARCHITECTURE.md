@@ -95,6 +95,7 @@ engine/                 Calx package `refract`. The translation engine. No I/O, 
   whole.calx            What an older game can't keep of a stack, given back when a creative player hands it back.
   dig_speed.calx        The server's digging speed for blocks a client only has a stand-in for.
   spyglass.calx         The narrow view through a spyglass, for a client that has none.
+  brushing.calx         The arm and the sound of the player's own brush at work, for a client that has none.
   riptide.calx          The push of a trident with Riptide, for a client that has no tridents.
   world_events.calx     The sound, the smoke and the sparks of what happens in the world and an older game has no word for, and what a block sounds like that breaks (gen/breaks.calx).
   explosions.calx       The sound, the cloud and the smoke of an explosion, for a game that shows them all alike.
@@ -400,6 +401,10 @@ Up to 1.16.5 a spyglass is a compass that does nothing, though the server knows 
 player is: the attribute `movement_speed` over the walking speed in `player_abilities`, which they use for nothing else. So when the server says that the
 player uses the spyglass in their hand, `engine/spyglass.calx` sends a walking speed below zero, and the view gets as narrow as it can, a tenth, which is
 just what a spyglass does in the newer games. When it is let go the client gets the server's own again.
+
+A brush is much the same up to 1.19.3: the server knows that the player brushes and tells the others what they hear, and leaves the player's own strokes to a game that knows
+of none. So `engine/brushing.calx` tells the client of each when the server makes it, five ticks after the beginning and then every ten, by a swing of the arm
+and the sound. Refract has no clock that wakes it. It goes by the first packet either way that comes at that time or later.
 
 Up to 1.13.2 the game goes on using only the very stack it began with, and takes each slot the server sends for another one: it stops without a word, and begins anew while the button
 is down. The server changes a stack in use and goes on: a crossbow is loaded with the button down, a bundle gets emptier. So the two counted from different moments. From 1.9 to 1.13.2
