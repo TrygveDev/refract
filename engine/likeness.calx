@@ -35,6 +35,8 @@ import wire.{MAX_STRING, Reader, Uuid, WireError, Writer, angle_to_degrees, degr
 /// The first client with displays (1.19.4), and the first that moves and turns one over some ticks (1.20.2).
 pub const DISPLAYS: i32 = 762
 const TURNS: i32 = 764
+/// The first that says something every tick (1.21.2). An older one is silent for up to a second while its player stands still.
+const TICKS_ALOUD: i32 = 768
 
 /// The IDs of the displays, which no server gives out. `steps.s776_777` has the next ones.
 const FIRST_ID: i32 = -1342177280
@@ -222,6 +224,9 @@ pub struct Likeness {
     anew: bool = false
     /// Whether the client has said that it takes no pack.
     refused: bool = false
+    /// Whether a mob is at something that goes on by itself, and when the host was last asked to come back for that (`Likenesses.wakes`).
+    pub restless: bool = false
+    woken: i64 = 0
 }
 
 /// A display of a mob: its ID, its shape and which of that one's bones it is, its model, and whether it shines.
@@ -427,6 +432,7 @@ impl Likenesses {
     // What packet `id`, which `r` has read the mob's number of, does to mob `b`.
     fn change(self, m: mut Likeness, mob: i32, b: mut Body, id: i32, r: mut Reader, behind: mut List<Drawn>) -> List<u8>? ! WireError {
         let now = m.now
+        if b.first != 0 { m.restless = true }
         if id == self.metadata { return self.learns(mut m, mob, mut b, mut r, mut behind) }
         if id == self.hurt {
             b.red = now + HURTS
@@ -579,6 +585,7 @@ impl Likenesses {
         let anew = m.anew
         m.anew = false
         if anew or now - m.chosen >= LOOKS_AROUND { m.choose() }
+        m.restless = false
         for id in m.ids() {
             var b = m.mobs.remove(id) else continue
             if anew {
@@ -594,10 +601,18 @@ impl Likenesses {
                 }
                 for _ in 0..ticks { walk(mut b, now) }
                 self.turn(m, mut b, mut out)
+                if goes_on(b) { m.restless = true }
             }
             m.mobs.insert(id, b)
         }
         return out
+    }
+
+    /// Whether the host has to come back in some ticks, because a mob goes on by itself and the client may say nothing until then.
+    pub fn wakes(self, m: mut Likeness) -> bool {
+        if self.client >= TICKS_ALOUD or not m.restless or m.now - m.woken < PACE { return false }
+        m.woken = m.now
+        return true
     }
 
     // Shows a mob as it is, or as its stand-in, if it is the other now.
@@ -929,6 +944,11 @@ fn way(by: f64) -> f64 {
 
 // `body`, or as near to it as it may be with the head at `head`.
 fn near(body: f64, head: f64, most: f64) -> f64 { return head - way(head - body).max(-most).min(most) }
+
+// Whether it is still at something no packet tells of: its legs come to rest, its body follows its head, or it is red.
+fn goes_on(b: Body) -> bool {
+    return b.speed > 0.0 or b.said.swing != 0 or b.red != 0 or way(b.head - b.body).abs() > 1.0
+}
 
 // One tick of `WalkAnimationState`.
 fn walk(b: mut Body, now: i64) {
