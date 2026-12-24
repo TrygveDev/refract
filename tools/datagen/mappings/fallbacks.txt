@@ -659,7 +659,7 @@ fallback entity_type illusion_illager | illusioner -> illusioner | illusion_illa
 fallback entity_type mannequin -> armor_stand -- a posable player-shaped figure
 fallback entity_type nautilus | zombie_nautilus -> squid
 fallback entity_type evocation_illager -> Witch | witch
-fallback entity_type vindication_illager -> Zombie -- one from a village, which holds its weapon: engine/steps/s316_335/entities.calx
+fallback entity_type vindication_illager -> Zombie | zombie -- one from a village, which holds its weapon: engine/steps/s316_335/entities.calx
 fallback entity_type Mob | Monster -> Pig | pig -- abstract IDs 48 and 49 before 1.11; never spawned
 # From 1.11 on minecraft-data lists every entity type, objects too; before, only mobs. The mob
 # spawn packet never carries these, so they only need some valid ID.
