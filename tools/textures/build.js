@@ -144,11 +144,13 @@ export function table (packs, sizes) {
   return head.u32(head.length + 4 + out.length).raw(out.done()).raw(names.done()).done()
 }
 
-// Which mobs a pack shows: those its game lacks, and those it has only the usual kind of, which have no look for that (`LOOKS` in mobs.js).
+// Which mobs a pack shows: those its game lacks, those of which it has only the young, and those it has only the usual kind of, which have no look for that (`LOOKS` in mobs.js).
 function shownBy (mobs) {
-  const lacked = new Set(mobs.filter(m => m.kind === 0).map(m => m.type))
-  const kinds = new Set(mobs.map(m => m.type).filter(type => !lacked.has(type)))
-  return { ...(lacked.size && { mobs: [...lacked] }), ...(kinds.size && { kinds: [...kinds] }) }
+  const types = of => new Set(mobs.filter(of).map(m => m.type))
+  const lacked = types(m => m.kind === 0 && !m.baby)
+  const young = types(m => m.kind === 0 && !lacked.has(m.type))
+  const kinds = types(m => !lacked.has(m.type) && !young.has(m.type))
+  return { ...(lacked.size && { mobs: [...lacked] }), ...(young.size && { young: [...young] }), ...(kinds.size && { kinds: [...kinds] }) }
 }
 
 const LIKE = [undefined, 'skeleton', 'zombie', 'cube', 'mount']
