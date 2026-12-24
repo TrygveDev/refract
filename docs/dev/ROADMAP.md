@@ -24,7 +24,7 @@ Take an entry out in the pull request that fixes it, and add what you find. What
   [armor stands that hold up a picture for each side](LEGACY_TEXTURES.md#whole-blocks-on-18). None of those states is left that anything newer could use ([why](LEGACY_TEXTURES.md#18-to-1122)), and
   the stands carry whole blocks only: no stairs, slabs, plants or doors. *Measured.* Which blocks, and why not the others, is in [BLOCK_LOOKS](../BLOCK_LOOKS.md).
 - **From 1.9 on [displays](LEGACY_TEXTURES.md#displays-over-a-stand-in) show the blocks no state is left for**, up to 1.19.3 armor stands. With them 1.9.4 shows 856 of 933 newer blocks as
-  themselves, 1.12.2 787 of 863, 1.13.2 649 of 713, 1.14.4 572 of 635, 1.16.5 499 of 548, 1.18.2 382 of 413 and 1.21.1 227 of 251. They are there for the nearest blocks up to 32 blocks away,
+  themselves, 1.12.2 787 of 863, 1.13.2 649 of 713, 1.14.4 573 of 635, 1.16.5 501 of 548, 1.18.2 385 of 413 and 1.21.1 229 of 251. They are there for the nearest blocks up to 32 blocks away,
   1,024 at most and 512 stands. Farther off, or in a city of newer stairs, a player sees the stand-ins. *Seen* in Mojang's own game. What still goes
   as something else up to 1.19.3 is hanging signs, the lit candles of 1.16.5 and older, pointed dripstone up to 1.16.5, chains up to 1.16.1 (the iron one up to 1.15.2), the vines of the Nether up to 1.15.2 and grindstones up to 1.13.2. For the others that are smaller than their stand-in
   the client [gets something else under them](LEGACY_TEXTURES.md#something-else-under-a-coat). What keeps these from it: a lit candle needs something that can be aimed at and gives light, or the room is dark once the display is there, a chain and a grindstone something as thin and as hard to walk into,
