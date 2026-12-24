@@ -14,7 +14,8 @@
 /// 4. The list of the zip's files is the last, a part at a time. Then the pack is served.
 ///
 /// A finished pack stays in the folder, and `KNOWN` has its SHA-1, so the next start only has to serve it. Another Refract, with other sounds
-/// or other textures, makes another, and what is left of the old ones is deleted.
+/// or other textures, makes another as the server starts, for each version that had one: players who hear newer sounds go on hearing them
+/// when Refract is updated. What is left of the old ones is deleted then.
 ///
 /// On a server with a resource pack of its own a client up to 1.20.2 has that one and Refract's in one (`textures.joining`), so there the sounds go into another one
 /// of those. It is made once the one without them is served, of the same pieces, which stay in the folder of that one: the files of the server's own
@@ -60,6 +61,7 @@ const ABOUT: str = "pack.mcmeta"
 /// The numbers that go with what is asked for: this, 4 bits for the step the answer is for, 6 for the job and 14 for which one of several.
 pub const STEP: u32 = 0x5B000000
 const FINISHED: u32 = 1
+// As the server starts, as it is known which pack of its own the server has, and once a pack is made: what is in the folder by then.
 const NAMES: u32 = 2
 const OLD: u32 = 3
 // For which batch of the recipe's.
@@ -318,11 +320,18 @@ fn is_with(name: String) -> bool {
     return name.split("-").len() == 3usize and packs().any(|p| name.starts_with("{file_for(p)[..file_for(p).len() - 4]}-"))
 }
 
-/// As the server starts: puts up the packs from last time, and deletes what is left of older ones.
+// The clients that the pack in the file `name` is for, whichever Refract made it. None if it isn't one of nothing but Refract's.
+fn is_for(name: String) -> Pack? {
+    let parts = name.split("-")
+    if not name.ends_with(".zip") or parts.len() != 2usize { return none }
+    let protocol = i32.parse(parts[0]) else return none
+    return pack_for(protocol)
+}
+
+/// As the server starts: puts up the packs from last time, has those made that are left of an older Refract, and deletes what they were.
 pub fn start<H: Host>(h: mut H) {
     // If it can't be asked, the packs are made again when somebody comes.
     if let err(_) = h.ask(Ask.Read(String(KNOWN)), number_of(FINISHED, 0, 0)) { return }
-    if let err(_) = h.ask(Ask.List(String(FOLDER)), number_of(NAMES, 0, 0)) { return }
 }
 
 /// Has the pack for clients of `protocol` made, unless there is one or making it has just failed. `tick` is the server's.
@@ -332,6 +341,12 @@ pub fn want<H: Host>(h: mut H, protocol: i32, tick: i64) {
     let first = pack.protocols[0]
     var now = recalled(h)
     if let at = now.jobs.position(|j| j.protocol == first and j.onto == none) {
+        if now.jobs[at].stage == Stage.Waiting {
+            // It goes before those that are made without anybody there. Nothing is under way for one that waits, so its place can change.
+            now.jobs.swap(at, now.jobs.position(|j| j.stage == Stage.Waiting)!)
+            h.remember(now.write())
+            return
+        }
         if not again_for(now.jobs[at], tick) { return }
         now.jobs[at].stage = Stage.Waiting
     } else {
@@ -474,11 +489,19 @@ pub fn took<H: Host>(h: mut H, number: u32, answer: own Answer, tick: i64) -> bo
     }
     var now = recalled(h)
     if step == NAMES {
-        if answer.ok { tidy(mut h, now, String.from_utf8(answer.data.copy()) ?? String(), at == 1) }
+        if not answer.ok { return true }
+        let there = String.from_utf8(answer.data.copy()) ?? String()
+        if at == 0 and left(mut now, there) {
+            if now.at() == none { next(mut h, mut now) }
+            h.remember(now.write())
+        }
+        tidy(mut h, now, there, at == 1)
         return true
     }
     if step == FINISHED {
         if answer.ok { finished(mut now, String.from_utf8(answer.data.copy()) ?? String()) }
+        // What isn't among those is left of something else.
+        if let err(_) = h.ask(Ask.List(String(FOLDER)), number_of(NAMES, 0, 0)) { now.why = String() }
         if now.at() == none { next(mut h, mut now) }
         h.remember(now.write())
         return true
@@ -514,10 +537,10 @@ fn go_on<H: Host>(h: mut H, now: mut Now, step: u32, at: usize, which: usize, an
                     h.say("Newer sounds are ready for players on {now.jobs.filter(|j| j.stage == Stage.Served).map(|j| games(j.protocol)).join(", ")}")
                 }
             } else {
-                // The next player who needs it has it made again.
+                // It isn't what it was, so it is made again.
                 if answer.ok { h.withdraw(job.name()) }
-                if let err(_) = h.ask(Ask.Delete(job.path()), number_of(GONE, 0, 0)) { now.why = String() }
-                _ = now.jobs.remove(at)
+                now.jobs[at].stage = Stage.Waiting
+                now.jobs[at].sha1 = String()
             }
             next(mut h, mut now)
         },
@@ -649,6 +672,8 @@ fn go_on<H: Host>(h: mut H, now: mut Now, step: u32, at: usize, which: usize, an
             try h.ask(Ask.Write(String(KNOWN), known.join("").to_bytes()), number_of(GONE, 0, 0))
             let what = if job.onto == none { "everything in that pack" } else { "the server's own resource pack and the newer textures" }
             h.say("Players on {games(job.protocol)} who join from now on hear newer sounds as they are: {now.placed.len() - 1} recordings from Mojang, {answer.size / 1000} KB with {what}")
+            // The one of an older Refract isn't needed any more.
+            try h.ask(Ask.List(String(FOLDER)), number_of(NAMES, 2, 0))
             next(mut h, mut now)
         },
         _ => {},
@@ -828,11 +853,30 @@ fn finished(now: mut Now, known: String) {
     }
 }
 
+// Has the packs made that somebody has come for before and that aren't finished: those of an older Refract, and one the server was stopped over. False if there are none.
+fn left(now: mut Now, there: String) -> bool {
+    let names = there.split("\n")
+    // On a server with a pack of its own, a game that holds one has the sounds in that, and `want_with` has it made.
+    let own_too = names.any(|n| n.ends_with(".zip") and n.split("-").len() == 3usize)
+    let before = now.jobs.len()
+    for name in names {
+        let pack = is_for(name) else continue
+        let first = pack.protocols[0]
+        if newer_for(first) == none or (own_too and holds_one(first)) or now.jobs.any(|j| j.protocol == first and j.onto == none) { continue }
+        now.jobs.push(Job { protocol: first, file: file_for(pack) })
+    }
+    return now.jobs.len() > before
+}
+
 // Deletes the packs in the folder that this Refract wouldn't make. Once it is `known` which pack of its own the server has, those with another one in them go too.
 fn tidy<H: Host>(h: mut H, now: Now, there: String, known: bool) {
     let ours = packs().map(|p| file_for(p))
     for name in there.split("\n") {
         if not name.ends_with(".zip") or ours.contains(name) { continue }
+        // An old one stays until there is another, so that the next start knows of it if the server is stopped before that.
+        if let pack = is_for(name) {
+            if now.jobs.any(|j| j.protocol == pack.protocols[0] and j.onto == none and j.sha1.is_empty()) { continue }
+        }
         if is_with(name) and (not known or now.jobs.any(|j| name.ends_with("-{j.theirs().list}.zip"))) { continue }
         if let err(_) = h.ask(Ask.Delete("{FOLDER}/{name}"), number_of(GONE, 0, 0)) { return }
     }
@@ -1191,10 +1235,76 @@ fn a_pack_that_was_cut_short_is_made_again() {
     h.serves = Map<String, String>()
     h.starts()
     h.runs()
-    assert(h.serves.is_empty())
-    h.comes(776)
-    h.runs()
     assert(h.has(776))
+}
+
+// The files of the packs in the folder, without the one that says what they were.
+impl Pretend {
+    fn there(self) -> List<String> {
+        var out = List<String>()
+        for (path, _) in self.files {
+            if path.starts_with(FOLDER) and path.ends_with(".zip") { out.push(path[FOLDER.len() + 1..]) }
+        }
+        out.sort()
+        return out
+    }
+
+    // The server starts anew, and nothing is up yet.
+    fn starts_anew(mut self) {
+        self.kept = []
+        self.serves = Map<String, String>()
+        self.starts()
+    }
+}
+
+@test
+fn an_update_makes_the_packs_players_had() {
+    var h = pretend()
+    for name in ["764-0011223344556677.zip", "775-0011223344556677.zip", "776-0011223344556677.zip", "notes.zip"] { h.files.insert("{FOLDER}/{name}", [1]) }
+    let current: List<String> = [file_for(pack_for(764)!), file_for(pack_for(775)!), file_for(pack_for(776)!)]
+    h.starts()
+    // Who comes in the meantime has theirs made next, and an old one stays until there is a new one.
+    var tick = 0usize
+    while h.serves.is_empty() {
+        assert(h.ticks(tick))
+        tick += 1
+        if tick == 5 { h.comes(776) }
+    }
+    assert(h.has(764))
+    // And some ticks more, so that the last one is begun.
+    var more = 0
+    while more < 5 {
+        assert(h.ticks(tick))
+        tick += 1
+        if h.serves.len() == 2usize { more += 1 }
+    }
+    assert(h.has(776) and h.there().contains("775-0011223344556677.zip"), "{h.there()}")
+    // The server is stopped over the last one. The next start goes on with that and only serves the others.
+    let fetches = h.fetches
+    h.asked = []
+    h.starts_anew()
+    h.runs()
+    assert(h.has(764) and h.has(775) and h.has(776) and h.there() == current, "{h.there()}")
+    assert(h.fetches == fetches + recordings_for(775).len(), "{h.fetches} and {fetches}")
+    // Once all are there, a start makes nothing.
+    let all = h.fetches
+    h.starts_anew()
+    h.runs()
+    assert(h.serves.len() == 3usize and h.fetches == all)
+}
+
+@test
+fn an_update_leaves_what_nobody_would_get() {
+    let (fresh, there) = with_own()
+    var h = fresh.copy()
+    for name in ["764-0011223344556677.zip", "775-0011223344556677.zip", "764-0011223344556677-00112233445566778899.zip"] { h.files.insert("{FOLDER}/{name}", [1]) }
+    h.starts()
+    h.runs()
+    // On 1.20.2 a player has the server's own with the sounds in it.
+    assert(h.has(775) and h.serves.len() == 1usize and h.there().join(" ") == file_for(pack_for(775)!), "{h.there()}")
+    h.hears_of(there)
+    h.runs()
+    assert(h.has_all(there) and h.serves.len() == 2usize)
 }
 
 @test

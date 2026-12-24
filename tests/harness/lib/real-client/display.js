@@ -40,7 +40,9 @@ export async function startDisplay ({ width, height, dir, number = 99 }) {
   if (process.platform !== 'linux') throw new Error('the real client runs on Linux in CI only, on a display of its own')
   fs.mkdirSync(dir, { recursive: true })
   const env = { DISPLAY: `:${number}` }
-  const screen = startProcess('Xvfb', [`:${number}`, '-screen', '0', `${width}x${height}x24`, '-nolisten', 'tcp', '+extension', 'GLX', '+extension', 'RANDR', '-fbdir', dir],
+  // In memory all the same. `film` below and film.js read it.
+  const memory = fs.mkdtempSync('/dev/shm/screen-')
+  const screen = startProcess('Xvfb', [`:${number}`, '-screen', '0', `${width}x${height}x24`, '-fbdir', memory, '-nolisten', 'tcp', '+extension', 'GLX', '+extension', 'RANDR'],
     { logFile: path.join(dir, 'xvfb.log'), label: 'Xvfb' })
   const config = path.join(dir, 'openbox.xml')
   fs.writeFileSync(config, OPENBOX)
@@ -62,6 +64,8 @@ export async function startDisplay ({ width, height, dir, number = 99 }) {
     env,
     width,
     height,
+    /** The file the screen is in, as an XWD. */
+    framebuffer: path.join(memory, 'Xvfb_screen0'),
     tool,
     /** The whole screen, as a PNG. */
     shot: (file) => { fs.mkdirSync(path.dirname(file), { recursive: true }); tool('import', ['-window', 'root', file]) },
@@ -79,7 +83,7 @@ export async function startDisplay ({ width, height, dir, number = 99 }) {
      * looking at it takes a millisecond, where a program that takes a picture needs longer than the game does to draw the next ones.
      */
     async film ({ x, y, w, h }, during, most = 200) {
-      const file = fs.openSync(path.join(dir, 'Xvfb_screen0'), 'r')
+      const file = fs.openSync(path.join(memory, 'Xvfb_screen0'), 'r')
       const bytes = Buffer.alloc(fs.fstatSync(file).size)
       const began = Date.now()
       const out = []
@@ -115,6 +119,7 @@ export async function startDisplay ({ width, height, dir, number = 99 }) {
     async stop () {
       await manager.stop(3000)
       await screen.stop(3000)
+      fs.rmSync(memory, { recursive: true, force: true })
     }
   }
 }

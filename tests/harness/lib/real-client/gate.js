@@ -1,6 +1,6 @@
 // The door the client knocks on. It passes every byte on as it came, and does two things a direct
 // connection cannot: it lets the client in only once `open` resolves, and it can make each way
-// some milliseconds late, like a player who is not in the same building.
+// some milliseconds late, like a player who is not in the same building, and the way to the client slow.
 //
 // The first matters from 1.14 to 1.19.4. Told to join at start, those clients connect while their
 // textures and models are still loading. On a slow machine the world arrives first and the client
@@ -21,7 +21,43 @@ function carry (from, to, ms) {
   from.on('end', () => setTimeout(() => to.end(), ms))
 }
 
-export async function startGate ({ port, to, latencyMs = 0, open = async () => {}, losePacks = false, packs = [] }) {
+/** How much a slow line takes before the sender has to wait, in bytes. */
+const LINE = 65536
+
+/** The same over a line that carries `mbit` million bits a second: what comes behind a large packet waits for it. Gives how much is on its way. */
+function trickle (from, to, ms, mbit) {
+  let [free, waiting] = [0, 0]
+  // Timers of different lengths may ring in another order than they should.
+  const line = []
+  const send = (part) => {
+    free = Math.max(free, performance.now()) + part.length * 8 / (mbit * 1000)
+    line.push(part)
+    setTimeout(() => {
+      const next = line.shift()
+      waiting -= next.length
+      if (waiting <= LINE) from.resume()
+      if (to.destroyed) return
+      if (next.length) to.write(next)
+      else to.end()
+    }, free - performance.now() + ms)
+  }
+  from.on('data', (all) => {
+    waiting += all.length
+    if (waiting > LINE) from.pause()
+    for (let at = 0; at < all.length; at += 1460) send(all.subarray(at, at + 1460))
+  })
+  from.on('end', () => send(Buffer.alloc(0)))
+  return () => line.length
+}
+
+/** `100` or `100/10`: how many milliseconds late each way is, and how many Mbit/s the way to the client takes. */
+export function lineOf (text) {
+  const m = /^(\d+)(?:\/(\d+))?$/.exec(String(text).trim())
+  if (!m) throw new Error(`--latency is milliseconds, or milliseconds/Mbit a second, not ${text}`)
+  return { latencyMs: Number(m[1]), mbit: Number(m[2] ?? 0) }
+}
+
+export async function startGate ({ port, to, latencyMs = 0, mbit = 0, open = async () => {}, losePacks = false, packs = [] }) {
   const sockets = new Set()
   let opened
   const gate = net.createServer(async (client) => {
@@ -52,13 +88,14 @@ export async function startGate ({ port, to, latencyMs = 0, open = async () => {
     server.setNoDelay(true)
     server.on('error', () => client.destroy())
     client.on('close', () => server.destroy())
-    server.on('close', () => setTimeout(() => client.destroy(), latencyMs))
     client.once('data', (first) => {
       const asked = PACK.exec(first.toString('latin1'))
       if (asked) packs.push(asked[1])
     })
     carry(client, server, latencyMs)
-    carry(server, client, latencyMs)
+    const left = mbit ? trickle(server, client, latencyMs, mbit) : carry(server, client, latencyMs)
+    const over = () => left?.() ? setTimeout(over, 20) : client.destroy()
+    server.on('close', () => setTimeout(over, latencyMs))
     client.resume()
   })
   await new Promise((resolve, reject) => { gate.once('error', reject); gate.listen(port, '127.0.0.1', resolve) })

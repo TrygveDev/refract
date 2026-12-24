@@ -140,7 +140,7 @@ With the pack, players on 1.19.4 and newer see some mobs their game lacks as the
 ### Newer sounds
 
 On 1.8 to 26.3 the pack has newer sounds too, with Minecraft's own recordings: deepslate, copper and tuff no longer sound like stone, and a warden or a sniffer sounds like
-one. When the first player of a version comes, the server fetches from Mojang what that version lacks and makes a pack with it, in a few seconds. **Players hear them from the next
+one. When the first player of a version comes, the server fetches from Mojang what that version lacks and makes a pack with it, in half a minute or less. **Players hear them from the next
 time they join**: nobody is asked about a pack twice in one visit, or waits for this one.
 
 A player downloads the sounds once, together with the textures (up to 4 MB), and the game keeps them:
@@ -158,7 +158,7 @@ A player downloads the sounds once, together with the textures (up to 4 MB), and
 With 10 Mbit/s, 13 MB takes ten seconds. Every newer sound is in there but one kind: new music discs play an old one, since they alone would be up to 19 MB more.
 
 The server hands them out itself, and fetches as much from Mojang once for each version that comes by. They stay in `plugins/refract/files/textures/sounds`, a file of
-0.6 to 17 MB for each version that has been there, some 240 MB if it was every one. While it runs, Calcite keeps a copy of each beside them. An update of Refract that changes them makes them again.
+0.6 to 17 MB for each version that has been there, some 240 MB if it was every one. While it runs, Calcite keeps a copy of each beside them. When an update of Refract changes them, the server makes those files again as it starts, and nobody has to come first.
 
 - **Your own steps, and the blocks you dig, break and place yourself,** still sound like the block an older game shows. A game plays these by itself. When somebody else walks, builds or breaks a block, you hear the real sound.
 - **On [1.8](#newer-textures-on-18)** they come with the pack a player turns on there. The file for those who put it in themselves has none.

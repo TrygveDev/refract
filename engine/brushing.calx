@@ -1,6 +1,6 @@
 /// Lets a player on 1.8 to 1.19.3 see and hear themselves work with a brush, which came with 1.19.4.
 ///
-/// Those games show it as shears, or in Refract's pack as itself, and know nothing of brushing. The server does, and tells everyone, the player
+/// Those games show it as a carrot on a stick, or in Refract's pack as itself, and know nothing of brushing. The server does, and tells everyone, the player
 /// too, that they use what is in that hand. Each stroke it leaves to the game of the player who brushes, which moves the arm and plays the
 /// sound, and it tells only the others of the sound (`BrushItem.onUseTick`, 26.4.1 jar). An old game stands still and is silent.
 ///
