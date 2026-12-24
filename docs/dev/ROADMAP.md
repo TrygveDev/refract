@@ -157,6 +157,7 @@ out. All *read in the client's files* unless it says otherwise.
   and 7 of 15 with 0.2.0, and 0 of 40 on 1.17 to 1.19 (runs 51341526375, 51346662973, 51346673118, 51346683130 and 51356695852, and with 0.2.0 51346668112, 51346677712 and 51346689418). In all of those two games shared a machine. With a machine
   to itself it was 0 of 14 (runs 51349908840, 51349914209, 51349919821, 51349924927 and 51358083296), so it has to do with how busy the machine is. In scenes that only click donkeys and llamas
   each of 168 llamas opened on those versions (runs 51345508584, 51345514356 and 51348206736). Whether that is Refract or the visit isn't known.
+  1.8.9 had a llama without a window in a tour too (run 51556568258). That it is the same fault is *suspected*.
 - **A hit that didn't hurt a llama** on 1.21.1, once, in the bots' `husbandry` with packs (run 51341940223). It passed when it was played again at once, and seven times of seven after that.
 
 ### Interface
@@ -185,10 +186,8 @@ out. All *read in the client's files* unless it says otherwise.
   before building a way around it. Start: `Live.run` in `engine/step.calx`.
 - **Newer clients on an older server** are not supported. Add routes as protocols appear beyond the server. The steps that lead up
   don't make a general implementation.
-- **Many players at once** are *measured* with bots, up to 50 of seven versions for some minutes ([what they cost](TESTING.md#what-older-players-cost)). Left: 100, an hour or
-  more, and joins of so many in the same second.
-- **What the evening's bots can't do on 1.8.9**: they never see the zombie they are to fight, and now and then a block they just placed isn't there or a chest never opens. *Seen*
-  in every evening. The [survival suite](TESTING.md#survival-gameplay) summons zombies, places blocks and opens chests on 1.8.9 too, so the tool is *suspected*. Nobody has looked.
+- **Many players at once** are *measured* with bots: up to 50 of seven versions for some minutes ([what they cost](TESTING.md#what-older-players-cost)), and 100 who
+  [join in the same second](TESTING.md#everybody-joins-in-the-same-second). Left: 100 who play a whole evening, and an hour or more.
 - **A chunk that takes more than 20 ms now and then**, *seen* 13 times in 86 evenings of bots on GitHub's machines, among 268 million calls. Calcite then
   ends that player's connection, and they come back. The eight whose report was kept were all chunks, of 27 to 37 KB, to players on 1.16.5, 1.20.1, 1.21.1 and 1.21.8,
   and took 25 to 53 ms on the processor. The work doesn't explain it: a chunk in flight takes at most 74,000 loop turns, and a million is 0.5 to 1.7 ms
