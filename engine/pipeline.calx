@@ -1389,6 +1389,7 @@ impl Translator {
         let routes = self.routes.copy()
         let follower = routes.value.steady else return Heard.Other
         if self.client_state(Bound.Serverbound) != State.Play { return Heard.Other }
+        follower.let_go(mut self.shown, id, body, self.hands)
         return follower.hear(mut self.shown, id, body)
     }
 

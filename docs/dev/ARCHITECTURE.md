@@ -403,7 +403,7 @@ just what a spyglass does in the newer games. When it is let go the client gets 
 Up to 1.13.2 the game goes on using only the very stack it began with, and takes each slot the server sends for another one: it stops without a word, and begins anew while the button
 is down. The server changes a stack in use and goes on: a crossbow is loaded with the button down, a bundle gets emptier. So the two counted from different moments. From 1.9 to 1.13.2
 the client hears behind such a slot that it uses nothing, and then that it does, which its game follows (`steps/s404_477/hands.calx`). 1.8 doesn't, so the slot waits until the button is let
-go (`steps/s047_107/in_use.calx`).
+go (`steps/s047_107/in_use.calx`). A crossbow is a bow there, which takes an arrow for its shot as it is let go. `engine/steady.calx` has what each slot shows, and sends that one again.
 
 The hearts over an animal that is fed are the game's too. The server only sends a number, and the game draws them if that kind of mob can have any. A squid
 has none, and up to 1.21.10 a nautilus is one. So `engine/moods.calx` follows the few mobs whose stand-in has none, and sends an ordinary

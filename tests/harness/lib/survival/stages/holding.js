@@ -19,6 +19,7 @@ const hands = protocol => protocol < 210 ? 5 : protocol < 477 ? 6 : protocol < 7
  *
  * Up to 1.13.2 the game only goes on with the very stack it began with (`EntityLivingBase.updateActiveHand`, 1.8.9 to 1.13.2). Any
  * stack the server puts in that slot is another one to it, so it stops without a word, and clicks anew while the button is down.
+ * What it shows as a bow takes an arrow when it is let go, three ticks after the click or later (`ItemBow.onPlayerStoppedUsing`).
  */
 export async function hold (ctx, ms, { press = () => ctx.client.useItem(), during } = {}) {
   const { client, protocol } = ctx
@@ -52,7 +53,11 @@ export async function hold (ctx, ms, { press = () => ctx.client.useItem(), durin
     deaf()
     const seen = await during?.()
     // The server may be a moment behind a quick click.
-    if (await ctx.until(() => using, 300)) client.letGo()
+    if (await ctx.until(() => using, 300)) {
+      client.letGo()
+      const arrows = protocol < 477 && item === 'bow' && ms >= 150 && client.bot.inventory.slots.slice(36, 45).find(s => s?.name.endsWith('arrow'))
+      if (arrows) arrows.count--
+    }
     return seen
   } finally { deaf(); undo() }
 }
@@ -149,7 +154,7 @@ const LOADING = 1250
 
 /** A crossbow is loaded once after its time, however long the button is held, shoots at the next click, and is empty then. */
 async function crossbow (ctx, start, inTheHand, flying) {
-  const { server } = ctx
+  const { server, client, protocol } = ctx
   const state = async () => {
     const { components } = await inTheHand() ?? { components: {} }
     return {
@@ -167,6 +172,8 @@ async function crossbow (ctx, start, inTheHand, flying) {
     if (now.loaded !== loaded || now.shots !== shots || now.arrows !== arrows) {
       ctx.problem(`crossbow, ${label}: ${now.loaded ? 'loaded' : 'empty'} with ${now.arrows} arrows left after ${now.shots} shots, not ${loaded ? 'loaded' : 'empty'} with ${arrows} after ${shots}`)
     }
+    const shown = clientStack(protocol, client.slots()[37])?.count
+    if (shown !== now.arrows) ctx.problem(`crossbow, ${label}: the client shows ${shown} arrows, and the server has ${now.arrows}`)
   }
   const fresh = async () => {
     await start('crossbow')
