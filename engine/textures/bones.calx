@@ -12,7 +12,7 @@ module textures.bones
 import std.java.math.{acos, asin, atan2, cos, sin}
 import textures.cutout.{SIDES, list}
 import textures.shapes.{Cube, Part, Pose, Shape}
-import textures.walks.{Animation, POINTS, Walk}
+import textures.walks.{Animation, Frame, POINTS, Track, Walk, What}
 import wire.{Reader, WireError, Writer}
 
 pub struct Vec {
@@ -223,6 +223,7 @@ pub fn walk_of(shape: Shape, names: List<String>, without: List<String>, walk: A
                 let v = t.value(walk.length * f32.nearest(i) / f32.nearest(POINTS))
                 match t.what {
                     Turn => {
+                        if turn.rows != NO_TURN { fail "what {name} hangs on is turned, and it turns while the mob walks" }
                         p[0] += f64(v[0])
                         p[1] -= f64(v[1])
                         p[2] -= f64(v[2])
@@ -466,13 +467,51 @@ fn a_large_model_is_made_smaller_and_shown_larger() ! String {
 @test
 fn a_sheet_says_what_the_bones_are() ! Error {
     let made = match bones(a_mob(), ["body", "head", "right_leg"], [], "it") { ok(all) => all, err(e) => fail "{e}" }
-    let read = match read_sheet(sheet_of(made)) { ok(all) => all, err(e) => fail "{e}" }
-    assert(read.len() == 4)
+    var bends = List<[f64; 6]>()
+    for i in 0..4 { bends.push([f64(i) * 0.25, 0.0, -1.5, 0.0, f64(i) * 0.5, 0.0]) }
+    let walk = Walk { round: 8.5, gain: 2.5, bones: [[], [], bends, []] }
+    let sheet = match read_sheet(sheet_of(made, walk)) { ok(all) => all, err(e) => fail "{e}" }
+    let read = sheet.bones
+    assert(read.len() == 4 and sheet.walk.round == 8.5 and sheet.walk.gain == 2.5 and sheet.walk.at(1, 0.5) == none)
+    // Between two of its points it is between them, and behind the last comes the first.
+    let (half, last) = (sheet.walk.at(2, 0.375)!, sheet.walk.at(2, 0.875)!)
+    assert(is_near(half[0], 0.375) and is_near(half[2], -1.5) and is_near(half[4], 0.75) and is_near(last[0], 0.375), "{half} {last}")
     for (i, b) in read.enumerate() {
         let from = made[i].0
         assert(b.on == from.on and b.role == from.role and is_near(b.at.y, from.at.y) and is_near(b.turn[1], from.turn[1]) and b.scale == from.scale and is_near(b.low, from.low))
     }
     if let ok(_) = read_sheet([1, 3, 0]) { panic("a bone hangs on one that isn't there") }
+}
+
+// A second of a body that goes up by four sixteenths and down again, and a leg that turns all the time.
+fn a_walk(part: String, what: What) -> Animation {
+    let still = [0.0f32, 0.0, 0.0]
+    return Animation {
+        length: 1.0,
+        tracks: [
+            Track { part: "body", what: What.Shift, frames: [Frame { at: 0.0, value: still, curved: false }, Frame { at: 0.5, value: [0.0, -4.0, 1.0], curved: false }, Frame { at: 1.0, value: still, curved: false }] },
+            Track { part: part.copy(), what: what, frames: [Frame { at: 0.0, value: still, curved: false }, Frame { at: 1.0, value: [1.0, 0.5, 0.0], curved: false }] },
+        ],
+    }
+}
+
+@test
+fn the_bones_move_as_the_walk_has_the_parts() ! String {
+    let names: List<String> = ["body", "head", "right_leg"]
+    let walk = try walk_of(a_mob(), names, [], a_walk("right_leg", What.Turn), (2.0, 2.5))
+    // Ten of the legs' count, which goes twice as fast as the time and has 20 in a second.
+    assert(walk.round == 10.0 and walk.gain == 2.5 and walk.bones.map(|b| b.len()) == [0usize, POINTS, 0, POINTS])
+    let (up, bent) = (walk.at(1, 0.5)!, walk.at(3, 0.5)!)
+    assert(is_near(up[4], 0.25) and is_near(up[5], -1.0 / 16.0) and is_near(up[0], 0.0), "{up}")
+    assert(is_near(bent[0], 0.5) and is_near(bent[1], -0.25) and is_near(bent[4], 0.0), "{bent}")
+    // One that is shown twice as large goes up twice as far.
+    var large = a_mob()
+    large.parts[0].pose.scale = [2.0, 2.0, 2.0]
+    assert(is_near((try walk_of(large, names, [], a_walk("right_leg", What.Turn), (2.0, 2.5))).at(1, 0.5)![4], 0.5))
+    // What can't be shown is said, and what isn't shown doesn't matter.
+    if let ok(_) = walk_of(a_mob(), names, [], a_walk("tail", What.Turn), (2.0, 2.5)) { panic("it has no tail") }
+    if let ok(_) = walk_of(a_mob(), names, [], a_walk("head", What.Scale), (2.0, 2.5)) { panic("no bone grows") }
+    _ = try walk_of(a_mob(), names, ["tail"], a_walk("tail", What.Turn), (2.0, 2.5))
 }
 
 @test

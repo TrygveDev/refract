@@ -471,6 +471,7 @@ impl Work {
                 189 => {
                     let n = try whole(try pop(mut stack))
                     if n < 0 or n > 1000 { fail "a list of {n}" }
+                    self.steps += usize.wrap(n)
                     var row = List<Value>()
                     for _ in 0..n { row.push(Value.Nothing) }
                     self.rows.push(row)

@@ -54,7 +54,7 @@ impl Walk {
         if bone >= self.bones.len() or self.bones[bone].is_empty() { return none }
         let points = self.bones[bone].len()
         let far = (part - part.floor()) * f64.nearest(points)
-        let from = usize.saturate(far.floor()).min(points - 1)
+        let from = usize.wrap(i32.saturate(far.floor())).min(points - 1)
         let (a, b, along) = (self.bones[bone][from], self.bones[bone][(from + 1) % points], far - f64.nearest(from))
         var out = [0.0f64; 6]
         for i in 0usize..6 { out[i] = a[i] + (b[i] - a[i]) * along }
@@ -67,7 +67,7 @@ impl Walk {
         w.f32(f32.nearest(self.gain))
         for bone in self.bones {
             w.u8(u8.wrap(bone.len()))
-            for point in bone { for n in point { w.i16(i16.saturate((n * FINE + 0.5).floor())) } }
+            for point in bone { for n in point { w.i16(i16.wrap(i32.saturate((n * FINE + 0.5).floor()))) } }
         }
     }
 
@@ -122,7 +122,8 @@ pub fn pace(classes: List<Class>) -> (f32, f32) ! String {
     for class in classes {
         for method in 0usize..class.count() {
             if class.method_name(method) != "setupAnim" { continue }
-            var (before, last) = (0.0f32, 0.0f32)
+            var before = 0.0f32
+            var last = 0.0f32
             var at = 0usize
             while at < class.len(method) {
                 let op = i32(class.byte(method, at))
@@ -137,7 +138,10 @@ pub fn pace(classes: List<Class>) -> (f32, f32) ! String {
                     },
                     _ => {},
                 }
-                if let n = number { (before, last) = (last, n) }
+                if let n = number {
+                    before = last
+                    last = n
+                }
                 at += try long(op)
             }
         }

@@ -727,11 +727,10 @@ fn changed(kind: u8, r: mut Reader, plain: List<u8>, originals: List<u8>) -> Lis
         for i in 0usize..2 {
             for _ in 0usize..(try r.count(MOST)) { names[i].push(try r.string(MAX_STRING)) }
         }
-        // A mob with a walk of its own has the class of that last.
         let field = if kind == 8 { try r.string(MAX_STRING) } else { String() }
-        let moves = if field == "" { none } else { classes.pop() }
-        var goes = (0.0f32, 0.0f32)
-        if moves != none { goes = try pace(classes) }
+        // A mob with a walk of its own has the class of that last.
+        let moves: Class? = if field == "" { none } else { classes.pop() }
+        let goes: (f32, f32) = if field == "" { (0.0, 0.0) } else { try pace(classes) }
         let looks = try shape(classes, method, given, (width, height), f32.nearest(f64(scale) / 10000.0))
         let made = try bones(looks, names[0], names[1], picture)
         if kind == 8 {
