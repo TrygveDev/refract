@@ -29,7 +29,7 @@
     {"shot": "a choice in the last row"},
     {"click": "chest", "slot": {"chest": 17}, "held": "shift"},
     {"wait": 600},
-    {"expect": "items entity @p container.* *[count=8]"},
+    {"expect": "items entity @p container.* *[count=16]"},
     {"click": "chest", "slot": {"hotbar": 4}},
     {"click": "chest", "slot": {"chest": 9}},
     {"wait": 700},

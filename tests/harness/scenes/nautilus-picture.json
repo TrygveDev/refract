@@ -2,7 +2,8 @@
   "commands": [
     "clear @a",
     "kill @e[type=!player]",
-    "summon nautilus 2.5 -60 0.5 {NoAI:1b,Silent:1b,Invulnerable:1b,Tame:1b,PersistenceRequired:1b}"
+    "fill -2 -60 -2 4 -58 4 air",
+    "summon nautilus 2.5 -60 0.5 {NoAI:1b,Silent:1b,Invulnerable:1b,Owner:[I;1,2,3,4],PersistenceRequired:1b}"
   ],
   "steps": [
     {"stand": [0.5,0,0.5], "look": [2.5,0.5,0.5]},
