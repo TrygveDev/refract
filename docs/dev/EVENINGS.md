@@ -19,9 +19,10 @@ They are in `tests/harness/scenes/`, and [REAL_CLIENTS](REAL_CLIENTS.md) says ho
 
 Two more need several players at once: `each-other` and [`pairs`](REAL_CLIENTS.md#in-pairs).
 
-Played so far with the pack and without it: 1.8.9, 1.9.4, 1.12.2, 1.13.2, 1.14.4, 1.16.5 and 1.18.2, on 24 December 2026.
+Played so far with the pack and without it: 1.8.9, 1.9.4, 1.12.2, 1.13.2, 1.14.4, 1.16.5 and 1.18.2, on 24 December 2026. With the pack, `evening-around` and `evening-words`: 1.10.2,
+1.11.2, 1.15.2 and 1.17.1 too, and nothing was new there.
 
-In pairs, each seen from both sides: 1.8.9 with 26.4.1, 1.9.4 with 26.4.1, 1.12.2 with 1.16.5 and 1.13.2 with 1.18.2. They hit each other with a sword and with an axe, behind a shield
+In pairs, each seen from both sides: 1.8.9 with 26.4.1, 1.9.4 with 26.4.1, 1.12.2 with 1.16.5, 1.13.2 with 1.18.2, 1.14.4 with 26.4.1 and 1.8.9 with 1.18.2. They hit each other with a sword and with an axe, behind a shield
 and without, shoot, throw things and pick them up, hand a spear over in a chest, read each other's sign and book, die, come back and row. All of it is the same from both sides but the boat below.
 
 ## What is wrong
@@ -42,6 +43,7 @@ Nothing, on none of the seven versions, with the pack or without it.
 | A lead was gone from sight once the mob got a name tag | 1.8 to 1.13.2, *seen* on four | `evening-farm` | Mended (#658) |
 | "Press E to open your inventory" stayed on the screen for good | 1.8 to 1.11.2, *seen* on 1.8.9 and 1.9.4 | `evening-night` | Mended (#660) |
 | Wind Charged, Weaving, Oozing and Infested were called Weakness, though none of them makes a hit weaker | 1.8 to 1.20.4, *seen* from 1.8.9 to 1.18.2 | `evening-night` | Mended (#660) |
+| Whoever died sat on the death screen, on a server that lets nobody wait there (`immediate_respawn`) | 1.8 to 1.14.4, *seen* on five after the change | `back-at-once` | Mended (#687) |
 | Two in one boat: the one behind stays in the water where they got in, and the rower goes without them | 1.8 to 1.8.9, *seen* on 1.8.9 from both seats | `pairs` | Open, with moving and fighting |
 | A torchflower or pitcher plant looks full-grown from the moment it is sown, without the pack | up to 1.19.4, *seen* on all seven | `evening-farm`, `pack=no` | Open, with the blocks |
 | A hive full of honey looks like an empty one, without the pack | up to 1.14.4, *seen* on five | `evening-farm`, `pack=no` | Open |
