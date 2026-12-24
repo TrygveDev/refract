@@ -64,6 +64,9 @@ export default {
         await wait(`a spawner with ${mob}`, p, ({ id }) => (!known || known.includes(id)) && (protocol < since ? !NOTHING.includes(id) : [mob, ...older].map(plain).includes(plain(id))))
       }
 
+      // They would send their mobs too, once mobs come at all.
+      for (const p of places) await server.ask(`setblock ${spot(p)} minecraft:air`)
+
       const trial = at(-2, 0, 2)
       places.push(trial)
       const empty = ({ id, near }) => NOTHING.includes(id) && near === 0
