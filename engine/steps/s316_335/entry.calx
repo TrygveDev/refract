@@ -18,13 +18,16 @@ pub fn common(lo: i32, hi: i32) -> Table<Store> {
     let cb = Bound.Clientbound
     let play = State.Play
     let down = Dir.Down
-    t.custom<Join>(down, play, cb, "login")
-    t.custom<Respawn>(down, play, cb, "respawn")
+    // The step from 316 looks at these four for more than this (`steps.s315_316.rockets`).
+    if hi != 316 {
+        t.custom<Join>(down, play, cb, "login")
+        t.custom<Respawn>(down, play, cb, "respawn")
+        t.rewrite<Metadata>(down, play, cb, "entity_metadata")
+        t.custom<Destroy>(down, play, cb, "entity_destroy")
+    }
     t.rewrite<ObjectSpawn>(down, play, cb, "spawn_entity")
     t.rewrite<Mob>(down, play, cb, "spawn_entity_living")
     t.rewrite<Player>(down, play, cb, "named_entity_spawn")
-    t.rewrite<Metadata>(down, play, cb, "entity_metadata")
-    t.custom<Destroy>(down, play, cb, "entity_destroy")
     t.rewrite<Equipment>(down, play, cb, "entity_equipment")
     if hi == 335 {
         crafting.register(mut t)
