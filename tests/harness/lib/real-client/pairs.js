@@ -221,13 +221,10 @@ export function pairs ({ names, meet }) {
           await t.client.leftClick()
           await t.sleep(900)
           shot('killed')
-          // What lies there can be picked up two seconds after it fell.
+          // What fell flies a few blocks, and can be picked up two seconds later.
           await t.sleep(1000)
-          for (const [dx, away] of [[0, 1.4], [0, 2.9], [0, 4.1], [1.1, 2.9], [-1.1, 2.9]]) {
-            const [, , z] = at(away)
-            await t.stand([x + 0.5 + dx, 0, z], [x + 0.5, 1, 9.5])
-            await t.sleep(400)
-          }
+          t.command(`execute at ${t.name} at @e[type=minecraft:item,distance=..9,limit=1,sort=nearest] run tp ${t.name} ~ ~ ~`)
+          await until(() => has('copper_ingot'), 4000)
           shot('what was left')
           expect(await has('copper_ingot'), 'nothing was left of them')
         },
