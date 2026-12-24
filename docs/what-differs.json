@@ -87,6 +87,5 @@
   {"up_to": "1.8.9", "what": "there is no off hand and no attack cooldown to see", "how": "its own game"},
   {"up_to": "1.8.9", "what": "the player's own netherite armor looks like diamond armor", "how": "measured"},
   {"up_to": "1.8.9", "what": "powder snow can be stood on", "how": "measured", "while": "closed powder_snow"},
-  {"up_to": "1.8.9", "what": "elytra open with two quick presses of the jump key in the air, not one, and a turn or a dive comes as late as the way to the server and back takes", "how": "measured"},
-  {"up_to": "1.8.9", "what": "who glides hears no wind, and stands upright to themselves", "how": "its own game"}
+  {"up_to": "1.8.9", "what": "elytra open by pressing jump twice in the air, turns come a little late, and a wall hurts more on a slow line", "how": "measured"}
 ]
