@@ -37,10 +37,7 @@ owner can set. It takes protocols below 776 and records nothing.
 `--any-chat` in its place turns the setting off, as the plugin's README tells that owner to. What the older games say must then come through,
 marked as not secure, and what the newer ones sign must still come through as signed.
 Use `--no-compression` to exercise login without the compression packet.
-This run cannot update the chart. Use `--heap-only` on a host without
-[Calcite #1350](https://github.com/ellipog/calcite/pull/1350) to require a local
-refusal for 776 and 777 before encryption or session lookup. That control cannot
-record chart results. All identities are disposable.
+This run cannot update the chart. All identities are disposable.
 
 ## Historical findings on API 1.3
 
