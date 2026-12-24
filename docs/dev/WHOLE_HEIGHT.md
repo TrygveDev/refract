@@ -38,8 +38,12 @@ the chunks and the line take, and comes as the player gets through the clouds.
 
 1. Refract asks Calcite for the chunks once more (`connection_resend`). They come nearest first.
 2. They are translated for the window to come and set aside (`Ctx.to_client_aside`), and no longer sent.
-3. When the 25 around the player are there, everything goes in one piece: the old chunks away, the new ones, the player, the entities. After five seconds it goes with what it has.
+3. When the 25 around the player are there, everything goes in one row: the old chunks away, the new ones, the player, the entities. After five seconds it goes with what it has.
+   It is a few MiB, and leaves in portions of 1 MiB a tick (`engine/portions.calx`). Whatever else the server says meanwhile waits behind it, so the game gets everything in the same order as if it came at once.
 4. The chunks further away follow as they come, no faster than the player's line takes them (`steps/s763_764/pace.calx`).
+
+At most 5 MiB are set aside, and the 25 around the player always are. Who joins and is teleported at once has the whole land on its way still, and it would be ten times as much. The chunks
+that were too many for that are asked for one by one behind the move (`Ctx.resend_chunk`).
 
 On a slow line the game draws some pictures in between, and in those nothing may be above where it will be: a player over the land doesn't notice that it comes up, but one under it sees
 the dark. So where the client's heights rise, the player goes first and their chunk right behind, and where they fall, the chunks go first, the farthest of them before the others, and the player last.

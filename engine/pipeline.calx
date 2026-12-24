@@ -1468,19 +1468,20 @@ impl Translator {
             self.portions.clear()
             return
         }
+        self.portions.clock(self.digger.now)
         var at = 0usize
         self.fetched.reverse()
         while let (before, all) = self.fetched.pop() {
-            for i in at..before { self.portions.add(Aside { of: 0, id: packets[i].id, body: out.body(packets[i]) }) }
+            for i in at..before { self.portions.behind(Aside { of: 0, id: packets[i].id, body: out.body(packets[i]) }) }
             at = before
             var rest = all
             rest.reverse()
             while let one = rest.pop() { self.portions.add(one) }
         }
-        for i in at..packets.len() { self.portions.add(Aside { of: 0, id: packets[i].id, body: out.body(packets[i]) }) }
+        for i in at..packets.len() { self.portions.behind(Aside { of: 0, id: packets[i].id, body: out.body(packets[i]) }) }
         if out.to_server.is_empty() { out.bytes.clear() }
-        while let one = self.portions.next(self.digger.now) { out.push(Bound.Clientbound, one.id, one.body) }
-        if self.portions.asks(self.digger.now) { out.wakes = true }
+        while let one = self.portions.next() { out.push(Bound.Clientbound, one.id, one.body) }
+        if self.portions.asks() { out.wakes = true }
     }
 
     /// The resource packs the client has, as bytes for `keep_packs` in the process after a restart. None if they are what this

@@ -327,6 +327,11 @@ are (`engine/alike.calx`). The first of a kind goes down the chain with marks th
 of all others are filled in there, so 16 steps cost no more than one. If a mark comes out changed or not at all, that kind goes through the steps
 like any packet.
 
+A step can set packets aside at the client's end, for a change the client has to get as a whole (`Ctx.to_client_aside`, `Ctx.fetch_aside`): all the land around a
+player whose [window](WHOLE_HEIGHT.md) moves, a few MiB. Calcite takes 8 MiB from one call, and all players share one thread. So it leaves in portions of 1 MiB a tick, and everything
+else for the client waits behind it, in its order (`engine/portions.calx`). Only a kick doesn't wait. While something is left, the engine asks for a turn of its own (`Output.wakes`), since a player who stands still may
+send nothing for a second.
+
 Full shulker boxes are shortened for the same reason, before the first step sees them ([MAPPINGS.md](MAPPINGS.md), "Creative
 stacks").
 

@@ -20,38 +20,51 @@ pub struct Aside {
 
 pub struct Portions {
     waiting: Deque<Aside> = Deque<Aside>()
-    // The tick the last one went in, and the bytes of that tick.
+    // The tick the last one went in, the bytes of that tick, and how many it may have.
     tick: i64 = -1
     sent: usize = 0
+    room: usize = PORTION
     asked: i64? = none
 }
 
 impl Portions {
     pub fn is_empty(self) -> bool { return self.waiting.is_empty() }
 
+    /// It is tick `now`.
+    pub fn clock(mut self, now: i64) {
+        if now == self.tick { return }
+        self.tick = now
+        self.sent = 0
+        self.room = PORTION
+    }
+
+    /// One of many that come at once.
     pub fn add(mut self, one: own Aside) { self.waiting.push_last(one) }
 
-    /// The next one, if tick `now` still has room for it.
-    pub fn next(mut self, now: i64) -> Aside? {
+    /// One that came by itself in this tick, and only has to stay behind the others. As much more goes out, or the land that a server sends
+    /// after a move would come no faster than what waits.
+    pub fn behind(mut self, one: own Aside) {
+        self.room += one.body.len()
+        self.waiting.push_last(one)
+    }
+
+    /// The next one, if this tick still has room for it.
+    pub fn next(mut self) -> Aside? {
         if self.waiting.is_empty() { return none }
-        if now != self.tick {
-            self.tick = now
-            self.sent = 0
-        }
         let size = self.waiting[0usize].body.len()
-        if self.sent > 0 and self.sent + size > PORTION { return none }
+        if self.sent > 0 and self.sent + size > self.room { return none }
         self.sent += size
         return self.waiting.pop_first()
     }
 
     /// Whether to ask the host for a turn, as nothing may come or go by itself while the player stands still.
-    pub fn asks(mut self, now: i64) -> bool {
+    pub fn asks(mut self) -> bool {
         if self.waiting.is_empty() {
             self.asked = none
             return false
         }
-        if let at = self.asked { if now >= at and now < at + TURN { return false } }
-        self.asked = some(now)
+        if let at = self.asked { if self.tick >= at and self.tick < at + TURN { return false } }
+        self.asked = some(self.tick)
         return true
     }
 
@@ -68,32 +81,60 @@ fn some_bytes(id: i32, size: usize) -> Aside {
     return Aside { of: 0, id: id, body: body }
 }
 
+// What goes in tick `now`.
+fn sent_in(all: mut Portions, now: i64) -> List<i32> {
+    var ids: List<i32> = []
+    all.clock(now)
+    while let one = all.next() { ids.push(one.id) }
+    return ids
+}
+
 @test
 fn a_tick_has_its_portion_and_the_order_stays() {
     var all = Portions {}
-    assert(all.next(5) == none and not all.asks(5))
+    assert(sent_in(mut all, 5) == [] and not all.asks())
     for id in 0..5 { all.add(some_bytes(id, PORTION / 2)) }
     all.add(some_bytes(5, PORTION * 2))
     all.add(some_bytes(6, 10usize))
     var got: List<List<i32>> = []
-    for now in 7i64..20i64 {
-        var tick: List<i32> = []
+    for now in 7i64..12i64 {
+        got.push(sent_in(mut all, now))
         // Two calls in the same tick share its portion.
-        for _ in 0..2 { while let one = all.next(now) { tick.push(one.id) } }
-        if tick.is_empty() { break }
-        got.push(tick)
+        assert(sent_in(mut all, now) == [])
     }
-    assert(got == [[0, 1], [2, 3], [4], [5], [6]], "{got}")
-    assert(all.is_empty())
+    assert(got == [[0, 1], [2, 3], [4], [5], [6]] and all.is_empty(), "{got}")
+}
+
+@test
+fn land_that_comes_behind_it_takes_no_longer_for_that() {
+    var all = Portions {}
+    for id in 0..30 { all.add(some_bytes(id, PORTION / 10)) }
+    var (ticks, most, next) = (0, 0usize, 100)
+    while not all.is_empty() {
+        // Three portions of new land come in every tick.
+        for _ in 0..30 {
+            all.clock(i64(ticks))
+            all.behind(some_bytes(next, PORTION / 10))
+            next += 1
+            var call = 0usize
+            while let one = all.next() { call += one.body.len() }
+            most = most.max(call)
+        }
+        ticks += 1
+        assert(ticks < 10)
+    }
+    assert(ticks == 3 and most <= PORTION + PORTION / 5, "{ticks} ticks, {most} bytes in one call")
 }
 
 @test
 fn a_turn_is_asked_for_once_until_it_comes() {
     var all = Portions {}
     all.add(some_bytes(1, 10usize))
-    assert(all.asks(10) and not all.asks(10) and not all.asks(12) and all.asks(13) and not all.asks(14))
-    _ = all.next(14)
-    assert(not all.asks(20))
+    var asked: List<i64> = []
+    for now in 10i64..18i64 { for _ in 0..2 { all.clock(now); if all.asks() { asked.push(now) } } }
+    assert(asked == [10, 13, 16], "{asked}")
+    assert(sent_in(mut all, 18) == [1] and not all.asks())
     all.add(some_bytes(2, 10usize))
-    assert(all.asks(21))
+    all.clock(19)
+    assert(all.asks())
 }
