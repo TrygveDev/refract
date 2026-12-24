@@ -202,12 +202,30 @@ fn called(store: mut Store, id: i32, name: String) {
 /// `entity_status`: the player is through with what they ate or drank. The game takes one off the stack by itself and stops.
 const FINISHED: i8 = 9
 
+/// What `mob_clicks` says here of an animal that has eaten nothing. No server sends it: 26.4.1's go up to 72.
+pub const NOT_FED: i8 = 126
+
+/// A cow, a mooshroom and a sheep, which this game shows hearts over once it believes to have fed them, for as long as their age is 0 (`EntityAnimal.onLivingUpdate`,
+/// 1.8.9 jar). So one that has eaten nothing gets another age, which changes nothing else: only one below 0 is young. Entry 12 of their data, a byte.
+const EATS_WHEAT: [i32; 3] = [91, 92, 96]
+const AGE: u8 = 12
+const GROWN: u8 = 1
+
 struct Status {}
 
 impl Handler<Store> for Status {
     fn run(ctx: mut Ctx<Store>) ! Error {
         let id = try ctx.r.i32()
         let event = try ctx.r.i8()
+        if event == NOT_FED {
+            let animal = ctx.store.entities.get(id) else return
+            if animal.child or not EATS_WHEAT.contains(animal.kind) { return }
+            var w = Writer.new()
+            w.varint(id)
+            for byte in [AGE, GROWN, 127u8] { w.u8(byte) }
+            ctx.to_client("entity_metadata", w)
+            return
+        }
         ctx.pass()
         if id == ctx.store.player and event == FINISHED { let_go(mut ctx) }
     }
