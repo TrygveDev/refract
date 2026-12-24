@@ -20,6 +20,7 @@ import nbt.tag.{Form, read, write, write_field}
 import std.json.{Json, parse}
 import std.nbt.{Tag}
 import steps.s340_393.items.{egg_mob}
+import steps.s765_766.pages.{whole_words}
 import steps.s765_766.store.{Store, named}
 import steps.s765_766.within.{Within, blind}
 import textures.trims.{PICTURED, UNKNOWN_TRIM, copper_tag, is_copper, pictured}
@@ -574,7 +575,7 @@ fn component(s: Store, kind: i32, r: mut Reader, p: mut Parts, depth: i32) ! Err
             var pages = List<Tag>()
             var filtered = LinkedMap<String, Tag>()
             for i in 0usize..n {
-                pages.push(Tag.String(stored_page(try nbt_of(mut r))))
+                pages.push(Tag.String(stored_page(whole_words(try nbt_of(mut r), s.client))))
                 if try r.present() {
                     filtered.insert("{i}", Tag.String(stored_page(try nbt_of(mut r))))
                 }
