@@ -692,8 +692,14 @@ fn a_harness_fits_and_its_goggles_come_down_for_a_rider() {
     _ = c.gets("login", login)
     _ = c.spawns_a("happy_ghast", 5, 0.0)
     let where = |all: List<(String, List<u8>)>| all.filter(|p| p.0 == "entity_metadata" and p.1.len() >= 40 and p.1[11..13] == [11, 39]).map(|p| posed(p.1))
-    let bare = where(c.gets("entity_metadata", one_entry_of(5, 0, 0, 0)))
-    let worn = where(c.gets("entity_equipment", wearing(5, HARNESS, 0)))
+    let without = c.gets("entity_metadata", one_entry_of(5, 0, 0, 0))
+    let with = c.gets("entity_equipment", wearing(5, HARNESS, 0))
+    // The first model of a kind goes through the steps and others like it copy that, which must not give them its size.
+    let (large, small) = (sizes(without), sizes(with))
+    assert(large.len() == 3usize and small.len() == 5usize, "{large} {small}")
+    for i in 0usize..3 { assert(is_near(small[i], large[i] / 2.0), "{large} {small}") }
+    let bare = where(without)
+    let worn = where(with)
     assert(bare.len() == 3usize and worn.len() == 5usize, "{bare} {worn}")
     // The mob is half as large, seen from two blocks up, and the harness as large as it is.
     for i in 0usize..3 { assert(is_near(worn[i][1], 2.0 + (bare[i][1] - 2.0) / 2.0), "{bare[i]} {worn[i]}") }

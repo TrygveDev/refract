@@ -917,6 +917,7 @@ impl Likenesses {
             }
             w.u8(SCALE)
             w.varint(VECTOR)
+            let from = w.len()
             for _ in 0..3 { w.f32(f32.nearest(scale)) }
             if p.shines {
                 w.u8(BRIGHTNESS)
@@ -936,7 +937,7 @@ impl Likenesses {
                 item(mut w, m.how, p.number, WHITE)
             }
             w.u8(END)
-            out.push(told(if p.number == INSIDE { 0 } else { MODELS + 3 * (p.number - MOB_BASE) }, self.metadata, w, [number(0usize), NONE, NONE]))
+            out.push(told(if p.number == INSIDE { 0 } else { MODELS + 3 * (p.number - MOB_BASE) }, self.metadata, w, [number(0usize), floats(from), NONE]))
         }
         self.pose(m, b, TICKS, true, false, false, false, mut out)
         if not b.name.is_empty() { self.name(m.looks[look].high, b, mut out) }
