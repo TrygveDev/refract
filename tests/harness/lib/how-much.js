@@ -61,18 +61,26 @@ function blocksMissing (protocol) {
   return [...blocks.values()].filter(b => ![...states(b)].some(([id]) => up[down[id]] === id))
 }
 
-/** How many of the windows WINDOWS.md names the client opens as another one, and of how many. */
+/** How many of the windows WINDOWS.md names the client opens as another one, also with the pack, and of how many. */
 function windows () {
   const page = read('docs/WINDOWS.md')
   const all = page.match(/^Every kind of window: (.+)\.$/m)?.[1].split(', ')
   if (!all) throw new Error('docs/WINDOWS.md no longer names every kind of window')
-  const other = new Map(PROTOCOLS.map(id => [id, 0]))
+  const other = new Map(PROTOCOLS.map(id => [id, new Set()]))
+  const named = names => names.toLowerCase().split(', ').map(name => {
+    if (!all.includes(name)) throw new Error(`docs/WINDOWS.md doesn't name the ${name} among the windows`)
+    return name
+  })
   for (const { Window: names, Clients: clients } of rowsOf(page, ['Window', 'Clients', 'Opens as'])) {
     const before = clients.match(/^before ([\d.]+)$/)?.[1]
     if (!releases.includes(before)) throw new Error(`docs/WINDOWS.md: before which version is "${clients}"?`)
-    for (const name of names.toLowerCase().split(', ')) {
-      if (!all.includes(name)) throw new Error(`docs/WINDOWS.md doesn't name the ${name} among the windows`)
-      for (const id of PROTOCOLS) if (releases.indexOf(RELEASES.get(id).at(-1)) < releases.indexOf(before)) other.set(id, other.get(id) + 1)
+    for (const name of named(names)) {
+      for (const id of PROTOCOLS) if (releases.indexOf(RELEASES.get(id).at(-1)) < releases.indexOf(before)) other.get(id).add(name)
+    }
+  }
+  for (const { Window: names, 'Versions with the pack': versions } of rowsOf(page, ['Window', 'Versions with the pack', 'What is still another than on 26.4.1'])) {
+    for (const name of named(names)) {
+      for (const id of protocolsOf(versions)) if (!other.get(id).delete(name)) throw new Error(`docs/WINDOWS.md: the pack shows the ${name} on ${versions}, but it is itself on ${RELEASES.get(id)[0]}`)
     }
   }
   return { of: all.length, other }
@@ -122,7 +130,7 @@ export function howMuch (acts) {
       use: {
         blocks: { count: blocks.size - (own ? 0 : acts.get(id).size), of: blocks.size },
         items: counted(usedAlike, kinds),
-        windows: { count: of - (own ? 0 : other.get(id)), of, played: RELEASES.get(id).find(v => played.has(v)) }
+        windows: { count: of - (own ? 0 : other.get(id).size), of, played: RELEASES.get(id).find(v => played.has(v)) }
       }
     }
     for (const n of [row.blocks, row.items, row.mobs, row.sounds, ...Object.values(row.use)]) {

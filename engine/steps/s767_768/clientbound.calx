@@ -8,7 +8,6 @@ import std.nbt.{Tag}
 import session.{Seen}
 import step.{Ctx, Handler, Quick, Through}
 import steps.s767_768.bundles.{newer}
-import steps.s767_768.choices.{CHEST, CHOICES, FIRST}
 import steps.s767_768.cutting.{MENU, recipe_name}
 import steps.s767_768.lectern.{LECTERN, place_in, readable}
 import steps.s767_768.recipes.{declare, sets_as_recipes}
@@ -22,7 +21,7 @@ import types.particle.{particle}
 import types.sound.{sound_held}
 import types.stats
 import types.substitute.{note}
-import types.window.{NOWHERE, NO_STATE}
+import types.window.{LOOK, NOWHERE, NO_STATE}
 import wire.{MAX_STRING, Reader, Writer}
 import words.component.{Words}
 
@@ -751,13 +750,8 @@ impl Handler<Store> for HorseScreenOpen {
     }
 }
 
-/// A pane with a blank name, which fills the slots of a chest that the window shown in it lacks: 1.21.1's
-/// item (registry report) and component types.
-const PANE: i32 = 495
-const ITEM_NAME: i32 = 6
-
 /// `open_window` (vanilla `open_screen`) stays as it is. The step follows the stonecutter's, and for a client
-/// that lacks its window or the loom's it is a chest's (`steps.s767_768.choices`). A lectern's opens as the
+/// that lacks its window, and others of 1.14, it is a chest's (`steps.s767_768.choices`). A lectern's opens as the
 /// book on it (`steps.s767_768.lectern`).
 pub struct OpenScreen {}
 
@@ -771,10 +765,10 @@ impl Handler<Store> for OpenScreen {
         let lectern = ctx.store.choices.wanted and menu == LECTERN
         ctx.store.cutter.open(window, menu == MENU)
         ctx.store.smithing = if menu == SMITHING { window } else { -1 }
-        if ctx.store.choices.open(window, menu) {
+        if let chest = ctx.store.choices.open(window, menu, ctx.pictures) {
             var out = Writer.new()
             out.varint(window)
-            out.varint(CHEST)
+            out.varint(chest)
             ctx.r.copy_rest_to(mut out)
             ctx.to_client("open_window", out)
         } else if not lectern {
@@ -791,7 +785,7 @@ impl Handler<Store> for OpenScreen {
 }
 
 /// `craft_progress_bar` (vanilla `container_set_data`): the container ID, and in a stonecutter the
-/// row that is chosen, its only property. A chest has none, and the client fails on it. Nor has a smithing
+/// row that is chosen, its only property. A chest has none, and the client fails on it, but a picture shows what is chosen. Nor has a smithing
 /// table before 1.21.2, whose number says that its items make nothing (`SmithingMenu.hasRecipeError`).
 pub struct ContainerSetData {}
 
@@ -806,7 +800,14 @@ impl Handler<Store> for ContainerSetData {
             try show_page(mut ctx, page)
             return
         }
-        if window == ctx.store.smithing or ctx.store.choices.shown.is(window) { return }
+        if window == ctx.store.smithing { return }
+        if ctx.store.choices.board.is(window) {
+            _ = try ctx.r.i16()
+            if not ctx.store.choices.choose(i32(try ctx.r.i16())) { return }
+            let changed = try lay(mut ctx)
+            show(mut ctx, window, changed)
+            return
+        }
         if window == ctx.store.cutter.window {
             out.i16(try ctx.r.i16())
             out.i16(i16.wrap(ctx.store.cutter.down(i32(try ctx.r.i16())) ?? -1))
@@ -833,28 +834,28 @@ fn shown_stack(ctx: mut Ctx<Store>) -> List<u8> ! Error {
     return out.into_bytes()
 }
 
-fn pane() -> List<u8> {
-    var w = Writer.new()
-    w.varint(1)
-    w.varint(PANE)
-    w.varint(1)
-    w.varint(0)
-    w.varint(ITEM_NAME)
-    write(mut w, Form.Nameless, some(Tag.String(String(" "))))
-    return w.into_bytes()
+// Lays out a window that is shown as a chest, and gives the places where something else lies than before.
+fn lay(ctx: mut Ctx<Store>) -> List<i32> ! Error {
+    var made = List<List<u8>>()
+    for stack in ctx.store.choices.seen() {
+        var r = Reader.new(stack.copy())
+        var w = Writer.new()
+        try ctx.store.down.slot(mut r, mut w)
+        made.push(w.into_bytes())
+    }
+    return ctx.store.choices.lay(ctx.words.client, made)
 }
 
-// What the slots under the chest's first row hold: the choices, and nothing after them.
-fn choices(s: Store) -> List<List<u8>> ! Error {
-    var out = List<List<u8>>()
-    for made in s.choices.offered() {
-        var r = Reader.new(made.copy())
-        var w = Writer.new()
-        try s.down.slot(mut r, mut w)
-        out.push(w.into_bytes())
+// Shows the client what lies in the places `places` of the window that is shown as a chest.
+fn show(ctx: mut Ctx<Store>, window: i32, places: List<i32>) {
+    for place in places {
+        var out = Writer.new()
+        out.u8(u8.wrap(window))
+        out.varint(ctx.store.choices.state)
+        out.i16(i16.wrap(place))
+        out.raw(ctx.store.choices.board.at(place))
+        ctx.to_client("set_slot", out)
     }
-    while out.len() < CHOICES { out.push([0u8]) }
-    return out
 }
 
 // Closes the server's window of a lectern.
@@ -931,19 +932,16 @@ impl Handler<Store> for ContainerContent {
             ctx.store.inventory_state = state
         }
         let n = try ctx.r.count(MAX_LIST)
-        if ctx.store.choices.shown.is(window) {
+        if ctx.store.choices.board.is(window) {
+            ctx.store.choices.state = state
             var stacks = List<List<u8>>()
             for slot in 0usize..n {
                 let item = try next_item(mut ctx.r)
-                _ = ctx.store.choices.put(i32.wrap(slot), item)
                 stacks.push(try shown_stack(mut ctx))
+                ctx.store.choices.put(i32.wrap(slot), item, stacks[slot])
             }
-            let shown = ctx.store.choices.shown.fill(stacks, pane())
-            let made = try choices(ctx.store)
-            out.count(shown.len())
-            for (slot, there) in shown.enumerate() {
-                if slot >= FIRST and slot < FIRST + CHOICES { out.raw(made[slot - FIRST]) } else { out.raw(there) }
-            }
+            _ = try lay(mut ctx)
+            ctx.store.choices.board.whole(mut out, stacks)
         } else {
             out.count(n)
             if window == ctx.store.cutter.window {
@@ -983,21 +981,29 @@ impl Handler<Store> for ContainerSetSlot {
             ctx.store.inventory_state = state
         }
         let slot = try ctx.r.i16()
-        if ctx.store.choices.shown.is(window) {
+        if ctx.store.choices.board.is(window) and state == LOOK {
+            let stack = try shown_stack(mut ctx)
+            ctx.store.choices.board.put(i32(slot), stack)
+            let changed = try lay(mut ctx)
+            show(mut ctx, window, changed)
+            return
+        }
+        if ctx.store.choices.board.is(window) {
+            ctx.store.choices.state = state
+            let place = ctx.store.choices.board.shown.down(i32(slot)) ?? NOWHERE
             let item = try next_item(mut ctx.r)
-            let others = ctx.store.choices.put(i32(slot), item)
-            out.i16(i16.wrap(ctx.store.choices.shown.down(i32(slot)) ?? NOWHERE))
-            out.raw(try shown_stack(mut ctx))
-            ctx.to_client("set_slot", out)
-            if not others { return }
-            for (n, made) in (try choices(ctx.store)).enumerate() {
-                var one = Writer.new()
-                one.u8(u8.wrap(window))
-                one.varint(state)
-                one.i16(i16.wrap(i32.wrap(FIRST + n)))
-                one.raw(made)
-                ctx.to_client("set_slot", one)
+            let stack = try shown_stack(mut ctx)
+            if slot < 0 or i32(slot) >= ctx.store.choices.board.shown.size {
+                out.i16(i16.wrap(place))
+                out.raw(stack)
+                ctx.to_client("set_slot", out)
+                return
             }
+            ctx.store.choices.put(i32(slot), item, stack)
+            var changed = try lay(mut ctx)
+            // The slot itself is told in any case, as the client may have something else there.
+            if not changed.contains(place) { changed.push(place) }
+            show(mut ctx, window, changed)
             return
         }
         out.i16(slot)

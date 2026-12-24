@@ -1010,7 +1010,8 @@ fn a_start_in_the_middle_begins_again() {
 @test
 fn a_slow_server_gets_there_in_smaller_steps() {
     var h = pretend(4)
-    h.most = 120000
+    // A step adds one batch at the least: up to 116 KB of a piece, and a head for each of its 128 files.
+    h.most = 135000
     h.starts()
     _ = h.runs(20000)
     assert(h.finished() and h.faults.len() > 0usize, "{h.log}, lost at {h.faults}")
