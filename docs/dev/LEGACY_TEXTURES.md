@@ -459,7 +459,12 @@ With `whole_height = false` these games see the world 64 blocks too high and dra
 they look like is a picture, `textures/environment/clouds.png`, and the game leaves out whatever is see-through in it. So the packs have a picture there with nothing in it, one of Minecraft's own
 (`redstone_dust_overlay.png`; `clearSky` in `tools/textures/files.js`). The sky is then as with the game's own setting *Clouds: Off*.
 
-With [the window that moves](WHOLE_HEIGHT.md), and with [`true_heights`](../../plugin/README.md#true-heights), the clouds would hang where they should, and are gone all the same: a pack is known by its SHA-1, so one with clouds is another pack for each of these versions.
+With [the window that moves](WHOLE_HEIGHT.md), and with [`true_heights`](../../plugin/README.md#true-heights), the clouds hang where they should, so there the packs leave them alone (`Settings.leaves_clouds`).
+A pack is known by its SHA-1, and one with clouds is another pack for each of these versions. So it has the same picture under a name no game asks for, `textures/environment/unused.png`, which is just as long
+(`textures.recipe.recipe`). Nothing else differs, not the size and not where anything is in it, so all the recipe says goes for both, and Refract only has a second SHA-1 for each (`textures.looks.Pack`).
+Which of the two a server makes is settled when it starts (`plugin/clouds.calx`), and a player's connection sees it by the address, which ends in the SHA-1. Who changes the setting has the packs made once more, and
+players download theirs again. *Seen* in Mojang's own 1.8.9, 1.12.2 and 1.16.5 with the pack (`tests/harness/scenes/clouds.json`): from y 101 the clouds are overhead with `whole_height = true` (run 51628583427), and there are none
+with `false` (run 51628595075).
 
 ## 4. Shape and behaviour
 
@@ -974,7 +979,7 @@ The kinds of step that take longest, each version's dearest timed twice on twelv
 
 | Step | Counted, ms | Middle | Most |
 |---|---|---|---|
-| Making the packs: change files (`CHANGING`) | 1.8 | 1.1 | 1.7 |
+| Making the packs: change files (`CHANGING`), counted again with the wolves and the young of most mobs | 2.2 | 1.1 | 1.7 |
 | Joining: go through the list of the server's own pack (`LIST_FETCHED`) | 1.9 | 0.4 | 1.0 |
 | Looking: the same (`FETCHED`) | 1.6 | 0.6 | 0.8 |
 | Joining: add Refract's files (`OURS`) | 1.3 | 0.2 | 0.7 |
@@ -987,7 +992,7 @@ With steps three times as large, one run of 24 took 6.5 ms for a step that took 
 **For whoever puts more into the packs:**
 
 - More files, more versions and more looks need nothing but `build.js`. They become more batches and pieces, and so more steps and not longer ones. There is room for 2,047 batches, 15 times what there is.
-- A kind of file that has to be changed on the server (`change` in `recipe.calx`) needs a weight there, in turns, and one file may take 100,000 at most. A step takes as many as fit, and at least one. The heaviest now is a model cut out along its picture's holes.
+- A kind of file that has to be changed on the server (`change` in `recipe.calx`) needs a weight there, in turns, and one file may take 150,000 at most. A step takes as many as fit, and at least one. The heaviest now is a part of a mob, with up to 141,000, so none is begun with less than half a step left (`MOB_NEEDS`). Two of them in one step were 3 ms.
 - A table that somebody searches needs its place in the recipe worked out by `recipe.js`. Nothing in `recipe.calx` goes through all entries, all paths or all of a pack.
 - What a call remembers is written and read each time, so it is part of the count, twice.
 - See what it costs: `calx build --release --fuel steps.calx -o steps` in `tools/textures`, then `steps <the client's jar> [protocol]`. `build.js` has put the jar in its shared folder, under `clients`.
@@ -1095,7 +1100,7 @@ server's address in it, and its file the SHA-1 of the server's list, so the one 
 A player who comes before it is there gets what there is by then, so the first ones on a new server download the server's files up to three times: alone, with the textures, and with the sounds.
 
 It isn't made where it would be larger than the game takes: 50 MB (52,428,800 bytes) up to 1.14.4, 100 MB up to 1.17.1 and 250 MB from 1.18 on (*read in code*). Nor is it where it would take the room of a pack that matters more. Calcite hands out 1 GiB
-for one plugin, and Refract's own packs and one with the textures for each version come first (`has_room`). With a pack of 10 MB every version gets its sounds, with one of 25 MB more than half of them do, those that come first,
+for one plugin, and Refract's own packs and one with the textures for each version come first (`has_room`). With a pack of 10 MB every version gets its sounds, with one of 25 MB half of them do, those that come first,
 and from 47 MB on none. The log says which don't. On the disk they take as much again as the joined ones without the sounds, and the sounds.
 
 **What a player is told.** Once the game says it has the pack, a sound the pack has goes out as `refract:block.deepslate.step` instead of its stand-in (`textures.sounds`, `types/sound.calx`), at

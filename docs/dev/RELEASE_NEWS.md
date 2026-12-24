@@ -14,6 +14,10 @@ What isn't clear from the titles of the pull requests. Take a line away once it 
 - With the pack, players on 1.9 to 1.19.3 now see copper golems, bogged, armadillos, creakings, breezes, sulfur cubes, nautiluses and the cows, pigs and chickens of cold and warm places as they really
   look, as players from 1.19.4 on do. Up to 16 at a time; `newer_mobs` changes it (#624).
 - Newer mobs that float or turn their head do so evenly on 1.9 to 1.21.1 while the player stands still. They stopped for up to 0.7 seconds now and then (#743).
+- And 37 more that only these games lack: piglins, hoglins, pillagers, ravagers, drowned, phantoms, foxes, bees, pandas, dolphins, turtles, fish, axolotls, goats, frogs, allays, wardens and others (#637).
+  Piglins, pillagers and allays have what they hold in their hands, and aim, strike and look at gold as on 26.4.1 (#705).
+- With the pack, players on 1.9 to 1.21.8 see what a copper golem carries, held before it in both hands. It seemed to walk between the chests with nothing (#731).
+  On 1.9 to 1.13.2 they see what a fox has in its mouth too.
 - On 1.16.5 and older, amethyst, lanterns up to 1.13.2, lightning rods and other small blocks no longer break at one click. The player holds the button for as long as on 26.4.1, and sees the
   cracks (#627).
 - From 1.9 to 1.12.2 with the pack, a click on kelp, seagrass or a sea pickle picks it. It went through them to the ground behind (#668).
@@ -32,11 +36,17 @@ What isn't clear from the titles of the pull requests. Take a line away once it 
 - A chest and an inventory full of full shulker boxes take about a third less time on every older version, and on 1.10.2 and older a chest of anything does too (#654).
 - Signs have their colors on older games: a line in a color of its own was black up to 1.15.2, and every dyed sign up to 1.13.2. They get the nearest color those games have, and of a dye the dark one, since bright text can hardly be read on their signs (#747).
 - A chunk with many signs takes about half the time on every older version, and one with many heads a third less on 1.8.9 (#663).
+- With `whole_height = true` or `true_heights = true`, players on 1.16.5 and older with the pack have their clouds again. The server makes those packs once more at its first start, and players download them
+  again (#672).
 - A chest and an inventory of blocks, food and other plain things take a quarter of the time on 1.12.2 and older (#670).
 - A chest of full written books takes about half the time on every older version (#673).
 - A chest and an inventory of enchanted gear take about a fifth less time on 1.15.2 and older (#676).
 - On a server with a data pack of many biomes, the longest call of a join takes a little over half as long, on every older version (#680).
 - A wall of chests is there in full on 1.8 to 1.12.2. Those games showed only its first chest, so most of a storage room was invisible (#650).
+- Without the pack, what hurts no longer looks harmless on older games. A cauldron of lava looked like one of water, powder snow like firm snow, and up to 1.9.4 magma like netherrack. They are a burning furnace, white glass
+  and a lit lamp now, and a sculk shrieker is a pale slab one sees in the dark (#748).
+- Without the pack, red, orange and yellow poplars and cherry trees have their color on every version that lacks them, as wool. They were green (#748).
+- On 1.12.2 and older a comparator that is on looks like one. It was dark and pointed the wrong way. And levers on a floor or a ceiling lie as they were set, not crosswise (#736).
 - Mobs that stand still, item frames, paintings and armor stands stay in sight on 1.8 to 1.12.2 when a player takes the pack in the world. They were gone until they moved or the player
   came back, and nearly every player of 1.8 takes it there the first time (#662).
 - Cushions are as high as they are on 26.4.1 for players on 1.9 to 1.19.3, with or without the pack. They were flat as a carpet. And from 1.20.2 to 1.21.1 players sit on top of it, not a quarter of a block too low (#694).
@@ -59,6 +69,8 @@ What isn't clear from the titles of the pull requests. Take a line away once it 
   together itself has the color of what is in it, where it was pink up to 1.20.4 (#703).
 - A shulker box says what is in it on 1.8 to 1.10.2, and a bundle on 1.8 to 1.16.5: the first five stacks and how many more. They were clay and a saddle with a name before, and the
   player had to put a box down to see which one it is (#747).
+- Without the pack, a warden is now an enderman up to 1.18.2 and no longer an iron golem, a phantom is a vex on 1.11 to 1.12.2 and no longer a bat, and a copper golem is a villager's child up to 1.20.4 and no
+  longer a vex. So an enemy looks like one, and a friend too. With the pack, a breeze no longer smokes black up to 1.20.2 (#661).
 - Menus of plugins are clean up to 1.21.4. A sword that is a button said how much damage it does although the plugin hides that, a disc what is on it, and up to 1.20.4 a pane that only
   fills a place said "Gray Stained Glass Pane" (#709).
 - No more pig in flames where a vault or a trial spawner is, on 1.8 to 1.20.4. A trial spawner shows its own mob while it waits for players and while it fights them, a vault what it can give while the player is near, and both are

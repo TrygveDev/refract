@@ -70,6 +70,7 @@ fn by_wear(l: mut Layer) {
     if l.number == INSIDE { return }
     l.number = 2 * (l.number - MOB_BASE) + 1
     l.item = 1073
+    l.reddens = not l.shines and not l.stays
 }
 
 // How a client tells the models apart.
@@ -90,6 +91,13 @@ fn looks_of(protocol: i32) -> List<Mob> {
         Mob { kind: kind_of("cow"), look: 2, shadow: 0.7, high: 1.4, layers: [Layer { shape: 1, shines: false, number: MOB_BASE + 28 }] },
         Mob { kind: kind_of("cow"), look: 2, baby: true, shadow: 0.35, high: 0.7, layers: [Layer { shape: 0, shines: false, number: MOB_BASE + 32 }] },
     ]
+    // Four that hold something, of which the third has no arms here.
+    for (name, shape, number) in [("piglin", 1usize, 80), ("pillager", 1usize, 84), ("allay", 0usize, 88), ("fox", 1usize, 96)] {
+        looks.push(Mob { kind: kind_of(name), look: 0, shadow: 0.5, high: 1.95, layers: [Layer { shape: shape, shines: false, number: MOB_BASE + number }] })
+    }
+    // This golem has arms.
+    looks.push(Mob { kind: kind_of("copper_golem"), look: 3, shadow: 0.5, high: 0.98, layers: [Layer { shape: 1, shines: false, number: MOB_BASE + 92 }] })
+    looks.push(Mob { kind: kind_of("piglin"), look: 0, baby: true, shadow: 0.25, high: 0.98, layers: [Layer { shape: 1, shines: false, number: MOB_BASE + 80 }] })
     // One of twelve displays, and a cube with another in it or with what it has inside.
     var twelve = List<Layer>()
     for n in [40, 44, 48, 52] { twelve.push(Layer { shape: 0, shines: false, number: MOB_BASE + n }) }
@@ -104,6 +112,21 @@ fn looks_of(protocol: i32) -> List<Mob> {
     var gear = List<Gear>()
     for (slot, item, number) in [(6, ARMOR, 74), (7, SADDLE, 76)] { gear.push(Gear { slot: slot, item: item, layers: [Layer { shape: 2, shines: false, number: MOB_BASE + number }] }) }
     looks.push(Mob { kind: kind_of("nautilus"), look: 0, shadow: 0.7, high: 0.95, layers: [Layer { shape: 0, shines: false, number: MOB_BASE + 70 }], gear: gear })
+    // A wolf that isn't pale, one that is angry, and one that is tame or sits, with a collar that has a model for each color and part.
+    for (look, shape, collar) in [(1, 0usize, 0usize), (10, 1, 0), (19, 0, 3), (28, 0, 3), (55, 2, 3)] {
+        var layers: List<Layer> = [Layer { shape: shape, shines: false, number: MOB_BASE + (if shape == 0 { 78 } else { 82 }) }]
+        if collar != 0 { layers.push(Layer { shape: collar, shines: false, dyed: true, stays: true, number: MOB_BASE + 90 }) }
+        looks.push(Mob { kind: kind_of("wolf"), look: look, shadow: 0.5, high: 0.85, layers: layers })
+    }
+    // A lamb with its wool, which has a model for each color and part, and those in red behind them all, and one without it. And children of the plains and of a swamp.
+    let wool = Layer { shape: 3, shines: false, dyed: true, reddens: true, number: MOB_BASE + 130 }
+    looks.push(Mob { kind: kind_of("sheep"), look: 0, baby: true, shadow: 0.35, high: 0.65, layers: [Layer { shape: 0, shines: false, number: MOB_BASE + 126 }, wool] })
+    looks.push(Mob { kind: kind_of("sheep"), look: 1, baby: true, shadow: 0.35, high: 0.65, layers: [Layer { shape: 0, shines: false, number: MOB_BASE + 126 }] })
+    for (look, number) in [(2, 200), (5, 204)] { looks.push(Mob { kind: kind_of("villager"), look: look, baby: true, shadow: 0.25, high: 0.98, layers: [Layer { shape: 0, shines: false, number: MOB_BASE + number }] }) }
+    // A white fox, and one that sits, which has a body of its own and the other's head and legs. A white fish, and two of the usual ones: an orange one and a gray one with red on it.
+    looks.push(Mob { kind: kind_of("fox"), look: 1, shadow: 0.4, high: 0.7, layers: [Layer { shape: 0, shines: false, family: 6, places: 0x3210, number: MOB_BASE + 210 }] })
+    looks.push(Mob { kind: kind_of("fox"), look: 3, shadow: 0.4, high: 0.7, layers: [Layer { shape: 0, shines: false, family: 6, places: 0x2150, number: MOB_BASE + 210 }] })
+    for (look, number) in [(0, 216), (65536, 220), (7 * 65536 + 14 * 16777216, 224)] { looks.push(Mob { kind: kind_of("tropical_fish"), look: look, shadow: 0.2, high: 0.4, layers: [Layer { shape: 0, shines: false, number: MOB_BASE + number }] }) }
     // Up to 1.13.2 the models are looks of an item that wears out, and those in red come behind them.
     if protocol < 477 {
         for look in mut looks {
@@ -210,6 +233,14 @@ fn named(all: List<Drawn>) -> List<(String, List<u8>)> {
 
 fn count(all: List<(String, List<u8>)>, name: str) -> usize { return all.filter(|p| p.0 == name).len() }
 
+// Which displays come, and which go.
+fn ids_come(all: List<(String, List<u8>)>) -> List<i32> { return all.filter(|p| p.0 == "spawn_entity").map(|p| first(p.1)) }
+
+fn ids_gone(all: List<(String, List<u8>)>) -> List<i32> {
+    let bodies = all.filter(|p| p.0 == "entity_destroy").map(|p| numbers(p.1))
+    return if bodies.is_empty() { [] } else { bodies[0].copy() }
+}
+
 fn numbers(body: List<u8>) -> List<i32> {
     var r = Reader.new(body.copy())
     var out = List<i32>()
@@ -271,7 +302,7 @@ fn a_mob_that_weathers_gets_its_other_look() {
     // Two layers of three parts for the three it had.
     assert(count(all, "entity_destroy") == 1usize and count(all, "spawn_entity") == 6usize)
     // One nobody has a picture of looks like the first.
-    assert(count(c.is_told(GOLEM, 0, "", 3), "spawn_entity") == 3usize)
+    assert(count(c.is_told(GOLEM, 0, "", 4), "spawn_entity") == 3usize)
 }
 
 @test
@@ -535,7 +566,7 @@ fn one_that_is_put_somewhere_looks_where_that_says() {
 }
 
 // Where a display was told to be, and how what it shows is turned.
-fn posed(body: List<u8>) -> List<f32> {
+pub fn posed(body: List<u8>) -> List<f32> {
     var r = Reader.new(body.copy())
     _ = r.varint()!
     // When it starts and how long it takes, each with its place and its kind before it.
@@ -750,6 +781,35 @@ fn a_skeleton_aims_with_its_bow_and_a_zombie_stretches_its_arms() {
     for i in 0usize..2 { assert((shown[i] - 80.0).abs() < 0.5 and (raised[i] - 120.0).abs() < 0.5, "{shown} {raised}") }
 }
 
+// Which mob the first step is told of when the server has `name` come.
+fn comes_as(c: Client, name: str) -> i32 {
+    var w = Writer.new()
+    w.varint(GOLEM)
+    w.raw([7; 16])
+    w.varint(kind_of(name))
+    w.raw([1, 2, 3])
+    let body = w.into_bytes()
+    assert(c.l.disguise(c.m, id_of("entity_velocity"), body.copy()) == body)
+    var r = Reader.new(c.l.disguise(c.m, id_of("spawn_entity"), body))
+    assert(r.varint()! == GOLEM and r.bytes(16usize)! == [7; 16])
+    let kind = r.varint()!
+    assert(r.rest() == [1, 2, 3])
+    return kind
+}
+
+// Their stand-ins would be seen by what they make: a blaze's smoke and an enderman's purple cloud.
+@test
+fn behind_a_breeze_is_a_mob_that_does_not_smoke() {
+    for (client, breeze) in [(107, "skeleton"), (754, "skeleton"), (764, "skeleton"), (765, "breeze"), (774, "breeze")] {
+        var c = joined(client, 8usize)
+        assert(comes_as(c, "breeze") == kind_of(breeze) and comes_as(c, "parched") == kind_of("parched"), "{client}")
+        // The pack here has no look for a warden, so that is its stand-in as before. And so is every mob for who has no pack.
+        assert(comes_as(c, "warden") == kind_of("warden"), "{client}")
+        c.m.wear([], how_of(client), 0usize)
+        assert(comes_as(c, "breeze") == kind_of("breeze"), "{client}")
+    }
+}
+
 @test
 fn a_baby_has_a_shape_of_its_own_and_grows_out_of_it() {
     var c = joined(767, 8usize)
@@ -808,6 +868,168 @@ fn a_cow_of_a_cold_place_is_shown_and_the_usual_one_left_to_the_game() {
     assert(cow(mut c, 6, 16, 8, 0) == 0usize)
     // The game does those by itself from then on.
     for id in 3..7 { assert(c.gets("entity_metadata", one_entry_of(id, 18, 23, 3)).len() == 1usize) }
+}
+
+// The wolf's data: its coat by the registry, whether it sits and is tame, the color of its collar, and until when it is angry.
+fn a_wolf(id: i32, coat: i32, flags: u8, dye: i32, angry: i64) -> Writer {
+    var w = Writer.new()
+    w.varint(id)
+    w.raw([18, 0, flags, 21, 1])
+    w.varint(dye)
+    w.raw([22, 2])
+    w.varlong(angry)
+    w.raw([23, 25])
+    w.varint(coat)
+    w.u8(0xFF)
+    return w
+}
+
+fn it_is(time: i64) -> Writer {
+    var w = Writer.new()
+    w.i64(time)
+    w.varint(0)
+    return w
+}
+
+// The numbers of the models that are shown.
+fn models(all: List<(String, List<u8>)>) -> List<i32> {
+    var out = List<i32>()
+    for (name, body) in all {
+        if name != "entity_metadata" { continue }
+        let bytes = body.copy()
+        // An `item_model` or a number, both of which end in the model's as a float.
+        for at in 0usize..bytes.len().max(4) - 4 {
+            var r = Reader.new(bytes[at..at + 4])
+            let n = r.f32()!
+            if n >= f32.nearest(MOB_BASE) and n < f32.nearest(MOB_BASE + 1000) { out.push(i32.wrap(i64.saturate(f64(n))) - MOB_BASE) }
+        }
+    }
+    return out
+}
+
+@test
+fn a_wolf_looks_as_its_coat_its_owner_and_its_mood_have_it() {
+    var c = joined(766, 8usize)
+    assert(c.l.lists(mut c.m, a_registry("minecraft:wolf_variant", ["minecraft:pale", "minecraft:ashen"])).len() > 0usize)
+    // The usual coat is the game's own, whatever else it is.
+    _ = c.spawns_a("wolf", 1, 0.0)
+    assert(count(c.gets("entity_metadata", a_wolf(1, 0, 5, 3, 0)), "spawn_entity") == 0usize)
+    // A wild one, a tame one, which has a collar, and one that sits.
+    var sat = List<i32>()
+    for (id, flags, dye, angry, shown, first_of_collar) in [(2, 0u8, 14, -1i64, 3usize, 0), (3, 4, 14, 0, 5, 118), (4, 4, 0, 0, 5, 90), (5, 5, 3, 0, 3, 96)] {
+        _ = c.spawns_a("wolf", id, 0.0)
+        let all = c.gets("entity_metadata", a_wolf(id, 1, flags, dye, angry))
+        assert(count(all, "spawn_entity") == shown, "{id}: {count(all, "spawn_entity")}")
+        assert(first_of_collar == 0 or models(all).contains(first_of_collar), "{id}: {models(all)}")
+        sat = ids_come(all)
+    }
+    // Another color, and one that gets up.
+    let dyed = one_entry_of(3, 21, 1, 1)
+    assert(models(c.gets("entity_metadata", dyed)).contains(92))
+    let up = c.gets("entity_metadata", one_entry_of(5, 18, 0, 4))
+    assert(ids_gone(up) == sat, "{ids_gone(up)}, not {sat}")
+    assert(count(up, "entity_destroy") == 1usize and models(up).contains(79) and models(up).contains(96) and not models(up).contains(83))
+    // Its collar doesn't turn red with it.
+    var hurt = Writer.new()
+    for n in [5, 1, 0, 0] { hurt.varint(n) }
+    hurt.bool(false)
+    assert(count(c.gets("damage_event", hurt), "entity_metadata") == 3usize)
+}
+
+// A young one's data: that it is one, and `more` behind it.
+fn a_young_one(id: i32, more: List<u8>) -> Writer {
+    var w = Writer.new()
+    w.varint(id)
+    w.raw([16, 8, 1])
+    w.raw(more)
+    w.u8(0xFF)
+    return w
+}
+
+@test
+fn a_lamb_has_wool_of_its_color_until_it_is_shorn() {
+    var c = joined(767, 8usize)
+    // Nothing is said of the wool of a white one.
+    let lambs: List<(i32, List<u8>, i32)> = [(1, [], 130), (2, [18, 0, 3], 136)]
+    for (id, wool, model) in lambs {
+        _ = c.spawns_a("sheep", id, 0.0)
+        let all = c.gets("entity_metadata", a_young_one(id, wool.copy()))
+        assert(count(all, "spawn_entity") == 5usize and models(all).contains(127) and models(all).contains(model) and models(all).contains(model + 1), "{id}: {models(all)}")
+    }
+    // Its wool turns red with it.
+    var hurt = Writer.new()
+    for n in [2, 1, 0, 0] { hurt.varint(n) }
+    hurt.bool(false)
+    assert(models(c.gets("damage_event", hurt)).contains(130 + 2 * 16 + 6))
+    let shorn = c.gets("entity_metadata", one_entry_of(2, 18, 0, 3 + 16))
+    assert(count(shorn, "entity_destroy") == 1usize and count(shorn, "spawn_entity") == 3usize)
+    // Grown up it is the game's own, whose data nobody reads from then on.
+    let grown = c.gets("entity_metadata", one_entry_of(2, 16, 8, 0))
+    assert(count(grown, "entity_destroy") == 1usize and count(grown, "spawn_entity") == 0usize)
+    assert(c.gets("entity_metadata", one_entry_of(2, 18, 0, 5)).len() == 1usize)
+}
+
+@test
+fn a_grown_one_that_never_has_a_look_costs_nothing_before_the_pack_is_there() {
+    // A sheep has a look only while it is young, a fox on 1.13.2 always, and 1.21.8 has all foxes but the young ones and every salmon.
+    for (protocol, kind, young, waits) in [(772, "sheep", false, false), (772, "sheep", true, true), (772, "fox", false, false), (772, "salmon", false, false), (404, "fox", false, true)] {
+        var c = joined(protocol, 8usize)
+        c.m = Likeness.new()
+        _ = c.spawns_a(kind, 1, 0.0)
+        assert(c.l.watches(c.m, id_of("rel_entity_move")) == (kind != "salmon"), "{kind} on {protocol}")
+        _ = c.gets("entity_metadata", if young { a_young_one(1, []) } else { one_entry_of(1, 9, 3, 0) })
+        assert(c.l.watches(c.m, id_of("rel_entity_move")) == waits, "{kind} on {protocol}, young: {young}")
+    }
+}
+
+@test
+fn a_child_wears_what_they_wear_where_it_is_from() {
+    var c = joined(767, 8usize)
+    // From a swamp, with what it does and how well behind that, and one of which nothing is said.
+    let children: List<(i32, List<u8>, i32)> = [(1, [19, 18, 5, 11, 1, 6, 1, 0], 205), (2, [], 201)]
+    for (id, from, model) in children {
+        _ = c.spawns_a("villager", id, 0.0)
+        assert(models(c.gets("entity_metadata", a_young_one(id, from.copy()))).contains(model))
+    }
+}
+
+@test
+fn an_angry_wolf_calms_down_when_its_time_has_come() {
+    var c = joined(766, 8usize)
+    _ = c.l.lists(mut c.m, a_registry("minecraft:wolf_variant", ["minecraft:pale", "minecraft:ashen"]))
+    _ = c.spawns_a("wolf", 1, 0.0)
+    assert(not c.l.watches(c.m, id_of("update_time")))
+    assert(models(c.gets("entity_metadata", a_wolf(1, 1, 0, 14, 500))) == [83, 84, 85])
+    // Not before that, and then nobody has to know the time any longer.
+    assert(c.gets("update_time", it_is(499)).len() == 1usize and c.l.watches(c.m, id_of("update_time")))
+    let calm = c.gets("update_time", it_is(500))
+    assert(count(calm, "entity_destroy") == 1usize and models(calm) == [79, 80, 81])
+    assert(not c.l.watches(c.m, id_of("update_time")))
+}
+
+@test
+fn one_that_sits_has_most_models_of_one_that_stands() {
+    var c = joined(767, 8usize)
+    _ = c.spawns_a("fox", 1, 0.0)
+    assert(models(c.gets("entity_metadata", one_entry_of(1, 18, 1, 1))) == [211, 212, 213])
+    let sits = c.gets("entity_metadata", one_entry_of(1, 19, 0, 1))
+    assert(count(sits, "entity_destroy") == 1usize and models(sits) == [215, 211, 212], "{models(sits)}")
+}
+
+// The pack has 22 of 3072 kinds. Another looks like the one of them that is most like it.
+@test
+fn a_rare_fish_looks_like_the_usual_one_nearest_to_it() {
+    var c = joined(767, 8usize)
+    for (id, variant, model) in [(1, 65536, 221), (2, 65536 + 256 * 3 + 1 + 5 * 16777216, 221), (3, 9 * 65536 + 14 * 16777216, 225), (4, 9 * 65536 + 3 * 16777216, 217), (5, 0, 217)] {
+        _ = c.spawns_a("tropical_fish", id, 0.0)
+        var w = Writer.new()
+        w.varint(id)
+        w.raw([17, 1])
+        w.varint(variant)
+        w.u8(0xFF)
+        let all = c.gets("entity_metadata", w)
+        assert(models(all).contains(model), "{id}: {models(all)}")
+    }
 }
 
 // What a cube wears on its body, behind a hand without anything in it.

@@ -6,7 +6,7 @@
 ///
 /// ```text
 /// "RFLK", 1 byte format, u32 where the names start
-/// packs: bytes: protocols, 20 bytes SHA-1, size, turns, 1 byte how, u32 of the items' stand-ins, and
+/// packs: bytes: protocols, 20 bytes SHA-1, 20 bytes SHA-1 of the one with the game's clouds, size, turns, 1 byte how, u32 of the items' stand-ins, and
 ///   turns:  states the client changes by itself: first since the end of the last, count
 ///   items:  item since, 0 or 1 + the item it goes as, and where they are told apart by wear: its number
 ///           times 4, plus 1 if it is only carried by that item and 2 if it isn't in the hand, and how many uses it has
@@ -15,15 +15,15 @@
 ///   coats:  items: the ones they go as; patterns: count of states, and for each of those its count of models and their
 ///           numbers among the block's times 8, plus which side of the block it is shown from (`Model`); blocks: first state since, pattern, first model, which of the items
 ///   mobs:   type, which of the type's looks times 2, plus 1 if it is a baby's, how wide its shadow is and how high it stands in hundredths of a block, and its layers: which shape
-///           times 2, plus 1 if it shines, and the number of its first model behind `MOB_BASE` and one more, or 0 for what the mob has inside.
-///           Where items are told apart by wear, that number is the wear, and behind it the item that has it. Then what it can
+///           times 32, plus 1 if it shines, 2 if it is dyed, 4 if it has models for when it is hurt, 8 if it never turns red and 16 if its models are at `MOB_PLACES`, and the number of its first model behind `MOB_BASE` and one more, or 0 for what the mob has inside.
+///           Where items are told apart by wear, that number is the wear, and behind it the item that has it. Then which of `MOB_PLACES`, if any, and what it can
 ///           wear: slot, item, how large the mob is below it in ten thousandths, from how high up in thousandths of a block, and its layers
 /// names: item since, text name in the game's registry or nothing, text English name or nothing, how rare it is,
 ///   slot it is worn in or 0, and with a slot: text what it looks like there
 /// ```
 module textures.looks
 
-import gen.looks.{LOOKS}
+import gen.looks.{LOOKS, MOB_PLACES}
 import std.bytes.{hex}
 import textures.trims.{TRIMS_FROM}
 import textures.worn.{Base}
@@ -50,6 +50,16 @@ pub struct Pack {
     pub protocols: List<i32>
     pub sha1: String
     pub size: usize
+    // The SHA-1 of the one that leaves the game its clouds (`recipe`), which is as large. From 1.17 on it is the same one.
+    cloudy: String
+}
+
+impl Pack {
+    fn with(self, clouds: bool) -> Pack {
+        var out = self.copy()
+        if clouds { out.sha1 = self.cloudy.copy() }
+        return out
+    }
 }
 
 /// `count` block states from `first` on go as `target`, `target + step` and so on.
@@ -352,10 +362,24 @@ pub struct Layer {
     pub shape: usize
     /// Whether it is as bright in the dark as in the light.
     pub shines: bool
-    /// The model of its first bone. Those of the others follow. Or `INSIDE`, and the shape only says where that is.
+    /// Whether it has the color of its mob's collar or wool. Then there are its models in each of the sixteen, one color behind the other.
+    pub dyed: bool = false
+    /// Whether there are its models once more behind those of all bones, in red as a game draws a mob that is hurt.
+    pub reddens: bool = false
+    /// Whether it stays as it is when the mob is hurt.
+    pub stays: bool = false
+    /// The model of its first bone. Those of the others follow, if it has no `places`. Or `INSIDE`, and the shape only says where that is.
     pub number: i32
-    /// Where models are told apart by wear, the item that has them, by its ID, and `number` is how worn it is. Behind those of all bones are they once more in red.
+    /// Where models are told apart by wear, the item that has them, by its ID, and `number` is how worn it is.
     pub item: i32 = 0
+    /// If it shares models with others (`gen.looks.MOB_PLACES`): how many there are together, and which of them each of its bones has, four bits for one.
+    pub family: i32 = 0
+    pub places: u64 = 0
+}
+
+impl Layer {
+    /// How far behind its first model that of bone `i` is.
+    pub fn place(self, i: usize) -> i32 { return if self.family == 0 { i32.wrap(i) } else { i32.wrap(self.places >> u32.wrap(i * 4) & 15) } }
 }
 
 /// All a pack changes.
@@ -377,24 +401,30 @@ pub struct Looks {
     pub bases: u32
 }
 
-const FORMAT: u8 = 12
+const FORMAT: u8 = 14
 const MOST: usize = 65536
 // How a table says `How.Worn`.
 const WORN: u8 = 3
 
 // The data is generated, and a test reads it all, so a fault in it is a build fault and panics.
 
-/// Every pack, in the order the recipe has them.
-pub fn packs() -> List<Pack> {
+/// Every pack, in the order the recipe has them: those that leave games up to 1.16.5 their `clouds`, or those that don't.
+pub fn packs(clouds: bool = false) -> List<Pack> {
     match all_packs() {
-        ok(made) => return made,
+        ok(made) => return made.map(|p| p.with(clouds)),
         err(e) => panic("gen/looks.bin: {e.message}. Run node tools/textures/build.js"),
     }
 }
 
 /// The pack for clients of `protocol`, if there is one.
-pub fn pack_for(protocol: i32) -> Pack? {
-    return if let part = part_for(protocol) { some(part.pack.copy()) } else { none }
+pub fn pack_for(protocol: i32, clouds: bool = false) -> Pack? {
+    return if let part = part_for(protocol) { some(part.pack.with(clouds)) } else { none }
+}
+
+/// The one of the two that is served at `url`, which ends in its SHA-1.
+pub fn pack_at(protocol: i32, url: String) -> Pack? {
+    let part = part_for(protocol) else return none
+    return some(part.pack.with(url.ends_with("{part.pack.cloudy}.zip")))
 }
 
 /// Its number among them, and so in the recipe.
@@ -572,8 +602,8 @@ fn head(r: mut Reader) -> Pack ! WireError {
     for _ in 0usize..(try r.count(MOST)) {
         protocols.push(try r.varint())
     }
-    let sha1 = hex(try r.bytes(20))
-    return Pack { protocols: protocols, sha1: sha1, size: usize.wrap(try r.varint()) }
+    let (sha1, cloudy) = (hex(try r.bytes(20)), hex(try r.bytes(20)))
+    return Pack { protocols: protocols, sha1: sha1, cloudy: cloudy, size: usize.wrap(try r.varint()) }
 }
 
 fn all_packs() -> List<Pack> ! WireError {
@@ -674,7 +704,8 @@ fn layers_in(r: mut Reader, how: How) -> List<Layer> ! WireError {
     for _ in 0usize..(try r.count(MOST)) {
         let (shape, model) = (try r.varint(), try r.varint())
         let item = if how == How.Worn and model != 0 { try r.varint() } else { 0 }
-        out.push(Layer { shape: usize.wrap(shape / 2), shines: shape % 2 == 1, number: if model == 0 { INSIDE } else if item != 0 { model } else { MOB_BASE + model - 1 }, item: item })
+        let (family, places) = if shape / 16 % 2 == 1 { MOB_PLACES[usize.wrap(try r.varint()) % MOB_PLACES.len()] } else { (0, 0u64) }
+        out.push(Layer { family: family, places: places, shape: usize.wrap(shape / 32), shines: shape % 2 == 1, dyed: shape / 2 % 2 == 1, reddens: shape / 4 % 2 == 1, stays: shape / 8 % 2 == 1, number: if model == 0 { INSIDE } else if item != 0 { model } else { MOB_BASE + model - 1 }, item: item })
     }
     return out
 }
@@ -705,8 +736,12 @@ fn coats_in(r: mut Reader) -> Coats ! WireError {
 @test
 fn the_table_reads_to_its_end() {
     var last = 0usize
-    for p in packs() {
+    for (place, p) in packs().enumerate() {
         assert(p.sha1.len() == 40usize and p.size > 0usize and not p.protocols.is_empty())
+        let cloudy = packs(clouds: true)[place].copy()
+        assert(cloudy.sha1.len() == 40usize and cloudy.size == p.size and (cloudy.sha1 == p.sha1) == (p.protocols[0] >= 755))
+        for one in [p.copy(), cloudy.copy()] { assert(pack_at(p.protocols[0], "http://localhost:8163/{one.sha1}.zip")!.sha1 == one.sha1) }
+        assert(pack_at(p.protocols[0], String())!.sha1 == p.sha1 and pack_for(p.protocols[0], clouds: true)!.sha1 == cloudy.sha1)
         for protocol in p.protocols {
             assert(pack_for(protocol)!.sha1 == p.sha1 and packs()[place_of(protocol)!].sha1 == p.sha1)
             let looks = looks_for(protocol)

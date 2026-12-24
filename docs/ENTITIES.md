@@ -19,21 +19,21 @@ if neither its width nor its height is more than 35 % off, so that aiming and hi
 
 | Client | Itself | Stand-in of its size | Stand-in of another size | Not shown |
 |---|---|---|---|---|
-| 1.8 to 1.8.9 | 71 | 71 | 21 | 0 |
-| 1.9 to 1.9.4 | 82 | 63 | 18 | 0 |
-| 1.10 to 1.10.2 | 85 | 64 | 14 | 0 |
-| 1.11 to 1.11.2 | 91 | 61 | 11 | 0 |
-| 1.12 to 1.12.2 | 93 | 59 | 11 | 0 |
-| 1.13 to 1.13.2 | 102 | 54 | 7 | 0 |
-| 1.14 to 1.14.4 | 108 | 49 | 6 | 0 |
-| 1.15 to 1.15.2 | 109 | 49 | 5 | 0 |
-| 1.16 to 1.16.1 | 113 | 45 | 5 | 0 |
-| 1.16.2 to 1.16.5 | 114 | 44 | 5 | 0 |
-| 1.17 to 1.18.2 | 119 | 40 | 4 | 0 |
-| 1.19 to 1.19.2 | 131 | 29 | 3 | 0 |
-| 1.19.3 | 134 | 28 | 1 | 0 |
-| 1.19.4 to 1.20.2 | 141 | 22 | 0 | 0 |
-| 1.20.3 to 1.20.4 | 143 | 20 | 0 | 0 |
+| 1.8 to 1.8.9 | 71 | 70 | 22 | 0 |
+| 1.9 to 1.9.4 | 82 | 62 | 19 | 0 |
+| 1.10 to 1.10.2 | 85 | 63 | 15 | 0 |
+| 1.11 to 1.11.2 | 91 | 60 | 12 | 0 |
+| 1.12 to 1.12.2 | 93 | 58 | 12 | 0 |
+| 1.13 to 1.13.2 | 102 | 53 | 8 | 0 |
+| 1.14 to 1.14.4 | 108 | 48 | 7 | 0 |
+| 1.15 to 1.15.2 | 109 | 48 | 6 | 0 |
+| 1.16 to 1.16.1 | 113 | 44 | 6 | 0 |
+| 1.16.2 to 1.16.5 | 114 | 43 | 6 | 0 |
+| 1.17 to 1.18.2 | 119 | 39 | 5 | 0 |
+| 1.19 to 1.19.2 | 131 | 28 | 4 | 0 |
+| 1.19.3 | 134 | 27 | 2 | 0 |
+| 1.19.4 to 1.20.2 | 141 | 21 | 1 | 0 |
+| 1.20.3 to 1.20.4 | 143 | 19 | 1 | 0 |
 | 1.20.5 to 1.21.1 | 147 | 16 | 0 | 0 |
 | 1.21.2 to 1.21.5 | 150 | 13 | 0 | 0 |
 | 1.21.6 to 1.21.8 | 151 | 12 | 0 | 0 |
@@ -57,6 +57,7 @@ its size below goes on deciding what a click or a blow hits. [MOB_LOOKS](dev/MOB
 | Bogged | 1.9 to 1.20.4 |
 | Breeze | 1.9 to 1.20.2 |
 | Camel | 1.9 to 1.19.2 |
+| Camel Husk | 1.9 to 1.21.10 |
 | Cod | 1.9 to 1.12.2 |
 | Copper Golem | 1.9 to 1.21.8 |
 | Creaking | 1.9 to 1.21.1 |
@@ -100,10 +101,43 @@ its size below goes on deciding what a click or a blow hits. [MOB_LOOKS](dev/MOB
 | Zombie Nautilus | 1.9 to 1.21.10 |
 
 Of the happy ghast only the young look so, on 1.9 to 1.19.3.
+Of the sheep only the young look so, on 1.9 to 1.21.11.
+Of the mooshroom only the young look so, on 1.9 to 1.21.11.
+Of the rabbit only the young look so, on 1.9 to 1.21.11.
+Of the ocelot only the young look so, on 1.9 to 1.21.11.
+Of the cat only the young look so, on 1.9 to 1.21.11.
+Of the horse only the young look so, on 1.9 to 1.21.11.
+Of the donkey only the young look so, on 1.9 to 1.21.11.
+Of the mule only the young look so, on 1.9 to 1.21.11.
+Of the skeleton horse only the young look so, on 1.9 to 1.21.11.
+Of the zombie horse only the young look so, on 1.9 to 1.21.11.
+Of the villager only the young look so, on 1.9 to 1.21.11.
+Of the zombie villager only the young look so, on 1.9 to 1.21.11.
+Of the zombie only the young look so, on 1.9 to 1.21.11.
+Of the zombified piglin only the young look so, on 1.9 to 1.21.11.
+Of the cow only the young look so, on 1.9 to 1.21.11.
+Of the pig only the young look so, on 1.9 to 1.21.11.
+Of the chicken only the young look so, on 1.9 to 1.21.11.
+Of the wolf only the young look so, on 1.9 to 1.21.11.
+Of the polar bear only the young look so, on 1.10 to 1.21.11.
+Of the husk only the young look so, on 1.10 to 1.21.11.
+Of the llama only the young look so, on 1.11 to 1.21.11.
+Of the drowned only the young look so, on 1.13 to 1.21.11.
+Of the dolphin only the young look so, on 1.13 to 1.21.11.
+Of the turtle only the young look so, on 1.13 to 1.21.11.
+Of the fox only the young look so, on 1.14 to 1.21.11.
+Of the panda only the young look so, on 1.14 to 1.21.11.
+Of the trader llama only the young look so, on 1.14 to 1.21.11.
+Of the bee only the young look so, on 1.15 to 1.21.11.
+Of the piglin only the young look so, on 1.16 to 1.21.11.
+Of the strider only the young look so, on 1.16 to 1.21.11.
+Of the hoglin only the young look so, on 1.16 to 1.21.11.
+Of the zoglin only the young look so, on 1.16 to 1.21.11.
+Of the axolotl only the young look so, on 1.17 to 1.21.11.
+Of the goat only the young look so, on 1.17 to 1.21.11.
+Of the camel only the young look so, on 1.19.3 to 1.21.11.
+Of the armadillo only the young look so, on 1.20.5 to 1.21.11.
 
-A cow of a cold or a warm place looks so too, on 1.9 to 1.21.4.
-A pig of a cold or a warm place looks so too, on 1.9 to 1.21.4.
-A chicken of a cold or a warm place looks so too, on 1.9 to 1.21.4.
 
 ## What each one is shown as
 
@@ -133,7 +167,7 @@ bold. **Name** says whether the player reads the real name when they aim at it, 
 | Cherry Boat | 1.38 × 0.56 | 1.19.4 | Oak Boat (1.8 to 1.19.3) | yes |
 | Cherry Boat with Chest | 1.38 × 0.56 | 1.19.4 | Oak Boat with a smaller chest (1.8 to 1.18.2); Oak Boat with Chest (1.19 to 1.19.3) | yes |
 | Cod | 0.5 × 0.3 | 1.13 | its item in the hand of an invisible Armor Stand (1.8 to 1.12.2) |  |
-| Copper Golem | 0.49 × 0.98 | 1.21.9 | Bat (1.8 to 1.10.2); Vex (1.11 to 1.20.4); Iron Golem (1.20.5 to 1.21.8) | yes |
+| Copper Golem | 0.49 × 0.98 | 1.21.9 | Villager, **0.3 × 0.9** (1.8 to 1.8.9); Villager, **0.3 × 0.98** (1.9 to 1.20.4); Iron Golem (1.20.5 to 1.21.8) | yes |
 | Creaking | 0.9 × 2.7 | 1.21.2 | Skeleton (1.8 to 1.10.2); Wither Skeleton (1.11 to 1.21.1) | yes |
 | Cushion | 1 × 0.25 | 26.3 | a Falling Block of a carpet in its color, a quarter as high and clicked a whole block high, with an invisible seat (1.8 to 1.8.9); four Falling Blocks of a carpet in its color, one on the other, as high as a cushion and clicked a whole block high, with an invisible seat (1.9 to 1.19.3); a Block Display of a carpet in its color, four times as high as a carpet (1.19.4 to 26.2) |  |
 | Dark Oak Boat | 1.38 × 0.56 | 1.9 | Oak Boat (1.8 to 1.8.9) |  |
@@ -173,7 +207,7 @@ bold. **Name** says whether the player reads the real name when they aim at it, 
 | Panda | 1.3 × 1.25 | 1.14 | Cow, **0.9 × 1.3** (1.8 to 1.8.9); Cow, **0.9 × 1.4** (1.9 to 1.9.4); Polar Bear (1.10 to 1.13.2) | yes |
 | Parched | 0.6 × 1.99 | 1.21.11 | Skeleton (1.8 to 1.21.10) | yes |
 | Parrot | 0.5 × 0.9 | 1.12 | Bat (1.8 to 1.11.2) | yes |
-| Phantom | 0.9 × 0.5 | 1.13 | Bat, **0.5 × 0.9** (1.8 to 1.12.2) | yes |
+| Phantom | 0.9 × 0.5 | 1.13 | Bat, **0.5 × 0.9** (1.8 to 1.10.2); Vex, **0.4 × 0.8** (1.11 to 1.12.2) | yes |
 | Piglin | 0.6 × 1.95 | 1.16 | Zombie Pigman (1.8 to 1.15.2) | yes |
 | Piglin Brute | 0.6 × 1.95 | 1.16.2 | Zombie Pigman (1.8 to 1.15.2); Zombified Piglin (1.16 to 1.16.1) | yes |
 | Pillager | 0.6 × 1.95 | 1.14 | Zombie (1.8 to 1.10.2); Vindicator (1.11 to 1.13.2) | yes |
@@ -201,7 +235,7 @@ bold. **Name** says whether the player reads the real name when they aim at it, 
 | Vex | 0.4 × 0.8 | 1.11 | Bat (1.8 to 1.10.2) | yes |
 | Vindicator | 0.6 × 1.95 | 1.11 | Zombie (1.8 to 1.10.2) | yes |
 | Wandering Trader | 0.6 × 1.95 | 1.14 | Villager (1.8 to 1.13.2) | yes |
-| Warden | 0.9 × 2.9 | 1.19 | Iron Golem, **1.4 × 2.9** (1.8 to 1.8.9); Iron Golem, **1.4 × 2.7** (1.9 to 1.18.2) | yes |
+| Warden | 0.9 × 2.9 | 1.19 | Enderman, **0.6 × 2.9** (1.8 to 1.18.2) | yes |
 | Wind Charge | 0.31 × 0.31 | 1.20.3 | Small Fireball (1.8 to 1.8.9); Shulker Bullet (1.9 to 1.20.2) |  |
 | Wind Charge of a breeze | 0.31 × 0.31 | 1.20.5 | Small Fireball (1.8 to 1.8.9); Shulker Bullet (1.9 to 1.20.2); Wind Charge (1.20.3 to 1.20.4) |  |
 | Zoglin | 1.4 × 1.4 | 1.16 | Cow, **0.9 × 1.3** (1.8 to 1.8.9); Cow, **0.9 × 1.4** (1.9 to 1.9.4); Polar Bear (1.10 to 1.15.2) | yes |
@@ -252,6 +286,7 @@ These are themselves, but their game is older than the look or the behaviour, so
 | Thrown Egg | item (1.8 to 1.13.2) |
 | Thrown Ender Pearl | item (1.8 to 1.13.2) |
 | Trident | glint (1.13 to 1.14.4) |
+| Villager | what it holds (1.8 to 1.13.2) |
 | Vindicator | celebrating (1.11 to 1.13.2) |
 | Witch | celebrating (1.8 to 1.13.2) |
 | Wolf | breed, armour (1.8 to 1.20.4) |
@@ -282,7 +317,7 @@ These are themselves, but their game is older than the look or the behaviour, so
 | Cherry Boat | shaking over bubbles (1.8 to 1.12.2) |
 | Cherry Boat with Chest | shaking over bubbles (1.8 to 1.12.2) |
 | Cod | wriggling, turning red when it is hit, being dark at night (1.8 to 1.12.2) |
-| Copper Golem | weathering, handling items (1.8 to 1.21.8); what it holds (1.8 to 1.10.2, 1.20.5 to 1.21.8) |
+| Copper Golem | weathering, handling items (1.8 to 1.21.8); what it holds (1.8 to 1.13.2, 1.20.5 to 1.21.8) |
 | Creaking | glowing eyes, falling apart (1.8 to 1.21.1) |
 | Cushion | three quarters of its height (1.8 to 1.8.9) |
 | Dark Oak Boat | shaking over bubbles (1.8 to 1.8.9) |
@@ -338,6 +373,7 @@ These are themselves, but their game is older than the look or the behaviour, so
 | Turtle | baby (1.8 to 1.12.2) |
 | Vex | charging (1.8 to 1.10.2) |
 | Vindicator | celebrating (1.8 to 1.10.2) |
+| Wandering Trader | what it holds (1.8 to 1.13.2) |
 | Warden | heartbeat (1.8 to 1.18.2) |
 | Zombie Nautilus | baby (1.8 to 1.21.1); sitting and tame, climate variant, armour, saddle (1.8 to 1.21.10) |
 

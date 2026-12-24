@@ -106,6 +106,11 @@ fallback block green_wool_* -> oak_*
 fallback block pale_oak_log -> acacia_log -- the other gray bark
 fallback block pale_oak_wood -> acacia_wood
 fallback block pale_oak_leaves -> dark_oak_leaves
+# A forest is known from afar by its color, and no older leaves have these.
+fallback block red_poplar_leaves -> red_wool
+fallback block orange_poplar_leaves -> orange_wool
+fallback block yellow_poplar_leaves -> yellow_wool
+fallback block cherry_leaves -> pink_wool
 fallback block pale_oak_sapling -> dark_oak_sapling
 fallback block cherry_sapling -> allium -- pink on a thin stem
 fallback block potted_pale_oak_sapling -> potted_dark_oak_sapling
@@ -272,10 +277,13 @@ fallback block spore_blossom -> pink_tulip
 fallback block big_dripleaf -> jungle_leaves
 fallback block big_dripleaf_stem -> sugar_cane
 fallback block small_dripleaf -> fern
-fallback block powder_snow -> snow_block
+# One can stand on it, and freezes there all the same (docs/dev/ROADMAP.md). So it may not look like firm snow.
+fallback block powder_snow -> white_stained_glass
 fallback block sculk | sculk_catalyst -> black_wool | obsidian
 fallback block sculk_sensor | calibrated_sculk_sensor -> daylight_detector
-fallback block sculk_shrieker -> stone
+# It calls the warden. As high as a slab, and light enough to be seen in the dark.
+fallback block sculk_shrieker -> quartz_slab
+fallback item sculk_shrieker -> stone -- a slab in the hand goes onto another slab
 fallback block frogspawn -> lily_pad
 fallback block ochre_froglight -> glowstone
 fallback block verdant_froglight | pearlescent_froglight -> sea_lantern
@@ -296,7 +304,7 @@ fallback item stonecutter -> stone -- a slab in the hand goes onto another slab
 fallback block loom -> crafting_table
 fallback block lectern -> bookshelf
 fallback block chiseled_bookshelf -> bookshelf
-fallback block bell -> gold_block
+fallback block bell -> yellow_terracotta -- there is one in every village, and nobody finds a block of gold there
 fallback block soul_lantern -> lantern
 fallback block lantern -> torch
 fallback block soul_campfire -> campfire
@@ -417,7 +425,7 @@ fallback item scaffolding -> sugar_cane
 fallback item end_rod -> blaze_rod
 fallback item pointed_dripstone -> flint
 fallback item soul_campfire -> campfire
-fallback item campfire -> blaze_powder
+fallback item campfire -> charcoal -- what is left of one, and not dearer than it is
 fallback item barrel | copper_chest | *_copper_chest -> trapped_chest -- two chests side by side take no third
 fallback item leaf_litter -> brown_dye
 fallback item short_dry_grass | tall_dry_grass -> wheat
@@ -575,7 +583,7 @@ fallback item chorus_fruit -> apple
 fallback item popped_chorus_fruit -> nether_brick
 fallback item dragon_breath -> magenta_dye -- an empty bottle is filled at water
 fallback item elytra -> leather_chestplate -- worn in the chest slot
-fallback item end_crystal -> nether_star
+fallback item end_crystal -> prismarine_crystals -- a nether star is far dearer
 fallback item shulker_shell -> purple_dye
 fallback item lingering_potion | splash_potion -> potion
 fallback item spectral_arrow | tipped_arrow -> arrow
@@ -628,7 +636,7 @@ fallback entity_type wolf -> Wolf
 fallback entity_type panda | polar_bear | sniffer -> polar_bear | cow | Cow -- a horse is wider, but takes the right click a sword or a shield needs
 fallback entity_type bee | parrot -> parrot | bat | Bat
 fallback entity_type allay -> vex -- it holds things too
-fallback entity_type copper_golem -> iron_golem -- as small as the real one, and a vex before 1.20.5: engine/steps/s772_773/golems.calx
+fallback entity_type copper_golem -> iron_golem -- as small as the real one, and a villager's child before 1.20.5: engine/steps/s772_773/golems.calx
 fallback entity_type vex -> bat | Bat
 fallback entity_type pillager | vindicator | evoker | illusioner -> vindicator | vindication_illager | witch | Witch
 fallback entity_type wandering_trader -> villager | Villager
@@ -645,8 +653,9 @@ fallback entity_type dolphin | turtle | pufferfish -> squid | Squid
 fallback entity_type cod | salmon | tropical_fish -> silverfish -- it wriggles as a fish does
 fallback entity_type drowned | husk | zombie_villager -> zombie | Zombie
 fallback entity_type stray | wither_skeleton | bogged | parched -> skeleton | Skeleton
-fallback entity_type phantom -> bat | Bat
-fallback entity_type warden | ravager -> iron_golem | villager_golem | VillagerGolem
+fallback entity_type phantom -> vex | bat | Bat -- a vex flies at people too
+fallback entity_type warden -> enderman | Enderman -- as high, dark, and nobody takes it for a friend
+fallback entity_type ravager -> iron_golem | villager_golem | VillagerGolem
 fallback entity_type breeze -> blaze | Blaze
 fallback entity_type happy_ghast -> ghast
 fallback entity_type armadillo -> ocelot
@@ -821,6 +830,7 @@ fallback sound entity.sniffer.drop_seed -> entity.chicken.egg
 fallback sound entity.sniffer.digging | entity.sniffer.digging_stop -> block.rooted_dirt.hit
 fallback sound entity.sniffer.idle | entity.sniffer.scenting | entity.sniffer.sniffing -> entity.sniffer.ambient -- as the mob it is shown as
 fallback sound entity.sniffer.searching | entity.sniffer.happy -> entity.sniffer.ambient
+fallback sound entity.warden.step -> entity.iron_golem.step -- as heavy; an enderman's can't be heard
 fallback sound entity.copper_golem_weathered.hurt | entity.copper_golem_oxidized.hurt -> entity.iron_golem.hurt
 fallback sound entity.copper_golem_weathered.death | entity.copper_golem_oxidized.death -> entity.iron_golem.death
 fallback sound entity.copper_golem_weathered.step | entity.copper_golem_oxidized.step -> entity.iron_golem.step

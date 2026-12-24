@@ -1,0 +1,26 @@
+{
+  "commands": [
+    "difficulty peaceful",
+    "time set noon",
+    "gamerule minecraft:advance_time false",
+    "gamerule minecraft:spawn_mobs false",
+    "weather clear",
+    "fill -14 -60 12 -14 -56 12 poplar_log", "fill -16 -57 10 -12 -56 14 red_poplar_leaves[persistent=true] keep", "fill -15 -55 11 -13 -54 13 red_poplar_leaves[persistent=true] keep",
+    "fill -5 -60 12 -5 -56 12 poplar_log", "fill -7 -57 10 -3 -56 14 orange_poplar_leaves[persistent=true] keep", "fill -6 -55 11 -4 -54 13 orange_poplar_leaves[persistent=true] keep",
+    "fill 4 -60 12 4 -56 12 poplar_log", "fill 2 -57 10 6 -56 14 yellow_poplar_leaves[persistent=true] keep", "fill 3 -55 11 5 -54 13 yellow_poplar_leaves[persistent=true] keep",
+    "fill 13 -60 12 13 -56 12 cherry_log", "fill 11 -57 10 15 -56 14 cherry_leaves[persistent=true] keep", "fill 12 -55 11 14 -54 13 cherry_leaves[persistent=true] keep",
+    "fill 34 -61 3 46 -61 10 netherrack",
+    "fill 38 -61 5 42 -61 8 magma_block"
+  ],
+  "steps": [
+    {"stand": [0.5, 0, -6.5], "look": [0.5, 4, 12]},
+    {"wait": 2000},
+    {"shot": "a red, an orange, a yellow and a pink tree"},
+    {"stand": [13.5, 0, 7.5], "look": [13.5, 3.5, 11.5]},
+    {"wait": 700},
+    {"shot": "under the pink tree"},
+    {"stand": [40.5, 0, 0.5], "look": [40.5, 0, 6.5]},
+    {"wait": 1500},
+    {"shot": "magma in netherrack"}
+  ]
+}
