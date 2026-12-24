@@ -22,8 +22,7 @@ Then the log has a line that says `This Calcite is too old for Refract`. `versio
 before 22 December 2026 says `missing_capability` as well and asks you to grant something. There is no need to: with a newer Calcite it works by itself, unless you
 have [strict trust](#servers-with-strict-trust) on.
 
-**Only players on 26.4 and 26.4.1 can join?** Then Refract didn't load, and the log has a line that begins with `Plugin refract didn't load`. Most often that is an old Calcite. If the line ends
-with `.part: not found` on Windows, the path of your server's folder is too long: move it to one of fewer than 115 characters.
+**Only players on 26.4 and 26.4.1 can join?** Then Refract didn't load, and the log has a line that begins with `Plugin refract didn't load`. Most often that is an old Calcite.
 
 ## What your players see
 

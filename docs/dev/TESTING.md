@@ -1591,7 +1591,7 @@ gh workflow run real-client.yml --ref <branch> -f versions=none -f bots="evening
 | Option | What it is for |
 |---|---|
 | `--perf 60` | Looks for so many seconds at what the server spends its time on, with Linux's `perf`: `perf.txt` in the run's file has the share of every function. |
-| `--steady 8` | Fails with `KEEPS GROWING`, the limit and by how much it was passed, if the server has over 8 MiB more for each player in the last quarter than in the second. [Every night does it](#the-two-evenings-of-every-night). [What makes a player's heap grow](CALCITE_LIMITS.md#what-the-host-controls). |
+| `--steady 8` | Fails with `KEEPS GROWING`, the limit and by how much it was passed, if the server has over 8 MiB more for each player in the last quarter than in the second. [Every night does it](#the-two-evenings-of-every-night). |
 | `--town` | Not the usual evening: everybody takes the pack with the newer textures and runs through a town of newer blocks. From 1.9 on the nearest of them have displays or armor stands over their stand-ins. |
 | `--at-once` | Everybody joins in the same second, as after a restart. |
 | `--record` | Keeps what the server sent the first 26.4.1 player, for `weigh.js` and `xlate`. Such a file has the game's world, registries and recipes in it: never put it in the repository or in an artifact. |
@@ -1610,7 +1610,8 @@ node tests/harness/bin/evening.js --task <name> --players 4 --clients 1.16.5,1.1
 
 **It is steady on GitHub's machines.** Five evenings of 20 grew by 0.2 to 2.0 MiB a player and four towns by 0.8 to 1.3 (runs 51319223476 and 51321493328, on five kinds of
 processor), and 47 evenings of 20 before them by 2.4 at most. A build from before [#535](https://github.com/TrygveDev/refract/pull/535), whose heaps grew without end, fails in the town
-with 14.8, and had 10 to 12 with 20 players after three minutes.
+with 14.8, and had 10 to 12 with 20 players after three minutes. Up to `nightly-2026-12-23` a list that grew anew again and again left memory behind in a player's heap.
+Since then ([Calx #225](https://github.com/ellipog/calx/pull/225)) it doesn't: with nothing kept or reserved for that, 20 players grew by -1.4 MiB each and the town by 0.8 (run 51556737306).
 A usual evening with fewer than 20 players is no use for it: the land they load is still 11 to 16 MiB a player in that time.
 
 ### What older players cost
