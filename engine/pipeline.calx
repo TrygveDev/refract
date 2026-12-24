@@ -1753,8 +1753,8 @@ impl Translator {
         if self.later.is_empty() {
             return
         }
-        // What came in this call has had its share of it. After a window of full boxes the others wait for the next.
-        self.late_work = some(WORK - self.busy)
+        // What came in this call has had its share of it. After a window of full boxes the others come a small part further.
+        self.late_work = some((WORK - self.busy).max(WORK / 8))
         while (self.late_work ?? 0) > 0 {
             let late = self.later.next() else break
             if late.kind == FORGET {
