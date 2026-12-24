@@ -1,13 +1,33 @@
 /// The lectern for clients before 1.14, which have no such window. They get the book in their hands: the
 /// held slot shows it, `open_book` opens it as the server does for one that is held, and then the server is
-/// asked for the player's own stacks again. The client keeps the pages it opened. The server's window closes
-/// at once, so such a player can't turn the lectern's page for others or take the book with a button, but
-/// breaking the lectern gives it back.
+/// asked for the player's own stacks again. The client keeps the pages it opened, and turns them without a word.
+/// The server's window closes at once, or the player's own would stand still while they read.
+///
+/// So the book gets one page more, the last, for what the lectern's window has besides the pages: which one it
+/// shows to others, a link for each to turn it to, and one that takes the book out. A link runs `COMMAND`, which ends
+/// here (`serverbound.Command`). The step then uses the lectern once more, by the click that opened it, presses the
+/// button in the window that opens, and closes that.
 module steps.s767_768.lectern
 
 import nbt.tag.{Form, skip, write}
 import std.nbt.{Tag}
+import types.parts.{Parts}
 import wire.{MAX_STRING, Reader, Writer}
+
+/// The command behind the links, without its slash. A page's number or `TAKE` follows.
+pub const COMMAND: str = "refract lectern"
+const TAKE: str = "take"
+
+/// The buttons of `LecternMenu.clickMenuButton` (1.21.3 jar): one takes the book, and those from 100 on turn to a page.
+const TAKE_BOOK: i32 = 3
+const TO_PAGE: i32 = 100
+
+/// The block states of 1.21.3's lectern (registry report): four ways it faces, two with a book and two without for each.
+const FIRST_STATE: i32 = 18919
+const STATES: i32 = 16
+
+/// So many page numbers go on a page, five in a line.
+const NUMBERS: i32 = 35
 
 /// 1.21.3's lectern among the menu types (registry report).
 pub const LECTERN: i32 = 17
@@ -22,6 +42,179 @@ const WRITABLE_CONTENT: i32 = 43
 const WRITTEN_CONTENT: i32 = 44
 
 const MAX_PAGES: usize = 1024
+
+/// A client's click on a block, as it sent it, and which block that is.
+pub struct Click {
+    pub body: List<u8>
+    pub place: i64
+}
+
+/// What a client without the window has of a lectern.
+pub struct Lectern {
+    /// The window, until the next one opens, -1 for none.
+    pub window: i32
+    /// The book in it, until the server has said which page the lectern shows.
+    book: Parts?
+    /// The client's last click on a block, and the one that opened the lectern with the book it reads.
+    last: Click?
+    opened: Click?
+    /// The button to press in the window that opens next, and the one that was pressed in this, -1 for none.
+    wanted: i32
+    pressed: i32
+}
+
+impl Lectern {
+    pub fn new() -> Lectern {
+        return Lectern { window: -1, book: none, last: none, opened: none, wanted: -1, pressed: -1 }
+    }
+
+    /// The client clicks on a block. What it asked for before is over.
+    pub fn clicked(mut self, click: own Click) {
+        self.last = some(click)
+        self.wanted = -1
+    }
+
+    /// A window opens. Gives the button to press if it is a lectern's that the step has asked for.
+    pub fn open(mut self, window: i32, lectern: bool) -> i32? {
+        self.window = if lectern { window } else { -1 }
+        self.book = none
+        self.pressed = self.wanted
+        self.wanted = -1
+        if not lectern { return none }
+        if self.pressed >= 0 { return some(self.pressed) }
+        self.opened = self.last.take()
+        return none
+    }
+
+    /// The book is in the window. The server says the page next.
+    pub fn holds(mut self, book: own Parts) { self.book = some(book) }
+
+    /// The lectern shows page `at`. Gives the book to read, the first time.
+    pub fn turned(mut self, at: i32) -> List<u8>? ! Error {
+        var book = self.book.take() else return none
+        try add_controls(mut book, at)
+        var w = Writer.new()
+        book.write(mut w, false)
+        return some(w.into_bytes())
+    }
+
+    /// Whether the window only opened for a button that has been pressed.
+    pub fn presses(self) -> bool { return self.pressed >= 0 }
+
+    /// Whether the page that a link asked for is the lectern's now, `at`.
+    pub fn as_asked(self, at: i32) -> bool { return self.pressed == TO_PAGE + at }
+
+    /// What a link says: gives the click that opens the lectern again, or none if there is no longer a book there.
+    pub fn asked(mut self, word: String) -> List<u8>? {
+        let button = if word == TAKE { TAKE_BOOK } else { TO_PAGE - 1 + (i32.parse(word) ?? 0) }
+        if button < TO_PAGE and word != TAKE { return none }
+        let body = if let click = self.opened { click.body.copy() } else { List<u8>() }
+        if body.is_empty() { return none }
+        self.wanted = button
+        return some(body)
+    }
+
+    /// Whether a change of a block may be the lectern's.
+    pub fn watches(self) -> bool { return self.opened != none }
+
+    /// The block at `place` is `state` now. A lectern without a book, or another block, would take what the player holds.
+    pub fn changed(mut self, place: i64, state: i32) {
+        let n = state - FIRST_STATE
+        if n >= 0 and n < STATES and (n & 2) == 0 { return }
+        let gone = if let click = self.opened { click.place == place } else { false }
+        if gone { self.opened = none }
+    }
+
+    /// The player is in another world.
+    pub fn forget(mut self) {
+        self.opened = none
+        self.wanted = -1
+    }
+}
+
+/// The place of a block as a packet has it, from that of its section and its place in there
+/// (`BlockPos.asLong`, `SectionPos.asLong`, `SectionPos.sectionRelativePos`, 1.21.3 jar).
+pub fn place_in(section: i64, there: i64) -> i64 {
+    let x = ((section >> 42) << 4) | ((there >> 8) & 15)
+    let z = (((section << 22) >> 42) << 4) | ((there >> 4) & 15)
+    let y = (((section << 44) >> 44) << 4) | (there & 15)
+    return ((x & 0x3FFFFFF) << 38) | ((z & 0x3FFFFFF) << 12) | (y & 0xFFF)
+}
+
+fn compound(fields: List<(str, Tag)>) -> Tag {
+    var m = LinkedMap<String, Tag>()
+    for (key, value) in fields { m.insert(String(key), value.copy()) }
+    return Tag.Compound(m)
+}
+
+// Ink a player can click, blue as a link.
+fn link(shown: String, action: str, value: String) -> Tag {
+    let event = compound([("action", Tag.String(String(action))), ("value", Tag.String(value.copy()))])
+    return compound([("text", Tag.String(shown.copy())), ("color", Tag.String(String("dark_blue"))), ("underlined", Tag.Byte(1)), ("clickEvent", event)])
+}
+
+fn page_of(parts: own List<Tag>) -> Tag { return compound([("text", Tag.String(String())), ("extra", Tag.List(parts))]) }
+
+fn ink(shown: String) -> Tag { return compound([("text", Tag.String(shown.copy()))]) }
+
+/// The pages after a book of `count` pages, on a lectern that shows page `at` to others: which one that is, one link to turn
+/// it to each, and one that takes the book.
+fn controls(count: i32, at: i32) -> List<Tag> {
+    let take = link(String("Take the book"), "run_command", "/{COMMAND} {TAKE}")
+    let name = compound([("text", Tag.String(String("Lectern\n\n"))), ("bold", Tag.Byte(1))])
+    if count < 2 { return [page_of([name, take])] }
+    var parts: List<Tag> = [name, ink(String("Others see ")), link("page {at + 1}", "change_page", "{at + 1}"), ink(String(". Show them page\n\n"))]
+    var out = List<Tag>()
+    for page in 1..count + 1 {
+        if page > 1 and (page - 1) % NUMBERS == 0 {
+            out.push(page_of(parts))
+            parts = []
+        }
+        parts.push(link("{page}", "run_command", "/{COMMAND} {page}"))
+        parts.push(ink(String("  ")))
+    }
+    parts.push(ink(String("\n\n")))
+    parts.push(take)
+    out.push(page_of(parts))
+    return out
+}
+
+// Puts the controls behind the pages of the book.
+fn add_controls(book: mut Parts, at: i32) ! Error {
+    // One without pages: no title, no author, and nothing in it.
+    let blank: List<u8> = [0u8, 0u8, 0u8, 0u8, 0u8, 1u8]
+    let body = book.body(WRITTEN_CONTENT) ?? blank
+    var r = Reader.new(body)
+    // The title, the author and the generation.
+    _ = try r.string(MAX_STRING)
+    if try r.present() { _ = try r.string(MAX_STRING) }
+    _ = try r.string(MAX_STRING)
+    _ = try r.varint()
+    var w = Writer.new()
+    let head = r.mark()
+    r.seek(0usize)
+    try r.copy_to(mut w, head)
+    let n = try r.count(MAX_PAGES)
+    let start = r.mark()
+    for _ in 0usize..n {
+        try skip(mut r, Form.Nameless)
+        if try r.present() { try skip(mut r, Form.Nameless) }
+    }
+    let more = controls(i32.wrap(n), at)
+    w.count(n + more.len())
+    r.copy_since(start, mut w)
+    for page in more {
+        write(mut w, Form.Nameless, some(page.copy()))
+        w.present(false)
+    }
+    r.copy_rest_to(mut w)
+    var others = List<(i32, List<u8>)>()
+    for (kind, given) in book.added {
+        if kind != WRITTEN_CONTENT { others.push((kind, given.copy())) }
+    }
+    others.push((WRITTEN_CONTENT, w.into_bytes()))
+    book.added = others
+}
 
 // The pages of a book and quill among the `n` components that come next.
 fn pages(r: mut Reader, n: usize) -> List<String> ! Error {
@@ -107,4 +300,45 @@ fn only_books_are_read() ! Error {
     assert((try readable(mut stone)) == none)
     var empty = Reader.new([0u8])
     assert((try readable(mut empty)) == none)
+}
+
+// The words of a page, with what a click on them does.
+fn words(page: Tag) -> String {
+    let Tag.Compound(m) = page else return String()
+    let Tag.List(parts) = m["extra"] else return String()
+    var out = String()
+    for one in parts {
+        let Tag.Compound(part) = one else continue
+        let Tag.String(shown) = part["text"] else continue
+        out = "{out}{shown}"
+        let event = part.find("clickEvent") else continue
+        let Tag.Compound(does) = event else continue
+        let Tag.String(value) = does["value"] else continue
+        out = "{out}<{value}>"
+    }
+    return out.replace("\n", "|")
+}
+
+@test
+fn a_books_last_page_turns_the_lectern_and_takes_the_book() ! Error {
+    let alone = controls(1, 0)
+    assert(alone.len() == 1usize and words(alone[0usize]) == "Lectern||Take the book</refract lectern take>", words(alone[0usize]))
+    let two = controls(2, 1)
+    assert(two.len() == 1usize, "{two.len()}")
+    assert(words(two[0usize]) == "Lectern||Others see page 2<2>. Show them page||1</refract lectern 1>  2</refract lectern 2>  ||Take the book</refract lectern take>", words(two[0usize]))
+    // A full page of numbers, and the rest on the next.
+    assert(controls(35, 0).len() == 1usize)
+    let many = controls(36, 0)
+    assert(many.len() == 2usize and words(many[1usize]) == "36</refract lectern 36>  ||Take the book</refract lectern take>")
+}
+
+fn block(x: i64, y: i64, z: i64) -> i64 { return ((x & 0x3FFFFFF) << 38) | ((z & 0x3FFFFFF) << 12) | (y & 0xFFF) }
+
+fn section_at(x: i64, y: i64, z: i64) -> i64 { return ((x & 0x3FFFFF) << 42) | ((z & 0x3FFFFF) << 20) | (y & 0xFFFFF) }
+
+@test
+fn a_place_in_a_section_is_a_blocks() {
+    // The blocks 5 -3 -20 and -1 300 70, by the section and the place in it.
+    assert(place_in(section_at(0, -1, -2), (5 << 8) | (12 << 4) | 13) == block(5, -3, -20))
+    assert(place_in(section_at(-1, 18, 4), (15 << 8) | (6 << 4) | 12) == block(-1, 300, 70))
 }
