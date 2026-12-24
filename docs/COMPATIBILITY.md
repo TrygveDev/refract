@@ -51,7 +51,7 @@ This page is about the newest code, on `main`. When the last release, 0.3.0, is 
 | 1.14.2 | 485 | ✅ | ✅ 1.14.2 | 🟩 91 % | 🟩 100 % | 🟧 66 % | 🟨 82 % | 🟨 83 % | 🟩 94 % | 🟨 83 % ▸ | |
 | 1.14.1 | 480 | ✅ | ✅ 1.14.1 | 🟩 91 % | 🟩 100 % | 🟧 66 % | 🟨 82 % | 🟨 83 % | 🟩 94 % | 🟨 83 % ▸ | |
 | 1.14 | 477 | ✅ | ✅ 1.14 | 🟩 91 % | 🟩 100 % | 🟧 66 % | 🟨 82 % | 🟨 83 % | 🟩 94 % | 🟨 83 % ▸ | |
-| 1.13.2 | 404 | ✅ | ✅ 1.13.2 | 🟩 91 % | 🟩 99 % | 🟧 62 % | 🟨 79 % | 🟨 80 % | 🟩 92 % | 🟧 54 % ▸ | A horse's copper armor looks like iron armor, and its netherite armor like diamond armor; lanterns are among those small blocks; lecterns, looms, stonecutters, grindstones and cartography tables open as other windows; with the pack, a stack shows a wrong count for a moment when more is put on it (1.9 to 1.13.2); with the pack, a newer block or food is an older one while the player holds it (1.9 to 1.13.2) |
+| 1.13.2 | 404 | ✅ | ✅ 1.13.2 | 🟩 91 % | 🟩 99 % | 🟧 62 % | 🟨 79 % | 🟨 80 % | 🟩 92 % | 🟧 54 % ▸ | A horse's copper armor looks like iron armor, and its netherite armor like diamond armor; lanterns are among those small blocks; lecterns, looms, stonecutters, grindstones and cartography tables open as other windows; with the pack, a stack shows a wrong count for a moment when more is put on it (1.9 to 1.13.2); with the pack, a newer full block or food is an older one while the player holds it (1.9 to 1.13.2) |
 | 1.13.1 | 401 | ✅ | ✅ 1.13.1 | 🟩 91 % | 🟩 99 % | 🟧 62 % | 🟨 79 % | 🟨 80 % | 🟩 92 % | 🟧 54 % ▸ | |
 | 1.13 | 393 | ✅ | ✅ 1.13 | 🟩 91 % | 🟩 99 % | 🟧 62 % | 🟨 79 % | 🟨 79 % | 🟩 92 % | 🟧 54 % ▸ | |
 | 1.12.2 | 340 | ✅ | ✅ 1.12.2 | 🟨 84 % | 🟩 98 % | 🟧 57 % | 🟨 75 % | 🟧 72 % | 🟩 91 % | 🟧 54 % ▸ | A mooshroom is gone for the player who brushed it until they have been away; the game doesn't show a trident being aimed |
@@ -131,7 +131,7 @@ has seen every one of them there. What was played is in the two columns behind t
 | Lanterns are among those small blocks | 1.8 to 1.13.2 | measured |
 | Lecterns, looms, stonecutters, grindstones and cartography tables open as other windows | 1.8 to 1.13.2 | measured |
 | With the pack, a stack shows a wrong count for a moment when more is put on it | 1.9 to 1.13.2 | measured |
-| With the pack, a newer block or food is an older one while the player holds it | 1.9 to 1.13.2 | measured |
+| With the pack, a newer full block or food is an older one while the player holds it | 1.9 to 1.13.2 | measured |
 | A mooshroom is gone for the player who brushed it until they have been away | 1.8 to 1.12.2 | measured |
 | The game doesn't show a trident being aimed | 1.8 to 1.12.2 | read in code |
 | There is no recipe book | 1.8 to 1.11.2 | its own game |

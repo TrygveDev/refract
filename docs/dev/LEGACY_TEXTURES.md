@@ -285,18 +285,19 @@ Two kinds keep their stand-in there everywhere (`staysFor` in [`items.js`](../..
 
 ### In the hand
 
-An item that wears out does nothing by itself when it is used. That suits an ingot, but not a block, which the game puts down at once. So whatever
-the game itself does something with (`restsFor`; [ITEMS](../ITEMS.md) counts them) goes in two forms. In the slot of the hotbar that is chosen, and in the other hand, it is
+An item that wears out does nothing by itself when it is used. The server does all of it, and the player sees that a round trip later: the block, the
+boat, the water out of a bucket, with its sound and the swing of the arm ([`own_hands.calx`](../../engine/own_hands.calx)). For most things that is
+soon enough. The rest (`restsFor`; [ITEMS](../ITEMS.md) counts them) goes in two forms. In the slot of the hotbar that is chosen, and in the other hand, it is
 its usual stand-in, and everywhere else itself: in the rest of the hotbar, the inventory, every window, a frame, on the ground and in the hands of others. That is for:
 
-- **Blocks that go as a block.** One that goes as something else anyway loses nothing, such as a lantern (glowstone dust), a candle (a bone or a
-  dye), leaf litter (cocoa beans) or, up to 1.12.2, a coral (a dye). Those have their look in the hand too.
+- **Blocks that go as a block and can be stood on.** Who bridges a gap steps on the next block before the server has answered, and would fall if it
+  weren't there yet. A torch, a flower, a sign, a button or a sapling can wait for the answer, so those have their look in the hand too, as has
+  a block that goes as something else anyway, such as a lantern (glowstone dust) or a candle (a dye).
 - **Food and drink**, which the player's own game holds to the mouth, and suspicious stew.
 - **Wind charges**, which rest after each throw. The game shows that on every item of a kind, so on every stack that goes as that tool.
-- **Dyes and banner patterns.** These games have no loom, so Refract shows it in a chest with the patterns to choose from (`steps/s767_768/choices.calx`), and
-  that step has to know what lies in it. A tool comes from the step above and would hide it, so they are their stand-ins in there as well, and
-  so is what lies in a stonecutter, which is a chest in the same way.
-- **Boats and rafts, and buckets with something in them**, and up to 1.10.2 shulker boxes.
+
+What lies in a loom or a stonecutter is its stand-in too, though not in the hand. These games have neither, so Refract shows them in a chest with the
+patterns to choose from (`steps/s767_768/choices.calx`), and that step has to know what lies in it. A tool comes from the step above and would hide it.
 
 [`hand.calx`](../../engine/steps/s777_778/hand.calx) keeps what the server has said is in the player's 46 slots, and which one is chosen. When the player or the server chooses another, both slots
 are sent once more, each in the form it has now, and so is a slot after a throw and the two of a loom. It keeps nothing for a game without a pack, or with one from 1.14 on.
@@ -311,7 +312,8 @@ What that costs a player:
 | The recipe book of 1.12 to 1.13.2 | It counts what the game sees, so newer planks and the like in the inventory don't light up a recipe. Clicking it works all the same |
 
 A game goes through all the lines of a model each time it draws the item. So these aren't all on one: the diamond pickaxe, axe, shovel and hoe
-have a share each (`SHARES`), some 150 to 190. Items without a stand-in in the hand go as a stone or a diamond sword.
+have a share each (`SHARES`), some 130 to 160. Items without a stand-in in the hand go as a stone sword, or those that stack as a diamond or an iron
+sword (`STACKS`), some 120 to 150 as each.
 
 Up to 1.21.3 a stand-in has one look, whatever state the item is in: a recovery compass points one way, and a
 bundle doesn't show whether there is something in it. From 1.21.4 the pack has the newest game's own item
@@ -597,6 +599,7 @@ What was looked at:
 | **Drag and drop**: a server nobody has set up, started once, then `refract.calcite` in its `plugins/` and a restart (`tests/harness/bin/textures.js --clients none --fetch none`, on Windows, Calcite `57cfa37cb`) | Verified end to end with bots on all 52 protocols: `calcite.properties` as Calcite wrote it, no setting of Refract's changed, packs ready 10 seconds after the restart. 1.14 to 26.3 are each offered their own pack on the address they joined on, and download it. 1.8 to 1.13.2, 26.4 and 26.4.1 are asked nothing. That was before 1.9 to 1.13.2 had packs |
 | Every item of every pack, there and back through the engine | Unit-tested |
 | **In the hand** in Mojang's own 1.9.4, 1.11.2, 1.12.2 and 1.13.2 (run 51193965111, scene `item-looks.json`, each picture read) | Right on all four. In the chosen slot and the other hand moss, a pale oak log, berries and a conduit are their stand-ins, and themselves in the rest of the hotbar, after a move in the inventory, on the ground, in a frame and in an armor stand's hand. Moss and the log are put down at once, a berry is eaten, the loom gives its patterns for a blue dye and the stonecutter its cuts of deepslate |
+| **The same since only blocks one can stand on, food and wind charges have a stand-in there**, in Mojang's own 1.9.4, 1.12.2 and 1.13.2 (runs 51565013540 and 51565017457, scenes `looks-in-the-hand.json` and `item-looks.json`, each picture read) | Right on all three. A blue dye, a banner pattern, a torchflower, a copper torch, a cherry boat, a cherry sign and an axolotl bucket are themselves in the hand, with a torch in the other. The flower, the torch, the sign and the boat are put down and the axolotl let out, each once, and the sixteen torches stay. The loom and the stonecutter give the same patterns and cuts as before |
 | Every pack read back as its game would, for names that lead nowhere and forms it doesn't know | Checked by `tools/textures/build.js`, which GitHub runs from nothing on `main`, every night and for each change that reaches the packs (`packs.yml`) |
 | Fetching from Mojang, a second start, a damaged pack, nine ways to fail or be denied, and strict mode (`tests/harness/bin/textures.js`) | Run against Calcite `a72680fb` on Windows, with a look at what Calcite hands out each time |
 | Calcite serving the packs to Mojang's own client (run 50929079972, each picture read) | 1.16.5 and 1.21.4: the pack loaded, and each missing item shows its own look in a chest |
