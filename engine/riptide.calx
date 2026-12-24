@@ -1,0 +1,185 @@
+/// Has a trident with Riptide carry its player on a game without tridents.
+///
+/// Whoever lets go of one in water or rain flies the way they look (`TridentItem.releaseUsing`, 26.4.1 jar). The server works that out for
+/// itself and says nothing, since the player's own game does the same. 1.8 to 1.12.2 show the trident as a sword, so their player stayed
+/// where they were.
+///
+/// What the server does say is the sound, one for each level of the enchantment, from the player and to the player too. Nothing else plays it
+/// from there. So that says who flies and how hard, and the last move where they look. The client gets the push as the one an explosion gives
+/// (`add_entity_motion`), which every game adds to how its player moves already.
+///
+/// Who stands on the ground is lifted out of it first, by more than a block. These games can't be moved without being put somewhere, so
+/// the push goes up a little instead, for as long in the air.
+///
+/// All this is at the server's end of the chain and in the server's format.
+module riptide
+
+import dig_speed.{Sent}
+import mappings.mobs.{NEWEST}
+import std.math.{PI, cos, sin}
+import types.lpvec
+import wire.{Reader, Writer}
+import world_events.{place}
+
+/// The first protocol (1.13) with a trident.
+const HAS_ONE_FROM: i32 = 393
+
+/// `item.trident.riptide_1` among the sounds of 26.4.1. Those for the second and the third level are right behind it, and a higher level has
+/// the third's.
+pub const RIPTIDE_1: i32 = 1120
+const LEVELS: i32 = 3
+
+/// How hard the first level pushes, and how much more each other one (`trident_spin_attack_strength` of the enchantment `riptide`).
+const FIRST: f64 = 1.5
+const MORE: f64 = 0.75
+/// Up from the ground. Whoever goes up with this is in the air for about as long as it takes to fall the 1.2 blocks.
+const LIFT: f64 = 0.24
+
+/// What a (client, server) pair needs.
+pub struct Riptide {
+    // The server's packets.
+    login: i32
+    sound_of: i32
+    push: i32
+    // The client's moves, as the server gets them.
+    position: i32
+    position_look: i32
+    look: i32
+    still: i32
+}
+
+/// One connection's player: which it is, where they look, and whether they stand on the ground.
+pub struct Thrower {
+    player: i32 = -1
+    yaw: f32 = 0.0
+    pitch: f32 = 0.0
+    stands: bool = false
+}
+
+/// The client's packets that `moved` has to see.
+pub const MOVES: [str; 4] = ["position", "position_look", "look", "flying"]
+
+/// What a client of protocol `client` needs on a server of protocol `server`, whose play packets are `clientbound` and `serverbound`. None if
+/// its game has tridents.
+pub fn riptide(client: i32, server: i32, clientbound: List<str>, serverbound: List<str>) -> Riptide? {
+    if client >= HAS_ONE_FROM or server != NEWEST { return none }
+    return some(Riptide {
+        login: place(clientbound, "login"), sound_of: place(clientbound, "entity_sound_effect"), push: place(clientbound, "add_entity_motion"),
+        position: place(serverbound, "position"), position_look: place(serverbound, "position_look"), look: place(serverbound, "look"), still: place(serverbound, "flying"),
+    })
+}
+
+impl Riptide {
+    /// Whether packet `id` on its way to the server is a move.
+    pub fn moves(self, id: i32) -> bool {
+        return id == self.position or id == self.position_look or id == self.look or id == self.still
+    }
+
+    /// Looks at one, which `r` is at the start of.
+    pub fn moved(self, t: mut Thrower, id: i32, r: mut Reader) ! Error {
+        if id == self.position or id == self.position_look { try r.skip(24usize) }
+        if id == self.position_look or id == self.look {
+            t.yaw = try r.f32()
+            t.pitch = try r.f32()
+        }
+        t.stands = (try r.u8()) & 1 != 0
+    }
+
+    /// The server's packets that `throws` has to see.
+    pub fn watched(self) -> List<i32> { return [self.login, self.sound_of] }
+
+    /// Looks at the server's packet `id`, one of `watched`. Returns the push if that says that the player flies. A packet that can't be read
+    /// is reported by the step that reads it.
+    pub fn throws(self, t: mut Thrower, id: i32, body: List<u8>) -> List<Sent> {
+        var r = Reader.new(body.copy())
+        if id == self.login {
+            if let ok(player) = r.i32() { t = Thrower { player: player } }
+            return []
+        }
+        let ok(level) = level_of(t, mut r) else return []
+        if level == 0 { return [] }
+        let strength = FIRST + MORE * f64(level - 1)
+        let (turn, tilt) = (f64(t.yaw) * PI / 180.0, f64(t.pitch) * PI / 180.0)
+        var w = Writer.new()
+        w.varint(t.player)
+        lpvec.write(mut w, -sin(turn) * cos(tilt) * strength, -sin(tilt) * strength + (if t.stands { LIFT } else { 0.0 }), cos(turn) * cos(tilt) * strength)
+        return [Sent { id: self.push, body: w.into_bytes() }]
+    }
+}
+
+// The level of the enchantment that an `entity_sound_effect` tells of, or 0 if it isn't one of the player's.
+fn level_of(t: Thrower, r: mut Reader) -> i32 ! Error {
+    // The sound's number and one, or 0 before one with a name.
+    let level = (try r.varint()) - RIPTIDE_1
+    if level < 1 or level > LEVELS { return 0 }
+    // The source.
+    _ = try r.varint()
+    return if (try r.varint()) == t.player { level } else { 0 }
+}
+
+@test
+fn a_throw_goes_where_the_player_looks() ! Error {
+    let down: List<str> = ["login", "entity_sound_effect", "add_entity_motion"]
+    let up: List<str> = ["position", "position_look", "look", "flying"]
+    assert(riptide(393, NEWEST, down, up) == none and riptide(340, 776, down, up) == none)
+    let old = riptide(340, NEWEST, down, up)!
+    let sound = |number: i32, who: i32| {
+        var w = Writer.new()
+        w.varint(number + 1)
+        w.varint(7)
+        w.varint(who)
+        w.f32(1.0)
+        w.f32(1.0)
+        w.i64(5)
+        w.into_bytes()
+    }
+    var t = Thrower {}
+    var login = Writer.new()
+    login.i32(9)
+    assert(old.throws(mut t, 0, login.into_bytes()).is_empty())
+    // South, west and down, and up, by the first, the second and the third level, and the last from the ground.
+    for (yaw, pitch, stands, level, x, y, z) in [
+        (0.0f32, 0.0f32, false, 1, 0.0, 0.0, 1.5),
+        (90.0f32, 0.0f32, false, 2, -2.25, 0.0, 0.0),
+        (90.0f32, 90.0f32, false, 3, 0.0, -3.0, 0.0),
+        (0.0f32, -30.0f32, true, 3, 0.0, 1.74, 2.598),
+    ] {
+        var w = Writer.new()
+        w.f32(yaw)
+        w.f32(pitch)
+        w.u8(if stands { 1 } else { 0 })
+        var r = Reader.new(w.into_bytes())
+        try old.moved(mut t, 2, mut r)
+        let sent = old.throws(mut t, 1, sound(RIPTIDE_1 + level - 1, 9))
+        assert(sent.len() == 1usize and sent[0].id == 2)
+        var got = Reader.new(sent[0].body.copy())
+        assert((try got.varint()) == 9)
+        let (px, py, pz) = try lpvec.read(mut got)
+        assert((px - x).abs() < 0.01 and (py - y).abs() < 0.01 and (pz - z).abs() < 0.01, "{px} {py} {pz}")
+    }
+    // Another player's, and other sounds of the player's own.
+    for (number, who) in [(RIPTIDE_1, 8), (RIPTIDE_1 - 1, 9), (RIPTIDE_1 + LEVELS, 9)] {
+        assert(old.throws(mut t, 1, sound(number, who)).is_empty())
+    }
+}
+
+@test
+fn every_kind_of_move_is_read() ! Error {
+    let up: List<str> = ["position", "position_look", "look", "flying"]
+    let old = riptide(47, NEWEST, ["login", "entity_sound_effect", "add_entity_motion"], up)!
+    for (id, places, looks) in [(0, true, false), (1, true, true), (2, false, true), (3, false, false)] {
+        assert(old.moves(id))
+        var t = Thrower {}
+        var w = Writer.new()
+        if places { for at in [1.0, 2.0, 3.0] { w.f64(at) } }
+        if looks {
+            w.f32(12.0)
+            w.f32(-5.0)
+        }
+        w.u8(1)
+        var r = Reader.new(w.into_bytes())
+        try old.moved(mut t, id, mut r)
+        assert(t.stands and r.left() == 0usize and (t.yaw == 12.0) == looks and (t.pitch == -5.0) == looks, "{id}")
+    }
+    assert(not old.moves(4))
+}
