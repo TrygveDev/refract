@@ -3,6 +3,7 @@
 module steps.s047_107.store
 
 import mappings.lookup.{IdMap, Registry, load}
+import steps.s047_107.hats.{Hats}
 import steps.s047_107.in_use.{InUse}
 import steps.s047_107.off_hand.{Pockets}
 import steps.s047_107.teleports.{Teleports}
@@ -67,6 +68,8 @@ pub struct Store {
     pub teleports: Teleports
     /// Where the blocks are that the client has thinner than the server.
     pub thin: ThinBlocks
+    /// Who wears a block that is a picture on a head.
+    pub hats: Hats
 }
 
 /// Decodes the tables once per connection. Missing static data is a build error.
@@ -84,6 +87,7 @@ pub fn create() -> Store {
         boss: String(""),
         teleports: Teleports.new(),
         thin: ThinBlocks.new(),
+        hats: Hats.new(),
     }
 }
 

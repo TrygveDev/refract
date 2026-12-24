@@ -207,6 +207,7 @@ impl Handler<Store> for Destroy {
         for id in removed {
             _ = ctx.store.entities.remove(id)
             _ = ctx.store.riders.remove(id)
+            ctx.store.hats.goes(id)
         }
         var detached = List<i32>()
         for (vehicle, rider) in ctx.store.riders {

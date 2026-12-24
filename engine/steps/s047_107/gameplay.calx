@@ -17,6 +17,7 @@ fn world(store: mut Store, dimension: i32) {
     store.entities.clear()
     store.entities.insert(store.player, Entity { kind: 0 })
     store.riders.clear()
+    store.hats.clear()
     store.brewing = -1
     store.enchanting = -1
     store.thin.clear()
@@ -98,6 +99,7 @@ impl Handler<Store> for Moved {
         swing(mut ctx)
         ctx.pass()
         let_go(mut ctx)
+        inventory.wear_anew(mut ctx)
     }
 }
 
@@ -113,6 +115,7 @@ fn placed(ctx: mut Ctx<Store>, name: str) ! Error {
     body.f64(sz)
     ctx.r.copy_rest_to(mut body)
     ctx.to_server(name, body)
+    inventory.wear_anew(mut ctx)
 }
 
 struct MovedTo {}
