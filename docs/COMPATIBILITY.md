@@ -38,12 +38,12 @@ This page is about the newest code, on `main`. When the last release, 0.3.0, is 
 | 1.18 to 1.18.1 | 757 | ✅ | ✅ 1.18.1 | 🟩 95 % | 🟩 100 % | 🟧 73 % | 🟩 98 % | 🟩 93 % | 🟩 97 % | 🟩 95 % ▸ | |
 | 1.17.1 | 756 | ✅ | ✅ 1.17.1 | 🟩 95 % | 🟩 100 % | 🟧 73 % | 🟩 97 % | 🟩 93 % | 🟩 97 % | 🟩 95 % ▸ | |
 | 1.17 | 755 | ✅ | ✅ 1.17 | 🟩 95 % | 🟩 100 % | 🟧 73 % | 🟩 97 % | 🟩 93 % | 🟩 97 % | 🟩 95 % ▸ | |
-| 1.16.4 to 1.16.5 | 754 | ✅ | ✅ 1.16.5 | 🟩 93 % | 🟩 100 % | 🟧 69 % | 🟩 97 % | 🟨 89 % | 🟩 94 % | 🟩 95 % ▸ | Players see 256 of the world's 384 blocks of height; one quick click is enough to break a candle, which takes the button for a moment on 26.4.1; with the pack the sky has no clouds, and without it they hang right above the sea; a spyglass zooms without showing its rim; a spyglass doesn't zoom for who has turned off "FOV Effects" in the game's options (1.16.2 to 1.16.5) |
+| 1.16.4 to 1.16.5 | 754 | ✅ | ✅ 1.16.5 | 🟩 93 % | 🟩 100 % | 🟧 69 % | 🟩 97 % | 🟨 89 % | 🟩 94 % | 🟩 95 % ▸ | Players see 256 of the world's 384 blocks of height; one quick click is enough to break a candle, which takes the button for a moment on 26.4.1; with the pack the sky has no clouds, and without it they hang right above the sea; a spyglass zooms without showing its rim; a spyglass doesn't zoom for who has turned off "FOV Effects" in the game's options (1.16.2 to 1.16.5); with the pack, the player sinks into powder snow in leather boots too (1.9 to 1.16.5) |
 | 1.16.3 | 753 | ✅ | ✅ 1.16.3 | 🟩 93 % | 🟩 100 % | 🟧 69 % | 🟩 97 % | 🟨 89 % | 🟩 94 % | 🟩 95 % ▸ | |
 | 1.16.2 | 751 | ✅ | ✅ 1.16.2 | 🟩 93 % | 🟩 100 % | 🟧 69 % | 🟩 97 % | 🟨 89 % | 🟩 94 % | 🟩 95 % ▸ | |
 | 1.16.1 | 736 | ✅ | ✅ 1.16.1 | 🟩 92 % | 🟩 100 % | 🟧 69 % | 🟩 97 % | 🟨 88 % | 🟩 94 % | 🟩 95 % ▸ | A newer biome, or one of the server's data packs, has the music, the background noise and the colors of one the game knows |
 | 1.16 | 735 | ✅ | ✅ 1.16 | 🟩 92 % | 🟩 100 % | 🟧 69 % | 🟩 97 % | 🟨 88 % | 🟩 94 % | 🟩 95 % ▸ | |
-| 1.15.2 | 578 | ✅ | ✅ 1.15.2 | 🟩 92 % | 🟩 100 % | 🟧 66 % | 🟩 96 % | 🟨 84 % | 🟩 94 % | 🟩 95 % ▸ | Netherite armor looks like dark leather armor when worn |
+| 1.15.2 | 578 | ✅ | ✅ 1.15.2 | 🟩 92 % | 🟩 100 % | 🟧 66 % | 🟩 96 % | 🟨 84 % | 🟩 94 % | 🟩 95 % ▸ | Cave vines can't be climbed; netherite armor looks like dark leather armor when worn |
 | 1.15.1 | 575 | ✅ | ✅ 1.15.1 | 🟩 92 % | 🟩 100 % | 🟧 66 % | 🟩 96 % | 🟨 84 % | 🟩 94 % | 🟩 95 % ▸ | |
 | 1.15 | 573 | ✅ | ✅ 1.15 | 🟩 92 % | 🟩 100 % | 🟧 66 % | 🟩 96 % | 🟨 84 % | 🟩 94 % | 🟩 95 % ▸ | |
 | 1.14.4 | 498 | ✅ | ✅ 1.14.4 | 🟩 91 % | 🟩 100 % | 🟧 66 % | 🟩 96 % | 🟨 84 % | 🟩 94 % | 🟩 95 % ▸ | |
@@ -51,10 +51,10 @@ This page is about the newest code, on `main`. When the last release, 0.3.0, is 
 | 1.14.2 | 485 | ✅ | ✅ 1.14.2 | 🟩 91 % | 🟩 100 % | 🟧 66 % | 🟩 96 % | 🟨 84 % | 🟩 94 % | 🟩 95 % ▸ | |
 | 1.14.1 | 480 | ✅ | ✅ 1.14.1 | 🟩 91 % | 🟩 100 % | 🟧 66 % | 🟩 96 % | 🟨 84 % | 🟩 94 % | 🟩 95 % ▸ | |
 | 1.14 | 477 | ✅ | ✅ 1.14 | 🟩 91 % | 🟩 100 % | 🟧 66 % | 🟩 96 % | 🟨 84 % | 🟩 94 % | 🟩 95 % ▸ | |
-| 1.13.2 | 404 | ✅ | ✅ 1.13.2 | 🟩 91 % | 🟩 99 % | 🟧 62 % | 🟩 96 % | 🟨 81 % | 🟩 92 % | 🟨 83 % ▸ | A horse's copper armor looks like iron armor, and its netherite armor like diamond armor; a lectern opens as its book, and without the pack looms, stonecutters, grindstones and cartography tables open as other windows; with the pack, a stack shows a wrong count for a moment when more is put on it (1.9 to 1.13.2); with the pack, a newer full block or food is an older one while the player holds it (1.9 to 1.13.2) |
+| 1.13.2 | 404 | ✅ | ✅ 1.13.2 | 🟩 91 % | 🟩 99 % | 🟧 62 % | 🟩 96 % | 🟨 81 % | 🟩 92 % | 🟨 83 % ▸ | A horse's copper armor looks like iron armor, and its netherite armor like diamond armor; a lectern opens as its book, and without the pack looms, stonecutters, grindstones and cartography tables open as other windows; with the pack, a stack shows a wrong count for a moment when more is put on it (1.9 to 1.13.2); with the pack, a newer full block or food is an older one while the player holds it (1.9 to 1.13.2); scaffolding is a ladder: the player climbs it by walking against it, and slides down from its top unless they sneak; weeping and twisting vines can only be climbed against a wall |
 | 1.13.1 | 401 | ✅ | ✅ 1.13.1 | 🟩 91 % | 🟩 99 % | 🟧 62 % | 🟩 96 % | 🟨 81 % | 🟩 92 % | 🟨 83 % ▸ | |
 | 1.13 | 393 | ✅ | ✅ 1.13 | 🟩 91 % | 🟩 99 % | 🟧 62 % | 🟩 96 % | 🟨 81 % | 🟩 92 % | 🟨 83 % ▸ | |
-| 1.12.2 | 340 | ✅ | ✅ 1.12.2 | 🟨 84 % | 🟩 98 % | 🟧 57 % | 🟩 95 % | 🟨 76 % | 🟩 91 % | 🟨 83 % ▸ | The game doesn't show a trident being aimed; copper and netherite armor say "Dyed" below their name |
+| 1.12.2 | 340 | ✅ | ✅ 1.12.2 | 🟨 84 % | 🟩 98 % | 🟧 57 % | 🟩 95 % | 🟨 76 % | 🟩 91 % | 🟨 83 % ▸ | A column of bubbles doesn't lift the player; the game doesn't show a trident being aimed; copper and netherite armor say "Dyed" below their name |
 | 1.12.1 | 338 | ✅ | ✅ 1.12.1 | 🟨 84 % | 🟩 98 % | 🟧 57 % | 🟩 95 % | 🟨 76 % | 🟩 91 % | 🟨 83 % ▸ | |
 | 1.12 | 335 | ✅ | ✅ 1.12 | 🟨 84 % | 🟩 98 % | 🟧 57 % | 🟩 95 % | 🟨 76 % | 🟩 91 % | 🟨 83 % ▸ | |
 | 1.11.1 to 1.11.2 | 316 | ✅ | ✅ 1.11.2 | 🟨 84 % | 🟩 98 % | 🟧 55 % | 🟩 95 % | 🟨 76 % | 🟩 91 % | 🟨 83 % ▸ | There is no recipe book |
@@ -128,12 +128,17 @@ has seen every one of them there. What was played is in the two columns behind t
 | With the pack the sky has no clouds, and without it they hang right above the sea | 1.8 to 1.16.5 | measured |
 | A spyglass zooms without showing its rim | 1.8 to 1.16.5 | measured |
 | A spyglass doesn't zoom for who has turned off "FOV Effects" in the game's options | 1.16.2 to 1.16.5 | read in code |
+| With the pack, the player sinks into powder snow in leather boots too | 1.9 to 1.16.5 | measured |
 | A newer biome, or one of the server's data packs, has the music, the background noise and the colors of one the game knows | 1.8 to 1.16.1 | read in code |
+| Cave vines can't be climbed | 1.8 to 1.15.2 | measured |
 | Netherite armor looks like dark leather armor when worn | 1.8 to 1.15.2 | measured |
 | A horse's copper armor looks like iron armor, and its netherite armor like diamond armor | 1.8 to 1.13.2 | measured |
 | A lectern opens as its book, and without the pack looms, stonecutters, grindstones and cartography tables open as other windows | 1.8 to 1.13.2 | measured |
 | With the pack, a stack shows a wrong count for a moment when more is put on it | 1.9 to 1.13.2 | measured |
 | With the pack, a newer full block or food is an older one while the player holds it | 1.9 to 1.13.2 | measured |
+| Scaffolding is a ladder: the player climbs it by walking against it, and slides down from its top unless they sneak | 1.8 to 1.13.2 | measured |
+| Weeping and twisting vines can only be climbed against a wall | 1.8 to 1.13.2 | measured |
+| A column of bubbles doesn't lift the player | 1.8 to 1.12.2 | measured |
 | The game doesn't show a trident being aimed | 1.8 to 1.12.2 | read in code |
 | Copper and netherite armor say "Dyed" below their name | 1.8 to 1.12.2 | read in code |
 | There is no recipe book | 1.8 to 1.11.2 | its own game |
@@ -141,7 +146,7 @@ has seen every one of them there. What was played is in the two columns behind t
 | The pack is off until the player turns it on | 1.8 to 1.8.9 | measured |
 | There is no off hand and no attack cooldown to see | 1.8 to 1.8.9 | its own game |
 | The player's own netherite armor looks like diamond armor | 1.8 to 1.8.9 | measured |
-| Powder snow can be stood on | 1.8 to 1.8.9 | read in code |
+| Powder snow can be stood on | 1.8 to 1.8.9 | measured |
 | A mount shows one rider, and elytra can't be steered | 1.8 to 1.8.9 | its own game |
 
 - **Measured**: seen in Mojang's own game or with a bot, or counted in what is sent
