@@ -3,17 +3,10 @@
 import { randomUUID } from 'node:crypto'
 import http from 'node:http'
 import { parseSessionRecord } from '../tests/harness/lib/capture.js'
-import { loginAt } from '../tests/harness/lib/login-probe.js'
 import { parsePacket } from '../tests/harness/lib/protocol.js'
 import { loadVersion } from '../tests/harness/lib/versions.js'
 
 const endpoint = '/session/minecraft/hasJoined'
-
-// 1.21.11 shares the handshake, login start and disconnect with 776 and 777.
-// The wire test checks the library's actual announcement and login start.
-export function legacyLogin (port, protocol, username) {
-  return loginAt({ port, version: '1.21.11', announce: protocol, username })
-}
 
 /** Unlike an offline UUID, a fresh UUID proves the login used this reply. */
 export async function startSession (port) {
