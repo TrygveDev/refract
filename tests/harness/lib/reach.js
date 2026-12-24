@@ -14,7 +14,7 @@ const PLUGIN = 'plugin/refract_plugin.calx'
 const COMPATIBILITY = 'tests/harness/bin/compatibility.js'
 const ITEMS = 'tests/harness/bin/item-table.js'
 // What makes the resource packs, what of the engine it runs for that, and what compares the sounds with Mojang's lists beside it.
-const PACKS = ['tools/textures/build.js', 'tools/textures/pack.calx', 'tools/textures/sounds.js', 'tools/textures/loudness.js']
+const PACKS = ['tools/textures/build.js', 'tools/textures/pack.calx', 'tools/textures/steps.calx', 'tools/textures/sounds.js', 'tools/textures/loudness.js']
 // What runs the engine's tests as one program: all of them, when it isn't the same any more.
 const ENGINE_TESTS = 'tests/harness/bin/engine-tests.js'
 const VERSIONS = 'tests/harness/lib/versions.js'

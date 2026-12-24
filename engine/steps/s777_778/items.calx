@@ -172,6 +172,13 @@ impl Items {
         return looks.dressed(item) != none and not (looks.trims and patch.says(TRIM_778))
     }
 
+    // Whether nothing but the item can say what `item` looks like when the player wears it: no pack, and not the stack itself.
+    fn bare(self, item: i32, patch: Patch) -> bool {
+        if patch.says(EQUIPPABLE) { return false }
+        let looks = self.looks else return true
+        return looks.dressed(item) == none
+    }
+
     /// Whether item `item` is another one in the player's hand than everywhere else.
     pub fn rests(self, item: i32) -> bool {
         let looks = self.looks else return false
@@ -214,12 +221,13 @@ impl Items {
                 }
                 if depth == 0 { try looks.wear(item, mut patch) }
             }
-            if let (_, dye, _) = own_leather(item, self.client) {
+            let bare = self.bare(item, patch)
+            if let (_, dye, _) = own_leather(item, self.client, bare) {
                 _ = patch.give(DYED_COLOR_778, try self.dye(), dye)
                 // Not hidden as a whole, and one component that is.
                 if self.client >= HIDES_DYE_FROM { _ = patch.give(TOOLTIP_DISPLAY, TOOLTIP_DISPLAY, Writer.on([0, 1, u8.wrap(try self.dye())])) }
             }
-            if let (shown, name, rarity) = self.goes_as(item) {
+            if let (shown, name, rarity) = self.goes_as(item, bare) {
                 try patch.stand_for(self.maps.ids, item, name, rarity, named, kinds)
                 return try self.maps.item(shown)
             }
@@ -227,10 +235,11 @@ impl Items {
         }
         if let looks = self.looks { try looks.unwear(mut patch) }
         _ = try patch.noted(PICTURED, CUSTOM_DATA)
-        // Going up `mapped` is the item the client's stack is of, and the mark may name another.
+        // Going up `mapped` is the item the client's stack is of, and the mark may name another. The stack may be from before the client had the
+        // pack, or from after.
         var real: i32? = none
         if let meant = try patch.marked(self.maps.ids.to) {
-            if let (shown, _, _) = self.goes_as(meant) {
+            if let (shown, _, _) = self.goes_as(meant, true) {
                 if shown == mapped {
                     _ = try patch.restore(self.maps.ids.to, kinds)
                     real = some(meant)
@@ -238,7 +247,7 @@ impl Items {
             }
         }
         let back = real ?? (try patch.settle(self.maps.ids, item, mapped, named, kinds))
-        if let (_, dye, _) = own_leather(back, self.client) {
+        if let (_, dye, _) = own_leather(back, self.client, true) {
             patch.take_back(DYED_COLOR_778, dye)
             // 26.4 has `split_lines` before that.
             patch.take_back(TOOLTIP_DISPLAY, Writer.on([1, 0, 1, u8.wrap(DYED_COLOR_778)]))
@@ -255,9 +264,9 @@ impl Items {
     }
 
     // The item `item` is sent as where that isn't its usual stand-in, with its name and how rare it is: for the look the client's pack has
-    // for it, or because only leather armor can have its color.
-    fn goes_as(self, item: i32) -> (i32, String, i32)? {
-        if let (leather, _, name) = own_leather(item, self.client) { return some((leather, String(name), 0)) }
+    // for it, or because only leather armor can have its color. `bare` as for `own_leather`.
+    fn goes_as(self, item: i32, bare: bool) -> (i32, String, i32)? {
+        if let (leather, _, name) = own_leather(item, self.client, bare) { return some((leather, String(name), 0)) }
         let looks = self.looks else return none
         return looks.goes_as(item)
     }
@@ -307,7 +316,7 @@ impl Items {
         var real = checked(self.maps.ids.to, click.real, item)
         // Some items go as another one for their look alone.
         if let meant = click.real {
-            if let (shown, _, _) = self.goes_as(meant) {
+            if let (shown, _, _) = self.goes_as(meant, true) {
                 if shown == mapped { real = some(meant) }
             }
         }

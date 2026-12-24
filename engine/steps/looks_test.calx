@@ -30,6 +30,10 @@ import wire.{MAX_STRING, Position, Reader, Uuid, Writer, from_hex, to_hex}
 const SERVER: i32 = 779
 // `equippable` from 1.21.5 to 1.21.10. No pack for a later game needs it.
 const EQUIPPABLE_770: i32 = 28
+// `tooltip_display`, `dyed_color` and `trim` there.
+const TOOLTIP_770: i32 = 15
+const DYE_770: i32 = 35
+const TRIM_770: i32 = 47
 
 /// Two clients whose packs have blocks, one from each side of 1.13.
 const CLIENTS: [i32; 2] = [47, 754]
@@ -1444,8 +1448,8 @@ fn there_and_back(rig: mut Rig, item: i32, patch: str = "0000", slot: i32 = HELD
 }
 
 // A stack as a creative client sends it from 1.21.5 on: each component with its length in front.
-// Refract gives a stack only NBT, how many go in a slot, what it looks like when worn, and a model's name,
-// which is longer than NBT has kinds of tags.
+// Refract gives a stack only NBT, how many go in a slot, what it looks like when worn, a dye that isn't told of, and a model's name,
+// which is longer than NBT has kinds of tags. A test gives it wear and a trim.
 fn with_lengths(stack: List<u8>, client: i32) -> List<u8> ! Error {
     var r = Reader.new(stack.copy())
     var w = Writer.new()
@@ -1461,8 +1465,15 @@ fn with_lengths(stack: List<u8>, client: i32) -> List<u8> ! Error {
         let at = r.mark()
         let first = try r.u8()
         r.seek(at)
-        if c == MAX_STACK_SIZE {
+        if c == MAX_STACK_SIZE or c == 3 {
             one.varint(try r.varint())
+        } else if c == TOOLTIP_770 {
+            // Not all of it, and one component.
+            for _ in 0..3 { one.varint(try r.varint()) }
+        } else if c == DYE_770 {
+            one.i32(try r.i32())
+        } else if c == TRIM_770 {
+            for _ in 0..2 { one.varint(try r.varint()) }
         } else if c == EQUIPPABLE_770 {
             // The slot and the sound, what it looks like, neither overlay nor animals, and four flags.
             for _ in 0..2 { one.varint(try r.varint()) }
@@ -1681,12 +1692,12 @@ fn own_armor(client: i32) ! Error {
                 assert(back == untouched(item, sent, BESIDE), "{client}, {settings}: {item} with {patch} came back as {back}")
                 let at = looks.items.position(|i| i.id == item)
                 let told = if let i = at { looks.items[i].goes_as } else { none }
-                let (leather, dye, name) = own_leather(item, client) else {
+                let (leather, dye, name) = own_leather(item, client, settings == OFF) else {
                     // The tool that makes the packs goes by the same rule.
                     assert(told == none and not hex.contains("ff875f") and not hex.contains("5e4e57"), "{client}: {item} is {hex}")
                     continue
                 }
-                assert(client == 47 or told == some(leather), "{client}: {item} has a look on {told ?? 0}")
+                assert(client == 47 or client >= 763 or told == some(leather), "{client}: {item} has a look on {told ?? 0}")
                 assert(hex.contains(to_hex(dye.into_bytes())) and hex.contains(hex_text(name)), "{client}, {settings}: {item} is {hex}")
                 assert(client < 751 or hex.contains("{hex_text("HideFlags")}00000040"), "{client}: {item} says that it is dyed: {hex}")
                 let shown = try item_in(stack, client)
@@ -1709,6 +1720,32 @@ fn copper_and_netherite_armor_of_the_player_is_dyed_leather_up_to_1_13() ! Error
 @test
 fn copper_and_netherite_armor_of_the_player_is_dyed_leather_from_1_14() ! Error {
     for client in protocols().filter(|p| p >= 477 and p < 766) { try own_armor(client) }
+}
+
+// From 1.20.5 to 1.21.8 only who doesn't have the pack: it shows the armor. 03 is `damage`, and 3b is `trim`, which has one of the server's.
+@test
+fn copper_armor_of_the_player_is_dyed_leather_without_the_pack() ! Error {
+    for client in protocols().filter(|p| p >= 766 and p < 773) {
+        let plain = below(client, Registry.Item)
+        for settings in [ON, OFF] {
+            for (item, leather) in [(1095, 1091), (1096, 1092), (1097, 1093), (1098, 1098)] {
+                var rig = Rig.new(client, settings)
+                if settings == ON {
+                    rig.login()
+                    _ = rig.server("chunk_batch_start", Writer.new())
+                    assert(rig.answer(LOADED).is_empty())
+                }
+                for (patch, sent) in [("0000", "0000"), ("01000364", "0100030164"), ("01003b0201", "01003b020201")] {
+                    let (stack, back) = try there_and_back(mut rig, item, patch, BESIDE)
+                    assert(back == untouched(item, sent, BESIDE), "{client}, {settings}: {item} with {patch} came back as {back}")
+                    let dyed = settings == OFF and leather != item
+                    let shown = try item_in(stack, client)
+                    assert((shown == plain[usize.wrap(leather)]) == (dyed or leather == item), "{client}, {settings}: {item} with {patch} is item {shown}")
+                    assert(to_hex(stack).contains("ff875f") == dyed, "{client}, {settings}: {item} is {to_hex(stack)}")
+                }
+            }
+        }
+    }
 }
 
 // What a client gets when a horse is given `item`, or nothing for 0, with these settings.
@@ -2197,6 +2234,7 @@ fn displays_over_stand_ins(from: usize) ! Error {
             for v in [2.5, 70.0, 1.5] { at.f64(v) }
             at.u8(1)
             assert(rig.does("position", at).is_empty())
+            var turns = 0
             for (first, count) in looks.coats.runs() {
                 // One state of each is enough, and all of them have models but two slabs on each other.
                 var found = -1
@@ -2243,9 +2281,21 @@ fn displays_over_stand_ins(from: usize) ! Error {
                     if got.any(|p| p.0 == says and to_hex(p.1).contains(hex)) { marks += 1 }
                 }
                 assert(marks == spawned, "{client}: {marks} of {spawned} displays of {found} name their model")
+                // The same displays show it when it turns or opens: a new armor stand would be drawn turned wrong at first.
+                let sides = models.map(|m| m.side)
+                for state in found + 1..first + count {
+                    let (as_item, now) = looks.coats.of(state) else continue
+                    if now.map(|m| m.side) != sides or now[0].number == models[0].number { continue }
+                    let turned = (try laid_with(mut rig, state)).map(|p| p.0.copy())
+                    let says = if client < 762 { "entity_equipment" } else { "entity_metadata" }
+                    assert(as_item == item and turned.contains(says) and not turned.any(|name| name.starts_with("spawn_entity") or name.contains("destroy")), "{client}: {turned.join(" ")}")
+                    turns += 1
+                    break
+                }
                 let gone = (try laid_with(mut rig, 1)).map(|p| p.0.copy())
                 assert(gone.any(|name| name == "entity_destroy" or name == "destroy_entity") and not gone.any(|name| name.starts_with("spawn_entity")), "{client}: {gone.join(" ")}")
             }
+            assert(turns > 5, "{client}: {turns} blocks turned")
         }
     }
 }

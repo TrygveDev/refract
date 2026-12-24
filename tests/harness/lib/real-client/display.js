@@ -5,6 +5,7 @@ import fs from 'node:fs'
 import path from 'node:path'
 import { spawn, spawnSync } from 'node:child_process'
 import { startProcess } from '../proc.js'
+import { fromXwd } from './picture.js'
 
 const sleep = (ms) => new Promise(resolve => setTimeout(resolve, ms))
 
@@ -39,7 +40,7 @@ export async function startDisplay ({ width, height, dir, number = 99 }) {
   if (process.platform !== 'linux') throw new Error('the real client runs on Linux in CI only, on a display of its own')
   fs.mkdirSync(dir, { recursive: true })
   const env = { DISPLAY: `:${number}` }
-  const screen = startProcess('Xvfb', [`:${number}`, '-screen', '0', `${width}x${height}x24`, '-nolisten', 'tcp', '+extension', 'GLX', '+extension', 'RANDR'],
+  const screen = startProcess('Xvfb', [`:${number}`, '-screen', '0', `${width}x${height}x24`, '-nolisten', 'tcp', '+extension', 'GLX', '+extension', 'RANDR', '-fbdir', dir],
     { logFile: path.join(dir, 'xvfb.log'), label: 'Xvfb' })
   const config = path.join(dir, 'openbox.xml')
   fs.writeFileSync(config, OPENBOX)
@@ -73,6 +74,31 @@ export async function startDisplay ({ width, height, dir, number = 99 }) {
     }),
     /** The pixels in a part of the screen as it is now, as one text like that of `pixels` in picture.js. */
     part: (x, y, w, h) => tool('import', ['-window', 'root', '-crop', `${w}x${h}+${x}+${y}`, '-depth', '8', 'rgb:-'], { encoding: 'latin1' }),
+    /**
+     * Each picture the game draws in a part of the screen while `during` runs, as [{ ms, width, height, at }]. The hidden screen is a file, so
+     * looking at it takes a millisecond, where a program that takes a picture needs longer than the game does to draw the next ones.
+     */
+    async film ({ x, y, w, h }, during, most = 200) {
+      const file = fs.openSync(path.join(dir, 'Xvfb_screen0'), 'r')
+      const bytes = Buffer.alloc(fs.fstatSync(file).size)
+      const began = Date.now()
+      const out = []
+      let [over, last] = [false, null]
+      try {
+        const work = during().finally(() => { over = true })
+        // One that hasn't gone on from here must not end the program.
+        work.catch(() => {})
+        while (!over) {
+          fs.readSync(file, bytes, 0, bytes.length, 0)
+          const now = fromXwd(bytes, { x, y, w, h })
+          if (!last?.equals(now.at) && out.length < most) out.push({ ms: Date.now() - began, ...now })
+          last = now.at
+          await sleep(5)
+        }
+        await work
+      } finally { fs.closeSync(file) }
+      return out
+    },
     key: (name) => { tool('xdotool', ['key', '--delay', '60', name]) },
     keyDown: (name) => { tool('xdotool', ['keydown', name]) },
     keyUp: (name) => { tool('xdotool', ['keyup', name]) },
