@@ -1,11 +1,11 @@
 {
-  "inputs": "523cd95e32e91943",
+  "inputs": "70607cf574825ffe",
   "version": "26.4.1",
   "fetched": {"parts":14,"bytes":2103654,"files":3300,"used":561997},
   "pieces": [31139,106339,116088,28703,81406,53914,86001,58148,80396,84616,71920,81782,50708,85601,85930,84698,84408,81183,84188,85711,82634,81686,79392,74055,85584,44005],
   "changed": 854,
   "packs": [
-    {"version":"1.8.9","protocols":[47],"missingItems":0,"items":6,"states":487,"files":405,"size":625217,"sha1":"daca597ec76be63c1a767ac876ac517947ab7e89","blocks":{"missing":948,"shown":60,"coats":101,"left":{"same":45,"code":104,"nothing":4,"unread":60,"shape":220,"clear":14,"light":38,"room":302},"spare":106,"used":84}},
+    {"version":"1.8.9","protocols":[47],"missingItems":0,"items":6,"states":487,"files":405,"size":625139,"sha1":"c7808c74b037e90163d2db39590c74321cc32d30","blocks":{"missing":948,"shown":60,"coats":101,"left":{"same":45,"code":104,"nothing":4,"unread":60,"shape":220,"clear":14,"light":38,"room":302},"spare":106,"used":84}},
     {"version":"1.9.4","protocols":[107,108,109,110],"missingItems":1090,"items":1074,"states":507,"files":10037,"size":4173617,"sha1":"2f9971a8357fe4909a46639f6dacd99b527bb407","blocks":{"missing":933,"shown":56,"coats":614,"left":{"same":47,"code":64,"nothing":4,"unread":7,"shape":51,"clear":8,"light":17,"room":65},"spare":102,"used":80}},
     {"version":"1.10.2","protocols":[210],"missingItems":1083,"items":1067,"states":480,"files":10032,"size":4189071,"sha1":"afea3d42c79017c1c20956364f12f1efee5f99b4","blocks":{"missing":928,"shown":52,"coats":614,"left":{"same":47,"code":63,"nothing":4,"unread":7,"shape":52,"clear":8,"light":17,"room":64},"spare":102,"used":77}},
     {"version":"1.11.2","protocols":[315,316],"missingItems":1050,"items":1033,"states":480,"files":9910,"size":4128768,"sha1":"db3e7e36ea32b24d8aa62fa056ddda6bafbb9ea4","blocks":{"missing":911,"shown":52,"coats":613,"left":{"same":47,"code":47,"nothing":4,"unread":7,"shape":52,"clear":8,"light":17,"room":64},"spare":102,"used":77}},
@@ -67,7 +67,7 @@
     "tools/textures/mobs.js": "7b9e64fcfd05db3d",
     "tools/textures/old.js": "4688f1c01d818a5d",
     "tools/textures/places.js": "070e87371c917ca0",
-    "tools/textures/plates.js": "c6966f32e5dea0d7",
+    "tools/textures/plates.js": "49a41c8e73944b7f",
     "tools/textures/recipe.js": "52a7427f097b0a2f",
     "tools/textures/report.js": "91665ecde2650f2d",
     "tools/textures/shapes.js": "c94421b2f1f12d9a",
