@@ -1,0 +1,80 @@
+# What an evening looks like
+
+The tables say what a game shows and how a block acts. This page is about the rest: Mojang's own game of a version plays what a player does on a first
+evening, and somebody looks at the pictures beside those of 26.4.1. Everything here was found that way, worst first.
+
+## The scenes
+
+They are in `tests/harness/scenes/`, and [REAL_CLIENTS](REAL_CLIENTS.md) says how to play one. Ask for `sheets`, and put 26.4.1 among the versions.
+
+| Scene | What happens |
+|---|---|
+| `evening-around.json` | The place where one starts, a village, rain and a storm, the night, a beach, a boat, under water, a cave, a meadow in the snow |
+| `evening-house.json` | A tree, a small house of today's blocks, light, doors, a bed, a chest, a campfire |
+| `evening-farm.json` | Fields and what grows on them, animals that eat, breed and are led, bees, fishing, a trade, a horse and the newer mounts |
+| `evening-night.json` | Mobs of the night, bow and shield, a witch, effects, a raid's omen, death and what comes after |
+| `evening-nether.json` | The five biomes, a fortress, a bastion, who lives there, gold for a piglin, a portal |
+| `evening-words.json` | Chat, a command, titles, bars, advancements, the list of players, the sidebar, recipes, furnace, anvil and enchanting |
+| `typing-commands.json` | An operator who types the names of newer things |
+
+Two more need several players at once: `each-other` and [`pairs`](REAL_CLIENTS.md#in-pairs).
+
+Played so far with the pack and without it: 1.8.9, 1.9.4, 1.12.2, 1.13.2, 1.14.4, 1.16.5 and 1.18.2, on 24 December 2026. With the pack, `evening-around` and `evening-words`: 1.10.2,
+1.11.2, 1.15.2 and 1.17.1 too, and nothing was new there.
+
+In pairs, each seen from both sides: 1.8.9 with 26.4.1, 1.9.4 with 26.4.1, 1.12.2 with 1.16.5, 1.13.2 with 1.18.2, 1.14.4 with 26.4.1 and 1.8.9 with 1.18.2. They hit each other with a sword and with an axe, behind a shield
+and without, shoot, throw things and pick them up, hand a spear over in a chest, read each other's sign and book, die, come back and row. All of it is the same from both sides but the boat below.
+
+## What is wrong
+
+*Seen* is seen in Mojang's own game on the versions named. The other versions are *read in code*.
+
+### Thrown out, frozen or stuck
+
+Nothing, on none of the seven versions, with the pack or without it.
+
+### Invisible, useless or misleading
+
+| What a player notices | Versions | How to see it | Where it stands |
+|---|---|---|---|
+| It snowed in a meadow, and the grass was the color of a cold place | 1.8 to 1.16.1, *seen* on five | `evening-around` | Mended (#655) |
+| Everything below the horizon was white on the back of a happy ghast | 1.8 to 1.21.5, *seen* from 1.8.9 to 1.18.2 | `evening-farm` | Mended (#664) |
+| A command that names a newer item, block, mob or effect was red while it was typed, and completed nothing | from 1.13, *seen* from 1.13.2 to 1.18.2 | `typing-commands` | Mended (#674) |
+| A lead was gone from sight once the mob got a name tag | 1.8 to 1.13.2, *seen* on four | `evening-farm` | Mended (#658) |
+| "Press E to open your inventory" stayed on the screen for good | 1.8 to 1.11.2, *seen* on 1.8.9 and 1.9.4 | `evening-night` | Mended (#660) |
+| Wind Charged, Weaving, Oozing and Infested were called Weakness, though none of them makes a hit weaker | 1.8 to 1.20.4, *seen* from 1.8.9 to 1.18.2 | `evening-night` | Mended (#660) |
+| Whoever died sat on the death screen, on a server that lets nobody wait there (`immediate_respawn`) | 1.8 to 1.14.4, *seen* on five after the change | `back-at-once` | Mended (#687) |
+| Two in one boat: the one behind stays in the water where they got in, and the rower goes without them | 1.8 to 1.8.9, *seen* on 1.8.9 from both seats | `pairs` | Open, with moving and fighting |
+| A torchflower or pitcher plant looks full-grown from the moment it is sown, without the pack | up to 1.19.4, *seen* on all seven | `evening-farm`, `pack=no` | Open, with the blocks |
+| A hive full of honey looks like an empty one, without the pack | up to 1.14.4, *seen* on five | `evening-farm`, `pack=no` | Open |
+| The chat said "Set Spawn" after a bed | 1.8 to 1.14.4, *seen* on five | `evening-house` | Mended (#674) |
+| `@e[type=happy_ghast]` is red while it is typed. The command works | from 1.13, *seen* on 1.13.2 and 1.16.5 | `typing-commands` | Open: a game reads a selector with its own list of mobs, and no other argument takes everything a selector can have |
+| `/summon`, `/playsound`, `/particle`, `/clear` and `/execute if block` complete no newer names | from 1.13, and 1.8 to 1.12.2 nothing at all. *Read in code* | `typing-commands` | Waits for [calcite#1808](https://github.com/ellipog/calcite/pull/1808): the server is asked, but Calcite answers nothing for these yet |
+
+### Ugly or small
+
+| What a player notices | Versions | How to see it | Where it stands |
+|---|---|---|---|
+| Copper chests are gift boxes from 24 to 26 December, as every chest is there | 1.14.4 to 1.18.2, *seen* | `evening-house` on those days | Open: the stand-in is a chest |
+| A decorated pot is a plain block of terracotta | 1.14 to 1.19.3, *seen* | `evening-house` | Open, with the blocks |
+| The snow on a mountain begins lower than on 26.4.1, at y 94 instead of 120 | up to 1.17.1, *read in code* | | Open: the game works it out by itself |
+| Who said no to the pack hears nothing of how to get it after all | 1.9 to 26.3, and 1.8 where the owner has turned the pack on | the first minute of any scene, `pack=no` | On purpose so far, [below](#after-a-no) |
+
+### After a no
+
+The game keeps a no with the server's entry in the player's own list. From then on it answers no by itself, to every later pack of that server too, and shows nothing. Refract gets the
+same answer as from somebody who has just pressed the button, so asking again does nothing. The player has to:
+
+1. leave, and open the list of servers under Multiplayer,
+2. select the server and press *Edit*,
+3. press *Server Resource Packs* until it says *Prompt*, to be asked again, or *Enabled*,
+4. press *Done* and join again.
+
+It is the same on every version from 1.8 to 26.3, and the button has the same name in all 31 of them that were looked into. Nobody finds it without being told. Without the pack they
+play with stand-ins: more of them the older the game is. What somebody sees who typed the address instead of keeping the server in the list is not looked at yet.
+
+### Not ours
+
+What looks wrong in the pictures and is the same on Mojang's own server of that version: the dark fog right after a teleport and in a boat up to 1.12.2, the boat nobody sees from
+within on 1.8.9, no hunger bar in a boat up to 1.9.4, the horse's low head up to 1.12.2, the sheep without wool that has lost its color, the blue "+1.18 Attack Speed" under a weapon, and the
+world that goes away around a lone player who lies dead.
