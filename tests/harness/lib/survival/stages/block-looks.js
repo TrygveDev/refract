@@ -6,6 +6,7 @@ import { shownOn, stateText } from '../../../../../tools/textures/shown.js'
 import { below } from '../../../../../tools/textures/mappings.js'
 import { loadVersion } from '../../versions.js'
 import { at, spot } from '../context.js'
+import { held } from './one-click.js'
 
 const NEWEST = 779
 // Where the client looks at all of them at once: far enough that it gets them in chunks. It is nine chunks wide and starts where a chunk does, because the
@@ -124,11 +125,10 @@ export default {
       await ctx.until(() => client.bot?.entity.onGround ?? true, 2000)
       const start = Date.now()
       row.clientMs = client.digMs(HERE)
-      await client.dig(HERE, { ms: row.clientMs })
-      const gone = await ctx.until(() => server.hasBlock(HERE, 'air'), PATIENCE)
-      row.ms = gone ? Date.now() - start : null
+      const { gone } = await held(ctx, HERE, row.clientMs + PATIENCE)
+      row.ms = gone
       const how = `${block} as ${carrier} (${row.tool}, ${row.clientMs} ms)`
-      if (!gone) {
+      if (gone == null) {
         const { x, y, z } = client.position()
         ctx.problem(`${how}: the server still has it, the client shows ${client.block(HERE)?.name}, and the player is at ${[x, y, z].map(n => n.toFixed(2)).join(' ')}`, ctx.packets(/block_dig|block_change|acknowledge|held_item|position$/, start, 24))
       }
