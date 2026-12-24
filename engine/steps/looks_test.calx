@@ -2133,6 +2133,7 @@ fn displays_over_stand_ins(from: usize) ! Error {
             for v in [2.5, 70.0, 1.5] { at.f64(v) }
             at.u8(1)
             assert(rig.does("position", at).is_empty())
+            var turns = 0
             for (first, count) in looks.coats.runs() {
                 // One state of each is enough, and all of them have models but two slabs on each other.
                 var found = -1
@@ -2179,9 +2180,21 @@ fn displays_over_stand_ins(from: usize) ! Error {
                     if got.any(|p| p.0 == says and to_hex(p.1).contains(hex)) { marks += 1 }
                 }
                 assert(marks == spawned, "{client}: {marks} of {spawned} displays of {found} name their model")
+                // The same displays show it when it turns or opens: a new armor stand would be drawn turned wrong at first.
+                let sides = models.map(|m| m.side)
+                for state in found + 1..first + count {
+                    let (as_item, now) = looks.coats.of(state) else continue
+                    if now.map(|m| m.side) != sides or now[0].number == models[0].number { continue }
+                    let turned = (try laid_with(mut rig, state)).map(|p| p.0.copy())
+                    let says = if client < 762 { "entity_equipment" } else { "entity_metadata" }
+                    assert(as_item == item and turned.contains(says) and not turned.any(|name| name.starts_with("spawn_entity") or name.contains("destroy")), "{client}: {turned.join(" ")}")
+                    turns += 1
+                    break
+                }
                 let gone = (try laid_with(mut rig, 1)).map(|p| p.0.copy())
                 assert(gone.any(|name| name == "entity_destroy" or name == "destroy_entity") and not gone.any(|name| name.starts_with("spawn_entity")), "{client}: {gone.join(" ")}")
             }
+            assert(turns > 5, "{client}: {turns} blocks turned")
         }
     }
 }

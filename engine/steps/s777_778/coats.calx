@@ -8,7 +8,7 @@ import step.{Ctx}
 import steps.s777_778.laid.{DISPLAYS, Place, RINGS, Said}
 import steps.s777_778.store.{Store}
 import steps.s777_778.values.{END}
-import textures.looks.{COAT_BASE, How}
+import textures.looks.{COAT_BASE, How, Model}
 import types.lpvec
 import types.patch.{CUSTOM_MODEL_DATA, DAMAGE, ITEM_MODEL, UNBREAKABLE}
 import wire.{MAX_STRING, Position, Uuid, Writer}
@@ -124,29 +124,34 @@ fn tell(ctx: mut Ctx<Store>, said: List<Said>) ! Error {
                 ctx.to_client_alike(MOVED, "entity_metadata", w, [alike.number(0usize), alike.floats(ID + 2), alike.NONE])
             },
             Said.Shows(id, at, item, model, way) => {
-                let stack = try ctx.store.down.maps.item(ctx.store.coats.coats.items[item])
-                let how = ctx.store.coats.how
                 arrives(mut ctx, mut w, id, ITEM_DISPLAY, beside(at, model.side), 0)
                 w.clear()
-                w.varint(id)
-                translation(mut w, model.side, way)
-                // A game turns an item on display by half around y, and a block has to stay as it is.
-                w.u8(TURNED)
-                w.varint(QUATERNION)
-                for n in [0.0f32, 1.0f32, 0.0f32, 0.0f32] { w.f32(n) }
-                for index in [WIDTH, HEIGHT] {
-                    w.u8(index)
-                    w.varint(FLOAT)
-                    w.f32(1.0f32)
-                }
-                w.u8(ITEM)
-                w.varint(STACK)
-                worn(mut w, stack, item, model.number, how)
-                w.u8(END)
-                ctx.to_client_alike(dressed(model.number, item), "entity_metadata", w, [alike.number(0usize), alike.floats(ID + 2), alike.NONE])
+                try shows(mut ctx, mut w, id, item, model, way)
             },
+            Said.Wears(id, item, model, way) => try shows(mut ctx, mut w, id, item, model, way),
         }
     }
+}
+
+// All there is to say of display `id`, written to `w`.
+fn shows(ctx: mut Ctx<Store>, w: mut Writer, id: i32, item: usize, model: Model, way: (i32, i32, i32, i32)) ! Error {
+    let stack = try ctx.store.down.maps.item(ctx.store.coats.coats.items[item])
+    w.varint(id)
+    translation(mut w, model.side, way)
+    // A game turns an item on display by half around y, and a block has to stay as it is.
+    w.u8(TURNED)
+    w.varint(QUATERNION)
+    for n in [0.0f32, 1.0f32, 0.0f32, 0.0f32] { w.f32(n) }
+    for index in [WIDTH, HEIGHT] {
+        w.u8(index)
+        w.varint(FLOAT)
+        w.f32(1.0f32)
+    }
+    w.u8(ITEM)
+    w.varint(STACK)
+    worn(mut w, stack, item, model.number, ctx.store.coats.how)
+    w.u8(END)
+    ctx.to_client_alike(dressed(model.number, item), "entity_metadata", w, [alike.number(0usize), alike.floats(ID + 2), alike.NONE])
 }
 
 // Up to 1.13.2 a model's number is how worn the item is, and from 1.14 on it begins at `COAT_BASE`.
@@ -190,8 +195,6 @@ fn tell_of_stands(ctx: mut Ctx<Store>, said: List<Said>) ! Error {
                 ctx.to_client_alike(MOVED, "rel_entity_move", w, [alike.number(0usize), alike.shorts(ID + 1), alike.NONE])
             },
             Said.Shows(id, at, item, model, way) => {
-                let stack = try ctx.store.down.maps.item(ctx.store.coats.coats.items[item])
-                let how = ctx.store.coats.how
                 let (place, by) = (beside(at, model.side), aside(way))
                 arrives(mut ctx, mut w, id, ARMOR_STAND, (place.0 + by.0, place.1 + by.1 + FEET, place.2 + by.2), NORTH)
                 w.clear()
@@ -204,13 +207,20 @@ fn tell_of_stands(ctx: mut Ctx<Store>, said: List<Said>) ! Error {
                 w.u8(END)
                 ctx.to_client_alike(UNSEEN, "entity_metadata", w, [alike.number(0usize), alike.NONE, alike.NONE])
                 w.clear()
-                w.varint(id)
-                w.u8(HEAD)
-                worn(mut w, stack, item, model.number, how)
-                ctx.to_client_alike(dressed(model.number, item), "entity_equipment", w, [alike.number(0usize), alike.NONE, alike.NONE])
+                try wears(mut ctx, mut w, id, item, model)
             },
+            Said.Wears(id, item, model, _) => try wears(mut ctx, mut w, id, item, model),
         }
     }
+}
+
+// What stand `id` has on its head, written to `w`.
+fn wears(ctx: mut Ctx<Store>, w: mut Writer, id: i32, item: usize, model: Model) ! Error {
+    let stack = try ctx.store.down.maps.item(ctx.store.coats.coats.items[item])
+    w.varint(id)
+    w.u8(HEAD)
+    worn(mut w, stack, item, model.number, ctx.store.coats.how)
+    ctx.to_client_alike(dressed(model.number, item), "entity_equipment", w, [alike.number(0usize), alike.NONE, alike.NONE])
 }
 
 // How far a coat is moved this way.

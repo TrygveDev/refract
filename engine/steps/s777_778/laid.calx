@@ -158,6 +158,8 @@ struct Shown {
 pub enum Said {
     /// Display `id` of `model` for the block at `at`, as item `item` of the list.
     Shows(i32, Position, usize, Model, (i32, i32, i32, i32))
+    /// The display `id`, which stays where it is, shows `model` now, as item `item` of the list. It is moved this way.
+    Wears(i32, usize, Model, (i32, i32, i32, i32))
     /// The display `id` is moved this way now, and was that way before. Its model is shown from `side`.
     Moves(i32, i32, (i32, i32, i32, i32), (i32, i32, i32, i32))
     Goes(i32)
@@ -467,12 +469,15 @@ impl Laid {
             let state = kinds[near.kind].state
             var way = moved(near.at, near.away, eye)
             var (first, was, moved_before) = (0, 0, way)
+            // What its displays showed, if it was another block or state until now, and as which item.
+            var before = (0usize, List<Model>())
             if let old = mut self.shown.find(key) {
-                if old.state == state {
+                if old.state != state { before = self.coats.of(old.state) ?? (0usize, List<Model>()) }
+                if old.state == state or same_sides(before.1, kinds[near.kind].models) {
                     old.turn = self.turn
                     way = stays(old.moved, way)
                     // Most are as they were.
-                    if old.sides == near.sides and old.moved == way { continue }
+                    if old.state == state and old.sides == near.sides and old.moved == way { continue }
                     first = old.first
                     was = old.there
                     moved_before = old.moved
@@ -489,8 +494,9 @@ impl Laid {
                     out.push(Said.Shows(id, near.at, kinds[near.kind].item, m, way))
                 } else if there & bit == 0 and was & bit != 0 {
                     out.push(Said.Goes(id))
-                } else if there & bit != 0 and moved_before != way {
-                    out.push(Said.Moves(id, m.side, way, moved_before))
+                } else if there & bit != 0 {
+                    if moved_before != way { out.push(Said.Moves(id, m.side, way, moved_before)) }
+                    if i < before.1.len() and (before.0 != kinds[near.kind].item or before.1[i].number != m.number) { out.push(Said.Wears(id, kinds[near.kind].item, m, way)) }
                 }
             }
             self.shown.insert(key, Shown { state: state, turn: self.turn, first: first, there: there, sides: near.sides, moved: way })
@@ -527,6 +533,14 @@ impl Laid {
         self.coats = Coats.none_at_all()
         return out
     }
+}
+
+// Whether the models of a block are shown from the same places as those it had, so that their displays can go on showing it. A door that opens and
+// a crafter that turns do. A new armor stand is drawn with its back to where it should look until its game's next tick, and one that is there isn't.
+fn same_sides(before: List<Model>, now: List<Model>) -> bool {
+    if before.is_empty() or before.len() != now.len() { return false }
+    for (i, m) in before.enumerate() { if m.side != now[i].side { return false } }
+    return true
 }
 
 // How far `v` is from the 16 blocks with number `section`.
@@ -572,6 +586,7 @@ fn told(said: List<Said>) -> (usize, usize, usize) {
             Said.Shows(_, _, _, _, _) => shows += 1,
             Said.Moves(_, _, _, _) => moves += 1,
             Said.Goes(_) => goes += 1,
+            Said.Wears(_, _, _, _) => {},
         }
     }
     return (shows, moves, goes)
@@ -594,6 +609,45 @@ fn a_block_gets_its_coat_and_loses_it_when_it_goes() {
     assert(laid.due() and told(laid.look()) == (1usize, 0usize, 0usize))
     laid.set(Position { x: 3, y: 64, z: 0 }, 1)
     assert(laid.due() and told(laid.look()) == (0usize, 0usize, 2usize) and laid.shown.is_empty() and laid.chunks.is_empty())
+}
+
+@test
+fn a_block_that_changes_keeps_its_displays() {
+    var laid = dressed((0.5, 64.0, 0.5))
+    // Two states that show other models from the same places, and what has none.
+    var one = -1
+    var other = -1
+    for (first, count) in laid.coats.runs() {
+        for state in first..first + count {
+            if other != -1 { break }
+            let (a, b) = (laid.coats.of(first), laid.coats.of(state))
+            let (_, was) = a else continue
+            let (_, now) = b else continue
+            if was.len() == 1 and same_sides(was, now) and was[0].number != now[0].number and was[0].side == 0 {
+                one = first
+                other = state
+            }
+        }
+    }
+    assert(other != -1)
+    let at = Position { x: 3, y: 64, z: 0 }
+    laid.set(at, one)
+    var had = 0
+    for said in laid.look() { if let Said.Shows(id, _, _, _, _) = said { had = id } }
+    for state in [other, one] {
+        laid.set(at, state)
+        let said = laid.look()
+        let (item, models) = laid.coats.of(state)!
+        assert(said.len() == 1 and told(said) == (0usize, 0usize, 0usize))
+        for word in said { if let Said.Wears(id, as_item, model, _) = word { assert(id == had and as_item == item and model.number == models[0].number) } }
+    }
+    // One that is moved as well is told of both.
+    laid.went((-10.5, 64.0, 0.5))
+    laid.set(at, other)
+    let said = laid.look()
+    assert(said.len() == 2 and told(said) == (0usize, 1usize, 0usize))
+    laid.set(at, 1)
+    assert(told(laid.look()) == (0usize, 0usize, 1usize))
 }
 
 @test
