@@ -112,11 +112,13 @@ Some move **by the clock**, also while they stand: a nautilus swims, the rods of
 **In waves.** Many mobs have no animation, but code that turns a part by a sine: the wings of a bee and a phantom, the legs of a strider, the tail of a fish. `waves` in `SHAPES` says that in numbers: how long a round is, how strong the
 mob's speed makes it (`gain`) and how strong it is at least (`rest`), whether steps (`legs`) or ticks (`clock`) bring it on, and for each part around which axis, how far, how often in a round, from where in it, and what is always there.
 `walks.waving` makes the same 16 points of it as of an animation. The numbers are those of the model's `setupAnim`, with y going down and z to the back.
+A pose is told every three ticks at most, so a bee's wings, which go up and down in three ticks, would stand still. They beat once in seven here (`FLUTTER`).
 
 **Held another way.** Code may also hold a part another way than the class makes it: a bee in the air has its legs drawn up. `turned` says how, for a part that is no bone of its own.
 
 **Mobs only games before 1.19.4 lack**, such as a fox on 1.13.2 or a piglin on 1.15.2, are in the same lists, and `since` says from which version on a game has them. No pack for displays has them. Each part is an armor stand there, so a mob
 has as few as it can: a piglin's ears and a fox's tail hardly move, and are on the head and the body.
+Three stay as they were, because the game has one of the same shape already: a glow squid is a squid up to 1.16.5, a cat an ocelot and a trader's llama a llama up to 1.13.2. Tropical fish have hundreds of pictures, and are none yet.
 
 **Looks.** A mob with several pictures or shapes has a *look* for each: the four stages of a copper golem's weathering, a bogged with and without mushrooms, an armadillo that is a ball. A baby has looks of its own, because Mojang
 gives it a shape of its own. What tells them apart is in the mob's data. `TYPES` in `mobs.js` names it (`says`), and `MOB_DATA` in `engine/gen/looks.calx` has its place there.

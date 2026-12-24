@@ -84,6 +84,27 @@
     { "wait": 2500 },
     { "shot": "a cod, three salmon and three pufferfish" },
     { "film": "the fish go away", "part": [640, 300], "commands": ["setblock 0 -63 0 minecraft:repeating_command_block{auto:1b,TrackOutput:0b,Command:\"execute as @e[tag=walks] at @s run tp @s ~ ~ ~0.08 90 0\"}", 2500, "setblock 0 -63 0 minecraft:dirt", 500] },
-    { "command": "kill @e[type=!player]" }
+    { "command": "kill @e[type=!player]" },
+    { "stand": [0.5, 0, 0.5], "look": [0.5, 1.2, 5] },
+    { "command": "summon camel -2.4 -60 6 {Tags:[\"walks\"],NoAI:1b,Silent:1b,Invulnerable:1b,Rotation:[205f,0f]}" },
+    { "command": "summon camel -0.2 -60 3.8 {Tags:[\"walks\"],NoAI:1b,Silent:1b,Invulnerable:1b,Rotation:[160f,0f],Age:-24000}" },
+    { "command": "summon sniffer 2.6 -60 6.5 {Tags:[\"walks\"],NoAI:1b,Silent:1b,Invulnerable:1b,Rotation:[150f,0f]}" },
+    { "command": "summon sniffer 1.6 -60 3.4 {Tags:[\"walks\"],NoAI:1b,Silent:1b,Invulnerable:1b,Rotation:[130f,0f],Age:-24000}" },
+    { "wait": 2500 },
+    { "shot": "a camel and a calf, a sniffer and a snifflet" },
+    { "film": "camels and sniffers walk away", "part": [640, 300], "commands": ["setblock 0 -63 0 minecraft:repeating_command_block{auto:1b,TrackOutput:0b,Command:\"execute as @e[tag=walks] at @s run tp @s ~ ~ ~0.08 90 0\"}", 2500, "setblock 0 -63 0 minecraft:dirt", 500] },
+    { "command": "kill @e[type=!player]" },
+    { "stand": [0.5, 0, 0.5], "look": [0.5, 1, 3.5] },
+    { "command": "summon parrot -1.7 -60 3 {Tags:[\"walks\"],NoAI:1b,Silent:1b,Invulnerable:1b,Rotation:[200f,0f],Variant:0}" },
+    { "command": "summon parrot -0.8 -59.2 3 {Tags:[\"walks\"],NoAI:1b,Silent:1b,Invulnerable:1b,Rotation:[190f,0f],Variant:1}" },
+    { "command": "summon parrot 0.1 -60 3 {Tags:[\"walks\"],NoAI:1b,Silent:1b,Invulnerable:1b,Rotation:[180f,0f],Variant:2}" },
+    { "command": "summon parrot 1.0 -59.2 3 {Tags:[\"walks\"],NoAI:1b,Silent:1b,Invulnerable:1b,Rotation:[170f,0f],Variant:3}" },
+    { "command": "summon parrot 1.9 -60 3 {Tags:[\"walks\"],NoAI:1b,Silent:1b,Invulnerable:1b,Rotation:[160f,0f],Variant:4}" },
+    { "command": "summon vex 3 -59.4 3.4 {Tags:[\"walks\"],NoAI:1b,Silent:1b,Invulnerable:1b,Rotation:[150f,0f]}" },
+    { "command": "summon tadpole 0.6 -60 2 {Tags:[\"walks\"],NoAI:1b,Silent:1b,Invulnerable:1b,Rotation:[120f,0f]}" },
+    { "command": "summon trader_llama -3 -60 5 {Tags:[\"walks\"],NoAI:1b,Silent:1b,Invulnerable:1b,Rotation:[205f,0f],Variant:1}" },
+    { "wait": 2500 },
+    { "shot": "five parrots, a vex, a tadpole and a trader llama" },
+    { "film": "parrots, a vex and a tadpole fly away", "part": [640, 300], "commands": ["setblock 0 -63 0 minecraft:repeating_command_block{auto:1b,TrackOutput:0b,Command:\"execute as @e[tag=walks] at @s run tp @s ~ ~ ~0.08 90 0\"}", 2500, "setblock 0 -63 0 minecraft:dirt", 500] }
   ]
 }

@@ -54,8 +54,10 @@ const SMALL_DROWNED = { classes: ['monster/zombie/BabyDrownedModel', 'monster/zo
 const PIGLIN = ['monster/piglin/PiglinModel', 'monster/piglin/AbstractPiglinModel', 'player/PlayerModel', 'HumanoidModel']
 // What flies or swims goes by the clock, whether it gets anywhere or not. In degrees a tick, as the game counts it.
 const hovering = (degrees, bones) => ({ round: 360 / degrees, rest: 1, clock: 1, bones })
+// A pose is told every three ticks, so wings that beat faster than that would seem to stand still. In degrees a tick, about the most that can be seen.
+const FLUTTER = 360 / 7
 // Both wings are level in the air, and on the ground turned by `resting` the way they are made.
-const beating = resting => hovering(120.32113, { right_wing: [[2, 0.15 * Math.PI], [1, 0, 1, 0, -resting]], left_wing: [[2, -0.15 * Math.PI], [1, 0, 1, 0, resting]] })
+const beating = resting => hovering(FLUTTER, { right_wing: [[2, 0.15 * Math.PI], [1, 0, 1, 0, -resting]], left_wing: [[2, -0.15 * Math.PI], [1, 0, 1, 0, resting]] })
 const BEE = { method: 'createBodyLayer', bones: ['right_wing', 'left_wing'], turned: Object.fromEntries(['front_legs', 'middle_legs', 'back_legs'].map(leg => [leg, [Math.PI / 4, 0, 0]])) }
 // 16 degrees up and down, in place of the tenth of a radian they are made with.
 const PHANTOM = { classes: ['monster/phantom/PhantomModel'], method: 'createBodyLayer', lower: 21 }
@@ -108,6 +110,11 @@ const TURTLE = {
 // A fish's tail beats all the time.
 const tail = (bone, far) => hovering(0.6 * 180 / Math.PI, { [bone]: [[1, -far, 1, -Math.PI / 2]] })
 const SALMON = { classes: ['animal/fish/SalmonModel'], method: 'createBodyLayer', bones: ['body_back'], waves: tail('body_back', 0.25) }
+// A parrot's wings beat as strong as it is fast, and hang at its sides when it stands.
+const fluttering = side => [[2, side], [2, side, 0], [2, 0, 1, 0, side * 0.0873]]
+const CAMEL = { method: 'createBodyLayer', bones: ['head', ...PAWS] }
+const SIX_LEGS = ['right', 'left'].flatMap(side => ['front', 'mid', 'hind'].map(at => `${side}_${at}_leg`))
+const SNIFFER = { method: 'createBodyLayer', bones: ['body', 'head', ...SIX_LEGS], walk: ['SnifferAnimation', 'SNIFFER_WALK'] }
 const FROSTBITE = { classes: ['monster/zombie/FrostbiteModel', ...ZOMBIE], method: 'createBodyLayerWithCustomLeftArmsAndLegs', bones: LIMBS }
 
 /**
@@ -211,7 +218,28 @@ export const SHAPES = {
   polar_bear: { ...FOUR_LEGS, classes: ['animal/polarbear/PolarBearModel', 'QuadrupedModel'] },
   polar_bear_baby: { ...FOUR_LEGS, classes: ['animal/polarbear/BabyPolarBearModel', 'animal/polarbear/PolarBearModel', 'QuadrupedModel'] },
   husk: { classes: ['HumanoidModel'], method: 'createMesh', given: [{ grow: 0 }, 0], size: [64, 64], scale: 1.0625, bones: LIMBS },
-  stray_clothes: { classes: ['HumanoidModel'], method: 'createMesh', given: [{ grow: 0.25 }, 0], size: [64, 32], bones: LIMBS }
+  stray_clothes: { classes: ['HumanoidModel'], method: 'createMesh', given: [{ grow: 0.25 }, 0], size: [64, 32], bones: LIMBS },
+  parrot: {
+    classes: ['animal/parrot/ParrotModel'],
+    method: 'createBodyLayer',
+    bones: ['head', 'left_wing', 'right_wing'],
+    waves: { ...hovering(FLUTTER, { left_wing: fluttering(-1), right_wing: fluttering(1) }), rest: 0 }
+  },
+  vex: {
+    classes: ['monster/vex/VexModel'],
+    method: 'createBodyLayer',
+    bones: ['head', 'left_wing', 'right_wing'],
+    turned: { body: [0.1571, 0, 0], right_arm: [0, 0, 0.6283], left_arm: [0, 0, -0.6283] },
+    waves: hovering(45.836624, {
+      left_wing: [[1, 0.2827, 1, 0, 1.0996], [0, 0, 1, 0, 0.4712], [2, 0, 1, 0, -0.4712]],
+      right_wing: [[1, -0.2827, 1, 0, -1.0996], [0, 0, 1, 0, 0.4712], [2, 0, 1, 0, 0.4712]]
+    })
+  },
+  tadpole: { classes: ['animal/frog/TadpoleModel'], method: 'createBodyLayer', bones: ['tail'], waves: hovering(0.3 * 180 / Math.PI, { tail: [[1, -0.25, 1, -Math.PI / 2]] }) },
+  camel: { ...CAMEL, classes: ['animal/camel/AdultCamelModel', 'animal/camel/CamelModel'], walk: ['CamelAnimation', 'CAMEL_WALK'] },
+  camel_baby: { ...CAMEL, classes: ['animal/camel/BabyCamelModel', 'animal/camel/CamelModel'], walk: ['CamelBabyAnimation', 'CAMEL_BABY_WALK'] },
+  sniffer: { ...SNIFFER, classes: ['animal/sniffer/SnifferModel'] },
+  sniffer_baby: { ...SNIFFER, classes: ['animal/sniffer/SniffletModel', 'animal/sniffer/SnifferModel'] }
 }
 
 const CLIMATES = ['temperate', 'cold', 'warm']
@@ -268,7 +296,13 @@ export const TYPES = {
   llama: { says: 'variant', baby: true },
   polar_bear: { baby: true },
   husk: { baby: true, like: 'zombie' },
-  stray: { like: 'skeleton' }
+  stray: { like: 'skeleton' },
+  trader_llama: { says: 'variant', baby: true },
+  parrot: { says: 'variant' },
+  vex: { says: 'flags' },
+  tadpole: {},
+  camel: { baby: true, strides: [6, 1] },
+  sniffer: { baby: true }
 }
 
 /**
@@ -397,11 +431,18 @@ export const LOOKS = [
   ...['salmon_small', 'salmon', 'salmon_large'].map((shape, kind) => ({ type: 'salmon', kinds: [kind], since: 393, shadow: 0.4, layers: [{ shape, picture: 'fish/salmon' }] })),
   ...['small', 'mid', 'big'].map((size, kind) => ({ type: 'pufferfish', kinds: [kind], since: 393, shadow: 0.1 + 0.1 * kind, layers: [{ shape: `pufferfish_${size}`, picture: 'fish/pufferfish' }] })),
   ...[['vindicator', 315], ['evoker', 315], ['illusioner', 335]].map(([type, since]) => ({ type, kinds: [0], since, shadow: 0.5, layers: [{ shape: 'illager', picture: `illager/${type}` }] })),
-  ...['creamy', 'white', 'brown', 'gray'].flatMap((color, kind) => ['', '_baby'].map(age => ({ type: 'llama', kinds: [kind], baby: !!age, since: 315, shadow: age ? 0.35 : 0.7, layers: [{ shape: `llama${age}`, picture: `llama/llama_${color}${age}` }] }))),
+  // A trader's llama is one with a carpet, and games that have llamas show it as one.
+  ...['creamy', 'white', 'brown', 'gray'].flatMap((color, kind) => ['', '_baby'].flatMap(age => ['llama', 'trader_llama'].map(type => ({ type, kinds: [kind], baby: !!age, since: 315, shadow: age ? 0.35 : 0.7, layers: [{ shape: `llama${age}`, picture: `llama/llama_${color}${age}` }] })))),
   ...['', '_baby'].map(age => ({ type: 'polar_bear', kinds: [0], baby: !!age, since: 210, shadow: age ? 0.45 : 0.9, layers: [{ shape: `polar_bear${age}`, picture: `bear/polarbear${age}` }] })),
   { type: 'husk', kinds: [0], since: 210, shadow: 0.5, layers: [{ shape: 'husk', picture: 'zombie/husk' }] },
   { type: 'husk', kinds: [0], baby: true, since: 210, shadow: 0.25, layers: [{ shape: 'frostbite_baby', picture: 'zombie/husk_baby' }] },
-  { type: 'stray', kinds: [0], since: 210, shadow: 0.5, layers: [{ shape: 'bogged_sheared', picture: 'skeleton/stray' }, { shape: 'stray_clothes', picture: 'skeleton/stray_overlay' }] }
+  { type: 'stray', kinds: [0], since: 210, shadow: 0.5, layers: [{ shape: 'bogged_sheared', picture: 'skeleton/stray' }, { shape: 'stray_clothes', picture: 'skeleton/stray_overlay' }] },
+  ...['red_blue', 'blue', 'green', 'yellow_blue', 'grey'].map((color, kind) => ({ type: 'parrot', kinds: [kind], since: 335, shadow: 0.3, layers: [{ shape: 'parrot', picture: `parrot/parrot_${color}` }] })),
+  // It is red in the face while it charges.
+  ...['vex', 'vex_charging'].map((picture, kind) => ({ type: 'vex', kinds: [kind], since: 315, shadow: 0.3, layers: [{ shape: 'vex', picture: `illager/${picture}`, shines: true }] })),
+  { type: 'tadpole', kinds: [0], since: 759, shadow: 0.14, layers: [{ shape: 'tadpole', picture: 'tadpole/tadpole' }] },
+  ...['', '_baby'].map(age => ({ type: 'camel', kinds: [0], baby: !!age, since: 761, shadow: age ? 0.35 : 0.7, layers: [{ shape: `camel${age}`, picture: `camel/camel${age}` }] })),
+  ...['', '_baby'].map(age => ({ type: 'sniffer', kinds: [0], baby: !!age, since: 762, shadow: age ? 0.55 : 1.1, layers: [{ shape: `sniffer${age}`, picture: `sniffer/${age ? 'snifflet' : 'sniffer'}` }] }))
 ]
 
 const shapeNames = Object.keys(SHAPES)
