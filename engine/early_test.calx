@@ -126,6 +126,8 @@ fn a_mob_that_moves_waits_for_the_chunk_it_moves_to() {
         assert(down(mut t, client, "spawn_entity", spawn(20, 400.0, 400.0)).is_empty())
         let all = down(mut t, client, "sync_entity_position", put(20, 3.0, 3.0))
         assert(not all.is_empty() and all[0] == "spawn_entity_living 20" and not all.contains("entity_teleport 20"), "{client}: {all}")
+        // It looks where that said.
+        assert(all.filter(|p| p == "entity_head_rotation 20").len() == 1usize, "{client}: {all}")
         // One that walks over the edge, half a block at a time, and one that jumps by 20 blocks.
         assert(down(mut t, client, "spawn_entity", spawn(21, 16.9, 3.0)).is_empty())
         assert(down(mut t, client, "rel_entity_move", walked(21)).is_empty())
@@ -189,7 +191,7 @@ fn a_mob_that_moved_comes_where_it_is_by_then() ! WireError {
         assert(waits.keep(mut a, place(names, name), body.copy().into_bytes()) == none)
     }
     assert(waits.keep(mut a, place(names, "map_chunk"), chunk(0, 0).into_bytes()) != none)
-    let wanted: List<(i32, f64, f64, f64, u8, u8, usize)> = [(20, 2.5, 65.0, 5.0, 32, 64, 2), (21, 4.0, 64.0, 4.0, 0, 9, 1), (22, 5.0, 64.0, 5.0, 0, 0, 1)]
+    let wanted: List<(i32, f64, f64, f64, u8, u8, usize)> = [(20, 2.5, 65.0, 5.0, 32, 64, 3), (21, 4.0, 64.0, 4.0, 0, 9, 1), (22, 5.0, 64.0, 5.0, 0, 0, 1)]
     var seen = 0usize
     while seen < 3usize {
         let packets = a.next()
@@ -200,7 +202,7 @@ fn a_mob_that_moved_comes_where_it_is_by_then() ! WireError {
         _ = try r.varint()
         assert(packets[0].id == place(names, "spawn_entity") and packets.len() == count, "{mob}")
         assert((try r.f64()) == x and (try r.f64()) == y and (try r.f64()) == z, "{mob}")
-        // No speed, then the angles, the head's as it was, and the data.
+        // No speed, then the angles, the head's as it was at first, and the data.
         assert((try r.bytes(5usize)) == [0u8, pitch, yaw, 0, 0], "{mob}")
         assert(r.left() == 0usize)
         seen += 1

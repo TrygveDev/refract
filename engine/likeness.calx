@@ -650,10 +650,12 @@ impl Likenesses {
                 }
             }
             r.seek(0usize)
-            if let (yaw, pitch) = try self.moves.turned(id, r.rest()) {
+            let body = r.rest()
+            if let (yaw, pitch) = try self.moves.turned(id, body) {
                 b.yaw = f64(angle_to_degrees(yaw))
                 b.pitch = f64(angle_to_degrees(pitch))
             }
+            if let head = try self.moves.head(id, body) { b.head = f64(angle_to_degrees(head)) }
             r.seek(0usize)
         }
         if b.first != 0 { self.turn(m, mut b, mut behind) }
