@@ -18,9 +18,6 @@ const MISTAKEN = ['polar_bear', 'hoglin', 'axolotl', 'warden', 'happy_ghast', 's
 /** Fish there are an item on a stand. Nobody can aim at the mob below it, so the stand shows their name too (engine/steps/s047_107/fish.calx). */
 const FISH = ['pufferfish']
 
-/** Fish there are an item on a stand. Nobody can aim at the mob below it, so the stand shows their name too (engine/steps/s047_107/fish.calx). */
-const FISH = ['pufferfish']
-
 /** The ID of the stand over entity 0 that shows its name there. */
 const STANDS = -1610612736
 
