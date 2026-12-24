@@ -1,9 +1,10 @@
 // Through the worlds of a server's own data pack and back. Each has a kind, a height and a biome no game knows. The player is let
 // in at all, although another pack there names something no older game has in every place where it can. An enchantment of the
 // pack is on the item, for a game that gets them from the server, or a line on it. What a creative player moves of the pack's own
-// things comes back to the server as it was.
+// things comes back to the server as it was. A jukebox plays the pack's song, by its name for a game that only knows discs, and stops it.
 import { WORLDS } from '../../data-pack.js'
-import { HOME } from '../context.js'
+import { HOME, at } from '../context.js'
+import { listen } from '../entities.js'
 import { clientStack, glints, spoken } from '../items.js'
 import { Mirror, agree } from '../player.js'
 import { moveInCreative } from './creative.js'
@@ -26,13 +27,36 @@ const OWN = [
   ['iron_sword[enchantments={"my:lumber":2,sharpness:1}]', 1]
 ]
 
+/** The name a packet plays a sound by, if it does: up to 1.19.2 such a sound has a packet of its own. */
+const played = ({ name, data }) => ({ named_sound_effect: () => data.soundName, custom_sound_effect: () => data.soundName, sound_effect: () => data.sound?.data?.soundName ?? data.sound?.soundName ?? data.soundEvent?.resource })[name]?.()
+/** Whether a packet stops the sound `name`. 1.8 can't. */
+const stops = (name) => ({ name: packet, data }) => packet === 'stop_sound' ? JSON.stringify(data).includes(name) : packet === 'custom_payload' && /StopSound/.test(data.channel) && Buffer.from(data.data).includes(name)
+
+async function playJukebox (ctx) {
+  const { client, protocol, server } = ctx
+  const box = at(2, 0, 3)
+  const heard = listen(client)
+  const got = async (what, right) => { if (!await ctx.until(() => heard.since(from, /./).some(right), 3000)) ctx.problem(what, ctx.packets(/sound|world_event|custom_payload|action_bar|title/)) }
+  let from = Date.now()
+  try {
+    await server.setBlock(box, 'jukebox')
+    await server.order(`item replace block ${box.x} ${box.y} ${box.z} container.0 with stone[jukebox_playable="my:harvest"]`)
+    if (protocol >= 767) await got("the client isn't told that the jukebox plays the data pack's song", ({ name, data }) => name === 'world_event' && (data.effectId ?? data.event ?? data.type) === 1010)
+    else await got("the client doesn't get the sound of the data pack's song", p => played(p) === 'my:harvest')
+    from = Date.now()
+    await server.setBlock(box, 'air')
+    if (protocol > 47 && protocol < 767) await got("the data pack's song never stops", stops('my:harvest'))
+  } finally {
+    heard.stop()
+  }
+}
+
 export default {
   name: 'own-worlds',
   dataPacks: ['mine', 'newer'],
   timeoutMs: 150000,
   async run (ctx) {
     const { server, client, username: me, protocol } = ctx
-    const mine = new Mirror(client)
     const lift = client.lift
     const rows = []
 
@@ -90,7 +114,10 @@ export default {
     await server.order(`clear ${me}`)
     await moveInCreative(ctx, OWN)
     await server.order(`clear ${me}`)
+    await playJukebox(ctx)
 
+    // Only one can listen at a time, so not before the jukebox is done.
+    const mine = new Mirror(client)
     try {
       for (const [world, { feet }] of Object.entries(WORLDS)) await visit(world, feet)
     } finally {
