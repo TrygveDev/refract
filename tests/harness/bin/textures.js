@@ -34,7 +34,7 @@ keeps, and with 1.8 bots that are asked in the chat. One server runs at a time.
                      (default "none")
   --early <a,b>      also join one while it makes its packs, all at once (default "none")
   --sounds <a,b>     also join one that makes the packs with the newer sounds, before and after they are there. It fetches
-                     the recordings from Mojang, up to 5 MB for each version (default "none")
+                     the recordings from Mojang, up to 13 MB for each version (default "none")
   --fetch <a,b>      only these fetches, or "none" (default all)
   --no-asked         leave out the message on 1.8
   --pack-plugin <path>  the --clients also join a server with this test plugin, which brings files of its own for the

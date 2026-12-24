@@ -22,16 +22,14 @@ const [ms, all] = [flag('--ms'), flag('--all')]
 const [xlate, ...clients] = args
 if (!xlate) throw new Error(USAGE)
 
-// Calcite also ends a call after 20 million loop turns, which are the same on every machine. A fifth of that
-// is the limit here, and took 2 to 7 ms where it was set. What comes many times a minute has less.
-const LIMIT = { turns: 4000, ms: 5 }
+// Calcite also ends a call after 20 million loop turns, which are the same on every machine. Less than a sixth of that
+// is the limit here: on a server's machine a million is up to 5 ms, and a call has 20. What comes many times a minute has less.
+const LIMIT = { turns: 3100, ms: 5 }
 const OFTEN = { turns: 1600, ms: 2 }
-// Above the limit and known to be, with one of their own: the most a chest of books can hold, copied 50 times.
 // Every player has a login of their own, and nobody gets in without it: a call of it that runs over throws out all who come.
 const LOGIN = { turns: 700, ms: 2 }
 // What a client is sent as soon as it says that it has the pack with the newer textures. Many of them say so at once after a restart.
 const DRESSED = { turns: 700, ms: 1.5 }
-const KNOWN = { 'a chest with 27 Chinese books of 50 pages': { turns: 5200, ms: 7 } }
 
 // A player's heap gives nothing back before they leave, so what it takes has to stop growing. In MiB, from the 40th chunk of a walk to
 // the 160th.
@@ -172,7 +170,7 @@ for (const protocol of queue) {
   console.log(`${gameVersionOf(protocol)} (${protocol}): ${show(rows[0].spent)}, ${rows[0].name}${heaps.has(protocol) ? `; a heap of ${heaps.get(protocol).taken} MiB after 160 chunks of at most ${show(heaps.get(protocol).chunk)}` : ''}${visits.has(protocol) ? `; ${ms ? `${visits.get(protocol).toFixed(3)} ms` : show(visits.get(protocol))} a tick in a town of newer blocks` : ''}`)
   if (all) for (const r of rows.slice(1)) console.log(`    ${show(r.spent)}, ${r.name}`)
   for (const r of rows) {
-    const limit = (KNOWN[r.name] ?? (r.login ? LOGIN : r.dressed ? DRESSED : r.often ? OFTEN : LIMIT))[ms ? 'ms' : 'turns']
+    const limit = (r.login ? LOGIN : r.dressed ? DRESSED : r.often ? OFTEN : LIMIT)[ms ? 'ms' : 'turns']
     if (r.spent <= limit) continue
     over++
     console.error(`  TOO SLOW ${gameVersionOf(protocol)}: ${r.name} takes ${show(r.spent)}, and the limit is ${show(limit)}`)
