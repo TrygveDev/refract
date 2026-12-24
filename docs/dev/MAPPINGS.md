@@ -254,6 +254,12 @@ a stack a step sends down as a stand-in:
 - **It says how many go in a slot**, in `max_stack_size` from 1.20.5 on, where the stand-in's own limit is another
   (`LIMITS` in `engine/mappings/names.calx`, from the newest version's `stackSize`). An older game can't be told and
   goes by the stand-in.
+- **A weapon or a piece of armor has its own numbers in the tooltip**, not the stand-in's: a mace would hit as fast as a sword, and
+  netherite armor protect as little as leather. This one is not done where the item is lost, but in the first step
+  (`engine/steps/s777_778/numbers.calx`), for all versions at once, as `attribute_modifiers`. `tools/blocks/numbers.mjs` writes the table, from the
+  newest version's `modifiers.json` in the supplement. A stack that has modifiers of its own keeps those. From 1.21 on it reads like any
+  weapon, " 6 Attack Damage" in green. Up to 1.20.6 a game does that for its own items alone, so there it says "+6 Attack Damage" in blue. 1.8
+  has a line for the damage only.
 
 On the way up the same step reads the mark, restores the item and removes them all. The server never sees
 them: a creative client's stack is kept as it is sent, and a renamed brown dye would not stack with

@@ -12,6 +12,7 @@ import pipeline.{Atlas, Mode, Output, Routed, Translator}
 import state.{Bound, State}
 import std.nbt.{Tag}
 import steps.all.{step_between}
+import steps.s777_778.numbers.{go_past_numbers}
 import types.patch.{MAX_STACK_SIZE, own_word}
 import types.substitute.{StandIn, numeric_stand_in, rarity_color, stand_in}
 import wire.{Reader, Writer, to_hex}
@@ -24,8 +25,9 @@ const MARK: str = "526566726163747c"
 /// One component, `map_id` 0, and none removed.
 const MAP_ZERO: str = "0100310100"
 
-/// What a stack's tooltip leaves out and the dye of leather, as 1.21.5 to 1.21.8 number them.
+/// What a stack's tooltip leaves out, the numbers it has and the dye of leather, as 1.21.5 to 1.21.8 number them.
 const TOOLTIP_770: i32 = 15
+const NUMBERS_770: i32 = 13
 const DYE_770: i32 = 35
 
 fn id_of(protocol: i32, bound: Bound, packet: str) -> i32 {
@@ -72,13 +74,15 @@ fn stand_ins(client: i32, count: i32) -> List<StandIn?> ! Error {
 }
 
 // Goes past component `c` of a stand-in as a client from 1.21.5 on has it. It is the mark or the name, both NBT, how many go in
-// a slot, a number, or what makes leather armor look like copper: its dye, and that the tooltip doesn't tell of it.
-fn go_past(c: i32, r: mut Reader) ! Error {
+// a slot, a number, what a newer weapon does, or what makes leather armor look like copper: its dye, and that the tooltip doesn't tell of it.
+fn go_past(c: i32, r: mut Reader, client: i32) ! Error {
     if c == MAX_STACK_SIZE {
         _ = try r.varint()
     } else if c == TOOLTIP_770 {
         // Not all of it, and one component.
         for _ in 0..3 { _ = try r.varint() }
+    } else if c == NUMBERS_770 {
+        try go_past_numbers(mut r, client)
     } else if c == DYE_770 {
         _ = try r.i32()
     } else {
@@ -103,7 +107,7 @@ fn echoed(stack: List<u8>, client: i32) -> List<u8> ! Error {
         let c = try r.varint()
         w.varint(c)
         let start = r.mark()
-        try go_past(c, mut r)
+        try go_past(c, mut r, client)
         w.varint(i32.wrap(r.mark() - start))
         r.copy_since(start, mut w)
     }
@@ -113,7 +117,7 @@ fn echoed(stack: List<u8>, client: i32) -> List<u8> ! Error {
 
 // The stack in the client's `set_slot` as a click has it from 1.21.5 on: the item, the count, and a checksum of each component,
 // of which only the mark's matters.
-fn hashed(stack: List<u8>) -> List<u8> ! Error {
+fn hashed(stack: List<u8>, client: i32) -> List<u8> ! Error {
     var r = Reader.new(stack.copy())
     var w = Writer.new()
     w.present(true)
@@ -126,8 +130,8 @@ fn hashed(stack: List<u8>) -> List<u8> ! Error {
     for _ in 0..added {
         let c = try r.varint()
         w.varint(c)
-        if c == MAX_STACK_SIZE or c == TOOLTIP_770 or c == DYE_770 {
-            try go_past(c, mut r)
+        if [MAX_STACK_SIZE, TOOLTIP_770, NUMBERS_770, DYE_770].contains(c) {
+            try go_past(c, mut r, client)
             w.i32(0)
         } else {
             w.i32(i32.wrap(checksum((try read(mut r, Form.Nameless)) ?? Tag.End)))
@@ -270,7 +274,7 @@ fn every_item_comes_back(part: usize) ! Error {
             // A click tells the server the item it has there too, or it would send its own again.
             if lacking[usize.wrap(item)] != none and client >= 756 {
                 let stack = sent[4usize..].copy()
-                let told = clicked(mut t, client, if client < 770 { stack } else { try hashed(stack) })
+                let told = clicked(mut t, client, if client < 770 { stack } else { try hashed(stack, client) })
                 if told != checked_by(item) { wrong.push("{item} clicked: {to_hex(sent)} -> {told}") }
             }
         }
