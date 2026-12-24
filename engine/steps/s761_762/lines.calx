@@ -5,6 +5,7 @@
 module steps.s761_762.lines
 
 import std.json.{Json, parse}
+import types.letters.{WORD_WIDTH, advance_of}
 
 /// More lines than a display anyone reads has. The rest is left out.
 pub const MAX_LINES: usize = 64
@@ -13,16 +14,6 @@ pub const MAX_LINES: usize = 64
 const STYLE: str = "color bold italic underlined strikethrough obfuscated font"
 /// The keys of contents the client fills in itself, so that their length isn't known here.
 const FILLED_IN: str = "translate keybind score selector nbt"
-
-/// About as wide as a word of ten letters: what filled in contents count for.
-const WORD_WIDTH: i32 = 60
-/// The advance of a letter (`textures/font/ascii.png` of the 1.19.4 jar, measured): most have 6
-/// pixels, the ones in these lists have another number. Hangul, Chinese, Japanese and what comes
-/// after them are drawn 8 wide with a pixel between.
-const LETTER: i32 = 6
-const NARROW: [(str, i32); 5] = [("!',.:;i|", 2), ("`l", 3), (" \"()*I[]t\{\}", 4), ("<>fk", 5), ("@~", 7)]
-const WIDE_FROM: u32 = 0x1100
-const WIDE: i32 = 9
 
 /// A stretch of text in one style, or contents the client fills in.
 struct Piece {
@@ -192,17 +183,11 @@ fn advance(all: Text, letter: Letter, codes: String) -> i32 {
     if let _ = all.pieces[letter.piece].filled_in {
         return WORD_WIDTH
     }
-    var wide = if u32(letter.ch) >= WIDE_FROM { WIDE } else { LETTER }
-    for (letters, pixels) in NARROW {
-        if holds(letters, letter.ch) {
-            wide = pixels
-        }
-    }
     var bold = codes.contains("l")
     if let value = all.pieces[letter.piece].style.find("bold") {
         bold = bold or value.as_bool() == some(true)
     }
-    return if bold { wide + 1 } else { wide }
+    return advance_of(letter.ch, bold)
 }
 
 // Whether letter `i` is a `§` with a letter after it in the same piece: old style code, no text.
