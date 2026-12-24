@@ -112,6 +112,15 @@ export const MADE = {
 }
 
 /**
+ * What a client sees on a stand-in that the stand-in's own type doesn't have: `called` is that stand-in's name on the page,
+ * for the clients `from` up to before `to`. The entity itself is the stand-in as ever.
+ */
+export const BESIDE = [
+  // `engine/steps/s758_759/chests.calx`.
+  { type: /_chest_(boat|raft)$/, as: 'boat', from: 107, to: 759, called: 'Oak Boat with a smaller chest' }
+]
+
+/**
  * Entities a client shows larger or smaller than their type is, as `[width, height]`: by the `value` of a `field`, or
  * by what the steps say beside the data, for the clients `from` up to before `to`. The old games' sizes are read in their jars.
  */

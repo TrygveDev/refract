@@ -5,7 +5,7 @@ import path from 'node:path'
 import { repoRoot } from './paths.js'
 import { PROTOCOLS, RELEASES } from './versions.js'
 import { FITS, fits, NEWEST } from './entity-table.js'
-import { SEEN } from './entity-looks.js'
+import { BESIDE, SEEN } from './entity-looks.js'
 import { enumNames } from './semantics.js'
 
 export const PAGE = path.join(repoRoot(), 'docs', 'ENTITIES.md')
@@ -17,6 +17,7 @@ const PACKS = JSON.parse(fs.readFileSync(path.join(repoRoot(), 'tools', 'texture
 const english = new Map([...fs.readFileSync(path.join(repoRoot(), 'engine', 'mappings', 'mobs.calx'), 'utf8').matchAll(/^ {4}\("(\w+)", "(.*)", \d+\),$/gm)].map(m => [m[1], m[2]]))
 const WORDS = { potion: 'Splash Potion', boat: 'Oak Boat', chest_boat: 'Oak Boat with Chest', zombie_pigman: 'Zombie Pigman', breeze_wind_charge: 'Wind Charge of a breeze' }
 const called = type => WORDS[type] ?? english.get(type) ?? type.replaceAll('_', ' ')
+const beside = (row, protocol) => BESIDE.find(b => b.type.test(row.type) && b.as === row.as && protocol >= b.from && protocol < b.to)?.called
 
 /** `[47, 107, 340]` as `1.8 to 1.9, 1.12.2`: runs of clients that follow each other. */
 export function clients (protocols) {
@@ -92,7 +93,7 @@ export function page (table) {
     const own = [...table.keys()].filter(p => row(type, p).itself)
     const by = gather(older.map(p => {
       const r = row(type, p)
-      return [r.spawned ? `${r.made?.called ?? called(r.as)}${fits(r.box, r.real) ? '' : `, **${size(r.box)}**`}` : '**not shown**', p]
+      return [r.spawned ? `${r.made?.called ?? beside(r, p) ?? called(r.as)}${fits(r.box, r.real) ? '' : `, **${size(r.box)}**`}` : '**not shown**', p]
     }))
     const names = older.filter(p => row(type, p).named)
     return [called(type), size(row(type, PROTOCOLS[0]).real), RELEASES.get(own[0] ?? NEWEST)[0], [...by].map(([as, ps]) => `${as} (${clients(ps)})`).join('; '), names.length ? names.length === older.length ? 'yes' : clients(names) : '']
