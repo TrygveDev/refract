@@ -26,6 +26,8 @@ export default {
       return hit ? parseSnbt(hit[1]) : null
     }
     const text = m => typeof m === 'string' ? m : m?.text ?? JSON.stringify(m)
+    /** Waits until the client has been told of a sign with `word` in it since `from`. */
+    const told = (from, word) => ctx.until(() => heard.since(from, /^(tile_entity_data|update_sign|block_change|map_chunk)$/).some(({ data }) => JSON.stringify(data, (_, v) => typeof v === 'bigint' ? `${v}` : v).toLowerCase().includes(word.toLowerCase())), 2000)
     /** Waits for the editor at `p` and leaves `said` there, as that version's own screen does. */
     const fill = async (what, p, from, said) => {
       if (!await ctx.until(() => heard.since(from, /^open_sign_entity$/).some(({ data }) => same(data.location, own(p))), 2500)) return ctx.problem(`${what}: the client's editor never opens`, lines())
@@ -34,7 +36,7 @@ export default {
       let has
       if (!await ctx.until(async () => JSON.stringify((has = await written(p))?.messages?.map(text)) === JSON.stringify(said), 2000)) ctx.problem(`${what}: the server has ${JSON.stringify(has)}`, lines())
       // It comes back to who wrote it, or their sign would stay as it was.
-      if (!await ctx.until(() => heard.since(from, /^(tile_entity_data|update_sign|block_change|map_chunk)$/).some(({ data }) => JSON.stringify(data, (_, v) => typeof v === 'bigint' ? `${v}` : v).includes(said[0])), 2000)) ctx.problem(`${what}: the client isn't told what the sign says`, lines())
+      if (!await told(from, said[0])) ctx.problem(`${what}: the client isn't told what the sign says`, lines())
     }
 
     const places = []
@@ -51,8 +53,11 @@ export default {
         await client.use(p, 2)
         await fill(`${item}, clicked again`, p, from, THEN)
         await ctx.give(36, 'red_dye')
+        from = Date.now()
         await client.use(p, 2)
         if (!await ctx.until(async () => (await written(p))?.color === 'red', 2000)) ctx.problem(`${item}: red dye does nothing`, lines())
+        // A game that can't dye a sign has the color in the lines.
+        if (!await told(from, protocol < 477 ? 'dark_red' : 'red')) ctx.problem(`${item}: it is red, and the client isn't told`, lines())
         await ctx.give(36, 'honeycomb')
         await client.use(p, 2)
         if (!await ctx.until(async () => await server.count('honeycomb') === 0, 2000)) ctx.problem(`${item}: honeycomb does nothing`, lines())
@@ -63,6 +68,12 @@ export default {
         if (heard.since(from, /^open_sign_entity$/).length) ctx.problem(`${item}: it is waxed, and the editor opens`)
         await ctx.compare()
       }
+      // A color of its own in a line, which only 1.16 and newer know.
+      const p = at(0, 0, 4)
+      places.push(p)
+      const from = Date.now()
+      await server.setBlock(p, 'oak_sign{front_text:{messages:[{text:"Shop",color:"#ff8800"},"","",""]}}')
+      if (!await told(from, protocol < 735 ? 'gold' : '#ff8800')) ctx.problem('an orange line on a sign: the client is not told its color', lines())
     } finally {
       heard.stop()
       for (const p of places) await server.ask(`setblock ${spot(p)} minecraft:air`)

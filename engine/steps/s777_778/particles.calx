@@ -1,0 +1,165 @@
+/// What an older game shows of a particle it doesn't have.
+///
+/// The steps look for the older game's nearest by its number alone, and a number can't say a color. So lava, honey and a crying obsidian's tears dripped
+/// as water, a soul was a letter from an enchanting table, sculk was the sweep of a sword and a cherry leaf a gray speck, and the dust of a pot and the
+/// flames of a trial spawner didn't come at all, because what was found for them needs a color or a block. Here such a particle becomes one that the
+/// client's game has and that looks like it, or dust of its color, before the first step.
+///
+/// This is only for the packet a server or a plugin shows particles with. Most of what drips, floats and burns around a block is drawn by the game
+/// itself, from the block it shows.
+///
+/// The numbers are 26.4's, `since` is the first protocol whose game has the particle (both from the games' own lists, `tests/harness/test/particles.test.js`
+/// compares them). A color is the one the game paints the particle with (`DripParticle`, `GlowParticle` and their like, 26.4.1 jar), or else what its
+/// picture has for the most part.
+module steps.s777_778.particles
+
+import steps.s777_778.items.{Items}
+import steps.s777_778.values.{particle}
+import wire.{Reader, Writer}
+
+const BLOCK: i32 = 1
+const DUST: i32 = 21
+const TINTED_LEAVES: i32 = 47
+
+/// Nothing to say of the color: the particle has none, or its own.
+const OWN: i32 = -1
+
+/// A particle by its number and its name, the first protocol that has it, the one in its place, and the color and the size of that. By number.
+const SHOWN: [(i32, str, i32, i32, i32, f32); 55] = [
+    (4, "sulfur_bubbles", 776, 3, OWN, 0.0),
+    (5, "noxious_gas", 776, DUST, 0xD1CC5F, 2.0),
+    (6, "noxious_gas_cloud", 776, DUST, 0xD1CC5F, 2.0),
+    (7, "geyser", 776, 11, OWN, 0.0),
+    (8, "geyser_base", 776, 11, OWN, 0.0),
+    (9, "geyser_poof", 776, 11, OWN, 0.0),
+    (10, "geyser_plume", 776, 11, OWN, 0.0),
+    (17, "falling_lava", 477, 16, OWN, 0.0),
+    (18, "landing_lava", 477, 16, OWN, 0.0),
+    (20, "falling_water", 477, 19, OWN, 0.0),
+    (31, "freezing", 778, 104, OWN, 0.0),
+    (36, "sonic_boom", 759, 30, OWN, 0.0),
+    (42, "cherry_leaves", 763, DUST, 0xE995C2, 0.7),
+    (43, "pale_oak_leaves", 769, TINTED_LEAVES, 0x646862, 0.0),
+    (44, "red_poplar_leaves", 777, TINTED_LEAVES, 0xB03228, 0.0),
+    (45, "orange_poplar_leaves", 777, TINTED_LEAVES, 0xD36216, 0.0),
+    (46, "yellow_poplar_leaves", 777, TINTED_LEAVES, 0xEB992A, 0.0),
+    (47, "tinted_leaves", 770, DUST, OWN, 0.7),
+    (48, "sculk_soul", 759, 52, OWN, 0.0),
+    (49, "sculk_charge", 759, DUST, 0x0A6464, 1.0),
+    (50, "sculk_charge_pop", 759, DUST, 0x067B7C, 0.7),
+    (51, "soul_fire_flame", 735, 40, OWN, 0.0),
+    (52, "soul", 735, DUST, 0x7FE3EA, 1.5),
+    (59, "vibration", 755, DUST, 0x39D6E0, 1.0),
+    (73, "white_smoke", 765, 11, OWN, 0.0),
+    (76, "squid_ink", 393, 65, OWN, 0.0),
+    (89, "dripping_honey", 573, DUST, 0x9F8215, 0.7),
+    (90, "falling_honey", 573, DUST, 0x947215, 0.7),
+    (91, "landing_honey", 573, DUST, 0x856815, 0.7),
+    (92, "falling_nectar", 573, DUST, 0xEBC7B8, 0.7),
+    (93, "falling_spore_blossom", 755, DUST, 0x528038, 0.7),
+    (95, "crimson_spore", 735, DUST, 0xE66680, 0.5),
+    (96, "warped_spore", 735, DUST, 0x1A1A4D, 0.5),
+    (97, "spore_blossom_air", 755, DUST, 0x528038, 0.5),
+    (98, "dripping_obsidian_tear", 735, DUST, 0x8208E3, 0.7),
+    (99, "falling_obsidian_tear", 735, DUST, 0x8208E3, 0.7),
+    (100, "landing_obsidian_tear", 735, DUST, 0x8208E3, 0.7),
+    (105, "dripping_dripstone_lava", 755, 16, OWN, 0.0),
+    (106, "falling_dripstone_lava", 755, 17, OWN, 0.0),
+    (107, "dripping_dripstone_water", 755, 19, OWN, 0.0),
+    (108, "falling_dripstone_water", 755, 20, OWN, 0.0),
+    (109, "glow_squid_ink", 755, DUST, 0x33CC99, 2.0),
+    (110, "glow", 755, DUST, 0x99FFCC, 0.7),
+    (111, "wax_on", 755, DUST, 0xE88C14, 0.7),
+    (112, "wax_off", 755, 38, OWN, 0.0),
+    (113, "electric_spark", 755, 38, OWN, 0.0),
+    (114, "scrape", 755, DUST, 0x5CAC90, 0.7),
+    (115, "shriek", 759, DUST, 0x39D6E0, 1.5),
+    (117, "dust_plume", 765, DUST, 0xBAB1C2, 1.0),
+    (118, "trial_spawner_detection", 765, 40, OWN, 0.0),
+    (119, "trial_spawner_detection_ominous", 766, 51, OWN, 0.0),
+    (120, "vault_connection", 766, 26, OWN, 0.0),
+    (121, "dust_pillar", 766, BLOCK, OWN, 0.0),
+    (126, "firefly", 770, DUST, 0xC8E645, 0.5),
+    (127, "sulfur_cube_goo", 776, 63, OWN, 0.0),
+]
+
+/// The first protocol that has them all.
+const LAST: i32 = 778
+
+/// What is shown for a particle: its number, and the color and the size if it says them.
+struct Look {
+    id: i32
+    color: i32
+    size: f32
+}
+
+fn row_of(id: i32) -> usize? {
+    var (lo, hi) = (0usize, SHOWN.len())
+    while lo < hi {
+        let mid = (lo + hi) / 2
+        if SHOWN[mid].0 < id { lo = mid + 1 } else { hi = mid }
+    }
+    return if lo < SHOWN.len() and SHOWN[lo].0 == id { some(lo) } else { none }
+}
+
+// What a client of protocol `client` is shown for particle `id`, or none if its game has it or the steps know what to do.
+fn look(client: i32, id: i32) -> Look? {
+    if client >= LAST { return none }
+    var now = Look { id: id, color: OWN, size: 0.0 }
+    while let at = row_of(now.id) {
+        let (_, _, since, to, color, size) = SHOWN[at]
+        if client >= since { break }
+        now = Look { id: to, color: if now.color == OWN { color } else { now.color }, size: size }
+    }
+    return if now.id == id { none } else { some(now) }
+}
+
+/// Copies a particle of 26.4 for a client of protocol `client`, as one that its game has.
+pub fn particle_for(client: i32, items: Items, r: mut Reader, w: mut Writer) ! Error {
+    let start = r.mark()
+    let id = try r.varint()
+    let now = look(client, id) else {
+        r.seek(start)
+        try particle(items, mut r, mut w)
+        return
+    }
+    var shown = Writer.new()
+    shown.varint(now.id)
+    if now.id == BLOCK {
+        // The same block.
+        shown.varint(try r.varint())
+    } else {
+        var color = now.color
+        if id == TINTED_LEAVES {
+            color = try r.i32()
+        } else {
+            r.seek(start)
+            var gone = Writer.new()
+            try particle(items, mut r, mut gone)
+        }
+        if now.id == DUST {
+            shown.i32(color & 0xFFFFFF)
+            shown.f32(now.size)
+        } else if now.id == TINTED_LEAVES {
+            // None of it shines through.
+            shown.i32(color | (0xFF << 24))
+        }
+    }
+    var again = Reader.new(shown.into_bytes())
+    try particle(items, mut again, mut w)
+}
+
+@test
+fn the_rows_are_in_order_and_end_somewhere() {
+    for i in 1usize..SHOWN.len() { assert(SHOWN[i - 1].0 < SHOWN[i].0, SHOWN[i].1) }
+    for (id, name, since, to, color, size) in SHOWN {
+        assert(since <= LAST and look(since, id) == none, name)
+        // Dust has a color and a size, and a leaf that it is itself the color of has one in the packet.
+        assert((to == DUST) == (size > 0.0) and (to != DUST or color != OWN or id == TINTED_LEAVES), name)
+        for client in [47, 340, 404, 578, 754, 758, 765, 777] {
+            if client >= since { continue }
+            let now = look(client, id) ?? panic(name)
+            assert(row_of(now.id) == none or client >= SHOWN[row_of(now.id)!].2, "{name} on {client} is {now.id}")
+        }
+    }
+}
