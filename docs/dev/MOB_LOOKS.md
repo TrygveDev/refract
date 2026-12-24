@@ -259,6 +259,7 @@ A mob Mojang changes in a later version comes out right by itself, as long as it
 - **Who is a spectator sees the stand-in** as a ghost inside the real mob, as invisible mobs look to spectators.
 - **A name stays when the player hides the screen's displays** with F1. A server isn't told of that key.
 - **On armor stands** (1.9 to 1.19.3) a mob has no shadow on the ground, and a cube gets no higher or wider. A pillager and a piglin hold their crossbow up while they load it, and an allay's arms hang down while it holds something.
+- **Who rides a strider sits a third of a block too low up to 1.15.2**, with their legs in it: these games seat them on its stand-in, which is a cow.
 
 ## What it costs
 
