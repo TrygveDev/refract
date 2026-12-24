@@ -89,9 +89,9 @@ const whole = ({ model, ...turned }) => ({ model: model.replace(/^(\w+:)?/, '$1b
  * What draws `state` of `oldStates` where it is the stand-in of state `id` of the newest game. A block that looks at the ones beside it before it
  * is drawn, such as a fence, finds there what the server's does, so what the properties of `id` say of its shape goes for both.
  */
-export function partsBeside (jar, { line, placed }, id) {
+export function partsBeside (jar, { line, placed, props: own }, id) {
   if (!line || !placed) return line ? partsOfLine(jar, line) : null
-  const [, props] = stateOf(posted(id))
+  const props = { ...own, ...stateOf(posted(id))[1] }
   const [file, variant] = line.split('#')
   const is = Object.fromEntries(variant.split(',').map(p => p.split('=')))
   // A wall's side is low or tall by now.

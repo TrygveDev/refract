@@ -39,6 +39,15 @@ const SHORT = {
   room: 'All taken'
 }
 
+// By the reason `coated` of coats.js gives, why a block has no display either.
+const BARE = {
+  shows: 'the stand-in would show beside it or through it',
+  code: 'the game draws the stand-in by its code',
+  unread: 'its model is turned in a way the game can\'t read',
+  color: 'its color goes by the biome',
+  cube: 'a whole block, which is dark inside'
+}
+
 // By `by` of carriers.js, what a state says that shows nowhere.
 const OF = {
   NoteBlock: 'A note block\'s instrument and signal, for each of its 25 notes',
@@ -99,6 +108,7 @@ function said (by) {
 export function report (packs) {
   const coats = ({ left }) => left.filter(l => l.coat).map(l => l.block)
   const rest = ({ left }, why) => left.filter(l => l.why === why && !l.coat).map(l => l.block)
+  const bare = ({ left }, why) => left.filter(l => l.bare === why).map(l => l.block)
   const reasons = Object.keys(WHY).filter(why => packs.some(p => rest(p.chosen, why).length))
   const kinds = [...new Set(packs.flatMap(p => p.chosen.spare.map(s => said(s.by))))]
   const of = (list, kind) => list.filter(s => said(s.by) === kind).length
@@ -124,7 +134,7 @@ From 1.9 on a block no state is left for keeps its stand-in, and Refract [lays d
 that look like the newer block, if they cover the stand-in whole. Up to 1.19.3, which has no displays, armor stands nobody sees do the same.
 On 1.9 to 1.13.2 a newer block may be smaller than its stand-in, as [something else lies under the stand](dev/LEGACY_TEXTURES.md#something-else-under-a-coat) then.
 At most 1,024 displays or 512 stands are out at a time, for the nearest such blocks up to 32 blocks away, and up to 16 for a small one that nobody
-bumps into on 1.9 to 1.13.2. Farther off a player sees the stand-in.
+bumps into on 1.9 to 1.13.2. Farther off a player sees the stand-in. So up to 1.12.2 the spare states go to what looks most unlike its stand-in from afar, such as red leaves.
 A server can allow fewer, or none (\`newer_textures_displays\` in [the settings](../plugin/README.md#settings)).
 
 This page says what Refract sends. What was seen in Mojang's own game is in
@@ -148,6 +158,6 @@ ${packs.map(({ versions, chosen: c }) => `## ${versions}
 
 | | Blocks |
 |---|---|
-${[['Shown as they are', c.shown.filter(s => !s.fewer).map(s => s.block)], ['Shown on fewer sides than they are on', c.shown.filter(s => s.fewer).map(s => s.block)], ['Shown by displays over the stand-in', coats(c)], ...reasons.map(why => [WHY[why][0].toUpperCase() + WHY[why].slice(1), rest(c, why)]), ['Of these, shown by displays in most of their states', c.left.filter(l => l.some).map(l => l.block)]].filter(([, blocks]) => blocks.length).map(([why, blocks]) => row([`${why} (${blocks.length})`, names(blocks)])).join('\n')}`).join('\n\n')}
+${[['Shown as they are', c.shown.filter(s => !s.fewer).map(s => s.block)], ['Shown on fewer sides than they are on', c.shown.filter(s => s.fewer).map(s => s.block)], ['Shown by displays over the stand-in', coats(c)], ...reasons.map(why => [WHY[why][0].toUpperCase() + WHY[why].slice(1), rest(c, why)]), ['Of these, shown by displays in most of their states', c.left.filter(l => l.some).map(l => l.block)], ...Object.entries(BARE).map(([why, says]) => [`Of these, no display either: ${says}`, bare(c, why)])].filter(([, blocks]) => blocks.length).map(([why, blocks]) => row([`${why} (${blocks.length})`, names(blocks)])).join('\n')}`).join('\n\n')}
 `
 }

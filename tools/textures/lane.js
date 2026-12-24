@@ -19,6 +19,7 @@ function told (p) {
   if (!p) return null
   const name = ({ block, ...more }) => ({ ...more, block: { name: block.name } })
   const { client, chosen: c, coats, list, files, empty, not, newest: _, ...rest } = p
+  const why = new Map(not?.map(n => [n.block, n.why]))
   const laid = new Map(coats?.all.map(({ block, some }) => [block, some ? 'some' : 'all']))
   return {
     ...rest,
@@ -27,7 +28,7 @@ function told (p) {
     chosen: c && {
       missing: c.missing.map(b => b.name),
       shown: c.shown.map(s => ({ ...name({ block: s.block }), fewer: s.fewer, aimed: s.looks.some(l => !l.carrier.only) })),
-      left: c.left.map(l => ({ ...name(l), coat: laid.get(l.block) === 'all', some: laid.get(l.block) === 'some' })),
+      left: c.left.map(l => ({ ...name(l), coat: laid.get(l.block) === 'all', some: laid.get(l.block) === 'some', bare: why.get(l.block) })),
       spare: c.spare.map(s => ({ by: s.by })),
       free: c.free.map(s => ({ by: s.by }))
     },
