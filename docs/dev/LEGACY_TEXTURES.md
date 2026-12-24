@@ -923,5 +923,5 @@ as 1.8 has its own, with all steps beside the friendly mobs, and monsters by the
 
 **How sure.** Every sound for every version by the client's own schema, with and without the pack (`sounds.js`). Bots on eleven versions compare each recording they get with Mojang's SHA-1, and say no, lose
 the pack and come back after a restart (`textures.js --sounds`). Mojang's own games with the pack say in their logs which recording they play for each of the 2,049 sounds ([REAL_CLIENTS](REAL_CLIENTS.md#scenes), `pack=sounds`).
-1.8.9 plays all 986 it gets from the pack right (run 51572323635).
+1.8.9 plays all 1,438 right that the table calls right, 986 of them from the pack (run 51574795148).
 Nobody has listened to them.
