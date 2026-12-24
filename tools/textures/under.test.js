@@ -4,7 +4,7 @@ import assert from 'node:assert/strict'
 import { dressBlocks } from './blocks.js'
 import { Files } from './files.js'
 import { beneath, emptied, setAside } from './under.js'
-import { oldStrangers } from './verify.js'
+import { oldStrangers, strangers } from './verify.js'
 
 const SLAB = [[0, 0, 0, 16, 8, 16]]
 const POST = [[6, 0, 6, 10, 10, 10]]
@@ -95,6 +95,23 @@ test('what is drawn as nothing is so once, and only where a coat lies on it', ()
   assert.deepEqual(drawn.map(d => d.looks[0].carrier), [one])
   assert.deepEqual(drawn[0].looks[0].look.parts, [])
   assert.ok(!drawn.some(d => d.looks[0].carrier === other))
+})
+
+test('a slab with a floor shows that and nothing else', () => {
+  const state = { ...carrier(0, 'SlabBlock', { type: 'bottom' }), block: 'oak_slab' }
+  const older = { variants: { 'type=bottom': { model: 'block/oak_slab' }, 'type=top': { model: 'block/oak_slab' } } }
+  const game = { files: new Map(), has: () => true, json: file => file.startsWith('blockstates/') ? older : { textures: {}, elements: [] } }
+  const files = new Files(game, game, 404)
+  const shown = emptied([{ unders: new Map([[{}, { as: 5, carrier: state, bits: 'block/oak_log', floor: 'block/coal_block' }]]) }])
+  dressBlocks(files, shown)
+  const own = new Map([...files.files].filter(([path]) => path.endsWith('.json')).map(([path, { json }]) => [path, json]))
+  const model = own.get('assets/refract/models/block/nothing_oak_log.json')
+  assert.deepEqual(model, { textures: { particle: 'block/oak_log', floor: 'block/coal_block' }, elements: [{ from: [0, 0, 0], to: [16, 0, 16], faces: { up: { texture: '#floor' } } }] })
+  const list = [{ name: 'oak_slab', minStateId: 0, maxStateId: 1, states: [{ name: 'type', type: 'enum', num_values: 2, values: ['bottom', 'top'] }] }]
+  const faults = () => strangers({ files: own, readPath: path => own.has(path) ? JSON.stringify(own.get(path)) : undefined }, game, game, shown, list)
+  assert.deepEqual(faults(), [])
+  model.elements[0].to[1] = 8
+  assert.match(faults().join(), /isn't drawn as a floor of block\/coal_block and nothing else/)
 })
 
 test('up to 1.12.2 what is drawn as nothing has a box without size, as those games draw a pink cube for a model without any', () => {

@@ -119,7 +119,7 @@ export function strangers (pack, client, newest, shown, list) {
   const both = drawer(files, true)
   const [older, newer] = [drawings(client, true), drawings(newest, true)]
   const looks = new Map()
-  for (const { block, looks: all } of shown) for (const { look, carrier, how } of all) looks.set(carrier.id, { look: [block.name, look.as ?? look.props], colored: block.facts?.tinted, colors: carrier.facts.tinted, cut: how === 'pieces' && look.parts })
+  for (const { block, looks: all } of shown) for (const { look, carrier, how } of all) looks.set(carrier.id, { look: [block.name, look.as ?? look.props], colored: block.facts?.tinted, colors: carrier.facts.tinted, cut: how === 'pieces' && look.parts, floor: look.floor })
   // What the game colors: faces with a number there. In the text of `drawings` it comes after the turn.
   const gray = drawn => drawn && drawn.replace(/,(\d+),\d+,(\\"[a-z0-9_/]+\\"\])/g, ',$1,null,$2')
   let found = 0
@@ -138,11 +138,15 @@ export function strangers (pack, client, newest, shown, list) {
       const said = file.variants ? partsOf({ variants: file.variants }, props) : []
       const parts = said.length || !file.multipart ? said : partsOf({ multipart: file.multipart }, props)
       const drawn = parts.length ? both(parts) : file.multipart ? null : older(name, props)
-      const { look, colored, colors, cut } = looks.get(id) ?? {}
+      const { look, colored, colors, cut, floor } = looks.get(id) ?? {}
       if (look) found++
       // A model in pieces shows dot for dot what the whole one does.
       if (cut) {
         if (dots(files, newest, parts) !== dots(newest, newest, cut, colors && !colored)) out.push(`${path}: ${JSON.stringify(props)} doesn't show ${look[0]} ${JSON.stringify(look[1])} dot for dot`)
+        continue
+      }
+      if (floor) {
+        if (!floored(files, parts, floor)) out.push(`${path}: ${JSON.stringify(props)} isn't drawn as a floor of ${floor} and nothing else`)
         continue
       }
       // Nothing colors a block that has no color, whatever its model says.
@@ -182,6 +186,14 @@ export function oldStrangers (pack, client, newest, shown) {
   }
   if (found !== looks.size) out.push(`${looks.size - found} carriers have no line in a file`)
   return out
+}
+
+// Whether a state shows the picture `floor` flat on the ground and nothing else (nothing() in blocks.js).
+function floored (jar, parts, floor) {
+  return parts.length === 1 && parts.flat().every(({ model }) => {
+    const { elements = [], textures } = resolve(jar, model)
+    return elements.length === 1 && textures.floor === floor && JSON.stringify([elements[0].from, elements[0].to, elements[0].faces]) === '[[0,0,0],[16,0,16],{"up":{"texture":"#floor"}}]'
+  })
 }
 
 // Whether nothing of `parts` is seen: a box without size. One without any box these games show as a cube of pink and black.
