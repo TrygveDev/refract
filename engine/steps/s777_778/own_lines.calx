@@ -11,7 +11,7 @@ module steps.s777_778.own_lines
 import std.nbt.{Tag}
 import steps.s777_778.maps.{Maps}
 import steps.s777_778.unseen.{leave_out}
-import types.patch.{CUSTOM_DATA, JUKEBOX_PLAYABLE_778, Patch, TOOLTIP_DISPLAY}
+import types.patch.{CUSTOM_DATA, JUKEBOX_PLAYABLE_778, Patch, TOOLTIP_DISPLAY, UNBREAKABLE}
 import wire.{Writer}
 import words.lookup.{Known, find}
 
@@ -104,8 +104,8 @@ pub fn show(patch: mut Patch, item: i32, song: str?, songs: List<String>, maps: 
     let hidden = (try maps.component(HIDDEN_WITH)) else return
     if patch.give(TOOLTIP_DISPLAY, TOOLTIP_DISPLAY, Writer.on([0, 1, u8.wrap(hidden)])) {
         try patch.note(NOTE, LINE_HIDDEN, CUSTOM_DATA)
-    } else {
-        // The server hides something else on it.
+    } else if patch.body_of(TOOLTIP_DISPLAY) != some([0, 1, u8.wrap(UNBREAKABLE)]) {
+        // The server hides something else on it. The item that the pack shows by its wear hides just this one, and writes no line.
         try leave_out(mut patch, HIDDEN_WITH, maps)
     }
 }
