@@ -502,6 +502,29 @@ fn a_golem_carries_a_thing_before_it() ! Error {
 }
 
 @test
+fn what_a_golem_carries_turns_and_glows_with_it() ! Error {
+    for client in [762, 766, 772] {
+        var c = joined(client, 8usize)
+        _ = c.spawns(GOLEM, 0.0)
+        _ = c.is_told(GOLEM, 0, "", 3)
+        _ = c.gets("entity_equipment", in_hands(SWORD, 0))
+        var all = c.gets("entity_move_look", step([-0.3, 0.0, 0.0], 90.0))
+        for _ in 0..4 { all.extend(c.waits(1)) }
+        // Its head, two arms and what it carries. Before 1.20.2 a display doesn't turn, so each is told where it is instead.
+        let hears = if client < 764 { all.filter(|p| p.0 == "entity_metadata") } else { all.filter(|p| p.0 == "entity_look" or p.0 == "entity_move_look") }
+        var ids = List<i32>()
+        for (_, body) in hears {
+            var its = Reader.new(body.copy())
+            let id = try its.varint()
+            if id != GOLEM and not ids.contains(id) { ids.push(id) }
+        }
+        assert(ids.len() == 4, "{client} {ids}")
+        // It, and the four.
+        assert(c.is_told(GOLEM, 0x40, "", 3).filter(|p| p.0 == "entity_metadata").len() >= 5, "{client}")
+    }
+}
+
+@test
 fn what_a_mob_holds_goes_with_its_arm() ! Error {
     // A pillager has its crossbow up all the time.
     var (c, g) = try an_armed(340, "pillager", CROSSBOW, 0)

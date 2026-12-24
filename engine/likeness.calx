@@ -537,9 +537,15 @@ impl Likeness {
 
     // All that is there for a mob: its displays, what carries them, and its name.
     fn shown_by(self, b: Body) -> List<i32> {
-        var out = self.parts(b).map(|p| p.id)
+        var out = self.drawn(b)
         if b.carrier == b.first { out.push(b.first) }
         if not b.name.is_empty() { out.push(b.first + 1) }
+        return out
+    }
+
+    // What of that a player sees: its parts and what it holds.
+    fn drawn(self, b: Body) -> List<i32> {
+        var out = self.parts(b).map(|p| p.id)
         for k in 0usize..b.hands.len() { out.push(self.hand_of(b, k)) }
         return out
     }
@@ -1269,7 +1275,7 @@ impl Likenesses {
         w.varint(b.carrier)
         w.raw(listed(m.shown_by(b).filter(|one| one != b.carrier)).into_bytes())
         out.push(told(SEATS, self.riders, w, [number(0usize), ids(ID), NONE]))
-        if self.client >= TURNS { self.face(parts, b.carrier, b.said.body, mut out) }
+        if self.client >= TURNS { self.face(m.drawn(b), b.carrier, b.said.body, mut out) }
         if b.flags & GLOWS != 0 { self.glow(m, b, mut out) }
     }
 
@@ -1419,7 +1425,7 @@ impl Likenesses {
     // On armor stands it is the stand-in that glows: a game draws the outline of an armor stand too, whoever sees that, with its sticks and its plate.
     fn glow(self, m: Likeness, b: Body, out: mut List<Drawn>) {
         if self.client < DISPLAYS { return }
-        for p in m.parts(b) { out.push(self.flagged(p.id, b.flags & GLOWS)) }
+        for id in m.drawn(b) { out.push(self.flagged(id, b.flags & GLOWS)) }
     }
 
     fn color(self, m: Likeness, b: Body, red: bool, out: mut List<Drawn>) {
@@ -1443,11 +1449,11 @@ impl Likenesses {
     }
 
     // `entity_look` for each display. For the carrier it is `entity_move_look` with a step of nothing where a game takes the other for a halt.
-    fn face(self, parts: List<Shown>, carrier: i32, yaw: u8, out: mut List<Drawn>) {
-        for p in parts {
+    fn face(self, displays: List<i32>, carrier: i32, yaw: u8, out: mut List<Drawn>) {
+        for id in displays {
             var w = Writer.new()
-            w.varint(p.id)
-            if p.id == carrier and self.client >= HALTS_FROM and self.client <= HALTS_TO {
+            w.varint(id)
+            if id == carrier and self.client >= HALTS_FROM and self.client <= HALTS_TO {
                 w.varint(0)
                 for _ in 0..3 { w.i16(0) }
                 w.u8(yaw)
@@ -1484,7 +1490,7 @@ impl Likenesses {
         b.said = after_this
         if swings or springs { b.stepped = m.now }
         let turns = after_this.body != before.body
-        if turns and self.client >= TURNS { self.face(m.parts(b), b.carrier, after_this.body, mut out) }
+        if turns and self.client >= TURNS { self.face(m.drawn(b), b.carrier, after_this.body, mut out) }
         let all = springs or (turns and self.client < TURNS)
         if all or looks or swings or arms { self.pose(m, b, TICKS, all, looks, swings, arms, mut out) }
         if springs { self.stretch(m, b, mut out) }

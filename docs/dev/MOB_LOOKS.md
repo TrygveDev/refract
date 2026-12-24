@@ -93,9 +93,11 @@ place(bone) = place(on) + turn(on) * joint
 | `piglin` | It attacks with a crossbow | The same |
 | | It attacks with something else | The right one is high up |
 | | It has something in its other hand | The left one holds that before its face, and it looks down at it |
+| `carrier` | It has something in its hand | Both are half up and hold that between them |
 
 What a mob holds, and its armor, is drawn by the stand-in, which is a skeleton or a zombie too and holds its arms the same way. A game without displays has no stand-in that would hold things as a piglin, a pillager (`shooter`) or an `allay`
-does. There [armor stands hold them](#on-armor-stands).
+does. There [armor stands hold them](#on-armor-stands). A copper golem's stand-in holds nothing in any game, so what it carries is drawn on all of them (`carrier`): on an armor stand, or on a display of its own that shows the server's stack as a
+game shows what is in a right hand (`Likenesses.shows`). It is between the golem's hands, which it holds before it while it carries something (`in_hand`, by `CopperGolemModel`).
 
 The third is a `cube`, which is a sulfur cube. It gets higher and narrower when it jumps, and lower and wider when it lands (`leaps`, `spring` and `taller` in `likeness.calx`, by `AbstractCubeMob.tick`). The server says with every step
 whether a mob is on the ground. And it shows **what it has inside**: the block it has swallowed comes as what it wears on its body, and with one there it has the look 1. The inner layer of that look has no models and the number 0 (`INSIDE`).
