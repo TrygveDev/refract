@@ -82,7 +82,7 @@ const known = new WeakMap()
  * the middle of each dot that shows, as { at, side, lean, of, dot }, and the boxes nothing is seen through, as [from, to]. `side` is where it faces, `lean` how its
  * element is turned, `of` which of `pictures` it is from and `dot` which column and row of that.
  */
-function seen (jar, parts, drawn = jar) {
+export function seen (jar, parts, drawn = jar) {
   const list = parts.map(first).map(({ model, x = 0, y = 0, uvlock }) => {
     const { elements = [], textures } = resolve(jar, model)
     const names = [...new Set(elements.flatMap(e => Object.values(e.faces).map(f => lastOf(textures, f.texture.slice(1)))))]
@@ -224,12 +224,13 @@ export function coated ({ newest, client, left, under: now, sign = () => null, m
   return { coats: out, not }
 }
 
-const BLOCK = { from: [0, 0, 0], to: [16, 16, 16] }
+export const BLOCK = { from: [0, 0, 0], to: [16, 16, 16] }
 const FACES = { down: [1, 0], up: [1, 16], north: [2, 0], south: [2, 16], west: [0, 0], east: [0, 16] }
-const quarter = (n, a, b) => [[a, b], [1 - b, a], [1 - a, 1 - b], [b, 1 - a]][n]
+/** Where on a side the place `a`, `b` of a picture is that is turned by `n` quarters, all from 0 to 1. */
+export const quarter = (n, a, b) => [[a, b], [1 - b, a], [1 - a, 1 - b], [b, 1 - a]][n]
 
 // The sides of its block that `part` fills with the whole of one picture: { side: [picture, quarters it is turned] }.
-function lids (newest, part) {
+export function lids (newest, part) {
   const { form, pictures } = seen(newest, [part])
   form.lids ??= lidsOf(form)
   return Object.fromEntries(Object.entries(form.lids).map(([side, [of, turn]]) => [side, [pictures[of], turn]]))
@@ -291,7 +292,7 @@ function dress (files, part) {
 }
 
 // Whether a dot lies on the side of the block that it faces.
-function onEdge ({ at, side, lean }) {
+export function onEdge ({ at, side, lean }) {
   const [axis, edge] = FACES[SIDES[side]]
   return !lean && at[axis] === edge
 }

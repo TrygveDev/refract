@@ -11,6 +11,7 @@ import { fetchJar } from './jar.js'
 import { above, below } from './mappings.js'
 import { ASKS } from './match.js'
 import { FLAT, dressStones, drawnHere, oldStates, partsBeside } from './old.js'
+import { dressPlates } from './plates.js'
 import { partsOf } from './states.js'
 
 // The first protocol (1.17) whose client learns from the server which tools dig a block.
@@ -107,7 +108,9 @@ export async function make (entry, world, minecraftData) {
   const wearing = protocol < NUMBERED
   if (flat && chosen) chosen.left = chosen.left.map(one => ({ ...one, block: drawnHere(one.block) }))
   const coats = protocol >= COATS && chosen ? coated({ newest, client, left: chosen.left.filter(one => one.why !== 'same'), under: drawn, sign, moved, whole: wearing }).coats : []
-  let laid = coats.length && !wearing ? dressCoats(files, coats) : null
+  // What newer games have a display for, 1.8 has as pictures on the heads of armor stands, and only whole blocks.
+  const plates = protocol < COATS && chosen ? dressPlates(files, chosen.left.filter(one => one.why !== 'same')) : null
+  let laid = plates ?? (coats.length && !wearing ? dressCoats(files, coats) : null)
   let looks = []
   let lacks = 0
   let bases = []
@@ -135,7 +138,7 @@ export async function make (entry, world, minecraftData) {
   looks.push(...stones.map(({ name, as }) => ({ id: itemId(name), name, as, look: 0, uses: 0 })))
   if (!looks.length && !chosen?.shown.length) return null
   if (protocol < SINCE.sky) files.clearSky()
-  if (coats.length && protocol < DISPLAYS) files.clearGhosts()
+  if (laid && protocol < DISPLAYS) files.clearGhosts()
   // On 1.8 an item gets no look of its own, only its block's, and up to 1.13.2 only some do. What an older one of
   // these games lacks besides, such as 1.11's iron nugget, stays its stand-in there. All that stack go as the same sword
   // whatever their stand-in is, which on 1.11 is a gold nugget for a copper one.
@@ -160,7 +163,7 @@ export async function make (entry, world, minecraftData) {
     swaps: stones.length / 2,
     list,
     chosen,
-    coats: laid && { all: coats, items: laid.items, patterns: laid.patterns, blocks: laid.blocks, worn: laid.worn, models: laid.models.length },
+    coats: laid && { all: plates?.all ?? coats, ...plates && { carries: plates.carries }, items: laid.items, patterns: laid.patterns, blocks: laid.blocks, worn: laid.worn, models: laid.models.length },
     states: runs(pairs, id => stateOf(id)[0]),
     turns: chosen && protocol < ASKS ? turning(chosen, pairs, below(protocol)) : []
   }
