@@ -134,7 +134,7 @@ pub struct Likeness {
     looks: List<Mob> = []
     how: How = How.Swap
     sheets: List<List<Bone>> = []
-    mobs: Map<i32, Body>
+    mobs: SortedMap<i32, Body>
     next: i32 = FIRST_ID
     now: i64 = 0
     /// Whether the mobs that are there have to be shown, or shown as before.
@@ -142,7 +142,7 @@ pub struct Likeness {
 }
 
 impl Likeness {
-    pub fn new() -> Likeness { return Likeness { mobs: Map<i32, Body>() } }
+    pub fn new() -> Likeness { return Likeness { mobs: SortedMap<i32, Body>() } }
 
     /// The client has a pack with `looks` now, or none.
     pub fn wear(mut self, looks: own List<Mob>, how: How) {
@@ -168,6 +168,12 @@ impl Likeness {
 
     /// Whether `beat` has something to do at `now`.
     pub fn due(self, now: i64) -> bool { return self.anew or (now != self.now and not self.mobs.is_empty()) }
+
+    fn ids(self) -> List<i32> {
+        var out = List<i32>()
+        for (id, _) in self.mobs { out.push(id) }
+        return out
+    }
 
     fn bones(self, b: Body) -> List<Bone> { return self.sheets[self.looks[b.look].shape].copy() }
 }
@@ -241,15 +247,29 @@ impl Likenesses {
         }
         if id == self.removed { return self.leave(mut m, mut r) }
         let mob = if id == self.event { try r.i32() } else { try r.varint() }
+        var b = m.mobs.remove(mob) else return none
+        match self.change(m, mob, mut b, id, mut r, mut behind) {
+            ok(instead) => {
+                m.mobs.insert(mob, b)
+                return instead
+            },
+            err(e) => {
+                m.mobs.insert(mob, b)
+                fail e
+            },
+        }
+    }
+
+    // What packet `id`, which `r` has read the mob's number of, does to mob `b`.
+    fn change(self, m: Likeness, mob: i32, b: mut Body, id: i32, r: mut Reader, behind: mut List<Sent>) -> List<u8>? ! WireError {
         let now = m.now
-        let b = mut m.mobs.find(mob) else return none
         if id == self.metadata { return try flags_in(mut b, mut r) }
         if id == self.riders {
             b.riders.clear()
             for _ in 0usize..(try r.count(MAX_LIST)) { b.riders.push(try r.varint()) }
             if b.first == 0 { return none }
             let bones = m.bones(b)
-            return some(riders(mob, b, bones))
+            return some(seated(mob, b, bones))
         }
         if id == self.hurt {
             b.red = now + HURTS
@@ -261,7 +281,7 @@ impl Likenesses {
             b.dead = true
             if b.first != 0 {
                 self.color(m, b, RED, mut behind)
-                self.pose(m, b, FALLS, |_| true, mut behind)
+                self.pose(m, b, FALLS, true, false, false, mut behind)
             }
             return none
         }
@@ -327,7 +347,7 @@ impl Likenesses {
             m.anew = false
             self.show_all(mut m, mut out)
         }
-        for id in m.mobs.keys() {
+        for id in m.ids() {
             var b = m.mobs.remove(id) else continue
             if b.first != 0 and not b.dead {
                 if b.red != 0 and now >= b.red {
@@ -344,7 +364,7 @@ impl Likenesses {
 
     // The client has the pack, or hasn't any longer, or its sheets have come.
     fn show_all(self, m: mut Likeness, out: mut List<Sent>) {
-        for id in m.mobs.keys() {
+        for id in m.ids() {
             var b = m.mobs.remove(id) else continue
             if m.looks.is_empty() {
                 // Without the pack it is its stand-in again.
@@ -365,7 +385,7 @@ impl Likenesses {
         if m.next > LAST_ID - i32.wrap(bones.len()) { m.next = FIRST_ID }
         b.first = m.next
         m.next += i32.wrap(bones.len())
-        b.said = said(b, 0.0)
+        b.said = said(b, 0)
         out.push(self.unseen(id, b.flags | INVISIBLE))
         let seat = self.seat()
         let yaw = if self.client >= TURNS { b.said.body } else { 0u8 }
@@ -399,7 +419,7 @@ impl Likenesses {
             w.u8(END)
             out.push(Sent { id: self.metadata, body: w.into_bytes() })
         }
-        out.push(Sent { id: self.riders, body: riders(id, b, bones) })
+        out.push(Sent { id: self.riders, body: seated(id, b, bones) })
     }
 
     fn unseen(self, id: i32, flags: u8) -> Sent {
@@ -452,7 +472,7 @@ impl Likenesses {
         // The legs are told where they will be when the client is done with this.
         let steps = m.now - b.stepped >= PACE
         let ahead = if steps { swinging(b) } else { b.said.swing }
-        let next = Said { swing: ahead, ..said(b, 0.0) }
+        let next = said(b, ahead)
         let before = b.said
         if next.body == before.body and next.head == before.head and next.pitch == before.pitch and next.swing == before.swing { return }
         b.said = next
@@ -473,16 +493,17 @@ impl Likenesses {
         let looks = next.head != before.head or next.pitch != before.pitch
         let swings = next.swing != before.swing
         if not (all or looks or swings) { return }
-        self.pose(m, b, i32.wrap(PACE), |role| all or (looks and role == Role.Looks) or (swings and role != Role.Looks and role != Role.Still), mut out)
+        self.pose(m, b, i32.wrap(PACE), all, looks, swings, mut out)
     }
 
-    // Tells the client where the bones are whose role is `moved`, and what hangs on them.
-    fn pose(self, m: Likeness, b: Body, takes: i32, moved: fn(Role) -> bool, out: mut List<Sent>) {
+    // Tells the client where the bones are now: all of them, or the one that looks and those that swing, and what hangs on them.
+    fn pose(self, m: Likeness, b: Body, takes: i32, all: bool, looks: bool, swings: bool, out: mut List<Sent>) {
         let bones = m.bones(b)
         let poses = self.poses(b, bones)
         var moves = List<bool>()
         for (i, bone) in bones.enumerate() {
-            let along = moved(bone.role) or (i > 0 and moves[bone.on])
+            let own = if bone.role == Role.Looks { looks } else { swings and bone.role != Role.Still }
+            let along = all or own or (i > 0 and moves[bone.on])
             moves.push(along)
             if not along or bone.is_empty() { continue }
             var w = Writer.new()
@@ -551,7 +572,7 @@ fn listed(ids: List<i32>) -> List<u8> {
 }
 
 // `set_passengers`: who the server has on the mob, and its parts behind them.
-fn riders(id: i32, b: Body, bones: List<Bone>) -> List<u8> {
+fn seated(id: i32, b: Body, bones: List<Bone>) -> List<u8> {
     var w = Writer.new()
     w.varint(id)
     var all = b.riders.copy()
@@ -616,8 +637,8 @@ fn swinging(b: Body) -> i32 {
     return i32.saturate((cos((b.swing + b.speed * f64(PACE)) * 0.6662) * b.speed * 100.0).floor())
 }
 
-fn said(b: Body, swing: f64) -> Said {
-    return Said { body: degrees_to_angle(f32.nearest(b.body)), head: degrees_to_angle(f32.nearest(way(b.head - b.body))), pitch: degrees_to_angle(f32.nearest(b.pitch)), swing: i32.saturate(swing) }
+fn said(b: Body, swing: i32) -> Said {
+    return Said { body: degrees_to_angle(f32.nearest(b.body)), head: degrees_to_angle(f32.nearest(way(b.head - b.body))), pitch: degrees_to_angle(f32.nearest(b.pitch)), swing: swing }
 }
 
 fn around(axis: usize, angle: f64) -> [f64; 4] {
