@@ -399,10 +399,14 @@ impl Handler<Store> for Light {
         var w = Writer.room(ctx.r.left())
         try world.light(ctx.store.first, mut ctx.r, mut w)
         ctx.to_client("update_light", w)
-        // The chunk it is of may come behind it, or be set aside already.
-        let first = ctx.store.window.wanted else return
         ctx.r.seek(start)
-        let k = key(try ctx.r.varint(), try ctx.r.varint())
+        let (x, z) = (try ctx.r.varint(), try ctx.r.varint())
+        let (k, now) = (key(x, z), ctx.now())
+        // The chunk it is of may come behind it, or be set aside already.
+        let first = ctx.store.window.wanted else {
+            if ctx.store.anew.shines(k, now) { ctx.resend_chunk(x, z) }
+            return
+        }
         ctx.r.seek(start)
         w.clear()
         try world.light(first, mut ctx.r, mut w)
