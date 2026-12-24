@@ -41,10 +41,10 @@ Every version from 1.8 to 26.4.1 joins and plays. How much of 26.4.1 a player on
 | 1.21.9 to 1.21.11 | ✅ | 🟩 99 % | 🟩 100 % | 🟩 93 % | 🟩 97 % | 🟩 98 % | The same, and the player doesn't see their own spear being charged, only that of others (1.21.2 to 1.21.10) |
 | 1.21.2 to 1.21.8 | ✅ | 🟩 98 % | 🟩 100 % | 🟩 92 % | 🟩 95 % | 🟩 97 % | The same |
 | 1.19.4 to 1.21.1 | ✅ | 🟩 97 % | 🟩 100 % | 🟨 87 % | 🟩 93 % | 🟩 97 % | The same, and the game doesn't show a spear being charged (1.9 to 1.21.1) |
-| 1.19 to 1.19.3 | ✅ | 🟩 95 % | 🟩 100 % | 🟨 80 % | 🟩 93 % | 🟩 95 % | The same, and the smithing table opens as a hopper; on a server in online mode nobody sees their chat until the owner sets `enforce-secure-profile=false` (up to 1.19.2) |
+| 1.19 to 1.19.3 | ✅ | 🟩 95 % | 🟩 100 % | 🟨 80 % | 🟩 93 % | 🟩 95 % | The same, and without the pack the smithing table opens as a hopper; on a server in online mode nobody sees their chat until the owner sets `enforce-secure-profile=false` (up to 1.19.2) |
 | 1.17 to 1.18.2 | ✅ | 🟩 95 % | 🟩 100 % | 🟧 73 % | 🟨 89 % | 🟩 95 % | The same |
 | 1.14 to 1.16.5 | ✅ | 🟩 91 % | 🟩 100 % | 🟧 66 % | 🟨 82 % | 🟨 89 % | The same, and players see 256 of the world's 384 blocks of height; one click is enough to break candles, amethyst and other small blocks, which are gone when the server is through |
-| 1.13 to 1.13.2 | ✅ | 🟩 91 % | 🟩 99 % | 🟧 62 % | 🟨 79 % | 🟨 87 % | The same, and lanterns are among those small blocks; lecterns, looms, stonecutters, grindstones and cartography tables open as other windows |
+| 1.13 to 1.13.2 | ✅ | 🟩 91 % | 🟩 99 % | 🟧 62 % | 🟨 79 % | 🟨 87 % | The same, and lanterns are among those small blocks; a lectern only shows its book, and without the pack looms, stonecutters, grindstones and cartography tables open as other windows |
 | 1.9 to 1.12.2 | ✅ | 🟨 83 % | 🟩 98 % | 🟧 50 % | 🟧 72 % | 🟨 82 % | The same |
 | 1.8 to 1.8.9 | ✅ | 🟥 31 % | 🟥 32 % | 🟥 43 % | 🟥 22 % | 🟨 80 % | The same, and the pack is off until the player turns it on; there is no off hand and no attack cooldown to see; a mount shows one rider, and elytra can't be steered |
 

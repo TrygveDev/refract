@@ -339,6 +339,35 @@ and so don't stack themselves. What these games do with such a stack was tried i
 | Use on a block, with an empty other hand | Nothing by itself, and the server hears of it |
 | Use on a block, with a torch in the other hand | The game goes on to the other hand, because the first one's item did nothing. Calcite leaves that out where the real item took the click ([CALCITE_LIMITS](CALCITE_LIMITS.md)) |
 
+### Windows
+
+Seven windows that older games lack look like themselves with the pack ([which, and up to when](../WINDOWS.md)). A game draws every window's background from a file of its own, and
+can't be told to draw another. But an item in a slot is a model, and a model may be larger than its slot. So such a window opens as a chest of three rows, whose player's slots are where
+they always are, and one item in it has a model that is the whole window ([`windows.js`](../../tools/textures/windows.js), [`pictures.calx`](../../engine/types/pictures.calx)):
+
+- **It is cut from Mojang's picture**, copied into the pack as it is. A window's own slots are seldom where a chest has them, so the picture is laid in parts: each of its slots over the nearest of
+  the chest's, and what is between them moved along. Most of all in the loom: what goes in stands 5 to 15 pixels farther left and 10 lower, and its choices have 18 pixels each, not 14.
+- **It lies in the first slot that the window has no use for.** A game draws the slots one after another, and a picture that came later would hide the items before it. So it is pushed back as well, and
+  what lies on it, such as the red cross over an arrow, less so.
+- **What changes is an item too:** the slots of a crafter that are off, its lit arrow, the chosen pattern, the bar beside the choices, and in an empty slot what belongs there. There are 77 pictures.
+- **Clicks on it do nothing.** The step that shows the window (`Board` in [`window.calx`](../../engine/types/window.calx)) knows which place stands for which of the server's slots. A click on
+  another is answered with the whole window, as any click is in a window shown as another.
+- **It is told apart as every item is** ([below](#how-it-works)): by a number in `custom_model_data` on a knowledge book, which survival players can't get, from 1.21.2 on by a model of its own, and
+  up to 1.13.2 by the wear of a chainmail helmet that can't break. A real chainmail helmet with that wear and "Unbreakable" would show as a picture. It takes a command to make one.
+
+What each game does otherwise, found in Mojang's own:
+
+| | |
+|---|---|
+| Before 1.15 | An item that faces the player is lit from above and too dark. The picture leans back by 30 degrees and is as much higher, and has its right colors then |
+| 1.15 to 1.21.5 | It is 1 % darker than the rest of the window (196 for 198), as every flat item there |
+| From 1.21.6 on | What reaches out of a slot is cut off. The pack's item definition says it may (`oversized_in_gui`) |
+| All | A small empty box shows where the mouse is on the picture up to 1.20.4, as on any item without a name. Later ones can hide it |
+
+**A player without the pack** has the windows they had before, and so has one whose server has a pack that changes the same item's model. The game says when it has loaded the pack, and until then no picture is sent.
+
+What lies in a loom or a stonecutter shows as [its stand-in](#in-the-hand) up to 1.13.2 also in these: a banner pattern is paper there.
+
 ### No clouds up to 1.16.5
 
 These games see the world 64 blocks too high and draw their clouds at a height of their own, which comes to one block above the sea

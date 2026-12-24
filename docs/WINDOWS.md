@@ -38,7 +38,7 @@ A player who said yes to [the resource pack](../plugin/README.md#newer-textures)
 | Nautilus | 1.9 to 1.21.10 | The nautilus doesn't swim in it, and it still takes the sneak key |
 
 Such a window is a chest of three rows, and an item in one of its slots has a model that is the whole window, cut out of the newest game's
-own picture. The slots are where the chest has them, so some lie a few pixels from where 26.4.1 has them. A player without the pack, one on 1.8, and one whose server
+own picture. The slots are where the chest has them, so most lie some pixels from where 26.4.1 has them. A player without the pack, one on 1.8, and one whose server
 has a pack of its own that uses the same item get what the first list says ([how it works](dev/LEGACY_TEXTURES.md#windows)).
 
 Barrels and copper chests are chests to every client, and a dropper is a dispenser. The [table of all versions](COMPATIBILITY.md) counts from
