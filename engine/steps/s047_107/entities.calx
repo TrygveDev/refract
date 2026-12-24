@@ -234,6 +234,7 @@ impl Handler<Store> for Destroy {
                 ctx.store.swimming -= 1
             }
             _ = ctx.store.entities.remove(id)
+            ctx.store.hats.goes(id)
             _ = ctx.store.names.remove(id)
             ctx.store.faint.remove(id)
             if let rider = ctx.store.riders.remove(id) { off.push(rider) }

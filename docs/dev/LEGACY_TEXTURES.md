@@ -22,7 +22,7 @@ repository, the plugin file, a release, a CI cache or an artifact, screenshots w
 - **Blocks are harder.** A game has only so many states to spare. 1.13.2 shows 253 of the 713 blocks it lacks that way, 1.14.4 248 of 635, 1.16.5
   213 of 548, 1.18.2 165 of 413, 1.20.1 116 of 308, 1.21.1 73 of 251, 1.21.11 45 of 145 and 26.3 16 of 25: full cubes, leaves, plants, flat things, doors, trapdoors and fence gates.
 - **On 1.8 to 1.12.2 there is room for few.** 1.8.9 shows 60 of the 948 blocks it lacks that way and 1.12.2 52 of 863, those that
-  players meet most in the wild: deepslate and its ores, blackstone, basalt, mud, sculk, nylium.
+  players meet most in the wild: deepslate and its ores, blackstone, basalt, mud, sculk, nylium. 101 more have it on 1.8 by [stands with a picture on the head](#whole-blocks-on-18), near the player: planks, concrete, bricks, logs.
 - **From 1.9 on many of the others are drawn over their stand-ins** ([how](#displays-over-a-stand-in)): stairs, slabs, walls, fences and more, and before 1.14 whole blocks too. With
   them 1.9.4 shows 853 of 933, 1.12.2 784 of 863 and 1.13.2 648 of 713. That is for what is near the player. Of what a game draws in code
   only signs have their look. [BLOCK_LOOKS](../BLOCK_LOOKS.md) lists every block with the reason.
@@ -272,8 +272,8 @@ full cubes:
 They are full. What is free on 1.8 to 1.12.2 is 22 lines of a daylight detector, one of a plate or three of farmland, and nothing newer that
 players meet is as low as those. 1.13.2 still has 218 states of a note block, 30 of a daylight detector and a few that show in water, but what waits there
 isn't a whole block: stairs, slabs, walls, fences, candles, chains, pots, what gives light, and what the game draws by code. As a whole block a player
-would bump into air. So on 1.9 to 1.13.2 the rest [lie over their stand-in](#displays-over-a-stand-in). 1.8 can't pick a model by an item's wear, and
-its armor stands wear only what the game itself has.
+would bump into air. So on 1.9 to 1.13.2 the rest [lie over their stand-in](#displays-over-a-stand-in). 1.8 can't pick a model by an item's wear,
+so there armor stands show [whole blocks only](#whole-blocks-on-18).
 
 Because there are so few, some rules are other than on 1.13 and newer:
 
@@ -331,6 +331,33 @@ Items are easier:
 
 Two kinds keep their stand-in there everywhere (`staysFor` in [`items.js`](../../tools/textures/items.js)), because the game shows more of it than a picture:
 **maps**, which it draws in the hand and in a frame, and from 1.11 on the **shulker box without a color**, whose tooltip says what is in it.
+
+### Whole blocks on 1.8
+
+1.8 has no display, and can't pick a model by an item's number or wear. But it draws whatever block an armor stand wears on its head as that block's item model, and a pack can say what that is. So the
+pack takes 100 items of 1.8's own blocks and gives each two or three pictures to carry *for the head only*. Over each side of a stand-in that a player can come to see stands an armor stand nobody sees or
+can touch, whose head holds up one such picture as a thin plate (`tools/textures/plates.js` makes them, `engine/steps/s777_778/plates.calx` says where a stand is). That shows whole blocks with a
+picture for each side: planks, concrete, deepslate and its bricks, blackstone, tuff, copper, logs. [BLOCK_LOOKS](../BLOCK_LOOKS.md) lists those that have their own look on 1.8, and those that don't, with the reason.
+
+**Which blocks.** A picture takes a third of an item, and there are only so many items a head draws as a block. So the blocks go by how much of them a player meets for each picture they
+need (`plates.js`, `WORTH`): first what whole walls and floors are built of, then what the world is made of. Glazed terracotta, corals and workbenches with four different sides wait.
+
+| | What Refract does about it |
+|---|---|
+| **Everything else that wears such an item would look like a flat plate.** An item has one look for every head | Others wear the next best thing: an armor stand, player or mob with one of those items on the head gets another block that looks most like it (`engine/steps/s047_107/hats.calx`), and so do displays and shelves. Only for who has the pack, and it is put right when the pack comes or goes. In the hand, in a chest, on the ground, in a frame, in a minecart and in an enderman's arms the item looks as ever, since the plate is for the head alone. *What stays wrong:* who wears one of them sees the plate on their own head from outside (F5) |
+| **How many.** Each side takes a stand, a wall shows many at once, and 1.8 is slow with them | A quarter of `newer_textures_displays`: **256 at most**, for the nearest sides. A wall or a floor has them up to some nine blocks away. Farther off a player sees the stand-in, as before. What is shown counts as two blocks nearer than it is, so nothing at the edge comes and goes with a step to and fro (`HELD` in `laid.calx`) |
+| **What it costs a player.** Measured in Mojang's own 1.8.9 at 1280 by 720 **on a machine without a graphics card**, with all of them in the picture (run 51576015969) | A picture took 25 ms without stands, 29 with 64, 34 with 128, 43 with 256 and 56 with 512. That is 0.07 ms for each, most of it for painting, which a graphics card does much faster |
+| **Two faces in one place flicker** | Each plate leans by up to a quarter of a degree, the farther off the more, so it comes out of the block a little. It leans around two axes, so that only one corner stays near the block. With one there were fine lines along a whole edge from 14 blocks on |
+| **The item shines through its picture.** Pressed flat, it lies in the same place as the picture, and 1.8 draws the backs of what is worn too. A game works a depth out from the corners of what it draws, with 32 bits for each number, so the item's front, its back and the picture each came out a step nearer or farther: specks and stripes on 1 to 2 % of what one sees (run 51603466065) | For each side of the item there is a picture with the very same corners, drawn after it, so the item is never nearer than all of them. The thinner the plate, the seldomer their numbers come out unlike; but the picture for the item's back is lit from the wrong side, which a wall doesn't show and a floor would, and a plate that is too thin has it in sight. So there are 16 smaller pictures besides (`COPIES` in `plates.js`), the plate is just thick enough for the back to stay behind them (`THICK`), and each picture is carried by the item whose color is most like it (`alike`), so that a speck hardly shows. Drawn by a graphics card, 0.02 % of what one sees of a room was the item and nothing the back. GitHub's machines have none, and there a few specks one dot wide are left on light floors (run 51613476495) |
+| **An item that is lower than a block** (the end portal frame, the enchanting table) stood out on both sides of its picture | Its picture is as low as the item, and on the head both are stretched |
+| **The picture is hidden in the hand only while it is far smaller than a dot.** Everywhere but on a head it lies inside the item, by one to six hundredths of a dot of its texture | From some 12 blocks on a dot of it can show on an item in another player's hand, and from 16 on one in a frame. Up close, in the own hand, in a window, on the ground, in a minecart and with an enderman the item is as ever (run 51613482093, every picture read) |
+| **A carpet can't carry one.** It is so thin that its back comes as near as its front | It isn't among the items |
+| **A piston moves a block three ticks before the server says where it is**, and what was shown over it stood in the air for as long | What a piston pushes loses it as soon as the piston moves, and so does what a sticky one pulls (`Laid.pushed`). It is there again when the block has arrived. Blocks beside the row that hang on slime or honey keep theirs for those three ticks |
+| **A new stand is drawn looking south until its game's next tick**, with its head straight | It gets its hat three ticks of the client later (`Waiting` in `plates.calx`). A block that changes to another with the same turns keeps its stands |
+| **A stand that goes is drawn until the next tick**, like on every version up to 1.13.2 | It takes its hat off before it goes |
+| **Light.** A stand is as bright as the place its feet are in | They are in the place beside that side. Under a ceiling they are two places down, so a ceiling with only one free block below it shows the stand-in from below (`TWO_BELOW`) |
+| **Pictures that can't be turned as they should.** A log on its side, a pillar and a barrel turn their picture by a half on two sides | It is upside down there. On these pictures that shows only up close (`EITHER_WAY`) |
+| **1.8.0 can click on such a stand.** Markers came in 1.8.1, and all of 1.8 speaks one protocol | The first click on one tells. Then that player gets the stand-ins alone, as before, and the server never hears of the click (`Laid.unwanted`) |
 
 ### In the hand
 
@@ -476,7 +503,7 @@ install something, which is what Refract is there to avoid.
 
 | | |
 |---|---|
-| A pack | 3.8 to 4.1 MB with 9,100 to 10,000 files on 1.9 to 1.12.2, 2.9 MB on 1.13.2, 2.7 on 1.14.4, 2.3 on 1.16.5, 1.8 on 1.18.2, 1.3 on 1.20.1, 1.1 on 1.21.1, 0.7 on 1.21.11 and 0.1 on 26.3. 1.8.9 has 0.5. The models of displays are most of it: without them 1.9.4 has 1.3 MB and 1.14.4 1.0. A game fetches it once and keeps it |
+| A pack | 3.8 to 4.1 MB with 9,100 to 10,000 files on 1.9 to 1.12.2, 2.9 MB on 1.13.2, 2.7 on 1.14.4, 2.3 on 1.16.5, 1.8 on 1.18.2, 1.3 on 1.20.1, 1.1 on 1.21.1, 0.7 on 1.21.11 and 0.1 on 26.3. 1.8.9 has 0.6. The models of displays are most of it: without them 1.9.4 has 1.3 MB and 1.14.4 1.0. A game fetches it once and keeps it |
 | Fetched on the first start | 2.1 MB in eleven parts, out of a client of 42.6 MB |
 | On the server's disk | 54 MB, every version's pack, and 1.9 MB in the pieces they are made of |
 | In the plugin | 4.4 MB before the file is packed: the recipe for the packs and the table of what to send as what |
@@ -756,6 +783,9 @@ What was looked at:
 | **Newer blocks from afar**, in the same games beside 26.4.1 (scene `seen-from-afar.json`, run 51609901277, all fourteen pictures of each read) | Trees of red, orange, yellow, cherry, pale oak, azalea and mangrove leaves have their colors at 40 and at 55 blocks and for a spectator, and look right from below them. On 1.12.2 cherry and pale oak have black holes where there should be sky. Walls of sixteen newer blocks are right at 16 blocks. At 40 six or seven of them are stand-ins of nearly the same color up to 1.12.2, and all are themselves on 1.13.2. Weeping, twisting and cave vines are themselves near by up to 1.12.2, with a tuft of green at the ceiling, and green vines at 25 blocks. Shulker boxes are themselves on all three from every side, and open |
 | **What that costs a server** (six bots in a town, 1.9.4, 1.12.2 and 1.13.2, two rounds of three minutes with and without what lies under coats, run 51607403493) | No difference: 1.96 ms of a tick for all of Refract with it and 2.02 without, 13.0 and 13.8 µs a call, the longest 1.9 and 1.4 ms |
 | **What armor stands cost 1.9 to 1.13.2** (scene `coats-cost.json`, the same floor, drawn by the processor; run 51243303886) | With 509 stands 1.9.4 went from 26 to 13 to 16 pictures a second, 1.12.2 from 41 to 24 and 1.13.2 from 36 to 19, so 16 to 38 ms of each picture, and back when they were gone. So the limit of 512 is theirs too |
+| **Whole blocks on 1.8**, in Mojang's own 1.8.9 with the pack (scene `whole-blocks-on-1.8.json`, run 51613476495, every picture read), and without it (run 51607837913) | All of them in rows, a room of them by day, by night and with a torch, a wall from 6 to 30 blocks away, and one a player walks along and to and fro in front of: each is itself up to where the 256 end, and that edge stands still. The cracks of digging show, a block that is broken, blown up or pushed by a piston leaves nothing in the air, and a pushed one has its look again when it has arrived. Without the pack all is as before |
+| **The items that carry their pictures**, in Mojang's own 1.8.9 with the pack (scene `carriers-on-1.8.json`, run 51613482093, every picture read) | As ever in a chest, in the own hand and another's, on the ground, in frames, in minecarts, with endermen, falling and as blocks. On the heads of others is what looks most like them. On the player's own head, from outside, is the plate |
+| **Playing among them**: bots on 1.8.9 with the pack (stages `whole-blocks`, `block-looks` and `dig`, run 51603487626) and four players who run through a town of some thousand (run 51586092510) | Verified end to end. In the town the longest of 439,205 calls took 1.2 ms |
 | **How long a call of the plugin takes** that hands them out (bots on 1.14.4 to 1.20.4, `/profile plugins`) | Up to 20.3 ms on GitHub's machines while each went through all the steps, 170 packets in one call (run 51237152831), and Calcite ends a connection at 20. Since then the steps see one of each kind (`engine/alike.calx`) |
 | **The same on 0.2.0's packs**, to see that the test finds a miss (run 51071200542) | It names three of four places of leaf litter and both ages of a torchflower crop on 1.19.2, and the spore blossom on 1.16.5. The same places in 26.4.1 all land, so the test points right |
 | **What that changed in the packs**, beside 26.4.1 (runs 51057747923, 51060544250 and 51064670278, each block that changed read in up to four of its states, and the 60 least alike looks of each game; compared: 1,090 looks on 1.14.4, 1,173 on 1.16.5, 1,321 on 1.18.2, 1,190 on 1.19.2, 1,177 on 1.19.3, 1,086 on 1.19.4, 679 on 1.20.4, 685 on 1.21.1 and 396 on 1.21.11) | Right, with the same differences as before |
