@@ -136,6 +136,11 @@ test('a carpet may go on what the client has nothing of, and a slab may not', ()
   assert.deepEqual([why(1, 477), why(8, 477), why(1, 404)], [undefined, 'shape', 'shape'])
 })
 
+test('ice that no older game has goes on nothing that slides less than its stand-in', () => {
+  const why = (friction, standIn) => match([block('blue_ice', [look()], { friction: 0.989 })], spareOf(game({ target: { ...TARGET, friction } })).spare, () => ({ ...now, facts: facts({ friction: standIn }) }), 340).left[0]?.why
+  assert.deepEqual([why(0.6, 0.98), why(0.98, 0.98), why(0.6, 0.6), why(0.6, 0.989)], ['shape', undefined, undefined, 'shape'])
+})
+
 test('from 1.17 on the tools that dig a block are those the server names', () => {
   const folder = fs.mkdtempSync(path.join(os.tmpdir(), 'refract-facts-'))
   const one = { states: [[1, [0, 0, 0, 0, true, 1, false, false, false]]] }
