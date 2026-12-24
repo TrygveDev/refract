@@ -1808,6 +1808,9 @@ What a game makes of the light it is sent ([how](../steps/notes/s777_778.md#bloc
 gh workflow run real-client.yml --ref <branch> -f versions=1.8.9,1.12.2,1.13.2,1.14.4,1.16.5,1.20.1 -f control=false -f scenario=tests/harness/scenes/newer-lights.json
 ```
 
+*Measured* on 24 December 2026 with bots and 100 ms of latency each way: the light is there 0.15 to 0.2 s after the block from 1.14 on, and up to 1.13.2 as soon for the first and 2 to 4 s after for the next ones, which wait for each
+other (run 51621594609, with the pack 51622426361).
+
 ## The meaning of every field
 
 `semantics.js` sends every value of every field of every packet through one step at a time, both ways, and compares what each
