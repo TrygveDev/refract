@@ -1,5 +1,4 @@
 {
-  "inputs": "6bc1a338829a4fd9",
   "version": "26.4.1",
   "fetched": {"parts":18,"bytes":2454342,"files":3364,"used":646005},
   "pieces": [31139,106339,115541,51418,82220,53914,86001,83922,81802,50718,71920,81782,50708,84905,85802,83640,85090,83310,85127,82667,79027,69955,79210,80685,79801,83019,85509,21925],
@@ -46,7 +45,7 @@
     "tests/harness/lib/item-kinds.js": "678b3a93d287464c",
     "tools/textures/aims.js": "fe0a30a7eb0a6938",
     "tools/textures/blocks.js": "0741f278868e728b",
-    "tools/textures/build.js": "bfb572180b9ee8f4",
+    "tools/textures/build.js": "e6e10f14b4ab1475",
     "tools/textures/carriers.js": "5b74e5fe0a19bee1",
     "tools/textures/clients.js": "e4c85b0796117cd6",
     "tools/textures/coats.js": "f3c0864d1d5393f2",
