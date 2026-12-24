@@ -11,7 +11,9 @@ export default {
     const { server, client } = ctx
     const pos = at(0, 0, 2)
     const book = `{Page:0,Book:{id:"minecraft:written_book",count:1,components:{"minecraft:written_book_content":{title:{raw:"Tale"},author:"Someone",pages:[${['one', 'two', 'three'].map(page).join(',')}]}}}}`
-    const screen = await openBlock(ctx, pos, `lectern[facing=south,has_book=true]${book}`, 'lectern')
+    // A game without the window goes on with the other hand, before the server has answered.
+    const both = ctx.protocol >= 107 && ctx.protocol < 477
+    const screen = await openBlock(ctx, pos, `lectern[facing=south,has_book=true]${book}`, 'lectern', { both })
     if (!screen) {
       // No window: the book opens in the hand, which then is as it was.
       const pages = raw => ctx.client.stack(raw)?.nbt?.value.pages?.value.value ?? []

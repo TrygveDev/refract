@@ -98,8 +98,8 @@ impl Handler<Store> for UseItemOn {
             let start = ctx.r.mark()
             let body = ctx.r.rest()
             ctx.r.seek(start)
-            _ = try ctx.r.varint()
-            ctx.store.lectern.clicked(Click { body: body, place: try ctx.r.i64() })
+            // A lectern opens for the main hand alone. The game clicks with the other one right after it.
+            if try ctx.r.varint() == 0 { ctx.store.lectern.clicked(Click { body: body, place: try ctx.r.i64() }) }
             ctx.r.seek(start)
         }
         try use_on(mut ctx.r, mut ctx.w)

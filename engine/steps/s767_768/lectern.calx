@@ -55,7 +55,7 @@ pub struct Lectern {
     pub window: i32
     /// The book in it, until the server has said which page the lectern shows.
     book: Parts?
-    /// The client's last click on a block, and the one that opened the lectern with the book it reads.
+    /// The client's last click on a block with its main hand, and the one that opened the lectern with the book it reads.
     last: Click?
     opened: Click?
     /// The button to press in the window that opens next, and the one that was pressed in this, -1 for none.

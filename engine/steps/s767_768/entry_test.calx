@@ -712,6 +712,8 @@ fn a_client_without_a_lectern_turns_its_page_by_a_command() {
     let book = "01 ed08 01 00 2c 00 00 00 00 02 08000141 00 08000142 00 01"
     var t = translator(State.Play, true)
     assert(exchange(mut t, Bound.Serverbound, "block_place", plain("{click} 07")) == [clicked.copy()])
+    // The game goes on with the other hand before it knows of a window. Nothing opens for that one.
+    _ = exchange(mut t, Bound.Serverbound, "block_place", plain("01 {place} 01 3f000000 3f000000 3f000000 00 08"))
     _ = down(mut t, State.Play, "open_window", String("0711080000"))
     _ = exchange(mut t, Bound.Clientbound, "window_items", plain("07 01 01 {book} 00"))
     let shown = exchange(mut t, Bound.Clientbound, "craft_progress_bar", String("0700000001"))
