@@ -38,7 +38,6 @@ module steps.s777_778.items
 
 import nbt.tag.{Form, copy}
 import steps.s777_778.armor.{HIDES_DYE_FROM, leather_for, own_leather, stays_usual}
-import steps.s777_778.bundles.{NOTHING, kind_of}
 import steps.s777_778.looks.{ItemLooks}
 import steps.s777_778.maps.{DISPENSE_BEHAVIOR, Maps, SILENT_777}
 import steps.s777_778.unseen.{ENCHANTMENTS, STORED_ENCHANTMENTS, Unseen, unshow}
@@ -55,7 +54,6 @@ const MAX_LIST: usize = 1048576
 
 // Data component types in 26.4's numbering (registry report).
 const TOOLTIP_DISPLAY: i32 = 18
-const BUNDLE_CONTENTS: i32 = 53
 const CONSUMABLE: i32 = 24
 const EQUIPPABLE: i32 = 32
 const WRITTEN_BOOK: i32 = 58
@@ -287,9 +285,8 @@ impl Items {
     }
 
     /// `HashedSlot` from `container_click`: item, count, then component types with the hash of
-    /// each value, and removed types. `types.hashed` says what of it goes on: what is in a bundle only if the click `fills`
-    /// or empties one (`bundles`). Returns whether the server can check the stack.
-    pub fn hashed(self, r: mut Reader, w: mut Writer, fills: bool) -> bool ! Error {
+    /// each value, and removed types. `types.hashed` says what of it goes on. Returns whether the server can check the stack.
+    pub fn hashed(self, r: mut Reader, w: mut Writer) -> bool ! Error {
         let item = try r.varint()
         let count = try r.varint()
         let added = try r.count(MAX_LIST)
@@ -299,7 +296,7 @@ impl Items {
             let hash = try r.i32()
             if click.takes_mark(kind, hash, self.maps.ids.to) { continue }
             let c = try self.maps.canon(kind)
-            if let k = try self.maps.component(kind) { click.add(k, hash, c == CUSTOM_DATA or (fills and c == BUNDLE_CONTENTS)) }
+            if let k = try self.maps.component(kind) { click.add(k, hash, c == CUSTOM_DATA) }
         }
         var gone = Writer.new()
         try self.removed(mut r, mut gone)
@@ -314,21 +311,6 @@ impl Items {
         // The server knows no marks, and every step has had its turn.
         click.marks = []
         return click.write(mut w, real ?? mapped, count, gone)
-    }
-
-    /// What the `HashedSlot` that comes next is to a click (`bundles`). Reads it.
-    pub fn hashed_kind(self, r: mut Reader) -> u8 ! Error {
-        if not (try r.present()) { return NOTHING }
-        let kind = kind_of(try self.maps.item(try r.varint()))
-        _ = try r.varint()
-        let added = try r.count(MAX_LIST)
-        for _ in 0usize..added {
-            _ = try r.varint()
-            try r.skip(4usize)
-        }
-        let removed = try r.count(MAX_LIST)
-        try r.skip_varints(removed)
-        return kind
     }
 
     /// The `Slot` that comes next, taken apart and otherwise as it is, and what a game shows of it if it is a
@@ -1263,7 +1245,7 @@ fn run(items: Items, text: String, how: i32) -> String ! Error {
     match how {
         0 => try items.slot(mut r, mut w),
         1 => try items.template(mut r, mut w),
-        2 => { _ = try items.hashed(mut r, mut w, true) },
+        2 => { _ = try items.hashed(mut r, mut w) },
         _ => try items.untrusted_slot(mut r, mut w),
     }
     if r.left() != 0usize {
@@ -1352,8 +1334,9 @@ fn templates_inside_components_are_mapped() ! Error {
 fn hashed_and_untrusted_slots_go_up() ! Error {
     // A hashed snowball with stored_enchantments (45 in 26.3) hashed, removing map_id (48): the item and the count.
     assert((try run(up(), "ec08 01 01 2d 01020304 01 30".replace(" ", ""), 2)) == "8309 01 00 00".replace(" ", ""))
-    // With bundle_contents (52) instead it keeps them.
-    assert((try run(up(), "ec08 01 01 34 01020304 01 30".replace(" ", ""), 2)) == "8309 01 01 35 01020304 01 31".replace(" ", ""))
+    // So with bundle_contents (52). With custom_data (0) it keeps them.
+    assert((try run(up(), "ec08 01 01 34 01020304 01 30".replace(" ", ""), 2)) == "8309 01 00 00".replace(" ", ""))
+    assert((try run(up(), "ec08 01 01 00 01020304 01 30".replace(" ", ""), 2)) == "8309 01 01 00 01020304 01 31".replace(" ", ""))
     // A creative stack: tooltip_display (18) gains split_lines, and its length grows by one.
     let lo = "01 ec08 01 00 12 03 00 01 0b".replace(" ", "")
     assert((try run(up(), lo, 3)) == "01 8309 01 00 12 04 01 00 01 0b".replace(" ", ""), try run(up(), lo, 3))

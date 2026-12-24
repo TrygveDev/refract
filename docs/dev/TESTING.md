@@ -805,9 +805,12 @@ With 200 ms there and back an older picture stood for 1450 ms on 1.21.8 and 1252
 `calx test engine/checksums.calx` compares the checksums with 17 the 26.4.1 jar made, and `calx test engine/steps/stand_in_test.calx` clicks on every item a client
 from 1.17.1 to 26.3 has a stand-in for. `tests/harness/scenes/quick-stand-ins.json` shows it in Mojang's own client.
 
-From 1.17 on a filled bundle did it too. `quick-bundles.json` sorts four of them with eight clicks, with 100 ms each way. Without `engine/steps/s777_778/bundles.calx` (run 51073014974) none of 1.18.2,
-1.21.1, 1.21.8 and 1.21.11 had all four where they were put: a click was left out, and the next one met a bundle still on the cursor. With it (run 51078332605) all of them do, and every picture
-shows what was clicked, and of 1.17.1, 1.20.1, 1.21.4 and 26.3 too (run 51079266426). For bots there is the kind "sorting bundles" in `steady-clicks`: with 200 ms there and back an older picture
+From 1.17 on a filled bundle did it too, as the server can't match the checksum of what is in one. `quick-bundles.json` sorts four of them with eight clicks, with 100 ms each way. While the checksum went up (run 51073014974) none of 1.18.2,
+1.21.1, 1.21.8 and 1.21.11 had all four where they were put: a click was left out, and the next one met a bundle still on the cursor. Without it (runs 51078332605, 51079266426 and 51567712357) all of them do, and every picture
+shows what was clicked, and of 1.17.1, 1.20.1, 1.21.4 and 26.3 too.
+`quick-bundles-filled.json` fills two bundles and empties them with ten clicks. While the checksum went up for such clicks (run 51567724735) 1.18.2, 1.20.1, 1.21.1 and 1.21.4 left out clicks, and stone or logs ended elsewhere.
+Now (run 51567712357) all eight versions have everything where it was put. The bots' kind "filling bundles" saw an older picture for 748 to 848 ms on each of nine versions from 1.17.1 to 26.3 with 200 ms there and back
+(run 51568304081), and none on twelve versions now (run 51568288065). For bots there is the kind "sorting bundles" in `steady-clicks`: with 200 ms there and back an older picture
 stood for 1956 ms on 1.21.8 and 1976 ms on 1.21.1 without it, and none ever does with it.
 
 What a player sees is in `tests/harness/scenes/quick-clicks.json`, for [Mojang's own client](REAL_CLIENTS.md): four stacks sorted with eight clicks, a picture after each,
@@ -919,7 +922,7 @@ with the thirteen stages from `storage` on.
 | `guesses` | A client up to 1.16.5 shows three wrong stacks before a click, and nothing it sent has told. The answer to a click on one of them puts all of them right. After the other kinds of click, from the left button to a drag, they are right once the player closes the window, and the server has as many items as before. |
 | `crossing` | The server changes a stack just as the player clicks it, and the bot hears of it only after the click. Five kinds of click leave client and server with the same stacks. |
 | `fast-clicks` | Seven quick clicks, sent without waiting for the server's answers, leave no stack behind on the cursor. Nine tries each with a plain stack, a named one and an item that clients up to 1.21.8 show as another one. The report has how often the cursor changed on the way, and what into. |
-| `steady-clicks` | Ten kinds of moves in a chest, 150 ms apart, as a player makes them who sorts it. The report has how often and for how long the client showed an older picture, and the client and the server have the same stacks in the end. Play it with `--latency`. |
+| `steady-clicks` | Eleven kinds of moves in a chest, 150 ms apart, as a player makes them who sorts it. The report has how often and for how long the client showed an older picture, and the client and the server have the same stacks in the end. Play it with `--latency`. |
 | `use` | Bread fills the food bar and one is used up; an axe loses one point for one log. |
 | `sneak` | The server and a second client see when the player sneaks and sprints, and when they stop. Sneaking places a block on a crafting table and a chest and opens neither; without it the table opens. The sneak key gets the player off a minecart, a boat and a horse, and they don't sneak afterwards. |
 | `fight` | A charged iron sword does 6 damage to a cow and sweeps 1 off the chicken beside it, three times, and the client is told that the cow was hurt. After a zombie's blow both sides have the same health and the player is pushed. A wind charge that hangs in the air flies off when the player hits it, and one that bursts beside them adds the same push to their motion as in the newest game. |

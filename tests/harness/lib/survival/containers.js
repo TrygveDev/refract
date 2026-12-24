@@ -127,7 +127,11 @@ export async function act (ctx, what, screen, parts, fn, { hide, exact = true, m
 /** Everything the player and the given blocks hold, by item, with the drops nearby. */
 export async function holdings (ctx, blocks = []) {
   const total = {}
-  const add = s => { if (s) total[s.name] = (total[s.name] ?? 0) + s.count }
+  const add = s => {
+    if (!s) return
+    total[s.name] = (total[s.name] ?? 0) + s.count
+    for (const held of s.components?.['minecraft:bundle_contents'] ?? []) add(serverStack(held))
+  }
   for (const s of await ctx.server.inventory()) add(s)
   for (const s of await ctx.server.drops()) add(s)
   for (const pos of blocks) for (const s of (await ctx.server.items(pos)).values()) add(s)
