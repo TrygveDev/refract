@@ -30,7 +30,7 @@ pub fn kind_of(name: str) -> i32 { return i32.wrap(MOBS.to_list().position(|m| m
 pub fn id_of(name: str) -> i32 { return i32.wrap(packet_names(SERVER, State.Play, Bound.Clientbound).position(|n| n == name)!) }
 
 // A sheet with a body, a head on it and a leg, and without anything for the mob itself. `walk` is the walk of its own.
-fn a_sheet(walk: Walk) -> List<u8> { return a_sheet_of([(0, 0, 0.0, 0.0, 0.0), (0, 0, 0.5, 0.0, 0.4), (1, 1, 0.4, 0.0, 0.2), (0, 2, 0.5, -0.5, 0.0)], walk) }
+pub fn a_sheet(walk: Walk) -> List<u8> { return a_sheet_of([(0, 0, 0.0, 0.0, 0.0), (0, 0, 0.5, 0.0, 0.4), (1, 1, 0.4, 0.0, 0.2), (0, 2, 0.5, -0.5, 0.0)], walk) }
 
 // One with a head and two arms, the left one first.
 fn an_armed_sheet() -> List<u8> { return a_sheet_of([(0, 0, 0.0, 0.0, 0.0), (0, 1, 1.5, 0.0, 0.5), (0, 4, 1.4, -0.7, 0.0), (0, 5, 1.4, -0.7, 0.0)], Walk {}) }
@@ -72,10 +72,11 @@ fn by_wear(l: mut Layer) {
     l.item = 1073
 }
 
-pub fn walking(protocol: i32, most: usize, walk: Walk) -> Client {
-    let back = packet_names(SERVER, State.Play, Bound.Serverbound)
-    let l = likenesses(protocol, SERVER, packet_names(SERVER, State.Play, Bound.Clientbound), back, packet_names(SERVER, State.Configuration, Bound.Clientbound), packet_names(protocol, State.Play, Bound.Serverbound)) else panic("{protocol} has every mob")
-    var m = Likeness.new()
+// How a client tells the models apart.
+fn how_of(protocol: i32) -> How { return if protocol >= 769 { How.Model } else if protocol < 477 { How.Worn } else { How.Number } }
+
+// The looks its pack has.
+fn looks_of(protocol: i32) -> List<Mob> {
     var looks: List<Mob> = [
         Mob { kind: kind_of("copper_golem"), look: 0, shadow: 0.5, high: 0.98, layers: [Layer { shape: 0, shines: false, number: MOB_BASE }] },
         Mob { kind: kind_of("copper_golem"), look: 2, shadow: 0.5, high: 0.98, layers: [Layer { shape: 0, shines: false, number: MOB_BASE + 4 }, Layer { shape: 0, shines: true, number: MOB_BASE + 8 }] },
@@ -108,7 +109,14 @@ pub fn walking(protocol: i32, most: usize, walk: Walk) -> Client {
             for g in mut look.gear { for layer in mut g.layers { by_wear(mut layer) } }
         }
     }
-    m.wear(looks, if protocol >= 769 { How.Model } else if protocol < 477 { How.Worn } else { How.Number }, most)
+    return looks
+}
+
+pub fn walking(protocol: i32, most: usize, walk: Walk) -> Client {
+    let back = packet_names(SERVER, State.Play, Bound.Serverbound)
+    let l = likenesses(protocol, SERVER, packet_names(SERVER, State.Play, Bound.Clientbound), back, packet_names(SERVER, State.Configuration, Bound.Clientbound), packet_names(protocol, State.Play, Bound.Serverbound)) else panic("{protocol} has every mob")
+    var m = Likeness.new()
+    m.wear(looks_of(protocol), how_of(protocol), most)
     m.hear(sheets_message([a_sheet(walk), an_armed_sheet(), a_cube(), a_harness()]))!
     // Its first tick finds nothing to show yet.
     assert(l.beat(mut m, 1).is_empty())
@@ -304,6 +312,22 @@ fn without_the_pack_each_mob_is_its_stand_in_again() {
         assert(all.filter(|p| p.0 == "entity_destroy").all(|p| 2 * numbers(p.1).len() == came) and count(all, "entity_destroy") == 2 and count(all, "spawn_entity") == 0, "{client}")
         assert(flags_of(all[all.len() - 1].1) == 1, "{client}")
         assert(c.waits(20).is_empty(), "{client}")
+    }
+}
+
+@test
+fn a_mob_that_is_there_before_the_pack_is_shown_once_it_comes() {
+    // Who said no gets none, and nobody follows their mobs.
+    for later in [true, false] {
+        for client in [107, 340, 754, 765, 769] {
+            var c = joined(client, 8usize)
+            c.m.wear([], How.Swap, 0usize, later: later)
+            _ = c.waits(1)
+            _ = c.spawns(GOLEM, 0.0)
+            assert(c.is_told(GOLEM, 0, "", 0).len() == 1usize, "{client}")
+            c.m.wear(looks_of(client), how_of(client), 8usize)
+            assert((count(c.waits(1), "spawn_entity") > 0) == later, "{client}")
+        }
     }
 }
 
