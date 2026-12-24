@@ -16,6 +16,7 @@ import { PAST, match, way } from './match.js'
 import { shownOn } from './shown.js'
 import { dots, locks, partsOf, reach, shapeOf, still } from './states.js'
 import { strangers } from './verify.js'
+import { fromAfar } from './wanted.js'
 
 const CUBE = [[0, 0, 0, 16, 16, 16]]
 const FACE = { texture: '#all' }
