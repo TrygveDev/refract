@@ -102,22 +102,25 @@ export function inOrder (list, often, scarce = false, needs = b => b.looks.lengt
 
 // What lies in stone. A player meets it from near, where a coat does as well as a state.
 const BURIED = /(_ore|^ancient_debris|^raw_\w+_block|^infested_\w+|^(budding_)?amethyst_block|^smooth_basalt|^dripstone_block|^sculk\w*|^potent_sulfur)$/
+// One house of planks can take all the armor stands a game gets, so however near they come to their stand-in, they count as this far from it: a little less than cherry leaves
+// with their two states, so that no tree has to wait for a house.
 const PLANKS = /_planks$/
+const LEAST = 15
 // What houses are built of: there are stairs or slabs of it.
 const built = name => { const base = name.replace(/_planks$|_block$|s$/, ''); return blocks.has(`${base}_stairs`) || blocks.has(`${base}_slab`) }
 
 /**
  * The order for a game with room for few that lays coats over the rest (coats.js), which are there for the nearest blocks only: what the ground is made of as `inOrder`
- * has it, and planks, because one house of them can take all the armor stands a game gets. Then what looks most unlike its stand-in from afar, for each state it takes. `unlike` gives that
- * for a block (`apartBy` in far.js), or null. What grows counts twice as much as what houses are built of, and that more than twice as much as anything else, of which there is one here and
- * there. What lies in stone comes last.
+ * has it, then what looks most unlike its stand-in from afar, for each state it takes. `unlike` gives that for a block (`apartBy` in far.js), or null. What grows counts twice as much as what
+ * houses are built of, and that more than twice as much as anything else, of which there is one here and there. Planks count for `LEAST` at least. What lies in stone comes last.
  */
 export function fromAfar (list, often, unlike) {
   const rank = new Map(inOrder(list, often, true).map((b, i) => {
     const { place, wild } = often.get(b.name)
-    const group = b.name === FIRST ? 0 : BURIED.test(b.name) || b.name === LAST ? 3 : place === 0 || PLANKS.test(b.name) ? 1 : 2
+    const group = b.name === FIRST ? 0 : BURIED.test(b.name) || b.name === LAST ? 3 : place === 0 ? 1 : 2
     const much = place === 1 && wild ? 1 : built(b.name) ? 0.5 : 0.2
-    return [b, [group, group === 2 ? -(unlike(b) ?? 0) * much / b.looks.length : 0, i]]
+    const far = Math.max((unlike(b) ?? 0) * much, PLANKS.test(b.name) ? LEAST : 0)
+    return [b, [group, group === 2 ? -far / b.looks.length : 0, i]]
   }))
   return [...list].sort((a, b) => { const [x, y] = [rank.get(a), rank.get(b)]; return x[0] - y[0] || x[1] - y[1] || x[2] - y[2] })
 }

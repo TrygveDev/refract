@@ -282,8 +282,8 @@ Because there are so few, some rules are other than on 1.13 and newer:
 
 - **On 1.8 the wild goes first.** What only a village or a trial chamber has waits for what the world itself is made of (`wanted.js`).
 - **On 1.9 to 1.12.2 what looks most unlike its stand-in goes first.** An armor stand shows any block near the player. Only a spare line does from afar, where one sees no more of a block than its color: a red poplar was a green tree
-  from across a field, and turned red as one walked up to it. So after what the ground is made of and planks, because one house of them can take all the stands a game gets, comes what is farthest from its stand-in in color (`far.js`). What grows counts twice as much as what houses are built of,
-  and that more than twice as much as the rest. What lies in stone comes last, as nobody sees it from afar (`fromAfar`).
+  from across a field, and turned red as one walked up to it. So after what the ground is made of comes what is farthest from its stand-in in color (`far.js`). What grows counts twice as much as what houses are built of,
+  and that more than twice as much as the rest. Planks come right after the trees, however near they are to their stand-in: one house of them can take all the stands a game gets. What lies in stone comes last, as nobody sees it from afar (`fromAfar`).
 - **Leaves may go as a whole block there.** Next to no line is left for one that can be seen through. The holes at the edge of such a tree are black and not sky, as in those games' own leaves with the graphics set to fast.
 - **Stone that lies on its side stands up.** Basalt, deepslate and their like take one line and not three. They are the same on every side but
   two, and hardly anyone lays them down. A trunk keeps all three or gets none, because its rings would be on the wrong side.
