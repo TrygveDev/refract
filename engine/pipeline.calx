@@ -72,6 +72,7 @@ import explosions.{Explosions, explosions}
 import frame.{put_packet}
 import gen.packets.{packet_names}
 import halves.{Halves, Placing, Tried, halves}
+import refused.{Clicked, Refusals, refusals}
 import hold.{ANSWER_TICKS, Held, Kept}
 import kept_packs.{ANSWER, OFFERS, PackPackets, Packs, pack_packets}
 import later.{FORGET, Late, Later, WORK}
@@ -242,6 +243,8 @@ struct Routes {
     pours: Pours?
     // What the client places two blocks high, or none if it takes that back.
     halves: Halves?
+    // What the player clicked with a stack in the hand, for a server that does nothing with it.
+    refusals: Refusals?
     // What a client without a spyglass needs to look through one.
     spyglass: Spyglass?
     // What a client without a trident needs to be carried by one.
@@ -728,6 +731,13 @@ impl Atlas {
                 if let at = nodes[0].value.names[back].position(|n| n == watched) { fast[back][at] = -1 }
             }
         }
+        let denied = refusals(client, server, nodes[top].value.names[play], nodes[top].value.names[back], nodes[0].value.names[back])
+        if let d = denied {
+            for id in d.watched() { fast[play][usize.wrap(id)] = -1 }
+            for watched in ["block_place", "arm_animation"] {
+                if let at = nodes[0].value.names[back].position(|n| n == watched) { fast[back][at] = -1 }
+            }
+        }
         let looked = spyglass(client, server, nodes[top].value.names[play], nodes[top].value.names[back])
         if let s = looked {
             for id in s.watched() { fast[play][usize.wrap(id)] = -1 }
@@ -816,6 +826,7 @@ impl Atlas {
             if let p = picked { looks = looks or p.watches(id) }
             if let p = poured { looks = looks or p.watches(id) }
             if let h = halved { looks = looks or h.watches(id) }
+            if let d = denied { looks = looks or d.watched().contains(id) }
             if let s = looked { looks = looks or s.watches(id) }
             if let c = carried { looks = looks or c.watched().contains(id) }
             if let b = brushed { looks = looks or b.watched().contains(id) }
@@ -840,6 +851,7 @@ impl Atlas {
             picks: picked,
             pours: poured,
             halves: halved,
+            refusals: denied,
             spyglass: looked,
             riptide: carried,
             steady: steadied,
@@ -1170,6 +1182,8 @@ pub struct Translator {
     picker: Picker = Picker {}
     // The buckets the player has used, for `pours`.
     poured: Poured = Poured {}
+    // What the player has clicked, for `refused`.
+    clicked: Clicked = Clicked {}
     // What the player has placed and dug, for `halves`.
     placing: Placing = Placing {}
     // What the player looks through, for `spyglass`.
@@ -1395,6 +1409,7 @@ impl Translator {
                 self.follow_picks(mut out)
                 self.follow_pours(out)
                 self.follow_halves(out)
+                self.follow_refused(mut out)
                 self.follow_flight(out)
                 self.follow_look(out)
                 self.follow_player(out)
@@ -1473,6 +1488,9 @@ impl Translator {
         let routes = self.routes.copy()
         if let hands = routes.value.own_hands {
             if self.client_state(Bound.Serverbound) == State.Play and hands.stops(mut self.doings, id) { return Heard.Ours }
+        }
+        if let watch = routes.value.refusals {
+            if self.client_state(Bound.Serverbound) == State.Play { watch.hears(mut self.clicked, id, body, self.digger.now) }
         }
         let follower = routes.value.steady else return Heard.Other
         if self.client_state(Bound.Serverbound) != State.Play { return Heard.Other }
@@ -1612,6 +1630,21 @@ impl Translator {
             var r = Reader.new(out.body(packet))
             // One that can't be read is the server's to refuse.
             if let err(_) = watch.follow(mut self.placing, self.hands, packet.id, mut r) { continue }
+        }
+    }
+
+    // Looks for clicks on blocks among the packets that go to the server (`refused`).
+    fn follow_refused(mut self, out: mut Output) {
+        let routes = self.routes.copy()
+        let watch = routes.value.refusals else return
+        if self.server_state(Bound.Serverbound) != State.Play or self.server_state(Bound.Clientbound) != State.Play { return }
+        // A swing goes no further than the client's end, and can come when the server has answered already.
+        let again = watch.behind(mut self.clicked, self.hands)
+        self.send_all(again, mut out)
+        for packet in out.to_server {
+            var r = Reader.new(out.body(packet))
+            // One that can't be read is the server's to refuse.
+            if let err(_) = watch.follow(mut self.clicked, self.hands, packet.id, mut r) { continue }
         }
     }
 
@@ -2129,6 +2162,12 @@ impl Translator {
                 let answer = watch.answered(mut self.poured, self.hands, body)
                 self.send_all(answer.client, mut out)
                 out.looks.extend(answer.looks)
+            }
+        }
+        if let watch = routes.value.refusals {
+            if watch.watched().contains(id) {
+                let again = watch.watch(mut self.clicked, self.hands, id, body, self.digger.now)
+                self.send_all(again, mut out)
             }
         }
         if let watch = routes.value.halves {
