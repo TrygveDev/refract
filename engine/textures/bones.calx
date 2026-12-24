@@ -186,6 +186,8 @@ pub fn bones(shape: Shape, names: List<String>, without: List<String>, picture: 
                 high = high.max(up)
             }
         }
+        // One that lies flat, as a small turtle's flippers do, is there all the same.
+        if low == high { high += 0.01 }
         var smaller = 1.0f64
         while reach / smaller > REACH { smaller *= 2.0 }
         let on = if at == 0 { 0usize } else { order.position(|o| o == rests[at - 1].0)! }
@@ -585,6 +587,17 @@ fn a_stand_wears_a_part_as_large_as_it_is() ! String {
     let last = joints(leans)[2]
     assert(is_near(last.y, 1.0) and is_near(last.z, 0.5) and not is_small(leans[2], last))
     for (x, y, small) in [(0.0f64, 1.0f64, true), (0.0, 0.1, false), (-0.2, 1.0, true), (0.2, 1.0, false)] { assert(is_small(leans[1], Vec { x: x, y: y, z: 0.0 }) == small) }
+}
+
+@test
+fn a_part_that_lies_flat_is_there() ! String {
+    var mob = a_mob()
+    mob.parts[3].boxes = [a_box([-1.0, 0.0, -1.0], [2.0, 0.0, 2.0])]
+    let made = try bones(mob, ["body", "head", "right_leg"], [], "it", none)
+    assert(made.map(|m| m.0.is_empty()) == [true, false, false, false])
+    // An empty one alone is given something, so this stays as it was.
+    let (plain, filled) = (worn(made, false), worn(made, true))
+    assert(filled[3].1 == plain[3].1 and filled[0].1 != plain[0].1)
 }
 
 @test
