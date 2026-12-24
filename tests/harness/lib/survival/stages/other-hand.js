@@ -1,10 +1,17 @@
 import { at, spot } from '../context.js'
 import { clientStack } from '../items.js'
+import { listen as hear, swing } from '../entities.js'
+import { listen, watcher } from '../player.js'
+import { load } from '../../../../../tools/registries/lists.mjs'
 import { itemName, places, use } from '../../item-kinds.js'
+import { played } from './sounds.js'
+import { isSwing, moves } from './swing.js'
 
 const MAIN = 36
 const OFF = 45
 const HAD = 5
+/** The first version (26.3) whose client leaves the swing of a use to the server. */
+const SERVER_SWINGS = 777
 
 // What a game does by itself on a block with an item that isn't one, read in 1.12.2 and 1.13.2.
 const works = (name, on, protocol) =>
@@ -42,6 +49,17 @@ export default {
     const { server, client, protocol } = ctx
     if (protocol < 107) return { skipped: '1.8 has one hand' }
     const wrong = []
+    // The sounds of blocks put down that the player is told of, and how often their own arm. The game tells the server of each swing it shows.
+    const list = load('sound').get(protocol)?.list ?? []
+    const id = client.selfId()
+    let [heard, swung] = [[], 0]
+    const stop = listen(client, (name, p) => {
+      const sound = played(list, name, p, protocol)
+      if (sound?.endsWith('.place')) heard.push(sound)
+      if (name === 'animation' && p.entityId === id && [0, 3].includes(p.animation)) { swung++; swing(client) }
+    })
+    const eye = await watcher(ctx)
+    const theirs = hear(eye.client)
     const clicked = at(2, -1, 0)
     const above = at(2, 0, 0)
 
@@ -57,6 +75,7 @@ export default {
           sent.push(`${name} on the block`)
           if (name && (places(name) || works(name, on, protocol))) {
             if (places(name)) client.takeOne(slot)
+            if (protocol < SERVER_SWINGS) swing(client)
             break
           }
         }
@@ -79,6 +98,10 @@ export default {
       await server.order(`item replace entity ${ctx.username} weapon.offhand with minecraft:${second} ${HAD}`)
       await client.select(0)
       await ctx.idle(300)
+      heard = []
+      swung = 0
+      const start = Date.now()
+      const shown = itemName(clientStack(protocol, client.slots()[MAIN])?.name ?? 'air', protocol)
       const sent = click(on ?? '', on && clicked)
       client.letGo()
       await ctx.idle(700)
@@ -90,10 +113,19 @@ export default {
       if (has !== left) wrong.push(`${what}: the server has ${has} of the other hand's ${second}, not ${left} (sent: ${sent.join(', ')})`)
       if (shows !== has) wrong.push(`${what}: the player is shown ${shows} of the other hand's ${second}, and has ${has}`)
       if (!on) continue
+      // A block that the game doesn't know as one is heard and moves the arm when the server has put it down, and any other at once.
+      const late = put !== 'air' && !places(shown) ? 1 : 0
+      // For bone meal the server tells the player of the swing as well (`InteractionResult.SUCCESS_SERVER`).
+      if (heard.length !== late || (item !== 'bone_meal' && swung !== late)) wrong.push(`${what}, shown as ${shown}: the player is told of ${heard.join(', ') || 'no sound'} and of ${swung} swings, not of ${late}`)
+      const seen = moves(theirs.since(start, /^(animation|swing_animation)$/).filter(p => isSwing(p, id)).map(p => p.at))
+      if (put !== 'air' && seen !== 1) wrong.push(`${what}: another player sees the arm swing ${seen} times`)
       if (!await server.hasBlock(clicked, becomes)) wrong.push(`${what}: it isn't ${becomes} now`)
       const top = other ? 'torch' : put
       if (item !== 'bone_meal' && !await server.hasBlock(above, top)) wrong.push(`${what}: there is no ${top} above it`)
     }
+    stop()
+    theirs.stop()
+    await eye.quit()
     await server.order(`clear ${ctx.username}`)
     await server.ask('kill @e[type=!minecraft:player]')
     if (wrong.length) throw new Error(wrong.join('\n'))
