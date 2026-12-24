@@ -2550,26 +2550,32 @@ fn a_spectator_has_the_same_stands_where_the_pack_hides_their_ghosts() ! Error {
     }
 }
 
+// The first state of a copper chest, whose number as a block is 1222.
+const COPPER_CHEST: i32 = 35002
+
 @test
 fn the_lid_of_a_chest_under_a_coat_stays_shut() ! Error {
     for client in [110, 340, 404] {
-        let coats = looks_for(client).coats
-        var state = -1
-        for (first, count) in coats.runs() { for s in first..first + count { if state == -1 and coats.count(s) > 0 { state = s } } }
+        assert(looks_for(client).coats.count(COPPER_CHEST) > 0, "{client}")
         var rig = offered(client, EITHER, true)
         _ = says_of_it(mut rig, LOADED)
         rig.t.set_state(State.Play)
         rig.login()
+        _ = rig.server("custom_payload", left_of(some(Hidden {})))
         _ = rig.server("chunk_batch_start", Writer.new())
+        var there = Writer.new()
+        for v in [2.5, 70.0, 1.5] { there.f64(v) }
+        there.u8(1)
+        _ = rig.does("position", there)
         // Somebody looks into the block at 1, 70, 1: with a coat, with none, and with one again.
-        for (block, lookers) in [(state, 0u8), (0, 1u8), (state, 0u8)] {
+        for (block, lookers) in [(COPPER_CHEST, 0u8), (0, 1u8), (COPPER_CHEST, 0u8)] {
             _ = try laid_with(mut rig, block)
             var w = Writer.new()
             w.position(Position { x: 1, y: 70, z: 1 }, SERVER)
             w.u8(1)
             w.u8(1)
-            w.varint(200)
-            assert(rig.server("block_action", w) == ["block_action"])
+            w.varint(1222)
+            assert(rig.server("block_action", w) == ["block_action"], "{client}, {block}")
             let body = rig.out.body(rig.out.to_client[0])
             assert(body[8] == 1u8 and body[9] == lookers, "{client}, {block}: {to_hex(body)}")
         }
@@ -2630,8 +2636,9 @@ fn a_newer_block_no_state_is_left_for_gets_a_display_over_its_stand_in_8() ! Err
     try displays_over_stand_ins(7)
 }
 
-// A flower pot up to 1.12.2.
+// Up to 1.12.2 a flower pot, and a head on the floor.
 const POT: i32 = 140 << 4
+const HEAD: i32 = (144 << 4) | 1
 
 // Every eighth version, so that they are checked side by side.
 fn displays_over_stand_ins(from: usize) ! Error {
@@ -2670,9 +2677,10 @@ fn displays_over_stand_ins(from: usize) ! Error {
                     if found >= run.first and found < run.first + run.count { under = run.target + (found - run.first) * run.step }
                 }
                 if let lies = looks.coats.lies(found) { under = lies }
-                // Up to 1.12.2 the data beside a pot says what is in it, and not its number.
+                // Up to 1.12.2 the data beside a pot or a head says what is in it and how it is turned, and not its number.
                 let (sent, meant) = (try r.varint(), plain[usize.wrap(under)])
-                assert(sent == meant or (client < 393 and sent == POT and meant >> 4 == POT >> 4), "{client}: {found} isn't its stand-in")
+                let beside = client < 393 and (sent == POT or sent == HEAD) and meant >> 4 == sent >> 4
+                assert(sent == meant or beside, "{client}: {found} isn't its stand-in: {sent}, not {meant}")
                 let spawned = got.filter(|p| p.0.starts_with("spawn_entity")).len()
                 assert(spawned > 0usize and spawned <= usize.wrap(looks.coats.count(found)), "{client}: {found} has {spawned} displays")
                 let (item, models) = looks.coats.of(found)!
@@ -2747,6 +2755,8 @@ fn a_stand_in_that_would_stick_out_from_under_a_display_goes_while_that_is_there
         for (first, count) in coats.runs() {
             for state in first..first + count {
                 if coats.lies(state) == none { continue }
+                // Up to 1.12.2 a pot's number says nothing of what is in it (`displays_over_stand_ins`).
+                if client < 393 and plain[usize.wrap(state)] >> 4 == POT >> 4 { continue }
                 if coats.under(state).close { close = state } else { far = state }
             }
         }
