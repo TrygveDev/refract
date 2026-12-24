@@ -14,7 +14,7 @@ import std.nbt.{Tag}
 import step.{Ctx, Handler}
 import steps.s762_763.names.{NEW_TEMPLATES_763}
 import steps.s765_766.store.{Synced, Store, index_of}
-import types.tags.{members, restore}
+import types.tags.{pass_by, pass_tags}
 import wire.{MAX_STRING, Reader, Writer}
 
 const MAX_LIST: usize = 1048576
@@ -254,26 +254,10 @@ pub fn tags_body(s: Store, r: mut Reader, w: mut Writer) ! Error {
         let keep = TAGGED_765.position(|t| registry == t) != none
         var one = Writer.new()
         one.string(registry, MAX_STRING)
-        let tags = try r.count(MAX_LIST)
-        one.varint(i32.wrap(tags))
-        var entries = Writer.new()
-        for _ in 0usize..tags {
-            try r.copy_string(mut one, MAX_STRING)
-            if registry != "minecraft:banner_pattern" {
-                try members(registry, s.down, s.up, mut r, mut one, mut entries)
-                continue
-            }
-            let ids = try r.count(MAX_LIST)
-            entries.clear()
-            var count = 0
-            for _ in 0usize..ids {
-                let name = s.entry_name("minecraft:banner_pattern", try r.varint()) else continue
-                let id = index_of(s.banner_names, name) else continue
-                entries.varint(id)
-                count += 1
-            }
-            one.varint(count)
-            one.append(entries)
+        if registry == "minecraft:banner_pattern" {
+            try pass_by(mut r, mut one, |id| if let name = s.entry_name("minecraft:banner_pattern", id) { index_of(s.banner_names, name) ?? -1 } else { -1 })
+        } else {
+            try pass_tags(registry, s.down, s.up, mut r, mut one)
         }
         if keep {
             body.raw(one.into_bytes())
@@ -282,7 +266,6 @@ pub fn tags_body(s: Store, r: mut Reader, w: mut Writer) ! Error {
     }
     w.varint(kept)
     w.raw(body.into_bytes())
-    try restore(765, mut w)
 }
 
 /// `encryption_begin` (login): 1.20.5 appended whether the client should authenticate with

@@ -10,7 +10,6 @@ import state.{Bound, State}
 import std.nbt.{Tag}
 import step.{Step, expect_complete}
 import steps.s762_763.entry.{step}
-import types.tags.{restore}
 import wire.{MAX_STRING, Writer, from_hex, to_hex}
 
 @test
@@ -413,17 +412,19 @@ fn tags_and_statistics_leave_out_what_1_19_4_lacks() ! Error {
     var b = Writer.new()
     b.varint(2)
     b.string(String("minecraft:block"), MAX_STRING)
-    b.varint(1)
+    b.varint(2)
     b.string(String("minecraft:x"), MAX_STRING)
     b.varint(2)
     b.varint(176)
     b.varint(101)
+    // Gone in 1.20.
+    b.string(String("minecraft:replaceable_plants"), MAX_STRING)
+    b.varints([12, 122, 123, 124, 316, 317, 496, 497, 498, 499, 500, 501, 962])
     b.string(String("minecraft:game_event"), MAX_STRING)
     b.varint(1)
     b.string(String("minecraft:vibrations"), MAX_STRING)
     b.varint(1)
     b.varint(12)
-    try restore(762, mut b)
     assert(down(mut t, "tags", hex_of(a)) == [cb("tags", b)])
     // Sniffer eggs mined (block 682) go; diamond swords crafted (item 797) are 793.
     var c = Writer.new()
