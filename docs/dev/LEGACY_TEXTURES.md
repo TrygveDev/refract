@@ -421,7 +421,11 @@ With `whole_height = false` these games see the world 64 blocks too high and dra
 they look like is a picture, `textures/environment/clouds.png`, and the game leaves out whatever is see-through in it. So the packs have a picture there with nothing in it, one of Minecraft's own
 (`redstone_dust_overlay.png`; `clearSky` in `tools/textures/files.js`). The sky is then as with the game's own setting *Clouds: Off*.
 
-With [the window that moves](WHOLE_HEIGHT.md), and with [`true_heights`](../../plugin/README.md#true-heights), the clouds would hang where they should, and are gone all the same: a pack is known by its SHA-1, so one with clouds is another pack for each of these versions.
+With [the window that moves](WHOLE_HEIGHT.md), and with [`true_heights`](../../plugin/README.md#true-heights), the clouds hang where they should, so there the packs leave them alone (`Settings.leaves_clouds`).
+A pack is known by its SHA-1, and one with clouds is another pack for each of these versions. So it has the same picture under a name no game asks for, `textures/environment/unused.png`, which is just as long
+(`textures.recipe.recipe`). Nothing else differs, not the size and not where anything is in it, so all the recipe says goes for both, and Refract only has a second SHA-1 for each (`textures.looks.Pack`).
+Which of the two a server makes is settled when it starts (`plugin/clouds.calx`), and a player's connection sees it by the address, which ends in the SHA-1. Who changes the setting has the packs made once more, and
+players download theirs again.
 
 ## 4. Shape and behaviour
 

@@ -122,7 +122,7 @@ Players get the pack from your server, on the address and port they play on.
 - They cost your server time too, most of all for players on 1.9 to 1.12.2: up to 0.1 ms of each tick for each of them, measured with twenty who kept running through a dense town of such
   blocks. That is 2 ms for all twenty, and a tick has 50. On 1.13.2 it was 0.02 ms. If your server is short of time and many play on those versions, set `newer_textures_displays` to 0, and it is nothing.
   It counts for players on every version.
-- On 1.16.5 and older the pack also takes the clouds away. These games draw them [right above the sea](#true-heights), as white boxes on every beach. With `whole_height = true` they wouldn't, but the pack is the same.
+- On 1.16.5 and older the pack also takes the clouds away. These games draw them [right above the sea](#true-heights), as white boxes on every beach. With `whole_height = true` or `true_heights = true` they are where they should be, and the pack leaves them alone.
 
 To turn the pack off, set `newer_textures = false` in [the settings](#settings). How it works, and what can't be shown and why, is in
 [Newer textures on older clients](../docs/dev/LEGACY_TEXTURES.md).
@@ -336,7 +336,7 @@ With `whole_height = true` it does nothing.
 |---|---|---|
 | See the overworld | from y -64 to 191 | from y 0 to 255 |
 | Read heights (F3, minimaps and other client mods) | 64 too high: the sea is at 127 | as on the server: the sea is at 63 |
-| See the clouds | at server y 64, right above the sea, and none with [the pack](#newer-textures) | at y 128, as on an old server, and none with the pack |
+| See the clouds | at server y 64, right above the sea, and none with [the pack](#newer-textures) | at y 128, as on an old server |
 | Dig and explore below y 0 | yes, down to the bedrock | no |
 | See builds and mountains above y 191 | no | yes, up to y 255 |
 | Work with `/tp`, command blocks and coordinates in chat or on signs | only after taking 64 off the height they read | yes, the heights agree |
