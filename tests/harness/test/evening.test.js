@@ -58,6 +58,16 @@ test('a flier the server puts back goes on from there', async () => {
   assert.ok(next.z < 1 && next.y > 59, JSON.stringify(next))
 })
 
+test('a flier over land that is not there yet sends nothing, as the game does', async () => {
+  const edge = clientOn((x, y, z) => y < 0, { x: 0.5, y: 200, z: 0.5 })
+  const { block } = edge
+  edge.block = function (p) { return p.z >= 20 ? null : block.call(this, p) }
+  await fly(edge, 0, 8000, clock())
+  assert.ok(edge.sent.length > 10)
+  // A server that lets nobody fly throws out who stays at one height.
+  for (const [i, p] of edge.sent.entries()) if (i) assert.ok(p.z > edge.sent[i - 1].z, `twice at ${JSON.stringify(p)}`)
+})
+
 test('on foot a player steps up one block and never stands in one', async () => {
   const solid = (x, y, z) => y < (z >= 3 ? 1 : 0)
   const walker = clientOn(solid, { x: 0.5, y: 0, z: 0.5 })

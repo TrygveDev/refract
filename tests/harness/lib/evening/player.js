@@ -296,6 +296,7 @@ export class EveningPlayer {
         }
         const what = this.plan[Math.floor(this.random() * this.plan.length)]
         this.note?.(what)
+        this.busyWith = what
         const { deaths } = report
         try {
           await this[what]()
@@ -308,7 +309,7 @@ export class EveningPlayer {
         }
         await sleep(500 + this.random() * 2000)
       } catch (e) {
-        report.lost.push({ at: Date.now(), why: String(this.client?.ended ?? e.message).slice(0, 300) })
+        report.lost.push({ at: Date.now(), doing: this.busyWith, why: String(this.client?.ended ?? e.message).slice(0, 300) })
         await this.client?.quit().catch(() => {})
         this.client = null
         await sleep(3000)

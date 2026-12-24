@@ -87,7 +87,7 @@ export function summarize (report) {
     walked: round(report.people.reduce((n, p) => n + p.far, 0), 0),
     done,
     failed,
-    lost: report.people.flatMap(p => p.lost.map(l => `${p.protocol}: ${l.why}`)),
+    lost: report.people.flatMap(p => p.lost.map(l => `${p.protocol}${l.doing ? ` in ${l.doing}` : ''}: ${l.why}`)),
     errors: report.people.flatMap(p => [...p.parseErrors, ...p.handlerErrors].map(e => `${p.protocol}: ${typeof e === 'string' ? e : JSON.stringify(e)}`)),
     late: round(Math.max(0, ...report.late.map(l => l.ms)), 0),
     stray: report.stray

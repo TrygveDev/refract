@@ -50,8 +50,8 @@ export async function fly (client, yaw, ms, clock = CLOCK, dive = 25) {
       const to = { x: at.x + next.x, y: at.y + next.y, z: at.z + next.z }
       const clear = fits(client, to, 0.6)
       if (clear === false && client.block({ x: Math.floor(to.x), y: Math.floor(to.y), z: Math.floor(to.z) })) break
-      if (clear) { motion = next; at = to; waited = 0 } else waited++
-      client.soar({ ...at, yaw, pitch })
+      // Without a chunk where it is, the game neither moves nor says anything (`LocalPlayer.tick`, 1.14.4 and 1.16.5 jars).
+      if (clear) { motion = next; at = to; waited = 0; client.soar({ ...at, yaw, pitch }) } else waited++
       await clock.sleep(Math.max(0, start + n * TICK - clock.now()))
     }
   } finally { client.inAir(false) }
