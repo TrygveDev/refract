@@ -34,6 +34,10 @@ const ODDEST: i32 = 6
 /// (`EntityLivingBase.moveEntityWithHeading`, 1.8.9 jar).
 const LANDLESS: i32 = 40
 
+/// Heights as close as this are the same, and nobody is at this one.
+const SAME: f64 = 0.001
+const NOWHERE: f64 = -1000000.0
+
 /// For how many moves the server's answer is waited for, and how long somebody is taken to ride after the client steered.
 const WAITS: i32 = 10
 const RIDES: i32 = 3
@@ -59,6 +63,8 @@ pub struct Wings {
     rise: f64 = 0.0
     stands: bool = false
     odd: i32 = 0
+    // The height the server has put them at, until the client says that it is there.
+    placed: f64? = none
     rides: i32 = 0
 }
 
@@ -69,6 +75,7 @@ impl Wings {
         self.flies = false
         self.asked = 0
         self.height = none
+        self.placed = none
     }
 
     /// The player has the item `id` with so much `damage` on their chest.
@@ -97,8 +104,11 @@ impl Wings {
 
     pub fn steers(mut self) { self.rides = RIDES }
 
-    /// The server puts the player somewhere.
-    pub fn put(mut self) { self.odd = -LANDLESS }
+    /// The server puts the player at the height `to`, if it says one. The client goes on where it is until it hears of that.
+    pub fn put(mut self, to: f64?) {
+        self.placed = to
+        if to == none { self.odd = -LANDLESS }
+    }
 
     /// The player has come to the height `to`, or not moved, and stands on the ground or not.
     pub fn moved(mut self, to: f64?, stands: bool, glides: bool) {
@@ -107,6 +117,12 @@ impl Wings {
         if to != none { self.height = to }
         let falls = stands or self.stands or (rise - (self.rise - WEIGHT) * AIR).abs() < NEAR
         self.odd = if stands or glides { 0 } else if falls and self.odd > 0 { self.odd - 1 } else if falls and self.odd == 0 { 0 } else { (self.odd + 1).min(ODDEST) }
+        if let there = self.placed {
+            if (there - (to ?? NOWHERE)).abs() < SAME {
+                self.odd = -LANDLESS
+                self.placed = none
+            }
+        }
         self.rise = rise
         self.stands = stands
         if self.asked > 0 { self.asked -= 1 }
@@ -194,7 +210,9 @@ fn who_swims_or_climbs_may_not() {
 @test
 fn who_is_put_where_the_land_is_not_there_yet_may_open_them() {
     var w = standing()
-    w.put()
+    w.put(some(124.0))
+    // On a slow line they stand where they were for a good while yet.
+    for _ in 0..12 { w.moved(none, true, false) }
     var (v, rises) = (0.0, List<f64>())
     rises.push(60.0)
     for _ in 0..25 { rises.push(-0.098) }
@@ -204,7 +222,7 @@ fn who_is_put_where_the_land_is_not_there_yet_may_open_them() {
     }
     assert(not goes(mut w, rises).contains(false))
     // Who comes into water that way swims there before long.
-    w.put()
+    w.put(none)
     var swims = List<f64>()
     for _ in 0..60 { swims.push(0.1) }
     assert(not goes(mut w, swims)[59usize])

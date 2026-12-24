@@ -25,6 +25,8 @@ const STORED: i32 = 38
 
 /// Of a `position`: x, y and z are all added to what the client has.
 const ADDED: u8 = 7
+/// And y alone.
+const UPWARDS: u8 = 2
 
 /// `v` for the client's player.
 pub fn speeds(ctx: mut Ctx<Store>, v: Way) {
@@ -122,11 +124,13 @@ impl Handler<Store> for Put {
     fn run(ctx: mut Ctx<Store>) ! Error {
         ctx.pass()
         if not ctx.store.wings.needed { return }
-        try ctx.r.skip(32usize)
+        try ctx.r.skip(8usize)
+        let height = try ctx.r.f64()
+        try ctx.r.skip(16usize)
         let flags = try ctx.r.u8()
         if flags & ADDED != ADDED {
             ctx.store.flight.put(try ctx.r.varint())
-            ctx.store.wings.put()
+            ctx.store.wings.put(if flags & UPWARDS == 0 { some(height) } else { none })
         }
     }
 }
