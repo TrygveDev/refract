@@ -206,10 +206,7 @@ export async function tour (t) {
       if (above) server.command(`setblock ${at} minecraft:${above}`)
       if (mob) server.command(`summon minecraft:${mob} 2.8 ${y} 0.5 {NoAI:1b,Silent:1b,Rotation:[90f,0f],${tag}}`)
       await t.stand(PLAYER, [mob ? 2.8 : 2.5, above ? 1.5 : aim, 0.5])
-      if (sneaks) {
-        display.keyDown('shift')
-        await t.sleep(200)
-      }
+      if (sneaks) await t.holdSneak()
       await client.rightClick()
       if (sneaks) display.keyUp('shift')
       const opened = book ? await t.sees(page, paper, 3000) : await t.seesWindow()
