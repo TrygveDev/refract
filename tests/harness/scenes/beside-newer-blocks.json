@@ -1,0 +1,32 @@
+{
+  "commands": [
+    "difficulty peaceful",
+    "gamerule advance_time false",
+    "gamerule advance_weather false",
+    "time set 6000",
+    "weather clear"
+  ],
+  "steps": [
+    {"stand":[0.5,0,-2],"look":[0.5,1,4]}, {"command":"setblock -6 -59 4 tuff_bricks"}, {"command":"setblock -2 -60 4 tuff_bricks"}, {"command":"setblock 2 -57 3 tuff_bricks"},
+    {"command":"setblock 6 -58 3 tuff_bricks"}, {"command":"setblock 10 -59 4 tuff_bricks"}, {"command":"fill 14 -61 2 16 -61 4 tuff_bricks"},
+    {"command":"item replace entity {player} hotbar.0 with minecraft:stone 64"}, {"key":"1"}, {"wait":1500}, {"stand":[-5.5,0,1.5],"look":[-5.5,1.5,4]}, {"wait":1200},
+    {"shot":"before the side to the north"},
+    {"right":80}, {"wait":600}, {"shot":"a stone on the side to the north"},
+    {"expect":"block -6 -59 3 stone"},
+    {"stand":[-1.5,0,1.5],"look":[-1.5,1,4.4]}, {"wait":1200}, {"shot":"before the top"},
+    {"right":80}, {"wait":600}, {"shot":"a stone on the top"},
+    {"expect":"block -2 -59 4 stone"},
+    {"stand":[2.5,0,1.5],"look":[2.5,3,3.5]}, {"wait":1200}, {"shot":"before the underside"},
+    {"right":80}, {"wait":600}, {"shot":"a stone on the underside"},
+    {"expect":"block 2 -58 3 stone"},
+    {"stand":[6.5,0,0.8],"look":[6.5,0,3.4]}, {"wait":1200}, {"shot":"before the ground under a low ceiling"},
+    {"right":80}, {"wait":600}, {"shot":"a stone on the ground under a low ceiling"},
+    {"expect":"block 6 -60 3 stone"},
+    {"stand":[8,0,4.5],"look":[10,1.5,4.5]}, {"wait":1200}, {"shot":"before the side to the west"},
+    {"right":80}, {"wait":600}, {"shot":"a stone on the side to the west"},
+    {"expect":"block 9 -59 4 stone"},
+    {"stand":[15.5,0,0.8],"look":[15.5,0,3.5]}, {"wait":1200}, {"shot":"before a floor"},
+    {"right":80}, {"wait":600}, {"shot":"a stone on a floor"},
+    {"expect":"block 15 -60 3 stone"}
+  ]
+}
