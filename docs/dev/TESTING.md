@@ -1633,6 +1633,24 @@ made without the room it needs: use `Writer.room` for it.
 The same walk says what a chunk takes: at most 234,000 turns up to 1.15.2 and 49,000 from 1.16 on, with a limit a little above. With many
 players on a server most of the time goes there ([how to write such a loop](STEPS.md#what-comes-many-times)).
 
+## What a small packet costs
+
+Two of three packets of an evening say that a mob or a player moved, turned or was pushed. No feature has much to do with them, but each can make all of them dearer by asking about each. `small-packets.js` sends a
+made-up evening (`lib/made-evening.js`: 40 seconds with 57 players and mobs, in the shares of a recorded one) to 1.8.9, 1.16.5 and 1.21.8, and counts the loop turns of these packets. More than 2 % over what
+`tests/harness/small-packets.json` says is red in a pull request, and a warning on `main`. It takes a second, and `check.js` runs it too.
+
+```sh
+calx build --release --fuel tools/xlate/xlate.calx -o build/xlate
+node tests/harness/bin/small-packets.js build/xlate           # what a packet takes now, beside what is written down
+node tests/harness/bin/small-packets.js build/xlate --write   # write that down
+```
+
+- **When it is red**, see [Something that looks at packets](STEPS.md#something-that-looks-at-packets). When every packet does have to pay for something, `--write` it and say in the pull request why it is worth that.
+- **When it says "cheaper"**, `--write` it too, or the next one can use up what you saved.
+- **What moves it**: of 17 states of `main` on 24 December the five that asked something new of every packet added 4 to 11 turns each on 1.8.9, to 172 in the morning. The others moved it by 2 at most.
+- **What it doesn't see**: memory that is taken and copied counts no turn. The same day cost 23 % more turns for these packets on 1.8.9, and 16 % more time for a whole evening. For that, weigh the two builds
+  ([An evening with many players](#an-evening-with-many-players)).
+
 ## The same bytes as before
 
 A change that only makes something cheaper must change nothing a player gets. `same-bytes.js` sends the same packets through the engine of where your branch left `main` and through yours, for all 51 older versions, and
