@@ -37,6 +37,8 @@ What isn't clear from the titles of the pull requests. Take a line away once it 
   stayed the closest old ones until the player came back (#692).
 - The line over the hotbar has its colors on 1.8 to 1.10.2: health bars, mana and what else plugins write there was all white. Up to 1.15.2 that was so for the lines a plugin sends as a chat
   message (#688).
+- Books and dialogs have all their colors on 1.8 to 1.15.2. What a server writes in a color of its own (`#ff8800`) was black there, and now has the nearest of the sixteen those games know. And a link in
+  a book says again what it does when it is pointed at (#NEW).
 - Newer potions say what they are. Up to 1.20.4 wind charging, weaving, oozing and infestation were an "Uncraftable Potion" with "No Effects" in a pink bottle, on 1.8 a bottle of water. Now they have
   their name, their color, what they do and for how long. So do the turtle master and slow falling up to 1.12.2, freezing up to 26.3, and an ominous bottle says its omen. A potion that a plugin puts
   together itself has the color of what is in it, where it was pink up to 1.20.4 (#703).
