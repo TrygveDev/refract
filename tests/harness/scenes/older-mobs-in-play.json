@@ -7,6 +7,8 @@
     "gamerule advance_time false",
     "gamerule mob_griefing false",
     "time set noon",
+    "effect give {player} minecraft:resistance infinite 4 true",
+    "attribute {player} minecraft:knockback_resistance base set 1",
     "kill @e[type=!player]"
   ],
   "steps": [
