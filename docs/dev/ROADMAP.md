@@ -155,8 +155,8 @@ packets. What is left:
 [ENTITIES](../ENTITIES.md) has every entity on every client, with its stand-in, size, name and what is lost. Nothing here throws a client
 out. All *read in the client's files* unless it says otherwise.
 
-- **Stand-ins of another size**, *measured* with the table, where the old game has nothing closer that also moves and answers as the entity does: a turtle is a squid and a phantom a bat up to 1.12.2, a bee a
-  parrot or a bat up to 1.14.4, a warden an iron golem up to 1.18.2, a camel a horse up to 1.19.2 so that it can be ridden, a llama a horse up to 1.10.2. Start: `tools/datagen/mappings/fallbacks.txt`.
+- **Stand-ins of another size**, *measured* with the table, where the old game has nothing closer that also moves and answers as the entity does: a turtle is a squid up to 1.12.2 and a phantom a bat up to 1.10.2, a bee a
+  parrot or a bat up to 1.14.4, a copper golem a villager's child up to 1.20.4, a ravager an iron golem up to 1.13.2, a hoglin a cow up to 1.9.4, a camel a horse up to 1.19.2 so that it can be ridden, a llama a horse up to 1.10.2. Start: `tools/datagen/mappings/fallbacks.txt`.
 - **Newer mobs as they really look**: with the pack, the copper golem, bogged, armadillo, creaking, parched, frostbite, happy ghast, breeze, sulfur cube and both nautiluses on 1.19.4 and newer, and the cows, pigs and chickens of cold and warm places ([MOB_LOOKS](MOB_LOOKS.md)). They walk and swim as the client's own animations say, and wear their harnesses, saddles and armor. Next are the camel husk and the wolves of other places. The newer shapes of old babies, such as a calf, are missing too. Games before 1.19.4 have
   no displays and would need armor stands. One that is scaled (`minecraft:scale`) has its usual size, and boats of pale oak and poplar stay oak ones: a boat is drawn although it is told to be invisible, and the player has to be able to row what is there. *Seen in Mojang's own game* on 1.20.1, 1.21.4 and 1.21.10.
 - **A mannequin before 1.21.9** is a player with its skin, gear, pose and name. The line below its name is left out: a text display could show it

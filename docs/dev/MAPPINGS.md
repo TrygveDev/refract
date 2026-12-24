@@ -328,7 +328,7 @@ without their enchantments, for the connection no longer knows the note.
 `note` in `substitute.calx` tells debug mode ([DEBUG.md](DEBUG.md)). `engine/steps/stand_in_test.calx`
 sends every item of a 26.4.1 server to every client and back.
 
-Mobs and boats get their real names too, so that a warden shown as an iron golem is called "Warden".
+Mobs and boats get their real names too, so that a warden shown as an enderman is called "Warden".
 `engine/mappings/mobs.calx` says from which version on a client has each type, which is the oldest
 version it can go down to and come back from as itself. `mobnames.calx` has the exceptions by hand:
 the variants 1.11 made types of their own (a husk was a zombie with a flag, and 1.10 drew it), and

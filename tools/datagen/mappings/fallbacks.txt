@@ -601,7 +601,7 @@ fallback item @default -> stone
 # Entities. Closest in size first, for a player aims at what they see, then in how it moves and behaves.
 fallback entity_type piglin | piglin_brute | zombified_piglin -> zombified_piglin | zombie_pigman | PigZombie
 fallback entity_type zombie_pigman -> PigZombie
-fallback entity_type hoglin | zoglin -> polar_bear | spider | Spider -- as wide, and an enemy
+fallback entity_type hoglin | zoglin -> polar_bear -- as wide and as high
 fallback entity_type strider -> cow | Cow
 fallback entity_type fox -> wolf | Wolf
 fallback entity_type cat -> ocelot | Ozelot -- before 1.14 a tamed ocelot is the cat
@@ -803,6 +803,7 @@ fallback sound entity.sniffer.drop_seed -> entity.chicken.egg
 fallback sound entity.sniffer.digging | entity.sniffer.digging_stop -> block.rooted_dirt.hit
 fallback sound entity.sniffer.idle | entity.sniffer.scenting | entity.sniffer.sniffing -> entity.sniffer.ambient -- as the mob it is shown as
 fallback sound entity.sniffer.searching | entity.sniffer.happy -> entity.sniffer.ambient
+fallback sound entity.warden.step -> entity.iron_golem.step -- as heavy; an enderman's can't be heard
 fallback sound entity.copper_golem_weathered.hurt | entity.copper_golem_oxidized.hurt -> entity.iron_golem.hurt
 fallback sound entity.copper_golem_weathered.death | entity.copper_golem_oxidized.death -> entity.iron_golem.death
 fallback sound entity.copper_golem_weathered.step | entity.copper_golem_oxidized.step -> entity.iron_golem.step

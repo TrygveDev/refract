@@ -1,6 +1,6 @@
 # Newer mobs as themselves
 
-A game that lacks a mob gets another one in its place, its *stand-in*: a copper golem is a bat, a vex or an iron golem, depending on the version. With Refract's pack a player on 1.19.4 or
+A game that lacks a mob gets another one in its place, its *stand-in*: a copper golem is a villager's child or a small iron golem, depending on the version. With Refract's pack a player on 1.19.4 or
 newer sees the real mob instead: its shape, its picture, the way it turns and walks. This page says how, and how to add one.
 
 - [What is where](#what-is-where)
