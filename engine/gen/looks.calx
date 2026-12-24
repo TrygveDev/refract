@@ -6,8 +6,8 @@
 /// (`textures/looks.calx`).
 module gen.looks
 
-pub const RECIPE: [u8; 4533275] = embed("textures.bin")
-pub const LOOKS: [u8; 479063] = embed("looks.bin")
+pub const RECIPE: [u8; 4890599] = embed("textures.bin")
+pub const LOOKS: [u8; 529855] = embed("looks.bin")
 
 /// The mobs some packs show as themselves: where in its data one says which look it has and whether it is a baby, or 0, and what it is like if it does more
 /// than walk: 1 a skeleton, which aims, 2 a zombie, which stretches out its arms, 3 a cube, which is squeezed and has something inside. Behind that how far its legs
