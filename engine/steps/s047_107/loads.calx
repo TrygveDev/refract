@@ -1,0 +1,461 @@
+/// How long a weapon still loads after a blow, for 1.8, which knows nothing of it.
+///
+/// Since 1.9 a blow does less harm the sooner it follows the last one. The server holds players of 1.8 to that as well, and their game doesn't
+/// tell them. The newest game shows a small sword under the crosshair that fills up. Here it is a thin line there: four spaces of a subtitle, struck
+/// through, white as far as the weapon has loaded and dark gray for the rest. It is gone when it has.
+///
+/// A blow, a click into the air and another weapon in the hand start it, as in the newest game (`Player.attack`, `Minecraft.startAttack` and `Player.tick`, 26.4.1 jar).
+/// The client's moves are the clock. What it is sent now it sees as many ticks later as an answer takes, so the line is that much ahead.
+///
+/// A subtitle shows only with a title, so an empty one is started that stays for five seconds. With each blow only the line is sent, and the title again when its time runs out.
+/// The server's own titles go before: at the first word of one the client is put back to where the server has it, and there is no line until that title is gone.
+module steps.s047_107.loads
+
+/// Long ago.
+const NEVER: i32 = 1000000
+
+/// A bare hand loads for so many ticks. The line shows nothing that is as quick or quicker, so nothing on a server that has turned the loading off with a high attack speed.
+const HAND: f64 = 5.0
+
+/// For how many ticks the empty title stays: as long in all as an ordinary one, as the client keeps the times if the player leaves in the middle of a fight.
+const STAYS: i32 = 100
+
+/// What a title has when nobody says anything about it.
+const USUAL: (i32, i32, i32) = (10, 70, 20)
+
+/// How many parts the line has.
+const PARTS: i32 = 4
+
+/// The client is told one of these, each a `title` packet.
+pub enum Say {
+    /// An empty title, which begins its time.
+    Begin
+    Below(String)
+    Times(i32, i32, i32)
+    Clear
+}
+
+/// The weapon in the hand, the line, and the server's titles.
+pub struct Loads {
+    /// Whether the server's owner wants the line.
+    pub on: bool = false
+    /// Whether the player only watches (spectator mode).
+    pub watches: bool = false
+    // How many ticks the weapon loads for, what it does to the attack speed, and how long ago the player took another slot in the hand.
+    takes: f64 = 0.0
+    weapon: f64? = none
+    chose: i32 = NEVER
+    // How long ago the last blow was.
+    since: i32 = NEVER
+    // Since the last move: whether there was a blow, a swing, and a click on a block with what is in the hand. And whether the player digs.
+    struck: bool = false
+    swung: bool = false
+    placed: bool = false
+    digs: bool = false
+    // How many ticks an answer takes, and how long the client has owed one.
+    way: i32 = 0
+    owed: i32 = -1
+    // How many parts of the line are white, or 0 without a line. Whether the client has the line's times, for how long its title still stays, and whether that was started again in the middle of a fight.
+    white: i32 = 0
+    ours: bool = false
+    left: i32 = 0
+    again: bool = false
+    // The server's times and its subtitle, for how many ticks a title of its still stays, and how long until the client surely has none any more.
+    times: (i32, i32, i32) = USUAL
+    below: String = ""
+    lasts: i32 = 0
+    up: i32 = 0
+}
+
+/// The line with `white` of its parts white.
+fn line(white: i32) -> String {
+    if white == 0 { return String("") }
+    var text = String("§m")
+    for part in 0..PARTS {
+        if part == white { text.push_str("§8§m") }
+        text.push_str(" ")
+    }
+    return text
+}
+
+/// How long a title with these times is there.
+fn long(times: (i32, i32, i32)) -> i32 {
+    let within = |ticks: i32| ticks.max(0).min(NEVER)
+    return within(times.0) + within(times.1) + within(times.2)
+}
+
+// What the player does.
+impl Loads {
+    /// The player hit something.
+    pub fn hits(mut self) { self.struck = true }
+
+    /// The player's arm swung. It does so for a blow, for each tick of digging, and for a block they place.
+    pub fn swings(mut self) {
+        self.swung = true
+        if not self.digs and not self.placed { self.struck = true }
+    }
+
+    /// The player begins to dig, or stops.
+    pub fn dig(mut self) { self.digs = true }
+
+    /// The player clicked on a block with what is in their hand.
+    pub fn places(mut self) { self.placed = true }
+
+    /// The player took another slot in the hand.
+    pub fn chooses(mut self) { self.chose = 0 }
+
+    /// The player is in another world, or alive again.
+    pub fn elsewhere(mut self) {
+        self.since = NEVER
+        self.struck = false
+    }
+
+    /// The client has been asked for something it answers at once.
+    pub fn asks(mut self) { if self.owed < 0 { self.owed = 0 } }
+
+    /// It has answered.
+    pub fn hears(mut self) {
+        if self.owed >= 0 { self.way = self.owed }
+        self.owed = -1
+    }
+
+    /// The player strikes `speed` times a second, and the item in the hand has `weapon` to do with it. Haste changes only the first.
+    pub fn speed(mut self, speed: f64, weapon: f64) {
+        self.takes = if speed > 0.0 { 20.0 / speed } else { 0.0 }
+        if let before = self.weapon {
+            if self.chose < NEVER { self.since = self.chose } else if before != weapon { self.since = 0 }
+        }
+        self.weapon = some(weapon)
+        self.chose = NEVER
+    }
+}
+
+// What the client is told.
+impl Loads {
+    // How many parts should be white by the time the client hears of it.
+    fn wanted(self) -> i32 {
+        if not self.on or self.watches or self.takes <= HAND { return 0 }
+        let part = f64(self.since + 1 + self.way) / self.takes
+        return if part >= 1.0 { 0 } else { 1 + i32.saturate((part * f64(PARTS - 1)).floor()) }
+    }
+
+    /// The client has made its move of a tick.
+    pub fn ticked(mut self) -> List<Say> {
+        var says = List<Say>()
+        if not self.swung { self.digs = false }
+        self.swung = false
+        self.placed = false
+        if self.owed >= 0 { self.owed += 1 }
+        if self.chose < NEVER { self.chose += 1 }
+        if self.up > 0 {
+            self.up -= 1
+            // The subtitle goes with the title. One that is said after it waits for the next.
+            if self.lasts > 0 {
+                self.lasts -= 1
+                if self.lasts == 0 { self.below = "" }
+            }
+        }
+        if self.struck {
+            self.struck = false
+            self.again = false
+            self.since = 0
+        } else if self.since < NEVER { self.since += 1 } else if not self.ours { return says }
+        if self.ours { self.left -= 1 }
+        // A title of the server's is there.
+        if self.up > 0 { return says }
+        let white = self.wanted()
+        if white == 0 { self.since = NEVER }
+        if white == 0 and self.white == 0 {
+            // The fight is over, and the title gone by itself.
+            if self.ours and self.left < -self.way - 5 { self.back(mut says) }
+            return says
+        }
+        if white > 0 {
+            let fights = self.ours
+            if not fights {
+                says.push(Say.Times(0, STAYS, 0))
+                self.ours = true
+                self.left = 0
+            }
+            let rest = i32.saturate(self.takes) - self.since + 1
+            if self.left < rest.min(STAYS / 2) {
+                says.push(Say.Begin)
+                self.left = STAYS
+                self.again = fights
+            }
+        }
+        // The title took the place of the second step, so that a blow is never more than four packets.
+        if white == self.white or (white == 2 and self.white == 1 and self.again) { return says }
+        says.push(Say.Below(line(white)))
+        self.white = white
+        return says
+    }
+
+    // The client's times and subtitle as the server has them.
+    fn back(mut self, says: mut List<Say>) {
+        says.push(Say.Times(self.times.0, self.times.1, self.times.2))
+        if self.below != "" or self.white > 0 { says.push(Say.Below(self.below.copy())) }
+        self.ours = false
+        self.white = 0
+        self.left = 0
+    }
+
+    /// The server is about to say something about a title: what the client has to hear before that.
+    pub fn yields(mut self) -> List<Say> {
+        var says = List<Say>()
+        if self.ours {
+            // It takes that for times of 0 as well, and keeps the subtitle.
+            says.push(Say.Clear)
+            self.back(mut says)
+        }
+        return says
+    }
+
+    // A title of the server's is there from now on, for as long as its times say, and a while more until the client has it.
+    fn shows(mut self) {
+        self.lasts = long(self.times)
+        self.up = if self.lasts > 0 { self.lasts + self.way + 1 } else { 0 }
+    }
+
+    /// The server said one of these, and the client heard it. What 1.8 makes of it (`GuiIngame.displayTitle`, 1.8.9 jar).
+    pub fn title(mut self) { self.shows() }
+
+    pub fn subtitle(mut self, text: own String) { self.below = text }
+
+    pub fn timed(mut self, comes: i32, stays: i32, goes: i32) {
+        let over = |said: i32, before: i32| if said < 0 { before } else { said }
+        self.times = (over(comes, self.times.0), over(stays, self.times.1), over(goes, self.times.2))
+        if self.lasts > 0 { self.shows() }
+    }
+
+    pub fn cleared(mut self) {
+        self.times = (0, 0, 0)
+        self.lasts = 0
+        self.up = 0
+    }
+
+    pub fn reset(mut self) {
+        self.shows()
+        self.times = USUAL
+    }
+}
+
+// What stands in 1.8.9 of a title: its times, for how many ticks it is still there, and the subtitle (`GuiIngame`).
+struct Screen {
+    times: (i32, i32, i32) = USUAL
+    left: i32 = 0
+    title: String = ""
+    below: String = ""
+}
+
+impl Screen {
+    fn hears(mut self, say: Say, title: str) {
+        match say {
+            Say.Begin => {
+                self.title = String(title)
+                self.left = long(self.times)
+            },
+            Say.Below(text) => self.below = text.copy(),
+            Say.Times(comes, stays, goes) => {
+                self.times = (comes, stays, goes)
+                if self.left > 0 { self.left = long(self.times) }
+            },
+            Say.Clear => {
+                self.times = (0, 0, 0)
+                self.left = 0
+            },
+        }
+    }
+
+    fn ticks(mut self) {
+        if self.left == 0 { return }
+        self.left -= 1
+        if self.left == 0 {
+            self.title = ""
+            self.below = ""
+        }
+    }
+
+    // How many white parts of the line are seen, or -1 for none of it.
+    fn white(self) -> i32 {
+        if self.left == 0 { return -1 }
+        for white in 1..PARTS { if self.below == line(white) { return white } }
+        return -1
+    }
+}
+
+const SWORD: f64 = 1.6
+
+fn armed(speed: f64) -> Loads {
+    var it = Loads { on: true }
+    it.speed(speed, speed - 4.0)
+    return it
+}
+
+// A client whose moves are answered `way` ticks later.
+struct Player {
+    it: Loads
+    screen: Screen = Screen {}
+    coming: List<List<Say>>
+    packets: i32 = 0
+}
+
+fn plays(speed: f64, way: i32) -> Player {
+    var p = Player { it: armed(speed), coming: List<List<Say>>() }
+    p.it.way = way
+    for _ in 0..way { p.coming.push(List<Say>()) }
+    return p
+}
+
+impl Player {
+    // One tick, with what the server says in it.
+    fn ticks(mut self, told: List<Say>) {
+        self.screen.ticks()
+        for say in self.coming.remove(0usize) { self.screen.hears(say, "") }
+        var says = List<Say>()
+        for say in told {
+            for one in self.it.yields() { says.push(one.copy()) }
+            says.push(say.copy())
+            match say {
+                Say.Begin => self.it.title(),
+                Say.Below(text) => self.it.subtitle(text.copy()),
+                Say.Times(comes, stays, goes) => self.it.timed(comes, stays, goes),
+                Say.Clear => self.it.cleared(),
+            }
+        }
+        for one in self.it.ticked() { says.push(one.copy()) }
+        self.packets += i32.wrap(says.len() - told.len())
+        self.coming.push(says)
+    }
+}
+
+@test
+fn the_line_is_where_the_newest_game_has_its_sword_and_a_blow_costs_four_packets() {
+    let quiet = List<Say>()
+    for way in [1, 2, 4, 8] {
+        for every in [1, 5, 10, 12, 13, 14, 20, 60] {
+            var p = plays(SWORD, way)
+            var (before, most) = (0, 0)
+            // A sword of 1.6 a second, for ten minutes.
+            for tick in 0..12000 {
+                if tick % every == 0 {
+                    if tick > 200 { most = most.max(p.packets - before) }
+                    before = p.packets
+                    p.it.swings()
+                }
+                p.ticks(quiet)
+                if tick <= way + 1 { continue }
+                // The last click of which the client could have heard, and what the newest game shows then.
+                let click = (tick - way) / every * every
+                let part = f64(tick - click + 1) * SWORD / 20.0
+                let white = if part >= 1.0 { -1 } else { 1 + i32.saturate((part * 3.0).floor()) }
+                let seen = p.screen.white()
+                assert(seen == white or (white == 2 and seen == 1), "{way} {every} {tick}: {seen} instead of {white}")
+            }
+            let blows = (12000 + every - 1) / every
+            // Who strikes only every third second gets the server's times back in between.
+            let each = if every == 60 { 6 } else { 4 }
+            assert(most <= each and p.packets <= blows * each + 2, "{way} {every}: {most} in one blow, {p.packets} for {blows}")
+        }
+    }
+}
+
+@test
+fn a_hand_and_a_server_without_loading_show_nothing() {
+    for speed in [4.0, 16.0, 1024.0] {
+        var p = plays(speed, 2)
+        for tick in 0..2000 {
+            if tick % 7 == 0 { p.it.hits() }
+            p.ticks(List<Say>())
+        }
+        assert(p.packets == 0)
+    }
+    // Nor for who only watches, or where the owner doesn't want it.
+    var p = plays(SWORD, 2)
+    p.it.watches = true
+    p.it.hits()
+    p.ticks(List<Say>())
+    p.it.watches = false
+    p.it.on = false
+    p.it.hits()
+    p.ticks(List<Say>())
+    assert(p.packets == 0)
+}
+
+@test
+fn digging_and_building_are_no_blows() {
+    var it = armed(SWORD)
+    // The first swing of a dig comes before the word of it, and one comes with every tick.
+    for tick in 0..60 {
+        if tick == 0 or tick == 30 { it.dig() }
+        it.swings()
+        assert(it.ticked().is_empty())
+    }
+    assert(it.ticked().is_empty())
+    it.places()
+    it.swings()
+    assert(it.ticked().is_empty())
+    // Grass goes at one click, without a word of the end.
+    it.dig()
+    it.swings()
+    assert(it.ticked().is_empty() and it.ticked().is_empty())
+    it.swings()
+    assert(it.ticked().len() == 3usize)
+}
+
+@test
+fn another_weapon_loads_from_nothing_and_haste_does_not() {
+    var it = armed(SWORD)
+    // The same number again, as from a beacon.
+    it.speed(1.92, SWORD - 4.0)
+    assert(it.ticked().is_empty())
+    it.speed(1.0, -3.0)
+    assert(it.ticked().len() == 3usize)
+    for _ in 0..40 { _ = it.ticked() }
+    // An axe like it, from another slot.
+    it.chooses()
+    assert(it.ticked().is_empty())
+    it.speed(1.0, -3.0)
+    assert(it.ticked().len() == 1usize)
+}
+
+// One player fights and gets the server's titles, another gets only these.
+@test
+fn the_servers_titles_come_as_without_the_line() {
+    var seed: u64 = 20261224
+    var titles = 0
+    for round in 0..60 {
+        let way = 1 + round % 6
+        let (fights, only) = (plays(SWORD, way), plays(SWORD, way))
+        var (a, b) = (fights, only)
+        for tick in 0..1500 {
+            var told = List<Say>()
+            for _ in 0..2 {
+                seed = seed.wrapping_mul(6364136223846793005).wrapping_add(1442695040888963407)
+                let n = i32.wrap(i64.wrap(seed >> 33)) % 1200
+                if n < 4 { told.push(Say.Below("under {n}")) } else if n < 8 { told.push(Say.Begin) } else if n < 10 { told.push(Say.Times(n, 20 + n, 5)) } else if n == 10 {
+                    // As `s754_755.split` clears one.
+                    told.push(Say.Below(""))
+                    told.push(Say.Clear)
+                    told.push(Say.Times(10, 70, 20))
+                }
+            }
+            for say in told { if say == Say.Begin { titles += 1 } }
+            if tick % 9 == 0 { a.it.swings() }
+            a.ticks(told)
+            b.ticks(told)
+            // Whenever there is a title of the server's, all of it is the same.
+            if b.screen.left > 0 {
+                assert(a.screen.left == b.screen.left and a.screen.times.0 == b.screen.times.0 and a.screen.times.1 == b.screen.times.1 and a.screen.times.2 == b.screen.times.2, "{round} {tick}: {a.screen.left} instead of {b.screen.left}")
+                assert(a.screen.below == b.screen.below, "{round} {tick}: {a.screen.below} instead of {b.screen.below}")
+            }
+        }
+        // And once the fight is over, all the rest is too.
+        for _ in 0..400 {
+            a.ticks(List<Say>())
+            b.ticks(List<Say>())
+        }
+        assert(a.screen.left == 0 and a.screen.below == b.screen.below and a.screen.times.0 == b.screen.times.0 and a.screen.times.1 == b.screen.times.1 and a.screen.times.2 == b.screen.times.2, "{round}")
+    }
+    assert(titles > 200, "{titles}")
+}

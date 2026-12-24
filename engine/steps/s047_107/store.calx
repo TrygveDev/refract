@@ -5,6 +5,7 @@ module steps.s047_107.store
 import mappings.lookup.{IdMap, Registry, load}
 import steps.s047_107.hats.{Hats}
 import steps.s047_107.in_use.{InUse}
+import steps.s047_107.loads.{Loads}
 import steps.s047_107.off_hand.{Pockets}
 import steps.s047_107.teleports.{Teleports}
 import steps.s047_107.thin.{ThinBlocks}
@@ -97,6 +98,8 @@ pub struct Store {
     pub mouth: Mouth = Mouth {}
     /// What it uses that its game does hold.
     pub in_use: InUse
+    /// How long the weapon still loads after a blow.
+    pub loads: Loads = Loads {}
     pub bosses: LinkedMap<String, Boss>
     /// The boss bar that is shown, the one that changed last.
     pub boss: String

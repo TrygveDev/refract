@@ -1,0 +1,153 @@
+/// The packets behind the line that shows how long a weapon still loads (`loads`).
+module steps.s047_107.loading
+
+import session.{Seen}
+import state.{Bound, Dir, State}
+import std.json.{Json}
+import step.{Ctx, Handler, Quick, Table}
+import steps.s047_107.loads.{Say}
+import steps.s047_107.store.{Store}
+import wire.{MAX_STRING, Reader, Uuid, Writer}
+
+/// The attribute with how often a second a player can strike, which 1.8 doesn't have, and what an item has to do with it (`types.modifier`).
+const SPEED: str = "generic.attackSpeed"
+const OF_THE_ITEM: Uuid = Uuid { most: -422425648963762075, least: -5756800103171642205 }
+
+/// What 1.8's `title` begins with.
+const TITLE: i32 = 0
+const SUBTITLE: i32 = 1
+const TIMES: i32 = 2
+const CLEAR: i32 = 3
+const RESET: i32 = 4
+
+/// The client has made its move of a tick.
+pub fn loads(ctx: mut Ctx<Store>) {
+    let says = ctx.store.loads.ticked()
+    tells(mut ctx, says)
+}
+
+fn tells(ctx: mut Ctx<Store>, says: List<Say>) {
+    for one in says {
+        var w = Writer.new()
+        match one {
+            Say.Begin => {
+                w.varint(TITLE)
+                written(mut w, "")
+            },
+            Say.Below(text) => {
+                w.varint(SUBTITLE)
+                written(mut w, text)
+            },
+            Say.Times(comes, stays, goes) => {
+                w.varint(TIMES)
+                for ticks in [comes, stays, goes] { w.i32(ticks) }
+            },
+            Say.Clear => w.varint(CLEAR),
+        }
+        ctx.to_client("title", w)
+    }
+}
+
+fn written(w: mut Writer, text: String) { w.string("\{\"text\":{Json.Str(text.copy())}\}", MAX_STRING) }
+
+/// `title` of the server's.
+struct Titles {}
+impl Handler<Store> for Titles {
+    fn run(ctx: mut Ctx<Store>) ! Error {
+        let action = try ctx.r.varint()
+        let says = ctx.store.loads.yields()
+        tells(mut ctx, says)
+        ctx.pass()
+        match action {
+            TITLE => ctx.store.loads.title(),
+            SUBTITLE => ctx.store.loads.subtitle(try ctx.r.string(MAX_STRING)),
+            TIMES => ctx.store.loads.timed(try ctx.r.i32(), try ctx.r.i32(), try ctx.r.i32()),
+            CLEAR => ctx.store.loads.cleared(),
+            RESET => ctx.store.loads.reset(),
+            _ => fail "unknown title action {action}",
+        }
+    }
+}
+
+/// `update_attributes` of the client's player: the attack speed ends here.
+struct Own {}
+impl Quick<Store> for Own {
+    fn see(store: mut Store, r: mut Reader, w: mut Writer) -> Seen ! Error { return if (try r.varint()) == store.player { Seen.Full } else { Seen.Same } }
+}
+
+struct Attributes {}
+impl Handler<Store> for Attributes {
+    fn run(ctx: mut Ctx<Store>) ! Error {
+        var body = Writer.new()
+        let id = try ctx.r.varint()
+        var left = 0
+        for _ in 0..(try ctx.r.i32()) {
+            let start = ctx.r.mark()
+            let name = try ctx.r.string(MAX_STRING)
+            let base = try ctx.r.f64()
+            let ways = try ctx.r.count(MOST)
+            if name == SPEED {
+                try speeds(mut ctx, base, ways)
+                continue
+            }
+            try ctx.r.skip(ways * MODIFIER)
+            let end = ctx.r.mark()
+            ctx.r.seek(start)
+            try ctx.r.copy_to(mut body, end - start)
+            left += 1
+        }
+        if left == 0 { return }
+        var w = Writer.new()
+        w.varint(id)
+        w.i32(left)
+        w.raw(body.into_bytes())
+        ctx.to_client("update_attributes", w)
+    }
+}
+
+/// How many modifiers an attribute may have, and how long one is: its UUID, how much, and how.
+const MOST: usize = 4096
+const MODIFIER: usize = 25
+
+// Reads what changes the attack speed, and reckons with it (`AttributeInstance.calculateValue`, 26.4.1 jar).
+fn speeds(ctx: mut Ctx<Store>, base: f64, ways: usize) ! Error {
+    var (added, scaled, times, item) = (base, 0.0, 1.0, 0.0)
+    for _ in 0usize..ways {
+        let which = try ctx.r.uuid()
+        let much = try ctx.r.f64()
+        match try ctx.r.u8() {
+            0 => added += much,
+            1 => scaled += much,
+            _ => times *= 1.0 + much,
+        }
+        if which == OF_THE_ITEM { item += much }
+    }
+    ctx.store.loads.speed(added * (1.0 + scaled) * times, item)
+}
+
+/// `keep_alive`, which the client gives back at once: how long an answer takes.
+struct Asks {}
+impl Handler<Store> for Asks {
+    fn run(ctx: mut Ctx<Store>) ! Error {
+        ctx.store.loads.asks()
+        ctx.pass()
+    }
+}
+
+struct Hears {}
+impl Handler<Store> for Hears {
+    fn run(ctx: mut Ctx<Store>) ! Error {
+        ctx.store.loads.hears()
+        ctx.pass()
+    }
+}
+
+/// Declares what this needs to see.
+pub fn register(t: mut Table<Store>) {
+    let (down, play, cb) = (Dir.Down, State.Play, Bound.Clientbound)
+    t.custom<Titles>(down, play, cb, "title")
+    t.custom<Attributes>(down, play, cb, "entity_update_attributes")
+    t.quick<Own>(down, play, cb, "entity_update_attributes")
+    t.custom<Asks>(down, play, cb, "keep_alive")
+    t.custom<Hears>(down, play, Bound.Serverbound, "keep_alive")
+}
