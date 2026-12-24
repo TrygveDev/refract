@@ -2,6 +2,7 @@
   "max_fps": 60,
   "view": 10,
   "commands": [
+    "difficulty normal",
     "gamerule spawn_mobs false",
     "gamerule advance_time false",
     "gamerule advance_weather false",
