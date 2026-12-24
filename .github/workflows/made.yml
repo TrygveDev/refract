@@ -7,7 +7,8 @@
 # The games come from Mojang into a folder that is gone with the machine: nothing of them may go in a cache or an artifact. The artifact
 # holds only files the repository has anyway.
 name: made
-run-name: ${{ github.event.head_commit.message }}
+# made/<the branch it is for>/<the commit>
+run-name: ${{ github.ref_name }}
 
 on:
   push:

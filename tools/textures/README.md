@@ -11,6 +11,7 @@ starts.
 
 ```sh
 node tools/textures/build.js            # after any change here or in the mappings, and for a new Minecraft version
+node tests/harness/bin/made.js --github # the same on GitHub, without the 7 GB it takes here (docs/dev/TESTING.md, "On GitHub")
 node tools/textures/build.js --check    # fails if something they are made from changed since, and says what. Needs no client
 node tools/textures/build.js --fresh    # works through every version again, as `ci` does
 node tools/textures/build.js --only 1.16.5,1.21.1   # while working: just these packs. Never commit what it leaves

@@ -54,7 +54,7 @@ export function putInPlace (root, bundle, asked) {
 export async function makeOnGithub (root, makers, parents) {
   const git = gitIn(root)
   const asked = asking(root, makers, parents)
-  const branch = `made/${asked.slice(0, 12)}`
+  const branch = `made/${git('rev-parse', '--abbrev-ref', 'HEAD')}/${asked.slice(0, 8)}`
   const runs = async () => (await api(`actions/runs?head_sha=${asked}&event=push&per_page=20`)).workflow_runs
   // One that is under way, or whose files are still there.
   const has = async run => run.status !== 'completed' || (run.conclusion === 'success' && (await api(`actions/runs/${run.id}/artifacts`)).artifacts.some(a => !a.expired))
