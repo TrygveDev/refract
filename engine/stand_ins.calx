@@ -55,16 +55,20 @@ const HEALTHS: [(str, f64, i32); 9] = [
     ("zombie_nautilus", 15.0, 774),
 ]
 
-/// Enemies that 1.8 shows as something that leaves a player alone, and the two it shows as an enemy though they are none. From 1.9 on a mob's
+/// What 1.8 shows as something that leaves a player alone and doesn't, and what it shows as an enemy though it is none. From 1.9 on a mob's
 /// flags are also what hides it behind its look from the pack (`likeness.calx`), and this knows nothing of that.
-const MISTAKEN: [str; 10] = [
+const MISTAKEN: [str; 14] = [
     "axolotl", // a silverfish
+    "goat", // a sheep, and it rams who comes near
     "happy_ghast", // a ghast
     "hoglin", // a cow
     "phantom", // a bat
     "piglin", // a zombie pigman
     "piglin_brute", // a zombie pigman
+    "polar_bear", // a cow, and it attacks who comes near its cub
     "ravager", // an iron golem
+    "sulfur_cube", // a slime
+    "tadpole", // a silverfish
     "vex", // a bat
     "warden", // an iron golem
     "zoglin", // a cow

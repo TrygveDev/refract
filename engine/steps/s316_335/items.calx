@@ -123,8 +123,11 @@ fn mob(tag: mut Tag, hi: i32, up: bool) {
         let profession = (tag.remove(String("Profession")) ?? Tag.End).as_int() ?? 0i64
         let variant = if profession >= 0i64 and profession <= 4i64 { i32.wrap(profession) + 1 } else { 1 }
         _ = tag.insert(String("ZombieType"), Tag.Int(if name == "husk" { 6 } else { variant }))
-    } else if name == "evocation_illager" or name == "vindication_illager" {
+    } else if name == "evocation_illager" {
         rename(mut tag, "Witch")
+    } else if name == "vindication_illager" {
+        rename(mut tag, "Zombie")
+        _ = tag.insert(String("ZombieType"), Tag.Int(4))
     } else if name == "vex" { rename(mut tag, "Bat") }
     else {
         for (i, horse) in ["donkey", "mule", "zombie_horse", "skeleton_horse", "llama"].enumerate() {

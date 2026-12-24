@@ -67,6 +67,13 @@ fn byte_field(w: mut Writer, key: u8, value: u8) {
     w.u8(value)
 }
 
+// Up to 1.10.2 a zombie says at 13 which kind it is, and one from a village which trade it had, from 1 on. This is a smith, whose apron is nearly black.
+const KIND: u8 = 13
+const SMITH: i32 = 4
+/// A vindicator is one of those there: it holds its axe, as no witch does, and comes near. A pillager, which is a vindicator from 1.13 down, holds its bow.
+const VINDICATOR: i32 = 36
+const ARMS_UP: u8 = 15
+
 fn horse(kind: i32) -> i32 {
     return match kind {
         31 | 103 => 1,
@@ -97,7 +104,8 @@ fn bits(hi: i32, kind: i32, key: u8, value: u8) -> u8 {
 fn start(kind: i32, w: mut Writer) {
     match kind {
         5 | 6 => integer(mut w, 12, kind - 4),
-        23 => integer(mut w, 13, 6),
+        23 => integer(mut w, KIND, 6),
+        VINDICATOR => integer(mut w, KIND, SMITH),
         28 | 29 | 31 | 32 | 103 => integer(mut w, 14, horse(kind)),
         _ => {},
     }
@@ -193,6 +201,14 @@ fn metadata(s: Store, e: mut Entity, spawn: bool, r: mut Reader, w: mut Writer) 
             if (kind == 4 or kind == 68) and key == 12 and ty == 6 {
                 e.flags = if try r.bool() { 2u8 } else { 0u8 }
                 guardian = true
+                continue
+            }
+            // An illager that is after somebody lifts its arms, and so does a zombie.
+            if kind == VINDICATOR and key == 12 and ty == 0 {
+                let after = (try r.u8()) & 1 != 0
+                w.u8(ARMS_UP)
+                w.u8(6)
+                w.bool(after)
                 continue
             }
             if kind == 27 and key == 16 and ty == 1 {
@@ -323,6 +339,7 @@ fn each_version_filters_and_reindexes_its_own_fields() ! Error {
         (315, 210, 5, "0c0601ff", "0c01010d0601ff"),
         (315, 210, 4, "0c0601ff", "0c0006ff"),
         (315, 210, 27, "0d01000e06010f0600100103ff", "0f06010e06000d0104ff"),
+        (315, 210, 36, "0c0001ff", "0d01040f0601ff"),
         (315, 210, 31, "0f06010d0002ff", "0e01010d000aff"),
         (315, 210, 31, "0d000aff", "0e01010d0012ff"),
         (315, 210, 100, "0d0026ff", "0d0046ff"),

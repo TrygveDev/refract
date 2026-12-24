@@ -135,7 +135,7 @@ fn a_name_tag_wins_and_ours_only_comes_back_when_it_is_taken_away() {
 @test
 fn what_1_8_takes_for_something_else_always_shows_its_name() {
     // A hoglin is a cow there, and in 1.9 too. A husk is a zombie, an enemy as it is.
-    for (client, mob, name, always) in [(47, "hoglin", "Hoglin", true), (47, "happy_ghast", "Happy Ghast", true), (47, "husk", "Husk", false), (107, "hoglin", "Hoglin", false)] {
+    for (client, mob, name, always) in [(47, "hoglin", "Hoglin", true), (47, "happy_ghast", "Happy Ghast", true), (47, "polar_bear", "Polar Bear", true), (47, "husk", "Husk", false), (107, "hoglin", "Hoglin", false)] {
         var t = translator(client)
         let sent = down(mut t, client, "spawn_entity", spawn(kind_of(mob)))
         assert(sent[sent.len() - 1usize].1.contains(name), "{client} {mob}")
