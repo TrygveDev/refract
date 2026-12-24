@@ -1072,6 +1072,16 @@ impl Output {
         try put_packet(mut out, packet.id, self.bytes, packet.start, packet.end)
     }
 
+    // The first packet, which may be a chest of books: 700 KB that need no other place.
+    fn take(mut self, bound: Bound, id: i32, body: own List<u8>) {
+        self.push(bound, id, [])
+        self.bytes = body
+        match bound {
+            Bound.Clientbound => self.to_client[self.to_client.len() - 1usize].end = self.bytes.len(),
+            Bound.Serverbound => self.to_server[self.to_server.len() - 1usize].end = self.bytes.len(),
+        }
+    }
+
     fn push(mut self, bound: Bound, id: i32, body: List<u8>) {
         let start = self.bytes.len()
         self.bytes.extend(body)
@@ -2107,7 +2117,7 @@ impl Translator {
             if not (try self.loses(entry, p, one, mut trips)) { continue }
             let before = one.start - r.mark()
             try r.copy_to(mut w, before)
-            (try noted(one.stack.shown(boxes), one.key)).write(mut w, false)
+            try one.stack.write_noted(boxes, one.key, mut w)
             r.seek(one.end)
         }
         r.copy_rest_to(mut w)
@@ -2652,8 +2662,12 @@ impl Translator {
             }
             if hop.trigger != Trigger.None { self.apply(node, way, hop.trigger) }
             if node == exit {
-                out.push(way, id, packet)
-                self.recycle(packet)
+                if out.bytes.is_empty() and packet.len() >= LARGE {
+                    out.take(way, id, packet)
+                } else {
+                    out.push(way, id, packet)
+                    self.recycle(packet)
+                }
                 return
             }
             // With a single step left there is nothing to spare.
