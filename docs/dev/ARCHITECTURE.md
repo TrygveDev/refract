@@ -412,7 +412,7 @@ cloud of the same particles behind such a number.
 A handler that fails drops its packet and reports it. Nothing a client or a server sends makes
 the engine panic or loop: handlers that keep answering each other are cut off, and a packet from
 the client that holds more than `pipeline.CLIENT_WORK` is dropped like one that fails. The host
-decides whether to disconnect. The plugin logs the first error per connection.
+decides whether to disconnect. The plugin logs [each kind of lost packet once](DEBUG.md#what-is-logged) in a server run.
 
 ### Registry mappings
 
