@@ -165,7 +165,8 @@ node tests/harness/bin/wait.js --now 385 391    # how they stand, and why one is
 ```
 
 ends at the first red job (of each, when there are several) and prints the end of the step that failed, without what passed, or one line when all is well. Its exit status is 1 or 0. It says at once when there is nothing to wait for: the branch isn't pushed, or it conflicts with `main`, and then
-GitHub runs no checks and doesn't say so. A green pull request that conflicts by the end stays open whatever it was told, so that is an error too, and one that isn't told to merge is named. Run it in the background and do something else. `--all` goes on to the end. Asking again for what hasn't changed doesn't count against GitHub's hourly limit, which all threads share, so use this and no loop of your own.
+GitHub runs no checks and doesn't say so. For some seconds after a push GitHub still names the commit before, whose checks may be green. So the branch itself is asked which commit it is at, and the answer is always about
+that one. If another one is pushed while you wait, that is an error too: ask again. A green pull request that conflicts by the end stays open whatever it was told, so that is an error too, and one that isn't told to merge is named. Run it in the background and do something else. `--all` goes on to the end. Asking again for what hasn't changed doesn't count against GitHub's hourly limit, which all threads share, so use this and no loop of your own.
 
 ## Merging main
 
