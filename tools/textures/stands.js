@@ -1,6 +1,6 @@
-// What stands on what in the packs, so that the plugin can say what a server's own pack hides of Refract's (engine/textures/theirs.calx)
+// What stands on what in the packs, so that the plugin can say what a server's own pack hides of Refract's (engine/textures/search.calx)
 // without opening a file: which files of a pack each model, item and block's states lead to, and which file each newer item, coat and
-// run of states has its look from. tools/textures/stands.calx finds the same out from the files themselves, and compares.
+// run of states has its look from.
 import { inflateRawSync } from 'node:zlib'
 import { COAT_NUMBERS } from './coats.js'
 import { items, stateOf } from './data.js'

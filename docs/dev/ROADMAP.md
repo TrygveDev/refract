@@ -18,14 +18,6 @@ One section per area. Each entry says what a player notices, on which versions, 
 Take an entry out in the pull request that fixes it, and add what you find. What a player notices in ordinary play also has a line in
 `docs/what-differs.json`, from which the [table of all versions](../COMPATIBILITY.md) is made ([how](TESTING.md#the-numbers-on-that-page)).
 
-### First after 0.3.0
-
-- **Some steps of making a pack are too long for a slow server.** Calcite cuts off a call that takes more than 10 ms of the processor. Refract takes it again, and after three of them all the jobs that make packs wait until the first is more than a minute back
-  ([how it works](LEGACY_TEXTURES.md#how-it-works)), so it isn't switched off, but the packs come some minutes later. A look into a server's own pack gives up after five tries in a row and starts over for the next player a minute later, so where one step is always too long
-  those players never get the two packs together. *Measured* on 1.14.4 with a pack of 10,000 files: five of five tries lost on one of GitHub's machines, 10.1 to 10.7 ms (run 51355566125), one of eight such starts. *Measured* in the round before that was so: three lost calls in ten seconds on 1.9.4 while the sounds were
-  made, 10.1 to 10.8 ms (run 51341526375), and two on 1.14.4 while a server's own pack was joined, 11.4 and 11.7 ms (run 51342034293). What helps is smaller steps.
-  Start: the branch `textures/steps-within-budget`, whose `tools/textures/steps.calx` counts what each step costs on every version.
-
 ### Textures
 
 - **1.8 shows 105 of the 948 newer blocks as themselves**: 60 on states to spare, and 45 such as banners and heads by the data beside them. None of those states is left that anything newer could use ([why](LEGACY_TEXTURES.md#18-to-1122)), and it can't pick a
