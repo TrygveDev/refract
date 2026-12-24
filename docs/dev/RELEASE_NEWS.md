@@ -7,6 +7,8 @@ claim from the release notes or [COMPATIBILITY.md](../COMPATIBILITY.md).
 
 What isn't clear from the titles of the pull requests. Take a line away once it has been said.
 
+- Titles keep showing on 1.8 to 1.16.5 after a server has cleared one. Those games then showed none any more until the server sent times again, and the old subtitle came back below the
+  next title.
 - With the pack, players on 1.9 to 1.19.3 now see copper golems, bogged, armadillos, creakings, breezes, sulfur cubes, nautiluses and the cows, pigs and chickens of cold and warm places as they really
   look, as players from 1.19.4 on do. Up to 16 at a time; `newer_mobs` changes it (#624).
 - On 1.16.5 and older, amethyst, lanterns up to 1.13.2, lightning rods and other small blocks no longer break at one click. The player holds the button for as long as on 26.4.1, and sees the
@@ -14,8 +16,9 @@ What isn't clear from the titles of the pull requests. Take a line away once it 
 - From 1.9 to 1.12.2 with the pack, a click on kelp, seagrass or a sea pickle picks it. It went through them to the ground behind (#668).
 - A rocket carries who glides on 1.9 to 1.11 too. It did nothing for them, as only 1.11.1 and newer work that out by themselves (#693).
 - An elevator of bubbles carries the player on 1.8 to 1.12.2, up over soul sand and down over magma, as fast and as high as on 26.4.1. For those games it was still water (#698).
-- Slow Falling works on 1.9 to 1.12.2: the player floats down as slowly and as far as on 26.4.1. Those games have no such effect, and it did nothing for them (#706).
+- Slow Falling works on 1.8 to 1.12.2, and Levitation on 1.8: the player floats down as slowly and as far as on 26.4.1, and a shulker lifts them. Those games lack the effects, and they did nothing for them (#706, #712).
 - A chest full of written books takes a third of the time or less on every older version. On a slow server it could take so long that Calcite ended the player's connection (#640).
+- A loom makes the pattern that was clicked on 1.14 to 1.18.2. It made the next one in the list (#718).
 - A chest and an inventory full of enchanted gear take less than half the time on every older version (#644).
 - The statistics screen of somebody who has played for a long time takes a seventh of the time on 1.8.9, and many blocks that change at once less than half (#646).
 - A chest and an inventory full of full shulker boxes take about a third less time on every older version, and on 1.10.2 and older a chest of anything does too (#654).
@@ -39,6 +42,8 @@ What isn't clear from the titles of the pull requests. Take a line away once it 
 - Newer potions say what they are. Up to 1.20.4 wind charging, weaving, oozing and infestation were an "Uncraftable Potion" with "No Effects" in a pink bottle, on 1.8 a bottle of water. Now they have
   their name, their color, what they do and for how long. So do the turtle master and slow falling up to 1.12.2, freezing up to 26.3, and an ominous bottle says its omen. A potion that a plugin puts
   together itself has the color of what is in it, where it was pink up to 1.20.4 (#703).
+- Menus of plugins are clean up to 1.21.4. A sword that is a button said how much damage it does although the plugin hides that, a disc what is on it, and up to 1.20.4 a pane that only
+  fills a place said "Gray Stained Glass Pane" (#709).
 - More blocks are said to act as on 26.4.1 than before, by 0.1 to 0.8 points, and by 2 to 3.3 on 1.9 to 1.12.2 (1.12.2: 952, now 995). That is only **counted more exactly**, and nothing new in play:
   less than a pixel is no other shape, and a click on what a game shows nothing for is no click (#627). What is new in play is 0.6 to 0.7 points from 1.9 to 1.16.5, the blocks that no longer break
   at one click.

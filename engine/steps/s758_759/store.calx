@@ -6,6 +6,7 @@ import mappings.lookup.{Registry, load}
 import std.json.{Json}
 import std.nbt.{Tag}
 import steps.s758_759.digs.{Digs}
+import steps.s758_759.loom.{Loom}
 import types.ids.{Ids}
 
 /// 1.19 entity types this step treats on their own: the painting (spawned another way in
@@ -174,6 +175,7 @@ pub struct Store {
     pub next: i32
     /// The window ID of the open enchanting table, or -1.
     pub enchanting: i32
+    pub loom: Loom
     /// The player's entity ID, and their effects without an end: 1.18.2's ID to amplifier and flags.
     pub player: i32
     pub endless: Map<i32, (u8, u8)>
@@ -233,7 +235,7 @@ pub fn new_store() -> Store {
     down.maps.value.enchantments = maps.table(759, 758, Registry.Enchantment)
     var up = Ids.between(758, 759)!
     up.maps.value.effects = maps.table(758, 759, Registry.Effect)
-    return Store { down: down, up: up, dimensions: Map<String, Tag>(), sections: -1, chat: Map<i32, ChatKind>(), kinds: Map<i32, Kind>(), chests: Map<i32, Chest>(), next: FIRST_ID, enchanting: -1, player: -1, endless: Map<i32, (u8, u8)>(), beats: 0, sequence: 0, digs: Digs.new(), clock: 0i64 }
+    return Store { down: down, up: up, dimensions: Map<String, Tag>(), sections: -1, chat: Map<i32, ChatKind>(), kinds: Map<i32, Kind>(), chests: Map<i32, Chest>(), next: FIRST_ID, enchanting: -1, loom: Loom {}, player: -1, endless: Map<i32, (u8, u8)>(), beats: 0, sequence: 0, digs: Digs.new(), clock: 0i64 }
 }
 
 @test

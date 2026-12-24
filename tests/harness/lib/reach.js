@@ -22,7 +22,7 @@ const VERSIONS = 'tests/harness/lib/versions.js'
 const LISTS_THEM = 'engine/steps/all.calx'
 
 /** The programs of `ci`'s job "Every packet on every version" that send packets through xlate. */
-export const SWEEPS = ['block-states', 'items', 'texts', 'tags', 'statistics', 'commands', 'entities', 'sounds', 'slowest']
+export const SWEEPS = ['block-states', 'items', 'texts', 'tags', 'statistics', 'commands', 'entities', 'sounds', 'slowest', 'small-packets']
 const sweepFile = (name) => `tests/harness/bin/${name}.js`
 
 // Plugins that a scene asks for beside Refract. real-client.yml and reads.yml build them, and `ci` never does.

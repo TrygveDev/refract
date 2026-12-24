@@ -52,7 +52,7 @@ const NEAREST = 3
 /** A program with more sources than this holds the whole engine: they have some 340, and the next largest 88. */
 const WHOLE = 200
 const SAFE_ONLY = ['engine/refract.calx', 'plugin/refract_plugin.calx']
-const PAGES = ['entities', 'sounds']
+const PAGES = ['entities', 'sounds', 'small-packets']
 
 const root = repoRoot()
 const began = Date.now()
