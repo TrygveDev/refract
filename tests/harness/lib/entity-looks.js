@@ -90,11 +90,13 @@ export const KINDS = [
   ...boats(762, 768, 'oak spruce birch jungle acacia cherry dark_oak mangrove bamboo')
 ]
 /**
- * What the steps make out of other entities, for a client that has nothing like it: a list of `{ as, called, lost }`,
- * with `as` what the entity itself is spawned as, and in `lost` what the player misses, if anything. It has the size
- * of the real one: these stands are markers, which nobody can hit.
+ * What the steps make out of other entities, for a client that has nothing like it: a list of `{ as, called, lost, to }`,
+ * with `as` what the entity itself is spawned as, in `lost` what the player misses, if anything, and in `to` the first
+ * protocol it is no longer so for. It has the size of the real one: these stands are markers, which nobody can hit. But with
+ * `hit`, the player hits `as`, which nobody sees.
  */
 export const MADE = {
+  ...Object.fromEntries(list('cod salmon tropical_fish pufferfish').map(t => [t, [{ as: t === 'pufferfish' ? 'squid' : 'silverfish', to: 107, hit: true, called: 'its item in the hand of an invisible Armor Stand', lost: 'wriggling, turning red when it is hit, being dark at night' }]])),
   text_display: [{ as: 'armor_stand', called: 'Name of an invisible Armor Stand for each line', lost: 'size, turning, alignment, background, shadow and see-through letters' }],
   block_display: [{ as: 'armor_stand', called: 'its item on the head of an invisible Armor Stand', lost: 'the exact size, all of its state but the way it faces, sliding, glowing and anything under a fifth of a block' }],
   item_display: [{ as: 'armor_stand', called: 'a dropped item on an invisible Armor Stand, or worn by it', lost: 'the exact size, sliding, and turning unless it is a block' }],
@@ -108,6 +110,15 @@ export const MADE = {
     { as: 'interaction', called: 'a Block Display of a carpet in its color, four times as high as a carpet' }
   ]
 }
+
+/**
+ * What a client sees on a stand-in that the stand-in's own type doesn't have: `called` is that stand-in's name on the page,
+ * for the clients `from` up to before `to`. The entity itself is the stand-in as ever.
+ */
+export const BESIDE = [
+  // `engine/steps/s758_759/chests.calx`.
+  { type: /_chest_(boat|raft)$/, as: 'boat', from: 107, to: 759, called: 'Oak Boat with a smaller chest' }
+]
 
 /**
  * Entities a client shows larger or smaller than their type is, as `[width, height]`: by the `value` of a `field`, or

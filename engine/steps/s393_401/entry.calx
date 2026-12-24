@@ -10,9 +10,8 @@ import steps.s393_401.world.{BlockAction, BlockChange, Chunk, Destroy, LevelEven
 import steps.s401_404.entry.{stacks}
 import steps.s401_404.items.{Cooldown}
 import steps.s401_404.store.{Store}
-import types.tags.{TAG_LISTS, members}
-import types.v1161.{MAX_LIST}
-import wire.{MAX_STRING, Writer}
+import types.stats.{Passing}
+import types.tags.{TAG_LISTS, pass_tags}
 
 /// Use the shared stack handlers with the registry maps enabled.
 pub fn step() -> Step {
@@ -40,34 +39,11 @@ pub fn step() -> Step {
     return t.build(tracking)
 }
 
-// Do not apply a dead coral's tag or statistic to its live stand-in.
-fn member(s: Store, group: i32, id: i32) -> i32? ! Error {
-    if group == 0 {
-        let mapped = try s.down.block(id)
-        if (try s.up.block(mapped)) == id { return some(mapped) }
-    } else if group == 1 {
-        let mapped = try s.down.item(id)
-        if (try s.up.item(mapped)) == id { return some(mapped) }
-    } else {
-        return some(id)
-    }
-    return none
-}
-
 struct Tags {}
 
 impl Handler<Store> for Tags {
     fn run(ctx: mut Ctx<Store>) ! Error {
-        var entries = Writer.new()
-        for name in TAG_LISTS[..3] {
-            let registry = String(name)
-            let n = try ctx.r.count(MAX_LIST)
-            ctx.w.count(n)
-            for _ in 0usize..n {
-                try ctx.r.copy_string(mut ctx.w, MAX_STRING)
-                try members(registry, ctx.store.down, ctx.store.up, mut ctx.r, mut ctx.w, mut entries)
-            }
-        }
+        for name in TAG_LISTS[..3] { try pass_tags(String(name), ctx.store.down, ctx.store.up, mut ctx.r, mut ctx.w) }
     }
 }
 
@@ -75,26 +51,12 @@ struct Statistics {}
 
 impl Handler<Store> for Statistics {
     fn run(ctx: mut Ctx<Store>) ! Error {
-        let n = try ctx.r.count(MAX_LIST)
-        var stats = Writer.new()
-        var kept = 0
-        for _ in 0usize..n {
-            let category = try ctx.r.varint()
-            let id = try ctx.r.varint()
-            let value = try ctx.r.varint()
-            let mapped = match category {
-                0 => try member(ctx.store, 0, id),
-                1..=5 => try member(ctx.store, 1, id),
-                _ => some(id),
-            }
-            let target = mapped else continue
-            stats.varint(category)
-            stats.varint(target)
-            stats.varint(value)
-            kept += 1
+        var all = try Passing.of(mut ctx.r)
+        loop {
+            let (kind, id) = (try all.next(mut ctx.r, ctx.store.down, ctx.store.up)) else break
+            try all.put(mut ctx.r, kind, some(id))
         }
-        ctx.w.varint(kept)
-        ctx.w.raw(stats.into_bytes())
+        all.end(mut ctx.w)
     }
 }
 

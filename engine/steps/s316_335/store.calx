@@ -96,5 +96,5 @@ fn magma_and_polar_bears_are_1_10s_own() ! Error {
     assert((try middle.ids.entity(102)) == 102 and (try older.ids.entity(102)) == 92)
     assert((try newer.ids.state(4030)) == 574)
     assert((try newer.ids.entity(105)) == 65 and (try newer.ids.entity(37)) == 34)
-    assert((try make(316, 315).ids.item(452 * 16)) == 371 * 16)
+    assert((try make(316, 315).ids.item(452 * 16)) == 370 * 16)
 }

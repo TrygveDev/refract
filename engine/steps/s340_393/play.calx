@@ -18,6 +18,8 @@ impl Handler<Store> for Join {
         ctx.store.skylight = (try ctx.r.i32()) == 0
         ctx.store.kinds.clear()
         ctx.store.tiles.clear()
+        ctx.store.chests.clear()
+        ctx.store.has.clear()
         ctx.store.board = Board.new()
         ctx.store.counted = Counted.new()
         ctx.pass()
@@ -31,6 +33,8 @@ impl Handler<Store> for Respawn {
         ctx.store.skylight = (try ctx.r.i32()) == 0
         ctx.store.kinds.clear()
         ctx.store.tiles.clear()
+        ctx.store.chests.clear()
+        ctx.store.has.clear()
         ctx.pass()
     }
 }

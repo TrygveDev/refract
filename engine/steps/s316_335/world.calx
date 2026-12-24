@@ -1,14 +1,16 @@
 /// Numeric chunk palettes, block changes, particles and sound events.
 module steps.s316_335.world
 
-import nbt.tag.{Form, read, write}
+import nbt.tag.{Form, read, skip_without, write}
 import std.nbt.{Tag}
 import step.{Ctx, Handler}
 import steps.s316_335.entities.{combined}
-import steps.s316_335.items.{legacy, tile}
+import steps.s316_335.items.{SPAWNS, legacy, tile, tile_name}
 import steps.s316_335.store.{Store, make}
 import steps.s340_393.chunk.{section}
+import types.changed.{pass_placed}
 import types.map_colors.{copy_colors}
+import types.tiles.{copy_named, name_at}
 import wire.{Reader, Writer, from_hex, to_hex}
 
 /// The dimension is the source of the sky light flag, even for partial chunks.
@@ -57,6 +59,14 @@ fn chunk(s: Store, r: mut Reader, w: mut Writer) ! Error {
     var count = 0usize
     var entities = Writer.new()
     for _ in 0usize..n {
+        let start = r.mark()
+        if try skip_without(mut r, Form.Named, SPAWNS[..]) {
+            if let name = tile_name(try name_at(mut r, start), s.ids.from) {
+                if name == "" { r.copy_since(start, mut entities) } else { try copy_named(mut r, start, name, mut entities) }
+                count += 1usize
+            }
+            continue
+        }
         var tag = (try read(mut r, Form.Named)) ?? Tag.End
         let Tag.Compound(_) = tag else { fail "missing block entity compound" }
         if tile(mut tag, s.ids.from, false) {
@@ -109,12 +119,7 @@ pub struct Multi {}
 impl Handler<Store> for Multi {
     fn run(ctx: mut Ctx<Store>) ! Error {
         try ctx.r.copy_to(mut ctx.w, 8usize)
-        let n = try ctx.r.count(65536usize)
-        ctx.w.count(n)
-        for _ in 0usize..n {
-            try ctx.r.copy_to(mut ctx.w, 2usize)
-            ctx.w.varint(try ctx.store.ids.state(try ctx.r.varint()))
-        }
+        try pass_placed(ctx.store.ids, mut ctx.r, mut ctx.w)
     }
 }
 

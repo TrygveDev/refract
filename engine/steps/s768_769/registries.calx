@@ -7,7 +7,7 @@ import step.{Ctx, Handler}
 import steps.s768_769.store.{Store}
 import types.features.{copy_features}
 import types.item.{trim_index}
-import types.tags.{every_member, restore}
+import types.tags.{pass_every}
 import wire.{MAX_STRING, Writer}
 
 const MAX_LIST: usize = 1048576
@@ -171,14 +171,8 @@ impl Handler<Store> for UpdateTags {
         for _ in 0usize..n {
             let registry = try ctx.r.string(MAX_STRING)
             ctx.w.string(registry, MAX_STRING)
-            let tags = try ctx.r.count(MAX_LIST)
-            ctx.w.varint(i32.wrap(tags))
-            for _ in 0usize..tags {
-                try ctx.r.copy_string(mut ctx.w, MAX_STRING)
-                try every_member(registry, ctx.store.down.ids, mut ctx.r, mut ctx.w)
-            }
+            try pass_every(registry, ctx.store.down.ids, mut ctx.r, mut ctx.w)
         }
-        try restore(ctx.lo, mut ctx.w)
     }
 }
 

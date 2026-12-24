@@ -7,7 +7,7 @@ import step.{Ctx, Handler}
 import steps.s767_768.names.{ATTRIBUTES_767}
 import steps.s767_768.store.{Store}
 import types.features.{copy_features}
-import types.tags.{members}
+import types.tags.{pass_tags}
 import wire.{MAX_STRING, Writer}
 
 const MAX_LIST: usize = 1048576
@@ -148,20 +148,17 @@ impl Handler<Store> for UpdateTags {
         for _ in 0usize..n {
             let registry = try ctx.r.string(MAX_STRING)
             ctx.w.string(registry, MAX_STRING)
+            if registry == "minecraft:item" and ctx.store.book.wanted() { try book_tags(mut ctx) }
+            if registry == "minecraft:banner_pattern" and ctx.store.choices.wanted { try pattern_tags(mut ctx) }
+            if registry != "minecraft:instrument" {
+                try pass_tags(registry, ctx.store.down.ids, ctx.store.up.ids, mut ctx.r, mut ctx.w)
+                continue
+            }
             let tags = try ctx.r.count(MAX_LIST)
             ctx.w.varint(i32.wrap(tags))
             var entries = Writer.new()
-            let kept = registry == "minecraft:item" and ctx.store.book.wanted()
-            if kept { ctx.store.book.clear_tags() }
-            let patterns = registry == "minecraft:banner_pattern" and ctx.store.choices.wanted
             for _ in 0usize..tags {
-                if kept { try book_tag(mut ctx) }
-                if patterns { try pattern_tag(mut ctx) }
                 try ctx.r.copy_string(mut ctx.w, MAX_STRING)
-                if registry != "minecraft:instrument" {
-                    try members(registry, ctx.store.down.ids, ctx.store.up.ids, mut ctx.r, mut ctx.w, mut entries)
-                    continue
-                }
                 let ids = try ctx.r.count(MAX_LIST)
                 entries.clear()
                 var count = 0
@@ -177,26 +174,33 @@ impl Handler<Store> for UpdateTags {
     }
 }
 
-// The name of the tag that comes next and the IDs in it. Reads nothing.
+// The name of the tag that comes next and the IDs in it.
 fn next_tag(ctx: mut Ctx<Store>) -> (String, List<i32>) ! Error {
-    let start = ctx.r.mark()
     let name = try ctx.r.string(MAX_STRING)
     var ids = List<i32>()
     for _ in 0usize..try ctx.r.count(MAX_LIST) { ids.push(try ctx.r.varint()) }
-    ctx.r.seek(start)
     return (name, ids)
 }
 
-// Keeps the item tag that comes next for the recipe book, whose ingredients name tags.
-fn book_tag(ctx: mut Ctx<Store>) ! Error {
-    let (name, items) = try next_tag(mut ctx)
-    ctx.store.book.tag(name, items)
+// Keeps the item tags that come next for the recipe book, whose ingredients name tags. Reads nothing.
+fn book_tags(ctx: mut Ctx<Store>) ! Error {
+    let start = ctx.r.mark()
+    ctx.store.book.clear_tags()
+    for _ in 0usize..try ctx.r.count(MAX_LIST) {
+        let (name, items) = try next_tag(mut ctx)
+        ctx.store.book.tag(name, items)
+    }
+    ctx.r.seek(start)
 }
 
-// Keeps the tag that comes next for the loom, which offers its patterns.
-fn pattern_tag(ctx: mut Ctx<Store>) ! Error {
-    let (name, patterns) = try next_tag(mut ctx)
-    ctx.store.choices.pattern_tag(name, patterns)
+// Keeps the tags that come next for the loom, which offers their patterns. Reads nothing.
+fn pattern_tags(ctx: mut Ctx<Store>) ! Error {
+    let start = ctx.r.mark()
+    for _ in 0usize..try ctx.r.count(MAX_LIST) {
+        let (name, patterns) = try next_tag(mut ctx)
+        ctx.store.choices.pattern_tag(name, patterns)
+    }
+    ctx.r.seek(start)
 }
 
 @test

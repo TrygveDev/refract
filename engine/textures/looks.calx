@@ -15,7 +15,8 @@
 ///   coats:  items: the ones they go as; patterns: count of states, and for each of those its count of models and their
 ///           numbers among the block's times 8, plus which side of the block it is shown from (`Model`); blocks: first state since, pattern, first model, which of the items
 ///   mobs:   type, which of the type's looks times 2, plus 1 if it is a baby's, how wide its shadow is and how high it stands in hundredths of a block, and its layers: which shape
-///           times 2, plus 1 if it shines, and the number of its first model behind `MOB_BASE` and one more, or 0 for what the mob has inside
+///           times 2, plus 1 if it shines, and the number of its first model behind `MOB_BASE` and one more, or 0 for what the mob has inside. Then what it can
+///           wear: slot, item, how large the mob is below it in ten thousandths, from how high up in thousandths of a block, and its layers
 /// names: item since, text name in the game's registry or nothing, text English name or nothing, how rare it is,
 ///   slot it is worn in or 0, and with a slot: text what it looks like there
 /// ```
@@ -61,7 +62,7 @@ pub struct Run {
 /// What newer blocks look like that no block state of the client is free for: models that displays draw over the
 /// stand-in (`steps.s777_778.coats`).
 pub struct Coats {
-    /// The items the displays show, by their IDs.
+    /// The items the displays show, by their IDs. On 1.8 those whose models carry pictures, and behind them, as many again, what is worn on a head in the place of each.
     pub items: List<i32>
     /// Block states of 26.4.1 that the client gets in place of some stand-ins while the displays are there, because those would stick out from under them.
     pub unders: List<i32>
@@ -70,7 +71,8 @@ pub struct Coats {
     /// And what lies under them (`codeOf` in tools/textures/coats.js): the place in `unders` from 1 on, times 4, or 0 for the stand-in, and `UNSEEN` and `CLOSE`.
     codes: List<List<i32>>
     blocks: List<Coat>
-    /// What makes the place of a model its number: `COAT_BASE`, or 1 for a client that goes by wear, where they start anew with each item.
+    /// What makes the place of a model its number: `COAT_BASE`, or 1 for a client that goes by wear, where they start anew with each item. 0 for 1.8, where a
+    /// number is the place of its item in `items` times 4, plus how often the picture is turned on its side (`steps.s777_778.plates`).
     base: i32
 }
 
@@ -163,7 +165,7 @@ impl Coats {
     /// What model `number` of item `item` is called where a server's own pack is looked through (`textures.theirs`): it counts from `MODEL_BASE`, and
     /// one number is the same for two items that go by wear.
     pub fn key(self, item: usize, number: i32) -> i32 {
-        return COAT_BASE - MODEL_BASE + (if self.base == COAT_BASE { number - COAT_BASE } else { i32.wrap(item) * MOST_USES + number })
+        return COAT_BASE - MODEL_BASE + (if self.base == COAT_BASE { number - COAT_BASE } else if self.base == 0 { number >> 2 } else { i32.wrap(item) * MOST_USES + number })
     }
 
     /// The number of the first model of each block that goes as item `item`. `without` asks for no other: a pickaxe has up to 1,561.
@@ -176,8 +178,12 @@ impl Coats {
         if hidden.is_empty() or self.is_empty() { return self.copy() }
         var past = Set<i32>()
         for n in hidden { if n >= COAT_BASE - MODEL_BASE { past.insert(n) } }
-        // An item's numbers are all in one file, so those of a block are there or are not.
-        let left = self.blocks.filter(|b| not past.contains(self.key(b.item, self.base + b.model)))
+        // An item's numbers are all in one file, so those of a block are there or are not. On 1.8 each of its pictures is in the file of another item.
+        let left = self.blocks.filter(|b| if self.base == 0 {
+            not self.patterns[b.pattern].any(|models| models.any(|n| past.contains(self.key(b.item, b.model + (n >> 3)))))
+        } else {
+            not past.contains(self.key(b.item, self.base + b.model))
+        })
         return Coats { items: self.items.copy(), unders: self.unders.copy(), patterns: self.patterns.copy(), codes: self.codes.copy(), blocks: left, base: self.base }
     }
 
@@ -207,7 +213,7 @@ pub const COAT_IDS: (i32, i32) = (-805306368, -537919489)
 
 /// One model of a coat.
 pub struct Model {
-    /// Its number in `custom_model_data`, or how worn the item is.
+    /// Its number in `custom_model_data`, or how worn the item is, or what `Coats.base` says of 1.8.
     pub number: i32
     /// 0 for one that is as bright as the block's own place. One that fills a side of the block is as bright as the place beside it:
     /// 1 to 6 for the one below, above, and to the north, south, west and east.
@@ -298,6 +304,22 @@ pub struct Mob {
     pub shadow: f64
     pub high: f64
     pub layers: List<Layer>
+    pub gear: List<Gear> = []
+}
+
+/// Something a mob can wear that is drawn over it.
+pub struct Gear {
+    /// The slot, as `equippable` numbers them, and the item.
+    pub slot: i32
+    pub item: i32
+    pub fit: Fit = Fit {}
+    pub layers: List<Layer>
+}
+
+/// How large a mob is below what it wears, and how high up the point is that stays where it is.
+pub struct Fit {
+    pub by: f64 = 1.0
+    pub from: f64 = 0.0
 }
 
 /// One picture on one shape. A mob has one or more of them, one over the other: its own, and such as its eyes.
@@ -329,7 +351,7 @@ pub struct Looks {
     pub bases: u32
 }
 
-const FORMAT: u8 = 9
+const FORMAT: u8 = 11
 const MOST: usize = 65536
 // How a table says `How.Worn`.
 const WORN: u8 = 3
@@ -606,17 +628,28 @@ fn body(r: mut Reader, names: usize) -> Looks ! WireError {
     }
     var coats = try coats_in(mut r)
     if how == How.Worn { coats.base = 1 }
+    if how == How.Swap { coats.base = 0 }
     var mobs = List<Mob>()
     for _ in 0usize..(try r.count(MOST)) {
         let (kind, look) = (try r.varint(), try r.varint())
-        var mob = Mob { kind: kind, look: look / 2, baby: look % 2 == 1, shadow: f64(try r.varint()) / 100.0, high: f64(try r.varint()) / 100.0, layers: [] }
+        var mob = Mob { kind: kind, look: look / 2, baby: look % 2 == 1, shadow: f64(try r.varint()) / 100.0, high: f64(try r.varint()) / 100.0, layers: try layers_in(mut r) }
         for _ in 0usize..(try r.count(MOST)) {
-            let (shape, model) = (try r.varint(), try r.varint())
-            mob.layers.push(Layer { shape: usize.wrap(shape / 2), shines: shape % 2 == 1, number: if model == 0 { INSIDE } else { MOB_BASE + model - 1 } })
+            let (slot, item) = (try r.varint(), try r.varint())
+            let fit = Fit { by: f64(try r.varint()) / 10000.0, from: f64(try r.varint()) / 1000.0 }
+            mob.gear.push(Gear { slot: slot, item: item, fit: fit, layers: try layers_in(mut r) })
         }
         mobs.push(mob)
     }
     return Looks { how: how, items: items, states: states, coats: coats, mobs: mobs, worn: worn, turns: turning > 0usize, trims: false, bases: bases }
+}
+
+fn layers_in(r: mut Reader) -> List<Layer> ! WireError {
+    var out = List<Layer>()
+    for _ in 0usize..(try r.count(MOST)) {
+        let (shape, model) = (try r.varint(), try r.varint())
+        out.push(Layer { shape: usize.wrap(shape / 2), shines: shape % 2 == 1, number: if model == 0 { INSIDE } else { MOB_BASE + model - 1 } })
+    }
+    return out
 }
 
 fn coats_in(r: mut Reader) -> Coats ! WireError {

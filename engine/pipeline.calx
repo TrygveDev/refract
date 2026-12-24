@@ -100,6 +100,7 @@ import types.plain
 import textures.sounds.{Newer, newer_for}
 import types.sound.{Names as SoundNames, sound_names}
 import whole.{Known, Packets, TRIP_WORK, Stack, Whole, arrived, leaving, mend, noted, number, stack_packets}
+import water_plants.{Click, Reaching, WaterPlants, water_plants}
 import wire.{LARGE, NO_LIMIT, Position, Reader, WireError, Writer, roomy}
 import unheard.{Ear, Unheard, unheard}
 import voices.{Heard as Voiced, Voices, voices}
@@ -243,6 +244,8 @@ struct Routes {
     pours: Pours?
     // What the client places two blocks high, or none if it takes that back.
     halves: Halves?
+    // The plants under water a client sees and can't aim at, or none.
+    water_plants: WaterPlants?
     // What the player clicked with a stack in the hand, for a server that does nothing with it.
     refusals: Refusals?
     // What a client without a spyglass needs to look through one.
@@ -731,6 +734,12 @@ impl Atlas {
                 if let at = nodes[0].value.names[back].position(|n| n == watched) { fast[back][at] = -1 }
             }
         }
+        let sunk = water_plants(client, server, nodes[top].value.names[play], nodes[top].value.names[back])
+        if sunk != none {
+            for watched in ["block_dig", "arm_animation", "use_entity"] {
+                if let at = nodes[0].value.names[back].position(|n| n == watched) { fast[back][at] = -1 }
+            }
+        }
         let denied = refusals(client, server, nodes[top].value.names[play], nodes[top].value.names[back], nodes[0].value.names[back])
         if let d = denied {
             for id in d.watched() { fast[play][usize.wrap(id)] = -1 }
@@ -851,6 +860,7 @@ impl Atlas {
             picks: picked,
             pours: poured,
             halves: halved,
+            water_plants: sunk,
             refusals: denied,
             spyglass: looked,
             riptide: carried,
@@ -999,6 +1009,10 @@ pub struct Output {
     /// Where the upper half of a door or a tall plant can be that the server is through with (`halves`): send the client the blocks
     /// there, as for `asks`, but not one without air beside it, where the client can't have put anything.
     pub halves: List<Position>
+    /// Clicks that may have been meant for a plant under water (`water_plants`): send the client a `custom_payload` on `water_plants.CHANNEL`, as a packet of the
+    /// server's, with the place (as in `block_change`) of the first plant in the player's line of sight, if `water_plants.meets` one before the block they hit.
+    /// A host without a world leaves them.
+    pub plants: List<Click>
     /// What the player placed and began to dig that the server is through with (`halves`): where it refused, send the client the blocks around,
     /// as for `halves`. It has refused what was placed if the block on the side clicked doesn't give that item. A dig counts in creative
     /// alone, where the first hit breaks the block: it is refused if the block is still there, and then the client is sent that one as well.
@@ -1032,7 +1046,7 @@ impl Output {
     pub fn new() -> Output {
         return Output {
             bytes: [], to_client: [], to_server: [], close: none, asks: [], recall: false, remember: none, around: [],
-            digs: [], picks: [], looks: [], halves: [], tried: [], packs: [], awaits: false, sheets: false, wakes: false, resend: false, chat_refused: false, steers: none,
+            digs: [], picks: [], looks: [], halves: [], plants: [], tried: [], packs: [], awaits: false, sheets: false, wakes: false, resend: false, chat_refused: false, steers: none,
             problems: [],
         }
     }
@@ -1051,6 +1065,7 @@ impl Output {
         self.picks.clear()
         self.looks.clear()
         self.halves.clear()
+        self.plants.clear()
         self.tried.clear()
         self.packs.clear()
         self.awaits = false
@@ -1070,6 +1085,16 @@ impl Output {
     /// Adds a packet to the end of `out` as an uncompressed frame: length, ID, body.
     pub fn frame(self, packet: Packet, out: mut List<u8>) ! WireError {
         try put_packet(mut out, packet.id, self.bytes, packet.start, packet.end)
+    }
+
+    // The first packet, which may be a chest of books: 700 KB that need no other place.
+    fn take(mut self, bound: Bound, id: i32, body: own List<u8>) {
+        self.push(bound, id, [])
+        self.bytes = body
+        match bound {
+            Bound.Clientbound => self.to_client[self.to_client.len() - 1usize].end = self.bytes.len(),
+            Bound.Serverbound => self.to_server[self.to_server.len() - 1usize].end = self.bytes.len(),
+        }
     }
 
     fn push(mut self, bound: Bound, id: i32, body: List<u8>) {
@@ -1173,6 +1198,8 @@ pub struct Translator {
     // What a step has set aside for the client (`Ctx.to_client_aside`), as the client gets it.
     aside: List<Aside> = []
     late_work: i64? = none
+    // The bytes the steps of this call have handled of what can't wait.
+    busy: i64 = 0
     // `Late.weight` of the one in hand.
     late_weight: i64 = 1
     // The stacks the client couldn't give back whole. Made when the first one that may be such is sent.
@@ -1195,6 +1222,8 @@ pub struct Translator {
     clicked: Clicked = Clicked {}
     // What the player has placed and dug, for `halves`.
     placing: Placing = Placing {}
+    // What they do with the left button, for `water_plants`.
+    reaching: Reaching = Reaching {}
     // What the player looks through, for `spyglass`.
     eye: Eye = Eye {}
     // Where the player looks, for `riptide`.
@@ -1406,6 +1435,7 @@ impl Translator {
         self.stats.translated += 1
         self.hops_left = MAX_HOPS
         self.work_left = CLIENT_WORK
+        self.busy = 0
         let heard = if way == Bound.Serverbound { self.hear(id, body) } else { Heard.Other }
         if way == Bound.Serverbound and self.session.state(0usize, way) == State.Handshake {
             self.handshake(id, body, mut out)
@@ -1420,6 +1450,7 @@ impl Translator {
             let told = if way == Bound.Serverbound { self.read_checksums(id, body) } else { body }
             self.enter(way, id, told, mut out)
             if way == Bound.Serverbound {
+                self.follow_plants(mut out)
                 self.follow_digs(id, mut out)
                 self.follow_picks(mut out)
                 self.follow_pours(out)
@@ -1677,6 +1708,21 @@ impl Translator {
         }
     }
 
+    // Looks for clicks that may have been meant for a plant under water among the packets that go to the server (`water_plants`).
+    fn follow_plants(mut self, out: mut Output) {
+        let routes = self.routes.copy()
+        let watch = routes.value.water_plants else return
+        if out.to_server.is_empty() or self.server_state(Bound.Serverbound) != State.Play or self.server_state(Bound.Clientbound) != State.Play {
+            return
+        }
+        for packet in out.to_server {
+            var r = Reader.new(out.body(packet))
+            // One that can't be read is the server's to refuse.
+            let ok(told) = watch.follow(mut self.reaching, self.digger.dressed, packet.id, self.digger.now, mut r) else continue
+            if let click = told { out.plants.push(click) }
+        }
+    }
+
     // Looks for clicks on blocks among the packets that go to the server (`refused`).
     fn follow_refused(mut self, out: mut Output) {
         let routes = self.routes.copy()
@@ -1750,7 +1796,8 @@ impl Translator {
         if self.later.is_empty() {
             return
         }
-        self.late_work = some(WORK)
+        // What came in this call has had its share of it. After a window of full boxes the others come a small part further.
+        self.late_work = some((WORK - self.busy).max(WORK / 8))
         while (self.late_work ?? 0) > 0 {
             let late = self.later.next() else break
             if late.kind == FORGET {
@@ -2099,12 +2146,18 @@ impl Translator {
         r.seek(first)
         let boxes = p.boxes(bytes, inside)
         var trips = TRIP_WORK
-        for one in stacks {
-            if not (try self.loses(entry, p, one, mut trips)) { continue }
+        stacks.reverse()
+        while let one = stacks.pop() {
+            let found = try self.loses(entry, p, one, mut trips)
+            if found == Known.Fine { continue }
             let before = one.start - r.mark()
             try r.copy_to(mut w, before)
-            (try noted(one.stack.shown(boxes), one.key)).write(mut w, false)
+            try one.stack.write_noted(boxes, one.key, mut w)
             r.seek(one.end)
+            // Nothing is known of it: it is kept as it is, for when the player hands it back.
+            if found == Known.New {
+                if let known = mut self.whole { known.keep(one.key, one.stack.parts, one.stack.box) }
+            }
         }
         r.copy_rest_to(mut w)
     }
@@ -2114,27 +2167,26 @@ impl Translator {
         return try whole.read(mut r)
     }
 
-    // Whether the client can't give a stack back as it is. `trips` is what the trips of this call may still
+    // Whether the client can't give a stack back as it is, or `New` if this can't tell. `trips` is what the trips of this call may still
     // cost. A stack without components takes its own whatever is left: it is small, and with a note it
     // wouldn't go on one pile with the same item from the creative menu.
-    fn loses(mut self, entry: usize, p: Packets, one: Going, trips: mut usize) -> bool ! Error {
+    fn loses(mut self, entry: usize, p: Packets, one: Going, trips: mut usize) -> Known ! Error {
         let box = one.stack.box
-        var known = self.whole.take() else return false
+        var known = self.whole.take() else return Known.Fine
         var found = known.known(one.key, one.stack.parts)
+        self.whole = some(known)
         if found == Known.New and (box != none or (p.trip(one.stack.parts) > trips and one.stack.parts.size() > 0usize)) {
             if box == none { trips = 0usize }
-            known.keep(one.key, one.stack.parts.whole(), box)
-            found = Known.Loses
+            return found
         }
-        self.whole = some(known)
         if found == Known.New {
             trips -= p.trip(one.stack.parts).min(trips)
-            let back = (try self.trip(entry, p, try noted(one.stack.parts.whole(), one.key))) else return false
-            var learner = self.whole.take() else return false
+            let back = (try self.trip(entry, p, try noted(one.stack.parts.whole(), one.key))) else return Known.Fine
+            var learner = self.whole.take() else return Known.Fine
             found = learner.learn(one.key, one.stack.parts.whole(), back)
             self.whole = some(learner)
         }
-        return found == Known.Loses
+        return found
     }
 
     // What comes back of `stack` if the client gets it in a window it doesn't have and hands it back. The
@@ -2209,6 +2261,12 @@ impl Translator {
                 for p in told.server { out.push(Bound.Serverbound, p.id, p.body) }
                 self.send_all(told.client, mut out)
                 self.follow_clicks(mut out)
+                return
+            }
+        }
+        if let watch = routes.value.water_plants {
+            if let dig = watch.answered(id, body) {
+                out.push(Bound.Serverbound, dig.id, dig.body)
                 return
             }
         }
@@ -2648,8 +2706,12 @@ impl Translator {
             }
             if hop.trigger != Trigger.None { self.apply(node, way, hop.trigger) }
             if node == exit {
-                out.push(way, id, packet)
-                self.recycle(packet)
+                if out.bytes.is_empty() and packet.len() >= LARGE {
+                    out.take(way, id, packet)
+                } else {
+                    out.push(way, id, packet)
+                    self.recycle(packet)
+                }
                 return
             }
             // With a single step left there is nothing to spare.
@@ -2844,6 +2906,8 @@ impl Translator {
         if way == Bound.Serverbound {
             // Every step at least copies the packet.
             work = (self.work_left - i64.wrap(body.len()) / 4).max(0)
+        } else if self.late_work == none {
+            self.busy += i64.wrap(body.len())
         }
         let dir = self.routes.value.dir
         // Node k is the step's client side, node k + 1 its server side.
@@ -2851,7 +2915,7 @@ impl Translator {
         let lo_node = if lo_first { k } else { k + 1usize }
         let hi_node = if lo_first { k + 1usize } else { k }
         let (lo_up, lo_down, hi_up, hi_down) = self.session.around(lo_node, hi_node)
-        let call = Call { handler: usize.wrap(hop.handler), lo: self.routes.value.steps[k].value.lo, hi: self.routes.value.steps[k].value.hi, dir: dir, bound: way, state: state, lo_serverbound: lo_up, lo_clientbound: lo_down, hi_serverbound: hi_up, hi_clientbound: hi_down, diagnose: self.diagnosing, tick: self.digger.now }
+        let call = Call { handler: usize.wrap(hop.handler), lo: self.routes.value.steps[k].value.lo, hi: self.routes.value.steps[k].value.hi, dir: dir, bound: way, state: state, lo_serverbound: lo_up, lo_clientbound: lo_down, hi_serverbound: hi_up, hi_clientbound: hi_down, diagnose: self.diagnosing, tick: self.digger.now, dressed: self.digger.dressed.on }
         let out_buffer = if hop.action == Action.Custom { self.buffer() } else { self.room(body.len()) }
         let io = self.session.run(k, Io { call: call, r: Reader.within(body, work), w: Writer.on(out_buffer), effects: [], bytes: self.buffer(), fault: none })
         self.stats.handlers += 1

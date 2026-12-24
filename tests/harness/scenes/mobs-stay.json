@@ -1,0 +1,38 @@
+{
+  "commands": [
+    "gamerule spawn_mobs false",
+    "gamerule advance_time false",
+    "time set noon",
+    "kill @e[type=!player]"
+  ],
+  "steps": [
+    { "key": "F1" },
+    { "command": "fill -5 -60 10 6 -57 10 minecraft:oak_planks" },
+    { "command": "setblock 8 -60 9 minecraft:moss_block" },
+    { "stand": [0.5, 0, 0.5], "look": [0.5, 1, 8] },
+    { "command": "summon cow -4.5 -60 7.5 {NoAI:1b,Silent:1b,Rotation:[180f,0f]}" },
+    { "command": "summon sheep -2.5 -60 7.5 {NoAI:1b,Silent:1b,Rotation:[180f,0f]}" },
+    { "command": "summon villager -0.5 -60 7.5 {NoAI:1b,Silent:1b,Rotation:[180f,0f]}" },
+    { "command": "summon armor_stand 1.5 -60 7.5 {Rotation:[180f,0f]}" },
+    { "command": "summon oak_boat 4 -60 7.5 {Rotation:[180f,0f],Passengers:[{id:\"pig\",NoAI:1b,Silent:1b,Rotation:[180f,0f]}]}" },
+    { "command": "summon item_frame -3 -58 9 {Facing:2b,Item:{id:\"minecraft:diamond\"}}" },
+    { "command": "summon item_frame 2 -58 9 {Facing:2b,Item:{id:\"minecraft:apple\"}}" },
+    { "command": "summon painting 0 -58 9 {facing:2b,variant:\"minecraft:kebab\"}" },
+    { "command": "summon cow -8.5 -60 18.5 {NoAI:1b,Silent:1b,Rotation:[180f,0f]}" },
+    { "command": "summon pig 9.5 -60 18.5 {NoAI:1b,Silent:1b,Rotation:[180f,0f]}" },
+    { "wait": 2500 },
+    { "shot": "all of them before the pack is there" },
+    { "question": 1 },
+    { "wait": 4000 },
+    { "shot": "all of them with the pack" },
+    { "key": "F5" },
+    { "wait": 700 },
+    { "shot": "the player from behind" },
+    { "key": "F5" },
+    { "key": "F5" },
+    { "wait": 300 },
+    { "command": "summon sheep 3 -60 5.5 {NoAI:1b,Silent:1b,Rotation:[180f,0f]}" },
+    { "wait": 1500 },
+    { "shot": "a sheep that came later in front" }
+  ]
+}
