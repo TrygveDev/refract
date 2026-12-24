@@ -2788,7 +2788,7 @@ impl Translator {
         let lo_node = if lo_first { k } else { k + 1usize }
         let hi_node = if lo_first { k + 1usize } else { k }
         let (lo_up, lo_down, hi_up, hi_down) = self.session.around(lo_node, hi_node)
-        let call = Call { handler: usize.wrap(hop.handler), lo: self.routes.value.steps[k].value.lo, hi: self.routes.value.steps[k].value.hi, dir: dir, bound: way, state: state, lo_serverbound: lo_up, lo_clientbound: lo_down, hi_serverbound: hi_up, hi_clientbound: hi_down, diagnose: self.diagnosing }
+        let call = Call { handler: usize.wrap(hop.handler), lo: self.routes.value.steps[k].value.lo, hi: self.routes.value.steps[k].value.hi, dir: dir, bound: way, state: state, lo_serverbound: lo_up, lo_clientbound: lo_down, hi_serverbound: hi_up, hi_clientbound: hi_down, diagnose: self.diagnosing, tick: self.digger.now }
         let out_buffer = if hop.action == Action.Custom { self.buffer() } else { self.room(body.len()) }
         let io = self.session.run(k, Io { call: call, r: Reader.within(body, work), w: Writer.on(out_buffer), effects: [], bytes: self.buffer(), fault: none })
         self.stats.handlers += 1

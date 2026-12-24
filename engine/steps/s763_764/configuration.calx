@@ -18,11 +18,6 @@ import std.hash.{md5}
 import steps.s763_764.store.{Held, Kept, Store}
 import wire.{MAX_STRING, Uuid, Writer}
 
-/// What `chunk_batch_received` asks for: 64 chunks per tick, the most a 1.20.2 server takes
-/// (`PlayerChunkSender.onChunkBatchReceivedByClient` clamps to 0.01 to 64, 1.20.2 jar). A
-/// 1.20.1 client never limited the server's rate, so the step asks for the largest.
-const CHUNKS_PER_TICK: f32 = 64.0
-
 /// The two dimensions `new_world` sends a player to, each also the name of its dimension type.
 const OVERWORLD: str = "minecraft:overworld"
 const NETHER: str = "minecraft:the_nether"
@@ -199,17 +194,55 @@ pub struct StartConfiguration {}
 impl Handler<Store> for StartConfiguration {
     fn run(ctx: mut Ctx<Store>) ! Error {
         ctx.store.again = true
+        ctx.store.pace.restart()
         ctx.to_server("configuration_acknowledged", Writer.new())
     }
 }
 
-/// Play `chunk_batch_finished`: acknowledged for the client, which has no batches.
+/// Play `chunk_batch_finished`: acknowledged for the client, which has no batches, as fast as the line to it takes them (`pace`).
 pub struct ChunkBatchFinished {}
 
 impl Handler<Store> for ChunkBatchFinished {
     fn run(ctx: mut Ctx<Store>) ! Error {
+        let chunks = try ctx.r.varint()
+        var ping = Writer.new()
+        ping.i32(ctx.store.pace.sent(chunks, ctx.now()))
+        // Behind the chunks, which may take more than one call.
+        ctx.to_client_later("ping", ping, false)
+        go_on(mut ctx)
+    }
+}
+
+/// Play `pong`: the answer to one of the step's own pings goes no further.
+pub struct Pong {}
+
+impl Handler<Store> for Pong {
+    fn run(ctx: mut Ctx<Store>) ! Error {
+        let id = try ctx.r.i32()
+        if not ctx.store.pace.answered(id, ctx.now()) {
+            ctx.pass()
+            return
+        }
+        go_on(mut ctx)
+    }
+}
+
+/// Play `update_time`, unchanged: it comes every second, also when the server waits for the client.
+pub struct UpdateTime {}
+
+impl Handler<Store> for UpdateTime {
+    fn run(ctx: mut Ctx<Store>) ! Error {
+        ctx.pass()
+        ctx.store.pace.clock(ctx.now())
+        go_on(mut ctx)
+    }
+}
+
+fn go_on(ctx: mut Ctx<Store>) {
+    let rate = ctx.store.pace.rate()
+    for _ in 0..ctx.store.pace.due() {
         var answer = Writer.new()
-        answer.f32(CHUNKS_PER_TICK)
+        answer.f32(rate)
         ctx.to_server("chunk_batch_received", answer)
     }
 }
