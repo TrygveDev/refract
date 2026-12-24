@@ -161,17 +161,18 @@ fn ink(shown: String) -> Tag { return compound([("text", Tag.String(shown.copy()
 /// it to each, and one that takes the book.
 fn controls(count: i32, at: i32) -> List<Tag> {
     let take = link(String("Take the book"), "run_command", "/{COMMAND} {TAKE}")
-    let name = compound([("text", Tag.String(String("Lectern\n\n"))), ("bold", Tag.Byte(1))])
-    if count < 2 { return [page_of([name, take])] }
-    var parts: List<Tag> = [name, ink(String("Others see ")), link("page {at + 1}", "change_page", "{at + 1}"), ink(String(". Show them page\n\n"))]
+    // Up to 1.12.2 what comes behind a text on the same line looks like that one, so no line ends in one with a look of its own.
+    let name = compound([("text", Tag.String(String("Lectern"))), ("bold", Tag.Byte(1))])
+    if count < 2 { return [page_of([name, ink(String("\n\n")), take])] }
+    var parts: List<Tag> = [name, ink(String("\n\nOthers see ")), link("page {at + 1}", "change_page", "{at + 1}"), ink(String(". Show them page\n\n"))]
     var out = List<Tag>()
     for page in 1..count + 1 {
         if page > 1 and (page - 1) % NUMBERS == 0 {
             out.push(page_of(parts))
             parts = []
         }
+        if (page - 1) % NUMBERS != 0 { parts.push(ink(String("  "))) }
         parts.push(link("{page}", "run_command", "/{COMMAND} {page}"))
-        parts.push(ink(String("  ")))
     }
     parts.push(ink(String("\n\n")))
     parts.push(take)
