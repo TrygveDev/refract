@@ -279,6 +279,11 @@ async function play (t, steps) {
         case 'stand': await t.stand(step.stand, step.look); break
         case 'wait': await t.sleep(step.wait); break
         case 'shot': t.shot(step.shot); break
+        case 'film':
+          notes.ms = await t.film(step.film, step.part ?? [480, 270], async () => {
+            for (const one of step.commands) await (typeof one === 'number' ? t.sleep(one) : server.command(one.replaceAll('{player}', t.name)))
+          })
+          break
         case 'hears': notes.heard = await hears(t, step.hears, from, step.within, step.times); break
         case 'key': display.key(step.key); await t.sleep(300); break
         case 'hold': display.keyDown(step.hold); await t.sleep(step.ms); display.keyUp(step.hold); break
