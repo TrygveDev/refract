@@ -31,7 +31,7 @@ This page is about the newest code. The last release, 0.3.0, is a little behind 
 | 1.21.2 to 1.21.3 | 768 | ✅ | ✅ 1.21.3 | 🟩 98 % | 🟩 100 % | 🟩 96 % | 🟩 98 % | 🟩 96 % | 🟩 98 % | 🟩 95 % ▸ | In survival, a middle click on a newer block doesn't take it in hand |
 | 1.21 to 1.21.1 | 767 | ✅ | ✅ 1.21.1 | 🟩 98 % | 🟩 100 % | 🟩 95 % | 🟩 98 % | 🟩 96 % | 🟩 98 % | 🟩 95 % ▸ | The game doesn't show a spear being charged (1.9 to 1.21.1); a horse's copper or netherite armor looks like leather armor in the color of it (1.14 to 1.21.1); copper armor with a trim looks like leather armor dyed like copper with it, and the player's own boots like iron ones (1.20 to 1.21.1) |
 | 1.20.5 to 1.20.6 | 766 | ✅ | ✅ 1.20.6 | 🟩 98 % | 🟩 100 % | 🟩 95 % | 🟩 98 % | 🟩 96 % | 🟩 98 % | 🟩 95 % ▸ | |
-| 1.20.3 to 1.20.4 | 765 | ✅ | ✅ 1.20.4 | 🟩 98 % | 🟩 100 % | 🟩 93 % | 🟩 98 % | 🟩 96 % | 🟩 97 % | 🟩 95 % ▸ | A restart that sends everyone on to another address (`restart-transfer-address`) tells them to join again instead; an item from a saved hotbar with an enchantment above level 255 has it at 255 (1.12 to 1.20.4); a few newer items stack higher or lower than they should |
+| 1.20.3 to 1.20.4 | 765 | ✅ | ✅ 1.20.4 | 🟩 98 % | 🟩 100 % | 🟩 93 % | 🟩 98 % | 🟩 96 % | 🟩 97 % | 🟩 95 % ▸ | In adventure mode a tool that may break a block only in one state, or with something in it, cracks it in every other too, and it comes back; a restart that sends everyone on to another address (`restart-transfer-address`) tells them to join again instead; an item from a saved hotbar with an enchantment above level 255 has it at 255 (1.12 to 1.20.4); a few newer items stack higher or lower than they should |
 | 1.20.2 | 764 | ✅ | ✅ 1.20.2 | 🟩 97 % | 🟩 100 % | 🟩 93 % | 🟩 98 % | 🟩 96 % | 🟩 97 % | 🟩 95 % ▸ | Without the pack a crafter opens as a crafting table |
 | 1.20 to 1.20.1 | 763 | ✅ | ✅ 1.20.1 | 🟩 97 % | 🟩 100 % | 🟩 93 % | 🟩 98 % | 🟩 96 % | 🟩 97 % | 🟩 95 % ▸ | |
 | 1.19.4 | 762 | ✅ | ✅ 1.19.4 | 🟩 97 % | 🟩 100 % | 🟩 93 % | 🟩 98 % | 🟩 96 % | 🟩 97 % | 🟩 95 % ▸ | A sign shows nothing on its back, whatever is written there; an armor trim newer than the game, such as Bolt, isn't on the armor (1.19.4); copper armor looks like leather armor dyed like copper when worn; the player's own copper boots look like iron boots (1.17 to 1.19.4) |
@@ -112,6 +112,7 @@ has seen every one of them there. What was played is in the two columns behind t
 | The game doesn't show a spear being charged | 1.9 to 1.21.1 | read in code |
 | A horse's copper or netherite armor looks like leather armor in the color of it | 1.14 to 1.21.1 | measured |
 | Copper armor with a trim looks like leather armor dyed like copper with it, and the player's own boots like iron ones | 1.20 to 1.21.1 | measured |
+| In adventure mode a tool that may break a block only in one state, or with something in it, cracks it in every other too, and it comes back | 1.8 to 1.20.4 | read in code |
 | A restart that sends everyone on to another address (`restart-transfer-address`) tells them to join again instead | 1.8 to 1.20.4 | measured |
 | An item from a saved hotbar with an enchantment above level 255 has it at 255 | 1.12 to 1.20.4 | measured |
 | A few newer items stack higher or lower than they should | 1.8 to 1.20.4 | measured |

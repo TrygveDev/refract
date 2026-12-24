@@ -18,6 +18,7 @@
   {"up_to": "1.21.1", "from": "1.9", "what": "the game doesn't show a spear being charged", "how": "read in code"},
   {"up_to": "1.21.1", "from": "1.14", "what": "a horse's copper or netherite armor looks like leather armor in the color of it", "how": "measured"},
   {"up_to": "1.21.1", "from": "1.20", "what": "copper armor with a trim looks like leather armor dyed like copper with it, and the player's own boots like iron ones", "how": "measured"},
+  {"up_to": "1.20.4", "what": "in adventure mode a tool that may break a block only in one state, or with something in it, cracks it in every other too, and it comes back", "how": "read in code"},
   {"up_to": "1.20.4", "what": "a restart that sends everyone on to another address (`restart-transfer-address`) tells them to join again instead", "how": "measured"},
   {"up_to": "1.20.4", "from": "1.12", "what": "an item from a saved hotbar with an enchantment above level 255 has it at 255", "how": "measured"},
   {"up_to": "1.20.4", "what": "a few newer items stack higher or lower than they should", "how": "measured"},
