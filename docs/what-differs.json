@@ -35,6 +35,8 @@
   {"up_to": "1.16.5", "what": "one quick click is enough to break a candle, which takes the button for a moment on 26.4.1", "how": "measured", "while": "touch candle"},
   {"up_to": "1.16.5", "what": "with the pack the sky has no clouds, and without it they hang right above the sea", "how": "measured"},
   {"up_to": "1.16.5", "what": "a spyglass zooms without showing its rim", "how": "measured"},
+  {"up_to": "1.16.5", "what": "without the pack a cauldron full of lava looks like one full of water", "how": "read in code"},
+  {"up_to": "1.16.5", "from": "1.16", "what": "without the pack cave vines can't be climbed", "how": "read in code"},
   {"up_to": "1.16.5", "from": "1.16.2", "what": "a spyglass doesn't zoom for who has turned off \"FOV Effects\" in the game's options", "how": "read in code"},
   {"up_to": "1.16.5", "from": "1.9", "what": "with the pack, the player sinks into powder snow in leather boots too", "how": "measured"},
   {"up_to": "1.16.1", "what": "a newer biome, or one of the server's data packs, has the music, the background noise and the colors of one the game knows", "how": "read in code"},
