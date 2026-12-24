@@ -102,7 +102,14 @@ packets. What is left:
   spawners and vaults, which stay dark. The server sends light only to who has the chunk at the edge of their view, as Mojang's does, and a plugin
   can't ask for it. *Read in code*, and counted from the games' own light of each block. It takes a call in Calcite that sends one player a chunk's light. Up to 1.13.2 light comes only with the
   blocks.
-- **Stand-ins that are solid where the block is not.** Powder snow can be stood on up to 1.16.5 by who has no pack, on 1.8 by who has not turned it on. *Read in code.* [BLOCKS](../BLOCKS.md) has them all, on every version. Start: the block tables ([MAPPINGS](MAPPINGS.md)).
+- **Blocks that go by who stands on them.** The server puts nobody back for any of it (*measured* with bots on every version up to 26.1, and with the pack from 1.9 to 1.16.5, all with 100 ms on the line, stage `soft-ground`), but some of it feels otherwise:
+  - In leather boots a player with the pack sinks into powder snow up to 1.16.5, where it is a plant. To show it as solid to who wears them, every chunk in sight would have to come anew each time the boots
+    go on or off.
+  - Scaffolding is a ladder up to 1.13.2. No block there can be both climbed and stood on, so one slides down from the top and holds on by sneaking.
+  - Cave vines go as a fern up to 1.15.2, which can be aimed at from all sides for the berries, but not climbed. Weeping and twisting vines are a vine, and up to 1.13.2 a game climbs one only while it walks
+    against something solid, which hanging vines have not.
+  - A column of bubbles is still water up to 1.12.2.
+- **Stand-ins that are solid where the block is not.** Powder snow can be stood on up to 1.16.5 by who has no pack, on 1.8 by who has not turned it on (*measured* with bots). [BLOCKS](../BLOCKS.md) has them all, on every version. Start: the block tables ([MAPPINGS](MAPPINGS.md)).
 - **A refused placing is only tried on samples**: doors, beds, a tall plant, fences and what else is joined to its neighbours, and buckets when the
   server says no (scenes `refused-halves.json` and `refused-neighbours.json`, and `protected` and `buckets` in the survival suite). What is allowed has been gone through: every item placed on land and in water, and
   every block clicked with an empty hand and 29 items, does on 1.8.9, 1.9.4, 1.12.2, 1.13.2, 1.14.4, 1.16.5, 1.17.1, 1.19.4, 1.20.4 and 1.21.1 what it does on 26.4.1
@@ -150,8 +157,8 @@ out. All *read in the client's files* unless it says otherwise.
 
 - **Stand-ins of another size**, *measured* with the table, where the old game has nothing closer that also moves and answers as the entity does: a turtle is a squid and a phantom a bat up to 1.12.2, a bee a
   parrot or a bat up to 1.14.4, a warden an iron golem up to 1.18.2, a camel a horse up to 1.19.2 so that it can be ridden, a llama a horse up to 1.10.2. Start: `tools/datagen/mappings/fallbacks.txt`.
-- **Newer mobs as they really look**: with the pack, the copper golem, bogged, armadillo, creaking, parched, frostbite, happy ghast, breeze, sulfur cube and both nautiluses on 1.19.4 and newer, and the cows, pigs and chickens of cold and warm places ([MOB_LOOKS](MOB_LOOKS.md)). They walk and swim as the client's own animations say. Next are the camel husk and the wolves of other places. The newer shapes of old babies, such as a calf, are missing too. Games before 1.19.4 have
-  no displays and would need armor stands. One that is scaled (`minecraft:scale`) has its usual size, and boats can't be shown so: a boat is drawn although it is told to be invisible. *Seen in Mojang's own game* on 1.20.1, 1.21.4 and 1.21.10.
+- **Newer mobs as they really look**: with the pack, the copper golem, bogged, armadillo, creaking, parched, frostbite, happy ghast, breeze, sulfur cube and both nautiluses on 1.19.4 and newer, and the cows, pigs and chickens of cold and warm places ([MOB_LOOKS](MOB_LOOKS.md)). They walk and swim as the client's own animations say, and wear their harnesses, saddles and armor. Next are the camel husk and the wolves of other places. The newer shapes of old babies, such as a calf, are missing too. Games before 1.19.4 have
+  no displays and would need armor stands. One that is scaled (`minecraft:scale`) has its usual size, and boats of pale oak and poplar stay oak ones: a boat is drawn although it is told to be invisible, and the player has to be able to row what is there. *Seen in Mojang's own game* on 1.20.1, 1.21.4 and 1.21.10.
 - **A mannequin before 1.21.9** is a player with its skin, gear, pose and name. The line below its name is left out: a text display could show it
   from 1.19.4 on. So is a name that only shows when the player aims at the figure, and a skin the server knows by its owner's name alone, which a newer game
   looks up at Mojang. Start: `engine/steps/s772_773/figures.calx`.

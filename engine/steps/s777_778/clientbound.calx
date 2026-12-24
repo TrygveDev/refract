@@ -27,6 +27,7 @@ import types.cutting.{Cuts, item_set}
 import types.fires.{Burning}
 import types.lpvec
 import types.sound.{sound_held}
+import types.stats.{Passing}
 import types.substitute.{note}
 import types.text.{NEW_FORM_FROM, copy_down, copy_newest, copy_optional_down}
 import types.text_packets.{chat_type}
@@ -1133,37 +1134,23 @@ pub struct AwardStats {}
 
 impl Handler<Store> for AwardStats {
     fn run(ctx: mut Ctx<Store>) ! Error {
-        let n = try ctx.r.count(MAX_LIST)
-        var body = Writer.new()
-        var kept = 0
-        for _ in 0usize..n {
-            let category = try ctx.r.varint()
-            let stat = try ctx.r.varint()
-            let amount = try ctx.r.varint()
-            var to = stat
-            var keep = true
-            if category == 0 {
-                to = try ctx.store.down.maps.block(stat)
-                keep = round_trips(stat, to, try ctx.store.up.maps.block(to))
-            } else if category >= 1 and category <= 5 {
-                to = try ctx.store.down.maps.item(stat)
-                keep = round_trips(stat, to, try ctx.store.up.maps.item(to))
-            } else if category == 6 or category == 7 {
-                to = try ctx.store.down.maps.entity(stat)
-                keep = round_trips(stat, to, try ctx.store.up.maps.entity(to))
-            } else if category != 8 {
-                fail "unknown statistic category {category}"
-            }
-            if keep {
-                body.varint(category)
-                body.varint(to)
-                body.varint(amount)
-                kept += 1
-            }
+        var all = try Passing.of(mut ctx.r)
+        loop {
+            let (kind, id) = (try all.next(mut ctx.r, ctx.store.down.maps.ids, ctx.store.up.maps.ids)) else break
+            try all.put(mut ctx.r, kind, try stat(ctx.store, kind, id))
         }
-        ctx.w.varint(kept)
-        ctx.w.raw(body.into_bytes())
+        all.end(mut ctx.w)
     }
+}
+
+// Statistic `id` of `kind` in 26.3, or none if 26.3 lacks the mob it counts. For all that is no block and no item.
+fn stat(s: Store, kind: i32, id: i32) -> i32? ! Error {
+    if kind == 6 or kind == 7 {
+        let to = try s.down.maps.entity(id)
+        return if round_trips(id, to, try s.up.maps.entity(to)) { some(to) } else { none }
+    }
+    if kind != 8 { fail "unknown statistic category {kind}" }
+    return some(id)
 }
 
 /// `entity_effect` (vanilla `update_mob_effect`): the effect.
