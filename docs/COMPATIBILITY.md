@@ -38,7 +38,7 @@ This page is about the newest code. The last release, 0.3.0, is a little behind 
 | 1.19.3 | 761 | ✅ | ✅ 1.19.3 | 🟩 99 % | 🟩 100 % | 🟨 88 % | 🟩 98 % | 🟩 96 % | 🟩 97 % | 🟩 95 % ▸ | With the pack, a newer mob that looks like the real one has no shadow on the ground, and a happy ghast still looks like an older mob (1.9 to 1.19.3); without the pack a shelf looks like an open trapdoor of its wood; what is on a shelf hovers before it and turns, as something dropped does; without the pack the smithing table opens as a hopper; a brush at work goes up and down like a tool and raises no dust, and others only hear it; with the pack, a decorated pot shows plain sides, whatever sherds it is made of (1.9 to 1.19.3) |
 | 1.19.1 to 1.19.2 | 760 | ✅ | ✅ 1.19.2 | 🟩 97 % | 🟩 100 % | 🟨 87 % | 🟩 98 % | 🟩 93 % | 🟩 97 % | 🟩 95 % ▸ | On a server in online mode nobody sees their chat until the owner sets `enforce-secure-profile=false`; a worn piglin head looks like a skeleton skull |
 | 1.19 | 759 | ✅ | ✅ 1.19 | 🟩 97 % | 🟩 100 % | 🟨 87 % | 🟩 98 % | 🟩 93 % | 🟩 97 % | 🟩 95 % ▸ | |
-| 1.18.2 | 758 | ✅ | ✅ 1.18.2 | 🟩 97 % | 🟩 100 % | 🟨 82 % | 🟩 98 % | 🟩 93 % | 🟩 97 % | 🟩 95 % ▸ | The inventory key in a boat with a chest opens the player's own inventory, not the chest, which a click with the sneak key held opens (1.12 to 1.18.2); the chest in a boat is three fifths as wide as the real one (1.9 to 1.18.2); the game doesn't show a goat horn being blown |
+| 1.18.2 | 758 | ✅ | ✅ 1.18.2 | 🟩 97 % | 🟩 100 % | 🟨 82 % | 🟩 98 % | 🟩 93 % | 🟩 97 % | 🟩 95 % ▸ | The inventory key in a boat with a chest opens the player's own inventory, not the chest, which a click with the sneak key held opens (1.12 to 1.18.2); the chest in a boat is three fifths as wide as the real one (1.9 to 1.18.2); the game doesn't show a goat horn being blown; a loom offers the curly border and the bricks without their banner pattern too, and a click on one of them does nothing (1.14 to 1.18.2) |
 | 1.18 to 1.18.1 | 757 | ✅ | ✅ 1.18.1 | 🟩 97 % | 🟩 100 % | 🟨 82 % | 🟩 98 % | 🟩 93 % | 🟩 97 % | 🟩 95 % ▸ | |
 | 1.17.1 | 756 | ✅ | ✅ 1.17.1 | 🟩 97 % | 🟩 100 % | 🟨 82 % | 🟩 97 % | 🟩 93 % | 🟩 97 % | 🟩 95 % ▸ | |
 | 1.17 | 755 | ✅ | ✅ 1.17 | 🟩 97 % | 🟩 100 % | 🟨 82 % | 🟩 97 % | 🟩 93 % | 🟩 97 % | 🟩 95 % ▸ | |
@@ -132,6 +132,7 @@ has seen every one of them there. What was played is in the two columns behind t
 | The inventory key in a boat with a chest opens the player's own inventory, not the chest, which a click with the sneak key held opens | 1.12 to 1.18.2 | read in code |
 | The chest in a boat is three fifths as wide as the real one | 1.9 to 1.18.2 | measured |
 | The game doesn't show a goat horn being blown | 1.8 to 1.18.2 | read in code |
+| A loom offers the curly border and the bricks without their banner pattern too, and a click on one of them does nothing | 1.14 to 1.18.2 | measured |
 | Players see 256 of the world's 384 blocks of height | 1.8 to 1.16.5 | measured |
 | One quick click is enough to break a candle, which takes the button for a moment on 26.4.1 | 1.8 to 1.16.5 | measured |
 | With the pack the sky has no clouds, and without it they hang right above the sea | 1.8 to 1.16.5 | measured |
