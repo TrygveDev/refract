@@ -78,15 +78,23 @@ export function byMark (lines) {
   return heard
 }
 
+// From 1.9 on the server says what turns a sound down, and the tests never say music. 1.8 goes by its own list, so its music is heard only while music is on.
+const goesByList = (version) => toProtocol(version) < 107
+
+/** What a game needs in its `options.txt` for every sound to be heard. Its own music is on then too (`playSounds`). */
+export const allTurnedUp = (version) => goesByList(version) ? { soundCategory_music: '1.0' } : {}
+
+const isMusic = (sound) => /^(minecraft:)?music\./.test(sound)
+
 /**
  * For a player with the game `version`, from Mojang's lists: `judge`, and `has`, whether our table says that this game has the
- * recordings of a sound, or gets them with its pack, which brings those of `newer`.
+ * recordings of a sound, or gets them with its pack, which brings those of `newer`. `ownMusic` says whether the game plays music by itself too.
  */
 export async function earsFor (version, newer = []) {
   const [here, newest] = await Promise.all([version, gameVersionOf(NEWEST)].map(soundFiles))
   const known = (sound) => sameAs(sound, toProtocol(version))
   // A few sounds are there and silent, such as a cod's, and the steps on roots before 1.18.
-  return { judge: judgeOf(here, newest, known), has: (sound) => newer.includes(sound) || [here.sounds.get(known(sound)), newest.sounds.get(sound)].every(files => files?.length) }
+  return { judge: judgeOf(here, newest, known), has: (sound) => newer.includes(sound) || [here.sounds.get(known(sound)), newest.sounds.get(sound)].every(files => files?.length), ownMusic: goesByList(version) }
 }
 
 const KINDS = ['right', 'own', 'another', 'nothing']
@@ -171,6 +179,11 @@ export async function playSounds (t, wanted) {
       const again = new Map((await play(t, missed)).map(r => [r.sound, r]))
       rows = rows.map(r => again.get(r.sound) ?? r)
     }
+    // Music the game began by itself could be taken for what it was asked for. It doesn't begin twice in a minute (`MusicTicker`, 1.8.9 jar).
+    if (t.ears.ownMusic && all.some(isMusic)) {
+      const again = new Map((await play(t, all.filter(isMusic))).map(r => [r.sound, r]))
+      rows = rows.map(r => again.has(r.sound) && ['right', 'own'].includes(r.heard) ? again.get(r.sound) : r)
+    }
     t.sounds.push(...rows)
     for (const kind of KINDS) notes[kind] = rows.filter(r => r.heard === kind).length
     if (!notes.right && !notes.another) throw new Error('the game said of no sound that it played it')
@@ -193,7 +206,7 @@ async function play (t, names) {
   await t.client.waitFor(new RegExp(`\\[CHAT\\] sound ${names.length}$`), 60000, from)
   const heard = byMark(t.client.lines.slice(from))
   return names.map((sound, n) => {
-    const [played] = heard.get(n) ?? []
+    const played = heard.get(n)?.find(p => isMusic(sound) || !isMusic(p.event))
     return { sound, as: played?.event ?? null, file: played?.file ?? null, heard: t.ears.judge(sound, played) }
   })
 }
