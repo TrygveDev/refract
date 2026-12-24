@@ -42,11 +42,13 @@ import steps.s777_778.looks.{ItemLooks}
 import steps.s777_778.maps.{DISPENSE_BEHAVIOR, Maps, SILENT_777}
 import steps.s777_778.numbers.{numbers_of}
 import steps.s777_778.own_lines
+import steps.s777_778.told.{tell}
 import steps.s777_778.unseen.{ENCHANTMENTS, STORED_ENCHANTMENTS, Unseen, unshow}
 import textures.trims.{LACKS_PATTERNS, PICTURED}
 import types.hashed.{Hashed}
 import types.parts.{Parts}
 import types.patch.{ATTRIBUTE_MODIFIERS, CUSTOM_DATA, DYED_COLOR_778, ITEM_NAME, JUKEBOX_PLAYABLE_778, Patch, TRIM_778, UNBREAKABLE}
+import types.rules.{FLAT_FROM, Shown}
 import types.substitute.{checked}
 import wire.{MAX_STRING, Reader, Writer, from_hex, to_hex}
 
@@ -68,6 +70,11 @@ const PROFILE: i32 = 73
 /// So a debug stick from a saved hotbar begins again with the first property of each block.
 const SERVERS_OWN: [i32; 2] = [DEBUG_STICK_STATE, 82]
 const DEBUG_STICK_STATE: i32 = 60
+/// How many blocks of a tool's rule are looked up state by state, which takes up to 80 microseconds for a wall on 1.8. Those behind them go as what
+/// their number falls back to.
+const LOOKED_THROUGH: usize = 256
+pub const CAN_PLACE_ON: i32 = 14
+pub const CAN_BREAK: i32 = 15
 const CONTAINER: i32 = 78
 // What a stack is called by: custom_name, item_name, potion_contents, written_book_content, lodestone_tracker,
 // profile and base_color.
@@ -115,6 +122,8 @@ pub struct Items {
     pub maps: Maps
     /// Set for a client that has Refract's resource pack.
     pub looks: ItemLooks? = none
+    /// What a client with the pack has under the models that displays draw over a block: one of its states, and the state there (`textures.looks.Coats.beneath`).
+    pub beneath: List<(i32, i32)> = []
     /// The server's enchantments that the client lacks.
     pub unseen: Unseen = Unseen {}
     /// The server's songs, in its order.
@@ -172,7 +181,8 @@ impl Items {
         }
         w.varint(count)
         var item = try r.varint()
-        var patch = try self.patch(mut r, 0)
+        // As if it lay in another stack: whoever has it, this player digs nothing with it (`rule`).
+        var patch = try self.patch(mut r, 1)
         // One that says itself what it looks like, from 1.21.2 on, looks like that.
         if let (leather, dye) = leather_for(item, self.client) {
             if not patch.says(EQUIPPABLE) and not self.shows_worn(item, patch) {
@@ -222,8 +232,9 @@ impl Items {
         }
         w.varint(count)
         let item = try r.varint()
-        var patch = try self.patch(mut r, depth)
+        var patch = try self.patch(mut r, if named { depth } else { depth + 1 })
         w.varint(try self.stand_in(item, mut patch, depth, named, usual or (held and self.rests(item))))
+        if named { try tell(mut patch, self.maps) }
         patch.write(mut w)
     }
 
@@ -331,6 +342,7 @@ impl Items {
         let count = try r.varint()
         var patch = try self.patch(mut r, depth)
         w.varint(try self.stand_in(item, mut patch, depth, named))
+        if named { try tell(mut patch, self.maps) }
         w.varint(count)
         patch.write(mut w)
     }
@@ -585,6 +597,12 @@ impl Items {
         let kind = try r.varint()
         let c = try self.maps.canon(kind)
         var one = Writer.new()
+        if (c == CAN_PLACE_ON or c == CAN_BREAK) and depth == 0 and self.maps.down() {
+            // It has the same number in 26.3.
+            let body = try self.rule(c, mut r, mut patch)
+            patch.add(c, c, body)
+            return
+        }
         try self.component(c, mut r, mut one, depth)
         if self.maps.down() {
             if SERVERS_OWN.contains(c) { return }
@@ -595,6 +613,49 @@ impl Items {
         if let to = try self.maps.component(kind) {
             patch.add(c, to, one)
         }
+    }
+
+    // `can_place_on` or `can_break` of the stack itself, going down: a block the client doesn't know goes as all it has in its place (`types.rules`).
+    // Where the client would name other blocks than the server, `patch` notes which they are (`told`).
+    fn rule(self, c: i32, r: mut Reader, patch: mut Patch) -> Writer ! Error {
+        let shown = Shown.on(self.client)
+        var w = Writer.new()
+        var all: List<i32> = []
+        var (known, listed) = (self.client >= FLAT_FROM, true)
+        for _ in 0usize..(try list(mut r, mut w)) {
+            if not (try present(mut r, mut w)) {
+                listed = false
+            } else {
+                let n = try r.varint()
+                if n < 0 or (n > 0 and usize.wrap(n - 1) > r.left()) { fail "a set of {n - 1} entries with {r.left()} bytes left" }
+                if n == 0 {
+                    w.varint(0)
+                    try string(mut r, mut w)
+                    listed = false
+                } else {
+                    var set: List<i32> = []
+                    for _ in 1..n {
+                        let block = try r.varint()
+                        if not all.contains(block) { all.push(block) }
+                        var there: List<i32> = []
+                        if not shown.knows(block) {
+                            known = false
+                            if all.len() <= LOOKED_THROUGH { there = shown.of(block, self.maps.ids.maps.value.states, self.beneath) }
+                        }
+                        if there.is_empty() { there.push(block) }
+                        for one in there {
+                            let to = try self.maps.block(one)
+                            if not set.contains(to) { set.push(to) }
+                        }
+                    }
+                    w.count(set.len() + 1usize)
+                    for to in set { w.varint(to) }
+                }
+            }
+            try self.matchers(mut r, mut w, 0)
+        }
+        if listed and not known { patch.rules.push((c, all)) }
+        return w
     }
 
     // The body of the component whose 26.4 ID is `c`.
@@ -637,8 +698,7 @@ impl Items {
                     _ = try varint(mut r, mut w)
                 }
             },
-            // can_place_on, can_break
-            14 | 15 => {
+            CAN_PLACE_ON | CAN_BREAK => {
                 let n = try list(mut r, mut w)
                 for _ in 0usize..n {
                     try self.block_predicate(mut r, mut w, depth)
@@ -1148,6 +1208,11 @@ impl Items {
         if try present(mut r, mut w) {
             try self.id_set(mut r, mut w, SetOf.Blocks)
         }
+        try self.matchers(mut r, mut w, depth)
+    }
+
+    // What of a block predicate comes after the blocks.
+    fn matchers(self, r: mut Reader, w: mut Writer, depth: i32) ! Error {
         if try present(mut r, mut w) {
             let n = try list(mut r, mut w)
             for _ in 0usize..n {

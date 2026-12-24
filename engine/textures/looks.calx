@@ -205,6 +205,20 @@ impl Coats {
         return out
     }
 
+    /// The blocks with something else under their models than the stand-in, each with the state that is there, once for every such state.
+    pub fn beneath(self) -> List<(i32, i32)> {
+        var out: List<(i32, i32)> = []
+        if self.unders.is_empty() { return out }
+        for (first, count) in self.runs() {
+            for state in first..first + count {
+                if let lies = self.lies(state) {
+                    if not out.contains((first, lies)) { out.push((first, lies)) }
+                }
+            }
+        }
+        return out
+    }
+
     /// The states that have some, as the first and the count of each block.
     pub fn runs(self) -> List<(i32, i32)> { return self.blocks.map(|b| (b.first, i32.wrap(self.patterns[b.pattern].len()))) }
 }

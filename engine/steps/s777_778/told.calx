@@ -1,0 +1,74 @@
+/// What a tooltip says a tool may break or be placed on, for a client that lacks some of those blocks.
+///
+/// The rule has other blocks there than on the server (`types.rules`), and the client would list those: a brown mushroom block for a pale oak log.
+/// Before 1.13 it calls all six kinds of planks oak. So its own list is hidden, and the same lines stand at the end of the item's lore as the
+/// newest game writes them (`ItemStack.addDetailsToTooltip` and `AdventureModePredicate` in 26.4.1), which is where the client has its own.
+///
+/// Nothing on the stack says that these lines are ours. A creative player who hands it back gives the server its own stack again (`whole`).
+module steps.s777_778.told
+
+import nbt.tag.{Form, write}
+import std.nbt.{Tag}
+import steps.s777_778.maps.{Maps}
+import steps.s777_778.unseen.{compound, said}
+import types.patch.{LORE, Patch, TOOLTIP_DISPLAY}
+import types.rules.{key_of}
+import wire.{Reader, Writer}
+
+/// More lines than this no game reads (`ItemLore.MAX_LINES`).
+const MAX_LINES: usize = 256
+/// `can_place_on` and `can_break`, and what stands above their blocks, in the order of the newest game.
+const HEADS: [(i32, str); 2] = [(15, "item.canBreak"), (14, "item.canPlace")]
+
+fn line(key: own String, color: str) -> Tag { return compound([("translate", Tag.String(key)), ("color", said(color)), ("italic", Tag.Byte(0))]) }
+
+/// Writes the blocks of `patch.rules` below the item's lore and hides the client's own list of them.
+pub fn tell(patch: mut Patch, maps: Maps) ! Error {
+    if patch.rules.is_empty() { return }
+    // What the stack hides already, as it is written for the client. Neither component has another number there.
+    var hidden = List<i32>()
+    if let body = patch.body_of(TOOLTIP_DISPLAY) {
+        var r = Reader.new(body)
+        if try r.bool() { return }
+        for _ in 0usize..(try r.count(MAX_LINES)) { hidden.push(try r.varint()) }
+    }
+    if hidden.contains(LORE) { return }
+    var lines: List<Tag> = []
+    for (c, head) in HEADS {
+        for (of, blocks) in patch.rules {
+            if of != c or hidden.contains(c) { continue }
+            lines.push(compound([("text", said(""))]))
+            lines.push(line(String(head), "gray"))
+            for block in blocks {
+                if let key = key_of(block) { lines.push(line(key, "dark_gray")) }
+            }
+            hidden.push(c)
+        }
+    }
+    if lines.is_empty() { return }
+    var body = Writer.new()
+    var before = 0usize
+    if let lore = patch.body_of(LORE) {
+        var r = Reader.new(lore)
+        before = try r.count(MAX_LINES)
+        r.copy_rest_to(mut body)
+    }
+    let n = lines.len().min(MAX_LINES - before)
+    for i in 0usize..n {
+        var one = Writer.new()
+        write(mut one, Form.Nameless, some(lines[i].copy()))
+        var r = Reader.new(one.into_bytes())
+        try maps.text(mut r, mut body)
+    }
+    try patch.take_out(LORE, LORE)
+    var lore = Writer.new()
+    lore.count(before + n)
+    lore.append(body)
+    _ = patch.give(LORE, LORE, lore)
+    try patch.take_out(TOOLTIP_DISPLAY, TOOLTIP_DISPLAY)
+    var display = Writer.new()
+    display.bool(false)
+    display.count(hidden.len())
+    for kind in hidden { display.varint(kind) }
+    _ = patch.give(TOOLTIP_DISPLAY, TOOLTIP_DISPLAY, display)
+}

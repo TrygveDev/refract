@@ -66,6 +66,8 @@ pub struct Patch {
     /// the client knows. The codec sets both.
     pub unseen: List<(i32, i32, i32)> = []
     pub shines: bool = false
+    /// What the stack may break or be placed on, where the client would say it wrong: the component, and the blocks. The codec sets it.
+    pub rules: List<(i32, List<i32>)> = []
     // The stack has a name of its own, or takes the item's away.
     has_name: bool
 }

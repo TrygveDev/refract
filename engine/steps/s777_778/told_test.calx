@@ -1,0 +1,137 @@
+/// What a tool may break on a game that lacks some of the blocks: the rule itself, and what its tooltip says.
+module steps.s777_778.told_test
+
+import gen.blocks.{NAMES}
+import nbt.tag.{Form, read, write}
+import std.nbt.{Tag}
+import steps.s777_778.items.{CAN_BREAK, CAN_PLACE_ON, Items}
+import steps.s777_778.looks.{Look}
+import steps.s777_778.maps.{Maps}
+import steps.s777_778.unseen.{said}
+import textures.looks.{looks_for}
+import types.patch.{LORE, TOOLTIP_DISPLAY}
+import wire.{Reader, Writer}
+
+fn numbered(name: str) -> i32 { return i32.wrap(NAMES.to_list().position(|n| n == name)!) }
+
+// The codec for a client, with Refract's pack or without.
+fn server_for(client: i32, pack: bool) -> Items {
+    var items = Items.new(Maps.between(778, 777)!)
+    items.maps.ids.client = client
+    items.client = client
+    if pack {
+        let looks = looks_for(client)
+        var look = Look {}
+        look.dress(mut items.maps.ids.maps.value.states, looks.states)
+        items.beneath = looks.coats.beneath()
+    }
+    return items
+}
+
+// A rule with one predicate that names `blocks`, or a tag if there are none.
+fn rule(blocks: List<str>) -> Writer {
+    var w = Writer.new()
+    w.varint(1)
+    w.bool(true)
+    if blocks.is_empty() {
+        w.varint(0)
+        w.string(String("minecraft:logs"), 100)
+    } else {
+        w.count(blocks.len() + 1usize)
+        for name in blocks { w.varint(numbered(name)) }
+    }
+    // No properties, no NBT and neither kind of matchers.
+    w.bool(false)
+    for _ in 0..3 { w.u8(0u8) }
+    return w
+}
+
+fn tool(components: List<(i32, Writer)>) -> List<u8> {
+    var w = Writer.new()
+    for n in [1, 888, i32.wrap(components.len()), 0] { w.varint(n) }
+    for (c, body) in components {
+        w.varint(c)
+        w.append(body)
+    }
+    return w.into_bytes()
+}
+
+struct Seen {
+    // The blocks of `can_break`, as 26.4 calls those that 26.3 has.
+    blocks: List<str> = []
+    lines: List<String> = []
+    hidden: List<i32> = []
+}
+
+fn seen(items: Items, body: List<u8>) -> Seen ! Error {
+    var r = Reader.new(body.copy())
+    var w = Writer.new()
+    try items.slot(mut r, mut w)
+    assert(r.left() == 0usize)
+    var back = Reader.new(w.into_bytes())
+    let up = Items.new(Maps.between(777, 778)!)
+    let (stack, _) = (try up.split(mut back))!
+    var out = Seen {}
+    for (c, given) in stack.added {
+        var one = Reader.new(given.copy())
+        if c == CAN_BREAK {
+            _ = try one.varint()
+            _ = try one.bool()
+            for _ in 1..(try one.varint()) { out.blocks.push(NAMES[usize.wrap(try up.maps.block(try one.varint()))]) }
+        } else if c == LORE {
+            for _ in 0..(try one.varint()) {
+                let text = (try read(mut one, Form.Nameless)) ?? Tag.End
+                out.lines.push((text.as_str() ?? (text.get(String("translate")) ?? text.get(String("text")) ?? Tag.End).as_str()) ?? String("?"))
+            }
+        } else if c == TOOLTIP_DISPLAY {
+            _ = try one.bool()
+            for _ in 0..(try one.varint()) { out.hidden.push(try one.varint()) }
+        }
+    }
+    return out
+}
+
+@test
+fn a_block_the_game_has_stays_as_it_is() ! Error {
+    let body = tool([(CAN_BREAK, rule(["stone", "furnace"]))])
+    for client in [393, 754, 765, 777] {
+        for pack in [false, true] {
+            let there = try seen(server_for(client, pack), body)
+            assert(there.blocks == ["stone", "furnace"] and there.lines.is_empty() and there.hidden.is_empty(), "{client}: {there.blocks}")
+        }
+    }
+}
+
+@test
+fn a_newer_block_is_what_the_client_has_in_its_place() ! Error {
+    let body = tool([(CAN_BREAK, rule(["stone", "poplar_slab"]))])
+    // A whole block of two slabs is planks.
+    let plain = try seen(server_for(765, false), body)
+    assert(plain.blocks == ["stone", "oak_slab", "oak_planks"], "{plain.blocks}")
+    // The tooltip has the blocks of the server.
+    assert(plain.lines == ["", "item.canBreak", "block.minecraft.stone", "block.minecraft.poplar_slab"] and plain.hidden == [CAN_BREAK], "{plain.lines}")
+    // With the pack it is something else, which no player would guess.
+    let dressed = try seen(server_for(765, true), body)
+    assert(dressed.blocks[0] == "stone" and dressed.blocks != plain.blocks, "{dressed.blocks}")
+    assert(dressed.lines == plain.lines)
+}
+
+@test
+fn the_lines_stand_below_the_items_own() ! Error {
+    var mine = Writer.new()
+    mine.varint(1)
+    write(mut mine, Form.Nameless, some(said("Mine")))
+    let both = [(LORE, mine), (CAN_PLACE_ON, rule(["stone"])), (CAN_BREAK, rule(["stone"]))].to_list()
+    let there = try seen(server_for(340, false), tool(both))
+    assert(there.lines == ["Mine", "", "item.canBreak", "block.minecraft.stone", "", "item.canPlace", "block.minecraft.stone"], "{there.lines}")
+    assert(there.hidden == [CAN_BREAK, CAN_PLACE_ON])
+    // A stack that hides its rule, or everything, says nothing of it on an older game either.
+    let displays: List<List<u8>> = [[0, 0, 1, u8.wrap(CAN_BREAK)], [0, 1, 0]]
+    for display in displays {
+        let quiet = try seen(server_for(340, false), tool([(CAN_BREAK, rule(["stone"])), (TOOLTIP_DISPLAY, Writer.on(display.copy()))]))
+        assert(quiet.lines.is_empty(), "{quiet.lines}")
+    }
+    // Which blocks a tag has nobody here knows.
+    let tagged = try seen(server_for(340, false), tool([(CAN_BREAK, rule([]))]))
+    assert(tagged.lines.is_empty() and tagged.hidden.is_empty())
+}

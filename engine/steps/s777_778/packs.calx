@@ -782,6 +782,7 @@ fn finish(ctx: mut Ctx<Store>, loaded: bool) {
         ctx.store.look.turns = false
         ctx.store.look.undress(mut ctx.store.down.maps.ids.maps.value.states)
         ctx.store.down.looks = none
+        ctx.store.down.beneath = []
         ctx.store.up.looks = none
         coats.undress(mut ctx)
         // One who comes while the packs are made gets theirs in the world, and so does the first beside a server's own.
@@ -815,6 +816,7 @@ fn wear(ctx: mut Ctx<Store>) {
     let ghosts = coats.ghosts(ctx)
     ctx.store.coats.dress(looks.coats, looks.how, usize.wrap(ctx.number("newer_textures_displays")), ghosts, ctx.store.look.plainly(ctx.store.down.maps.ids.maps.value.states, looks.coats.unders))
     ctx.store.down.looks = some(ItemLooks.of(looks))
+    ctx.store.down.beneath = looks.coats.beneath()
     ctx.store.up.looks = some(ItemLooks.of(looks))
     // Half as many mobs as with displays: a game draws an armor stand more slowly, and blocks have what is left of theirs (`Laid.lend`).
     let most = usize.wrap(if ctx.words.client < DISPLAYS { (ctx.number("newer_mobs") + 1) / 2 } else { ctx.number("newer_mobs") })
