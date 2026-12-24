@@ -18,9 +18,8 @@ import steps.s777_778.maps.{FALLING_BLOCK, MENU_JUKEBOX, Maps, PLAYER_778, SILEN
 import steps.s777_778.laid.{Coated}
 import steps.s777_778.obstacles.{Found, set_in}
 import steps.s777_778.packs.{joined}
-import steps.s777_778.shelved.{SHELF, states_at}
 import steps.s777_778.particles.{particle_for}
-import steps.s777_778.shelved.{SHELF}
+import steps.s777_778.shelved.{SHELF, states_at}
 import steps.s777_778.shelves.{lay_out}
 import steps.s777_778.store.{Store}
 import steps.s777_778.values.{END, next, particle, recipe_display, slot_display, value}

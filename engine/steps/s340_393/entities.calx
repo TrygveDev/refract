@@ -6,9 +6,8 @@ import nbt.tag.{Form, copy}
 import fish.{KINDS, UNSEEN}
 import step.{Ctx, Handler}
 import steps.s340_393.chunk.{effect_state, state}
-import steps.s340_393.falls.{FLOATS_FROM, LEVITATION}
 import steps.s340_393.dust.{specks}
-import steps.s340_393.falls.{LEVITATION}
+import steps.s340_393.falls.{FLOATS_FROM, LEVITATION}
 import steps.s340_393.fish.{SHOWS, Told, comes, leave, told}
 import steps.s340_393.items.{down}
 import steps.s340_393.legacy.{legacy}
