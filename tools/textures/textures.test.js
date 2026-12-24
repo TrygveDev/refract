@@ -7,10 +7,12 @@ import test from 'node:test'
 import { fileURLToPath, pathToFileURL } from 'node:url'
 import { embedded, stale } from './build.js'
 import { CLIENTS, meta } from './clients.js'
-import { items } from './data.js'
+import { blocks, items, states } from './data.js'
 import { Files } from './files.js'
 import { dressWorn, restsFor, staysFor } from './items.js'
 import { MAPPINGS, sources } from './kept.js'
+import { below } from './mappings.js'
+import { shownOn } from './shown.js'
 import { clouds, faults } from './verify.js'
 import { lackedWorn, runs } from './version.js'
 import { wornModel } from './worn.js'
@@ -209,7 +211,10 @@ test('up to 1.16.5 a pack takes the clouds away, and later none does', () => {
 
 test('what a pack lacks is found', () => {
   const zip = files => ({ files: new Map(Object.keys(files).map(f => [`assets/minecraft/${f}`, {}])), readPath: p => Buffer.from(JSON.stringify(files[p.slice(17)])) })
-  const client = zip({ 'textures/item/there.png': null, 'atlases/a.json': { sources: [{ textures: ['trims/x'], permutations: { gold: 'y' } }] } })
+  const client = zip({
+    'textures/item/there.png': null, 'textures/entity/chest.png': null, 'atlases/a.json': { sources: [{ textures: ['trims/x'], permutations: { gold: 'y' } }] },
+    'atlases/blocks.json': { sources: [{ type: 'directory', source: 'item', prefix: 'item/' }] }
+  })
   const look = (model, protocol = 754) => faults(zip({ 'models/item/a.json': model }), client, protocol)
   assert.deepEqual(look({ parent: 'builtin/generated', textures: { layer0: 'item/there', layer1: 'minecraft:trims/x_gold' } }), [])
   assert.match(look({ parent: 'item/none' })[0], /item\/none, which is nowhere/)
@@ -222,6 +227,11 @@ test('what a pack lacks is found', () => {
   assert.deepEqual(list('paletted_permutations'), [])
   for (const own of [{ textures: ['item/none'] }, { palette_key: 'item/none' }, { permutations: { gold: 'item/none' } }]) assert.match(list('paletted_permutations', own)[0], /item\/none, which is nowhere/)
   assert.match(list('directory')[0], /of the kind directory/)
+  // From 1.19.3 on a model can only name what the game has put on the sheet of blocks.
+  const chest = (protocol, more) => faults(zip({ 'models/item/a.json': { textures: { one: 'item/there', all: 'entity/chest' } }, ...more }), client, protocol)
+  assert.deepEqual(chest(760), [])
+  assert.match(chest(761).join(), /^[^,]*no list with the picture entity\/chest/)
+  assert.deepEqual(chest(761, { 'atlases/blocks.json': { sources: [{ type: 'single', resource: 'minecraft:entity/chest' }] } }), [])
 })
 
 const jar = files => {
@@ -288,4 +298,54 @@ test('runs and pairs say the same', () => {
   const back = runs(pairs).flatMap(([first, count, target, step]) => Array.from({ length: count }, (_, i) => [first + i, target + i * step]))
   assert.deepEqual(back, pairs)
   assert.deepEqual(runs(pairs, id => id < 3 ? 'copper' : 'waxed_copper'), [[1, 2, 9, 0], [3, 1, 9, 0], [7, 3, 20, 1], [10, 1, 5, 0]])
+})
+
+test('what a player waits for looks another way once it is there, on every version', () => {
+  const there = {
+    wheat: p => p.age === '7',
+    carrots: p => p.age === '7',
+    potatoes: p => p.age === '7',
+    beetroots: p => p.age === '3',
+    nether_wart: p => p.age === '3',
+    cocoa: p => p.age === '2',
+    sweet_berry_bush: p => p.age > 1,
+    cave_vines: p => p.berries === 'true',
+    cave_vines_plant: p => p.berries === 'true',
+    pitcher_crop: p => p.age === '4',
+    beehive: p => p.honey_level === '5',
+    bee_nest: p => p.honey_level === '5',
+    composter: p => p.level > 6
+  }
+  for (const [protocol, down] of [47, ...CLIENTS.flatMap(c => c.protocols)].map(p => [p, below(p)])) {
+    const seen = (name, is) => new Set([...states(blocks.get(name))].filter(([, props]) => is(props)).map(([id]) => down[id]))
+    for (const [name, is] of Object.entries(there)) assert.ok(seen(name, is).isDisjointFrom(seen(name, p => !is(p))), `${name} on ${protocol}`)
+    // These two become another block.
+    assert.ok(seen('torchflower', () => true).isDisjointFrom(seen('torchflower_crop', () => true)), `torchflower on ${protocol}`)
+    assert.ok(seen('lava_cauldron', () => true).isDisjointFrom(seen('cauldron', () => true)), `lava in a cauldron on ${protocol}`)
+  }
+})
+
+test('before 1.13 a sapling is aimed at like a sapling', () => {
+  for (const protocol of [110, 210, 315, 340]) {
+    const [down, on] = [below(protocol), new Map(shownOn(protocol).looks)]
+    for (const [id] of states(blocks.get('cherry_sapling'))) assert.equal(down[on.get(id) ?? id] >> 4, 6, `protocol ${protocol}`)
+  }
+})
+
+test('no green shows between the gray leaves of a pale oak sapling', () => {
+  for (const protocol of [110, 210, 315, 340]) {
+    const { looks, under } = shownOn(protocol)
+    const on = new Map([...looks, ...under])
+    for (const [id] of states(blocks.get('pale_oak_sapling'))) assert.ok(on.has(id), `protocol ${protocol}`)
+  }
+})
+
+// A coat of a composter lies over the stand-in, and the game draws the water of that by itself.
+test('the water in a cauldron stands no higher than the compost of the block it stands in for', () => {
+  const down = below(340)
+  for (const [id, { level }] of states(blocks.get('composter'))) {
+    const [block, water] = [down[id] >> 4, down[id] & 15]
+    assert.equal(block, 118)
+    if (water) assert.ok(6 + 3 * water <= 1 + 2 * Math.min(level, 7), `composter ${level}`)
+  }
 })

@@ -67,6 +67,15 @@ test('what lies under a block is no worse to bump into, to dig and to see by tha
   assert.equal(lying({ light: 14 }, {}, { empty: [{}] }), 'empty_0')
 })
 
+test('a low block lies over one that is wider, as a player steps onto either', () => {
+  const [pot, eggs] = [{ collision: [[5, 0, 5, 11, 6, 11]] }, [[1, 0, 1, 15, 7, 15]]]
+  assert.equal(lying({ collision: eggs }, pot, { empty: [{ collision: SLAB }] }), 'empty_0')
+  // Not one that is a wall for them, nor for a block that hangs or is a wall itself.
+  assert.equal(lying({ collision: eggs }, pot, { empty: [{ collision: [[0, 0, 0, 16, 16, 16]] }] }), null)
+  assert.equal(lying({ collision: [[1, 9, 1, 15, 16, 15]] }, pot, { empty: [{ collision: SLAB }] }), null)
+  assert.equal(lying({ collision: [[1, 0, 1, 15, 16, 15]] }, pot, { empty: [{ collision: SLAB }] }), null)
+})
+
 test('what the player clicks still takes the click', () => {
   const button = { block: { facts: { class: 'ButtonBlock', sound: 'any' } } }
   assert.equal(lying({ hard: 0.5 }, { hard: 0.5, kind: 'WoodButtonBlock' }, { ...button, empty: [{}] }), null)

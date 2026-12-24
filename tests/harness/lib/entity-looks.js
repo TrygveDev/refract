@@ -106,7 +106,8 @@ export const MADE = {
     { as: 'item_display', called: 'an Item Display of its item, as large as a dropped one', lost: 'growing and turning' }
   ],
   cushion: [
-    { as: 'armor_stand', called: 'a Falling Block of a carpet in its color, a quarter as high and clicked a whole block high, with an invisible seat', lost: 'three quarters of its height' },
+    { as: 'armor_stand', to: 107, called: 'a Falling Block of a carpet in its color, a quarter as high and clicked a whole block high, with an invisible seat', lost: 'three quarters of its height' },
+    { as: 'armor_stand', called: 'four Falling Blocks of a carpet in its color, one on the other, as high as a cushion and clicked a whole block high, with an invisible seat' },
     { as: 'interaction', called: 'a Block Display of a carpet in its color, four times as high as a carpet' }
   ]
 }

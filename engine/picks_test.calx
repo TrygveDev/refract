@@ -19,7 +19,7 @@ const ASKS_FROM: i32 = 769
 /// Blocks of 26.4.1 (`data/supplement/pc/26.4/blocks.json`): planks no older game has, and some of 1.20 and of all.
 const POPLAR_PLANKS: i32 = 27
 const CHERRY_PLANKS: i32 = 20
-const BIRCH_PLANKS: i32 = 17
+const WHITE_TERRACOTTA: i32 = 13624
 const STONE: i32 = 1
 
 fn id_of(protocol: i32, bound: Bound, packet: str) -> i32 {
@@ -195,7 +195,7 @@ fn a_picked_block_is_the_servers_on_every_version() ! Error {
         p.sees(number, [POPLAR_PLANKS])
         assert(p.there.is_empty() and p.here.is_empty())
     }
-    assert(taken_for(340, CHERRY_PLANKS) == given(BIRCH_PLANKS) and taken_for(754, CHERRY_PLANKS) == given(BIRCH_PLANKS))
+    assert(taken_for(340, CHERRY_PLANKS) == given(WHITE_TERRACOTTA) and taken_for(754, CHERRY_PLANKS) == given(WHITE_TERRACOTTA))
 }
 
 @test

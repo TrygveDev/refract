@@ -57,6 +57,63 @@ pub fn lore(source: String) -> String {
     return written(source, slanted(some('5')), some(slanted(some('5'))), MAX_TEXT).text
 }
 
+/// Component `source` for a place where the client draws the letters alone and drops their looks (`getUnformattedText`): each part has
+/// the codes of its look in front. What the client has its own words for stays a translation, so they come in the player's language.
+pub fn in_letters(source: String) -> String {
+    var parts = List<String>()
+    match parse(source.copy()) {
+        ok(tree) => pieces(tree, Look {}, mut parts),
+        err(_) => pieces(Json.Str(source.copy()), Look {}, mut parts),
+    }
+    return joined(parts)
+}
+
+// Old games refuse a list without anything in it.
+fn joined(parts: List<String>) -> String {
+    return if parts.is_empty() { String("\{\"text\":\"\"\}") } else { "\{\"text\":\"\",\"extra\":[{parts.join(",")}]\}" }
+}
+
+fn pieces(tree: Json, base: Look, out: mut List<String>) {
+    match tree {
+        Json.Array(parts) => {
+            for i in 0usize..parts.len() { pieces(parts[i], if i == 0usize { base } else { own_look(parts[0], base) }, mut out) }
+        },
+        Json.Object(m) => {
+            let look = own_look(tree, base)
+            if let key = m.find(String("translate")) {
+                out.push("{Json.Str(codes(none, look))}")
+                out.push("\{\"translate\":{key}{filled(m, look)}\}")
+            } else if let text = m.find(String("text")) { pieces(text, look, mut out) }
+            if let extra = m.find(String("extra")) {
+                if let Json.Array(parts) = extra {
+                    for part in parts { pieces(part, look, mut out) }
+                }
+            }
+        },
+        _ => {
+            var all = List<Letter>()
+            append(tree, base, MAX_TEXT, mut all)
+            var text = Written { limit: MAX_TEXT, now: none }
+            _ = pour(all, 0usize, mut text)
+            if text.text != "" { out.push("{Json.Str(text.text)}") }
+        },
+    }
+}
+
+// What a translation has in its gaps. After each the sentence goes on in its own look.
+fn filled(m: LinkedMap<String, Json>, look: Look) -> String {
+    let given = m.find(String("with")) else { return String() }
+    let Json.Array(parts) = given else return String()
+    var out = List<String>()
+    for part in parts {
+        var inside = List<String>()
+        pieces(part, look, mut inside)
+        inside.push("{Json.Str(codes(none, look))}")
+        out.push(joined(inside))
+    }
+    return ",\"with\":[{out.join(",")}]"
+}
+
 /// `text` without its codes.
 pub fn uncoded(text: String) -> String {
     var out = String()
@@ -315,6 +372,26 @@ fn a_component_becomes_codes() {
     for (source, limit, expected) in [("\"plain 😀 text\"", 64usize, "plain 😀 text"), ("\"plain text\"", 7, "plain t"), ("\"a \\\"b\\\"\"", 64, "a \"b\""), ("\"\"", 64, "")] {
         assert(legacy(String(source), limit) == expected, "{source}: {legacy(String(source), limit)}")
     }
+}
+
+@test
+fn the_looks_of_a_line_are_in_its_letters() {
+    for (source, expected) in [
+        ("\"plain\"", "[\"§rplain\"]"),
+        ("\{\"text\":\"20 \",\"color\":\"red\",\"extra\":[\{\"text\":\"of \",\"color\":\"gray\",\"bold\":true\},\"40\"]\}", "[\"§c20 \",\"§7§lof \",\"§c40\"]"),
+        ("[\{\"text\":\"\",\"color\":\"gold\"\},\"§lA§r b\"]", "[\"§6§lA§6 b\"]"),
+        (
+            "\{\"translate\":\"build.tooHigh\",\"color\":\"red\",\"with\":[\{\"text\":\"319\",\"color\":\"aqua\"\}],\"extra\":[\"!\"]\}",
+            "[\"§c\",\{\"translate\":\"build.tooHigh\",\"with\":[\{\"text\":\"\",\"extra\":[\"§b319\",\"§c\"]\}]\},\"§c!\"]",
+        ),
+    ] {
+        let got = in_letters(String(source))
+        assert(got == "\{\"text\":\"\",\"extra\":{expected}\}", "{source}: {got}")
+    }
+    for nothing in ["\"\"", "\{\"text\":\"\"\}", "[]", "\{\"text\":\"\",\"extra\":[\"\"]\}", ""] {
+        assert(in_letters(String(nothing)) == "\{\"text\":\"\"\}", "{nothing}: {in_letters(String(nothing))}")
+    }
+    assert(in_letters(String("not json \{")) == "\{\"text\":\"\",\"extra\":[\"§rnot json \{\"]\}")
 }
 
 @test

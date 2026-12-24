@@ -147,7 +147,14 @@ fn brew(item: String, effect: String) -> String {
     if effect == "empty" {
         return "Uncraftable {title(item)}"
     }
-    return "{bottle} of {title(effect)}"
+    // Three are called otherwise than their ID.
+    let what = match effect {
+        "wind_charged" => String("Wind Charging"),
+        "infested" => String("Infestation"),
+        "turtle_master" => String("the Turtle Master"),
+        _ => title(effect),
+    }
+    return "{bottle} of {what}"
 }
 
 // The key's words without its first, and the arguments after them.
@@ -270,7 +277,7 @@ fn the_texts_players_meet_most_are_written() {
 
 @test
 fn a_name_comes_from_the_id() {
-    let cases = [("block.minecraft.copper_block", "Block of Copper"), ("block.minecraft.exposed_cut_copper_stairs", "Exposed Cut Copper Stairs"), ("block.minecraft.red_candle_cake", "Cake with Red Candle"), ("block.minecraft.banner.gradient.light_blue", "Light Blue Gradient"), ("item.minecraft.music_disc_pigstep", "Music Disc"), ("item.minecraft.warped_fungus_on_a_stick", "Warped Fungus on a Stick"), ("item.minecraft.axolotl_bucket", "Bucket of Axolotl"), ("item.minecraft.powder_snow_bucket", "Powder Snow Bucket"), ("item.minecraft.mangrove_chest_boat", "Mangrove Boat with Chest"), ("item.minecraft.eye_armor_trim_smithing_template", "Eye Armor Trim"), ("item.minecraft.shield.black", "Black Shield"), ("item.minecraft.splash_potion.effect.slow_falling", "Splash Potion of Slow Falling"), ("item.minecraft.tipped_arrow.effect.luck", "Arrow of Luck"), ("item.minecraft.lingering_potion.effect.water", "Lingering Water Bottle"), ("item.minecraft.splash_potion.effect.awkward", "Awkward Splash Potion"), ("entity.minecraft.warden", "Warden"), ("entity.minecraft.chest_minecart", "Minecart with Chest"), ("entity.minecraft.villager.farmer", "Farmer"), ("biome.minecraft.old_growth_pine_taiga", "Old Growth Pine Taiga"), ("advancements.story.mine_stone.title", "Mine Stone"), ("gamerule.minecraft.advance_time", "Advance time"), ("trim_pattern.minecraft.rib", "Rib Armor Trim"), ("attribute.name.max_health", "Max Health"), ("enchantment.level.3", "III"), ("enchantment.level.10", "X")]
+    let cases = [("block.minecraft.copper_block", "Block of Copper"), ("block.minecraft.exposed_cut_copper_stairs", "Exposed Cut Copper Stairs"), ("block.minecraft.red_candle_cake", "Cake with Red Candle"), ("block.minecraft.banner.gradient.light_blue", "Light Blue Gradient"), ("item.minecraft.music_disc_pigstep", "Music Disc"), ("item.minecraft.warped_fungus_on_a_stick", "Warped Fungus on a Stick"), ("item.minecraft.axolotl_bucket", "Bucket of Axolotl"), ("item.minecraft.powder_snow_bucket", "Powder Snow Bucket"), ("item.minecraft.mangrove_chest_boat", "Mangrove Boat with Chest"), ("item.minecraft.eye_armor_trim_smithing_template", "Eye Armor Trim"), ("item.minecraft.shield.black", "Black Shield"), ("item.minecraft.splash_potion.effect.slow_falling", "Splash Potion of Slow Falling"), ("item.minecraft.tipped_arrow.effect.luck", "Arrow of Luck"), ("item.minecraft.potion.effect.wind_charged", "Potion of Wind Charging"), ("item.minecraft.potion.effect.turtle_master", "Potion of the Turtle Master"), ("item.minecraft.lingering_potion.effect.water", "Lingering Water Bottle"), ("item.minecraft.splash_potion.effect.awkward", "Awkward Splash Potion"), ("entity.minecraft.warden", "Warden"), ("entity.minecraft.chest_minecart", "Minecart with Chest"), ("entity.minecraft.villager.farmer", "Farmer"), ("biome.minecraft.old_growth_pine_taiga", "Old Growth Pine Taiga"), ("advancements.story.mine_stone.title", "Mine Stone"), ("gamerule.minecraft.advance_time", "Advance time"), ("trim_pattern.minecraft.rib", "Rib Armor Trim"), ("attribute.name.max_health", "Max Health"), ("enchantment.level.3", "III"), ("enchantment.level.10", "X")]
     for (key, name) in cases {
         let got = english(String(key), 0usize)
         assert(got.text == name and got.written, "{key}: {got.text}")

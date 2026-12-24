@@ -37,6 +37,10 @@ export function setAside (spare, states = [], newest = () => undefined) {
   return { spare: spare.filter(c => !empty.some(e => e.carrier === c)), empty: [...empty, ...looseVine(states, newest)] }
 }
 
+// A player steps onto what is this high without a jump. So where the block is no higher than that and stands on the ground, one that is wider stops nobody either. The server puts back who walks into
+// what the client has nothing for, which is worse.
+const STEP = 0.6 * 16
+
 const climbs = ({ class: name }) => /Ladder|Vine|Scaffolding/.test(name)
 
 // What the client takes a click on for its own, by class. On anything else it puts down the block it holds, which is gone again when the server has opened the gate.
@@ -96,7 +100,8 @@ export function beneath ({ client, chosen, protocol, down }) {
     for (const { s, one } of all) {
       const { is, facts } = s
       const bump = apart(real.collision, is.collision)
-      if (worse(bump[0], than(b => b.bump[0])) || worse(bump[1], Math.max(than(b => b.bump[1]), 0.05))) continue
+      const lifts = [real, is].every(({ collision }) => collision.some(box => box[1] === 0) && collision.every(box => box[4] <= STEP))
+      if (worse(bump[0], than(b => b.bump[0])) || (!lifts && worse(bump[1], Math.max(than(b => b.bump[1]), 0.05)))) continue
       const past = missed(atRest(real), atRest(is))
       if (past > Math.max(0.5, than(b => b.past))) continue
       if (s.wet !== look.wet && nows.some(n => s.wet !== n.wet)) continue

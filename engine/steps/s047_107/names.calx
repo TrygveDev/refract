@@ -9,6 +9,7 @@
 module steps.s047_107.names
 
 import step.{Ctx}
+import steps.s047_107.seats.{vehicle_of}
 import steps.s047_107.store.{Entity, Store}
 import wire.{Reader, Uuid, Writer}
 
@@ -93,9 +94,7 @@ pub fn walked(ctx: mut Ctx<Store>, at: (f64, f64, f64)) {
 
 /// Whether entity `id` sits on something, or something on it.
 pub fn is_seated(store: Store, id: i32) -> bool {
-    if store.riders.get(id) != none { return true }
-    for (_, rider) in store.riders { if rider == id { return true } }
-    return false
+    return store.riders.get(id) != none or store.entities.get(id)?.carries == some(true) or vehicle_of(store, id) != none
 }
 
 /// Whether a kind of entity is a mob, which has no name that always shows in 1.8.

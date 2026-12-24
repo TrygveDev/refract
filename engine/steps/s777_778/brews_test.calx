@@ -1,0 +1,207 @@
+/// A potion the client's game lacks: its name, its color and its lines, and the stack back as it was.
+module steps.s777_778.brews_test
+
+import nbt.tag.{Form, read, write}
+import std.nbt.{Tag}
+import steps.s777_778.items.{Items}
+import steps.s777_778.maps.{Maps}
+import steps.s777_778.unseen.{said}
+import types.patch.{CUSTOM_NAME, ITEM_NAME, LORE, POTION_CONTENTS_778, TOOLTIP_DISPLAY}
+import wire.{Reader, Writer}
+
+const POTION: i32 = 1295
+const LINGERING: i32 = 1470
+const ARROW: i32 = 1469
+const OMINOUS_BOTTLE: i32 = 1685
+// Potions by 26.4's numbers.
+const SWIFTNESS: i32 = 13
+const STRONG_SLOWNESS: i32 = 18
+const TURTLE_MASTER: i32 = 19
+const WIND: i32 = 42
+const FREEZING: i32 = 46
+
+fn server_for(client: i32) -> Items {
+    var items = Items.new(Maps.between(778, 777)!)
+    items.maps.ids.client = client
+    items.client = client
+    return items
+}
+
+// `potion_contents`: a potion or -1, a color or -1, and effects as number, level and ticks.
+fn contents(potion: i32, color: i32, extra: List<(i32, i32, i32)>) -> List<u8> {
+    var w = Writer.new()
+    w.present(potion >= 0)
+    if potion >= 0 { w.varint(potion) }
+    w.present(color >= 0)
+    if color >= 0 { w.i32(color) }
+    w.count(extra.len())
+    for (id, level, ticks) in extra {
+        for n in [id, level, ticks] { w.varint(n) }
+        for b in [false, true, true, false] { w.bool(b) }
+    }
+    w.present(false)
+    return w.into_bytes()
+}
+
+fn stack(item: i32, components: List<(i32, List<u8>)>) -> List<u8> {
+    var w = Writer.new()
+    for n in [1, item, i32.wrap(components.len()), 0] { w.varint(n) }
+    for (c, body) in components {
+        w.varint(c)
+        w.raw(body.copy())
+    }
+    return w.into_bytes()
+}
+
+fn words(tag: Tag) -> String {
+    if let text = tag.as_str() { return text }
+    var out = String()
+    if let key = (tag.get(String("translate")) ?? Tag.End).as_str() { out = key }
+    if let text = (tag.get(String("text")) ?? Tag.End).as_str() { out = text }
+    if let Tag.List(all) = tag.get(String("with")) ?? Tag.End { out = "{out}({all.map(words).join(",")})" }
+    if let Tag.List(all) = tag.get(String("extra")) ?? Tag.End { out = "{out}{all.map(words).join("")}" }
+    return out
+}
+
+// What is on a stack of 26.4, whatever the order.
+fn parts(body: own List<u8>) -> List<(i32, List<u8>)> ! Error {
+    var r = Reader.new(body)
+    let (its, _) = (try server_for(777).split(mut r))!
+    var all = its.added.copy()
+    all.sort_by(|a, b| a.0.cmp(b.0))
+    all.push((its.item, []))
+    all.push((its.count, []))
+    return all
+}
+
+// What a client gets of a stack.
+struct Shown {
+    name: String = ""
+    // The component the name is in.
+    by: i32 = 0
+    lines: List<String> = []
+    hidden: List<u8> = []
+    potion: i32 = -1
+    color: i32 = -1
+}
+
+fn shown(client: i32, body: List<u8>) -> Shown ! Error {
+    var r = Reader.new(body.copy())
+    var w = Writer.new()
+    try server_for(client).slot(mut r, mut w)
+    let sent = w.into_bytes()
+    let up = Items.new(Maps.between(777, 778)!)
+    var again = Reader.new(sent.copy())
+    var home = Writer.new()
+    try up.slot(mut again, mut home)
+    let got = home.into_bytes()
+    assert((try parts(got.copy())) == (try parts(body.copy())), "it comes back as another from {client}: {got} for {body}")
+    var back = Reader.new(sent)
+    let (its, _) = (try up.split(mut back))!
+    var out = Shown {}
+    for (c, one) in its.added {
+        var at = Reader.new(one.copy())
+        if c == TOOLTIP_DISPLAY { out.hidden = one.copy() }
+        if c == CUSTOM_NAME or c == ITEM_NAME {
+            out.name = words((try read(mut at, Form.Nameless)) ?? Tag.End)
+            out.by = c
+        }
+        // One less in 26.3's numbering.
+        if c == POTION_CONTENTS_778 - 1 {
+            if try at.present() { out.potion = try at.varint() }
+            if try at.present() { out.color = try at.i32() }
+        }
+        if c != LORE { continue }
+        for _ in 0..(try at.varint()) { out.lines.push(words((try read(mut at, Form.Nameless)) ?? Tag.End)) }
+    }
+    return out
+}
+
+@test
+fn a_potion_the_game_lacks_has_its_name_its_color_and_its_line() ! Error {
+    let wind = stack(POTION, [(POTION_CONTENTS_778, contents(WIND, -1, []))])
+    for (client, clock) in [(47, "3:00"), (340, "3:00"), (758, "3:00"), (765, "03:00")] {
+        let got = try shown(client, wind)
+        assert(got.name == "item.minecraft.potion.effect.wind_charged" and got.by == ITEM_NAME, "{client}: {got.name}")
+        // The color of swiftness is the nearest, and that is how 1.10.2 shows it.
+        assert(got.color == 0xBDC9FF and got.potion == SWIFTNESS, "{client}: {got.color} {got.potion}")
+        assert(got.lines == ["potion.withDuration(effect.minecraft.wind_charged,{clock})"], "{client}: {got.lines}")
+        assert(got.hidden == [0, 1, 53], "{client}: {got.hidden}")
+    }
+    let same = try shown(766, wind)
+    assert(same.name == "" and same.lines.is_empty() and same.hidden.is_empty() and same.potion == WIND and same.color == -1)
+}
+
+@test
+fn a_cloud_and_an_arrow_give_less_time() ! Error {
+    for (item, name, clock) in [(LINGERING, "lingering_potion", "00:45"), (ARROW, "tipped_arrow", "00:22")] {
+        let got = try shown(765, stack(item, [(POTION_CONTENTS_778, contents(WIND, -1, []))]))
+        assert(got.name == "item.minecraft.{name}.effect.wind_charged", got.name)
+        assert(got.lines == ["potion.withDuration(effect.minecraft.wind_charged,{clock})"], "{got.lines}")
+    }
+}
+
+@test
+fn freezing_is_no_slowness_on_26_3() ! Error {
+    let got = try shown(777, stack(POTION, [(POTION_CONTENTS_778, contents(FREEZING, -1, []))]))
+    // The game would call it by its potion if the name were an `item_name`.
+    assert(got.name == "item.minecraft.potion.effect.freezing" and got.by == CUSTOM_NAME, got.name)
+    assert(got.lines == ["potion.withDuration(effect.minecraft.freezing,00:45)"] and got.color == 0x9EEEEE, "{got.lines}")
+}
+
+@test
+fn what_a_potion_changes_stands_below_it() ! Error {
+    let got = try shown(340, stack(POTION, [(POTION_CONTENTS_778, contents(TURTLE_MASTER, -1, []))]))
+    assert(got.lines == [
+        "potion.withDuration(potion.withAmplifier(effect.minecraft.slowness,potion.potency.3),0:20)",
+        "potion.withDuration(potion.withAmplifier(effect.minecraft.resistance,potion.potency.2),0:20)",
+        "", "potion.whenDrank", "attribute.modifier.take.2(60,attribute.name.movement_speed)",
+    ], "{got.lines}")
+    let strong = try shown(340, stack(POTION, [(POTION_CONTENTS_778, contents(STRONG_SLOWNESS, -1, []))]))
+    assert(strong.name == "item.minecraft.potion.effect.slowness" and strong.lines.len() == 4usize, "{strong.name} {strong.lines}")
+}
+
+@test
+fn a_plugin_s_own_potion_is_not_pink() ! Error {
+    let speed = (0, 1, 600)
+    // The game has the effect and no potion: the color alone.
+    let mixed = try shown(765, stack(POTION, [(POTION_CONTENTS_778, contents(-1, -1, [speed]))]))
+    assert(mixed.color == 0x33EBFF and mixed.potion == -1 and mixed.lines.is_empty() and mixed.name == "" and mixed.hidden.is_empty())
+    // An effect it lacks too: all of them are lines.
+    let both = try shown(765, stack(POTION, [(POTION_CONTENTS_778, contents(SWIFTNESS, 255, [(35, 0, -1)]))]))
+    assert(both.color == 255 and both.potion == SWIFTNESS and both.name == "", "{both.color} {both.potion} {both.name}")
+    assert(both.lines[..2] == ["potion.withDuration(effect.minecraft.speed,03:00)", "potion.withDuration(effect.minecraft.wind_charged,effect.duration.infinite)"], "{both.lines}")
+    // Up to 1.10.2 a color is a potion's, so it is another one, and called what it is.
+    let old = try shown(210, stack(POTION, [(POTION_CONTENTS_778, contents(-1, 0xF00000, [speed]))]))
+    assert(old.potion >= 0 and old.name == "item.minecraft.potion.effect.empty" and old.lines.len() == 4usize, "{old.potion} {old.name} {old.lines}")
+}
+
+@test
+fn what_the_server_hides_stays_hidden() ! Error {
+    // split_lines, hide, and hidden: lore (11) and potion_contents (54), or enchantments (13).
+    let quiet = try shown(765, stack(POTION, [(TOOLTIP_DISPLAY, [1, 0, 1, 54]), (POTION_CONTENTS_778, contents(WIND, -1, []))]))
+    assert(quiet.lines.is_empty() and quiet.hidden == [0, 1, 53] and quiet.name != "", "{quiet.lines} {quiet.hidden}")
+    let other = try shown(765, stack(POTION, [(POTION_CONTENTS_778, contents(WIND, -1, [])), (TOOLTIP_DISPLAY, [1, 0, 1, 13])]))
+    assert(other.lines.len() == 1usize and other.hidden == [0, 2, 13, 53], "{other.lines} {other.hidden}")
+}
+
+@test
+fn a_name_and_lines_of_its_own_stay() ! Error {
+    var mine = Writer.new()
+    write(mut mine, Form.Nameless, some(said("Mine")))
+    let name = mine.into_bytes()
+    var lore: List<u8> = [1]
+    for b in name { lore.push(b) }
+    let got = try shown(340, stack(POTION, [(CUSTOM_NAME, name), (LORE, lore), (POTION_CONTENTS_778, contents(WIND, -1, []))]))
+    assert(got.name == "Mine" and got.lines.len() == 2usize and got.lines[1] == "Mine", "{got.name} {got.lines}")
+}
+
+@test
+fn an_ominous_bottle_says_its_omen() ! Error {
+    let got = try shown(765, stack(OMINOUS_BOTTLE, [(66, [2])]))
+    assert(got.lines == ["potion.withDuration(potion.withAmplifier(effect.minecraft.bad_omen,potion.potency.2),01:40:00)"], "{got.lines}")
+    let old = try shown(340, stack(OMINOUS_BOTTLE, []))
+    assert(old.lines == ["potion.withDuration(effect.minecraft.bad_omen,100:00)"], "{old.lines}")
+    let has = try shown(766, stack(OMINOUS_BOTTLE, [(66, [2])]))
+    assert(has.lines.is_empty())
+}

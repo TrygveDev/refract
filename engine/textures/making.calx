@@ -1010,7 +1010,7 @@ fn a_start_in_the_middle_begins_again() {
 @test
 fn a_slow_server_gets_there_in_smaller_steps() {
     var h = pretend(4)
-    // A step adds one batch at the least: up to 116 KB of a piece, and a head for each of its 128 files.
+    // A step adds one batch at the least: up to 110 KB of a piece, and a line in the list for each of its 128 files (`batchesOf` in recipe.js).
     h.most = 135000
     h.starts()
     _ = h.runs(20000)
