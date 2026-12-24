@@ -39,7 +39,7 @@ How much of 26.4.1 they see or hear as itself, once they said yes to the pack:
 | 26.1 to 26.3 | ✅ | 🟩 99 % | 🟩 100 % | 🟩 96 % | 🟩 98 % | 🟩 99 % | With the pack, some newer blocks turn into the closest older one from 32 blocks away, and nearer where there are very many of them (1.9 to 26.3) |
 | 1.21.9 to 1.21.11 | ✅ | 🟩 99 % | 🟩 100 % | 🟩 93 % | 🟩 97 % | 🟩 98 % | The same, and the player doesn't see their own spear being charged, only that of others (1.21.2 to 1.21.10) |
 | 1.21.2 to 1.21.8 | ✅ | 🟩 98 % | 🟩 100 % | 🟩 92 % | 🟩 95 % | 🟩 97 % | The same |
-| 1.19.4 to 1.21.1 | ✅ | 🟩 97 % | 🟩 100 % | 🟨 86 % | 🟩 93 % | 🟩 97 % | The same, and the game doesn't show a spear being charged (1.9 to 1.21.1) |
+| 1.19.4 to 1.21.1 | ✅ | 🟩 97 % | 🟩 100 % | 🟨 87 % | 🟩 93 % | 🟩 97 % | The same, and the game doesn't show a spear being charged (1.9 to 1.21.1) |
 | 1.19 to 1.19.3 | ✅ | 🟩 95 % | 🟩 100 % | 🟨 80 % | 🟩 93 % | 🟩 95 % | The same, and the smithing table opens as a hopper; on a server in online mode nobody sees their chat until the owner sets `enforce-secure-profile=false` (up to 1.19.2) |
 | 1.17 to 1.18.2 | ✅ | 🟩 95 % | 🟩 100 % | 🟧 73 % | 🟨 89 % | 🟩 95 % | The same |
 | 1.14 to 1.16.5 | ✅ | 🟩 91 % | 🟩 100 % | 🟧 66 % | 🟨 82 % | 🟨 89 % | The same, and players see 256 of the world's 384 blocks of height; one click is enough to break candles, amethyst and other small blocks, which are gone when the server is through |
@@ -126,6 +126,16 @@ Players get the pack from your server, on the address and port they play on.
 
 To turn the pack off, set `newer_textures = false` in [the settings](#settings). How it works, and what can't be shown and why, is in
 [Newer textures on older clients](../docs/dev/LEGACY_TEXTURES.md).
+
+### Newer mobs
+
+With the pack, players on 1.19.4 and newer see some mobs their game lacks as they really look: so far the copper golem, in each stage of its weathering, up to 1.21.8. Without it, and on older versions, it is
+[the closest old mob](../docs/ENTITIES.md).
+
+- It turns, looks around, walks, turns red when it is hurt and falls when it dies. What only its own model does is missing: it walks like most mobs do and not with a golem's waddle.
+- A hit or a click goes by the size of the old mob, which is still there although nobody sees it.
+- While it rides something it is the old mob, and so are those beyond the nearest 32. Change that number with `newer_mobs` in [the settings](#settings). 32 of them take 0.03 to 0.06 ms of
+  a tick for each player who sees them.
 
 ### Newer sounds
 
@@ -268,6 +278,7 @@ startup. New settings are added to your file by themselves.
 | `newer_textures` | `true` | Offers players on older versions a resource pack that shows [newer blocks and items](#newer-textures) as themselves. |
 | `newer_sounds` | `true` | Gives them [the newer sounds](#newer-sounds) with that pack, up to 5 MB more for each player, once. Needs `newer_textures`. |
 | `newer_textures_displays` | `1024` | How many displays at most each player on 1.19.4 to 26.3 gets over newer blocks near them, 0 to 1024. Players on 1.9 to 1.19.3 get half as many armor stands, which are slower to draw. With 0 these blocks look like the closest old ones, and a server with many players on 1.12.2 saves [up to 0.17 ms of each tick for each](#newer-textures). |
+| `newer_mobs` | `32` | How many newer mobs near each player on 1.19.4 to 26.3 are shown [as they really look](#newer-mobs), 0 to 256. The others, and with 0 all of them, are the closest old mob. |
 | `newer_textures_1_8` | `false` | Offers the pack to everyone on 1.8 as they join. **Read [the notice](#newer-textures-on-18) first:** without a certain folder, a player's game crashes when they say yes. |
 | `newer_textures_1_8_message` | `true` | While `newer_textures_1_8` is `false`, tells players on 1.8 about the pack in the chat and lets [each of them turn it on](#newer-textures-on-18). |
 | `newer_textures_joined_mb` | `25` | How large [your own resource pack](#a-resource-pack-of-your-own) may be, in MB, for players on 1.20.2 and older to get it and the newer textures in one file. 0 to 50, and 0 turns it off. |
