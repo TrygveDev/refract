@@ -61,12 +61,15 @@ impl Handler<Store> for RegistryData {
         }
         let enchantments = registry == "minecraft:enchantment"
         if enchantments { ctx.store.down.unseen.clear() }
+        let songs = registry == "minecraft:jukebox_song"
+        if songs { ctx.store.down.songs.clear() }
         var out = Writer.new()
         out.string(registry, MAX_STRING)
         out.varint(i32.wrap(n))
         for _ in 0usize..n {
             let key = try ctx.r.string(MAX_STRING)
             out.string(key, MAX_STRING)
+            if songs { ctx.store.down.songs.push(key.copy()) }
             let has = try ctx.r.present()
             out.present(has)
             if not has {

@@ -38,6 +38,7 @@ module steps.s777_778.items
 
 import nbt.tag.{Form, copy}
 import steps.s777_778.armor.{HIDES_DYE_FROM, leather_for, own_leather, stays_usual}
+import steps.s777_778.discs
 import steps.s777_778.looks.{ItemLooks}
 import steps.s777_778.maps.{DISPENSE_BEHAVIOR, Maps, SILENT_777}
 import steps.s777_778.numbers.{numbers_of}
@@ -45,7 +46,7 @@ import steps.s777_778.unseen.{ENCHANTMENTS, STORED_ENCHANTMENTS, Unseen, unshow}
 import textures.trims.{LACKS_PATTERNS, PICTURED}
 import types.hashed.{Hashed}
 import types.parts.{Parts}
-import types.patch.{ATTRIBUTE_MODIFIERS, CUSTOM_DATA, DYED_COLOR_778, ITEM_NAME, Patch, TRIM_778, UNBREAKABLE}
+import types.patch.{ATTRIBUTE_MODIFIERS, CUSTOM_DATA, DYED_COLOR_778, ITEM_NAME, JUKEBOX_PLAYABLE_778, Patch, TRIM_778, UNBREAKABLE}
 import types.substitute.{checked}
 import wire.{MAX_STRING, Reader, Writer, from_hex, to_hex}
 
@@ -116,6 +117,8 @@ pub struct Items {
     pub looks: ItemLooks? = none
     /// The server's enchantments that the client lacks.
     pub unseen: Unseen = Unseen {}
+    /// The server's songs, in its order.
+    pub songs: List<String> = []
     /// The protocol of the client. Newer armor is shown to an older one as another kind (`armor`).
     pub client: i32 = i32.MAX
     // The components nearly every stack has, for `Reader.pass_components`.
@@ -229,7 +232,13 @@ impl Items {
     // `depth` above 0, gets no wear for its look: a game that goes by the wear shows no more of it than its name, and all the steps
     // would carry it for each of the thousands of stacks in somebody's boxes.
     fn stand_in(self, item: i32, patch: mut Patch, depth: i32, named: bool, usual: bool = false) -> i32 ! Error {
-        if self.maps.down() { try self.unseen.show(mut patch, self.maps, named) } else { try unshow(mut patch) }
+        // A stack that says itself what it plays is another disc than the game's.
+        let song = if named and depth == 0 and self.maps.down() and not patch.says(JUKEBOX_PLAYABLE_778) { discs.song_of(item, self.client) } else { none }
+        if self.maps.down() {
+            try self.unseen.show(mut patch, self.maps, named, if let its = song { discs.line_of(its, self.client) } else { none })
+        } else {
+            try unshow(mut patch)
+        }
         let mapped = try self.maps.item(item)
         let kinds = (CUSTOM_DATA, ITEM_NAME)
         if self.maps.down() {
@@ -254,6 +263,7 @@ impl Items {
                 }
                 if depth == 0 { try looks.wear(item, mut patch) }
             }
+            if let its = song { try discs.show(mut patch, its, self.songs, self.maps, self.client) }
             if let (_, dye, _) = own_leather(item, self.client, bare) {
                 _ = patch.give(DYED_COLOR_778, try self.dye(), dye)
                 if self.client >= HIDES_DYE_FROM { try hide(mut patch, try self.dye()) }
@@ -265,6 +275,7 @@ impl Items {
             return try patch.settle(self.maps.ids, item, mapped, named, kinds)
         }
         if let looks = self.looks { try looks.unwear(mut patch) }
+        try discs.unshow(mut patch)
         _ = try patch.noted(PICTURED, CUSTOM_DATA)
         // Going up `mapped` is the item the client's stack is of, and the mark may name another. The stack may be from before the client had the
         // pack, or from after.
