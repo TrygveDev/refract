@@ -53,7 +53,9 @@ const TOLD = [
   [/^(?!straw_)\w+_bed$/, 335],
   [/^potted_(azure_bluet|(red|orange|white|pink)_tulip|oxeye_daisy)$/, 47],
   // Up to 1.13.2 that is what a stone slab looks like.
-  [/^smooth_stone_slab$/, 47]
+  [/^smooth_stone_slab$/, 47],
+  // A cauldron with water in it, which has a name of its own since 1.17.
+  [/^water_cauldron$/, 47]
 ]
 
 /** Whether `protocol` draws block `name`, which it doesn't have, as itself although it has no state of its own for it. */

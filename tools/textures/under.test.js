@@ -22,10 +22,10 @@ test('one state of each kind is kept to lie under coats, and the rest is lent as
 function lying (real, standIn, { own = [], empty = [], block = {}, wet = false } = {}) {
   const is = ({ key = 0, collision = [], outline = POST, hard = 0, light = 0, ...rest }) => ({ key, collision, outline, hard, light, dims: 0, solid: false, moved: false, replaced: false, ...rest })
   const files = new Map()
-  const all = [['old', standIn], ...own, ...empty.map((e, i) => [`empty_${i}`, e])].map(([name, { wet = false, box = [[6, 0, 6], [10, 10, 10]], ...given }], id) => {
+  const all = [['old', standIn], ...own, ...empty.map((e, i) => [`empty_${i}`, e])].map(([name, { wet = false, kind = name, box = [[6, 0, 6], [10, 10, 10]], ...given }], id) => {
     files.set(`blockstates/${name}.json`, { variants: { '': { model: `block/${name}` } } })
     files.set(`models/block/${name}.json`, { textures: { all: 'block/any' }, elements: [{ from: box[0], to: box[1], faces: { up: { texture: '#all' } } }] })
-    return { id, block: name, props: {}, wet, is: is({ key: id, ...given }), facts: { class: name, sound: 'any' } }
+    return { id, block: name, props: {}, wet, is: is({ key: id, ...given }), facts: { class: kind, sound: 'any' } }
   })
   const client = { files, has: f => files.has(f), json: f => files.get(f) }
   const kept = all.slice(1 + own.length).map(carrier => ({ carrier, bits: 'any' }))
@@ -51,6 +51,16 @@ test('what lies under a block is no worse to bump into, to dig and to see by tha
   assert.equal(lying({ hard: 0.2 }, { hard: 3 }, { empty: [{ hard: 0 }] }), 'empty_0')
   assert.equal(lying({ light: 14 }, { light: 14 }, { empty: [{}] }), null)
   assert.equal(lying({ light: 14 }, {}, { empty: [{}] }), 'empty_0')
+})
+
+test('what the player clicks still takes the click', () => {
+  const button = { block: { facts: { class: 'ButtonBlock', sound: 'any' } } }
+  assert.equal(lying({ hard: 0.5 }, { hard: 0.5, kind: 'WoodButtonBlock' }, { ...button, empty: [{}] }), null)
+  assert.equal(lying({ hard: 0.5 }, { hard: 0.5, kind: 'WoodButtonBlock' }, { ...button, empty: [{}, { kind: 'LeverBlock' }] }), 'empty_1')
+  // Its stand-in doesn't either.
+  assert.equal(lying({ hard: 0.5 }, { hard: 0.5 }, { ...button, empty: [{}] }), 'empty_0')
+  // One that takes clicks for its own is the last choice under a block that doesn't.
+  assert.equal(lying({}, {}, { empty: [{ kind: 'LeverBlock' }, { light: 2 }] }), 'empty_1')
 })
 
 test('water is itself what lies under what grows in it', () => {

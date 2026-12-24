@@ -30,6 +30,12 @@ export function setAside (spare) {
 
 const climbs = ({ class: name }) => /Ladder|Vine|Scaffolding/.test(name)
 
+// What the client takes a click on for its own, by class. On anything else it puts down the block it holds, which is gone again when the server has opened the gate.
+const CLICKED = new RegExp(['Button', 'Door', 'Gate', 'Lever', 'Chest', 'CraftingTable', 'Furnace', 'Anvil', '^BedBlock', 'Repeater', 'Comparator', 'Daylight', 'NoteBlock',
+  'Jukebox', 'Cake', 'Hopper', 'Dispenser', 'Dropper', 'Beacon', 'EnchantmentTable', 'BrewingStand', 'Cauldron', 'DragonEgg', 'FlowerPot', 'ShulkerBox', 'Grindstone',
+  'Stonecutter', 'Loom', 'Lectern', 'Barrel', 'BellBlock', 'Smithing', 'Cartography', 'Crafter', 'Shelf', 'Composter', 'RespawnAnchor'].join('|'))
+const clicks = ({ class: name }) => CLICKED.test(name)
+
 /** Up to this hard, a block may lie under its coat as one that breaks at a touch. The server digs on at such a one by itself (engine/dig_speed.calx), which takes a hand 0.75 s for this. */
 const QUICK = 0.5
 
@@ -43,11 +49,11 @@ export function beneath ({ client, chosen, protocol, down }) {
   const reach = new Map(down.map((id, i) => [id, i]).reverse())
   const lent = new Set(chosen.spare.map(c => c.line ?? c.id))
   const parts = s => {
-    if (protocol < FLAT) return s.line && !s.placed ? partsOfLine(client, s.line) : null
+    if (protocol < FLAT) return !s.placed ? s.line && partsOfLine(client, s.line) : s.block === 'flower_pot' ? partsOfLine(client, 'flower_pot#contents=empty') : null
     const file = `blockstates/${s.block}.json`
     return client.has(file) ? partsOf(client.json(file), s.props) : null
   }
-  // One of each kind is enough, as the others are the same to a player.
+  // One of each kind is enough, as the others are the same to a player. Up to 1.12.2 a pot is told what is in it apart from its state, and an empty one that nothing is.
   const kinds = new Map()
   const add = (s, rest) => {
     const key = [rest.carrier ? '' : s.line ?? JSON.stringify([s.block, s.props]), s.is.key, s.wet, s.facts.class].join('|')
@@ -79,10 +85,11 @@ export function beneath ({ client, chosen, protocol, down }) {
       if (s.wet !== look.wet && nows.some(n => s.wet !== n.wet)) continue
       if (worse(Math.abs(is.light - real.light), than(b => Math.abs(b.s.is.light - real.light)))) continue
       if (climbs(facts) !== climbs(block.facts) && nows.some(n => climbs(facts) !== climbs(n.facts))) continue
+      if (clicks(block.facts) && nows.every(n => clicks(n.facts)) && !clicks(facts)) continue
       if (is.hard === 0 && real.hard > QUICK && nows.every(n => n.is.hard > 0)) continue
       const slower = Math.abs(Math.log2((Math.max(is.hard, 0) + 0.1) / (Math.max(real.hard, 0) + 0.1)))
       const cost = 8 * (bump[0] * 4 + bump[1]) + 4 * Math.min(1, past + apart(atRest(real), atRest(is))[1]) + (facts.sound === block.facts.sound ? 0 : 0.5) + (one.carrier ? 0 : 1.5) +
-        slower / 4 + (is.hard === 0 && real.hard > 0 ? 1 : 0) + (is.replaced === real.replaced ? 0 : 1) + Math.abs(is.dims - real.dims) / 15
+        (clicks(facts) && !clicks(block.facts) ? 1 : 0) + slower / 4 + (is.hard === 0 && real.hard > 0 ? 1 : 0) + (is.replaced === real.replaced ? 0 : 1) + Math.abs(is.dims - real.dims) / 15
       if (best && cost >= best.cost) continue
       // One that can be seen may not stick out either.
       if (!one.carrier && !(formOf(s)?.spots.length && covers(coat.form, formOf(s)))) continue
