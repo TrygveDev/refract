@@ -42,7 +42,7 @@ This page is about the newest code. The last release, 0.3.0, is a little behind 
 | 1.18 to 1.18.1 | 757 | ✅ | ✅ 1.18.1 | 🟩 95 % | 🟩 100 % | 🟨 82 % | 🟩 98 % | 🟩 93 % | 🟩 97 % | 🟩 95 % ▸ | |
 | 1.17.1 | 756 | ✅ | ✅ 1.17.1 | 🟩 95 % | 🟩 100 % | 🟨 82 % | 🟩 97 % | 🟩 93 % | 🟩 97 % | 🟩 95 % ▸ | |
 | 1.17 | 755 | ✅ | ✅ 1.17 | 🟩 95 % | 🟩 100 % | 🟨 82 % | 🟩 97 % | 🟩 93 % | 🟩 97 % | 🟩 95 % ▸ | |
-| 1.16.4 to 1.16.5 | 754 | ✅ | ✅ 1.16.5 | 🟩 93 % | 🟩 100 % | 🟨 80 % | 🟩 97 % | 🟨 89 % | 🟩 94 % | 🟩 95 % ▸ | Players see 256 of the world's 384 blocks of height; one quick click is enough to break a candle, which takes the button for a moment on 26.4.1; with the pack the sky has no clouds, and without it they hang right above the sea; a spyglass zooms without showing its rim; without the pack a cauldron full of lava looks like one full of water; without the pack cave vines can't be climbed (1.16 to 1.16.5); a spyglass doesn't zoom for who has turned off "FOV Effects" in the game's options (1.16.2 to 1.16.5); with the pack, the player sinks into powder snow in leather boots too (1.9 to 1.16.5) |
+| 1.16.4 to 1.16.5 | 754 | ✅ | ✅ 1.16.5 | 🟩 93 % | 🟩 100 % | 🟨 80 % | 🟩 97 % | 🟨 89 % | 🟩 94 % | 🟩 95 % ▸ | Players see 256 of the world's 384 blocks of height; one quick click is enough to break a candle, which takes the button for a moment on 26.4.1; with the pack the sky has no clouds, and without it they hang right above the sea; a spyglass zooms without showing its rim; a spyglass doesn't zoom for who has turned off "FOV Effects" in the game's options (1.16.2 to 1.16.5); with the pack, the player sinks into powder snow in leather boots too (1.9 to 1.16.5) |
 | 1.16.3 | 753 | ✅ | ✅ 1.16.3 | 🟩 93 % | 🟩 100 % | 🟨 80 % | 🟩 97 % | 🟨 89 % | 🟩 94 % | 🟩 95 % ▸ | |
 | 1.16.2 | 751 | ✅ | ✅ 1.16.2 | 🟩 93 % | 🟩 100 % | 🟨 80 % | 🟩 97 % | 🟨 89 % | 🟩 94 % | 🟩 95 % ▸ | |
 | 1.16.1 | 736 | ✅ | ✅ 1.16.1 | 🟩 92 % | 🟩 100 % | 🟨 80 % | 🟩 97 % | 🟨 88 % | 🟩 94 % | 🟩 95 % ▸ | A newer biome, or one of the server's data packs, has the music, the background noise and the colors of one the game knows |
@@ -133,8 +133,6 @@ has seen every one of them there. What was played is in the two columns behind t
 | One quick click is enough to break a candle, which takes the button for a moment on 26.4.1 | 1.8 to 1.16.5 | measured |
 | With the pack the sky has no clouds, and without it they hang right above the sea | 1.8 to 1.16.5 | measured |
 | A spyglass zooms without showing its rim | 1.8 to 1.16.5 | measured |
-| Without the pack a cauldron full of lava looks like one full of water | 1.8 to 1.16.5 | read in code |
-| Without the pack cave vines can't be climbed | 1.16 to 1.16.5 | read in code |
 | A spyglass doesn't zoom for who has turned off "FOV Effects" in the game's options | 1.16.2 to 1.16.5 | read in code |
 | With the pack, the player sinks into powder snow in leather boots too | 1.9 to 1.16.5 | measured |
 | A newer biome, or one of the server's data packs, has the music, the background noise and the colors of one the game knows | 1.8 to 1.16.1 | read in code |

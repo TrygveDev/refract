@@ -9,6 +9,7 @@ import steps.s315_316.entry.{Property}
 import steps.s316_335.entities.{combined}
 import steps.s316_335.entry.{common}
 import steps.s316_335.store.{Store, make}
+import steps.s340_393.legacy.{in_letters}
 import wire.{MAX_STRING, Reader, Writer, from_hex, to_hex}
 
 fn fresh() -> Store { return make(315, 210) }
@@ -19,8 +20,8 @@ impl Handler<Store> for Title {
         let action = try ctx.r.varint()
         var out = Writer.new()
         if action == 2 {
-            // 1.10 displays action bar text in chat position 2.
-            out.string(try ctx.r.string(MAX_STRING), MAX_STRING)
+            // 1.10 has the line over the hotbar as a chat message, of which it draws the letters alone (`GuiIngame.setRecordPlaying`).
+            out.string(in_letters(try ctx.r.string(MAX_STRING)), MAX_STRING)
             out.u8(2)
             ctx.to_client("chat", out)
             return

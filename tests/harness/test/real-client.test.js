@@ -167,8 +167,10 @@ test('an item drawn a frame before the game knows what it is is let through, and
   assert.deepEqual(withoutLateItems([said(834), other, said(834)], '1.9.4'), { kept: [other], late: 1 })
   // A version that hasn't said it on Mojang's own server.
   assert.deepEqual(withoutLateItems([said(834)], '1.12.2'), { kept: [said(834)], late: 1 })
-  // Two frames or more, and never told what it is.
-  const never = Array(4).fill(said(5))
+  // A slow frame, with two ticks in it.
+  assert.deepEqual(withoutLateItems(Array(4).fill(said(20)), '1.10.2'), { kept: [], late: 1 })
+  // Longer than that, and never told what it is.
+  const never = Array(5).fill(said(5))
   assert.deepEqual(withoutLateItems([...never, said(834)], '1.9.4'), { kept: never, late: 1 })
   // Too many of them to be chance.
   assert.deepEqual(withoutLateItems([said(1), said(2)], '1.9.4').kept, [])
