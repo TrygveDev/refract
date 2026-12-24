@@ -1,0 +1,29 @@
+{
+  "world": "natural",
+  "commands": [
+    "gamerule spawn_mobs false",
+    "gamerule advance_time false",
+    "gamerule advance_weather false",
+    "time set 6000",
+    "weather clear",
+    "gamemode creative {player}",
+    "forceload add 80 80 143 143"
+  ],
+  "steps": [
+    { "wait": 5000 },
+    { "command": "fill 97 100 97 103 100 103 minecraft:glass" },
+    { "command": "fill 97 240 97 103 240 103 minecraft:glass" },
+    { "command": "fill 98 101 104 102 101 104 minecraft:moss_block" },
+    { "command": "fill 98 241 104 102 241 104 minecraft:moss_block" },
+    { "key": "F1" },
+    { "command": "tp {player} 100.5 101 100.5 0 -15" },
+    { "wait": 9000 },
+    { "shot": "from y 101, up into the sky" },
+    { "command": "tp {player} 100.5 101 100.5 0 20" },
+    { "wait": 1500 },
+    { "shot": "from y 101, over the land" },
+    { "command": "tp {player} 100.5 241 100.5 0 35" },
+    { "wait": 9000 },
+    { "shot": "from y 241, down onto the clouds" }
+  ]
+}
