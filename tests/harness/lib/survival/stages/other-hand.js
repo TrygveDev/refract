@@ -24,7 +24,7 @@ const works = (name, on, protocol) =>
 
 /**
  * One right click with something in both hands: the item, what is clicked (`null`: nothing), what is there
- * afterwards, and whether the other hand gets its turn, as 26.4.1 has it.
+ * afterwards, whether something is poured out or a boat put down, and whether the other hand gets its turn, as 26.4.1 has it.
  */
 const CLICKS = [
   { item: 'raw_copper', on: 'grass_block', other: true },
@@ -37,6 +37,8 @@ const CLICKS = [
   { item: 'bone_meal', on: 'grass_block', becomes: 'grass_block' },
   { item: 'glow_ink_sac', on: 'oak_sign[rotation=4]{front_text:{messages:["a","","",""]}}', becomes: 'oak_sign{front_text:{has_glowing_text:1b}}' },
   { item: 'red_dye', on: 'oak_sign[rotation=4]{front_text:{messages:["a","","",""]}}', becomes: 'oak_sign{front_text:{color:"red"}}' },
+  { item: 'cherry_boat', on: 'grass_block', boat: true },
+  { item: 'cod_bucket', on: 'grass_block', above: 'water', pours: true },
   { item: 'raw_copper', on: null, other: true },
   { item: 'goat_horn', on: null },
   { item: 'spyglass', on: null }
@@ -55,7 +57,7 @@ export default {
     let [heard, swung] = [[], 0]
     const stop = listen(client, (name, p) => {
       const sound = played(list, name, p, protocol)
-      if (sound?.endsWith('.place')) heard.push(sound)
+      if (sound?.endsWith('.place') || sound?.startsWith('item.bucket.empty')) heard.push(sound)
       if (name === 'animation' && p.entityId === id && [0, 3].includes(p.animation)) { swung++; swing(client) }
     })
     const eye = await watcher(ctx)
@@ -89,7 +91,7 @@ export default {
       return sent
     }
 
-    for (const { item, on, becomes = on, above: put = 'air', other = false } of CLICKS) {
+    for (const { item, on, becomes = on, above: put = 'air', pours, boat = false, other = false } of CLICKS) {
       const second = on ? 'torch' : 'snowball'
       await server.order(`clear ${ctx.username}`)
       await server.order(`setblock ${spot(above)} minecraft:air`)
@@ -97,6 +99,8 @@ export default {
       await ctx.give(MAIN, item, 1)
       await server.order(`item replace entity ${ctx.username} weapon.offhand with minecraft:${second} ${HAD}`)
       await client.select(0)
+      // What is used in the air goes where the player looks.
+      await client.lookAtPoint({ x: clicked.x + 0.5, y: clicked.y + 1, z: clicked.z + 0.5 })
       await ctx.idle(300)
       heard = []
       swung = 0
@@ -114,12 +118,18 @@ export default {
       if (shows !== has) wrong.push(`${what}: the player is shown ${shows} of the other hand's ${second}, and has ${has}`)
       if (!on) continue
       // A block that the game doesn't know as one is heard and moves the arm when the server has put it down, and any other at once.
-      const late = put !== 'air' && !places(shown) ? 1 : 0
+      const late = put !== 'air' && !pours && !places(shown) ? 1 : 0
+      // So is what comes out of a bucket that the game only has a picture of. The arm of an old game doesn't move for that.
+      const sounds = late || (pours && use(shown, protocol) !== 'pour or fill' ? 1 : 0)
       // For bone meal the server tells the player of the swing as well (`InteractionResult.SUCCESS_SERVER`).
-      if (heard.length !== late || (item !== 'bone_meal' && swung !== late)) wrong.push(`${what}, shown as ${shown}: the player is told of ${heard.join(', ') || 'no sound'} and of ${swung} swings, not of ${late}`)
+      if (heard.length !== sounds || (item !== 'bone_meal' && swung !== late)) wrong.push(`${what}, shown as ${shown}: the player is told of ${heard.join(', ') || 'no sound'} and of ${swung} swings, not of ${sounds} and ${late}`)
       const seen = moves(theirs.since(start, /^(animation|swing_animation)$/).filter(p => isSwing(p, id)).map(p => p.at))
-      if (put !== 'air' && seen !== 1) wrong.push(`${what}: another player sees the arm swing ${seen} times`)
+      if ((put !== 'air' || boat) && seen !== 1) wrong.push(`${what}: another player sees the arm swing ${seen} times`)
       if (!await server.hasBlock(clicked, becomes)) wrong.push(`${what}: it isn't ${becomes} now`)
+      if (boat) {
+        if (await server.count(item) !== 0) wrong.push(`${what}: the server still has it in the hand`)
+        await server.ask(`kill @e[type=minecraft:${item}]`)
+      }
       const top = other ? 'torch' : put
       if (item !== 'bone_meal' && !await server.hasBlock(above, top)) wrong.push(`${what}: there is no ${top} above it`)
     }
