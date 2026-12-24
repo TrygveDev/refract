@@ -27,10 +27,9 @@ import words.component.{Words}
 const MAX_LIST: usize = 1048576
 
 /// `level_event` types whose data is a block state (2001, block broken; 3008, brushing
-/// finished) or a jukebox song (1010), as in step s770_771.
+/// finished), as in step s770_771.
 const EVENT_BREAK: i32 = 2001
 const EVENT_BRUSHED: i32 = 3008
-const EVENT_JUKEBOX: i32 = 1010
 
 /// `stat_type` registry IDs (1.21.4 and 1.21.5 registry reports, the same).
 
@@ -726,8 +725,7 @@ impl Handler<Store> for UpdateAttributes {
     }
 }
 
-/// `world_event` (vanilla `level_event`): the block state of the events that carry one, and a
-/// jukebox's song; a song the client doesn't have is dropped with its event.
+/// `world_event` (vanilla `level_event`): the block state of the events that carry one.
 pub struct LevelEvent {}
 
 impl Handler<Store> for LevelEvent {
@@ -739,9 +737,6 @@ impl Handler<Store> for LevelEvent {
         let data = try ctx.r.i32()
         if event == EVENT_BREAK or event == EVENT_BRUSHED {
             out.i32(try ctx.store.down.ids.state(data))
-        } else if event == EVENT_JUKEBOX {
-            let song = try ctx.store.down.ids.song(data) else return
-            out.i32(song)
         } else {
             out.i32(data)
         }

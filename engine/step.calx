@@ -397,15 +397,18 @@ impl<S> Ctx<S> {
     }
 
     /// The pack made of the server's own at `url` with the SHA-1 `sha1` and Refract's for this client, if the host has it, or
-    /// the client from before a restart (`kept_packs`).
-    pub fn joined_pack(self, url: String, sha1: String) -> Joined? {
+    /// the client from before a restart (`kept_packs`). One that has the newer `sounds` too goes before one without, unless none of those is wanted.
+    pub fn joined_pack(self, url: String, sha1: String, sounds: bool = true) -> Joined? {
+        var out: Joined? = none
         if let s = self.settings {
             let mark = mark_of(url)
             for j in s.value.joined {
-                if j.mark == mark and (j.of.is_empty() or j.of == sha1) { return some(j.copy()) }
+                if j.mark != mark or not (j.of.is_empty() or j.of == sha1) { continue }
+                if j.sounds and sounds and s.value.flag("newer_sounds") { return some(j.copy()) }
+                if not j.sounds and out == none { out = some(j.copy()) }
             }
         }
-        return none
+        return out
     }
 
     // A body whose writer refused a value is not a packet, so the handler has failed.

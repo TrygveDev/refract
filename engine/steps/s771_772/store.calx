@@ -6,8 +6,8 @@ import types.ids.{Ids, by_name}
 import types.item.{Items}
 
 pub struct Store {
-    /// Item stacks, particles and metadata from 1.21.8 to 1.21.6, with the painting variant and
-    /// jukebox song maps once the server has sent those registries.
+    /// Item stacks, particles and metadata from 1.21.8 to 1.21.6, with the painting variant
+    /// map once the server has sent that registry.
     pub down: Items
     /// Item stacks from 1.21.6 to 1.21.8, for the creative and container packets.
     pub up: Items
@@ -46,14 +46,6 @@ impl Store {
         self.paintings = some(raw)
         self.up.ids.maps.value.paintings = some(by_name(kept, names))
     }
-
-    /// Records the server's jukebox songs, of which the client gets `kept`. A song the client
-    /// lacks has no fallback: a `jukebox_playable` component naming it is left out, and so is a
-    /// jukebox playing it.
-    pub fn set_songs(self: mut Store, names: List<String>, kept: List<String>) {
-        self.down.ids.maps.value.songs = some(by_name(names.copy(), kept.copy()))
-        self.up.ids.maps.value.songs = some(by_name(kept, names))
-    }
 }
 
 @test
@@ -71,9 +63,6 @@ fn a_removed_painting_falls_back_and_its_tags_go() ! Error {
         panic("no painting map")
     }
     assert((try s.up.ids.painting(1)) == some(2))
-    s.set_songs("x lava_chicken y".split(" "), "x y".split(" "))
-    assert((try s.down.ids.song(1)) == none and (try s.down.ids.song(2)) == some(1))
-    assert((try s.up.ids.song(1)) == some(2))
 }
 
 @test

@@ -4,14 +4,14 @@
 ///
 /// Every packet has the same name, ID and layout on both sides, so the engine forwards what the
 /// step doesn't name (`covers_every_packet`). What moves is content: 1.21.7 added one item
-/// (`music_disc_lava_chicken`), one sound event (`music_disc.lava_chicken`), one painting variant
-/// (`dennis`) and one jukebox song (`lava_chicken`), each in the middle of its registry, so the
-/// step maps those four registries' IDs in every packet that carries them.
+/// (`music_disc_lava_chicken`), one sound event (`music_disc.lava_chicken`), and one painting
+/// variant (`dennis`), each in the middle of its registry, so the step maps those three registries' IDs
+/// in every packet that carries them. Its jukebox song (`lava_chicken`) stays as the server has it.
 module steps.s771_772.entry
 
 import state.{Bound, Dir, State}
 import step.{Step, Table}
-import steps.s771_772.clientbound.{Advancements, ContainerContent, ContainerSetSlot, EntityMetadata, Explode, LevelEvent, LevelParticles, MerchantOffers, PlaceGhostRecipe, RecipeBookAdd, SetCursorItem, SetEquipment, SetPlayerInventory, Sound, SoundEntity, Statistics, UpdateRecipes}
+import steps.s771_772.clientbound.{Advancements, ContainerContent, ContainerSetSlot, EntityMetadata, Explode, LevelParticles, MerchantOffers, PlaceGhostRecipe, RecipeBookAdd, SetCursorItem, SetEquipment, SetPlayerInventory, Sound, SoundEntity, Statistics, UpdateRecipes}
 import steps.s771_772.registries.{RegistryData, UpdateTags}
 import steps.s771_772.serverbound.{ContainerClick, SetCreativeModeSlot}
 import steps.s771_772.store.{Store, new_store}
@@ -32,7 +32,6 @@ pub fn step() -> Step {
     t.rewrite<UpdateTags>(down, play, cb, "tags")
     t.rewrite<EntityMetadata>(down, play, cb, "entity_metadata")
     t.plain_below(down, play, cb, "entity_metadata", plain.ODD)
-    t.custom<LevelEvent>(down, play, cb, "world_event")
     t.rewrite<Statistics>(down, play, cb, "statistics")
     t.rewrite<LevelParticles>(down, play, cb, "world_particles")
     t.rewrite<Explode>(down, play, cb, "explosion")

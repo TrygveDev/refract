@@ -37,8 +37,7 @@ pub struct Ghast {
 }
 
 pub struct Store {
-    /// Item stacks, particles, block states and the rest from 1.21.6 to 1.21.5, with the jukebox
-    /// song map once the server has sent that registry.
+    /// Item stacks, particles, block states and the rest from 1.21.6 to 1.21.5.
     pub down: Items
     /// Item stacks from 1.21.5 to 1.21.6, for the creative and container packets.
     pub up: Items
