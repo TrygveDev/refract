@@ -1,0 +1,169 @@
+/// Gives a player the stack in their hand again when the server did nothing with a click on a block.
+///
+/// Every game takes one off the stack by itself as it places a block (`BlockItem.place`), before the server has a say. Where the server
+/// refuses, under spawn protection, because a plugin does, or because the block can't stand there and only the stand-in can, it sends the two blocks
+/// and says nothing of the stack (`ServerGamePacketListenerImpl.handleUseItemOn`, 26.4.1 server jar). So the stack looked one smaller, or
+/// the hand empty, until the slot was told again. Mojang's own server leaves the newest game with that too.
+///
+/// So when the server is through with a click (`block_changed_ack`) and still has the very same stack in that hand, the client gets it
+/// again. If the server did place the block, it has told the slot by then. A click the game itself did nothing with isn't counted: it swings the
+/// arm only for one that did something (`Minecraft.startUseItem`), and up to 26.2 says so right after the click. In creative no stack gets smaller.
+///
+/// From 1.9 to 1.15.2 the hand goes down and up for a slot that is told again, also if it is what the game has (`ItemInHandRenderer.tick`
+/// compares by identity, 1.15.2 client jar). A door that opens swings the arm too, so there a click on a block that reacts to one is left alone.
+///
+/// All this is at the server's end of the chain and in the server's format, but for the swing, which goes no further than the client's own end
+/// (`Swing` in `engine/steps/s776_777/serverbound.calx`).
+module refused
+
+import gen.picks.{REACTING}
+import mappings.mobs.{NEWEST}
+import dig_speed.{Sent}
+import mob_clicks.{Hands}
+import types.parts.{Parts}
+import wire.{Position, Reader, Writer}
+
+/// The games that move the hand for a stack they have: from 1.9 on, and up to the last before 1.16.
+const MOVES_HAND: (i32, i32) = (107, 578)
+
+/// A held button clicks every four ticks, and the server answers every tick.
+const MOST: usize = 16
+
+/// The off hand among the slots of `Hands`, and in the player's inventory.
+const OFF_HAND: i32 = 9
+const OFF_HAND_SLOT: i32 = 40
+
+/// In the flags of `player_abilities`: the player is in creative mode.
+const CREATIVE: u8 = 8
+
+/// What a (client, server) pair needs.
+pub struct Refusals {
+    /// Whether the client's hand moves for a stack it has.
+    moves: bool
+    // The client's `block_place`, as the server gets it, and its `arm_animation`, as it sends it.
+    place: i32
+    swing: i32
+    // Whether that says which hand.
+    handed: bool
+    // The server's `block_changed_ack`, `player_abilities`, `block_update` and `set_player_inventory`.
+    done: i32
+    abilities: i32
+    block: i32
+    inventory: i32
+}
+
+/// A click on a block that the server hasn't answered yet.
+struct Click {
+    sequence: i32
+    hand: i32
+    /// The slot, as `Hands` counts them, and what was in it.
+    slot: i32
+    had: Parts
+    at: Position
+    /// The game swung the arm for it.
+    did: bool = false
+    /// The server's block there reacts to a click by itself.
+    reacts: bool = false
+}
+
+/// The clicks of one connection's player.
+pub struct Clicked {
+    waiting: List<Click> = []
+    creative: bool = false
+}
+
+/// What a client of protocol `client` needs on a server of protocol `server`, whose play packets are `clientbound` and
+/// `serverbound`, where the client has `sent` ones. None if the client doesn't tell of its swings or the server is one that this doesn't read.
+pub fn refusals(client: i32, server: i32, clientbound: List<str>, serverbound: List<str>, sent: List<str>) -> Refusals? {
+    if server != NEWEST { return none }
+    let place = serverbound.position(|n| n == "block_place") else return none
+    let swing = sent.position(|n| n == "arm_animation") else return none
+    let done = clientbound.position(|n| n == "acknowledge_player_digging") else return none
+    let abilities = clientbound.position(|n| n == "abilities") else return none
+    let block = clientbound.position(|n| n == "block_change") else return none
+    let inventory = clientbound.position(|n| n == "set_player_inventory") else return none
+    return some(Refusals {
+        moves: client >= MOVES_HAND.0 and client <= MOVES_HAND.1, handed: client >= MOVES_HAND.0,
+        place: i32.wrap(place), swing: i32.wrap(swing), done: i32.wrap(done), abilities: i32.wrap(abilities), block: i32.wrap(block), inventory: i32.wrap(inventory),
+    })
+}
+
+/// Whether the server's block `state` does something by itself when it is clicked.
+pub fn reacts(state: i32) -> bool {
+    var (low, high) = (0usize, REACTING.len())
+    while low < high {
+        let middle = (low + high) / 2usize
+        if REACTING[middle].1 < state { low = middle + 1usize } else { high = middle }
+    }
+    return low < REACTING.len() and REACTING[low].0 <= state
+}
+
+impl Refusals {
+    /// The server's packets that `watch` looks at.
+    pub fn watched(self) -> List<i32> { return if self.moves { [self.done, self.abilities, self.block] } else { [self.done, self.abilities] } }
+
+    /// Looks at the client's packet `id` as it comes.
+    pub fn hears(self, c: mut Clicked, id: i32, body: List<u8>) {
+        if id != self.swing or c.waiting.is_empty() { return }
+        var hand = 0
+        if self.handed {
+            var r = Reader.new(body.copy())
+            let ok(told) = r.varint() else return
+            hand = told
+        }
+        let last = c.waiting.len() - 1usize
+        if c.waiting[last].hand == hand { c.waiting[last].did = true }
+    }
+
+    /// Looks at packet `id` on its way to the server, which `r` is at the start of.
+    pub fn follow(self, c: mut Clicked, hands: Hands, id: i32, r: mut Reader) ! Error {
+        if c.creative or id != self.place { return }
+        let hand = try r.varint()
+        let slot = if hand == 1 { OFF_HAND } else { hands.hand() }
+        let had = hands.stack(slot) else return
+        let at = Position.unpack_xzy(try r.i64())
+        // The side, where on it, whether the player's head is in the block, and whether it is the world's border.
+        _ = try r.varint()
+        for _ in 0..3 { _ = try r.f32() }
+        for _ in 0..2 { _ = try r.bool() }
+        let sequence = try r.varint()
+        if c.waiting.len() >= MOST { _ = c.waiting.remove(0usize) }
+        c.waiting.push(Click { sequence, hand, slot, had, at })
+    }
+
+    /// Looks at the `body` of the server's packet `id`, one of `watched`. Returns what the client gets behind it.
+    pub fn watch(self, c: mut Clicked, hands: Hands, id: i32, body: List<u8>) -> List<Sent> {
+        var out = List<Sent>()
+        var r = Reader.new(body.copy())
+        // A packet that can't be read is reported by the step that reads it.
+        if id == self.abilities {
+            if let ok(flags) = r.u8() { c.creative = flags & CREATIVE != 0 }
+            if c.creative { c.waiting.clear() }
+            return out
+        }
+        if c.waiting.is_empty() { return out }
+        if id == self.block {
+            let ok(packed) = r.i64() else return out
+            let ok(state) = r.varint() else return out
+            let at = Position.unpack_xzy(packed)
+            for i in 0usize..c.waiting.len() {
+                if c.waiting[i].at == at { c.waiting[i].reacts = reacts(state) }
+            }
+            return out
+        }
+        let ok(sequence) = r.varint() else return out
+        var told = List<i32>()
+        for one in c.waiting {
+            if one.sequence > sequence or not one.did or told.contains(one.slot) or (self.moves and one.reacts) { continue }
+            let has = hands.stack(one.slot) else continue
+            if has != one.had { continue }
+            told.push(one.slot)
+            var w = Writer.new()
+            w.varint(if one.slot == OFF_HAND { OFF_HAND_SLOT } else { one.slot })
+            has.write(mut w, false)
+            out.push(Sent { id: self.inventory, body: w.into_bytes() })
+        }
+        c.waiting.retain(|one| one.sequence > sequence)
+        return out
+    }
+}
