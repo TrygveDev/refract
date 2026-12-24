@@ -36,6 +36,8 @@ used here and has merged. See [Building Refract](BUILDING.md) for the builds.
   far ones, and a torch placed in the tick its chunk goes again can come with the light from before.
 - **Calcite sends a client one chunk once more** when Refract calls `connection_resend_chunk` ([Calcite #1796](https://github.com/ellipog/calcite/pull/1796)): up to 1.13.2 in place of a list of 64
   changed blocks or more, for which those games would work out the light one by one and stand still for seconds ([how](../steps/notes/s754_755.md#many-changed-blocks-at-once-the-chunk-itself-up-to-1132)).
+- **Calcite sends a client the light of some sections once more** when Refract calls `connection_resend_light` ([Calcite #1799](https://github.com/ellipog/calcite/pull/1799)): from 1.14 on, when a block changes
+  whose light the game takes from its stand-in ([how](../steps/notes/s777_778.md#blocks-whose-light-the-client-doesnt-know)). Up to 1.13.2 the chunk comes again for it.
 - **Calcite compares a stack of an older client by its item and count.** A click says since 1.21.5 what the client has in each slot, with
   a checksum for each component, and Refract can't make the server's checksums for an older client's stack. It gives none and calls
   `connection_clicks_by_item` ([Calcite #1452](https://github.com/ellipog/calcite/pull/1452)). Without it Calcite sends an

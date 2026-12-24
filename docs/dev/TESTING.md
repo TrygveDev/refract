@@ -919,6 +919,7 @@ with the thirteen stages from `storage` on.
 | `stand` | The player walks over fifteen blocks in the floor and into twenty-one in the way, each one a kind the client may have another shape for, with that client's own boxes, and climbs a ladder. The server never puts them back. |
 | `walk-through` | The player walks, runs and jumps through what an older game has nothing small and solid for: a lantern, candles, amethyst, a rod, bamboo and a sign on a wall, alone, hanging, in a row, in a narrow passage and under a low ceiling. The server doesn't put them back, but for once under the ceiling, and has them where the client does afterwards. 1.8.9, 1.9.4, 1.12.2, 1.13.2, 1.14.4, 1.15.2, 1.16.5, 1.18.2, 1.19.4, 1.20.1 and 1.21.11 pass it and `stand` (run 51186063751), and six of them with 100 ms there and back (51186069182). The bot for 26.1 and newer knows no walls and skips both. Mojang's own 1.8.9, 1.12.2, 1.14.4 and 1.16.5 play `tests/harness/scenes/small-blocks.json`. |
 | `soft-ground` | What a block does to who stands on it can depend on the player, and then no table of shapes says what comes of it. The player walks onto powder snow, falls seven blocks into it and jumps in it, without and with leather boots. They climb scaffolding where it is a ladder and stand on it, stand on a dripleaf until it tips, walk over honey, slime, soul sand, blue ice, mud and copper trapdoors and fall four blocks on them, go through a copper door, and stand in bubbles. The server never puts them back and has them where the client does afterwards. Up to 1.12.2 the bot takes the upper half of every open door for closed, an oak door's too, so it tries none there. It knows neither the scaffolding nor the hanging vines of 1.14 and newer. The one for 26.1 and newer doesn't fall and skips all of it. |
+| `newer-lights` | Newer blocks are put down: a candle and four of them, and vines with berries that are then picked. Up to 1.13.2 it is a campfire in place of the candles, and from 1.17 to 1.20.2 an oxidized copper bulb alone. The client gets the server's light at the block and one and two blocks beside it, within four seconds, and within eight up to 1.13.2. The bot works out no light by itself, so what a game makes of it only the [scenes](#the-light-of-newer-blocks) show. From 1.20.3 on it is skipped. |
 | `steer-through` | The same on what the player steers, from 1.9 on: a horse, a camel and a pig go over a lantern, candles and amethyst and around what hangs or stands higher, and a boat goes around a lantern over the water. The server doesn't put them back, but for once where there is no room on top of the block, and has them where the client does afterwards. A game that has the block itself is left out, because the bot rides through everything. |
 | `refused` | A dig outside the world border leaves the block where it was on both sides. |
 | `pickup` | The drop reaches the client as the item the server dropped. The bot walks to it, the pickup animation names the bot, and the stack lands in the server's slot with the right count. A second log joins the first. |
@@ -1793,6 +1794,19 @@ gh workflow run real-client.yml --ref <branch> -f versions=1.8.9,1.12.2,1.13.2,1
 | 32 by 32, 200 blocks up | 9.2 s, now 0.19 | 10.9 s, now 0.20 | 7.4 s, now 0.20 | 0.34 and 0.58 s |
 
 With the pit, the tree, the village and the rest no line waited longer than 0.29 s on 1.8.9, 1.12.2 and 1.13.2, and 0.75 s on 1.16.5 (run 51613988671). The things in the chunk look as in 1.16.5 (run 51613988653).
+
+### The light of newer blocks
+
+What a game makes of the light it is sent ([how](../steps/notes/s777_778.md#blocks-whose-light-the-client-doesnt-know)) only its pictures show. Two scenes, both at night:
+
+| Scene | What it does |
+|---|---|
+| `newer-lights.json` | A candle, a stone beside it, a lightning rod, a torch beside that and gone again, glow berries, the same picked, a campfire, 81 candles, and all of it gone, each where four chunks meet |
+| `newer-lights-last.json` | A campfire and a candle for three minutes, in which the games up to 1.13.2 go over the light of a chunk that came again |
+
+```sh
+gh workflow run real-client.yml --ref <branch> -f versions=1.8.9,1.12.2,1.13.2,1.14.4,1.16.5,1.20.1 -f control=false -f scenario=tests/harness/scenes/newer-lights.json
+```
 
 ## The meaning of every field
 
