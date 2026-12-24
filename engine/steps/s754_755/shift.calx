@@ -49,6 +49,7 @@ pub fn follow(ctx: mut Ctx<Store>, ground: bool) {
 }
 
 fn want(ctx: mut Ctx<Store>, to: i32, x: f64, z: f64) {
+    ctx.store.window.clock = ctx.now()
     ctx.store.window.want(to, x, z)
     if not ctx.store.window.chunks.is_empty() { ctx.resend() }
     if ctx.store.window.ready() { go(mut ctx) }
@@ -64,9 +65,9 @@ pub fn go(ctx: mut Ctx<Store>) {
     let to = ctx.store.window.wanted else return
     let by = f64((to - ctx.store.first) * 16)
     let waits = ctx.store.window.teleport
-    ctx.store.window.wanted = none
-    ctx.store.window.teleport = none
-    ctx.store.window.lacks.clear()
+    ctx.store.window.clock = ctx.now()
+    let sections = to - ctx.store.first
+    ctx.store.window.goes(sections)
     ctx.store.first = to
     ctx.moves_world()
     // What isn't there yet would hang at the wrong height until it is.
@@ -266,6 +267,7 @@ fn send_player(ctx: mut Ctx<Store>, t: Teleport, ours: bool = false) {
     w.i8(t.flags)
     w.varint(t.id)
     ctx.to_client("position", w)
+    ctx.store.window.clock = ctx.now()
     if ctx.store.window.moves { ctx.store.window.ask(Asked { id: t.id, first: ctx.store.first, ours: ours }) }
     if t.dismounts { ctx.store.mount = none }
     let mount = ctx.store.mount else return
@@ -313,6 +315,7 @@ pub struct TeleportConfirm {}
 impl Handler<Store> for TeleportConfirm {
     fn run(ctx: mut Ctx<Store>) ! Error {
         let id = try ctx.r.varint()
+        ctx.store.window.clock = ctx.now()
         if not ctx.store.window.answered(id) { ctx.pass() }
     }
 }
@@ -355,6 +358,7 @@ fn moved(ctx: mut Ctx<Store>, name: str) ! Error {
     // One from before a teleport of the server's says nothing.
     if ctx.store.window.teleport != none or not ctx.store.window.asked.is_empty() { return }
     ctx.store.window.moved(x, y, z)
+    ctx.store.window.clock = ctx.now()
     follow(mut ctx, not rest.is_empty() and rest[rest.len() - 1] != 0)
 }
 
