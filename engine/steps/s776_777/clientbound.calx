@@ -17,6 +17,7 @@ import types.metadata
 import types.particle.{particle}
 import types.recipe.{recipe_display, slot_display}
 import types.sound.{heard, sound_held}
+import types.stats.{Passing}
 import types.substitute.{note}
 import wire.{MAX_STRING, Reader, Writer}
 import words.component.{Words}
@@ -664,33 +665,17 @@ pub struct AwardStats {}
 
 impl Handler<Store> for AwardStats {
     fn run(ctx: mut Ctx<Store>) ! Error {
-        let n = try ctx.r.count(MAX_LIST)
-        var kept = 0
-        var body = Writer.new()
-        for _ in 0usize..n {
-            let category = try ctx.r.varint()
-            let id = try ctx.r.varint()
-            let value = try ctx.r.varint()
-            if let mapped = try stat(ctx.store, category, id) {
-                body.varint(category)
-                body.varint(mapped)
-                body.varint(value)
-                kept += 1
-            }
+        var all = try Passing.of(mut ctx.r)
+        loop {
+            let (kind, id) = (try all.next(mut ctx.r, ctx.store.down.ids, ctx.store.up.ids)) else break
+            try all.put(mut ctx.r, kind, try stat(ctx.store, kind, id))
         }
-        ctx.w.varint(kept)
-        ctx.w.raw(body.into_bytes())
+        all.end(mut ctx.w)
     }
 }
 
-// Statistic `id` of `category` in 26.2, or none if 26.2 lacks what it counts.
+// Statistic `id` of `category` in 26.2, or none if 26.2 lacks what it counts. For all that is no block and no item.
 fn stat(s: Store, category: i32, id: i32) -> i32? ! Error {
-    if category == 0 {
-        return if try s.has_block(id) { some(try s.down.ids.block(id)) } else { none }
-    }
-    if category >= 1 and category <= 5 {
-        return if try s.has_item(id) { some(try s.down.ids.item(id)) } else { none }
-    }
     if category == 6 or category == 7 {
         return if try s.has_entity(id) { some(try s.down.ids.entity(id)) } else { none }
     }

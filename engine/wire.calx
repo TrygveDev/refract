@@ -739,6 +739,64 @@ impl Reader {
         return (taken, kept)
     }
 
+    /// Copies up to `n` statistics of blocks and items to `w`: each is a kind, what is counted and how many. Kind 0 is of blocks and 1 to 5 of
+    /// items, and either has its map down and the one up. One that the map up doesn't bring back is left out, as in `map_ids`. Gives how many
+    /// it took and how many of them it wrote. It stops before one it can't take: of another kind, or that a map lacks, one with an ID over two
+    /// bytes, or one of the packet's last eight bytes.
+    pub fn map_stats(mut self, w: mut Writer, n: usize, blocks: IdMap, blocks_up: IdMap, items: IdMap, items_up: IdMap) -> (usize, i32) {
+        let known = (blocks.len(), blocks_up.len(), items.len(), items_up.len())
+        let size = self.end
+        var at = self.at
+        var taken = 0usize
+        var kept = 0
+        while taken < n and at + 8usize <= size {
+            let kind = self.data[at]
+            if kind > 5 { break }
+            var id = usize(self.data[at + 1usize])
+            var next = at + 2usize
+            if id >= 128 {
+                let high = usize(self.data[next])
+                if high >= 128 { break }
+                id = (id & 127) | (high << 7)
+                next += 1usize
+            }
+            // How many: a VarInt that goes on as it is.
+            var last = next
+            if self.data[last] >= 128 { last += 1usize }
+            if last == next + 1usize and self.data[last] >= 128 { last += 1usize }
+            if last == next + 2usize and self.data[last] >= 128 { last += 1usize }
+            if last == next + 3usize and self.data[last] >= 128 { last += 1usize }
+            if self.data[last] >= 128 { break }
+            var old = -1
+            var back = -1
+            if kind == 0 {
+                if id < known.0 { old = if blocks.numbers == 0usize { blocks.list[id] } else { ((i32.wrap(id) & blocks.adds) + i32(WORDS[blocks.numbers + id])) & 0xFFFF } }
+                let there = usize.wrap(old)
+                if old >= 0 and there < known.1 { back = if blocks_up.numbers == 0usize { blocks_up.list[there] } else { ((old & blocks_up.adds) + i32(WORDS[blocks_up.numbers + there])) & 0xFFFF } }
+            } else {
+                if id < known.2 { old = if items.numbers == 0usize { items.list[id] } else { ((i32.wrap(id) & items.adds) + i32(WORDS[items.numbers + id])) & 0xFFFF } }
+                let there = usize.wrap(old)
+                if old >= 0 and there < known.3 { back = if items_up.numbers == 0usize { items_up.list[there] } else { ((old & items_up.adds) + i32(WORDS[items_up.numbers + there])) & 0xFFFF } }
+            }
+            if back < 0 or old >= 16384 { break }
+            if back == i32.wrap(id) {
+                w.data.push(kind)
+                if old >= 128 {
+                    w.data.push(u8.wrap(old) | 128)
+                    w.data.push(u8.wrap(old >> 7))
+                } else {
+                    w.data.push(u8.wrap(old))
+                }
+                w.data.extend(self.data[next..last + 1usize])
+                kept += 1
+            }
+            at = last + 1usize
+            taken += 1usize
+        }
+        self.at = at
+        return (taken, kept)
+    }
+
     /// A string as Java's `readUTF` reads it and NBT writes it: its length in bytes as an
     /// unsigned 16-bit number, then Modified UTF-8.
     pub fn java_string(mut self) -> String ! WireError {

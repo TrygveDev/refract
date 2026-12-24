@@ -25,18 +25,12 @@ import types.metadata
 import types.particle.{particle}
 import types.recipe.{recipe_display, slot_display}
 import types.sound.{sound_held}
+import types.stats
 import types.substitute.{note}
 import wire.{MAX_STRING, Reader, Writer}
 import words.component.{Words}
 
 const MAX_LIST: usize = 1048576
-
-/// The statistic types (`stat_type` registry, the same in both reports) whose statistic IDs are
-/// blocks, entity types and custom statistics; 1 to 5 are items.
-const STAT_MINED: i32 = 0
-const STAT_KILLED: i32 = 6
-const STAT_KILLED_BY: i32 = 7
-const STAT_CUSTOM: i32 = 8
 
 /// The level events whose data is a block state: block broken, block brushed (the same in both
 /// versions; s775_776 uses the same two).
@@ -359,37 +353,8 @@ pub struct AwardStats {}
 
 impl Handler<Store> for AwardStats {
     fn run(ctx: mut Ctx<Store>) ! Error {
-        let n = try ctx.r.count(MAX_LIST)
-        var kept = 0
-        var body = Writer.new()
-        for _ in 0usize..n {
-            let category = try ctx.r.varint()
-            let id = try ctx.r.varint()
-            let value = try ctx.r.varint()
-            if let mapped = try stat(ctx.store, category, id) {
-                body.varint(category)
-                body.varint(mapped)
-                body.varint(value)
-                kept += 1
-            }
-        }
-        ctx.w.varint(kept)
-        ctx.w.raw(body.into_bytes())
+        try stats.rewrite(mut ctx.r, mut ctx.w, ctx.store.down.ids, ctx.store.up.ids, stats.same)
     }
-}
-
-// Statistic `id` of `category` in 1.21.8, or none if 1.21.8 lacks what it counts.
-fn stat(s: Store, category: i32, id: i32) -> i32? ! Error {
-    if category == STAT_MINED {
-        return if try s.has_block(id) { some(try s.down.ids.block(id)) } else { none }
-    }
-    if category == STAT_KILLED or category == STAT_KILLED_BY {
-        return if try s.has_entity(id) { some(try s.down.ids.entity(id)) } else { none }
-    }
-    if category == STAT_CUSTOM {
-        return some(id)
-    }
-    return if try s.has_item(id) { some(try s.down.ids.item(id)) } else { none }
 }
 
 /// `block_change` (vanilla `block_update`): the block state.
