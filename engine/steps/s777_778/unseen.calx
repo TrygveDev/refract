@@ -12,7 +12,7 @@ module steps.s777_778.unseen
 import nbt.tag.{Form, copy, write}
 import std.nbt.{Tag}
 import steps.s777_778.maps.{Maps}
-import types.patch.{CUSTOM_DATA, GLINT, LORE, Patch, TOOLTIP_DISPLAY}
+import types.patch.{CUSTOM_DATA, GLINT, JUKEBOX_PLAYABLE_778, LORE, Patch, TOOLTIP_DISPLAY}
 import wire.{Reader, Writer}
 import words.lookup.{Known, find}
 
@@ -106,9 +106,10 @@ impl Unseen {
         }
     }
 
-    /// Gives the stack its lines, unless it is one nobody reads them of (`lines` is false), and the glint.
-    pub fn show(self, patch: mut Patch, maps: Maps, lines: bool) ! Error {
-        if patch.unseen.is_empty() { return }
+    /// Gives the stack its lines, unless it is one nobody reads them of (`lines` is false), and the glint. `song` is the line of a
+    /// music disc the client lacks (`own_lines`).
+    pub fn show(self, patch: mut Patch, maps: Maps, lines: bool, song: Tag?) ! Error {
+        if patch.unseen.is_empty() and song == none { return }
         var note = 0
         if not patch.shines and not patch.says(GLINT) and patch.unseen.any(|e| e.0 == ENCHANTMENTS) {
             var one = Writer.new()
@@ -129,16 +130,19 @@ impl Unseen {
             r.copy_rest_to(mut own_lines)
         }
         if not hidden.contains(LORE) {
+            if let line = song {
+                if not hidden.contains(JUKEBOX_PLAYABLE_778) and before < MAX_LINES {
+                    try put(mut body, line.copy(), maps)
+                    n += 1usize
+                }
+            }
             // What is in a book comes first, as in the newest game.
             for from in [STORED_ENCHANTMENTS, ENCHANTMENTS] {
                 if hidden.contains(from) { continue }
                 for (c, id, level) in patch.unseen {
                     if c != from or before + n >= MAX_LINES { continue }
                     let line = self.line(id, level) else continue
-                    var one = Writer.new()
-                    write(mut one, Form.Nameless, some(line))
-                    var r = Reader.new(one.into_bytes())
-                    try maps.text(mut r, mut body)
+                    try put(mut body, line, maps)
                     n += 1usize
                 }
             }
@@ -155,15 +159,23 @@ impl Unseen {
     }
 }
 
+// Adds `line` in the client's form to those in `body`.
+fn put(body: mut Writer, line: own Tag, maps: Maps) ! Error {
+    var one = Writer.new()
+    write(mut one, Form.Nameless, some(line))
+    var r = Reader.new(one.into_bytes())
+    try maps.text(mut r, mut body)
+}
+
 // The components of the stack that the game says nothing of, in 26.4's numbering.
 fn hides(patch: Patch, maps: Maps) -> List<i32> ! Error {
     let body = patch.body_of(TOOLTIP_DISPLAY) else return []
     var r = Reader.new(body)
-    if try r.bool() { return [ENCHANTMENTS, STORED_ENCHANTMENTS] }
+    if try r.bool() { return [ENCHANTMENTS, STORED_ENCHANTMENTS, JUKEBOX_PLAYABLE_778] }
     var out = List<i32>()
     for _ in 0usize..(try r.count(MAX_LINES)) {
         let kind = try r.varint()
-        for c in [ENCHANTMENTS, STORED_ENCHANTMENTS, LORE] {
+        for c in [ENCHANTMENTS, STORED_ENCHANTMENTS, LORE, JUKEBOX_PLAYABLE_778] {
             if (try maps.component(c)) == some(kind) { out.push(c) }
         }
     }

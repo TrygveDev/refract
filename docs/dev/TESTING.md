@@ -936,6 +936,7 @@ with the thirteen stages from `storage` on.
 | `teleport` | A walking player is teleported six times and stays there. The server refuses none of the moves the client sent before it heard of the teleport. |
 | `teleport-kinds` | Moved by a distance, three times at once, to where the player already stands, off a minecart and right after a respawn, on foot at the time where that can be. The server refuses no move, both sides have the player in the same place, and the next two blocks on foot arrive. |
 | `newer-texts` | Texts with what came after 1.20.4 in them arrive and leave the player in the game: hovers with a spear and a mace, buttons for a dialog and a plugin, a picture, a head and a key, in chat, in a title, on a sign, as a name and in a dialog. So do four deaths, by a bogged, a parched, a breeze and a creaking, after which the player respawns. |
+| `hotbar-line` | A line of a plugin over the hotbar has its three colors where the client draws it: in the letters of a chat message up to 1.10.2, which is all that game draws of it, and as a text from then on. A line without anything in it arrives and leaves the player in the game, and a click on a locked chest says so there. |
 | `text` | An advancement and seven deaths, alone, by a mob and on the run from one, show no translation key the client's own language file lacks, and no key as plain text. |
 | `question` | Up to 1.21.5 a dialog with a text to write, a choice and two buttons opens as a book. The bot clicks in it and writes in the chat as a player would, the book opens again with each answer, the hand is as it was, the server hears both in the command the button runs, and words of an older question do nothing. Then one comes while a chest is open, and the server still takes clicks in the inventory. Mojang's own client plays `tests/harness/scenes/question.json`. |
 | `commands` | The player, an operator by then, types about 95 commands: what one does on an ordinary evening, scoreboards, teams, boss bars, data and ticks, and a mistake in each. Every one is answered, and no answer shows a key as in `text`. |
@@ -967,7 +968,7 @@ with the thirteen stages from `storage` on.
 | `vitals` | Health, max health, extra hearts, food, experience, air, armor points and speed are the same on both sides when the player is hurt, fed, given levels, dressed or put under water. |
 | `worlds` | Through a Nether portal, an End portal, the credits and a death. After each the client has the place, the bars, the attributes, the effects, the game mode and the items the server has, stands on loaded ground, and the server follows it again. |
 | `modes` | Survival, creative, adventure and spectator: the client knows the mode and what it may do, flies where the server lets it, goes through walls as a spectator, and walks on the ground in survival afterwards. |
-| `elytra` | From 1.9 on: the server hears that the player glides, lets them without taking a move back, tells the client so, has a rocket used on the way, and hears them land. |
+| `elytra` | From 1.9 on: the server hears that the player glides, lets them without taking a move back, tells the client so, has a rocket used on the way, and hears them land. While the rocket burns, 1.9 to 1.11 are told with every move how it pulls, and 1.11.1 and newer aren't, as they know. `tests/harness/scenes/rockets.json` has Mojang's own games fly. |
 | `bed` | A click on a bed at night lays the player down for both sides. They get up by the button and in the morning, stand where the server has them, and walk on from there. |
 | `other-player` | A second player with a sword and a helmet walks, goes far away, dies, goes to the Nether, is a spectator, is invisible, rides a pig and sleeps in a bed, and is back each time. The client has them once, within 0.2 blocks of where the server does, with both things, sitting, lying or invisible while they are and not after, and not at all while they are away. The same after the client's own player was in the Nether and after they died. |
 | `own-worlds` | On a server of its own, with two data packs of ours (`lib/data-pack.js`). One has something newer than every older game in each place where an entry can name something, and the player gets in all the same. The other has four worlds: one like the Overworld, one 1,024 blocks high from y -256, one with a roof and without light, and one with the End's sky. In each the player stands where the server has them, on grass, digs a block, places one and walks, and the server follows without a word. Seven items with something of the pack's own, such as a horn with its melody, are moved in creative mode and come back to the server as they were. A jukebox plays the pack's song and Tears, a newer one of the game's, and up to 1.20.6 the client is told to play their sounds by name, and to stop them once the jukebox is gone (1.8 can't). A horn with the pack's melody is heard once by who blows it: up to 1.20.4 the client is told, and later games play it. |
@@ -992,6 +993,7 @@ with the thirteen stages from `storage` on.
 | `smithing` | A sword becomes netherite by clicks, an iron chestplate gets a trim by shift clicks, number keys put things in and take them out, and what does not belong in the table comes back. Before 1.19.4 it is a hopper with a pane, and clicks on the pane do nothing. |
 | `closing` | A window closed by the player, a chest or a full crafting table that breaks, a player taken far away, a second window straight after the first and a death: the stack on the cursor is never lost or doubled. 105 windows in a row open. |
 | `holding` | Items used by holding the button and letting go, with a second client watching: a spyglass, goat horn, spear and shield are in use for as long as the button is down, the second client is told to hold a spear up from 1.21.2 to 1.21.10 (`tests/harness/scenes/charging-spear.json` shows it in Mojang's own game), and up to 1.16.5 the spyglass zooms for just as long, a trident flies when it is let go, a crossbow takes its 25 ticks to load, also if the button stays down, shoots with a click and is empty then, with as many arrows left for the client as for the server, a bundle empties by one or by all, and no more once the button is up (`tests/harness/scenes/bundles-used.json` has Mojang's own 1.8.9, 1.12.2, 1.16.5 and 1.20.4 do it, run 51201075242), a player who isn't hungry eats a suspicious stew by holding and not by one click (`tests/harness/scenes/eating-on-1.8.json` has Mojang's own 1.8.9 do it, and eat and drink other things), a brush uncovers a diamond, and up to 1.19.3 the player is told of each stroke once (`tests/harness/scenes/brush.json` has Mojang's own game do it). A stab with a spear does 3 damage, a charge at a run hurts, and the client is neither slowed for it nor told that it is hurt itself (1.9 to 1.21.10). The bot repeats a use as Mojang's client does for an item it doesn't know as held, every fourth of its ticks, and up to 1.13.2 it begins anew when the stack in its hand changes, as that game does. `crossbows.json` is the crossbow and the bundle in Mojang's own game. |
+| `bubbles` | A player swims up in a shaft over soul sand and down in one over magma. Up to 1.12.2 each move is answered with the speed the newest game would go on with, up to 0.7 blocks per tick up and 0.3 down, and from 1.13 on nothing is said. Still water carries nobody. `tests/harness/scenes/elevators.json` has Mojang's own games ride. |
 | `riptide` | A trident with each level of Riptide, let go in water with the player turned three ways. Up to 1.12.2 the client is pushed once, as far as the newest game goes by itself, and from 1.13 on not at all. Without water nothing happens. `tests/harness/scenes/riptide.json` has Mojang's own games fly, and says in the server's log where they land. |
 | `operator` | A second player joins, is made an operator, loses it, and joins again as an operator. Each time the client can read the whole tree of commands: every argument is one its version has, and 1.19.3 to 26.3 know every registry the tree makes them look up. An advancement is completed and `/time` works. 1.8 to 1.12.2 have no tree and complete `/tim`. |
 | `border` | The world border grows at 20 blocks a second for the client too, from where the server has it, and so it does for a second player who joins on the way. Both warn as many seconds ahead as the server is set to. |
@@ -1632,6 +1634,33 @@ made without the room it needs: use `Writer.room` for it.
 The same walk says what a chunk takes: at most 234,000 turns up to 1.15.2 and 49,000 from 1.16 on, with a limit a little above. With many
 players on a server most of the time goes there ([how to write such a loop](STEPS.md#what-comes-many-times)).
 
+## The same bytes as before
+
+A change that only makes something cheaper must change nothing a player gets. `same-bytes.js` sends the same packets through the engine of where your branch left `main` and through yours, for all 51 older versions, and
+compares every byte that comes out and every problem either reports. It builds both itself.
+
+```sh
+node tests/harness/bin/same-bytes.js                                   # what is in this folder against where the branch left main
+node tests/harness/bin/same-bytes.js --before 91aab2b4b --clients 1.8.9,1.16.5
+node tests/harness/bin/same-bytes.js --no-sweeps                       # in a quarter of the time, and it finds less
+node tests/harness/bin/same-bytes.js --seed 2 --each 40                # other made-up packets, and more of them
+node tests/harness/bin/same-bytes.js --record visit.bin                # and an evening that evening.js --record kept
+```
+
+It took 74 seconds on 24 December, on a machine others used too, for 7.3 million packets and 1.4 GiB of answers. When something differs it names the version, the packet before and now, the packet it came of, and the bytes where
+they part, and ends with 1. A painting that was one number off on purpose was found on all 39 versions it reaches, and on no other.
+
+Each version has several conversations, each in the order the packets would come, so that what a step remembers counts too (`lib/same-bytes.js`):
+
+- what a large server sends, a walk of 12 chunks and the crowd of [the slowest call](#the-slowest-call),
+- the large stacks a player clicks and hands back,
+- twelve of every packet there is, from both sides in turn, with random contents about a dozen entities. One in ten or so is refused, and has to be refused for the same reason,
+- a walk through a town of newer blocks with the pack, on the versions that take one,
+- what the sweeps asked for this version when they last passed on this machine, which `check.js` [keeps](#while-you-work). They have the cases somebody thought about: the painting was found by them alone.
+  A machine where no `check.js` ran in two days has none, and so has GitHub.
+
+**What it can't show**: whether the bytes were right before, as only the [sweeps](#block-state-and-inventory-sweeps) and the games know that. Nor what the plugin itself does with them (`plugin/refract_plugin.calx`), as this is only the engine.
+
 ## An evening with many players
 
 `evening.js` answers what many older players cost a server: its memory, its processor time and Refract's part of every tick. It starts a
@@ -1669,14 +1698,15 @@ It takes `--at-once` and `--only` as `evening.js` does, and then says when the f
 
 | Option | What it is for |
 |---|---|
-| `--perf 60` | Looks for so many seconds at what the server spends its time on, with Linux's `perf`: `perf.txt` in the run's file has the share of every function. |
+| `--perf 60` | Looks for so many seconds at what the server spends its time on, with Linux's `perf`: `perf.txt` in the run's file has the share of every function. Then for half as long at who called whom on the server's thread: `perf-callers.txt` has how long each function ran together with what it called, and for whom libc copied and cleared. |
 | `--steady 8` | Fails with `KEEPS GROWING`, the limit and by how much it was passed, if the server has over 8 MiB more for each player in the last quarter than in the second. [Every night does it](#the-two-evenings-of-every-night). |
 | `--town` | Not the usual evening: everybody takes the pack with the newer textures and runs through a town of newer blocks. From 1.9 on the nearest of them have displays or armor stands over their stand-ins. |
 | `--at-once` | Everybody joins in the same second, as after a restart. |
 | `--record` | Keeps what the server sent the first 26.4.1 player, for `weigh.js` and `xlate`. Such a file has the game's world, registries and recipes in it: never put it in the repository or in an artifact. |
-| `--weigh` | Sends that through the translator for each older version, in a heap like the one Calcite gives a player: what the heap holds, how long a packet takes, and which were the largest and the dearest. `weigh.js` does the same with a file you kept. Without `--record`, and always on GitHub, the recording lies in a temporary folder outside the one that is uploaded, and goes when the program ends. |
+| `--weigh` | Sends that through the translator for each older version, in a heap like the one Calcite gives a player: what the heap holds, how long a packet takes, and which were the largest and the dearest, and which kinds of packet the time goes to. `weigh.js` does the same with a file you kept. Without `--record`, and always on GitHub, the recording lies in a temporary folder outside the one that is uploaded, and goes when the program ends. |
 | `--crowd 18` | With `--weigh`: among so many players who get each packet in turn, so that little is still in the processor's cache. With `--perf` also function by function. |
-| `--count 1.8.9` | With `--weigh`: the instructions of each function, counted by valgrind, which are the same every time. |
+| `--count 1.8.9` | With `--weigh`: the instructions of each function, counted by valgrind, which are the same every time. A large copy counts as it costs, and not as an instruction for each byte (`LOOPS` in `lib/evening/weigh.js`). |
+| `--against main` | With `--weigh`: whether each version gets the same bytes from the engine of that branch or commit for this evening, and with `--count` how many instructions each of the two takes. For a change that only makes something cheaper. |
 
 ### The two evenings of every night
 

@@ -235,6 +235,20 @@ fn metadata(s: Store, e: mut Entity, spawn: bool, r: mut Reader, w: mut Writer) 
     fail "unterminated legacy metadata"
 }
 
+/// The number in the field `key` of the metadata in `r`, of an entity of `kind`, if it is there and of the serializer `ty`, a byte or a whole number.
+pub fn field(s: Store, kind: i32, key: u8, ty: u8, r: mut Reader) -> i32? ! Error {
+    let e = entity(kind)
+    for _ in 0..256 {
+        let at = try r.u8()
+        if at == 255 { return none }
+        let of = try r.u8()
+        if at == key and of == ty { return some(if ty == 0 { i32(try r.u8()) } else { try r.varint() }) }
+        var passed = Writer.new()
+        try field_value(s, e, at, of, mut r, mut passed)
+    }
+    return none
+}
+
 fn save(s: mut Store, id: i32, e: Entity) ! Error {
     _ = s.tracked.remove(id)
     if s.tracked.len() >= 65536usize { fail "too many tracked entities" }

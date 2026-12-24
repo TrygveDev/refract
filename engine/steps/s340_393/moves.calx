@@ -1,0 +1,85 @@
+/// What the client's player does by themselves, for what the newest game would have it do to them (`bubbles`).
+module steps.s340_393.moves
+
+import state.{Bound, Dir, State}
+import step.{Ctx, Handler, Table}
+import steps.s340_393.bubbles.{Way}
+import steps.s340_393.store.{Store}
+import wire.{Writer}
+
+/// The fastest an `entity_velocity` can tell of, in blocks per tick, and its unit.
+const FASTEST: f64 = 3.9
+const UNIT: f64 = 8000.0
+
+/// Of `abilities`: who flies, and in a spectator's way too.
+const FLIES: u8 = 2
+
+fn moves(ctx: mut Ctx<Store>, places: bool, turns: bool) ! Error {
+    var to: Way? = none
+    if places { to = some(Way { x: try ctx.r.f64(), y: try ctx.r.f64(), z: try ctx.r.f64() }) }
+    if turns { try ctx.r.skip(8usize) }
+    let stands = (try ctx.r.u8()) != 0
+    ctx.pass()
+    let push = ctx.store.lift.moved(to, stands) else return
+    var w = Writer.new()
+    w.varint(ctx.store.player)
+    for part in [push.speed.x, push.speed.y, push.speed.z] { w.i16(i16.wrap(i64.round(part.max(-FASTEST).min(FASTEST) * UNIT))) }
+    ctx.to_client("entity_velocity", w)
+    // A client answers one of the player's own window that wasn't accepted, whatever is open.
+    var asks = Writer.new()
+    asks.i8(0)
+    asks.i16(push.number)
+    asks.bool(false)
+    ctx.to_client("transaction", asks)
+}
+
+struct Goes {}
+impl Handler<Store> for Goes {
+    fn run(ctx: mut Ctx<Store>) ! Error { try moves(mut ctx, true, false) }
+}
+
+struct GoesAndTurns {}
+impl Handler<Store> for GoesAndTurns {
+    fn run(ctx: mut Ctx<Store>) ! Error { try moves(mut ctx, true, true) }
+}
+
+struct Turns {}
+impl Handler<Store> for Turns {
+    fn run(ctx: mut Ctx<Store>) ! Error { try moves(mut ctx, false, true) }
+}
+
+struct Stays {}
+impl Handler<Store> for Stays {
+    fn run(ctx: mut Ctx<Store>) ! Error { try moves(mut ctx, false, false) }
+}
+
+/// The client's `transaction`: the server hears nothing of those it didn't ask for.
+struct Answers {}
+impl Handler<Store> for Answers {
+    fn run(ctx: mut Ctx<Store>) ! Error {
+        _ = try ctx.r.u8()
+        if ctx.store.lift.answered(try ctx.r.i16()) { return }
+        ctx.pass()
+    }
+}
+
+/// `abilities`, of the server's and of the client's own.
+struct Flies {}
+impl Handler<Store> for Flies {
+    fn run(ctx: mut Ctx<Store>) ! Error {
+        ctx.store.lift.flies = (try ctx.r.u8()) & FLIES != 0
+        ctx.pass()
+    }
+}
+
+/// Declares what this needs to see.
+pub fn watch(t: mut Table<Store>) {
+    let (down, play, sb) = (Dir.Down, State.Play, Bound.Serverbound)
+    t.custom<Goes>(down, play, sb, "position")
+    t.custom<GoesAndTurns>(down, play, sb, "position_look")
+    t.custom<Turns>(down, play, sb, "look")
+    t.custom<Stays>(down, play, sb, "flying")
+    t.custom<Answers>(down, play, sb, "transaction")
+    t.custom<Flies>(down, play, sb, "abilities")
+    t.custom<Flies>(down, play, Bound.Clientbound, "abilities")
+}

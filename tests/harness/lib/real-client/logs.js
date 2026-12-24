@@ -140,8 +140,10 @@ export function withoutSoundEngine (lines, changes, version) {
  * 1.10.2 (run 51199443667).
  */
 const LATE_ITEM = { words: /^Item entity (\d+) has no item\?!$/, versions: ['1.8.9', '1.9', '1.9.1', '1.9.2', '1.9.4', '1.10.2'] }
-// One frame says it once to three times for an item. An item that says it more often waited longer than chance has it.
-const ONE_FRAME = 3
+// The game asks what an item is once a tick and twice as it draws it (1.8.9 and 1.10.2 jars), so a frame of more than 50 ms, with two
+// ticks in it, says it four times. Run 51652251297 had that, with nothing of ours between the two packets in its trace. Two quick frames
+// with no tick say it as often. An item that says it more often waited longer than chance has it.
+const ONE_FRAME = 4
 // So many items of a visit may be late.
 const MOST_LATE = 2
 

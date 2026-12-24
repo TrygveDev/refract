@@ -34,10 +34,12 @@ pub const EQUIPPABLE: i32 = 32
 pub const TRIM_778: i32 = 59
 /// `dyed_color`, the same way.
 pub const DYED_COLOR_778: i32 = 48
+/// `jukebox_playable`, the same way.
+pub const JUKEBOX_PLAYABLE_778: i32 = 67
 /// What the lines of an enchantment the client lacks go into, and its glint (`steps.s777_778.unseen`).
 pub const LORE: i32 = 11
 pub const GLINT: i32 = 21
-const LOOKED_AT: [i32; 12] = [MAX_DAMAGE, DAMAGE, UNBREAKABLE, ITEM_MODEL, ATTRIBUTE_MODIFIERS, CUSTOM_MODEL_DATA, TOOLTIP_DISPLAY, EQUIPPABLE, TRIM_778, LORE, GLINT, DYED_COLOR_778]
+const LOOKED_AT: [i32; 13] = [MAX_DAMAGE, DAMAGE, UNBREAKABLE, ITEM_MODEL, ATTRIBUTE_MODIFIERS, CUSTOM_MODEL_DATA, TOOLTIP_DISPLAY, EQUIPPABLE, TRIM_778, LORE, GLINT, DYED_COLOR_778, JUKEBOX_PLAYABLE_778]
 
 /// A component patch as it is written, with what a stand-in's mark and name need to know of it.
 pub struct Patch {
