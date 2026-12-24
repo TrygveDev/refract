@@ -118,6 +118,9 @@ packets. What is left:
     against something solid, which hanging vines have not.
   - A column of bubbles carries the player up to 1.12.2 too, but nobody sees or hears the bubbles, and a boat over one floats as on still water. The first are particles and sounds the newest game makes by itself
     from the block, and the boat is the player's own game's to move. *Read in code*. Start: `engine/steps/s340_393/bubbles.calx`, which has the columns.
+- **The shapes an older game has of its own blocks** stay as they are: 69 on 1.8, 30 from 1.9 to 1.12.2, 26 on 1.13, 21 on 1.14 and 1.15 and 5 on 1.16 ([counted](../BLOCKS.md#why-the-rest-acts-otherwise)). More than half
+  differ by their outline alone, such as flowers, crops, stems, fire and a cactus. What a player aims at and bumps into is part of the game, which goes by the block it is shown, so only another block in its place would have
+  another shape, and it would look like that other block.
 - **Stand-ins that are solid where the block is not.** Powder snow can be stood on up to 1.16.5 by who has no pack, on 1.8 by who has not turned it on (*measured* with bots). [BLOCKS](../BLOCKS.md) has them all, on every version. Start: the block tables ([MAPPINGS](MAPPINGS.md)).
 - **A refused placing is only tried on samples**: doors, beds, a tall plant, fences and what else is joined to its neighbours, and buckets when the
   server says no (scenes `refused-halves.json` and `refused-neighbours.json`, and `protected` and `buckets` in the survival suite). What is allowed has been gone through: every item placed on land and in water, and
@@ -136,6 +139,18 @@ packets. What is left:
 
 - **Small blocks an older game has less of, in another pose.** Players who crouch, swim or glide are taken to stand
   (`engine/steps/s777_778/obstacles.calx`), so one who crawls under a hanging lantern is led around it. *Read in code.*
+- **Who is made larger is put back at a door too low for them** up to 1.20.4, seven to eight times while they walk against it (*measured* in Mojang's games). The attribute `scale` came with 1.20.5, and an older
+  game takes its own player to be 1.8 blocks high, so it walks in where the server doesn't let them. Only a command or a plugin makes a player larger. A step could stop them at the door as it does before small blocks
+  (`obstacles`), if it knew every block around them.
+- **A 1.8 player can wear elytra, but not glide.** The game shows a leather tunic and falls. It could be done: a step tells the player each speed already, as for Levitation (`steps/s340_393/bubbles.calx`). By 26.4.1's own
+  formula such a glide goes as far as a real one, within a hundredth, but each turn comes as late as the answer to a move does: in a quarter turn the player is 3 blocks from where a newer game would be with an answer
+  after 2 ticks, 6 after 4 and 13 after 8 (*worked out in a model*, not played). 1.8 doesn't say that the jump key is pressed in the air. It does when its player may fly and presses it twice, so a step could allow that while they fall
+  with elytra on, and take that for the start.
+- **1.8 has no off hand.** What is there can't be seen or used, but for a shield, which goes up when the player blocks with a sword (`steps/s047_107/off_hand.calx`). Its inventory has no slot for it, and the game holds one
+  thing at a time.
+- **Geysers don't throw a player up** up to 26.3, which have no such block. By the newest game's code each tick in one adds 0.2 blocks a tick to the speed, up to 0.3 and a tenth more for each block of water below. It could go
+  the way of the bubbles, for the versions up to 1.12.2 first. *Read in code.*
+- **An arrow starts 0.27 blocks lower than a sneaking player's eyes** on 1.13.2 and older, whose player sneaks less deep. The server takes the newer height. *Read in code.*
 
 ### Containers and crafting
 
