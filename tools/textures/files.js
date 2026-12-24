@@ -67,9 +67,13 @@ export const SINCE = {
   plainPictures: 393
 }
 
-// The picture of an armor stand up to 26.4, and how much of 255 its dots have in the pack: the least that is more than a tenth, and some.
+// The picture of an armor stand up to 26.4, and how much of 255 its dots have in the pack: the least that is more than a tenth, and some. From 1.15 on a
+// game draws all that has more than one of 255, of a stand that can be seen too (`RenderType.entityCutoutNoCull`, 1.15.2 and 1.16.5 jars).
 const GHOST = 'assets/minecraft/textures/entity/armorstand/wood.png'
-const GHOSTLY = 28
+const ghostly = protocol => protocol >= 573 ? 5 : 28
+
+/** The first protocol (1.17) that goes by the picture alone and draws the ghost of a stand wherever it draws one that can be seen (`rendertype_entity_translucent.fsh`). */
+export const GHOSTS = 755
 
 const misread = png => png[25] === 0 || png[25] === 4 || (png[25] === 2 && png.includes('tRNS'))
 
@@ -358,12 +362,11 @@ export class Files {
   }
 
   /**
-   * An armor stand that nobody can see is no ghost to a spectator. What a game draws of one has 0.15 of its picture's strength then, and it leaves out what has
-   * less than a tenth of a dot, or up to 1.16.5 draws next to nothing. A stand that can be seen is drawn without letting anything through, as long as its dots have
-   * that tenth. The picture is the newest one: Mojang painted it anew in 1.14.
+   * An armor stand that nobody can see is no ghost to a spectator. What a game draws of one has 0.15 of its picture's strength then. From 1.15 on it leaves out what has
+   * less than one of 255, and anything more hides the coat behind it, as if it were solid. Up to 1.14.4 it draws next to nothing, and hides nothing. A stand that can be seen is drawn without letting anything through. The picture is the newest one: Mojang painted it anew in 1.14.
    */
   clearGhosts () {
-    this.files.set(GHOST, faint('textures/entity/armorstand/armorstand.png', GHOSTLY))
+    this.files.set(GHOST, faint('textures/entity/armorstand/armorstand.png', ghostly(this.protocol)))
   }
 
   /** A picture that code draws with, such as a chest's. */

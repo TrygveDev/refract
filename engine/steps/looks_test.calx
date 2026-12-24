@@ -2141,7 +2141,7 @@ fn laid_with(rig: mut Rig, state: i32) -> List<(String, List<u8>)> ! Error {
 }
 
 @test
-fn a_spectator_has_the_same_stands_unless_the_servers_pack_shows_them() ! Error {
+fn a_spectator_has_the_same_stands_where_the_pack_hides_their_ghosts() ! Error {
     for client in [110, 340, 404, 498, 754, 761] {
         // One with a model that is shown from below, and one from its own place or from above.
         let coats = looks_for(client).coats
@@ -2175,8 +2175,8 @@ fn a_spectator_has_the_same_stands_unless_the_servers_pack_shows_them() ! Error 
                 let y = try r.f64()
                 heights.insert(i64.saturate(((y - y.floor()) * 4096.0).floor()))
             }
-            // Where their feet are: in the middle of their place, where the game's light allows it.
-            let wanted: List<i64> = if stands { [] } else if client < 477 { [20, 2048] } else if client < 735 { [2048] } else { [20] }
+            // Where their feet are: in the middle of their place, where the game's light allows it. From 1.17 on no picture hides a ghost.
+            let wanted: List<i64> = if stands or client >= 755 { [] } else if client < 477 { [20, 2048] } else if client < 735 { [2048] } else { [20] }
             assert(heights.len() == wanted.len() and wanted.all(|h| heights.contains(h)), "{client}, {stands}: {heights}")
         }
     }

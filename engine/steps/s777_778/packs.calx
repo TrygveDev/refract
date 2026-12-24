@@ -622,10 +622,10 @@ fn finish(ctx: mut Ctx<Store>, loaded: bool) {
 fn wear(ctx: mut Ctx<Store>) {
     ctx.store.look.phase = Phase.On
     var looks = looks_for(ctx.words.client)
-    var ghosts = false
+    var ghosts = ctx.words.client >= coats.GHOSTS
     if let hidden = ctx.store.look.hidden {
         looks = hidden.from(looks)
-        ghosts = hidden.stands
+        ghosts = ghosts or hidden.stands
     }
     ctx.store.look.dress(mut ctx.store.down.maps.ids.maps.value.states, looks.states)
     ctx.store.look.turns = looks.turns
