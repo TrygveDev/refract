@@ -12,9 +12,9 @@ import wire.{MAX_STRING, Reader, Writer, from_hex, to_hex}
 /// A dropped item and a thrown potion, as object types below zero.
 const DROPPED: i32 = -2
 const POTION: i32 = -73
-/// The fangs of an evoker, as the object type 1.11 has for them, and the flags of the stand that 1.10.2 is shown for them (`steps.s210_315.fangs`).
+/// The fangs of an evoker, as the object type 1.11 has for them, and the flags of the stand nobody sees that 1.10.2 is shown for them (`steps.s210_315.fangs`).
 pub const FANGS: i32 = -79
-pub const FANGS_FLAGS: u8 = 0x21
+pub const FANGS_FLAGS: u8 = 0x20
 
 /// Effects, object data and entity metadata pack the variant above bit 11.
 /// The block state table instead uses the bottom nibble.

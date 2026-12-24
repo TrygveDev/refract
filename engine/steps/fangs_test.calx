@@ -63,14 +63,15 @@ fn a_skull_comes_out_of_the_ground_where_fangs_bite() ! Error {
         // They bite in a row to the south, and the skull looks there.
         _ = try r.u8()
         assert((try r.u8()) == 0, "{client}")
-        // Nobody sees the stand, it burns and has no size.
+        // Nobody sees the stand, and it has no size.
         let data = to_hex(shown[1].1)
-        assert(data == (if client == 47 { "070a1000217f" } else if client < 210 { "070000210a0010ff" } else { "070000210b0010ff" }), "{client}: {data}")
+        assert(data == (if client == 47 { "070a1000207f" } else if client < 210 { "070000200a0010ff" } else { "070000200b0010ff" }), "{client}: {data}")
 
         let bite = try told(mut t, client, "entity_status", status(4))
-        assert(bite.map(|p| p.0.copy()) == [String("entity_equipment"), String("rel_entity_move")], "{client}: {bite.map(|p| p.0.copy())}")
-        assert(to_hex(bite[0].1) == (if client == 47 { "070004018d01000000" } else { "0705018d01000000" }), "{client}: {to_hex(bite[0].1)}")
-        assert(to_hex(bite[1].1) == (if client == 47 { "0700140001" } else { "0700000a00000001" }), "{client}: {to_hex(bite[1].1)}")
+        assert(bite.map(|p| p.0.copy()) == [String("entity_metadata"), String("entity_equipment"), String("rel_entity_move")], "{client}: {bite.map(|p| p.0.copy())}")
+        assert(to_hex(bite[0].1) == (if client == 47 { "0700217f" } else { "07000021ff" }), "{client}: {to_hex(bite[0].1)}")
+        assert(to_hex(bite[1].1) == (if client == 47 { "070004018d01000000" } else { "0705018d01000000" }), "{client}: {to_hex(bite[1].1)}")
+        assert(to_hex(bite[2].1) == (if client == 47 { "0700140001" } else { "0700000a00000001" }), "{client}: {to_hex(bite[2].1)}")
 
         // The next entity with that number is nothing of the kind.
         var gone = Writer.new()

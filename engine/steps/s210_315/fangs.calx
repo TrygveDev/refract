@@ -17,6 +17,8 @@ const ARMOR_STAND: u8 = 78
 /// What the server says of them as they come up.
 const BITES: u8 = 4
 
+/// It burns while they bite, so that the skull is bright although the feet are in the ground (`fish`). 1.8.0 shows the flames, so it doesn't before.
+const BURNS: u8 = 0x01
 /// Where the data of a stand has its own flags, and the one that says it has no size.
 const STAND_FLAGS: u8 = 11
 const NO_SIZE: u8 = 0x10
@@ -62,7 +64,6 @@ impl Handler<Store> for Spawn {
         ctx.store.tracked.insert(id, entity(FANGS))
         var data = Writer.new()
         data.varint(id)
-        // Nobody sees the stand, and it burns, so that the skull is bright although the stand's feet are in the ground (`fish`).
         data.raw([0, 0, FANGS_FLAGS, STAND_FLAGS, 0, NO_SIZE, 255])
         ctx.to_client("entity_metadata", data)
     }
@@ -81,6 +82,10 @@ impl Handler<Store> for Status {
             return
         }
         if (try ctx.r.u8()) != BITES { return }
+        var data = Writer.new()
+        data.varint(id)
+        data.raw([0, 0, FANGS_FLAGS | BURNS, 255])
+        ctx.to_client("entity_metadata", data)
         var head = Writer.new()
         head.varint(id)
         head.varint(HEAD)
