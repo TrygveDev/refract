@@ -8,6 +8,7 @@ import steps.s316_335.entities.{combined}
 import steps.s316_335.items.{legacy, tile}
 import steps.s316_335.store.{Store, make}
 import steps.s340_393.chunk.{section}
+import types.changed.{pass_placed}
 import types.map_colors.{copy_colors}
 import wire.{Reader, Writer, from_hex, to_hex}
 
@@ -109,12 +110,7 @@ pub struct Multi {}
 impl Handler<Store> for Multi {
     fn run(ctx: mut Ctx<Store>) ! Error {
         try ctx.r.copy_to(mut ctx.w, 8usize)
-        let n = try ctx.r.count(65536usize)
-        ctx.w.count(n)
-        for _ in 0usize..n {
-            try ctx.r.copy_to(mut ctx.w, 2usize)
-            ctx.w.varint(try ctx.store.ids.state(try ctx.r.varint()))
-        }
+        try pass_placed(ctx.store.ids, mut ctx.r, mut ctx.w)
     }
 }
 
