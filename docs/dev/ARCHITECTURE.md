@@ -100,7 +100,7 @@ engine/                 Calx package `refract`. The translation engine. No I/O, 
   world_events.calx     The sound, the smoke and the sparks of what happens in the world and an older game has no word for, and what a block sounds like that breaks (gen/breaks.calx).
   explosions.calx       The sound, the cloud and the smoke of an explosion, for a game that shows them all alike.
   unheard.calx          The thunder, the gear that breaks and, on 1.8, what is picked up, which today's server leaves to the game and an older game to the server.
-  played.calx           What an item in use sounds like where today's server tells everybody and an older game has played it already, or the other way round: flint and steel, armor, a saddle, a burp.
+  played.calx           What an item in use sounds like where today's server tells everybody and an older game has played it already, or the other way round: flint and steel, armor, a saddle, a burp, a goat horn.
   own_hands.calx        What 1.8 doesn't hear of the player's own hands: blocks put down (gen/places.calx), buttons, a hoe; up to 1.12.2 an axe on a log, and up to 1.16.5 an axe or honeycomb on copper. Up to 26.2 a block the game only knows as an item, and the arm that puts it down.
   mob_clicks.calx       What an older game does by itself to a stand-in and a mob it is used on, put right.
   early.calx            Keeps a mob back until a client up to 1.21.1 has the chunk it is in.
@@ -345,10 +345,14 @@ digging speed that makes both take as long: a modifier on `block_break_speed` fr
 and mining fatigue without a picture before. It writes these packets as the server would and
 the steps translate them. It watches the server's own effects and modifiers to put them
 back afterwards, so the host has to tell the engine the time (`clock`) while `times` says so. A block the
-client breaks at one click is gone before any speed gets there. For that one the engine tells the server at
+client breaks at one click is gone before any speed gets there. If it has a hardness, the engine tells the server at
 once that the dig is done, which has the server dig on by itself until its own time is up, and shows the
 client the block again if that takes long. From then on a speed does help: a player who keeps the button down digs it, with cracks,
-for as long as the server still needs. From 1.19 on the client puts every such block back by itself, so there that goes for the quicker ones too. How hard every block of every version is comes from the games ([tools/blocks](../../tools/blocks/README.md)).
+for as long as the server still needs. From 1.19 on the client puts every such block back by itself, so there that goes for the quicker ones too.
+One without any hardness breaks at every speed but 0, which gives 0 / 0 in the game's sum, and that never comes to a whole. So the engine shows the block
+again and gives the client no speed, for as long as it digs that block (`Slow`). The client then can't tell how far it is or that it is done: the engine draws the cracks,
+tells the server to finish, and plays the block's end. Whether the button is still down it hears from the arm, which swings in every tick of a dig. The speed goes back when the block goes, when the player
+lets go or digs something else, 0.7 s after a click that nothing follows, and with a new life or world. How hard every block of every version is comes from the games ([tools/blocks](../../tools/blocks/README.md)).
 
 A third is what a game does by itself when its player clicks a mob. It goes by the item it shows: an orange candle
 shown as a dye colors a sheep up to 1.15.2, and a bucket of powder snow becomes milk at a cow on every version that shows it as a

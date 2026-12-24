@@ -193,7 +193,7 @@ What holding the use button does in the player's own game.
 | `stone_spear` | can't charge | `stone_sword` | 1.9 to 1.21.10 | A sword is the nearest weapon, and 1.8 guards with every one. The server hears of each hit, and when the button is let go. |
 | `wooden_spear` | can't charge | `wooden_sword` | 1.9 to 1.21.10 | A sword is the nearest weapon, and 1.8 guards with every one. The server hears of each hit, and when the button is let go. |
 | `copper_spear` | can't charge | `iron_sword` | 1.9 to 1.21.8 | A sword is the nearest weapon, and 1.8 guards with every one. The server hears of each hit, and when the button is let go. |
-| `brush` | can't brush | `shears` | 1.8 to 1.19.3 | The game repeats the use while the button is down, and the server hears when it is let go. |
+| `brush` | can't brush | `carrot_on_a_stick` | 1.8 to 1.19.3 | The game repeats the use while the button is down, and the server hears when it is let go. |
 | `goat_horn` | can't blow | `bone` | 1.8 to 1.18.2 | The game repeats the use while the button is down, and the server hears when it is let go. |
 | `netherite_spear` | can't charge | `netherite_sword` | 1.16 to 1.21.10 | A sword is the nearest weapon, and 1.8 guards with every one. The server hears of each hit, and when the button is let go. |
 | `netherite_spear` | can't charge | `diamond_sword` | 1.9 to 1.15.2 | A sword is the nearest weapon, and 1.8 guards with every one. The server hears of each hit, and when the button is let go. |
@@ -244,7 +244,7 @@ Told by the tool that digs it best. The game hears from Refract how fast the ser
 | `copper_chest` (8) | pickaxe as axe | `trapped_chest` | 1.8 to 1.21.8 | Dug at the server's speed. |
 | `copper_bulb` (8) | pickaxe as nothing special | `redstone_lamp` | 1.8 to 1.20.2 | Dug at the server's speed. |
 | `netherite_block`, `*_glazed_terracotta` (14), `*_concrete` (16), `tube_coral_block`, `brain_coral_block`, `bubble_coral_block`, `fire_coral_block`, `horn_coral_block` | pickaxe as nothing special | `*_wool` | 1.8 to 1.11.2 | Dug at the server's speed. |
-| `lightning_rod` (8) | pickaxe as nothing special | `end_rod` | 1.9 to 1.16.5 | One click is enough to break it. It is gone when the server is through. |
+| `lightning_rod` (8) | pickaxe as nothing special | `end_rod` | 1.9 to 1.16.5 | The first click takes it away for a moment. Hold the button to break it. |
 | `*_wool_slab` (4) | nothing special as pickaxe | `purpur_slab` | 1.9 to 26.2 | Wool has none then, and wood has them in the most colors. |
 | `*_wool_stairs` (4) | nothing special as pickaxe | `purpur_stairs` | 1.9 to 26.2 | Wool has none then, and wood has them in the most colors. |
 | `*_concrete_powder` (16) | shovel as nothing special | `*_wool` | 1.8 to 1.11.2 | Dug at the server's speed. |
@@ -321,7 +321,7 @@ Told by the tool that digs it best. The game hears from Refract how fast the ser
 | `light_blue_wool_stairs`, `cyan_wool_stairs` | nothing special as pickaxe | `stone_brick_stairs` | 1.8 to 1.12.2 | Wool has none then, and wood has them in the most colors. |
 | `gray_wool_stairs` | nothing special as pickaxe | `stone_brick_stairs` | 1.8 to 1.15.2 | Wool has none then, and wood has them in the most colors. |
 | `honeycomb_block` | nothing special as hoe | `hay_block` | 1.8 to 1.14.4 | Dug at the server's speed. |
-| `bamboo` | axe as nothing special | `sugar_cane` | 1.8 to 1.13.2 | One click is enough to break it. It is gone when the server is through. |
+| `bamboo` | axe as nothing special | `sugar_cane` | 1.8 to 1.13.2 | The first click takes it away for a moment. Hold the button to break it. |
 | `composter` | axe as pickaxe | `cauldron` | 1.8 to 1.13.2 | Dug at the server's speed. |
 | `pale_oak_slab` | axe as pickaxe | `quartz_slab` | 1.8 to 1.13.2 | Dug at the server's speed. |
 | `pale_oak_stairs` | axe as pickaxe | `quartz_stairs` | 1.8 to 1.13.2 | Dug at the server's speed. |

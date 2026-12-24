@@ -1,0 +1,554 @@
+/// The move of the window (`window`) that a client of 1.16.5 or older sees the world through, while its player plays: what the client
+/// gets, and in which order.
+///
+/// The client has the chunks around the player sent once more, and those that come are translated for the window to come and set aside
+/// (`Ctx.to_client_aside`). When the nearest are there, everything goes at once: the chunks, the player, the entities. The rest of the
+/// chunks follow. The server never hears of it.
+module steps.s754_755.shift
+
+import session.{Seen}
+import step.{Ctx, Handler, Quick}
+import steps.s754_755.store.{Store}
+import steps.s754_755.window.{Asked, Kept, STEERED, Teleport, Thing, Wheel, best, chunk_of, key}
+import steps.s754_755.world
+import types.height.{MOVED}
+import types.v116
+import wire.{MAX_STRING, Reader, Writer}
+
+/// `position`: every field is added to what the client has, so the player goes on as fast and looks where they looked
+/// (`ClientboundPlayerPositionPacket$RelativeArgument`).
+const ALL_RELATIVE: i8 = 0x1F
+const RELATIVE_X: i8 = 1
+const RELATIVE_Y: i8 = 2
+const RELATIVE_Z: i8 = 4
+
+/// 1.16, the first that gets off with a `position`.
+const GETS_OFF: i32 = 735
+
+/// 1.9, the first that names the teleport it answers, before the place.
+const CONFIRMS: i32 = 107
+
+/// The number of the `transaction` behind a `vehicle_move` of the step's own.
+pub const FENCE: i16 = -31754
+
+/// `title`'s action for the line over the hotbar (`ClientboundSetTitlesPacket$Type`, 1.16.5 jar).
+const ACTION_BAR: i32 = 2
+
+/// About how many ticks lie between two `update_time`.
+const SECOND: i32 = 20
+
+/// The player is where `Window.moved` was told: moves the window if it is time.
+pub fn follow(ctx: mut Ctx<Store>, ground: bool) {
+    if ctx.store.window.ready() {
+        go(mut ctx)
+        return
+    }
+    let to = ctx.store.window.move_to(ctx.store.bottom, ctx.store.sections, ctx.store.first, ground) else return
+    let (x, z) = (ctx.store.window.x, ctx.store.window.z)
+    want(mut ctx, to, x, z)
+}
+
+fn want(ctx: mut Ctx<Store>, to: i32, x: f64, z: f64) {
+    ctx.store.window.clock = ctx.now()
+    ctx.store.window.want(to, x, z)
+    if not ctx.store.window.chunks.is_empty() { ctx.resend() }
+    if ctx.store.window.ready() { go(mut ctx) }
+}
+
+/// Shows the client the world through the window it waits for.
+///
+/// On a slow line this takes the client some pictures, and in those, whatever isn't as it will be has to lie lower than it will, never higher: a player
+/// above the land doesn't see it move, but one below it sees the dark. So where the client's heights rise, the player goes first and
+/// the chunk they are in follows at once, and where they fall, the chunks go first, the farthest before the others, and the player last. Up to
+/// 1.13.2 the game draws an entity only if its chunk was there before it (`Chunk.addEntity`), so the entities come behind the chunks both times.
+pub fn go(ctx: mut Ctx<Store>) {
+    let to = ctx.store.window.wanted else return
+    let by = f64((to - ctx.store.first) * 16)
+    let waits = ctx.store.window.teleport
+    ctx.store.window.clock = ctx.now()
+    let sections = to - ctx.store.first
+    ctx.store.window.goes(sections)
+    ctx.store.first = to
+    ctx.moves_world()
+    // What isn't there yet would hang at the wrong height until it is.
+    for k in ctx.store.window.shown() { unload(mut ctx, k) }
+    if by < 0.0 { ctx.fetch_aside(last_first: true) }
+    let wheel = ctx.store.window.wheel
+    if let t = waits {
+        send_player(mut ctx, t)
+    } else if let at = wheel {
+        steer(mut ctx, at)
+    } else {
+        send_own(mut ctx, by)
+    }
+    let mount = ctx.store.mount
+    let steers = waits == none and wheel != none
+    if by > 0.0 {
+        let here = ctx.store.window.here()
+        ctx.fetch_aside(of: some(here))
+        // Who sits is where the mount is.
+        if not steers and mount != none { for (name, w) in entities(ctx.store, mount, false) { ctx.to_client(name, w) } }
+        ctx.fetch_aside()
+    }
+    for (name, w) in entities(ctx.store, if by > 0.0 or steers { mount } else { none }, true) { ctx.to_client(name, w) }
+    if not steers and mount != none { ctx.to_client("title", no_hint()) }
+    // The step that lays things over blocks (`steps.s777_778.coats`) has told of most of them past this one.
+    var word = Writer.new()
+    word.string(MOVED, MAX_STRING)
+    ctx.to_server("custom_payload", word)
+}
+
+fn unload(ctx: mut Ctx<Store>, k: i64) {
+    let (x, z) = chunk_of(k)
+    var w = Writer.new()
+    w.i32(x)
+    w.i32(z)
+    ctx.to_client("unload_chunk", w)
+}
+
+// The step's own teleport: so many blocks higher, and nothing else.
+fn send_own(ctx: mut Ctx<Store>, by: f64) {
+    let id = ctx.store.window.issue()
+    send_player(mut ctx, Teleport { x: 0.0, y: by, z: 0.0, yaw: 0.0, pitch: 0.0, flags: ALL_RELATIVE, id: id }, true)
+}
+
+// A player who steers goes with what they steer. The client says at once where that is now, unless the player has got off by then, which
+// it shows with its answer to the `transaction` (`split.Ping`).
+fn steer(ctx: mut Ctx<Store>, at: Wheel) {
+    var w = Writer.new()
+    w.f64(at.x)
+    w.f64(at.y + f64(world.lift(ctx.store)))
+    w.f64(at.z)
+    w.f32(at.yaw)
+    w.f32(at.pitch)
+    ctx.to_client("vehicle_move", w)
+    ctx.store.window.put_at = at.y
+    ctx.store.window.ask(Asked { id: STEERED, first: ctx.store.first, ours: true })
+    var fence = Writer.new()
+    fence.i8(0)
+    fence.i16(FENCE)
+    fence.bool(false)
+    ctx.to_client("transaction", fence)
+}
+
+/// The client has done everything up to the `transaction` behind a `vehicle_move`: a player who didn't steer any more goes by themselves.
+pub fn steers_no_more(ctx: mut Ctx<Store>) {
+    let left = ctx.store.window.asked.position(|a| a.id == STEERED) else return
+    _ = ctx.store.window.asked.remove(left)
+    let by = f64((ctx.store.first - ctx.store.window.told) * 16)
+    ctx.store.window.wheel = none
+    if by != 0.0 { send_own(mut ctx, by) }
+}
+
+// A client that sees its player mount says how to get off again, over the hotbar.
+fn no_hint() -> Writer {
+    var w = Writer.new()
+    w.varint(ACTION_BAR)
+    w.string("\{\"text\":\"\"\}", MAX_STRING)
+    return w
+}
+
+// What the client is told of where the entities are that it has: of `one` alone, or of all `but` that one.
+fn entities(store: Store, one: i32?, but: bool) -> List<(str, Writer)> {
+    let lift = world.lift(store)
+    var out: List<(str, Writer)> = []
+    var left: List<i32> = []
+    var back: List<(str, Writer)> = []
+    for (id, thing) in store.window.things {
+        if (one == some(id)) == but { continue }
+        if let kept = store.window.kept.find(id) {
+            if not kept.living or store.mount == some(id) {
+                left.push(id)
+                come_back(store, id, thing, kept, mut back)
+                continue
+            }
+        }
+        var w = Writer.new()
+        w.varint(id)
+        put(thing, lift, mut w)
+        w.u8(thing.yaw)
+        w.u8(thing.pitch)
+        w.bool(thing.ground)
+        out.push(("entity_teleport", w))
+    }
+    for (id, painting) in store.window.paintings {
+        if not but { break }
+        left.push(id)
+        var w = Writer.new()
+        w.varint(id)
+        w.raw(painting.head)
+        w.i64(world.moved(painting.at, lift))
+        w.raw(painting.tail)
+        back.push(("spawn_entity_painting", w))
+    }
+    for (id, places) in store.window.places {
+        if (one == some(id)) == but { continue }
+        var w = Writer.new()
+        w.varint(id)
+        for (index, serializer, at) in places {
+            w.u8(index)
+            w.varint(serializer)
+            if serializer == v116.S_OPTIONAL_BLOCK_POS { w.present(true) }
+            w.i64(world.moved(at, lift))
+        }
+        w.u8(v116.END)
+        back.push(("entity_metadata", w))
+    }
+    if not left.is_empty() {
+        var w = Writer.new()
+        w.varint(i32.wrap(left.len()))
+        for id in left { w.varint(id) }
+        out.push(("entity_destroy", w))
+    }
+    out.extend(back)
+    for id in left {
+        let riders = store.window.riders.find(id) else continue
+        var w = Writer.new()
+        w.varint(id)
+        w.count(riders.len())
+        for rider in riders { w.varint(rider) }
+        out.push(("set_passengers", w))
+    }
+    return out
+}
+
+fn put(thing: Thing, lift: i32, w: mut Writer) {
+    w.f64(thing.x)
+    w.f64(thing.y + f64(lift))
+    w.f64(thing.z)
+}
+
+// The packets that make an entity anew.
+fn come_back(store: Store, id: i32, thing: Thing, kept: Kept, out: mut List<(str, Writer)>) {
+    var w = Writer.new()
+    w.varint(id)
+    w.raw(kept.head)
+    put(thing, world.lift(store), mut w)
+    w.u8(if kept.living { thing.yaw } else { thing.pitch })
+    w.u8(if kept.living { thing.pitch } else { thing.yaw })
+    w.raw(kept.tail)
+    out.push((if kept.living { "spawn_entity_living" } else { "spawn_entity" }, w))
+    if not kept.entries.is_empty() {
+        var data = Writer.new()
+        data.varint(id)
+        for (_, entry) in kept.entries { data.raw(entry) }
+        data.u8(v116.END)
+        out.push(("entity_metadata", data))
+    }
+    if not kept.attributes.is_empty() {
+        var all = Writer.new()
+        all.varint(id)
+        all.i32(i32.wrap(kept.attributes.len()))
+        for (_, one) in kept.attributes { all.raw(one) }
+        out.push(("entity_update_attributes", all))
+    }
+    var worn = Writer.new()
+    worn.varint(id)
+    var n = 0usize
+    for (slot, stack) in kept.worn {
+        n += 1usize
+        // The top bit says that another follows.
+        worn.u8(if n < kept.worn.len() { slot | 0x80 } else { slot })
+        worn.raw(stack)
+    }
+    if n > 0usize { out.push(("entity_equipment", worn)) }
+}
+
+// Sends the client a `position`, of the server's or with `ours` the step's own.
+//
+// A 1.16 client gets off whatever it rides with every one of these (`ClientPacketListener.handleMovePlayer`, 1.16.5 jar;
+// 1.15.2 doesn't). The server sends one to a player who stays in the saddle when it turns them or puts their mount
+// somewhere else, so the client is told again who rides it.
+fn send_player(ctx: mut Ctx<Store>, t: Teleport, ours: bool = false) {
+    var w = Writer.new()
+    w.f64(t.x)
+    w.f64(if t.flags & RELATIVE_Y != 0 { t.y } else { t.y + f64(world.lift(ctx.store)) })
+    w.f64(t.z)
+    w.f32(t.yaw)
+    w.f32(t.pitch)
+    w.i8(t.flags)
+    w.varint(t.id)
+    ctx.to_client("position", w)
+    ctx.store.window.clock = ctx.now()
+    if ctx.store.window.moves { ctx.store.window.ask(Asked { id: t.id, first: ctx.store.first, ours: ours }) }
+    if t.dismounts { ctx.store.mount = none }
+    let mount = ctx.store.mount else return
+    if ctx.words.client < GETS_OFF { return }
+    var again = Writer.new()
+    again.varint(mount)
+    again.count(ctx.store.riders.len())
+    for rider in ctx.store.riders { again.varint(rider) }
+    ctx.to_client("set_passengers", again)
+}
+
+/// `position` (vanilla `player_position`): 1.17's last field, whether to dismount, goes. A y
+/// that isn't relative (flag 2, `ClientboundPlayerPositionPacket$RelativeArgument.Y`) moves up
+/// by the lift. It chooses the window too, and waits for the chunks there if the client has any.
+pub struct PlayerPosition {}
+
+impl Handler<Store> for PlayerPosition {
+    fn run(ctx: mut Ctx<Store>) ! Error {
+        let t = Teleport { x: try ctx.r.f64(), y: try ctx.r.f64(), z: try ctx.r.f64(), yaw: try ctx.r.f32(), pitch: try ctx.r.f32(), flags: try ctx.r.i8(), id: try ctx.r.varint(), dismounts: try ctx.r.bool() }
+        if not ctx.store.window.moves {
+            send_player(mut ctx, t)
+            return
+        }
+        let x = if t.flags & RELATIVE_X != 0 { ctx.store.window.x + t.x } else { t.x }
+        let y = if t.flags & RELATIVE_Y != 0 { ctx.store.window.y + t.y } else { t.y }
+        let z = if t.flags & RELATIVE_Z != 0 { ctx.store.window.z + t.z } else { t.z }
+        let now: i32? = if ctx.store.window.fresh { none } else { some(ctx.store.window.wanted ?? ctx.store.first) }
+        let to = best(ctx.store.bottom, ctx.store.sections, y, now)
+        // One at a time, or their places are mixed up.
+        if ctx.store.window.teleport != none or (ctx.store.window.wanted != none and ctx.store.window.wanted != some(to)) { go(mut ctx) }
+        ctx.store.window.fresh = false
+        ctx.store.window.placed(x, y, z)
+        for k in ctx.store.window.outdated(to != ctx.store.first) { unload(mut ctx, k) }
+        if to == ctx.store.first {
+            send_player(mut ctx, t)
+            return
+        }
+        ctx.store.window.teleport = some(t)
+        want(mut ctx, to, x, z)
+    }
+}
+
+/// `teleport_confirm`: the client's answer to a `position`, which the server only hears of if that was its own.
+pub struct TeleportConfirm {}
+
+impl Handler<Store> for TeleportConfirm {
+    fn run(ctx: mut Ctx<Store>) ! Error {
+        let id = try ctx.r.varint()
+        ctx.store.window.clock = ctx.now()
+        if not ctx.store.window.answered(id) { ctx.pass() }
+    }
+}
+
+/// `position` and `position_look`: a position of `f64`s first, whose y moves
+/// down by the world's lift, as the client's world is that much higher.
+pub struct MovePlayer {}
+
+impl Handler<Store> for MovePlayer {
+    fn run(ctx: mut Ctx<Store>) ! Error { try moved(mut ctx, "position") }
+}
+
+pub struct MovePlayerLook {}
+
+impl Handler<Store> for MovePlayerLook {
+    fn run(ctx: mut Ctx<Store>) ! Error { try moved(mut ctx, "position_look") }
+}
+
+fn moved(ctx: mut Ctx<Store>, name: str) ! Error {
+    let x = try ctx.r.f64()
+    let own_y = try ctx.r.f64()
+    let z = try ctx.r.f64()
+    var w = Writer.new()
+    ctx.r.copy_rest_to(mut w)
+    let rest = w.into_bytes()
+    let turns = name == "position_look"
+    // The server knows where the player is, and may take only one place a tick.
+    if turns and (ctx.store.window.answering or (ctx.words.client < CONFIRMS and ctx.store.window.arrived(ctx.store.bottom, own_y))) {
+        ctx.store.window.answering = false
+        return
+    }
+    let y = own_y - f64(world.told_lift(ctx.store))
+    var out = Writer.new()
+    out.f64(x)
+    out.f64(y)
+    out.f64(z)
+    out.raw(rest)
+    ctx.to_server(name, out)
+    if not ctx.store.window.moves or ctx.store.window.fresh { return }
+    // One from before a teleport of the server's says nothing.
+    if ctx.store.window.teleport != none or not ctx.store.window.asked.is_empty() { return }
+    ctx.store.window.moved(x, y, z)
+    ctx.store.window.clock = ctx.now()
+    follow(mut ctx, not rest.is_empty() and rest[rest.len() - 1] != 0)
+}
+
+/// `map_chunk`: see `world.chunk`. One that comes while the window is about to move is for the window to come.
+pub struct Chunk {}
+
+impl Handler<Store> for Chunk {
+    fn run(ctx: mut Ctx<Store>) ! Error {
+        let start = ctx.r.mark()
+        let k = key(try ctx.r.i32(), try ctx.r.i32())
+        ctx.r.seek(start)
+        var w = Writer.room(ctx.r.left())
+        try world.chunk(ctx.store, ctx.store.window.wanted ?? ctx.store.first, mut ctx.r, mut w)
+        if ctx.store.window.wanted == none {
+            ctx.to_client("map_chunk", w)
+            if ctx.store.window.moves { ctx.store.window.chunks.insert(k, false) }
+            return
+        }
+        ctx.to_client_aside("map_chunk", w, k)
+        ctx.store.window.got(k)
+        if ctx.store.window.ready() { go(mut ctx) }
+    }
+}
+
+/// `update_light`: see `world.light`.
+pub struct Light {}
+
+impl Handler<Store> for Light {
+    fn run(ctx: mut Ctx<Store>) ! Error {
+        let start = ctx.r.mark()
+        var w = Writer.room(ctx.r.left())
+        try world.light(ctx.store.first, mut ctx.r, mut w)
+        ctx.to_client("update_light", w)
+        // The chunk it is of may come behind it, or be set aside already.
+        let first = ctx.store.window.wanted else return
+        ctx.r.seek(start)
+        let k = key(try ctx.r.varint(), try ctx.r.varint())
+        ctx.r.seek(start)
+        w.clear()
+        try world.light(first, mut ctx.r, mut w)
+        ctx.to_client_aside("update_light", w, k)
+    }
+}
+
+/// `unload_chunk`: the same in both.
+pub struct Unload {}
+
+impl Handler<Store> for Unload {
+    fn run(ctx: mut Ctx<Store>) ! Error {
+        ctx.pass()
+        if not ctx.store.window.moves { return }
+        let (x, z) = (try ctx.r.i32(), try ctx.r.i32())
+        ctx.store.window.lost(key(x, z))
+        if ctx.store.window.wanted == none { return }
+        var w = Writer.new()
+        w.i32(x)
+        w.i32(z)
+        ctx.to_client_aside("unload_chunk", w, key(x, z))
+    }
+}
+
+/// `update_time`: the same in both, and the clock of a player who stands still.
+pub struct Clock {}
+
+impl Handler<Store> for Clock {
+    fn run(ctx: mut Ctx<Store>) ! Error {
+        ctx.pass()
+        if ctx.store.window.wanted == none { return }
+        ctx.store.window.waited += SECOND
+        if ctx.store.window.ready() { go(mut ctx) }
+    }
+}
+
+/// `entity_teleport` (vanilla `teleport_entity`).
+pub struct EntityTeleport {}
+
+impl Handler<Store> for EntityTeleport {
+    fn run(ctx: mut Ctx<Store>) ! Error {
+        let id = try ctx.r.varint()
+        ctx.w.varint(id)
+        let (x, y, z) = (try ctx.r.f64(), try ctx.r.f64(), try ctx.r.f64())
+        ctx.w.f64(x)
+        ctx.w.f64(y + f64(world.lift(ctx.store)))
+        ctx.w.f64(z)
+        let (yaw, pitch, ground) = (try ctx.r.u8(), try ctx.r.u8(), try ctx.r.bool())
+        ctx.w.u8(yaw)
+        ctx.w.u8(pitch)
+        ctx.w.bool(ground)
+        remember(mut ctx.store, id, Thing { x: x, y: y, z: z, yaw: yaw, pitch: pitch, ground: ground })
+        carried(mut ctx, id)
+    }
+}
+
+// The player goes where entity `id` goes if they ride it. Their game says nothing of it then.
+fn carried(ctx: mut Ctx<Store>, id: i32) {
+    if not ctx.store.window.moves or ctx.store.mount != some(id) or ctx.store.window.wheel != none { return }
+    if ctx.store.window.teleport != none or not ctx.store.window.asked.is_empty() { return }
+    let at = ctx.store.window.things.get(id) else return
+    ctx.store.window.moved(at.x, at.y, at.z)
+    follow(mut ctx, true)
+}
+
+/// Notes where an entity is, if it may have to go with the window.
+pub fn remember(store: mut Store, id: i32, thing: Thing) {
+    if store.window.moves { store.window.things.insert(id, thing) }
+}
+
+/// A block's step in `rel_entity_move`.
+const STEP: f64 = 1.0 / 4096.0
+
+/// `rel_entity_move`, `entity_move_look` and `entity_look`: the same in both. The step notes where the entity gets.
+pub struct Goes {}
+
+impl Quick<Store> for Goes {
+    fn see(store: mut Store, r: mut Reader, w: mut Writer) -> Seen ! Error { return try note(mut store, mut r, true, false) }
+}
+
+pub struct GoesAndTurns {}
+
+impl Quick<Store> for GoesAndTurns {
+    fn see(store: mut Store, r: mut Reader, w: mut Writer) -> Seen ! Error { return try note(mut store, mut r, true, true) }
+}
+
+pub struct Turns {}
+
+impl Quick<Store> for Turns {
+    fn see(store: mut Store, r: mut Reader, w: mut Writer) -> Seen ! Error { return try note(mut store, mut r, false, true) }
+}
+
+fn note(store: mut Store, r: mut Reader, goes: bool, turns: bool) -> Seen ! Error {
+    if not store.window.moves { return Seen.Same }
+    let id = try r.varint()
+    // What carries the player along can move the window (`Carries`).
+    if goes and store.mount == some(id) { return Seen.Full }
+    try step(mut store, id, mut r, goes, turns)
+    return Seen.Same
+}
+
+fn step(store: mut Store, id: i32, r: mut Reader, goes: bool, turns: bool) ! Error {
+    let thing = mut store.window.things.find(id) else return
+    if goes {
+        thing.x += f64(try r.i16()) * STEP
+        thing.y += f64(try r.i16()) * STEP
+        thing.z += f64(try r.i16()) * STEP
+    }
+    if turns {
+        thing.yaw = try r.u8()
+        thing.pitch = try r.u8()
+    }
+}
+
+/// `rel_entity_move` and `entity_move_look` of what the player rides.
+pub struct Carries {}
+
+impl Handler<Store> for Carries {
+    fn run(ctx: mut Ctx<Store>) ! Error {
+        ctx.pass()
+        let id = try ctx.r.varint()
+        // Three steps, two angles in one of the two packets, and whether it stands.
+        let turns = ctx.r.left() > 7usize
+        try step(mut ctx.store, id, mut ctx.r, true, turns)
+        carried(mut ctx, id)
+    }
+}
+
+/// `vehicle_move` of the client: where what the player steers is, whose y moves down by the lift.
+pub struct Steers {}
+
+impl Handler<Store> for Steers {
+    fn run(ctx: mut Ctx<Store>) ! Error {
+        let (x, own_y, z) = (try ctx.r.f64(), try ctx.r.f64(), try ctx.r.f64())
+        let (yaw, pitch) = (try ctx.r.f32(), try ctx.r.f32())
+        if ctx.store.window.steered(ctx.store.bottom, own_y) { return }
+        // It goes back from there, and the server would take it for a leap.
+        if ctx.store.window.steering() { return }
+        let y = own_y - f64(world.told_lift(ctx.store))
+        var w = Writer.new()
+        w.f64(x)
+        w.f64(y)
+        w.f64(z)
+        w.f32(yaw)
+        w.f32(pitch)
+        ctx.to_server("vehicle_move", w)
+        if not ctx.store.window.moves { return }
+        ctx.store.window.wheel = some(Wheel { x: x, y: y, z: z, yaw: yaw, pitch: pitch })
+        if ctx.store.window.teleport != none or not ctx.store.window.asked.is_empty() { return }
+        ctx.store.window.moved(x, y, z)
+        follow(mut ctx, true)
+    }
+}

@@ -30,6 +30,8 @@ export function numbers (seed) {
 
 // How often each is done, of all that is done.
 const EVENING = { build: 4, chest: 3, fight: 3, stroll: 3, fly: 3, land: 1, nether: 1 }
+// What nobody does unless they are asked to: past the heights at which the window of a game up to 1.16.5 moves (`docs/dev/WHOLE_HEIGHT.md`).
+const PAST_THE_WINDOW = { shaft: 1, sky: 1 }
 
 export class EveningPlayer {
   /**
@@ -37,9 +39,9 @@ export class EveningPlayer {
    * server sent on each visit there, for `xlate --state join --bound clientbound`, and what they were doing.
    */
   constructor ({ n, protocol, port, ask, log, stay = 240, only = null, packs = false, record = null }) {
-    Object.assign(this, { n, protocol, port, ask, log, stay, packs, record, name: `Eve${n}`, home: homeOf(n), random: numbers(n + 1), flights: 0 })
-    this.report = { name: this.name, protocol, joins: 0, joinMs: [], did: {}, failed: {}, lost: [], far: 0, parseErrors: [], handlerErrors: [] }
-    this.plan = only?.includes('town') ? ['town'] : Object.entries(EVENING).filter(([what]) => !only || only.includes(what)).flatMap(([what, often]) => Array(often).fill(what))
+    Object.assign(this, { n, protocol, port, ask, log, stay, packs, record, name: `Eve${n}`, home: homeOf(n), random: numbers(n + 1), flights: 0, glides: 12000 })
+    this.report = { name: this.name, protocol, joins: 0, joinMs: [], putMs: [], deaths: 0, did: {}, failed: {}, lost: [], far: 0, parseErrors: [], handlerErrors: [] }
+    this.plan = only?.includes('town') ? ['town'] : [...Object.entries(EVENING).filter(([what]) => !only || only.includes(what)), ...Object.entries(PAST_THE_WINDOW).filter(([what]) => only?.includes(what))].flatMap(([what, often]) => Array(often).fill(what))
   }
 
   async join () {
@@ -49,6 +51,7 @@ export class EveningPlayer {
     this.worlds = 0
     client.observe = (packet, data) => {
       if (packet === 'respawn') this.worlds++
+      if (packet === 'update_health' && data.health <= 0) report.deaths++
       // A long evening is not to fill the memory with what a stage of the survival suite looks back at.
       for (const list of [client.packets, client.texts, client.collects, client.read]) if (list.length > 200) list.splice(0, 150)
       return observe.call(client, packet, data)
@@ -83,7 +86,7 @@ export class EveningPlayer {
 
   async goHome () {
     const { client, home } = this
-    await this.ask(`execute in minecraft:overworld run tp ${this.name} ${home.x + 0.5} ${home.y} ${home.z + 0.5} 0 0`)
+    await this.put(home.x + 0.5, home.y, home.z + 0.5)
     if (!await this.until(() => { const p = client.position(); return Math.hypot(p.x - home.x - 0.5, p.z - home.z - 0.5) < 1 && Math.abs(p.y - home.y) < 1 && client.block({ ...home, y: FLOOR })?.air === false }, 15000)) throw new Error('never got home')
     await sleep(300)
   }
@@ -91,9 +94,40 @@ export class EveningPlayer {
   async until (ready, ms) {
     for (const end = Date.now() + ms; ; await sleep(50)) {
       this.client.alive()
-      if (ready()) return true
+      if (await ready()) return true
       if (Date.now() > end) return false
     }
+  }
+
+  /**
+   * Has the server put the player at `x`, `y` and `z` in the overworld, and waits until their game was told. A game up to 1.16.5 is shown 256
+   * blocks of the world, and which ones goes with the player, so where it was put says how much higher than the server's its heights are.
+   */
+  async put (x, y, z, yaw = 0, pitch = 0) {
+    const { client } = this
+    const before = client.placed
+    const start = Date.now()
+    await this.ask(`execute in minecraft:overworld run tp ${this.name} ${x} ${y} ${z} ${yaw} ${pitch}`)
+    // Nothing moves in the games from 1.17 on.
+    if (this.protocol > 754) return
+    // One the server sends for another reason has another height.
+    if (!await this.until(() => client.placed !== before && (client.putAt - y) % 64 === 0, 15000)) throw new Error(`their game was never told of a teleport to y ${y}, but to ${client.putAt}`)
+    this.report.putMs.push(Date.now() - start)
+    client.lift = client.putAt - y
+  }
+
+  /** Asks the server how high the player is, and so learns how much higher that is in their game. Returns by how much it was wrong. */
+  async level () {
+    const { client } = this
+    if (this.protocol > 754) return 0
+    const before = client.position().y
+    const y = Number(/(-?\d+(?:\.\d+)?)d\s*$/.exec((await this.ask(`data get entity ${this.name} Pos[1]`)).join(' '))?.[1])
+    if (!Number.isFinite(y)) return 0
+    // Who falls meanwhile is somewhere between the two. The windows of an overworld are 64 blocks from each other.
+    const [low, high] = [before, client.position().y].sort((a, b) => a - b)
+    const wrong = Math.round((y < low ? low - y : y > high ? high - y : 0) / 64) * 64
+    client.lift += wrong
+    return wrong
   }
 
   async build () {
@@ -159,7 +193,7 @@ export class EveningPlayer {
   async town () {
     const { client } = this
     const { x, y, z } = streetOf(this.n)
-    await this.ask(`tp ${this.name} ${x} ${y} ${z} -90 0`)
+    await this.put(x, y, z, -90)
     if (!await this.until(() => client.position().x > x - 2 && client.block({ x: Math.floor(x), y: FLOOR, z: Math.floor(z) })?.air === false, 10000)) throw new Error('the town never came')
     await sleep(1500)
     for (const to of [x + WALK, x]) await client.walkTo(to, z, undefined, 20000, { run: true })
@@ -173,8 +207,8 @@ export class EveningPlayer {
     if (this.protocol < 107) return this.land()
     const { client, home } = this
     const yaw = this.away()
-    await this.ask(`tp ${this.name} ${home.x + 0.5} ${FLOOR + 60} ${home.z + 0.5} ${yaw} 20`)
-    if (!await this.until(() => client.position().y > FLOOR + 40, 5000)) throw new Error('never got up into the air')
+    await this.put(home.x + 0.5, FLOOR + 60, home.z + 0.5, yaw, 20)
+    if (!await this.until(() => client.position().y > FLOOR + 40 && client.position().y < FLOOR + 70, 5000)) throw new Error('never got up into the air')
     const far = await fly(client, yaw, 25000)
     this.report.far += far
     if (far < 50) throw new Error(`flew only ${far.toFixed(0)} blocks`)
@@ -182,9 +216,50 @@ export class EveningPlayer {
     await this.goHome()
   }
 
+  /** Down a shaft of their own, from the village to water at y 12, and back with a teleport. */
+  async shaft () {
+    const { client, home } = this
+    const [x, z] = [home.x - 3, home.z]
+    if (!this.dug) {
+      for (const [a, b, block] of [[[x - 1, 10, z - 1], [x + 1, FLOOR - 1, z + 1], 'stone'], [[x, 14, z], [x, FLOOR, z], 'air'], [[x, 12, z], [x, 13, z], 'water']]) await this.ask(`fill ${a.join(' ')} ${b.join(' ')} minecraft:${block}`)
+      this.dug = true
+    }
+    await this.put(x + 0.5, FLOOR + 1, z + 0.5)
+    if (!await this.until(() => client.position().y < 20, 15000)) throw new Error(`never came down the shaft: ${client.position().y}`)
+    await sleep(1000 + this.random() * 3000)
+    const wrong = await this.level()
+    if (wrong) throw new Error(`the player's game was ${wrong} blocks off`)
+    await this.goHome()
+  }
+
+  /** From above the clouds down with an elytra. */
+  async sky () {
+    if (this.protocol < 107) return this.shaft()
+    const { client, home } = this
+    const yaw = this.away()
+    await this.put(home.x + 0.5, 300, home.z + 0.5, yaw, 35)
+    if (!await this.until(() => client.position().y > 280 && client.position().y < 310, 5000)) throw new Error('never got up into the sky')
+    // They glide until they are home. Who folds the elytra to wait for the console falls like a stone, and takes the fall along through the teleport.
+    let up = true
+    const flight = fly(client, yaw, this.glides, undefined, 1e9, () => up)
+    flight.catch(() => {})
+    try {
+      await Promise.race([flight, sleep(this.glides)])
+      const at = client.position()
+      this.report.far += Math.hypot(at.x - home.x, at.z - home.z)
+      const wrong = await this.level()
+      if (wrong) throw new Error(`the player's game was ${wrong} blocks off`)
+      await this.goHome()
+    } finally {
+      up = false
+      await flight
+    }
+  }
+
   /** On foot over land of its own. */
   async land () {
     const { client } = this
+    const before = client.placed
     let answer
     for (let tries = 0; tries < 5; tries++) {
       const a = this.away() * Math.PI / 180
@@ -193,7 +268,10 @@ export class EveningPlayer {
       // Out at sea there is nowhere to stand.
       if (!/could not spread/i.test(answer.join(' '))) break
     }
-    if (!await this.until(() => client.position().y < FLOOR && client.block({ ...client.position(), ...floor(client.position()) }), 15000)) throw new Error(`never came down on land: ${answer.join(' ').slice(0, 120)}`)
+    // Nobody knows how high that is, so the server is asked once the player's game was told.
+    const told = () => this.protocol > 754 || client.placed !== before
+    const stands = () => client.position().y < FLOOR && client.block({ ...client.position(), ...floor(client.position()) })
+    if (!await this.until(async () => told() && (stands() || (await this.level(), stands())), 15000)) throw new Error(`never came down on land: ${answer.join(' ').slice(0, 120)}`)
     await sleep(500)
     this.report.far += await roam(client, this.away(), 30000, this.random)
     await this.goHome()
@@ -202,7 +280,7 @@ export class EveningPlayer {
   async nether () {
     const { client } = this
     const side = this.random() < 0.5 ? 0.5 : 1.5
-    await this.ask(`tp ${this.name} ${PORTAL.x + side} ${PORTAL.y} ${PORTAL.z - 2.5} 0 0`)
+    await this.put(PORTAL.x + side, PORTAL.y, PORTAL.z - 2.5)
     await this.until(() => Math.abs(client.position().z - PORTAL.z + 2.5) < 1, 5000)
     await sleep(500)
     const before = this.worlds
@@ -229,15 +307,20 @@ export class EveningPlayer {
         }
         const what = this.plan[Math.floor(this.random() * this.plan.length)]
         this.note?.(what)
+        this.busyWith = what
+        const { deaths } = report
         try {
           await this[what]()
+          if (report.deaths > deaths) throw new Error('died')
           report.did[what] = (report.did[what] ?? 0) + 1
         } catch (e) {
-          if (!this.client.ended) { (report.failed[what] ??= []).push(e.message); await this.goHome() } else throw e
+          if (this.client.ended) throw e
+          (report.failed[what] ??= []).push(report.deaths > deaths && e.message !== 'died' ? `died, and ${e.message}` : e.message)
+          await this.goHome()
         }
         await sleep(500 + this.random() * 2000)
       } catch (e) {
-        report.lost.push({ at: Date.now(), why: String(this.client?.ended ?? e.message).slice(0, 300) })
+        report.lost.push({ at: Date.now(), doing: this.busyWith, why: String(this.client?.ended ?? e.message).slice(0, 300) })
         await this.client?.quit().catch(() => {})
         this.client = null
         await sleep(3000)

@@ -3,14 +3,14 @@
 /// Both write NBT with a root name and block entity data alike.
 module steps.s761_762.clientbound
 
-import nbt.tag.{Form, copy, write}
+import nbt.tag.{Form, copy}
 import std.bytes.{base64}
-import std.nbt.{Tag}
 import session.{Seen}
 import step.{Ctx, Handler, Quick, Through}
 import steps.s761_762.displays.{board, camera, displayed, metadata, remove, spawn, step_by, teleport}
 import steps.s761_762.names.{DROWN, FIRE, FREEZE, SWEET_BERRY_BUSH, THORNS}
 import steps.s761_762.store.{BOAT_WOOD, FALLING_BLOCK, KIND_BOAT, KIND_HORSE, KIND_SNIFFER, Store, kind_of, old_menu, old_wood}
+import types.json_text.{MAX_JSON}
 import types.chunk.{map_kinds, sections_counted}
 import types.column.{Column}
 import types.sound.{sound_held}
@@ -245,21 +245,8 @@ impl Handler<Store> for BlockEntityData {
     }
 }
 
-/// 1.19.3's `hopper` menu (registry report): five plain slots, on every client from 1.8 on.
-const HOPPER: i32 = 15
-
-/// The hopper's slots as a smithing table's: template, base, addition, a pane, result (`SmithingMenu`,
-/// 1.19.4 jar).
-const SMITHING_AS_HOPPER: [i32; 5] = [0, 1, 2, -1, 3]
-const SMITHING_SLOTS: i32 = 4
-
-/// A light gray pane with a blank name, which fills the slot between the materials and the result.
-const PANE: i32 = 457
-const PANE_NAME: str = "\{\"text\":\" \"\}"
-
-/// `open_window` (vanilla `open_screen`): the menu type (`store.old_menu`). 1.19.3's smithing table has
-/// no slot for a template, which every upgrade and trim of a 1.20 server takes. So it opens as a hopper,
-/// under its own title.
+/// `open_window` (vanilla `open_screen`): the menu type (`store.old_menu`). The smithing table opens as
+/// another window (`steps.s761_762.smithing`), under its own title.
 pub struct OpenWindow {}
 
 impl Handler<Store> for OpenWindow {
@@ -267,27 +254,14 @@ impl Handler<Store> for OpenWindow {
         let window = try ctx.r.varint()
         ctx.w.varint(window)
         if let old = old_menu(try ctx.r.varint()) {
-            ctx.store.smithing.close()
+            ctx.store.smithing.board.close()
             ctx.w.varint(old)
         } else {
-            ctx.store.smithing.open(window, SMITHING_AS_HOPPER.to_list(), SMITHING_SLOTS)
-            ctx.w.varint(HOPPER)
+            ctx.w.varint(ctx.store.smithing.open(window, ctx.pictures))
+            ctx.w.string(ctx.store.smithing.title(try ctx.r.string(MAX_JSON)), MAX_JSON)
         }
         ctx.r.copy_rest_to(mut ctx.w)
     }
-}
-
-fn pane() -> List<u8> {
-    var name = LinkedMap<String, Tag>()
-    name.insert(String("Name"), Tag.String(String(PANE_NAME)))
-    var fields = LinkedMap<String, Tag>()
-    fields.insert(String("display"), Tag.Compound(name))
-    var w = Writer.new()
-    w.present(true)
-    w.varint(PANE)
-    w.i8(1)
-    write(mut w, Form.Named, some(Tag.Compound(fields)))
-    return w.into_bytes()
 }
 
 /// `spawn_entity` (vanilla `add_entity`): the entity type, and a falling block's state. The
@@ -580,17 +554,14 @@ impl Handler<Store> for ContainerContent {
         ctx.w.u8(window)
         ctx.w.varint(try ctx.r.varint())
         let n = try ctx.r.count(MAX_LIST)
-        if ctx.store.smithing.is(i32(window)) {
+        if ctx.store.smithing.board.is(i32(window)) {
             var stacks = List<List<u8>>()
-            for _ in 0usize..n {
-                note(mut ctx)
-                var stack = Writer.new()
-                try v120.slot(ctx.store.down, mut ctx.r, mut stack)
-                stacks.push(stack.into_bytes())
+            for slot in 0usize..n {
+                stacks.push(try shown_stack(mut ctx))
+                ctx.store.smithing.board.put(i32.wrap(slot), stacks[slot])
             }
-            let shown = ctx.store.smithing.fill(stacks, pane())
-            ctx.w.count(shown.len())
-            for stack in shown { ctx.w.raw(stack) }
+            _ = ctx.store.smithing.lay(ctx.words.client)
+            ctx.store.smithing.board.whole(mut ctx.w, stacks)
         } else {
             ctx.w.count(n)
             for _ in 0usize..n {
@@ -603,17 +574,48 @@ impl Handler<Store> for ContainerContent {
     }
 }
 
-/// `set_slot` (vanilla `container_set_slot`).
+// The stack that comes next, for the client.
+fn shown_stack(ctx: mut Ctx<Store>) -> List<u8> ! Error {
+    note(mut ctx)
+    var out = Writer.new()
+    try v120.slot(ctx.store.down, mut ctx.r, mut out)
+    return out.into_bytes()
+}
+
+/// `set_slot` (vanilla `container_set_slot`). What else a smithing table shows may change with one of its slots.
 pub struct ContainerSetSlot {}
 
 impl Handler<Store> for ContainerSetSlot {
     fn run(ctx: mut Ctx<Store>) ! Error {
         let window = try ctx.r.u8()
         ctx.w.u8(window)
-        ctx.w.varint(try ctx.r.varint())
+        let state = try ctx.r.varint()
+        ctx.w.varint(state)
         let slot = try ctx.r.i16()
-        // A smithing table has no slot without a place in the hopper.
-        ctx.w.i16(if ctx.store.smithing.is(i32(window)) { i16.wrap(ctx.store.smithing.down(i32(slot)) ?? NOWHERE) } else { slot })
+        if ctx.store.smithing.board.is(i32(window)) {
+            // Every slot of the table has a place.
+            let place = ctx.store.smithing.board.shown.down(i32(slot)) ?? NOWHERE
+            ctx.w.i16(i16.wrap(place))
+            let stack = try shown_stack(mut ctx)
+            if slot < 0 or i32(slot) >= ctx.store.smithing.board.shown.size {
+                ctx.w.raw(stack)
+                return
+            }
+            ctx.store.smithing.board.put(i32(slot), stack)
+            let changed = ctx.store.smithing.lay(ctx.words.client)
+            ctx.w.raw(ctx.store.smithing.board.at(place))
+            for other in changed {
+                if other == place { continue }
+                var out = Writer.new()
+                out.u8(window)
+                out.varint(state)
+                out.i16(i16.wrap(other))
+                out.raw(ctx.store.smithing.board.at(other))
+                ctx.to_client("set_slot", out)
+            }
+            return
+        }
+        ctx.w.i16(slot)
         note(mut ctx)
         try v120.slot(ctx.store.down, mut ctx.r, mut ctx.w)
     }

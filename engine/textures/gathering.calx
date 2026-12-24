@@ -14,7 +14,12 @@
 /// 4. The list of the zip's files is the last, a part at a time. Then the pack is served.
 ///
 /// A finished pack stays in the folder, and `KNOWN` has its SHA-1, so the next start only has to serve it. Another Refract, with other sounds
-/// or other textures, makes another, and what is left of the old ones is deleted.
+/// or other textures, makes another as the server starts, for each version that had one: players who hear newer sounds go on hearing them
+/// when Refract is updated. What is left of the old ones is deleted then.
+///
+/// On a server with a resource pack of its own a client up to 1.20.2 has that one and Refract's in one (`textures.joining`), so there the sounds go into another one
+/// of those. It is made once the one without them is served, of the same pieces, which stay in the folder of that one: the files of the server's own
+/// come first, then Refract's that it doesn't have and the recordings, and the lists of all of them behind (`Onto`). The same goes for a pack of a plugin's.
 ///
 /// If it can't be done, the log says why, players get the pack without the sounds, and it is tried again for one who comes later.
 module textures.gathering
@@ -26,10 +31,12 @@ import std.hash.{sha1}
 import std.zip.{Zip as Reading}
 import std.zlib.{crc32}
 import textures.joining
-import textures.joining.{Answer, Ask, Host, is_outside}
+import textures.joined.{Own, PIECE as LINES_PIECE, mark_of, own_of, whose}
+import textures.joining.{Answer, Ask, Host, PIECE, is_outside, listing_file, own_list, own_piece}
+import textures.listing.{Listing}
 import textures.looks.{Pack, pack_for, packs, place_of}
 import textures.making.{piece_file as ours_file}
-import textures.recipe.{Picked, ROOM, all_pretended, is_pretended, pretended, recipe}
+import textures.recipe.{ROOM, all_pretended, is_pretended, pretended, recipe}
 import textures.sounds.{LIST as SOUNDS_FILE, Recording, count_for, list_for, newer_for, recordings_for, whole_list}
 import textures.turns.{TURNS, Turns, most_in_a_minute}
 import textures.zip.{File, central, end, local}
@@ -54,6 +61,7 @@ const ABOUT: str = "pack.mcmeta"
 /// The numbers that go with what is asked for: this, 4 bits for the step the answer is for, 6 for the job and 14 for which one of several.
 pub const STEP: u32 = 0x5B000000
 const FINISHED: u32 = 1
+// As the server starts, as it is known which pack of its own the server has, and once a pack is made: what is in the folder by then.
 const NAMES: u32 = 2
 const OLD: u32 = 3
 // For which batch of the recipe's.
@@ -68,6 +76,10 @@ const SERVED: u32 = 10
 // Nothing waits for these.
 const WRITTEN: u32 = 11
 const GONE: u32 = 12
+// Of the server's own pack, where there is one: what is known of its list, and for which piece of its files and of its list.
+const KNOWN_LIST: u32 = 13
+const OWN: u32 = 14
+const OWN_LIST: u32 = 15
 const JOBS: usize = 64
 const BATCHES: usize = 2048
 
@@ -95,9 +107,18 @@ enum Stage {
     Failed
 }
 
+/// The server's own pack or a plugin's, if the sounds go into one with that.
+struct Onto {
+    url: String
+    theirs: Own
+}
+
 struct Job {
     /// The first protocol of the pack, which stands for all that share it.
     protocol: i32
+    onto: Onto? = none
+    /// If that is in it: no less than how large it will be, in bytes.
+    most: usize = 0
     /// Its name in the folder, which is another one if anything in it is.
     file: String
     /// The SHA-1 it had last time, if it was finished.
@@ -114,7 +135,7 @@ impl Job {
 
     // The name Calcite knows the pack by.
     fn name(self) -> String {
-        return name_for(self.protocol)
+        return if let its = self.onto { "{name_for(self.protocol)}.{mark_of(its.url)}" } else { name_for(self.protocol) }
     }
 
     // Which of the packs with the textures it goes by.
@@ -125,11 +146,34 @@ impl Job {
     fn alone(self) -> bool {
         return self.protocol >= ALONE_FROM
     }
+
+    fn url(self) -> String {
+        return if let its = self.onto { its.url.copy() } else { String() }
+    }
+
+    // The server's own pack, or one of nothing.
+    fn theirs(self) -> Own {
+        return if let its = self.onto { its.theirs.copy() } else { Own { list: "", size: 0, start: 0, len: 0, count: 0, parts: false } }
+    }
+
+    fn is_with(self, url: String, theirs: Own) -> bool {
+        return if let its = self.onto { mark_of(its.url) == mark_of(url) and its.theirs.list == theirs.list } else { false }
+    }
+
+    fn ours(self) -> String {
+        return if let pack = pack_for(self.protocol) { pack.sha1.copy() } else { String() }
+    }
 }
 
-/// The name under which the server serves the pack with the sounds for clients of `protocol`, the first of those that share it.
+/// The name under which the server serves the pack with the sounds for clients of `protocol`, the first of those that share it. One that has a pack of
+/// the server's own in it has a dot and the mark of that one behind it.
 pub fn name_for(protocol: i32) -> String {
     return "sounds.{protocol}"
+}
+
+/// Whether a game of `protocol` holds only one of a server's packs, so that the sounds have to share it.
+pub fn holds_one(protocol: i32) -> bool {
+    return protocol < ALONE_FROM
 }
 
 // Who gets the pack whose first protocol is `protocol`: "1.16.2 to 1.16.5".
@@ -150,10 +194,11 @@ struct Now {
     jobs: List<Job> = List<Job>()
     /// The number whose answer comes next, or 0 if recordings are fetched or nothing is under way.
     waits: u32 = 0
-    /// How large the new pack is by now, and where its list starts. Then for the lines of what it took over: where the next of those files is.
+    /// How large the new pack is by now, and where its list starts.
     size: usize = 0
     list: usize = 0
-    from: usize = 0
+    /// What it takes over from Refract's pack with the textures, and from the server's own.
+    listing: Listing = Listing { pack: 0 }
     placed: List<Placed> = List<Placed>()
     /// The recordings that were asked for, and at which look. One to ask for again has 0 there.
     flying: List<(usize, u64)> = List<(usize, u64)>()
@@ -169,6 +214,9 @@ struct Now {
     held: bool = false
     /// What was wrong with the last one.
     why: String = String()
+    /// The packs from last time that have a pack of the server's own or of a plugin's in them, and their SHA-1s, until it is known that the server still has
+    /// that one.
+    before: List<(String, String)> = List<(String, String)>()
 }
 
 impl Now {
@@ -177,12 +225,20 @@ impl Now {
         w.varint(i32.wrap(self.jobs.len()))
         for job in self.jobs {
             w.varint(job.protocol)
+            w.present(job.onto != none)
+            if let its = job.onto {
+                w.string(its.url, MAX_STRING)
+                w.string(its.theirs.list, MAX_STRING)
+                for n in [its.theirs.size, its.theirs.start, its.theirs.len, its.theirs.count] { w.u64(u64(n)) }
+                w.bool(its.theirs.parts)
+                w.u64(u64(job.most))
+            }
             w.string(job.file, MAX_STRING)
             w.string(job.sha1, MAX_STRING)
             w.u8(match job.stage { Stage.Waiting => 0, Stage.Finished => 1, Stage.Making => 2, Stage.Served => 3, Stage.Failed => 4 })
             w.i64(job.failed)
         }
-        for n in [u64(self.waits), u64(self.size), u64(self.list), u64(self.from), u64(self.next), self.looks, self.moved, self.tries, self.pauses] { w.u64(n) }
+        for n in [u64(self.waits), u64(self.size), u64(self.list), u64(self.next), self.looks, self.moved, self.tries, self.pauses] { w.u64(n) }
         w.bool(self.held)
         w.string(self.why, MAX_STRING)
         w.varint(i32.wrap(self.placed.len()))
@@ -195,6 +251,12 @@ impl Now {
             w.varint(i32.wrap(which))
             w.u64(since)
         }
+        w.varint(i32.wrap(self.before.len()))
+        for (file, sum) in self.before {
+            w.string(file, MAX_STRING)
+            w.string(sum, MAX_STRING)
+        }
+        self.listing.write(mut w)
         return w.into_bytes()
     }
 
@@ -202,7 +264,15 @@ impl Now {
         var r = Reader.new(bytes)
         var now = Now {}
         for _ in 0usize..(try r.count(JOBS)) {
-            var job = Job { protocol: try r.varint(), file: try r.string(MAX_STRING), sha1: try r.string(MAX_STRING) }
+            let protocol = try r.varint()
+            var onto: Onto? = none
+            var most = 0usize
+            if try r.present() {
+                let (url, list) = (try r.string(MAX_STRING), try r.string(MAX_STRING))
+                onto = some(Onto { url: url, theirs: Own { list: list, size: usize.wrap(try r.u64()), start: usize.wrap(try r.u64()), len: usize.wrap(try r.u64()), count: usize.wrap(try r.u64()), parts: try r.bool() } })
+                most = usize.wrap(try r.u64())
+            }
+            var job = Job { protocol: protocol, onto: onto, most: most, file: try r.string(MAX_STRING), sha1: try r.string(MAX_STRING) }
             job.stage = match try r.u8() { 0 => Stage.Waiting, 1 => Stage.Finished, 2 => Stage.Making, 3 => Stage.Served, _ => Stage.Failed }
             job.failed = try r.i64()
             now.jobs.push(job)
@@ -210,7 +280,6 @@ impl Now {
         now.waits = u32.wrap(try r.u64())
         now.size = usize.wrap(try r.u64())
         now.list = usize.wrap(try r.u64())
-        now.from = usize.wrap(try r.u64())
         now.next = usize.wrap(try r.u64())
         now.looks = try r.u64()
         now.moved = try r.u64()
@@ -220,6 +289,8 @@ impl Now {
         now.why = try r.string(MAX_STRING)
         for _ in 0usize..(try r.count(65536)) { now.placed.push(Placed { at: u32.wrap(try r.i32()), crc: u32.wrap(try r.i32()) }) }
         for _ in 0usize..(try r.count(65536)) { now.flying.push((usize.wrap(try r.varint()), try r.u64())) }
+        for _ in 0usize..(try r.count(65536)) { now.before.push((try r.string(MAX_STRING), try r.string(MAX_STRING))) }
+        now.listing = try Listing.read(mut r)
         return now
     }
 
@@ -243,11 +314,28 @@ fn file_for(pack: Pack) -> String {
     return "{pack.protocols[0]}-{hex(sha1("{pack.sha1} {MARK}".to_bytes()))[..16]}.zip"
 }
 
-/// As the server starts: puts up the packs from last time, and deletes what is left of older ones.
+// The same for one with the server's own in it.
+fn file_with(pack: Pack, theirs: Own) -> String {
+    return "{file_for(pack)[..file_for(pack).len() - 4]}-{theirs.list}.zip"
+}
+
+// Whether `name` is that of a pack with some server's own in it that this Refract would make like that.
+fn is_with(name: String) -> bool {
+    return name.split("-").len() == 3usize and packs().any(|p| name.starts_with("{file_for(p)[..file_for(p).len() - 4]}-"))
+}
+
+// The clients that the pack in the file `name` is for, whichever Refract made it. None if it isn't one of nothing but Refract's.
+fn is_for(name: String) -> Pack? {
+    let parts = name.split("-")
+    if not name.ends_with(".zip") or parts.len() != 2usize { return none }
+    let protocol = i32.parse(parts[0]) else return none
+    return pack_for(protocol)
+}
+
+/// As the server starts: puts up the packs from last time, has those made that are left of an older Refract, and deletes what they were.
 pub fn start<H: Host>(h: mut H) {
     // If it can't be asked, the packs are made again when somebody comes.
     if let err(_) = h.ask(Ask.Read(String(KNOWN)), number_of(FINISHED, 0, 0)) { return }
-    if let err(_) = h.ask(Ask.List(String(FOLDER)), number_of(NAMES, 0, 0)) { return }
 }
 
 /// Has the pack for clients of `protocol` made, unless there is one or making it has just failed. `tick` is the server's.
@@ -256,12 +344,97 @@ pub fn want<H: Host>(h: mut H, protocol: i32, tick: i64) {
     if newer_for(protocol) == none { return }
     let first = pack.protocols[0]
     var now = recalled(h)
-    if let at = now.jobs.position(|j| j.protocol == first) {
-        if now.jobs[at].stage != Stage.Failed or (tick - now.jobs[at].failed < LATER and tick >= now.jobs[at].failed) { return }
+    if let at = now.jobs.position(|j| j.protocol == first and j.onto == none) {
+        if now.jobs[at].stage == Stage.Waiting {
+            // It goes before those that are made without anybody there. Nothing is under way for one that waits, so its place can change.
+            now.jobs.swap(at, now.jobs.position(|j| j.stage == Stage.Waiting)!)
+            h.remember(now.write())
+            return
+        }
+        if not again_for(now.jobs[at], tick) { return }
         now.jobs[at].stage = Stage.Waiting
     } else {
         now.jobs.push(Job { protocol: first, file: file_for(pack) })
     }
+    if now.at() == none { next(mut h, mut now) }
+    h.remember(now.write())
+}
+
+// Whether making it failed, and long enough ago.
+fn again_for(job: Job, tick: i64) -> bool {
+    return job.stage == Stage.Failed and (tick - job.failed >= LATER or tick < job.failed)
+}
+
+/// The same for clients that get their pack with the server's own in it. It is tried again only if it failed before: `want_with` says when there can be one.
+pub fn want_again<H: Host>(h: mut H, protocol: i32, tick: i64) {
+    let pack = pack_for(protocol) else return
+    var now = recalled(h)
+    var some_failed = false
+    for i in 0usize..now.jobs.len() {
+        if now.jobs[i].protocol != pack.protocols[0] or now.jobs[i].onto == none or not again_for(now.jobs[i], tick) { continue }
+        now.jobs[i].stage = Stage.Waiting
+        some_failed = true
+    }
+    if not some_failed { return }
+    if now.at() == none { next(mut h, mut now) }
+    h.remember(now.write())
+}
+
+/// The largest pack of a server's that a game takes, in bytes. *Read in their code:* 1.8 to 1.14.4, 1.15.2 to 1.17.1, and 1.18.2 on.
+fn most_for(protocol: i32) -> usize {
+    return if protocol < 578 { 52428800 } else if protocol < 758 { 104857600 } else { 262144000 }
+}
+
+/// What Calcite has up for a plugin, all its packs together (its docs, "Resource packs").
+const TOGETHER: usize = 1073741824
+/// More than the packs with nothing but sounds have together.
+const ALONE_TOGETHER: usize = 100000000
+
+// Whether one more pack of `size` bytes with `theirs` in it leaves room for all that matters more: Refract's own packs, and for every version that holds one pack
+// each of the others, the server's own and the plugins', with the textures.
+fn has_room(now: Now, theirs: Own, size: usize) -> bool {
+    var others = [theirs.copy()].to_list()
+    for job in now.jobs {
+        if job.onto != none and not others.any(|o| o.list == job.theirs().list) { others.push(job.theirs()) }
+    }
+    var all = ALONE_TOGETHER + size
+    for pack in packs() {
+        all += pack.size
+        if holds_one(pack.protocols[0]) { for other in others { all += other.size + pack.size } }
+    }
+    for job in now.jobs { all += job.most }
+    return all <= TOGETHER
+}
+
+/// Has the pack made that has the sounds in it as well as `theirs`, the server's own or a plugin's at `url`: the one of that and Refract's textures is served by now for
+/// the clients whose first protocol is `protocol`.
+pub fn want_with<H: Host>(h: mut H, protocol: i32, url: String, theirs: Own) {
+    let pack = pack_for(protocol) else return
+    if newer_for(protocol) == none or not holds_one(protocol) { return }
+    var now = recalled(h)
+    if now.jobs.len() == JOBS or now.jobs.any(|j| j.protocol == protocol and j.is_with(url, theirs)) { return }
+    // What the lines of its files and the file of the sounds take is no more than this.
+    var size = theirs.size + pack.size + 1000000
+    for one in recordings_for(protocol) { size += one.size }
+    if size > most_for(protocol) {
+        h.say("Players on {games(protocol)} hear the closest old sounds for newer ones: with {whose(url)}, the newer textures and the newer sounds, theirs would be over the {most_for(protocol) / 1048576} MB their game takes")
+        return
+    }
+    if not has_room(now, theirs, size) {
+        h.say("Players on {games(protocol)} hear the closest old sounds for newer ones: a pack for them with {whose(url)} in it would be more than Calcite hands out for one plugin")
+        return
+    }
+    let file = file_with(pack, theirs)
+    var job = Job { protocol: protocol, onto: some(Onto { url: url.copy(), theirs: theirs.copy() }), most: size, file: file.copy() }
+    if let at = now.before.position(|b| b.0 == file) {
+        job.sha1 = now.before.remove(at).1
+        job.stage = Stage.Finished
+    }
+    // What is left of packs that nobody was offered last time either goes. If it can't be asked, that stays.
+    if not now.jobs.any(|j| j.onto != none and j.theirs().list == theirs.list) {
+        if let err(_) = h.ask(Ask.List(String(FOLDER)), number_of(NAMES, 1, 0)) { return }
+    }
+    now.jobs.push(job)
     if now.at() == none { next(mut h, mut now) }
     h.remember(now.write())
 }
@@ -279,15 +452,15 @@ fn next<H: Host>(h: mut H, now: mut Now) {
     now.jobs[at].stage = Stage.Making
     now.size = 0
     now.list = 0
-    now.from = 0
+    now.listing = Listing { pack: now.jobs[at].base() }
     now.next = if now.jobs[at].alone() { 0 } else { recipe().next(now.jobs[at].base(), 0) }
     now.moved = now.looks
     now.tries = 0
     now.pauses = 0
     now.why = String()
     h.watch(true)
-    let first = now.next
-    if let err(why) = go(mut h, mut now, if old == none { BASE } else { OLD }, at, first) { now.why = why }
+    let (step, first) = if old != none { (OLD, 0usize) } else if now.jobs[at].onto != none { (KNOWN_LIST, 0usize) } else { (BASE, now.next) }
+    if let err(why) = go(mut h, mut now, step, at, first) { now.why = why }
 }
 
 // Asks for what the next step needs.
@@ -301,6 +474,9 @@ fn go<H: Host>(h: mut H, now: mut Now, step: u32, at: usize, which: usize = 0) !
     try h.step(match step {
         BASE if not job.alone() and recipe().piece_of(which) < recipe().ours() => Ask.Read(ours_file(recipe().piece_of(which))),
         TEXT => Ask.Read(String(HALFWAY)),
+        KNOWN_LIST => Ask.Read(listing_file(job.theirs().list, job.ours())),
+        OWN => Ask.Read(own_piece(job.theirs().list, which)),
+        OWN_LIST => Ask.Read(own_list(job.theirs().list, which)),
         // Nothing is needed but an answer. The one behind the last write says that all of the pack is on the disk.
         BASE | LAST | DOWN => Ask.List(String(FOLDER)),
         _ => Ask.Serve(job.name(), job.path()),
@@ -321,13 +497,21 @@ pub fn took<H: Host>(h: mut H, number: u32, answer: own Answer, tick: i64) -> bo
     if step == GONE {
         return true
     }
+    var now = recalled(h)
     if step == NAMES {
-        if answer.ok { tidy(mut h, String.from_utf8(answer.data.copy()) ?? String()) }
+        if not answer.ok { return true }
+        let there = String.from_utf8(answer.data.copy()) ?? String()
+        if at == 0 and left(mut now, there) {
+            if now.at() == none { next(mut h, mut now) }
+            h.remember(now.write())
+        }
+        tidy(mut h, now, there, at == 1)
         return true
     }
-    var now = recalled(h)
     if step == FINISHED {
         if answer.ok { finished(mut now, String.from_utf8(answer.data.copy()) ?? String()) }
+        // What isn't among those is left of something else.
+        if let err(_) = h.ask(Ask.List(String(FOLDER)), number_of(NAMES, 0, 0)) { now.why = String() }
         if now.at() == none { next(mut h, mut now) }
         h.remember(now.write())
         return true
@@ -363,12 +547,39 @@ fn go_on<H: Host>(h: mut H, now: mut Now, step: u32, at: usize, which: usize, an
                     h.say("Newer sounds are ready for players on {now.jobs.filter(|j| j.stage == Stage.Served).map(|j| games(j.protocol)).join(", ")}")
                 }
             } else {
-                // The next player who needs it has it made again.
+                // It isn't what it was, so it is made again.
                 if answer.ok { h.withdraw(job.name()) }
-                if let err(_) = h.ask(Ask.Delete(job.path()), number_of(GONE, 0, 0)) { now.why = String() }
-                _ = now.jobs.remove(at)
+                now.jobs[at].stage = Stage.Waiting
+                now.jobs[at].sha1 = String()
             }
             next(mut h, mut now)
+        },
+        KNOWN_LIST => {
+            if not answer.ok { fail "what is known of {whose(job.url())} isn't there: {answer.error}" }
+            var given = Reader.new(answer.data)
+            match Listing.read(mut given) {
+                ok(there) => now.listing = there,
+                err(_) => fail "what is known of {whose(job.url())} can't be read",
+            }
+            try go(mut h, mut now, OWN, at)
+        },
+        OWN => {
+            let (theirs, from) = (job.theirs(), which * PIECE)
+            let to = (from + PIECE).min(theirs.start)
+            if not answer.ok or answer.data.len() != to - from { fail "{whose(job.url())} isn't in the folder any more" }
+            now.size += answer.data.len()
+            try h.ask(if which == 0 { Ask.Write(job.path(), answer.data) } else { Ask.Append(job.path(), answer.data) }, number_of(WRITTEN, at, 0))
+            let first = now.next
+            if to < theirs.start { try go(mut h, mut now, OWN, at, which + 1) } else { try go(mut h, mut now, BASE, at, first) }
+        },
+        OWN_LIST => {
+            let (theirs, from) = (job.theirs(), which * LINES_PIECE)
+            let to = (from + LINES_PIECE).min(theirs.len)
+            if not answer.ok or answer.data.len() != to - from { fail "{whose(job.url())} isn't in the folder any more" }
+            let lines = now.listing.kept(answer.data, from)
+            now.size += lines.len()
+            try h.ask(Ask.Append(job.path(), lines), number_of(WRITTEN, at, 0))
+            if to < theirs.len { try go(mut h, mut now, OWN_LIST, at, which + 1) } else { try go(mut h, mut now, LAST, at, recipe().next(job.base(), 0)) }
         },
         BASE => {
             let r = recipe()
@@ -387,14 +598,14 @@ fn go_on<H: Host>(h: mut H, now: mut Now, step: u32, at: usize, which: usize, an
                         return
                     }
                 }
-                let base = job.base()
-                let last = r.until(base, which, ROOM >> u32.wrap((2 * now.tries).min(16)), false)
-                for n in which..last { _ = r.files(base, n, Picked {}, answer.data, mut files) }
-                on = r.next(base, last)
+                let (some_files, more) = now.listing.files_from(r, which, answer.data, ROOM >> u32.wrap((2 * now.tries).min(16)))
+                files = some_files.copy()
+                on = more
             }
             let first = now.size == 0
             now.size += files.len()
-            try h.ask(if first { Ask.Write(job.path(), files) } else { Ask.Append(job.path(), files) }, number_of(WRITTEN, at, 0))
+            // None, if the server's own has all of them.
+            if first or not files.is_empty() { try h.ask(if first { Ask.Write(job.path(), files) } else { Ask.Append(job.path(), files) }, number_of(WRITTEN, at, 0)) }
             now.pauses = 0
             if on < r.batches {
                 now.next = on
@@ -441,7 +652,11 @@ fn go_on<H: Host>(h: mut H, now: mut Now, step: u32, at: usize, which: usize, an
             // How long it is, for its line in the list.
             now.next = answer.data.len()
             now.list = now.size
-            try go(mut h, mut now, LAST, at, if job.alone() { BATCHES } else { recipe().next(job.base(), 0) })
+            if job.onto != none {
+                try go(mut h, mut now, OWN_LIST, at)
+            } else {
+                try go(mut h, mut now, LAST, at, if job.alone() { BATCHES } else { recipe().next(job.base(), 0) })
+            }
         },
         LAST => {
             let (lines, on) = try list_from(job, mut now, which)
@@ -462,9 +677,17 @@ fn go_on<H: Host>(h: mut H, now: mut Now, step: u32, at: usize, which: usize, an
             }
             now.jobs[at].stage = Stage.Served
             now.jobs[at].sha1 = answer.sha1.copy()
-            let known = now.jobs.filter(|j| j.stage == Stage.Served).map(|j| "{j.file} {j.sha1}\n")
+            var known = now.jobs.filter(|j| j.stage == Stage.Served).map(|j| "{j.file} {j.sha1}\n")
+            for (file, sum) in now.before {
+                // What nobody was offered since the start is forgotten here, and goes from the folder at the next one.
+                let known_still = now.jobs.any(|j| j.onto != none and file.ends_with("-{j.theirs().list}.zip"))
+                if job.onto == none or known_still { known.push("{file} {sum}\n") }
+            }
             try h.ask(Ask.Write(String(KNOWN), known.join("").to_bytes()), number_of(GONE, 0, 0))
-            h.say("Players on {games(job.protocol)} who join from now on hear newer sounds as they are: {now.placed.len() - 1} recordings from Mojang, {answer.size / 1000} KB with everything in that pack")
+            let what = if job.onto == none { String("everything in that pack") } else { "{whose(job.url())} and the newer textures" }
+            h.say("Players on {games(job.protocol)} who join from now on hear newer sounds as they are: {now.placed.len() - 1} recordings from Mojang, {answer.size / 1000} KB with {what}")
+            // The one of an older Refract isn't needed any more.
+            try h.ask(Ask.List(String(FOLDER)), number_of(NAMES, 2, 0))
             next(mut h, mut now)
         },
         _ => {},
@@ -545,12 +768,9 @@ fn list_from(job: Job, now: mut Now, which: usize) -> (List<u8>, usize?) ! Strin
     let r = recipe()
     var out = List<u8>()
     if which < BATCHES {
-        let base = job.base()
-        let last = r.until(base, which, ROOM >> u32.wrap((2 * now.tries).min(16)), true)
-        for n in which..last { now.from = r.lines(base, n, Picked {}, now.from, mut out) }
-        now.size += out.len()
-        let on = r.next(base, last)
-        return (out, some(if on < r.batches { on } else { BATCHES }))
+        let (lines, on) = now.listing.some_lines(r, which, ROOM >> u32.wrap((2 * now.tries).min(16)))
+        now.size += lines.len()
+        return (lines, some(if on < r.batches { on } else { BATCHES }))
     }
     let first = (which - BATCHES) * LINES
     let recordings = now.placed.len() - 1
@@ -565,7 +785,7 @@ fn list_from(job: Job, now: mut Now, which: usize) -> (List<u8>, usize?) ! Strin
     }
     let (last, len) = (now.placed[recordings], u32.wrap(now.next))
     out.extend(central(File { path: String(SOUNDS_FILE), method: 0, packed: len, size: len, crc: last.crc }, usize(last.at)))
-    let begins = if job.alone() { 1usize } else { r.files_in(job.base()) }
+    let begins = if job.alone() { 1usize } else { now.listing.files_with(job.theirs().count) }
     let last_of_all = end(begins + recordings + 1, now.list, now.size + out.len() - now.list)
     out.extend(last_of_all)
     now.size += out.len()
@@ -639,6 +859,7 @@ fn finished(now: mut Now, known: String) {
     for line in known.split("\n") {
         let parts = line.split(" ")
         if parts.len() != 2usize { continue }
+        if is_with(parts[0]) { now.before.push((parts[0].copy(), parts[1].copy())) }
         for pack in packs() {
             if file_for(pack) != parts[0] or now.jobs.any(|j| j.protocol == pack.protocols[0]) { continue }
             now.jobs.push(Job { protocol: pack.protocols[0], file: parts[0].copy(), sha1: parts[1].copy(), stage: Stage.Finished })
@@ -646,11 +867,32 @@ fn finished(now: mut Now, known: String) {
     }
 }
 
-// Deletes the packs in the folder that this Refract wouldn't make.
-fn tidy<H: Host>(h: mut H, there: String) {
+// Has the packs made that somebody has come for before and that aren't finished: those of an older Refract, and one the server was stopped over. False if there are none.
+fn left(now: mut Now, there: String) -> bool {
+    let names = there.split("\n")
+    // On a server with a pack of its own, a game that holds one has the sounds in that, and `want_with` has it made.
+    let own_too = names.any(|n| n.ends_with(".zip") and n.split("-").len() == 3usize)
+    let before = now.jobs.len()
+    for name in names {
+        let pack = is_for(name) else continue
+        let first = pack.protocols[0]
+        if newer_for(first) == none or (own_too and holds_one(first)) or now.jobs.any(|j| j.protocol == first and j.onto == none) { continue }
+        now.jobs.push(Job { protocol: first, file: file_for(pack) })
+    }
+    return now.jobs.len() > before
+}
+
+// Deletes the packs in the folder that this Refract wouldn't make. Once it is `known` which pack of its own the server has, or a plugin, those with another one in
+// them go too, unless there was such a one last time: a server can have several, and hears of each only when somebody is offered it.
+fn tidy<H: Host>(h: mut H, now: Now, there: String, known: bool) {
     let ours = packs().map(|p| file_for(p))
     for name in there.split("\n") {
         if not name.ends_with(".zip") or ours.contains(name) { continue }
+        // An old one stays until there is another, so that the next start knows of it if the server is stopped before that.
+        if let pack = is_for(name) {
+            if now.jobs.any(|j| j.protocol == pack.protocols[0] and j.onto == none and j.sha1.is_empty()) { continue }
+        }
+        if is_with(name) and (not known or now.jobs.any(|j| name.ends_with("-{j.theirs().list}.zip")) or now.before.any(|b| b.0 == name)) { continue }
         if let err(_) = h.ask(Ask.Delete("{FOLDER}/{name}"), number_of(GONE, 0, 0)) { return }
     }
 }
@@ -700,6 +942,7 @@ impl Host for Pretend {
     fn say(mut self, line: String) { self.log.push(line.copy()) }
     fn warn(mut self, line: String) { self.log.push("warning: {line}") }
     fn watch(mut self, on: bool) { self.looks = on }
+    fn joined(mut self, url: String, protocol: i32, theirs: Own) { panic("{url} for {protocol}: {theirs.list}") }
 }
 
 impl Pretend {
@@ -850,8 +1093,8 @@ fn a_pack_is_made_when_a_player_comes_and_kept() {
     h.starts()
     h.runs()
     assert(h.fetches == 0 and h.serves.is_empty() and h.log.is_empty())
-    // One pack and one beside another, and what 1.8 and the newest get: nothing.
-    for protocol in [775, 776, 775, 47, 778, 779] { h.comes(protocol) }
+    // One pack and one beside another, and what the newest get: nothing.
+    for protocol in [775, 776, 775, 778, 779] { h.comes(protocol) }
     h.runs()
     assert(h.has(775) and h.has(776) and h.serves.len() == 2usize and h.log.len() == 2usize and not h.looks, "{h.log}")
     let fetches = h.fetches
@@ -877,6 +1120,163 @@ fn a_client_that_holds_one_pack_gets_the_textures_in_it() {
     assert(h.has(764) and h.log.len() == 1usize, "{h.log}")
 }
 
+// A server with a pack of its own at `url`, once that and Refract's are in one for clients of 1.20.2, and what came of it.
+fn with_own(more: usize = 20, url: str = joining.URL) -> (Pretend, joining.Pretend) {
+    var there = joining.pretend(more)
+    there.comes(764, 10000000, url)
+    for tick in 0usize..20000 {
+        if not there.ticks(tick) { break }
+    }
+    assert(there.has(764, url) and there.done.len() == 1usize)
+    return (Pretend { files: there.folder() }, there)
+}
+
+impl Pretend {
+    fn hears_of(mut self, there: joining.Pretend) {
+        for (url, protocol, theirs) in there.done { want_with(mut self, protocol, url, theirs) }
+        self.done()
+    }
+
+    // Whether players on 1.20.2 get a pack that has all three in it.
+    fn has_all(self, there: joining.Pretend) -> bool {
+        let url = there.done[0].0.copy()
+        let path = self.serves.find("sounds.764.{mark_of(url)}") else return false
+        let (all, both) = (self.files[path].copy(), there.served(764, url))
+        let zip = Reading.open(all.copy())!
+        let recordings = recordings_for(764)
+        // Its files and its list both begin like those of the one without the sounds.
+        let (first, second) = (own_of(both)!, own_of(all)!)
+        assert(second.count == first.count + recordings.len() + 1, "{second.count} files")
+        assert(all[..first.start] == both[..first.start] and all[second.start..second.start + first.len] == both[first.start..first.start + first.len])
+        for one in recordings { assert(zip.read_named(one.path)! == said(one.sha1, one.size), one.path) }
+        assert(String.from_utf8(zip.read_named(String(SOUNDS_FILE))!)! == whole_list(764))
+        return true
+    }
+}
+
+@test
+fn a_server_with_a_pack_of_its_own_has_the_sounds_behind_both() {
+    let (fresh, there) = with_own()
+    var h = fresh.copy()
+    h.starts()
+    h.hears_of(there)
+    h.runs()
+    assert(h.has_all(there) and h.log.len() == 1usize and h.log[0].contains("newer sounds as they are") and not h.looks, "{h.log}")
+    let (fetches, calls) = (h.fetches, h.calls)
+    // It is made once, and the next start only serves it. One with another pack of the server's goes.
+    h.hears_of(there)
+    h.kept = []
+    h.serves = Map<String, String>()
+    let path = "{FOLDER}/{file_with(pack_for(764)!, there.done[0].2)}"
+    assert(h.files.contains(path))
+    let other = "{path[..path.len() - 24]}00112233445566778899.zip"
+    h.files.insert(other.copy(), [1])
+    h.starts()
+    h.runs()
+    assert(h.serves.is_empty() and h.files.contains(other))
+    h.hears_of(there)
+    h.runs()
+    assert(h.has_all(there) and h.fetches == fetches and h.log.len() == 2usize and not h.files.contains(other), "{h.log}")
+    // A call that is lost costs nothing but time.
+    for first in [0usize, 1, 2, 3, 4, 5, 8, calls / 2, calls - 9, calls - 5, calls - 4, calls - 3, calls - 2, calls - 1] {
+        h = fresh.copy()
+        h.drops = [first, first + 1]
+        h.hears_of(there)
+        h.runs()
+        assert(h.has_all(there) and h.log.len() == 1usize, "without calls {h.drops}: {h.log}")
+    }
+}
+
+@test
+fn a_plugins_pack_has_the_sounds_behind_it_beside_the_servers_own() {
+    let (servers_files, servers) = with_own()
+    let (its_files, its) = with_own(9, "http://127.0.0.1:25565/0123456789abcdef0123456789abcdef01234567.zip")
+    let (new_files, new) = with_own(5, "http://a/c.zip")
+    var h = servers_files.copy()
+    for more in [its_files, new_files] {
+        for (path, bytes) in more.files { h.files.insert(path.copy(), bytes.copy()) }
+    }
+    h.hears_of(servers)
+    h.hears_of(its)
+    h.runs()
+    assert(h.has_all(servers) and h.has_all(its) and h.log.len() == 2usize, "{h.log}")
+    assert(h.log[0].contains("with the server's own resource pack and") and h.log[1].contains("with the resource pack of a plugin and"), "{h.log}")
+    // At the next start each is served as soon as somebody is offered it, and stays in the folder until then.
+    let fetches = h.fetches
+    h.starts_anew()
+    h.runs()
+    h.hears_of(its)
+    h.runs()
+    assert(h.has_all(its) and not h.has_all(servers), "{h.log}")
+    h.hears_of(servers)
+    h.runs()
+    assert(h.has_all(its) and h.has_all(servers) and h.fetches == fetches, "{h.log}")
+    // Once the server has another one, the two that nobody is offered any more go with the start after that.
+    let file = |there: joining.Pretend| "{FOLDER}/{file_with(pack_for(764)!, there.done[0].2)}"
+    h.starts_anew()
+    h.runs()
+    h.hears_of(new)
+    h.runs()
+    assert(h.has_all(new) and h.files.contains(file(servers)) and h.files.contains(file(its)))
+    h.starts_anew()
+    h.runs()
+    h.hears_of(new)
+    h.runs()
+    assert(h.has_all(new) and not h.files.contains(file(servers)) and not h.files.contains(file(its)))
+}
+
+@test
+fn what_a_pack_with_the_servers_own_needs_can_be_gone() {
+    let (fresh, there) = with_own()
+    let theirs = there.done[0].2.copy()
+    for gone in [own_piece(theirs.list, 1), own_list(theirs.list, 0), listing_file(theirs.list, pack_for(764)!.sha1)] {
+        var h = fresh.copy()
+        let was = h.files.remove(gone)!
+        h.hears_of(there)
+        h.runs()
+        assert(h.serves.is_empty() and h.log.len() == 1usize and h.log[0].contains("resource pack is"), "{h.log}")
+        // One who comes later has it tried again.
+        h.files.insert(gone.copy(), was)
+        want_again(mut h, 764, 5000)
+        h.done()
+        h.runs()
+        assert(h.serves.is_empty())
+        want_again(mut h, 764, 2000000)
+        h.done()
+        h.runs()
+        assert(h.has_all(there), "{h.log}")
+    }
+    // One that would be more than its game takes isn't made.
+    var h = fresh.copy()
+    var large = theirs.copy()
+    large.size = 260000000
+    want_with(mut h, 764, String(joining.URL), large)
+    h.done()
+    h.runs()
+    assert(h.serves.is_empty() and h.log.len() == 1usize and h.log[0].contains("over the 250 MB"), "{h.log}")
+}
+
+@test
+fn the_packs_with_the_servers_own_leave_room_for_those_without_the_sounds() {
+    var alone = 0usize
+    for pack in packs() {
+        if holds_one(pack.protocols[0]) { continue }
+        for one in recordings_for(pack.protocols[0]) { alone += one.size }
+    }
+    assert(alone < ALONE_TOGETHER, "{alone}")
+    let (_, there) = with_own()
+    var theirs = there.done[0].2.copy()
+    var fit = List<usize>()
+    for size in [1000000usize, 10000000, 25000000, 46000000] {
+        var h = Pretend {}
+        theirs.size = size
+        for pack in packs() { want_with(mut h, pack.protocols[0], String(joining.URL), theirs) }
+        fit.push(recalled(h).jobs.len())
+    }
+    let all = packs().filter(|p| holds_one(p.protocols[0]) and newer_for(p.protocols[0]) != none).len()
+    assert(fit[0] == all and fit[1] == all and fit[2] > all / 2 and fit[2] < all and fit[3] == 0usize, "{fit} of {all}")
+}
+
 @test
 fn a_pack_that_was_cut_short_is_made_again() {
     var h = pretend()
@@ -889,10 +1289,76 @@ fn a_pack_that_was_cut_short_is_made_again() {
     h.serves = Map<String, String>()
     h.starts()
     h.runs()
-    assert(h.serves.is_empty())
-    h.comes(776)
-    h.runs()
     assert(h.has(776))
+}
+
+// The files of the packs in the folder, without the one that says what they were.
+impl Pretend {
+    fn there(self) -> List<String> {
+        var out = List<String>()
+        for (path, _) in self.files {
+            if path.starts_with(FOLDER) and path.ends_with(".zip") { out.push(path[FOLDER.len() + 1..]) }
+        }
+        out.sort()
+        return out
+    }
+
+    // The server starts anew, and nothing is up yet.
+    fn starts_anew(mut self) {
+        self.kept = []
+        self.serves = Map<String, String>()
+        self.starts()
+    }
+}
+
+@test
+fn an_update_makes_the_packs_players_had() {
+    var h = pretend()
+    for name in ["764-0011223344556677.zip", "775-0011223344556677.zip", "776-0011223344556677.zip", "notes.zip"] { h.files.insert("{FOLDER}/{name}", [1]) }
+    let current: List<String> = [file_for(pack_for(764)!), file_for(pack_for(775)!), file_for(pack_for(776)!)]
+    h.starts()
+    // Who comes in the meantime has theirs made next, and an old one stays until there is a new one.
+    var tick = 0usize
+    while h.serves.is_empty() {
+        assert(h.ticks(tick))
+        tick += 1
+        if tick == 5 { h.comes(776) }
+    }
+    assert(h.has(764))
+    // And some ticks more, so that the last one is begun.
+    var more = 0
+    while more < 5 {
+        assert(h.ticks(tick))
+        tick += 1
+        if h.serves.len() == 2usize { more += 1 }
+    }
+    assert(h.has(776) and h.there().contains("775-0011223344556677.zip"), "{h.there()}")
+    // The server is stopped over the last one. The next start goes on with that and only serves the others.
+    let fetches = h.fetches
+    h.asked = []
+    h.starts_anew()
+    h.runs()
+    assert(h.has(764) and h.has(775) and h.has(776) and h.there() == current, "{h.there()}")
+    assert(h.fetches == fetches + recordings_for(775).len(), "{h.fetches} and {fetches}")
+    // Once all are there, a start makes nothing.
+    let all = h.fetches
+    h.starts_anew()
+    h.runs()
+    assert(h.serves.len() == 3usize and h.fetches == all)
+}
+
+@test
+fn an_update_leaves_what_nobody_would_get() {
+    let (fresh, there) = with_own()
+    var h = fresh.copy()
+    for name in ["764-0011223344556677.zip", "775-0011223344556677.zip", "764-0011223344556677-00112233445566778899.zip"] { h.files.insert("{FOLDER}/{name}", [1]) }
+    h.starts()
+    h.runs()
+    // On 1.20.2 a player has the server's own with the sounds in it.
+    assert(h.has(775) and h.serves.len() == 1usize and h.there().join(" ") == file_for(pack_for(775)!), "{h.there()}")
+    h.hears_of(there)
+    h.runs()
+    assert(h.has_all(there) and h.serves.len() == 2usize)
 }
 
 @test

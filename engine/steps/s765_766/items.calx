@@ -21,7 +21,7 @@ import std.json.{Json, parse}
 import std.nbt.{Tag}
 import steps.s340_393.items.{egg_mob}
 import steps.s765_766.store.{Store, named}
-import textures.trims.{UNKNOWN_TRIM, copper_tag, is_copper}
+import textures.trims.{PICTURED, UNKNOWN_TRIM, copper_tag, is_copper, pictured}
 import types.heads.{give_id}
 import types.inside.{Held}
 import types.json_text.{stored_json, stored_page}
@@ -213,6 +213,14 @@ fn finish(p: own Parts) -> LinkedMap<String, Tag> {
     }
     for (k, v) in p.tag {
         tag.insert(k.copy(), v.copy())
+    }
+    if tag.contains(String(PICTURED)) {
+        var known: Tag? = none
+        if let trim = tag.find(String(UNKNOWN_TRIM)) { known = pictured(trim) }
+        if let whole = known {
+            _ = tag.remove(String(UNKNOWN_TRIM))
+            tag.insert(String("Trim"), whole)
+        }
     }
     var enchanted = false
     if let Tag.List(all) = tag.find(String("Enchantments")) { enchanted = not all.is_empty() }
@@ -560,7 +568,10 @@ fn component(s: Store, kind: i32, r: mut Reader, p: mut Parts, depth: i32) ! Err
         INSTRUMENT => {
             let v = try r.varint()
             if v == 0 {
+                // A melody of the server's data pack. 1.20.4 only knows its own and plays the first of them for a horn without a name, and
+                // nothing for one with a name it doesn't have (`InstrumentItem.getInstrument`). The player hears the right one from `played`.
                 try skip_instrument(mut r)
+                p.tag.insert(String("instrument"), Tag.String(String("refract:own")))
             } else if let name = named(s.instruments, v - 1) {
                 p.tag.insert(String("instrument"), Tag.String(name))
             }

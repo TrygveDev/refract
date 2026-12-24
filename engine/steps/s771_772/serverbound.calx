@@ -8,7 +8,7 @@ import steps.s771_772.store.{Store}
 const MAX_LIST: usize = 65536
 
 /// `set_creative_slot` (vanilla `set_creative_mode_slot`): the stack's item, and the painting
-/// variant or jukebox song in its components.
+/// variant in its components.
 pub struct SetCreativeModeSlot {}
 
 impl Handler<Store> for SetCreativeModeSlot {

@@ -158,7 +158,7 @@ What to look for in a stand-in, in this order:
 3. **It is the material its whole block is shown as**, so that a wall and its stairs go together, unless that costs much color.
 
 How it is dug counts for little since `engine/dig_speed.calx` gives the client the server's speed: warped stairs go as dark prismarine ones, which
-have their color, and still go away as fast as wood does. It matters for blocks that break at one click, which no speed slows down.
+have their color, and still go away as fast as wood does. A stand-in that breaks at one click is worse than one with some hardness: the block is gone for a moment at the first click.
 4. **It says what the block says.** A candle that is out goes as a redstone torch that is out, and one that burns as a torch. What nobody
    sees goes as air: a `light` block as a torch filled a builder's hall with torches.
 
@@ -254,6 +254,13 @@ a stack a step sends down as a stand-in:
 - **It says how many go in a slot**, in `max_stack_size` from 1.20.5 on, where the stand-in's own limit is another
   (`LIMITS` in `engine/mappings/names.calx`, from the newest version's `stackSize`). An older game can't be told and
   goes by the stand-in.
+- **A weapon or a piece of armor has its own numbers in the tooltip**, not the stand-in's: a mace would hit as fast as a sword, and
+  netherite armor protect as little as leather. This one is not done where the item is lost, but in the first step
+  (`engine/steps/s777_778/numbers.calx`), for all versions at once, as `attribute_modifiers`. `tools/blocks/numbers.mjs` writes the table, from the
+  newest version's `modifiers.json` in the supplement. A stack that has modifiers of its own keeps those. 1.20.5 and
+  1.20.6 get them for their own mace too, which had other numbers then. From 1.21 on it reads like any
+  weapon, " 6 Attack Damage" in green. Up to 1.20.6 a game does that for its own items alone, so there it says "+6 Attack Damage" in blue. 1.8
+  has a line for the damage only.
 
 On the way up the same step reads the mark, restores the item and removes them all. The server never sees
 them: a creative client's stack is kept as it is sent, and a renamed brown dye would not stack with

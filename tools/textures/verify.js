@@ -33,7 +33,8 @@ export function faults (pack, client, protocol) {
     const bytes = pack.readPath(path)
     if (path.endsWith('.png')) {
       const [width, height] = [bytes.readUInt32BE(16), bytes.readUInt32BE(20)]
-      if (width !== height && !path.includes('/entity/') && !path.includes('/trims/') && !has(`${path}.mcmeta`)) out.push(`${path} is ${width} by ${height}, and doesn't move`)
+      // The pictures of mobs are only for games that have oblong ones of their own among those of blocks and items, such as a sign's.
+      if (width !== height && !path.includes('/entity/') && !path.includes('/item/mob/') && !path.includes('/trims/') && !has(`${path}.mcmeta`)) out.push(`${path} is ${width} by ${height}, and doesn't move`)
       // Before 1.13 Java's own reader opens it: gray without a palette comes out too bright, and what tRNS clears black.
       const gray = bytes[25] === 0 || bytes[25] === 4
       if (protocol < 393 && (gray || (bytes[25] === 2 && bytes.includes('tRNS')))) out.push(`${path} is kept in a way the game misreads`)
@@ -65,7 +66,8 @@ export function faults (pack, client, protocol) {
         if (!name.startsWith('#')) need(path, name, 'textures', '.png')
       }
       if (protocol < SINCE.inner) for (const key of inner(json.textures ?? {})) out.push(`${path}: ${key} names a picture through another`)
-      if (json.elements && json.gui_light === 'front' && protocol < SINCE.front) out.push(`${path} is lit from the front`)
+      // The side that faces the player is lit as it should be.
+      if (json.elements?.some(e => Object.keys(e.faces).some(side => side !== 'south')) && json.gui_light === 'front' && protocol < SINCE.front) out.push(`${path} is lit from the front`)
       for (const e of json.elements ?? []) {
         if (e.shade_direction_override && protocol < SINCE.shade) out.push(`${path}: its light is written the new way`)
         if ([...e.from, ...e.to].some(v => v < -16 || v > 32)) out.push(`${path}: an element is too large`)
@@ -75,8 +77,10 @@ export function faults (pack, client, protocol) {
       }
     } else if (path.includes('/atlases/')) {
       if (!client.files.has(path)) out.push(`${path} is a list this game doesn't have`)
-      for (const { type, resource } of json.sources) {
+      for (const { type, resource, textures, palette_key: key, permutations } of json.sources) {
         if (type === 'single') need(path, resource, 'textures', '.png')
+        // One picture in the colors of others.
+        else if (/^(minecraft:)?paletted_permutations$/.test(type)) for (const picture of [...textures, key, ...Object.values(permutations)]) need(path, picture, 'textures', '.png')
         else out.push(`${path} has a source of the kind ${type}`)
       }
     } else if (path.includes('/items/')) {

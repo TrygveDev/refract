@@ -210,6 +210,22 @@ export function correctPackets (client, protocol) {
 }
 
 /**
+ * Has a whole chunk leave nothing of the one the bot had there. The games up to 1.17.1 empty each section the packet leaves out
+ * (`LevelChunk.replaceWithPacketData`), and the library keeps its blocks.
+ */
+export function emptiesSections (client, bot) {
+  const empty = ({ x, z }) => {
+    const column = bot.world?.getColumn(x, z)
+    if (!column) return
+    // 1.8 has its light in the chunk. From 1.14 on it may have come before, so the column stays.
+    if (bot.registry.version['<=']('1.8.9')) bot.world.unloadColumn(x, z)
+    else column.sections.fill(null)
+  }
+  client.prependListener('map_chunk', chunk => { if (chunk.bitMap !== undefined && chunk.groundUp !== false) empty(chunk) })
+  client.prependListener('map_chunk_bulk', ({ meta }) => meta.forEach(empty))
+}
+
+/**
  * Gives `client` its `keys` (chat-keys.js). 1.19 to 1.19.2 show theirs as they log in, and have no chat session. 1.19.3 and newer sign what
  * they say, also on the next server of a proxy: the game begins a new session there and forgets what it has seen, and the library does neither.
  */
@@ -307,6 +323,7 @@ export async function runBot ({ host = '127.0.0.1', port, version, username = 'R
   if (lib.derived) options.protocolVersion = lib.announce
   const client = bot._client
   correctPackets(client, protocol)
+  emptiesSections(client, bot)
   if (observe) client.prependListener('packet', (data, meta) => observe(meta.name, data))
   const watch = state => watchParser(client.deserializer, { versionData, state }, report.parseErrors)
   watch(client.state)

@@ -44,6 +44,12 @@ pub enum Effect {
     ToClientAlike { name: str, start: usize, end: usize, kind: i32 }
     /// What was learned of such packets no longer holds (`Ctx.forget_alike`).
     ForgetAlike
+    /// The same as `ToClient`, but it stays at the client's end until `FetchAside` (`Ctx.to_client_aside`).
+    ToClientAside { name: str, start: usize, end: usize, of: i64 }
+    /// The client's world lies elsewhere from here on (`Ctx.moves_world`).
+    MovesWorld
+    FetchAside { of: i64?, last_first: bool }
+    DropAside
     /// Send the packet being handled on unchanged.
     Pass
     /// Put one side of the step in another state.
@@ -56,6 +62,8 @@ pub enum Effect {
     Release
     /// From here on the client has the blocks of Refract's pack, or no longer (`Ctx.dressed`).
     Dressed(bool)
+    /// It shows the windows it lacks as Refract's pack has them, or no longer (`Ctx.pictured`).
+    Pictured(bool)
     Sounding(bool)
     /// Close the connection, with a reason.
     Close(String)
@@ -106,6 +114,8 @@ pub struct Call {
     pub diagnose: bool = false
     /// Whether the client has Refract's pack (`Ctx.dressed`).
     pub dressed: bool = false
+    /// The host's clock in server ticks (`Ctx.now`).
+    pub tick: i64 = 0
 }
 
 /// A registry entry a handler showed as another (`Ctx.substituted`).
@@ -183,6 +193,9 @@ pub interface Instance {
     /// translates to its own older side, but a text is written once, for the client that reads
     /// it (`words.component`).
     fn serve(mut self, client: i32)
+
+    /// Tells the step whether the client shows the windows it lacks as pictures of Refract's pack (`types.pictures`).
+    fn picture(mut self, on: bool)
 }
 
 /// Makes a step's `Instance` for a new connection.
@@ -239,6 +252,11 @@ impl Session {
         for i in 0usize..self.instances.len() {
             self.instances[i].serve(client)
         }
+    }
+
+    /// Tells every step whether the client shows windows as pictures. Until this is called it doesn't.
+    pub fn picture(mut self, on: bool) {
+        for i in 0usize..self.instances.len() { self.instances[i].picture(on) }
     }
 
     /// How many nodes the chain has.
@@ -339,6 +357,8 @@ impl Instance for Echo {
     }
 
     fn serve(mut self, client: i32) {}
+
+    fn picture(mut self, on: bool) {}
 }
 
 fn test_call() -> Call {

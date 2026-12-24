@@ -38,6 +38,9 @@
 ///                                    and those that aren't there. Out comes a model for each part, a line each (`bones.calx`)
 ///               8 a mob's sheet:     as 7, and text the field its walk is in, or nothing. Then the last class is the one that has it. Out comes where its
 ///                                    parts are joined and how they move (`bones.calx`)
+///               9 pictures on one:   how wide and high that is, how many pieces of the first go there, and for each: where it is from the left and from the
+///                                    top, how wide and high, and where it goes. Then how many more pictures there are, each as where in the
+///                                    originals and so on, and its pieces
 /// 3 entries:  1 byte zip method, plus 1 if the bytes are in section 6 and not in the source, 3 bytes path, u32 where the bytes are, u32 the next
 ///             entry with the same path plus 1, u32 where in section 10 the files are that it leads to, or 0, and as a zip has it from the
 ///             CRC-32 to the length of the extra field: 16 bytes
@@ -61,13 +64,13 @@ import gen.looks.{RECIPE}
 import std.hash.{sha256}
 import std.zip.{Zip as Reading}
 import std.zlib.{crc32}
-import textures.bones.{bones, sheet_of, walk_of}
+import textures.bones.{Role, bones, sheet_of, walk_of}
 import textures.classes.{Class}
 import textures.cutout.{Cloth, cut_out}
-import textures.picture.{faint, tinted}
+import textures.picture.{Piece, Seen, dots_of, faint, sheet, tinted}
 import textures.shapes.{Given, animation, shape}
 import textures.turned.{turn_models}
-import textures.walks.{Walk, pace}
+import textures.walks.{Pace, dangling, looks, pace}
 import textures.zip.{end, list_in, short, unpack}
 import wire.{MAX_STRING, Reader}
 
@@ -414,6 +417,23 @@ impl Recipe {
         return long(self.starts[BATCHES] + n * 8 + 4)
     }
 
+    /// All entries.
+    pub fn all(self) -> Picked {
+        var out = Picked {}
+        for _ in 0usize..(self.entries + 7) / 8 { out.bits.push(255) }
+        return out
+    }
+
+    /// The batch entry `e` is in.
+    pub fn batch_of(self, e: usize) -> usize {
+        var (low, high) = (0usize, self.batches)
+        while high - low > 1 {
+            let middle = (low + high) / 2
+            if self.first(middle) <= e { low = middle } else { high = middle }
+        }
+        return low
+    }
+
     // The first entry of batch `n`.
     fn first(self, n: usize) -> usize {
         return long(self.starts[BATCHES] + n * 8)
@@ -687,6 +707,14 @@ fn original(r: mut Reader, originals: List<u8>) -> List<u8> ! Error {
     return try unpack(originals[at..at + packed], method, u32.wrap(size))
 }
 
+fn snippets(r: mut Reader) -> List<Piece> ! Error {
+    var out = List<Piece>()
+    for _ in 0usize..(try r.count(MOST)) {
+        out.push(Piece { x: try number(mut r), y: try number(mut r), width: try number(mut r), height: try number(mut r), left: try number(mut r), top: try number(mut r) })
+    }
+    return out
+}
+
 fn changed(kind: u8, r: mut Reader, plain: List<u8>, originals: List<u8>) -> List<u8> ! Error {
     if kind == 2 {
         return try tinted(plain, try r.bytes(3))
@@ -716,12 +744,27 @@ fn changed(kind: u8, r: mut Reader, plain: List<u8>, originals: List<u8>) -> Lis
         }
         return try turn_models(all, f64(grow) / 1000.0, without)
     }
+    if kind == 9 {
+        let side = try number(mut r)
+        var parts: List<(List<u8>, List<Piece>)> = [(plain.copy(), try snippets(mut r))]
+        for _ in 0usize..(try r.count(MOST)) {
+            let more = try original(mut r, originals)
+            parts.push((more, try snippets(mut r)))
+        }
+        return try sheet(side, parts)
+    }
     if kind == 7 or kind == 8 {
         var classes = List<Class>()
         classes.push(try Class.read(plain.copy()))
-        for _ in 0usize..(try r.count(MOST)) { classes.push(try Class.read(try original(mut r, originals))) }
+        var dots: Seen? = none
+        let more = try r.count(MOST)
+        for i in 0usize..more {
+            let bytes = try original(mut r, originals)
+            // Behind the classes of a model there is its picture.
+            if kind == 7 and i == more - 1 { dots = some(try dots_of(bytes)) } else { classes.push(try Class.read(bytes)) }
+        }
         let method = try r.string(MAX_STRING)
-        let (width, height, scale, picture) = (try r.varint(), try r.varint(), try r.varint(), try r.string(MAX_STRING))
+        let (width, height, scale, lower, picture) = (try r.varint(), try r.varint(), try r.varint(), try r.varint(), try r.string(MAX_STRING))
         var given = List<Given>()
         for _ in 0usize..(try r.count(MOST)) {
             let (what, n) = (try r.varint(), try r.varint())
@@ -734,11 +777,16 @@ fn changed(kind: u8, r: mut Reader, plain: List<u8>, originals: List<u8>) -> Lis
         let field = if kind == 8 { try r.string(MAX_STRING) } else { String() }
         // A mob with a walk of its own has the class of that last.
         let moves: Class? = if field == "" { none } else { classes.pop() }
-        let goes: (f32, f32) = if field == "" { (0.0, 0.0) } else { try pace(classes) }
-        let looks = try shape(classes, method, given, (width, height), f32.nearest(f64(scale) / 10000.0))
-        let made = try bones(looks, names[0], names[1], picture)
+        let goes: Pace? = if field == "" { none } else { some(try pace(classes)) }
+        let has_eyes = kind == 8 and try looks(classes)
+        var made_of = try shape(classes, method, given, (width, height), f32.nearest(f64(scale) / 10000.0))
+        // Down is the way y goes in a shape.
+        made_of.parts[0].pose.at[1] += f32.nearest(f64(lower) / 1000.0)
+        var made = try bones(made_of, names[0], names[1], picture, dots)
         if kind == 8 {
-            let own_walk = if let class = moves { try walk_of(looks, names[0], names[1], try animation(class, field), goes) } else { Walk {} }
+            if not has_eyes { for one in mut made { if one.0.role == Role.Looks { one.0.role = Role.Still } } }
+            var own_walk = dangling(names[0])
+            if let class = moves { if let its = goes { own_walk = try walk_of(made_of, names[0], names[1], try animation(class, field), its) } }
             return sheet_of(made, own_walk)
         }
         var out = List<u8>()

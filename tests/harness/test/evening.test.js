@@ -5,9 +5,9 @@ import path from 'node:path'
 import test from 'node:test'
 import { glide, lookVector } from '../lib/evening/glide.js'
 import { fly, open, roam } from '../lib/evening/land.js'
-import { homeOf, numbers } from '../lib/evening/player.js'
-import { averages, orderOf } from '../lib/evening/pair.js'
-import { growing, readMspt, readProfile, readThreads, readTicks, summarize, told } from '../lib/evening/summary.js'
+import { EveningPlayer, homeOf, numbers } from '../lib/evening/player.js'
+import { averages, joinsOf, orderOf } from '../lib/evening/pair.js'
+import { growing, readMspt, readProfile, readThreads, readTicks, summarize, told, wrong } from '../lib/evening/summary.js'
 import { recordIn } from '../lib/evening/weigh.js'
 
 /** A clock that is there as soon as somebody waits for it. */
@@ -58,6 +58,16 @@ test('a flier the server puts back goes on from there', async () => {
   assert.ok(next.z < 1 && next.y > 59, JSON.stringify(next))
 })
 
+test('a flier over land that is not there yet sends nothing, as the game does', async () => {
+  const edge = clientOn((x, y, z) => y < 0, { x: 0.5, y: 200, z: 0.5 })
+  const { block } = edge
+  edge.block = function (p) { return p.z >= 20 ? null : block.call(this, p) }
+  await fly(edge, 0, 8000, clock())
+  assert.ok(edge.sent.length > 10)
+  // A server that lets nobody fly throws out who stays at one height.
+  for (const [i, p] of edge.sent.entries()) if (i) assert.ok(p.z > edge.sent[i - 1].z, `twice at ${JSON.stringify(p)}`)
+})
+
 test('on foot a player steps up one block and never stands in one', async () => {
   const solid = (x, y, z) => y < (z >= 3 ? 1 : 0)
   const walker = clientOn(solid, { x: 0.5, y: 0, z: 0.5 })
@@ -83,6 +93,54 @@ test('every player has a house of their own, and the same evening each time', ()
   assert.equal(new Set(Array.from({ length: 110 }, (_, n) => JSON.stringify(homeOf(n)))).size, 110)
   const [a, b] = [numbers(7), numbers(7)]
   for (let n = 0; n < 20; n++) { const x = a(); assert.equal(x, b()); assert.ok(x >= 0 && x < 1) }
+})
+
+/** A player whose game is at `raw`, by its own heights, and `lift` higher than the server's by the bot's account. */
+function playerAt (raw, lift, ask) {
+  const player = new EveningPlayer({ n: 0, protocol: 754, port: 0, ask, log () {} })
+  player.client = { raw, lift, placed: 0, putAt: null, alive () {}, position () { return { x: 0.5, y: this.raw - this.lift, z: 0.5 } } }
+  return player
+}
+
+test('a teleport that waits for its chunks is waited for, and says itself how high the game has the world', async () => {
+  // From y 141 to y 300, where the game has everything 64 blocks lower. The server knows of it at once, and the game later.
+  const player = playerAt(141, 0, async command => {
+    setTimeout(() => Object.assign(player.client, { raw: 236, putAt: 236, placed: 1 }), 150)
+    return [`${command.startsWith('data') ? 'Eve0 has the following entity data: 300.0d' : 'Teleported Eve0'}`]
+  })
+  await player.put(0.5, 300, 0.5)
+  assert.deepEqual([player.client.lift, player.client.position().y], [-64, 300])
+  assert.ok(player.report.putMs[0] >= 100, `${player.report.putMs}`)
+})
+
+test('a player who falls while the server is asked is in no other window for it', async () => {
+  const falls = playerAt(140, -64, async () => { falls.client.raw -= 30; return ['Eve0 has the following entity data: 190.5d'] })
+  assert.equal(await falls.level(), 0)
+  // And one whose game is 64 blocks off is found out.
+  const off = playerAt(76, 0, async () => ['Eve0 has the following entity data: 12.0d'])
+  assert.deepEqual([await off.level(), off.client.lift], [64, 64])
+})
+
+test('who comes down from the sky glides until they are home, however long the console takes', async () => {
+  const client = Object.assign(clientOn((x, y, z) => y < 141, { x: 0.5, y: 141, z: 0.5 }), { lift: 0, placed: 0, putAt: null, folded: 0, inAir (on) { if (!on) this.folded = this.sent.length } })
+  let asked = 0
+  const player = new EveningPlayer({
+    n: 0, protocol: 754, port: 0, log () {},
+    ask: async command => {
+      const to = /run tp \S+ (\S+) (\S+) (\S+)/.exec(command)
+      if (to) {
+        Object.assign(client, { at: { x: +to[1], y: +to[2], z: +to[3] }, putAt: +to[2], placed: client.placed + 1 })
+        return ['Teleported Eve0']
+      }
+      asked = client.sent.length
+      await new Promise(resolve => setTimeout(resolve, 400))
+      return [`Eve0 has the following entity data: ${client.at.y}d`]
+    }
+  })
+  Object.assign(player, { client, glides: 200 })
+  await player.sky()
+  assert.ok(asked > 0 && client.folded >= asked + 4, `folded the elytra after ${client.folded} of its moves, asked after ${asked}`)
+  assert.equal(client.at.y >= 141, true)
 })
 
 test('what `/profile plugins` and `/mspt` say is read', () => {
@@ -123,6 +181,11 @@ test('two builds play in turn, so that a machine that slows down does so for bot
   assert.deepEqual(both, { before: { refract: 21, each: [20, 22], perCall: 19, rest: 60 }, after: { refract: 11, each: [10, 12], perCall: 10, rest: 60 } })
 })
 
+test('of those who join at once, the first, half of them and the last say how it went', () => {
+  const people = [900, 300, 2100, 700].map(ms => ({ joinMs: [ms, 50] }))
+  assert.deepEqual(joinsOf([...people, { joinMs: [] }]), { first: 300, half: 700, last: 2100 })
+})
+
 test('what a server sent is never recorded where GitHub uploads from', () => {
   const dir = path.join(os.tmpdir(), 'an-evening')
   assert.equal(recordIn(dir, true, {}), dir)
@@ -131,4 +194,10 @@ test('what a server sent is never recorded where GitHub uploads from', () => {
     assert.ok(path.relative(dir, folder).startsWith('..'), folder)
     fs.rmdirSync(folder)
   }
+})
+
+test('what went wrong for the players is told, first of all that they died', () => {
+  const lines = wrong({ deaths: 2, failed: { sky: ['754: died', '754: died', '47: never got home'] }, lost: ['404: kicked'] })
+  assert.deepEqual(lines, ['  players died 2x', '  sky failed 2x: 754: died', '  sky failed 1x: 47: never got home', '  lost 1x: 404: kicked'])
+  assert.deepEqual(wrong({ deaths: 0, failed: {}, lost: [] }), [])
 })

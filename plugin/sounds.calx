@@ -10,8 +10,10 @@ import calcite.kit.{TaskOn, cancel_task, input, packs, recall as recall_number, 
 import joined
 import kept.{keep_as, kept_as}
 import refract.settings.{Settings}
+import refract.steps.s777_778.packs.{setting_for}
 import refract.textures.gathering
 import refract.textures.gathering.{STEP, is_recording, name_for}
+import refract.textures.joined.{Own}
 import refract.textures.joining.{Answer, Ask, Host, is_outside}
 import refract.textures.looks.{pack_for}
 import refract.textures.recipe.{recipe}
@@ -19,11 +21,14 @@ import refract.textures.sounds.{Served, newer_for}
 import refract.wire.{Reader, Writer}
 import std.bytes.{hex}
 import std.hash.{sha1}
+import theirs as owners
 import turns
 
 /// The message of a connection whose client could use the newer sounds and has none: `textures`, `theirs`, `blocks` and `unsigned` have
 /// the numbers before it.
 pub const WANTED: u64 = 7
+
+const V1_8: i32 = 47
 
 /// The callback number of `watch`, and how many ticks lie between two looks.
 pub const WATCH: u32 = 0x5C000000
@@ -94,10 +99,25 @@ impl Host for Server {
         }
         if let err(_) = remember_number(self.g.token, String(LOOKS), now) { return }
     }
+
+    // Only `textures.joining` says that.
+    fn joined(mut self, url: String, protocol: i32, theirs: Own) {
+        want_with(self.g, url, protocol, theirs)
+    }
+}
+
+fn want_with(g: GlobalCtx, url: String, protocol: i32, theirs: Own) {
+    var s = Server { g: g }
+    gathering.want_with(mut s, protocol, url, theirs)
 }
 
 fn wanted_by(settings: Settings) -> bool {
     return settings.flag("newer_textures") and settings.flag("newer_sounds")
+}
+
+// Whether anybody on `protocol` can get a pack: on 1.8 they are only told of it, if the owner has it that way.
+fn offered(settings: Settings, protocol: i32) -> bool {
+    return settings.flag(setting_for(protocol)) or (protocol == V1_8 and settings.flag("newer_textures_1_8_message"))
 }
 
 /// As the server starts: puts up the packs that were made before.
@@ -136,12 +156,19 @@ pub fn watch(g: GlobalCtx) ! AbiError {
     gathering.look(mut s, try g.server_tick())
 }
 
+/// The packs `made` out of the server's own and Refract's textures are served now: the same with the newer sounds in them come next.
+pub fn behind(g: GlobalCtx, made: List<joined.Made>) ! AbiError {
+    if made.is_empty() or not wanted_by(joined.settings_of(g)) or not (try able(g)) { return }
+    for one in made { want_with(g, one.url, one.protocol, one.theirs) }
+}
+
 /// Puts in `settings` where the client of `connection`, on `protocol`, gets its newer sounds. If there is no such pack yet, the global part hears
-/// that somebody could use it.
+/// that somebody could use it. `settings` has the packs with the server's own in them by then: a client that gets one of those needs no other.
 pub fn find(net: NetCtx, connection: Connection, protocol: i32, settings: mut Settings) {
-    if not wanted_by(settings) or newer_for(protocol) == none { return }
+    if not wanted_by(settings) or not offered(settings, protocol) or newer_for(protocol) == none { return }
     let pack = pack_for(protocol) else return
     let name = name_for(pack.protocols[0])
+    if settings.joined.any(|j| j.sounds) { return }
     if let ok(url) = net.resource_pack_url(connection, name) {
         let ok(all) = packs(RegionCtx { token: net.token }) else return
         for p in all {
@@ -151,6 +178,8 @@ pub fn find(net: NetCtx, connection: Connection, protocol: i32, settings: mut Se
     }
     var w = Writer.new()
     w.varint(protocol)
+    // From 1.20.3 on that is only a copy of another one, and the sounds are a pack of their own.
+    w.bool(gathering.holds_one(protocol) and not settings.joined.is_empty())
     // Without it nothing is made, and the player hears what they did before.
     if let err(_) = net.message_send(MESSAGE_TARGET_GLOBAL, 0, u32.wrap(WANTED), w.into_bytes(), 0) { return }
 }
@@ -160,6 +189,16 @@ pub fn asked(g: GlobalCtx) ! AbiError {
     if not try able(g) { return }
     var r = Reader.new(try g.invocation_input())
     let ok(protocol) = r.varint() else return
+    let ok(joined_too) = r.bool() else return
     var s = Server { g: g }
-    gathering.want(mut s, protocol, try g.server_tick())
+    let now = try g.server_tick()
+    // A game that holds one pack gets the server's own, so one with only Refract's things in it would be made for nobody.
+    if joined_too or (gathering.holds_one(protocol) and owners.is_there(g)) { gathering.want_again(mut s, protocol, now) } else { gathering.want(mut s, protocol, now) }
+}
+
+@test
+fn no_recordings_are_fetched_for_a_game_nobody_gets_a_pack_on() {
+    let quiet = Settings.read(String("newer_textures_1_8_message = false"))
+    assert(offered(Settings.defaults(), 47) and not offered(quiet, 47) and offered(quiet, 107))
+    assert(offered(Settings.read(String("newer_textures_1_8_message = false\nnewer_textures_1_8 = true")), 47))
 }

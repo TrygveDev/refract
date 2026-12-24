@@ -29,9 +29,9 @@ const moved = (client, at) => {
 
 /**
  * Flies from where the player is, in the air, toward `yaw`, until something is in the way, the land isn't there yet for
- * two seconds, or `ms` are over. Returns how far it went.
+ * two seconds, or `ms` are over and nobody says `longer`. The first `dive` ticks go down. Returns how far it went.
  */
-export async function fly (client, yaw, ms, clock = CLOCK) {
+export async function fly (client, yaw, ms, clock = CLOCK, dive = 25, longer = () => false) {
   const from = client.position()
   let at = from
   let motion = { x: 0, y: -0.1, z: 0 }
@@ -40,18 +40,18 @@ export async function fly (client, yaw, ms, clock = CLOCK) {
   client.inAir(true)
   try {
     const start = clock.now()
-    for (let n = 1; clock.now() - start < ms && waited < 40; n++) {
+    for (let n = 1; (clock.now() - start < ms || longer()) && waited < 40; n++) {
       client.alive()
       const put = moved(client, at)
       if (put) { at = put; motion = { x: 0, y: -0.1, z: 0 } }
       // Down for speed at first, then level.
-      const pitch = n < 25 ? 35 : 4
+      const pitch = n < dive ? 35 : 4
       const next = glide(motion, yaw, pitch)
       const to = { x: at.x + next.x, y: at.y + next.y, z: at.z + next.z }
       const clear = fits(client, to, 0.6)
       if (clear === false && client.block({ x: Math.floor(to.x), y: Math.floor(to.y), z: Math.floor(to.z) })) break
-      if (clear) { motion = next; at = to; waited = 0 } else waited++
-      client.soar({ ...at, yaw, pitch })
+      // Without a chunk where it is, the game neither moves nor says anything (`LocalPlayer.tick`, 1.14.4 and 1.16.5 jars).
+      if (clear) { motion = next; at = to; waited = 0; client.soar({ ...at, yaw, pitch }) } else waited++
       await clock.sleep(Math.max(0, start + n * TICK - clock.now()))
     }
   } finally { client.inAir(false) }

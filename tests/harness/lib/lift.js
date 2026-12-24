@@ -8,3 +8,12 @@
 export function consoleLiftFor (backendKind, clientProtocol) {
   return backendKind === 'calcite' && clientProtocol <= 754 ? 64 : 0
 }
+
+/**
+ * How many blocks higher the client's Y are after this `position`, when it is the one with which `s754_755` moves the window onto the
+ * world: relative in all, and only up or down by whole sections. A teleport of the server's can move it too, and doesn't show it.
+ */
+export function windowMoves (clientProtocol, { x, y, z, yaw, pitch, flags }) {
+  const whole = clientProtocol <= 754 && flags === 0x1F && !x && !z && !yaw && !pitch && y % 16 === 0
+  return whole ? y : 0
+}

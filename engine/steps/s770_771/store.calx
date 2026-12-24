@@ -37,8 +37,7 @@ pub struct Ghast {
 }
 
 pub struct Store {
-    /// Item stacks, particles, block states and the rest from 1.21.6 to 1.21.5, with the jukebox
-    /// song map once the server has sent that registry.
+    /// Item stacks, particles, block states and the rest from 1.21.6 to 1.21.5.
     pub down: Items
     /// Item stacks from 1.21.5 to 1.21.6, for the creative and container packets.
     pub up: Items
@@ -51,6 +50,9 @@ pub struct Store {
     /// The question that is open, and how many there have been.
     pub form: Form?
     pub asked: i32
+    /// Which of the hotbar's nine the player holds, and the window that is open, 0 for their own.
+    pub held: i32
+    pub window: i32
 }
 
 fn names(list: str) -> List<String> {
@@ -72,7 +74,7 @@ pub fn new_store() -> Store {
     down_ids.maps.value.attributes = some(by_name(names(ATTRIBUTES_771), names(ATTRIBUTES_770)))
     var up_ids = Ids.between(770, 771)!
     up_ids.maps.value.attributes = some(by_name(names(ATTRIBUTES_770), names(ATTRIBUTES_771)))
-    return Store { down: Items.new(down_ids)!, up: Items.new(up_ids)!, entities: Map<i32, i32>(), ghasts: Map<i32, Ghast>(), known: Known { dialogs: [], links: [] }, form: none, asked: 0 }
+    return Store { down: Items.new(down_ids)!, up: Items.new(up_ids)!, entities: Map<i32, i32>(), ghasts: Map<i32, Ghast>(), known: Known { dialogs: [], links: [] }, form: none, asked: 0, held: 0, window: 0 }
 }
 
 impl Store {

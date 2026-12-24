@@ -29,6 +29,7 @@ import types.sound.{sound_held}
 import types.substitute.{note}
 import types.text.{NEW_FORM_FROM, copy_down, copy_newest, copy_optional_down}
 import types.text_packets.{chat_type}
+import types.window.{LOOK}
 import wire.{MAX_STRING, Position, Reader, Writer}
 import words.component.{Words}
 
@@ -806,7 +807,24 @@ fn stack_in(ctx: mut Ctx<Store>, window: i32, slot: i32) ! Error {
         return
     }
     let start = ctx.r.mark()
-    try ctx.store.down.slot(mut ctx.r, mut ctx.w, true, ctx.store.hand.uses(window, slot), ctx.store.hand.chooses(window, slot))
+    if ctx.store.hand.chooses(window, slot) {
+        var usual = Writer.new()
+        try ctx.store.down.slot(mut ctx.r, mut usual, true, false, true)
+        ctx.r.seek(start)
+        var itself = Writer.new()
+        try ctx.store.down.slot(mut ctx.r, mut itself)
+        let (first, then) = (usual.into_bytes(), itself.into_bytes())
+        ctx.w.raw(first)
+        if then == first { return }
+        var w = Writer.new()
+        w.varint(window)
+        w.varint(LOOK)
+        w.i16(i16.wrap(slot))
+        w.raw(then)
+        ctx.to_client("set_slot", w)
+        return
+    }
+    try ctx.store.down.slot(mut ctx.r, mut ctx.w, true, ctx.store.hand.uses(window, slot))
     if ctx.store.hand.follows(window, slot) {
         var stack = Writer.new()
         ctx.r.copy_since(start, mut stack)

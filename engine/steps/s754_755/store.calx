@@ -2,6 +2,7 @@
 /// mapping data doesn't have.
 module steps.s754_755.store
 
+import steps.s754_755.window.{Window}
 import types.ids.{Ids}
 
 /// 1.17 entity types (registry report) whose metadata doesn't follow the base class's shift
@@ -41,8 +42,11 @@ pub struct Store {
     pub bottom: i32
     pub sections: i32
     /// The client's section the dimension's lowest one is: 0, or with the setting `true_heights`
-    /// `bottom`, so a section keeps its height (`world.dimension`).
+    /// `bottom`, so a section keeps its height (`world.dimension`). It changes while the player plays if the window moves (`window`).
     pub first: i32
+    pub window: Window
+    /// The world's name, which tells a 1.16 client whether to keep its chunks.
+    pub world: String
     /// The IDs of the `ping`s sent on as `transaction`s, oldest first, until the client answers.
     pub pings: List<i32>
     /// The player's own ID, what they ride, and everybody who rides that (`clientbound.PlayerPosition`).
@@ -52,7 +56,7 @@ pub struct Store {
 }
 
 /// The most `ping`s the step waits on an answer for; an older one is forgotten.
-pub const MAX_PINGS: usize = 64
+pub const MAX_PINGS: usize = 256
 
 /// The index 1.16.5 gives the metadata entry at `index` of an entity whose 1.17 type is `kind`,
 /// or none where 1.16.5 has no such entry (the entity classes' `defineSynchedData` of both
@@ -95,7 +99,7 @@ pub fn watched(kind: i32) -> bool {
 pub fn new_store() -> Store {
     // The mapping data is generated and checked by its own tests, so a missing table is a
     // build fault.
-    return Store { down: Ids.between(755, 754)!, up: Ids.between(754, 755)!, kinds: Map<i32, i32>(), decorations: Map<i32, List<u8>>(), bottom: 0, sections: 16, first: 0, pings: List<i32>(), player: 0, mount: none, riders: List<i32>() }
+    return Store { down: Ids.between(755, 754)!, up: Ids.between(754, 755)!, kinds: Map<i32, i32>(), decorations: Map<i32, List<u8>>(), bottom: 0, sections: 16, first: 0, window: Window {}, world: String(), pings: List<i32>(), player: 0, mount: none, riders: List<i32>() }
 }
 
 @test
