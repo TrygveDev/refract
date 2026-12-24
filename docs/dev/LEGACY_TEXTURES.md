@@ -219,7 +219,8 @@ stand-in's place as long as the coat is there, and the stand-in again when the c
 `tools/textures/under.js` finds that state for each look. It is one of these:
 
 - **One the pack draws nothing for.** One line, or state, of each kind is kept from the looks for that (`EMPTY`): a sapling about to grow, a plate with a signal, a low slab, a high slab, farmland and a chorus flower. The
-  real block goes as its twin. As a carrier such a sapling shows one block, and under coats it does so for more than sixty.
+  real block goes as its twin. As a carrier such a sapling shows one block, and under coats it does so for more than sixty. Up to 1.12.2 their model has a box without size:
+  a game that finds no box in a model shows a cube of pink and black for it (`ModelBakery`, *seen* in 1.9.4 and 1.12.2, run 51580637133).
 - **One of the client's own that the coat hides**, if no empty one fits: a block may have it as well as any stand-in.
 - **Water**, where that is the stand-in already: seagrass and kelp stand in it, as in their own game.
 - **An empty pot**, up to 1.12.2, under a potted plant. What is in a pot isn't in its state there: the game shows an empty one until it is told of a plant, and of one it doesn't have it is told nothing.

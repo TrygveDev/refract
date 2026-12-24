@@ -216,10 +216,12 @@ function inPieces (files, name, kind, plain, locked, more = []) {
   return files.pieces(name, t => holed(files.newest, t), { plain, lock: locked && locks(locked), more, ...as })
 }
 
-// A model without anything, and `bits` for the picture of what flies about when it breaks.
+// A model without anything, and `bits` for the picture of what flies about when it breaks. Up to 1.12.2 a game that finds no box in a model shows a cube of pink and
+// black for it (`ModelBakery`, 1.9.4 and 1.12.2 jars), so there it has one without size.
 function nothing (files, bits) {
   const name = bits ? `block/nothing_${bare(bits).replace(/^block\//, '')}` : 'block/nothing'
   if (bits) files.texture(bits)
-  files.put(`assets/refract/models/${name}.json`, text({ ...bits && { textures: { particle: bits } }, elements: [] }))
+  const elements = files.protocol < FLAT ? [{ from: [8, 8, 8], to: [8, 8, 8], faces: { down: { texture: '#particle' } } }] : []
+  files.put(`assets/refract/models/${name}.json`, text({ ...bits && { textures: { particle: bits } }, elements }))
   return `refract:${name}`
 }
