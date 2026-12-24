@@ -14,7 +14,7 @@ A client opens those as themselves, but for these:
 
 | Window | Clients | Opens as |
 |---|---|---|
-| Jukebox | before 26.4 | A chest of three rows |
+| Jukebox | before 26.4 | A chest of three rows, as it looks in 26.4 too. The disc that comes next doesn't say so |
 | Smithing table | before 1.19.4 | A hopper: template, item, material, a gray pane, result |
 | Stonecutter, loom | before 1.14 | A chest of six rows: what goes in at the left of the first row, the result at its right end, and the choices from the second row down. A click on a choice picks it |
 | Lectern | before 1.14 | The book, to read. One page more at its end says which page others see, turns the lectern to any other, and takes the book out |
@@ -23,7 +23,7 @@ A client opens those as themselves, but for these:
 | Crafter | before 1.20.3 | A crafting table that shows what the crafter would make, which nobody can take out. A click on an empty slot switches it off and on, with a gray pane in one that is off. Up to 1.13.2 the title says Crafting, as the game writes that itself |
 | Shulker box | before 1.11 | A chest |
 | Llama | before 1.11 | A donkey's window, with gray panes where the llama has no slot |
-| Nautilus | before 1.21.11 | A hopper: saddle, armor, three gray panes. The player opens it with the sneak key held, because their client shows a squid |
+| Nautilus | before 1.21.11 | A hopper: saddle, armor, three gray panes. The player opens it with the sneak key held, because their client shows a squid. From the saddle the inventory key opens it up to 1.11.2 |
 
 Barrels and copper chests are chests to every client, and a dropper is a dispenser. The [table of all versions](COMPATIBILITY.md) counts from
 the two lists above, so a new kind of window goes in both ([how](dev/TESTING.md#the-numbers-on-that-page)).
