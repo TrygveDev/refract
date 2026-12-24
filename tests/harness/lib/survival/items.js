@@ -212,13 +212,18 @@ export function packed (protocol, server) {
 /** Takes the lines about what is in a stack off its lore, up to five and one that counts the others, and says what is wrong with them. */
 function unpacked (counts, lore) {
   const told = []
-  while (told.length < 5 && /^\d+ x \S/.test(lore[0] ?? '')) told.push(Number.parseInt(lore.shift(), 10))
+  const keys = []
+  while (told.length < 5 && /^\d+ x \S/.test(lore[0] ?? '')) {
+    // Up to 1.13.2 a game shows lore as it stands, and a key to translate is no name there.
+    if (/^\d+ x (?:tile|item|block|entity|potion)\.\S+$/.test(lore[0])) keys.push(lore[0])
+    told.push(Number.parseInt(lore.shift(), 10))
+  }
   // Read as a translation, the last line keeps its number to itself.
   const more = /^(?:and (\d+) more|<container\.shulkerBox\.more>)/.exec(lore[0] ?? '')
   if (more) lore.shift()
   const others = more ? Number(more[1] ?? counts.length - told.length) : 0
   const right = told.length >= Math.min(4, counts.length) && told.every((n, i) => n === counts[i]) && told.length + others === counts.length
-  return { lines: told.length + (more ? 1 : 0), problems: right ? [] : [`${counts.length} stacks are in it, ${counts.slice(0, 5)} of the first, and its lines say ${told}${others ? ` and ${others} more` : ''}`] }
+  return { lines: told.length + (more ? 1 : 0), problems: [...keys.map(line => `a line about what is in it has no name, only a key: ${line}`), ...right ? [] : [`${counts.length} stacks are in it, ${counts.slice(0, 5)} of the first, and its lines say ${told}${others ? ` and ${others} more` : ''}`]] }
 }
 
 export const describe = s => s ? `${s.count} ${s.name}${s.variant ? `:${s.variant}` : ''}${s.customName ?? s.itemName ? ` "${s.customName ?? s.itemName}"` : ''}` : 'nothing'

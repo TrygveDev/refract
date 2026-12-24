@@ -17,7 +17,7 @@ import words.lookup.{Known, find}
 /// The first game that looks into a shulker box, and the first that looks into a bundle.
 const LOOKS_IN_BOXES: i32 = 315
 const LOOKS_IN_BUNDLES: i32 = 755
-/// 1.14, the first whose lore can have a translation in it. An older one gets what the text says in letters.
+/// 1.14, the first whose lore can have a translation in it. An older one has letters there and looks no key up, so it gets the name in English.
 const LORE_IS_TEXT: i32 = 477
 
 const LISTED: usize = 5
@@ -48,6 +48,7 @@ impl Within {
             return
         }
         var words = Words.new(client)
+        words.letters = client < LORE_IS_TEXT
         let name = given ?? stored_json(words.adapt(usual_name(item, tag)))
         self.lines.push("\{\"text\":\"\",\"color\":\"white\",\"italic\":false,\"extra\":[\{\"text\":\"{count} x \"\},{name}]\}")
     }

@@ -407,12 +407,24 @@ fn what_is_in_a_box_stands_on_it_where_no_game_looks_into_one() {
     // 1.20.6's stone (1) and granite (2).
     let few: List<(i32, i32, str)> = [(1, 64, ""), (2, 3, "Mine")]
     let line = |what: str| "\{\"text\":\"\",\"color\":\"white\",\"italic\":false,\"extra\":[{what}]\}"
-    let stone = line("\{\"text\":\"64 x \"\},\{\"translate\":\"tile.stone.stone.name\"\}")
+    let stone = line("\{\"text\":\"64 x \"\},\{\"text\":\"Stone\"\}")
     let own_name = line("\{\"text\":\"3 x \"\},\"Mine\"")
     assert(listed(210, false, few) == [stone, own_name], "{listed(210, false, few)}")
     assert(listed(315, false, few).is_empty() and listed(765, false, few).is_empty())
     // Not where the server says nothing of it.
     assert(listed(210, false, few, hidden: true).is_empty())
+}
+
+@test
+fn a_line_about_a_box_has_no_key_where_the_game_looks_none_up() {
+    // Up to 1.13.2 a line of lore is letters.
+    for client in [47, 107, 210] { assert(listed(client, false, [(1, 9, "")])[0].contains("\"text\":\"Stone\""), "{client}") }
+    for client in [47, 210, 340, 393, 404] {
+        let lines = listed(client, true, [(1, 9, "")])
+        let one = lines[0].copy()
+        assert(one.contains("\"text\":\"Stone\"") and not one.contains("translate"), "{client}: {one}")
+    }
+    for client in [477, 754] { assert(listed(client, true, [(1, 9, "")])[0].contains("block.minecraft.stone"), "{client}") }
 }
 
 @test
