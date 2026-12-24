@@ -16,6 +16,8 @@ What isn't clear from the titles of the pull requests. Take a line away once it 
 - More blocks are said to act as on 26.4.1 than before, by 0.1 to 0.8 points, and by 2 to 3.3 on 1.9 to 1.12.2 (1.12.2: 952, now 995). That is only **counted more exactly**, and nothing new in play:
   less than a pixel is no other shape, and a click on what a game shows nothing for is no click (#627). What is new in play is 0.6 to 0.7 points from 1.9 to 1.16.5, the blocks that no longer break
   at one click.
+- 1.8 has two rows in the tables and in the picture: as it is for everybody who joins, and with the pack turned on. That is only **counted another way**, and nothing new in play: sounds
+  on 1.8 stood at 95 %, which is with the pack, beside blocks, items and mobs without it. Without the pack they are at 22 %.
 
 ## Picture
 

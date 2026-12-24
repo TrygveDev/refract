@@ -635,13 +635,14 @@ function digger (times, after) {
 }
 
 test('a held button breaks at one click, digs, or gets nowhere, by the speed the player has', async () => {
+  // So many ticks, however long a busy machine takes for them.
+  const ticks = n => ({ enough: () => n-- === 0, patience: Infinity })
   // One that goes at one click, is back, and has no speed left for it from then on.
   const slow = digger([0, Infinity], 2)
-  assert.equal((await hold(slow, {}, { patience: 400 })).broken, 1)
+  assert.equal((await hold(slow, {}, ticks(8))).broken, 1)
   assert.deepEqual(slow.did, ['hit', 'gone', 'hit', 'give up'])
   // One that takes three ticks, and then again after the rest.
   const own = digger([150], 1)
-  let ticks = 0
-  assert.equal((await hold(own, {}, { patience: 2000, enough: () => ticks++ === 18 })).broken, 2)
+  assert.equal((await hold(own, {}, ticks(18))).broken, 2)
   assert.deepEqual(own.did, ['hit', 'finish', 'gone', 'hit', 'finish', 'gone'])
 })
