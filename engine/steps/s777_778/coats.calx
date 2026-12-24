@@ -229,8 +229,8 @@ fn tell_of_stands(ctx: mut Ctx<Store>, said: List<Said>) ! Error {
                 ctx.to_client_alike(MOVED, "rel_entity_move", w, [alike.number(0usize), alike.shorts(ID + 1), alike.NONE])
             },
             Said.Shows(id, at, item, model, way) => {
-                let (place, by) = (beside(at, model.side), aside(way))
-                arrives(mut ctx, mut w, id, ARMOR_STAND, (place.0 + by.0, place.1 + by.1 + feet(ctx.words.client, model.side), place.2 + by.2), SOUTH)
+                let (place, by, up) = (beside(at, model.side), aside(way), feet(ctx.words.client, model.side))
+                arrives(mut ctx, mut w, id, ARMOR_STAND, (place.0 + by.0, place.1 + by.1 + up, place.2 + by.2), SOUTH)
                 w.clear()
                 w.varint(id)
                 for (index, flags) in [(FLAGS, INVISIBLE), (STAND_FLAGS, SMALL_MARKER)] {

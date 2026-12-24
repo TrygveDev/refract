@@ -2167,7 +2167,7 @@ fn a_spectator_has_the_same_stands_unless_the_servers_pack_shows_them() ! Error 
             var heights = Set<i64>()
             for (name, body) in try laid_with(mut rig, state) {
                 if not name.starts_with("spawn_entity") { continue }
-                var r = Reader.new(body)
+                var r = Reader.new(body.copy())
                 _ = try r.varint()
                 _ = try r.uuid()
                 _ = if client < 477 { i32(try r.u8()) } else { try r.varint() }
