@@ -85,11 +85,10 @@ test('a flier says nothing before the server knows that they are where it has pu
 
 test('a flier who is to stay up waits for the land, however long it takes', async () => {
   const sky = clientOn((x, y, z) => y < 0, { x: 0.5, y: 200, z: 0.5 })
+  const time = clock()
   const { block } = sky
-  let asked = 0
-  sky.block = function (p) { return p.z > 20 && ++asked < 100 ? null : block.call(this, p) }
-  let up = 300
-  await fly(sky, 0, 500, clock(), 25, () => --up > 0)
+  sky.block = function (p) { return p.z > 20 && time.now() < 6000 ? null : block.call(this, p) }
+  await fly(sky, 0, 500, time, 25, () => time.now() < 10000)
   assert.ok(sky.at.z > 40, `${sky.at.z}`)
 })
 
