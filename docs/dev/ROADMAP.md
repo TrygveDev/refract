@@ -178,8 +178,8 @@ out. All *read in the client's files* unless it says otherwise.
 - **A mannequin before 1.21.9** is a player with its skin, gear, pose and name. The line below its name is left out: a text display could show it
   from 1.19.4 on. So is a name that only shows when the player aims at the figure, and a skin the server knows by its owner's name alone, which a newer game
   looks up at Mojang. Start: `engine/steps/s772_773/figures.calx`.
-- **A cushion before 1.19.4** is a falling carpet: a quarter as high as it should be, and a click finds it a whole block high. Laid on a carpet, it
-  takes that one out of the client's view until its block is told again.
+- **A cushion before 1.19.4** is falling carpets, one on the other, and a click finds it a whole block high. 1.8 has one of them, a quarter as high as it should be. Laid on a
+  carpet, it takes that one out of the client's view until its block is told again. Under a whole block it is dark, since these games light a falling block from the block its top is in.
 - **A thrown potion can lose its colour** on 1.9 to 1.9.4. Vanilla has the same fault.
 - **Wind charges burn** on 1.8, where they are small fireballs, and a player can't hit one away. Nothing white flies there without falling.
 
