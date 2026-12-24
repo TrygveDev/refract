@@ -131,10 +131,9 @@ pub enum Hand {
     Left
 }
 
-/// How high above its feet the shoulders of a stand are, how far beside the middle, and how far down its arm the item is.
+/// How high above its feet the shoulders of a stand are, and how far beside the middle.
 pub const SHOULDER: f64 = 1.376
 pub const BESIDE: f64 = 0.3125
-pub const REACH: f64 = 0.625
 
 /// One stand.
 pub struct Stand {

@@ -94,6 +94,7 @@ fn looks_of(protocol: i32) -> List<Mob> {
     for (name, shape, number) in [("piglin", 1usize, 80), ("pillager", 1usize, 84), ("allay", 0usize, 88)] {
         looks.push(Mob { kind: kind_of(name), look: 0, shadow: 0.5, high: 1.95, layers: [Layer { shape: shape, shines: false, number: MOB_BASE + number }] })
     }
+    looks.push(Mob { kind: kind_of("piglin"), look: 0, baby: true, shadow: 0.25, high: 0.98, layers: [Layer { shape: 1, shines: false, number: MOB_BASE + 80 }] })
     // One of twelve displays, and a cube with another in it or with what it has inside.
     var twelve = List<Layer>()
     for n in [40, 44, 48, 52] { twelve.push(Layer { shape: 0, shines: false, number: MOB_BASE + n }) }

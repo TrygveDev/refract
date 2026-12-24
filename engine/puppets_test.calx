@@ -2,7 +2,7 @@
 module puppets_test
 
 import likeness_test.{ARMOR, Client, GOLEM, OLDER, SADDLE, id_of, joined, one_entry_of, ridden_by, walking, wearing}
-import puppets.{BESIDE, REACH, SHOULDER}
+import puppets.{BESIDE, SHOULDER}
 import std.java.math.{cos, sin}
 import textures.bones.{SMALL_JOINT}
 import textures.walks.{Walk}
@@ -401,6 +401,13 @@ fn shoulder(s: Thing, left: bool) -> [f64; 3] {
     return [s.at[0] + beside * cos(yaw), s.at[1] + SHOULDER * size, s.at[2] + beside * sin(yaw)]
 }
 
+// Where stand `s`, which faces to the south, has what is in its right hand, with that arm turned up and nothing else.
+fn in_hand(s: Thing) -> [f64; 3] {
+    let (from, up, size) = (shoulder(s, false), -s.arms[0][0] * PI / 180.0, if s.small { 0.5 } else { 1.0 })
+    let (low, ahead) = (0.625 * size, 0.125 * size)
+    return [from[0] - 0.0625 * size, from[1] - low * cos(up) + ahead * sin(up), from[2] + low * sin(up) + ahead * cos(up)]
+}
+
 fn is_at(a: [f64; 3], b: [f64; 3], by: f64) -> bool { return (a[0] - b[0]).abs() < by and (a[1] - b[1]).abs() < by and (a[2] - b[2]).abs() < by }
 
 @test
@@ -425,6 +432,21 @@ fn stands_hold_what_a_piglin_has_in_its_hands() ! Error {
         try g.takes(c.gets("entity_metadata", one_entry_of(GOLEM, 0, 0, 0x20)))
         assert(g.stands().is_empty() and g.things[GOLEM].holds == [SWORD, 0], "{client}")
     }
+}
+
+// A game holds it nearer to a baby's shoulder, and no smaller.
+@test
+fn a_baby_holds_a_whole_sword() ! Error {
+    var (c, g) = (joined(340, 8usize), Game.new())
+    try g.takes(c.spawns_a("piglin", GOLEM, 0.0))
+    try g.takes(c.gets("entity_metadata", one_entry_of(GOLEM, 17, 8, 1)))
+    try g.takes(c.gets("entity_equipment", in_hands(SWORD, 0)))
+    for _ in 0..4 {
+        g.ticks()
+        try g.takes(c.waits(1))
+    }
+    let its = g.stands()
+    assert(its.len() == 4 and not its[3].small and its[3].holds == [SWORD, 0] and is_at(in_hand(its[3]), [0.0, 65.4 - 0.28125, 0.0625], 0.001), "{in_hand(its[3])}")
 }
 
 @test
@@ -454,10 +476,10 @@ fn an_allay_holds_what_it_has_out_before_it() ! Error {
         let (_, g) = try an_armed(client, "allay", GOLD, 0)
         let its = g.stands()
         assert(its.len() == 4 and its[3].small and its[3].holds == [GOLD, 0] and (its[3].arms[0][0] + 60.0).abs() < 0.5, "{client} {its[3].arms[0]}")
-        // The middle of what it holds is before it and not beside it.
-        let (at, up) = (shoulder(its[3], false), PI / 3.0)
-        let hand = [at[0], at[1] - REACH / 2.0 * cos(up), at[2] + REACH / 2.0 * sin(up)]
-        assert(hand[0].abs() < 0.05 and hand[1] > 64.0 and hand[1] < 64.3 and hand[2] > 0.1 and hand[2] < 0.5, "{client} {hand}")
+        // The middle of what it holds is before it and not beside it. The stand's eyes, half as high as it is, are above the ground, or that would be black.
+        let hand = in_hand(its[3])
+        assert(hand[0].abs() < 0.001 and hand[1] > 64.0 and hand[1] < 64.3 and hand[2] > 0.1 and hand[2] < 0.5, "{client} {hand}")
+        assert(its[3].at[1] + 0.49375 > 64.0, "{client} {its[3].at[1]}")
     }
 }
 

@@ -27,7 +27,7 @@ import likeness_gear.{Worn}
 import mappings.mobs.{MOBS, NEWEST}
 import mounts.{STEERED}
 import nbt.tag.{Form, skip}
-import puppets.{BESIDE, Hand, Puppet, REACH, Stand, Strings, WEARS}
+import puppets.{BESIDE, Hand, Puppet, Stand, Strings, WEARS}
 import std.java.math.{cos}
 import steps.s777_778.items.{Items}
 import steps.s777_778.maps.{Maps}
@@ -183,13 +183,14 @@ const RAISED: u8 = 4
 const SHOOTING: u8 = 5
 const STRIKING: u8 = 6
 const ADMIRING: u8 = 7
-/// How far up an allay holds what it has (`AllayModel.setupAnim`, while it is in one place), and where: from its feet up, back, and to the side of its own arm there, for an
-/// item seven tenths as large as in a hand (`AllayModel.translateToHand`).
+/// How far up an allay holds what it has (`AllayModel.setupAnim`, while it is in one place), and where: from its feet to the left, up and ahead, for an item seven tenths as
+/// large as in a hand (`AllayModel.translateToHand`). It is a pixel higher here, or the stand that holds it would be too deep in the ground for any light when the allay is on that.
 const OFFERED: f64 = -PI / 3.0
-const OFFERED_AT: Vec = Vec { x: 0.03125, y: 0.219, z: -0.1875 }
+const OFFERED_AT: Vec = Vec { x: 0.04375, y: 0.28125, z: -0.1875 }
 const OFFERED_BY: f64 = 0.7
-/// How far down its arm a baby holds something, of what it is for a grown one (`ItemInHandLayer`).
-const BABY_REACH: f64 = 0.45
+/// Where a game puts an item in a hand, from the shoulder: outwards, down the arm and ahead of it, and where in a baby's (`ItemInHandLayer`).
+const IN_HAND: Vec = Vec { x: 0.0625, y: -0.625, z: 0.125 }
+const IN_A_BABYS: Vec = Vec { x: 0.0, y: -0.28125, z: 0.0625 }
 /// How much higher the goggles of a harness are while nobody rides, in blocks, and how far they are turned back (`HappyGhastHarnessModel.setupAnim`).
 const GOGGLES_UP: f64 = 1.25
 const GOGGLES_BACK: f64 = -PI / 4.0
@@ -1234,7 +1235,7 @@ impl Likenesses {
             let at = joints(bones)[p.bone]
             b.puppet.stands.push(if p.number == INSIDE { Stand.of_block(p.id, b.baby) } else { Stand.new(p.id, is_small(bones[p.bone], at, by_box), is_thin(bones[p.bone], at, by_box), p.shines) })
         }
-        for (n, k) in b.hands.enumerate() { b.puppet.stands.push(Stand.holding(m.hand_of(b, n), self.is_small_handed(b), which_hand(k))) }
+        for (n, k) in b.hands.enumerate() { b.puppet.stands.push(Stand.holding(m.hand_of(b, n), self.is_like(b, LIKE_AN_ALLAY), which_hand(k))) }
         if not b.name.is_empty() { b.puppet.stands.push(Stand.bare(b.first + 1)) }
         let yaw = degrees_to_angle(f32.nearest(b.body))
         b.placed = self.stance(m, b, TICKS)
@@ -1253,9 +1254,6 @@ impl Likenesses {
             if not b.hands.is_empty() { self.hands_over(id, b, false, mut out) }
         }
     }
-
-    // Whether the arms that hold something for a mob are those of a small stand.
-    fn is_small_handed(self, b: Body) -> bool { return b.baby or self.is_like(b, LIKE_AN_ALLAY) }
 
     // Gives the stands of a mob what they show, once they have turned to where it faces.
     fn dress(self, m: Likeness, id: i32, b: mut Body, out: mut List<Drawn>) {
@@ -1618,15 +1616,17 @@ fn stood(m: Likeness, b: Body, at: Vec, whole: [f64; 4], s: Stance) -> (List<[f6
             places.push(Vec { x: at.x + poses[i].1.x, y: at.y + poses[i].1.y, z: at.z + poses[i].1.z })
         }
     }
-    // A stand that holds something has its shoulder beside its middle, the way it faces, and an arm of its own length: the item is as far down that as in the mob's hand.
+    // A stand that holds something has its shoulder beside its middle, the way it faces. The item is where a game puts it in that hand, and has to be where it is in the mob's.
     let faces = around(1, -f64(angle_to_degrees(degrees_to_angle(f32.nearest(b.body)))) * PI / 180.0)
     for k in b.hands {
-        let (as_held, from, reach) = if let arm = arms[k] { (arm.0, arm.1, if b.baby { BABY_REACH } else { 1.0 }) } else { (after(whole, around(0, OFFERED)), turned(whole, OFFERED_AT), OFFERED_BY) }
-        let size = if b.baby or arms[k] == none { 0.5 } else { 1.0 }
-        let down = turned(as_held, Vec { x: 0.0, y: REACH * (size - reach), z: 0.0 })
-        let beside = turned(faces, Vec { x: BESIDE * size * (if k == 0 { -1.0 } else { 1.0 }), y: 0.0, z: 0.0 })
+        // One without arms is an allay, for which a small stand holds it.
+        let (as_held, from, size) = if let arm = arms[k] { (arm.0, arm.1, 1.0) } else { (after(whole, around(0, OFFERED)), turned(whole, OFFERED_AT), 0.5) }
+        let (there, by) = if arms[k] == none { (IN_HAND, OFFERED_BY) } else if b.baby { (IN_A_BABYS, 1.0) } else { (IN_HAND, 1.0) }
+        let out = if k == 0 { -1.0 } else { 1.0 }
+        let along = turned(as_held, Vec { x: out * (there.x * by - IN_HAND.x * size), y: there.y * by - IN_HAND.y * size, z: there.z * by - IN_HAND.z * size })
+        let beside = turned(faces, Vec { x: out * BESIDE * size, y: 0.0, z: 0.0 })
         turns.push(as_held)
-        places.push(Vec { x: at.x + from.x + down.x - beside.x, y: at.y + from.y + down.y - beside.y, z: at.z + from.z + down.z - beside.z })
+        places.push(Vec { x: at.x + from.x + along.x - beside.x, y: at.y + from.y + along.y - beside.y, z: at.z + from.z + along.z - beside.z })
     }
     if not b.name.is_empty() {
         turns.push(around(1, 0.0))
