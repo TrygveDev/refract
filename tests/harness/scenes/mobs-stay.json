@@ -17,7 +17,7 @@
     { "command": "summon oak_boat 4 -60 7.5 {Rotation:[180f,0f],Passengers:[{id:\"pig\",NoAI:1b,Silent:1b,Rotation:[180f,0f]}]}" },
     { "command": "summon item_frame -3 -58 9 {Facing:2b,Item:{id:\"minecraft:diamond\"}}" },
     { "command": "summon item_frame 2 -58 9 {Facing:2b,Item:{id:\"minecraft:apple\"}}" },
-    { "command": "summon painting 0 -58 9 {facing:0b,variant:\"minecraft:kebab\"}" },
+    { "command": "summon painting 0 -58 9 {facing:2b,variant:\"minecraft:kebab\"}" },
     { "command": "summon cow -8.5 -60 18.5 {NoAI:1b,Silent:1b,Rotation:[180f,0f]}" },
     { "command": "summon pig 9.5 -60 18.5 {NoAI:1b,Silent:1b,Rotation:[180f,0f]}" },
     { "wait": 2500 },
