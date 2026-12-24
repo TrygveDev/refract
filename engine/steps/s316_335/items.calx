@@ -144,17 +144,31 @@ fn child(parent: mut Tag, field: str, hi: i32, up: bool) {
     }
 }
 
+/// The fields of a tile's data that hold a mob.
+pub const SPAWNS: [str; 2] = ["SpawnData", "SpawnPotentials"]
+
+/// What a tile called `id` is called on the older side of the step from `hi`, nothing if it keeps its name, or none if there is no such tile.
+pub fn tile_name(id: String, hi: i32) -> String? {
+    if hi == 335 and id == "bed" { return none }
+    if hi != 315 { return some(String()) }
+    if id == "shulker_box" { return some(String("Chest")) }
+    for (modern, old) in TILES {
+        if id == modern { return some(String(old)) }
+    }
+    return some(String())
+}
+
 /// Rename a tile's ID and the spawn data held by a mob spawner. A bed's
 /// tile did not exist before 1.12. The caller must also omit it from the count.
 pub fn tile(data: mut Tag, hi: i32, up: bool) -> bool {
     let id = tag_key(data)
-    if hi == 335 and id == "bed" { return false }
-    if hi == 315 {
-        if id == "shulker_box" { rename(mut data, "Chest") }
+    if up and hi == 315 {
         for (modern, old) in TILES {
-            if up and id == old { _ = data.insert(String("id"), Tag.String("minecraft:{modern}")) }
-            if not up and id == modern { rename(mut data, old) }
+            if id == old { _ = data.insert(String("id"), Tag.String("minecraft:{modern}")) }
         }
+    } else {
+        let name = tile_name(id, hi) else return false
+        if name != "" { _ = data.insert(String("id"), Tag.String(name)) }
     }
     child(mut data, "SpawnData", hi, up)
     if let Tag.List(potentials) = data.remove(String("SpawnPotentials")) ?? Tag.End {

@@ -24,6 +24,9 @@ import steps.s765_766.names.{DYES, NEW_ITEMS_766, NEW_ITEM_NAMES_766}
 import steps.s765_766.store.{Store, named, plain}
 import types.heads.{give_id}
 
+/// The fields of a block entity that `entity_down` changes.
+pub const CHANGED: [str; 4] = ["patterns", "profile", "Items", "item"]
+
 /// A block entity's NBT in 1.20.4's form.
 pub fn entity_down(s: Store, tag: own Tag) -> Tag ! Error {
     let Tag.Compound(m) = tag else return tag

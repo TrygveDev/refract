@@ -145,6 +145,18 @@ fn a_happy_ghast_uses_a_ghast_and_frames_lose_their_direction_entry() {
     assert(scale == ["{cb("entity_update_attributes")}:0501183fde66666666666600"], "{scale}")
     let grown = down(mut t, State.Play, "entity_metadata", String("05100800ff"))
     assert(grown == ["{cb("entity_update_attributes")}:050118400000000000000000", "{cb("entity_metadata")}:05ff"], "{grown}")
+    // Whoever sits on it (the player is 9) doesn't see it, whatever else it is told to be (1, on fire). One nothing else rides on is as it was.
+    _ = down(mut t, State.Play, "login", String("00000009"))
+    let flags = cb("entity_metadata")
+    let riding = cb("set_passengers")
+    assert(down(mut t, State.Play, "set_passengers", String("050108")) == ["{riding}:050108"])
+    assert(down(mut t, State.Play, "set_passengers", String("05020809")) == ["{riding}:05020809", "{flags}:05000020ff"])
+    assert(down(mut t, State.Play, "entity_metadata", String("0500000108018002ff")) == ["{flags}:0500002108018002ff"])
+    assert(down(mut t, State.Play, "set_passengers", String("05020908")) == ["{riding}:05020908"] and down(mut t, State.Play, "set_passengers", String("070108")) == ["{riding}:070108"])
+    assert(down(mut t, State.Play, "set_passengers", String("050108")) == ["{riding}:050108", "{flags}:05000001ff"])
+    // The same when they sit on something else at once.
+    assert(down(mut t, State.Play, "set_passengers", String("050109")) == ["{riding}:050109", "{flags}:05000021ff"])
+    assert(down(mut t, State.Play, "set_passengers", String("070109")) == ["{riding}:070109", "{flags}:05000001ff"])
     // spawn_entity 6: item_frame (71) is 70; its direction (8, direction 12) goes and its
     // rotation (10, int) is 9.
     let frame = down(mut t, State.Play, "spawn_entity", "06{zeros}47{place}00000000000000000000")

@@ -1,12 +1,13 @@
 /// Spanning sections, biome columns and block updates for 1.14.4.
 module steps.s498_573.world
 
-import nbt.tag.{Form, read, write}
+import nbt.tag.{Form, read, skip, write}
 import std.nbt.{Tag}
 import step.{Ctx, Handler}
 import steps.s498_573.store.{Store}
 import types.changed.{pass_placed}
 import types.ids.{Ids}
+import types.tiles.{name_at}
 import types.v1161.{MAX_LIST, pack_spanning}
 import wire.{Reader, Writer}
 
@@ -135,9 +136,8 @@ fn block_entities(r: mut Reader, w: mut Writer) ! Error {
     var out = Writer.new()
     for _ in 0usize..n {
         let start = r.mark()
-        let tag = try read(mut r, Form.Named) else { fail "missing block entity" }
-        let id = (tag.get(String("id")) ?? Tag.End).as_str() ?? String("")
-        if id == "minecraft:beehive" or id == "beehive" { continue }
+        try skip(mut r, Form.Named)
+        if (try name_at(mut r, start)) == "beehive" { continue }
         r.copy_since(start, mut out)
         kept += 1
     }
