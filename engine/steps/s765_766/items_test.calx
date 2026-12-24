@@ -380,3 +380,49 @@ fn every_item_comes_back_out_of_a_box_as_itself() {
         }
     }
 }
+
+// The lines of a stack that has `inside` in it, for a client of protocol `client`: item, count and what the stack is called, if anything.
+fn listed(client: i32, bundle: bool, inside: List<(i32, i32, str)>, hidden: bool = false) -> List<String> {
+    var s = new_store()
+    s.shows_to(client)
+    var body = varints([i32.wrap(inside.len())])
+    for (item, count, name) in inside {
+        for n in [count, item, if name == "" { 0 } else { 1 }, 0] { body.varint(n) }
+        if name != "" {
+            body.varint(5)
+            body.append(nbt(Tag.String(String(name))))
+        }
+    }
+    var parts = [(if bundle { 30 } else { 51 }, body)]
+    if hidden { parts = [(if bundle { 30 } else { 51 }, body), (15, Writer.new())] }
+    // The item is no matter: what it is on a client without boxes or bundles is a stand-in.
+    let tag = parse_snbt(tag_of(down(s, stack(1, parts))))!
+    let display = tag.get(String("display")) else return []
+    let Tag.List(lore) = display.get(String("Lore")) ?? Tag.End else return []
+    return lore.map(|l| l.as_str() ?? String())
+}
+
+@test
+fn what_is_in_a_box_stands_on_it_where_no_game_looks_into_one() {
+    // 1.20.6's stone (1) and granite (2).
+    let few = [(1, 64, ""), (2, 3, "Mine")]
+    let line = |what| "\{\"text\":\"\",\"color\":\"white\",\"italic\":false,\"extra\":[{what}]\}"
+    let stone = line("\{\"text\":\"64 x \"\},\{\"translate\":\"tile.stone.stone.name\"\}")
+    let own_name = line("\{\"text\":\"3 x \"\},\"Mine\"")
+    assert(listed(210, false, few) == [stone, own_name], "{listed(210, false, few)}")
+    assert(listed(315, false, few).is_empty() and listed(765, false, few).is_empty())
+    // Not where the server says nothing of it.
+    assert(listed(210, false, few, hidden: true).is_empty())
+}
+
+@test
+fn five_stacks_are_listed_and_the_others_counted() {
+    let seven = [(1, 1, ""), (1, 2, ""), (1, 3, ""), (1, 4, ""), (1, 5, ""), (1, 6, ""), (1, 7, "")]
+    let bundle = listed(754, true, seven)
+    assert(bundle.len() == 6usize and bundle[4].contains("5 x ") and bundle[4].contains("block.minecraft.stone"), "{bundle}")
+    assert(bundle[5] == "\{\"translate\":\"container.shulkerBox.more\",\"with\":[\"2\"],\"color\":\"white\",\"italic\":true\}", bundle[5])
+    assert(listed(755, true, seven).is_empty())
+    // The server's end left out all but four, and counted them.
+    let brief = listed(47, false, [(1, 1, ""), (1, 2, ""), (1, 3, ""), (1, 4, ""), (1, 23, "…")])
+    assert(brief.len() == 5usize and brief[4].contains("and 23 more"), "{brief}")
+}

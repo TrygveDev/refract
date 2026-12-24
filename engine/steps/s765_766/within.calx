@@ -1,0 +1,102 @@
+/// What is in a box or a bundle, as lines on it, for a game that shows nothing of that.
+///
+/// A game looks into a shulker box from 1.11 on, and into a bundle from 1.17 on. Before that there is no such item, and what stands in for it says
+/// nothing of what the player packed. So the first five stacks are lines above the item's own, as the newest game writes them for a box
+/// (`ItemContainerContents.addToTooltip`, 26.4.1 jar), and the last line has how many more there are.
+///
+/// Nothing is noted: a stack that a creative player hands back is made whole at the end (`whole`).
+module steps.s765_766.within
+
+import std.nbt.{Tag}
+import types.json_text.{stored_json}
+import words.component.{Words}
+import words.lookup.{Known, find}
+
+/// The first game that looks into a shulker box, and the first that looks into a bundle.
+const LOOKS_IN_BOXES: i32 = 315
+const LOOKS_IN_BUNDLES: i32 = 755
+/// 1.14, the first whose lore can have a translation in it. An older one gets what the text says in letters.
+const LORE_IS_TEXT: i32 = 477
+
+const LISTED: usize = 5
+/// What the fifth stack is called where the server's end left out the others (`Closed` in `steps.s777_778.items`). Its count is how many.
+const OTHERS: str = "…"
+
+/// What is in one stack.
+pub struct Within {
+    lines: List<String> = []
+    more: i32 = 0
+}
+
+/// Whether the game of a client of protocol `client` has to be told what is in a box, or in a bundle.
+pub fn blind(client: i32, bundle: bool) -> bool { return client < (if bundle { LOOKS_IN_BUNDLES } else { LOOKS_IN_BOXES }) }
+
+impl Within {
+    /// The next stack in it: `count` of the 1.20.4 item `item`, with its tag.
+    pub fn add(mut self, item: String, count: i32, tag: LinkedMap<String, Tag>, client: i32) {
+        let given = given_name(tag)
+        if let name = given {
+            if name.contains(OTHERS) and self.lines.len() + 1usize == LISTED and item == "minecraft:stone" {
+                self.more += count
+                return
+            }
+        }
+        if self.lines.len() >= LISTED {
+            self.more += 1
+            return
+        }
+        var words = Words.new(client)
+        let name = given ?? stored_json(words.adapt(usual_name(item, tag)))
+        self.lines.push("\{\"text\":\"\",\"color\":\"white\",\"italic\":false,\"extra\":[\{\"text\":\"{count} x \"\},{name}]\}")
+    }
+
+    /// The lines of all of it.
+    pub fn told(self, client: i32) -> List<Tag> {
+        var out = List<Tag>()
+        for line in self.lines { out.push(Tag.String(line.copy())) }
+        if self.more > 0 {
+            let says = if client < LORE_IS_TEXT { "\"text\":\"and {self.more} more\"" } else { "\"translate\":\"container.shulkerBox.more\",\"with\":[\"{self.more}\"]" }
+            out.push(Tag.String("\{{says},\"color\":\"white\",\"italic\":true\}"))
+        }
+        return out
+    }
+}
+
+// The name on the stack, as JSON.
+fn given_name(tag: LinkedMap<String, Tag>) -> String? {
+    let display = tag.find("display") else return none
+    if let Tag.String(name) = display.get(String("Name")) ?? Tag.End { return some(name) }
+    return none
+}
+
+fn compound(fields: List<(str, Tag)>) -> Tag {
+    var m = LinkedMap<String, Tag>()
+    for (k, v) in fields { m.insert(String(k), v.copy()) }
+    return Tag.Compound(m)
+}
+
+fn text_at(tag: LinkedMap<String, Tag>, key: str) -> String? {
+    let found = tag.find(key) else return none
+    return found.as_str()
+}
+
+// What the game calls a stack without a name on it.
+fn usual_name(item: String, tag: LinkedMap<String, Tag>) -> Tag {
+    let id = item.trim_prefix("minecraft:")
+    if let potion = text_at(tag, "Potion") {
+        let which = potion.trim_prefix("minecraft:").trim_prefix("long_").trim_prefix("strong_")
+        return compound([("translate", Tag.String("item.minecraft.{id}.effect.{which}"))])
+    }
+    if id == "written_book" {
+        if let title = text_at(tag, "title") { return compound([("text", Tag.String(title))]) }
+    }
+    if id == "player_head" {
+        if let owner = tag.find("SkullOwner") {
+            if let Tag.String(name) = owner.get(String("Name")) ?? Tag.End {
+                return compound([("translate", Tag.String(String("block.minecraft.player_head.named"))), ("with", Tag.List([compound([("text", Tag.String(name))])]))])
+            }
+        }
+    }
+    let key = "item.minecraft.{id}"
+    return compound([("translate", Tag.String(if find(key, LOOKS_IN_BUNDLES) == Known.Foreign { "block.minecraft.{id}" } else { key }))])
+}

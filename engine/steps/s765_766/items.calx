@@ -21,6 +21,7 @@ import std.json.{Json, parse}
 import std.nbt.{Tag}
 import steps.s340_393.items.{egg_mob}
 import steps.s765_766.store.{Store, named}
+import steps.s765_766.within.{Within, blind}
 import textures.trims.{PICTURED, UNKNOWN_TRIM, copper_tag, is_copper, pictured}
 import types.heads.{give_id}
 import types.inside.{Held}
@@ -129,6 +130,8 @@ struct Parts {
     // `Stack.pages`, and whether the stack may have any.
     pages: Writer? = none
     written: bool = false
+    // What is in it, for a game that shows nothing of that.
+    within: Within = Within {}
 }
 
 fn parts() -> Parts {
@@ -194,6 +197,13 @@ pub fn read_stack(s: Store, r: mut Reader, depth: i32, naming: bool = true, writ
         // item's own (1.20.4 `ItemStack.getAttributeModifiers`).
         if (try r.varint()) == ATTRIBUTE_MODIFIERS and not has(p.tag, "AttributeModifiers") {
             p.tag.insert(String("AttributeModifiers"), Tag.List([]))
+        }
+    }
+    if naming and p.hide & HIDE_ADDITIONAL == 0 {
+        var lines = p.within.told(s.client)
+        if not lines.is_empty() {
+            if let Tag.List(lore) = p.display.remove(String("Lore")) ?? Tag.End { lines.append(lore) }
+            p.display.insert(String("Lore"), Tag.List(lines))
         }
     }
     let pages = p.pages.take()
@@ -468,6 +478,7 @@ fn component(s: Store, kind: i32, r: mut Reader, p: mut Parts, depth: i32) ! Err
             var list = List<Tag>()
             for _ in 0usize..n {
                 if let st = try read_stack(s, mut r, depth + 1) {
+                    if depth == 0 and kind == BUNDLE_CONTENTS and blind(s.client, true) { p.within.add(s.item_name(st.item), st.count, st.tag, s.client) }
                     list.push(Tag.Compound(stack_tag(s, st)))
                 }
             }
@@ -666,6 +677,7 @@ fn component(s: Store, kind: i32, r: mut Reader, p: mut Parts, depth: i32) ! Err
             var list = List<Tag>()
             for i in 0usize..n {
                 if let st = try read_stack(s, mut r, depth + 1) {
+                    if depth == 0 and blind(s.client, false) { p.within.add(s.item_name(st.item), st.count, st.tag, s.client) }
                     var entry = stack_tag(s, st)
                     entry.insert(String("Slot"), Tag.Byte(i8.wrap(i)))
                     list.push(Tag.Compound(entry))
