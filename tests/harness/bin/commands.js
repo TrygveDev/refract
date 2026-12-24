@@ -30,7 +30,8 @@ const native = loadVersion(779)
 const PARSERS = Object.values(JSON.stringify(native.protocolJson.types.command_node).match(/"name":"parser","type":\["mapper",.*?"mappings":(\{.*?\})/).slice(1).map(JSON.parse)[0]).map(n => n.replace('minecraft:', ''))
 
 // An argument the client reads with its own lists has another one beside it, which takes what is newer than
-// the client. So has one with a list of the client's for its suggestions: 1 the sounds, 2 the mobs.
+// the client. So has one with a list of the client's for its suggestions: 1 the sounds, 2 the mobs. 26.4 knows
+// all that 26.4.1 does, and gets none.
 const NEWER = /^(?:item_stack|item_predicate|item_slot|block_state|block_predicate|particle|objective_criteria)$/
 
 const nodes = []
@@ -65,8 +66,9 @@ for (const protocol of (clients.length ? clients.map(toProtocol) : PROTOCOLS).fi
   const { name, data, consumed, error } = trees[0]
   if (name !== 'declare_commands' || !consumed) throw new Error(`${protocol}: ${error || `${name}, not all of it read`}`)
   const errors = unreadable(protocol, data)
+  const older = protocol < 778
   // Before 1.21.6 a dialog is answered with `/refract answer <answer>`, three nodes the server doesn't have.
-  const all = nodes.length + first + sent.filter(s => s.newer).length + (protocol < 771 ? 3 : 0)
+  const all = nodes.length + first + (older ? sent.filter(s => s.newer).length : 0) + (protocol < 771 ? 3 : 0)
   if (data.nodes.length !== all) errors.push(`${data.nodes.length} nodes instead of ${all}`)
   const known = parsersOf(protocol) ?? new Set(Object.values(JSON.stringify(version.protocolJson.types.command_node).match(/"name":"parser","type":\["mapper",.*?"mappings":(\{.*?\})/).slice(1).map(JSON.parse)[0]))
   const standIns = new Set()
@@ -75,7 +77,7 @@ for (const protocol of (clients.length ? clients.map(toProtocol) : PROTOCOLS).fi
     const got = data.nodes[first + i]?.extraNodeData
     if (got?.name !== name) return errors.push(`${name} came as ${got?.name}`)
     if (typeof got.parser !== 'string') errors.push(`${name} has the parser number ${got.parser}, which this version lacks`)
-    if (newer && beside.get(`newer ${name}`)?.extraNodeData.parser !== 'minecraft:score_holder') errors.push(`${name} has nothing beside it for what is newer`)
+    if (older && newer && beside.get(`newer ${name}`)?.extraNodeData.parser !== 'minecraft:score_holder') errors.push(`${name} has nothing beside it for what is newer`)
     const names = [`minecraft:${parser}`, SAME[parser]]
     if (names.includes(got.parser)) return
     // The client may have the registry, and shows what is newer in it in red.
