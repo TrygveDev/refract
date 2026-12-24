@@ -17,7 +17,7 @@
   {"up_to": "1.20.4", "what": "a few newer items stack higher or lower than they should", "how": "measured"},
   {"up_to": "1.20.4", "from": "1.19.4", "what": "an armor trim newer than the game, such as Bolt, isn't on the armor", "how": "measured"},
   {"up_to": "1.20.4", "from": "1.19", "what": "who blows a goat horn with a melody of the server's data pack hears one of the game's own", "how": "read in code"},
-  {"up_to": "1.20.2", "what": "a crafter opens as a dispenser that doesn't show what it would make", "how": "measured"},
+  {"up_to": "1.20.2", "what": "a crafter opens as a crafting table", "how": "measured"},
   {"up_to": "1.19.4", "what": "a sign shows nothing on its back, whatever is written there", "how": "its own game"},
   {"up_to": "1.19.4", "what": "copper armor looks like leather armor dyed like copper when worn", "how": "measured"},
   {"up_to": "1.19.4", "from": "1.17", "what": "the player's own copper boots look like iron boots", "how": "measured"},
