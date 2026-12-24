@@ -859,6 +859,11 @@ impl Items {
             patch.add(TOOLTIP_DISPLAY, self.kinds_out[usize.wrap(TOOLTIP_DISPLAY)], display)
         }
         try self.removals(mut r, removed, mut patch)
+        // What an item does by itself isn't on the stack, and the flag to hide it stands beside it. The game only writes the list, what
+        // the item does is the server's to say: so none of them is told, and that isn't shown either.
+        if going_down and tips.hidden.contains(ATTRIBUTE_MODIFIERS) and not patch.says(ATTRIBUTE_MODIFIERS) {
+            patch.add(ATTRIBUTE_MODIFIERS, self.kinds_out[usize.wrap(ATTRIBUTE_MODIFIERS)], Writer.on([0, 0]))
+        }
         return patch
     }
 
@@ -3313,6 +3318,20 @@ fn a_hidden_component_loses_only_its_own_flag() ! Error {
         let hidden = try run(lower, "01010200{high}{body}{display}0001{high}", 0)
         assert(hidden == "01010100{low}{body}00", "{name}: {hidden}")
     }
+}
+
+@test
+fn what_an_item_does_by_itself_can_be_hidden() ! Error {
+    let lower = Items.new(try Ids.between(770, 769))!
+    let display = try kind_hex(770, "tooltip_display")
+    let high = try kind_hex(770, "attribute_modifiers")
+    let low = try kind_hex(769, "attribute_modifiers")
+    // The stack says nothing of them: a list without any, and not shown.
+    let hidden = try run(lower, "01010100{display}0001{high}", 0)
+    assert(hidden == "01010100{low}0000", hidden)
+    // It says that it has none.
+    let without = try run(lower, "01010101{display}0001{high}{high}", 0)
+    assert(without == "01010001{low}", without)
 }
 
 @test
