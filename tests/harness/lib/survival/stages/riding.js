@@ -1,10 +1,11 @@
 import { at } from '../context.js'
-import { act, openScreen } from '../containers.js'
+import { act, layout, openScreen } from '../containers.js'
 import { Keys } from '../player.js'
 
 // The windows of mounts, opened from the saddle, and a nautilus's with the sneak key held, as a client
 // that knows no nautilus has to. Before 1.14 the title comes with the window, and it is the mount's name:
-// the donkey has a name tag. What an older client has no window for opens as another.
+// the donkey has a name tag. What an older client has no window for opens as another, a nautilus's with
+// its own picture for who has the pack.
 const SADDLE = 'equipment:{saddle:{id:"minecraft:saddle",count:1}}'
 const TAME = `Tame:1b,${SADDLE}`
 const chested = slot => `${TAME},ChestedHorse:1b,Items:[{Slot:${slot}b,id:"minecraft:stone",count:12}]`
@@ -15,7 +16,7 @@ const KINDS = [
   // Three columns, with the stone in the second row. Up to 1.10 it is a donkey, which has five.
   { what: 'llama', nbt: `${chested(3)},Strength:3`, slots: p => p < 315 ? 17 : 11, title: 'Llama', then: chest(p => p < 315 ? 7 : 5) },
   { what: 'camel', nbt: SADDLE, slots: 2, title: 'Camel' },
-  { what: 'nautilus', nbt: `Owner:[I;1,2,3,4],${SADDLE}`, sneak: true, kind: p => p < 774 ? 'hopper' : 'horse', slots: p => p < 774 ? 5 : 2, title: 'Nautilus', then: saddle }
+  { what: 'nautilus', nbt: `Owner:[I;1,2,3,4],${SADDLE}`, sneak: true, slots: 2, title: 'Nautilus', then: saddle }
 ]
 const of = (value, protocol) => typeof value === 'function' ? value(protocol) : value
 const worn = (ctx, what, slot) => ctx.server.ask(`data get entity @e[type=minecraft:${what},limit=1] equipment.${slot}.id`).then(a => a.join(' / '))
@@ -38,16 +39,17 @@ function chest (slotOf) {
 /** Takes the saddle off, clicks where the mount has no slot, and puts the saddle on again. */
 async function saddle (ctx, what, screen) {
   const click = (slot, button = 0, mode = 0) => ctx.client.clickAs(slot, button, mode, screen)
-  await act(ctx, `${what}, take off its saddle`, screen, [], () => click(0, 0, 1), { exact: false })
+  await act(ctx, `${what}, take off its saddle`, screen, [], () => click(screen.layout.of(0), 0, 1), { exact: false })
   if (await ctx.server.count('saddle') !== 1) ctx.problem(`the server gave ${await ctx.server.count('saddle')} saddles from the ${what}, not 1`)
   if (screen.size > 2) {
-    for (const [button, mode] of [[0, 0], [0, 1], [0, 4], [0, 2]]) await act(ctx, `${what}, click a pane in mode ${mode}`, screen, [], () => click(3, button, mode), { exact: false })
+    const other = screen.layout.pictured ? 1 : 3
+    for (const [button, mode] of [[0, 0], [0, 1], [0, 4], [0, 2]]) await act(ctx, `${what}, click a pane in mode ${mode}`, screen, [], () => click(other, button, mode), { exact: false })
   }
   await act(ctx, `${what}, put its saddle on`, screen, [], () => {
     const slot = Array.from({ length: 36 }, (_v, n) => screen.at(9 + n)).find(n => /saddle/.test(ctx.shownRaw(screen.read(n))))
     if (slot === undefined) return ctx.problem(`${what}: no saddle in the player's slots`)
     click(slot)
-    click(0)
+    click(screen.layout.of(0))
   }, { exact: false })
   const has = await worn(ctx, what, 'saddle')
   if (!/saddle/.test(has)) ctx.problem(`the server's ${what} wears no saddle: ${has}`)
@@ -61,7 +63,7 @@ export default {
     const p = at(0, 0, 2)
     const keys = new Keys(client)
     const seen = {}
-    for (const { what, nbt, slots, title, sneak, kind = 'horse', then } of KINDS) {
+    for (const { what, nbt, slots, title, sneak, then } of KINDS) {
       await server.order(`clear ${ctx.username}`)
       await server.order(`summon minecraft:${what} ${p.x}.5 ${p.y} ${p.z}.5 {NoAI:1b,Silent:1b,${nbt}}`)
       const id = await ctx.until(() => client.entityAt({ x: p.x + 0.5, y: p.y, z: p.z + 0.5 }), 3000)
@@ -72,10 +74,12 @@ export default {
       await ctx.idle(500)
       // The inventory key in the saddle.
       const open = sneak ? () => client.useEntity(id, true) : () => client.write('entity_action', { entityId: client.selfId(), actionId: 'open_inventory', jumpBoost: 0 })
-      const screen = await openScreen(ctx, what, open, { kind: of(kind, protocol), title })
+      const window = sneak ? layout(ctx, what) : { kind: 'horse' }
+      const screen = await openScreen(ctx, what, open, { kind: window.kind, title })
       if (screen) {
+        screen.layout = window
         seen[what] = { size: screen.size, title: screen.text() }
-        const size = of(slots, protocol)
+        const size = { hopper: 5, generic_9x3: 27 }[window.kind] ?? of(slots, protocol)
         if (screen.size !== size) ctx.problem(`${what}: the window has ${screen.size} slots of its own, not ${size}`)
         else {
           const shown = ctx.shownRaw(screen.read(0))
