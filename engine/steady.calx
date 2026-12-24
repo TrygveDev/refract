@@ -22,10 +22,16 @@
 /// rest, a client that had answers kept back gets its own window again as its player closes one, when no click
 /// can cross it (`owed`). So it does if the server had another word for a click in a window that is closed by
 /// then, because a client doesn't look at that answer.
+///
+/// **An arrow it only thinks it shot.** Up to 1.13.2 a crossbow is a bow, and as the button is let go the game takes an arrow away for
+/// the shot (`ItemBow.onPlayerStoppedUsing`, the same in the jars of 1.8.9, 1.9.4, 1.12.2 and 1.13.2). The server took its own when the
+/// crossbow was loaded, and says nothing. So the client gets that slot again (`let_go`), and 1.8 the bow too, which it wears down.
 module steady
 
 import dig_speed.{Sent}
 import guess.{BOX, CURSOR, Change, Drag, Kind, OWN, PACK, Press, Rules, Screen}
+import mappings.lookup.{Registry, load}
+import mob_clicks.{Hands}
 import nbt.tag.{form_of, skip}
 import wire.{Reader, WireError, Writer}
 
@@ -59,11 +65,25 @@ const BAR_END: i32 = 45
 /// The numbers up to 1.16.5 for throwing away the stack in the hand and one of it.
 const DROP_ALL: u8 = 3
 const DROP_ONE: u8 = 4
+/// And for letting go of the button.
+const LET_GO: u8 = 5
+
+/// `crossbow` among the items of 26.4.1, the first protocol (1.14) with one, and `arrow`, `spectral_arrow` and `tipped_arrow`.
+const CROSSBOW: i32 = 1517
+const CROSSBOW_FROM: i32 = 477
+const ARROWS: [i32; 3] = [1032, 1468, 1469]
+/// The off hand among the slots of `Hands`, and in the player's own window, which 1.8 doesn't have.
+const OFF_HAND: i32 = 9
+const OFF_HAND_SLOT: i32 = 45
+/// Where the main inventory begins there.
+const PACK_START: i32 = 9
 
 /// What a route needs. Made once and shared by its connections.
 pub struct Steady {
     client: i32
     rules: Rules
+    /// The client's numbers for arrows, or none if its crossbow is one.
+    arrows: List<i32>
     // The server's packets as the client gets them.
     items: i32
     slot: i32
@@ -130,6 +150,8 @@ pub struct Shown {
     /// Whether the client has to get its own window again, and whether the player has closed one since.
     owed: bool = false
     left: bool = false
+    /// Whether it has taken an arrow for a crossbow's shot.
+    shot: bool = false
 }
 
 fn place(names: List<str>, name: str) -> i32 {
@@ -148,6 +170,7 @@ pub fn steady(client: i32, server: i32, clientbound: List<str>, serverbound: Lis
     return some(Steady {
         client: client,
         rules: Rules.new(client),
+        arrows: arrows_of(client, server),
         items: place(clientbound, "window_items"),
         slot: place(clientbound, "set_slot"),
         open: place(clientbound, "open_window"),
@@ -165,6 +188,19 @@ pub fn steady(client: i32, server: i32, clientbound: List<str>, serverbound: Lis
         select: place(serverbound, "held_item_slot"),
         clicked: place(up, "window_click"),
     })
+}
+
+// What a client without a crossbow has for each arrow of the server's.
+fn arrows_of(client: i32, server: i32) -> List<i32> {
+    if client >= CROSSBOW_FROM { return [] }
+    let maps = load()
+    let down = maps.chain(server, client) else return []
+    var out = List<i32>()
+    for arrow in ARROWS {
+        // Up to 1.12.2 the damage value is in the low four bits.
+        if let there = maps.trace(down, Registry.Item, arrow) { out.push(if client < FLATTENED { there >> 4 } else { there }) }
+    }
+    return out
 }
 
 /// What a packet from the client is to this.
@@ -202,6 +238,33 @@ impl Steady {
             if not body.is_empty() and (body[0] == DROP_ALL or body[0] == DROP_ONE) { self.toss(mut s, body[0] == DROP_ALL) }
         }
         return Heard.Other
+    }
+
+    /// Looks at the client's packet `id` for the end of a use, with what the server has in the player's `hands`.
+    pub fn let_go(self, s: mut Shown, id: i32, body: List<u8>, hands: Hands) {
+        if id != self.dig or self.arrows.is_empty() or body.is_empty() or body[0] != LET_GO { return }
+        for slot in [hands.hand(), OFF_HAND] {
+            if (hands.stack(slot)?.item ?? -1) == CROSSBOW { s.shot = true }
+        }
+    }
+
+    // The slots of its own window that the client has wrong after a shot that was none, each a `set_slot`. It takes the first arrow it
+    // finds (`ItemBow.findAmmo`, `InventoryPlayer.consumeInventoryItem` in 1.8): in the hands, in the hotbar, then in the rest.
+    fn unshot(self, s: Shown) -> List<List<u8>> {
+        var out = List<List<u8>>()
+        var order: List<i32> = []
+        if self.client >= MODES_VARINT_FROM { order.extend([OFF_HAND_SLOT, BAR + s.selected]) } else { out.extend(again(s, BAR + s.selected)) }
+        for slot in BAR..BAR_END { order.push(slot) }
+        for slot in PACK_START..BAR { order.push(slot) }
+        for slot in order {
+            let cell = s.screen.cell(0, slot) else continue
+            let item = self.rules.item(s.screen.cells[cell]) else continue
+            if self.arrows.contains(item) {
+                out.extend(again(s, slot))
+                break
+            }
+        }
+        return out
     }
 
     fn read_click(self, body: List<u8>) -> Press ! WireError {
@@ -316,6 +379,14 @@ impl Steady {
                 s.owed = false
             }
             s.left = false
+        }
+        if s.shot {
+            s.shot = false
+            self.settle(mut s)
+            for body in self.unshot(s) {
+                self.put(mut s, body)
+                out.push(Sent { id: self.slot, body: body.copy() })
+            }
         }
         if s.due {
             s.due = false
@@ -514,6 +585,17 @@ fn own_window(s: Shown) -> List<u8>? {
         w.raw(stack)
     }
     return some(w.into_bytes())
+}
+
+// The `set_slot` with what lies in slot `slot` of the client's own window, if that is known.
+fn again(s: Shown, slot: i32) -> List<List<u8>> {
+    let cell = s.screen.cell(0, slot) else return []
+    if s.screen.cells[cell].is_empty() { return [] }
+    var w = Writer.new()
+    w.u8(0)
+    w.i16(i16.wrap(slot))
+    w.raw(s.screen.cells[cell])
+    return [w.into_bytes()]
 }
 
 // Whether the client's `transaction` answers one of these.

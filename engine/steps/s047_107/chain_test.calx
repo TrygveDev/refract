@@ -547,3 +547,45 @@ fn a_boss_bar_stays_above_the_hotbar_and_gives_way_to_the_servers_own_line() ! E
     assert(try above_hotbar(mut t, "boss_bar", "{one}01") == some(""))
     assert(try above_hotbar(mut t, "update_time", second) == none)
 }
+
+@test
+fn a_stack_that_changes_in_the_hand_waits_until_the_client_lets_go() ! Error {
+    // What the client and the server send, and the slots the client has got after each: "" for none.
+    let bow = "8:ffffffffffffffffff010501000000000000"
+    let compass = "8:ffffffffffffffffff015901000000000000"
+    let (on, off) = ("57:01050001ff", "57:01050000ff")
+    // Slot 0 of the hotbar with a bow (261), in the two forms the server has for it, and slot 1.
+    let (one, two, other) = ("22:000024010501000000", "22:fe0000010501000100", "22:000025010501000000")
+    let (first, second, third) = ("000024010501000000", "000024010501000100", "000025010501000000")
+    let let_go = "7:05000000000000000000"
+    let cases: List<List<(str, str)>> = [
+        [(bow, ""), (on, ""), (one, ""), (two, ""), (other, third), (let_go, second), (one, first)],
+        // Eaten up, no longer used, or another slot in the hand, by the client and by the server.
+        [(bow, ""), (on, ""), (one, ""), ("27:0000000109", first), (two, second)],
+        [(bow, ""), (on, ""), (one, ""), (off, first), (two, second)],
+        [(bow, ""), (on, ""), (one, ""), ("9:0001", first), (two, second)],
+        [(bow, ""), (on, ""), (one, ""), ("55:01", first), (two, second)],
+        // The client clicks again, so its game doesn't hold it.
+        [(bow, ""), (on, ""), (one, ""), (bow, first), (let_go, "")],
+        // Thrown away.
+        [(bow, ""), (on, ""), (one, ""), ("7:03000000000000000000", ""), (off, "")],
+        // The server uses nothing, as when a loaded crossbow is shot, or 1.8 doesn't hold it.
+        [(bow, ""), (one, first), (let_go, "")],
+        [(compass, ""), (on, ""), (one, first), (let_go, "")],
+    ]
+    for steps in cases {
+        var t = try translator(107)
+        var out = Output.new()
+        _ = t.clientbound(0x23, from_hex("00000001 00 00 01 14 0764656661756c74 00"), mut out)
+        assert(out.problems.is_empty())
+        for (packet, expected) in steps {
+            let (id, body) = packet.split_once(":") ?? panic("no ID")
+            let number = i32.parse(id) ?? panic("no ID")
+            if number < 20 { _ = t.serverbound(number, from_hex(body), mut out) } else { _ = t.clientbound(number, from_hex(body), mut out) }
+            assert(out.problems.is_empty(), packet)
+            var got = String("")
+            for p in out.to_client { if p.id == 0x2f { got = to_hex(out.body(p)) } }
+            assert(got == expected, "{packet}: {got}")
+        }
+    }
+}
