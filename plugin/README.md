@@ -45,7 +45,7 @@ How much of 26.4.1 they see or hear as itself, once they said yes to the pack:
 | 1.14 to 1.16.5 | ✅ | 🟩 91 % | 🟩 100 % | 🟧 66 % | 🟩 96 % | 🟨 89 % | The same, and players see 256 of the world's 384 blocks of height; one click is enough to break candles, amethyst and other small blocks, which are gone when the server is through |
 | 1.13 to 1.13.2 | ✅ | 🟩 91 % | 🟩 99 % | 🟧 62 % | 🟩 96 % | 🟨 86 % | The same, and lanterns are among those small blocks; lecterns, looms, stonecutters, grindstones and cartography tables open as other windows |
 | 1.9 to 1.12.2 | ✅ | 🟨 83 % | 🟩 98 % | 🟧 50 % | 🟩 95 % | 🟨 82 % | The same |
-| 1.8 to 1.8.9 | ✅ | 🟥 31 % | 🟥 32 % | 🟥 43 % | 🟥 22 % | 🟨 80 % | The same, and the pack is off until the player turns it on; there is no off hand and no attack cooldown to see; a mount shows one rider, and elytra can't be steered |
+| 1.8 to 1.8.9 | ✅ | 🟥 31 % | 🟥 32 % | 🟥 43 % | 🟩 95 % | 🟨 80 % | The same, and the pack is off until the player turns it on; there is no off hand and no attack cooldown to see; a mount shows one rider, and elytra can't be steered |
 
 🟩 90 % or more · 🟨 75 % or more · 🟧 50 % or more · 🟥 less, rounded down. A row has the number of its lowest version. **Use** is how many of all blocks, items and windows work just like on 26.4.1.
 
@@ -142,7 +142,7 @@ and chickens of cold and warm places, which 1.21.4 and older don't have. [ENTITI
 
 ### Newer sounds
 
-On 1.9 to 26.3 the pack has newer sounds too, with Minecraft's own recordings: deepslate, copper and tuff no longer sound like stone, and a warden or a sniffer sounds like
+On 1.8 to 26.3 the pack has newer sounds too, with Minecraft's own recordings: deepslate, copper and tuff no longer sound like stone, and a warden or a sniffer sounds like
 one. When the first player of a version comes, the server fetches from Mojang what that version lacks and makes a pack with it, in half a minute or less. **Players hear them from the next
 time they join**: nobody is asked about a pack twice in one visit, or waits for this one.
 
@@ -150,7 +150,7 @@ A player downloads the sounds once, together with the textures (up to 4 MB), and
 
 | Version | Sounds |
 |---|---:|
-| 1.9 to 1.12.2 | 12 to 13 MB |
+| 1.8 to 1.12.2 | 12 to 13 MB |
 | 1.13 to 1.15.2 | 10 to 11 MB |
 | 1.16 to 1.18.2 | 9 MB |
 | 1.19 to 1.20.2 | 6 to 7 MB |
@@ -164,7 +164,7 @@ The server hands them out itself, and fetches as much from Mojang once for each 
 0.6 to 17 MB for each version that has been there, some 240 MB if it was every one. While it runs, Calcite keeps a copy of each beside them. When an update of Refract changes them, the server makes those files again as it starts, and nobody has to come first.
 
 - **Your own steps, and the blocks you dig, break and place yourself,** still sound like the block an older game shows. A game plays these by itself. When somebody else walks, builds or breaks a block, you hear the real sound.
-- **[1.8](#newer-textures-on-18) gets none**: it calls its sounds something else altogether.
+- **On [1.8](#newer-textures-on-18)** they come with the pack a player turns on there. The file for those who put it in themselves has none.
 - **On a server with [a pack of its own](#a-resource-pack-of-your-own)** players on 1.20.2 and older get them in one file with your pack. There is room for that in most versions if yours has up to 25 MB, and in none if it has 45 or more.
 - `newer_sounds = false` in [the settings](#settings) turns them off, for a server that pays for what it sends. The textures stay.
 

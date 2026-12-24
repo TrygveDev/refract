@@ -1078,8 +1078,8 @@ fn a_pack_is_made_when_a_player_comes_and_kept() {
     h.starts()
     h.runs()
     assert(h.fetches == 0 and h.serves.is_empty() and h.log.is_empty())
-    // One pack and one beside another, and what 1.8 and the newest get: nothing.
-    for protocol in [775, 776, 775, 47, 778, 779] { h.comes(protocol) }
+    // One pack and one beside another, and what the newest get: nothing.
+    for protocol in [775, 776, 775, 778, 779] { h.comes(protocol) }
     h.runs()
     assert(h.has(775) and h.has(776) and h.serves.len() == 2usize and h.log.len() == 2usize and not h.looks, "{h.log}")
     let fetches = h.fetches

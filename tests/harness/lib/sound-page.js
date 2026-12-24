@@ -81,7 +81,7 @@ ${lines(['Client', 'The same recordings', 'From the pack', 'Stand-in', 'Nothing'
 from the block it shows. So deepslate that looks like stone sounds like stone under your own feet, and like deepslate under everybody else's.
 
 1.8 calls its sounds something else altogether. Which of them play the same recordings is in \`tools/registries/sounds-1.8.txt\`, read out of Mojang's
-own lists.
+own lists. Its players turn [the pack](../plugin/README.md#newer-textures-on-18) on themselves.
 
 ## What is heard in place of what
 
