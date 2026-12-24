@@ -1265,7 +1265,7 @@ fn the_packs_with_the_servers_own_leave_room_for_those_without_the_sounds() {
         fit.push(recalled(h).jobs.len())
     }
     let all = packs().filter(|p| holds_one(p.protocols[0]) and newer_for(p.protocols[0]) != none).len()
-    assert(fit[0] == all and fit[1] == all and fit[2] > all / 2 and fit[2] < all and fit[3] == 0usize, "{fit} of {all}")
+    assert(fit[0] == all and fit[1] == all and fit[2] >= all / 2 and fit[2] < all and fit[3] == 0usize, "{fit} of {all}")
 }
 
 @test

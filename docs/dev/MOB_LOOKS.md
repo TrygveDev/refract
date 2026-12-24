@@ -133,7 +133,7 @@ A **variant**, such as that of a cow of a cold place, is a number there: that of
 and `among` in `TYPES` says which look each name is. The first name has the look 0. That is also what a mob has whose data says nothing of it, and one whose variant a data pack has added.
 
 **A wolf** is more than its coat: it can be angry, tame, and sit. `also` in `TYPES` says what of its data adds how much to the number of its look, and `MOB_STATES` in `engine/gen/looks.calx` has that: a bit, a number, or a time that is still to come.
-Nobody says when a wolf's anger ends, only until when it lasts. So `likeness` reads the server's time (`update_time`) while there is an angry one, and never else. Cats and foxes sit, foxes sleep, pandas sit and lie on their backs, and camels sit in the same way.
+Nobody says when a wolf's anger ends, only until when it lasts. So `likeness` reads the server's time (`update_time`) while there is an angry one, and never else. Cats and foxes sit, foxes sleep, grown pandas sit and lie on their backs, and camels sit in the same way.
 
 **The young** of nearly all mobs got shapes of their own in 26.1, and most older games have the mob but draw its young as a small grown one. So these have looks only for their young, and the grown ones are left to the game. `MOB_DATA` says from which game on that is so, because until a player has the pack any mob that could have a look is followed:
 a grown sheep is let go as soon as its data has come. A look can be `dyed` as a
@@ -217,7 +217,7 @@ times as large at most, so a mob with a part that would have to be larger can't 
 
 | Games | What is different in their packs |
 |---|---|
-| 1.9 to 1.13.2 | An item's look goes by how worn it is (`tools/textures/worn.js`), and each part has a second model in red. Pictures have to be square, so they are filled up with nothing. The models are on the items with the most room, but never on a helmet: a stand wears that as armor, whatever its model is |
+| 1.9 to 1.13.2 | An item's look goes by how worn it is (`tools/textures/worn.js`), and each part has a second model in red. Pictures have to be square, so they are filled up with nothing. The models are on the items with the most room, but never on a helmet, which a stand wears as armor whatever its model is, nor on armor of leather, which the game colors brown |
 | 1.9 to 1.14.4 | What a stand wears is drawn from behind too. So a flat box has one side only (`from_behind`), or the two show in stripes |
 | 1.9 to 1.16.1 | What a stand wears is as bright as the place it looks from, which is its feet if it has no size |
 | 1.16.2 to 1.19.3 | It is as bright as the brightest place the stand would reach if it had a size |

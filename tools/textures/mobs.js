@@ -127,12 +127,6 @@ const fluttering = side => [[2, side], [2, side, 0], [2, 0, 1, 0, side * 0.0873]
 const EARS = ['right_ear', 'left_ear']
 const CAMEL = { method: 'createBodyLayer', bones: ['head', ...PAWS] }
 // The reins are there for who rides it.
-const CAMEL_SADDLE = {
-  classes: ['animal/camel/CamelSaddleModel', 'animal/camel/AdultCamelModel', 'animal/camel/CamelModel'],
-  method: 'createSaddleLayer',
-  bones: ['head'],
-  without: ['body', 'hump', 'tail', 'head', 'reins', ...EARS, ...PAWS]
-}
 const SIX_LEGS = ['right', 'left'].flatMap(side => ['front', 'mid', 'hind'].map(at => `${side}_${at}_leg`))
 const SNIFFER = { method: 'createBodyLayer', bones: ['body', 'head', ...SIX_LEGS], walk: ['SnifferAnimation', 'SNIFFER_WALK', ...EARS] }
 // What a nautilus wears is on its shell, which nothing moves. The rest of its body has no boxes there.
@@ -185,15 +179,23 @@ const SITTING_CUB = {
 const SLEEPING_CUB = { body: [-0.17453292, 0, -Math.PI / 2, -1.5, 1.5, -1.5], tail: [-2.1816616, 0, 0, -0.7, 0.9, 0.6], head: [0, -2.0943952, 0, -2, 2.8, -4] }
 // `PandaRenderer.setupRotations` turns all of it by a quarter to sit, and by half to lie on its back, and `PandaModel.setupAnim` puts the parts right. One that sits nearly always eats.
 const PANDA = { method: 'createBodyLayer', bones: ['body', 'head', ...PAWS] }
-const EATING = { right_front_leg: [-0.4, 0, -0.27079642], left_front_leg: [-0.4, 0, 0.27079642], right_hind_leg: [0, 0, 0.5707964], left_hind_leg: [0, 0, -0.5707964] }
-const upright = parts => ({ root: [-Math.PI / 2, 0, 0, 0, 11.216, 8.016], ...parts, ...Object.fromEntries(Object.entries(EATING).map(([leg, turn]) => [leg, [...turn, 0, 0, parts[leg] ?? 0]])) })
-const SITTING_PANDA = upright({ body: [1.7407963, 0, 0, 0, 0, 0], head: [Math.PI / 2, 0, 0, 0, 0, 0] })
-const SITTING_SMALL_PANDA = upright({ body: [0.17453292, 0, 0, 0, 0, -4], head: [Math.PI / 2, 0, 0, 0, -1.5, -8.5], right_front_leg: -3.5, left_front_leg: -3.5, right_hind_leg: -3.5, left_hind_leg: -3.5 })
+const SITTING_PANDA = {
+  root: [-Math.PI / 2, 0, 0, 0, 11.216, 8.016],
+  body: [1.7407963, 0, 0, 0, 0, 0],
+  head: [Math.PI / 2, 0, 0, 0, 0, 0],
+  right_front_leg: [-0.4, 0, -0.27079642, 0, 0, 0],
+  left_front_leg: [-0.4, 0, 0.27079642, 0, 0, 0],
+  right_hind_leg: [0, 0, 0.5707964, 0, 0, 0],
+  left_hind_leg: [0, 0, -0.5707964, 0, 0, 0]
+}
 const onItsBack = low => ({ root: [Math.PI, 0, 0, 0, low, 0], head: [Math.PI / 2, 0, 0, 0, 0, 0], ...Object.fromEntries(PAWS.map(leg => [leg, [0, 0, 0, 0, 0, 0]])) })
 const paddling = (far, times) => [[0, far, times, -Math.PI / 2]]
 const PADDLING = hovering(0.05 * 180 / Math.PI, { right_hind_leg: paddling(-0.6, 3), left_hind_leg: paddling(0.6, 3), right_front_leg: paddling(0.3, 5), left_front_leg: paddling(-0.3, 5) })
 // `CamelAnimation.CAMEL_SIT_POSE` and `CamelBabyAnimation.CAMEL_BABY_SIT_POSE`. It looks around all the same.
 const degrees = n => n * Math.PI / 180
+// What of a camel comes so low when it sits that another stand has to wear it up to 1.16.1.
+const LOWER = ['head', 'right_hind_leg', 'right_front_leg']
+const GROWN_PANDA = ['animal/panda/PandaModel', 'QuadrupedModel']
 const SITTING_CAMEL = {
   body: [0, 0, 0, 0, 19.9, 0],
   tail: [degrees(50), 0, 0, 0, 0, 0],
@@ -295,10 +297,10 @@ export const SHAPES = {
   piglin_baby: { classes: ['monster/piglin/BabyPiglinModel', ...PIGLIN], method: 'createBodyLayer', bones: LIMBS },
   fox: { ...FOUR_LEGS, classes: ['animal/fox/AdultFoxModel', 'animal/fox/FoxModel'] },
   fox_baby: { ...FOUR_LEGS, classes: ['animal/fox/BabyFoxModel', 'animal/fox/FoxModel'] },
-  fox_sitting: { ...FOUR_LEGS, posed: 'fox', classes: ['animal/fox/AdultFoxModel', 'animal/fox/FoxModel'], bones: ['body', 'head', ...PAWS], turned: SITTING_FOX },
-  fox_sleeping: { ...FOUR_LEGS, posed: 'fox', own: [''], classes: ['animal/fox/AdultFoxModel', 'animal/fox/FoxModel'], bones: ['head'], without: PAWS, turned: SLEEPING_FOX },
+  fox_sitting: { ...FOUR_LEGS, posed: 'fox', own: ['right_hind_leg', 'left_hind_leg'], classes: ['animal/fox/AdultFoxModel', 'animal/fox/FoxModel'], bones: ['body', 'head', ...PAWS], turned: SITTING_FOX },
+  fox_sleeping: { ...FOUR_LEGS, posed: 'fox', own: ['', 'head'], classes: ['animal/fox/AdultFoxModel', 'animal/fox/FoxModel'], bones: ['head'], without: PAWS, turned: SLEEPING_FOX },
   fox_sitting_baby: { ...FOUR_LEGS, posed: 'fox_baby', classes: ['animal/fox/BabyFoxModel', 'animal/fox/FoxModel'], bones: ['body', 'head', ...PAWS], turned: SITTING_CUB },
-  fox_sleeping_baby: { ...FOUR_LEGS, posed: 'fox_baby', own: [''], classes: ['animal/fox/BabyFoxModel', 'animal/fox/FoxModel'], bones: ['head'], without: PAWS, turned: SLEEPING_CUB },
+  fox_sleeping_baby: { ...FOUR_LEGS, posed: 'fox_baby', own: ['', 'head'], classes: ['animal/fox/BabyFoxModel', 'animal/fox/FoxModel'], bones: ['head'], without: PAWS, turned: SLEEPING_CUB },
   bee: { ...BEE, classes: ['animal/bee/AdultBeeModel', 'animal/bee/BeeModel'], waves: beating(-0.2618) },
   bee_baby: { ...BEE, classes: ['animal/bee/BabyBeeModel', 'animal/bee/BeeModel'], waves: beating(0.3491) },
   phantom: {
@@ -331,14 +333,10 @@ export const SHAPES = {
   hoglin: { ...HOGLIN, classes: ['monster/hoglin/HoglinModel'] },
   hoglin_baby: { ...HOGLIN, classes: ['monster/hoglin/BabyHoglinModel', 'monster/hoglin/HoglinModel'] },
   ravager: { classes: ['monster/ravager/RavagerModel'], method: 'createBodyLayer', bones: ['neck', 'head', ...PAWS], waves: walking(paws(0.4)) },
-  ...Object.fromEntries([
-    ['', ['animal/panda/PandaModel', 'QuadrupedModel'], SITTING_PANDA, 27.232],
-    ['_baby', ['animal/panda/BabyPandaModel', 'animal/panda/PandaModel', 'QuadrupedModel'], SITTING_SMALL_PANDA, 40.032]
-  ].flatMap(([age, classes, sits, low]) => [
-    [`panda${age}`, { ...PANDA, classes }],
-    [`panda_sitting${age}`, { ...PANDA, posed: `panda${age}`, classes, turned: sits }],
-    [`panda_lying${age}`, { ...PANDA, posed: `panda${age}`, classes, turned: onItsBack(low), waves: PADDLING }]
-  ])),
+  panda: { ...PANDA, classes: GROWN_PANDA },
+  panda_sitting: { ...PANDA, posed: 'panda', own: ['right_hind_leg'], classes: GROWN_PANDA, turned: SITTING_PANDA },
+  panda_lying: { ...PANDA, posed: 'panda', classes: GROWN_PANDA, turned: onItsBack(27.232), waves: PADDLING },
+  panda_baby: { ...PANDA, classes: ['animal/panda/BabyPandaModel', ...GROWN_PANDA] },
   dolphin: { ...DOLPHIN, classes: ['animal/dolphin/DolphinModel'], bones: ['left_fin', 'right_fin', 'tail', 'tail_fin'] },
   dolphin_baby: { ...DOLPHIN, classes: ['animal/dolphin/BabyDolphinModel', 'animal/dolphin/DolphinModel'], bones: ['left_fin', 'right_fin', 'tail', 'tail_fin'] },
   turtle: { ...TURTLE, classes: ['animal/turtle/AdultTurtleModel', 'animal/turtle/TurtleModel', 'QuadrupedModel'], without: ['egg_belly'] },
@@ -386,10 +384,8 @@ export const SHAPES = {
   tadpole: { classes: ['animal/frog/TadpoleModel'], method: 'createBodyLayer', bones: ['tail'], waves: hovering(0.3 * 180 / Math.PI, { tail: [[1, -0.25, 1, -Math.PI / 2]] }) },
   camel: { ...CAMEL, classes: ['animal/camel/AdultCamelModel', 'animal/camel/CamelModel'], walk: ['CamelAnimation', 'CAMEL_WALK', 'root', 'tail', ...EARS] },
   camel_baby: { ...CAMEL, classes: ['animal/camel/BabyCamelModel', 'animal/camel/CamelModel'], walk: ['CamelBabyAnimation', 'CAMEL_BABY_WALK', 'root', 'body', 'tail', ...EARS] },
-  camel_sitting: { ...CAMEL, posed: 'camel', own: [''], classes: ['animal/camel/AdultCamelModel', 'animal/camel/CamelModel'], turned: SITTING_CAMEL },
-  camel_sitting_baby: { ...CAMEL, posed: 'camel_baby', own: [''], classes: ['animal/camel/BabyCamelModel', 'animal/camel/CamelModel'], turned: SITTING_SMALL_CAMEL },
-  camel_saddle: CAMEL_SADDLE,
-  camel_saddle_sitting: { ...CAMEL_SADDLE, posed: 'camel_saddle', own: [''], turned: { body: SITTING_CAMEL.body } },
+  camel_sitting: { ...CAMEL, posed: 'camel', own: ['', ...LOWER], classes: ['animal/camel/AdultCamelModel', 'animal/camel/CamelModel'], turned: SITTING_CAMEL },
+  camel_sitting_baby: { ...CAMEL, posed: 'camel_baby', own: ['', ...LOWER], classes: ['animal/camel/BabyCamelModel', 'animal/camel/CamelModel'], turned: SITTING_SMALL_CAMEL },
   sniffer: { ...SNIFFER, classes: ['animal/sniffer/SnifferModel'] },
   sniffer_baby: { ...SNIFFER, classes: ['animal/sniffer/SniffletModel', 'animal/sniffer/SnifferModel'] },
   // The young ones games before 26.1 have as small grown ones. A part that a layer over it hides isn't there, and neither is one of such a layer that shows nothing.
@@ -422,11 +418,11 @@ export const SHAPES = {
   wolf: { ...WOLF, waves: PADDING },
   wolf_angry: { ...WOLF, posed: 'wolf', turned: { tail: [TAILS.angry, 0, 0] }, waves: STALKING },
   wolf_tame: { ...WOLF, posed: 'wolf', turned: { tail: [TAILS.tame, 0, 0] }, waves: PADDING },
-  wolf_sitting: { ...WOLF, posed: 'wolf', own: [''], bones: ['upper_body', ...WOLF.bones], turned: SITTING_WOLF },
+  wolf_sitting: { ...WOLF, posed: 'wolf', own: ['', 'right_hind_leg', 'tail'], bones: ['upper_body', ...WOLF.bones], turned: SITTING_WOLF },
   wolf_baby: { ...SMALL_WOLF, turned: { tail: [TAILS.wild, 0, 0] }, waves: PADDING },
   wolf_angry_baby: { ...SMALL_WOLF, posed: 'wolf_baby', turned: { tail: [TAILS.angry, 0, 0] }, waves: STALKING },
   wolf_tame_baby: { ...SMALL_WOLF, posed: 'wolf_baby', turned: { tail: [TAILS.tame, 0, 0] }, waves: PADDING },
-  wolf_sitting_baby: { ...SMALL_WOLF, posed: 'wolf_baby', own: [''], turned: SITTING_PUP },
+  wolf_sitting_baby: { ...SMALL_WOLF, posed: 'wolf_baby', own: ['', 'tail'], turned: SITTING_PUP },
   wolf_collar: COLLAR,
   wolf_collar_sitting: { ...COLLAR, posed: 'wolf_collar', bones: ['upper_body'], turned: { upper_body: SITTING_WOLF.upper_body } },
   wolf_collar_baby: SMALL_COLLAR,
@@ -682,7 +678,7 @@ export const LOOKS = [
   { type: 'wandering_trader', kinds: [0], since: 477, shadow: 0.5, layers: [{ shape: 'wandering_trader', picture: 'wandering_trader/wandering_trader' }] },
   ...['hoglin', 'zoglin'].flatMap(type => ['', '_baby'].map(age => ({ type, kinds: [0], baby: !!age, since: 735, shadow: age ? 0.35 : 0.7, layers: [{ shape: `hoglin${age}`, picture: `hoglin/${type}${age}` }] }))),
   { type: 'ravager', kinds: [0], since: 477, shadow: 1.1, layers: [{ shape: 'ravager', picture: 'illager/ravager' }] },
-  ...[[[0, 4, 5]], [[1], 'lazy'], [[2], 'worried'], [[3], 'playful'], [[6], 'aggressive']].flatMap(([kinds, gene]) => ['', '_baby'].flatMap(age => [['', 0], ['_sitting', PANDA_SITS], ['_lying', PANDA_LIES, PANDA_LIES + PANDA_SITS]].map(([how, ...adds]) => ({
+  ...[[[0, 4, 5]], [[1], 'lazy'], [[2], 'worried'], [[3], 'playful'], [[6], 'aggressive']].flatMap(([kinds, gene]) => ['', '_baby'].flatMap(age => (age ? [['', 0, PANDA_SITS, PANDA_LIES, PANDA_LIES + PANDA_SITS]] : [['', 0], ['_sitting', PANDA_SITS], ['_lying', PANDA_LIES, PANDA_LIES + PANDA_SITS]]).map(([how, ...adds]) => ({
     type: 'panda',
     kinds: kinds.flatMap(kind => adds.map(n => kind + n)),
     baby: !!age,
@@ -820,9 +816,6 @@ const GEAR = [
   })),
   { types: NAUTILI, slot: SADDLE, item: 'saddle', layers: [{ shape: 'nautilus_saddle', picture: 'equipment/nautilus_saddle/saddle' }] },
   { types: ['strider'], slot: SADDLE, item: 'saddle', layers: [{ shape: 'strider_saddle', picture: 'equipment/strider_saddle/saddle' }] },
-  // From 1.19.3 on the stand-in is a camel too, and what that wears is seen though nobody sees the camel.
-  ...['camel', 'camel_husk'].flatMap(type => ['camel_saddle', 'camel_saddle_sitting'].map((shape, sits) =>
-    ({ types: [type], until: 761, of: kind => kind === sits, slot: SADDLE, item: 'saddle', layers: [{ shape, picture: `equipment/${type}_saddle/saddle` }] }))),
   ...['wolf_armor', 'wolf_armor_sitting'].map((shape, sits) => ({
     types: ['wolf'],
     of: kind => (kind >= SITS) === !!sits,
@@ -993,9 +986,9 @@ export function dressMobs (pack, client, newest) {
 
 // Where the games up to 1.13.2 have the models: as looks of an item that wears out, behind those it has already (worn.js). A model is as red as it is there,
 // so each part has two, but for what shines. `mobs` says of an item which of its looks is the first of these. Those of one layer are on one item, the plain ones first.
-// Not a helmet, which a stand would wear as one and not show the model of.
+// Not a helmet, which a stand would wear as one and not show the model of, nor armor of leather, which the game colors brown.
 export function wearing ({ bases }) {
-  const shown = bases.filter(b => !b.name.endsWith('_helmet'))
+  const shown = bases.filter(b => !/_helmet$|^leather_/.test(b.name))
   return {
     add (models) {
       const base = shown.reduce((most, b) => b.uses - b.looks > most.uses - most.looks ? b : most)

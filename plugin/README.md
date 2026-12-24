@@ -142,7 +142,7 @@ an old mob of the same shape there, and on 1.9 to 1.12.2 one tropical fish in te
 
 - They turn, look around, turn red when they are hurt and fall when they die. Each walks or swims in its own way, and those with a bow aim. What else only their own models do is missing: a golem that opens a chest, or an
   armadillo rolling up. That one is a ball at once.
-- A happy ghast wears its harness, with the goggles down while somebody rides, and a nautilus its saddle and its armor. A wolf that is tame has its collar in the right color, sits when it is told to, and wears its armor. Foxes sit and sleep, pandas sit and lie on their backs, and camels sit down.
+- A happy ghast wears its harness, with the goggles down while somebody rides, and a nautilus its saddle and its armor. A wolf that is tame has its collar in the right color, sits when it is told to, and wears its armor. Foxes sit and sleep, grown pandas sit and lie on their backs, and camels sit down. A camel's saddle isn't seen up to 1.19.2, nor a camel husk's up to 1.21.4.
 - Boats of pale oak and poplar look like oak ones to games that lack them. Those games draw a boat even when they are told to hide it, so nothing can be shown in its place.
 - A hit or a click goes by the size of the old mob, which is still there although nobody sees it.
 - One that rides something is the old mob, and so are those beyond the nearest 32, or fewer where the mobs have many parts or never hold still: of bogged it is 21, and of happy ghasts 12. Change that number with `newer_mobs` in [the settings](#settings). 32 golems take 0.04 to 0.09 ms of
@@ -182,7 +182,7 @@ The server hands them out itself, and fetches as much from Mojang once for each 
 
 - **Your own steps, and the blocks you dig, break and place yourself,** still sound like the block an older game shows. A game plays these by itself. When somebody else walks, builds or breaks a block, you hear the real sound.
 - **On [1.8](#newer-textures-on-18)** they come with the pack a player turns on there. The file for those who put it in themselves has none.
-- **On a server with [a pack of its own](#a-resource-pack-of-your-own)** or of another plugin players on 1.20.2 and older get them in one file with that pack. There is room for that in most versions if yours has up to 25 MB, and in none if it has 45 or more.
+- **On a server with [a pack of its own](#a-resource-pack-of-your-own)** or of another plugin players on 1.20.2 and older get them in one file with that pack. There is room for that in most versions if yours has up to 23 MB, in half of them with 25, and in none if it has 45 or more.
 - `newer_sounds = false` in [the settings](#settings) turns them off, for a server that pays for what it sends. The textures stay.
 
 Which sounds each version has, from its own game and from the pack: [every sound](../docs/SOUNDS.md).
