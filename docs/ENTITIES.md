@@ -104,6 +104,7 @@ Of the happy ghast only the young look so, on 1.9 to 1.19.3.
 A cow of a cold or a warm place looks so too, on 1.9 to 1.21.4.
 A pig of a cold or a warm place looks so too, on 1.9 to 1.21.4.
 A chicken of a cold or a warm place looks so too, on 1.9 to 1.21.4.
+A wolf of a cold or a warm place looks so too, on 1.9 to 1.20.4.
 
 ## What each one is shown as
 
