@@ -136,6 +136,12 @@ test('a carpet may go on what the client has nothing of, and a slab may not', ()
   assert.deepEqual([why(1, 477), why(8, 477), why(1, 404)], [undefined, 'shape', 'shape'])
 })
 
+test('with armor stands what players sow waits for what lies in the woods', () => {
+  const list = ['torchflower_crop', 'leaf_litter'].map(name => block(name, [look()]))
+  const often = new Map(list.map(b => [b.name, { place: 1, files: 4, wild: 4 }]))
+  assert.deepEqual(fromAfar(list, often, b => b.name === 'leaf_litter' ? 10 : 30).map(b => b.name), ['leaf_litter', 'torchflower_crop'])
+})
+
 test('from 1.17 on the tools that dig a block are those the server names', () => {
   const folder = fs.mkdtempSync(path.join(os.tmpdir(), 'refract-facts-'))
   const one = { states: [[1, [0, 0, 0, 0, true, 1, false, false, false]]] }
