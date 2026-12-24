@@ -58,7 +58,8 @@ pub fn make(hi: i32, lo: i32) -> Store {
         ids.maps.value.entities.set(102, 102)
         ids.maps.value.entities.set(30, 30)
     } else if hi == 210 {
-        set_block(mut ids, 213, 87, 0)
+        // Magma burns, so it is no netherrack to walk on: a lit lamp is as brown, and glows. Its item stays netherrack.
+        set_block(mut ids, 213, 124, 0, false)
         set_block(mut ids, 214, 35, 14)
         set_block(mut ids, 215, 112, 0)
         // Bone block axes Y/X/Z correspond to quartz pillar metadata 2/3/4.
@@ -79,7 +80,7 @@ fn magma_and_polar_bears_are_1_10s_own() ! Error {
     let older = make(210, 110)
     let middle = make(315, 210)
     let newer = make(335, 316)
-    assert((try middle.ids.state(3408)) == 3408 and (try older.ids.state(3408)) == 1392)
+    assert((try middle.ids.state(3408)) == 3408 and (try older.ids.state(3408)) == 1984 and (try older.ids.item(3408)) == 1392)
     // Glazed terracotta, concrete and its powder keep their color, whichever way the first is turned.
     for color in 0..16 {
         // The glaze is as bright as wool. Orange and black are nearer to the terracotta.
