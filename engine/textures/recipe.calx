@@ -717,7 +717,7 @@ fn changed(kind: u8, r: mut Reader, plain: List<u8>, originals: List<u8>) -> Lis
         classes.push(try Class.read(plain.copy()))
         for _ in 0usize..(try r.count(MOST)) { classes.push(try Class.read(try original(mut r, originals))) }
         let method = try r.string(MAX_STRING)
-        let (width, height, scale, picture) = (try r.varint(), try r.varint(), try r.varint(), try r.string(MAX_STRING))
+        let (width, height, scale, lower, picture) = (try r.varint(), try r.varint(), try r.varint(), try r.varint(), try r.string(MAX_STRING))
         var given = List<Given>()
         for _ in 0usize..(try r.count(MOST)) {
             let (what, n) = (try r.varint(), try r.varint())
@@ -732,7 +732,9 @@ fn changed(kind: u8, r: mut Reader, plain: List<u8>, originals: List<u8>) -> Lis
         let moves: Class? = if field == "" { none } else { classes.pop() }
         let goes: Pace? = if field == "" { none } else { some(try pace(classes)) }
         let has_eyes = kind == 8 and try looks(classes)
-        let made_of = try shape(classes, method, given, (width, height), f32.nearest(f64(scale) / 10000.0))
+        var made_of = try shape(classes, method, given, (width, height), f32.nearest(f64(scale) / 10000.0))
+        // Down is the way y goes in a shape.
+        made_of.parts[0].pose.at[1] += f32.nearest(f64(lower) / 1000.0)
         var made = try bones(made_of, names[0], names[1], picture)
         if kind == 8 {
             if not has_eyes { for one in mut made { if one.0.role == Role.Looks { one.0.role = Role.Still } } }

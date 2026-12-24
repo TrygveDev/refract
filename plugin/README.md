@@ -130,14 +130,14 @@ To turn the pack off, set `newer_textures = false` in [the settings](#settings).
 ### Newer mobs
 
 With the pack, players on 1.19.4 and newer see mobs their game lacks as they really look: the copper golem in each stage of its weathering, the bogged, the armadillo, the creaking, the breeze, the happy ghast,
-the nautilus, the zombie nautilus, the parched and the frostbite, and their babies. The same goes for the cows, pigs
+the nautilus, the zombie nautilus, the parched, the frostbite and the sulfur cube with the block it has swallowed, and their babies. The same goes for the cows, pigs
 and chickens of cold and warm places, which 1.21.4 and older don't have. [ENTITIES](../docs/ENTITIES.md) has the versions. Without the pack, and on older versions, each is the closest old mob.
 
 - They turn, look around, turn red when they are hurt and fall when they die. Each walks or swims in its own way, and those with a bow aim. What else only their own models do is missing: a golem that opens a chest, or an
   armadillo rolling up. That one is a ball at once. Saddles, harnesses and the armor of a nautilus don't show.
 - Who rides a happy ghast or a nautilus sees it as the old mob while they do, and everyone else sees the real one.
 - A hit or a click goes by the size of the old mob, which is still there although nobody sees it.
-- One that rides something is the old mob, and so are those beyond the nearest 32. Change that number with `newer_mobs` in [the settings](#settings). 32 golems take 0.04 to 0.09 ms of
+- One that rides something is the old mob, and so are those beyond the nearest 32, or fewer where the mobs have many parts: of bogged it is 21. Change that number with `newer_mobs` in [the settings](#settings). 32 golems take 0.04 to 0.09 ms of
   a tick for each player who sees them.
 
 ### Newer sounds

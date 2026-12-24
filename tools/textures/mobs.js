@@ -34,11 +34,14 @@ const PIG = ['animal/pig/PigModel', 'QuadrupedModel']
 const CHICKEN = ['animal/chicken/ChickenModel']
 const FOUR_LEGS = { method: 'createBodyLayer', bones: ['head', ...PAWS] }
 const BIRD = { method: 'createBodyLayer', bones: ['head', 'right_leg', 'left_leg'] }
+// One cube in another, with nothing in it that moves by itself but what it has swallowed. `SulfurCubeRenderer.scale` draws both small and moves them down to the ground.
+const SULFUR_CUBE = { scale: 0.999, lower: 14.681, bones: ['cube'] }
+const SMALL_SULFUR_CUBE = { scale: 0.999, lower: 18.837, bones: ['cube'] }
 const FROSTBITE = { classes: ['monster/zombie/FrostbiteModel', ...ZOMBIE], method: 'createBodyLayerWithCustomLeftArmsAndLegs', bones: LIMBS }
 
 /**
  * Shapes by name: the model class and what it needs besides, the method, what that is given, how large its picture is where the method doesn't
- * say, how much larger the game draws the mob, the parts that move and those whose boxes aren't shown. A part comes after what it hangs on. With `walk`, the class and
+ * say, how much larger the game draws the mob and how much lower, in sixteenths of a block, the parts that move and those whose boxes aren't shown. A part comes after what it hangs on. With `walk`, the class and
  * the field of its own walk, or of how it hovers. Without, its legs swing as those of most mobs do, and tentacles dangle.
  */
 export const SHAPES = {
@@ -73,22 +76,27 @@ export const SHAPES = {
   chicken_cold: { ...BIRD, classes: ['animal/chicken/ColdChickenModel', 'animal/chicken/AdultChickenModel', ...CHICKEN] },
   chicken: { ...BIRD, classes: ['animal/chicken/AdultChickenModel', ...CHICKEN] },
   chicken_baby: { ...BIRD, classes: ['animal/chicken/BabyChickenModel', ...CHICKEN], bones: ['right_leg', 'left_leg'] },
-  creaking_eyes: { classes: ['monster/creaking/CreakingModel'], method: 'createEyesLayer', bones: ['upper_body', 'head'], without: LIMBS.slice(1), walk: ['CreakingAnimation', 'CREAKING_WALK'] }
+  creaking_eyes: { classes: ['monster/creaking/CreakingModel'], method: 'createEyesLayer', bones: ['upper_body', 'head'], without: LIMBS.slice(1), walk: ['CreakingAnimation', 'CREAKING_WALK'] },
+  sulfur_cube: { ...SULFUR_CUBE, classes: ['monster/slime/SulfurCubeModel'], method: 'createOuterBodyLayer' },
+  sulfur_cube_inner: { ...SULFUR_CUBE, classes: ['monster/slime/SulfurCubeModel'], method: 'createInnerBodyLayer' },
+  sulfur_cube_small: { ...SMALL_SULFUR_CUBE, classes: ['monster/slime/SmallSulfurCubeModel'], method: 'createOuterBodyLayer' },
+  sulfur_cube_small_inner: { ...SMALL_SULFUR_CUBE, classes: ['monster/slime/SmallSulfurCubeModel'], method: 'createInnerBodyLayer' }
 }
 
 const CLIMATES = ['temperate', 'cold', 'warm']
 
 /**
  * What the engine has to know of a mob besides its looks: what of its data says which look it has (`says`) and whether it is a baby, both by minecraft-data's names,
- * and what its arms do if they don't only swing: those of a `skeleton` aim, and those of a `zombie` are stretched out. A variant is the number of an entry in one of the
+ * and what it is `like` if it does more than walk: the arms of a `skeleton` aim, those of a `zombie` are stretched out, and a `cube` is squeezed when it jumps and lands,
+ * and has 1 as its look with something inside it. A variant is the number of an entry in one of the
  * server's registries, which a data pack can change. `among` names that registry and its entries as `LOOKS` counts them. The first is what a mob is if nothing is said, or
  * if it is one of a data pack. With `strides`, how far its legs come for a block it goes and in a tick at most, if its class has an `updateWalkAnimation` of its own.
  */
 export const TYPES = {
   copper_golem: { says: 'weather_state' },
-  bogged: { says: 'sheared', arms: 'skeleton' },
-  parched: { arms: 'skeleton' },
-  frostbite: { baby: true, arms: 'zombie' },
+  bogged: { says: 'sheared', like: 'skeleton' },
+  parched: { like: 'skeleton' },
+  frostbite: { baby: true, like: 'zombie' },
   armadillo: { says: 'armadillo_state', baby: true },
   creaking: { says: 'is_active', strides: [25, 3] },
   breeze: {},
@@ -97,13 +105,15 @@ export const TYPES = {
   happy_ghast: { baby: true },
   cow: { says: 'variant', baby: true, among: ['cow_variant', ...CLIMATES] },
   pig: { says: 'variant', baby: true, among: ['pig_variant', ...CLIMATES] },
-  chicken: { says: 'variant', baby: true, among: ['chicken_variant', ...CLIMATES] }
+  chicken: { says: 'variant', baby: true, among: ['chicken_variant', ...CLIMATES] },
+  sulfur_cube: { baby: true, like: 'cube' }
 }
 
 /**
  * What a mob looks like: its type, for which of what it `says` (0 if nothing, and a yes is 1), whether as a baby, the first protocol that has it, how far its shadow
- * reaches (what its renderer tells `MobRenderer`), and its layers, one over the other: each a picture on a shape, and whether it shines in the dark. A mob that older games
- * have too has no look for 0, and is drawn by them.
+ * reaches (what its renderer tells `MobRenderer`), how high it is where its type doesn't say it, and its layers, one over the other: each a picture on a shape, and
+ * whether it shines in the dark. A layer without a picture is what the mob has inside, in the middle of that shape. A mob that older games have too has no look for 0,
+ * and is drawn by them.
  */
 export const LOOKS = [
   ...['', '_exposed', '_weathered', '_oxidized'].map((worn, kind) => ({
@@ -158,7 +168,20 @@ export const LOOKS = [
       since: 770,
       shadow: baby ? shadow / 2 : shadow,
       layers: [{ shape: baby ? `${type}_baby` : shape, picture: `${type}/${type}_${CLIMATES[i + 1]}${baby ? '_baby' : ''}` }]
-    }))))
+    })))),
+  // Older games have a slime for it. One of size 2 is as large as its shape, and a small one is a baby of size 1.
+  ...[false, true].flatMap(baby => [0, 1].map(kind => ({
+    type: 'sulfur_cube',
+    kinds: [kind],
+    baby,
+    since: 776,
+    shadow: baby ? 0.25 : 0.5,
+    high: baby ? 0.49 : 0.98,
+    layers: [
+      { shape: `sulfur_cube${baby ? '_small' : ''}`, picture: `sulfur_cube/sulfur_cube_outer${baby ? '_small' : ''}` },
+      { shape: `sulfur_cube${baby ? '_small' : ''}_inner`, ...kind === 0 && { picture: `sulfur_cube/sulfur_cube_inner${baby ? '_small' : ''}` } }
+    ]
+  })))
 ]
 
 const shapeNames = Object.keys(SHAPES)
@@ -168,6 +191,7 @@ let next = MOB_NUMBERS
 const numbered = LOOKS.map(look => ({
   ...look,
   layers: look.layers.map(layer => {
+    if (!layer.picture) return layer
     const number = next
     next += SHAPES[layer.shape].bones.length + 1
     return { ...layer, number }
@@ -176,9 +200,9 @@ const numbered = LOOKS.map(look => ({
 
 /** What the plugin makes of a shape: the model of bone `part`, or with none the sheet that says where all of them are joined. */
 export function made (name, picture, part) {
-  const { classes, method, given = [], size = [0, 0], scale = 1, bones, without = [], walk } = SHAPES[name]
+  const { classes, method, given = [], size = [0, 0], scale = 1, lower = 0, bones, without = [], walk } = SHAPES[name]
   const files = classes.map(c => `/${MODELS}${c}.class`)
-  const how = { method, given, size, scale, bones, without, picture }
+  const how = { method, given, size, scale, lower, bones, without, picture }
   if (part !== 'sheet') return mobPart(files, how, part)
   return mobPart(walk ? [...files, `/${WALKS}${walk[0]}.class`] : files, { ...how, walk: walk?.[1] ?? '' }, part)
 }
@@ -195,9 +219,10 @@ export function dressMobs (pack, client) {
   const own = pack.protocols.at(-1)
   // The first model of a shape has its boxes, and the others are that one with another picture.
   const boxes = new Map()
-  for (const { type, kinds, baby = false, since, shadow, layers } of numbered) {
+  for (const { type, kinds, baby = false, since, shadow, high, layers } of numbered) {
     if (own >= since) continue
     for (const { shape, picture, number } of layers) {
+      if (!picture) continue
       const short = picture.replaceAll('/', '_')
       const name = `refract:item/mob/${short}`
       pack.files.set(`assets/refract/textures/${name.slice(8)}.png`, copy(`textures/entity/${picture}.png`))
@@ -211,7 +236,7 @@ export function dressMobs (pack, client) {
       }
     }
     const shown = layers.map(({ shape, shines, number }) => ({ shape: shapeNames.indexOf(shape), shines, number }))
-    for (const kind of kinds) pack.mobs.push({ type, kind, baby, shadow, layers: shown })
+    for (const kind of kinds) pack.mobs.push({ type, kind, baby, shadow, high, layers: shown })
   }
   if (!entries.length) return
   const usual = `minecraft:item/${CARRIER}`

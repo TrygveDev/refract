@@ -75,7 +75,7 @@ place(bone) = place(on) + turn(on) * joint
 
 `steps` and `speed` are what every game counts for a mob that walks (`WalkAnimationState`): each tick `speed` goes 0.4 of the way to four times the blocks walked in the tick, 1 at most, and `steps` grows by it. A baby's `steps` count three times.
 
-**Arms** that do more than swing (`TYPES` in `mobs.js`, `Likenesses.arms_of`), with the angles the game gives them:
+**More than a walk.** What a mob is `like` in `TYPES` in `mobs.js` says what else it does. Two do it with their arms (`Likenesses.arms_of`), with the angles the game gives them:
 
 | Mob | When | What they do |
 |---|---|---|
@@ -84,6 +84,10 @@ place(bone) = place(on) + turn(on) * joint
 | `zombie` | Always | Both are stretched out ahead, and higher when it attacks |
 
 What it holds, and its armor, is drawn by the stand-in, which is a skeleton or a zombie too and holds its arms the same way.
+
+The third is a `cube`, which is a sulfur cube. It gets higher and narrower when it jumps, and lower and wider when it lands (`leaps`, `spring` and `taller` in `likeness.calx`, by `AbstractCubeMob.tick`). The server says with every step
+whether a mob is on the ground. And it shows **what it has inside**: the block it has swallowed comes as what it wears on its body, and with one there it has the look 1. The inner layer of that look has no models and the number 0 (`INSIDE`).
+Its shape only says where the block is, and the display there gets the server's own stack, which goes through all steps as any other item does. So a block the player's game doesn't have looks as it does everywhere else.
 
 **A walk of its own** is an animation in Mojang's code: a class with the angles and places of each part at some points in time, which the model lays over the way the mob stands. `shapes.animation` follows that code as it follows
 the boxes, and `bones.walk_of` reads the animation at 16 points of a round, so a server has nothing to work out but a place between two of them:
@@ -112,7 +116,7 @@ and `among` in `TYPES` says which look each name is. The first name has the look
 data on, so a farm full of usual cows costs nothing more. If a command changes the variant of such a cow, it is seen once the player comes back to it.
 
 `Pack.mobs` has them all as `Mob`: the type, which look, whether it is a baby's, how wide its shadow is, how high the mob is, and its layers.
-A **layer** is a picture on a shape, with the number of its first model. Bone `n` of that layer is model `number + n`. The numbers start at 14,200,000 (`MOB_BASE`) and are the same in every pack. A layer that `shines` is as
+A **layer** is a picture on a shape, with the number of its first model. Bone `n` of that layer is model `number + n`, unless it is what the mob has inside. The numbers start at 14,200,000 (`MOB_BASE`) and are the same in every pack. A layer that `shines` is as
 bright at night as by day. Glowing eyes are a layer: the mob's shape with all but the head left out (`without`), and the picture with only the eyes. It has the same
 size as the layer below it: where two faces are in one place, a game shows the one it draws last.
 
@@ -145,7 +149,8 @@ The **name** of a mob would hang on the stand-in at its height, and an invisible
 **The stand-in is seen instead**
 - while the mob rides something or is ridden into place by it, because a carrier can't sit there too,
 - by who rides it: their game moves the mob before the server knows, and its parts would come behind,
-- when there are more mobs near the player than `newer_mobs` in the settings (32 if not changed). The nearest get their looks, looked for twice in a second,
+- when there are more mobs near the player than `newer_mobs` in the settings (32 if not changed). The nearest get their looks, looked for twice in a second. Together they have eight displays for each at most, as many as a copper golem needs, so 32 mobs
+  with twelve, such as a bogged, are 21,
 - for a player who hasn't taken the pack, and until the pack is loaded,
 - on a server whose own pack changes leather horse armor, for 1.20.3 to 1.21.1.
 
@@ -170,16 +175,18 @@ move. `engine/steps/s761_762` does all of this for block displays already.
 1. Find its model class in Mojang's jar (`net/minecraft/client/model/`), the method that has its boxes, and the names of its parts. The renderer's class says which pictures it has and how large its shadow is.
 2. Add the shape to `SHAPES` in `mobs.js`: the class, the method, and in `bones` only the parts that move. Each is a display for every player who sees the mob. If its
    `setupAnim` calls `applyWalk`, or `apply` for how it hovers, name the class and the field of that animation in `walk`.
-3. Add the type to `TYPES` there: what of its data says which look it has, by its name in minecraft-data, whether it can be a baby, and what its arms do.
-4. Add its looks to `LOOKS` there: the type, for which values of that, the first protocol that has it, its shadow and its layers.
+3. Add the type to `TYPES` there: what of its data says which look it has, by its name in minecraft-data, whether it can be a baby, and what it is `like` if it does more than walk.
+4. Add its looks to `LOOKS` there: the type, for which values of that, the first protocol that has it, its shadow and its layers. If its renderer has a `scale` of its own, the shape needs `scale` and `lower`.
 5. `node tools/textures/build.js`. If `shapes.calx` doesn't know a call the class makes, it says which.
-6. Look at it beside the real one in Mojang's own game: `tests/harness/scenes/mobs-as-themselves.json`, `newer-mobs.json`, `mobs-that-hover.json` and `cold-and-warm-animals.json` ([REAL_CLIENTS](REAL_CLIENTS.md)).
+6. Look at it beside the real one in Mojang's own game: `tests/harness/scenes/mobs-as-themselves.json`, `newer-mobs.json`, `mobs-that-hover.json`, `cold-and-warm-animals.json` and `sulfur-cubes.json` ([REAL_CLIENTS](REAL_CLIENTS.md)).
 
 A mob Mojang changes in a later version comes out right by itself, as long as its class and parts keep their names.
 
 ## What differs from the real mob
 
 - **It doesn't do what only its own model does**: a golem that opens a chest, a creaking that strikes, a skeleton that waves. An armadillo is a ball at once, without rolling up. Each looks around and walks.
+- **What the stand-in's own game does with it is still seen.** On 1.19.4 to 1.20.2 a breeze smokes, because its stand-in is a blaze, and where a sulfur cube lands there are a slime's green drops.
+- **A sulfur cube that is about to blow up** doesn't flash or swell.
 - **A saddle, a harness or the armor of a nautilus isn't there**, on the real mob as on its stand-in.
 - **Boats and rafts stay what they are now.** A boat that is told to be invisible is drawn all the same.
 - **Who is a spectator sees the stand-in** as a ghost inside the real mob, as invisible mobs look to spectators.

@@ -15,7 +15,7 @@
 ///   coats:  items: the ones they go as; patterns: count of states, and for each of those its count of models and their
 ///           numbers among the block's times 8, plus which side of the block it is shown from (`Model`); blocks: first state since, pattern, first model, which of the items
 ///   mobs:   type, which of the type's looks times 2, plus 1 if it is a baby's, how wide its shadow is and how high it stands in hundredths of a block, and its layers: which shape
-///           times 2, plus 1 if it shines, and the number of its first model behind `MOB_BASE`
+///           times 2, plus 1 if it shines, and the number of its first model behind `MOB_BASE` and one more, or 0 for what the mob has inside
 /// names: item since, text name in the game's registry or nothing, text English name or nothing, how rare it is,
 ///   slot it is worn in or 0, and with a slot: text what it looks like there
 /// ```
@@ -170,6 +170,8 @@ pub struct Model {
 pub const COAT_BASE: i32 = 14100000
 /// The number of the first model of a mob is this and more.
 pub const MOB_BASE: i32 = 14200000
+/// The number of a layer that has no model, because it is what the mob has inside.
+pub const INSIDE: i32 = 0
 /// More than any item can be used.
 const MOST_USES: i32 = 2048
 
@@ -256,7 +258,7 @@ pub struct Layer {
     pub shape: usize
     /// Whether it is as bright in the dark as in the light.
     pub shines: bool
-    /// The model of its first bone. Those of the others follow.
+    /// The model of its first bone. Those of the others follow. Or `INSIDE`, and the shape only says where that is.
     pub number: i32
 }
 
@@ -279,7 +281,7 @@ pub struct Looks {
     pub bases: u32
 }
 
-const FORMAT: u8 = 7
+const FORMAT: u8 = 8
 const MOST: usize = 65536
 
 // The data is generated, and a test reads it all, so a fault in it is a build fault and panics.
@@ -452,8 +454,8 @@ fn body(r: mut Reader, names: usize) -> Looks ! WireError {
         let (kind, look) = (try r.varint(), try r.varint())
         var mob = Mob { kind: kind, look: look / 2, baby: look % 2 == 1, shadow: f64(try r.varint()) / 100.0, high: f64(try r.varint()) / 100.0, layers: [] }
         for _ in 0usize..(try r.count(MOST)) {
-            let shape = try r.varint()
-            mob.layers.push(Layer { shape: usize.wrap(shape / 2), shines: shape % 2 == 1, number: MOB_BASE + (try r.varint()) })
+            let (shape, model) = (try r.varint(), try r.varint())
+            mob.layers.push(Layer { shape: usize.wrap(shape / 2), shines: shape % 2 == 1, number: if model == 0 { INSIDE } else { MOB_BASE + model - 1 } })
         }
         mobs.push(mob)
     }
