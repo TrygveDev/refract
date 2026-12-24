@@ -765,7 +765,7 @@ why the engine does this, since no bot changes a mob by itself. Seen before and 
 
 Newer mobs are in `tests/harness/scenes/husbandry.json`: twenty clicks on ones that an older game shows as another. Without this (run 51197815160) wheat
 went into a strider and a camel, cod into an armadillo and bones into a fox, a strider gave milk, and an orange dye colored a goat. With it (run 51199490102) all of that is gone on 1.8.9, 1.12.2, 1.15.2, 1.18.2 and 1.20.4, but for the
-hearts over the strider on 1.8.9.
+hearts over the strider on 1.8.9. Those go since the engine tells 1.8 that nothing was fed (`tests/harness/scenes/hearts-over-the-fed.json`).
 The same scene shows what a mob does that comes before its chunk. In runs 51199490102 and 51200592690 the armadillo wasn't there on 1.12.2, and the click went to the ground. The server had sent it before its chunk,
 and the client had six mobs in its queue that were gone by then. With `engine/early.calx` (runs 51204926972 and 51204932244) seven mobs wait for their chunk in each game, the armadillo
 is there on 1.12.2, and all twenty clicks are right on 1.12.2 and 1.13.2. `calx test engine/early_test.calx` tests who waits and for how long.
