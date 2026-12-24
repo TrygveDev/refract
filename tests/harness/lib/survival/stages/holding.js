@@ -16,27 +16,36 @@ const hands = protocol => protocol < 210 ? 5 : protocol < 477 ? 6 : protocol < 7
  * it holds, stops repeating, and tells the server when the button is let go (`LocalPlayer.onSyncedDataUpdated`,
  * read in 1.12.2 to 1.20.1). 1.8 is never told. `press` is what the button does, a use of the item alone unless
  * given. `during` runs just before the button is let go.
+ *
+ * Up to 1.13.2 the game only goes on with the very stack it began with (`EntityLivingBase.updateActiveHand`, 1.8.9 to 1.13.2). Any
+ * stack the server puts in that slot is another one to it, so it stops without a word, and clicks anew while the button is down.
  */
 export async function hold (ctx, ms, { press = () => ctx.client.useItem(), during } = {}) {
   const { client, protocol } = ctx
   const item = itemName(clientStack(protocol, client.slots()[36])?.name ?? 'air', protocol)
-  let using = HELD.has(use(item, protocol))
-  const undo = protocol < 107 ? () => {} : listen(client, (name, p) => {
-    if (name !== 'entity_metadata' || p.entityId !== client.selfId()) return
+  const byItself = HELD.has(use(item, protocol))
+  let using = false
+  const undo = listen(client, (name, p) => {
+    if (protocol < 477 && inHand(client, name, p)) using = false
+    if (protocol < 107 || name !== 'entity_metadata' || p.entityId !== client.selfId()) return
     const told = p.metadata.find(m => m.key === hands(protocol))
     if (told) using = Boolean(told.value & 1)
   })
   // By the bot's own ticks, and not by the clock: a bot that is behind makes several at once, as the game does.
   let ticks = 0
   let failed = null
-  const again = () => {
-    if (using || ++ticks < 4) return
+  const click = async () => {
     ticks = 0
-    Promise.resolve(press()).catch(e => { failed = e })
+    if (byItself) using = true
+    await press()
+  }
+  const again = () => {
+    ticks++
+    if (!using && ticks >= 4) click().catch(e => { failed = e })
   }
   let deaf = () => {}
   try {
-    await press()
+    await click()
     deaf = eachTick(client, again)
     await ctx.idle(ms)
     if (failed) throw failed
@@ -46,6 +55,13 @@ export async function hold (ctx, ms, { press = () => ctx.client.useItem(), durin
     if (await ctx.until(() => using, 300)) client.letGo()
     return seen
   } finally { deaf(); undo() }
+}
+
+/** Whether a packet puts a stack in the hand, also the one that is there already. */
+function inHand (client, name, p) {
+  if (name === 'window_items') return p.windowId === 0
+  if (name !== 'set_slot') return false
+  return p.windowId === 0 ? p.slot === 36 + client.held() : p.windowId === -2 && p.slot === client.held()
 }
 
 /** Calls `tell` on every tick of the bot. Gives what ends that. */
@@ -128,9 +144,48 @@ async function spears (ctx, start, seen) {
   }
 }
 
+/** How long a crossbow takes to load: 25 ticks. */
+const LOADING = 1250
+
+/** A crossbow is loaded once after its time, however long the button is held, shoots at the next click, and is empty then. */
+async function crossbow (ctx, start, inTheHand, flying) {
+  const { server } = ctx
+  const state = async () => {
+    const { components } = await inTheHand() ?? { components: {} }
+    return {
+      loaded: Boolean(components['minecraft:charged_projectiles']?.length),
+      shots: components['minecraft:damage'] ?? 0,
+      arrows: (await server.inventory())[37]?.count ?? 0
+    }
+  }
+  const seen = {}
+  // Whether what the server has after `ms` of the button is `loaded`, `shots` and `arrows`.
+  const after = async (label, ms, loaded, shots, arrows) => {
+    await hold(ctx, ms)
+    await ctx.idle(400)
+    const now = seen[label] = await state()
+    if (now.loaded !== loaded || now.shots !== shots || now.arrows !== arrows) {
+      ctx.problem(`crossbow, ${label}: ${now.loaded ? 'loaded' : 'empty'} with ${now.arrows} arrows left after ${now.shots} shots, not ${loaded ? 'loaded' : 'empty'} with ${arrows} after ${shots}`)
+    }
+  }
+  const fresh = async () => {
+    await start('crossbow')
+    await ctx.give(37, 'arrow', 9)
+  }
+  await fresh()
+  await after('held 0.8 s', 800, false, 0, 9)
+  await after('held 1.6 s', LOADING + 350, true, 0, 8)
+  await after('a click', 60, false, 1, 8)
+  if (!await ctx.until(() => flying('arrow'), 1500)) ctx.problem('crossbow: empty after the shot, with no arrow in the air')
+  await after('another click', 60, false, 1, 8)
+  await fresh()
+  await after('a new one held 3 s', 3000, true, 0, 8)
+  return seen
+}
+
 export default {
   name: 'holding',
-  timeoutMs: 120000,
+  timeoutMs: 150000,
   async run (ctx) {
     const { server, client, protocol } = ctx
     const seen = {}
@@ -139,7 +194,7 @@ export default {
     await server.order(`tp ${ctx.username} ${HOME.x + 0.5} ${HOME.y} ${HOME.z + 0.5} 90 0`)
     await ctx.idle(300)
     const usesIt = () => uses(eye, client.selfId(), protocol)
-    const inHand = async () => (await server.inventory())[36]
+    const inTheHand = async () => (await server.inventory())[36]
     const flying = async type => (await server.ask(`execute if entity @e[type=minecraft:${type}]`)).some(l => l.startsWith('Test passed'))
     const start = async (item, count) => {
       await server.order(`clear ${ctx.username}`)
@@ -178,25 +233,13 @@ export default {
       if (await hold(ctx, 900, { during: () => flying('trident') })) ctx.problem('trident: thrown before the button was let go')
       seen.trident = Boolean(await ctx.until(() => flying('trident'), 1500))
       if (!seen.trident) ctx.problem('trident: not thrown when the button was let go')
-      if (await inHand()) ctx.problem('trident: still in the hand')
+      if (await inTheHand()) ctx.problem('trident: still in the hand')
 
-      await start('crossbow')
-      await ctx.give(37, 'arrow', 5)
-      await hold(ctx, 1600)
-      const loaded = await ctx.until(async () => (await inHand())?.components['minecraft:charged_projectiles']?.length, 1500)
-      if (!loaded) ctx.problem('crossbow: not loaded after 1.6 s')
-      else {
-        await hold(ctx, 60)
-        if (!await ctx.until(() => flying('arrow'), 1500)) {
-          const left = (await inHand())?.components['minecraft:charged_projectiles']?.length
-          ctx.problem(`crossbow: loaded, and ${left ? 'doesn\'t shoot' : 'empty after the shot, with no arrow in the air'}`)
-        }
-      }
-      seen.crossbow = Boolean(loaded)
+      seen.crossbow = await crossbow(ctx, start, inTheHand, flying)
 
       // One click empties it by one, and holding by all.
       await start(contents)
-      const left = async () => (await inHand())?.components['minecraft:bundle_contents']?.length ?? 0
+      const left = async () => (await inTheHand())?.components['minecraft:bundle_contents']?.length ?? 0
       await hold(ctx, 60)
       await ctx.idle(1000)
       seen.bundle = [await left()]
@@ -206,6 +249,12 @@ export default {
       await ctx.idle(300)
       seen.bundle.push(await left())
       if (seen.bundle[1]) ctx.problem(`bundle: ${seen.bundle[1]} stacks left after holding for 1.8 s`)
+      // The first goes at once and the next after half a second. What is left when the button goes up stays.
+      await start(contents)
+      await hold(ctx, 300)
+      await ctx.idle(1200)
+      seen.bundle.push(await left())
+      if (!seen.bundle[2]) ctx.problem('bundle: went on emptying after the button was let go')
 
       const sand = at(2, 0, 0)
       ctx.touch(sand, 'suspicious_sand', 'sand')
