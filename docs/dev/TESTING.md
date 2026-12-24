@@ -784,7 +784,8 @@ games, before and after:
 From 1.21.2 on Refract leaves these mobs alone, and 26.4.1 itself loses the riders the same way with no Refract between it and the server.
 
 `tests/harness/scenes/mobs-stay.json` is about mobs that stand still while the player takes the resource pack in the world, and Refract has the chunks come once more: a cow, a sheep, a villager, an armor stand, a pig in a boat,
-two item frames and a painting. Before (run 51623713713) all of them were gone on 1.8.9, 1.9.4 and 1.12.2, and only a sheep that came later was there. On 1.13.2 they stayed. Now (runs 51623732082 and 51625293380) they stay on all of them.
+two item frames and a painting. Before (run 51623713713) all of them were gone on 1.8.9, 1.9.4 and 1.12.2, and only a sheep that came later was there. On 1.13.2 they stayed. Now (runs 51623732082 and 51625293380) they stay on all of them. The player's own body, seen from behind with F5, went too
+(run 51619936538, on 1.8.9 and 1.12.2), and stays now (run 51628078686).
 
 The name and the stew stayed even so, because nothing sent afterwards takes them back. Since a trial key is shown as leather and a shelf mushroom
 as rabbit hide, both are gone too, with the packs and without (runs 50981907506 and 50982712896).
