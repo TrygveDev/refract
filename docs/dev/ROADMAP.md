@@ -102,7 +102,7 @@ packets. What is left:
   when the pack is taken in the world, doesn't bring them either ([why](../steps/notes/s340_393.md#a-chunk-the-client-has-already)). *Read in code*.
 - **The light of a stand-in, once a block is put down.** A chunk comes with the server's light, so what stands there when a player comes is lit right. After
   a change the game works the light out by itself, from the block it is shown, until the chunk is sent again: a lightning rod shines up to 1.16.5, since an
-  end rod does, and glow berries, lava in a cauldron and a charged respawn anchor give none. Up to 1.12.2 the light of a light block goes too, since that is air there: within a minute around
+  end rod does, a magma block on 1.9 is as bright as the lamp it goes as, and glow berries and a charged respawn anchor give none. With the pack lava in a cauldron gives none either. Up to 1.12.2 the light of a light block goes too, since that is air there: within a minute around
   the player, and within 4 to 20 minutes everywhere once the chunks have come a second time, such as when the pack is taken in the world. From 1.17 to 1.20.2 it is only weathered and oxidized copper bulbs, trial
   spawners and vaults, which stay dark. The server sends light only to who has the chunk at the edge of their view, as Mojang's does, and a plugin
   can't ask for it. *Read in code*, and counted from the games' own light of each block. It takes a call in Calcite that sends one player a chunk's light. Up to 1.13.2 light comes only with the
@@ -118,7 +118,17 @@ packets. What is left:
 - **Slow Falling begins late** up to 1.12.2. The player is told of it once they fall, which is there two moves later on a line of 100 ms: from a ledge five blocks high they come down about two thirds of a
   second sooner than on 26.4.1, and from 25 blocks as late (*its own game*, scene `falls.json`). 1.8 begins only 2.3 blocks down, since what is told then could take the next jump from who has just landed. To begin
   sooner Refract would have to know the ground before the player.
-- **Stand-ins that are solid where the block is not.** Powder snow can be stood on up to 1.16.5 by who has no pack, on 1.8 by who has not turned it on (*measured* with bots). [BLOCKS](../BLOCKS.md) has them all, on every version. Start: the block tables ([MAPPINGS](MAPPINGS.md)).
+- **Stand-ins that are solid where the block is not.** Powder snow can be stood on up to 1.16.5 by who has no pack, on 1.8 by who has not turned it on (*measured* with bots), and who stands on it freezes all the same. So it is white glass there and not
+  snow, which nobody would step off. A cauldron of lava is a burning furnace there, and who stands on it burns as in the lava (*measured*, scene `what-hides-a-danger.json`). [BLOCKS](../BLOCKS.md) has them all, on every version. Start: the block tables ([MAPPINGS](MAPPINGS.md)).
+- **Stand-ins that still mislead who has no pack** (candidates *seen* beside each other in Mojang's own 1.12.2, 1.16.5 and 26.4.1, run 51669812897):
+  - Copper ore is iron ore up to 1.16.5, so one digs it for iron. No older ore has its color, and the only green one is emerald's.
+  - A barrel is a crafting table up to 1.13.2. A brown shulker box (1.11 and newer) is as brown and holds things too, but that game draws it only with its block entity. What stands in has to answer
+    a click, or the game puts down the block in the hand, and has to be a whole block, or the server puts back who stands on it: a chest is lower.
+  - Suspicious sand and gravel are plain sand and gravel up to 1.19.3, so nobody knows where to brush.
+  - An icicle and a sulfur spike are a wall of cobblestone up to 1.16.5. One of diorite and one of sandstone (1.14 and newer) are nearer, but both blocks come down as pointed dripstone, which older steps can't tell apart.
+  - Leaf litter is a dead bush up to 1.21.4. A brown carpet is as flat, but one steps up onto it.
+- **What has no look of its own with the pack yet**, what is met most first: chains up to 1.15.2, hanging signs up to 1.19.2, a grindstone up to 1.13.2, soul fire up to 1.12.2, twisting and weeping vines on 1.13.2 to 1.15.2,
+  pointed dripstone up to 1.16.5, icicles up to 1.19.3, sulfur spikes up to 1.18.2, lit candles up to 1.16.5.
 - **A refused placing is only tried on samples**: doors, beds, a tall plant, fences and what else is joined to its neighbours, and buckets when the
   server says no (scenes `refused-halves.json` and `refused-neighbours.json`, and `protected` and `buckets` in the survival suite). What is allowed has been gone through: every item placed on land and in water, and
   every block clicked with an empty hand and 29 items, does on 1.8.9, 1.9.4, 1.12.2, 1.13.2, 1.14.4, 1.16.5, 1.17.1, 1.19.4, 1.20.4 and 1.21.1 what it does on 26.4.1
@@ -168,8 +178,8 @@ packets. What is left:
 [ENTITIES](../ENTITIES.md) has every entity on every client, with its stand-in, size, name and what is lost. Nothing here throws a client
 out. All *read in the client's files* unless it says otherwise.
 
-- **Stand-ins of another size**, *measured* with the table, where the old game has nothing closer that also moves and answers as the entity does: a turtle is a squid and a phantom a bat up to 1.12.2, a bee a
-  parrot or a bat up to 1.14.4, a warden an iron golem up to 1.18.2, a camel a horse up to 1.19.2 so that it can be ridden, a llama a horse up to 1.10.2. Start: `tools/datagen/mappings/fallbacks.txt`.
+- **Stand-ins of another size**, *measured* with the table, where the old game has nothing closer that also moves and answers as the entity does: a turtle is a squid up to 1.12.2 and a phantom a bat up to 1.10.2, a bee a
+  parrot or a bat up to 1.14.4, a copper golem a villager's child up to 1.20.4, a ravager an iron golem up to 1.13.2, a hoglin a cow up to 1.9.4, a camel a horse up to 1.19.2 so that it can be ridden, a llama a horse up to 1.10.2. Start: `tools/datagen/mappings/fallbacks.txt`.
 - **Newer mobs as they really look**: with the pack, the copper golem, bogged, armadillo, creaking, parched, frostbite, happy ghast, breeze, sulfur cube and both nautiluses on 1.9 and newer, and the cows, pigs and chickens of cold and warm places ([MOB_LOOKS](MOB_LOOKS.md)). So are the wolves of all coats before 1.20.5, wild, angry, tame with a collar, sitting and in armor. They walk and swim as the client's own animations say, and wear their harnesses, saddles and armor. The camel husk is one before 1.21.11, and before 26.1 the young of nearly all mobs have the shapes they got there. A young squid is still a small grown one. One that is scaled (`minecraft:scale`) has its usual size, and boats of pale oak and poplar stay oak ones: a boat is drawn although it is told to be invisible, and the player has to be able to row what is there. *Seen in Mojang's own game* on 1.20.1, 1.21.4 and 1.21.10.
 - **Up to 1.19.3 those mobs are [on armor stands](MOB_LOOKS.md#on-armor-stands)**, 16 for a player, and 37 more that only these games lack, such as a drowned on 1.12.2 or a warden on 1.18.2. What is missing there:
   - *The rarer tropical fish on 1.9 to 1.12.2* go as the usual one most like them, so the pattern of one in ten isn't its own.

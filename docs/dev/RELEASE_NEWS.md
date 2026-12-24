@@ -30,11 +30,14 @@ What isn't clear from the titles of the pull requests. Take a line away once it 
   that names blocks, and with the pack no newer block on any version. The tooltip names the right blocks (#721).
 - A chest and an inventory full of full shulker boxes take about a third less time on every older version, and on 1.10.2 and older a chest of anything does too (#654).
 - A chunk with many signs takes about half the time on every older version, and one with many heads a third less on 1.8.9 (#663).
+- With `whole_height = true` or `true_heights = true`, players on 1.16.5 and older with the pack have their clouds again. The server makes those packs once more at its first start, and players download them
+  again (#672).
 - A chest and an inventory of blocks, food and other plain things take a quarter of the time on 1.12.2 and older (#670).
 - A chest of full written books takes about half the time on every older version (#673).
 - A chest and an inventory of enchanted gear take about a fifth less time on 1.15.2 and older (#676).
 - On a server with a data pack of many biomes, the longest call of a join takes a little over half as long, on every older version (#680).
 - A wall of chests is there in full on 1.8 to 1.12.2. Those games showed only its first chest, so most of a storage room was invisible (#650).
+- On 1.12.2 and older a comparator that is on looks like one. It was dark and pointed the wrong way. And levers on a floor or a ceiling lie as they were set, not crosswise (#736).
 - Mobs that stand still, item frames, paintings and armor stands stay in sight on 1.8 to 1.12.2 when a player takes the pack in the world. They were gone until they moved or the player
   came back, and nearly every player of 1.8 takes it there the first time (#662).
 - Cushions are as high as they are on 26.4.1 for players on 1.9 to 1.19.3, with or without the pack. They were flat as a carpet. And from 1.20.2 to 1.21.1 players sit on top of it, not a quarter of a block too low (#694).
@@ -49,6 +52,8 @@ What isn't clear from the titles of the pull requests. Take a line away once it 
 - Newer potions say what they are. Up to 1.20.4 wind charging, weaving, oozing and infestation were an "Uncraftable Potion" with "No Effects" in a pink bottle, on 1.8 a bottle of water. Now they have
   their name, their color, what they do and for how long. So do the turtle master and slow falling up to 1.12.2, freezing up to 26.3, and an ominous bottle says its omen. A potion that a plugin puts
   together itself has the color of what is in it, where it was pink up to 1.20.4 (#703).
+- Without the pack, a warden is now an enderman up to 1.18.2 and no longer an iron golem, a phantom is a vex on 1.11 to 1.12.2 and no longer a bat, and a copper golem is a villager's child up to 1.20.4 and no
+  longer a vex. So an enemy looks like one, and a friend too. With the pack, a breeze no longer smokes black up to 1.20.2 (#661).
 - Menus of plugins are clean up to 1.21.4. A sword that is a button said how much damage it does although the plugin hides that, a disc what is on it, and up to 1.20.4 a pane that only
   fills a place said "Gray Stained Glass Pane" (#709).
 - More blocks are said to act as on 26.4.1 than before, by 0.1 to 0.8 points, and by 2 to 3.3 on 1.9 to 1.12.2 (1.12.2: 952, now 995). That is only **counted more exactly**, and nothing new in play:

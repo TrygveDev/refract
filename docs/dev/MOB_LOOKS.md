@@ -1,6 +1,6 @@
 # Newer mobs as themselves
 
-A game that lacks a mob gets another one in its place, its *stand-in*: a copper golem is a bat, a vex or an iron golem, depending on the version. With Refract's pack a player on 1.9 or
+A game that lacks a mob gets another one in its place, its *stand-in*: a copper golem is a villager's child or a small iron golem, depending on the version. With Refract's pack a player on 1.9 or
 newer sees the real mob instead: its shape, its picture, the way it turns and walks. This page says how, and how to add one.
 
 - [What is where](#what-is-where)
@@ -274,7 +274,8 @@ A mob Mojang changes in a later version comes out right by itself, as long as it
 ## What differs from the real mob
 
 - **It doesn't do what only its own model does**: a golem that opens a chest, a creaking that strikes, a skeleton that waves. An armadillo is a ball at once, without rolling up. Each looks around and walks.
-- **What the stand-in's own game does with it is still seen.** On 1.19.4 to 1.20.2 a breeze smokes, because its stand-in is a blaze, and where a sulfur cube lands there are a slime's green drops.
+- **What the stand-in's own game does with it is still seen.** Where a sulfur cube lands there are a slime's green drops. Two stand-ins do so all the time, a breeze's blaze that smokes and crackles and a warden's enderman in its purple cloud, so with the pack another mob of about that size is behind the parts
+  (`HIDES` in `likeness.calx`). It is seen where the stand-in would be.
 - **A sulfur cube that is about to blow up** doesn't flash or swell.
 - **A wolf holds its tail as high as one in full health**, doesn't tilt its head for a bone and doesn't shake itself. Its armor has no color and no cracks, and none on the legs, which would be four more parts for a few dots.
   A pale one is the game's own wolf, so its armor isn't seen.

@@ -8,7 +8,7 @@ import { fileURLToPath, pathToFileURL } from 'node:url'
 import { embedded, stale } from './build.js'
 import { CLIENTS, meta } from './clients.js'
 import { blocks, items, states } from './data.js'
-import { Files } from './files.js'
+import { Files, SINCE } from './files.js'
 import { dressWorn, restsFor, staysFor } from './items.js'
 import { MAPPINGS, sources } from './kept.js'
 import { below } from './mappings.js'
@@ -26,7 +26,11 @@ test('the packs are made from what is here now', () => {
   const [recipe, looks] = ['textures.bin', 'looks.bin'].map(f => fs.readFileSync(engine(f)))
   assert.equal(fs.readFileSync(engine('looks.calx'), 'utf8').replaceAll('\r\n', '\n'), embedded(recipe.length, looks.length))
   // The engine's table names the packs by the SHA-1s written down here.
-  for (const { sha1 } of made.packs) assert.ok(looks.includes(Buffer.from(sha1, 'hex')), sha1)
+  for (const { sha1, cloudy = sha1, protocols } of made.packs) {
+    assert.ok(looks.includes(Buffer.from(sha1 + cloudy, 'hex')), sha1)
+    // One of those that leave a game its clouds, and it is another only for a game that would have none.
+    assert.equal(cloudy !== sha1, protocols[0] < SINCE.sky, `${protocols}`)
+  }
 })
 
 test('what the packs were made from and is another now is named', () => {
@@ -338,6 +342,12 @@ test('no green shows between the gray leaves of a pale oak sapling', () => {
     const on = new Map([...looks, ...under])
     for (const [id] of states(blocks.get('pale_oak_sapling'))) assert.ok(on.has(id), `protocol ${protocol}`)
   }
+})
+
+test('no furnace shows where one looks down on the lava in a cauldron', () => {
+  const [[lava]] = states(blocks.get('lava_cauldron'))
+  const cauldrons = new Set(['cauldron', 'water_cauldron'].flatMap(name => [...states(blocks.get(name))].map(([id]) => id)))
+  for (const protocol of [110, 210, 315, 340, 404, 498, 578, 754]) assert.ok(cauldrons.has(new Map(shownOn(protocol).under).get(lava)), `protocol ${protocol}`)
 })
 
 // A coat of a composter lies over the stand-in, and the game draws the water of that by itself.

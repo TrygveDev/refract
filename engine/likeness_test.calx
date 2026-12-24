@@ -770,6 +770,35 @@ fn a_skeleton_aims_with_its_bow_and_a_zombie_stretches_its_arms() {
     for i in 0usize..2 { assert((shown[i] - 80.0).abs() < 0.5 and (raised[i] - 120.0).abs() < 0.5, "{shown} {raised}") }
 }
 
+// Which mob the first step is told of when the server has `name` come.
+fn comes_as(c: Client, name: str) -> i32 {
+    var w = Writer.new()
+    w.varint(GOLEM)
+    w.raw([7; 16])
+    w.varint(kind_of(name))
+    w.raw([1, 2, 3])
+    let body = w.into_bytes()
+    assert(c.l.disguise(c.m, id_of("entity_velocity"), body.copy()) == body)
+    var r = Reader.new(c.l.disguise(c.m, id_of("spawn_entity"), body))
+    assert(r.varint()! == GOLEM and r.bytes(16usize)! == [7; 16])
+    let kind = r.varint()!
+    assert(r.rest() == [1, 2, 3])
+    return kind
+}
+
+// Their stand-ins would be seen by what they make: a blaze's smoke and an enderman's purple cloud.
+@test
+fn behind_a_breeze_is_a_mob_that_does_not_smoke() {
+    for (client, breeze) in [(107, "skeleton"), (754, "skeleton"), (764, "skeleton"), (765, "breeze"), (774, "breeze")] {
+        var c = joined(client, 8usize)
+        assert(comes_as(c, "breeze") == kind_of(breeze) and comes_as(c, "parched") == kind_of("parched"), "{client}")
+        // The pack here has no look for a warden, so that is its stand-in as before. And so is every mob for who has no pack.
+        assert(comes_as(c, "warden") == kind_of("warden"), "{client}")
+        c.m.wear([], how_of(client), 0usize)
+        assert(comes_as(c, "breeze") == kind_of("breeze"), "{client}")
+    }
+}
+
 @test
 fn a_baby_has_a_shape_of_its_own_and_grows_out_of_it() {
     var c = joined(767, 8usize)

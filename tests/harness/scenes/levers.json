@@ -1,0 +1,31 @@
+{
+  "commands": [
+    "difficulty peaceful",
+    "gamerule advance_time false",
+    "gamerule advance_weather false",
+    "time set 6000",
+    "weather clear"
+  ],
+  "steps": [
+    {"command":"setblock -5 -60 5 lever[face=floor,facing=north]"}, {"command":"setblock -4 -60 5 lever[face=floor,facing=north,powered=true]"},
+    {"command":"setblock -2 -60 5 lever[face=floor,facing=south]"}, {"command":"setblock -1 -60 5 lever[face=floor,facing=south,powered=true]"},
+    {"command":"setblock 1 -60 5 lever[face=floor,facing=west]"}, {"command":"setblock 2 -60 5 lever[face=floor,facing=west,powered=true]"},
+    {"command":"setblock 4 -60 5 lever[face=floor,facing=east]"}, {"command":"setblock 5 -60 5 lever[face=floor,facing=east,powered=true]"},
+    {"command":"fill -5 -57 5 5 -57 5 stone"}, {"command":"setblock -5 -58 5 lever[face=ceiling,facing=north]"},
+    {"command":"setblock -4 -58 5 lever[face=ceiling,facing=north,powered=true]"}, {"command":"setblock -2 -58 5 lever[face=ceiling,facing=south]"},
+    {"command":"setblock -1 -58 5 lever[face=ceiling,facing=south,powered=true]"}, {"command":"setblock 1 -58 5 lever[face=ceiling,facing=west]"},
+    {"command":"setblock 2 -58 5 lever[face=ceiling,facing=west,powered=true]"}, {"command":"setblock 4 -58 5 lever[face=ceiling,facing=east]"},
+    {"command":"setblock 5 -58 5 lever[face=ceiling,facing=east,powered=true]"}, {"stand":[0.5,0,0],"look":[0.5,1.2,5.5]}, {"wait":1200},
+    {"shot":"levers on the floor and under a ceiling, off and on, north, south, west, east"},
+    {"command":"fill -6 -60 2 6 -56 8 air"}, {"command":"setblock -5 -60 5 comparator[facing=north]"}, {"command":"setblock -5 -60 4 redstone_block"},
+    {"command":"setblock -2 -60 5 comparator[facing=south]"}, {"command":"setblock -2 -60 6 redstone_block"}, {"command":"setblock 1 -60 5 comparator[facing=west]"},
+    {"command":"setblock 0 -60 5 redstone_block"}, {"command":"setblock 4 -60 5 comparator[facing=east]"}, {"command":"setblock 5 -60 5 redstone_block"}, {"wait":600},
+    {"expect":"block -5 -60 5 comparator[powered=true]"},
+    {"expect":"block -2 -60 5 comparator[powered=true]"},
+    {"expect":"block 1 -60 5 comparator[powered=true]"},
+    {"expect":"block 4 -60 5 comparator[powered=true]"},
+    {"stand":[0.5,1.5,1],"look":[0.5,0,5.5]}, {"wait":1000}, {"shot":"comparators that are on, their input at the red block"},
+    {"command":"setblock -5 -60 4 stone"}, {"command":"setblock -2 -60 6 stone"}, {"command":"setblock 0 -60 5 stone"}, {"command":"setblock 5 -60 5 stone"}, {"wait":600},
+    {"shot":"and off"}
+  ]
+}
