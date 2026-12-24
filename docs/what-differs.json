@@ -83,5 +83,5 @@
   {"up_to": "1.8.9", "what": "the player's own netherite armor looks like diamond armor", "how": "measured"},
   {"up_to": "1.8.9", "what": "a boat with a chest looks like one without", "how": "its own game"},
   {"up_to": "1.8.9", "what": "powder snow can be stood on", "how": "measured", "while": "closed powder_snow"},
-  {"up_to": "1.8.9", "what": "a mount shows one rider, and elytra can't be steered", "how": "its own game"}
+  {"up_to": "1.8.9", "what": "elytra can't be steered", "how": "its own game"}
 ]

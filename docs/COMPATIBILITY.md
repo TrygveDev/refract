@@ -68,7 +68,7 @@ This page is about the newest code. The last release, 0.3.0, is a little behind 
 | 1.9.2 | 109 | ✅ | ✅ 1.9.2 | 🟩 94 % | 🟩 98 % | 🟨 79 % | 🟩 95 % | 🟧 74 % | 🟩 90 % | 🟨 75 % ▸ | |
 | 1.9.1 | 108 | ✅ | ✅ 1.9.1 | 🟩 94 % | 🟩 98 % | 🟨 79 % | 🟩 95 % | 🟧 74 % | 🟩 90 % | 🟨 75 % ▸ | |
 | 1.9 | 107 | ✅ | ✅ 1.9 | 🟩 94 % | 🟩 98 % | 🟨 79 % | 🟩 95 % | 🟧 74 % | 🟩 90 % | 🟨 75 % ▸ | |
-| 1.8 to 1.8.9 | 47 | ✅ | ✅ 1.8.9 | 🟥 31 % | 🟥 32 % | 🟥 43 % | 🟥 22 % | 🟧 70 % | 🟨 89 % | 🟥 45 % ▸ | The pack is off until the player turns it on; with the pack, some newer blocks look as they really do, most of those only up to some nine blocks away, and the others look like a similar 1.8 block; with the pack, who wears one of 100 older blocks on the head sees a flat picture beside themselves from outside; there is no off hand and no attack cooldown to see; the player's own netherite armor looks like diamond armor; a boat with a chest looks like one without; powder snow can be stood on; a mount shows one rider, and elytra can't be steered |
+| 1.8 to 1.8.9 | 47 | ✅ | ✅ 1.8.9 | 🟥 31 % | 🟥 32 % | 🟥 43 % | 🟥 22 % | 🟧 70 % | 🟨 89 % | 🟥 45 % ▸ | The pack is off until the player turns it on; with the pack, some newer blocks look as they really do, most of those only up to some nine blocks away, and the others look like a similar 1.8 block; with the pack, who wears one of 100 older blocks on the head sees a flat picture beside themselves from outside; there is no off hand and no attack cooldown to see; the player's own netherite armor looks like diamond armor; a boat with a chest looks like one without; powder snow can be stood on; elytra can't be steered |
 | 1.8 to 1.8.9 with the pack turned on | 47 | ✅ | ✅ 1.8.9 | 🟥 43 % | 🟥 32 % | 🟥 43 % | 🟩 95 % | 🟧 70 % | 🟨 89 % | 🟥 45 % ▸ | |
 
 Versions in one row speak to a server in the same way, by the same protocol number. The last column says each thing once, in the row of the newest version it is true for.
@@ -167,7 +167,7 @@ has seen every one of them there. What was played is in the two columns behind t
 | The player's own netherite armor looks like diamond armor | 1.8 to 1.8.9 | measured |
 | A boat with a chest looks like one without | 1.8 to 1.8.9 | its own game |
 | Powder snow can be stood on | 1.8 to 1.8.9 | measured |
-| A mount shows one rider, and elytra can't be steered | 1.8 to 1.8.9 | its own game |
+| Elytra can't be steered | 1.8 to 1.8.9 | its own game |
 
 - **Measured**: seen in Mojang's own game or with a bot, or counted in what is sent
 - **Read in code**: follows from the tables or the game's own files, not tried in play
