@@ -51,6 +51,8 @@ export const bare = name => name.replace(/^minecraft:/, '')
 export const SINCE = {
   // Light from the front on a model with sides, in a slot. 1.15.2 to 1.16.5 light the wrong sides then.
   front: 755,
+  // A model that says how it is lit in a slot at all. Before, one with elements is lit from the side there. 1.15 and 1.15.1 pay no heed to it.
+  lit: 573,
   // All of the world's height, and so the clouds where they should be. The games before see the world 64 blocks too high
   // (docs/steps/notes/s754_755.md), and draw their clouds at a height of their own, which is right above the sea.
   sky: 755,
@@ -94,6 +96,38 @@ export const inFolder = name => /^(\w+:)?(block|item)\//.test(name)
 
 /** The first protocol (1.17) that goes by the picture alone and draws the ghost of a stand wherever it draws one that can be seen (`rendertype_entity_translucent.fsh`). */
 export const GHOSTS = 755
+
+/**
+ * The first protocol (1.21.11) whose players lift the arm with a spear in it, by how many degrees more than with any other item, and the model that says how
+ * a spear is held (`SpearAnimations.thirdPersonHandUse` and `HumanoidModel.poseRightArm` in its jar: 90 less 0.8 for 18).
+ */
+export const SPEARS = 774
+const LIFTED = 26
+const SPEAR = 'item/spear_in_hand'
+
+/** The model of a spear in shapes.js, and what turns and shrinks it to the picture for the hand as the newest client has it. Its tip and its end are as far out as a model may reach. */
+export const HELD = { model: 'refract:item/spear', turn: 45, scale: [0.48, 0.48, 1 / 4.4] }
+
+/**
+ * How somebody else holds a spear they charge with, in the arm of a game that holds up a shield (`charges` in engine/steps/s773_774/clientbound.calx), so that it is where
+ * the newest game has it after a second: along the look and lying flat. Worked out from `SpearAnimations` (1.21.11) and `HumanoidModel.poseBlockingArm` (1.21.4 and 1.21.10).
+ */
+const CHARGED = { right: { rotation: [-50, -2, -69], translation: [4.3, 3, 2.2] }, left: { rotation: [130, 2, -111], translation: [4.3, 3, 2.2] } }
+
+const round = n => Math.round(n * 1e4) / 1e4
+// The ways a spear is held in the pack: the name of the model, and what each hand's place in the newest client's becomes.
+const HOLDS = {
+  held: { name: `minecraft:${SPEAR}`, as: (held, person) => person === 'third' ? { ...held, rotation: held.rotation.map((n, i) => i ? n : n + LIFTED) } : held },
+  charged: { name: 'refract:item/spear_charged', as: (held, person, hand) => person === 'third' ? { ...held, ...CHARGED[hand] } : held },
+  both: {
+    name: `refract:${SPEAR}`,
+    parent: HELD.model,
+    as (held, person, hand) {
+      const { rotation: [x, y, z], ...more } = HOLDS.held.as(held, person)
+      return { ...more, rotation: [x, y, z + (hand === 'right' ? HELD.turn : -HELD.turn)], scale: held.scale.map((n, i) => round(n * HELD.scale[i])) }
+    }
+  }
+}
 
 const wide = png => png.readUInt32BE(16) > png.readUInt32BE(20)
 
@@ -355,6 +389,35 @@ export class Files {
     return `refract:${path}`
   }
 
+  /**
+   * How a spear is held in a game that doesn't lift the arm for it, so that it is where it is in the newest. `how`: at rest (`held`), charged with, or by the model
+   * `spear` in shapes.js puts in the pack, which has the picture for a slot in it too (`both`). Returns the model's name.
+   */
+  spear (how) {
+    const { name, parent, as } = HOLDS[how]
+    const file = `models/${SPEAR}.json`
+    this.model(this.newest.json(file).parent)
+    const s = source(this.newest, file)
+    const hands = changes(s, /(?<="(first|third)person_(right|left)hand"\s*:\s*)\{[^{}]*\}/g, ([held, ...which]) => JSON.stringify(as(JSON.parse(held), ...which)))
+    const of = !parent ? [] : changes(s, /(?<="parent"\s*:\s*)"[^"]*"/g, () => JSON.stringify(parent))
+    if (hands.length !== 4 || parent && of.length !== 1) throw new Error('a spear is held another way now')
+    this.files.set(`assets/${name.replace(':', '/models/')}.json`, edit(file, [...modelEdits(s, this.protocol), ...hands, ...of].sort((a, b) => a[0] - b[0])))
+    return name
+  }
+
+  /** The definition of the spear `name`, whose picture for the hand is `layer0`, for a game that has definitions and doesn't lift the arm for it. */
+  spearDefinition (name, layer0) {
+    this.spear('held')
+    const charged = `refract:item/${name}_charged`
+    this.put(`assets/${charged.replace(':', '/models/')}.json`, text({ parent: this.spear('charged'), textures: { layer0 } }))
+    const model = m => ({ type: 'minecraft:model', model: m })
+    this.definition(name, s => {
+      const out = changes(s, /(?<="fallback"\s*:\s*)\{[^{}]*\}/g, ([inHand]) => JSON.stringify({ type: 'minecraft:condition', property: 'minecraft:using_item', on_true: model(charged), on_false: JSON.parse(inHand) }))
+      if (out.length !== 1) throw new Error(`${name} is drawn another way now`)
+      return out
+    })
+  }
+
   texture (name) {
     if (name.startsWith('#') || name.startsWith('refract:')) return
     const file = `textures/${bare(name)}.png`
@@ -374,11 +437,12 @@ export class Files {
     this.files.set(BLOCKS_LIST, text({ sources: [...this.listed].sort().map(resource => ({ type: 'single', resource })) }))
   }
 
-  /** The definition of item `name`, which games read from 1.21.4 on, with its models. */
-  definition (name) {
+  /** The definition of item `name`, which games read from 1.21.4 on, with its models. `more` gives further changes to its text. */
+  definition (name, more = () => []) {
     const file = `items/${name}.json`
     const { model } = this.newest.json(file)
-    this.files.set(`assets/minecraft/${file}`, edit(file, definitionEdits(source(this.newest, file), this.protocol)))
+    const s = source(this.newest, file)
+    this.files.set(`assets/minecraft/${file}`, edit(file, [...definitionEdits(s, this.protocol), ...more(s)].sort((a, b) => a[0] - b[0])))
     for (const m of modelsOf(model)) this.model(m)
     for (const t of picturesOf(model)) this.picture(t)
   }

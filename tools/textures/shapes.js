@@ -1,7 +1,7 @@
 // Models of our own for the few items a game draws by code, for older games without that code:
 // copper chests, golem statues, shulker boxes, the conduit, the piglin head, the decorated pot and the straw bed.
 // They are put together of boxes, and show the newest client's own textures for them.
-import { bare, copy, resolve, SINCE, text } from './files.js'
+import { bare, copy, HELD, resolve, SINCE, text } from './files.js'
 
 const SIDES = ['down', 'up', 'north', 'south', 'west', 'east']
 
@@ -231,6 +231,44 @@ const HONEY = {
     { from: [0, 0, 0], to: [16, 16, 16], faces: Object.fromEntries(SIDES.map(s => [s, { texture: '#down' }])) }
   ]
 }
+
+// How far along a spear and how far from its middle the edges of its picture for the hand are, counted in dots across and down together, and a dot at each edge
+// whose color it has there: that at the right one, and the one at the left is across from it.
+const EDGES = [[1, 5, 2, [2, 0]], [5, 8, 3, [4, 1]], [8, 14, 5, [8, 3]], [14, 30, 1.5, [10, 9]], [30, 44, 1.5, [19, 18]], [44, 58, 1.5, [26, 25]], [58, 64, 1.5, [30, 29]]]
+
+/**
+ * A spear for games that have one model for an item wherever it is, while it has two pictures: one for a slot and a longer, thinner one for the hand. This has
+ * both, across from each other. In a slot, in a frame and on the ground the spear is looked at from its tip and next to nothing long, so that only the
+ * picture for the slot is seen, which is small and grows four times. In the hand it is that one which is next to nothing, inside of the spear's head
+ * (`spear` in files.js). The spear stands upright, with its tip at the top.
+ */
+export const SPEAR = (() => {
+  const [side, thick] = [16 / HELD.scale[0], 1 / HELD.scale[2]]
+  const dot = side / 32 * Math.SQRT1_2
+  const up = along => round(8 + (32 - along) * dot)
+  const [near, far] = [8 - thick / 2, 8 + thick / 2].map(round)
+  const edge = ([from, to, off, [u, v]], right) => {
+    const x = round(8 + (right ? off : -off) * dot)
+    const [a, b] = (right ? [u, v] : [v, u]).map(n => n / 2)
+    return { from: [x, up(to), near], to: [x, up(from), far], faces: { [right ? 'east' : 'west']: { uv: [a, b, a + 0.5, b + 0.5], texture: '#hand' } } }
+  }
+  const [lo, hi] = [8 - side / 2, 8 + side / 2]
+  const seen = (rotation, size, more) => ({ rotation, ...more, scale: [size, 0.01, size] })
+  return {
+    elements: [
+      { from: [lo, lo, near], to: [hi, hi, far], rotation: { origin: [8, 8, 8], axis: 'z', angle: -HELD.turn }, faces: { south: { uv: [0, 0, 16, 16], texture: '#hand' }, north: { uv: [16, 0, 0, 16], texture: '#hand' } } },
+      ...EDGES.flatMap(e => [edge(e, true), edge(e, false)]),
+      { from: [6, up(10), 6], to: [10, up(10), 10], faces: { up: { uv: [0, 0, 16, 16], texture: '#slot' }, down: { uv: [0, 16, 16, 0], texture: '#slot' } } }
+    ],
+    display: {
+      gui: seen([90, 0, 0], 4),
+      // It hangs lower than another item by an eighth of a block, since a game goes by how high it makes the model.
+      ground: seen([90, 0, 0], 2, { translation: [0, 4, 0] }),
+      fixed: seen([-90, 180, 0], 4),
+      head: seen([-90, 180, 0], 4, { translation: [0, 13, 7] })
+    }
+  }
+})()
 
 function whole (files, name, model) {
   for (const t of Object.values(model.textures)) files.texture(t)
