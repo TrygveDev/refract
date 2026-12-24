@@ -85,6 +85,18 @@ export function actsOtherwise (protocol, pack = protocol > 47) {
   return out
 }
 
+/**
+ * The blocks a player of 26.4.1 can aim at and one of `protocol` can't, in half of their states or more: they go as water, or are fire, which the older
+ * game's crosshair passes. So nobody there can break one by hand. Each has the mark `outline` as well.
+ */
+export function outOfReach (protocol, pack = protocol > 47) {
+  const [server, theirs, down, as] = [shapesOf(779), shapesOf(protocol), below(protocol), shownInstead(protocol, pack)]
+  return [...blocks.values()].filter(block => {
+    const all = [...states(block)]
+    return all.filter(([id]) => server[id].aim.length && !theirs[down[as.get(id) ?? id]].aim.length).length * 2 >= all.length
+  }).map(b => b.name)
+}
+
 const inOrder = [...blocks.values()].sort((a, b) => a.minStateId - b.minStateId)
 /** The name of the block that has the state `id` of 26.4.1. */
 const nameOf = id => inOrder.find(b => id <= b.maxStateId).name

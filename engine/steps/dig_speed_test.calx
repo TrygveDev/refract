@@ -21,9 +21,13 @@ const AT: Position = Position { x: 9, y: 70, z: 5 }
 const HEART: i32 = 5452
 const STONE: i32 = 1
 
-/// A lantern and an amethyst cluster, which older clients break at one click as a torch or a flower.
+/// A lantern and an amethyst cluster, which older clients break at one click as a torch or a flower, and a candle, which the server
+/// needs three ticks for.
 const LANTERN: i32 = 25026
 const CLUSTER: i32 = 27611
+const CANDLE: i32 = 27285
+/// How many ticks the server needs for the second by hand.
+const CLUSTER_TICKS: i64 = 45
 
 /// A copper chest, which a pickaxe digs, and a chest to clients before 1.21.9, which an axe digs.
 const CHEST: i32 = 35002
@@ -40,6 +44,7 @@ const MINING_EFFICIENCY: i32 = 24
 /// Mob effects of 26.4.1.
 const HASTE: i32 = 2
 const FATIGUE: i32 = 3
+const CONDUIT: i32 = 28
 
 fn id_of(protocol: i32, bound: Bound, packet: str) -> i32 {
     let names = packet_names(protocol, State.Play, bound)
@@ -53,11 +58,15 @@ struct Player {
     /// The levels of haste and mining fatigue less one, or -1.
     haste: i32 = -1
     fatigue: i32 = -1
+    conduit: i32 = -1
     /// The flags and the time of the last haste.
     flags: i32 = 0
     time: i32 = 0
     /// How many modifiers its `block_break_speed` has.
     modifiers: i32 = 0
+    /// How far the cracks of nobody's are, and how often it was told that a block breaks.
+    cracks: i32 = -1
+    broke: i32 = 0
     /// The packets it got.
     got: i32 = 0
     /// What the engine has asked the host.
@@ -129,18 +138,21 @@ impl Player {
             let level = if self.client >= 766 { try r.varint() } else { i32(try r.i8()) }
             let time = try r.varint()
             // Older games keep the higher level of the two (`PotionEffect.combine`).
-            if effect == HASTE and level >= self.haste {
+            if effect == HASTE and (self.haste == -1 or level >= self.haste) {
                 self.haste = level
                 self.time = time
                 self.flags = i32(try r.u8())
-            } else if effect == FATIGUE and level >= self.fatigue {
+            } else if effect == FATIGUE and (self.fatigue == -1 or level >= self.fatigue) {
                 self.fatigue = level
+            } else if effect == CONDUIT and (self.conduit == -1 or level >= self.conduit) {
+                self.conduit = level
             }
         } else if name == "remove_entity_effect" {
             assert(try r.varint() == ME)
             let effect = (if wide { try r.varint() } else { i32(try r.u8()) }) - first
             if effect == HASTE { self.haste = -1 }
             if effect == FATIGUE { self.fatigue = -1 }
+            if effect == CONDUIT { self.conduit = -1 }
         } else if name == "entity_update_attributes" and self.client >= 766 {
             assert(try r.varint() == ME)
             // A game that doesn't know the attribute isn't told of it.
@@ -151,6 +163,13 @@ impl Player {
         } else if name == "block_change" {
             self.shown += 1
             self.then = self.pace()
+        } else if name == "block_break_animation" {
+            assert(try r.varint() != ME, "{self.client}: its own cracks")
+            assert((try r.position(self.client)).y == AT.y)
+            self.cracks = i32(try r.i8())
+        } else if name == "world_event" {
+            assert(try r.i32() == 2001)
+            self.broke += 1
         } else {
             assert(name != "custom_payload", "the host's answer went to the client")
         }
@@ -168,6 +187,22 @@ impl Player {
         match self.t.serverbound(id_of(self.client, Bound.Serverbound, "block_dig"), body.into_bytes(), mut out) {
             Routed.Forward(_) => panic("a dig passed the engine by"),
             Routed.Translated => try self.take(out),
+        }
+    }
+
+    // The arm swings, as in every tick of a dig.
+    fn swing(mut self) ! Error {
+        var body = Writer.new()
+        if self.client >= 107 { body.varint(0) }
+        var out = Output.new()
+        if let Routed.Translated = self.t.serverbound(id_of(self.client, Bound.Serverbound, "arm_animation"), body.into_bytes(), mut out) { try self.take(out) }
+    }
+
+    // The client digs on from tick `from` up to `to`.
+    fn dig_on(mut self, from: i64, to: i64) ! Error {
+        for now in from..to {
+            self.t.clock(now)
+            try self.swing()
         }
     }
 
@@ -258,7 +293,12 @@ impl Player {
 
     // Whether the client digs at its own speed.
     fn plain(self) -> bool {
-        return self.haste == -1 and self.fatigue == -1 and self.modifiers == 0
+        return self.haste == -1 and self.fatigue == -1 and self.conduit == -1 and self.modifiers == 0
+    }
+
+    // Whether the client has no speed at all. From 1.13 on the higher of haste and conduit power counts, and one it doesn't have is 0.
+    fn halted(self) -> bool {
+        return self.haste == -6 and (self.client < 393 or self.conduit == -6)
     }
 }
 
@@ -550,12 +590,14 @@ fn the_server_is_told_at_once_to_finish_what_breaks_at_one_click() ! Error {
         if not helped(client) { continue }
         // Up to 1.13.2 a lantern is a torch. A pickaxe of iron takes the server 18 ticks, and a hand 105 or more.
         let torch = client < 477
-        for (state, item, one_click, long) in [(LANTERN, "minecraft:iron_pickaxe", torch, false), (LANTERN, "minecraft:air", torch, true), (CLUSTER, "minecraft:air", client < 755, true), (STONE, "minecraft:air", false, false)] {
+        for (state, item, one_click, soon) in [(LANTERN, "minecraft:iron_pickaxe", torch, false), (LANTERN, "minecraft:air", torch, false), (CLUSTER, "minecraft:air", client < 755, false), (CANDLE, "minecraft:air", client < 755, true), (STONE, "minecraft:air", false, false)] {
             var p = try Player.join(client)
             try p.dig(0)
             try p.answer(state, item)
-            assert(p.finished == (if one_click { 1 } else { 0 }), "{client}: {p.finished} finishes of {state} with {item}")
-            assert(p.shown == (if one_click and long { 1 } else { 0 }), "{client}: {state} is shown {p.shown} times")
+            // One the server needs half a second for or more is dug with the button down.
+            assert(p.finished == (if one_click and soon { 1 } else { 0 }), "{client}: {p.finished} finishes of {state} with {item}")
+            assert(p.shown == (if one_click and not soon { 1 } else { 0 }), "{client}: {state} is shown {p.shown} times")
+            assert(p.halted() == (one_click and not soon), "{client}: {state} at {p.haste} {p.conduit}")
         }
     }
 }
@@ -567,12 +609,12 @@ fn since(p: Player, n: usize) -> List<(i32, i32)> {
     return out
 }
 
-// Three lanterns, clicked one after the other.
+// Three candles, clicked one after the other.
 fn three_clicks(client: i32) -> Player ! Error {
     var p = try Player.join(client)
     for x in [1, 2, 3] {
         try p.dig_at(x, 0)
-        try p.answer_at(x, LANTERN, "minecraft:iron_pickaxe")
+        try p.answer_at(x, CANDLE, "minecraft:air")
     }
     return p
 }
@@ -584,7 +626,7 @@ fn clicks_in_a_row_wait_for_their_turn() ! Error {
         // The step finishes the first two as the next one starts, which is all a server busy with the first makes nothing of.
         assert(since(p, 0) == [(BEGIN, 1), (END, 1), (END, 1), (BEGIN, 2), (END, 2), (BEGIN, 3)], "{client}: {since(p, 0)}")
         // The server says that the second is still there as the third begins, and the client doesn't get to see it.
-        for x in [1, 2, 3] { try p.there(x, LANTERN) }
+        for x in [1, 2, 3] { try p.there(x, CANDLE) }
         assert(p.shown == 0, "{client} is shown {p.shown}")
         // It still knows the third, and has to be told of the second again.
         var n = p.digs.len()
@@ -608,16 +650,17 @@ fn clicks_in_a_row_wait_for_their_turn() ! Error {
 fn a_click_that_goes_on_to_the_ground_is_not_begun_again() ! Error {
     for client in [47, 340, 404] {
         var p = try Player.join(client)
-        // The button is down a moment longer than the first lantern lasts, so the game begins on what is behind it (5).
+        // The button is down a moment longer than the first candle lasts, so the game begins on what is behind it (5).
         try p.dig_at(1, 0)
         try p.dig_at(5, 0)
-        try p.answer_at(1, LANTERN, "minecraft:iron_pickaxe")
+        assert(since(p, 0) == [(BEGIN, 1)], "{client}: {since(p, 0)}")
+        try p.answer_at(1, CANDLE, "minecraft:air")
         try p.answer_at(5, STONE, "minecraft:iron_pickaxe")
         try p.dig_at(5, 1)
         assert(since(p, 0) == [(BEGIN, 1), (END, 1), (BEGIN, 5), (LEAVE, 5)], "{client}: {since(p, 0)}")
         var n = p.digs.len()
         try p.dig_at(2, 0)
-        try p.answer_at(2, LANTERN, "minecraft:iron_pickaxe")
+        try p.answer_at(2, CANDLE, "minecraft:air")
         try p.dig_at(5, 0)
         try p.dig_at(5, 1)
         assert(since(p, n) == [(BEGIN, 2), (END, 2), (BEGIN, 5), (LEAVE, 5)], "{client}: {since(p, n)}")
@@ -667,13 +710,13 @@ fn a_click_waits_while_the_client_digs_and_not_for_ever() ! Error {
 }
 
 @test
-fn a_client_that_has_said_it_is_done_is_only_shown_the_block() ! Error {
+fn a_client_that_has_said_it_is_done_is_not_finished_for_twice() ! Error {
     var p = try Player.join(404)
     try p.dig(0)
     try p.dig(2)
     let before = p.finished
-    try p.answer(LANTERN, "minecraft:air")
-    assert(before == 1 and p.finished == before and p.shown == 1)
+    try p.answer(CANDLE, "minecraft:air")
+    assert(before == 1 and p.finished == before and p.shown == 0)
 }
 
 /// The levels less one of haste with which the best axe breaks a chest at one click. A copper chest, which it isn't meant for, takes
@@ -764,7 +807,7 @@ fn the_speed_stays_while_the_client_digs_what_is_behind() ! Error {
 }
 
 @test
-fn a_soon_done_dig_and_one_no_speed_slows_get_no_help() ! Error {
+fn a_soon_done_dig_gets_no_help() ! Error {
     for client in protocols() {
         // 1.21.2 has a creaking heart of its own.
         if not helped(client) or client == 768 { continue }
@@ -772,11 +815,11 @@ fn a_soon_done_dig_and_one_no_speed_slows_get_no_help() ! Error {
         try p.dig(0)
         try p.answer(HEART, BEST_AXE)
         assert(p.finished == 1 and as_before(p, HASTY), "{client}: {p.finished} finishes, {p.haste} {p.fatigue} {p.modifiers}")
-        if client >= 477 { continue }
+        if client >= 755 { continue }
         p = try Player.join(client)
         try p.dig(0)
-        try p.answer(LANTERN, "minecraft:air")
-        assert(p.finished == 1 and p.shown == 1 and p.plain(), "{client}: {p.haste} {p.fatigue} {p.modifiers}")
+        try p.answer(CANDLE, "minecraft:air")
+        assert(p.finished == 1 and p.shown == 0 and p.plain(), "{client}: {p.haste} {p.fatigue} {p.modifiers}")
     }
 }
 
@@ -788,5 +831,279 @@ fn a_new_life_begins_without_the_speed() ! Error {
         try p.answer(CHEST, BEST_AXE)
         try p.respawn(1u8)
         assert(p.modifiers == 0 and p.fatigue == -1, "{client}: {p.haste} {p.fatigue} {p.modifiers}")
+    }
+}
+
+// The clients that have a flower for amethyst.
+fn with_a_flower() -> List<i32> { return protocols().filter(|p| p < 755) }
+
+@test
+fn a_single_click_leaves_amethyst_where_it_is() ! Error {
+    for client in with_a_flower() {
+        var p = try Player.join(client)
+        try p.dig(0)
+        try p.answer(CLUSTER, "minecraft:air")
+        // It has no speed when it sees the block again, or it would break it once more.
+        assert(p.shown == 1 and p.then.abs() < 0.0001 and p.halted(), "{client}: {p.then}")
+        // The button isn't down any more. For a moment it could be.
+        p.t.clock(10)
+        try p.gone(4)
+        assert(p.halted(), "{client}")
+        p.t.clock(20)
+        try p.gone(4)
+        assert(p.plain() and p.cracks == -1 and p.broke == 0, "{client}: {p.haste} {p.conduit}")
+        assert(since(p, 0) == [(BEGIN, 9), (LEAVE, 9)], "{client}: {since(p, 0)}")
+        // And nothing comes after that.
+        let got = p.got
+        try p.dig_on(21, 120)
+        assert(p.got == got and p.digs.len() == 2usize, "{client}: {since(p, 0)}")
+    }
+}
+
+@test
+fn amethyst_is_dug_for_as_long_as_the_server_needs() ! Error {
+    for client in with_a_flower() {
+        for late in [2i64, 9i64] {
+            var p = try Player.join(client)
+            try p.dig(0)
+            p.t.clock(1)
+            try p.answer(CLUSTER, "minecraft:air")
+            // The client sees it again, and hits it once more.
+            p.t.clock(late)
+            try p.dig(0)
+            try p.answer(CLUSTER, "minecraft:air")
+            var most = -1
+            for now in late + 1..CLUSTER_TICKS - 1 {
+                p.t.clock(now)
+                try p.swing()
+                assert(p.cracks >= most, "{client}: {p.cracks} after {most}")
+                most = p.cracks
+                assert(p.finished == 0 and p.halted(), "{client} is done after {now} ticks")
+            }
+            assert(most == 8, "{client}: {most}")
+            try p.dig_on(CLUSTER_TICKS - 1, CLUSTER_TICKS + 1)
+            assert(p.finished == 1 and p.broke == 0, "{client}: {since(p, 0)}")
+            try p.gone(9)
+            assert(p.plain() and p.cracks == -1 and p.broke == 1, "{client}: {p.haste} {p.conduit} {p.cracks} {p.broke}")
+            assert(since(p, 0) == [(BEGIN, 9), (BEGIN, 9), (END, 9)], "{client}: {since(p, 0)}")
+        }
+    }
+}
+
+@test
+fn who_lets_go_of_amethyst_begins_from_the_start() ! Error {
+    for client in with_a_flower() {
+        var p = try Player.join(client)
+        try p.dig(0)
+        try p.answer(CLUSTER, "minecraft:air")
+        p.t.clock(3)
+        try p.dig(0)
+        try p.answer(CLUSTER, "minecraft:air")
+        try p.dig_on(4, 30)
+        assert(p.cracks > 3, "{client}: {p.cracks}")
+        try p.dig(1)
+        assert(p.plain() and p.cracks == -1, "{client}: {p.haste} {p.conduit} {p.cracks}")
+        // Again right after that, when its speed may not be back yet: the client is told once more, and shown the block.
+        p.t.clock(32)
+        let shown = p.shown
+        try p.dig(0)
+        assert(p.halted() and p.shown == shown + 1, "{client}")
+        try p.answer(CLUSTER, "minecraft:air")
+        try p.dig_on(33, 70)
+        assert(p.finished == 0, "{client} is done too soon")
+        try p.dig_on(70, 78)
+        assert(p.finished == 1, "{client}: {since(p, 0)}")
+        try p.gone(9)
+        assert(p.plain() and p.broke == 1, "{client}")
+    }
+}
+
+@test
+fn a_dig_behind_waits_for_the_word_on_the_block_in_front() ! Error {
+    for client in with_a_flower() {
+        // Amethyst: the server isn't to break it by itself.
+        var p = try Player.join(client)
+        try p.dig(0)
+        try p.dig_at(8, 0)
+        assert(since(p, 0) == [(BEGIN, 9)], "{client}: {since(p, 0)}")
+        p.t.clock(1)
+        try p.answer(CLUSTER, "minecraft:air")
+        assert(since(p, 0) == [(BEGIN, 9), (BEGIN, 8)], "{client}: {since(p, 0)}")
+        try p.answer_at(8, STONE, "minecraft:air")
+        assert(p.halted(), "{client}")
+        // It sees the block again.
+        p.t.clock(4)
+        try p.dig_at(8, 1)
+        try p.dig(0)
+        try p.answer(CLUSTER, "minecraft:air")
+        try p.dig_on(5, 60)
+        assert(since(p, 2) == [(LEAVE, 8), (BEGIN, 9), (END, 9)], "{client}: {since(p, 2)}")
+        // Or it doesn't, because the button is up.
+        p = try Player.join(client)
+        try p.dig(0)
+        try p.dig_at(8, 0)
+        try p.answer(CLUSTER, "minecraft:air")
+        try p.dig_at(8, 1)
+        p.t.clock(3)
+        try p.gone(4)
+        assert(p.plain(), "{client}: {p.haste}")
+
+        // A candle: the server is told of it before it hears of the next block.
+        p = try Player.join(client)
+        try p.dig(0)
+        try p.dig_at(8, 0)
+        try p.answer(CANDLE, "minecraft:air")
+        assert(since(p, 0) == [(BEGIN, 9), (END, 9), (BEGIN, 8)] and p.plain(), "{client}: {since(p, 0)}")
+
+        // A block that is gone, and a host that says nothing.
+        for gone in [true, false] {
+            p = try Player.join(client)
+            try p.dig(0)
+            if gone { try p.gone(9) }
+            try p.dig_at(8, 0)
+            p.t.clock(if gone { 0 } else { 4 })
+            try p.swing()
+            assert(since(p, 0) == (if gone { [(BEGIN, 9), (BEGIN, 8)] } else { [(BEGIN, 9), (END, 9), (BEGIN, 8)] }) and p.plain(), "{client}: {since(p, 0)}")
+        }
+    }
+}
+
+@test
+fn a_look_at_another_block_gives_the_speed_back_at_once() ! Error {
+    for client in with_a_flower() {
+        for held in [false, true] {
+            var p = try Player.join(client)
+            try p.dig(0)
+            try p.answer(CLUSTER, "minecraft:air")
+            if held {
+                p.t.clock(2)
+                try p.dig(0)
+                try p.answer(CLUSTER, "minecraft:air")
+            }
+            p.t.clock(7)
+            if held { try p.dig(1) }
+            try p.dig_at(8, 0)
+            assert(p.plain() and p.cracks == -1, "{client}: {p.haste} {p.conduit} {p.cracks}")
+            try p.answer_at(8, STONE, "minecraft:air")
+            assert(p.plain(), "{client}")
+            assert(p.digs[p.digs.len() - 1] == (BEGIN, 8), "{client}: {since(p, 0)}")
+        }
+    }
+}
+
+@test
+fn the_servers_effects_come_back_after_a_dig_without_speed() ! Error {
+    for client in with_a_flower() {
+        var p = try Player.join(client)
+        p.t.clock(1000)
+        try p.effect(HASTE, 1, 340, 7)
+        try p.effect(FATIGUE, 0, 6000, 6)
+        try p.effect(CONDUIT, 0, 260, 7)
+        let conduit = p.conduit
+        assert(conduit == (if client < 393 { -1 } else { 0 }), "{client}")
+        try p.dig(0)
+        try p.answer(CLUSTER, "minecraft:air")
+        assert(p.halted() and p.fatigue == 0, "{client}: {p.haste} {p.conduit}")
+        // The beacon and the conduit give theirs again in the middle of it.
+        try p.effect(HASTE, 1, 340, 7)
+        try p.effect(CONDUIT, 0, 260, 7)
+        assert(p.halted(), "{client}: {p.haste} {p.conduit}")
+        p.t.clock(1100)
+        try p.gone(9)
+        assert(p.haste == 1 and p.time == 240 and (p.flags == 7 or client < 477), "{client}: {p.haste} {p.time} {p.flags}")
+        assert(p.fatigue == 0 and p.conduit == conduit, "{client}: {p.fatigue} {p.conduit}")
+        // One that ends meanwhile doesn't come back.
+        try p.dig(0)
+        try p.answer(CLUSTER, "minecraft:air")
+        try p.no_effect(HASTE)
+        try p.no_effect(CONDUIT)
+        assert(p.halted(), "{client}")
+        try p.gone(9)
+        assert(p.haste == -1 and p.conduit == -1 and p.fatigue == 0, "{client}: {p.haste} {p.conduit}")
+    }
+}
+
+@test
+fn a_client_that_was_only_slow_to_say_so_digs_on() ! Error {
+    for client in with_a_flower() {
+        var p = try Player.join(client)
+        try p.dig(0)
+        try p.answer(CLUSTER, "minecraft:air")
+        p.t.clock(2)
+        try p.dig(0)
+        try p.answer(CLUSTER, "minecraft:air")
+        // Nothing for longer than a second.
+        p.t.clock(25)
+        try p.gone(4)
+        assert(p.plain() and p.digs[p.digs.len() - 1] == (LEAVE, 9), "{client}: {since(p, 0)}")
+        // It never let go, and has no number for how far it is.
+        try p.dig_on(26, 90)
+        assert(p.finished == 1 and p.halted(), "{client}: {since(p, 0)}")
+        try p.gone(9)
+        assert(p.plain() and p.broke == 1, "{client}")
+    }
+}
+
+@test
+fn what_the_server_does_not_let_go_is_begun_again_while_the_button_is_down() ! Error {
+    for client in with_a_flower() {
+        var p = try Player.join(client)
+        try p.dig(0)
+        try p.answer(CLUSTER, "minecraft:air")
+        p.t.clock(2)
+        try p.dig(0)
+        try p.answer(CLUSTER, "minecraft:air")
+        try p.dig_on(3, 47)
+        assert(p.finished == 1, "{client}: {since(p, 0)}")
+        // Somebody's land.
+        try p.there(9, CLUSTER)
+        try p.dig_on(47, 50)
+        assert(p.cracks < 1 and p.digs[p.digs.len() - 1] == (BEGIN, 9), "{client}: {p.cracks} {since(p, 0)}")
+        try p.dig(1)
+        assert(p.plain() and p.cracks == -1, "{client}")
+    }
+}
+
+@test
+fn a_block_that_changes_or_goes_in_the_middle_of_it() ! Error {
+    for client in with_a_flower() {
+        // Water runs into it: another of its states.
+        var p = try Player.join(client)
+        try p.dig(0)
+        try p.answer(CLUSTER, "minecraft:air")
+        p.t.clock(2)
+        try p.dig(0)
+        try p.answer(CLUSTER, "minecraft:air")
+        try p.dig_on(3, 20)
+        try p.there(9, CLUSTER - 1)
+        assert(p.halted() and p.cracks > 1, "{client}")
+        // Somebody else breaks it, whom the server lets this player hear.
+        try p.gone(9)
+        assert(p.plain() and p.cracks == -1 and p.broke == 0, "{client}: {p.broke}")
+        // The next one in the row is hit before the client has its speed back, and so it digs it already.
+        p.t.clock(22)
+        try p.dig_at(8, 0)
+        try p.answer_at(8, CLUSTER, "minecraft:air")
+        assert(p.halted(), "{client}")
+        try p.dig_on(23, 70)
+        assert(p.finished == 1, "{client}: {since(p, 0)}")
+        try p.gone(8)
+        assert(p.plain() and p.broke == 1, "{client}")
+    }
+}
+
+@test
+fn a_new_life_and_a_new_world_begin_with_the_speed() ! Error {
+    for client in with_a_flower() {
+        for keep in [0u8, 3u8] {
+            var p = try Player.join(client)
+            try p.dig(0)
+            try p.answer(CLUSTER, "minecraft:air")
+            assert(p.halted(), "{client}")
+            try p.respawn(keep)
+            assert(p.plain(), "{client}: {p.haste} {p.conduit}")
+            try p.dig_on(1, 60)
+            assert(p.plain() and p.finished == 0, "{client}")
+        }
     }
 }

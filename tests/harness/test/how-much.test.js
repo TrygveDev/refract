@@ -3,7 +3,7 @@ import test from 'node:test'
 import { colourOf, howMuch, lowest, percent, protocolsOf, rowsOf } from '../lib/how-much.js'
 import { blocks } from '../../../tools/textures/data.js'
 import { known, mostMet } from '../../../tools/blocks/met.mjs'
-import { goesAs } from '../lib/block-acts.js'
+import { goesAs, outOfReach } from '../lib/block-acts.js'
 import { blocksPage, everyBlock } from '../lib/block-acts-page.js'
 import { bots, familyRows, holds, page, share, shortTable, whatDiffers, withTable, wordsFor } from '../lib/compatibility-page.js'
 import { chart } from '../lib/compatibility-chart.js'
@@ -132,6 +132,12 @@ test('how blocks act is told from the shapes of both games', () => {
   const text = blocksPage(acts)
   assert.match(text, /\| 1\.8 to 1\.13\.2 \| .*`lantern`/)
   assert.doesNotMatch(text, /undefined|NaN/)
+})
+
+test('a block nobody there can aim at is named, and counts as one that acts otherwise', () => {
+  assert.ok(outOfReach(340).includes('seagrass'))
+  assert.ok(!outOfReach(754).includes('seagrass'))
+  for (const [id, found] of acts) for (const name of outOfReach(id)) assert.ok(found.get(name)?.includes('outline'), `${name} on ${id}`)
 })
 
 test('every block has a place in the order players meet them in, and a name for what it goes as', () => {

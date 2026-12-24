@@ -263,3 +263,13 @@ The player has another box to aim at, so a click near its edge can meet somethin
 | 1.9 to 1.9.4 | `muddy_mangrove_roots`, `soul_soil`, `sculk`, `rooted_dirt`, `poplar_log` |
 | 1.8 to 1.9.4 | `structure_void` |
 | 1.8 to 1.8.9 | `torch`, `wall_torch`, `wheat`, `ladder`, `redstone_torch`, `redstone_wall_torch`, `soul_torch`, `soul_wall_torch`, `copper_torch`, `copper_wall_torch`, `iron_bars`, `copper_bars` (8), `glass_pane`, `lily_pad`, `tripwire_hook`, `tripwire`, `*_stained_glass_pane` (16), `end_rod`, `beetroots`, `end_gateway`, `lightning_rod` (8), `cherry_sapling` |
+
+### Nothing to aim at
+
+What grows under water goes as water, because no older block would have the water around it, and the crosshair of an older game passes fire. So the player can't break these by hand there.
+They are among those with another outline too, and count as such. A light block isn't here: it goes as air or water, and on 26.4.1 nobody can aim at one either without one in the hand.
+
+| Versions | Blocks |
+|---|---|
+| 1.8 to 1.15.2 | `fire`, `soul_fire` |
+| 1.8 to 1.12.2 | `seagrass`, `tall_seagrass`, `kelp`, `kelp_plant`, `sea_pickle` |
