@@ -177,9 +177,9 @@ out. All *read in the client's files* unless it says otherwise.
   - *A happy ghast*: a head can wear nothing larger than four times its size, and its body would have to be larger.
   - *A bow or food at a mob's left leg, left arm or low head* waits for half a second up to 1.16.1, as those parts are on stands with a size.
   Start: `engine/puppets.calx`.
-- **A boat's chest from 1.9 to 1.18.2** is the game's own chest on the head of an unseen armor stand in the back seat, three fifths as wide as the real one. With the pack it could have
+- **A boat's chest up to 1.18.2** is the game's own chest on the head of an unseen armor stand in the back seat, three fifths as wide as the real one. With the pack it could have
   the right size: the stand's chest needs a look of its own for that. When another player steers, the chest leads the boat a little in a fast turn, because these games ease a boat's turn longer than
-  a stand's. 1.8 has one seat in a boat and shows no chest. Start: `engine/steps/s758_759/chests.calx`.
+  a stand's. Start: `engine/steps/s758_759/chests.calx`.
 - **A mannequin before 1.21.9** is a player with its skin, gear, pose and name. The line below its name is left out: a text display could show it
   from 1.19.4 on. So is a name that only shows when the player aims at the figure, and a skin the server knows by its owner's name alone, which a newer game
   looks up at Mojang. Start: `engine/steps/s772_773/figures.calx`.
