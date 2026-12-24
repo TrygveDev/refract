@@ -32,19 +32,19 @@
     { "wait": 2500 },
     { "shot": "glow berries" },
     { "command": "setblock 16 -58 16 minecraft:cave_vines[berries=false]" },
-    { "wait": 2500 },
+    { "wait": 6000 },
     { "shot": "the berries are picked" },
     { "command": "fill 16 -58 16 16 -57 16 minecraft:air" },
     { "command": "setblock 16 -60 16 minecraft:campfire[lit=true]" },
-    { "wait": 2500 },
+    { "wait": 6000 },
     { "shot": "a campfire" },
     { "command": "setblock 16 -60 16 minecraft:air" },
     { "wait": 2500 },
     { "command": "fill 12 -60 12 20 -60 20 minecraft:candle[lit=true]" },
-    { "wait": 2500 },
+    { "wait": 6000 },
     { "shot": "81 candles" },
     { "command": "fill 12 -60 12 20 -60 20 minecraft:air" },
-    { "wait": 2500 },
+    { "wait": 6000 },
     { "shot": "all gone" }
   ]
 }

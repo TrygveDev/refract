@@ -1805,7 +1805,7 @@ What a game makes of the light it is sent ([how](../steps/notes/s777_778.md#bloc
 
 | Scene | What it does |
 |---|---|
-| `newer-lights.json` | A candle, a stone beside it, a lightning rod, a torch beside that and gone again, glow berries, the same picked, a campfire, 81 candles, and all of it gone, each where four chunks meet |
+| `newer-lights.json` | A candle, a stone beside it, a lightning rod, a torch beside that and gone again, glow berries, the same picked, a campfire, 81 candles, and all of it gone, each where four chunks meet. The later pictures wait six seconds, since up to 1.13.2 a chunk that comes again for its light can be five seconds late |
 | `newer-lights-number.json` | The light the game itself shows (F3) one block beside a candle, two candles, the same after the player was away, a campfire and glow lichen: 2, 5, 5, 14 and 6. With `-f pack=yes` for 1.9.4 to 1.13.2 |
 | `newer-lights-last.json` | A campfire and a candle for three minutes, in which the games up to 1.13.2 go over the light of a chunk that came again |
 
