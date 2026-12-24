@@ -2183,6 +2183,32 @@ fn a_spectator_has_the_same_stands_where_the_pack_hides_their_ghosts() ! Error {
 }
 
 @test
+fn the_lid_of_a_chest_under_a_coat_stays_shut() ! Error {
+    for client in [110, 340, 404] {
+        let coats = looks_for(client).coats
+        var state = -1
+        for (first, count) in coats.runs() { for s in first..first + count { if state == -1 and coats.count(s) > 0 { state = s } } }
+        var rig = offered(client, EITHER, true)
+        _ = says_of_it(mut rig, LOADED)
+        rig.t.set_state(State.Play)
+        rig.login()
+        _ = rig.server("chunk_batch_start", Writer.new())
+        // Somebody looks into the block at 1, 70, 1: with a coat, with none, and with one again.
+        for (block, lookers) in [(state, 0u8), (0, 1u8), (state, 0u8)] {
+            _ = try laid_with(mut rig, block)
+            var w = Writer.new()
+            w.position(Position { x: 1, y: 70, z: 1 }, SERVER)
+            w.u8(1)
+            w.u8(1)
+            w.varint(200)
+            assert(rig.server("block_action", w) == ["block_action"])
+            let body = rig.out.body(rig.out.to_client[0])
+            assert(body[8] == 1u8 and body[9] == lookers, "{client}, {block}: {to_hex(body)}")
+        }
+    }
+}
+
+@test
 fn versions_from_1_9_on_have_displays_over_stand_ins() {
     var seen = 0usize
     for pack in packs() {

@@ -446,6 +446,12 @@ impl Laid {
         return if old.under > 0 and old.state == state { some(self.unders[usize.wrap(old.under - 1)]) } else { none }
     }
 
+    /// Whether the client is shown a coat over the block at `at`. Ask after `look`.
+    pub fn covers(self, at: Position) -> bool {
+        let _ = self.shown.find(key_of(at)) else return false
+        return true
+    }
+
     // The state with a coat at `at`, or -1.
     fn state_at(self, at: Position) -> i32 {
         let found = self.chunks.find(chunk_key(at.x >> 4, at.z >> 4)) else return -1

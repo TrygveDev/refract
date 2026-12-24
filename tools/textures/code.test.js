@@ -1,0 +1,106 @@
+// The models for what the newest game draws by code: how they are turned, and that each state of a block has one. Mojang's pictures aren't here, and how it all looks was seen in the games.
+import test from 'node:test'
+import assert from 'node:assert/strict'
+import { hasShape, quarters, reshaped, swung, withShapes } from './code.js'
+import { blocks, stateOf, states } from './data.js'
+import { PLACES, partsOf, turned } from './states.js'
+
+const SIDES = ['down', 'up', 'north', 'south', 'west', 'east']
+const close = (one, other) => one.every((n, i) => Math.abs(n - other[i]) < 1e-3)
+
+/** Where a point of an element is after the element's own rotation. */
+function own (point, r) {
+  if (!r) return point
+  const k = 'xyz'.indexOf(r.axis)
+  const [i, j] = [(k + 1) % 3, (k + 2) % 3]
+  const [cos, sin] = [Math.cos, Math.sin].map(f => f(r.angle * Math.PI / 180))
+  const [a, b] = [point[i] - r.origin[i], point[j] - r.origin[j]]
+  const out = [...point]
+  out[i] = r.origin[i] + a * cos - b * sin
+  out[j] = r.origin[j] + a * sin + b * cos
+  return out
+}
+/** Three dots of the picture on each side of an element, as [uv and texture, where each of the three is]. */
+const dots = (e, by = {}) => Object.entries(e.faces).map(([side, { rotation = 0, ...face }]) => [JSON.stringify(face), [[0, 0], [1, 0], [0, 1]].map(([s, t]) => {
+  const [a, b] = [[s, t], [1 - t, s], [1 - s, 1 - t], [t, 1 - s]][rotation / 90]
+  return turned(own(PLACES[side](e, a, b), e.rotation), by)
+})]).sort(([a], [b]) => a < b ? -1 : 1)
+const alike = (one, other, what) => {
+  assert.deepEqual(one.map(([face]) => face), other.map(([face]) => face), what)
+  one.forEach(([, at], i) => at.forEach((p, n) => assert.ok(close(p, other[i][1][n]), `${what}: ${p} for ${other[i][1][n]}`)))
+}
+
+// Another size each way, a picture of its own on each side, and one of them turned on it.
+const BRICK = { from: [1, 2, 3], to: [5, 12, 9], faces: Object.fromEntries(SIDES.map((side, i) => [side, { uv: [i, 0, i + 1, 2], texture: '#all', ...side === 'west' && { rotation: 90 } }])) }
+
+test('an element turned by quarters has each dot where the game puts it if it turns the model', () => {
+  for (const x of [0, 90, 180, 270]) {
+    for (const y of [0, 90, 180, 270]) {
+      alike(dots(quarters(BRICK, { x, y })), dots(BRICK, { x, y }), `${x}, ${y}`)
+      for (const axis of 'xyz') {
+        const e = { ...BRICK, rotation: { origin: [4, 5, 6], axis, angle: 22.5 } }
+        alike(dots(quarters(e, { x, y })), dots(e, { x, y }), `${x}, ${y}, around ${axis}`)
+      }
+    }
+  }
+})
+
+test('an element is swung by as much as it is told, with no more than half a quarter of its own', () => {
+  for (const axis of 'xyz') {
+    for (let angle = -180; angle <= 180; angle += 22.5) {
+      const e = swung(BRICK, axis, angle, [2, 7, 5])
+      assert.ok(Math.abs(e.rotation?.angle ?? 0) <= 45, `${axis} ${angle}`)
+      alike(dots(e), dots({ ...BRICK, rotation: { origin: [2, 7, 5], axis, angle } }), `${axis} ${angle}`)
+    }
+  }
+})
+
+const frame = { model: 'block/frame' }
+const newest = withShapes({
+  has: () => false,
+  read: () => null,
+  json: () => ({ variants: Object.fromEntries([...states(blocks.get('bell'))].map(([, { attachment, facing }]) => [`attachment=${attachment},facing=${facing}`, frame])) })
+})
+const drawn = id => { const [name, props] = stateOf(id); return partsOf(newest.json(`blockstates/${name}.json`), props) }
+const idsOf = name => [...states(blocks.get(name))].map(([id]) => id)
+const shaped = [...blocks.keys()].filter(hasShape)
+
+test('each state of a block drawn by code has one model, and that has all it names', () => {
+  assert.equal(shaped.length, 22)
+  for (const name of shaped) {
+    for (const id of idsOf(name)) {
+      const parts = drawn(id)
+      assert.equal(parts?.length, 1, `${name} ${id}`)
+      const { textures, elements } = newest.json(`models/${parts[0].model}.json`)
+      assert.ok(elements.length && elements.every(e => Object.values(e.faces).every(f => f.texture.slice(1) in textures)), `${name} ${id}`)
+      // The older games turn an element by these and no others.
+      assert.ok(elements.every(({ rotation: r }) => !r || [-45, -22.5, 22.5, 45].includes(r.angle)), `${name} ${id}`)
+    }
+  }
+})
+
+test('a chest reaches the edge of its block on the side of its other half alone', () => {
+  const next = { north: 'east', east: 'south', south: 'west', west: 'north' }
+  const other = { north: 'south', south: 'north', west: 'east', east: 'west' }
+  for (const id of idsOf('copper_chest')) {
+    const { facing, type } = stateOf(id)[1]
+    const { elements } = newest.json(`models/${drawn(id)[0].model}.json`)
+    // The lock sticks out in front, and is no part of this.
+    const [low, high] = [Math.min, Math.max].map((end, i) => [0, 2].map(a => end(...elements.slice(0, 2).map(e => [e.from, e.to][i][a]))))
+    const at = { west: low[0] === 0, north: low[1] === 0, east: high[0] === 16, south: high[1] === 16 }
+    const wanted = type === 'single' ? [] : [type === 'left' ? next[facing] : other[next[facing]]]
+    assert.deepEqual(Object.keys(at).filter(side => at[side]), wanted, `${facing} ${type}`)
+    // Nobody sees the end of a half that lies against the other.
+    assert.ok(wanted.every(side => elements.every(e => !e.faces[side])))
+  }
+})
+
+test('a bell hangs in its frame, and a block has a look for each way it is drawn', () => {
+  for (const id of idsOf('bell')) assert.deepEqual(drawn(id).map(p => p.model), ['block/frame', 'refract:code/bell'])
+  const looksOf = name => reshaped({ name, looks: [{ parts: [], states: idsOf(name), shape: { veil: 0 } }] }, newest).looks
+  // Four ways to face, times the three kinds of chest and the four poses. A head has sixteen, and four on a wall.
+  assert.deepEqual(['copper_chest', 'oxidized_copper_golem_statue', 'piglin_head', 'piglin_wall_head', 'decorated_pot'].map(name => looksOf(name).length), [12, 16, 16, 4, 4])
+  for (const look of looksOf('copper_chest')) assert.deepEqual([look.states.length, look.parts.length, look.shape], [2, 1, { veil: 0, shape: 'model' }])
+  const plain = { name: 'stone', looks: [] }
+  assert.equal(reshaped(plain, newest), plain)
+})

@@ -64,6 +64,8 @@ const SIDES = ['down', 'up', 'north', 'south', 'west', 'east']
 // Hundreds of looks have the same form and other pictures: all stairs of a kind. A form is worked out once, with the names its file has for the pictures
 // in their place, so that its thousands of dots are kept once too. How an element is turned is a number, 0 if it isn't.
 const leans = new Map([['0', 0]])
+// How an element is turned, by the number `leans` has for that. One that is stretched as well has none.
+const turns = []
 const masks = new Map()
 const numbered = (all, name) => all.get(name) ?? all.set(name, all.size).get(name)
 
@@ -84,7 +86,8 @@ const known = new WeakMap()
 /**
  * What a player sees of `parts`, with the models of `jar` and the pictures of `drawn`, as { form, pictures }, or null for what a game draws by itself. `form` has
  * the middle of each dot that shows, as { at, side, lean, of, dot }, and the boxes nothing is seen through, as [from, to]. `side` is where it faces, `lean` how its
- * element is turned, `of` which of `pictures` it is from and `dot` which column and row of that.
+ * element is turned, `of` which of `pictures` it is from and `dot` which column and row of that. Both are where they would be if their
+ * element weren't turned, and a box has a third entry that says how it is.
  */
 export function seen (jar, parts, drawn = jar) {
   const list = parts.map(first).map(({ model, x = 0, y = 0, uvlock }) => {
@@ -120,8 +123,10 @@ function formOf (list) {
   for (const { elements, textures, turn: by, uvlock, names, files } of list) {
     for (const e of elements) {
       const [turn, askew] = turnOf(e, by)
-      let whole = !askew
-      const lean = numbered(leans, JSON.stringify(leaning(askew, turn) ?? 0))
+      let whole = !askew?.rescale
+      const how = leaning(askew, turn)
+      const lean = numbered(leans, JSON.stringify(how ?? 0))
+      if (how && whole) turns[lean] = how
       for (const [side, face] of Object.entries(e.faces)) {
         const which = names.indexOf(lastOf(textures, face.texture.slice(1)))
         const { width, height, at } = files[which]
@@ -143,7 +148,7 @@ function formOf (list) {
       }
       if (whole) {
         const ends = [turned(e.from, turn), turned(e.to, turn)]
-        boxes.push([Math.min, Math.max].map(end => [0, 1, 2].map(i => end(ends[0][i], ends[1][i]))))
+        boxes.push([...[Math.min, Math.max].map(end => [0, 1, 2].map(i => end(ends[0][i], ends[1][i]))), ...(how ? [how] : [])])
       }
     }
     before += names.length
@@ -164,6 +169,18 @@ export function covers (coat, under) {
   return !beyond && holes <= THROUGH
 }
 
+// A point after an element is turned as `leaning` gives that, or before it with `back`.
+function swung (point, [origin, axis, angle], back = false) {
+  const k = axis.indexOf(1)
+  const [i, j] = [(k + 1) % 3, (k + 2) % 3]
+  const [cos, sin] = [Math.cos, Math.sin].map(f => f((back ? -angle : angle) * Math.PI / 180))
+  const [a, b] = [point[i] - origin[i], point[j] - origin[j]]
+  const out = [...point]
+  out[i] = origin[i] + a * cos - b * sin
+  out[j] = origin[j] + a * sin + b * cos
+  return out
+}
+
 // Which part of the dots of `under` shows through `coat`, and which beside it.
 export function bared (coat, under) {
   const near = new Map()
@@ -180,7 +197,9 @@ export function bared (coat, under) {
   return { holes: (bare.length - beyond) / under.spots.length, beyond: beyond / under.spots.length }
 
   function hidden (at, side, lean) {
-    if (coat.boxes.some(([from, to]) => at.every((n, i) => n > from[i] - HAIR && n < to[i] + HAIR))) return true
+    const own = turns[lean]
+    const there = own ? swung(at, own) : at
+    if (coat.boxes.some(([from, to, askew]) => (askew ? swung(there, askew, true) : there).every((n, i) => n > from[i] - HAIR && n < to[i] + HAIR))) return true
     const [x, y, z] = at.map(Math.floor)
     return beside.some(i => beside.some(j => beside.some(k => near.get(`${side} ${lean} ${[x + i, y + j, z + k]}`)?.some(p => p.every((n, a) => Math.abs(n - at[a]) < NEAR)))))
   }
@@ -194,8 +213,8 @@ const many = looks => looks.reduce((n, { states }) => n + states.length, 0)
 
 /**
  * Which of the blocks `left` a coat can show, as [{ block, bare, some, unders }], and why the others can't. `under` gives what the client draws for a
- * state of the newest game, as `partsOf` does, or null. `sign` gives for one that goes as a sign what the newest game draws that sign with, or null: an older
- * one draws it by code, in the same shape. `bare` are the looks that go without one: two slabs on each other, which are a whole block, and up to half of the states
+ * state of the newest game, as `partsOf` does, or null. `code` gives for one that goes as what an older game draws by code, such as a sign or a chest, what the newest game has for that, or
+ * null: it has the same shape. `bare` are the looks that go without one: two slabs on each other, which are a whole block, and up to half of the states
  * where the stand-in lies another way than the block, as a button on the ground does up to 1.12.2 (`some`). With `whole` a whole block gets one too. That is
  * for games that have hardly a state to lend, so that most whole blocks are left. `moved` says whether the client draws a state off its place, by where in the
  * world it is, as flowers and grass are. A coat stands still, and such a stand-in would stick out beside it.
@@ -203,16 +222,16 @@ const many = looks => looks.reduce((n, { states }) => n + states.length, 0)
  * `beneath` (under.js) finds what the client gets in place of a stand-in that would show, and `unders` has what it found for each look. Not for a sign: what is written on
  * it is drawn by the block.
  */
-export function coated ({ newest, client, left, under: now, sign = () => null, moved = () => false, whole = false, beneath = () => null }) {
-  const drawn = ([parts, sign]) => sign ? seen(newest, sign) : parts && seen(client, parts)
+export function coated ({ newest, client, left, under: now, code = () => null, moved = () => false, whole = false, beneath = () => null }) {
+  const drawn = ([parts, theirs]) => theirs ? seen(newest, theirs) : parts && seen(client, parts)
   const out = []
   const not = []
   for (const { block } of left) {
     const bare = []
     const shows = []
     const unders = new Map()
-    // Flames have other holes from one moment to the next, and only those of campfires the same as their stand-in's. A bell's model is no more than what it hangs from.
-    let why = /^(soul_)?fire$/.test(block.name) ? 'shows' : block.name === 'bell' ? 'code' : null
+    // Flames have other holes from one moment to the next, and only those of campfires the same as their stand-in's.
+    let why = /^(soul_)?fire$/.test(block.name) ? 'shows' : null
     for (const look of block.looks) {
       if (why) break
       if (!look.parts.length) continue
@@ -220,7 +239,7 @@ export function coated ({ newest, client, left, under: now, sign = () => null, m
       if (look.shape.tinted && block.facts.tinted && !COLORS[tintOf(block.name, block.facts)]) { why = 'color'; continue }
       if (!plain(newest, look.parts)) { why = 'unread'; continue }
       const coat = seen(newest, look.parts)
-      const below = [...new Set(look.states.map(id => JSON.stringify([now(id), sign(id)])))].map(s => drawn(JSON.parse(s)))
+      const below = [...new Set(look.states.map(id => JSON.stringify([now(id), code(id)])))].map(s => drawn(JSON.parse(s)))
       if (!coat) { why = 'code'; continue }
       const byCode = below.some(b => !b?.form.spots.length)
       if (!byCode && !look.states.some(moved) && below.every(b => covers(coat.form, b.form))) continue
@@ -269,6 +288,8 @@ function dressed (files, part) {
   return all.get(key)
 }
 
+const round = n => Math.round(n * 1e6) / 1e6
+
 // What a model says for a head, so that it fills the block it is for: the one whose `side` the stand is beside, or its own. In sixteenths of a block. A stand
 // is drawn facing south until its game's first tick with it, whatever it was told, so it does face south, and the model is turned by half.
 export function onHead ({ protocol }, side = 0) {
@@ -276,7 +297,6 @@ export function onHead ({ protocol }, side = 0) {
   const [axis, end] = FACES[SIDES[side - 1]] ?? [0, 8]
   const by = [0, 0.5 - feet(protocol, side) - MIDDLE, 0]
   by[axis] += (axis === 1 ? 8 - end : end - 8) / 8
-  const round = n => Math.round(n * 1e6) / 1e6
   return { display: { head: { rotation: [0, 180, 0], translation: by.map(n => round(n / WORN * 16)), scale: [1, 1, 1].map(n => round(n / WORN)) } } }
 }
 
@@ -291,6 +311,14 @@ function picked (files, { model, paint: color }, picture) {
 function dress (files, part) {
   const out = []
   const { newest } = files
+  if (ours(part)) {
+    const { elements, textures } = resolve(newest, part.model)
+    const grown = elements.map(e => ({ ...e, from: e.from.map(n => round(n - GROW / 1000)), to: e.to.map(n => round(n + GROW / 1000)) }))
+    const name = part.model.replace('refract:', 'coat/')
+    for (const t of Object.values(textures)) files.texture(t)
+    files.put(`assets/refract/models/${name}.json`, text({ textures, elements: grown, ...onHead(files) }))
+    return [[`refract:${name}`, 0]]
+  }
   const own = lids(newest, part)
   for (const [side, [picture, turn]] of Object.entries(own)) {
     const shape = `coat/${side}${turn ? turn * 90 : ''}`
@@ -334,9 +362,12 @@ function drawn (files, part) {
 // for each. A wall has 162, and there are thirty kinds: there only two arms that lie opposite each other are one.
 const FEW = 16
 
-// The parts of a look as lists of those that are drawn by one model. One that fills a side of the block has models of its own.
+// Whether a part is a model of code.js, which is in none of Mojang's files.
+const ours = ({ model }) => model.startsWith('refract:')
+
+// The parts of a look as lists of those that are drawn by one model. One that fills a side of the block has models of its own, and so has one of ours.
 function grouped (newest, parts, whole) {
-  const alone = parts.filter(p => Object.keys(lids(newest, p)).length)
+  const alone = parts.filter(p => ours(p) || Object.keys(lids(newest, p)).length)
   const left = parts.filter(p => !alone.includes(p))
   const out = alone.map(p => [p])
   if (whole) return left.length ? [...out, left] : out
