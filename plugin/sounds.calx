@@ -13,7 +13,7 @@ import refract.settings.{Settings}
 import refract.steps.s777_778.packs.{setting_for}
 import refract.textures.gathering
 import refract.textures.gathering.{STEP, is_recording, name_for}
-import refract.textures.joined.{Own, mark_of}
+import refract.textures.joined.{Own}
 import refract.textures.joining.{Answer, Ask, Host, is_outside}
 import refract.textures.looks.{pack_for}
 import refract.textures.recipe.{recipe}
@@ -108,7 +108,7 @@ impl Host for Server {
 
 fn want_with(g: GlobalCtx, url: String, protocol: i32, theirs: Own) {
     var s = Server { g: g }
-    gathering.want_with(mut s, protocol, mark_of(url), theirs)
+    gathering.want_with(mut s, protocol, url, theirs)
 }
 
 fn wanted_by(settings: Settings) -> bool {
@@ -178,7 +178,8 @@ pub fn find(net: NetCtx, connection: Connection, protocol: i32, settings: mut Se
     }
     var w = Writer.new()
     w.varint(protocol)
-    w.bool(not settings.joined.is_empty())
+    // From 1.20.3 on that is only a copy of another one, and the sounds are a pack of their own.
+    w.bool(gathering.holds_one(protocol) and not settings.joined.is_empty())
     // Without it nothing is made, and the player hears what they did before.
     if let err(_) = net.message_send(MESSAGE_TARGET_GLOBAL, 0, u32.wrap(WANTED), w.into_bytes(), 0) { return }
 }

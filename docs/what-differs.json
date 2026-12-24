@@ -1,4 +1,5 @@
 [
+  {"up_to": "26.3", "what": "with Refract 0.3.0 newer items and blocks are older ones where another plugin has a resource pack", "how": "read in code"},
   {"up_to": "26.3", "from": "1.9", "what": "with the pack, some newer blocks turn into the closest older one from 32 blocks away, and nearer where there are very many of them", "how": "measured", "readme": true},
   {"up_to": "26.3", "from": "1.16.2", "what": "particles newer than the game are missing from the biomes of the server's data packs, and the closest old sounds play there", "how": "measured"},
   {"up_to": "1.21.10", "from": "1.21.2", "what": "the player doesn't see their own spear being charged, only that of others", "how": "measured", "readme": true},
