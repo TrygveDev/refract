@@ -7,7 +7,7 @@ import { glide, lookVector } from '../lib/evening/glide.js'
 import { fly, open, roam } from '../lib/evening/land.js'
 import { EveningPlayer, homeOf, numbers } from '../lib/evening/player.js'
 import { averages, joinsOf, orderOf } from '../lib/evening/pair.js'
-import { growing, readMspt, readProfile, readThreads, readTicks, summarize, told } from '../lib/evening/summary.js'
+import { growing, readMspt, readProfile, readThreads, readTicks, summarize, told, wrong } from '../lib/evening/summary.js'
 import { recordIn } from '../lib/evening/weigh.js'
 
 /** A clock that is there as soon as somebody waits for it. */
@@ -162,4 +162,10 @@ test('what a server sent is never recorded where GitHub uploads from', () => {
     assert.ok(path.relative(dir, folder).startsWith('..'), folder)
     fs.rmdirSync(folder)
   }
+})
+
+test('what went wrong for the players is told, first of all that they died', () => {
+  const lines = wrong({ deaths: 2, failed: { sky: ['754: died', '754: died', '47: never got home'] }, lost: ['404: kicked'] })
+  assert.deepEqual(lines, ['  players died 2x', '  sky failed 2x: 754: died', '  sky failed 1x: 47: never got home', '  lost 1x: 404: kicked'])
+  assert.deepEqual(wrong({ deaths: 0, failed: {}, lost: [] }), [])
 })

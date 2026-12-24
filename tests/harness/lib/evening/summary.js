@@ -115,6 +115,14 @@ function spread (ms) {
 
 const tally = list => Object.entries(list.reduce((all, x) => ({ ...all, [x]: (all[x] ?? 0) + 1 }), {})).sort((a, b) => b[1] - a[1])
 
+/** What went wrong for the players of an evening, in lines for people. */
+export function wrong (s) {
+  const lines = s.deaths ? [`  players died ${s.deaths}x`] : []
+  for (const [what, why] of Object.entries(s.failed)) for (const [w, n] of tally(why).slice(0, 6)) lines.push(`  ${what} failed ${n}x: ${w}`)
+  for (const [w, n] of tally(s.lost).slice(0, 10)) lines.push(`  lost ${n}x: ${w}`)
+  return lines
+}
+
 /** The summary in lines for people. */
 export function told (s) {
   const m = s.memory
@@ -129,10 +137,8 @@ export function told (s) {
     lines.splice(2, 0, `${s.ticks.ticks} ticks as they played, ${s.ticks.late} over 50 ms: ${line(s.ticks.whole)}`, `Refract in them: ${line(s.ticks.refract)}; ${round(s.ticks.refract.mean / s.players, 3)} a player`)
   }
   if (s.putMs) lines.push(`a teleport was there after ${s.putMs.middle} ms, the slowest of 20 after ${s.putMs.p95}, ${s.putMs.most} at most, of ${s.putMs.n} up to 1.16.5`)
-  if (s.deaths) lines.push(`  PLAYERS DIED: ${s.deaths}x`)
   if (s.threads) lines.push(`for each tick, the server's threads ran and waited for a processor: ${s.threads.slice(0, 12).map(([name, ran, waited]) => `${name} ${ran} and ${waited} ms`).join(', ')}`)
-  for (const [what, why] of Object.entries(s.failed)) for (const [w, n] of tally(why).slice(0, 6)) lines.push(`  ${what} failed ${n}x: ${w}`)
-  for (const [w, n] of tally(s.lost).slice(0, 10)) lines.push(`  lost ${n}x: ${w}`)
+  lines.push(...wrong(s))
   for (const [w, n] of tally(s.errors).slice(0, 10)) lines.push(`  error ${n}x: ${w.slice(0, 200)}`)
   for (const w of s.stray.slice(0, 5)) lines.push(`  stray: ${String(w).slice(0, 200)}`)
   if (s.late > 1000) lines.push(`  the players' own processes were up to ${s.late} ms late`)
