@@ -19,12 +19,12 @@ repository, the plugin file, a release, a CI cache or an artifact, screenshots w
   Minecraft's own models and textures.
 - **On 1.9 to 1.13.2 nearly every one has too**: 880 of 896 on 1.13.2 and all but 16 or 17 of about 1,050 on the older ones. A block, food or anything
   else the game itself does something with is [its stand-in while the player holds it](#in-the-hand), because being usable goes before looks.
-- **Blocks are harder.** A game has only so many states to spare. 1.13.2 shows 253 of the 713 blocks it lacks that way, 1.14.4 248 of 635, 1.16.5
+- **Blocks are harder.** A game has only so many states to spare. 1.13.2 shows 252 of the 713 blocks it lacks that way, 1.14.4 248 of 635, 1.16.5
   213 of 548, 1.18.2 165 of 413, 1.20.1 116 of 308, 1.21.1 73 of 251, 1.21.11 45 of 145 and 26.3 16 of 25: full cubes, leaves, plants, flat things, doors, trapdoors and fence gates.
-- **On 1.8 to 1.12.2 there is room for few.** 1.8.9 shows 60 of the 948 blocks it lacks that way and 1.12.2 52 of 863, those that
+- **On 1.8 to 1.12.2 there is room for few.** 1.8.9 shows 60 of the 948 blocks it lacks that way and 1.12.2 63 of 863, those that
   players meet most in the wild: deepslate and its ores, blackstone, basalt, mud, sculk, nylium.
 - **From 1.9 on many of the others are drawn over their stand-ins** ([how](#displays-over-a-stand-in)): stairs, slabs, walls, fences and more, and before 1.14 whole blocks too. With
-  them 1.9.4 shows 853 of 933, 1.12.2 784 of 863 and 1.13.2 648 of 713. That is for what is near the player. Of what a game draws in code
+  them 1.9.4 shows 856 of 933, 1.12.2 787 of 863 and 1.13.2 649 of 713. That is for what is near the player. Of what a game draws in code
   only signs have their look. [BLOCK_LOOKS](../BLOCK_LOOKS.md) lists every block with the reason.
 - **1.8 has a setting of its own, off.** 1.8.7 to 1.8.9 crash when a player says yes to a server's pack and
   their game folder has no `server-resource-packs`. That is a fault in Mojang's code. So each player on 1.8 chooses, in the chat.
@@ -282,7 +282,7 @@ Because there are so few, some rules are other than on 1.13 and newer:
 
 - **On 1.8 the wild goes first.** What only a village or a trial chamber has waits for what the world itself is made of (`wanted.js`).
 - **On 1.9 to 1.12.2 what looks most unlike its stand-in goes first.** An armor stand shows any block near the player. Only a spare line does from afar, where one sees no more of a block than its color: a red poplar was a green tree
-  from across a field, and turned red as one walked up to it. So after what the ground is made of comes what is farthest from its stand-in in color (`far.js`). What grows counts twice as much as what houses are built of,
+  from across a field, and turned red as one walked up to it. So after what the ground is made of and planks, because one house of them can take all the stands a game gets, comes what is farthest from its stand-in in color (`far.js`). What grows counts twice as much as what houses are built of,
   and that more than twice as much as the rest. What lies in stone comes last, as nobody sees it from afar (`fromAfar`).
 - **Leaves may go as a whole block there.** Next to no line is left for one that can be seen through. The holes at the edge of such a tree are black and not sky, as in those games' own leaves with the graphics set to fast.
 - **Stone that lies on its side stands up.** Basalt, deepslate and their like take one line and not three. They are the same on every side but

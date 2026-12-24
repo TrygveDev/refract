@@ -16,6 +16,7 @@ import { PAST, match, way } from './match.js'
 import { shownOn } from './shown.js'
 import { dots, locks, partsOf, reach, shapeOf, still } from './states.js'
 import { strangers } from './verify.js'
+import { fromAfar } from './wanted.js'
 
 const CUBE = [[0, 0, 0, 16, 16, 16]]
 const FACE = { texture: '#all' }
@@ -139,6 +140,12 @@ test('a carpet may go on what the client has nothing of, and a slab may not', ()
 test('ice that no older game has goes on nothing that slides less than its stand-in', () => {
   const why = (friction, standIn) => match([block('blue_ice', [look()], { friction: 0.989 })], spareOf(game({ target: { ...TARGET, friction } })).spare, () => ({ ...now, facts: facts({ friction: standIn }) }), 340).left[0]?.why
   assert.deepEqual([why(0.6, 0.98), why(0.98, 0.98), why(0.6, 0.6), why(0.6, 0.989)], ['shape', undefined, undefined, 'shape'])
+})
+
+test('with armor stands planks come right after the ground, and then what is farthest from its stand-in', () => {
+  const list = ['deepslate_bricks', 'red_poplar_leaves', 'cherry_planks', 'crafter', 'mud', 'deepslate_iron_ore'].map(name => block(name, [look()]))
+  const often = new Map(list.map(b => [b.name, { mud: { place: 0, files: 9, wild: 9 }, red_poplar_leaves: { place: 1, files: 3, wild: 3 } }[b.name] ?? { place: 2, files: 0, wild: 0 }]))
+  assert.deepEqual(fromAfar(list, often, b => b.name === 'cherry_planks' ? 1 : 30).map(b => b.name), ['mud', 'cherry_planks', 'red_poplar_leaves', 'deepslate_bricks', 'crafter', 'deepslate_iron_ore'])
 })
 
 test('from 1.17 on the tools that dig a block are those the server names', () => {
