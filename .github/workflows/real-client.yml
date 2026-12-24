@@ -28,7 +28,7 @@ on:
         description: Refract's config.toml, with \n between lines (empty for debug mode with the trace)
         default: ""
       latency:
-        description: How many milliseconds late each way is
+        description: "How many milliseconds late each way is, and behind a slash how many Mbit/s the way to the game carries, such as 100/10"
         default: "0"
       pack:
         description: "yes, no, broken (yes, and the download fails), own (the server has a pack too), plugin (another plugin has files for the game, for a scene that has the test plugin pack beside it), sounds (yes, and somebody with that version was there before, so the newer sounds are ready), own-sounds (both of these), early (yes, and the client joins while the packs are made) or late (that takes so long that the game asks in the middle of a scene): wait for Refract's resource packs and answer so"

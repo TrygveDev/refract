@@ -953,6 +953,16 @@ and from 45 MB on none. The log says which don't. On the disk they take as much 
 **What a player is told.** Once the game says it has the pack, a sound the pack has goes out as `refract:block.deepslate.step` instead of its stand-in (`textures.sounds`, `types/sound.calx`), at
 once after the answer and never before. A no, a failed download or another plugin's pack in its place leaves everything as it was.
 
+**What it doesn't reach.** Steps, digging, and from 1.9 on placing are played by the player's own game, by the sound group of the block it shows them. So the player's own steps on deepslate sound like its stand-in, with the pack too, while
+everybody else's sound right. Three ways around it were looked at on 24 December 2026, *read in the code* of 1.14.4, 1.16.5, 1.20.1 and 26.3, and none works:
+
+- **The pack changes the group's sounds.** A group belongs to a block and not to a state, and real blocks have the same one. What makes the stand-in sound like deepslate does so with every stone.
+- **The server plays the right one too.** Then both are heard, as the game's own can't be taken away: a player's steps don't ask whether that player is silent (`LocalPlayer.playSound`).
+- **The server breaks the block, and not the game.** That sound would be right, but late by the way to the server and back, and the block would stay as long.
+
+What is left is the choice of the stand-in, and `tools/textures/match.js` takes one that sounds alike where it can. A look often needs a state that no real block uses, and there are few: up to 1.16.5 many newer blocks are note blocks to the game, and
+sound like wood, such as deepslate ores on 1.14.4.
+
 **Subtitles** (`engine/textures/subtitles.calx`). A sound's subtitle is the game's own if it has those words, or else a short English one of ours, since a game shows a key it doesn't know as it is.
 
 **How sure.** Every sound for every version by the client's own schema, with and without the pack (`sounds.js`). Bots on eleven versions compare each recording they get with Mojang's SHA-1, and say no, lose
