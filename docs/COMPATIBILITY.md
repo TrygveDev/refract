@@ -64,7 +64,7 @@ This page is about the newest code, on `main`. When the last release, 0.3.0, is 
 | 1.9.2 | 109 | ✅ | ✅ 1.9.2 | 🟩 93 % | 🟩 98 % | 🟧 50 % | 🟩 95 % | 🟧 74 % | 🟩 90 % | 🟨 75 % ▸ | |
 | 1.9.1 | 108 | ✅ | ✅ 1.9.1 | 🟩 93 % | 🟩 98 % | 🟧 50 % | 🟩 95 % | 🟧 74 % | 🟩 90 % | 🟨 75 % ▸ | |
 | 1.9 | 107 | ✅ | ✅ 1.9 | 🟩 93 % | 🟩 98 % | 🟧 50 % | 🟩 95 % | 🟧 74 % | 🟩 90 % | 🟨 75 % ▸ | |
-| 1.8 to 1.8.9 | 47 | ✅ | ✅ 1.8.9 | 🟥 31 % | 🟥 32 % | 🟥 43 % | 🟩 95 % | 🟧 70 % | 🟨 89 % | 🟥 45 % ▸ | The pack is off until the player turns it on; there is no off hand and no attack cooldown to see; the player's own netherite armor looks like diamond armor; powder snow can be stood on; a mount shows one rider, and elytra can't be steered |
+| 1.8 to 1.8.9 | 47 | ✅ | ✅ 1.8.9 | 🟥 31 % | 🟥 32 % | 🟥 43 % | 🟩 95 % | 🟧 70 % | 🟨 89 % | 🟥 45 % ▸ | The pack is off until the player turns it on; with the pack, whole newer blocks turn into the closest older one some nine blocks away, and the others always are it; with the pack, who wears one of 100 older blocks on the head sees a flat picture beside themselves from outside; there is no off hand and no attack cooldown to see; the player's own netherite armor looks like diamond armor; powder snow can be stood on; a mount shows one rider, and elytra can't be steered |
 
 Versions in one row speak the same protocol. The last column adds up: a player on 1.12.2 has what stands in that row and in every row above it, but for what names
 other versions. 26.4 and 26.4.1 have all of it.
@@ -149,6 +149,8 @@ has seen every one of them there. What was played is in the two columns behind t
 | There is no recipe book | 1.8 to 1.11.2 | its own game |
 | A shulker box opens as a chest | 1.8 to 1.10.2 | measured |
 | The pack is off until the player turns it on | 1.8 to 1.8.9 | measured |
+| With the pack, whole newer blocks turn into the closest older one some nine blocks away, and the others always are it | 1.8 to 1.8.9 | measured |
+| With the pack, who wears one of 100 older blocks on the head sees a flat picture beside themselves from outside | 1.8 to 1.8.9 | measured |
 | There is no off hand and no attack cooldown to see | 1.8 to 1.8.9 | its own game |
 | The player's own netherite armor looks like diamond armor | 1.8 to 1.8.9 | measured |
 | Powder snow can be stood on | 1.8 to 1.8.9 | measured |
