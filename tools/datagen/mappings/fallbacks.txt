@@ -861,7 +861,8 @@ fallback effect SlowFalling -> JumpBoost
 fallback effect BadOmen | RaidOmen | TrialOmen -> Unluck | BadLuck | Weakness
 fallback effect HeroOfTheVillage -> Luck | Regeneration
 fallback effect Darkness -> Blindness
-fallback effect WindCharged | Weaving | Oozing | Infested -> Weakness
+# None of these four makes a hit weaker or the player slower. Something happens when they are hurt or die, which is bad luck.
+fallback effect WindCharged | Weaving | Oozing | Infested -> Unluck | BadLuck | Weakness
 fallback effect Glowing | Levitation -> Speed
 fallback effect Luck -> Regeneration
 fallback effect Unluck | BadLuck -> Weakness
