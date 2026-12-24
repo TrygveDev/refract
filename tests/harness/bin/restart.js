@@ -71,7 +71,7 @@ run(async () => {
   const report = { ok: false, logDir, problems: [], took: [], runs: [] }
   // Whose files it changes doesn't matter to a bot, so all get the same.
   const theirs = values['own-pack'] && ownPack('1.16.5', { items: ['copper_nugget'] })
-  const files = theirs && await serveOwn(portsFor(taskFrom(values)).spare[0], theirs)
+  const files = theirs ? await serveOwn(portsFor(taskFrom(values)).spare[0], theirs) : null
   const server = await startCalcite({
     port: ports[0],
     forwardingSecret: secret,
