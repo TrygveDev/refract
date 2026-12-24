@@ -19,7 +19,7 @@ if neither its width nor its height is more than 35 % off, so that aiming and hi
 
 | Client | Itself | Stand-in of its size | Stand-in of another size | Not shown |
 |---|---|---|---|---|
-| 1.8 to 1.8.9 | 71 | 69 | 23 | 0 |
+| 1.8 to 1.8.9 | 71 | 70 | 22 | 0 |
 | 1.9 to 1.9.4 | 82 | 62 | 19 | 0 |
 | 1.10 to 1.10.2 | 85 | 63 | 15 | 0 |
 | 1.11 to 1.11.2 | 91 | 61 | 11 | 0 |
@@ -117,7 +117,7 @@ bold. **Name** says whether the player reads the real name when they aim at it, 
 | Acacia Boat | 1.38 × 0.56 | 1.9 | Oak Boat (1.8 to 1.8.9) |  |
 | Acacia Boat with Chest | 1.38 × 0.56 | 1.19 | Oak Boat with a smaller chest (1.8 to 1.18.2) | yes |
 | Allay | 0.35 × 0.6 | 1.19 | Bat, **0.5 × 0.9** (1.8 to 1.10.2); Vex (1.11 to 1.18.2) | yes |
-| Area Effect Cloud | 6 × 0.5 | 1.9 | Snowball, **0.25 × 0.25** (1.8 to 1.8.9) |  |
+| Area Effect Cloud | 6 × 0.5 | 1.9 | particles, and its name on an invisible Armor Stand (1.8 to 1.8.9) |  |
 | Armadillo | 0.7 × 0.65 | 1.20.5 | Ocelot (1.8 to 1.20.4) | yes |
 | Axolotl | 0.75 × 0.42 | 1.17 | Silverfish, **0.4 × 0.3** (1.8 to 1.12.2); Salmon (1.13 to 1.16.5) | yes |
 | Bamboo Raft | 1.38 × 0.56 | 1.19.3 | Oak Boat (1.8 to 1.19.2) | yes |
@@ -267,7 +267,7 @@ These are themselves, but their game is older than the look or the behaviour, so
 | Acacia Boat | shaking over bubbles (1.8 to 1.8.9) |
 | Acacia Boat with Chest | shaking over bubbles (1.8 to 1.12.2) |
 | Allay | dancing (1.8 to 1.18.2); what it holds (1.8 to 1.10.2) |
-| Area Effect Cloud | size, particle (1.8 to 1.8.9) |
+| Area Effect Cloud | most of the particles of a potion, so that it is thinner (1.8 to 1.8.9) |
 | Armadillo | rolling up (1.8 to 1.20.4) |
 | Axolotl | baby, colour, playing dead (1.8 to 1.16.5) |
 | Bamboo Raft | shaking over bubbles (1.8 to 1.12.2) |
