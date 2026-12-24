@@ -15,6 +15,7 @@ export const MAKERS = [
     args: ['--minecraft-data', MINECRAFT_DATA],
     makes: /^engine\/gen\/(versions|packets|carriers)\.calx$|^engine\/mappings\/(mappings\.bin|(data|names|mobs|stack_sizes|sounds)\.calx)$|^docs\/steps\/(diff|mappings)\//
   },
+  { by: 'tools/blocks/names.mjs', makes: /^engine\/gen\/blocks\.calx$/ },
   { by: 'tools/blocks/picks.mjs', makes: /^engine\/gen\/picks\.calx$/ },
   { by: 'tools/blocks/numbers.mjs', makes: /^engine\/gen\/numbers\.calx$/ },
   { by: 'tools/textures/sounds.js', args: ['--write'], makes: /^engine\/gen\/sounds\.(bin|calx)$/ },
