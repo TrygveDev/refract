@@ -89,9 +89,9 @@ fn every_older_client_sees_a_cushion_and_can_hit_it() ! Error {
         for (name, id) in shown {
             if name == "spawn_entity" or name == "spawn_entity_living" { ids.push(id) }
         }
-        // A carpet of its height from 1.19.4 on. Before that four, which up to 1.9.4 would fall but for three stands, and one on 1.8.
+        // A carpet of its height from 1.19.4 on. Before that four, up to 1.12.2 on a stand each, and one on 1.8.
         let carpets = if client >= 762 or client == 47 { 1usize } else { 4usize }
-        let stands = if client == 107 or client == 110 { 3usize } else { 0usize }
+        let stands = if client >= 107 and client < 393 { 4usize } else { 0usize }
         assert(ids.len() == 1usize + carpets + stands and ids[0] == CUSHION and ids[1] < 0, "{client}: {shown}")
         for id in ids { assert((try hit(mut t, client, id)) == CUSHION, "{client}: {id}") }
         var held = 0usize
@@ -135,7 +135,9 @@ fn heights(client: i32) -> List<f64> ! Error {
     _ = t.clientbound(id_of(SERVER, Bound.Clientbound, "spawn_entity"), w.into_bytes(), mut out)
     var all = List<f64>()
     for p in out.to_client {
-        if p.id != id_of(client, Bound.Clientbound, "spawn_entity") { continue }
+        // Up to 1.18.2 a stand comes as a living thing. It has the same in front.
+        let name = "{packet_names(client, State.Play, Bound.Clientbound)[usize.wrap(p.id)]}"
+        if name != "spawn_entity" and name != "spawn_entity_living" { continue }
         var r = Reader.new(out.body(p).copy())
         let id = try r.varint()
         _ = try r.uuid()
@@ -149,12 +151,15 @@ fn heights(client: i32) -> List<f64> ! Error {
 
 @test
 fn carpets_lie_a_pixel_apart_where_no_display_is() ! Error {
-    for client in [210, 340, 404, 578, 754, 758, 761] {
+    for client in [404, 578, 754, 758, 761] {
         let seen = try heights(client)
         assert(seen == [0.0, 1.0, 2.0, 3.0], "{client}: {seen}")
     }
-    // Up to 1.9.4 a stand is where the carpet it holds is.
-    let held = try heights(110)
-    assert(held == [0.0, 1.0, 1.0, 2.0, 2.0, 3.0, 3.0], "{held}")
+    // Up to 1.12.2 a stand is where the carpet it holds will be, and the carpet comes where it takes no other away.
+    for client in [107, 110, 210, 340] {
+        let held = try heights(client)
+        let far = -17408.0
+        assert(held == [far, 0.0, far, 1.0, far, 2.0, far, 3.0], "{client}: {held}")
+    }
     assert((try heights(762)) == [0.0])
 }

@@ -12,8 +12,10 @@
 ///   carpets that stay where they are: four of them, each on top of the one before, are as high as the cushion.
 ///   They can be aimed at, and a click on one is one on the cushion (`whose`). For a click it is a whole block high.
 ///
-/// Up to 1.9.4 a falling block always falls. The lowest carpet lies on what the cushion lies on. The others ride a
-/// marker stand each, which holds them where they are. 1.8 gets the lowest one alone.
+/// In its first tick a falling block takes away a block of its kind where it is (`EntityFallingBlock.onUpdate`), and up to
+/// 1.12.2 all carpets are of one kind. Up to 1.9.4 it always falls too. So from 1.9 to 1.12.2 each carpet comes far below the
+/// world, where there is no block, and rides a marker stand, which has it where it belongs a tick later. 1.8 gets the
+/// lowest one alone.
 module steps.s776_777.cushions
 
 import step.{Ctx}
@@ -22,9 +24,9 @@ import types.lpvec
 import types.metadata.{END}
 import wire.{Uuid, Writer}
 
-/// The first game with interactions and block displays, 1.19.4, the first with falling blocks that needn't fall, 1.10, and 1.9.
+/// The first game with interactions and block displays, 1.19.4, the first where each color of carpet is a block, 1.13, and 1.9.
 const DISPLAYS: i32 = 762
-const FLOATS: i32 = 210
+const KINDS: i32 = 393
 const PILES: i32 = 107
 
 /// 26.2's entity types and the state of its white carpet. The other carpets follow in the order of `DyeColor`
@@ -56,6 +58,8 @@ const HEIGHT: f32 = 0.25f32
 /// A carpet is one pixel high, and a cushion four.
 const CARPETS: i32 = 4
 const PIXEL: f64 = 0.0625
+/// Where no world has a block.
+const BELOW: f64 = -1024.0
 
 /// `Cushion.DATA_COLOR` in 26.3, and its serializer.
 pub const COLOR: u8 = 8
@@ -113,7 +117,7 @@ pub fn moved(ctx: mut Ctx<Store>, entity: i32, at: Place) {
     it.at = at
     for layer in 0..layers(ctx.words.client) {
         // What rides a stand goes with it.
-        let id = if rides(ctx.words.client, layer) { stand(it, layer) } else { it.seen + layer }
+        let id = if rides(ctx.words.client) { stand(it, layer) } else { it.seen + layer }
         let there = raised(at, layer)
         var w = Writer.new()
         w.varint(id)
@@ -152,19 +156,19 @@ pub fn whose(store: Store, id: i32) -> i32 {
 /// How many things `client` sees a cushion as, one on top of the other.
 fn layers(client: i32) -> i32 { return if client >= DISPLAYS or client < PILES { 1 } else { CARPETS } }
 
-/// Whether carpet `layer` would fall in this game and rides a stand.
-fn rides(client: i32, layer: i32) -> bool { return layer > 0 and client < FLOATS }
+/// Whether each carpet rides a stand in this game.
+fn rides(client: i32) -> bool { return client >= PILES and client < KINDS }
 
 /// The IDs of all there is of `it` beside its seat: the carpets from the lowest up, and the stands that hold them.
 fn parts(client: i32, it: Cushion) -> List<i32> {
     var all = List<i32>()
     for layer in 0..layers(client) { all.push(it.seen + layer) }
-    for layer in 0..layers(client) { if rides(client, layer) { all.push(stand(it, layer)) } }
+    if rides(client) { for layer in 0..layers(client) { all.push(stand(it, layer)) } }
     return all
 }
 
-/// The stand that holds carpet `layer`, which is never the lowest.
-fn stand(it: Cushion, layer: i32) -> i32 { return it.seen + CARPETS + layer - 1 }
+/// The stand that holds carpet `layer`.
+fn stand(it: Cushion, layer: i32) -> i32 { return it.seen + CARPETS + layer }
 
 fn raised(at: Place, layer: i32) -> Place { return (at.0, at.1 + PIXEL * f64(layer), at.2) }
 
@@ -189,7 +193,8 @@ fn draw(ctx: mut Ctx<Store>, it: Cushion) {
     for layer in 0..layers(ctx.words.client) {
         let id = it.seen + layer
         let at = raised(it.at, layer)
-        put(mut ctx, id, named(it, id), FALLING_BLOCK, at, WHITE_CARPET + it.color)
+        let held = rides(ctx.words.client)
+        put(mut ctx, id, named(it, id), FALLING_BLOCK, if held { (at.0, BELOW, at.2) } else { at }, WHITE_CARPET + it.color)
         var w = Writer.new()
         w.varint(id)
         w.u8(NO_GRAVITY)
@@ -197,11 +202,11 @@ fn draw(ctx: mut Ctx<Store>, it: Cushion) {
         w.bool(true)
         w.u8(END)
         ctx.to_client("entity_metadata", w)
-        if rides(ctx.words.client, layer) { hold(mut ctx, it, layer, at) }
+        if held { hold(mut ctx, it, layer, at) }
     }
 }
 
-/// Puts a stand that isn't seen under carpet `layer`, and the carpet on it.
+/// Puts a stand that isn't seen where carpet `layer` belongs, and the carpet on it.
 fn hold(ctx: mut Ctx<Store>, it: Cushion, layer: i32, at: Place) {
     let id = stand(it, layer)
     put(mut ctx, id, named(it, id), ARMOR_STAND, at, 0)
