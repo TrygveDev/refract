@@ -6,8 +6,8 @@
 // to 1.13.2 there is only how worn an item is (worn.js).
 import { places, use } from '../../tests/harness/lib/item-kinds.js'
 import { blocks } from './data.js'
-import { SPEARS, bare, edit, resolve, text, tint } from './files.js'
-import { shape } from './shapes.js'
+import { HELD, SINCE, SPEARS, bare, edit, resolve, text, tint } from './files.js'
+import { shape, SPEAR } from './shapes.js'
 import { wornModel } from './worn.js'
 
 /** The first protocol whose stacks name their model, and the first with item definitions. */
@@ -60,13 +60,18 @@ function overDye (files, name) {
 // Whether the item definition `model` is that of a spear: it has another model in the hand than in a slot, held as spears are.
 const isSpear = ({ newest }, { type, fallback }) => bare(type) === 'select' && bare(fallback.type) === 'model' && bare(newest.json(`models/${bare(fallback.model)}.json`).parent ?? '') === 'item/spear_in_hand'
 
-// The model of a spear for a game that has one model for an item wherever it is: its picture for a slot, held as a spear. Or null for any other item.
+// The model of a spear for a game that has one model for an item wherever it is, or null for any other item.
 function spear (files, name, model) {
   if (!isSpear(files, model)) return null
-  const { layer0, ...others } = resolve(files.newest, mainModel(model).model).textures
-  if (Object.keys(others).length) throw new Error(`${name} is drawn another way now`)
-  files.texture(layer0)
-  files.put(`assets/refract/models/item/${name}.json`, text({ parent: files.spear(true), textures: { layer0 } }))
+  const [slot, hand] = [mainModel(model).model, model.fallback.model].map(m => {
+    const { layer0, ...others } = resolve(files.newest, m).textures
+    if (Object.keys(others).length) throw new Error(`${name} is drawn another way now`)
+    files.texture(layer0)
+    return layer0
+  })
+  files.put(`assets/${HELD.model.replace(':', '/models/')}.json`, text(SPEAR))
+  // In a slot it has the light of a flat item, as the side that shows there is turned to the front.
+  files.put(`assets/refract/models/item/${name}.json`, text({ parent: files.spear(true), ...files.protocol >= SINCE.lit && { gui_light: 'front' }, textures: { slot, hand, particle: slot } }))
   return `refract:item/${name}`
 }
 

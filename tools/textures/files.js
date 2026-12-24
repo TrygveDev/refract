@@ -51,6 +51,8 @@ export const bare = name => name.replace(/^minecraft:/, '')
 export const SINCE = {
   // Light from the front on a model with sides, in a slot. 1.15.2 to 1.16.5 light the wrong sides then.
   front: 755,
+  // A model that says how it is lit in a slot at all. Before, one with elements is lit from the side there. 1.15 and 1.15.1 pay no heed to it.
+  lit: 573,
   // All of the world's height, and so the clouds where they should be. The games before see the world 64 blocks too high
   // (docs/steps/notes/s754_755.md), and draw their clouds at a height of their own, which is right above the sea.
   sky: 755,
@@ -102,6 +104,8 @@ export const GHOSTS = 755
 export const SPEARS = 774
 const LIFTED = 26
 const SPEAR = 'item/spear_in_hand'
+/** The model of a spear in shapes.js, and what turns and shrinks it to the picture for the hand as the newest client has it. */
+export const HELD = { model: 'refract:item/spear', turn: 45, scale: [16 / 40, 16 / 40, 1 / 4.4] }
 
 const wide = png => png.readUInt32BE(16) > png.readUInt32BE(20)
 
@@ -364,21 +368,22 @@ export class Files {
   }
 
   /**
-   * How a spear is held in a game that doesn't lift the arm for it, so that it stands as upright beside a player as it does in the newest. `icon`: it is
-   * drawn by the picture for a slot, for want of one for each, whose tip is on the other side. Returns the model's name.
+   * How a spear is held in a game that doesn't lift the arm for it, so that it stands as upright beside a player as it does in the newest. `both`: the
+   * model `spear` in shapes.js puts in the pack is held, which has the picture for a slot in it too. Returns the model's name.
    */
-  spear (icon) {
+  spear (both) {
     const file = `models/${SPEAR}.json`
     this.model(this.newest.json(file).parent)
     const s = source(this.newest, file)
-    const turned = changes(s, /(?<="(first|third)person_(?:right|left)hand"\s*:\s*\{\s*"rotation"\s*:\s*)\[[^\]]*\]/g, ([rotation, person]) => {
+    const turned = changes(s, /(?<="(first|third)person_(right|left)hand"\s*:\s*\{\s*"rotation"\s*:\s*)\[[^\]]*\]/g, ([rotation, person, hand]) => {
       const [x, y, z] = JSON.parse(rotation)
-      const up = person === 'third' ? x + LIFTED : x
-      return JSON.stringify(icon ? [up, y > 0 ? y - 180 : y + 180, -z] : [up, y, z])
+      return JSON.stringify([person === 'third' ? x + LIFTED : x, y, both ? z + (hand === 'right' ? HELD.turn : -HELD.turn) : z])
     })
-    if (turned.length !== 4) throw new Error('a spear is held another way now')
-    const space = icon ? 'refract' : 'minecraft'
-    this.files.set(`assets/${space}/${file}`, edit(file, [...modelEdits(s, this.protocol), ...turned].sort((a, b) => a[0] - b[0])))
+    const sized = !both ? [] : changes(s, /(?<="scale"\s*:\s*)\[[^\]]*\]/g, ([scale]) => JSON.stringify(JSON.parse(scale).map((n, i) => Math.round(n * HELD.scale[i] * 1e4) / 1e4)))
+    const parent = !both ? [] : changes(s, /(?<="parent"\s*:\s*)"[^"]*"/g, () => JSON.stringify(HELD.model))
+    if (turned.length !== 4 || both && (sized.length !== 4 || parent.length !== 1)) throw new Error('a spear is held another way now')
+    const space = both ? 'refract' : 'minecraft'
+    this.files.set(`assets/${space}/${file}`, edit(file, [...modelEdits(s, this.protocol), ...turned, ...sized, ...parent].sort((a, b) => a[0] - b[0])))
     return `${space}:${SPEAR}`
   }
 
