@@ -1,0 +1,387 @@
+/// The parts of a mob (`likeness`) on the heads of armor stands nobody sees, for the games without displays: 1.9 to 1.19.3.
+///
+/// Such a game moves a stand to its new place and way over three ticks, like any mob, but turns its head at once. So the two are told apart:
+///
+/// - **Places** of all parts of a mob go out together, for where they are to be three ticks later. Then all of them are on their way for the same time, and none comes
+///   loose from the others. A stand always gets its way with its place, because a move without one stops a turn that isn't done.
+/// - **Turns** go out when they are due, each part by itself, for how the client has the mob in that moment. The model is held so that its joint is in that of the
+///   stand's head (`textures.bones.worn`), so a part turns where it is joined.
+///
+/// Most stands have no size, so that the crosshair and arrows go through them to the mob, whose own box is there. But a game draws a stand only while it sees where that
+/// is, and one up to 1.16.1 lights what an entity wears by where that looks from, which is its feet if it has no size. So the parts that stick to the ground there, and
+/// those far above their stand's feet, are on stands with a size (`textures.bones.is_thin`). They are small, and lie mostly in the mob's own box. One that is in the way
+/// of a player who holds the button gives way for a while (`Strings.size`).
+///
+/// What shines is on a stand that is on fire, which is full light. It has no size, so there are no flames.
+module puppets
+
+import alike.{NONE, doubles, floats, half, number, pair, shorts}
+import drawn.{Drawn, ID, told}
+import textures.bones.{JOINT, SMALL_JOINT, Vec}
+import turning.{as_head, way}
+import types.lpvec
+import wire.{Uuid, Writer, angle_to_degrees}
+
+/// How many ticks a game takes for a move.
+pub const TICKS: i32 = 3
+
+/// The most significant half of the stands' UUIDs. The other is the ID.
+const UUIDS: i64 = 0x5E7A0C1B6F2D4E85
+
+/// The entity data that is used here, by its place, and the serializers of it (`Entity` and `ArmorStand` in the 26.4.1 jar).
+const FLAGS: u8 = 0
+const NAME: u8 = 2
+const NAMED: u8 = 3
+const WEIGHTLESS: u8 = 5
+const STAND_FLAGS: u8 = 15
+const HEAD_TURN: u8 = 16
+const END: u8 = 0xFF
+const BYTE: i32 = 0
+const NO_OR_COMPONENT: i32 = 6
+const YES: i32 = 8
+const ANGLES: i32 = 9
+
+/// Bits of `FLAGS` and of `STAND_FLAGS`.
+const BURNS: u8 = 0x01
+const INVISIBLE: u8 = 0x20
+const SMALL: u8 = 0x01
+const NO_SIZE: u8 = 0x10
+/// Where a stand wears a block.
+const HEAD: u8 = 5
+
+/// A move is told in parts of a block, and one that is longer than eight blocks as the place it ends at.
+const PARTS: f64 = 4096.0
+const LONGEST: i64 = 32767
+/// A turn by less than this, in degrees, isn't worth a packet.
+const SEEN: f64 = 0.25
+
+/// How high above its feet a stand looks from, and a small one (`getEyeHeight`).
+const EYES: f64 = 1.7775
+const SMALL_EYES: f64 = 0.49375
+/// How high they are.
+const HIGH: f64 = 1.975
+const SMALL_HIGH: f64 = 0.9875
+/// How far above the ground a stand that has fallen over is lit. Its game goes a little too far down when the next tick of the server's comes late.
+const CLEAR: f64 = 0.0625
+/// For how many ticks a stand gives way. A bow is drawn after 20 of them, and food is eaten after 32.
+const GIVES_WAY: i64 = 40
+
+/// The kinds of packets that are alike (`alike.calx`), behind those of `likeness`. Behind them come those of what is worn.
+const SPAWNS: i32 = 20
+const MOVES: i32 = 21
+const TURNS: i32 = 22
+const BEGINS: i32 = 30
+const SIZES: i32 = 40
+pub const WEARS: i32 = 300
+
+/// The server's IDs of the packets that tell of stands, and of their entity type.
+pub struct Strings {
+    pub kind: i32
+    pub spawn: i32
+    pub step_and_look: i32
+    pub path: i32
+    pub metadata: i32
+    pub equipment: i32
+}
+
+/// An angle the client takes three ticks for, in degrees: how it has it now, how it had it a tick ago, and where it goes.
+pub struct Easing {
+    seen: f64 = 0.0
+    was: f64 = 0.0
+    pub to: f64 = 0.0
+    left: i32 = 0
+}
+
+impl Easing {
+    pub fn at(angle: f64) -> Easing { return Easing { seen: angle, was: angle, to: angle } }
+
+    pub fn aims(mut self, to: f64) {
+        self.to = to
+        self.left = TICKS
+    }
+
+    pub fn passes(mut self) {
+        self.was = self.seen
+        if self.left == 0 { return }
+        self.seen += way(self.to - self.seen) / f64(self.left)
+        self.left -= 1
+    }
+
+    /// How it is on the screen between this tick and the one before.
+    pub fn shown(self) -> f64 { return self.was + way(self.seen - self.was) / 2.0 }
+
+    pub fn rests(self) -> bool { return self.left == 0 and self.was == self.seen }
+}
+
+/// One stand.
+pub struct Stand {
+    pub id: i32
+    /// Whether it is a small one, and whether it shines or is only there for a name.
+    small: bool
+    lit: bool
+    /// Whether it has no size, as it is and as the client was told, and until when it has none because it was in the way.
+    thin: bool
+    told_thin: bool
+    aside: i64 = 0
+    /// Whether it is told of something that isn't alike: a name, or what a cube has inside.
+    known: bool = false
+    /// How high above its feet what it shows is.
+    high: f64
+    /// Where the client was told that it is, in parts of a block, and where the client has it on its way there.
+    at: [i64; 3] = [0, 0, 0]
+    seen: [f64; 3] = [0.0, 0.0, 0.0]
+    /// The turn of its head, as it was told.
+    turn: [f64; 3] = [0.0, 0.0, 0.0]
+}
+
+impl Stand {
+    pub fn new(id: i32, small: bool, thin: bool, lit: bool) -> Stand {
+        return Stand { id: id, small: small, lit: lit, thin: thin or lit, told_thin: thin or lit, high: if small { SMALL_JOINT } else { JOINT } }
+    }
+
+    /// One whose place is what it shows, as the name over it.
+    pub fn bare(id: i32) -> Stand { return Stand { id: id, small: true, lit: true, thin: true, told_thin: true, known: true, high: 0.0 } }
+
+    /// One that wears a block. Its middle is so far above the joint, as a game holds it.
+    pub fn of_block(id: i32, small: bool) -> Stand {
+        return Stand { id: id, small: small, lit: false, thin: false, told_thin: false, known: true, high: if small { SMALL_JOINT + 0.175 } else { JOINT + 0.25 } }
+    }
+}
+
+/// The stands of one mob.
+pub struct Puppet {
+    pub stands: List<Stand> = []
+    /// The way they all face, and how the mob's head stands, as the client has them.
+    pub faces: Easing = Easing {}
+    pub head: Easing = Easing {}
+    pub pitch: Easing = Easing {}
+    /// The way they were told, when they were last told a place, and for how many ticks they are still on their way.
+    pub yaw: u8 = 0
+    pub placed: i64 = 0
+    left: i32 = 0
+    /// Where the client has the mob itself, where that goes to, and for how many ticks.
+    mob: [f64; 3] = [0.0, 0.0, 0.0]
+    goes_to: [f64; 3] = [0.0, 0.0, 0.0]
+    goes_for: i32 = 0
+}
+
+impl Puppet {
+    /// Of a mob that is at `at`, with its head turned to `head` and down by `pitch`.
+    pub fn of(at: Vec, head: f64, pitch: f64) -> Puppet {
+        return Puppet { head: Easing.at(head), pitch: Easing.at(pitch), mob: [at.x, at.y, at.z], goes_to: [at.x, at.y, at.z] }
+    }
+
+    /// The mob itself goes to `to`.
+    pub fn goes(mut self, to: Vec) {
+        self.goes_to = [to.x, to.y, to.z]
+        self.goes_for = TICKS
+    }
+
+    /// Where the client has the mob itself a tick from now.
+    pub fn soon(self) -> Vec {
+        var out = self.mob
+        if self.goes_for > 0 { for i in 0usize..3 { out[i] += (self.goes_to[i] - out[i]) / f64(self.goes_for) } }
+        return Vec { x: out[0], y: out[1], z: out[2] }
+    }
+
+    /// A tick has passed on the client.
+    pub fn passes(mut self) {
+        self.faces.passes()
+        self.head.passes()
+        self.pitch.passes()
+        if self.goes_for > 0 {
+            let now = self.soon()
+            self.mob = [now.x, now.y, now.z]
+            self.goes_for -= 1
+        }
+        if self.left == 0 { return }
+        for s in mut self.stands {
+            for i in 0usize..3 { s.seen[i] += (f64.nearest(s.at[i]) / PARTS - s.seen[i]) / f64(self.left) }
+        }
+        self.left -= 1
+    }
+
+    /// How much higher a mob that has fallen over has to lie than it does, so that no stand is lit from below the ground, which is at `ground`: what it wears would be black.
+    /// A game that lights them `by_box` looks as high up as a stand would reach, and another one where it looks from.
+    pub fn sunk(self, places: List<Vec>, ground: f64, by_box: bool) -> f64 {
+        var out = 0.0f64
+        for (i, s) in self.stands.enumerate() {
+            let lit_at = if by_box { if s.small { SMALL_HIGH } else { HIGH } } else { if s.small { SMALL_EYES } else { EYES } }
+            if not s.lit { out = out.max(ground + CLEAR - (places[i].y - s.high + lit_at)) }
+        }
+        return out
+    }
+
+    /// The player's click went to stand `id`, and it gives way from now on.
+    pub fn gives_way(mut self, id: i32, now: i64) { for s in mut self.stands { if s.id == id { s.aside = now + GIVES_WAY } } }
+
+    /// Whether the client is done with all it was told.
+    pub fn rests(self) -> bool { return not self.stands.any(|s| s.aside != 0) and self.left == 0 and self.faces.rests() and self.head.rests() and self.pitch.rests() }
+}
+
+impl Strings {
+    /// Puts the stands of `p` at `places`, which are those of what they show, and has them turn to `yaw`. A game shows a new stand to the south at first, whatever it
+    /// is told. So they have nothing on until they have turned.
+    pub fn arrive(self, p: mut Puppet, places: List<Vec>, turns: List<[f64; 4]>, yaw: u8, now: i64, out: mut List<Drawn>) {
+        p.yaw = 0
+        p.faces = Easing.at(0.0)
+        p.left = 0
+        var i = 0usize
+        for s in mut p.stands {
+            let to = [places[i].x, places[i].y - s.high, places[i].z]
+            i += 1
+            for axis in 0usize..3 {
+                s.at[axis] = parts(to[axis])
+                s.seen[axis] = f64.nearest(s.at[axis]) / PARTS
+            }
+            s.turn = as_head(turns[i - 1])
+            var w = Writer.new()
+            w.varint(s.id)
+            w.uuid(Uuid { most: UUIDS, least: i64(s.id) })
+            w.varint(self.kind)
+            let from = w.len()
+            for v in s.seen { w.f64(v) }
+            lpvec.write(mut w, 0.0, 0.0, 0.0)
+            for _ in 0..3 { w.u8(0) }
+            w.varint(0)
+            // The steps have to know of one that something is said of in a packet that isn't alike.
+            out.push(told(if s.known { 0 } else { SPAWNS }, self.spawn, w, [number(0usize), half(ID + 8), doubles(from)]))
+            w = Writer.new()
+            w.varint(s.id)
+            for (index, bits) in [(FLAGS, INVISIBLE | (if s.lit { BURNS } else { 0 })), (STAND_FLAGS, looks(s))] {
+                w.u8(index)
+                w.varint(BYTE)
+                w.u8(bits)
+            }
+            w.u8(WEIGHTLESS)
+            w.varint(YES)
+            w.bool(true)
+            let at = turn_of(mut w, s)
+            w.u8(END)
+            out.push(told(if s.known { 0 } else { BEGINS + (if s.small { 1 } else { 0 }) + (if s.lit { 2 } else { 0 }) + (if s.told_thin { 4 } else { 0 }) }, self.metadata, w, [number(0usize), floats(at), NONE]))
+        }
+        self.place(mut p, places, yaw, false, now, mut out)
+        p.placed = now
+    }
+
+    /// Has stand `id` wear `stack`, which is one of the kind `kind`, or 0.
+    pub fn wear(self, id: i32, stack: List<u8>, kind: i32, out: mut List<Drawn>) {
+        var w = Writer.new()
+        w.varint(id)
+        w.u8(HEAD)
+        w.raw(stack)
+        out.push(told(kind, self.equipment, w, [number(0usize), NONE, NONE]))
+    }
+
+    /// Has the client show the text `name` over a bare stand, or not. Without one it has the text already.
+    pub fn name(self, id: i32, name: List<u8>, shows: bool, out: mut List<Drawn>) {
+        var w = Writer.new()
+        w.varint(id)
+        if not name.is_empty() {
+            w.u8(NAME)
+            w.varint(NO_OR_COMPONENT)
+            w.bool(true)
+            w.raw(name)
+        }
+        w.u8(NAMED)
+        w.varint(YES)
+        w.bool(shows)
+        w.u8(END)
+        out.push(Drawn { id: self.metadata, body: w.into_bytes() })
+    }
+
+    /// Tells of the stands that have a size now and had none, or the other way round. The ones that are in the way have none for a while. Once a mob has fallen over (`lies`)
+    /// all are lit from above the ground: by their size if the game looks as high as they reach (`by_box`), and else by where they look from.
+    pub fn size(self, p: mut Puppet, lies: bool, by_box: bool, now: i64, out: mut List<Drawn>) {
+        for s in mut p.stands {
+            if s.aside != 0 and now >= s.aside { s.aside = 0 }
+            let thin = s.lit or (if lies { by_box } else { s.thin or s.aside != 0 })
+            if thin == s.told_thin { continue }
+            s.told_thin = thin
+            let bits = looks(s)
+            var w = Writer.new()
+            w.varint(s.id)
+            w.u8(STAND_FLAGS)
+            w.varint(BYTE)
+            w.u8(bits)
+            w.u8(END)
+            out.push(told(if s.known { 0 } else { SIZES + i32(bits) }, self.metadata, w, [number(0usize), NONE, NONE]))
+        }
+    }
+
+    /// Has all stands go to `places` within three ticks, and turn to `yaw`. With `next` they are to be there after one, on a way that isn't straight: the client goes
+    /// a third of what is left in the first tick, so it is told a place three times as far.
+    pub fn place(self, p: mut Puppet, places: List<Vec>, yaw: u8, next: bool, now: i64, out: mut List<Drawn>) {
+        let turns = yaw != p.yaw
+        p.yaw = yaw
+        p.placed = now
+        var moves = List<[i64; 3]>()
+        var (still, far) = (true, false)
+        var i = 0usize
+        for s in mut p.stands {
+            let to = [places[i].x, places[i].y - s.high, places[i].z]
+            i += 1
+            var by: [i64; 3] = [0, 0, 0]
+            for axis in 0usize..3 {
+                let n = parts(if next { s.seen[axis] + f64(TICKS) * (to[axis] - s.seen[axis]) } else { to[axis] })
+                by[axis] = n - s.at[axis]
+                s.at[axis] = n
+                if by[axis] != 0 { still = false }
+                if by[axis].abs() > LONGEST { far = true }
+            }
+            moves.push(by)
+        }
+        if still and not turns { return }
+        p.left = TICKS
+        p.faces.aims(f64(angle_to_degrees(yaw)))
+        for (n, s) in p.stands.enumerate() {
+            var w = Writer.new()
+            w.varint(s.id)
+            w.varint(0)
+            if far {
+                for axis in 0usize..3 { w.f64(f64.nearest(s.at[axis]) / PARTS) }
+                for angle in [angle_to_degrees(yaw), 0.0f32, angle_to_degrees(yaw)] { w.f32(angle) }
+                w.bool(false)
+                out.push(told(0, self.path, w, [NONE, NONE, NONE]))
+            } else {
+                for by in moves[n] { w.i16(i16.wrap(by)) }
+                w.u8(yaw)
+                w.u8(0)
+                out.push(told(MOVES, self.step_and_look, w, [number(0usize), shorts(ID + 1), pair(ID + 7)]))
+            }
+        }
+    }
+
+    /// Turns the heads that stand another way than the client has them.
+    pub fn turn(self, p: mut Puppet, turns: List<[f64; 4]>, out: mut List<Drawn>) {
+        var i = 0usize
+        for s in mut p.stands {
+            i += 1
+            if s.high == 0.0 { continue }
+            let to = as_head(turns[i - 1])
+            var same = true
+            for axis in 0usize..3 { if way(to[axis] - s.turn[axis]).abs() > SEEN { same = false } }
+            if same { continue }
+            s.turn = to
+            var w = Writer.new()
+            w.varint(s.id)
+            let at = turn_of(mut w, s)
+            w.u8(END)
+            out.push(told(TURNS, self.metadata, w, [number(0usize), floats(at), NONE]))
+        }
+    }
+}
+
+// What a stand is told of its size.
+fn looks(s: Stand) -> u8 { return (if s.small { SMALL } else { 0 }) | (if s.told_thin { NO_SIZE } else { 0 }) }
+
+// The entry with how a stand's head is turned. Gives where in `w` the angles are.
+fn turn_of(w: mut Writer, s: Stand) -> usize {
+    w.u8(HEAD_TURN)
+    w.varint(ANGLES)
+    let at = w.len()
+    for n in s.turn { w.f32(f32.nearest(n)) }
+    return at
+}
+
+fn parts(n: f64) -> i64 { return i64.saturate((n * PARTS + 0.5).floor()) }
