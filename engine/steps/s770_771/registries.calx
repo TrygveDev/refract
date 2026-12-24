@@ -6,8 +6,8 @@ import std.nbt.{Tag}
 import step.{Ctx, Handler}
 import steps.s770_771.dialogs.{named}
 import steps.s770_771.store.{Store}
-import types.tags.{members, restore}
-import wire.{MAX_STRING, Reader, Writer}
+import types.tags.{pass_tags}
+import wire.{MAX_STRING, Writer}
 
 const MAX_LIST: usize = 1048576
 
@@ -80,7 +80,7 @@ impl Handler<Store> for UpdateTags {
         for _ in 0usize..n {
             let registry = try ctx.r.string(MAX_STRING)
             var one = Writer.new()
-            try tags_of(ctx.store, registry, mut ctx.r, mut one)
+            try pass_tags(registry, ctx.store.down.ids, ctx.store.up.ids, mut ctx.r, mut one)
             if registry != DIALOG {
                 body.string(registry, MAX_STRING)
                 body.raw(one.into_bytes())
@@ -89,21 +89,9 @@ impl Handler<Store> for UpdateTags {
         }
         ctx.w.varint(registries)
         ctx.w.raw(body.into_bytes())
-        try restore(ctx.lo, mut ctx.w)
     }
 }
 
-fn tags_of(s: Store, registry: String, r: mut Reader, w: mut Writer) ! Error {
-    let tags = try r.count(MAX_LIST)
-    w.varint(i32.wrap(tags))
-    var kept = Writer.new()
-    for _ in 0usize..tags {
-        // Tags 1.21.5 doesn't know stay: the client keeps whatever tags it is sent, and none of
-        // its code asks for them (inferred from the client building its tags from the packet).
-        try r.copy_string(mut w, MAX_STRING)
-        try members(registry, s.down.ids, s.up.ids, mut r, mut w, mut kept)
-    }
-}
 
 @test
 fn cloud_height_leaves_a_dimension_type() {
