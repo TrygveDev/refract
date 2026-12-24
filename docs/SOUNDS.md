@@ -16,6 +16,7 @@ silence: no sound is better than a wrong one. Without the pack those it has are 
 
 | Client | The same recordings | From the pack | Stand-in | Nothing | The pack's sounds |
 |---|---|---|---|---|---|
+| 1.8 to 1.8.9 | 452 | 0 | 1155 | 442 |  |
 | 1.9 to 1.9.4 | 534 | 949 | 288 | 278 | 5.0 MB |
 | 1.10 to 1.10.2 | 551 | 944 | 280 | 274 | 5.0 MB |
 | 1.11 to 1.11.2 | 583 | 935 | 269 | 262 | 5.0 MB |
@@ -48,12 +49,13 @@ silence: no sound is better than a wrong one. Without the pack those it has are 
 **What a game plays by itself stays its own**, with or without the pack: your own steps, the blocks you dig and place, and a block that breaks. Your game takes these
 from the block it shows. So deepslate that looks like stone sounds like stone under your own feet, and like deepslate under everybody else's.
 
-1.8 calls its sounds something else altogether, and this tool can't tell its own from a stand-in. It plays something for
-1,608 of them.
+1.8 calls its sounds something else altogether. Which of them play the same recordings is in `tools/registries/sounds-1.8.txt`, read out of Mojang's
+own lists.
 
 ## What is heard in place of what
 
-Without the pack, or where it hasn't the sound. By whose sound it is, for the clients that lack it, from 1.9 on. A `*` is the same end as the sound's own: `block.wood.*` for
+Without the pack, or where it hasn't the sound. By whose sound it is, for the clients that lack it, from 1.9 on: 1.8 hears its own name for
+what is said of 1.9 (`engine/steps/s047_107/sounds.calx`). A `*` is the same end as the sound's own: `block.wood.*` for
 `break` is `block.wood.break`.
 
 | Whose | Which | Heard as |
