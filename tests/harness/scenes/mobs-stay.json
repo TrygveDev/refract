@@ -25,6 +25,12 @@
     { "question": 1 },
     { "wait": 4000 },
     { "shot": "all of them with the pack" },
+    { "key": "F5" },
+    { "wait": 700 },
+    { "shot": "the player from behind" },
+    { "key": "F5" },
+    { "key": "F5" },
+    { "wait": 300 },
     { "command": "summon sheep 3 -60 5.5 {NoAI:1b,Silent:1b,Rotation:[180f,0f]}" },
     { "wait": 1500 },
     { "shot": "a sheep that came later in front" }
