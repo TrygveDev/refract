@@ -263,7 +263,9 @@ fallback block grass_path -> farmland
 fallback block glow_lichen | sculk_vein | resin_clump -> vine | air
 # A vine without any attached faces has no model on some clients.
 fallback block hanging_roots -> dead_bush
-fallback block cave_vines | cave_vines_plant | pale_hanging_moss -> fern
+# As high as a whole block, so that a long one hangs in one piece. The ones with berries are in prefer.txt.
+fallback block cave_vines | cave_vines_plant -> large_fern | fern
+fallback block pale_hanging_moss -> fern
 fallback block spore_blossom -> pink_tulip
 # A player stands on the leaf, 15/16 up. Once it hangs down it holds no one: see prefer.txt.
 fallback block big_dripleaf -> jungle_leaves
@@ -304,12 +306,16 @@ fallback block sweet_berry_bush -> spruce_sapling
 fallback block cornflower -> blue_orchid
 fallback block lily_of_the_valley -> white_tulip
 fallback block wither_rose -> dead_bush
-fallback block torchflower | open_eyeblossom | closed_eyeblossom -> poppy
+fallback block torchflower -> orange_tulip
+fallback block open_eyeblossom | closed_eyeblossom -> poppy
 fallback block pink_petals -> pink_tulip
 fallback block wildflowers -> dandelion
 fallback block leaf_litter -> dead_bush
 fallback block red_shrub -> poppy
-fallback block pitcher_plant | pitcher_crop | torchflower_crop -> tall_grass | air
+fallback block pitcher_plant -> lilac | air
+# How far these two have grown is in prefer.txt.
+fallback block pitcher_crop -> tall_grass | air
+fallback block torchflower_crop -> carrots | air
 fallback block bush | firefly_bush -> fern
 fallback block cactus_flower | short_dry_grass | tall_dry_grass -> dead_bush | air
 fallback block decorated_pot -> terracotta
@@ -591,7 +597,8 @@ fallback block golden_dandelion -> dandelion
 fallback block potted_cornflower | potted_warped_roots -> potted_blue_orchid
 fallback block potted_lily_of_the_valley -> potted_white_tulip
 fallback block potted_wither_rose -> potted_dead_bush
-fallback block potted_torchflower | potted_open_eyeblossom | potted_closed_eyeblossom | potted_crimson_roots -> potted_poppy
+fallback block potted_torchflower -> potted_orange_tulip
+fallback block potted_open_eyeblossom | potted_closed_eyeblossom | potted_crimson_roots -> potted_poppy
 fallback block potted_crimson_fungus -> potted_red_mushroom
 fallback block potted_warped_fungus -> potted_brown_mushroom
 fallback block potted_cherry_sapling -> potted_allium
