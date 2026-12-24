@@ -340,6 +340,12 @@ test('no green shows between the gray leaves of a pale oak sapling', () => {
   }
 })
 
+test('no furnace shows where one looks down on the lava in a cauldron', () => {
+  const [[lava]] = states(blocks.get('lava_cauldron'))
+  const cauldrons = new Set(['cauldron', 'water_cauldron'].flatMap(name => [...states(blocks.get(name))].map(([id]) => id)))
+  for (const protocol of [110, 210, 315, 340, 404, 498, 578, 754]) assert.ok(cauldrons.has(new Map(shownOn(protocol).under).get(lava)), `protocol ${protocol}`)
+})
+
 // A coat of a composter lies over the stand-in, and the game draws the water of that by itself.
 test('the water in a cauldron stands no higher than the compost of the block it stands in for', () => {
   const down = below(340)

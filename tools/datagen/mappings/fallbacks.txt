@@ -106,6 +106,11 @@ fallback block green_wool_* -> oak_*
 fallback block pale_oak_log -> acacia_log -- the other gray bark
 fallback block pale_oak_wood -> acacia_wood
 fallback block pale_oak_leaves -> dark_oak_leaves
+# A forest is known from afar by its color, and no older leaves have these.
+fallback block red_poplar_leaves -> red_wool
+fallback block orange_poplar_leaves -> orange_wool
+fallback block yellow_poplar_leaves -> yellow_wool
+fallback block cherry_leaves -> pink_wool
 fallback block pale_oak_sapling -> dark_oak_sapling
 fallback block cherry_sapling -> allium -- pink on a thin stem
 fallback block potted_pale_oak_sapling -> potted_dark_oak_sapling
@@ -272,10 +277,13 @@ fallback block spore_blossom -> pink_tulip
 fallback block big_dripleaf -> jungle_leaves
 fallback block big_dripleaf_stem -> sugar_cane
 fallback block small_dripleaf -> fern
-fallback block powder_snow -> snow_block
+# One can stand on it, and freezes there all the same (docs/dev/ROADMAP.md). So it may not look like firm snow.
+fallback block powder_snow -> white_stained_glass
 fallback block sculk | sculk_catalyst -> black_wool | obsidian
 fallback block sculk_sensor | calibrated_sculk_sensor -> daylight_detector
-fallback block sculk_shrieker -> stone
+# It calls the warden. As high as a slab, and light enough to be seen in the dark.
+fallback block sculk_shrieker -> quartz_slab
+fallback item sculk_shrieker -> stone -- a slab in the hand goes onto another slab
 fallback block frogspawn -> lily_pad
 fallback block ochre_froglight -> glowstone
 fallback block verdant_froglight | pearlescent_froglight -> sea_lantern
