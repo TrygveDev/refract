@@ -1,27 +1,27 @@
 {
  "1.8.9": {
   "chat and a command": {
-   "hotbar 1": "2d3120 5a5d50 494e3c a2a2a2 a1a1a1 868686 404335 3b3e2b 7b7f6f"
+   "hotbar 1": "2a2a17 4e3520 463821 7e3e2c 8b4430 7d584d 3c2e1b 393019 7b7d6e"
   },
   "breaking pale_oak_log": {
-   "front": "1c160c 211b12 1f180e 1d160d 1a140b 1b150c 1a140c 17120a 18120b",
-   "top": "4c3d28 4d3e28 4b3c28 56452e 58472f 56452e 56452e 58472f 56452e",
-   "hotbar 1": "252a15 6d7066 31341d 2a2e15 4b452b 474b37 353216 2e3115 2d3216"
+   "front": "393530 3e3a35 3e3a34 393530 34312c 36332e 33302b 2f2c28 302d29",
+   "top": "965a40 985b41 94593f a65a3a a85a3a a65a3a a65a3a a75b3a a65a3a",
+   "hotbar 1": "252a16 6d7066 31341d 2a2e16 4b452b 484b37 353216 2f3115 2d3216"
   },
   "breaking sulfur": {
    "front": "674914 684c18 674a14 5f4412 5e4312 5f4412 563d10 563d10 573e11",
    "top": "b68222 b88424 b78322 b68222 b78223 b68222 b58122 b58122 b68222",
-   "hotbar 1": "262b17 52554a 3d3d26 2a2e16 3d3716 5f6155 353216 2f3115 2e3317"
+   "hotbar 1": "262b17 52554a 3d3e26 2a2e16 3d3716 5f6155 353216 2f3115 2e3318"
   },
   "breaking leaf_litter": {
-   "floor": "595d3b 754c19 57441c 596342 74582a 615026 615f39 576545 51593a"
+   "floor": "595d3b 754c18 57431b 596342 74582a 615027 615f39 576545 51593a"
   },
   "three blocks placed": {
    "planks, front": "858480 84827f 83817d 797875 787673 7a7976 6f6e6b 6d6b68 6f6e6b",
-   "planks, top": "cfd0c7 dadad1 d8d7ce dbdad2 e8e6e1 e9e6e0 deded6 e6e3dd e8e6e0",
-   "bricks, front": "5c2f10 5b2e10 5c2f10 532a0e 562f14 562c10 4f280f 4e280e 4c270d",
-   "bricks, top": "9d531f 9c521f 9b521f a3521c a5531d a0511c a1511c a3521d a4531d",
-   "leaf litter": "735222 57502b 515636 6f4b1a 6b4f21 586646 515d3e 535d3d 576242"
+   "planks, top": "cfd1c7 dadad1 d8d7ce dbdad2 e8e6e1 e9e6e0 ddddd6 e6e4dd e9e6e0",
+   "bricks, front": "5c2f10 5a2e10 5c2f10 532a0e 562f14 562c10 4f280f 4e280e 4c270d",
+   "bricks, top": "9d531f 9c521f 9b521f a3521c a5531d a0511c a0511c a2521d a4531d",
+   "leaf litter": "735322 57512c 515636 6f4b1a 6b4f21 586646 515c3e 535d3d 576242"
   },
   "chest": {
    "planks": "acaaa7 dcd9d4 a4a4a1 959491 92908c 858583 8f8e8d 7f7d7a a9a9a8",
@@ -38,7 +38,7 @@
   },
   "played on": {
    "front": "868582 85837f 84837f 7b7976 7a7875 7b7a77 706e6b 6f6d6a 706f6c",
-   "top": "bec2b6 bec2b7 bcbeb3 e8e5df e9e7e1 eae7e0 ebe8e2 e7e4dd eae7e1"
+   "top": "bdc0b5 bdc0b5 babdb1 e7e4dd e8e5df e8e5df eae7e1 e6e3dc e9e6e0"
   }
  },
  "1.9": {
