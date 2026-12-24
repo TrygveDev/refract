@@ -61,6 +61,14 @@ test('up to a third of the stand-in may show in the holes of a block, and nothin
   assert.equal(over({ door: [...whole, holes(0.5)] }, { old: whole }), 'shows')
 })
 
+test('all of a ladder may show inside scaffolding, and nothing of it beside', () => {
+  const frame = [[0, 0, 7], [16, 16, 9], (c, r) => [c, r].some(n => n === 0 || n === 15)]
+  const lies = (x, name) => over({ frame }, { ladder: [[0, 0, 7], [x, 16, 9]] }, { name })
+  assert.deepEqual(lies(16, 'scaffolding'), [])
+  assert.equal(lies(20, 'scaffolding'), 'shows')
+  assert.equal(lies(16, 'new_block'), 'shows')
+})
+
 test('fire has none, whatever its first picture hides, and a campfire has', () => {
   assert.equal(over({ flame: POST }, { old: POST }, { name: 'soul_fire' }), 'shows')
   assert.deepEqual(over({ flame: POST }, { old: POST }, { name: 'soul_campfire' }), [])
