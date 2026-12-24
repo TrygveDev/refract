@@ -247,7 +247,10 @@ impl Items {
             if depth == 0 {
                 if let numbers = numbers_of(item, self.client) { _ = patch.give(ATTRIBUTE_MODIFIERS, ATTRIBUTE_MODIFIERS, numbers) }
             }
-            if usual { return try patch.settle(self.maps.ids, item, mapped, named, kinds) }
+            if usual {
+                if named and depth == 0 { try own_lines.show(mut patch, item, song, self.songs, self.maps, self.client) }
+                return try patch.settle(self.maps.ids, item, mapped, named, kinds)
+            }
             let bare = self.bare(item, patch)
             if let looks = self.looks {
                 if let (c, body) = looks.model(item) {
@@ -263,6 +266,7 @@ impl Items {
                 }
                 if depth == 0 { try looks.wear(item, mut patch) }
             }
+            // Behind the wear, whose item writes no line, but hides one of its own.
             if named and depth == 0 { try own_lines.show(mut patch, item, song, self.songs, self.maps, self.client) }
             if let (_, dye, _) = own_leather(item, self.client, bare) {
                 _ = patch.give(DYED_COLOR_778, try self.dye(), dye)
