@@ -109,6 +109,17 @@ fn on_seats(t: mut Translator, shown: List<(String, List<u8>)>) ! Error {
     try follow(try told(mut t, 47, "spawn_entity", spawn), mut on, mut there)
     try follow(try told(mut t, 47, "set_passengers", numbers([7, 1, 9])), mut on, mut there)
     assert(there.contains(on.get(9)!) and on.get(9)! != seat and on.get(chest) == some(seat))
+    // A click on the chest is one on the boat, which opens it. The game says no more of a stand than where it was clicked.
+    var click = Writer.new()
+    click.varint(chest)
+    click.varint(2)
+    click.raw([0u8; 12])
+    var out = Output.new()
+    let used = packet_names(47, State.Play, Bound.Serverbound).position(|n| n == "use_entity")!
+    _ = t.serverbound(i32.wrap(used), click.into_bytes(), mut out)
+    let clicks = out.to_server.filter(|p| packet_names(SERVER, State.Play, Bound.Serverbound)[usize.wrap(p.id)] == "use_entity")
+    assert(not clicks.is_empty(), "{out.to_server.len()}")
+    for p in clicks { assert((out.body(p))[0] == 7) }
     // Only the pig is left when the boat goes.
     try follow(try told(mut t, 47, "entity_destroy", numbers([1, 7])), mut on, mut there)
     assert(there.len() == 1 and there.contains(9), "{there.len()}")

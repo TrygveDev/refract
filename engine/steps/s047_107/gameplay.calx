@@ -221,6 +221,14 @@ impl Handler<Store> for Interact {
         }
         if action == 2 {
             try ctx.r.copy_to(mut body, 12usize)
+            // The game says no more of a stand, and a boat takes only what comes next.
+            if aimed < 0 and id >= 0 and ctx.store.entities.get(aimed) != none {
+                body.varint(0)
+                ctx.to_server("use_entity", body)
+                body = Writer.new()
+                body.varint(id)
+                body.varint(0)
+            }
         } else if action != 0 {
             fail "unknown 1.8 interaction {action}"
         }
