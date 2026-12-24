@@ -41,8 +41,11 @@ run(async () => {
     if (unseen) console.log(`GitHub doesn't see these, as they aren't committed:\n${unseen}`)
   }
   const failed = away ? await makeOnGithub(root, todo, [git('rev-parse', 'HEAD')]) : await makeHere(root, todo)
-  if (values.bundle) pack(root, values.bundle, failed)
-  else note(root, makers, failed)
+  if (values.bundle) {
+    pack(root, values.bundle, failed)
+    return failed.length ? 1 : 0
+  }
+  note(root, makers, failed)
   if (!failed.length) return
   console.log(`\nNot made: ${failed.join(', ')}. Mend that, commit it with what was made, and run the same again: it only makes what is left.`)
   return 1
