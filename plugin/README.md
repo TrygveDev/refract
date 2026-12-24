@@ -132,7 +132,7 @@ To turn the pack off, set `newer_textures = false` in [the settings](#settings).
 With the pack, players on 1.9 and newer see mobs their game lacks as they really look: the copper golem in each stage of its weathering, the bogged, the armadillo, the creaking, the breeze, the happy ghast,
 the nautilus, the zombie nautilus, the parched, the frostbite and the sulfur cube with the block it has swallowed, and their babies. The same goes for the cows, pigs
 and chickens of cold and warm places, which 1.21.4 and older don't have.
-On 1.9 to 1.19.3 it goes for nearly all the others too that a game is too old for, from the drowned, phantoms, foxes, pandas, bees, piglins, striders and axolotls to the warden, frogs, camels and sniffers. Glow squids, cats and a trader's llama are
+On 1.9 to 1.19.3 it goes for nearly all the others too that a game is too old for, from the drowned, phantoms, foxes, pandas, bees, piglins, striders and axolotls to the warden, frogs, camels and sniffers. Glow squids and cats are
 an old mob of the same shape there, and tropical fish are none of theirs before 1.13. [ENTITIES](../docs/ENTITIES.md) has the versions. Without the pack, and on 1.8, each is the closest old mob.
 
 - They turn, look around, turn red when they are hurt and fall when they die. Each walks or swims in its own way, and those with a bow aim. What else only their own models do is missing: a golem that opens a chest, or an

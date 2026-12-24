@@ -779,7 +779,7 @@ fn changed(kind: u8, r: mut Reader, plain: List<u8>, originals: List<u8>) -> Lis
         // no model without a box (4).
         let worn_as = if kind == 7 { u32.wrap(try r.varint()) } else { 0 }
         if worn_as & 2 != 0 {
-            made_of = from_behind(made_of)
+            made_of = from_behind(made_of, dots)
             dots = none
         }
         if worn_as & 4 != 0 {

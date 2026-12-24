@@ -98,8 +98,9 @@ const AXOLOTL = hovering(0.075 * 180 / Math.PI, {
 const walking = (bones, pace = 0.6662) => ({ round: 2 * Math.PI / pace, gain: 1, legs: 1, bones })
 const paws = far => ({ right_hind_leg: [[0, far]], left_hind_leg: [[0, -far]], right_front_leg: [[0, -far]], left_front_leg: [[0, far]] })
 const STROLLING = { right_leg: [[0, 0.7]], left_leg: [[0, -0.7]] }
-// The arms are there twice: crossed, and at its sides. Its hat isn't shown (`IllagerModel`).
+// The arms are there twice: crossed, and at its sides. The hat is shown on illusioners alone (`IllusionerRenderer`).
 const ILLAGER = { classes: ['monster/illager/IllagerModel'], method: 'createBodyLayer', scale: 0.9375 }
+const DECOR = { method: 'createBodyLayer', bones: ['head'], without: ['right_chest', 'left_chest', ...PAWS] }
 const HOGLIN = { ...FOUR_LEGS, waves: walking(paws(-1.2), 1) }
 const DOLPHIN = { method: 'createBodyLayer', waves: { ...hovering(0.3 * 180 / Math.PI, { tail: [[0, -0.1]], tail_fin: [[0, -0.2]] }), gain: 10, rest: 0 } }
 // Its legs go faster on land, and slower in water, where it is most. This is between the two.
@@ -197,6 +198,7 @@ export const SHAPES = {
   frog: { classes: ['animal/frog/FrogModel'], method: 'createBodyLayer', bones: ['body', 'right_arm', 'left_arm', 'right_leg', 'left_leg'], without: ['tongue', 'croaking_body'], walk: ['FrogAnimation', 'FROG_WALK'] },
   pillager: { ...ILLAGER, bones: LIMBS, without: ['hat', 'arms', 'left_shoulder'], waves: walking({ ...STROLLING, right_arm: [[0, -1]], left_arm: [[0, 1]] }) },
   illager: { ...ILLAGER, bones: ['head', 'right_leg', 'left_leg'], without: ['hat', 'right_arm', 'left_arm'], waves: walking(STROLLING) },
+  illusioner: { ...ILLAGER, bones: ['head', 'right_leg', 'left_leg'], without: ['right_arm', 'left_arm'], waves: walking(STROLLING) },
   wandering_trader: { classes: ['npc/VillagerModel'], method: 'createBodyModel', size: [64, 64], scale: 0.9375, bones: ['head', 'right_leg', 'left_leg'], waves: walking(STROLLING) },
   hoglin: { ...HOGLIN, classes: ['monster/hoglin/HoglinModel'] },
   hoglin_baby: { ...HOGLIN, classes: ['monster/hoglin/BabyHoglinModel', 'monster/hoglin/HoglinModel'] },
@@ -216,6 +218,9 @@ export const SHAPES = {
   pufferfish_big: { classes: ['animal/fish/PufferfishBigModel'], method: 'createBodyLayer', bones: [] },
   llama: { ...FOUR_LEGS, classes: ['animal/llama/LlamaModel'], given: [{ grow: 0 }], without: ['right_chest', 'left_chest'] },
   llama_baby: { ...FOUR_LEGS, classes: ['animal/llama/BabyLlamaModel', 'animal/llama/LlamaModel'], given: [{ grow: 0 }], without: ['right_chest', 'left_chest'] },
+  // What a trader puts on one has nothing for the legs.
+  llama_decor: { ...DECOR, classes: ['animal/llama/LlamaModel'], given: [{ grow: 0.5 }] },
+  llama_baby_decor: { ...DECOR, classes: ['animal/llama/BabyLlamaModel', 'animal/llama/LlamaModel'], given: [{ grow: 0.2 }] },
   polar_bear: { ...FOUR_LEGS, classes: ['animal/polarbear/PolarBearModel', 'QuadrupedModel'] },
   polar_bear_baby: { ...FOUR_LEGS, classes: ['animal/polarbear/BabyPolarBearModel', 'animal/polarbear/PolarBearModel', 'QuadrupedModel'] },
   husk: { classes: ['HumanoidModel'], method: 'createMesh', given: [{ grow: 0 }, 0], size: [64, 64], scale: 1.0625, bones: LIMBS },
@@ -431,9 +436,15 @@ export const LOOKS = [
   { type: 'cod', kinds: [0], since: 393, shadow: 0.3, layers: [{ shape: 'cod', picture: 'fish/cod' }] },
   ...['salmon_small', 'salmon', 'salmon_large'].map((shape, kind) => ({ type: 'salmon', kinds: [kind], since: 393, shadow: 0.4, layers: [{ shape, picture: 'fish/salmon' }] })),
   ...['small', 'mid', 'big'].map((size, kind) => ({ type: 'pufferfish', kinds: [kind], since: 393, shadow: 0.1 + 0.1 * kind, layers: [{ shape: `pufferfish_${size}`, picture: 'fish/pufferfish' }] })),
-  ...[['vindicator', 315], ['evoker', 315], ['illusioner', 335]].map(([type, since]) => ({ type, kinds: [0], since, shadow: 0.5, layers: [{ shape: 'illager', picture: `illager/${type}` }] })),
-  // A trader's llama is one with a carpet, and games that have llamas show it as one.
-  ...['creamy', 'white', 'brown', 'gray'].flatMap((color, kind) => ['', '_baby'].flatMap(age => ['llama', 'trader_llama'].map(type => ({ type, kinds: [kind], baby: !!age, since: 315, shadow: age ? 0.35 : 0.7, layers: [{ shape: `llama${age}`, picture: `llama/llama_${color}${age}` }] })))),
+  ...[['vindicator', 315], ['evoker', 315], ['illusioner', 335]].map(([type, since]) => ({ type, kinds: [0], since, shadow: 0.5, layers: [{ shape: type === 'illusioner' ? type : 'illager', picture: `illager/${type}` }] })),
+  ...['creamy', 'white', 'brown', 'gray'].flatMap((color, kind) => ['', '_baby'].flatMap(age => [['llama', 315], ['trader_llama', 477]].map(([type, since]) => ({
+    type,
+    kinds: [kind],
+    baby: !!age,
+    since,
+    shadow: age ? 0.35 : 0.7,
+    layers: [{ shape: `llama${age}`, picture: `llama/llama_${color}${age}` }, ...type === 'llama' ? [] : [{ shape: `llama${age}_decor`, picture: `equipment/llama_body/trader_llama${age}` }]]
+  })))),
   ...['', '_baby'].map(age => ({ type: 'polar_bear', kinds: [0], baby: !!age, since: 210, shadow: age ? 0.45 : 0.9, layers: [{ shape: `polar_bear${age}`, picture: `bear/polarbear${age}` }] })),
   { type: 'husk', kinds: [0], since: 210, shadow: 0.5, layers: [{ shape: 'husk', picture: 'zombie/husk' }] },
   { type: 'husk', kinds: [0], baby: true, since: 210, shadow: 0.25, layers: [{ shape: 'frostbite_baby', picture: 'zombie/husk_baby' }] },
