@@ -6,14 +6,14 @@
 /// (`textures/looks.calx`).
 module gen.looks
 
-pub const RECIPE: [u8; 4763121] = embed("textures.bin")
-pub const LOOKS: [u8; 488687] = embed("looks.bin")
+pub const RECIPE: [u8; 4913390] = embed("textures.bin")
+pub const LOOKS: [u8; 492080] = embed("looks.bin")
 
 /// The mobs some packs show as themselves: where in its data one says which look it has and whether it is a baby, or 0, and what it is like if it does more
 /// than walk: 1 a skeleton, which aims, 2 a zombie, which stretches out its arms, 3 a cube, which is squeezed and has something inside. Behind that how far its legs
 /// come for a block, and in a tick at most. And if which look it has is an entry of one of the server's registries: the registry, and what the looks 0, 1 and so on
 /// are called there.
-pub const MOB_DATA: [(str, u8, u8, u8, (u8, u8), str); 26] = [
+pub const MOB_DATA: [(str, u8, u8, u8, (u8, u8), str); 50] = [
     ("copper_golem", 16, 0, 0, (4, 1), ""),
     ("bogged", 16, 0, 1, (4, 1), ""),
     ("parched", 0, 0, 1, (4, 1), ""),
@@ -40,4 +40,28 @@ pub const MOB_DATA: [(str, u8, u8, u8, (u8, u8), str); 26] = [
     ("warden", 0, 0, 0, (4, 1), ""),
     ("allay", 0, 0, 0, (4, 1), ""),
     ("frog", 18, 0, 0, (25, 1), "frog_variant temperate warm cold"),
+    ("pillager", 0, 0, 0, (4, 1), ""),
+    ("wandering_trader", 0, 0, 0, (4, 1), ""),
+    ("hoglin", 0, 16, 0, (4, 1), ""),
+    ("zoglin", 0, 16, 0, (4, 1), ""),
+    ("ravager", 0, 0, 0, (4, 1), ""),
+    ("panda", 21, 16, 0, (4, 1), ""),
+    ("dolphin", 0, 16, 0, (4, 1), ""),
+    ("turtle", 0, 16, 0, (4, 1), ""),
+    ("cod", 0, 0, 0, (4, 1), ""),
+    ("salmon", 17, 0, 0, (4, 1), ""),
+    ("pufferfish", 17, 0, 0, (4, 1), ""),
+    ("vindicator", 0, 0, 0, (4, 1), ""),
+    ("evoker", 0, 0, 0, (4, 1), ""),
+    ("illusioner", 0, 0, 0, (4, 1), ""),
+    ("llama", 21, 16, 0, (4, 1), ""),
+    ("polar_bear", 0, 16, 0, (4, 1), ""),
+    ("husk", 0, 16, 2, (4, 1), ""),
+    ("stray", 0, 0, 1, (4, 1), ""),
+    ("trader_llama", 21, 16, 0, (4, 1), ""),
+    ("parrot", 20, 0, 0, (4, 1), ""),
+    ("vex", 16, 0, 0, (4, 1), ""),
+    ("tadpole", 0, 0, 0, (4, 1), ""),
+    ("camel", 0, 16, 0, (6, 1), ""),
+    ("sniffer", 0, 16, 0, (4, 1), ""),
 ]
