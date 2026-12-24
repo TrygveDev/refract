@@ -568,7 +568,10 @@ fn component(s: Store, kind: i32, r: mut Reader, p: mut Parts, depth: i32) ! Err
         INSTRUMENT => {
             let v = try r.varint()
             if v == 0 {
+                // A melody of the server's data pack. 1.20.4 only knows its own and plays the first of them for a horn without a name, and
+                // nothing for one with a name it doesn't have (`InstrumentItem.getInstrument`). The player hears the right one from `played`.
                 try skip_instrument(mut r)
+                p.tag.insert(String("instrument"), Tag.String(String("refract:own")))
             } else if let name = named(s.instruments, v - 1) {
                 p.tag.insert(String("instrument"), Tag.String(name))
             }

@@ -52,7 +52,7 @@ pub struct Store {
 }
 
 /// The most `ping`s the step waits on an answer for; an older one is forgotten.
-pub const MAX_PINGS: usize = 64
+pub const MAX_PINGS: usize = 256
 
 /// The index 1.16.5 gives the metadata entry at `index` of an entity whose 1.17 type is `kind`,
 /// or none where 1.16.5 has no such entry (the entity classes' `defineSynchedData` of both
