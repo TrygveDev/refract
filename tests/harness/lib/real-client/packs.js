@@ -22,6 +22,8 @@ export const JOINED = /own resource pack and the newer textures in one/
 
 /** What it logs when it has made a pack with the newer sounds, for the first player who could use one. */
 export const SOUNDS_MADE = /who join from now on hear newer sounds as they are: (\d+) recordings/
+/** The same, if the server's own pack is in it too. */
+export const SOUNDS_WITH_OWN = /hear newer sounds as they are: .* with the server's own resource pack/
 
 /** The server's own pack on its way to the game, in Refract's trace. */
 export const OWN_SENT = /S>C \w+ add_resource_pack/
@@ -63,8 +65,11 @@ export function packFor (version) {
 /** The newer sounds the game `version` gets with its pack, by their names, or none. */
 export const newerSounds = (version) => soundPacks().find(p => p.protocols.includes(toProtocol(version)))?.sounds ?? []
 
-/** What is wrong with the pack a client got, which has the recordings of `want` and, if it is the only one, all of the textures' pack too. */
-export function packFaults (bytes, want, textures) {
+/**
+ * What is wrong with the pack a client got, which has the recordings of `want` and, if it is the only one, all of the textures' pack too, and all
+ * of the server's `own` if that has one.
+ */
+export function packFaults (bytes, want, textures, own) {
   const pack = new Jar('sounds', '', bytes)
   const out = []
   for (const { file, sha1 } of want.files) {
@@ -79,8 +84,11 @@ export function packFaults (bytes, want, textures) {
   }
   const other = new Jar('textures', '', textures)
   const theirs = want.protocols[0] < SEVERAL_PACKS ? [...other.files.keys()] : ['pack.mcmeta']
-  for (const name of theirs) if (!pack.files.has(name) || !pack.readPath(name).equals(other.readPath(name))) out.push(`${name} of the textures isn't in it as it was`)
-  const more = pack.files.size - want.files.length - theirs.length - 1
+  const servers = own ? new Jar('own', '', own).files : new Map()
+  // The server's own files count where both have one, and they begin the pack as they are.
+  if (own && !bytes.subarray(0, own.readUInt32LE(own.length - 6)).equals(own.subarray(0, own.readUInt32LE(own.length - 6)))) out.push("the server's own files are not in it as they were")
+  for (const name of theirs.filter(n => !servers.has(n))) if (!pack.files.has(name) || !pack.readPath(name).equals(other.readPath(name))) out.push(`${name} of the textures isn't in it as it was`)
+  const more = pack.files.size - want.files.length - new Set([...theirs, ...servers.keys()]).size - 1
   if (more) out.push(`it has ${more} files too many`)
   return out
 }

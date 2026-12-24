@@ -9,7 +9,7 @@ import { setTimeout as sleep } from 'node:timers/promises'
 import { removeDir, startCalcite } from './backend.js'
 import { repoRoot } from './paths.js'
 import { portsFor } from './ports.js'
-import { READY, SEVERAL_PACKS, SOUNDS_MADE as MADE, packFaults } from './real-client/packs.js'
+import { JOINED, READY, SEVERAL_PACKS, SOUNDS_MADE as MADE, SOUNDS_WITH_OWN, ownPack, packFaults, serveOwn } from './real-client/packs.js'
 import { faultLines } from './survival/diagnostics.js'
 import { MineflayerDriver } from './survival/driver-mineflayer.js'
 import { ModernDriver } from './survival/driver-modern.js'
@@ -177,5 +177,106 @@ export async function runSounds ({ protocols, task, plugin, calcite, logDir, log
     await removeDir(dir)
   }
   report.ok = report.problems.length === 0 && report.runs.length === 6 * protocols.length && report.runs.every(r => r.problems.length === 0)
+  return report
+}
+
+/**
+ * The same on a server that has a resource pack of its own, for those of `protocols` whose game holds only one. The first player of a version has the
+ * server's own. Whoever comes later has one pack with that, the newer textures and the newer sounds in it. A game that can't fetch it gets the
+ * one without the sounds, and one that can't fetch that either gets the server's own.
+ */
+export async function runSoundsWithOwn ({ protocols, task, plugin, calcite, logDir, log }) {
+  const { backend: port, spare: [web] } = portsFor(task)
+  fs.mkdirSync(logDir, { recursive: true })
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'refract-sounds-own-'))
+  const made = JSON.parse(fs.readFileSync(path.join(repoRoot(), 'tools', 'textures', 'made.json'))).packs
+  const [report, tables] = [{ ok: false, problems: [], runs: [], dropped: 0 }, read()]
+  const theirs = ownPack(gameVersionOf(protocols[0]), { files: 40 })
+  const files = await serveOwn(web, theirs)
+  const own = files.properties['resource-pack-sha1']
+  // The SHA-1 of the pack with everything in it, for each version.
+  const whole = new Map()
+  let backend
+  const count = line => backend.proc.lines.filter(l => line.test(l)).length
+  const start = async (name, options) => {
+    backend = await startCalcite({ port, calcite, dir, keep: true, sounds: true, properties: files.properties, copyLogTo: path.join(logDir, `${name}.log`), ...options })
+    if (!await until(() => count(READY), READY_WITHIN)) throw new Error(`${name}: the packs did not come`)
+  }
+  const isWhat = (protocol, { hash }) => hash === own ? 'own' : hash === whole.get(protocol) ? 'everything' : 'both'
+  /** One player of each version. `want` is what they are offered, one after the other, and `lost(what)` says whether they can't fetch it. */
+  const each = async (when, want, { lost = () => false, no = false, stays } = {}) => {
+    for (const protocol of protocols) {
+      const run = { protocol, answer: `${when}, ${gameVersionOf(protocol)}`, problems: [] }
+      const table = tables.find(t => t.protocols.includes(protocol))
+      const newer = table.sounds[0]
+      try {
+        const { packs, heard, faults } = await visit({
+          protocol,
+          port,
+          backend,
+          logDir,
+          log,
+          newer,
+          username: `${when.replace(/\W/g, '').slice(0, 9)}${protocol}`,
+          answers: offer => no ? DECLINED : lost(isWhat(protocol, offer)) ? FAILED : LOADED,
+          stays: async () => { if (stays) await stays(run) }
+        })
+        run.problems.push(...faults)
+        const got = packs.at(-1)
+        if (when === 'the second visit') {
+          run.kb = Math.round(got.bytes.length / 1000)
+          whole.set(protocol, got.sha1)
+          if (got.hash !== got.sha1) run.problems.push(`the pack was said to be ${got.hash} and is ${got.sha1}`)
+          const textures = fs.readFileSync(path.join(dir, 'plugins', 'refract', 'files', 'textures', `${made.find(p => p.protocols.includes(protocol)).sha1}.zip`))
+          run.problems.push(...packFaults(got.bytes, table, textures, theirs).slice(0, 5))
+        }
+        run.offers = packs.map(p => isWhat(protocol, p)).join(' ')
+        if (run.offers !== want) run.problems.push(`it was offered ${run.offers || 'nothing'}, not ${want}`)
+        const has = got?.result === LOADED && isWhat(protocol, got) === 'everything'
+        if (heard.includes(`refract:${newer}`) !== has) run.problems.push(`${has ? 'it has the sounds' : 'it has no sounds'}, and is told to play ${heard.join(', ') || 'nothing'}`)
+      } catch (e) {
+        run.problems.push(e.message)
+      }
+      log(`  ${run.answer}: ${run.problems.join(' | ') || 'ok'} (${run.offers}${run.kb ? `, ${run.kb} KB` : ''}${run.madeAfter ? `, made in ${run.madeAfter} ms` : ''})`)
+      report.runs.push(run)
+    }
+  }
+  try {
+    await start('own-first', { plugin })
+    await each('the first visit', 'own', {
+      stays: async (run) => {
+        const [began, before] = [Date.now(), report.runs.length]
+        if (!await until(() => (count(JOINED) > before && count(SOUNDS_WITH_OWN) > before) || count(NOT_MADE), MADE_WITHIN)) run.problems.push('no pack with everything was made')
+        run.madeAfter = Date.now() - began
+      }
+    })
+    for (const l of backend.proc.lines) { const why = NOT_MADE.exec(l)?.[1]; if (why) report.problems.push(why) }
+    // The first of all players comes before Refract knows that the server has a pack of its own, and one without it is begun for them.
+    if (count(MADE) - count(SOUNDS_WITH_OWN) > 1) report.problems.push(`${count(MADE) - count(SOUNDS_WITH_OWN)} packs were made that nobody gets`)
+    report.dropped = count(DROPPED)
+    await each('the second visit', 'everything')
+    await each('a no', 'everything', { no: true })
+    await each('one is lost', 'everything both', { lost: what => what === 'everything' })
+    await each('both lost', 'everything both own', { lost: what => what !== 'own' })
+    await backend.stop()
+    const asked = files.asked() + files.inParts()
+    await start('own-again')
+    if (!await until(() => count(UP) && count(JOINED) >= protocols.length, READY_WITHIN)) report.problems.push('the packs from before were not put up again')
+    await sleep(3000)
+    await each('after a restart', 'everything')
+    if (count(MADE)) report.problems.push('packs were made again after a restart')
+    if (files.asked() + files.inParts() !== asked) report.problems.push("the server's own pack was fetched again after a restart")
+    await backend.stop()
+    await start('own-off', { pluginConfig: 'newer_sounds = false\n' })
+    if (!await until(() => count(JOINED) >= protocols.length, READY_WITHIN)) report.problems.push('the packs without sounds were not put up again')
+    await each('turned off', 'both')
+  } catch (e) {
+    report.problems.push(e.stack)
+  } finally {
+    await backend?.stop()
+    await files.stop()
+    await removeDir(dir)
+  }
+  report.ok = report.problems.length === 0 && report.runs.length === 7 * protocols.length && report.runs.every(r => r.problems.length === 0)
   return report
 }

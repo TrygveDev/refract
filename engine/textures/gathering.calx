@@ -116,6 +116,8 @@ struct Job {
     /// The first protocol of the pack, which stands for all that share it.
     protocol: i32
     onto: Onto? = none
+    /// If that is in it: no less than how large it will be, in bytes.
+    most: usize = 0
     /// Its name in the folder, which is another one if anything in it is.
     file: String
     /// The SHA-1 it had last time, if it was finished.
@@ -162,6 +164,11 @@ impl Job {
 /// the server's own in it has a dot and the mark of that one behind it.
 pub fn name_for(protocol: i32) -> String {
     return "sounds.{protocol}"
+}
+
+/// Whether a game of `protocol` holds only one of a server's packs, so that the sounds have to share it.
+pub fn holds_one(protocol: i32) -> bool {
+    return protocol < ALONE_FROM
 }
 
 // Who gets the pack whose first protocol is `protocol`: "1.16.2 to 1.16.5".
@@ -218,6 +225,7 @@ impl Now {
                 w.string(its.theirs.list, MAX_STRING)
                 for n in [its.theirs.size, its.theirs.start, its.theirs.len, its.theirs.count] { w.u64(u64(n)) }
                 w.bool(its.theirs.parts)
+                w.u64(u64(job.most))
             }
             w.string(job.file, MAX_STRING)
             w.string(job.sha1, MAX_STRING)
@@ -252,11 +260,13 @@ impl Now {
         for _ in 0usize..(try r.count(JOBS)) {
             let protocol = try r.varint()
             var onto: Onto? = none
+            var most = 0usize
             if try r.present() {
                 let (mark, list) = (try r.string(MAX_STRING), try r.string(MAX_STRING))
                 onto = some(Onto { mark: mark, theirs: Own { list: list, size: usize.wrap(try r.u64()), start: usize.wrap(try r.u64()), len: usize.wrap(try r.u64()), count: usize.wrap(try r.u64()), parts: try r.bool() } })
+                most = usize.wrap(try r.u64())
             }
-            var job = Job { protocol: protocol, onto: onto, file: try r.string(MAX_STRING), sha1: try r.string(MAX_STRING) }
+            var job = Job { protocol: protocol, onto: onto, most: most, file: try r.string(MAX_STRING), sha1: try r.string(MAX_STRING) }
             job.stage = match try r.u8() { 0 => Stage.Waiting, 1 => Stage.Finished, 2 => Stage.Making, 3 => Stage.Served, _ => Stage.Failed }
             job.failed = try r.i64()
             now.jobs.push(job)
@@ -356,11 +366,25 @@ fn most_for(protocol: i32) -> usize {
     return if protocol < 578 { 52428800 } else if protocol < 758 { 104857600 } else { 262144000 }
 }
 
+/// What Calcite has up for a plugin, all its packs together (its docs, "Resource packs").
+const TOGETHER: usize = 1073741824
+/// More than the packs with nothing but sounds have together.
+const ALONE_TOGETHER: usize = 100000000
+
+// Whether one more pack of `size` bytes with the server's own in it leaves room for all that matters more: Refract's own packs, and for every version that holds one pack the
+// server's own with the textures.
+fn has_room(now: Now, theirs: Own, size: usize) -> bool {
+    var all = ALONE_TOGETHER + size
+    for pack in packs() { all += if holds_one(pack.protocols[0]) { theirs.size + 2 * pack.size } else { pack.size } }
+    for job in now.jobs { all += job.most }
+    return all <= TOGETHER
+}
+
 /// Has the pack made that has the sounds in it as well as the server's own, `theirs`, whose address has the mark `mark`: the one of these two and Refract's textures is
 /// served by now for the clients whose first protocol is `protocol`.
 pub fn want_with<H: Host>(h: mut H, protocol: i32, mark: String, theirs: Own) {
     let pack = pack_for(protocol) else return
-    if newer_for(protocol) == none or protocol >= ALONE_FROM { return }
+    if newer_for(protocol) == none or not holds_one(protocol) { return }
     var now = recalled(h)
     if now.jobs.len() == JOBS or now.jobs.any(|j| j.protocol == protocol and j.is_with(mark, theirs)) { return }
     // What the lines of its files and the file of the sounds take is no more than this.
@@ -370,8 +394,12 @@ pub fn want_with<H: Host>(h: mut H, protocol: i32, mark: String, theirs: Own) {
         h.say("Players on {games(protocol)} hear the closest old sounds for newer ones: with the server's own resource pack, the newer textures and the newer sounds, theirs would be over the {most_for(protocol) / 1048576} MB their game takes")
         return
     }
+    if not has_room(now, theirs, size) {
+        h.say("Players on {games(protocol)} hear the closest old sounds for newer ones: a pack for them with the server's own resource pack in it would be more than Calcite hands out for one plugin")
+        return
+    }
     let file = file_with(pack, theirs)
-    var job = Job { protocol: protocol, onto: some(Onto { mark: mark.copy(), theirs: theirs.copy() }), file: file.copy() }
+    var job = Job { protocol: protocol, onto: some(Onto { mark: mark.copy(), theirs: theirs.copy() }), most: size, file: file.copy() }
     if let at = now.before.position(|b| b.0 == file) {
         job.sha1 = now.before.remove(at).1
         job.stage = Stage.Finished
@@ -619,7 +647,8 @@ fn go_on<H: Host>(h: mut H, now: mut Now, step: u32, at: usize, which: usize, an
             var known = now.jobs.filter(|j| j.stage == Stage.Served).map(|j| "{j.file} {j.sha1}\n")
             for (file, sum) in now.before { known.push("{file} {sum}\n") }
             try h.ask(Ask.Write(String(KNOWN), known.join("").to_bytes()), number_of(GONE, 0, 0))
-            h.say("Players on {games(job.protocol)} who join from now on hear newer sounds as they are: {now.placed.len() - 1} recordings from Mojang, {answer.size / 1000} KB with everything in that pack")
+            let what = if job.onto == none { "everything in that pack" } else { "the server's own resource pack and the newer textures" }
+            h.say("Players on {games(job.protocol)} who join from now on hear newer sounds as they are: {now.placed.len() - 1} recordings from Mojang, {answer.size / 1000} KB with {what}")
             next(mut h, mut now)
         },
         _ => {},
@@ -1127,6 +1156,27 @@ fn what_a_pack_with_the_servers_own_needs_can_be_gone() {
     h.done()
     h.runs()
     assert(h.serves.is_empty() and h.log.len() == 1usize and h.log[0].contains("over the 250 MB"), "{h.log}")
+}
+
+@test
+fn the_packs_with_the_servers_own_leave_room_for_those_without_the_sounds() {
+    var alone = 0usize
+    for pack in packs() {
+        if holds_one(pack.protocols[0]) { continue }
+        for one in recordings_for(pack.protocols[0]) { alone += one.size }
+    }
+    assert(alone < ALONE_TOGETHER, "{alone}")
+    let (_, there) = with_own()
+    var theirs = there.done[0].1.copy()
+    var fit = List<usize>()
+    for size in [1000000usize, 10000000, 25000000, 46000000] {
+        var h = Pretend {}
+        theirs.size = size
+        for pack in packs() { want_with(mut h, pack.protocols[0], mark_of(joining.URL), theirs) }
+        fit.push(recalled(h).jobs.len())
+    }
+    let all = packs().filter(|p| holds_one(p.protocols[0]) and newer_for(p.protocols[0]) != none).len()
+    assert(fit[0] == all and fit[1] == all and fit[2] > all / 2 and fit[2] < all and fit[3] == 0usize, "{fit} of {all}")
 }
 
 @test

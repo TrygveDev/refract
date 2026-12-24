@@ -20,6 +20,7 @@ import refract.textures.sounds.{Served, newer_for}
 import refract.wire.{Reader, Writer}
 import std.bytes.{hex}
 import std.hash.{sha1}
+import theirs as owners
 import turns
 
 /// The message of a connection whose client could use the newer sounds and has none: `textures`, `theirs`, `blocks` and `unsigned` have
@@ -181,5 +182,7 @@ pub fn asked(g: GlobalCtx) ! AbiError {
     let ok(protocol) = r.varint() else return
     let ok(joined_too) = r.bool() else return
     var s = Server { g: g }
-    if joined_too { gathering.want_again(mut s, protocol, try g.server_tick()) } else { gathering.want(mut s, protocol, try g.server_tick()) }
+    let now = try g.server_tick()
+    // A game that holds one pack gets the server's own, so one with only Refract's things in it would be made for nobody.
+    if joined_too or (gathering.holds_one(protocol) and owners.is_there(g)) { gathering.want_again(mut s, protocol, now) } else { gathering.want(mut s, protocol, now) }
 }
