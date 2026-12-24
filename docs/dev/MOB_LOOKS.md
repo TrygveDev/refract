@@ -162,7 +162,8 @@ The **name** of a mob would hang on the stand-in at its height, and an invisible
 
 **The stand-in is seen instead**
 - while the mob rides something or is ridden into place by it, because a carrier can't sit there too,
-- by who steers it, the first of its riders: their game moves the mob before the server knows, and its parts would come behind,
+- by who steers it, the first of its riders: their game moves the mob before the server knows, and its parts would come behind. A happy ghast is seen by them too: the server moves it for these clients, and each rider has a seat beside the
+  stand-in (`steps.s770_771.seats`),
 - when there are more mobs near the player than `newer_mobs` in the settings (32 if not changed). The nearest get their looks, looked for twice in a second. Together they have eight displays for each at most, so of 32 bogged, which have
   twelve, 21 are shown (`Likeness.takes`). A display of a mob that moves by the clock counts as two, because it is told anew all the time: of happy ghasts it is 12,
 - for a player who hasn't taken the pack, and until the pack is loaded,
