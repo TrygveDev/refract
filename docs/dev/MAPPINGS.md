@@ -190,6 +190,20 @@ What is left on a last resort, by registry: sounds go to
 to a snowball, effects to Speed, enchantments to unbreaking, biomes to plains, blocks to stone or
 air, items to stone.
 
+### Particles
+
+A step's fallback for a particle is found by its number, and a number can't say a color. So lava, honey and a crying obsidian's tears dripped as water, a soul was a letter from an enchanting
+table, sculk was the sweep of a sword and a cherry leaf a gray speck. And what fell back to dust or to a block's pieces, the dust of a pot and the flames of a trial spawner among them, didn't come at
+all, because the older particle needs a color or a block that the newer one doesn't bring.
+
+`steps/s777_778/particles.calx` has a table for these. Before the first step it turns such a particle into one the client's game has and that looks like it: lava that falls is lava that drips, a
+soul fire's flame is a flame. If there is none, it is dust in the color the game paints the particle with. What isn't in the table is left to the steps, whose word for it is good.
+
+Up to 1.12.2 dust says its color where every other particle says how far it spreads and how fast it flies, so a cloud of colored dust was as many specks in one place. There
+`steps/s340_393/dust.calx` shows it as single specks, each at a place of its own, 12 at the most.
+
+This is only for the packet that a server or a plugin shows particles with. Most of what drips, floats and burns around a block is drawn by the game itself, from the block it shows.
+
 ### Sounds
 
 A sound that an older version lacks is looked up in this order:
