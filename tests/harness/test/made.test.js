@@ -141,9 +141,9 @@ test('makes only what is left after a try in which one failed', () => withReposi
 }))
 
 test('a program that says all is well and has made nothing has failed', async () => {
-  const programs = { 'same.mjs': "import fs from 'node:fs'\nfs.writeFileSync('docs/ITEMS.md', 'before\\n')\n", 'new.mjs': "import fs from 'node:fs'\nfs.writeFileSync('docs/SOUNDS.md', 'new\\n')\n", 'silent.mjs': '' }
+  const programs = { 'same.mjs': "import fs from 'node:fs'\nfs.writeFileSync('docs/ITEMS.md', 'before\\n')\n", 'new.mjs': "import fs from 'node:fs'\nfs.writeFileSync('docs/SOUNDS.md', 'new\\n')\n", 'right.mjs': "console.log('wrote 0 of 12 files, removed 0')\n", 'silent.mjs': '' }
   await withRepository({ ...files, ...programs }, async ({ here }) => {
-    const all = [['same.mjs', /^docs\/ITEMS\.md$/], ['new.mjs', /^docs\/SOUNDS\.md$/], ['silent.mjs', /^engine\/gen\/looks\.bin$/]].map(([by, makes]) => ({ by, makes, after: [], reads: new Set() }))
+    const all = [['same.mjs', /^docs\/ITEMS\.md$/], ['new.mjs', /^docs\/SOUNDS\.md$/], ['right.mjs', /^engine\/gen\/solid\.calx$/], ['silent.mjs', /^engine\/gen\/looks\.bin$/]].map(([by, makes]) => ({ by, makes, after: [], reads: new Set() }))
     assert.deepEqual(await makeHere(here, all), ['silent.mjs'])
   })
 })

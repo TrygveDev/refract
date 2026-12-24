@@ -16,7 +16,7 @@ import types.stats
 import types.substitute.{note}
 import types.v116
 import types.v117.{slot}
-import types.tags.{members}
+import types.tags.{pass_tags}
 import wire.{MAX_STRING, Position, Reader, Writer}
 
 const MAX_LIST: usize = 1048576
@@ -866,13 +866,7 @@ impl Handler<Store> for UpdateTags {
             let registry = try ctx.r.string(MAX_STRING)
             let which = if registry == "minecraft:block" { 0 } else if registry == "minecraft:item" { 1 } else if registry == "minecraft:fluid" { 2 } else if registry == "minecraft:entity_type" { 3 } else { -1 }
             var out = Writer.new()
-            let tags = try ctx.r.count(MAX_LIST)
-            out.varint(i32.wrap(tags))
-            var entries = Writer.new()
-            for _ in 0usize..tags {
-                try ctx.r.copy_string(mut out, MAX_STRING)
-                try members(registry, ctx.store.down, ctx.store.up, mut ctx.r, mut out, mut entries)
-            }
+            try pass_tags(registry, ctx.store.down, ctx.store.up, mut ctx.r, mut out)
             if which < 0 or have[usize.wrap(which)] {
                 continue
             }

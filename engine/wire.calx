@@ -897,6 +897,128 @@ impl Reader {
         return (taken, kept)
     }
 
+    /// Copies up to `n` tags to `w`, each a name and its members, IDs that `down` maps. One that `up` doesn't map back is left out, as in
+    /// `map_ids`, unless the step wants `every` one. Gives how many tags it took. It stops before one whose name may be in `sought`, and
+    /// before one it can't take, for the ordinary reads to handle or refuse: one with an ID that a map lacks or that isn't in one or two
+    /// bytes, or one with the packet's last byte. The name goes out as it came.
+    ///
+    /// All in one loop, like `map_ids`: a join takes 700 tags with 19,000 members through each step.
+    pub fn map_tags(mut self, w: mut Writer, n: usize, down: IdMap, up: IdMap, every: bool, sought: Marks) -> usize {
+        let size = self.end
+        let known = (down.len(), up.len())
+        var at = self.at
+        var passed = 0usize
+        while passed < n and at < size {
+            let long = usize(self.data[at])
+            let after = at + 1usize + long
+            if long < 3usize or long >= 128usize or after + 2usize > size { break }
+            let mark = (long + usize(self.data[after - 1usize]) * 8usize + usize(self.data[after - 3usize]) * 40usize) & 255usize
+            if (sought.bits[mark >> 6] >> u64(mark & 63usize)) & 1 == 1 { break }
+            var ids = usize(self.data[after])
+            var next = after + 1usize
+            let two = ids >= 128usize
+            if two {
+                let high = usize(self.data[next])
+                if high >= 128usize or high == 0usize { break }
+                ids = (ids & 127usize) | (high << 7)
+                next += 1usize
+            }
+            let units = i64.wrap(ids) * ENTRY_WORK
+            if units > self.spare { break }
+            let start = w.data.len()
+            w.data.extend(self.data[at..after])
+            // How many stay is known at the end.
+            let place = w.data.len()
+            w.data.push(0)
+            if two { w.data.push(0) }
+            var taken = 0usize
+            var kept = 0usize
+            while taken < ids and next + 1usize < size {
+                var id = usize(self.data[next])
+                var then = next + 1usize
+                if id >= 128usize {
+                    let high = usize(self.data[then])
+                    if high >= 128usize { break }
+                    id = (id & 127usize) | (high << 7)
+                    then += 1usize
+                }
+                if id >= known.0 { break }
+                let old = if down.numbers == 0usize { down.list[id] } else { ((i32.wrap(id) & down.adds) + i32(WORDS[down.numbers + id])) & 0xFFFF }
+                if old < 0 or old >= 16384 { break }
+                let there = usize.wrap(old)
+                var stays = every
+                if not every {
+                    if there >= known.1 { break }
+                    stays = (if up.numbers == 0usize { up.list[there] } else { ((old & up.adds) + i32(WORDS[up.numbers + there])) & 0xFFFF }) == i32.wrap(id)
+                }
+                if stays {
+                    if old >= 128 {
+                        w.data.push(u8.wrap(old) | 128)
+                        w.data.push(u8.wrap(old >> 7))
+                    } else {
+                        w.data.push(u8.wrap(old))
+                    }
+                    kept += 1usize
+                }
+                next = then
+                taken += 1usize
+            }
+            // A count that is one byte shorter than its place is as rare as an ID that can't be taken.
+            if taken < ids or (two and kept < 128usize) {
+                w.data.truncate(start)
+                break
+            }
+            if two {
+                w.data[place] = u8.wrap(kept) | 128
+                w.data[place + 1usize] = u8.wrap(kept >> 7)
+            } else {
+                w.data[place] = u8.wrap(kept)
+            }
+            self.spare -= units
+            at = next
+            passed += 1usize
+        }
+        self.at = at
+        return passed
+    }
+
+    /// Copies up to `n` tags to `w` as they are, and gives how many. It stops before one it can't take, as `map_tags` does.
+    pub fn copy_tags(mut self, w: mut Writer, n: usize) -> usize {
+        let size = self.end
+        var at = self.at
+        var passed = 0usize
+        while passed < n and at < size {
+            let long = usize(self.data[at])
+            let after = at + 1usize + long
+            if long >= 128usize or after + 2usize > size { break }
+            var ids = usize(self.data[after])
+            var next = after + 1usize
+            if ids >= 128usize {
+                let high = usize(self.data[next])
+                if high >= 128usize or high == 0usize { break }
+                ids = (ids & 127usize) | (high << 7)
+                next += 1usize
+            }
+            let units = i64.wrap(ids) * ENTRY_WORK
+            if units > self.spare { break }
+            while ids > 0usize and next + 1usize < size {
+                if self.data[next] >= 128 {
+                    next += 1usize
+                    if self.data[next] >= 128 or self.data[next] == 0 { break }
+                }
+                next += 1usize
+                ids -= 1usize
+            }
+            if ids > 0usize { break }
+            self.spare -= units
+            at = next
+            passed += 1usize
+        }
+        w.data.extend(self.data[self.at..at])
+        self.at = at
+        return passed
+    }
+
     /// A string as Java's `readUTF` reads it and NBT writes it: its length in bytes as an
     /// unsigned 16-bit number, then Modified UTF-8.
     pub fn java_string(mut self) -> String ! WireError {
@@ -1262,43 +1384,6 @@ impl Reader {
         self.at = at
     }
 
-    /// Passes over up to `n` lists that each have a name in front, a string and then a list of
-    /// VarInts, as a `tags` packet has them. Gives how many it passed. It stops before one whose
-    /// name has a length that is set in `lengths`, bit 0 to 63 for its length modulo 64, and
-    /// before one it can't pass, which the ordinary reads then handle or refuse. As with
-    /// `skip_varints`, this is for bytes that were read or written before.
-    pub fn skip_named_lists(mut self, n: usize, lengths: u64) -> usize {
-        let size = self.end
-        var passed = 0usize
-        while passed < n and self.at < size {
-            let len = self.data[self.at]
-            if len >= 128 or (lengths >> u64(len & 63)) & 1 == 1 { break }
-            var at = self.at + 1usize + usize(len)
-            if at + 1usize >= size { break }
-            var ids = usize(self.data[at])
-            at += 1usize
-            if ids >= 128 {
-                let high = usize(self.data[at])
-                if high >= 128 { break }
-                ids = (ids & 127) | (high << 7)
-                at += 1usize
-            }
-            // Every byte under 128 ends a VarInt, so eight bytes can't end more than eight.
-            while ids >= 8usize and at + 8usize <= size {
-                ids -= usize.wrap((~u64_le(self.data, at) & 0x8080808080808080).count_ones())
-                at += 8usize
-            }
-            while ids > 0usize and at < size {
-                if self.data[at] < 128 { ids -= 1usize }
-                at += 1usize
-            }
-            if ids > 0usize { break }
-            self.at = at
-            passed += 1usize
-        }
-        return passed
-    }
-
     /// Everything that is left.
     pub fn rest(mut self) -> List<u8> {
         let n = self.left()
@@ -1362,6 +1447,25 @@ impl Reader {
         if from < self.at {
             w.raw_range(self.data, from, self.at)
         }
+    }
+}
+
+/// The names of the tags that a step wants to look at, for `Reader.map_tags`: a bit for each of 256 marks, one made of a name's length and
+/// two of its bytes. A name that shares its mark with one of them is looked at too, and that is one in five or so.
+pub struct Marks { bits: List<u64> }
+
+impl Marks {
+    pub fn of(names: List<String>) -> Marks {
+        var bits: List<u64> = [0, 0, 0, 0]
+        for name in names {
+            let text = name.to_bytes()
+            let long = text.len()
+            // `map_tags` takes none this short.
+            if long < 3usize { continue }
+            let mark = (long + usize(text[long - 1usize]) * 8usize + usize(text[long - 3usize]) * 40usize) & 255usize
+            bits[mark >> 6] = bits[mark >> 6] | (1u64 << u64(mark & 63usize))
+        }
+        return Marks { bits: bits }
     }
 }
 
@@ -1987,18 +2091,56 @@ fn components_are_passed_over_up_to_one_of_another_form() {
 }
 
 @test
-fn named_lists_are_passed_over_up_to_a_wanted_length() ! Error {
-    // "a" with nine IDs, two of them of two bytes, "bcd" with none, "ef" with one.
-    let hex = "0161 09 01 02 03 8001 05 06 07 ac02 09  03626364 00  026566 01 7f  00".replace(" ", "")
-    var r = Reader.new(from_hex(hex))
-    assert(r.skip_named_lists(3usize, 0) == 3 and r.left() == 1usize)
+fn tags_are_passed_up_to_one_that_needs_a_closer_look() {
+    // 0 stays, 1 stands for 0, 2 becomes 300.
+    let down = IdMap.of([0, 0, 300], 301usize)
+    var back = List<i32>()
+    for i in 0..301 { back.push(if i == 300 { 2 } else { 0 }) }
+    let up = IdMap.of(back, 3usize)
+    let no_name = Marks.of([])
+    // "abc" with 0, 1 and 2, "abcd" with nothing, "xyz" with 1, and a byte that isn't theirs.
+    let body = from_hex("03616263 03 000102  0461626364 00  0378797a 01 01  07".replace(" ", ""))
+    var r = Reader.new(body.copy())
+    var w = Writer.new()
+    assert(r.map_tags(mut w, 3usize, down, up, false, no_name) == 3 and r.left() == 1usize)
+    assert(written(w) == "036162630200ac020461626364000378797a00")
     r.seek(0usize)
-    assert(r.skip_named_lists(3usize, 1u64 << 2) == 2 and r.left() == 6usize)
+    w = Writer.new()
+    assert(r.map_tags(mut w, 3usize, down, up, true, no_name) == 3 and r.left() == 1usize)
+    assert(written(w) == "03616263030000ac020461626364000378797a0100")
+    // It stops before a name it was given.
     r.seek(0usize)
-    assert(r.skip_named_lists(3usize, 1u64 << 1) == 0 and r.left() == hex.len() / 2usize)
-    // One that is cut off is not passed.
-    var short = Reader.new(from_hex("016102ff80"))
-    assert(short.skip_named_lists(1usize, 0) == 0 and short.left() == 5usize)
+    w = Writer.new()
+    assert(r.map_tags(mut w, 3usize, down, up, false, Marks.of([String("abcd"), String("q")])) == 1 and r.left() == 13usize)
+    assert(written(w) == "036162630200ac02")
+    // An ID the map lacks, a count longer than needed, a name without its members, and the packet's last byte: nothing of such a tag is written.
+    for hex in ["0361626302000300", "0361626381000000", "03616263", "036162630100", "0261620000"] {
+        var other = Reader.new(from_hex(hex))
+        w = Writer.new()
+        assert(other.map_tags(mut w, 1usize, down, up, false, no_name) == 0 and other.left() == hex.len() / 2usize and written(w) == "", hex)
+    }
+    // With 128 members and one that goes, the count is a byte shorter, and with 129 it isn't.
+    for (n, passed) in [(128, 0usize), (129, 1usize)] {
+        var many = Writer.new()
+        many.string("abc", 32767)
+        many.varint(n)
+        many.varint(1)
+        for _ in 1..n { many.varint(0) }
+        many.varint(0)
+        var long = Reader.new(many.into_bytes())
+        w = Writer.new()
+        assert(long.map_tags(mut w, 1usize, down, up, false, no_name) == passed, "{n}")
+        assert(w.len() == (if passed == 0usize { 0usize } else { 134usize }), "{n} {w.len()}")
+    }
+    // The other registries' go out as they are.
+    r.seek(0usize)
+    w = Writer.new()
+    assert(r.copy_tags(mut w, 3usize) == 3 and r.left() == 1usize and written(w) == to_hex(body[..body.len() - 1usize]))
+    for hex in ["036162630281000000", "0361626381000000", "036162630205ff8000", "03616263"] {
+        var other = Reader.new(from_hex(hex))
+        w = Writer.new()
+        assert(other.copy_tags(mut w, 1usize) == 0 and other.left() == hex.len() / 2usize and written(w) == "", hex)
+    }
 }
 
 @test

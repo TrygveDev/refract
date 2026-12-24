@@ -67,6 +67,22 @@ fn among(items: (usize, usize), id: i32) -> StandIn? {
     return some(StandIn { shown: SHOWN[low], name: NAMES[low], rarity: RARITIES[low] })
 }
 
+/// Which items of protocol `hi` may have a stand-in on the step below, by their numbers, or before 1.13 by those without the damage. For who
+/// asks about all items: most steps have a stand-in for a few, or none.
+pub fn may_stand_in(hi: i32) -> List<bool> {
+    var out = List<bool>()
+    let numbered = hi < 393
+    for (from, first, after) in STEPS {
+        if from != hi { continue }
+        for i in usize(first)..usize(after) {
+            let at = usize.wrap(if numbered { IDS[i] >> 4 } else { IDS[i] })
+            while out.len() < at { out.push(false) }
+            if out.len() == at { out.push(true) }
+        }
+    }
+    return out
+}
+
 /// The stand-in for an item of protocol `hi` before 1.13. One is listed for each damage value with
 /// a name of its own, like the colours of concrete, or a single one if the damage is no variant, as
 /// for a shield.

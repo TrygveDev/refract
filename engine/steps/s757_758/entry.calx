@@ -21,6 +21,7 @@ import state.{Bound, Dir, State}
 import std.nbt.{Tag}
 import step.{Ctx, Handler, LoginHandler, Step, Table}
 import steps.s757_758.commands.{Commands}
+import types.tags.{pass_same}
 import wire.{MAX_STRING, Reader, Writer}
 
 const MAX_LIST: usize = 1048576
@@ -181,14 +182,7 @@ pub fn old_tags(r: mut Reader, w: mut Writer) ! Error {
         let keep = old_registry(registry)
         var one = Writer.new()
         one.string(registry, MAX_STRING)
-        let tags = try r.count(MAX_LIST)
-        one.varint(i32.wrap(tags))
-        for _ in 0usize..tags {
-            try r.copy_string(mut one, MAX_STRING)
-            let ids = try r.count(MAX_LIST)
-            one.varint(i32.wrap(ids))
-            try r.copy_varints(mut one, ids)
-        }
+        try pass_same(mut r, mut one)
         if keep {
             kept.raw(one.into_bytes())
             count += 1
