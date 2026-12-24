@@ -80,40 +80,65 @@ export default {
     let screen = await openBlock(ctx, pos, 'crafter', 'crafter_3x3')
     ctx.touched.clear()
     if (screen) {
-      await act(ctx, 'crafter, put in planks', screen, [{ pos, slots: 9 }], () => {
+      // An older game has a crafting table's window, where what is made comes first.
+      const [from, made] = screen.kind === 'crafter_3x3' ? [0, 45] : [1, 0]
+      const all = [{ pos, slots: 9, from }]
+      const preview = async (want, when) => {
+        if (!await ctx.until(() => want.test(ctx.shownRaw(screen.read(made))), 1500)) ctx.problem(`crafter, ${when}: the preview shows ${ctx.shownRaw(screen.read(made))}, not ${want.source}`)
+      }
+      await act(ctx, 'crafter, put in planks', screen, all, () => {
         client.clickAs(screen.at(36), 0, 0, screen)
-        for (const n of [1, 4]) client.clickAs(n, 1, 0, screen)
+        for (const n of [1, 4]) client.clickAs(from + n, 1, 0, screen)
         client.clickAs(screen.at(36), 0, 0, screen)
       }, { exact: false })
-      if (screen.kind === 'crafter_3x3' && !await ctx.until(() => /4 stick/.test(ctx.shownRaw(screen.read(45))), 1500)) ctx.problem(`crafter: the preview shows ${ctx.shownRaw(screen.read(45))}, not 4 stick`)
+      await preview(/4 stick/, 'two planks')
+      // Nobody can take it out, and nothing is used up.
+      const before = JSON.stringify(await holdings(ctx, [pos]))
+      for (const [how, button, mode] of [['a click', 0, 0], ['a shift click', 0, 1], ['a number key', 3, 2]]) {
+        await act(ctx, `crafter, ${how} on the preview`, screen, all, () => client.clickAs(made, button, mode, screen), { exact: false })
+        if (!await ctx.until(() => !client.cursor(), 1500)) ctx.problem(`crafter, ${how} on the preview: the cursor holds ${ctx.shownRaw(client.cursor())}`)
+        await preview(/4 stick/, `${how} on it`)
+        const after = JSON.stringify(await holdings(ctx, [pos]))
+        if (after !== before) ctx.problem(`crafter, ${how} on the preview: had ${before}, has ${after}`)
+      }
       if (screen.kind === 'crafter_3x3') {
         client.write('set_slot_state', { slot_id: 8, window_id: screen.id, state: false })
         if (!await ctx.until(() => screen.props.get(8) === 1, 1500)) ctx.problem(`crafter: slot 8 switched off shows as ${screen.props.get(8)}`)
       } else {
         // A stand-in has the same clicks: an empty slot goes off, shown by a pane, and on again.
-        const parts = [{ pos, slots: 8 }]
+        const parts = [{ pos, slots: 8, from }]
+        const last = from + 8
         const click = (slot, b = 0, mode = 0) => client.clickAs(slot, b, mode, screen)
         const off = async (want, when) => {
           const got = (await ctx.until(async () => {
             const list = (await server.blockData(pos, 'disabled_slots') ?? []).map(Number).join()
             return list === want && { list }
           }, 1500))?.list ?? (await server.blockData(pos, 'disabled_slots') ?? []).map(Number).join()
-          const pane = /glass_pane/.test(ctx.shownRaw(screen.read(8)))
+          const pane = /glass_pane/.test(ctx.shownRaw(screen.read(last)))
           if (got !== want) ctx.problem(`crafter, ${when}: the server has the slots "${got}" off, not "${want}"`)
-          if (pane !== (want === '8')) ctx.problem(`crafter, ${when}: slot 8 shows ${ctx.shownRaw(screen.read(8))}`)
+          if (pane !== (want === '8')) ctx.problem(`crafter, ${when}: slot 8 shows ${ctx.shownRaw(screen.read(last))}`)
+          await preview(/4 stick/, when)
         }
         await ctx.idle(300)
-        await act(ctx, 'crafter, switch a slot off', screen, parts, () => click(8), { exact: false })
+        await act(ctx, 'crafter, switch a slot off', screen, parts, () => click(last), { exact: false })
         await off('8', 'switched off')
-        await act(ctx, 'crafter, switch it on', screen, parts, () => click(8), { exact: false })
+        await act(ctx, 'crafter, switch it on', screen, parts, () => click(last), { exact: false })
         await off('', 'switched on')
-        await act(ctx, 'crafter, switch it off again', screen, parts, () => click(8), { exact: false })
+        await act(ctx, 'crafter, switch it off again', screen, parts, () => click(last), { exact: false })
         await act(ctx, 'crafter, take planks', screen, parts, () => click(screen.at(36)), { exact: false })
-        await act(ctx, 'crafter, put one in the slot that is off', screen, [{ pos, slots: 9 }], () => click(8, 1), { exact: false })
-        await off('', 'a plank put in')
-        if (!/^1 /.test(ctx.shownRaw(screen.read(8)))) ctx.problem(`crafter: slot 8 shows ${ctx.shownRaw(screen.read(8))}, not one plank`)
-        await act(ctx, 'crafter, put the rest back', screen, [{ pos, slots: 9 }], () => click(screen.at(36)), { exact: false })
+        await act(ctx, 'crafter, put one in the slot that is off', screen, all, () => click(last, 1), { exact: false })
+        await preview(/nothing|^$|null|undefined/, 'a third plank')
+        const list = (await server.blockData(pos, 'disabled_slots') ?? []).map(Number).join()
+        if (list) ctx.problem(`crafter, a plank put in: the server has the slots "${list}" off`)
+        if (!/^1 /.test(ctx.shownRaw(screen.read(last)))) ctx.problem(`crafter: slot 8 shows ${ctx.shownRaw(screen.read(last))}, not one plank`)
+        await act(ctx, 'crafter, put the rest back', screen, all, () => click(screen.at(36)), { exact: false })
       }
+      // Up to 1.13.2 a game takes a shift click in a crafting table's window for one within the player's own slots.
+      const had = JSON.stringify(await holdings(ctx, [pos]))
+      await act(ctx, 'crafter, shift click the planks in', screen, all, () => client.clickAs(screen.at(36), 0, 1, screen), { exact: false })
+      await act(ctx, 'crafter, shift click some back out', screen, all, () => client.clickAs(from + 1, 0, 1, screen), { exact: false })
+      const has = JSON.stringify(await holdings(ctx, [pos]))
+      if (has !== had) ctx.problem(`crafter, shift clicks: had ${had}, has ${has}`)
       client.closeWindow()
       seen.crafter = screen.kind
     }
