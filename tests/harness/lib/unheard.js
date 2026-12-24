@@ -55,6 +55,12 @@ export function shot (text = fs.readFileSync(path.join(repoRoot(), 'engine', 'st
   return [...numbers(text, STEADY), ...named.join() === ARROWS.join() ? [] : [`ARROWS are ${named.join(', ')}`]]
 }
 
+/** The number in `riptide.calx` that the newest game has something else for, and the levels whose sounds aren't right behind it: a list of texts. */
+export function thrown (text = fs.readFileSync(path.join(repoRoot(), 'engine', 'riptide.calx'), 'utf8')) {
+  const first = Number(/const RIPTIDE_1: i32 = (\d+)/.exec(text)[1])
+  return [1, 2, 3].flatMap(level => { const is = soundsOf(NEWEST)[first + level - 1]; return is === `item.trident.riptide_${level}` ? [] : [`${first + level - 1} is ${is}, not the sound of Riptide ${level}`] })
+}
+
 const PIECES = ['helmet', 'chestplate', 'leggings', 'boots']
 
 /** The numbers in `played.calx` that the newest game has something else for, and what it has wrong of what can be worn and eaten: a list of texts. */
@@ -91,7 +97,7 @@ export function turned (text = fs.readFileSync(path.join(repoRoot(), 'engine', '
 
 /** What is wrong for every client: a list of texts. */
 export const unheardFaults = async (xlate, protocols = PROTOCOLS.slice(0, -1)) =>
-  [...numbers(), ...shared(), ...shot(), ...turned(), ...[...(await eachClient(import.meta.url, 'clientUnheard', xlate, protocols)).values()].flat()]
+  [...numbers(), ...shared(), ...shot(), ...thrown(), ...turned(), ...[...(await eachClient(import.meta.url, 'clientUnheard', xlate, protocols)).values()].flat()]
 
 export async function clientUnheard (xlate, protocol) {
   const ids = packetTable(loadVersion(NEWEST), 'play', 'toClient').byName
