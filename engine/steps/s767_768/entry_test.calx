@@ -728,7 +728,7 @@ fn a_client_without_a_lectern_turns_its_page_by_a_command() {
     assert(exchange(mut t, Bound.Clientbound, "open_window", String("0911080000")) == [">{sb("enchant_item")}:0903", ">{sb("close_window")}:09"])
     // A click of the player's own, and the lectern opens to be read again.
     assert(exchange(mut t, Bound.Serverbound, "chat_command", link_to("take")) == [clicked.copy()])
-    _ = exchange(mut t, Bound.Serverbound, "block_place", plain("{click} 08"))
+    _ = exchange(mut t, Bound.Serverbound, "block_place", plain("{click} 07"))
     assert(exchange(mut t, Bound.Clientbound, "open_window", String("0a11080000")).is_empty())
     // The lectern gives a signal and still has its book. Then it has none, and what the player holds stays in the hand.
     for (state, there) in [("e79301", true), ("ea9301", false)] {

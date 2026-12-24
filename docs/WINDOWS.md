@@ -17,7 +17,7 @@ A client opens those as themselves, but for these:
 | Jukebox | before 26.4 | A chest of three rows |
 | Smithing table | before 1.19.4 | A hopper: template, item, material, a gray pane, result |
 | Stonecutter, loom | before 1.14 | A chest of six rows: what goes in at the left of the first row, the result at its right end, and the choices from the second row down. A click on a choice picks it |
-| Lectern | before 1.14 | The book, to read. The player can't turn the page for others or take the book out. Breaking the lectern gives it back |
+| Lectern | before 1.14 | The book, to read. One page more at its end says which page others see, turns the lectern to any other, and takes the book out |
 | Grindstone, cartography table | before 1.14 | An anvil |
 | Blast furnace, smoker | before 1.14 | A furnace |
 | Crafter | before 1.20.3 | A dispenser. A click on an empty slot switches it off and on |

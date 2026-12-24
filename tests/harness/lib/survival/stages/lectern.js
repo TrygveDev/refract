@@ -1,5 +1,6 @@
 import { at } from '../context.js'
 import { openBlock, screenFaults } from '../containers.js'
+import { clicks, component, plainText } from '../text.js'
 
 const page = t => `{raw:"${t}"}`
 
@@ -13,10 +14,31 @@ export default {
     const screen = await openBlock(ctx, pos, `lectern[facing=south,has_book=true]${book}`, 'lectern')
     if (!screen) {
       // No window: the book opens in the hand, which then is as it was.
-      const pages = raw => ctx.client.stack(raw)?.nbt?.value.pages?.value.value.length ?? 0
+      const pages = raw => ctx.client.stack(raw)?.nbt?.value.pages?.value.value ?? []
       if (!await ctx.until(() => client.read.length, 1500)) ctx.problem('the book on the lectern never opened')
-      else if (pages(client.read[0]) !== 3) ctx.problem(`the client opened ${ctx.shownRaw(client.read[0])} with ${pages(client.read[0])} pages, not a book with 3`)
+      const read = pages(client.read[0] ?? null).map(component)
+      if (read.slice(0, 3).map(plainText).join() !== 'one,two,three' || read.length !== 4) ctx.problem(`the client opened ${ctx.shownRaw(client.read[0])} with the pages ${read.map(plainText).join(' | ')}, not three and one for the lectern`)
       await ctx.compare(300)
+      // That last page has the buttons of the window. A click on one says a command, as in the chat.
+      const words = clicks(read.at(-1))
+      const click = async (word, says) => {
+        const from = client.texts.length
+        if (!words.has(word)) return ctx.problem(`nothing to click for ${word}, only ${[...words.keys()].join(', ')}`)
+        client.bot.chat(words.get(word))
+        if (says && !await ctx.until(() => client.texts.slice(from).some(t => plainText(component(t.raw)).includes(says)), 2000)) ctx.problem(`a click on ${word} didn't say "${says}"`)
+      }
+      const { opened } = client.screens
+      await click('3', 'page 3')
+      if (await server.blockData(pos, 'Page') !== 2) ctx.problem(`the server's lectern is on page ${await server.blockData(pos, 'Page')}, not 2`)
+      if (client.read.length !== 1 || client.screens.opened !== opened) ctx.problem('turning the page opened something')
+      await click('Take the book')
+      if (!await ctx.until(async () => await server.count('written_book') === 1, 1500)) ctx.problem('taking the book gave none')
+      if (!await server.hasBlock(pos, 'lectern[has_book=false]')) ctx.problem('the book is still on the lectern')
+      await ctx.compare(300)
+      // Without a book there the same click would put the one in the hand on it, and without the lectern a block.
+      await click('1', 'Open the lectern again')
+      if (!await server.hasBlock(pos, 'lectern[has_book=false]') || await server.count('written_book') !== 1) ctx.problem('a click after that put the book back')
+      await server.order(`clear ${ctx.username}`)
       // The player must still be able to do other things.
       await ctx.put(at(2, 0, 2), 'chest[facing=south]')
       ctx.touched.clear()
