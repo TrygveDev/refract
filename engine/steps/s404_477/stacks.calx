@@ -2,26 +2,31 @@
 /// components in 1.13.2 and should stay as they are.
 module steps.s404_477.stacks
 
-import nbt.tag.{Form, read, skip_without, write}
 import std.json.{Json}
-import std.nbt.{Tag}
 import steps.s340_393.legacy
 import types.ids.{Ids}
 import types.substitute.{Shape, copy_stack}
 import wire.{Reader, Writer, from_hex, to_hex}
 
-fn lore(tag: mut Tag, down: bool) -> bool {
-    let display = tag.remove(String("display")) else return false
-    var d = display
-    let Tag.List(lines) = d.remove(String("Lore")) ?? Tag.End else return false
-    var result = List<Tag>()
-    for line in lines {
-        let text = line.as_str() else return false
-        result.push(Tag.String(if down { legacy.lore(text) } else { "{Json.Str(text)}" }))
-    }
-    _ = d.insert(String("Lore"), Tag.List(result))
-    _ = tag.insert(String("display"), d)
-    return true
+// The kind of a tag and its name, which is empty.
+const HEAD: usize = 3
+const STRING: u8 = 8
+const LIST: u8 = 9
+const COMPOUND: u8 = 10
+
+// Where the lore of the tag that begins at `start` has how many lines there are, if it has any. Lore is all this step changes in a tag, so it
+// isn't taken apart.
+fn lines_at(r: mut Reader, start: usize) -> usize? ! Error {
+    r.seek(start)
+    if (try r.u8()) != COMPOUND { return none }
+    r.seek(start + HEAD)
+    let (kind, display) = r.field_at("display") else return none
+    if kind != COMPOUND { return none }
+    r.seek(display)
+    let (held, lore) = r.field_at("Lore") else return none
+    if held != LIST { return none }
+    r.seek(lore)
+    return if (try r.u8()) == STRING { some(r.mark()) } else { none }
 }
 
 /// Copies an item stack, mapping its item. One 1.13.2 has only a stand-in for is marked and named
@@ -38,18 +43,23 @@ pub fn slot(ids: Ids, r: mut Reader, w: mut Writer, named: bool = true) ! Error 
     w.varint(try stack.varint())
     w.i8(try stack.i8())
     let start = stack.mark()
-    if try skip_without(mut stack, Form.Named, ["Lore"]) {
+    let end = start + stack.left()
+    var copied = start
+    stack.seek(end)
+    // Most have no lore, and finding that out this way is one search.
+    let count = if stack.had_all(start, "Lore") { try lines_at(mut stack, start) } else { none }
+    if let at = count {
+        stack.seek(at)
+        let lines = try stack.i32()
         stack.copy_since(start, mut w)
-        return
-    }
-    if let original = try read(mut stack, Form.Named) {
-        var tag = original
-        if lore(mut tag, ids.down()) {
-            write(mut w, Form.Named, some(tag))
-            return
+        for _ in 0..lines {
+            let line = try stack.java_string()
+            w.java_string(if ids.down() { legacy.lore(line) } else { "{Json.Str(line)}" })
         }
+        copied = stack.mark()
     }
-    stack.copy_since(start, mut w)
+    stack.seek(end)
+    stack.copy_since(copied, mut w)
 }
 
 @test

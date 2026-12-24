@@ -32,7 +32,7 @@ import std.bytes.{hex}
 import std.hash.{sha1}
 import std.zip.{Writer as Zipping}
 import steps.s777_778.packs.{SEVERAL_PACKS}
-import textures.joined.{Own, PIECE as LINES_PIECE, mark_of, own_of, whose}
+import textures.joined.{Own, PIECE as LINES_PIECE, games, mark_of, most_for, own_of, whose}
 import textures.listing.{Listing, whole_of}
 import textures.looks.{pack_for, packs, place_of}
 import textures.making.{piece_file as ours_file}
@@ -358,6 +358,11 @@ pub fn want<H: Host>(h: mut H, url: String, protocol: i32, theirs: Own, last_tim
         } else if not theirs.parts {
             job.stage = Stage.Needless
         }
+    } else if not job.is_copy() and theirs.size + pack.size > most_for(first) {
+        // The pack of both is no larger than the two, and only a file that both have makes it smaller.
+        job.over = "with them it would be over the {most_for(first) / 1048576} MB their game takes"
+        job.stage = Stage.Failed
+        h.say("Players on {games(first)} get {whose(url)} without the newer textures: {job.over}")
     }
     now.jobs.push(job)
     if now.waits == 0 { next(mut h, mut now) }
@@ -1224,6 +1229,29 @@ fn only_a_pack_that_isnt_too_large_is_taken() {
     var h = fresh.copy()
     want(mut h, String(URL), 47, Own { list: String("00"), size: AT_ONCE + 1, start: 5, len: 5, count: 1, parts: false }, String(), 10000000)
     assert(h.log.len() == 1usize and h.log[0].contains("parts of a file"), "{h.log}")
+}
+
+// A game drops a file that is larger than it takes, so its players would fetch that for nothing.
+@test
+fn the_pack_of_both_is_no_larger_than_the_game_takes() {
+    for (protocol, most) in [(47, 50usize), (498, 50), (573, 100), (756, 100), (757, 250), (764, 250)] {
+        assert(most_for(protocol) == most * 1048576)
+    }
+    for pack in packs() {
+        let first = pack.protocols[0]
+        if first >= SEVERAL_PACKS { continue }
+        for (over, lines) in [(0usize, 0usize), (1, 1)] {
+            var h = Pretend {}
+            let theirs = Own { list: String("00"), size: most_for(first) - pack.size + over, start: 5, len: 5, count: 1, parts: true }
+            for protocol in pack.protocols { want(mut h, String(URL), protocol, theirs, String(), 1 << 30) }
+            assert(h.log.len() == lines and h.log.all(|l| l.contains("on {games(first)} get") and l.contains("MB their game takes")), "{first}: {h.log}")
+            assert(recalled(h).jobs.len() == 1usize and (recalled(h).waits == 0) == (over > 0), "{first}")
+        }
+    }
+    // One that gets nothing but another description stays as large as it was.
+    var h = Pretend {}
+    want(mut h, String(URL), 765, Own { list: String("00"), size: most_for(765), start: 5, len: 5, count: 1, parts: true }, String(), 1 << 30)
+    assert(h.log.is_empty() and recalled(h).waits != 0)
 }
 
 // The one Calcite makes of its plugins' files says so.

@@ -31,6 +31,27 @@ export async function api (address) {
   return answer
 }
 
+const viewed = async (asked) => JSON.parse(await gh('pr', 'view', asked, '--json', 'number,state,headRefName,headRefOid,isCrossRepository,mergeable,autoMergeRequest'))
+const tipOf = (branch) => new Promise((resolve, reject) => {
+  execFile('git', ['ls-remote', 'origin', `refs/heads/${branch}`], { cwd: repoRoot(), encoding: 'utf8', windowsHide: true }, (error, stdout) => { if (error) reject(error); else resolve(stdout.split(/\s/)[0]) })
+})
+
+/**
+ * What GitHub says of a pull request, with the commit its branch was pushed to as `head`. For a while after a push GitHub names the commit
+ * before (`headRefOid`), and that one's checks say nothing about the new one. So the branch itself is asked, and GitHub again until it names the
+ * same, for two minutes at most. With `now` nothing is waited for. `mine` is the commit checked out here, if that is the one somebody asks about.
+ */
+export async function pushed (asked, { mine, now = false, every = 5000, most = 120000, view = viewed, tip = tipOf } = {}) {
+  for (const until = Date.now() + most; ; await pause(every)) {
+    const pull = await view(asked)
+    // A merged one's branch may be gone, and a fork's isn't in this repository.
+    const head = (pull.state === 'OPEN' && !pull.isCrossRepository && await tip(pull.headRefName)) || pull.headRefOid
+    if (mine && mine !== head) throw new Error(`#${pull.number} is at ${head.slice(0, 8)} on GitHub, and you are at ${mine.slice(0, 8)}: push first`)
+    if (now || head === pull.headRefOid) return { ...pull, head }
+    if (Date.now() >= until) throw new Error(`${head.slice(0, 8)} was pushed to #${pull.number}, and GitHub still names ${pull.headRefOid.slice(0, 8)}. Ask again later`)
+  }
+}
+
 export const isRed = (job) => job.status === 'completed' && !['success', 'skipped', 'neutral'].includes(job.conclusion)
 
 /**
