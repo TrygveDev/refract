@@ -18,7 +18,7 @@
 ///
 /// ```text
 /// "RFTX", 1 byte format, text version, text address of the jar
-/// 9 u32: where each of these sections starts, from the start of the recipe
+/// 11 u32: where each of these sections starts, from the start of the recipe
 /// 1 parts:    u32 how many, and for each: u32 first byte, u32 length, u32 its first file, u32 how many files, 32 bytes SHA-256
 ///   files:    u32 first byte, u32 packed length times 4, plus 1 if it goes in the source and 2 if in the originals (in the jar's order)
 /// 2 changes:  u32 how many, u32 for each: where it ends behind these, and then each, its numbers as VarInts and the length before a text:
@@ -32,7 +32,8 @@
 ///               6 a turned model:    how, turn, thousandths of a sixteenth to grow, and the sides that go (`turned.calx`); and how many
 ///                                    models more go into it, each as where in the originals and so on, how and turn
 /// 3 entries:  1 byte zip method, plus 1 if the bytes are in section 6 and not in the source, 3 bytes path, u32 where the bytes are, u32 the next
-///             entry with the same path plus 1, u32 0, and as a zip has it from the CRC-32 to the length of the extra field: 16 bytes
+///             entry with the same path plus 1, u32 where in section 10 the files are that it leads to, or 0, and as a zip has it from the
+///             CRC-32 to the length of the extra field: 16 bytes
 /// 4 paths:    u32 how many, and for each: u32 where it is behind these, u32 the first entry that has it; and then each: u16 length, text
 /// 5 names:    a table to find a path by its name: 3 bytes for each place, 0 or the path plus 1, at the last bits of `short` or the next that was free
 /// 6 our own files, packed
@@ -40,6 +41,11 @@
 /// 8 packs:    u32 how many, and for each: a bit for each entry, the lowest first, and for each batch and behind the last: u32 how many files
 ///             the pack has before it, u32 their bytes in the zip, u32 those of their lines in the list at its end
 /// 9 pieces:   u32 how many, and for each: u32 length, u32 how many parts are in it, u32 how many changed files, u32 CRC-32, u32 first batch
+/// 10 leads:   the paths of the models that a model, an item or a block's states name: how many, and each, as VarInts
+/// 11 stands:  as section 2 for each pack, what its looks stand on, all VarInts. How many groups of things, and for each: the path of the stand-in
+///             plus 1, or 0, how many things, and for each: its key (`Hidden.items` in `theirs.calx`) less that of the one before, and what it
+///             stands on. Then how many runs of states, and for each: how many things it stands on, or 0 for those of the run before, and these.
+///             What something stands on is a path plus 3 or one of `ON_NOTHING`, `ON_THE_SAME` and `ON_THE_STAND_IN`
 /// ```
 module textures.recipe
 
@@ -146,10 +152,10 @@ const MOST: usize = 1048576
 pub const BYTES: usize = 4
 /// A file in a pack, or its line in the list.
 const FILE: usize = 40
-/// A text to edit, a picture that is gone through dot by dot, and a model that is turned.
-const EDIT: usize = 1100
-const PICTURE: usize = 15000
-const TURNED: usize = 3300
+/// A text to edit, and a file that is made anew: what comes with each, and in that one with each byte of it.
+const EDIT: usize = 200
+const MADE: usize = 1500
+const MADE_BYTE: usize = 3
 
 // The sections, by their place in `starts`.
 const PARTS: usize = 0
@@ -161,7 +167,9 @@ const OWN: usize = 5
 const BATCHES: usize = 6
 const PACKS: usize = 7
 const PIECES: usize = 8
-const SECTIONS: usize = 9
+const LEADS: usize = 9
+const STANDS: usize = 10
+const SECTIONS: usize = 11
 
 // How long a row is in the tables.
 const PART: usize = 48
@@ -222,6 +230,32 @@ fn is_set(bits: u8, entry: usize) -> bool {
     return u32(bits) >> u32.wrap(entry % 8) & 1 != 0
 }
 
+/// What something of a pack can stand on that isn't a file of it: nothing that is known, the model of its stand-in, which it shows in any case, and that
+/// only if the stand-in keeps it.
+pub const ON_NOTHING: usize = 0
+pub const ON_THE_SAME: usize = 1
+pub const ON_THE_STAND_IN: usize = 2
+/// The number for the first path.
+pub const ON_FILES: usize = 3
+
+/// A place in the numbers of section 10 or 11.
+pub struct Numbers {
+    pub at: usize = 0
+}
+
+impl Numbers {
+    pub fn next(mut self) -> usize {
+        var (value, shift) = (0usize, 0u32)
+        loop {
+            let byte = RECIPE[self.at]
+            value |= usize(byte & 0x7F) << shift
+            self.at += 1
+            if byte < 0x80 { return value }
+            shift += 7
+        }
+    }
+}
+
 fn number(r: mut Reader) -> usize ! Error {
     return usize.wrap(try r.varint())
 }
@@ -260,9 +294,30 @@ impl Recipe {
 
     // From where to where the change of number `i` is.
     fn change_at(self, i: usize) -> (usize, usize) {
-        let start = self.starts[CHANGED] + 4
-        let behind = start + self.changes() * 4
+        return self.indexed(CHANGED, i)
+    }
+
+    // The same for number `i` of any section that says first how many it has and where each ends.
+    fn indexed(self, section: usize, i: usize) -> (usize, usize) {
+        let start = self.starts[section] + 4
+        let behind = start + long(start - 4) * 4
         return (behind + (if i == 0 { 0usize } else { long(start + (i - 1) * 4) }), behind + long(start + i * 4))
+    }
+
+    /// What the looks of pack `at` stand on.
+    pub fn stands(self, at: usize) -> Numbers {
+        return Numbers { at: self.indexed(STANDS, at).0 }
+    }
+
+    /// The paths that entry `e` leads to.
+    pub fn leads(self, e: usize) -> List<usize> {
+        var out = List<usize>()
+        let there = long(self.starts[ENTRIES] + e * ENTRY + 12)
+        if there != 0 {
+            var its = Numbers { at: self.starts[LEADS] + there }
+            for _ in 0usize..its.next() { out.push(its.next()) }
+        }
+        return out
     }
 
     /// The changed files from number `from` on, for one piece of the source: at least one, and as many as there is `room` for.
@@ -277,8 +332,10 @@ impl Recipe {
                 return out
             }
             let (at, ends) = self.change_at(i)
-            out.room = out.room.saturating_sub(match RECIPE[at] { 4 => EDIT, 6 => TURNED, _ => PICTURE })
-            out.source.extend(try change_number(i, RECIPE[at..ends], originals))
+            let made = try change_number(i, RECIPE[at..ends], originals)
+            // Nobody knows before how much it is, but one alone is a small part of what a step has room for.
+            out.room = out.room.saturating_sub(match RECIPE[at] { 4 => EDIT + made.len() / BYTES, _ => MADE + made.len() * MADE_BYTE })
+            out.source.extend(made)
         }
         out.next = if until < self.changes() { some(until) } else { none }
         return out
@@ -445,6 +502,12 @@ impl Recipe {
             next = long(self.starts[ENTRIES] + (next - 1) * ENTRY + 8)
         }
         return out
+    }
+
+    /// The entry that pack `at` has at path `path`.
+    pub fn entry(self, at: usize, path: usize) -> usize? {
+        for e in self.having(path) { if self.has(at, e) { return some(e) } }
+        return none
     }
 
     /// Whether pack `at` has entry `e`.
