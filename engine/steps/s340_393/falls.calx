@@ -8,8 +8,9 @@
 /// - one of Levitation makes it into `(v + (0.05 * n - v) * 0.2) * 0.98`,
 ///
 /// and the two are the same where `n` is `20 * v - 1`. So the client is given the level that goes with how fast the newest game would have its player fall by now, and another
-/// each time that is a twentieth more: ten for the longest fall. Its own game does the rest, so nothing lags behind the player's keys. The level goes as they land. Up to
-/// then it takes little from a jump, since a fall that was short had a low one.
+/// each time that is a twentieth more: ten for the longest fall. Who gets the effect while they fall is slowed down in the same way, with levels as far below zero as they
+/// are fast. The client's own game does the rest, so nothing lags behind the player's keys. The level goes as they land. Up to then it takes little from a jump, since a
+/// fall that was short had a low one.
 ///
 /// Who climbs a ladder goes up without getting slower, which nobody does who has jumped, and has no level.
 ///
@@ -31,8 +32,10 @@ const LATE: i32 = 2
 /// By less than this in a tick only somebody who climbs gets slower on their way up, whichever level they have.
 const SLOWS: f64 = 0.005
 
-/// The least and the most a level can be.
-const LEAST: i32 = -11
+/// Nobody falls faster in a tick. Who has come further down has been put there.
+const FASTEST: f64 = 3.95
+
+/// The highest a level can be.
 const MOST: i32 = -1
 
 /// How a player with Slow Falling falls.
@@ -82,10 +85,10 @@ impl Falls {
             var v = rise
             for _ in 0..LATE { if v > 0.0 { v = (v - WEIGHT) * AIR } }
             if v > 0.0 { return none }
-            0.0
+            if v < -FASTEST { 0.0 } else { v }
         }
         self.speed = some(speed)
-        let level = i32.wrap(i64.round(speed * 20.0 - 1.0)).max(LEAST).min(MOST)
+        let level = i32.wrap(i64.round(speed * 20.0 - 1.0)).min(MOST)
         if self.level == some(level) { return none }
         self.level = some(level)
         return some(Level.Is(level))
@@ -141,28 +144,38 @@ fn a_level_goes_when_the_player_lands_flies_or_is_lifted() {
     // Without the effect nothing is said.
     var f = Falls {}
     assert(level(f.moved(some(80.0), false, false)) == 99 and level(f.moved(some(79.0), false, false)) == 99)
+    // Who gets it as they fall goes on from how fast they are.
     f.slow = true
-    assert(level(f.moved(some(78.9), false, false)) == -1)
+    assert(level(f.moved(some(77.0), false, false)) == -41 and level(f.moved(some(75.0), false, false)) == -40)
+    assert(level(f.moved(some(75.0), true, false)) == 0 and level(f.moved(some(75.0), true, false)) == 99)
+    assert(level(f.moved(some(74.99), false, false)) == -1)
     // The same one again isn't said twice.
-    assert(level(f.moved(some(78.8), false, false)) == 99)
-    assert(level(f.moved(some(78.7), true, false)) == 0 and level(f.moved(some(78.7), true, false)) == 99)
-    assert(level(f.moved(some(78.6), false, false)) == -1 and level(f.moved(none, false, true)) == 0)
+    assert(level(f.moved(some(74.98), false, false)) == 99)
+    assert(level(f.moved(none, false, true)) == 0)
     // The server's own takes the place of ours, so it isn't taken away.
-    assert(level(f.moved(some(78.5), false, false)) == -1)
+    assert(level(f.moved(some(74.97), false, false)) == -1)
     f.floated(true)
-    assert(level(f.moved(some(78.6), false, false)) == 99)
+    assert(level(f.moved(some(74.99), false, false)) == 99)
     f.floated(false)
-    assert(level(f.moved(some(78.5), false, false)) == -1)
+    assert(level(f.moved(some(74.97), false, false)) == -1)
     // Slow Falling ends in the air.
     f.slow = false
-    assert(level(f.moved(some(78.4), false, false)) == 0)
+    assert(level(f.moved(some(74.96), false, false)) == 0)
+    // Who is put further down doesn't fall that fast.
+    f.slow = true
+    assert(level(f.moved(some(30.0), false, false)) == -1)
+    _ = f.moved(some(30.0), true, false)
     // On a ladder the player goes up as fast in each tick, and has no level from the second on.
-    f.slow = true
-    assert(level(f.moved(some(78.5), false, false)) == 99 and level(f.moved(some(78.6), false, false)) == 99 and level(f.moved(some(78.7), false, false)) == 99)
-    assert(level(f.moved(some(78.6), false, false)) == -1 and level(f.moved(some(78.7), false, false)) == 99 and level(f.moved(some(78.8), false, false)) == 0)
-    // The fall was so long that no level is higher.
-    f.slow = true
-    var most = 0
-    for i in 0..300 { most = most.min(level(f.moved(some(200.0 - f64(i)), false, false))) }
-    assert(most == LEAST)
+    assert(level(f.moved(some(30.1), false, false)) == 99 and level(f.moved(some(30.2), false, false)) == 99 and level(f.moved(some(30.3), false, false)) == 99)
+    assert(level(f.moved(some(30.29), false, false)) == -1 and level(f.moved(some(30.38), false, false)) == 99 and level(f.moved(some(30.48), false, false)) == 0)
+    // However fast they were, it ends with the same.
+    for fast in [0.01, 3.9] {
+        _ = f.moved(some(4000.0), true, false)
+        var last = 0
+        for i in 1..400 {
+            let n = level(f.moved(some(4000.0 - fast * f64(i)), false, false))
+            if n != 99 { last = n }
+        }
+        assert(last == -11, "{last}")
+    }
 }

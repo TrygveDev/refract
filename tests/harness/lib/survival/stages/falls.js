@@ -23,12 +23,12 @@ export default {
     })
     const older = protocol >= LEVITATION && protocol < SLOW_FALLING
     const told = () => levels.get(NUMBERS.levitation) ?? []
-    // Up into the air, and down by itself for a second. Gives what was said of Levitation on the way.
+    // Up into the air, and six blocks down. Gives what was said of Levitation on the way.
     const fall = async () => {
       await server.order(`tp ${me} ${HOME.x + 0.5} ${HOME.y + HIGH} ${HOME.z + 0.5} 0 0`)
       await ctx.idle(200)
       levels.delete(NUMBERS.levitation)
-      await through(ctx, line(client.position(), { x: 0, y: -0.2, z: 0 }, 20))
+      await through(ctx, line(client.position(), { x: 0, y: -0.2, z: 0 }, 30))
       return told()
     }
     const seen = {}
@@ -41,7 +41,7 @@ export default {
       seen.slow = await fall()
       if (!older && seen.slow.length) ctx.problem(`a game that needs none gets Levitation ${seen.slow}`)
       if (older) {
-        // From one level below zero on, each a step below the one before.
+        // Each is a step below the one before.
         if (seen.slow.length < 3 || seen.slow.some((n, i) => n >= (seen.slow[i - 1] ?? 0))) ctx.problem(`the levels of a slow fall are ${seen.slow}`)
         // On the ground none is left, so a jump is as high as ever.
         await server.order(`tp ${me} ${HOME.x + 0.5} ${HOME.y} ${HOME.z + 0.5} 0 0`)

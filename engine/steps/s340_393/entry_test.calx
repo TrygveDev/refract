@@ -718,8 +718,8 @@ fn who_falls_slowly_has_a_levitation_below_zero() ! Error {
     _ = t.clientbound(id_of(393, "entity_effect"), from_hex("051c006406"), mut out)
     assert(swims(mut t, 340, 80.0).is_empty() and swims(mut t, 340, 79.9).is_empty())
     _ = t.clientbound(id_of(393, "entity_effect"), from_hex("4d1c006406"), mut out)
-    // The first level below zero is -2 on the wire, as a game counts from 0, and has no particles.
-    assert(swims(mut t, 340, 79.8) == ["entity_effect:4d19feb00900"])
+    // Two below zero for a tenth of a block in a tick, and one for the way to it. A game counts from 0, so it is a step lower on the wire. No particles.
+    assert(swims(mut t, 340, 79.8) == ["entity_effect:4d19fcb00900"])
     // As it ends the player falls as ever.
     _ = t.clientbound(id_of(393, "remove_entity_effect"), from_hex("4d1c"), mut out)
     assert(swims(mut t, 340, 79.7) == ["remove_entity_effect:4d19"] and out.problems.is_empty())
