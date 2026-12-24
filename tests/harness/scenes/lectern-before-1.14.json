@@ -1,0 +1,39 @@
+{
+  "commands": [
+    "setblock 2 -60 0 lectern[facing=west,has_book=true]{Page:0,Book:{id:\"minecraft:written_book\",count:1,components:{\"minecraft:written_book_content\":{title:\"Tale\",author:\"Someone\",pages:[\"The first page.\",\"The second page.\",\"The third page.\"]}}}}"
+  ],
+  "steps": [
+    {"stand": [0.5, 0, 0.5], "look": [2.5, 0.8, 0.5]},
+    {"wait": 800},
+    {"right": 80},
+    {"wait": 1200},
+    {"shot": "the first page"},
+    {"point": [35, -18]},
+    {"wait": 300},
+    {"shot": "the second page"},
+    {"point": [35, -18]},
+    {"wait": 300},
+    {"shot": "the third page"},
+    {"point": [35, -18]},
+    {"wait": 300},
+    {"shot": "the page of the lectern"},
+    {"point": [-29, -97]},
+    {"wait": 600},
+    {"shot": "turned to page 3"},
+    {"expect": "data block 2 -60 0 {Page:2}"},
+    {"right": 80},
+    {"wait": 1200},
+    {"point": [35, -18]},
+    {"wait": 300},
+    {"point": [35, -18]},
+    {"wait": 300},
+    {"point": [35, -18]},
+    {"wait": 300},
+    {"shot": "others see page 3"},
+    {"point": [-30, -79]},
+    {"wait": 800},
+    {"shot": "the book is taken"},
+    {"expect": "items entity @p hotbar.0 minecraft:written_book"},
+    {"expect": "block 2 -60 0 minecraft:lectern[has_book=false]"}
+  ]
+}
