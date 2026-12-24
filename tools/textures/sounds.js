@@ -11,7 +11,6 @@ import path from 'node:path'
 import { VERSIONS } from '../registries/collect.mjs'
 import { sameAs, soundsOf } from '../registries/same.mjs'
 import { CLIENTS } from './clients.js'
-import { entities } from './data.js'
 import { VERSION, about, fetched } from './jar.js'
 import { ROOT, SHARED } from './places.js'
 import { Bytes } from './recipe.js'
@@ -65,7 +64,8 @@ export function rulesFrom (text) {
 /** What 1.8 can turn down by itself, in the order of its settings. Its pack has to say which of them a sound belongs to. */
 const GROUPS = ['master', 'music', 'record', 'weather', 'block', 'hostile', 'neutral', 'player', 'ambient']
 /** Whose sounds the newest game has among its hostile ones (`getSoundSource`), by the first part of their names behind `entity.`. */
-const HOSTILE = new Set(['hostile', ...[...entities.values()].filter(e => e.category === 'Hostile mobs').map(e => e.name)])
+const entities = JSON.parse(fs.readFileSync(path.join(ROOT, 'data/supplement/pc/26.4/entities.json'), 'utf8'))
+const HOSTILE = new Set(['hostile', ...entities.filter(e => e.category === 'Hostile mobs').map(e => e.name)])
 // It keeps these beside the monsters, and their sounds elsewhere.
 for (const name of ['end_crystal', 'strider', 'sulfur_cube']) HOSTILE.delete(name)
 const GROUP_OF = [
