@@ -9,6 +9,8 @@ import { listen } from '../entities.js'
 /** A quarter of what `newer_textures_displays` allows (`Laid.dress` in laid.calx). */
 const MOST = 256
 const EYES = 1.62
+/** Above all that is put up. */
+const HIGH = 9
 const STAND = 30
 const PACKETS = /^(spawn_entity_living|entity_destroy|entity_metadata|entity_equipment)$/
 const name = id => stateText(id).replace(/\[.*$/, '')
@@ -90,12 +92,13 @@ export default {
         const ways = new Map(one.states.map((models, i) => [models.join(), one.first + i]).reverse())
         return [...ways.values()]
       })
-      placed = kinds.map((id, i) => block(id, at(2 * (i % 9) - 8, 1 + 2 * Math.floor(i / 9), 5)))
+      // Two places are free below each, or its lower side isn't shown.
+      placed = kinds.map((id, i) => block(id, at(2 * (i % 9) - 8, 1 + 3 * Math.floor(i / 9), 5)))
       for (const { id, pos } of placed) await place(id, pos)
       for (const b of placed) if (!await ctx.until(() => client.block(b.pos)?.state === own[under.get(b.id) ?? b.id], 1500)) ctx.problem(`${stateText(b.id)} isn't its stand-in to the client but ${client.block(b.pos)?.name}`)
       await check('placed', eye)
-      await server.order(`fill ${spot(at(0, 5, 9))} ${spot(at(0, 5, 9))} minecraft:glass`)
-      await check('from above and behind', await stand(0, 9, 6))
+      await server.setBlock(at(0, HIGH, 9), 'glass')
+      await check('from above and behind', await stand(0, 9, HIGH + 1))
       eye = await stand(0, 0)
       await check('back again', eye)
 
@@ -161,7 +164,7 @@ export default {
       // More than there may be. Who walks to and fro in front of them has the same ones all the time.
       const wall = [at(-32, 0, 14), at(31, 15, 14)]
       placed = []
-      await server.order(`fill ${spot(at(-8, 0, 5))} ${spot(at(8, 9, 5))} minecraft:air`)
+      await server.order(`fill ${spot(at(-8, 0, 5))} ${spot(at(8, HIGH, 5))} minecraft:air`)
       await server.order(`fill ${wall.map(spot).join(' ')} minecraft:${stateText(coats[0].first)}`)
       await ctx.until(() => now().size > MOST * 0.9, 15000)
       await stand(1, 6)
@@ -180,8 +183,8 @@ export default {
       return { kinds: kinds.map(name), summary: `${kinds.length} looks; ${count} stands beside a wall of ${name(coats[0].first)}` }
     } finally {
       heard.stop()
-      await server.order(`fill ${spot(at(-8, 0, 5))} ${spot(at(8, 9, 14))} minecraft:air`)
-      await server.setBlock(at(0, 5, 9), 'air')
+      await server.order(`fill ${spot(at(-8, 0, 5))} ${spot(at(8, HIGH, 14))} minecraft:air`)
+      await server.setBlock(at(0, HIGH, 9), 'air')
       await stand(0, 0)
     }
   }
