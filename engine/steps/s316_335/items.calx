@@ -508,6 +508,32 @@ fn older_slots_keep_damage_and_replace_new_content_only_at_its_boundary() ! Erro
     }
 }
 
+// What a sword enchanted with `ench`, the entries of a list in hex, goes down as between `hi` and `lo`.
+fn enchanted(hi: i32, lo: i32, ench: String) -> String ! Error {
+    var r = Reader.new(from_hex("0114010000{SWORD}{ench}00"))
+    var w = Writer.new()
+    _ = try slot(make(hi, lo), mut r, mut w, false)
+    assert(r.left() == 0usize)
+    return to_hex(w.into_bytes())
+}
+
+// A compound with a list `ench` of one entry, up to that entry.
+const SWORD: str = "0a0000090004656e63680a00000001"
+
+@test
+fn enchantments_the_step_below_has_pass_as_they_are_and_others_go() ! Error {
+    let sharpness = "020002696400100200036c766c000500"
+    for (hi, lo) in [(316, 315), (315, 210)] {
+        assert((try enchanted(hi, lo, String(sharpness))) == "0114010000{SWORD}{sharpness}00")
+    }
+    let shines = "0200026964ffff0200036c766c000100"
+    for (hi, lo, id) in [(316, 315, "0016"), (315, 210, "000a"), (315, 210, "0047")] {
+        assert((try enchanted(hi, lo, "0200026964{id}0200036c766c000100")) == "0114010000{SWORD}{shines}00", "{id} at {hi}")
+        // The same as an int, as a plugin may write it.
+        assert((try enchanted(hi, lo, "03000269640000{id}0200036c766c000100")) == "0114010000{SWORD}{shines}00", "{id} as an int at {hi}")
+    }
+}
+
 @test
 fn block_and_mob_ids_inside_a_spawner_change_together() {
     var data = Tag.Compound(LinkedMap<String, Tag>())
