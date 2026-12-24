@@ -64,7 +64,7 @@ This page is about the newest code, on `main`. When the last release, 0.3.0, is 
 | 1.9.2 | 109 | ✅ | ✅ 1.9.2 | 🟩 93 % | 🟩 98 % | 🟧 50 % | 🟩 95 % | 🟧 74 % | 🟩 90 % | 🟨 75 % ▸ | |
 | 1.9.1 | 108 | ✅ | ✅ 1.9.1 | 🟩 93 % | 🟩 98 % | 🟧 50 % | 🟩 95 % | 🟧 74 % | 🟩 90 % | 🟨 75 % ▸ | |
 | 1.9 | 107 | ✅ | ✅ 1.9 | 🟩 93 % | 🟩 98 % | 🟧 50 % | 🟩 95 % | 🟧 74 % | 🟩 90 % | 🟨 75 % ▸ | |
-| 1.8 to 1.8.9 | 47 | ✅ | ✅ 1.8.9 | 🟥 31 % | 🟥 32 % | 🟥 43 % | 🟩 95 % | 🟧 70 % | 🟨 89 % | 🟥 45 % ▸ | The pack is off until the player turns it on; there is no off hand and no attack cooldown to see; the player's own netherite armor looks like diamond armor; powder snow can be stood on; a mount shows one rider, and elytra can't be steered |
+| 1.8 to 1.8.9 | 47 | ✅ | ✅ 1.8.9 | 🟥 31 % | 🟥 32 % | 🟥 43 % | 🟩 95 % | 🟧 70 % | 🟨 89 % | 🟥 45 % ▸ | The pack is off until the player turns it on; there is no off hand and no attack cooldown to see; the player's own netherite armor looks like diamond armor; a fish is the picture of its item, which swims without wriggling and is as bright at night as by day; powder snow can be stood on; a mount shows one rider, and elytra can't be steered |
 
 Versions in one row speak the same protocol. The last column adds up: a player on 1.12.2 has what stands in that row and in every row above it, but for what names
 other versions. 26.4 and 26.4.1 have all of it.
@@ -151,6 +151,7 @@ has seen every one of them there. What was played is in the two columns behind t
 | The pack is off until the player turns it on | 1.8 to 1.8.9 | measured |
 | There is no off hand and no attack cooldown to see | 1.8 to 1.8.9 | its own game |
 | The player's own netherite armor looks like diamond armor | 1.8 to 1.8.9 | measured |
+| A fish is the picture of its item, which swims without wriggling and is as bright at night as by day | 1.8 to 1.8.9 | measured |
 | Powder snow can be stood on | 1.8 to 1.8.9 | measured |
 | A mount shows one rider, and elytra can't be steered | 1.8 to 1.8.9 | its own game |
 
