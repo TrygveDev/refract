@@ -288,7 +288,7 @@ fallback item stonecutter -> stone -- a slab in the hand goes onto another slab
 fallback block loom -> crafting_table
 fallback block lectern -> bookshelf
 fallback block chiseled_bookshelf -> bookshelf
-fallback block bell -> gold_block
+fallback block bell -> yellow_terracotta -- there is one in every village, and nobody finds a block of gold there
 fallback block soul_lantern -> lantern
 fallback block lantern -> torch
 fallback block soul_campfire -> campfire
@@ -405,7 +405,7 @@ fallback item scaffolding -> sugar_cane
 fallback item end_rod -> blaze_rod
 fallback item pointed_dripstone -> flint
 fallback item soul_campfire -> campfire
-fallback item campfire -> blaze_powder
+fallback item campfire -> charcoal -- what is left of one, and not dearer than it is
 fallback item barrel | copper_chest | *_copper_chest -> trapped_chest -- two chests side by side take no third
 fallback item leaf_litter -> brown_dye
 fallback item short_dry_grass | tall_dry_grass -> wheat
@@ -563,7 +563,7 @@ fallback item chorus_fruit -> apple
 fallback item popped_chorus_fruit -> nether_brick
 fallback item dragon_breath -> magenta_dye -- an empty bottle is filled at water
 fallback item elytra -> leather_chestplate -- worn in the chest slot
-fallback item end_crystal -> nether_star
+fallback item end_crystal -> prismarine_crystals -- a nether star is far dearer
 fallback item shulker_shell -> purple_dye
 fallback item lingering_potion | splash_potion -> potion
 fallback item spectral_arrow | tipped_arrow -> arrow
