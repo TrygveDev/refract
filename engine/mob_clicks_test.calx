@@ -244,6 +244,32 @@ fn a_mob_stays_on_its_lead() ! Error {
 }
 
 @test
+fn no_hearts_on_1_8_over_who_was_not_fed() ! Error {
+    // The mob, the item in the hand, and whether 1.8 would show hearts that nobody has earned.
+    let (dry, wheat) = (newer(770, "Tall Dry Grass"), old_item("wheat"))
+    for (client, mob, item, hearts) in [(47, "cow", dry, true), (47, "mooshroom", dry, true), (47, "sheep", dry, true), (47, "strider", wheat, true), (47, "pig", dry, false), (107, "cow", dry, false), (47, "cow", newer(755, "Orange Candle"), false)] {
+        var t = try session(client)
+        spawn(mut t, client, mob)
+        let given = give(mut t, client, 0, item, 5)
+        let again = click(mut t, client, 0)
+        assert(again.len() > 0usize and again[0] == given[0], "{client} {mob}: {again}")
+        assert(again.contains("entity_metadata 050c017f") == hearts, "{client} {mob}: {again}")
+        if not hearts { continue }
+        // A young one stays young.
+        var w = Writer.new()
+        w.varint(MOB)
+        w.raw(from_hex("100801ff"))
+        _ = down(mut t, client, "entity_metadata", w)
+        assert(not click(mut t, client, 0).contains("entity_metadata 050c017f"), "{client} {mob}")
+    }
+    // Wheat for a cow is the game's own affair.
+    var t = try session(47)
+    spawn(mut t, 47, "cow")
+    _ = give(mut t, 47, 0, wheat, 5)
+    assert(click(mut t, 47, 0).is_empty())
+}
+
+@test
 fn a_mob_shown_as_another_takes_nothing() ! Error {
     // Wheat for a strider or a camel that is a cow or a horse, a bone for a fox that is a wolf, and fish for an armadillo that is an ocelot.
     for (client, mob, item, itself) in [(47, "strider", "wheat", "cow"), (340, "fox", "bone", "wolf"), (404, "fox", "bone", "wolf"), (578, "strider", "bucket", "cow"), (754, "goat", "shears", "sheep"), (758, "camel", "wheat", "horse"), (765, "armadillo", "cod", "ocelot")] {
@@ -253,7 +279,7 @@ fn a_mob_shown_as_another_takes_nothing() ! Error {
         select(mut t, client, 2)
         spawn(mut t, client, mob)
         let again = click(mut t, client, 0)
-        assert(again == given, "{client}: {given} but {again}")
+        assert(again[0] == given[0] and again.len() == (if client == 47 { 2usize } else { 1usize }), "{client}: {given} but {again}")
         // The game does right by its own mobs.
         spawn(mut t, client, itself)
         assert(click(mut t, client, 0).is_empty(), "{client}")

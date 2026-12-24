@@ -19,6 +19,9 @@
 /// Seen in Mojang's own 1.8.9, 1.9.4, 1.12.2 and 1.13.2 with `tests/harness/scenes/evening-farm.json`. If the server lets go as
 /// well, it says so right after.
 ///
+/// 1.8 also shows hearts for half a minute over a cow, a mooshroom or a sheep that it believes to have eaten wheat (`EntityAnimal.interact`, 1.8.9
+/// jar): dry grass is wheat there, and a strider a cow. So it is told as well that nothing was fed (`NOT_FED`).
+///
 /// All this is at the server's end of the chain and in the server's format. What the hands hold is what the
 /// server last said, less what the player threw away since, which the server doesn't answer. After a click in
 /// a window a slot counts as unknown until the server speaks of it: it sends every slot again that the client
@@ -28,6 +31,7 @@ module mob_clicks
 import dig_speed.{Sent}
 import mappings.lookup.{Registry, load}
 import mappings.mobs.{MOBS, NEWEST}
+import steps.s047_107.entities.{NOT_FED}
 import steps.s777_778.items.{Items}
 import steps.s777_778.maps.{Maps}
 import steps.s777_778.values.{END, next, value}
@@ -47,6 +51,10 @@ const KEEPS_LEADS_FROM: i32 = 498
 /// (`ServerboundPlayerActionPacket.Action`, see `steps/player_action_test.calx`).
 const DROP_ALL: i32 = 4
 const DROP_ONE: i32 = 5
+
+/// The first protocol (1.9) whose game leaves the hearts to the server, and what an older one feeds a cow with.
+const LEAVES_HEARTS_FROM: i32 = 107
+const WHEAT: i32 = 296 * 16
 
 /// `Sheep.DATA_WOOL_ID` in 26.4.1, a byte (`docs/steps/notes/s774_775.md`), and `EquipmentSlot.SADDLE`.
 const WOOL: u8 = 18
@@ -80,6 +88,8 @@ pub struct MobClicks {
     changes_mobs: bool
     /// Whether the client lets go of a lead by itself.
     lets_go: bool
+    /// Whether the client shows hearts by itself.
+    shows_hearts: bool
     items: Items
     sheep: i32
     goat: i32
@@ -93,6 +103,7 @@ pub struct MobClicks {
     equipment: i32
     removed: i32
     lead: i32
+    status: i32
     inventory: i32
     // The client's, as the server gets them.
     used: i32
@@ -104,8 +115,15 @@ pub struct MobClicks {
 
 struct Stack {
     held: Parts
-    /// Whether the client has another item for it.
-    other: bool
+    shown: Shown
+}
+
+/// What the client has for an item of the server's.
+struct Shown {
+    /// It is another item.
+    other: bool = false
+    /// It is wheat, on a client that shows hearts by itself.
+    wheat: bool = false
 }
 
 enum Mob {
@@ -129,8 +147,8 @@ pub struct Hands {
     /// The player's own number, and the mobs on a lead in their hand.
     player: i32 = 0
     led: Set<i32>
-    /// The server's items the player has had, and whether the client has another one for each.
-    others: Map<i32, bool>
+    /// The server's items the player has had, and what the client has for each.
+    others: Map<i32, Shown>
 }
 
 fn place(names: List<str>, name: str) -> i32 {
@@ -153,6 +171,7 @@ pub fn mob_clicks(client: i32, server: i32, clientbound: List<str>, serverbound:
         up: up,
         changes_mobs: client < LEAVES_MOBS_FROM,
         lets_go: client < KEEPS_LEADS_FROM,
+        shows_hearts: client < LEAVES_HEARTS_FROM,
         items: Items.new(names),
         sheep: mob("sheep"),
         goat: mob("goat"),
@@ -165,6 +184,7 @@ pub fn mob_clicks(client: i32, server: i32, clientbound: List<str>, serverbound:
         equipment: place(clientbound, "entity_equipment"),
         removed: place(clientbound, "entity_destroy"),
         lead: place(clientbound, "attach_entity"),
+        status: place(clientbound, "entity_status"),
         inventory: place(clientbound, "set_player_inventory"),
         used: place(serverbound, "use_entity"),
         click: place(serverbound, "window_click"),
@@ -269,19 +289,19 @@ impl MobClicks {
         let at = h.place(window, slot) else return
         h.slots[at] = none
         if held.size() > MAX_STACK { return }
-        let other = self.stands_in(mut h, held.item)
-        h.slots[at] = some(Stack { held: held.whole(), other: other })
+        let shown = self.shown(mut h, held.item)
+        h.slots[at] = some(Stack { held: held.whole(), shown: shown })
     }
 
-    // Whether the client has another item for the server's `item`: one it has comes back as itself. Each item is looked
+    // What the client has for the server's `item`: one that is its own comes back as itself. Each item is looked
     // up when the player first has it. All of them at once took a million loop turns, in the middle of the login.
-    fn stands_in(self, h: mut Hands, item: i32) -> bool {
+    fn shown(self, h: mut Hands, item: i32) -> Shown {
         if let known = h.others.get(item) { return known }
         let maps = load()
-        let shown = maps.trace(self.down, Registry.Item, item) else return false
-        let other = maps.trace(self.up, Registry.Item, shown) != some(item)
-        h.others.insert(item, other)
-        return other
+        let id = maps.trace(self.down, Registry.Item, item) else return Shown {}
+        let shown = Shown { other: maps.trace(self.up, Registry.Item, id) != some(item), wheat: self.shows_hearts and id == WHEAT }
+        h.others.insert(item, shown)
+        return shown
     }
 
     /// Looks at packet `id` on its way to the server, which `r` is at the start of. `known` has the mobs the client is
@@ -305,7 +325,7 @@ impl MobClicks {
             if action == DROP_ALL { h.slots[h.selected] = none }
             if action == DROP_ONE {
                 if let had = h.slots[h.selected].take() {
-                    if had.held.count > 1 { h.slots[h.selected] = some(Stack { held: Parts { count: had.held.count - 1, item: had.held.item, added: had.held.added, removed: had.held.removed }, other: had.other }) }
+                    if had.held.count > 1 { h.slots[h.selected] = some(Stack { held: Parts { count: had.held.count - 1, item: had.held.item, added: had.held.added, removed: had.held.removed }, shown: had.shown }) }
                 }
             }
         } else if id == self.creative {
@@ -341,11 +361,17 @@ impl MobClicks {
     // What the client gets again after a click on `entity`, which it is shown another for if `instead`, with what is in `slot`.
     fn again(self, h: Hands, entity: i32, instead: bool, slot: usize) -> List<Sent> {
         let held = h.slots[slot] else return []
-        if not held.other and not instead { return [] }
+        if not held.shown.other and not instead { return [] }
         var w = Writer.new()
         w.varint(if slot == HANDS - 1usize { OFFHAND } else { i32.wrap(slot) })
         held.held.write(mut w, false)
         var out: List<Sent> = [Sent { id: self.inventory, body: w.into_bytes() }]
+        if held.shown.wheat {
+            var unfed = Writer.new()
+            unfed.i32(entity)
+            unfed.i8(NOT_FED)
+            out.push(Sent { id: self.status, body: unfed.into_bytes() })
+        }
         let clicked = h.mobs.find(entity) else return out
         var looks = Writer.new()
         looks.varint(entity)
@@ -371,7 +397,7 @@ impl Hands {
     pub fn new() -> Hands {
         var slots = List<Stack?>()
         for _ in 0usize..HANDS { slots.push(none) }
-        return Hands { slots: slots, mobs: Map<i32, Mob>(), led: Set<i32>(), others: Map<i32, bool>() }
+        return Hands { slots: slots, mobs: Map<i32, Mob>(), led: Set<i32>(), others: Map<i32, Shown>() }
     }
 
     /// The server fills window `window` of `size` slots.
