@@ -36,8 +36,9 @@
 ///                                    thousandths, 1 and a yes or no or 2 and a number; and twice how many names and the names: those that move,
 ///                                    and those that aren't there. Out comes a model for each part, a line each (`bones.calx`)
 ///               8 a mob's sheet:     as 7. Out comes where its parts are joined
-///               9 pictures on one:   how wide and high that is, where the first goes from the left and from the top, and how many more
-///                                    there are, each as where in the originals and so on, and where it goes
+///               9 pictures on one:   how wide and high that is, how many pieces of the first go there, and for each: where it is from the left and from the
+///                                    top, how wide and high, and where it goes. Then how many more pictures there are, each as where in the
+///                                    originals and so on, and its pieces
 /// 3 entries:  1 byte zip method, plus 1 if the bytes are in section 6 and not in the source, 3 bytes path, u32 where the bytes are, u32 the next
 ///             entry with the same path plus 1, u32 where in section 10 the files are that it leads to, or 0, and as a zip has it from the
 ///             CRC-32 to the length of the extra field: 16 bytes
@@ -64,7 +65,7 @@ import std.zlib.{crc32}
 import textures.bones.{bones, sheet_of}
 import textures.classes.{Class}
 import textures.cutout.{Cloth, cut_out}
-import textures.picture.{sheet, tinted}
+import textures.picture.{Piece, sheet, tinted}
 import textures.shapes.{Given, shape}
 import textures.turned.{turn_models}
 import textures.zip.{end, list_in, short, unpack}
@@ -686,6 +687,14 @@ fn original(r: mut Reader, originals: List<u8>) -> List<u8> ! Error {
     return try unpack(originals[at..at + packed], method, u32.wrap(size))
 }
 
+fn snippets(r: mut Reader) -> List<Piece> ! Error {
+    var out = List<Piece>()
+    for _ in 0usize..(try r.count(MOST)) {
+        out.push(Piece { x: try number(mut r), y: try number(mut r), width: try number(mut r), height: try number(mut r), left: try number(mut r), top: try number(mut r) })
+    }
+    return out
+}
+
 fn changed(kind: u8, r: mut Reader, plain: List<u8>, originals: List<u8>) -> List<u8> ! Error {
     if kind == 2 {
         return try tinted(plain, try r.bytes(3))
@@ -714,10 +723,10 @@ fn changed(kind: u8, r: mut Reader, plain: List<u8>, originals: List<u8>) -> Lis
     }
     if kind == 9 {
         let side = try number(mut r)
-        var parts: List<(List<u8>, usize, usize)> = [(plain.copy(), try number(mut r), try number(mut r))]
+        var parts: List<(List<u8>, List<Piece>)> = [(plain.copy(), try snippets(mut r))]
         for _ in 0usize..(try r.count(MOST)) {
             let more = try original(mut r, originals)
-            parts.push((more, try number(mut r), try number(mut r)))
+            parts.push((more, try snippets(mut r)))
         }
         return try sheet(side, parts)
     }

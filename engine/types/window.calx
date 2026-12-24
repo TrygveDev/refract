@@ -9,6 +9,8 @@
 /// up to 1.16.5 (`types.v117.unknown_result`).
 module types.window
 
+import wire.{Writer}
+
 /// No server's state ID: they are 15 bits (`AbstractContainerMenu.incrementStateId`).
 pub const NO_STATE: i32 = -1
 
@@ -25,7 +27,7 @@ pub struct ShownAs {
     /// The server's slot for each of the client's, -1 for one with a pane.
     slots: List<i32>
     /// How many slots the server's window has before the player's.
-    size: i32
+    pub size: i32
 }
 
 impl ShownAs {
@@ -83,6 +85,84 @@ impl ShownAs {
     }
 }
 
+/// Such a window with everything that lies in it, for one where what a place without a slot shows depends on the slots. A stack is as it is written for the
+/// client.
+pub struct Board {
+    /// Which of the server's slots the client has where.
+    pub shown: ShownAs
+    // The stacks in the server's slots before the player's, and what the client has in each place.
+    held: List<List<u8>>
+    there: List<List<u8>>
+}
+
+/// How every version since 1.13.2 writes that a slot is empty: there is no stack, or there are none in it.
+const EMPTY: [u8; 1] = [0]
+
+impl Board {
+    /// No such window is open.
+    pub fn new() -> Board {
+        return Board { shown: ShownAs.new(), held: [], there: [] }
+    }
+
+    /// Window `window` of the server is open as one with `size` places before the player's, and its slots are at `places` in it.
+    pub fn open(mut self, window: i32, size: usize, places: List<i32>) {
+        var slots = List<i32>()
+        self.there = []
+        for _ in 0usize..size {
+            slots.push(NOWHERE)
+            self.there.push(EMPTY.to_list())
+        }
+        self.held = []
+        for (slot, place) in places.enumerate() {
+            slots[usize.wrap(place)] = i32.wrap(slot)
+            self.held.push(EMPTY.to_list())
+        }
+        self.shown.open(window, slots, i32.wrap(places.len()))
+    }
+
+    /// Another window opened, or none is open any more.
+    pub fn close(mut self) { self.shown.close() }
+
+    pub fn is(self, window: i32) -> bool { return self.shown.is(window) }
+
+    /// The server has `stack` in slot `slot`. One of the player's isn't kept.
+    pub fn put(mut self, slot: i32, stack: List<u8>) {
+        if slot >= 0 and usize.wrap(slot) < self.held.len() { self.held[usize.wrap(slot)] = stack.copy() }
+    }
+
+    /// Whether slot `slot` of the window holds a stack.
+    pub fn has(self, slot: usize) -> bool { return self.held[slot] != EMPTY.to_list() }
+
+    /// What slot `slot` of the window holds.
+    pub fn stack(self, slot: usize) -> List<u8> { return self.held[slot].copy() }
+
+    /// What the client has in place `place`.
+    pub fn at(self, place: i32) -> List<u8> { return self.there[usize.wrap(place)].copy() }
+
+    /// Lays out the slots, and in every place that holds nothing what `others` has for it. Gives the places where something else lies than before.
+    pub fn lay(mut self, others: List<(i32, List<u8>)>) -> List<i32> {
+        var next = List<List<u8>>()
+        for slot in self.shown.slots { next.push(if slot >= 0 { self.held[usize.wrap(slot)].copy() } else { EMPTY.to_list() }) }
+        for (place, stack) in others {
+            if next[usize.wrap(place)] == EMPTY.to_list() { next[usize.wrap(place)] = stack.copy() }
+        }
+        var changed = List<i32>()
+        for (place, stack) in next.enumerate() {
+            if stack != self.there[place] { changed.push(i32.wrap(place)) }
+        }
+        self.there = next
+        return changed
+    }
+
+    /// Writes the client's whole window: what lies in it now, and the player's of the server's `stacks`.
+    pub fn whole(self, w: mut Writer, stacks: List<List<u8>>) {
+        let mine = self.held.len()
+        w.count(self.there.len() + stacks.len() - mine.min(stacks.len()))
+        for stack in self.there { w.raw(stack) }
+        for (slot, stack) in stacks.enumerate() { if slot >= mine { w.raw(stack) } }
+    }
+}
+
 @test
 fn slots_are_counted_over_both_ways() {
     var shown = ShownAs.new()
@@ -103,4 +183,28 @@ fn a_slot_without_a_place_is_left_out() {
     var shown = ShownAs.new()
     shown.open(1, [0, 2], 3)
     assert(shown.down(1) == none and shown.down(2) == some(1) and shown.down(3) == some(2))
+}
+
+@test
+fn what_lies_around_the_slots_goes_with_them() {
+    var board = Board.new()
+    assert(not board.is(3))
+    // Two slots at 1 and 3 of four places.
+    board.open(3, 4, [1, 3])
+    assert(board.is(3) and not board.has(0) and board.shown.up(1) == 0 and board.shown.up(2) == NOWHERE and board.shown.up(4) == 2)
+    let picture: List<u8> = [7]
+    let ghost: List<u8> = [8]
+    let others: List<(i32, List<u8>)> = [(0, picture), (1, ghost.copy())]
+    assert(board.lay(others) == [0, 1] and board.lay(others).is_empty())
+    var w = Writer.new()
+    board.whole(mut w, [[0u8], [0u8], [5u8]])
+    assert(w.into_bytes() == [5u8, 7u8, 8u8, 0u8, 0u8, 5u8])
+    // A stack takes the place of what an empty slot shows, and the player's are nobody's business.
+    board.put(0, [9u8])
+    board.put(2, [9u8])
+    assert(board.has(0) and not board.has(1) and board.stack(0) == [9u8] and board.lay(others) == [1] and board.at(1) == [9u8])
+    board.put(0, [0u8])
+    assert(board.lay(others) == [1] and board.at(1) == ghost)
+    board.close()
+    assert(not board.is(3))
 }

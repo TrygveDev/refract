@@ -5,9 +5,14 @@ import { PICTURES, WINDOW_NUMBERS, drawn } from './windows.js'
 
 test('the engine has the pictures in the same order', () => {
   const said = [...fs.readFileSync(new URL('../../engine/types/pictures.calx', import.meta.url), 'utf8').matchAll(/^pub const ([A-Z_\d]+): i32 = (\d+)/gm)].map(m => [m[1].toLowerCase(), Number(m[2])])
-  const { window_base: base, ...numbers } = Object.fromEntries(said)
+  const { window_base: base, choices, bar_steps: steps, chest, players, ...numbers } = Object.fromEntries(said)
   assert.equal(base, WINDOW_NUMBERS)
-  for (const [i, { name }] of PICTURES.entries()) assert.equal(numbers[name], i + 1, name)
+  // Of those that differ in a number, the engine has the first.
+  const firsts = PICTURES.map(({ name }, i) => [name, i + 1]).filter(([name]) => !/_\d+$/.test(name) || /^(stonecutter|loom)_0$|_chosen_1$|^bar_1$/.test(name))
+  assert.deepEqual(numbers, Object.fromEntries(firsts.map(([name, n]) => [name.replace(/_\d+$/, ''), n])))
+  const count = start => PICTURES.filter(({ name }) => new RegExp(`^${start}_\\d+$`).test(name)).length
+  for (const window of ['stonecutter', 'loom']) assert.deepEqual([count(window), count(`${window}_chosen`)], [choices + 1, choices])
+  assert.equal(count('bar'), steps + 1)
 })
 
 test('a picture is drawn where it says, dot for dot', () => {

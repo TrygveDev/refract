@@ -30,8 +30,11 @@ export const turnedBy = (file, how, x, y, grow, without, more = []) => ({ kind: 
  */
 export const mobPart = (files, how, part) => ({ kind: part === 'sheet' ? 8 : 7, files, how, part })
 
-/** A square picture `side` dots wide with the pictures `parts` on it, [[file, x, y]], and nothing in between. */
-export const sheet = (side, parts) => ({ kind: 9, file: parts[0][0], more: parts.slice(1).map(p => p[0]), side, places: parts.map(p => p.slice(1)) })
+/**
+ * A square picture `side` dots wide with pieces of others on it, and nothing in between. `parts` are [[file, pieces]], and a piece is where it is in
+ * the picture, how large, and where it goes: [x, y, width, height, x, y].
+ */
+export const sheet = (side, parts) => ({ kind: 9, file: parts[0][0], more: parts.slice(1).map(p => p[0]), side, pieces: parts.map(p => p[1]) })
 
 // In the order the engine has them.
 const SIDES = ['down', 'up', 'north', 'south', 'west', 'east']

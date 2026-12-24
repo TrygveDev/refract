@@ -11,7 +11,7 @@ module types.pictures
 
 import nbt.tag.{Form, read, write}
 import std.nbt.{Tag}
-import wire.{Reader, Writer}
+import wire.{MAX_STRING, Reader, Writer, to_hex}
 
 /// The number of a picture is this and more.
 pub const WINDOW_BASE: i32 = 14300000
@@ -20,6 +20,33 @@ pub const WINDOW_BASE: i32 = 14300000
 pub const CRAFTER: i32 = 1
 pub const CRAFTER_POWERED: i32 = 2
 pub const CRAFTER_OFF: i32 = 3
+pub const SMITHING: i32 = 4
+pub const SMITHING_ERROR: i32 = 5
+pub const GHOST_TEMPLATE: i32 = 6
+/// This one has no choice to press, and those after it one more each, up to `CHOICES`. The loom's too.
+pub const STONECUTTER: i32 = 7
+/// The first choice is the one pressed, and in those after it the next. The loom's too.
+pub const STONECUTTER_CHOSEN: i32 = 20
+pub const LOOM: i32 = 32
+pub const LOOM_CHOSEN: i32 = 45
+pub const GHOST_BANNER: i32 = 57
+pub const GHOST_DYE: i32 = 58
+pub const GHOST_PATTERN: i32 = 59
+/// The bar beside the choices: when all of them fit, and at the top of its way, after which come `BAR_STEPS` farther down.
+pub const BAR_STILL: i32 = 60
+pub const BAR: i32 = 61
+pub const GRINDSTONE: i32 = 70
+pub const GRINDSTONE_ERROR: i32 = 71
+pub const CARTOGRAPHY: i32 = 72
+pub const CARTOGRAPHY_ERROR: i32 = 73
+pub const CARTOGRAPHY_LOCKED: i32 = 74
+pub const NAUTILUS: i32 = 75
+pub const GHOST_SADDLE: i32 = 76
+pub const GHOST_ARMOR: i32 = 77
+
+/// How many choices a stonecutter and a loom show at a time, and how many places their bar has below the top.
+pub const CHOICES: i32 = 12
+pub const BAR_STEPS: i32 = 8
 
 /// How many slots the chest has, and how many the player has below them.
 pub const CHEST: i32 = 27
@@ -35,6 +62,16 @@ const NUMBERED: i32 = 477
 const WIDTH: i32 = 176
 const LEFT: i32 = 8
 const SPACE: i32 = 4
+
+/// The component types a picture has: the same in 1.21.1 and from 1.21.5 to 1.21.10, but for the model, which 1.21.2 brought (registry reports).
+const DAMAGE: i32 = 3
+const UNBREAKABLE: i32 = 4
+const ITEM_NAME: i32 = 6
+const ITEM_MODEL: i32 = 7
+const CUSTOM_MODEL_DATA: i32 = 14
+const HIDE_TOOLTIP: i32 = 15
+/// Where the models of the pictures are listed from 1.21.2 on.
+const MODEL: str = "refract:window"
 
 /// The items that carry the pictures, by their IDs in the version a stack is written for: `knowledge_book`, and before 1.14 `chainmail_helmet`.
 pub struct Carriers {
@@ -64,6 +101,35 @@ pub fn tagged(w: mut Writer, carriers: Carriers, form: Form, client: i32, pictur
     w.varint(if worn { carriers.helmet } else { carriers.book })
     w.i8(1)
     write(mut w, form, some(Tag.Compound(fields)))
+}
+
+/// The same stack with components: as 1.21.1 has it, where only clients before 1.14 have a use for it, or a version from 1.21.5 on if it is `later`.
+pub fn marked(w: mut Writer, carriers: Carriers, later: bool, client: i32, picture: i32) {
+    let worn = client < NUMBERED
+    w.varint(1)
+    w.varint(if worn { carriers.helmet } else { carriers.book })
+    w.varint(4)
+    w.varint(0)
+    w.varint(ITEM_NAME)
+    write(mut w, Form.Nameless, some(Tag.String(String(" "))))
+    if worn {
+        w.varint(DAMAGE)
+        w.varint(picture)
+        w.varint(UNBREAKABLE)
+        // Whether a tooltip says so, before 1.21.5.
+        if not later { w.bool(false) }
+    } else {
+        w.varint(ITEM_MODEL)
+        w.string(MODEL, MAX_STRING)
+        // One number, and no flags, strings or colors.
+        w.varint(CUSTOM_MODEL_DATA)
+        w.varint(1)
+        w.f32(f32.nearest(WINDOW_BASE + picture))
+        for _ in 0..3 { w.varint(0) }
+    }
+    // `hide_tooltip`, and from 1.21.5 on `tooltip_display`: all of it, and no component by itself.
+    w.varint(HIDE_TOOLTIP)
+    if later { w.raw([1, 0]) }
 }
 
 /// The title `title` moved right by `by` dots, or a little less.
@@ -141,4 +207,15 @@ fn a_picture_goes_by_a_number_or_by_wear() ! Error {
         assert(m.contains(String(key)), "{client}")
     }
     assert(not shows(47) and shows(107) and shows(773) and not shows(774))
+}
+
+@test
+fn a_picture_with_components_hides_what_it_is() {
+    let both = Carriers { book: 1, helmet: 2 }
+    // Before 1.14 by wear, and 1.21.1 says besides whether a tooltip has it that the item can't break.
+    for (later, body) in [(false, "010204000608000120030504000f"), (true, "0102040006080001200305040f0100")] {
+        var w = Writer.new()
+        marked(mut w, both, later, 404, SMITHING_ERROR)
+        assert(to_hex(w.into_bytes()) == body)
+    }
 }

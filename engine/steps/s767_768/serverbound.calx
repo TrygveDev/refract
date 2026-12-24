@@ -120,8 +120,8 @@ impl Handler<Store> for ContainerClose {
     }
 }
 
-/// `window_click` (vanilla `container_click`): the container ID, and the stacks up. In a stonecutter or a
-/// loom shown as a chest, a click on a choice is the window's button, whatever the button and the keys. The
+/// `window_click` (vanilla `container_click`): the container ID, and the stacks up. In a window
+/// shown as a chest (`steps.s767_768.choices`), a click on a choice is the window's button, whatever the button and the keys. The
 /// slot is counted over, and what the client thinks the click did is left out, so that the server sends the
 /// whole window (`types.window`). Where a bundle and a stack meet, the button is the other one
 /// (`steps.s767_768.bundles`).
@@ -133,15 +133,16 @@ impl Handler<Store> for ContainerClick {
         var out = Writer.new()
         out.varint(window)
         let state = try ctx.r.varint()
-        if ctx.store.choices.shown.is(window) {
+        if ctx.store.choices.board.is(window) {
             let slot = i32(try ctx.r.i16())
-            if let choice = ctx.store.choices.chosen(slot) {
+            if let choice = ctx.store.choices.pressed(slot) {
                 var button = Writer.new()
                 button.varint(window)
                 button.varint(choice)
                 ctx.to_server("enchant_item", button)
             }
-            let server = ctx.store.choices.shown.up(slot)
+            ctx.store.choices.turn(slot)
+            let server = ctx.store.choices.board.shown.up(slot)
             let button = try ctx.r.u8()
             let mode = try ctx.r.varint()
             out.varint(NO_STATE)

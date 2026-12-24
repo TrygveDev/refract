@@ -660,8 +660,8 @@ fn a_client_without_a_stonecutter_chooses_from_a_chest() ! Error {
     assert(exchange(mut t, Bound.Serverbound, "window_click", String("07 03 0036 02 02 00 00")) == [">{sb("window_click")}:07ffffffff0f000202020000"])
     // Granite in its place: the choices are others.
     let changed = down(mut t, State.Play, "set_slot", String("07040000 01020000"))
-    assert(changed.len() == 46usize and changed[0].ends_with(plain(":07 04 0000 01020000")) and changed[1].ends_with(plain(":07 04 0009 01050000")), changed[1])
-    assert(changed[2].ends_with(plain(":07 04 000a 00")), changed[2])
+    // The first stays, and there is no second.
+    assert(changed.len() == 2usize and changed[0].ends_with(plain(":07 04 0000 01020000")) and changed[1].ends_with(plain(":07 04 000a 00")), "{changed}")
     // The next window is an ordinary one.
     _ = down(mut t, State.Play, "open_window", String("0802080000"))
     assert(exchange(mut t, Bound.Serverbound, "window_click", String("08 03 000a 00 00 00 00")) == [">{sb("window_click")}:0803000a00000000"])
