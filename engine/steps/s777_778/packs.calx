@@ -162,6 +162,8 @@ pub fn joined(ctx: mut Ctx<Store>) {
 // Asks what the other packs leave of Refract's, as far as nobody has said. The plugin can't answer a client before it is in
 // the world, so this comes more than once: the first time only has it start looking. `there` is whether this one is in the world.
 fn wonder(ctx: mut Ctx<Store>, there: bool) {
+    // Every batch of chunks asks, and most servers have no other pack.
+    if ctx.store.look.others.is_empty() { return }
     let phase = ctx.store.look.phase
     let there_is = is_there(ctx)
     var urls = List<String>()

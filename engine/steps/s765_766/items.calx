@@ -402,10 +402,11 @@ fn component(s: Store, kind: i32, r: mut Reader, p: mut Parts, depth: i32) ! Err
             }
         },
         ATTRIBUTE_MODIFIERS => {
-            p.tag.insert(String("AttributeModifiers"), Tag.List(try modifiers(s, mut r)))
-            if not (try r.bool()) {
-                p.hide |= HIDE_MODIFIERS
-            }
+            let all = try modifiers(s, mut r)
+            let shown = try r.bool()
+            if not shown { p.hide |= HIDE_MODIFIERS }
+            // None that aren't shown are the item's own (`types.item`), which the flag hides here.
+            if shown or not all.is_empty() { p.tag.insert(String("AttributeModifiers"), Tag.List(all)) }
         },
         CUSTOM_MODEL_DATA => p.tag.insert(String("CustomModelData"), Tag.Int(try r.varint())),
         HIDE_ADDITIONAL_TOOLTIP => p.hide |= HIDE_ADDITIONAL,

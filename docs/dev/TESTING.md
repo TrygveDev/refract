@@ -938,6 +938,7 @@ with the thirteen stages from `storage` on.
 | `newer-texts` | Texts with what came after 1.20.4 in them arrive and leave the player in the game: hovers with a spear and a mace, buttons for a dialog and a plugin, a picture, a head and a key, in chat, in a title, on a sign, as a name and in a dialog. So do four deaths, by a bogged, a parched, a breeze and a creaking, after which the player respawns. |
 | `hotbar-line` | A line of a plugin over the hotbar has its three colors where the client draws it: in the letters of a chat message up to 1.10.2, which is all that game draws of it, and as a text from then on. A line without anything in it arrives and leaves the player in the game, and a click on a locked chest says so there. |
 | `newer-potions` | Five potions and an ominous bottle that some game or other lacks: wind charging, an arrow of infestation, a freezing one to throw, a cloud of the turtle master, and one a plugin put together that never ends. The name, the color of the bottle and each line are what they should be, each word read out of the language the client's own game has. In creative mode the player moves them, and the server has the same potions afterwards. |
+| `menu-items` | A chest like a plugin's menu: a pane and a mace without a tooltip, a sword with a name, two lines and nothing of a sword's, a disc without what is on it, and a stick without its lore. The client's stack leaves out what the server hides, in the way its game has for that. In creative mode the player moves them, and the server has the same stacks afterwards. `read-a-menu.json` is such a menu for [Mojang's own client](REAL_CLIENTS.md). |
 | `text` | An advancement and seven deaths, alone, by a mob and on the run from one, show no translation key the client's own language file lacks, and no key as plain text. |
 | `question` | Up to 1.21.5 a dialog with a text to write, a choice and two buttons opens as a book. The bot clicks in it and writes in the chat as a player would, the book opens again with each answer, the hand is as it was, the server hears both in the command the button runs, and words of an older question do nothing. Then one comes while a chest is open, and the server still takes clicks in the inventory. Mojang's own client plays `tests/harness/scenes/question.json`. |
 | `commands` | The player, an operator by then, types about 95 commands: what one does on an ordinary evening, scoreboards, teams, boss bars, data and ticks, and a mistake in each. Every one is answered, and no answer shows a key as in `text`. |
@@ -1694,13 +1695,14 @@ machine. `evening-pair.js` plays with two builds in turn, before, after, after, 
 ```sh
 gh workflow run real-client.yml --ref <branch> -f versions=none -f bots="evening-pair.js --before <run> --after <run>"
 gh workflow run real-client.yml --ref <branch> -f versions=none -f bots="evening-pair.js --town --settings-before newer_textures_displays=0"    # what an option costs
+gh workflow run real-client.yml --ref <branch> -f versions=none -f bots="evening-pair.js --calcite-after <owner>/calcite@<commit>"            # what a change in Calcite gives
 ```
 
 It takes `--at-once` and `--only` as `evening.js` does, and then says when the first player, half of them and the last were in.
 
 | Option | What it is for |
 |---|---|
-| `--perf 60` | Looks for so many seconds at what the server spends its time on, with Linux's `perf`: `perf.txt` in the run's file has the share of every function. Then for half as long at who called whom on the server's thread: `perf-callers.txt` has how long each function ran together with what it called, and for whom libc copied and cleared. |
+| `--perf 60` | Looks for so many seconds at what the server spends its time on, with Linux's `perf`: `perf.txt` in the run's file has the share of every function, and `perf-lines.txt` where in the plugin's six dearest functions the time goes, instruction by instruction. Then for half as long at who called whom on the server's thread: `perf-callers.txt` has how long each function ran together with what it called, and for whom libc and the system copied, cleared and read clocks. |
 | `--steady 8` | Fails with `KEEPS GROWING`, the limit and by how much it was passed, if the server has over 8 MiB more for each player in the last quarter than in the second. [Every night does it](#the-two-evenings-of-every-night). |
 | `--town` | Not the usual evening: everybody takes the pack with the newer textures and runs through a town of newer blocks. From 1.9 on the nearest of them have displays or armor stands over their stand-ins. |
 | `--at-once` | Everybody joins in the same second, as after a restart. |
