@@ -21,9 +21,11 @@ export default {
     const rows = []
     const [X, Z] = [HOME.x + 4.5, HOME.z + 0.5]
     const fill = (a, b, block) => server.order(`fill ${spot(a)} ${spot(b)} minecraft:${block}`)
+    // Waits for the teleport itself: on a slow line it would else come while `watch` counts, for a player who is only moved up or down.
     const put = async (x, y, yaw = -90) => {
+      const before = client.moved
       await server.order(`tp ${ctx.username} ${x} ${y} ${Z} ${yaw} 0`)
-      await ctx.until(() => Math.hypot(client.position().x - x, client.position().z - Z) < 0.2, 3000)
+      await ctx.until(() => client.moved > before, 3000)
     }
     const press = async (key, ms) => { client.bot.setControlState(key, true); try { await sleep(ms) } finally { client.bot.setControlState(key, false) } }
     const across = () => client.walkTo(HOME.x + 7.5, Z, () => false, 6000)
