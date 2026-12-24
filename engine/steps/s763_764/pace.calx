@@ -12,10 +12,11 @@ module steps.s763_764.pace
 /// The IDs of the step's own pings: this and 15 bits of a counter. `s755_756` has others, and so has `s754_755` with its `transaction`.
 const PING: i32 = 0x52470000
 
-/// The chunks that may be on their way at first, at least and at most.
-const FIRST: f64 = 24.0
+/// The chunks that may be on their way at first, at least and at most. As many as a server sends in the first two ticks may be there before anything is
+/// known of the line, so that a player with a fast one waits for nothing as they join. At 10 Mbit/s that is half a second, once.
+const FIRST: f64 = 128.0
 const LEAST: f64 = 8.0
-const MOST: f64 = 256.0
+const MOST: f64 = 512.0
 
 /// The most chunks a tick a 1.20.2 server sends (`PlayerChunkSender.onChunkBatchReceivedByClient`, 1.20.2 jar).
 pub const A_TICK: f32 = 64.0
@@ -28,8 +29,8 @@ const EASY: i64 = 2
 /// The best answer counts for this long. The way to the player may have become longer.
 const BEST_FOR: i64 = 200
 
-/// A client that hasn't answered for this long isn't waited for until it does.
-const PATIENCE: i64 = 100
+/// A client that hasn't answered anything for this long isn't waited for until it does.
+const PATIENCE: i64 = 60
 
 struct Batch {
     ping: i32
@@ -51,6 +52,8 @@ pub struct Pace {
     since: i64 = 0
     // When there last were too many. A batch from before that says nothing new.
     full_at: i64 = -1
+    // Since when there is something to answer and no answer.
+    asked: i64 = 0
     silent: bool = false
 }
 
@@ -58,6 +61,7 @@ impl Pace {
     /// A batch of `chunks` has gone to the client. The ID of the ping to send behind it.
     pub fn sent(mut self, chunks: i32, tick: i64) -> i32 {
         if self.silent { self.forget() }
+        if self.under_way.is_empty() { self.asked = tick }
         self.pings = (self.pings + 1) & 32767
         self.under_way.push_last(Batch { ping: PING | self.pings, tick: tick, chunks: chunks })
         self.chunks += chunks
@@ -78,6 +82,7 @@ impl Pace {
             }
             self.chunks -= through
             self.silent = false
+            self.asked = tick
             self.learn(sent, tick, through, used)
             break
         }
@@ -121,7 +126,7 @@ impl Pace {
 
     /// Looks at the clock: a client that doesn't answer gets its chunks all the same.
     pub fn clock(mut self, tick: i64) {
-        if self.under_way.is_empty() or tick - self.under_way[0usize].tick < PATIENCE { return }
+        if self.under_way.is_empty() or tick - self.asked < PATIENCE { return }
         self.silent = true
         self.forget()
     }
@@ -170,21 +175,26 @@ fn drive(p: mut Pace, a_tick: f64, way: i64, chunks: i32) -> (i64, f64) {
 
 @test
 fn a_slow_line_never_has_much_in_it() {
-    // 441 chunks, a view of 10. 12 chunks a tick are some 10 Mbit/s, and 2 ticks are 100 ms. The line needs 38 ticks for them.
-    var p = Pace {}
-    _ = drive(mut p, 12.0, 2, 441)
-    // The first time, as the player joins, it finds out about the line. From then on what comes after the chunks waits for a quarter of a second at most.
-    let (took, longest) = drive(mut p, 12.0, 2, 441)
-    assert(longest <= 5.0 and took <= 42, "{longest} {took}")
+    // 441 chunks, a view of 10. 12 chunks a tick are some 10 Mbit/s, and the line needs 38 ticks for them.
+    for way in [1i64, 2, 4] {
+        var p = Pace {}
+        // As the player joins, it finds out about the line. With nothing done, what comes behind the chunks would wait for 30 ticks.
+        let (joins, most) = drive(mut p, 12.0, way, 441)
+        assert(most <= 18.0 and joins <= 37 + way, "{way}: {most} {joins}")
+        // From then on it waits for a third of a second at most.
+        let (goes, longest) = drive(mut p, 12.0, way, 441)
+        assert(longest <= 6.5 and goes <= 39 + way, "{way}: {longest} {goes}")
+    }
 }
 
 @test
 fn a_fast_line_is_used() {
-    for way in [1i64, 2, 6] {
+    // The server needs 7 ticks to send them.
+    for (way, more) in [(1i64, 0i64), (2, 0), (4, 2), (6, 4)] {
         var p = Pace {}
         let (joins, _) = drive(mut p, 10000.0, way, 441)
-        let (moves, _) = drive(mut p, 10000.0, way, 441)
-        assert(joins <= 14 + way * 3 and moves <= 7 + way * 2, "{way}: {joins} {moves}")
+        let (goes, _) = drive(mut p, 10000.0, way, 441)
+        assert(joins <= 7 + way + more and goes <= joins, "{way}: {joins} {goes}")
     }
 }
 
@@ -193,17 +203,30 @@ fn a_client_that_says_nothing_gets_its_chunks() {
     var p = Pace {}
     let first = p.sent(9, 0)
     assert(p.due() == 1)
-    for _ in 0..9 { _ = p.sent(8, 1) }
+    for _ in 0..20 { _ = p.sent(8, 1) }
     assert(p.due() == 0)
     p.clock(PATIENCE - 1)
     assert(p.due() == 0)
     p.clock(PATIENCE)
-    assert(p.due() == 9 and p.rate() == A_TICK)
+    assert(p.due() == 20 and p.rate() == A_TICK)
     _ = p.sent(8, PATIENCE)
     assert(p.due() == 1)
     // Once it answers it is waited for again. An answer to a ping that is forgotten goes no further either.
-    let last = p.sent(40, PATIENCE + 1)
+    let last = p.sent(200, PATIENCE + 1)
     assert(p.answered(first, PATIENCE + 2) and p.due() == 1)
-    assert(p.answered(last, PATIENCE + 3) and p.rate() < A_TICK)
+    assert(p.answered(last, PATIENCE + 3) and not p.silent)
     assert(not p.answered(7, PATIENCE + 3))
+}
+
+@test
+fn a_client_that_answers_late_but_answers_is_waited_for() {
+    var p = Pace {}
+    let pings = [p.sent(60, 0), p.sent(60, 0), p.sent(60, 0)]
+    // Each takes two seconds and a half, on a line that is slow indeed.
+    for i in 0..3 {
+        let now = i64(i + 1) * 50
+        p.clock(now)
+        assert(not p.silent and p.answered(pings[usize.wrap(i)], now))
+    }
+    assert(p.chunks == 0 and p.room < FIRST)
 }

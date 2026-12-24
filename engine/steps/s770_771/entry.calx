@@ -9,7 +9,7 @@
 /// chat (`dialogs`), and the locator bar (`tracked_waypoint`), which only informs the client and is dropped.
 ///
 /// Registry IDs are mapped in every packet that carries them: block states, blocks, items,
-/// entity types, attributes, sounds, jukebox songs, statistics and command argument types.
+/// entity types, attributes, sounds, statistics and command argument types.
 /// 1.21.6 added the happy ghast and dried ghast with their items, the harnesses, a music disc and
 /// 29 sound events, each in the middle of its registry.
 module steps.s770_771.entry

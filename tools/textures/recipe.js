@@ -163,7 +163,7 @@ function madeTable (p) {
       for (const [i, file] of (f.more ?? []).entries()) place(body, p.raw.get(file)).varint(f.turns[i][0]).varint(f.turns[i][1])
     }
     if (f.kind === 7 || f.kind === 8) {
-      const { method, given, size, scale, bones, without, picture } = f.how
+      const { method, given, size, scale, bones, without, picture, walk } = f.how
       body.varint(f.files.length - 1)
       for (const file of f.files.slice(1)) place(body, p.raw.get(file))
       body.text(method).varint(size[0]).varint(size[1]).varint(Math.round(scale * 10000)).text(picture)
@@ -171,6 +171,7 @@ function madeTable (p) {
       // How much larger every box is in thousandths, a yes or no, or a whole number.
       for (const g of given) typeof g === 'boolean' ? body.varint(1).varint(g ? 1 : 0) : g.grow === undefined ? body.varint(2).varint(g) : body.varint(0).varint(Math.round(g.grow * 1000))
       for (const names of [bones, without]) { body.varint(names.length); for (const name of names) body.text(name) }
+      if (f.kind === 8) body.text(walk)
     }
     return body
   })

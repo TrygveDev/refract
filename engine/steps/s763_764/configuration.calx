@@ -12,15 +12,11 @@ module steps.s763_764.configuration
 
 import nbt.tag.{Form, copy}
 import step.{Ctx, Handler}
-import steps.s763_764.pace.{A_TICK}
 import steps.s763_764.registries.{tags}
 import types.features.{copy_features}
 import std.hash.{md5}
 import steps.s763_764.store.{Held, Kept, Store}
 import wire.{MAX_STRING, Uuid, Writer}
-
-/// The last version whose players can have the whole world sent once more as they go up or down (`steps/s754_755/window.calx`).
-const MOVES_UP_TO: i32 = 754
 
 /// The two dimensions `new_world` sends a player to, each also the name of its dimension type.
 const OVERWORLD: str = "minecraft:overworld"
@@ -203,16 +199,11 @@ impl Handler<Store> for StartConfiguration {
     }
 }
 
-/// Play `chunk_batch_finished`: acknowledged for the client, which has no batches. A 1.20.1 client never limited the server's rate, so
-/// the step asks for the most there is. Where the window moves, it waits for the client to have the chunks (`pace`).
+/// Play `chunk_batch_finished`: acknowledged for the client, which has no batches, as fast as the line to it takes them (`pace`).
 pub struct ChunkBatchFinished {}
 
 impl Handler<Store> for ChunkBatchFinished {
     fn run(ctx: mut Ctx<Store>) ! Error {
-        if ctx.words.client > MOVES_UP_TO or not ctx.flag("whole_height") {
-            received(mut ctx, 1, A_TICK)
-            return
-        }
         let chunks = try ctx.r.varint()
         var ping = Writer.new()
         ping.i32(ctx.store.pace.sent(chunks, ctx.now()))
@@ -248,13 +239,8 @@ impl Handler<Store> for UpdateTime {
 }
 
 fn go_on(ctx: mut Ctx<Store>) {
-    let batches = ctx.store.pace.due()
     let rate = ctx.store.pace.rate()
-    received(mut ctx, batches, rate)
-}
-
-fn received(ctx: mut Ctx<Store>, batches: i32, rate: f32) {
-    for _ in 0..batches {
+    for _ in 0..ctx.store.pace.due() {
         var answer = Writer.new()
         answer.f32(rate)
         ctx.to_server("chunk_batch_received", answer)

@@ -147,20 +147,35 @@ impl Listing {
         return (out, r.next(self.pack, last))
     }
 
-    /// What goes behind the server's list: the lines of those files, as many as there is `room` for, and with the last of them the end.
-    pub fn lines_from(mut self, r: Recipe, first: usize, theirs: Own, room: usize) -> (List<u8>, usize) {
+    /// What goes behind the server's list: the lines of those files, as many as there is `room` for. Then the batch to go on with.
+    pub fn some_lines(mut self, r: Recipe, first: usize, room: usize) -> (List<u8>, usize) {
         var out = List<u8>()
         let last = r.until(self.pack, first, room, true)
         for n in first..last { self.from = r.lines(self.pack, n, self.had, self.from, mut out) }
         self.lines += out.len()
-        let next = r.next(self.pack, last)
+        return (out, r.next(self.pack, last))
+    }
+
+    /// The same, and with the last of them the end.
+    pub fn lines_from(mut self, r: Recipe, first: usize, theirs: Own, room: usize) -> (List<u8>, usize) {
+        let (lines, next) = self.some_lines(r, first, room)
+        var out = lines.copy()
         if next == r.batches {
-            let count = theirs.count + self.added - if self.without { 1usize } else { 0 }
-            let ends = end_of(count, theirs.start + self.files, self.len(theirs) + self.lines)
+            let ends = end_of(self.files_with(theirs.count), theirs.start + self.files, self.len(theirs) + self.lines)
             self.lines += ends.len()
             out.extend(ends)
         }
         return (out, next)
+    }
+
+    /// How many files the new pack has: those of the server's own, which are `others`, and those that went behind them.
+    pub fn files_with(self, others: usize) -> usize {
+        return others + self.added - if self.without { 1usize } else { 0 }
+    }
+
+    /// What is known of the server's own list once all has been gone through, with nothing behind its files yet: another pack is made of the same two then.
+    pub fn anew(self, theirs: Own) -> Listing {
+        return Listing { pack: self.pack, had: self.had.copy(), about: self.about.copy(), line: self.line, without: self.without, from: theirs.start }
     }
 
     /// How large the new pack is, once `lines_from` has come to its end.

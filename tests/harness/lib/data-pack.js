@@ -60,7 +60,7 @@ const MINE = {
   'chicken_variant/red': { asset_id: 'my:chicken', baby_asset_id: 'my:chicken_baby', spawn_conditions: [] },
   'frog_variant/red': { asset_id: 'my:frog', spawn_conditions: [] },
   'cow_sound_variant/low': { ambient_sound: sound('cow'), death_sound: sound('cow'), hurt_sound: sound('cow'), step_sound: 'minecraft:entity.cow.step' },
-  'instrument/bell': { description: 'A bell', range: 64, sound_event: 'minecraft:block.bell.use', use_duration: 2 },
+  'instrument/bell': { description: 'A bell', range: 64, sound_event: sound('bell'), use_duration: 2 },
   'chat_type/shout': { chat: { parameters: ['sender', 'content'], style: { color: 'red', bold: true }, translation_key: '%s shouts: %s' }, narration: { parameters: ['sender', 'content'], translation_key: '%s shouts: %s' } },
   'dialog/welcome': { type: 'minecraft:notice', title: 'Welcome', body: { type: 'minecraft:plain_message', contents: 'Read the rules.' } },
   'decorated_pot_pattern/wheat': { asset_id: 'my:wheat' },

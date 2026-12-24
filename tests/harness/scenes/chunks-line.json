@@ -1,0 +1,35 @@
+{
+  "world": "natural",
+  "view": 10,
+  "max_fps": 60,
+  "commands": [
+    "gamerule spawn_mobs false",
+    "gamerule advance_time false",
+    "gamerule advance_weather false",
+    "time set 6000",
+    "weather clear",
+    "gamemode spectator {player}",
+    "tp {player} 100.5 120 99.5 0 30"
+  ],
+  "steps": [
+    { "wait": 20000 },
+    { "command": "tp {player} 5100.5 120 99.5 0 30" },
+    { "wait": 25000 },
+    { "command": "tp {player} 100.5 120 99.5 0 30" },
+    { "wait": 10000 },
+    { "record": "goes far", "late": 200 },
+    { "wait": 1000 },
+    { "command": "tp {player} 5100.5 120 99.5 0 30" },
+    { "wait": 9000 },
+    { "cut": 1 },
+    { "record": "goes back", "late": 200 },
+    { "wait": 1000 },
+    { "command": "tp {player} 100.5 120 99.5 0 30" },
+    { "wait": 9000 },
+    { "cut": 1 },
+    { "record": "joins", "late": 200 },
+    { "rejoin": 1 },
+    { "wait": 12000 },
+    { "cut": 1 }
+  ]
+}

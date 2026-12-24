@@ -4,7 +4,7 @@ import fs from 'node:fs'
 import os from 'node:os'
 import path from 'node:path'
 import { api, fault, follow, gh, isRed, minutes } from './github.js'
-import { isMade } from './made.js'
+import { isMade, MAKERS, makes } from './made.js'
 import { onCleanup } from './proc.js'
 
 const pause = (ms) => new Promise(resolve => setTimeout(resolve, ms))
@@ -21,17 +21,23 @@ export function asking (root, makers, parents) {
   return git('commit-tree', git('write-tree'), ...parents.flatMap(p => ['-p', p]), '-m', message)
 }
 
-/** Packs into `bundle` what has changed since the commit that is checked out, all of which programs have to have made. */
-export function pack (root, bundle) {
+/** Packs into `bundle` what has changed since the commit that is checked out, all of which programs have to have made. Those named `failed` may have left something half made: that stays out. */
+export function pack (root, bundle, failed = []) {
   const git = gitIn(root)
+  const changed = () => git('-c', 'core.quotepath=off', 'diff', '--cached', '--name-only', '--no-renames').split('\n').filter(Boolean)
   git('add', '-A')
-  const other = git('-c', 'core.quotepath=off', 'diff', '--cached', '--name-only', '--no-renames').split('\n').filter(file => file && !isMade(file))
+  const half = changed().filter(file => MAKERS.some(m => failed.includes(m.by) && makes(m, file)))
+  if (half.length) git('reset', '-q', '--', ...half)
+  const other = changed().filter(file => !isMade(file))
   if (other.length) throw new Error(`a program made ${other.join(', ')}, and lib/made.js doesn't say so`)
-  git('-c', 'user.name=made', '-c', 'user.email=made@localhost', 'commit', '-q', '--no-verify', '--allow-empty', '-m', 'Made again')
+  git('-c', 'user.name=made', '-c', 'user.email=made@localhost', 'commit', '-q', '--no-verify', '--allow-empty', '-m', `Made again, but for\n\n${failed.join('\n')}`)
   git('bundle', 'create', '-q', bundle, 'HEAD', '^HEAD~1')
 }
 
-/** Puts what `bundle` has on top of `asked` into the index and on disk, and gives the files. */
+/**
+ * Puts what `bundle` has on top of `asked` into the index and on disk, and gives those `files` and the names of the programs that `failed`. What
+ * somebody has changed here since `asked` stays as it is: `changed`.
+ */
 export function putInPlace (root, bundle, asked) {
   const git = gitIn(root)
   // Git takes a bundle only on top of what one of its names leads to. This one is this worktree's alone.
@@ -39,18 +45,23 @@ export function putInPlace (root, bundle, asked) {
   git('update-ref', name, asked)
   try {
     git('fetch', '-q', '--no-tags', '--no-write-fetch-head', bundle, `+HEAD:${name}`)
-    const files = git('-c', 'core.quotepath=off', 'diff', '--name-only', '--no-renames', asked, name).split('\n').filter(Boolean)
+    const list = (...args) => git('-c', 'core.quotepath=off', ...args).split('\n').filter(Boolean)
+    const files = list('diff', '--name-only', '--no-renames', asked, name)
     const other = files.filter(file => !isMade(file))
     if (other.length) throw new Error(`GitHub changed ${other.join(', ')}, which no program makes`)
-    // As when one goes from a branch to another: git leaves alone what has changed here meanwhile, and says so when that is one of these.
-    git('read-tree', '-m', '-u', asked, name)
-    return files
+    const failed = list('log', '-1', '--format=%b', name)
+    if (!files.length) return { files, failed, changed: [] }
+    const touched = new Set([...list('diff', '--name-only', '--no-renames', asked, '--', ...files), ...list('ls-files', '--others', '--', ...files)])
+    const changed = list('diff', '--name-only', '--no-renames', name, '--', ...files).filter(file => touched.has(file))
+    const ours = files.filter(file => !changed.includes(file))
+    if (ours.length) git('restore', '-q', '--source', name, '--staged', '--worktree', '--', ...ours)
+    return { files: ours, failed, changed }
   } finally {
     git('update-ref', '-d', name)
   }
 }
 
-/** Has GitHub run `makers` on what is in the index, waits, and puts the files in place. Says whether all could. */
+/** Has GitHub run `makers` on what is in the index, waits, and puts the files in place. Gives the names of those that couldn't. */
 export async function makeOnGithub (root, makers, parents) {
   const git = gitIn(root)
   const asked = asking(root, makers, parents)
@@ -78,14 +89,18 @@ export async function makeOnGithub (root, makers, parents) {
   }
   console.log(`GitHub runs ${makers.map(m => path.posix.basename(m.by)).join(', ')}: ${run.html_url}\nYou can stop this at any time: run the same again, and it goes on from there.`)
   const { state, jobs } = await follow(run.id)
-  if (state.conclusion !== 'success') {
-    for (const job of jobs.filter(isRed)) console.log(await fault(job))
-    return false
-  }
+  for (const job of jobs.filter(isRed)) console.log(await fault(job))
+  // Where one failed, the others' files are there too.
+  const { artifacts } = await api(`actions/runs/${run.id}/artifacts`)
+  if (!artifacts.some(a => !a.expired)) return makers.map(m => m.by)
   const folder = fs.mkdtempSync(path.join(os.tmpdir(), 'refract-made-'))
   await gh('run', 'download', String(run.id), '-n', 'made', '-D', folder)
-  const files = putInPlace(root, path.join(folder, 'made.bundle'), asked)
+  const { files, failed, changed } = putInPlace(root, path.join(folder, 'made.bundle'), asked)
   fs.rmSync(folder, { recursive: true })
-  console.log(files.length ? `made again on GitHub in ${minutes(Date.parse(state.updated_at) - Date.parse(state.run_started_at))}: ${files.join(', ')}` : 'GitHub made the same files as are here')
-  return true
+  if (changed.length) {
+    console.log(`Changed here since GitHub was asked, and left as you have it: ${changed.join(', ')}. Commit that or take it back.`)
+    failed.push(...makers.filter(m => !failed.includes(m.by) && changed.some(file => makes(m, file))).map(m => m.by))
+  }
+  if (files.length || failed.length < makers.length) console.log(files.length ? `made again on GitHub in ${minutes(Date.parse(state.updated_at) - Date.parse(state.run_started_at))}: ${files.join(', ')}` : 'GitHub made the same files as are here')
+  return failed
 }
