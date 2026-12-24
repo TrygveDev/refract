@@ -39,10 +39,17 @@ export const OFFERED_LATE = /S>C play custom_payload .*=> .*(?:resource_pack_sen
  * not there. `own`: yes, on a server that has a pack of its own. `plugin`: yes, on one where another plugin has files for the game. `early`: yes, and the player comes while the packs are
  * made. `late`: the same, and that takes so long that the question comes in the middle of the scene. `asked`, on 1.8: nothing at join, and yes
  * once the scene has clicked its way there in the chat. `by-hand`, on 1.8: the player has put the pack in themselves.
- * `sounds`: yes, on a server where somebody with such a game has been before, so the newer sounds are there too. `own-sounds`: the same on a server that
- * has a pack of its own. In the others they are off.
+ * `sounds`: yes, on a server where somebody with such a game has been before, so the newer sounds are there too. In the others they are off.
+ * `own-sounds`, `own-early` and `own-late` are those on a server that has a pack of its own (`kindOf`).
  */
-export const ANSWERS = ['yes', 'no', 'broken', 'own', 'plugin', 'early', 'late', 'asked', 'by-hand', 'sounds', 'own-sounds']
+export const ANSWERS = ['yes', 'no', 'broken', 'own', 'plugin', 'early', 'late', 'asked', 'by-hand', 'sounds', 'own-sounds', 'own-early', 'own-late']
+
+/** What one of `ANSWERS` comes down to: what the player does, whether the newer sounds are there, and when the player comes if that is before the packs are ready. */
+export function kindOf (answer) {
+  const [, own, more] = /^(own)-(.+)$/.exec(answer) ?? []
+  const when = more ?? answer
+  return { answer: own ?? answer, sounds: when === 'sounds', comes: ['early', 'late'].includes(when) ? when : null }
+}
 /** Those that begin with the message in 1.8's chat, on a server with the settings it comes with. */
 export const BY_CHAT = ['asked', 'by-hand']
 
@@ -125,7 +132,7 @@ export const looksIntoOwn = (pack) => besideOwn(pack) && (pack.protocols[0] < 76
  * the packs on the game's port it fetches, with `own` how often it asks for the server's, and with `copy` whether that is a copy. 1.8 is offered none unless the settings say so: `untouched` for a server whose
  * settings are as they came.
  */
-export function expected (version, answer, { untouched = false, sounds = false } = {}) {
+export function expected (version, answer, { untouched = false, sounds = false, comes = null } = {}) {
   const pack = untouched && toProtocol(version) === 47 ? undefined : packFor(version)
   const one = pack ? 1 : 0
   if (answer === 'late' || BY_CHAT.includes(answer)) return { early: 0, late: 0, unasked: 0, fetched: 0 }
@@ -134,6 +141,8 @@ export function expected (version, answer, { untouched = false, sounds = false }
   // A game that holds several has the sounds in a pack beside it, and asks once about both.
   const all = one && sounds && newerSounds(version).length && toProtocol(version) >= SEVERAL_PACKS ? 2 : one
   if (answer !== 'own') return { early: 0, late: one, unasked: 0, fetched: answer === 'no' ? 0 : all }
+  // Who comes before Refract's pack is made has the server's own by then. A game that holds several gets both once it is, and has nothing to say to that.
+  if (comes) return { early: 1, late: 0, unasked: comes === 'early' && pack && besideOwn(pack) ? 1 : 0, fetched: comes === 'early' && pack && besideOwn(pack) ? 1 : 0, own: 1 }
   // Every version is asked about the server's own before it is in the world. That yes counts for the server,
   // so where Refract offers its pack as well the game asks no more. Where Refract's lies beneath, both come
   // with that question and are loaded at once. A game that holds only one gets one of both.
