@@ -70,6 +70,37 @@ fn join_and_respawn_keep_the_local_players_metadata() {
     assert(translated(mut t, Bound.Clientbound, "game_state_change", from_hex("0b3f800000")) == none)
 }
 
+// What `t` sends to either side for the death of the player `id`, killed by nobody.
+fn death(t: mut Translator, id: str) -> (usize, List<String>) {
+    var out = Output.new()
+    let route = t.clientbound(id_of(573, Bound.Clientbound, "combat_event"), from_hex("02{id}ffffffff027b7d"), mut out)
+    var back = List<String>()
+    for p in out.to_server {
+        assert(p.id == id_of(573, Bound.Serverbound, "client_command"))
+        back.push(to_hex(out.body(p)))
+    }
+    let passed = if let Routed.Forward(_) = route { 1usize } else { out.to_client.len() }
+    return (passed, back)
+}
+
+@test
+fn a_player_comes_back_at_once_where_the_server_says_so() {
+    var t = translator()
+    // Entity 212 joins with the screen, as is usual.
+    check(mut t, "login", "000000d40000000000d722fb6ad9ec59c8140764656661756c740a0001", "000000d40000000000140764656661756c740a00")
+    assert(death(mut t, "d401") == (1, []))
+    // The game rule is turned on, then off.
+    assert(translated(mut t, Bound.Clientbound, "game_state_change", from_hex("0b3f800000")) == none)
+    assert(death(mut t, "d401") == (0, [String("00")]))
+    assert(death(mut t, "d501") == (1, []))
+    check(mut t, "combat_event", "00", "00")
+    assert(translated(mut t, Bound.Clientbound, "game_state_change", from_hex("0b00000000")) == none)
+    assert(death(mut t, "d401") == (1, []))
+    // And already on for somebody who joins.
+    check(mut t, "login", "000000d40000000000d722fb6ad9ec59c8140764656661756c740a0000", "000000d40000000000140764656661756c740a00")
+    assert(death(mut t, "d401") == (0, [String("00")]))
+}
+
 fn zeros(n: usize) -> String {
     var s = String("")
     for _ in 0usize..n { s.push_str("00") }
