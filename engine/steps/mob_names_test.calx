@@ -65,21 +65,21 @@ fn down(t: mut Translator, client: i32, packet: str, body: String) -> List<(Stri
     return got
 }
 
-// Whether a packet is about a stand that shows a mob's name or a fish on 1.8, and not about the mob (`steps.s047_107`): its ID is a varint of five bytes.
+// Whether a packet is about a stand that shows a mob's name or a fish, and not about the mob (`steps.s047_107`, `fish`): its ID is a varint of five bytes.
 fn is_stand(body: List<u8>) -> bool { return to_hex(body).contains("8080800a") or to_hex(body).contains("80808009") }
 
 @test
-fn a_fish_is_its_item_on_1_8_alone() {
+fn a_fish_is_its_item_up_to_1_12_2() {
     // What a stand holds: raw fish, 349, by its damage.
     for (name, held) in [("cod", "015d01000000"), ("salmon", "015d01000100"), ("tropical_fish", "015d01000200"), ("pufferfish", "015d01000300"), ("squid", ""), ("silverfish", "")] {
-        for client in [47, 107, 340, 393] {
+        for client in [47, 107, 110, 210, 315, 335, 340, 393] {
             var t = translator(client)
             let id = packet_names(SERVER, State.Play, Bound.Clientbound).position(|p| p == "spawn_entity")!
             var out = Output.new()
             _ = t.clientbound(i32.wrap(id), from_hex(spawn(kind_of(name))), mut out)
             assert(out.problems.len() == 0usize, "{client}: {name}")
             let shown = out.to_client.map(|p| to_hex(out.body(p))).filter(|body| body.contains("015d01"))
-            if client == 47 and held != "" {
+            if client < 393 and held != "" {
                 assert(shown.len() == 1usize and shown[0].ends_with(held), "{name}: {shown.join(" ")}")
             } else {
                 assert(shown.is_empty(), "{client}: {name}: {shown.join(" ")}")
