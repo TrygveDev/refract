@@ -32,6 +32,37 @@ pub struct Store {
     pub counted: Counted
     /// The chests the client has, and which of them it is shown as trapped ones or the other way round.
     pub chests: Chests = Chests {}
+    /// The fish it has, from 1.9 on.
+    pub fish: Fish
+}
+
+/// One fish (`fish`).
+pub struct Swimmer {
+    /// The damage of its item, where it is, and where it looks.
+    pub damage: u8
+    pub at: [i64; 3]
+    pub yaw: u8
+    /// The server's own flags of it, and whether its name always shows.
+    pub flags: u8 = 0
+    pub named: bool = false
+    /// What it rides, and whether it is ridden.
+    pub on: i32? = none
+    pub ridden: bool = false
+    /// Whether there is a stand for it.
+    pub shown: bool = false
+}
+
+/// The fish the client has, by their IDs, and how many of them have a stand.
+pub struct Fish {
+    pub all: Map<i32, Swimmer>
+    pub shown: i32 = 0
+}
+
+impl Fish {
+    pub fn new() -> Fish { return Fish { all: Map<i32, Swimmer>() } }
+
+    /// Whether there is a stand for entity `id`, so that nobody sees the entity itself.
+    pub fn shows(self, id: i32) -> bool { return self.all.get(id)?.shown ?? false }
 }
 
 /// Resolve embedded tables once per connection.
@@ -43,6 +74,6 @@ pub fn new_store() -> Store {
         biomes: maps.table(393, 340, Registry.Biome)!,
         effects: maps.table(393, 340, Registry.Effect)!,
         objects: maps.table(393, 340, Registry.ObjectType)!,
-        skylight: true, kinds: Map<i32, i32>(), completion: 0, slash: false, enchanting: -1, recipes: Recipes.new(), board: Board.new(), counted: Counted.new(),
+        skylight: true, kinds: Map<i32, i32>(), completion: 0, slash: false, enchanting: -1, recipes: Recipes.new(), board: Board.new(), counted: Counted.new(), fish: Fish.new(),
     }
 }

@@ -17,12 +17,12 @@ stacks that don't come back whole when a creative player moves them.
 
 | Version | Not in that game | Used alike | Broken | Another kind | Block or item | Held back | Used another way | Stack size | Durability | Material | Known word in English | Changed on the way back |
 |---|---|---|---|---|---|---|---|---|---|---|---|---|
-| 1.8 to 1.8.9 | 1135 | 1515 | 0 | 161 | 106 | 0 | 29 | 51 | 1 | 181 | 2 | 0 of 31102 |
-| 1.9 | 1105 | 1525 | 0 | 150 | 97 | 0 | 28 | 51 | 1 | 187 | 3 | 0 of 31102 |
-| 1.9.1 | 1105 | 1525 | 0 | 150 | 97 | 0 | 28 | 51 | 1 | 187 | 3 | 0 of 31102 |
-| 1.9.2 | 1105 | 1525 | 0 | 150 | 97 | 0 | 28 | 51 | 1 | 187 | 3 | 0 of 31102 |
-| 1.9.3 to 1.9.4 | 1105 | 1525 | 0 | 150 | 97 | 0 | 28 | 51 | 1 | 187 | 3 | 0 of 31102 |
-| 1.10 to 1.10.2 | 1098 | 1525 | 0 | 150 | 97 | 0 | 28 | 51 | 1 | 186 | 2 | 0 of 31102 |
+| 1.8 to 1.8.9 | 1135 | 1515 | 0 | 161 | 106 | 0 | 29 | 51 | 1 | 164 | 2 | 0 of 31102 |
+| 1.9 | 1105 | 1525 | 0 | 150 | 97 | 0 | 28 | 51 | 1 | 170 | 3 | 0 of 31102 |
+| 1.9.1 | 1105 | 1525 | 0 | 150 | 97 | 0 | 28 | 51 | 1 | 170 | 3 | 0 of 31102 |
+| 1.9.2 | 1105 | 1525 | 0 | 150 | 97 | 0 | 28 | 51 | 1 | 170 | 3 | 0 of 31102 |
+| 1.9.3 to 1.9.4 | 1105 | 1525 | 0 | 150 | 97 | 0 | 28 | 51 | 1 | 170 | 3 | 0 of 31102 |
+| 1.10 to 1.10.2 | 1098 | 1525 | 0 | 150 | 97 | 0 | 28 | 51 | 1 | 169 | 2 | 0 of 31102 |
 | 1.11 | 1066 | 1542 | 0 | 131 | 97 | 0 | 28 | 34 | 1 | 169 | 3 | 0 of 31102 |
 | 1.11.1 to 1.11.2 | 1065 | 1542 | 0 | 131 | 97 | 0 | 28 | 34 | 1 | 169 | 3 | 0 of 31102 |
 | 1.12 | 1000 | 1543 | 0 | 131 | 97 | 0 | 27 | 34 | 1 | 118 | 3 | 0 of 31102 |
@@ -87,7 +87,7 @@ What the item is and what it is shown as.
 | `spore_blossom`, `big_dripleaf`, `small_dripleaf`, `small_amethyst_bud`, `medium_amethyst_bud`, `large_amethyst_bud`, `amethyst_cluster` | plant or flat block as dye | `*_dye` | 1.8 to 1.16.5 | Up to 1.12.2 the game says nothing to the server of a block it thinks can't go there, and an old plant or torch goes few places. So it is an item, which the game lets be used anywhere. The block shows up when the server has answered. |
 | `lantern`, `soul_lantern`, `copper_lantern` (8) | lantern as item | `glowstone_dust` | 1.8 to 1.13.2 | Up to 1.12.2 the game says nothing to the server of a block it thinks can't go there, and an old plant or torch goes few places. So it is an item, which the game lets be used anywhere. The block shows up when the server has answered. |
 | `warped_fungus`, `crimson_roots`, `warped_roots`, `nether_sprouts`, `weeping_vines`, `twisting_vines` | plant or flat block as dye | `*_dye` | 1.8 to 1.15.2 | Up to 1.12.2 the game says nothing to the server of a block it thinks can't go there, and an old plant or torch goes few places. So it is an item, which the game lets be used anywhere. The block shows up when the server has answered. |
-| `shulker_box`, `*_shulker_box` (16) | shulker_box as block | `trapped_chest` | 1.8 to 1.10.2 | The oldest thing that opens like one. |
+| `shulker_box`, `*_shulker_box` (16) | shulker_box as block | `*_terracotta` | 1.8 to 1.10.2 | Its color, as the block has it, so that a player who sorts by color takes the right one. Any other block opens as little in the hand. |
 | `wildflowers`, `cactus_flower` | plant or flat block as dye | `*_dye` | 1.8 to 1.21.4 | Up to 1.12.2 the game says nothing to the server of a block it thinks can't go there, and an old plant or torch goes few places. So it is an item, which the game lets be used anywhere. The block shows up when the server has answered. |
 | `short_dry_grass`, `tall_dry_grass` | plant or flat block as item | `wheat` | 1.8 to 1.21.4 | Up to 1.12.2 the game says nothing to the server of a block it thinks can't go there, and an old plant or torch goes few places. So it is an item, which the game lets be used anywhere. The block shows up when the server has answered. |
 | `pointed_dripstone`, `sulfur_spike` | block as item | `flint` | 1.8 to 1.16.5 | Up to 1.12.2 the game says nothing to the server of a block it thinks can't go there, and an old plant or torch goes few places. So it is an item, which the game lets be used anywhere. The block shows up when the server has answered. |
@@ -216,7 +216,7 @@ The game takes its limit from the stand-in, and doesn't let the player stack pas
 |---|---|---|---|---|
 | `*_cushion` (16) | 16 as 64 | `*_carpet` | 1.8 to 1.20.4 | Nothing colored has a limit of 16. The server takes the rest back. |
 | `flower_banner_pattern`, `creeper_banner_pattern`, `skull_banner_pattern`, `mojang_banner_pattern`, `globe_banner_pattern`, `piglin_banner_pattern`, `flow_banner_pattern`, `guster_banner_pattern`, `field_masoned_banner_pattern`, `bordure_indented_banner_pattern` | 1 as 64 | `paper` | 1.8 to 1.13.2 | Nothing like paper has a limit of one then. The server doesn't let two of them stay together. |
-| `shulker_box`, `*_shulker_box` (16) | 1 as 64 | `trapped_chest` | 1.8 to 1.10.2 | No block of the time has a limit of one. The server doesn't let two of them stay together. |
+| `shulker_box`, `*_shulker_box` (16) | 1 as 64 | `*_terracotta` | 1.8 to 1.10.2 | No block of the time has a limit of one. The server doesn't let two of them stay together. |
 | `sulfur_cube_bucket` | 1 as 16 | `bucket` | 1.8 to 1.20.4 | Every other bucket pours something out or is drunk. |
 | `straw_bed` | 16 as 1 | `*_bed` | 1.8 to 1.20.4 | No other bed stacks. |
 | `goat_horn` | 1 as 64 | `bone` | 1.8 to 1.18.2 | What has a limit of one then is a tool, is worn, or is ridden. The server doesn't let two of them stay together. |
@@ -248,7 +248,6 @@ Told by the tool that digs it best. The game hears from Refract how fast the ser
 | `*_wool_slab` (4) | nothing special as pickaxe | `purpur_slab` | 1.9 to 26.2 | Wool has none then, and wood has them in the most colors. |
 | `*_wool_stairs` (4) | nothing special as pickaxe | `purpur_stairs` | 1.9 to 26.2 | Wool has none then, and wood has them in the most colors. |
 | `*_concrete_powder` (16) | shovel as nothing special | `*_wool` | 1.8 to 1.11.2 | Dug at the server's speed. |
-| `shulker_box`, `*_shulker_box` (16) | pickaxe as axe | `trapped_chest` | 1.8 to 1.10.2 | Dug at the server's speed. |
 | `copper_trapdoor` (8) | pickaxe as axe | `oak_trapdoor` | 1.8 to 1.12.2 | Dug at the server's speed. |
 | `copper_door` (4) | pickaxe as axe | `spruce_door` | 1.8 to 1.15.2 | Dug at the server's speed. |
 | `stripped_pale_oak_log`, `stripped_pale_oak_wood` | axe as pickaxe | `quartz_pillar` | 1.8 to 1.21.1 | Dug at the server's speed. |
