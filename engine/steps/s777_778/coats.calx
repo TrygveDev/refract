@@ -48,6 +48,10 @@ const NORTH: u8 = 128
 /// A block in the steps a client is told of a move in.
 const STEPS: f64 = 4096.0
 
+/// The first client (1.14) that draws nothing of an entity from the moment it hears that it is gone. An older one draws it until its next tick, with what
+/// has come in its place, so it is told first that the stand wears nothing (`WorldClient.removeEntityFromWorld`, 1.12.2 jar).
+const GONE_AT_ONCE: i32 = 477
+
 /// The last client (1.17) that is told of each entity by itself that it is gone.
 const ONE_GONE: i32 = 755
 
@@ -62,6 +66,7 @@ const SPAWNED: i32 = 1
 const MOVED: i32 = 2
 const GONE: i32 = 3
 const UNSEEN: i32 = 4
+const BARE: i32 = 5
 const DRESSED: i32 = 16
 
 /// How long an ID of ours is, as a VarInt: they are all negative.
@@ -89,7 +94,22 @@ pub fn undress(ctx: mut Ctx<Store>) {
 fn destroy(ctx: mut Ctx<Store>, said: List<Said>) {
     var left = List<i32>()
     left.reserve(said.len())
-    for one in said { if let Said.Goes(id) = one { left.push(id) } }
+    for one in said {
+        match one {
+            Said.Goes(id) => left.push(id),
+            Said.Drops(id) => {
+                if ctx.words.client < GONE_AT_ONCE {
+                    var bare = Writer.new()
+                    bare.varint(id)
+                    bare.u8(HEAD)
+                    bare.varint(0)
+                    ctx.to_client_alike(BARE, "entity_equipment", bare, [alike.number(0usize), alike.NONE, alike.NONE])
+                }
+                left.push(id)
+            },
+            _ => {},
+        }
+    }
     if left.is_empty() { return }
     if ctx.words.client <= ONE_GONE {
         for id in left {
@@ -117,6 +137,7 @@ fn tell(ctx: mut Ctx<Store>, said: List<Said>) ! Error {
         w.clear()
         match one {
             Said.Goes(_) => {},
+            Said.Drops(_) => {},
             Said.Moves(id, side, way, _) => {
                 w.varint(id)
                 translation(mut w, side, way)
@@ -185,6 +206,7 @@ fn tell_of_stands(ctx: mut Ctx<Store>, said: List<Said>) ! Error {
         w.clear()
         match one {
             Said.Goes(_) => {},
+            Said.Drops(_) => {},
             Said.Moves(id, _, way, was) => {
                 // 1.14.4 takes no teleport that is shorter than 1/32 block, but every move (`handleTeleportEntity` and `handleMoveEntity` in the jar).
                 let (to, from) = (aside(way), aside(was))

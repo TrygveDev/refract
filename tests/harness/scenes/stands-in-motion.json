@@ -1,4 +1,5 @@
 {
+  "max_fps": 120,
   "commands": [
     "time set noon",
     "gamerule advance_time false",
