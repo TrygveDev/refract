@@ -20,6 +20,7 @@ impl Handler<Store> for Join {
         ctx.store.fish = Fish.new()
         ctx.store.tiles.clear()
         ctx.store.chests.clear()
+        ctx.store.has.clear()
         ctx.store.board = Board.new()
         ctx.store.counted = Counted.new()
         ctx.pass()
@@ -35,6 +36,7 @@ impl Handler<Store> for Respawn {
         ctx.store.fish = Fish.new()
         ctx.store.tiles.clear()
         ctx.store.chests.clear()
+        ctx.store.has.clear()
         ctx.pass()
     }
 }

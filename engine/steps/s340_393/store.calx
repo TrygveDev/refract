@@ -27,6 +27,8 @@ pub struct Store {
     /// state. Their type or colour is in the block entity up to 1.12.2, and the server's own data for
     /// it, which takes the place of what is there, doesn't say.
     pub tiles: Map<i64, Map<i32, i32>> = Map<i64, Map<i32, i32>>()
+    /// The chunks the client has (`chunk_key`), each with a bit for every section it may have a block in.
+    pub has: Map<i64, i32> = Map<i64, i32>()
     pub counted: Counted
     /// The chests the client has, and which of them it is shown as trapped ones or the other way round.
     pub chests: Chests = Chests {}

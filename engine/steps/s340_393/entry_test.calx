@@ -2,11 +2,13 @@
 module steps.s340_393.entry_test
 
 import gen.packets.{packet_names}
+import gen.versions.{protocols}
 import nbt.tag.{Form, read, write}
 import pipeline.{Atlas, Mode, Output, Translator}
 import state.{Bound, State}
 import std.nbt.{Tag}
 import step.{Step}
+import steps.all.{step_between}
 import steps.s335_338.entry as grid
 import steps.s338_340.entry as keep
 import steps.s340_393.chunk.{unpack}
@@ -397,7 +399,8 @@ impl Room {
                 }
             } else if packet.id == id_of(340, "map_chunk") {
                 let (x, z) = (try r.i32(), try r.i32())
-                assert((try r.bool()) and (try r.varint()) == 1 << 4)
+                _ = try r.bool()
+                assert((try r.varint()) == 1 << 4)
                 _ = try r.varint()
                 assert((try r.u8()) == 4)
                 var palette = List<i32>()
@@ -459,9 +462,9 @@ fn chunk_of(x: i32, z: i32, blocks: List<(i32, i32, i32)>) -> Writer {
     return w
 }
 
-fn now(x: i32, z: i32, id: i32) -> Writer {
+fn now(x: i32, z: i32, id: i32, y: i32 = 64) -> Writer {
     var w = Writer.new()
-    w.position(Position { x: x, y: 64, z: z }, 393)
+    w.position(Position { x: x, y: y, z: z }, 393)
     w.varint(id)
     return w
 }
@@ -507,6 +510,70 @@ fn every_chest_of_a_storage_room_is_drawn() ! Error {
     try room.hears(mut t, "map_chunk", chunk_of(0, 0, here))
     try room.hears(mut t, "block_change", now(3, 5, south(0)))
     assert(room.chests.get((3, 5))! == (54, 3) and room.draws(1, 6, 5) == "..S..")
+}
+
+// The server's packet `name`, as a client gets it: whether a chunk is a full one, its sections, and how much of it is left behind those.
+fn chunk_for(t: mut Translator, client: i32, name: str, body: own Writer) -> List<(bool, i32, usize)> ! Error {
+    var out = Output.new()
+    _ = t.clientbound(id_of(393, name), body.into_bytes(), mut out)
+    for problem in out.problems { panic(problem.message) }
+    var found = List<(bool, i32, usize)>()
+    for packet in out.to_client {
+        if packet.id != id_of(client, "map_chunk") { continue }
+        var r = Reader.new(out.body(packet))
+        assert((try r.i32()) == 0 and (try r.i32()) == 0)
+        let full = try r.bool()
+        let mask = if client == 47 { i32(try r.u16()) } else { try r.varint() }
+        let size = try r.count(1usize << 20)
+        // One section: in 1.8 two bytes for each block, before that a palette, and the light of both kinds.
+        let section = if client == 47 { 12288usize } else {
+            let start = r.left()
+            assert((try r.u8()) == 4)
+            for _ in 0usize..try r.count(16usize) { _ = try r.varint() }
+            assert((try r.count(256usize)) == 256usize)
+            start - r.left() + 2048 + 4096
+        }
+        found.push((full, mask, size - section))
+    }
+    return found
+}
+
+/// A new chunk in the place of one the game has takes the mobs, frames and paintings in it out of sight up to 1.12.2.
+@test
+fn a_chunk_the_client_has_comes_as_a_partial_one() ! Error {
+    let some_blocks: List<(i32, i32, i32)> = [(1, 1, 1), (2, 2, 9)]
+    for client in [47, 107, 110, 335, 340] {
+        var atlas = Atlas.new(protocols(), packet_names, step_between)
+        var t = Translator.new(mut atlas, client, 393, Mode.Strict)!
+        t.set_state(State.Play)
+        let whole: List<(bool, i32, usize)> = [(true, 16, 256)]
+        let partial: List<(bool, i32, usize)> = [(false, 16, 0)]
+        assert((try chunk_for(mut t, client, "map_chunk", chunk_of(0, 0, some_blocks))) == whole, "{client}")
+        // Once more: the same section, and no biomes.
+        assert((try chunk_for(mut t, client, "map_chunk", chunk_of(0, 0, some_blocks))) == partial, "{client}")
+        // What came in that section, or went in another, changes nothing.
+        _ = try chunk_for(mut t, client, "block_change", now(3, 3, 1))
+        _ = try chunk_for(mut t, client, "block_change", now(3, 3, 0, y: 90))
+        assert((try chunk_for(mut t, client, "map_chunk", chunk_of(0, 0, some_blocks))) == partial, "{client}")
+        // With a block in a section the server says nothing of any more, it has to be a full one.
+        _ = try chunk_for(mut t, client, "block_change", now(3, 3, 1, y: 90))
+        assert((try chunk_for(mut t, client, "map_chunk", chunk_of(0, 0, some_blocks))) == whole, "{client}")
+        assert((try chunk_for(mut t, client, "map_chunk", chunk_of(0, 0, some_blocks))) == partial, "{client}")
+        // One that has gone is a new one.
+        var gone = Writer.new()
+        gone.i32(0)
+        gone.i32(0)
+        _ = try chunk_for(mut t, client, "unload_chunk", gone)
+        assert((try chunk_for(mut t, client, "map_chunk", chunk_of(0, 0, some_blocks))) == whole, "{client}")
+        // And so are all in a new world.
+        var world = Writer.new()
+        world.i32(0)
+        world.u8(0)
+        world.u8(0)
+        world.string(String("default"), 16)
+        _ = try chunk_for(mut t, client, "respawn", world)
+        assert((try chunk_for(mut t, client, "map_chunk", chunk_of(0, 0, some_blocks))) == whole, "{client}")
+    }
 }
 
 // What 1.12.2 gets for a packet of the server's: each packet's name and body.
