@@ -296,7 +296,7 @@ pub fn whole_of(theirs: List<u8>, ours: List<u8>, only_about: bool = false) -> L
 const OLD: str = "\{\"pack\":\{\"pack_format\":15,\"description\":\"own\"\}\}"
 const NEW: str = "\{\"pack\":\{\"min_format\":88,\"max_format\":88,\"description\":\"own\"\}\}"
 /// A file every pack of Refract's has.
-const SHARED: str = "assets/minecraft/blockstates/oak_sapling.json"
+const SHARED: str = "assets/minecraft/blockstates/birch_sapling.json"
 
 // A joined pack for 1.20.2, or a copy for 1.20.4, with `size` bytes of the server's list and `room` for each step.
 fn joined_in_steps(theirs: List<u8>, size: usize, room: usize, only_about: bool = false) -> List<u8> ! String {
