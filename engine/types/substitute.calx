@@ -72,13 +72,11 @@ fn among(items: (usize, usize), id: i32) -> StandIn? {
 pub fn may_stand_in(hi: i32) -> List<bool> {
     var out = List<bool>()
     let numbered = hi < 393
-    for (from, first, after) in STEPS {
-        if from != hi { continue }
-        for i in usize(first)..usize(after) {
-            let at = usize.wrap(if numbered { IDS[i] >> 4 } else { IDS[i] })
-            while out.len() < at { out.push(false) }
-            if out.len() == at { out.push(true) }
-        }
+    let (first, end) = newer_items(hi)
+    for i in first..end {
+        let at = usize.wrap(if numbered { IDS[i] >> 4 } else { IDS[i] })
+        while out.len() < at { out.push(false) }
+        if out.len() == at { out.push(true) }
     }
     return out
 }
