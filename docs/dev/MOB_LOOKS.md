@@ -50,6 +50,9 @@ quarter, and its sheet says how much larger it has to be shown. Its texture is `
   2 f32    how far its boxes reach down and up from the joint, in blocks. Both 0: it has no boxes and no model that shows anything
 1 f32 how long a round of its own walk is, or 0 and nothing more. With one:
   1 f32    how strong it walks for its speed
+  1 f32    the speed it has at least, so that it moves while it stands
+  1 f32    how far one of its steps brings the round on: 1, or 0 for one that only knows the clock
+  1 f32    how far a tick does
   for each bone:
     1 byte   how many points of the round follow, or 0 for one that doesn't move
     6 i16    for each: how much further it is turned around x, y and z, and how much further it is to the left, up and ahead. In 4096ths of a radian or a block
@@ -86,13 +89,16 @@ What it holds, and its armor, is drawn by the stand-in, which is a skeleton or a
 the boxes, and `bones.walk_of` reads the animation at 16 points of a round, so a server has nothing to work out but a place between two of them:
 
 ```text
-part of the round = steps / round, without what is before the point
-strength          = speed * strong, 1 at most
+part of the round = (steps * by steps + ticks * by ticks) / round, without what is before the point
+strength          = (speed + at least) * strong, 1 at most
 turn and joint    = as at rest + strength * what the points on both sides say
 ```
 
-A head's pitch and way are set first, and the walk is laid over them. `walks.pace` finds how fast the time goes and how strong the walk is in the model's `setupAnim`, in front of its first `applyWalk`. Every part that the walk
-moves has to be a bone.
+A head's pitch and way are set first, and the walk is laid over them. `walks.pace` finds these numbers in the model's `setupAnim`, in what is given to its first `applyWalk`. Every part that the walk moves has to be a bone. One that
+only grows, as a nautilus does a little when it swims, stays as large as it is.
+
+Some move **by the clock**, also while they stand: a nautilus swims, the rods of a breeze go round (its `setupAnim` calls `apply` and not `applyWalk`), and the tentacles of a happy ghast dangle, for which there is no animation but a line of
+code (`walks.dangling`). What moves of them is told anew every three ticks.
 
 **Looks.** A mob with several pictures or shapes has a *look* for each: the four stages of a copper golem's weathering, a bogged with and without mushrooms, an armadillo that is a ball. A baby has looks of its own, because Mojang
 gives it a shape of its own. What tells them apart is in the mob's data. `TYPES` in `mobs.js` names it (`says`), and `MOB_DATA` in `engine/gen/looks.calx` has its place there.
@@ -130,6 +136,7 @@ The **name** of a mob would hang on the stand-in at its height, and an invisible
 
 **The stand-in is seen instead**
 - while the mob rides something or is ridden into place by it, because a carrier can't sit there too,
+- by who rides it: their game moves the mob before the server knows, and its parts would come behind,
 - when there are more mobs near the player than `newer_mobs` in the settings (32 if not changed). The nearest get their looks, looked for twice in a second,
 - for a player who hasn't taken the pack, and until the pack is loaded,
 - on a server whose own pack changes leather horse armor, for 1.20.3 to 1.21.1.
@@ -154,17 +161,18 @@ move. `engine/steps/s761_762` does all of this for block displays already.
 
 1. Find its model class in Mojang's jar (`net/minecraft/client/model/`), the method that has its boxes, and the names of its parts. The renderer's class says which pictures it has and how large its shadow is.
 2. Add the shape to `SHAPES` in `mobs.js`: the class, the method, and in `bones` only the parts that move. Each is a display for every player who sees the mob. If its
-   `setupAnim` calls `applyWalk`, name the class and the field of that animation in `walk`.
+   `setupAnim` calls `applyWalk`, or `apply` for how it hovers, name the class and the field of that animation in `walk`.
 3. Add the type to `TYPES` there: what of its data says which look it has, by its name in minecraft-data, whether it can be a baby, and what its arms do.
 4. Add its looks to `LOOKS` there: the type, for which values of that, the first protocol that has it, its shadow and its layers.
 5. `node tools/textures/build.js`. If `shapes.calx` doesn't know a call the class makes, it says which.
-6. Look at it beside the real one in Mojang's own game: `tests/harness/scenes/mobs-as-themselves.json` and `newer-mobs.json` ([REAL_CLIENTS](REAL_CLIENTS.md)).
+6. Look at it beside the real one in Mojang's own game: `tests/harness/scenes/mobs-as-themselves.json`, `newer-mobs.json` and `mobs-that-hover.json` ([REAL_CLIENTS](REAL_CLIENTS.md)).
 
 A mob Mojang changes in a later version comes out right by itself, as long as its class and parts keep their names.
 
 ## What differs from the real mob
 
 - **It doesn't do what only its own model does**: a golem that opens a chest, a creaking that strikes, a skeleton that waves. An armadillo is a ball at once, without rolling up. Each looks around and walks.
+- **A saddle, a harness or the armor of a nautilus isn't there**, on the real mob as on its stand-in.
 - **Boats and rafts stay what they are now.** A boat that is told to be invisible is drawn all the same.
 - **Who is a spectator sees the stand-in** as a ghost inside the real mob, as invisible mobs look to spectators.
 - **A name stays when the player hides the screen's displays** with F1. A server isn't told of that key.
