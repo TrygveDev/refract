@@ -139,7 +139,7 @@ fn dimensions(ctx: mut Ctx<Store>) ! Error {
 // Copies an entry in its 1.21.4 form. Only a few are taken apart for that: a data pack can bring hundreds of biomes.
 fn copy_entry(registry: String, name: String, r: mut Reader, w: mut Writer, words: mut Words) ! Error {
     let start = r.mark()
-    let same = if registry == "minecraft:worldgen/biome" { try skip_without(mut r, Form.Nameless, ["dry_foliage_color"]) } else { not REFORMED.contains(registry[..]) }
+    let same = if registry == "minecraft:worldgen/biome" { try skip_without(mut r, Form.Nameless, ["dry_foliage_color"]) } else { not REFORMED.any(|one| registry == one) }
     r.seek(start)
     if same {
         try copy_down(mut r, mut w, mut words)

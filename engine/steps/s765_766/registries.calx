@@ -149,7 +149,7 @@ pub fn decode_registry(name: String, r: mut Reader) -> Synced ! Error {
         field.u8(0)
         field.i32(0)
     }
-    let reformed = REFORMED.contains(name[..])
+    let reformed = REFORMED.any(|one| name == one)
     var kept = 0
     var skipped = 0usize
     var unmade = List<String>()
