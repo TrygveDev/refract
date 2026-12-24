@@ -97,10 +97,13 @@ pub fn is_aboard(store: Store, id: i32) -> bool {
 }
 
 /// The entity a click on `id` is meant for. A game takes a click a tenth of a block beside something for one on it, so a seat can get one from below. A stand in a
-/// boat has a size on 1.8.0, and is a part of the boat.
+/// boat has a size on 1.8.0, and is a part of the boat. What else Refract seats on something is itself what was clicked, as the falling blocks of a click area are
+/// (`s761_762.areas`): each rides a stand, and the step that made them knows a click on them.
 pub fn under(store: Store, id: i32) -> i32 {
     let it = sitter(id) ?? id
-    return if it < 0 { vehicle_of(store, it) ?? it } else { it }
+    if it >= 0 { return it }
+    let vehicle = vehicle_of(store, it) else return it
+    return if store.entities.get(vehicle)?.kind == some(BOAT) { vehicle } else { it }
 }
 
 // `seat` on `vehicle`, where it is.

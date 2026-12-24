@@ -6,12 +6,14 @@ import gen.versions.{protocols}
 import pipeline.{Atlas, Mode, Output, Translator}
 import state.{Bound, State}
 import steps.all.{step_between}
-import wire.{Uuid, Writer}
+import wire.{Reader, Uuid, Writer}
 
 /// 1.19.4, whose `interaction` is entity type 52, with its width and height at 8 and 9.
 const SERVER: i32 = 762
 const INTERACTION: i32 = 52
 const FLOAT: i32 = 3
+/// The object ID of a falling block up to 1.13.2.
+const FALLING_BLOCK: u8 = 70
 
 fn translator(client: i32) -> Translator {
     var atlas = Atlas.new(protocols(), packet_names, step_between)
@@ -23,18 +25,49 @@ fn translator(client: i32) -> Translator {
     return t
 }
 
-// What the client gets for the server's packet `name`, by name.
-fn down(t: mut Translator, client: i32, name: str, w: own Writer) -> List<String> {
-    var id = -1
-    for (i, n) in packet_names(SERVER, State.Play, Bound.Clientbound).enumerate() {
-        if n == name { id = i32.wrap(i) }
-    }
+fn numbered(protocol: i32, way: Bound, name: str) -> i32 {
+    return i32.wrap(packet_names(protocol, State.Play, way).position(|n| n == name) ?? panic("{protocol} has no {name}"))
+}
+
+// What comes of the server's packet `name`.
+fn told(t: mut Translator, client: i32, name: str, w: own Writer) -> Output {
     var out = Output.new()
-    _ = t.clientbound(id, w.into_bytes(), mut out)
+    _ = t.clientbound(numbered(SERVER, Bound.Clientbound, name), w.into_bytes(), mut out)
     assert(out.problems.is_empty(), "{client}: {out.problems[0].message}")
+    return out
+}
+
+// What the client gets for it, by name.
+fn down(t: mut Translator, client: i32, name: str, w: own Writer) -> List<String> {
+    let out = told(mut t, client, name, w)
     var got = List<String>()
     for p in out.to_client { got.push(String(packet_names(client, State.Play, Bound.Clientbound)[usize.wrap(p.id)])) }
     return got
+}
+
+// Area 8 comes, and has no size yet.
+fn spawned() -> Writer {
+    var made = Writer.new()
+    made.varint(8)
+    made.uuid(Uuid { most: 1, least: 2 })
+    made.varint(INTERACTION)
+    for v in [10.0, 70.0, 5.0] { made.f64(v) }
+    for _ in 0..3 { made.angle(0) }
+    made.varint(0)
+    for _ in 0..3 { made.i16(0) }
+    return made
+}
+
+fn sized(width: f32, height: f32) -> Writer {
+    var size = Writer.new()
+    size.varint(8)
+    for (at, v) in [(8u8, width), (9u8, height)] {
+        size.u8(at)
+        size.varint(FLOAT)
+        size.f32(v)
+    }
+    size.u8(0xff)
+    return size
 }
 
 fn count(all: List<String>, names: List<String>) -> usize {
@@ -58,24 +91,48 @@ fn a_large_click_area_reaches_the_oldest_clients() {
         (754, 5.0f32, 3.0f32, 48usize),
     ] {
         var t = translator(client)
-        var made = Writer.new()
-        made.varint(8)
-        made.uuid(Uuid { most: 1, least: 2 })
-        made.varint(INTERACTION)
-        for v in [10.0, 70.0, 5.0] { made.f64(v) }
-        for _ in 0..3 { made.angle(0) }
-        made.varint(0)
-        for _ in 0..3 { made.i16(0) }
-        _ = down(mut t, client, "spawn_entity", made)
-        var size = Writer.new()
-        size.varint(8)
-        for (at, v) in [(8u8, width), (9u8, height)] {
-            size.u8(at)
-            size.varint(FLOAT)
-            size.f32(v)
-        }
-        size.u8(0xff)
-        let got = down(mut t, client, "entity_metadata", size)
+        _ = down(mut t, client, "spawn_entity", spawned())
+        let got = down(mut t, client, "entity_metadata", sized(width, height))
         assert(count(got, spawns) == things, "{client}, {width} by {height}: {count(got, spawns)}")
+    }
+}
+
+// The falling blocks 1.8 to 1.9.4 get ride a stand each, and a click on one is still one on the area.
+@test
+fn a_click_on_what_an_area_is_made_of_is_one_on_the_area() ! Error {
+    // The object ID of a falling block follows its own ID in 1.8, and the UUID after that from 1.9 on.
+    for (client, between) in [(47, 0usize), (107, 16usize), (110, 16usize), (340, 16usize)] {
+        var t = translator(client)
+        _ = down(mut t, client, "spawn_entity", spawned())
+        let out = told(mut t, client, "entity_metadata", sized(2.0, 1.0))
+        var blocks = List<i32>()
+        for one in out.to_client {
+            if one.id != numbered(client, Bound.Clientbound, "spawn_entity") { continue }
+            var r = Reader.new(out.body(one))
+            let id = try r.varint()
+            try r.skip(between)
+            if (try r.u8()) == FALLING_BLOCK { blocks.push(id) }
+        }
+        assert(blocks.len() == 4, "{client}: {blocks}")
+        for id in blocks {
+            // The left button, and the right one as a game sends it: where on it, and then plainly.
+            for mouse in [1, 2, 0] {
+                var w = Writer.new()
+                w.varint(id)
+                w.varint(mouse)
+                if mouse == 2 { for v in [0.1f32, 0.5f32, 0.49f32] { w.f32(v) } }
+                if mouse != 1 and client >= 107 { w.varint(0) }
+                var up = Output.new()
+                _ = t.serverbound(numbered(client, Bound.Serverbound, "use_entity"), w.into_bytes(), mut up)
+                assert(up.problems.is_empty(), "{client}: {up.problems[0].message}")
+                var on = List<i32>()
+                for one in up.to_server {
+                    if one.id != numbered(SERVER, Bound.Serverbound, "use_entity") { continue }
+                    var r = Reader.new(up.body(one))
+                    on.push(try r.varint())
+                }
+                assert(on == [8], "{client}, button {mouse}: {on}")
+            }
+        }
     }
 }
