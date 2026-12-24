@@ -27,6 +27,7 @@ import { SCENARIOS, sceneFrom } from '../lib/real-client/scenarios.js'
 import { calciteServer, freshServer, vanillaServer, worldOf } from '../lib/real-client/server.js'
 import { MOST, NAMES, meeting, shared, together } from '../lib/real-client/several.js'
 import { eachOther } from '../lib/real-client/each-other.js'
+import { pairs } from '../lib/real-client/pairs.js'
 import { FEET } from '../lib/real-client/tour.js'
 import { serversBehindVelocity, velocityPort, visitBoth } from '../lib/real-client/velocity.js'
 import { stopwatch, timesInWords } from '../lib/real-client/times.js'
@@ -48,7 +49,8 @@ scenarios. Linux only. Writes logs, screenshots, report.json and summary.md to -
                         stays on. Takes a Calcite that hands on players a plugin translates for
                         Or together, alone: --version is then several, separated by commas, on one server, and
                         their players leave it and join it again in the same second. each-other is the same,
-                        but they sneak, eat, ride, sleep and so on, and take pictures of each other
+                        but they sneak, eat, ride, sleep and so on, and take pictures of each other. In pairs two and two
+                        of them fight, trade, write to each other and share a boat
   --no-control          skip the first run, on Mojang's own server of that version without
                         Refract, whose log says which warnings are the client's own
   --plugin <path>       default build/plugin/refract.calcite
@@ -544,9 +546,9 @@ run(async () => {
   if (!path.relative(out, downloads).startsWith('..')) throw new Error('--downloads must be outside --out: what is in --out gets uploaded')
   const log = (m) => process.stderr.write(`[real-client ${version}] ${m}\n`)
   const [width, height] = values.size.split('x').map(Number)
-  const shares = { together, 'each-other': eachOther }[values.scenario.trim()]
+  const shares = { together, 'each-other': eachOther, pairs }[values.scenario.trim()]
   if (shares) return several({ values, versions, out, work, downloads, size: { width, height }, plays: shares })
-  if (versions.length !== 1) throw new Error('several versions at once are for the scenarios together and each-other')
+  if (versions.length !== 1) throw new Error('several versions at once are for the scenarios together, each-other and pairs')
   // The hidden display has the slot's number, so two games on one machine have one each.
   const { backend: port, slot: number } = portsFor(values.slot)
   if (values.pack && !ANSWERS.includes(values.pack)) throw new Error(`--pack is one of ${ANSWERS.join(', ')}`)

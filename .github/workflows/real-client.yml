@@ -321,7 +321,7 @@ jobs:
           if [ "$CONTROL" != true ]; then args+=(--no-control); fi
           if [ -n "$BUDGET" ]; then args+=(--budget "$BUDGET"); fi
           if [ "$FOLDER" = together ]; then
-            if [ "$SCENARIO" != each-other ]; then SCENARIO=together; fi
+            case "$SCENARIO" in each-other|pairs) ;; *) SCENARIO=together ;; esac
             exec node tests/harness/bin/real-client.js --version "${VERSIONS// /,}" --out "$RUNNER_TEMP/out/together" --size 960x540 "${args[@]}" --scenario "$SCENARIO"
           fi
           slot=100

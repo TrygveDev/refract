@@ -1,0 +1,252 @@
+// Two players with different games who fight, trade, write to each other and share a boat. Two and two of them, each pair in a lane of its
+// own. The server is asked what came of it, and both take pictures of the same moment.
+
+import { GUI_SCALE } from './client.js'
+import { expect } from './player.js'
+
+const LANE = 9
+const SPEAR = 'copper_spear[custom_name="Long one"]'
+
+/** `names` are the players, in the order of the versions, so the first and the second are a pair. One without another only waits. */
+export function pairs ({ names, meet }) {
+  return async (t) => {
+    const nr = names.indexOf(t.name)
+    const lane = Math.floor(nr / 2)
+    const first = nr % 2 === 0
+    const other = names[first ? nr + 1 : nr - 1]
+    const x = lane * LANE
+    // Three blocks from each other, and what is between them is at z 2.
+    const place = (away = 3) => first ? [x + 0.5, 0, 2.5 - away / 2] : [x + 0.5, 0, 2.5 + away / 2]
+    const at = (away = 3, height = 1.2) => first ? [x + 0.5, height, 2.5 + away / 2] : [x + 0.5, height, 2.5 - away / 2]
+    const health = async (who) => Number(/([\d.]+)f/.exec(await t.server.ask(`data get entity ${who} Health`, new RegExp(`${who} has the following entity data`)))?.[1])
+    const holds = (item, slot = 'weapon.mainhand', who = t.name) => t.command(`item replace entity ${who} ${slot} with minecraft:${item}`)
+    const has = (item, who = t.name) => t.test(`items entity ${who} container.* ${item}`)
+    const middle = `${x} ${t.server.feet} 2`
+    // A window's buttons that are counted from the top, as a book's are.
+    const fromTop = (dx, y) => [t.display.width / 2 + dx * GUI_SCALE, y * GUI_SCALE]
+
+    /** One thing the pair does: `does` by whom `turn` says, 0 for the first of the two, while the other `sees` to its part. Both are ready before, and wait after. */
+    const act = async (name, turn, { before, away, height, does, sees, both, after }) => {
+      const mine = other && (turn === 0) === first
+      await meet.all()
+      if (other) {
+        await t.check(`${name}: ready`, async () => {
+          t.command(`clear ${t.name}`)
+          t.command(`effect clear ${t.name}`)
+          t.command(`effect give ${t.name} instant_health 1 4 true`)
+          await t.stand(place(away), at(away, height))
+          if (mine) before?.()
+          await t.sleep(1500)
+        })
+      }
+      await meet.all()
+      if (other) await t.check(name, () => (mine ? does : sees)?.())
+      await meet.all()
+      if (other && both) await t.check(`${name}: after`, both)
+      await meet.all()
+      if (other && mine) after?.()
+      await meet.all()
+    }
+    const shot = (what) => t.shot(`${what}, ${first ? 'first' : 'second'}`)
+
+    if (!nr) for (const line of ['difficulty normal', 'gamerule spawn_mobs false', 'gamerule advance_time false', 'gamerule random_tick_speed 0', 'gamerule natural_health_regeneration false', 'gamerule immediate_respawn false', 'time set 6000', 'weather clear', 'kill @e[type=!minecraft:player]']) t.command(line)
+
+    for (const turn of [0, 1]) {
+      const who = turn ? 'the second' : 'the first'
+      let whole
+      await act(`${who} hits with a sword`, turn, {
+        before: () => holds('copper_sword'),
+        does: async () => {
+          await t.client.leftClick()
+          await t.sleep(130)
+          shot('a hit')
+          await t.sleep(700)
+          const left = await health(other)
+          expect(left < 20, `${other} still has ${left}`)
+        },
+        sees: async () => { await t.sleep(230); shot('a hit') }
+      })
+      await act(`${who} hits a shield`, turn, {
+        before: () => { holds('copper_sword'); holds('shield', 'weapon.mainhand', other) },
+        does: async () => {
+          await t.sleep(1200)
+          await t.client.leftClick()
+          await t.sleep(200)
+          shot('a shield')
+          await t.sleep(700)
+          whole = await health(other)
+          expect(whole === 20, `${other} has ${whole}, though behind a shield`)
+        },
+        sees: async () => { t.display.buttonDown(3); await t.sleep(1500); shot('a shield'); await t.sleep(900); t.display.buttonUp(3) }
+      })
+      await act(`${who} shoots`, turn, {
+        away: 9,
+        height: 1.5,
+        before: () => { holds('bow'); holds('arrow 5', 'hotbar.8') },
+        does: async () => {
+          t.display.buttonDown(3)
+          await t.sleep(1400)
+          t.display.buttonUp(3)
+          await t.sleep(700)
+          shot('an arrow')
+          const left = await health(other)
+          expect(left < 20, `${other} still has ${left}`)
+        },
+        sees: async () => { await t.sleep(2100); shot('an arrow') },
+        after: () => t.command('kill @e[type=minecraft:arrow]')
+      })
+      await act(`${who} throws something over`, turn, {
+        before: () => holds('pale_oak_log 5'),
+        does: async () => { t.display.keyDown('ctrl'); await t.sleep(150); t.display.key('q'); await t.sleep(150); t.display.keyUp('ctrl'); await t.sleep(700); shot('five logs on the way') },
+        sees: async () => {
+          await t.sleep(1000)
+          shot('five logs on the way')
+          // To where they lie.
+          await t.sleep(1500)
+          for (const z of [2.5, 1.5, 3.5]) { await t.stand([x + 0.5, 0, z], [x + 0.5, 1, 9]); await t.sleep(400) }
+          t.display.key('e')
+          await t.sleep(900)
+          shot('picked up')
+          t.display.key('Escape')
+          await t.sleep(300)
+          // Without the ctrl key a game throws one of them, and it is on this one that it's asked for.
+          expect(await has('pale_oak_log'), 'no log has come over')
+        },
+        after: () => t.command('kill @e[type=minecraft:item]')
+      })
+      await act(`${who} puts something in a chest both look into`, turn, {
+        height: 0.5,
+        before: () => { t.command(`setblock ${middle} minecraft:chest`); holds(SPEAR, 'hotbar.0') },
+        does: async () => {
+          await t.client.rightClick()
+          await t.seesWindow()
+          await t.sleep(1200)
+          await t.click('chest', { hotbar: 0 }, 1, { held: 'shift' })
+          await t.sleep(700)
+          shot('in the chest')
+          await t.sleep(2500)
+          shot('out of the chest')
+          t.display.key('Escape')
+          await t.sleep(400)
+          expect(!(await has('copper_spear')), 'the spear is still here')
+        },
+        sees: async () => {
+          await t.client.rightClick()
+          await t.seesWindow()
+          await t.sleep(2600)
+          t.display.pointer(5, 5)
+          shot('in the chest')
+          await t.click('chest', { chest: 0 }, 1, { held: 'shift' })
+          await t.sleep(700)
+          shot('out of the chest')
+          t.display.key('Escape')
+          await t.sleep(400)
+          expect(await has(SPEAR), 'the spear has not come over')
+        },
+        after: () => t.command(`setblock ${middle} minecraft:air`)
+      })
+      await act(`${who} writes a sign`, turn, {
+        height: 0,
+        before: () => holds('oak_sign'),
+        does: async () => {
+          await t.stand(place(3), [x + 0.5, 0, 2.5])
+          await t.sleep(300)
+          await t.client.rightClick()
+          await t.sleep(900)
+          t.display.type('Hello from')
+          t.display.key('Return')
+          await t.sleep(200)
+          t.display.type(t.name)
+          await t.sleep(400)
+          shot('writing a sign')
+          t.display.key('Escape')
+          await t.sleep(900)
+          expect(await t.has([x, 0, 2], 'oak_sign'), 'there is no sign')
+          shot('the sign')
+        },
+        // From beside whoever wrote it.
+        sees: async () => { await t.stand([x + 1.8, 0, first ? 4 : 1], [x + 0.5, 0.8, 2.5]); await t.sleep(4200); shot('the sign') },
+        after: () => t.command(`setblock ${middle} minecraft:air`)
+      })
+      await act(`${who} writes a book`, turn, {
+        before: () => holds('writable_book'),
+        does: async () => {
+          await t.client.rightClick()
+          await t.sleep(900)
+          t.display.type(`Dear ${other}, the cave is at 100 12`)
+          await t.sleep(500)
+          shot('writing a book')
+          // Done, on the right below the page.
+          await t.clickAt(fromTop(51, 206))
+          await t.sleep(700)
+          t.command(`item replace entity ${other} weapon.mainhand from entity ${t.name} weapon.mainhand`)
+          await t.sleep(5500)
+          // The other one has signed it by now.
+          t.command(`item replace entity ${t.name} weapon.mainhand from entity ${other} weapon.mainhand`)
+          await t.sleep(700)
+          await t.client.rightClick()
+          await t.sleep(900)
+          shot('the book signed')
+          t.display.key('Escape')
+          await t.sleep(300)
+          expect(await t.test(`items entity ${t.name} weapon.mainhand written_book`), 'the book is not signed')
+        },
+        sees: async () => {
+          await t.sleep(4300)
+          await t.client.rightClick()
+          await t.sleep(900)
+          shot('reading it')
+          await t.clickAt(fromTop(-51, 206))
+          await t.sleep(400)
+          t.display.type('Caves')
+          await t.sleep(300)
+          shot('signing it')
+          await t.clickAt(fromTop(-51, 206))
+          await t.sleep(400)
+        }
+      })
+      await act(`${who} kills`, turn, {
+        before: () => { holds('netherite_axe'); holds('copper_ingot 7', 'hotbar.3', other); t.command(`damage ${other} 19 minecraft:generic`) },
+        does: async () => {
+          await t.client.leftClick()
+          await t.sleep(900)
+          shot('killed')
+          await t.stand([x + 0.5, 0, 2.5], at())
+          await t.sleep(500)
+          await t.stand(at(3, 0), [x + 0.5, 1, 9])
+          await t.sleep(800)
+          shot('what was left')
+          expect(await has('copper_ingot'), 'nothing was left of them')
+        },
+        sees: async () => {
+          await t.sleep(1000)
+          shot('killed')
+          await t.sleep(1500)
+          await t.clickAt(fromTop(0, Math.floor(t.display.height / GUI_SCALE / 4) + 82))
+          expect(await t.seesGame(), 'no way back')
+        }
+      })
+      await act(`${who} rows the other`, turn, {
+        before: () => { t.command(`fill ${x - 3} ${t.server.feet - 1} -3 ${x + 3} ${t.server.feet - 1} 9 minecraft:water`); t.command(`summon minecraft:oak_boat ${x + 0.5} ${t.server.feet} 1.5 {Tags:["b${lane}"]}`) },
+        does: async () => {
+          t.command(`ride ${t.name} mount @e[tag=b${lane},limit=1]`)
+          await t.sleep(700)
+          t.command(`ride ${other} mount @e[tag=b${lane},limit=1]`)
+          await t.sleep(1200)
+          shot('in one boat')
+          t.display.keyDown('w')
+          await t.sleep(900)
+          t.display.keyUp('w')
+          await t.sleep(300)
+          shot('rowed')
+        },
+        sees: async () => { await t.sleep(2100); shot('in one boat'); await t.sleep(1300); shot('rowed') },
+        after: () => {
+          t.command('kill @e[type=minecraft:oak_boat]')
+          t.command(`fill ${x - 3} ${t.server.feet - 1} -3 ${x + 3} ${t.server.feet - 1} 9 minecraft:grass_block`)
+        }
+      })
+    }
+    await meet.all()
+  }
+}
