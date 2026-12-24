@@ -3,7 +3,7 @@
 /// `types.substitute` describes the name and the mark a substitute gets.
 module steps.s340_393.items
 
-import nbt.tag.{Form, read, write}
+import nbt.tag.{Form, copy_without, read, write}
 import std.json.{Json, parse}
 import std.nbt.{Tag, parse_snbt}
 import steps.s340_393.legacy.{item_name}
@@ -205,8 +205,19 @@ pub fn down(s: Store, r: mut Reader, w: mut Writer, named: bool = true) -> (i32,
     let key = try s.down.item(flat)
     let id = key >> 4
     let count = try r.i8()
-    var data = (try read(mut r, Form.Named)) ?? empty()
     var damage = key & 15
+    // What has no wear, no number and no mob in its tag, and stands in for nothing, only has these changed. A book has none of them.
+    if not durable(id) and id != 358 and (flat < 634 or flat > 684) and stand_in(393, flat) == none {
+        var tag = Writer.new()
+        if try copy_without(mut r, mut tag, ["display", "BlockEntityTag", "Enchantments", "StoredEnchantments"]) {
+            w.i16(i16.wrap(id))
+            w.i8(count)
+            w.i16(i16.wrap(damage))
+            w.append(tag)
+            return (id, damage)
+        }
+    }
+    var data = (try read(mut r, Form.Named)) ?? empty()
     if durable(id) or id == 358 {
         let field = if id == 358 { "map" } else { "Damage" }
         damage = i32.wrap((data.remove(String(field)) ?? Tag.End).as_int() ?? 0i64)

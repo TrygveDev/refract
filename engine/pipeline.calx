@@ -66,7 +66,7 @@ import alike.{Alike, HEAD, marked}
 import brushing.{Brush, Brushing, brushing}
 import checksums.{Checksums, Sent as Summed, checksums}
 import diag.{Diagnostics, Loss}
-import dig_speed.{DigSpeeds, Digger, Sent, Watched, dig_speeds}
+import dig_speed.{DigSpeeds, Digger, Dressed, Sent, Watched, dig_speeds}
 import drawn.{Drawn}
 import early.{Arrivals, Early, MAX_PACKETS, early}
 import explosions.{Explosions, explosions}
@@ -1277,6 +1277,9 @@ impl Translator {
         self.newer = if on { newer_for(self.routes.value.nodes[0].value.protocol) } else { none }
     }
 
+    /// Whether the client shows the windows it lacks as pictures of its pack.
+    pub fn picture(mut self, on: bool) { self.session.picture(on) }
+
     /// The connection's settings.
     pub fn settings(self) -> Shared<Settings> {
         return self.session.settings.copy()
@@ -2130,7 +2133,7 @@ impl Translator {
         self.whole = some(known)
         if found == Known.New {
             trips -= p.trip(one.stack.parts).min(trips)
-            let back = (try self.trip(entry, p, try noted(one.stack.parts, one.key))) else return false
+            let back = (try self.trip(entry, p, try noted(one.stack.parts.whole(), one.key))) else return false
             var learner = self.whole.take() else return false
             found = learner.learn(one.key, one.stack.parts.whole(), back)
             self.whole = some(learner)
@@ -2195,7 +2198,7 @@ impl Translator {
     fn catch_up(mut self, p: Packets, body: List<u8>) ! Error {
         let (key, stack) = (try self.waiting(body)) else return
         let entry = self.entry(Bound.Clientbound)
-        let back = (try self.trip(entry, p, try noted(stack, key))) else return
+        let back = (try self.trip(entry, p, try noted(stack.whole(), key))) else return
         var learner = self.whole.take() else return
         learner.arrived(key, back)
         self.whole = some(learner)
@@ -3006,7 +3009,8 @@ impl Translator {
                         h.open()
                     }
                 },
-                Effect.Dressed(on) => self.digger.dressed = on,
+                Effect.Dressed(on, coats) => self.digger.dressed = Dressed { on: on, coats: coats },
+                Effect.Pictured(on) => self.picture(on),
                 Effect.Sounding(on) => self.sounding(on),
                 Effect.Close(reason) => {
                     if out.close == none {
@@ -3022,6 +3026,11 @@ impl Translator {
                 Effect.Remember(what) => out.remember = some(what.copy()),
                 Effect.AskAround(place) => out.around.push(place),
                 Effect.AskPack(url) => out.packs.push(url.copy()),
+                Effect.Joined(made) => {
+                    var settings = self.session.settings.value.copy()
+                    settings.joined.push(made.copy())
+                    self.configure(settings)
+                },
                 Effect.AwaitPack => {
                     out.awaits = true
                     if let h = mut self.held { h.wait(ANSWER_TICKS) }

@@ -40,11 +40,11 @@ How much of 26.4.1 they see or hear as itself, once they said yes to the pack:
 | 1.21.9 to 1.21.11 | ✅ | 🟩 99 % | 🟩 100 % | 🟩 96 % | 🟩 99 % | 🟩 98 % | The same, and the player doesn't see their own spear being charged, only that of others (1.21.2 to 1.21.10) |
 | 1.21.2 to 1.21.8 | ✅ | 🟩 98 % | 🟩 100 % | 🟩 96 % | 🟩 98 % | 🟩 97 % | The same |
 | 1.19.4 to 1.21.1 | ✅ | 🟩 97 % | 🟩 100 % | 🟩 93 % | 🟩 98 % | 🟩 97 % | The same, and the game doesn't show a spear being charged (1.9 to 1.21.1) |
-| 1.19 to 1.19.3 | ✅ | 🟩 95 % | 🟩 100 % | 🟨 87 % | 🟩 98 % | 🟩 96 % | The same, and the smithing table opens as a hopper; on a server in online mode nobody sees their chat until the owner sets `enforce-secure-profile=false` (up to 1.19.2) |
+| 1.19 to 1.19.3 | ✅ | 🟩 95 % | 🟩 100 % | 🟨 87 % | 🟩 98 % | 🟩 96 % | The same, and without the pack the smithing table opens as a hopper; on a server in online mode nobody sees their chat until the owner sets `enforce-secure-profile=false` (up to 1.19.2) |
 | 1.17 to 1.18.2 | ✅ | 🟩 95 % | 🟩 100 % | 🟨 79 % | 🟩 97 % | 🟩 95 % | The same |
-| 1.14 to 1.16.5 | ✅ | 🟩 91 % | 🟩 100 % | 🟧 73 % | 🟩 96 % | 🟩 90 % | The same, and players see 256 of the world's 384 blocks of height |
-| 1.13 to 1.13.2 | ✅ | 🟩 91 % | 🟩 99 % | 🟧 69 % | 🟩 96 % | 🟨 87 % | The same, and lecterns, looms, stonecutters, grindstones and cartography tables open as other windows |
-| 1.9 to 1.12.2 | ✅ | 🟨 83 % | 🟩 98 % | 🟧 57 % | 🟩 95 % | 🟨 83 % | The same |
+| 1.14 to 1.16.5 | ✅ | 🟩 92 % | 🟩 100 % | 🟧 73 % | 🟩 96 % | 🟩 90 % | The same, and players see 256 of the world's 384 blocks of height |
+| 1.13 to 1.13.2 | ✅ | 🟩 95 % | 🟩 99 % | 🟧 69 % | 🟩 96 % | 🟨 87 % | The same, and a lectern opens as its book, and without the pack looms, stonecutters, grindstones and cartography tables open as other windows |
+| 1.9 to 1.12.2 | ✅ | 🟩 93 % | 🟩 98 % | 🟧 57 % | 🟩 95 % | 🟨 83 % | The same |
 | 1.8 to 1.8.9 | ✅ | 🟥 31 % | 🟥 32 % | 🟥 43 % | 🟩 95 % | 🟨 81 % | The same, and the pack is off until the player turns it on; there is no off hand and no attack cooldown to see; a mount shows one rider, and elytra can't be steered |
 
 🟩 90 % or more · 🟨 75 % or more · 🟧 50 % or more · 🟥 less, rounded down. A row has the number of its lowest version. **Use** is how many of all blocks, items and windows work just like on 26.4.1.
@@ -142,6 +142,11 @@ and chickens of cold and warm places, which 1.21.4 and older don't have. [ENTITI
 - On 1.9 to 1.19.3 it is half as many, so 16 golems, because armor stands show them there, which those games draw more slowly. The same stands show newer blocks, so there are fewer over blocks while such mobs are near. Mobs
   shown so have no shadow, their eyes don't shine at night, and a happy ghast is too large for it and stays the old mob.
 
+### Newer windows
+
+With the pack, the window of a crafter, a smithing table, a stonecutter, a loom, a grindstone, a cartography table or a nautilus looks like itself on every version from 1.9 on that has none of its own.
+Without it, it opens as [the nearest one that version has](../docs/WINDOWS.md), and works the same.
+
 ### Newer sounds
 
 On 1.8 to 26.3 the pack has newer sounds too, with Minecraft's own recordings: deepslate, copper and tuff no longer sound like stone, and a warden or a sniffer sounds like
@@ -201,8 +206,8 @@ Keep it as it is, with `resource-pack` in `calcite.properties`. It always wins.
     it. Your server gives them a copy that says its format in the old way too, with the same limits as below. The first of these players still gets yours as it is, and sees the old
     items and blocks.
 - **1.20.2 and older** hold one server pack, so your server makes one file out of yours and Refract's and offers that. Your players are asked once, about your pack, and
-  your files are in it as they are. A newer item or block keeps its stand-in where your pack changes a file it needs. The first player of each version still gets yours alone,
-  because that is when the file is made: it takes a few seconds, stays in `plugins/refract/files/textures/joined`, and is there from the start after a restart.
+  your files are in it as they are. A newer item or block keeps its stand-in where your pack changes a file it needs. The first player of each version gets yours first,
+  because that is when the file is made. It takes a few seconds, and then their game loads it while they play. The file stays in `plugins/refract/files/textures/joined`, and is there from the start after a restart.
   - [Newer sounds](#newer-sounds) go into a second file behind that, half a minute later. A player who got the first one downloads the second at the next join, with your pack in it once more.
     A game that can't download it is offered the first one again, and after that your pack alone.
   - Only for a pack of up to 25 MB. Your server hands the file out itself, on the port you play on, once to each player. `newer_textures_joined_mb` changes the limit, up to 50, and 0 turns this off.

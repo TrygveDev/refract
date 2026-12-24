@@ -137,7 +137,7 @@ pub fn slot_down(s: Store, r: mut Reader, w: mut Writer, naming: bool = true) ! 
 }
 
 /// Writes a 1.20.4 slot: present flag, then item, count and tag (a lone end tag for none).
-pub fn write_slot(w: mut Writer, stack: Stack?) {
+pub fn write_slot(w: mut Writer, stack: own Stack?) {
     let st = stack else {
         w.present(false)
         return
@@ -148,7 +148,7 @@ pub fn write_slot(w: mut Writer, stack: Stack?) {
     if st.tag.len() == 0 {
         w.u8(0)
     } else {
-        write(mut w, Form.Nameless, some(Tag.Compound(st.tag.copy())))
+        write(mut w, Form.Nameless, some(Tag.Compound(st.tag)))
     }
 }
 

@@ -1,12 +1,12 @@
-/// What a pack needs of a texture: a color put on a gray one, its dots made faint, and where it has holes.
+/// What a pack needs of a texture: a color put on a gray one, its dots made faint, several laid on one, and where one has holes.
 module textures.picture
 
 import std.bytes.{u32_be, put_u16_le, put_u32_be}
 import std.image.png.{Decoded, decode}
 import std.zlib.{adler32, crc32}
 
-// Nothing Refract touches is larger, and an unpacked picture has to fit a deflate block.
-const MOST_PIXELS: u64 = 4096
+// Nothing Refract touches is larger. A picture it makes is unpacked and has to fit a deflate block (`encode`).
+const MOST_PIXELS: u64 = 4400
 // That of a mob is only looked at.
 const MOST_OF_A_MOB: u64 = 65536
 // What a game doesn't draw at all: a tenth of what can be seen.
@@ -47,7 +47,8 @@ fn reach(a: f64, b: f64, count: usize) -> (usize, usize) {
     return (usize.wrap(i32.saturate((low + 0.01).floor())).min(count), usize.wrap(i32.saturate((high - 0.01).floor() + 1.0)).min(count))
 }
 
-/// `png` with each color multiplied by `rgb`, as a client tints a block, and with its transparency.
+/// `png` with each color multiplied by `rgb`, as a client tints a block, and with its transparency. One that is wider than it is high gets empty rows below, as games
+/// before 1.14 want the pictures of blocks square.
 pub fn tinted(png: List<u8>, rgb: List<u8>) -> List<u8> ! String {
     if let made = repainted(png, rgb) { return made }
     return try redone(png, rgb, none)
@@ -67,7 +68,11 @@ fn redone(png: List<u8>, rgb: List<u8>, alpha: u8?) -> List<u8> ! String {
             rows.push(if let weak = alpha { if a < 128 { 0u8 } else { weak } } else { a })
         }
     }
-    return try written(p.width, p.height, 6, [], rows)
+    let square = p.height.max(p.width)
+    for _ in p.height..square {
+        for _ in 0usize..=p.width * 4 { rows.push(0) }
+    }
+    return try encode(p.width, square, rows)
 }
 
 /// `tinted`, with nothing to be seen on the right or below, so that it is a square: games up to 1.13.2 take no other picture for a model.
@@ -104,9 +109,9 @@ pub fn squared(png: List<u8>, rgb: List<u8>) -> List<u8> ! String {
 
 fn times(v: u8, by: u8) -> u8 { return u8.wrap((u32(v) * u32(by) + 127) / 255) }
 
-// The same for a picture that has a list of its colors: only that is another. So a mob's picture, which can have 192 by 192, is no work.
+// The same for a picture that has a list of its colors and isn't too wide: only that list is another. So a mob's picture, which can have 192 by 192, is no work.
 fn repainted(png: List<u8>, rgb: List<u8>) -> List<u8>? {
-    if png.len() < 33usize or png[25] != 3 { return none }
+    if png.len() < 33usize or png[25] != 3 or u32_be(png, 16usize) > u32_be(png, 20usize) { return none }
     var out = png[..8].copy()
     var at = 8usize
     while at + 12 <= png.len() {
@@ -125,6 +130,44 @@ fn repainted(png: List<u8>, rgb: List<u8>) -> List<u8>? {
     return some(out)
 }
 
+/// A piece of a picture: where it is from the left and from the top, how large it is, and where it goes on another.
+pub struct Piece {
+    pub x: usize
+    pub y: usize
+    pub width: usize
+    pub height: usize
+    pub left: usize
+    pub top: usize
+}
+
+/// A picture `side` wide and high with pieces of others on it, PNGs all. Between them one sees through it.
+pub fn sheet(side: usize, parts: List<(List<u8>, List<Piece>)>) -> List<u8> ! String {
+    let line = side * 4 + 1
+    var blank = List<u8>()
+    for _ in 0usize..line { blank.push(0) }
+    var rows = List<u8>()
+    for _ in 0usize..side { rows.extend(blank) }
+    for (png, pieces) in parts {
+        let p = try decode(png, MOST_PIXELS)
+        for piece in pieces {
+            if piece.x + piece.width > p.width or piece.y + piece.height > p.height or piece.left + piece.width > side or piece.top + piece.height > side {
+                fail "a piece of a picture of {p.width} by {p.height} is over an edge"
+            }
+            for y in 0usize..piece.height {
+                for x in 0usize..piece.width {
+                    let (r, g, b, a) = pixel(p, piece.x + x, piece.y + y)
+                    let at = (piece.top + y) * line + 1 + (piece.left + x) * 4
+                    rows[at] = r
+                    rows[at + 1] = g
+                    rows[at + 2] = b
+                    rows[at + 3] = a
+                }
+            }
+        }
+    }
+    return try encode(side, side, rows)
+}
+
 fn pixel(p: Decoded, x: usize, y: usize) -> (u8, u8, u8, u8) {
     let at = (y * p.width + x) * p.channels
     let v = p.pixels[at]
@@ -133,6 +176,8 @@ fn pixel(p: Decoded, x: usize, y: usize) -> (u8, u8, u8, u8) {
     }
     return (v, p.pixels[at + 1], p.pixels[at + 2], if p.channels == 4 { p.pixels[at + 3] } else { 255 })
 }
+
+fn encode(width: usize, height: usize, rows: List<u8>) -> List<u8> ! String { return try written(width, height, 6, [], rows) }
 
 // A PNG with eight bits for each number, whose data isn't packed: packing isn't the same in every build of zlib. `kind` is 6 for RGBA, and 3 for one with a list of colors.
 fn written(width: usize, height: usize, kind: u8, before: List<(str, List<u8>)>, rows: List<u8>) -> List<u8> ! String {
@@ -227,7 +272,27 @@ fn a_picture_is_filled_up_to_a_square() ! String {
 }
 
 @test
+fn pictures_are_laid_on_one() ! String {
+    let one = drawing(|x, y| x == 0 and y == 15)
+    let whole = Piece { x: 0, y: 0, width: 16, height: 16, left: 0, top: 0 }
+    // The whole of it, and its last row twice farther down.
+    let again = Piece { x: 0, y: 15, width: 16, height: 1, left: 20, top: 48 }
+    let p = try decode(try sheet(64, [(one.copy(), [whole, again]), (one.copy(), [Piece { x: 0, y: 15, width: 1, height: 1, left: 63, top: 63 }])]))
+    assert(p.width == 64 and p.height == 64 and p.channels == 4)
+    for (x, y) in [(0usize, 15usize), (20usize, 48usize), (63usize, 63usize)] { assert(pixel(p, x, y) == (200, 100, 50, 255)) }
+    for (x, y) in [(0usize, 0usize), (21usize, 48usize), (20usize, 63usize), (63usize, 0usize)] { assert(pixel(p, x, y).3 == 0) }
+    if let ok(_) = sheet(32, [(one, [Piece { x: 0, y: 0, width: 16, height: 16, left: 17, top: 0 }])]) { panic("it reaches over the edge") }
+}
+
+@test
 fn what_shows_is_faint_and_the_rest_nothing() ! String {
     let p = try decode(try faint(drawing(|x, _| x == 3), 28))
     assert(pixel(p, 3, 5) == (200, 100, 50, 28) and pixel(p, 4, 5).3 == 0)
+}
+
+@test
+fn a_wide_picture_gets_empty_rows_below() ! String {
+    let row: List<u8> = [0, 200, 100, 50, 255, 1, 2, 3, 255]
+    let p = try decode(try tinted(try encode(2, 1, row), [255, 255, 255]))
+    assert(p.width == 2 and p.height == 2 and pixel(p, 1, 0) == (1, 2, 3, 255) and pixel(p, 1, 1).3 == 0)
 }

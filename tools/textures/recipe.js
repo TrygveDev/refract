@@ -146,7 +146,7 @@ function madeTable (p) {
   const all = p.made.map(f => {
     const place = (to, { original, packed, size, method }) => to.varint(original).varint(packed).varint(size).raw([method])
     const body = place(new Bytes().raw([f.kind]), p.raw.get(filesOf(f)[0]))
-    if (f.kind === 2 || f.kind === 9) body.raw([f.color >> 16, (f.color >> 8) & 255, f.color & 255])
+    if (f.kind === 2 || f.kind === 10) body.raw([f.color >> 16, (f.color >> 8) & 255, f.color & 255])
     if (f.kind === 3) body.raw([f.alpha])
     if (f.kind === 4) {
       body.varint(f.edits.length)
@@ -162,6 +162,13 @@ function madeTable (p) {
     if (f.kind === 6) {
       body.varint(f.how).varint(f.turn).varint(f.grow).varint(f.without).varint(f.more?.length ?? 0)
       for (const [i, file] of (f.more ?? []).entries()) place(body, p.raw.get(file)).varint(f.turns[i][0]).varint(f.turns[i][1])
+    }
+    if (f.kind === 9) {
+      const cut = list => { body.varint(list.length); for (const n of list.flat()) body.varint(n) }
+      body.varint(f.side)
+      cut(f.pieces[0])
+      body.varint(f.more.length)
+      for (const [i, file] of f.more.entries()) { place(body, p.raw.get(file)); cut(f.pieces[i + 1]) }
     }
     if (f.kind === 7 || f.kind === 8) {
       const { method, given, size, scale, lower, bones, without, picture, walk, worn } = f.how

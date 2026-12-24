@@ -5,6 +5,7 @@
 // themselves, and each needs another that looks and acts the same. facts/OldLooks.java asked the client for the lines.
 import fs from 'node:fs'
 import path from 'node:path'
+import { FREE } from './carriers.js'
 import { items, stateOf, states, statesOf } from './data.js'
 import { bare, resolve, text } from './files.js'
 import { drawer, partsOf } from './states.js'
@@ -53,7 +54,9 @@ const TOLD = [
   [/^(?!straw_)\w+_bed$/, 335],
   [/^potted_(azure_bluet|(red|orange|white|pink)_tulip|oxeye_daisy)$/, 47],
   // Up to 1.13.2 that is what a stone slab looks like.
-  [/^smooth_stone_slab$/, 47]
+  [/^smooth_stone_slab$/, 47],
+  // A cauldron with water in it, which has a name of its own since 1.17.
+  [/^water_cauldron$/, 47]
 ]
 
 /** Whether `protocol` draws block `name`, which it doesn't have, as itself although it has no state of its own for it. */
@@ -86,9 +89,9 @@ const whole = ({ model, ...turned }) => ({ model: model.replace(/^(\w+:)?/, '$1b
  * What draws `state` of `oldStates` where it is the stand-in of state `id` of the newest game. A block that looks at the ones beside it before it
  * is drawn, such as a fence, finds there what the server's does, so what the properties of `id` say of its shape goes for both.
  */
-export function partsBeside (jar, { line, placed }, id) {
+export function partsBeside (jar, { line, placed, props: own }, id) {
   if (!line || !placed) return line ? partsOfLine(jar, line) : null
-  const [, props] = stateOf(posted(id))
+  const props = { ...own, ...stateOf(posted(id))[1] }
   const [file, variant] = line.split('#')
   const is = Object.fromEntries(variant.split(',').map(p => p.split('=')))
   // A wall's side is low or tall by now.
@@ -103,7 +106,7 @@ function posted (id) {
   if (!posts.has(id)) {
     const [name, props] = stateOf(id)
     const sides = ['north', 'east', 'south', 'west'].map(side => props[side])
-    const bare = props.up === 'false' && (sides.includes('tall') || !sides.includes('none'))
+    const bare = /_wall$/.test(name) && props.up === 'false' && (sides.includes('tall') || !sides.includes('none'))
     posts.set(id, bare ? statesOf(name, { ...props, up: 'true' })[0][0] : id)
   }
   return posts.get(id)
@@ -207,8 +210,9 @@ export function oldCarriers (jar, all, down) {
 // A silverfish makes a stone quick to dig. Few of those are met, and one that is sent as plain stone is dug as the
 // server says: the game shows it dug a little early or late. The slab only a command gives sounds like stone.
 function same (a, b) {
-  return felt(a) === felt(b) && (a.facts.sound === b.facts.sound || a.block === PETRIFIED) && a.facts.layer === b.facts.layer && !a.facts.tinted === !b.facts.tinted &&
-    (alike(a.is.hard, b.is.hard) || a.facts.class === 'InfestedBlock')
+  const grows = a.facts.class === b.facts.class && FREE[a.facts.class]?.grows
+  return (grows ? felt({ is: { ...a.is, outline: null } }) === felt({ is: { ...b.is, outline: null } }) : felt(a) === felt(b)) && (a.facts.sound === b.facts.sound || a.block === PETRIFIED) && a.facts.layer === b.facts.layer && !a.facts.tinted === !b.facts.tinted &&
+    (alike(a.is.hard, b.is.hard) || a.facts.class === 'InfestedBlock' || a.props.type === 'double')
 }
 
 // The names of report.js.

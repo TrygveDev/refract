@@ -1,0 +1,37 @@
+{
+  "commands": [
+    "clear @a",
+    "kill @e[type=!player]",
+    "fill -2 -60 -2 4 -58 4 air",
+    "summon nautilus 2.5 -60 0.5 {NoAI:1b,Silent:1b,Invulnerable:1b,Owner:[I;1,2,3,4],PersistenceRequired:1b}"
+  ],
+  "steps": [
+    {"stand": [0.5,0,0.5], "look": [2.5,0.5,0.5]},
+    {"command": "item replace entity @a hotbar.0 with stick"},
+    {"command": "item replace entity @a hotbar.1 with saddle"},
+    {"command": "item replace entity @a hotbar.2 with iron_nautilus_armor"},
+    {"wait": 1000},
+    {"right": 80, "held": "shift"},
+    {"wait": 1500},
+    {"shot": "empty"},
+    {"click": "chest", "slot": {"hotbar": 1}},
+    {"click": "chest", "slot": {"chest": 0}},
+    {"click": "chest", "slot": {"hotbar": 2}},
+    {"click": "chest", "slot": {"chest": 9}},
+    {"wait": 700},
+    {"shot": "saddle and armor"},
+    {"expect": "items entity @e[type=nautilus,limit=1] saddle minecraft:saddle"},
+    {"expect": "items entity @e[type=nautilus,limit=1] armor.body minecraft:iron_nautilus_armor"},
+    {"click": "chest", "slot": {"chest": 1}},
+    {"wait": 400},
+    {"click": "chest", "slot": {"chest": 13}},
+    {"wait": 700},
+    {"shot": "as before after clicks on the picture"},
+    {"click": "chest", "slot": {"chest": 9}, "held": "shift"},
+    {"wait": 700},
+    {"shot": "without armor"},
+    {"expect": "items entity @p container.* minecraft:iron_nautilus_armor"},
+    {"key": "Escape"},
+    {"wait": 500}
+  ]
+}

@@ -3,13 +3,14 @@
 /// a word that lasts from one call to the next. `theirs` says when.
 module joined
 
+import back.{say}
 import calcite.{AbiError, AsyncOp, CAP_NET_HTTP, Connection, GlobalCtx, LOG_LEVEL_INFO, LOG_LEVEL_WARN, NetCtx, RegionCtx, Task}
 import calcite.kit.{FileOp, IoResult, PackSource, Request, TaskOn, cancel_task, file, http, input, packs, publish_pack, recall as recall_number, remember as remember_number, result, schedule, u64_le}
 import kept.{keep_as, kept_as}
 import refract.settings.{Settings}
-import refract.steps.s777_778.packs.{SEVERAL_PACKS, setting_for}
+import refract.steps.s777_778.packs.{SEVERAL_PACKS, joined_message, setting_for}
 import refract.textures.gathering.{name_for}
-import refract.textures.joined.{Joined, ONE_FORMAT, Own}
+import refract.textures.joined.{Joined, ONE_FORMAT, Own, mark_of}
 import refract.textures.joining
 import refract.textures.joining.{Answer, Ask, Host, KNOWN, STEP, is_outside, known_before}
 import refract.textures.looks.{pack_for}
@@ -21,7 +22,7 @@ pub const WATCH: u32 = 0x58000000
 const LOOK_EVERY: u32 = 20
 
 // Where all of it is remembered, and the task that looks.
-const JOBS: str = "joined"
+const JOBS: str = "joined jobs"
 const LOOKS: str = "joined_task"
 const LAST_TIME: str = "joined_last_time"
 
@@ -98,6 +99,12 @@ impl Host for Server {
     fn joined(mut self, url: String, protocol: i32, theirs: Own) {
         self.made.push(Made { url: url.copy(), protocol: protocol, theirs: theirs.copy() })
     }
+
+    fn tell(mut self, connection: u64, url: String, name: String, sum: String) {
+        // Whoever has left since hears nothing.
+        let ok(at) = self.g.resource_pack_url(Connection { raw: connection }, name) else return
+        say(self.g, connection, joined_message(Joined { mark: mark_of(url), url: at, sha1: sum.copy() }))
+    }
 }
 
 /// Has the server do one thing for `refract.textures.joining`, or for `sounds`. `shown` is what a pack's file is called where a player sees it.
@@ -141,6 +148,12 @@ fn most(g: GlobalCtx) -> usize {
 pub fn want(g: GlobalCtx, url: String, protocol: i32, theirs: Own) {
     var s = Server { g: g }
     joining.want(mut s, url, protocol, theirs, last_time(g), most(g))
+}
+
+/// The players with these connections wait for the pack made for clients of `protocol` out of the one at `url`.
+pub fn tell_later(g: GlobalCtx, url: String, protocol: i32, connections: List<u64>) {
+    var s = Server { g: g }
+    joining.tell_later(mut s, url, protocol, connections)
 }
 
 /// Takes the result of one of the operations and goes on from there. False if `target` isn't one of these callbacks. `made` gets the pack that is

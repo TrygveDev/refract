@@ -43,10 +43,11 @@ impl Hidden {
         for (i, run) in left.states.enumerate() {
             if not self.runs.contains(i32.wrap(i)) { states.push(run) }
         }
-        left.states = states
         left.coats = left.coats.without(self.items)
         // A mob's models are looks of an item too: each by its number, and those on an item that wears out all by one.
         left.mobs.retain(|m| not m.layers.any(|l| gone.contains((if l.item == 0 { l.number } else { MOB_BASE + l.item }) - MODEL_BASE)))
+        if states.len() < left.states.len() { left.coats = left.coats.over(states) }
+        left.states = states
         left.trims = left.trims and not self.trims
         return left
     }

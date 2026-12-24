@@ -2,7 +2,7 @@
 // the pack or in the client, in a form that client knows. It only reads the zip, so it also finds what
 // the rest of the tool got wrong.
 import { states } from './data.js'
-import { inner, SINCE } from './files.js'
+import { inner, resolve, SINCE } from './files.js'
 import { partsOfLine } from './old.js'
 import { drawer, dots, drawings, partsOf } from './states.js'
 import { PAINTED } from './tint.js'
@@ -66,7 +66,8 @@ export function faults (pack, client, protocol) {
         if (!name.startsWith('#')) need(path, name, 'textures', '.png')
       }
       if (protocol < SINCE.inner) for (const key of inner(json.textures ?? {})) out.push(`${path}: ${key} names a picture through another`)
-      if (json.elements && json.gui_light === 'front' && protocol < SINCE.front) out.push(`${path} is lit from the front`)
+      // The side that faces the player is lit as it should be.
+      if (json.elements?.some(e => Object.keys(e.faces).some(side => side !== 'south')) && json.gui_light === 'front' && protocol < SINCE.front) out.push(`${path} is lit from the front`)
       for (const e of json.elements ?? []) {
         if (e.shade_direction_override && protocol < SINCE.shade) out.push(`${path}: its light is written the new way`)
         if ([...e.from, ...e.to].some(v => v < -16 || v > 32)) out.push(`${path}: an element is too large`)
@@ -122,7 +123,7 @@ export function strangers (pack, client, newest, shown, list) {
   const both = drawer(files, true)
   const [older, newer] = [drawings(client, true), drawings(newest, true)]
   const looks = new Map()
-  for (const { block, looks: all } of shown) for (const { look, carrier, how } of all) looks.set(carrier.id, { look: [block.name, look.as ?? look.props], colored: block.facts?.tinted, colors: carrier.facts.tinted, cut: how === 'pieces' && look.parts })
+  for (const { block, looks: all } of shown) for (const { look, carrier, how } of all) looks.set(carrier.id, { look: [block.name, look.as ?? look.props], colored: block.facts?.tinted, colors: carrier.facts.tinted, cut: how === 'pieces' && look.parts, floor: look.floor })
   // What the game colors: faces with a number there. In the text of `drawings` it comes after the turn.
   const gray = drawn => drawn && drawn.replace(/,(\d+),\d+,(\\"[a-z0-9_/]+\\"\])/g, ',$1,null,$2')
   let found = 0
@@ -141,11 +142,15 @@ export function strangers (pack, client, newest, shown, list) {
       const said = file.variants ? partsOf({ variants: file.variants }, props) : []
       const parts = said.length || !file.multipart ? said : partsOf({ multipart: file.multipart }, props)
       const drawn = parts.length ? both(parts) : file.multipart ? null : older(name, props)
-      const { look, colored, colors, cut } = looks.get(id) ?? {}
+      const { look, colored, colors, cut, floor } = looks.get(id) ?? {}
       if (look) found++
       // A model in pieces shows dot for dot what the whole one does.
       if (cut) {
         if (dots(files, newest, parts) !== dots(newest, newest, cut, colors && !colored)) out.push(`${path}: ${JSON.stringify(props)} doesn't show ${look[0]} ${JSON.stringify(look[1])} dot for dot`)
+        continue
+      }
+      if (floor) {
+        if (!floored(files, parts, floor)) out.push(`${path}: ${JSON.stringify(props)} isn't drawn as a floor of ${floor} and nothing else`)
         continue
       }
       // Nothing colors a block that has no color, whatever its model says.
@@ -177,7 +182,7 @@ export function oldStrangers (pack, client, newest, shown) {
       const parts = partsOfLine(files, line)
       const { look, how, colored } = said
       const cut = how === 'pieces' || look.parts.length > 1
-      const same = cut
+      const same = !look.parts.length ? pointed(files, parts) : cut
         ? together(dots(files, newest, parts, !colored)) === together(dots(newest, newest, look.parts, !colored))
         : plain(both(parts)) === newer(look.parts)
       if (!same) out.push(`${path}: ${variant} isn't drawn as ${said.name} ${JSON.stringify(look.props)}`)
@@ -185,6 +190,22 @@ export function oldStrangers (pack, client, newest, shown) {
   }
   if (found !== looks.size) out.push(`${looks.size - found} carriers have no line in a file`)
   return out
+}
+
+// Whether a state shows the picture `floor` flat on the ground and nothing else (nothing() in blocks.js).
+function floored (jar, parts, floor) {
+  return parts.length === 1 && parts.flat().every(({ model }) => {
+    const { elements = [], textures } = resolve(jar, model)
+    return elements.length === 1 && textures.floor === floor && JSON.stringify([elements[0].from, elements[0].to, elements[0].faces]) === '[[0,0,0],[16,0,16],{"up":{"texture":"#floor"}}]'
+  })
+}
+
+// Whether nothing of `parts` is seen: a box without size. One without any box these games show as a cube of pink and black.
+function pointed (jar, parts) {
+  return parts.flat().every(({ model }) => {
+    const { elements = [] } = resolve(jar, model)
+    return elements.length > 0 && elements.every(({ from, to }) => from.every((n, i) => n === to[i]))
+  })
 }
 
 // What `dots` says of several parts, as if they were one.

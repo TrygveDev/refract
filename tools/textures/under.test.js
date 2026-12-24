@@ -1,0 +1,141 @@
+// What lies under a coat, on made-up blocks: none of the games is here.
+import test from 'node:test'
+import assert from 'node:assert/strict'
+import { dressBlocks } from './blocks.js'
+import { Files } from './files.js'
+import { beneath, emptied, setAside } from './under.js'
+import { oldStrangers, strangers } from './verify.js'
+
+const SLAB = [[0, 0, 0, 16, 8, 16]]
+const POST = [[6, 0, 6, 10, 10, 10]]
+const carrier = (id, name, props = {}, is = {}) => ({ id, props, facts: { class: name }, is: { solid: false, ...is } })
+
+test('one state of each kind is kept to lie under coats, and the rest is lent as before', () => {
+  const spare = [
+    carrier(1, 'SaplingBlock'), carrier(2, 'SaplingBlock'), carrier(3, 'SlabBlock', { type: 'double' }, { solid: true }),
+    carrier(4, 'SlabBlock', { type: 'top' }), carrier(5, 'SlabBlock', { type: 'bottom' }), carrier(6, 'NoteBlock'), { ...carrier(7, 'FarmBlock'), only: true }
+  ]
+  const { spare: left, empty } = setAside(spare)
+  assert.deepEqual(empty.map(e => e.carrier.id), [1, 5, 4])
+  assert.deepEqual(left.map(c => c.id), [2, 3, 6, 7])
+  assert.deepEqual(setAside([]), { spare: [], empty: [] })
+  // A campfire needs a dry one, and one under water a wet one.
+  const low = (id, wet) => ({ ...carrier(id, 'SlabBlock', { type: 'bottom' }), wet })
+  assert.deepEqual(setAside([low(1, true), low(2, true), low(3, false), low(4, false)]).empty.map(e => e.carrier.id), [3, 1])
+})
+
+test('a vine that hangs on nothing lies under what is climbed, up to 1.12.2', () => {
+  const vine = (id, props, line = `vine#${id}`) => ({ ...carrier(id, 'VineBlock', { north: 'false', east: 'false', south: 'false', west: 'false', up: 'false', ...props }), block: 'vine', line })
+  const all = [undefined, { ...carrier(1, 'Block'), line: 'stone' }, vine(2, { north: 'true' }), vine(3, {}), vine(4, { up: 'true' })]
+  const { spare, empty: [{ carrier: loose }, ...more] } = setAside([], all, id => id + 100)
+  assert.deepEqual([spare, loose.id, loose.as, more], [[], 3, 103, []])
+  assert.deepEqual(setAside([], [vine(3, {}, null)]).empty, [])
+})
+
+/** What a block of a newer game is and what it goes as, and what a client has besides: `own` with [name, what it is], and `empty` ones. */
+function lying (real, standIn, { own = [], empty = [], block = {}, wet = false, spots = [] } = {}) {
+  const is = ({ key = 0, collision = [], outline = POST, hard = 0, light = 0, ...rest }) => ({ key, collision, outline, hard, light, dims: 0, solid: false, moved: false, replaced: false, ...rest })
+  const files = new Map()
+  const all = [['old', standIn], ...own, ...empty.map((e, i) => [`empty_${i}`, e])].map(([name, { wet = false, kind = name, box = [[6, 0, 6], [10, 10, 10]], ...given }], id) => {
+    files.set(`blockstates/${name}.json`, { variants: { '': { model: `block/${name}` } } })
+    files.set(`models/block/${name}.json`, { textures: { all: 'block/any' }, elements: [{ from: box[0], to: box[1], faces: { up: { texture: '#all' } } }] })
+    return { id, block: name, props: {}, wet, is: is({ key: id, ...given }), facts: { class: kind, sound: 'any' } }
+  })
+  const client = { files, has: f => files.has(f), json: f => files.get(f) }
+  const kept = all.slice(1 + own.length).map(carrier => ({ carrier, bits: 'any', floor: carrier.is.floor }))
+  const chosen = { states: all.slice(0, 1 + own.length), empty: kept, spare: [], free: [] }
+  // The newest game has the block itself first, which comes down as the stand-in.
+  const down = [0, ...all.map((_, i) => i)]
+  const find = beneath({ client, chosen, protocol: 404, down })
+  const found = find({ facts: { class: 'New', sound: 'any' }, ...block }, { is: is(real), states: [0], wet, shape: { covers: { north: 0n, south: 0n, west: 0n, east: 0n, up: 0n, down: 0n } } }, { form: { id: -1, spots, boxes: [] } })
+  return found && (found.as === undefined ? found : all[down[found.as]].block)
+}
+
+test('a small block lies over one that the pack draws nothing for', () => {
+  assert.equal(lying({}, {}, { empty: [{}] }), 'empty_0')
+  assert.equal(lying({}, {}), null)
+  // The one that is most like the block.
+  assert.equal(lying({ collision: SLAB, outline: SLAB }, {}, { empty: [{}, { collision: SLAB, outline: SLAB }] }), 'empty_1')
+})
+
+test('what lies under a block is no worse to bump into, to dig and to see by than its stand-in', () => {
+  assert.equal(lying({ collision: SLAB }, { collision: SLAB }, { empty: [{}] }), null)
+  assert.equal(lying({}, {}, { empty: [{ collision: SLAB }] }), null)
+  assert.equal(lying({ hard: 3 }, { hard: 3 }, { empty: [{ hard: 0 }] }), null)
+  assert.equal(lying({ hard: 0.2 }, { hard: 3 }, { empty: [{ hard: 0 }] }), 'empty_0')
+  assert.equal(lying({ light: 14 }, { light: 14 }, { empty: [{}] }), null)
+  assert.equal(lying({ light: 14 }, {}, { empty: [{}] }), 'empty_0')
+})
+
+test('what the player clicks still takes the click', () => {
+  const button = { block: { facts: { class: 'ButtonBlock', sound: 'any' } } }
+  assert.equal(lying({ hard: 0.5 }, { hard: 0.5, kind: 'WoodButtonBlock' }, { ...button, empty: [{}] }), null)
+  assert.equal(lying({ hard: 0.5 }, { hard: 0.5, kind: 'WoodButtonBlock' }, { ...button, empty: [{}, { kind: 'LeverBlock' }] }), 'empty_1')
+  // Its stand-in doesn't either.
+  assert.equal(lying({ hard: 0.5 }, { hard: 0.5 }, { ...button, empty: [{}] }), 'empty_0')
+  // One that takes clicks for its own is the last choice under a block that doesn't.
+  assert.equal(lying({}, {}, { empty: [{ kind: 'LeverBlock' }, { dims: 5 }] }), 'empty_1')
+})
+
+test('nobody sees through the world beside a block whose carrier hides what is next to it', () => {
+  // A low slab hides the ground, and this block looks up in so many of the rows over it.
+  const slab = { outline: SLAB, collision: SLAB, hides: true }
+  const on = (rows, floor) => lying({ outline: SLAB, collision: SLAB }, { outline: SLAB, collision: SLAB }, { empty: [{ ...slab, floor }], spots: Array.from({ length: rows * 16 }, (_, i) => ({ at: [i % 16 + 0.5, 4, Math.floor(i / 16) + 0.5], side: 1, lean: 0 })) })
+  assert.equal(on(16), 'empty_0')
+  assert.equal(on(14), null)
+  assert.equal(on(14, 'dark'), 'empty_0')
+  assert.equal(on(8, 'dark'), null)
+  // The floor is of no use for what stands behind it.
+  assert.equal(lying({}, {}, { empty: [{ outline: [[0, 0, 0, 16, 16, 8]], hides: true, floor: 'dark' }] }), null)
+})
+
+test('water is itself what lies under what grows in it', () => {
+  const chosen = { states: [{ id: 0, block: 'water', is: {}, facts: {} }], empty: [], spare: [], free: [] }
+  const find = beneath({ client: {}, chosen, protocol: 404, down: [0] })
+  assert.deepEqual(find({ facts: {} }, { states: [0], wet: true, is: {} }, {}), {})
+  assert.equal(find({ facts: {} }, { states: [0], wet: false, is: {} }, {}), null)
+})
+
+test('what is drawn as nothing is so once, and only where a coat lies on it', () => {
+  const [one, other] = [carrier(1, 'SaplingBlock'), carrier(2, 'SaplingBlock')]
+  const unders = [new Map([[{}, { as: 5, carrier: one, bits: 'a' }], [{}, { as: 5, carrier: one, bits: 'a' }]]), new Map([[{}, { as: 9 }], [{}, {}]])]
+  const drawn = emptied(unders.map(u => ({ unders: u })))
+  assert.deepEqual(drawn.map(d => d.looks[0].carrier), [one])
+  assert.deepEqual(drawn[0].looks[0].look.parts, [])
+  assert.ok(!drawn.some(d => d.looks[0].carrier === other))
+})
+
+test('a slab with a floor shows that and nothing else', () => {
+  const state = { ...carrier(0, 'SlabBlock', { type: 'bottom' }), block: 'oak_slab' }
+  const older = { variants: { 'type=bottom': { model: 'block/oak_slab' }, 'type=top': { model: 'block/oak_slab' } } }
+  const game = { files: new Map(), has: () => true, json: file => file.startsWith('blockstates/') ? older : { textures: {}, elements: [] } }
+  const files = new Files(game, game, 404)
+  const shown = emptied([{ unders: new Map([[{}, { as: 5, carrier: state, bits: 'block/oak_log', floor: 'block/coal_block' }]]) }])
+  dressBlocks(files, shown)
+  const own = new Map([...files.files].filter(([path]) => path.endsWith('.json')).map(([path, { json }]) => [path, json]))
+  const model = own.get('assets/refract/models/block/nothing_oak_log.json')
+  assert.deepEqual(model, { textures: { particle: 'block/oak_log', floor: 'block/coal_block' }, elements: [{ from: [0, 0, 0], to: [16, 0, 16], faces: { up: { texture: '#floor' } } }] })
+  const list = [{ name: 'oak_slab', minStateId: 0, maxStateId: 1, states: [{ name: 'type', type: 'enum', num_values: 2, values: ['bottom', 'top'] }] }]
+  const faults = () => strangers({ files: own, readPath: path => own.has(path) ? JSON.stringify(own.get(path)) : undefined }, game, game, shown, list)
+  assert.deepEqual(faults(), [])
+  model.elements[0].to[1] = 8
+  assert.match(faults().join(), /isn't drawn as a floor of block\/coal_block and nothing else/)
+})
+
+test('up to 1.12.2 what is drawn as nothing has a box without size, as those games draw a pink cube for a model without any', () => {
+  const model = 'assets/refract/models/block/nothing_moss_block.json'
+  const jar = { files: new Map(), has: () => true, json: () => ({ variants: { 'stage=1': {} } }) }
+  const drawnOn = protocol => {
+    const files = new Files(jar, jar, protocol)
+    const shown = emptied([{ unders: new Map([[{}, { as: 5, carrier: { ...carrier(1, 'SaplingBlock', { stage: '1' }), block: 'oak_sapling', ...protocol < 393 && { line: 'oak_sapling#stage=1' } }, bits: 'block/moss_block' }]]) }])
+    dressBlocks(files, shown)
+    const own = new Map([...files.files].filter(([path]) => path.endsWith('.json')).map(([path, { json }]) => [path, json]))
+    return { own, shown, faults: () => oldStrangers({ files: own, readPath: path => own.has(path) ? JSON.stringify(own.get(path)) : undefined }, jar, jar, shown) }
+  }
+  assert.deepEqual(drawnOn(404).own.get(model), { textures: { particle: 'block/moss_block' }, elements: [] })
+  const { own, faults } = drawnOn(340)
+  assert.deepEqual(own.get(model).elements.map(e => [e.from, e.to]), [[[8, 8, 8], [8, 8, 8]]])
+  assert.deepEqual(faults(), [])
+  own.get(model).elements = []
+  assert.match(faults().join(), /^assets\/minecraft\/blockstates\/oak_sapling\.json: stage=1 isn't drawn as air/)
+})

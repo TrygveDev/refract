@@ -49,16 +49,6 @@ const SER_ARM_774: i32 = 38
 /// The metadata index of an entity's name tag, an optional component.
 const NAME_TAG: u8 = 2
 
-/// `hopper` in the `menu` registry, and the slots of a mount in it: saddle, body armor, three panes
-/// (`AbstractMountInventoryMenu`, 1.21.11 jar).
-const HOPPER: i32 = 16
-const MOUNT_AS_HOPPER: [i32; 5] = [0, 1, -1, -1, -1]
-const MOUNT_SLOTS: i32 = 2
-
-/// `gray_stained_glass_pane` and the `item_name` component in 1.21.10 (registry report).
-const PANE: i32 = 553
-const ITEM_NAME: i32 = 6
-
 // An entity's anger end as 1.21.10's remaining anger time, at game time `now`.
 fn remaining(end: i64, now: i64) -> i32 {
     if end <= now {
@@ -374,19 +364,19 @@ pub struct OpenScreen {}
 
 impl Handler<Store> for OpenScreen {
     fn run(ctx: mut Ctx<Store>) ! Error {
-        ctx.store.mount.close()
+        ctx.store.mount.board.close()
         ctx.pass()
     }
 }
 
 /// `open_horse_window` (vanilla `mount_screen_open`): window, columns of its chest, entity. The client
-/// opens it for a horse or a camel it has. A nautilus is neither, so its saddle and armor open as a
-/// hopper, with the title the newer client gives them: the mount's name.
+/// opens it for a horse or a camel it has. A nautilus is neither, so it opens as another
+/// window (`steps.s773_774.mount`), with the title the newer client gives it: the mount's name.
 pub struct MountScreenOpen {}
 
 impl Handler<Store> for MountScreenOpen {
     fn run(ctx: mut Ctx<Store>) ! Error {
-        ctx.store.mount.close()
+        ctx.store.mount.board.close()
         let window = try ctx.r.varint()
         _ = try ctx.r.varint()
         let id = try ctx.r.i32()
@@ -395,10 +385,9 @@ impl Handler<Store> for MountScreenOpen {
             ctx.pass()
             return
         }
-        ctx.store.mount.open(window, MOUNT_AS_HOPPER.to_list(), MOUNT_SLOTS)
         var out = Writer.new()
         out.varint(window)
-        out.varint(HOPPER)
+        out.varint(ctx.store.mount.open(window, ctx.pictures))
         if let name = ctx.store.names.find(id) {
             out.raw(name)
         } else {
@@ -409,18 +398,6 @@ impl Handler<Store> for MountScreenOpen {
         }
         ctx.to_client("open_window", out)
     }
-}
-
-// A gray pane with a blank name, which fills the hopper's slots the mount doesn't have.
-fn pane() -> List<u8> {
-    var w = Writer.new()
-    w.varint(1)
-    w.varint(PANE)
-    w.varint(1)
-    w.varint(0)
-    w.varint(ITEM_NAME)
-    write(mut w, Form.Nameless, some(Tag.String(String(" "))))
-    return w.into_bytes()
 }
 
 /// `window_items` (vanilla `container_set_content`). Watched for spears, as every packet that puts something
@@ -434,7 +411,7 @@ impl Handler<Store> for ContainerContent {
         ctx.w.varint(try ctx.r.varint())
         let n = try ctx.r.count(MAX_LIST)
         ctx.store.spears.opened(window, i32.wrap(n))
-        if ctx.store.mount.is(window) {
+        if ctx.store.mount.board.is(window) {
             var stacks = List<List<u8>>()
             for i in 0usize..n {
                 note(mut ctx)
@@ -443,10 +420,10 @@ impl Handler<Store> for ContainerContent {
                 var stack = Writer.new()
                 try ctx.store.down.slot(mut ctx.r, mut stack)
                 stacks.push(stack.into_bytes())
+                ctx.store.mount.board.put(i32.wrap(i), stacks[i])
             }
-            let shown = ctx.store.mount.fill(stacks, pane())
-            ctx.w.count(shown.len())
-            for stack in shown { ctx.w.raw(stack) }
+            ctx.store.mount.lay(ctx.words.client)
+            ctx.store.mount.board.whole(mut ctx.w, stacks)
         } else {
             ctx.w.varint(i32.wrap(n))
             for i in 0usize..n {
@@ -470,11 +447,21 @@ impl Handler<Store> for ContainerSetSlot {
         ctx.w.varint(window)
         ctx.w.varint(try ctx.r.varint())
         let slot = try ctx.r.i16()
-        // A mount shown as a hopper has no slot without a place in it.
-        ctx.w.i16(if ctx.store.mount.is(window) { i16.wrap(ctx.store.mount.down(i32(slot)) ?? NOWHERE) } else { slot })
+        let mount = ctx.store.mount.board.is(window)
+        // Every slot of a mount has a place in what it is shown as.
+        let place = if mount { ctx.store.mount.board.shown.down(i32(slot)) ?? NOWHERE } else { i32(slot) }
+        ctx.w.i16(i16.wrap(place))
         let spear = try spear_next(mut ctx)
         ctx.store.spears.put(window, i32(slot), spear)
         note(mut ctx)
+        if mount and slot >= 0 and i32(slot) < ctx.store.mount.board.shown.size {
+            var stack = Writer.new()
+            try ctx.store.down.slot(mut ctx.r, mut stack)
+            ctx.store.mount.board.put(i32(slot), stack.into_bytes())
+            ctx.store.mount.lay(ctx.words.client)
+            ctx.w.raw(ctx.store.mount.board.at(place))
+            return
+        }
         try ctx.store.down.slot(mut ctx.r, mut ctx.w)
     }
 }
