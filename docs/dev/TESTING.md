@@ -1636,6 +1636,31 @@ over new land all the time, which is more than on most evenings. A tick has 50 m
 - **More than 20 ms in one call** costs a player the connection. It happened 13 times in 86 evenings with 268 million calls
   ([what is known](ROADMAP.md#remaining-work)).
 
+### Everybody joins in the same second
+
+As after a restart on Windows, or when an event begins. The players then stroll and open chests at home for a minute.
+
+```sh
+gh workflow run real-client.yml --ref <branch> -f versions=none -f control=false -f bots="evening.js --players 50 --at-once --minutes 1 --rest 5 --only chest,stroll"
+```
+
+*Measured* on 24 December 2026 on GitHub's machines with 4 processors, the players on the same machine (run 51560272258). The time is from a player's first packet until the land around them is there.
+
+| Who joins | The first is in | Half of them | The last | A tick afterwards | Refract in it |
+|---|---|---|---|---|---|
+| 20 of seven versions, 1.8.9 to 26.4.1 | 1.7 s | 2.4 s | 4.2 s | 8 ms | 2.4 ms |
+| 50 of them | 1.1 s | 8.3 s | 13.3 s | 30 ms | 12 ms |
+| 100 of them | 1.6 s | 11.5 s | 21.3 s | 101 ms | 40 ms |
+| 20 on 26.4.1 without Refract | 0.5 s | 0.9 s | 1.0 s | 3.7 ms | |
+| 50 on 26.4.1 without Refract | 1.5 s | 2.4 s | 3.2 s | 5.2 ms | |
+| 100 on 26.4.1 without Refract | 2.0 s | 3.7 s | 5.7 s | 6.5 ms | |
+
+Everybody got in, no call was over its time (the longest took 6.6 ms), and the server ended no connection. The players on older versions are another program, which needs the processors too, so what lies between the rows isn't all
+Refract's. With 100 this machine is too small for the server and its players together.
+
+With 100, 19 bots on 1.21.1 and 1.21.8 left by themselves and came back, 22 times in all: mineflayer gives up when a chunk near it takes over ten seconds. From 1.20.2 on a game says how many chunks it can take in a tick, by how
+long the last ones took it, and mineflayer does the same. That their own machine was too busy to take them faster is what this suggests, and not measured.
+
 ## The meaning of every field
 
 `semantics.js` sends every value of every field of every packet through one step at a time, both ways, and compares what each
