@@ -414,6 +414,19 @@ fn chat_loses_its_sender_and_its_hex_colours() {
     assert(down(mut t, "chat", w) == [cb("chat", e)])
 }
 
+@test
+fn a_chat_over_the_hotbar_keeps_its_colors_as_a_title() {
+    var t = translator()
+    var w = Writer.new()
+    w.string(s("\{\"text\":\"hi\",\"color\":\"#FFFF50\"\}"), 262144)
+    w.u8(2)
+    w.raw(from_hex("000102030405060708090a0b0c0d0e0f"))
+    var e = Writer.new()
+    e.varint(2)
+    e.string(s("\{\"text\":\"hi\",\"color\":\"yellow\"\}"), 262144)
+    assert(down(mut t, "chat", w) == [cb("title", e)])
+}
+
 fn stats(entries: List<(i32, i32, i32)>) -> Writer {
     var w = Writer.new()
     w.varint(i32.wrap(entries.len()))
