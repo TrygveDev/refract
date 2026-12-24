@@ -6,6 +6,7 @@ import test from 'node:test'
 import { glide, lookVector } from '../lib/evening/glide.js'
 import { fly, open, roam } from '../lib/evening/land.js'
 import { EveningPlayer, homeOf, numbers } from '../lib/evening/player.js'
+import { callerMoves } from '../lib/survival/driver-mineflayer.js'
 import { averages, joinsOf, orderOf } from '../lib/evening/pair.js'
 import { growing, readMspt, readProfile, readThreads, readTicks, summarize, told, wrong } from '../lib/evening/summary.js'
 import { recordIn } from '../lib/evening/weigh.js'
@@ -67,6 +68,47 @@ test('a flier falls before they open the elytra, for on the ground the server re
   sky.soar = function (p, onGround) { falls ||= !onGround && p.y < 200; soar.call(this, p, onGround) }
   await fly(sky, 0, 500, clock())
   assert.equal(opened, true)
+})
+
+test('a flier says nothing before the server knows that they are where it has put them', async () => {
+  const sky = clientOn((x, y, z) => y < 0, { x: 0.5, y: 200, z: 0.5 })
+  const said = []
+  let ticks = 0
+  Object.defineProperty(sky, 'unanswered', { get: () => ++ticks < 4 })
+  sky.write = name => said.push(name)
+  const { soar } = sky
+  sky.soar = function (p, onGround) { said.push('move'); soar.call(this, p, onGround) }
+  await fly(sky, 0, 500, clock())
+  assert.ok(ticks >= 4)
+  assert.deepEqual(said.slice(0, 3), ['move', 'entity_action', 'move'])
+})
+
+test('a flier who is to stay up waits for the land, however long it takes', async () => {
+  const sky = clientOn((x, y, z) => y < 0, { x: 0.5, y: 200, z: 0.5 })
+  const { block } = sky
+  let asked = 0
+  sky.block = function (p) { return p.z > 20 && ++asked < 100 ? null : block.call(this, p) }
+  let up = 300
+  await fly(sky, 0, 500, clock(), 25, () => --up > 0)
+  assert.ok(sky.at.z > 40, `${sky.at.z}`)
+})
+
+test('mineflayer says no place of its own while the caller moves the player, but answers a teleport', () => {
+  const said = []
+  const client = { write (name, params) { said.push([name, params.x]) } }
+  callerMoves(client)
+  client.write('position', { x: 1 })
+  client.callerMoves = true
+  client.moveAsCaller({ x: 2 })
+  client.write('position', { x: 2 })
+  client.write('look', {})
+  client.write('teleport_confirm', {})
+  client.write('position_look', { x: 3 })
+  client.write('position_look', { x: 3 })
+  client.write('arm_animation', {})
+  client.callerMoves = false
+  client.write('position', { x: 4 })
+  assert.deepEqual(said, [['position', 1], ['position_look', 2], ['teleport_confirm', undefined], ['position_look', 3], ['arm_animation', undefined], ['position', 4]])
 })
 
 test('a flier over land that is not there yet sends nothing, as the game does', async () => {
