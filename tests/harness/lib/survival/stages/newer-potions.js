@@ -66,7 +66,8 @@ export default {
   timeoutMs: 60000,
   async run (ctx) {
     const { client, protocol } = ctx
-    const language = protocol < 477 ? {} : { ...minecraftData(loadVersion(protocol).version.minecraftVersion)?.language }
+    // The bots' library has none for the newest.
+    const language = protocol < 477 ? {} : (minecraftData(loadVersion(protocol).gameVersion)?.language ?? minecraftData('26.1').language)
     const shown = {}
     for (const [i, { item, since, name, lines, color }] of POTIONS.entries()) {
       const slot = 9 + i
