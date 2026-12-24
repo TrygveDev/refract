@@ -133,9 +133,13 @@ struct Contents {}
 
 impl Handler<Store> for Contents {
     fn run(ctx: mut Ctx<Store>) ! Error {
+        let start = ctx.r.mark()
+        let window = try ctx.r.u8()
+        ctx.r.seek(start)
         for (source, shown) in try items(mut ctx.store, mut ctx.r, mut ctx.w) {
             ctx.substituted(Registry.Item, source, shown)
         }
+        if window == 0 { ctx.store.in_use.forget() }
     }
 }
 
@@ -164,8 +168,9 @@ impl Handler<Store> for Slot {
         }
         if omit >= 0 and i32(index) == omit { return }
         var body = Writer.new()
+        // The slot of the player's own window.
+        let slot = if window == -2 { stored_slot(i32(index)) } else if window == 0 { i32(index) } else { -1 }
         if window == -2 {
-            let slot = stored_slot(i32(index))
             if slot < 0 { return }
             body.i8(0)
             body.i16(i16.wrap(slot))
@@ -174,8 +179,22 @@ impl Handler<Store> for Slot {
             body.i16(if omit >= 0 and i32(index) > omit { index - 1 } else { index })
         }
         try send(mut ctx, mut body)
-        ctx.forward("set_slot", body)
+        if ctx.store.in_use.holds(slot) and uses(ctx.store) {
+            ctx.store.in_use.keep(body)
+        } else {
+            ctx.forward("set_slot", body)
+        }
     }
+}
+
+/// Whether the server says that the player uses something.
+pub fn uses(store: Store) -> bool {
+    return if let player = store.entities.get(store.player) { player.using_item } else { false }
+}
+
+/// The client holds nothing any more: it gets the slot that waited for that.
+pub fn let_go(ctx: mut Ctx<Store>) {
+    if let body = ctx.store.in_use.end() { ctx.to_client("set_slot", body) }
 }
 
 struct Progress {}

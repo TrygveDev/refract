@@ -1,0 +1,84 @@
+/// Has a client from 1.9 to 1.13.2 go on using what it holds when the server changes that stack.
+///
+/// Up to 1.13.2 the game goes on with a use only while the very stack it began with lies in that hand, and each slot the server sends
+/// is another stack to it (`EntityLivingBase.updateActiveHand`, the same in the jars of 1.8.9, 1.9.4, 1.12.2 and 1.13.2). It then stops
+/// without telling the server, and begins anew if the button is still down. From 1.14 on it only looks at the item.
+///
+/// Today's server changes a stack in use, and goes on: a crossbow is loaded while the button is down, a bundle gets emptier, a shield
+/// wears. The two then count from different moments, and the server isn't told when the button goes up.
+///
+/// From 1.9 on the server's word on the player's own hands makes the game begin a use or end it (`EntityPlayerSP.notifyDataManagerChange`).
+/// So behind such a slot the client hears that it uses nothing, and then what it heard before, and goes on with the new stack.
+/// 1.8 doesn't listen to that word. What it gets instead is in `steps/s047_107/in_use.calx`.
+module steps.s404_477.hands
+
+/// `LivingEntity.DATA_LIVING_ENTITY_FLAGS` in 1.14 and in 1.13.2: whether something is in use, and whether in the off hand.
+pub const FLAGS: u8 = 7
+pub const OLD_FLAGS: u8 = 6
+pub const IN_USE: u8 = 1
+const IN_OFF_HAND: u8 = 2
+
+/// The hotbar and the off hand in the player's own window, and by the numbers of the inventory, which window -2 has.
+const HOTBAR: i32 = 36
+const OFF_HAND: i32 = 45
+const INVENTORY: u8 = 254
+const STORED_OFF_HAND: i32 = 40
+
+/// The first protocol (1.9) whose game listens to the word on the player's own hands.
+const LISTENS_FROM: i32 = 107
+
+pub struct Hands {
+    /// The hotbar slot in the hand.
+    selected: i32 = 0
+    /// The last word on the player's own hands, or 0 once the client has ended the use by itself.
+    pub told: u8 = 0
+    listens: bool = false
+}
+
+impl Hands {
+    /// Who the chain is for.
+    pub fn serve(mut self, client: i32) { self.listens = client >= LISTENS_FROM }
+
+    /// Hotbar slot `slot` is in the hand now. The game ends the use of what lies in another.
+    pub fn select(mut self, slot: i32) {
+        if slot < 0 or slot > 8 or slot == self.selected { return }
+        self.selected = slot
+        self.told = 0
+    }
+
+    pub fn tell(mut self, flags: u8) { self.told = flags }
+
+    pub fn stop(mut self) { self.told = 0 }
+
+    /// Whether slot `slot` of window `window` has what the player uses.
+    pub fn uses(self, window: u8, slot: i32) -> bool {
+        if not self.listens or self.told & IN_USE == 0 { return false }
+        let off = self.told & IN_OFF_HAND != 0
+        if window == 0 { return slot == (if off { OFF_HAND } else { HOTBAR + self.selected }) }
+        return window == INVENTORY and slot == (if off { STORED_OFF_HAND } else { self.selected })
+    }
+
+    /// The same of any slot of the player's own window.
+    pub fn uses_any(self, window: u8) -> bool {
+        return self.listens and window == 0 and self.told & IN_USE != 0
+    }
+}
+
+@test
+fn the_slot_of_the_hand_in_use_is_found() {
+    var h = Hands {}
+    h.serve(340)
+    h.select(3)
+    assert(not h.uses(0, 39) and not h.uses_any(0))
+    h.tell(1)
+    assert(h.uses(0, 39) and h.uses(INVENTORY, 3) and h.uses_any(0))
+    assert(not h.uses(0, 36) and not h.uses(0, 45) and not h.uses(1, 39) and not h.uses(INVENTORY, 39) and not h.uses_any(1))
+    h.tell(3)
+    assert(h.uses(0, 45) and h.uses(INVENTORY, 40) and not h.uses(0, 39))
+    h.stop()
+    assert(not h.uses(0, 45))
+    // 1.8 doesn't listen.
+    h.serve(47)
+    h.tell(1)
+    assert(not h.uses(0, 39) and not h.uses_any(0))
+}
