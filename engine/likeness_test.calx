@@ -1,32 +1,41 @@
 /// Newer mobs as they really look: what a client gets for one, and that every step takes it (`likeness`).
 module likeness_test
 
-import alike.{HEAD}
+import alike.{Alike, HEAD, marked}
 import gen.packets.{packet_names}
 import likeness.{Drawn, Likeness, Likenesses, likenesses, sheets_message}
 import mappings.mobs.{MOBS}
-import pipeline.{Mode, Output, Translator}
+import pipeline.{Atlas, Mode, Output, Translator}
 import refract.{atlas}
 import state.{Bound, State}
-import std.java.math.{sin}
-import textures.looks.{How, Layer, MOB_BASE, Mob}
+import std.java.math.{acos, sin}
+import textures.looks.{How, INSIDE, Layer, MOB_BASE, Mob}
 import textures.walks.{Walk}
 import wire.{Reader, Writer}
 
 const SERVER: i32 = 779
 const GOLEM: i32 = 77
 /// Every client that lacks the copper golem and can show displays, and one that has it.
-const CLIENTS: [i32; 11] = [762, 763, 764, 765, 766, 767, 768, 769, 770, 771, 772]
+const CLIENTS: [i32; 12] = [762, 763, 764, 765, 766, 767, 768, 769, 770, 771, 772, 774]
 
 fn kind_of(name: str) -> i32 { return i32.wrap(MOBS.to_list().position(|m| m.0 == name)!) }
 
 fn id_of(name: str) -> i32 { return i32.wrap(packet_names(SERVER, State.Play, Bound.Clientbound).position(|n| n == name)!) }
 
 // A sheet with a body, a head on it and a leg, and without anything for the mob itself. `walk` is the walk of its own.
-fn a_sheet(walk: Walk) -> List<u8> {
+fn a_sheet(walk: Walk) -> List<u8> { return a_sheet_of([(0, 0, 0.0, 0.0, 0.0), (0, 0, 0.5, 0.0, 0.4), (1, 1, 0.4, 0.0, 0.2), (0, 2, 0.5, -0.5, 0.0)], walk) }
+
+// One with a head and two arms, the left one first.
+fn an_armed_sheet() -> List<u8> { return a_sheet_of([(0, 0, 0.0, 0.0, 0.0), (0, 1, 1.5, 0.0, 0.5), (0, 4, 1.4, -0.7, 0.0), (0, 5, 1.4, -0.7, 0.0)], Walk {}) }
+
+// A cube around its joint, half a block above the ground.
+fn a_cube() -> List<u8> { return a_sheet_of([(0, 0, 0.0, 0.0, 0.0), (0, 0, 0.5, -0.5, 0.5)], Walk {}) }
+
+// By its bones: which it hangs on, what it does, how high up it is joined, and from where to where it goes from there.
+fn a_sheet_of(bones: List<(u8, u8, f32, f32, f32)>, walk: Walk) -> List<u8> {
     var w = Writer.new()
-    w.u8(4)
-    for (on, role, up, low, high) in [(0u8, 0u8, 0.0f32, 0.0f32, 0.0f32), (0, 0, 0.5, 0.0, 0.4), (1, 1, 0.4, 0.0, 0.2), (0, 2, 0.5, -0.5, 0.0)] {
+    w.u8(u8.wrap(bones.len()))
+    for (on, role, up, low, high) in bones {
         w.u8(on)
         w.u8(role)
         for n in [0.0f32, up, 0.0, 0.0, 0.0, 0.0, 1.0, low, high] { w.f32(n) }
@@ -40,20 +49,36 @@ struct Client {
     l: Likenesses
     m: Likeness
     now: i64 = 1
+    // All it got, as the engine sends it.
+    all: List<Drawn> = []
 }
 
 fn joined(protocol: i32, most: usize) -> Client { return walking(protocol, most, Walk {}) }
 
 fn walking(protocol: i32, most: usize, walk: Walk) -> Client {
     let back = packet_names(SERVER, State.Play, Bound.Serverbound)
-    let l = likenesses(protocol, SERVER, packet_names(SERVER, State.Play, Bound.Clientbound), back) else panic("{protocol} has every mob")
+    let l = likenesses(protocol, SERVER, packet_names(SERVER, State.Play, Bound.Clientbound), back, packet_names(SERVER, State.Configuration, Bound.Clientbound)) else panic("{protocol} has every mob")
     var m = Likeness.new()
-    let looks: List<Mob> = [
+    var looks: List<Mob> = [
         Mob { kind: kind_of("copper_golem"), look: 0, shadow: 0.5, high: 0.98, layers: [Layer { shape: 0, shines: false, number: MOB_BASE }] },
         Mob { kind: kind_of("copper_golem"), look: 2, shadow: 0.5, high: 0.98, layers: [Layer { shape: 0, shines: false, number: MOB_BASE + 4 }, Layer { shape: 0, shines: true, number: MOB_BASE + 8 }] },
+        Mob { kind: kind_of("parched"), look: 0, shadow: 0.5, high: 1.99, layers: [Layer { shape: 1, shines: false, number: MOB_BASE + 12 }] },
+        Mob { kind: kind_of("frostbite"), look: 0, shadow: 0.5, high: 1.95, layers: [Layer { shape: 1, shines: false, number: MOB_BASE + 16 }] },
+        Mob { kind: kind_of("frostbite"), look: 0, baby: true, shadow: 0.25, high: 0.98, layers: [Layer { shape: 0, shines: false, number: MOB_BASE + 20 }] },
+        Mob { kind: kind_of("creaking"), look: 0, shadow: 0.6, high: 2.7, layers: [Layer { shape: 0, shines: false, number: MOB_BASE + 36 }] },
+        Mob { kind: kind_of("cow"), look: 1, shadow: 0.7, high: 1.4, layers: [Layer { shape: 0, shines: false, number: MOB_BASE + 24 }] },
+        Mob { kind: kind_of("cow"), look: 2, shadow: 0.7, high: 1.4, layers: [Layer { shape: 1, shines: false, number: MOB_BASE + 28 }] },
+        Mob { kind: kind_of("cow"), look: 2, baby: true, shadow: 0.35, high: 0.7, layers: [Layer { shape: 0, shines: false, number: MOB_BASE + 32 }] },
     ]
+    // One of twelve displays, and a cube with another in it or with what it has inside.
+    var twelve = List<Layer>()
+    for n in [40, 44, 48, 52] { twelve.push(Layer { shape: 0, shines: false, number: MOB_BASE + n }) }
+    looks.push(Mob { kind: kind_of("breeze"), look: 0, shadow: 0.5, high: 1.77, layers: twelve })
+    for (look, baby, inner) in [(0, false, MOB_BASE + 58), (1, false, INSIDE), (1, true, INSIDE)] {
+        looks.push(Mob { kind: kind_of("sulfur_cube"), look: look, baby: baby, shadow: 0.5, high: 1.0, layers: [Layer { shape: 2, shines: false, number: MOB_BASE + 56 }, Layer { shape: 2, shines: false, number: inner }] })
+    }
     m.wear(looks, if protocol >= 769 { How.Model } else { How.Number }, most)
-    m.hear(sheets_message([a_sheet(walk)]))!
+    m.hear(sheets_message([a_sheet(walk), an_armed_sheet(), a_cube()]))!
     // Its first tick finds nothing to show yet.
     assert(l.beat(mut m, 1).is_empty())
     return Client { protocol: protocol, l: l, m: m }
@@ -63,25 +88,42 @@ impl Client {
     // What the client gets for the server's packet `name`: its names and bodies in the server's format, that packet first.
     fn gets(mut self, name: str, body: own Writer) -> List<(String, List<u8>)> {
         let bytes = body.into_bytes()
-        if not self.l.watches(self.m, id_of(name)) { return [(String(name), bytes)] }
+        if not self.l.watches(self.m, id_of(name)) {
+            self.all.push(Drawn { id: id_of(name), body: bytes.copy() })
+            return [(String(name), bytes)]
+        }
         let (instead, behind) = self.l.follow(mut self.m, id_of(name), bytes)
+        self.all.push(Drawn { id: id_of(name), body: instead.copy() })
+        self.all.extend(behind.copy())
         var out: List<(String, List<u8>)> = [(String(name), instead)]
         out.extend(named(behind))
         return out
     }
 
+    // The player says where they are.
+    fn looks_from(mut self, x: f64) {
+        var w = Writer.new()
+        for v in [x, 64.0, 0.0] { w.f64(v) }
+        var r = Reader.new(w.into_bytes())
+        self.m.stands(mut r)!
+    }
+
     // What it gets once `ticks` have passed.
     fn waits(mut self, ticks: i64) -> List<(String, List<u8>)> {
         self.now += ticks
-        return named(self.l.beat(mut self.m, self.now))
+        let told = self.l.beat(mut self.m, self.now)
+        self.all.extend(told.copy())
+        return named(told)
     }
 
-    fn spawns(mut self, id: i32, x: f64) -> List<(String, List<u8>)> {
+    fn spawns(mut self, id: i32, x: f64) -> List<(String, List<u8>)> { return self.spawns_a("copper_golem", id, x) }
+
+    fn spawns_a(mut self, name: str, id: i32, x: f64) -> List<(String, List<u8>)> {
         var w = Writer.new()
         w.varint(id)
         w.i64(0)
         w.i64(i64(id))
-        w.varint(kind_of("copper_golem"))
+        w.varint(kind_of(name))
         for v in [x, 64.0, 0.0] { w.f64(v) }
         // The speed, the three angles and the data.
         for _ in 0..5 { w.u8(0) }
@@ -192,14 +234,32 @@ fn the_nearest_are_shown_and_the_others_have_their_stand_ins() {
         _ = c.spawns(GOLEM + i32.wrap(i), x)
         assert(count(c.is_told(GOLEM + i32.wrap(i), 0, "", 0), "spawn_entity") == (if i < 2 { 3usize } else { 0 }))
     }
-    var w = Writer.new()
-    for v in [40.0f64, 64.0, 0.0] { w.f64(v) }
-    var r = Reader.new(w.into_bytes())
-    c.m.stands(mut r)!
+    c.looks_from(40.0)
     // The player has gone to the other side of them: the second is the farthest now.
     let all = c.waits(20)
     assert(count(all, "entity_destroy") == 1usize and count(all, "spawn_entity") == 3usize)
     assert(c.waits(20).is_empty())
+}
+
+@test
+fn one_of_many_parts_takes_the_place_of_others() {
+    var c = joined(768, 2usize)
+    for id in 1..3 {
+        _ = c.spawns_a("breeze", id, f64(id))
+        _ = c.gets("entity_metadata", one_entry_of(id, 0, 0, 0))
+    }
+    c.looks_from(0.0)
+    // Two of twelve displays are more than two of eight.
+    let all = c.waits(20)
+    assert(count(all, "entity_destroy") == 1usize and count(all, "spawn_entity") == 0usize)
+    // One of six is less than one of eight, unless it moves by the clock.
+    for (walk, gone) in [(Walk {}, 0usize), (hovering(), 1)] {
+        var one = walking(768, 1usize, walk)
+        _ = one.spawns(GOLEM, 0.0)
+        assert(count(one.is_told(GOLEM, 0, "", 2), "spawn_entity") == 6usize)
+        one.looks_from(0.0)
+        assert(count(one.waits(20), "entity_destroy") == gone)
+    }
 }
 
 @test
@@ -216,6 +276,26 @@ fn one_that_rides_is_its_stand_in_until_it_is_off() {
     // Where it is comes a little later.
     assert(c.waits(1).is_empty())
     assert(count(c.gets("sync_entity_position", place(3.0)), "spawn_entity") == 3usize)
+}
+
+@test
+fn one_the_player_rides_is_its_stand_in_for_them() {
+    var c = joined(765, 8usize)
+    var login = Writer.new()
+    login.i32(9)
+    login.bool(false)
+    _ = c.gets("login", login)
+    _ = c.spawns(GOLEM, 0.0)
+    _ = c.is_told(GOLEM, 0, "", 0)
+    // Another one on it changes nothing.
+    for (rider, gone, there) in [(8, 0usize, 0usize), (9, 1, 0), (0, 0, 3)] {
+        var w = Writer.new()
+        w.varint(GOLEM)
+        w.varint(if rider == 0 { 0 } else { 1 })
+        if rider != 0 { w.varint(rider) }
+        let all = c.gets("set_passengers", w)
+        assert(count(all, "entity_destroy") == gone and count(all, "spawn_entity") == there, "{rider}")
+    }
 }
 
 fn place(x: f64) -> Writer {
@@ -315,6 +395,63 @@ fn a_mob_with_a_walk_of_its_own_moves_as_that_says() {
     assert((told[last][1] - 0.5).abs() < 0.001 and told[last + 2][3].abs() < 0.001, "{told[last]}")
 }
 
+// One that swims as it does while it stands: a round of its leg takes twelve ticks, whatever the mob does.
+// How high the body of a mob goes that walks slowly, with a walk that has it go half a block up at the most.
+fn how_high(name: str) -> f32 {
+    var c = walking(765, 8usize, Walk { round: 8.0, gain: 1.0, bones: [[], [[0.0, 0.0, 0.0, 0.0, 0.5, 0.0], [0.0, 0.0, 0.0, 0.0, 0.0, 0.0]], [], []] })
+    _ = c.spawns_a(name, GOLEM, 0.0)
+    _ = c.gets("entity_metadata", one_entry(0, 0, 0))
+    var out = 0.0f32
+    for _ in 0..12 {
+        var w = Writer.new()
+        w.varint(GOLEM)
+        w.varint(0)
+        for by in [0, 0, 600] { w.i16(i16.wrap(by)) }
+        _ = c.gets("rel_entity_move", w)
+        // The body is the first of what moves.
+        let moved = c.waits(3).filter(|p| p.0 == "entity_metadata")
+        if not moved.is_empty() { out = out.max(posed(moved[0].1)[1] - 0.5) }
+    }
+    return out
+}
+
+@test
+fn a_creaking_makes_more_steps_than_others_for_a_block() {
+    let (golem, creaking) = (how_high("copper_golem"), how_high("creaking"))
+    // A game has a golem walk with a fifth of its strength then, and a creaking with all of it.
+    assert(golem > 0.03 and golem < 0.11 and creaking > 0.3, "{golem} {creaking}")
+}
+
+// A round of twelve ticks, in which only the leg moves.
+fn hovering() -> Walk {
+    let points: List<[f64; 6]> = [0.0f64, 1.5, 3.0, -1.5].to_list().map(|a| [a, 0.0, 0.0, 0.0, 0.0, 0.0])
+    return Walk { round: 12.0, gain: 1.0, rest: 1.0, legs: 0.0, clock: 1.0, bones: [[], [], [], points] }
+}
+
+@test
+fn a_mob_may_move_by_the_clock() {
+    var c = walking(763, 8usize, hovering())
+    _ = c.spawns(GOLEM, 0.0)
+    _ = c.is_told(GOLEM, 0, "", 0)
+    var turns = List<f32>()
+    for _ in 0..8 {
+        var told = 0
+        for _ in 0..3 {
+            for p in c.waits(1).filter(|p| p.0 == "entity_metadata") {
+                turns.push(posed(p.1)[3])
+                told += 1
+            }
+        }
+        // Only what moves is told of.
+        assert(told == 1, "{told}")
+    }
+    assert(is_near(turns[0], turns[4]) and is_near(turns[3], turns[7]) and not is_near(turns[0], turns[1]) and not is_near(turns[1], turns[2]), "{turns}")
+    // It is never at rest, so the host comes back for it.
+    assert(woken(mut c, 30) == 10)
+}
+
+fn is_near(a: f32, b: f32) -> bool { return (a - b).abs() < 0.001 }
+
 // How many ticks the host is asked to come back for, of so many.
 fn woken(c: mut Client, ticks: i32) -> i32 {
     var asks = 0
@@ -352,43 +489,248 @@ fn the_host_comes_back_until_a_mob_is_at_rest() {
     assert(woken(mut newer, 60) == 0)
 }
 
-// Every packet for a client goes through its steps, and none of them has anything to say.
+// Data with one entry: its place, its kind and a byte.
+fn one_entry(index: u8, kind: u8, value: u8) -> Writer { return one_entry_of(GOLEM, index, kind, value) }
+
+fn one_entry_of(id: i32, index: u8, kind: u8, value: u8) -> Writer {
+    var w = Writer.new()
+    w.varint(id)
+    w.raw([index, kind, value, 0xFF])
+    return w
+}
+
+// Its main hand holds `item`, or nothing.
+fn holds(item: i32) -> Writer {
+    var w = Writer.new()
+    w.varint(GOLEM)
+    w.u8(0)
+    w.varint(if item == 0 { 0 } else { 1 })
+    if item != 0 { for n in [item, 0, 0] { w.varint(n) } }
+    return w
+}
+
+// How far up each arm is turned: 0 hangs down, 90 is straight ahead.
+fn arms(all: List<(String, List<u8>)>) -> List<f64> {
+    var out = List<f64>()
+    for (name, body) in all {
+        if name != "entity_metadata" or body.len() < 40 { continue }
+        let p = posed(body)
+        // Joined at the shoulder. By what it is turned the way down comes to point somewhere else, and how high up that is says how far it is raised.
+        if (p[1] - 1.4).abs() > 0.001 { continue }
+        let down = 1.0 - 2.0 * (f64(p[3]) * f64(p[3]) + f64(p[5]) * f64(p[5]))
+        out.push(acos(down) * 180.0 / 3.141592653589793)
+    }
+    return out
+}
+
+@test
+fn a_skeleton_aims_with_its_bow_and_a_zombie_stretches_its_arms() {
+    var c = joined(766, 8usize)
+    _ = c.spawns_a("parched", GOLEM, 0.0)
+    _ = c.is_told(GOLEM, 0, "", 0)
+    // Without a bow it has them straight ahead, with one it has them where it looks, and at rest they hang.
+    for (all, up) in [(c.gets("entity_metadata", one_entry(15, 0, 4)), 90.0f64), (c.gets("entity_equipment", holds(1031)), 90.0), (c.gets("entity_metadata", one_entry(15, 0, 0)), 0.0)] {
+        let its = arms(all)
+        assert(its.len() == 2usize, "{its}")
+        for a in its { assert((a - up).abs() < 0.5, "{its} for {up}") }
+    }
+    assert(arms(c.gets("entity_equipment", holds(0))).is_empty())
+    var zombie = joined(766, 8usize)
+    _ = zombie.spawns_a("frostbite", GOLEM, 0.0)
+    let shown = arms(zombie.gets("entity_metadata", one_entry(16, 8, 0)))
+    let raised = arms(zombie.gets("entity_metadata", one_entry(15, 0, 4)))
+    assert(shown.len() == 2usize and raised.len() == 2usize, "{shown} {raised}")
+    for i in 0usize..2 { assert((shown[i] - 80.0).abs() < 0.5 and (raised[i] - 120.0).abs() < 0.5, "{shown} {raised}") }
+}
+
+@test
+fn a_baby_has_a_shape_of_its_own_and_grows_out_of_it() {
+    var c = joined(767, 8usize)
+    _ = c.spawns_a("frostbite", GOLEM, 0.0)
+    let small = c.gets("entity_metadata", one_entry(16, 8, 1))
+    assert(count(small, "spawn_entity") == 3usize and arms(small).is_empty())
+    let grown = c.gets("entity_metadata", one_entry(16, 8, 0))
+    assert(count(grown, "entity_destroy") == 1usize and count(grown, "spawn_entity") == 3usize and arms(grown).len() == 2usize)
+}
+
+// The server says what its registry `name` has. The second entry comes with its data, as one of a data pack does.
+fn a_registry(name: str, entries: List<str>) -> List<u8> {
+    var w = Writer.new()
+    w.string(name, 256)
+    w.varint(i32.wrap(entries.len()))
+    for (i, entry) in entries.enumerate() {
+        w.string(entry, 256)
+        w.present(i == 1)
+        // A compound with nothing in it.
+        if i == 1 { w.raw([10, 0]) }
+    }
+    return w.into_bytes()
+}
+
+// How many displays a cow gets, by one entry of its data.
+fn cow(c: mut Client, id: i32, index: u8, kind: u8, value: u8) -> usize {
+    _ = c.spawns_a("cow", id, 0.0)
+    return count(c.gets("entity_metadata", one_entry_of(id, index, kind, value)), "spawn_entity")
+}
+
+@test
+fn a_cow_of_a_cold_place_is_shown_and_the_usual_one_left_to_the_game() {
+    var c = joined(767, 8usize)
+    let told = a_registry("minecraft:cow_variant", ["mine:spotted", "minecraft:warm", "minecraft:temperate", "minecraft:cold"])
+    assert(c.l.lists(mut c.m, told.copy()) == told)
+    // Those of a pig are numbers of another registry, and one that breaks off says nothing.
+    let pigs = a_registry("minecraft:pig_variant", ["minecraft:cold", "minecraft:temperate", "minecraft:warm"])
+    assert(c.l.lists(mut c.m, pigs.copy()) == pigs and c.l.lists(mut c.m, told[..40]) == told[..40])
+    assert(cow(mut c, 1, 18, 23, 3) == 3usize and cow(mut c, 2, 18, 23, 1) == 3usize)
+    // The usual one, one of a data pack, one nobody has told of, and one that says nothing of it.
+    for (id, n) in [(3, 2u8), (4, 0), (5, 9)] { assert(cow(mut c, id, 18, 23, n) == 0usize) }
+    assert(cow(mut c, 6, 16, 8, 0) == 0usize)
+    // The game does those by itself from then on.
+    for id in 3..7 { assert(c.gets("entity_metadata", one_entry_of(id, 18, 23, 3)).len() == 1usize) }
+}
+
+// What a cube wears on its body, behind a hand without anything in it.
+fn swallowed(id: i32, item: i32) -> Writer {
+    var w = Writer.new()
+    w.varint(id)
+    w.raw([0x80, 0, 6])
+    w.varint(if item == 0 { 0 } else { 1 })
+    if item != 0 { for n in [item, 0, 0] { w.varint(n) } }
+    return w
+}
+
+@test
+fn a_cube_shows_what_it_has_inside() {
+    var c = joined(770, 8usize)
+    _ = c.spawns_a("sulfur_cube", 5, 0.0)
+    assert(count(c.gets("entity_metadata", one_entry_of(5, 0, 0, 0)), "spawn_entity") == 2usize)
+    let all = c.gets("entity_equipment", swallowed(5, 1))
+    assert(count(all, "entity_destroy") == 1usize and count(all, "spawn_entity") == 2usize)
+    // The stack as the server has it, in one of the displays.
+    let stack: List<u8> = [23, 7, 1, 1, 0, 0, 0xFF]
+    assert(all.filter(|p| p.0 == "entity_metadata" and p.1.len() > 7 and p.1[p.1.len() - 7..] == stack).len() == 1usize)
+    assert(c.gets("entity_equipment", swallowed(5, 1)).len() == 1usize)
+    // A block isn't red when the cube is hurt, and a small cube has it half as large.
+    var hurt = Writer.new()
+    for n in [5, 1, 0, 0] { hurt.varint(n) }
+    hurt.bool(false)
+    assert(count(c.gets("damage_event", hurt), "entity_metadata") == 1usize)
+    let small = c.gets("entity_metadata", one_entry_of(5, 16, 8, 1))
+    assert(sizes(small) == [1.0f32, 0.5], "{sizes(small)}")
+    _ = c.gets("entity_metadata", one_entry_of(5, 16, 8, 0))
+    assert(count(c.gets("entity_equipment", swallowed(5, 0)), "spawn_entity") == 2usize)
+    assert(sizes(c.waits(3)).is_empty())
+}
+
+// How high the displays of a cube are told to be: its packets have that behind the ID and two numbers.
+fn sizes(all: List<(String, List<u8>)>) -> List<f32> {
+    var out = List<f32>()
+    for (name, body) in all {
+        if name != "entity_metadata" or body.len() < 25 or body[11..13] != [12, 39] { continue }
+        var r = Reader.new(body[13..25])
+        let wide = r.f32()!
+        out.push(r.f32()!)
+        assert(is_near(r.f32()!, wide))
+    }
+    return out
+}
+
+@test
+fn a_cube_is_high_when_it_jumps_and_flat_when_it_lands() {
+    var c = joined(765, 8usize)
+    _ = c.spawns_a("sulfur_cube", 5, 0.0)
+    _ = c.gets("entity_metadata", one_entry_of(5, 0, 0, 0))
+    _ = c.waits(20)
+    // The lowest bit of a step's first number is whether it is on the ground.
+    for (ground, higher) in [(0, true), (1, false)] {
+        var w = Writer.new()
+        for n in [5, ground] { w.varint(n) }
+        for by in [0, 1700, 0] { w.i16(i16.wrap(by)) }
+        var all = sizes(c.gets("rel_entity_move", w))
+        for _ in 0..30 { all.extend(sizes(c.waits(1))) }
+        // Told every third tick while it springs, and then nothing more.
+        assert(all.len() >= 6 and all.len() <= 14, "{all}")
+        assert(if higher { all[0] > 1.1 and all[0] < 1.2 } else { all[0] < 0.95 and all[0] > 0.9 }, "{all}")
+        assert(is_near(all[all.len() - 1], 1.0) and c.waits(3).is_empty(), "{all}")
+    }
+}
+
+// Every packet for a client goes through its steps, and none of them has anything to say. Of those that are alike only the first does
+// (`alike`), and what is filled in after it is what the steps would have made, also of the packets that come behind.
 @test
 fn every_step_takes_what_is_sent() ! Error {
     var catalog = atlas()
+    let names = packet_names(SERVER, State.Play, Bound.Clientbound)
     for client in CLIENTS {
         var c = joined(client, 8usize)
-        var all = c.spawns(GOLEM, 0.0)
-        all.extend(c.is_told(GOLEM, 0x40, "Rusty", 2))
+        _ = c.spawns(GOLEM, 0.0)
+        _ = c.is_told(GOLEM, 0x40, "Rusty", 2)
         var step = Writer.new()
         for n in [GOLEM, 0] { step.varint(n) }
         for by in [0, 0, 900] { step.i16(i16.wrap(by)) }
-        all.extend(c.gets("rel_entity_move", step))
-        all.extend(c.waits(3))
-        all.extend(c.gets("sync_entity_position", place(9.0)))
-        var hurt = Writer.new()
-        for n in [GOLEM, 1, 0, 0] { hurt.varint(n) }
-        hurt.bool(false)
-        all.extend(c.gets("damage_event", hurt))
-        all.extend(c.waits(12))
-        var dies = Writer.new()
-        dies.i32(GOLEM)
-        dies.u8(3)
-        all.extend(c.gets("entity_status", dies))
-        var gone = Writer.new()
-        for n in [1, GOLEM] { gone.varint(n) }
-        all.extend(c.gets("entity_destroy", gone))
-        var t = match Translator.new(mut catalog, client, SERVER, Mode.Strict) { ok(made) => made, err(e) => fail e.message }
-        t.set_state(State.Play)
-        let names = packet_names(client, State.Play, Bound.Clientbound)
-        let theirs = packet_names(SERVER, State.Play, Bound.Clientbound)
-        for (name, body) in all {
-            var out = Output.new()
-            let at = i32.wrap(theirs.position(|n| n == name)!)
-            if t.begin_packet(Bound.Clientbound, at, mut out) != none { continue }
-            t.translate_body(Bound.Clientbound, at, body.copy(), mut out)
-            for p in out.problems { fail "{client} {name} {p.step}: {p.message}" }
-            if name == "entity_metadata" { assert(out.to_client.map(|p| String(names[usize.wrap(p.id)])).contains("entity_metadata"), "{client} loses data") }
+        _ = c.gets("rel_entity_move", step)
+        _ = c.waits(3)
+        _ = c.gets("sync_entity_position", place(9.0))
+        for id in [5, 6] {
+            _ = c.spawns_a("sulfur_cube", id, 0.0)
+            _ = c.gets("entity_metadata", one_entry_of(id, 0, 0, 0))
+            _ = c.gets("entity_equipment", swallowed(id, 1))
+            var leap = Writer.new()
+            for n in [id, 0] { leap.varint(n) }
+            for by in [0, 1700, 0] { leap.i16(i16.wrap(by)) }
+            _ = c.gets("rel_entity_move", leap)
+            for _ in 0..4 { _ = c.waits(3) }
+        }
+        for id in [GOLEM, 5] {
+            var hurt = Writer.new()
+            for n in [id, 1, 0, 0] { hurt.varint(n) }
+            hurt.bool(false)
+            _ = c.gets("damage_event", hurt)
+            _ = c.waits(12)
+            var dies = Writer.new()
+            dies.i32(id)
+            dies.u8(3)
+            _ = c.gets("entity_status", dies)
+            var gone = Writer.new()
+            for n in [1, id] { gone.varint(n) }
+            _ = c.gets("entity_destroy", gone)
+        }
+        var (long, short) = (try joins(mut catalog, client), try joins(mut catalog, client))
+        var known = Alike.new()
+        for p in c.all {
+            let name = names[usize.wrap(p.id)]
+            let body = if p.kind > 0 { p.body[HEAD..] } else { p.body.copy() }
+            let whole = try told_by(mut long, p.id, body)
+            if name == "entity_metadata" { assert(not whole.is_empty(), "{client} loses data") }
+            if p.kind == 0 {
+                assert((try told_by(mut short, p.id, body)) == whole, "{client} {name} {body}")
+                continue
+            }
+            if not known.knows(i64(p.kind)) { known.learn(i64(p.kind), p.body, some(try told_by(mut short, p.id, marked(p.body)))) }
+            var bytes = List<u8>()
+            let ends = known.fill(i64(p.kind), p.body, mut bytes) else fail "{client} {name} of kind {p.kind} isn't alike"
+            var filled = List<(i32, List<u8>)>()
+            var start = 0usize
+            for (id, end) in ends {
+                filled.push((id, bytes[start..end]))
+                start = end
+            }
+            assert(filled == whole, "{client} {name} of kind {p.kind}: {filled} and not {whole}")
         }
     }
+}
+
+fn joins(catalog: mut Atlas, client: i32) -> Translator ! Error {
+    var t = match Translator.new(mut catalog, client, SERVER, Mode.Strict) { ok(made) => made, err(e) => fail e.message }
+    t.set_state(State.Play)
+    return t
+}
+
+// What the client gets of a packet that goes through the steps.
+fn told_by(t: mut Translator, id: i32, body: List<u8>) -> List<(i32, List<u8>)> ! Error {
+    var out = Output.new()
+    if t.begin_packet(Bound.Clientbound, id, mut out) != none { return [(id, body.copy())] }
+    t.translate_body(Bound.Clientbound, id, body.copy(), mut out)
+    for p in out.problems { fail "{id} {p.step}: {p.message}" }
+    return out.to_client.map(|p| (p.id, out.body(p)))
 }

@@ -42,7 +42,7 @@ fn one(jar: Zip, words: List<String>) -> String ! Error {
     }
     let s = try shape(classes, words[1], given, (i32.parse(words[2]) ?? 0, i32.parse(words[3]) ?? 0), f32.parse(words[4]) ?? 1.0)
     let names = |word: String| if word == "-" { List<String>() } else { word.split(",") }
-    let made = try bones(s, names(words[6]), names(words[7]), "refract:item/mob/{words[0]}")
+    let made = try bones(s, names(words[6]), names(words[7]), "refract:item/mob/{words[0]}", none)
     let joints = made.map(|b| "\{\"on\":{b.0.on},\"at\":[{b.0.at.x},{b.0.at.y},{b.0.at.z}],\"turn\":{b.0.turn},\"scale\":{b.0.scale},\"low\":{b.0.low},\"high\":{b.0.high},\"model\":{String.from_utf8(b.1.copy())!.trim()}\}")
     let wrong = off(s).map(|o| "[\"{o.0}\",{o.1}]")
     return "\{\"parts\":{written(s)},\"bones\":[{joined(joints)}],\"off\":[{joined(wrong)}]\}"
