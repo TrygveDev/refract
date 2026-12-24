@@ -1,0 +1,324 @@
+/// The lines of a question (`form`) on the pages of a book, for `dialogs`.
+///
+/// A book's page is 114 pixels wide and has 14 lines (`BookViewScreen`, 1.21.5 jar; two pixels wider up to 1.12.2,
+/// `GuiScreenBook`). The game breaks the lines itself and leaves out what no longer fits on the page, so here is only
+/// decided what goes on the next one. How long a text is that the game fills in itself isn't known, and a letter is
+/// as wide as in the game's own font, so a line of each page stays free.
+///
+/// Each part gets its whole style. Up to 1.12.2 one without a color would look like the part before it. And a dialog's
+/// texts are made for a dark ground: a light color gets darker, as the page is nearly white.
+module steps.s770_771.pages
+
+import std.nbt.{Tag}
+import types.letters.{WORD_WIDTH, advance_of, is_wide}
+
+const WIDTH: i32 = 114
+const LINES: i32 = 13
+
+/// The keys of a style (`Style.Serializer`, 1.21.5 jar), which a part has from what it is in.
+const STYLE: str = "color shadow_color bold italic underlined strikethrough obfuscated font insertion click_event hover_event"
+/// The light colors with a darker one each.
+const DARKER: [(str, str); 7] = [("white", "black"), ("gray", "dark_gray"), ("yellow", "gold"), ("aqua", "dark_aqua"), ("green", "dark_green"), ("red", "dark_red"), ("light_purple", "dark_purple")]
+/// The most light a color of its own may have, of 255.
+const LIGHT: i32 = 130
+
+/// Texts inside each other deeper than this are left out.
+const DEEPEST: i32 = 32
+
+struct Book {
+    pages: List<Tag>
+    /// What is on the last page so far.
+    parts: List<Tag>
+    /// The line that the next letter goes on, and how much of it is taken.
+    line: i32
+    used: i32
+}
+
+/// The pages with `text` and then `controls`, a line each. The controls get a page of their own if they fit on one and not below
+/// the text.
+pub fn pages(text: List<Tag>, controls: List<Tag>) -> List<Tag> {
+    var book = Book { pages: [], parts: [], line: 0, used: 0 }
+    book.lines(text)
+    var alone = Book { pages: [], parts: [], line: 0, used: 0 }
+    alone.lines(controls)
+    let free = LINES - book.line - alone.line - 2
+    if alone.pages.is_empty() and free < 0 { book.turn() } else { book.newline() }
+    // An empty line between the two.
+    if free > 0 { book.newline() }
+    book.lines(controls)
+    book.turn()
+    return book.pages
+}
+
+impl Book {
+    fn lines(mut self, all: List<Tag>) {
+        for (i, one) in all.enumerate() {
+            if i > 0 { self.newline() }
+            self.put(one, LinkedMap<String, Tag>(), 0)
+        }
+    }
+
+    fn turn(mut self) {
+        if not self.parts.is_empty() { self.pages.push(all_of(self.parts)) }
+        self.parts = []
+        self.line = 0
+        self.used = 0
+    }
+
+    // A new line, but not at the top of a page.
+    fn newline(mut self) {
+        if self.parts.is_empty() { return }
+        if self.line + 1 >= LINES {
+            self.turn()
+            return
+        }
+        self.parts.push(part(String("\n"), LinkedMap<String, Tag>()))
+        self.line += 1
+        self.used = 0
+    }
+
+    // `text` and what is in it, with what `style` says besides.
+    fn put(mut self, text: Tag, style: LinkedMap<String, Tag>, depth: i32) {
+        if depth > DEEPEST { return }
+        match text {
+            Tag.String(said) => self.write(said, style),
+            Tag.List(items) => {
+                // The first has the others in it.
+                var whole = style.copy()
+                for (i, item) in items.enumerate() {
+                    self.put(item, whole, depth + 1)
+                    if i == 0 { whole = styled(item, style) }
+                }
+            },
+            Tag.Compound(m) => {
+                let whole = styled(text, style)
+                if let said = m.find("text") {
+                    if let Tag.String(words) = said { self.write(words, whole) }
+                } else if let only = m.find("") {
+                    self.put(only, whole, depth + 1)
+                } else {
+                    self.fill_in(m, whole)
+                }
+                if let more = m.find("extra") {
+                    if let Tag.List(items) = more {
+                        for item in items { self.put(item, whole, depth + 1) }
+                    }
+                }
+            },
+            _ => {},
+        }
+    }
+
+    // A text the game finds itself, such as the name of an item.
+    fn fill_in(mut self, m: LinkedMap<String, Tag>, style: LinkedMap<String, Tag>) {
+        var one = inked(style)
+        var known = false
+        for (key, value) in m {
+            if key == "extra" or STYLE.split(" ").contains(key) { continue }
+            known = true
+            one.insert(key.copy(), value.copy())
+        }
+        if not known { return }
+        self.make_room(WORD_WIDTH)
+        self.parts.push(Tag.Compound(one))
+    }
+
+    // Goes to the next line or page if there is no room for `wide` pixels.
+    fn make_room(mut self, wide: i32) {
+        if self.used > 0 and self.used + wide > WIDTH {
+            self.line += 1
+            self.used = 0
+        }
+        if self.line >= LINES { self.turn() }
+        self.used += wide
+    }
+
+    fn write(mut self, said: String, style: LinkedMap<String, Tag>) {
+        let bold = is_set(style, "bold")
+        // What of `said` is on this page and not yet among its parts, and the word that comes next.
+        var here = String()
+        var word = String()
+        var wide = 0
+        for ch in said.runes() {
+            if ch == '\n' {
+                self.word(mut here, mut word, wide, style)
+                wide = 0
+                if not here.is_empty() { self.parts.push(part(here, style)) }
+                here = String()
+                self.newline()
+                continue
+            }
+            let more = advance_of(ch, bold)
+            if wide > 0 and (wide + more > WIDTH or is_wide(ch)) {
+                self.word(mut here, mut word, wide, style)
+                wide = 0
+            }
+            if ch == ' ' {
+                self.word(mut here, mut word, wide, style)
+                wide = 0
+                here.push(ch)
+                self.used += more
+                continue
+            }
+            word.push(ch)
+            wide += more
+        }
+        self.word(mut here, mut word, wide, style)
+        if not here.is_empty() { self.parts.push(part(here, style)) }
+    }
+
+    fn word(mut self, here: mut String, word: mut String, wide: i32, style: LinkedMap<String, Tag>) {
+        if word.is_empty() { return }
+        if self.used > 0 and self.used + wide > WIDTH and self.line + 1 >= LINES {
+            if not here.is_empty() { self.parts.push(part(here, style)) }
+            here.clear()
+            self.turn()
+        }
+        self.make_room(wide)
+        here.push_str(word)
+        word.clear()
+    }
+}
+
+fn is_set(style: LinkedMap<String, Tag>, key: str) -> bool {
+    let value = style.find(key) else return false
+    return (value.as_int() ?? 0i64) != 0i64
+}
+
+// The style of what is in `text`, which is in something with `style`.
+fn styled(text: Tag, style: LinkedMap<String, Tag>) -> LinkedMap<String, Tag> {
+    var out = style.copy()
+    if let Tag.Compound(m) = text {
+        for key in STYLE.split(" ") {
+            if let value = m.find(key) { out.insert(key.copy(), value.copy()) }
+        }
+    }
+    return out
+}
+
+fn part(said: String, style: LinkedMap<String, Tag>) -> Tag {
+    var one = inked(style)
+    one.insert(String("text"), Tag.String(said.copy()))
+    return Tag.Compound(one)
+}
+
+fn all_of(parts: List<Tag>) -> Tag {
+    var m = LinkedMap<String, Tag>()
+    m.insert(String("text"), Tag.String(String()))
+    m.insert(String("extra"), Tag.List(parts.copy()))
+    return Tag.Compound(m)
+}
+
+fn inked(style: LinkedMap<String, Tag>) -> LinkedMap<String, Tag> {
+    var out = style.copy()
+    var color = String("black")
+    if let given = style.find("color") {
+        if let Tag.String(name) = given { color = darkened(name) }
+    }
+    out.insert(String("color"), Tag.String(color))
+    return out
+}
+
+fn darkened(color: String) -> String {
+    for (light, dark) in DARKER {
+        if color == light { return String(dark) }
+    }
+    if not color.starts_with("#") or color.len() != 7usize { return color.copy() }
+    var parts = List<i32>()
+    for at in [1usize, 3usize, 5usize] {
+        parts.push(hex_at(color, at) * 16 + hex_at(color, at + 1usize))
+    }
+    let light = (parts[0] * 299 + parts[1] * 587 + parts[2] * 114) / 1000
+    if light <= LIGHT { return color.copy() }
+    var out = String("#")
+    for one in parts {
+        let less = one * LIGHT / light
+        out.push_str(DIGITS[usize.wrap(less / 16)..usize.wrap(less / 16) + 1usize])
+        out.push_str(DIGITS[usize.wrap(less % 16)..usize.wrap(less % 16) + 1usize])
+    }
+    return out
+}
+
+const DIGITS: str = "0123456789abcdef"
+
+fn hex_at(color: String, at: usize) -> i32 {
+    let one = color[at..at + 1usize].copy().to_lower_root()
+    return if let n = DIGITS.find(one) { i32.wrap(n) } else { 0 }
+}
+
+fn plain(text: str) -> Tag {
+    return Tag.String(String(text))
+}
+
+// What a page says, `|` between its parts, with the color of each that isn't black.
+fn read_out(page: Tag) -> String {
+    let Tag.Compound(m) = page else return String("?")
+    let parts = m.find("extra") else return String("?")
+    let Tag.List(items) = parts else return String("?")
+    var out = List<String>()
+    for item in items {
+        let Tag.Compound(one) = item else continue
+        var text = String("?")
+        if let words = one.find("text") {
+            if let Tag.String(s) = words { text = s.copy() }
+        }
+        if let color = one.find("color") {
+            if let Tag.String(s) = color {
+                if s != "black" { text = "{text}({s})" }
+            }
+        }
+        out.push(text)
+    }
+    return out.join("|")
+}
+
+@test
+fn a_short_question_is_one_page() {
+    let all = pages([plain("The shop"), plain("What do you want?")], [plain("[Buy]")])
+    assert(all.len() == 1usize and read_out(all[0]) == "The shop|\n|What do you want?|\n|\n|[Buy]", "{all.len()} {read_out(all[0])}")
+}
+
+@test
+fn a_long_text_goes_on_on_the_next_page_between_two_words() {
+    // Nineteen letters are a line, so 13 of these.
+    let word = "abcdefghi "
+    var long = String()
+    for _ in 0..60 { long.push_str(word) }
+    let all = pages([Tag.String(long.copy())], [plain("[Ok]")])
+    assert(all.len() == 3usize, "{all.len()}")
+    assert(read_out(all[2]).ends_with("[Ok]"), read_out(all[2]))
+    // Nothing is lost, and no word is cut.
+    var letters = 0
+    for page in all {
+        for one in read_out(page).split(" ") {
+            if one.ends_with("abcdefghi") { letters += 1 }
+        }
+    }
+    assert(letters == 60, "{letters}")
+}
+
+@test
+fn the_words_to_click_stay_together() {
+    var text = List<Tag>()
+    for _ in 0..11 { text.push(plain("a line")) }
+    let all = pages(text, [plain("one"), plain("two"), plain("three")])
+    assert(all.len() == 2usize and read_out(all[1]) == "one|\n|two|\n|three", read_out(all[1]))
+}
+
+@test
+fn a_script_without_spaces_is_broken_between_its_letters() {
+    var long = String()
+    for _ in 0..200 { long.push('漢') }
+    assert(pages([Tag.String(long)], [plain("[Ok]")]).len() == 2usize)
+}
+
+@test
+fn light_colors_are_dark_enough_to_read() {
+    assert(darkened(String("white")) == "black" and darkened(String("dark_red")) == "dark_red")
+    assert(darkened(String("#FFFFFF")) == "#828282" and darkened(String("#102030")) == "#102030")
+    var m = LinkedMap<String, Tag>()
+    m.insert(String("text"), plain("a"))
+    m.insert(String("color"), plain("yellow"))
+    m.insert(String("extra"), Tag.List([plain("b")]))
+    assert(read_out(pages([Tag.Compound(m)], [])[0]).starts_with("a(gold)|b(gold)"))
+}

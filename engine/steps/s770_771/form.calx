@@ -1,16 +1,16 @@
-/// A dialog (new in 1.21.6) as a form in the chat, for a game that has none: what it shows, what a player can
-/// click, and what the server hears. `dialogs` has the packets.
+/// A dialog (new in 1.21.6) as a form in a book, for a game that has none: what it shows, what a player can
+/// click, and what the server hears. `pages` puts it on pages, and `dialogs` has the packets.
 ///
-/// | In a dialog | In the chat |
+/// | In a dialog | In the book |
 /// |---|---|
 /// | title, body | the same texts, a line each. An item is its name, enchantments and lore |
-/// | an input to write in, a slider | what is in it now, and a word that puts `/refract answer <key> ` in the chat's line |
+/// | an input to write in, a slider | what is in it now, and a word to change it. A book can't be written in, so there is a line in the chat then, with a word that puts `/refract answer <key> ` in front of what the player writes |
 /// | a checkbox, a choice of several | every option as a word to click, the picked one marked |
 /// | a button | a word to click, with its tooltip |
 ///
 /// The words run `/refract answer <number>.<word>`, which ends in Refract (`dialogs.Answer`). The number is the
-/// dialog's, so that a line further up in the chat never answers a later question. A button that opens an address, copies a text
-/// or fills the chat's line is a click older games have, and does that by itself.
+/// dialog's, so that a line further up in the chat never answers a later question. A click on one closes the book, and what is
+/// picked shows in the next one. A button that opens an address or copies a text is a click older games have, and does that by itself.
 ///
 /// The layouts are `Dialog.DIRECT_CODEC`'s, `Input.CODEC`'s and `ActionButton.CODEC`'s (26.4.1 jar), the same since 1.21.6.
 module steps.s770_771.form
@@ -111,7 +111,12 @@ enum Word {
     Press(usize)
     /// Puts this in the input with that place.
     Pick(usize, String)
+    /// Asks in the chat for what goes in that input.
+    Write(usize)
 }
+
+/// The word that opens the question again.
+const OPEN: str = "open"
 
 /// What comes of an answer.
 pub enum Outcome {
@@ -123,6 +128,8 @@ pub enum Outcome {
     Custom(String, Tag?)
     /// Another dialog, in the place of this one.
     Next(Tag)
+    /// The same dialog, as it is now.
+    Again
     /// A button that only closes.
     Closed
 }
@@ -159,7 +166,7 @@ pub fn form(dialog: Tag, number: i32, known: Known) -> Form {
                 out.words.push(Word.Pick(i, String("true")))
                 out.words.push(Word.Pick(i, String("false")))
             },
-            _ => {},
+            _ => out.words.push(Word.Write(i)),
         }
     }
     for i in 0usize..out.buttons.len() { out.words.push(Word.Press(i)) }
@@ -267,14 +274,26 @@ fn input(m: LinkedMap<String, Tag>) -> Input? {
 }
 
 impl Form {
-    /// All of it, as it comes.
-    pub fn lines(self) -> List<Tag> {
+    /// The title and the body.
+    pub fn text(self) -> List<Tag> {
         var out: List<Tag> = [map([("text", words("")), ("bold", Tag.Byte(1)), ("extra", Tag.List([self.title.copy()]))])]
+        if not self.body.is_empty() { out.push(literal("")) }
         for one in self.body { out.push(one.copy()) }
-        for i in 0usize..self.inputs.len() { out.push(self.asked(i)) }
-        out.extend(self.choices())
-        out.push(quiet("Open the chat and click your answer."))
         return out
+    }
+
+    /// The inputs and the buttons.
+    pub fn controls(self) -> List<Tag> {
+        var out = List<Tag>()
+        for i in 0usize..self.inputs.len() { out.push(self.asked(i)) }
+        if not self.inputs.is_empty() { out.push(literal("")) }
+        out.extend(self.choices())
+        return out
+    }
+
+    /// The line in the chat for a player who has closed the book.
+    pub fn reminder(self) -> Tag {
+        return joined([self.title.copy(), literal(" "), clickable(literal("open again"), self.runs(OPEN), "yellow", none)])
     }
 
     // The line of input `i`.
@@ -293,22 +312,33 @@ impl Form {
                 parts.push(self.option(i, String("true"), map([("translate", words("gui.yes"))])))
                 parts.push(self.option(i, String("false"), map([("translate", words("gui.no"))])))
             },
-            Control.Words(_) => parts.push(one.written("Write your answer behind the command, and press Enter.")),
-            Control.Range(from, to, _) => parts.push(one.written("Write a number from {digits(from)} to {digits(to)} behind the command, and press Enter.")),
+            _ => {
+                if not one.value.is_empty() { parts.push(literal("{one.value} ")) }
+                parts.push(clickable(literal(one.verb()), self.run(self.place(Word.Write(i))), "blue", none))
+            },
         }
         return joined(parts)
     }
 
+    // The lines in the chat where the player writes what goes in input `i`.
+    fn asked_in_chat(self, i: usize) -> List<Tag> {
+        let one = self.inputs[i].copy()
+        var parts = List<Tag>()
+        if one.named {
+            parts.push(one.label.copy())
+            parts.push(literal(": "))
+        }
+        parts.push(one.written(if let Control.Range(from, to, _) = one.control { "Write a number from {digits(from)} to {digits(to)} behind the command, and press Enter." } else { String("Write your answer behind the command, and press Enter.") }))
+        return [joined(parts), quiet("Open the chat to click on that word.")]
+    }
+
+    // The number of `word`.
+    fn place(self, word: Word) -> usize { return self.words.position(|w| w == word) ?? 0usize }
+
     fn option(self, i: usize, id: String, shown: Tag) -> Tag {
         let picked = self.inputs[i].value == id
-        for (n, word) in self.words.enumerate() {
-            if let Word.Pick(at, value) = word {
-                if at == i and value == id {
-                    return joined([clickable(shown, self.run(n), if picked { "green" } else { "gray" }, none), literal(" ")])
-                }
-            }
-        }
-        return shown.copy()
+        let n = self.place(Word.Pick(i, id.copy()))
+        return joined([clickable(shown, self.run(n), if picked { "green" } else { "gray" }, none, picked), literal(" ")])
     }
 
     // The buttons.
@@ -329,12 +359,14 @@ impl Form {
         return out
     }
 
-    fn run(self, word: usize) -> Tag {
+    fn run(self, word: usize) -> Tag { return self.runs("{word}") }
+
+    fn runs(self, word: String) -> Tag {
         return map([("action", words("run_command")), ("command", words("/{COMMAND} {self.number}.{word}"))])
     }
 
-    /// What `said`, the rest of the command, does, and the line that says which button that was, if it was one.
-    pub fn answer(mut self, said: String) -> (Outcome, Tag?) {
+    /// What `said`, the rest of the command, does, and whether it was a button.
+    pub fn answer(mut self, said: String) -> (Outcome, bool) {
         for i in 0usize..self.inputs.len() {
             let one = self.inputs[i].copy()
             if said != one.key and not said.starts_with("{one.key} ") { continue }
@@ -343,42 +375,43 @@ impl Form {
                 Control.Words(most) => self.inputs[i].value = shortened(given, most),
                 Control.Range(from, to, step) => {
                     let value = in_range(given, from, to, step) else {
-                        return (Outcome.Said([quiet("That has to be a number from {digits(from)} to {digits(to)}.")]), none)
+                        var again: List<Tag> = [quiet("That has to be a number from {digits(from)} to {digits(to)}.")]
+                        again.extend(self.asked_in_chat(i))
+                        return (Outcome.Said(again), false)
                     }
                     self.inputs[i].value = digits(value)
                 },
                 _ => continue,
             }
-            return (self.changed(i), none)
+            return (Outcome.Again, false)
         }
-        let at = said.find(".") else { return (closed(), none) }
-        if said[..at] != "{self.number}" { return (closed(), none) }
+        let at = said.find(".") else { return (closed(), false) }
+        if said[..at] != "{self.number}" { return (closed(), false) }
+        if said[at + 1usize..] == OPEN { return (Outcome.Again, false) }
         for (n, word) in self.words.enumerate() {
             if said[at + 1usize..] != "{n}" { continue }
             match word {
                 Word.Press(i) => {
                     let one = self.buttons[i].copy()
-                    return (self.pressed(one.action), some(joined([quiet("You chose "), one.label])))
+                    return (self.pressed(one), true)
                 },
                 Word.Pick(i, value) => {
                     self.inputs[i].value = value.copy()
-                    return (self.changed(i), none)
+                    return (Outcome.Again, false)
                 },
+                Word.Write(i) => return (Outcome.Said(self.asked_in_chat(i)), false),
             }
         }
-        return (closed(), none)
+        return (closed(), false)
     }
 
-    fn changed(self, i: usize) -> Outcome {
-        var out: List<Tag> = [self.asked(i)]
-        out.extend(self.choices())
-        return Outcome.Said(out)
-    }
-
-    fn pressed(self, does_what: LinkedMap<String, Tag>) -> Outcome {
+    fn pressed(self, chosen: Button) -> Outcome {
+        let does_what = chosen.action.copy()
         return match plain(text_at(does_what, "type") ?? String()) {
             "run_command" => Outcome.Run(text_at(does_what, "command") ?? String()),
             "dynamic/run_command" => Outcome.Run(self.filled(text_at(does_what, "template") ?? String())),
+            // A book has no line to fill in.
+            "suggest_command" => Outcome.Said([clickable(chosen.label, moved(does_what), "green", chosen.tooltip.copy())]),
             "show_dialog" => if let next = does_what.find("dialog") { Outcome.Next(next.copy()) } else { Outcome.Closed },
             "custom" => Outcome.Custom(text_at(does_what, "id") ?? String(), if let load = does_what.find("payload") { some(load.copy()) } else { none }),
             "dynamic/custom" => {
@@ -410,10 +443,12 @@ impl Form {
 }
 
 impl Input {
+    fn verb(self) -> str { return if self.value.is_empty() { "write" } else { "change" } }
+
     // What the player wrote, and the word to write it with.
     fn written(self, about: String) -> Tag {
         let event = map([("action", words("suggest_command")), ("command", words("/{COMMAND} {self.key} {self.value}"))])
-        let word = clickable(literal(if self.value.is_empty() { "write" } else { "change" }), event, "yellow", some(literal(about)))
+        let word = clickable(literal(self.verb()), event, "yellow", some(literal(about)))
         return if self.value.is_empty() { word } else { joined([literal("{self.value} "), word]) }
     }
 
@@ -470,20 +505,24 @@ fn shown_body(element: Tag) -> Tag {
 // The click older games have for this action. The dialog's own have their type where a text's have `action`.
 fn own_click(action: LinkedMap<String, Tag>) -> Tag? {
     let kind = plain(text_at(action, "type") ?? String())
-    if kind != "open_url" and kind != "copy_to_clipboard" and kind != "suggest_command" { return none }
+    return if kind == "open_url" or kind == "copy_to_clipboard" { some(moved(action)) } else { none }
+}
+
+fn moved(action: LinkedMap<String, Tag>) -> Tag {
     var out = LinkedMap<String, Tag>()
-    out.insert(String("action"), words(kind))
+    out.insert(String("action"), words(plain(text_at(action, "type") ?? String())))
     for (key, value) in action {
         if key != "type" { out.insert(key.copy(), value.copy()) }
     }
-    return some(Tag.Compound(out))
+    return Tag.Compound(out)
 }
 
-fn clickable(shown: Tag, event: Tag, color: str, about: Tag?) -> Tag {
+fn clickable(shown: Tag, event: Tag, color: str, about: Tag?, bold: bool = false) -> Tag {
     var m = LinkedMap<String, Tag>()
     m.insert(String("text"), words("["))
     m.insert(String("extra"), Tag.List([shown.copy(), literal("]")]))
     m.insert(String("color"), words(color))
+    if bold { m.insert(String("bold"), Tag.Byte(1)) }
     m.insert(String("click_event"), event.copy())
     if let shows = about {
         m.insert(String("hover_event"), map([("action", words("show_text")), ("value", shows.copy())]))
