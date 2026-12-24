@@ -160,3 +160,32 @@ override s772_773 block down warped_shelf[facing=north] -> warped_trapdoor[facin
 override s772_773 block down warped_shelf[facing=south] -> warped_trapdoor[facing=south,open=true] -- the same wood on the same wall
 override s772_773 block down warped_shelf[facing=west] -> warped_trapdoor[facing=west,open=true] -- the same wood on the same wall
 override s772_773 block down warped_shelf[facing=east] -> warped_trapdoor[facing=east,open=true] -- the same wood on the same wall
+
+# What a player waits for has to be seen: that a crop is ripe, that there are berries or honey to take, that a composter or a cauldron is full.
+override s047_107 block down 207:1 -> 59:2 -- beetroots have four ages and wheat eight
+override s047_107 block down 207:2 -> 59:4 -- as above
+override s047_107 block down 207:3 -> 59:7 -- both are ripe
+override s404_477 block down sweet_berry_bush[age=1] -> large_fern[half=lower] -- a bush as high as the block, without berries
+override s404_477 block down sweet_berry_bush[age=2] -> rose_bush[half=lower] -- the same with something red in it to pick
+override s404_477 block down sweet_berry_bush[age=3] -> rose_bush[half=lower] -- as above
+override s404_477 block down composter[level=0] -> cauldron[level=0] -- empty
+override s404_477 block down composter[level=1] -> cauldron[level=0] -- little is in it. The water may not stand higher than the compost, or the pack's composter has water in it
+override s404_477 block down composter[level=2] -> cauldron[level=0] -- as above
+override s404_477 block down composter[level=3] -> cauldron[level=0] -- as above
+override s404_477 block down composter[level=4] -> cauldron[level=1] -- half full
+override s404_477 block down composter[level=5] -> cauldron[level=1] -- as above
+override s404_477 block down composter[level=6] -> cauldron[level=2] -- nearly full
+override s404_477 block down composter[level=7] -> cauldron[level=3] -- full
+override s404_477 block down composter[level=8] -> cauldron[level=3] -- full, and there is bone meal to take
+override s498_573 block down beehive[honey_level=5] -> hay_block[axis=y] -- there is honey to take, and hives were made of straw
+override s498_573 block down bee_nest[honey_level=5] -> hay_block[axis=y] -- as above
+override s754_755 block down lava_cauldron -> cauldron[level=3] -- it is full
+override s754_755 block down cave_vines[berries=true] -> rose_bush[half=lower] -- something to pick
+override s754_755 block down cave_vines_plant[berries=true] -> rose_bush[half=lower] -- as above
+override s761_762 block down torchflower_crop[age=0] -> carrots[age=2] -- as low as the sprout; full-grown it is a flower
+override s761_762 block down torchflower_crop[age=1] -> carrots[age=4] -- as high as it is then
+override s762_763 block down pitcher_crop[half=lower,age=0] -> wheat[age=0] -- just sown
+override s762_763 block down pitcher_crop[half=lower,age=1] -> wheat[age=2] -- it grows
+override s762_763 block down pitcher_crop[half=lower,age=2] -> wheat[age=4] -- as above
+override s762_763 block down pitcher_crop[half=lower,age=4] -> lilac[half=lower] -- in flower, as the plant it gives; before that it is tall grass once it is two blocks high
+override s762_763 block down pitcher_crop[half=upper,age=4] -> lilac[half=upper] -- as above

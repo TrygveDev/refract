@@ -4,7 +4,7 @@ module steps.s340_393.entry_test
 import gen.packets.{packet_names}
 import gen.versions.{protocols}
 import nbt.tag.{Form, read, write}
-import pipeline.{Atlas, Mode, Output, Translator}
+import pipeline.{Atlas, Mode, Output, Routed, Translator}
 import state.{Bound, State}
 import std.nbt.{Tag}
 import step.{Step}
@@ -652,4 +652,51 @@ fn so_many_fish_swim_at_once() {
     // Where one goes the next that comes has room.
     _ = gets(mut t, "entity_destroy", "01c801")
     assert(comes(mut t, 200, COD).contains(", "))
+}
+
+// What the client hears after a move of its player, and whether the server hears of the move.
+fn swims(t: mut Translator, client: i32, y: f64) -> List<String> {
+    var w = Writer.new()
+    for part in [8.5, y, 8.5] { w.f64(part) }
+    w.bool(false)
+    var out = Output.new()
+    let id = packet_names(client, State.Play, Bound.Serverbound).position(|n| n == "position")!
+    _ = t.serverbound(i32.wrap(id), w.into_bytes(), mut out)
+    assert(out.problems.is_empty() and out.to_server.len() == 1usize)
+    let names = packet_names(client, State.Play, Bound.Clientbound)
+    return out.to_client.map(|p| "{names[usize.wrap(p.id)]}:{to_hex(out.body(p))}")
+}
+
+@test
+fn a_column_of_bubbles_carries_the_player() ! Error {
+    var t = session(340)
+    var out = Output.new()
+    var login = Writer.new()
+    login.i32(77)
+    login.u8(0)
+    login.i32(0)
+    login.u8(0)
+    login.u8(20)
+    login.string("default", 16)
+    login.bool(false)
+    _ = t.clientbound(id_of(393, "login"), login.into_bytes(), mut out)
+    assert(swims(mut t, 340, 64.0).is_empty())
+    // Lifted by a chunk's, and by one that comes on top of it.
+    _ = t.clientbound(id_of(393, "map_chunk"), chunk_of(0, 0, [(8, 8, 8577)]).into_bytes(), mut out)
+    _ = t.clientbound(id_of(393, "block_change"), now(8, 8, 8577, y: 65).into_bytes(), mut out)
+    assert(out.problems.is_empty())
+    let first = swims(mut t, 340, 64.0)
+    assert(first.len() == 2usize and first[0].starts_with("entity_velocity:4d0000") and first[1] == "transaction:00830000", "{first}")
+    // The client gives the number back, and the server hears nothing of it, but of another.
+    for (body, heard) in [("00830001", 0usize), ("00000701", 1usize)] {
+        var back = Output.new()
+        let id = packet_names(340, State.Play, Bound.Serverbound).position(|n| n == "transaction")!
+        let passed = if let Routed.Forward(_) = t.serverbound(i32.wrap(id), from_hex(String(body)), mut back) { 1usize } else { back.to_server.len() }
+        assert(passed == heard and back.problems.is_empty(), "{body}")
+    }
+    // Dried up.
+    var dry = Output.new()
+    _ = t.clientbound(id_of(393, "block_change"), now(8, 8, 0, y: 65).into_bytes(), mut dry)
+    _ = t.clientbound(id_of(393, "multi_block_change"), changes([(8, 8, 0)]).into_bytes(), mut dry)
+    assert(dry.problems.is_empty() and swims(mut t, 340, 64.1).is_empty())
 }
