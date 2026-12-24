@@ -132,7 +132,7 @@ To turn the pack off, set `newer_textures = false` in [the settings](#settings).
 With the pack, players on 1.19.4 and newer see some mobs their game lacks as they really look: so far the copper golem, in each stage of its weathering, up to 1.21.8. Without it, and on older versions, it is
 [the closest old mob](../docs/ENTITIES.md).
 
-- It turns, looks around, walks, turns red when it is hurt and falls when it dies. What only its own model does is missing: it walks like most mobs do and not with a golem's waddle.
+- It turns, looks around, walks, turns red when it is hurt and falls when it dies. It walks with its own waddle. What else only its own model does is missing: how it carries something, opens a chest and stands about.
 - A hit or a click goes by the size of the old mob, which is still there although nobody sees it.
 - While it rides something it is the old mob, and so are those beyond the nearest 32. Change that number with `newer_mobs` in [the settings](#settings). 32 of them take 0.03 to 0.06 ms of
   a tick for each player who sees them.
