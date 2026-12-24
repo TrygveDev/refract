@@ -67,7 +67,7 @@ const ONE_GONE: i32 = 755
 const SPECTATOR: i32 = 3
 
 /// The first client (1.17) for which no picture hides an armor stand from a spectator (`GHOSTS` in tools/textures/files.js).
-pub const GHOSTS: i32 = 755
+const GHOSTS: i32 = 755
 
 // The place beside a block that a model is shown from.
 const BESIDE: [(i32, i32, i32); 7] = [(0, 0, 0), (0, -1, 0), (0, 1, 0), (0, 0, -1), (0, 0, 1), (-1, 0, 0), (1, 0, 0)]
@@ -113,7 +113,20 @@ pub fn pull(ctx: mut Ctx<Store>, at: Position, way: usize) {
 /// The player is in game mode `mode` now. A spectator sees armor stands that are invisible too, like ghosts (`Entity.isInvisibleTo`, 1.14.4 and
 /// 1.19.3 jars). Up to 1.16.5 the pack has a picture for them that is as good as nothing then (`clearGhosts` in tools/textures/files.js). Where the server's own pack has another, and
 /// from 1.17 on, a spectator gets the stand-ins alone.
-pub fn plays(ctx: mut Ctx<Store>, mode: i32) { ctx.store.coats.spectate(mode == SPECTATOR and ctx.words.client < DISPLAYS) }
+pub fn plays(ctx: mut Ctx<Store>, mode: i32) {
+    ctx.store.coats.spectate(mode == SPECTATOR and ctx.words.client < DISPLAYS)
+    haunt(mut ctx)
+}
+
+/// Whether an armor stand that is invisible would be a ghost to a spectator with this pack.
+pub fn ghosts(ctx: Ctx<Store>) -> bool { return ctx.words.client >= GHOSTS or ctx.store.look.hidden.stands }
+
+/// Has the engine show no mobs with armor stands to a player who would see those.
+pub fn haunt(ctx: mut Ctx<Store>) {
+    if ctx.words.client >= DISPLAYS { return }
+    let on = ctx.store.coats.is_spectator() and ghosts(ctx)
+    ctx.haunts(on)
+}
 
 /// How far above the floor of its place a stand is whose model is shown from `side`. The model goes by it (`feet` in tools/textures/coats.js).
 ///
