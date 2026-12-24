@@ -62,7 +62,9 @@ export default {
         row.as = mounts.known.get(id)?.type
         await client.useEntity(id)
         const apartFrom = seated === row.as
-        const on = () => apartFrom ? /armor_?stand/i.test(mounts.known.get(mounts.riding)?.type) : mounts.riding === id
+        // 1.8 has one seat in a boat, so the player and the chest get one each (`engine/steps/s047_107/seats.calx`).
+        const besideChest = what === 'oak_chest_boat' && ctx.protocol < 107
+        const on = () => apartFrom || besideChest ? (besideChest ? /slime/i : /armor_?stand/i).test(mounts.known.get(mounts.riding)?.type) : mounts.riding === id
         if (!await ctx.until(on, 2000)) { ctx.problem(`${what}, shown as ${row.as}: a right click doesn't get the player on it`); await this.away(ctx, selector); continue }
         await ctx.idle(200)
         if (mounts.seat !== 0) ctx.problem(`${what}: the player has seat ${mounts.seat + 1}, and the first one steers`)
@@ -98,7 +100,7 @@ export default {
         const seat = mounts.riding
         if (!on()) ctx.problem(`${what}: the player is no longer on it`)
         else if (!await ride(ctx, { shift: true }, () => mounts.riding === null, 2000)) ctx.problem(`${what}: the sneak key doesn't get the player off`)
-        else if (apartFrom && !await ctx.until(() => !mounts.position(seat), 1000)) ctx.problem(`${what}: the seat of its rider is left when they are off`)
+        else if ((apartFrom || besideChest) && !await ctx.until(() => !mounts.position(seat), 1000)) ctx.problem(`${what}: the seat of its rider is left when they are off`)
         await ride(ctx, {}, () => true, 100)
         await this.away(ctx, selector)
         if (water) await server.order(`fill ${p.x - 1} ${floor} ${p.z - 1} ${p.x + 1} -61 ${p.z + 24} minecraft:grass_block`)

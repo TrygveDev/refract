@@ -3,6 +3,7 @@
 /// already on the client. Sending an integer to a byte watcher breaks rendering.
 module steps.s047_107.metadata
 
+import step.{Ctx}
 import steps.s047_107.fish.{WHICH}
 import steps.s047_107.items.{down}
 import steps.s047_107.names.{UNSEEN}
@@ -143,6 +144,27 @@ pub fn value(store: Store, r: mut Reader, w: mut Writer, kind: i32, index: i32, 
 /// The mobs whose entry 11 says whether they are young.
 const YOUNG: [i32; 12] = [54, 57, 90, 91, 92, 93, 95, 96, 98, 100, 101, 120]
 
+/// A stand is as bright as the place of its feet, which may be in the ground. So the step from 1.16.2 to 1.16.1 has every stand without a size burn: the game draws it,
+/// its name and what it wears at full brightness then, and flames as wide as it is. 1.8.0 has the protocol of 1.8.9 but no stands without a size, and shows two
+/// blocks of flames. So none burns once a click has told that this is 1.8.0.
+const BURNS: u8 = 0x01
+const NO_SIZE: u8 = 0x10
+
+fn flags(entity: Entity, solid: bool) -> u8 {
+    let burns = not (entity.marker and solid)
+    return (if burns { entity.flags } else { entity.flags & ~BURNS }) | (if entity.using_item { 16 } else { 0 }) | (if entity.swims or entity.kind == CLOUD { UNSEEN } else { 0 })
+}
+
+/// Tells the client whether stand `id` burns, once it is known which game this is.
+pub fn light(ctx: mut Ctx<Store>, id: i32) {
+    let entity = ctx.store.entities.get(id) else return
+    if not entity.marker or entity.flags & BURNS == 0 { return }
+    var w = Writer.new()
+    w.varint(id)
+    for byte in [0u8, flags(entity, ctx.store.solid), 127u8] { w.u8(byte) }
+    ctx.to_client("entity_metadata", w)
+}
+
 /// Converts one complete list, retaining hand state across partial updates. Gives the entity's name if that is in it, which is empty if it has none.
 pub fn convert(store: Store, entity: mut Entity, r: mut Reader, w: mut Writer) -> String? ! Error {
     var flags_changed = false
@@ -167,6 +189,10 @@ pub fn convert(store: Store, entity: mut Entity, r: mut Reader, w: mut Writer) -
             match (index, ty) {
                 (2, 3) => name = some(try r.string(32767)),
                 (3, 6) => entity.shows = try r.bool(),
+                (10, 0) if entity.kind == 30 or entity.kind == -78 => {
+                    entity.marker = (try r.u8()) & NO_SIZE != 0
+                    flags_changed = true
+                },
                 (11, 6) if YOUNG.contains(entity.kind) => entity.child = try r.bool(),
                 (11, 1) if entity.kind == 55 or entity.kind == 62 => entity.size = u8.wrap(try r.varint()),
                 _ => {},
@@ -177,7 +203,7 @@ pub fn convert(store: Store, entity: mut Entity, r: mut Reader, w: mut Writer) -
     }
     if flags_changed {
         w.u8(0)
-        w.u8(entity.flags | (if entity.using_item { 16 } else { 0 }) | (if entity.swims or entity.kind == CLOUD { UNSEEN } else { 0 }))
+        w.u8(flags(entity, store.solid))
     }
     w.u8(127)
     return name

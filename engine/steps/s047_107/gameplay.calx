@@ -10,6 +10,7 @@ import steps.s047_107.clouds
 import steps.s047_107.fish.{clicked}
 import steps.s047_107.inventory
 import steps.s047_107.inventory.{plain, uses}
+import steps.s047_107.metadata.{light}
 import steps.s047_107.names.{teamed, under, update_all, walked}
 import steps.s047_107.off_hand.{SHIELD}
 import steps.s047_107.seats
@@ -200,14 +201,21 @@ struct Interact {}
 impl Handler<Store> for Interact {
     fn run(ctx: mut Ctx<Store>) ! Error {
         var body = Writer.new()
-        let id = seats.under(try ctx.r.varint())
-        // The stand of a cloud has a size on 1.8.0, and a newer game never aims at a cloud.
-        if seats.is_aboard(ctx.store, id) or ctx.store.clouds.get(id) != none {
+        let aimed = try ctx.r.varint()
+        // Only 1.8.0 can click on a stand without a size, since it gives each one a size.
+        let cloud = ctx.store.clouds.get(aimed) != none
+        if not ctx.store.solid and (cloud or of(aimed) != none or ctx.store.entities.get(aimed)?.marker == some(true)) {
+            clicked(mut ctx)
+            var stands = List<i32>()
+            for (one, it) in ctx.store.entities { if it.marker { stands.push(one) } }
+            for one in stands { light(mut ctx, one) }
+        }
+        let id = seats.under(ctx.store, aimed)
+        if cloud or seats.is_aboard(ctx.store, id) {
             swing(mut ctx)
             return
         }
         let swimmer = of(id)
-        if swimmer != none { clicked(mut ctx) }
         body.varint(swimmer ?? under(id))
         let action = try ctx.r.varint()
         body.varint(action)
@@ -218,6 +226,14 @@ impl Handler<Store> for Interact {
         }
         if action == 2 {
             try ctx.r.copy_to(mut body, 12usize)
+            // The game says no more of a stand, and a boat takes only what comes next.
+            if aimed < 0 and id >= 0 and ctx.store.entities.get(aimed) != none {
+                body.varint(0)
+                ctx.to_server("use_entity", body)
+                body = Writer.new()
+                body.varint(id)
+                body.varint(0)
+            }
         } else if action != 0 {
             fail "unknown 1.8 interaction {action}"
         }

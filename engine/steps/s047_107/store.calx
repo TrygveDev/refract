@@ -33,6 +33,8 @@ pub struct Entity {
     pub swims: bool = false
     /// Somebody who rides it has a seat of their own (`seats`).
     pub carries: bool = false
+    /// It is an armor stand without a size (`metadata.flags`).
+    pub marker: bool = false
     /// Which one it is to the teams, if it is a mob.
     pub uuid: Uuid = Uuid { most: 0, least: 0 }
 }
