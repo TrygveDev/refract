@@ -1,6 +1,6 @@
 // Direct online login checks against a local session service, with and without Refract.
 //   node upstream/check-online.mjs --calcite <binary> --calcite-src <checkout> [--task <slot>]
-//        [--bundle build/plugin/refract.calcite] [--trusted] [--expect-mismatch] [--heap-only] [--no-compression] [--record]
+//        [--bundle build/plugin/refract.calcite] [--trusted] [--no-compression] [--record]
 //   node upstream/check-online.mjs --legacy-online --calcite <binary> --bundle <path> [--task <slot>]
 //
 //   --legacy-clients 47,315,... selects a subset for a focused --legacy-online run.
@@ -15,9 +15,6 @@
 // test in memory. Check the lookup and the returned identity on both ends, then
 // require a login disconnect when the same service refuses that name. This tests
 // Calcite's handling of local replies. No real player accounts are involved.
-//
-// --expect-mismatch is for a Calcite build from before the change: the 26.4 bot must then be
-// refused, with Calcite's "Signature mismatch" line in the log.
 //
 // Run `npm ci` in tests/harness first. `calx` on PATH must be the toolchain the checkout builds
 // with. Every server and bot it starts is stopped before it exits.
@@ -37,7 +34,7 @@ import { cacheRoot } from '../tests/harness/lib/paths.js'
 import { assertFree, portsFor, waitForPort } from '../tests/harness/lib/ports.js'
 import { startProcess, waitForLine } from '../tests/harness/lib/proc.js'
 import { chatKeyService } from '../tests/harness/lib/chat-keys.js'
-import { legacyLogin, loginEvidence, startSession } from './online-session.mjs'
+import { loginEvidence, startSession } from './online-session.mjs'
 import { sessionBot } from './bot.mjs'
 
 const here = path.dirname(fileURLToPath(import.meta.url))
@@ -184,28 +181,9 @@ function accepted (protocol, result) {
   return result.exact && result.identity && result.played
 }
 
-// Rejection baseline only. These attempts cannot add to authenticated.
-async function legacyRefusal (proc, protocol) {
-  const username = 'Probe' + protocol
-  const attempt = session.begin(username)
-  const from = proc.lines.length
-  const r = await legacyLogin(ports.backend, protocol, username)
-  const log = proc.lines.slice(from).join('\n')
-  const reason = r.kicked && JSON.parse(r.kicked)
-  check(`${protocol} gets the plugin's online login refusal`,
-    r.ended && !r.error && !r.encryptionRequested &&
-    (reason?.text ?? reason) === 'This server cannot authenticate this client version.')
-  check(`${protocol} has no session lookup, profile or play`,
-    attempt.count() === 0 && !r.success && !r.states.includes('configuration') &&
-    !r.states.includes('play') && !log.includes('UUID of player ') && !log.includes('] logged in'))
-}
-
 if (!fs.existsSync(calcite)) throw new Error('pass --calcite <calcite binary>')
 if (!fs.existsSync(bundle)) throw new Error(`no bundle at ${bundle}: run plugin/build.sh first`)
 
-if (flag('--legacy-online') && (flag('--heap-only') || flag('--expect-mismatch'))) {
-  throw new Error('--legacy-online requires a host with legacy login')
-}
 const legacyProtocols = flag('--legacy-clients')
   ? option('--legacy-clients', '').split(',').map(toProtocol)
   : PROTOCOLS.filter(id => id < (chatKeys ? 776 : 778))
@@ -217,81 +195,79 @@ if (chatKeys && (!flag('--legacy-online') || flag('--record') || legacyProtocols
   throw new Error('--secure-chat or --any-chat goes with --legacy-online, for protocols below 776, and records nothing')
 }
 const authenticated = {}
-if (flag('--record') && (compression < 0 || flag('--heap-only') || flag('--expect-mismatch') || flag('--trusted') || process.env.REFRACT_EXPLICIT_GRANT === '1')) {
+if (flag('--record') && (compression < 0 || flag('--trusted') || process.env.REFRACT_EXPLICIT_GRANT === '1')) {
   throw new Error('Only a standard drop-in installation can record online results')
 }
 
 // Check both encrypted admission and rejection before recording a protocol.
-if (!flag('--heap-only') && !flag('--expect-mismatch')) {
-  const { startLegacySession } = await import('./legacy-session.mjs')
-  const { olderSessionClient } = await import('./older-client.mjs')
-  const { legacySessionClient } = await import('./legacy-client.mjs')
-  const mock = await startLegacySession(ports.spare[0])
-  let local
-  try {
-    local = await startDiscovery(ports.spare[1], mock.url)
-    await withServer({ plugin: true, discovery: local.url }, async proc => {
-      check('the plugin loads', proc.lines.some(line => /Loaded plugin refract /.test(line)))
-      for (const protocol of legacyProtocols) {
-        const connect = protocol >= 776 ? legacySessionClient : olderSessionClient
-        const start = results.length
-        const name = 'Probe' + protocol
-        for (const refuse of chatKeys ? [false] : [true, false]) {
-          const attempt = mock.begin(name, refuse)
-          const from = proc.lines.length
-          const tag = `${protocol} ${refuse ? 'invalid' : 'valid'} session`
-          try {
-            const translations = refuse ? null : collectTranslations(protocol)
-            const r = await connect(protocol, ports.backend, { ...attempt, compression, keys: chatKeys?.certify(attempt.uuid), observe: translations?.observe })
-            const marker = refuse ? `Username '${name}' tried to join with an invalid session` : `${name} lost connection: Disconnected`
-            await waitForLine(proc, new RegExp(marker), 5000, marker)
-            const log = proc.lines.slice(from).join('\n')
-            check(`${tag} matches one local join and one lookup`, r.announced === protocol && r.exact && attempt.matches())
-            if (refuse) {
-              check(`${tag} gets an encrypted refusal without a profile or play`,
-                r.refused && !r.identity && !r.played && !r.chunks && log.includes(marker) &&
-                !log.includes('UUID of player ') && !log.includes('] logged in') && !log.includes(`<${name}>`))
-            } else {
-              const { issues } = translations.result()
-              check(`${tag} resolves translated registries and Play IDs`, !issues.length, JSON.stringify(issues[0]))
-              check(`${tag} uses the verified UUID on both sides`,
-                r.identity && log.includes(`UUID of player ${name} is ${attempt.uuid}`) &&
-                log.includes(`${name}[`) && log.includes('] logged in'))
-              if (secureChat && protocol <= 760) {
-                check(`${tag} is told why neither a message nor /me goes through, stays in, and gets an answer to /help`, r.unheard && !log.includes(`<${name}>`) && !log.includes(`* ${name}`))
-                continue
-              }
-              check(`${tag} reaches Play, loads ground, ${secureChat ? 'signs what they say' : 'chats'} and leaves`,
-                r.played && log.includes(`<${name}> probe-`) && log.includes(marker), `${r.chunks} chunks`)
-              // The server marks what nobody signed.
-              if (chatKeys) check(`${tag} is heard as ${protocol <= 760 ? 'not secure' : 'signed'}`, log.includes(`[Not Secure] <${name}> probe-`) === protocol <= 760)
+const { startLegacySession } = await import('./legacy-session.mjs')
+const { olderSessionClient } = await import('./older-client.mjs')
+const { legacySessionClient } = await import('./legacy-client.mjs')
+const mock = await startLegacySession(ports.spare[0])
+let local
+try {
+  local = await startDiscovery(ports.spare[1], mock.url)
+  await withServer({ plugin: true, discovery: local.url }, async proc => {
+    check('the plugin loads', proc.lines.some(line => /Loaded plugin refract /.test(line)))
+    for (const protocol of legacyProtocols) {
+      const connect = protocol >= 776 ? legacySessionClient : olderSessionClient
+      const start = results.length
+      const name = 'Probe' + protocol
+      for (const refuse of chatKeys ? [false] : [true, false]) {
+        const attempt = mock.begin(name, refuse)
+        const from = proc.lines.length
+        const tag = `${protocol} ${refuse ? 'invalid' : 'valid'} session`
+        try {
+          const translations = refuse ? null : collectTranslations(protocol)
+          const r = await connect(protocol, ports.backend, { ...attempt, compression, keys: chatKeys?.certify(attempt.uuid), observe: translations?.observe })
+          const marker = refuse ? `Username '${name}' tried to join with an invalid session` : `${name} lost connection: Disconnected`
+          await waitForLine(proc, new RegExp(marker), 5000, marker)
+          const log = proc.lines.slice(from).join('\n')
+          check(`${tag} matches one local join and one lookup`, r.announced === protocol && r.exact && attempt.matches())
+          if (refuse) {
+            check(`${tag} gets an encrypted refusal without a profile or play`,
+              r.refused && !r.identity && !r.played && !r.chunks && log.includes(marker) &&
+              !log.includes('UUID of player ') && !log.includes('] logged in') && !log.includes(`<${name}>`))
+          } else {
+            const { issues } = translations.result()
+            check(`${tag} resolves translated registries and Play IDs`, !issues.length, JSON.stringify(issues[0]))
+            check(`${tag} uses the verified UUID on both sides`,
+              r.identity && log.includes(`UUID of player ${name} is ${attempt.uuid}`) &&
+              log.includes(`${name}[`) && log.includes('] logged in'))
+            if (secureChat && protocol <= 760) {
+              check(`${tag} is told why neither a message nor /me goes through, stays in, and gets an answer to /help`, r.unheard && !log.includes(`<${name}>`) && !log.includes(`* ${name}`))
+              continue
             }
-          } catch (err) {
-            const { joins, lookups } = attempt.counts()
-            check(tag, false, `${err.message} (${joins} joins, ${lookups} lookups)`)
+            check(`${tag} reaches Play, loads ground, ${secureChat ? 'signs what they say' : 'chats'} and leaves`,
+              r.played && log.includes(`<${name}> probe-`) && log.includes(marker), `${r.chunks} chunks`)
+            // The server marks what nobody signed.
+            if (chatKeys) check(`${tag} is heard as ${protocol <= 760 ? 'not secure' : 'signed'}`, log.includes(`[Not Secure] <${name}> probe-`) === protocol <= 760)
           }
+        } catch (err) {
+          const { joins, lookups } = attempt.counts()
+          check(tag, false, `${err.message} (${joins} joins, ${lookups} lookups)`)
         }
-        if (results.slice(start).every(Boolean)) authenticated[protocol] = { online: true }
       }
-      if (chatKeys) {
-        const said = proc.lines.filter(line => /WARN\]: .*can't chat on this server/.test(line)).length
-        const wanted = secureChat && legacyProtocols.some(id => id <= 760) ? 1 : 0
-        check('the log says who can\'t chat, once and only where it happens', said === wanted, `${said} times`)
-      }
-      // How long its calls took, for whoever reads this.
-      proc.child.stdin.write('profile plugins\n')
-      await waitForLine(proc, /refract .* over budget/, 5000, 'the profile').then(line => console.log(line), () => {})
-      const faults = translationFaults(proc.lines.join('\n'))
-      check('no translation errors or plugin budget faults', !faults.length, faults[0])
-    })
-  } finally {
-    await local?.close()
-    await mock.close()
-  }
-  if (flag('--legacy-online')) {
-    if (results.every(Boolean) && flag('--record')) refresh(authenticated)
-    process.exit(results.every(Boolean) ? 0 : 1)
-  }
+      if (results.slice(start).every(Boolean)) authenticated[protocol] = { online: true }
+    }
+    if (chatKeys) {
+      const said = proc.lines.filter(line => /WARN\]: .*can't chat on this server/.test(line)).length
+      const wanted = secureChat && legacyProtocols.some(id => id <= 760) ? 1 : 0
+      check('the log says who can\'t chat, once and only where it happens', said === wanted, `${said} times`)
+    }
+    // How long its calls took, for whoever reads this.
+    proc.child.stdin.write('profile plugins\n')
+    await waitForLine(proc, /refract .* over budget/, 5000, 'the profile').then(line => console.log(line), () => {})
+    const faults = translationFaults(proc.lines.join('\n'))
+    check('no translation errors or plugin budget faults', !faults.length, faults[0])
+  })
+} finally {
+  await local?.close()
+  await mock.close()
+}
+if (flag('--legacy-online')) {
+  if (results.every(Boolean) && flag('--record')) refresh(authenticated)
+  process.exit(results.every(Boolean) ? 0 : 1)
 }
 
 if (!fs.existsSync(path.join(calciteSrc, 'src', 'rig', 'session.calx'))) throw new Error('pass --calcite-src <calcite checkout>')
@@ -311,19 +287,11 @@ try {
   await withServer({ plugin: true, discovery: discovery.url }, async (proc, dir) => {
     check('the plugin loads', proc.lines.some(l => /Loaded plugin refract /.test(l)))
     for (const protocol of [778, 779]) {
-      if (protocol === 778 && flag('--expect-mismatch')) {
-        const old = await join(proc, dir, protocol, 'mismatch')
-        check('778 fails with a signature mismatch before verification', old.rejectedLocally && old.mismatch, old.detail)
-        continue
-      }
       const denied = await join(proc, dir, protocol, 'deny-' + protocol, true)
       check(`${protocol} makes one matching request answered with 204`, denied.exact, denied.detail)
       check(`${protocol} gets an invalid-session disconnect without a profile or play`, denied.refused)
       const allowed = await join(proc, dir, protocol, 'allow-' + protocol)
       if (accepted(protocol, allowed)) authenticated[protocol] = { online: true }
-    }
-    if (flag('--heap-only') || flag('--expect-mismatch')) {
-      for (const protocol of [776, 777]) await legacyRefusal(proc, protocol)
     }
     check('no translation errors or plugin budget faults',
       translationFaults(proc.lines.join('\n')).length === 0)
@@ -335,7 +303,7 @@ try {
 
 const failed = results.filter(ok => !ok).length
 console.log(`${results.length - failed} passed, ${failed} failed`)
-if (!failed && flag('--record') && !flag('--trusted') && !flag('--expect-mismatch')) {
+if (!failed && flag('--record') && !flag('--trusted')) {
   refresh(authenticated)
 }
 process.exit(failed === 0 ? 0 : 1)
