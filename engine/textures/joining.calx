@@ -424,7 +424,7 @@ fn go_on<H: Host>(h: mut H, now: mut Now, step: u32, at: usize, piece: usize, an
             let r = recipe()
             let which = r.piece_of(piece)
             if which < r.ours() {
-                if let err(why) = there(h, which, answer) {
+                if let err(why) = brought(h, which, answer) {
                     // They may be fetched just now. `look` asks again.
                     now.why = "what Refract's own is made of isn't there: {why}"
                     now.stands = REFUSED
@@ -472,7 +472,7 @@ fn go_on<H: Host>(h: mut H, now: mut Now, step: u32, at: usize, piece: usize, an
 }
 
 // Says why not if `answer` isn't piece `piece` of what Refract's packs are made of.
-fn there<H: Host>(h: H, piece: usize, answer: Answer) ! String {
+fn brought<H: Host>(h: H, piece: usize, answer: Answer) ! String {
     if not answer.ok { fail answer.error.copy() }
     try h.is_piece(piece, answer.data)
 }
@@ -534,8 +534,8 @@ fn add<H: Host>(h: mut H, now: mut Now, at: usize, piece: usize, bytes: List<u8>
     }
     now.listing.hear(recipe(), now.about, job.theirs)
     now.about = []
-    let first = recipe().next(now.listing.pack, 0)
-    try go(mut h, mut now, OURS, at, first)
+    let ours = recipe().next(now.listing.pack, 0)
+    try go(mut h, mut now, OURS, at, ours)
 }
 
 fn served<H: Host>(h: mut H, now: mut Now, at: usize, answer: Answer) ! String {
@@ -986,7 +986,8 @@ fn it_waits_for_what_refracts_own_is_made_of() {
     assert(h.has(764) and h.log.len() == 1usize, "{h.log}")
     // But not forever.
     h = pretend(0)
-    _ = h.files.remove(ours_file(recipe().ours() - 1))
+    let r = recipe()
+    _ = h.files.remove(ours_file(r.piece_of(r.next(place_of(764)!, 0))))
     h.comes(764, 10000000)
     _ = h.runs()
     assert(h.serves.is_empty() and h.log.len() == 1usize and h.log[0].contains("isn't there"), "{h.log}")

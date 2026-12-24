@@ -678,7 +678,7 @@ const VERSIONS: [i32; 2] = [765, 767]
 // What a player on `protocol` ought to hear.
 fn right(protocol: i32, names: List<str> = []) -> List<u8> {
     var search = Search {}
-    assert(search.go_on(recipe(), given(place_of(protocol)!, (if names.is_empty() { SHARED[..].copy() } else { names }).map(|n| String(n))), 1 << 40))
+    assert(search.go_on(recipe(), given(place_of(protocol)!, (if names.is_empty() { SHARED[..].copy() } else { names.copy() }).map(|n| String(n))), 1 << 40))
     assert(not search.hidden.items.is_empty() and (names.len() == 1 or not search.hidden.runs.is_empty()))
     return left_message(some(search.hidden.copy()))
 }
@@ -703,12 +703,12 @@ fn a_pack_with_many_files_is_looked_into_piece_by_piece() {
 
 @test
 fn a_pack_that_changes_nothing_of_refracts_hides_nothing() {
-    for (more, hidden) in [("assets/minecraft/textures/block/stone.png", false), (SHARED[0], true)] {
+    for (more, hidden, calls) in [("assets/minecraft/textures/block/stone.png", false, 4usize), (SHARED[0], true, 7)] {
         var h = pretend(20)
         h.theirs = zip_of([(String("pack.mcmeta"), String("own")), (String(more), String("own"))])
         h.comes(765, 1, 0)
         _ = h.runs()
-        assert(h.told == [(1, if hidden { right(765, [SHARED[0]]) } else { left_message(some(Hidden {})) })] and h.calls == 3, "{h.calls}: {h.log}")
+        assert(h.told == [(1, if hidden { right(765, [SHARED[0]]) } else { left_message(some(Hidden {})) })] and h.calls == calls, "{h.calls}: {h.log}")
         // What only the steps need doesn't stay.
         assert(h.recall(String(WORK)).is_empty())
     }

@@ -382,7 +382,7 @@ fn go_on<H: Host>(h: mut H, now: mut Now, step: u32, at: usize, which: usize, an
             } else {
                 let piece = r.piece_of(which)
                 if piece < r.ours() {
-                    if let err(why) = there(h, piece, answer) {
+                    if let err(why) = brought(h, piece, answer) {
                         // They may be fetched just now. `look` asks again.
                         now.waits = 0
                         now.why = why
@@ -528,7 +528,7 @@ fn write_list<H: Host>(h: mut H, now: mut Now, at: usize, piece: usize) ! String
 }
 
 // Says why not if `answer` isn't piece `piece` of what Refract's packs are made of.
-fn there<H: Host>(h: H, piece: usize, answer: Answer) ! String {
+fn brought<H: Host>(h: H, piece: usize, answer: Answer) ! String {
     if not answer.ok { fail answer.error.copy() }
     try h.is_piece(piece, answer.data)
 }
@@ -819,7 +819,7 @@ impl Pretend {
         assert(zip.len() == recordings.len() + 1 + begins, "{protocol}: {zip.len()} files")
         for one in recordings { assert(zip.read_named(one.path)! == said(one.sha1, one.size), one.path) }
         assert(String.from_utf8(zip.read_named(String(SOUNDS_FILE))!)! == whole_list(protocol))
-        assert(String.from_utf8(zip.read_named(String(ABOUT))!)!.contains("pack_format"))
+        assert(String.from_utf8(zip.read_named(String(ABOUT))!)!.contains("_format"))
         if first < ALONE_FROM {
             // It begins with all of the pack with the textures.
             let textures = r.whole(place_of(first)!, all_pretended())

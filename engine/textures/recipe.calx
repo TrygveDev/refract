@@ -590,7 +590,10 @@ pub fn pretended() -> List<List<u8>> {
     for (i, p) in recipe().pieces.enumerate() {
         let some_of_it = [u8.wrap(i); 1024]
         var bytes = List<u8>()
-        while bytes.len() < p.len { bytes.extend(some_of_it[..(p.len - bytes.len()).min(1024)]) }
+        while bytes.len() < p.len {
+            let more = (p.len - bytes.len()).min(1024)
+            bytes.extend(some_of_it[..more])
+        }
         out.push(bytes)
     }
     return out
