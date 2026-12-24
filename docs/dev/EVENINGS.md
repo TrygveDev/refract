@@ -18,6 +18,7 @@ They are in `tests/harness/scenes/`, and [REAL_CLIENTS](REAL_CLIENTS.md) says ho
 | `evening-mobs.json` | Mobs that charge, run, leap and dive, animals about, mobs that are hurt and die, and what is left of them after a walk of 400 blocks, a death out of sight and a trip to the Nether |
 | `evening-more.json` | What no other scene has: a tool that may break only some blocks, a clock and compasses, a cloud on the ground, and more |
 | `evening-works.json` | Work: a tool on wood, copper, grass and a pumpkin, a cake with a candle, levers that move a lamp, a piston, a bulb, a dropper and a door, a repeater, a hopper, what falls, vines to climb and a pearl |
+| `evening-together.json` | What was new on 24 December, all at once: titles, a clear and a reset while a weapon loads, a sign, a lever, a chest and a stone by hand on newer blocks, a box in a chest, elytra out of it and on, a rocket into a wall of newer blocks and a chest opened there, the inventory in flight |
 | `changed-body.json` | A player and mobs whose size a plugin changed, and a player with little weight, strong legs, high steps, long arms and quick hands |
 | `typing-commands.json` | An operator who types the names of newer things |
 | `beside-newer-blocks.json` | A stone put beside, on and under a newer block, and on a floor of them |

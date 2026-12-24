@@ -244,10 +244,10 @@ out. All *read in the client's files* unless it says otherwise.
 ### Seen in tests, and not understood
 
 - **A hit that didn't hurt a llama** on 1.21.1, once, in the bots' `husbandry` with packs (run 51341940223). It passed when it was played again at once, and seven times of seven after that.
-- **Three parts of the bots' session are red on `main`** (*seen* on 24 December 2026, on `main` without anything else, two of them in run 51671049983 too):
+- **Two parts of the bots' session are red on `main`** (*seen* on 24 December 2026, on `main` without anything else, `operator` in run 51671049983 too). `falls` on 1.8.9 was the third, and there the stage was wrong.
   - `one-click` on 1.12.2 with the pack: after a candle that went with one click, a turtle egg set down in the same place gives the player haste before they touch it. *Suspected*: the button still counts as held, as the game says nothing after such a click.
-  - `falls` on 1.8.9: with Levitation III the player goes up by 0.108 of a block a tick, but by 0.029 in every fourth or fifth.
-  - `operator` on 1.13.2: nothing is offered for `time` and `timemarker` after `/time set` and `/time of <clock> set`.
+  - `operator` on 1.13.2: an operator who types `/time set ` is offered nothing, neither `noon` nor `day`. Sent, the command works. 1.13 to 1.13.2 have no `time`, so it is a word that asks the server (`engine/steps/s404_477/commands.calx`, `word()`), and
+    `timemarker` beside it asks as well. A game forgets its first question when it asks the second. `time` should ask only if nothing beside it does, as `one_asks` has it for newer names (`engine/steps/s777_778/commands.calx`). *Read in code*, and the bot sees both ask.
 
 ### Interface
 
