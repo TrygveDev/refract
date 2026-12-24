@@ -3,6 +3,7 @@ import test from 'node:test'
 import assert from 'node:assert/strict'
 import { deflateSync } from 'node:zlib'
 import { MIDDLE, WORN, coated, dressCoats, feet, onHead, seen } from './coats.js'
+import { itemId } from './data.js'
 import { Files } from './files.js'
 import { beneath } from './under.js'
 
@@ -112,6 +113,26 @@ test('what the game colors by the biome has its picture painted, and nothing els
   assert.deepEqual(shown, [{ gray: 'refract:block/petals_grass', plain: 'block/stem' }, { all: 'block/petals' }])
   assert.deepEqual(files.files.get('assets/refract/textures/block/petals_grass.png'), { kind: 2, file: 'textures/block/petals.png', color: 0x91BD59 })
   assert.ok(!files.files.has('assets/refract/textures/block/stem_grass.png'))
+})
+
+test('a coat that is see-through goes as an item the game draws so', () => {
+  const look = (name, veil, id) => ({ block: { name, facts: {}, looks: [{ parts: parts(name), states: [id], shape: { veil }, is: { collision: [] } }] }, bare: [] })
+  const itemsOf = coats => { const { items, blocks } = dressCoats(new Files(jarOf({ glass: POST, wall: POST }), jarOf({}), 736), coats); return blocks.map(b => items[b[3]]) }
+  assert.deepEqual(itemsOf([look('wall', 1, 1), look('glass', 2, 2)]), ['stone', 'ice'].map(itemId))
+})
+
+test('a head lies in front of the skull under it, which the game draws nearer than it is from 1.15 on', () => {
+  const width = protocol => {
+    const model = 'refract:code/piglin_piglin'
+    const newest = jarOf({ head: POST })
+    newest.files.set(`models/${model}.json`, newest.json('models/block/head.json'))
+    const files = new Files(newest, jarOf({}), protocol)
+    dressCoats(files, [{ block: { name: 'piglin_head', facts: {}, looks: [{ parts: [{ model }], states: [1], is: { collision: [] } }] }, bare: [] }])
+    const [{ from, to }] = files.files.get('assets/refract/models/coat/code/piglin_piglin.json').json.elements
+    return to[0] - from[0]
+  }
+  // By so much of its distance the skull comes nearer, and it is at most 16 blocks away.
+  assert.ok(width(578) - width(498) > 2 * 16 * 16 / 4096 * 0.99)
 })
 
 test('up to 1.12.2 a potted plant lies over the empty pot, which a pot is until the game is told what is in it', () => {

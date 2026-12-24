@@ -44,11 +44,12 @@ import steps.s777_778.looks.{ItemLooks}
 import steps.s777_778.maps.{DISPENSE_BEHAVIOR, Maps, SILENT_777}
 import steps.s777_778.numbers.{numbers_of}
 import steps.s777_778.own_lines
-import steps.s777_778.unseen.{ENCHANTMENTS, STORED_ENCHANTMENTS, Unseen, put, unshow}
+import steps.s777_778.quiet.{quiet}
+import steps.s777_778.unseen.{ENCHANTMENTS, STORED_ENCHANTMENTS, Unseen, leave_out, put, unshow}
 import textures.trims.{LACKS_PATTERNS, PICTURED}
 import types.hashed.{Hashed}
 import types.parts.{Parts}
-import types.patch.{ATTRIBUTE_MODIFIERS, CUSTOM_DATA, CUSTOM_NAME, DYED_COLOR_778, ITEM_NAME, JUKEBOX_PLAYABLE_778, OMEN_LEVEL_778, POTION_CONTENTS_778, POTION_SCALE_778, Patch, TRIM_778, UNBREAKABLE}
+import types.patch.{ATTRIBUTE_MODIFIERS, CUSTOM_DATA, CUSTOM_NAME, DYED_COLOR_778, ITEM_NAME, JUKEBOX_PLAYABLE_778, OMEN_LEVEL_778, POTION_CONTENTS_778, POTION_SCALE_778, Patch, TRIM_778}
 import types.substitute.{checked}
 import wire.{MAX_STRING, Reader, Writer, from_hex, to_hex}
 
@@ -132,18 +133,6 @@ pub struct Items {
     pub client: i32 = i32.MAX
     // The components nearly every stack has, for `Reader.pass_components`.
     forms: List<u8>
-}
-
-// Has the tooltip leave component `kind` out: beside the wear that shows the client what the item is (`looks`), or alone.
-fn hide(patch: mut Patch, kind: i32) ! Error {
-    // Not hidden as a whole, and one component that is.
-    let worn: List<u8> = [0, 1, u8.wrap(UNBREAKABLE)]
-    if patch.body_of(TOOLTIP_DISPLAY) == some(worn.copy()) {
-        try patch.take_out(TOOLTIP_DISPLAY, TOOLTIP_DISPLAY)
-        _ = patch.give(TOOLTIP_DISPLAY, TOOLTIP_DISPLAY, Writer.on([0, 2, u8.wrap(UNBREAKABLE), u8.wrap(kind)]))
-        return
-    }
-    _ = patch.give(TOOLTIP_DISPLAY, TOOLTIP_DISPLAY, Writer.on([0, 1, u8.wrap(kind)]))
 }
 
 impl Items {
@@ -244,6 +233,7 @@ impl Items {
         // A stack that says itself what it plays is another disc than the game's.
         let song = if named and depth == 0 and self.maps.down() and not patch.says(JUKEBOX_PLAYABLE_778) { own_lines.song_of(item, self.client) } else { none }
         if self.maps.down() {
+            if named and depth == 0 { try quiet(mut patch, item, self.songs, self.maps, self.client) }
             var others = List<(i32, Tag)>()
             if let its = song {
                 if let line = own_lines.line_of(its, self.client) { others.push((JUKEBOX_PLAYABLE_778, line)) }
@@ -286,7 +276,7 @@ impl Items {
             if named and depth == 0 { try own_lines.show(mut patch, item, song, self.songs, self.maps, self.client) }
             if let (_, dye, _) = own_leather(item, self.client, bare) {
                 _ = patch.give(DYED_COLOR_778, try self.dye(), dye)
-                if self.client >= HIDES_DYE_FROM { try hide(mut patch, try self.dye()) }
+                if self.client >= HIDES_DYE_FROM { _ = try patch.leave_out(try self.dye()) }
             }
             if let (shown, name, rarity) = self.goes_as(item, bare) {
                 try patch.stand_for(self.maps.ids, item, name, rarity, named, kinds)
@@ -379,21 +369,9 @@ impl Items {
 
     // Has the tooltip leave out what the game says of a potion, beside what the server has it leave out.
     fn cover(self, patch: mut Patch) ! Error {
-        let kind = (try self.maps.component(POTION_CONTENTS_778)) ?? POTION_CONTENTS_778
-        var hidden: List<i32> = []
-        if let body = patch.body_of(TOOLTIP_DISPLAY) {
-            var r = Reader.new(body)
-            if try r.bool() { return }
-            for _ in 0usize..(try r.count(MAX_LIST)) { hidden.push(try r.varint()) }
-            if hidden.contains(kind) { return }
-        }
-        hidden.push(kind)
-        var one = Writer.new()
-        one.bool(false)
-        one.varint(i32.wrap(hidden.len()))
-        for c in hidden { one.varint(c) }
-        try patch.take_out(TOOLTIP_DISPLAY, TOOLTIP_DISPLAY)
-        patch.add(TOOLTIP_DISPLAY, TOOLTIP_DISPLAY, one)
+        let before = patch.body_of(TOOLTIP_DISPLAY)
+        try leave_out(mut patch, POTION_CONTENTS_778, self.maps)
+        if patch.body_of(TOOLTIP_DISPLAY) == before { return }
         let note = (try patch.noted(BREW, CUSTOM_DATA)) ?? 0
         try patch.note(BREW, note | COVERED, CUSTOM_DATA)
     }

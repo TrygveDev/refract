@@ -182,7 +182,7 @@ impl Handler<Store> for RemoveEntities {
             let id = try ctx.r.varint()
             _ = ctx.store.entities.remove(id)
             gone.push(id)
-            if let seen = cushions.remove(mut ctx, id) { gone.push(seen) }
+            for seen in cushions.remove(mut ctx, id) { gone.push(seen) }
         }
         if gone.len() == n {
             ctx.pass()

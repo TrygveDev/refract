@@ -135,7 +135,7 @@ bold. **Name** says whether the player reads the real name when they aim at it, 
 | Cod | 0.5 × 0.3 | 1.13 | its item in the hand of an invisible Armor Stand (1.8 to 1.12.2) |  |
 | Copper Golem | 0.49 × 0.98 | 1.21.9 | Bat (1.8 to 1.10.2); Vex (1.11 to 1.20.4); Iron Golem (1.20.5 to 1.21.8) | yes |
 | Creaking | 0.9 × 2.7 | 1.21.2 | Skeleton (1.8 to 1.10.2); Wither Skeleton (1.11 to 1.21.1) | yes |
-| Cushion | 1 × 0.25 | 26.3 | a Falling Block of a carpet in its color, a quarter as high and clicked a whole block high, with an invisible seat (1.8 to 1.19.3); a Block Display of a carpet in its color, four times as high as a carpet (1.19.4 to 26.2) |  |
+| Cushion | 1 × 0.25 | 26.3 | a Falling Block of a carpet in its color, a quarter as high and clicked a whole block high, with an invisible seat (1.8 to 1.8.9); four Falling Blocks of a carpet in its color, one on the other, as high as a cushion and clicked a whole block high, with an invisible seat (1.9 to 1.19.3); a Block Display of a carpet in its color, four times as high as a carpet (1.19.4 to 26.2) |  |
 | Dark Oak Boat | 1.38 × 0.56 | 1.9 | Oak Boat (1.8 to 1.8.9) |  |
 | Dark Oak Boat with Chest | 1.38 × 0.56 | 1.19 | Oak Boat (1.8 to 1.8.9); Oak Boat with a smaller chest (1.9 to 1.18.2) | yes |
 | Dolphin | 0.9 × 0.6 | 1.13 | Squid, **0.95 × 0.95** (1.8 to 1.8.9); Squid (1.9 to 1.12.2) | yes |
@@ -176,7 +176,7 @@ bold. **Name** says whether the player reads the real name when they aim at it, 
 | Phantom | 0.9 × 0.5 | 1.13 | Bat, **0.5 × 0.9** (1.8 to 1.12.2) | yes |
 | Piglin | 0.6 × 1.95 | 1.16 | Zombie Pigman (1.8 to 1.15.2) | yes |
 | Piglin Brute | 0.6 × 1.95 | 1.16.2 | Zombie Pigman (1.8 to 1.15.2); Zombified Piglin (1.16 to 1.16.1) | yes |
-| Pillager | 0.6 × 1.95 | 1.14 | Witch (1.8 to 1.10.2); Vindicator (1.11 to 1.13.2) | yes |
+| Pillager | 0.6 × 1.95 | 1.14 | Zombie (1.8 to 1.10.2); Vindicator (1.11 to 1.13.2) | yes |
 | Polar Bear | 1.4 × 1.4 | 1.10 | Cow, **0.9 × 1.3** (1.8 to 1.8.9); Cow, **0.9 × 1.4** (1.9 to 1.9.4) | yes |
 | Poplar Boat | 1.38 × 0.56 | 26.3 | Oak Boat (1.8 to 26.2) | yes |
 | Poplar Boat with Chest | 1.38 × 0.56 | 26.3 | Oak Boat (1.8 to 1.8.9); Oak Boat with a smaller chest (1.9 to 1.18.2); Oak Boat with Chest (1.19 to 26.2) | yes |
@@ -199,7 +199,7 @@ bold. **Name** says whether the player reads the real name when they aim at it, 
 | Tropical Fish | 0.5 × 0.4 | 1.13 | its item in the hand of an invisible Armor Stand (1.8 to 1.12.2) |  |
 | Turtle | 1.2 × 0.4 | 1.13 | Squid, **0.95 × 0.95** (1.8 to 1.8.9); Squid, **0.8 × 0.8** (1.9 to 1.12.2) | yes |
 | Vex | 0.4 × 0.8 | 1.11 | Bat (1.8 to 1.10.2) | yes |
-| Vindicator | 0.6 × 1.95 | 1.11 | Witch (1.8 to 1.10.2) | yes |
+| Vindicator | 0.6 × 1.95 | 1.11 | Zombie (1.8 to 1.10.2) | yes |
 | Wandering Trader | 0.6 × 1.95 | 1.14 | Villager (1.8 to 1.13.2) | yes |
 | Warden | 0.9 × 2.9 | 1.19 | Iron Golem, **1.4 × 2.9** (1.8 to 1.8.9); Iron Golem, **1.4 × 2.7** (1.9 to 1.18.2) | yes |
 | Wind Charge | 0.31 × 0.31 | 1.20.3 | Small Fireball (1.8 to 1.8.9); Shulker Bullet (1.9 to 1.20.2) |  |
@@ -284,7 +284,7 @@ These are themselves, but their game is older than the look or the behaviour, so
 | Cod | wriggling, turning red when it is hit, being dark at night (1.8 to 1.12.2) |
 | Copper Golem | weathering, handling items (1.8 to 1.21.8); what it holds (1.8 to 1.10.2, 1.20.5 to 1.21.8) |
 | Creaking | glowing eyes, falling apart (1.8 to 1.21.1) |
-| Cushion | three quarters of its height (1.8 to 1.19.3) |
+| Cushion | three quarters of its height (1.8 to 1.8.9) |
 | Dark Oak Boat | shaking over bubbles (1.8 to 1.8.9) |
 | Dark Oak Boat with Chest | shaking over bubbles (1.8 to 1.12.2) |
 | Dolphin | baby (1.8 to 1.12.2) |

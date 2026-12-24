@@ -86,6 +86,12 @@ export const misread = png => png[25] === 0 || png[25] === 4 || (png[25] === 2 &
 const GHOST = 'assets/minecraft/textures/entity/armorstand/wood.png'
 const ghostly = protocol => protocol >= 573 ? 5 : 28
 
+/** The first protocol (1.19.3) that has lists of the pictures it puts together on one sheet, by what they are for, and the one for the models of blocks and items. */
+export const LISTED = 761
+const BLOCKS_LIST = 'assets/minecraft/atlases/blocks.json'
+/** Whether the game has the picture `name` for a model without a list. */
+export const inFolder = name => /^(\w+:)?(block|item)\//.test(name)
+
 /** The first protocol (1.17) that goes by the picture alone and draws the ghost of a stand wherever it draws one that can be seen (`rendertype_entity_translucent.fsh`). */
 export const GHOSTS = 755
 
@@ -226,7 +232,7 @@ export function shaped (jar, name) {
 /** Collects the files one pack needs. `newest` and `client` are jars. */
 export class Files {
   constructor (newest, client, protocol) {
-    Object.assign(this, { newest, client, protocol, files: new Map(), differing: new Map() })
+    Object.assign(this, { newest, client, protocol, files: new Map(), differing: new Map(), listed: new Set() })
   }
 
   /** Puts a file of our own in the pack. */
@@ -358,6 +364,14 @@ export class Files {
     this.files.set(`assets/minecraft/${file}`, this.readable(file))
     // How it moves.
     if (this.newest.has(`${file}.mcmeta`)) this.files.set(`assets/minecraft/${file}.mcmeta`, copy(`${file}.mcmeta`))
+  }
+
+  /** The picture `name` for a model of ours, from any folder. What isn't in those for blocks and items the game has for a model only if it is in a list, from 1.19.3 on. */
+  onSheet (name) {
+    this.texture(name)
+    if (this.protocol < LISTED || inFolder(name)) return
+    this.listed.add(bare(name))
+    this.files.set(BLOCKS_LIST, text({ sources: [...this.listed].sort().map(resource => ({ type: 'single', resource })) }))
   }
 
   /** The definition of item `name`, which games read from 1.21.4 on, with its models. */

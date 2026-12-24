@@ -43,6 +43,7 @@ pub const OMEN_LEVEL_778: i32 = 66
 /// What the lines of an enchantment the client lacks go into, and its glint (`steps.s777_778.unseen`).
 pub const LORE: i32 = 11
 pub const GLINT: i32 = 21
+const MAX_HIDDEN: usize = 256
 const LOOKED_AT: [i32; 16] = [MAX_DAMAGE, DAMAGE, UNBREAKABLE, ITEM_MODEL, ATTRIBUTE_MODIFIERS, CUSTOM_MODEL_DATA, TOOLTIP_DISPLAY, EQUIPPABLE, TRIM_778, LORE, GLINT, DYED_COLOR_778, JUKEBOX_PLAYABLE_778, POTION_CONTENTS_778, POTION_SCALE_778, OMEN_LEVEL_778]
 
 /// A component patch as it is written, with what a stand-in's mark and name need to know of it.
@@ -317,6 +318,27 @@ impl Patch {
         let at = self.models.position(|m| m.0 == c) else return none
         let (_, start, inside, end) = self.models[at]
         return if start < end { some(self.range(inside, end)) } else { none }
+    }
+
+    /// Has the tooltip leave out component `kind` of the destination, beside what it leaves out already, and says whether that was
+    /// nothing. In the form of 1.21.5 to 26.3, without 26.4's `split_lines`.
+    pub fn leave_out(mut self, kind: i32) -> bool ! Error {
+        let first = not self.says(TOOLTIP_DISPLAY)
+        var hidden: List<i32> = []
+        if let body = self.body_of(TOOLTIP_DISPLAY) {
+            var r = Reader.new(body)
+            if try r.bool() { return false }
+            for _ in 0usize..(try r.count(MAX_HIDDEN)) { hidden.push(try r.varint()) }
+            if hidden.contains(kind) { return false }
+        }
+        hidden.push(kind)
+        var one = Writer.new()
+        one.bool(false)
+        one.varint(i32.wrap(hidden.len()))
+        for c in hidden { one.varint(c) }
+        try self.take_out(TOOLTIP_DISPLAY, TOOLTIP_DISPLAY)
+        self.add(TOOLTIP_DISPLAY, TOOLTIP_DISPLAY, one)
+        return first
     }
 
     /// Gives a stack that says nothing itself of `c`, one of `LOOKED_AT`, the body `one` for it, and

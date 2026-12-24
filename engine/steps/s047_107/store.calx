@@ -31,8 +31,16 @@ pub struct Entity {
     /// Which fish it is, one more than the damage of its item, or 0 if it is none, and whether there is a stand that shows it (`fish`).
     pub fish: u8 = 0
     pub swims: bool = false
+    /// Somebody who rides it has a seat of their own (`seats`).
+    pub carries: bool = false
     /// Which one it is to the teams, if it is a mob.
     pub uuid: Uuid = Uuid { most: 0, least: 0 }
+}
+
+/// Where somebody has a seat of their own (`seats`): how far ahead of the middle, in blocks.
+pub struct Seat {
+    pub rider: i32
+    pub ahead: f64
 }
 
 /// A boss bar has no native 1.8 representation: it is a line above the hotbar.
@@ -59,7 +67,9 @@ pub struct Store {
     pub sky: bool = true
     pub player: i32 = -1
     pub entities: Map<i32, Entity>
+    /// Who sits on what by itself, one on each, and who has a seat of their own there, from the thing to them.
     pub riders: Map<i32, i32>
+    pub seats: Map<i32, List<Seat>>
     /// The names of mobs that have one.
     pub names: Map<i32, String>
     /// Those of them that sneak and have a stand, and where the player is.
@@ -109,6 +119,7 @@ pub fn create() -> Store {
         particles: maps.table(107, 47, Registry.Particle) ?? panic("missing particles"),
         entities: Map<i32, Entity>(),
         riders: Map<i32, i32>(),
+        seats: Map<i32, List<Seat>>(),
         names: Map<i32, String>(),
         faint: Set<i32>(),
         teams: Map<String, String>(),

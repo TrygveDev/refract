@@ -254,8 +254,8 @@ there (`Stop`). A handler sends by name, and `Node.places` says where a name is.
 each player, and with many of them on a server every table it reads beyond those has left the processor's cache.
 
 What looks at a server's packet before the steps do (stand-ins' names, notes on stacks, what the player digs with, picks, mounts, sounds)
-has its IDs in `Routes.looked_at`. A packet that isn't there goes straight to the steps, so something new that looks has to be added
-there too.
+has a bit in `Routes.looks`, which says for each ID who wants it. `Translator.enter` reads that number once and calls only those. A packet
+nobody wants goes straight to the steps. "Something that looks at packets" in [STEPS.md](STEPS.md) says how to add one.
 
 The host API is small:
 
