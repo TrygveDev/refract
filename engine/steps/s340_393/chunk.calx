@@ -196,15 +196,17 @@ fn kept(id: i32) -> bool {
 // What the client has at `pos` from now on.
 fn keep(store: mut Store, pos: Position, id: i32) {
     let (column, place) = (chunk_key(pos.x, pos.z), place_key(pos.x, pos.y, pos.z))
+    if id != 0 and store.has.contains(column) { store.has[column] |= 1 << ((pos.y >> 4) & 15) }
     if not kept(id) and not store.tiles.contains(column) { return }
     var tiles = store.tiles.remove(column) ?? Map<i32, i32>()
     if kept(id) { tiles.insert(place, id) } else { _ = tiles.remove(place) }
     if not tiles.is_empty() { store.tiles.insert(column, tiles) }
 }
 
-/// Shared 1.9.4–1.13 chunk body. Sky light follows the current dimension. Returns the blocks of a
-/// 1.13 chunk whose data is made here, and the chests, by `place_key`.
-pub fn chunk(ids: Ids, biomes: IdMap, sky: bool, r: mut Reader, w: mut Writer) -> Map<i32, i32> ! Error {
+/// Shared 1.9.4–1.13 chunk body. Sky light follows the current dimension. A full chunk becomes a partial one, with the
+/// same sections and no biomes, if the client `keeps` the one it has. Returns the blocks of a 1.13 chunk whose data is made here, and the
+/// chests, by `place_key`.
+pub fn chunk(ids: Ids, biomes: IdMap, sky: bool, r: mut Reader, w: mut Writer, keeps: bool = false) -> Map<i32, i32> ! Error {
     let x = try r.i32()
     let z = try r.i32()
     let full = try r.bool()
@@ -212,7 +214,7 @@ pub fn chunk(ids: Ids, biomes: IdMap, sky: bool, r: mut Reader, w: mut Writer) -
     if mask < 0 or mask > 65535 { fail "invalid section mask {mask}" }
     w.i32(x)
     w.i32(z)
-    w.bool(full)
+    w.bool(full and not keeps)
     w.varint(mask)
     let size = try r.length(2097152usize)
     let after = try r.narrow(size)
@@ -227,7 +229,7 @@ pub fn chunk(ids: Ids, biomes: IdMap, sky: bool, r: mut Reader, w: mut Writer) -
     if full {
         for _ in 0..256 {
             let biome = if ids.from == 393 { try r.i32() } else { i32(try r.u8()) }
-            w.u8(u8.wrap(biomes.get(biome) ?? 1))
+            if not keeps { w.u8(u8.wrap(biomes.get(biome) ?? 1)) }
         }
     }
     if r.left() != 0usize { fail "trailing chunk bytes: {r.left()}" }
@@ -261,6 +263,12 @@ pub fn chunk(ids: Ids, biomes: IdMap, sky: bool, r: mut Reader, w: mut Writer) -
 }
 
 /// Full or partial chunk including lights, biomes and block entities.
+///
+/// Up to 1.12.2 a full chunk is a new one, also where the game has that chunk already (`ChunkProviderClient.loadChunk`, 1.8.9 and 1.12.2 jars), and
+/// the entities stay with the old one. The game draws and hits only those of the chunks it has, so an item frame, a painting, an armor stand or a
+/// mob that stands still would be gone until it gets into another section. A server of that time sent a chunk once more as a partial one, which
+/// keeps them, and so does this. A partial one leaves the sections it doesn't have as they are. So if the client may have something in one of those,
+/// the chunk stays a full one.
 pub struct Chunk {}
 impl Handler<Store> for Chunk {
     fn run(ctx: mut Ctx<Store>) ! Error {
@@ -269,13 +277,16 @@ impl Handler<Store> for Chunk {
         let full = try ctx.r.bool()
         let mask = try ctx.r.varint()
         ctx.r.seek(start)
+        let had = ctx.store.has.get(key)
+        let keeps = full and (if let sections = had { sections & ~mask == 0 } else { false })
+        if full { ctx.store.has.insert(key, mask) } else if let sections = had { ctx.store.has.insert(key, sections | mask) }
         var tiles = Map<i32, i32>()
         var chests = Map<i32, i32>()
         if not full {
             // What was in a section that comes anew is gone, unless it comes with it.
             for (place, id) in ctx.store.tiles.remove(key) ?? Map<i32, i32>() { if mask & (1 << (place >> 12)) == 0 { tiles.insert(place, id) } }
         }
-        for (place, id) in try chunk(ctx.store.down, ctx.store.biomes, ctx.store.skylight, mut ctx.r, mut ctx.w) {
+        for (place, id) in try chunk(ctx.store.down, ctx.store.biomes, ctx.store.skylight, mut ctx.r, mut ctx.w, keeps: keeps) {
             if kept(id) { tiles.insert(place, id) }
             if chest(id) { chests.insert(place, id) }
         }
@@ -393,6 +404,7 @@ impl Handler<Store> for Unload {
     fn run(ctx: mut Ctx<Store>) ! Error {
         let key = chunk_key((try ctx.r.i32()) << 4, (try ctx.r.i32()) << 4)
         _ = ctx.store.tiles.remove(key)
+        _ = ctx.store.has.remove(key)
         ctx.store.chests.goes(key)
         ctx.pass()
     }
