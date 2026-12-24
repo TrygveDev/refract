@@ -151,7 +151,10 @@ fn item_and_world_variants_survive_or_substitute_at_the_correct_step() {
 @test
 fn action_bar_collection_and_pitch_reach_the_old_client() {
     var t = session(110, 335)
-    assert(to_hex(down(mut t, "title", [2, 3, 34, 97, 34], "chat")) == "0322612202")
+    var line = Writer.new()
+    line.string(String("\{\"text\":\"\",\"extra\":[\"§ra\"]\}"), MAX_STRING)
+    line.u8(2)
+    assert(to_hex(down(mut t, "title", [2, 3, 34, 97, 34], "chat")) == to_hex(line.into_bytes()))
     assert(to_hex(down(mut t, "title", [5], "title")) == "04")
     assert(to_hex(down(mut t, "collect", [1, 2, 7], "collect")) == "0102")
     let sound = down(mut t, "sound_effect", from_hex(String("a404010000000000000000000000003f8000003f800000")), "sound_effect")

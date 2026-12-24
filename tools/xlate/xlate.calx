@@ -3,7 +3,7 @@
 /// ```
 /// xlate --server <protocol> --client <protocol> --state <state> --bound <bound>
 ///       [--reverse-out <file>] [--times <file>] [--login <kind>] [--memory [--beside <protocols>]] [--settings <toml>] [--sounds] [--pack <url>]
-///       [--strict]
+///       [--clock <packets>] [--strict]
 /// ```
 ///
 /// Standard input is a stream of packets going `bound`, in the format of the side they come
@@ -39,6 +39,9 @@
 /// `--beside 47,340,340` has players of these versions get each packet too, after the one that is measured. Then little of
 /// what that one needs is still in the processor's cache when its next packet comes, as on a server with many players.
 /// The first three numbers but the time are then about all of them together.
+///
+/// `--clock 20` has the server's clock go on by one tick after every 20 input packets, for what the engine does by it: packets it
+/// keeps back, how long a dig takes, what a mob is heard doing. Without it that clock stands still.
 ///
 /// Exit status: 0 if no handler failed, 1 if a handler failed or the input wasn't a stream of
 /// frames, 2 if the arguments were wrong or the chain couldn't be built.
@@ -88,6 +91,8 @@ struct Args {
     memory: bool
     /// With --memory: the versions of players who get each packet too, with commas between them.
     beside: String?
+    /// The server's clock goes on by one tick after this many input packets. Not with --memory.
+    clock: i64?
     /// Refuse to start if any step of the chain leaves a packet unhandled.
     strict: bool
 }
@@ -200,8 +205,8 @@ fn put_labelled(to: mut List<u8>, frames: List<u8>, way: Bound, number: i64) {
 // Translates every whole frame in `input`. Translated packets going `only` are added to
 // `same`, packets sent the other way to `reverse`, and one line per problem to `lines`.
 // Without `only` each packet says which way it goes, and all of them end up labelled in `same`.
-// `first_packet` is the number of the first packet in `input`.
-fn translate(t: mut Translator, only: Bound?, input: List<u8>, first_packet: i64, same: mut List<u8>, reverse: mut List<u8>, lines: mut List<String>, times: mut Times) -> Tally {
+// `first_packet` is the number of the first packet in `input`, and a tick passes with every `tick_after` packets, if it is given.
+fn translate(t: mut Translator, only: Bound?, tick_after: i64?, input: List<u8>, first_packet: i64, same: mut List<u8>, reverse: mut List<u8>, lines: mut List<String>, times: mut Times) -> Tally {
     var tally = Tally { packets: 0, failed: 0, consumed: 0usize, broken: none }
     var out = Output.new()
     loop {
@@ -239,6 +244,8 @@ fn translate(t: mut Translator, only: Bound?, input: List<u8>, first_packet: i64
             },
         }
         let body = input[body_start..span_end]
+        // As the plugin does before each packet.
+        if let packets = tick_after { if t.times() { t.clock(number / packets) } }
         let began = times.begin()
         let routed = if bound == Bound.Clientbound { t.clientbound(id, body, mut out) } else { t.serverbound(id, body, mut out) }
         times.end(began)
@@ -399,6 +406,7 @@ fn main() {
     if bound == none and args.bound != "both" {
         usage_error("--bound must be clientbound, serverbound or both, not `{args.bound}`")
     }
+    if let packets = args.clock { if packets < 1 { usage_error("--clock is a number of packets, not {packets}") } }
     if args.memory {
         let heap = Heap.new(PLAYER_HEAP)
         let failed = match heap.run(|| weigh(heap, args, state, join, bound)) {
@@ -452,7 +460,7 @@ fn main() {
         let got = read(mut input, 65536usize)
         var same = List<u8>()
         var lines = List<String>()
-        let tally = translate(mut translator, bound, input, packets, mut same, mut reverse, mut lines, mut times)
+        let tally = translate(mut translator, bound, args.clock, input, packets, mut same, mut reverse, mut lines, mut times)
         packets += tally.packets
         failed += tally.failed
         write(same)
@@ -521,7 +529,7 @@ fn translates_a_stream_and_reports_what_it_dropped() {
     var reverse = List<u8>()
     var lines = List<String>()
     var times = Times { wanted: false, spent: [] }
-    let tally = translate(mut t, some(Bound.Clientbound), input, 0, mut same, mut reverse, mut lines, mut times)
+    let tally = translate(mut t, some(Bound.Clientbound), none, input, 0, mut same, mut reverse, mut lines, mut times)
     assert(tally.packets == 3 and tally.failed == 0 and tally.broken == none)
     assert(tally.consumed == 10usize)
     // keep_alive is ID 0x00 in 1.8.
@@ -540,7 +548,7 @@ fn the_handshake_goes_out_with_the_servers_protocol() {
     var reverse = List<u8>()
     var lines = List<String>()
     var times = Times { wanted: false, spent: [] }
-    let tally = translate(mut t, some(Bound.Serverbound), input, 0, mut same, mut reverse, mut lines, mut times)
+    let tally = translate(mut t, some(Bound.Serverbound), none, input, 0, mut same, mut reverse, mut lines, mut times)
     assert(tally.packets == 2 and lines.len() == 0usize)
     // 107 is 0x6B.
     assert(same == from_hex("0f006b096c6f63616c686f737463dd01 0100"))
@@ -554,7 +562,7 @@ fn a_stream_that_is_not_frames_stops() {
     var reverse = List<u8>()
     var lines = List<String>()
     var times = Times { wanted: false, spent: [] }
-    let tally = translate(mut t, some(Bound.Clientbound), from_hex("021f05 00 021f05"), 0, mut same, mut reverse, mut lines, mut times)
+    let tally = translate(mut t, some(Bound.Clientbound), none, from_hex("021f05 00 021f05"), 0, mut same, mut reverse, mut lines, mut times)
     assert(tally.packets == 1)
     assert((tally.broken ?? String("")) == "Frame length cannot be zero")
     assert(same == from_hex("020005"))
@@ -575,7 +583,7 @@ fn a_connection_goes_both_ways_and_says_which_packet_came_of_what() {
     var reverse = List<u8>()
     var lines = List<String>()
     var times = Times { wanted: false, spent: [] }
-    let tally = translate(mut t, none, from_hex("03001f05 03010005"), 0, mut same, mut reverse, mut lines, mut times)
+    let tally = translate(mut t, none, none, from_hex("03001f05 03010005"), 0, mut same, mut reverse, mut lines, mut times)
     assert(tally.packets == 2 and tally.consumed == 8usize and lines.len() == 0usize and reverse.len() == 0usize)
     // To the client as 0x00, of packet 0; to the server as 1.9's 0x0B, of packet 1.
     assert(to_hex(same) == "04000000050401010b05", to_hex(same))

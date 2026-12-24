@@ -291,6 +291,17 @@ enchantments that names none, and up to 1.12.2 one with the number -1, since the
 `Refract|unseen` in the item's own data is the number of lines, plus 1024 if the glint is ours. When a creative player hands the
 stack back, `unshow` takes them off by it.
 
+### Lines a stand-in writes by itself
+
+Some kinds of items write a line of their own below the name. Up to 1.20.4 Pigstep said "C418 - 13" and the pattern of a breeze "Globe", each below
+the right name, because the game wrote what it knows of the item it showed. `steps/s777_778/own_lines.calx` has the discs, the banner patterns, the two
+bottles that are a potion, and the vault, which is a spawner. For a client that lacks one it hides that line with `tooltip_display`, which is
+`hide_additional_tooltip` up to 1.21.4 and `HideFlags` 32 up to 1.20.4.
+
+A disc is called "Music Disc" like every other, so the line is replaced: by one above the lore, as for enchantments, and from 1.21 on by
+`jukebox_playable` on the stack, which makes the game write it. `Refract|line` in the item's own data says which it was, and `unshow` takes it off.
+A stack that has its own `tooltip_display` or `jukebox_playable` keeps it.
+
 ### Creative stacks
 
 A server in creative mode keeps the stack the player's game sends, and an older game only sends what it knows. So each

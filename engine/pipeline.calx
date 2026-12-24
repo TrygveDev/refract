@@ -3099,7 +3099,7 @@ impl Translator {
                     out.awaits = true
                     if let h = mut self.held { h.wait(ANSWER_TICKS) }
                 },
-                Effect.Likenesses { looks, how, most } => self.likeness.wear(looks.copy(), how, most),
+                Effect.Likenesses { looks, how, most, later } => self.likeness.wear(looks.copy(), how, most, later),
                 Effect.AskSheets => out.sheets = true,
                 // The host's own word, so it can always be read.
                 Effect.Sheets(sheets) => if let err(_) = self.likeness.hear(sheets.copy()) { self.likeness.clear() },
