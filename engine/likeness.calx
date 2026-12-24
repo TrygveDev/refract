@@ -123,6 +123,10 @@ const HOLDS_ON: i64 = 8
 const TICKS: i32 = 3
 const PACE: i64 = i64(TICKS)
 
+/// How many ticks the host may take to come back before it is asked again: half a minute. It has forgotten by then. And how many it takes at least.
+const FORGOTTEN: i64 = 600
+const SOONEST: i64 = 2
+
 /// How often the nearest are looked for, in ticks.
 const LOOKS_AROUND: i64 = 10
 
@@ -362,6 +366,8 @@ pub struct Likeness {
     /// Whether a mob is at something that goes on by itself, and when the host was last asked to come back for that (`Likenesses.wakes`).
     pub restless: bool = false
     woken: i64 = 0
+    /// Until when it isn't asked again.
+    trusted: i64 = 0
 }
 
 /// A display of a mob: its ID, its shape and which of that one's bones it is, its model, which item has that and its number in red there if that goes by wear, how much
@@ -419,6 +425,12 @@ impl Likeness {
 
     /// The client's world lies elsewhere now (`Ctx.moves_world`), and nobody moves the parts of a mob with it: all are shown anew.
     pub fn again(mut self) { self.anew = true }
+
+    /// The host has come back at `now` for the last time it was asked to (`Likenesses.wakes`), or for the time before that, which it had not forgotten.
+    pub fn woke(mut self, now: i64) { if now - self.woken >= SOONEST { self.trusted = now } }
+
+    /// The host can't come back.
+    pub fn unwoken(mut self) { self.trusted = self.now + PACE }
 
     /// Whether the client has no such pack, so that the time doesn't matter.
     pub fn is_idle(self) -> bool { return self.looks.is_empty() }
@@ -1017,10 +1029,12 @@ impl Likenesses {
         return out
     }
 
-    /// Whether the host has to come back in some ticks, because a mob goes on by itself and the client may say nothing until then.
+    /// Whether the host has to come back in some ticks, because a mob goes on by itself and the client may say nothing until then. It is asked once and not again before
+    /// it has come (`Likeness.woke`): on a server that is behind it comes late, and what every player asked meanwhile would come all at once.
     pub fn wakes(self, m: mut Likeness) -> bool {
-        if self.client >= TICKS_ALOUD or not m.restless or m.now - m.woken < PACE { return false }
+        if self.client >= TICKS_ALOUD or not m.restless or m.now < m.trusted { return false }
         m.woken = m.now
+        m.trusted = m.now + FORGOTTEN
         return true
     }
 
