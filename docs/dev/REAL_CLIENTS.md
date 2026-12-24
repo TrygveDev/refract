@@ -176,10 +176,10 @@ gh workflow run real-client.yml -f versions=eras -f control=false -f scenario=re
 ```
 
 The player looks at three newer blocks, holds a newer item, walks and says something. Then the server restarts under them, on Linux in place, and they do it all again. Then once more, and 35 seconds of standing about. Nobody gives them the
-item a second time. It needs a Calcite that [hands on players on older versions](CALCITE_LIMITS.md#what-the-host-controls), and [bots](TESTING.md#through-a-restart) do the same on all versions at once.
+item a second time. [Bots](TESTING.md#through-a-restart) do the same on all versions at once.
 
-On 23 December 2026 (run 51236368304) all twelve passed every check, and the pictures show the same blocks and the same item before and after both restarts. Look at them too, since no check sees
-what a block looks like. The world was back 0.8 to 3.6 seconds after the command.
+On 24 December 2026, on Calcite's `nightly-2026-12-24` (run 51556563431), all twelve passed every check, and the pictures show the same blocks and the same item before and after both restarts. Look at them too, since no check sees
+what a block looks like. The world was back 0.7 to 3.9 seconds after the command.
 
 That takes [a game that keeps its pack](ARCHITECTURE.md#the-plugin). In a run a few hours before (51212114022) each was offered it once more after a restart and loaded everything again, for 14 to 33 seconds up to
 1.18.2 on these machines, which draw without a graphics card and run two games at once. 1.18.2 answered after 32 seconds, and as Refract waits for 30 it lost its newer textures. 1.15.2 got only 1.1 blocks far
