@@ -1477,10 +1477,9 @@ fn who_dropped_all_packs_gets_them_with_the_copy_once_it_is_made() ! Error {
                 assert(packs_sent(rig).is_empty() and not try has_look(mut rig, item))
                 _ = rig.server("custom_payload", made_of(PLUGINS))
             }
-            assert((try offers_in(rig)).0 == [(PACK, String(URL)), made], "{client}: {rig.names()}")
-            assert(rig.answer(ACCEPTED).is_empty() and rig.answer(LOADED).is_empty())
-            assert(answers_about(mut rig, id, LOADED) == 1usize and rig.out.resend, "{client}")
-            assert(try has_look(mut rig, item))
+            assert((try offers_in(rig)).0 == [(PACK, String(URL)), made.copy()], "{client}: {rig.names()}")
+            assert(rig.answer(ACCEPTED).is_empty() and rig.answer(LOADED).is_empty() and rig.out.resend, "{client}")
+            assert(answers_about(mut rig, id, LOADED) == 1usize and try has_look(mut rig, item), "{client}")
             // Once is enough, and a copy it can't use either doesn't come again.
             _ = rig.server("custom_payload", made_of(PLUGINS))
             assert(packs_sent(rig).is_empty(), "{client}")
@@ -1525,7 +1524,7 @@ fn who_dropped_all_packs_gets_them_with_the_copy_once_it_is_made() ! Error {
         _ = alone.server("add_resource_pack", theirs(id, PLUGINS))
         assert(alone.answer(DECLINED).is_empty() and answers_about(mut alone, id, unusable) == 1usize)
         _ = alone.server("custom_payload", made_of(PLUGINS))
-        assert((try offers_in(alone)).0 == [made], "{client}")
+        assert((try offers_in(alone)).0 == [made.copy()], "{client}")
     }
     // From 1.21.9 on they can read it, so something else is wrong with it.
     var newer = Rig.new(773, ON)
