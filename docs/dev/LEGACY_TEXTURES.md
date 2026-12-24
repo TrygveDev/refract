@@ -452,7 +452,8 @@ With [the window that moves](WHOLE_HEIGHT.md), and with [`true_heights`](../../p
 A pack is known by its SHA-1, and one with clouds is another pack for each of these versions. So it has the same picture under a name no game asks for, `textures/environment/unused.png`, which is just as long
 (`textures.recipe.recipe`). Nothing else differs, not the size and not where anything is in it, so all the recipe says goes for both, and Refract only has a second SHA-1 for each (`textures.looks.Pack`).
 Which of the two a server makes is settled when it starts (`plugin/clouds.calx`), and a player's connection sees it by the address, which ends in the SHA-1. Who changes the setting has the packs made once more, and
-players download theirs again.
+players download theirs again. *Seen* in Mojang's own 1.8.9, 1.12.2 and 1.16.5 with the pack (`tests/harness/scenes/clouds.json`): from y 101 the clouds are overhead with `whole_height = true` (run 51628583427), and there are none
+with `false` (run 51628595075).
 
 ## 4. Shape and behaviour
 
