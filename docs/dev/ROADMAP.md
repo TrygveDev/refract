@@ -227,6 +227,10 @@ out. All *read in the client's files* unless it says otherwise.
 ### Seen in tests, and not understood
 
 - **A hit that didn't hurt a llama** on 1.21.1, once, in the bots' `husbandry` with packs (run 51341940223). It passed when it was played again at once, and seven times of seven after that.
+- **Three parts of the bots' session are red on `main`** (*seen* on 24 December 2026, on `main` without anything else, two of them in run 51671049983 too):
+  - `one-click` on 1.12.2 with the pack: after a candle that went with one click, a turtle egg set down in the same place gives the player haste before they touch it. *Suspected*: the button still counts as held, as the game says nothing after such a click.
+  - `falls` on 1.8.9: with Levitation III the player goes up by 0.108 of a block a tick, but by 0.029 in every fourth or fifth.
+  - `operator` on 1.13.2: nothing is offered for `time` and `timemarker` after `/time set` and `/time of <clock> set`.
 
 ### Interface
 
