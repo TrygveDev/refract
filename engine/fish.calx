@@ -1,0 +1,70 @@
+/// Fish for the games that have none, 1.8 to 1.12.2, and for players without the pack (`likeness` shows the real ones from 1.9 on).
+///
+/// Cod, salmon and tropical fish are silverfish there and a pufferfish a squid, so every river would be full of vermin. But those games have all four as items. So
+/// where such a fish is, an armor stand nobody sees holds that item, with its head where the fish looks, and nobody sees the silverfish either. What the player aims at
+/// and hits is still that one: the stand has no size.
+///
+/// A fish that rides something is told no places. For as long it is the silverfish.
+module fish
+
+import std.math.{PI, cos, sin}
+
+/// What each fish is to 1.13, and the damage of its item up to 1.12.2, where it is raw fish.
+pub const KINDS: [(i32, u8); 4] = [(8, 0), (57, 1), (72, 2), (52, 3)]
+pub const RAW_FISH: i16 = 349
+
+/// The ID of the stand of entity 0. No server gives out these, and nothing else in Refract does (`likeness`, `textures.looks`, `steps.s047_107.names`).
+pub const STANDS: i32 = -1879048192
+pub const LAST: i32 = 0x10000000
+/// How many there are at once: each is one more thing that the game draws.
+pub const MOST: i32 = 128
+
+pub const ARMOR_STAND: u8 = 30
+/// Bits of an entity's flags. A stand is as bright as the place its feet are in, a block and a half below what it holds, and in the ground that is black. One
+/// that burns is always bright (`RenderManager.renderEntityStatic`, 1.8.9 and 1.12.2 jars), and has no flames, as they are as wide as it is.
+pub const BURNS: u8 = 0x01
+pub const UNSEEN: u8 = 0x20
+
+/// How high above its feet the middle of each is, in blocks, by the damage of its item.
+const MIDDLES: [f64; 4] = [0.15, 0.2, 0.2, 0.35]
+/// How far behind the stand that is which it holds, in blocks.
+const BEHIND: f64 = 0.1768
+
+/// How a stand holds a fish so that it is upright and swims ahead. The picture of one has its head at the lower left.
+pub struct Held {
+    /// How its arm is turned, in degrees.
+    pub arm: [f32; 3]
+    /// Where that has the middle of the fish: to the left of the stand, or below 0 to the right, and above its feet, in blocks.
+    left: f64
+    up: f64
+}
+
+/// In its right hand on 1.8: by `ModelBiped.postRenderArm`, `LayerHeldItem`, `ItemCameraTransforms` and `RenderItem` of the 1.8.9 jar, with `item/cod.json`.
+pub fn on_1_8() -> Held { return Held { arm: [180.0, -45.0, 90.0], left: 0.25, up: 1.6674 } }
+
+/// In its left hand from 1.9 on, by the same of the 1.9 and 1.12.2 jars. In the right one it would be nearly a block beside the stand.
+pub fn on_1_9() -> Held { return Held { arm: [180.0, 45.0, -90.0], left: -0.25, up: 1.6606 } }
+
+fn units(blocks: f64) -> i64 { return i64.saturate((blocks * 4096.0 + 0.5).floor()) }
+
+impl Held {
+    /// How far from the fish with this `damage` that looks to `yaw` its stand is, in parts of a block of which there are 4096.
+    pub fn away(self, damage: u8, yaw: u8) -> [i64; 3] {
+        let angle = f64(yaw) / 128.0 * PI
+        return [-units(self.left * cos(angle) + BEHIND * sin(angle)), units(MIDDLES[usize(damage) & 3usize] - self.up), units(BEHIND * cos(angle) - self.left * sin(angle))]
+    }
+}
+
+/// The fish whose stand `id` is, if it is one of these.
+pub fn of(id: i32) -> i32? { return if id >= STANDS and id < STANDS + LAST { some(id - STANDS) } else { none } }
+
+@test
+fn a_stand_is_beside_the_fish_wherever_it_looks() {
+    // South, west, north and east: a quarter to its right and a bit ahead of it on 1.8, and to its left from 1.9 on.
+    for (yaw, right, left) in [(0u8, [-1024i64, 724], [1024i64, 724]), (64u8, [-724i64, -1024], [-724i64, 1024]), (128u8, [1024i64, -724], [-1024i64, -724]), (192u8, [724i64, 1024], [724i64, -1024])] {
+        for (held, at) in [(on_1_8(), right), (on_1_9(), left)] {
+            let to = held.away(0, yaw)
+            assert((to[0] - at[0]).abs() < 2 and (to[2] - at[1]).abs() < 2, "{yaw}: {to[0]} {to[2]}")
+        }
+    }
+}

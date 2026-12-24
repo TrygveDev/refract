@@ -527,7 +527,7 @@ fn a_fish_is_its_item_on_a_stand() ! Error {
     var t = try translator(107)
     var out = Output.new()
     let (data, moves, looks, stands) = (0x39, 0x25, 0x27, 0x4A)
-    // Nobody sees the silverfish. A quarter to its right and a bit behind it, a block and a half down, is a stand that nobody sees either and that burns, so
+    // Nobody sees the silverfish. A quarter to its right and a bit ahead of it, a block and a half down, is a stand that nobody sees either and that burns, so
     // it isn't dark. It has no size and holds a raw fish with its head ahead.
     let place = "00000108000007cf00000115000000"
     let stand = "15 85808080091e{place}000000000000 0021 0a12 ee43340000c234000042b40000 7f".replace(" ", "").replace("158580", "15 8580")
@@ -567,6 +567,11 @@ fn a_fish_nobody_sees_or_that_rides_has_no_stand() ! Error {
         _ = t.clientbound(packet, from_hex(on), mut out)
         assert(all(out).contains("15 85808080091e") and all(out).ends_with("28 0500207f"), all(out))
     }
+    // Nobody can aim at the mob, so the name of a name tag always shows, three tenths of a block up.
+    _ = t.clientbound(data, from_hex("05 0203 03426f62 ff"), mut out)
+    assert(all(out).contains(", 15 858080800a1e000001100000080900000110") and all(out).contains("8203426f620301"), all(out))
+    _ = t.clientbound(data, from_hex("05 0203 00 ff"), mut out)
+    assert(all(out).ends_with(", 19 01858080800a"), all(out))
     // It is gone with the fish, and a silverfish is one.
     _ = t.clientbound(0x30, from_hex("0105"), mut out)
     assert(all(out) == "19 0105, 19 018580808009", all(out))
