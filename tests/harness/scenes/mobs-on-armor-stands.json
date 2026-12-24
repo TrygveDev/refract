@@ -15,7 +15,7 @@
     { "command": "summon cow -1.9 -60 4 {NoAI:1b,Silent:1b,variant:\"minecraft:cold\",Rotation:[180f,0f]}" },
     { "command": "summon cow 0.4 -60 4.6 {NoAI:1b,Silent:1b,variant:\"minecraft:warm\",Rotation:[110f,0f]}" },
     { "command": "summon copper_golem 2 -60 3.4 {NoAI:1b,Silent:1b,Rotation:[200f,0f]}" },
-    { "command": "summon cow 3.6 -60 4.5 {NoAI:1b,Silent:1b,Age:-24000,variant:\"minecraft:cold\",Rotation:[135f,0f]}" },
+    { "command": "summon cow -4.2 -60 5.4 {NoAI:1b,Silent:1b,Age:-24000,variant:\"minecraft:cold\",Rotation:[215f,0f]}" },
     { "wait": 2500 },
     { "shot": "a cold cow, a warm one, a golem and a calf, near" },
     { "stand": [0.5, 0, -7.5], "look": [0.5, 0.8, 4.5] },

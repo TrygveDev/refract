@@ -122,8 +122,10 @@ const MAX_KNOWN: usize = 4096
 const MAX_LIST: usize = 65536
 /// More than an item can be used, for the kinds of packets that go by wear.
 const MOST_WORN: i32 = 2048
-/// Up to so many blocks from the player the parts on armor stands turn every tick, and every other one up to twice as many. Farther off it is every third.
+/// Up to so many blocks from the player the parts on armor stands turn every tick, if the mob is one of the nearest few. Else it is every other one up to twice as many
+/// blocks, and farther off every third.
 const CLOSE: f64 = 16.0
+const CLOSEST: usize = 8
 
 /// The kinds of packets that are alike (`alike.calx`). Those that show a model have three for each number, from `MODELS` on.
 const SPAWNS: i32 = 1
@@ -239,9 +241,10 @@ struct Body {
     springs_to: f64 = 0.0
     name: List<u8> = []
     named: bool = false
-    /// Whether its data has come, whether it is one of the nearest, and what it rides. The server says where it is anew once it has got off.
+    /// Whether its data has come, whether it is one of the nearest, how many are nearer, and what it rides. The server says where it is anew once it has got off.
     known: bool = false
     near: bool
+    nearer: usize = 0
     on: i32? = none
     lost: bool = false
     /// When it came.
@@ -413,7 +416,7 @@ impl Likeness {
     // How many ticks pass between two turns of a mob's parts on armor stands.
     fn every(self, b: Body) -> i64 {
         let far = self.far(b)
-        return if far < CLOSE * CLOSE { 1 } else if far < 4.0 * CLOSE * CLOSE { 2 } else { 3 }
+        return if far < CLOSE * CLOSE and b.nearer < CLOSEST { 1 } else if far < 4.0 * CLOSE * CLOSE { 2 } else { 3 }
     }
 
     // The displays of a mob.
@@ -462,8 +465,11 @@ impl Likeness {
         var left = self.most * DISPLAYS_EACH
         var wanted = 0usize
         for b in self.mobs.values() { wanted += self.takes(b) }
-        if self.mobs.len() <= self.most and wanted <= left {
-            for b in mut self.mobs.values() { b.near = true }
+        if self.mobs.len() <= self.most.min(CLOSEST) and wanted <= left {
+            for b in mut self.mobs.values() {
+                b.near = true
+                b.nearer = 0
+            }
             return
         }
         let eye = self.eye else return
@@ -477,7 +483,10 @@ impl Likeness {
         for (i, one) in all.enumerate() {
             let fits = i < self.most and one.2 <= left
             left = if fits { left - one.2 } else { 0 }
-            if let b = mut self.mobs.find(one.1) { b.near = fits }
+            if let b = mut self.mobs.find(one.1) {
+                b.near = fits
+                b.nearer = i
+            }
         }
     }
 }
@@ -1078,7 +1087,7 @@ impl Likenesses {
         let falls = b.dead and m.now - b.died <= i64(FALLS) + 1
         let s = self.stance(m, b, 0)
         let turns = falls or not s.is_like(b.posed)
-        if turns and (m.now + i64(b.first)) % m.every(b) == 0 {
+        if turns and (m.now + i64.wrap(b.nearer)) % m.every(b) == 0 {
             b.posed = s
             let (as_now, _) = stood(m, b, b.at, fallen(m, b, 0.5), s)
             self.strings.turn(mut b.puppet, as_now, mut out)
