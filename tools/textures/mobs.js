@@ -37,7 +37,10 @@ const BABY_ARMADILLO = { ...ARMADILLO, classes: ['animal/armadillo/BabyArmadillo
 const ALL_BUT_ITS_SHELL = ['body', 'tail', 'head', 'head_cube', 'right_ear', 'right_ear_cube', 'left_ear', 'left_ear_cube', ...PAWS]
 const BREEZE = { classes: ['monster/breeze/BreezeModel'], walk: ['BreezeAnimation', 'IDLE'] }
 const NAUTILUS = { classes: ['animal/nautilus/NautilusModel'], bones: ['upper_mouth', 'lower_mouth'], walk: ['NautilusAnimation', 'SWIMMING'] }
-const GHAST = { classes: ['animal/ghast/HappyGhastModel'], method: 'createBodyLayer', bones: Array.from({ length: 9 }, (_, i) => `tentacle${i}`) }
+const TENTACLES = Array.from({ length: 9 }, (_, i) => `tentacle${i}`)
+// `GhastModel.animateTentacles`: the sine of three tenths of a radian a tick, and each a radian ahead of the last.
+const DANGLING = { round: 2 * Math.PI / 0.3, rest: 1, clock: 1, bones: Object.fromEntries(TENTACLES.map((name, i) => [name, [[0, 0.2, 1, i - Math.PI / 2, 0.4]]])) }
+const GHAST = { classes: ['animal/ghast/HappyGhastModel'], method: 'createBodyLayer', bones: TENTACLES, waves: DANGLING }
 // Farm animals of cold and warm places. Older games have the usual ones.
 const COW = ['animal/cow/CowModel', 'QuadrupedModel']
 const PIG = ['animal/pig/PigModel', 'QuadrupedModel']
@@ -47,6 +50,74 @@ const BIRD = { method: 'createBodyLayer', bones: ['head', 'right_leg', 'left_leg
 // One cube in another, with nothing in it that moves by itself but what it has swallowed. `SulfurCubeRenderer.scale` draws both small and moves them down to the ground.
 const SULFUR_CUBE = { scale: 0.999, lower: 14.681, bones: ['cube'] }
 const SMALL_SULFUR_CUBE = { scale: 0.999, lower: 18.837, bones: ['cube'] }
+const DROWNED = { classes: ['monster/zombie/DrownedModel', ...ZOMBIE], method: 'createBodyLayerWithCustomLeftArmsAndLegs', bones: LIMBS }
+const SMALL_DROWNED = { classes: ['monster/zombie/BabyDrownedModel', 'monster/zombie/BabyZombieModel', ...ZOMBIE], method: 'createBodyLayer', bones: LIMBS }
+const PIGLIN = ['monster/piglin/PiglinModel', 'monster/piglin/AbstractPiglinModel', 'player/PlayerModel', 'HumanoidModel']
+// What flies or swims goes by the clock, whether it gets anywhere or not. In degrees a tick, as the game counts it.
+const hovering = (degrees, bones) => ({ round: 360 / degrees, rest: 1, clock: 1, bones })
+// A pose is told every three ticks, so wings that beat faster than that would seem to stand still. In degrees a tick, about the most that can be seen.
+const FLUTTER = 360 / 7
+// Both wings are level in the air, and on the ground turned by `resting` the way they are made.
+const beating = resting => hovering(FLUTTER, { right_wing: [[2, 0.15 * Math.PI], [1, 0, 1, 0, -resting]], left_wing: [[2, -0.15 * Math.PI], [1, 0, 1, 0, resting]] })
+const BEE = { method: 'createBodyLayer', bones: ['right_wing', 'left_wing'], turned: Object.fromEntries(['front_legs', 'middle_legs', 'back_legs'].map(leg => [leg, [Math.PI / 4, 0, 0]])) }
+// 16 degrees up and down, in place of the tenth of a radian they are made with.
+const PHANTOM = { classes: ['monster/phantom/PhantomModel'], method: 'createBodyLayer', lower: 21 }
+const flapping = side => [[2, side * 16 * Math.PI / 180, 1, 0, -side * 0.1]]
+const STRIDER = {
+  method: 'createBodyLayer',
+  bones: ['body', 'right_leg', 'left_leg'],
+  waves: { round: 2 * Math.PI / 0.75, gain: 4, legs: 1, bones: { body: [[2, 0.1, 2, -Math.PI / 2]], right_leg: [[0, 0.5, 1, Math.PI / 2], [2, 0.0436, 1, Math.PI]], left_leg: [[0, 0.5, 1, -Math.PI / 2], [2, 0.0436]] } }
+}
+// `WardenModel.animateWalk`. Its head hangs on its body, and sways the other way.
+const WARDEN = {
+  classes: ['monster/warden/WardenModel'],
+  bones: ['body', ...LIMBS],
+  waves: {
+    round: 2 * Math.PI / 0.8662,
+    gain: 6,
+    legs: 1,
+    bones: {
+      body: [[2, 0.05, 1, -Math.PI / 2], [0, 0.35]],
+      head: [[2, 0.15, 1, -Math.PI / 2], [0, 0.42, 1, Math.PI / 2]],
+      left_leg: [[0, 0.5]],
+      right_leg: [[0, -0.5]],
+      left_arm: [[0, -0.4]],
+      right_arm: [[0, -0.4, 1, -Math.PI / 2]]
+    }
+  }
+}
+// An axolotl in water (`AdultAxolotlModel.setupWaterHoveringAnimation`): its legs lie along it, and its tail goes from side to side.
+const trailing = (side, [x, y, z]) => [[0, 0, 1, 0, x], [1, 0, 1, 0, side * y], [2, 0, 1, 0, side * z]]
+const AXOLOTL = hovering(0.075 * 180 / Math.PI, {
+  tail: [[1, 0.5]],
+  left_hind_leg: trailing(1, [2.356, 0.471, 1.728]),
+  right_hind_leg: trailing(-1, [2.356, 0.471, 1.728]),
+  left_front_leg: trailing(1, [0.785, 2.042, 0]),
+  right_front_leg: trailing(-1, [0.785, 2.042, 0])
+})
+// Legs that swing by the way it has gone, but not as far as those of most mobs do (`Role.Leg` in bones.calx).
+const walking = (bones, pace = 0.6662) => ({ round: 2 * Math.PI / pace, gain: 1, legs: 1, bones })
+const paws = far => ({ right_hind_leg: [[0, far]], left_hind_leg: [[0, -far]], right_front_leg: [[0, -far]], left_front_leg: [[0, far]] })
+const STROLLING = { right_leg: [[0, 0.7]], left_leg: [[0, -0.7]] }
+// The arms are there twice: crossed, and at its sides. The hat is shown on illusioners alone (`IllusionerRenderer`).
+const ILLAGER = { classes: ['monster/illager/IllagerModel'], method: 'createBodyLayer', scale: 0.9375 }
+const DECOR = { method: 'createBodyLayer', bones: ['head'], without: ['right_chest', 'left_chest', ...PAWS] }
+const HOGLIN = { ...FOUR_LEGS, waves: walking(paws(-1.2), 1) }
+const DOLPHIN = { method: 'createBodyLayer', waves: { ...hovering(0.3 * 180 / Math.PI, { tail: [[0, -0.1]], tail_fin: [[0, -0.2]] }), gain: 10, rest: 0 } }
+// Its legs go faster on land, and slower in water, where it is most. This is between the two.
+const TURTLE = {
+  ...FOUR_LEGS,
+  waves: { ...walking({ right_front_leg: [[1, -0.8]], left_front_leg: [[1, 0.8]], right_hind_leg: [[1, -0.3]], left_hind_leg: [[1, 0.3]] }, 1.5), gain: 10 }
+}
+// A fish's tail beats all the time.
+const tail = (bone, far) => hovering(0.6 * 180 / Math.PI, { [bone]: [[1, -far, 1, -Math.PI / 2]] })
+const SALMON = { classes: ['animal/fish/SalmonModel'], method: 'createBodyLayer', bones: ['body_back'], waves: tail('body_back', 0.25) }
+// A parrot's wings beat as strong as it is fast, and hang at its sides when it stands.
+const fluttering = side => [[2, side], [2, side, 0], [2, 0, 1, 0, side * 0.0873]]
+const EARS = ['right_ear', 'left_ear']
+const CAMEL = { method: 'createBodyLayer', bones: ['head', ...PAWS] }
+const SIX_LEGS = ['right', 'left'].flatMap(side => ['front', 'mid', 'hind'].map(at => `${side}_${at}_leg`))
+const SNIFFER = { method: 'createBodyLayer', bones: ['body', 'head', ...SIX_LEGS], walk: ['SnifferAnimation', 'SNIFFER_WALK', ...EARS] }
 // What a nautilus wears is on its shell, which nothing moves. The rest of its body has no boxes there.
 const ON_A_SHELL = { bones: [], without: ['body', 'upper_mouth', 'inner_mouth', 'lower_mouth'] }
 const FROSTBITE = { classes: ['monster/zombie/FrostbiteModel', ...ZOMBIE], method: 'createBodyLayerWithCustomLeftArmsAndLegs', bones: LIMBS }
@@ -54,7 +125,9 @@ const FROSTBITE = { classes: ['monster/zombie/FrostbiteModel', ...ZOMBIE], metho
 /**
  * Shapes by name: the model class and what it needs besides, the method, what that is given, how large its picture is where the method doesn't
  * say, how much larger the game draws the mob and how much lower, in sixteenths of a block, the parts that move and those whose boxes aren't shown. A part comes after what it hangs on. With `walk`, the class and
- * the field of its own walk, or of how it hovers. Without, its legs swing as those of most mobs do, and tentacles dangle.
+ * the field of its own walk, or of how it hovers, and what of that is left out: parts that are none of `bones` and hold still here, or `root` for all of the mob at once. Without, its legs swing as those of most mobs do. With `turned`, parts that its code holds another way than they are made,
+ * and with `waves` how that has its bones go to and fro: how long a round is, how strong for its speed (`gain`) and at least (`rest`), how much its way (`legs`) and
+ * each tick (`clock`) bring it on, and for each bone around which axis (or along, 3 to 5), how far, how often in a round, from where in it, and what is always there.
  */
 export const SHAPES = {
   copper_golem: { ...GOLEM, bones: ['body', ...LIMBS] },
@@ -95,7 +168,98 @@ export const SHAPES = {
   sulfur_cube: { ...SULFUR_CUBE, classes: ['monster/slime/SulfurCubeModel'], method: 'createOuterBodyLayer' },
   sulfur_cube_inner: { ...SULFUR_CUBE, classes: ['monster/slime/SulfurCubeModel'], method: 'createInnerBodyLayer' },
   sulfur_cube_small: { ...SMALL_SULFUR_CUBE, classes: ['monster/slime/SmallSulfurCubeModel'], method: 'createOuterBodyLayer' },
-  sulfur_cube_small_inner: { ...SMALL_SULFUR_CUBE, classes: ['monster/slime/SmallSulfurCubeModel'], method: 'createInnerBodyLayer' }
+  sulfur_cube_small_inner: { ...SMALL_SULFUR_CUBE, classes: ['monster/slime/SmallSulfurCubeModel'], method: 'createInnerBodyLayer' },
+  // What only games without displays lack, for armor stands. Each part is one of those, so what hardly moves by itself, such as a piglin's ears, belongs to the part it is on.
+  drowned: { ...DROWNED, given: [{ grow: 0 }] },
+  drowned_clothes: { ...DROWNED, given: [{ grow: 0.25 }] },
+  drowned_baby: { ...SMALL_DROWNED, given: [{ grow: 0 }] },
+  drowned_baby_clothes: { ...SMALL_DROWNED, given: [{ grow: 0.25 }] },
+  piglin: { classes: ['monster/piglin/AdultPiglinModel', ...PIGLIN], method: 'createBodyLayer', bones: LIMBS },
+  piglin_baby: { classes: ['monster/piglin/BabyPiglinModel', ...PIGLIN], method: 'createBodyLayer', bones: LIMBS },
+  fox: { ...FOUR_LEGS, classes: ['animal/fox/AdultFoxModel', 'animal/fox/FoxModel'] },
+  fox_baby: { ...FOUR_LEGS, classes: ['animal/fox/BabyFoxModel', 'animal/fox/FoxModel'] },
+  bee: { ...BEE, classes: ['animal/bee/AdultBeeModel', 'animal/bee/BeeModel'], waves: beating(-0.2618) },
+  bee_baby: { ...BEE, classes: ['animal/bee/BabyBeeModel', 'animal/bee/BeeModel'], waves: beating(0.3491) },
+  phantom: {
+    ...PHANTOM,
+    bones: ['body', 'left_wing_base', 'left_wing_tip', 'right_wing_base', 'right_wing_tip', 'head'],
+    waves: hovering(7.448451, { left_wing_base: flapping(1), left_wing_tip: flapping(1), right_wing_base: flapping(-1), right_wing_tip: flapping(-1) })
+  },
+  phantom_eyes: { ...PHANTOM, bones: ['body', 'head'], without: ['body', 'tail_base', 'tail_tip', 'left_wing_base', 'left_wing_tip', 'right_wing_base', 'right_wing_tip'] },
+  axolotl: { classes: ['animal/axolotl/AdultAxolotlModel'], method: 'createBodyLayer', bones: ['head', 'tail', ...PAWS], waves: AXOLOTL },
+  axolotl_baby: { classes: ['animal/axolotl/BabyAxolotlModel'], method: 'createBodyLayer', bones: ['head', 'tail'], waves: hovering(0.075 * 180 / Math.PI, { tail: [[1, 0.5]] }) },
+  goat: { ...FOUR_LEGS, classes: ['animal/goat/GoatModel', 'QuadrupedModel'], bones: ['head', 'nose', ...PAWS] },
+  goat_baby: { ...FOUR_LEGS, classes: ['animal/goat/BabyGoatModel', 'animal/goat/GoatModel', 'QuadrupedModel'] },
+  strider: { ...STRIDER, classes: ['monster/strider/AdultStriderModel', 'monster/strider/StriderModel'] },
+  strider_baby: { ...STRIDER, classes: ['monster/strider/BabyStriderModel', 'monster/strider/StriderModel'] },
+  warden: { ...WARDEN, method: 'createBodyLayer' },
+  warden_glow: { ...WARDEN, method: 'createBioluminescentLayer' },
+  allay: {
+    classes: ['animal/allay/AllayModel'],
+    method: 'createBodyLayer',
+    bones: ['head', 'right_wing', 'left_wing'],
+    turned: { right_arm: [0, 0, 0.436], left_arm: [0, 0, -0.436] },
+    waves: hovering(20, { right_wing: [[0, 0, 1, 0, 0.436], [1, 0.15 * Math.PI, 1, 0, -Math.PI / 4]], left_wing: [[0, 0, 1, 0, 0.436], [1, -0.15 * Math.PI, 1, 0, Math.PI / 4]] })
+  },
+  frog: { classes: ['animal/frog/FrogModel'], method: 'createBodyLayer', bones: ['body', 'right_arm', 'left_arm', 'right_leg', 'left_leg'], without: ['tongue', 'croaking_body'], walk: ['FrogAnimation', 'FROG_WALK'] },
+  pillager: { ...ILLAGER, bones: LIMBS, without: ['hat', 'arms', 'left_shoulder'], waves: walking({ ...STROLLING, right_arm: [[0, -1]], left_arm: [[0, 1]] }) },
+  illager: { ...ILLAGER, bones: ['head', 'right_leg', 'left_leg'], without: ['hat', 'right_arm', 'left_arm'], waves: walking(STROLLING) },
+  illusioner: { ...ILLAGER, bones: ['head', 'right_leg', 'left_leg'], without: ['right_arm', 'left_arm'], waves: walking(STROLLING) },
+  wandering_trader: { classes: ['npc/VillagerModel'], method: 'createBodyModel', size: [64, 64], scale: 0.9375, bones: ['head', 'right_leg', 'left_leg'], waves: walking(STROLLING) },
+  hoglin: { ...HOGLIN, classes: ['monster/hoglin/HoglinModel'] },
+  hoglin_baby: { ...HOGLIN, classes: ['monster/hoglin/BabyHoglinModel', 'monster/hoglin/HoglinModel'] },
+  ravager: { classes: ['monster/ravager/RavagerModel'], method: 'createBodyLayer', bones: ['neck', 'head', ...PAWS], waves: walking(paws(0.4)) },
+  panda: { ...FOUR_LEGS, classes: ['animal/panda/PandaModel', 'QuadrupedModel'] },
+  panda_baby: { ...FOUR_LEGS, classes: ['animal/panda/BabyPandaModel', 'animal/panda/PandaModel', 'QuadrupedModel'] },
+  dolphin: { ...DOLPHIN, classes: ['animal/dolphin/DolphinModel'], bones: ['left_fin', 'right_fin', 'tail', 'tail_fin'] },
+  dolphin_baby: { ...DOLPHIN, classes: ['animal/dolphin/BabyDolphinModel', 'animal/dolphin/DolphinModel'], bones: ['left_fin', 'right_fin', 'tail', 'tail_fin'] },
+  turtle: { ...TURTLE, classes: ['animal/turtle/AdultTurtleModel', 'animal/turtle/TurtleModel', 'QuadrupedModel'], without: ['egg_belly'] },
+  turtle_baby: { ...TURTLE, classes: ['animal/turtle/BabyTurtleModel', 'animal/turtle/TurtleModel', 'QuadrupedModel'] },
+  cod: { classes: ['animal/fish/CodModel'], method: 'createBodyLayer', bones: ['tail_fin'], waves: tail('tail_fin', 0.45) },
+  salmon_small: { ...SALMON, scale: 0.5 },
+  salmon: SALMON,
+  salmon_large: { ...SALMON, scale: 1.5 },
+  // The second shape of each has the pattern. The game makes it 0.008 larger, which is too little to tell two stands apart from afar.
+  ...Object.fromEntries(['small', 'large'].flatMap(size => ['', '_pattern'].map(over => [`tropical_fish_${size}${over}`, {
+    classes: [`animal/fish/TropicalFish${size === 'small' ? 'Small' : 'Large'}Model`],
+    method: 'createBodyLayer',
+    given: [{ grow: over ? 0.05 : 0 }],
+    bones: ['tail'],
+    waves: tail('tail', 0.45)
+  }]))),
+  pufferfish_small: { classes: ['animal/fish/PufferfishSmallModel'], method: 'createBodyLayer', bones: [] },
+  pufferfish_mid: { classes: ['animal/fish/PufferfishMidModel'], method: 'createBodyLayer', bones: [] },
+  pufferfish_big: { classes: ['animal/fish/PufferfishBigModel'], method: 'createBodyLayer', bones: [] },
+  llama: { ...FOUR_LEGS, classes: ['animal/llama/LlamaModel'], given: [{ grow: 0 }], without: ['right_chest', 'left_chest'] },
+  llama_baby: { ...FOUR_LEGS, classes: ['animal/llama/BabyLlamaModel', 'animal/llama/LlamaModel'], given: [{ grow: 0 }], without: ['right_chest', 'left_chest'] },
+  // What a trader puts on one has nothing for the legs.
+  llama_decor: { ...DECOR, classes: ['animal/llama/LlamaModel'], given: [{ grow: 0.5 }] },
+  llama_baby_decor: { ...DECOR, classes: ['animal/llama/BabyLlamaModel', 'animal/llama/LlamaModel'], given: [{ grow: 0.2 }] },
+  polar_bear: { ...FOUR_LEGS, classes: ['animal/polarbear/PolarBearModel', 'QuadrupedModel'] },
+  polar_bear_baby: { ...FOUR_LEGS, classes: ['animal/polarbear/BabyPolarBearModel', 'animal/polarbear/PolarBearModel', 'QuadrupedModel'] },
+  husk: { classes: ['HumanoidModel'], method: 'createMesh', given: [{ grow: 0 }, 0], size: [64, 64], scale: 1.0625, bones: LIMBS },
+  stray_clothes: { classes: ['HumanoidModel'], method: 'createMesh', given: [{ grow: 0.25 }, 0], size: [64, 32], bones: LIMBS },
+  parrot: {
+    classes: ['animal/parrot/ParrotModel'],
+    method: 'createBodyLayer',
+    bones: ['head', 'left_wing', 'right_wing'],
+    waves: { ...hovering(FLUTTER, { left_wing: fluttering(-1), right_wing: fluttering(1) }), rest: 0 }
+  },
+  vex: {
+    classes: ['monster/vex/VexModel'],
+    method: 'createBodyLayer',
+    bones: ['head', 'left_wing', 'right_wing'],
+    turned: { body: [0.1571, 0, 0], right_arm: [0, 0, 0.6283], left_arm: [0, 0, -0.6283] },
+    waves: hovering(45.836624, {
+      left_wing: [[1, 0.2827, 1, 0, 1.0996], [0, 0, 1, 0, 0.4712], [2, 0, 1, 0, -0.4712]],
+      right_wing: [[1, -0.2827, 1, 0, -1.0996], [0, 0, 1, 0, 0.4712], [2, 0, 1, 0, 0.4712]]
+    })
+  },
+  tadpole: { classes: ['animal/frog/TadpoleModel'], method: 'createBodyLayer', bones: ['tail'], waves: hovering(0.3 * 180 / Math.PI, { tail: [[1, -0.25, 1, -Math.PI / 2]] }) },
+  camel: { ...CAMEL, classes: ['animal/camel/AdultCamelModel', 'animal/camel/CamelModel'], walk: ['CamelAnimation', 'CAMEL_WALK', 'root', 'tail', ...EARS] },
+  camel_baby: { ...CAMEL, classes: ['animal/camel/BabyCamelModel', 'animal/camel/CamelModel'], walk: ['CamelBabyAnimation', 'CAMEL_BABY_WALK', 'root', 'body', 'tail', ...EARS] },
+  sniffer: { ...SNIFFER, classes: ['animal/sniffer/SnifferModel'] },
+  sniffer_baby: { ...SNIFFER, classes: ['animal/sniffer/SniffletModel', 'animal/sniffer/SnifferModel'] }
 }
 
 const CLIMATES = ['temperate', 'cold', 'warm']
@@ -121,13 +285,77 @@ export const TYPES = {
   cow: { says: 'variant', baby: true, among: ['cow_variant', ...CLIMATES] },
   pig: { says: 'variant', baby: true, among: ['pig_variant', ...CLIMATES] },
   chicken: { says: 'variant', baby: true, among: ['chicken_variant', ...CLIMATES] },
-  sulfur_cube: { baby: true, like: 'cube' }
+  sulfur_cube: { baby: true, like: 'cube' },
+  drowned: { baby: true, like: 'zombie' },
+  piglin: { baby: true },
+  piglin_brute: {},
+  fox: { says: 'type', baby: true },
+  bee: { says: 'flags', baby: true },
+  phantom: {},
+  axolotl: { says: 'variant', baby: true },
+  goat: { baby: true },
+  strider: { says: 'suffocating', baby: true },
+  warden: {},
+  allay: {},
+  frog: { says: 'variant', among: ['frog_variant', 'temperate', 'warm', 'cold'], strides: [25, 1] },
+  pillager: {},
+  wandering_trader: {},
+  hoglin: { baby: true },
+  zoglin: { baby: true },
+  ravager: {},
+  // The gene that shows, for most of them: a brown or a weak one has it twice, and only that is said here.
+  panda: { says: 'main_gene', baby: true },
+  dolphin: { baby: true },
+  turtle: { baby: true },
+  cod: {},
+  // A small one is 0, but the server says nothing of one of the usual size.
+  salmon: { says: 'type', usual: 1 },
+  pufferfish: { says: 'puff_state' },
+  vindicator: {},
+  evoker: {},
+  illusioner: {},
+  llama: { says: 'variant', baby: true },
+  polar_bear: { baby: true },
+  husk: { baby: true, like: 'zombie' },
+  stray: { like: 'skeleton' },
+  trader_llama: { says: 'variant', baby: true },
+  parrot: { says: 'variant' },
+  vex: { says: 'flags' },
+  tadpole: {},
+  camel: { baby: true, strides: [6, 1] },
+  sniffer: { baby: true },
+  tropical_fish: { says: 'type_variant' }
 }
+
+// What the game colors the gray pictures of tropical fish with (`CommonColors.TEXTURE_TINT_COLORS`), and their patterns (`TropicalFish.Pattern`).
+const DYES = {
+  white: 0xF9FFFE,
+  orange: 0xF9801D,
+  magenta: 0xC74EBD,
+  light_blue: 0x3AB3DA,
+  yellow: 0xFED83D,
+  lime: 0x80C71F,
+  pink: 0xF38BAA,
+  gray: 0x474F52,
+  light_gray: 0x9D9D97,
+  cyan: 0x169C9C,
+  purple: 0x8932B8,
+  blue: 0x3C44AA,
+  brown: 0x835432,
+  green: 0x5E7C16,
+  red: 0xB02E26,
+  black: 0x1D1D21
+}
+const PATTERNS = { small: ['kob', 'sunstreak', 'snooper', 'dasher', 'brinely', 'spotty'], large: ['flopper', 'stripey', 'glitter', 'blockfish', 'betty', 'clayfish'] }
+// Nine in ten that the world makes are one of these (`TropicalFish.COMMON_VARIANTS`), but for the first, which stands for all others.
+const FISH = `kob white white, stripey orange gray, flopper gray gray, flopper gray blue, clayfish white gray, sunstreak blue gray, kob orange white, spotty pink light_blue,
+  blockfish purple yellow, clayfish white red, spotty white yellow, glitter white gray, clayfish white orange, dasher cyan pink, brinely lime light_blue, betty red white,
+  snooper gray red, blockfish red white, flopper white yellow, kob red white, sunstreak gray white, dasher cyan yellow, flopper yellow yellow`.split(',').map(f => f.trim().split(' '))
 
 /**
  * What a mob looks like: its type, for which of what it `says` (0 if nothing, and a yes is 1), whether as a baby, the first protocol that has it, how far its shadow
  * reaches (what its renderer tells `MobRenderer`), how high it is where its type doesn't say it, and its layers, one over the other: each a picture on a shape, and
- * whether it shines in the dark. A layer without a picture is what the mob has inside, in the middle of that shape. A mob that older games have too has no look for 0,
+ * whether it shines in the dark. One with a `color` has that times its picture. A layer without a picture is what the mob has inside, in the middle of that shape. A mob that older games have too has no look for 0,
  * and is drawn by them.
  */
 export const LOOKS = [
@@ -196,7 +424,91 @@ export const LOOKS = [
       { shape: `sulfur_cube${baby ? '_small' : ''}`, picture: `sulfur_cube/sulfur_cube_outer${baby ? '_small' : ''}` },
       { shape: `sulfur_cube${baby ? '_small' : ''}_inner`, ...kind === 0 && { picture: `sulfur_cube/sulfur_cube_inner${baby ? '_small' : ''}` } }
     ]
-  })))
+  }))),
+  ...['', '_baby'].map(age => ({
+    type: 'drowned',
+    kinds: [0],
+    baby: !!age,
+    since: 393,
+    shadow: age ? 0.25 : 0.5,
+    layers: [{ shape: `drowned${age}`, picture: `zombie/drowned${age}` }, { shape: `drowned${age}_clothes`, picture: `zombie/drowned_outer_layer${age}` }]
+  })),
+  { type: 'piglin', kinds: [0], since: 735, shadow: 0.5, layers: [{ shape: 'piglin', picture: 'piglin/piglin' }] },
+  { type: 'piglin', kinds: [0], baby: true, since: 735, shadow: 0.25, layers: [{ shape: 'piglin_baby', picture: 'piglin/piglin_baby' }] },
+  { type: 'piglin_brute', kinds: [0], since: 751, shadow: 0.5, layers: [{ shape: 'piglin', picture: 'piglin/piglin_brute' }] },
+  ...['fox', 'fox_snow'].flatMap((picture, kind) => ['', '_baby'].map(age => ({ type: 'fox', kinds: [kind], baby: !!age, since: 477, shadow: age ? 0.2 : 0.4, layers: [{ shape: `fox${age}`, picture: `fox/${picture}${age}` }] }))),
+  // A bee's bits: 2 rolls, 4 has stung, 8 carries nectar.
+  ...['bee', 'bee_nectar'].flatMap((picture, nectar) => ['', '_baby'].map(age => ({
+    type: 'bee',
+    kinds: [0, 2, 4, 6].map(bits => bits + 8 * nectar),
+    baby: !!age,
+    since: 573,
+    shadow: age ? 0.2 : 0.4,
+    layers: [{ shape: `bee${age}`, picture: `bee/${picture}${age}` }]
+  }))),
+  { type: 'phantom', kinds: [0], since: 393, shadow: 0.75, layers: [{ shape: 'phantom', picture: 'phantom/phantom' }, { shape: 'phantom_eyes', picture: 'phantom/phantom_eyes', shines: true }] },
+  ...['lucy', 'wild', 'gold', 'cyan', 'blue'].flatMap((color, kind) => ['', '_baby'].map(age => ({
+    type: 'axolotl',
+    kinds: [kind],
+    baby: !!age,
+    since: 755,
+    shadow: age ? 0.25 : 0.5,
+    layers: [{ shape: `axolotl${age}`, picture: `axolotl/axolotl_${color}${age}` }]
+  }))),
+  ...['', '_baby'].map(age => ({ type: 'goat', kinds: [0], baby: !!age, since: 755, shadow: age ? 0.35 : 0.7, layers: [{ shape: `goat${age}`, picture: `goat/goat${age}` }] })),
+  // One out of lava is cold.
+  ...['strider', 'strider_cold'].flatMap((picture, kind) => ['', '_baby'].map(age => ({ type: 'strider', kinds: [kind], baby: !!age, since: 735, shadow: age ? 0.25 : 0.5, layers: [{ shape: `strider${age}`, picture: `strider/${picture}${age}` }] }))),
+  { type: 'warden', kinds: [0], since: 759, shadow: 0.9, layers: [{ shape: 'warden', picture: 'warden/warden' }, { shape: 'warden_glow', picture: 'warden/warden_bioluminescent_layer', shines: true }] },
+  { type: 'allay', kinds: [0], since: 759, shadow: 0.4, layers: [{ shape: 'allay', picture: 'allay/allay' }] },
+  ...['temperate', 'warm', 'cold'].map((climate, kind) => ({ type: 'frog', kinds: [kind], since: 759, shadow: 0.3, layers: [{ shape: 'frog', picture: `frog/frog_${climate}` }] })),
+  { type: 'pillager', kinds: [0], since: 477, shadow: 0.5, layers: [{ shape: 'pillager', picture: 'illager/pillager' }] },
+  { type: 'wandering_trader', kinds: [0], since: 477, shadow: 0.5, layers: [{ shape: 'wandering_trader', picture: 'wandering_trader/wandering_trader' }] },
+  ...['hoglin', 'zoglin'].flatMap(type => ['', '_baby'].map(age => ({ type, kinds: [0], baby: !!age, since: 735, shadow: age ? 0.35 : 0.7, layers: [{ shape: `hoglin${age}`, picture: `hoglin/${type}${age}` }] }))),
+  { type: 'ravager', kinds: [0], since: 477, shadow: 1.1, layers: [{ shape: 'ravager', picture: 'illager/ravager' }] },
+  ...[[[0, 4, 5]], [[1], 'lazy'], [[2], 'worried'], [[3], 'playful'], [[6], 'aggressive']].flatMap(([kinds, gene]) => [false, true].map(baby => ({
+    type: 'panda',
+    kinds,
+    baby,
+    since: 477,
+    shadow: baby ? 0.45 : 0.9,
+    layers: [{ shape: `panda${baby ? '_baby' : ''}`, picture: `panda/${baby ? `${gene ? `${gene}_` : ''}panda_baby` : `panda${gene ? `_${gene}` : ''}`}` }]
+  }))),
+  ...['dolphin', 'turtle'].flatMap(type => ['', '_baby'].map(age => ({ type, kinds: [0], baby: !!age, since: 393, shadow: age ? 0.35 : 0.7, layers: [{ shape: `${type}${age}`, picture: `${type}/${type}${age}` }] }))),
+  { type: 'cod', kinds: [0], since: 393, shadow: 0.3, layers: [{ shape: 'cod', picture: 'fish/cod' }] },
+  ...['salmon_small', 'salmon', 'salmon_large'].map((shape, kind) => ({ type: 'salmon', kinds: [kind], since: 393, shadow: 0.4, layers: [{ shape, picture: 'fish/salmon' }] })),
+  ...['small', 'mid', 'big'].map((size, kind) => ({ type: 'pufferfish', kinds: [kind], since: 393, shadow: 0.1 + 0.1 * kind, layers: [{ shape: `pufferfish_${size}`, picture: 'fish/pufferfish' }] })),
+  ...[['vindicator', 315], ['evoker', 315], ['illusioner', 335]].map(([type, since]) => ({ type, kinds: [0], since, shadow: 0.5, layers: [{ shape: type === 'illusioner' ? type : 'illager', picture: `illager/${type}` }] })),
+  ...['creamy', 'white', 'brown', 'gray'].flatMap((color, kind) => ['', '_baby'].flatMap(age => [['llama', 315], ['trader_llama', 477]].map(([type, since]) => ({
+    type,
+    kinds: [kind],
+    baby: !!age,
+    since,
+    shadow: age ? 0.35 : 0.7,
+    layers: [{ shape: `llama${age}`, picture: `llama/llama_${color}${age}` }, ...type === 'llama' ? [] : [{ shape: `llama${age}_decor`, picture: `equipment/llama_body/trader_llama${age}` }]]
+  })))),
+  ...['', '_baby'].map(age => ({ type: 'polar_bear', kinds: [0], baby: !!age, since: 210, shadow: age ? 0.45 : 0.9, layers: [{ shape: `polar_bear${age}`, picture: `bear/polarbear${age}` }] })),
+  { type: 'husk', kinds: [0], since: 210, shadow: 0.5, layers: [{ shape: 'husk', picture: 'zombie/husk' }] },
+  { type: 'husk', kinds: [0], baby: true, since: 210, shadow: 0.25, layers: [{ shape: 'frostbite_baby', picture: 'zombie/husk_baby' }] },
+  { type: 'stray', kinds: [0], since: 210, shadow: 0.5, layers: [{ shape: 'bogged_sheared', picture: 'skeleton/stray' }, { shape: 'stray_clothes', picture: 'skeleton/stray_overlay' }] },
+  ...['red_blue', 'blue', 'green', 'yellow_blue', 'grey'].map((color, kind) => ({ type: 'parrot', kinds: [kind], since: 335, shadow: 0.3, layers: [{ shape: 'parrot', picture: `parrot/parrot_${color}` }] })),
+  // It is red in the face while it charges.
+  ...['vex', 'vex_charging'].map((picture, kind) => ({ type: 'vex', kinds: [kind], since: 315, shadow: 0.3, layers: [{ shape: 'vex', picture: `illager/${picture}`, shines: true }] })),
+  { type: 'tadpole', kinds: [0], since: 759, shadow: 0.14, layers: [{ shape: 'tadpole', picture: 'tadpole/tadpole' }] },
+  ...['', '_baby'].map(age => ({ type: 'camel', kinds: [0], baby: !!age, since: 761, shadow: age ? 0.35 : 0.7, layers: [{ shape: `camel${age}`, picture: `camel/camel${age}` }] })),
+  ...['', '_baby'].map(age => ({ type: 'sniffer', kinds: [0], baby: !!age, since: 762, shadow: age ? 0.55 : 1.1, layers: [{ shape: `sniffer${age}`, picture: `sniffer/${age ? 'snifflet' : 'sniffer'}` }] })),
+  ...FISH.map(([pattern, own, other]) => {
+    const size = PATTERNS.small.includes(pattern) ? 'small' : 'large'
+    const [at, picture] = [PATTERNS[size].indexOf(pattern), `fish/tropical_${size === 'small' ? 'a' : 'b'}`]
+    const dyes = Object.keys(DYES)
+    return {
+      type: 'tropical_fish',
+      // `TropicalFish.packVariant`
+      kinds: [(size === 'small' ? 0 : 1) + at * 256 + dyes.indexOf(own) * 65536 + dyes.indexOf(other) * 16777216],
+      since: 393,
+      shadow: 0.15,
+      layers: [{ shape: `tropical_fish_${size}`, picture, color: DYES[own] }, { shape: `tropical_fish_${size}_pattern`, picture: `${picture}_pattern_${at + 1}`, color: DYES[other] }]
+    }
+  })
 ]
 
 const COLORS = ['white', 'orange', 'magenta', 'light_blue', 'yellow', 'lime', 'pink', 'gray', 'light_gray', 'cyan', 'purple', 'blue', 'brown', 'green', 'red', 'black']
@@ -240,6 +552,10 @@ const withNumbers = look => ({
 const numbered = LOOKS.map(withNumbers)
 const gear = GEAR.map(withNumbers)
 
+// What a layer's picture is called in a pack, and one color on another.
+const calledAs = ({ picture, color }) => picture.replaceAll('/', '_') + (color === undefined ? '' : `_${color.toString(16)}`)
+const times = (a, b) => [16, 8, 0].reduce((all, by) => all * 256 + Math.round((a >> by & 255) * (b >> by & 255) / 255), 0)
+
 /**
  * What the plugin makes of a shape: the model of bone `part` with the picture `picture`, which is `file` in the jar, or the `sheet` that says where all of them are
  * joined. `worn` is 1 for the head of an armor stand, 2 more in a game that draws what it wears from behind too (up to 1.14.4, whose `LivingEntityRenderer` turns
@@ -247,11 +563,11 @@ const gear = GEAR.map(withNumbers)
  * (from 1.16.2 on, `ArmorStand.getLightProbePosition`), and 16 more for what shines, which lies on something of the same shape.
  */
 export function made (name, picture, part, file, worn = 0) {
-  const { classes, method, given = [], size = [0, 0], scale = 1, lower = 0, bones, without = [], walk } = SHAPES[name]
+  const { classes, method, given = [], size = [0, 0], scale = 1, lower = 0, bones, without = [], turned = {}, walk, waves } = SHAPES[name]
   const files = classes.map(c => `/${MODELS}${c}.class`)
-  const how = { method, given, size, scale, lower, bones, without, picture }
+  const how = { method, given, size, scale, lower, bones, without, turned, picture }
   if (part !== 'sheet') return mobPart([...files, file], { ...how, ...worn && { worn } }, part)
-  return mobPart(walk ? [...files, `/${WALKS}${walk[0]}.class`] : files, { ...how, walk: walk?.[1] ?? '' }, part)
+  return mobPart(walk ? [...files, `/${WALKS}${walk[0]}.class`] : files, { ...how, walk: walk?.slice(1).join(' ') ?? '', waves }, part)
 }
 
 /** The sheets, in the order the engine has the shapes in. */
@@ -276,16 +592,17 @@ export function dressMobs (pack, client, newest) {
   const known = new Map()
   // Puts the models of some layers into the pack, and gives the layers as the engine has them. What a mob wears isn't red with it.
   const drawn = (layers, isWorn = false) => {
-    for (const { shape, picture, number, shines } of layers) {
+    for (const layer of layers) {
+      const { shape, picture, color, number, shines } = layer
       if (!picture) continue
-      const short = picture.replaceAll('/', '_')
+      const short = calledAs(layer)
       const name = `refract:item/mob/${short}`
       const file = `textures/entity/${picture}.png`
-      painted(name, file, protocol < SINCE.plainPictures && misread(newest.read(file)) ? 0xFFFFFF : undefined)
-      if (!boxes.has(shape)) boxes.set(shape, picture)
+      painted(name, file, protocol < SINCE.plainPictures && misread(newest.read(file)) ? color ?? 0xFFFFFF : color)
+      if (!boxes.has(shape)) boxes.set(shape, short)
       const parts = (called, name) => Array.from({ length: SHAPES[shape].bones.length + 1 }, (_, part) => {
         const first = `refract:item/mob/${shape}/${part}`
-        const is = called === boxes.get(shape).replaceAll('/', '_')
+        const is = called === boxes.get(shape)
         const model = is ? first : `refract:item/mob/${shape}/${called}_${part}`
         pack.files.set(`assets/refract/models/${model.slice(8)}.json`, is ? made(shape, name, part, file, stands && shines ? how + 16 : how) : text({ parent: first, textures: { 0: name, particle: name } }))
         return model
@@ -295,11 +612,11 @@ export function dressMobs (pack, client, newest) {
       else if (!known.has(`${shape} ${short}`)) {
         // What shines stays as it is.
         const stays = shines || isWorn
-        if (!stays) painted(`${name}_red`, file, RED)
+        if (!stays) painted(`${name}_red`, file, color === undefined ? RED : times(RED, color))
         known.set(`${shape} ${short}`, wears.add(stays ? models : [...models, ...parts(`${short}_red`, `${name}_red`)]))
       }
     }
-    return layers.map(({ shape, picture, shines, number }) => ({ shape: shapeNames.indexOf(shape), shines, number, ...wears && picture && known.get(`${shape} ${picture.replaceAll('/', '_')}`) }))
+    return layers.map(layer => ({ shape: shapeNames.indexOf(layer.shape), shines: layer.shines, number: layer.number, ...wears && layer.picture && known.get(`${layer.shape} ${calledAs(layer)}`) }))
   }
   for (const { type, kinds, baby = false, since, shadow, high, layers } of numbered) {
     if (own >= since || (stands && layers.some(l => LARGE.includes(l.shape)))) continue
