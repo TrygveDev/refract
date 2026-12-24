@@ -302,7 +302,8 @@ export const TYPES = {
   dolphin: { baby: true },
   turtle: { baby: true },
   cod: {},
-  salmon: { says: 'type' },
+  // A small one is 0, but the server says nothing of one of the usual size.
+  salmon: { says: 'type', usual: 1 },
   pufferfish: { says: 'puff_state' },
   vindicator: {},
   evoker: {},

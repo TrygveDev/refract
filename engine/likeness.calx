@@ -171,6 +171,8 @@ const BODY: u8 = 6
 /// come for a block it goes, and in a tick at most (`LivingEntity.updateWalkAnimation`).
 struct Says {
     look: u8
+    /// Which look it has while the server says nothing of it, which is so for what every one of its kind begins with.
+    usual: i32
     baby: u8
     like: u8
     strides: (f64, f64)
@@ -586,9 +588,9 @@ pub fn likenesses(client: i32, server: i32, packets: List<str>, back: List<str>,
 // What there is to know of the type `name`.
 fn says(name: str) -> Says? {
     let at = MOB_DATA.to_list().position(|l| l.0 == name) else return none
-    let (_, look, baby, like, strides, words) = MOB_DATA[at]
+    let (_, look, usual, baby, like, strides, words) = MOB_DATA[at]
     let among = words.split(" ")
-    return some(Says { look: look, baby: baby, like: like, strides: (f64(strides.0), f64(strides.1)), registry: "minecraft:{among[0]}", names: among[1..].map(|n| "minecraft:{n}") })
+    return some(Says { look: look, usual: usual, baby: baby, like: like, strides: (f64(strides.0), f64(strides.1)), registry: "minecraft:{among[0]}", names: among[1..].map(|n| "minecraft:{n}") })
 }
 
 impl Likenesses {
@@ -819,7 +821,8 @@ impl Likenesses {
         try r.skip(16usize)
         let kind = try r.varint()
         _ = m.mobs.remove(mob)
-        if kind < 0 or usize.wrap(kind) >= self.says.len() or self.says[usize.wrap(kind)] == none { return }
+        if kind < 0 or usize.wrap(kind) >= self.says.len() { return }
+        let its = self.says[usize.wrap(kind)] else return
         if not m.looks.is_empty() and not m.looks.any(|l| l.kind == kind) { return }
         if m.mobs.len() >= MAX_KNOWN { m.mobs.clear() }
         let at = Vec { x: try r.f64(), y: try r.f64(), z: try r.f64() }
@@ -827,7 +830,7 @@ impl Likenesses {
         let pitch = f64(angle_to_degrees(try r.u8()))
         let yaw = f64(angle_to_degrees(try r.u8()))
         let head = f64(angle_to_degrees(try r.u8()))
-        m.mobs.insert(mob, Body { kind: kind, look: m.look_of(kind, 0, false), at: at, yaw: yaw, head: head, pitch: pitch, body: yaw, held: head, since: m.now, came: m.now, near: m.mobs.len() < m.most })
+        m.mobs.insert(mob, Body { kind: kind, variant: its.usual, look: m.look_of(kind, its.usual, false), at: at, yaw: yaw, head: head, pitch: pitch, body: yaw, held: head, since: m.now, came: m.now, near: m.mobs.len() < m.most })
     }
 
     // `set_passengers`. What rides something goes where that goes, and the server says nothing of it until it has got off.
