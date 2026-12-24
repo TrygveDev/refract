@@ -578,7 +578,7 @@ fn emit(net: NetCtx, protocol: i32, out: Output, direction: u32, more: bool) ! A
 
 @test
 fn every_kind_of_message_has_a_channel_of_its_own() {
-    let channels = [BLOCKS, AROUND, DIGS, SIGHT, LOOKS, HALVES, TRIED, memory.REMEMBERS, sounds.WANTED, theirs.ASKED, textures.WAITS, unsigned.REFUSED, sheets.ASKED]
+    let channels = [BLOCKS, AROUND, DIGS, SIGHT, LOOKS, HALVES, TRIED, memory.REMEMBERS, sounds.WANTED, theirs.ASKED, textures.WAITS, unsigned.REFUSED, lost.LOST, sheets.ASKED]
     for i in 0usize..channels.len() {
         for j in 0usize..i { assert(channels[i] != channels[j], "{channels[i]} is taken twice") }
     }
