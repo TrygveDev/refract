@@ -198,12 +198,12 @@ const numbered = LOOKS.map(look => ({
   })
 }))
 
-/** What the plugin makes of a shape: the model of bone `part`, or with none the sheet that says where all of them are joined. */
-export function made (name, picture, part) {
+/** What the plugin makes of a shape: the model of bone `part` with the picture `picture`, which is `file` in the jar, or the `sheet` that says where all of them are joined. */
+export function made (name, picture, part, file) {
   const { classes, method, given = [], size = [0, 0], scale = 1, lower = 0, bones, without = [], walk } = SHAPES[name]
   const files = classes.map(c => `/${MODELS}${c}.class`)
   const how = { method, given, size, scale, lower, bones, without, picture }
-  if (part !== 'sheet') return mobPart(files, how, part)
+  if (part !== 'sheet') return mobPart([...files, file], how, part)
   return mobPart(walk ? [...files, `/${WALKS}${walk[0]}.class`] : files, { ...how, walk: walk?.[1] ?? '' }, part)
 }
 
@@ -231,7 +231,7 @@ export function dressMobs (pack, client) {
         const first = `refract:item/mob/${shape}/${part}`
         const is = boxes.get(shape) === picture
         const model = is ? first : `refract:item/mob/${shape}/${short}_${part}`
-        pack.files.set(`assets/refract/models/${model.slice(8)}.json`, is ? made(shape, name, part) : text({ parent: first, textures: { 0: name, particle: name } }))
+        pack.files.set(`assets/refract/models/${model.slice(8)}.json`, is ? made(shape, name, part, `textures/entity/${picture}.png`) : text({ parent: first, textures: { 0: name, particle: name } }))
         entries.push([number + part, model])
       }
     }

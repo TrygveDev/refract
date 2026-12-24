@@ -11,6 +11,7 @@ module textures.bones
 
 import std.java.math.{acos, asin, atan2, cos, sin}
 import textures.cutout.{SIDES, list}
+import textures.picture.{Seen}
 import textures.shapes.{Cube, Part, Pose, Shape}
 import textures.walks.{Animation, Frame, POINTS, Pace, Track, Walk, What, less_rounds}
 import wire.{Reader, WireError, Writer}
@@ -136,8 +137,9 @@ fn angles(t: Turn) -> [f64; 3] {
 }
 
 /// The bones of `shape` by the names of their parts: each with its model, which has the picture `picture`. The first is the whole mob, and `names` has the
-/// others. A part comes after what it hangs on, so do the names. The parts in `without` are there without their boxes.
-pub fn bones(shape: Shape, names: List<String>, without: List<String>, picture: String) -> List<(Bone, List<u8>)> ! String {
+/// others. A part comes after what it hangs on, so do the names. The parts in `without` are there without their boxes. With `seen`, which is what can be seen of that
+/// picture, a box is seen from inside too where it has holes.
+pub fn bones(shape: Shape, names: List<String>, without: List<String>, picture: String, seen: Seen?) -> List<(Bone, List<u8>)> ! String {
     // For each part the bone it belongs to, and where it is there.
     var where = List<(usize, Placed)>()
     var of_parts: List<usize> = [0]
@@ -189,7 +191,7 @@ pub fn bones(shape: Shape, names: List<String>, without: List<String>, picture: 
         // A display has the mob's front ahead of it: what is up in it is down in a shape, and what is ahead behind.
         let bone = Bone { on: on, role: if at == 0 { Role.Still } else { role_of(names[out.len() - 1]) }, at: Vec { x: rest.at.x / 16.0, y: -rest.at.y / 16.0, z: -rest.at.z / 16.0 }, turn: [q[0], -q[1], -q[2]], scale: smaller, low: if boxes[at].is_empty() { 0.0 } else { low / 16.0 }, high: if boxes[at].is_empty() { 0.0 } else { high / 16.0 } }
         if on > out.len() or (on == out.len() and at > 0) { fail "{names[out.len() - 1]} is named before what it hangs on" }
-        out.push((bone, try model(shape, boxes[at], smaller, picture)))
+        out.push((bone, try model(shape, boxes[at], smaller, picture, seen)))
     }
     return out
 }
@@ -290,7 +292,7 @@ fn corner_of(b: Cube, corner: usize) -> Vec {
     return Vec { x: out[0], y: out[1], z: out[2] }
 }
 
-fn model(shape: Shape, boxes: List<(Cube, Placed)>, smaller: f64, picture: String) -> List<u8> ! String {
+fn model(shape: Shape, boxes: List<(Cube, Placed)>, smaller: f64, picture: String, seen: Seen?) -> List<u8> ! String {
     var out = String("")
     for (b, there) in boxes {
         let (turn, lean, angle) = nearest(flipped(there.turn))
@@ -304,12 +306,19 @@ fn model(shape: Shape, boxes: List<(Cube, Placed)>, smaller: f64, picture: Strin
         }
         let (a, z) = (corners[0], corners[7])
         let (low, high) = (Vec { x: a.x.min(z.x), y: a.y.min(z.y), z: a.z.min(z.z) }, Vec { x: a.x.max(z.x), y: a.y.max(z.y), z: a.z.max(z.z) })
-        let faces = faces_of(b, corners, low, high, turn, (f64(shape.width) * f64(b.stretch.0), f64(shape.height) * f64(b.stretch.1)))
+        let size = (f64(shape.width) * f64(b.stretch.0), f64(shape.height) * f64(b.stretch.1))
+        let more = if angle == 0.0 { String("") } else { ",\"rotation\":\{\"origin\":{written(middle)},\"axis\":\"{["x", "y", "z"][lean]}\",\"angle\":{angle}\}" }
+        let faces = faces_of(b, corners, low, high, turn, size, false)
         if faces.is_empty() { continue }
         if not out.is_empty() { out.push(',') }
-        out.push_str("\{\"from\":{written(low)},\"to\":{written(high)}")
-        if angle != 0.0 { out.push_str(",\"rotation\":\{\"origin\":{written(middle)},\"axis\":\"{["x", "y", "z"][lean]}\",\"angle\":{angle}\}") }
-        out.push_str(",\"faces\":\{{faces}\}\}")
+        out.push_str("\{\"from\":{written(low)},\"to\":{written(high)}{more},\"faces\":\{{faces.map(|f| f.1.copy()).join(",")}\}\}")
+        // A game draws a mob's box from inside too, which is seen through the holes in its picture. A model's isn't, so each side is there once more, flat and the other way around.
+        let dots = seen else continue
+        let inner = insides(b, size, dots) else continue
+        for (side, face) in faces_of(inner, corners, low, high, turn, size, true) {
+            let (from, to) = flat(side, low, high)
+            out.push_str(",\{\"from\":{written(from)},\"to\":{written(to)}{more},\"faces\":\{{face}\}\}")
+        }
     }
     return "\{\"textures\":\{\"0\":\"{picture}\",\"particle\":\"{picture}\"\},\"elements\":[{out}]\}\n".to_bytes()
 }
@@ -373,20 +382,60 @@ pub fn off(shape: Shape) -> List<(String, f64)> {
 // Its sides, each with the corners it has in a shape and where its picture is: from the first u and v to the second, for the corners in the order the game has them.
 const CORNERS: [(usize, usize, usize, usize); 6] = [(5, 4, 0, 1), (3, 2, 6, 7), (1, 0, 2, 3), (4, 5, 7, 6), (0, 4, 6, 2), (5, 1, 3, 7)]
 
-fn faces_of(b: Cube, corners: List<Vec>, low: Vec, high: Vec, turn: Turn, size: (f64, f64)) -> String {
+// `b` with the sides that can be seen from inside, or nothing if it has no holes.
+fn insides(b: Cube, size: (f64, f64), dots: Seen) -> Cube? {
+    var (sides, holes) = (0u32, false)
+    for (side, (u, v, to_u, to_v)) in pictures_of(b).enumerate() {
+        if (b.sides >> u32.wrap(side)) & 1 == 0 or area(b, side) == 0.0 { continue }
+        let (some_are, all_are) = dots.within(u / size.0, v / size.1, to_u / size.0, to_v / size.1)
+        if some_are { sides |= 1 << u32.wrap(side) }
+        if not all_are { holes = true }
+    }
+    if not holes { return none }
+    // One without a thickness has its two sides in one place, and each is seen from its own way if both are there.
+    for axis in 0usize..3 {
+        let both = 3u32 << u32.wrap([4usize, 0, 2][axis])
+        if b.size[axis] == 0.0 and sides & both == both { sides &= ~both }
+    }
+    var out = b
+    out.sides = sides
+    return some(out)
+}
+
+// Side `side` of the box from `low` to `high`, as a box without a thickness.
+fn flat(side: usize, low: Vec, high: Vec) -> (Vec, Vec) {
+    return match side {
+        0 => (low, Vec { x: high.x, y: low.y, z: high.z }),
+        1 => (Vec { x: low.x, y: high.y, z: low.z }, high),
+        2 => (low, Vec { x: high.x, y: high.y, z: low.z }),
+        3 => (Vec { x: low.x, y: low.y, z: high.z }, high),
+        4 => (low, Vec { x: low.x, y: high.y, z: high.z }),
+        _ => (Vec { x: high.x, y: low.y, z: low.z }, high),
+    }
+}
+
+// Where the pictures of a box are, below, above, north, south, west and east: from the first u and v to the second, in dots.
+fn pictures_of(b: Cube) -> [(f64, f64, f64, f64); 6] {
     let (w, h, d) = (f64(b.size[0]), f64(b.size[1]), f64(b.size[2]))
     let (u, v) = (f64(b.u), f64(b.v))
-    // Below, above, north, south, west and east.
-    let pictures = [(u + d, v, u + d + w, v + d), (u + d + w, v + d, u + d + w + w, v), (u + d, v + d, u + d + w, v + d + h), (u + d + w + d, v + d, u + d + w + d + w, v + d + h), (u, v + d, u + d, v + d + h), (u + d + w, v + d, u + d + w + d, v + d + h)]
+    return [(u + d, v, u + d + w, v + d), (u + d + w, v + d, u + d + w + w, v), (u + d, v + d, u + d + w, v + d + h), (u + d + w + d, v + d, u + d + w + d + w, v + d + h), (u, v + d, u + d, v + d + h), (u + d + w, v + d, u + d + w + d, v + d + h)]
+}
+
+// How large side `side` of a box is. One without a thickness has sides that aren't there.
+fn area(b: Cube, side: usize) -> f32 { return match side { 0 | 1 => b.size[0] * b.size[2], 2 | 3 => b.size[0] * b.size[1], _ => b.size[2] * b.size[1] } }
+
+// Each side as which one it is in the model, and what that says of it. From `within` it is the one across from it that has the same corners.
+fn faces_of(b: Cube, corners: List<Vec>, low: Vec, high: Vec, turn: Turn, size: (f64, f64), within: bool) -> List<(usize, String)> {
+    let pictures = pictures_of(b)
     let out_of = [Vec { y: 1.0 }, Vec { y: -1.0 }, Vec { z: -1.0 }, Vec { z: 1.0 }, Vec { x: 1.0 }, Vec { x: -1.0 }]
-    var out = String("")
+    var out = List<(usize, String)>()
     for side in 0usize..6 {
         if (b.sides >> u32.wrap(side)) & 1 == 0 { continue }
-        let flat = match side { 0 | 1 => w * d, 2 | 3 => w * h, _ => d * h }
-        if flat == 0.0 { continue }
+        if area(b, side) == 0.0 { continue }
         // A mirrored box has its left and its right in each other's place.
         let away = turned(turn, Vec { x: if b.mirror { -out_of[side].x } else { out_of[side].x }, y: out_of[side].y, z: out_of[side].z })
         let now = if away.y < -0.5 { 0usize } else if away.y > 0.5 { 1 } else if away.z < -0.5 { 2 } else if away.z > 0.5 { 3 } else if away.x < 0.0 { 4 } else { 5 }
+        let seen_as = if within { now ^ 1 } else { now }
         let (c0, c1, c2, c3) = CORNERS[side]
         let (u1, v1, u2, v2) = pictures[side]
         // Where in the picture each corner of the side is, as a model counts them: left above, left below, right below, right above.
@@ -394,7 +443,7 @@ fn faces_of(b: Cube, corners: List<Vec>, low: Vec, high: Vec, turn: Turn, size: 
         for (corner, pu, pv) in [(c0, u2, v1), (c1, u1, v1), (c2, u1, v2), (c3, u2, v2)] {
             let c = corners[if b.mirror { corner ^ 1 } else { corner }]
             let (east, up, south) = (is_far(c.x, low.x, high.x), is_far(c.y, low.y, high.y), is_far(c.z, low.z, high.z))
-            let (right, below) = match now {
+            let (right, below) = match seen_as {
                 0 => (east, not south),
                 1 => (east, south),
                 2 => (not east, not up),
@@ -406,9 +455,8 @@ fn faces_of(b: Cube, corners: List<Vec>, low: Vec, high: Vec, turn: Turn, size: 
         }
         let straight = at[0].0 == at[1].0
         let uv = if straight { [at[0].0, at[0].1, at[2].0, at[2].1] } else { [at[3].0, at[3].1, at[1].0, at[1].1] }
-        if not out.is_empty() { out.push(',') }
         let more = if straight { "" } else { ",\"rotation\":90" }
-        out.push_str("\"{SIDES[now]}\":\{\"uv\":{list([uv[0], uv[1], uv[2], uv[3]])},\"texture\":\"#0\"{more},\"tintindex\":0\}")
+        out.push((now, "\"{SIDES[seen_as]}\":\{\"uv\":{list([uv[0], uv[1], uv[2], uv[3]])},\"texture\":\"#0\"{more},\"tintindex\":0\}"))
     }
     return out
 }
@@ -437,7 +485,7 @@ fn is_near(a: f64, b: f64) -> bool { return (a - b).abs() < 0.0011 }
 
 @test
 fn a_mob_stands_on_the_ground_with_each_part_on_its_joint() ! String {
-    let made = try bones(a_mob(), ["body", "head", "right_leg"], [], "refract:item/mob/it")
+    let made = try bones(a_mob(), ["body", "head", "right_leg"], [], "refract:item/mob/it", none)
     let all = made.map(|m| m.0)
     assert(all.map(|b| b.on) == [0usize, 0, 1, 0])
     assert(all.map(|b| b.role) == [Role.Still, Role.Still, Role.Looks, Role.Leg])
@@ -453,22 +501,37 @@ fn a_mob_stands_on_the_ground_with_each_part_on_its_joint() ! String {
 
 @test
 fn a_part_can_be_left_out_and_a_name_that_is_none_is_refused() ! String {
-    let made = try bones(a_mob(), ["body"], ["head"], "it")
+    let made = try bones(a_mob(), ["body"], ["head"], "it", none)
     assert(made.len() == 2 and is_near(made[1].0.high, 6.0 / 16.0))
-    if let ok(_) = bones(a_mob(), ["tail"], [], "it") { panic("it has no tail") }
+    if let ok(_) = bones(a_mob(), ["tail"], [], "it", none) { panic("it has no tail") }
+}
+
+@test
+fn a_box_with_holes_is_seen_from_inside_too() ! String {
+    let plain = String.from_utf8((try bones(a_mob(), ["right_leg"], [], "it", none))[1].1.copy())!
+    // Only the back of the leg has something in its picture, so whoever looks from ahead sees that from inside.
+    var dots = List<bool>()
+    for n in 0usize..64 * 64 { dots.push(n % 64 >= 6 and n % 64 < 8) }
+    let holed = String.from_utf8((try bones(a_mob(), ["right_leg"], [], "it", some(Seen { width: 64, height: 64, dots: dots })))[1].1.copy())!
+    assert(plain.contains("\"from\":[7,-1,7],\"to\":[9,8,9]") and plain.contains("\"south\":\{\"uv\":[1.5,0.5,2,2.75]"), plain)
+    assert(holed.starts_with(plain[..plain.len() - 3]) and holed.split("\"from\"").len() == 3, holed)
+    assert(holed.contains("\"from\":[7,-1,9],\"to\":[9,8,9],\"faces\":\{\"north\":\{\"uv\":[2,0.5,1.5,2.75]"), holed)
+    // One without holes is as it was.
+    let full = Seen { width: 1, height: 1, dots: [true] }
+    assert(String.from_utf8((try bones(a_mob(), ["right_leg"], [], "it", some(full)))[1].1.copy())! == plain)
 }
 
 @test
 fn a_large_model_is_made_smaller_and_shown_larger() ! String {
     var shape = a_mob()
     shape.parts[1].boxes = [a_box([-30.0, -6.0, -2.0], [60.0, 6.0, 4.0])]
-    let made = try bones(shape, ["body"], ["head"], "it")
+    let made = try bones(shape, ["body"], ["head"], "it", none)
     assert(made[1].0.scale == 2.0 and String.from_utf8(made[1].1.copy())!.contains("\"from\":[-7,8,7],\"to\":[23,11,9]"))
 }
 
 @test
 fn a_sheet_says_what_the_bones_are() ! Error {
-    let made = match bones(a_mob(), ["body", "head", "right_leg"], [], "it") { ok(all) => all, err(e) => fail "{e}" }
+    let made = match bones(a_mob(), ["body", "head", "right_leg"], [], "it", none) { ok(all) => all, err(e) => fail "{e}" }
     var bends = List<[f64; 6]>()
     for i in 0..4 { bends.push([f64(i) * 0.25, 0.0, -1.5, 0.0, f64(i) * 0.5, 0.0]) }
     let walk = Walk { round: 8.5, gain: 2.5, bones: [[], [], bends, []] }

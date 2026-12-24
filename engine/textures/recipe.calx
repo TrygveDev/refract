@@ -63,7 +63,7 @@ import std.zlib.{crc32}
 import textures.bones.{Role, bones, sheet_of, walk_of}
 import textures.classes.{Class}
 import textures.cutout.{Cloth, cut_out}
-import textures.picture.{tinted}
+import textures.picture.{Seen, seen, tinted}
 import textures.shapes.{Given, animation, shape}
 import textures.turned.{turn_models}
 import textures.walks.{Pace, dangling, looks, pace}
@@ -715,7 +715,13 @@ fn changed(kind: u8, r: mut Reader, plain: List<u8>, originals: List<u8>) -> Lis
     if kind == 7 or kind == 8 {
         var classes = List<Class>()
         classes.push(try Class.read(plain.copy()))
-        for _ in 0usize..(try r.count(MOST)) { classes.push(try Class.read(try original(mut r, originals))) }
+        var dots: Seen? = none
+        let more = try r.count(MOST)
+        for i in 0usize..more {
+            let bytes = try original(mut r, originals)
+            // Behind the classes of a model there is its picture.
+            if kind == 7 and i == more - 1 { dots = some(try seen(bytes)) } else { classes.push(try Class.read(bytes)) }
+        }
         let method = try r.string(MAX_STRING)
         let (width, height, scale, lower, picture) = (try r.varint(), try r.varint(), try r.varint(), try r.varint(), try r.string(MAX_STRING))
         var given = List<Given>()
@@ -735,7 +741,7 @@ fn changed(kind: u8, r: mut Reader, plain: List<u8>, originals: List<u8>) -> Lis
         var made_of = try shape(classes, method, given, (width, height), f32.nearest(f64(scale) / 10000.0))
         // Down is the way y goes in a shape.
         made_of.parts[0].pose.at[1] += f32.nearest(f64(lower) / 1000.0)
-        var made = try bones(made_of, names[0], names[1], picture)
+        var made = try bones(made_of, names[0], names[1], picture, dots)
         if kind == 8 {
             if not has_eyes { for one in mut made { if one.0.role == Role.Looks { one.0.role = Role.Still } } }
             var own_walk = dangling(names[0])

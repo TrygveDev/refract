@@ -1,4 +1,4 @@
-/// What a pack needs done to a texture: a color put on a gray one.
+/// What a pack needs of a texture: a color put on a gray one, and where it has holes.
 module textures.picture
 
 import std.bytes.{put_u16_le, put_u32_be}
@@ -7,6 +7,46 @@ import std.zlib.{adler32, crc32}
 
 // Nothing Refract touches is larger, and an unpacked picture has to fit a deflate block.
 const MOST_PIXELS: u64 = 4096
+// That of a mob is only looked at.
+const MOST_OF_A_MOB: u64 = 65536
+// What a game doesn't draw at all: a tenth of what can be seen.
+const UNSEEN: u8 = 25
+
+/// Where a picture can be seen.
+pub struct Seen {
+    pub width: usize
+    pub height: usize
+    /// Row after row, whether a dot is seen.
+    pub dots: List<bool>
+}
+
+pub fn seen(png: List<u8>) -> Seen ! String {
+    let p = try decode(png, MOST_OF_A_MOB)
+    var dots = List<bool>()
+    for y in 0usize..p.height { for x in 0usize..p.width { dots.push(pixel(p, x, y).3 > UNSEEN) } }
+    return Seen { width: p.width, height: p.height, dots: dots }
+}
+
+impl Seen {
+    /// Of the dots from (u, v) to (to_u, to_v), which are parts of the picture: whether some can be seen, and whether all can.
+    pub fn within(self, u: f64, v: f64, to_u: f64, to_v: f64) -> (bool, bool) {
+        var (some_are, all_are) = (false, true)
+        let (left, right) = reach(u, to_u, self.width)
+        let (top, bottom) = reach(v, to_v, self.height)
+        for y in top..bottom {
+            for x in left..right {
+                if self.dots[y * self.width + x] { some_are = true } else { all_are = false }
+            }
+        }
+        return (some_are, all_are)
+    }
+}
+
+// The dots of a row of `count` from one part of it to another, whichever comes first.
+fn reach(a: f64, b: f64, count: usize) -> (usize, usize) {
+    let (low, high) = (a.min(b) * f64.nearest(count), a.max(b) * f64.nearest(count))
+    return (usize.wrap(i32.saturate((low + 0.01).floor())).min(count), usize.wrap(i32.saturate((high - 0.01).floor() + 1.0)).min(count))
+}
 
 /// `png` with each color multiplied by `rgb`, as a client tints a block, and with its transparency.
 pub fn tinted(png: List<u8>, rgb: List<u8>) -> List<u8> ! String {
@@ -74,6 +114,13 @@ fn drawing(at: fn(usize, usize) -> bool) -> List<u8> {
         }
     }
     return encode(16, 16, rows)!
+}
+
+@test
+fn a_picture_says_where_it_has_holes() ! String {
+    let of_a_line = try seen(drawing(|x, _| x == 3))
+    assert(of_a_line.within(0.0, 0.0, 1.0, 1.0) == (true, false) and of_a_line.within(0.25, 0.5, 0.1875, 0.0) == (true, true))
+    assert(of_a_line.within(0.25, 0.0, 0.5, 1.0) == (false, false))
 }
 
 @test

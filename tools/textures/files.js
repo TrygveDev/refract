@@ -25,8 +25,8 @@ export const pieces = (file, how, pictures, more = []) => ({ kind: 5, file, how,
 export const turnedBy = (file, how, x, y, grow, without, more = []) => ({ kind: 6, file, how, turn: x / 90 + y / 90 * 4, grow, without, ...more.length && { more: more.map(m => m.file), turns: more.map(m => [m.how, m.x / 90 + m.y / 90 * 4]) } })
 
 /**
- * A part of a mob as a model, from the model classes in `files` by what `how` says of the shape (`SHAPES` in mobs.js): that of bone number `part`, or `sheet`
- * for where all bones are joined. One change makes all models of a shape, a line each.
+ * A part of a mob as a model, from the model classes in `files` and behind them its picture, by what `how` says of the shape (`SHAPES` in mobs.js): that of bone number
+ * `part`. Or `sheet` for where all bones are joined, without a picture. One change makes all models of a shape, a line each.
  */
 export const mobPart = (files, how, part) => ({ kind: part === 'sheet' ? 8 : 7, files, how, part })
 

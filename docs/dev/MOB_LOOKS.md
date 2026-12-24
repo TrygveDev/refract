@@ -38,6 +38,9 @@ order. A bone comes after the one it hangs on.
 **A model** has its bone's joint in the middle of the block (8, 8, 8), and the mob stands upright with its face to the north. A model may reach 24 sixteenths from there, so one that would reach further is made half as large, or a
 quarter, and its sheet says how much larger it has to be shown. Its texture is `#0`. For another picture on the same shape there is a model with `parent` and that picture, so the boxes are in the pack once.
 
+A game draws the boxes of a mob from inside too: a chicken's leg is a hollow box with a picture on its back only, and a mushroom on a bogged has one on one side. An item model shows no side from behind. So the engine looks at the picture for holes
+(`Seen` in `picture.calx`), and a box that has some gets each of its other sides a second time, flat and facing in (`insides` in `bones.calx`).
+
 **The sheet** of a shape is read with `bones.read_sheet`. Numbers with more than one byte have the highest first:
 
 ```text

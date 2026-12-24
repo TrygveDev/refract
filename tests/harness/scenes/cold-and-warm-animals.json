@@ -2,6 +2,7 @@
   "commands": [
     "difficulty peaceful",
     "gamerule spawn_mobs false",
+    "gamerule mob_drops false",
     "gamerule advance_time false",
     "time set noon",
     "kill @e[type=!player]"
