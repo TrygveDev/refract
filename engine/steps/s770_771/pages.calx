@@ -7,6 +7,10 @@
 ///
 /// Each part gets its whole style. Up to 1.12.2 one without a color would look like the part before it. And a dialog's
 /// texts are made for a dark ground: a light color gets darker, as the page is nearly white.
+///
+/// A game that can't read a page leaves the server, and it reads none of more than 2 MiB (`ComponentSerialization.STREAM_CODEC`, 1.21.5 jar;
+/// up to 1.20.4 that is for the whole book). As each part has the tooltip of the text it is from, a long one weighs as many times as it has parts.
+/// So a page and a book have a limit of their own, far below. A tooltip goes before a word does, and the buttons are always there.
 module steps.s770_771.pages
 
 import std.nbt.{Tag}
@@ -22,6 +26,15 @@ const DARKER: [(str, str); 7] = [("white", "black"), ("gray", "dark_gray"), ("ye
 /// The most light a color of its own may have, of 255.
 const LIGHT: i32 = 130
 
+/// The most a page may weigh, and the whole book, as the game counts (`weight`). A page full of letters weighs some 7,000.
+const PAGE: i64 = 65536
+const BOOK: i64 = 524288
+/// The most a tooltip, or what a click does, may weigh, and how heavy a page may get with tooltips. The rest is for words.
+const HEAVY: i64 = 16384
+const WITH_TOOLTIPS: i64 = PAGE / 2
+/// What a style has that weighs more than a few letters.
+const WEIGHTY: str = "hover_event click_event insertion"
+
 /// Texts inside each other deeper than this are left out.
 const DEEPEST: i32 = 32
 
@@ -32,15 +45,26 @@ struct Book {
     /// The line that the next letter goes on, and how much of it is taken.
     line: i32
     used: i32
+    /// What this page and all of them weigh so far, the most all of them may, and whether something didn't go in for that.
+    page: i64
+    all: i64
+    most: i64
+    full: bool
 }
 
 /// The pages with `text` and then `controls`, a line each. The controls get a page of their own if they fit on one and not below
-/// the text.
+/// the text. A text too long for a book ends in three dots.
 pub fn pages(text: List<Tag>, controls: List<Tag>) -> List<Tag> {
-    var book = Book { pages: [], parts: [], line: 0, used: 0 }
-    book.lines(text)
-    var alone = Book { pages: [], parts: [], line: 0, used: 0 }
+    var alone = empty(BOOK / 2)
     alone.lines(controls)
+    // A page less, for the dots and the empty lines.
+    var book = empty(BOOK - alone.all - PAGE)
+    book.lines(text)
+    book.most = BOOK
+    if book.full {
+        book.full = false
+        book.write(String("..."), LinkedMap<String, Tag>())
+    }
     let free = LINES - book.line - alone.line - 2
     if alone.pages.is_empty() and free < 0 { book.turn() } else { book.newline() }
     // An empty line between the two.
@@ -48,6 +72,10 @@ pub fn pages(text: List<Tag>, controls: List<Tag>) -> List<Tag> {
     book.lines(controls)
     book.turn()
     return book.pages
+}
+
+fn empty(most: i64) -> Book {
+    return Book { pages: [], parts: [], line: 0, used: 0, page: 0, all: 0, most: most, full: false }
 }
 
 impl Book {
@@ -63,6 +91,29 @@ impl Book {
         self.parts = []
         self.line = 0
         self.used = 0
+        self.page = 0
+    }
+
+    // Puts `one` on the page, a text with all of its style.
+    fn add(mut self, one: own LinkedMap<String, Tag>) {
+        if self.full { return }
+        var piece = one
+        var heft = weight_of(piece)
+        if self.page + heft > WITH_TOOLTIPS and piece.contains("hover_event") {
+            _ = piece.remove("hover_event")
+            heft = weight_of(piece)
+        }
+        // Then the text goes on a page of its own.
+        let apart = self.page + heft > PAGE
+        if apart { self.turn() }
+        if self.all + heft > self.most {
+            self.full = true
+            return
+        }
+        self.page += heft
+        self.all += heft
+        self.parts.push(Tag.Compound(piece))
+        if apart { self.turn() }
     }
 
     // A new line, but not at the top of a page.
@@ -72,14 +123,14 @@ impl Book {
             self.turn()
             return
         }
-        self.parts.push(part(String("\n"), LinkedMap<String, Tag>()))
+        self.add(part(String("\n"), LinkedMap<String, Tag>()))
         self.line += 1
         self.used = 0
     }
 
     // `text` and what is in it, with what `style` says besides.
     fn put(mut self, text: Tag, style: LinkedMap<String, Tag>, depth: i32) {
-        if depth > DEEPEST { return }
+        if depth > DEEPEST or self.full { return }
         match text {
             Tag.String(said) => self.write(said, style),
             Tag.List(items) => {
@@ -120,7 +171,7 @@ impl Book {
         }
         if not known { return }
         self.make_room(WORD_WIDTH)
-        self.parts.push(Tag.Compound(one))
+        self.add(one)
     }
 
     // Goes to the next line or page if there is no room for `wide` pixels.
@@ -140,10 +191,11 @@ impl Book {
         var word = String()
         var wide = 0
         for ch in said.runes() {
+            if self.full { return }
             if ch == '\n' {
                 self.word(mut here, mut word, wide, style)
                 wide = 0
-                if not here.is_empty() { self.parts.push(part(here, style)) }
+                if not here.is_empty() { self.add(part(here, style)) }
                 here = String()
                 self.newline()
                 continue
@@ -164,13 +216,13 @@ impl Book {
             wide += more
         }
         self.word(mut here, mut word, wide, style)
-        if not here.is_empty() { self.parts.push(part(here, style)) }
+        if not here.is_empty() { self.add(part(here, style)) }
     }
 
     fn word(mut self, here: mut String, word: mut String, wide: i32, style: LinkedMap<String, Tag>) {
         if word.is_empty() { return }
         if self.used > 0 and self.used + wide > WIDTH and self.line + 1 >= LINES {
-            if not here.is_empty() { self.parts.push(part(here, style)) }
+            if not here.is_empty() { self.add(part(here, style)) }
             here.clear()
             self.turn()
         }
@@ -185,21 +237,49 @@ fn is_set(style: LinkedMap<String, Tag>, key: str) -> bool {
     return (value.as_int() ?? 0i64) != 0i64
 }
 
-// The style of what is in `text`, which is in something with `style`.
+// The style of what is in `text`, which is in something with `style`. What is too heavy to be on each part of it is left out.
 fn styled(text: Tag, style: LinkedMap<String, Tag>) -> LinkedMap<String, Tag> {
     var out = style.copy()
     if let Tag.Compound(m) = text {
         for key in STYLE.split(" ") {
-            if let value = m.find(key) { out.insert(key.copy(), value.copy()) }
+            let value = m.find(key) else continue
+            if WEIGHTY.split(" ").contains(key) and weight(value) > HEAVY {
+                _ = out.remove(key)
+                continue
+            }
+            out.insert(key.copy(), value.copy())
         }
     }
     return out
 }
 
-fn part(said: String, style: LinkedMap<String, Tag>) -> Tag {
+fn part(said: String, style: LinkedMap<String, Tag>) -> LinkedMap<String, Tag> {
     var one = inked(style)
     one.insert(String("text"), Tag.String(said.copy()))
-    return Tag.Compound(one)
+    return one
+}
+
+// What the game reckons `tag` takes once it is read, in bytes (`sizeInBytes` of each tag and `CompoundTag.TYPE.load`, 1.21.5 jar).
+fn weight(tag: Tag) -> i64 {
+    return match tag {
+        Tag.String(s) => 36 + 2 * i64.wrap(s.len()),
+        Tag.List(items) => {
+            var all = 36 + 4 * i64.wrap(items.len())
+            for item in items { all += weight(item) }
+            all
+        },
+        Tag.Compound(m) => weight_of(m),
+        Tag.ByteArray(bytes) => 24 + i64.wrap(bytes.len()),
+        Tag.IntArray(ints) => 24 + 4 * i64.wrap(ints.len()),
+        Tag.LongArray(longs) => 24 + 8 * i64.wrap(longs.len()),
+        _ => 16,
+    }
+}
+
+fn weight_of(m: LinkedMap<String, Tag>) -> i64 {
+    var all = 48i64
+    for (key, value) in m { all += 64 + 2 * i64.wrap(key.len()) + weight(value) }
+    return all
 }
 
 fn all_of(parts: List<Tag>) -> Tag {
@@ -321,4 +401,76 @@ fn light_colors_are_dark_enough_to_read() {
     m.insert(String("color"), plain("yellow"))
     m.insert(String("extra"), Tag.List([plain("b")]))
     assert(read_out(pages([Tag.Compound(m)], [])[0]).starts_with("a(gold)|b(gold)"))
+}
+
+// All that can be read on the pages, without the ends of lines.
+fn words_on(all: List<Tag>) -> String {
+    var out = String()
+    for page in all { out.push_str(read_out(page).replace("|", "").replace("\n", "")) }
+    return out
+}
+
+fn heaviest(all: List<Tag>) -> i64 {
+    var most = 0i64
+    for page in all { most = most.max(weight(page)) }
+    return most
+}
+
+fn with_tooltip(said: Tag, letters: usize) -> LinkedMap<String, Tag> {
+    var tip = LinkedMap<String, Tag>()
+    tip.insert(String("action"), plain("show_text"))
+    tip.insert(String("value"), Tag.String(String("t").repeat(letters)))
+    var m = LinkedMap<String, Tag>()
+    m.insert(String("text"), said.copy())
+    m.insert(String("hover_event"), Tag.Compound(tip))
+    return m
+}
+
+@test
+fn a_dialog_as_long_as_a_novel_ends_in_dots_and_keeps_its_buttons() {
+    var long = String()
+    for _ in 0..200000 { long.push_str("a word or two ") }
+    let all = pages([plain("The rules"), Tag.String(long)], [plain("[Agree]"), plain("[Leave]")])
+    let last = read_out(all[all.len() - 1usize])
+    assert(last.ends_with("[Agree]|\n|[Leave]"), last)
+    assert(words_on(all).contains("...[Agree]"), last)
+    var whole = 0i64
+    for page in all { whole += weight(page) }
+    assert(all.len() > 50usize and whole < BOOK * 5 / 4, "{all.len()} pages of {whole}")
+}
+
+@test
+fn no_word_is_lost_for_a_long_tooltip() {
+    // Each of the sixty parts has the tooltip of what it is in.
+    var m = with_tooltip(plain("start "), 5000usize)
+    var more = List<Tag>()
+    var want = String("start ")
+    for i in 0..60 {
+        more.push(Tag.String("w{i} "))
+        want.push_str("w{i} ")
+    }
+    m.insert(String("extra"), Tag.List(more))
+    let all = pages([Tag.Compound(m)], [plain("[Ok]")])
+    assert(words_on(all) == "{want}[Ok]", words_on(all))
+    assert(all.len() == 1usize and heaviest(all) < PAGE + 1000, "{all.len()} pages, the heaviest {heaviest(all)}")
+    // The first of them still have it.
+    let Tag.Compound(page) = all[0] else panic("no page")
+    let Tag.List(parts) = page["extra"] else panic("no parts")
+    let Tag.Compound(first) = parts[0] else panic("no part")
+    assert(first.contains("hover_event"))
+}
+
+@test
+fn a_tooltip_too_long_for_any_page_is_left_out() {
+    let all = pages([Tag.Compound(with_tooltip(plain("read me"), 100000usize))], [plain("[Ok]")])
+    assert(words_on(all) == "read me[Ok]" and heaviest(all) < 5000, "{words_on(all)}, {heaviest(all)}")
+}
+
+@test
+fn a_text_the_game_fills_in_with_much_has_a_page_of_its_own() {
+    var m = LinkedMap<String, Tag>()
+    m.insert(String("translate"), plain("rules.%s"))
+    m.insert(String("with"), Tag.List([Tag.String(String("x").repeat(40000usize))]))
+    let all = pages([plain("before"), Tag.Compound(m), plain("after")], [plain("[Ok]")])
+    assert(all.len() == 3usize and read_out(all[0]).starts_with("before") and read_out(all[2]).starts_with("after"), words_on(all))
 }
