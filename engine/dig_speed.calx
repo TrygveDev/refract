@@ -402,8 +402,11 @@ impl DigSpeeds {
             // The client makes a new player without effects, and with the old one's attributes only if it
             // is told to: by the last byte (`ClientboundRespawnPacket.KEEP_ATTRIBUTE_MODIFIERS`).
             d.again = none
+            // A game may keep its world, and the cracks in it, when the player comes back to life in the same one.
+            let cracks = if let s = d.slow { self.without_cracks(d.me, s) } else { [] }
             d.slow = none
             out.before = self.finish(mut d)
+            out.before.extend(cracks)
             d = Digger { now: d.now, dressed: d.dressed, me: d.me, base: d.base, count: d.count, modifiers: d.modifiers.copy(), speed: d.speed, efficiency: d.efficiency }
             let rest = r.left().saturating_sub(1)
             try r.skip(rest)

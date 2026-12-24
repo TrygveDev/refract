@@ -127,7 +127,7 @@ export default {
       await ctx.give(36, 'diamond_pickaxe')
       await client.select(0)
       await ctx.until(() => client.bot?.entity.onGround ?? true, 2000)
-      if ((await held(ctx, dug.pos, 6000)).gone == null) ctx.problem(`${name(dug.id)} was dug, and the server still has it`)
+      if ((await held(ctx, dug.pos, client.digMs(dug.pos) + 6000)).gone == null) ctx.problem(`${name(dug.id)} was dug, and the server still has it`)
       else if (!await ctx.until(() => !over(dug.pos).length, 1000)) ctx.problem(`${name(dug.id)} is dug, and its displays are still there`)
       placed.splice(placed.indexOf(dug), 1)
 

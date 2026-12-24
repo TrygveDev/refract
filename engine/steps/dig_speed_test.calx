@@ -1197,6 +1197,18 @@ fn a_new_life_and_a_new_world_begin_with_the_speed() ! Error {
             assert(p.plain(), "{client}: {p.haste} {p.conduit}")
             try p.dig_on(1, 60)
             assert(p.plain() and p.finished == 0, "{client}")
+
+            // In the middle of a dig. 1.16 keeps its world for a new life in the same one, and the cracks in it.
+            p = try Player.join(client)
+            try p.dig(0)
+            try p.answer(CLUSTER, "minecraft:air")
+            p.t.clock(2)
+            try p.dig(0)
+            try p.answer(CLUSTER, "minecraft:air")
+            try p.dig_on(3, 20)
+            assert(p.cracks > 0, "{client}")
+            try p.respawn(keep)
+            assert(p.plain() and p.cracks == -1, "{client}: {p.cracks}")
         }
     }
 }

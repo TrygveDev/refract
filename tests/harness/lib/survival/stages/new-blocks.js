@@ -22,6 +22,7 @@ const DIGS = [
 const ROW = [at(2, 0, -1), HERE, at(2, 0, 1)]
 // The wait of a held button between two digs, five ticks, and the tick of the next.
 const NEXT_DIG = 300
+/** How much longer than the client thinks. mineflayer doesn't know every version's tools, and takes a pickaxe for a bare hand then. */
 const PATIENCE = 4000
 
 export default {
@@ -46,7 +47,7 @@ export default {
       for (const [n, [pos]] of blocks.entries()) {
         digs.push(seen[n] ? client.digMs(pos) : 0)
         if (n > 0) await ctx.idle(NEXT_DIG)
-        await held(ctx, pos, PATIENCE)
+        await held(ctx, pos, digs[n] + PATIENCE)
       }
       for (const [n, [pos, block]] of blocks.entries()) {
         const gone = await ctx.until(() => server.hasBlock(pos, 'air'), PATIENCE)

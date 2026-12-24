@@ -125,7 +125,7 @@ export default {
       await ctx.until(() => client.bot?.entity.onGround ?? true, 2000)
       const start = Date.now()
       row.clientMs = client.digMs(HERE)
-      const { gone } = await held(ctx, HERE, PATIENCE)
+      const { gone } = await held(ctx, HERE, row.clientMs + PATIENCE)
       row.ms = gone
       const how = `${block} as ${carrier} (${row.tool}, ${row.clientMs} ms)`
       if (gone == null) {
