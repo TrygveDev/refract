@@ -99,6 +99,16 @@ impl Handler<Store> for Flies {
     }
 }
 
+/// `entity_velocity`: a speed the server gives the client's player goes on from what carries them.
+struct Struck {}
+impl Handler<Store> for Struck {
+    fn run(ctx: mut Ctx<Store>) ! Error {
+        ctx.pass()
+        if try ctx.r.varint() != ctx.store.player { return }
+        ctx.store.lift.strikes(Way { x: f64(try ctx.r.i16()) / UNIT, y: f64(try ctx.r.i16()) / UNIT, z: f64(try ctx.r.i16()) / UNIT })
+    }
+}
+
 /// Declares what this needs to see.
 pub fn watch(t: mut Table<Store>) {
     let (down, play, sb) = (Dir.Down, State.Play, Bound.Serverbound)
@@ -109,4 +119,5 @@ pub fn watch(t: mut Table<Store>) {
     t.custom<Answers>(down, play, sb, "transaction")
     t.custom<Flies>(down, play, sb, "abilities")
     t.custom<Flies>(down, play, Bound.Clientbound, "abilities")
+    t.custom<Struck>(down, play, Bound.Clientbound, "entity_velocity")
 }

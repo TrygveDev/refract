@@ -10,12 +10,13 @@ module steps.s777_778.own_lines
 
 import std.nbt.{Tag}
 import steps.s777_778.maps.{Maps}
-import types.patch.{CUSTOM_DATA, JUKEBOX_PLAYABLE_778, Patch, TOOLTIP_DISPLAY}
+import steps.s777_778.unseen.{leave_out}
+import types.patch.{CUSTOM_DATA, JUKEBOX_PLAYABLE_778, Patch, TOOLTIP_DISPLAY, UNBREAKABLE}
 import wire.{Writer}
 import words.lookup.{Known, find}
 
 /// The first protocol whose stacks say what they play.
-const SAYS_ITSELF: i32 = 767
+pub const SAYS_ITSELF: i32 = 767
 /// 1.12.2, the last one that calls every disc by the same key.
 const ONE_KEY: i32 = 340
 
@@ -24,6 +25,12 @@ const DISCS: [(i32, str); 11] = [
     (1488, "bounce"), (1490, "creator"), (1491, "creator_music_box"), (1493, "flurry"), (1494, "lava_chicken"), (1502, "otherside"),
     (1503, "relic"), (1504, "5"), (1505, "pigstep"), (1506, "precipice"), (1507, "tears"),
 ]
+
+/// All of them in the order of 26.4's items, and the first one's number.
+const ALL_DISCS: [str; 23] = [
+    "13", "cat", "blocks", "bounce", "chirp", "creator", "creator_music_box", "far", "flurry", "lava_chicken", "mall", "mellohi", "stal", "strad", "ward", "11", "wait", "otherside", "relic", "5", "pigstep", "precipice", "tears",
+]
+const FIRST_DISC: i32 = 1485
 
 /// The other items that some game shows as one with a line of its own: 26.4's item (registry report) and its key. The patterns are a globe's,
 /// the bottles are a potion ("No Effects"), and the vault is a spawner, which says what an egg does to it.
@@ -35,7 +42,7 @@ const OTHERS: [(i32, str); 8] = [
 
 /// `potion_contents` in 26.4's numbering. Up to 1.21.4 one component hides what an item's own class writes, and that is what this one becomes
 /// there (`ADDITIONAL` in `types.item`). None of these items has a potion in it.
-const HIDDEN_WITH: i32 = 54
+pub const HIDDEN_WITH: i32 = 54
 
 /// What this gave the stack: `LINE_HIDDEN` or `SONG_SAID`.
 const NOTE: str = "Refract|line"
@@ -49,6 +56,13 @@ pub fn song_of(item: i32, client: i32) -> str? {
     let song = DISCS[at].1
     if client <= ONE_KEY { return some(song) }
     return if find("item.minecraft.music_disc_{song}", client) == Known.Same { none } else { some(song) }
+}
+
+/// The song on item `item`, if that is a disc.
+pub fn disc(item: i32) -> str? {
+    if item < FIRST_DISC { return none }
+    let at = usize.wrap(item - FIRST_DISC)
+    return if at < ALL_DISCS.len() { some(ALL_DISCS[at]) } else { none }
 }
 
 /// Whether a client of protocol `client` lacks `item` and would write a line below it that is another item's. A disc's is `song_of`'s.
@@ -68,13 +82,13 @@ pub fn line_of(song: str, client: i32) -> Tag? {
     return some(Tag.Compound(line))
 }
 
-/// Has the stack say that it plays `song`, one of the server's `songs`.
-fn say(patch: mut Patch, song: str, songs: List<String>, maps: Maps) ! Error {
-    let at = songs.position(|s| s == "minecraft:{song}") else return
+/// Has the stack say that it plays `song`, one of the server's `songs`, if it says nothing of that itself, and whether it does.
+pub fn say(patch: mut Patch, song: str, songs: List<String>, maps: Maps) -> bool ! Error {
+    let at = songs.position(|s| s == "minecraft:{song}") else return false
     var body = Writer.new()
     body.varint(i32.wrap(at) + 1)
-    let to = (try maps.component(JUKEBOX_PLAYABLE_778)) else return
-    if patch.give(JUKEBOX_PLAYABLE_778, to, body) { try patch.note(NOTE, SONG_SAID, CUSTOM_DATA) }
+    let to = (try maps.component(JUKEBOX_PLAYABLE_778)) else return false
+    return patch.give(JUKEBOX_PLAYABLE_778, to, body)
 }
 
 /// Hides the line that the client's game would write below a stack of `item`, or has the stack say what is on it. `song` is what `song_of`
@@ -82,13 +96,18 @@ fn say(patch: mut Patch, song: str, songs: List<String>, maps: Maps) ! Error {
 pub fn show(patch: mut Patch, item: i32, song: str?, songs: List<String>, maps: Maps, client: i32) ! Error {
     if client >= SAYS_ITSELF {
         if let its = song {
-            try say(mut patch, its, songs, maps)
+            if try say(mut patch, its, songs, maps) { try patch.note(NOTE, SONG_SAID, CUSTOM_DATA) }
             return
         }
     }
     if song == none and not misleads(item, client) { return }
     let hidden = (try maps.component(HIDDEN_WITH)) else return
-    if patch.give(TOOLTIP_DISPLAY, TOOLTIP_DISPLAY, Writer.on([0, 1, u8.wrap(hidden)])) { try patch.note(NOTE, LINE_HIDDEN, CUSTOM_DATA) }
+    if patch.give(TOOLTIP_DISPLAY, TOOLTIP_DISPLAY, Writer.on([0, 1, u8.wrap(hidden)])) {
+        try patch.note(NOTE, LINE_HIDDEN, CUSTOM_DATA)
+    } else if patch.body_of(TOOLTIP_DISPLAY) != some([0, 1, u8.wrap(UNBREAKABLE)]) {
+        // The server hides something else on it. The item that the pack shows by its wear hides just this one, and writes no line.
+        try leave_out(mut patch, HIDDEN_WITH, maps)
+    }
 }
 
 /// Takes that off a stack that comes back.
@@ -98,6 +117,12 @@ pub fn unshow(patch: mut Patch) ! Error {
         SONG_SAID => try patch.take_out(JUKEBOX_PLAYABLE_778, JUKEBOX_PLAYABLE_778),
         _ => {},
     }
+}
+
+@test
+fn every_disc_has_its_song() {
+    for (item, song) in DISCS { assert(disc(item) == some(song), song) }
+    assert(disc(1484) == none and disc(1485) == some("13") and disc(1501) == some("wait") and disc(1508) == none)
 }
 
 @test

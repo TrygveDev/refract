@@ -8,6 +8,7 @@ import nbt.tag.{Form, copy, skip}
 import session.{Seen}
 import step.{Ctx, Handler, Quick, Through}
 import steps.s758_759.chests
+import steps.s758_759.loom.{CHOSEN, LOOM_MENU, OFFERED, told}
 import steps.s758_759.serverbound.{finish}
 import steps.s758_759.store.{ALLAY, BOAT, BOAT_WOOD, CHEST_BOAT, ENCHANTMENT_MENU, FALLING_BLOCK, FROG, GOAT, JUNGLE_WOOD, Kind, MANGROVE_WOOD, PAINTING, Painting, RABBIT_COLOUR, Store, TADPOLE, WARDEN, not_living, old_block_entity, old_game_event, old_painting, rabbit}
 import types.changed.{pass_records}
@@ -890,7 +891,7 @@ impl Handler<Store> for Statistics {
     }
 }
 
-/// `open_window` (vanilla `open_screen`): the same in both; watched for the enchanting table.
+/// `open_window` (vanilla `open_screen`): the same in both; watched for the enchanting table and the loom.
 pub struct OpenWindow {}
 
 impl Handler<Store> for OpenWindow {
@@ -898,28 +899,32 @@ impl Handler<Store> for OpenWindow {
         let window = try ctx.r.varint()
         let menu = try ctx.r.varint()
         ctx.store.enchanting = if menu == ENCHANTMENT_MENU { window } else { -1 }
+        ctx.store.loom.window = if menu == LOOM_MENU { window } else { -1 }
         ctx.pass()
     }
 }
 
 /// `craft_progress_bar` (vanilla `container_set_data`): an enchanting table's clues are
 /// enchantment IDs, mapped (`swift_sneak`, new in 1.19 and a treasure enchantment no table
-/// offers, is what the mapping data gives); -1 is no clue.
+/// offers, is what the mapping data gives); -1 is no clue. A loom's chosen pattern is `loom`'s.
 pub struct ContainerSetData {}
 
 impl Handler<Store> for ContainerSetData {
     fn run(ctx: mut Ctx<Store>) ! Error {
         let window = try ctx.r.u8()
         let property = try ctx.r.i16()
-        let value = try ctx.r.i16()
-        ctx.w.u8(window)
-        ctx.w.i16(property)
-        if i32(window) == ctx.store.enchanting and property >= CLUE_FIRST and property <= CLUE_LAST and value >= 0 {
-            let to = try ctx.store.down.enchantment(i32(value))
-            ctx.w.i16(i16.wrap(to ?? -1))
-            return
+        var value = try ctx.r.i16()
+        if i32(window) == ctx.store.loom.window and property == CHOSEN {
+            let chosen = told(i32(value)) else return
+            value = i16.wrap(chosen)
+        } else if i32(window) == ctx.store.enchanting and property >= CLUE_FIRST and property <= CLUE_LAST and value >= 0 {
+            value = i16.wrap((try ctx.store.down.enchantment(i32(value))) ?? -1)
         }
-        ctx.w.i16(value)
+        var out = Writer.new()
+        out.u8(window)
+        out.i16(property)
+        out.i16(value)
+        ctx.to_client("craft_progress_bar", out)
     }
 }
 
@@ -937,6 +942,10 @@ impl Handler<Store> for UpdateTags {
         var registries = 0
         for _ in 0usize..n {
             let registry = try ctx.r.string(MAX_STRING)
+            if registry == "minecraft:banner_pattern" {
+                try offered(mut ctx)
+                continue
+            }
             let keep = kept_registries.contains(registry)
             var w = Writer.new()
             w.string(registry, MAX_STRING)
@@ -952,6 +961,16 @@ impl Handler<Store> for UpdateTags {
         }
         ctx.w.varint(registries)
         ctx.w.raw(out.into_bytes())
+    }
+}
+
+// Keeps what a loom offers. The client gets none of these tags.
+fn offered(ctx: mut Ctx<Store>) ! Error {
+    for _ in 0usize..try ctx.r.count(MAX_LIST) {
+        let name = try ctx.r.string(MAX_STRING)
+        var patterns: List<i32> = []
+        for _ in 0usize..try ctx.r.count(MAX_LIST) { patterns.push(try ctx.r.varint()) }
+        if name == OFFERED { ctx.store.loom.offered = patterns }
     }
 }
 

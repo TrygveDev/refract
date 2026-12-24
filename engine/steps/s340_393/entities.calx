@@ -6,7 +6,7 @@ import nbt.tag.{Form, copy}
 import fish.{KINDS, UNSEEN}
 import step.{Ctx, Handler}
 import steps.s340_393.chunk.{effect_state, state}
-import steps.s340_393.falls.{LEVITATION}
+import steps.s340_393.falls.{FLOATS_FROM, LEVITATION}
 import steps.s340_393.fish.{SHOWS, Told, comes, leave, told}
 import steps.s340_393.items.{down}
 import steps.s340_393.legacy.{legacy}
@@ -216,11 +216,25 @@ impl Handler<Store> for ObjectSpawn {
     }
 }
 
+// How much air the client's own player has, if that is among the first two entries: the flags and the air.
+fn breath(ctx: mut Ctx<Store>) ! Error {
+    var r = ctx.r.copy()
+    var index = try r.u8()
+    if index == 0 {
+        try r.skip(2usize)
+        index = try r.u8()
+    }
+    if index != 1 { return }
+    try r.skip(1usize)
+    ctx.store.lift.carried.breathes(try r.varint())
+}
+
 /// Subsequent updates use the kind recorded at spawn.
 pub struct Metadata {}
 impl Handler<Store> for Metadata {
     fn run(ctx: mut Ctx<Store>) ! Error {
         let id = try ctx.r.varint()
+        if id == ctx.store.player and ctx.words.client < FLOATS_FROM { try breath(mut ctx) }
         var body = Writer.new()
         body.varint(id)
         let said = try metadata(ctx.store, ctx.store.kinds.get(id) ?? 0, mut ctx.r, mut body, hides: ctx.store.fish.shows(id))
@@ -282,12 +296,16 @@ impl Handler<Store> for EffectEnd {
 fn effect(ctx: mut Ctx<Store>, name: str) ! Error {
     let entity = try ctx.r.varint()
     let id = i32(try ctx.r.u8())
-    let (mine, begins) = (entity == ctx.store.player, name == "entity_effect")
+    let (mine, begins, floats) = (entity == ctx.store.player, name == "entity_effect", ctx.words.client >= FLOATS_FROM)
     if id == SLOW_FALLING {
-        if mine { ctx.store.falls.slow = begins }
+        if mine and floats { ctx.store.falls.slow = begins } else if mine { ctx.store.lift.carried.slow = begins }
         return
     }
-    if id == LEVITATION and mine { ctx.store.falls.floated(begins) }
+    if id == LEVITATION and mine and floats { ctx.store.falls.floated(begins) } else if id == LEVITATION and mine {
+        // The effect counts its levels from 0.
+        var level = ctx.r.copy()
+        ctx.store.lift.carried.floats = if begins { some(i32(try level.i8()) + 1) } else { none }
+    }
     let mapped = ctx.store.effects.get(id) else { fail "unknown effect {id}" }
     var out = Writer.new()
     out.varint(entity)

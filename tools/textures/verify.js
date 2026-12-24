@@ -2,7 +2,7 @@
 // the pack or in the client, in a form that client knows. It only reads the zip, so it also finds what
 // the rest of the tool got wrong.
 import { states } from './data.js'
-import { inner, resolve, SINCE } from './files.js'
+import { inner, LISTED, resolve, SINCE } from './files.js'
 import { partsOfLine } from './old.js'
 import { drawer, dots, drawings, partsOf } from './states.js'
 import { PAINTED } from './tint.js'
@@ -23,6 +23,7 @@ export function faults (pack, client, protocol) {
   const out = []
   const has = path => pack.files.has(path) || client.files.has(path)
   const made = recolored(client)
+  const lists = protocol >= LISTED ? [client, pack].flatMap(listed) : []
   const need = (path, name, folder, end) => {
     const [space, rest] = spread(name)
     if (folder === 'textures' && made.has(rest)) return
@@ -64,6 +65,7 @@ export function faults (pack, client, protocol) {
         if (typeof t !== 'string' && protocol < SINCE.sprites) out.push(`${path}: ${key} is no text`)
         const name = t.sprite ?? t
         if (!name.startsWith('#')) need(path, name, 'textures', '.png')
+        if (!name.startsWith('#') && protocol >= LISTED && !made.has(spread(name)[1]) && !lists.some(l => l(name))) out.push(`${path}: the game has no list with the picture ${name} for a model`)
       }
       if (protocol < SINCE.inner) for (const key of inner(json.textures ?? {})) out.push(`${path}: ${key} names a picture through another`)
       // The side that faces the player is lit as it should be.
@@ -213,6 +215,13 @@ function together (drawn) {
   const parts = JSON.parse(drawn)
   const [[[turn]]] = parts
   return JSON.stringify([turn, parts.some(([[, flat]]) => flat), parts.flatMap(([[, , all]]) => all).sort()])
+}
+
+// What says whether a picture is one the models of blocks and items may name, for each line of the game's lists for these.
+function listed (jar) {
+  return ['blocks', 'items'].map(name => `assets/minecraft/atlases/${name}.json`).filter(path => jar.files.has(path)).flatMap(path => JSON.parse(jar.readPath(path)).sources)
+    .filter(({ type }) => /^(minecraft:)?(directory|single)$/.test(type))
+    .map(({ resource, prefix }) => resource === undefined ? name => spread(name)[1].startsWith(prefix) : name => spread(name).join(':') === spread(resource).join(':'))
 }
 
 // The pictures the game makes itself by giving one of its own other colors: armor trims.
