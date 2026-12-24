@@ -15,7 +15,7 @@
 /// | 1.20.2 | The first of the displays: they move over some ticks like a mob | Each display is told, and the game turns it over three ticks |
 /// | 1.19.4 | An armor stand nobody sees, because a display jumps to where it is told to be | A game turns a display at once, but takes its time over how what it shows is turned. So the whole mob is turned in there |
 ///
-/// The stand-in is seen again while the real mob can't be shown: it rides something, the player steers it (but for a happy ghast), there are nearer ones than the owner allows (`newer_mobs`), or its
+/// The stand-in is seen again while the real mob can't be shown: it rides something, the player's own game moves it, there are nearer ones than the owner allows (`newer_mobs`), or its
 /// data hasn't come yet.
 module likeness
 
@@ -23,6 +23,7 @@ import alike.{HEAD, NONE, Place, doubles, floats, half, ids, number, pair, put, 
 import gen.looks.{MOB_DATA}
 import likeness_gear.{Worn}
 import mappings.mobs.{MOBS, NEWEST}
+import mounts.{STEERED}
 import nbt.tag.{Form, skip}
 import std.java.math.{cos, sin}
 import steps.s777_778.items.{Items}
@@ -748,9 +749,8 @@ impl Likenesses {
         for _ in 0usize..(try r.count(MAX_LIST)) { riders.push(try r.varint()) }
         if let its_own = m.mobs.remove(mount) {
             var its = its_own
-            // The first of them steers, and the others go where the server says. A happy ghast goes where the server says for all, and they sit beside the stand-in
-            // (`steps.s770_771.seats`).
-            its.ridden = not riders.is_empty() and riders[0] == m.me and MOBS[usize.wrap(its.kind)].0 != "happy_ghast"
+            // The first of them steers, and the others go where the server says. So does the first where the server moves the mob for this client.
+            its.ridden = not riders.is_empty() and riders[0] == m.me and not STEERED.contains(MOBS[usize.wrap(its.kind)].0)
             let (before, first) = (its.mounted, its.first)
             its.mounted = not riders.is_empty()
             self.settle(mut m, mount, mut its, mut behind)
