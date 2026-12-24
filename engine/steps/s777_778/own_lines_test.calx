@@ -1,0 +1,98 @@
+/// The line below the name of a music disc or a banner pattern the client lacks, and the stack back as it was.
+module steps.s777_778.own_lines_test
+
+import nbt.tag.{Form, read, write}
+import std.nbt.{Tag}
+import steps.s777_778.items.{Items}
+import steps.s777_778.maps.{Maps}
+import steps.s777_778.unseen.{said}
+import types.patch.{JUKEBOX_PLAYABLE_778, LORE, TOOLTIP_DISPLAY}
+import wire.{Reader, Writer}
+
+const PIGSTEP: i32 = 1505
+const BOUNCE: i32 = 1488
+const FLOW: i32 = 1526
+
+fn server_for(client: i32) -> Items {
+    var items = Items.new(Maps.between(778, 777)!)
+    items.maps.ids.client = client
+    items.client = client
+    items.songs = [String("minecraft:13"), String("minecraft:pigstep"), String("minecraft:bounce")]
+    return items
+}
+
+// One of `item`, with a line of lore that says "Mine" if it has one.
+fn stack(item: i32, lore: bool) -> List<u8> {
+    var w = Writer.new()
+    for n in [1, item, if lore { 1 } else { 0 }, 0] { w.varint(n) }
+    if lore {
+        w.varint(LORE)
+        w.varint(1)
+        write(mut w, Form.Nameless, some(said("Mine")))
+    }
+    return w.into_bytes()
+}
+
+// What a client of protocol `client` gets for `body`: the words of its lines, what is hidden, and the song it says it plays, both as they are written.
+fn shown(client: i32, body: List<u8>) -> (List<String>, List<u8>, List<u8>) ! Error {
+    var r = Reader.new(body.copy())
+    var w = Writer.new()
+    try server_for(client).slot(mut r, mut w)
+    let sent = w.into_bytes()
+    let up = Items.new(Maps.between(777, 778)!)
+    // It comes back as the server has it.
+    var again = Reader.new(sent.copy())
+    var home = Writer.new()
+    try up.slot(mut again, mut home)
+    assert(home.into_bytes() == body, "{client}")
+    var back = Reader.new(sent)
+    let (its, _) = (try up.split(mut back))!
+    var lines: List<String> = []
+    var (hidden, song): (List<u8>, List<u8>) = ([], [])
+    for (c, one) in its.added {
+        if c == TOOLTIP_DISPLAY { hidden = one.copy() }
+        // One less in 26.3's numbering.
+        if c == JUKEBOX_PLAYABLE_778 - 1 { song = one.copy() }
+        if c != LORE { continue }
+        var at = Reader.new(one.copy())
+        for _ in 0..(try at.varint()) {
+            let text = (try read(mut at, Form.Nameless)) ?? Tag.End
+            lines.push(text.as_str() ?? (text.get(String("translate")) ?? text.get(String("text")) ?? Tag.End).as_str() ?? String())
+        }
+    }
+    return (lines, hidden, song)
+}
+
+@test
+fn a_disc_an_older_game_lacks_says_what_is_on_it() ! Error {
+    for client in [47, 340, 578] {
+        let (lines, hidden, song) = try shown(client, stack(PIGSTEP, true))
+        assert(lines == ["jukebox_song.minecraft.pigstep", "Mine"], "{client}: {lines}")
+        // Not the whole tooltip, but one thing: `potion_contents`, 53 in 26.3.
+        assert(hidden == [0, 1, 53] and song.is_empty(), "{client}: {hidden} {song}")
+    }
+    let (plain, _, _) = try shown(578, stack(PIGSTEP, false))
+    assert(plain == ["jukebox_song.minecraft.pigstep"], "{plain}")
+    // 1.16 has the disc.
+    let (own, hidden, song) = try shown(735, stack(PIGSTEP, true))
+    assert(own == ["Mine"] and hidden.is_empty() and song.is_empty(), "{own}")
+}
+
+@test
+fn from_1_21_on_the_stack_says_itself_what_it_plays() ! Error {
+    // Bounce is the third of the server's songs.
+    for client in [767, 774] {
+        let (lines, hidden, song) = try shown(client, stack(BOUNCE, true))
+        assert(lines == ["Mine"] and hidden.is_empty() and song == [3], "{client}: {lines} {hidden} {song}")
+    }
+    let (_, _, own) = try shown(776, stack(BOUNCE, false))
+    assert(own.is_empty(), "{own}")
+}
+
+@test
+fn a_banner_pattern_an_older_game_lacks_does_not_say_globe() ! Error {
+    let (lines, hidden, _) = try shown(765, stack(FLOW, true))
+    assert(lines == ["Mine"] and hidden == [0, 1, 53], "{lines} {hidden}")
+    let (_, own, _) = try shown(766, stack(FLOW, true))
+    assert(own.is_empty(), "{own}")
+}

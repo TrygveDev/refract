@@ -107,7 +107,7 @@ impl Unseen {
     }
 
     /// Gives the stack its lines, unless it is one nobody reads them of (`lines` is false), and the glint. `song` is the line of a
-    /// music disc the client lacks (`discs`).
+    /// music disc the client lacks (`own_lines`).
     pub fn show(self, patch: mut Patch, maps: Maps, lines: bool, song: Tag?) ! Error {
         if patch.unseen.is_empty() and song == none { return }
         var note = 0
