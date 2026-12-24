@@ -51,6 +51,70 @@ fn a_shulker_is_a_magma_cube_a_block_wide() ! Error {
     client(out, 15, "073e00000020000000400000006000000000000000000010027f")
 }
 
+// Of what the client got, each block it was told of.
+fn blocks(out: Output) -> List<String> ! Error {
+    assert(out.problems.is_empty())
+    var told = List<String>()
+    for one in out.to_client {
+        if packet_names(47, State.Play, Bound.Clientbound)[usize.wrap(one.id)] != "block_change" { continue }
+        var r = Reader.new(out.body(one).copy())
+        let at = try r.position(47)
+        told.push("{at.x} {at.y} {at.z} {try r.varint()}")
+    }
+    return told
+}
+
+@test
+fn a_shulkers_cell_is_solid_for_as_long_as_it_sits_there() ! Error {
+    var t = try translator(110)
+    var out = Output.new()
+    let come = |id: i32, kind: u8, x: f64, y: f64, z: f64| {
+        var w = Writer.new()
+        w.varint(id)
+        w.raw([0; 16])
+        w.u8(kind)
+        for n in [x, y, z] { w.f64(n) }
+        w.raw([0; 9])
+        w.u8(255)
+        w.into_bytes()
+    }
+    let goes = |id: i32, x: f64, y: f64, z: f64| {
+        var w = Writer.new()
+        w.varint(id)
+        for n in [x, y, z] { w.f64(n) }
+        w.raw([0; 3])
+        w.into_bytes()
+    }
+    // 2656 is a barrier, and 0 is air.
+    _ = t.clientbound(3, come(7, 69, -1.5, 64.0, 2.5), mut out)
+    assert(try blocks(out) == ["-2 64 2 2656"], "{try blocks(out)}")
+    // Up a block and two along, as a step. Where it was is air again.
+    _ = t.clientbound(0x25, from_hex("07 2000 1000 0000 01"), mut out)
+    assert(try blocks(out) == ["-2 64 2 0", "0 65 2 2656"], "{try blocks(out)}")
+    // A turn of its head, or a place it is at already, says nothing.
+    _ = t.clientbound(0x49, goes(7, 0.5, 65.0, 2.5), mut out)
+    assert((try blocks(out)).is_empty())
+    _ = t.clientbound(0x49, goes(7, 8.5, 70.0, 2.5), mut out)
+    assert(try blocks(out) == ["0 65 2 0", "8 70 2 2656"], "{try blocks(out)}")
+    // On a cow it is somewhere between the blocks, and a cow has no shell.
+    _ = t.clientbound(3, come(9, 92, 3.5, 64.0, 2.5), mut out)
+    assert((try blocks(out)).is_empty())
+    _ = t.clientbound(0x40, from_hex("090107"), mut out)
+    assert(try blocks(out) == ["8 70 2 0"], "{try blocks(out)}")
+    _ = t.clientbound(0x49, goes(7, 3.5, 65.3, 2.5), mut out)
+    assert((try blocks(out)).is_empty())
+    _ = t.clientbound(0x40, from_hex("0900"), mut out)
+    assert((try blocks(out)).is_empty())
+    _ = t.clientbound(0x49, goes(7, 3.5, 65.0, 2.5), mut out)
+    assert(try blocks(out) == ["3 65 2 2656"], "{try blocks(out)}")
+    // It dies, and another one goes out of sight.
+    _ = t.clientbound(0x1b, from_hex("0000000703"), mut out)
+    assert(try blocks(out) == ["3 65 2 0"], "{try blocks(out)}")
+    _ = t.clientbound(3, come(8, 69, 0.5, 64.0, 0.5), mut out)
+    _ = t.clientbound(0x30, from_hex("020708"), mut out)
+    assert(try blocks(out) == ["0 64 0 0"], "{try blocks(out)}")
+}
+
 @test
 fn a_teleport_is_confirmed_once_the_client_has_carried_it_out() ! Error {
     var t = try translator(110)

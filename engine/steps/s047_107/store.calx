@@ -8,7 +8,10 @@ import steps.s047_107.in_use.{InUse}
 import steps.s047_107.off_hand.{Pockets}
 import steps.s047_107.teleports.{Teleports}
 import steps.s047_107.thin.{ThinBlocks}
-import wire.{Uuid}
+import wire.{Position, Uuid}
+
+/// A shulker's type in 1.9, as `Entity.kind` has it.
+pub const SHULKER: u8 = 69
 
 /// Coordinates are in 1/4096 blocks, as used for relative movement in 1.9.
 pub struct Entity {
@@ -70,6 +73,8 @@ pub struct Store {
     /// Who sits on what by itself, one on each, and who has a seat of their own there, from the thing to them.
     pub riders: Map<i32, i32>
     pub seats: Map<i32, List<Seat>>
+    /// Where the client has a barrier for a shulker, by the shulker (`shells`).
+    pub shells: Map<i32, Position>
     /// The names of mobs that have one.
     pub names: Map<i32, String>
     /// Those of them that sneak and have a stand, and where the player is.
@@ -120,6 +125,7 @@ pub fn create() -> Store {
         entities: Map<i32, Entity>(),
         riders: Map<i32, i32>(),
         seats: Map<i32, List<Seat>>(),
+        shells: Map<i32, Position>(),
         names: Map<i32, String>(),
         faint: Set<i32>(),
         teams: Map<String, String>(),

@@ -10,15 +10,15 @@ import steps.s047_107.metadata.{convert}
 import steps.s047_107.names.{STANDS, is_full, is_mob, nearer, over, update, update_all}
 import steps.s047_107.seats
 import steps.s047_107.seats.{BOAT, mount}
-import steps.s047_107.store.{Entity, Store, packed}
+import steps.s047_107.shells
+import steps.s047_107.store.{Entity, SHULKER, Store, packed}
 import wire.{Reader, Writer, degrees_to_angle, from_hex, to_hex}
 
 // The object ID of a leash knot, negative as `Entity.kind` has it.
 const LEASH_KNOT: i32 = -77
 
-// A shulker's type in 1.9, and 1.8's magma cube, which is a box a block wide at size 2 (`EntitySlime.setSlimeSize`, 1.8.9
+// A shulker is 1.8's magma cube, which is a box a block wide at size 2 (`EntitySlime.setSlimeSize`, 1.8.9
 // jar) and sits as still. Its size is entry 16, a byte.
-const SHULKER: u8 = 69
 const MAGMA_CUBE: u8 = 62
 const SLIME_SIZE: u8 = 16
 const A_BLOCK_WIDE: u8 = 2
@@ -92,6 +92,7 @@ impl Handler<Store> for Mob {
         if let text = name { called(mut ctx.store, id, text) }
         update(mut ctx, id)
         fish.update(mut ctx, id)
+        shells.update(mut ctx, id)
     }
 }
 
@@ -202,6 +203,9 @@ fn called(store: mut Store, id: i32, name: String) {
 /// `entity_status`: the player is through with what they ate or drank. The game takes one off the stack by itself and stops.
 const FINISHED: i8 = 9
 
+/// `entity_status`: the entity has died, and falls over before it goes.
+const DEAD: i8 = 3
+
 struct Status {}
 
 impl Handler<Store> for Status {
@@ -210,6 +214,7 @@ impl Handler<Store> for Status {
         let event = try ctx.r.i8()
         ctx.pass()
         if id == ctx.store.player and event == FINISHED { let_go(mut ctx) }
+        if event == DEAD { shells.gone(mut ctx, id) }
     }
 }
 
@@ -247,6 +252,7 @@ impl Handler<Store> for Destroy {
         for id in removed { if let vehicle = seats.vehicle_of(ctx.store, id) { left.insert(vehicle) } }
         ctx.pass()
         seats.gone(mut ctx, stands)
+        for id in removed { shells.gone(mut ctx, id) }
         if not swimmers.is_empty() { fish.gone(mut ctx, swimmers) }
         for vehicle in left {
             var stay = List<i32>()
@@ -256,6 +262,7 @@ impl Handler<Store> for Destroy {
         for id in off {
             update(mut ctx, id)
             fish.update(mut ctx, id)
+            shells.update(mut ctx, id)
         }
         if full and not is_full(ctx.store) { update_all(mut ctx) }
     }
@@ -281,6 +288,7 @@ impl Handler<Store> for Teleport {
             absolute(mut ctx, id, entity, ground)
         }
         lead(mut ctx, id, before, entity)
+        shells.update(mut ctx, id)
     }
 }
 
@@ -366,7 +374,7 @@ fn small_move(store: mut Store, r: mut Reader, w: mut Writer, look: bool) -> See
     let before = store.entities.get(id) else return Seen.Full
     let after = try stepped(before, mut r, look)
     let ground = try r.bool()
-    if tied(before, after) or not near(before, after) or before.titled or before.swims or before.carries { return Seen.Full }
+    if tied(before, after) or not near(before, after) or before.titled or before.swims or before.carries or before.kind == i32(SHULKER) { return Seen.Full }
     store.entities.insert(id, after)
     w.varint(id)
     for delta in moved(before, after) { w.i8(i8.wrap(delta)) }
@@ -389,6 +397,7 @@ fn movement(ctx: mut Ctx<Store>, look: bool) ! Error {
         ctx.store.entities.insert(id, entity)
         if tied(before, entity) { return }
         lead(mut ctx, id, before, entity)
+        shells.update(mut ctx, id)
         if not near(before, entity) {
             absolute(mut ctx, id, entity, ground)
             return
@@ -508,10 +517,12 @@ fn sit(ctx: mut Ctx<Store>, vehicle: i32, all: List<i32>) {
     for id in before {
         update(mut ctx, id)
         fish.update(mut ctx, id)
+        shells.update(mut ctx, id)
     }
     for id in after {
         update(mut ctx, id)
         fish.update(mut ctx, id)
+        shells.update(mut ctx, id)
     }
     update(mut ctx, vehicle)
     fish.update(mut ctx, vehicle)

@@ -22,6 +22,7 @@ fn world(store: mut Store, dimension: i32) {
     store.entities.insert(store.player, Entity { kind: 0 })
     store.riders.clear()
     store.seats.clear()
+    store.shells.clear()
     store.hats.clear()
     store.names.clear()
     store.faint.clear()
