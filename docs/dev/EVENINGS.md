@@ -21,6 +21,9 @@ Two more need several players at once: `each-other` and [`pairs`](REAL_CLIENTS.m
 
 Played so far with the pack and without it: 1.8.9, 1.9.4, 1.12.2, 1.13.2, 1.14.4, 1.16.5 and 1.18.2, on 24 December 2026.
 
+In pairs, each seen from both sides: 1.8.9 with 26.4.1, 1.9.4 with 26.4.1, 1.12.2 with 1.16.5 and 1.13.2 with 1.18.2. They hit each other with a sword and with an axe, behind a shield
+and without, shoot, throw things and pick them up, hand a spear over in a chest, read each other's sign and book, die, come back and row. All of it is the same from both sides but the boat below.
+
 ## What is wrong
 
 *Seen* is seen in Mojang's own game on the versions named. The other versions are *read in code*.
@@ -39,11 +42,12 @@ Nothing, on none of the seven versions, with the pack or without it.
 | A lead was gone from sight once the mob got a name tag | 1.8 to 1.13.2, *seen* on four | `evening-farm` | Mended (#658) |
 | "Press E to open your inventory" stayed on the screen for good | 1.8 to 1.11.2, *seen* on 1.8.9 and 1.9.4 | `evening-night` | Mended (#660) |
 | Wind Charged, Weaving, Oozing and Infested were called Weakness, though none of them makes a hit weaker | 1.8 to 1.20.4, *seen* from 1.8.9 to 1.18.2 | `evening-night` | Mended (#660) |
+| Two in one boat: the one behind stays in the water where they got in, and the rower goes without them | 1.8 to 1.8.9, *seen* on 1.8.9 from both seats | `pairs` | Open, with moving and fighting |
 | A torchflower or pitcher plant looks full-grown from the moment it is sown, without the pack | up to 1.19.4, *seen* on all seven | `evening-farm`, `pack=no` | Open, with the blocks |
 | A hive full of honey looks like an empty one, without the pack | up to 1.14.4, *seen* on five | `evening-farm`, `pack=no` | Open |
 | The chat said "Set Spawn" after a bed | 1.8 to 1.14.4, *seen* on five | `evening-house` | Mended (#674) |
 | `@e[type=happy_ghast]` is red while it is typed. The command works | from 1.13, *seen* on 1.13.2 and 1.16.5 | `typing-commands` | Open: a game reads a selector with its own list of mobs, and no other argument takes everything a selector can have |
-| `/summon`, `/playsound`, `/particle`, `/clear` and `/execute if block` complete no newer names | from 1.13, and 1.8 to 1.12.2 nothing at all. *Read in code* | `typing-commands` | Open: the server is asked, but Calcite answers nothing for these |
+| `/summon`, `/playsound`, `/particle`, `/clear` and `/execute if block` complete no newer names | from 1.13, and 1.8 to 1.12.2 nothing at all. *Read in code* | `typing-commands` | Waits for [calcite#1808](https://github.com/ellipog/calcite/pull/1808): the server is asked, but Calcite answers nothing for these yet |
 
 ### Ugly or small
 
