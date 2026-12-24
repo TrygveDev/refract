@@ -1409,6 +1409,11 @@ registry it lacks, gives up on every command and may leave the server. A registr
 knows of is among them: it may cost that argument its help while typing, and nothing else. The sweep prints what each version
 gets another parser for.
 
+An older game colours a command red when it doesn't know a name in it, though the server does, and then it completes nothing either. So
+wherever a name can be newer than the client, the server is asked for it, or a second argument stands beside the first and takes any word
+(`second` in `engine/steps/s777_778/commands.calx`). The sweep counts those second arguments. Only one argument at a place may ask the
+server, because the game drops its first question when it asks another, and then shows no suggestions at all.
+
 ```sh
 node tests/harness/bin/commands.js build/xlate
 node tests/harness/bin/commands.js build/xlate 754 1.21.11
