@@ -19,9 +19,9 @@ if neither its width nor its height is more than 35 % off, so that aiming and hi
 
 | Client | Itself | Stand-in of its size | Stand-in of another size | Not shown |
 |---|---|---|---|---|
-| 1.8 to 1.8.9 | 71 | 69 | 23 | 0 |
-| 1.9 to 1.9.4 | 82 | 62 | 19 | 0 |
-| 1.10 to 1.10.2 | 85 | 63 | 15 | 0 |
+| 1.8 to 1.8.9 | 71 | 70 | 22 | 0 |
+| 1.9 to 1.9.4 | 82 | 63 | 18 | 0 |
+| 1.10 to 1.10.2 | 85 | 64 | 14 | 0 |
 | 1.11 to 1.11.2 | 91 | 61 | 11 | 0 |
 | 1.12 to 1.12.2 | 93 | 59 | 11 | 0 |
 | 1.13 to 1.13.2 | 102 | 54 | 7 | 0 |
@@ -142,7 +142,7 @@ bold. **Name** says whether the player reads the real name when they aim at it, 
 | Dragon Fireball | 1 × 1 | 1.9 | Fireball (1.8 to 1.8.9) |  |
 | Drowned | 0.6 × 1.95 | 1.13 | Zombie (1.8 to 1.12.2) | yes |
 | Evoker | 0.6 × 1.95 | 1.11 | Witch (1.8 to 1.10.2) | yes |
-| Evoker Fangs | 0.5 × 0.8 | 1.11 | Snowball, **0.25 × 0.25** (1.8 to 1.10.2) |  |
+| Evoker Fangs | 0.5 × 0.8 | 1.11 | a skull that comes out of the ground, on the head of an invisible Armor Stand (1.8 to 1.10.2) |  |
 | Fox | 0.6 × 0.7 | 1.14 | Wolf (1.8 to 1.13.2) | yes |
 | Frog | 0.5 × 0.5 | 1.19 | Rabbit, **0.6 × 0.7** (1.8 to 1.8.9); Rabbit (1.9 to 1.18.2) | yes |
 | Frostbite | 0.6 × 1.95 | 26.4 | Zombie (1.8 to 26.3) | yes |
@@ -290,6 +290,7 @@ These are themselves, but their game is older than the look or the behaviour, so
 | Dolphin | baby (1.8 to 1.12.2) |
 | Drowned | shaking before it is a drowned, shaking before it is a frostbite (1.8 to 1.12.2) |
 | Evoker | celebrating, casting (1.8 to 1.10.2) |
+| Evoker Fangs | closing, and half of their size (1.8 to 1.10.2) |
 | Fox | colour, what it holds (1.8 to 1.13.2) |
 | Frog | baby, tongue (1.8 to 1.18.2) |
 | Frostbite | shaking before it is a drowned (1.8 to 1.12.2); shaking before it is a frostbite (1.8 to 26.3) |

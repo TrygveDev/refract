@@ -1,0 +1,21 @@
+{
+  "commands": ["gamerule spawn_mobs false","gamerule advance_time false","time set 6000","kill @e[type=!player]","difficulty easy","gamemode survival {player}","clear {player}"],
+  "steps": [
+    {"key":"1"},
+    {"stand":[0.5,0,0.5],"look":[0.5,-1.4,5.5]},
+    {"wait":500},
+    {"film":"a row of them","part":[640,340],"commands":["summon evoker_fangs 0.5 -60 2.5 {Warmup:0,Rotation:[90f,0f]}","summon evoker_fangs 0.5 -60 3.75 {Warmup:3,Rotation:[90f,0f]}","summon evoker_fangs 0.5 -60 5 {Warmup:6,Rotation:[90f,0f]}","summon evoker_fangs 0.5 -60 6.25 {Warmup:9,Rotation:[90f,0f]}","summon evoker_fangs 0.5 -60 7.5 {Warmup:12,Rotation:[90f,0f]}",2500]},
+    {"film":"beside each other","part":[640,340],"commands":["summon evoker_fangs -2.5 -60 4.5 {Warmup:5,Rotation:[0f,0f]}","summon evoker_fangs 0.5 -60 4.5 {Warmup:5,Rotation:[90f,0f]}","summon evoker_fangs 3.5 -60 4.5 {Warmup:5,Rotation:[180f,0f]}",1800]},
+    {"command":"time set 18000"},
+    {"wait":1500},
+    {"film":"by night","part":[640,340],"commands":["summon evoker_fangs -2.5 -60 4.5 {Warmup:5,Rotation:[90f,0f]}","summon evoker_fangs 0.5 -60 4.5 {Warmup:5,Rotation:[90f,0f]}","summon evoker_fangs 3.5 -60 4.5 {Warmup:5,Rotation:[90f,0f]}",1800]},
+    {"command":"time set 6000"},
+    {"wait":1000},
+    {"command":"summon evoker 0.5 -60 9.5 {PersistenceRequired:1b,DeathLootTable:\"minecraft:empty\"}"},
+    {"film":"an evoker casts them","part":[640,340],"commands":[7000]},
+    {"shot":"the evoker"},
+    {"command":"kill @e[type=!player]"},
+    {"wait":1000},
+    {"shot":"nothing is left"}
+  ]
+}

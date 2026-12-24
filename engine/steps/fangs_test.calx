@@ -1,0 +1,82 @@
+/// An evoker's fangs on a 26.4.1 server, for the clients that have none (`s210_315.fangs`).
+module steps.fangs_test
+
+import gen.packets.{packet_names}
+import gen.versions.{protocols}
+import pipeline.{Atlas, Mode, Output, Translator}
+import state.{Bound, State}
+import steps.all.{step_between}
+import wire.{Reader, Writer, to_hex}
+
+const SERVER: i32 = 779
+/// `evoker_fangs` in 26.4.1 (registry report).
+const FANGS: i32 = 48
+const ARMOR_STAND: u8 = 78
+
+fn id_of(protocol: i32, packet: str) -> i32 {
+    let at = packet_names(protocol, State.Play, Bound.Clientbound).position(|n| n == packet) else panic("protocol {protocol} has no {packet}")
+    return i32.wrap(at)
+}
+
+// What the client is told after the server's packet `name`: each packet's name and body.
+fn told(t: mut Translator, client: i32, name: str, body: own Writer) -> List<(String, List<u8>)> ! Error {
+    var out = Output.new()
+    _ = t.clientbound(id_of(SERVER, name), body.into_bytes(), mut out)
+    for p in out.problems { panic("{client}: {name}: {p.message}") }
+    let names = packet_names(client, State.Play, Bound.Clientbound)
+    return out.to_client.map(|p| (String(names[usize.wrap(p.id)]), out.body(p)))
+}
+
+// Entity 7 of `kind` at 0.5 64 0.5, which looks to `yaw`.
+fn spawn(kind: i32, yaw: u8) -> Writer {
+    var w = Writer.new()
+    w.varint(7)
+    w.raw([1u8; 16])
+    w.varint(kind)
+    for at in [0.5, 64.0, 0.5] { w.f64(at) }
+    // No speed, the angles and no data.
+    w.raw([0, 0, yaw, yaw, 0])
+    return w
+}
+
+fn status(event: u8) -> Writer {
+    var w = Writer.new()
+    w.i32(7)
+    w.u8(event)
+    return w
+}
+
+@test
+fn a_skull_comes_out_of_the_ground_where_fangs_bite() ! Error {
+    var atlas = Atlas.new(protocols(), packet_names, step_between)
+    for client in protocols().filter(|p| p < 315) {
+        var t = try Translator.new(mut atlas, client, SERVER, Mode.Strict)
+        t.set_state(State.Play)
+        let shown = try told(mut t, client, "spawn_entity", spawn(FANGS, 64))
+        assert(shown.map(|p| p.0.copy()) == [String("spawn_entity"), String("entity_metadata")], "{client}: {shown.map(|p| p.0.copy())}")
+        var r = Reader.new(shown[0].1.copy())
+        assert((try r.varint()) == 7)
+        if client > 47 { try r.skip(16usize) }
+        assert((try r.u8()) == ARMOR_STAND, "{client}")
+        let at = if client == 47 { [f64(try r.i32()) / 32.0, f64(try r.i32()) / 32.0, f64(try r.i32()) / 32.0] } else { [try r.f64(), try r.f64(), try r.f64()] }
+        assert(at == [0.5, 61.875, 0.5], "{client}: {at}")
+        // They bite in a row to the south, and the skull looks there.
+        _ = try r.u8()
+        assert((try r.u8()) == 0, "{client}")
+        // Nobody sees the stand, it burns and has no size.
+        let data = to_hex(shown[1].1)
+        assert(data == (if client == 47 { "070a1000217f" } else if client < 210 { "070000210a0010ff" } else { "070000210b0010ff" }), "{client}: {data}")
+
+        let bite = try told(mut t, client, "entity_status", status(4))
+        assert(bite.map(|p| p.0.copy()) == [String("entity_equipment"), String("rel_entity_move")], "{client}: {bite.map(|p| p.0.copy())}")
+        assert(to_hex(bite[0].1) == (if client == 47 { "070004018d01000000" } else { "0705018d01000000" }), "{client}: {to_hex(bite[0].1)}")
+        assert(to_hex(bite[1].1) == (if client == 47 { "0700140001" } else { "0700000a00000001" }), "{client}: {to_hex(bite[1].1)}")
+
+        // The next entity with that number is nothing of the kind.
+        var gone = Writer.new()
+        gone.varint(1)
+        gone.varint(7)
+        _ = try told(mut t, client, "entity_destroy", gone)
+        assert((try told(mut t, client, "entity_status", status(4))).map(|p| p.0.copy()) == [String("entity_status")], "{client}")
+    }
+}
