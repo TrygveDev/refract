@@ -69,8 +69,9 @@ import steps.s777_778.invite
 import steps.s777_778.looks.{ItemLooks, Other, Phase}
 import steps.s777_778.store.{Store}
 import textures.joined.{Joined, mark_of}
-import textures.looks.{How, looks_for, pack_for}
+import textures.looks.{How, MODEL_BASE, looks_for, pack_for}
 import textures.theirs.{CHANNEL, Hidden, hear}
+import types.pictures
 import types.text.{NEW_FORM_FROM}
 import types.text_packets.{ResourcePackPush}
 import wire.{MAX_STRING, Reader, Uuid, Writer}
@@ -374,7 +375,9 @@ impl Handler<Store> for Click {
             ctx.remember(what)
             if phase != Phase.On {
                 wear(mut ctx)
+                let windows = shows_windows(ctx)
                 ctx.dressed(true)
+                ctx.pictured(windows)
                 ctx.resend()
             }
             tell(mut ctx, invite.done())
@@ -737,9 +740,16 @@ fn finish(ctx: mut Ctx<Store>, loaded: bool) {
         ctx.likenesses([], How.Swap, 0usize)
     }
     ctx.dressed(loaded)
+    let windows = loaded and shows_windows(ctx)
+    ctx.pictured(windows)
     let now = ctx.store.look.hidden.copy()
     if loaded != had or (loaded and (now.items != before.items or now.runs != before.runs or now.trims != before.trims)) { ctx.resend() }
     ctx.release()
+}
+
+// Whether the pack's pictures of windows show: a server's own pack may have its own model for what carries them.
+fn shows_windows(ctx: Ctx<Store>) -> bool {
+    return pictures.shows(ctx.words.client) and not ctx.store.look.hidden.items.any(|n| n > pictures.WINDOW_BASE - MODEL_BASE)
 }
 
 fn wear(ctx: mut Ctx<Store>) {

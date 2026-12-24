@@ -4,9 +4,12 @@
 /// component's type in these packets; `docs/steps/notes/s764_765.md` lists them.
 module steps.s764_765.text
 
+import nbt.tag.{Form, read}
+import std.nbt.{Tag}
 import step.{Ctx, Handler}
-import steps.s764_765.store.{CRAFTER_3X3, Store, old_menu}
-import types.json_text.{copy_as_json, copy_optional_as_json}
+import steps.s764_765.store.{CRAFTER_3X3, GENERIC_9X3, Store, old_menu}
+import types.json_text.{MAX_JSON, copy_as_json, copy_optional_as_json, json_text}
+import types.pictures.{centered}
 import types.substitute.{note}
 import types.v120
 import wire.{MAX_STRING, Reader, Writer}
@@ -167,9 +170,8 @@ impl Handler<Store> for MapData {
     }
 }
 
-/// `open_window` (vanilla `open_screen`): the menu type and the title. A crafter opens as a
-/// dispenser, whose nine slots are the crafter's grid; the step remembers its window to leave
-/// out what the dispenser doesn't have (`clientbound`).
+/// `open_window` (vanilla `open_screen`): the menu type and the title. A crafter opens as a crafting table, or as a chest with
+/// the crafter's picture over it (`steps.s764_765.crafter`), whose title is in the middle as a crafter's is.
 pub struct OpenScreen {}
 
 impl Handler<Store> for OpenScreen {
@@ -177,8 +179,14 @@ impl Handler<Store> for OpenScreen {
         let window = try ctx.r.varint()
         ctx.w.varint(window)
         let menu = try ctx.r.varint()
-        ctx.w.varint(old_menu(menu))
-        if menu == CRAFTER_3X3 { ctx.store.crafter.open(window) } else { ctx.store.crafter.close() }
+        let pictured = menu == CRAFTER_3X3 and ctx.pictures
+        ctx.w.varint(if pictured { GENERIC_9X3 } else { old_menu(menu) })
+        if menu == CRAFTER_3X3 { ctx.store.crafter.open(window, pictured) } else { ctx.store.crafter.close() }
+        if pictured {
+            let title = (try read(mut ctx.r, Form.Nameless)) ?? Tag.String(String())
+            ctx.w.string(json_text(centered(title)), MAX_JSON)
+            return
+        }
         try copy_as_json(mut ctx.r, mut ctx.w)
     }
 }
