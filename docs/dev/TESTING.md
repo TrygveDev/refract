@@ -1515,6 +1515,10 @@ It also leaves a player's own hands to their game, which 1.8 leaves to the serve
 hand did. That takes a server that answers, so the check only looks whether every state of those blocks is in the engine's table, and the stage `own-sounds` does the rest. `tests/harness/scenes/own-hands.json`
 is for Mojang's own 1.8.9; of its steps only the axe on a log is for 1.12.2, whose game plays the others by itself.
 
+A block that a game only knows as an item, such as a lantern up to 1.13.2 or a candle up to 1.16.5, was put down without a sound and with the arm still on 1.9 to 26.2, and on 1.8 with the arm still. The same
+module makes up for both. The stage `other-hand` clicks as each game does, listens for the sound, and has a second player count the swings: `tests/harness/scenes/placed-as-items.json` is for Mojang's own game up to 1.13.2, and `looks-in-the-hand.json`
+for the same with the pack on 1.9 to 1.13.2: a dye, a pattern, a flower, a torch, a boat, a sign and a bucket, each a picture of a sword and each used.
+
 A few sounds have changed sides the other way: today's server tells everybody of flint and steel, shears on a hive, armor that is put on and a saddle on a pig, which older games play by themselves, so their player heard each twice. And since
 26.4 the player's own game burps after a meal, which up to 26.3 waits for the server. `engine/played.calx` keeps back the one and adds the other. The check here only compares its numbers with the newest game's lists of sounds, items and food;
 the stage `own-sounds` and `tests/harness/scenes/own-items.json` do the rest. Where `"times": 1` stands in a scene, Mojang's own game must play that sound once and not twice.

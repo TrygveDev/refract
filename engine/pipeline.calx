@@ -77,7 +77,7 @@ import later.{FORGET, Late, Later, WORK}
 import mob_clicks.{FOLLOWED, Hands, MobClicks, mob_clicks}
 import moods.{Moods, Moody, moods}
 import mounts.{Mounts, Ride, mounts}
-import own_hands.{Doings, OwnHands, own_hands, used}
+import own_hands.{Doings, HANDED, OwnHands, own_hands}
 import picks.{PICKED, Picker, Picks, Told, picks}
 import played.{Lately, PLAYED, Played, played}
 import pours.{Look, Poured, Pours, pours}
@@ -653,12 +653,16 @@ impl Atlas {
                 if id >= 0 { fast[play][usize.wrap(id)] = -1 }
             }
         }
-        let hands = own_hands(client, server, nodes[top].value.names[play], nodes[top].value.names[back])
+        let hands = own_hands(client, server, nodes[top].value.names[play], nodes[top].value.names[back], nodes[0].value.names[back])
         if let h = hands {
-            for id in h.watched() {
-                if id >= 0 { fast[play][usize.wrap(id)] = -1 }
+            for ids in [h.always(), h.watched()] {
+                for id in ids {
+                    if id >= 0 { fast[play][usize.wrap(id)] = -1 }
+                }
             }
-            if let at = nodes[0].value.names[back].position(|n| n == "block_place") { fast[back][at] = -1 }
+            for name in HANDED {
+                if let at = nodes[0].value.names[back].position(|n| n == name) { fast[back][at] = -1 }
+            }
         }
         let shared = played(client, server, nodes[top].value.names[play], nodes[top].value.names[back])
         if let p = shared {
@@ -770,6 +774,7 @@ impl Atlas {
             if let e = events { looks = looks or id == e.event }
             if let b = blasts { looks = looks or id == b.explosion }
             if let q = quiet { looks = looks or q.watched().contains(id) }
+            if let h = hands { looks = looks or h.always().contains(id) }
             if let p = shared { looks = looks or p.watched.contains(id) }
             if let c = clicks { looks = looks or c.watched().contains(id) }
             if let p = stacks { looks = looks or p.carries(id) }
@@ -1402,6 +1407,9 @@ impl Translator {
     // Looks at a packet from the client for `steady`.
     fn hear(mut self, id: i32, body: List<u8>) -> Heard {
         let routes = self.routes.copy()
+        if let hands = routes.value.own_hands {
+            if self.client_state(Bound.Serverbound) == State.Play and hands.stops(mut self.doings, id) { return Heard.Ours }
+        }
         let follower = routes.value.steady else return Heard.Other
         if self.client_state(Bound.Serverbound) != State.Play { return Heard.Other }
         follower.let_go(mut self.shown, id, body, self.hands)
@@ -1746,7 +1754,7 @@ impl Translator {
             if self.ear.waits() or quiet.watched().contains(id) { out = quiet.hears(mut self.ear, self.hands, id, body, mut self.chance) }
         }
         if let hands = routes.value.own_hands {
-            if self.doings.waits() and hands.watched().contains(id) { out.extend(hands.hears(mut self.doings, id, body, mut self.chance)) }
+            if hands.always().contains(id) or (self.doings.waits() and hands.watched().contains(id)) { out.extend(hands.hears(mut self.doings, id, body, mut self.chance)) }
         }
         if let trident = routes.value.riptide {
             if trident.watched().contains(id) { out.extend(trident.throws(mut self.thrower, id, body)) }
@@ -1760,10 +1768,9 @@ impl Translator {
         let hands = routes.value.own_hands else return
         if out.to_server.is_empty() or self.server_state(Bound.Serverbound) != State.Play or self.server_state(Bound.Clientbound) != State.Play { return }
         for packet in out.to_server {
-            if packet.id != hands.use { continue }
             var r = Reader.new(out.body(packet))
             // One that can't be read is the server's to refuse.
-            if let err(_) = used(mut self.doings, self.hands, mut r) { continue }
+            if let err(_) = hands.follow(mut self.doings, self.hands, packet.id, mut r) { continue }
         }
     }
 

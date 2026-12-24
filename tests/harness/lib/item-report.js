@@ -69,13 +69,9 @@ const KEEPS = {
   box: ['A shulker box without a color, from 1.11 on', 'The game says what is in it when the player points at it.']
 }
 const RESTS = {
-  block: ['A block shown as a block', 'The game puts it down at once.'],
+  block: ['A block shown as a block, if somebody can stand on it', 'The game puts it down at once. Later, whoever bridges a gap would fall.'],
   food: ['Food and drink', 'The game itself holds it to the mouth.'],
   rest: ['A wind charge', 'It rests between two, which every other item shown as that tool would show too.'],
-  loom: ['A dye or a banner pattern', 'These games have no loom. Refract shows it in a chest, and has to know what lies in it. It is its stand-in there too.'],
-  boat: ['A boat or raft', 'The game puts it down at once.'],
-  bucket: ['A bucket with something in it', 'The game pours it out or drinks it by itself.'],
-  box: ['A shulker box, up to 1.10.2', 'A block, which the game puts down at once.'],
   stew: ['Suspicious stew', 'The game itself holds it to the mouth.']
 }
 
