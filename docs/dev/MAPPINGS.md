@@ -257,7 +257,8 @@ a stack a step sends down as a stand-in:
 - **A weapon or a piece of armor has its own numbers in the tooltip**, not the stand-in's: a mace would hit as fast as a sword, and
   netherite armor protect as little as leather. This one is not done where the item is lost, but in the first step
   (`engine/steps/s777_778/numbers.calx`), for all versions at once, as `attribute_modifiers`. `tools/blocks/numbers.mjs` writes the table, from the
-  newest version's `modifiers.json` in the supplement. A stack that has modifiers of its own keeps those. From 1.21 on it reads like any
+  newest version's `modifiers.json` in the supplement. A stack that has modifiers of its own keeps those. 1.20.5 and
+  1.20.6 get them for their own mace too, which had other numbers then. From 1.21 on it reads like any
   weapon, " 6 Attack Damage" in green. Up to 1.20.6 a game does that for its own items alone, so there it says "+6 Attack Damage" in blue. 1.8
   has a line for the damage only.
 

@@ -3,12 +3,12 @@
 /// The numbers in the tooltips of newer weapons and armor, for `steps.s777_778.numbers`.
 module gen.numbers
 
-/// The items whose stand-in may have other numbers, by ID: the last protocol that lacks the item, and its first one of `MODIFIERS` and the one after its last.
+/// The items whose stand-in may have other numbers, by ID: the last protocol that lacks the item or has other numbers for it, and its first one of `MODIFIERS` and the one after its last.
 pub const ITEMS: [(i32, i32, i32, i32); 36] = [
     (1024, 340, 0, 1), (1053, 772, 1, 3), (1054, 772, 3, 5), (1055, 772, 5, 7), (1056, 772, 7, 9), (1057, 772, 9, 11),
     (1078, 578, 11, 13), (1079, 578, 13, 15), (1080, 578, 15, 17), (1081, 578, 17, 19), (1082, 578, 19, 21), (1095, 772, 21, 22),
     (1096, 772, 22, 23), (1097, 772, 23, 24), (1098, 772, 24, 25), (1115, 578, 25, 28), (1116, 578, 28, 31), (1117, 578, 31, 34),
-    (1118, 578, 34, 37), (1399, 765, 37, 39), (1431, 772, 39, 40), (1435, 773, 40, 43), (1471, 47, 43, 43), (1472, 773, 43, 45),
+    (1118, 578, 34, 37), (1399, 766, 37, 39), (1431, 772, 39, 40), (1435, 773, 40, 43), (1471, 47, 43, 43), (1472, 773, 43, 45),
     (1473, 773, 45, 47), (1474, 773, 47, 49), (1475, 773, 49, 51), (1476, 773, 51, 53), (1477, 773, 53, 55), (1478, 773, 55, 57),
     (1509, 340, 57, 59), (1511, 773, 59, 60), (1512, 773, 60, 61), (1513, 773, 61, 63), (1514, 773, 63, 66), (1515, 773, 66, 67),
 ]

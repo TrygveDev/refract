@@ -30,7 +30,8 @@ const ATTACK_DAMAGE: i32 = 3
 const ATTACK_SPEED: i32 = 5
 const BODY: i32 = 9
 
-/// The body of `attribute_modifiers` for `item` of 26.4 in a client of protocol `client`, or none if it has the item, or shows no numbers either way.
+/// The body of `attribute_modifiers` for `item` of 26.4 in a client of protocol `client`, or none if it has the item with
+/// the same ones, or shows no numbers either way.
 pub fn numbers_of(item: i32, client: i32) -> Writer? {
     let at = ITEMS.position(|i| i.0 == item) else return none
     let (_, lacks, first, after) = ITEMS[at]
@@ -121,8 +122,8 @@ fn armor_says_what_it_protects_from() ! Error {
 
 @test
 fn only_what_a_game_lacks_gets_numbers() ! Error {
-    // 1.8 has no numbers for armor, 1.16 has the piece, 1.20.5 the mace, and a stone (1) is a stone.
-    for (item, client) in [(NETHERITE_CHESTPLATE, 47), (NETHERITE_CHESTPLATE, 735), (MACE, 766), (COPPER_AXE, 773), (1, 47)] {
+    // 1.8 has no numbers for armor, 1.16 has the piece, 1.21 the mace of today, and a stone (1) is a stone.
+    for (item, client) in [(NETHERITE_CHESTPLATE, 47), (NETHERITE_CHESTPLATE, 735), (MACE, 767), (COPPER_AXE, 773), (1, 47)] {
         assert(numbers_of(item, client) == none, "{client}: {item}")
     }
     // A shield is a sword on 1.8, and says nothing itself.
