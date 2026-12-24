@@ -174,6 +174,8 @@ out. All *read in the client's files* unless it says otherwise.
 - **Up to 1.19.3 those mobs are [on armor stands](MOB_LOOKS.md#on-armor-stands)**, 16 for a player, and 37 more that only these games lack, such as a drowned on 1.12.2 or a warden on 1.18.2. What is missing there:
   - *The rarer tropical fish on 1.9 to 1.12.2*, which are white.
   - *Sitting, sleeping and lying down*, of a fox, a panda or a camel.
+  - *How some things are held*, *seen in Mojang's own game*: a crossbow is held up while it is loaded, an allay's arms hang down while it holds something (to raise them, its parts in the pack have to change), a drowned has its trident over its shoulder up to 1.12.2,
+    and a fox a tool upright and a block too large up to 1.13.2. What a panda or a wandering trader holds isn't seen where their stand-in draws nothing in its hand (*read in code*).
   - *The shadow on the ground.* A falling `barrier` draws nothing and casts one of half a block (*read in the 1.12.2 and 1.16.5 jars*). It would be one more entity for each mob, and its box can catch the crosshair. Not tried.
   - *A happy ghast*: a head can wear nothing larger than four times its size, and its body would have to be larger.
   - *A bow or food at a mob's left leg, left arm or low head* waits for half a second up to 1.16.1, as those parts are on stands with a size.

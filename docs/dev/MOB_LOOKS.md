@@ -298,7 +298,7 @@ On armor stands, where a player gets half as many as the setting says, with the 
 | 1.16.5 | 0.15 ms | 0.081 ms | 0.132 ms | 1060 instead of 210 |
 | 1.19.3 | 0.15 ms | 0.091 ms | 0.133 ms | 1100 instead of 190 |
 
-With 32 pillagers around, of which each player sees 16 with their crossbows (run 51663285854), the looks take 0.035 ms on 1.9.4 and 0.066 ms on 1.12.2.
+With 32 pillagers around, of which each player sees 16 with their crossbows (run 51663285854), the looks take 0.035 ms on 1.9.4 and 0.066 ms on 1.12.2. With 32 bees (run 51666726047) they take 0.032 ms, 0.051 ms, and 0.041 ms on 1.13.2.
 
 So 16 is below the aim, and 32 isn't. The frames say the same. Mojang's own games on GitHub's machines, which have no graphics card, with golems that turn in sight of the player (`tests/harness/scenes/mobs-on-armor-stands-cost.json`), in frames a second. In
 brackets those with the stand-ins:
