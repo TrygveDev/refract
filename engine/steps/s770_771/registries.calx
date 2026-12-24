@@ -6,7 +6,6 @@ import std.nbt.{Tag}
 import step.{Ctx, Handler}
 import steps.s770_771.dialogs.{named}
 import steps.s770_771.store.{Store}
-import types.ids.{by_name}
 import types.tags.{members, restore}
 import wire.{MAX_STRING, Reader, Writer}
 
@@ -16,13 +15,9 @@ const MAX_LIST: usize = 1048576
 /// and `dialogs` keeps the entries.
 const DIALOG: str = "minecraft:dialog"
 
-/// The jukebox song 1.21.6 added (both captures: the 1.21.6 server's `registry_data` has `tears`
-/// at 17 of 20 songs, the 1.21.5 server's the other 19 in the same order). Songs after it have
-/// IDs one higher than a 1.21.5 client gives them.
-const NEW_SONG: str = "minecraft:tears"
-
-/// `registry_data`: `dialog` is dropped, `tears` leaves `jukebox_song`, and the dimension types
-/// lose `cloud_height`, new in 1.21.6 (both captures: the only difference in those entries).
+/// `registry_data`: `dialog` is dropped, and the dimension types lose `cloud_height`, new in 1.21.6
+/// (both captures: the only difference in those entries). The jukebox song 1.21.6 added, `tears`,
+/// stays: a client takes any song, and `types.entries` has given it a sound the client knows.
 pub struct RegistryData {}
 
 impl Handler<Store> for RegistryData {
@@ -32,17 +27,12 @@ impl Handler<Store> for RegistryData {
             try named(mut ctx)
             return
         }
-        let songs = registry == "minecraft:jukebox_song"
-        let dimensions = registry == "minecraft:dimension_type"
-        if not songs and not dimensions {
+        if registry != "minecraft:dimension_type" {
             ctx.pass()
             return
         }
         let n = try ctx.r.count(MAX_LIST)
         var body = Writer.new()
-        var count = 0
-        var names = List<String>()
-        var kept = List<String>()
         for _ in 0usize..n {
             let name = try ctx.r.string(MAX_STRING)
             let has = try ctx.r.present()
@@ -50,28 +40,16 @@ impl Handler<Store> for RegistryData {
             if has {
                 data = try read(mut ctx.r, Form.Nameless)
             }
-            names.push(name.copy())
-            if songs and name == NEW_SONG {
-                continue
-            }
-            kept.push(name.copy())
             body.string(name, MAX_STRING)
             body.present(has)
             if has {
-                if dimensions {
-                    without_cloud_height(mut data)
-                }
+                without_cloud_height(mut data)
                 write(mut body, Form.Nameless, data)
             }
-            count += 1
-        }
-        if songs {
-            ctx.store.down.ids.maps.value.songs = some(by_name(names.copy(), kept.copy()))
-            ctx.store.up.ids.maps.value.songs = some(by_name(kept, names))
         }
         var out = Writer.new()
         out.string(registry, MAX_STRING)
-        out.varint(count)
+        out.varint(i32.wrap(n))
         out.raw(body.into_bytes())
         ctx.to_client("registry_data", out)
     }
@@ -89,8 +67,8 @@ fn without_cloud_height(tag: mut Tag?) {
     }
 }
 
-/// `tags` (configuration and play, vanilla `update_tags`): item, block, entity type and jukebox
-/// song IDs mapped, and the entries 1.21.5 lacks left out (rather than doubling their
+/// `tags` (configuration and play, vanilla `update_tags`): item, block and entity type
+/// IDs mapped, and the entries 1.21.5 lacks left out (rather than doubling their
 /// fallbacks); the `dialog` tags dropped.
 pub struct UpdateTags {}
 
@@ -123,20 +101,6 @@ fn tags_of(s: Store, registry: String, r: mut Reader, w: mut Writer) ! Error {
         // Tags 1.21.5 doesn't know stay: the client keeps whatever tags it is sent, and none of
         // its code asks for them (inferred from the client building its tags from the packet).
         try r.copy_string(mut w, MAX_STRING)
-        if registry == "minecraft:jukebox_song" {
-            let ids = try r.count(MAX_LIST)
-            kept.clear()
-            var count = 0
-            for _ in 0usize..ids {
-                if let song = try s.down.ids.song(try r.varint()) {
-                    kept.varint(song)
-                    count += 1
-                }
-            }
-            w.varint(count)
-            w.append(kept)
-            continue
-        }
         try members(registry, s.down.ids, s.up.ids, mut r, mut w, mut kept)
     }
 }

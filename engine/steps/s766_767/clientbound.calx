@@ -455,7 +455,7 @@ impl Handler<Store> for LevelParticles {
 }
 
 /// `world_event` (vanilla `level_event`): a jukebox's song becomes the 1.20.6 disc that plays it.
-/// A song of a data pack has no disc there. Its sound is played by its name instead, which a client has
+/// A newer song, or one of a data pack, has no disc there. Its sound is played by its name instead, which a client has by itself or
 /// with the server's resource pack, above the hotbar stands what the song is called, and the sound is
 /// stopped as the jukebox stops, or begins something else. Without a sound the event is dropped.
 pub struct LevelEvent {}
@@ -494,7 +494,7 @@ impl Handler<Store> for LevelEvent {
     }
 }
 
-// Plays a data pack's song from the jukebox at `at`.
+// Plays a song that is no disc's from the jukebox at `at`.
 fn play(ctx: mut Ctx<Store>, at: BlockAt, song: Song) {
     var sound = Writer.new()
     // Not by a number, but by its name.
