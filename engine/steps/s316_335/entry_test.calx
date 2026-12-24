@@ -174,8 +174,18 @@ fn the_return_path_converts_click_names_cursor_units_and_pack_results() {
         let result = to_hex(out.body(out.to_server[0]))
         assert(result == dst, "{name} produced {result}")
     }
-    _ = t.serverbound(id(110, Bound.Serverbound, "client_command"), [2], mut out)
-    assert(out.to_server.is_empty() and out.problems.is_empty())
+}
+
+@test
+fn the_inventory_key_asks_for_the_window_of_what_the_player_rides() {
+    var t = session(110, 335)
+    var out = Output.new()
+    let key = id(110, Bound.Serverbound, "client_command")
+    _ = t.serverbound(key, [2], mut out)
+    assert(out.problems.is_empty() and out.to_server.len() == 1usize and out.to_server[0].id == id(335, Bound.Serverbound, "entity_action"))
+    assert(to_hex(out.body(out.to_server[0])) == "000700")
+    _ = t.serverbound(key, [0], mut out)
+    assert(out.to_server[0].id == id(335, Bound.Serverbound, "client_command") and to_hex(out.body(out.to_server[0])) == "00")
 }
 
 @test

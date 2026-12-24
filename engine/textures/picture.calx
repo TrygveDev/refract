@@ -1,4 +1,4 @@
-/// What a pack needs done to a texture: a color put on a gray one, or several laid on one.
+/// What a pack needs of a texture: a color put on a gray one, its dots made faint, several laid on one, and where one has holes.
 module textures.picture
 
 import std.bytes.{put_u16_le, put_u32_be}
@@ -7,9 +7,49 @@ import std.zlib.{adler32, crc32}
 
 // Nothing Refract touches is larger. A picture it makes is unpacked and has to fit a deflate block (`encode`).
 const MOST_PIXELS: u64 = 4400
+// That of a mob is only looked at.
+const MOST_OF_A_MOB: u64 = 65536
+// What a game doesn't draw at all: a tenth of what can be seen.
+const UNSEEN: u8 = 25
+
+/// Says where a picture can be seen. Only the dots someone asks for are looked at.
+pub struct Seen {
+    pub picture: Decoded
+}
+
+pub fn dots_of(png: List<u8>) -> Seen ! String {
+    return Seen { picture: try decode(png, MOST_OF_A_MOB) }
+}
+
+impl Seen {
+    /// Of the dots from (u, v) to (to_u, to_v), which are parts of the picture: whether some can be seen, and whether all can.
+    pub fn within(self, u: f64, v: f64, to_u: f64, to_v: f64) -> (bool, bool) {
+        var (some_are, all_are) = (false, true)
+        let (left, right) = reach(u, to_u, self.picture.width)
+        let (top, bottom) = reach(v, to_v, self.picture.height)
+        for y in top..bottom {
+            for x in left..right {
+                if pixel(self.picture, x, y).3 > UNSEEN { some_are = true } else { all_are = false }
+                if some_are and not all_are { return (true, false) }
+            }
+        }
+        return (some_are, all_are)
+    }
+}
+
+// The dots of a row of `count` from one part of it to another, whichever comes first.
+fn reach(a: f64, b: f64, count: usize) -> (usize, usize) {
+    let (low, high) = (a.min(b) * f64.nearest(count), a.max(b) * f64.nearest(count))
+    return (usize.wrap(i32.saturate((low + 0.01).floor())).min(count), usize.wrap(i32.saturate((high - 0.01).floor() + 1.0)).min(count))
+}
 
 /// `png` with each color multiplied by `rgb`, as a client tints a block, and with its transparency.
-pub fn tinted(png: List<u8>, rgb: List<u8>) -> List<u8> ! String {
+pub fn tinted(png: List<u8>, rgb: List<u8>) -> List<u8> ! String { return try redone(png, rgb, none) }
+
+/// `png` with `alpha` for each dot that shows.
+pub fn faint(png: List<u8>, alpha: u8) -> List<u8> ! String { return try redone(png, [255, 255, 255], some(alpha)) }
+
+fn redone(png: List<u8>, rgb: List<u8>, alpha: u8?) -> List<u8> ! String {
     let p = try decode(png, MOST_PIXELS)
     var rows = List<u8>()
     for y in 0usize..p.height {
@@ -19,7 +59,7 @@ pub fn tinted(png: List<u8>, rgb: List<u8>) -> List<u8> ! String {
             for (v, by) in [(r, rgb[0]), (g, rgb[1]), (b, rgb[2])] {
                 rows.push(u8.wrap((u32(v) * u32(by) + 127) / 255))
             }
-            rows.push(a)
+            rows.push(if let weak = alpha { if a < 128 { 0u8 } else { weak } } else { a })
         }
     }
     return try encode(p.width, p.height, rows)
@@ -115,6 +155,13 @@ fn drawing(at: fn(usize, usize) -> bool) -> List<u8> {
 }
 
 @test
+fn a_picture_says_where_it_has_holes() ! String {
+    let of_a_line = try dots_of(drawing(|x, _| x == 3))
+    assert(of_a_line.within(0.0, 0.0, 1.0, 1.0) == (true, false) and of_a_line.within(0.25, 0.5, 0.1875, 0.0) == (true, true))
+    assert(of_a_line.within(0.25, 0.0, 0.5, 1.0) == (false, false))
+}
+
+@test
 fn a_tint_multiplies_and_keeps_what_is_see_through() ! String {
     let made = try tinted(drawing(|x, _| x == 3), [255, 128, 0])
     let p = try decode(made)
@@ -133,4 +180,10 @@ fn pictures_are_laid_on_one() ! String {
     for (x, y) in [(0usize, 15usize), (20usize, 48usize), (63usize, 63usize)] { assert(pixel(p, x, y) == (200, 100, 50, 255)) }
     for (x, y) in [(0usize, 0usize), (21usize, 48usize), (20usize, 63usize), (63usize, 0usize)] { assert(pixel(p, x, y).3 == 0) }
     if let ok(_) = sheet(32, [(one, [Piece { x: 0, y: 0, width: 16, height: 16, left: 17, top: 0 }])]) { panic("it reaches over the edge") }
+}
+
+@test
+fn what_shows_is_faint_and_the_rest_nothing() ! String {
+    let p = try decode(try faint(drawing(|x, _| x == 3), 28))
+    assert(pixel(p, 3, 5) == (200, 100, 50, 28) and pixel(p, 4, 5).3 == 0)
 }

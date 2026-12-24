@@ -52,7 +52,8 @@
 /// On a server's first start the packs are made while players may already come. Who comes then waits for theirs in the same way: the host is
 /// asked (`Ctx.await_pack`), and says where it is as soon as it is served, or after a few seconds that it takes too long. Then the client is
 /// let in, and offered the pack in the world when it is there. So is one whose host doesn't say within a second that the pack is
-/// being made (`BEING_MADE`): it may have too much to do, and there may be none coming.
+/// being made (`BEING_MADE`): it may have too much to do, and there may be none coming. A client that holds several has the other packs by then,
+/// so those go out once more behind Refract's, to lie on top of it (`arrived`). The client fetches none of them again.
 ///
 /// A client that takes a pack in the world has chunks and items with the look from before. The host sends them once more (`Ctx.resend`).
 module steps.s777_778.packs
@@ -106,6 +107,8 @@ const DECLINED: i32 = 1
 const FAILED: i32 = 2
 const ACCEPTED: i32 = 3
 const DOWNLOADED: i32 = 4
+// The client had it, and the server took it away or offered another with the same UUID.
+const DISCARDED: i32 = 7
 
 /// What goes on to the client while it decides: what keeps the connection, the packs, and what the
 /// plugin has to say (`Told`).
@@ -193,7 +196,8 @@ fn chats(ctx: Ctx<Store>) -> bool {
 
 // Whether this client would get a pack, or be told of it, if the host had it already.
 fn waits(ctx: Ctx<Store>) -> bool {
-    return ctx.pack_coming() and not is_there(ctx) and pack_for(ctx.words.client) != none and ctx.store.look.others.is_empty() and (ctx.flag(setting_for(ctx.words.client)) or chats(ctx))
+    let has_room = ctx.words.client >= SEVERAL_PACKS or ctx.store.look.others.is_empty()
+    return ctx.pack_coming() and not is_there(ctx) and pack_for(ctx.words.client) != none and has_room and (ctx.flag(setting_for(ctx.words.client)) or chats(ctx))
 }
 
 /// What the host says to `Ctx.await_pack`, with an empty `url` if the pack isn't there soon, or `BEING_MADE`.
@@ -237,8 +241,8 @@ fn arrived(ctx: mut Ctx<Store>) ! Error {
         finish(mut ctx, false)
         return
     }
-    // Another pack can have come since.
-    if not ctx.store.look.others.is_empty() {
+    // Another pack can have come since, and takes all the room there is up to 1.20.2.
+    if not ctx.store.look.others.is_empty() and ctx.words.client < SEVERAL_PACKS {
         return
     }
     ctx.store.look.at = url
@@ -247,9 +251,15 @@ fn arrived(ctx: mut Ctx<Store>) ! Error {
     if invited {
         ctx.store.look.phase = Phase.Asked
         ctx.recall()
-    } else {
-        offer(mut ctx)
+        return
     }
+    offer(mut ctx)
+    // The last to come lies on top, so the others come once more.
+    for at in 0usize..ctx.store.look.others.len() {
+        ctx.store.look.others[at].again = true
+        push_other(mut ctx, at)
+    }
+    wonder(mut ctx, true)
 }
 
 fn offer(ctx: mut Ctx<Store>) {
@@ -401,36 +411,40 @@ impl Handler<Store> for OtherPack {
     fn run(ctx: mut Ctx<Store>) ! Error {
         let id = try ctx.r.uuid()
         let url = try ctx.r.string(MAX_STRING)
+        // What the server heard about this one before was about another.
+        ctx.store.look.vouched.retain(|told| told != id)
         if ctx.waits_for_login() and not ctx.store.look.entered { vouch(mut ctx, id) }
-        let client = ctx.words.client
-        var copy: Joined? = none
-        if client >= SEVERAL_PACKS {
-            beside(mut ctx, id, url)
-            let here = ctx.r.mark()
-            let sha1 = try ctx.r.string(MAX_STRING)
-            ctx.r.seek(here)
-            copy = ctx.joined_pack(url, sha1)
-        } else if try instead(mut ctx, id, url) {
+        if ctx.words.client < SEVERAL_PACKS {
+            if not (try instead(mut ctx, id, url)) { ctx.pass() }
             return
         }
-        if client < NEW_FORM_FROM and copy == none {
-            ctx.pass()
-            return
-        }
-        let theirs = Joined { mark: String(), url: url, sha1: try ctx.r.string(MAX_STRING) }
-        let sent = copy ?? theirs
-        var w = Writer.new()
-        w.uuid(id)
-        w.string(sent.url, MAX_STRING)
-        w.string(sent.sha1, MAX_STRING)
-        if client < NEW_FORM_FROM {
-            w.raw(ctx.r.rest())
+        var other = Other { id: id, url: url, sha1: try ctx.r.string(MAX_STRING) }
+        if ctx.words.client < NEW_FORM_FROM {
+            other.rest = ctx.r.rest()
         } else {
             // With the prompt written for the client.
-            try ResourcePackPush.copy_rest(mut ctx.r, mut w, mut ctx.words)
+            var rest = Writer.new()
+            try ResourcePackPush.copy_rest(mut ctx.r, mut rest, mut ctx.words)
+            other.rest = rest.into_bytes()
         }
-        ctx.to_client("add_resource_pack", w)
+        beside(mut ctx, other)
     }
+}
+
+// Offers the client the other one at `at`, or a copy it can read if there is one.
+fn push_other(ctx: mut Ctx<Store>, at: usize) {
+    let other = ctx.store.look.others[at].copy()
+    var w = Writer.new()
+    w.uuid(other.id)
+    if let copy = ctx.joined_pack(other.url, other.sha1) {
+        w.string(copy.url, MAX_STRING)
+        w.string(copy.sha1, MAX_STRING)
+    } else {
+        w.string(other.url, MAX_STRING)
+        w.string(other.sha1, MAX_STRING)
+    }
+    w.raw(other.rest)
+    ctx.to_client("add_resource_pack", w)
 }
 
 // Tells the server that the client has the pack `id`.
@@ -448,20 +462,23 @@ fn vouch(ctx: mut Ctx<Store>, id: Uuid) {
 fn tell_server(ctx: mut Ctx<Store>, id: Uuid, action: i32) {
     if ctx.store.look.vouched.contains(id) and (action == ACCEPTED or action == DOWNLOADED or action == LOADED) { return }
     ctx.pass()
+    if action == LOADED { ctx.store.look.vouched.push(id) }
 }
 
-// The client will have the one at `url` beside those it has, on top. Refract's has to be there before it.
-fn beside(ctx: mut Ctx<Store>, id: Uuid, url: String) {
+// The client will have `other` beside those it has, on top. Refract's has to be there before it.
+fn beside(ctx: mut Ctx<Store>, other: own Other) {
     let first = ctx.state == State.Configuration and ctx.store.look.others.is_empty() and not ctx.store.look.refused
     match ctx.store.look.phase {
         Phase.Due => offer(mut ctx),
         Phase.Off => if first and has_one(ctx) { offer(mut ctx) },
-        // It isn't made yet, and would lie on top.
-        Phase.Waiting => finish(mut ctx, false),
+        // Or it isn't made yet, and this one comes once more when it is (`arrived`).
         _ => {},
     }
-    ctx.store.look.others.retain(|other| other.id != id)
-    ctx.store.look.others.push(Other { id: id, url: url.copy() })
+    let id = other.id
+    ctx.store.look.others.retain(|one| one.id != id)
+    ctx.store.look.others.push(other)
+    let last = ctx.store.look.others.len() - 1
+    push_other(mut ctx, last)
     wonder(mut ctx, false)
 }
 
@@ -657,6 +674,11 @@ impl Handler<Store> for Answer {
                 try joined_answer(mut ctx, id, at, action)
                 return
             }
+            if action == DISCARDED {
+                // One the server took away, or it is there once more: neither says anything about the one the client has now.
+                if let at = ctx.store.look.others.position(|other| other.id == id and other.again) { ctx.store.look.others[at].again = false } else { ctx.pass() }
+                return
+            }
             tell_server(mut ctx, id, action)
             let has_it = action == LOADED or action == ACCEPTED or action == DOWNLOADED
             if not has_it and ctx.words.client >= SEVERAL_PACKS { without(mut ctx, id) }
@@ -738,9 +760,10 @@ fn wear(ctx: mut Ctx<Store>) {
     }
     let looks = hidden.from(looks_for(ctx.words.client))
     ctx.store.look.hidden = hidden
+    let ghosts = ctx.words.client >= coats.GHOSTS or ctx.store.look.hidden.stands
     ctx.store.look.dress(mut ctx.store.down.maps.ids.maps.value.states, looks.states)
     ctx.store.look.turns = looks.turns
-    ctx.store.coats.dress(looks.coats, looks.how, usize.wrap(ctx.number("newer_textures_displays")))
+    ctx.store.coats.dress(looks.coats, looks.how, usize.wrap(ctx.number("newer_textures_displays")), ghosts)
     ctx.store.down.looks = some(ItemLooks.of(looks))
     ctx.store.up.looks = some(ItemLooks.of(looks))
     let most = usize.wrap(ctx.number("newer_mobs"))
