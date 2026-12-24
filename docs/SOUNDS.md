@@ -435,7 +435,7 @@ what is said of 1.9 (`engine/steps/s047_107/sounds.calx`). A `*` is the same end
 | `entity.parrot` | imitate.pillager, imitate.ravager | nothing (1.9 to 1.13.2) |
 | `entity.parrot` | imitate.stray | `entity.skeleton.ambient` (1.9 to 1.9.4) |
 | `entity.parrot` | imitate.vex | `entity.bat.ambient` (1.9 to 1.10.2) |
-| `entity.parrot` | imitate.vindicator | `entity.witch.ambient` (1.9 to 1.10.2) |
+| `entity.parrot` | imitate.vindicator | `entity.zombie.ambient` (1.9 to 1.10.2) |
 | `entity.parrot` | imitate.warden | nothing (1.9 to 1.16.5) |
 | `entity.parrot` | step | `block.stone.*` (1.9 to 1.11.2) |
 | `entity.phantom` | ambient, death, hurt | `entity.bat.*` (1.9 to 1.12.2) |
@@ -451,8 +451,8 @@ what is said of 1.9 (`engine/steps/s047_107/sounds.calx`). A `*` is the same end
 | `entity.piglin_brute` | ambient, angry, death, hurt | `entity.zombie_pig.*` (1.9 to 1.12.2); `entity.zombie_pigman.*` (1.13 to 1.15.2) |
 | `entity.piglin_brute` | step | `block.stone.*` (1.9 to 1.15.2) |
 | `entity.piglin_brute` | converted_to_zombified | nothing (1.9 to 1.15.2) |
-| `entity.pillager` | ambient, death, hurt | `entity.witch.*` (1.9 to 1.10.2); `entity.vindication_illager.*` (1.11 to 1.12.2); `entity.vindicator.*` (1.13 to 1.13.2) |
-| `entity.pillager` | celebrate | `entity.witch.ambient` (1.9 to 1.10.2); `entity.vindication_illager.ambient` (1.11 to 1.12.2); `entity.vindicator.ambient` (1.13 to 1.13.2) |
+| `entity.pillager` | ambient, death, hurt | `entity.zombie.*` (1.9 to 1.10.2); `entity.vindication_illager.*` (1.11 to 1.12.2); `entity.vindicator.*` (1.13 to 1.13.2) |
+| `entity.pillager` | celebrate | `entity.zombie.ambient` (1.9 to 1.10.2); `entity.vindication_illager.ambient` (1.11 to 1.12.2); `entity.vindicator.ambient` (1.13 to 1.13.2) |
 | `entity.player` | hurt_drown, hurt_on_fire | `entity.player.hurt` (1.9 to 1.11.2) |
 | `entity.player` | hurt_freeze | `entity.player.hurt` (1.9 to 1.16.5) |
 | `entity.player` | hurt_sweet_berry_bush | `entity.player.hurt` (1.9 to 1.13.2) |
@@ -503,8 +503,8 @@ what is said of 1.9 (`engine/steps/s047_107/sounds.calx`). A `*` is the same end
 | `entity.vex` | ambient, death, hurt | `entity.bat.*` (1.9 to 1.10.2) |
 | `entity.vex` | charge | nothing (1.9 to 1.10.2) |
 | `entity.villager` | work_armorer, work_butcher, work_cartographer, work_farmer, work_fisherman, work_fletcher, work_leatherworker, work_librarian, work_mason, work_shepherd, work_toolsmith, work_weaponsmith | nothing (1.9 to 1.13.2) |
-| `entity.vindicator` | ambient, death, hurt | `entity.witch.*` (1.9 to 1.10.2) |
-| `entity.vindicator` | celebrate | `entity.witch.ambient` (1.9 to 1.10.2); `entity.vindication_illager.ambient` (1.11 to 1.12.2); `entity.vindicator.ambient` (1.13 to 1.13.2) |
+| `entity.vindicator` | ambient, death, hurt | `entity.zombie.*` (1.9 to 1.10.2) |
+| `entity.vindicator` | celebrate | `entity.zombie.ambient` (1.9 to 1.10.2); `entity.vindication_illager.ambient` (1.11 to 1.12.2); `entity.vindicator.ambient` (1.13 to 1.13.2) |
 | `entity.wandering_trader` | ambient, death, hurt, no, yes | `entity.villager.*` (1.9 to 1.13.2) |
 | `entity.wandering_trader` | disappeared, drink_milk, reappeared | nothing (1.9 to 1.13.2) |
 | `entity.wandering_trader` | trade | `entity.villager.trading` (1.9 to 1.12.2); `entity.villager.*` (1.13 to 1.13.2) |
