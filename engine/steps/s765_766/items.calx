@@ -413,10 +413,12 @@ fn component(s: Store, kind: i32, r: mut Reader, p: mut Parts, depth: i32) ! Err
             _ = try r.varint()
         },
         DYED_COLOR => {
-            p.display.insert(String("color"), Tag.Int(try r.i32()))
-            if not (try r.bool()) {
-                p.hide |= HIDE_DYE
-            }
+            let color = try r.i32()
+            let shown = try r.bool()
+            if not shown { p.hide |= HIDE_DYE }
+            // The bit is of 1.16.2. Before, the game says "Dyed" wherever the color is an int, and dyes the leather with any number
+            // (`ItemStack.getTooltipLines` and `DyeableLeatherItem.getColor`, 1.13.2 to 1.16.1 jars).
+            p.display.insert(String("color"), if shown { Tag.Int(color) } else { Tag.Long(i64(color)) })
         },
         MAP_COLOR => p.display.insert(String("MapColor"), Tag.Int(try r.i32())),
         MAP_ID => p.tag.insert(String("map"), Tag.Int(try r.varint())),

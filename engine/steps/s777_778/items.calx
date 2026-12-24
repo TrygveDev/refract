@@ -36,14 +36,14 @@
 /// is.
 module steps.s777_778.items
 
-import nbt.tag.{Form, copy}
+import nbt.tag.{Form, copy, skip}
 import steps.s777_778.armor.{HIDES_DYE_FROM, leather_for, own_leather, stays_usual}
 import steps.s777_778.looks.{ItemLooks}
 import steps.s777_778.maps.{DISPENSE_BEHAVIOR, Maps, SILENT_777}
 import steps.s777_778.unseen.{ENCHANTMENTS, STORED_ENCHANTMENTS, Unseen, unshow}
 import types.hashed.{Hashed}
 import types.parts.{Parts}
-import types.patch.{CUSTOM_DATA, DYED_COLOR_778, ITEM_NAME, Patch, TRIM_778}
+import types.patch.{CUSTOM_DATA, DYED_COLOR_778, ITEM_NAME, Patch, TRIM_778, UNBREAKABLE}
 import types.substitute.{checked}
 import wire.{MAX_STRING, Reader, Writer, from_hex, to_hex}
 
@@ -116,6 +116,18 @@ pub struct Items {
     pub unseen: Unseen = Unseen {}
     /// The protocol of the client. Newer armor is shown to an older one as another kind (`armor`).
     pub client: i32 = i32.MAX
+}
+
+// Has the tooltip leave component `kind` out: beside the wear that shows the client what the item is (`looks`), or alone.
+fn hide(patch: mut Patch, kind: i32) ! Error {
+    // Not hidden as a whole, and one component that is.
+    let worn: List<u8> = [0, 1, u8.wrap(UNBREAKABLE)]
+    if patch.body_of(TOOLTIP_DISPLAY) == some(worn.copy()) {
+        try patch.take_out(TOOLTIP_DISPLAY, TOOLTIP_DISPLAY)
+        _ = patch.give(TOOLTIP_DISPLAY, TOOLTIP_DISPLAY, Writer.on([0, 2, u8.wrap(UNBREAKABLE), u8.wrap(kind)]))
+        return
+    }
+    _ = patch.give(TOOLTIP_DISPLAY, TOOLTIP_DISPLAY, Writer.on([0, 1, u8.wrap(kind)]))
 }
 
 impl Items {
@@ -214,8 +226,7 @@ impl Items {
             let bare = self.bare(item, patch)
             if let (_, dye, _) = own_leather(item, self.client, bare) {
                 _ = patch.give(DYED_COLOR_778, try self.dye(), dye)
-                // Not hidden as a whole, and one component that is.
-                if self.client >= HIDES_DYE_FROM { _ = patch.give(TOOLTIP_DISPLAY, TOOLTIP_DISPLAY, Writer.on([0, 1, u8.wrap(try self.dye())])) }
+                if self.client >= HIDES_DYE_FROM { try hide(mut patch, try self.dye()) }
             }
             if let (shown, name, rarity) = self.goes_as(item, bare) {
                 try patch.stand_for(self.maps.ids, item, name, rarity, named, kinds)
@@ -330,8 +341,7 @@ impl Items {
             if c == CONTAINER {
                 closed = some(try self.contents(mut r))
             } else {
-                unused.clear()
-                try self.component(c, mut r, mut unused, 0)
+                try self.pass(c, mut r, mut unused)
             }
             var body = Writer.new()
             r.copy_since(start, mut body)
@@ -339,6 +349,31 @@ impl Items {
         }
         for _ in 0usize..removed { stack.removed.push(try r.varint()) }
         return some((stack, closed))
+    }
+
+    // Passes over component `c`. A window of full boxes has ten thousand of them, so what nearly every stack has isn't written anew only to be
+    // forgotten. `unused` takes what `component` makes of the others.
+    fn pass(self, c: i32, r: mut Reader, unused: mut Writer) ! Error {
+        match c {
+            // Numbers: max_stack_size, max_damage, damage, repair_cost
+            1 | 2 | 3 | 19 => _ = try r.varint(),
+            // custom_data, custom_name, item_name
+            0 | 6 | 9 => try skip(mut r, Form.Nameless),
+            // lore
+            11 => {
+                for _ in 0usize..(try r.count(MAX_LIST)) { try skip(mut r, Form.Nameless) }
+            },
+            ENCHANTMENTS | STORED_ENCHANTMENTS => {
+                for _ in 0usize..(try r.count(MAX_LIST)) {
+                    _ = try r.varint()
+                    _ = try r.varint()
+                }
+            },
+            _ => {
+                unused.clear()
+                try self.component(c, mut r, mut unused, 0)
+            },
+        }
     }
 
     // Passes over a `container` component and gives what a game shows of it.
@@ -391,8 +426,7 @@ impl Items {
             let kind = try r.varint()
             let c = try self.maps.canon(kind)
             let start = r.mark()
-            unused.clear()
-            try self.component(c, mut r, mut unused, 0)
+            try self.pass(c, mut r, mut unused)
             if not shown or not NAMING.contains(c) { continue }
             kept.varint(kind)
             n += 1

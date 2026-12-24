@@ -1,0 +1,186 @@
+// The whole newer blocks a player on 1.8 sees (docs/dev/LEGACY_TEXTURES.md, "Whole blocks on 1.8"): over each side of the stand-in an armor stand
+// holds up a picture. Nothing can touch one, so all there is to see is whether each is where it belongs, and gone when its block is.
+import { named, shownOn, stateText } from '../../../../../tools/textures/shown.js'
+import { below } from '../../../../../tools/textures/mappings.js'
+import { standFor } from '../../../../../tools/textures/plates.js'
+import { at, spot } from '../context.js'
+import { listen } from '../entities.js'
+
+/** A quarter of what `newer_textures_displays` allows (`Laid.dress` in laid.calx). */
+const MOST = 256
+const EYES = 1.62
+const STAND = 78
+const PACKETS = /^(spawn_entity|entity_destroy|entity_metadata|entity_equipment)$/
+const name = id => stateText(id).replace(/\[.*$/, '')
+/** An item as 1.8 has it, by the number the tables have for it. */
+const itemOf = ({ item }) => item?.blockId > 0 ? item.blockId * 16 + (item.itemDamage & 15) : null
+const quarters = degrees => (Math.round(degrees / 90) + 4) % 4
+
+/** The stands the client has that nobody sees: ID => { key, item }. The key says where one stands and how it holds what is on its head. */
+function stands (packets) {
+  const all = new Map()
+  for (const { name, data } of packets) {
+    if (name === 'spawn_entity' && data.type === STAND) all.set(data.entityId, { x: data.x, y: data.y, z: data.z, yaw: data.yaw })
+    if (name === 'entity_destroy') for (const id of data.entityIds) all.delete(id)
+    const one = all.get(data.entityId)
+    if (!one) continue
+    if (name === 'entity_equipment' && data.slot === 4) one.item = itemOf(data)
+    if (name !== 'entity_metadata') continue
+    for (const { key, value } of data.metadata) {
+      if (key === 0) one.flags = value
+      if (key === 10) one.marker = (value & 0x11) === 0x11
+      if (key === 11) one.pose = [value.pitch, value.yaw, value.roll]
+    }
+  }
+  return new Map([...all].filter(([, s]) => s.marker && s.pose).map(([id, s]) => [id, { ...s, key: [s.x, s.y, s.z, quarters(s.yaw * 360 / 256), (s.flags & 2) !== 0, quarters(s.pose[0]), quarters(s.pose[2])].join() }]))
+}
+
+export default {
+  name: 'whole-blocks',
+  timeoutMs: 120000,
+  async run (ctx) {
+    const { server, client, protocol } = ctx
+    const { coats, looks, real, carriers } = shownOn(protocol)
+    if (!ctx.options.packs || !carriers.length) return 'skipped'
+    const own = below(protocol)
+    const items = below(protocol, 'item')
+    const under = new Map([...looks, ...real])
+    const heard = listen(client)
+    let start = Date.now()
+    const now = () => stands(heard.since(start, PACKETS))
+    const block = (id, pos) => { const one = coats.find(c => id >= c.first && id < c.first + c.states.length); return { id, pos, plates: one.states[id - one.first].map(n => ({ side: (n & 7) - 1, turn: (n >> 3) & 3, item: items[carriers[(one.model + (n >> 3)) >> 2]] })) } }
+    /** Which stands `block` has for a player whose eye is at `eye`: those that must be there, and those that may. */
+    const wanted = ({ pos, plates }, [ex, ey, ez]) => plates.map(({ side, turn, item }) => {
+      const { feet, yaw, sneaks, pose } = standFor(side, turn)
+      const key = [...[pos.x, pos.y, pos.z].map((n, i) => n * 32 + feet[i]), yaw / 90, sneaks, quarters(pose[0]), quarters(pose[2])].join()
+      const { x, y, z } = pos
+      return { key, item, must: [ey < y, ey > y + 1, ez < z, ez > z + 1, ex < x, ex > x + 1][side] }
+    })
+    let placed = []
+    const wrong = (block, eye) => {
+      const there = new Map([...now().values()].map(s => [s.key, s.item]))
+      for (const { key, item, must } of wanted(block, eye)) {
+        if (must && !there.has(key)) return `no stand at ${key}`
+        if (there.has(key) && there.get(key) !== item) return `${there.get(key)} at ${key}, not ${item}`
+      }
+      return null
+    }
+    /** Those that hold up a picture of nothing. */
+    const stray = eye => {
+      const known = new Set(placed.flatMap(b => wanted(b, eye).map(w => w.key)))
+      return [...now().values()].filter(s => !known.has(s.key))
+    }
+    const check = async (what, eye) => {
+      const good = () => placed.every(b => !wrong(b, eye)) && !stray(eye).length
+      if (await ctx.until(good, 4000)) return
+      for (const b of placed) if (wrong(b, eye)) ctx.problem(`${what}: ${stateText(b.id)} has ${wrong(b, eye)}`)
+      if (stray(eye).length) ctx.problem(`${what}: ${stray(eye).length} stands are over nothing, the first at ${stray(eye)[0].key}`)
+    }
+    const stand = async (dx, dz, up = 0) => {
+      await server.order(`tp ${ctx.username} ${8.5 + dx} ${-60 + up} ${8.5 + dz} 0 0`)
+      return [8.5 + dx, -60 + up + EYES, 8.5 + dz]
+    }
+    const place = async (id, pos) => { await server.order(`setblock ${spot(pos)} minecraft:${stateText(id)} strict`) }
+    try {
+      let eye = await stand(0, 0)
+      // Each way a block can have its pictures: the same on all sides, others on two of them, lying, and facing somewhere.
+      const kinds = [...Map.groupBy(coats, c => c.pattern).values()].flatMap(([one]) => {
+        const ways = new Map(one.states.map((models, i) => [models.join(), one.first + i]).reverse())
+        return [...ways.values()]
+      })
+      placed = kinds.map((id, i) => block(id, at(2 * (i % 9) - 8, 1 + 2 * Math.floor(i / 9), 5)))
+      for (const { id, pos } of placed) await place(id, pos)
+      for (const b of placed) if (!await ctx.until(() => client.block(b.pos)?.state === own[under.get(b.id) ?? b.id], 1500)) ctx.problem(`${stateText(b.id)} isn't its stand-in to the client but ${client.block(b.pos)?.name}`)
+      await check('placed', eye)
+      await server.order(`fill ${spot(at(0, 5, 9))} ${spot(at(0, 5, 9))} minecraft:glass`)
+      await check('from above and behind', await stand(0, 9, 6))
+      eye = await stand(0, 0)
+      await check('back again', eye)
+
+      // Dug by the player.
+      const dug = placed.reduce((a, b) => Math.abs(b.pos.x - 8) + b.pos.y < Math.abs(a.pos.x - 8) + a.pos.y ? b : a)
+      eye = await stand(0, 3)
+      await ctx.give(36, 'diamond_pickaxe')
+      await client.select(0)
+      await ctx.until(() => client.bot?.entity.onGround ?? true, 2000)
+      await client.dig(dug.pos, { ms: client.digMs(dug.pos) })
+      if (!await ctx.until(() => server.hasBlock(dug.pos, 'air'), 6000)) ctx.problem(`${name(dug.id)} was dug, and the server still has it`)
+      else placed.splice(placed.indexOf(dug), 1)
+      await check('dug', eye)
+
+      // Pushed by a piston, and blown up.
+      const pushed = block(coats[0].first, at(-3, 0, 6))
+      await server.order(`setblock ${spot(at(-4, 0, 6))} minecraft:piston[facing=east]`)
+      await place(pushed.id, pushed.pos)
+      placed.push(pushed)
+      await check('before a piston', eye)
+      await server.order(`setblock ${spot(at(-5, 0, 6))} minecraft:redstone_block`)
+      if (await ctx.until(() => server.hasBlock(at(-2, 0, 6), name(pushed.id)), 3000)) placed.splice(placed.indexOf(pushed), 1, { ...pushed, pos: at(-2, 0, 6) })
+      else ctx.problem('the piston pushed nothing')
+      await check('pushed', eye)
+      await server.order(`fill ${spot(at(-5, 0, 6))} ${spot(at(-1, 0, 6))} minecraft:air`)
+      placed = placed.filter(b => b.id !== pushed.id || b.pos.y !== at(0, 0, 0).y)
+      const planks = coats.find(c => name(c.first).endsWith('_planks'))
+      const blown = [-1, 0, 1].map(dx => block(planks.first, at(dx, 0, 12)))
+      for (const { id, pos } of blown) await place(id, pos)
+      placed.push(...blown)
+      eye = await stand(0, -4)
+      await check('before the blast', eye)
+      await server.order(`summon minecraft:tnt ${blown[1].pos.x + 0.5} -59 ${blown[1].pos.z + 0.5} {fuse:1}`)
+      if (!await ctx.until(async () => { for (const b of blown) if (!await server.hasBlock(b.pos, 'air')) return false; return true }, 4000)) ctx.problem('the blast left planks')
+      placed = placed.filter(b => !blown.includes(b))
+      // What else it took away.
+      for (const b of [...placed]) if (await server.hasBlock(b.pos, 'air')) placed.splice(placed.indexOf(b), 1)
+      await check('blown up', eye)
+
+      // Too far to have any, and in another world and back.
+      await stand(100, 0)
+      if (!await ctx.until(() => !now().size, 5000)) ctx.problem(`100 blocks away there are still ${now().size} stands`)
+      await check('come back', await stand(0, 0))
+      await server.order(`gamemode creative ${ctx.username}`)
+      await server.order(`execute in minecraft:the_nether run tp ${ctx.username} 8.5 200 8.5`)
+      await ctx.idle(1500)
+      // The game has forgotten them by itself.
+      start = Date.now()
+      await server.order(`execute in minecraft:overworld run tp ${ctx.username} 8.5 -60 8.5 0 0`)
+      await check('back from the Nether', [8.5, -60 + EYES, 8.5])
+      await ctx.until(() => client.bot?.entity.onGround ?? true, 5000)
+      await ctx.idle(500)
+      await server.order(`gamemode survival ${ctx.username}`)
+
+      // Others wear none of those items as a picture.
+      const half = carriers.length / 2
+      const worn = [0, half - 1].map(i => ({ id: carriers[i], as: items[carriers[half + i]] }))
+      for (const [i, { id }] of worn.entries()) await server.order(`summon minecraft:armor_stand ${8.5 + 3 * i} -60 12.5 {Tags:["hat"],NoGravity:1b,equipment:{head:{id:"minecraft:${named(id)}",count:1}}}`)
+      const heads = () => heard.since(start, /^entity_equipment$/).filter(p => p.data.slot === 4 && p.data.entityId > 0).map(p => itemOf(p.data))
+      if (!await ctx.until(() => worn.every(w => heads().includes(w.as)), 3000)) ctx.problem(`armor stands wear ${heads().join(' ')}, not ${worn.map(w => w.as).join(' ')}`)
+      await server.order('kill @e[tag=hat]')
+
+      // More than there may be. Who walks to and fro in front of them has the same ones all the time.
+      const wall = [at(-32, 0, 14), at(31, 15, 14)]
+      placed = []
+      await server.order(`fill ${spot(at(-8, 0, 5))} ${spot(at(8, 9, 5))} minecraft:air`)
+      await server.order(`fill ${wall.map(spot).join(' ')} minecraft:${stateText(coats[0].first)}`)
+      await ctx.until(() => now().size > MOST * 0.9, 15000)
+      await stand(1, 6)
+      await ctx.idle(1000)
+      await stand(0, 6)
+      await ctx.idle(1000)
+      const count = now().size
+      if (count < MOST * 0.85 || count > MOST) ctx.problem(`beside a wall of 1024 of ${name(coats[0].first)} the client has ${count} stands, and there should be nearly ${MOST}`)
+      const before = [...now().keys()].sort().join()
+      const since = Date.now()
+      for (let i = 0; i < 6; i++) { await stand((i + 1) % 2, 6); await ctx.idle(250) }
+      const come = heard.since(since, /^spawn_entity$/).filter(p => p.data.type === STAND).length
+      if (come || [...now().keys()].sort().join() !== before) ctx.problem(`${come} stands came while the player took a step to and fro`)
+      await server.order(`fill ${wall.map(spot).join(' ')} minecraft:air`)
+      if (!await ctx.until(() => !now().size, 15000)) ctx.problem(`the wall is gone, and ${now().size} of its stands are left`)
+      return { kinds: kinds.map(name), summary: `${kinds.length} looks; ${count} stands beside a wall of ${name(coats[0].first)}` }
+    } finally {
+      heard.stop()
+      await server.order(`fill ${spot(at(-8, 0, 5))} ${spot(at(8, 9, 14))} minecraft:air`)
+      await server.setBlock(at(0, 5, 9), 'air')
+      await stand(0, 0)
+    }
+  }
+}

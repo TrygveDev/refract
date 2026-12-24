@@ -291,11 +291,11 @@ export class Files {
     return `refract:${path}_plain`
   }
 
-  /** The shape of the model `name` as the model `as` of Refract's own, with the elements `more` drawn behind its own, and without how it is held. */
+  /** The shape of the model `name` as the model `as` of Refract's own, with the elements `more` drawn behind its own, and without its pictures and how it is held. */
   carried (name, as, more) {
     const file = `models/${bare(name)}.json`
     const s = source(this.newest, file)
-    const edits = [...modelEdits(s, this.protocol), ...without(s, 'display')]
+    const edits = [...modelEdits(s, this.protocol), ...without(s, 'display'), ...without(s, 'textures')]
     // The last bracket of a model is that of its elements, unless something comes behind them.
     const [from, length] = inside(s, 'elements')
     const end = s.slice(0, from + length - 1).trimEnd().length

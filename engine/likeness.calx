@@ -25,8 +25,9 @@ import std.java.math.{cos, sin}
 import steps.s777_778.items.{Items}
 import steps.s777_778.maps.{Maps}
 import steps.s777_778.values.{next, value}
-import textures.bones.{Bone, Role, Vec, read_sheet}
+import textures.bones.{Role, Sheet, Vec, read_sheet}
 import textures.looks.{How, MOB_BASE, Mob}
+import textures.walks.{Walk}
 import types.lpvec
 import types.patch.{CUSTOM_MODEL_DATA, DYED_COLOR_778, ITEM_MODEL}
 import whereabouts.{Moves, moves, place}
@@ -35,6 +36,8 @@ import wire.{MAX_STRING, Reader, Uuid, WireError, Writer, angle_to_degrees, degr
 /// The first client with displays (1.19.4), and the first that moves and turns one over some ticks (1.20.2).
 pub const DISPLAYS: i32 = 762
 const TURNS: i32 = 764
+/// The first that says something every tick (1.21.2). An older one is silent for up to a second while its player stands still.
+const TICKS_ALOUD: i32 = 768
 
 /// The IDs of the displays, which no server gives out. `steps.s776_777` has the next ones.
 const FIRST_ID: i32 = -1342177280
@@ -198,19 +201,21 @@ struct Body {
     stepped: i64 = 0
 }
 
-/// How the client has it: in the 256 steps of an angle, and the way of its legs in hundredths.
+/// How the client has it: in the 256 steps of an angle, and the way of its legs in hundredths. With a walk of its own that is how strong it walks, and `phase` how
+/// far in the round it is, in 256 steps.
 struct Said {
     body: u8 = 0
     head: u8 = 0
     pitch: u8 = 0
     swing: i32 = 0
+    phase: u8 = 0
 }
 
 /// The mobs of one connection.
 pub struct Likeness {
     looks: List<Mob> = []
     how: How = How.Swap
-    sheets: List<List<Bone>> = []
+    sheets: List<Sheet> = []
     mobs: SortedMap<i32, Body>
     /// How many are shown at most, where the player is, and when the nearest were looked for.
     most: usize = 0
@@ -222,6 +227,9 @@ pub struct Likeness {
     anew: bool = false
     /// Whether the client has said that it takes no pack.
     refused: bool = false
+    /// Whether a mob is at something that goes on by itself, and when the host was last asked to come back for that (`Likenesses.wakes`).
+    pub restless: bool = false
+    woken: i64 = 0
 }
 
 /// A display of a mob: its ID, its shape and which of that one's bones it is, its model, and whether it shines.
@@ -248,7 +256,7 @@ impl Likeness {
     /// What the host has read of the sheets (`sheets_message`).
     pub fn hear(mut self, bytes: own List<u8>) ! WireError {
         var r = Reader.new(bytes)
-        var sheets = List<List<Bone>>()
+        var sheets = List<Sheet>()
         for _ in 0usize..(try r.count(MAX_LIST)) { sheets.push(try read_sheet(try r.byte_array(MAX_LIST))) }
         self.sheets = sheets
         self.anew = true
@@ -278,13 +286,19 @@ impl Likeness {
         return self.looks.position(|l| l.kind == kind)
     }
 
+    // How the legs of a mob that is shown will be when the client is done with a move (`legs`). All its layers walk alike.
+    fn steps_of(self, b: Body) -> (i32, u8) {
+        let look = b.look else return (0, 0)
+        return legs(b, self.sheets[self.looks[look].layers[0].shape].walk)
+    }
+
     // The displays of a mob.
     fn parts(self, b: Body) -> List<Shown> {
         var out = List<Shown>()
         let look = b.look else return out
         var id = b.first + 2
         for l in self.looks[look].layers {
-            for (i, bone) in self.sheets[l.shape].enumerate() {
+            for (i, bone) in self.sheets[l.shape].bones.enumerate() {
                 if not bone.is_empty() { out.push(Shown { id: id, shape: l.shape, bone: i, number: l.number + i32.wrap(i), shines: l.shines }) }
                 id += 1
             }
@@ -303,7 +317,7 @@ impl Likeness {
     // How many IDs a look takes: its carrier, its name and a display for each bone.
     fn count(self, look: usize) -> i32 {
         var n = 2
-        for l in self.looks[look].layers { n += i32.wrap(self.sheets[l.shape].len()) }
+        for l in self.looks[look].layers { n += i32.wrap(self.sheets[l.shape].bones.len()) }
         return n
     }
 
@@ -427,6 +441,7 @@ impl Likenesses {
     // What packet `id`, which `r` has read the mob's number of, does to mob `b`.
     fn change(self, m: mut Likeness, mob: i32, b: mut Body, id: i32, r: mut Reader, behind: mut List<Drawn>) -> List<u8>? ! WireError {
         let now = m.now
+        if b.first != 0 { m.restless = true }
         if id == self.metadata { return self.learns(mut m, mob, mut b, mut r, mut behind) }
         if id == self.hurt {
             b.red = now + HURTS
@@ -579,6 +594,7 @@ impl Likenesses {
         let anew = m.anew
         m.anew = false
         if anew or now - m.chosen >= LOOKS_AROUND { m.choose() }
+        m.restless = false
         for id in m.ids() {
             var b = m.mobs.remove(id) else continue
             if anew {
@@ -592,12 +608,20 @@ impl Likenesses {
                     b.red = 0
                     self.color(m, b, false, mut out)
                 }
-                for _ in 0..ticks { walk(mut b, now) }
+                for _ in 0..ticks { stride(mut b, now) }
                 self.turn(m, mut b, mut out)
+                if goes_on(b) { m.restless = true }
             }
             m.mobs.insert(id, b)
         }
         return out
+    }
+
+    /// Whether the host has to come back in some ticks, because a mob goes on by itself and the client may say nothing until then.
+    pub fn wakes(self, m: mut Likeness) -> bool {
+        if self.client >= TICKS_ALOUD or not m.restless or m.now - m.woken < PACE { return false }
+        m.woken = m.now
+        return true
     }
 
     // Shows a mob as it is, or as its stand-in, if it is the other now.
@@ -627,7 +651,7 @@ impl Likenesses {
         }
         b.carrier = if self.client >= TURNS { parts[0].id } else { b.first }
         b.body = near(b.body, b.head, MOST_TURNED)
-        b.said = said(b, 0)
+        b.said = said(b, 0, 0)
         out.push(self.flagged(id, unseen(b.flags)))
         if self.client < TURNS {
             out.push(self.arrival(b.first, self.stand, b.at))
@@ -643,7 +667,7 @@ impl Likenesses {
         }
         for (i, p) in parts.enumerate() {
             out.push(self.arrival(p.id, self.display, b.at))
-            let scale = m.sheets[p.shape][p.bone].scale
+            let scale = m.sheets[p.shape].bones[p.bone].scale
             var w = Writer.new()
             w.varint(p.id)
             for index in [TAKES, TURN_TAKES] {
@@ -757,12 +781,12 @@ impl Likenesses {
         face_ahead(mut b, m.now)
         // The legs are told where they will be when the client is done with this.
         let steps = m.now - b.stepped >= PACE
-        let ahead = if steps { swinging(b) } else { b.said.swing }
-        let after_this = said(b, ahead)
+        let (swing, phase) = if steps { m.steps_of(b) } else { (b.said.swing, b.said.phase) }
+        let after_this = said(b, swing, phase)
         let before = b.said
-        if after_this.body == before.body and after_this.head == before.head and after_this.pitch == before.pitch and after_this.swing == before.swing { return }
+        let swings = after_this.swing != before.swing or after_this.phase != before.phase
+        if after_this.body == before.body and after_this.head == before.head and after_this.pitch == before.pitch and not swings { return }
         b.said = after_this
-        let swings = after_this.swing != before.swing
         if swings { b.stepped = m.now }
         let turns = after_this.body != before.body
         if turns and self.client >= TURNS { self.face(m.parts(b), after_this.body, mut out) }
@@ -778,8 +802,10 @@ impl Likenesses {
         for layer in m.looks[look].layers {
             let poses = self.poses(b, m.sheets[layer.shape])
             var those = List<bool>()
-            for (i, bone) in m.sheets[layer.shape].enumerate() {
-                let itself = if bone.role == Role.Looks { looks } else { swings and bone.role != Role.Still }
+            let walks = m.sheets[layer.shape].walk.round > 0.0
+            for (i, bone) in m.sheets[layer.shape].bones.enumerate() {
+                let steps = if walks { not m.sheets[layer.shape].walk.bones[i].is_empty() } else { bone.role != Role.Still and bone.role != Role.Looks }
+                let itself = (looks and bone.role == Role.Looks) or (swings and steps)
                 let along = all or itself or (i > 0 and those[bone.on])
                 those.push(along)
                 if along and not bone.is_empty() {
@@ -808,19 +834,21 @@ impl Likenesses {
     }
 
     // Where each bone is from the mob's feet, and how it is turned.
-    fn poses(self, b: Body, bones: List<Bone>) -> List<([f64; 4], Vec)> {
+    fn poses(self, b: Body, sheet: Sheet) -> List<([f64; 4], Vec)> {
         var out = List<([f64; 4], Vec)>()
         let radians = PI / 180.0
         let head = -f64(angle_to_degrees(b.said.head)) * radians
         let pitch = f64(angle_to_degrees(b.said.pitch)) * radians
-        let swing = f64(b.said.swing) / 100.0
+        let strength = f64(b.said.swing) / 100.0
+        let walks = sheet.walk.round > 0.0
+        let swing = if walks { 0.0 } else { strength }
         // What the whole mob is turned by: its way where the display isn't, and over if it is dead.
         var whole: [f64; 4] = [0.0, 0.0, 0.0, 1.0]
         if self.client < TURNS { whole = around(1, -f64(angle_to_degrees(b.said.body)) * radians) }
         if b.dead { whole = after(whole, around(2, -PI / 2.0)) }
-        for (i, bone) in bones.enumerate() {
+        for (i, bone) in sheet.bones.enumerate() {
             let (on, from) = if i == 0 { (whole, Vec()) } else { out[bone.on] }
-            var angles = bone.turn
+            var (angles, joined) = (bone.turn, bone.at)
             match bone.role {
                 Role.Looks => {
                     angles[0] = pitch
@@ -832,7 +860,13 @@ impl Likenesses {
                 Role.OtherArm => angles[0] = -swing,
                 Role.Still => {},
             }
-            let joint = turned(on, bone.at)
+            if walks {
+                if let by = sheet.walk.at(i, f64(b.said.phase) / 256.0) {
+                    for axis in 0usize..3 { angles[axis] += by[axis] * strength }
+                    joined = Vec { x: joined.x + by[3] * strength, y: joined.y + by[4] * strength, z: joined.z + by[5] * strength }
+                }
+            }
+            let joint = turned(on, joined)
             let by = after(around(2, angles[2]), after(around(1, angles[1]), around(0, angles[0])))
             out.push((after(on, by), Vec { x: from.x + joint.x, y: from.y + joint.y, z: from.z + joint.z }))
         }
@@ -930,22 +964,31 @@ fn way(by: f64) -> f64 {
 // `body`, or as near to it as it may be with the head at `head`.
 fn near(body: f64, head: f64, most: f64) -> f64 { return head - way(head - body).max(-most).min(most) }
 
+// Whether it is still at something no packet tells of: its legs come to rest, its body follows its head, or it is red.
+fn goes_on(b: Body) -> bool {
+    return b.speed > 0.0 or b.said.swing != 0 or b.red != 0 or way(b.head - b.body).abs() > 1.0
+}
+
 // One tick of `WalkAnimationState`.
-fn walk(b: mut Body, now: i64) {
+fn stride(b: mut Body, now: i64) {
     let aim = if now <= b.until { (b.pace * 4.0).min(1.0) } else { 0.0 }
     b.speed += (aim - b.speed) * 0.4
     if b.speed < 0.01 { b.speed = 0.0 }
     b.swing += b.speed
 }
 
-// How far the legs are when a move's ticks have passed, in hundredths.
-fn swinging(b: Body) -> i32 {
-    if b.speed == 0.0 { return 0 }
-    return i32.saturate((cos((b.swing + b.speed * f64(TICKS)) * 0.6662) * b.speed * 100.0).floor())
+// How far the legs are when a move's ticks have passed, in hundredths, or with a walk of its own how strong that is and how far in the round.
+fn legs(b: Body, walk: Walk) -> (i32, u8) {
+    if b.speed == 0.0 { return (0, 0) }
+    if walk.round > 0.0 {
+        let round = (b.swing + b.speed * f64(TICKS)) / walk.round
+        return (i32.saturate((b.speed * walk.gain).min(1.0) * 100.0), u8.wrap(i32.saturate((round - round.floor()) * 256.0)))
+    }
+    return (i32.saturate((cos((b.swing + b.speed * f64(TICKS)) * 0.6662) * b.speed * 100.0).floor()), 0)
 }
 
-fn said(b: Body, swing: i32) -> Said {
-    return Said { body: degrees_to_angle(f32.nearest(b.body)), head: degrees_to_angle(f32.nearest(way(b.head - b.body))), pitch: degrees_to_angle(f32.nearest(b.pitch)), swing: swing }
+fn said(b: Body, swing: i32, phase: u8) -> Said {
+    return Said { body: degrees_to_angle(f32.nearest(b.body)), head: degrees_to_angle(f32.nearest(way(b.head - b.body))), pitch: degrees_to_angle(f32.nearest(b.pitch)), swing: swing, phase: phase }
 }
 
 fn around(axis: usize, angle: f64) -> [f64; 4] {

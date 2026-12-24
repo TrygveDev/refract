@@ -70,20 +70,20 @@ export async function clientSounds (xlate, protocol) {
 }
 
 /** What the engine's table says the volume and the pitch of a sound are to be multiplied by, by client and sound (`tools/textures/loudness.js`). */
-const LOUDNESS = [...fs.readFileSync(path.join(repoRoot(), 'engine', 'gen', 'loudness.calx'), 'utf8').matchAll(/^ {4}\((\d+), "([^"]+)", (\d+), (\d+), ([\d.]+), ([\d.]+)\),/gm)]
-  .map(([, number, sound, from, until, ...by]) => ({ number: Number(number), sound, from: Number(from), until: Number(until), by: by.map(Number) }))
+const LOUDNESS = [...fs.readFileSync(path.join(repoRoot(), 'engine', 'gen', 'loudness.calx'), 'utf8').matchAll(/^ {4}\((\d+), "([^"]+)", (\d+), (\d+), ([\d.]+), ([\d.]+), (true|false)\),/gm)]
+  .map(([, number, sound, from, until, volume, pitch, other]) => ({ number: Number(number), sound, from: Number(from), until: Number(until), by: [Number(volume), Number(pitch)], other: other === 'true' }))
 
 /** Where a client isn't told to play a sound as loud and as high as the newest game does: a list of texts. */
 export function outOfTune (protocol, rows, table = LOUDNESS) {
   const names = soundsOf(NEWEST)
   const out = protocol === PROTOCOLS[0] ? table.filter(r => names[r.number] !== r.sound).map(r => `the table of loudness has ${r.sound} as ${r.number}, which is ${names[r.number]}`) : []
-  const at = new Map(table.filter(r => r.from <= protocol && protocol < r.until).map(r => [r.sound, r.by]))
+  const at = new Map(table.filter(r => r.from <= protocol && protocol < r.until).map(r => [r.sound, r]))
   // A pitch in a byte is rounded.
   const near = (a, b) => a.every((n, i) => Math.abs(n - b[i]) < (protocol < 210 ? 0.02 : 0.001))
   for (const { sound, heard, taken, loud, takenLoud } of rows) {
-    const [volume, pitch] = at.get(sound) ?? [1, 1]
-    // 1.8 hears a sound from as far as the packet is loud, so it is never told more than 1.
-    const want = [protocol < 107 ? Math.min(volume, 1) : volume, pitch]
+    const { by: [volume, pitch], other } = at.get(sound) ?? { by: [1, 1], other: false }
+    // More than 1 would be heard from farther off: on 1.8 always, and for a stand-in, which only has to be as loud.
+    const want = [protocol < 107 || other ? Math.min(volume, 1) : volume, pitch]
     if (heard && !near(loud, want)) out.push(`${protocol} ${sound}: ${loud.join(' and ')} of its loudness and pitch, not ${want.join(' and ')}`)
     // The pack's own list says the rest.
     const pack = taken?.startsWith('refract:') ? [1, 1] : want

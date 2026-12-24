@@ -400,6 +400,11 @@ looks at each block placed as well (`Output.tried`): where the server's world do
 moment too early would take back what the player has done since. A block that comes back after a dig brings those beside it along, and in creative, where the first hit breaks
 a block, it comes back as soon as the server is through.
 
+Whatever a player places, their game has taken one off the stack before the server says no, and neither Mojang's server nor Calcite tells the hand's slot again for
+that. The newest game shows one too few as well then. So when the number comes and the server still has the very same stack in that hand, `engine/refused.calx` gives it to the client
+again. Only clicks the game did something with count, by the swing of the arm it tells of right behind them, which ends with 26.2. From 1.9 to 1.15.2 the hand goes down and up for
+every slot that is told, so there a click on a block that does something by itself, such as a door, is left alone (`REACTING` in `engine/gen/picks.calx`).
+
 Up to 1.16.5 a spyglass is a compass that does nothing, though the server knows when the player looks through it. Those games widen and narrow the view by how fast the
 player is: the attribute `movement_speed` over the walking speed in `player_abilities`, which they use for nothing else. So when the server says that the
 player uses the spyglass in their hand, `engine/spyglass.calx` sends a walking speed below zero, and the view gets as narrow as it can, a tenth, which is
