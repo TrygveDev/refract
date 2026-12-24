@@ -18,13 +18,13 @@ const EMPTY = [
 
 /**
  * Takes one carrier of each kind in EMPTY out of `spare`: { spare, empty: [{ carrier, bits }] }. Up to 1.12.2 there are so few that otherwise none would be left. As
- * a carrier an empty sapling shows one block, and under coats it does so for a hundred.
+ * a carrier an empty sapling shows one block, and under coats it does so for a hundred. Of what can stand in water it takes a dry one and a wet one.
  */
 export function setAside (spare) {
-  const empty = EMPTY.flatMap(({ of, type, bits }) => {
-    const carrier = spare.find(c => c.facts.class === of && !c.is.solid && !c.only && (!type || c.props.type === type))
+  const empty = EMPTY.flatMap(({ of, type, bits }) => [false, true].flatMap(wet => {
+    const carrier = spare.find(c => c.facts.class === of && !!c.wet === wet && !c.is.solid && !c.only && (!type || c.props.type === type))
     return carrier ? [{ carrier, bits }] : []
-  })
+  }))
   return { spare: spare.filter(c => !empty.some(e => e.carrier === c)), empty }
 }
 

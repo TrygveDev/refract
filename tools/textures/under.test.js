@@ -1,7 +1,10 @@
 // What lies under a coat, on made-up blocks: none of the games is here.
 import test from 'node:test'
 import assert from 'node:assert/strict'
+import { dressBlocks } from './blocks.js'
+import { Files } from './files.js'
 import { beneath, emptied, setAside } from './under.js'
+import { oldStrangers } from './verify.js'
 
 const SLAB = [[0, 0, 0, 16, 8, 16]]
 const POST = [[6, 0, 6, 10, 10, 10]]
@@ -16,6 +19,9 @@ test('one state of each kind is kept to lie under coats, and the rest is lent as
   assert.deepEqual(empty.map(e => e.carrier.id), [1, 5, 4])
   assert.deepEqual(left.map(c => c.id), [2, 3, 6, 7])
   assert.deepEqual(setAside([]), { spare: [], empty: [] })
+  // A campfire needs a dry one, and one under water a wet one.
+  const low = (id, wet) => ({ ...carrier(id, 'SlabBlock', { type: 'bottom' }), wet })
+  assert.deepEqual(setAside([low(1, true), low(2, true), low(3, false), low(4, false)]).empty.map(e => e.carrier.id), [3, 1])
 })
 
 /** What a block of a newer game is and what it goes as, and what a client has besides: `own` with [name, what it is], and `empty` ones. */
@@ -77,4 +83,22 @@ test('what is drawn as nothing is so once, and only where a coat lies on it', ()
   assert.deepEqual(drawn.map(d => d.looks[0].carrier), [one])
   assert.deepEqual(drawn[0].looks[0].look.parts, [])
   assert.ok(!drawn.some(d => d.looks[0].carrier === other))
+})
+
+test('up to 1.12.2 what is drawn as nothing has a box without size, as those games draw a pink cube for a model without any', () => {
+  const model = 'assets/refract/models/block/nothing_moss_block.json'
+  const jar = { files: new Map(), has: () => true, json: () => ({ variants: { 'stage=1': {} } }) }
+  const drawnOn = protocol => {
+    const files = new Files(jar, jar, protocol)
+    const shown = emptied([{ unders: new Map([[{}, { as: 5, carrier: { ...carrier(1, 'SaplingBlock', { stage: '1' }), block: 'oak_sapling', ...protocol < 393 && { line: 'oak_sapling#stage=1' } }, bits: 'block/moss_block' }]]) }])
+    dressBlocks(files, shown)
+    const own = new Map([...files.files].filter(([path]) => path.endsWith('.json')).map(([path, { json }]) => [path, json]))
+    return { own, shown, faults: () => oldStrangers({ files: own, readPath: path => own.has(path) ? JSON.stringify(own.get(path)) : undefined }, jar, jar, shown) }
+  }
+  assert.deepEqual(drawnOn(404).own.get(model), { textures: { particle: 'block/moss_block' }, elements: [] })
+  const { own, faults } = drawnOn(340)
+  assert.deepEqual(own.get(model).elements.map(e => [e.from, e.to]), [[[8, 8, 8], [8, 8, 8]]])
+  assert.deepEqual(faults(), [])
+  own.get(model).elements = []
+  assert.match(faults().join(), /^assets\/minecraft\/blockstates\/oak_sapling\.json: stage=1 isn't drawn as air/)
 })

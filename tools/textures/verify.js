@@ -2,7 +2,7 @@
 // the pack or in the client, in a form that client knows. It only reads the zip, so it also finds what
 // the rest of the tool got wrong.
 import { states } from './data.js'
-import { inner, SINCE } from './files.js'
+import { inner, resolve, SINCE } from './files.js'
 import { partsOfLine } from './old.js'
 import { drawer, dots, drawings, partsOf } from './states.js'
 import { PAINTED } from './tint.js'
@@ -174,7 +174,7 @@ export function oldStrangers (pack, client, newest, shown) {
       const parts = partsOfLine(files, line)
       const { look, how, colored } = said
       const cut = how === 'pieces' || look.parts.length > 1
-      const same = cut
+      const same = !look.parts.length ? pointed(files, parts) : cut
         ? together(dots(files, newest, parts, !colored)) === together(dots(newest, newest, look.parts, !colored))
         : plain(both(parts)) === newer(look.parts)
       if (!same) out.push(`${path}: ${variant} isn't drawn as ${said.name} ${JSON.stringify(look.props)}`)
@@ -182,6 +182,14 @@ export function oldStrangers (pack, client, newest, shown) {
   }
   if (found !== looks.size) out.push(`${looks.size - found} carriers have no line in a file`)
   return out
+}
+
+// Whether nothing of `parts` is seen: a box without size. One without any box these games show as a cube of pink and black.
+function pointed (jar, parts) {
+  return parts.flat().every(({ model }) => {
+    const { elements = [] } = resolve(jar, model)
+    return elements.length > 0 && elements.every(({ from, to }) => from.every((n, i) => n === to[i]))
+  })
 }
 
 // What `dots` says of several parts, as if they were one.
