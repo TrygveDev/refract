@@ -1605,6 +1605,9 @@ themselves are found on Linux is 7% of it at most, so there is little to win in 
 reading each page into a text and writing it again, five times on its way down. Now a step first asks whether the text or the tag has any of the keys it does something about (`nbt.tag.copy_without`,
 `types.text.copy_down`), and copies it whole if not: 2.82 million turns became 0.51.
 
+**A slice of a constant is a copy**, unlike one of a list. `find_byte(KEYS[..], …)` copied the 390 KB of translation keys each time, 1,500 times for a chest of enchanted gear, and cost
+20 ms with hardly a turn counted. Take a small piece (`words.lookup.line_of`), and look at milliseconds too (`--ms`) after a change that is meant to save turns.
+
 On some versions it also watches the memory. A player's heap gives nothing back until the player leaves, so a buffer that grows bit by
 bit leaves holes behind that nothing else fits in. The player gets 160 new chunks and a cow with each, and loses what lies 40 chunks behind, inside a heap like the one Calcite gives
 (`xlate --memory`), and the heap may not take more than 1 MiB from the 40th chunk to the 160th. `KEEPS GROWING` means that something large is
