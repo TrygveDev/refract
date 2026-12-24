@@ -20,9 +20,13 @@ import gen.loudness.{LOUDNESS}
 import mappings.sounds.{BY_NAME, CHANGED, NEWEST, STEPS}
 import textures.sounds.{Newer}
 import types.ids.{Ids}
+import whereabouts.{Followed}
 import wire.{Reader, Writer}
 
 const MAX_STRING: i32 = 32767
+
+/// The first protocol (1.19.3) that takes a name for a sound that goes with a mob.
+const NAMES_FROM: i32 = 761
 
 /// The event of a sound packet from 1.19.3 on, which is a holder: the number plus one, or 0 and the
 /// event itself. False if the older game has nothing like it.
@@ -111,8 +115,9 @@ fn in_step(name: String, first: usize, last: usize) -> str? {
 pub struct Names {
     client: i32
     server: i32
-    play: i32
-    play_entity: i32
+    /// `sound_effect`, and `entity_sound_effect` for a sound that goes with a mob.
+    pub play: i32
+    pub play_entity: i32
     stop: i32
     loud: List<Loud>
 }
@@ -150,6 +155,32 @@ impl Names {
         return [self.play, self.play_entity, self.stop]
     }
 
+    /// The body of an `entity_sound_effect`, which `r` is at the start of, as one of a `sound_effect` where its mob is. None if it
+    /// goes on as it is, as when `near` doesn't have the mob: only up to 1.19.2 does a game know a sound that goes with a mob by nothing but its number, and only what a name plays
+    /// needs this. `newer` are the sounds the client has from Refract's pack.
+    pub fn put(self, r: mut Reader, near: Followed, newer: Newer? = none) -> Writer? ! Error {
+        if self.client >= NAMES_FROM { return none }
+        let v = try r.varint()
+        if v > 0 {
+            if self.server != NEWEST { return none }
+            let brought = if let has = newer { has.by_number(v - 1) != none } else { false }
+            if not brought and among_files(self.client, v - 1, String()) == none { return none }
+        }
+        var w = Writer.new()
+        w.varint(v)
+        if v == 0 {
+            w.string(try r.string(MAX_STRING), MAX_STRING)
+            let ranged = try r.present()
+            w.present(ranged)
+            if ranged { try r.copy_to(mut w, 4usize) }
+        }
+        w.varint(try r.varint())
+        let at = near.at(try r.varint()) else return none
+        for along in [at.0, at.1, at.2] { w.i32(i32.saturate((along * 8.0).floor())) }
+        r.copy_rest_to(mut w)
+        return some(w)
+    }
+
     /// Copies the packet `id` with the client's name for its sound, and as loud and high as the newest game plays it. False if the client
     /// has nothing like it. `newer` are those it has from Refract's pack, whose list says of them what the newest game's does.
     pub fn turn(self, id: i32, r: mut Reader, w: mut Writer, newer: Newer? = none) -> bool ! Error {
@@ -165,8 +196,8 @@ impl Names {
             }
         } else {
             let v = try r.varint()
-            // Up to 1.19.2 a sound that follows an entity has no name in it, only a number.
-            let by_name = id == self.play or self.client >= 761
+            // Up to 1.19.2 a sound that follows an entity has no name in it, only a number. Where the mob is known, `put` has made it one at a place.
+            let by_name = id == self.play or self.client >= NAMES_FROM
             if v > 0 and self.server == NEWEST and by_name {
                 var name: String? = none
                 if let filed = among_files(self.client, v - 1, String()) { name = some("minecraft:{filed}") }

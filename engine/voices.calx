@@ -1,0 +1,327 @@
+/// What a mob is heard doing that no server tells of, because today's game makes the sound by itself.
+///
+/// For some the server says a number (`entity_event`): the fangs an evoker calls snap, a totem saves somebody, a sniffer digs, an armadillo
+/// peeks out. For others the game goes by its own clock: a warden's heart beats, the faster the angrier it is, a phantom flaps, a breeze whirls
+/// and mutters, a sniffer searches the ground, a copper golem turns its head. A game that is older than the mob shows another one in its
+/// place, which does none of that. So here the client gets the sound of it where the mob is, as loud and as high as the game has it.
+///
+/// The mobs this is about are followed from their spawn on (`whereabouts.Followed`). So are those a server's own sounds go with
+/// (`GOES_WITH`): up to 1.19.2 a game can follow a mob with a sound only by the sound's number, and what only a name plays, as in
+/// Refract's pack, has to be put at a place (`types.sound`).
+///
+/// What makes which sound is read in the 26.4.1 jar, and which games do it themselves in their own. All this is at the server's end of
+/// the chain and in the server's format, so the steps and the pack do the rest.
+///
+/// Not here: a bee's hum and what one hears on the back of a happy ghast, which last as long as the mob is there and change with its speed,
+/// and an illusioner's mirror images, a mob that only a command brings.
+module voices
+
+import dig_speed.{Sent}
+import mappings.mobs.{MOBS, NEWEST}
+import steps.s777_778.items.{Items}
+import steps.s777_778.maps.{Maps}
+import steps.s777_778.values.{next, value}
+import whereabouts.{Followed, place}
+import wire.{Reader, Writer}
+import world_events.{Chance, sound_body, sound_from}
+
+/// The mobs with a voice of their own, and the first protocol whose game gives it to them.
+const FANGS: str = "evoker_fangs"
+const ARMADILLO: str = "armadillo"
+const SNIFFER: str = "sniffer"
+const PHANTOM: str = "phantom"
+const WARDEN: str = "warden"
+const BREEZE: str = "breeze"
+const GOLEM: str = "copper_golem"
+const SPEAKS: [(str, i32); 7] = [(FANGS, 315), (ARMADILLO, 766), (SNIFFER, 762), (PHANTOM, 393), (WARDEN, 759), (BREEZE, 765), (GOLEM, 773)]
+
+/// The first protocol (1.11) with a totem, and the first (1.19.3) that can play a sound by its name where a mob is, whoever that is.
+const SAVED_FROM: i32 = 315
+const NAMES_FROM: i32 = 761
+
+/// Who the server has sounds go with (`Level.playSound` for an entity), and the first protocol that has all of theirs by number: shears,
+/// dye and an axe on a mob, what it eats, throws and lays, a horn that breaks and one that is blown, a trident, a map.
+const GOES_WITH: [(str, i32); 14] = [
+    ("allay", 759),
+    ("bogged", NAMES_FROM),
+    (BREEZE, NAMES_FROM),
+    ("cat", 755),
+    (GOLEM, NAMES_FROM),
+    ("frog", 759),
+    ("goat", 759),
+    ("happy_ghast", NAMES_FROM),
+    ("mooshroom", 477),
+    ("player", NAMES_FROM),
+    ("sheep", 755),
+    ("snow_golem", 735),
+    (SNIFFER, NAMES_FROM),
+    ("wolf", 755),
+]
+
+/// The numbers of `entity_event`.
+const SNAPS: u8 = 4
+const SAVED: u8 = 35
+const DIGS: u8 = 63
+const PEEKS: u8 = 64
+
+/// The sounds, by their numbers in 26.4.1. Those of a golem's head are for bright, weathered and oxidized copper.
+const FANGS_ATTACK: i32 = 444
+const TOTEM_USE: i32 = 1116
+const PEEK: i32 = 44
+const DIGGING: i32 = 1075
+const SEARCHING: i32 = 1074
+const FLAP: i32 = 883
+const HEARTBEAT: i32 = 1208
+const WHIRL: i32 = 151
+const IDLE_GROUND: i32 = 143
+const IDLE_AIR: i32 = 144
+const SPIN: i32 = 302
+const SPIN_WEATHERED: i32 = 303
+const SPIN_OXIDIZED: i32 = 304
+
+/// `SoundSource`.
+const HOSTILE: i32 = 5
+const NEUTRAL: i32 = 6
+const PLAYERS: i32 = 7
+
+/// `Entity.DATA_SILENT`, `Warden.CLIENT_ANGER_LEVEL`, `Sniffer.DATA_STATE` and the two of a copper golem in 26.4.1.
+const SILENT: u8 = 4
+const ANGER: u8 = 16
+const STATE: u8 = 18
+const WEATHER: u8 = 16
+const DOES: u8 = 17
+
+/// The state of a sniffer that searches, and how angry a warden is that attacks.
+const SEARCHES: i32 = 4
+const ANGRY: i32 = 80
+
+/// What a (client, server) pair needs. Made once and shared by its connections.
+pub struct Voices {
+    client: i32
+    items: Items
+    /// By the server's entity type: its place in `SPEAKS`, or -1, and whether it is one of `GOES_WITH`.
+    speaks: List<i32>
+    goes_with: List<bool>
+    // The server's packets.
+    spawn: i32
+    metadata: i32
+    status: i32
+    removed: i32
+    login: i32
+    respawn: i32
+    sound: i32
+    sound_of: i32
+}
+
+/// A mob with a voice.
+struct Voice {
+    mob: i32
+    /// Its place in `SPEAKS`.
+    kind: usize
+    silent: bool = false
+    /// How angry a warden is, what a sniffer or a copper golem does, and how far the golem's copper has turned.
+    state: i32 = 0
+    weather: i32 = 0
+    /// The ticks of its next sounds, or 0 before the clock was seen. A breeze has two.
+    next: i64 = 0
+    other: i64 = 0
+}
+
+/// The mobs with a voice near one player.
+pub struct Heard {
+    voices: List<Voice> = List<Voice>()
+    /// The tick `sounds` last looked at.
+    looked: i64 = 0
+}
+
+impl Heard {
+    pub fn clear(mut self) { self.voices.clear() }
+
+    /// Whether any of them goes by the clock, which `sounds` then has to be told.
+    pub fn ticks(self) -> bool { return not self.voices.is_empty() }
+}
+
+/// What a client of protocol `client` needs on a server of protocol `server`, whose clientbound play packets are `names`. None if its game
+/// has all of these mobs.
+pub fn voices(client: i32, server: i32, names: List<str>) -> Voices? {
+    if server != NEWEST { return none }
+    var speaks = List<i32>()
+    var goes_with = List<bool>()
+    var any = false
+    for (name, _, _) in MOBS {
+        let kind = SPEAKS.to_list().position(|s| s.0 == name and client < s.1)
+        let goes = GOES_WITH.to_list().any(|g| g.0 == name and client < g.1)
+        any = any or kind != none or goes
+        speaks.push(if let at = kind { i32.wrap(at) } else { -1 })
+        goes_with.push(goes)
+    }
+    if not any { return none }
+    let ok(maps) = Maps.between(778, 777) else return none
+    return some(Voices {
+        client: client, items: Items.new(maps), speaks: speaks, goes_with: goes_with,
+        spawn: place(names, "spawn_entity"), metadata: place(names, "entity_metadata"), status: place(names, "entity_status"), removed: place(names, "entity_destroy"),
+        login: place(names, "login"), respawn: place(names, "respawn"), sound: place(names, "sound_effect"), sound_of: place(names, "entity_sound_effect"),
+    })
+}
+
+impl Voices {
+    /// The server's packets that `hears` has to see.
+    pub fn watched(self) -> List<i32> { return [self.spawn, self.metadata, self.status, self.removed, self.login, self.respawn] }
+
+    /// Whether the place of mobs of the server's entity type `kind` is needed.
+    pub fn follows(self, kind: usize) -> bool { return self.speaks[kind] >= 0 or self.goes_with[kind] }
+
+    /// Whether the place of the player is.
+    pub fn own_place(self) -> bool { return self.client < NAMES_FROM }
+
+    /// Looks at the server's packet `id`, one of `watched`. Returns what the client hears with it. A packet that can't be read is reported by
+    /// the step that reads it.
+    pub fn hears(self, h: mut Heard, near: Followed, id: i32, body: List<u8>, chance: mut Chance) -> List<Sent> {
+        var r = Reader.new(body.copy())
+        return match self.look(mut h, near, id, mut r, mut chance) {
+            ok(sound) => if let it = sound { [it] } else { [] },
+            err(_) => [],
+        }
+    }
+
+    fn look(self, h: mut Heard, near: Followed, id: i32, r: mut Reader, chance: mut Chance) -> Sent? ! Error {
+        if id == self.login or id == self.respawn {
+            h.clear()
+        } else if id == self.spawn {
+            let mob = try r.varint()
+            try r.skip(16usize)
+            let kind = try r.varint()
+            h.voices.retain(|v| v.mob != mob)
+            if kind < 0 or usize.wrap(kind) >= self.speaks.len() or self.speaks[usize.wrap(kind)] < 0 { return none }
+            h.voices.push(Voice { mob: mob, kind: usize.wrap(self.speaks[usize.wrap(kind)]) })
+        } else if h.voices.is_empty() and id != self.status {
+            return none
+        } else if id == self.removed {
+            for _ in 0usize..(try r.count(65536usize)) {
+                let mob = try r.varint()
+                h.voices.retain(|v| v.mob != mob)
+            }
+        } else if id == self.metadata {
+            let mob = try r.varint()
+            let at = h.voices.position(|v| v.mob == mob) else return none
+            try self.told(mut h.voices[at], mut r)
+        } else {
+            let mob = try r.i32()
+            let event = try r.u8()
+            if event == SAVED and self.client < SAVED_FROM { return some(self.played(near, mob, TOTEM_USE, PLAYERS, 1.0, 1.0, mut chance)) }
+            let at = h.voices.position(|v| v.mob == mob) else return none
+            if h.voices[at].silent { return none }
+            let kind = SPEAKS[h.voices[at].kind].0
+            if kind == FANGS and event == SNAPS {
+                let pitch = chance.around(0.85, 0.2, false)
+                return some(self.played(near, mob, FANGS_ATTACK, NEUTRAL, 1.0, pitch, mut chance))
+            }
+            if kind == ARMADILLO and event == PEEKS { return some(self.played(near, mob, PEEK, NEUTRAL, 1.0, 1.0, mut chance)) }
+            if kind == SNIFFER and event == DIGS { return some(self.played(near, mob, DIGGING, NEUTRAL, 1.0, 1.0, mut chance)) }
+        }
+        return none
+    }
+
+    // What the server says of a mob that matters to its voice.
+    fn told(self, v: mut Voice, r: mut Reader) ! Error {
+        let kind = SPEAKS[v.kind].0
+        loop {
+            let entry = try next(mut r) else return
+            if entry.index == SILENT {
+                v.silent = try r.bool()
+            } else if kind == WARDEN and entry.index == ANGER {
+                v.state = try r.varint()
+            } else if kind == SNIFFER and entry.index == STATE {
+                v.state = try r.varint()
+                v.next = 0
+            } else if kind == GOLEM and entry.index == DOES {
+                v.state = try r.varint()
+                v.next = 0
+            } else if kind == GOLEM and entry.index == WEATHER {
+                v.weather = try r.varint()
+            } else {
+                var unused = Writer.new()
+                try value(self.items, entry.serializer, mut r, mut unused)
+            }
+        }
+    }
+
+    /// What the client hears by the clock, which is at `now`.
+    pub fn sounds(self, h: mut Heard, near: Followed, now: i64, chance: mut Chance) -> List<Sent> {
+        var out = List<Sent>()
+        if now == h.looked { return out }
+        h.looked = now
+        for i in 0usize..h.voices.len() {
+            let mob = h.voices[i].mob
+            // One the player has far behind them: the server says when it is gone.
+            if near.at(mob) == none { continue }
+            for sound in due(mut h.voices[i], near, now, mut chance) {
+                let (number, source, volume, pitch) = sound
+                out.push(self.played(near, mob, number, source, volume, pitch, mut chance))
+            }
+        }
+        return out
+    }
+
+    // A sound where `mob` is, or one that goes with it if nobody knows where.
+    fn played(self, near: Followed, mob: i32, sound: i32, source: i32, volume: f32, pitch: f32, chance: mut Chance) -> Sent {
+        let at = near.at(mob) else return Sent { id: self.sound_of, body: sound_from(mob, sound, source, volume, pitch, chance.next()) }
+        var name = Writer.new()
+        name.varint(sound + 1)
+        return Sent { id: self.sound, body: sound_body(name.into_bytes(), source, at, volume, pitch, chance.next()) }
+    }
+}
+
+// Any of the ticks from `least` to `most`.
+fn between(least: i64, most: i64, chance: mut Chance) -> i64 {
+    return least + i64(chance.next()) % (most - least + 1)
+}
+
+// The sounds of a voice whose time has come, with their source, loudness and height, and the time of its next ones.
+fn due(v: mut Voice, near: Followed, now: i64, chance: mut Chance) -> List<(i32, i32, f32, f32)> {
+    let kind = SPEAKS[v.kind].0
+    // How long until the next one, or 0 if it says nothing.
+    let pause = if kind == WARDEN {
+        40 - i64(v.state.max(0).min(ANGRY)) * 30 / i64(ANGRY)
+    } else if kind == PHANTOM {
+        // Its wings go round in 48 1/3 ticks.
+        if between(1, 3, mut chance) == 1 { 49i64 } else { 48 }
+    } else if kind == SNIFFER {
+        if v.state == SEARCHES { 20i64 } else { 0 }
+    } else if kind == GOLEM {
+        if v.state == 0 { between(210, 249, mut chance) } else { 0 }
+    } else if kind == BREEZE {
+        between(1, 80, mut chance)
+    } else {
+        0
+    }
+    if pause == 0 { return [] }
+    let first = v.next == 0
+    if first or (kind == WARDEN and v.next > now + pause) { v.next = now + pause }
+    var out = List<(i32, i32, f32, f32)>()
+    if kind == BREEZE {
+        // It mutters every 80 ticks at the soonest, and each one after that is likelier.
+        if v.other == 0 { v.other = now + between(80, 160, mut chance) }
+        if v.other <= now {
+            v.other = now + between(80, 160, mut chance)
+            // Nobody says that it stands on the ground. One that does is mostly on top of a block.
+            let high = if let at = near.at(v.mob) { at.1 } else { 0.5 }
+            if not v.silent { out.push((if high == high.floor() { IDLE_GROUND } else { IDLE_AIR }, HOSTILE, 1.0f32, 1.0f32)) }
+        }
+    }
+    if v.next > now { return out }
+    v.next = now + pause
+    if v.silent { return out }
+    if kind == WARDEN {
+        out.push((HEARTBEAT, HOSTILE, 5.0, chance.around(1.0, 0.2, true)))
+    } else if kind == PHANTOM {
+        out.push((FLAP, HOSTILE, chance.around(0.95, 0.05, false), chance.around(0.95, 0.05, false)))
+    } else if kind == SNIFFER {
+        out.push((SEARCHING, NEUTRAL, 1.0, 1.0))
+    } else if kind == GOLEM {
+        out.push((if v.weather == 3 { SPIN_OXIDIZED } else if v.weather == 2 { SPIN_WEATHERED } else { SPIN }, NEUTRAL, 1.0, 1.0))
+    } else {
+        out.push((WHIRL, HOSTILE, chance.around(0.8, 0.2, false), chance.around(0.7, 0.4, false)))
+    }
+    return out
+}
