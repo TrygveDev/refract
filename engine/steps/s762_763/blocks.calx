@@ -26,25 +26,24 @@ const BRICK: str = "minecraft:brick"
 const COLORS_FROM: i32 = 735
 const DYED_FROM: i32 = 477
 
-/// The dyes a sign can have, with the colour of its text by name, and that of glowing text. The newest game draws glowing text in the dye's bright
-/// colour and other text at two fifths of it (`AbstractSignRenderer.BRIGHT_TEXT_COLORS` and `DARK_TEXT_COLORS`, 26.4.1 jar). These are the
-/// names of the same hue: the nearest by numbers to a dark yellow is a gray. Brown without a glow is as good as black, and has none.
-const DYES: [(str, str, str); 15] = [
-    ("white", "dark_gray", "white"),
-    ("orange", "gold", "gold"),
-    ("magenta", "dark_purple", "light_purple"),
-    ("light_blue", "dark_aqua", "aqua"),
-    ("yellow", "yellow", "yellow"),
-    ("lime", "dark_green", "green"),
-    ("pink", "light_purple", "light_purple"),
-    ("gray", "dark_gray", "gray"),
-    ("light_gray", "dark_gray", "gray"),
-    ("cyan", "dark_aqua", "aqua"),
-    ("purple", "dark_purple", "dark_purple"),
-    ("blue", "dark_blue", "blue"),
-    ("brown", "", "dark_red"),
-    ("green", "dark_green", "green"),
-    ("red", "dark_red", "red"),
+/// The dyes a sign can have, with the colour of its text by name. Those games paint every text on a sign at two fifths of its brightness, as the newest
+/// game does with text that doesn't glow (`AbstractSignRenderer.DARK_TEXT_COLORS`, 26.4.1 jar), and all their signs are oak. So these are the dark names
+/// of the same hue, for glowing text too: white and yellow can hardly be read there. Brown is as good as black, and has none.
+const DYES: [(str, str); 14] = [
+    ("white", "dark_gray"),
+    ("orange", "gold"),
+    ("magenta", "dark_purple"),
+    ("light_blue", "dark_aqua"),
+    ("yellow", "gold"),
+    ("lime", "dark_green"),
+    ("pink", "light_purple"),
+    ("gray", "dark_gray"),
+    ("light_gray", "dark_gray"),
+    ("cyan", "dark_aqua"),
+    ("purple", "dark_purple"),
+    ("blue", "dark_blue"),
+    ("green", "dark_green"),
+    ("red", "dark_red"),
 ]
 
 /// Copies the data of a block entity of type `kind` (a 1.20.1 type ID), converting the signs'
@@ -160,7 +159,7 @@ fn front_lines(text: Tag, client: i32, out: mut LinkedMap<String, Tag>) {
     let filtered = text.get(String("filtered_messages"))
     let dye = text.get(String("color")) ?? Tag.String(String("black"))
     let glowing = (text.get(String("has_glowing_text")) ?? Tag.Byte(0i8)).as_bool() ?? false
-    let paint = if client < DYED_FROM { paint_of(dye.as_str() ?? String(), glowing) } else { "" }
+    let paint = if client < DYED_FROM { paint_of(dye.as_str() ?? String()) } else { "" }
     for i in 0usize..4usize {
         let line = line_of(messages, i)
         if let f = filtered.copy() {
@@ -176,9 +175,9 @@ fn front_lines(text: Tag, client: i32, out: mut LinkedMap<String, Tag>) {
 }
 
 // The colour a game that can't dye a sign shows for `dye`, empty for black.
-fn paint_of(dye: String, glowing: bool) -> str {
-    for (name, plain, bright) in DYES {
-        if dye == name { return if glowing { bright } else { plain } }
+fn paint_of(dye: String) -> str {
+    for (name, paint) in DYES {
+        if dye == name { return paint }
     }
     return ""
 }
@@ -302,14 +301,13 @@ fn a_dyed_sign_is_dyed_on_a_game_without_dye_for_signs() {
     let dyed = #"{"text":"","color":"dark_aqua","extra":[{"text":"a"}]}|{"text":"","color":"dark_aqua","extra":[{"text":"c","color":"gold"}]}|{"text":""}|{"text":"","color":"dark_aqua","extra":[["d","e"]]}"#
     for client in [404, 47] { assert(read_by(client, cyan) == dyed, read_by(client, cyan)) }
     assert(read_by(578, cyan) == #"{"text":"a"}|{"text":"c","color":"gold"}|{"text":""}|["d","e"]"#, read_by(578, cyan))
-    let shines = read_by(340, sign_with(lines, "cyan", true))
-    assert(shines.starts_with(#"{"text":"","color":"aqua""#), shines)
-    // Brown is as good as black there, unless it glows.
+    // Bright text can't be read there, so a glow makes no difference.
+    let shines = read_by(340, sign_with(lines, "yellow", true))
+    assert(shines.starts_with(#"{"text":"","color":"gold""#), shines)
+    // Brown is as good as black.
     assert(read_by(340, sign_with(lines, "brown", false)).starts_with(#"{"text":"a"}"#))
     // Every dye but black is known, and each colour is one of the sixteen.
-    for (name, plain, bright) in DYES {
-        for one in [plain, bright] { assert(one == "" or NAMES.contains(one), "{name}: {one}") }
-    }
+    for (name, paint) in DYES { assert(NAMES.contains(paint), "{name}: {paint}") }
 }
 
 @test
