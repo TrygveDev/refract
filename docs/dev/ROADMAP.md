@@ -18,6 +18,8 @@ One section per area. Each entry says what a player notices, on which versions, 
 Take an entry out in the pull request that fixes it, and add what you find. What a player notices in ordinary play also has a line in
 `docs/what-differs.json`, from which the [table of all versions](../COMPATIBILITY.md) is made ([how](TESTING.md#the-numbers-on-that-page)).
 
+What somebody saw who looked at whole evenings in Mojang's own games, worst first, is in [EVENINGS](EVENINGS.md).
+
 ### Textures
 
 - **1.8 shows 206 of the 948 newer blocks as themselves**: 60 on states to spare, 45 such as banners and heads by the data beside them, and 101 whole blocks, near the player, by
@@ -141,10 +143,14 @@ packets. What is left:
   - The lectern, up to 1.13.2, is the book itself with a page of buttons. That says more than a picture would.
   - The shulker box, up to 1.10.2, is a chest with its own title. In 26.4.1 it is the picture of a chest too, with the player's own slots one pixel higher.
   - The llama, up to 1.10.2, is a donkey with gray panes. The game draws the donkey into the window by itself, so a picture could only cover what is around it.
-  - On 1.8 none of them has a picture yet, which leaves 11 of 24 there. That game picks a model by item and damage only, and draws one at most 120 dots wide, where a window needs 162. Five models are free:
-    the slab of old wood (`stone_slab` with damage 2), and those of a drawn bow (damage 1 to 3) and a cast rod (damage 1), which a stack that can't break gets in a window and the game itself shows only in the hand.
-    Put together from small parts, such as a gray cover for each slot a window lacks, an arrow and a hammer, they could make about three windows: the smithing table, the crafter and the grindstone. All seven would take about ten. *Read in the
-    1.8.9 code*, not tried.
+  - On 1.8 none of them has a picture, which leaves 11 of 24 there. That game picks a model by item and damage only, so a picture needs an item that nobody ever sees as itself. There is one: the slab of old wood
+    (`stone_slab` with damage 2), enough for one window. The command block and its minecart might do as well, as only operators get those, but a command block is an icon in the menus of plugins too. *Read in the 1.8.9 code*, not tried. Not free are:
+    - the stones with a silverfish in them: they carry the looks of six newer items ([LEGACY_TEXTURES](LEGACY_TEXTURES.md)), and they are in the creative menu, where a picture as large as a window would cover the page;
+    - the drawn bow and the cast rod, which are models of their own (`bow` with damage 1 to 3, `fishing_rod` with 1): the game shows the same models in the hand of who shoots or fishes, and a model can't have a part that only a window shows;
+    - the barrier and the monster spawner: servers use them as buttons and icons in menus and sell them in shops.
+
+    What there is would go far. All seven windows fit in five models: a gray cover for a slot that the window lacks, the choices with their bar (stonecutter and loom), the rack of the loom with the grindstone, the inside of the nautilus with the
+    sheet for a map, and the arrows with the hammer. What isn't wanted of a model lies behind covers. An item is drawn at most 120 dots wide, but a face turned by 45 degrees with `rescale` fills the diagonal of its model, which is 170.
 - **What the pictures of windows lack**: the bar of the stonecutter and the loom can't be dragged and takes no wheel up to 1.13.2, since a game tells nobody of either in a chest. The armor stand of the smithing table, the nautilus and
   the map on the cartography table's sheet are drawn by the newer game, not by a picture.
 - **The inventory key on a nautilus** opens the player's own inventory from 1.12 to 1.21.10, and in a boat with a chest up to 1.18.2. The game says nothing to the server then, unless the player sits on a horse. An invisible horse under
@@ -161,8 +167,13 @@ out. All *read in the client's files* unless it says otherwise.
 
 - **Stand-ins of another size**, *measured* with the table, where the old game has nothing closer that also moves and answers as the entity does: a turtle is a squid and a phantom a bat up to 1.12.2, a bee a
   parrot or a bat up to 1.14.4, a warden an iron golem up to 1.18.2, a camel a horse up to 1.19.2 so that it can be ridden, a llama a horse up to 1.10.2. Start: `tools/datagen/mappings/fallbacks.txt`.
-- **Newer mobs as they really look**: with the pack, the copper golem, bogged, armadillo, creaking, parched, frostbite, happy ghast, breeze, sulfur cube and both nautiluses on 1.19.4 and newer, and the cows, pigs and chickens of cold and warm places ([MOB_LOOKS](MOB_LOOKS.md)). They walk and swim as the client's own animations say, and wear their harnesses, saddles and armor. Next are the camel husk and the wolves of other places. The newer shapes of old babies, such as a calf, are missing too. Games before 1.19.4 have
-  no displays and would need armor stands. One that is scaled (`minecraft:scale`) has its usual size, and boats of pale oak and poplar stay oak ones: a boat is drawn although it is told to be invisible, and the player has to be able to row what is there. *Seen in Mojang's own game* on 1.20.1, 1.21.4 and 1.21.10.
+- **Newer mobs as they really look**: with the pack, the copper golem, bogged, armadillo, creaking, parched, frostbite, happy ghast, breeze, sulfur cube and both nautiluses on 1.9 and newer, and the cows, pigs and chickens of cold and warm places ([MOB_LOOKS](MOB_LOOKS.md)). They walk and swim as the client's own animations say, and wear their harnesses, saddles and armor. Next are the camel husk and the wolves of other places. The newer shapes of old babies, such as a calf, are missing too. One that is scaled (`minecraft:scale`) has its usual size, and boats of pale oak and poplar stay oak ones: a boat is drawn although it is told to be invisible, and the player has to be able to row what is there. *Seen in Mojang's own game* on 1.20.1, 1.21.4 and 1.21.10.
+- **Up to 1.19.3 those mobs are [on armor stands](MOB_LOOKS.md#on-armor-stands)**, 16 for a player. What is missing there:
+  - *Mobs that are older than 26 but newer than the game*, such as a drowned on 1.12.2, a piglin on 1.15.2 or a warden on 1.18.2. Only those of `mobs.js` are there.
+  - *The shadow on the ground.* A falling `barrier` draws nothing and casts one of half a block (*read in the 1.12.2 and 1.16.5 jars*). It would be one more entity for each mob, and its box can catch the crosshair. Not tried.
+  - *A happy ghast*: a head can wear nothing larger than four times its size, and its body would have to be larger.
+  - *A bow or food at a mob's left leg, left arm or low head* waits for half a second up to 1.16.1, as those parts are on stands with a size.
+  Start: `engine/puppets.calx`.
 - **A boat's chest from 1.9 to 1.18.2** is the game's own chest on the head of an unseen armor stand in the back seat, three fifths as wide as the real one. With the pack it could have
   the right size: the stand's chest needs a look of its own for that. When another player steers, the chest leads the boat a little in a fast turn, because these games ease a boat's turn longer than
   a stand's. 1.8 has one seat in a boat and shows no chest. Start: `engine/steps/s758_759/chests.calx`.
@@ -198,8 +209,11 @@ out. All *read in the client's files* unless it says otherwise.
   protocol with 1.21.3.
 - **Join time.** Building the chain was the slowest part. On 1.8.9 it came to 8.5 million loop turns in one call, the first configuration
   frame (`custom_payload`). On one of GitHub's machines Calcite stopped that call at 21.7 ms, and the player was out. Now no call of a login takes
-  more than 0.6 million (*counted*), or 1.7 ms there (*timed*, run 51252868890). What takes longest now comes right after it: the tags, up to
-  8 ms on the slowest of GitHub's machines (*timed*, run 51253252148), and the registries, up to 6 (run 51253245004). The aim is 1 ms a frame.
+  more than 0.6 million (*counted*), or 1.7 ms there (*timed*, run 51252868890). What takes longest now comes right after it, the biomes: 1.4 to
+  4.5 ms on GitHub's machines with 120 of a data pack (*timed*, run 51629282152). Three steps still take each
+  biome apart (`s777_778`, `s773_774`, `s768_769`). The aim is 1 ms a frame.
+- **A full box of enchanted gear put down in creative mode** is the one packet of a player's that takes a little longer than it should: 2.2 to 2.7 ms on 1.8.9 to 1.12.2 (*timed*, run 51629282152), where `slowest.js` allows 2 and Calcite 20.
+  Which step takes most of it wasn't looked at. Start: `slowest.js --all 1.8.9`.
 - **A step's storage is moved for every packet one of its handlers gets**, and back after it. *Read in code.* What that costs was never measured, so time it
   before building a way around it. Start: `Live.run` in `engine/step.calx`.
 - **Newer clients on an older server** are not supported. Add routes as protocols appear beyond the server. The steps that lead up

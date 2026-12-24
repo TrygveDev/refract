@@ -290,7 +290,7 @@ impl Handler<Store> for Teleport {
 fn lead(ctx: mut Ctx<Store>, id: i32, before: Entity, after: Entity) {
     if after.swims {
         let (from, to) = (fish.stand(before), fish.stand(after))
-        if near(from, to) { relative(mut ctx, fish.STANDS + id, from, to, false) } else { absolute(mut ctx, fish.STANDS + id, to, false) }
+        if near(from, to) { relative(mut ctx, fish.stand_of(id), from, to, false) } else { absolute(mut ctx, fish.stand_of(id), to, false) }
     }
     if not after.titled { return }
     let (from, to) = (over(before), over(after))

@@ -1,0 +1,230 @@
+/// How 1.9 to 1.12.2 are shown a fish: as its item, held by an armor stand (`fish`). 1.8 counts places otherwise and has it in `steps.s047_107.fish`.
+///
+/// One whose name always shows stays the silverfish: those games show no name of what is invisible.
+module steps.s340_393.fish
+
+import fish.{ARMOR_STAND, BURNS, KINDS, LAST, MOST, RAW_FISH, STANDS, UNSEEN, on_1_9}
+import session.{Seen}
+import state.{Bound, Dir, State}
+import step.{Ctx, Handler, Quick, Table}
+import steps.s340_393.store.{Store, Swimmer}
+import wire.{Reader, Uuid, Writer}
+
+/// The first client with these. An older one is told which fish it is in its data.
+pub const SHOWS: i32 = 107
+
+/// The most significant half of the stands' UUIDs. The other is the ID.
+const UUIDS: i64 = 0x5E7A0C1B6F2D4E86
+/// Where the data of an armor stand has its own flags and how its left arm is turned, the one that says it has no size, and the serializers of them (1.12.2 jar).
+const STAND_FLAGS: u8 = 11
+const LEFT_ARM: u8 = 14
+const NO_SIZE: u8 = 0x10
+const BYTE: u8 = 0
+const ANGLES: u8 = 7
+/// The slot of what is in the left hand.
+const LEFT_HAND: u8 = 1
+
+/// Parts of a block in which a move is told.
+const PARTS: f64 = 4096.0
+
+/// What the data of an entity said of its flags and its name.
+pub struct Told {
+    pub flags: u8? = none
+    pub named: bool? = none
+}
+
+// Where the stand of a fish is.
+fn stand(it: Swimmer) -> [i64; 3] {
+    let away = on_1_9().away(it.damage, it.yaw)
+    return [it.at[0] + away[0], it.at[1] + away[1], it.at[2] + away[2]]
+}
+
+/// Entity `id` came, and is a fish if its `kind` is one.
+pub fn comes(store: mut Store, id: i32, kind: i32, at: [f64; 3], yaw: u8) {
+    if id < 0 or id >= LAST { return }
+    for (fish, damage) in KINDS {
+        if fish == kind { store.fish.all.insert(id, Swimmer { damage: damage, at: at.map(|v| i64.saturate((v * PARTS).floor())), yaw: yaw }) }
+    }
+}
+
+/// Its data has come.
+pub fn told(ctx: mut Ctx<Store>, id: i32, said: Told) {
+    if let it = mut ctx.store.fish.all.find(id) {
+        it.flags = said.flags ?? it.flags
+        it.named = said.named ?? it.named
+    } else { return }
+    update(mut ctx, id)
+}
+
+// Puts the stand of entity `id` where it is or takes it away, as its data and what it rides say now.
+fn update(ctx: mut Ctx<Store>, id: i32) {
+    let it = ctx.store.fish.all.get(id) else return
+    let shows = it.flags & UNSEEN == 0 and not it.named and it.on == none and not it.ridden and (it.shown or ctx.store.fish.shown < MOST)
+    if shows == it.shown { return }
+    if let there = mut ctx.store.fish.all.find(id) { there.shown = shows }
+    ctx.store.fish.shown += if shows { 1 } else { -1 }
+    if shows { place(mut ctx, id, it) } else { gone(mut ctx, [id]) }
+    var body = Writer.new()
+    body.varint(id)
+    body.u8(0)
+    body.u8(BYTE)
+    body.u8(if shows { it.flags | UNSEEN } else { it.flags })
+    body.u8(255)
+    ctx.to_client("entity_metadata", body)
+}
+
+fn place(ctx: mut Ctx<Store>, id: i32, it: Swimmer) {
+    var body = Writer.new()
+    body.varint(STANDS + id)
+    body.uuid(Uuid { most: UUIDS, least: i64(id) })
+    body.varint(i32(ARMOR_STAND))
+    for v in stand(it) { body.f64(f64.nearest(v) / PARTS) }
+    for angle in [it.yaw, 0u8, it.yaw] { body.u8(angle) }
+    for _ in 0..3 { body.i16(0) }
+    body.raw([0, BYTE, BURNS | UNSEEN, STAND_FLAGS, BYTE, NO_SIZE, LEFT_ARM, ANGLES])
+    for angle in on_1_9().arm { body.f32(angle) }
+    body.u8(255)
+    ctx.to_client("spawn_entity_living", body)
+    var held = Writer.new()
+    held.varint(STANDS + id)
+    held.varint(i32(LEFT_HAND))
+    held.i16(RAW_FISH)
+    held.u8(1)
+    held.i16(i16(it.damage))
+    held.u8(0)
+    ctx.to_client("entity_equipment", held)
+}
+
+fn gone(ctx: mut Ctx<Store>, ids: List<i32>) {
+    var body = Writer.new()
+    body.count(ids.len())
+    for id in ids { body.varint(STANDS + id) }
+    ctx.to_client("entity_destroy", body)
+}
+
+/// These entities are gone, and nothing rides them any more.
+pub fn leave(ctx: mut Ctx<Store>, ids: List<i32>) {
+    if ctx.store.fish.all.is_empty() { return }
+    var stands = List<i32>()
+    for id in ids {
+        if let it = ctx.store.fish.all.remove(id) {
+            if it.shown {
+                stands.push(id)
+                ctx.store.fish.shown -= 1
+            }
+        }
+    }
+    if not stands.is_empty() { gone(mut ctx, stands) }
+    var off = List<i32>()
+    for (id, it) in ctx.store.fish.all { if let on = it.on { if ids.contains(on) { off.push(id) } } }
+    for id in off {
+        if let it = mut ctx.store.fish.all.find(id) { it.on = none }
+        update(mut ctx, id)
+    }
+}
+
+// The stand goes where the fish went.
+fn goes(ctx: mut Ctx<Store>, id: i32, by: [i64; 3], to: [i64; 3]?, yaw: u8?) {
+    let before = ctx.store.fish.all.get(id) else return
+    var it = before
+    it.at = to ?? [it.at[0] + by[0], it.at[1] + by[1], it.at[2] + by[2]]
+    it.yaw = yaw ?? it.yaw
+    ctx.store.fish.all.insert(id, it)
+    if not it.shown { return }
+    let (from, at) = (stand(before), stand(it))
+    var near = true
+    for i in 0usize..3 { if i16.try_from(at[i] - from[i]) == none { near = false } }
+    var body = Writer.new()
+    body.varint(STANDS + id)
+    for i in 0usize..3 { if near { body.i16(i16.wrap(at[i] - from[i])) } else { body.f64(f64.nearest(at[i]) / PARTS) } }
+    body.u8(it.yaw)
+    body.u8(0)
+    body.bool(false)
+    ctx.to_client(if near { "entity_move_look" } else { "entity_teleport" }, body)
+}
+
+// Only a fish needs more than the packet as it is.
+struct Watch {}
+impl Quick<Store> for Watch {
+    fn see(store: mut Store, r: mut Reader, w: mut Writer) -> Seen ! Error {
+        if store.fish.all.is_empty() { return Seen.Same }
+        return if store.fish.all.contains(try r.varint()) { Seen.Full } else { Seen.Same }
+    }
+}
+
+struct Move {}
+impl Handler<Store> for Move {
+    fn run(ctx: mut Ctx<Store>) ! Error {
+        ctx.pass()
+        let id = try ctx.r.varint()
+        let by = [i64(try ctx.r.i16()), i64(try ctx.r.i16()), i64(try ctx.r.i16())]
+        goes(mut ctx, id, by, none, none)
+    }
+}
+
+struct MoveLook {}
+impl Handler<Store> for MoveLook {
+    fn run(ctx: mut Ctx<Store>) ! Error {
+        ctx.pass()
+        let id = try ctx.r.varint()
+        let by = [i64(try ctx.r.i16()), i64(try ctx.r.i16()), i64(try ctx.r.i16())]
+        let yaw = try ctx.r.u8()
+        goes(mut ctx, id, by, none, some(yaw))
+    }
+}
+
+struct Look {}
+impl Handler<Store> for Look {
+    fn run(ctx: mut Ctx<Store>) ! Error {
+        ctx.pass()
+        let id = try ctx.r.varint()
+        let yaw = try ctx.r.u8()
+        goes(mut ctx, id, [0, 0, 0], none, some(yaw))
+    }
+}
+
+struct Teleport {}
+impl Handler<Store> for Teleport {
+    fn run(ctx: mut Ctx<Store>) ! Error {
+        ctx.pass()
+        let id = try ctx.r.varint()
+        let to = [try ctx.r.f64(), try ctx.r.f64(), try ctx.r.f64()].map(|v| i64.saturate((v * PARTS).floor()))
+        let yaw = try ctx.r.u8()
+        goes(mut ctx, id, [0, 0, 0], some(to), some(yaw))
+    }
+}
+
+/// Who rides what.
+struct Passengers {}
+impl Handler<Store> for Passengers {
+    fn run(ctx: mut Ctx<Store>) ! Error {
+        ctx.pass()
+        if ctx.store.fish.all.is_empty() { return }
+        let vehicle = try ctx.r.varint()
+        var riders = List<i32>()
+        for _ in 0usize..try ctx.r.count(65536usize) { riders.push(try ctx.r.varint()) }
+        var others = List<i32>()
+        for (id, it) in ctx.store.fish.all { if id == vehicle or it.on == some(vehicle) or riders.contains(id) { others.push(id) } }
+        for id in others {
+            if let it = mut ctx.store.fish.all.find(id) {
+                if id == vehicle { it.ridden = not riders.is_empty() }
+                if riders.contains(id) { it.on = some(vehicle) } else if it.on == some(vehicle) { it.on = none }
+            }
+            update(mut ctx, id)
+        }
+    }
+}
+
+/// What tells where an entity is and what it rides.
+pub fn register(t: mut Table<Store>) {
+    let (play, cb) = (State.Play, Bound.Clientbound)
+    t.custom<Move>(Dir.Down, play, cb, "rel_entity_move")
+    t.quick<Watch>(Dir.Down, play, cb, "rel_entity_move")
+    t.custom<MoveLook>(Dir.Down, play, cb, "entity_move_look")
+    t.quick<Watch>(Dir.Down, play, cb, "entity_move_look")
+    t.custom<Look>(Dir.Down, play, cb, "entity_look")
+    t.quick<Watch>(Dir.Down, play, cb, "entity_look")
+    t.custom<Teleport>(Dir.Down, play, cb, "entity_teleport")
+    t.quick<Watch>(Dir.Down, play, cb, "entity_teleport")
+    t.custom<Passengers>(Dir.Down, play, cb, "set_passengers")
+}
