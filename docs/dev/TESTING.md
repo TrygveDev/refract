@@ -965,7 +965,7 @@ with the thirteen stages from `storage` on.
 | `workshop` | A grindstone, loom and cartography table do their work in the client's own window or a stand-in, or keep nothing. A crafter shows its preview and switches a slot off, and a stand-in switches it by the same clicks. A chest on a jukebox opens. |
 | `smithing` | A sword becomes netherite by clicks, an iron chestplate gets a trim by shift clicks, number keys put things in and take them out, and what does not belong in the table comes back. Before 1.19.4 it is a hopper with a pane, and clicks on the pane do nothing. |
 | `closing` | A window closed by the player, a chest or a full crafting table that breaks, a player taken far away, a second window straight after the first and a death: the stack on the cursor is never lost or doubled. 105 windows in a row open. |
-| `holding` | Items used by holding the button and letting go, with a second client watching: a spyglass, goat horn, spear and shield are in use for as long as the button is down, and up to 1.16.5 the spyglass zooms for just as long, a trident flies when it is let go, a crossbow takes its 25 ticks to load, also if the button stays down, shoots with a click and is empty then, with as many arrows left for the client as for the server, a bundle empties by one or by all, and no more once the button is up (`tests/harness/scenes/bundles-used.json` has Mojang's own 1.8.9, 1.12.2, 1.16.5 and 1.20.4 do it, run 51201075242), a brush uncovers a diamond. A stab with a spear does 3 damage, a charge at a run hurts, and the client is neither slowed for it nor told that it is hurt itself (1.9 to 1.21.10). The bot repeats a use as Mojang's client does for an item it doesn't know as held, every fourth of its ticks, and up to 1.13.2 it begins anew when the stack in its hand changes, as that game does. `crossbows.json` is the crossbow and the bundle in Mojang's own game. |
+| `holding` | Items used by holding the button and letting go, with a second client watching: a spyglass, goat horn, spear and shield are in use for as long as the button is down, and up to 1.16.5 the spyglass zooms for just as long, a trident flies when it is let go, a crossbow takes its 25 ticks to load, also if the button stays down, shoots with a click and is empty then, with as many arrows left for the client as for the server, a bundle empties by one or by all, and no more once the button is up (`tests/harness/scenes/bundles-used.json` has Mojang's own 1.8.9, 1.12.2, 1.16.5 and 1.20.4 do it, run 51201075242), a player who isn't hungry eats a suspicious stew by holding and not by one click, a brush uncovers a diamond. A stab with a spear does 3 damage, a charge at a run hurts, and the client is neither slowed for it nor told that it is hurt itself (1.9 to 1.21.10). The bot repeats a use as Mojang's client does for an item it doesn't know as held, every fourth of its ticks, and up to 1.13.2 it begins anew when the stack in its hand changes, as that game does. `crossbows.json` is the crossbow and the bundle in Mojang's own game. |
 | `riptide` | A trident with each level of Riptide, let go in water with the player turned three ways. Up to 1.12.2 the client is pushed once, as far as the newest game goes by itself, and from 1.13 on not at all. Without water nothing happens. `tests/harness/scenes/riptide.json` has Mojang's own games fly, and says in the server's log where they land. |
 | `operator` | A second player joins, is made an operator, loses it, and joins again as an operator. Each time the client can read the whole tree of commands: every argument is one its version has, and 1.19.3 to 26.3 know every registry the tree makes them look up. An advancement is completed and `/time` works. 1.8 to 1.12.2 have no tree and complete `/tim`. |
 | `border` | The world border grows at 20 blocks a second for the client too, from where the server has it, and so it does for a second player who joins on the way. Both warn as many seconds ahead as the server is set to. |
@@ -1636,8 +1636,35 @@ over new land all the time, which is more than on most evenings. A tick has 50 m
 - **Time**: about half a millisecond of each tick for a player when 20 play, most of it for chunks, and 0.7 to 1.1 ms with 50. A machine like this one is nearly full with 20 such players
   without Refract too. The builds of runs 51193492609 (22 December, 23:05 UTC) and 51319223476 (23 December, 11:19) in turn on the same machine (`evening-pair.js`, run 51319556361): 23.1 and 11.1 ms of a tick on one,
   17.9 and 10.3 on another.
+- **Room made ahead for what is as large as a chunk** (`roomy` in `engine/wire.calx`) was there for memory, and since 24 December 2026 it is for speed. Without it a call took 7.8 µs instead of 7.0, in four evenings
+  in turn on one machine (run 51559254461). A player's heap took 6 MiB instead of 5 on 1.16.5 and 4 instead of 3 on 1.21.8, and the same on the other four (runs 51556737306 and 51556741243).
 - **More than 20 ms in one call** costs a player the connection. It happened 13 times in 86 evenings with 268 million calls
   ([what is known](ROADMAP.md#remaining-work)).
+
+### Everybody joins in the same second
+
+As after a restart on Windows, or when an event begins. The players then stroll and open chests at home for a minute.
+
+```sh
+gh workflow run real-client.yml --ref <branch> -f versions=none -f control=false -f bots="evening.js --players 50 --at-once --minutes 1 --rest 5 --only chest,stroll"
+```
+
+*Measured* on 24 December 2026 on GitHub's machines with 4 processors, the players on the same machine (run 51560272258). The time is from a player's first packet until the land around them is there.
+
+| Who joins | The first is in | Half of them | The last | A tick afterwards | Refract in it |
+|---|---|---|---|---|---|
+| 20 of seven versions, 1.8.9 to 26.4.1 | 1.7 s | 2.4 s | 4.2 s | 8 ms | 2.4 ms |
+| 50 of them | 1.1 s | 8.3 s | 13.3 s | 30 ms | 12 ms |
+| 100 of them | 1.6 s | 11.5 s | 21.3 s | 101 ms | 40 ms |
+| 20 on 26.4.1 without Refract | 0.5 s | 0.9 s | 1.0 s | 3.7 ms | |
+| 50 on 26.4.1 without Refract | 1.5 s | 2.4 s | 3.2 s | 5.2 ms | |
+| 100 on 26.4.1 without Refract | 2.0 s | 3.7 s | 5.7 s | 6.5 ms | |
+
+Everybody got in, no call was over its time (the longest took 6.6 ms), and the server ended no connection. The players on older versions are another program, which needs the processors too, so what lies between the rows isn't all
+Refract's. With 100 this machine is too small for the server and its players together.
+
+With 100, 19 bots on 1.21.1 and 1.21.8 left by themselves and came back, 22 times in all: mineflayer gives up when a chunk near it takes over ten seconds. From 1.20.2 on a game says how many chunks it can take in a tick, by how
+long the last ones took it, and mineflayer does the same. That their own machine was too busy to take them faster is what this suggests, and not measured.
 
 ## The meaning of every field
 

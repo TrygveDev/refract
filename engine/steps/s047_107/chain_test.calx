@@ -433,6 +433,11 @@ fn the_button_is_let_go_when_the_client_stops_using_a_stand_in() ! Error {
     let bow = "8:ffffffffffffffffff0105010000000000 00".replace(" ", "")
     let on = "S:01050001ff"
     let off = "S:01050000ff"
+    // A mushroom stew, a golden apple, the food bar at 20 and at 19, and a player that nothing hurts and one that is hurt.
+    let stew = "8:ffffffffffffffffff011a010000000000 00".replace(" ", "")
+    let apple = "8:ffffffffffffffffff0142010000000000 00".replace(" ", "")
+    let (full, hungry) = ("F:41a000001440a00000", "F:41a000001340a00000")
+    let (creative, survival) = ("A:0d3d4ccccd3dcccccd", "A:003d4ccccd3dcccccd")
     for (sent, expected) in [
         // One click, and the server's word comes two ticks later.
         ("{compass} . . {on} . . . . . .", 6),
@@ -445,6 +450,14 @@ fn the_button_is_let_go_when_the_client_stops_using_a_stand_in() ! Error {
         ("{compass} {on} . . {off} . . . .", -1),
         // The client says so itself.
         ("{bow} {on} . . . . . . . .", -1),
+        // Its game lets nobody eat who isn't hungry, but for the apple, and nobody at all in creative mode.
+        ("{stew} {on} . . . . . . . .", 6),
+        ("{hungry} {stew} {on} . . . . . . . .", -1),
+        ("{hungry} {full} {stew} {on} . . . . . . . .", 6),
+        ("{apple} {on} . . . . . . . .", -1),
+        ("{hungry} {creative} {stew} {on} . . . . . . . .", 6),
+        ("{creative} {apple} {on} . . . . . . . .", 6),
+        ("{hungry} {creative} {survival} {stew} {on} . . . . . . . .", -1),
     ] {
         var t = try translator(107)
         var out = Output.new()
@@ -464,6 +477,10 @@ fn the_button_is_let_go_when_the_client_stops_using_a_stand_in() ! Error {
                 }
             } else if packet.starts_with("S:") {
                 _ = t.clientbound(0x39, from_hex(packet[2..].copy()), mut out)
+            } else if packet.starts_with("F:") {
+                _ = t.clientbound(0x3e, from_hex(packet[2..].copy()), mut out)
+            } else if packet.starts_with("A:") {
+                _ = t.clientbound(0x2b, from_hex(packet[2..].copy()), mut out)
             } else {
                 _ = t.serverbound(8, from_hex(packet[2..].copy()), mut out)
             }
