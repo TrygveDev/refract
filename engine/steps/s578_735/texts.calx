@@ -1,6 +1,6 @@
 /// The clientbound packets of step s578_735 whose only change is their text: each component
 /// (`steps.s578_735.text`) as 1.15.2 reads it. The layouts are the same in both jars but for
-/// `chat`, which lost the sender 1.16 added.
+/// `chat`, which lost the sender 1.16 added, and goes another way over the hotbar.
 module steps.s578_735.texts
 
 import step.{Ctx, Handler}
@@ -8,16 +8,27 @@ import steps.s578_735.store.{Store}
 import steps.s578_735.text.{copy, copy_optional}
 import types.map_colors.{copy_colors}
 import types.v1161.{MAX_LIST}
-import wire.{MAX_STRING}
+import wire.{MAX_STRING, Writer}
 
-/// `chat`: the message and its position; the sender's UUID, which 1.16 added, gone.
+/// Where a `chat` is drawn over the hotbar, and the action of a `title` that is drawn there too.
+const OVER_THE_HOTBAR: u8 = 2
+const ACTION_BAR: i32 = 2
+
+/// `chat`: the message and its position; the sender's UUID, which 1.16 added, gone. Over the hotbar 1.15.2 draws the letters of a
+/// `chat` without their colors, and those of a `title` with them (`Gui.setOverlayMessage`, 1.15.2 jar), so it goes as that.
 pub struct Chat {}
 
 impl Handler<Store> for Chat {
     fn run(ctx: mut Ctx<Store>) ! Error {
-        try copy(mut ctx.r, mut ctx.w)
-        ctx.w.u8(try ctx.r.u8())
+        var text = Writer.new()
+        try copy(mut ctx.r, mut text)
+        let position = try ctx.r.u8()
         try ctx.r.skip(16usize)
+        var out = Writer.new()
+        if position == OVER_THE_HOTBAR { out.varint(ACTION_BAR) }
+        out.raw(text.into_bytes())
+        if position != OVER_THE_HOTBAR { out.u8(position) }
+        ctx.to_client(if position == OVER_THE_HOTBAR { "title" } else { "chat" }, out)
     }
 }
 
