@@ -1,0 +1,25 @@
+{
+  "commands": [
+    "difficulty normal",
+    "gamerule spawn_mobs false",
+    "gamerule advance_time false",
+    "time set midnight",
+    "effect give @a minecraft:night_vision infinite 0 true",
+    "kill @e[type=!player]"
+  ],
+  "steps": [
+    { "key": "F1" },
+    { "stand": [0.5, 0, 0.5], "look": [0.5, 0.8, 4.5] },
+    { "command": "summon cow -2.4 -60 4.5 {Tags:[\"turns\"],NoAI:1b,Silent:1b,Rotation:[180f,0f]}" },
+    { "command": "summon zombie -0.6 -60 4 {Tags:[\"turns\"],NoAI:1b,Silent:1b,Rotation:[180f,0f]}" },
+    { "command": "summon villager 1 -60 4 {Tags:[\"turns\"],NoAI:1b,Silent:1b,Rotation:[180f,0f]}" },
+    { "command": "summon copper_golem 2.4 -60 3.6 {Tags:[\"turns\"],NoAI:1b,Silent:1b,Rotation:[180f,0f]}" },
+    { "command": "summon goat 3.6 -60 5 {Tags:[\"turns\"],NoAI:1b,Silent:1b,Rotation:[180f,0f]}" },
+    { "wait": 2500 },
+    { "shot": "five mobs look at the player" },
+    { "command": "execute as @e[tag=turns] at @s run tp @s ~ ~ ~0.5 90 0" },
+    { "wait": 2500 },
+    { "shot": "they are put half a block back and look to the side" },
+    { "command": "kill @e[type=!player]" }
+  ]
+}
