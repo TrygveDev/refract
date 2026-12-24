@@ -36,9 +36,13 @@ export async function fly (client, yaw, ms, clock = CLOCK, dive = 25, longer = (
   let at = from
   let motion = { x: 0, y: -0.1, z: 0 }
   let waited = 0
-  client.write('entity_action', { entityId: client.selfId(), actionId: 'start_fall_flying', jumpBoost: 0 })
   client.inAir(true)
   try {
+    // Whom a `/tp` has put somewhere stands on the ground for the server until they move, and who stands there can't open an elytra. A player whom
+    // the server doesn't see glide is thrown out once they stay at one height for four seconds.
+    at = { ...from, y: from.y - 0.1 }
+    client.soar({ ...at, yaw, pitch: 35 })
+    client.write('entity_action', { entityId: client.selfId(), actionId: 'start_fall_flying', jumpBoost: 0 })
     const start = clock.now()
     for (let n = 1; (clock.now() - start < ms || longer()) && waited < 40; n++) {
       client.alive()
