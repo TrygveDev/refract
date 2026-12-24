@@ -18,7 +18,7 @@ const all = new Map()
 function told (p) {
   if (!p) return null
   const name = ({ block, ...more }) => ({ ...more, block: { name: block.name } })
-  const { client, chosen: c, coats, list, files, empty, not, ...rest } = p
+  const { client, chosen: c, coats, list, files, empty, not, newest: _, ...rest } = p
   const laid = new Map(coats?.all.map(({ block, some }) => [block, some ? 'some' : 'all']))
   return {
     ...rest,
