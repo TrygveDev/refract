@@ -7,10 +7,11 @@
 module steps
 
 import refract.textures.gathering
-import refract.textures.joined.{Own, whole_of}
+import refract.textures.joined.{Own}
 import refract.textures.joining
+import refract.textures.listing.{whole_of}
 import refract.textures.looking
-import refract.textures.looks.{Looks, Pack, packs}
+import refract.textures.looks.{Pack, packs}
 import refract.textures.making
 import refract.textures.recipe.{Changed, Taken, recipe}
 import refract.textures.sounds.{newer_for}
@@ -146,7 +147,6 @@ fn make(h: mut Making) {
 struct Looking {
     disk: Disk
     theirs: List<u8>
-    blocks: List<String>
     keeps: Map<String, List<u8>> = Map<String, List<u8>>()
     asked: List<(looking.Ask, u32)> = List<(looking.Ask, u32)>()
     kept: usize = 0
@@ -172,14 +172,6 @@ impl looking.Host for Looking {
     fn say(mut self, line: String) { self.log.push(line.copy()) }
     fn warn(mut self, line: String) { panic(line) }
     fn watch(mut self, on: bool) { return }
-    // The server's names aren't known here. Any block of the pack's does.
-    fn names(self, first: i32, count: i32, step: i32) -> List<String> { return [self.blocks[usize.wrap(first) % self.blocks.len()].copy()] }
-    fn bases(self, looks: Looks) -> List<String> {
-        let names = ["diamond_hoe", "diamond_axe", "diamond_pickaxe", "iron_sword", "stone_sword", "bow", "shears", "flint_and_steel"]
-        var out = List<String>()
-        for i in 0usize..looks.worn.len() { out.push(String(names[i % names.len()])) }
-        return out
-    }
     fn join(mut self, url: String, protocol: i32, theirs: Own) { self.joined = some(theirs.copy()) }
 }
 
@@ -194,6 +186,7 @@ fn look(h: mut Looking, protocol: i32) {
         for (what, number) in asked {
             var a = looking.Answer { ok: true }
             match what {
+                Turn => a.data = h.disk.names(String(looking.FOLDER)),
                 Read(path) => a.data = h.disk.files[path].copy(),
                 Write(path, bytes) => h.disk.write(path, bytes.copy()),
                 End(_, len) => {
@@ -240,6 +233,9 @@ impl joining.Host for Joining {
     }
     fn free_turns(mut self) -> usize { return self.disk.turns.free(self.disk.clock()) }
     fn missing(mut self, number: u32) { panic("step {number} was lost") }
+    fn is_piece(self, piece: usize, bytes: List<u8>) ! String {
+        if let err(e) = recipe().is_piece(piece, bytes) { fail e.message() }
+    }
     fn withdraw(mut self, name: String) { panic(name) }
     fn say(mut self, line: String) { self.log.push(line.copy()) }
     fn warn(mut self, line: String) { panic(line) }
@@ -305,14 +301,6 @@ fn owners(files: usize, ours: Zip) -> List<u8> {
     return w.finish()
 }
 
-fn blocks_of(ours: Zip) -> List<String> {
-    let folder = "assets/minecraft/blockstates/"
-    var out = List<String>()
-    for i in 0usize..ours.len() { if ours.name(i).starts_with(folder) { out.push(ours.name(i)[folder.len()..ours.name(i).len() - 5].copy()) } }
-    if out.is_empty() { out.push(String("stone")) }
-    return out
-}
-
 fn main() ! Error {
     let given = args()
     let jar = match read(given[0].copy()) { ok(b) => b, err(e) => fail "{given[0]}: {e}" }
@@ -330,7 +318,7 @@ fn main() ! Error {
         for files in [20usize, 40000] {
             disk.of = "{protocol} with {files}"
             let theirs = owners(files, ours)
-            var l = Looking { disk: disk, theirs: theirs.copy(), blocks: blocks_of(ours) }
+            var l = Looking { disk: disk, theirs: theirs.copy() }
             look(mut l, protocol)
             disk = l.disk
             let looked = disk.ticks

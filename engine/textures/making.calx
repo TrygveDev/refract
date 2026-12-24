@@ -577,7 +577,7 @@ fn packing<H: Host>(h: mut H, now: mut Now, start_at: Spot, answer: Answer) ! Er
             } else if spot.lines {
                 _ = r.lines(spot.pack, spot.batch, Picked {}, r.before(spot.pack, spot.batch).bytes, mut out)
             } else {
-                r.files(spot.pack, spot.batch, Picked {}, answer.data, mut out)
+                _ = r.files(spot.pack, spot.batch, Picked {}, answer.data, mut out)
             }
             spot.batch += 1
             if not spot.lines and spot.batch == r.batches { spot = Spot { lines: true, pack: spot.pack } }

@@ -1,0 +1,273 @@
+/// Finds out what a server's own resource pack hides of Refract's (`textures.theirs`), from the list of its files alone. A pack can be 250 MB, and the
+/// server's owner pays for each byte that is fetched.
+///
+/// A newer item, the model a display draws over a stand-in and a block's states each stand on files of Refract's pack: on that of their
+/// stand-in, on one of their own, and on those these build on. What they are is in the recipe (`textures.recipe`), which tools/textures/stands.js
+/// found out as the packs were made. So no pack is opened here, and none has to be there yet.
+module textures.search
+
+import textures.looks.{place_of}
+import textures.recipe.{Numbers, ON_FILES, ON_NOTHING, ON_THE_SAME, ON_THE_STAND_IN, Picked, Recipe, recipe}
+import textures.theirs.{Hidden, put, take}
+import textures.trims.{ATLAS}
+import textures.zip.{line_at}
+import wire.{Reader, WireError, Writer}
+
+const ASSETS: str = "assets/minecraft/"
+const JSON: str = ".json"
+
+/// The files that Refract's pack `pack` and a server's both have, as far as they say how something looks.
+pub struct Theirs {
+    pack: usize
+    /// By the number of their path in the recipe.
+    paths: Picked = Picked {}
+    /// Whether there are models among them, files of blocks, and the list of the pictures of trims.
+    models: bool = false
+    blocks: bool = false
+    pub trims: bool = false
+    /// What was left of the piece of the list before.
+    rest: List<u8> = List<u8>()
+}
+
+impl Theirs {
+    pub fn is_empty(self) -> bool { return not self.models and not self.blocks and not self.trims and self.paths.bits.is_empty() }
+
+    /// Goes through the next `piece` of the list of the server's files.
+    pub fn go_on(mut self, r: Recipe, piece: List<u8>) ! String {
+        var list = self.rest.copy()
+        list.extend(piece)
+        var at = 0usize
+        while let (name, end, next) = try line_at(list, at) {
+            if let from = concerns(list[name..end]) { self.add(r, list[name + from..end]) }
+            at = next
+        }
+        self.rest = list[at..].copy()
+    }
+
+    /// Whether the list ended with the piece before.
+    pub fn is_whole(self) -> bool { return self.rest.is_empty() }
+
+    fn add(mut self, r: Recipe, name: List<u8>) {
+        let path = r.find(name) else return
+        if r.entry(self.pack, path) == none { return }
+        self.paths.add(path)
+        let kind = String.from_utf8(name[ASSETS.len()..].copy()) ?? String()
+        self.models = self.models or kind.starts_with("models/")
+        self.blocks = self.blocks or kind.starts_with("blockstates/") or kind.starts_with("models/block/")
+        self.trims = self.trims or kind == ATLAS
+    }
+
+    pub fn write(self, w: mut Writer) {
+        w.varint(i32.wrap(self.pack))
+        for on in [self.models, self.blocks, self.trims] { w.bool(on) }
+        for bytes in [self.paths.bits.copy(), self.rest.copy()] { put_bytes(mut w, bytes) }
+    }
+
+    pub fn read(r: mut Reader) -> Theirs ! WireError {
+        var out = Theirs { pack: usize.wrap(try r.varint()), models: try r.bool(), blocks: try r.bool(), trims: try r.bool() }
+        out.paths = Picked { bits: try take_bytes(mut r) }
+        out.rest = try take_bytes(mut r)
+        return out
+    }
+}
+
+// Where in the name of a file `assets/minecraft/` begins, if it is one that says how something looks. A pack
+// may have another set of them in a folder of its own for some versions (`overlays`), which counts as
+// well.
+fn concerns(name: List<u8>) -> usize? {
+    if name.len() < JSON.len() or name[name.len() - JSON.len()..] != JSON.to_bytes()[..] {
+        return none
+    }
+    let text = String.from_utf8(name.copy()) else return none
+    let at = text.find(ASSETS) else return none
+    if at > 0 and not text[..at].ends_with("/") {
+        return none
+    }
+    let path = text[at + ASSETS.len()..]
+    for kind in ["models/", "blockstates/", "items/", ATLAS] {
+        if path.starts_with(kind) {
+            return some(at)
+        }
+    }
+    return none
+}
+
+const MOST: usize = 1048576
+
+fn put_bytes(w: mut Writer, bytes: List<u8>) {
+    w.varint(i32.wrap(bytes.len()))
+    w.raw(bytes)
+}
+
+fn take_bytes(r: mut Reader) -> List<u8> ! WireError {
+    let len = try r.count(MOST)
+    return try r.bytes(len)
+}
+
+/// What it takes to go on to the next thing, and to look at a file, as `textures.recipe` counts it.
+const THING: usize = 60
+const LOOK: usize = 250
+
+/// How far the search has come.
+pub struct Search {
+    pub hidden: Hidden = Hidden {}
+    /// What is known of the files by now: that the server's pack changes one, by itself or one it builds on, and that it was looked at.
+    changed: Picked = Picked {}
+    seen: Picked = Picked {}
+    /// Where in the recipe it goes on, or nothing before the start: with a group of things, one of them, or a run of states.
+    at: Numbers = Numbers {}
+    groups: usize = 0
+    things: usize = 0
+    /// The key of the thing before, and whether the server's pack has the file of the group's stand-in.
+    key: usize = 0
+    lost: bool = false
+    /// The number of the next run and how many there are, once it has come to those, and whether the one before is hidden.
+    run: usize = 0
+    runs: usize? = none
+    same: bool = false
+}
+
+impl Search {
+    /// Goes on for as long as there is `room`, and says whether that was all. Then `hidden` has it.
+    pub fn go_on(mut self, r: Recipe, theirs: Theirs, room: usize) -> bool {
+        var left = room
+        if self.at.at == 0 {
+            // Where the two have no file in common nothing can be hidden.
+            if theirs.is_empty() { return true }
+            self.at = r.stands(theirs.pack)
+            self.groups = self.at.next()
+        }
+        loop {
+            left = left.saturating_sub(THING)
+            if self.things > 0 {
+                self.things -= 1
+                self.key += self.at.next()
+                let on = self.at.next()
+                if self.lost or self.hides(r, theirs, on, theirs.models, mut left) { self.hidden.items.push(i32.wrap(self.key)) }
+            } else if self.groups > 0 {
+                self.groups -= 1
+                let stand_in = self.at.next()
+                self.lost = stand_in != 0 and theirs.paths.has(stand_in - 1)
+                self.things = self.at.next()
+                self.key = 0
+            } else if let runs = self.runs {
+                if self.run == runs { return true }
+                let count = self.at.next()
+                if count > 0 { self.same = false }
+                for _ in 0usize..count {
+                    let on = self.at.next()
+                    self.same = self.same or self.hides(r, theirs, on, theirs.blocks, mut left)
+                }
+                if self.same { self.hidden.runs.push(i32.wrap(self.run)) }
+                self.run += 1
+            } else {
+                self.runs = some(self.at.next())
+            }
+            if left == 0 { return false }
+        }
+    }
+
+    // Whether something of the server's shows for what stands on `on`. An older game can have another name for its file than 26.4: 1.20.2 has
+    // `grass` for `short_grass`. Then nobody knows which it is, and any of that kind can be it: `other`.
+    fn hides(mut self, r: Recipe, theirs: Theirs, on: usize, other: bool, left: mut usize) -> bool {
+        return match on {
+            ON_NOTHING => other,
+            ON_THE_SAME => true,
+            ON_THE_STAND_IN => false,
+            _ => self.touched(r, theirs, on - ON_FILES, mut left),
+        }
+    }
+
+    // Whether the server's pack has the file `path` of Refract's, or another of Refract's that this one builds on.
+    // The game's own models under those don't count: what the server makes of them is meant.
+    fn touched(mut self, r: Recipe, theirs: Theirs, path: usize, left: mut usize) -> bool {
+        if theirs.paths.has(path) or self.changed.has(path) { return true }
+        if self.seen.has(path) { return false }
+        left = left.saturating_sub(LOOK)
+        // Said first, so that a model that leads back to itself ends.
+        self.seen.add(path)
+        let e = r.entry(theirs.pack, path) else return false
+        for other in r.leads(e) {
+            if self.touched(r, theirs, other, mut left) {
+                self.changed.add(path)
+                return true
+            }
+        }
+        return false
+    }
+
+    pub fn write(self, w: mut Writer) {
+        for ids in [self.hidden.items.copy(), self.hidden.runs.copy()] { put(mut w, ids) }
+        for bytes in [self.changed.bits.copy(), self.seen.bits.copy()] { put_bytes(mut w, bytes) }
+        for n in [self.at.at, self.groups, self.things, self.key, self.run, if let runs = self.runs { runs + 1 } else { 0 }] { w.varint(i32.wrap(n)) }
+        for on in [self.lost, self.same] { w.bool(on) }
+    }
+
+    pub fn read(r: mut Reader) -> Search ! WireError {
+        var out = Search { hidden: Hidden { items: try take(mut r), runs: try take(mut r) } }
+        out.changed = Picked { bits: try take_bytes(mut r) }
+        out.seen = Picked { bits: try take_bytes(mut r) }
+        out.at = Numbers { at: usize.wrap(try r.varint()) }
+        out.groups = usize.wrap(try r.varint())
+        out.things = usize.wrap(try r.varint())
+        out.key = usize.wrap(try r.varint())
+        out.run = usize.wrap(try r.varint())
+        let runs = usize.wrap(try r.varint())
+        out.runs = if runs == 0 { none } else { some(runs - 1) }
+        out.lost = try r.bool()
+        out.same = try r.bool()
+        return out
+    }
+}
+
+/// A server's pack that has the files `names`, for the clients of Refract's pack `pack`.
+pub fn given(pack: usize, names: List<String>) -> Theirs {
+    var out = Theirs { pack: pack }
+    for name in names { if let at = concerns(name.to_bytes()) { out.add(recipe(), name.to_bytes()[at..]) } }
+    return out
+}
+
+// What stays hidden beneath a server's pack that has the files `names`, with so much room for each step, and the steps it took. What is known goes
+// through bytes between them, as it does in a plugin.
+fn search(protocol: i32, names: List<String>, room: usize) -> (Hidden, usize) ! WireError {
+    let r = recipe()
+    var theirs = given(place_of(protocol)!, names)
+    var s = Search {}
+    for steps in 1usize..100000 {
+        if s.go_on(r, theirs, room) { return (s.hidden, steps) }
+        var w = Writer.new()
+        s.write(mut w)
+        theirs.write(mut w)
+        var back = Reader.new(w.into_bytes())
+        s = try Search.read(mut back)
+        theirs = try Theirs.read(mut back)
+        assert(back.left() == 0usize)
+    }
+    panic("it never ends")
+}
+
+fn name_of(r: Recipe, path: usize) -> String {
+    return String.from_utf8(r.path(path))!
+}
+
+@test
+fn a_little_at_a_time_it_comes_to_the_same() ! WireError {
+    let r = recipe()
+    for protocol in [47, 340, 404, 754, 764, 767, 768, 773] {
+        let pack = place_of(protocol)!
+        var (hidden, tried) = (0usize, 0usize)
+        for path in 0usize..r.paths() {
+            // Some of the files, each alone in a server's pack.
+            if path % 397 != 5 or r.entry(pack, path) == none { continue }
+            let name = name_of(r, path)
+            if concerns(name.to_bytes()) != some(0usize) { continue }
+            let (whole, once) = try search(protocol, [name.copy()], 1 << 40)
+            let (slowly, steps) = try search(protocol, [name.copy()], 1)
+            assert(once == 1 and steps > 5, "{name}: {once} and {steps} steps")
+            assert(whole.items == slowly.items and whole.runs == slowly.runs, "{protocol}, {name}")
+            tried += 1
+            hidden += whole.items.len() + whole.runs.len()
+        }
+        assert(hidden > 0 or tried < 4, "{protocol}: nothing is hidden by any of {tried} files")
+    }
+}

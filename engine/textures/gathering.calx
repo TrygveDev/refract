@@ -6,11 +6,12 @@
 /// A client up to 1.20.2 holds one pack of a server's, so its pack is Refract's with the textures and the sounds behind it. Later ones get a
 /// pack of their own beside it, which takes no more from that one than the file that says for which game it is. One is made at a time:
 ///
-/// 1. The beginning is written, out of the pack with the textures. If that isn't there yet, as on a server's first start, it is tried again.
+/// 1. The beginning is written, out of the pieces the packs with the textures are made of (`textures.making`). If those aren't there yet, as on a server's
+///    first start, it is tried again.
 /// 2. The recordings are fetched from Mojang, two at a time, each a file of its own there. Each goes behind the ones before as it comes, if it has its
 ///    SHA-1, and what is remembered is where it went.
 /// 3. The file that says which sound plays which of them is written, a piece at a time, and goes behind them.
-/// 4. The list of the zip's files is the last. Then the pack is served.
+/// 4. The list of the zip's files is the last, a part at a time. Then the pack is served.
 ///
 /// A finished pack stays in the folder, and `KNOWN` has its SHA-1, so the next start only has to serve it. Another Refract, with other sounds
 /// or other textures, makes another, and what is left of the old ones is deleted.
@@ -26,9 +27,10 @@ import std.zip.{Writer as Zipping, Zip as Reading}
 import std.zlib.{crc32}
 import textures.joining
 import textures.joining.{Answer, Ask, Host, is_outside}
-import textures.looks.{Pack, pack_for, packs}
+import textures.looks.{Pack, pack_for, packs, place_of}
+import textures.making.{piece_file as ours_file}
+import textures.recipe.{Picked, recipe}
 import textures.sounds.{LIST as SOUNDS_FILE, Recording, count_for, list_for, newer_for, recordings_for, whole_list}
-import textures.theirs.{le, line_at, list_in}
 import textures.turns.{TURNS, Turns, most_in_a_minute}
 import textures.zip.{File, central, end, local}
 import wire.{MAX_STRING, Reader, WireError, Writer}
@@ -41,9 +43,10 @@ pub const FOLDER: str = "textures/sounds"
 pub const KNOWN: str = "textures/sounds/known.txt"
 /// The file of the sounds while it is written.
 const HALFWAY: str = "textures/sounds/list.bin"
-/// The lines of what the pack begins with, for the list at its end. That pack is up to 1.3 MB, and to read it all once more for
-/// these took 5 ms.
-const BEGINNING: str = "textures/sounds/beginning.bin"
+/// How much of the pack with the textures a step takes over, as `textures.recipe` counts it. After a step that was lost it is a quarter of that, and so on.
+const ROOM: usize = 300000
+/// How many recordings a step puts in the list at the end.
+const LINES: usize = 500
 
 /// The first protocol whose client gets the sounds as a pack of their own: 1.20.3.
 const ALONE_FROM: i32 = 765
@@ -55,10 +58,12 @@ pub const STEP: u32 = 0x5B000000
 const FINISHED: u32 = 1
 const NAMES: u32 = 2
 const OLD: u32 = 3
+// For which batch of the recipe's.
 const BASE: u32 = 4
 const FETCHED: u32 = 5
 const LISTED: u32 = 6
 const TEXT: u32 = 7
+// For which batch, or behind `BATCHES` for which of the recordings, `LINES` of them at a time.
 const LAST: u32 = 8
 const DOWN: u32 = 9
 const SERVED: u32 = 10
@@ -66,6 +71,7 @@ const SERVED: u32 = 10
 const WRITTEN: u32 = 11
 const GONE: u32 = 12
 const JOBS: usize = 64
+const BATCHES: usize = 2048
 
 /// How many turns have to be free for a recording to be asked for. So there are two at once at most, and one turn is left for the packs that
 /// players wait for.
@@ -76,7 +82,7 @@ const PATIENCE: u64 = 5
 const PATIENCE_OUTSIDE: u64 = 35
 /// How many answers may be asked for again, or be no use, before a pack is given up.
 const TRIES: u64 = 24
-/// How many looks lie between two tries to read a pack that isn't there yet, and how many of these there are.
+/// How many looks lie between two tries to read a piece that isn't there yet, and how many of these there are.
 const PAUSE: u64 = 5
 const PAUSES: u64 = 60
 /// How many ticks after a failure the next player has it tried again: ten minutes.
@@ -113,8 +119,9 @@ impl Job {
         return name_for(self.protocol)
     }
 
-    fn base(self) -> String {
-        return if let pack = pack_for(self.protocol) { "textures/{pack.sha1}.zip" } else { String() }
+    // Which of the packs with the textures it goes by.
+    fn base(self) -> usize {
+        return place_of(self.protocol) ?? 0
     }
 
     fn alone(self) -> bool {
@@ -145,13 +152,14 @@ struct Now {
     jobs: List<Job> = List<Job>()
     /// The number whose answer comes next, or 0 if recordings are fetched or nothing is under way.
     waits: u32 = 0
-    /// How large the new pack is by now, and how many files it began with.
+    /// How large the new pack is by now, and where its list starts. Then for the lines of what it took over: where the next of those files is.
     size: usize = 0
-    begins: usize = 0
+    list: usize = 0
+    from: usize = 0
     placed: List<Placed> = List<Placed>()
     /// The recordings that were asked for, and at which look. One to ask for again has 0 there.
     flying: List<(usize, u64)> = List<(usize, u64)>()
-    /// The next one to ask for.
+    /// The next one to ask for. Before them, the next batch of the files that are taken over, and behind them, how long the file of the sounds is.
     next: usize = 0
     /// The looks so far, and how many there were as it last moved.
     looks: u64 = 0
@@ -176,7 +184,7 @@ impl Now {
             w.u8(match job.stage { Stage.Waiting => 0, Stage.Finished => 1, Stage.Making => 2, Stage.Served => 3, Stage.Failed => 4 })
             w.i64(job.failed)
         }
-        for n in [u64(self.waits), u64(self.size), u64(self.begins), u64(self.next), self.looks, self.moved, self.tries, self.pauses] { w.u64(n) }
+        for n in [u64(self.waits), u64(self.size), u64(self.list), u64(self.from), u64(self.next), self.looks, self.moved, self.tries, self.pauses] { w.u64(n) }
         w.bool(self.held)
         w.string(self.why, MAX_STRING)
         w.varint(i32.wrap(self.placed.len()))
@@ -203,7 +211,8 @@ impl Now {
         }
         now.waits = u32.wrap(try r.u64())
         now.size = usize.wrap(try r.u64())
-        now.begins = usize.wrap(try r.u64())
+        now.list = usize.wrap(try r.u64())
+        now.from = usize.wrap(try r.u64())
         now.next = usize.wrap(try r.u64())
         now.looks = try r.u64()
         now.moved = try r.u64()
@@ -270,29 +279,32 @@ fn next<H: Host>(h: mut H, now: mut Now) {
         return
     }
     now.jobs[at].stage = Stage.Making
-    now.next = 0
+    now.size = 0
+    now.list = 0
+    now.from = 0
+    now.next = if now.jobs[at].alone() { 0 } else { recipe().next(now.jobs[at].base(), 0) }
     now.moved = now.looks
     now.tries = 0
     now.pauses = 0
     now.why = String()
     h.watch(true)
-    if let err(why) = go(mut h, mut now, if old == none { BASE } else { OLD }, at) { now.why = why }
+    let begun = if old == none { go(mut h, mut now, BASE, at, now.next) } else { go(mut h, mut now, OLD, at) }
+    if let err(why) = begun { now.why = why }
 }
 
 // Asks for what the next step needs.
-fn go<H: Host>(h: mut H, now: mut Now, step: u32, at: usize) ! String {
+fn go<H: Host>(h: mut H, now: mut Now, step: u32, at: usize, which: usize = 0) ! String {
     let job = now.jobs[at].copy()
-    let number = number_of(step, at, 0)
+    let number = number_of(step, at, which)
     now.waits = number
     now.moved = now.looks
     now.held = h.free_turns() == 0
     if now.held { return }
     try h.step(match step {
-        BASE => Ask.Read(job.base()),
+        BASE if not job.alone() and recipe().piece_of(which) < recipe().ours() => Ask.Read(ours_file(recipe().piece_of(which))),
         TEXT => Ask.Read(String(HALFWAY)),
-        LAST => Ask.Read(String(BEGINNING)),
-        // Whatever is asked of the files after the last write: its answer says that all of the pack is on the disk.
-        DOWN => Ask.List(String(FOLDER)),
+        // Nothing is needed but an answer. The one behind the last write says that all of the pack is on the disk.
+        BASE | LAST | DOWN => Ask.List(String(FOLDER)),
         _ => Ask.Serve(job.name(), job.path()),
     }, number)
 }
@@ -361,18 +373,37 @@ fn go_on<H: Host>(h: mut H, now: mut Now, step: u32, at: usize, which: usize, an
             next(mut h, mut now)
         },
         BASE => {
-            if not answer.ok {
-                // It may be made just now. `look` asks again.
-                now.waits = 0
-                now.why = answer.error.copy()
+            let r = recipe()
+            var files = List<u8>()
+            var on = r.batches
+            if job.alone() {
+                let e = try about(job)
+                r.file(e, 0, [], mut files)
+            } else {
+                let piece = r.piece_of(which)
+                if piece < r.ours() {
+                    let there = if answer.ok { h.is_piece(piece, answer.data) } else { err(answer.error.copy()) }
+                    if let err(why) = there {
+                        // They may be fetched just now. `look` asks again.
+                        now.waits = 0
+                        now.why = why
+                        return
+                    }
+                }
+                let last = r.until(job.base(), which, ROOM >> u32.wrap((2 * now.tries).min(16)), false)
+                for n in which..last { _ = r.files(job.base(), n, Picked {}, answer.data, mut files) }
+                on = r.next(job.base(), last)
+            }
+            let first = now.size == 0
+            now.size += files.len()
+            try h.ask(if first { Ask.Write(job.path(), files) } else { Ask.Append(job.path(), files) }, number_of(WRITTEN, at, 0))
+            now.pauses = 0
+            if on < r.batches {
+                now.next = on
+                try go(mut h, mut now, BASE, at, on)
                 return
             }
-            let (files, lines, count) = try base_of(answer.data, job.alone())
-            now.size = files.len()
-            now.begins = count
-            try h.ask(Ask.Write(job.path(), files), number_of(WRITTEN, at, 0))
-            try h.ask(Ask.Write(String(BEGINNING), lines), number_of(WRITTEN, at, 0))
-            now.placed.clear()
+            now.next = 0
             for _ in 0usize..count_for(job.protocol) { now.placed.push(Placed {}) }
             now.waits = 0
             try fetch(mut h, mut now, at)
@@ -411,14 +442,17 @@ fn go_on<H: Host>(h: mut H, now: mut Now, step: u32, at: usize, which: usize, an
             now.size += bytes.len()
             // How long it is, for its line in the list.
             now.next = answer.data.len()
-            try go(mut h, mut now, LAST, at)
+            now.list = now.size
+            try go(mut h, mut now, LAST, at, if job.alone() { BATCHES } else { recipe().next(job.base(), 0) })
         },
         LAST => {
-            if not answer.ok { fail answer.error.copy() }
-            let ends = list_of(job, now, answer.data)
-            now.size += ends.len()
-            try h.ask(Ask.Append(job.path(), ends), number_of(WRITTEN, at, 0))
-            for file in [HALFWAY, BEGINNING] { try h.ask(Ask.Delete(String(file)), number_of(GONE, 0, 0)) }
+            let (lines, on) = try list_from(job, mut now, which)
+            try h.ask(Ask.Append(job.path(), lines), number_of(WRITTEN, at, 0))
+            if let next = on {
+                try go(mut h, mut now, LAST, at, next)
+                return
+            }
+            try h.ask(Ask.Delete(String(HALFWAY)), number_of(GONE, 0, 0))
             try go(mut h, mut now, DOWN, at)
         },
         DOWN => try go(mut h, mut now, SERVED, at),
@@ -494,50 +528,49 @@ fn write_list<H: Host>(h: mut H, now: mut Now, at: usize, piece: usize) ! String
     try h.step(if piece == 0 { Ask.Write(String(HALFWAY), text.to_bytes()) } else { Ask.Append(String(HALFWAY), text.to_bytes()) }, now.waits)
 }
 
-// What a new pack takes over from the one with the textures: its files, their lines in the list, and how many they are.
-fn base_of(zip: own List<u8>, alone: bool) -> (List<u8>, List<u8>, usize) ! String {
-    let place = try list_in(zip)
-    if place.count == 0 or place.back > zip.len() { fail String("Refract's own pack can't be read") }
-    let list = zip[place.start..place.start + place.len].copy()
-    if not alone {
-        var files = zip
-        files.truncate(place.start)
-        return (files, list, place.count)
-    }
-    var at = 0usize
-    while let (name, ends, after) = try line_at(list, at) {
-        if list[name..ends] == ABOUT.to_bytes() {
-            let (method, crc) = (le(list, at + 10, 2), le(list, at + 16, 4))
-            let (packed, size, from) = (le(list, at + 20, 4), le(list, at + 24, 4), le(list, at + 42, 4))
-            let data = from + 30 + le(zip, from + 26, 2) + le(zip, from + 28, 2)
-            let about = File { path: String(ABOUT), method: u8.wrap(method), packed: u32.wrap(packed), size: u32.wrap(size), crc: u32.wrap(crc) }
-            var files = local(about)
-            files.extend(zip[data..data + packed])
-            return (files, central(about, 0), 1usize)
-        }
-        at = after
-    }
+// The file that says for which game a pack is, in the recipe of the one with the textures. The recipe has it itself.
+fn about(job: Job) -> usize ! String {
+    let r = recipe()
+    let e = if let path = r.find(ABOUT.to_bytes()) { r.entry(job.base(), path) } else { none }
+    if let found = e { if r.is_ours(found) { return found } }
     fail "Refract's own pack has no {ABOUT}"
 }
 
-// The list of all files, and the end of the zip.
-fn list_of(job: Job, now: Now, beginning: List<u8>) -> List<u8> {
-    var out = beginning.copy()
-    let all = recordings_for(job.protocol)
-    for (i, one) in all.enumerate() { out.extend(central(file_of(one, now.placed[i].crc), usize(now.placed[i].at))) }
-    let last = now.placed[all.len()]
-    let len = u32.wrap(now.next)
+// A part of the list of all files, and from where to go on. Behind the last comes the end of the zip.
+fn list_from(job: Job, now: mut Now, which: usize) -> (List<u8>, usize?) ! String {
+    let r = recipe()
+    var out = List<u8>()
+    if which < BATCHES {
+        let last = r.until(job.base(), which, ROOM >> u32.wrap((2 * now.tries).min(16)), true)
+        for n in which..last { now.from = r.lines(job.base(), n, Picked {}, now.from, mut out) }
+        now.size += out.len()
+        let on = r.next(job.base(), last)
+        return (out, some(if on < r.batches { on } else { BATCHES }))
+    }
+    let first = (which - BATCHES) * LINES
+    let recordings = now.placed.len() - 1
+    if job.alone() and first == 0 { _ = r.line(try about(job), 0, mut out) }
+    for (i, one) in recordings_for(job.protocol, from: first, most: LINES).enumerate() {
+        let placed = now.placed[first + i]
+        out.extend(central(file_of(one, placed.crc), usize(placed.at)))
+    }
+    if first + LINES < recordings {
+        now.size += out.len()
+        return (out, some(which + 1))
+    }
+    let (last, len) = (now.placed[recordings], u32.wrap(now.next))
     out.extend(central(File { path: String(SOUNDS_FILE), method: 0, packed: len, size: len, crc: last.crc }, usize(last.at)))
-    let last_of_all = end(now.begins + all.len() + 1, now.size, out.len())
-    out.extend(last_of_all)
-    return out
+    let begins = if job.alone() { 1usize } else { r.files_in(job.base()) }
+    out.extend(end(begins + recordings + 1, now.list, now.size + out.len() - now.list))
+    now.size += out.len()
+    return (out, none)
 }
 
 fn failed<H: Host>(h: mut H, now: mut Now, at: usize, why: String, tick: i64) {
     now.jobs[at].stage = Stage.Failed
     now.jobs[at].failed = tick
     h.warn("Players on {games(now.jobs[at].protocol)} hear the closest old sounds for newer ones: {why}. It is tried again for one who joins in ten minutes or later")
-    for file in [now.jobs[at].path(), String(HALFWAY), String(BEGINNING)] {
+    for file in [now.jobs[at].path(), String(HALFWAY)] {
         if let err(_) = h.ask(Ask.Delete(file.copy()), number_of(GONE, 0, 0)) { break }
     }
     next(mut h, mut now)
@@ -558,11 +591,11 @@ pub fn look<H: Host>(h: mut H, tick: i64) {
 fn again<H: Host>(h: mut H, now: mut Now, at: usize) ! String {
     let step = (now.waits >> 20) & 0xF
     if now.waits == 0 and now.placed.is_empty() {
-        // The pack with the textures isn't there yet.
+        // What the packs with the textures are made of isn't there yet.
         if now.looks - now.moved < PAUSE { return }
         now.pauses += 1
-        if now.pauses > PAUSES { fail "the pack with the newer textures isn't there: {now.why}" }
-        try go(mut h, mut now, BASE, at)
+        if now.pauses > PAUSES { fail "what the newer textures are made of isn't there: {now.why}" }
+        try go(mut h, mut now, BASE, at, now.next)
         return
     }
     if now.waits != 0 {
@@ -578,7 +611,7 @@ fn again<H: Host>(h: mut H, now: mut Now, at: usize) ! String {
             let piece = if now.held { usize(now.waits & 0x3FFF) } else { 0 }
             try write_list(mut h, mut now, at, piece)
         } else {
-            try go(mut h, mut now, step, at)
+            try go(mut h, mut now, step, at, usize(now.waits & 0x3FFF))
         }
         return
     }
@@ -652,6 +685,9 @@ impl Host for Pretend {
     }
     fn free_turns(mut self) -> usize { return self.turns.free(self.clock) }
     fn missing(mut self, number: u32) { self.turns.lost(number, self.clock) }
+    fn is_piece(self, piece: usize, bytes: List<u8>) ! String {
+        if bytes.len() != recipe().pieces[piece].len or bytes[0] != u8.wrap(piece) { fail String("it isn't what it was") }
+    }
     fn withdraw(mut self, name: String) { _ = self.serves.remove(name) }
     fn say(mut self, line: String) { self.log.push(line.copy()) }
     fn warn(mut self, line: String) { self.log.push("warning: {line}") }
@@ -770,11 +806,20 @@ impl Pretend {
         let path = self.serves.find(name_for(first)) else return false
         let zip = Reading.open(self.files[path].copy())!
         let recordings = recordings_for(protocol)
-        assert(zip.len() == recordings.len() + 1 + (if first < ALONE_FROM { 2usize } else { 1 }), "{protocol}: {zip.len()} files")
+        let r = recipe()
+        let begins = if first < ALONE_FROM { r.files_in(place_of(first)!) } else { 1 }
+        assert(zip.len() == recordings.len() + 1 + begins, "{protocol}: {zip.len()} files")
         for one in recordings { assert(zip.read_named(one.path)! == said(one.sha1, one.size), one.path) }
         assert(String.from_utf8(zip.read_named(String(SOUNDS_FILE))!)! == whole_list(protocol))
-        assert(String.from_utf8(zip.read_named(String(ABOUT))!)! == "about {first}")
-        if first < ALONE_FROM { assert(zip.read_named(String("assets/refract/ours.json"))!.len() == 4usize) }
+        assert(String.from_utf8(zip.read_named(String(ABOUT))!)!.contains("pack_format"))
+        if first < ALONE_FROM {
+            // It begins with all of the pack with the textures.
+            var source = List<u8>()
+            for i in 0usize..r.ours() { source.extend(self.files[ours_file(i)]) }
+            let ours = r.whole(place_of(first)!, source)
+            let len = r.before(place_of(first)!, r.batches).bytes
+            assert(self.files[path][..len] == ours[..len] and zip.name(begins - 1) == Reading.open(ours)!.name(begins - 1))
+        }
         return true
     }
 }
@@ -787,13 +832,13 @@ fn said(sum: String, size: usize) -> List<u8> {
     return out
 }
 
+// What Refract's packs are made of isn't here. It is something else of the same length.
 fn pretend() -> Pretend {
     var out = Pretend {}
-    for pack in packs() {
-        var w = Zipping.new()
-        w.add(String("assets/refract/ours.json"), "ours".to_bytes(), level: 0)
-        w.add(String(ABOUT), "about {pack.protocols[0]}".to_bytes(), level: 6)
-        out.files.insert("textures/{pack.sha1}.zip", w.finish())
+    for (i, p) in recipe().pieces.enumerate() {
+        var bytes = List<u8>()
+        bytes.resize(p.len, u8.wrap(i))
+        out.files.insert(ours_file(i), bytes)
     }
     return out
 }
@@ -810,7 +855,7 @@ fn a_pack_is_made_when_a_player_comes_and_kept() {
     assert(h.has(775) and h.has(776) and h.serves.len() == 2usize and h.log.len() == 2usize and not h.looks, "{h.log}")
     let fetches = h.fetches
     assert(fetches == recordings_for(775).len() + recordings_for(776).len() and h.busiest == TURNS + 1 - FREE)
-    for file in [HALFWAY, BEGINNING] { assert(not h.files.contains(String(file)), "{file}") }
+    assert(not h.files.contains(String(HALFWAY)))
     // The next start only serves it, and one of another Refract goes.
     h.kept = []
     h.serves = Map<String, String>()
@@ -883,7 +928,7 @@ fn two_jobs_that_lose_steps_share_one_count_and_both_finish() {
         var h = pretend()
         joined.slow = slow
         h.slow = slow
-        joined.comes(340, 10000000)
+        joined.comes(764, 10000000)
         h.turns = joined.turns.copy()
         h.comes(777)
         for tick in 0usize..40000 {
@@ -898,7 +943,7 @@ fn two_jobs_that_lose_steps_share_one_count_and_both_finish() {
         lost.sort()
         assert(not joined.lost.is_empty() and not h.lost.is_empty(), "{slow}: {joined.lost} and {h.lost}")
         assert(most_in_a_minute(lost) == TURNS, "{slow}: {joined.lost} and {h.lost}")
-        assert(joined.has(340) and h.has(777) and h.clock > slow.1, "{slow}: {h.log}")
+        assert(joined.has(764) and h.has(777) and h.clock > slow.1, "{slow}: {h.log}")
     }
 }
 
@@ -934,12 +979,12 @@ fn mojang_is_asked_again_for_a_while_and_later_once_more() {
 @test
 fn a_pack_waits_for_the_textures() {
     var h = pretend()
-    let ours = pack_for(777)!
-    let base = "textures/{ours.sha1}.zip"
-    let zip = h.files.remove(base)!
-    h.comes(777)
+    let r = recipe()
+    let base = ours_file(r.piece_of(r.next(place_of(764)!, 0)))
+    let piece = h.files.remove(base)!
+    h.comes(764)
     for second in 0usize..30 {
-        if second == 20 { h.files.insert(base.copy(), zip.copy()) }
+        if second == 20 { h.files.insert(base.copy(), piece.copy()) }
         h.clock += 1000
         look(mut h, 0)
         h.done()
@@ -953,12 +998,12 @@ fn a_pack_waits_for_the_textures() {
         }
     }
     h.runs()
-    assert(h.has(777) and h.log.len() == 1usize, "{h.log}")
+    assert(h.has(764) and h.log.len() == 1usize, "{h.log}")
     // And not for ever.
     _ = h.files.remove(base)
     h.kept = []
     h.serves = Map<String, String>()
-    h.comes(777)
+    h.comes(764)
     h.runs()
     assert(h.serves.is_empty() and h.log.len() == 2usize and h.log[1].contains("isn't there"), "{h.log}")
 }

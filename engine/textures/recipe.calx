@@ -55,9 +55,8 @@ import std.zip.{Zip as Reading}
 import std.zlib.{crc32}
 import textures.cutout.{Cloth, cut_out}
 import textures.picture.{tinted}
-import textures.theirs.{list_in, short}
 import textures.turned.{turn_models}
-import textures.zip.{end, unpack}
+import textures.zip.{end, list_in, short, unpack}
 import wire.{MAX_STRING, Reader}
 
 /// A stretch of the jar to fetch.
@@ -141,6 +140,16 @@ impl Picked {
     pub fn add(mut self, entry: usize) {
         while entry / 8 >= self.bits.len() { self.bits.push(0) }
         self.bits[entry / 8] |= u8.wrap(1u32 << u32.wrap(entry % 8))
+    }
+
+    pub fn remove(mut self, entry: usize) {
+        if self.has(entry) { self.bits[entry / 8] ^= u8.wrap(1u32 << u32.wrap(entry % 8)) }
+    }
+
+    pub fn count(self) -> usize {
+        var out = 0usize
+        for i in 0usize..self.bits.len() * 8 { if self.has(i) { out += 1 } }
+        return out
     }
 }
 
@@ -394,6 +403,21 @@ impl Recipe {
         return Before { files: long(row), bytes: long(row + 4), lines: long(row + 8) }
     }
 
+    /// The first batch from `n` on that pack `at` has files of.
+    pub fn next(self, at: usize, n: usize) -> usize {
+        var out = n
+        while out < self.batches and self.before(at, out).files == self.before(at, out + 1).files { out += 1 }
+        return out
+    }
+
+    /// Which batch a step ends before that begins with batch `first` of pack `at` and has so much `room`: for `lines`, or for files, which are all of one
+    /// piece then. It gets at least past the first.
+    pub fn until(self, at: usize, first: usize, room: usize, lines: bool) -> usize {
+        var n = first + 1
+        while n < self.batches and (lines or self.piece_of(n) == self.piece_of(first)) and self.before(at, first).work(self.before(at, n + 1), lines) <= room { n += 1 }
+        return n
+    }
+
     /// How many files pack `at` has.
     pub fn files_in(self, at: usize) -> usize {
         return self.before(at, self.batches).files
@@ -418,42 +442,56 @@ impl Recipe {
     }
 
     /// Puts the files behind `out` that pack `at` has of batch `n`, without those in `without`. `source` is the piece of the source that the batch is in.
-    pub fn files(self, at: usize, n: usize, without: Picked, source: List<u8>, out: mut List<u8>) {
+    /// Gives how many they are.
+    pub fn files(self, at: usize, n: usize, without: Picked, source: List<u8>, out: mut List<u8>) -> usize {
         let piece = self.piece_of(n)
-        let ours = piece == self.ours()
         var before = 0usize
-        if not ours { for p in self.pieces[..piece] { before += p.len } }
-        for e in self.entries_of(at, n, without) {
-            let row = self.starts[ENTRIES] + e * ENTRY
-            if RECIPE[row] & 0xFE == 0 { out.extend(LOCAL_STORED[..]) } else { out.extend(LOCAL_PACKED[..]) }
-            out.extend(RECIPE[row + 16..row + 32])
-            let (name, ends) = self.path_at(row)
-            out.extend(RECIPE[name..ends])
-            let (where, packed) = (long(row + 4), short_le(row + 20) | short_le(row + 22) << 16)
-            if ours {
-                let start = self.starts[OWN] + where
-                out.extend(RECIPE[start..start + packed])
-            } else {
-                out.extend(source[where - before..where - before + packed])
-            }
+        if piece < self.ours() { for p in self.pieces[..piece] { before += p.len } }
+        let these = self.entries_of(at, n, without)
+        for e in these { self.file(e, before, source, mut out) }
+        return these.len()
+    }
+
+    /// Puts entry `e` behind `out` as a zip has a file. `source` is the piece it is in and has `before` bytes of the source before it, if it isn't one the
+    /// recipe has itself.
+    pub fn file(self, e: usize, before: usize, source: List<u8>, out: mut List<u8>) {
+        let row = self.starts[ENTRIES] + e * ENTRY
+        if RECIPE[row] & 0xFE == 0 { out.extend(LOCAL_STORED[..]) } else { out.extend(LOCAL_PACKED[..]) }
+        out.extend(RECIPE[row + 16..row + 32])
+        let (name, ends) = self.path_at(row)
+        out.extend(RECIPE[name..ends])
+        let (where, packed) = (long(row + 4), short_le(row + 20) | short_le(row + 22) << 16)
+        if self.is_ours(e) {
+            let start = self.starts[OWN] + where
+            out.extend(RECIPE[start..start + packed])
+        } else {
+            out.extend(source[where - before..where - before + packed])
         }
+    }
+
+    /// Whether the recipe has the bytes of entry `e` itself.
+    pub fn is_ours(self, e: usize) -> bool {
+        return RECIPE[self.starts[ENTRIES] + e * ENTRY] & 1 == 1
     }
 
     /// Puts the lines behind `out` that the list at the end of pack `at` has for the files `files` gives. The first of those is at `from` in the
     /// zip. Gives where the one after the last is.
     pub fn lines(self, at: usize, n: usize, without: Picked, from: usize, out: mut List<u8>) -> usize {
         var offset = from
-        for e in self.entries_of(at, n, without) {
-            let row = self.starts[ENTRIES] + e * ENTRY
-            if RECIPE[row] & 0xFE == 0 { out.extend(LINE_STORED[..]) } else { out.extend(LINE_PACKED[..]) }
-            out.extend(RECIPE[row + 16..row + 32])
-            out.extend(NOTHING[..])
-            for i in 0usize..4 { out.push(u8.wrap(offset >> (8 * i))) }
-            let (name, ends) = self.path_at(row)
-            out.extend(RECIPE[name..ends])
-            offset += 30 + (ends - name) + (short_le(row + 20) | short_le(row + 22) << 16)
-        }
+        for e in self.entries_of(at, n, without) { offset = self.line(e, offset, mut out) }
         return offset
+    }
+
+    /// The same for entry `e` alone.
+    pub fn line(self, e: usize, from: usize, out: mut List<u8>) -> usize {
+        let row = self.starts[ENTRIES] + e * ENTRY
+        if RECIPE[row] & 0xFE == 0 { out.extend(LINE_STORED[..]) } else { out.extend(LINE_PACKED[..]) }
+        out.extend(RECIPE[row + 16..row + 32])
+        out.extend(NOTHING[..])
+        for i in 0usize..4 { out.push(u8.wrap(from >> (8 * i))) }
+        let (name, ends) = self.path_at(row)
+        out.extend(RECIPE[name..ends])
+        return from + 30 + (ends - name) + (short_le(row + 20) | short_le(row + 22) << 16)
     }
 
     // From where to where the path is of the entry whose row is at `row`.
@@ -466,6 +504,12 @@ impl Recipe {
         let start = self.starts[PATHS] + 4
         let text = start + long(start - 4) * 8 + long(start + path * 8) + 2
         return (text, text + (usize(RECIPE[text - 2]) << 8 | usize(RECIPE[text - 1])))
+    }
+
+    /// What path `path` is.
+    pub fn path(self, path: usize) -> List<u8> {
+        let (from, to) = self.text_at(path)
+        return RECIPE[from..to]
     }
 
     /// How many paths there are.
@@ -530,7 +574,7 @@ impl Recipe {
             from += piece.len()
             let (first, last) = self.batches_of(i)
             for n in first..last {
-                self.files(at, n, Picked {}, piece, mut out)
+                _ = self.files(at, n, Picked {}, piece, mut out)
                 offset = self.lines(at, n, Picked {}, offset, mut lines)
             }
         }
@@ -723,7 +767,7 @@ fn files_that_a_pack_goes_without_are_left_out_of_both() {
     for n in first..last {
         for (i, e) in r.entries_of(at, n, Picked {}).enumerate() { if i % 3 != 0 { without.add(e) } else { count += 1 } }
         let offset = files.len()
-        r.files(at, n, without, [], mut files)
+        _ = r.files(at, n, without, [], mut files)
         assert(r.lines(at, n, without, offset, mut lines) == files.len())
     }
     let bytes = files.len()

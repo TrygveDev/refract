@@ -70,11 +70,12 @@ export function nameBefore (block) {
 
 /**
  * What the items and the coats of a pack stand on, in groups: { on: the path of the stand-in whose file goes with all of them, or null, things: [[key, what]] },
- * where `what` is a path, or NOWHERE, ALWAYS (it shows as its stand-in in any case) or BEFORE (it stands on the stand-in alone). `has` says whether the pack
+ * where `what` is a path, or NOWHERE (the pack has no such file), ALWAYS (it shows as its stand-in in any case) or BEFORE (it stands on the stand-in alone). `has` says whether the pack
  * has a path, and `json` gives a file of it. `names` has the items that `items/` is asked for by their name.
  */
 export function itemsOn ({ protocols, items: list, bases = [], coats }, { has, json, paths }, names) {
   const by = how(protocols[0])
+  const there = path => has(path) ? path : NOWHERE
   if (by === 3) {
     return bases.map(({ id, uses }) => {
       const base = [...items.values()][id].name
@@ -83,7 +84,8 @@ export function itemsOn ({ protocols, items: list, bases = [], coats }, { has, j
       const n = (coats?.items ?? []).indexOf(id)
       const looks = list.filter(i => i.as === base).map(i => [i.id, i.look])
       for (const [, , model, item] of coats?.blocks ?? []) if (item === n) looks.push([COAT_NUMBERS - NUMBERS + n * MOST_USES + 1 + model, 1 + model])
-      return { on: has(on) ? on : null, things: looks.map(([key, look]) => [key, shownAt(lines, look / uses) ?? ALWAYS]) }
+      const shown = path => !path || path === on ? ALWAYS : there(path)
+      return { on: has(on) ? on : null, things: looks.map(([key, look]) => [key, shown(shownAt(lines, look / uses))]) }
     })
   }
   if (by !== 1) {
@@ -91,7 +93,7 @@ export function itemsOn ({ protocols, items: list, bases = [], coats }, { has, j
     return [{ on: null, things: list.map(({ id, name }) => [id, [`items/${names.has(id) ? name : ''}.json`, `models/item/${names.has(id) ? name : ''}.json`].map(f => ASSETS + f).find(has) ?? NOWHERE]) }]
   }
   // A number that leads back to its stand-in is an item that looks like it, or the number after its last, which can be an item with another stand-in.
-  const found = paths.filter(p => p.startsWith(`${ASSETS}models/item/`)).map(on => ({ on, things: numbers(json(on)).map(([n, path]) => [n - NUMBERS, path === on ? BEFORE : path]) }))
+  const found = paths.filter(p => p.startsWith(`${ASSETS}models/item/`)).map(on => ({ on, things: numbers(json(on)).map(([n, path]) => [n - NUMBERS, path === on ? BEFORE : there(path)]) }))
   const elsewhere = new Set(found.flatMap(g => g.things).filter(([, what]) => what !== BEFORE).map(([key]) => key))
   return found.map(({ on, things }) => ({ on, things: things.filter(([key, what]) => what !== BEFORE || !elsewhere.has(key)) }))
 }
