@@ -62,6 +62,7 @@
   {"up_to": "1.8.9", "what": "with the pack, who wears one of 100 older blocks on the head sees a flat picture beside themselves from outside", "how": "measured"},
   {"up_to": "1.8.9", "what": "there is no off hand and no attack cooldown to see", "how": "its own game", "readme": true},
   {"up_to": "1.8.9", "what": "the player's own netherite armor looks like diamond armor", "how": "measured"},
+  {"up_to": "1.8.9", "what": "a fish is the picture of its item, which swims without wriggling and is as bright at night as by day", "how": "measured"},
   {"up_to": "1.8.9", "what": "powder snow can be stood on", "how": "measured", "while": "closed powder_snow"},
   {"up_to": "1.8.9", "what": "a mount shows one rider, and elytra can't be steered", "how": "its own game", "readme": true}
 ]
