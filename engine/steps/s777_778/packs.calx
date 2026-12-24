@@ -59,12 +59,13 @@
 module steps.s777_778.packs
 
 import hold.{ANSWER_TICKS, HOLD_TICKS}
-import likeness.{sheets_message}
+import likeness.{LENT, sheets_message}
 import nbt.tag.{Form, write}
 import state.{State}
 import std.nbt.{Tag}
 import step.{Ctx, Handler, MEMORY}
 import steps.s777_778.coats
+import steps.s777_778.laid.{DISPLAYS}
 import steps.s777_778.invite
 import steps.s777_778.looks.{ItemLooks, Other, Phase}
 import steps.s777_778.store.{Store}
@@ -612,6 +613,8 @@ impl Handler<Store> for Told {
         } else if channel == SHEETS {
             let sheets = ctx.r.rest()
             ctx.sheets(sheets)
+        } else if channel == LENT {
+            ctx.store.coats.lend(usize.wrap(try ctx.r.varint()))
         } else if channel == WAKE {
             // It has done what it is for.
         } else {
@@ -750,13 +753,15 @@ fn wear(ctx: mut Ctx<Store>) {
     }
     let looks = hidden.from(looks_for(ctx.words.client))
     ctx.store.look.hidden = hidden
-    let ghosts = ctx.words.client >= coats.GHOSTS or ctx.store.look.hidden.stands
     ctx.store.look.dress(mut ctx.store.down.maps.ids.maps.value.states, looks.states)
     ctx.store.look.turns = looks.turns
+    let ghosts = coats.ghosts(ctx)
     ctx.store.coats.dress(looks.coats, looks.how, usize.wrap(ctx.number("newer_textures_displays")), ghosts)
     ctx.store.down.looks = some(ItemLooks.of(looks))
     ctx.store.up.looks = some(ItemLooks.of(looks))
-    let most = usize.wrap(ctx.number("newer_mobs"))
+    // Half as many mobs as with displays: a game draws an armor stand more slowly, and blocks have what is left of theirs (`Laid.lend`).
+    let most = usize.wrap(if ctx.words.client < DISPLAYS { (ctx.number("newer_mobs") + 1) / 2 } else { ctx.number("newer_mobs") })
     ctx.likenesses(looks.mobs, looks.how, most)
     if most > 0 and not looks.mobs.is_empty() { ctx.ask_sheets() }
+    coats.haunt(mut ctx)
 }

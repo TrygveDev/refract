@@ -264,6 +264,75 @@ fn all_come_anew_when_the_client_has_its_world_elsewhere() {
 }
 
 @test
+fn without_the_pack_each_mob_is_its_stand_in_again() {
+    for client in [340, 754, 765, 769] {
+        var c = joined(client, 8usize)
+        var came = 0usize
+        for i in 0..2 {
+            _ = c.spawns(GOLEM + i, f64(i))
+            came += count(c.is_told(GOLEM + i, 1, "", 0), "spawn_entity")
+        }
+        _ = c.waits(4)
+        c.m.wear([], How.Swap, 0usize)
+        let all = c.waits(1)
+        assert(all.filter(|p| p.0 == "entity_destroy").all(|p| 2 * numbers(p.1).len() == came) and count(all, "entity_destroy") == 2 and count(all, "spawn_entity") == 0, "{client}")
+        assert(flags_of(all[all.len() - 1].1) == 1, "{client}")
+        assert(c.waits(20).is_empty(), "{client}")
+    }
+}
+
+@test
+fn a_spectator_who_sees_armor_stands_has_the_stand_ins() {
+    var c = joined(757, 8usize)
+    _ = c.spawns(GOLEM, 0.0)
+    _ = c.is_told(GOLEM, 0, "", 0)
+    _ = c.waits(4)
+    c.m.haunt(true)
+    let gone = c.waits(1)
+    assert(count(gone, "entity_destroy") > 0 and count(gone, "spawn_entity") == 0 and count(c.waits(20), "spawn_entity") == 0)
+    c.m.haunt(false)
+    assert(count(c.waits(1), "spawn_entity") == 3)
+}
+
+@test
+fn blocks_hear_how_many_stands_mobs_have() {
+    var c = joined(340, 8usize)
+    var heard: List<usize> = []
+    for i in 0..6 {
+        _ = c.spawns(GOLEM + i, f64(i))
+        _ = c.is_told(GOLEM + i, 0, "", 0)
+        if let n = c.l.told_stands(mut c.m) { heard.push(n) }
+    }
+    // Three each.
+    assert(heard == [16, 32], "{heard}")
+    c.m.wear([], How.Swap, 0usize)
+    _ = c.waits(1)
+    assert(c.l.told_stands(mut c.m) == some(0) and c.l.told_stands(mut c.m) == none)
+    var other = joined(765, 8usize)
+    _ = other.spawns(GOLEM, 0.0)
+    _ = other.is_told(GOLEM, 0, "", 0)
+    assert(other.l.told_stands(mut other.m) == none)
+}
+
+@test
+fn one_that_is_shown_stays_so_until_another_is_nearer_by_some_blocks() {
+    var c = joined(754, 1usize)
+    for (i, x) in [20.0f64, -21.0].enumerate() {
+        _ = c.spawns(GOLEM + i32.wrap(i), x)
+        _ = c.is_told(GOLEM + i32.wrap(i), 0, "", 0)
+    }
+    c.looks_from(0.0)
+    _ = c.waits(20)
+    // A step to and fro makes now the one the nearer, now the other.
+    for x in [-1.0f64, 0.5, -1.2, 0.0] {
+        c.looks_from(x)
+        assert(count(c.waits(20), "spawn_entity") == 0, "{x}")
+    }
+    c.looks_from(-5.0)
+    assert(count(c.waits(20), "spawn_entity") == 3)
+}
+
+@test
 fn the_nearest_are_shown_and_the_others_have_their_stand_ins() {
     var c = joined(768, 2usize)
     for (i, x) in [20.0f64, 10.0, 30.0].enumerate() {

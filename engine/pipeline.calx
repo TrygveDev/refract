@@ -77,7 +77,7 @@ import refused.{Clicked, Refusals, refusals}
 import hold.{ANSWER_TICKS, Held, Kept}
 import kept_packs.{ANSWER, OFFERS, PackPackets, Packs, pack_packets}
 import later.{FORGET, Late, Later, WORK}
-import likeness.{Likeness, Likenesses, clicked, likenesses}
+import likeness.{Likeness, Likenesses, clicked, likenesses, stands_message}
 import mob_clicks.{FOLLOWED, Hands, MobClicks, mob_clicks}
 import mappings.mobs.{MOBS}
 import moods.{Moods, moods}
@@ -2351,6 +2351,12 @@ impl Translator {
         let l = routes.value.likenesses else return
         let packets = l.beat(mut self.likeness, self.digger.now)
         self.send_drawn(packets, mut out)
+        if let n = l.told_stands(mut self.likeness) {
+            let entry = self.entry(Bound.Clientbound)
+            let id = id_of(self.routes.value, entry, table_index(State.Play, Bound.Clientbound), "custom_payload")
+            self.hops_left = MAX_HOPS
+            self.deliver(entry, Bound.Clientbound, id, stands_message(n), 0, mut out)
+        }
         self.wakes(l, mut out)
     }
 
@@ -3021,6 +3027,7 @@ impl Translator {
                 Effect.AskSheets => out.sheets = true,
                 // The host's own word, so it can always be read.
                 Effect.Sheets(sheets) => if let err(_) = self.likeness.hear(sheets.copy()) { self.likeness.clear() },
+                Effect.Haunts(on) => self.likeness.haunt(on),
                 Effect.Resend => {
                     // What is kept back is translated as it is let go.
                     let kept = if let h = self.held { not h.is_open() } else { false }
