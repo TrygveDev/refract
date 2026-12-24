@@ -5,13 +5,13 @@
 module steps.s769_770.registries
 
 import mappings.lookup.{IdMap}
-import nbt.tag.{Form, read, write}
+import nbt.tag.{Form, read, skip, skip_without, write}
 import std.nbt.{Tag}
 import step.{Ctx, Handler}
-import types.text.{down}
+import types.text.{copy_down, down}
 import steps.s769_770.store.{Store, vanilla_sections, variant_map}
 import types.tags.{pass_tags}
-import wire.{MAX_STRING, Writer}
+import wire.{MAX_STRING, Reader, Writer}
 import words.component.{Words}
 
 const MAX_LIST: usize = 1048576
@@ -83,22 +83,17 @@ impl Handler<Store> for RegistryData {
         for _ in 0usize..n {
             let name = try ctx.r.string(MAX_STRING)
             let has = try ctx.r.present()
-            var data: Tag? = none
-            if has {
-                data = try read(mut ctx.r, Form.Nameless)
-            }
             if patterns {
                 templates.push(template(name.copy()))
             }
             names.push(name.copy())
             if dropped {
+                if has { try skip(mut ctx.r, Form.Nameless) }
                 continue
             }
             body.string(name.copy(), MAX_STRING)
             body.present(has)
-            if has {
-                write(mut body, Form.Nameless, old_entry(registry, name, data, mut ctx.words))
-            }
+            if has { try copy_entry(registry, name, mut ctx.r, mut body, mut ctx.words) }
         }
         if patterns {
             ctx.store.down.ids.maps.value.trim_templates = some(IdMap.of(templates, 1385usize))
@@ -140,6 +135,21 @@ fn dimensions(ctx: mut Ctx<Store>) ! Error {
     }
     ctx.store.dimensions = counts
 }
+
+// Copies an entry in its 1.21.4 form. Only a few are taken apart for that: a data pack can bring hundreds of biomes.
+fn copy_entry(registry: String, name: String, r: mut Reader, w: mut Writer, words: mut Words) ! Error {
+    let start = r.mark()
+    let same = if registry == "minecraft:worldgen/biome" { try skip_without(mut r, Form.Nameless, ["dry_foliage_color"]) } else { not REFORMED.contains(registry[..]) }
+    r.seek(start)
+    if same {
+        try copy_down(mut r, mut w, mut words)
+    } else {
+        write(mut w, Form.Nameless, old_entry(registry, name, try read(mut r, Form.Nameless), mut words))
+    }
+}
+
+// The registries whose every entry has another form in 1.21.4.
+const REFORMED: [str; 3] = ["minecraft:trim_pattern", "minecraft:trim_material", "minecraft:wolf_variant"]
 
 // The 1.21.4 form of entry `name` of `registry`: four registries changed form, and text in any.
 fn old_entry(registry: String, name: String, data: own Tag?, words: mut Words) -> Tag? {
