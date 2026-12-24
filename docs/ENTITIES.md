@@ -59,6 +59,7 @@ its size below goes on deciding what a click or a blow hits. [MOB_LOOKS](dev/MOB
 | Happy Ghast | 1.19.4 to 1.21.5 |
 | Nautilus | 1.19.4 to 1.21.10 |
 | Parched | 1.19.4 to 1.21.10 |
+| Sulfur Cube | 1.19.4 to 26.1.2 |
 | Zombie Nautilus | 1.19.4 to 1.21.10 |
 
 A cow of a cold or a warm place looks so too, on 1.19.4 to 1.21.4.
