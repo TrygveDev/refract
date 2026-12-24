@@ -30,6 +30,7 @@ const PARTS: i32 = 4
 pub enum Say {
     /// An empty title, which begins its time.
     Begin
+    /// The subtitle as it goes over the wire, in JSON, or "" for none.
     Below(String)
     Times(i32, i32, i32)
     Clear
@@ -67,14 +68,15 @@ pub struct Loads {
     up: i32 = 0
 }
 
-/// The line with `white` of its parts white.
+/// The line with `white` of its parts white, as a subtitle.
 fn line(white: i32) -> String {
     if white == 0 { return String("") }
-    var text = String("§m")
+    var text = String("\{\"text\":\"§m")
     for part in 0..PARTS {
         if part == white { text.push_str("§8§m") }
         text.push_str(" ")
     }
+    text.push_str("\"\}")
     return text
 }
 

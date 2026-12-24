@@ -3,7 +3,6 @@ module steps.s047_107.loading
 
 import session.{Seen}
 import state.{Bound, Dir, State}
-import std.json.{Json}
 import step.{Ctx, Handler, Quick, Table}
 import steps.s047_107.loads.{Say}
 import steps.s047_107.store.{Store}
@@ -48,7 +47,7 @@ fn tells(ctx: mut Ctx<Store>, says: List<Say>) {
     }
 }
 
-fn written(w: mut Writer, text: String) { w.string("\{\"text\":{Json.Str(text.copy())}\}", MAX_STRING) }
+fn written(w: mut Writer, text: String) { w.string(if text == "" { String("\{\"text\":\"\"\}") } else { text.copy() }, MAX_STRING) }
 
 /// `title` of the server's.
 struct Titles {}

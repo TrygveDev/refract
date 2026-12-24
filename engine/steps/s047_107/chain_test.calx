@@ -929,17 +929,25 @@ fn a_weapon_that_loads_shows_a_line_below_the_crosshair() ! Error {
     assert(out.to_client.is_empty())
     _ = t.serverbound(3, [1], mut out)
     assert(all(out) == "69 02000000000000006400000000, {worded("00", "")}, {worded("01", "§m §8§m   ")}", all(out))
-    // A third of 12.5 ticks later there is one part more, and the server's title takes all of it away.
+    // A third of 12.5 ticks later there is one part more. What the server says below its next title comes as it is, before the line and after it, and its title takes the line away.
     for tick in 1..5 {
         _ = t.serverbound(3, [1], mut out)
         assert(all(out) == if tick == 4 { worded("01", "§m  §8§m  ") } else { String("") }, "{tick}: {all(out)}")
     }
+    let usual = "69 020000000a0000004600000014"
+    var below = Writer.new()
+    below.varint(1)
+    below.string("\{\"text\":\"Below\"\}", 256)
+    _ = t.clientbound(numbered(110, "title"), below.into_bytes(), mut out)
+    assert(all(out) == "69 03, {usual}, {worded("01", "")}, {worded("01", "Below")}", all(out))
+    _ = t.serverbound(3, [1], mut out)
+    assert(all(out) == "69 02000000000000006400000000, {worded("00", "")}, {worded("01", "§m  §8§m  ")}", all(out))
     var won = Writer.new()
     won.varint(0)
     won.string("\{\"text\":\"Won\"\}", 256)
     _ = t.clientbound(numbered(110, "title"), won.into_bytes(), mut out)
-    assert(all(out) == "69 03, 69 020000000a0000004600000014, {worded("01", "")}, {worded("00", "Won")}", all(out))
-    for _ in 5..60 {
+    assert(all(out) == "69 03, {usual}, {worded("01", "Below")}, {worded("00", "Won")}", all(out))
+    for _ in 6..60 {
         _ = t.serverbound(3, [1], mut out)
         assert(all(out) == "", all(out))
     }
