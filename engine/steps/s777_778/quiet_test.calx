@@ -1,0 +1,105 @@
+/// What a menu's items say on a game that can't leave everything out by itself.
+module steps.s777_778.quiet_test
+
+import nbt.tag.{Form, write}
+import steps.s777_778.items.{Items}
+import steps.s777_778.maps.{Maps}
+import steps.s777_778.unseen.{compound, said}
+import types.patch.{CUSTOM_NAME, DYED_COLOR_778, JUKEBOX_PLAYABLE_778, LORE, TOOLTIP_DISPLAY}
+import wire.{Reader, Writer}
+
+// 26.4's numbers.
+const MACE: i32 = 1399
+const COPPER_CHESTPLATE: i32 = 1096
+const CAT: i32 = 1486
+const PIGSTEP: i32 = 1505
+const ATTRIBUTE_MODIFIERS: u8 = 16
+
+fn text(words: str) -> List<u8> {
+    var w = Writer.new()
+    write(mut w, Form.Nameless, some(compound([("text", said(words))])))
+    return w.into_bytes()
+}
+
+// A stack of `item` with a name and a line, and with `display` as its `tooltip_display`, as a client gets it: each component of 26.3 and its body.
+fn sent(client: i32, item: i32, display: List<u8>) -> List<(i32, List<u8>)> ! Error {
+    var items = Items.new(Maps.between(778, 777)!)
+    items.maps.ids.client = client
+    items.client = client
+    items.songs = [String("minecraft:pigstep"), String("minecraft:cat")]
+    var w = Writer.new()
+    for n in [1, item, 3, 0, CUSTOM_NAME] { w.varint(n) }
+    w.raw(text("Shop"))
+    w.varint(LORE)
+    w.varint(1)
+    w.raw(text("Click"))
+    w.varint(TOOLTIP_DISPLAY)
+    // 26.4 has `split_lines` before that.
+    w.bool(true)
+    w.raw(display.copy())
+    var r = Reader.new(w.into_bytes())
+    var out = Writer.new()
+    try items.slot(mut r, mut out)
+    var again = Reader.new(out.into_bytes())
+    let (its, _) = (try Items.new(Maps.between(777, 778)!).split(mut again))!
+    return its.added.copy()
+}
+
+fn part(all: List<(i32, List<u8>)>, kind: i32) -> List<u8>? {
+    let at = all.position(|c| c.0 == kind) else return none
+    return some(all[at].1.copy())
+}
+
+@test
+fn a_stack_without_a_tooltip_says_nothing() ! Error {
+    for client in [47, 340, 404, 498, 765] {
+        for item in [1, MACE, PIGSTEP] {
+            let got = try sent(client, item, [1, 0])
+            assert(part(got, CUSTOM_NAME) == some(text("")) and part(got, LORE) == none, "{item} on {client}: {got}")
+        }
+    }
+    // From 1.20.5 on the game itself leaves all of it out.
+    for client in [766, 769, 770, 777] {
+        let got = try sent(client, 1, [1, 0])
+        assert(part(got, CUSTOM_NAME) == some(text("Shop")) and part(got, LORE) != none, "{client}: {got}")
+    }
+}
+
+@test
+fn a_name_and_two_lines_stay_when_all_else_is_hidden() ! Error {
+    for client in [47, 340, 765, 769] {
+        let got = try sent(client, 1, [0, 1, ATTRIBUTE_MODIFIERS])
+        assert(part(got, CUSTOM_NAME) == some(text("Shop")) and part(got, LORE) != none, "{client}: {got}")
+    }
+}
+
+@test
+fn hidden_lore_is_gone_where_a_game_would_write_it() ! Error {
+    for (client, there) in [(47, false), (765, false), (769, false), (770, true)] {
+        let got = try sent(client, 1, [0, 1, u8.wrap(LORE)])
+        assert((part(got, LORE) != none) == there and part(got, CUSTOM_NAME) == some(text("Shop")), "{client}: {got}")
+    }
+}
+
+@test
+fn what_is_on_a_disc_can_be_hidden() ! Error {
+    let song = u8.wrap(JUKEBOX_PLAYABLE_778)
+    // Up to 1.20.6 the disc writes it by itself, and one flag hides what an item writes: any of `ADDITIONAL`.
+    let old = try sent(766, CAT, [0, 1, song])
+    assert(part(old, TOOLTIP_DISPLAY) == some([0, 2, song - 1, 53]), "{old}")
+    // Then the stack has to say what it plays to be able to hide it.
+    let later = try sent(769, CAT, [0, 1, song])
+    assert(part(later, JUKEBOX_PLAYABLE_778 - 1) == some([2]) and part(later, TOOLTIP_DISPLAY) == some([0, 1, song - 1]), "{later}")
+    let plain = try sent(770, CAT, [0, 1, song])
+    assert(part(plain, JUKEBOX_PLAYABLE_778 - 1) == none, "{plain}")
+    // One the game lacks, with something else hidden on it: not what is on the disc it is shown as.
+    let new = try sent(578, PIGSTEP, [0, 1, ATTRIBUTE_MODIFIERS])
+    assert(part(new, TOOLTIP_DISPLAY) == some([0, 2, ATTRIBUTE_MODIFIERS, 53]), "{new}")
+}
+
+@test
+fn what_the_server_hides_stands_beside_what_a_stand_in_has_to() ! Error {
+    // Copper armor is dyed leather there.
+    let got = try sent(754, COPPER_CHESTPLATE, [0, 1, ATTRIBUTE_MODIFIERS])
+    assert(part(got, TOOLTIP_DISPLAY) == some([0, 2, ATTRIBUTE_MODIFIERS, u8.wrap(DYED_COLOR_778) - 1]), "{got}")
+}
