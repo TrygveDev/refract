@@ -63,7 +63,7 @@ test('puts in place what another machine made, and nothing else', () => withRepo
 
   // Somebody goes on with something else here in the meantime.
   write(here, { 'engine/wire.calx': 'three\n' })
-  assert.deepEqual(putInPlace(here, bundle, asked), { files: Object.keys(made).sort(), failed: [] })
+  assert.deepEqual(putInPlace(here, bundle, asked), { files: Object.keys(made).sort(), failed: [], changed: [] })
   for (const [name, content] of Object.entries(made)) {
     if (content === null) assert.ok(!fs.existsSync(path.join(here, name)))
     else assert.deepEqual(fs.readFileSync(path.join(here, name)), Buffer.from(content))
@@ -90,7 +90,7 @@ test('packs nothing when what was made is as it was', () => withRepository(files
   const bundle = path.join(dir, 'made.bundle')
   pack(here, bundle)
   git('reset', '-q', '--hard', asked)
-  assert.deepEqual(putInPlace(here, bundle, asked), { files: [], failed: [] })
+  assert.deepEqual(putInPlace(here, bundle, asked), { files: [], failed: [], changed: [] })
 }))
 
 test('gives what the others made when a program failed, and nothing that one left half made', () => withRepository(files, ({ dir, here, git }) => {
@@ -99,8 +99,23 @@ test('gives what the others made when a program failed, and nothing that one lef
   write(here, { 'engine/gen/looks.bin': Buffer.from([7]), 'docs/ITEMS.md': 'half\n' })
   pack(here, bundle, [makers[1].by])
   git('reset', '-q', '--hard', asked)
-  assert.deepEqual(putInPlace(here, bundle, asked), { files: ['engine/gen/looks.bin'], failed: [makers[1].by] })
+  assert.deepEqual(putInPlace(here, bundle, asked), { files: ['engine/gen/looks.bin'], failed: [makers[1].by], changed: [] })
   assert.equal(fs.readFileSync(path.join(here, 'docs/ITEMS.md'), 'utf8'), 'before\n')
+}))
+
+test('leaves alone what somebody has changed here meanwhile, and puts the others in place', () => withRepository(files, ({ dir, here, git }) => {
+  const asked = git('rev-parse', 'HEAD')
+  const bundle = path.join(dir, 'made.bundle')
+  write(here, { 'engine/gen/looks.bin': Buffer.from([7]), 'docs/ITEMS.md': 'after\n', 'docs/steps/diff/old.md': null, 'docs/steps/diff/new.md': 'new\n', 'docs/steps/diff/newer.md': 'newer\n' })
+  pack(here, bundle)
+  git('reset', '-q', '--hard', asked)
+  // One committed, one only on disk, one git doesn't know, and one that has become what GitHub makes of it.
+  write(here, { 'docs/ITEMS.md': 'ours\n' })
+  git('commit', '-q', '-a', '-m', 'ours')
+  write(here, { 'docs/steps/diff/old.md': 'ours\n', 'docs/steps/diff/new.md': 'ours\n', 'engine/gen/looks.bin': Buffer.from([7]) })
+  assert.deepEqual(putInPlace(here, bundle, asked), { files: ['docs/steps/diff/newer.md', 'engine/gen/looks.bin'], failed: [], changed: ['docs/ITEMS.md', 'docs/steps/diff/new.md', 'docs/steps/diff/old.md'] })
+  for (const file of ['docs/ITEMS.md', 'docs/steps/diff/new.md', 'docs/steps/diff/old.md']) assert.equal(fs.readFileSync(path.join(here, file), 'utf8'), 'ours\n')
+  assert.deepEqual(git('diff', '--cached', '--name-only').split('\n'), ['docs/steps/diff/newer.md', 'engine/gen/looks.bin'])
 }))
 
 test('makes only what is left after a try in which one failed', () => withRepository(files, ({ here, git }) => {

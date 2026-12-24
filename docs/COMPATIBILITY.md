@@ -16,54 +16,54 @@ This page is about the newest code, on `main`. When the last release, 0.3.0, is 
 | 26.4.1 | 779 | ✅ | ✅ 26.4.1 | 🟩 100 % | 🟩 100 % | 🟩 100 % | 🟩 100 % | 🟩 100 % | 🟩 100 % | 🟩 100 % ▸ | |
 | 26.4 | 778 | ✅ | ✅ 26.4 | 🟩 100 % | 🟩 100 % | 🟩 100 % | 🟩 100 % | 🟩 100 % | 🟩 100 % | 🟩 100 % ▸ | |
 | 26.3 | 777 | ✅ | ✅ 26.3 | 🟩 99 % | 🟩 100 % | 🟩 98 % | 🟩 99 % | 🟩 99 % | 🟩 100 % | 🟩 95 % ▸ | With the pack, some newer blocks turn into the closest older one from 32 blocks away, and nearer where there are very many of them (1.9 to 26.3); particles newer than the game are missing from the biomes of the server's data packs, and the closest old sounds play there (1.16.2 to 26.3) |
-| 26.2 | 776 | ✅ | ✅ 26.2 | 🟩 99 % | 🟩 100 % | 🟩 96 % | 🟩 98 % | 🟩 99 % | 🟩 98 % | 🟩 95 % ▸ | |
-| 26.1 to 26.1.2 | 775 | ✅ | ✅ 26.1.2 | 🟩 99 % | 🟩 100 % | 🟩 96 % | 🟩 98 % | 🟩 99 % | 🟩 98 % | 🟩 95 % ▸ | |
-| 1.21.11 | 774 | ✅ | ✅ 1.21.11 | 🟩 99 % | 🟩 100 % | 🟩 96 % | 🟩 98 % | 🟩 99 % | 🟩 98 % | 🟩 95 % ▸ | |
-| 1.21.9 to 1.21.10 | 773 | ✅ | ✅ 1.21.10 | 🟩 99 % | 🟩 100 % | 🟩 93 % | 🟩 97 % | 🟩 99 % | 🟩 98 % | 🟩 91 % ▸ | The player doesn't see their own spear being charged, only that of others (1.21.2 to 1.21.10); a nautilus opens its window only with the sneak key held; an enchanting table gives no hint of an enchantment the game lacks |
-| 1.21.7 to 1.21.8 | 772 | ✅ | ✅ 1.21.8 | 🟩 98 % | 🟩 100 % | 🟩 93 % | 🟩 97 % | 🟩 97 % | 🟩 98 % | 🟩 91 % ▸ | With the pack, a copper golem has no movements of its own for carrying, opening chests and standing about (1.19.4 to 1.21.8); a shelf flaps for a moment when clicked; the pattern of a banner and the trim of armor don't show on a shelf; the line below a mannequin's name doesn't show |
-| 1.21.6 | 771 | ✅ | ✅ 1.21.6 | 🟩 98 % | 🟩 100 % | 🟩 93 % | 🟩 97 % | 🟩 97 % | 🟩 98 % | 🟩 91 % ▸ | |
-| 1.21.5 | 770 | ✅ | ✅ 1.21.5 | 🟩 98 % | 🟩 100 % | 🟩 92 % | 🟩 96 % | 🟩 97 % | 🟩 98 % | 🟩 91 % ▸ | A dialog the server opens is a question in the chat, with words to click |
-| 1.21.4 | 769 | ✅ | ✅ 1.21.4 | 🟩 98 % | 🟩 100 % | 🟩 92 % | 🟩 95 % | 🟩 96 % | 🟩 98 % | 🟩 91 % ▸ | |
-| 1.21.2 to 1.21.3 | 768 | ✅ | ✅ 1.21.3 | 🟩 98 % | 🟩 100 % | 🟩 92 % | 🟩 95 % | 🟩 96 % | 🟩 98 % | 🟩 91 % ▸ | In survival, a middle click on a newer block doesn't take it in hand |
-| 1.21 to 1.21.1 | 767 | ✅ | ✅ 1.21.1 | 🟩 98 % | 🟩 100 % | 🟩 90 % | 🟩 94 % | 🟩 96 % | 🟩 98 % | 🟩 91 % ▸ | The game doesn't show a spear being charged (1.9 to 1.21.1); a horse's copper or netherite armor looks like leather armor in the color of it (1.14 to 1.21.1); copper armor with a trim looks like leather armor dyed like copper with it, and like iron armor on the player themself (1.20 to 1.21.1) |
-| 1.20.5 to 1.20.6 | 766 | ✅ | ✅ 1.20.6 | 🟩 98 % | 🟩 100 % | 🟩 90 % | 🟩 94 % | 🟩 96 % | 🟩 98 % | 🟩 91 % ▸ | |
-| 1.20.3 to 1.20.4 | 765 | ✅ | ✅ 1.20.4 | 🟩 98 % | 🟩 100 % | 🟨 88 % | 🟩 94 % | 🟩 96 % | 🟩 97 % | 🟩 91 % ▸ | A restart that sends everyone on to another address (`restart-transfer-address`) tells them to join again instead; an item from a saved hotbar with an enchantment above level 255 has it at 255 (1.12 to 1.20.4); a few newer items stack higher or lower than they should; an armor trim newer than the game, such as Bolt, isn't on the armor (1.19.4 to 1.20.4); who blows a goat horn with a melody of the server's data pack hears one of the game's own (1.19 to 1.20.4) |
-| 1.20.2 | 764 | ✅ | ✅ 1.20.2 | 🟩 97 % | 🟩 100 % | 🟨 87 % | 🟩 93 % | 🟩 96 % | 🟩 97 % | 🟨 87 % ▸ | A crafter opens as a crafting table |
-| 1.20 to 1.20.1 | 763 | ✅ | ✅ 1.20.1 | 🟩 97 % | 🟩 100 % | 🟨 87 % | 🟩 93 % | 🟩 96 % | 🟩 97 % | 🟨 87 % ▸ | |
-| 1.19.4 | 762 | ✅ | ✅ 1.19.4 | 🟩 97 % | 🟩 100 % | 🟨 87 % | 🟩 93 % | 🟩 96 % | 🟩 97 % | 🟨 87 % ▸ | A sign shows nothing on its back, whatever is written there; copper armor looks like leather armor dyed like copper when worn; the player's own copper boots look like iron boots (1.17 to 1.19.4) |
-| 1.19.3 | 761 | ✅ | ✅ 1.19.3 | 🟩 97 % | 🟩 100 % | 🟨 82 % | 🟩 93 % | 🟩 95 % | 🟩 97 % | 🟨 83 % ▸ | A shelf looks like an open trapdoor of its wood; what is on a shelf hovers before it and turns, as something dropped does; the smithing table opens as a hopper; a brush at work goes up and down like a tool and raises no dust, and others only hear it |
-| 1.19.1 to 1.19.2 | 760 | ✅ | ✅ 1.19.2 | 🟩 95 % | 🟩 100 % | 🟨 80 % | 🟩 93 % | 🟩 93 % | 🟩 97 % | 🟨 83 % ▸ | On a server in online mode nobody sees their chat until the owner sets `enforce-secure-profile=false`; a worn piglin head looks like a skeleton skull |
-| 1.19 | 759 | ✅ | ✅ 1.19 | 🟩 95 % | 🟩 100 % | 🟨 80 % | 🟩 93 % | 🟩 93 % | 🟩 97 % | 🟨 83 % ▸ | |
-| 1.18.2 | 758 | ✅ | ✅ 1.18.2 | 🟩 95 % | 🟩 100 % | 🟧 73 % | 🟩 90 % | 🟩 93 % | 🟩 97 % | 🟨 83 % ▸ | The game doesn't show a goat horn being blown |
-| 1.18 to 1.18.1 | 757 | ✅ | ✅ 1.18.1 | 🟩 95 % | 🟩 100 % | 🟧 73 % | 🟩 90 % | 🟩 93 % | 🟩 97 % | 🟨 83 % ▸ | |
-| 1.17.1 | 756 | ✅ | ✅ 1.17.1 | 🟩 95 % | 🟩 100 % | 🟧 73 % | 🟨 89 % | 🟩 93 % | 🟩 97 % | 🟨 83 % ▸ | |
-| 1.17 | 755 | ✅ | ✅ 1.17 | 🟩 95 % | 🟩 100 % | 🟧 73 % | 🟨 89 % | 🟩 93 % | 🟩 97 % | 🟨 83 % ▸ | |
-| 1.16.4 to 1.16.5 | 754 | ✅ | ✅ 1.16.5 | 🟩 93 % | 🟩 100 % | 🟧 69 % | 🟨 86 % | 🟨 88 % | 🟩 94 % | 🟨 83 % ▸ | Players see 256 of the world's 384 blocks of height; one click is enough to break candles, amethyst and other small blocks, which are gone when the server is through; with the pack the sky has no clouds, and without it they hang right above the sea; a spyglass zooms without showing its rim; a spyglass doesn't zoom for who has turned off "FOV Effects" in the game's options (1.16.2 to 1.16.5) |
-| 1.16.3 | 753 | ✅ | ✅ 1.16.3 | 🟩 93 % | 🟩 100 % | 🟧 69 % | 🟨 86 % | 🟨 88 % | 🟩 94 % | 🟨 83 % ▸ | |
-| 1.16.2 | 751 | ✅ | ✅ 1.16.2 | 🟩 93 % | 🟩 100 % | 🟧 69 % | 🟨 86 % | 🟨 88 % | 🟩 94 % | 🟨 83 % ▸ | |
-| 1.16.1 | 736 | ✅ | ✅ 1.16.1 | 🟩 92 % | 🟩 100 % | 🟧 69 % | 🟨 86 % | 🟨 87 % | 🟩 94 % | 🟨 83 % ▸ | |
-| 1.16 | 735 | ✅ | ✅ 1.16 | 🟩 92 % | 🟩 100 % | 🟧 69 % | 🟨 86 % | 🟨 87 % | 🟩 94 % | 🟨 83 % ▸ | |
-| 1.15.2 | 578 | ✅ | ✅ 1.15.2 | 🟩 92 % | 🟩 100 % | 🟧 66 % | 🟨 83 % | 🟨 83 % | 🟩 94 % | 🟨 83 % ▸ | Netherite armor looks like dark leather armor when worn |
-| 1.15.1 | 575 | ✅ | ✅ 1.15.1 | 🟩 92 % | 🟩 100 % | 🟧 66 % | 🟨 83 % | 🟨 83 % | 🟩 94 % | 🟨 83 % ▸ | |
-| 1.15 | 573 | ✅ | ✅ 1.15 | 🟩 92 % | 🟩 100 % | 🟧 66 % | 🟨 83 % | 🟨 83 % | 🟩 94 % | 🟨 83 % ▸ | |
-| 1.14.4 | 498 | ✅ | ✅ 1.14.4 | 🟩 91 % | 🟩 100 % | 🟧 66 % | 🟨 82 % | 🟨 83 % | 🟩 94 % | 🟨 83 % ▸ | |
-| 1.14.3 | 490 | ✅ | ✅ 1.14.3 | 🟩 91 % | 🟩 100 % | 🟧 66 % | 🟨 82 % | 🟨 83 % | 🟩 94 % | 🟨 83 % ▸ | |
-| 1.14.2 | 485 | ✅ | ✅ 1.14.2 | 🟩 91 % | 🟩 100 % | 🟧 66 % | 🟨 82 % | 🟨 83 % | 🟩 94 % | 🟨 83 % ▸ | |
-| 1.14.1 | 480 | ✅ | ✅ 1.14.1 | 🟩 91 % | 🟩 100 % | 🟧 66 % | 🟨 82 % | 🟨 83 % | 🟩 94 % | 🟨 83 % ▸ | |
-| 1.14 | 477 | ✅ | ✅ 1.14 | 🟩 91 % | 🟩 100 % | 🟧 66 % | 🟨 82 % | 🟨 83 % | 🟩 94 % | 🟨 83 % ▸ | |
-| 1.13.2 | 404 | ✅ | ✅ 1.13.2 | 🟩 91 % | 🟩 99 % | 🟧 62 % | 🟨 79 % | 🟨 80 % | 🟩 92 % | 🟧 54 % ▸ | A horse's copper armor looks like iron armor, and its netherite armor like diamond armor; lanterns are among those small blocks; lecterns, looms, stonecutters, grindstones and cartography tables open as other windows; with the pack, a stack shows a wrong count for a moment when more is put on it (1.9 to 1.13.2); with the pack, a newer full block or food is an older one while the player holds it (1.9 to 1.13.2) |
-| 1.13.1 | 401 | ✅ | ✅ 1.13.1 | 🟩 91 % | 🟩 99 % | 🟧 62 % | 🟨 79 % | 🟨 80 % | 🟩 92 % | 🟧 54 % ▸ | |
-| 1.13 | 393 | ✅ | ✅ 1.13 | 🟩 91 % | 🟩 99 % | 🟧 62 % | 🟨 79 % | 🟨 79 % | 🟩 92 % | 🟧 54 % ▸ | |
-| 1.12.2 | 340 | ✅ | ✅ 1.12.2 | 🟨 84 % | 🟩 98 % | 🟧 57 % | 🟨 75 % | 🟧 72 % | 🟩 91 % | 🟧 54 % ▸ | A mooshroom is gone for the player who brushed it until they have been away; the game doesn't show a trident being aimed; copper and netherite armor say "Dyed" below their name |
-| 1.12.1 | 338 | ✅ | ✅ 1.12.1 | 🟨 84 % | 🟩 98 % | 🟧 57 % | 🟨 75 % | 🟧 72 % | 🟩 91 % | 🟧 54 % ▸ | |
-| 1.12 | 335 | ✅ | ✅ 1.12 | 🟨 84 % | 🟩 98 % | 🟧 57 % | 🟨 75 % | 🟧 72 % | 🟩 91 % | 🟧 54 % ▸ | |
-| 1.11.1 to 1.11.2 | 316 | ✅ | ✅ 1.11.2 | 🟨 84 % | 🟩 98 % | 🟧 55 % | 🟧 74 % | 🟧 72 % | 🟩 91 % | 🟧 54 % ▸ | There is no recipe book |
-| 1.11 | 315 | ✅ | ✅ 1.11 | 🟨 84 % | 🟩 98 % | 🟧 55 % | 🟧 74 % | 🟧 72 % | 🟩 91 % | 🟧 54 % ▸ | |
-| 1.10 to 1.10.2 | 210 | ✅ | ✅ 1.10.2 | 🟨 83 % | 🟩 98 % | 🟧 52 % | 🟧 72 % | 🟧 72 % | 🟩 90 % | 🟥 45 % ▸ | A shulker box opens as a chest |
-| 1.9.3 to 1.9.4 | 110 | ✅ | ✅ 1.9.4 | 🟨 83 % | 🟩 98 % | 🟧 50 % | 🟧 72 % | 🟧 72 % | 🟩 90 % | 🟥 45 % ▸ | |
-| 1.9.2 | 109 | ✅ | ✅ 1.9.2 | 🟨 83 % | 🟩 98 % | 🟧 50 % | 🟧 72 % | 🟧 72 % | 🟩 90 % | 🟥 45 % ▸ | |
-| 1.9.1 | 108 | ✅ | ✅ 1.9.1 | 🟨 83 % | 🟩 98 % | 🟧 50 % | 🟧 72 % | 🟧 72 % | 🟩 90 % | 🟥 45 % ▸ | |
-| 1.9 | 107 | ✅ | ✅ 1.9 | 🟨 83 % | 🟩 98 % | 🟧 50 % | 🟧 72 % | 🟧 72 % | 🟩 90 % | 🟥 45 % ▸ | |
+| 26.2 | 776 | ✅ | ✅ 26.2 | 🟩 99 % | 🟩 100 % | 🟩 96 % | 🟩 99 % | 🟩 99 % | 🟩 98 % | 🟩 95 % ▸ | |
+| 26.1 to 26.1.2 | 775 | ✅ | ✅ 26.1.2 | 🟩 99 % | 🟩 100 % | 🟩 96 % | 🟩 99 % | 🟩 99 % | 🟩 98 % | 🟩 95 % ▸ | |
+| 1.21.11 | 774 | ✅ | ✅ 1.21.11 | 🟩 99 % | 🟩 100 % | 🟩 96 % | 🟩 99 % | 🟩 99 % | 🟩 98 % | 🟩 95 % ▸ | |
+| 1.21.9 to 1.21.10 | 773 | ✅ | ✅ 1.21.10 | 🟩 99 % | 🟩 100 % | 🟩 93 % | 🟩 99 % | 🟩 99 % | 🟩 98 % | 🟩 91 % ▸ | The player doesn't see their own spear being charged, only that of others (1.21.2 to 1.21.10); a nautilus opens its window only with the sneak key held; an enchanting table gives no hint of an enchantment the game lacks |
+| 1.21.7 to 1.21.8 | 772 | ✅ | ✅ 1.21.8 | 🟩 98 % | 🟩 100 % | 🟩 93 % | 🟩 99 % | 🟩 97 % | 🟩 98 % | 🟩 91 % ▸ | With the pack, a copper golem has no movements of its own for carrying, opening chests and standing about (1.19.4 to 1.21.8); a shelf flaps for a moment when clicked; the pattern of a banner and the trim of armor don't show on a shelf; the line below a mannequin's name doesn't show |
+| 1.21.6 | 771 | ✅ | ✅ 1.21.6 | 🟩 98 % | 🟩 100 % | 🟩 93 % | 🟩 99 % | 🟩 97 % | 🟩 98 % | 🟩 91 % ▸ | |
+| 1.21.5 | 770 | ✅ | ✅ 1.21.5 | 🟩 98 % | 🟩 100 % | 🟩 92 % | 🟩 99 % | 🟩 97 % | 🟩 98 % | 🟩 91 % ▸ | A dialog the server opens is a question in the chat, with words to click |
+| 1.21.4 | 769 | ✅ | ✅ 1.21.4 | 🟩 98 % | 🟩 100 % | 🟩 92 % | 🟩 99 % | 🟩 96 % | 🟩 98 % | 🟩 91 % ▸ | |
+| 1.21.2 to 1.21.3 | 768 | ✅ | ✅ 1.21.3 | 🟩 98 % | 🟩 100 % | 🟩 92 % | 🟩 98 % | 🟩 96 % | 🟩 98 % | 🟩 91 % ▸ | In survival, a middle click on a newer block doesn't take it in hand |
+| 1.21 to 1.21.1 | 767 | ✅ | ✅ 1.21.1 | 🟩 98 % | 🟩 100 % | 🟩 90 % | 🟩 98 % | 🟩 96 % | 🟩 98 % | 🟩 91 % ▸ | The game doesn't show a spear being charged (1.9 to 1.21.1); a horse's copper or netherite armor looks like leather armor in the color of it (1.14 to 1.21.1); copper armor with a trim looks like leather armor dyed like copper with it, and like iron armor on the player themself (1.20 to 1.21.1) |
+| 1.20.5 to 1.20.6 | 766 | ✅ | ✅ 1.20.6 | 🟩 98 % | 🟩 100 % | 🟩 90 % | 🟩 98 % | 🟩 96 % | 🟩 98 % | 🟩 91 % ▸ | |
+| 1.20.3 to 1.20.4 | 765 | ✅ | ✅ 1.20.4 | 🟩 98 % | 🟩 100 % | 🟨 88 % | 🟩 98 % | 🟩 96 % | 🟩 97 % | 🟩 91 % ▸ | A restart that sends everyone on to another address (`restart-transfer-address`) tells them to join again instead; an item from a saved hotbar with an enchantment above level 255 has it at 255 (1.12 to 1.20.4); a few newer items stack higher or lower than they should; an armor trim newer than the game, such as Bolt, isn't on the armor (1.19.4 to 1.20.4); who blows a goat horn with a melody of the server's data pack hears one of the game's own (1.19 to 1.20.4) |
+| 1.20.2 | 764 | ✅ | ✅ 1.20.2 | 🟩 97 % | 🟩 100 % | 🟨 87 % | 🟩 98 % | 🟩 96 % | 🟩 97 % | 🟨 87 % ▸ | A crafter opens as a crafting table |
+| 1.20 to 1.20.1 | 763 | ✅ | ✅ 1.20.1 | 🟩 97 % | 🟩 100 % | 🟨 87 % | 🟩 98 % | 🟩 96 % | 🟩 97 % | 🟨 87 % ▸ | |
+| 1.19.4 | 762 | ✅ | ✅ 1.19.4 | 🟩 97 % | 🟩 100 % | 🟨 87 % | 🟩 98 % | 🟩 96 % | 🟩 97 % | 🟨 87 % ▸ | A sign shows nothing on its back, whatever is written there; copper armor looks like leather armor dyed like copper when worn; the player's own copper boots look like iron boots (1.17 to 1.19.4) |
+| 1.19.3 | 761 | ✅ | ✅ 1.19.3 | 🟩 97 % | 🟩 100 % | 🟨 82 % | 🟩 98 % | 🟩 95 % | 🟩 97 % | 🟨 83 % ▸ | A shelf looks like an open trapdoor of its wood; what is on a shelf hovers before it and turns, as something dropped does; the smithing table opens as a hopper; a brush at work goes up and down like a tool and raises no dust, and others only hear it |
+| 1.19.1 to 1.19.2 | 760 | ✅ | ✅ 1.19.2 | 🟩 95 % | 🟩 100 % | 🟨 80 % | 🟩 98 % | 🟩 93 % | 🟩 97 % | 🟨 83 % ▸ | On a server in online mode nobody sees their chat until the owner sets `enforce-secure-profile=false`; a worn piglin head looks like a skeleton skull |
+| 1.19 | 759 | ✅ | ✅ 1.19 | 🟩 95 % | 🟩 100 % | 🟨 80 % | 🟩 98 % | 🟩 93 % | 🟩 97 % | 🟨 83 % ▸ | |
+| 1.18.2 | 758 | ✅ | ✅ 1.18.2 | 🟩 95 % | 🟩 100 % | 🟧 73 % | 🟩 98 % | 🟩 93 % | 🟩 97 % | 🟨 83 % ▸ | The game doesn't show a goat horn being blown |
+| 1.18 to 1.18.1 | 757 | ✅ | ✅ 1.18.1 | 🟩 95 % | 🟩 100 % | 🟧 73 % | 🟩 98 % | 🟩 93 % | 🟩 97 % | 🟨 83 % ▸ | |
+| 1.17.1 | 756 | ✅ | ✅ 1.17.1 | 🟩 95 % | 🟩 100 % | 🟧 73 % | 🟩 97 % | 🟩 93 % | 🟩 97 % | 🟨 83 % ▸ | |
+| 1.17 | 755 | ✅ | ✅ 1.17 | 🟩 95 % | 🟩 100 % | 🟧 73 % | 🟩 97 % | 🟩 93 % | 🟩 97 % | 🟨 83 % ▸ | |
+| 1.16.4 to 1.16.5 | 754 | ✅ | ✅ 1.16.5 | 🟩 93 % | 🟩 100 % | 🟧 69 % | 🟩 97 % | 🟨 88 % | 🟩 94 % | 🟨 83 % ▸ | Players see 256 of the world's 384 blocks of height; one click is enough to break candles, amethyst and other small blocks, which are gone when the server is through; with the pack the sky has no clouds, and without it they hang right above the sea; a spyglass zooms without showing its rim; a spyglass doesn't zoom for who has turned off "FOV Effects" in the game's options (1.16.2 to 1.16.5) |
+| 1.16.3 | 753 | ✅ | ✅ 1.16.3 | 🟩 93 % | 🟩 100 % | 🟧 69 % | 🟩 97 % | 🟨 88 % | 🟩 94 % | 🟨 83 % ▸ | |
+| 1.16.2 | 751 | ✅ | ✅ 1.16.2 | 🟩 93 % | 🟩 100 % | 🟧 69 % | 🟩 97 % | 🟨 88 % | 🟩 94 % | 🟨 83 % ▸ | |
+| 1.16.1 | 736 | ✅ | ✅ 1.16.1 | 🟩 92 % | 🟩 100 % | 🟧 69 % | 🟩 97 % | 🟨 87 % | 🟩 94 % | 🟨 83 % ▸ | |
+| 1.16 | 735 | ✅ | ✅ 1.16 | 🟩 92 % | 🟩 100 % | 🟧 69 % | 🟩 97 % | 🟨 87 % | 🟩 94 % | 🟨 83 % ▸ | |
+| 1.15.2 | 578 | ✅ | ✅ 1.15.2 | 🟩 92 % | 🟩 100 % | 🟧 66 % | 🟩 96 % | 🟨 83 % | 🟩 94 % | 🟨 83 % ▸ | Netherite armor looks like dark leather armor when worn |
+| 1.15.1 | 575 | ✅ | ✅ 1.15.1 | 🟩 92 % | 🟩 100 % | 🟧 66 % | 🟩 96 % | 🟨 83 % | 🟩 94 % | 🟨 83 % ▸ | |
+| 1.15 | 573 | ✅ | ✅ 1.15 | 🟩 92 % | 🟩 100 % | 🟧 66 % | 🟩 96 % | 🟨 83 % | 🟩 94 % | 🟨 83 % ▸ | |
+| 1.14.4 | 498 | ✅ | ✅ 1.14.4 | 🟩 91 % | 🟩 100 % | 🟧 66 % | 🟩 96 % | 🟨 83 % | 🟩 94 % | 🟨 83 % ▸ | |
+| 1.14.3 | 490 | ✅ | ✅ 1.14.3 | 🟩 91 % | 🟩 100 % | 🟧 66 % | 🟩 96 % | 🟨 83 % | 🟩 94 % | 🟨 83 % ▸ | |
+| 1.14.2 | 485 | ✅ | ✅ 1.14.2 | 🟩 91 % | 🟩 100 % | 🟧 66 % | 🟩 96 % | 🟨 83 % | 🟩 94 % | 🟨 83 % ▸ | |
+| 1.14.1 | 480 | ✅ | ✅ 1.14.1 | 🟩 91 % | 🟩 100 % | 🟧 66 % | 🟩 96 % | 🟨 83 % | 🟩 94 % | 🟨 83 % ▸ | |
+| 1.14 | 477 | ✅ | ✅ 1.14 | 🟩 91 % | 🟩 100 % | 🟧 66 % | 🟩 96 % | 🟨 83 % | 🟩 94 % | 🟨 83 % ▸ | |
+| 1.13.2 | 404 | ✅ | ✅ 1.13.2 | 🟩 91 % | 🟩 99 % | 🟧 62 % | 🟩 96 % | 🟨 80 % | 🟩 92 % | 🟧 54 % ▸ | A horse's copper armor looks like iron armor, and its netherite armor like diamond armor; lanterns are among those small blocks; lecterns, looms, stonecutters, grindstones and cartography tables open as other windows; with the pack, a stack shows a wrong count for a moment when more is put on it (1.9 to 1.13.2); with the pack, a newer full block or food is an older one while the player holds it (1.9 to 1.13.2) |
+| 1.13.1 | 401 | ✅ | ✅ 1.13.1 | 🟩 91 % | 🟩 99 % | 🟧 62 % | 🟩 96 % | 🟨 80 % | 🟩 92 % | 🟧 54 % ▸ | |
+| 1.13 | 393 | ✅ | ✅ 1.13 | 🟩 91 % | 🟩 99 % | 🟧 62 % | 🟩 96 % | 🟨 79 % | 🟩 92 % | 🟧 54 % ▸ | |
+| 1.12.2 | 340 | ✅ | ✅ 1.12.2 | 🟨 84 % | 🟩 98 % | 🟧 57 % | 🟩 95 % | 🟧 72 % | 🟩 91 % | 🟧 54 % ▸ | A mooshroom is gone for the player who brushed it until they have been away; the game doesn't show a trident being aimed; copper and netherite armor say "Dyed" below their name |
+| 1.12.1 | 338 | ✅ | ✅ 1.12.1 | 🟨 84 % | 🟩 98 % | 🟧 57 % | 🟩 95 % | 🟧 72 % | 🟩 91 % | 🟧 54 % ▸ | |
+| 1.12 | 335 | ✅ | ✅ 1.12 | 🟨 84 % | 🟩 98 % | 🟧 57 % | 🟩 95 % | 🟧 72 % | 🟩 91 % | 🟧 54 % ▸ | |
+| 1.11.1 to 1.11.2 | 316 | ✅ | ✅ 1.11.2 | 🟨 84 % | 🟩 98 % | 🟧 55 % | 🟩 95 % | 🟧 72 % | 🟩 91 % | 🟧 54 % ▸ | There is no recipe book |
+| 1.11 | 315 | ✅ | ✅ 1.11 | 🟨 84 % | 🟩 98 % | 🟧 55 % | 🟩 95 % | 🟧 72 % | 🟩 91 % | 🟧 54 % ▸ | |
+| 1.10 to 1.10.2 | 210 | ✅ | ✅ 1.10.2 | 🟨 83 % | 🟩 98 % | 🟧 52 % | 🟩 95 % | 🟧 72 % | 🟩 90 % | 🟥 45 % ▸ | A shulker box opens as a chest |
+| 1.9.3 to 1.9.4 | 110 | ✅ | ✅ 1.9.4 | 🟨 83 % | 🟩 98 % | 🟧 50 % | 🟩 95 % | 🟧 72 % | 🟩 90 % | 🟥 45 % ▸ | |
+| 1.9.2 | 109 | ✅ | ✅ 1.9.2 | 🟨 83 % | 🟩 98 % | 🟧 50 % | 🟩 95 % | 🟧 72 % | 🟩 90 % | 🟥 45 % ▸ | |
+| 1.9.1 | 108 | ✅ | ✅ 1.9.1 | 🟨 83 % | 🟩 98 % | 🟧 50 % | 🟩 95 % | 🟧 72 % | 🟩 90 % | 🟥 45 % ▸ | |
+| 1.9 | 107 | ✅ | ✅ 1.9 | 🟨 83 % | 🟩 98 % | 🟧 50 % | 🟩 95 % | 🟧 72 % | 🟩 90 % | 🟥 45 % ▸ | |
 | 1.8 to 1.8.9 | 47 | ✅ | ✅ 1.8.9 | 🟥 31 % | 🟥 32 % | 🟥 43 % | 🟥 22 % | 🟧 69 % | 🟨 89 % | 🟥 45 % ▸ | The pack is off until the player turns it on; there is no off hand and no attack cooldown to see; the player's own netherite armor looks like diamond armor; powder snow can be stood on; a mount shows one rider, and elytra can't be steered |
 
 Versions in one row speak the same protocol. The last column adds up: a player on 1.12.2 has what stands in that row and in every row above it, but for what names
