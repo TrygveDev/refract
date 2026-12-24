@@ -107,9 +107,9 @@ fn read_book(body: own List<u8>, held: i32) -> List<String> ! Error {
 
 // The lines the player gets, the pages of a book, and what the server gets as "name hex". A book is opened, and the server is asked
 // for all of the player's stacks again.
-fn heard(out: Output) -> List<String> { return heard_in(out, 0, 0) }
+fn heard(out: Output) -> List<String> { return heard_in(out, 0) }
 
-fn heard_in(out: Output, held: i32, window: i32) -> List<String> {
+fn heard_in(out: Output, held: i32) -> List<String> {
     for p in out.problems { panic(p.message) }
     var said = List<String>()
     var opened = 0
@@ -131,7 +131,7 @@ fn heard_in(out: Output, held: i32, window: i32) -> List<String> {
     for p in out.to_server {
         let name = packet_names(771, State.Play, Bound.Serverbound)[usize.wrap(p.id)]
         if name == "window_click" {
-            assert(to_hex(out.body(p)) == "0{window}ffffffff0fffff00000000", to_hex(out.body(p)))
+            assert(to_hex(out.body(p)) == "00ffffffff0fffff00000000", to_hex(out.body(p)))
             opened += 100
             continue
         }
@@ -235,25 +235,32 @@ fn a_word_of_an_older_question_answers_no_later_one() {
 }
 
 @test
-fn the_book_is_in_the_slot_the_player_holds_and_the_open_window_is_asked() {
+fn the_book_is_in_the_slot_the_player_holds_and_takes_the_place_of_a_window() {
     var t = translator()
     var held = Writer.new()
     held.i16(4i16)
     var out = Output.new()
     _ = t.serverbound(id_of(770, Bound.Serverbound, "held_item_slot"), held.into_bytes(), mut out)
-    var window = Writer.new()
-    window.varint(3)
-    window.varint(2)
-    write(mut window, Form.Nameless, some(Tag.String(String("Menu"))))
-    _ = t.clientbound(id_of(771, Bound.Clientbound, "open_window"), window.into_bytes(), mut out)
+    _ = t.clientbound(id_of(771, Bound.Clientbound, "open_window"), menu(), mut out)
     var w = Writer.new()
     w.varint(0)
     write(mut w, Form.Nameless, some(snbt(SHOP)))
     out = Output.new()
     _ = t.clientbound(id_of(771, Bound.Clientbound, "show_dialog"), w.into_bytes(), mut out)
-    assert(heard_in(out, 4, 3).len() == 2usize)
-    // What closes the book would close the server's window too.
+    let said = heard_in(out, 4)
+    assert(said.len() == 4usize and said[1] == "closed" and said[3] == "close_window 03", "{said}")
+    // What closes the book would close a window of the server's too.
+    out = Output.new()
+    _ = t.clientbound(id_of(771, Bound.Clientbound, "open_window"), menu(), mut out)
     assert(down(mut t, "clear_dialog", Writer.new()).is_empty())
+}
+
+fn menu() -> List<u8> {
+    var w = Writer.new()
+    w.varint(3)
+    w.varint(2)
+    write(mut w, Form.Nameless, some(Tag.String(String("Menu"))))
+    return w.into_bytes()
 }
 
 @test
