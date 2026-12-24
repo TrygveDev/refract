@@ -678,6 +678,57 @@ fn tags_count_as_work_of_the_packet() ! Error {
     assert(short.left() > 0usize, "{e}")
 }
 
+// Both walks over the payload of `kind` in `hex`: where each ends, what work it leaves, and whether it got past.
+fn both_ways(hex: String, kind: u8, work: i64, names: List<str>) -> (usize, i64, bool) ! Error {
+    var slow = Reader.within(from_hex(hex), work)
+    let past = try pass_slowly(mut slow, kind, 0, names)
+    var quick = Reader.within(from_hex(hex), work)
+    match quick.pass_tag(kind, names) {
+        All => assert(past and quick.mark() == slow.mark() and quick.work_left() == slow.work_left(), "{hex}: {quick.mark()} and {slow.mark()}"),
+        Named => assert(not past and quick.mark() == 0usize and quick.work_left() == work, hex),
+        Odd => panic("the quick walk gave up on {hex}"),
+    }
+    return (slow.mark(), slow.work_left(), past)
+}
+
+@test
+fn the_quick_walk_does_as_the_slow_one() ! Error {
+    // {a: 1b, b: [[], [2s, 3s]], c: {d: "hi", e: [L; 1L]}, f: [{}, {g: 0.0d}]} and a byte behind it.
+    let tree = "01000161 01 0900016209 00000002 0100000000 0200000002 0002 0003 0a000163 08000164 0002 6869 0c000165 00000001 0000000000000001 00 0900016 60a 00000002 00 06000167 0000000000000000 00 00 7e"
+    let (end, _, past) = try both_ways(String(tree), COMPOUND, 100000, [])
+    assert(past and end == from_hex(tree).len() - 1usize)
+    assert((try both_ways(String(tree), COMPOUND, 100000, ["x", "hi", "gg"])).2)
+    for name in ["a", "c", "e", "g"] { assert(not (try both_ways(String(tree), COMPOUND, 100000, ["x", name])).2, name) }
+    for (kind, hex) in [(BYTE, "01"), (SHORT, "0102"), (INT, "01020304"), (FLOAT, "01020304"), (LONG, "0102030405060708"), (DOUBLE, "0102030405060708"), (STRING, "0000"), (BYTE_ARRAY, "0000000201 02"), (INT_ARRAY, "00000000"), (LIST, "00ffffffff"), (COMPOUND, "00")] {
+        let (all, _, _) = try both_ways("{hex}7e", kind, 1000, [])
+        assert(all == from_hex(hex).len(), hex)
+    }
+    // Forty lists in each other are too deep for the quick walk, and `skip` still gets past them.
+    var deep = String("09")
+    for _ in 0..40 { deep.push_str("0900000001") }
+    deep.push_str("0000000000 7e")
+    var r = Reader.new(from_hex(deep))
+    try skip(mut r, Form.Nameless)
+    assert((try r.u8()) == 0x7E)
+    // The same work is too much for both.
+    var poor = Reader.within(from_hex("0a{tree}"), 400)
+    let err(e) = skip(mut poor, Form.Nameless) else panic("it was skipped")
+    assert(e.message == "the packet holds more than can be translated", e.message)
+}
+
+@test
+fn a_tag_without_some_names_is_passed_over() ! Error {
+    let named = "0a0000 08000164 0002 6869 00 7e"
+    var r = Reader.new(from_hex(named))
+    assert(not (try skip_without(mut r, Form.Named, ["d"])) and r.mark() == 0usize)
+    assert((try skip_without(mut r, Form.Named, ["hi", "e"])) and (try r.u8()) == 0x7E)
+    // No tag has none of them. A root with a name isn't passed over, as it is written without that.
+    var none_there = Reader.new(from_hex("00"))
+    assert((try skip_without(mut none_there, Form.Named, ["d"])) and none_there.left() == 0usize)
+    var root = Reader.new(from_hex("0a000161 00"))
+    assert(not (try skip_without(mut root, Form.Named, ["d"])) and root.mark() == 0usize)
+}
+
 @test
 fn gzip_form_round_trips() ! Error {
     var m = LinkedMap<String, Tag>()
