@@ -52,15 +52,20 @@ pub struct Lights {
 /// How many blocks away a client of protocol `client` has another light than the server for the block state `state` (26.4), or 0 if it has the same.
 fn reach_of(client: i32, state: i32) -> i32 {
     if state < 0 or usize.wrap(state >> 6) >= MARKED.len() or (MARKED[usize.wrap(state >> 6)] >> (state & 63)) & 1 == 0 { return 0 }
-    let runs = if client > WITH_CHUNKS { LIGHTS[..] } else { DARK[..] }
-    var (low, high) = (0usize, runs.len())
+    let dark = client <= WITH_CHUNKS
+    var (low, high) = (0usize, if dark { DARK.len() } else { LIGHTS.len() })
     while low < high {
         let middle = (low + high) / 2usize
-        if runs[middle].0 <= state { low = middle + 1usize } else { high = middle }
+        if run_at(dark, middle).0 <= state { low = middle + 1usize } else { high = middle }
     }
     if low == 0usize { return 0 }
-    let (first, count, since, until, reach) = runs[low - 1usize]
+    let (first, count, since, until, reach) = run_at(dark, low - 1usize)
     return if state < first + count and client >= since and client <= until { reach } else { 0 }
+}
+
+/// One run of the table for the client. A slice of either would be a copy of all of it.
+fn run_at(dark: bool, i: usize) -> (i32, i32, i32, i32, i32) {
+    return if dark { DARK[i] } else { LIGHTS[i] }
 }
 
 impl Glow {
