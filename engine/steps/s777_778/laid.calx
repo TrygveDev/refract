@@ -447,10 +447,7 @@ impl Laid {
     }
 
     /// Whether the client is shown a coat over the block at `at`. Ask after `look`.
-    pub fn covers(self, at: Position) -> bool {
-        let _ = self.shown.find(key_of(at)) else return false
-        return true
-    }
+    pub fn covers(self, at: Position) -> bool { return self.shown.contains(key_of(at)) }
 
     // The state with a coat at `at`, or -1.
     fn state_at(self, at: Position) -> i32 {

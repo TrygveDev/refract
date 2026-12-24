@@ -160,13 +160,13 @@ function formOf (list) {
 // How much of a stand-in may show in the holes of its coat, of all its dots: a door's windows have some of the old one's wood in them, and leaves have leaves.
 const THROUGH = 1 / 3
 
-/** Whether `coat` hides `under`, which lies in the same place, but for a little in its holes. Both are forms. */
+/** Whether `coat` hides `under`, which lies in the same place, but for `most` of its dots in the holes. Both are forms. */
 const covered = new Map()
-export function covers (coat, under) {
+export function covers (coat, under, most = THROUGH) {
   const key = `${coat.id} ${under.id}`
   if (!covered.has(key)) covered.set(key, bared(coat, under))
   const { holes, beyond } = covered.get(key)
-  return !beyond && holes <= THROUGH
+  return !beyond && holes <= most
 }
 
 // A point after an element is turned as `leaning` gives that, or before it with `back`.
@@ -291,13 +291,13 @@ function dressed (files, part) {
 const round = n => Math.round(n * 1e6) / 1e6
 
 // What a model says for a head, so that it fills the block it is for: the one whose `side` the stand is beside, or its own. In sixteenths of a block. A stand
-// is drawn facing south until its game's first tick with it, whatever it was told, so it does face south, and the model is turned by half.
-export function onHead ({ protocol }, side = 0) {
+// is drawn facing south until its game's first tick with it, whatever it was told, so it does face south, and the model is turned by half, and by `spin` degrees more.
+export function onHead ({ protocol }, side = 0, spin = 0) {
   if (protocol >= DISPLAYS) return {}
   const [axis, end] = FACES[SIDES[side - 1]] ?? [0, 8]
   const by = [0, 0.5 - feet(protocol, side) - MIDDLE, 0]
   by[axis] += (axis === 1 ? 8 - end : end - 8) / 8
-  return { display: { head: { rotation: [0, 180, 0], translation: by.map(n => round(n / WORN * 16)), scale: [1, 1, 1].map(n => round(n / WORN)) } } }
+  return { display: { head: { rotation: [0, 180 + spin, 0], translation: by.map(n => round(n / WORN * 16)), scale: [1, 1, 1].map(n => round(n / WORN)) } } }
 }
 
 // A picture in the pack, painted if it is one the game colors by the biome: a display has no biome.
@@ -312,11 +312,12 @@ function dress (files, part) {
   const out = []
   const { newest } = files
   if (ours(part)) {
-    const { elements, textures } = resolve(newest, part.model)
+    const spun = spunOf(files.protocol, newest, part)
+    const { elements, textures } = resolve(newest, spun?.model ?? part.model)
     const grown = elements.map(e => ({ ...e, from: e.from.map(n => round(n - GROW / 1000)), to: e.to.map(n => round(n + GROW / 1000)) }))
     const name = part.model.replace('refract:', 'coat/')
     for (const t of Object.values(textures)) files.texture(t)
-    files.put(`assets/refract/models/${name}.json`, text({ textures, elements: grown, ...onHead(files) }))
+    files.put(`assets/refract/models/${name}.json`, text({ textures, elements: grown, ...onHead(files, 0, spun?.by) }))
     return [[`refract:${name}`, 0]]
   }
   const own = lids(newest, part)
@@ -364,6 +365,8 @@ const FEW = 16
 
 // Whether a part is a model of code.js, which is in none of Mojang's files.
 const ours = ({ model }) => model.startsWith('refract:')
+// How an armor stand has such a model on that it turns itself (`spun` in code.js), or nothing.
+const spunOf = (protocol, newest, part) => protocol < DISPLAYS && ours(part) ? newest.json(`models/${part.model}.json`).spun : undefined
 
 // The parts of a look as lists of those that are drawn by one model. One that fills a side of the block has models of its own, and so has one of ours.
 function grouped (newest, parts, whole) {
@@ -504,13 +507,15 @@ export function torn (files, newest, coats, { patterns, blocks, worn }, protocol
     return tables.get(item).filter(([from]) => from <= n).at(-1)?.[1]
   }
   const same = new Map()
-  for (const [from, pattern, first, item] of blocks) {
+  for (const [from, pattern, base, item] of blocks) {
     const { block, bare: none } = coats.find(c => c.block.looks.some(l => l.states.includes(from)))
     for (const look of block.looks) {
       for (const id of look.states) {
-        const given = patterns[pattern][id - from].slice(1).map(n => model(item, COAT_NUMBERS + first + (n >> 3)))
+        const given = patterns[pattern][id - from].slice(1).map(n => model(item, COAT_NUMBERS + base + (n >> 3)))
         const key = JSON.stringify([given, none.includes(look) ? [] : look.parts])
-        if (!same.has(key)) same.set(key, none.includes(look) ? !given.length : alike(seen(files, given.map(m => ({ model: m })), newest), seen(newest, look.parts)))
+        const spun = look.parts.map(p => spunOf(protocol, newest, first(p)))
+        const turned = () => spun.every((s, i) => !s || files.json(`models/${given[i]}.json`).display.head.rotation[1] === 180 + s.by)
+        if (!same.has(key)) same.set(key, none.includes(look) ? !given.length : alike(seen(files, given.map(m => ({ model: m })), newest), seen(newest, look.parts.map((p, i) => spun[i] ?? p))) && turned())
         if (!same.get(key)) { out.push(`${block.name} ${JSON.stringify(look.props)} isn't shown by ${given}`); break }
       }
     }

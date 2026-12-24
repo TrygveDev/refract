@@ -38,6 +38,9 @@ const CLICKED = new RegExp(['Button', 'Door', 'Gate', 'Lever', 'Chest', 'Craftin
   'Stonecutter', 'Loom', 'Lectern', 'Barrel', 'BellBlock', 'Smithing', 'Cartography', 'Crafter', 'Shelf', 'Composter', 'RespawnAnchor'].join('|'))
 const clicks = ({ class: name }) => CLICKED.test(name)
 
+// How much of what lies under a coat, of all its dots, may show in the holes of that. The stand-in may more (`covers`), as it is what the block was before.
+const SHOWS = 0.02
+
 /** How much of the ground may show beside a coat, of 256 dots, over a state that has a floor drawn. */
 const STRIP = 48
 // The same for a coat, from straight above: where it has nothing that looks up.
@@ -101,7 +104,7 @@ export function beneath ({ client, chosen, protocol, down }) {
         (clicks(facts) && !clicks(block.facts) ? 1 : 0) + slower / 4 + (is.hard === 0 && real.hard > 0 ? 1 : 0) + (is.replaced === real.replaced ? 0 : 1) + Math.abs(is.dims - real.dims) / 15
       if (best && cost >= best.cost) continue
       // One that can be seen may not stick out either.
-      if (!one.carrier && !(formOf(s)?.spots.length && covers(coat.form, formOf(s)))) continue
+      if (!one.carrier && !(formOf(s)?.spots.length && covers(coat.form, formOf(s), SHOWS))) continue
       best = { cost, one }
     }
     return best?.one ?? null
