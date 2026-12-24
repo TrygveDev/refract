@@ -322,15 +322,15 @@ fn chat_gets_a_checksum_and_clicks_hashed_stacks() {
 }
 
 @test
-fn a_click_tells_of_components_only_for_a_filled_bundle() {
+fn a_click_tells_of_no_components() {
     var t = translator(State.Play)
     let name = sb("window_click")
     // A stick (879, 1.21.5's 888) with `unbreakable` (4, true): the item and the count go on.
     let named = up(mut t, "window_click", "010200060000010006 01ef060100040100".replace(" ", ""))
     assert(named == ["{name}:01020006000001000601f80601000000"], "{named}")
-    // The bundle (963, 1.21.5's 974) with one stick in its `bundle_contents` (40, 1.21.5's 41), and an empty one.
+    // The bundle (963, 1.21.5's 974) with one stick in its `bundle_contents` (40), and an empty one.
     let filled = up(mut t, "window_click", "010200060000010006 01c307 0100 28 01 01ef060000 00".replace(" ", ""))
-    assert(filled == ["{name}:01020006000001000601ce07010129000000000000"], "{filled}")
+    assert(filled == ["{name}:01020006000001000601ce0701000000"], "{filled}")
     let empty = up(mut t, "window_click", "010200060000010006 01c307 0100 28 00 00".replace(" ", ""))
     assert(empty == ["{name}:01020006000001000601ce0701000000"], "{empty}")
 }

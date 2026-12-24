@@ -18,14 +18,6 @@ One section per area. Each entry says what a player notices, on which versions, 
 Take an entry out in the pull request that fixes it, and add what you find. What a player notices in ordinary play also has a line in
 `docs/what-differs.json`, from which the [table of all versions](../COMPATIBILITY.md) is made ([how](TESTING.md#the-numbers-on-that-page)).
 
-### First after 0.3.0
-
-- **Some steps of making a pack are too long for a slow server.** Calcite cuts off a call that takes more than 10 ms of the processor. Refract takes it again, and after three of them all the jobs that make packs wait until the first is more than a minute back
-  ([how it works](LEGACY_TEXTURES.md#how-it-works)), so it isn't switched off, but the packs come some minutes later. A look into a server's own pack gives up after five tries in a row and starts over for the next player a minute later, so where one step is always too long
-  those players never get the two packs together. *Measured* on 1.14.4 with a pack of 10,000 files: five of five tries lost on one of GitHub's machines, 10.1 to 10.7 ms (run 51355566125), one of eight such starts. *Measured* in the round before that was so: three lost calls in ten seconds on 1.9.4 while the sounds were
-  made, 10.1 to 10.8 ms (run 51341526375), and two on 1.14.4 while a server's own pack was joined, 11.4 and 11.7 ms (run 51342034293). What helps is smaller steps.
-  Start: the branch `textures/steps-within-budget`, whose `tools/textures/steps.calx` counts what each step costs on every version.
-
 ### Textures
 
 - **1.8 shows 105 of the 948 newer blocks as themselves**: 60 on states to spare, and 45 such as banners and heads by the data beside them. None of those states is left that anything newer could use ([why](LEGACY_TEXTURES.md#18-to-1122)), and it can't pick a
@@ -34,6 +26,12 @@ Take an entry out in the pull request that fixes it, and add what you find. What
   themselves, 1.12.2 664 of 863, 1.13.2 605 of 713, 1.14.4 530 of 635, 1.16.5 461 of 548, 1.18.2 355 of 413 and 1.21.1 229 of 251. They are there for the nearest blocks up to 32 blocks away,
   1,024 at most and 512 stands. Farther off, or in a city of newer stairs, a player sees the stand-ins. *Seen* in Mojang's own game. What still goes
   as something else is what the game draws by code (copper chests, golem statues) and what is smaller than its stand-in: chains, candles, hanging signs on 1.19.2 and older, bells, lecterns.
+- **A side of a newer block that shows only after a change is turned the wrong way for a picture or two**, up to 1.13.2: the edge of a copper door that opens, the side of a bookshelf that is filled. It gets an armor stand of its own, and
+  a new one faces south until its game's next tick. What was there before keeps its stand and changes in one picture. *Seen* in Mojang's own 1.9.4, 1.12.2 and 1.13.2 (run 51567758647). A model that is right for a stand facing south would end it.
+  Start: `onHead` in `tools/textures/coats.js`, `NORTH` in `engine/steps/s777_778/coats.calx`.
+- **Who looks up at a wall of newer blocks sees a strip of stand-ins at the lower edge of the picture**, up to 1.19.3. The game draws an armor stand like ours only while the lower half of its place is in the picture.
+  *Seen* in Mojang's own 1.12.2 and 1.16.5 (run 51566566364). Up to 1.15.2 the stand can be half a block higher. From 1.16 on it can't: it would be as bright as the place above. Start: `FEET` in `engine/steps/s777_778/coats.calx` and `tools/textures/coats.js`.
+- **A spectator up to 1.19.3 sees stand-ins where armor stands show the newer block**, because a spectator sees what is invisible as a ghost. *Seen* in the same run. Start: `plays` in `engine/steps/s777_778/coats.calx`.
 - **Armor stands over newer blocks cost a server more on 1.12.2 than elsewhere**: 0.17 ms of each tick for each player who runs through a town of them, against 0.10 on 1.9.4 and 0.02 on 1.13.2.
   *Measured* with twenty bots (run 51329764556). The aim is 0.1. With 256 stands and not 512 it was still 0.15, so most of it doesn't come from how many there are. It is *suspected* to be in the chunks,
   where the newer blocks are looked for. An owner can lower `newer_textures_displays`, or set it to 0.
@@ -71,8 +69,8 @@ packets. What is left:
   color. *Read in code.* On older versions `uncolor` in `engine/steps/s765_766/items.calx` takes the color off.
 - **A piglin head on someone's head is a skeleton skull** up to 1.19.2. It is right in a slot and in the hand, but the game draws a worn
   skull with code of its own, which no pack changes. *Measured* in the packets.
-- **The player's own copper armor looks like iron armor when worn** on 1.20 to 1.21.1 if the piece has a trim of its own, and to who hasn't got the pack on 1.20 to 1.21.8. On others it is
-  leather dyed like copper there, as it is on everybody up to 1.19.4 (but for the player's own boots from 1.17 on). It could be on the player too. A horse's looks like iron armor up to 1.13.2.
+- **The player's own copper armor looks like iron armor when worn** on 1.20 to 1.21.1 with the pack if the piece has a trim of its own, and the player's own copper boots do from 1.17
+  to 1.19.4, and to 1.21.8 for who hasn't got the pack. Everything else is copper with the pack, or leather dyed like copper. A horse's looks like iron armor up to 1.13.2.
   Why is in [LEGACY_TEXTURES](LEGACY_TEXTURES.md). *Read in code.*
 - **A hotbar saved in creative mode forgets enchantments in full boxes** if it was saved while many boxes were in sight and is loaded
   on another day. *Read in code.* Why is in [MAPPINGS](MAPPINGS.md), "Creative stacks".
@@ -132,9 +130,8 @@ packets. What is left:
 
 ### Containers and crafting
 
-- **A click that fills or empties a bundle is answered with the bundle again**, from 1.17 on. On a slow connection the player may have clicked on by then, sees an older picture for a moment, and a click
-  made in it can go missing. *Read in the code.* One that only moves the bundle isn't (`engine/steps/s777_778/bundles.calx`), nor is one on any other stack (`engine/steady.calx`, `engine/checksums.calx`).
-  Idea: make the server's own checksum of `bundle_contents`, which takes that of every component a stack in it can have.
+- **Some clicks with a bundle are answered with the whole window** from 1.17 to 1.20.4: one that finds no room though the bundle has fewer than 64 items, and one on a stand-in that fills a slot with another number of items.
+  The game may think of another number than the server, and then something else fits. On a slow connection the player sees an older picture for a moment. *Read in the code* (`engine/steps/s765_766/bundles.calx`).
 
 ### Entities
 
@@ -167,8 +164,8 @@ out. All *read in the client's files* unless it says otherwise.
 - **What an older game still doesn't see of the world**: the purple line from where an enderman, a shulker, a dragon egg or a player who ate a chorus fruit was to where they went, up to 26.2: 26.3 draws it for an event of its
   own. The cloud at the place an enderman or a player left is there, because the server still sends the older word for that too; copper that is scraped or waxed up to 1.16.5, dust under a mace up to 1.20.4, and flames of a trial spawner. Their sounds are there.
   *Read in code.* Start: `LEFT` in `tests/harness/lib/world-events.js`, and `engine/world_events.calx`.
-- **What the pack's sounds don't reach yet**: what a player digs and steps on, and from 1.9 on what they place, which a game plays by itself; copper that a player scrapes or waxes up to 1.16.5, which only others hear; what a mob does and the server only says by a number
-  (`entity_status`: an evoker's fangs, a totem up to 1.10.2, an armadillo that peeks), sounds that follow an entity up to 1.19.2, and players on 1.20.2 and older on a server with a pack of its own, whose one pack has no sounds.
+- **What the pack's sounds don't reach yet**: what a player digs and steps on, and from 1.9 on what they place, which a game plays by itself; copper that a player scrapes or waxes up to 1.16.5, which only others hear; what a mob does that the server only says by a number or not at all
+  (`engine/voices.calx` plays it, but the pack only has a copper golem's head and a breeze so far, not an evoker's fangs, a totem up to 1.10.2, an armadillo that peeks, a phantom's wings or a warden's heart), and players on 1.20.2 and older on a server with a pack of its own, whose one pack has no sounds.
   *Read in code.* Start: `engine/types/sound.calx`, and `engine/textures/joining.calx` for the last.
 - **Coordinates completed in a command are 64 too high** on 1.13 to 1.16.5. *Read in code.* It waits for command completion in Calcite.
 
@@ -192,10 +189,6 @@ out. All *read in the client's files* unless it says otherwise.
   ends that player's connection, and they come back. The eight whose report was kept were all chunks, of 27 to 37 KB, to players on 1.16.5, 1.20.1, 1.21.1 and 1.21.8,
   and took 25 to 53 ms on the processor. The work doesn't explain it: a chunk in flight takes at most 74,000 loop turns, and a million is 0.5 to 1.7 ms
   ([how](TESTING.md#the-slowest-call)). What holds such a call up isn't known.
-- **Making the texture packs goes over its 10 ms now and then**, *suspected* to be a slow moment of the machine, and not shown. Calcite then drops that step, Refract takes it again, and the packs come a
-  second or two later. In one night (run 51240426147) it was once each in the visits of 1.13.2 (10.2 ms), 1.15.2 (10.3) and 1.21.3 (13.2 on the processor), 3 of 52, three seconds after the start with nobody on. The night before
-  (run 51232380070) had 0 of 52. It was also seen in runs 51212256404 (10.7 ms) and 51232779934 (12.8), before the late packs and the Calcite they need. Against that stand 24,000 steps on GitHub's machines, some with every processor
-  busy, of 1.35 ms at most (run 51243531578). Nobody has caught the step it is.
 
 ### Tools and tests
 
