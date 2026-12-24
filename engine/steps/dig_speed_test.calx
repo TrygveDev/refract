@@ -7,8 +7,10 @@ import dig_speed.{CHANNEL}
 import gen.packets.{packet_names}
 import gen.versions.{protocols}
 import pipeline.{Atlas, Mode, Output, Routed, Translator}
+import settings.{Settings}
 import state.{Bound, State}
 import steps.all.{step_between}
+import steps.s777_778.packs.{PACK}
 import textures.alike.{sent_as}
 import wire.{Position, Reader, Writer}
 
@@ -28,6 +30,11 @@ const CLUSTER: i32 = 27611
 const CANDLE: i32 = 27285
 /// How many ticks the server needs for the second by hand.
 const CLUSTER_TICKS: i64 = 45
+
+/// What some clients with the pack have a plate or a button without any hardness for: the plates of cherry and of poplar and the button of poplar. By hand
+/// the server needs so many ticks for each.
+const PLATES: [(i32, i32); 9] = [(761, 8540), (762, 8548), (763, 8548), (765, 8548), (766, 8548), (767, 8548), (768, 8548), (769, 13070), (774, 13070)]
+const PLATE_TICKS: i64 = 15
 
 /// A copper chest, which a pickaxe digs, and a chest to clients before 1.21.9, which an axe digs.
 const CHEST: i32 = 35002
@@ -62,8 +69,9 @@ struct Player {
     /// The flags and the time of the last haste.
     flags: i32 = 0
     time: i32 = 0
-    /// How many modifiers its `block_break_speed` has.
+    /// How many modifiers its `block_break_speed` has, and whether one of them leaves nothing.
     modifiers: i32 = 0
+    stopped: bool = false
     /// How far the cracks of nobody's are, and how often it was told that a block breaks.
     cracks: i32 = -1
     broke: i32 = 0
@@ -89,6 +97,42 @@ impl Player {
         var login = Writer.new()
         login.i32(ME)
         try p.server("login", login, false)
+        p.got = 0
+        return p
+    }
+
+    // One that has Refract's pack.
+    fn with_the_pack(client: i32) -> Player ! Error {
+        var atlas = Atlas.new(protocols(), packet_names, step_between)
+        var t = try Translator.new(mut atlas, client, SERVER, Mode.Strict)
+        var settings = Settings.read(String())
+        settings.pack_url = String("http://packs.example/refract.zip")
+        t.configure(settings)
+        t.set_state(State.Play)
+        var p = Player { t: t, client: client }
+        // A whole one: the pack is offered once a step has read it.
+        var login = Writer.new()
+        login.i32(ME)
+        login.bool(false)
+        for _ in 0..4 { login.varint(0) }
+        for _ in 0..3 { login.bool(false) }
+        login.varint(0)
+        login.string(String("minecraft:overworld"), 32767)
+        login.varint(0)
+        login.varint(0)
+        login.bool(false)
+        login.bool(false)
+        login.varint(0)
+        login.varint(63)
+        login.bool(false)
+        login.bool(false)
+        try p.server("login", login, false)
+        try p.server("chunk_batch_start", Writer.new(), false)
+        var loaded = Writer.new()
+        if client >= 765 { loaded.uuid(PACK) }
+        loaded.varint(0)
+        var out = Output.new()
+        _ = p.t.serverbound(id_of(client, Bound.Serverbound, "resource_pack_receive"), loaded.into_bytes(), mut out)
         p.got = 0
         return p
     }
@@ -160,6 +204,13 @@ impl Player {
             _ = try r.varint()
             _ = try r.f64()
             self.modifiers = try r.varint()
+            // One that leaves nothing, whatever else there is: less all of it, and that last of all.
+            self.stopped = false
+            for _ in 0..self.modifiers {
+                if self.client >= 767 { _ = try r.string(32767) } else { _ = try r.uuid() }
+                let amount = try r.f64()
+                if amount == -1.0 and try r.i8() == 2 { self.stopped = true }
+            }
         } else if name == "block_change" {
             self.shown += 1
             self.then = self.pace()
@@ -298,6 +349,7 @@ impl Player {
 
     // Whether the client has no speed at all. From 1.13 on the higher of haste and conduit power counts, and one it doesn't have is 0.
     fn halted(self) -> bool {
+        if self.client >= 766 { return self.stopped }
         return self.haste == -6 and (self.client < 393 or self.conduit == -6)
     }
 }
@@ -887,6 +939,33 @@ fn amethyst_is_dug_for_as_long_as_the_server_needs() ! Error {
             assert(p.plain() and p.cracks == -1 and p.broke == 1, "{client}: {p.haste} {p.conduit} {p.cracks} {p.broke}")
             assert(since(p, 0) == [(BEGIN, 9), (BEGIN, 9), (END, 9)], "{client}: {since(p, 0)}")
         }
+    }
+}
+
+@test
+fn with_the_pack_newer_games_take_their_time_too() ! Error {
+    for (client, plate) in PLATES {
+        // A single click.
+        var p = try Player.with_the_pack(client)
+        try p.dig(0)
+        try p.answer(plate, "minecraft:air")
+        assert(p.halted(), "{client}: {p.haste} {p.conduit} {p.modifiers}")
+        p.t.clock(20)
+        try p.gone(4)
+        assert(p.plain() and p.broke == 0 and since(p, 0) == [(BEGIN, 9), (LEAVE, 9)], "{client}: {since(p, 0)}")
+        // And the button held.
+        p = try Player.with_the_pack(client)
+        try p.dig(0)
+        try p.answer(plate, "minecraft:air")
+        p.t.clock(2)
+        try p.dig(0)
+        try p.answer(plate, "minecraft:air")
+        try p.dig_on(3, PLATE_TICKS - 1)
+        assert(p.finished == 0 and p.halted() and p.cracks > 5, "{client}: {p.cracks}")
+        try p.dig_on(PLATE_TICKS - 1, PLATE_TICKS + 1)
+        assert(p.finished == 1, "{client}: {since(p, 0)}")
+        try p.gone(9)
+        assert(p.plain() and p.cracks == -1 and p.broke == 1, "{client}: {p.haste} {p.conduit} {p.modifiers} {p.broke}")
     }
 }
 
