@@ -29,7 +29,7 @@ export function bash () {
 /** Notes that a file or a folder is in use, so that `tidy` leaves it. */
 const used = (file) => { const now = new Date(); try { fs.utimesSync(file, now, now) } catch { /* only the time */ } }
 
-/** The release of Calx that `ci` builds with, such as v0.1.0-nightly.202612201104. */
+/** The release of Calx that `ci` builds with, such as v0.1.0-nightly.202612240214. */
 export const calxRelease = (root = repoRoot()) => /^ {2}CALX_RELEASE: (\S+)$/m.exec(fs.readFileSync(path.join(root, '.github', 'workflows', 'ci.yml'), 'utf8'))[1]
 
 /** Writes a file so that nobody ever reads half of it: under a name of its own first, and then moved. */
