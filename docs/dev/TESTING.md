@@ -1059,6 +1059,8 @@ other ones to the game, so digging, placing and moving them is worth a second ru
 a packet that is slow here fails the run, before it throws out a player on a slower machine. A server built from a Calcite with
 [#1465](https://github.com/ellipog/calcite/pull/1465) says which packet it was, for whom and how large, and the harness adds the name of an older client's.
 
+`--settings` adds lines to Refract's `config.toml`. The nightly plays the suite on 1.8.9, 1.12.2 and 1.16.5 with `--settings whole_height=true`, as long as that isn't the default ([WHOLE_HEIGHT](WHOLE_HEIGHT.md)).
+
 `--latency <ms>` puts a relay with that round trip between the client and the server. It is for
 `fast-clicks`, where a late answer can overtake the next click, and `teleport`, where moves are still on
 their way:
@@ -1644,7 +1646,7 @@ It takes `--at-once` and `--only` as `evening.js` does, and then says when the f
 ### The two evenings of every night
 
 The nightly plays two evenings of four minutes with `--steady 8`, each on a machine of its own for five and a half minutes: 20 players of the seven versions as usual, and four on
-1.16.5, 1.19.3, 1.19.4 and 1.20.1 with `--town`. The line that begins with `KEEPS GROWING` says what was passed. To see the same on this computer:
+1.16.5, 1.19.3, 1.19.4 and 1.20.1 with `--town`. A third is [at every height](#players-at-every-height), five players with `whole_height = true` and without `--steady`. The line that begins with `KEEPS GROWING` says what was passed. To see the same on this computer:
 
 ```sh
 node tests/harness/bin/evening.js --task <name> --players 4 --clients 1.16.5,1.19.3,1.19.4,1.20.1 --town --minutes 4 --rest 10 --steady 8
@@ -1682,11 +1684,11 @@ over new land all the time, which is more than on most evenings. A tick has 50 m
 ### Players at every height
 
 `shaft` and `sky` are played only when `--only` names them. In `shaft` a player up to 1.16.5 goes down a shaft of their own from Y 140 to 12 and is teleported back up, in `sky` they glide from Y 300 to the land, so the [window onto the
-world](WHOLE_HEIGHT.md) moves for many of them at different moments. `--settings whole_height=false` plays the same evening without the window.
+world](WHOLE_HEIGHT.md) moves for many of them at different moments. That is with `whole_height = true`, and `--settings whole_height=false` plays the same evening without it.
 
 ```sh
 evening="evening.js --players 20 --minutes 3 --rest 15 --only shaft,sky --clients 1.8.9,1.12.2,1.13.2,1.14.4,1.16.5"
-gh workflow run real-client.yml --ref <branch> -f versions=none -f control=false -f bots="$evening;$evening --settings whole_height=false"
+gh workflow run real-client.yml --ref <branch> -f versions=none -f control=false -f bots="$evening --settings whole_height=true;$evening --settings whole_height=false"
 ```
 
 ### Everybody joins in the same second

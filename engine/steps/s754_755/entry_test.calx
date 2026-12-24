@@ -903,9 +903,10 @@ fn a_rider_stays_in_the_saddle_when_the_server_turns_them() {
     assert(down(mut t, "position", "{turn}00") == [turned.copy()])
 }
 
-// A translator with the settings as they come, whose player is in the overworld at 1.5, 41, 1.5 and has answered.
+// One whose operator set `whole_height = true`, and whose player is in the overworld at 1.5, 41, 1.5 and has answered.
 fn whole_height() -> Translator {
     var t = translator()
+    t.configure(Settings.read(String("whole_height = true")))
     let (r, old_r) = respawn(-64, 384)
     assert(down(mut t, "respawn", r) == ["{cb("respawn")}:{old_r}"])
     assert(down(mut t, "position", "{place(1.5, 41.0, 1.5)}{TURN}000100") == ["{cb("position")}:{place(1.5, 41.0, 1.5)}{TURN}0001"])

@@ -6,6 +6,9 @@ turns it off. Then the window stays where it is, which is in [the step's notes](
 
 > **State: on by default.** Measured in Mojang's own 1.8.9, 1.12.2, 1.13.2, 1.14.4 and 1.16.5 and with bots on every version up to 1.16.5. See [What was seen](#what-was-seen).
 
+**F3 is off by 64 deep down and high up.** Below y 40 it reads 64 more than the server's height, and above y 208 64 less. Between y 56 and 176 the two are always the same. A coordinate in the chat, on a sign or in a command is the
+server's everywhere.
+
 The code is in `engine/steps/s754_755`: `window.calx` decides where it is, `shift.calx` moves it, and `world.lift` is the one place that says how much
 higher the client's heights are than the server's. Whoever adds something with a height asks there: `lift` for what goes to the client, `told_lift` for what comes from it.
 
@@ -64,13 +67,13 @@ Joining takes 4 ms in one call there, and Calcite ends a connection at 20.
 
 ## What was seen
 
-*Measured* on 24 December 2026 in Mojang's own games on GitHub's machines, which have no graphics card. The slow line is 100 ms late each way and carries 10 Mbit/s to the game. 10 chunks of land around the player.
+*Measured* on 24 December 2026 with `whole_height = true` in Mojang's own games on GitHub's machines, which have no graphics card. The slow line is 100 ms late each way and carries 10 Mbit/s to the game. 10 chunks of land around the player.
 
 | Scene (`tests/harness/scenes`) | What there is to see | Run |
 |---|---|---|
 | Down a shaft past y 40, slow line (`whole-height-far`) | Nothing. The picture stands still for 0.1 to 0.3 s | 51582488176 |
 | Up past y 208 over the land, slow line (`whole-height-far`, from 1.9 on) | The land is gone for a moment and comes back from the far end | 51582488176 |
-| A fall from the sky onto the land, slow line (`whole-height-far`) | On 1.14.4 and 1.16.5 a cloud goes by for a tenth of a second, and the land is back in half a second. On 1.12.2 and 1.13.2 it only looks 64 blocks further away for half a second | 51582488176 |
+| A fall from the sky onto the land, slow line (`whole-height-far`) | On 1.14.4 and 1.16.5 a cloud goes by for a tenth of a second, and the land is back in half a second. On 1.8.9, 1.12.2 and 1.13.2 it looks 64 blocks further away for half a second, and then comes near in pieces | 51582488176, on 1.8.9 51584397931 |
 | Down with an elytra from y 300, slow line (`whole-height-glide`, from 1.9 on) | A cloud goes by, then the land comes back in half a second to one and a half | 51580119821 |
 | Ladders, a fall from y 315 to -60, a chest open on the way (`whole-height`) | Nothing in the shaft. The chest stays open and what is clicked in it is taken | 51579968192 |
 | Up a step past y 208 and a fall past y 40, mobs in sight up to 52 blocks away, slow line (`whole-height-mobs`) | The mobs are gone for a fifth of a second and are back all together. On the way up they drop into their place | 51583381449 |
@@ -79,10 +82,9 @@ Joining takes 4 ms in one call there, and Calcite ends a connection at 20.
 
 - **Bots.** The [survival suite](TESTING.md#survival-gameplay) with the window on: 829 stages passed on 1.8.9, 1.9.4, 1.10.2, 1.11.2, 1.12.2, 1.13.2, 1.14.4, 1.15.2 and 1.16.5, the worlds of a data pack with 1,024, 128 and 256 blocks, the Nether and the End among
   them (run 51582504752). One failed the first time, a camel that had sat down by itself, which the stage now keeps on its feet (run 51583960137).
-- **How long everything else waits.** On the slow line, whatever the server said around a move came 0.2 to 0.9 s late at most, and usually 0.13 to 0.2 s. Before Refract waited for the line it was 2.4 s.
+- **How long everything else waits.** On the slow line, whatever the server said around a move came 0.2 to 1 s late at most, and usually 0.13 to 0.2 s. Before Refract waited for the line it was 2.4 s.
 - **Digs and placings under way.** Of up to 45 digs and 77 placings in each of the five versions, every block the game dug is gone from the world, and every one it placed is there, but for two that would have been inside the player.
   None was 64 blocks away.
 - **What stays.** On a slow line, who falls from the sky doesn't see the land for up to about a second as the window moves. After a `/tp` past one of the heights with the old land still in sight, the game shows it at its old height for a few pictures: it draws a chunk
   anew only when it gets to it.
-- **Numbers in text** aren't changed: a coordinate in the chat, on a sign or in a command is the server's. Below y 40 F3 reads 64 more than that, and above y 208 64 less. The game fills in its own height for Tab after `/tp`, so there
-  it is off by that as well.
+- **Tab after `/tp`** fills in the game's own height, so there it is off by 64 as F3 is.

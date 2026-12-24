@@ -300,14 +300,16 @@ startup. New settings are added to your file by themselves.
 ## The whole height
 
 Minecraft 1.16.5 and older has 256 blocks of height, from y 0 to 255. The overworld on a 26.4.1 server
-has 384, from y -64 to 319. Players on those versions see 256 of them at a time, and which ones goes with
+has 384, from y -64 to 319. With `whole_height = true` players on those versions see 256 of them at a time, and which ones goes with
 the player: from y 0 to 255 near the ground, from y -64 to 191 in a mine, and from y 64 to 319 on a high mountain.
 So they can go, dig and build everywhere.
 
+**Deep down and high up the height on F3 is off by 64.** Below y 40 it reads 64 more than the server's, and above y 208 64 less, so a player who writes down where a base is
+should know that. Between y 56 and 176 the two are always the same. Coordinates in chat, on signs and in commands are the server's everywhere, but Tab in a command such as `/tp` fills in the height
+the player reads.
+
 - **It moves when a player gets below y 40 or above y 208**, and back again between y 56 and 176. In a mine there is nothing to see of it but a picture that stands still for a
   moment. Up in the air the land is gone for a moment, on a slow connection for up to a second, and mobs for a fifth of a second.
-- **Heights**: between y 56 and 176 the height on F3 is always the server's. Deep down it reads 64 more, and high up it can read 64 less. Coordinates in chat, on signs and in commands are always the server's,
-  but Tab in a command such as `/tp` fills in the height the player reads.
 - **The Nether, the End** and other worlds of 256 blocks or fewer never move. Players on 1.17 and newer see the whole world and never notice this setting.
 
 Turn it off with `whole_height = false` if you want these players to see the same 256 blocks all the time.

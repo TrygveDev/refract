@@ -57,7 +57,7 @@ used here and has merged. See [Building Refract](BUILDING.md) for the builds.
 
 ## Game and test limits
 
-- Through 1.16.5 only 256 blocks of each dimension are visible at a time, and which ones [goes with the player](WHOLE_HEIGHT.md). With `whole_height = false`
+- Through 1.16.5 only 256 blocks of each dimension are visible at a time. With `whole_height = true` which ones [goes with the player](WHOLE_HEIGHT.md). With `false`
   it is always Y -64 through 191, shown 64 blocks higher, or with [`true_heights`](../../plugin/README.md#true-heights)
   Y 0 through 255 with bedrock at Y 0. Heights in text and commands are never changed.
 - On 1.15.x piglins, hoglins and striders use older entity models.
