@@ -26,10 +26,10 @@ const AHEAD: f64 = 10.0
 const FAST: f64 = 0.6
 
 /// These games draw their clouds at y 128 of their own, so they go along with the window. Who comes down through the air is let through
-/// them before it moves, or they'd come through them again: this is the height below them. They draw the dark below the world for who is under y 63 of
-/// their own, though, which is just below that height in the window above. So the move is asked for as many ticks ahead as it takes:
-/// those the chunks took the last time, and those an answer takes, both of them within reason.
-const UNDER_CLOUDS: f64 = 126.0
+/// them before it moves, or they'd come through them again. They draw the dark below the world for who is under y 63 of
+/// their own, though, which is y 127 of the window below. A cloud in the face for a tick is less than a black sky, so this is just inside them, and the
+/// move is asked for as many ticks ahead as it takes, and one more: those the chunks took the last time, and those an answer takes, both of them within reason.
+const IN_CLOUDS: f64 = 129.0
 const CHUNKS_TAKE: i64 = 3
 const MOST_AHEAD: i64 = 15
 
@@ -242,7 +242,7 @@ impl Window {
         if best(bottom, sections, self.y, some(to)) != to { return none }
         let digs = if let dug = self.dug { dug.moves < LONG_DIG } else { false }
         let falls = not ground and to > first
-        if falls and self.y + self.rise * f64.nearest((self.takes + (self.way ?? 0)).min(MOST_AHEAD)) >= f64((bottom - to) * 16) + UNDER_CLOUDS { return none }
+        if falls and self.y + self.rise * f64.nearest((self.takes + (self.way ?? 0) + 1).min(MOST_AHEAD)) >= f64((bottom - to) * 16) + IN_CLOUDS { return none }
         let rides = self.wheel != none and self.side.max(self.rise.abs()) > STANDS
         let waits = digs or rides or self.sign != none or (not ground and self.level < HOVERS)
         return if waits and self.rise.abs() <= FAST { none } else { some(to) }
@@ -509,7 +509,7 @@ fn what_is_steered_stands_first() {
 @test
 fn who_comes_down_through_the_clouds_does_so_once() {
     var w = Window { moves: true, fresh: false }
-    // Falling as fast as one can: the window with the clouds at y 128 comes only once the player is below them.
+    // Falling as fast as one can: the window with the clouds at y 128 comes only once the player is as good as through them.
     w.moved(0.0, 179.0, 0.0)
     w.moved(0.0, 175.1, 0.0)
     assert(w.move_to(-4, 24, -8, false) == none and w.move_to(-4, 24, -8, true) == some(-4))
@@ -539,7 +539,7 @@ fn who_comes_down_through_the_clouds_does_so_once() {
     // In a very tall world too: the player comes in below the clouds of the window to come, or above them on the way up.
     for y in [1000.0, 1007.0, 1015.9] {
         let base = -127 - best(-127, 254, y, some(-127 - (62 - 1)))
-        assert(y - f64(base * 16) < UNDER_CLOUDS + 4.0, "{y}")
+        assert(y - f64(base * 16) < 130.0, "{y}")
         let up = -127 - best(-127, 254, y, some(-127 - (62 - 14)))
         assert(y - f64(up * 16) > 132.0, "{y}")
     }

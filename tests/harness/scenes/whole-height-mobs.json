@@ -41,7 +41,7 @@
     { "command": "gamemode survival {player}" },
     { "command": "effect give {player} minecraft:levitation infinite 2 true" },
     { "record": "up past 208 with mobs in sight", "marks": "(C>S play teleport_confirm 0x00 5B|S>C play window_items)" },
-    { "wait": 7000 },
+    { "wait": 11000 },
     { "cut": 1 },
     { "command": "effect clear {player} minecraft:levitation" },
     { "command": "tp {player} 0.5 201 0.5 0 8" },
