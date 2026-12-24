@@ -200,14 +200,17 @@ const PAGE_OPENS: [u8; 11] = [0, 0, 0x7B, 0x22, 0x74, 0x65, 0x78, 0x74, 0x22, 0x
 const TOP: u64 = 0x8080808080808080
 const LOW: u64 = 0x7F7F7F7F7F7F7F7F
 
-// All eight top bits are set if JSON writes each of the eight bytes in `x` as it is: none is below 0x20, a quote or a backslash, nor 0xC0, the
-// first of the two that a zero takes in Modified UTF-8. See `is_same_in_java`. The compiler puts it where it is called.
-@inline
-fn is_quiet(x: u64) -> u64 {
-    let quote = x ^ 0x2222222222222222
-    let backslash = x ^ 0x5C5C5C5C5C5C5C5C
-    let zero = x ^ 0xC0C0C0C0C0C0C0C0
-    return ((x & 0x6060606060606060) + LOW | x) & ((quote & LOW) + LOW | quote) & ((backslash & LOW) + LOW | backslash) & ((zero & LOW) + LOW | zero)
+// The bits of which one is set in a byte from 0x20 on, and what is zero after `^` where a quote is, a backslash, and the first of the two bytes a
+// zero takes in Modified UTF-8.
+const HIGH: u64 = 0x6060606060606060
+const QUOTES: u64 = 0x2222222222222222
+const SLASHES: u64 = 0x5C5C5C5C5C5C5C5C
+const ZEROS: u64 = 0xC0C0C0C0C0C0C0C0
+
+// Whether JSON writes each of the eight bytes in `x` as it is: none is below 0x20, and none is one of those three. See `is_same_in_java`.
+fn is_quiet(x: u64) -> bool {
+    let (quote, slash, zero) = (x ^ QUOTES, x ^ SLASHES, x ^ ZEROS)
+    return ((x & HIGH) + LOW | x) & ((quote & LOW) + LOW | quote) & ((slash & LOW) + LOW | slash) & ((zero & LOW) + LOW | zero) & TOP == TOP
 }
 
 // Whether `text`, as UTF-8, is the same bytes in Modified UTF-8. That writes only a zero and a character of four bytes, such
@@ -1200,12 +1203,17 @@ impl Reader {
                 if i + 32usize <= to {
                     let (a, b) = (u64_le(self.data, i), u64_le(self.data, i + 8usize))
                     let (c, d) = (u64_le(self.data, i + 16usize), u64_le(self.data, i + 24usize))
-                    if is_quiet(a) & is_quiet(b) & is_quiet(c) & is_quiet(d) & TOP == TOP {
+                    // `is_quiet` of all four, written out: a page has twenty of these, and Calcite counts a call as it counts a turn.
+                    let low = ((a & HIGH) + LOW | a) & ((b & HIGH) + LOW | b) & ((c & HIGH) + LOW | c) & ((d & HIGH) + LOW | d)
+                    let quotes = (((a ^ QUOTES) & LOW) + LOW | (a ^ QUOTES)) & (((b ^ QUOTES) & LOW) + LOW | (b ^ QUOTES)) & (((c ^ QUOTES) & LOW) + LOW | (c ^ QUOTES)) & (((d ^ QUOTES) & LOW) + LOW | (d ^ QUOTES))
+                    let slashes = (((a ^ SLASHES) & LOW) + LOW | (a ^ SLASHES)) & (((b ^ SLASHES) & LOW) + LOW | (b ^ SLASHES)) & (((c ^ SLASHES) & LOW) + LOW | (c ^ SLASHES)) & (((d ^ SLASHES) & LOW) + LOW | (d ^ SLASHES))
+                    let zeros = (((a ^ ZEROS) & LOW) + LOW | (a ^ ZEROS)) & (((b ^ ZEROS) & LOW) + LOW | (b ^ ZEROS)) & (((c ^ ZEROS) & LOW) + LOW | (c ^ ZEROS)) & (((d ^ ZEROS) & LOW) + LOW | (d ^ ZEROS))
+                    if low & quotes & slashes & zeros & TOP == TOP {
                         i += 32usize
                         continue
                     }
                 }
-                if i + 8usize <= to and is_quiet(u64_le(self.data, i)) & TOP == TOP {
+                if i + 8usize <= to and is_quiet(u64_le(self.data, i)) {
                     i += 8usize
                     continue
                 }
@@ -1252,7 +1260,7 @@ impl Reader {
                 }
                 // The last eight are looked at whether or not some of them were before.
                 if i + 8usize > to { i = to - 8usize }
-                if is_quiet(u64_le(self.data, i)) & TOP != TOP { return done }
+                if not is_quiet(u64_le(self.data, i)) { return done }
                 i += 8usize
             }
             w.data.push(u8.wrap((long + 2usize) >> 8))
