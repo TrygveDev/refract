@@ -3,9 +3,9 @@ import test from 'node:test'
 import assert from 'node:assert/strict'
 import { wetness } from './carriers.js'
 import { CLIENTS } from './clients.js'
-import { blocks, stateOf } from './data.js'
+import { blocks, stateOf, states, statesOf } from './data.js'
 import { match } from './match.js'
-import { joined, oldCarriers, partsOfLine, upright } from './old.js'
+import { drawnHere, joined, oldCarriers, partsOfLine, upright } from './old.js'
 import { shownOn } from './shown.js'
 import { inOrder } from './wanted.js'
 
@@ -87,6 +87,17 @@ test('where little can be shown, what is in the wild goes before what is in buil
   const list = ['made', 'brick', 'ore', 'ground'].map(name => block(name, [look({ part: 'a' })]))
   assert.deepEqual(inOrder(list, often).map(b => b.name), ['ground', 'brick', 'ore', 'made'])
   assert.deepEqual(inOrder(list, often, true).map(b => b.name), ['ground', 'ore', 'brick', 'made'])
+  // What looks wrong on a stand goes before all of it.
+  often.set('spore_blossom', { place: 2, files: 0, wild: 0 })
+  assert.equal(inOrder([...list, block('spore_blossom', [look({ part: 'a' })])], often, true)[0].name, 'spore_blossom')
+})
+
+test('a wall these games draw with a post has one, and nothing else changes its look', () => {
+  // Every state is a look by itself here.
+  const each = name => ({ name, looks: [...states(blocks.get(name))].map(([id]) => ({ states: [id] })) })
+  const [id, post] = ['false', 'true'].map(up => statesOf('cobblestone_wall', { up, north: 'tall', south: 'tall', east: 'none', west: 'none', waterlogged: 'false' })[0][0])
+  assert.deepEqual(drawnHere(each('cobblestone_wall')).looks.find(l => l.states.includes(id)).states.toSorted(), [id, post].toSorted())
+  for (const name of ['sculk_vein', 'glow_lichen', 'resin_clump', 'vine']) assert.equal(drawnHere(each(name)).looks.length, each(name).looks.length, name)
 })
 
 test('what has a stand-in of its own kind waits until the others have had their turn', () => {

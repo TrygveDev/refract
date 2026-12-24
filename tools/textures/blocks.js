@@ -93,7 +93,7 @@ export function dressBlocks (files, shown) {
   const own = new Map()
   for (const { block, looks } of shown) {
     for (const { look, carrier, how } of looks) {
-      const parts = look.parts.length ? look.parts : [{ model: nothing(files, look.bits) }]
+      const parts = look.parts.length ? look.parts : [{ model: nothing(files, look.bits, look.floor) }]
       const color = look.shape.tinted && tintOf(block.name, block.facts)
       const colored = color && !carrier.facts.tinted && color
       const bleached = look.shape.tinted && !color && carrier.facts.tinted
@@ -217,11 +217,12 @@ function inPieces (files, name, kind, plain, locked, more = []) {
 }
 
 // A model without anything, and `bits` for the picture of what flies about when it breaks. Up to 1.12.2 a game that finds no box in a model shows a cube of pink and
-// black for it (`ModelBakery`, 1.9.4 and 1.12.2 jars), so there it has one without size.
-function nothing (files, bits) {
+// black for it (`ModelBakery`, 1.9.4 and 1.12.2 jars), so there it has one without size. With a picture for a `floor` it has that, where the game leaves the ground out.
+function nothing (files, bits, floor) {
   const name = bits ? `block/nothing_${bare(bits).replace(/^block\//, '')}` : 'block/nothing'
-  if (bits) files.texture(bits)
-  const elements = files.protocol < FLAT ? [{ from: [8, 8, 8], to: [8, 8, 8], faces: { down: { texture: '#particle' } } }] : []
-  files.put(`assets/refract/models/${name}.json`, text({ ...bits && { textures: { particle: bits } }, elements }))
+  for (const t of [bits, floor]) if (t) files.texture(t)
+  const flat = (from, to, side, texture) => [{ from, to, faces: { [side]: { texture } } }]
+  const elements = floor ? flat([0, 0, 0], [16, 0, 16], 'up', '#floor') : files.protocol < FLAT ? flat([8, 8, 8], [8, 8, 8], 'down', '#particle') : []
+  files.put(`assets/refract/models/${name}.json`, text({ ...bits && { textures: { particle: bits, ...floor && { floor } } }, elements }))
   return `refract:${name}`
 }
