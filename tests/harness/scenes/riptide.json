@@ -1,0 +1,40 @@
+{
+  "commands": [
+    "difficulty peaceful",
+    "time set noon",
+    "gamerule minecraft:advance_weather false",
+    "weather clear",
+    "fill -2 -62 -2 2 -61 2 minecraft:water"
+  ],
+  "steps": [
+    {"key": "1"},
+    {"command": "item replace entity {player} hotbar.0 with minecraft:trident[enchantments={\"minecraft:riptide\":3}]"},
+    {"stand": [0.5, -1, 0.5], "look": [0.5, 10.6, 10.5]},
+    {"wait": 1200},
+    {"right": 900, "shot": "aimed in the water"},
+    {"wait": 700},
+    {"shot": "in the air"},
+    {"wait": 5000},
+    {"command": "data get entity {player} Pos"},
+    {"shot": "out of the water, landed"},
+    {"expect": "entity @a[x=-20,y=-62,z=12,dx=40,dy=30,dz=200]"},
+    {"command": "item replace entity {player} hotbar.0 with minecraft:trident[enchantments={\"minecraft:riptide\":1}]"},
+    {"stand": [0.5, -1, 0.5], "look": [0.5, 10.6, 10.5]},
+    {"wait": 1200},
+    {"right": 900},
+    {"wait": 4000},
+    {"command": "data get entity {player} Pos"},
+    {"shot": "the first level, landed"},
+    {"expect": "entity @a[x=-20,y=-62,z=4,dx=40,dy=30,dz=200]"},
+    {"command": "weather rain"},
+    {"wait": 4000},
+    {"command": "item replace entity {player} hotbar.0 with minecraft:trident[enchantments={\"minecraft:riptide\":3}]"},
+    {"stand": [0.5, 0, 4.5], "look": [0.5, 1.62, 40.5]},
+    {"wait": 1000},
+    {"right": 900, "shot": "aimed in the rain"},
+    {"wait": 4000},
+    {"command": "data get entity {player} Pos"},
+    {"shot": "along the ground, landed"},
+    {"expect": "entity @a[x=-20,y=-62,z=18,dx=40,dy=30,dz=200]"}
+  ]
+}
