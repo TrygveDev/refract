@@ -1,0 +1,192 @@
+{
+ "max_fps": 260,
+ "commands": [
+  "difficulty normal",
+  "gamerule spawn_mobs false",
+  "gamerule mob_drops false",
+  "gamerule mob_griefing false",
+  "gamerule advance_time false",
+  "time set midnight",
+  "effect give @a night_vision infinite 0 true",
+  "kill @e[type=!player]"
+ ],
+ "steps": [
+  {
+   "key": "F3"
+  },
+  {
+   "stand": [
+    0.5,
+    0,
+    -9.5
+   ],
+   "look": [
+    0.5,
+    1,
+    4
+   ]
+  },
+  {
+   "wait": 3000
+  },
+  {
+   "shot": "no mobs"
+  },
+  {
+   "command": "summon drowned -7.5 -60 -4.5 {Tags:[\"crowd\",\"n0\"],Silent:1b,PersistenceRequired:1b,Rotation:[180f,0f]}"
+  },
+  {
+   "command": "summon strider -4.5 -60 -4.5 {Tags:[\"crowd\",\"n1\"],Silent:1b,PersistenceRequired:1b,Rotation:[180f,0f]}"
+  },
+  {
+   "command": "summon zoglin -1.5 -60 -4.5 {Tags:[\"crowd\",\"n2\"],Silent:1b,PersistenceRequired:1b,Rotation:[180f,0f]}"
+  },
+  {
+   "command": "summon polar_bear 1.5 -60 -4.5 {Tags:[\"crowd\",\"n3\"],Silent:1b,PersistenceRequired:1b,Rotation:[180f,0f]}"
+  },
+  {
+   "command": "summon bogged 4.5 -60 -4.5 {Tags:[\"crowd\",\"n4\"],Silent:1b,PersistenceRequired:1b,Rotation:[180f,0f]}"
+  },
+  {
+   "command": "summon axolotl 7.5 -60 -4.5 {Tags:[\"crowd\",\"n5\"],Silent:1b,PersistenceRequired:1b,Rotation:[180f,0f]}"
+  },
+  {
+   "command": "summon wandering_trader -7.5 -60 -1.5 {Tags:[\"crowd\",\"n6\"],Silent:1b,PersistenceRequired:1b,Rotation:[180f,0f]}"
+  },
+  {
+   "command": "summon evoker -4.5 -60 -1.5 {Tags:[\"crowd\",\"n7\"],Silent:1b,PersistenceRequired:1b,Rotation:[180f,0f]}"
+  },
+  {
+   "command": "summon sniffer -1.5 -60 -1.5 {Tags:[\"crowd\",\"n8\"],Silent:1b,PersistenceRequired:1b,Rotation:[180f,0f]}"
+  },
+  {
+   "command": "summon bee 1.5 -60 -1.5 {Tags:[\"crowd\",\"n9\"],Silent:1b,PersistenceRequired:1b,Rotation:[180f,0f]}"
+  },
+  {
+   "command": "summon frog 4.5 -60 -1.5 {Tags:[\"crowd\",\"n10\"],Silent:1b,PersistenceRequired:1b,Rotation:[180f,0f]}"
+  },
+  {
+   "command": "summon turtle 7.5 -60 -1.5 {Tags:[\"crowd\",\"n11\"],Silent:1b,PersistenceRequired:1b,Rotation:[180f,0f]}"
+  },
+  {
+   "command": "summon parrot -7.5 -60 1.5 {Tags:[\"crowd\",\"n12\"],Silent:1b,PersistenceRequired:1b,Rotation:[180f,0f]}"
+  },
+  {
+   "command": "summon piglin -4.5 -60 1.5 {Tags:[\"crowd\",\"n13\"],Silent:1b,PersistenceRequired:1b,Rotation:[180f,0f]}"
+  },
+  {
+   "command": "summon warden -1.5 -60 1.5 {NoAI:1b,Tags:[\"crowd\",\"n14\"],Silent:1b,PersistenceRequired:1b,Rotation:[180f,0f]}"
+  },
+  {
+   "wait": 6000
+  },
+  {
+   "shot": "15 mobs that walk"
+  },
+  {
+   "command": "summon ravager 1.5 -60 1.5 {Tags:[\"crowd\",\"n15\"],Silent:1b,PersistenceRequired:1b,Rotation:[180f,0f]}"
+  },
+  {
+   "command": "summon husk 4.5 -60 1.5 {Tags:[\"crowd\",\"n16\"],Silent:1b,PersistenceRequired:1b,Rotation:[180f,0f]}"
+  },
+  {
+   "command": "summon armadillo 7.5 -60 1.5 {Tags:[\"crowd\",\"n17\"],Silent:1b,PersistenceRequired:1b,Rotation:[180f,0f]}"
+  },
+  {
+   "command": "summon goat -7.5 -60 4.5 {Tags:[\"crowd\",\"n18\"],Silent:1b,PersistenceRequired:1b,Rotation:[180f,0f]}"
+  },
+  {
+   "command": "summon hoglin -4.5 -60 4.5 {Tags:[\"crowd\",\"n19\"],Silent:1b,PersistenceRequired:1b,Rotation:[180f,0f]}"
+  },
+  {
+   "command": "summon llama -1.5 -60 4.5 {Tags:[\"crowd\",\"n20\"],Silent:1b,PersistenceRequired:1b,Rotation:[180f,0f]}"
+  },
+  {
+   "command": "summon copper_golem 1.5 -60 4.5 {Tags:[\"crowd\",\"n21\"],Silent:1b,PersistenceRequired:1b,Rotation:[180f,0f]}"
+  },
+  {
+   "command": "summon phantom 4.5 -60 4.5 {Tags:[\"crowd\",\"n22\"],Silent:1b,PersistenceRequired:1b,Rotation:[180f,0f]}"
+  },
+  {
+   "command": "summon pillager 7.5 -60 4.5 {Tags:[\"crowd\",\"n23\"],Silent:1b,PersistenceRequired:1b,Rotation:[180f,0f]}"
+  },
+  {
+   "command": "summon vindicator -7.5 -60 7.5 {Tags:[\"crowd\",\"n24\"],Silent:1b,PersistenceRequired:1b,Rotation:[180f,0f]}"
+  },
+  {
+   "command": "summon camel -4.5 -60 7.5 {Tags:[\"crowd\",\"n25\"],Silent:1b,PersistenceRequired:1b,Rotation:[180f,0f]}"
+  },
+  {
+   "command": "summon fox -1.5 -60 7.5 {Tags:[\"crowd\",\"n26\"],Silent:1b,PersistenceRequired:1b,Rotation:[180f,0f]}"
+  },
+  {
+   "command": "summon allay 1.5 -60 7.5 {Tags:[\"crowd\",\"n27\"],Silent:1b,PersistenceRequired:1b,Rotation:[180f,0f]}"
+  },
+  {
+   "command": "summon panda 4.5 -60 7.5 {Tags:[\"crowd\",\"n28\"],Silent:1b,PersistenceRequired:1b,Rotation:[180f,0f]}"
+  },
+  {
+   "command": "summon stray 7.5 -60 7.5 {Tags:[\"crowd\",\"n29\"],Silent:1b,PersistenceRequired:1b,Rotation:[180f,0f]}"
+  },
+  {
+   "wait": 6000
+  },
+  {
+   "shot": "30 mobs that walk"
+  },
+  {
+   "key": "F3"
+  },
+  {
+   "wait": 300
+  },
+  {
+   "shot": "thirty without the numbers"
+  },
+  {
+   "stand": [
+    0.5,
+    0,
+    14.5
+   ],
+   "look": [
+    0.5,
+    1,
+    2
+   ]
+  },
+  {
+   "wait": 3000
+  },
+  {
+   "shot": "from the other side"
+  },
+  {
+   "stand": [
+    0.5,
+    0,
+    3.5
+   ],
+   "look": [
+    0.5,
+    1,
+    14
+   ]
+  },
+  {
+   "wait": 3000
+  },
+  {
+   "shot": "in the middle"
+  },
+  {
+   "key": "F3"
+  },
+  {
+   "wait": 3000
+  },
+  {
+   "shot": "in the middle with numbers"
+  }
+ ]
+}
