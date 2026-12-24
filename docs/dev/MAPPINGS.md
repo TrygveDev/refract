@@ -273,6 +273,12 @@ each item as, and writes that at once: the stand-in with its real name and this 
 renamed, and before 1.13 the number and the variant. The answer is the one the steps come to for a stack in the hand. It
 is worked out once per connection, at the login, for clients of 1.11 to 1.20.2; it takes up to 0.2 ms.
 
+**The blocks a tool may break** and those a block may go on, in adventure mode, are a list the game asks itself: it looks up the
+block it *sees* there. A newer block is another one on an older game, and with the pack a borrowed one. So the newest step, where the
+server's own numbers still stand, adds to such a list every block the client shows for the ones in it (`engine/types/rules.calx`).
+Where the client's own list would then name the wrong blocks, the step hides it and writes the real names below the item.
+The step that writes NBT, `s765_766`, writes the names of the client at the end of the chain (`engine/gen/blocks.calx`), and numbers before 1.13.
+
 Each step marks for itself, so a stack may carry several. Only the first adds a name. Where no name or
 mark is added: what a trade costs from 1.20.5 and slot displays that hold only an item, since neither
 has room for components. From 1.21.5 a click carries hashes of the client's stacks and is not
