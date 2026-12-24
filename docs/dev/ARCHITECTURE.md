@@ -345,10 +345,14 @@ digging speed that makes both take as long: a modifier on `block_break_speed` fr
 and mining fatigue without a picture before. It writes these packets as the server would and
 the steps translate them. It watches the server's own effects and modifiers to put them
 back afterwards, so the host has to tell the engine the time (`clock`) while `times` says so. A block the
-client breaks at one click is gone before any speed gets there. For that one the engine tells the server at
+client breaks at one click is gone before any speed gets there. If it has a hardness, the engine tells the server at
 once that the dig is done, which has the server dig on by itself until its own time is up, and shows the
 client the block again if that takes long. From then on a speed does help: a player who keeps the button down digs it, with cracks,
-for as long as the server still needs. From 1.19 on the client puts every such block back by itself, so there that goes for the quicker ones too. How hard every block of every version is comes from the games ([tools/blocks](../../tools/blocks/README.md)).
+for as long as the server still needs. From 1.19 on the client puts every such block back by itself, so there that goes for the quicker ones too.
+One without any hardness breaks at every speed but 0, which gives 0 / 0 in the game's sum, and that never comes to a whole. So the engine shows the block
+again and gives the client no speed, for as long as it digs that block (`Slow`). The client then can't tell how far it is or that it is done: the engine draws the cracks,
+tells the server to finish, and plays the block's end. Whether the button is still down it hears from the arm, which swings in every tick of a dig. The speed goes back when the block goes, when the player
+lets go or digs something else, 0.7 s after a click that nothing follows, and with a new life or world. How hard every block of every version is comes from the games ([tools/blocks](../../tools/blocks/README.md)).
 
 A third is what a game does by itself when its player clicks a mob. It goes by the item it shows: an orange candle
 shown as a dye colors a sheep up to 1.15.2, and a bucket of powder snow becomes milk at a cow on every version that shows it as a

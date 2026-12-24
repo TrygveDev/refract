@@ -12,6 +12,7 @@ import { predictClick } from './clicks.js'
 import { blockNames } from './compare.js'
 import { OwnScreen, Screens, craftsItself, dragClicks, localResult, predictDrag, predictIn } from './menu.js'
 import { hashed } from './checksum.js'
+import { hold } from './held-button.js'
 import { isEmpty, tellable } from './items.js'
 import { total } from './player.js'
 import { BlockPredictions } from './predictions.js'
@@ -256,11 +257,12 @@ export class MineflayerDriver {
     await sleep(100)
   }
 
-  /** How long the game would dig at the block from now on, in milliseconds: 0 if it breaks at one click. */
+  /** How long the game would dig at the block from now on, in milliseconds: 0 if it breaks at one click, and forever without any speed. */
   digMs (pos) {
     const { bot } = this
     const block = bot.blockAt(this.toClient(pos))
     const [ms, speed] = [bot.digTime(block), this.breakSpeed()]
+    if (speed === 0 || !this.hasted()) return Infinity
     if (ms > 0 || speed >= 1 || !block.hardness) return ms / speed
     return pastOneClick(speed, () => {
       const { effects } = bot.entity
@@ -274,6 +276,13 @@ export class MineflayerDriver {
   breakSpeed () {
     const own = Object.entries(this.bot.entity.attributes ?? {}).find(([name]) => name.endsWith('block_break_speed'))
     return own ? total(own[1]) : 1
+  }
+
+  /** Whether haste and conduit power leave the player any speed. mineflayer leaves levels below 0 out. */
+  hasted () {
+    const { effects } = this.bot.entity
+    const level = name => (effects[this.bot.registry.effectsByName[name]?.id]?.amplifier ?? -1) + 1
+    return 1 + 0.2 * Math.max(level('Haste'), this.protocol >= 393 ? level('ConduitPower') : -Infinity) > 0
   }
 
   sequence () { return this.bot._nextSequence() }
@@ -294,11 +303,9 @@ export class MineflayerDriver {
    * progress tick by tick, so an effect that comes during the dig counts from then on.
    */
   async dig (pos, { face = 1, ms }) {
-    const at = this.toClient(pos)
     await this.lookAt(pos)
-    let sequence = this.sequence()
-    this.action(0, at, face, sequence)
-    this.bot.swingArm()
+    let sequence = this.hit(pos, face)
+    this.wave()
     if (ms > 0) {
       const first = this.digMs(pos)
       let last = Date.now()
@@ -311,9 +318,31 @@ export class MineflayerDriver {
         this.alive()
         this.bot.swingArm()
       }
-      sequence = this.sequence()
-      this.action(2, at, face, sequence)
+      sequence = this.finish(pos, face)
     }
+    this.remove(pos, sequence)
+  }
+
+  /** The left button held at a block (held-button.js). */
+  async hold (pos, options) {
+    await this.lookAt(pos)
+    return hold(this, pos, options)
+  }
+
+  hit (pos, face) { return this.told(0, pos, face) }
+  finish (pos, face) { return this.told(2, pos, face) }
+  giveUp (pos, face) { this.action(1, this.toClient(pos), face) }
+  wave () { this.bot.swingArm() }
+
+  told (status, pos, face) {
+    const sequence = this.sequence()
+    this.action(status, this.toClient(pos), face, sequence)
+    return sequence
+  }
+
+  /** The game takes a block away by itself. */
+  remove (pos, sequence) {
+    const at = this.toClient(pos)
     if (this.predictions) this.predictions.predict(at, 0, sequence)
     else this.bot._updateBlockState(at, 0)
   }
