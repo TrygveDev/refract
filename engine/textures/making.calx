@@ -1010,8 +1010,15 @@ fn a_start_in_the_middle_begins_again() {
 @test
 fn a_slow_server_gets_there_in_smaller_steps() {
     var h = pretend(4)
-    // A step adds one batch at the least: up to 116 KB of a piece, and a head for each of its 128 files.
-    h.most = 135000
+    // A step adds one batch at the least, so no server gets there that lets less pass than the largest one.
+    let r = recipe()
+    h.most = 0
+    for pack in 0usize..4 {
+        for n in 0usize..r.batches {
+            let (from, to) = (r.before(pack, n), r.before(pack, n + 1))
+            h.most = h.most.max(to.bytes - from.bytes).max(to.lines - from.lines)
+        }
+    }
     h.starts()
     _ = h.runs(20000)
     assert(h.finished() and h.faults.len() > 0usize, "{h.log}, lost at {h.faults}")
