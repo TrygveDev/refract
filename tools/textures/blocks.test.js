@@ -137,6 +137,17 @@ test('a carpet may go on what the client has nothing of, and a slab may not', ()
   assert.deepEqual([why(1, 477), why(8, 477), why(1, 404)], [undefined, 'shape', 'shape'])
 })
 
+test('ice that no older game has goes on nothing that slides less than its stand-in', () => {
+  const why = (friction, standIn) => match([block('blue_ice', [look()], { friction: 0.989 })], spareOf(game({ target: { ...TARGET, friction } })).spare, () => ({ ...now, facts: facts({ friction: standIn }) }), 340).left[0]?.why
+  assert.deepEqual([why(0.6, 0.98), why(0.98, 0.98), why(0.6, 0.6), why(0.6, 0.989)], ['shape', undefined, undefined, 'shape'])
+})
+
+test('with armor stands what is farthest from its stand-in goes first, and planks before other building blocks but not before trees', () => {
+  const list = ['deepslate_bricks', 'cherry_planks', 'red_poplar_leaves', 'azalea', 'crafter', 'mud', 'deepslate_iron_ore'].map(name => block(name, [look()]))
+  const often = new Map(list.map(b => [b.name, { mud: { place: 0, files: 9, wild: 9 }, red_poplar_leaves: { place: 1, files: 3, wild: 3 }, azalea: { place: 1, files: 9, wild: 9 } }[b.name] ?? { place: 2, files: 0, wild: 0 }]))
+  assert.deepEqual(fromAfar(list, often, b => ({ cherry_planks: 1, azalea: 11, deepslate_bricks: 23 }[b.name] ?? 30)).map(b => b.name), ['mud', 'red_poplar_leaves', 'cherry_planks', 'deepslate_bricks', 'azalea', 'crafter', 'deepslate_iron_ore'])
+})
+
 test('with armor stands what players sow waits for what lies in the woods', () => {
   const list = ['torchflower_crop', 'leaf_litter'].map(name => block(name, [look()]))
   const often = new Map(list.map(b => [b.name, { place: 1, files: 4, wild: 4 }]))

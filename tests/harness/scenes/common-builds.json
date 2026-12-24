@@ -1,0 +1,182 @@
+{
+  "commands": [
+    "time set noon",
+    "gamerule advance_time false",
+    "gamerule spawn_mobs false",
+    "gamerule random_tick_speed 0",
+    "gamemode creative {player}",
+    "fill 0 -60 8 1 -59 8 crimson_planks strict",
+    "fill 2 -60 8 2 -59 8 stripped_crimson_stem strict",
+    "fill 3 -60 8 3 -59 8 stripped_crimson_hyphae strict",
+    "fill 0 -58 8 3 -58 8 crimson_stairs[facing=south] strict",
+    "fill 0 -60 7 3 -60 7 crimson_slab strict",
+    "fill 6 -60 8 7 -59 8 mangrove_planks strict",
+    "fill 8 -60 8 8 -59 8 stripped_mangrove_log strict",
+    "fill 9 -60 8 9 -59 8 mangrove_log strict",
+    "fill 6 -58 8 9 -58 8 mangrove_stairs[facing=south] strict",
+    "fill 6 -60 7 9 -60 7 mangrove_slab strict",
+    "fill 12 -60 8 13 -59 8 cherry_planks strict",
+    "fill 14 -60 8 14 -59 8 stripped_cherry_log strict",
+    "fill 15 -60 8 15 -59 8 cherry_log strict",
+    "fill 12 -58 8 15 -58 8 cherry_stairs[facing=south] strict",
+    "fill 12 -60 7 15 -60 7 cherry_slab strict",
+    "fill 18 -60 8 19 -59 8 warped_planks strict",
+    "fill 20 -60 8 20 -59 8 stripped_warped_stem strict",
+    "fill 21 -60 8 21 -59 8 stripped_warped_hyphae strict",
+    "fill 18 -58 8 21 -58 8 warped_stairs[facing=south] strict",
+    "fill 18 -60 7 21 -60 7 warped_slab strict",
+    "fill 24 -60 8 25 -59 8 pale_oak_planks strict",
+    "fill 26 -60 8 26 -59 8 pale_oak_log strict",
+    "fill 27 -60 8 27 -59 8 pale_oak_wood strict",
+    "fill 24 -58 8 27 -58 8 pale_oak_stairs[facing=south] strict",
+    "fill 24 -60 7 27 -60 7 pale_oak_slab strict",
+    "fill 30 -60 8 31 -59 8 polished_blackstone_bricks strict",
+    "fill 32 -60 8 32 -59 8 polished_deepslate strict",
+    "fill 33 -60 8 33 -59 8 deepslate_bricks strict",
+    "fill 30 -58 8 33 -58 8 polished_blackstone_brick_stairs[facing=south] strict",
+    "fill 30 -60 7 33 -60 7 polished_blackstone_brick_slab strict",
+    "fill 36 -60 8 37 -59 8 red_concrete strict",
+    "fill 38 -60 8 38 -59 8 red_wool strict",
+    "fill 39 -60 8 39 -59 8 resin_bricks strict",
+    "fill 36 -58 8 39 -58 8 red_concrete_stairs[facing=south] strict",
+    "fill 36 -60 7 39 -60 7 red_concrete_slab strict",
+    "fill 42 -60 8 43 -59 8 deepslate_tiles strict",
+    "fill 44 -60 8 44 -59 8 gray_wool strict",
+    "fill 45 -60 8 45 -59 8 smooth_basalt strict",
+    "fill 42 -58 8 45 -58 8 deepslate_tile_stairs[facing=south] strict",
+    "fill 42 -60 7 45 -60 7 deepslate_tile_slab strict",
+    "fill 60 -60 8 60 -57 8 scaffolding[distance=0,bottom=false] strict",
+    "fill 61 -57 8 62 -57 8 scaffolding[distance=1,bottom=true] strict",
+    "fill 58 -60 9 58 -57 9 scaffolding[distance=0,bottom=false] strict",
+    "fill 56 -60 10 59 -57 10 stone strict",
+    "setblock 66 -60 6 turtle_egg[eggs=1] strict",
+    "setblock 66 -60 8 sea_pickle[pickles=1,waterlogged=false] strict",
+    "setblock 68 -60 6 turtle_egg[eggs=2] strict",
+    "setblock 68 -60 8 sea_pickle[pickles=2,waterlogged=false] strict",
+    "setblock 70 -60 6 turtle_egg[eggs=3] strict",
+    "setblock 70 -60 8 sea_pickle[pickles=3,waterlogged=false] strict",
+    "setblock 72 -60 6 turtle_egg[eggs=4] strict",
+    "setblock 72 -60 8 sea_pickle[pickles=4,waterlogged=false] strict",
+    "setblock 66 -60 10 amethyst_cluster[facing=up] strict",
+    "setblock 68 -60 10 large_amethyst_bud[facing=up] strict",
+    "setblock 70 -60 10 brain_coral[waterlogged=false] strict",
+    "setblock 72 -60 10 brain_coral_fan[waterlogged=false] strict",
+    "setblock 11 -60 0 barrier",
+    "setblock 35 -60 0 barrier",
+    "setblock 69 -60 3 barrier",
+    "setblock 32 -59 -33 barrier"
+  ],
+  "steps": [
+    {
+      "key": "F1"
+    },
+    {
+      "stand": [
+        11.5,
+        1,
+        0.5
+      ],
+      "look": [
+        11.5,
+        1.2,
+        8
+      ]
+    },
+    {
+      "wait": 3500
+    },
+    {
+      "shot": "red, pink and teal wood"
+    },
+    {
+      "stand": [
+        35.5,
+        1,
+        0.5
+      ],
+      "look": [
+        35.5,
+        1.2,
+        8
+      ]
+    },
+    {
+      "wait": 2000
+    },
+    {
+      "shot": "pale oak, blackstone, red concrete and deepslate"
+    },
+    {
+      "stand": [
+        60.5,
+        0,
+        3.5
+      ],
+      "look": [
+        60.2,
+        2,
+        8.5
+      ]
+    },
+    {
+      "wait": 2000
+    },
+    {
+      "shot": "scaffolding"
+    },
+    {
+      "stand": [
+        59.5,
+        0,
+        6.5
+      ],
+      "look": [
+        60.5,
+        1.8,
+        8.5
+      ]
+    },
+    {
+      "wait": 2000
+    },
+    {
+      "shot": "scaffolding from close by"
+    },
+    {
+      "stand": [
+        69.5,
+        1,
+        3.5
+      ],
+      "look": [
+        69.5,
+        0,
+        7.5
+      ]
+    },
+    {
+      "wait": 2000
+    },
+    {
+      "shot": "eggs and pickles"
+    },
+    {
+      "stand": [
+        32.5,
+        2,
+        -32.5
+      ],
+      "look": [
+        32.5,
+        1,
+        8
+      ]
+    },
+    {
+      "wait": 3000
+    },
+    {
+      "shot": "all of it from 40 blocks away"
+    }
+  ]
+}
