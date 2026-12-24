@@ -15,15 +15,15 @@
 ///   coats:  items: the ones they go as; patterns: count of states, and for each of those its count of models and their
 ///           numbers among the block's times 8, plus which side of the block it is shown from (`Model`); blocks: first state since, pattern, first model, which of the items
 ///   mobs:   type, which of the type's looks times 2, plus 1 if it is a baby's, how wide its shadow is and how high it stands in hundredths of a block, and its layers: which shape
-///           times 16, plus 1 if it shines, 2 if it is dyed, 4 if it has models for when it is hurt and 8 if it never turns red, and the number of its first model behind `MOB_BASE` and one more, or 0 for what the mob has inside.
-///           Where items are told apart by wear, that number is the wear, and behind it the item that has it. Then what it can
+///           times 32, plus 1 if it shines, 2 if it is dyed, 4 if it has models for when it is hurt, 8 if it never turns red and 16 if its models are at `MOB_PLACES`, and the number of its first model behind `MOB_BASE` and one more, or 0 for what the mob has inside.
+///           Where items are told apart by wear, that number is the wear, and behind it the item that has it. Then which of `MOB_PLACES`, if any, and what it can
 ///           wear: slot, item, how large the mob is below it in ten thousandths, from how high up in thousandths of a block, and its layers
 /// names: item since, text name in the game's registry or nothing, text English name or nothing, how rare it is,
 ///   slot it is worn in or 0, and with a slot: text what it looks like there
 /// ```
 module textures.looks
 
-import gen.looks.{LOOKS}
+import gen.looks.{LOOKS, MOB_PLACES}
 import std.bytes.{hex}
 import textures.trims.{TRIMS_FROM}
 import textures.worn.{Base}
@@ -338,10 +338,18 @@ pub struct Layer {
     pub reddens: bool = false
     /// Whether it stays as it is when the mob is hurt.
     pub stays: bool = false
-    /// The model of its first bone. Those of the others follow. Or `INSIDE`, and the shape only says where that is.
+    /// The model of its first bone. Those of the others follow, if it has no `places`. Or `INSIDE`, and the shape only says where that is.
     pub number: i32
     /// Where models are told apart by wear, the item that has them, by its ID, and `number` is how worn it is.
     pub item: i32 = 0
+    /// If it shares models with others (`gen.looks.MOB_PLACES`): how many there are together, and which of them each of its bones has, four bits for one.
+    pub family: i32 = 0
+    pub places: u64 = 0
+}
+
+impl Layer {
+    /// How far behind its first model that of bone `i` is.
+    pub fn place(self, i: usize) -> i32 { return if self.family == 0 { i32.wrap(i) } else { i32.wrap(self.places >> u32.wrap(i * 4) & 15) } }
 }
 
 /// All a pack changes.
@@ -363,7 +371,7 @@ pub struct Looks {
     pub bases: u32
 }
 
-const FORMAT: u8 = 13
+const FORMAT: u8 = 14
 const MOST: usize = 65536
 // How a table says `How.Worn`.
 const WORN: u8 = 3
@@ -660,7 +668,8 @@ fn layers_in(r: mut Reader, how: How) -> List<Layer> ! WireError {
     for _ in 0usize..(try r.count(MOST)) {
         let (shape, model) = (try r.varint(), try r.varint())
         let item = if how == How.Worn and model != 0 { try r.varint() } else { 0 }
-        out.push(Layer { shape: usize.wrap(shape / 16), shines: shape % 2 == 1, dyed: shape / 2 % 2 == 1, reddens: shape / 4 % 2 == 1, stays: shape / 8 % 2 == 1, number: if model == 0 { INSIDE } else if item != 0 { model } else { MOB_BASE + model - 1 }, item: item })
+        let (family, places) = if shape / 16 % 2 == 1 { MOB_PLACES[usize.wrap(try r.varint()) % MOB_PLACES.len()] } else { (0, 0u64) }
+        out.push(Layer { family: family, places: places, shape: usize.wrap(shape / 32), shines: shape % 2 == 1, dyed: shape / 2 % 2 == 1, reddens: shape / 4 % 2 == 1, stays: shape / 8 % 2 == 1, number: if model == 0 { INSIDE } else if item != 0 { model } else { MOB_BASE + model - 1 }, item: item })
     }
     return out
 }

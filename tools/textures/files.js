@@ -11,6 +11,8 @@ export const copy = file => ({ kind: 1, file })
 export const tint = (file, color, redder) => ({ kind: 2, file, color, ...redder && { redder } })
 /** The same, filled up to a square with nothing. */
 export const square = (file, color, redder) => ({ kind: 10, file, color, ...redder && { redder } })
+/** The same for a mob's picture, which stays as wide as it is. */
+export const repaint = (file, color, redder) => ({ kind: 11, file, color, ...redder && { redder } })
 export const isSquare = png => png.readUInt32BE(16) === png.readUInt32BE(20)
 /** The picture `file`, whose dots that show let all but `alpha` of 255 through. */
 export const faint = (file, alpha) => ({ kind: 3, file, alpha })

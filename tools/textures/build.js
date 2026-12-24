@@ -23,7 +23,7 @@ import { clear, engine, keep, kept, keyOf, sources, tables } from './kept.js'
 import { Lanes } from './lanes.js'
 import { above, below } from './mappings.js'
 import { FLAT } from './old.js'
-import { MOB_NUMBERS, SHEETS, TYPES, dressMobs } from './mobs.js'
+import { MOB_NUMBERS, PLACES, SHEETS, TYPES, dressMobs } from './mobs.js'
 import { MINECRAFT_DATA, OUT, ROOT } from './places.js'
 import { Bytes, filesOf, finish, plan, recipe } from './recipe.js'
 import { report } from './report.js'
@@ -124,9 +124,10 @@ export function table (packs, sizes) {
     one.varint(mobs.length)
     const drawn = layers => {
       one.varint(layers.length)
-      for (const { shape, shines, dyed, reddens, stays, number, item } of layers) {
-        one.varint(shape * 16 + (stays ? 8 : 0) + (reddens ? 4 : 0) + (dyed ? 2 : 0) + (shines ? 1 : 0)).varint(!number || item ? number ?? 0 : number - MOB_NUMBERS + 1)
+      for (const { shape, shines, dyed, reddens, stays, placed, number, item } of layers) {
+        one.varint(shape * 32 + (placed === undefined ? 0 : 16) + (stays ? 8 : 0) + (reddens ? 4 : 0) + (dyed ? 2 : 0) + (shines ? 1 : 0)).varint(!number || item ? number ?? 0 : number - MOB_NUMBERS + 1)
         if (how(protocols[0]) === 3 && number) one.varint(item)
+        if (placed !== undefined) one.varint(placed)
       }
     }
     for (const { type, kind, baby, shadow, high = entityHeight(type) / (baby ? 2 : 1), layers, gear } of mobs) {
@@ -140,7 +141,7 @@ export function table (packs, sizes) {
     }
     out.varint(one.length).raw(one.done())
   }
-  const head = new Bytes().raw('RFLK').raw([13])
+  const head = new Bytes().raw('RFLK').raw([14])
   return head.u32(head.length + 4 + out.length).raw(out.done()).raw(names.done()).done()
 }
 
@@ -183,6 +184,12 @@ ${Object.entries(TYPES).map(knownOf).join('\n')}
 /// 1 has that bit, 2 is that number, or 3 is a time that is still to come. With 4 it is the color of its collar, which is that number while the server says nothing of it.
 pub const MOB_STATES: [(str, u8, u8, i32, i32); ${more.length}] = [
 ${more.join('\n')}
+]
+
+/// Where the models of a layer are if they don't just follow each other, because others have some of them too: how many there are of its family, and which of them each of
+/// its bones has, four bits for one, the first in the lowest.
+pub const MOB_PLACES: [(i32, u64); ${PLACES.length}] = [
+${PLACES.map(is => `    (${is}),`).join('\n')}
 ]
 `
 

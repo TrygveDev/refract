@@ -106,7 +106,7 @@ fn looks_of(protocol: i32) -> List<Mob> {
     for (slot, item, number) in [(6, ARMOR, 74), (7, SADDLE, 76)] { gear.push(Gear { slot: slot, item: item, layers: [Layer { shape: 2, shines: false, number: MOB_BASE + number }] }) }
     looks.push(Mob { kind: kind_of("nautilus"), look: 0, shadow: 0.7, high: 0.95, layers: [Layer { shape: 0, shines: false, number: MOB_BASE + 70 }], gear: gear })
     // A wolf that isn't pale, one that is angry, and one that is tame or sits, with a collar that has a model for each color and part.
-    for (look, shape, collar) in [(1, 0usize, 0usize), (10, 1, 0), (19, 0, 3), (28, 0, 3), (55, 1, 3)] {
+    for (look, shape, collar) in [(1, 0usize, 0usize), (10, 1, 0), (19, 0, 3), (28, 0, 3), (55, 2, 3)] {
         var layers: List<Layer> = [Layer { shape: shape, shines: false, number: MOB_BASE + (if shape == 0 { 78 } else { 82 }) }]
         if collar != 0 { layers.push(Layer { shape: collar, shines: false, dyed: true, stays: true, number: MOB_BASE + 90 }) }
         looks.push(Mob { kind: kind_of("wolf"), look: look, shadow: 0.5, high: 0.85, layers: layers })
@@ -116,6 +116,10 @@ fn looks_of(protocol: i32) -> List<Mob> {
     looks.push(Mob { kind: kind_of("sheep"), look: 0, baby: true, shadow: 0.35, high: 0.65, layers: [Layer { shape: 0, shines: false, number: MOB_BASE + 126 }, wool] })
     looks.push(Mob { kind: kind_of("sheep"), look: 1, baby: true, shadow: 0.35, high: 0.65, layers: [Layer { shape: 0, shines: false, number: MOB_BASE + 126 }] })
     for (look, number) in [(2, 200), (5, 204)] { looks.push(Mob { kind: kind_of("villager"), look: look, baby: true, shadow: 0.25, high: 0.98, layers: [Layer { shape: 0, shines: false, number: MOB_BASE + number }] }) }
+    // A fox, and one that sits, which has a body of its own and the other's head and legs. A white fish, and two of the usual ones: an orange one and a gray one with red on it.
+    looks.push(Mob { kind: kind_of("fox"), look: 0, shadow: 0.4, high: 0.7, layers: [Layer { shape: 0, shines: false, family: 6, places: 0x3210, number: MOB_BASE + 210 }] })
+    looks.push(Mob { kind: kind_of("fox"), look: 2, shadow: 0.4, high: 0.7, layers: [Layer { shape: 0, shines: false, family: 6, places: 0x2150, number: MOB_BASE + 210 }] })
+    for (look, number) in [(0, 216), (65536, 220), (7 * 65536 + 14 * 16777216, 224)] { looks.push(Mob { kind: kind_of("tropical_fish"), look: look, shadow: 0.2, high: 0.4, layers: [Layer { shape: 0, shines: false, number: MOB_BASE + number }] }) }
     // Up to 1.13.2 the models are looks of an item that wears out, and those in red come behind them.
     if protocol < 477 {
         for look in mut looks {
@@ -221,6 +225,14 @@ fn named(all: List<Drawn>) -> List<(String, List<u8>)> {
 }
 
 fn count(all: List<(String, List<u8>)>, name: str) -> usize { return all.filter(|p| p.0 == name).len() }
+
+// Which displays come, and which go.
+fn ids_come(all: List<(String, List<u8>)>) -> List<i32> { return all.filter(|p| p.0 == "spawn_entity").map(|p| first(p.1)) }
+
+fn ids_gone(all: List<(String, List<u8>)>) -> List<i32> {
+    let bodies = all.filter(|p| p.0 == "entity_destroy").map(|p| numbers(p.1))
+    return if bodies.is_empty() { [] } else { bodies[0].copy() }
+}
 
 fn numbers(body: List<u8>) -> List<i32> {
     var r = Reader.new(body.copy())
@@ -856,16 +868,19 @@ fn a_wolf_looks_as_its_coat_its_owner_and_its_mood_have_it() {
     _ = c.spawns_a("wolf", 1, 0.0)
     assert(count(c.gets("entity_metadata", a_wolf(1, 0, 5, 3, 0)), "spawn_entity") == 0usize)
     // A wild one, a tame one, which has a collar, and one that sits.
-    for (id, flags, dye, angry, shown, first_of_collar) in [(2, 0u8, 14, -1i64, 3usize, 0), (3, 4, 14, 0, 5, 118), (4, 4, 0, 0, 5, 90), (5, 5, 3, 0, 5, 96)] {
+    var sat = List<i32>()
+    for (id, flags, dye, angry, shown, first_of_collar) in [(2, 0u8, 14, -1i64, 3usize, 0), (3, 4, 14, 0, 5, 118), (4, 4, 0, 0, 5, 90), (5, 5, 3, 0, 3, 96)] {
         _ = c.spawns_a("wolf", id, 0.0)
         let all = c.gets("entity_metadata", a_wolf(id, 1, flags, dye, angry))
         assert(count(all, "spawn_entity") == shown, "{id}: {count(all, "spawn_entity")}")
         assert(first_of_collar == 0 or models(all).contains(first_of_collar), "{id}: {models(all)}")
+        sat = ids_come(all)
     }
     // Another color, and one that gets up.
     let dyed = one_entry_of(3, 21, 1, 1)
     assert(models(c.gets("entity_metadata", dyed)).contains(92))
     let up = c.gets("entity_metadata", one_entry_of(5, 18, 0, 4))
+    assert(ids_gone(up) == sat, "{ids_gone(up)}, not {sat}")
     assert(count(up, "entity_destroy") == 1usize and models(up).contains(79) and models(up).contains(96) and not models(up).contains(83))
     // Its collar doesn't turn red with it.
     var hurt = Writer.new()
@@ -930,6 +945,31 @@ fn an_angry_wolf_calms_down_when_its_time_has_come() {
     let calm = c.gets("update_time", it_is(500))
     assert(count(calm, "entity_destroy") == 1usize and models(calm) == [79, 80, 81])
     assert(not c.l.watches(c.m, id_of("update_time")))
+}
+
+@test
+fn one_that_sits_has_most_models_of_one_that_stands() {
+    var c = joined(767, 8usize)
+    _ = c.spawns_a("fox", 1, 0.0)
+    assert(models(c.gets("entity_metadata", one_entry_of(1, 0, 0, 0))) == [211, 212, 213])
+    let sits = c.gets("entity_metadata", one_entry_of(1, 19, 0, 1))
+    assert(count(sits, "entity_destroy") == 1usize and models(sits) == [215, 211, 212], "{models(sits)}")
+}
+
+// The pack has 22 of 3072 kinds. Another looks like the one of them that is most like it.
+@test
+fn a_rare_fish_looks_like_the_usual_one_nearest_to_it() {
+    var c = joined(767, 8usize)
+    for (id, variant, model) in [(1, 65536, 221), (2, 65536 + 256 * 3 + 1 + 5 * 16777216, 221), (3, 9 * 65536 + 14 * 16777216, 225), (4, 9 * 65536 + 3 * 16777216, 217), (5, 0, 217)] {
+        _ = c.spawns_a("tropical_fish", id, 0.0)
+        var w = Writer.new()
+        w.varint(id)
+        w.raw([17, 1])
+        w.varint(variant)
+        w.u8(0xFF)
+        let all = c.gets("entity_metadata", w)
+        assert(models(all).contains(model), "{id}: {models(all)}")
+    }
 }
 
 // What a cube wears on its body, behind a hand without anything in it.

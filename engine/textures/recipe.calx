@@ -49,6 +49,7 @@
 ///                                    top, how wide and high, and where it goes. Then how many more pictures there are, each as where in the
 ///                                    originals and so on, and its pieces
 ///              10 a square picture:  as 2, with nothing to be seen on the right or below, and with a list of its colors
+///              11 a mob's picture:   as 2, as wide and high as it is, and with a list of its colors
 /// 3 entries:  1 byte zip method, plus 1 if the bytes are in section 6 and not in the source, 3 bytes path, u32 where the bytes are, u32 the next
 ///             entry with the same path plus 1, u32 where in section 10 the files are that it leads to, or 0, and as a zip has it from the
 ///             CRC-32 to the length of the extra field: 16 bytes
@@ -75,7 +76,7 @@ import std.zlib.{crc32}
 import textures.bones.{FILLED, FROM_BEHIND, Role, bones, from_behind, sheet_of, walk_of, worn}
 import textures.classes.{Class}
 import textures.cutout.{Cloth, cut_out}
-import textures.picture.{Piece, Seen, dots_of, faint, sheet, squared, tinted}
+import textures.picture.{Piece, Seen, dots_of, faint, repaint, sheet, squared, tinted}
 import textures.shapes.{Given, animation, shape}
 import textures.turned.{turn_models}
 import textures.walks.{Pace, Walk, Wave, looks, pace, waving}
@@ -730,6 +731,9 @@ fn changed(kind: u8, r: mut Reader, plain: List<u8>, originals: List<u8>) -> Lis
     if kind == 10 {
         return try squared(plain, try r.bytes(4))
     }
+    if kind == 11 {
+        return try repaint(plain, try r.bytes(4))
+    }
     if kind == 3 {
         return try faint(plain, try r.u8())
     }
@@ -825,7 +829,9 @@ fn changed(kind: u8, r: mut Reader, plain: List<u8>, originals: List<u8>) -> Lis
         if kind == 8 {
             for one in mut made { if one.0.role == Role.Looks { one.0.role = eyes } }
             for (i, name) in names[0].enumerate() {
-                if made[i + 1].0.role == Role.Looks {
+                // One that lies with its head to a side, or is turned as a whole, looks nowhere else.
+                let looks_on = not turns.any(|t| t.0 == "root" or (t.0 == name and t.1[1] != 0.0))
+                if made[i + 1].0.role == Role.Looks and looks_on {
                     // How far up a head looks goes on top of how it is held, which its class only says by mistake.
                     if not turns.any(|t| t.0 == name) { made[i + 1].0.turn = [0.0, 0.0, made[i + 1].0.turn[2]] }
                 } else if turns.any(|t| t.0 == name and t.2 != none) {

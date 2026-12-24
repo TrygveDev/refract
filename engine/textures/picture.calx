@@ -50,8 +50,15 @@ fn reach(a: f64, b: f64, count: usize) -> (usize, usize) {
 /// `png` with each color multiplied by the first three of `paint`, as a client tints a block, and that much redder as the fourth says, and with its transparency. One that is wider than it is high gets empty rows below, as games
 /// before 1.14 want the pictures of blocks square.
 pub fn tinted(png: List<u8>, paint: List<u8>) -> List<u8> ! String {
-    if let made = repainted(png, paint) { return made }
+    if not is_wide(png) { if let made = repainted(png, paint) { return made } }
     return try redone(png, paint, none)
+}
+
+/// The same for the picture of a mob, which stays as wide as it is, as its models go by that. It gets a list of its colors, which is a quarter of the size.
+pub fn repaint(png: List<u8>, paint: List<u8>) -> List<u8> ! String {
+    if let made = repainted(png, paint) { return made }
+    let p = try decode(png, MOST_OF_A_MOB)
+    return try listed(p, p.width, p.height, paint)
 }
 
 /// `png` with `alpha` for each dot that shows.
@@ -79,13 +86,18 @@ fn redone(png: List<u8>, paint: List<u8>, alpha: u8?) -> List<u8> ! String {
 pub fn squared(png: List<u8>, paint: List<u8>) -> List<u8> ! String {
     let p = try decode(png, MOST_OF_A_MOB)
     let side = p.width.max(p.height)
+    return try listed(p, side, side, paint)
+}
+
+// A picture so wide and high with `p` in its upper left corner, and a list of its colors, each of which is painted.
+fn listed(p: Decoded, width: usize, height: usize, paint: List<u8>) -> List<u8> ! String {
     var known = Map<u32, u8>()
     known.insert(0, 0)
     var (colors, clear): (List<u8>, List<u8>) = ([0, 0, 0], [0])
     var rows = List<u8>()
-    for y in 0usize..side {
+    for y in 0usize..height {
         rows.push(0)
-        for x in 0usize..side {
+        for x in 0usize..width {
             if x >= p.width or y >= p.height {
                 rows.push(0)
                 continue
@@ -104,17 +116,19 @@ pub fn squared(png: List<u8>, paint: List<u8>) -> List<u8> ! String {
             rows.push(n)
         }
     }
-    return try written(side, side, 3, [("PLTE", colors), ("tRNS", clear)], rows)
+    return try written(width, height, 3, [("PLTE", colors), ("tRNS", clear)], rows)
 }
+
+fn is_wide(png: List<u8>) -> bool { return png.len() > 24usize and u32_be(png, 16usize) > u32_be(png, 20usize) }
 
 fn painted(v: u8, paint: List<u8>, channel: usize) -> u8 {
     let times = (u32(v) * u32(paint[channel]) + 127) / 255
     return u8.wrap(if channel == 0 { (times + u32(paint[3])).min(255) } else { times })
 }
 
-// The same for a picture that has a list of its colors and isn't too wide: only that list is another. So a mob's picture, which can have 192 by 192, is no work.
+// The same for a picture that has a list of its colors: only that list is another. So a mob's picture, which can have 192 by 192, is no work.
 fn repainted(png: List<u8>, paint: List<u8>) -> List<u8>? {
-    if png.len() < 33usize or png[25] != 3 or u32_be(png, 16usize) > u32_be(png, 20usize) { return none }
+    if png.len() < 33usize or png[25] != 3 { return none }
     var out = png[..8].copy()
     var at = 8usize
     while at + 12 <= png.len() {
@@ -269,6 +283,10 @@ fn a_picture_is_filled_up_to_a_square() ! String {
     let p = try decode(try squared(png, [255, 128, 255, 0]))
     assert(p.width == 64 and p.height == 64)
     assert(pixel(p, 63, 31) == (140, 50, 60, 255) and pixel(p, 0, 0).3 == 0 and pixel(p, 63, 32).3 == 0)
+    // One of a mob stays as wide as it is, and one with many dots of few colors gets smaller.
+    let made = try repaint(png, [255, 128, 255, 77])
+    let wide = try decode(made)
+    assert(wide.width == 64 and wide.height == 32 and pixel(wide, 63, 31) == (217, 50, 60, 255) and pixel(wide, 0, 0).3 == 0 and made.len() * 3 < png.len())
     // The same dots by their place in the square.
     let seen = Seen { picture: try decode(png), square: true }
     assert(seen.within(0.125, 0.0, 1.0, 0.5) == (true, true) and seen.within(0.0, 0.0, 0.125, 0.5) == (false, false))

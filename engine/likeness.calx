@@ -460,7 +460,24 @@ impl Likeness {
 
     // Which of the pack's looks a mob has. One the pack doesn't have is the usual one, and a mob whose usual look the client has itself has none for that.
     fn look_of(self, kind: i32, variant: i32, baby: bool) -> usize? {
-        return self.find(kind, variant, baby) ?? self.find(kind, 0, baby) ?? self.find(kind, 0, false)
+        return self.find(kind, variant, baby) ?? self.nearest(kind, variant, baby) ?? self.find(kind, 0, baby) ?? self.find(kind, 0, false)
+    }
+
+    // The look that is most like one the pack doesn't have, of a mob whose number is made of several: a tropical fish of 3072 kinds has its shape and pattern in the lower two bytes and
+    // its colors in the upper two. Its own color counts most and then that of its pattern.
+    fn nearest(self, kind: i32, variant: i32, baby: bool) -> usize? {
+        if variant < 65536 { return none }
+        var (best, most): (usize?, i32) = (none, 0)
+        for (i, l) in self.looks.enumerate() {
+            if l.kind != kind or l.baby != baby { continue }
+            let other = l.look ^ variant
+            let alike = (if other >> 16 & 255 == 0 { 4 } else { 0 }) + (if other >> 24 == 0 { 2 } else { 0 }) + (if other & 65535 == 0 { 1 } else { 0 })
+            if alike > most {
+                best = some(i)
+                most = alike
+            }
+        }
+        return best
     }
 
     fn find(self, kind: i32, variant: i32, baby: bool) -> usize? { return self.looks.position(|l| l.kind == kind and l.look == variant and l.baby == baby) }
@@ -517,9 +534,9 @@ impl Likeness {
         var out = List<Shown>()
         var id = b.first + 2
         for (l, fit) in self.layers(b) {
-            let many = i32.wrap(self.sheets[l.shape].bones.len())
+            let many = if l.family != 0 { l.family } else { i32.wrap(self.sheets[l.shape].bones.len()) }
             for (i, bone) in self.sheets[l.shape].bones.enumerate() {
-                let model = if l.number == INSIDE { INSIDE } else { l.number + i32.wrap(i) }
+                let model = if l.number == INSIDE { INSIDE } else { l.number + l.place(i) }
                 let colored = if l.dyed { model + b.dye * many } else { model }
                 if not bone.is_empty() { out.push(Shown { id: id, shape: l.shape, bone: i, number: colored, item: l.item, red: if l.reddens { colored + many * (if l.dyed { DYES } else { 1 }) } else { 0 }, by: (fit ?? Fit {}).by, shines: l.shines, worn: fit == none or l.stays }) }
                 id += 1
@@ -955,10 +972,15 @@ impl Likenesses {
         b.known = true
         if b.ends != 0 { m.awaits = true }
         let shown = b.first != 0
-        let before = b.look
-        if variant != b.variant or baby != b.baby { b.look = m.look_of(b.kind, b.variant, b.baby) }
-        // Another look, and a name, are rare enough for all of it to be shown anew.
-        if shown and (before != b.look or named != b.named or name != b.name or dye != b.dye) { self.hide(m, mob, mut b, mut behind) }
+        let look = if variant != b.variant or baby != b.baby { m.look_of(b.kind, b.variant, b.baby) } else { b.look }
+        // Another look, and a name, are rare enough for all of it to be shown anew. What goes is what it had until now.
+        if shown and (look != b.look or named != b.named or name != b.name or dye != b.dye) {
+            let called = b.name.copy()
+            b.name = name.copy()
+            self.hide(m, mob, mut b, mut behind)
+            b.name = called
+        }
+        b.look = look
         self.settle(mut m, mob, mut b, mut behind)
         if not shown or b.first == 0 { return none }
         if (flags ^ b.flags) & GLOWS != 0 { self.glow(m, b, mut behind) }
