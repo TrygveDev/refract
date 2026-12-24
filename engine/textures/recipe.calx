@@ -34,10 +34,13 @@
 ///               7 a mob's parts:     how many classes more, each as where in the originals and so on; text method, the width and height of its
 ///                                    picture, ten-thousandths of its size, text picture; what the method is given: how many, and for each 0 and
 ///                                    thousandths, 1 and a yes or no or 2 and a number; and twice how many names and the names: those that move,
-///                                    and those that aren't there; and 1 if armor stands wear them, or 0. Out comes a model for each part, a line
-///                                    each (`bones.calx`)
-///               8 a mob's sheet:     as 7 up to the names, and text the field its walk is in, or nothing. Then the last class is the one that has it. Out comes where its
-///                                    parts are joined and how they move (`bones.calx`)
+///                                    and those that aren't there; how many parts are turned another way than the class has them, and for each
+///                                    text its name and three numbers in ten-thousandths of a radian; and 1 if armor stands wear them, or 0. Out
+///                                    comes a model for each part, a line each (`bones.calx`)
+///               8 a mob's sheet:     as 7 up to those, and text the field its walk is in, or nothing. Then the last class is the one that has it. And how many waves
+///                                    it moves in instead: their round, and if there are any how much faster and how strong they are, how strong at least, and how
+///                                    much legs and clock count, and for each which bone, around which axis, how far, how often, from where and what more
+///                                    (`Wave`), in ten-thousandths but for the first two. Out comes where its parts are joined and how they move (`bones.calx`)
 /// 3 entries:  1 byte zip method, plus 1 if the bytes are in section 6 and not in the source, 3 bytes path, u32 where the bytes are, u32 the next
 ///             entry with the same path plus 1, u32 where in section 10 the files are that it leads to, or 0, and as a zip has it from the
 ///             CRC-32 to the length of the extra field: 16 bytes
@@ -67,7 +70,7 @@ import textures.cutout.{Cloth, cut_out}
 import textures.picture.{Seen, dots_of, squared, tinted}
 import textures.shapes.{Given, animation, shape}
 import textures.turned.{turn_models}
-import textures.walks.{Pace, dangling, looks, pace}
+import textures.walks.{Pace, Walk, Wave, looks, pace, waving}
 import textures.zip.{end, list_in, short, unpack}
 import wire.{MAX_STRING, Reader}
 
@@ -754,6 +757,8 @@ fn changed(kind: u8, r: mut Reader, plain: List<u8>, originals: List<u8>) -> Lis
         for i in 0usize..2 {
             for _ in 0usize..(try r.count(MOST)) { names[i].push(try r.string(MAX_STRING)) }
         }
+        var turns = List<(String, [f64; 3])>()
+        for _ in 0usize..(try r.count(MOST)) { turns.push((try r.string(MAX_STRING), [try part_of(mut r), try part_of(mut r), try part_of(mut r)])) }
         let field = if kind == 8 { try r.string(MAX_STRING) } else { String() }
         // A mob with a walk of its own has the class of that last.
         let moves: Class? = if field == "" { none } else { classes.pop() }
@@ -762,6 +767,10 @@ fn changed(kind: u8, r: mut Reader, plain: List<u8>, originals: List<u8>) -> Lis
         var made_of = try shape(classes, method, given, (width, height), f32.nearest(f64(scale) / 10000.0))
         // Down is the way y goes in a shape.
         made_of.parts[0].pose.at[1] += f32.nearest(f64(lower) / 1000.0)
+        for (name, turn) in turns {
+            let at = made_of.parts.position(|p| p.name == name) else fail "there is no {name} to turn"
+            for axis in 0usize..3 { made_of.parts[at].pose.turn[axis] = f32.nearest(turn[axis]) }
+        }
         // Whether the head of an armor stand wears it, and that in a game that takes only square pictures for a model, and no model without a box.
         let worn_as = if kind == 7 { try r.varint() } else { 0 }
         if worn_as == 2 {
@@ -773,7 +782,16 @@ fn changed(kind: u8, r: mut Reader, plain: List<u8>, originals: List<u8>) -> Lis
         var made = try bones(made_of, names[0], names[1], picture, dots)
         if kind == 8 {
             if not has_eyes { for one in mut made { if one.0.role == Role.Looks { one.0.role = Role.Still } } }
-            var own_walk = dangling(names[0])
+            let round = try part_of(mut r)
+            var own_walk = Walk {}
+            if round != 0.0 {
+                let how = Pace { faster: try part_of(mut r), gain: try part_of(mut r), rest: try part_of(mut r), legs: try part_of(mut r), clock: try part_of(mut r) }
+                var waves = List<Wave>()
+                for _ in 0usize..(try r.count(MOST)) {
+                    waves.push(Wave { bone: try number(mut r), axis: try number(mut r), far: try part_of(mut r), times: try part_of(mut r), from: try part_of(mut r), more: try part_of(mut r) })
+                }
+                own_walk = waving(names[0].len(), round, how, waves)
+            }
             if let class = moves { if let its = goes { own_walk = try walk_of(made_of, names[0], names[1], try animation(class, field), its) } }
             return sheet_of(made, own_walk)
         }
@@ -799,6 +817,12 @@ fn changed(kind: u8, r: mut Reader, plain: List<u8>, originals: List<u8>) -> Lis
     }
     out.extend(plain[at..])
     return out
+}
+
+// A number in ten-thousandths, with its sign in the lowest bit.
+fn part_of(r: mut Reader) -> f64 ! Error {
+    let n = try r.varint()
+    return f64(if n % 2 == 0 { n / 2 } else { -(n / 2) - 1 }) / 10000.0
 }
 
 @test

@@ -1,10 +1,10 @@
 /// The boxes of a made-up mob, whose class is put together here byte by byte: nothing in the repository is Mojang's.
 module textures.shapes_test
 
-import std.java.math.{sin}
+import std.java.math.{cos}
 import textures.classes.{Class}
 import textures.shapes.{Shape, animation, shape}
-import textures.walks.{POINTS, What, dangling, looks, pace}
+import textures.walks.{POINTS, Pace, Wave, What, looks, pace, waving}
 import wire.{Writer}
 
 const GEOM: str = "net/minecraft/client/model/geom/"
@@ -305,9 +305,13 @@ fn a_model_may_move_by_the_clock() ! String {
 fn is_a_tenth(n: f64) -> bool { return (n - 0.1).abs() < 0.000001 }
 
 @test
-fn tentacles_dangle_one_after_the_other() {
-    let walk = dangling(["body", "tentacle0", "tentacle1"])
-    assert(walk.bones.map(|b| b.len()) == [0usize, 0, POINTS, POINTS] and walk.clock == 1.0)
-    for i in 0usize..2 { assert((walk.at(2 + i, 0.25)![0] - (0.2 * sin(1.5707963267948966 + f64.nearest(i)) + 0.4)).abs() < 0.0001) }
-    assert(dangling(["body", "head"]).round == 0.0)
+fn what_has_no_animation_moves_in_waves() {
+    let hovers = Pace { faster: 1.0, gain: 1.0, rest: 1.0, legs: 0.0, clock: 1.0 }
+    // Two tentacles that dangle one after the other, and the second goes up and down twice as often.
+    let waves: List<Wave> = [Wave { bone: 1, axis: 0, far: 0.2, times: 1.0, from: 0.0, more: 0.4 }, Wave { bone: 2, axis: 0, far: 0.2, times: 1.0, from: 1.0, more: 0.4 }, Wave { bone: 2, axis: 4, far: 8.0, times: 2.0, from: 0.0, more: 0.0 }]
+    let walk = waving(3, 20.0, hovers, waves)
+    assert(walk.round == 20.0 and walk.bones.map(|b| b.len()) == [0usize, 0, POINTS, POINTS] and walk.clock == 1.0)
+    for i in 0usize..2 { assert((walk.at(2 + i, 0.25)![0] - (0.2 * cos(1.5707963267948966 + f64.nearest(i)) + 0.4)).abs() < 0.0001) }
+    // A model has y going down.
+    assert((walk.at(3, 0.0)![4] + 0.5).abs() < 0.0001 and (walk.at(3, 0.25)![4] - 0.5).abs() < 0.0001)
 }

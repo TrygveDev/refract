@@ -19,6 +19,12 @@ export class Bytes {
     return this.raw([...out, n])
   }
 
+  /** In ten-thousandths, with the sign in the lowest bit. */
+  part (number) {
+    const n = Math.round(number * 10000)
+    return this.varint(n < 0 ? -2 * n - 1 : 2 * n)
+  }
+
   text (s) { const b = Buffer.from(s, 'utf8'); return this.varint(b.length).raw(b) }
   u16 (n) { return this.raw([n >> 8, n & 255]) }
   u24 (n) { return this.raw([n >> 16, (n >> 8) & 255, n & 255]) }
@@ -163,7 +169,7 @@ function madeTable (p) {
       for (const [i, file] of (f.more ?? []).entries()) place(body, p.raw.get(file)).varint(f.turns[i][0]).varint(f.turns[i][1])
     }
     if (f.kind === 7 || f.kind === 8) {
-      const { method, given, size, scale, lower, bones, without, picture, walk, worn } = f.how
+      const { method, given, size, scale, lower, bones, without, turned = {}, picture, walk, waves, worn } = f.how
       body.varint(f.files.length - 1)
       for (const file of f.files.slice(1)) place(body, p.raw.get(file))
       body.text(method).varint(size[0]).varint(size[1]).varint(Math.round(scale * 10000)).varint(Math.round(lower * 1000)).text(picture)
@@ -171,8 +177,22 @@ function madeTable (p) {
       // How much larger every box is in thousandths, a yes or no, or a whole number.
       for (const g of given) typeof g === 'boolean' ? body.varint(1).varint(g ? 1 : 0) : g.grow === undefined ? body.varint(2).varint(g) : body.varint(0).varint(Math.round(g.grow * 1000))
       for (const names of [bones, without]) { body.varint(names.length); for (const name of names) body.text(name) }
-      if (f.kind === 8) body.text(walk)
-      else body.varint(worn ?? 0)
+      body.varint(Object.keys(turned).length)
+      for (const [name, turn] of Object.entries(turned)) { body.text(name); for (const n of turn) body.part(n) }
+      if (f.kind === 7) body.varint(worn ?? 0)
+      else {
+        body.text(walk).part(waves?.round ?? 0)
+        if (waves) {
+          const { faster = 1, gain = 1, rest = 0, legs = 0, clock = 0, bones: moved } = waves
+          for (const n of [faster, gain, rest, legs, clock]) body.part(n)
+          const all = Object.entries(moved).flatMap(([name, own]) => own.map(wave => [bones.indexOf(name), ...wave]))
+          body.varint(all.length)
+          for (const [bone, axis, far, times = 1, from = 0, more = 0] of all) {
+            if (bone < 0) throw new Error(`${method} has a wave for what is no bone`)
+            body.varint(bone).varint(axis).part(far).part(times).part(from).part(more)
+          }
+        }
+      }
     }
     return body
   })

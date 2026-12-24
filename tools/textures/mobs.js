@@ -34,7 +34,10 @@ const BABY_ARMADILLO = { ...ARMADILLO, classes: ['animal/armadillo/BabyArmadillo
 const ALL_BUT_ITS_SHELL = ['body', 'tail', 'head', 'head_cube', 'right_ear', 'right_ear_cube', 'left_ear', 'left_ear_cube', ...PAWS]
 const BREEZE = { classes: ['monster/breeze/BreezeModel'], walk: ['BreezeAnimation', 'IDLE'] }
 const NAUTILUS = { classes: ['animal/nautilus/NautilusModel'], bones: ['upper_mouth', 'lower_mouth'], walk: ['NautilusAnimation', 'SWIMMING'] }
-const GHAST = { classes: ['animal/ghast/HappyGhastModel'], method: 'createBodyLayer', bones: Array.from({ length: 9 }, (_, i) => `tentacle${i}`) }
+const TENTACLES = Array.from({ length: 9 }, (_, i) => `tentacle${i}`)
+// `GhastModel.animateTentacles`: the sine of three tenths of a radian a tick, and each a radian ahead of the last.
+const DANGLING = { round: 2 * Math.PI / 0.3, rest: 1, clock: 1, bones: Object.fromEntries(TENTACLES.map((name, i) => [name, [[0, 0.2, 1, i - Math.PI / 2, 0.4]]])) }
+const GHAST = { classes: ['animal/ghast/HappyGhastModel'], method: 'createBodyLayer', bones: TENTACLES, waves: DANGLING }
 // Farm animals of cold and warm places. Older games have the usual ones.
 const COW = ['animal/cow/CowModel', 'QuadrupedModel']
 const PIG = ['animal/pig/PigModel', 'QuadrupedModel']
@@ -52,7 +55,9 @@ const FROSTBITE = { classes: ['monster/zombie/FrostbiteModel', ...ZOMBIE], metho
 /**
  * Shapes by name: the model class and what it needs besides, the method, what that is given, how large its picture is where the method doesn't
  * say, how much larger the game draws the mob and how much lower, in sixteenths of a block, the parts that move and those whose boxes aren't shown. A part comes after what it hangs on. With `walk`, the class and
- * the field of its own walk, or of how it hovers. Without, its legs swing as those of most mobs do, and tentacles dangle.
+ * the field of its own walk, or of how it hovers. Without, its legs swing as those of most mobs do. With `turned`, parts that its code holds another way than they are made,
+ * and with `waves` how that has its bones go to and fro: how long a round is, how strong for its speed (`gain`) and at least (`rest`), how much its way (`legs`) and
+ * each tick (`clock`) bring it on, and for each bone around which axis (or along, 3 to 5), how far, how often in a round, from where in it, and what is always there.
  */
 export const SHAPES = {
   copper_golem: { ...GOLEM, bones: ['body', ...LIMBS] },
@@ -241,11 +246,11 @@ const numbered = LOOKS.map(look => ({
  * joined. `worn` is 1 for the head of an armor stand, and 2 for that in a game that takes only square pictures (up to 1.13.2).
  */
 export function made (name, picture, part, file, worn = 0) {
-  const { classes, method, given = [], size = [0, 0], scale = 1, lower = 0, bones, without = [], walk } = SHAPES[name]
+  const { classes, method, given = [], size = [0, 0], scale = 1, lower = 0, bones, without = [], turned = {}, walk, waves } = SHAPES[name]
   const files = classes.map(c => `/${MODELS}${c}.class`)
-  const how = { method, given, size, scale, lower, bones, without, picture }
+  const how = { method, given, size, scale, lower, bones, without, turned, picture }
   if (part !== 'sheet') return mobPart([...files, file], { ...how, ...worn && { worn } }, part)
-  return mobPart(walk ? [...files, `/${WALKS}${walk[0]}.class`] : files, { ...how, walk: walk?.[1] ?? '' }, part)
+  return mobPart(walk ? [...files, `/${WALKS}${walk[0]}.class`] : files, { ...how, walk: walk?.[1] ?? '', waves }, part)
 }
 
 /** The sheets, in the order the engine has the shapes in. */
