@@ -19,7 +19,7 @@ This page is about the newest code, on `main`. When the last release, 0.3.0, is 
 | 26.2 | 776 | ✅ | ✅ 26.2 | 🟩 99 % | 🟩 100 % | 🟩 97 % | 🟩 99 % | 🟩 99 % | 🟩 98 % | 🟩 95 % ▸ | |
 | 26.1 to 26.1.2 | 775 | ✅ | ✅ 26.1.2 | 🟩 99 % | 🟩 100 % | 🟩 97 % | 🟩 99 % | 🟩 99 % | 🟩 98 % | 🟩 95 % ▸ | |
 | 1.21.11 | 774 | ✅ | ✅ 1.21.11 | 🟩 99 % | 🟩 100 % | 🟩 97 % | 🟩 99 % | 🟩 99 % | 🟩 98 % | 🟩 95 % ▸ | |
-| 1.21.9 to 1.21.10 | 773 | ✅ | ✅ 1.21.10 | 🟩 99 % | 🟩 100 % | 🟩 96 % | 🟩 99 % | 🟩 99 % | 🟩 98 % | 🟩 95 % ▸ | The player doesn't see their own spear being charged, only that of others (1.21.2 to 1.21.10); a nautilus opens its window only with the sneak key held, and the inventory key in its saddle opens the player's own (1.12 to 1.21.10); an enchanting table gives no hint of an enchantment the game lacks; with the pack, a nautilus shows no saddle and no armor, and a happy ghast no harness (1.19.4 to 1.21.10) |
+| 1.21.9 to 1.21.10 | 773 | ✅ | ✅ 1.21.10 | 🟩 99 % | 🟩 100 % | 🟩 96 % | 🟩 99 % | 🟩 99 % | 🟩 98 % | 🟩 95 % ▸ | The player doesn't see their own spear being charged, only that of others (1.21.2 to 1.21.10); a nautilus opens its window only with the sneak key held, and the inventory key in its saddle opens the player's own (1.12 to 1.21.10); an enchanting table gives no hint of an enchantment the game lacks |
 | 1.21.7 to 1.21.8 | 772 | ✅ | ✅ 1.21.8 | 🟩 98 % | 🟩 100 % | 🟩 96 % | 🟩 99 % | 🟩 97 % | 🟩 98 % | 🟩 95 % ▸ | With the pack, a newer mob walks and looks around like the real one, but a golem opens a chest and an armadillo rolls up without a movement (1.19.4 to 1.21.8); a shelf flaps for a moment when clicked; the pattern of a banner and the trim of armor don't show on a shelf; the line below a mannequin's name doesn't show |
 | 1.21.6 | 771 | ✅ | ✅ 1.21.6 | 🟩 98 % | 🟩 100 % | 🟩 96 % | 🟩 99 % | 🟩 97 % | 🟩 98 % | 🟩 95 % ▸ | |
 | 1.21.5 | 770 | ✅ | ✅ 1.21.5 | 🟩 98 % | 🟩 100 % | 🟩 96 % | 🟩 99 % | 🟩 97 % | 🟩 98 % | 🟩 95 % ▸ | A dialog the server opens is a book with words to click, and what has to be typed is written in the chat |
@@ -54,7 +54,7 @@ This page is about the newest code, on `main`. When the last release, 0.3.0, is 
 | 1.13.2 | 404 | ✅ | ✅ 1.13.2 | 🟩 95 % | 🟩 99 % | 🟧 62 % | 🟩 96 % | 🟨 81 % | 🟩 92 % | 🟨 83 % ▸ | A horse's copper armor looks like iron armor, and its netherite armor like diamond armor; a lectern opens as its book, and without the pack looms, stonecutters, grindstones and cartography tables open as other windows; with the pack, newer flowers and other small blocks turn into the closest older ones from 16 blocks away (1.9 to 1.13.2); with the pack, a newer block that is smaller than any older one shows no cracks while it is dug (1.9 to 1.13.2); with the pack, the lid of a copper chest stays shut while somebody looks into it (1.9 to 1.13.2); with the pack, a decorated pot shows plain sides, whatever sherds it is made of (1.9 to 1.13.2); a lectern doesn't show the book that lies on it (1.13 to 1.13.2); with the pack, a stack shows a wrong count for a moment when more is put on it (1.9 to 1.13.2); with the pack, a newer full block or food is an older one while the player holds it (1.9 to 1.13.2); scaffolding is a ladder: the player climbs it by walking against it, and slides down from its top unless they sneak; weeping and twisting vines can only be climbed against a wall |
 | 1.13.1 | 401 | ✅ | ✅ 1.13.1 | 🟩 95 % | 🟩 99 % | 🟧 62 % | 🟩 96 % | 🟨 81 % | 🟩 92 % | 🟨 83 % ▸ | |
 | 1.13 | 393 | ✅ | ✅ 1.13 | 🟩 95 % | 🟩 99 % | 🟧 62 % | 🟩 96 % | 🟨 81 % | 🟩 92 % | 🟨 83 % ▸ | |
-| 1.12.2 | 340 | ✅ | ✅ 1.12.2 | 🟩 93 % | 🟩 98 % | 🟧 57 % | 🟩 95 % | 🟨 75 % | 🟩 91 % | 🟨 83 % ▸ | A column of bubbles doesn't lift the player; the game doesn't show a trident being aimed; copper and netherite armor say "Dyed" below their name |
+| 1.12.2 | 340 | ✅ | ✅ 1.12.2 | 🟩 93 % | 🟩 98 % | 🟧 57 % | 🟩 95 % | 🟨 75 % | 🟩 91 % | 🟨 83 % ▸ | A column of bubbles doesn't lift the player; chests that stand side by side are shown as chests and trapped chests in turn, and the player can't put one down beside a double one that looks the same; the game doesn't show a trident being aimed; copper and netherite armor say "Dyed" below their name |
 | 1.12.1 | 338 | ✅ | ✅ 1.12.1 | 🟩 93 % | 🟩 98 % | 🟧 57 % | 🟩 95 % | 🟨 75 % | 🟩 91 % | 🟨 83 % ▸ | |
 | 1.12 | 335 | ✅ | ✅ 1.12 | 🟩 93 % | 🟩 98 % | 🟧 57 % | 🟩 95 % | 🟨 75 % | 🟩 91 % | 🟨 83 % ▸ | |
 | 1.11.1 to 1.11.2 | 316 | ✅ | ✅ 1.11.2 | 🟩 93 % | 🟩 98 % | 🟧 55 % | 🟩 95 % | 🟨 75 % | 🟩 91 % | 🟨 83 % ▸ | There is no recipe book |
@@ -97,7 +97,6 @@ has seen every one of them there. What was played is in the two columns behind t
 | The player doesn't see their own spear being charged, only that of others | 1.21.2 to 1.21.10 | measured |
 | A nautilus opens its window only with the sneak key held, and the inventory key in its saddle opens the player's own | 1.12 to 1.21.10 | measured |
 | An enchanting table gives no hint of an enchantment the game lacks | 1.8 to 1.21.10 | read in code |
-| With the pack, a nautilus shows no saddle and no armor, and a happy ghast no harness | 1.19.4 to 1.21.10 | read in code |
 | With the pack, a newer mob walks and looks around like the real one, but a golem opens a chest and an armadillo rolls up without a movement | 1.19.4 to 1.21.8 | read in code |
 | A shelf flaps for a moment when clicked | 1.8 to 1.21.8 | read in code |
 | The pattern of a banner and the trim of armor don't show on a shelf | 1.8 to 1.21.8 | read in code |
@@ -144,6 +143,7 @@ has seen every one of them there. What was played is in the two columns behind t
 | Scaffolding is a ladder: the player climbs it by walking against it, and slides down from its top unless they sneak | 1.8 to 1.13.2 | measured |
 | Weeping and twisting vines can only be climbed against a wall | 1.8 to 1.13.2 | measured |
 | A column of bubbles doesn't lift the player | 1.8 to 1.12.2 | measured |
+| Chests that stand side by side are shown as chests and trapped chests in turn, and the player can't put one down beside a double one that looks the same | 1.8 to 1.12.2 | measured |
 | The game doesn't show a trident being aimed | 1.8 to 1.12.2 | read in code |
 | Copper and netherite armor say "Dyed" below their name | 1.8 to 1.12.2 | read in code |
 | There is no recipe book | 1.8 to 1.11.2 | its own game |

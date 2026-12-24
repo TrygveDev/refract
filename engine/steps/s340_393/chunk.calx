@@ -6,6 +6,7 @@ import mappings.lookup.{IdMap}
 import nbt.tag.{Form, read, write}
 import std.nbt.{Tag}
 import step.{Ctx, Handler}
+import steps.s340_393.chests.{MOST, Shown, chest, chunk_key, place_key}
 import steps.s340_393.items.{patterns, plain}
 import steps.s340_393.store.{Store, new_store}
 import types.ids.{Ids}
@@ -62,7 +63,7 @@ pub fn unpack(words: List<i64>, bits: u8) -> List<i32> ! Error {
 }
 
 /// Translate a section without its light. The map records YZX offsets which
-/// need a legacy block entity. Numeric-to-numeric steps leave it empty.
+/// need a legacy block entity, and the chests. Numeric-to-numeric steps leave it empty.
 pub fn section(ids: Ids, r: mut Reader, w: mut Writer, base: i32, tiles: mut Map<i32, i32>) ! Error {
     let bits = try r.u8()
     let direct = bits > 8
@@ -82,7 +83,7 @@ pub fn section(ids: Ids, r: mut Reader, w: mut Writer, base: i32, tiles: mut Map
         for _ in 0usize..n {
             let id = try r.varint()
             palette.push(id)
-            if flat and extra(id) { scan = true }
+            if flat and (extra(id) or chest(id)) { scan = true }
             w.varint(try state(ids, id))
         }
     }
@@ -109,6 +110,7 @@ pub fn section(ids: Ids, r: mut Reader, w: mut Writer, base: i32, tiles: mut Map
             if tiles.len() >= 16384usize { fail "too many legacy block entities" }
             tiles.insert(base + i32.wrap(i), id)
         }
+        if flat and chest(id) and tiles.len() < MOST { tiles.insert(base + i32.wrap(i), id) }
     }
     if direct {
         pack_spanning(mut w, mapped, 13)
@@ -183,15 +185,6 @@ fn coord(t: Tag, key: str) -> i32 {
     return i32.wrap((t.get(String(key)) ?? Tag.End).as_int() ?? -1i64)
 }
 
-/// The number of the chunk that has block `x`, `z`.
-fn chunk_key(x: i32, z: i32) -> i64 {
-    return (i64(x >> 4) << 32) | (i64(z >> 4) & 0xffff_ffffi64)
-}
-
-fn place_key(x: i32, y: i32, z: i32) -> i32 {
-    return (y << 8) | ((z & 15) << 4) | (x & 15)
-}
-
 /// A state whose type or colour the server's own data for it would take away.
 fn kept(id: i32) -> bool {
     return match id {
@@ -210,7 +203,7 @@ fn keep(store: mut Store, pos: Position, id: i32) {
 }
 
 /// Shared 1.9.4–1.13 chunk body. Sky light follows the current dimension. Returns the blocks of a
-/// 1.13 chunk whose data is made here, by `place_key`.
+/// 1.13 chunk whose data is made here, and the chests, by `place_key`.
 pub fn chunk(ids: Ids, biomes: IdMap, sky: bool, r: mut Reader, w: mut Writer) -> Map<i32, i32> ! Error {
     let x = try r.i32()
     let z = try r.i32()
@@ -245,6 +238,7 @@ pub fn chunk(ids: Ids, biomes: IdMap, sky: bool, r: mut Reader, w: mut Writer) -
         return tiles
     }
     let all = tiles.copy()
+    for (key, id) in all { if chest(id) { _ = tiles.remove(key) } }
     let n = try r.count(65536usize)
     var entities = Writer.new()
     for _ in 0usize..n {
@@ -276,15 +270,41 @@ impl Handler<Store> for Chunk {
         let mask = try ctx.r.varint()
         ctx.r.seek(start)
         var tiles = Map<i32, i32>()
+        var chests = Map<i32, i32>()
         if not full {
             // What was in a section that comes anew is gone, unless it comes with it.
             for (place, id) in ctx.store.tiles.remove(key) ?? Map<i32, i32>() { if mask & (1 << (place >> 12)) == 0 { tiles.insert(place, id) } }
         }
         for (place, id) in try chunk(ctx.store.down, ctx.store.biomes, ctx.store.skylight, mut ctx.r, mut ctx.w) {
             if kept(id) { tiles.insert(place, id) }
+            if chest(id) { chests.insert(place, id) }
         }
         _ = ctx.store.tiles.remove(key)
         if not tiles.is_empty() { ctx.store.tiles.insert(key, tiles) }
+        let otherwise = ctx.store.chests.comes(key, if full { 0xFFFF } else { mask }, chests)
+        try show(mut ctx, otherwise)
+    }
+}
+
+// Tells the client of chests it is shown otherwise from now on, chunk by chunk.
+fn show(ctx: mut Ctx<Store>, chests: List<Shown>) ! Error {
+    var chunks = LinkedMap<i64, List<Shown>>()
+    for one in chests {
+        let key = chunk_key(one.pos.x, one.pos.z)
+        if not chunks.contains(key) { chunks.insert(key, List<Shown>()) }
+        chunks[key].push(one)
+    }
+    for (_, all) in chunks {
+        var body = Writer.new()
+        body.i32(all[0].pos.x >> 4)
+        body.i32(all[0].pos.z >> 4)
+        body.count(all.len())
+        for one in all {
+            body.u8(u8.wrap(((one.pos.x & 15) << 4) | (one.pos.z & 15)))
+            body.u8(u8.wrap(one.pos.y))
+            body.varint(try state(ctx.store.down, one.id))
+        }
+        ctx.to_client("multi_block_change", body)
     }
 }
 
@@ -297,11 +317,18 @@ impl Handler<Store> for Changes {
         let pos = try ctx.r.position(393)
         body.position(pos, 340)
         let id = try ctx.r.varint()
-        body.varint(try state(ctx.store.down, id))
+        var otherwise = List<Shown>()
+        if ctx.store.chests.set(pos, id) {
+            otherwise = ctx.store.chests.turn([pos])
+            // The client may have put it down itself, and turned what is beside it.
+            if chest(id) { otherwise.extend(ctx.store.chests.around(pos)) }
+        }
+        body.varint(try state(ctx.store.down, ctx.store.chests.look(pos, id)))
         try update(mut updates, pos, id)
         keep(mut ctx.store, pos, id)
         ctx.to_client("block_change", body)
         for packet in updates { ctx.to_client("tile_entity_data", packet) }
+        try show(mut ctx, otherwise)
     }
 }
 
@@ -318,6 +345,11 @@ fn update(updates: mut List<Writer>, pos: Position, id: i32) ! Error {
     updates.push(out)
 }
 
+// Where a block of a list is, in the chunk `x`, `z`.
+fn spot(x: i32, z: i32, xz: i32, y: i32) -> Position {
+    return Position { x: x * 16 + (xz >> 4), y: y, z: z * 16 + (xz & 15) }
+}
+
 /// Multiple blocks indexed by packed local XZ and absolute Y.
 pub struct Multi {}
 impl Handler<Store> for Multi {
@@ -330,19 +362,28 @@ impl Handler<Store> for Multi {
         body.i32(z)
         body.count(n)
         var updates = List<Writer>()
+        var turned = List<Position>()
+        let start = ctx.r.mark()
+        for _ in 0usize..n {
+            let pos = spot(x, z, i32(try ctx.r.u8()), i32(try ctx.r.u8()))
+            if ctx.store.chests.set(pos, try ctx.r.varint()) { turned.push(pos) }
+        }
+        let otherwise = ctx.store.chests.turn(turned)
+        ctx.r.seek(start)
         for _ in 0usize..n {
             let xz = i32(try ctx.r.u8())
             let y = i32(try ctx.r.u8())
             let id = try ctx.r.varint()
+            let pos = spot(x, z, xz, y)
             body.u8(u8.wrap(xz))
             body.u8(u8.wrap(y))
-            body.varint(try state(ctx.store.down, id))
-            let pos = Position { x: x * 16 + (xz >> 4), y: y, z: z * 16 + (xz & 15) }
+            body.varint(try state(ctx.store.down, ctx.store.chests.look(pos, id)))
             try update(mut updates, pos, id)
             keep(mut ctx.store, pos, id)
         }
         ctx.to_client("multi_block_change", body)
         for packet in updates { ctx.to_client("tile_entity_data", packet) }
+        try show(mut ctx, otherwise)
     }
 }
 
@@ -350,7 +391,9 @@ impl Handler<Store> for Multi {
 pub struct Unload {}
 impl Handler<Store> for Unload {
     fn run(ctx: mut Ctx<Store>) ! Error {
-        _ = ctx.store.tiles.remove(chunk_key((try ctx.r.i32()) << 4, (try ctx.r.i32()) << 4))
+        let key = chunk_key((try ctx.r.i32()) << 4, (try ctx.r.i32()) << 4)
+        _ = ctx.store.tiles.remove(key)
+        ctx.store.chests.goes(key)
         ctx.pass()
     }
 }

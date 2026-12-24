@@ -6,13 +6,13 @@
 /// (`textures/looks.calx`).
 module gen.looks
 
-pub const RECIPE: [u8; 4941982] = embed("textures.bin")
-pub const LOOKS: [u8; 529891] = embed("looks.bin")
+pub const RECIPE: [u8; 4957556] = embed("textures.bin")
+pub const LOOKS: [u8; 533996] = embed("looks.bin")
 
 /// The mobs some packs show as themselves: where in its data one says which look it has and whether it is a baby, or 0, and what it is like if it does more
-/// than walk: 1 a skeleton, which aims, 2 a zombie, which stretches out its arms, 3 a cube, which is squeezed and has something inside. Behind that how far its legs
-/// come for a block, and in a tick at most. And if which look it has is an entry of one of the server's registries: the registry, and what the looks 0, 1 and so on
-/// are called there.
+/// than walk: 1 a skeleton, which aims, 2 a zombie, which stretches out its arms, 3 a cube, which is squeezed and has something inside, 4 a mount, which wears a saddle
+/// or a harness. Behind that how far its legs come for a block, and in a tick at most. And if which look it has is an entry of one of the server's registries: the
+/// registry, and what the looks 0, 1 and so on are called there.
 pub const MOB_DATA: [(str, u8, u8, u8, (u8, u8), str); 14] = [
     ("copper_golem", 16, 0, 0, (4, 1), ""),
     ("bogged", 16, 0, 1, (4, 1), ""),
@@ -21,9 +21,9 @@ pub const MOB_DATA: [(str, u8, u8, u8, (u8, u8), str); 14] = [
     ("armadillo", 18, 16, 0, (4, 1), ""),
     ("creaking", 17, 0, 0, (25, 3), ""),
     ("breeze", 0, 0, 0, (4, 1), ""),
-    ("nautilus", 0, 16, 0, (4, 1), ""),
-    ("zombie_nautilus", 21, 0, 0, (4, 1), "zombie_nautilus_variant temperate warm"),
-    ("happy_ghast", 0, 16, 0, (4, 1), ""),
+    ("nautilus", 0, 16, 4, (4, 1), ""),
+    ("zombie_nautilus", 21, 0, 4, (4, 1), "zombie_nautilus_variant temperate warm"),
+    ("happy_ghast", 0, 16, 4, (4, 1), ""),
     ("cow", 18, 16, 0, (4, 1), "cow_variant temperate cold warm"),
     ("pig", 19, 16, 0, (4, 1), "pig_variant temperate cold warm"),
     ("chicken", 18, 16, 0, (4, 1), "chicken_variant temperate cold warm"),

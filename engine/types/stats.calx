@@ -22,21 +22,62 @@ const MAX_STATS: usize = 65536
 /// The packet from `r` to `w`. `custom` gives the older side's number for a custom statistic, or none
 /// if it lacks it.
 pub fn rewrite(r: mut Reader, w: mut Writer, down: Ids, up: Ids, custom: fn(i32) -> i32?) ! Error {
-    let n = try r.count(MAX_STATS)
-    var out = Writer.new()
-    var kept = 0
-    for _ in 0usize..n {
-        let kind = try r.varint()
-        let id = try r.varint()
-        let value = try r.varint()
-        let to = (if kind == CUSTOM { custom(id) } else { try held(kind, id, down, up) }) else continue
-        out.varint(kind)
-        out.varint(to)
-        out.varint(value)
-        kept += 1
+    var all = try Passing.of(mut r)
+    loop {
+        let (kind, id) = (try all.next(mut r, down, up)) else break
+        try all.put(mut r, kind, if kind == CUSTOM { custom(id) } else { try held(kind, id, down, up) })
     }
-    w.varint(kept)
-    w.raw(out.into_bytes())
+    all.end(mut w)
+}
+
+/// The statistics of a packet on their way through a step that says itself what becomes of those of mobs and the custom ones.
+///
+/// A player who has played long has 10,000, nearly all of items, and each step passes them on. So those of blocks and items go in one
+/// loop that calls nothing (`Reader.map_stats`), and `next` gives the others one by one.
+pub struct Passing {
+    out: Writer
+    left: usize
+    kept: i32 = 0
+}
+
+impl Passing {
+    pub fn of(r: mut Reader) -> Passing ! Error {
+        let n = try r.count(MAX_STATS)
+        return Passing { out: Writer.room(r.left()), left: n }
+    }
+
+    /// The kind of the next one that is of no block and no item, and the number of what it counts. What comes before it goes through.
+    pub fn next(mut self, r: mut Reader, down: Ids, up: Ids) -> (i32, i32)? ! Error {
+        while self.left > 0usize {
+            let (taken, wrote) = r.map_stats(mut self.out, self.left, down.maps.value.blocks, up.maps.value.blocks, down.maps.value.items, up.maps.value.items)
+            self.left -= taken
+            self.kept += wrote
+            if self.left == 0usize { break }
+            let kind = try r.varint()
+            let id = try r.varint()
+            self.left -= 1usize
+            if kind < MINED or kind > DROPPED { return some((kind, id)) }
+            try self.put(mut r, kind, try held(kind, id, down, up))
+        }
+        return none
+    }
+
+    /// Passes the one that `next` gave on as `to`, or leaves it out.
+    pub fn put(mut self, r: mut Reader, kind: i32, to: i32?) ! Error {
+        let value = try r.varint()
+        if let id = to {
+            self.out.varint(kind)
+            self.out.varint(id)
+            self.out.varint(value)
+            self.kept += 1
+        }
+    }
+
+    /// Writes all that went through.
+    pub fn end(self, w: mut Writer) {
+        w.varint(self.kept)
+        w.append(self.out)
+    }
 }
 
 /// The custom statistics where both sides have the same.
@@ -59,4 +100,74 @@ fn held(kind: i32, id: i32, down: Ids, up: Ids) -> i32? ! Error {
         return if (try up.entity(old)) == id { some(old) } else { none }
     }
     fail "unknown kind of statistic {kind}"
+}
+
+// The statistics of `packet`, one by one.
+fn slowly(packet: List<u8>, down: Ids, up: Ids) -> List<u8> ! Error {
+    var r = Reader.new(packet.copy())
+    var out = Writer.new()
+    var kept = 0
+    for _ in 0usize..try r.count(MAX_STATS) {
+        let (kind, id) = (try r.varint(), try r.varint())
+        let value = try r.varint()
+        let to = (if kind == CUSTOM { some(id) } else { try held(kind, id, down, up) }) else continue
+        for v in [kind, to, value] { out.varint(v) }
+        kept += 1
+    }
+    var w = Writer.new()
+    w.varint(kept)
+    w.append(out)
+    return w.into_bytes()
+}
+
+@test
+fn the_quick_loop_does_as_one_by_one() ! Error {
+    // 1.21.4 and 1.21.5, 1.13.1 and 1.13, and 26.1 and 1.21.11: some of what the newer one counts is missing on the older side of each.
+    for (hi, lo) in [(770, 769), (401, 393), (775, 774)] {
+        let (down, up) = (try Ids.between(hi, lo), try Ids.between(lo, hi))
+        var body = Writer.new()
+        var n = 0
+        for id in 0..i32.wrap(down.maps.value.items.len()) {
+            // Values of one byte to five.
+            body.varint(1 + id % 5)
+            body.varint(id)
+            body.varint(1 << (id % 31))
+            n += 1
+            if id < i32.wrap(down.maps.value.blocks.len()) {
+                body.varint(MINED)
+                body.varint(id)
+                body.varint(id)
+                n += 1
+            }
+            if id % 100 == 0 {
+                body.varint(CUSTOM)
+                body.varint(id / 100)
+                body.varint(-1)
+                n += 1
+            }
+        }
+        var all = Writer.new()
+        all.varint(n)
+        all.append(body)
+        let packet = all.into_bytes()
+        var r = Reader.new(packet.copy())
+        var w = Writer.new()
+        try rewrite(mut r, mut w, down, up, same)
+        assert(r.left() == 0usize)
+        let out = w.into_bytes()
+        assert(out == (try slowly(packet, down, up)) and out.len() < packet.len(), "{hi} to {lo}")
+    }
+}
+
+@test
+fn an_item_nobody_has_is_refused() ! Error {
+    let (down, up) = (try Ids.between(770, 769), try Ids.between(769, 770))
+    var w = Writer.new()
+    for v in [1, 2, 16000, 1, 0, 0, 0, 0, 0, 0, 0] { w.varint(v) }
+    var r = Reader.new(w.into_bytes())
+    var out = Writer.new()
+    match rewrite(mut r, mut out, down, up, same) {
+        ok => panic("item 16000 went through"),
+        err(e) => assert("{e}".contains("item 16000"), "{e}"),
+    }
 }
