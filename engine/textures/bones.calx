@@ -32,10 +32,35 @@ struct Placed {
     at: Vec
 }
 
+/// How a bone moves by itself, by the name its part has: the head looks, and the legs and arms of all of the game's mobs swing alike
+/// (`QuadrupedModel` and `HumanoidModel` in the jar), those of one kind while those of the other come back.
+pub enum Role {
+    Still
+    Looks
+    Leg
+    OtherLeg
+    Arm
+    OtherArm
+}
+
+const ROLES: [Role; 6] = [Role.Still, Role.Looks, Role.Leg, Role.OtherLeg, Role.Arm, Role.OtherArm]
+
+fn role_of(name: String) -> Role {
+    return match name[..] {
+        "head" => Role.Looks,
+        "right_leg" | "right_hind_leg" | "left_front_leg" => Role.Leg,
+        "left_leg" | "left_hind_leg" | "right_front_leg" => Role.OtherLeg,
+        "left_arm" => Role.Arm,
+        "right_arm" => Role.OtherArm,
+        _ => Role.Still,
+    }
+}
+
 /// A bone as its mob's sheet has it.
 pub struct Bone {
     /// The bone it hangs on, by its number. The first hangs on nothing, and says 0.
     pub on: usize
+    pub role: Role
     /// Where its joint is, from that of the bone it hangs on, in blocks and as a display has them: x to the mob's left, y up, z ahead.
     pub at: Vec
     /// How it is turned there, as a quaternion.
@@ -45,6 +70,11 @@ pub struct Bone {
     /// How far its boxes reach down and up from the joint, in blocks and as it is turned at rest. Both 0 without boxes.
     pub low: f64
     pub high: f64
+}
+
+impl Bone {
+    /// Whether there is nothing to see of it.
+    pub fn is_empty(self) -> bool { return self.low == self.high }
 }
 
 const NO_TURN: [f64; 9] = [1.0, 0.0, 0.0, 0.0, 1.0, 0.0, 0.0, 0.0, 1.0]
@@ -164,20 +194,21 @@ pub fn bones(shape: Shape, names: List<String>, without: List<String>, picture: 
         let on = if at == 0 { 0usize } else { order.position(|o| o == rests[at - 1].0)! }
         let q = quaternion(rest.turn)
         // A display has the mob's front ahead of it: what is up in it is down in a shape, and what is ahead behind.
-        let bone = Bone { on: on, at: Vec { x: rest.at.x / 16.0, y: -rest.at.y / 16.0, z: -rest.at.z / 16.0 }, turn: [q[0], -q[1], -q[2], q[3]], scale: smaller, low: if boxes[at].is_empty() { 0.0 } else { low / 16.0 }, high: if boxes[at].is_empty() { 0.0 } else { high / 16.0 } }
+        let bone = Bone { on: on, role: if at == 0 { Role.Still } else { role_of(names[out.len() - 1]) }, at: Vec { x: rest.at.x / 16.0, y: -rest.at.y / 16.0, z: -rest.at.z / 16.0 }, turn: [q[0], -q[1], -q[2], q[3]], scale: smaller, low: if boxes[at].is_empty() { 0.0 } else { low / 16.0 }, high: if boxes[at].is_empty() { 0.0 } else { high / 16.0 } }
         if on > out.len() or (on == out.len() and at > 0) { fail "{names[out.len() - 1]} is named before what it hangs on" }
         out.push((bone, try model(shape, boxes[at], smaller, picture)))
     }
     return out
 }
 
-/// The sheet of a mob: where its parts are joined, for whoever shows them. 1 byte how many bones, and for each: 1 byte the bone it hangs on, and ten
-/// f32: where its joint is, how it is turned, how much larger it is shown, and how far it reaches down and up.
+/// The sheet of a mob: where its parts are joined, for whoever shows them. 1 byte how many bones, and for each: 1 byte the bone it hangs on, 1 byte how it
+/// moves, and ten f32: where its joint is, how it is turned, how much larger it is shown, and how far it reaches down and up.
 pub fn sheet_of(made: List<(Bone, List<u8>)>) -> List<u8> {
     var w = Writer.new()
     w.u8(u8.wrap(made.len()))
     for (b, _) in made {
         w.u8(u8.wrap(b.on))
+        w.u8(u8.wrap(ROLES.position(|r| r == b.role)!))
         for n in [b.at.x, b.at.y, b.at.z, b.turn[0], b.turn[1], b.turn[2], b.turn[3], b.scale, b.low, b.high] { w.f32(f32.nearest(n)) }
     }
     return w.into_bytes()
@@ -190,9 +221,11 @@ pub fn read_sheet(bytes: own List<u8>) -> List<Bone> ! WireError {
     for _ in 0usize..usize(try r.u8()) {
         let on = usize(try r.u8())
         if on > out.len() { fail WireError { message: "a bone hangs on one behind it" } }
+        let role = usize(try r.u8())
+        if role >= ROLES.len() { fail WireError { message: "a bone moves in way {role}" } }
         var n: [f64; 10] = [0.0; 10]
         for i in 0usize..10 { n[i] = f64(try r.f32()) }
-        out.push(Bone { on: on, at: Vec { x: n[0], y: n[1], z: n[2] }, turn: [n[3], n[4], n[5], n[6]], scale: n[7], low: n[8], high: n[9] })
+        out.push(Bone { on: on, role: ROLES[role], at: Vec { x: n[0], y: n[1], z: n[2] }, turn: [n[3], n[4], n[5], n[6]], scale: n[7], low: n[8], high: n[9] })
     }
     return out
 }

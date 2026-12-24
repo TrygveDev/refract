@@ -1,0 +1,115 @@
+/// Tells a connection where the parts of newer mobs are joined (`refract.likeness`), once its client has the pack that shows them.
+///
+/// The sheets are made with the packs, and lie in the files those are put together from (`refract.textures.recipe`). They are read when the first
+/// player needs them, and kept while the server runs. If that can't be done, the players see the usual stand-ins.
+module sheets
+
+import calcite.{AbiError, AsyncOp, CAP_FILES, Connection, GlobalCtx, LOG_LEVEL_WARN, MESSAGE_TARGET_GLOBAL, NetCtx}
+import calcite.kit.{FileOp, file, input, result, u64_le}
+import kept.{keep_as, kept_as}
+import refract.steps.s777_778.packs.{sheets_answer}
+import refract.textures.making.{piece_file}
+import refract.textures.recipe.{recipe}
+import refract.wire.{Reader, Writer}
+import theirs.{handle_of, say}
+
+/// The message of a connection that needs them: `blocks`, `memory` and others have the numbers around it.
+pub const ASKED: u64 = 13
+/// The callback number of a file that has been read, plus the first sheet that is in it.
+pub const READ: u32 = 0x5D000000
+
+/// What is kept: the answer, the sheets read so far, and who waits for them since when.
+const ANSWER: str = "sheets"
+const SO_FAR: str = "sheets so far"
+const WAITING: str = "sheets waiting"
+/// Reading takes no longer than this many ticks, or it has been lost and is done again.
+const PATIENCE: i64 = 100
+
+/// Has the global part send the client the sheets, if it can be asked.
+pub fn ask(net: NetCtx, current: Connection) {
+    let handle = handle_of(net, current) else return
+    var w = Writer.new()
+    w.i64(handle)
+    if let err(_) = net.message_send(MESSAGE_TARGET_GLOBAL, 0, u32.wrap(ASKED), w.into_bytes(), 0) { return }
+}
+
+/// A connection's question arrived.
+pub fn asked(g: GlobalCtx) ! AbiError {
+    var r = Reader.new(try g.invocation_input())
+    let ok(connection) = r.u64() else return
+    if let answer = kept_as(g, String(ANSWER)) {
+        say(g, connection, answer)
+        return
+    }
+    let now = try g.server_tick()
+    var (since, all) = waiting(g)
+    if not all.contains(connection) { all.push(connection) }
+    let busy = all.len() > 1usize and now >= since and now - since < PATIENCE
+    if not busy { since = now }
+    wait(g, since, all)
+    if not busy {
+        _ = keep_as(g, String(SO_FAR), [])
+        try read(g, 0usize)
+    }
+}
+
+/// A file has been read. False if `target` is another callback.
+pub fn done(g: GlobalCtx, target: u64) -> bool ! AbiError {
+    if u32.wrap(target) & 0xFF000000 != READ { return false }
+    let r = try result(g, AsyncOp { raw: u64_le(try input(g)) })
+    let all = recipe().sheets()
+    let first = usize(u32.wrap(target) & 0xFFFFFF)
+    let (_, players) = waiting(g)
+    if not r.ok {
+        wait(g, 0, [])
+        if let err(_) = g.log(LOG_LEVEL_WARN, "Newer mobs keep their stand-ins: a file of the newer textures can't be read ({r.error})") { return true }
+        return true
+    }
+    var made = kept_as(g, String(SO_FAR)) ?? []
+    var next = first
+    while next < all.len() and all[next].0 == all[first].0 {
+        let (_, at, len) = all[next]
+        if at + len > r.data.len() { return true }
+        made.extend(r.data[at..at + len])
+        next += 1
+    }
+    if next < all.len() {
+        _ = keep_as(g, String(SO_FAR), made)
+        try read(g, next)
+        return true
+    }
+    var sheets = List<List<u8>>()
+    var from = 0usize
+    for (_, _, len) in all {
+        if from + len > made.len() { return true }
+        sheets.push(made[from..from + len])
+        from += len
+    }
+    let answer = sheets_answer(sheets)
+    _ = keep_as(g, String(ANSWER), answer)
+    wait(g, 0, [])
+    for connection in players { say(g, connection, answer) }
+    return true
+}
+
+// Reads the file with sheet number `sheet`.
+fn read(g: GlobalCtx, sheet: usize) ! AbiError {
+    let all = recipe().sheets()
+    if sheet >= all.len() or not try g.has_capability(CAP_FILES) { return }
+    _ = try file(g, FileOp.Read, piece_file(all[sheet].0), [], READ + u32.wrap(sheet))
+}
+
+fn waiting(g: GlobalCtx) -> (i64, List<u64>) {
+    var r = Reader.new(kept_as(g, String(WAITING)) ?? [])
+    let ok(since) = r.i64() else return (0, [])
+    var all = List<u64>()
+    while let ok(connection) = r.u64() { all.push(connection) }
+    return (since, all)
+}
+
+fn wait(g: GlobalCtx, since: i64, all: List<u64>) {
+    var w = Writer.new()
+    w.i64(since)
+    for connection in all { w.u64(connection) }
+    _ = keep_as(g, String(WAITING), w.into_bytes())
+}

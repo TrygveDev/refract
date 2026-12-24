@@ -1,0 +1,660 @@
+/// Newer mobs as they really look, in a game that has another mob in their place.
+///
+/// The stand-in stays, so hits, clicks, riding, leashes and sounds go on as they were, but nobody sees it. On it ride item displays, one for each part
+/// of the real mob that moves by itself: the models are in Refract's pack (`textures.bones`), and where the parts are joined is in the mob's *sheet*.
+/// A game moves what rides along with the stand-in by itself, so a mob that walks costs nothing for its place. What is sent is where it turns to, where
+/// it looks, how its legs swing, and that it is hurt or dies.
+///
+/// It is all added in one place, in the server's format and before the first step. Which mobs have a look is known once the client has the pack
+/// (`step.Ctx.likenesses`), and the sheets come from the host a little later (`Ctx.ask_sheets`).
+///
+/// | From | How a mob turns |
+/// |---|---|
+/// | 1.20.2 | Each display is told, and the game turns it over three ticks |
+/// | 1.19.4 | A game turns a display at once, but takes its time over how what it shows is turned. So the whole mob is turned in there |
+module likeness
+
+import dig_speed.{Sent}
+import mappings.mobs.{MOBS, NEWEST}
+import std.java.math.{cos, sin}
+import textures.bones.{Bone, Role, Vec, read_sheet}
+import textures.looks.{How, Mob}
+import types.lpvec
+import types.patch.{CUSTOM_MODEL_DATA, DYED_COLOR_778, ITEM_MODEL}
+import whereabouts.{Moves, moves, place}
+import wire.{MAX_STRING, Reader, Uuid, WireError, Writer, angle_to_degrees, degrees_to_angle}
+
+/// The first client with displays (1.19.4), and the first that turns one over some ticks (1.20.2).
+pub const DISPLAYS: i32 = 762
+const TURNS: i32 = 764
+/// The first client (1.20.5) that seats a rider by the size its mount has.
+const SCALES: i32 = 766
+
+/// The IDs of the displays, which no server gives out. `steps.s776_777` has the next ones.
+const FIRST_ID: i32 = -1342177280
+const LAST_ID: i32 = -1073741825
+/// The most significant half of their UUIDs. The other is the ID.
+const UUIDS: i64 = 0x5E7A0C1B6F2D4E85
+
+/// What shows a mob's parts, by its ID in 26.4: the only item without a use for which every game mixes a color into a model.
+const CARRIER: i32 = 1436
+const WHITE: i32 = 0xFFFFFF
+/// A game mixes three tenths of red into a mob that is hurt. A color can only take away.
+const RED: i32 = 0xFF8C8C
+/// How many ticks a mob stays red, and how many it takes to fall over.
+const HURTS: i64 = 10
+const FALLS: i32 = 12
+
+/// The entity data that is used here, by its place, and the serializers of it (`Entity` and `Display` in the 26.4.1 jar).
+const FLAGS: u8 = 0
+const STARTS: u8 = 8
+const TAKES: u8 = 9
+const TURN_TAKES: u8 = 10
+const TRANSLATION: u8 = 11
+const SCALE: u8 = 12
+const TURNED: u8 = 13
+const ITEM: u8 = 23
+const END: u8 = 0xFF
+const BYTE: i32 = 0
+const INT: i32 = 1
+const STACK: i32 = 7
+const VECTOR: i32 = 39
+const QUATERNION: i32 = 40
+const INVISIBLE: u8 = 0x20
+
+/// `LivingEntity.handleEntityEvent`: it dies.
+const DIES: i8 = 3
+
+/// How many ticks a game takes for a move the server sends. It sends one of a mob every third tick.
+const PACE: i64 = 3
+
+/// More of these mobs than are ever near one player. The list starts over past it, and those from before keep what they have.
+const MAX_KNOWN: usize = 4096
+const MAX_LIST: usize = 65536
+const PI: f64 = 3.141592653589793
+
+/// What a (client, server) pair needs. Made once and shared by its connections.
+pub struct Likenesses {
+    client: i32
+    moves: Moves
+    display: i32
+    look: i32
+    head: i32
+    spawn: i32
+    removed: i32
+    metadata: i32
+    riders: i32
+    event: i32
+    hurt: i32
+    login: i32
+    respawn: i32
+}
+
+/// One of the mobs.
+struct Body {
+    /// Which of the pack's looks it has.
+    look: usize
+    at: Vec
+    /// Where it walks to and looks to, as the server says it, and how its body stands, in degrees.
+    yaw: f64
+    head: f64
+    pitch: f64
+    body: f64
+    /// The head's way while it holds still, and since when it does.
+    held: f64
+    since: i64
+    /// How far it goes each tick, and until when.
+    pace: f64 = 0.0
+    until: i64 = 0
+    /// `WalkAnimationState`: how fast its legs swing, and how far they have come.
+    speed: f64 = 0.0
+    swing: f64 = 0.0
+    /// The server's own flags of it.
+    flags: u8 = 0
+    riders: List<i32> = []
+    /// The ID of the display of its first bone, or 0 while none are shown.
+    first: i32 = 0
+    red: i64 = 0
+    dead: bool = false
+    said: Said = Said {}
+    /// When its legs were last told of.
+    stepped: i64 = 0
+}
+
+/// How the client has it: in the 256 steps of an angle, and the way of its legs in hundredths.
+struct Said {
+    body: u8 = 0
+    head: u8 = 0
+    pitch: u8 = 0
+    swing: i32 = 0
+}
+
+/// The mobs of one connection.
+pub struct Likeness {
+    looks: List<Mob> = []
+    how: How = How.Swap
+    sheets: List<List<Bone>> = []
+    mobs: Map<i32, Body>
+    next: i32 = FIRST_ID
+    now: i64 = 0
+    /// Whether the mobs that are there have to be shown, or shown as before.
+    anew: bool = false
+}
+
+impl Likeness {
+    pub fn new() -> Likeness { return Likeness { mobs: Map<i32, Body>() } }
+
+    /// The client has a pack with `looks` now, or none.
+    pub fn wear(mut self, looks: own List<Mob>, how: How) {
+        self.looks = looks
+        self.how = how
+        self.anew = true
+    }
+
+    /// What the host has read of the sheets (`sheets_message`).
+    pub fn hear(mut self, bytes: own List<u8>) ! WireError {
+        var r = Reader.new(bytes)
+        var sheets = List<List<Bone>>()
+        for _ in 0usize..(try r.count(MAX_LIST)) { sheets.push(try read_sheet(try r.byte_array(MAX_LIST))) }
+        self.sheets = sheets
+        self.anew = true
+    }
+
+    /// The server sends everything anew.
+    pub fn clear(mut self) { self.mobs.clear() }
+
+    /// Whether the client has no such pack, so that the time doesn't matter.
+    pub fn is_idle(self) -> bool { return self.looks.is_empty() }
+
+    /// Whether `beat` has something to do at `now`.
+    pub fn due(self, now: i64) -> bool { return self.anew or (now != self.now and not self.mobs.is_empty()) }
+
+    fn bones(self, b: Body) -> List<Bone> { return self.sheets[self.looks[b.look].shape].copy() }
+}
+
+/// The sheets as the host sends them: how many, and each with its length before it.
+pub fn sheets_message(sheets: List<List<u8>>) -> List<u8> {
+    var w = Writer.new()
+    w.varint(i32.wrap(sheets.len()))
+    for s in sheets {
+        w.varint(i32.wrap(s.len()))
+        w.raw(s)
+    }
+    return w.into_bytes()
+}
+
+/// What a client of protocol `client` needs on a server of protocol `server`, whose clientbound play packets are `packets`. None if it can show
+/// no display, or the server is one that this doesn't read.
+pub fn likenesses(client: i32, server: i32, packets: List<str>) -> Likenesses? {
+    if server != NEWEST or client < DISPLAYS or client >= server { return none }
+    let display = MOBS.to_list().position(|m| m.0 == "item_display") else return none
+    return some(Likenesses {
+        client: client,
+        moves: moves(packets),
+        display: i32.wrap(display),
+        look: place(packets, "entity_look"),
+        head: place(packets, "entity_head_rotation"),
+        spawn: place(packets, "spawn_entity"),
+        removed: place(packets, "entity_destroy"),
+        metadata: place(packets, "entity_metadata"),
+        riders: place(packets, "set_passengers"),
+        event: place(packets, "entity_status"),
+        hurt: place(packets, "damage_event"),
+        login: place(packets, "login"),
+        respawn: place(packets, "respawn"),
+    })
+}
+
+impl Likenesses {
+    /// Whether `follow` has to see packet `id` now.
+    pub fn watches(self, m: Likeness, id: i32) -> bool {
+        if m.mobs.is_empty() { return id == self.spawn and not m.looks.is_empty() }
+        return id == self.look or id == self.head or self.moves.has(id) or id == self.metadata or id == self.spawn or id == self.removed or id == self.riders or id == self.event or id == self.hurt or id == self.login or id == self.respawn
+    }
+
+    /// The packets `follow` may have to see.
+    pub fn watched(self) -> List<i32> {
+        var out = self.moves.all()
+        out.extend([self.look, self.head, self.metadata, self.spawn, self.removed, self.riders, self.event, self.hurt, self.login, self.respawn])
+        return out
+    }
+
+    /// Looks at the server's packet `id`. Gives what the client gets in its place and what behind it. One that can't be read goes on as it is, and is
+    /// reported by the step that reads it.
+    pub fn follow(self, m: mut Likeness, id: i32, body: own List<u8>) -> (List<u8>, List<Sent>) {
+        var behind = List<Sent>()
+        var r = Reader.new(body)
+        match self.read(mut m, id, mut r, mut behind) {
+            ok(instead) => return (if let other = instead { other } else { r.into_bytes() }, behind),
+            err(_) => return (r.into_bytes(), []),
+        }
+    }
+
+    fn read(self, m: mut Likeness, id: i32, r: mut Reader, behind: mut List<Sent>) -> List<u8>? ! WireError {
+        if id == self.spawn {
+            try self.arrives(mut m, mut r, mut behind)
+            return none
+        }
+        if id == self.login or id == self.respawn {
+            m.clear()
+            return none
+        }
+        if id == self.removed { return self.leave(mut m, mut r) }
+        let mob = if id == self.event { try r.i32() } else { try r.varint() }
+        let now = m.now
+        let b = mut m.mobs.find(mob) else return none
+        if id == self.metadata { return try flags_in(mut b, mut r) }
+        if id == self.riders {
+            b.riders.clear()
+            for _ in 0usize..(try r.count(MAX_LIST)) { b.riders.push(try r.varint()) }
+            if b.first == 0 { return none }
+            let bones = m.bones(b)
+            return some(riders(mob, b, bones))
+        }
+        if id == self.hurt {
+            b.red = now + HURTS
+            if b.first != 0 and not b.dead { self.color(m, b, RED, mut behind) }
+            return none
+        }
+        if id == self.event {
+            if (try r.i8()) != DIES or b.dead { return none }
+            b.dead = true
+            if b.first != 0 {
+                self.color(m, b, RED, mut behind)
+                self.pose(m, b, FALLS, |_| true, mut behind)
+            }
+            return none
+        }
+        if id == self.head {
+            b.head = f64(angle_to_degrees(try r.u8()))
+        } else {
+            let was = b.at
+            let to = try self.moves.after(id, mut r, (was.x, was.y, was.z))
+            b.at = Vec { x: to.0, y: to.1, z: to.2 }
+            let (x, z) = (to.0 - was.x, to.2 - was.z)
+            let far = (x * x + z * z).sqrt()
+            // A longer way is a teleport, and nobody walks that.
+            b.pace = if far > 8.0 { 0.0 } else { far / f64(PACE) }
+            if b.pace > 0.0005 { b.until = now + PACE }
+            r.seek(0usize)
+            if let (yaw, pitch) = try self.moves.turned(id, r.rest()) {
+                b.yaw = f64(angle_to_degrees(yaw))
+                b.pitch = f64(angle_to_degrees(pitch))
+            }
+            r.seek(0usize)
+        }
+        if b.first != 0 { self.turn(m, mut b, mut behind) }
+        return none
+    }
+
+    // `spawn_entity`.
+    fn arrives(self, m: mut Likeness, r: mut Reader, behind: mut List<Sent>) ! WireError {
+        let mob = try r.varint()
+        try r.skip(16usize)
+        let kind = try r.varint()
+        _ = m.mobs.remove(mob)
+        let look = m.looks[..].position(|l| l.kind == kind and l.look == 0) else return
+        if m.mobs.len() >= MAX_KNOWN { m.mobs.clear() }
+        let at = Vec { x: try r.f64(), y: try r.f64(), z: try r.f64() }
+        _ = try lpvec.read(mut r)
+        let pitch = f64(angle_to_degrees(try r.u8()))
+        let yaw = f64(angle_to_degrees(try r.u8()))
+        let head = f64(angle_to_degrees(try r.u8()))
+        var b = Body { look: look, at: at, yaw: yaw, head: head, pitch: pitch, body: yaw, held: head, since: m.now }
+        if not m.sheets.is_empty() { self.show(mut m, mob, mut b, mut behind) }
+        m.mobs.insert(mob, b)
+    }
+
+    // `entity_destroy`: what rides a mob goes with it.
+    fn leave(self, m: mut Likeness, r: mut Reader) -> List<u8>? ! WireError {
+        var gone = List<i32>()
+        for _ in 0usize..(try r.count(MAX_LIST)) { gone.push(try r.varint()) }
+        let before = gone.len()
+        for i in 0usize..before {
+            let b = m.mobs.remove(gone[i]) else continue
+            if b.first != 0 { gone.extend(displays(b, m.bones(b))) }
+        }
+        return if gone.len() == before { none } else { some(listed(gone)) }
+    }
+
+    /// The first packet of tick `now` has come: what the client gets for the time that has passed.
+    pub fn beat(self, m: mut Likeness, now: i64) -> List<Sent> {
+        var out = List<Sent>()
+        // A clock that stood still, or a server that did, is made up for a second at most.
+        let ticks = (now - m.now).max(0).min(20)
+        m.now = now
+        if m.anew {
+            m.anew = false
+            self.show_all(mut m, mut out)
+        }
+        for id in m.mobs.keys() {
+            var b = m.mobs.remove(id) else continue
+            if b.first != 0 and not b.dead {
+                if b.red != 0 and now >= b.red {
+                    b.red = 0
+                    self.color(m, b, WHITE, mut out)
+                }
+                for _ in 0..ticks { walk(mut b, now) }
+                self.turn(m, mut b, mut out)
+            }
+            m.mobs.insert(id, b)
+        }
+        return out
+    }
+
+    // The client has the pack, or hasn't any longer, or its sheets have come.
+    fn show_all(self, m: mut Likeness, out: mut List<Sent>) {
+        for id in m.mobs.keys() {
+            var b = m.mobs.remove(id) else continue
+            if m.looks.is_empty() {
+                // Without the pack it is its stand-in again.
+                if b.first != 0 {
+                    out.push(Sent { id: self.removed, body: listed(displays(b, m.sheets[0])) })
+                    out.push(self.unseen(id, b.flags))
+                }
+                continue
+            }
+            if b.first == 0 and not m.sheets.is_empty() and not b.dead { self.show(mut m, id, mut b, mut out) }
+            m.mobs.insert(id, b)
+        }
+    }
+
+    // Puts the mob's parts on its stand-in, which nobody sees from then on.
+    fn show(self, m: mut Likeness, id: i32, b: mut Body, out: mut List<Sent>) {
+        let bones = m.bones(b)
+        if m.next > LAST_ID - i32.wrap(bones.len()) { m.next = FIRST_ID }
+        b.first = m.next
+        m.next += i32.wrap(bones.len())
+        b.said = said(b, 0.0)
+        out.push(self.unseen(id, b.flags | INVISIBLE))
+        let seat = self.seat()
+        let yaw = if self.client >= TURNS { b.said.body } else { 0u8 }
+        for (i, bone) in bones.enumerate() {
+            if bone.is_empty() { continue }
+            var w = Writer.new()
+            w.varint(b.first + i32.wrap(i))
+            w.uuid(Uuid { most: UUIDS, least: i64(b.first + i32.wrap(i)) })
+            w.varint(self.display)
+            for v in [b.at.x, b.at.y + seat, b.at.z] { w.f64(v) }
+            lpvec.write(mut w, 0.0, 0.0, 0.0)
+            for angle in [0u8, yaw, yaw] { w.u8(angle) }
+            w.varint(0)
+            out.push(Sent { id: self.spawn, body: w.into_bytes() })
+        }
+        let poses = self.poses(b, bones)
+        for (i, bone) in bones.enumerate() {
+            if bone.is_empty() { continue }
+            var w = Writer.new()
+            w.varint(b.first + i32.wrap(i))
+            for index in [TAKES, TURN_TAKES] {
+                w.u8(index)
+                w.varint(INT)
+                w.varint(i32.wrap(PACE))
+            }
+            placed(mut w, poses[i])
+            w.u8(SCALE)
+            w.varint(VECTOR)
+            for _ in 0..3 { w.f32(f32.nearest(bone.scale)) }
+            self.item(mut w, m, b, i, WHITE)
+            w.u8(END)
+            out.push(Sent { id: self.metadata, body: w.into_bytes() })
+        }
+        out.push(Sent { id: self.riders, body: riders(id, b, bones) })
+    }
+
+    fn unseen(self, id: i32, flags: u8) -> Sent {
+        var w = Writer.new()
+        w.varint(id)
+        w.u8(FLAGS)
+        w.varint(BYTE)
+        w.u8(flags)
+        w.u8(END)
+        return Sent { id: self.metadata, body: w.into_bytes() }
+    }
+
+    // How high above the mob's feet its stand-in has what rides it.
+    fn seat(self) -> f64 { return if self.client >= SCALES { 0.98 } else { 0.6 } }
+
+    // The entry with the item that looks like bone `i`.
+    fn item(self, w: mut Writer, m: Likeness, b: Body, i: usize, color: i32) {
+        w.u8(ITEM)
+        w.varint(STACK)
+        w.varint(1)
+        w.varint(CARRIER)
+        w.varint(if m.how == How.Model { 3 } else { 2 })
+        w.varint(0)
+        w.varint(CUSTOM_MODEL_DATA)
+        w.varint(1)
+        w.f32(f32.nearest(m.looks[b.look].number + i32.wrap(i)))
+        for _ in 0..3 { w.varint(0) }
+        w.varint(DYED_COLOR_778)
+        w.i32(color)
+        if m.how == How.Model {
+            w.varint(ITEM_MODEL)
+            w.string(String("refract:mob"), MAX_STRING)
+        }
+    }
+
+    fn color(self, m: Likeness, b: Body, color: i32, out: mut List<Sent>) {
+        for (i, bone) in m.sheets[m.looks[b.look].shape].enumerate() {
+            if bone.is_empty() { continue }
+            var w = Writer.new()
+            w.varint(b.first + i32.wrap(i))
+            self.item(mut w, m, b, i, color)
+            w.u8(END)
+            out.push(Sent { id: self.metadata, body: w.into_bytes() })
+        }
+    }
+
+    // Tells the client how the mob stands and looks now, if that is another way than before.
+    fn turn(self, m: Likeness, b: mut Body, out: mut List<Sent>) {
+        stand(mut b, m.now)
+        // The legs are told where they will be when the client is done with this.
+        let steps = m.now - b.stepped >= PACE
+        let ahead = if steps { swinging(b) } else { b.said.swing }
+        let next = Said { swing: ahead, ..said(b, 0.0) }
+        let before = b.said
+        if next.body == before.body and next.head == before.head and next.pitch == before.pitch and next.swing == before.swing { return }
+        b.said = next
+        if next.swing != before.swing { b.stepped = m.now }
+        let turned = next.body != before.body
+        if turned and self.client >= TURNS {
+            for (i, bone) in m.sheets[m.looks[b.look].shape].enumerate() {
+                if bone.is_empty() { continue }
+                var w = Writer.new()
+                w.varint(b.first + i32.wrap(i))
+                w.bool(false)
+                w.u8(next.body)
+                w.u8(0)
+                out.push(Sent { id: self.look, body: w.into_bytes() })
+            }
+        }
+        let all = turned and self.client < TURNS
+        let looks = next.head != before.head or next.pitch != before.pitch
+        let swings = next.swing != before.swing
+        if not (all or looks or swings) { return }
+        self.pose(m, b, i32.wrap(PACE), |role| all or (looks and role == Role.Looks) or (swings and role != Role.Looks and role != Role.Still), mut out)
+    }
+
+    // Tells the client where the bones are whose role is `moved`, and what hangs on them.
+    fn pose(self, m: Likeness, b: Body, takes: i32, moved: fn(Role) -> bool, out: mut List<Sent>) {
+        let bones = m.bones(b)
+        let poses = self.poses(b, bones)
+        var moves = List<bool>()
+        for (i, bone) in bones.enumerate() {
+            let along = moved(bone.role) or (i > 0 and moves[bone.on])
+            moves.push(along)
+            if not along or bone.is_empty() { continue }
+            var w = Writer.new()
+            w.varint(b.first + i32.wrap(i))
+            for (index, n) in [(STARTS, 0), (TAKES, takes)] {
+                w.u8(index)
+                w.varint(INT)
+                w.varint(n)
+            }
+            placed(mut w, poses[i])
+            w.u8(END)
+            out.push(Sent { id: self.metadata, body: w.into_bytes() })
+        }
+    }
+
+    // Where each bone is from the seat, and how it is turned.
+    fn poses(self, b: Body, bones: List<Bone>) -> List<([f64; 4], Vec)> {
+        var out = List<([f64; 4], Vec)>()
+        let radians = PI / 180.0
+        let head = -f64(angle_to_degrees(b.said.head)) * radians
+        let pitch = f64(angle_to_degrees(b.said.pitch)) * radians
+        let swing = f64(b.said.swing) / 100.0
+        // What the whole mob is turned by: its way where the display isn't, and over if it is dead.
+        var whole: [f64; 4] = [0.0, 0.0, 0.0, 1.0]
+        if self.client < TURNS { whole = around(1, -f64(angle_to_degrees(b.said.body)) * radians) }
+        if b.dead { whole = after(whole, around(2, -PI / 2.0)) }
+        for (i, bone) in bones.enumerate() {
+            let (on, from) = if i == 0 { (whole, Vec()) } else { out[bone.on] }
+            let by = match bone.role {
+                Role.Looks => after(around(1, head), after(bone.turn, around(0, pitch))),
+                Role.Leg => after(bone.turn, around(0, swing * 1.4)),
+                Role.OtherLeg => after(bone.turn, around(0, -swing * 1.4)),
+                Role.Arm => after(bone.turn, around(0, swing)),
+                Role.OtherArm => after(bone.turn, around(0, -swing)),
+                Role.Still => bone.turn,
+            }
+            let way = turned(on, bone.at)
+            out.push((after(on, by), Vec { x: from.x + way.x, y: from.y + way.y, z: from.z + way.z }))
+        }
+        let seat = self.seat()
+        return out.map(|p| (p.0, Vec { x: p.1.x, y: p.1.y - seat, z: p.1.z }))
+    }
+}
+
+// The entries with where a bone is and how it is turned.
+fn placed(w: mut Writer, pose: ([f64; 4], Vec)) {
+    w.u8(TRANSLATION)
+    w.varint(VECTOR)
+    for n in [pose.1.x, pose.1.y, pose.1.z] { w.f32(f32.nearest(n)) }
+    w.u8(TURNED)
+    w.varint(QUATERNION)
+    for n in pose.0 { w.f32(f32.nearest(n)) }
+}
+
+fn displays(b: Body, bones: List<Bone>) -> List<i32> {
+    var out = List<i32>()
+    for (i, bone) in bones.enumerate() { if not bone.is_empty() { out.push(b.first + i32.wrap(i)) } }
+    return out
+}
+
+fn listed(ids: List<i32>) -> List<u8> {
+    var w = Writer.new()
+    w.varint(i32.wrap(ids.len()))
+    for id in ids { w.varint(id) }
+    return w.into_bytes()
+}
+
+// `set_passengers`: who the server has on the mob, and its parts behind them.
+fn riders(id: i32, b: Body, bones: List<Bone>) -> List<u8> {
+    var w = Writer.new()
+    w.varint(id)
+    var all = b.riders.copy()
+    all.extend(displays(b, bones))
+    w.raw(listed(all))
+    return w.into_bytes()
+}
+
+// `entity_metadata`, which `r` has read the mob's ID of: the stand-in stays unseen. The flags come first, if they come.
+fn flags_in(b: mut Body, r: mut Reader) -> List<u8>? ! WireError {
+    if (try r.u8()) != FLAGS or (try r.varint()) != BYTE { return none }
+    let at = r.mark()
+    b.flags = try r.u8()
+    if b.first == 0 { return none }
+    r.seek(0usize)
+    var bytes = r.rest()
+    bytes[at] = b.flags | INVISIBLE
+    return some(bytes)
+}
+
+// How a mob's body stands while it looks around: `BodyRotationControl` in the jar, once a tick.
+fn stand(b: mut Body, now: i64) {
+    if now < b.until {
+        b.body = b.yaw
+        b.held = b.head
+        b.since = now
+        return
+    }
+    if way(b.head - b.held).abs() > 15.0 {
+        b.held = b.head
+        b.since = now
+        b.body = near(b.body, b.head, MOST_TURNED)
+    } else if now - b.since > 10 {
+        let left = 1.0 - (f64(now - b.since - 10) / 10.0).min(1.0)
+        b.body = near(b.body, b.head, MOST_TURNED * left)
+    }
+}
+
+/// How far a mob's head is turned from its body at most (`Mob.getMaxHeadYRot`).
+const MOST_TURNED: f64 = 75.0
+
+// The shortest way of a turn, in degrees.
+fn way(by: f64) -> f64 {
+    let left = by - (by / 360.0).floor() * 360.0
+    return if left >= 180.0 { left - 360.0 } else { left }
+}
+
+// `body`, or as near to it as it may be with the head at `head`.
+fn near(body: f64, head: f64, most: f64) -> f64 { return head - way(head - body).max(-most).min(most) }
+
+// One tick of `WalkAnimationState`.
+fn walk(b: mut Body, now: i64) {
+    let aim = if now <= b.until { (b.pace * 4.0).min(1.0) } else { 0.0 }
+    b.speed += (aim - b.speed) * 0.4
+    if b.speed < 0.01 { b.speed = 0.0 }
+    b.swing += b.speed
+}
+
+// How far the legs are when a move's ticks have passed, in hundredths.
+fn swinging(b: Body) -> i32 {
+    if b.speed == 0.0 { return 0 }
+    return i32.saturate((cos((b.swing + b.speed * f64(PACE)) * 0.6662) * b.speed * 100.0).floor())
+}
+
+fn said(b: Body, swing: f64) -> Said {
+    return Said { body: degrees_to_angle(f32.nearest(b.body)), head: degrees_to_angle(f32.nearest(way(b.head - b.body))), pitch: degrees_to_angle(f32.nearest(b.pitch)), swing: i32.saturate(swing) }
+}
+
+fn around(axis: usize, angle: f64) -> [f64; 4] {
+    var q: [f64; 4] = [0.0, 0.0, 0.0, cos(angle / 2.0)]
+    q[axis] = sin(angle / 2.0)
+    return q
+}
+
+// Turned by `b` and then by `a`.
+fn after(a: [f64; 4], b: [f64; 4]) -> [f64; 4] {
+    return [
+        a[3] * b[0] + a[0] * b[3] + a[1] * b[2] - a[2] * b[1],
+        a[3] * b[1] - a[0] * b[2] + a[1] * b[3] + a[2] * b[0],
+        a[3] * b[2] + a[0] * b[1] - a[1] * b[0] + a[2] * b[3],
+        a[3] * b[3] - a[0] * b[0] - a[1] * b[1] - a[2] * b[2],
+    ]
+}
+
+fn turned(q: [f64; 4], v: Vec) -> Vec {
+    let p = after(after(q, [v.x, v.y, v.z, 0.0]), [-q[0], -q[1], -q[2], q[3]])
+    return Vec { x: p[0], y: p[1], z: p[2] }
+}
+
+@test
+fn a_turn_goes_the_way_the_game_has_it() {
+    // Down and up are around x, and a quarter around y takes what is ahead to the left.
+    let ahead = Vec { x: 0.0, y: 0.0, z: 1.0 }
+    let down = turned(around(0, PI / 2.0), ahead)
+    assert((down.y + 1.0).abs() < 0.0001)
+    let left = turned(around(1, PI / 2.0), ahead)
+    assert((left.x - 1.0).abs() < 0.0001)
+}
+
+@test
+fn a_body_follows_a_head_that_turns_too_far() {
+    assert(way(350.0) == -10.0 and way(-190.0) == 170.0)
+    assert(near(0.0, 90.0, 75.0) == 15.0)
+    assert(near(0.0, 40.0, 75.0) == 0.0)
+    assert(near(350.0, 10.0, 0.0) == 10.0)
+}

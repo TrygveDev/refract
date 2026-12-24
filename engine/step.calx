@@ -40,6 +40,7 @@ import session.{Call, Codec, Effect, Factory, Instance, Io, Nothing, Seen, Subst
 import settings.{Settings}
 import state.{Bound, Dir, Side, State, bound_name, dir_name, source_side, state_name, states, table_index}
 import textures.joined.{Joined, mark_of}
+import textures.looks.{How, Mob}
 import textures.sounds.{Served}
 import types.column.{Column}
 import version.{CONFIGURATION_FROM, step_name}
@@ -260,6 +261,23 @@ impl<S> Ctx<S> {
     /// `recall`, so what `hold` keeps is let go after `hold.ANSWER_TICKS` unless a word of the host's has the step `hold_on`.
     pub fn await_pack(mut self) {
         self.effects.push(Effect.AwaitPack)
+    }
+
+    /// Tells the engine which newer mobs have a look in the pack the client has now, and how it tells an item's models apart
+    /// (`likeness`). None are shown before the sheets are there (`sheets`), and with an empty list none any longer.
+    pub fn likenesses(mut self, looks: List<Mob>, how: How) {
+        self.effects.push(Effect.Likenesses { looks: looks.copy(), how: how })
+    }
+
+    /// Asks the host for the sheets of the mobs in the packs. They come as a `custom_payload` of the server's on the channel `SHEETS` of
+    /// `steps.s777_778.packs`, or never.
+    pub fn ask_sheets(mut self) {
+        self.effects.push(Effect.AskSheets)
+    }
+
+    /// Gives the engine the sheets (`likeness.sheets_message`).
+    pub fn sheets(mut self, bytes: List<u8>) {
+        self.effects.push(Effect.Sheets(bytes.copy()))
     }
 
     /// Has the host send the client the chunks and the items it has once more, for one that is shown them otherwise
