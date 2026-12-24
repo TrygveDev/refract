@@ -12,6 +12,7 @@ What isn't clear from the titles of the pull requests. Take a line away once it 
 - And 37 more that only these games lack: piglins, hoglins, pillagers, ravagers, drowned, phantoms, foxes, bees, pandas, dolphins, turtles, fish, axolotls, goats, frogs, allays, wardens and others (#637).
   Piglins, pillagers and allays have what they hold in their hands, and aim, strike and look at gold as on 26.4.1 (#705).
 - With the pack, players on 1.9 to 1.21.8 see what a copper golem carries, held before it in both hands. It seemed to walk between the chests with nothing (#731).
+  On 1.9 to 1.13.2 they see what a fox has in its mouth too.
 - On 1.16.5 and older, amethyst, lanterns up to 1.13.2, lightning rods and other small blocks no longer break at one click. The player holds the button for as long as on 26.4.1, and sees the
   cracks (#627).
 - From 1.9 to 1.12.2 with the pack, a click on kelp, seagrass or a sea pickle picks it. It went through them to the ground behind (#668).
