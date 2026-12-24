@@ -7,14 +7,14 @@ import nbt.tag.{Form, copy, read, write}
 import std.nbt.{Tag}
 import session.{Seen}
 import step.{Ctx, Handler, Quick}
-import steps.s766_767.store.{ENCHANTMENT_MENU, Motion, PAINTING, Store, WIND_CHARGES, fallback_painting}
+import steps.s766_767.store.{ENCHANTMENT_MENU, Motion, PAINTING, Playing, Song, Store, WIND_CHARGES, fallback_painting}
 import types.metadata
 import types.modifier.{uuid_for}
 import types.particle.{particle}
 import types.sound.{sound_held}
 import types.stats
 import types.substitute.{note}
-import wire.{MAX_STRING, Reader, Writer}
+import wire.{MAX_STRING, Position as BlockAt, Reader, Writer}
 import words.component.{Words}
 
 const MAX_LIST: usize = 1048576
@@ -30,6 +30,17 @@ const PAINTING_VARIANT: u8 = 8
 /// (`LevelRenderer.levelEvent` of the 1.20.6 client jar plays a `RecordItem`'s sound); 1.21's is
 /// the song's `jukebox_song` ID (`JukeboxSongPlayer` of the 1.21.1 jar).
 const EVENT_JUKEBOX: i32 = 1010
+/// 1011: it stops.
+const EVENT_JUKEBOX_STOPS: i32 = 1011
+
+/// What a jukebox plays is a record's sound (`SoundSource.RECORDS`), as loud as this
+/// (`SimpleSoundInstance.forJukeboxSong`, 26.4.1 jar), so it is heard 64 blocks away.
+const RECORDS: i32 = 2
+const LOUDNESS: f32 = 4.0
+/// `stop_sound`: it says the source and the sound.
+const BOTH: u8 = 3
+/// The most jukeboxes with songs of a data pack that are remembered.
+const JUKEBOXES: usize = 64
 
 /// The `stat_type` registry IDs (the same in both reports): `crafted` (1) to `dropped` (5) count
 /// items.
@@ -443,24 +454,70 @@ impl Handler<Store> for LevelParticles {
     }
 }
 
-/// `world_event` (vanilla `level_event`): a jukebox's song becomes the 1.20.6 disc that plays it;
-/// a song no 1.20.6 disc plays drops the event, as 1.20.6 plays only discs.
+/// `world_event` (vanilla `level_event`): a jukebox's song becomes the 1.20.6 disc that plays it.
+/// A song of a data pack has no disc there. Its sound is played by its name instead, which a client has
+/// with the server's resource pack, above the hotbar stands what the song is called, and the sound is
+/// stopped as the jukebox stops, or begins something else. Without a sound the event is dropped.
 pub struct LevelEvent {}
 
 impl Handler<Store> for LevelEvent {
     fn run(ctx: mut Ctx<Store>) ! Error {
         let event = try ctx.r.i32()
-        if event != EVENT_JUKEBOX {
+        if event != EVENT_JUKEBOX and event != EVENT_JUKEBOX_STOPS {
             ctx.pass()
             return
         }
-        var out = Writer.new()
-        out.i32(event)
-        try ctx.r.copy_to(mut out, 8usize)
-        let disc = ctx.store.disc(try ctx.r.i32()) else return
-        out.i32(disc)
-        try ctx.r.copy_to(mut out, 1usize)
-        ctx.to_client("world_event", out)
+        let at = try ctx.r.position(767)
+        if let which = ctx.store.playing.position(|p| p.at == at) {
+            let last = ctx.store.playing.remove(which)
+            var stop = Writer.new()
+            stop.u8(BOTH)
+            stop.varint(RECORDS)
+            stop.string(last.sound, MAX_STRING)
+            ctx.to_client("stop_sound", stop)
+        }
+        if event == EVENT_JUKEBOX_STOPS {
+            ctx.pass()
+            return
+        }
+        let song = try ctx.r.i32()
+        if let disc = ctx.store.disc(song) {
+            var out = Writer.new()
+            out.i32(event)
+            out.position(at, 767)
+            out.i32(disc)
+            try ctx.r.copy_to(mut out, 1usize)
+            ctx.to_client("world_event", out)
+        } else if let its = ctx.store.song_without_disc(song) {
+            play(mut ctx, at, its)
+        }
+    }
+}
+
+// Plays a data pack's song from the jukebox at `at`.
+fn play(ctx: mut Ctx<Store>, at: BlockAt, song: Song) {
+    var sound = Writer.new()
+    // Not by a number, but by its name.
+    sound.varint(0)
+    sound.string(song.sound, MAX_STRING)
+    sound.present(song.range != none)
+    if let far = song.range { sound.f32(far) }
+    sound.varint(RECORDS)
+    // The middle of the block, in eighths.
+    for along in [at.x, at.y, at.z] { sound.i32(along * 8 + 4) }
+    sound.f32(LOUDNESS)
+    sound.f32(1.0)
+    sound.i64(0)
+    ctx.to_client("sound_effect", sound)
+    if ctx.store.playing.len() >= JUKEBOXES { _ = ctx.store.playing.remove(0usize) }
+    ctx.store.playing.push(Playing { at: at, sound: song.sound.copy() })
+    if let called = song.description {
+        var text = LinkedMap<String, Tag>()
+        text.insert(String("translate"), Tag.String(String("record.nowPlaying")))
+        text.insert(String("with"), Tag.List([called.copy()]))
+        var words = Writer.new()
+        write(mut words, Form.Nameless, some(Tag.Compound(text)))
+        ctx.to_client("action_bar", words)
     }
 }
 

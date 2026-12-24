@@ -36,16 +36,20 @@ impl Handler<Store> for RegistryData {
         var names = List<String>()
         var widths = List<i32>()
         var heights = List<i32>()
+        var entries = List<Tag?>()
         for _ in 0usize..n {
             names.push(try ctx.r.string(MAX_STRING))
             var width = 0
             var height = 0
+            var entry: Tag? = none
             if try ctx.r.present() {
-                if let tag = try read(mut ctx.r, Form.Nameless) {
+                entry = try read(mut ctx.r, Form.Nameless)
+                if let tag = entry {
                     width = int_of(tag.get(String("width")))
                     height = int_of(tag.get(String("height")))
                 }
             }
+            if kind == 3 { entries.push(entry) }
             widths.push(width)
             heights.push(height)
         }
@@ -54,7 +58,7 @@ impl Handler<Store> for RegistryData {
         } else if kind == 2 {
             ctx.store.paintings(names, widths, heights)
         } else {
-            ctx.store.jukebox_songs(names)
+            ctx.store.jukebox_songs(names, entries)
         }
     }
 }

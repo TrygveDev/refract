@@ -8,6 +8,7 @@
 module textures.shapes
 
 import textures.classes.{Class, Member, arguments}
+import textures.walks.{Animation, Frame, Track, What}
 
 /// Where a part sits in the one it hangs on, how it is turned there (around z, then y, then x) and how much larger it is.
 pub struct Pose {
@@ -59,6 +60,7 @@ const MOST_STEPS: usize = 100000
 const MOST_DEEP: usize = 12
 
 const GEOM: str = "net/minecraft/client/model/geom/"
+const MOVES: str = "net/minecraft/client/animation/"
 const SIDE_NAMES: [str; 6] = ["DOWN", "UP", "NORTH", "SOUTH", "WEST", "EAST"]
 
 // What a part's pose is changed by, as `MeshTransformer` has them.
@@ -88,6 +90,12 @@ enum Value {
     Moves(List<Move>)
     /// A method to call later, and what it gets before what it is called with.
     Later(Member, List<Value>)
+    /// What an animation is put together from: a list, a place or angles, one of its frames, those of a part, and all of it.
+    Row(usize)
+    Vector([f32; 3])
+    Still(Frame)
+    Told(What, usize)
+    Whole(usize)
 }
 
 struct Pile {
@@ -111,6 +119,10 @@ struct Work {
     fields: List<(String, Value)>
     nodes: List<Node>
     piles: List<Pile>
+    rows: List<List<Value>>
+    animations: List<Animation>
+    // The field that is all of its class that is wanted.
+    wanted: String
     steps: usize
     fresh: usize
 }
@@ -119,7 +131,7 @@ struct Work {
 /// its caller needs `size`. `scale` is what that one makes it larger by, with its feet where they are.
 pub fn shape(classes: own List<Class>, name: String, given: List<Given>, size: (i32, i32), scale: f32) -> Shape ! String {
     let ready = classes.map(|_| false)
-    var w = Work { classes: classes, ready: ready, fields: [], nodes: [], piles: [], steps: 0, fresh: 0 }
+    var w = Work { classes: classes, ready: ready, fields: [], nodes: [], piles: [], rows: [], animations: [], wanted: String(), steps: 0, fresh: 0 }
     if w.classes.is_empty() { fail String("a shape needs a class") }
     let first = w.classes[0].name.copy()
     let (class, method) = try w.find(first, name, String())
@@ -139,6 +151,16 @@ pub fn shape(classes: own List<Class>, name: String, given: List<Given>, size: (
     var out = Shape { parts: [], width: width, height: height }
     w.gather(grown, 0, mut out.parts)
     return out
+}
+
+/// The animation that `class` keeps in `field`.
+pub fn animation(class: own Class, field: String) -> Animation ! String {
+    var w = Work { classes: [class], ready: [true], fields: [], nodes: [], piles: [], rows: [], animations: [], wanted: field.copy(), steps: 0, fresh: 0 }
+    let method = w.classes[0].method(String("<clinit>"), String()) else fail "{w.classes[0].name} has nothing"
+    _ = try w.run(0, method, [], 0)
+    let last = w.fields.len()
+    if last > 0 { if let Whole(which) = w.fields[last - 1].1 { if w.fields[last - 1].0 == "{w.classes[0].name}.{field}" { return w.animations[which].copy() } } }
+    fail "{w.classes[0].name} has no animation {field}"
 }
 
 // What `MeshTransformer.scaling` does: larger, and down again to where the feet were.
@@ -258,6 +280,10 @@ impl Work {
         if what.owner == "{GEOM}builders/CubeDeformation" and what.name == "NONE" { return Value.Grow([0.0, 0.0, 0.0]) }
         if what.owner == "{GEOM}PartPose" and what.name == "ZERO" { return Value.Pose(Pose()) }
         if what.owner == "{GEOM}builders/MeshTransformer" and what.name == "IDENTITY" { return Value.Moves([]) }
+        if what.owner == "{MOVES}AnimationChannel$Targets" {
+            return Value.Int(match what.name { "POSITION" => 0, "ROTATION" => 1, "SCALE" => 2, _ => fail "nothing is known of {what.name}" })
+        }
+        if what.owner == "{MOVES}AnimationChannel$Interpolations" { return Value.Int(if what.name == "LINEAR" { 0 } else { 1 }) }
         if what.owner == "net/minecraft/core/Direction" {
             if let side = SIDE_NAMES.position(|s| s == what.name) { return Value.Side(1 << u32.wrap(side)) }
         }
@@ -331,6 +357,13 @@ impl Work {
                     let v = try pop(mut stack)
                     keep(mut locals, usize.wrap((op - 59) % 4), v)
                 },
+                83 => {
+                    let v = try pop(mut stack)
+                    let i = usize.wrap(try whole(try pop(mut stack)))
+                    let Row(row) = try pop(mut stack) else fail String("only a list has places")
+                    if i >= self.rows[row].len() { fail String("a list is shorter than that") }
+                    self.rows[row][i] = v
+                },
                 87 => _ = try pop(mut stack),
                 89 => {
                     let v = try pop(mut stack)
@@ -400,6 +433,7 @@ impl Work {
                     let what = try self.classes[class].member(short)
                     let v = try pop(mut stack)
                     self.fields.push(("{what.owner}.{what.name}", v))
+                    if deep == 0 and what.name == self.wanted { return Value.Nothing }
                     len = 3
                 },
                 182..=185 => {
@@ -434,6 +468,16 @@ impl Work {
                     stack.push(Value.Fresh(self.fresh))
                     len = 3
                 },
+                189 => {
+                    let n = try whole(try pop(mut stack))
+                    if n < 0 or n > 1000 { fail "a list of {n}" }
+                    self.steps += usize.wrap(n)
+                    var row = List<Value>()
+                    for _ in 0..n { row.push(Value.Nothing) }
+                    self.rows.push(row)
+                    stack.push(Value.Row(self.rows.len() - 1))
+                    len = 3
+                },
                 192 => len = 3,
                 _ => fail "{self.classes[class].name} does {op}, which isn't known",
             }
@@ -444,6 +488,7 @@ impl Work {
 
     // What the call does. `given` has the thing it is called on first, unless it is called on none.
     fn does(mut self, what: Member, takes: List<String>, given: List<Value>, deep: usize) -> Value ! String {
+        if what.owner.starts_with(MOVES) { return try self.moves(what, takes, given) }
         if not what.owner.starts_with(GEOM) {
             if self.classes.any(|c| c.name == what.owner) { return try self.call(what, given.copy(), deep) }
             if what.owner == "java/util/Set" and what.name == "of" {
@@ -553,6 +598,52 @@ impl Work {
             _ => {},
         }
         fail "{owner}.{what.name}{what.descriptor} isn't known"
+    }
+
+    // The calls an animation is put together with.
+    fn moves(mut self, what: Member, takes: List<String>, given: List<Value>) -> Value ! String {
+        match what.owner[MOVES.len()..] {
+            "KeyframeAnimations" => {
+                let v = [try nth(given, 0), try nth(given, 1), try nth(given, 2)]
+                match what.name {
+                    "posVec" => return Value.Vector([v[0], -v[1], v[2]]),
+                    "degreeVec" => return Value.Vector([v[0] * 0.017453292, v[1] * 0.017453292, v[2] * 0.017453292]),
+                    "scaleVec" => return Value.Vector([v[0] - 1.0, v[1] - 1.0, v[2] - 1.0]),
+                    _ => {},
+                }
+            },
+            "Keyframe" if what.name == "<init>" and takes.len() == 3 => {
+                if let Vector(value) = given[2] { return Value.Still(Frame { at: try nth(given, 1), value: value, curved: (try whole(given[3].copy())) == 1 }) }
+            },
+            "AnimationChannel" if what.name == "<init>" => {
+                if let Row(row) = given[2] {
+                    return Value.Told(match try whole(given[1].copy()) { 0 => What.Shift, 1 => What.Turn, _ => What.Scale }, row)
+                }
+            },
+            "AnimationDefinition$Builder" => {
+                if what.name == "withLength" {
+                    self.animations.push(Animation { length: try nth(given, 0), tracks: [] })
+                    return Value.Whole(self.animations.len() - 1)
+                }
+                let Whole(which) = given[0] else fail "{what.name} is called on no animation"
+                match what.name {
+                    "looping" | "build" => return Value.Whole(which),
+                    "addAnimation" => {
+                        if let Text(part) = given[1] {
+                            if let Told(does, row) = given[2] {
+                                var frames = List<Frame>()
+                                for v in self.rows[row] { if let Still(f) = v { frames.push(f) } }
+                                self.animations[which].tracks.push(Track { part: part.copy(), what: does, frames: frames })
+                                return Value.Whole(which)
+                            }
+                        }
+                    },
+                    _ => {},
+                }
+            },
+            _ => {},
+        }
+        fail "{what.owner}.{what.name}{what.descriptor} isn't known"
     }
 
     // The calls that put boxes on a pile.
