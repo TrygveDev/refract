@@ -64,7 +64,7 @@ This page is about the newest code, on `main`. When the last release, 0.3.0, is 
 | 1.9.2 | 109 | ✅ | ✅ 1.9.2 | 🟨 83 % | 🟩 98 % | 🟧 50 % | 🟧 72 % | 🟧 72 % | 🟩 90 % | 🟥 45 % ▸ | |
 | 1.9.1 | 108 | ✅ | ✅ 1.9.1 | 🟨 83 % | 🟩 98 % | 🟧 50 % | 🟧 72 % | 🟧 72 % | 🟩 90 % | 🟥 45 % ▸ | |
 | 1.9 | 107 | ✅ | ✅ 1.9 | 🟨 83 % | 🟩 98 % | 🟧 50 % | 🟧 72 % | 🟧 72 % | 🟩 90 % | 🟥 45 % ▸ | |
-| 1.8 to 1.8.9 | 47 | ✅ | ✅ 1.8.9 | 🟥 31 % | 🟥 32 % | 🟥 43 % | 🟥 22 % | 🟧 69 % | 🟨 89 % | 🟥 45 % ▸ | The pack is off until the player turns it on; there is no off hand and no attack cooldown to see; the player's own netherite armor looks like diamond armor; powder snow can be stood on; a mount shows one rider, and elytra can't be steered |
+| 1.8 to 1.8.9 | 47 | ✅ | ✅ 1.8.9 | 🟥 31 % | 🟥 32 % | 🟥 43 % | 🟧 70 % | 🟧 69 % | 🟨 89 % | 🟥 45 % ▸ | The pack is off until the player turns it on; there is no off hand and no attack cooldown to see; the player's own netherite armor looks like diamond armor; powder snow can be stood on; a mount shows one rider, and elytra can't be steered |
 
 Versions in one row speak the same protocol. The last column adds up: a player on 1.12.2 has what stands in that row and in every row above it, but for what names
 other versions. 26.4 and 26.4.1 have all of it.

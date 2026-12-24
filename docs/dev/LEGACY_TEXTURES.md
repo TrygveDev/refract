@@ -895,7 +895,7 @@ What was looked at, all on Calcite's nightly of 2026-12-22:
 
 ## The newer sounds
 
-From 1.9 on a server can have a game play a sound by its name, and a pack can bring recordings under names of its own. So Refract has a second table
+A server can have a game play a sound by its name, and a pack can bring recordings under names of its own. So Refract has a second table
 beside the looks: `engine/gen/sounds.bin`, written by `tools/textures/sounds.js` from Mojang's own lists. It says for each group of versions which of 26.4.1's sounds
 they lack, which recordings those need, and under which SHA-1 Mojang hands each one out. Names, sizes and sums are all that is in Refract.
 
@@ -906,7 +906,7 @@ noise first, a disc last), and a second recording of the same sound is worth les
 | From | A player gets | How |
 |---|---|---|
 | 1.20.3 | two packs, asked about in one question | The sounds are a pack of their own with a UUID of their own. Two packs offered in the same tick are one question, one download and one reload (*read in 26.4.1's own classes*, and played on 1.20.4, 1.21.4 and 26.2) |
-| 1.9 to 1.20.2 | one pack | Such a game holds one. Refract's, with the sounds behind the textures. If its download fails, the one without the sounds is offered |
+| 1.8 to 1.20.2 | one pack | Such a game holds one. Refract's, with the sounds behind the textures. If its download fails, the one without the sounds is offered |
 
 **Making one** (`engine/textures/gathering.calx`, and `plugin/sounds.calx` for what it needs of Calcite). The first player who could use a pack has it made. Up to 1.20.2 it begins with the textures, out of [the pieces](#in-small-steps). Then come 40 to 640
 recordings, each a file of its own at `resources.download.minecraft.net`, two at a time at most, so one of the three turns is left for a pack somebody waits for. Each is checked against its SHA-1 and goes behind the ones before in the
@@ -917,6 +917,9 @@ says which answers are still to come, and one that stays away is asked for again
 once after the answer and never before. A no, a failed download or another plugin's pack in its place leaves everything as it was.
 
 **Subtitles** (`engine/textures/subtitles.calx`). A sound's subtitle is the game's own if it has those words, or else a short English one of ours, since a game shows a key it doesn't know as it is.
+
+**What turns a sound down.** From 1.9 on the server says with each sound whether it is a block's, a monster's or a player's. 1.8 has that in its lists of sounds, so its pack says it for each (`groupOf` in `tools/textures/sounds.js`):
+as 1.8 has its own, with all steps beside the friendly mobs, and monsters by the newest game's own word for whose sound it is (*read in the 26.4.1 jar*). It shows no subtitles, so its list has none.
 
 **How sure.** Every sound for every version by the client's own schema, with and without the pack (`sounds.js`). Bots on eleven versions compare each recording they get with Mojang's SHA-1, and say no, lose
 the pack and come back after a restart (`textures.js --sounds`). Mojang's own games with the pack say in their logs which recording they play for each of the 2,049 sounds ([REAL_CLIENTS](REAL_CLIENTS.md#scenes), `pack=sounds`).

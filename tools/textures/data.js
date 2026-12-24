@@ -7,6 +7,7 @@ const load = file => JSON.parse(fs.readFileSync(file, 'utf8'))
 const NEWEST = fileURLToPath(new URL('../../data/supplement/pc/26.4/', import.meta.url))
 export const blocks = new Map(load(path.join(NEWEST, 'blocks.json')).map(b => [b.name, b]))
 export const items = new Map(load(path.join(NEWEST, 'items.json')).map(i => [i.name, i]))
+export const entities = new Map(load(path.join(NEWEST, 'entities.json')).map(e => [e.name, e]))
 
 const RARITIES = ['common', 'uncommon', 'rare', 'epic']
 const rarities = new Map(load(path.join(NEWEST, 'rarities.json')).map(i => [i.name, RARITIES.indexOf(i.rarity) + 1]))

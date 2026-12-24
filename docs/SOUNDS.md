@@ -16,7 +16,7 @@ silence: no sound is better than a wrong one. Without the pack those it has are 
 
 | Client | The same recordings | From the pack | Stand-in | Nothing | The pack's sounds |
 |---|---|---|---|---|---|
-| 1.8 to 1.8.9 | 452 | 0 | 1139 | 458 |  |
+| 1.8 to 1.8.9 | 452 | 986 | 301 | 310 | 5.0 MB |
 | 1.9 to 1.9.4 | 534 | 949 | 272 | 294 | 5.0 MB |
 | 1.10 to 1.10.2 | 551 | 944 | 264 | 290 | 5.0 MB |
 | 1.11 to 1.11.2 | 583 | 935 | 253 | 278 | 5.0 MB |
@@ -50,7 +50,7 @@ silence: no sound is better than a wrong one. Without the pack those it has are 
 from the block it shows. So deepslate that looks like stone sounds like stone under your own feet, and like deepslate under everybody else's.
 
 1.8 calls its sounds something else altogether. Which of them play the same recordings is in `tools/registries/sounds-1.8.txt`, read out of Mojang's
-own lists.
+own lists. Its players turn [the pack](../plugin/README.md#newer-textures-on-18) on themselves.
 
 ## What is heard in place of what
 

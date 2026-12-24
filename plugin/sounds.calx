@@ -10,6 +10,7 @@ import calcite.kit.{TaskOn, cancel_task, input, packs, recall as recall_number, 
 import joined
 import kept.{keep_as, kept_as}
 import refract.settings.{Settings}
+import refract.steps.s777_778.packs.{setting_for}
 import refract.textures.gathering
 import refract.textures.gathering.{STEP, is_recording, name_for}
 import refract.textures.joining.{Answer, Ask, Host, is_outside}
@@ -24,6 +25,8 @@ import turns
 /// The message of a connection whose client could use the newer sounds and has none: `textures`, `theirs`, `blocks` and `unsigned` have
 /// the numbers before it.
 pub const WANTED: u64 = 7
+
+const V1_8: i32 = 47
 
 /// The callback number of `watch`, and how many ticks lie between two looks.
 pub const WATCH: u32 = 0x5C000000
@@ -100,6 +103,11 @@ fn wanted_by(settings: Settings) -> bool {
     return settings.flag("newer_textures") and settings.flag("newer_sounds")
 }
 
+// Whether anybody on `protocol` can get a pack: on 1.8 they are only told of it, if the owner has it that way.
+fn offered(settings: Settings, protocol: i32) -> bool {
+    return settings.flag(setting_for(protocol)) or (protocol == V1_8 and settings.flag("newer_textures_1_8_message"))
+}
+
 /// As the server starts: puts up the packs that were made before.
 pub fn start(g: GlobalCtx, settings: Settings) ! AbiError {
     if not wanted_by(settings) or not (try able(g)) { return }
@@ -139,7 +147,7 @@ pub fn watch(g: GlobalCtx) ! AbiError {
 /// Puts in `settings` where the client of `connection`, on `protocol`, gets its newer sounds. If there is no such pack yet, the global part hears
 /// that somebody could use it.
 pub fn find(net: NetCtx, connection: Connection, protocol: i32, settings: mut Settings) {
-    if not wanted_by(settings) or newer_for(protocol) == none { return }
+    if not wanted_by(settings) or not offered(settings, protocol) or newer_for(protocol) == none { return }
     let pack = pack_for(protocol) else return
     let name = name_for(pack.protocols[0])
     if let ok(url) = net.resource_pack_url(connection, name) {
@@ -162,4 +170,11 @@ pub fn asked(g: GlobalCtx) ! AbiError {
     let ok(protocol) = r.varint() else return
     var s = Server { g: g }
     gathering.want(mut s, protocol, try g.server_tick())
+}
+
+@test
+fn no_recordings_are_fetched_for_a_game_nobody_gets_a_pack_on() {
+    let quiet = Settings.read(String("newer_textures_1_8_message = false"))
+    assert(offered(Settings.defaults(), 47) and not offered(quiet, 47) and offered(quiet, 107))
+    assert(offered(Settings.read(String("newer_textures_1_8_message = false\nnewer_textures_1_8 = true")), 47))
 }

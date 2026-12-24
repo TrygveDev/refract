@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict'
 import fs from 'node:fs'
 import test from 'node:test'
-import { choose, entriesOf, read, rulesFrom, table } from './sounds.js'
+import { choose, entriesOf, groupOf, read, rulesFrom, table } from './sounds.js'
 
 const recording = (hash, kb) => ({ hash: hash.repeat(20), size: kb * 1024 })
 const newest = {
@@ -33,6 +33,11 @@ test('a recording comes along for what it is worth, a second one for less, and n
   assert.deepEqual([...choose(newest, new Map(), lacked, worthOf)], ['tuff1', 'tuff2'])
   assert.deepEqual([...choose(newest, new Map(), lacked, rulesFrom('10 0.2 block.*'))], ['tuff1'])
   assert.deepEqual([...choose(newest, new Map([[newest.files.get('tuff1').hash, 'old/tuff']]), lacked, worthOf)], ['tuff2'])
+})
+
+test('1.8 has a newer sound with those of its own kind', () => {
+  const groups = { 'block.tuff.step': 'neutral', 'block.tuff.break': 'block', 'block.note_block.flute': 'record', 'music_disc.pigstep': 'record', 'entity.warden.roar': 'hostile', 'entity.strider.hurt': 'neutral', 'entity.player.attack.crit': 'player', 'item.shield.block': 'player', 'ui.stonecutter.take_result': 'block', 'ui.toast.in': 'master' }
+  for (const [sound, group] of Object.entries(groups)) assert.equal(groupOf(sound), group, sound)
 })
 
 test('the table reads back', () => {
