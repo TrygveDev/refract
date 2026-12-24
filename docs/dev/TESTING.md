@@ -1516,7 +1516,8 @@ hand did. That takes a server that answers, so the check only looks whether ever
 is for Mojang's own 1.8.9; of its steps only the axe on a log is for 1.12.2, whose game plays the others by itself.
 
 A block that a game only knows as an item, such as a lantern up to 1.13.2 or a candle up to 1.16.5, was put down without a sound and with the arm still on 1.9 to 26.2, and on 1.8 with the arm still. The same
-module makes up for both. The stage `other-hand` clicks as each game does, listens for the sound, and has a second player count the swings: `tests/harness/scenes/placed-as-items.json` is for Mojang's own game up to 1.13.2.
+module makes up for both. The stage `other-hand` clicks as each game does, listens for the sound, and has a second player count the swings: `tests/harness/scenes/placed-as-items.json` is for Mojang's own game up to 1.13.2, and `looks-in-the-hand.json`
+for the same with the pack on 1.9 to 1.13.2: a dye, a pattern, a flower, a torch, a boat, a sign and a bucket, each a picture of a sword and each used.
 
 Up to 1.19.2 a sound that goes with a mob is put where the mob is, and what a mob is heard doing by a number of the server's needs the recordings (`engine/voices.calx`). The check gives every client each of the 2,049 sounds with a copper golem
 and fails unless it hears what it does for that sound at a place, with the pack and without. It has fangs snap, a sniffer dig, an armadillo peek and a totem save somebody (`tests/harness/lib/mob-voices.js`). What goes by the clock is

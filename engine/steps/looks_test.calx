@@ -1768,6 +1768,7 @@ const RED_BOX: i32 = 693
 
 const DEEPSLATE: i32 = 8
 const HONEY_BOTTLE: i32 = 1559
+const BLUE_DYE: i32 = 1234
 
 // What the client gets in its own window: each slot with the item in it and how many there are.
 fn slots_of(rig: Rig) -> List<(i32, i32, i32)> ! Error {
@@ -1832,6 +1833,51 @@ fn a_block_is_itself_everywhere_but_in_the_hand() ! Error {
             for n in [7, DEEPSLATE, 0, 0] { one.varint(n) }
             _ = rig.server("set_slot", one)
             assert((try slots_of(rig)) == [(slot, shown, 7)], "{client}: {slot} has {try slots_of(rig)}")
+        }
+    }
+}
+
+@test
+fn a_dye_is_itself_in_the_hand_and_its_stand_in_in_a_loom() ! Error {
+    for client in [110, 340, 404] {
+        let plain = below(client, Registry.Item)
+        let looks = looks_for(client)
+        let look = looks.items[looks.items.position(|i| i.id == BLUE_DYE)!]
+        assert(not look.rests and look.carried)
+        let usual = plain[usize.wrap(BLUE_DYE)]
+        let itself = plain[usize.wrap(look.goes_as!)] + (if client < 393 { look.look } else { 0 })
+        var rig = Rig.new(client, ON)
+        rig.login()
+        _ = rig.server("chunk_batch_start", Writer.new())
+        assert(rig.answer(LOADED).is_empty())
+        // The hand, and beside it.
+        for slot in [36, 10] {
+            var one = Writer.new()
+            for n in [0, 0] { one.varint(n) }
+            one.i16(i16.wrap(slot))
+            for n in [7, BLUE_DYE, 0, 0] { one.varint(n) }
+            _ = rig.server("set_slot", one)
+            assert((try slots_of(rig)) == [(slot, itself, 7)], "{client}: {slot} has {try slots_of(rig)}")
+        }
+        // A loom (menu 19) with one in its second slot, and one in the player's pack below. The client has a chest.
+        var open = Writer.new()
+        for n in [3, 19] { open.varint(n) }
+        open.raw([8, 0, 4])
+        open.raw("Loom".to_bytes())
+        _ = rig.server("open_window", open)
+        for (slot, shown) in [(1, usual), (10, itself)] {
+            var one = Writer.new()
+            for n in [3, 0] { one.varint(n) }
+            one.i16(i16.wrap(slot))
+            for n in [1, BLUE_DYE, 0, 0] { one.varint(n) }
+            _ = rig.server("set_slot", one)
+            var got = List<i32>()
+            for (i, name) in rig.names().enumerate() {
+                if name != "set_slot" { continue }
+                let stack = rig.out.body(rig.out.to_client[i])[3usize..].copy()
+                if stack[0] != (if client < 404 { 0xFF } else { 0 }) { got.push(try item_in(stack, client)) }
+            }
+            assert(got == [shown], "{client}: {slot} of the loom has {got}, not {shown}")
         }
     }
 }
