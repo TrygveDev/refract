@@ -123,7 +123,7 @@ impl Store {
 /// - The mannequin (a player in 1.21.8, `figures`): the entries every living entity has (0 to 14), but the custom name
 ///   (2, 3), which goes to its team, and the main hand and the model customisation (15, 16), which a player has too. The
 ///   profile, immovable and the description (17 to 19) aren't a player's.
-/// - The copper golem (an iron golem in 1.21.8, or a vex): the entries up to the mob flags (15). Its weather
+/// - The copper golem (an iron golem in 1.21.8, or a villager): the entries up to the mob flags (15). Its weather
 ///   state and golem state would land on the other's flags.
 pub fn metadata_index(kind: i32, index: u8) -> i32 {
     let i = i32(index)
