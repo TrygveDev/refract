@@ -250,6 +250,9 @@ impl<S> Ctx<S> {
         self.effects.push(Effect.Dressed(on, coats))
     }
 
+    /// Whether some step has said so of this client by `dressed` before this packet.
+    pub fn has_pack(self) -> bool { return self.call.dressed }
+
     /// Tells the engine whether the client shows the windows it lacks as the pictures its pack from Refract has of them (`types.pictures`).
     /// Every step then finds it in `pictures`.
     pub fn pictured(mut self, on: bool) {

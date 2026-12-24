@@ -10,7 +10,7 @@
 module types.inside
 
 import mappings.lookup.{Registry, load}
-import types.substitute.{StandIn, egg_name, numeric_stand_in, stand_in}
+import types.substitute.{StandIn, egg_name, may_stand_in, numeric_stand_in, stand_in}
 
 /// The first protocol of 1.13, where items stopped being numbers with a variant.
 pub const FLAT: i32 = 393
@@ -103,8 +103,12 @@ impl Inside {
         for i in 1usize..down.len() {
             let hi = down[i - 1usize]
             let table = maps.table(hi, down[i], Registry.Item) else return Inside.same(from)
-            for (n, held) in there.enumerate() {
-                if step[n] == 0 {
+            // 1,300 items at 26 steps, for each player who joins: only those that may have a stand-in are looked up.
+            let asked = may_stand_in(hi)
+            if not asked.is_empty() {
+                for (n, held) in there.enumerate() {
+                    let at = usize.wrap(if hi < FLAT { held >> 4 } else { held })
+                    if step[n] != 0 or at >= asked.len() or not asked[at] { continue }
                     if let found = known(hi, held) {
                         if found.name != "" {
                             step[n] = hi
@@ -113,12 +117,19 @@ impl Inside {
                     }
                 }
             }
-            for n in 0usize..there.len() {
-                let held = there[n]
-                there[n] = table.get(held) ?? 0
-                if hi == FLAT { egg.push(if there[n] >> 4 == SPAWN_EGG { held - EGGS_393 } else { -1 }) }
-                // One bed is all 1.11 has.
-                if hi == COLORS and there[n] >> 4 == BED { there[n] = BED * 16 }
+            if hi == FLAT { egg = there.copy() }
+            if not table.each(mut there) {
+                // One that is on no list is nothing from here on.
+                return Inside.same(from)
+            }
+            if hi == FLAT {
+                for n in 0usize..there.len() { egg[n] = if there[n] >> 4 == SPAWN_EGG { egg[n] - EGGS_393 } else { -1 } }
+            }
+            // One bed is all 1.11 has.
+            if hi == COLORS {
+                for n in 0usize..there.len() {
+                    if there[n] >> 4 == BED { there[n] = BED * 16 }
+                }
             }
         }
         // Before 1.13 the number is all there is.

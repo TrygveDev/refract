@@ -1,23 +1,19 @@
-/// Member lists of registry tags, after the tag name. A block, item or entity
+/// The tags of a registry. A block, item or entity
 /// that only reaches the older side through a fallback must not put that
 /// fallback in a tag. Other registries keep their IDs unless the step handles
 /// them separately.
 ///
 /// And the tags a newer version renamed or dropped, which an older client still asks for by their old
-/// names (`restore`).
+/// names (`LOST`).
 module types.tags
 
 import mappings.lookup.{IdMap}
 import types.ids.{Ids}
 import types.substitute.{stand_in}
-import wire.{Reader, Writer, from_hex, to_hex}
+import wire.{Marks, Reader, Writer, from_hex, to_hex}
 
 const MAX_LIST: usize = 1048576
 const MAX_STRING: i32 = 32767
-
-/// 1.17 names each registry of a `tags` packet. Before it, the packet is these lists in this order.
-const NAMED_FROM: i32 = 755
-const UNNAMED: [str; 4] = ["block", "item", "fluid", "entity_type"]
 
 /// The tags that protocol `lo` has in its own data pack and the next protocol does not, as
 /// `(lo, registry, tag, members)`. The members are the tags and IDs of `lo` that make the old tag, from
@@ -84,66 +80,145 @@ const CUT: [(i32, str, str, str); 3] = [
 /// the first three.
 pub const TAG_LISTS: [str; 4] = ["minecraft:block", "minecraft:item", "minecraft:fluid", "minecraft:entity_type"]
 
-/// Select the maps once per tag. Reuse the caller's scratch writer across tags
-/// so the updated count can precede the retained IDs.
-pub fn members(registry: String, down: Ids, up: Ids, r: mut Reader, w: mut Writer, scratch: mut Writer) ! Error {
+/// Passes the tags of one registry on: how many there are, and each with its name and members, mapped. A member that the older side only
+/// has a stand-in for is left out. A tag the client doesn't know stays: it keeps whatever tags it is sent. Then come those of `LOST` that the server doesn't send, and those of `CUT` get what they had.
+///
+/// The `tags` packet is the largest one of a join and goes through here at every step, so the bytes are walked once (`Reader.map_tags`), and
+/// only the few tags a row speaks of are read one by one.
+pub fn pass_tags(registry: String, down: Ids, up: Ids, r: mut Reader, w: mut Writer) ! Error {
+    try passed(registry, down, up, false, mut r, mut w)
+}
+
+/// `pass_tags` with all members: for a step whose older side has everything, or where what stands in for something newer may join its tags.
+pub fn pass_every(registry: String, down: Ids, r: mut Reader, w: mut Writer) ! Error {
+    try passed(registry, down, down, true, mut r, mut w)
+}
+
+fn passed(registry: String, down: Ids, up: Ids, every: bool, r: mut Reader, w: mut Writer) ! Error {
+    let of = if registry == "minecraft:block" { "block" } else if registry == "minecraft:item" { "item" } else if registry == "minecraft:entity_type" { "entity_type" } else { "" }
+    if of == "" {
+        try pass_same(mut r, mut w)
+        return
+    }
     let n = try r.count(MAX_LIST)
-    if registry == "minecraft:block" {
-        try mapped(n, down.maps.value.blocks, up.maps.value.blocks, "block", down.from, up.from, mut r, mut w, mut scratch)
-    } else if registry == "minecraft:item" {
-        try mapped(n, down.maps.value.items, up.maps.value.items, "item", down.from, up.from, mut r, mut w, mut scratch)
-    } else if registry == "minecraft:entity_type" {
-        try mapped(n, down.maps.value.entities, up.maps.value.entities, "entity type", down.from, up.from, mut r, mut w, mut scratch)
+    let look = Look.at(down.to, of)
+    var sent = Map<String, usize>()
+    var out = Writer.new()
+    if of == "block" {
+        try each(n, down.maps.value.blocks, up.maps.value.blocks, "block", down, every, look, mut sent, mut r, mut out)
+    } else if of == "item" {
+        try each(n, down.maps.value.items, up.maps.value.items, "item", down, every, look, mut sent, mut r, mut out)
     } else {
-        w.varint(i32.wrap(n))
-        try r.copy_varints(mut w, n)
+        try each(n, down.maps.value.entities, up.maps.value.entities, "entity type", down, every, look, mut sent, mut r, mut out)
+    }
+    if look.lost.is_empty() and look.cut.is_empty() {
+        w.count(n)
+        w.append(out)
+        return
+    }
+    try look.give(n, sent, out, mut w)
+}
+
+/// Passes the tags of a registry on whose IDs are the same on both sides.
+pub fn pass_same(r: mut Reader, w: mut Writer) ! Error {
+    let n = try r.count(MAX_LIST)
+    w.count(n)
+    var done = 0usize
+    loop {
+        done += r.copy_tags(mut w, n - done)
+        if done == n { return }
+        try r.copy_string(mut w, MAX_STRING)
+        let ids = try r.count(MAX_LIST)
+        w.count(ids)
+        try r.copy_varints(mut w, ids)
+        done += 1usize
     }
 }
 
-/// The members of an item tag if the older side has none of them, or an empty list. It stops at the first the older side has.
-pub fn only_newer(down: Ids, r: mut Reader) -> List<i32> ! Error {
-    var all = List<i32>()
+/// Passes the tags of a registry on whose IDs `to` tells. -1 is for one that the older side doesn't have, which is left out.
+pub fn pass_by<F: Fn(i32) -> i32>(r: mut Reader, w: mut Writer, to: F) ! Error {
+    let n = try r.count(MAX_LIST)
+    w.count(n)
+    var kept = List<i32>()
+    for _ in 0usize..n {
+        try r.copy_string(mut w, MAX_STRING)
+        kept.clear()
+        for _ in 0usize..try r.count(MAX_LIST) {
+            let old = to(try r.varint())
+            if old >= 0 { kept.push(old) }
+        }
+        put_ids(mut w, kept)
+    }
+}
+
+// Passes `n` tags on, and puts where in `out` the members begin of those that `look` wants in `sent`.
+fn each(n: usize, down: IdMap, up: IdMap, kind: str, ids: Ids, every: bool, look: Look, sent: mut Map<String, usize>, r: mut Reader, out: mut Writer) ! Error {
+    var scratch = Writer.new()
+    var done = 0usize
+    loop {
+        done += r.map_tags(mut out, n - done, down, up, every, look.marks)
+        if done == n { return }
+        let name = try r.string(MAX_STRING)
+        out.string(name, MAX_STRING)
+        if look.wanted.contains(name) { sent.insert(name, out.len()) }
+        if every {
+            try every_member(down, kind, ids.from, mut r, mut out)
+        } else {
+            try mapped(down, up, kind, ids, mut r, mut out, mut scratch)
+        }
+        done += 1usize
+    }
+}
+
+/// The item tags that come next of which the older side has nothing, with their members. Reads nothing.
+pub fn only_newer(down: Ids, r: mut Reader) -> Map<String, List<i32>> ! Error {
+    let start = r.mark()
+    var out = Map<String, List<i32>>()
     for _ in 0usize..try r.count(MAX_LIST) {
-        let id = try r.varint()
-        if stand_in(down.from, id) == none { return [] }
-        all.push(id)
+        let at = r.mark()
+        let long = try r.length(MAX_LIST)
+        try r.skip(long)
+        let n = try r.count(MAX_LIST)
+        var all = List<i32>()
+        for i in 0usize..n {
+            let id = try r.varint()
+            if stand_in(down.from, id) == none {
+                try r.skip_varints(n - i - 1usize)
+                break
+            }
+            all.push(id)
+        }
+        if n == 0usize or all.len() < n { continue }
+        let after = r.mark()
+        r.seek(at)
+        out.insert(try r.string(MAX_STRING), all)
+        r.seek(after)
     }
-    return all
+    r.seek(start)
+    return out
 }
 
-/// The members of a tag, all of them mapped: for a step whose older side has everything, or where
-/// what stands in for something newer may join its tags.
-pub fn every_member(registry: String, down: Ids, r: mut Reader, w: mut Writer) ! Error {
+/// The members of one tag, all of them mapped by `map`, of `kind` in protocol `from`.
+pub fn every_member(map: IdMap, kind: str, from: i32, r: mut Reader, w: mut Writer) ! Error {
     let n = try r.count(MAX_LIST)
-    w.varint(i32.wrap(n))
-    if registry == "minecraft:block" {
-        try every(n, down.maps.value.blocks, "block", down.from, mut r, mut w)
-    } else if registry == "minecraft:item" {
-        try every(n, down.maps.value.items, "item", down.from, mut r, mut w)
-    } else if registry == "minecraft:entity_type" {
-        try every(n, down.maps.value.entities, "entity type", down.from, mut r, mut w)
-    } else {
-        try r.copy_varints(mut w, n)
-    }
-}
-
-fn every(n: usize, map: IdMap, kind: str, from: i32, r: mut Reader, w: mut Writer) ! Error {
-    let taken = r.map_every_id(mut w, n, map)
-    for _ in taken..n {
+    w.count(n)
+    for _ in r.map_every_id(mut w, n, map)..n {
         let id = try r.varint()
         let to = map.get(id) else fail "{kind} {id} doesn't exist in protocol {from}"
         w.varint(to)
     }
 }
 
-fn mapped(n: usize, down: IdMap, up: IdMap, kind: str, from: i32, to: i32, r: mut Reader, w: mut Writer, scratch: mut Writer) ! Error {
+// The members of one tag, without those the older side only has a stand-in for.
+fn mapped(down: IdMap, up: IdMap, kind: str, ids: Ids, r: mut Reader, w: mut Writer, scratch: mut Writer) ! Error {
+    let n = try r.count(MAX_LIST)
     scratch.clear()
     let (taken, exact) = r.map_ids(mut scratch, n, down, up)
     var kept = exact
     for _ in taken..n {
         let id = try r.varint()
-        let old = down.get(id) else fail "{kind} {id} doesn't exist in protocol {from}"
-        let back = up.get(old) else fail "{kind} {old} doesn't exist in protocol {to}"
+        let old = down.get(id) else fail "{kind} {id} doesn't exist in protocol {ids.from}"
+        let back = up.get(old) else fail "{kind} {old} doesn't exist in protocol {ids.to}"
         if back == id {
             scratch.varint(old)
             kept += 1
@@ -153,121 +228,81 @@ fn mapped(n: usize, down: IdMap, up: IdMap, kind: str, from: i32, to: i32, r: mu
     w.append(scratch)
 }
 
-/// Ends a step's `tags` handler: gives the body in `w`, which is in protocol `lo`'s form, every tag
-/// of `LOST` it lacks, and those of `CUT` what they had. A tag of `LOST` the server does send under its old name stays as sent.
-///
-/// The packet is the largest one of a join, and it passes here once for every step with such a tag, so
-/// the bytes are walked once and copied, and only the few tags a row speaks of are read.
-pub fn restore(lo: i32, w: mut Writer) ! Error {
-    // A body that could not be written is the caller's error to report.
-    if w.problem() != none {
-        return
-    }
-    var body = Writer.new()
-    body.append(w)
-    var r = Reader.new(body.into_bytes())
-    w.clear()
-    let named = lo >= NAMED_FROM
-    let groups = if named { try r.count(MAX_LIST) } else { UNNAMED.len() }
-    if named {
-        w.varint(i32.wrap(groups))
-    }
-    for g in 0usize..groups {
-        let registry = if named { try r.string(MAX_STRING) } else { "minecraft:{UNNAMED[g]}" }
-        if named {
-            w.string(registry, MAX_STRING)
+// What a step does with the tags of one registry besides passing them on: its rows of `LOST` and `CUT`, and the tags those speak of.
+struct Look {
+    lost: List<usize> = []
+    cut: List<usize> = []
+    wanted: List<String> = []
+    marks: Marks
+}
+
+impl Look {
+    fn at(lo: i32, registry: str) -> Look {
+        var lost = List<usize>()
+        var cut = List<usize>()
+        var wanted = List<String>()
+        for (i, (at, kind, tag, parts)) in LOST.enumerate() {
+            if at != lo or kind != registry { continue }
+            lost.push(i)
+            speak_of(mut wanted, tag, parts)
         }
-        try restore_group(lo, registry, mut r, mut w)
+        for (i, (at, kind, tag, parts)) in CUT.enumerate() {
+            if at != lo or kind != registry { continue }
+            cut.push(i)
+            speak_of(mut wanted, tag, parts)
+        }
+        let marks = Marks.of(wanted)
+        return Look { lost: lost, cut: cut, wanted: wanted, marks: marks }
+    }
+
+    // Writes the `n` tags of `out` with what the rows add. `sent` has where in it the members begin of each wanted tag. A tag of `LOST` the
+    // server does send under its old name stays as sent.
+    fn give(self, n: usize, sent: Map<String, usize>, out: own Writer, w: mut Writer) ! Error {
+        var r = Reader.new(out.into_bytes())
+        let end = r.left()
+        var added = Writer.new()
+        var count = n
+        var made = Map<String, List<i32>>()
+        for i in self.lost {
+            let (_, _, tag, parts) = LOST[i]
+            let name = "minecraft:{tag}"
+            if sent.contains(name) { continue }
+            let ids = try all_members(parts, sent, made, mut r)
+            put(mut added, name, ids)
+            made.insert(name, ids)
+            count += 1usize
+        }
+        // Where a list to replace begins and ends, and the row it is for.
+        var places = List<(usize, usize, usize)>()
+        for i in self.cut {
+            let at = sent.get("minecraft:{CUT[i].2}") else continue
+            r.seek(at)
+            let ids = try r.count(MAX_LIST)
+            try r.skip_varints(ids)
+            places.push((at, r.mark(), i))
+        }
+        places.sort()
+        w.count(count)
+        var from = 0usize
+        for (at, after, i) in places {
+            let ids = try all_members(CUT[i].3, sent, made, mut r)
+            r.seek(at)
+            r.copy_since(from, mut w)
+            put_ids(mut w, ids)
+            from = after
+        }
+        r.seek(end)
+        r.copy_since(from, mut w)
+        w.append(added)
     }
 }
 
-fn restore_group(lo: i32, registry: String, r: mut Reader, w: mut Writer) ! Error {
-    var rows = List<usize>()
-    var cut = List<usize>()
-    // The tags the rows speak of, and the lengths of their names: a cheap first look at each tag sent.
-    var wanted = List<String>()
-    for (i, (at, kind, tag, parts)) in LOST.enumerate() {
-        if at == lo and registry == "minecraft:{kind}" {
-            rows.push(i)
-            wanted.push("minecraft:{tag}")
-            for part in parts.split(" ") {
-                wanted.push("minecraft:{part}")
-            }
-        }
+// The names of a row's tags: its own, and its parts that aren't IDs.
+fn speak_of(names: mut List<String>, tag: str, parts: str) {
+    names.push("minecraft:{tag}")
+    for part in parts.split(" ") {
+        if i32.parse(part.split("-")[0]) == none { names.push("minecraft:{part}") }
     }
-    for (i, (at, kind, tag, parts)) in CUT.enumerate() {
-        if at == lo and registry == "minecraft:{kind}" {
-            cut.push(i)
-            wanted.push("minecraft:{tag}")
-            for part in parts.split(" ") {
-                wanted.push("minecraft:{part}")
-            }
-        }
-    }
-    let start = r.mark()
-    let n = try r.count(MAX_LIST)
-    let tags = r.mark()
-    // Where the members of each wanted tag that was sent begin.
-    var sent = Map<String, usize>()
-    var lengths = 0u64
-    for one in wanted {
-        lengths = lengths | (1u64 << u64(one.len() & 63usize))
-    }
-    var passed = 0usize
-    loop {
-        passed += r.skip_named_lists(n - passed, lengths)
-        if passed == n {
-            break
-        }
-        let text = try r.string(MAX_STRING)
-        if wanted.contains(text) {
-            sent.insert(text, r.mark())
-        }
-        let ids = try r.count(MAX_LIST)
-        try r.skip_varints(ids)
-        passed += 1usize
-    }
-    let end = r.mark()
-    if rows.len() + cut.len() == 0usize {
-        r.copy_since(start, mut w)
-        return
-    }
-    var added = Writer.new()
-    var count = n
-    var made = Map<String, List<i32>>()
-    for i in rows {
-        let (_, _, tag, parts) = LOST[i]
-        let name = "minecraft:{tag}"
-        if sent.contains(name) {
-            continue
-        }
-        let ids = try all_members(parts, sent, made, mut r)
-        put(mut added, name, ids)
-        made.insert(name, ids)
-        count += 1usize
-    }
-    // Where a list to replace begins and ends, and the row it is for.
-    var places = List<(usize, usize, usize)>()
-    for i in cut {
-        let at = sent.get("minecraft:{CUT[i].2}") else continue
-        r.seek(at)
-        let ids = try r.count(MAX_LIST)
-        try r.skip_varints(ids)
-        places.push((at, r.mark(), i))
-    }
-    places.sort()
-    w.varint(i32.wrap(count))
-    var from = tags
-    for (at, after, i) in places {
-        let ids = try all_members(CUT[i].3, sent, made, mut r)
-        r.seek(at)
-        r.copy_since(from, mut w)
-        put_ids(mut w, ids)
-        from = after
-    }
-    r.seek(end)
-    r.copy_since(from, mut w)
-    w.append(added)
 }
 
 // The members of every part of a row, each once.
@@ -331,15 +366,12 @@ fn member_counts_handle_collisions_duplicates_and_empty_tags() ! Error {
     // canonicalize the overlong encodings on the way out.
     down.maps.value.blocks = IdMap.of([1, 0, 0], 2usize)
     up.maps.value.blocks = IdMap.of([1, 0], 3usize)
-    var r = Reader.new(from_hex("8400 8000 02 01 00  01 02  00  01 01  02 ffffffff0f 8100"))
+    var r = Reader.new(from_hex("04 0161 8400 8000 02 01 00  0162 01 02  0163 00  0164 01 01  01 0165 02 ffffffff0f 8100".replace(" ", "")))
     var w = Writer.new()
-    var scratch = Writer.new()
-    for _ in 0..4 {
-        try members(String("minecraft:block"), down, up, mut r, mut w, mut scratch)
-    }
-    try members(String("test:other"), down, up, mut r, mut w, mut scratch)
+    try pass_tags(String("minecraft:block"), down, up, mut r, mut w)
+    try pass_tags(String("test:other"), down, up, mut r, mut w)
     assert(r.left() == 0usize)
-    assert(to_hex(w.into_bytes()) == "030100010000010002ffffffff0f01")
+    assert(to_hex(w.into_bytes()) == "04 0161 03 010001  0162 00  0163 00  0164 01 00  01 0165 02 ffffffff0f 01".replace(" ", ""))
 }
 
 // A `tags` body: registries with their tags, each a name and its members.
@@ -360,41 +392,61 @@ fn body_of(groups: List<(str, List<(str, List<i32>)>)>, named: bool) -> Writer {
     return w
 }
 
+// What a step to protocol `lo` makes of a body, when every ID stays what it is.
+fn through(lo: i32, body: own Writer, named: bool) -> String ! Error {
+    var ids = try Ids.between(773, 772)
+    ids.to = lo
+    var same = List<i32>()
+    for i in 0..1400 { same.push(i) }
+    ids.maps.value.blocks = IdMap.of(same, 1400usize)
+    ids.maps.value.items = ids.maps.value.blocks.copy()
+    ids.maps.value.entities = ids.maps.value.blocks.copy()
+    var r = Reader.new(body.into_bytes())
+    var w = Writer.new()
+    if named {
+        let n = try r.count(MAX_LIST)
+        w.count(n)
+        for _ in 0usize..n {
+            let registry = try r.string(MAX_STRING)
+            w.string(registry, MAX_STRING)
+            try pass_tags(registry, ids, ids, mut r, mut w)
+        }
+    } else {
+        for name in TAG_LISTS { try pass_tags(String(name), ids, ids, mut r, mut w) }
+    }
+    assert(r.left() == 0usize)
+    return to_hex(w.into_bytes())
+}
+
 @test
 fn lost_tags_come_back_after_the_sent_ones() ! Error {
     // By another name, by the parts of the old definition, and in the registry they belong to.
-    var w = body_of([("block", [("wool_carpets", [5, 6]), ("wool", [1])]), ("item", [("wool", [7, 8]), ("wool_carpets", [9])])], true)
-    try restore(758, mut w)
+    let w = body_of([("block", [("wool_carpets", [5, 6]), ("wool", [1])]), ("item", [("wool", [7, 8]), ("wool_carpets", [9])])], true)
     let want = body_of([("block", [("wool_carpets", [5, 6]), ("wool", [1]), ("carpets", [5, 6]), ("polar_bears_spawnable_on_in_frozen_ocean", [])]), ("item", [("wool", [7, 8]), ("wool_carpets", [9]), ("carpets", [9]), ("occludes_vibration_signals", [7, 8])])], true)
-    assert(to_hex(w.into_bytes()) == to_hex(want.into_bytes()))
+    assert((try through(758, w, true)) == to_hex(want.into_bytes()))
     // Tags and IDs together, no member twice; a tag the server sends itself is left alone.
-    var tools = body_of([("item", [("swords", [3, 1178]), ("axes", [3]), ("axolotl_tempt_items", [2])])], true)
-    try restore(765, mut tools)
+    let tools = body_of([("item", [("swords", [3, 1178]), ("axes", [3]), ("axolotl_tempt_items", [2])])], true)
     let had = body_of([("item", [("swords", [3, 1178]), ("axes", [3]), ("axolotl_tempt_items", [2]), ("tools", [3, 1178])])], true)
-    assert(to_hex(tools.into_bytes()) == to_hex(had.into_bytes()))
+    assert((try through(765, tools, true)) == to_hex(had.into_bytes()))
     // Before 1.17 the four lists have no names.
-    var old = body_of([("block", []), ("item", [("stone_crafting_materials", [14])]), ("fluid", []), ("entity_type", [])], false)
-    try restore(736, mut old)
+    let old = body_of([("block", []), ("item", [("stone_crafting_materials", [14])]), ("fluid", []), ("entity_type", [])], false)
     let named = body_of([("block", []), ("item", [("stone_crafting_materials", [14]), ("furnace_materials", [14])]), ("fluid", []), ("entity_type", [])], false)
-    assert(to_hex(old.into_bytes()) == to_hex(named.into_bytes()))
+    assert((try through(736, old, false)) == to_hex(named.into_bytes()))
 }
 
 @test
 fn a_cut_tag_gets_back_what_it_had() ! Error {
     // In its place, whatever the order they are sent in, with what `LOST` has for the same step after it.
-    var w = body_of([("block", [("substrate_overworld", [9, 8, 10]), ("dirt", [9]), ("cannot_support_snow_layer", [7])]), ("item", [("mud", [4]), ("dirt", [1, 2]), ("grass_blocks", [3, 1])])], true)
-    try restore(774, mut w)
+    let w = body_of([("block", [("substrate_overworld", [9, 8, 10]), ("dirt", [9]), ("cannot_support_snow_layer", [7])]), ("item", [("mud", [4]), ("dirt", [1, 2]), ("grass_blocks", [3, 1])])], true)
     let want = body_of([("block", [("substrate_overworld", [9, 8, 10]), ("dirt", [9, 8, 10]), ("cannot_support_snow_layer", [7]), ("bamboo_plantable_on", []), ("big_dripleaf_placeable", []), ("dry_vegetation_may_place_on", []), ("mushroom_grow_block", []), ("small_dripleaf_placeable", []), ("snow_layer_can_survive_on", []), ("snow_layer_cannot_survive_on", [7])]), ("item", [("mud", [4]), ("dirt", [1, 2, 3, 4]), ("grass_blocks", [3, 1]), ("dyeable", [])])], true)
-    assert(to_hex(w.into_bytes()) == to_hex(want.into_bytes()))
+    assert((try through(774, w, true)) == to_hex(want.into_bytes()))
     // Not in another step, and not where the server doesn't send it.
-    var other = body_of([("block", [("dirt", [9]), ("substrate_overworld", [9, 8])])], true)
-    try restore(777, mut other)
+    let other = body_of([("block", [("dirt", [9]), ("substrate_overworld", [9, 8])])], true)
     let same = body_of([("block", [("dirt", [9]), ("substrate_overworld", [9, 8])])], true)
-    assert(to_hex(other.into_bytes()) == to_hex(same.into_bytes()))
-    var without = body_of([("block", [("inside_step_sound_blocks", [2]), ("combination_step_sound_blocks", [5, 2])])], true)
-    try restore(762, mut without)
+    assert((try through(777, other, true)) == to_hex(same.into_bytes()))
+    let without = body_of([("block", [("inside_step_sound_blocks", [2]), ("combination_step_sound_blocks", [5, 2])])], true)
     let steps = body_of([("block", [("inside_step_sound_blocks", [2, 5]), ("combination_step_sound_blocks", [5, 2]), ("replaceable_plants", ids_of("122-124 316-317 496-501 962"))])], true)
-    assert(to_hex(without.into_bytes()) == to_hex(steps.into_bytes()))
+    assert((try through(762, without, true)) == to_hex(steps.into_bytes()))
 }
 
 fn ids_of(parts: str) -> List<i32> {
@@ -424,19 +476,18 @@ fn malformed_members_keep_the_original_error_and_cursor() ! Error {
     var down = try Ids.between(773, 772)
     let up = try Ids.between(772, 773)
     down.maps.value.blocks.set(0, -1)
-    var scratch = Writer.new()
     let cases = [
-        ("minecraft:block", "0100", "block -1 doesn't exist in protocol 772"),
-        ("minecraft:item", "01ffffffff0f", "item -1 doesn't exist in protocol 773"),
-        ("minecraft:entity_type", "01ffffffff07", "entity type 2147483647 doesn't exist in protocol 773"),
-        ("minecraft:block", "0180", "not enough bytes: 1 wanted, 0 left"),
-        ("minecraft:block", "ffffffff0f", "-1 elements is negative"),
-        ("test:other", "818040", "1048577 elements exceeded max size of: 1048576"),
+        ("minecraft:block", "0101610100", "block -1 doesn't exist in protocol 772"),
+        ("minecraft:item", "01016101ffffffff0f", "item -1 doesn't exist in protocol 773"),
+        ("minecraft:entity_type", "01016101ffffffff07", "entity type 2147483647 doesn't exist in protocol 773"),
+        ("minecraft:block", "0101610180", "not enough bytes: 1 wanted, 0 left"),
+        ("minecraft:block", "010161ffffffff0f", "-1 elements is negative"),
+        ("test:other", "010161818040", "1048577 elements exceeded max size of: 1048576"),
     ]
     for (key, hex, message) in cases {
         var r = Reader.new(from_hex(hex))
         var w = Writer.new()
-        let err(e) = members(String(key), down, up, mut r, mut w, mut scratch) else panic("accepted {hex}")
+        let err(e) = pass_tags(String(key), down, up, mut r, mut w) else panic("accepted {hex}")
         assert("{e}" == message and r.left() == 0usize, "{e}")
     }
 }
@@ -444,11 +495,10 @@ fn malformed_members_keep_the_original_error_and_cursor() ! Error {
 @test
 fn a_tag_of_newer_items_only_is_told() ! Error {
     let down = try Ids.between(777, 776)
-    // 26.3's poplar log and wood, which 26.2 lacks, alone and with stone.
-    var r = Reader.new([2, 172, 1, 212, 1])
-    assert((try only_newer(down, mut r)) == [172, 212])
-    r = Reader.new([3, 172, 1, 1, 212, 1])
-    assert((try only_newer(down, mut r)).is_empty())
-    r = Reader.new([0])
-    assert((try only_newer(down, mut r)).is_empty())
+    // 26.3's poplar log and wood, which 26.2 lacks, alone and with stone, and a tag with nothing.
+    let body = body_of([("item", [("poplar_logs", [172, 212]), ("logs", [172, 1, 212]), ("none", [])])], false).into_bytes()
+    var r = Reader.new(body)
+    let newer = try only_newer(down, mut r)
+    assert(newer.len() == 1usize and newer["minecraft:poplar_logs"] == [172, 212])
+    assert(r.mark() == 0usize)
 }

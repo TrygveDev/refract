@@ -12,6 +12,10 @@
 /// plain string that no client translates, so there it is always English. The server never hears of
 /// it, so nothing the server writes, such as a death message, changes.
 ///
+/// On 1.8 some enemies are shown as something that leaves a player alone, and the other way round (`MISTAKEN`). Who aims at a mob within
+/// reach has been hit by it already, so there the name always shows, as a sneaking player's does: faint, up to 32 blocks away, and not through a
+/// wall. So such a mob sneaks too, which shows on nothing else of it. What draws the name there is `steps.s047_107.names`, and clearly once it is near.
+///
 /// A name of the mob's own comes with the server's metadata, which is later and so replaces ours. Only
 /// when the server takes such a name away does the client get ours again.
 ///
@@ -51,6 +55,24 @@ const HEALTHS: [(str, f64, i32); 9] = [
     ("zombie_nautilus", 15.0, 774),
 ]
 
+/// Enemies that 1.8 shows as something that leaves a player alone, and the two it shows as an enemy though they are none. From 1.9 on a mob's
+/// flags are also what hides it behind its look from the pack (`likeness.calx`), and this knows nothing of that.
+const MISTAKEN: [str; 10] = [
+    "axolotl", // a silverfish
+    "happy_ghast", // a ghast
+    "hoglin", // a cow
+    "phantom", // a bat
+    "piglin", // a zombie pigman
+    "piglin_brute", // a zombie pigman
+    "ravager", // an iron golem
+    "vex", // a bat
+    "warden", // an iron golem
+    "zoglin", // a cow
+]
+
+/// The first client protocol (1.9) without them.
+const MISTAKEN_BEFORE: i32 = 107
+
 /// The ID of `max_health` in the attributes of a server of protocol `server` (registry reports).
 fn max_health(server: i32) -> i32 {
     return if server >= 776 { 23 } else if server >= 771 { 19 } else { 18 }
@@ -60,10 +82,15 @@ fn max_health(server: i32) -> i32 {
 const FLAGS: u8 = 0
 const AIR: u8 = 1
 const CUSTOM_NAME: u8 = 2
+const NAME_SHOWS: u8 = 3
 const BYTE: i32 = 0
 const VARINT: i32 = 1
 const OPTIONAL_COMPONENT: i32 = 6
+const BOOLEAN: i32 = 8
 const END: u8 = 0xFF
+
+/// The bit of the flags for an entity that sneaks.
+const SNEAKS: u8 = 0x02
 
 /// More entities than a client ever has at once. The list starts over past it, which only costs a mob
 /// its real name if its name tag is taken away.
@@ -73,6 +100,8 @@ const MAX_KNOWN: usize = 65536
 pub struct StandIns {
     /// By the server's entity type: its place in `MOBS`, or -1 if it needs no name.
     names: List<i32>
+    /// By place in `MOBS`: whether its name always shows.
+    shows: List<bool>
     /// Whether the client can translate a name.
     translates: bool
     /// By the server's entity type: the most health to tell of, or 0.
@@ -113,6 +142,8 @@ pub fn stand_ins(client: i32, server: i32, packets: List<str>) -> StandIns? {
         names.push(if needed { at } else { -1 })
         healths.push(if at >= 0 { health(MOBS[usize.wrap(at)].0, client) } else { 0.0 })
     }
+    var shows: List<bool> = []
+    for (kind, _, _) in MOBS { shows.push(client < MISTAKEN_BEFORE and MISTAKEN.contains(kind)) }
     let spawn = packets.position(|p| p == "spawn_entity") else return none
     let metadata = packets.position(|p| p == "entity_metadata") else return none
     let attributes = packets.position(|p| p == "entity_update_attributes") else return none
@@ -120,7 +151,7 @@ pub fn stand_ins(client: i32, server: i32, packets: List<str>) -> StandIns? {
     if not any {
         return none
     }
-    return some(StandIns { names: names, healths: healths, max_health: max_health(server), attributes: i32.wrap(attributes), translates: client >= COMPONENTS_FROM, spawn: i32.wrap(spawn), metadata: i32.wrap(metadata), removed: i32.wrap(removed) })
+    return some(StandIns { names: names, shows: shows, healths: healths, max_health: max_health(server), attributes: i32.wrap(attributes), translates: client >= COMPONENTS_FROM, spawn: i32.wrap(spawn), metadata: i32.wrap(metadata), removed: i32.wrap(removed) })
 }
 
 impl StandIns {
@@ -154,14 +185,17 @@ impl StandIns {
                 known.clear()
             }
             known.insert(entity, name)
-            out.push((self.metadata, self.named(entity, name)))
+            out.push((self.metadata, self.named(entity, name, some(0u8))))
             return out
         }
         if id == self.metadata {
             let entity = try r.varint()
             let name = known.get(entity) else return out
-            if try loses_name(mut r) {
-                out.push((self.metadata, self.named(entity, name)))
+            let (flags, loses) = try told(mut r)
+            if loses {
+                out.push((self.metadata, self.named(entity, name, flags)))
+            } else if let f = flags {
+                if self.shows[usize.wrap(name)] { out.push((self.metadata, sneaking(entity, f))) }
             }
             return out
         }
@@ -182,8 +216,9 @@ impl StandIns {
         return w.into_bytes()
     }
 
-    // The metadata that gives `entity` the name at `name` in `MOBS`.
-    fn named(self, entity: i32, name: i32) -> List<u8> {
+    // The metadata that gives `entity` the name at `name` in `MOBS`. `flags` are those the server has just told of.
+    fn named(self, entity: i32, name: i32, flags: u8?) -> List<u8> {
+        let shows = self.shows[usize.wrap(name)]
         let (kind, english, _) = MOBS[usize.wrap(name)]
         var text = LinkedMap<String, Tag>()
         if self.translates {
@@ -194,10 +229,18 @@ impl StandIns {
         }
         var w = Writer.new()
         w.varint(entity)
+        if shows {
+            if let f = flags { sneaks(mut w, f) }
+        }
         w.u8(CUSTOM_NAME)
         w.varint(OPTIONAL_COMPONENT)
         w.present(true)
         write(mut w, Form.Nameless, some(Tag.Compound(text)))
+        if shows {
+            w.u8(NAME_SHOWS)
+            w.varint(BOOLEAN)
+            w.bool(true)
+        }
         w.u8(END)
         return w.into_bytes()
     }
@@ -213,21 +256,38 @@ fn health(kind: str, client: i32) -> f64 {
     return 0.0
 }
 
-// Whether the entries `r` is at take the entity's custom name away. A server sends them by index, so
+// The entry with the flags `flags` of something that sneaks.
+fn sneaks(w: mut Writer, flags: u8) {
+    w.u8(FLAGS)
+    w.varint(BYTE)
+    w.u8(flags | SNEAKS)
+}
+
+// The metadata that has `entity` sneak, whose flags are `flags` otherwise.
+fn sneaking(entity: i32, flags: u8) -> List<u8> {
+    var w = Writer.new()
+    w.varint(entity)
+    sneaks(mut w, flags)
+    w.u8(END)
+    return w.into_bytes()
+}
+
+// The flags in the entries `r` is at, and whether they take the entity's custom name away. A server sends them by index, so
 // only the flags and the air can come before it.
-fn loses_name(r: mut Reader) -> bool ! WireError {
+fn told(r: mut Reader) -> (u8?, bool) ! WireError {
+    var flags: u8? = none
     loop {
         let index = try r.u8()
         if index == END {
-            return false
+            return (flags, false)
         }
         let serializer = try r.varint()
         if index == FLAGS and serializer == BYTE {
-            _ = try r.u8()
+            flags = some(try r.u8())
         } else if index == AIR and serializer == VARINT {
             _ = try r.varint()
         } else {
-            return index == CUSTOM_NAME and serializer == OPTIONAL_COMPONENT and not try r.present()
+            return (flags, index == CUSTOM_NAME and serializer == OPTIONAL_COMPONENT and not try r.present())
         }
     }
 }

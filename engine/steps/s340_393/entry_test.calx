@@ -9,6 +9,7 @@ import std.nbt.{Tag}
 import step.{Step}
 import steps.s335_338.entry as grid
 import steps.s338_340.entry as keep
+import steps.s340_393.chunk.{unpack}
 import steps.s340_393.entry.{step}
 import types.v1161.{pack_spanning}
 import wire.{Position, Reader, Writer, from_hex, to_hex}
@@ -367,4 +368,143 @@ fn a_dispenser_s_smoke_goes_to_its_side() ! Error {
             assert(got == spot, "{side}: {got}")
         }
     }
+}
+
+// What a 1.12.2 client has of chests, by x and z at one height: the number of the block, 54 for a chest and 146 for a trapped one, and the way it looks.
+struct Room { chests: Map<(i32, i32), (i32, i32)> = Map<(i32, i32), (i32, i32)>() }
+
+impl Room {
+    fn sees(mut self, x: i32, z: i32, state: i32) {
+        if state >> 4 == 54 or state >> 4 == 146 { self.chests.insert((x, z), (state >> 4, state & 15)) } else { _ = self.chests.remove((x, z)) }
+    }
+
+    // Takes in what the server sends, at height 64.
+    fn hears(mut self, t: mut Translator, name: str, body: own Writer) ! Error {
+        var out = Output.new()
+        _ = t.clientbound(id_of(393, name), body.into_bytes(), mut out)
+        for problem in out.problems { panic(problem.message) }
+        for packet in out.to_client {
+            var r = Reader.new(out.body(packet))
+            if packet.id == id_of(340, "block_change") {
+                let pos = try r.position(340)
+                self.sees(pos.x, pos.z, try r.varint())
+            } else if packet.id == id_of(340, "multi_block_change") {
+                let (x, z) = (try r.i32(), try r.i32())
+                for _ in 0usize..try r.count(4096usize) {
+                    let xz = i32(try r.u8())
+                    assert((try r.u8()) == 64)
+                    self.sees(x * 16 + (xz >> 4), z * 16 + (xz & 15), try r.varint())
+                }
+            } else if packet.id == id_of(340, "map_chunk") {
+                let (x, z) = (try r.i32(), try r.i32())
+                assert((try r.bool()) and (try r.varint()) == 1 << 4)
+                _ = try r.varint()
+                assert((try r.u8()) == 4)
+                var palette = List<i32>()
+                for _ in 0usize..try r.count(16usize) { palette.push(try r.varint()) }
+                var words = List<i64>()
+                for _ in 0usize..try r.count(256usize) { words.push(try r.i64()) }
+                for (i, v) in (try unpack(words, 4))[..256].enumerate() { self.sees(x * 16 + i32.wrap(i % 16), z * 16 + i32.wrap(i / 16), palette[usize.wrap(v)]) }
+            }
+        }
+    }
+
+    // What it draws of the row at `z`: `D` for a large chest and `S` for a small one, where the game draws it from, and a dash for one that isn't drawn.
+    fn draws(self, from: i32, to: i32, z: i32) -> String {
+        var line = String()
+        for x in from..to {
+            let (kind, _) = self.chests.get((x, z)) else {
+                line.push_str(".")
+                continue
+            }
+            if self.is(kind, x - 1, z) or self.is(kind, x, z - 1) {
+                line.push_str("-")
+            } else { line.push_str(if self.is(kind, x + 1, z) or self.is(kind, x, z + 1) { "D" } else { "S" }) }
+        }
+        return line
+    }
+
+    fn is(self, kind: i32, x: i32, z: i32) -> bool {
+        let (other, _) = self.chests.get((x, z)) else return false
+        return other == kind
+    }
+}
+
+// A chest of 1.13 that looks south: single, a left half or a right one (0 to 2).
+fn south(part: i32) -> i32 { return 1728 + 6 + part * 2 + 1 }
+
+// A chunk with blocks at height 64.
+fn chunk_of(x: i32, z: i32, blocks: List<(i32, i32, i32)>) -> Writer {
+    var palette: List<i32> = [0]
+    var values = List<i32>()
+    for _ in 0..4096 { values.push(0) }
+    for (dx, dz, id) in blocks {
+        if not palette.contains(id) { palette.push(id) }
+        values[usize.wrap(dz * 16 + dx)] = i32.wrap(palette[..].position(|p| p == id)!)
+    }
+    var section = Writer.new()
+    section.u8(4)
+    section.count(palette.len())
+    for id in palette { section.varint(id) }
+    pack_spanning(mut section, values, 4)
+    for _ in 0..4096 { section.u8(0) }
+    for _ in 0..256 { section.i32(1) }
+    var w = Writer.new()
+    w.i32(x)
+    w.i32(z)
+    w.bool(true)
+    w.varint(1 << 4)
+    w.byte_array(section.into_bytes())
+    w.varint(0)
+    return w
+}
+
+fn now(x: i32, z: i32, id: i32) -> Writer {
+    var w = Writer.new()
+    w.position(Position { x: x, y: 64, z: z }, 393)
+    w.varint(id)
+    return w
+}
+
+fn changes(blocks: List<(i32, i32, i32)>) -> Writer {
+    var w = Writer.new()
+    w.i32(0)
+    w.i32(0)
+    w.count(blocks.len())
+    for (x, z, id) in blocks {
+        w.u8(u8.wrap((x << 4) | z))
+        w.u8(64)
+        w.varint(id)
+    }
+    return w
+}
+
+@test
+fn every_chest_of_a_storage_room_is_drawn() ! Error {
+    var t = session(340)
+    var room = Room {}
+    // Four double chests and a single one, the second over the border of the chunk.
+    var here: List<(i32, i32, i32)> = [(13, 0, south(2)), (14, 0, south(1)), (15, 0, south(2))]
+    try room.hears(mut t, "map_chunk", chunk_of(0, 0, here))
+    assert(room.draws(13, 16, 0) == "D-S", room.draws(13, 16, 0))
+    try room.hears(mut t, "map_chunk", chunk_of(1, 0, [(0, 0, south(1)), (1, 0, south(2)), (2, 0, south(1)), (3, 0, south(2)), (4, 0, south(1)), (5, 0, south(0))]))
+    assert(room.draws(13, 22, 0) == "D-D-D-D-S", room.draws(13, 22, 0))
+    // Three by a list, two by themselves, one that goes and one that comes back.
+    try room.hears(mut t, "multi_block_change", changes([(2, 5, south(0)), (3, 5, south(0)), (4, 5, south(0))]))
+    assert(room.draws(2, 5, 5) == "SSS")
+    try room.hears(mut t, "block_change", now(5, 5, south(0)))
+    try room.hears(mut t, "block_change", now(1, 5, south(0)))
+    assert(room.draws(1, 6, 5) == "SSSSS", room.draws(1, 6, 5))
+    try room.hears(mut t, "block_change", now(3, 5, 0))
+    assert(room.draws(1, 6, 5) == "SS.SS", room.draws(1, 6, 5))
+    // The hole is filled with one that makes the next a double one.
+    try room.hears(mut t, "multi_block_change", changes([(3, 5, south(2)), (4, 5, south(1))]))
+    assert(room.draws(1, 6, 5) == "SSD-S", room.draws(1, 6, 5))
+    // They all look south, which is 3.
+    for (at, (kind, look)) in room.chests { assert(look == 3, "{at.0} {at.1}: {kind} looks to {look}") }
+    // A chunk that goes and comes back without them.
+    here.clear()
+    try room.hears(mut t, "map_chunk", chunk_of(0, 0, here))
+    try room.hears(mut t, "block_change", now(3, 5, south(0)))
+    assert(room.chests.get((3, 5))! == (54, 3) and room.draws(1, 6, 5) == "..S..")
 }
