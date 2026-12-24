@@ -92,6 +92,8 @@ pub interface Host {
     fn missing(mut self, number: u32)
     /// Says why not if `bytes` aren't that piece of what Refract's packs are made of.
     fn is_piece(self, piece: usize, bytes: List<u8>) ! String
+    /// Whether Refract's packs leave games up to 1.16.5 their clouds (`recipe`).
+    fn clouds(self) -> bool
     /// Stops serving a pack.
     fn withdraw(mut self, name: String)
     fn say(mut self, line: String)
@@ -198,12 +200,13 @@ impl Job {
         return self.protocol >= SEVERAL_PACKS
     }
 
-    fn ours(self) -> String {
-        return if let pack = pack_for(self.protocol) { pack.sha1.copy() } else { String() }
+    // The SHA-1 of Refract's that goes in, which leaves the game its `clouds` or not.
+    fn ours(self, clouds: bool) -> String {
+        return if let pack = pack_for(self.protocol, clouds) { pack.sha1.copy() } else { String() }
     }
 
-    fn joined_file(self) -> String {
-        return "{FOLDER}/{self.theirs.list}-{self.ours()}.zip"
+    fn joined_file(self, clouds: bool) -> String {
+        return "{FOLDER}/{self.theirs.list}-{self.ours(clouds)}.zip"
     }
 
     fn piece_file(self, piece: usize) -> String {
@@ -436,6 +439,7 @@ fn go<H: Host>(h: mut H, now: mut Now, step: u32, at: usize, piece: usize) ! Str
     now.waits = number
     now.stands = if h.free_turns() == 0 { HELD } else { ASKED }
     if now.stands == HELD { return }
+    let file = job.joined_file(h.clouds())
     try h.step(match step {
         LIST | LINES => Ask.Read(job.list_file(piece)),
         LIST_FETCHED => Ask.Fetch(job.url.copy(), job.theirs.start + first, job.theirs.start + last),
@@ -445,7 +449,7 @@ fn go<H: Host>(h: mut H, now: mut Now, step: u32, at: usize, piece: usize) ! Str
         OURS if recipe().piece_of(piece) < recipe().ours() => Ask.Read(ours_file(recipe().piece_of(piece))),
         // Nothing is needed but an answer. The one behind the last write says that all of the pack is on the disk.
         OURS | LAST | DOWN => Ask.List(String(FOLDER)),
-        _ => Ask.Serve(job.name(), job.joined_file()),
+        _ => Ask.Serve(job.name(), file),
     }, number)
 }
 
@@ -489,6 +493,8 @@ pub fn took<H: Host>(h: mut H, number: u32, answer: Answer) -> bool {
 
 fn go_on<H: Host>(h: mut H, now: mut Now, step: u32, at: usize, piece: usize, answer: Answer) ! String {
     let job = now.jobs[at].copy()
+    let clouds = h.clouds()
+    let file = job.joined_file(clouds)
     match step {
         OLD => {
             if answer.ok and answer.sha1 == job.sha1 {
@@ -542,7 +548,7 @@ fn go_on<H: Host>(h: mut H, now: mut Now, step: u32, at: usize, piece: usize, an
             try add(mut h, mut now, at, piece, files, FILES_FETCHED)
         },
         OURS => {
-            let r = recipe()
+            let r = recipe(h.clouds())
             let which = r.piece_of(piece)
             if which < r.ours() {
                 if let err(why) = brought(h, which, answer) {
@@ -553,7 +559,7 @@ fn go_on<H: Host>(h: mut H, now: mut Now, step: u32, at: usize, piece: usize, an
                 }
             }
             let (files, on) = now.listing.files_from(r, piece, if which < r.ours() { answer.data.copy() } else { [] }, now.room())
-            if not files.is_empty() { try h.ask(Ask.Append(job.joined_file(), files), number_of(WRITTEN, at, 0)) }
+            if not files.is_empty() { try h.ask(Ask.Append(file.copy(), files), number_of(WRITTEN, at, 0)) }
             if on < r.batches { try go(mut h, mut now, OURS, at, on) } else { try go(mut h, mut now, LINES, at, 0) }
         },
         LINES => {
@@ -561,7 +567,7 @@ fn go_on<H: Host>(h: mut H, now: mut Now, step: u32, at: usize, piece: usize, an
             if not answer.ok or answer.data.len() != to - from {
                 fail if answer.ok { String("its list is gone") } else { answer.error.copy() }
             }
-            try h.ask(Ask.Append(job.joined_file(), now.listing.kept(answer.data, from)), number_of(WRITTEN, at, 0))
+            try h.ask(Ask.Append(file.copy(), now.listing.kept(answer.data, from)), number_of(WRITTEN, at, 0))
             if to < job.theirs.len {
                 try go(mut h, mut now, LINES, at, piece + 1)
                 return
@@ -570,8 +576,8 @@ fn go_on<H: Host>(h: mut H, now: mut Now, step: u32, at: usize, piece: usize, an
             try go(mut h, mut now, LAST, at, first)
         },
         LAST => {
-            let (lines, on) = now.listing.lines_from(recipe(), piece, job.theirs, now.room())
-            try h.ask(Ask.Append(job.joined_file(), lines), number_of(WRITTEN, at, 0))
+            let (lines, on) = now.listing.lines_from(recipe(h.clouds()), piece, job.theirs, now.room())
+            try h.ask(Ask.Append(file.copy(), lines), number_of(WRITTEN, at, 0))
             if on < recipe().batches {
                 try go(mut h, mut now, LAST, at, on)
                 return
@@ -579,7 +585,7 @@ fn go_on<H: Host>(h: mut H, now: mut Now, step: u32, at: usize, piece: usize, an
             now.size = now.listing.size(job.theirs)
             var known = Writer.new()
             now.listing.anew(job.theirs).write(mut known)
-            try h.ask(Ask.Write(listing_file(job.theirs.list, job.ours()), known.into_bytes()), number_of(WRITTEN, at, 0))
+            try h.ask(Ask.Write(listing_file(job.theirs.list, job.ours(clouds)), known.into_bytes()), number_of(WRITTEN, at, 0))
             try go(mut h, mut now, DOWN, at, 0)
         },
         DOWN => try go(mut h, mut now, SERVED, at, 0),
@@ -650,7 +656,7 @@ fn add<H: Host>(h: mut H, now: mut Now, at: usize, piece: usize, bytes: List<u8>
     let (about_from, about_to) = now.listing.about_in(job.theirs)
     let (first, last) = (about_from.max(from), about_to.min(to))
     if first < last { now.about.extend(bytes[first - from..last - from]) }
-    let file = job.joined_file()
+    let file = job.joined_file(h.clouds())
     try h.ask(if piece == 0 { Ask.Write(file, bytes.copy()) } else { Ask.Append(file, bytes.copy()) }, number_of(WRITTEN, at, 0))
     if to < job.theirs.start {
         try go(mut h, mut now, step, at, piece + 1)
@@ -720,7 +726,8 @@ fn failed<H: Host>(h: mut H, now: mut Now, at: usize, why: String) {
     } else if not now.jobs[at].is_copy() {
         h.warn("Players on {describe(now.jobs[at].protocol)} get {what} without the newer textures: {why}")
     }
-    if let err(_) = h.ask(Ask.Delete(now.jobs[at].joined_file()), number_of(GONE, at, 0)) { return }
+    let file = now.jobs[at].joined_file(h.clouds())
+    if let err(_) = h.ask(Ask.Delete(file), number_of(GONE, at, 0)) { return }
 }
 
 /// Sees whether anything has moved lately, and asks again for the answer that seems lost.
@@ -779,14 +786,14 @@ pub fn sha1_of(known: String, protocol: i32, list: String) -> String {
 fn tidy<H: Host>(h: mut H, now: Now, there: String) {
     var lists = now.old.copy()
     for job in now.jobs { lists.push(job.theirs.list.copy()) }
-    for name in stale(there.split("\n"), lists) {
+    for name in stale(there.split("\n"), lists, h.clouds()) {
         if let err(_) = h.ask(Ask.Delete("{FOLDER}/{name}"), number_of(GONE, 0, 0)) { return }
     }
 }
 
-fn stale(there: List<String>, lists: List<String>) -> List<String> {
+fn stale(there: List<String>, lists: List<String>, clouds: bool) -> List<String> {
     var ours = List<String>()
-    for pack in packs() { for ending in ["zip", "listing"] { ours.push("{pack.sha1}.{ending}") } }
+    for pack in packs(clouds) { for ending in ["zip", "listing"] { ours.push("{pack.sha1}.{ending}") } }
     var out = List<String>()
     for name in there {
         let parts = name.split("-")
@@ -805,6 +812,7 @@ pub struct Pretend {
     log: List<String> = List<String>()
     serves: Map<String, String> = Map<String, String>()
     looks: bool = false
+    cloudy: bool = false
     /// The packs it said are served.
     pub done: List<(String, i32, Own)> = List<(String, i32, Own)>()
     /// Who was told, and the name and the SHA-1 of what.
@@ -846,6 +854,7 @@ impl Host for Pretend {
     fn is_piece(self, piece: usize, bytes: List<u8>) ! String {
         try is_pretended(piece, bytes)
     }
+    fn clouds(self) -> bool { return self.cloudy }
     fn withdraw(mut self, name: String) { _ = self.serves.remove(name) }
     fn say(mut self, line: String) { self.log.push(line.copy()) }
     fn warn(mut self, line: String) { self.log.push("warning: {line}") }
@@ -862,6 +871,13 @@ impl Host for Pretend {
 pub const URL: str = "http://a/b.zip"
 
 impl Pretend {
+    // The packs of both that it has.
+    fn zips(self) -> List<String> {
+        var out = List<String>()
+        for (path, _) in self.files { if path.starts_with("{FOLDER}/") and path.ends_with(".zip") { out.push(path.copy()) } }
+        return out
+    }
+
     fn does(mut self, what: Ask) -> Answer {
         match what {
             List(_) => {
@@ -1004,7 +1020,7 @@ pub fn pretend(more: usize) -> Pretend {
 const OLD_ABOUT: str = "\{\"pack\":\{\"pack_format\":3,\"description\":\"own\"\}\}"
 const NEW_ABOUT: str = "\{\"pack\":\{\"description\":\"own\",\"min_format\":[104,0],\"max_format\":[104,0]\}\}"
 
-fn pretend_for(protocols: List<i32>, more: usize, about: str = OLD_ABOUT) -> Pretend {
+fn pretend_for(protocols: List<i32>, more: usize, about: str = OLD_ABOUT, cloudy: bool = false) -> Pretend {
     var noise = 1u32
     var big = List<u8>()
     for _ in 0usize..PIECE {
@@ -1018,9 +1034,9 @@ fn pretend_for(protocols: List<i32>, more: usize, about: str = OLD_ABOUT) -> Pre
         w.add(String(path), file.to_bytes(), level: 0)
     }
     for i in 0usize..more { w.add("assets/shop/models/item/weapon_{i}.json", "own".to_bytes(), level: 0) }
-    var out = Pretend { theirs: w.finish() }
+    var out = Pretend { theirs: w.finish(), cloudy: cloudy }
     let theirs = own_of(out.theirs)!
-    let r = recipe()
+    let r = recipe(cloudy)
     var listing = Listing { pack: 0 }
     listing.go_on(r, out.theirs[theirs.start..theirs.start + theirs.len], theirs)!
     let (from, to) = listing.about_in(theirs)
@@ -1053,6 +1069,22 @@ fn a_pack_is_made_in_pieces_and_kept() {
     h.comes(764, 10000000)
     _ = h.runs()
     assert(h.has(47) and h.has(764) and h.fetches == fetches and h.calls <= calls + 10 and not h.files.contains(String("textures/joined/0011-0.bin")))
+}
+
+@test
+fn one_that_leaves_the_clouds_is_joined_as_well() {
+    var h = pretend(0)
+    h.comes(47, 10000000)
+    _ = h.runs()
+    let before = h.zips()
+    // The owner has changed the setting, and starts the server again. The one with the other of Refract's goes.
+    h.ours = pretend_for([47], 0, cloudy: true).ours
+    h.cloudy = true
+    h.kept = []
+    h.serves = Map<String, String>()
+    h.comes(47, 10000000)
+    _ = h.runs()
+    assert(h.has(47) and before.len() == 1usize and h.zips().len() == 1usize and h.zips() != before, "{before} {h.zips()} {h.log}")
 }
 
 // The server's own pack, and then the one of a plugin.

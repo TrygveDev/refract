@@ -69,7 +69,7 @@ import steps.s777_778.invite
 import steps.s777_778.looks.{ItemLooks, Other, Phase}
 import steps.s777_778.store.{Store}
 import textures.joined.{Joined, mark_of}
-import textures.looks.{How, MODEL_BASE, looks_for, pack_for}
+import textures.looks.{How, MODEL_BASE, looks_for, pack_at, pack_for}
 import textures.theirs.{CHANNEL, Hidden, hear}
 import types.pictures
 import types.text.{NEW_FORM_FROM}
@@ -299,8 +299,8 @@ fn offer(ctx: mut Ctx<Store>) {
 }
 
 fn offer_textures(ctx: mut Ctx<Store>) {
-    let pack = pack_for(ctx.words.client) else return
     let url = address(ctx)
+    let pack = pack_at(ctx.words.client, url) else return
     push(mut ctx, PACK, url, pack.sha1)
 }
 
@@ -348,7 +348,7 @@ fn remembered(ctx: mut Ctx<Store>) ! Error {
         offer(mut ctx)
         return
     }
-    if said == by_hand(ctx.words.client) {
+    if said == by_hand(ctx) {
         finish(mut ctx, true)
         return
     }
@@ -363,8 +363,8 @@ fn remembered(ctx: mut Ctx<Store>) ! Error {
 }
 
 // What is remembered about a player who has put the pack of today in themselves.
-fn by_hand(client: i32) -> String {
-    let pack = pack_for(client) else return String()
+fn by_hand(ctx: Ctx<Store>) -> String {
+    let pack = pack_at(ctx.words.client, address(ctx)) else return String()
     return "{HAND} {pack.sha1}"
 }
 
@@ -393,7 +393,7 @@ impl Handler<Store> for Click {
             ctx.remember(String(NO))
             tell(mut ctx, invite.refused())
         } else if word == invite.HAND {
-            let what = by_hand(ctx.words.client)
+            let what = by_hand(ctx)
             ctx.remember(what)
             if phase != Phase.On {
                 wear(mut ctx)

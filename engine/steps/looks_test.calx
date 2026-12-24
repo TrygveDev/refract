@@ -312,6 +312,23 @@ fn a_client_that_loads_the_pack_gets_what_was_kept_back_with_the_new_look() ! Er
     }
 }
 
+// Which of the two a server has is in its address (`textures.looks.pack_at`).
+@test
+fn the_pack_is_offered_with_the_hash_of_the_one_that_is_served() ! Error {
+    for clouds in [false, true] {
+        let hash = pack_for(404, clouds)!.sha1
+        let url = "http://packs.example/{hash}.zip"
+        var rig = Rig.new(404, ON)
+        var settings = Settings.read(String(ON))
+        settings.pack_url = url.copy()
+        rig.t.configure(settings)
+        rig.login()
+        _ = rig.server("chunk_batch_start", Writer.new())
+        var r = Reader.new(rig.out.body(rig.out.to_client[0]))
+        assert((try r.string(MAX_STRING)) == url and (try r.string(40)) == hash)
+    }
+}
+
 // The player of `rig` in the process after a restart, up to where the world waits for the pack.
 fn after_a_restart(rig: mut Rig, text: str) -> Rig {
     var next = Rig.new(rig.client, text)

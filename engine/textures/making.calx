@@ -77,6 +77,8 @@ pub interface Host {
 
     fn packs(self) -> usize
     fn sha1(self, pack: usize) -> String
+    /// Whether they leave games up to 1.16.5 their clouds (`recipe`).
+    fn clouds(self) -> bool
     fn parts(self) -> usize
     fn take(self, part: usize, body: List<u8>) -> Taken ! Error
     fn change(self, from: usize, room: usize, originals: List<u8>) -> Changed ! Error
@@ -535,7 +537,7 @@ fn changing<H: Host>(h: mut H, now: mut Now, start_at: usize, answer: Answer) ! 
 
 // Adds to the packs from `start_at` on what there is room for. They have their names from the start.
 fn packing<H: Host>(h: mut H, now: mut Now, start_at: Spot, answer: Answer) ! Error {
-    let r = recipe()
+    let r = recipe(h.clouds())
     let packs = h.packs()
     let piece = piece_at(start_at)
     if piece < r.ours() {
@@ -705,6 +707,7 @@ struct Pretend {
     now: List<(Ask, u32)> = List<(Ask, u32)>()
     /// Whether `look` is called, the lines in the log, and the packs that are served.
     looks: bool = true
+    cloudy: bool = false
     log: List<String> = List<String>()
     serves: List<usize> = List<usize>()
     count: usize = 0
@@ -768,6 +771,7 @@ impl Host for Pretend {
     fn done(mut self) { assert(self.serves.len() >= self.count) }
     fn packs(self) -> usize { return self.count }
     fn sha1(self, pack: usize) -> String { return self.names[pack].copy() }
+    fn clouds(self) -> bool { return self.cloudy }
     fn parts(self) -> usize { return recipe().parts.len() }
     fn take(self, part: usize, body: List<u8>) -> Taken ! Error {
         assert(body == pretend_originals(part))
@@ -943,9 +947,9 @@ impl Pretend {
 }
 
 // The first `packs` packs, made of what `Pretend` has.
-fn pretend(packs: usize) -> Pretend {
-    let r = recipe()
-    var out = Pretend { count: packs, source: pretend_source() }
+fn pretend(packs: usize, cloudy: bool = false) -> Pretend {
+    let r = recipe(cloudy)
+    var out = Pretend { count: packs, source: pretend_source(), cloudy: cloudy }
     for i in 0usize..packs { out.names.push(hex(sha1(r.whole(i, out.source)))) }
     return out
 }
@@ -958,6 +962,24 @@ fn all_packs_are_made_in_few_steps() {
     println("{h.count} packs in {ticks} ticks, {h.reads} reads, {h.bytes} bytes read, {h.largest} at most in a step")
     assert(h.finished() and h.fetches == h.parts() and h.log.len() == 2usize)
     assert(ticks <= 200, "{ticks} ticks")
+}
+
+@test
+fn packs_that_leave_the_clouds_are_made_in_the_place_of_the_others() {
+    var h = pretend(3)
+    h.starts()
+    _ = h.runs(1000)
+    let others = h.names.copy()
+    assert(h.finished())
+    // The owner has changed the setting, and starts the server again.
+    let cloudy = pretend(3, true)
+    h.names = cloudy.names.copy()
+    h.cloudy = true
+    h.kept = []
+    h.serves = []
+    h.starts()
+    _ = h.runs(1000)
+    assert(h.names.all(|n| not others.contains(n)) and h.finished(), "{h.log}")
 }
 
 @test

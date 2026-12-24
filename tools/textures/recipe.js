@@ -363,8 +363,9 @@ export function recipe (p) {
         lines += 46 + name
       }
     }
-    packs.push(measure(own.map(n => entries[n])))
-    const look = looker(own.map(n => entries[n]))
+    const mine = own.map(n => entries[n])
+    packs.push({ ...measure(mine), cloudy: measure(mine.map(e => e.path === CLOUDS ? { ...e, path: UNUSED } : e)).sha1 })
+    const look = looker(mine)
     stands.push(standsTable(itemsOn(pack, look, names), statesOn(pack, look), path => known.get(path)))
   }
   const pieces = new Bytes().u32(p.pieces.length)
@@ -405,6 +406,11 @@ function about ({ path, method, crc, packed, size }) {
   out.writeUInt16LE(Buffer.byteLength(path), 22)
   return out
 }
+
+// Where the picture that takes a game's clouds away goes, and where no game looks for it. The names are as long, so a pack that leaves the
+// clouds differs in nothing else. engine/textures/recipe.calx has the same two.
+const CLOUDS = 'assets/minecraft/textures/environment/clouds.png'
+const UNUSED = 'assets/minecraft/textures/environment/unused.png'
 
 // The zip of a pack, for its size and SHA-1. engine/textures/zip.calx writes the same.
 function measure (entries) {

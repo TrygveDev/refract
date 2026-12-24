@@ -93,7 +93,7 @@ export function table (packs, sizes) {
   for (const [i, { protocols, items: list, bases, states, turns = [], coats, mobs = [] }] of packs.entries()) {
     const one = new Bytes().varint(protocols.length)
     for (const p of protocols) one.varint(p)
-    one.raw(Buffer.from(sizes[i].sha1, 'hex')).varint(sizes[i].size)
+    one.raw(Buffer.from(sizes[i].sha1 + sizes[i].cloudy, 'hex')).varint(sizes[i].size)
     one.varint(turns.length)
     last = 0
     for (const [first, count] of turns) { one.varint(first - last).varint(count); last = first + count }
@@ -192,7 +192,7 @@ const run = (...args) => execFileSync('calx', ['run', 'pack.calx', '--', ...args
 
 function write (made, packs) {
   const { bytes, packs: sizes, entries, pieces } = recipe(made)
-  const looks = table(packs, sizes.length ? sizes : packs.map(() => ({ sha1: '0'.repeat(40), size: 0 })))
+  const looks = table(packs, sizes.length ? sizes : packs.map(() => ({ sha1: '0'.repeat(40), cloudy: '0'.repeat(40), size: 0 })))
   fs.writeFileSync(path.join(GEN, 'textures.bin'), bytes)
   fs.writeFileSync(path.join(GEN, 'looks.bin'), looks)
   fs.writeFileSync(path.join(GEN, 'looks.calx'), embedded(bytes.length, looks.length))
@@ -242,11 +242,11 @@ async function main () {
   run('changed', jar, changed)
   const second = finish(first, first.made.map((_, i) => fs.readFileSync(path.join(changed, String(i)))))
   const done = write(second, there)
-  const said = new Map([...run('packs', jar, OUT).matchAll(/^(\d+) ([0-9a-f]{40}) (\d+)$/gm)].map(m => [Number(m[1]), m[2]]))
+  const said = new Map([...run('packs', jar, OUT).matchAll(/^(\d+) ([0-9a-f]{40}) ([0-9a-f]{40}) (\d+)$/gm)].map(m => [Number(m[1]), m.slice(2, 4)]))
   const versions = there.map((p, i) => {
-    const { sha1, size, files } = done.sizes[i]
-    if (said.get(p.protocols[0]) !== sha1) throw new Error(`the engine makes another pack for ${p.version}: ${said.get(p.protocols[0])}, not ${sha1}`)
-    return { version: p.version, protocols: p.protocols, missingItems: p.lacks, items: p.items.length - p.swaps, states: p.states.reduce((n, r) => n + r[1], 0), files, size, sha1, ...(p.chosen && { blocks: p.blocks }), ...shownBy(p.mobs ?? []) }
+    const { sha1, cloudy, size, files } = done.sizes[i]
+    if (`${said.get(p.protocols[0])}` !== `${[sha1, cloudy]}`) throw new Error(`the engine makes other packs for ${p.version}: ${said.get(p.protocols[0])}, not ${[sha1, cloudy]}`)
+    return { version: p.version, protocols: p.protocols, missingItems: p.lacks, items: p.items.length - p.swaps, states: p.states.reduce((n, r) => n + r[1], 0), files, size, sha1, ...(cloudy !== sha1 && { cloudy }), ...(p.chosen && { blocks: p.blocks }), ...shownBy(p.mobs ?? []) }
   })
   // Read back as the game would, unless the same pack made from the same was.
   const wrong = (await Promise.all(there.map(async (p, i) => {

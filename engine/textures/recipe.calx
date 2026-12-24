@@ -67,6 +67,7 @@ import std.zlib.{crc32}
 import textures.bones.{Role, bones, sheet_of, walk_of}
 import textures.classes.{Class}
 import textures.cutout.{Cloth, cut_out}
+import textures.looks.{packs, place_of}
 import textures.picture.{Piece, Seen, dots_of, faint, sheet, tinted}
 import textures.shapes.{Given, animation, shape}
 import textures.turned.{turn_models}
@@ -126,6 +127,8 @@ pub struct Recipe {
     // Where the list of the files in the parts starts.
     in_parts: usize
     starts: List<usize>
+    // The path that a pack has `UNUSED` in the place of, if it leaves the game its clouds.
+    clouds: usize? = none
 }
 
 /// How much a pack has before some batch: files, their bytes in the zip, and those of their lines in the list at its end.
@@ -169,6 +172,11 @@ impl Picked {
 }
 
 const FORMAT: u8 = 7
+/// The picture of the clouds up to 1.16.5. A pack has one with nothing in it, since those games draw them at y 128 of their own, which is right above the sea
+/// when they see the lowest 256 blocks of the world. Where they see the world at its real heights the clouds are where they should be, and a pack is to leave them alone. It has
+/// that picture under a name then that no game asks for. Both names are as long, so all the recipe says of how long a pack is where goes for both.
+const CLOUDS: str = "assets/minecraft/textures/environment/clouds.png"
+const UNUSED: str = "assets/minecraft/textures/environment/unused.png"
 const MOST: usize = 1048576
 
 /// How much a step does of what this recipe is for, in turns of a loop. On the slowest of GitHub's machines that is up to 1 ms. After a step that was lost the
@@ -214,11 +222,15 @@ const LINE_PACKED: [u8; 16] = [0x50, 0x4B, 1, 2, 20, 0, 20, 0, 0, 0, 8, 0, 0, 0,
 // And in a line behind it: no comment, first disk, no attributes.
 const NOTHING: [u8; 10] = [0, 0, 0, 0, 0, 0, 0, 0, 0, 0]
 
-/// The recipe built into the engine. The data is generated, and a test reads it all, so a fault in
-/// it is a build fault and panics.
-pub fn recipe() -> Recipe {
+/// The recipe built into the engine, for packs that leave the game its `clouds` or for those that don't. The data is generated, and a test reads it
+/// all, so a fault in it is a build fault and panics.
+pub fn recipe(clouds: bool = false) -> Recipe {
     match read() {
-        ok(made) => return made,
+        ok(made) => {
+            var out = made.copy()
+            if clouds { out.clouds = made.find(CLOUDS.to_bytes()) }
+            return out
+        },
         err(e) => panic("gen/textures.bin: {e}. Run node tools/textures/build.js"),
     }
 }
@@ -252,6 +264,11 @@ fn read() -> Recipe ! Error {
 // putting the packs together.
 fn long(at: usize) -> usize {
     return usize(RECIPE[at]) << 24 | usize(RECIPE[at + 1]) << 16 | usize(RECIPE[at + 2]) << 8 | usize(RECIPE[at + 3])
+}
+
+// The path of the entry whose row is at `row`.
+fn number_at(row: usize) -> usize {
+    return usize(RECIPE[row + 1]) << 16 | usize(RECIPE[row + 2]) << 8 | usize(RECIPE[row + 3])
 }
 
 // Whether a table with a bit for each entry has `entry`, by the byte that is in.
@@ -505,8 +522,7 @@ impl Recipe {
         let row = self.starts[ENTRIES] + e * ENTRY
         if RECIPE[row] & 0xFE == 0 { out.extend(LOCAL_STORED[..]) } else { out.extend(LOCAL_PACKED[..]) }
         out.extend(RECIPE[row + 16..row + 32])
-        let (name, ends) = self.path_at(row)
-        out.extend(RECIPE[name..ends])
+        _ = self.name(row, mut out)
         let (where, packed) = (long(row + 4), short_le(row + 20) | short_le(row + 22) << 16)
         if self.is_ours(e) {
             let start = self.starts[OWN] + where
@@ -536,14 +552,20 @@ impl Recipe {
         out.extend(RECIPE[row + 16..row + 32])
         out.extend(NOTHING[..])
         for i in 0usize..4 { out.push(u8.wrap(from >> (8 * i))) }
-        let (name, ends) = self.path_at(row)
-        out.extend(RECIPE[name..ends])
-        return from + 30 + (ends - name) + (short_le(row + 20) | short_le(row + 22) << 16)
+        return from + 30 + self.name(row, mut out) + (short_le(row + 20) | short_le(row + 22) << 16)
+    }
+
+    // Puts the name behind `out` that the file has whose row is at `row`. Gives how long it is.
+    fn name(self, row: usize, out: mut List<u8>) -> usize {
+        let path = number_at(row)
+        let (from, to) = self.text_at(path)
+        if self.clouds == some(path) { out.extend(UNUSED.to_bytes()) } else { out.extend(RECIPE[from..to]) }
+        return to - from
     }
 
     // From where to where the path is of the entry whose row is at `row`.
     fn path_at(self, row: usize) -> (usize, usize) {
-        return self.text_at(usize(RECIPE[row + 1]) << 16 | usize(RECIPE[row + 2]) << 8 | usize(RECIPE[row + 3]))
+        return self.text_at(number_at(row))
     }
 
     // The same for path `path`.
@@ -888,6 +910,38 @@ fn a_pack_is_as_long_before_each_batch_as_the_recipe_says() {
         let place = match list_in(lines) { ok(p) => p, err(e) => panic(e) }
         assert(place.back == lines.len() and place.count == files and place.start == offset)
     }
+}
+
+/// The packs up to 1.16.5 come both ways, and the others only one.
+@test
+fn a_pack_that_leaves_the_clouds_alone_is_as_long() {
+    let (clear, cloudy) = (recipe(), recipe(clouds: true))
+    let path = clear.find(CLOUDS.to_bytes())!
+    assert(CLOUDS.len() == UNUSED.len() and clear.find(UNUSED.to_bytes()) == none)
+    for pack in packs() {
+        let at = place_of(pack.protocols[0])!
+        let e = clear.entry(at, path)
+        assert((e != none) == (pack.protocols[0] < 755), "{pack.protocols[0]}")
+        let (n, piece) = if let one = e { (clear.batch_of(one), clear.piece_of(clear.batch_of(one))) } else { continue }
+        let bytes = if piece < clear.ours() { pretended()[piece].copy() } else { [] }
+        let (with, without) = (zip_with(cloudy, at, n, bytes), zip_with(clear, at, n, bytes))
+        assert(with.len() == without.len() and with != without)
+        // All that differs is that name, once before the file and once in its line.
+        for (is, named) in [(without, CLOUDS), (with, UNUSED)] {
+            let text = named.to_bytes()
+            var times = 0
+            for i in 0usize..=is.len() - text.len() { if is[i..i + text.len()] == text { times += 1 } }
+            assert(times == 2)
+        }
+    }
+}
+
+// The files of a batch and their lines.
+fn zip_with(r: Recipe, at: usize, n: usize, piece: List<u8>) -> List<u8> {
+    var out = List<u8>()
+    _ = r.files(at, n, Picked {}, piece, mut out)
+    _ = r.lines(at, n, Picked {}, 0, mut out)
+    return out
 }
 
 @test

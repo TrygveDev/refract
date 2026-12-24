@@ -1,0 +1,20 @@
+/// Whether the packs this server makes leave games up to 1.16.5 their clouds (`Settings.leaves_clouds`). It is settled when the plugin starts: a
+/// setting changed while packs are being made would mix the two kinds.
+module clouds
+
+import calcite.{GlobalCtx}
+import kept.{keep_as, kept_as}
+import refract.settings.{Settings}
+
+const CLOUDS: str = "clouds"
+
+/// Settles it for as long as the plugin runs.
+pub fn settle(g: GlobalCtx, settings: Settings) {
+    _ = keep_as(g, String(CLOUDS), [if settings.leaves_clouds() { 1 } else { 0 }])
+}
+
+/// What was settled, or what the settings say now if the host remembers nothing.
+pub fn left(g: GlobalCtx) -> bool {
+    if let kept = kept_as(g, String(CLOUDS)) { return kept == [1] }
+    return Settings.read(match g.config_read() { ok(text) => text, err(_) => String() }).leaves_clouds()
+}

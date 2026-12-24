@@ -160,8 +160,9 @@ impl Job {
         return if let its = self.onto { mark_of(its.url) == mark_of(url) and its.theirs.list == theirs.list } else { false }
     }
 
-    fn ours(self) -> String {
-        return if let pack = pack_for(self.protocol) { pack.sha1.copy() } else { String() }
+    // The SHA-1 of the one with the textures that goes in, which leaves the game its `clouds` or not.
+    fn ours(self, clouds: bool) -> String {
+        return if let pack = pack_for(self.protocol, clouds) { pack.sha1.copy() } else { String() }
     }
 }
 
@@ -320,16 +321,16 @@ fn file_with(pack: Pack, theirs: Own) -> String {
 }
 
 // Whether `name` is that of a pack with some server's own in it that this Refract would make like that.
-fn is_with(name: String) -> bool {
-    return name.split("-").len() == 3usize and packs().any(|p| name.starts_with("{file_for(p)[..file_for(p).len() - 4]}-"))
+fn is_with(name: String, clouds: bool) -> bool {
+    return name.split("-").len() == 3usize and packs(clouds).any(|p| name.starts_with("{file_for(p)[..file_for(p).len() - 4]}-"))
 }
 
 // The clients that the pack in the file `name` is for, whichever Refract made it. None if it isn't one of nothing but Refract's.
-fn is_for(name: String) -> Pack? {
+fn is_for(name: String, clouds: bool) -> Pack? {
     let parts = name.split("-")
     if not name.ends_with(".zip") or parts.len() != 2usize { return none }
     let protocol = i32.parse(parts[0]) else return none
-    return pack_for(protocol)
+    return pack_for(protocol, clouds)
 }
 
 /// As the server starts: puts up the packs from last time, has those made that are left of an older Refract, and deletes what they were.
@@ -340,7 +341,7 @@ pub fn start<H: Host>(h: mut H) {
 
 /// Has the pack for clients of `protocol` made, unless there is one or making it has just failed. `tick` is the server's.
 pub fn want<H: Host>(h: mut H, protocol: i32, tick: i64) {
-    let pack = pack_for(protocol) else return
+    let pack = pack_for(protocol, h.clouds()) else return
     if newer_for(protocol) == none { return }
     let first = pack.protocols[0]
     var now = recalled(h)
@@ -409,7 +410,7 @@ fn has_room(now: Now, theirs: Own, size: usize) -> bool {
 /// Has the pack made that has the sounds in it as well as `theirs`, the server's own or a plugin's at `url`: the one of that and Refract's textures is served by now for
 /// the clients whose first protocol is `protocol`.
 pub fn want_with<H: Host>(h: mut H, protocol: i32, url: String, theirs: Own) {
-    let pack = pack_for(protocol) else return
+    let pack = pack_for(protocol, h.clouds()) else return
     if newer_for(protocol) == none or not holds_one(protocol) { return }
     var now = recalled(h)
     if now.jobs.len() == JOBS or now.jobs.any(|j| j.protocol == protocol and j.is_with(url, theirs)) { return }
@@ -471,10 +472,11 @@ fn go<H: Host>(h: mut H, now: mut Now, step: u32, at: usize, which: usize = 0) !
     now.moved = now.looks
     now.held = h.free_turns() == 0
     if now.held { return }
+    let clouds = h.clouds()
     try h.step(match step {
         BASE if not job.alone() and recipe().piece_of(which) < recipe().ours() => Ask.Read(ours_file(recipe().piece_of(which))),
         TEXT => Ask.Read(String(HALFWAY)),
-        KNOWN_LIST => Ask.Read(listing_file(job.theirs().list, job.ours())),
+        KNOWN_LIST => Ask.Read(listing_file(job.theirs().list, job.ours(clouds))),
         OWN => Ask.Read(own_piece(job.theirs().list, which)),
         OWN_LIST => Ask.Read(own_list(job.theirs().list, which)),
         // Nothing is needed but an answer. The one behind the last write says that all of the pack is on the disk.
@@ -501,7 +503,7 @@ pub fn took<H: Host>(h: mut H, number: u32, answer: own Answer, tick: i64) -> bo
     if step == NAMES {
         if not answer.ok { return true }
         let there = String.from_utf8(answer.data.copy()) ?? String()
-        if at == 0 and left(mut now, there) {
+        if at == 0 and left(mut now, there, h.clouds()) {
             if now.at() == none { next(mut h, mut now) }
             h.remember(now.write())
         }
@@ -509,7 +511,7 @@ pub fn took<H: Host>(h: mut H, number: u32, answer: own Answer, tick: i64) -> bo
         return true
     }
     if step == FINISHED {
-        if answer.ok { finished(mut now, String.from_utf8(answer.data.copy()) ?? String()) }
+        if answer.ok { finished(mut now, String.from_utf8(answer.data.copy()) ?? String(), h.clouds()) }
         // What isn't among those is left of something else.
         if let err(_) = h.ask(Ask.List(String(FOLDER)), number_of(NAMES, 0, 0)) { now.why = String() }
         if now.at() == none { next(mut h, mut now) }
@@ -582,7 +584,7 @@ fn go_on<H: Host>(h: mut H, now: mut Now, step: u32, at: usize, which: usize, an
             if to < theirs.len { try go(mut h, mut now, OWN_LIST, at, which + 1) } else { try go(mut h, mut now, LAST, at, recipe().next(job.base(), 0)) }
         },
         BASE => {
-            let r = recipe()
+            let r = recipe(h.clouds())
             var files = List<u8>()
             var on = r.batches
             if job.alone() {
@@ -659,7 +661,7 @@ fn go_on<H: Host>(h: mut H, now: mut Now, step: u32, at: usize, which: usize, an
             }
         },
         LAST => {
-            let (lines, on) = try list_from(job, mut now, which)
+            let (lines, on) = try list_from(job, mut now, which, h.clouds())
             try h.ask(Ask.Append(job.path(), lines), number_of(WRITTEN, at, 0))
             if let part = on {
                 try go(mut h, mut now, LAST, at, part)
@@ -764,8 +766,8 @@ fn about(job: Job) -> usize ! String {
 }
 
 // A part of the list of all files, and from where to go on. Behind the last comes the end of the zip.
-fn list_from(job: Job, now: mut Now, which: usize) -> (List<u8>, usize?) ! String {
-    let r = recipe()
+fn list_from(job: Job, now: mut Now, which: usize, clouds: bool) -> (List<u8>, usize?) ! String {
+    let r = recipe(clouds)
     var out = List<u8>()
     if which < BATCHES {
         let (lines, on) = now.listing.some_lines(r, which, ROOM >> u32.wrap((2 * now.tries).min(16)))
@@ -855,12 +857,12 @@ fn again<H: Host>(h: mut H, now: mut Now, at: usize) ! String {
 }
 
 // The packs of last time that are still of use.
-fn finished(now: mut Now, known: String) {
+fn finished(now: mut Now, known: String, clouds: bool) {
     for line in known.split("\n") {
         let parts = line.split(" ")
         if parts.len() != 2usize { continue }
-        if is_with(parts[0]) { now.before.push((parts[0].copy(), parts[1].copy())) }
-        for pack in packs() {
+        if is_with(parts[0], clouds) { now.before.push((parts[0].copy(), parts[1].copy())) }
+        for pack in packs(clouds) {
             if file_for(pack) != parts[0] or now.jobs.any(|j| j.protocol == pack.protocols[0]) { continue }
             now.jobs.push(Job { protocol: pack.protocols[0], file: parts[0].copy(), sha1: parts[1].copy(), stage: Stage.Finished })
         }
@@ -868,13 +870,13 @@ fn finished(now: mut Now, known: String) {
 }
 
 // Has the packs made that somebody has come for before and that aren't finished: those of an older Refract, and one the server was stopped over. False if there are none.
-fn left(now: mut Now, there: String) -> bool {
+fn left(now: mut Now, there: String, clouds: bool) -> bool {
     let names = there.split("\n")
     // On a server with a pack of its own, a game that holds one has the sounds in that, and `want_with` has it made.
     let own_too = names.any(|n| n.ends_with(".zip") and n.split("-").len() == 3usize)
     let before = now.jobs.len()
     for name in names {
-        let pack = is_for(name) else continue
+        let pack = is_for(name, clouds) else continue
         let first = pack.protocols[0]
         if newer_for(first) == none or (own_too and holds_one(first)) or now.jobs.any(|j| j.protocol == first and j.onto == none) { continue }
         now.jobs.push(Job { protocol: first, file: file_for(pack) })
@@ -885,14 +887,14 @@ fn left(now: mut Now, there: String) -> bool {
 // Deletes the packs in the folder that this Refract wouldn't make. Once it is `known` which pack of its own the server has, or a plugin, those with another one in
 // them go too, unless there was such a one last time: a server can have several, and hears of each only when somebody is offered it.
 fn tidy<H: Host>(h: mut H, now: Now, there: String, known: bool) {
-    let ours = packs().map(|p| file_for(p))
+    let ours = packs(h.clouds()).map(|p| file_for(p))
     for name in there.split("\n") {
         if not name.ends_with(".zip") or ours.contains(name) { continue }
         // An old one stays until there is another, so that the next start knows of it if the server is stopped before that.
-        if let pack = is_for(name) {
+        if let pack = is_for(name, h.clouds()) {
             if now.jobs.any(|j| j.protocol == pack.protocols[0] and j.onto == none and j.sha1.is_empty()) { continue }
         }
-        if is_with(name) and (not known or now.jobs.any(|j| name.ends_with("-{j.theirs().list}.zip")) or now.before.any(|b| b.0 == name)) { continue }
+        if is_with(name, h.clouds()) and (not known or now.jobs.any(|j| name.ends_with("-{j.theirs().list}.zip")) or now.before.any(|b| b.0 == name)) { continue }
         if let err(_) = h.ask(Ask.Delete("{FOLDER}/{name}"), number_of(GONE, 0, 0)) { return }
     }
 }
@@ -907,6 +909,7 @@ struct Pretend {
     log: List<String> = List<String>()
     serves: Map<String, String> = Map<String, String>()
     looks: bool = false
+    cloudy: bool = false
     /// What is wrong with the first so many recordings that are asked for: 0 for no answer at all, 1 for other bytes, or a status.
     refuses: usize = 0
     with: i32 = 0
@@ -938,6 +941,7 @@ impl Host for Pretend {
     fn is_piece(self, piece: usize, bytes: List<u8>) ! String {
         try is_pretended(piece, bytes)
     }
+    fn clouds(self) -> bool { return self.cloudy }
     fn withdraw(mut self, name: String) { _ = self.serves.remove(name) }
     fn say(mut self, line: String) { self.log.push(line.copy()) }
     fn warn(mut self, line: String) { self.log.push("warning: {line}") }
@@ -1059,7 +1063,7 @@ impl Pretend {
         let path = self.serves.find(name_for(first)) else return false
         let zip = Reading.open(self.files[path].copy())!
         let recordings = recordings_for(protocol)
-        let r = recipe()
+        let r = recipe(self.cloudy)
         let begins = if first < ALONE_FROM { r.files_in(place_of(first)!) } else { 1 }
         assert(zip.len() == recordings.len() + 1 + begins, "{protocol}: {zip.len()} files")
         for one in recordings { assert(zip.read_named(one.path)! == said(one.sha1, one.size), one.path) }

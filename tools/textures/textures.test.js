@@ -8,7 +8,7 @@ import { fileURLToPath, pathToFileURL } from 'node:url'
 import { embedded, stale } from './build.js'
 import { CLIENTS, meta } from './clients.js'
 import { items } from './data.js'
-import { Files } from './files.js'
+import { Files, SINCE } from './files.js'
 import { dressWorn, restsFor, staysFor } from './items.js'
 import { MAPPINGS, sources } from './kept.js'
 import { clouds, faults } from './verify.js'
@@ -24,7 +24,11 @@ test('the packs are made from what is here now', () => {
   const [recipe, looks] = ['textures.bin', 'looks.bin'].map(f => fs.readFileSync(engine(f)))
   assert.equal(fs.readFileSync(engine('looks.calx'), 'utf8').replaceAll('\r\n', '\n'), embedded(recipe.length, looks.length))
   // The engine's table names the packs by the SHA-1s written down here.
-  for (const { sha1 } of made.packs) assert.ok(looks.includes(Buffer.from(sha1, 'hex')), sha1)
+  for (const { sha1, cloudy = sha1, protocols } of made.packs) {
+    assert.ok(looks.includes(Buffer.from(sha1 + cloudy, 'hex')), sha1)
+    // One of those that leave a game its clouds, and it is another only for a game that would have none.
+    assert.equal(cloudy !== sha1, protocols[0] < SINCE.sky, `${protocols}`)
+  }
 })
 
 test('what the packs were made from and is another now is named', () => {

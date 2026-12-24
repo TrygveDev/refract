@@ -6,7 +6,7 @@
 ///
 /// ```text
 /// "RFLK", 1 byte format, u32 where the names start
-/// packs: bytes: protocols, 20 bytes SHA-1, size, turns, 1 byte how, u32 of the items' stand-ins, and
+/// packs: bytes: protocols, 20 bytes SHA-1, 20 bytes SHA-1 of the one with the game's clouds, size, turns, 1 byte how, u32 of the items' stand-ins, and
 ///   turns:  states the client changes by itself: first since the end of the last, count
 ///   items:  item since, 0 or 1 + the item it goes as, and where they are told apart by wear: its number
 ///           times 4, plus 1 if it is only carried by that item and 2 if it isn't in the hand, and how many uses it has
@@ -49,6 +49,16 @@ pub struct Pack {
     pub protocols: List<i32>
     pub sha1: String
     pub size: usize
+    // The SHA-1 of the one that leaves the game its clouds (`recipe`), which is as large. From 1.17 on it is the same one.
+    cloudy: String
+}
+
+impl Pack {
+    fn with(self, clouds: bool) -> Pack {
+        var out = self.copy()
+        if clouds { out.sha1 = self.cloudy.copy() }
+        return out
+    }
 }
 
 /// `count` block states from `first` on go as `target`, `target + step` and so on.
@@ -346,24 +356,30 @@ pub struct Looks {
     pub bases: u32
 }
 
-const FORMAT: u8 = 11
+const FORMAT: u8 = 12
 const MOST: usize = 65536
 // How a table says `How.Worn`.
 const WORN: u8 = 3
 
 // The data is generated, and a test reads it all, so a fault in it is a build fault and panics.
 
-/// Every pack, in the order the recipe has them.
-pub fn packs() -> List<Pack> {
+/// Every pack, in the order the recipe has them: those that leave games up to 1.16.5 their `clouds`, or those that don't.
+pub fn packs(clouds: bool = false) -> List<Pack> {
     match all_packs() {
-        ok(made) => return made,
+        ok(made) => return made.map(|p| p.with(clouds)),
         err(e) => panic("gen/looks.bin: {e.message}. Run node tools/textures/build.js"),
     }
 }
 
 /// The pack for clients of `protocol`, if there is one.
-pub fn pack_for(protocol: i32) -> Pack? {
-    return if let part = part_for(protocol) { some(part.pack.copy()) } else { none }
+pub fn pack_for(protocol: i32, clouds: bool = false) -> Pack? {
+    return if let part = part_for(protocol) { some(part.pack.with(clouds)) } else { none }
+}
+
+/// The one of the two that is served at `url`, which ends in its SHA-1.
+pub fn pack_at(protocol: i32, url: String) -> Pack? {
+    let part = part_for(protocol) else return none
+    return some(part.pack.with(url.ends_with("{part.pack.cloudy}.zip")))
 }
 
 /// Its number among them, and so in the recipe.
@@ -541,8 +557,8 @@ fn head(r: mut Reader) -> Pack ! WireError {
     for _ in 0usize..(try r.count(MOST)) {
         protocols.push(try r.varint())
     }
-    let sha1 = hex(try r.bytes(20))
-    return Pack { protocols: protocols, sha1: sha1, size: usize.wrap(try r.varint()) }
+    let (sha1, cloudy) = (hex(try r.bytes(20)), hex(try r.bytes(20)))
+    return Pack { protocols: protocols, sha1: sha1, cloudy: cloudy, size: usize.wrap(try r.varint()) }
 }
 
 fn all_packs() -> List<Pack> ! WireError {
@@ -672,8 +688,12 @@ fn coats_in(r: mut Reader) -> Coats ! WireError {
 @test
 fn the_table_reads_to_its_end() {
     var last = 0usize
-    for p in packs() {
+    for (place, p) in packs().enumerate() {
         assert(p.sha1.len() == 40usize and p.size > 0usize and not p.protocols.is_empty())
+        let cloudy = packs(clouds: true)[place].copy()
+        assert(cloudy.sha1.len() == 40usize and cloudy.size == p.size and (cloudy.sha1 == p.sha1) == (p.protocols[0] >= 755))
+        for one in [p.copy(), cloudy.copy()] { assert(pack_at(p.protocols[0], "http://localhost:8163/{one.sha1}.zip")!.sha1 == one.sha1) }
+        assert(pack_at(p.protocols[0], String())!.sha1 == p.sha1 and pack_for(p.protocols[0], clouds: true)!.sha1 == cloudy.sha1)
         for protocol in p.protocols {
             assert(pack_for(protocol)!.sha1 == p.sha1 and packs()[place_of(protocol)!].sha1 == p.sha1)
             let looks = looks_for(protocol)

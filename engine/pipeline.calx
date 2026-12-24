@@ -1266,7 +1266,7 @@ impl Translator {
     /// Gives the connection its settings, which handlers read with `ctx.flag` and the like.
     /// A translator nobody configures has the catalog's defaults.
     pub fn configure(mut self, settings: own Settings) {
-        self.packs.there_are(settings.joined)
+        self.packs.there_are(settings.joined, settings.leaves_clouds())
         self.session.configure(settings)
     }
 
