@@ -44,7 +44,7 @@ Nothing, on none of the seven versions, with the pack or without it.
 | "Press E to open your inventory" stayed on the screen for good | 1.8 to 1.11.2, *seen* on 1.8.9 and 1.9.4 | `evening-night` | Mended (#660) |
 | Wind Charged, Weaving, Oozing and Infested were called Weakness, though none of them makes a hit weaker | 1.8 to 1.20.4, *seen* from 1.8.9 to 1.18.2 | `evening-night` | Mended (#660) |
 | Whoever died sat on the death screen, on a server that lets nobody wait there (`immediate_respawn`) | 1.8 to 1.14.4, *seen* on five after the change | `back-at-once` | Mended (#687) |
-| Two in one boat: the one behind stays in the water where they got in, and the rower goes without them | 1.8 to 1.8.9, *seen* on 1.8.9 from both seats | `pairs` | Open, with moving and fighting |
+| Two in one boat: the one behind stays in the water where they got in, and the rower goes without them | 1.8 to 1.8.9, *seen* on 1.8.9 from both seats | `pairs` | Mended (#708) |
 | A torchflower or pitcher plant looks full-grown from the moment it is sown, without the pack | up to 1.19.4, *seen* on all seven | `evening-farm`, `pack=no` | Open, with the blocks |
 | A hive full of honey looks like an empty one, without the pack | up to 1.14.4, *seen* on five | `evening-farm`, `pack=no` | Open |
 | The chat said "Set Spawn" after a bed | 1.8 to 1.14.4, *seen* on five | `evening-house` | Mended (#674) |
