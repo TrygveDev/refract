@@ -23,8 +23,9 @@ pub const SCALE_770: i32 = 24
 /// `custom_stat` 17, `happy_ghast_one_cm`, which 1.21.6 inserted (registry reports).
 const HAPPY_GHAST_ONE_CM: i32 = 17
 
-/// The first entity ID of what this step puts into the world (`seats`, `backs`). From -1879048192 on others have them, first the stands of fish (`fish`).
-const FIRST_ID: i32 = -2145386496
+/// The first entity ID of what this step puts into the world (`seats`, `backs`). Below it are the seats of 1.8 (`steps.s047_107.seats`), and from -1879048192 on others have
+/// them, first the stands of fish (`fish`).
+const FIRST_ID: i32 = -1895825408
 
 /// One seat of a happy ghast (`seats`): who sits on it, the ID of its stand, where the client has it in 1/4096 blocks, and its angle.
 pub struct Seat {
