@@ -2,8 +2,9 @@
 ///
 /// 1.8 is told a speed for each tick of the glide. The client's player does nothing by themselves meanwhile, so the speed is reckoned from the last one that was sent, and
 /// goes on for as long as an answer needs without knowing what came of it. What the client can meet is a wall. A `transaction` behind each speed shows which move
-/// was made with it. One that went less far than told ran against something, and the speed that way is gone, as in the newest game. One that went further or the other way
-/// was a blow, which the server gave the client by itself, and the glide goes on from there.
+/// was made with it. One that didn't go at all where it was told to ran against something, and the speed that way is gone, as in the newest game. One that went further,
+/// the other way or not half as far was a blow, which the server gave the client by itself, and the glide goes on from there. One that was only a little shorter
+/// was made with a speed that had worn off, as the next one was late: that is no reason to go on slower.
 module steps.s315_316.flight
 
 import std.math.{PI, cos, sin}
@@ -24,6 +25,10 @@ pub const FASTEST: f64 = 3.9
 
 /// A move is no further than this from the speed it was told unless something came in between. 1.8 takes a speed below 0.005 for none.
 const NEAR: f64 = 0.01
+
+/// A speed wears off by a tenth in a tick without a new one, and by four tenths up or down (`EntityPlayer.moveEntityWithHeading` of who flies, 1.8.9 jar). What is
+/// less than this part of it was something else.
+const WORN: f64 = 0.5
 
 /// So many speeds may be on their way. A client that answers none any more is told none.
 const WAITING: usize = 64
@@ -165,10 +170,12 @@ impl Flight {
     pub fn carried(self) -> bool { return not self.rockets.is_empty() }
 }
 
-// What is left of `v` on one axis when a move told to go `had` went `gone`.
-fn after(v: f64, had: f64, gone: f64) -> f64 {
+// What is left of `v` on one axis when a move told to go `had` went `gone`. The client may have had the `next` speed already, and not yet what came behind it.
+fn after(v: f64, had: f64, gone: f64, next: f64?) -> f64 {
     if (had - gone).abs() <= NEAR { return v }
-    return if gone * had >= 0.0 and gone.abs() < had.abs() { 0.0 } else { gone }
+    if let n = next { if (n - gone).abs() <= NEAR { return v } }
+    let part = gone / had
+    return if part >= WORN and part <= 1.0 { v } else { gone }
 }
 
 // For 1.8.
@@ -229,7 +236,10 @@ impl Flight {
         }
         if not self.glides or stands or self.folds or self.held != none or self.told.len() >= WAITING { return none }
         var v = self.speed
-        if let h = had { v = Way { x: after(v.x, h.x, self.gone.x), y: after(v.y, h.y, self.gone.y), z: after(v.z, h.z, self.gone.z) } }
+        if let h = had {
+            let next: Way? = if self.told.is_empty() { none } else { some(self.told[0usize].speed) }
+            v = Way { x: after(v.x, h.x, self.gone.x, next?.x), y: after(v.y, h.y, self.gone.y, next?.y), z: after(v.z, h.z, self.gone.z, next?.z) }
+        }
         v = glide(v, self.yaw, self.pitch)
         let look = looks(self.yaw, self.pitch)
         for _ in self.rockets { v = pull(v, look) }
@@ -407,6 +417,36 @@ fn a_blow_goes_on_in_the_glide() {
     assert(f.answered(told[0].number))
     let v = f.guided(some(Way { x: 0.4, y: y + 0.5, z: 0.0 }), false)!.speed
     assert(v.x > 0.3 and v.y > 0.2, "{v}")
+}
+
+// A client that sometimes gets a speed and what comes behind it in two ticks, or none for a tick.
+@test
+fn a_speed_that_comes_unevenly_takes_nothing_away() {
+    var f = Flight { player: 7 }
+    f.says(true)
+    var (at, v, best) = (Way { y: 200.0 }, Way {}, 0.0)
+    var sent = List<Told>()
+    // The number the client gives back a tick late.
+    var owed: i16? = none
+    for tick in 0..300 {
+        if let number = owed { assert(f.answered(number)) }
+        owed = none
+        if tick % 7 != 3 {
+            // Two at once after a tick without one.
+            for _ in 0..(if tick % 7 == 4 { 2 } else { 1 }) {
+                if sent.len() < 5usize { continue }
+                let told = sent.remove(0usize)
+                v = told.speed
+                if tick % 7 == 2 { owed = some(told.number) } else { assert(f.answered(told.number)) }
+            }
+        }
+        at = Way { x: at.x + v.x, y: at.y + v.y, z: at.z + v.z }
+        sent.push(f.guided(some(at), false)!)
+        assert(v.z >= best * 0.9, "{tick}: {v.z} after {best}")
+        best = best.max(v.z)
+        v = Way { x: v.x * 0.91, y: v.y * 0.6, z: v.z * 0.91 }
+    }
+    assert(best > 1.0, "{best}")
 }
 
 @test
