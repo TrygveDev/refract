@@ -9,9 +9,8 @@ import steps.s762_763.clientbound.{death_location}
 import steps.s762_763.names.{DRY_MUSIC_763, FOREST_MUSIC_762, FOREST_MUSIC_763, NEW_TEMPLATES_763}
 import steps.s762_763.store.{Store}
 import types.ids.{Ids}
-import types.tags.{members}
+import types.tags.{pass_by, pass_tags}
 import mappings.lookup.{IdMap}
-import types.tags.{restore}
 import wire.{MAX_STRING, Reader, Writer}
 
 const MAX_LIST: usize = 1048576
@@ -143,30 +142,11 @@ pub fn tags(down: Ids, up: Ids, events: IdMap, r: mut Reader, w: mut Writer) ! E
     w.varint(i32.wrap(n))
     for _ in 0usize..n {
         let registry = try r.string(MAX_STRING)
-        let game_events = registry == "minecraft:game_event"
         w.string(registry, MAX_STRING)
-        let count = try r.count(MAX_LIST)
-        w.varint(i32.wrap(count))
-        var kept = List<i32>()
-        var entries = Writer.new()
-        for _ in 0usize..count {
-            try r.copy_string(mut w, MAX_STRING)
-            if not game_events {
-                try members(registry, down, up, mut r, mut w, mut entries)
-                continue
-            }
-            let ids = try r.count(MAX_LIST)
-            kept.clear()
-            for _ in 0usize..ids {
-                let old = events.get(try r.varint()) ?? -1
-                if old >= 0 {
-                    kept.push(old)
-                }
-            }
-            w.varint(i32.wrap(kept.len()))
-            for id in kept {
-                w.varint(id)
-            }
+        if registry == "minecraft:game_event" {
+            try pass_by(mut r, mut w, |id| events.get(id) ?? -1)
+        } else {
+            try pass_tags(registry, down, up, mut r, mut w)
         }
     }
 }
@@ -177,7 +157,6 @@ pub struct UpdateTags {}
 impl Handler<Store> for UpdateTags {
     fn run(ctx: mut Ctx<Store>) ! Error {
         try tags(ctx.store.down, ctx.store.up, ctx.store.game_events, mut ctx.r, mut ctx.w)
-        try restore(ctx.lo, mut ctx.w)
     }
 }
 
