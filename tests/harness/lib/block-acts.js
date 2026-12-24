@@ -63,8 +63,9 @@ function brief () {
 
 /** The states of 26.4.1 a client of `protocol` is shown as another one: with the pack, if the version gets one without asking for it. */
 function shownInstead (protocol, pack) {
-  const shown = pack && hasBlocks(protocol) ? shownOn(protocol) : { looks: [], real: [] }
-  return new Map([...sentAs(protocol), ...shown.looks, ...shown.real])
+  const shown = pack && hasBlocks(protocol) ? shownOn(protocol) : { looks: [], real: [], under: [] }
+  // Nobody bumps into a block or digs one that is too far for a coat, so what lies under that is what counts.
+  return new Map([...sentAs(protocol), ...shown.looks, ...shown.real, ...shown.under])
 }
 
 /**

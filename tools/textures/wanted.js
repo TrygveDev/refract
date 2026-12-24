@@ -76,6 +76,9 @@ function wordsOf (path) {
 // It gets what is left when all others have been served: six poplar trees name it, and all of them are in one forest.
 export const LAST = 'shelf_mushroom'
 
+// On an armor stand up to 1.13.2 light comes from above, and this one's petals are seen from below. A state shows them as they are.
+export const FIRST = 'spore_blossom'
+
 /**
  * Puts the blocks players meet most first: what the ground is made of, what stands on it or lies in it,
  * what is built from recipes, and the rest. Among those of one place, the more files name a block for
@@ -86,14 +89,35 @@ export const LAST = 'shelf_mushroom'
 export function inOrder (list, often, scarce = false, needs = b => b.looks.length) {
   const at = new Map(list.map((b, i) => [b.name, i]))
   const last = (a, b) => (a.name === LAST) - (b.name === LAST)
+  const first = (a, b) => (b.name === FIRST) - (a.name === FIRST)
   if (scarce) {
     const rank = b => { const { place, wild, files } = often.get(b.name); return [place === 1 && !wild ? 1.5 : place, -(place === 1 && wild ? wild : files) / b.looks.length] }
-    return [...list].sort((a, b) => { const [x, y] = [rank(a), rank(b)]; return last(a, b) || x[0] - y[0] || x[1] - y[1] || at.get(a.name) - at.get(b.name) })
+    return [...list].sort((a, b) => { const [x, y] = [rank(a), rank(b)]; return last(a, b) || first(a, b) || x[0] - y[0] || x[1] - y[1] || at.get(a.name) - at.get(b.name) })
   }
   return [...list].sort((a, b) => {
     const [x, y] = [often.get(a.name), often.get(b.name)]
     return last(a, b) || x.place - y.place || (y.files + 1) / needs(b) - (x.files + 1) / needs(a) || at.get(a.name) - at.get(b.name)
   })
+}
+
+// What lies in stone. A player meets it from near, where a coat does as well as a state.
+const BURIED = /(_ore|^ancient_debris|^raw_\w+_block|^infested_\w+|^(budding_)?amethyst_block|^smooth_basalt|^dripstone_block|^sculk\w*|^potent_sulfur)$/
+// What houses are built of: there are stairs or slabs of it.
+const built = name => { const base = name.replace(/_planks$|_block$|s$/, ''); return blocks.has(`${base}_stairs`) || blocks.has(`${base}_slab`) }
+
+/**
+ * The order for a game with room for few that lays coats over the rest (coats.js), which are there for the nearest blocks only: what the ground is made of as `inOrder`
+ * has it, then what looks most unlike its stand-in from afar, for each state it takes. `unlike` gives that for a block (`apartBy` in far.js), or null. What grows counts twice as much as what
+ * houses are built of, and that more than twice as much as anything else, of which there is one here and there. What lies in stone comes last.
+ */
+export function fromAfar (list, often, unlike) {
+  const rank = new Map(inOrder(list, often, true).map((b, i) => {
+    const { place, wild } = often.get(b.name)
+    const group = b.name === FIRST ? 0 : BURIED.test(b.name) || b.name === LAST ? 3 : place === 0 ? 1 : 2
+    const much = place === 1 && wild ? 1 : built(b.name) ? 0.5 : 0.2
+    return [b, [group, group === 2 ? -(unlike(b) ?? 0) * much / b.looks.length : 0, i]]
+  }))
+  return [...list].sort((a, b) => { const [x, y] = [rank.get(a), rank.get(b)]; return x[0] - y[0] || x[1] - y[1] || x[2] - y[2] })
 }
 
 export const placeName = place => PLACES[place]?.[0] ?? 'nowhere'

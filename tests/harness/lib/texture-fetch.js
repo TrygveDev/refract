@@ -108,7 +108,8 @@ export async function runFetching ({ task, plugin, calcite, logDir, log, only })
       const said = lines().filter(l => ENDED.test(l)).length
       if (!quiet && said !== 1) problems.push(`${said} lines about how it went`)
       problems.push(...lines().filter(l => FAULT.test(l)))
-      const there = fs.existsSync(packsIn(own)) ? fs.readdirSync(packsIn(own)).sort() : []
+      // The pieces they are made of stay, for the packs that are made of the server's own and Refract's.
+      const there = fs.existsSync(packsIn(own)) ? fs.readdirSync(packsIn(own)).filter(f => !/^piece-\d+-\d+\.bin$/.test(f)).sort() : []
       if (JSON.stringify(there) !== JSON.stringify(packs ?? [])) problems.push(`the folder has ${JSON.stringify(there)}`)
       // The server hands out what it says is ready, and nothing before.
       for (const file of wantedPacks()) {
