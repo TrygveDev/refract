@@ -102,8 +102,8 @@ export function blocksPage (all) {
     ...which,
     '### Nothing to aim at', '',
     'What grows under water goes as water, because no older block would have the water around it, and the crosshair of an older game passes fire. So the player can\'t aim at these there.',
-    'With the pack, which shows what grows in the water from 1.9 on, a click on it picks it up to 1.12.2 all the same: Refract looks what the player saw ([how](dev/LEGACY_TEXTURES.md#18-to-1122)).',
-    'They are among those with another outline too, and count as such. A light block isn\'t here: it goes as air or water, and on 26.4.1 nobody can aim at one either without one in the hand.', '',
+    'These are among those with another outline too, and count as such. A light block isn\'t here: it goes as air or water, and on 26.4.1 nobody can aim at one either without one in the hand.',
+    'With the pack, which shows what grows in the water from 1.9 on, a click on it picks it up to 1.12.2 all the same: Refract looks what the player saw ([how](dev/LEGACY_TEXTURES.md#18-to-1122)).', '',
     ...table((id, name) => reach.get(id).has(name))
   ].join('\n').trimEnd() + '\n'
 }
