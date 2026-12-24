@@ -34,12 +34,15 @@ const rides = (name, mount, tag = '') => ({
 const SADDLE = ',Tame:1b,equipment:{saddle:{id:"minecraft:saddle",count:1}}'
 const block = (x, z) => `${Math.floor(x)} -60 ${z}`
 
-/** `commands` get a player's name, the middle of their place and their number. `begin` and `end` are what they do with their hands. */
+/**
+ * `commands` get a player's name, the middle of their place and their number. `begin` and `end` are what they do with their hands. What is over
+ * soon says after how many milliseconds the others take their picture.
+ */
 const POSES = [
   { name: 'dressed', commands: (who, x, nr) => [`clear ${who}`, ...wears(who, GEAR[nr])] },
   { name: 'sneaking', begin: (t) => t.display.keyDown('shift'), end: (t) => t.display.keyUp('shift') },
-  { name: 'swinging', begin: async (t) => { t.client.leftClick(); await t.sleep(130) }, soon: true },
-  { name: 'hurt', commands: (who) => [`damage ${who} 1 minecraft:generic`], soon: true },
+  { name: 'swinging', begin: async (t) => { t.client.leftClick(); await t.sleep(130) }, soon: 130 },
+  { name: 'hurt', commands: (who) => [`damage ${who} 1 minecraft:generic`], soon: 130 },
   uses('eating', 'golden_apple', 900),
   uses('behind a shield', 'copper_sword', 900, { other: 'shield' }),
   uses('with a bow drawn', 'bow', 1200),
@@ -47,8 +50,9 @@ const POSES = [
   uses('with a spear held out', 'copper_spear', 900),
   uses('with a trident held up', 'trident', 900),
   uses('looking through a spyglass', 'spyglass', 900),
-  { name: 'in a fire', commands: (who, x) => [`clear ${who}`, `effect give ${who} fire_resistance 30 0 true`, `setblock ${block(x, 0)} minecraft:fire`], begin: (t) => t.sleep(900), after: (who, x) => [`setblock ${block(x, 0)} minecraft:air`] },
-  { name: 'invisible, with a helmet', commands: (who) => [...wears(who, { head: 'copper_helmet' }), `effect give ${who} invisibility 20 0 true`], after: (who) => [`effect clear ${who}`, `clear ${who}`] },
+  { name: 'in a fire', commands: (who, x) => [`clear ${who}`, `effect give ${who} fire_resistance 30 0 true`, `setblock ${block(x, 0)} minecraft:fire`], begin: (t) => t.sleep(900), after: (who, x) => [`setblock ${block(x, 0)} minecraft:water`] },
+  // The water of the pose before has put the fire out by then.
+  { name: 'invisible, with a helmet', commands: (who, x) => [`setblock ${block(x, 0)} minecraft:air`, ...wears(who, { head: 'copper_helmet' }), `effect give ${who} invisibility 20 0 true`], after: (who) => [`effect clear ${who}`, `clear ${who}`] },
   { name: 'glowing', commands: (who) => [`effect give ${who} glowing 20 0 true`], after: (who) => [`effect clear ${who}`] },
   rides('in a cherry boat', 'cherry_boat', ',Rotation:[0f,0f]'),
   rides('on a horse', 'horse', SADDLE),
@@ -103,13 +107,14 @@ const POSES = [
   },
   {
     name: 'gliding',
-    commands: (who, x, nr) => [`clear ${who}`, `effect give ${who} resistance 30 4 true`, ...wears(who, { chest: 'elytra' }), `tp ${who} ${-12 - nr} -44 ${-4 - 2 * nr} -90 0`],
+    commands: (who, x, nr) => [`clear ${who}`, `effect give ${who} resistance 30 4 true`, ...wears(who, { chest: 'elytra' }), `tp ${who} ${-5 - 2 * nr} -47 ${-4 - 2 * nr} -90 0`],
     own: true,
-    begin: async (t) => { await t.sleep(250); t.display.key('space'); await t.sleep(700) },
+    begin: async (t) => { await t.sleep(300); t.display.key('space'); await t.sleep(700) },
+    soon: 1000,
     lookers: [0, 12, -6],
-    after: (who) => [`tp ${who} 0 -60 0`, `clear ${who}`]
+    after: (who) => [`tp ${who} 0 -60 0`, `clear ${who}`, `effect clear ${who}`]
   },
-  { name: 'dead', commands: (who) => ['gamerule immediate_respawn false', `clear ${who}`, `damage ${who} 100 minecraft:generic`], begin: (t) => t.sleep(350), soon: true, end: async (t) => { await t.sleep(1500); await t.clickAt(fromMiddle(t.display, [0, Math.floor(t.display.height / 8) + 82 - t.display.height / 4])); await t.seesGame() } }
+  { name: 'dead', commands: (who) => ['gamerule immediate_respawn false', `clear ${who}`, `damage ${who} 100 minecraft:generic`], begin: (t) => t.sleep(350), soon: 500, end: async (t) => { await t.sleep(1500); await t.clickAt(fromMiddle(t.display, [0, Math.floor(t.display.height / 8) + 82 - t.display.height / 4])); await t.seesGame() } }
 ]
 
 /** `names` are the players, in the order of the versions, and `meet` is where they wait for each other. */
@@ -144,7 +149,7 @@ export function eachOther ({ names, meet }) {
         }
         // At once where it is over soon.
         if (!pose.soon) await meet.all()
-        else if (!does) await t.sleep(pose.name === 'dead' ? 500 : 130)
+        else if (!does) await t.sleep(pose.soon)
         await t.check(`${pose.name}: a picture`, async () => { t.shot(does ? `${pose.name}, oneself` : `${pose.name}, the others`) })
         await meet.all()
         if (does) {
