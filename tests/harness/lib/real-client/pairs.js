@@ -4,7 +4,8 @@
 import { GUI_SCALE } from './client.js'
 import { expect } from './player.js'
 
-const LANE = 9
+// So far apart that what one pair drops is never the nearest thing of another.
+const LANE = 24
 const SPEAR = 'copper_spear[custom_name="Long one"]'
 
 /** `names` are the players, in the order of the versions, so the first and the second are a pair. One without another only waits. */
@@ -175,7 +176,7 @@ export function pairs ({ names, meet }) {
           shot('the sign')
         },
         // From beside whoever wrote it.
-        sees: async () => { await t.stand([x + 1.8, 0, first ? 3.9 : 1.1], [x + 0.5, 0.8, 2.5]); await t.sleep(4200); shot('the sign') },
+        sees: async () => { await t.stand([x + 1.8, 0, first ? 3.9 : 1.1], [x + 0.5, 0.8, 2.5]); await until(() => t.test(`data block ${middle} {front_text:{messages:["Hello from"]}}`)); await t.sleep(900); shot('the sign') },
         after: () => t.command(`setblock ${middle} minecraft:air`)
       })
       await act(`${who} writes a book`, turn, {
