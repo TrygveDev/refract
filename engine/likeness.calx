@@ -180,8 +180,8 @@ const GOGGLES_BACK: f64 = -PI / 4.0
 /// A bow by its ID in 26.4, and the slot of what is in the main hand.
 const BOW: i32 = 1031
 const HAND: u8 = 0
-/// What a client that lacks these mobs has behind their parts, nobody sees it. Their stand-ins make something by themselves that is seen all the same: a blaze smokes and crackles
-/// (`Blaze.aiStep`), and an enderman is in a purple cloud (`EnderMan.aiStep`). These are of about the size and make nothing.
+/// What a client that lacks these mobs has behind their parts, where nobody sees it. Their stand-ins make something by themselves that is seen all the same: a blaze smokes and
+/// crackles (`Blaze.aiStep`), and an enderman is in a purple cloud (`EnderMan.aiStep`). These are of about the size and make nothing.
 const HIDES: [(str, str); 2] = [("breeze", "skeleton"), ("warden", "iron_golem")]
 /// And the slot of what a mob wears on its body, which with a cube is what it has inside.
 const BODY: u8 = 6
@@ -700,9 +700,36 @@ impl Likenesses {
         }
     }
 
+    /// The server's packet `id` as it goes to the first step: a mob that is another one behind its parts (`HIDES`) comes as that. Whatever goes by what the mob is has to
+    /// have seen it before.
+    pub fn disguise(self, m: Likeness, id: i32, body: own List<u8>) -> List<u8> {
+        if id != self.spawn or self.hides.is_empty() or m.looks.is_empty() { return body }
+        var r = Reader.new(body)
+        // One that can't be read is reported by the step that reads it.
+        return match self.disguised(m, mut r) {
+            ok(instead) => if let other = instead { other } else { r.into_bytes() },
+            err(_) => r.into_bytes(),
+        }
+    }
+
+    fn disguised(self, m: Likeness, r: mut Reader) -> List<u8>? ! WireError {
+        let mob = try r.varint()
+        let uuid = try r.bytes(16usize)
+        let kind = try r.varint()
+        let at = self.hides.position(|h| h.0 == kind) else return none
+        if not m.looks.any(|l| l.kind == kind) { return none }
+        var w = Writer.new()
+        w.varint(mob)
+        w.raw(uuid)
+        w.varint(self.hides[at].1)
+        w.raw(r.rest())
+        return some(w.into_bytes())
+    }
+
     fn read(self, m: mut Likeness, id: i32, r: mut Reader, behind: mut List<Drawn>) -> List<u8>? ! WireError {
         if id == self.spawn {
-            return try self.arrives(mut m, mut r)
+            try self.arrives(mut m, mut r)
+            return none
         }
         if id == self.login or id == self.respawn {
             if id == self.login { m.me = try r.i32() }
@@ -886,16 +913,14 @@ impl Likenesses {
     }
 
     // `spawn_entity`. A mob is shown as soon as its data has come, which says which of its looks it has.
-    // Gives the packet with another mob in it if that is what is behind the parts of this one.
-    fn arrives(self, m: mut Likeness, r: mut Reader) -> List<u8>? ! WireError {
+    fn arrives(self, m: mut Likeness, r: mut Reader) ! WireError {
         let mob = try r.varint()
-        let uuid = try r.bytes(16usize)
+        try r.skip(16usize)
         let kind = try r.varint()
-        let then = r.mark()
         _ = m.mobs.remove(mob)
-        if kind < 0 or usize.wrap(kind) >= self.says.len() { return none }
-        let its = self.says[usize.wrap(kind)] else return none
-        if not m.looks.is_empty() and not m.looks.any(|l| l.kind == kind) { return none }
+        if kind < 0 or usize.wrap(kind) >= self.says.len() { return }
+        let its = self.says[usize.wrap(kind)] else return
+        if not m.looks.is_empty() and not m.looks.any(|l| l.kind == kind) { return }
         if m.mobs.len() >= MAX_KNOWN { m.mobs.clear() }
         let at = Vec { x: try r.f64(), y: try r.f64(), z: try r.f64() }
         if let err(_) = lpvec.read(mut r) { fail WireError { message: "a speed can't be read" } }
@@ -903,15 +928,6 @@ impl Likenesses {
         let yaw = f64(angle_to_degrees(try r.u8()))
         let head = f64(angle_to_degrees(try r.u8()))
         m.mobs.insert(mob, Body { kind: kind, variant: its.usual, look: m.look_of(kind, its.usual, false), at: at, yaw: yaw, head: head, pitch: pitch, body: yaw, held: head, since: m.now, came: m.now, near: m.mobs.len() < m.most })
-        if m.looks.is_empty() { return none }
-        let at_all = self.hides.position(|h| h.0 == kind) else return none
-        r.seek(then)
-        var w = Writer.new()
-        w.varint(mob)
-        w.raw(uuid)
-        w.varint(self.hides[at_all].1)
-        w.raw(r.rest())
-        return some(w.into_bytes())
     }
 
     // `set_passengers`. What rides something goes where that goes, and the server says nothing of it until it has got off.

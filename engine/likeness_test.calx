@@ -739,29 +739,32 @@ fn a_skeleton_aims_with_its_bow_and_a_zombie_stretches_its_arms() {
     for i in 0usize..2 { assert((shown[i] - 80.0).abs() < 0.5 and (raised[i] - 120.0).abs() < 0.5, "{shown} {raised}") }
 }
 
-// Which mob the client is told of for the server's `name`.
-fn comes_as(c: mut Client, name: str) -> i32 {
-    var r = Reader.new(c.spawns_a(name, GOLEM, 3.0)[0].1.copy())
-    _ = r.varint()!
-    r.skip(16usize)!
+// Which mob the first step is told of when the server has `name` come.
+fn comes_as(c: Client, name: str) -> i32 {
+    var w = Writer.new()
+    w.varint(GOLEM)
+    w.raw([7; 16])
+    w.varint(kind_of(name))
+    w.raw([1, 2, 3])
+    let body = w.into_bytes()
+    assert(c.l.disguise(c.m, id_of("entity_velocity"), body.copy()) == body)
+    var r = Reader.new(c.l.disguise(c.m, id_of("spawn_entity"), body))
+    assert(r.varint()! == GOLEM and r.bytes(16usize)! == [7; 16])
     let kind = r.varint()!
-    // The rest is as it was.
-    assert(r.f64()! == 3.0 and r.f64()! == 64.0 and r.rest().len() == 13usize)
+    assert(r.rest() == [1, 2, 3])
     return kind
 }
 
-// A blaze would smoke around it.
+// Their stand-ins would be seen by what they make: a blaze's smoke and an enderman's purple cloud.
 @test
-fn a_breeze_is_a_skeleton_behind_its_parts_for_who_lacks_it() {
-    for (client, other) in [(107, "skeleton"), (754, "skeleton"), (764, "skeleton"), (765, "breeze"), (774, "breeze")] {
+fn behind_a_breeze_is_a_mob_that_does_not_smoke() {
+    for (client, breeze) in [(107, "skeleton"), (754, "skeleton"), (764, "skeleton"), (765, "breeze"), (774, "breeze")] {
         var c = joined(client, 8usize)
-        assert(comes_as(mut c, "breeze") == kind_of(other), "{client}")
-        // It is shown for what it is all the same, and others stay what they are.
-        assert(count(c.gets("entity_metadata", one_entry(0, 0, 0)), "spawn_entity") > 0usize, "{client}")
-        assert(comes_as(mut c, "parched") == kind_of("parched"), "{client}")
-        // Who has no pack gets the stand-in.
+        assert(comes_as(c, "breeze") == kind_of(breeze) and comes_as(c, "parched") == kind_of("parched"), "{client}")
+        // The pack here has no look for a warden, so that is its stand-in as before. And so is every mob for who has no pack.
+        assert(comes_as(c, "warden") == kind_of("warden"), "{client}")
         c.m.wear([], how_of(client), 0usize)
-        assert(comes_as(mut c, "breeze") == kind_of("breeze"), "{client}")
+        assert(comes_as(c, "breeze") == kind_of("breeze"), "{client}")
     }
 }
 

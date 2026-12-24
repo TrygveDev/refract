@@ -2558,7 +2558,8 @@ impl Translator {
             ok(found) => found,
             err(_) => List<(i32, List<u8>)>(),
         }
-        self.deliver(entry, Bound.Clientbound, id, r.into_bytes(), 0, mut out)
+        let goes = if let l = routes.value.likenesses { l.disguise(self.likeness, id, r.into_bytes()) } else { r.into_bytes() }
+        self.deliver(entry, Bound.Clientbound, id, goes, 0, mut out)
         for (next, content) in more {
             self.deliver(entry, Bound.Clientbound, next, content.copy(), 0, mut out)
         }
