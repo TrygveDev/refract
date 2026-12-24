@@ -16,7 +16,7 @@ module steps.s770_771.entry
 
 import state.{Bound, Dir, State}
 import step.{Step, Table}
-import steps.s770_771.clientbound.{Advancements, BlockAction, BlockChange, Chunk, ContainerContent, ContainerSetSlot, EntityMetadata, Explode, LevelEvent, LevelParticles, MerchantOffers, MultiBlockChange, PlaceGhostRecipe, RecipeBookAdd, RemoveEntities, SetCursorItem, SetEquipment, SetPlayerInventory, Sound, SoundEntity, SpawnEntity, Statistics, StepBy, StopSound, SyncEntityPosition, UpdateAttributes, UpdateRecipes}
+import steps.s770_771.clientbound.{Advancements, BlockAction, BlockChange, Chunk, ContainerContent, ContainerSetSlot, EntityMetadata, Explode, LevelEvent, LevelParticles, Login, MerchantOffers, MultiBlockChange, Passengers, PlaceGhostRecipe, RecipeBookAdd, RemoveEntities, SetCursorItem, SetEquipment, SetPlayerInventory, Sound, SoundEntity, SpawnEntity, Statistics, StepBy, StopSound, SyncEntityPosition, UpdateAttributes, UpdateRecipes}
 import steps.s770_771.commands.{Commands}
 import steps.s770_771.dialogs.{Answer, ClearDialog, Closed, HeldByClient, HeldByServer, Links, Opened, ShowDialog, StartConfiguration}
 import steps.s770_771.registries.{RegistryData, UpdateTags}
@@ -59,6 +59,9 @@ pub fn step() -> Step {
     t.custom<RemoveEntities>(down, play, cb, "entity_destroy")
     t.quick<StepBy>(down, play, cb, "rel_entity_move")
     t.quick<StepBy>(down, play, cb, "entity_move_look")
+    t.custom<Login>(down, play, cb, "login")
+    t.custom<Passengers>(down, play, cb, "set_passengers")
+    t.quick<Passengers>(down, play, cb, "set_passengers")
     t.custom<SyncEntityPosition>(down, play, cb, "sync_entity_position")
     t.custom<EntityMetadata>(down, play, cb, "entity_metadata")
     t.quick<EntityMetadata>(down, play, cb, "entity_metadata")

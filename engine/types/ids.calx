@@ -7,12 +7,15 @@
 module types.ids
 
 import mappings.lookup.{IdMap, Registry, load}
+import mappings.names.{STEPS}
 import mappings.sounds.{QUIET}
 
 /// The registry ID maps from protocol `from` to protocol `to`, which are adjacent.
 pub struct Ids {
     pub from: i32
     pub to: i32
+    /// Where the items of `from` that the step below it lacks are in `mappings.names` (`newer_items`).
+    pub newer: (usize, usize)
     /// The maps themselves: 600 bytes, mostly lists. A step often has two such sets and its storage is moved for
     /// every packet its handlers see (`step.Live`), so they are in a box, where moving them is moving a pointer.
     pub maps: Box<Tables>
@@ -20,6 +23,19 @@ pub struct Ids {
     /// (`words.component`). A step that carries text sets it per connection
     /// (`Table.build_serving`); until then the client is taken to know every text.
     pub client: i32 = i32.MAX
+}
+
+/// Where the items are in `mappings.names` that protocol `hi` has and the step below it lacks: the first, and the one after the last.
+pub fn newer_items(hi: i32) -> (usize, usize) {
+    var low = 0usize
+    var high = STEPS.len()
+    while low < high {
+        let mid = (low + high) / 2usize
+        if STEPS[mid].0 < hi { low = mid + 1usize } else { high = mid }
+    }
+    if low == STEPS.len() or STEPS[low].0 != hi { return (0usize, 0usize) }
+    let (_, first, after) = STEPS[low]
+    return (usize(first), usize(after))
 }
 
 /// The maps of an `Ids`.
@@ -103,7 +119,7 @@ impl Ids {
             if protocol == to { silent = none_of_it }
             if protocol == from { click = clicked }
         }
-        return Ids { from: from, to: to, maps: Box(Tables { states: states, blocks: blocks, items: items, particles: particles, sounds: sounds, silent: silent, click: click, entities: entities, attributes: none, block_entities: none, paintings: none, instruments: none, effects: none, enchantments: none, entity_names: none, block_entity_names: none, trim_templates: none }) }
+        return Ids { from: from, to: to, newer: newer_items(from), maps: Box(Tables { states: states, blocks: blocks, items: items, particles: particles, sounds: sounds, silent: silent, click: click, entities: entities, attributes: none, block_entities: none, paintings: none, instruments: none, effects: none, enchantments: none, entity_names: none, block_entity_names: none, trim_templates: none }) }
     }
 
     /// Whether the maps go from the newer protocol to the older one.

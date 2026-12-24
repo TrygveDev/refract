@@ -1,0 +1,121 @@
+/// Blocks that others wear on their heads, for a 1.8 client that has Refract's pack. An armor stand that is a server's hologram or shows a newer game's display
+/// wears one too, and what lies on a shelf is on one.
+///
+/// Some items of that pack carry the picture of a newer block, and on a head they are nothing but that (`steps.s777_778.plates`). So all but those stands wear the item
+/// that looks most like it (`HATS` in tools/textures/plates.js). A pack can come and go while the player is in the world, and the server says nothing anew of who wears what,
+/// so that is remembered here.
+module steps.s047_107.hats
+
+import mappings.lookup.{Registry, load}
+import textures.looks.{COAT_IDS, looks_for}
+import wire.{Reader, Writer}
+
+const ROOF: i32 = 256
+
+pub struct Hats {
+    /// What is worn in the place of each item that carries a picture, both as `id * 16 + variant`. Nothing until a block is worn.
+    instead: Map<i32, i32>? = none
+    /// Who wears one, and the whole stack.
+    who: Map<i32, List<u8>>
+    /// Whether the client was told of them as one with the pack.
+    on: bool = false
+}
+
+// The items of 26.4 that carry pictures, and those worn in their place, as 1.8 has them.
+fn read() -> Map<i32, i32> {
+    var out = Map<i32, i32>()
+    let items = looks_for(47).coats.items
+    let maps = load()
+    let down = maps.chain(778, 47) ?? List<i32>()
+    let half = items.len() / 2
+    for i in 0usize..half {
+        let carrier = maps.trace(down, Registry.Item, items[i]) else continue
+        let hat = maps.trace(down, Registry.Item, items[half + i]) else continue
+        out.insert(carrier, hat)
+    }
+    return out
+}
+
+impl Hats {
+    pub fn new() -> Hats { return Hats { who: Map<i32, List<u8>>() } }
+
+    /// Another world, with nobody in it yet.
+    pub fn clear(mut self) { self.who.clear() }
+
+    pub fn goes(mut self, entity: i32) { _ = self.who.remove(entity) }
+
+    /// `entity` wears `stack` now, as 1.8 has it. Gives what the client is to be told, with the pack if it is `on`.
+    pub fn wears(mut self, entity: i32, stack: List<u8>, on: bool) -> List<u8> {
+        // Those that show newer blocks.
+        if entity >= COAT_IDS.0 and entity <= COAT_IDS.1 { return stack.copy() }
+        var r = Reader.new(stack.copy())
+        let id = if let ok(n) = r.i16() { i32(n) } else { -1 }
+        if id <= 0 or id >= ROOF {
+            self.goes(entity)
+            return stack.copy()
+        }
+        if self.instead == none { self.instead = some(read()) }
+        let other = self.other(stack) else {
+            self.goes(entity)
+            return stack.copy()
+        }
+        self.who.insert(entity, stack.copy())
+        return if on { other } else { stack.copy() }
+    }
+
+    // `stack` as what is worn in its place, or none if it carries no picture.
+    fn other(self, stack: List<u8>) -> List<u8>? {
+        let instead = self.instead else return none
+        var r = Reader.new(stack.copy())
+        let ok(id) = r.i16() else return none
+        let ok(count) = r.u8() else return none
+        let ok(damage) = r.i16() else return none
+        let hat = instead.get(i32(id) * 16 + (i32(damage) & 15)) else return none
+        var w = Writer.new()
+        w.i16(i16.wrap(hat >> 4))
+        w.u8(count)
+        w.i16(i16.wrap(hat & 15))
+        r.copy_rest_to(mut w)
+        return some(w.into_bytes())
+    }
+
+    /// Whether the client has got the pack or lost it since it was told of these. Gives who wears what then.
+    pub fn turned(mut self, on: bool) -> List<(i32, List<u8>)> {
+        var out = List<(i32, List<u8>)>()
+        if self.on == on { return out }
+        self.on = on
+        for (entity, stack) in self.who { out.push((entity, if on { self.other(stack) ?? stack.copy() } else { stack.copy() })) }
+        return out
+    }
+}
+
+fn one_of(id: i32, damage: i32) -> List<u8> {
+    var w = Writer.new()
+    w.i16(i16.wrap(id))
+    w.u8(1)
+    w.i16(i16.wrap(damage))
+    w.u8(0)
+    return w.into_bytes()
+}
+
+@test
+fn each_item_with_a_picture_has_one_that_is_worn_for_it() {
+    let instead = read()
+    assert(instead.len() == looks_for(47).coats.items.len() / 2 and not instead.is_empty())
+    for (carrier, hat) in instead { assert(carrier >> 4 < ROOF and hat >> 4 > 0 and hat >> 4 < ROOF and not instead.contains(hat), "{carrier} {hat}") }
+    // Spruce planks as oak planks.
+    assert(instead.get(5 * 16 + 1) == some(5 * 16))
+}
+
+@test
+fn others_wear_what_looks_like_it_while_the_pack_is_on() {
+    var hats = Hats.new()
+    let (spruce, oak, wool) = (one_of(5, 1), one_of(5, 0), one_of(35, 14))
+    assert(hats.wears(7, spruce, false) == spruce and hats.wears(8, wool, false) == wool)
+    assert(hats.turned(true) == [(7, oak.copy())] and hats.turned(true).is_empty())
+    assert(hats.wears(9, spruce, true) == oak and hats.wears(COAT_IDS.0 + 3, spruce, true) == spruce)
+    // One is gone and one has taken it off.
+    hats.goes(7)
+    let bare: List<u8> = [255, 255]
+    assert(hats.wears(9, bare, true) == bare and hats.turned(false).is_empty())
+}

@@ -112,9 +112,9 @@ export async function clientRows (xlate, protocol) {
       const gone = (WEARS[r.type] ?? []).filter(slot => !worn[r.type][slot] || !draws(r.as, slot, protocol))
       if (gone.length) lost.wears = gone
     }
-    const made = r.spawned && MADE[r.type]?.find(m => m.as === r.as)
-    if (made) return { type: r.type, as: r.as, itself: false, spawned: true, named: false, real: box(r.type, NEWEST), box: box(r.type, NEWEST), lost: {}, problems: r.problems, made }
-    return { type: r.type, as: r.as, itself: r.spawned && (r.as === r.type || isKind(r, protocol)), spawned: r.spawned, named: r.spawned && protocol < namedBefore.get(r.type), real: box(r.type, NEWEST), box: r.as && shownBox(r, protocol), lost, problems: r.problems }
+    const made = r.spawned && MADE[r.type]?.find(m => m.as === r.as && protocol < (m.to ?? Infinity))
+    if (made && !made.hit) return { type: r.type, as: r.as, itself: false, spawned: true, named: false, real: box(r.type, NEWEST), box: box(r.type, NEWEST), lost: {}, problems: r.problems, made }
+    return { type: r.type, as: r.as, itself: r.spawned && (r.as === r.type || isKind(r, protocol)), spawned: r.spawned, named: r.spawned && protocol < namedBefore.get(r.type), real: box(r.type, NEWEST), box: r.as && shownBox(r, protocol), lost, problems: r.problems, ...(made && { made }) }
   })
 }
 

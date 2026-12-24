@@ -3,6 +3,7 @@
 module steps.s047_107.store
 
 import mappings.lookup.{IdMap, Registry, load}
+import steps.s047_107.hats.{Hats}
 import steps.s047_107.in_use.{InUse}
 import steps.s047_107.off_hand.{Pockets}
 import steps.s047_107.teleports.{Teleports}
@@ -27,6 +28,9 @@ pub struct Entity {
     /// It isn't grown up, or how large it is if it is a slime.
     pub child: bool = false
     pub size: u8 = 1
+    /// Which fish it is, one more than the damage of its item, or 0 if it is none, and whether there is a stand that shows it (`fish`).
+    pub fish: u8 = 0
+    pub swims: bool = false
     /// Which one it is to the teams, if it is a mob.
     pub uuid: Uuid = Uuid { most: 0, least: 0 }
 }
@@ -63,6 +67,9 @@ pub struct Store {
     pub at: (f64, f64, f64) = (0.0, 0.0, 0.0)
     /// How many of them have a stand.
     pub titled: i32 = 0
+    /// How many fish have a stand, and whether this is 1.8.0, where a player can click on one.
+    pub swimming: i32 = 0
+    pub solid: bool = false
     /// Who sees the names of those in a team, for each team, and which team a mob or this player is in. Teams have mobs by their UUIDs, and players by name.
     pub teams: Map<String, String>
     pub members: Map<String, String>
@@ -89,6 +96,8 @@ pub struct Store {
     pub teleports: Teleports
     /// Where the blocks are that the client has thinner than the server.
     pub thin: ThinBlocks
+    /// Who wears a block that is a picture on a head.
+    pub hats: Hats
 }
 
 /// Decodes the tables once per connection. Missing static data is a build error.
@@ -111,6 +120,7 @@ pub fn create() -> Store {
         boss: String(""),
         teleports: Teleports.new(),
         thin: ThinBlocks.new(),
+        hats: Hats.new(),
     }
 }
 
