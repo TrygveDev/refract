@@ -637,6 +637,19 @@ none of this matters. For a chunk, an entity's movement or anything else that co
 On 22 December 2026 the turns of a recorded evening fell from 549 to 146 million on 1.8.9 and from 42 to 23 on 1.21.8 this way, every byte to
 the client the same, and Refract's part of a tick with 20 players of mixed versions from 27 to 20 ms.
 
+### Something that looks at packets
+
+Some features are no step: they look at the server's packets before the steps do, in `Translator.enter` of `engine/pipeline.calx`. A player with
+mobs around gets hundreds of small packets a second, so one more question for each of them is paid by everybody all the time. Six such
+features in one day made an evening 16 % dearer, though each of them wanted only a few packets.
+
+- Give it a bit (`FOR_…`) and set it in `routes_for` for the IDs it wants. `Routes.looks` holds them all in one number for each ID.
+- In `enter`, call it only behind that bit: `if who & FOR_… != 0 { … }`. Never call it for every packet to let it find out by itself.
+- When the IDs hang on what goes on, as with a mob that is followed, ask something that is already there: a flag, or whether a list is
+  empty. No list is made for it (`x.watched()` makes one each time), and `self.routes.copy()` comes after the question.
+- `node tests/harness/bin/same-bytes.js` shows that nothing changed for whoever doesn't have the feature. `ci` counts what a mob's move costs and
+  is red when it is more than before ([What a small packet costs](TESTING.md#what-a-small-packet-costs)).
+
 ## Calx, as much as a step needs
 
 Read `$REF/calx-docs/calx-full.md` for the language. What trips people up first:

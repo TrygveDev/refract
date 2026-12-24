@@ -734,7 +734,7 @@ fn zip_of(files: List<(String, String)>) -> List<u8> {
 }
 
 /// Files that Refract's packs for all versions have too.
-const SHARED: [str; 3] = ["assets/minecraft/models/item/icicle.json", "assets/minecraft/models/block/calcite_slab.json", "assets/minecraft/blockstates/oak_sapling.json"]
+const SHARED: [str; 3] = ["assets/minecraft/models/item/icicle.json", "assets/minecraft/models/block/calcite_slab.json", "assets/minecraft/blockstates/birch_sapling.json"]
 
 // An owner's pack of `files` files that change nothing of Refract's, and three that do, one of them the last of all.
 fn pretend(files: usize) -> Pretend {

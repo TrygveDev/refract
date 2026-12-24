@@ -24,7 +24,8 @@ const USAGE = `usage: node bin/evening-pair.js --slot <n> [--before <build>] [--
   --at-once           they all join in the same second, and how long that took them is said too, as evening.js has it
   --only <a,b,..>     what they do, as evening.js has it
   --calcite-before <exe>, --calcite-after <exe>
-                      each on a Calcite of its own, for a change in Calcite; before and after may then be the same build
+                      each on a Calcite of its own, for a change in Calcite; before and after may then be the same build.
+                      On GitHub --calcite-after also takes <owner>/calcite@<commit>, which real-client.yml builds
   --settings-before <toml>, --settings-after <toml>
                       each with these settings of Refract, as evening.js has them, to see what an option costs
   --perf <seconds>    look at what the server spends its time on in each evening, as evening.js has it
@@ -43,6 +44,11 @@ run(async () => {
   const dir = path.resolve(values['log-dir'] || path.join(cacheRoot(), 'evening', `pair-${Date.now()}`))
   const builds = {}
   for (const name of ['before', 'after']) builds[name] = buildFrom(values[name], path.join(cacheRoot(), 'builds', `${name}-${values[name].replace(/\W/g, '')}`))
+  // The workflow has built the commit it names, and says where that is.
+  if (/@[0-9a-f]{40}$/.test(values['calcite-after'] ?? '')) {
+    if (!fs.existsSync(process.env.REFRACT_CALCITE_AFTER ?? '')) throw new Error(`nobody has built ${values['calcite-after']}: only real-client.yml does`)
+    values['calcite-after'] = process.env.REFRACT_CALCITE_AFTER
+  }
   const evenings = []
   for (const [i, name] of orderOf(Number(values.rounds)).entries()) {
     const folder = path.join(dir, `${i + 1}-${name}`)

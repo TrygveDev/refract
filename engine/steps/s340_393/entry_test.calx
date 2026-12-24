@@ -667,10 +667,8 @@ fn swims(t: mut Translator, client: i32, y: f64) -> List<String> {
     return out.to_client.map(|p| "{names[usize.wrap(p.id)]}:{to_hex(out.body(p))}")
 }
 
-@test
-fn a_column_of_bubbles_carries_the_player() ! Error {
-    var t = session(340)
-    var out = Output.new()
+// The client's player joins, as entity 77.
+fn joins(t: mut Translator, out: mut Output) {
     var login = Writer.new()
     login.i32(77)
     login.u8(0)
@@ -680,6 +678,13 @@ fn a_column_of_bubbles_carries_the_player() ! Error {
     login.string("default", 16)
     login.bool(false)
     _ = t.clientbound(id_of(393, "login"), login.into_bytes(), mut out)
+}
+
+@test
+fn a_column_of_bubbles_carries_the_player() ! Error {
+    var t = session(340)
+    var out = Output.new()
+    joins(mut t, mut out)
     assert(swims(mut t, 340, 64.0).is_empty())
     // Lifted by a chunk's, and by one that comes on top of it.
     _ = t.clientbound(id_of(393, "map_chunk"), chunk_of(0, 0, [(8, 8, 8577)]).into_bytes(), mut out)
@@ -705,15 +710,7 @@ fn a_column_of_bubbles_carries_the_player() ! Error {
 fn who_falls_slowly_has_a_levitation_below_zero() ! Error {
     var t = session(340)
     var out = Output.new()
-    var login = Writer.new()
-    login.i32(77)
-    login.u8(0)
-    login.i32(0)
-    login.u8(0)
-    login.u8(20)
-    login.string("default", 16)
-    login.bool(false)
-    _ = t.clientbound(id_of(393, "login"), login.into_bytes(), mut out)
+    joins(mut t, mut out)
     // Somebody else's.
     _ = t.clientbound(id_of(393, "entity_effect"), from_hex("051c006406"), mut out)
     assert(swims(mut t, 340, 80.0).is_empty() and swims(mut t, 340, 79.9).is_empty())
