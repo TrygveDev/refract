@@ -31,23 +31,44 @@ export const MAKERS = [
 ]
 
 /** What a program made once out of what isn't here at all. A conflict in one of them is for whoever has that. */
-export const FROM_ELSEWHERE = /^data\/(registries|supplement|semantics)\/|^engine\/words\/keys\.(txt|calx)$|^engine\/steps\/(all|s761_762\/worn)\.calx$|^tools\/datagen\/mappings\/recordings\.txt$|^tools\/registries\/sounds-1\.8\.txt$|^tools\/blocks\/shapes\.bin$/
+export const FROM_ELSEWHERE = /^data\/(registries|supplement|semantics)\/|^engine\/words\/keys\.(txt|calx)$|^engine\/steps\/(all|s761_762\/worn)\.calx$|^tools\/datagen\/mappings\/recordings\.txt$|^tools\/registries\/sounds-1\.8\.txt$|^tools\/blocks\/shapes\.bin$|^tools\/textures\/measured\.txt$/
 
 export const makerOf = (file) => MAKERS.find(m => m.makes.test(file)) ?? null
 
-/**
- * The makers that have to run after a merge, in their order, each with those it waits for as `after`. What one makes hangs on what it reads: where only one side changed that, its own
- * files are right already. `ours` and `theirs` are what each side changed, `open` the made files git couldn't merge, `users` the graph of `reach`.
- */
-export function stale ({ ours, theirs, open, users }) {
+/** Whether a program makes `file`, or a part of it. */
+export const isMade = (file) => makerOf(file) !== null || MAKERS.some(m => m.partly?.includes(file))
+
+/** Whether it takes more than a few seconds, or gigabytes. */
+export const isHeavy = (maker) => Boolean(maker.long || maker.measured || maker.facts)
+
+/** Those of the makers that `picks` says yes to, in their order, each with those it waits for as `after`. `picks` gets the maker, what it reads, and its `after`. */
+function inOrder (users, picks) {
   const anew = []
   for (const [i, maker] of MAKERS.entries()) {
     const later = MAKERS.slice(i)
     const reads = new Set([maker.by, ...maker.also ?? []].flatMap(program => [...needs(program, users, { translator: false })]).filter(file => !later.some(m => m.makes.test(file))))
-    const both = [ours, theirs].every(side => side.some(file => reads.has(file)))
     // The translator holds the whole engine.
     const after = anew.filter(m => maker.measured ? !m.measured : [...reads].some(file => m.makes.test(file)))
-    if (open.some(file => maker.makes.test(file)) || (!maker.measured && (both || after.length))) anew.push({ ...maker, after })
+    if (picks(maker, reads, after)) anew.push({ ...maker, after })
   }
   return anew
+}
+
+/**
+ * The makers that have to run after a merge, as `inOrder` gives them. What one makes hangs on what it reads: where only one side changed that, its own
+ * files are right already. `ours` and `theirs` are what each side changed, `open` the made files git couldn't merge, `users` the graph of `reach`.
+ */
+export function stale ({ ours, theirs, open, users }) {
+  return inOrder(users, (maker, reads, after) => {
+    const both = [ours, theirs].every(side => side.some(file => reads.has(file)))
+    return open.some(file => maker.makes.test(file)) || (!maker.measured && (both || after.length > 0))
+  })
+}
+
+/** The makers of `names`, each a program or a file one makes, as `inOrder` gives them. */
+export function named (names, users) {
+  const of = (maker, name) => maker.by === name || maker.makes.test(name) || maker.partly?.includes(name)
+  const none = names.filter(name => !MAKERS.some(m => of(m, name)))
+  if (none.length) throw new Error(`no program makes ${none.join(', ')}, as far as lib/made.js knows`)
+  return inOrder(users, maker => names.some(name => of(maker, name)))
 }

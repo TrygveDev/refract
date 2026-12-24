@@ -1002,6 +1002,9 @@ pub struct Output {
     /// Whether a handler asked for the sheets of the mobs in the packs (`Ctx.ask_sheets`): send the client what `likeness.sheets_message` makes of
     /// them, on the channel `steps.s777_778.packs.SHEETS` as a packet of the server's. A host that has none leaves it.
     pub sheets: bool
+    /// Whether a mob that is shown as it is goes on by itself (`likeness`), and the client may be silent meanwhile: send the client, two ticks from now, what
+    /// `steps.s777_778.packs.wake_message` makes, as a packet of the server's. It only gives the engine a turn. A host that can't leaves it.
+    pub wakes: bool
     /// Whether a handler wants the client to get what it has once more, now that it is shown it otherwise (`Ctx.resend`): send it the
     /// chunks in its view and the items in its windows as packets of the server's.
     pub resend: bool
@@ -1017,7 +1020,7 @@ impl Output {
     pub fn new() -> Output {
         return Output {
             bytes: [], to_client: [], to_server: [], close: none, asks: [], recall: false, remember: none, around: [],
-            digs: [], picks: [], looks: [], halves: [], tried: [], packs: [], awaits: false, sheets: false, resend: false, chat_refused: false, steers: none,
+            digs: [], picks: [], looks: [], halves: [], tried: [], packs: [], awaits: false, sheets: false, wakes: false, resend: false, chat_refused: false, steers: none,
             problems: [],
         }
     }
@@ -1040,6 +1043,7 @@ impl Output {
         self.packs.clear()
         self.awaits = false
         self.sheets = false
+        self.wakes = false
         self.resend = false
         self.chat_refused = false
         self.steers = none
@@ -2234,6 +2238,7 @@ impl Translator {
         let l = routes.value.likenesses else return
         let packets = l.beat(mut self.likeness, self.digger.now)
         self.send_drawn(packets, mut out)
+        if l.wakes(mut self.likeness) { out.wakes = true }
     }
 
     // Sends the client what `likeness` has for it.

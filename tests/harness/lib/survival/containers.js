@@ -21,7 +21,7 @@ export function shownMenu (protocol, menu) {
     case 'stonecutter': return before(477, 'generic_9x6')
     // The older smithing table has no slot for the template, and the oldest clients have no such table.
     case 'smithing': return before(762, 'hopper')
-    case 'crafter_3x3': return before(765, 'generic_3x3')
+    case 'crafter_3x3': return before(765, 'crafting')
     case 'jukebox': return before(778, 'generic_9x3')
     default: return menu
   }
@@ -78,14 +78,14 @@ export async function openBlock (ctx, pos, block, menu, { title } = {}) {
 
 /**
  * Differences between the server's container and the open window. `parts` are the blocks that hold
- * its slots, in order, as `{ pos, slots }`, and `hide` the server slots this client has no place for.
+ * its slots, in order, as `{ pos, slots }`, with `from` where they begin elsewhere in the window, and `hide` the server slots this client has no place for.
  */
 export async function containerDiff (ctx, screen, parts, hide = []) {
   const out = []
   let first = 0
-  for (const { pos, slots } of parts) {
+  for (const { pos, slots, from = first } of parts) {
     const items = await ctx.server.items(pos)
-    let n = first
+    let n = from
     for (let slot = 0; slot < slots; slot++) {
       if (hide.includes(slot)) continue
       for (const p of stackProblems(ctx.protocol, items.get(slot) ?? null, screen.read(n))) out.push(`container slot ${slot}: ${p}`)

@@ -81,6 +81,8 @@ const V1_8: i32 = 47
 pub const READY: str = "refract:pack"
 /// The channel of the host's answer to `Ctx.ask_sheets`.
 pub const SHEETS: str = "refract:sheets"
+/// The channel of what only gives the engine a turn (`Output.wakes`).
+const WAKE: str = "refract:wake"
 
 /// Its first answer, in place of an address, while the pack is being made.
 pub const BEING_MADE: str = "being made"
@@ -196,6 +198,13 @@ pub fn sheets_answer(sheets: List<List<u8>>) -> List<u8> {
     var w = Writer.new()
     w.string(String(SHEETS), MAX_STRING)
     w.raw(sheets_message(sheets))
+    return w.into_bytes()
+}
+
+/// What the host sends for `Output.wakes`.
+pub fn wake_message() -> List<u8> {
+    var w = Writer.new()
+    w.string(String(WAKE), MAX_STRING)
     return w.into_bytes()
 }
 
@@ -523,6 +532,8 @@ impl Handler<Store> for Told {
         } else if channel == SHEETS {
             let sheets = ctx.r.rest()
             ctx.sheets(sheets)
+        } else if channel == WAKE {
+            // It has done what it is for.
         } else {
             ctx.pass()
         }
