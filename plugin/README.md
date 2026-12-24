@@ -131,7 +131,9 @@ To turn the pack off, set `newer_textures = false` in [the settings](#settings).
 
 With the pack, players on 1.9 and newer see mobs their game lacks as they really look: the copper golem in each stage of its weathering, the bogged, the armadillo, the creaking, the breeze, the happy ghast,
 the nautilus, the zombie nautilus, the parched, the frostbite and the sulfur cube with the block it has swallowed, and their babies. The same goes for the cows, pigs
-and chickens of cold and warm places, which 1.21.4 and older don't have. [ENTITIES](../docs/ENTITIES.md) has the versions. Without the pack, and on 1.8, each is the closest old mob.
+and chickens of cold and warm places, which 1.21.4 and older don't have.
+On 1.9 to 1.19.3 it goes for nearly all the others too that a game is too old for, from the drowned, phantoms, foxes, pandas, bees, piglins, striders and axolotls to the warden, frogs, camels and sniffers. Glow squids, cats and a trader's llama are
+an old mob of the same shape there, and tropical fish are none of theirs before 1.13. [ENTITIES](../docs/ENTITIES.md) has the versions. Without the pack, and on 1.8, each is the closest old mob.
 
 - They turn, look around, turn red when they are hurt and fall when they die. Each walks or swims in its own way, and those with a bow aim. What else only their own models do is missing: a golem that opens a chest, or an
   armadillo rolling up. That one is a ball at once. Saddles, harnesses and the armor of a nautilus don't show.
@@ -140,7 +142,7 @@ and chickens of cold and warm places, which 1.21.4 and older don't have. [ENTITI
 - One that rides something is the old mob, and so are those beyond the nearest 32, or fewer where the mobs have many parts or never hold still: of bogged it is 21, and of happy ghasts 12. Change that number with `newer_mobs` in [the settings](#settings). 32 golems take 0.04 to 0.09 ms of
   a tick for each player who sees them.
 - On 1.9 to 1.19.3 it is half as many, so 16 golems, because armor stands show them there, which those games draw more slowly. The same stands show newer blocks, so there are fewer over blocks while such mobs are near. Mobs
-  shown so have no shadow, their eyes don't shine at night, and a happy ghast is too large for it and stays the old mob.
+  shown so have no shadow, their eyes don't shine at night, and a happy ghast is too large for it and stays the old mob. An axolotl on land holds its legs as if it swam, and a fox, a panda or a camel doesn't sit or lie down.
 
 ### Newer sounds
 
