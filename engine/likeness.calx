@@ -918,11 +918,14 @@ impl Likenesses {
 
     /// Whether the host has to come back in some ticks, because a mob goes on by itself and the client may say nothing until then.
     pub fn wakes(self, m: mut Likeness) -> bool {
-        // The heads of armor stands turn every tick.
-        if self.client >= TICKS_ALOUD or not m.restless or m.now - m.woken < (if self.client < DISPLAYS { 1 } else { PACE }) { return false }
+        if self.client >= TICKS_ALOUD or not m.restless or m.now - m.woken < PACE { return false }
         m.woken = m.now
         return true
     }
+
+    /// Whether it has to come back in each of these ticks, and not only in the last. The heads of armor stands turn every tick, and one that falls is told a place beyond
+    /// the one it is to be at (`Strings.place`), so that it goes too far when nothing comes in the next tick.
+    pub fn wakes_each(self) -> bool { return self.client < DISPLAYS }
 
     // Shows a mob as it is, or as its stand-in, if it is the other now.
     fn settle(self, m: mut Likeness, id: i32, b: mut Body, out: mut List<Drawn>) {
