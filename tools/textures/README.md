@@ -11,6 +11,7 @@ starts.
 
 ```sh
 node tools/textures/build.js            # after any change here or in the mappings, and for a new Minecraft version
+node tests/harness/bin/made.js --github # the same on GitHub, without the 7 GB it takes here (docs/dev/TESTING.md, "On GitHub")
 node tools/textures/build.js --check    # fails if something they are made from changed since, and says what. Needs no client
 node tools/textures/build.js --fresh    # works through every version again, as `ci` does
 node tools/textures/build.js --only 1.16.5,1.21.1   # while working: just these packs. Never commit what it leaves
@@ -81,6 +82,8 @@ wrote in `engine/gen`. A new kind of item model stops it with the item's name.
 |---|---|
 | `clients.js` | The versions that get a pack, and which protocols share one |
 | `items.js` | How every missing item gets its look, for each way a game can tell items apart |
+| `mobs.js` | Which newer mobs a pack shows as themselves, from which class of the newest client, and which of their parts move ([MOB_LOOKS](../../docs/dev/MOB_LOOKS.md)) |
+| `mob.calx` | Puts the boxes of one mob together from a client's jar, to compare with the game's own |
 | `worn.js` | The models of items that 1.9 to 1.13.2 tell apart by how worn they are |
 | `shapes.js` | Models of our own for the few items a game draws by code, such as chests and heads |
 | `files.js` | Which files of the newest client a model needs, and the edits that make them readable for an older game |

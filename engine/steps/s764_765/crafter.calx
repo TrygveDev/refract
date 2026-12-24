@@ -1,9 +1,12 @@
-/// A crafter's window, which a 1.20.2 client has as a dispenser's: the same nine slots, without the
-/// result and without the switches that turn an empty slot off. A slot that is off shows a gray pane,
-/// and the clicks that switch one in a crafter do it here too (`CrafterScreen.slotClicked`, 1.20.4 jar):
+/// A crafter's window, which a 1.20.2 client has as a crafting table's: the same nine slots and what they make, without the switches
+/// that turn an empty slot off. A slot that is off shows a gray pane, and the clicks that switch one in a crafter do it here too
+/// (`CrafterScreen.slotClicked`, 1.20.4 jar):
 ///
 /// - an empty slot clicked with an empty cursor goes off,
 /// - one that is off goes on when it is clicked, and when a number key puts a stack there.
+///
+/// Nobody can take the result out of a crafter, and out of a crafting table one can. So a click on it goes up without what the client
+/// thinks it did, and the server sends the whole window (`types.window`).
 module steps.s764_765.crafter
 
 import nbt.tag.{Form, write}
@@ -11,7 +14,7 @@ import std.nbt.{Tag}
 import wire.{Writer}
 
 /// The slots of the grid, and of the window with the player's after them. The result comes last in the
-/// crafter's own menu, at 45, and the dispenser's has no place for it (`CrafterMenu.addSlots`, 1.20.4 jar).
+/// crafter's own menu, at 45, and first in the crafting table's (`CrafterMenu.addSlots`, `CraftingMenu`, 1.20.4 jar).
 pub const GRID: i32 = 9
 pub const RESULT: i32 = 45
 const HOTBAR: i32 = 36
@@ -89,6 +92,12 @@ impl Crafter {
     }
 }
 
+/// The place in the client's window of slot `slot` of the crafter's.
+pub fn shown(slot: i32) -> i32 { return if slot == RESULT { 0 } else if slot < 0 { slot } else { slot + 1 } }
+
+/// The slot of the crafter's window that the client has at `place`.
+pub fn meant(place: i32) -> i32 { return if place == 0 { RESULT } else if place < 0 { place } else { place - 1 } }
+
 /// The pane in a slot that is off, as a stack of 1.20.2.
 pub fn pane(w: mut Writer) {
     var name = LinkedMap<String, Tag>()
@@ -99,6 +108,11 @@ pub fn pane(w: mut Writer) {
     w.varint(PANE)
     w.i8(1)
     write(mut w, Form.Nameless, some(Tag.Compound(fields)))
+}
+
+@test
+fn the_result_is_first_for_the_client() {
+    for (slot, place) in [(-999, -999), (0, 1), (8, 9), (44, 45), (RESULT, 0)] { assert(shown(slot) == place and meant(place) == slot) }
 }
 
 @test

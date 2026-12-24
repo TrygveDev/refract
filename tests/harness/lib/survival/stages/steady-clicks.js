@@ -1,5 +1,6 @@
 // What a player sees while clicking about in a chest at an ordinary pace, faster than the server's answers come. The
 // game shows a click at once. An answer to an earlier click, painted over that, shows a stack where it was a moment ago.
+import { fillsWith, inside, isBundle } from '../bundles.js'
 import { at } from '../context.js'
 import { closeChecked, containerDiff, holdings, openBlock } from '../containers.js'
 import { clientStack, describe } from '../items.js'
@@ -30,7 +31,9 @@ const KINDS = [
   { what: 'double click', items: LOGS, moves: ({ click, gather }) => [click(0), gather(0), click(9)] },
   { what: 'sorting', items: MIXED, moves: ({ click }) => [click(0), click(5), click(4), click(3), click(2), click(1), click(0), click(9), click(9), click(18)] },
   { what: 'sorting stand-ins', items: NEW, moves: ({ click, shift, key }) => [click(0), click(5), click(4), click(3), click(1), click(9), shift(2), key(5, 1), click(9), click(18)] },
-  { what: 'sorting bundles', items: FULL, moves: ({ click, shift, key }) => [click(0), click(9), click(1), click(10), click(2), click(11), click(3), click(12), click(9), click(18), shift(10), key(11, 1)] }
+  { what: 'sorting bundles', items: FULL, moves: ({ click, shift, key }) => [click(0), click(9), click(1), click(10), click(2), click(11), click(3), click(12), click(9), click(18), shift(10), key(11, 1)] },
+  // Stone into the first bundle, as much as fits, and into the second. Then a stack out of each, one onto the cursor and one from it, and all put away.
+  { what: 'filling bundles', from: 755, items: [...FULL.slice(0, 2), '{Slot:4b,id:"minecraft:stone",count:50}', '{Slot:5b,id:"minecraft:oak_log",count:9}', '{Slot:6b,id:"minecraft:dirt",count:30}'], moves: ({ click, into }) => [click(4), click(0, into), click(9), click(5), click(1, into), click(1, 1), click(10), click(0), click(6, into), click(11, 1), click(18), click(1), click(19)] }
 ]
 
 /** The window as it would be if every click did at once what the game shows, and nothing came from a server. */
@@ -70,9 +73,10 @@ export default {
     const { server, client } = ctx
     const latency = ctx.options.latency ?? 0
     const pos = at(0, 0, 2)
-    const show = raw => describe(clientStack(ctx.protocol, raw))
+    const plain = raw => describe(clientStack(ctx.protocol, raw))
+    const show = raw => isBundle(ctx.protocol, raw) ? `${plain(raw)} with ${inside(ctx.protocol, raw).map(plain).join(' and ') || 'nothing'}` : plain(raw)
     const rows = []
-    for (const { what, items, moves } of KINDS) {
+    for (const { what, items, moves } of KINDS.filter(k => ctx.protocol >= (k.from ?? 0))) {
       await server.order(`clear ${ctx.username}`)
       await server.setBlock(pos, 'air')
       const screen = await openBlock(ctx, pos, `chest[facing=south]{Items:[${items}]}`, 'generic_9x3')
@@ -90,6 +94,7 @@ export default {
       }
       const doing = moves({
         mine: n => screen.at(n),
+        into: fillsWith(ctx.protocol),
         click: (slot, button = 0) => click(slot, button, 0),
         shift: slot => click(slot, 0, 1),
         key: (slot, n) => click(slot, n, 2),

@@ -72,13 +72,15 @@ export async function fetchJar (version) {
   return new Jar(version, (await about(version)).downloads.client.url, fs.readFileSync(file))
 }
 
+const whole = file => file.startsWith('/') ? file.slice(1) : `assets/minecraft/${file}`
+
 export class Jar {
   constructor (version, url, bytes) {
     Object.assign(this, { version, url, bytes, files: directory(bytes), parsed: new Map() })
   }
 
-  /** Whether the client has `file`, a path under assets/minecraft. */
-  has (file) { return this.files.has(`assets/minecraft/${file}`) }
+  /** Whether the client has `file`, a path under assets/minecraft, or from the top of the jar if it starts with a slash. */
+  has (file) { return this.files.has(whole(file)) }
 
   /** The client's files in `folder`, a path under assets/minecraft that ends in a slash. */
   list (folder) {
@@ -87,14 +89,14 @@ export class Jar {
   }
 
   entry (file) {
-    const found = this.files.get(`assets/minecraft/${file}`)
+    const found = this.files.get(whole(file))
     if (!found) throw new Error(`${this.version} has no ${file}`)
     return found
   }
 
   read (file) {
     this.entry(file)
-    return this.readPath(`assets/minecraft/${file}`)
+    return this.readPath(whole(file))
   }
 
   /** The file at `path`, from the top of the zip. */
@@ -132,7 +134,7 @@ function directory (jar) {
 }
 
 /**
- * Where `names`, paths under assets/minecraft, lie in the jar, in its order, and the parts to fetch:
+ * Where `names`, paths as `has` takes them, lie in the jar, in its order, and the parts to fetch:
  * each with its SHA-256 and with how many of the files it holds.
  */
 export function locate (jar, names) {

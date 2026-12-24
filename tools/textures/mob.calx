@@ -1,0 +1,67 @@
+/// Prints what the engine makes of the models of a client's mobs, for `mobs.js` to hold against what the game itself says:
+///
+/// ```sh
+/// calx run mob.calx -- <client.jar> <list>
+/// ```
+///
+/// Each line of the list is a mob: a name, the method, the width and height of its picture or two zeros, how much larger it is, the classes that
+/// are needed with a comma between them and that of the method first, its bones and the parts it goes without in the same way or a `-` for none, and what
+/// the method is given.
+import refract.textures.bones.{bones, off}
+import refract.textures.classes.{Class}
+import refract.textures.shapes.{Given, Shape, shape}
+import std.env.{args}
+import std.fs.{read, read_text}
+import std.zip.{Zip}
+
+fn main() ! Error {
+    let given = args()
+    if given.len() != 2 { fail "usage: mob <client.jar> <list>" }
+    let jar = try Zip.open(try read(given[0].copy()))
+    let list = (try read_text(given[1].copy())) ?? String()
+    for line in list.lines() {
+        let words = line.split(" ")
+        if words.len() < 8 { continue }
+        match one(jar, words) {
+            ok(made) => print("{words[0]} {made}\n"),
+            err(e) => print("{words[0]} ! {e}\n"),
+        }
+    }
+}
+
+fn one(jar: Zip, words: List<String>) -> String ! Error {
+    var classes = List<Class>()
+    for name in words[5].split(",") { classes.push(try Class.read(try jar.read_named("net/minecraft/client/model/{name}.class"))) }
+    var given = List<Given>()
+    for word in words[8..] {
+        given.push(match word[..1] {
+            "+" => Given.Grow(f32.parse(word[1..]) ?? 0.0),
+            "?" => Given.Yes(word[1..] == "1"),
+            _ => Given.Int(i32.parse(word) ?? 0),
+        })
+    }
+    let s = try shape(classes, words[1], given, (i32.parse(words[2]) ?? 0, i32.parse(words[3]) ?? 0), f32.parse(words[4]) ?? 1.0)
+    let names = |word: String| if word == "-" { List<String>() } else { word.split(",") }
+    let made = try bones(s, names(words[6]), names(words[7]), "refract:item/mob/{words[0]}")
+    let joints = made.map(|b| "\{\"on\":{b.0.on},\"at\":[{b.0.at.x},{b.0.at.y},{b.0.at.z}],\"turn\":{b.0.turn},\"scale\":{b.0.scale},\"low\":{b.0.low},\"high\":{b.0.high},\"model\":{String.from_utf8(b.1.copy())!.trim()}\}")
+    let wrong = off(s).map(|o| "[\"{o.0}\",{o.1}]")
+    return "\{\"parts\":{written(s)},\"bones\":[{joined(joints)}],\"off\":[{joined(wrong)}]\}"
+}
+
+fn joined(all: List<String>) -> String {
+    var out = String("")
+    for (i, text) in all.enumerate() {
+        if i > 0 { out.push(',') }
+        out.push_str(text)
+    }
+    return out
+}
+
+fn written(s: Shape) -> String {
+    var parts = List<String>()
+    for p in s.parts {
+        let boxes = p.boxes.map(|b| "\{\"from\":{b.from},\"size\":{b.size},\"grow\":{b.grow},\"uv\":[{b.u},{b.v}],\"scale\":[{b.stretch.0},{b.stretch.1}],\"mirror\":{b.mirror},\"sides\":{b.sides}\}")
+        parts.push("\{\"name\":\"{p.name}\",\"on\":{p.on},\"pose\":[{p.pose.at},{p.pose.turn},{p.pose.scale}],\"cubes\":{boxes}\}")
+    }
+    return "\{\"size\":[{s.width},{s.height}],\"parts\":[{joined(parts)}]\}"
+}
