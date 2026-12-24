@@ -58,7 +58,20 @@ Nothing, on none of the seven versions, with the pack or without it.
 | Copper chests are gift boxes from 24 to 26 December, as every chest is there | 1.14.4 to 1.18.2, *seen* | `evening-house` on those days | Open: the stand-in is a chest |
 | A decorated pot is a plain block of terracotta | 1.14 to 1.19.3, *seen* | `evening-house` | Open, with the blocks |
 | The snow on a mountain begins lower than on 26.4.1, at y 94 instead of 120 | up to 1.17.1, *read in code* | | Open: the game works it out by itself |
-| Who said no to the pack hears nothing of how to get it after all: the game never asks again, and the way is in the list of servers | all with a pack | the first minute of any scene, `pack=no` | On purpose so far |
+| Who said no to the pack hears nothing of how to get it after all | 1.9 to 26.3, and 1.8 where the owner has turned the pack on | the first minute of any scene, `pack=no` | On purpose so far, [below](#after-a-no) |
+
+### After a no
+
+The game keeps a no with the server's entry in the player's own list. From then on it answers no by itself, to every later pack of that server too, and shows nothing. Refract gets the
+same answer as from somebody who has just pressed the button, so asking again does nothing. The player has to:
+
+1. leave, and open the list of servers under Multiplayer,
+2. select the server and press *Edit*,
+3. press *Server Resource Packs* until it says *Prompt*, to be asked again, or *Enabled*,
+4. press *Done* and join again.
+
+It is the same on every version from 1.8 to 26.3, and the button has the same name in all 31 of them that were looked into. Nobody finds it without being told. Without the pack they
+play with stand-ins: more of them the older the game is. What somebody sees who typed the address instead of keeping the server in the list is not looked at yet.
 
 ### Not ours
 
