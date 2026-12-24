@@ -142,11 +142,6 @@ out. All *read in the client's files* unless it says otherwise.
 
 ### Seen in tests, and not understood
 
-- **A click on a llama with a chest while sneaking puts the player in the saddle** on 1.9 to 1.10.2, which show it as a donkey. *Measured* with Mojang's own game: in the visit it was 14 of 25 with 0.3.0
-  and 7 of 15 with 0.2.0, and 0 of 40 on 1.17 to 1.19 (runs 51341526375, 51346662973, 51346673118, 51346683130 and 51356695852, and with 0.2.0 51346668112, 51346677712 and 51346689418). In all of those two games shared a machine. With a machine
-  to itself it was 0 of 14 (runs 51349908840, 51349914209, 51349919821, 51349924927 and 51358083296), so it has to do with how busy the machine is. In scenes that only click donkeys and llamas
-  each of 168 llamas opened on those versions (runs 51345508584, 51345514356 and 51348206736). Whether that is Refract or the visit isn't known.
-  1.8.9 had a llama without a window in a tour too (run 51556568258). That it is the same fault is *suspected*.
 - **A hit that didn't hurt a llama** on 1.21.1, once, in the bots' `husbandry` with packs (run 51341940223). It passed when it was played again at once, and seven times of seven after that.
 
 ### Interface
