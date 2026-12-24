@@ -6,7 +6,7 @@ import { grouped as byColor, versions } from './item-report.js'
 import { PROTOCOLS } from './versions.js'
 
 const WORDS = {
-  touch: ['Breaks at one click', 'The player\'s game takes the block away at the first click, and the server breaks it when its own time is up. One that takes more than a second and a half is in sight again until then.'],
+  touch: ['Breaks at one click', 'The player\'s game takes the block away at the first click, and the server breaks it when its own time is up, half a second later at most. What takes longer than that by hand isn\'t here: it stays until the button has been down long enough, as on 26.4.1.'],
   open: ['Not solid', 'The player walks through. Meanwhile the server has them on it, or beside it.'],
   closed: ['Solid only there', 'The player can\'t walk through it, though everybody else can.'],
   form: ['Another form', 'The player stands or stops a little beside where the server has it. Where the server\'s is larger, it has them at its edge.'],

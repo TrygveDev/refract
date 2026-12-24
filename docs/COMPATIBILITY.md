@@ -38,11 +38,11 @@ This page is about the newest code, on `main`. When the last release, 0.3.0, is 
 | 1.18 to 1.18.1 | 757 | ✅ | ✅ 1.18.1 | 🟩 95 % | 🟩 100 % | 🟧 73 % | 🟩 98 % | 🟩 93 % | 🟩 97 % | 🟨 83 % ▸ | |
 | 1.17.1 | 756 | ✅ | ✅ 1.17.1 | 🟩 95 % | 🟩 100 % | 🟧 73 % | 🟩 97 % | 🟩 93 % | 🟩 97 % | 🟨 83 % ▸ | |
 | 1.17 | 755 | ✅ | ✅ 1.17 | 🟩 95 % | 🟩 100 % | 🟧 73 % | 🟩 97 % | 🟩 93 % | 🟩 97 % | 🟨 83 % ▸ | |
-| 1.16.4 to 1.16.5 | 754 | ✅ | ✅ 1.16.5 | 🟩 93 % | 🟩 100 % | 🟧 69 % | 🟩 97 % | 🟨 88 % | 🟩 94 % | 🟨 83 % ▸ | Players see 256 of the world's 384 blocks of height; one click is enough to break candles, amethyst and other small blocks, which are gone when the server is through; with the pack the sky has no clouds, and without it they hang right above the sea; a spyglass zooms without showing its rim; a spyglass doesn't zoom for who has turned off "FOV Effects" in the game's options (1.16.2 to 1.16.5) |
-| 1.16.3 | 753 | ✅ | ✅ 1.16.3 | 🟩 93 % | 🟩 100 % | 🟧 69 % | 🟩 97 % | 🟨 88 % | 🟩 94 % | 🟨 83 % ▸ | |
-| 1.16.2 | 751 | ✅ | ✅ 1.16.2 | 🟩 93 % | 🟩 100 % | 🟧 69 % | 🟩 97 % | 🟨 88 % | 🟩 94 % | 🟨 83 % ▸ | |
-| 1.16.1 | 736 | ✅ | ✅ 1.16.1 | 🟩 92 % | 🟩 100 % | 🟧 69 % | 🟩 97 % | 🟨 87 % | 🟩 94 % | 🟨 83 % ▸ | A newer biome, or one of the server's data packs, has the music, the background noise and the colors of one the game knows |
-| 1.16 | 735 | ✅ | ✅ 1.16 | 🟩 92 % | 🟩 100 % | 🟧 69 % | 🟩 97 % | 🟨 87 % | 🟩 94 % | 🟨 83 % ▸ | |
+| 1.16.4 to 1.16.5 | 754 | ✅ | ✅ 1.16.5 | 🟩 93 % | 🟩 100 % | 🟧 69 % | 🟩 97 % | 🟨 89 % | 🟩 94 % | 🟨 83 % ▸ | Players see 256 of the world's 384 blocks of height; one quick click is enough to break a candle, which takes the button for a moment on 26.4.1; with the pack the sky has no clouds, and without it they hang right above the sea; a spyglass zooms without showing its rim; a spyglass doesn't zoom for who has turned off "FOV Effects" in the game's options (1.16.2 to 1.16.5) |
+| 1.16.3 | 753 | ✅ | ✅ 1.16.3 | 🟩 93 % | 🟩 100 % | 🟧 69 % | 🟩 97 % | 🟨 89 % | 🟩 94 % | 🟨 83 % ▸ | |
+| 1.16.2 | 751 | ✅ | ✅ 1.16.2 | 🟩 93 % | 🟩 100 % | 🟧 69 % | 🟩 97 % | 🟨 89 % | 🟩 94 % | 🟨 83 % ▸ | |
+| 1.16.1 | 736 | ✅ | ✅ 1.16.1 | 🟩 92 % | 🟩 100 % | 🟧 69 % | 🟩 97 % | 🟨 88 % | 🟩 94 % | 🟨 83 % ▸ | A newer biome, or one of the server's data packs, has the music, the background noise and the colors of one the game knows |
+| 1.16 | 735 | ✅ | ✅ 1.16 | 🟩 92 % | 🟩 100 % | 🟧 69 % | 🟩 97 % | 🟨 88 % | 🟩 94 % | 🟨 83 % ▸ | |
 | 1.15.2 | 578 | ✅ | ✅ 1.15.2 | 🟩 92 % | 🟩 100 % | 🟧 66 % | 🟩 96 % | 🟨 84 % | 🟩 94 % | 🟨 83 % ▸ | Netherite armor looks like dark leather armor when worn |
 | 1.15.1 | 575 | ✅ | ✅ 1.15.1 | 🟩 92 % | 🟩 100 % | 🟧 66 % | 🟩 96 % | 🟨 84 % | 🟩 94 % | 🟨 83 % ▸ | |
 | 1.15 | 573 | ✅ | ✅ 1.15 | 🟩 92 % | 🟩 100 % | 🟧 66 % | 🟩 96 % | 🟨 84 % | 🟩 94 % | 🟨 83 % ▸ | |
@@ -51,15 +51,15 @@ This page is about the newest code, on `main`. When the last release, 0.3.0, is 
 | 1.14.2 | 485 | ✅ | ✅ 1.14.2 | 🟩 91 % | 🟩 100 % | 🟧 66 % | 🟩 96 % | 🟨 84 % | 🟩 94 % | 🟨 83 % ▸ | |
 | 1.14.1 | 480 | ✅ | ✅ 1.14.1 | 🟩 91 % | 🟩 100 % | 🟧 66 % | 🟩 96 % | 🟨 84 % | 🟩 94 % | 🟨 83 % ▸ | |
 | 1.14 | 477 | ✅ | ✅ 1.14 | 🟩 91 % | 🟩 100 % | 🟧 66 % | 🟩 96 % | 🟨 84 % | 🟩 94 % | 🟨 83 % ▸ | |
-| 1.13.2 | 404 | ✅ | ✅ 1.13.2 | 🟩 91 % | 🟩 99 % | 🟧 62 % | 🟩 96 % | 🟨 80 % | 🟩 92 % | 🟧 54 % ▸ | A horse's copper armor looks like iron armor, and its netherite armor like diamond armor; lanterns are among those small blocks; lecterns, looms, stonecutters, grindstones and cartography tables open as other windows; with the pack, a stack shows a wrong count for a moment when more is put on it (1.9 to 1.13.2); with the pack, a newer full block or food is an older one while the player holds it (1.9 to 1.13.2) |
-| 1.13.1 | 401 | ✅ | ✅ 1.13.1 | 🟩 91 % | 🟩 99 % | 🟧 62 % | 🟩 96 % | 🟨 80 % | 🟩 92 % | 🟧 54 % ▸ | |
-| 1.13 | 393 | ✅ | ✅ 1.13 | 🟩 91 % | 🟩 99 % | 🟧 62 % | 🟩 96 % | 🟨 80 % | 🟩 92 % | 🟧 54 % ▸ | |
-| 1.12.2 | 340 | ✅ | ✅ 1.12.2 | 🟨 84 % | 🟩 98 % | 🟧 57 % | 🟩 95 % | 🟨 75 % | 🟩 91 % | 🟧 54 % ▸ | The game doesn't show a trident being aimed; copper and netherite armor say "Dyed" below their name |
-| 1.12.1 | 338 | ✅ | ✅ 1.12.1 | 🟨 84 % | 🟩 98 % | 🟧 57 % | 🟩 95 % | 🟨 75 % | 🟩 91 % | 🟧 54 % ▸ | |
-| 1.12 | 335 | ✅ | ✅ 1.12 | 🟨 84 % | 🟩 98 % | 🟧 57 % | 🟩 95 % | 🟨 75 % | 🟩 91 % | 🟧 54 % ▸ | |
-| 1.11.1 to 1.11.2 | 316 | ✅ | ✅ 1.11.2 | 🟨 84 % | 🟩 98 % | 🟧 55 % | 🟩 95 % | 🟨 75 % | 🟩 91 % | 🟧 54 % ▸ | There is no recipe book |
-| 1.11 | 315 | ✅ | ✅ 1.11 | 🟨 84 % | 🟩 98 % | 🟧 55 % | 🟩 95 % | 🟨 75 % | 🟩 91 % | 🟧 54 % ▸ | |
-| 1.10 to 1.10.2 | 210 | ✅ | ✅ 1.10.2 | 🟨 83 % | 🟩 98 % | 🟧 52 % | 🟩 95 % | 🟧 74 % | 🟩 90 % | 🟥 45 % ▸ | A shulker box opens as a chest |
+| 1.13.2 | 404 | ✅ | ✅ 1.13.2 | 🟩 91 % | 🟩 99 % | 🟧 62 % | 🟩 96 % | 🟨 81 % | 🟩 92 % | 🟧 54 % ▸ | A horse's copper armor looks like iron armor, and its netherite armor like diamond armor; lecterns, looms, stonecutters, grindstones and cartography tables open as other windows; with the pack, a stack shows a wrong count for a moment when more is put on it (1.9 to 1.13.2); with the pack, a newer full block or food is an older one while the player holds it (1.9 to 1.13.2) |
+| 1.13.1 | 401 | ✅ | ✅ 1.13.1 | 🟩 91 % | 🟩 99 % | 🟧 62 % | 🟩 96 % | 🟨 81 % | 🟩 92 % | 🟧 54 % ▸ | |
+| 1.13 | 393 | ✅ | ✅ 1.13 | 🟩 91 % | 🟩 99 % | 🟧 62 % | 🟩 96 % | 🟨 81 % | 🟩 92 % | 🟧 54 % ▸ | |
+| 1.12.2 | 340 | ✅ | ✅ 1.12.2 | 🟨 84 % | 🟩 98 % | 🟧 57 % | 🟩 95 % | 🟨 76 % | 🟩 91 % | 🟧 54 % ▸ | The game doesn't show a trident being aimed; copper and netherite armor say "Dyed" below their name |
+| 1.12.1 | 338 | ✅ | ✅ 1.12.1 | 🟨 84 % | 🟩 98 % | 🟧 57 % | 🟩 95 % | 🟨 76 % | 🟩 91 % | 🟧 54 % ▸ | |
+| 1.12 | 335 | ✅ | ✅ 1.12 | 🟨 84 % | 🟩 98 % | 🟧 57 % | 🟩 95 % | 🟨 76 % | 🟩 91 % | 🟧 54 % ▸ | |
+| 1.11.1 to 1.11.2 | 316 | ✅ | ✅ 1.11.2 | 🟨 84 % | 🟩 98 % | 🟧 55 % | 🟩 95 % | 🟨 76 % | 🟩 91 % | 🟧 54 % ▸ | There is no recipe book |
+| 1.11 | 315 | ✅ | ✅ 1.11 | 🟨 84 % | 🟩 98 % | 🟧 55 % | 🟩 95 % | 🟨 76 % | 🟩 91 % | 🟧 54 % ▸ | |
+| 1.10 to 1.10.2 | 210 | ✅ | ✅ 1.10.2 | 🟨 83 % | 🟩 98 % | 🟧 52 % | 🟩 95 % | 🟨 75 % | 🟩 90 % | 🟥 45 % ▸ | A shulker box opens as a chest |
 | 1.9.3 to 1.9.4 | 110 | ✅ | ✅ 1.9.4 | 🟨 83 % | 🟩 98 % | 🟧 50 % | 🟩 95 % | 🟧 74 % | 🟩 90 % | 🟥 45 % ▸ | |
 | 1.9.2 | 109 | ✅ | ✅ 1.9.2 | 🟨 83 % | 🟩 98 % | 🟧 50 % | 🟩 95 % | 🟧 74 % | 🟩 90 % | 🟥 45 % ▸ | |
 | 1.9.1 | 108 | ✅ | ✅ 1.9.1 | 🟨 83 % | 🟩 98 % | 🟧 50 % | 🟩 95 % | 🟧 74 % | 🟩 90 % | 🟥 45 % ▸ | |
@@ -122,14 +122,13 @@ has seen every one of them there. What was played is in the two columns behind t
 | A worn piglin head looks like a skeleton skull | 1.8 to 1.19.2 | measured |
 | The game doesn't show a goat horn being blown | 1.8 to 1.18.2 | read in code |
 | Players see 256 of the world's 384 blocks of height | 1.8 to 1.16.5 | measured |
-| One click is enough to break candles, amethyst and other small blocks, which are gone when the server is through | 1.8 to 1.16.5 | measured |
+| One quick click is enough to break a candle, which takes the button for a moment on 26.4.1 | 1.8 to 1.16.5 | measured |
 | With the pack the sky has no clouds, and without it they hang right above the sea | 1.8 to 1.16.5 | measured |
 | A spyglass zooms without showing its rim | 1.8 to 1.16.5 | measured |
 | A spyglass doesn't zoom for who has turned off "FOV Effects" in the game's options | 1.16.2 to 1.16.5 | read in code |
 | A newer biome, or one of the server's data packs, has the music, the background noise and the colors of one the game knows | 1.8 to 1.16.1 | read in code |
 | Netherite armor looks like dark leather armor when worn | 1.8 to 1.15.2 | measured |
 | A horse's copper armor looks like iron armor, and its netherite armor like diamond armor | 1.8 to 1.13.2 | measured |
-| Lanterns are among those small blocks | 1.8 to 1.13.2 | measured |
 | Lecterns, looms, stonecutters, grindstones and cartography tables open as other windows | 1.8 to 1.13.2 | measured |
 | With the pack, a stack shows a wrong count for a moment when more is put on it | 1.9 to 1.13.2 | measured |
 | With the pack, a newer full block or food is an older one while the player holds it | 1.9 to 1.13.2 | measured |

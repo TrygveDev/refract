@@ -15,30 +15,30 @@ turn and doors open, so those states are left out. How long a block takes to dig
 | Version | Act the same | Breaks at one click | Not solid | Solid only there | Another form | Another outline |
 |---|---:|---:|---:|---:|---:|---:|
 | 26.3 | 1310 | 0 | 0 | 0 | 1 | 1 |
-| 26.1 to 26.2 | 1304 | 1 | 1 | 0 | 3 | 7 |
-| 1.21.9 to 1.21.11 | 1302 | 1 | 1 | 0 | 4 | 9 |
-| 1.21.6 to 1.21.8 | 1283 | 1 | 1 | 0 | 23 | 28 |
-| 1.21.5 | 1282 | 1 | 1 | 0 | 24 | 29 |
-| 1.21.4 | 1272 | 1 | 1 | 1 | 24 | 39 |
-| 1.21.2 to 1.21.3 | 1269 | 1 | 1 | 1 | 24 | 42 |
-| 1.20.5 to 1.21.1 | 1265 | 4 | 2 | 1 | 24 | 45 |
-| 1.20.2 to 1.20.4 | 1264 | 4 | 2 | 1 | 25 | 46 |
-| 1.20 to 1.20.1 | 1263 | 4 | 2 | 1 | 25 | 47 |
-| 1.19.4 | 1260 | 4 | 3 | 0 | 26 | 50 |
-| 1.19.3 | 1259 | 3 | 3 | 0 | 27 | 51 |
+| 26.1 to 26.2 | 1304 | 0 | 1 | 0 | 3 | 7 |
+| 1.21.9 to 1.21.11 | 1302 | 0 | 1 | 0 | 4 | 9 |
+| 1.21.6 to 1.21.8 | 1283 | 0 | 1 | 0 | 23 | 28 |
+| 1.21.5 | 1282 | 0 | 1 | 0 | 24 | 29 |
+| 1.21.4 | 1272 | 0 | 1 | 1 | 24 | 39 |
+| 1.21.2 to 1.21.3 | 1269 | 0 | 1 | 1 | 24 | 42 |
+| 1.20.5 to 1.21.1 | 1265 | 2 | 2 | 1 | 24 | 45 |
+| 1.20.2 to 1.20.4 | 1264 | 2 | 2 | 1 | 25 | 46 |
+| 1.20 to 1.20.1 | 1263 | 2 | 2 | 1 | 25 | 47 |
+| 1.19.4 | 1260 | 2 | 3 | 0 | 26 | 50 |
+| 1.19.3 | 1259 | 2 | 3 | 0 | 27 | 51 |
 | 1.19 to 1.19.2 | 1232 | 2 | 16 | 0 | 29 | 78 |
 | 1.18 to 1.18.2 | 1227 | 3 | 16 | 0 | 30 | 83 |
 | 1.17 to 1.17.1 | 1226 | 3 | 16 | 0 | 30 | 84 |
-| 1.16.2 to 1.16.5 | 1162 | 38 | 39 | 1 | 55 | 139 |
-| 1.16 to 1.16.1 | 1153 | 38 | 39 | 1 | 64 | 148 |
-| 1.15 to 1.15.2 | 1104 | 37 | 39 | 2 | 64 | 197 |
-| 1.14 to 1.14.4 | 1103 | 37 | 39 | 2 | 65 | 197 |
-| 1.13.1 to 1.13.2 | 1059 | 46 | 48 | 4 | 93 | 241 |
-| 1.13 | 1055 | 45 | 48 | 4 | 93 | 246 |
-| 1.11 to 1.12.2 | 995 | 46 | 48 | 4 | 104 | 304 |
-| 1.10 to 1.10.2 | 978 | 46 | 48 | 4 | 105 | 321 |
-| 1.9 to 1.9.4 | 971 | 46 | 48 | 4 | 106 | 325 |
-| 1.8 to 1.8.9 | 928 | 45 | 57 | 5 | 134 | 377 |
+| 1.16.2 to 1.16.5 | 1170 | 25 | 39 | 1 | 55 | 139 |
+| 1.16 to 1.16.1 | 1161 | 25 | 39 | 1 | 64 | 148 |
+| 1.15 to 1.15.2 | 1112 | 24 | 39 | 2 | 64 | 197 |
+| 1.14 to 1.14.4 | 1112 | 23 | 39 | 2 | 65 | 197 |
+| 1.13.1 to 1.13.2 | 1068 | 20 | 48 | 4 | 93 | 241 |
+| 1.13 | 1063 | 20 | 48 | 4 | 93 | 246 |
+| 1.11 to 1.12.2 | 1003 | 20 | 48 | 4 | 104 | 304 |
+| 1.10 to 1.10.2 | 986 | 20 | 48 | 4 | 105 | 321 |
+| 1.9 to 1.9.4 | 979 | 20 | 48 | 4 | 106 | 325 |
+| 1.8 to 1.8.9 | 928 | 19 | 57 | 5 | 134 | 377 |
 
 26.4 and 26.4.1 have all of them right. A block can have more than one mark.
 
@@ -49,11 +49,11 @@ game and go as a block it has.
 
 | Versions | Its own | of them only the outline | Newer | of them only the outline |
 |---|---:|---:|---:|---:|
-| 1.16.2 to 1.16.5 | 5 | 5 | 144 | 36 |
-| 1.14 to 1.15.2 | 21 | 21 | 186 | 69 |
-| 1.13 to 1.13.2 | 26 | 9 | 226 | 86 |
-| 1.9 to 1.12.2 | 27 | 17 | 289 | 132 |
-| 1.8 to 1.8.9 | 69 | 39 | 314 | 146 |
+| 1.16.2 to 1.16.5 | 5 | 5 | 136 | 36 |
+| 1.14 to 1.15.2 | 21 | 21 | 178 | 69 |
+| 1.13 to 1.13.2 | 26 | 9 | 217 | 87 |
+| 1.9 to 1.12.2 | 27 | 17 | 281 | 133 |
+| 1.8 to 1.8.9 | 69 | 39 | 314 | 147 |
 
 These are the 70 a player meets most, the first one most: what the ground is made of, then what grows, lies or stands on it, counted by the files the newest game makes its worlds with
 (`tools/blocks/met.json`). A dash is a block that acts the same. *Itself* is the game's own block.
@@ -63,7 +63,6 @@ These are the 70 a player meets most, the first one most: what the ground is mad
 | `powder_snow` | `tripwire`: one click, outline | `tripwire`: one click, outline | `sugar_cane`: one click, outline | `oak_sapling`: one click, outline | `snow_block`: solid |
 | `mud` | `farmland`: form, outline | `farmland`: form, outline | `farmland`: form, outline | `farmland`: form, outline | `dirt`: form |
 | `nether_wart` | *itself*: outline | *itself*: outline | *itself*: outline | – | *itself*: outline |
-| `crimson_nylium` | – | – | `tnt`: one click | – | – |
 | `leaf_litter` | `tripwire`: outline | `tripwire`: outline | `tripwire`: outline | `light_weighted_pressure_plate`: outline | `dead_bush`: outline |
 | `bush` | `sugar_cane`: outline | `sugar_cane`: outline | `sugar_cane`: outline | `spruce_sapling`: outline | `fern`: outline |
 | `seagrass` | – | – | – | `water`: outline | `water`: outline |
@@ -76,7 +75,7 @@ These are the 70 a player meets most, the first one most: what the ground is mad
 | `cherry_sapling` | – | – | – | – | `allium`: outline |
 | `shelf_mushroom` | `brown_mushroom`: not solid, outline | `brown_mushroom`: not solid, outline | `tripwire`: not solid, outline | `brown_mushroom`: not solid, outline | `brown_mushroom`: not solid, outline |
 | `twisting_vines` | – | `vine`: outline | `vine`: outline | `vine`: outline | `vine`: outline |
-| `bamboo` | – | – | `tripwire`: one click, not solid, outline | `sugar_cane`: one click, not solid, outline | `sugar_cane`: one click, not solid, outline |
+| `bamboo` | – | – | `tripwire`: not solid, outline | `sugar_cane`: not solid, outline | `sugar_cane`: not solid, outline |
 | `spore_blossom` | `sugar_cane`: outline | `sugar_cane`: outline | `sugar_cane`: outline | `dark_oak_sapling`: outline | `pink_tulip`: outline |
 | `weeping_vines` | – | `vine`: outline | `vine`: outline | `vine`: outline | `vine`: outline |
 | `twisting_vines_plant` | – | `vine`: outline | `vine`: outline | `vine`: outline | `vine`: outline |
@@ -130,6 +129,7 @@ These are the 70 a player meets most, the first one most: what the ground is mad
 | `kelp` | – | – | – | `water`: outline | `water`: outline |
 | `end_gateway` | – | – | – | – | `end_portal`: outline |
 | `pale_moss_block` | `tnt`: one click | `tnt`: one click | – | – | – |
+| `closed_eyeblossom` | `acacia_sapling`: outline | `carrots`: outline | `potatoes`: outline | – | `poppy`: outline |
 
 ## Which ones
 
@@ -137,24 +137,16 @@ A name with a `*` stands for every color, wood or stone of it, and the number be
 
 ### Breaks at one click
 
-The player's game takes the block away at the first click, and the server breaks it when its own time is up. One that takes more than a second and a half is in sight again until then.
+The player's game takes the block away at the first click, and the server breaks it when its own time is up, half a second later at most. What takes longer than that by hand isn't here: it stays until the button has been down long enough, as on 26.4.1.
 
 | Versions | Blocks |
 |---|---|
-| 1.21.4 to 26.2 | `poplar_button` |
-| 1.19.4 to 1.21.3 | `poplar_pressure_plate` |
-| 1.19.4 to 1.21.1 | `pale_oak_pressure_plate` |
 | 1.15 to 1.21.1 | `pale_moss_block` |
 | 1.14 to 1.21.1 | `pale_moss_carpet` |
-| 1.19.3 | `cherry_pressure_plate` |
 | 1.16 to 1.18.2 | `sculk_vein` |
-| 1.8 to 1.16.5 | `candle`, `*_candle` (16), `ice_crystal`, `amethyst_cluster`, `large_amethyst_bud`, `medium_amethyst_bud`, `small_amethyst_bud`, `lightning_rod` (8), `big_dripleaf`, `big_dripleaf_stem` |
+| 1.8 to 1.16.5 | `candle`, `*_candle` (16), `big_dripleaf`, `big_dripleaf_stem` |
 | 1.14 to 1.16.5 | `glow_lichen`, `moss_carpet` |
 | 1.9 to 1.16.5 | `powder_snow` |
-| 1.14 to 1.14.4 | `soul_soil` |
-| 1.8 to 1.13.2 | `bamboo`, `lantern`, `soul_lantern`, `copper_lantern` (8), `bamboo_sapling` |
-| 1.13.1 to 1.13.2 | `crimson_nylium` |
-| 1.8 to 1.12.2 | `turtle_egg` |
 
 ### Not solid
 

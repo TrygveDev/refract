@@ -77,13 +77,16 @@ packets. What is left:
 
 - **Digs of a stand-in take as long as the real block's**, since the client gets the server's speed for them
   (`engine/dig_speed.calx`). What is left of blocks that go too early or too slowly:
-  - A block the client breaks with one click and the server doesn't: a lantern, a candle or an amethyst cluster as a plant or a
-    torch. One click is enough, where 26.4.1 wants the button held, and the server is through on its own time. *Measured* with bots (`one-click`).
-    Until then a block that takes it more than 1.5 seconds is in sight again, and a player who holds the button digs it as on 26.4.1 (*seen* in Mojang's own
-    1.8.9, 1.12.2, 1.16.5, 1.19.2, 1.20.4 and 1.21.1, scene `button-held.json`). What
-    goes as something without any hardness, such as a lantern as a torch, flickers. To want the button held, the engine would have to
-    tell one click from a held button, which clicks again every six ticks once the block is back.
-    No speed helps against a hardness of 0, only another stand-in, which is why infested stone is plain stone from 1.13 to 1.16.5.
+  - A block that goes as something without any hardness, such as amethyst as a flower, stays until the button has been down as long as on 26.4.1. The client has no digging
+    speed at all meanwhile, and Refract draws the cracks (*seen* in Mojang's own 1.8.9, 1.12.2, 1.13.2, 1.14.4 and 1.16.5, scene `one-click.json`, also with 300 ms there and back;
+    *measured* with bots, `one-click`). What is left of it:
+    - The first click still takes it away for as long as a word to the server and back needs. The game does that before anybody hears of the click.
+    - What the server needs ten ticks or less for goes with the click: a candle, dripleaf, and amethyst with an iron pickaxe. To show it again would take about as long.
+    - In the air or under water a player digs five times slower, which only the server knows. The cracks are through too soon there, and stand still until the block goes.
+    - The arm swings once in 11 ticks instead of 6 during such a dig, up to 1.20.4. The game works both out of the same number.
+    - Any speed above 0 is too much for a hardness of 0, so another stand-in is the only other way. That is why infested stone is plain stone from 1.13 to 1.16.5.
+  - A stand-in that is only softer than the block is in sight again after 1.5 seconds, and a player who holds the button digs it as on 26.4.1 (*seen* in Mojang's own
+    1.8.9, 1.12.2, 1.16.5, 1.19.2, 1.20.4 and 1.21.1, scene `button-held.json`).
   - A block that takes the client four ticks or less by itself can be gone before the help is there. It comes back once. With the texture
     pack that is, on 1.19 to 1.19.4, what goes as a chorus flower or as cherry leaves: cherry and pale oak planks, pale oak wood, copper grates and
     trial spawners. `cost` in `tools/textures/match.js` could prefer a carrier that is slower than the block over one that is faster.

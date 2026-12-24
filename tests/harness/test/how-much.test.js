@@ -122,7 +122,9 @@ test('the short table takes only the place between its two marks', () => {
 
 test('how blocks act is told from the shapes of both games', () => {
   const on = (id, name) => acts.get(id).get(name)
-  assert.deepEqual(on(47, 'lantern'), ['touch', 'open', 'outline']) // a torch
+  assert.deepEqual(on(47, 'lantern'), ['open', 'outline']) // a torch, which the engine keeps until the button has been down long enough
+  assert.ok(on(754, 'candle').includes('touch')) // the server is through in three ticks
+  assert.ok(!on(754, 'poppy')?.includes('touch')) // it breaks at one click everywhere
   assert.equal(on(498, 'lantern'), undefined) // 1.14's own
   assert.deepEqual(on(340, 'cobblestone_wall'), ['outline'])
   assert.equal(on(754, 'infested_stone'), undefined) // sent as plain stone, engine/textures/alike.calx

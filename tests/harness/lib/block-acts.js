@@ -1,4 +1,4 @@
-// How each block acts in an older client's hands: what the player bumps into, what they aim at, and what breaks at one click.
+// How each block acts in an older client's hands: what the player bumps into, what they aim at, and what breaks too soon.
 //
 // All of it from tables in the repository, so it needs neither Minecraft nor a built Refract: the shapes of every version's
 // blocks (`tools/blocks/shapes.mjs`), what each block state goes as, and what the pack shows it as.
@@ -9,6 +9,7 @@ import { above, below } from '../../../tools/textures/mappings.js'
 import { shownOn } from '../../../tools/textures/shown.js'
 import { DERIVED, outside } from '../../../tools/blocks/table.mjs'
 import { shapesOf } from '../../../tools/blocks/shapes.mjs'
+import { digTable } from './dig-table.js'
 import { repoRoot } from './paths.js'
 
 /** What can differ, in the order the page has it. */
@@ -44,13 +45,20 @@ function differs (ours, theirs) {
   const mine = known.get(ours)
   if (!mine.has(theirs)) {
     mine.set(theirs, [
-      // Nobody can click what there is nothing of to aim at, such as air.
-      theirs.touch && !ours.touch && theirs.aim.length && 'touch',
       !same(ours.hit, theirs.hit) && (!theirs.hit.length ? 'open' : !ours.hit.length ? 'closed' : 'form'),
       !same(ours.aim, theirs.aim) && 'outline'
     ].filter(Boolean))
   }
   return mine.get(theirs)
+}
+
+/** What the server needs longer for than so many ticks the engine keeps until then (`SHORT` in `engine/dig_speed.calx`). */
+const KEPT_FROM = 10
+let quick
+/** The states of 26.4.1 a player digs by hand in so few ticks that a game may break them at one click. */
+function brief () {
+  quick ??= new Set([...digTable().get(779)].flatMap(({ hardness, needsTool }, id) => hardness > 0 && hardness * (needsTool ? 100 : 30) <= KEPT_FROM + 0.01 ? [id] : []))
+  return quick
 }
 
 /** The states of 26.4.1 a client of `protocol` is shown as another one: with the pack, if the version gets one without asking for it. */
@@ -60,8 +68,8 @@ function shownInstead (protocol, pack) {
 }
 
 /**
- * The blocks that act otherwise on `protocol`, by name, each with what differs in any of its states: `touch` (breaks at one click),
- * `open` (solid, and the client walks in), `closed` (the other way round), `form` (another shape to bump into) and `outline`
+ * The blocks that act otherwise on `protocol`, by name, each with what differs in any of its states: `touch` (breaks at one click,
+ * and the server needs a moment), `open` (solid, and the client walks in), `closed` (the other way round), `form` (another shape to bump into) and `outline`
  * (another shape to aim at).
  */
 export function actsOtherwise (protocol, pack = protocol > 47) {
@@ -74,6 +82,8 @@ export function actsOtherwise (protocol, pack = protocol > 47) {
       if (protocol < 393 && DERIVED({ block, props })) continue
       const kind = theirs[down[as.get(id) ?? id]]
       if (!kind || !server[id]) throw new Error(`Protocol ${protocol} has no shape for ${block.name}`)
+      // Nobody can click what there is nothing of to aim at, such as air.
+      if (kind.touch && kind.aim.length && brief().has(id)) found.add('touch')
       for (const what of differs(server[id], kind)) {
         // Before 1.13 the one state of a wall that isn't left out has no post and no sides, which nobody can build. That a wall
         // has another outline is so on 1.13 too, where every state is compared.
