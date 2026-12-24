@@ -13,7 +13,7 @@ import steps.s315_316.entry as c
 import steps.s316_335.entry as d
 import steps.s340_393.chunk.{unpack}
 import types.v1161.{pack_spanning}
-import wire.{Reader, Writer, from_hex, to_hex}
+import wire.{MAX_STRING, Reader, Writer, from_hex, to_hex}
 
 fn find(lo: i32, hi: i32) -> Step? {
     return match (lo, hi) {
@@ -186,6 +186,27 @@ fn the_inventory_key_asks_for_the_window_of_what_the_player_rides() {
     assert(to_hex(out.body(out.to_server[0])) == "000700")
     _ = t.serverbound(key, [0], mut out)
     assert(out.to_server[0].id == id(335, Bound.Serverbound, "client_command") and to_hex(out.body(out.to_server[0])) == "00")
+}
+
+@test
+fn a_player_has_opened_their_inventory_before() {
+    var t = session(110, 335)
+    // Jumped 5 times, and nothing at all.
+    for stat in [some("stat.jump"), none] {
+        var had = Writer.new()
+        var want = Writer.new()
+        had.count(if stat == none { 0 } else { 1 })
+        want.count(if stat == none { 1 } else { 2 })
+        want.string("achievement.openInventory", MAX_STRING)
+        want.varint(1)
+        if let name = stat {
+            had.string(name, MAX_STRING)
+            had.varint(5)
+            want.string(name, MAX_STRING)
+            want.varint(5)
+        }
+        assert(down(mut t, "statistics", had.into_bytes(), "statistics") == want.into_bytes())
+    }
 }
 
 @test
