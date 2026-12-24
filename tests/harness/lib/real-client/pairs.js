@@ -24,6 +24,8 @@ export function pairs ({ names, meet }) {
     const has = (item, who = t.name) => t.test(`items entity ${who} container.* ${item}`)
     /** Until something is so, for as long as the other player may need. */
     const until = async (test, ms = 9000) => { for (const end = Date.now() + ms; Date.now() < end; await t.sleep(300)) if (await test()) return true; return false }
+    const boat = `@e[tag=b${lane},limit=1]`
+    const sits = (who) => t.test(`entity ${who} as ${who} on vehicle`)
     const middle = `${x} ${t.server.feet} 2`
     // A window's buttons that are counted from the top, as a book's are.
     const fromTop = (dx, y) => [t.display.width / 2 + dx * GUI_SCALE, y * GUI_SCALE]
@@ -246,9 +248,9 @@ export function pairs ({ names, meet }) {
       await act(`${who} rows the other`, turn, {
         before: () => { t.command(`fill ${x - 3} ${t.server.feet - 1} -3 ${x + 3} ${t.server.feet - 1} 9 minecraft:water`); t.command(`summon minecraft:oak_boat ${x + 0.5} ${t.server.feet} 1.5 {Tags:["b${lane}"]}`) },
         does: async () => {
-          t.command(`ride ${t.name} mount @e[tag=b${lane},limit=1]`)
+          t.command(`ride ${t.name} mount ${boat}`)
           await t.sleep(700)
-          t.command(`ride ${other} mount @e[tag=b${lane},limit=1]`)
+          t.command(`ride ${other} mount ${boat}`)
           await t.sleep(1200)
           shot('in one boat')
           t.display.keyDown('w')
@@ -256,8 +258,27 @@ export function pairs ({ names, meet }) {
           t.display.keyUp('w')
           await t.sleep(300)
           shot('rowed')
+          await t.sleep(700)
+          t.display.keyDown('shift')
+          await t.sleep(300)
+          t.display.keyUp('shift')
+          await t.sleep(900)
+          shot('the first is out')
+          expect(await sits(other), 'the other fell out with the first')
+          t.command(`ride ${t.name} mount ${boat}`)
+          await t.sleep(2000)
+          shot('the other way round')
+          t.command(`damage ${boat} 5 minecraft:player_attack by ${t.name}`)
+          await t.sleep(1500)
+          shot('the boat broke')
+          expect(!await sits(t.name) && !await sits(other), 'somebody still sits')
         },
-        sees: async () => { await t.sleep(2100); shot('in one boat'); await t.sleep(1300); shot('rowed') },
+        sees: async () => {
+          for (const [ms, what] of [[2100, 'in one boat'], [1300, 'rowed'], [1400, 'the first is out'], [1900, 'the other way round'], [2100, 'the boat broke']]) {
+            await t.sleep(ms)
+            shot(what)
+          }
+        },
         after: () => {
           t.command('kill @e[type=minecraft:oak_boat]')
           t.command(`fill ${x - 3} ${t.server.feet - 1} -3 ${x + 3} ${t.server.feet - 1} 9 minecraft:grass_block`)
