@@ -29,6 +29,10 @@ const MOVES_HAND: (i32, i32) = (107, 578)
 /// A held button clicks every four ticks, and the server answers every tick.
 const MOST: usize = 16
 
+/// How many ticks after the server's answer the swing of a click can still come. The two packets leave together, but the server can end a tick
+/// between them.
+const BEHIND: i64 = 2
+
 /// The off hand among the slots of `Hands`, and in the player's inventory.
 const OFF_HAND: i32 = 9
 const OFF_HAND_SLOT: i32 = 40
@@ -64,6 +68,8 @@ struct Click {
     did: bool = false
     /// The server's block there reacts to a click by itself.
     reacts: bool = false
+    /// The tick in which the server was through with it, if it was before the swing came.
+    over: i64? = none
 }
 
 /// The clicks of one connection's player.
@@ -102,8 +108,8 @@ impl Refusals {
     /// The server's packets that `watch` looks at.
     pub fn watched(self) -> List<i32> { return if self.moves { [self.done, self.abilities, self.block] } else { [self.done, self.abilities] } }
 
-    /// Looks at the client's packet `id` as it comes.
-    pub fn hears(self, c: mut Clicked, id: i32, body: List<u8>) {
+    /// Looks at the client's packet `id` as it comes, in tick `now`.
+    pub fn hears(self, c: mut Clicked, id: i32, body: List<u8>, now: i64) {
         if id != self.swing or c.waiting.is_empty() { return }
         var hand = 0
         if self.handed {
@@ -112,7 +118,8 @@ impl Refusals {
             hand = told
         }
         let last = c.waiting.len() - 1usize
-        if c.waiting[last].hand == hand { c.waiting[last].did = true }
+        let late = if let over = c.waiting[last].over { now - over > BEHIND } else { false }
+        if c.waiting[last].hand == hand and not late { c.waiting[last].did = true }
     }
 
     /// Looks at packet `id` on its way to the server, which `r` is at the start of.
@@ -127,34 +134,45 @@ impl Refusals {
         for _ in 0..3 { _ = try r.f32() }
         for _ in 0..2 { _ = try r.bool() }
         let sequence = try r.varint()
+        // No swing comes any more for a click before this one.
+        c.waiting.retain(|one| one.over == none)
         if c.waiting.len() >= MOST { _ = c.waiting.remove(0usize) }
         c.waiting.push(Click { sequence, hand, slot, had, at })
     }
 
-    /// Looks at the `body` of the server's packet `id`, one of `watched`. Returns what the client gets behind it.
-    pub fn watch(self, c: mut Clicked, hands: Hands, id: i32, body: List<u8>) -> List<Sent> {
-        var out = List<Sent>()
+    /// Looks at the `body` of the server's packet `id`, one of `watched`, in tick `now`. Returns what the client gets behind it.
+    pub fn watch(self, c: mut Clicked, hands: Hands, id: i32, body: List<u8>, now: i64) -> List<Sent> {
         var r = Reader.new(body.copy())
         // A packet that can't be read is reported by the step that reads it.
         if id == self.abilities {
             if let ok(flags) = r.u8() { c.creative = flags & CREATIVE != 0 }
             if c.creative { c.waiting.clear() }
-            return out
+            return []
         }
-        if c.waiting.is_empty() { return out }
+        if c.waiting.is_empty() { return [] }
         if id == self.block {
-            let ok(packed) = r.i64() else return out
-            let ok(state) = r.varint() else return out
+            let ok(packed) = r.i64() else return []
+            let ok(state) = r.varint() else return []
             let at = Position.unpack_xzy(packed)
             for i in 0usize..c.waiting.len() {
                 if c.waiting[i].at == at { c.waiting[i].reacts = reacts(state) }
             }
-            return out
+            return []
         }
-        let ok(sequence) = r.varint() else return out
+        let ok(sequence) = r.varint() else return []
+        for i in 0usize..c.waiting.len() {
+            if c.waiting[i].sequence <= sequence and c.waiting[i].over == none { c.waiting[i].over = some(now) }
+        }
+        return self.behind(mut c, hands)
+    }
+
+    /// What the client gets for clicks the server is through with: each stack the game took one off and the server still has. A click whose swing
+    /// hasn't come yet stays.
+    pub fn behind(self, c: mut Clicked, hands: Hands) -> List<Sent> {
+        var out = List<Sent>()
         var told = List<i32>()
         for one in c.waiting {
-            if one.sequence > sequence or not one.did or told.contains(one.slot) or (self.moves and one.reacts) { continue }
+            if one.over == none or not one.did or told.contains(one.slot) or (self.moves and one.reacts) { continue }
             let has = hands.stack(one.slot) else continue
             if has != one.had { continue }
             told.push(one.slot)
@@ -163,7 +181,7 @@ impl Refusals {
             has.write(mut w, false)
             out.push(Sent { id: self.inventory, body: w.into_bytes() })
         }
-        c.waiting.retain(|one| one.sequence > sequence)
+        c.waiting.retain(|one| one.over == none or not one.did)
         return out
     }
 }

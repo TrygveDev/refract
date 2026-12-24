@@ -69,6 +69,15 @@ impl Player {
         _ = self.server("abilities", w)
     }
 
+    // The arm swings. What the client gets for it.
+    fn swings(mut self, hand: i32) -> bool {
+        var arm = Writer.new()
+        if self.client >= 107 { arm.varint(hand) }
+        let out = self.send("arm_animation", arm)
+        let names = packet_names(self.client, State.Play, Bound.Clientbound)
+        return out.to_client.iter().any(|p| names[usize.wrap(p.id)] == "set_slot" or names[usize.wrap(p.id)] == "set_player_inventory")
+    }
+
     // The player clicks the top of the block at 1, 2, 3 with hand `hand`, and the game swings the arm if it `did` something. Returns the number the
     // server gets for it.
     fn clicks_block(mut self, hand: i32, did: bool = true) -> i32 ! Error {
@@ -111,11 +120,7 @@ impl Player {
             for _ in 0..2 { _ = try r.bool() }
             sequence = try r.varint()
         }
-        if did {
-            var arm = Writer.new()
-            if self.client >= 107 { arm.varint(hand) }
-            _ = self.send("arm_animation", arm)
-        }
+        if did { assert(not self.swings(hand), "{self.client}: before the answer") }
         return sequence
     }
 
@@ -157,6 +162,8 @@ fn a_stack_is_told_again_when_the_server_did_nothing() ! Error {
         let idle = try p.clicks_block(0, false)
         p.block(STONE_STATE)
         assert(not p.through(idle), "{client}: idle")
+        assert(p.swings(0), "{client}: the swing came behind the answer")
+        assert(not p.swings(0), "{client}: a swing in the air")
         // A lever.
         let pulled = try p.clicks_block(0)
         p.block(LEVER_STATE)
