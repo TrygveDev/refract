@@ -35,9 +35,10 @@ export const OFFERED_LATE = /S>C play custom_payload .*=> .*(?:resource_pack_sen
  * not there. `own`: yes, on a server that has a pack of its own. `early`: yes, and the player comes while the packs are
  * made. `late`: the same, and that takes so long that the question comes in the middle of the scene. `asked`, on 1.8: nothing at join, and yes
  * once the scene has clicked its way there in the chat. `by-hand`, on 1.8: the player has put the pack in themselves.
- * `sounds`: yes, on a server where somebody with such a game has been before, so the newer sounds are there too. In the others they are off.
+ * `sounds`: yes, on a server where somebody with such a game has been before, so the newer sounds are there too. `own-sounds`: the same on a server that
+ * has a pack of its own. In the others they are off.
  */
-export const ANSWERS = ['yes', 'no', 'broken', 'own', 'early', 'late', 'asked', 'by-hand', 'sounds']
+export const ANSWERS = ['yes', 'no', 'broken', 'own', 'early', 'late', 'asked', 'by-hand', 'sounds', 'own-sounds']
 /** Those that begin with the message in 1.8's chat, on a server with the settings it comes with. */
 export const BY_CHAT = ['asked', 'by-hand']
 
@@ -114,17 +115,17 @@ export const looksIntoOwn = (pack) => besideOwn(pack) && (pack.protocols[0] < 76
  * Refract's packs it fetches, and with `own` how often it asks for the server's. 1.8 is offered none unless the settings say so: `untouched` for a server whose
  * settings are as they came.
  */
-export function expected (version, answer, { untouched = false } = {}) {
+export function expected (version, answer, { untouched = false, sounds = false } = {}) {
   const pack = untouched && toProtocol(version) === 47 ? undefined : packFor(version)
   const one = pack ? 1 : 0
   if (answer === 'late' || BY_CHAT.includes(answer)) return { early: 0, late: 0, unasked: 0, fetched: 0 }
   // A game that holds several has the sounds in a pack beside it, and asks once about both.
-  if (answer === 'sounds') return { early: 0, late: one, unasked: 0, fetched: one && newerSounds(version).length && toProtocol(version) >= SEVERAL_PACKS ? 2 : one }
-  if (answer !== 'own') return { early: 0, late: one, unasked: 0, fetched: answer === 'no' ? 0 : one }
+  const all = one && sounds && newerSounds(version).length && toProtocol(version) >= SEVERAL_PACKS ? 2 : one
+  if (answer !== 'own') return { early: 0, late: one, unasked: 0, fetched: answer === 'no' ? 0 : all }
   // Every version is asked about the server's own before it is in the world. That yes counts for the server,
   // so where Refract offers its pack as well the game asks no more. Where Refract's lies beneath, both come
   // with that question and are loaded at once. A game that holds only one gets one of both.
-  return { early: 1, late: 0, unasked: pack && besideOwn(pack) && !looksIntoOwn(pack) ? 1 : 0, fetched: one, own: pack && oneOfBoth(pack) ? 0 : 1 }
+  return { early: 1, late: 0, unasked: pack && besideOwn(pack) && !looksIntoOwn(pack) ? 1 : 0, fetched: all, own: pack && oneOfBoth(pack) ? 0 : 1 }
 }
 
 /**
