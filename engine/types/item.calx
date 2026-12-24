@@ -2168,15 +2168,14 @@ impl Items {
     }
 
     // A registry entry by ID plus one, or VarInt 0 and the entry inline. False if the entry is a
-    // painting variant or jukebox song the destination's registry doesn't have (`Ids.paintings`,
-    // `Ids.songs`); what was written is then of no use.
+    // painting variant the destination's registry doesn't have (`Ids.paintings`); what was written
+    // is then of no use.
     fn holder(self, r: mut Reader, w: mut Writer, what: Inline) -> bool ! Error {
         let v = try r.varint()
         if v != 0 {
             let to = match what {
                 Inline.Sound => some(try self.ids.sound(v - 1)),
                 Inline.Painting => try self.ids.painting(v - 1),
-                Inline.Song => try self.ids.song(v - 1),
                 Inline.Instrument => try self.ids.instrument(v - 1),
                 _ => some(v - 1),
             }
@@ -2986,15 +2985,11 @@ fn slots_of_1_21_8_go_down_to_1_21_6() ! Error {
 }
 
 @test
-fn paintings_and_songs_follow_the_maps_a_step_sets() ! Error {
+fn paintings_follow_the_map_a_step_sets_and_songs_stay() ! Error {
     var items = Items.new(try Ids.between(772, 771))!
-    items.ids.maps.value.songs = some(by_name("a b c".split(" "), "a c".split(" ")))
     items.ids.maps.value.paintings = some(by_name("a b c".split(" "), "a c".split(" ")))
-    // jukebox_playable (55), by ID: song c (2, sent as 3) is 1; song b has no counterpart, so the
-    // component is left out.
-    assert((try run(items, "01010100370103", 0)) == "01010100370102")
-    assert((try run(items, "01010100370102", 0)) == "01010000")
-    // By name it stays.
+    // jukebox_playable (55), by ID and by name.
+    assert((try run(items, "01010100370103", 0)) == "01010100370103")
     assert((try run(items, "0101010037000162", 0)) == "0101010037000162")
     // So does a song that is written out: a sound "a" without a range, the text "x", 1 second, strength 1.
     let written = "010000016100080001783f80000001"
