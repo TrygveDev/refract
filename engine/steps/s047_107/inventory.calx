@@ -222,6 +222,9 @@ impl Handler<Store> for Progress {
     }
 }
 
+/// Where `entity_equipment` has what is on the head.
+const HEAD: i32 = 5
+
 struct Equipment {}
 
 impl Handler<Store> for Equipment {
@@ -233,8 +236,25 @@ impl Handler<Store> for Equipment {
         var body = Writer.new()
         body.varint(entity)
         body.i16(i16.wrap(if slot == 0 { 0 } else { slot - 1 }))
-        try send(mut ctx, mut body)
+        if slot == HEAD {
+            var stack = Writer.new()
+            try send(mut ctx, mut stack)
+            body.raw(ctx.store.hats.wears(entity, stack.into_bytes(), ctx.has_pack()))
+        } else {
+            try send(mut ctx, mut body)
+        }
         ctx.forward("entity_equipment", body)
+    }
+}
+
+/// Once per client tick: who wears what, if the client has got Refract's pack or lost it since the last (`hats`).
+pub fn wear_anew(ctx: mut Ctx<Store>) {
+    for (entity, stack) in ctx.store.hats.turned(ctx.has_pack()) {
+        var body = Writer.new()
+        body.varint(entity)
+        body.i16(i16.wrap(HEAD - 1))
+        body.raw(stack)
+        ctx.to_client("entity_equipment", body)
     }
 }
 

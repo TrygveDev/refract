@@ -14,11 +14,12 @@
 /// what is below goes too. If there is anything below, the client's y 0 is bedrock (`floored`).
 module steps.s754_755.world
 
-import nbt.tag.{Form, copy, read, write}
+import nbt.tag.{Form, copy, read, skip, write}
 import std.nbt.{Tag}
 import steps.s754_755.store.{Store}
 import steps.s754_755.window.{best}
 import types.chunk.{bits_for}
+import types.tiles.{copy_lifted, number_at}
 import types.v116
 import wire.{Position, Reader, Writer}
 
@@ -311,10 +312,11 @@ pub fn chunk(store: Store, first: i32, r: mut Reader, w: mut Writer) ! Error {
     var shown_entities = Writer.new()
     var count = 0
     for _ in 0usize..entities {
-        let tag = try read(mut r, Form.Named)
-        let y = block_entity_y(tag) + by
+        let start = r.mark()
+        try skip(mut r, Form.Named)
+        let y = ((try number_at(mut r, start, "y")) ?? 0) + by
         if shown(y) and not hidden(store, y) {
-            write(mut shown_entities, Form.Named, with_y(tag, y))
+            try copy_lifted(mut r, start, by, mut shown_entities)
             count += 1
         }
     }

@@ -2,11 +2,13 @@
 module steps.s340_393.entry_test
 
 import gen.packets.{packet_names}
+import gen.versions.{protocols}
 import nbt.tag.{Form, read, write}
 import pipeline.{Atlas, Mode, Output, Translator}
 import state.{Bound, State}
 import std.nbt.{Tag}
 import step.{Step}
+import steps.all.{step_between}
 import steps.s335_338.entry as grid
 import steps.s338_340.entry as keep
 import steps.s340_393.chunk.{unpack}
@@ -397,7 +399,8 @@ impl Room {
                 }
             } else if packet.id == id_of(340, "map_chunk") {
                 let (x, z) = (try r.i32(), try r.i32())
-                assert((try r.bool()) and (try r.varint()) == 1 << 4)
+                _ = try r.bool()
+                assert((try r.varint()) == 1 << 4)
                 _ = try r.varint()
                 assert((try r.u8()) == 4)
                 var palette = List<i32>()
@@ -459,9 +462,9 @@ fn chunk_of(x: i32, z: i32, blocks: List<(i32, i32, i32)>) -> Writer {
     return w
 }
 
-fn now(x: i32, z: i32, id: i32) -> Writer {
+fn now(x: i32, z: i32, id: i32, y: i32 = 64) -> Writer {
     var w = Writer.new()
-    w.position(Position { x: x, y: 64, z: z }, 393)
+    w.position(Position { x: x, y: y, z: z }, 393)
     w.varint(id)
     return w
 }
@@ -507,4 +510,146 @@ fn every_chest_of_a_storage_room_is_drawn() ! Error {
     try room.hears(mut t, "map_chunk", chunk_of(0, 0, here))
     try room.hears(mut t, "block_change", now(3, 5, south(0)))
     assert(room.chests.get((3, 5))! == (54, 3) and room.draws(1, 6, 5) == "..S..")
+}
+
+// The server's packet `name`, as a client gets it: whether a chunk is a full one, its sections, and how much of it is left behind those.
+fn chunk_for(t: mut Translator, client: i32, name: str, body: own Writer) -> List<(bool, i32, usize)> ! Error {
+    var out = Output.new()
+    _ = t.clientbound(id_of(393, name), body.into_bytes(), mut out)
+    for problem in out.problems { panic(problem.message) }
+    var found = List<(bool, i32, usize)>()
+    for packet in out.to_client {
+        if packet.id != id_of(client, "map_chunk") { continue }
+        var r = Reader.new(out.body(packet))
+        assert((try r.i32()) == 0 and (try r.i32()) == 0)
+        let full = try r.bool()
+        let mask = if client == 47 { i32(try r.u16()) } else { try r.varint() }
+        let size = try r.count(1usize << 20)
+        // One section: in 1.8 two bytes for each block, before that a palette, and the light of both kinds.
+        let section = if client == 47 { 12288usize } else {
+            let start = r.left()
+            assert((try r.u8()) == 4)
+            for _ in 0usize..try r.count(16usize) { _ = try r.varint() }
+            assert((try r.count(256usize)) == 256usize)
+            start - r.left() + 2048 + 4096
+        }
+        found.push((full, mask, size - section))
+    }
+    return found
+}
+
+/// A new chunk in the place of one the game has takes the mobs, frames and paintings in it out of sight up to 1.12.2.
+@test
+fn a_chunk_the_client_has_comes_as_a_partial_one() ! Error {
+    let some_blocks: List<(i32, i32, i32)> = [(1, 1, 1), (2, 2, 9)]
+    for client in [47, 107, 110, 335, 340] {
+        var atlas = Atlas.new(protocols(), packet_names, step_between)
+        var t = Translator.new(mut atlas, client, 393, Mode.Strict)!
+        t.set_state(State.Play)
+        let whole: List<(bool, i32, usize)> = [(true, 16, 256)]
+        let partial: List<(bool, i32, usize)> = [(false, 16, 0)]
+        assert((try chunk_for(mut t, client, "map_chunk", chunk_of(0, 0, some_blocks))) == whole, "{client}")
+        // Once more: the same section, and no biomes.
+        assert((try chunk_for(mut t, client, "map_chunk", chunk_of(0, 0, some_blocks))) == partial, "{client}")
+        // What came in that section, or went in another, changes nothing.
+        _ = try chunk_for(mut t, client, "block_change", now(3, 3, 1))
+        _ = try chunk_for(mut t, client, "block_change", now(3, 3, 0, y: 90))
+        assert((try chunk_for(mut t, client, "map_chunk", chunk_of(0, 0, some_blocks))) == partial, "{client}")
+        // With a block in a section the server says nothing of any more, it has to be a full one.
+        _ = try chunk_for(mut t, client, "block_change", now(3, 3, 1, y: 90))
+        assert((try chunk_for(mut t, client, "map_chunk", chunk_of(0, 0, some_blocks))) == whole, "{client}")
+        assert((try chunk_for(mut t, client, "map_chunk", chunk_of(0, 0, some_blocks))) == partial, "{client}")
+        // One that has gone is a new one.
+        var gone = Writer.new()
+        gone.i32(0)
+        gone.i32(0)
+        _ = try chunk_for(mut t, client, "unload_chunk", gone)
+        assert((try chunk_for(mut t, client, "map_chunk", chunk_of(0, 0, some_blocks))) == whole, "{client}")
+        // And so are all in a new world.
+        var world = Writer.new()
+        world.i32(0)
+        world.u8(0)
+        world.u8(0)
+        world.string(String("default"), 16)
+        _ = try chunk_for(mut t, client, "respawn", world)
+        assert((try chunk_for(mut t, client, "map_chunk", chunk_of(0, 0, some_blocks))) == whole, "{client}")
+    }
+}
+
+// What 1.12.2 gets for a packet of the server's: each packet's name and body.
+fn gets(t: mut Translator, name: str, body: str) -> String { return sent(mut t, name, from_hex(String(body))) }
+
+fn sent(t: mut Translator, name: str, body: List<u8>) -> String {
+    let id = packet_names(393, State.Play, Bound.Clientbound).position(|n| n == name)!
+    var out = Output.new()
+    _ = t.clientbound(i32.wrap(id), body, mut out)
+    assert(out.problems.is_empty(), "{name}: {out.problems.len()} problems")
+    return out.to_client.map(|p| "{packet_names(340, State.Play, Bound.Clientbound)[usize.wrap(p.id)]} {to_hex(out.body(p))}").join(", ")
+}
+
+// And for a mob of the `kind` at 8.5 64 8.5 that looks south.
+fn comes(t: mut Translator, id: i32, kind: i32) -> String {
+    var raw = Writer.new()
+    raw.varint(id)
+    raw.raw([0; 16])
+    raw.varint(kind)
+    for at in [8.5, 64.0, 8.5] { raw.f64(at) }
+    raw.raw([0; 9])
+    raw.u8(255)
+    return sent(mut t, "spawn_entity_living", raw.into_bytes())
+}
+
+const COD: i32 = 8
+
+@test
+fn a_fish_is_its_item_on_a_stand() {
+    var t = session(340)
+    let first = comes(mut t, 5, COD)
+    // Nobody sees the silverfish. A quarter to its left and a bit ahead of it, a block and a half down, is a stand that nobody sees either and that burns, so it
+    // isn't dark. It has no size, and a raw fish in its left hand.
+    let place = "4021800000000000404f3ea8000000004021 5a8000000000".replace(" ", "")
+    let stand = "85808080095e7a0c1b6f2d4e8600000000000000051e{place}000000000000000000000021 0b0010 0e07 43340000 42340000 c2b40000 ff".replace(" ", "")
+    assert(first.starts_with("spawn_entity_living 05") and first.ends_with(", spawn_entity_living {stand}, entity_equipment 858080800901015d01000000, entity_metadata 05000020ff"), first)
+    // Its data leaves it unseen, and it goes a block along x, turns to the west, and does both.
+    assert(gets(mut t, "entity_metadata", "05000001ff") == "entity_metadata 05000021ff")
+    assert(gets(mut t, "rel_entity_move", "0510000000000001") == "rel_entity_move 0510000000000001, entity_move_look 8580808009100000000000000000")
+    let turned = gets(mut t, "entity_look", "05400001")
+    assert(turned == "entity_look 05400001, entity_move_look 8580808009f92c0000012c400000", turned)
+    let both = gets(mut t, "entity_move_look", "05f00000100000000001")
+    assert(both == "entity_move_look 05f00000100000000001, entity_move_look 8580808009f6d40010fed4000000", both)
+    // Far off it is told the place.
+    let far = gets(mut t, "entity_teleport", "05405900000000000040500000000000004021000000000000000001")
+    assert(far.contains(", entity_teleport 85808080094059100000000000"), far)
+    // It is gone with the fish, and a silverfish and a cow have none.
+    assert(gets(mut t, "entity_destroy", "0105") == "entity_destroy 0105, entity_destroy 018580808009")
+    for kind in [10, 61] { assert(not comes(mut t, 5, kind).contains(", "), "{kind}") }
+}
+
+@test
+fn a_fish_is_as_it_was_while_its_item_would_mislead() {
+    var t = session(340)
+    _ = comes(mut t, 6, COD)
+    _ = comes(mut t, 7, 10)
+    // It rides and is ridden, is invisible, and has a name that always shows, which those games don't show of what is invisible.
+    for (packet, off, on) in [("set_passengers", "070106", "0700"), ("set_passengers", "060107", "0600"), ("entity_metadata", "06000020ff", "06000000ff"), ("entity_metadata", "06030701ff", "06030700ff")] {
+        let without = gets(mut t, packet, off)
+        assert(without.contains(", entity_destroy 018680808009, entity_metadata 060000"), without)
+        let with = gets(mut t, packet, on)
+        assert(with.contains(", spawn_entity_living 86808080095e7a") and with.ends_with(", entity_metadata 06000020ff"), with)
+    }
+    // What it rides is gone.
+    _ = gets(mut t, "set_passengers", "070106")
+    let off = gets(mut t, "entity_destroy", "0107")
+    assert(off.contains(", spawn_entity_living 8680808009"), off)
+}
+
+@test
+fn so_many_fish_swim_at_once() {
+    var t = session(340)
+    var stands = 0
+    for id in 200..400 { if comes(mut t, id, COD).contains(", ") { stands += 1 } }
+    assert(stands == 128, "{stands}")
+    // Where one goes the next that comes has room.
+    _ = gets(mut t, "entity_destroy", "01c801")
+    assert(comes(mut t, 200, COD).contains(", "))
 }

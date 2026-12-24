@@ -25,13 +25,12 @@
 module textures.gathering
 
 import gen.sounds.{MARK}
-import gen.versions.{game_version}
 import std.bytes.{hex}
 import std.hash.{sha1}
 import std.zip.{Zip as Reading}
 import std.zlib.{crc32}
 import textures.joining
-import textures.joined.{Own, PIECE as LINES_PIECE, mark_of, own_of, whose}
+import textures.joined.{Own, PIECE as LINES_PIECE, games, mark_of, most_for, own_of, whose}
 import textures.joining.{Answer, Ask, Host, PIECE, is_outside, listing_file, own_list, own_piece}
 import textures.listing.{Listing}
 import textures.looks.{Pack, pack_for, packs, place_of}
@@ -174,13 +173,6 @@ pub fn name_for(protocol: i32) -> String {
 /// Whether a game of `protocol` holds only one of a server's packs, so that the sounds have to share it.
 pub fn holds_one(protocol: i32) -> bool {
     return protocol < ALONE_FROM
-}
-
-// Who gets the pack whose first protocol is `protocol`: "1.16.2 to 1.16.5".
-fn games(protocol: i32) -> String {
-    let its = if let pack = pack_for(protocol) { pack.protocols.copy() } else { [protocol] }
-    let (first, last) = (game_version(its[0]) ?? "{its[0]}", game_version(its[its.len() - 1]) ?? "{its[its.len() - 1]}")
-    return if first == last { first } else { "{first} to {last}" }
 }
 
 // Where a recording is in the zip, and its CRC-32. It is nowhere yet if `at` is 0, as every zip begins with something else.
@@ -380,15 +372,12 @@ pub fn want_again<H: Host>(h: mut H, protocol: i32, tick: i64) {
     h.remember(now.write())
 }
 
-/// The largest pack of a server's that a game takes, in bytes. *Read in their code:* 1.8 to 1.14.4, 1.15.2 to 1.17.1, and 1.18.2 on.
-fn most_for(protocol: i32) -> usize {
-    return if protocol < 578 { 52428800 } else if protocol < 758 { 104857600 } else { 262144000 }
-}
-
 /// What Calcite has up for a plugin, all its packs together (its docs, "Resource packs").
 const TOGETHER: usize = 1073741824
 /// More than the packs with nothing but sounds have together.
-const ALONE_TOGETHER: usize = 100000000
+const ALONE_TOGETHER: usize = 60000000
+// What the lines of the files and the file of the sounds take in one of them is no more than this.
+const LINES_OF_SOUNDS: usize = 1000000
 
 // Whether one more pack of `size` bytes with `theirs` in it leaves room for all that matters more: Refract's own packs, and for every version that holds one pack
 // each of the others, the server's own and the plugins', with the textures.
@@ -413,8 +402,7 @@ pub fn want_with<H: Host>(h: mut H, protocol: i32, url: String, theirs: Own) {
     if newer_for(protocol) == none or not holds_one(protocol) { return }
     var now = recalled(h)
     if now.jobs.len() == JOBS or now.jobs.any(|j| j.protocol == protocol and j.is_with(url, theirs)) { return }
-    // What the lines of its files and the file of the sounds take is no more than this.
-    var size = theirs.size + pack.size + 1000000
+    var size = theirs.size + pack.size + LINES_OF_SOUNDS
     for one in recordings_for(protocol) { size += one.size }
     if size > most_for(protocol) {
         h.say("Players on {games(protocol)} hear the closest old sounds for newer ones: with {whose(url)}, the newer textures and the newer sounds, theirs would be over the {most_for(protocol) / 1048576} MB their game takes")
@@ -1263,13 +1251,14 @@ fn the_packs_with_the_servers_own_leave_room_for_those_without_the_sounds() {
     var alone = 0usize
     for pack in packs() {
         if holds_one(pack.protocols[0]) { continue }
+        alone += LINES_OF_SOUNDS
         for one in recordings_for(pack.protocols[0]) { alone += one.size }
     }
     assert(alone < ALONE_TOGETHER, "{alone}")
     let (_, there) = with_own()
     var theirs = there.done[0].2.copy()
     var fit = List<usize>()
-    for size in [1000000usize, 10000000, 25000000, 46000000] {
+    for size in [1000000usize, 10000000, 25000000, 50000000] {
         var h = Pretend {}
         theirs.size = size
         for pack in packs() { want_with(mut h, pack.protocols[0], String(joining.URL), theirs) }
