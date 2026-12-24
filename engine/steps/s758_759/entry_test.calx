@@ -10,7 +10,6 @@ import std.nbt.{Tag}
 import step.{Step, expect_complete}
 import steps.s758_759.clientbound.{pack}
 import steps.s758_759.entry.{step}
-import types.tags.{restore}
 import wire.{MAX_STRING, Position, Writer, from_hex, to_hex}
 
 @test
@@ -659,12 +658,16 @@ fn tags_keep_1_18_2s_registries() ! Error {
     want.string(s("minecraft:vibrations"), MAX_STRING)
     want.varint(1)
     want.varint(7)
+    // With the two item tags 1.19 has no more, empty as what they were made of isn't sent.
     want.string(s("minecraft:item"), MAX_STRING)
-    want.varint(1)
+    want.varint(3)
     want.string(s("minecraft:logs"), MAX_STRING)
     want.varint(1)
     want.varint(1)
-    try restore(758, mut want)
+    for name in ["carpets", "occludes_vibration_signals"] {
+        want.string("minecraft:{name}", MAX_STRING)
+        want.varint(0)
+    }
     let got = down(mut t, "tags", w)
     assert(got == [cb("tags", want)], "{got}")
 }
