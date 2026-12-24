@@ -63,7 +63,7 @@ import std.zlib.{crc32}
 import textures.bones.{Role, bones, sheet_of, walk_of}
 import textures.classes.{Class}
 import textures.cutout.{Cloth, cut_out}
-import textures.picture.{Seen, seen, tinted}
+import textures.picture.{Seen, dots_of, tinted}
 import textures.shapes.{Given, animation, shape}
 import textures.turned.{turn_models}
 import textures.walks.{Pace, dangling, looks, pace}
@@ -720,7 +720,7 @@ fn changed(kind: u8, r: mut Reader, plain: List<u8>, originals: List<u8>) -> Lis
         for i in 0usize..more {
             let bytes = try original(mut r, originals)
             // Behind the classes of a model there is its picture.
-            if kind == 7 and i == more - 1 { dots = some(try seen(bytes)) } else { classes.push(try Class.read(bytes)) }
+            if kind == 7 and i == more - 1 { dots = some(try dots_of(bytes)) } else { classes.push(try Class.read(bytes)) }
         }
         let method = try r.string(MAX_STRING)
         let (width, height, scale, lower, picture) = (try r.varint(), try r.varint(), try r.varint(), try r.varint(), try r.string(MAX_STRING))
