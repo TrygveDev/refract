@@ -176,7 +176,9 @@ export function cost (block, look, carrier, now, protocol, slowly = false) {
   const tint = look.shape.tinted ? mine.tint : null
   if (tint && tint !== its.tint && (its.tint || tint === 'own')) return 'shape'
   if (mine.climbs !== its.climbs) return 'shape'
-  if (facts.friction !== block.facts.friction && now.facts.friction === block.facts.friction) return 'shape'
+  // Up to 1.12.2 no block slides quite as blue ice does, so what counts is how near each comes to it.
+  const slides = f => Math.abs(f.friction - block.facts.friction)
+  if (slides(facts) > slides(now.facts) + 1e-6) return 'shape'
   // Redstone ore that is lit gives 9, and nobody lights a room with it.
   if (real.light > 9 && Math.abs(real.light - is.light) > Math.abs(real.light - now.is.light)) return 'light'
 

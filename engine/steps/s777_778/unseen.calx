@@ -12,7 +12,7 @@ module steps.s777_778.unseen
 import nbt.tag.{Form, copy, write}
 import std.nbt.{Tag}
 import steps.s777_778.maps.{Maps}
-import types.patch.{CUSTOM_DATA, GLINT, LORE, Patch, TOOLTIP_DISPLAY}
+import types.patch.{CUSTOM_DATA, GLINT, JUKEBOX_PLAYABLE_778, LORE, OMEN_LEVEL_778, POTION_CONTENTS_778, Patch, TOOLTIP_DISPLAY}
 import wire.{Reader, Writer}
 import words.lookup.{Known, find}
 
@@ -106,9 +106,10 @@ impl Unseen {
         }
     }
 
-    /// Gives the stack its lines, unless it is one nobody reads them of (`lines` is false), and the glint.
-    pub fn show(self, patch: mut Patch, maps: Maps, lines: bool) ! Error {
-        if patch.unseen.is_empty() { return }
+    /// Gives the stack its lines, unless it is one nobody reads them of (`lines` is false), and the glint. `others` are those of
+    /// something else the client lacks, each with the component it is about: a song (`own_lines`) or what a potion does (`brews`).
+    pub fn show(self, patch: mut Patch, maps: Maps, lines: bool, others: List<(i32, Tag)>) ! Error {
+        if patch.unseen.is_empty() and others.is_empty() { return }
         var note = 0
         if not patch.shines and not patch.says(GLINT) and patch.unseen.any(|e| e.0 == ENCHANTMENTS) {
             var one = Writer.new()
@@ -129,16 +130,18 @@ impl Unseen {
             r.copy_rest_to(mut own_lines)
         }
         if not hidden.contains(LORE) {
+            for (about, line) in others {
+                if hidden.contains(about) or before + n >= MAX_LINES { continue }
+                try put(mut body, line.copy(), maps)
+                n += 1usize
+            }
             // What is in a book comes first, as in the newest game.
             for from in [STORED_ENCHANTMENTS, ENCHANTMENTS] {
                 if hidden.contains(from) { continue }
                 for (c, id, level) in patch.unseen {
                     if c != from or before + n >= MAX_LINES { continue }
                     let line = self.line(id, level) else continue
-                    var one = Writer.new()
-                    write(mut one, Form.Nameless, some(line))
-                    var r = Reader.new(one.into_bytes())
-                    try maps.text(mut r, mut body)
+                    try put(mut body, line, maps)
                     n += 1usize
                 }
             }
@@ -155,15 +158,23 @@ impl Unseen {
     }
 }
 
+/// Adds `line` in the client's form to those in `body`.
+pub fn put(body: mut Writer, line: own Tag, maps: Maps) ! Error {
+    var one = Writer.new()
+    write(mut one, Form.Nameless, some(line))
+    var r = Reader.new(one.into_bytes())
+    try maps.text(mut r, mut body)
+}
+
 // The components of the stack that the game says nothing of, in 26.4's numbering.
 fn hides(patch: Patch, maps: Maps) -> List<i32> ! Error {
     let body = patch.body_of(TOOLTIP_DISPLAY) else return []
     var r = Reader.new(body)
-    if try r.bool() { return [ENCHANTMENTS, STORED_ENCHANTMENTS] }
+    if try r.bool() { return [ENCHANTMENTS, STORED_ENCHANTMENTS, JUKEBOX_PLAYABLE_778, POTION_CONTENTS_778, OMEN_LEVEL_778] }
     var out = List<i32>()
     for _ in 0usize..(try r.count(MAX_LINES)) {
         let kind = try r.varint()
-        for c in [ENCHANTMENTS, STORED_ENCHANTMENTS, LORE] {
+        for c in [ENCHANTMENTS, STORED_ENCHANTMENTS, LORE, JUKEBOX_PLAYABLE_778, POTION_CONTENTS_778, OMEN_LEVEL_778] {
             if (try maps.component(c)) == some(kind) { out.push(c) }
         }
     }

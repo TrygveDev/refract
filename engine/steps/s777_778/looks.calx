@@ -12,7 +12,7 @@
 module steps.s777_778.looks
 
 import mappings.lookup.{IdMap}
-import textures.looks.{How, Item, Looks, MODEL_BASE, Run}
+import textures.looks.{How, Item, Looks, MOB_BASE, MODEL_BASE, Run}
 import textures.theirs.{Hidden}
 import textures.worn.{Base}
 import types.patch.{ATTRIBUTE_MODIFIERS, CUSTOM_DATA, CUSTOM_MODEL_DATA, DAMAGE, EQUIPPABLE, ITEM_MODEL, MAX_DAMAGE, Patch, TOOLTIP_DISPLAY, UNBREAKABLE}
@@ -264,6 +264,11 @@ impl ItemLooks {
         if self.how != How.Worn {
             return
         }
+        // The wear of what armor stands wear for a mob's part is a model already (`likeness`).
+        if patch.says(CUSTOM_MODEL_DATA) and patch.says(UNBREAKABLE) and (try model_of(patch)) == MOB_BASE {
+            try patch.take_out(CUSTOM_MODEL_DATA, CUSTOM_MODEL_DATA)
+            return
+        }
         let found = self.find(item)
         let kind = match found {
             some(i) => i.goes_as ?? item,
@@ -331,6 +336,13 @@ fn whole(patch: Patch, c: i32) -> i32? ! Error {
     let body = patch.body_of(c) else return none
     var r = Reader.new(body)
     return some(try r.varint())
+}
+
+// The first number of a stack's `custom_model_data`, or 0.
+fn model_of(patch: Patch) -> i32 ! Error {
+    let body = patch.body_of(CUSTOM_MODEL_DATA) else return 0
+    var r = Reader.new(body)
+    return if (try r.varint()) > 0 { i32.saturate(try r.f32()) } else { 0 }
 }
 
 fn count(n: i32) -> Writer {

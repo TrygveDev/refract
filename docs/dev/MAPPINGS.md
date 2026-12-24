@@ -291,6 +291,31 @@ enchantments that names none, and up to 1.12.2 one with the number -1, since the
 `Refract|unseen` in the item's own data is the number of lines, plus 1024 if the glint is ours. When a creative player hands the
 stack back, `unshow` takes them off by it.
 
+### Lines a stand-in writes by itself
+
+Some kinds of items write a line of their own below the name. Up to 1.20.4 Pigstep said "C418 - 13" and the pattern of a breeze "Globe", each below
+the right name, because the game wrote what it knows of the item it showed. `steps/s777_778/own_lines.calx` has the discs, the banner patterns, the two
+bottles that are a potion, and the vault, which is a spawner. For a client that lacks one it hides that line with `tooltip_display`, which is
+`hide_additional_tooltip` up to 1.21.4 and `HideFlags` 32 up to 1.20.4.
+
+A disc is called "Music Disc" like every other, so the line is replaced: by one above the lore, as for enchantments, and from 1.21 on by
+`jukebox_playable` on the stack, which makes the game write it. `Refract|line` in the item's own data says which it was, and `unshow` takes it off.
+A stack that has its own `tooltip_display` or `jukebox_playable` keeps it.
+
+### Potions a game lacks
+
+A game that doesn't know a potion calls it "Uncraftable Potion", writes "No Effects" and paints the bottle pink, and 1.8 makes a bottle of water of it. So `steps/s777_778/brews.calx`
+gives a stack whose potion, or one of whose effects, the client lacks
+
+- its name: `item_name`, and from 1.21.2 on `custom_name`, because there the potion's own name goes before the first;
+- the color the newest game mixes from the effects. Up to 1.10.2 a stack can't say its color, so there it is the potion whose bottle looks most like it;
+- what it does, as lines above the item's own and in the client's own words where it has them. All of them are ours and the game's own are hidden, also of the effects it knows: it gets freezing as slowness.
+
+A potion that is only effects of a plugin, all of them known, needs none of that but the color: up to 1.20.4 the game paints it pink whatever is in it. An ominous bottle has its omen as a line up to 1.20.4.
+
+`Refract|brew` in the item's own data says which potion it was, plus 256 if the color is ours, 512 if the name is and 1024 if the hiding is. A stack that comes back is by that what it was.
+An effect or a potion of a new version goes into the tables of `brews.calx`, with the first protocol that has it.
+
 ### Creative stacks
 
 A server in creative mode keeps the stack the player's game sends, and an older game only sends what it knows. So each

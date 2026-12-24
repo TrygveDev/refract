@@ -315,8 +315,9 @@ impl<S> Ctx<S> {
 
     /// Tells the engine which newer mobs have a look in the pack the client has now, and how it tells an item's models apart
     /// (`likeness`). At most `most` mobs are shown so, none before the sheets are there (`sheets`), and with an empty list none any longer.
-    pub fn likenesses(mut self, looks: List<Mob>, how: How, most: usize) {
-        self.effects.push(Effect.Likenesses { looks: looks.copy(), how: how, most: most })
+    /// `later` is whether there may be a pack yet: the mobs that come until then have to be known.
+    pub fn likenesses(mut self, looks: List<Mob>, how: How, most: usize, later: bool = false) {
+        self.effects.push(Effect.Likenesses { looks: looks.copy(), how: how, most: most, later: later })
     }
 
     /// Asks the host for the sheets of the mobs in the packs. They come as a `custom_payload` of the server's on the channel `SHEETS` of
@@ -329,6 +330,9 @@ impl<S> Ctx<S> {
     pub fn sheets(mut self, bytes: List<u8>) {
         self.effects.push(Effect.Sheets(bytes.copy()))
     }
+
+    /// Tells the engine whether the player is a spectator who would see the armor stands that show mobs before 1.19.4 (`likeness`).
+    pub fn haunts(mut self, on: bool) { self.effects.push(Effect.Haunts(on)) }
 
     /// Has the host send the client the chunks and the items it has once more, for one that is shown them otherwise
     /// from now on. They come through every step as they did the first time. Nothing happens while `hold` still keeps all of

@@ -32,6 +32,16 @@ impl Handler<Store> for PlayerCommand {
     }
 }
 
+/// `use_entity`: a click on the happy ghast the player sits on goes nowhere (`seats`). 26.4.1's game never aims at it, and one blow would hurt it.
+pub struct UseEntity {}
+
+impl Handler<Store> for UseEntity {
+    fn run(ctx: mut Ctx<Store>) ! Error {
+        let at = try ctx.r.varint()
+        if ctx.store.mount != some(at) { ctx.pass() }
+    }
+}
+
 /// `set_creative_slot` (vanilla `set_creative_mode_slot`): the stack's item, and the painting
 /// variant in its components.
 pub struct SetCreativeModeSlot {}

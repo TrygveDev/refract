@@ -1,0 +1,188 @@
+/// How a player glides, and how a rocket pulls them, for a game that knows only the first (`rockets`).
+module steps.s315_316.flight
+
+import std.math.{PI, cos, sin}
+
+/// How hard the rocket pulls.
+const TOWARD: f64 = 1.5
+const HALF: f64 = 0.5
+const MORE: f64 = 0.1
+
+/// For how many moves behind the last push the speed is still reckoned from it. The next rocket may be let off before the client has told of any.
+const REMEMBERED: i32 = 20
+
+/// More rockets than anyone has on them at a time.
+const MOST: usize = 16
+
+/// A place or a speed.
+pub struct Way {
+    pub x: f64 = 0.0
+    pub y: f64 = 0.0
+    pub z: f64 = 0.0
+}
+
+/// The client's player: how they fly, and the rockets that carry them.
+pub struct Flight {
+    pub player: i32 = -1
+    pub glides: bool = false
+    rockets: List<i32> = []
+    // Where the player was last.
+    at: Way? = none
+    pub yaw: f64 = 0.0
+    pub pitch: f64 = 0.0
+    // The speed the client was sent last, and for how many moves it is still good.
+    speed: Way = Way {}
+    left: i32 = 0
+}
+
+// How a player who glides with speed `v` moves in the next tick (`EntityLivingBase.moveEntityWithHeading`, 1.9.4 jar, and the same still in
+// `LivingEntity.updateFallFlyingMovement`, 26.4.1 jar).
+fn glide(v: Way, yaw: f64, pitch: f64) -> Way {
+    let look = looks(yaw, pitch)
+    let level = cos(pitch * PI / 180.0)
+    let flat = level.abs()
+    let fast = (v.x * v.x + v.z * v.z).sqrt()
+    let lift = level * level
+    var (x, y, z) = (v.x, v.y - 0.08 + lift * 0.06, v.z)
+    if flat > 0.0 {
+        if y < 0.0 {
+            let turned = y * -0.1 * lift
+            y += turned
+            x += look.x * turned / flat
+            z += look.z * turned / flat
+        }
+        if pitch < 0.0 {
+            let turned = fast * -sin(pitch * PI / 180.0) * 0.04
+            y += turned * 3.2
+            x -= look.x * turned / flat
+            z -= look.z * turned / flat
+        }
+        x += (look.x / flat * fast - x) * 0.1
+        z += (look.z / flat * fast - z) * 0.1
+    }
+    return Way { x: x * 0.99, y: y * 0.98, z: z * 0.99 }
+}
+
+// The way a player looks, as long as one block.
+fn looks(yaw: f64, pitch: f64) -> Way {
+    let (turn, tilt) = (yaw * PI / 180.0, pitch * PI / 180.0)
+    return Way { x: -sin(turn) * cos(tilt), y: -sin(tilt), z: cos(turn) * cos(tilt) }
+}
+
+// The speed `v` after a tick of one rocket.
+fn pull(v: Way, look: Way) -> Way {
+    let one = |now: f64, way: f64| now + way * MORE + (way * TOWARD - now) * HALF
+    return Way { x: one(v.x, look.x), y: one(v.y, look.y), z: one(v.z, look.z) }
+}
+
+impl Flight {
+    /// The player has come to `to`, or not moved, and stands on the ground or not. Returns the speed to go on with if a rocket carries them.
+    pub fn moved(mut self, to: Way?, stands: bool) -> Way? {
+        let from = self.at
+        if let place = to { self.at = some(place) }
+        if not self.glides or stands {
+            self.left = 0
+            return none
+        }
+        if self.rockets.is_empty() and self.left == 0 { return none }
+        var gone = Way {}
+        if let place = to {
+            if let before = from { gone = Way { x: place.x - before.x, y: place.y - before.y, z: place.z - before.z } }
+        }
+        var v = if self.left > 0 { glide(self.speed, self.yaw, self.pitch) } else { gone }
+        // Whoever flies against something stops there and then, and goes no further that way.
+        if gone.x == 0.0 { v.x = 0.0 }
+        if gone.y == 0.0 { v.y = 0.0 }
+        if gone.z == 0.0 { v.z = 0.0 }
+        if self.rockets.is_empty() {
+            self.left -= 1
+            self.speed = v
+            return none
+        }
+        let look = looks(self.yaw, self.pitch)
+        for _ in self.rockets { v = pull(v, look) }
+        self.speed = v
+        self.left = REMEMBERED
+        return some(v)
+    }
+
+    /// `rocket` hangs on the entity `on`, or on nobody with 0.
+    pub fn hangs(mut self, rocket: i32, on: i32) {
+        self.lets_go(rocket)
+        if on == self.player and on > 0 and self.rockets.len() < MOST { self.rockets.push(rocket) }
+    }
+
+    /// `rocket` is gone.
+    pub fn lets_go(mut self, rocket: i32) { self.rockets.retain(|id| id != rocket) }
+}
+
+impl Flight {
+    /// The server has put the player somewhere, where they stand still.
+    pub fn placed(mut self) {
+        self.at = none
+        self.left = 0
+    }
+
+    /// Whether any rocket carries the player.
+    pub fn carried(self) -> bool { return not self.rockets.is_empty() }
+}
+
+// A player who glides for three seconds and has a rocket on them for the first half, in a game that knows how a rocket
+// pulls, and in one that is told of it `late` ticks after each of its moves.
+@test
+fn who_is_told_of_the_pull_gets_as_far_as_who_knows_it() {
+    for pitch in [0.0, -20.0, 30.0] {
+        let look = looks(0.0, pitch)
+        for late in [0usize, 2, 4, 8] {
+            var (knows, knows_at) = (Way { z: 0.8 }, Way {})
+            var (told, told_at) = (knows, Way {})
+            var f = Flight { player: 7, glides: true, pitch: pitch }
+            _ = f.moved(some(told_at), false)
+            f.hangs(3, 7)
+            // What is on its way to the client.
+            var sent = List<Way?>()
+            for _ in 0usize..late { sent.push(none) }
+            for tick in 0..60 {
+                if tick == 30 { f.lets_go(3) }
+                knows = glide(knows, 0.0, pitch)
+                knows_at = Way { x: knows_at.x + knows.x, y: knows_at.y + knows.y, z: knows_at.z + knows.z }
+                if tick < 30 { knows = pull(knows, look) }
+                told = glide(told, 0.0, pitch)
+                told_at = Way { x: told_at.x + told.x, y: told_at.y + told.y, z: told_at.z + told.z }
+                sent.push(f.moved(some(told_at), false))
+                if let v = sent.remove(0usize) { told = v }
+                assert(told.z < 2.2, "{told.z}")
+            }
+            // Behind by the ticks it took the first push to come, and no more.
+            let behind = knows_at.z - told_at.z
+            assert(behind > -0.01 and behind < 0.2 + 1.2 * f64.nearest(late), "{pitch} {late}: {knows_at.z} {told_at.z}")
+        }
+    }
+}
+
+@test
+fn who_hits_a_wall_or_stands_is_pushed_no_further() {
+    var f = Flight { player: 7, glides: true, yaw: -45.0 }
+    _ = f.moved(some(Way { y: 80.0 }), false)
+    assert(f.moved(some(Way { x: 1.0, y: 80.0, z: 1.0 }), false) == none)
+    // Another player's rocket, and one on nobody.
+    f.hangs(3, 8)
+    f.hangs(4, 0)
+    assert(not f.carried())
+    f.hangs(5, 7)
+    for tick in 2..20 {
+        let v = f.moved(some(Way { x: f64(tick), y: 80.0 - f64(tick) * 0.1, z: f64(tick) }), false)!
+        assert((v.x - v.z).abs() < 1e-9 and v.x > 0.9)
+    }
+    // Against a wall in the east the speed that way starts at nothing each tick.
+    let v = f.moved(some(Way { x: 19.0, y: 77.0, z: 20.0 }), false)!
+    assert(v.x < 0.61 and v.z > 1.1)
+    // On the ground nobody is pulled, and what is left of it is forgotten.
+    assert(f.moved(some(Way { x: 19.0, y: 76.0, z: 21.0 }), true) == none)
+    // The server has put the player elsewhere: they stand still there, and the way to it is no speed.
+    f.placed()
+    let again = f.moved(some(Way { x: 500.0, y: 90.0, z: 500.0 }), false)!
+    assert(again.x < 0.61 and again.z < 0.61)
+    f.glides = false
+    assert(f.moved(some(Way { x: 501.0, y: 90.0, z: 501.0 }), false) == none)
+}

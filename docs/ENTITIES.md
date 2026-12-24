@@ -50,21 +50,60 @@ its size below goes on deciding what a click or a blow hits. [MOB_LOOKS](dev/MOB
 
 | Entity | Shown as itself on |
 |---|---|
-| Armadillo | 1.19.4 to 1.20.4 |
-| Bogged | 1.19.4 to 1.20.4 |
-| Breeze | 1.19.4 to 1.20.2 |
-| Copper Golem | 1.19.4 to 1.21.8 |
-| Creaking | 1.19.4 to 1.21.1 |
-| Frostbite | 1.19.4 to 26.3 |
+| Allay | 1.9 to 1.18.2 |
+| Armadillo | 1.9 to 1.20.4 |
+| Axolotl | 1.9 to 1.16.5 |
+| Bee | 1.9 to 1.14.4 |
+| Bogged | 1.9 to 1.20.4 |
+| Breeze | 1.9 to 1.20.2 |
+| Camel | 1.9 to 1.19.2 |
+| Cod | 1.9 to 1.12.2 |
+| Copper Golem | 1.9 to 1.21.8 |
+| Creaking | 1.9 to 1.21.1 |
+| Dolphin | 1.9 to 1.12.2 |
+| Drowned | 1.9 to 1.12.2 |
+| Evoker | 1.9 to 1.10.2 |
+| Fox | 1.9 to 1.13.2 |
+| Frog | 1.9 to 1.18.2 |
+| Frostbite | 1.9 to 26.3 |
+| Goat | 1.9 to 1.16.5 |
 | Happy Ghast | 1.19.4 to 1.21.5 |
-| Nautilus | 1.19.4 to 1.21.10 |
-| Parched | 1.19.4 to 1.21.10 |
-| Sulfur Cube | 1.19.4 to 26.1.2 |
-| Zombie Nautilus | 1.19.4 to 1.21.10 |
+| Hoglin | 1.9 to 1.15.2 |
+| Husk | 1.9 to 1.9.4 |
+| Illusioner | 1.9 to 1.11.2 |
+| Llama | 1.9 to 1.10.2 |
+| Nautilus | 1.9 to 1.21.10 |
+| Panda | 1.9 to 1.13.2 |
+| Parched | 1.9 to 1.21.10 |
+| Parrot | 1.9 to 1.11.2 |
+| Phantom | 1.9 to 1.12.2 |
+| Piglin | 1.9 to 1.15.2 |
+| Piglin Brute | 1.9 to 1.16.1 |
+| Pillager | 1.9 to 1.13.2 |
+| Polar Bear | 1.9 to 1.9.4 |
+| Pufferfish | 1.9 to 1.12.2 |
+| Ravager | 1.9 to 1.13.2 |
+| Salmon | 1.9 to 1.12.2 |
+| Sniffer | 1.9 to 1.19.3 |
+| Stray | 1.9 to 1.9.4 |
+| Strider | 1.9 to 1.15.2 |
+| Sulfur Cube | 1.9 to 26.1.2 |
+| Tadpole | 1.9 to 1.18.2 |
+| Trader Llama | 1.9 to 1.13.2 |
+| Tropical Fish | 1.9 to 1.12.2 |
+| Turtle | 1.9 to 1.12.2 |
+| Vex | 1.9 to 1.10.2 |
+| Vindicator | 1.9 to 1.10.2 |
+| Wandering Trader | 1.9 to 1.13.2 |
+| Warden | 1.9 to 1.18.2 |
+| Zoglin | 1.9 to 1.15.2 |
+| Zombie Nautilus | 1.9 to 1.21.10 |
 
-A cow of a cold or a warm place looks so too, on 1.19.4 to 1.21.4.
-A pig of a cold or a warm place looks so too, on 1.19.4 to 1.21.4.
-A chicken of a cold or a warm place looks so too, on 1.19.4 to 1.21.4.
+Of the happy ghast only the young look so, on 1.9 to 1.19.3.
+
+A cow of a cold or a warm place looks so too, on 1.9 to 1.21.4.
+A pig of a cold or a warm place looks so too, on 1.9 to 1.21.4.
+A chicken of a cold or a warm place looks so too, on 1.9 to 1.21.4.
 
 ## What each one is shown as
 

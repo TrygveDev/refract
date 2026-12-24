@@ -6,6 +6,7 @@ import dig_speed.{CHANNEL}
 import gen.packets.{packet_names}
 import gen.versions.{protocols}
 import hold.{ANSWER_TICKS, HOLD_TICKS}
+import likeness_test.{a_sheet}
 import mappings.lookup.{Registry, load}
 import mappings.mobs.{MOBS}
 import nbt.tag.{Form, read, write}
@@ -17,17 +18,19 @@ import steps.all.{step_between}
 import steps.s316_335.store.{make}
 import steps.s777_778.armor.{own_leather}
 import steps.s777_778.numbers.{go_past_numbers, numbers_of}
-import steps.s777_778.packs.{BEING_MADE, MADE_WITHIN, PACK, joined_message, ready_message}
+import steps.s777_778.packs.{BEING_MADE, MADE_WITHIN, PACK, joined_message, ready_message, sheets_answer}
 import steps.s777_778.plates.{carrier, standing}
 import std.nbt.{Tag}
 import std.zlib.{crc32}
 import textures.alike.{sent_as}
 import textures.joined.{Joined, mark_of}
 import textures.looks.{How, Item, MODEL_BASE, looks_for, pack_for, packs}
+import textures.recipe.{recipe}
 import textures.theirs.{Hidden, left_message}
 import types.patch.{MAX_STACK_SIZE}
 import types.substitute.{rarity_color}
 import textures.sounds.{newer_for}
+import textures.walks.{Walk}
 import water_plants
 import wire.{MAX_STRING, Position, Reader, Uuid, Writer, from_hex, to_hex}
 
@@ -46,6 +49,7 @@ const CLIENTS: [i32; 2] = [47, 754]
 // 26.4 states and items.
 const LITTER: i32 = 35813
 const CHERRY_PLANKS: i32 = 20
+const BAMBOO_PLANKS: i32 = 28
 const POLISHED_DEEPSLATE: i32 = 36304
 const RESIN_BRICKS: i32 = 11069
 const DEAD_BUSH_ITEM: i32 = 256
@@ -700,6 +704,39 @@ fn rig_late(client: i32) -> Rig {
     _ = rig.block(LITTER)
     assert(rig.ready("") == ["block_change"] and not rig.t.holding() and not rig.out.resend)
     return rig
+}
+
+@test
+fn a_mob_from_before_a_late_pack_looks_like_itself_once_it_is_there() {
+    let golem = MOBS[..].position(|mob| mob.0 == "copper_golem")!
+    for client in [107, 340, 754, 762, 765, 772] {
+        var rig = rig_late(client)
+        var chunk = Writer.new()
+        chunk.i32(0)
+        chunk.i32(0)
+        _ = rig.server("map_chunk", chunk)
+        var w = Writer.new()
+        w.varint(5)
+        w.raw([7; 16])
+        w.varint(i32.wrap(golem))
+        for v in [8.5, 64.0, 8.5] { w.f64(v) }
+        w.raw([0; 5])
+        _ = rig.server("spawn_entity", w)
+        w = Writer.new()
+        w.raw([5, 0, 0, 0, 0xFF])
+        _ = rig.server("entity_metadata", w)
+        _ = rig.ready(URL)
+        _ = rig.answer(LOADED)
+        assert(rig.out.sheets, "{client}")
+        var sheets = List<List<u8>>()
+        for _ in recipe().sheets() { sheets.push(a_sheet(Walk {})) }
+        w = Writer.new()
+        w.raw(sheets_answer(sheets))
+        var got = rig.server("custom_payload", w)
+        rig.t.clock(20)
+        got.extend(rig.server("chunk_batch_start", Writer.new()))
+        assert(got.any(|name| name.starts_with("spawn_entity")), "{client}: {got.join(" ")}")
+    }
 }
 
 @test
@@ -1710,11 +1747,11 @@ fn hurried(rig: mut Rig, state: i32, tool: str) -> bool {
     return not told.is_empty()
 }
 
-// With a pack the client digs a newer block as fast as the one that has its look, not as the stand-in.
+// With a pack the client digs a newer block as fast as the one that has its look, not as the stand-in. Bamboo planks go as oak planks, and cherry planks as terracotta, which an axe is no good for.
 @test
 fn a_block_with_a_look_is_dug_at_the_speed_of_its_carrier() {
     let (axe, pickaxe) = ("minecraft:iron_axe", "minecraft:iron_pickaxe")
-    for (client, state, tool, plain, dressed) in [(754, CHERRY_PLANKS, axe, false, true), (754, POLISHED_DEEPSLATE, pickaxe, true, false), (767, RESIN_BRICKS, pickaxe, true, false)] {
+    for (client, state, tool, plain, dressed) in [(754, BAMBOO_PLANKS, axe, false, true), (754, CHERRY_PLANKS, axe, true, true), (754, POLISHED_DEEPSLATE, pickaxe, true, false), (767, RESIN_BRICKS, pickaxe, true, false)] {
         for (answer, helped) in [(DECLINED, plain), (LOADED, dressed)] {
             var rig = Rig.new(client, ON)
             rig.login()
