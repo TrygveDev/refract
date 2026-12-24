@@ -156,7 +156,7 @@ jobs:
         run: |
           if [ -z "$SCENE" ]; then SCENE='{}'; if [ -f "harness/$SCENARIO" ]; then SCENE="$(cat "harness/$SCENARIO")"; fi; fi
           # A program of the bots names one by its file.
-          bots="$({ grep -oE 'build/plugin/[a-z-]+\.calcite' <<< "$BOTS" || true; } | sed -E 's|.*/(.*)\.calcite|\1|' | sort -u | sed '/^refract$/d' | paste -sd' ')"
+          bots="$({ grep -oE 'build/plugin/[a-z-]+\.calcite' <<< "$BOTS" || true; } | sed -E 's|.*/(.*)\.calcite|\1|' | sort -u | sed '/^refract/d' | paste -sd' ')"
           echo "plugins=$(jq -r --arg bots "$bots" '(.beside // []) + ($bots | split(" ")) | unique | join(" ")' <<< "$SCENE")" >> "$GITHUB_OUTPUT"
 
       # The server the plugin is built and tested against, from the same line the SDK comes from.
@@ -185,8 +185,7 @@ jobs:
           path: bundle/refract.calcite
           key: ${{ steps.built.outputs.key }}
 
-      - if: inputs.file_run == '' && steps.file.outputs.cache-hit != 'true' || steps.beside.outputs.plugins != ''
-        uses: ./harness/.github/actions/calx
+      - uses: ./harness/.github/actions/calx
         with:
           builds: plugin
 
@@ -227,6 +226,12 @@ jobs:
         with:
           path: bundle/refract.calcite
           key: ${{ steps.built.outputs.key }}
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+      - name: Try a build after a profile
+        run: bash harness/.github/scripts/try-profile.sh
 
       - name: Say what it is built from
         if: inputs.file_run == ''
