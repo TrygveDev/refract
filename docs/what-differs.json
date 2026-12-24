@@ -58,6 +58,8 @@
   {"up_to": "1.11.2", "what": "there is no recipe book", "how": "its own game"},
   {"up_to": "1.10.2", "what": "a shulker box opens as a chest", "how": "measured"},
   {"up_to": "1.8.9", "what": "the pack is off until the player turns it on", "how": "measured", "readme": true},
+  {"up_to": "1.8.9", "what": "with the pack, whole newer blocks turn into the closest older one some nine blocks away, and the others always are it", "how": "measured", "readme": true},
+  {"up_to": "1.8.9", "what": "with the pack, who wears one of 100 older blocks on the head sees a flat picture beside themselves from outside", "how": "measured"},
   {"up_to": "1.8.9", "what": "there is no off hand and no attack cooldown to see", "how": "its own game", "readme": true},
   {"up_to": "1.8.9", "what": "the player's own netherite armor looks like diamond armor", "how": "measured"},
   {"up_to": "1.8.9", "what": "a boat with a chest looks like one without", "how": "its own game"},

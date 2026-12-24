@@ -1,5 +1,6 @@
 // A town of newer blocks, away from the village: streets between rows of stairs, slabs, walls and bars that older games have only
-// stand-ins for. From 1.14 on the ones nearest to a player have armor stands over them, up to 512, and from 1.19.4 on displays, up to 1,024 (docs/dev/LEGACY_TEXTURES.md).
+// stand-ins for. From 1.9 on the ones nearest to a player have armor stands over them, up to 512, and from 1.19.4 on displays, up to 1,024
+// (docs/dev/LEGACY_TEXTURES.md). The floor is there for 1.8, which has armor stands over whole blocks alone, up to 256.
 import { FLOOR } from './player.js'
 
 const HALF = 47
@@ -18,7 +19,7 @@ export const streetOf = n => ({ x: TOWN.x - WALK / 2 + 0.5, y: FLOOR + 1, z: TOW
 /** The commands that build it: a floor, and rows three blocks high of a kind for each eight blocks. */
 export function townCommands () {
   const [west, east, north, south] = [TOWN.x - HALF, TOWN.x + HALF, TOWN.z - HALF, TOWN.z + HALF]
-  const all = [`fill ${west} ${FLOOR} ${north} ${east} ${FLOOR} ${south} minecraft:stone_bricks`]
+  const all = [`fill ${west} ${FLOOR} ${north} ${east} ${FLOOR} ${south} minecraft:polished_blackstone_bricks`]
   for (let row = 0; row < ROWS; row++) {
     const z = north + row * ROW
     for (let i = 0, x = west; x + 7 <= east; i++, x += 8) all.push(`fill ${x} ${FLOOR + 1} ${z} ${x + 7} ${FLOOR + 3} ${z} minecraft:${KINDS[(i * 5 + row * 3) % KINDS.length]}`)
