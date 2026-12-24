@@ -117,8 +117,10 @@ export const SIZES = [
   { as: 'skeleton', field: 'Skeleton.skeleton_type', value: 1, to: 107, size: [0.72, 2.535] },
   { as: 'skeleton', field: 'Skeleton.skeleton_type', value: 1, from: 107, to: 315, size: [0.7, 2.4] },
   { as: 'magma_cube', field: 'Slime.size', value: 2, to: 107, size: [1.02, 1.02] },
-  // `engine/steps/s772_773/golems.calx`: the attribute `scale`, which came with 1.20.5.
-  { type: 'copper_golem', as: 'iron_golem', from: 766, to: 773, size: [0.51, 0.98] }
+  // `engine/steps/s772_773/golems.calx`: the attribute `scale`, which came with 1.20.5, and before it a villager's child, half as large as a grown one.
+  { type: 'copper_golem', as: 'iron_golem', from: 766, to: 773, size: [0.51, 0.98] },
+  { type: 'copper_golem', as: 'villager', to: 107, size: [0.3, 0.9] },
+  { type: 'copper_golem', as: 'villager', from: 107, to: 766, size: [0.3, 0.98] }
 ]
 
 const HUMANS = list('armor_stand bogged drowned frostbite giant husk mannequin parched piglin piglin_brute player skeleton stray wither_skeleton zombie zombie_villager zombified_piglin')
@@ -144,6 +146,8 @@ export const DRAWN = {
 export const draws = (type, slot, protocol) => {
   if (type === 'wolf') return protocol >= 766
   if (type === 'skeleton_horse' || type === 'zombie_horse') return protocol >= (slot === 'body' ? 774 : 770)
+  // From 1.14 on its picture has a layer for that (the class that has `villager.png` in the jars of 1.13.2 and 1.14.4).
+  if (type === 'villager' && protocol < 477) return false
   return (DRAWN[type] ?? []).includes(slot)
 }
 
