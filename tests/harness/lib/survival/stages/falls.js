@@ -49,8 +49,9 @@ export default {
       if (protocol >= SLOW_FALLING && !levels.get(slowFalling)?.length) ctx.problem('the client never hears of its Slow Falling')
       seen.slow = await fall()
       if (protocol < LEVITATION) {
-        // As ever for the first blocks, and then as slowly as the newest game, which falls half a block in a tick at most.
-        if (seen.slow.length < 10 || seen.slow.length > 25 || seen.slow.some(v => v >= 0 || v < -0.5)) ctx.problem(`the speeds of a slow fall are ${seen.slow}`)
+        // As ever for the first blocks, so the first one told is that of a player who has fallen for a while. Then as slowly as the newest game, which falls half a
+        // block in a tick at most. How many there are says nothing: the bot hangs in the air at the end, and is told one for as long as it does.
+        if (seen.slow.length < 10 || seen.slow[0] > -0.1 || seen.slow.some(v => v >= 0 || v < -0.5)) ctx.problem(`the speeds of a slow fall are ${seen.slow}`)
       } else if (!older && seen.slow.length) ctx.problem(`a game that needs none gets Levitation ${seen.slow}`)
       if (older) {
         // Each is a step below the one before. The game takes none that is lower than what it has, so that one goes first.
