@@ -1673,7 +1673,7 @@ over new land all the time, which is more than on most evenings. A tick has 50 m
 
 ### Players at every height
 
-`shaft` and `sky` are played only when `--only` names them. In `shaft` a player up to 1.16.5 goes down a shaft of their own from Y 140 to 12 and up again, in `sky` they glide from Y 300 to the land, so the [window onto the
+`shaft` and `sky` are played only when `--only` names them. In `shaft` a player up to 1.16.5 goes down a shaft of their own from Y 140 to 12 and is teleported back up, in `sky` they glide from Y 300 to the land, so the [window onto the
 world](WHOLE_HEIGHT.md) moves for many of them at different moments. `--settings whole_height=false` plays the same evening without the window.
 
 ```sh
