@@ -9,7 +9,7 @@ const column = (protocol, x) => protocol > 47 ? x ^ 14 : x
 
 export default {
   name: 'newer-lights',
-  timeoutMs: 60000,
+  timeoutMs: 90000,
   async run (ctx) {
     const { server, client } = ctx
     if (ctx.protocol > BULBS) return { skipped: 'a game from 1.20.3 on has every light a player meets' }
@@ -28,9 +28,10 @@ export default {
     try {
       if (ctx.protocol > CANDLES) await shines('waxed_oxidized_copper_bulb[lit=true]', 4)
       else {
-        // A game before 1.14 makes a candle that it takes for a torch as bright as one again, so it isn't told.
+        // A game before 1.14 makes a candle that it takes for a torch as bright as one again, so it isn't told. With the pack one or two of them are no torch.
+        const plain = ctx.options.packs && ctx.protocol > 47
         if (ctx.protocol > WITH_CHUNKS) for (const [n, own] of [[1, 3], [4, 12]]) await shines(`candle[lit=true,candles=${n}]`, own)
-        else await shines('campfire[lit=true]', 15)
+        else for (const [block, own] of [...plain ? [['candle[lit=true,candles=1]', 3], ['candle[lit=true,candles=2]', 6]] : [], ['campfire[lit=true]', 15]]) await shines(block, own)
         await server.order(`setblock ${spot(at(3, 3, 3))} minecraft:stone`)
         await shines('cave_vines[berries=true]', 14)
         await shines('cave_vines[berries=false]', 0)
