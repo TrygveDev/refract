@@ -240,9 +240,12 @@ stand-in's place as long as the coat is there, and the stand-in again when the c
   there only cave vines show as themselves.
 - **An empty pot**, up to 1.12.2, under a potted plant. What is in a pot isn't in its state there: the game shows an empty one until it is told of a plant, and of one it doesn't have it is told nothing.
 
+Scaffolding keeps its ladder, though that shows: the ladder lies within the frame, and is what one climbs in both (`mayShow` in `coats.js`).
+
 The other way round, a spore blossom gets a line of its own up to 1.12.2 before any other block (`FIRST` in `wanted.js`). The light on a stand comes from above, and one sees its petals from below.
 
-It is taken only if it is no worse than the stand-in in what a player bumps into, aims at, clicks, climbs, swims in and sees by. One that breaks at a touch lies under nothing that takes a hand longer than 0.75 s
+It is taken only if it is no worse than the stand-in in what a player bumps into, aims at, clicks, climbs, swims in and sees by. A low slab may be wider than turtle eggs or a
+sea pickle on land, as a player steps onto either without a jump (`STEP`). The server puts back who walks into what the client has nothing for. One that breaks at a touch lies under nothing that takes a hand longer than 0.75 s
 (`QUICK`), because the server then digs on by itself, as it does for such a stand-in (`engine/dig_speed.calx`). How fast a block is dug and what a middle click takes go by what lies there.
 
 - **What nobody bumps into is shown up to 16 blocks away** and not 32 (`CLOSE` in `laid.calx`). There can be hundreds of it in a meadow or a sea, which would take the stands from the houses beside.
