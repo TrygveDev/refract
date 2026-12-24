@@ -92,6 +92,22 @@ const AXOLOTL = hovering(0.075 * 180 / Math.PI, {
   left_front_leg: trailing(1, [0.785, 2.042, 0]),
   right_front_leg: trailing(-1, [0.785, 2.042, 0])
 })
+// Legs that swing by the way it has gone, but not as far as those of most mobs do (`Role.Leg` in bones.calx).
+const walking = (bones, pace = 0.6662) => ({ round: 2 * Math.PI / pace, gain: 1, legs: 1, bones })
+const paws = far => ({ right_hind_leg: [[0, far]], left_hind_leg: [[0, -far]], right_front_leg: [[0, -far]], left_front_leg: [[0, far]] })
+const STROLLING = { right_leg: [[0, 0.7]], left_leg: [[0, -0.7]] }
+// The arms are there twice: crossed, and at its sides. Its hat isn't shown (`IllagerModel`).
+const ILLAGER = { classes: ['monster/illager/IllagerModel'], method: 'createBodyLayer', scale: 0.9375 }
+const HOGLIN = { ...FOUR_LEGS, waves: walking(paws(-1.2), 1) }
+const DOLPHIN = { method: 'createBodyLayer', waves: { ...hovering(0.3 * 180 / Math.PI, { tail: [[0, -0.1]], tail_fin: [[0, -0.2]] }), gain: 10, rest: 0 } }
+// Its legs go faster on land, and slower in water, where it is most. This is between the two.
+const TURTLE = {
+  ...FOUR_LEGS,
+  waves: { ...walking({ right_front_leg: [[1, -0.8]], left_front_leg: [[1, 0.8]], right_hind_leg: [[1, -0.3]], left_hind_leg: [[1, 0.3]] }, 1.5), gain: 10 }
+}
+// A fish's tail beats all the time.
+const tail = (bone, far) => hovering(0.6 * 180 / Math.PI, { [bone]: [[1, -far, 1, -Math.PI / 2]] })
+const SALMON = { classes: ['animal/fish/SalmonModel'], method: 'createBodyLayer', bones: ['body_back'], waves: tail('body_back', 0.25) }
 const FROSTBITE = { classes: ['monster/zombie/FrostbiteModel', ...ZOMBIE], method: 'createBodyLayerWithCustomLeftArmsAndLegs', bones: LIMBS }
 
 /**
@@ -170,7 +186,32 @@ export const SHAPES = {
     turned: { right_arm: [0, 0, 0.436], left_arm: [0, 0, -0.436] },
     waves: hovering(20, { right_wing: [[0, 0, 1, 0, 0.436], [1, 0.15 * Math.PI, 1, 0, -Math.PI / 4]], left_wing: [[0, 0, 1, 0, 0.436], [1, -0.15 * Math.PI, 1, 0, Math.PI / 4]] })
   },
-  frog: { classes: ['animal/frog/FrogModel'], method: 'createBodyLayer', bones: ['body', 'right_arm', 'left_arm', 'right_leg', 'left_leg'], without: ['tongue', 'croaking_body'], walk: ['FrogAnimation', 'FROG_WALK'] }
+  frog: { classes: ['animal/frog/FrogModel'], method: 'createBodyLayer', bones: ['body', 'right_arm', 'left_arm', 'right_leg', 'left_leg'], without: ['tongue', 'croaking_body'], walk: ['FrogAnimation', 'FROG_WALK'] },
+  pillager: { ...ILLAGER, bones: LIMBS, without: ['hat', 'arms', 'left_shoulder'], waves: walking({ ...STROLLING, right_arm: [[0, -1]], left_arm: [[0, 1]] }) },
+  illager: { ...ILLAGER, bones: ['head', 'right_leg', 'left_leg'], without: ['hat', 'right_arm', 'left_arm'], waves: walking(STROLLING) },
+  wandering_trader: { classes: ['npc/VillagerModel'], method: 'createBodyModel', size: [64, 64], scale: 0.9375, bones: ['head', 'right_leg', 'left_leg'], waves: walking(STROLLING) },
+  hoglin: { ...HOGLIN, classes: ['monster/hoglin/HoglinModel'] },
+  hoglin_baby: { ...HOGLIN, classes: ['monster/hoglin/BabyHoglinModel', 'monster/hoglin/HoglinModel'] },
+  ravager: { classes: ['monster/ravager/RavagerModel'], method: 'createBodyLayer', bones: ['neck', 'head', ...PAWS], waves: walking(paws(0.4)) },
+  panda: { ...FOUR_LEGS, classes: ['animal/panda/PandaModel', 'QuadrupedModel'] },
+  panda_baby: { ...FOUR_LEGS, classes: ['animal/panda/BabyPandaModel', 'animal/panda/PandaModel', 'QuadrupedModel'] },
+  dolphin: { ...DOLPHIN, classes: ['animal/dolphin/DolphinModel'], bones: ['left_fin', 'right_fin', 'tail', 'tail_fin'] },
+  dolphin_baby: { ...DOLPHIN, classes: ['animal/dolphin/BabyDolphinModel', 'animal/dolphin/DolphinModel'], bones: ['left_fin', 'right_fin', 'tail', 'tail_fin'] },
+  turtle: { ...TURTLE, classes: ['animal/turtle/AdultTurtleModel', 'animal/turtle/TurtleModel', 'QuadrupedModel'], without: ['egg_belly'] },
+  turtle_baby: { ...TURTLE, classes: ['animal/turtle/BabyTurtleModel', 'animal/turtle/TurtleModel', 'QuadrupedModel'] },
+  cod: { classes: ['animal/fish/CodModel'], method: 'createBodyLayer', bones: ['tail_fin'], waves: tail('tail_fin', 0.45) },
+  salmon_small: { ...SALMON, scale: 0.5 },
+  salmon: SALMON,
+  salmon_large: { ...SALMON, scale: 1.5 },
+  pufferfish_small: { classes: ['animal/fish/PufferfishSmallModel'], method: 'createBodyLayer', bones: [] },
+  pufferfish_mid: { classes: ['animal/fish/PufferfishMidModel'], method: 'createBodyLayer', bones: [] },
+  pufferfish_big: { classes: ['animal/fish/PufferfishBigModel'], method: 'createBodyLayer', bones: [] },
+  llama: { ...FOUR_LEGS, classes: ['animal/llama/LlamaModel'], given: [{ grow: 0 }], without: ['right_chest', 'left_chest'] },
+  llama_baby: { ...FOUR_LEGS, classes: ['animal/llama/BabyLlamaModel', 'animal/llama/LlamaModel'], given: [{ grow: 0 }], without: ['right_chest', 'left_chest'] },
+  polar_bear: { ...FOUR_LEGS, classes: ['animal/polarbear/PolarBearModel', 'QuadrupedModel'] },
+  polar_bear_baby: { ...FOUR_LEGS, classes: ['animal/polarbear/BabyPolarBearModel', 'animal/polarbear/PolarBearModel', 'QuadrupedModel'] },
+  husk: { classes: ['HumanoidModel'], method: 'createMesh', given: [{ grow: 0 }, 0], size: [64, 64], scale: 1.0625, bones: LIMBS },
+  stray_clothes: { classes: ['HumanoidModel'], method: 'createMesh', given: [{ grow: 0.25 }, 0], size: [64, 32], bones: LIMBS }
 }
 
 const CLIMATES = ['temperate', 'cold', 'warm']
@@ -208,7 +249,26 @@ export const TYPES = {
   strider: { says: 'suffocating', baby: true },
   warden: {},
   allay: {},
-  frog: { says: 'variant', among: ['frog_variant', 'temperate', 'warm', 'cold'], strides: [25, 1] }
+  frog: { says: 'variant', among: ['frog_variant', 'temperate', 'warm', 'cold'], strides: [25, 1] },
+  pillager: {},
+  wandering_trader: {},
+  hoglin: { baby: true },
+  zoglin: { baby: true },
+  ravager: {},
+  // The gene that shows, for most of them: a brown or a weak one has it twice, and only that is said here.
+  panda: { says: 'main_gene', baby: true },
+  dolphin: { baby: true },
+  turtle: { baby: true },
+  cod: {},
+  salmon: { says: 'type' },
+  pufferfish: { says: 'puff_state' },
+  vindicator: {},
+  evoker: {},
+  illusioner: {},
+  llama: { says: 'variant', baby: true },
+  polar_bear: { baby: true },
+  husk: { baby: true, like: 'zombie' },
+  stray: { like: 'skeleton' }
 }
 
 /**
@@ -319,7 +379,29 @@ export const LOOKS = [
   ...['strider', 'strider_cold'].flatMap((picture, kind) => ['', '_baby'].map(age => ({ type: 'strider', kinds: [kind], baby: !!age, since: 735, shadow: age ? 0.25 : 0.5, layers: [{ shape: `strider${age}`, picture: `strider/${picture}${age}` }] }))),
   { type: 'warden', kinds: [0], since: 759, shadow: 0.9, layers: [{ shape: 'warden', picture: 'warden/warden' }, { shape: 'warden_glow', picture: 'warden/warden_bioluminescent_layer', shines: true }] },
   { type: 'allay', kinds: [0], since: 759, shadow: 0.4, layers: [{ shape: 'allay', picture: 'allay/allay' }] },
-  ...['temperate', 'warm', 'cold'].map((climate, kind) => ({ type: 'frog', kinds: [kind], since: 759, shadow: 0.3, layers: [{ shape: 'frog', picture: `frog/frog_${climate}` }] }))
+  ...['temperate', 'warm', 'cold'].map((climate, kind) => ({ type: 'frog', kinds: [kind], since: 759, shadow: 0.3, layers: [{ shape: 'frog', picture: `frog/frog_${climate}` }] })),
+  { type: 'pillager', kinds: [0], since: 477, shadow: 0.5, layers: [{ shape: 'pillager', picture: 'illager/pillager' }] },
+  { type: 'wandering_trader', kinds: [0], since: 477, shadow: 0.5, layers: [{ shape: 'wandering_trader', picture: 'wandering_trader/wandering_trader' }] },
+  ...['hoglin', 'zoglin'].flatMap(type => ['', '_baby'].map(age => ({ type, kinds: [0], baby: !!age, since: 735, shadow: age ? 0.35 : 0.7, layers: [{ shape: `hoglin${age}`, picture: `hoglin/${type}${age}` }] }))),
+  { type: 'ravager', kinds: [0], since: 477, shadow: 1.1, layers: [{ shape: 'ravager', picture: 'illager/ravager' }] },
+  ...[[[0, 4, 5]], [[1], 'lazy'], [[2], 'worried'], [[3], 'playful'], [[6], 'aggressive']].flatMap(([kinds, gene]) => [false, true].map(baby => ({
+    type: 'panda',
+    kinds,
+    baby,
+    since: 477,
+    shadow: baby ? 0.45 : 0.9,
+    layers: [{ shape: `panda${baby ? '_baby' : ''}`, picture: `panda/${baby ? `${gene ? `${gene}_` : ''}panda_baby` : `panda${gene ? `_${gene}` : ''}`}` }]
+  }))),
+  ...['dolphin', 'turtle'].flatMap(type => ['', '_baby'].map(age => ({ type, kinds: [0], baby: !!age, since: 393, shadow: age ? 0.35 : 0.7, layers: [{ shape: `${type}${age}`, picture: `${type}/${type}${age}` }] }))),
+  { type: 'cod', kinds: [0], since: 393, shadow: 0.3, layers: [{ shape: 'cod', picture: 'fish/cod' }] },
+  ...['salmon_small', 'salmon', 'salmon_large'].map((shape, kind) => ({ type: 'salmon', kinds: [kind], since: 393, shadow: 0.4, layers: [{ shape, picture: 'fish/salmon' }] })),
+  ...['small', 'mid', 'big'].map((size, kind) => ({ type: 'pufferfish', kinds: [kind], since: 393, shadow: 0.1 + 0.1 * kind, layers: [{ shape: `pufferfish_${size}`, picture: 'fish/pufferfish' }] })),
+  ...[['vindicator', 315], ['evoker', 315], ['illusioner', 335]].map(([type, since]) => ({ type, kinds: [0], since, shadow: 0.5, layers: [{ shape: 'illager', picture: `illager/${type}` }] })),
+  ...['creamy', 'white', 'brown', 'gray'].flatMap((color, kind) => ['', '_baby'].map(age => ({ type: 'llama', kinds: [kind], baby: !!age, since: 315, shadow: age ? 0.35 : 0.7, layers: [{ shape: `llama${age}`, picture: `llama/llama_${color}${age}` }] }))),
+  ...['', '_baby'].map(age => ({ type: 'polar_bear', kinds: [0], baby: !!age, since: 210, shadow: age ? 0.45 : 0.9, layers: [{ shape: `polar_bear${age}`, picture: `bear/polarbear${age}` }] })),
+  { type: 'husk', kinds: [0], since: 210, shadow: 0.5, layers: [{ shape: 'husk', picture: 'zombie/husk' }] },
+  { type: 'husk', kinds: [0], baby: true, since: 210, shadow: 0.25, layers: [{ shape: 'frostbite_baby', picture: 'zombie/husk_baby' }] },
+  { type: 'stray', kinds: [0], since: 210, shadow: 0.5, layers: [{ shape: 'bogged_sheared', picture: 'skeleton/stray' }, { shape: 'stray_clothes', picture: 'skeleton/stray_overlay' }] }
 ]
 
 const shapeNames = Object.keys(SHAPES)

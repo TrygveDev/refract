@@ -767,7 +767,7 @@ fn changed(kind: u8, r: mut Reader, plain: List<u8>, originals: List<u8>) -> Lis
         // A mob with a walk of its own has the class of that last.
         let moves: Class? = if field == "" { none } else { classes.pop() }
         let goes: Pace? = if field == "" { none } else { some(try pace(classes)) }
-        let has_eyes = kind == 8 and try looks(classes)
+        let eyes = if kind != 8 or not try looks(classes, "yRot") { Role.Still } else if try looks(classes, "xRot") { Role.Looks } else { Role.Turns }
         var made_of = try shape(classes, method, given, (width, height), f32.nearest(f64(scale) / 10000.0))
         // Down is the way y goes in a shape.
         made_of.parts[0].pose.at[1] += f32.nearest(f64(lower) / 1000.0)
@@ -790,7 +790,7 @@ fn changed(kind: u8, r: mut Reader, plain: List<u8>, originals: List<u8>) -> Lis
         }
         var made = try bones(made_of, names[0], names[1], picture, dots)
         if kind == 8 {
-            if not has_eyes { for one in mut made { if one.0.role == Role.Looks { one.0.role = Role.Still } } }
+            for one in mut made { if one.0.role == Role.Looks { one.0.role = eyes } }
             let round = try part_of(mut r)
             var own_walk = Walk {}
             if round != 0.0 {

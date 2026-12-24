@@ -295,11 +295,12 @@ fn a_model_may_move_by_the_clock() ! String {
     h.code.u8(177)
     let class = try Class.read(h.into_method("setupAnim"))
     let hovers = try pace([class.copy()])
-    assert(hovers.rest == 1.0 and hovers.legs == 0.0 and hovers.clock == 1.0 and not try looks([class]))
+    assert(hovers.rest == 1.0 and hovers.legs == 0.0 and hovers.clock == 1.0 and not try looks([class], "yRot"))
     var l = Written { constants: Writer.new(), code: Writer.new() }
     l.state("yRot")
     l.code.u8(177)
-    assert(try looks([try Class.read(a_mob("")), try Class.read(l.into_method("setupAnim"))]))
+    let turns: List<Class> = [try Class.read(a_mob("")), try Class.read(l.into_method("setupAnim"))]
+    assert(try looks(turns, "yRot") and not try looks(turns, "xRot"))
 }
 
 fn is_a_tenth(n: f64) -> bool { return (n - 0.1).abs() < 0.000001 }

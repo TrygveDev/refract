@@ -1314,7 +1314,7 @@ impl Likenesses {
             for (i, bone) in m.sheets[layer.shape].bones.enumerate() {
                 let is_arm = bone.role == Role.Arm or bone.role == Role.OtherArm
                 let steps = if walks { not m.sheets[layer.shape].walk.bones[i].is_empty() } else if is_arm { b.said.arms == SWINGING } else { bone.role != Role.Still and bone.role != Role.Looks }
-                let itself = (looks and bone.role == Role.Looks) or (swings and steps) or (arms and is_arm)
+                let itself = (looks and (bone.role == Role.Looks or bone.role == Role.Turns)) or (swings and steps) or (arms and is_arm)
                 let along = all or itself or (i > 0 and those[bone.on])
                 those.push(along)
                 if along and not bone.is_empty() {
@@ -1365,6 +1365,7 @@ fn held(sheet: Sheet, whole: [f64; 4], s: Stance) -> List<([f64; 4], Vec)> {
                 angles[0] = pitch
                 angles[1] = head
             },
+            Role.Turns => angles[1] = head,
             Role.Leg => angles[0] = swing * 1.4,
             Role.OtherLeg => angles[0] = -swing * 1.4,
             Role.Arm | Role.OtherArm => {

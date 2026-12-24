@@ -205,15 +205,18 @@ pub fn pace(classes: List<Class>) -> Pace ! String {
     fail String("none of the classes moves by an animation")
 }
 
-/// Whether a model has something look where the mob does: its class asks for that angle.
-pub fn looks(classes: List<Class>) -> bool ! String {
+/// Whether a model has something look where the mob does: its class asks for that `angle`, `yRot` for the way it looks and `xRot` for how far up or down.
+pub fn looks(classes: List<Class>, angle: str) -> bool ! String {
     for class in classes {
         for method in 0usize..class.count() {
             if class.method_name(method) != "setupAnim" { continue }
             var at = 0usize
             while at < class.len(method) {
                 let op = i32(class.byte(method, at))
-                if op == 180 and (try class.member(class.short(method, at + 1))).name == "yRot" { return true }
+                if op == 180 {
+                    let field = try class.member(class.short(method, at + 1))
+                    if field.name == angle and field.owner.ends_with("State") { return true }
+                }
                 at += try long(op)
             }
         }
