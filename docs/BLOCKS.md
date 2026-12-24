@@ -83,14 +83,14 @@ These are the 70 a player meets most, the first one most: what the ground is mad
 | `chorus_plant` | – | – | – | *itself*: form, outline | `purple_terracotta`: form, outline |
 | `poppy` | – | – | – | – | *itself*: outline |
 | `dandelion` | – | – | – | – | *itself*: outline |
-| `sweet_berry_bush` | – | – | `sugar_cane`: outline | `spruce_sapling`: outline | `spruce_sapling`: outline |
+| `sweet_berry_bush` | – | – | `sugar_cane`: outline | `oak_sapling`: outline | `rose_bush`: outline |
 | `sulfur_spike` | `cobblestone_wall`: form, outline | `cobblestone_wall`: form, outline | `cobblestone_wall`: form, outline | `cobblestone_wall`: form, outline | `cobblestone_wall`: form, outline |
 | `pink_petals` | `tripwire`: outline | `tripwire`: outline | `tripwire`: outline | `oak_sapling`: outline | `pink_tulip`: outline |
 | `lily_pad` | – | – | – | – | *itself*: form, outline |
 | `lily_of_the_valley` | – | – | `spruce_sapling`: outline | `oak_sapling`: outline | `white_tulip`: outline |
 | `blue_orchid` | – | – | – | – | *itself*: outline |
 | `fire` | – | *itself*: outline | *itself*: outline | *itself*: outline | *itself*: outline |
-| `cave_vines` | `twisting_vines`: outline | `fern`: outline | `oak_sapling`: outline | `vine`: outline | `fern`: outline |
+| `cave_vines` | `twisting_vines`: outline | `rose_bush`: outline | `oak_sapling`: outline | `vine`: outline | `rose_bush`: outline |
 | `flowering_azalea` | `oak_leaves`: form, outline | `oak_leaves`: form, outline | `spruce_leaves`: form, outline | `chorus_flower`: form, outline | `oak_leaves`: form, outline |
 | `big_dripleaf` | `spruce_leaves`: one click, form, outline | `birch_leaves`: one click, form, outline | `acacia_leaves`: one click, form, outline | `petrified_oak_slab`: one click, form, outline | `jungle_leaves`: one click, form, outline |
 | `big_dripleaf_stem` | `kelp`: one click, outline | `kelp`: one click, outline | `kelp`: one click, outline | `oak_sapling`: one click, outline | `sugar_cane`: one click, outline |
@@ -115,11 +115,11 @@ These are the 70 a player meets most, the first one most: what the ground is mad
 | `cornflower` | – | – | `carrots`: outline | `oak_sapling`: outline | `blue_orchid`: outline |
 | `attached_pumpkin_stem` | – | – | – | `oak_sapling`: outline | `pumpkin_stem`: outline |
 | `attached_melon_stem` | – | – | – | `oak_sapling`: outline | `melon_stem`: outline |
-| `torchflower` | `carrots`: outline | `potatoes`: outline | `carrots`: outline | `oak_sapling`: outline | `poppy`: outline |
-| `torchflower_crop` | `potatoes`: outline | `carrots`: outline | `potatoes`: outline | `oak_sapling`: outline | `tall_grass`: outline |
+| `torchflower` | `carrots`: outline | `potatoes`: outline | `carrots`: outline | `oak_sapling`: outline | `orange_tulip`: outline |
+| `torchflower_crop` | `potatoes`: outline | `carrots`: outline | `potatoes`: outline | `oak_sapling`: outline | `carrots`: outline |
 | `pitcher_crop` | `tripwire`: not solid, outline | `tripwire`: not solid, outline | `tripwire`: not solid, outline | `oak_sapling`: not solid, outline | `tall_grass`: not solid, outline |
 | `icicle` | `cobblestone_wall`: form, outline | `cobblestone_wall`: form, outline | `cobblestone_wall`: form, outline | `cobblestone_wall`: form, outline | `cobblestone_wall`: form, outline |
-| `cave_vines_plant` | `twisting_vines`: outline | `fern`: outline | `oak_sapling`: outline | `vine`: outline | `fern`: outline |
+| `cave_vines_plant` | `twisting_vines`: outline | `rose_bush`: outline | `oak_sapling`: outline | `vine`: outline | `rose_bush`: outline |
 | `wither_rose` | – | – | `potatoes`: outline | `dark_oak_sapling`: outline | `dead_bush`: outline |
 | `tall_seagrass` | – | – | – | `water`: outline | `water`: outline |
 | `vine` | *itself*: outline | *itself*: outline | *itself*: outline | – | *itself*: outline |

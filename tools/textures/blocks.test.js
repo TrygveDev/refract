@@ -16,6 +16,7 @@ import { PAST, match, way } from './match.js'
 import { shownOn } from './shown.js'
 import { dots, locks, partsOf, reach, shapeOf, still } from './states.js'
 import { strangers } from './verify.js'
+import { fromAfar } from './wanted.js'
 
 const CUBE = [[0, 0, 0, 16, 16, 16]]
 const FACE = { texture: '#all' }
@@ -134,6 +135,12 @@ test('a carpet may go on what the client has nothing of, and a slab may not', ()
   const wire = { ...TARGET, layer: 'cutout', is: () => is({ collision: [], solid: false, hard: 0, outline: [[0, 0, 0, 16, 1, 16]] }) }
   const why = (high, protocol) => match([block('new', [look({ is: flat(high), opaque: false, shape: { shape: 'boxes', veil: 0, covers: {} } })])], spareOf(game({ wire })).spare, () => ({ ...now, is: flat(high) }), protocol).left[0]?.why
   assert.deepEqual([why(1, 477), why(8, 477), why(1, 404)], [undefined, 'shape', 'shape'])
+})
+
+test('with armor stands what players sow waits for what lies in the woods', () => {
+  const list = ['torchflower_crop', 'leaf_litter'].map(name => block(name, [look()]))
+  const often = new Map(list.map(b => [b.name, { place: 1, files: 4, wild: 4 }]))
+  assert.deepEqual(fromAfar(list, often, b => b.name === 'leaf_litter' ? 10 : 30).map(b => b.name), ['leaf_litter', 'torchflower_crop'])
 })
 
 test('from 1.17 on the tools that dig a block are those the server names', () => {
