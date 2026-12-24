@@ -115,7 +115,8 @@ export default {
       if (!on) continue
       // A block that the game doesn't know as one is heard and moves the arm when the server has put it down, and any other at once.
       const late = put !== 'air' && !places(shown) ? 1 : 0
-      if (heard.length !== late || swung !== late) wrong.push(`${what}, shown as ${shown}: the player is told of ${heard.join(', ') || 'no sound'} and of ${swung} swings, not of ${late}`)
+      // For bone meal the server tells the player of the swing as well (`InteractionResult.SUCCESS_SERVER`).
+      if (heard.length !== late || (item !== 'bone_meal' && swung !== late)) wrong.push(`${what}, shown as ${shown}: the player is told of ${heard.join(', ') || 'no sound'} and of ${swung} swings, not of ${late}`)
       const seen = moves(theirs.since(start, /^(animation|swing_animation)$/).filter(p => isSwing(p, id)).map(p => p.at))
       if (put !== 'air' && seen !== 1) wrong.push(`${what}: another player sees the arm swing ${seen} times`)
       if (!await server.hasBlock(clicked, becomes)) wrong.push(`${what}: it isn't ${becomes} now`)
