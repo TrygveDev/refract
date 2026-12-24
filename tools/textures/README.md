@@ -100,7 +100,9 @@ wrote in `engine/gen`. A new kind of item model stops it with the item's name.
 | `facts/all.mjs` | Asks every game what its blocks are to the player |
 | `facts/java.mjs` | How the programs in Java that ask them are compiled, once for all of them, and run |
 | `recipe.js` | Writes `engine/gen/textures.bin`, the recipe the plugin makes the packs by |
+| `stands.js` | Which files each look stands on, for the recipe: what a server's own pack hides follows from that |
 | `pack.calx` | Makes the packs as the plugin does (`engine/textures`) |
+| `steps.calx` | Counts what each step of that costs a server, and fails if one costs too much ([in small steps](../../docs/dev/LEGACY_TEXTURES.md#in-small-steps)) |
 | `data.js`, `mappings.js` | Read the block states, the items and the engine's mappings |
 | `version.js` | What one version's pack is made of |
 | `lanes.js`, `lane.js` | The threads the versions are worked through in |

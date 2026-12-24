@@ -275,6 +275,11 @@ pub fn pack_for(protocol: i32) -> Pack? {
     return none
 }
 
+/// Its number among them, and so in the recipe.
+pub fn place_of(protocol: i32) -> usize? {
+    return packs().position(|p| p.protocols.contains(protocol))
+}
+
 /// What the pack for clients of `protocol` changes: nothing if there is none.
 pub fn looks_for(protocol: i32) -> Looks {
     match looks_of(protocol) {

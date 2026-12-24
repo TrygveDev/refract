@@ -30,7 +30,7 @@ fn main() ! Error {
         source.extend(taken.source)
         originals.extend(taken.originals)
     }
-    let files = try r.changed(originals)
+    let files = try r.changed_files(originals)
     if given[0] == "changed" {
         for (i, bytes) in files.enumerate() {
             try save("{given[2]}/{i}", bytes)
@@ -41,7 +41,7 @@ fn main() ! Error {
         source.extend(bytes)
     }
     for (at, pack) in packs().enumerate() {
-        let made = try r.whole(at, source)
+        let made = r.whole(at, source)
         let hash = hex(sha1(made))
         try save("{given[2]}/{hash}.zip", made)
         print("{pack.protocols[0]} {hash} {made.len()}\n")
