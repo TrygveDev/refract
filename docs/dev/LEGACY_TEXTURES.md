@@ -78,14 +78,13 @@ there, and a newer item would look like the owner's number 50. So the plugin rea
 - The plugin fetches the end of the pack only, 64 KiB with an HTTP range, because a zip has the list of its files there. If the list is longer it fetches that in pieces of
   128 KiB.
   It does so when the first player of such a version joins, and keeps the answer while the server runs. A look that failed is taken again after a minute.
-- An owner's pack can have tens of thousands of files, and a call has 10 ms. So the list is gone through a piece at a time and Refract's own pack in as many steps as it takes
-  (`engine/textures/looking.calx`). A step that is lost is taken again, as [when the packs are made](#how-it-works). The first of those steps sorts the list of Refract's files, so that the others find one by halves. Each
-  used to open the whole zip, which with the 9,760 files of 1.9.4 made every step 8 to 11 ms long, and some were dropped (run 51323037073).
+- An owner's pack can have tens of thousands of files, and a call has 10 ms. So its list is gone through 128 KB a step. A name is looked up in a table of the [recipe](#in-small-steps), and then the recipe says what of
+  Refract's stands on the files the two have in common, as much of that a step as there is room for (`engine/textures/looking.calx` and `search.calx`). None of Refract's packs is opened for it, and none has to be there yet. A step that is lost is
+  taken again, as [when the packs are made](#how-it-works).
 - Every player on an older version asks about it, some more than once, and Calcite gives all those questions of a tick 10 ms together. A question reads and writes only which packs are looked into and who waits,
   under 1 KB. What the steps have found so far, 40 KB at most, is remembered apart. It used to be one, of 187 KB, and on a machine with four processors a few players at once took Refract over its time until Calcite
   switched it off (run 51237414340).
-- All versions that share one of Refract's packs share the answer. Blocks are only looked at if the server's pack changes any, since no block's look stands on an item's file, and most owners change items alone. The names of the
-  blocks have to be asked of Calcite, state by state, which took the longest of all: up to 10 ms a step on GitHub's machines (run 51250898765).
+- All versions that share one of Refract's packs share the answer.
 - The first chunks wait for it, as for the player's answer, 30 seconds at most. If the list can't be read the player gets the usual stand-ins and the log says why.
 - Only the pack in the server's `resource-pack` is looked into, which comes before `login`. A plugin's comes after it, at the
   address the player joined on, which the server itself may not reach. After such a pack Refract takes its look back.
@@ -200,6 +199,7 @@ would put them on, and so do the two swords whose wear is full.
 | **Each display is an entity**, and a city of them is slow | At most 1,024 are out, for the nearest blocks within 32 blocks. That is a house, not a city. On a machine without a graphics card, where all pictures are made by the processor, 512 took 1 to 3 ms of each picture and 1,024 about 5 (run 51194894196: 1.16.5, 1.21.1 and 26.3). A block takes one to five: a fence or bars one for all their parts, because there are only sixteen ways for them to look, and a wall one for two arms across from each other. They are looked for anew each time the player has gone a block. In a dense town 11 displays come, 11 go and 30 are moved for each tick of a sprint, and 8, 8 and 14 armor stands. That takes a server up to 0.09 ms of each tick for each player who runs there, most on 1.21.11 and 1.19.4, measured with twenty of them on GitHub's machines (runs 51318954972, 51324355416, 51324549928 and 51330820278). A limit of 512 saved 0.03 of it at most, so the default is 1,024 for all. They go past the steps between (`engine/alike.calx`), or it would take a millisecond of each tick for one player on 1.19.4. An armor stand costs a game several times as much, so there are 512 at most: see the runs below. Before 1.14 they cost a server too: with twenty players who did nothing but run through a town, whose chunks came anew two or three times a minute, 512 took 0.167 ms of each tick for each of them on 1.12.2, 0.098 on 1.9.4 and 0.024 on 1.13.2, and 256 took 0.146, 0.086 and 0.013 (run 51329764556, no call over its budget). So most of what 1.12.2 pays, more than the 0.1 ms aimed for, doesn't come from how many there are, and with 256 the walls of a house are stand-ins from inside (below). That is why there are 512 here too. `newer_textures_displays` in the settings allows fewer, half as many stands as displays, and with 0 none: then nothing is remembered of these blocks either |
 | **An armor stand** is a block and a half under what it wears, and draws it at 0.4375 of its size. From 1.16 on it is as bright as the brightest place it reaches into, and a stand is two blocks high | The model says for a head how large it is and where, so the stand is in the display's own place. It is a small one, which is just under a block high |
 | **An armor stand on 1.14.4** stays where it is when a teleport moves it by less than a thirty-second of a block (`ClientPacketListener`, jar), so coats some way off flickered | It is moved by steps of 1/4096 block, which every version takes. The distances a coat is moved by are whole ones of those |
+| **A display that goes and one that comes aren't exchanged in one picture.** Up to 1.13.2 a game draws what was removed until its next tick, and a new armor stand is turned to the south until its first. So a crafter that began to craft showed both, the new look the wrong way around, for one to three pictures | A block that changes keeps its displays: each shows another model, and only what nothing is shown from any more goes. They are matched by the place they are shown from (`kept` in `laid.calx`), because a door that opens has a side less. Up to 1.13.2 a stand takes its hat off before it goes. A block has sixteen IDs of its own for that |
 | **Up to 1.16.1** Refract sets every marker stand on fire, unseen, because the heads and blocks servers build things of were black there ([s736_751](../steps/notes/s736_751.md)). A stand on fire is as bright by night as by day | Not those that wear a coat. Each is in the place whose light it has to have |
 | **Whole blocks** let no light in, so a display in one is black | From 1.14 on they get none, and most of them have a state to go on anyway. On 1.9 to 1.13.2, where states are few, each of the six sides is a model shown from the place beside it, and so is each book in a chiseled bookshelf |
 | **What lies in the ground** can't be seen, and an ore behind stone would take a display from a wall in the sun | A side against a solid block gets none (`engine/gen/solid.calx`), and a block that is buried has none at all. What lies in the next section or chunk isn't known when a chunk arrives, so a side there counts as seen until that block changes |
@@ -286,18 +286,19 @@ Two kinds keep their stand-in there everywhere (`staysFor` in [`items.js`](../..
 
 ### In the hand
 
-An item that wears out does nothing by itself when it is used. That suits an ingot, but not a block, which the game puts down at once. So whatever
-the game itself does something with (`restsFor`; [ITEMS](../ITEMS.md) counts them) goes in two forms. In the slot of the hotbar that is chosen, and in the other hand, it is
+An item that wears out does nothing by itself when it is used. The server does all of it, and the player sees that a round trip later: the block, the
+boat, the water out of a bucket, with its sound and the swing of the arm ([`own_hands.calx`](../../engine/own_hands.calx)). For most things that is
+soon enough. The rest (`restsFor`; [ITEMS](../ITEMS.md) counts them) goes in two forms. In the slot of the hotbar that is chosen, and in the other hand, it is
 its usual stand-in, and everywhere else itself: in the rest of the hotbar, the inventory, every window, a frame, on the ground and in the hands of others. That is for:
 
-- **Blocks that go as a block.** One that goes as something else anyway loses nothing, such as a lantern (glowstone dust), a candle (a bone or a
-  dye), leaf litter (cocoa beans) or, up to 1.12.2, a coral (a dye). Those have their look in the hand too.
+- **Blocks that go as a block and can be stood on.** Who bridges a gap steps on the next block before the server has answered, and would fall if it
+  weren't there yet. A torch, a flower, a sign, a button or a sapling can wait for the answer, so those have their look in the hand too, as has
+  a block that goes as something else anyway, such as a lantern (glowstone dust) or a candle (a dye).
 - **Food and drink**, which the player's own game holds to the mouth, and suspicious stew.
 - **Wind charges**, which rest after each throw. The game shows that on every item of a kind, so on every stack that goes as that tool.
-- **Dyes and banner patterns.** These games have no loom, so Refract shows it in a chest with the patterns to choose from (`steps/s767_768/choices.calx`), and
-  that step has to know what lies in it. A tool comes from the step above and would hide it, so they are their stand-ins in there as well, and
-  so is what lies in a stonecutter, which is a chest in the same way.
-- **Boats and rafts, and buckets with something in them**, and up to 1.10.2 shulker boxes.
+
+What lies in a loom or a stonecutter is its stand-in too, though not in the hand. These games have neither, so Refract shows them in a chest with the
+patterns to choose from (`steps/s767_768/choices.calx`), and that step has to know what lies in it. A tool comes from the step above and would hide it.
 
 [`hand.calx`](../../engine/steps/s777_778/hand.calx) keeps what the server has said is in the player's 46 slots, and which one is chosen. When the player or the server chooses another, both slots
 are sent once more, each in the form it has now, and so is a slot after a throw and the two of a loom. It keeps nothing for a game without a pack, or with one from 1.14 on.
@@ -311,8 +312,16 @@ What that costs a player:
 | In creative | The game moves items by itself there. What went to or from the hand gets its form when the inventory is closed |
 | The recipe book of 1.12 to 1.13.2 | It counts what the game sees, so newer planks and the like in the inventory don't light up a recipe. Clicking it works all the same |
 
+**Why a block isn't itself in the hand until the player begins to build.** Then only the first block of a row would come a round trip late, and the hand would change once.
+But the first block is often the one that can't be late. Who jumps to put a block under themselves is more than a block high for five ticks, from
+the third to the eighth (0.42 up, less 0.08 and 2 % each tick). With 100 ms of delay each way the server's block is there four to five ticks after the click, so only a click in the very first of them
+would do, and after any later one the player falls into the block. Changing to the stand-in at the jump comes too late in the same way, for the server hears of the jump
+a tick after it and its answer takes those four to five ticks too. Changing before that, for everyone who stands at an edge or sneaks, makes the block in the hand change its picture
+again and again while the player only walks about. So it stays its stand-in. This was worked out and not played.
+
 A game goes through all the lines of a model each time it draws the item. So these aren't all on one: the diamond pickaxe, axe, shovel and hoe
-have a share each (`SHARES`), some 150 to 190. Items without a stand-in in the hand go as a stone or a diamond sword.
+have a share each (`SHARES`), some 130 to 160. Items without a stand-in in the hand go as a stone sword, or those that stack as a diamond or an iron
+sword (`STACKS`), some 120 to 150 as each.
 
 Up to 1.21.3 a stand-in has one look, whatever state the item is in: a recovery compass points one way, and a
 bundle doesn't show whether there is something in it. From 1.21.4 the pack has the newest game's own item
@@ -395,10 +404,10 @@ install something, which is what Refract is there to avoid.
 |---|---|
 | A pack | 3.8 to 4.1 MB with 9,100 to 10,000 files on 1.9 to 1.12.2, 2.9 MB on 1.13.2, 2.7 on 1.14.4, 2.3 on 1.16.5, 1.8 on 1.18.2, 1.3 on 1.20.1, 1.1 on 1.21.1, 0.7 on 1.21.11 and 0.1 on 26.3. 1.8.9 has 0.5. The models of displays are most of it: without them 1.9.4 has 1.3 MB and 1.14.4 1.0. A game fetches it once and keeps it |
 | Fetched on the first start | 2.1 MB in eleven parts, out of a client of 42.6 MB |
-| On the server's disk | 54 MB, every version's pack |
-| In the plugin | 3.8 MB before the file is packed: the recipe for the packs and the table of what to send as what |
-| From the server's start to finished packs | 2.3 s on GitHub's machines, some fifty ticks, and 2.8 s with eight times as many programs running as the machine has cores (run 51060302527). Since 1.9 to 1.13.2 have the newer blocks and food too it is some seventy ticks, 3 to 4 s in run 51193965111. The models of displays over stand-ins made it 88, smaller steps 117, the models for armor stands 138, and those of 1.9 to 1.13.2 and of whole fences 185, which is about six seconds more in all (counted in `making.calx`, not measured on a server). It was 18 s up to 0.2.0. Starting and joining don't wait |
-| What a step of making them takes on the tick | 1.8 ms at most (run 51060297444), of the 10 ms Calcite gives a plugin. After five faults in a minute Calcite turns a plugin off, and [a step that is lost](#how-it-works) is taken again in smaller ones |
+| On the server's disk | 54 MB, every version's pack, and 1.9 MB in the pieces they are made of |
+| In the plugin | 4.4 MB before the file is packed: the recipe for the packs and the table of what to send as what |
+| From the server's start to finished packs | 2.3 s on GitHub's machines, some fifty ticks, and 2.8 s with eight times as many programs running as the machine has cores (run 51060302527). Since 1.9 to 1.13.2 have the newer blocks and food too it is some seventy ticks, 3 to 4 s in run 51193965111. The models of displays over stand-ins made it 88, smaller steps 117, the models for armor stands 138, and those of 1.9 to 1.13.2 and of whole fences 185. With the recipe that has everything worked out it is 134, 6.7 s (counted in `making.calx`, not measured on a server). It was 18 s up to 0.2.0. Starting and joining don't wait |
+| What a step of making them takes on the tick | 1.7 ms at most on twelve of GitHub's machines ([each kind of step](#in-small-steps)), of the 10 ms Calcite gives a plugin. After five faults in a minute Calcite turns a plugin off, and [a step that is lost](#how-it-works) is taken again in smaller ones |
 | Looking into a server's own pack, on 1.20.4 and 1.21.1 (`own-pack.js`, run 51072477745) | 0.7 seconds after the player joined for a pack with 100 to 2,000 files, 1 second with 10,000 and 2 with 40,000. The longest call took 4.4 ms. In one call, as it was before, it took 5.2 to 6.6 ms with up to 10,000 files, and with 40,000 it was dropped and the player waited 30 seconds for nothing (run 51068821391) |
 | Making one pack of the server's own and ours, on 1.8.9, 1.12.2, 1.13.2, 1.16.5 and 1.20.1 (`own-pack.js`, runs 51073023857, 51073682085, 51075857844 and 51081175096) | 0.9 to 1.3 seconds after the first player joined for a small pack, 5 to 6 seconds for 7.5 to 10 MB with 30,000 to 40,000 files. The longest call took 4.3 ms, and 5.3 on 1.13.2. Since 1.9 to 1.13.2 have nearly every newer item in its own look it is 6.2 to 6.9 ms there and as before on the others (run 51197459529), at a join on a server without a pack of its own too: when the client says it has the pack, the first of what was held for it goes out in the same call, the stonecutter's recipes with it. A player's packet may take 20 |
 | Handing it out, on a server with players on 1.16.5, 1.20.1 or 1.8.9 (`joined-load.js`, runs 51076634910, 51079443914 and 51205492553) | A pack of 1 MB is made in 0.7 seconds, 10 MB in 2.4, 25 in 5.3 and 50 in 10. Of 48 players who fetch it at once from the server's own port all get it, the last after 0.8, 5.9, 14 and 29 seconds, because Calcite sends 80 MiB a second at most, to all together. Meanwhile the ticks take as long as before and somebody else joins in the same 0.4 seconds. The server has 118 MB of memory in use before anybody has joined and 168 with all of that going on, with 50 MB as with 10 |
@@ -483,11 +492,11 @@ Up to 1.13.2 a horse's armor is a number that only iron, gold and diamond armor 
 item: copper and leather are iron, netherite is diamond.
 
 What the player has on is in their inventory, where the game goes by the stack. So up to 1.19.4 a stack of copper armor is a stack of that dyed leather armor, wherever it lies, with
-the pack or without it (`own_leather`), and netherite armor is from 1.9 to 1.15.2. It has the armor's name and a mark, is as worn as the armor, and comes back as itself. With
+the pack or without it (`own_leather`). From 1.20 to 1.21.8 it is for who doesn't have the pack, which shows the copper there. Netherite armor is from 1.9 to 1.15.2. The leather has the armor's name and a mark, is as worn as the armor, and comes back as itself. With
 the pack it has the armor's own picture too: the game puts the dye on the first layer of whatever model leather armor has, so the picture is there twice, and the second layer covers
 the first. What stays as it was:
 
-- copper boots on 1.17 to 1.19.4 are iron boots, because the game lets who wears leather ones walk on powder snow, and the server doesn't
+- copper boots from 1.17 on, up to 1.19.4 with the pack and up to 1.21.8 without it, are iron boots, because the game lets who wears leather ones walk on powder snow, and the server doesn't
 - netherite armor on 1.8 is diamond armor, because that game counts the armor bar from the items, and leather would empty most of it. Later ones are told
 - a turtle shell up to 1.12.2 is its stand-in
 - up to 1.16.1 the game says "Dyed" below the name
@@ -508,12 +517,13 @@ of asynchronous steps, one a call, because a call has 10 ms and keeps nothing in
 2. Fetch each part, compare its SHA-256 and take the textures out.
 3. Change the files that need it.
 4. Make the packs that are missing (`engine/textures/recipe.calx`), all side by side, as many files a step as there is room for. The
-   recipe is fixed, so every server makes the same bytes, and the SHA-1 can be in the engine.
+   recipe is fixed, so every server makes the same bytes, and the SHA-1 can be in the engine. The pieces they are made of stay in the folder: `joining.calx` and
+   `gathering.calx` make their packs from them too.
 5. Have each pack served as soon as it is whole. Calcite takes a copy and its SHA-1, which has to be the engine's. One that is damaged is deleted and made again, by itself. If
    the server stops while they are made, the next start sees it by what is left beside them, and makes them all again.
 
 Calcite does what a call asks for one after the other, and hands over the answers at the next tick. So a step asks for everything at once, to add to the packs and to read
-what the next step needs, and each step takes one tick. All packs take 185 steps, nine seconds. Up to 0.2.0 it was 368, which is where the 18 seconds came from.
+what the next step needs, and each step takes one tick. All packs take 134 steps, seven seconds. It was 185 in 0.3.0, and 368 up to 0.2.0, which is where the 18 seconds came from.
 
 Whatever can't be mended ends the chain with one line in the log, and the next start begins again. That
 includes a server that ignores the `Range` and answers 200 with the whole file: it is not read. A fetch that gets no answer, or a 429 or 5xx, is tried
@@ -532,12 +542,6 @@ Counting only what was lost wouldn't do, since that shows seconds later, when th
 A wait for a turn is no failed try. A step that is lost six more times in a row
 ends the chain with a line in the log, and the next start of the server tries again. A slow server can take some minutes longer for its packs that way, and until they are there players see the stand-ins. A server nobody has joined stops its tasks after a minute (`pause-when-empty-seconds`), the one that looks
 too. Then a lost step waits until somebody joins.
-
-**What fills a step.** What the packs are made of, 1400 KB, is in 19 pieces of at most 86 KB, each a file. In every pack the files lie in the same order as in the pieces, so a step
-reads one piece and adds what is in it to all of the packs. The changed files are made from 45 KB of their own. So nothing is read over and over, and no step reads more than 86 KB.
-Until 22 December each step read everything, which took a millisecond of the processor on GitHub's machines before any work was done, and up to 0.2.0, when the plugin kit still went through the bytes one at a time, 1.8 to 6.1
-([Calcite #1491](https://github.com/ellipog/calcite/pull/1491) mended that). The work itself is counted in loop turns (`ROOM` in `making.calx`), some 130,000 a step. It was half as much again until the night of 23 December, when three of 52 servers
-that shared a machine with Mojang's game had one step each that took 10.2 to 13.2 ms (run 51240426147). 963 starts on full machines without a game beside them had none (run 51244831689).
 
 **Making a pack.** Most files are copied as they lie in Mojang's file, still packed. The rest need work:
 
@@ -603,6 +607,7 @@ What was looked at:
 | **Drag and drop**: a server nobody has set up, started once, then `refract.calcite` in its `plugins/` and a restart (`tests/harness/bin/textures.js --clients none --fetch none`, on Windows, Calcite `57cfa37cb`) | Verified end to end with bots on all 52 protocols: `calcite.properties` as Calcite wrote it, no setting of Refract's changed, packs ready 10 seconds after the restart. 1.14 to 26.3 are each offered their own pack on the address they joined on, and download it. 1.8 to 1.13.2, 26.4 and 26.4.1 are asked nothing. That was before 1.9 to 1.13.2 had packs |
 | Every item of every pack, there and back through the engine | Unit-tested |
 | **In the hand** in Mojang's own 1.9.4, 1.11.2, 1.12.2 and 1.13.2 (run 51193965111, scene `item-looks.json`, each picture read) | Right on all four. In the chosen slot and the other hand moss, a pale oak log, berries and a conduit are their stand-ins, and themselves in the rest of the hotbar, after a move in the inventory, on the ground, in a frame and in an armor stand's hand. Moss and the log are put down at once, a berry is eaten, the loom gives its patterns for a blue dye and the stonecutter its cuts of deepslate |
+| **The same since only blocks one can stand on, food and wind charges have a stand-in there**, in Mojang's own 1.9.4, 1.12.2 and 1.13.2 (runs 51565013540 and 51565017457, scenes `looks-in-the-hand.json` and `item-looks.json`, each picture read) | Right on all three. A blue dye, a banner pattern, a torchflower, a copper torch, a cherry boat, a cherry sign and an axolotl bucket are themselves in the hand, with a torch in the other. The flower, the torch, the sign and the boat are put down and the axolotl let out, each once, and the sixteen torches stay. The loom and the stonecutter give the same patterns and cuts as before |
 | Every pack read back as its game would, for names that lead nowhere and forms it doesn't know | Checked by `tools/textures/build.js`, which GitHub runs from nothing on `main`, every night and for each change that reaches the packs (`packs.yml`) |
 | Fetching from Mojang, a second start, a damaged pack, nine ways to fail or be denied, and strict mode (`tests/harness/bin/textures.js`) | Run against Calcite `a72680fb` on Windows, with a look at what Calcite hands out each time |
 | Calcite serving the packs to Mojang's own client (run 50929079972, each picture read) | 1.16.5 and 1.21.4: the pack loaded, and each missing item shows its own look in a chest |
@@ -650,6 +655,7 @@ What was looked at:
 | **The same house, and rows of fences, bars and walls**, in Mojang's own 1.9.4 and 1.12.2 beside 26.4.1 (scenes `displays-over-blocks.json`, run 51329900061, and with half as many stands run 51335711053, and `fences-and-walls.json`, run 51335650046: the twelve of the house and all 19 of the rows read) | With 512 stands the house is itself from outside, and inside but for the corners of its walls. With 256 it was itself up to some ten blocks away from outside, and inside all its walls were stand-ins, because its roof of 121 slabs took nearly all the stands. A fence, bars and a wall in a row, at a corner and beside stone are right, also when one is placed or dug. A single straight piece of a low wall with nothing beside it shows the cobblestone post of its stand-in, and a tall wall shows the edges of its posts |
 | **Doors, lanterns and the signs of every wood**, in Mojang's own 1.9.4, 1.12.2 and 1.13.2 beside 26.4.1 (scenes `doors-and-lanterns.json`, run 51329905232, and `signs-of-every-wood.json`, run 51329910795, read) | Right, but for bits of the stand-in in a door's windows, a flame on top of a lantern, and hanging signs, which stay oak signs |
 | **Walking, clicking, placing and digging beside the stands**, in Mojang's own 1.9.4, 1.12.2 and 1.13.2 beside 26.4.1 (scene `beside-stands.json`, run 51323023522, all read) | As in 26.4.1: the player walks through, clicks and hits reach the block, and nothing is taken from a stand |
+| **Newer blocks while they change**, every picture the game drew, in Mojang's own 1.9.4, 1.12.2 and 1.13.2 (scene `stands-in-motion.json`, run 51567758647, and the same on `main` before it, run 51567763469, all read) | Four crafters, four chiseled bookshelves and four copper doors, changed three times each. Before, nearly every change had one or two pictures with the old look and the new one beside each other, the new one turned the wrong way. Now each changes in one picture, but for a side that shows only after the change: the edge of one door and the side of one bookshelf, for one picture |
 | **What armor stands cost 1.9 to 1.13.2** (scene `coats-cost.json`, the same floor, drawn by the processor; run 51243303886) | With 509 stands 1.9.4 went from 26 to 13 to 16 pictures a second, 1.12.2 from 41 to 24 and 1.13.2 from 36 to 19, so 16 to 38 ms of each picture, and back when they were gone. So the limit of 512 is theirs too |
 | **How long a call of the plugin takes** that hands them out (bots on 1.14.4 to 1.20.4, `/profile plugins`) | Up to 20.3 ms on GitHub's machines while each went through all the steps, 170 packets in one call (run 51237152831), and Calcite ends a connection at 20. Since then the steps see one of each kind (`engine/alike.calx`) |
 | **The same on 0.2.0's packs**, to see that the test finds a miss (run 51071200542) | It names three of four places of leaf litter and both ages of a torchflower crop on 1.19.2, and the spore blossom on 1.16.5. The same places in 26.4.1 all land, so the test points right |
@@ -802,6 +808,44 @@ Known gaps:
   1.21.1 a player whose own pack changes the *model* of a stand-in item sees Minecraft's own model for it. Own
   textures stay.
 
+### In small steps
+
+Calcite gives all calls of a plugin in one tick 10 ms together, and a slow server needs more time for the same work. So no step may take more than a third of that on the slowest of GitHub's machines, however large the packs get.
+
+**The recipe has everything worked out** (format 6, [the head of `recipe.calx`](../../engine/textures/recipe.calx) has each table). What the packs have in common are some 15,000 *entries*, a file with its path each. They are in 134 *batches* of at most
+128. For each pack and batch the recipe says how much the pack has before it: files, bytes, and bytes of the list at the end of the zip. So a step can begin and end at any of them, and knows beforehand how much work one is. Up to 0.3.0
+a step went through the recipe to find its place, and the more the packs had, the longer that took: up to 11 ms.
+
+**The pieces.** What the files come from, 1.9 MB, is in 26 pieces of at most 116 KB, each a file (`textures/piece-…`). In every pack the files lie in the order they have in the pieces, so a step reads one piece and adds what is in it to
+as many packs as there is room for. They stay after the packs are made, because Calcite can only read a whole file: a pack of 4 MB took 4 ms to read alone. A pack with the server's own files, one with sounds and one that was lost are all made
+from the pieces, and no step of any of them opens a finished pack.
+
+**What the looks stand on** is worked out beforehand too (`tools/textures/stands.js`): which file each newer item, block and display has its look from, and which others that one leads to. The search for what a server's own pack hides only follows these.
+
+**What each step costs** is counted, not timed, because a clock says something else on each machine and each time (`tools/textures/steps.calx`). It plays every step for every version, with a pack of the server's own of 20 files and one of 40,000, and counts
+turns of loops and bytes. 100,000 turns count as a millisecond, and so does a megabyte, with 0.3 for the call itself. That is what they take at most on the older of GitHub's processors (an EPYC 7763). `packs.yml` fails when a step comes to more than 3 ms by that.
+The kinds of step that take longest, each version's dearest timed twice on twelve of GitHub's machines (run 51565475786):
+
+| Step | Counted, ms | Middle | Most |
+|---|---|---|---|
+| Making the packs: change files (`CHANGING`) | 1.8 | 1.1 | 1.7 |
+| Joining: go through the list of the server's own pack (`LIST_FETCHED`) | 1.9 | 0.4 | 1.0 |
+| Looking: the same (`FETCHED`) | 1.6 | 0.6 | 0.8 |
+| Joining: add Refract's files (`OURS`) | 1.3 | 0.2 | 0.7 |
+| Joining: the end of the list (`LAST`) | 1.3 | 0.2 | 0.7 |
+| Making the packs: add files (`PACKING`) | 1.6 | 0.4 | 0.5 |
+| Making one with sounds, the dearest of its steps | 1.8 | 0.2 | 0.4 |
+
+With steps three times as large, one run of 24 took 6.5 ms for a step that took the others 2.2, on a machine with nothing else to do. Mojang's own game beside the server does the same. That is why a step has room for 1 ms (`ROOM` in `recipe.calx`) and not for five.
+
+**For whoever puts more into the packs:**
+
+- More files, more versions and more looks need nothing but `build.js`. They become more batches and pieces, and so more steps and not longer ones. There is room for 2,047 batches, 15 times what there is.
+- A kind of file that has to be changed on the server (`change` in `recipe.calx`) needs a weight there, in turns, and one file may take 100,000 at most. A step takes as many as fit, and at least one. The heaviest now is a model cut out along its picture's holes.
+- A table that somebody searches needs its place in the recipe worked out by `recipe.js`. Nothing in `recipe.calx` goes through all entries, all paths or all of a pack.
+- What a call remembers is written and read each time, so it is part of the count, twice.
+- See what it costs: `calx build --release --fuel steps.calx -o steps` in `tools/textures`, then `steps <the client's jar> [protocol]`. `build.js` has put the jar in its shared folder, under `clients`.
+
 ## One pack out of the server's and ours
 
 Many servers have a resource pack of their own, and a game up to 1.20.2 holds only one server pack. From 1.20.3 on that needs no joining (section 2). For the older ones the
@@ -822,7 +866,8 @@ If the server's pack has changed, the joined one is made again and the old one d
 
 1. The list at the end of the pack goes through 128 KB at a time, for the files that Refract's has too and for the place of `pack.mcmeta`.
 2. The files before it are added to the new pack 256 KB at a time, as they are.
-3. Behind them go those of Refract's files that the server's pack doesn't have, then the server's list, a piece at a time and as it is, then the lines of Refract's files.
+3. Behind them go those of Refract's files that the server's pack doesn't have, some of them a step and out of [the pieces](#in-small-steps), then the server's list, a piece at a time and as it is, then the lines of Refract's files. On a server's first
+   start it waits until the pieces are there.
 
 A piece is asked of the server's web server as that part of the file and stays in the folder, so each byte of the files is fetched once, for all versions together and across restarts. A step that gets no answer, because Calcite dropped a call that took too long or the web server didn't
 reply, is taken again, as with Refract's own packs and out of the same three turns ([how it works](#how-it-works)), after 10 seconds, then 20, 40 and 60. If one stays without an answer
@@ -863,7 +908,7 @@ noise first, a disc last), and a second recording of the same sound is worth les
 | 1.20.3 | two packs, asked about in one question | The sounds are a pack of their own with a UUID of their own. Two packs offered in the same tick are one question, one download and one reload (*read in 26.4.1's own classes*, and played on 1.20.4, 1.21.4 and 26.2) |
 | 1.9 to 1.20.2 | one pack | Such a game holds one. Refract's, with the sounds behind the textures. If its download fails, the one without the sounds is offered |
 
-**Making one** (`engine/textures/gathering.calx`, and `plugin/sounds.calx` for what it needs of Calcite). The first player who could use a pack has it made: 40 to 640
+**Making one** (`engine/textures/gathering.calx`, and `plugin/sounds.calx` for what it needs of Calcite). The first player who could use a pack has it made. Up to 1.20.2 it begins with the textures, out of [the pieces](#in-small-steps). Then come 40 to 640
 recordings, each a file of its own at `resources.download.minecraft.net`, two at a time at most, so one of the three turns is left for a pack somebody waits for. Each is checked against its SHA-1 and goes behind the ones before in the
 file, then the list of sounds, then the zip's own list. Calcite gives all calls of a plugin in one tick 10 ms together, and what a call over that did has not happened, so what is remembered
 says which answers are still to come, and one that stays away is asked for again. On our machine a pack is there 10 to 16 seconds after the player. With 8 at a time it was three, but then a slow server could lose more than three calls in a minute. It stays in `textures/sounds`, and the next start only checks and serves it.

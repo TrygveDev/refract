@@ -31,7 +31,7 @@ export const MAKERS = [
 ]
 
 /** What a program made once out of what isn't here at all. A conflict in one of them is for whoever has that. */
-export const FROM_ELSEWHERE = /^data\/(registries|supplement|semantics)\/|^engine\/words\/keys\.(txt|calx)$|^engine\/steps\/(all|s761_762\/worn)\.calx$|^tools\/datagen\/mappings\/recordings\.txt$|^tools\/blocks\/shapes\.bin$/
+export const FROM_ELSEWHERE = /^data\/(registries|supplement|semantics)\/|^engine\/words\/keys\.(txt|calx)$|^engine\/steps\/(all|s761_762\/worn)\.calx$|^tools\/datagen\/mappings\/recordings\.txt$|^tools\/registries\/sounds-1\.8\.txt$|^tools\/blocks\/shapes\.bin$/
 
 export const makerOf = (file) => MAKERS.find(m => m.makes.test(file)) ?? null
 

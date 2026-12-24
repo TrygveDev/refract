@@ -3,7 +3,7 @@
 import { spawn } from 'node:child_process'
 import fs from 'node:fs'
 import path from 'node:path'
-import { filed, sameAs, soundsOf } from '../../../tools/registries/same.mjs'
+import { allAs, filed, OLDEST_SOUNDS, sameAs, soundsOf } from '../../../tools/registries/same.mjs'
 import { read } from '../../../tools/textures/sounds.js'
 import { encodeVarInt, frame, readVarInt, splitFrames } from './framing.js'
 import { repoRoot } from './paths.js'
@@ -65,7 +65,7 @@ export async function clientSounds (xlate, protocol) {
   return sounds.map((sound, n) => {
     const { is: h = null, loud } = heard.get(n) ?? {}
     const { is: pack = null, loud: takenLoud } = (taken ?? heard).get(n) ?? {}
-    return { sound, heard: h, same: h !== null && protocol !== PROTOCOLS[0] && h === sameAs(sound, protocol), taken: pack, loud, takenLoud }
+    return { sound, heard: h, same: allAs(sound, protocol).includes(h), taken: pack, loud, takenLoud }
   })
 }
 
@@ -108,9 +108,10 @@ export function voiceless (protocol, rows) {
 /** What is wrong for a client: a list of texts. */
 export function faults (protocol, rows) {
   const out = [...outOfTune(protocol, rows), ...voiceless(protocol, rows)]
-  // 1.8's names are its step's own, and no list says which ones the game has.
-  if (protocol === PROTOCOLS[0]) return [...out, ...rows.filter(r => r.heard === 'gui.button.press' && r.sound !== 'ui.button.click').map(r => `${protocol} ${r.sound}: the click of a button`)]
-  const known = new Set([...soundsOf(protocol), ...filed(protocol).values()])
+  const oldest = protocol === PROTOCOLS[0]
+  const known = oldest ? OLDEST_SOUNDS : new Set([...soundsOf(protocol), ...filed(protocol).values()])
+  // On 1.8 the click of a button is one of the names of a click there.
+  const click = oldest ? 'gui.button.press' : 'ui.button.click'
   const brought = new Set(packOf(protocol)?.sounds)
   for (const { sound, heard, same, taken } of rows) {
     const own = sameAs(sound, protocol)
@@ -118,7 +119,7 @@ export function faults (protocol, rows) {
     if (taken !== want) out.push(`${protocol} ${sound}: with the pack ${taken ?? 'nothing'}, not ${want ?? 'nothing'}`)
     if (own && !same && !silent(own)) out.push(`${protocol} ${sound}: ${heard ?? 'nothing'}, though the client has it as ${own}`)
     else if (heard !== null && !known.has(heard)) out.push(`${protocol} ${sound}: ${heard}, which the client doesn't know`)
-    else if (heard === 'ui.button.click' && own !== heard) out.push(`${protocol} ${sound}: the click of a button`)
+    else if (heard === click && sound !== 'ui.button.click' && own !== heard) out.push(`${protocol} ${sound}: the click of a button`)
   }
   return out
 }

@@ -5,9 +5,21 @@
 /// nothing in a client), and so heard every block of others and none of its own. The same goes for the click of a button or a
 /// comparator, for a hoe and for a shovel that makes a path, and up to 1.12.2 for an axe that takes the bark off, which those games don't know.
 ///
+/// A block that the client only knows as an item, such as a lantern up to 1.13.2, its game doesn't put down, so it plays nothing on any version,
+/// and the arm stays still. Such a game goes on to use the item in the air right behind the block (`Minecraft.startUseItem`), where one that has
+/// put it down swings the arm. So the packet behind says which it was. The client then hears the block, and is told that its own arm
+/// swings. It tells the server of every swing it shows, this one too, so that one stops here (`echoes`): others have seen the arm move, as the
+/// server does that itself (`ServerGamePacketListenerImpl.handleUseItemOn`).
+///
 /// The server never says who did what, but it answers each use of an item on a block: with the block and the one beside it as they are now
 /// (`ServerGamePacketListenerImpl.handleUseItemOn`), and at the end of the tick once more with what has changed, before it says that it is
 /// through with the use (`block_changed_ack`). So what comes twice has changed, and what it is now says what the hand did.
+///
+/// A bucket with a creature in it isn't used on the block but in the air behind it. A game that knows it as one pours it out there and is through
+/// with the click. One that only shows a picture of it does nothing, and goes on to the other hand.
+///
+/// Up to 1.16.5 no game knows that an axe scrapes copper or takes its wax off, or that honeycomb puts wax on. Today's server leaves both the sound
+/// and the arm to the player's own game (`BlockTransformer.transformBlock`), so the client is told of both.
 ///
 /// All this is at the server's end of the chain and in the server's format.
 module own_hands
@@ -20,12 +32,32 @@ import picks.{given}
 import wire.{Position, Reader, Writer}
 import world_events.{BLOCKS, Chance, place, sound_body}
 
-/// The first protocol (1.13) that takes the bark off a log by itself, and the first (1.9) that does all the rest.
+/// The first protocol (26.3) that knows every block as one, the first (1.13) that takes the bark off a log by itself, and the first (1.9) that does
+/// all the rest.
+const KNOWS_FROM: i32 = 777
 const STRIPS_FROM: i32 = 393
 const PLAYS_FROM: i32 = 107
 
 /// A game uses an item every four ticks at most, and the server answers every tick.
 const MOST: usize = 16
+
+/// What pours out of a bucket with a creature in it: the item, the number of the sound plus one, and its name (`MobBucketItem.playEmptySound`).
+/// Up to 1.13.2 such a bucket is only a picture to the game, which pours nothing by itself.
+const POURED: [(i32, i32, str); 6] = [
+    (1159, 167, "item.bucket.empty_fish"),
+    (1160, 167, "item.bucket.empty_fish"),
+    (1161, 167, "item.bucket.empty_fish"),
+    (1162, 167, "item.bucket.empty_fish"),
+    (1163, 166, "item.bucket.empty_axolotl"),
+    (1165, 171, "item.bucket.empty_tadpole"),
+]
+/// A block of water, and the category of a creature let out of a bucket.
+const WATER: i32 = 89
+const NEUTRAL: i32 = 6
+
+/// How an arm swings (`SwingAnimationType.WHACK`, and its ticks).
+const WHACK: i32 = 1
+const SWING_TICKS: i32 = 6
 
 /// The off hand among the slots of `Hands`.
 const OFF_HAND: i32 = 9
@@ -53,12 +85,32 @@ const TURNED: [(i32, i32, i32, i32, str, f32, f32, i32); 13] = [
 const COMPARATOR: i32 = 273
 const SUBTRACTS: f32 = 0.55
 
+/// The first protocol (1.17) that knows copper.
+const COPPER_FROM: i32 = 755
+/// Copper in 26.4.1: the first state of each kind of block and how many states one block of it has. Eight blocks follow each other: fresh, exposed,
+/// weathered and oxidized, and the same with wax. Not here are doors and trapdoors, which open under most clicks, and that looks the same from here.
+const COPPER: [(i32, i32); 13] = [
+    (10137, 32), (10399, 6), (25031, 4), (33216, 1), (33226, 1), (33234, 1), (33242, 80), (33882, 6), (34954, 2), (34970, 4), (35002, 24), (35194, 32), (35450, 24),
+]
+const OXIDIZED: i32 = 3
+const HONEYCOMB: i32 = 1556
+const AXES: [i32; 7] = [1051, 1056, 1061, 1066, 1071, 1076, 1081]
+/// The sounds, by their numbers there.
+const SCRAPE: i32 = 69
+const WAX_OFF: i32 = 70
+const WAX_ON: i32 = 587
+
 /// What a (client, server) pair needs.
 pub struct OwnHands {
     client: i32
-    /// The client's `block_place`, as the server gets it.
-    pub use: i32
+    // The client's `block_place`, `use_item` and `arm_animation`, the first two as the server gets them and the last as the client sends it.
+    use: i32
+    air: i32
+    swung: i32
     // The server's packets.
+    login: i32
+    respawn: i32
+    swing: i32
     block: i32
     blocks: i32
     done: i32
@@ -66,7 +118,8 @@ pub struct OwnHands {
 }
 
 /// A use of an item on a block that the server isn't through with: the block and the one beside it, whether the server has said how they are,
-/// what is in the hand, what is in the other one if the game tried that too, and the number of the use.
+/// what is in the hand, what is in the other one if the game tried that too, whether the game did nothing by itself with the one and with the
+/// other, whether it went on to the other after that, and the number of the use.
 struct Use {
     at: Position
     beside: Position
@@ -74,33 +127,52 @@ struct Use {
     told_beside: bool = false
     item: i32
     other: i32 = -1
+    idle: bool = false
+    idle_other: bool = false
+    passed: bool = false
     sequence: i32
 }
 
 /// The uses of one connection's player.
 pub struct Doings {
     uses: List<Use> = []
+    player: i32 = -1
+    // Whether the last thing the client did is a use on a block, and nothing says yet what its game made of it.
+    fresh: bool = false
+    // How many swings of the arm the client will tell of that Refract told it of.
+    echoes: i32 = 0
 }
 
 impl Doings {
     /// Whether the server still has something to say of a use.
     pub fn waits(self) -> bool { return not self.uses.is_empty() }
 
-    pub fn clear(mut self) { self.uses.clear() }
+    /// The client is told that its arm swings, and will tell the server of it.
+    pub fn swings(mut self) { self.echoes += 1 }
+
+    pub fn clear(mut self) {
+        self.uses.clear()
+        self.fresh = false
+        self.echoes = 0
+    }
 }
 
-/// What a client of protocol `client` needs on a server of protocol `server`, whose play packets are `clientbound` and `serverbound`. None if
-/// its game plays all of it.
-pub fn own_hands(client: i32, server: i32, clientbound: List<str>, serverbound: List<str>) -> OwnHands? {
-    if client >= STRIPS_FROM or server != NEWEST { return none }
+/// The names of the client's packets that `follow` and `stops` have to see.
+pub const HANDED: [str; 3] = ["block_place", "use_item", "arm_animation"]
+
+/// What a client of protocol `client` needs on a server of protocol `server`, whose play packets are `clientbound` and `serverbound`, where the
+/// client has `sent` ones. None if its game plays all of it.
+pub fn own_hands(client: i32, server: i32, clientbound: List<str>, serverbound: List<str>, sent: List<str>) -> OwnHands? {
+    if client >= KNOWS_FROM or server != NEWEST { return none }
     return some(OwnHands {
-        client, use: place(serverbound, "block_place"), block: place(clientbound, "block_change"), blocks: place(clientbound, "multi_block_change"),
+        client, use: place(serverbound, "block_place"), air: place(serverbound, "use_item"), swung: place(sent, "arm_animation"),
+        login: place(clientbound, "login"), respawn: place(clientbound, "respawn"), swing: place(clientbound, "swing_animation"), block: place(clientbound, "block_change"), blocks: place(clientbound, "multi_block_change"),
         done: place(clientbound, "acknowledge_player_digging"), sound: place(clientbound, "sound_effect"),
     })
 }
 
-/// Looks at the client's `block_place` on its way to the server, which `r` is at the start of.
-pub fn used(d: mut Doings, hands: Hands, r: mut Reader) ! Error {
+// Looks at the client's `block_place` on its way to the server, which `r` is at the start of.
+fn used(d: mut Doings, hands: Hands, r: mut Reader) ! Error {
     let off = (try r.varint()) == 1
     let slot = if off { OFF_HAND } else { hands.hand() }
     let at = try r.position(NEWEST)
@@ -115,6 +187,7 @@ pub fn used(d: mut Doings, hands: Hands, r: mut Reader) ! Error {
         let last = d.uses.len() - 1
         if d.uses[last].at == at and d.uses[last].beside == beside {
             d.uses[last].other = item
+            d.uses[last].passed = d.uses[last].idle
             d.uses[last].sequence = sequence
             return
         }
@@ -124,15 +197,46 @@ pub fn used(d: mut Doings, hands: Hands, r: mut Reader) ! Error {
 }
 
 impl OwnHands {
-    /// The server's packets that `hears` has to see.
+    /// Looks at packet `id` on its way to the server, which `r` is at the start of.
+    pub fn follow(self, d: mut Doings, hands: Hands, id: i32, r: mut Reader) ! Error {
+        if id == self.use {
+            try used(mut d, hands, mut r)
+            d.fresh = true
+        } else if id == self.air and d.fresh and d.waits() {
+            let last = d.uses.len() - 1
+            if (try r.varint()) == 1 { d.uses[last].idle_other = true } else { d.uses[last].idle = true }
+            // It is one click, and the server isn't through with it before this.
+            d.uses[last].sequence = try r.varint()
+        }
+    }
+
+    /// Looks at the client's packet `id` as it comes. Returns whether it stops here.
+    pub fn stops(self, d: mut Doings, id: i32) -> bool {
+        if id != self.swung { return false }
+        // Of a use on a block, or of one in the air behind it, the client has told before.
+        d.fresh = false
+        if d.echoes == 0 { return false }
+        d.echoes -= 1
+        return true
+    }
+
+    /// The server's packets that `hears` has to see: always, and while `waits`.
+    pub fn always(self) -> List<i32> { return [self.login, self.respawn] }
     pub fn watched(self) -> List<i32> { return [self.block, self.blocks, self.done] }
 
     /// Looks at the server's packet `id`, one of `watched`. Returns what the player hears ahead of it. A packet that can't be read is
     /// reported by the step that reads it.
     pub fn hears(self, d: mut Doings, id: i32, body: List<u8>, chance: mut Chance) -> List<Sent> {
         var out = List<Sent>()
-        if not d.waits() { return out }
         var r = Reader.new(body.copy())
+        if id == self.login or id == self.respawn {
+            d.clear()
+            if id == self.login {
+                if let ok(player) = r.i32() { d.player = player }
+            }
+            return out
+        }
+        if not d.waits() { return out }
         match self.read(mut d, id, mut r, mut chance, mut out) {
             ok => {},
             err(_) => {},
@@ -168,22 +272,43 @@ impl OwnHands {
             let again = if clicked { d.uses[i].told } else { d.uses[i].told_beside }
             if clicked { d.uses[i].told = true } else { d.uses[i].told_beside = true }
             if not again { continue }
-            let (number, volume, pitch) = self.sound_of(d.uses[i].item, d.uses[i].other, state, clicked) else continue
-            var name = Writer.new()
-            name.varint(number)
-            let middle = (f64(at.x) + 0.5, f64(at.y) + 0.5, f64(at.z) + 0.5)
-            out.push(Sent { id: self.sound, body: sound_body(name.into_bytes(), BLOCKS, middle, volume, pitch, chance.next()) })
+            if state == WATER and d.uses[i].passed {
+                if let number = poured(d.uses[i].item) {
+                    out.push(self.heard(number, NEUTRAL, at, 1.0, 1.0, mut chance))
+                    _ = d.uses.remove(i)
+                    return
+                }
+            }
+            let (tool, rubbed) = if clicked and self.client < COPPER_FROM { rubs(d.uses[i], state) } else { (-1, 0) }
+            let hand = if tool >= 0 { tool } else { holds(d.uses[i], state) }
+            let idle = if hand == 1 { d.uses[i].idle_other } else { hand == 0 and d.uses[i].idle }
+            let made = if tool >= 0 { some((rubbed + 1, 1.0f32, 1.0f32)) } else { self.sound_of(hand >= 0, idle, state, clicked) }
+            let (number, volume, pitch) = made else continue
+            out.push(self.heard(number, BLOCKS, at, volume, pitch, mut chance))
+            if idle and d.player >= 0 {
+                var swing = Writer.new()
+                for n in [d.player, hand, WHACK, SWING_TICKS] { swing.varint(n) }
+                out.push(Sent { id: self.swing, body: swing.into_bytes() })
+                d.swings()
+            }
             _ = d.uses.remove(i)
             return
         }
     }
 
-    // What it sounds like when a block turns into `state` under a hand with `item`, and `other` in the other one: the sound's number plus
-    // one, how loud and how high.
-    fn sound_of(self, item: i32, other: i32, state: i32, clicked: bool) -> (i32, f32, f32)? {
-        let from = given(state)
-        if from > 0 and (from == item or from == other) {
-            if self.client >= PLAYS_FROM { return none }
+    // The packet for the sound with `number`, which counts from one, in the middle of the block at `at`.
+    fn heard(self, number: i32, category: i32, at: Position, volume: f32, pitch: f32, chance: mut Chance) -> Sent {
+        var name = Writer.new()
+        name.varint(number)
+        let middle = (f64(at.x) + 0.5, f64(at.y) + 0.5, f64(at.z) + 0.5)
+        return Sent { id: self.sound, body: sound_body(name.into_bytes(), category, middle, volume, pitch, chance.next()) }
+    }
+
+    // What it sounds like when a block turns into `state` under a hand: the sound's number plus one, how loud and how high. Whether it is
+    // the block that was in the hand (`placed`), and the game did nothing with that (`idle`).
+    fn sound_of(self, placed: bool, idle: bool, state: i32, clicked: bool) -> (i32, f32, f32)? {
+        if placed {
+            if self.client >= PLAYS_FROM and not idle { return none }
             let (_, number, volume, pitch) = PLACES[run_of(state)]
             return if number == 0 { none } else { some((number, volume, pitch)) }
         }
@@ -195,6 +320,35 @@ impl OwnHands {
         }
         return none
     }
+}
+
+// The number of the sound of `item` poured out, plus one, if it is a bucket with a creature in it.
+fn poured(item: i32) -> i32? {
+    for (bucket, number, _) in POURED {
+        if bucket == item { return some(number) }
+    }
+    return none
+}
+
+// The hand that has scraped or waxed copper which is `state` now, 0 for the main one and 1 for the other, or -1 for none, and the number of the sound.
+// Copper without wax may have had some or been a stage older. Nothing but wax comes off the oldest, and for the others it is said to be scraped:
+// the server doesn't tell, and only a map of the world before would.
+fn rubs(u: Use, state: i32) -> (i32, i32) {
+    for (first, size) in COPPER {
+        let block = (state - first) / size
+        if state < first or block > 7 { continue }
+        for (hand, item) in [(0, u.item), (1, u.other)] {
+            if block > OXIDIZED and item == HONEYCOMB { return (hand, WAX_ON) }
+            if block <= OXIDIZED and AXES.to_list().contains(item) { return (hand, if block == OXIDIZED { WAX_OFF } else { SCRAPE }) }
+        }
+    }
+    return (-1, 0)
+}
+
+// The hand whose block `state` is, 0 for the main one and 1 for the other, or -1 for none.
+fn holds(u: Use, state: i32) -> i32 {
+    let block = given(state)
+    return if block <= 0 { -1 } else if block == u.item { 0 } else if block == u.other { 1 } else { -1 }
 }
 
 // The run `state` is in.
@@ -212,9 +366,10 @@ const PLANKS: i32 = 15
 
 @test
 fn what_a_hand_did_is_heard_once() ! Error {
-    let names: List<str> = ["block_change", "multi_block_change", "acknowledge_player_digging", "sound_effect"]
-    let up: List<str> = ["block_place"]
-    assert(own_hands(393, NEWEST, names, up) == none and own_hands(47, 776, names, up) == none)
+    let names: List<str> = ["block_change", "multi_block_change", "acknowledge_player_digging", "sound_effect", "login", "respawn", "swing_animation"]
+    let up: List<str> = ["block_place", "use_item"]
+    let sent: List<str> = ["arm_animation"]
+    assert(own_hands(777, NEWEST, names, up, sent) == none and own_hands(47, 776, names, up, sent) == none)
     var chance = Chance {}
     let at = Position { x: 20, y: -61, z: -5 }
     let on = Position { x: 20, y: -60, z: -5 }
@@ -255,7 +410,7 @@ fn what_a_hand_did_is_heard_once() ! Error {
         (340, -1, [change(at, 198), change(on, 0), change(at, 198)], 69, "an axe up to 1.12.2"),
     ]
     for (client, item, packets, sound, what) in cases {
-        let old = own_hands(client, NEWEST, names, up)!
+        let old = own_hands(client, NEWEST, names, up, sent)!
         var d = Doings {}
         d.uses.push(Use { at, beside: on, item, sequence: 1 })
         var heard = List<Sent>()
@@ -265,6 +420,72 @@ fn what_a_hand_did_is_heard_once() ! Error {
         var r = Reader.new(heard[0].body.copy())
         let got = try r.varint()
         assert(heard[0].id == 3 and got == sound and (try r.varint()) == BLOCKS, "{what}: {got}")
+    }
+}
+
+@test
+fn a_block_the_game_does_nothing_with_is_heard_and_swings_the_arm() ! Error {
+    let old = own_hands(340, NEWEST, ["block_change", "sound_effect", "login", "respawn", "swing_animation"], ["block_place", "use_item"], ["arm_animation"])!
+    let on = Position { x: 20, y: -60, z: -5 }
+    var login = Writer.new()
+    login.i32(9)
+    var change = Writer.new()
+    change.position(on, NEWEST)
+    change.varint(PLANKS)
+    let block = change.into_bytes()
+    // The hand, whether the client swings the arm behind the use on the block, or uses the item in the air, and what it gets.
+    for (hand, swings, airs, gets) in [(0, true, false, 0usize), (0, false, true, 2), (1, false, true, 2), (0, true, true, 0), (0, false, false, 0)] {
+        var chance = Chance {}
+        var d = Doings {}
+        assert(old.hears(mut d, 2, login.copy().into_bytes(), mut chance).is_empty() and d.player == 9)
+        d.uses.push(Use { at: Position { x: 20, y: -61, z: -5 }, beside: on, item: if hand == 0 { given(PLANKS) } else { -1 }, other: if hand == 1 { given(PLANKS) } else { -1 }, sequence: 1 })
+        d.fresh = true
+        if swings { assert(not old.stops(mut d, 0)) }
+        if airs {
+            var r = Reader.new([u8.wrap(hand), 1])
+            try old.follow(mut d, Hands.new(), 1, mut r)
+        }
+        assert(old.hears(mut d, 0, block.copy(), mut chance).is_empty())
+        let got = old.hears(mut d, 0, block.copy(), mut chance)
+        assert(got.len() == gets, "{hand} {swings} {airs}: {got.len()}")
+        if gets == 0 {
+            assert(not old.stops(mut d, 0))
+            continue
+        }
+        assert(got[0].id == 1 and got[1].id == 4 and got[1].body == [9, u8.wrap(hand), 1, 6])
+        // The client says that its arm swung, once, and after that means it.
+        assert(not old.stops(mut d, 1) and old.stops(mut d, 0) and not old.stops(mut d, 0))
+    }
+}
+
+@test
+fn copper_is_heard_under_an_axe_and_honeycomb() ! Error {
+    let names: List<str> = ["block_change", "sound_effect", "login", "respawn", "swing_animation"]
+    let at = Position { x: 20, y: -60, z: -5 }
+    let axe = AXES[1]
+    // The client, what is in its hands, what the copper is then, and the sound.
+    for (client, item, other, state, sound) in [
+        (754, axe, -1, 33216, SCRAPE), (754, axe, -1, 33218, SCRAPE), (754, axe, -1, 33219, WAX_OFF), (107, axe, -1, 33482, WAX_OFF), (754, 1, axe, 35450, SCRAPE),
+        (754, HONEYCOMB, -1, 33220, WAX_ON), (754, HONEYCOMB, -1, 35641, WAX_ON), (47, HONEYCOMB, -1, 10392, WAX_ON), (754, -1, HONEYCOMB, 10446, WAX_ON),
+        // Not by these: what was there already, another thing in the hand, a door, and a game that has copper.
+        (754, axe, -1, 33220, 0), (754, HONEYCOMB, -1, 33216, 0), (754, 1, -1, 10137, 0), (754, axe, -1, 33930, 0), (755, axe, -1, 33216, 0), (754, axe, -1, 33224, 0),
+    ] {
+        let old = own_hands(client, NEWEST, names, ["block_place", "use_item"], ["arm_animation"])!
+        var chance = Chance {}
+        var d = Doings { player: 9 }
+        d.uses.push(Use { at, beside: Position { x: 20, y: -59, z: -5 }, item, other, idle: item != 1, idle_other: true, sequence: 1 })
+        var w = Writer.new()
+        w.position(at, NEWEST)
+        w.varint(state)
+        let body = w.into_bytes()
+        assert(old.hears(mut d, 0, body.copy(), mut chance).is_empty())
+        let got = old.hears(mut d, 0, body, mut chance)
+        assert(got.len() == (if sound == 0 { 0usize } else { 2 }), "{client} {state}: {got.len()}")
+        if sound == 0 { continue }
+        var r = Reader.new(got[0].body.copy())
+        assert(got[0].id == 1 and (try r.varint()) == sound + 1 and (try r.varint()) == BLOCKS, "{client} {state}")
+        let hand = if item == axe or item == HONEYCOMB { 0u8 } else { 1 }
+        assert(got[1].id == 4 and got[1].body == [9, hand, 1, 6], "{client} {state}")
     }
 }
 
@@ -302,5 +523,43 @@ fn both_hands_on_one_block_are_one_use() ! Error {
         var r = Reader.new(place_with(off, x, sequence))
         try used(mut d, Hands.new(), mut r)
         assert(d.uses.len() == uses and d.uses[uses - 1].sequence == sequence, "{sequence}: {d.uses.len()}")
+    }
+}
+
+@test
+fn a_bucket_the_game_only_shows_is_heard_as_it_is_poured_out() ! Error {
+    let old = own_hands(340, NEWEST, ["block_change", "acknowledge_player_digging", "sound_effect"], ["block_place", "use_item"], ["arm_animation"])!
+    let (at, on) = (Position { x: 1, y: 64, z: -3 }, Position { x: 1, y: 65, z: -3 })
+    // The bucket, whether the game goes on to the other hand, what is there then, and the sound's number plus one.
+    for (item, goes_on, state, sound) in [(1160, true, WATER, 167), (1163, true, WATER, 166), (1160, false, WATER, 0), (1152, true, WATER, 0), (1160, true, 0, 0)] {
+        var chance = Chance {}
+        var d = Doings {}
+        d.uses.push(Use { at, beside: on, item, sequence: 7 })
+        d.fresh = true
+        var air = Reader.new([0, 8])
+        try old.follow(mut d, Hands.new(), 1, mut air)
+        if goes_on {
+            var w = Writer.new()
+            w.varint(1)
+            w.position(at, NEWEST)
+            w.varint(1)
+            for _ in 0..14 { w.u8(0) }
+            w.varint(9)
+            var r = Reader.new(w.into_bytes())
+            try old.follow(mut d, Hands.new(), 0, mut r)
+        }
+        // The server is through with the first part of the click, not with the rest.
+        assert(old.hears(mut d, 1, [7], mut chance).is_empty() and d.waits())
+        var got = List<Sent>()
+        for now in [0, state] {
+            var w = Writer.new()
+            w.position(on, NEWEST)
+            w.varint(now)
+            got.extend(old.hears(mut d, 0, w.into_bytes(), mut chance))
+        }
+        assert(got.len() == (if sound == 0 { 0usize } else { 1 }), "{item} {goes_on}: {got.len()}")
+        if sound == 0 { continue }
+        var r = Reader.new(got[0].body.copy())
+        assert(got[0].id == 2 and (try r.varint()) == sound and (try r.varint()) == NEUTRAL)
     }
 }

@@ -134,6 +134,53 @@ impl Coated {
     }
 }
 
+/// How many IDs a block has for its displays, and more than any has models.
+const PLACES: i32 = 16
+const IN_ORDER: u64 = 0xFEDCBA9876543210
+
+// The ID of model `i`, less the first of its block.
+fn id_of(ids: u64, i: usize) -> i32 { return i32.wrap((ids >> u64(4 * i)) & 15) }
+
+// How the displays of a block go on that is another now: which ID each of its models has, which of these are there already, a bit for each, with
+// the number of the model they showed, and which of the old block's are among them.
+struct Kept {
+    ids: u64
+    has: i32
+    showed: [i32; 16]
+    stay: i32
+}
+
+// A display that is shown from the same place shows what is there now, so that nothing comes or goes when a door opens or a crafter is switched on. A
+// new armor stand is drawn with its back to the front until its game's next tick, and up to 1.13.2 one that is gone is drawn until then too. `there` says
+// which of the models `now` are to be seen. None if a block hasn't IDs enough for both.
+fn kept(old: Shown, before: List<Model>, now: List<Model>, there: i32) -> Kept? {
+    var out = Kept { ids: 0, has: 0, showed: [0; 16], stay: 0 }
+    // The IDs that the old one had.
+    var taken = 0
+    for j in 0usize..before.len() { taken = taken | (1 << id_of(old.ids, j)) }
+    var next = 0
+    for (i, m) in now.enumerate() {
+        var id = -1
+        for (j, was) in before.enumerate() {
+            let bit = 1 << i32.wrap(j)
+            if was.side != m.side or old.there & ~out.stay & bit == 0 or (there >> i32.wrap(i)) & 1 == 0 { continue }
+            id = id_of(old.ids, j)
+            out.has = out.has | (1 << i32.wrap(i))
+            out.stay = out.stay | bit
+            out.showed[i] = was.number
+            break
+        }
+        if id == -1 {
+            while next < PLACES and (taken >> next) & 1 == 1 { next += 1 }
+            if next == PLACES { return none }
+            id = next
+            next += 1
+        }
+        out.ids = out.ids | (u64.wrap(id) << u64(4 * i))
+    }
+    return some(out)
+}
+
 // Where a block is in the order of its section.
 fn index_of(at: Position) -> i32 { return (((at.y & 15) << 8) | ((at.z & 15) << 4)) | (at.x & 15) }
 
@@ -146,8 +193,9 @@ struct Shown {
     state: i32
     /// The look in which it was among the nearest last.
     turn: i32
-    /// The ID of the display of its first model. The others follow.
+    /// The first of its `PLACES` IDs, and which of them each of its models has: a number of 4 bits for each, the first the lowest.
     first: i32
+    ids: u64
     /// Which of them are there, a bit for each, for which of its sides (`Near.sides`), and how they are moved.
     there: i32
     sides: i32
@@ -158,9 +206,13 @@ struct Shown {
 pub enum Said {
     /// Display `id` of `model` for the block at `at`, as item `item` of the list.
     Shows(i32, Position, usize, Model, (i32, i32, i32, i32))
+    /// The display `id`, which stays where it is, shows `model` now, as item `item` of the list. It is moved this way.
+    Wears(i32, usize, Model, (i32, i32, i32, i32))
     /// The display `id` is moved this way now, and was that way before. Its model is shown from `side`.
     Moves(i32, i32, (i32, i32, i32, i32), (i32, i32, i32, i32))
     Goes(i32)
+    /// The same, of a block that others show now.
+    Drops(i32)
 }
 
 pub struct Laid {
@@ -466,7 +518,11 @@ impl Laid {
             let key = key_of(near.at)
             let state = kinds[near.kind].state
             var way = moved(near.at, near.away, eye)
-            var (first, was, moved_before) = (0, 0, way)
+            var (first, ids, was, moved_before) = (0, IN_ORDER, 0, way)
+            var there = 0
+            for (i, m) in kinds[near.kind].models.enumerate() { if m.side == 0 or (near.sides >> (m.side - 1)) & 1 == 1 { there = there | (1 << i32.wrap(i)) } }
+            // What its displays showed until now, if it was another block or state, and as which item.
+            var (changed, as_item, showed) = (false, 0usize, [0; 16])
             if let old = mut self.shown.find(key) {
                 if old.state == state {
                     old.turn = self.turn
@@ -474,26 +530,39 @@ impl Laid {
                     // Most are as they were.
                     if old.sides == near.sides and old.moved == way { continue }
                     first = old.first
+                    ids = old.ids
                     was = old.there
                     moved_before = old.moved
                 } else {
-                    gone(old, mut out)
+                    let (item, before) = self.coats.of(old.state) ?? (0usize, List<Model>())
+                    if let new = kept(old, before, kinds[near.kind].models, there) {
+                        way = stays(old.moved, way)
+                        first = old.first
+                        ids = new.ids
+                        was = new.has
+                        moved_before = old.moved
+                        changed = true
+                        as_item = item
+                        showed = new.showed
+                        for j in 0usize..before.len() { if (old.there & ~new.stay) >> i32.wrap(j) & 1 == 1 { out.push(Said.Drops(first + id_of(old.ids, j))) } }
+                    } else {
+                        gone(old, mut out)
+                    }
                 }
             }
-            var there = 0
-            for (i, m) in kinds[near.kind].models.enumerate() { if m.side == 0 or (near.sides >> (m.side - 1)) & 1 == 1 { there = there | (1 << i32.wrap(i)) } }
-            if first == 0 { first = self.numbers(kinds[near.kind].models.len()) }
+            if first == 0 { first = self.numbers() }
             for (i, m) in kinds[near.kind].models.enumerate() {
-                let (id, bit) = (first + i32.wrap(i), 1 << i32.wrap(i))
+                let (id, bit) = (first + id_of(ids, i), 1 << i32.wrap(i))
                 if there & bit != 0 and was & bit == 0 {
                     out.push(Said.Shows(id, near.at, kinds[near.kind].item, m, way))
                 } else if there & bit == 0 and was & bit != 0 {
                     out.push(Said.Goes(id))
-                } else if there & bit != 0 and moved_before != way {
-                    out.push(Said.Moves(id, m.side, way, moved_before))
+                } else if there & bit != 0 {
+                    if moved_before != way { out.push(Said.Moves(id, m.side, way, moved_before)) }
+                    if changed and (as_item != kinds[near.kind].item or showed[i] != m.number) { out.push(Said.Wears(id, kinds[near.kind].item, m, way)) }
                 }
             }
-            self.shown.insert(key, Shown { state: state, turn: self.turn, first: first, there: there, sides: near.sides, moved: way })
+            self.shown.insert(key, Shown { state: state, turn: self.turn, first: first, ids: ids, there: there, sides: near.sides, moved: way })
         }
         var left = List<i64>()
         for (key, old) in self.shown { if old.turn != self.turn { left.push(key) } }
@@ -501,10 +570,10 @@ impl Laid {
         return out
     }
 
-    fn numbers(mut self, count: usize) -> i32 {
-        if self.next > COAT_IDS.1 - i32.wrap(count) { self.next = COAT_IDS.0 }
+    fn numbers(mut self) -> i32 {
+        if self.next > COAT_IDS.1 - PLACES { self.next = COAT_IDS.0 }
         let first = self.next
-        self.next += i32.wrap(count)
+        self.next += PLACES
         return first
     }
 
@@ -543,7 +612,7 @@ fn apart(section: i32, v: f64) -> i32 {
 }
 
 fn gone(old: Shown, out: mut List<Said>) {
-    for i in 0..32 { if (old.there >> i) & 1 == 1 { out.push(Said.Goes(old.first + i)) } }
+    for i in 0usize..16 { if (old.there >> i32.wrap(i)) & 1 == 1 { out.push(Said.Goes(old.first + id_of(old.ids, i))) } }
 }
 
 // The default of `newer_textures_displays`.
@@ -579,6 +648,8 @@ fn told(said: List<Said>) -> (usize, usize, usize) {
             Said.Shows(_, _, _, _, _) => shows += 1,
             Said.Moves(_, _, _, _) => moves += 1,
             Said.Goes(_) => goes += 1,
+            Said.Drops(_) => goes += 1,
+            Said.Wears(_, _, _, _) => {},
         }
     }
     return (shows, moves, goes)
@@ -601,6 +672,78 @@ fn a_block_gets_its_coat_and_loses_it_when_it_goes() {
     assert(laid.due() and told(laid.look()) == (1usize, 0usize, 0usize))
     laid.set(Position { x: 3, y: 64, z: 0 }, 1)
     assert(laid.due() and told(laid.look()) == (0usize, 0usize, 2usize) and laid.shown.is_empty() and laid.chunks.is_empty())
+}
+
+@test
+fn a_block_that_changes_keeps_its_displays() {
+    var laid = dressed((0.5, 64.0, 0.5))
+    // Two states that show other models from the same places, and what has none.
+    var one = -1
+    var other = -1
+    for (first, count) in laid.coats.runs() {
+        for state in first..first + count {
+            if other != -1 { break }
+            let (a, b) = (laid.coats.of(first), laid.coats.of(state))
+            let (_, was) = a else continue
+            let (_, now) = b else continue
+            if was.len() == 1 and now.len() == 1 and now[0].side == 0 and was[0].number != now[0].number and was[0].side == 0 {
+                one = first
+                other = state
+            }
+        }
+    }
+    assert(other != -1)
+    let at = Position { x: 3, y: 64, z: 0 }
+    laid.set(at, one)
+    var had = 0
+    for said in laid.look() { if let Said.Shows(id, _, _, _, _) = said { had = id } }
+    for state in [other, one] {
+        laid.set(at, state)
+        let said = laid.look()
+        let (item, models) = laid.coats.of(state)!
+        assert(said.len() == 1 and told(said) == (0usize, 0usize, 0usize))
+        for word in said { if let Said.Wears(id, as_item, model, _) = word { assert(id == had and as_item == item and model.number == models[0].number) } }
+    }
+    // One that is moved as well is told of both.
+    laid.went((-10.5, 64.0, 0.5))
+    laid.set(at, other)
+    let said = laid.look()
+    assert(said.len() == 2 and told(said) == (0usize, 1usize, 0usize))
+    laid.set(at, 1)
+    assert(told(laid.look()) == (0usize, 0usize, 1usize))
+}
+
+@test
+fn a_block_that_changes_keeps_those_shown_from_the_same_places() {
+    // A door that opens has no side that lies against the edge of its block any longer, and one that shuts has.
+    let shut = [Model { number: 5, side: 4 }, Model { number: 6, side: 0 }].to_list()
+    let open = [Model { number: 4, side: 0 }].to_list()
+    let door = Shown { state: 1, turn: 1, first: 100, ids: IN_ORDER, there: 3, sides: 0, moved: (0, 0, 0, 0) }
+    let opened = kept(door, shut, open, 1)!
+    assert(opened.has == 1 and opened.stay == 2 and opened.ids == 1 and opened.showed[0] == 6)
+    let then = Shown { state: 2, turn: 2, first: 100, ids: opened.ids, there: 1, sides: 0, moved: (0, 0, 0, 0) }
+    let closed = kept(then, open, shut, 3)!
+    assert(closed.has == 2 and closed.stay == 1 and id_of(closed.ids, 0usize) == 0 and id_of(closed.ids, 1usize) == 1 and closed.showed[1] == 4)
+    // One that nobody can see has an ID too, which none of the old ones had.
+    let unseen = kept(door, shut, shut, 2)!
+    assert(unseen.has == 2 and unseen.stay == 2 and id_of(unseen.ids, 0usize) == 2 and id_of(unseen.ids, 1usize) == 1)
+    // Two of one place are two.
+    let books = kept(door, shut, [Model { number: 1, side: 0 }, Model { number: 2, side: 0 }].to_list(), 3)!
+    assert(books.has == 1 and id_of(books.ids, 0usize) == 1 and id_of(books.ids, 1usize) == 2)
+    var (many, others) = (List<Model>(), List<Model>())
+    for n in 0..12 {
+        many.push(Model { number: n, side: 1 })
+        others.push(Model { number: n, side: 2 })
+    }
+    assert(kept(Shown { state: 1, turn: 1, first: 100, ids: IN_ORDER, there: 4095, sides: 0, moved: (0, 0, 0, 0) }, many, others, 4095) == none)
+}
+
+@test
+fn no_block_has_more_models_than_ids() {
+    for client in [110, 340, 404, 754, 767] {
+        let coats = looks_for(client).coats
+        for (first, count) in coats.runs() { for state in first..first + count { assert(coats.count(state) <= PLACES) } }
+    }
 }
 
 @test

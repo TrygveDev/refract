@@ -1,3 +1,4 @@
+import { fromXwd, sheetOf } from '../lib/real-client/picture.js'
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import fs from 'node:fs'
@@ -524,4 +525,19 @@ test('a film has every picture once, and a sheet for the time around each mark',
     const colour = n => [...pixels(last, n * 68 + 63, 31, 1, 1)].map(c => c.charCodeAt(0))
     assert.deepEqual([colour(0), colour(pictures - 1)], [[3, 2, 1], [50, 100, 200]])
   } finally { fs.rmSync(dir, { recursive: true, force: true }) }
+})
+
+test('the screen is read out of the file it is kept in, and what the game draws one after another comes on one sheet', () => {
+  const [width, height, colors] = [3, 2, 1]
+  const head = Buffer.alloc(100 + colors * 12)
+  for (const [n, v] of [[0, 100], [1, 7], [4, width], [5, height], [7, 0], [11, 32], [12, width * 4], [19, colors]]) head.writeUInt32BE(v, n * 4)
+  // Blue, green, red and a byte for nothing.
+  const dots = Buffer.from(Array.from({ length: width * height }, (_, i) => [i, 10 + i, 20 + i, 0]).flat())
+  const screen = Buffer.concat([head, dots])
+  assert.deepEqual([...fromXwd(screen, { x: 1, y: 0, w: 2, h: 2 }).at], [21, 11, 1, 22, 12, 2, 24, 14, 4, 25, 15, 5])
+  assert.throws(() => fromXwd(Buffer.alloc(200), { x: 0, y: 0, w: 1, h: 1 }), /bits a pixel/)
+  const one = n => ({ width: 1, height: 1, at: Buffer.from([n, n, n]) })
+  const sheet = sheetOf([one(1), one(2), one(3)], 2)
+  assert.deepEqual([sheet.width, sheet.height], [4, 4])
+  assert.deepEqual([0, 3, 12].map(i => sheet.at[i * 3]), [1, 2, 3])
 })

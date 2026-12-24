@@ -281,11 +281,17 @@ async function play (t, steps) {
         case 'stand': await t.stand(step.stand, step.look); break
         case 'wait': await t.sleep(step.wait); break
         case 'shot': t.shot(step.shot); break
+        case 'film':
+          notes.ms = await t.film(step.film, step.part ?? [480, 270], async () => {
+            for (const one of step.commands) await (typeof one === 'number' ? t.sleep(one) : server.command(one.replaceAll('{player}', t.name)))
+          })
+          break
         case 'hears': notes.heard = await hears(t, step.hears, from, step.within, step.times); break
         case 'key': display.key(step.key); await t.sleep(300); break
         case 'hold': display.keyDown(step.hold); await t.sleep(step.ms); display.keyUp(step.hold); break
         case 'press': (BUTTONS[step.press] ? display.buttonDown(BUTTONS[step.press]) : display.keyDown(step.press)); break
         case 'release': (BUTTONS[step.release] ? display.buttonUp(BUTTONS[step.release]) : display.keyUp(step.release)); break
+        case 'other': await (typeof step.other === 'string' ? t.other.does(step.other) : t.other.stands(t, step.other)); break
         case 'left':
         case 'middle':
         case 'right':
@@ -307,8 +313,8 @@ async function play (t, steps) {
           for (let n = 1; n <= step.return && t.isOut(); n++) notes[`try ${n}`] = await t.returnAndSee()
           expect(!t.isOut(), 'the player never got in again')
           break
-        case 'film': {
-          const running = startFilm(display, t.shotsDir, step.film)
+        case 'record': {
+          const running = startFilm(display, t.shotsDir, step.record)
           let seen = server.lines.length
           const marks = step.marks && new RegExp(step.marks)
           const watch = marks && setInterval(() => { for (; seen < server.lines.length; seen++) if (marks.test(server.lines[seen])) running.mark() }, 5)

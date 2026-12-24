@@ -114,13 +114,21 @@ export async function soundPacks (clients = CLIENTS) {
 
 /** How a recording is played, in the bits that go with it: what isn't there is 1, or no. */
 const VOLUME = 1; const PITCH = 2; const WEIGHT = 4; const STREAM = 8
-const FORMAT = 1
+const FORMAT = 2
 const PREFIX = 'subtitles.'
 
 const bits = (list, chosen) => {
   const out = Buffer.alloc(Math.ceil(list.length / 8))
   for (const [i, one] of list.entries()) if (chosen.has(one)) out[i >> 3] |= 1 << (i & 7)
   return out
+}
+// How many there are, where each is behind these, and then each.
+const indexed = bodies => {
+  const out = new Bytes().raw(u16(bodies.length))
+  let from = 0
+  for (const body of bodies) { out.u32(from); from += body.length }
+  for (const body of bodies) out.raw(body)
+  return out.done()
 }
 const u16 = n => { const b = Buffer.alloc(2); b.writeUInt16BE(n); return b }
 const byBytes = (a, b) => Buffer.compare(Buffer.from(a), Buffer.from(b))
@@ -149,10 +157,6 @@ export function table ({ newest, packs }) {
     }
     return out.done()
   })
-  const events = new Bytes().raw(u16(names.length))
-  let from = 0
-  for (const body of bodies) { events.u32(from); from += body.length }
-  for (const body of bodies) events.raw(body)
   const list = new Bytes().varint(made.length)
   for (const { protocols, own, there, sounds } of made) {
     const one = new Bytes().varint(protocols.length)
@@ -165,10 +169,9 @@ export function table ({ newest, packs }) {
     for (const file of other) one.varint(at.get(file)).text(own.get(hashOf(file)))
     list.varint(one.length).raw(one.done())
   }
-  const files = new Bytes().varint(recordings.length)
-  for (const file of recordings) files.raw(Buffer.from(hashOf(file), 'hex')).varint(newest.files.get(file).size).text(file)
+  const files = indexed(recordings.map(file => new Bytes().raw(Buffer.from(hashOf(file), 'hex')).varint(newest.files.get(file).size).text(file).done()))
 
-  const sections = [Buffer.concat(numbers), events.done(), list.done(), files.done()]
+  const sections = [Buffer.concat(numbers), indexed(bodies), list.done(), files]
   const out = new Bytes().raw(Buffer.from('RFSN')).raw([FORMAT])
   let start = 5 + 4 * sections.length
   for (const s of sections) { out.u32(start); start += s.length }
@@ -184,12 +187,14 @@ export function read (bytes = fs.readFileSync(TABLE)) {
   const start = i => bytes.readUInt32BE(5 + 4 * i)
   const many = (n, one) => Array.from({ length: n }, one)
   const chosen = list => { const from = at; at += Math.ceil(list.length / 8); return list.filter((_, i) => bytes[from + (i >> 3)] & 1 << (i & 7)) }
-  at = start(1)
-  const count = bytes.readUInt16BE(at)
-  const bodies = at + 2 + 4 * count
-  const names = many(count, (_, i) => { at = bodies + bytes.readUInt32BE(start(1) + 2 + 4 * i); return text() })
-  at = start(3)
-  const files = many(varint(), () => { at += 20; const sha1 = bytes.toString('hex', at - 20, at); const size = varint(); return { sha1, size, file: text() } })
+  // Each of a section that says first where they are.
+  const indexed = (section, one) => {
+    const count = bytes.readUInt16BE(start(section))
+    const places = start(section) + 2
+    return many(count, (_, i) => { at = places + 4 * count + bytes.readUInt32BE(places + 4 * i); return one() })
+  }
+  const names = indexed(1, text)
+  const files = indexed(3, () => { at += 20; const sha1 = bytes.toString('hex', at - 20, at); const size = varint(); return { sha1, size, file: text() } })
   at = start(2)
   return many(varint(), () => {
     const next = varint() + at
