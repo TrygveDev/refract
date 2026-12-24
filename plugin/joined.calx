@@ -229,10 +229,11 @@ pub fn for_client(net: NetCtx, connection: Connection, protocol: i32, settings: 
 
 @test
 fn what_was_known_last_time_reads_back() {
-    let text = String("http://a/b.zip\n340 00ff 1234\n764 00ff 5678\n")
+    // The line of 340 is from an older Refract, which kept no list of the pack.
+    let text = String("http://a/b.zip\n340 00ff 1234\n764 00ff 5678 listed\n")
     let (url, protocols) = versions(text)!
     assert(url == "http://a/b.zip" and protocols == [340, 764])
-    assert(sha1_of(text, 764, "00ff") == "5678" and sha1_of(text, 764, "0011").is_empty() and sha1_of(String(), 764, "00ff").is_empty())
+    assert(sha1_of(text, 764, "00ff") == "5678" and sha1_of(text, 340, "00ff").is_empty() and sha1_of(text, 764, "0011").is_empty() and sha1_of(String(), 764, "00ff").is_empty())
 }
 
 @test
