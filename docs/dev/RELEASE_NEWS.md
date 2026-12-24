@@ -13,6 +13,7 @@ What isn't clear from the titles of the pull requests. Take a line away once it 
   cracks (#627).
 - From 1.9 to 1.12.2 with the pack, a click on kelp, seagrass or a sea pickle picks it. It went through them to the ground behind (#668).
 - A rocket carries who glides on 1.9 to 1.11 too. It did nothing for them, as only 1.11.1 and newer work that out by themselves (#693).
+- An elevator of bubbles carries the player on 1.8 to 1.12.2, up over soul sand and down over magma, as fast and as high as on 26.4.1. For those games it was still water (#698).
 - A chest full of written books takes a third of the time or less on every older version. On a slow server it could take so long that Calcite ended the player's connection (#640).
 - A chest and an inventory full of enchanted gear take less than half the time on every older version (#644).
 - The statistics screen of somebody who has played for a long time takes a seventh of the time on 1.8.9, and many blocks that change at once less than half (#646).
@@ -27,6 +28,8 @@ What isn't clear from the titles of the pull requests. Take a line away once it 
   came back, and nearly every player of 1.8 takes it there the first time (#662).
 - From 1.13 on, a command that names a newer item, block or mob is no longer red while it is typed, and its name completes. The command always worked, it only looked wrong (#674).
 - On a server where the dead come back at once (`immediate_respawn`), so do players on 1.8 to 1.14.4. They had to click the button on the death screen each time (#687).
+- An item frame, painting, end crystal, dropped item or arrow that a command or a plugin moves by a few blocks is where it belongs for players on 1.8 to 1.21.1. It went twice as far there, so it was
+  seen and clicked in the wrong place (#699).
 - Newer mobs in sight look like themselves as soon as a pack comes in the world, on 1.9 to 26.3. For who joined while the server made its packs for the first time, those that were there already
   stayed the closest old ones until the player came back (#692).
 - The line over the hotbar has its colors on 1.8 to 1.10.2: health bars, mana and what else plugins write there was all white. Up to 1.15.2 that was so for the lines a plugin sends as a chat
