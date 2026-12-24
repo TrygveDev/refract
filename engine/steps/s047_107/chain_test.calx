@@ -506,6 +506,95 @@ fn so_many_names_show_over_mobs_at_once() ! Error {
     assert(all(out).contains(", 15 "), all(out))
 }
 
+// A silverfish at 8.5 64 8.5 that is cod to the step from 1.13, or none of these.
+fn cod(id: i32, fish: i32 = 1) -> List<u8> {
+    var raw = Writer.new()
+    raw.varint(id)
+    raw.raw([0; 16])
+    raw.u8(60)
+    for at in [8.5, 64.0, 8.5] { raw.f64(at) }
+    raw.raw([0; 9])
+    if fish > 0 {
+        raw.raw([199, 1])
+        raw.varint(fish)
+    }
+    raw.u8(255)
+    return raw.into_bytes()
+}
+
+@test
+fn a_fish_is_its_item_on_a_stand() ! Error {
+    var t = try translator(107)
+    var out = Output.new()
+    let (data, moves, looks, stands) = (0x39, 0x25, 0x27, 0x4A)
+    // Nobody sees the silverfish. A quarter to its right and a bit behind it, a block and a half down, is a stand that nobody sees either and that burns, so
+    // it isn't dark. It has no size and holds a raw fish with its head ahead.
+    let place = "00000108000007cf00000115000000"
+    let stand = "15 85808080091e{place}000000000000 0021 0a12 ee43340000c234000042b40000 7f".replace(" ", "").replace("158580", "15 8580")
+    let held = "4 85808080090000015d01000000"
+    _ = t.clientbound(3, cod(5), mut out)
+    let first = all(out)
+    assert(first == "15 053c000001100000080000000110{"0".repeat(18)}7f, {stand}, {held}, 28 0500207f", first)
+    // Its data leaves it unseen.
+    _ = t.clientbound(data, from_hex("05 000001 ff"), mut out)
+    assert(all(out) == "28 0500217f", all(out))
+    // It goes a block along x, turns to the west, and is somewhere else.
+    _ = t.clientbound(moves, from_hex("05 1000 0000 0000 01"), mut out)
+    assert(all(out) == "23 8580808009200000000000, 21 0520000001", all(out))
+    _ = t.clientbound(looks, from_hex("05 40 00 01"), mut out)
+    assert(all(out) == "22 05400001, 23 85808080090200f3400000", all(out))
+    _ = t.clientbound(stands, from_hex("05 4030000000000000 0000000000000000 0000000000000000 0000 01"), mut out)
+    assert(all(out).split(", ").len() == 2usize and all(out).contains("24 8580808009"), all(out))
+    // A click on the stand is one on the fish. Only 1.8.0 can do that, and has no stands from then on.
+    _ = t.clientbound(3, cod(6), mut out)
+    _ = t.serverbound(2, from_hex("8580808009 01"), mut out)
+    server(out, 10, "0501")
+    assert(all(out).contains("28 0500017f") and all(out).contains("19 018580808009") and all(out).contains("19 018680808009"), all(out))
+    _ = t.clientbound(3, cod(7), mut out)
+    assert(not all(out).contains(", "), all(out))
+}
+
+@test
+fn a_fish_nobody_sees_or_that_rides_has_no_stand() ! Error {
+    var t = try translator(107)
+    var out = Output.new()
+    let (data, seats) = (0x39, 0x40)
+    _ = t.clientbound(3, mob(6), mut out)
+    _ = t.clientbound(3, cod(5), mut out)
+    for (packet, off, on) in [(seats, "060105", "0600"), (seats, "050106", "0500"), (data, "05000020ff", "05000000ff")] {
+        _ = t.clientbound(packet, from_hex(off), mut out)
+        assert(all(out).contains("19 018580808009"), all(out))
+        _ = t.clientbound(packet, from_hex(on), mut out)
+        assert(all(out).contains("15 85808080091e") and all(out).ends_with("28 0500207f"), all(out))
+    }
+    // It is gone with the fish, and a silverfish is one.
+    _ = t.clientbound(0x30, from_hex("0105"), mut out)
+    assert(all(out) == "19 0105, 19 018580808009", all(out))
+    _ = t.clientbound(3, cod(5, fish: 0), mut out)
+    assert(not all(out).contains(", "), all(out))
+}
+
+@test
+fn so_many_fish_swim_at_once() ! Error {
+    var t = try translator(107)
+    var out = Output.new()
+    var stands = 0
+    for id in 200..400 {
+        _ = t.clientbound(3, cod(id), mut out)
+        if all(out).contains(", 15 ") { stands += 1 }
+    }
+    assert(stands == 128)
+    // Where one goes the next that comes has room, and in another world all have.
+    _ = t.clientbound(0x30, from_hex("01c801"), mut out)
+    _ = t.clientbound(3, cod(200), mut out)
+    assert(all(out).contains(", 15 "), all(out))
+    _ = t.clientbound(0x33, from_hex("00000001 00 00 0764656661756c74"), mut out)
+    for id in 200..328 {
+        _ = t.clientbound(3, cod(id), mut out)
+        assert(all(out).contains(", 15 "), "{id}: {all(out)}")
+    }
+}
+
 @test
 fn signs_sounds_effects_and_unloads_reach_legacy_packet_ids() ! Error {
     var t = try translator(110)

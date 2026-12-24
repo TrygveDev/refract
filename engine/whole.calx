@@ -28,6 +28,7 @@
 module whole
 
 import std.bytes.{u64_le}
+import mappings.mobs.{NEWEST}
 import mob_clicks.{PLAYER}
 import steps.s777_778.items.{Closed, Items as NewItems}
 import steps.s777_778.maps.{Maps}
@@ -42,6 +43,11 @@ const LENGTHS_FROM: i32 = 770
 /// The first client protocol that gives every stack without components back as it was. Before 1.13 every
 /// map has a number, and one without comes back as map 0.
 const PLAIN_FROM: i32 = 393
+/// 26.4's filled map and the explorers' maps behind it, by their numbers (registry report), and the shield, which 1.8 shows as something else.
+/// No other item without components comes back changed from a game before 1.13: `whole_test` asks every one of them.
+const FIRST_MAP: i32 = 1262
+const LAST_MAP: i32 = 1278
+const SHIELD: i32 = 1471
 
 const NOTE: str = "Refract|whole"
 
@@ -157,14 +163,19 @@ impl Packets {
         return if stacks * self.steps <= LISTED_WORK { Boxes.Listed } else { Boxes.Brief }
     }
 
+    // Whether a client before 1.13 may give an item without components back as another one. A chest is full of them, and a trip takes 7,600 turns.
+    fn plain_loses(self, item: i32) -> bool {
+        return self.server != NEWEST or (item >= FIRST_MAP and item <= LAST_MAP) or (item == SHIELD and self.client == 47)
+    }
+
     /// Whether the stack that comes next can need a note. Reads nothing.
     pub fn may_lose(self, r: mut Reader) -> bool ! Error {
         let start = r.mark()
         var may = false
         if (try r.varint()) > 0 {
-            _ = try r.varint()
+            let item = try r.varint()
             let changes = (try r.varint()) + (try r.varint())
-            may = changes > 0 or self.client < PLAIN_FROM
+            may = changes > 0 or (self.client < PLAIN_FROM and self.plain_loses(item))
         }
         r.seek(start)
         return may

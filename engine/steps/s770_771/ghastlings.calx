@@ -6,6 +6,10 @@
 /// - From 1.20.5 on an entity has an attribute for its size, `scale`. A ghastling's is multiplied.
 /// - Before that it is a squid, which has tentacles too and is 0.8 blocks wide. It is taken away and a ghast
 ///   put in its place when it grows up, with the name it had.
+///
+/// Whoever sits on a happy ghast doesn't see it. A ghast is drawn from two blocks above its feet to almost seven (4.5 times its model, `GhastRenderer`, 1.21.5
+/// jar; `RenderGhast`, 1.8.9 jar), and these games seat a rider in the middle of it (three blocks up until 1.20.1, four from 1.20.2 on), with the eyes inside:
+/// there was nothing but white below the horizon, and nobody could see where they flew. Everybody else sees it.
 module steps.s770_771.ghastlings
 
 import step.{Ctx}
@@ -25,6 +29,10 @@ pub const BABY: u8 = 16
 pub const BOOLEAN: i32 = 8
 
 const BABY_SCALE: f64 = 0.2375
+
+/// `Entity.DATA_SHARED_FLAGS_ID`, a byte, and the flag of an invisible one.
+pub const FLAGS: u8 = 0
+const INVISIBLE: u8 = 0x20
 
 /// Entity `id` is at `at` now, if it is a happy ghast somebody has to put back.
 pub fn moved(store: mut Store, id: i32, at: (f64, f64, f64)) {
@@ -86,6 +94,31 @@ pub fn grow(ctx: mut Ctx<Store>, id: i32, baby: bool) {
     }
     ctx.store.ghasts.insert(id, it)
 }
+
+/// The player sits on happy ghast `id` from now on, or on none of them.
+pub fn seated(ctx: mut Ctx<Store>, id: i32?) {
+    let before = ctx.store.mount
+    if id == before { return }
+    ctx.store.mount = id
+    if let left = before { looks(mut ctx, left) }
+    if let on = id { looks(mut ctx, on) }
+}
+
+// Tells the client anew whether happy ghast `id` can be seen.
+fn looks(ctx: mut Ctx<Store>, id: i32) {
+    // One that nothing was said of has no flag.
+    var flags: List<u8> = [0, 0]
+    if let it = ctx.store.ghasts.find(id) { if let said = it.kept.find(FLAGS) { flags = said.copy() } } else { return }
+    var w = Writer.new()
+    w.varint(id)
+    w.u8(FLAGS)
+    w.raw(if ctx.store.mount == some(id) { unseen(flags) } else { flags })
+    w.u8(metadata.END)
+    ctx.to_client("entity_metadata", w)
+}
+
+/// An entity's flags `flags`, behind the byte of their serializer, for one that is told to be invisible.
+pub fn unseen(flags: List<u8>) -> List<u8> { return [flags[0], flags[1] | INVISIBLE] }
 
 /// Remembers what the client is told in place `index` of happy ghast `id`'s metadata, with its serializer.
 pub fn keep(store: mut Store, id: i32, index: u8, value: List<u8>) {
