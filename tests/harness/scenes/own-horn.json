@@ -1,0 +1,16 @@
+{
+  "commands": ["difficulty peaceful", "gamerule spawn_mobs false", "kill @e[type=!player]"],
+  "steps": [
+    {"key": "1"},
+    {"stand": [0.5, 0, 0.5], "look": [0.5, 1.6, 6]},
+    {"command": "item replace entity {player} hotbar.0 with minecraft:goat_horn[instrument=\"minecraft:sing_goat_horn\"]"},
+    {"wait": 1500},
+    {"right": 1500},
+    {"hears": "item.goat_horn.sound.1", "times": 1},
+    {"wait": 8000},
+    {"command": "item replace entity {player} hotbar.0 with minecraft:goat_horn"},
+    {"wait": 1000},
+    {"right": 1500},
+    {"hears": "item.goat_horn.sound.0", "times": 1}
+  ]
+}

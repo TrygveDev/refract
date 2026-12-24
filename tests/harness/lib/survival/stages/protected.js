@@ -5,6 +5,8 @@
 // Then a door. A game up to 1.18.2 places both halves by itself and is told only of the lower one, so the bot does the same first.
 // And a fence beside another, and dirt dug beside one: from 1.13 on such a game turns the fence that stands by itself, and so does the bot.
 // In creative the dirt has to be back within a second.
+//
+// And stones that the server doesn't let anyone place: every game takes one off the stack by itself, and has to get it back.
 import { HOME, at, spot } from '../context.js'
 
 const RADIUS = 16
@@ -18,6 +20,8 @@ const PATIENCE = 6000
 const TAKES_BACK_FROM = 759
 /** The first protocol (1.13) that keeps how a fence is joined to what is beside it. */
 const KEEPS_ARMS_FROM = 393
+/** The last protocol (26.2) whose game says when its arm swings for a click, which is how Refract knows that it took one off the stack. */
+const TELLS_OF_SWINGS_TO = 776
 
 /** Runs `fn` while the area is there. */
 export async function inArea ({ server }, fn) {
@@ -73,6 +77,21 @@ export default {
       await client.select(0)
       await dig('fast', [[at(0, 0, -2), 'dirt'], [at(2, 0, -2), 'dirt'], [at(2, 0, 2), 'dirt'], [at(0, 0, 2), 'dirt']], false, wait)
       await dig('fast, outside the area', [[at(3, 0, -2), 'dirt'], [at(3, 0, -1), 'dirt'], [at(3, 0, 1), 'dirt'], [at(3, 0, 2), 'dirt']], true, wait)
+      if (ctx.protocol <= TELLS_OF_SWINGS_TO) {
+        const pos = at(2, 0, 1)
+        await server.setBlock(pos, 'air')
+        await ctx.give(36, 'stone', 5)
+        await client.select(0)
+        await ctx.idle(200)
+        const start = Date.now()
+        await client.place({ ...pos, y: pos.y - 1 }, 1)
+        client.takeOne(36)
+        const guessed = ctx.shown(36)?.count
+        const back = await ctx.until(() => ctx.shown(36)?.count === 5, PATIENCE)
+        rows.push({ what: 'a stack', block: 'stone', before: 5, shown: ctx.shown(36)?.count, again: 0, ms: Date.now() - start })
+        if (guessed !== 4) ctx.problem(`a stack: the bot had ${guessed} left, not 4`)
+        else if (!back) ctx.problem(`a stack: the server refused the stone, but the client shows ${ctx.shown(36)?.count} in the hand, not 5`, ctx.packets(/block_place|block_change|acknowledge|slot|set_player_inventory/, start, 12))
+      }
       if (ctx.protocol < TAKES_BACK_FROM) {
         const { blocksByName } = client.bot.registry
         const door = blocksByName.oak_door ?? blocksByName.wooden_door

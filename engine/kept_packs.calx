@@ -35,9 +35,10 @@ const SAYS_WHICH: i32 = 110
 const LOADED: i32 = 0
 const ACCEPTED: i32 = 3
 const DOWNLOADED: i32 = 4
+const DISCARDED: i32 = 7
 
 /// The first byte of what goes over a restart. Another one is from a Refract with another format.
-const FORMAT: u8 = 80
+const FORMAT: u8 = 81
 /// More packs than any game was sent.
 const MOST: usize = 64
 
@@ -134,6 +135,8 @@ struct Own {
     sha1: String
     // The SHA-1 of Refract's that went into the one with both.
     ours: String
+    // Whether the newer sounds went into it too.
+    sounds: bool = false
 }
 
 /// What one connection's client has.
@@ -144,6 +147,8 @@ pub struct Packs {
     // The server's own that it offered last, until the client is offered that or what it became. Behind a Velocity that is
     // some packets later.
     theirs: Own? = none
+    // The SHA-1s of the host's packs of both that have the newer sounds in them.
+    with_sounds: List<String> = []
     // Two were offered at once to a client whose answers don't say which they are about.
     unsure: bool = false
     changed: bool = false
@@ -159,13 +164,18 @@ impl Packs {
         if not pack.sha1.is_empty() { self.theirs = some(Own { mark: mark_of(pack.url), sha1: pack.sha1, ours: ours.sha1.copy() }) }
     }
 
+    /// Hears which packs of both there are for the client.
+    pub fn there_are(mut self, all: List<Joined>) {
+        self.with_sounds = all.filter(|j| j.sounds).map(|j| j.sha1.copy())
+    }
+
     /// The packs of both that the client has from before the restart and that would be made the same way today.
     pub fn joined(self, packets: PackPackets) -> List<Joined> {
         var out = List<Joined>()
         let ours = pack_for(packets.client) else return out
         for p in self.has {
             let from = p.of else continue
-            if p.before and from.ours == ours.sha1 { out.push(Joined { mark: from.mark.copy(), url: p.url.copy(), sha1: p.sha1.copy(), of: from.sha1.copy() }) }
+            if p.before and from.ours == ours.sha1 { out.push(Joined { mark: from.mark.copy(), url: p.url.copy(), sha1: p.sha1.copy(), of: from.sha1.copy(), sounds: from.sounds }) }
         }
         return out
     }
@@ -179,7 +189,11 @@ impl Packs {
         }
         let ok(read) = offered(packets.several(), body) else return none
         var pack = read
-        if let from = self.theirs.take() { if from.sha1 != pack.sha1 { pack.of = some(from) } }
+        if let own_pack = self.theirs.take() {
+            var from = own_pack
+            from.sounds = self.with_sounds.contains(pack.sha1)
+            if from.sha1 != pack.sha1 { pack.of = some(from) }
+        }
         if let at = self.has.position(|p| p.before and p.id == pack.id and p.sha1 == pack.sha1) {
             self.has[at].before = false
             self.has[at].url = pack.url.copy()
@@ -201,6 +215,8 @@ impl Packs {
     pub fn answered(mut self, packets: PackPackets, body: List<u8>) {
         let ok((id, action)) = answer_in(packets, body) else return
         if action == ACCEPTED or action == DOWNLOADED { return }
+        // One that made room for another with the same name, which is the last of those that were asked about.
+        if action == DISCARDED and self.asked.filter(|p| p.id == id).len() < 2usize { return }
         let at = self.asked.position(|p| p.id == id) else return
         let pack = self.asked.remove(at)
         if action != LOADED or self.unsure or pack.sha1.is_empty() or self.has.len() >= MOST { return }
@@ -232,7 +248,10 @@ impl Packs {
             w.string(p.sha1, MAX_STRING)
             w.string(p.url, MAX_STRING)
             w.present(p.of != none)
-            if let from = p.of { for part in [from.mark.copy(), from.sha1.copy(), from.ours.copy()] { w.string(part, MAX_STRING) } }
+            if let from = p.of {
+                for part in [from.mark.copy(), from.sha1.copy(), from.ours.copy()] { w.string(part, MAX_STRING) }
+                w.bool(from.sounds)
+            }
         }
         return some(w.into_bytes())
     }
@@ -273,7 +292,7 @@ fn read_kept(kept: List<u8>) -> List<Pack> ! WireError {
     if (try r.u8()) != FORMAT { return out }
     for _ in 0usize..(try r.count(MOST)) {
         var pack = Pack { id: try r.uuid(), sha1: try r.string(MAX_STRING), url: try r.string(MAX_STRING), before: true }
-        if try r.present() { pack.of = some(Own { mark: try r.string(MAX_STRING), sha1: try r.string(MAX_STRING), ours: try r.string(MAX_STRING) }) }
+        if try r.present() { pack.of = some(Own { mark: try r.string(MAX_STRING), sha1: try r.string(MAX_STRING), ours: try r.string(MAX_STRING), sounds: try r.bool() }) }
         out.push(pack)
     }
     return out
@@ -368,6 +387,28 @@ fn a_client_with_several_packs_keeps_each() {
     var empty = Packs {}
     empty.go_on(kept)
     assert(empty.sent(packets, true, 0, [0]) == none and empty.sent(packets, true, 1, test_offer(a, "ab")) == none)
+}
+
+// The server's own goes out once more when Refract's comes after it (`arrived` in `steps.s777_778.packs`).
+@test
+fn a_pack_that_comes_once_more_lies_on_top_after_a_restart_too() {
+    let packets = PackPackets { client: 765, game: Places { offer: 1, removal: 0, answer: 2 }, configuration: Places { offer: 7, removal: 6, answer: 5 }, server: (3, 4) }
+    let (ours, its) = (some(Uuid { most: 1, least: 2 }), some(Uuid { most: 3, least: 4 }))
+    // The client may have loaded the first one by then, or be at it.
+    for loaded in [true, false] {
+        var p = Packs {}
+        assert(p.sent(packets, false, 7, test_offer(its, "cd")) == none)
+        if loaded { p.answered(packets, test_answer(765, its, LOADED)) }
+        assert(p.sent(packets, true, 1, test_offer(ours, "ab")) == none and p.sent(packets, true, 1, test_offer(its, "cd")) == none)
+        p.answered(packets, test_answer(765, its, DISCARDED))
+        for id in [ours, its] {
+            for action in [ACCEPTED, DOWNLOADED, LOADED] { p.answered(packets, test_answer(765, id, action)) }
+        }
+        var here = Packs {}
+        here.go_on(p.news()!)
+        assert(here.has.map(|one| one.sha1.copy()) == [String("ab"), String("cd")], "{loaded}: {here.has.len()}")
+        assert(here.sent(packets, false, 7, test_offer(ours, "ab")) != none and here.sent(packets, false, 7, test_offer(its, "cd")) != none)
+    }
 }
 
 @test

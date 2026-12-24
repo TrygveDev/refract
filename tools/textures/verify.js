@@ -33,7 +33,8 @@ export function faults (pack, client, protocol) {
     const bytes = pack.readPath(path)
     if (path.endsWith('.png')) {
       const [width, height] = [bytes.readUInt32BE(16), bytes.readUInt32BE(20)]
-      if (width !== height && !path.includes('/entity/') && !path.includes('/trims/') && !has(`${path}.mcmeta`)) out.push(`${path} is ${width} by ${height}, and doesn't move`)
+      // The pictures of mobs are only for games that have oblong ones of their own among those of blocks and items, such as a sign's.
+      if (width !== height && !path.includes('/entity/') && !path.includes('/item/mob/') && !path.includes('/trims/') && !has(`${path}.mcmeta`)) out.push(`${path} is ${width} by ${height}, and doesn't move`)
       // Before 1.13 Java's own reader opens it: gray without a palette comes out too bright, and what tRNS clears black.
       const gray = bytes[25] === 0 || bytes[25] === 4
       if (protocol < 393 && (gray || (bytes[25] === 2 && bytes.includes('tRNS')))) out.push(`${path} is kept in a way the game misreads`)
@@ -75,8 +76,10 @@ export function faults (pack, client, protocol) {
       }
     } else if (path.includes('/atlases/')) {
       if (!client.files.has(path)) out.push(`${path} is a list this game doesn't have`)
-      for (const { type, resource } of json.sources) {
+      for (const { type, resource, textures, palette_key: key, permutations } of json.sources) {
         if (type === 'single') need(path, resource, 'textures', '.png')
+        // One picture in the colors of others.
+        else if (/^(minecraft:)?paletted_permutations$/.test(type)) for (const picture of [...textures, key, ...Object.values(permutations)]) need(path, picture, 'textures', '.png')
         else out.push(`${path} has a source of the kind ${type}`)
       }
     } else if (path.includes('/items/')) {

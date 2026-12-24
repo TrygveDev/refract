@@ -6,7 +6,7 @@
 // keeps them. Only the names of sounds are written down. It takes a few seconds.
 import fs from 'node:fs'
 import path from 'node:path'
-import { fileURLToPath } from 'node:url'
+import { fileURLToPath, pathToFileURL } from 'node:url'
 import { VERSIONS } from './collect.mjs'
 import { load } from './lists.mjs'
 
@@ -157,7 +157,7 @@ function unnumbered (all, lists, latest) {
 
 const protocolOf = lists => Math.max(...lists.keys())
 
-if (process.argv[1] && import.meta.url === new URL(`file:///${path.resolve(process.argv[1]).replaceAll('\\', '/')}`).href) {
+if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) {
   if (!process.argv[2]) throw new Error('say which folder keeps the files, outside the repository')
   await main(process.argv[2])
 }

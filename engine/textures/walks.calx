@@ -1,0 +1,257 @@
+/// How a mob walks, swims or hovers, out of Minecraft's own client. Some mobs have it as an animation: a class with the angles and places of each part at some points in
+/// time (`net.minecraft.client.animation.definitions`), which the model lays over the way the mob stands. `textures.shapes` follows the code that puts it together, and
+/// here it is read at a few points of one round, so that nothing but these has to reach a player's connection.
+module textures.walks
+
+import std.java.math.{sin}
+import textures.classes.{Class}
+import wire.{Reader, WireError, Writer}
+
+/// At how many points of a round a walk is read.
+pub const POINTS: usize = 16
+// What an angle or a place is counted in, so that two bytes are enough: 4096ths of a radian or a block.
+const FINE: f64 = 4096.0
+
+/// Where a part is told to be, or how it is turned, at a point in time. In a model's own measures: sixteenths of a block with y going down, and radians.
+pub struct Frame {
+    pub at: f32
+    pub value: [f32; 3]
+    /// Whether the way there is a curve through the frames around it, and not a straight one.
+    pub curved: bool
+}
+
+pub enum What {
+    Shift
+    Turn
+    Scale
+}
+
+pub struct Track {
+    pub part: String
+    pub what: What
+    pub frames: List<Frame>
+}
+
+pub struct Animation {
+    /// How long one round takes, in seconds.
+    pub length: f32
+    pub tracks: List<Track>
+}
+
+/// A mob's walk as its sheet has it.
+pub struct Walk {
+    /// How far its count goes until it begins anew, or 0 for a mob without a walk of its own.
+    pub round: f64 = 0.0
+    /// How strong it is for the mob's speed: all of it at 1.
+    pub gain: f64 = 0.0
+    /// The speed it has at least, so that it moves while it stands.
+    pub rest: f64 = 0.0
+    /// How far that of its legs (`WalkAnimationState.position`) brings the count on, and how far a tick does.
+    pub legs: f64 = 1.0
+    pub clock: f64 = 0.0
+    /// For each bone nothing, or at `POINTS` points of the round how much further it is turned around x, y and z, in radians, and how much further it is to the left,
+    /// up and ahead, in blocks. As a display has them.
+    pub bones: List<List<[f64; 6]>> = []
+}
+
+impl Walk {
+    /// How bone `bone` is moved at `part` of the round, from 0 to 1, or none if it isn't.
+    pub fn at(self, bone: usize, part: f64) -> [f64; 6]? {
+        if bone >= self.bones.len() or self.bones[bone].is_empty() { return none }
+        let points = self.bones[bone].len()
+        let far = (part - part.floor()) * f64.nearest(points)
+        let from = usize.wrap(i32.saturate(far.floor())).min(points - 1)
+        let (a, b, along) = (self.bones[bone][from], self.bones[bone][(from + 1) % points], far - f64.nearest(from))
+        var out = [0.0f64; 6]
+        // What turns all the way round goes on where it began.
+        for i in 0usize..6 { out[i] = a[i] + (if i < 3 { less_rounds(b[i] - a[i]) } else { b[i] - a[i] }) * along }
+        return some(out)
+    }
+
+    pub fn write(self, w: mut Writer) {
+        w.f32(f32.nearest(self.round))
+        if self.round == 0.0 { return }
+        for n in [self.gain, self.rest, self.legs, self.clock] { w.f32(f32.nearest(n)) }
+        for bone in self.bones {
+            w.u8(u8.wrap(bone.len()))
+            for point in bone { for n in point { w.i16(i16.wrap(i32.saturate((n * FINE + 0.5).floor()))) } }
+        }
+    }
+
+    /// `bones` is how many bones the mob has.
+    pub fn read(r: mut Reader, bones: usize) -> Walk ! WireError {
+        let round = f64(try r.f32())
+        if not (round > 0.0) { return Walk {} }
+        var out = Walk { round: round, gain: f64(try r.f32()), rest: f64(try r.f32()), legs: f64(try r.f32()), clock: f64(try r.f32()) }
+        for _ in 0usize..bones {
+            var points = List<[f64; 6]>()
+            for _ in 0u8..(try r.u8()) {
+                var point = [0.0f64; 6]
+                for i in 0usize..6 { point[i] = f64(try r.i16()) / FINE }
+                points.push(point)
+            }
+            out.bones.push(points)
+        }
+        return out
+    }
+}
+
+const ROUND: f64 = 6.283185307179586
+
+/// An angle without the whole rounds in it, so that two bytes are enough.
+pub fn less_rounds(angle: f64) -> f64 { return angle - (angle / ROUND + 0.5).floor() * ROUND }
+
+impl Track {
+    /// What it says at `time`, as `KeyframeAnimation.Entry.apply` has it.
+    pub fn value(self, time: f32) -> [f32; 3] {
+        var out = [0.0f32, 0.0, 0.0]
+        if self.frames.is_empty() { return out }
+        var from = 0usize
+        while from + 1 < self.frames.len() and self.frames[from + 1].at <= time { from += 1 }
+        let last = self.frames.len() - 1
+        let to = (from + 1).min(last)
+        let part = if to == from { 0.0f32 } else { ((time - self.frames[from].at) / (self.frames[to].at - self.frames[from].at)).max(0.0).min(1.0) }
+        for i in 0usize..3 {
+            let (b, c) = (self.frames[from].value[i], self.frames[to].value[i])
+            out[i] = if self.frames[to].curved {
+                curve(part, self.frames[from.saturating_sub(1)].value[i], b, c, self.frames[(to + 1).min(last)].value[i])
+            } else {
+                b + (c - b) * part
+            }
+        }
+        return out
+    }
+}
+
+// `Mth.catmullrom`.
+fn curve(t: f32, a: f32, b: f32, c: f32, d: f32) -> f32 {
+    return 0.5 * (2.0 * b + (c - a) * t + (2.0 * a - 5.0 * b + 4.0 * c - d) * t * t + (3.0 * b - a - 3.0 * c + d) * t * t * t)
+}
+
+/// What a model gives an animation: how much faster than a tick its time goes for one of the count, and the rest as in `Walk`.
+pub struct Pace {
+    pub faster: f64
+    pub gain: f64
+    pub rest: f64
+    pub legs: f64
+    pub clock: f64
+}
+
+// A number of a model that hangs on how far the mob's legs have come, how old it is and how fast it goes: how much of each, and what is left.
+const LEGS: usize = 0
+const AGE: usize = 1
+const SPEED: usize = 2
+const ALONE: usize = 3
+
+/// How the time of a mob's animation goes, by the `setupAnim` of `classes`. The first `KeyframeAnimation.applyWalk` in it counts, whose time goes with the mob's legs, or if
+/// there is none the first `apply`, whose time goes with the clock.
+pub fn pace(classes: List<Class>) -> Pace ! String {
+    var by_the_clock = false
+    for class in classes {
+        for method in 0usize..class.count() {
+            if class.method_name(method) != "setupAnim" { continue }
+            // Only what is on the stack since the last thing that isn't known. What is given to these calls is put there right before them.
+            var stack = List<[f64; 4]>()
+            var at = 0usize
+            while at < class.len(method) {
+                let op = i32(class.byte(method, at))
+                match op {
+                    11..=13 => stack.push([0.0, 0.0, 0.0, f64(op - 11)]),
+                    18 => stack.push([0.0, 0.0, 0.0, f64(plain(class, usize(class.byte(method, at + 1))) ?? 0.0)]),
+                    19 => stack.push([0.0, 0.0, 0.0, f64(plain(class, class.short(method, at + 1)) ?? 0.0)]),
+                    25 | 42..=45 => stack.push([0.0; 4]),
+                    180 => {
+                        var its = [0.0f64; 4]
+                        match (try class.member(class.short(method, at + 1))).name {
+                            "walkAnimationPos" => its[LEGS] = 1.0,
+                            "ageInTicks" => its[AGE] = 1.0,
+                            "walkAnimationSpeed" => its[SPEED] = 1.0,
+                            _ => {},
+                        }
+                        _ = stack.pop()
+                        stack.push(its)
+                    },
+                    98 | 102 | 106 | 110 if stack.len() >= 2 => {
+                        let (b, a) = (stack.pop()!, stack.pop()!)
+                        var out = [0.0f64; 4]
+                        // Two that hang on something are never multiplied here.
+                        for i in 0usize..4 {
+                            out[i] = match op {
+                                98 => a[i] + b[i],
+                                102 => a[i] - b[i],
+                                106 => a[i] * b[ALONE] + (if i == ALONE { 0.0 } else { a[ALONE] * b[i] }),
+                                _ => a[i] / b[ALONE],
+                            }
+                        }
+                        stack.push(out)
+                    },
+                    182 => {
+                        let what = try class.member(class.short(method, at + 1))
+                        if what.name == "applyWalk" and stack.len() >= 4 {
+                            let last = stack.len() - 4
+                            let (time, speed) = (stack[last], stack[last + 1])
+                            return Pace { faster: stack[last + 2][ALONE], gain: stack[last + 3][ALONE] * speed[SPEED], rest: speed[ALONE] / speed[SPEED], legs: time[LEGS], clock: time[AGE] }
+                        }
+                        if what.name == "apply" and what.owner.ends_with("/KeyframeAnimation") and stack.len() >= 1 and stack[stack.len() - 1][AGE] == 1.0 { by_the_clock = true }
+                        stack = []
+                    },
+                    _ => stack = [],
+                }
+                at += try long(op)
+            }
+        }
+    }
+    if by_the_clock { return Pace { faster: 1.0, gain: 1.0, rest: 1.0, legs: 0.0, clock: 1.0 } }
+    fail String("none of the classes moves by an animation")
+}
+
+/// Whether a model has something look where the mob does: its class asks for that angle.
+pub fn looks(classes: List<Class>) -> bool ! String {
+    for class in classes {
+        for method in 0usize..class.count() {
+            if class.method_name(method) != "setupAnim" { continue }
+            var at = 0usize
+            while at < class.len(method) {
+                let op = i32(class.byte(method, at))
+                if op == 180 and (try class.member(class.short(method, at + 1))).name == "yRot" { return true }
+                at += try long(op)
+            }
+        }
+    }
+    return false
+}
+
+/// How the tentacles among `bones` dangle, or nothing if there are none (`GhastModel.animateTentacles`).
+pub fn dangling(bones: List<String>) -> Walk {
+    var out = Walk { round: ROUND / 0.3, gain: 1.0, rest: 1.0, legs: 0.0, clock: 1.0, bones: [[]] }
+    var some_do = false
+    for name in bones {
+        var points = List<[f64; 6]>()
+        if name.starts_with("tentacle") {
+            let number = i32.parse(name["tentacle".len()..]) ?? 0
+            some_do = true
+            for i in 0usize..POINTS { points.push([0.2 * sin(ROUND * f64.nearest(i) / f64.nearest(POINTS) + f64(number)) + 0.4, 0.0, 0.0, 0.0, 0.0, 0.0]) }
+        }
+        out.bones.push(points)
+    }
+    return if some_do { out } else { Walk {} }
+}
+
+fn plain(class: Class, constant: usize) -> f32? {
+    return match class.constant(constant) {
+        ok(Float(n)) => some(n),
+        _ => none,
+    }
+}
+
+// How long an instruction is.
+fn long(op: i32) -> usize ! String {
+    return match op {
+        16 | 18 | 21..=25 | 54..=58 | 169 | 188 => 2,
+        17 | 19 | 20 | 132 | 153..=168 | 178..=184 | 187 | 189 | 192 | 193 | 198 | 199 => 3,
+        197 => 4,
+        185 | 186 | 200 | 201 => 5,
+        170 | 171 | 196 => fail "instruction {op} isn't known",
+        _ => 1,
+    }
+}

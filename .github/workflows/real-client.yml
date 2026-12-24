@@ -28,10 +28,10 @@ on:
         description: Refract's config.toml, with \n between lines (empty for debug mode with the trace)
         default: ""
       latency:
-        description: How many milliseconds late each way is
+        description: "How many milliseconds late each way is, and behind a slash how many Mbit/s the way to the game carries, such as 100/10"
         default: "0"
       pack:
-        description: "yes, no, broken (yes, and the download fails), own (the server has a pack too), sounds (yes, and somebody with that version was there before, so the newer sounds are ready), early (yes, and the client joins while the packs are made) or late (that takes so long that the game asks in the middle of a scene): wait for Refract's resource packs and answer so"
+        description: "yes, no, broken (yes, and the download fails), own (the server has a pack too), plugin (another plugin has files for the game, for a scene that has the test plugin pack beside it), sounds (yes, and somebody with that version was there before, so the newer sounds are ready), own-sounds (both of these), early (yes, and the client joins while the packs are made) or late (that takes so long that the game asks in the middle of a scene), own-early and own-late (the same on a server that has a pack too): wait for Refract's resource packs and answer so"
         default: ""
       control:
         description: Also run each client on Mojang's own server, to tell its own warnings apart
@@ -143,14 +143,17 @@ jobs:
           # Each program of the bots with its options, for a machine of its own.
           echo "bots=$(jq -cn --arg b "$BOTS" '$b | split(";") | map(gsub("^\\s+|\\s+$"; "")) | map(select(. != "")) | to_entries | map({number: (.key + 1), run: .value, program: (.value | split(" ")[0])})')" >> "$GITHUB_OUTPUT"
 
-      - name: See which test plugins the scene asks for
+      - name: See which test plugins the scene and the bots ask for
         id: beside
         env:
           SCENE: ${{ inputs.scene }}
           SCENARIO: ${{ inputs.scenario }}
+          BOTS: ${{ inputs.bots }}
         run: |
           if [ -z "$SCENE" ]; then SCENE='{}'; if [ -f "harness/$SCENARIO" ]; then SCENE="$(cat "harness/$SCENARIO")"; fi; fi
-          echo "plugins=$(jq -r '.beside // [] | join(" ")' <<< "$SCENE")" >> "$GITHUB_OUTPUT"
+          # A program of the bots names one by its file.
+          bots="$({ grep -oE 'build/plugin/[a-z-]+\.calcite' <<< "$BOTS" || true; } | sed -E 's|.*/(.*)\.calcite|\1|' | sort -u | sed '/^refract$/d' | paste -sd' ')"
+          echo "plugins=$(jq -r --arg bots "$bots" '(.beside // []) + ($bots | split(" ")) | unique | join(" ")' <<< "$SCENE")" >> "$GITHUB_OUTPUT"
 
       # The server the plugin is built and tested against, from the same line the SDK comes from.
       - name: Read the Calcite commit
@@ -227,8 +230,8 @@ jobs:
           { echo "Refract $(git -C refract rev-parse HEAD)"; echo "Calcite ${{ inputs.calcite || env.COMMIT }}, Minecraft 26.4.1"; } | tee bundle/BUILD.txt >> "$GITHUB_STEP_SUMMARY"
           (cd bundle && sha256sum refract.calcite)
 
-      # They go to the clients of this run only, and never into a release.
-      - name: Build the test plugins the scene asks for
+      # They go to the clients and bots of this run only, and never into a release.
+      - name: Build the test plugins
         if: steps.beside.outputs.plugins != ''
         env:
           PLUGINS: ${{ steps.beside.outputs.plugins }}
@@ -393,12 +396,12 @@ jobs:
       - name: npm ci
         run: npm ci --prefix tests/harness --no-audit --no-fund
 
-      # For evening.js, which weighs what an older player costs.
+      # For evening.js, which weighs what an older player costs, and for slowest.js.
       - name: Name the compiler
-        if: contains(matrix.run, '--weigh')
+        if: contains(matrix.run, '--weigh') || startsWith(matrix.run, 'slowest.js')
         run: |
           echo "CALX_RELEASE=$(sed -n 's/^  CALX_RELEASE: //p' .github/workflows/ci.yml)" >> "$GITHUB_ENV"
-      - if: contains(matrix.run, '--weigh')
+      - if: contains(matrix.run, '--weigh') || startsWith(matrix.run, 'slowest.js')
         uses: ./.github/actions/calx
         with:
           builds: xlate
@@ -420,7 +423,7 @@ jobs:
           GH_TOKEN: ${{ github.token }}
         run: |
           mkdir -p build/plugin
-          cp "$RUNNER_TEMP/bundle/refract.calcite" build/plugin/
+          cp "$RUNNER_TEMP"/bundle/*.calcite build/plugin/
           read -ra args <<< "$BOTS"
           [[ "${args[0]}" =~ ^[a-z0-9-]+\.js$ ]] || { echo "::error::bots starts with the name of a program in tests/harness/bin"; exit 1; }
           out="$RUNNER_TEMP/bots"

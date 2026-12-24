@@ -1,0 +1,6 @@
+/// What the steps tell each other of the height the client's world lies at (`steps.s754_755.window`).
+module types.height
+
+/// The channel of a `custom_payload` that goes up the chain when the client's world lies at another height from now on, with nothing in
+/// it. A step that has shown the client things past the steps below it (`Ctx.to_client_alike`) shows them again. The step for 26.3 keeps it.
+pub const MOVED: str = "refract:height"

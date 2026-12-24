@@ -1,6 +1,6 @@
 /// Clientbound play handlers of step s771_772, going down: 1.21.8 (772) bodies rewritten for a
 /// 1.21.6 (771) client. The layouts are the same on both sides (the two `protocol.json` files of
-/// minecraft-data are identical); only item, sound, painting variant and jukebox song IDs move.
+/// minecraft-data are identical); only item, sound and painting variant IDs move.
 /// Names are minecraft-data's. `docs/steps/notes/s771_772.md` has the facts and their sources.
 module steps.s771_772.clientbound
 
@@ -17,31 +17,6 @@ import types.substitute.{note}
 import wire.{MAX_STRING, Reader, Writer}
 
 const MAX_LIST: usize = 1048576
-
-/// `level_event` 1010, a jukebox starting a song: its data is the song's `jukebox_song` registry
-/// ID (1.21.8 server jar, `JukeboxSongPlayer.play`).
-const EVENT_JUKEBOX: i32 = 1010
-
-/// `world_event` (vanilla `level_event`): a jukebox's song. A song the client doesn't have is
-/// dropped with its event, so that jukebox stays silent for the client.
-pub struct LevelEvent {}
-
-impl Handler<Store> for LevelEvent {
-    fn run(ctx: mut Ctx<Store>) ! Error {
-        let event = try ctx.r.i32()
-        if event != EVENT_JUKEBOX {
-            ctx.pass()
-            return
-        }
-        var out = Writer.new()
-        out.i32(event)
-        try ctx.r.copy_to(mut out, 8usize)
-        let song = try ctx.store.down.ids.song(try ctx.r.i32()) else return
-        out.i32(song)
-        ctx.r.copy_rest_to(mut out)
-        ctx.to_client("world_event", out)
-    }
-}
 
 /// `statistics` (vanilla `award_stats`): `types.stats`. The custom ones are the same on both sides.
 pub struct Statistics {}

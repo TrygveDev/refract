@@ -642,6 +642,13 @@ impl Laid {
         self.looked = none
     }
 
+    /// The client's world lies elsewhere, and what it was shown over it is still where it was: that goes, and comes back at once.
+    pub fn again(mut self) {
+        for (_, old) in self.shown { self.left.push(old) }
+        self.shown.clear()
+        self.looked = none
+    }
+
     /// The client hasn't the pack any longer.
     pub fn undress(mut self) -> List<Said> {
         var out = List<Said>()

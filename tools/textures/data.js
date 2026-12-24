@@ -34,6 +34,13 @@ export const entityId = name => entity(name).id
 /** How high an entity's box is, in blocks. */
 export const entityHeight = name => entity(name).height
 
+/** Where the entity's data has `key`, by minecraft-data's name of it. */
+export function entityKey (name, key) {
+  const at = entity(name).metadataKeys.indexOf(key)
+  if (at < 0) throw new Error(`${name} says nothing of ${key}`)
+  return at
+}
+
 /** Where minecraft-data's `kind` for a Java version is, or data/supplement's. */
 export function dataPath (minecraftData, version, kind) {
   const ours = fileURLToPath(new URL(`../../data/supplement/pc/${version}/${kind}.json`, import.meta.url))

@@ -4,10 +4,12 @@ import fs from 'node:fs'
 import os from 'node:os'
 import path from 'node:path'
 import test from 'node:test'
+import { MAKERS } from '../lib/made.js'
 import { asking, pack, putInPlace } from '../lib/made-on-github.js'
+import { makeHere, note, stillToMake } from '../lib/making.js'
 
 /** Runs `what` with a repository that has `files`, all committed, and a folder beside it. */
-function withRepository (files, what) {
+async function withRepository (files, what) {
   const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'refract-made-test-'))
   try {
     const here = path.join(dir, 'here')
@@ -18,7 +20,7 @@ function withRepository (files, what) {
     write(here, files)
     git('add', '-A')
     git('commit', '-q', '-m', 'begin')
-    what({ dir, here, git })
+    await what({ dir, here, git })
   } finally {
     fs.rmSync(dir, { recursive: true, force: true })
   }
@@ -61,7 +63,7 @@ test('puts in place what another machine made, and nothing else', () => withRepo
 
   // Somebody goes on with something else here in the meantime.
   write(here, { 'engine/wire.calx': 'three\n' })
-  assert.deepEqual(putInPlace(here, bundle, asked), Object.keys(made).sort())
+  assert.deepEqual(putInPlace(here, bundle, asked), { files: Object.keys(made).sort(), failed: [], changed: [] })
   for (const [name, content] of Object.entries(made)) {
     if (content === null) assert.ok(!fs.existsSync(path.join(here, name)))
     else assert.deepEqual(fs.readFileSync(path.join(here, name)), Buffer.from(content))
@@ -88,5 +90,60 @@ test('packs nothing when what was made is as it was', () => withRepository(files
   const bundle = path.join(dir, 'made.bundle')
   pack(here, bundle)
   git('reset', '-q', '--hard', asked)
-  assert.deepEqual(putInPlace(here, bundle, asked), [])
+  assert.deepEqual(putInPlace(here, bundle, asked), { files: [], failed: [], changed: [] })
 }))
+
+test('gives what the others made when a program failed, and nothing that one left half made', () => withRepository(files, ({ dir, here, git }) => {
+  const asked = git('rev-parse', 'HEAD')
+  const bundle = path.join(dir, 'made.bundle')
+  write(here, { 'engine/gen/looks.bin': Buffer.from([7]), 'docs/ITEMS.md': 'half\n' })
+  pack(here, bundle, [makers[1].by])
+  git('reset', '-q', '--hard', asked)
+  assert.deepEqual(putInPlace(here, bundle, asked), { files: ['engine/gen/looks.bin'], failed: [makers[1].by], changed: [] })
+  assert.equal(fs.readFileSync(path.join(here, 'docs/ITEMS.md'), 'utf8'), 'before\n')
+}))
+
+test('leaves alone what somebody has changed here meanwhile, and puts the others in place', () => withRepository(files, ({ dir, here, git }) => {
+  const asked = git('rev-parse', 'HEAD')
+  const bundle = path.join(dir, 'made.bundle')
+  write(here, { 'engine/gen/looks.bin': Buffer.from([7]), 'docs/ITEMS.md': 'after\n', 'docs/steps/diff/old.md': null, 'docs/steps/diff/new.md': 'new\n', 'docs/steps/diff/newer.md': 'newer\n' })
+  pack(here, bundle)
+  git('reset', '-q', '--hard', asked)
+  // One committed, one only on disk, one git doesn't know, and one that has become what GitHub makes of it.
+  write(here, { 'docs/ITEMS.md': 'ours\n' })
+  git('commit', '-q', '-a', '-m', 'ours')
+  write(here, { 'docs/steps/diff/old.md': 'ours\n', 'docs/steps/diff/new.md': 'ours\n', 'engine/gen/looks.bin': Buffer.from([7]) })
+  assert.deepEqual(putInPlace(here, bundle, asked), { files: ['docs/steps/diff/newer.md', 'engine/gen/looks.bin'], failed: [], changed: ['docs/ITEMS.md', 'docs/steps/diff/new.md', 'docs/steps/diff/old.md'] })
+  for (const file of ['docs/ITEMS.md', 'docs/steps/diff/new.md', 'docs/steps/diff/old.md']) assert.equal(fs.readFileSync(path.join(here, file), 'utf8'), 'ours\n')
+  assert.deepEqual(git('diff', '--cached', '--name-only').split('\n'), ['docs/steps/diff/newer.md', 'engine/gen/looks.bin'])
+}))
+
+test('makes only what is left after a try in which one failed', () => withRepository(files, ({ here, git }) => {
+  const [packs, page, table] = ['tools/textures/build.js', 'tests/harness/bin/compatibility.js', 'tests/harness/bin/item-table.js']
+    .map(by => ({ ...MAKERS.find(m => m.by === by), after: [], reads: new Set(by.startsWith('tools') ? ['engine/wire.calx'] : []) }))
+  const all = [packs, page, table]
+  const left = () => stillToMake(here, all).map(m => m.by)
+  assert.deepEqual(left(), all.map(m => m.by))
+  write(here, { 'engine/gen/looks.bin': Buffer.from([7]) })
+  note(here, all, [page.by])
+  // What is measured with the translator hangs on more than is looked at here.
+  assert.deepEqual(left(), [page.by, table.by])
+  // Something it reads is another now, and then it is as it was.
+  write(here, { 'engine/wire.calx': 'two\n' })
+  assert.deepEqual(left(), all.map(m => m.by))
+  write(here, { 'engine/wire.calx': 'one\n' })
+  assert.deepEqual(left(), [page.by, table.by])
+  // What it made is gone, as after `git merge --abort`.
+  git('checkout', '-q', '--', 'engine/gen/looks.bin')
+  assert.deepEqual(left(), all.map(m => m.by))
+  note(here, all, [])
+  assert.deepEqual(left(), all.map(m => m.by))
+}))
+
+test('a program that says all is well and has made nothing has failed', async () => {
+  const programs = { 'same.mjs': "import fs from 'node:fs'\nfs.writeFileSync('docs/ITEMS.md', 'before\\n')\n", 'new.mjs': "import fs from 'node:fs'\nfs.writeFileSync('docs/SOUNDS.md', 'new\\n')\n", 'silent.mjs': '' }
+  await withRepository({ ...files, ...programs }, async ({ here }) => {
+    const all = [['same.mjs', /^docs\/ITEMS\.md$/], ['new.mjs', /^docs\/SOUNDS\.md$/], ['silent.mjs', /^engine\/gen\/looks\.bin$/]].map(([by, makes]) => ({ by, makes, after: [], reads: new Set() }))
+    assert.deepEqual(await makeHere(here, all), ['silent.mjs'])
+  })
+})

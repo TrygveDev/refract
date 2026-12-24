@@ -33,7 +33,7 @@ impl Handler<Store> for PlayerCommand {
 }
 
 /// `set_creative_slot` (vanilla `set_creative_mode_slot`): the stack's item, and the painting
-/// variant or jukebox song in its components.
+/// variant in its components.
 pub struct SetCreativeModeSlot {}
 
 impl Handler<Store> for SetCreativeModeSlot {
