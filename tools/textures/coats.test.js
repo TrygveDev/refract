@@ -2,7 +2,7 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import { deflateSync } from 'node:zlib'
-import { coated } from './coats.js'
+import { MIDDLE, WORN, coated, feet, onHead } from './coats.js'
 
 const SIDES = ['down', 'up', 'north', 'south', 'west', 'east']
 
@@ -69,4 +69,20 @@ test('no stand-in that the game draws off its place has a block over it', () => 
   assert.equal(over({ flower: POST }, { old: POST }, { moved: () => true }), 'shows')
   // Up to half of a block's states may go without: the others are shown.
   assert.deepEqual(over({ a: POST, b: SLAB }, { old: POST, other: SLAB }, { moved: id => id === 0 }), [0])
+})
+
+test('an armor stand that faces south has the block on its head in the place it is for', () => {
+  // The place beside the block that each side is shown from, as `BESIDE` in engine/steps/s777_778/coats.calx has them.
+  const beside = [[0, 0, 0], [0, -1, 0], [0, 1, 0], [0, 0, -1], [0, 0, 1], [-1, 0, 0], [1, 0, 0]]
+  for (const protocol of [110, 340, 404, 498, 578, 736, 761]) {
+    for (const [side, at] of beside.entries()) {
+      const { rotation, translation: [x, y, z], scale } = onHead({ protocol }, side).display.head
+      // The game turns who faces south by half, and the model turns that back.
+      const middle = [at[0] - x / 16 * WORN, at[1] + feet(protocol, side) + MIDDLE + y / 16 * WORN, at[2] - z / 16 * WORN]
+      assert.deepEqual(rotation, [0, 180, 0])
+      for (const [i, wanted] of [0, 0.5, 0].entries()) assert.ok(Math.abs(middle[i] - wanted) < 1e-5, `${protocol}, side ${side}: ${middle}`)
+      for (const n of [x, y, z]) assert.ok(Math.abs(n) <= 80, `${protocol}, side ${side}: the game takes no more than 80 of ${n}`)
+      for (const n of scale) assert.ok(Math.abs(n * WORN - 1) < 1e-5)
+    }
+  }
 })

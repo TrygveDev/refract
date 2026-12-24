@@ -24,6 +24,7 @@
 /// 2 changes:  u32 how many, u32 for each: where it ends behind these, and then each, its numbers as VarInts and the length before a text:
 ///               1 byte kind, where in the originals, packed length, length, 1 byte zip method, and
 ///               2 a tinted texture:  3 bytes RGB
+///               3 a faint texture:   1 byte alpha
 ///               4 an edited text:    edits: bytes since the last, how many to drop, text to put there
 ///               5 a model in pieces: how (`cutout.calx`), pictures: text key, text name, then as the
 ///                                    file itself where in the originals, packed length, length and method,
@@ -63,7 +64,7 @@ import std.zlib.{crc32}
 import textures.bones.{Role, bones, sheet_of, walk_of}
 import textures.classes.{Class}
 import textures.cutout.{Cloth, cut_out}
-import textures.picture.{Seen, dots_of, tinted}
+import textures.picture.{Seen, dots_of, faint, tinted}
 import textures.shapes.{Given, animation, shape}
 import textures.turned.{turn_models}
 import textures.walks.{Pace, dangling, looks, pace}
@@ -706,6 +707,9 @@ fn original(r: mut Reader, originals: List<u8>) -> List<u8> ! Error {
 fn changed(kind: u8, r: mut Reader, plain: List<u8>, originals: List<u8>) -> List<u8> ! Error {
     if kind == 2 {
         return try tinted(plain, try r.bytes(3))
+    }
+    if kind == 3 {
+        return try faint(plain, try r.u8())
     }
     if kind == 5 {
         let how = u32.wrap(try r.varint())
