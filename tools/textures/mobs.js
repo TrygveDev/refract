@@ -213,6 +213,14 @@ export const SHAPES = {
   salmon_small: { ...SALMON, scale: 0.5 },
   salmon: SALMON,
   salmon_large: { ...SALMON, scale: 1.5 },
+  // The second shape of each has the pattern. The game makes it 0.008 larger, which is too little to tell two stands apart from afar.
+  ...Object.fromEntries(['small', 'large'].flatMap(size => ['', '_pattern'].map(over => [`tropical_fish_${size}${over}`, {
+    classes: [`animal/fish/TropicalFish${size === 'small' ? 'Small' : 'Large'}Model`],
+    method: 'createBodyLayer',
+    given: [{ grow: over ? 0.05 : 0 }],
+    bones: ['tail'],
+    waves: tail('tail', 0.45)
+  }]))),
   pufferfish_small: { classes: ['animal/fish/PufferfishSmallModel'], method: 'createBodyLayer', bones: [] },
   pufferfish_mid: { classes: ['animal/fish/PufferfishMidModel'], method: 'createBodyLayer', bones: [] },
   pufferfish_big: { classes: ['animal/fish/PufferfishBigModel'], method: 'createBodyLayer', bones: [] },
@@ -308,13 +316,39 @@ export const TYPES = {
   vex: { says: 'flags' },
   tadpole: {},
   camel: { baby: true, strides: [6, 1] },
-  sniffer: { baby: true }
+  sniffer: { baby: true },
+  tropical_fish: { says: 'variant' }
 }
+
+// What the game colors the gray pictures of tropical fish with (`CommonColors.TEXTURE_TINT_COLORS`), and their patterns (`TropicalFish.Pattern`).
+const DYES = {
+  white: 0xF9FFFE,
+  orange: 0xF9801D,
+  magenta: 0xC74EBD,
+  light_blue: 0x3AB3DA,
+  yellow: 0xFED83D,
+  lime: 0x80C71F,
+  pink: 0xF38BAA,
+  gray: 0x474F52,
+  light_gray: 0x9D9D97,
+  cyan: 0x169C9C,
+  purple: 0x8932B8,
+  blue: 0x3C44AA,
+  brown: 0x835432,
+  green: 0x5E7C16,
+  red: 0xB02E26,
+  black: 0x1D1D21
+}
+const PATTERNS = { small: ['kob', 'sunstreak', 'snooper', 'dasher', 'brinely', 'spotty'], large: ['flopper', 'stripey', 'glitter', 'blockfish', 'betty', 'clayfish'] }
+// Nine in ten that the world makes are one of these (`TropicalFish.COMMON_VARIANTS`), but for the first, which stands for all others.
+const FISH = `kob white white, stripey orange gray, flopper gray gray, flopper gray blue, clayfish white gray, sunstreak blue gray, kob orange white, spotty pink light_blue,
+  blockfish purple yellow, clayfish white red, spotty white yellow, glitter white gray, clayfish white orange, dasher cyan pink, brinely lime light_blue, betty red white,
+  snooper gray red, blockfish red white, flopper white yellow, kob red white, sunstreak gray white, dasher cyan yellow, flopper yellow yellow`.split(',').map(f => f.trim().split(' '))
 
 /**
  * What a mob looks like: its type, for which of what it `says` (0 if nothing, and a yes is 1), whether as a baby, the first protocol that has it, how far its shadow
  * reaches (what its renderer tells `MobRenderer`), how high it is where its type doesn't say it, and its layers, one over the other: each a picture on a shape, and
- * whether it shines in the dark. A layer without a picture is what the mob has inside, in the middle of that shape. A mob that older games have too has no look for 0,
+ * whether it shines in the dark. One with a `color` has that times its picture. A layer without a picture is what the mob has inside, in the middle of that shape. A mob that older games have too has no look for 0,
  * and is drawn by them.
  */
 export const LOOKS = [
@@ -454,7 +488,20 @@ export const LOOKS = [
   ...['vex', 'vex_charging'].map((picture, kind) => ({ type: 'vex', kinds: [kind], since: 315, shadow: 0.3, layers: [{ shape: 'vex', picture: `illager/${picture}`, shines: true }] })),
   { type: 'tadpole', kinds: [0], since: 759, shadow: 0.14, layers: [{ shape: 'tadpole', picture: 'tadpole/tadpole' }] },
   ...['', '_baby'].map(age => ({ type: 'camel', kinds: [0], baby: !!age, since: 761, shadow: age ? 0.35 : 0.7, layers: [{ shape: `camel${age}`, picture: `camel/camel${age}` }] })),
-  ...['', '_baby'].map(age => ({ type: 'sniffer', kinds: [0], baby: !!age, since: 762, shadow: age ? 0.55 : 1.1, layers: [{ shape: `sniffer${age}`, picture: `sniffer/${age ? 'snifflet' : 'sniffer'}` }] }))
+  ...['', '_baby'].map(age => ({ type: 'sniffer', kinds: [0], baby: !!age, since: 762, shadow: age ? 0.55 : 1.1, layers: [{ shape: `sniffer${age}`, picture: `sniffer/${age ? 'snifflet' : 'sniffer'}` }] })),
+  ...FISH.map(([pattern, own, other]) => {
+    const size = PATTERNS.small.includes(pattern) ? 'small' : 'large'
+    const [at, picture] = [PATTERNS[size].indexOf(pattern), `fish/tropical_${size === 'small' ? 'a' : 'b'}`]
+    const dyes = Object.keys(DYES)
+    return {
+      type: 'tropical_fish',
+      // `TropicalFish.packVariant`
+      kinds: [(size === 'small' ? 0 : 1) + at * 256 + dyes.indexOf(own) * 65536 + dyes.indexOf(other) * 16777216],
+      since: 393,
+      shadow: 0.15,
+      layers: [{ shape: `tropical_fish_${size}`, picture, color: DYES[own] }, { shape: `tropical_fish_${size}_pattern`, picture: `${picture}_pattern_${at + 1}`, color: DYES[other] }]
+    }
+  })
 ]
 
 const shapeNames = Object.keys(SHAPES)
@@ -473,6 +520,10 @@ const numbered = LOOKS.map(look => ({
     return { ...layer, number }
   })
 }))
+
+// What a layer's picture is called in a pack, and one color on another.
+const calledAs = ({ picture, color }) => picture.replaceAll('/', '_') + (color === undefined ? '' : `_${color.toString(16)}`)
+const times = (a, b) => [16, 8, 0].reduce((all, by) => all * 256 + Math.round((a >> by & 255) * (b >> by & 255) / 255), 0)
 
 /**
  * What the plugin makes of a shape: the model of bone `part` with the picture `picture`, which is `file` in the jar, or the `sheet` that says where all of them are
@@ -508,16 +559,17 @@ export function dressMobs (pack, client, newest) {
   const known = new Map()
   for (const { type, kinds, baby = false, since, shadow, high, layers } of numbered) {
     if (own >= since || (stands && layers.some(l => LARGE.includes(l.shape)))) continue
-    for (const { shape, picture, number, shines } of layers) {
+    for (const layer of layers) {
+      const { shape, picture, color, number, shines } = layer
       if (!picture) continue
-      const short = picture.replaceAll('/', '_')
+      const short = calledAs(layer)
       const name = `refract:item/mob/${short}`
       const file = `textures/entity/${picture}.png`
-      drawn(name, file, protocol < SINCE.plainPictures && misread(newest.read(file)) ? 0xFFFFFF : undefined)
-      if (!boxes.has(shape)) boxes.set(shape, picture)
+      drawn(name, file, protocol < SINCE.plainPictures && misread(newest.read(file)) ? color ?? 0xFFFFFF : color)
+      if (!boxes.has(shape)) boxes.set(shape, short)
       const parts = (called, name) => Array.from({ length: SHAPES[shape].bones.length + 1 }, (_, part) => {
         const first = `refract:item/mob/${shape}/${part}`
-        const is = called === boxes.get(shape).replaceAll('/', '_')
+        const is = called === boxes.get(shape)
         const model = is ? first : `refract:item/mob/${shape}/${called}_${part}`
         pack.files.set(`assets/refract/models/${model.slice(8)}.json`, is ? made(shape, name, part, file, wears ? 7 : protocol < CULLS ? 3 : stands ? 1 : 0) : text({ parent: first, textures: { 0: name, particle: name } }))
         return model
@@ -526,11 +578,11 @@ export function dressMobs (pack, client, newest) {
       if (!wears) entries.push(...models.map((model, part) => [number + part, model]))
       else if (!known.has(`${shape} ${short}`)) {
         // What shines stays as it is.
-        if (!shines) drawn(`${name}_red`, file, RED)
+        if (!shines) drawn(`${name}_red`, file, color === undefined ? RED : times(RED, color))
         known.set(`${shape} ${short}`, wears.add(shines ? models : [...models, ...parts(`${short}_red`, `${name}_red`)]))
       }
     }
-    const shown = layers.map(({ shape, picture, shines, number }) => ({ shape: shapeNames.indexOf(shape), shines, number, ...wears && picture && known.get(`${shape} ${picture.replaceAll('/', '_')}`) }))
+    const shown = layers.map(layer => ({ shape: shapeNames.indexOf(layer.shape), shines: layer.shines, number: layer.number, ...wears && layer.picture && known.get(`${layer.shape} ${calledAs(layer)}`) }))
     for (const kind of kinds) pack.mobs.push({ type, kind, baby, shadow, high, layers: shown })
   }
   if (wears) {

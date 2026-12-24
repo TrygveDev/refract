@@ -448,7 +448,8 @@ pub fn from_behind(s: own Shape, dots: Seen?) -> Shape {
         for b in mut p.boxes {
             for axis in 0usize..3 {
                 let first = [4usize, 0, 2][axis]
-                if b.size[axis] != 0.0 or (b.sides >> u32.wrap(first)) & 3 != 3 { continue }
+                // Those of one that has grown are apart.
+                if b.size[axis] != 0.0 or b.grow[axis] != 0.0 or (b.sides >> u32.wrap(first)) & 3 != 3 { continue }
                 let whole = (size.0 * f64(b.stretch.0), size.1 * f64(b.stretch.1))
                 let is_there = if let seen = dots { is_painted(b, first, whole, seen) or not is_painted(b, first + 1, whole, seen) } else { true }
                 b.sides &= ~(1u32 << u32.wrap(if is_there { first + 1 } else { first }))
@@ -653,6 +654,9 @@ fn a_flat_box_has_one_side_where_both_would_be_seen() ! String {
     shape.parts[3].boxes = [a_box([-1.0, 0.0, 0.0], [2.0, 9.0, 0.0]), a_box([-1.0, 0.0, -1.0], [2.0, 9.0, 2.0])]
     let before = faces(shape.copy())
     assert(faces(from_behind(shape.copy(), none)) == before - 1, "{before}")
+    var grown = shape.copy()
+    grown.parts[3].boxes[0].grow = [0.05, 0.05, 0.05]
+    assert(faces(from_behind(grown, none)) == before)
     // Of the picture only the right half has something, which is that of the box's back.
     var dots = List<u8>()
     for n in 0usize..64 * 64 { dots.extend([0, if n % 64 >= 2 { 255 } else { 0 }]) }
