@@ -23,7 +23,7 @@ import { clear, engine, keep, kept, keyOf, sources, tables } from './kept.js'
 import { Lanes } from './lanes.js'
 import { above, below } from './mappings.js'
 import { FLAT } from './old.js'
-import { MOB_NUMBERS, PLACES, SHEETS, TYPES, dressMobs } from './mobs.js'
+import { LOOKS, MOB_NUMBERS, PLACES, SHEETS, TYPES, dressMobs } from './mobs.js'
 import { MINECRAFT_DATA, OUT, ROOT } from './places.js'
 import { Bytes, filesOf, finish, plan, recipe } from './recipe.js'
 import { report } from './report.js'
@@ -155,7 +155,9 @@ function shownBy (mobs) {
 }
 
 const LIKE = [undefined, 'skeleton', 'zombie', 'cube', 'mount']
-const knownOf = ([type, { says, usual = 0, baby, like, strides = [4, 1], among = [] }]) => `    ("${type}", ${says ? entityKey(type, says) : 0}, ${usual}, ${baby ? entityKey(type, 'baby') : 0}, ${LIKE.indexOf(like)}, (${strides.join(', ')}), "${among.join(' ')}"),`
+// The first game that has every grown one of a mob itself, or every young one, and 0 if they never get a look.
+const hasAll = (type, young) => Math.max(0, ...LOOKS.filter(l => l.type === type && !!l.baby === young).map(l => l.since))
+const knownOf = ([type, { says, usual = 0, baby, like, strides = [4, 1], among = [] }]) => `    ("${type}", ${says ? entityKey(type, says) : 0}, ${usual}, ${baby ? entityKey(type, 'baby') : 0}, ${LIKE.indexOf(like)}, (${strides.join(', ')}), ${hasAll(type, false)}, ${hasAll(type, true)}, "${among.join(' ')}"),`
 
 // What else makes a look another, a line for each mob and key, and the color of a collar.
 const TESTS = [undefined, 'bit', 'is', 'until', 'dye']
@@ -174,9 +176,10 @@ pub const LOOKS: [u8; ${tableSize}] = embed("looks.bin")
 
 /// The mobs some packs show as themselves: where in its data one says which look it has, or 0, and which one that is while the server says nothing of it. Then where
 /// it says whether it is a baby, or 0, and what it is like if it does more than walk: 1 a skeleton, which aims, 2 a zombie, which stretches out its arms, 3 a cube,
-/// which is squeezed and has something inside, 4 a mount, which wears a saddle or a harness. Behind that how far its legs come for a block, and in a tick at most. And if which look it has is an entry of one of
+/// which is squeezed and has something inside, 4 a mount, which wears a saddle or a harness. Behind that how far its legs come for a block, and in a tick at most. Then the first
+/// protocol whose game has all grown ones itself, and the same for the young ones, or 0 if they have no look. And if which look it has is an entry of one of
 /// the server's registries: the registry, and what the looks 0, 1 and so on are called there.
-pub const MOB_DATA: [(str, u8, i32, u8, u8, (u8, u8), str); ${Object.keys(TYPES).length}] = [
+pub const MOB_DATA: [(str, u8, i32, u8, u8, (u8, u8), i32, i32, str); ${Object.keys(TYPES).length}] = [
 ${Object.entries(TYPES).map(knownOf).join('\n')}
 ]
 

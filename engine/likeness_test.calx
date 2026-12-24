@@ -923,6 +923,19 @@ fn a_lamb_has_wool_of_its_color_until_it_is_shorn() {
 }
 
 @test
+fn a_grown_one_that_never_has_a_look_costs_nothing_before_the_pack_is_there() {
+    // A sheep has a look only while it is young, a fox on 1.13.2 always, and 1.21.8 has all foxes but the young ones and every salmon.
+    for (protocol, kind, young, waits) in [(772, "sheep", false, false), (772, "sheep", true, true), (772, "fox", false, false), (772, "salmon", false, false), (404, "fox", false, true)] {
+        var c = joined(protocol, 8usize)
+        c.m = Likeness.new()
+        _ = c.spawns_a(kind, 1, 0.0)
+        assert(c.l.watches(c.m, id_of("rel_entity_move")) == (kind != "salmon"), "{kind} on {protocol}")
+        _ = c.gets("entity_metadata", if young { a_young_one(1, []) } else { one_entry_of(1, 9, 3, 0) })
+        assert(c.l.watches(c.m, id_of("rel_entity_move")) == waits, "{kind} on {protocol}, young: {young}")
+    }
+}
+
+@test
 fn a_child_wears_what_they_wear_where_it_is_from() {
     var c = joined(767, 8usize)
     // From a swamp, with what it does and how well behind that, and one of which nothing is said.
