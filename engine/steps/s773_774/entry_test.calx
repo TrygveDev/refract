@@ -480,6 +480,27 @@ fn a_charge_with_a_spear_does_not_slow_the_client_and_ends_with_the_button() {
 }
 
 @test
+fn others_are_seen_to_charge_with_a_spear() {
+    var t = translator(State.Play)
+    // Entity 9 with an iron spear (1299 in 1.21.11, an iron sword, 931, in 1.21.10) in each hand, and then one on its head.
+    let gear = |stacks: List<(i32, i32)>| {
+        var w = Writer.new()
+        w.varint(9)
+        for (i, (slot, item)) in stacks.enumerate() {
+            w.u8(u8.wrap(if i + 1 < stacks.len() { slot | 0x80 } else { slot }))
+            for n in [1, item, 0, 0] { w.varint(n) }
+        }
+        w
+    }
+    // One iron sword with three components more, the first `consumable`: an hour, held up like a shield, the first sound, no crumbs and no effects.
+    let sword = "01a3070300154561000003010000"
+    let held = down(mut t, State.Play, "entity_equipment", gear([(0, 1299), (1, 1299)]))
+    assert(held.len() == 1 and held[0].starts_with("{cb("entity_equipment")}:0980{sword}") and held[0].split(sword).len() == 3, "{held}")
+    let worn = down(mut t, State.Play, "entity_equipment", gear([(5, 1299)]))
+    assert(worn.len() == 1 and worn[0].starts_with("{cb("entity_equipment")}:090501a3070200"), "{worn}")
+}
+
+@test
 fn a_1_8_client_is_told_that_it_charges() {
     var s = new_store()
     serve(mut s, 47)

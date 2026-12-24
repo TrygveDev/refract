@@ -10,6 +10,8 @@ import { isSwing, moves } from './swing.js'
 const MAIN = 36
 const OFF = 45
 const HAD = 5
+/** The first version (1.17) that knows copper. */
+const COPPER = 755
 /** The first version (26.3) whose client leaves the swing of a use to the server. */
 const SERVER_SWINGS = 777
 
@@ -18,7 +20,8 @@ const works = (name, on, protocol) =>
   (name === 'bone_meal' && on === 'grass_block') ||
   (name.endsWith('_shovel') && on === 'grass_block') ||
   (name.endsWith('_axe') && on === 'oak_log' && protocol >= 393) ||
-  (name === 'honeycomb' && on === 'copper_block' && protocol >= 755) ||
+  (name === 'honeycomb' && on === 'copper_block' && protocol >= COPPER) ||
+  (name.endsWith('_axe') && on === 'exposed_copper' && protocol >= COPPER) ||
   // Every click on a sign is taken.
   on.startsWith('oak_sign')
 
@@ -29,6 +32,7 @@ const works = (name, on, protocol) =>
 const CLICKS = [
   { item: 'raw_copper', on: 'grass_block', other: true },
   { item: 'honeycomb', on: 'copper_block', becomes: 'waxed_copper_block' },
+  { item: 'copper_axe', on: 'exposed_copper', becomes: 'copper_block' },
   { item: 'lantern', on: 'grass_block', above: 'lantern' },
   { item: 'candle', on: 'grass_block', above: 'candle' },
   { item: 'stone', on: 'grass_block', above: 'stone' },
@@ -121,8 +125,10 @@ export default {
       const late = put !== 'air' && !pours && !places(shown) ? 1 : 0
       // So is what comes out of a bucket that the game only has a picture of. The arm of an old game doesn't move for that.
       const sounds = late || (pours && use(shown, protocol) !== 'pour or fill' ? 1 : 0)
+      // An older game does nothing to copper, so its arm moves when the server has. What it hears needs the pack: tests/harness/scenes/copper.json.
+      const arm = on.endsWith('copper') || on === 'copper_block' ? Number(protocol < COPPER) : late
       // For bone meal the server tells the player of the swing as well (`InteractionResult.SUCCESS_SERVER`).
-      if (heard.length !== sounds || (item !== 'bone_meal' && swung !== late)) wrong.push(`${what}, shown as ${shown}: the player is told of ${heard.join(', ') || 'no sound'} and of ${swung} swings, not of ${sounds} and ${late}`)
+      if (heard.length !== sounds || (item !== 'bone_meal' && swung !== arm)) wrong.push(`${what}, shown as ${shown}: the player is told of ${heard.join(', ') || 'no sound'} and of ${swung} swings, not of ${sounds} and ${arm}`)
       const seen = moves(theirs.since(start, /^(animation|swing_animation)$/).filter(p => isSwing(p, id)).map(p => p.at))
       if ((put !== 'air' || boat) && seen !== 1) wrong.push(`${what}: another player sees the arm swing ${seen} times`)
       if (!await server.hasBlock(clicked, becomes)) wrong.push(`${what}: it isn't ${becomes} now`)

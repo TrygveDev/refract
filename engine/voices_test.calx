@@ -1,0 +1,239 @@
+/// What mobs are heard doing that an older game shows as others, through the real steps (`voices`).
+module voices_test
+
+import gen.packets.{packet_names}
+import mappings.mobs.{MOBS}
+import pipeline.{Mode, Output, Translator}
+import refract.{atlas}
+import state.{Bound, State}
+import textures.sounds.{newer_for}
+import wire.{Reader, Writer}
+
+const SERVER: i32 = 779
+/// The number of the player, and of the mob.
+const ME: i32 = 1
+const IT: i32 = 20
+
+// Whether the client has the recordings of the newest game's `sound`. Which ones a pack holds is `tools/textures/sounds.txt`'s to say, and
+// without them nothing is heard. What is due when is tested in `voices`, whatever the packs hold.
+fn has(protocol: i32, sound: str) -> bool {
+    let pack = newer_for(protocol) else return false
+    return pack.by_name(String(sound)) != none
+}
+
+/// A sound the client is told to play: its name if it goes by one, where, in eighths of a block, and how loud.
+struct Sound {
+    name: String
+    x: i32
+    y: i32
+    volume: f32
+}
+
+struct Client {
+    protocol: i32
+    t: Translator
+    now: i64 = 100
+}
+
+// One that is in the world, and has the pack with the newer sounds.
+fn joined(protocol: i32) -> Client {
+    var catalog = atlas()
+    var t = match Translator.new(mut catalog, protocol, SERVER, Mode.Lenient) {
+        ok(made) => made,
+        err(e) => panic(e.message),
+    }
+    t.set_state(State.Play)
+    t.sounding(true)
+    var c = Client { protocol: protocol, t: t }
+    // `early` asks for the world and the chunks. The steps report that there is more to both.
+    var world = Writer.new()
+    world.i32(ME)
+    _ = c.gets("login", world)
+    for x in 0..3 {
+        var chunk = Writer.new()
+        chunk.i32(x)
+        chunk.i32(0)
+        _ = c.gets("map_chunk", chunk)
+    }
+    return c
+}
+
+impl Client {
+    // The sounds the client gets with a packet of the server's or its own.
+    fn gets(mut self, name: str, body: own Writer) -> List<Sound> {
+        return self.sees(Bound.Clientbound, name, body)
+    }
+
+    fn sees(mut self, way: Bound, name: str, body: own Writer) -> List<Sound> {
+        let from = if way == Bound.Clientbound { SERVER } else { self.protocol }
+        let at = packet_names(from, State.Play, way).position(|n| n == name) else panic("no {name}")
+        let names = packet_names(self.protocol, State.Play, Bound.Clientbound)
+        var out = Output.new()
+        if self.t.times() { self.t.clock(self.now) }
+        if self.t.begin_packet(way, i32.wrap(at), mut out) != none { return [] }
+        self.t.translate_body(way, i32.wrap(at), body.into_bytes(), mut out)
+        for p in out.problems { if name != "login" and name != "map_chunk" { panic("{self.protocol} {name} {p.step}: {p.message}") } }
+        var sounds: List<Sound> = []
+        for p in out.to_client {
+            let what = names[usize.wrap(p.id)]
+            if not what.contains("sound") { continue }
+            var r = Reader.new(out.body(p))
+            sounds.push(match self.heard(what, mut r) {
+                ok(s) => s,
+                err(e) => panic("{self.protocol}: {e}"),
+            })
+        }
+        return sounds
+    }
+
+    fn heard(self, packet: str, r: mut Reader) -> Sound ! Error {
+        var name = String()
+        if packet == "named_sound_effect" {
+            name = try r.string(32767)
+        } else if (try r.varint()) == 0 and self.protocol >= 761 {
+            name = try r.string(32767)
+            _ = try r.bool()
+        }
+        _ = try r.varint()
+        assert(packet != "entity_sound_effect", "{self.protocol}: it goes with a mob")
+        let (x, y) = (try r.i32(), try r.i32())
+        _ = try r.i32()
+        return Sound { name: name, x: x, y: y, volume: try r.f32() }
+    }
+
+    fn meets(mut self, kind: str, y: f64 = 64.0) {
+        var w = Writer.new()
+        w.varint(IT)
+        w.raw([0; 16])
+        w.varint(i32.wrap(MOBS.position(|m| m.0 == kind)!))
+        for v in [10.0, y, 5.0] { w.f64(v) }
+        w.raw([0; 5])
+        assert(self.gets("spawn_entity", w).is_empty())
+    }
+
+    fn told(mut self, event: u8) -> List<Sound> {
+        var w = Writer.new()
+        w.i32(IT)
+        w.u8(event)
+        return self.gets("entity_status", w)
+    }
+
+    // The server says something of the mob: an index, a serializer and a value.
+    fn says(mut self, index: u8, serializer: i32, what: i32) {
+        var w = Writer.new()
+        w.varint(IT)
+        w.u8(index)
+        w.varint(serializer)
+        w.varint(what)
+        w.u8(0xFF)
+        _ = self.gets("entity_metadata", w)
+    }
+
+    // What is heard in so many ticks, in each of which the mob stands where it was.
+    fn waits(mut self, ticks: i32) -> List<(i64, Sound)> {
+        var out: List<(i64, Sound)> = []
+        for _ in 0..ticks {
+            self.now += 1
+            var still = Writer.new()
+            for n in [IT, 1] { still.varint(n) }
+            for _ in 0..3 { still.i16(0) }
+            for s in self.gets("rel_entity_move", still) { out.push((self.now, Sound { name: s.name.copy(), x: s.x, y: s.y, volume: s.volume })) }
+        }
+        return out
+    }
+}
+
+@test
+fn a_mob_is_heard_that_the_server_only_names_by_number() {
+    for (protocol, kind, event, sound) in [
+        (107, "evoker_fangs", 4u8, "entity.evoker_fangs.attack"), (340, "sniffer", 63, "entity.sniffer.digging"), (754, "sniffer", 63, "entity.sniffer.digging"), (765, "armadillo", 64, "entity.armadillo.peek"),
+    ] {
+        var c = joined(protocol)
+        c.meets(kind)
+        let all = c.told(event)
+        assert(all.len() == (if has(protocol, sound) { 1usize } else { 0 }), "{protocol} {kind}: {all.len()}")
+        for one in all { assert(one.name == "refract:{sound}" and one.x == 80 and one.y == 512 and one.volume == 1.0, "{protocol} {kind}: {one.name}") }
+        // Another number, and one that makes no sound.
+        assert(c.told(3).is_empty())
+        c.says(4, 8, 1)
+        assert(c.told(event).is_empty(), "{protocol} {kind} is silent")
+    }
+    // Its own game needs no word of it.
+    for (protocol, kind, event) in [(315, "evoker_fangs", 4u8), (762, "sniffer", 63), (766, "armadillo", 64)] {
+        var c = joined(protocol)
+        c.meets(kind)
+        assert(c.told(event).is_empty(), "{protocol} {kind}")
+    }
+}
+
+@test
+fn a_totem_is_heard_up_to_1_10() {
+    for protocol in [107, 210, 315] {
+        var c = joined(protocol)
+        c.meets("player")
+        assert(c.told(35).len() == (if protocol < 315 and has(protocol, "item.totem.use") { 1usize } else { 0 }), "{protocol}")
+    }
+}
+
+@test
+fn others_are_heard_by_the_clock() {
+    for (protocol, kind, sound, least, most) in [
+        (754, "warden", "entity.warden.heartbeat", 49usize, 51usize),
+        (340, "phantom", "entity.phantom.flap", 40, 42),
+        (760, "breeze", "entity.breeze.idle_air", 11, 25),
+        (772, "copper_golem", "entity.copper_golem.spin", 7, 9),
+    ] {
+        var c = joined(protocol)
+        c.meets(kind, y: 64.3)
+        let all = c.waits(2000).filter(|s| s.1.name == "refract:{sound}")
+        if not has(protocol, sound) {
+            assert(all.is_empty(), "{protocol} {kind}: {all.len()} it hasn't got")
+            continue
+        }
+        assert(all.len() >= least and all.len() <= most, "{protocol} {kind}: {all.len()}")
+        for one in all { assert(one.1.x == 80 and one.1.y == 514, "{protocol} {kind}: {one.1.x} {one.1.y}") }
+        // It has gone.
+        var gone = Writer.new()
+        for n in [1, IT] { gone.varint(n) }
+        _ = c.gets("entity_destroy", gone)
+        assert(c.waits(300).is_empty(), "{protocol} {kind} has gone")
+    }
+    // 1.19 has a warden.
+    var newer = joined(759)
+    newer.meets("warden")
+    assert(newer.waits(100).is_empty())
+}
+
+// A sound of the server's that goes with `whom`.
+fn with(whom: i32, sound: i32, name: str) -> Writer {
+    var w = Writer.new()
+    w.varint(sound)
+    if sound == 0 {
+        w.string(name, 32767)
+        w.bool(false)
+    }
+    for n in [6, whom] { w.varint(n) }
+    w.f32(1.0)
+    w.f32(1.0)
+    w.i64(1)
+    return w
+}
+
+@test
+fn a_sound_that_goes_with_a_mob_is_played_where_it_is() {
+    for protocol in [107, 340, 404, 498, 754, 758] {
+        var c = joined(protocol)
+        c.meets("goat")
+        // entity.goat.horn_break, by its number plus one.
+        let breaks = c.gets("entity_sound_effect", with(IT, 536, ""))
+        assert(breaks.len() == 1usize and breaks[0].name == "refract:entity.goat.horn_break" and breaks[0].x == 80, "{protocol}: {breaks.len()}")
+        // The horn of a data pack, blown by the player, who is somewhere once the game has said so.
+        assert(c.gets("entity_sound_effect", with(ME, 0, "shop:horn")).is_empty())
+        var walk = Writer.new()
+        for v in [3.0, 70.0, 3.0] { walk.f64(v) }
+        walk.bool(true)
+        _ = c.sees(Bound.Serverbound, "position", walk)
+        let horn = c.gets("entity_sound_effect", with(ME, 0, "shop:horn"))
+        assert(horn.len() == 1usize and horn[0].name == "shop:horn" and horn[0].x == 24, "{protocol}: {horn.len()}")
+    }
+}
