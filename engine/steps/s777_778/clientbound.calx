@@ -9,7 +9,7 @@ import session.{Seen}
 import std.nbt.{Tag}
 import step.{Ctx, Handler, Quick, Through}
 import steps.s777_778.chunk.{biome_sections, open, sections}
-import steps.s777_778.coats.{lay, plays}
+import steps.s777_778.coats.{lay, plays, pull, push}
 import steps.s777_778.hand.{in_own, item_of}
 import steps.s777_778.items.{SetOf}
 import steps.s777_778.looks.{send_alike}
@@ -742,17 +742,27 @@ impl Handler<Store> for LevelEvent {
 }
 
 /// `block_action` (vanilla `block_event`): the block ID. A chest under the coat of a copper one hears that nobody looks into it, or its lid
-/// would open through the coat, whose lid stays shut.
+/// would open through the coat, whose lid stays shut. A piston that moves takes what is shown over the blocks
+/// it moves away before them.
 pub struct BlockAction {}
+
+/// 26.4's numbers of the two pistons, and what they do (`PistonBaseBlock`, 26.4 jar): out, in, and in without what it held.
+const STICKY_PISTON: i32 = 138
+const PISTON: i32 = 149
+const GOES_OUT: u8 = 0
 
 impl Handler<Store> for BlockAction {
     fn run(ctx: mut Ctx<Store>) ! Error {
-        let at = try ctx.r.i64()
-        ctx.w.i64(at)
-        try ctx.r.copy_to(mut ctx.w, 1usize)
-        let what = try ctx.r.u8()
-        ctx.w.u8(if ctx.store.coats.covers(Position.unpack_xzy(at)) { 0u8 } else { what })
-        ctx.w.varint(try ctx.store.down.maps.block(try ctx.r.varint()))
+        let at = try ctx.r.position(ctx.from)
+        let (does, way) = (try ctx.r.u8(), try ctx.r.u8())
+        let block = try ctx.r.varint()
+        ctx.w.position(at, ctx.to)
+        ctx.w.u8(does)
+        ctx.w.u8(if ctx.store.coats.covers(at) { 0u8 } else { way })
+        ctx.w.varint(try ctx.store.down.maps.block(block))
+        if block == PISTON or block == STICKY_PISTON {
+            if does == GOES_OUT { push(mut ctx, at, usize(way)) } else if block == STICKY_PISTON { pull(mut ctx, at, usize(way)) }
+        }
     }
 }
 

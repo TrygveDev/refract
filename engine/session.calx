@@ -115,6 +115,8 @@ pub struct Call {
     pub hi_clientbound: State
     /// Whether the translator keeps diagnostics, so that `Ctx.substituted` records anything.
     pub diagnose: bool = false
+    /// Whether the client has Refract's pack (`Ctx.dressed`).
+    pub dressed: bool = false
     /// The host's clock in server ticks (`Ctx.now`).
     pub tick: i64 = 0
 }

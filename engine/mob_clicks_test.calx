@@ -201,6 +201,48 @@ fn a_sheep_gets_its_color_and_a_pig_its_saddle_again() ! Error {
     assert(click(mut t, 754, 0) == given)
 }
 
+const PLAYER: i32 = 9
+
+// The mob is on a lead in the hand of `holder`, or in nobody's with 0.
+fn hold(t: mut Translator, client: i32, holder: i32) -> List<String> {
+    var w = Writer.new()
+    w.i32(MOB)
+    w.i32(holder)
+    return down(mut t, client, "attach_entity", w)
+}
+
+@test
+fn a_mob_stays_on_its_lead() ! Error {
+    for client in [47, 340, 404, 498, 754, 778] {
+        var atlas = Atlas.new(protocols(), packet_names, step_between)
+        var t = try Translator.new(mut atlas, client, SERVER, Mode.Lenient)
+        t.set_state(State.Play)
+        // Only the start of a `login` and of a chunk, which is all that is read of them here. The steps report the rest.
+        for (packet, first) in [("login", PLAYER), ("map_chunk", 0)] {
+            var w = Writer.new()
+            w.i32(first)
+            if packet == "map_chunk" { w.i32(0) }
+            var out = Output.new()
+            _ = t.clientbound(id_of(SERVER, Bound.Clientbound, packet), w.into_bytes(), mut out)
+        }
+        spawn(mut t, client, "cow")
+        // Nobody holds it, then a fence or somebody else, the player, and nobody again.
+        for holder in [0, 77, PLAYER, 0] {
+            let said = hold(mut t, client, holder)
+            assert(said.len() == 1, "{client} {holder}: {said}")
+            let again = click(mut t, client, 0)
+            if holder == PLAYER and client < 498 { assert(again == said, "{client}: {again}") } else { assert(again.is_empty(), "{client} {holder}: {again}") }
+        }
+        // It goes out of sight on its lead.
+        _ = hold(mut t, client, PLAYER)
+        var gone = Writer.new()
+        gone.varint(1)
+        gone.varint(MOB)
+        _ = down(mut t, client, "entity_destroy", gone)
+        assert(click(mut t, client, 0).is_empty(), "{client}")
+    }
+}
+
 @test
 fn a_mob_shown_as_another_takes_nothing() ! Error {
     // Wheat for a strider or a camel that is a cow or a horse, a bone for a fox that is a wolf, and fish for an armadillo that is an ocelot.
