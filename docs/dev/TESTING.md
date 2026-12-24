@@ -1495,7 +1495,7 @@ nothing, for a sound whose recordings it has, when it is told a sound it doesn't
 anything else. It fails too when a client with the pack isn't told to play a sound the pack has by its name there. Which recordings are the same comes from the rules ([MAPPINGS.md](MAPPINGS.md#sounds)), not from the engine's tables.
 
 It also fails if a client isn't told to play a sound as loud and as high as `engine/gen/loudness.calx` says. That table has what the games' own lists of sounds differ by (`tools/textures/loudness.js`),
-and `packs.yml` compares it with Mojang's on `main` and every night. How loud a game really is nobody has measured: it says in its log what it plays, not how loud.
+and how loud a stand-in is beside the real sound, measured in Mojang's recordings (`tools/textures/measure.js`). `packs.yml` compares it with Mojang's lists on `main` and every night. How loud a game really is nobody has measured: it says in its log what it plays, not how loud.
 
 For much of what happens in the world the server only names an event, and the game does the rest. `engine/world_events.calx` tells an older game what it
 doesn't know. Each such event goes to every client too, and the check fails unless it hears the same as for the sound by itself, and gets the particles or the older event that belong to it.
