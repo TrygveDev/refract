@@ -44,6 +44,8 @@ import wire.{MAX_STRING, Reader, Uuid, WireError, Writer, angle_to_degrees, degr
 /// ticks (1.20.2).
 pub const STANDS: i32 = 107
 pub const DISPLAYS: i32 = 762
+/// The first in which a stand without a size is as bright as the brightest place it would reach (1.16.2). Before, any stand is as bright as the place it looks from.
+const LIT_BY_BOX: i32 = 751
 const TURNS: i32 = 764
 /// The first that says something every tick (1.21.2). An older one is silent for up to a second while its player stands still.
 const TICKS_ALOUD: i32 = 768
@@ -640,6 +642,8 @@ impl Likenesses {
         }
         if id == self.hurt {
             b.red = now + HURTS
+            // It kicks (`LivingEntity.handleDamageEvent`).
+            b.speed = 1.5
             if b.first != 0 and not b.dead { self.color(m, b, true, mut behind) }
             return none
         }
@@ -649,7 +653,12 @@ impl Likenesses {
             b.died = now
             if b.first != 0 {
                 self.color(m, b, true, mut behind)
-                if self.client >= DISPLAYS { self.pose(m, b, FALLS, true, false, false, false, mut behind) } else { _ = self.act(m, mut b, mut behind) }
+                if self.client >= DISPLAYS {
+                    self.pose(m, b, FALLS, true, false, false, false, mut behind)
+                } else {
+                    if self.client >= LIT_BY_BOX { self.strings.shrink(b.puppet, mut behind) }
+                    _ = self.act(m, mut b, mut behind)
+                }
             }
             return none
         }
@@ -867,16 +876,16 @@ impl Likenesses {
                 b.look = m.look_of(b.kind, b.variant, b.baby)
             }
             self.settle(mut m, id, mut b, mut out)
+            if let its = self.says[usize.wrap(b.kind)] {
+                for _ in 0..(if b.first != 0 { ticks } else { 0 }) {
+                    stride(mut b, its.strides, now)
+                    spring(mut b)
+                }
+            }
             if b.first != 0 and not b.dead {
                 if b.red != 0 and now >= b.red {
                     b.red = 0
                     self.color(m, b, false, mut out)
-                }
-                if let its = self.says[usize.wrap(b.kind)] {
-                    for _ in 0..ticks {
-                        stride(mut b, its.strides, now)
-                        spring(mut b)
-                    }
                 }
                 self.turn(m, mut b, mut out)
                 if goes_on(b) or m.hovers(b) { m.restless = true }
@@ -996,7 +1005,7 @@ impl Likenesses {
     fn raise(self, m: Likeness, id: i32, b: mut Body, parts: List<Shown>, out: mut List<Drawn>) {
         b.puppet = Puppet.of(b.at, b.head, b.pitch)
         for p in parts {
-            let small = is_small(m.sheets[p.shape].bones[p.bone], joints(m.sheets[p.shape].bones)[p.bone].y)
+            let small = is_small(m.sheets[p.shape].bones[p.bone], joints(m.sheets[p.shape].bones)[p.bone])
             b.puppet.stands.push(if p.number == INSIDE { Stand.of_block(p.id, b.baby) } else { Stand.new(p.id, small, p.shines) })
         }
         if not b.name.is_empty() { b.puppet.stands.push(Stand.bare(b.first + 1)) }
@@ -1050,7 +1059,12 @@ impl Likenesses {
         b.moved = falls
         b.placed = s
         let whole = after(around(1, -f64(angle_to_degrees(yaw)) * PI / 180.0), fallen(m, b, 1.0))
-        let (_, places) = stood(m, b, if falls { b.puppet.soon() } else { b.at }, whole, s)
+        let at = if falls { b.puppet.soon() } else { b.at }
+        var (_, places) = stood(m, b, at, whole, s)
+        if b.dead and self.client < LIT_BY_BOX {
+            let sunk = b.puppet.sunk(places, at.y)
+            for i in 0usize..places.len() { places[i].y += sunk }
+        }
         self.strings.place(mut b.puppet, places, yaw, falls, m.now, mut out)
     }
 
@@ -1134,17 +1148,19 @@ impl Likenesses {
         if self.client < DISPLAYS and b.dressed != 0 { return }
         for p in m.parts(b) {
             if p.number == INSIDE { continue }
+            // What shines stays as it is.
+            let reddens = red and not p.shines
             var w = Writer.new()
             if self.client < DISPLAYS {
-                let model = if p.item != 0 and red { p.red } else { p.number }
-                stack(mut w, m.how, p.item, model, if red { RED } else { WHITE })
-                self.strings.wear(p.id, w.into_bytes(), if p.item != 0 { WEARS + p.item * MOST_WORN + model } else { WEARS + 2 * (model - MOB_BASE) + (if red { 1 } else { 0 }) }, mut out)
+                let model = if p.item != 0 and reddens { p.red } else { p.number }
+                stack(mut w, m.how, p.item, model, if reddens { RED } else { WHITE })
+                self.strings.wear(p.id, w.into_bytes(), if p.item != 0 { WEARS + p.item * MOST_WORN + model } else { WEARS + 2 * (model - MOB_BASE) + (if reddens { 1 } else { 0 }) }, mut out)
                 continue
             }
             w.varint(p.id)
-            item(mut w, m.how, p.number, if red { RED } else { WHITE })
+            item(mut w, m.how, p.number, if reddens { RED } else { WHITE })
             w.u8(END)
-            out.push(told(MODELS + 3 * (p.number - MOB_BASE) + (if red { 1 } else { 2 }), self.metadata, w, [number(0usize), NONE, NONE]))
+            out.push(told(MODELS + 3 * (p.number - MOB_BASE) + (if reddens { 1 } else { 2 }), self.metadata, w, [number(0usize), NONE, NONE]))
         }
     }
 

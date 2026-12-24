@@ -4,7 +4,7 @@
 import { NUMBERED } from './coats.js'
 import { itemId } from './data.js'
 import { DEFINED, NAMED } from './items.js'
-import { SINCE, copy, misread, mobPart, text, tint } from './files.js'
+import { SINCE, copy, isSquare, misread, mobPart, square, text, tint } from './files.js'
 import { WORN } from './version.js'
 import { wornModel } from './worn.js'
 
@@ -210,9 +210,9 @@ const numbered = LOOKS.map(look => ({
 
 /**
  * What the plugin makes of a shape: the model of bone `part` with the picture `picture`, which is `file` in the jar, or the `sheet` that says where all of them are
- * joined. `worn` is for the head of an armor stand.
+ * joined. `worn` is 1 for the head of an armor stand, and 2 for that in a game that takes only square pictures (up to 1.13.2).
  */
-export function made (name, picture, part, file, worn = false) {
+export function made (name, picture, part, file, worn = 0) {
   const { classes, method, given = [], size = [0, 0], scale = 1, lower = 0, bones, without = [], walk } = SHAPES[name]
   const files = classes.map(c => `/${MODELS}${c}.class`)
   const how = { method, given, size, scale, lower, bones, without, picture }
@@ -232,13 +232,16 @@ export function dressMobs (pack, client, newest) {
   const wears = protocol < NUMBERED && wearing(pack)
   const entries = []
   const own = pack.protocols.at(-1)
-  const drawn = (name, file, color) => pack.files.set(`assets/refract/textures/${name.slice(8)}.png`, color === undefined ? copy(file) : tint(file, color))
+  const drawn = (name, file, color) => {
+    const made = wears && !isSquare(newest.read(file)) ? square(file, color ?? 0xFFFFFF) : color === undefined ? copy(file) : tint(file, color)
+    pack.files.set(`assets/refract/textures/${name.slice(8)}.png`, made)
+  }
   // The first model of a shape has its boxes, and the others are that one with another picture.
   const boxes = new Map()
   const known = new Map()
   for (const { type, kinds, baby = false, since, shadow, high, layers } of numbered) {
     if (own >= since || (stands && layers.some(l => LARGE.includes(l.shape)))) continue
-    for (const { shape, picture, number } of layers) {
+    for (const { shape, picture, number, shines } of layers) {
       if (!picture) continue
       const short = picture.replaceAll('/', '_')
       const name = `refract:item/mob/${short}`
@@ -249,14 +252,15 @@ export function dressMobs (pack, client, newest) {
         const first = `refract:item/mob/${shape}/${part}`
         const is = called === boxes.get(shape).replaceAll('/', '_')
         const model = is ? first : `refract:item/mob/${shape}/${called}_${part}`
-        pack.files.set(`assets/refract/models/${model.slice(8)}.json`, is ? made(shape, name, part, file, stands) : text({ parent: first, textures: { 0: name, particle: name } }))
+        pack.files.set(`assets/refract/models/${model.slice(8)}.json`, is ? made(shape, name, part, file, wears ? 2 : stands ? 1 : 0) : text({ parent: first, textures: { 0: name, particle: name } }))
         return model
       })
       const models = parts(short, name)
       if (!wears) entries.push(...models.map((model, part) => [number + part, model]))
       else if (!known.has(`${shape} ${short}`)) {
-        drawn(`${name}_red`, file, RED)
-        known.set(`${shape} ${short}`, wears.add([...models, ...parts(`${short}_red`, `${name}_red`)]))
+        // What shines stays as it is.
+        if (!shines) drawn(`${name}_red`, file, RED)
+        known.set(`${shape} ${short}`, wears.add(shines ? models : [...models, ...parts(`${short}_red`, `${name}_red`)]))
       }
     }
     const shown = layers.map(({ shape, picture, shines, number }) => ({ shape: shapeNames.indexOf(shape), shines, number, ...wears && picture && known.get(`${shape} ${picture.replaceAll('/', '_')}`) }))
@@ -284,12 +288,13 @@ export function dressMobs (pack, client, newest) {
 }
 
 // Where the games up to 1.13.2 have the models: as looks of an item that wears out, behind those it has already (worn.js). A model is as red as it is there,
-// so each part has two. Those of one layer are on one item, the plain ones first.
+// so each part has two, but for what shines. `mobs` says of an item which of its looks is the first of these. Those of one layer are on one item, the plain ones first.
 function wearing ({ bases }) {
   return {
     add (models) {
       const base = bases.reduce((most, b) => b.uses - b.looks > most.uses - most.looks ? b : most)
       if (base.looks + models.length >= base.uses) throw new Error(`no item has room for ${models.length} more models of mobs`)
+      base.mobs ??= base.looks + 1
       base.models.push(...models)
       base.looks += models.length
       return { number: base.looks - models.length + 1, item: itemId(base.name) }

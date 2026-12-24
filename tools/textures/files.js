@@ -8,6 +8,9 @@
 export const text = json => ({ kind: 0, json })
 export const copy = file => ({ kind: 1, file })
 export const tint = (file, color) => ({ kind: 2, file, color })
+/** The same, filled up to a square with nothing. */
+export const square = (file, color) => ({ kind: 9, file, color })
+export const isSquare = png => png.readUInt32BE(16) === png.readUInt32BE(20)
 /** `file` with each [from, length, replacement] of `edits` done to its text, in order. */
 export const edit = (file, edits) => edits.length ? { kind: 4, file, edits } : copy(file)
 

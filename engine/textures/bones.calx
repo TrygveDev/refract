@@ -206,8 +206,10 @@ const SMALL_WORN: f64 = 0.4375
 const RAISED: f64 = 6.4
 // No model makes an item larger than this.
 const LARGEST: f64 = 4.0
-// A part is as bright as the place its stand looks from. With a joint that is lower than this a small one looks from the ground.
+// A part is as bright as the place its stand looks from. With a joint that is lower than this a small one looks from the ground. So it does with a joint on the mob's
+// left when the mob has fallen over, to which side it does, and lies on that.
 const LOWEST: f64 = 0.25
+const FARTHEST_LEFT: f64 = 0.03
 
 /// Where the joint of each bone is while the mob stands still, from its feet.
 pub fn joints(all: List<Bone>) -> List<Vec> {
@@ -227,17 +229,22 @@ pub fn joints(all: List<Bone>) -> List<Vec> {
     return out
 }
 
-/// Whether a small armor stand wears a bone whose joint is at `high`, and not one of the usual size.
-pub fn is_small(b: Bone, high: f64) -> bool { return high >= LOWEST and b.scale <= LARGEST * SMALL_WORN }
+/// Whether a small armor stand wears a bone whose joint is at `at` (`joints`), and not one of the usual size.
+pub fn is_small(b: Bone, at: Vec) -> bool { return at.y >= LOWEST and at.x <= FARTHEST_LEFT and b.scale <= LARGEST * SMALL_WORN }
 
-/// `made` as an armor stand wears it on its head: as large as it is, and with its joint in that of the head.
-pub fn worn(made: List<(Bone, List<u8>)>) -> List<(Bone, List<u8>)> {
-    let high = joints(made.map(|m| m.0))
+/// `made` as an armor stand wears it on its head: as large as it is, and with its joint in that of the head. With `filled` none is empty, which games up to
+/// 1.13.2 complain of: what has no boxes has a dot instead. Nobody wears that.
+pub fn worn(made: List<(Bone, List<u8>)>, filled: bool) -> List<(Bone, List<u8>)> {
+    let at = joints(made.map(|m| m.0))
     var out = List<(Bone, List<u8>)>()
     for (i, one) in made.enumerate() {
-        let size = (one.0.scale / (if is_small(one.0, high[i].y) { SMALL_WORN } else { WORN })).min(LARGEST)
+        let size = (one.0.scale / (if is_small(one.0, at[i]) { SMALL_WORN } else { WORN })).min(LARGEST)
         // Before the last bracket and the end of the line.
         var text = one.1[..one.1.len() - 2]
+        if filled and one.0.is_empty() {
+            _ = text.pop()
+            text.extend("\{\"from\":[8,8,8],\"to\":[8.01,8,8.01],\"faces\":\{\"up\":\{\"uv\":[0,0,1,1],\"texture\":\"#0\"\}\}\}]".to_bytes())
+        }
         text.extend(",\"display\":\{\"head\":\{\"translation\":{list([0.0, -RAISED, 0.0])},\"scale\":{list([size, size, size])}\}\}\}\n".to_bytes())
         out.push((one.0, text))
     }
@@ -549,7 +556,9 @@ fn a_mob_stands_on_the_ground_with_each_part_on_its_joint() ! String {
 
 @test
 fn a_stand_wears_a_part_as_large_as_it_is() ! String {
-    let made = worn(try bones(a_mob(), ["body", "head", "right_leg"], [], "it", none))
+    let made = worn(try bones(a_mob(), ["body", "head", "right_leg"], ["head"], "it", none), false)
+    let filled = worn(try bones(a_mob(), ["body", "head", "right_leg"], ["head"], "it", none), true)
+    assert(String.from_utf8(made[2].1.copy())!.contains("\"elements\":[],") and String.from_utf8(filled[2].1.copy())!.contains("\"elements\":[\{\"from\":[8,8,8]") and filled[1].1 == made[1].1)
     let high = joints(made.map(|m| m.0))
     // The head sits on the body, and the leg hangs from as high as that begins.
     assert(is_near(high[2].y, 15.0 / 16.0) and is_near(high[3].y, 9.0 / 16.0) and is_near(high[3].x, -2.0 / 16.0))
@@ -560,7 +569,8 @@ fn a_stand_wears_a_part_as_large_as_it_is() ! String {
     // What hangs on something that is turned is turned with it.
     let leans: List<Bone> = [Bone { on: 0, role: Role.Still, at: Vec(), turn: [0.0; 3], scale: 1.0, low: 0.0, high: 0.0 }, Bone { on: 0, role: Role.Still, at: Vec { x: 0.0, y: 1.0, z: 0.0 }, turn: [PI / 2.0, 0.0, 0.0], scale: 1.0, low: 0.0, high: 1.0 }, Bone { on: 1, role: Role.Still, at: Vec { x: 0.0, y: 0.5, z: 0.0 }, turn: [0.0; 3], scale: 2.0, low: 0.0, high: 1.0 }]
     let last = joints(leans)[2]
-    assert(is_near(last.y, 1.0) and is_near(last.z, 0.5) and not is_small(leans[2], last.y) and is_small(leans[1], 1.0) and not is_small(leans[1], 0.1))
+    assert(is_near(last.y, 1.0) and is_near(last.z, 0.5) and not is_small(leans[2], last))
+    for (x, y, small) in [(0.0f64, 1.0f64, true), (0.0, 0.1, false), (-0.2, 1.0, true), (0.2, 1.0, false)] { assert(is_small(leans[1], Vec { x: x, y: y, z: 0.0 }) == small) }
 }
 
 @test

@@ -64,7 +64,7 @@ import std.zlib.{crc32}
 import textures.bones.{Role, bones, sheet_of, walk_of, worn}
 import textures.classes.{Class}
 import textures.cutout.{Cloth, cut_out}
-import textures.picture.{Seen, dots_of, tinted}
+import textures.picture.{Seen, dots_of, squared, tinted}
 import textures.shapes.{Given, animation, shape}
 import textures.turned.{turn_models}
 import textures.walks.{Pace, dangling, looks, pace}
@@ -708,6 +708,9 @@ fn changed(kind: u8, r: mut Reader, plain: List<u8>, originals: List<u8>) -> Lis
     if kind == 2 {
         return try tinted(plain, try r.bytes(3))
     }
+    if kind == 9 {
+        return try squared(plain, try r.bytes(3))
+    }
     if kind == 5 {
         let how = u32.wrap(try r.varint())
         var cloths = List<Cloth>()
@@ -759,6 +762,14 @@ fn changed(kind: u8, r: mut Reader, plain: List<u8>, originals: List<u8>) -> Lis
         var made_of = try shape(classes, method, given, (width, height), f32.nearest(f64(scale) / 10000.0))
         // Down is the way y goes in a shape.
         made_of.parts[0].pose.at[1] += f32.nearest(f64(lower) / 1000.0)
+        // Whether the head of an armor stand wears it, and that in a game that takes only square pictures for a model, and no model without a box.
+        let worn_as = if kind == 7 { try r.varint() } else { 0 }
+        if worn_as == 2 {
+            let side = made_of.width.max(made_of.height)
+            made_of.width = side
+            made_of.height = side
+            if let seen = dots { dots = some(Seen { picture: seen.picture, square: true }) }
+        }
         var made = try bones(made_of, names[0], names[1], picture, dots)
         if kind == 8 {
             if not has_eyes { for one in mut made { if one.0.role == Role.Looks { one.0.role = Role.Still } } }
@@ -766,7 +777,7 @@ fn changed(kind: u8, r: mut Reader, plain: List<u8>, originals: List<u8>) -> Lis
             if let class = moves { if let its = goes { own_walk = try walk_of(made_of, names[0], names[1], try animation(class, field), its) } }
             return sheet_of(made, own_walk)
         }
-        if (try r.varint()) == 1 { made = worn(made) }
+        if worn_as != 0 { made = worn(made, worn_as == 2) }
         var out = List<u8>()
         for (_, model) in made { out.extend(model) }
         return out

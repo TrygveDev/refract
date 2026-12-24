@@ -20,6 +20,8 @@ struct Thing {
     head: List<f64> = []
     wears: List<u8> = []
     unseen: bool = false
+    small: bool = false
+    has_size: bool = true
 }
 
 // A game: what it has been told of, in the server's format.
@@ -68,6 +70,10 @@ impl Game {
                             0 => {
                                 let bits = try r.u8()
                                 if index == 0 { thing.unseen = bits & 0x20 != 0 }
+                                if index == 15 {
+                                    thing.small = bits & 0x01 != 0
+                                    thing.has_size = bits & 0x10 == 0
+                                }
                             },
                             8 => _ = try r.bool(),
                             9 => thing.head = [f64(try r.f32()), f64(try r.f32()), f64(try r.f32())],
@@ -237,6 +243,47 @@ fn one_that_dies_falls_over_as_a_whole() ! Error {
     }
     // And there it stays.
     assert(c.waits(1).is_empty())
+}
+
+@test
+fn one_that_has_fallen_over_is_not_lit_from_the_ground() ! Error {
+    for client in [107, 340, 404, 736, 751, 761] {
+        var (c, g) = try a_golem(client, Walk {})
+        assert(g.stands().all(|s| s.has_size))
+        var w = Writer.new()
+        w.i32(GOLEM)
+        w.u8(3)
+        try g.takes(c.gets("entity_status", w))
+        for i in 0..18 {
+            g.ticks()
+            for s in g.stands() {
+                // From 1.16.2 on the whole place counts that one of the usual kind would take.
+                let bright = s.at[1] + (if not s.has_size { if s.small { 0.9875 } else { 1.975 } } else if s.small { 0.49375 } else { 1.7775 })
+                assert(s.has_size == (client < 751) and bright > 64.0, "{client} {i} {bright}")
+            }
+            try g.takes(c.waits(1))
+        }
+        // It lies on the ground, and no higher.
+        assert(g.stands().all(|s| s.at[1] < 64.5 - SMALL_JOINT), "{client}")
+    }
+}
+
+@test
+fn one_that_is_hurt_kicks() ! Error {
+    for client in [340, 754] {
+        var (c, g) = try a_golem(client, Walk {})
+        assert(g.stands()[2].head[0] == 0.0)
+        var hurt = Writer.new()
+        for n in [GOLEM, 1, 0, 0] { hurt.varint(n) }
+        hurt.bool(false)
+        try g.takes(c.gets("damage_event", hurt))
+        var most = 0.0f64
+        for _ in 0..20 {
+            try g.takes(c.waits(1))
+            most = most.max(g.stands()[2].head[0].abs())
+        }
+        assert(most > 30.0 and g.stands()[2].head[0].abs() < 1.0, "{client} {most}")
+    }
 }
 
 @test

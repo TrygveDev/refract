@@ -53,11 +53,16 @@ const LONGEST: i64 = 32767
 /// A turn by less than this, in degrees, isn't worth a packet.
 const SEEN: f64 = 0.25
 
+/// How high above its feet a stand looks from, and a small one (`getEyeHeight`).
+const EYES: f64 = 1.7775
+const SMALL_EYES: f64 = 0.49375
+
 /// The kinds of packets that are alike (`alike.calx`), behind those of `likeness`. Behind them come those of what is worn.
 const SPAWNS: i32 = 20
 const BEGINS: i32 = 21
 const MOVES: i32 = 25
 const TURNS: i32 = 26
+const SINKS: i32 = 27
 const FLAGGED: i32 = 32
 pub const WEARS: i32 = 300
 
@@ -180,6 +185,15 @@ impl Puppet {
         self.left -= 1
     }
 
+    /// How much higher a mob that has fallen over has to lie than it does, so that no stand looks from below the ground, which is at `ground`: what it wears would be black.
+    pub fn sunk(self, places: List<Vec>, ground: f64) -> f64 {
+        var out = 0.0f64
+        for (i, s) in self.stands.enumerate() {
+            if not s.lit { out = out.max(ground + 0.01 - (places[i].y - s.high + (if s.small { SMALL_EYES } else { EYES }))) }
+        }
+        return out
+    }
+
     /// Whether the client is done with all it was told.
     pub fn rests(self) -> bool { return self.left == 0 and self.faces.rests() and self.head.rests() and self.pitch.rests() }
 }
@@ -253,6 +267,21 @@ impl Strings {
         w.bool(shows)
         w.u8(END)
         out.push(Drawn { id: self.metadata, body: w.into_bytes() })
+    }
+
+    /// Takes the size from all stands. From 1.16.2 on they are as bright then as the brightest place they would reach, and not as the one they look from.
+    pub fn shrink(self, p: Puppet, out: mut List<Drawn>) {
+        for s in p.stands {
+            if s.lit { continue }
+            let size = if s.small { SMALL } else { 0 }
+            var w = Writer.new()
+            w.varint(s.id)
+            w.u8(STAND_FLAGS)
+            w.varint(BYTE)
+            w.u8(size | NO_SIZE)
+            w.u8(END)
+            out.push(told(if s.known { 0 } else { SINKS + i32(size) }, self.metadata, w, [number(0usize), NONE, NONE]))
+        }
     }
 
     pub fn glow(self, p: Puppet, glows: bool, out: mut List<Drawn>) {

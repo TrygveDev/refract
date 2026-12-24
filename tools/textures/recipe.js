@@ -146,7 +146,7 @@ function madeTable (p) {
   const all = p.made.map(f => {
     const place = (to, { original, packed, size, method }) => to.varint(original).varint(packed).varint(size).raw([method])
     const body = place(new Bytes().raw([f.kind]), p.raw.get(filesOf(f)[0]))
-    if (f.kind === 2) body.raw([f.color >> 16, (f.color >> 8) & 255, f.color & 255])
+    if (f.kind === 2 || f.kind === 9) body.raw([f.color >> 16, (f.color >> 8) & 255, f.color & 255])
     if (f.kind === 4) {
       body.varint(f.edits.length)
       let at = 0
@@ -172,7 +172,7 @@ function madeTable (p) {
       for (const g of given) typeof g === 'boolean' ? body.varint(1).varint(g ? 1 : 0) : g.grow === undefined ? body.varint(2).varint(g) : body.varint(0).varint(Math.round(g.grow * 1000))
       for (const names of [bones, without]) { body.varint(names.length); for (const name of names) body.text(name) }
       if (f.kind === 8) body.text(walk)
-      else body.varint(worn ? 1 : 0)
+      else body.varint(worn ?? 0)
     }
     return body
   })

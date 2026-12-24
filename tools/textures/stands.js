@@ -4,6 +4,7 @@
 import { inflateRawSync } from 'node:zlib'
 import { COAT_NUMBERS } from './coats.js'
 import { items, stateOf } from './data.js'
+import { MOB_NUMBERS } from './mobs.js'
 import { NAMED, NUMBERS } from './items.js'
 import { MOST_USES } from './shown.js'
 import { WORN } from './version.js'
@@ -77,13 +78,15 @@ export function itemsOn ({ protocols, items: list, bases = [], coats }, { has, j
   const by = how(protocols[0])
   const there = path => has(path) ? path : NOWHERE
   if (by === 3) {
-    return bases.map(({ id, uses }) => {
+    return bases.map(({ id, uses, mobs }) => {
       const base = [...items.values()][id].name
       const on = `${ASSETS}models/item/${base}.json`
       const lines = has(on) ? marks(json(on)) : []
       const n = (coats?.items ?? []).indexOf(id)
       const looks = list.filter(i => i.as === base).map(i => [i.id, i.look])
       for (const [, , model, item] of coats?.blocks ?? []) if (item === n) looks.push([COAT_NUMBERS - NUMBERS + n * MOST_USES + 1 + model, 1 + model])
+      // The mobs that have their models here, all as one.
+      if (mobs) looks.push([MOB_NUMBERS - NUMBERS + id, mobs])
       const shown = path => !path || path === on ? ALWAYS : there(path)
       return { on: has(on) ? on : null, things: looks.map(([key, look]) => [key, shown(shownAt(lines, look / uses))]) }
     })

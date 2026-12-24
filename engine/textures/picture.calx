@@ -15,6 +15,8 @@ const UNSEEN: u8 = 25
 /// Says where a picture can be seen. Only the dots someone asks for are looked at.
 pub struct Seen {
     pub picture: Decoded
+    /// Whether it was filled up to a square (`squared`), and is asked for its dots as such.
+    pub square: bool = false
 }
 
 pub fn dots_of(png: List<u8>) -> Seen ! String {
@@ -25,10 +27,12 @@ impl Seen {
     /// Of the dots from (u, v) to (to_u, to_v), which are parts of the picture: whether some can be seen, and whether all can.
     pub fn within(self, u: f64, v: f64, to_u: f64, to_v: f64) -> (bool, bool) {
         var (some_are, all_are) = (false, true)
-        let (left, right) = reach(u, to_u, self.picture.width)
-        let (top, bottom) = reach(v, to_v, self.picture.height)
-        for y in top..bottom {
-            for x in left..right {
+        let (width, height) = (self.picture.width, self.picture.height)
+        let side = width.max(height)
+        let (left, right) = reach(u, to_u, if self.square { side } else { width })
+        let (top, bottom) = reach(v, to_v, if self.square { side } else { height })
+        for y in top..bottom.min(height) {
+            for x in left..right.min(width) {
                 if pixel(self.picture, x, y).3 > UNSEEN { some_are = true } else { all_are = false }
                 if some_are and not all_are { return (true, false) }
             }
@@ -56,7 +60,39 @@ pub fn tinted(png: List<u8>, rgb: List<u8>) -> List<u8> ! String {
             rows.push(a)
         }
     }
-    return try encode(p.width, p.height, rows)
+    return try written(p.width, p.height, 6, [], rows)
+}
+
+/// `tinted`, with nothing to be seen on the right or below, so that it is a square: games up to 1.13.2 take no other picture for a model.
+pub fn squared(png: List<u8>, rgb: List<u8>) -> List<u8> ! String {
+    let p = try decode(png, MOST_OF_A_MOB)
+    let side = p.width.max(p.height)
+    var known = Map<u32, u8>()
+    known.insert(0, 0)
+    var (colors, clear): (List<u8>, List<u8>) = ([0, 0, 0], [0])
+    var rows = List<u8>()
+    for y in 0usize..side {
+        rows.push(0)
+        for x in 0usize..side {
+            if x >= p.width or y >= p.height {
+                rows.push(0)
+                continue
+            }
+            let (r, g, b, a) = pixel(p, x, y)
+            let color = u32(r) << 24 | u32(g) << 16 | u32(b) << 8 | u32(a)
+            if let n = known.get(color) {
+                rows.push(n)
+                continue
+            }
+            if clear.len() == 256 { fail "a picture of more than 256 colors" }
+            let n = u8.wrap(clear.len())
+            known.insert(color, n)
+            for (v, by) in [(r, rgb[0]), (g, rgb[1]), (b, rgb[2])] { colors.push(times(v, by)) }
+            clear.push(a)
+            rows.push(n)
+        }
+    }
+    return try written(side, side, 3, [("PLTE", colors), ("tRNS", clear)], rows)
 }
 
 fn times(v: u8, by: u8) -> u8 { return u8.wrap((u32(v) * u32(by) + 127) / 255) }
@@ -91,8 +127,8 @@ fn pixel(p: Decoded, x: usize, y: usize) -> (u8, u8, u8, u8) {
     return (v, p.pixels[at + 1], p.pixels[at + 2], if p.channels == 4 { p.pixels[at + 3] } else { 255 })
 }
 
-// An RGBA PNG whose data isn't packed: packing isn't the same in every build of zlib.
-fn encode(width: usize, height: usize, rows: List<u8>) -> List<u8> ! String {
+// A PNG with eight bits for each number, whose data isn't packed: packing isn't the same in every build of zlib. `kind` is 6 for RGBA, and 3 for one with a list of colors.
+fn written(width: usize, height: usize, kind: u8, before: List<(str, List<u8>)>, rows: List<u8>) -> List<u8> ! String {
     if rows.len() > 65535usize {
         fail "a picture of {width} by {height} is too large"
     }
@@ -100,8 +136,9 @@ fn encode(width: usize, height: usize, rows: List<u8>) -> List<u8> ! String {
     var head = List<u8>()
     put_u32_be(mut head, u32.wrap(width))
     put_u32_be(mut head, u32.wrap(height))
-    head.extend([8, 6, 0, 0, 0])
+    head.extend([8, kind, 0, 0, 0])
     chunk(mut out, "IHDR", head)
+    for (name, body) in before { chunk(mut out, name, body) }
     var data: List<u8> = [0x78, 0x01, 1]
     put_u16_le(mut data, u16.wrap(rows.len()))
     put_u16_le(mut data, u16.wrap(rows.len()) ^ 0xFFFF)
@@ -130,7 +167,7 @@ fn drawing(at: fn(usize, usize) -> bool) -> List<u8> {
             rows.extend([200, 100, 50, v])
         }
     }
-    return encode(16, 16, rows)!
+    return written(16, 16, 6, [], rows)!
 }
 
 @test
@@ -164,4 +201,20 @@ fn a_picture_with_a_list_of_colors_gets_another_list() ! String {
     let p = try decode(made)
     assert(made.len() == png.len())
     assert(pixel(p, 0, 0) == (200, 50, 0, 0) and pixel(p, 1, 0) == (255, 128, 0, 255))
+}
+
+@test
+fn a_picture_is_filled_up_to_a_square() ! String {
+    var rows = List<u8>()
+    for y in 0usize..32 {
+        rows.push(0)
+        for x in 0usize..64 { rows.extend([u8.wrap(x / 8 * 20), 100, u8.wrap(y / 8 * 20), if x < 8 { 0 } else { 255 }]) }
+    }
+    let png = try written(64, 32, 6, [], rows)
+    let p = try decode(try squared(png, [255, 128, 255]))
+    assert(p.width == 64 and p.height == 64)
+    assert(pixel(p, 63, 31) == (140, 50, 60, 255) and pixel(p, 0, 0).3 == 0 and pixel(p, 63, 32).3 == 0)
+    // The same dots by their place in the square.
+    let seen = Seen { picture: try decode(png), square: true }
+    assert(seen.within(0.125, 0.0, 1.0, 0.5) == (true, true) and seen.within(0.0, 0.0, 0.125, 0.5) == (false, false))
 }
