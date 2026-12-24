@@ -187,10 +187,11 @@ out. All *read in the client's files* unless it says otherwise.
   don't make a general implementation.
 - **Many players at once** are *measured* with bots: up to 50 of seven versions for some minutes ([what they cost](TESTING.md#what-older-players-cost)), and 100 who
   [join in the same second](TESTING.md#everybody-joins-in-the-same-second). Left: 100 who play a whole evening, and an hour or more.
-- **A chunk that takes more than 20 ms now and then**, *seen* 13 times in 86 evenings of bots on GitHub's machines, among 268 million calls. Calcite then
-  ends that player's connection, and they come back. The eight whose report was kept were all chunks, of 27 to 37 KB, to players on 1.16.5, 1.20.1, 1.21.1 and 1.21.8,
-  and took 25 to 53 ms on the processor. The work doesn't explain it: a chunk in flight takes at most 74,000 loop turns, and a million is 0.5 to 1.7 ms
-  ([how](TESTING.md#the-slowest-call)). What holds such a call up isn't known.
+- **A chunk that took more than 20 ms now and then** is probably gone, which more evenings have to show. It was *seen* 13 times in 86 evenings of bots on GitHub's
+  machines, among 268 million calls: chunks of 27 to 37 KB to players on 1.16.5, 1.20.1, 1.21.1 and 1.21.8 that took 25 to 53 ms, though a
+  chunk in flight is at most 74,000 loop turns, far below a millisecond ([how](TESTING.md#the-slowest-call)). Until 24 December 2026 Calcite also counted the time in which the machine let something else run on that processor.
+  It no longer does (Calcite #1738). That this was the cause is *suspected*, not shown. Since then: 3 evenings with 12.7 million calls, none over
+  20 ms, the longest 8.4 (run 51574071827). It came once in 6.6 evenings before, so about 20 without one would settle it.
 
 ### Tools and tests
 
