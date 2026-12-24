@@ -1,28 +1,53 @@
-/// The stonecutter and the loom for clients before 1.14, which have no such windows. They get a chest of
-/// six rows: what goes in at the left of the first row, what comes out at its right end, and in the other
-/// rows everything that can be made of it, as stacks to click. A click on one is the button the window has for
-/// it (`container_button_click`), and is answered as any click in a window shown as another is
-/// (`types.window`).
+/// The windows of 1.14 for clients before it: the stonecutter, the loom, the grindstone and the cartography table.
 ///
-/// The server counts a stonecutter's recipes as it sent them (`types.cutting`), and a loom's patterns as the
+/// The first two open as a chest of six rows: what goes in at the left of the first row, what comes out at its right end, and in the other
+/// rows everything that can be made of it, as stacks to click. The other two are left to the step that knows what such a client has
+/// (`steps.s404_477.menus`). A client that shows windows as pictures (`types.pictures`) has all four as they are, over a chest of three rows. Twelve
+/// choices fit in a stonecutter then and in a loom, and a click on the upper or the lower end of the bar beside them goes on to others.
+///
+/// A click on a choice is the button the window has for it (`container_button_click`), and is answered as any click in a window shown as another is
+/// (`types.window`). The server counts a stonecutter's recipes as it sent them (`types.cutting`), and a loom's patterns as the
 /// tag of the pattern item has them, or `no_item_required` (`LoomMenu.getSelectablePatterns`, 1.21.3 jar).
 module steps.s767_768.choices
 
-import types.window.{NOWHERE, ShownAs}
+import nbt.tag.{Form, write}
+import std.nbt.{Tag}
+import types.pictures.{BAR, BAR_STEPS, BAR_STILL, CARTOGRAPHY, CARTOGRAPHY_ERROR, CARTOGRAPHY_LOCKED, CHEST, CHOICES, Carriers, GHOST_BANNER, GHOST_DYE, GHOST_PATTERN, GRINDSTONE, GRINDSTONE_ERROR, LOOM, LOOM_CHOSEN, STONECUTTER, STONECUTTER_CHOSEN, marked}
+import types.window.{Board, NOWHERE}
 import wire.{Writer}
 
 /// 1.21.3's menu types (registry report): what is shown, and as what.
-const LOOM: i32 = 18
-const STONECUTTER: i32 = 24
-pub const CHEST: i32 = 5
+const GRINDSTONE_MENU: i32 = 15
+const LOOM_MENU: i32 = 18
+const CARTOGRAPHY_MENU: i32 = 23
+const STONECUTTER_MENU: i32 = 24
+const GENERIC_9X3: i32 = 2
+const GENERIC_9X6: i32 = 5
 
 /// The first version with these windows, 1.14.
 const HAS_THEM: i32 = 477
 
-/// The chest's slots. The choices start under the first row.
+/// The slots of the chest of six rows. The choices start under the first row.
 const SLOTS: usize = 54
-pub const FIRST: usize = 9
-pub const CHOICES: usize = SLOTS - FIRST
+const FIRST: usize = 9
+const MOST: usize = SLOTS - FIRST
+
+/// The chest of three rows has the choices in four columns of all its rows, from this column on. The bar is in the one after them, and in a loom
+/// what is chosen on the banner in the next.
+const COLUMNS: i32 = 4
+const ROWS: i32 = 3
+const CUTS_FROM: i32 = 2
+const PATTERNS_FROM: i32 = 3
+const SEEN_AT: i32 = 8
+
+/// `knowledge_book` and `chainmail_helmet` in 1.21.1, and `glass_pane` in 1.21.3 (registry reports).
+const CARRIERS: Carriers = Carriers { book: 1166, helmet: 860 }
+const GLASS_PANE: i32 = 370
+
+/// A pane with a blank name, which fills the slots of a chest that the window shown in it lacks: 1.21.1's
+/// item (registry report) and component types.
+const PANE: i32 = 495
+const ITEM_NAME: i32 = 6
 
 /// 1.21.3's items (registry report): 16 dyes and banners from white to black, and the pattern items, whose
 /// tags are `pattern_item/<name>`.
@@ -39,10 +64,16 @@ pub struct Choices {
     /// Whether the client lacks the windows, and so the lectern's too.
     pub wanted: bool
     /// The open window, if it is one of them.
-    pub shown: ShownAs
-    loom: bool
+    pub board: Board
+    /// The state the server last gave it.
+    pub state: i32
+    menu: i32
+    pictured: bool
     /// The items in the window's own slots before the result, in 1.21.3's IDs, -1 for none.
     inputs: List<i32>
+    /// The choice that is made, -1 for none, and the first row of them that a picture shows.
+    chosen: i32
+    row: i32
     /// What each of the stonecutter's recipes takes, and the stack it makes in 1.21.3's form.
     cuts: List<(List<i32>, List<u8>)>
     /// The banner pattern tags.
@@ -51,7 +82,7 @@ pub struct Choices {
 
 impl Choices {
     pub fn new() -> Choices {
-        return Choices { wanted: false, shown: ShownAs.new(), loom: false, inputs: [], cuts: [], patterns: Map<String, List<i32>>() }
+        return Choices { wanted: false, board: Board.new(), state: 0, menu: -1, pictured: false, inputs: [], chosen: -1, row: 0, cuts: [], patterns: Map<String, List<i32>>() }
     }
 
     /// Learns which client there is at the end of the chain.
@@ -68,47 +99,146 @@ impl Choices {
     /// A tag of banner patterns.
     pub fn pattern_tag(mut self, name: String, patterns: own List<i32>) { self.patterns.insert(name.copy(), patterns) }
 
-    /// Window `window` of type `menu` opened. True if it is shown as a chest.
-    pub fn open(mut self, window: i32, menu: i32) -> bool {
-        if not self.wanted or (menu != LOOM and menu != STONECUTTER) {
-            self.shown.close()
-            return false
-        }
-        self.loom = menu == LOOM
-        let own_slots: usize = if self.loom { 3 } else { 1 }
-        var slots = List<i32>()
-        for n in 0usize..SLOTS { slots.push(if n < own_slots { i32.wrap(n) } else if n == FIRST - 1usize { i32.wrap(own_slots) } else { NOWHERE }) }
-        self.shown.open(window, slots, i32.wrap(own_slots) + 1)
-        self.inputs = [-1, -1, -1]
-        return true
-    }
-
-    /// Item `item` lies in the server's slot `slot`. True if the choices may be others now.
-    pub fn put(mut self, slot: i32, item: i32) -> bool {
-        if slot < 0 or usize.wrap(slot) >= self.inputs.len() or slot >= (if self.loom { 3 } else { 1 }) { return false }
-        let at = usize.wrap(slot)
-        if self.inputs[at] == item { return false }
-        self.inputs[at] = item
-        return true
-    }
-
-    /// The choice in the chest's slot `slot`, as the server counts them, or none for another slot or an
-    /// empty one.
-    pub fn chosen(self, slot: i32) -> i32? {
-        if slot < i32.wrap(FIRST) or slot >= i32.wrap(SLOTS) { return none }
-        let n = slot - i32.wrap(FIRST)
-        return if usize.wrap(n) < self.offered().len() { some(n) } else { none }
-    }
-
-    /// The choices as stacks in 1.21.3's form.
-    pub fn offered(self) -> List<List<u8>> {
-        var out = List<List<u8>>()
-        if not self.loom {
-            for (takes, makes) in self.cuts {
-                if takes.contains(self.inputs[0]) and out.len() < CHOICES { out.push(makes.copy()) }
+    /// Window `window` of type `menu` opened. The type of the chest it is shown as, or none if it isn't.
+    pub fn open(mut self, window: i32, menu: i32, pictured: bool) -> i32? {
+        self.board.close()
+        if not self.wanted { return none }
+        let places: List<i32> = if pictured {
+            match menu {
+                STONECUTTER_MENU => [9, 17],
+                LOOM_MENU => [9, 10, 18, 26],
+                GRINDSTONE_MENU => [2, 11, 16],
+                CARTOGRAPHY_MENU => [0, 18, 16],
+                _ => return none,
             }
-            return out
+        } else {
+            match menu {
+                STONECUTTER_MENU => [0, 8],
+                LOOM_MENU => [0, 1, 2, 8],
+                _ => return none,
+            }
         }
+        self.board.open(window, if pictured { usize.wrap(CHEST) } else { SLOTS }, places)
+        self.menu = menu
+        self.pictured = pictured
+        self.inputs = []
+        for _ in 1usize..places.len() { self.inputs.push(-1) }
+        self.chosen = -1
+        self.row = 0
+        return some(if pictured { GENERIC_9X3 } else { GENERIC_9X6 })
+    }
+
+    /// The server has `stack` in slot `slot`, as it is for the client, and it is of item `item`.
+    pub fn put(mut self, slot: i32, item: i32, stack: List<u8>) {
+        self.board.put(slot, stack)
+        if slot < 0 or usize.wrap(slot) >= self.inputs.len() or self.inputs[usize.wrap(slot)] == item { return }
+        self.inputs[usize.wrap(slot)] = item
+        // The choices are others now, so they are shown from the first on.
+        self.row = 0
+    }
+
+    /// The server has choice `n` as the one that is made. Whether the client has to be shown.
+    pub fn choose(mut self, n: i32) -> bool {
+        if self.chosen == n { return false }
+        self.chosen = n
+        return self.pictured
+    }
+
+    /// The first of the choices in view, and how many there may be.
+    fn view(self) -> (usize, usize) {
+        return if self.pictured { (usize.wrap(self.row * COLUMNS), usize.wrap(CHOICES)) } else { (0usize, MOST) }
+    }
+
+    /// The column the choices start in, of a picture.
+    fn column(self) -> i32 { return if self.menu == LOOM_MENU { PATTERNS_FROM } else { CUTS_FROM } }
+
+    /// The place of the client's window where the choice `n` in view is.
+    fn place(self, n: i32) -> i32 { return if self.pictured { n / COLUMNS * 9 + self.column() + n % COLUMNS } else { i32.wrap(FIRST) + n } }
+
+    /// The choice in place `place`, as the server counts them, or none for another place or an empty one.
+    pub fn pressed(self, place: i32) -> i32? {
+        let (first, most) = self.view()
+        let left = i32.wrap(self.offered().len()) - i32.wrap(first)
+        for n in 0..left.min(i32.wrap(most)) {
+            if self.place(n) == place { return some(i32.wrap(first) + n) }
+        }
+        return none
+    }
+
+    /// How many rows of choices there are below those a picture shows at first.
+    fn below(self) -> i32 { return ((i32.wrap(self.offered().len()) + COLUMNS - 1) / COLUMNS - ROWS).max(0) }
+
+    /// The client clicked in place `place`. On an end of the bar that shows other choices.
+    pub fn turn(mut self, place: i32) {
+        let bar = self.column() + COLUMNS
+        if not self.pictured or not self.chooses() or place < 0 or place >= CHEST or place % 9 != bar { return }
+        self.row = (self.row + (place / 9 - 1) * ROWS).max(0).min(self.below())
+    }
+
+    fn chooses(self) -> bool { return self.menu == LOOM_MENU or self.menu == STONECUTTER_MENU }
+
+    /// The choices in view, in 1.21.3's form.
+    pub fn seen(self) -> List<List<u8>> {
+        let (first, most) = self.view()
+        var out = List<List<u8>>()
+        for (n, stack) in self.offered().enumerate() {
+            if n >= first and n < first + most { out.push(stack.copy()) }
+        }
+        return out
+    }
+
+    /// Lays out the window for client `client`, with the choices in view as that one has them. Gives the places where something else lies than before.
+    pub fn lay(mut self, client: i32, made: List<List<u8>>) -> List<i32> {
+        var others = List<(i32, List<u8>)>()
+        for (n, stack) in made.enumerate() { others.push((self.place(i32.wrap(n)), stack.copy())) }
+        if not self.pictured {
+            for place in 0..i32.wrap(FIRST) { others.push((place, pane())) }
+            // The result is what is made, and its slot shows that it is empty.
+            _ = others.pop()
+            return self.board.lay(others)
+        }
+        for (place, number) in self.drawn(i32.wrap(made.len())) { others.push((place, picture(client, number))) }
+        if self.menu == LOOM_MENU { others.push((SEEN_AT, self.board.stack(3))) }
+        return self.board.lay(others)
+    }
+
+    /// The pictures of the open window with `n` choices in view, and where they lie.
+    fn drawn(self, n: i32) -> List<(i32, i32)> {
+        let made = self.board.has(self.inputs.len())
+        match self.menu {
+            GRINDSTONE_MENU => {
+                var out: List<(i32, i32)> = [(0, GRINDSTONE)]
+                if (self.board.has(0) or self.board.has(1)) and not made { out.push((14, GRINDSTONE_ERROR)) }
+                return out
+            },
+            CARTOGRAPHY_MENU => {
+                var out: List<(i32, i32)> = [(1, CARTOGRAPHY)]
+                if self.board.has(0) and self.board.has(1) {
+                    if not made { out.push((10, CARTOGRAPHY_ERROR)) } else if self.inputs[1] == GLASS_PANE { out.push((3, CARTOGRAPHY_LOCKED)) }
+                }
+                return out
+            },
+            _ => {},
+        }
+        let loom = self.menu == LOOM_MENU
+        let below = self.below()
+        let bar = if below == 0 { BAR_STILL } else { BAR + (self.row * BAR_STEPS + below / 2) / below }
+        var out: List<(i32, i32)> = [(0, (if loom { LOOM } else { STONECUTTER }) + n), (self.column() + COLUMNS, bar)]
+        let at = self.chosen - self.row * COLUMNS
+        if self.chosen >= 0 and at >= 0 and at < n { out.push((1, (if loom { LOOM_CHOSEN } else { STONECUTTER_CHOSEN }) + at)) }
+        if loom { for ghost in [(9, GHOST_BANNER), (10, GHOST_DYE), (18, GHOST_PATTERN)] { out.push(ghost) } }
+        return out
+    }
+
+    // The choices as stacks in 1.21.3's form.
+    fn offered(self) -> List<List<u8>> {
+        var out = List<List<u8>>()
+        if self.menu == STONECUTTER_MENU {
+            for (takes, makes) in self.cuts {
+                if takes.contains(self.inputs[0]) { out.push(makes.copy()) }
+            }
+        }
+        if self.menu != LOOM_MENU { return out }
         let banner = self.inputs[0]
         let colour = self.inputs[1] - DYES
         if banner < BANNERS or banner >= BANNERS + COLOURS or colour < 0 or colour >= COLOURS { return out }
@@ -120,7 +250,6 @@ impl Choices {
         }
         let patterns = self.patterns.find("minecraft:{tag}") else return out
         for pattern in patterns {
-            if out.len() >= CHOICES { break }
             // The banner with this one pattern on it, in the colour of the dye.
             var w = Writer.new()
             w.varint(1)
@@ -137,21 +266,49 @@ impl Choices {
     }
 }
 
+fn picture(client: i32, number: i32) -> List<u8> {
+    var w = Writer.new()
+    marked(mut w, CARRIERS, false, client, number)
+    return w.into_bytes()
+}
+
+fn pane() -> List<u8> {
+    var w = Writer.new()
+    w.varint(1)
+    w.varint(PANE)
+    w.varint(1)
+    w.varint(0)
+    w.varint(ITEM_NAME)
+    write(mut w, Form.Nameless, some(Tag.String(String(" "))))
+    return w.into_bytes()
+}
+
+const STACK: [u8; 1] = [1]
+
+fn laid(c: mut Choices) -> List<i32> {
+    let made = c.seen()
+    return c.lay(404, made)
+}
+
 @test
 fn a_stonecutter_offers_what_the_item_can_be_cut_into() {
     var c = Choices.new()
-    assert(not c.open(3, STONECUTTER))
+    assert(c.open(3, STONECUTTER_MENU, false) == none)
     c.serve(404)
     c.cut([1, 7], [1u8])
     c.cut([2], [2u8])
     c.cut([1], [3u8])
-    assert(c.open(3, STONECUTTER) and c.shown.is(3) and c.offered().is_empty())
-    assert(c.put(0, 1) and not c.put(0, 1) and not c.put(1, 9))
-    assert(c.offered() == [[1u8], [3u8]])
-    assert([0, 8, 9, 10, 11, 54].map(|slot| c.chosen(slot)) == [none, none, some(0), some(1), none, none])
+    assert(c.open(3, STONECUTTER_MENU, false) == some(GENERIC_9X6) and c.board.is(3) and c.seen().is_empty())
+    c.put(0, 1, STACK.to_list())
+    c.put(1, 9, STACK.to_list())
+    assert(c.seen() == [[1u8], [3u8]])
+    assert([0, 8, 9, 10, 11, 54].map(|place| c.pressed(place)) == [none, none, some(0), some(1), none, none])
     // The input, the result, and the player's first slot.
-    assert([0, 1, 8, 9, 54].map(|slot| c.shown.up(slot)) == [0, NOWHERE, 1, NOWHERE, 2])
-    assert(not c.open(4, 0) and not c.shown.is(3))
+    assert([0, 1, 8, 9, 54].map(|place| c.board.shown.up(place)) == [0, NOWHERE, 1, NOWHERE, 2])
+    // The seven panes between, and the choices.
+    assert(laid(mut c) == [0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10] and c.board.at(1) == pane() and c.board.at(10) == [3u8])
+    // Neither is shown without a picture, and an ordinary chest isn't theirs.
+    for menu in [0, GRINDSTONE_MENU, CARTOGRAPHY_MENU] { assert(c.open(4, menu, false) == none and not c.board.is(3)) }
 }
 
 @test
@@ -160,22 +317,74 @@ fn a_loom_offers_the_patterns_for_what_is_in_it() {
     c.serve(47)
     c.pattern_tag(String("minecraft:no_item_required"), [4, 9])
     c.pattern_tag(String("minecraft:pattern_item/creeper"), [30])
-    assert(c.open(1, LOOM))
-    assert([0, 1, 2, 3, 8, 54].map(|slot| c.shown.up(slot)) == [0, 1, 2, NOWHERE, 3, 4])
-    _ = c.put(0, BANNERS)
-    assert(c.offered().is_empty())
-    _ = c.put(1, DYES + 14)
-    assert(c.offered().len() == 2usize and c.chosen(10) == some(1))
-    _ = c.put(2, PATTERN_ITEMS + 1)
+    assert(c.open(1, LOOM_MENU, false) == some(GENERIC_9X6))
+    assert([0, 1, 2, 3, 8, 54].map(|place| c.board.shown.up(place)) == [0, 1, 2, NOWHERE, 3, 4])
+    c.put(0, BANNERS, STACK.to_list())
+    assert(c.seen().is_empty())
+    c.put(1, DYES + 14, STACK.to_list())
+    assert(c.seen().len() == 2usize and c.pressed(10) == some(1))
+    c.put(2, PATTERN_ITEMS + 1, STACK.to_list())
     // One banner (1175) with pattern 30 in red (14).
-    assert(c.offered() == [[1u8, 0x97u8, 0x09u8, 1u8, 0u8, 59u8, 1u8, 31u8, 14u8]])
-    _ = c.put(1, -1)
-    assert(c.offered().is_empty())
+    assert(c.seen() == [[1u8, 0x97u8, 0x09u8, 1u8, 0u8, 59u8, 1u8, 31u8, 14u8]])
+    c.put(1, -1, [0u8])
+    assert(c.seen().is_empty())
+}
+
+@test
+fn a_picture_shows_twelve_choices_at_a_time() {
+    var c = Choices.new()
+    c.serve(404)
+    for n in 0..30 { c.cut([1], [u8.wrap(n + 1)]) }
+    assert(c.open(3, STONECUTTER_MENU, true) == some(GENERIC_9X3))
+    assert(laid(mut c) == [0, 6] and c.board.at(0) == picture(404, STONECUTTER) and c.board.at(6) == picture(404, BAR_STILL))
+    c.put(0, 1, STACK.to_list())
+    assert(laid(mut c) == [0, 2, 3, 4, 5, 6, 9, 11, 12, 13, 14, 20, 21, 22, 23])
+    assert(c.board.at(0) == picture(404, STONECUTTER + 12) and c.board.at(6) == picture(404, BAR) and c.board.at(11) == [5u8])
+    assert([1, 2, 5, 6, 11, 23, 24].map(|place| c.pressed(place)) == [none, some(0), some(3), none, some(4), some(11), none])
+    // The sixth is pressed: the one below the second.
+    assert(c.choose(5) and not c.choose(5) and laid(mut c) == [1] and c.board.at(1) == picture(404, STONECUTTER_CHOSEN + 5))
+    // Eight rows in all, so five more than are seen. The first page down has the 13th choice first, and the next goes to the end.
+    c.turn(24)
+    _ = laid(mut c)
+    assert(c.pressed(2) == some(12) and c.board.at(1) == [0u8] and c.board.at(6) == picture(404, BAR + 5))
+    c.turn(24)
+    _ = laid(mut c)
+    assert(c.pressed(2) == some(20) and c.pressed(21) == some(29) and c.pressed(22) == none and c.board.at(6) == picture(404, BAR + BAR_STEPS) and c.board.at(0) == picture(404, STONECUTTER + 10))
+    // Not on the middle of the bar, nor beside it.
+    for place in [15, 7, 25, 5, 33] { c.turn(place) }
+    assert(c.pressed(2) == some(20))
+    c.turn(6)
+    assert(c.pressed(2) == some(8))
+    // Another item has its own, from the first on.
+    c.put(0, 2, STACK.to_list())
+    c.put(0, 1, STACK.to_list())
+    assert(c.pressed(2) == some(0))
+}
+
+@test
+fn the_other_pictures_say_what_is_wrong() {
+    var c = Choices.new()
+    c.serve(404)
+    assert(c.open(3, GRINDSTONE_MENU, true) == some(GENERIC_9X3) and laid(mut c) == [0])
+    c.put(1, 5, STACK.to_list())
+    assert(laid(mut c) == [11, 14] and c.board.at(14) == picture(404, GRINDSTONE_ERROR))
+    c.put(2, 5, STACK.to_list())
+    assert(laid(mut c) == [14, 16])
+    assert(c.open(4, CARTOGRAPHY_MENU, true) == some(GENERIC_9X3) and laid(mut c) == [1])
+    c.put(0, 6, STACK.to_list())
+    c.put(1, GLASS_PANE, STACK.to_list())
+    assert(laid(mut c) == [0, 10, 18])
+    c.put(2, 6, STACK.to_list())
+    assert(laid(mut c) == [3, 10, 16] and c.board.at(3) == picture(404, CARTOGRAPHY_LOCKED))
+    // A loom's banner is seen with what is chosen for it.
+    assert(c.open(5, LOOM_MENU, true) == some(GENERIC_9X3) and laid(mut c) == [0, 7, 9, 10, 18])
+    c.put(3, 7, [8u8])
+    assert(laid(mut c) == [8, 26] and c.board.at(8) == [8u8] and c.pressed(3) == none)
 }
 
 @test
 fn a_client_with_the_windows_keeps_them() {
     var c = Choices.new()
     c.serve(477)
-    assert(not c.open(3, STONECUTTER) and not c.open(3, LOOM))
+    for menu in [GRINDSTONE_MENU, LOOM_MENU, CARTOGRAPHY_MENU, STONECUTTER_MENU] { assert(c.open(3, menu, true) == none) }
 }

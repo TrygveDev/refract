@@ -36,7 +36,7 @@ impl Handler<Store> for SetCreativeModeSlot {
 }
 
 /// `window_click` (vanilla `container_click`): the hashed stacks' item and component IDs. In a mount
-/// shown as a hopper the slot is counted over, and what the client thinks the click did is left out, so
+/// shown as another window the slot is counted over, and what the client thinks the click did is left out, so
 /// that the server sends the whole window (`types.window`).
 ///
 /// The server only sends back a slot the client has wrong, and a spear is always wrong, as the client has a
@@ -49,13 +49,13 @@ impl Handler<Store> for ContainerClick {
         ctx.w.varint(window)
         let state = try ctx.r.varint()
         let slot = try ctx.r.i16()
-        if ctx.store.mount.is(window) {
-            let server = ctx.store.mount.up(i32(slot))
+        if ctx.store.mount.board.is(window) {
+            let server = ctx.store.mount.board.shown.up(i32(slot))
             let button = try ctx.r.u8()
             let mode = try ctx.r.varint()
             ctx.w.varint(NO_STATE)
             ctx.w.i16(i16.wrap(server))
-            // A plain click at a pane does nothing, and no other kind of click is sent there.
+            // A plain click where the mount has no slot does nothing, and no other kind of click is sent there.
             ctx.w.u8(if server == NOWHERE { 0 } else { button })
             ctx.w.varint(if server == NOWHERE { 0 } else { mode })
             _ = ctx.r.rest()

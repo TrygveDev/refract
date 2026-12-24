@@ -3,10 +3,12 @@
 module steps.s764_765.entry_test
 
 import gen.packets.{packet_names}
+import nbt.tag.{Form}
 import pipeline.{Atlas, Mode, Output, Routed, Translator}
 import state.{Bound, State}
 import step.{Step, expect_complete}
 import steps.s764_765.entry.{step}
+import types.pictures.{CRAFTER, CRAFTER_OFF, CRAFTER_POWERED, Carriers, tagged}
 import wire.{MAX_STRING, Reader, Writer, from_hex, to_hex}
 
 @test
@@ -401,6 +403,36 @@ fn a_crafter_opens_as_a_crafting_table() {
     _ = down(mut t, State.Play, "close_window", String("03"))
     let data = down(mut t, State.Play, "craft_progress_bar", String("0300000001"))
     assert(data == ["{cb("craft_progress_bar")}:0300000001"], "{data}")
+}
+
+// A stack of 1.20.2 for the picture `n`, for the newest client this step serves.
+fn picture(n: i32) -> String {
+    var w = Writer.new()
+    tagged(mut w, Carriers { book: 1120, helmet: 820 }, Form.Nameless, 764, n)
+    return to_hex(w.into_bytes())
+}
+
+@test
+fn a_crafter_is_a_picture_over_a_chest_for_who_has_it() {
+    var t = translator(State.Play)
+    t.picture(true)
+    let (slot, click) = (cb("set_slot"), sb("window_click"))
+    let opened = down(mut t, State.Play, "open_window", String("030708000743726166746572"))
+    assert(opened.len() == 1usize and opened[0].starts_with("{cb("open_window")}:0302"), "{opened}")
+    // Stone in the first slot, two granite made, a third slot that is off.
+    assert(down(mut t, State.Play, "craft_progress_bar", String("0300020001")) == ["{slot}:03000003{picture(CRAFTER_OFF)}"])
+    let items = down(mut t, State.Play, "window_items", "03012e01010100{zeros(44)}0102020000")
+    let wanted = "{cb("window_items")}:03013f{picture(CRAFTER)}0101010000{picture(CRAFTER_OFF)}{zeros(12)}01020200{zeros(10 + 36)}00"
+    assert(items == [wanted], "{items}")
+    // It is powered, once.
+    assert(down(mut t, State.Play, "craft_progress_bar", String("0300090001")) == ["{slot}:0301000e{picture(CRAFTER_POWERED)}"])
+    assert(down(mut t, State.Play, "craft_progress_bar", String("0300090001")).len() == 0usize)
+    assert(down(mut t, State.Play, "craft_progress_bar", String("0300090000")) == ["{slot}:0301000e00"])
+    // A click on the picture does nothing. One on the last of the hotbar goes there.
+    assert(up(mut t, State.Play, "window_click", String("0301000005000100000000")) == ["{click}:03ffffffff0fffff00000000"])
+    assert(up(mut t, State.Play, "window_click", String("0301003e00000000")) == ["{click}:0301002c00000000"])
+    // The client moved a stack of the player's to the chest's fifth slot.
+    assert(up(mut t, State.Play, "window_click", String("0301001b00010100040101010000")) == ["{click}:03ffffffff0f000900010000"])
 }
 
 @test

@@ -1,5 +1,6 @@
 {
   "commands": [
+    "clear @a",
     "setblock 2 -60 0 crafter"
   ],
   "steps": [

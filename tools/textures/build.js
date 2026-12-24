@@ -29,6 +29,7 @@ import { Bytes, filesOf, finish, plan, recipe } from './recipe.js'
 import { report } from './report.js'
 import { how } from './stands.js'
 import { met } from './wanted.js'
+import { dressWindows } from './windows.js'
 
 const HERE = fileURLToPath(new URL('./', import.meta.url))
 const GEN = path.join(ROOT, 'engine/gen')
@@ -213,7 +214,11 @@ async function main () {
     return pack && { ...pack, entry, files: new Map(pack.files) }
   }))
   const there = packs.filter(Boolean)
-  for (const p of there) dressMobs(p, await fetchJar(p.version))
+  for (const p of there) {
+    const client = await fetchJar(p.version)
+    dressMobs(p, client)
+    dressWindows(p, client, newest)
+  }
   const needed = [...there.flatMap(p => [...p.files.values()]), ...SHEETS.map(s => s.file)]
   const first = plan(newest, locate(newest, needed.flatMap(filesOf)), there, SHEETS)
   // The files the plugin changes are made by the engine's own code, which must have the recipe for
