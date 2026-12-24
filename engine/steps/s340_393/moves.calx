@@ -1,15 +1,19 @@
-/// What the client's player does by themselves, for what the newest game would have it do to them (`bubbles`).
+/// What the client's player does by themselves, for what the newest game would have it do to them (`bubbles`, `falls`).
 module steps.s340_393.moves
 
 import state.{Bound, Dir, State}
 import step.{Ctx, Handler, Table}
 import steps.s340_393.bubbles.{Way}
+import steps.s340_393.falls.{FLOATS_FROM, LEVITATION, Level}
 import steps.s340_393.store.{Store}
 import wire.{Writer}
 
 /// The fastest an `entity_velocity` can tell of, in blocks per tick, and its unit.
 const FASTEST: f64 = 3.9
 const UNIT: f64 = 8000.0
+
+/// So long a level is said to last, in ticks. It is over with the fall.
+const LASTS: i32 = 1200
 
 /// Of `abilities`: who flies, and in a spectator's way too.
 const FLIES: u8 = 2
@@ -20,6 +24,10 @@ fn moves(ctx: mut Ctx<Store>, places: bool, turns: bool) ! Error {
     if turns { try ctx.r.skip(8usize) }
     let stands = (try ctx.r.u8()) != 0
     ctx.pass()
+    if ctx.words.client >= FLOATS_FROM {
+        let flies = ctx.store.lift.flies
+        if let level = ctx.store.falls.moved(to?.y, stands, flies) { sink(mut ctx, level) }
+    }
     let push = ctx.store.lift.moved(to, stands) else return
     var w = Writer.new()
     w.varint(ctx.store.player)
@@ -31,6 +39,25 @@ fn moves(ctx: mut Ctx<Store>, places: bool, turns: bool) ! Error {
     asks.i16(push.number)
     asks.bool(false)
     ctx.to_client("transaction", asks)
+}
+
+// Takes the client's player their level of Levitation, and gives them another, without particles. A client that has one doesn't take a lower one in its place
+// (`PotionEffect.combine`, 1.12.2 jar), and in a fall each is lower than the one before.
+fn sink(ctx: mut Ctx<Store>, level: Level) {
+    var ends = Writer.new()
+    ends.varint(ctx.store.player)
+    ends.u8(u8.wrap(LEVITATION))
+    ctx.to_client("remove_entity_effect", ends)
+    let Level.Is(n) = level else return
+    var w = Writer.new()
+    w.varint(ctx.store.player)
+    w.u8(u8.wrap(LEVITATION))
+    // The effect counts its levels from 0.
+    w.i8(i8.wrap(n - 1))
+    // It lasts until it is taken away.
+    w.varint(LASTS)
+    w.u8(0)
+    ctx.to_client("entity_effect", w)
 }
 
 struct Goes {}
