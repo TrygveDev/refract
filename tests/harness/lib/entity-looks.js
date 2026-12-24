@@ -117,7 +117,7 @@ export const MADE = {
  */
 export const BESIDE = [
   // `engine/steps/s758_759/chests.calx`.
-  { type: /_chest_(boat|raft)$/, as: 'boat', from: 107, to: 759, called: 'Oak Boat with a smaller chest' }
+  { type: /_chest_(boat|raft)$/, as: 'boat', from: 47, to: 759, called: 'Oak Boat with a smaller chest' }
 ]
 
 /**
