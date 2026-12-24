@@ -6,6 +6,7 @@ import session.{Seen}
 import step.{Ctx, Handler, Quick, Table}
 import steps.s047_107.inventory.{let_go, uses}
 import steps.s047_107.metadata.{convert}
+import steps.s047_107.names.{STANDS, is_full, is_mob, nearer, over, update, update_all}
 import steps.s047_107.store.{Entity, Store, packed}
 import wire.{Reader, Writer, degrees_to_angle, from_hex, to_hex}
 
@@ -63,7 +64,7 @@ impl Handler<Store> for Player {
         try angles(mut entity, mut ctx.r, mut ctx.w)
         // Equipment follows as a separate packet.
         ctx.w.i16(0)
-        try convert(ctx.store, mut entity, mut ctx.r, mut ctx.w)
+        _ = try convert(ctx.store, mut entity, mut ctx.r, mut ctx.w)
         ctx.store.entities.insert(id, entity)
     }
 }
@@ -73,9 +74,9 @@ struct Mob {}
 impl Handler<Store> for Mob {
     fn run(ctx: mut Ctx<Store>) ! Error {
         let id = try ctx.r.varint()
-        try ctx.r.skip(16usize)
+        let uuid = try ctx.r.uuid()
         let kind = try ctx.r.u8()
-        var entity = Entity { kind: i32(kind) }
+        var entity = Entity { kind: i32(kind), uuid: uuid }
         ctx.w.varint(id)
         ctx.w.u8(if kind == SHULKER { MAGMA_CUBE } else { kind })
         try position(mut entity, mut ctx.r)
@@ -86,8 +87,10 @@ impl Handler<Store> for Mob {
             ctx.w.u8(SLIME_SIZE)
             ctx.w.u8(A_BLOCK_WIDE)
         }
-        try convert(ctx.store, mut entity, mut ctx.r, mut ctx.w)
+        let name = try convert(ctx.store, mut entity, mut ctx.r, mut ctx.w)
         ctx.store.entities.insert(id, entity)
+        if let text = name { called(mut ctx.store, id, text) }
+        update(mut ctx, id)
     }
 }
 
@@ -173,14 +176,25 @@ impl Handler<Store> for Metadata {
         var entity = ctx.store.entities.get(id) ?? Entity { kind: -100 }
         var body = Writer.new()
         body.varint(id)
-        try convert(ctx.store, mut entity, mut ctx.r, mut body)
+        let flags = entity.flags
+        let name = try convert(ctx.store, mut entity, mut ctx.r, mut body)
         let used = id == ctx.store.player and uses(ctx.store)
         if ctx.store.entities.get(id) != none {
             ctx.store.entities.insert(id, entity)
         }
         ctx.forward("entity_metadata", body)
+        if is_mob(entity.kind) {
+            let named = name != none
+            if let text = name { called(mut ctx.store, id, text) }
+            update(mut ctx, id, named: named, flagged: entity.flags != flags)
+        }
         if used and not uses(ctx.store) { let_go(mut ctx) }
     }
+}
+
+// Entity `id` is called `name` from now on, or nothing.
+fn called(store: mut Store, id: i32, name: String) {
+    if name.is_empty() { _ = store.names.remove(id) } else { store.names.insert(id, name.copy()) }
 }
 
 /// `entity_status`: the player is through with what they ate or drank. The game takes one off the stack by itself and stops.
@@ -204,16 +218,36 @@ impl Handler<Store> for Destroy {
         let count = try ctx.r.count(65536usize)
         var removed = Set<i32>()
         for _ in 0usize..count { removed.insert(try ctx.r.varint()) }
+        // The stands of those that go, and who sat on them.
+        var (stands, off) = (List<i32>(), List<i32>())
+        let full = is_full(ctx.store)
         for id in removed {
+            if ctx.store.entities.get(id)?.titled == some(true) {
+                stands.push(STANDS + id)
+                ctx.store.titled -= 1
+            }
             _ = ctx.store.entities.remove(id)
-            _ = ctx.store.riders.remove(id)
+            _ = ctx.store.names.remove(id)
+            ctx.store.faint.remove(id)
+            if let rider = ctx.store.riders.remove(id) { off.push(rider) }
         }
         var detached = List<i32>()
         for (vehicle, rider) in ctx.store.riders {
             if removed.contains(rider) { detached.push(vehicle) }
         }
-        for vehicle in detached { _ = ctx.store.riders.remove(vehicle) }
+        for vehicle in detached {
+            _ = ctx.store.riders.remove(vehicle)
+            off.push(vehicle)
+        }
         ctx.pass()
+        if not stands.is_empty() {
+            var body = Writer.new()
+            body.varint(i32.wrap(stands.len()))
+            for id in stands { body.varint(id) }
+            ctx.to_client("entity_destroy", body)
+        }
+        for id in off { update(mut ctx, id) }
+        if full and not is_full(ctx.store) { update_all(mut ctx) }
     }
 }
 
@@ -236,7 +270,17 @@ impl Handler<Store> for Teleport {
         } else {
             absolute(mut ctx, id, entity, ground)
         }
+        lead(mut ctx, id, before, entity)
     }
+}
+
+// The stand over a mob goes where the mob goes.
+fn lead(ctx: mut Ctx<Store>, id: i32, before: Entity, after: Entity) {
+    if not after.titled { return }
+    let (from, to) = (over(before), over(after))
+    if moved(from, to) == [0, 0, 0] { return }
+    if near(from, to) { relative(mut ctx, STANDS + id, from, to, false) } else { absolute(mut ctx, STANDS + id, to, false) }
+    nearer(mut ctx, id)
 }
 
 // What an entity moved, in the client's units of 1/32 block. Quantize endpoints, not deltas. Multiple
@@ -299,7 +343,7 @@ fn small_move(store: mut Store, r: mut Reader, w: mut Writer, look: bool) -> See
     let before = store.entities.get(id) else return Seen.Full
     let after = try stepped(before, mut r, look)
     let ground = try r.bool()
-    if tied(before, after) or not near(before, after) { return Seen.Full }
+    if tied(before, after) or not near(before, after) or before.titled { return Seen.Full }
     store.entities.insert(id, after)
     w.varint(id)
     for delta in moved(before, after) { w.i8(i8.wrap(delta)) }
@@ -321,6 +365,7 @@ fn movement(ctx: mut Ctx<Store>, look: bool) ! Error {
     if known != none {
         ctx.store.entities.insert(id, entity)
         if tied(before, entity) { return }
+        lead(mut ctx, id, before, entity)
         if not near(before, entity) {
             absolute(mut ctx, id, entity, ground)
             return
@@ -436,6 +481,7 @@ impl Handler<Store> for Passengers {
                 mount(mut ctx, NOBODY, vehicle)
             }
         }
+        for id in [previous, selected, vehicle] { update(mut ctx, id) }
     }
 }
 

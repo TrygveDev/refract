@@ -7,6 +7,7 @@ import steps.s047_107.in_use.{InUse}
 import steps.s047_107.off_hand.{Pockets}
 import steps.s047_107.teleports.{Teleports}
 import steps.s047_107.thin.{ThinBlocks}
+import wire.{Uuid}
 
 /// Coordinates are in 1/4096 blocks, as used for relative movement in 1.9.
 pub struct Entity {
@@ -18,6 +19,16 @@ pub struct Entity {
     pub pitch: u8 = 0
     pub flags: u8 = 0
     pub using_item: bool = false
+    /// The server says that its name always shows, and there is a stand that shows it (`names`).
+    pub shows: bool = false
+    pub titled: bool = false
+    /// That name can be read, though the mob sneaks.
+    pub clear: bool = false
+    /// It isn't grown up, or how large it is if it is a slime.
+    pub child: bool = false
+    pub size: u8 = 1
+    /// Which one it is to the teams, if it is a mob.
+    pub uuid: Uuid = Uuid { most: 0, least: 0 }
 }
 
 /// A boss bar has no native 1.8 representation: it is a line above the hotbar.
@@ -45,6 +56,17 @@ pub struct Store {
     pub player: i32 = -1
     pub entities: Map<i32, Entity>
     pub riders: Map<i32, i32>
+    /// The names of mobs that have one.
+    pub names: Map<i32, String>
+    /// Those of them that sneak and have a stand, and where the player is.
+    pub faint: Set<i32>
+    pub at: (f64, f64, f64) = (0.0, 0.0, 0.0)
+    /// How many of them have a stand.
+    pub titled: i32 = 0
+    /// Who sees the names of those in a team, for each team, and which team a mob or this player is in. Teams have mobs by their UUIDs, and players by name.
+    pub teams: Map<String, String>
+    pub members: Map<String, String>
+    pub username: String
     pub brewing: i32 = -1
     /// The open enchanting table, and the enchantment and level it hints at for each offer, -1 for none.
     pub enchanting: i32 = -1
@@ -78,6 +100,11 @@ pub fn create() -> Store {
         particles: maps.table(107, 47, Registry.Particle) ?? panic("missing particles"),
         entities: Map<i32, Entity>(),
         riders: Map<i32, i32>(),
+        names: Map<i32, String>(),
+        faint: Set<i32>(),
+        teams: Map<String, String>(),
+        members: Map<String, String>(),
+        username: String(""),
         pockets: Pockets {},
         in_use: InUse {},
         bosses: LinkedMap<String, Boss>(),
