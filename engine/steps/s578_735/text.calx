@@ -60,9 +60,81 @@ pub fn down(text: String) -> String {
     return made
 }
 
-/// The name and lore in a stack's NBT as 1.15.2 reads them. False if there is no colour to change, which are the only
-/// ones that show: nothing can be pointed at in a tooltip.
+/// The name, the lore and the pages of a book in a stack's NBT as 1.15.2 reads them. False if there is nothing to change: a colour, or
+/// what a page shows when something on it is pointed at. Nothing can be pointed at in a tooltip.
 pub fn on_item(tag: mut Tag) -> bool {
+    let read = on_pages(mut tag)
+    return on_display(mut tag) or read
+}
+
+/// How 1.16 begins what is shown when a text is pointed at. Quotes in what a player wrote have a `\` before them, so this is nothing but that.
+const POINTED: str = "\"contents\":"
+const SHOWN: str = "\"action\":\"show_text\",\"contents\":"
+const COLORED: str = "\"color\":\"#"
+
+/// Whether a stack's NBT, as it is in the packet, may have something for `on_item`, by the texts that stand in it.
+pub const CHANGES: [str; 2] = ["\"#", POINTED]
+
+fn on_pages(tag: mut Tag) -> bool {
+    let Tag.List(pages) = tag.get(String("pages")) ?? Tag.End else return false
+    var changed = false
+    var out = List<Tag>()
+    out.reserve(pages.len())
+    for one in pages {
+        if let text = one.as_str() {
+            if let other = page(text) {
+                changed = true
+                out.push(Tag.String(other))
+                continue
+            }
+        }
+        out.push(one.copy())
+    }
+    if changed { _ = tag.insert(String("pages"), Tag.List(out)) }
+    return changed
+}
+
+// A page of a book as 1.15.2 reads it, none if that is the same. A book can have a hundred pages and a chest a few dozen books, so colours and
+// texts to point at are changed where they stand. Only a page with an item or an entity to point at is read as a whole.
+fn page(text: String) -> String? {
+    let points = text.contains(POINTED)
+    if not points and not text.contains(COLORED) { return none }
+    var now = text.copy()
+    if points {
+        now = now.replace(SHOWN, "\"action\":\"show_text\",\"value\":")
+        if now.contains(POINTED) { now = down(now) }
+    }
+    if now.contains(COLORED) {
+        var out = String()
+        for (i, part) in now.split(COLORED).enumerate() {
+            if i > 0usize {
+                // The six digits and the quote behind them.
+                if let rgb = six_digits(part) {
+                    out.push_str("\"color\":\"")
+                    out.push_str(nearest(rgb))
+                    out.push_str(part[6usize..part.len()])
+                    continue
+                }
+                out.push_str(COLORED)
+            }
+            out.push_str(part)
+        }
+        now = out
+    }
+    return if now == text or now.len() > MAX_STORED { none } else { some(now) }
+}
+
+// The colour whose six digits `text` begins with, up to a quote.
+fn six_digits(text: String) -> i32? {
+    if text.len() < 7usize or text.byte_at(6usize) != 0x22 { return none }
+    for i in 0usize..6usize { if text.byte_at(i) >= 0x80 { return none } }
+    return i32.parse_radix(text[0usize..6usize], 16)
+}
+
+// The longest string NBT holds.
+const MAX_STORED: usize = 65535
+
+fn on_display(tag: mut Tag) -> bool {
     var display = match tag.remove(String("display")) {
         some(d) => d,
         none => return false,
@@ -276,4 +348,18 @@ fn hover_contents_become_a_value() {
     // An event that has a value already, and text that isn't JSON, are left as they are.
     assert(down(String("\{\"hoverEvent\":\{\"action\":\"show_text\",\"value\":\"v\"\}\}")) == "\{\"hoverEvent\":\{\"action\":\"show_text\",\"value\":\"v\"\}\}")
     assert(down(String("plain")) == "plain")
+}
+
+@test
+fn a_book_keeps_its_colours_and_what_its_links_say() {
+    let of = |one: str| page(String(one)) ?? String("the same")
+    assert(of("\{\"text\":\"a\"\}") == "the same")
+    assert(of("\{\"text\":\"\",\"extra\":[\{\"text\":\"a\",\"color\":\"#aa0000\"\},\{\"color\":\"#FF8800\",\"text\":\"b\"\}]\}") == "\{\"text\":\"\",\"extra\":[\{\"text\":\"a\",\"color\":\"dark_red\"\},\{\"color\":\"gold\",\"text\":\"b\"\}]\}")
+    // What a player wrote stays, and so does what is no color.
+    assert(of("\{\"text\":\"\\\"color\\\":\\\"#aa0000\\\"\"\}") == "the same")
+    assert(of("\{\"text\":\"a\",\"color\":\"#aa\"\}") == "the same")
+    let link = "\{\"text\":\"a\",\"hoverEvent\":\{\"action\":\"show_text\",\"contents\":\{\"text\":\"b\",\"color\":\"#66ccff\"\}\}\}"
+    assert(of(link) == "\{\"text\":\"a\",\"hoverEvent\":\{\"action\":\"show_text\",\"value\":\{\"text\":\"b\",\"color\":\"aqua\"\}\}\}", of(link))
+    let item = of("\{\"text\":\"a\",\"hoverEvent\":\{\"action\":\"show_item\",\"contents\":\{\"id\":\"minecraft:stone\"\}\}\}")
+    assert(item.contains("\"value\":") and not item.contains("contents"), item)
 }
