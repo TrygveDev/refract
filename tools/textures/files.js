@@ -8,6 +8,8 @@
 export const text = json => ({ kind: 0, json })
 export const copy = file => ({ kind: 1, file })
 export const tint = (file, color) => ({ kind: 2, file, color })
+/** The picture `file`, whose dots that show let all but `alpha` of 255 through. */
+export const faint = (file, alpha) => ({ kind: 7, file, alpha })
 /** `file` with each [from, length, replacement] of `edits` done to its text, in order. */
 export const edit = (file, edits) => edits.length ? { kind: 4, file, edits } : copy(file)
 
@@ -58,6 +60,10 @@ export const SINCE = {
   // leaves its pictures to Java, which makes gray ones too bright and such a color black.
   plainPictures: 393
 }
+
+// The picture of an armor stand up to 26.4, and how much of 255 its dots have in the pack: the least that is more than a tenth, and some.
+const GHOST = 'assets/minecraft/textures/entity/armorstand/wood.png'
+const GHOSTLY = 28
 
 const misread = png => png[25] === 0 || png[25] === 4 || (png[25] === 2 && png.includes('tRNS'))
 
@@ -343,6 +349,15 @@ export class Files {
   /** No clouds: a picture of Minecraft's own with nothing in it in the place of theirs. */
   clearSky () {
     this.files.set('assets/minecraft/textures/environment/clouds.png', this.readable('textures/block/redstone_dust_overlay.png'))
+  }
+
+  /**
+   * An armor stand that nobody can see is no ghost to a spectator. What a game draws of one has 0.15 of its picture's strength then, and it leaves out what has
+   * less than a tenth of a dot, or up to 1.16.5 draws next to nothing. A stand that can be seen is drawn without letting anything through, as long as its dots have
+   * that tenth. The picture is the newest one: Mojang painted it anew in 1.14.
+   */
+  clearGhosts () {
+    this.files.set(GHOST, faint('textures/entity/armorstand/armorstand.png', GHOSTLY))
   }
 
   /** A picture that code draws with, such as a chest's. */

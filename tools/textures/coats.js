@@ -19,15 +19,15 @@ export const COATS = 107
 export const NUMBERED = 477
 
 /** The first protocol with items on display. Before it an armor stand nobody sees wears the item on its head. */
-const DISPLAYS = 762
+export const DISPLAYS = 762
 
-// A small stand is less than a block high. That matters from 1.16 on, where a stand is as bright as the brightest place it reaches into. What it wears on its
-// head has 0.7 * 0.625 of its size (`CustomHeadLayer`), and its middle is so high above the stand's feet: 1.501 (`LivingEntityRenderer`) less the way down to the joint
-// of its head, and up again by a quarter of a block (1.14.4, 1.16.5, 1.17.1 and 1.19.3 jars). The feet are that much above the floor of their place (`FEET` in
-// engine/steps/s777_778/coats.calx).
+// What a small stand wears on its head has 0.7 * 0.625 of its size (`CustomHeadLayer`), and its middle is so high above the stand's feet: 1.501
+// (`LivingEntityRenderer`) less the way down to the joint of its head, and up again by a quarter of a block (1.14.4, 1.16.5, 1.17.1 and 1.19.3 jars).
 const WORN = 0.7 * 0.625
 const MIDDLE = 1.501 - 0.03125 - 0.7 * 1.0625 + 0.7 * 0.25
-const FEET = 20 / 4096
+
+/** How far above the floor of its place a stand is whose model is shown from `side`. Why is at `feet` in engine/steps/s777_778/coats.calx, which has the same. */
+export const feet = (protocol, side) => protocol >= 735 || (protocol < NUMBERED && side === 1) ? 20 / 4096 : 0.5
 
 /** The number of a coat's model, in `custom_model_data`, is this plus its place among those of its pack. */
 export const COAT_NUMBERS = 14100000
@@ -256,14 +256,15 @@ function dressed (files, part) {
   return all.get(key)
 }
 
-// What a model says for a head, so that it fills the block it is for: the one whose `side` the stand is beside, or its own. In sixteenths of a block.
+// What a model says for a head, so that it fills the block it is for: the one whose `side` the stand is beside, or its own. In sixteenths of a block. A stand
+// is drawn facing south until its game's first tick with it, whatever it was told, so it does face south, and the model is turned by half.
 function onHead ({ protocol }, side = 0) {
   if (protocol >= DISPLAYS) return {}
   const [axis, end] = FACES[SIDES[side - 1]] ?? [0, 8]
-  const by = [0, 0.5 - FEET - MIDDLE, 0]
-  by[axis] -= (end - 8) / 8
+  const by = [0, 0.5 - feet(protocol, side) - MIDDLE, 0]
+  by[axis] += (axis === 1 ? 8 - end : end - 8) / 8
   const round = n => Math.round(n * 1e6) / 1e6
-  return { display: { head: { translation: by.map(n => round(n / WORN * 16)), scale: [1, 1, 1].map(n => round(n / WORN)) } } }
+  return { display: { head: { rotation: [0, 180, 0], translation: by.map(n => round(n / WORN * 16)), scale: [1, 1, 1].map(n => round(n / WORN)) } } }
 }
 
 function dress (files, part) {

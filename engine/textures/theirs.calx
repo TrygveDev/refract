@@ -23,6 +23,8 @@ pub struct Hidden {
     pub runs: List<i32> = []
     /// Whether worn copper armor does: the list of the pictures of trims is the server's, and there is one pack.
     pub trims: bool = false
+    /// Whether that goes for spectators where armor stands show the newer blocks: the picture of those is the server's.
+    pub stands: bool = false
 }
 
 impl Hidden {
@@ -50,7 +52,7 @@ pub fn left_message(what: Hidden?) -> List<u8> {
     w.bool(what != none)
     if let h = what {
         for ids in [h.items.copy(), h.runs.copy()] { put(mut w, ids) }
-        w.bool(h.trims)
+        for on in [h.trims, h.stands] { w.bool(on) }
     }
     return w.into_bytes()
 }
@@ -60,7 +62,7 @@ pub fn hear(r: mut Reader) -> Hidden? ! WireError {
     if not try r.bool() {
         return none
     }
-    return some(Hidden { items: try take(mut r), runs: try take(mut r), trims: try r.bool() })
+    return some(Hidden { items: try take(mut r), runs: try take(mut r), trims: try r.bool(), stands: try r.bool() })
 }
 
 pub fn put(w: mut Writer, ids: List<i32>) {
@@ -76,14 +78,14 @@ pub fn take(r: mut Reader) -> List<i32> ! WireError {
 
 @test
 fn what_the_servers_pack_leaves_is_told_and_heard() ! WireError {
-    let what = Hidden { items: [3, 14000], runs: [0] }
+    let what = Hidden { items: [3, 14000], runs: [0], stands: true }
     let both: List<Hidden?> = [none, some(what.copy())]
     for said in both {
         var r = Reader.new(left_message(said))
         assert((try r.string(MAX_STRING)) == CHANNEL)
         let heard = try hear(mut r)
         assert(r.left() == 0usize and (heard == none) == (said == none))
-        if let h = heard { assert(h.items == what.items and h.runs == what.runs) }
+        if let h = heard { assert(h.items == what.items and h.runs == what.runs and h.stands and not h.trims) }
     }
     let whole = looks_for(767)
     let left = Hidden { items: [whole.items[1].id], runs: [0] }.from(whole.copy())

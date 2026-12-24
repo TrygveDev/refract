@@ -2263,7 +2263,7 @@ fn displays_over_stand_ins(from: usize) ! Error {
                     if got.any(|p| p.0 == says and to_hex(p.1).contains(hex)) { marks += 1 }
                 }
                 assert(marks == spawned, "{client}: {marks} of {spawned} displays of {found} name their model")
-                // The same displays show it when it turns or opens: a new armor stand would be drawn turned wrong at first.
+                // The same displays show it when it turns or opens: an armor stand that is gone would be drawn for a while beside a new one.
                 let sides = models.map(|m| m.side)
                 for state in found + 1..first + count {
                     let (as_item, now) = looks.coats.of(state) else continue
@@ -2350,8 +2350,8 @@ fn a_floor_of_newer_blocks_costs_the_steps_little() ! Error {
                 continue
             }
             for x in 0..16 { for z in 0..16 { assert(places.contains((x, z)), "{client}: nothing at {x}, {z} among {places.len()}") } }
-            // The floor is at 67, and an armor stand a little above the floor of its place.
-            let floor_there = i64(there.y - 3) * 4096 + (if client < 762 { 20i64 } else { 0i64 })
+            // The floor is at 67, and an armor stand above the floor of its place: by half a block, or from 1.16 on hardly.
+            let floor_there = i64(there.y - 3) * 4096 + (if client >= 762 { 0i64 } else if client >= 735 { 20i64 } else { 2048i64 })
             assert(heights.contains(floor_there), "{client}: {heights} for {floor_there}")
         }
     }
