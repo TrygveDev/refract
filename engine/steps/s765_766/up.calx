@@ -19,7 +19,6 @@ import nbt.tag.{Form, read, write}
 import std.nbt.{Tag}
 import steps.s765_766.items.{egg_tag}
 import steps.s765_766.store.{Store, index_of}
-import steps.s765_766.within.{untell}
 import textures.trims.{UNKNOWN_TRIM, named_again}
 import types.handmade.{is_name, text_tag}
 import types.heads.{has_made_id}
@@ -146,7 +145,6 @@ pub fn write_stack(s: Store, w: mut Writer, item: i32, count: i32, tag: own Link
         return
     }
     var kept = tag
-    untell(mut kept)
     let mapped = checked(766, unmark(mut kept, 766), item) ?? (try s.up.item(item))
     var patch = Patch { parts: [], removed: [] }
     try components(s, kept, mut patch, depth)

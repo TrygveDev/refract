@@ -21,12 +21,13 @@ import std.json.{Json, parse}
 import std.nbt.{Tag}
 import steps.s340_393.items.{egg_mob}
 import steps.s765_766.store.{Store, named}
-import steps.s765_766.within.{NOTE, Within, blind}
+import steps.s765_766.within.{Within, blind}
 import textures.trims.{PICTURED, UNKNOWN_TRIM, copper_tag, is_copper, pictured}
 import types.heads.{give_id}
 import types.inside.{Held}
 import types.json_text.{stored_json, stored_page}
 import types.modifiers.{has_word}
+import types.patch.{WITHIN}
 import types.substitute.{rarity_color, has_enchantments, json_name, mark, stand_in, step_named}
 import wire.{MAX_STRING, Reader, Writer}
 
@@ -202,7 +203,7 @@ pub fn read_stack(s: Store, r: mut Reader, depth: i32, naming: bool = true, writ
     if naming and p.hide & HIDE_ADDITIONAL == 0 {
         var lines = p.within.told(s.client)
         if not lines.is_empty() {
-            p.tag.insert(String(NOTE), Tag.Int(i32.wrap(lines.len())))
+            p.tag.insert(String(WITHIN), Tag.Int(i32.wrap(lines.len())))
             if let Tag.List(lore) = p.display.remove(String("Lore")) ?? Tag.End { lines.extend(lore) }
             p.display.insert(String("Lore"), Tag.List(lines))
         }

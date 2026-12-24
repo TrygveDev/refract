@@ -428,7 +428,7 @@ fn five_stacks_are_listed_and_the_others_counted() {
 }
 
 @test
-fn the_lines_come_off_when_the_stack_comes_back() {
+fn the_lines_stay_on_the_way_back_and_are_counted() {
     let s = seen_by(210)
     var held = Writer.new()
     held.varint(2)
@@ -440,9 +440,10 @@ fn the_lines_come_off_when_the_stack_comes_back() {
     let shown = down(s, stack(523, [(7, lore.copy()), (51, held.copy())]))
     assert(inside_of(shown.copy()).is_empty())
     assert(tag_of(shown.copy()).contains("1 x "), tag_of(shown.copy()))
+    // They come off at the server's end (`steps.s777_778.unseen`), by the note: a step above this one still tells the player their own stack.
     let again = up(s, shown)
-    let without = stack(523, [(7, lore)])
-    assert(again == without, "{to_hex(again)} and not {to_hex(without)}")
-    let plain = down(s, stack(523, [(51, held)]))
-    assert(up(s, plain) == stack(523, []))
+    let note = to_hex(String("Refract|within").to_bytes())
+    assert(to_hex(again).contains("{note}00000002") and to_hex(again).contains(to_hex(String("1 x ").to_bytes())), to_hex(again))
+    let told = tag_of(down(s, again))
+    assert(told.contains("1 x ") and told.contains("Refract|within"), told)
 }

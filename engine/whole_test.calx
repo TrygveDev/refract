@@ -50,17 +50,23 @@ fn down(t: mut Translator, client: i32, stack: Parts) -> List<u8> ! Error {
 }
 
 // What the server gets if the client puts `stack`, in its own form, in slot 36.
-fn up(t: mut Translator, client: i32, stack: List<u8>) -> String ! Error {
+fn up(t: mut Translator, client: i32, stack: List<u8>) -> String ! Error { return (try moved(mut t, client, stack)).0 }
+
+// That, and the stack the client is told lies there, or nothing if it isn't told.
+fn moved(t: mut Translator, client: i32, stack: List<u8>) -> (String, String) ! Error {
     var w = Writer.new()
     w.i16(36)
     w.raw(stack)
     var out = Output.new()
     let body = w.into_bytes()
     return match t.serverbound(id_of(client, Bound.Serverbound, "set_creative_slot"), body, mut out) {
-        Routed.Forward(_) => to_hex(body),
+        Routed.Forward(_) => (to_hex(body), String()),
         Routed.Translated => {
             for p in out.problems { panic("{p.step}: {p.message}") }
-            to_hex(out.body(out.to_server[0]))
+            // The window comes first, from 1.17.1 on a state, and the slot.
+            let head = if client >= 756 { 4usize } else { 3usize }
+            let told = if out.to_client.is_empty() { String() } else { to_hex(out.body(out.to_client[0])[head..]) }
+            (to_hex(out.body(out.to_server[0])), told)
         },
     }
 }
@@ -271,10 +277,15 @@ fn what_a_box_says_of_what_is_in_it_never_reaches_the_server() ! Error {
             var t = try joined(client)
             let shown = try many_down(mut t, client, box, n)
             assert(to_hex(shown).contains(to_hex(String(" x ").to_bytes())), "{client}: no line in {to_hex(shown)}")
-            let back = try up(mut t, client, shown)
+            let (back, told) = try moved(mut t, client, shown)
             assert(back == whole, "{client}, {n} of them: {to_hex(shown)} -> {back} and not {whole}")
+            // The player is told what they just put there, as a 1.21.1 server does, and that still says what is in it.
+            assert(told == to_hex(shown), "{client}, {n} of them: {to_hex(shown)} is {told} now")
             // Out of the slot and back in, which is a second time with the same stack.
             assert((try up(mut t, client, shown)) == whole)
+            // The server answers with the slot, which has to look as it did.
+            let again = try many_down(mut t, client, box, n)
+            assert(again == shown, "{client}, {n} of them, told again: {to_hex(again)} and not {to_hex(shown)}")
         }
     }
 }
