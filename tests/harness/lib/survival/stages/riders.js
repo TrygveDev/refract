@@ -2,7 +2,7 @@ import { listen } from '../entities.js'
 import { HOME } from '../context.js'
 
 // Mobs that ride: a chicken on a pig, a cow in a boat, two in a boat and two on a camel. The client seats a rider only when it has both the
-// rider and the mount, so what is told too early counts for nothing. A 1.8 client has room for one on each, and the others sit on a stand
+// rider and the mount, so what is told too early counts for nothing. A 1.8 client has room for one on each, and the others sit on a seat
 // beside it, as a boat with two does itself. So it also counts whether everybody goes where the mount goes.
 
 /** Who sits on what for a client that got `packets`, as a map from rider to mount. */
@@ -44,7 +44,7 @@ export default {
       for (const [mount, ...riders] of GROUPS) {
         const start = Date.now()
         const who = `the ${riders.join(' and the ')}`
-        // What each of them sits on for the client. A boat on a stand of its own isn't one of them.
+        // What each of them sits on for the client. A boat on a seat of its own isn't one of them.
         const sat = () => [...seats(heard.since(start, /./))].filter(([rider]) => !/boat/i.test(client.bot?.entities[rider]?.name)).map(([, on]) => on)
         const lines = () => ctx.packets(/spawn_entity|passengers|attach_entity|entity_destroy/)
         const passengers = riders.map(rider => `{id:"${rider}",Tags:["rider"],${STILL}}`).join()

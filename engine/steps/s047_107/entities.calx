@@ -220,7 +220,7 @@ impl Handler<Store> for Destroy {
         let count = try ctx.r.count(65536usize)
         var removed = Set<i32>()
         for _ in 0usize..count { removed.insert(try ctx.r.varint()) }
-        // The stands of those that go, and who sat on them.
+        // The stands and seats of those that go, and who sat on them.
         var (stands, swimmers, off) = (List<i32>(), List<i32>(), List<i32>())
         let full = is_full(ctx.store)
         for id in removed {
@@ -233,7 +233,7 @@ impl Handler<Store> for Destroy {
                     swimmers.push(id)
                     ctx.store.swimming -= 1
                 }
-                for (stand, _) in seats.stands(ctx.store, id, gone) { stands.push(stand) }
+                for (seat, _) in seats.places(ctx.store, id, gone) { stands.push(seat) }
             }
             for rider in seats.aboard(ctx.store, id) { off.push(rider) }
             _ = ctx.store.riders.remove(id)
@@ -284,14 +284,15 @@ impl Handler<Store> for Teleport {
     }
 }
 
-// The stand over a mob goes where the mob goes, and so do those of who rides it.
+// The stand over a mob goes where the mob goes, and so do the seats on it.
 fn lead(ctx: mut Ctx<Store>, id: i32, before: Entity, after: Entity) {
     if after.carries {
-        let (from, to) = (seats.stands(ctx.store, id, before), seats.stands(ctx.store, id, after))
+        let (from, to) = (seats.places(ctx.store, id, before), seats.places(ctx.store, id, after))
         for i in 0usize..to.len() {
-            let ((stand, was), (_, now)) = (from[i], to[i])
+            let ((seat, was), (_, now)) = (from[i], to[i])
             if moved(was, now) == [0, 0, 0] and was.yaw == now.yaw { continue }
-            if near(was, now) { relative(mut ctx, stand, was, now, false) } else { absolute(mut ctx, stand, now, false) }
+            if near(was, now) { relative(mut ctx, seat, was, now, false) } else { absolute(mut ctx, seat, now, false) }
+            if was.yaw != now.yaw { seats.turn(mut ctx, seat, now.yaw) }
         }
     }
     if after.swims {
@@ -501,7 +502,7 @@ fn sit(ctx: mut Ctx<Store>, vehicle: i32, all: List<i32>) {
         for rider in before { if rider != previous and not after.contains(rider) and ctx.store.entities.get(rider) != none { mount(mut ctx, rider, NOBODY) } }
         if boat and apart.is_empty() { mount(mut ctx, vehicle, NOBODY) }
         seats.gone(mut ctx, unused)
-        // The stand may not have been where the boat is yet.
+        // Its seat may not have been where the boat is yet.
         if boat and apart.is_empty() { if let it = ctx.store.entities.get(vehicle) { absolute(mut ctx, vehicle, it, false) } }
     }
     for id in before {
