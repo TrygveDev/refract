@@ -177,6 +177,8 @@ out. All *read in the client's files* unless it says otherwise.
   - *A camel's saddle* up to 1.19.2, and a camel husk's up to 1.21.4. Start: `GEAR` in `tools/textures/mobs.js`, with `like: 'mount'` for both in `TYPES`.
   - *A brown or weak panda* looks like the usual one on 1.9 to 1.13.2: its look goes by `hidden_gene` too, which nothing reads yet.
   - *Room for more models on 1.9 to 1.13.2*: helmets and armor of leather can't carry any. An elytra, a shield, a fishing rod and flint and steel aren't used yet.
+  - *How some things are held*, *seen in Mojang's own game*: a crossbow is held up while it is loaded, an allay's arms hang down while it holds something (to raise them, its parts in the pack have to change), a drowned has its trident over its shoulder up to 1.12.2,
+    and a fox a tool upright and a block too large up to 1.13.2. What a panda or a wandering trader holds isn't seen where their stand-in draws nothing in its hand (*read in code*).
   - *The shadow on the ground.* A falling `barrier` draws nothing and casts one of half a block (*read in the 1.12.2 and 1.16.5 jars*). It would be one more entity for each mob, and its box can catch the crosshair. Not tried.
   - *What a rider sees*: who rides a camel up to 1.19.2, or a llama up to 1.10.2, sees the horse that stands in for it, because their own game moves it before the server knows. Everybody else sees the real one.
   - *A happy ghast*: a head can wear nothing larger than four times its size, and its body would have to be larger.

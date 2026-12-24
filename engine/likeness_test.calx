@@ -91,6 +91,13 @@ fn looks_of(protocol: i32) -> List<Mob> {
         Mob { kind: kind_of("cow"), look: 2, shadow: 0.7, high: 1.4, layers: [Layer { shape: 1, shines: false, number: MOB_BASE + 28 }] },
         Mob { kind: kind_of("cow"), look: 2, baby: true, shadow: 0.35, high: 0.7, layers: [Layer { shape: 0, shines: false, number: MOB_BASE + 32 }] },
     ]
+    // Four that hold something, of which the third has no arms here.
+    for (name, shape, number) in [("piglin", 1usize, 80), ("pillager", 1usize, 84), ("allay", 0usize, 88), ("fox", 1usize, 96)] {
+        looks.push(Mob { kind: kind_of(name), look: 0, shadow: 0.5, high: 1.95, layers: [Layer { shape: shape, shines: false, number: MOB_BASE + number }] })
+    }
+    // This golem has arms.
+    looks.push(Mob { kind: kind_of("copper_golem"), look: 3, shadow: 0.5, high: 0.98, layers: [Layer { shape: 1, shines: false, number: MOB_BASE + 92 }] })
+    looks.push(Mob { kind: kind_of("piglin"), look: 0, baby: true, shadow: 0.25, high: 0.98, layers: [Layer { shape: 1, shines: false, number: MOB_BASE + 80 }] })
     // One of twelve displays, and a cube with another in it or with what it has inside.
     var twelve = List<Layer>()
     for n in [40, 44, 48, 52] { twelve.push(Layer { shape: 0, shines: false, number: MOB_BASE + n }) }
@@ -116,9 +123,9 @@ fn looks_of(protocol: i32) -> List<Mob> {
     looks.push(Mob { kind: kind_of("sheep"), look: 0, baby: true, shadow: 0.35, high: 0.65, layers: [Layer { shape: 0, shines: false, number: MOB_BASE + 126 }, wool] })
     looks.push(Mob { kind: kind_of("sheep"), look: 1, baby: true, shadow: 0.35, high: 0.65, layers: [Layer { shape: 0, shines: false, number: MOB_BASE + 126 }] })
     for (look, number) in [(2, 200), (5, 204)] { looks.push(Mob { kind: kind_of("villager"), look: look, baby: true, shadow: 0.25, high: 0.98, layers: [Layer { shape: 0, shines: false, number: MOB_BASE + number }] }) }
-    // A fox, and one that sits, which has a body of its own and the other's head and legs. A white fish, and two of the usual ones: an orange one and a gray one with red on it.
-    looks.push(Mob { kind: kind_of("fox"), look: 0, shadow: 0.4, high: 0.7, layers: [Layer { shape: 0, shines: false, family: 6, places: 0x3210, number: MOB_BASE + 210 }] })
-    looks.push(Mob { kind: kind_of("fox"), look: 2, shadow: 0.4, high: 0.7, layers: [Layer { shape: 0, shines: false, family: 6, places: 0x2150, number: MOB_BASE + 210 }] })
+    // A white fox, and one that sits, which has a body of its own and the other's head and legs. A white fish, and two of the usual ones: an orange one and a gray one with red on it.
+    looks.push(Mob { kind: kind_of("fox"), look: 1, shadow: 0.4, high: 0.7, layers: [Layer { shape: 0, shines: false, family: 6, places: 0x3210, number: MOB_BASE + 210 }] })
+    looks.push(Mob { kind: kind_of("fox"), look: 3, shadow: 0.4, high: 0.7, layers: [Layer { shape: 0, shines: false, family: 6, places: 0x2150, number: MOB_BASE + 210 }] })
     for (look, number) in [(0, 216), (65536, 220), (7 * 65536 + 14 * 16777216, 224)] { looks.push(Mob { kind: kind_of("tropical_fish"), look: look, shadow: 0.2, high: 0.4, layers: [Layer { shape: 0, shines: false, number: MOB_BASE + number }] }) }
     // Up to 1.13.2 the models are looks of an item that wears out, and those in red come behind them.
     if protocol < 477 {
@@ -295,7 +302,7 @@ fn a_mob_that_weathers_gets_its_other_look() {
     // Two layers of three parts for the three it had.
     assert(count(all, "entity_destroy") == 1usize and count(all, "spawn_entity") == 6usize)
     // One nobody has a picture of looks like the first.
-    assert(count(c.is_told(GOLEM, 0, "", 3), "spawn_entity") == 3usize)
+    assert(count(c.is_told(GOLEM, 0, "", 4), "spawn_entity") == 3usize)
 }
 
 @test
@@ -559,7 +566,7 @@ fn one_that_is_put_somewhere_looks_where_that_says() {
 }
 
 // Where a display was told to be, and how what it shows is turned.
-fn posed(body: List<u8>) -> List<f32> {
+pub fn posed(body: List<u8>) -> List<f32> {
     var r = Reader.new(body.copy())
     _ = r.varint()!
     // When it starts and how long it takes, each with its place and its kind before it.
@@ -964,7 +971,7 @@ fn an_angry_wolf_calms_down_when_its_time_has_come() {
 fn one_that_sits_has_most_models_of_one_that_stands() {
     var c = joined(767, 8usize)
     _ = c.spawns_a("fox", 1, 0.0)
-    assert(models(c.gets("entity_metadata", one_entry_of(1, 0, 0, 0))) == [211, 212, 213])
+    assert(models(c.gets("entity_metadata", one_entry_of(1, 18, 1, 1))) == [211, 212, 213])
     let sits = c.gets("entity_metadata", one_entry_of(1, 19, 0, 1))
     assert(count(sits, "entity_destroy") == 1usize and models(sits) == [215, 211, 212], "{models(sits)}")
 }

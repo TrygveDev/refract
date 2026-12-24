@@ -82,15 +82,23 @@ place(bone) = place(on) + turn(on) * joint
 
 `steps` and `speed` are what every game counts for a mob that walks (`WalkAnimationState`): each tick `speed` goes 0.4 of the way to four times the blocks walked in the tick, 1 at most, and `steps` grows by it. A baby's `steps` count three times.
 
-**More than a walk.** What a mob is `like` in `TYPES` in `mobs.js` says what else it does. Two do it with their arms (`Likenesses.arms_of`), with the angles the game gives them:
+**More than a walk.** What a mob is `like` in `TYPES` in `mobs.js` says what else it does. These do it with their arms (`Likenesses.arms_of`), with the angles the game gives them:
 
 | Mob | When | What they do |
 |---|---|---|
 | `skeleton` | It attacks with a bow in its hand | Both hold the bow where the head looks |
 | | It attacks without one | Both go straight ahead |
 | `zombie` | Always | Both are stretched out ahead, and higher when it attacks |
+| `shooter` | It has a crossbow in its hand | Both hold it where the head looks |
+| `piglin` | It attacks with a crossbow | The same |
+| | It attacks with something else | The right one is high up |
+| | It has something in its other hand | The left one holds that before its face, and it looks down at it |
+| `carrier` | It has something in its hand | Both are half up and hold that between them |
 
-What it holds, and its armor, is drawn by the stand-in, which is a skeleton or a zombie too and holds its arms the same way.
+What a mob holds, and its armor, is drawn by the stand-in, which is a skeleton or a zombie too and holds its arms the same way. A game without displays has no stand-in that would hold things as a piglin, a pillager (`shooter`) or an `allay`
+does. There [armor stands hold them](#on-armor-stands). A copper golem's stand-in holds nothing in any game, so what it carries is drawn on all of them (`carrier`): on an armor stand, or on a display of its own that shows the server's stack as a
+game shows what is in a right hand (`Likenesses.shows`). It is between the golem's hands, which it holds before it while it carries something (`in_hand`, by `CopperGolemModel`).
+A `fox` has it in its mouth, on armor stands only, as each game with displays has foxes. The stand's hand is turned to the fox there, so the item lies as flat as in the real one's mouth, and is a tenth larger (`BITTEN`).
 
 The third is a `cube`, which is a sulfur cube. It gets higher and narrower when it jumps, and lower and wider when it lands (`leaps`, `spring` and `taller` in `likeness.calx`, by `AbstractCubeMob.tick`). The server says with every step
 whether a mob is on the ground. And it shows **what it has inside**: the block it has swallowed comes as what it wears on its body, and with one there it has the look 1. The inner layer of that look has no models and the number 0 (`INSIDE`).
@@ -234,6 +242,10 @@ due, for how the client has the mob in that moment (`Easing`). A stand always ge
 - A click on a stand with a size goes to the mob (`Likeness.clicked`). But the game takes it for done, and doesn't draw a bow or eat. For who holds the button it clicks again after four ticks, and by that the engine knows: the stand has no size for two seconds
   (`Puppet.gives_way`), and the bow is drawn after about half a second. Up to 1.16.1 that one part, mostly a leg, is black meanwhile, since its stand's feet are in the ground.
 
+**What a mob holds.** For a piglin, a pillager and an allay a stand of its own holds each thing (`Stand.holding`, `Likenesses.holds`). Every game puts an item into a stand's hand the way it does with a mob's, so it needs no model, and the server's own
+stack goes through all steps as any other item does. The stand's shoulder is where the mob's arm is joined, and its arm is turned as that one is (`stood`). A game puts it elsewhere in a baby's hand and in an allay's, so the stand is
+moved by that. An allay has a small one, which holds a thing half as large where the real one is seven tenths. Meanwhile the stand-in's hands are empty, and it gets everything back when it is seen again. The stand of the main hand comes with the mob, and with a piglin that of the other hand too: the server says what a mob holds only when it is there.
+
 **Falling over.** A dead mob lies on its left side, and half of its stands would be below the ground, where it is dark. From 1.16.2 on they have no size then, and before they get one (`Strings.size`). The mob lies a little higher if that isn't enough (`Puppet.sunk`).
 
 **What shines** is on a stand that burns, which is full light. Without a size it has no flames. It is one part in a hundred larger than what it lies on: 1.16.5 draws what is farther away first, and would show either of two in one place.
@@ -255,6 +267,7 @@ stands until another is three blocks nearer (`STAYS`), so that nothing changes b
 5. `node tools/textures/build.js`. If `shapes.calx` doesn't know a call the class makes, it says which.
 6. Look at it beside the real one in Mojang's own game: `tests/harness/scenes/mobs-as-themselves.json`, `newer-mobs.json`, `mobs-that-hover.json`, `cold-and-warm-animals.json`, `sulfur-cubes.json` and `what-mobs-wear.json`, and on armor stands
    with `mobs-on-armor-stands.json` and `mobs-on-armor-stands-touched.json` ([REAL_CLIENTS](REAL_CLIENTS.md)).
+   Then play several of a kind together: `older-mobs-by-the-dozen.json`, `older-mobs-in-play.json`, `fish-and-a-warden.json` and, for what they hold, `hands-of-newer-mobs.json`.
 
 A mob Mojang changes in a later version comes out right by itself, as long as its class and parts keep their names.
 
@@ -270,7 +283,9 @@ A mob Mojang changes in a later version comes out right by itself, as long as it
   place. And it can't be another entity that does hide, because the player couldn't row that. Another picture for the oak boat in the pack would change every oak boat.
 - **Who is a spectator sees the stand-in** as a ghost inside the real mob, as invisible mobs look to spectators.
 - **A name stays when the player hides the screen's displays** with F1. A server isn't told of that key.
-- **On armor stands** (1.9 to 1.19.3) a mob has no shadow on the ground, and a cube gets no higher or wider.
+- **On armor stands** (1.9 to 1.19.3) a mob has no shadow on the ground, and a cube gets no higher or wider. A pillager and a piglin hold their crossbow up while they load it, and an allay's arms hang down while it holds something.
+- **A fox that carries a tool or a block** (1.9 to 1.13.2) has the tool upright before its nose, and the block half as large again. What is flat, such as food or an emerald, lies in its mouth as it should.
+- **Who rides a strider sits a third of a block too low up to 1.15.2**, with their legs in it: these games seat them on its stand-in, which is a cow.
 
 ## What it costs
 
@@ -303,6 +318,8 @@ On armor stands, where a player gets half as many as the setting says, with the 
 | 1.12.2 | 0.16 ms | 0.086 ms | 0.130 ms | 1200 instead of 230 |
 | 1.16.5 | 0.15 ms | 0.081 ms | 0.132 ms | 1060 instead of 210 |
 | 1.19.3 | 0.15 ms | 0.091 ms | 0.133 ms | 1100 instead of 190 |
+
+With 32 pillagers around, of which each player sees 16 with their crossbows (run 51663285854), the looks take 0.035 ms on 1.9.4 and 0.066 ms on 1.12.2. With 32 bees (run 51666726047) they take 0.032 ms, 0.051 ms, and 0.041 ms on 1.13.2.
 
 So 16 is below the aim, and 32 isn't. The frames say the same. Mojang's own games on GitHub's machines, which have no graphics card, with golems that turn in sight of the player (`tests/harness/scenes/mobs-on-armor-stands-cost.json`), in frames a second. In
 brackets those with the stand-ins:

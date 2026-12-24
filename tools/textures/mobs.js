@@ -450,13 +450,14 @@ const BIOMES = ['desert', 'jungle', 'plains', 'savanna', 'snow', 'swamp', 'taiga
 /**
  * What the engine has to know of a mob besides its looks: what of its data says which look it has (`says`) and whether it is a baby, both by minecraft-data's names,
  * and what it is `like` if it does more than walk: the arms of a `skeleton` aim, those of a `zombie` are stretched out, and a `cube` is squeezed when it jumps and lands,
- * and has 1 as its look with something inside it. A `mount` wears what is in `GEAR`. A variant is the number of an entry in one of the
+ * and has 1 as its look with something inside it. A `mount` wears what is in `GEAR`.
+ * A `piglin`, a `shooter` and an `allay` hold something, a `carrier` has a golem's hands for it, and a `fox` its mouth. A variant is the number of an entry in one of the
  * server's registries, which a data pack can change. `among` names that registry and its entries as `LOOKS` counts them. The first is what a mob is if nothing is said, or
  * if it is one of a data pack. What else its data says can make it another look (`also`): by which key, whether that has a `bit`, `is` a number or is a time `until` which it is
  * so, and how much that adds to the look's number. With `dye`, the key of the color its collar has and the usual one. With `strides`, how far its legs come for a block it goes and in a tick at most, if its class has an `updateWalkAnimation` of its own.
  */
 export const TYPES = {
-  copper_golem: { says: 'weather_state' },
+  copper_golem: { says: 'weather_state', like: 'carrier' },
   bogged: { says: 'sheared', like: 'skeleton' },
   parched: { like: 'skeleton' },
   frostbite: { baby: true, like: 'zombie' },
@@ -471,18 +472,18 @@ export const TYPES = {
   chicken: { says: 'variant', baby: true, among: ['chicken_variant', ...CLIMATES] },
   sulfur_cube: { baby: true, like: 'cube' },
   drowned: { baby: true, like: 'zombie' },
-  piglin: { baby: true },
-  piglin_brute: {},
-  fox: { says: 'type', baby: true, also: [['flags', 'bit', 1, FOX_SITS], ['flags', 'bit', 32, FOX_SLEEPS]] },
+  piglin: { baby: true, like: 'piglin' },
+  piglin_brute: { like: 'piglin' },
+  fox: { says: 'type', baby: true, like: 'fox', also: [['flags', 'bit', 1, FOX_SITS], ['flags', 'bit', 32, FOX_SLEEPS]] },
   bee: { says: 'flags', baby: true },
   phantom: {},
   axolotl: { says: 'variant', baby: true },
   goat: { baby: true },
   strider: { says: 'suffocating', baby: true, like: 'mount' },
   warden: {},
-  allay: {},
+  allay: { like: 'allay' },
   frog: { says: 'variant', among: ['frog_variant', 'temperate', 'warm', 'cold'], strides: [25, 1] },
-  pillager: {},
+  pillager: { like: 'shooter' },
   wandering_trader: {},
   hoglin: { baby: true },
   zoglin: { baby: true },

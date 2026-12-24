@@ -27,7 +27,7 @@ import likeness_gear.{Worn}
 import mappings.mobs.{MOBS, NEWEST}
 import mounts.{STEERED}
 import nbt.tag.{Form, skip}
-import puppets.{Puppet, Stand, Strings, WEARS}
+import puppets.{BESIDE, Hand, Puppet, Stand, Strings, WEARS}
 import std.java.math.{cos}
 import steps.s777_778.items.{Items}
 import steps.s777_778.maps.{Maps}
@@ -83,6 +83,9 @@ const BRIGHTNESS: u8 = 16
 const REACHES: u8 = 17
 const SHADOW: u8 = 18
 const ITEM: u8 = 23
+/// How a display shows its item, and the number of that for one in the right hand of somebody else.
+const SHOWN_AS: u8 = 24
+const IN_RIGHT_HAND: u8 = 2
 const TEXT: u8 = 23
 const TEXT_LOOKS: u8 = 27
 const END: u8 = 0xFF
@@ -176,6 +179,14 @@ const HAS_BIT: u8 = 1
 const IS_NUMBER: u8 = 2
 const UNTIL: u8 = 3
 const DYE: u8 = 4
+/// These hold something their stand-in would hold elsewhere, or not at all: a piglin, which looks at gold in its other hand, one with a crossbow, and an allay.
+const LIKE_A_PIGLIN: u8 = 5
+const LIKE_A_SHOOTER: u8 = 6
+const LIKE_AN_ALLAY: u8 = 7
+/// This one carries things, which its stand-in doesn't show: a copper golem.
+const LIKE_A_CARRIER: u8 = 8
+/// This one has a thing in its mouth.
+const LIKE_A_FOX: u8 = 9
 /// And how they are held now (`Said.arms`). Only these swing.
 const SWINGING: u8 = 0
 /// With a bow, to where the mob looks (`HumanoidModel.ArmPose.BOW_AND_ARROW`).
@@ -185,12 +196,36 @@ const AIMING: u8 = 1
 const AHEAD: u8 = 2
 const STRETCHED: u8 = 3
 const RAISED: u8 = 4
+/// With a crossbow, to where the mob looks (`AnimationUtils.animateCrossbowHold`). A piglin with a weapon it strikes with, and one that looks at gold
+/// (`AbstractPiglinModel.setupAnim`).
+const SHOOTING: u8 = 5
+const STRIKING: u8 = 6
+const ADMIRING: u8 = 7
+/// Both hold what is carried (`CopperGolemModel.poseHeldItemArmsIfStill`).
+const CARRYING: u8 = 8
+/// It is no arm that holds something, but the head.
+const BITING: u8 = 9
+/// How far up an allay holds what it has (`AllayModel.setupAnim`, while it is in one place), and where: from its feet to the left, up and ahead, for an item seven tenths as
+/// large as in a hand (`AllayModel.translateToHand`). It is a pixel higher here, or the stand that holds it would be too deep in the ground for any light when the allay is on that.
+const OFFERED: f64 = -PI / 3.0
+const OFFERED_AT: Vec = Vec { x: 0.04375, y: 0.28125, z: -0.1875 }
+const OFFERED_BY: f64 = 0.7
+/// Where a game puts an item in a hand, from the shoulder: outwards, down the arm and ahead of it, and where in a baby's (`ItemInHandLayer`).
+const IN_HAND: Vec = Vec { x: 0.0625, y: -0.625, z: 0.125 }
+const IN_A_BABYS: Vec = Vec { x: 0.0, y: -0.28125, z: 0.0625 }
+/// How far back a golem has it (`CopperGolemModel.translateToHand`), with its hand turned by a quarter to the inside.
+const CARRIED: f64 = -0.125
+/// Where a fox has it in its mouth, from where its head is joined, with the hand turned to the fox (`FoxHeldItemLayer`). A game shows it there as it does on the ground, which is a
+/// tenth smaller and a little lower than in a hand (`item/generated`), so its middle is where the two are the same.
+const BITTEN: Vec = Vec { x: -0.06, y: -0.3325, z: -0.5625 }
 /// How much higher the goggles of a harness are while nobody rides, in blocks, and how far they are turned back (`HappyGhastHarnessModel.setupAnim`).
 const GOGGLES_UP: f64 = 1.25
 const GOGGLES_BACK: f64 = -PI / 4.0
 /// A bow by its ID in 26.4, and the slot of what is in the main hand.
 const BOW: i32 = 1031
+const CROSSBOW: i32 = 1517
 const HAND: u8 = 0
+const OTHER_HAND: u8 = 1
 /// And the slot of what a mob wears on its body, which with a cube is what it has inside.
 const BODY: u8 = 6
 
@@ -286,6 +321,9 @@ struct Body {
     grounded: bool = true
     squeezed: f64 = 0.0
     springs_to: f64 = 0.0
+    /// What is in its main hand and in the other, as the server has the stacks, if armor stands hold that (`holds`), and which hands there are stands for.
+    held_in: [List<u8>; 2] = [[], []]
+    hands: List<usize> = []
     /// What a mount wears, which of its look's gear that is as it is shown, and whether anyone rides it.
     wears: Worn = Worn {}
     gear: List<usize> = []
@@ -553,17 +591,27 @@ impl Likeness {
 
     // All that is there for a mob: its displays, what carries them, and its name.
     fn shown_by(self, b: Body) -> List<i32> {
-        var out = self.parts(b).map(|p| p.id)
+        var out = self.drawn(b)
         if b.carrier == b.first { out.push(b.first) }
         if not b.name.is_empty() { out.push(b.first + 1) }
         return out
     }
 
+    // What of that a player sees: its parts and what it holds.
+    fn drawn(self, b: Body) -> List<i32> {
+        var out = self.parts(b).map(|p| p.id)
+        for k in 0usize..b.hands.len() { out.push(self.hand_of(b, k)) }
+        return out
+    }
+
+    // The stand of the hand that is number `k` of those there are stands for. They have the last IDs.
+    fn hand_of(self, b: Body, k: usize) -> i32 { return b.first + self.count(b) - i32.wrap(b.hands.len()) + i32.wrap(k) }
+
     // How many IDs a mob takes: its carrier, its name and a display for each bone.
     fn count(self, b: Body) -> i32 {
         var n = 2
         for (l, _) in self.layers(b) { n += i32.wrap(self.sheets[l.shape].bones.len()) }
-        return n
+        return n + i32.wrap(b.hands.len())
     }
 
     // How many displays a mob has, or would have. One that moves by the clock is told of all the time, so each of its displays costs as much as two.
@@ -573,6 +621,7 @@ impl Likeness {
         var n = 0usize
         for l in self.looks[look].layers { n += self.shown_of(l) }
         for g in b.wears.of(self.looks[look].gear) { for l in self.looks[look].gear[g].layers { n += self.shown_of(l) } }
+        n += b.hands.len()
         return if self.sheets[self.looks[look].layers[0].shape].walk.clock > 0.0 { 2 * n } else { n }
     }
 
@@ -787,6 +836,10 @@ impl Likenesses {
                 }
                 return none
             }
+            if self.holds(b) {
+                // What can't be read is reported by the step that reads it.
+                return match self.takes_in_hand(mut m, mob, mut b, mut r, mut behind) { ok(instead) => some(instead), err(_) => none }
+            }
             // What is in the main hand comes first, if it is told of: the slot, how many there are, and what.
             if (try r.u8()) & 0x7F == HAND {
                 b.bow = (try r.varint()) > 0 and (try r.varint()) == BOW
@@ -885,6 +938,98 @@ impl Likenesses {
         b.inside = inside
         b.look = m.look_of(b.kind, b.variant, b.baby)
         self.settle(mut m, mob, mut b, mut behind)
+    }
+
+    // Whether armor stands hold what the mob does, or a display shows it. Everywhere else its stand-in does, which has it nearly where the mob would.
+    fn holds(self, b: Body) -> bool {
+        if self.is_like(b, LIKE_A_CARRIER) { return true }
+        return self.client < DISPLAYS and (self.is_like(b, LIKE_A_PIGLIN) or self.is_like(b, LIKE_A_SHOOTER) or self.is_like(b, LIKE_AN_ALLAY) or (self.is_like(b, LIKE_A_FOX) and not b.baby))
+    }
+
+    // The hands there are stands for. One comes with the mob, as the server says what is in its hand only after that, and one that came later would have the mob shown anew.
+    // So does the other one of a piglin, which is given gold while a player looks on.
+    fn hands(self, m: Likeness, b: Body) -> List<usize> {
+        if not self.holds(b) { return [] }
+        if self.is_like(b, LIKE_A_CARRIER) or self.is_like(b, LIKE_A_FOX) {
+            // One that sleeps shows nothing, as its head is no longer where it would be.
+            let with = if self.is_like(b, LIKE_A_FOX) { BITING } else { CARRYING }
+            return if m.layers(b).any(|l| m.sheets[l.0.shape].bones.any(|bone| is_right_hand(bone.role, with))) { [0] } else { [] }
+        }
+        return if not b.held_in[1].is_empty() or (self.is_like(b, LIKE_A_PIGLIN) and not b.baby) { [0, 1] } else { [0] }
+    }
+
+    // What the mob holds and wears now. Gives the packet for its stand-in, which holds nothing while the stands do.
+    fn takes_in_hand(self, m: mut Likeness, mob: i32, b: mut Body, r: mut Reader, behind: mut List<Drawn>) -> List<u8> ! Error {
+        var (bare, full) = (Writer.new(), Writer.new())
+        bare.varint(mob)
+        full.varint(mob)
+        var news: [bool; 2] = [false, false]
+        loop {
+            let which = try r.u8()
+            let slot = which & 0x7F
+            // As the server has it: what `value` writes is for older games.
+            let from = r.mark()
+            var gone = Writer.new()
+            try value(self.items, STACK, mut r, mut gone)
+            let to = r.mark()
+            r.seek(from)
+            let bytes = try r.bytes(to - from)
+            full.u8(which)
+            full.raw(bytes)
+            bare.u8(which)
+            if slot == HAND or slot == OTHER_HAND {
+                bare.varint(0)
+                let k = usize(slot)
+                let it: List<u8> = if bytes[0] == 0 { [] } else { bytes }
+                news[k] = it != b.held_in[k]
+                b.held_in[k] = it
+            } else {
+                bare.raw(bytes)
+            }
+            if which & 0x80 == 0 { break }
+        }
+        if b.first == 0 {
+            b.hands = self.hands(m, b)
+        } else if self.hands(m, b) != b.hands {
+            self.hide(m, mob, mut b, mut behind)
+            self.settle(mut m, mob, mut b, mut behind)
+        } else if self.client >= DISPLAYS {
+            for (n, k) in b.hands.enumerate() { if news[k] { behind.push(self.shows(m.hand_of(b, n), b.held_in[k], false)) } }
+            self.turn(m, mut b, mut behind)
+        } else if b.dressed == 0 {
+            for (n, k) in b.hands.enumerate() { if news[k] { self.strings.hold(m.hand_of(b, n), which_hand(k), b.held_in[k], mut behind) } }
+        }
+        return if b.unseen { bare.into_bytes() } else { full.into_bytes() }
+    }
+
+    // Has display `id` show the stack `it` as something in a hand. One that is `new` hears how long its moves take too.
+    fn shows(self, id: i32, it: List<u8>, new: bool) -> Drawn {
+        var w = Writer.new()
+        w.varint(id)
+        if new {
+            for index in [TAKES, TURN_TAKES] {
+                w.u8(index)
+                w.varint(INT)
+                w.varint(TICKS)
+            }
+        }
+        w.u8(ITEM)
+        w.varint(STACK)
+        if it.is_empty() { w.varint(0) } else { w.raw(it) }
+        if new {
+            w.u8(SHOWN_AS)
+            w.varint(BYTE)
+            w.u8(IN_RIGHT_HAND)
+        }
+        w.u8(END)
+        // The stack is the server's, so it goes through the steps.
+        return Drawn { id: self.metadata, body: w.into_bytes() }
+    }
+
+    // Takes what the mob holds from its stand-in while stands hold it, or gives it back.
+    fn hands_over(self, mob: i32, b: Body, back: bool, out: mut List<Drawn>) {
+        if b.held_in[0].is_empty() and b.held_in[1].is_empty() { return }
+        out.push(self.strings.gives(mob, if back { [(HAND, b.held_in[0].copy()), (OTHER_HAND, b.held_in[1].copy())] } else { [(HAND, []), (OTHER_HAND, [])] }))
     }
 
     // The stack in `slot` as the server has it, empty if there is none, or nothing if the packet doesn't tell of that slot.
@@ -1155,7 +1300,10 @@ impl Likenesses {
         // The steps know of some of the armor stands, and 1.17 has a packet for each that goes.
         out.push(told(if self.client < DISPLAYS { 0 } else { GOES }, self.removed, listed(if b.left.is_empty() { m.shown_by(b) } else { b.left.copy() }), [ids(0usize), NONE, NONE]))
         b.left.clear()
-        if b.unseen { out.push(self.flagged(id, b.flags)) }
+        if b.unseen {
+            out.push(self.flagged(id, b.flags))
+            if not b.hands.is_empty() { self.hands_over(id, b, true, mut out) }
+        }
         b.unseen = false
         b.first = 0
         b.red = 0
@@ -1165,6 +1313,7 @@ impl Likenesses {
     fn show(self, m: mut Likeness, id: i32, b: mut Body, out: mut List<Drawn>) {
         let look = b.look else return
         b.gear = b.wears.of(m.looks[look].gear)
+        b.hands = self.hands(m, b)
         if m.next > MOB_IDS.1 - m.count(b) { m.next = MOB_IDS.0 }
         b.first = m.next
         m.next += m.count(b)
@@ -1230,13 +1379,19 @@ impl Likenesses {
             w.u8(END)
             out.push(told(if p.number == INSIDE { 0 } else { MODELS + 3 * (p.number - MOB_BASE) }, self.metadata, w, [number(0usize), floats(from), NONE]))
         }
+        for (n, k) in b.hands.enumerate() {
+            // The steps have to know of this display too.
+            out.push(Drawn { id: self.spawn, body: self.arrival(m.hand_of(b, n), self.display, b.at).body[HEAD..] })
+            out.push(self.shows(m.hand_of(b, n), b.held_in[k], true))
+        }
+        if not b.hands.is_empty() { self.hands_over(id, b, false, mut out) }
         self.pose(m, b, TICKS, true, false, false, false, mut out)
         if not b.name.is_empty() { self.name(m.looks[look].high, b, mut out) }
         var w = Writer.new()
         w.varint(b.carrier)
         w.raw(listed(m.shown_by(b).filter(|one| one != b.carrier)).into_bytes())
         out.push(told(SEATS, self.riders, w, [number(0usize), ids(ID), NONE]))
-        if self.client >= TURNS { self.face(parts, b.carrier, b.said.body, mut out) }
+        if self.client >= TURNS { self.face(m.drawn(b), b.carrier, b.said.body, mut out) }
         if b.flags & GLOWS != 0 { self.glow(m, b, mut out) }
     }
 
@@ -1248,6 +1403,7 @@ impl Likenesses {
             let at = joints(bones)[p.bone]
             b.puppet.stands.push(if p.number == INSIDE { Stand.of_block(p.id, b.baby) } else { Stand.new(p.id, is_small(bones[p.bone], at, by_box), is_thin(bones[p.bone], at, by_box), p.shines) })
         }
+        for (n, k) in b.hands.enumerate() { b.puppet.stands.push(Stand.holding(m.hand_of(b, n), self.is_like(b, LIKE_AN_ALLAY), which_hand(k))) }
         if not b.name.is_empty() { b.puppet.stands.push(Stand.bare(b.first + 1)) }
         let yaw = degrees_to_angle(f32.nearest(b.body))
         b.placed = self.stance(m, b, TICKS)
@@ -1263,6 +1419,7 @@ impl Likenesses {
         if m.now - b.came < PACE {
             b.unseen = true
             out.push(self.flagged(id, self.unseen(b.flags)))
+            if not b.hands.is_empty() { self.hands_over(id, b, false, mut out) }
         }
     }
 
@@ -1271,9 +1428,11 @@ impl Likenesses {
         b.dressed = 0
         self.color(m, b, b.red != 0 or b.dead, mut out)
         for p in m.parts(b) { if p.number == INSIDE { self.strings.wear(p.id, b.inside, 0, mut out) } }
+        for (n, k) in b.hands.enumerate() { if not b.held_in[k].is_empty() { self.strings.hold(m.hand_of(b, n), which_hand(k), b.held_in[k], mut out) } }
         if b.unseen { return }
         b.unseen = true
         out.push(self.flagged(id, self.unseen(b.flags)))
+        if not b.hands.is_empty() { self.hands_over(id, b, false, mut out) }
     }
 
     // How a mob holds itself: as its client has it now, or as it will be there when a move's ticks have passed.
@@ -1382,7 +1541,7 @@ impl Likenesses {
     // On armor stands it is the stand-in that glows: a game draws the outline of an armor stand too, whoever sees that, with its sticks and its plate.
     fn glow(self, m: Likeness, b: Body, out: mut List<Drawn>) {
         if self.client < DISPLAYS { return }
-        for p in m.parts(b) { out.push(self.flagged(p.id, b.flags & GLOWS)) }
+        for id in m.drawn(b) { out.push(self.flagged(id, b.flags & GLOWS)) }
     }
 
     fn color(self, m: Likeness, b: Body, red: bool, out: mut List<Drawn>) {
@@ -1408,11 +1567,11 @@ impl Likenesses {
     }
 
     // `entity_look` for each display. For the carrier it is `entity_move_look` with a step of nothing where a game takes the other for a halt.
-    fn face(self, parts: List<Shown>, carrier: i32, yaw: u8, out: mut List<Drawn>) {
-        for p in parts {
+    fn face(self, displays: List<i32>, carrier: i32, yaw: u8, out: mut List<Drawn>) {
+        for id in displays {
             var w = Writer.new()
-            w.varint(p.id)
-            if p.id == carrier and self.client >= HALTS_FROM and self.client <= HALTS_TO {
+            w.varint(id)
+            if id == carrier and self.client >= HALTS_FROM and self.client <= HALTS_TO {
                 w.varint(0)
                 for _ in 0..3 { w.i16(0) }
                 w.u8(yaw)
@@ -1449,7 +1608,7 @@ impl Likenesses {
         b.said = after_this
         if swings or springs { b.stepped = m.now }
         let turns = after_this.body != before.body
-        if turns and self.client >= TURNS { self.face(m.parts(b), b.carrier, after_this.body, mut out) }
+        if turns and self.client >= TURNS { self.face(m.drawn(b), b.carrier, after_this.body, mut out) }
         let all = springs or (turns and self.client < TURNS)
         if all or looks or swings or arms { self.pose(m, b, TICKS, all, looks, swings, arms, mut out) }
         if springs { self.stretch(m, b, mut out) }
@@ -1479,6 +1638,10 @@ impl Likenesses {
         return match its.like {
             LIKE_A_SKELETON => if not b.attacks { SWINGING } else if b.bow { AIMING } else { AHEAD },
             LIKE_A_ZOMBIE => if b.attacks { RAISED } else { STRETCHED },
+            LIKE_A_SHOOTER => if item_of(b.held_in[0]) == CROSSBOW { SHOOTING } else { SWINGING },
+            LIKE_A_PIGLIN => if not b.held_in[1].is_empty() { ADMIRING } else if not b.attacks or b.held_in[0].is_empty() { SWINGING } else if item_of(b.held_in[0]) == CROSSBOW { SHOOTING } else { STRIKING },
+            LIKE_A_CARRIER => if b.held_in[0].is_empty() { SWINGING } else { CARRYING },
+            LIKE_A_FOX => BITING,
             _ => SWINGING,
         }
     }
@@ -1498,25 +1661,36 @@ impl Likenesses {
                 let along = all or itself or (i > 0 and those[bone.on])
                 those.push(along)
                 if along and not bone.is_empty() {
-                    var w = Writer.new()
-                    w.varint(id)
-                    takes_from_now(mut w, takes)
-                    w.u8(TRANSLATION)
-                    w.varint(VECTOR)
-                    let from = w.len()
                     let (as_now, at) = poses[i]
-                    for n in [at.x, at.y * tall, at.z] { w.f32(f32.nearest(n)) }
-                    w.u8(TURNED)
-                    w.varint(QUATERNION)
-                    let turns_from = w.len()
                     // A display shows an item from behind, and what a cube has inside is a block that faces the way the cube does.
-                    for n in if layer.number == INSIDE { after(as_now, around(1, PI)) } else { as_now } { w.f32(f32.nearest(n)) }
-                    w.u8(END)
-                    out.push(told(if takes == TICKS { POSES } else { FALLING }, self.metadata, w, [number(0usize), floats(from), turn(turns_from)]))
+                    out.push(self.placed(id, takes, Vec { x: at.x, y: at.y * tall, z: at.z }, if layer.number == INSIDE { after(as_now, around(1, PI)) } else { as_now }))
+                }
+                if along and bone.role == Role.OtherArm and not b.hands.is_empty() {
+                    let (as_held, from, there) = in_hand(some(poses[i]), poses[0].0, b.said.arms, b.baby, 0)
+                    let at = turned(as_held, there)
+                    // A game turns an item over that is in a hand (`ItemInHandLayer`).
+                    out.push(self.placed(m.hand_of(b, 0), takes, Vec { x: from.x + at.x, y: from.y + at.y, z: from.z + at.z }, after(as_held, around(0, PI / 2.0))))
                 }
                 id += 1
             }
         }
+    }
+
+    // Has display `id` be at `at` from the mob's feet, turned by `as_now`, in `takes` ticks.
+    fn placed(self, id: i32, takes: i32, at: Vec, as_now: [f64; 4]) -> Drawn {
+        var w = Writer.new()
+        w.varint(id)
+        takes_from_now(mut w, takes)
+        w.u8(TRANSLATION)
+        w.varint(VECTOR)
+        let from = w.len()
+        for n in [at.x, at.y, at.z] { w.f32(f32.nearest(n)) }
+        w.u8(TURNED)
+        w.varint(QUATERNION)
+        let turns_from = w.len()
+        for n in as_now { w.f32(f32.nearest(n)) }
+        w.u8(END)
+        return told(if takes == TICKS { POSES } else { FALLING }, self.metadata, w, [number(0usize), floats(from), turn(turns_from)])
     }
 
     // Where each bone is from the mob's feet, and how it is turned. The mob is as large as `fit` says.
@@ -1541,9 +1715,10 @@ fn held(sheet: Sheet, whole: [f64; 4], s: Stance, fit: Fit) -> List<([f64; 4], V
         let (on, from) = if i == 0 { (whole, Vec()) } else { out[bone.on] }
         var (angles, joined) = (bone.turn, bone.at)
         match bone.role {
+            // One that admires something looks at that.
             Role.Looks => {
-                angles[0] += pitch
-                angles[1] = head
+                angles[0] += if s.arms == ADMIRING { 0.5 } else { pitch }
+                angles[1] = if s.arms == ADMIRING { 0.0 } else { head }
             },
             Role.Turns => angles[1] = head,
             Role.Leg => angles[0] = swing * 1.4,
@@ -1557,6 +1732,21 @@ fn held(sheet: Sheet, whole: [f64; 4], s: Stance, fit: Fit) -> List<([f64; 4], V
                         angles[0] = pitch - PI / 2.0
                         angles[1] = head + 0.1 * side - (if side < 0.0 { 0.4 } else { 0.0 })
                     },
+                    // The right arm has the crossbow, and the left one the trigger.
+                    SHOOTING => {
+                        angles[0] = pitch + (if side > 0.0 { 0.1 - PI / 2.0 } else { -1.5 })
+                        angles[1] = head + (if side > 0.0 { 0.3 } else { -0.6 })
+                    },
+                    STRIKING => angles[0] = if side > 0.0 { -1.8 } else { swing },
+                    CARRYING => {
+                        angles[0] = -0.87266463
+                        angles[1] = 0.1134464 * side
+                        angles[2] = 0.064577185 * side
+                    },
+                    ADMIRING => {
+                        angles[0] = if side > 0.0 { -swing } else { -0.9 }
+                        angles[1] = if side > 0.0 { 0.0 } else { -0.5 }
+                    },
                     _ => {
                         angles[0] = -PI / (if s.arms == RAISED { 1.5 } else if s.arms == STRETCHED { 2.25 } else { 2.0 })
                         angles[1] = 0.1 * side
@@ -1569,7 +1759,8 @@ fn held(sheet: Sheet, whole: [f64; 4], s: Stance, fit: Fit) -> List<([f64; 4], V
             },
             Role.Still => {},
         }
-        if walks {
+        // Arms that hold something don't go with the steps.
+        if walks and (s.arms == SWINGING or (bone.role != Role.Arm and bone.role != Role.OtherArm)) {
             if let by = sheet.walk.at(i, s.phase) {
                 for axis in 0usize..3 { angles[axis] += by[axis] * strength }
                 joined = Vec { x: joined.x + by[3] * strength, y: joined.y + by[4] * strength, z: joined.z + by[5] * strength }
@@ -1586,17 +1777,57 @@ fn held(sheet: Sheet, whole: [f64; 4], s: Stance, fit: Fit) -> List<([f64; 4], V
     return out
 }
 
-// How the parts of a mob at `at` that holds itself as `s` are turned, and where they are. The whole mob is turned by `whole`. The last is its name, if it has one.
+fn which_hand(k: usize) -> Hand { return if k == 0 { Hand.Right } else { Hand.Left } }
+
+// The number of the item in stack `it`, or -1 if that is nothing.
+fn item_of(it: List<u8>) -> i32 {
+    var r = Reader.new(it.copy())
+    // How many there are, and then what.
+    let many = match r.varint() { ok(n) => n, err(_) => 0 }
+    if many <= 0 { return -1 }
+    return match r.varint() { ok(id) => id, err(_) => -1 }
+}
+
+// How what is in hand `k` is turned with it, where the shoulder is from the mob's feet, and where a game puts the item from there, as it is turned. `arm` is that arm as it is
+// held, and none is an allay's.
+fn in_hand(arm: ([f64; 4], Vec)?, whole: [f64; 4], arms: u8, baby: bool, k: usize) -> ([f64; 4], Vec, Vec) {
+    let out = if k == 0 { -1.0 } else { 1.0 }
+    let (as_held, from) = arm else return (after(whole, around(0, OFFERED)), turned(whole, OFFERED_AT), Vec { x: out * IN_HAND.x * OFFERED_BY, y: IN_HAND.y * OFFERED_BY, z: IN_HAND.z * OFFERED_BY })
+    if arms == BITING { return (after(as_held, around(1, PI)), from, BITTEN) }
+    if arms == CARRYING { return (after(as_held, around(1, -out * PI / 2.0)), from, Vec { x: out * IN_HAND.x, y: IN_HAND.y, z: IN_HAND.z + CARRIED }) }
+    let there = if baby { IN_A_BABYS } else { IN_HAND }
+    return (as_held, from, Vec { x: out * there.x, y: there.y, z: there.z })
+}
+
+// Whether that part has what is in the right hand of a mob that has its arms that way. A fox has it in its mouth.
+fn is_right_hand(role: Role, arms: u8) -> bool { return role == (if arms == BITING { Role.Looks } else { Role.OtherArm }) }
+
+// How the parts of a mob at `at` that holds itself as `s` are turned, and where they are. The whole mob is turned by `whole`. What it holds comes behind them, and the last is its name, if it has one.
 fn stood(m: Likeness, b: Body, at: Vec, whole: [f64; 4], s: Stance) -> (List<[f64; 4]>, List<Vec>) {
     var (turns, places) = (List<[f64; 4]>(), List<Vec>())
     let look = b.look else return (turns, places)
+    // What holds the thing in its right hand, and the left arm.
+    var arms: [([f64; 4], Vec)?; 2] = [none, none]
     for (l, fit) in m.layers(b) {
         let poses = held(m.sheets[l.shape], whole, s, fit ?? Fit {})
         for (i, bone) in m.sheets[l.shape].bones.enumerate() {
+            if is_right_hand(bone.role, s.arms) { arms[0] = some(poses[i]) }
+            if bone.role == Role.Arm { arms[1] = some(poses[i]) }
             if bone.is_empty() { continue }
             turns.push(poses[i].0)
             places.push(Vec { x: at.x + poses[i].1.x, y: at.y + poses[i].1.y, z: at.z + poses[i].1.z })
         }
+    }
+    // A stand that holds something has its shoulder beside its middle, the way it faces. The item is where a game puts it in that hand, and has to be where it is in the mob's.
+    let faces = around(1, -f64(angle_to_degrees(degrees_to_angle(f32.nearest(b.body)))) * PI / 180.0)
+    for k in b.hands {
+        // One without arms is an allay, for which a small stand holds it.
+        let (as_held, from, there) = in_hand(arms[k], whole, s.arms, b.baby, k)
+        let (out, size) = (if k == 0 { -1.0 } else { 1.0 }, if arms[k] == none { 0.5 } else { 1.0 })
+        let along = turned(as_held, Vec { x: there.x - out * IN_HAND.x * size, y: there.y - IN_HAND.y * size, z: there.z - IN_HAND.z * size })
+        let beside = turned(faces, Vec { x: out * BESIDE * size, y: 0.0, z: 0.0 })
+        turns.push(as_held)
+        places.push(Vec { x: at.x + from.x + along.x - beside.x, y: at.y + from.y + along.y - beside.y, z: at.z + from.z + along.z - beside.z })
     }
     if not b.name.is_empty() {
         turns.push(around(1, 0.0))
