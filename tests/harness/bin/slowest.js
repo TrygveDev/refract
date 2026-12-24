@@ -65,6 +65,9 @@ function run (protocol, bound, sent, more) {
   })
 }
 
+// A player on 1.8 turns the pack on by themselves. As if they had.
+const ON = ['--settings', 'newer_textures_1_8 = true']
+
 // What each packet of `sent` took.
 async function spentOn (protocol, bound, sent, more = []) {
   const runs = [await run(protocol, bound, sent, more)]
@@ -109,7 +112,7 @@ async function dressed (protocol) {
   const answer = packets.length
   for (const result of [3, 0]) packets.push([1, serializePacket(own, 'play', 'toServer', 'resource_pack_receive', { hash: '0'.repeat(40), uuid: PACK, result })])
   for (let i = 0; i < 200; i++) packets.push(down('keep_alive', { keepAliveId: [0, i] }))
-  const spent = await spentOn(protocol, 'both', Buffer.concat(packets.map(([way, p]) => both(way, p))), ['--pack', PACK_URL, '--settings', 'newer_textures_1_8 = true'])
+  const spent = await spentOn(protocol, 'both', Buffer.concat(packets.map(([way, p]) => both(way, p))), ['--pack', PACK_URL, ...ON])
   if (!ms && Math.max(...spent.slice(answer)) < 50) throw new Error(`${protocol}: nothing waited for the answer about the pack`)
   return [{ name: 'the join of a player who takes the pack', dressed: true, spent: Math.max(...spent.slice(answer)) }]
 }
@@ -118,7 +121,7 @@ async function dressed (protocol) {
 async function visit (protocol) {
   const there = town(protocol)
   if (!there) return null
-  const spent = await spentOn(protocol, 'both', there.input, ['--pack', PACK_URL])
+  const spent = await spentOn(protocol, 'both', there.input, ['--pack', PACK_URL, ...ON])
   const { from, to } = there.parts.find(p => p.name === 'a walk')
   const each = spent.slice(from, to).reduce((a, b) => a + b, 0) / there.ticks
   if (!ms && each < 2) throw new Error(`${protocol}: the town has no displays, a tick of the walk takes ${each}k turns`)
