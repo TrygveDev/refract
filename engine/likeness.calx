@@ -197,6 +197,8 @@ pub struct Likenesses {
     /// The server's IDs of the player's own moves.
     pub stands: i32
     pub stands_and_looks: i32
+    /// The client's ID of a click on an entity.
+    pub clicks: i32
     /// The server's ID of what one of its registries has.
     pub registry: i32
 }
@@ -253,10 +255,11 @@ struct Body {
     /// When its legs were last told of.
     stepped: i64 = 0
     /// Its parts as armor stands. They have nothing on until `dressed`, and the stand-in may be seen until then. When it died, whether it has moved since they were told a
-    /// place, and how it stood and moved then, and when their heads were last turned.
+    /// place, and how it stood and moved then, and when their heads were last turned. `called` is whether its name is seen.
     puppet: Puppet = Puppet {}
     dressed: i64 = 0
     unseen: bool = false
+    called: bool = false
     died: i64 = 0
     moved: bool = false
     placed: Stance = Stance {}
@@ -395,11 +398,19 @@ impl Likeness {
         return b.first != 0 and self.sheets[self.looks[look].layers[0].shape].walk.clock > 0.0
     }
 
+    // How far a mob is from the player, times itself.
+    fn far(self, b: Body) -> f64 {
+        let eye = self.eye else return 0.0
+        let (x, y, z) = (b.at.x - eye.x, b.at.y - eye.y, b.at.z - eye.z)
+        return x * x + y * y + z * z
+    }
+
+    // Whether the name of a mob on armor stands is seen. A game shows one that isn't always shown to who aims at the mob, and a stand can't tell.
+    fn calls(self, b: Body) -> bool { return not b.name.is_empty() and (b.named or self.far(b) < 64.0 * f64(NEAR) * 64.0 * f64(NEAR)) }
+
     // How many ticks pass between two turns of a mob's parts on armor stands.
     fn every(self, b: Body) -> i64 {
-        let eye = self.eye else return 1
-        let (x, y, z) = (b.at.x - eye.x, b.at.y - eye.y, b.at.z - eye.z)
-        let far = x * x + y * y + z * z
+        let far = self.far(b)
         return if far < CLOSE * CLOSE { 1 } else if far < 4.0 * CLOSE * CLOSE { 2 } else { 3 }
     }
 
@@ -481,8 +492,8 @@ pub fn sheets_message(sheets: List<List<u8>>) -> List<u8> {
 }
 
 /// What a client of protocol `client` needs on a server of protocol `server`, whose play packets are `packets` to the client and `back` from it, and whose packets to
-/// one that hasn't joined yet are `before`. None if nothing can wear a model there, if its game has every mob, or if the server is one that this doesn't read.
-pub fn likenesses(client: i32, server: i32, packets: List<str>, back: List<str>, before: List<str>) -> Likenesses? {
+/// one that hasn't joined yet are `before`. The client's own to the server are `clicks`. None if nothing can wear a model there, if its game has every mob, or if the server is one that this doesn't read.
+pub fn likenesses(client: i32, server: i32, packets: List<str>, back: List<str>, before: List<str>, clicks: List<str>) -> Likenesses? {
     if server != NEWEST or client < STANDS or not MOBS.to_list().any(|m| client < m.2) { return none }
     let ok(names) = Maps.between(778, 777) else return none
     let kind = |name: str| MOBS.to_list().position(|m| m.0 == name)
@@ -519,6 +530,7 @@ pub fn likenesses(client: i32, server: i32, packets: List<str>, back: List<str>,
         stands: place(back, "position"),
         stands_and_looks: place(back, "position_look"),
         registry: place(before, "registry_data"),
+        clicks: place(clicks, "use_entity"),
     })
 }
 
@@ -995,7 +1007,8 @@ impl Likenesses {
         let (_, places) = stood(m, b, b.at, around(1, -f64(angle_to_degrees(yaw)) * PI / 180.0), b.placed)
         let (turns, _) = stood(m, b, b.at, around(1, 0.0), b.placed)
         self.strings.arrive(mut b.puppet, places, turns, yaw, m.now, mut out)
-        if not b.name.is_empty() { self.strings.name(b.first + 1, b.name, mut out) }
+        b.called = m.calls(b)
+        if not b.name.is_empty() { self.strings.name(b.first + 1, b.name, b.called, mut out) }
         b.dressed = m.now + PACE
         // One that has just come has nothing to be seen of until then, so that it doesn't change before the player's eyes.
         if m.now - b.came < PACE {
@@ -1042,6 +1055,10 @@ impl Likenesses {
     // Has the armor stands of a mob do what it does in this tick. Whether there is more to come that no packet tells of.
     fn act(self, m: Likeness, b: mut Body, out: mut List<Drawn>) -> bool {
         self.walk(m, mut b, mut out)
+        if m.calls(b) != b.called {
+            b.called = not b.called
+            self.strings.name(b.first + 1, [], b.called, mut out)
+        }
         let falls = b.dead and m.now - b.died <= i64(FALLS) + 1
         let s = self.stance(m, b, 0)
         let turns = falls or not s.is_like(b.posed)
@@ -1314,6 +1331,23 @@ fn stood(m: Likeness, b: Body, at: Vec, whole: [f64; 4], s: Stance) -> (List<[f6
 fn fallen(m: Likeness, b: Body, more: f64) -> [f64; 4] {
     if not b.dead { return around(2, 0.0) }
     return around(2, -((f64.nearest(m.now - b.died) + more) / 20.0 * 1.6).max(0.0).min(1.0).sqrt() * PI / 2.0)
+}
+
+/// The client's click on an entity, whose number is in front of `body` in every version. Armor stands lie within the mob's own box, but one may look out of it.
+pub fn clicked(m: Likeness, body: own List<u8>) -> List<u8> {
+    var r = Reader.new(body)
+    if let ok(what) = r.varint() {
+        if what >= MOB_IDS.0 and what <= MOB_IDS.1 {
+            for (mob, b) in m.mobs {
+                if b.first == 0 or what < b.first or not m.shown_by(b).contains(what) { continue }
+                var w = Writer.new()
+                w.varint(mob)
+                w.raw(r.rest())
+                return w.into_bytes()
+            }
+        }
+    }
+    return r.into_bytes()
 }
 
 // The flags of a stand-in nobody sees. What glows is the mob in its place.

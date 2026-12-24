@@ -50,7 +50,7 @@ fn a_sheet_of(bones: List<(u8, u8, f32, f32, f32)>, walk: Walk) -> List<u8> {
 pub struct Client {
     pub protocol: i32
     l: Likenesses
-    m: Likeness
+    pub m: Likeness
     now: i64 = 1
     // All it got, as the engine sends it.
     all: List<Drawn> = []
@@ -60,7 +60,7 @@ pub fn joined(protocol: i32, most: usize) -> Client { return walking(protocol, m
 
 pub fn walking(protocol: i32, most: usize, walk: Walk) -> Client {
     let back = packet_names(SERVER, State.Play, Bound.Serverbound)
-    let l = likenesses(protocol, SERVER, packet_names(SERVER, State.Play, Bound.Clientbound), back, packet_names(SERVER, State.Configuration, Bound.Clientbound)) else panic("{protocol} has every mob")
+    let l = likenesses(protocol, SERVER, packet_names(SERVER, State.Play, Bound.Clientbound), back, packet_names(SERVER, State.Configuration, Bound.Clientbound), packet_names(protocol, State.Play, Bound.Serverbound)) else panic("{protocol} has every mob")
     var m = Likeness.new()
     var looks: List<Mob> = [
         Mob { kind: kind_of("copper_golem"), look: 0, shadow: 0.5, high: 0.98, layers: [Layer { shape: 0, shines: false, number: MOB_BASE }] },

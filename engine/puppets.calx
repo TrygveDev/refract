@@ -238,17 +238,19 @@ impl Strings {
         out.push(told(kind, self.equipment, w, [number(0usize), NONE, NONE]))
     }
 
-    /// Has the client show `name`, a text, over a bare stand.
-    pub fn name(self, id: i32, name: List<u8>, out: mut List<Drawn>) {
+    /// Has the client show the text `name` over a bare stand, or not. Without one it has the text already.
+    pub fn name(self, id: i32, name: List<u8>, shows: bool, out: mut List<Drawn>) {
         var w = Writer.new()
         w.varint(id)
-        w.u8(NAME)
-        w.varint(NO_OR_COMPONENT)
-        w.bool(true)
-        w.raw(name)
+        if not name.is_empty() {
+            w.u8(NAME)
+            w.varint(NO_OR_COMPONENT)
+            w.bool(true)
+            w.raw(name)
+        }
         w.u8(NAMED)
         w.varint(YES)
-        w.bool(true)
+        w.bool(shows)
         w.u8(END)
         out.push(Drawn { id: self.metadata, body: w.into_bytes() })
     }

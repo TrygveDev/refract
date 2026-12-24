@@ -1,6 +1,7 @@
 /// Mobs on armor stands (`puppets`), as a game shows them that moves a stand over three ticks and turns its head at once.
 module puppets_test
 
+import likeness.{clicked}
 import likeness_test.{Client, GOLEM, OLDER, id_of, joined, walking}
 import std.java.math.{cos, sin}
 import textures.bones.{SMALL_JOINT}
@@ -252,6 +253,36 @@ fn one_that_is_hurt_is_red_for_half_a_second() ! Error {
         for _ in 0..10 { try g.takes(c.waits(1)) }
         assert(g.stands().map(|s| s.wears.copy()) == plain, "{client}")
     }
+}
+
+@test
+fn a_click_on_a_stand_is_one_on_the_mob() ! Error {
+    let (c, g) = try a_golem(340, Walk {})
+    for (id, _) in g.things {
+        var w = Writer.new()
+        w.varint(id)
+        w.raw([0, 1])
+        var r = Reader.new(clicked(c.m, w.into_bytes()))
+        assert((try r.varint()) == GOLEM and r.rest() == [0, 1])
+    }
+    // One on something else stays what it is.
+    assert(clicked(c.m, [5, 1]) == [5, 1])
+}
+
+@test
+fn a_name_that_is_not_always_shown_is_seen_from_near() ! Error {
+    var c = joined(754, 8usize)
+    c.looks_from(9.0)
+    _ = c.spawns(GOLEM, 0.0)
+    // Three parts and one for the name, whose data ends with whether that is shown.
+    let all = c.is_told(GOLEM, 0, "Rusty", 0)
+    assert(all.filter(|p| p.0 == "spawn_entity").len() == 4usize)
+    let shown = |told: List<(String, List<u8>)>| told.filter(|p| p.0 == "entity_metadata" and p.1.len() > 4 and p.1[p.1.len() - 4..p.1.len() - 2] == [3u8, 8]).map(|p| p.1[p.1.len() - 2])
+    assert(shown(all) == [0u8])
+    c.looks_from(3.0)
+    assert(shown(c.waits(1)) == [1u8])
+    c.looks_from(5.0)
+    assert(shown(c.waits(1)) == [0u8])
 }
 
 @test

@@ -77,7 +77,7 @@ import refused.{Clicked, Refusals, refusals}
 import hold.{ANSWER_TICKS, Held, Kept}
 import kept_packs.{ANSWER, OFFERS, PackPackets, Packs, pack_packets}
 import later.{FORGET, Late, Later, WORK}
-import likeness.{Likeness, Likenesses, likenesses}
+import likeness.{Likeness, Likenesses, clicked, likenesses}
 import mob_clicks.{FOLLOWED, Hands, MobClicks, mob_clicks}
 import mappings.mobs.{MOBS}
 import moods.{Moods, moods}
@@ -837,7 +837,7 @@ impl Atlas {
             if let f = followed { looks = looks or f.watched().contains(id) }
             looked_at.push(looks)
         }
-        let alike_mobs = likenesses(client, server, nodes[top].value.names[play], nodes[top].value.names[table_index(State.Play, Bound.Serverbound)], nodes[top].value.names[table_index(State.Configuration, Bound.Clientbound)])
+        let alike_mobs = likenesses(client, server, nodes[top].value.names[play], nodes[top].value.names[table_index(State.Play, Bound.Serverbound)], nodes[top].value.names[table_index(State.Configuration, Bound.Clientbound)], nodes[0].value.names[table_index(State.Play, Bound.Serverbound)])
         // One to a line, so that two branches that each add one don't get in each other's way.
         let routes = Shared(Routes {
             dir: dir,
@@ -1809,7 +1809,7 @@ impl Translator {
             if let v = mood { self.send_all([v], mut out) }
         } else {
             let first = out.to_server.len()
-            let told = if way == Bound.Clientbound { self.follow_registry(entry, id, body) } else { body }
+            let told = if way == Bound.Clientbound { self.follow_registry(entry, id, body) } else { self.aim(entry, id, body) }
             self.deliver(entry, way, id, told, 0, mut out)
             if way == Bound.Serverbound {
                 self.mend_stacks(id, first, mut out)
@@ -2279,6 +2279,13 @@ impl Translator {
         let l = routes.value.likenesses else return body
         if id != l.registry or self.session.state(entry, Bound.Clientbound) != State.Configuration { return body }
         return l.lists(mut self.likeness, body)
+    }
+
+    // A click on a part of a mob that is shown as it is, is one on the mob (`likeness`). Gives the client's packet `id` back.
+    fn aim(self, entry: usize, id: i32, body: own List<u8>) -> List<u8> {
+        let l = self.routes.value.likenesses else return body
+        if id != l.clicks or self.session.state(entry, Bound.Serverbound) != State.Play { return body }
+        return clicked(self.likeness, body)
     }
 
     // Has the mobs that are shown as they are go on with what they do, once a tick.
