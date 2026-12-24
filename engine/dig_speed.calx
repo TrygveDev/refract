@@ -845,6 +845,8 @@ impl DigSpeeds {
         let body = w.into_bytes()
         var waits = not d.kept.is_empty()
         if action == START {
+            // Something new stands there by now, or the client wouldn't dig it.
+            if d.gone == some(at) { d.gone = none }
             if let a = d.again {
                 if a.at == at { d.again = some(Again { at: at, state: a.state, held: a.held, hit: d.now }) }
             }

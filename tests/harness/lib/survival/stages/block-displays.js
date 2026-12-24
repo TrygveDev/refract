@@ -4,6 +4,7 @@ import { MOST_USES, shownOn, stateText } from '../../../../../tools/textures/sho
 import { below } from '../../../../../tools/textures/mappings.js'
 import { at, spot } from '../context.js'
 import { listen } from '../entities.js'
+import { held } from './one-click.js'
 
 /** The number of the first model (`COAT_NUMBERS` in tools/textures/coats.js). */
 const FIRST = 14100000
@@ -126,8 +127,7 @@ export default {
       await ctx.give(36, 'diamond_pickaxe')
       await client.select(0)
       await ctx.until(() => client.bot?.entity.onGround ?? true, 2000)
-      await client.dig(dug.pos, { ms: client.digMs(dug.pos) })
-      if (!await ctx.until(() => server.hasBlock(dug.pos, 'air'), 6000)) ctx.problem(`${name(dug.id)} was dug, and the server still has it`)
+      if ((await held(ctx, dug.pos, 6000)).gone == null) ctx.problem(`${name(dug.id)} was dug, and the server still has it`)
       else if (!await ctx.until(() => !over(dug.pos).length, 1000)) ctx.problem(`${name(dug.id)} is dug, and its displays are still there`)
       placed.splice(placed.indexOf(dug), 1)
 

@@ -955,6 +955,20 @@ fn a_dig_behind_waits_for_the_word_on_the_block_in_front() ! Error {
         try p.answer(CANDLE, "minecraft:air")
         assert(since(p, 0) == [(BEGIN, 9), (END, 9), (BEGIN, 8)] and p.plain(), "{client}: {since(p, 0)}")
 
+        // Amethyst again where one has gone before.
+        p = try Player.join(client)
+        try p.dig(0)
+        try p.answer(CLUSTER, "minecraft:air")
+        try p.gone(9)
+        p.t.clock(100)
+        try p.there(9, CLUSTER)
+        let n = p.digs.len()
+        try p.dig(0)
+        try p.dig_at(8, 0)
+        assert(since(p, n) == [(BEGIN, 9)], "{client}: {since(p, n)}")
+        try p.answer(CLUSTER, "minecraft:air")
+        assert(since(p, n) == [(BEGIN, 9), (BEGIN, 8)], "{client}: {since(p, n)}")
+
         // A block that is gone, and a host that says nothing.
         for gone in [true, false] {
             p = try Player.join(client)

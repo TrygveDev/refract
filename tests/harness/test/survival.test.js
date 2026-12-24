@@ -12,6 +12,7 @@ import { faultLines, largestPackets, overBudget, pluginConfig, summaries, traceL
 import { confirmsLast, inventoryIndexToWindow, pastOneClick, predictsDrop, readsWindowMinusTwo } from '../lib/survival/driver-mineflayer.js'
 import { ModernDriver, breakMs, digStatus } from '../lib/survival/driver-modern.js'
 import { predictClick } from '../lib/survival/clicks.js'
+import { hold } from '../lib/survival/held-button.js'
 import { parsersOf, paths, registriesIn, unreadable } from '../lib/survival/command-tree.js'
 import { slowRelay } from '../lib/survival/latency.js'
 import { BlockPredictions } from '../lib/survival/predictions.js'
@@ -617,4 +618,30 @@ test('a block that breaks at one click takes as long as the attribute makes it',
   const slowest = () => Math.ceil(1 / (1.458 * 0.00081)) * 50
   assert.equal(pastOneClick(0.9, slowest), 0)
   assert.equal(pastOneClick(0.019, slowest), 1850)
+})
+
+/** A player at one block, which is back `after` ticks once it is broken, and takes `times[n]` to dig the nth time. */
+function digger (times, after) {
+  const did = []
+  let [n, away] = [0, 0]
+  const say = what => { if (did.at(-1) !== what) did.push(what) }
+  return {
+    did, alive () {}, wave () {},
+    block: () => ({ air: away > 0 && away-- > 0 }),
+    digMs: () => times[Math.min(n, times.length - 1)],
+    hit () { say('hit') }, finish () { say('finish') }, giveUp () { say('give up') },
+    remove () { say('gone'); n++; away = after }
+  }
+}
+
+test('a held button breaks at one click, digs, or gets nowhere, by the speed the player has', async () => {
+  // One that goes at one click, is back, and has no speed left for it from then on.
+  const slow = digger([0, Infinity], 2)
+  assert.equal((await hold(slow, {}, { patience: 400 })).broken, 1)
+  assert.deepEqual(slow.did, ['hit', 'gone', 'hit', 'give up'])
+  // One that takes three ticks, and then again after the rest.
+  const own = digger([150], 1)
+  let ticks = 0
+  assert.equal((await hold(own, {}, { patience: 2000, enough: () => ticks++ === 18 })).broken, 2)
+  assert.deepEqual(own.did, ['hit', 'finish', 'gone', 'hit', 'finish', 'gone'])
 })
